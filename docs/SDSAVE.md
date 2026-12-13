@@ -201,15 +201,35 @@ How it is placed:
   stubs written into SA-BYTES's own body, which is no longer used. A program that calls into the middle of either
   routine does not reach the stubs; the scan reports it as `rom tape inside`.
 - **The module** sits in bank 45. The stubs map its first page (90) at slot 7 while it runs. It never uses the
-  program's stack.
-  - Its second page (91) holds the routines that need room, at present the network printer (text and COPY) and the
-    colour BMP. It
-    is reached through `far`, which maps page 91 at slot 6 (0xC000) for the call and puts the program's page back.
-    The game's slot-6 page is already kept in the module while it runs.
+  program's stack. Printing has a page of its own (below, "Pages").
   - Each card call puts slot 6 back as it was before the call (`c_call`), because the cell's 7FFD write pages a
     bank there. A negative control drops that and must fail.
-  - Room left in 2026-12: about 1.3K in page 90 below its variables, and about 4.9K in page 91 below the 1K buffer
-    at 0xDC00 that COPY's picture goes through on its way to the network printer.
+- **Pages** (2026-12-13). Saving and printing are in separate pages, each with room to grow:
+
+  | page | bank | slot while it runs | holds |
+  |---|---|---|---|
+  | 90 (`MP`) | 45 | 7 (0xE000), mapped by the ROM stubs | save / load: tape, +D / G+DOS, PAW +3, TR-DOS, the games' own +3DOS calls, LOAD "" picker; the card calls, the cell, the variables; the print entries `sd_pr` / `sd_cp` |
+  | 91 (`MP2`) | 45 | 6, through a `far` like the print page's | free, for the save / load side to grow into |
+  | 88 (`PP`) | 44 | 6 (0xC000), through `far` | every printing routine: LPRINT / LLIST text to NAME.TXT, COPY (PBM, BMP, PCL, PCLMONO, PS, PSMONO, ESCP), PRINTER.CFG, the network printer; its 1K COPY buffer at 0xDC00 |
+  | 89 | 44 | | free, for printing to grow into |
+
+  - The call between them: the ROM's print and COPY stubs reach `sd_pr` / `sd_cp` in page 90, which keep the
+    program's SP and registers (and, for COPY, `ctx_in` / `ctx_out` around the call) and call `far` with
+    `p_char` / `p_copy`. `far` maps page 88 at slot 6, calls, and puts the program's page back. A text line's
+    card write (`pr_flush`, in page 88) makes its own `ctx_in` / `ctx_out` there, which keep and put back page 88.
+  - Code in a slot-6 page must not read or write the program's memory above 0xBFFF: `peek` / `poke` / `mem_at`
+    map the program's slot-7 page at slot 6 for that. The print code reads only the screen at 0x4000, so it
+    moved whole; the disk hooks use `peek` / `poke`, so they stay in page 90.
+  - Why bank 44 is free: an SD build is a plain conversion (`sdsave.SdPatch`, the only user of the module). Its
+    banks are the snapshot's (0-7), the stub's (10, `z80tonex.STUB_BANK`), the alt ROM images (12 / 13,
+    `ALT_HI_PAGE` / `ALT_LO_PAGE`), the module (45) and the 128K editor ROM source (46, `ROM128_0_BANK`, 128K
+    only); bank 47 (`ROM48_BANK`) is taken only by builds that fill the alt ROM whole, which SD builds do not
+    (SDTEST.nex lists banks 0, 2, 5, 10, 12, 13, 44, 45; a 128K build adds 1, 3, 4, 6, 7, 46). Nothing else in `z80tonex.convert` / `write_nex` adds a bank, and
+    `extra_banks` from the patch is the only other source. Bank 44 is inside a 768K Next, as 45-47 are. Builds
+    without the SD option never take the module or the print page and are byte for byte as before.
+  - Room left (2026-12-13, with +D / PAW +3 / TR-DOS / +3DOS and COPY=ESCP all in): page 90 3886 of 4608 bytes
+    (722 free below its variables at 0xF200), page 88 4005 of 7168 (3163 free below the COPY buffer), pages 91
+    and 89 empty.
 - **The call cell.** For each disk call the module:
   1. keeps the program's 0x5B00-0x5FFF in its own page;
   2. puts back the system's 0x5B00-0x5CFF (copied at boot, after NEXLOAD and before the game);
@@ -375,8 +395,13 @@ yet.
     - `COPY=PS`: PostScript in colour, for a printer that takes PostScript but not PCL (PostScript level 1 is
       enough).
     - `COPY=PSMONO`: PostScript in black and white.
+    - `COPY=ESCP` (2026-12-13, never the default): Epson ESC/P bit image in black, for Epson dot-matrix printers
+      (FX / LX / LQ / DFX with a network card or print server on port 9100) and others that emulate ESC/P. Laser
+      printers and most current inkjets (Epson's own consumer inkjets take only the host-based ESC/P-R raster) do
+      not take it: they would print odd characters, so it is an option only. See **ESC/P** below.
     - `COPY=OFF`: COPY is not sent. Any other word after `COPY=` is taken as off, so a mistyped type never prints
-      pages of odd characters. The word must be one of the five whole (`COPY=PCLX` is off). Printers that take
+      pages of odd characters. The word must be one of the six whole (`COPY=PCLX`, `COPY=ESC`, `COPY=EPSON` are
+      off). Printers that take
       neither PCL nor PostScript (many inkjets, host-based lasers) need `COPY=OFF`; their text still prints.
     - A `PRINTER.CFG` written before colour (`COPY=PCL`, `COPY=PS` or none) now gets colour; for a mono printer
       change the word to `COPY=PCLMONO` or `COPY=PSMONO`.
@@ -399,6 +424,16 @@ yet.
     - **PostScript.** Colour: the 192 pixel lines in hex, then the 768 attributes in hex, then a short program that
       paints each 8 x 8 cell's paper and then its pixels in its ink (`imagemask`). Black and white: one `imagemask`
       of the pixels in black.
+    - **ESC/P.** `ESC @` (reset), `ESC U 1` (print in one direction, so the columns of each band line up), `ESC 3 24`
+      (line spacing 24/216 inch on 9-pin printers, 24/180 on 24-pin ones: in both exactly the height of 8 graphics
+      dots, 1/72 and 1/60 inch, so the bands touch with no gap or overlap), then for each of the 24 bands of 8 lines
+      `ESC * 0` with 256 columns (8-dot single density, 60 dpi across, the top dot the high bit of each column byte)
+      and CR LF; at the end a form feed (the page comes out) and `ESC @`. Ink black, paper not printed, as the ZX
+      Printer's COPY; 6,323 bytes for any screen. `ESC * 0` (the same as `ESC K`) is the one bit-image mode every
+      Epson-compatible printer since the MX-80 takes, which is why it is used. On a 9-pin printer the picture is 4.3
+      x 2.7 inches (10.8 x 6.8 cm), on a 24-pin one 4.3 x 3.2: the dots are not square (60 across, 72 or 60 down), as
+      with the 1980s screen dumps that used the same mode. The text job is unchanged: plain text with CR LF, which
+      ESC/P printers print as it is (PC8 = code page 437, the ESC/P2 default table).
     - **The bytes sent.** They go through the ESP's AT+CIPSEND, so they are kept down. Packed PCL depends on the
       screen: the hardware test's screen is 10,812 bytes in colour and 4,182 in black and white (the old picture
       was 26,928); a screen of busy detail in every cell, as `copy_net_check`'s top third, comes to about 21K in
@@ -450,7 +485,16 @@ yet.
     up mid-picture. The BMP and PBM are still written. Negative controls: `COPY=OFF` not honoured, the picture sent
     in the open text job, chunk lengths with a leading 0, colour PCL without the attributes (all ink black on white
     paper), colour PostScript without the attributes, plain white printed grey (the PCL palette entry, the
-    PostScript colour), `COPY=PCLMONO` sent in colour, rows not packed, row lengths with a leading 0.
+    PostScript colour), `COPY=PCLMONO` sent in colour, rows not packed, row lengths with a leading 0. `COPY=ESCP`
+    (and `Copy=EscP` after a port and characters word) sends `copy_print`'s ESC/P job, printed back dot for dot as the
+    screen's pixels by `escp_decode`; `COPY=ESC`, `COPY=ESCPX` and `COPY=EPSON` send nothing. Its negative controls:
+    `COPY=ESCP` sent as PCL, the column bits upside down, line spacing 18 (bands overlap), no form feed.
+  - COPY=ESCP printed (`escp_check`, 2026-12-13): `escp_decode`, an ESC/P reader of its own (not the encoder),
+    places every dot as a 9-pin and as a 24-pin printer would (`ESC 3` in 216ths or 180ths, a graphics dot 1/72 or
+    1/60 inch down, 60 dpi across) and the page must be the screen's pixels exactly, each dot on the grid, 192 dots
+    fed and a form feed at the end. No tool is needed. Negative controls on the job: the column bits upside down,
+    line spacing 18/216, the form feed dropped. `hwtest` writes the expected job as `SDTEST_expected_copy.prn` and
+    the page it prints as `SDTEST_expected_copy_prn.png`.
   - COPY rendered (`render_check`, 2026-12-13): each kind's job for the same screen goes through a real
     interpreter, Ghostscript for PostScript and GhostPCL for PCL, at 150 dpi (two dots a pixel), one page each.
     The picture is looked for within 8 dots of where its language puts it (PostScript: 40 points in, 744 up on A4;
@@ -615,7 +659,7 @@ only. nexclash/manualskip.py finds each kind of check by its code, never by the 
 on both sides of the change before writing. A snapshot with no known check fails the option rather than building
 without it.
 
-Kinds known (2026-12-12):
+Kinds known (2026-12-12, updated 2026-12-13):
 - **Level 9 RESTORE question** (Gnome Ranger, all three 128K parts). RESTORE asks for "page P, line L, word W" of
   The Gnettlefield Journal. The option writes one 2-byte A-code GOTO at the start of that routine, to the
   routine's own success tail, so the restore goes on without the question.
@@ -655,9 +699,12 @@ Kinds known (2026-12-12):
   - Checked in OverSpec (48K snapshots made from the Lenslok tape, 2026-12-13): from the title, the plain build
     goes to the Lenslok and the option build to the game's menu; from the lens size screen, the plain build asks
     "ENTER CODE:" and the option build reaches the menu.
-  - The other Lenslok titles on the list use other code (not found by this shape). Of the database's ACE .z80
+  - The other Lenslok titles on the list use other code (not found by this shape; Tomahawk, TT Racer and Elite
+    have the two kinds below). Of the database's ACE .z80
     files, three call something else (cracked) and are left alone, two have no Lenslok, and one holds it but is
     taken after it (its builds look the same with and without the option).
+  - The [Lenslok] .tzx (the second tape layout) has the same shape once loaded (2026-12-13): from its "Press space"
+    screen the plain build goes to the Lenslok and "ENTER CODE:", the option build to PLAYER OPTIONS.
 - **Lenslok, Digital Integration** (`lenslok_di`: Tomahawk). Here the Lenslok writes the game's start address into
   its caller's jump while it runs, so the option turns the CALL into a jump to that address (read from the Lenslok's
   own code) and the game starts with no Lenslok; for a snapshot taken inside it, the code entry returns "right".
@@ -666,6 +713,44 @@ Kinds known (2026-12-12):
     build asks "ENTER CODE" and the option build reaches the options.
   - The Tomahawk Lenslok tapes hold this code only once loaded (it is coded on the tape), so the find works on
     snapshots, not the tape files; the .z80 files on the database are cracked and do not have it.
+  - The same code is in TT Racer (Digital Integration, 2026-12-13), also only once loaded from the tape. Checked in
+    OverSpec (48K snapshots made from the tape): from the title, the plain build goes to the Lenslok and the option
+    build to TT RACER GAME SELECTION; from the lens size screen, the plain build asks "ENTER CODE" (WRONG-CODE for
+    a wrong one) and the option build reaches the game selection. TT Racer's one .z80 on the database is cracked.
+- **Lenslok, Firebird** (`lenslok_fb`: Elite). The loader calls the Lenslok subroutine once; it returns for a right
+  code and resets the machine after the last wrong try. The option turns that one CALL into three NOPs, so the game
+  starts with no Lenslok; for a snapshot taken inside it, the code entry returns "right" (the lens size screen still
+  wants ENTER).
+  - Checked in OverSpec (2026-12-13) on a 48K snapshot made from the Elite [Lenslok] tape at the lens size screen:
+    the plain build asks "ENTER CODE:" and stays there, the option build reaches "Load New Commander (Y/N)?" and
+    "Press Space, Commander". The same snapshot set to the loader's CALL (PC D07C, the routine's return addresses
+    taken off the stack) shows the caller's change: plain goes into the Lenslok, the option build to the game.
+  - On the database, "Lenslock Protection (19xx)(-).z80" in the Elite folder holds the same code at the lens size
+    screen and is checked the same way (plain asks, the option build reaches the game). The other Elite .z80 files
+    are cracked or taken after the Lenslok (not this shape).
+- **IFF code from the manual** (`iff_code`: F-16 Combat Pilot). "PLEASE ENTER IFF CODE AT PAGE n, PARAGRAPH n,
+  WORD n": a typed-word loop, then a compare against a table entry; right goes on, wrong asks again. The option
+  turns the loop's first key CALL into a jump past the second, and the code there into the right-answer path, so
+  the question goes on with nothing typed.
+  - Checked in OverSpec (2026-12-13) on a 128K snapshot made from the [passworded] tape at the question: the plain
+    build keeps asking (also after a wrong word), the option build reaches the credits screen and the mission menu
+    with no key pressed.
+  - The code is in the screen memory once loaded from the tape (coded on tape), so the find works on snapshots.
+    The Action Sixteen and System 4 re-release tapes hold the same code and are checked the same way; the other
+    F-16 tapes on the database are cracked.
+- **Word from the novella** (`novella_word`: Starglider, +3 disk). "Please enter the word at PAGE n PARAGRAPH n
+  WORD n", three goes. The option turns the typed-word loop's key CALL (and the ENTER test after it) into a jump to
+  the right-answer path, which sets the game's interrupt jump and returns.
+  - Checked in OverSpec (2026-12-13) on a snapshot of the +3 disk at the question: the plain build asks again
+    after a wrong word, the option build reaches the Starglider menu and title. Both builds show a garbled screen
+    for the first seconds (the snapshot's display before the game redraws it).
+  - Only the +3 disk asks; the tapes on the database have no question.
+- **Part-two access code** (`access_code`: Army Moves). "4-PLAY 2ND" asks "ACCESS CODE ?" (the code shown at the
+  end of part one). The option turns the number input into a load of the code itself, so the compare passes.
+  - Checked in OverSpec (2026-12-13) on the 128K re-release .z80 ([a]): the plain build asks and goes back to the
+    menu after a wrong number, the option build goes straight to the part-two menu (FIRE-2).
+  - The 48K Part 1 .z80 files hold the same check; there part two then loads from tape, so it is found by its
+    bytes only.
 
 `python -m nexclash.sdsave check` tests each kind on a made-up routine of its shape. It also tests that a broken
 routine, another kind's routine and plain filler find nothing.
@@ -759,6 +844,133 @@ Design: docs/SDSAVE_AUTO.md. Built 2026-12-12 (nexclash/sdauto.py, called from b
     no toggle). The same on the real Knight Orc (Loosed Orc) plain conversion, made as a stand-in sprite build
     outside the repo: the .nxc's two variants differ in the 2 site bytes only.
 
+## Disk saving (stage 4, 2026-12-13)
+
+Programs written for a disk system save to the card too. The plan and the survey behind it are in
+`C:\1NEXT\sdsave_survey\disks\DISK_PLAN.md` (no repo files). Decisions taken from the plan's recommendations
+(owner, 2026-12-13: drive prefixes in BASIC and Interface 1 syntax are deferred; saves always go to the card):
+- **The card file is a tape file.** A disk save is written as `<NAME>.TAP` (a tape header block and the data block)
+  and added to `<program>.TAP`, exactly as a ROM `SAVE "NAME" CODE` makes them. Why: LOAD by name, the LOAD ""
+  picker and every emulator read it, a file saved by the disk path loads through the tape path and the other way
+  round, and nothing new has to be documented for the player. The disk header's fields go into the tape header (type,
+  name, length, start; for BASIC the autostart line as parameter 1 and the BASIC length as parameter 2).
+- **Sector access** (G+DOS WSAD / RSAD / HRSAD / HWSAD, raw TR-DOS sectors, +3 DD_*) is left out: no program saves that
+  way; only disk loaders use it.
+- Disk-image-only titles (no `.z80`) are out of scope for this path.
+
+### +D / DISCiPLE (G+DOS)
+
+- **Found by its code.** `gdos_sites`: `RST 8` + HOFLE (0x35) or HGFLE (0x3B), with `LD IX,nn` (the UFIA) within 32
+  bytes before and its block hook (HSVBK, or LBYT / HLDBK) within 96 bytes after, and every hook of that routine one the
+  module takes. The scan lists it as `+d disk`. Only such a build gets the RST 8 jump; every other build's alt ROM is
+  as before.
+- **Where it is caught.** Alt ROM image 1, 0x0008 (`LD HL,(CH_ADD)`) becomes `JP g_stub`. The stub is at 0x3910, in
+  the 48K ROM's spare 0xFF bytes but clear of 0x38FF/0x3900 and 0x39FF/0x3A00, which an IM 2 vector could read. It
+  reads the code after the RST: 0x21 (select drive) and 0x33-0x47 go to the module (`sd_gd`, page 90); any other code
+  runs the ROM's instruction and goes on to its error report, as before. A 128K program reaches it only with ROM 1
+  paged, as for tape.
+- **What each hook does.**
+
+| hook | on the card |
+| --- | --- |
+| HOFLE 0x35 | the UFIA (IX) made into a tape header and saved as one (`<program>.TAP`, and `<NAME>.TAP` made new) |
+| HSVBK 0x37 | DE = start, BC = length: saved as the data block after it |
+| CFSM 0x38, REST 0x40, select drive 0x21 | done (each block is on the card already) |
+| HGFLE 0x3B | opens `<NAME>.TAP` (the UFIA's name made 8.3): it must start with a header block and a data block |
+| LBYT 0x3C | the 9-byte +D file header first (type, length, start, BASIC length, autostart), then the data bytes |
+| HLDBK 0x3D | DE = start, BC = length, from the data |
+| HERAZ 0x41 | deletes `<NAME>.TAP` (F_UNLINK); none there is not an error, as on a +D |
+| PATCH 0x47 | HL = 1 (a +D) |
+| any other 0x33-0x47 | A = 6, carry set: the program reports it, nothing is written |
+
+  Success returns A = 0 with Z and NC; a failure carry with A = 6. The programs found test the carry only. BC and HL
+  are as the hook leaves them (HL = 1 after PATCH, else the program's); DE, IX and the interrupt state are kept.
+- **Not handled.** SBYT (0x36, byte by byte), PCAT (catalogue), PNTP / COPS (printer), sector hooks, HXFER / OFSM
+  on their own. No program found saves with them.
+- **The PAW +D runtime is not reached in the database's snapshots.** The survey found the PAW +D file routine (0x71F4)
+  in 13 adventure titles, but in every snapshot PAW's device switch at 0x71D5 is `JR` to the tape path (`18 00` or
+  `18 0A`), or the bytes before the routine are other code. They are tape releases: their SAVE already goes to the card
+  through the ROM's SAVE-ETC (stage 1), as The Axe of Kolt did in OverSpec ("Start tape, then press any key").
+- **Proof.**
+  - Model (`gdos_check`, in `sdsave check`): a program made here with a UFIA saves through HERAZ / HOFLE / HSVBK /
+    CFSM a block that crosses into slot 7, with IM 1 and IM 2; `<program>.TAP` and `<NAME>.TAP` must be the tape
+    image built in Python; it loads back through HGFLE / 9 x LBYT / HLDBK (the bytes and the 9-byte header); a second
+    save replaces `<NAME>.TAP`; a missing name fails with carry; HERAZ of a missing file is no error; PATCH, SBYT
+    (carry, A = 6), select drive; another RST 8 code reaches the ROM's 0x000B with HL = CH_ADD and the stack as it
+    was. A program without G+DOS calls gets no jump. Negative controls: a build without the RST 8 jump, and a module
+    that saves the header from the game's memory, must fail.
+  - OverSpec under real NextZXOS (`C:\1NEXT\sdsave_disk\ovs\run.py`, tag `cyr5`): **Cyrus II** (128K, Alligata), whose
+    only save is its +D "game record". Two moves (1 d2-d4 Ng8-f6), Record, Save, name `game1`: `GAME1.TAP` (and
+    `CYRUS2.TAP`) on the card, a 19-byte header block (`game1`, CODE, 1,023 bytes at 0x8000) and the data block, both
+    checksums good. New game (empty record), then Record, Load, `game1`: the moves and the board came back. Cyrus
+    looks for the file first (HGFLE) and deletes it before saving (HERAZ), so both paths ran.
+
+### +3DOS (the PAW +3 runtime)
+
+- **The experiment first (DISK_PLAN.md route 1): NextZXOS does not answer a program's own +3DOS calls.** Aunt Velma
+  (PAW +3, 48K snapshot) in OverSpec under real NextZXOS: as built (7FFD locked, 48K), its CALL 0x0106 reaches the 48K
+  ROM ("Out of memory"); with the lock bit cleared by hand, ROM 2 is NextZXOS's and answers, but with "Disc Error 1"
+  for `A:` and for `C:` alike (the program's own 0x5B00 code sits where NextZXOS keeps its paging routines). So route 2.
+- **Route 2: the call site is patched (family pattern, `p3paw_sites`).** The PAW +3 save / load entry is
+  `CALL name builder / LD L,(IX+0B) / LD H,(IX+0C) / LD C,(IX+0D) / LD B,(IX+0E) / CALL its +3DOS routine / DI / LD
+  BC,7FFD`, the routine calling OPEN (0x0106), WRITE (0x0115) and READ (0x0112) within 0x100 bytes. The build makes its
+  first five bytes `CALL p3_tape / JR` to the DI (in the .nex only). `p3_tape` (alt ROM image 1, 0x3A10, only in such
+  builds) saves the position as a tape SAVE "NAME" CODE (SA-CONTR without the "Start tape" wait and its pause) and
+  loads it with the ROM's own LOAD ... CODE (0x0708): so `<NAME>.TAP` on the card, as a tape version of the game makes
+  it, and the name builder (which pages ROM 2) is not run. Scan kind `+3 disk`. 128K: only with ROM 1 paged.
+- **Found:** 21 snapshots of the database's +3DOS savers (Zenobi, Delbert the Hamster, The Spud, Essential Myth, ...).
+  Not covered: Echelon, Chuck Yeager's AFT, 3D Construction Kit (own +3DOS code), the +3 disk loaders.
+- **Proof.** Model (`p3paw_check`, in `sdsave check`): a program made here with the entry shape saves with T_ADDR 0
+  (IM 1 and IM 2) to `<program>.TAP` and `P3SAVE.TAP`, each the tape image built in Python, IX kept; loads back with
+  T_ADDR 1; a program without it gets no patch. Negative control: a build without the patch must not save.
+  OverSpec under real NextZXOS (`C:\1NEXT\sdsave_disk\ovs\run.py`): **Aunt Velma Is Coming to Tea** (48K, tag
+  vel6/vel7): GET TROUSERS, SAVE `pos1` (header block `POS1     #` CODE and a 546-byte block, checksums good), DROP
+  TROUSERS, LOAD `pos1`: the trousers are carried again. **Microfair Madness** (128K, tag mic2): SAVE `pos2`, N to the
+  corridor, LOAD `pos2`: back in the control room. (The Final Chorus 128K snapshot stops with "Out of memory" after
+  its intro in the plain build too: not this patch.)
+
+### +3DOS in a game's own code
+
+Games that call +3DOS from their own code are patched one by one (`OWN_P3` in nexclash/sdsave.py, matched by the
+routine's bytes in any bank). The save and load routines become `LD HL,block / LD DE,length / LD C,1Eh or 1Fh /
+CALL t_stub / RET`, answered by `o_save` / `o_load` in the module on the same plain `.TAP` files (the block holds the 8
+name characters and the start). The game's own tape-or-disk test is made a jump to the disk routine, so saves go to the
+card.
+
+- **Echelon** (128K): its game save is 0x5B00-0x5D5F ("ECHELDATA.BIN", card file ECHELDAT.TAP). Its tape path is its
+  own loader, so before this patch a save never reached the card. In OverSpec under NextZXOS (X, 2, 2: the
+  LOAD/SAVE/RESTART menu), SAVE A GAME wrote ECHELDAT.TAP (633 bytes, checksums good). LOAD A GAME read an edited copy
+  (one value changed from 900 to 777), and a save straight after it wrote that copy back byte for byte.
+- **Chuck Yeager's Advanced Flight Trainer**: its +3DOS code writes the program itself to disk (AFTCODE0 / AFTCODE1)
+  and then hangs. It is an installer, not a save, so nothing is done.
+- **3D Construction Kit** (Editor): its +3DOS calls are a boot loader and a copy utility (load from one disk, save to
+  another, then RST 0). It also has its own disk-controller driver (ports 2FFD / 3FFD), which counts as sector access
+  (left out, as above). Its world files go through its tape routines, so nothing is patched here.
+
+`ownp3_check` in `python -m nexclash.sdsave check` covers it, with a negative control.
+
+### TR-DOS
+
+A program that calls the TR-DOS entry (`CALL` / `JP 3D13h` with `LD C,n` just before) and saves with it (function 06
+or 0B somewhere) has those calls pointed at `t_stub` in the alt ROM, which joins the +D dispatcher with code 60h + C.
+The file name comes from the descriptor at 5CDDh. Handled functions:
+
+- 13h / 14h: copy the 16-byte descriptor in / out. 0Ah: find the file on the card (C = 0 found, FFh not).
+- 08h: read the descriptor (type 'C', start, length, sectors; first sector 0, track 1).
+- 05h: read sectors of a found file. 06h: write sectors: only from the file's first sector and the whole file, so it
+  is saved again whole.
+- 0Bh: save CODE. 12h: delete. 00h, 01h, 07h, 18h answer OK.
+
+The card file is the same plain `.TAP` (header and data) as the +D path. The length is rounded up to whole 256-byte
+sectors, as TR-DOS writes them: a program that reads a sector back checks every byte of it.
+
+Covered: of the 5 code-saving titles, Sex Tetris v1.2 saves its high-score file "sex hisc" (found, written over, read
+back with a checksum). It was saved in OverSpec under NextZXOS (SEX_HISC.TAP, 281 bytes) and loaded back (an edited
+name shows in the table). The game reads the file only when it starts, so the load test used a work build that starts at
+the game's own start. Batman Demo Music, the Doom demo and Time Cop (demo) are patched but only read their own disk
+data, which is not there: nothing to save. Best Demo Music Part 4 has no call that this finds. `trdos_check` in
+`python -m nexclash.sdsave check` covers it, with a negative control.
+
 ## Stages still to come
 
 Stage 1, print to the card and 128K programs (above) are built. Castle Master saved and loaded on hardware (2026-12-10). The
@@ -767,8 +979,9 @@ later stages are planned in this order:
    network printer and printed the PC-8 characters correctly (2026-12-12). COPY to that printer (PCL) is built and
    waits for its hardware run.
 3. Interface 1 microdrive: the real IF1 ROM, with its hardware routines redirected to `.mdr` images.
-4. Opus, then +D / DISCiPLE, then Beta. Beta comes last because its ROM entry at 0x3Dxx conflicts with the
-   Next's automap.
+4. Disk systems (DISK_PLAN.md order): +D / DISCiPLE file hooks are built (above); the PAW +3 runtime is built
+   (above); TR-DOS function calls are built (above). Opus has no machine-code users; its
+   BASIC syntax is Interface 1's (deferred).
 
 Verified builds stay byte-identical (docs/REFACTOR.md). They gain SD saving only when they are reworked and
 verified again: no dedicated engine reaches sdauto (checked with `selftest.py --affected`, docs/SDSAVE_AUTO.md).

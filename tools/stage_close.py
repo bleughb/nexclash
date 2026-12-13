@@ -1,13 +1,14 @@
 """Close a stage in one command (CLAUDE.md "End of every stage"): the Stage log line, then the checks.
 
     python tools/stage_close.py GAME --stage 2 --note "engine + quick verify" [--hours 1.5] [--calls 120]
-                                [--rounds 1] [--retries N --cause CAUSE ...] [--survey DIR] [--usage TEXT | --no-usage]
+                                [--rounds 1] [--retries N --cause CAUSE ...] (--survey DIR | --no-survey REASON) [--usage TEXT | --no-usage]
     python tools/stage_close.py --dry-run GAME      the format checks of games/GAME.md alone (template: tools/templates/game_notes.md)
 
 Writes ONE line under "## Stage log" in games/GAME.md (date, stage, note, wall time, tool calls, user rounds,
 token usage), then runs, and prints one result line for each: `python -m nexclash.kb add DIR --game GAME` (with --survey),
 `python -m nexclash.records views`, `python tools/doccheck.py`. Exit 1 when any of them fails; the full output
-of a failing step is printed, a passing one only its last line. --dry-run writes and runs nothing else: it prints every format rule
+of a failing step is printed, a passing one only its last line. --survey is required (docs/kb/games/GAME.json must exist at the game's last stage); --no-survey REASON (at least 12 characters,
+not an empty phrase) closes without it and the reason goes to the Stage log line and the cost sidecar. --dry-run writes and runs nothing else: it prints every format rule
 games/GAME.md breaks (lessons and their tags, Friction, Technique use, Lesson use, size budget) with the expected form, exit 1
 when there is one; no Stage log line, cost data, views or other game's notes. It writes nothing else: facts, decisions,
 lessons and the Next session block stay the session's to write, before this command.
@@ -53,12 +54,28 @@ def cause_problem(retries, given, vocab):
     return None
 
 
+NO_SURVEY_MIN = 12
+
+
+def survey_problem(survey, why):
+    """Why this --survey / --no-survey pair is refused, or None."""
+    if survey and why:
+        return 'give --survey DIR or --no-survey REASON, not both'
+    if not survey and not (why or '').strip():
+        return ('--survey DIR is required (the research database entry docs/kb/games/GAME.json); '
+                'without a survey say why: --no-survey REASON (e.g. "stage 1 design, survey not run yet")')
+    if why is not None and (len(why.strip()) < NO_SURVEY_MIN or why.strip().lower().rstrip('.') in ('none', 'n/a', 'na', 'skip', 'later', 'no survey')):
+        return '--no-survey needs a reason of substance (>= %d characters)' % NO_SURVEY_MIN
+    return None
+
+
 def log_line(a, today=None):
     parts = [p for p in ('about %g h' % a.hours if a.hours is not None else '',
                          'about %d tool calls' % a.calls if a.calls is not None else '',
                          '%d user round%s' % (a.rounds, '' if a.rounds == 1 else 's') if a.rounds is not None else '',
                          '%d retr%s (%s)' % (a.retries, 'y' if a.retries == 1 else 'ies', ', '.join(sorted(set(a.cause))))
                          if getattr(a, 'retries', None) else '',
+                         'survey skipped: %s' % a.no_survey.strip() if getattr(a, 'no_survey', None) else '',
                          getattr(a, 'usage', None) or '') if p]
     return '- %s stage %s (%s)%s.' % (today or datetime.date.today().isoformat(), a.stage, a.note.strip().rstrip('.'),
                                       ': ' + ', '.join(parts) if parts else '')
@@ -118,7 +135,8 @@ def cost_entry(a, today, tot=None, until=None):
     return {'stage': str(a.stage), 'date': today, 'hours': a.hours, 'calls': a.calls, 'rounds': a.rounds,
             'retries': a.retries or 0, 'causes': sorted(set(a.cause)),
             'tokens': {k: v for k, v in sorted((tot or {}).items())} or None,
-            'units': units or None, 'units_total': round(sum(units.values()), 1) if units else None, 'until': until}
+            'units': units or None, 'units_total': round(sum(units.values()), 1) if units else None, 'until': until,
+            **({'survey_skipped': a.no_survey.strip()} if getattr(a, 'no_survey', None) else {})}
 
 
 def add_cost(data, game, entry):
@@ -170,6 +188,10 @@ def notes_problems(game, text=None):
     if text is None:
         text = open(os.path.join(ROOT, rel), encoding='utf-8', newline='').read()
     bad = learncheck.notes_check(rel, text)
+    rec = os.path.join(ROOT, 'docs', 'records', game + '.json')
+    if not os.path.isfile(rec) or (json.load(open(rec, encoding='utf-8')).get('order') or 0) >= learncheck.LEARN_RULES_FROM:
+        cost = os.path.join(ROOT, COST_DIR, game + '.json')                  # a game still being built, or added after the cut-off
+        bad += learncheck.game_rules(rel, text, learncheck.cards(), json.load(open(cost, encoding='utf-8')) if os.path.isfile(cost) else None)[0]
     cap = doccheck.GAME_GRANDFATHERED.get(rel, doccheck.GAME_BUDGET)
     size = len(text.replace('\r\n', '\n').encode('utf-8'))
     return bad + (['%s: %d > %d bytes (size budget: consolidate, docs/MAINTAIN.md)' % (rel, size, cap)] if size > cap else [])
@@ -227,6 +249,13 @@ def selfcheck():
         bad.append('--dry-run misses a broken retries line / Technique use heading: %r' % notes_problems('g', broken))
     if not notes_problems('g', '# g\n'):
         bad.append('--dry-run passes notes without ## Lessons')
+    for sv, ns, ok in ((None, None, False), ('d', None, True), (None, 'stage 1 design, survey not run', True), ('d', 'because', False),
+                       (None, 'later', False), (None, '', False)):
+        if (survey_problem(sv, ns) is None) != ok:
+            bad.append('survey_problem %r %r' % (sv, ns))
+    sk = argparse.Namespace(stage='1', note='n', hours=None, calls=None, rounds=None, retries=0, cause=[], no_survey='design only, no survey yet')
+    if 'survey skipped: design only, no survey yet' not in log_line(sk, '2026-01-02') or cost_entry(sk, '2026-01-02')['survey_skipped'] != 'design only, no survey yet':
+        bad.append('--no-survey reason not recorded')
     try:
         causes()
     except (OSError, ValueError, KeyError) as x:
@@ -249,6 +278,7 @@ def main(argv):
     ap.add_argument('--retries', type=int, help='attempts lost to a toolkit / verifier mistake (needs --cause)')
     ap.add_argument('--cause', action='append', default=[], metavar='CAUSE', help='why (repeatable): see docs/kb/cost-causes.json')
     ap.add_argument('--survey', help='the survey folder, for the research database')
+    ap.add_argument('--no-survey', metavar='REASON', help='close without a survey; the reason is recorded')
     ap.add_argument('--usage', help="token usage as another tool reports it (default: this Claude Code session's)")
     ap.add_argument('--no-usage', action='store_true', help='leave usage out')
     ap.add_argument('--dry-run', action='store_true', help='only check games/GAME.md against the format rules (no --stage / --note needed); write and run nothing else')
@@ -264,7 +294,7 @@ def main(argv):
         return 1 if bad else 0
     if not (a.stage and a.note):
         ap.error('--stage and --note are required (except with --dry-run)')
-    why = cause_problem(a.retries, a.cause, causes())
+    why = survey_problem(a.survey, a.no_survey) or cause_problem(a.retries, a.cause, causes())
     if why:
         print(why)
         return 1

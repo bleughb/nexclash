@@ -293,6 +293,10 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - International Karate (48K karate fighting) (international_karate): `international_karate.nex` e66fe3f837023b53a440e596e065b17f, `international_karate_sprites.nex` fd3ae4b119434556bddee9489fe75745; verified 2026-12-13
 - Barbarian: The Ultimate Warrior (barbarian_the_ultimate_warrior): `barbarian_the_ultimate_warrior.nex` e69a04003e65ea7aca5be9baee6a7eb2, `barbarian_the_ultimate_warrior_sprites.nex` bec789df7542c322307f9f374da434d5; verified 2026-12-13
 - Match Point (match_point): `match_point.nex` 7abaa4ed0ce7e9404cb6a8107e32141f, `match_point_sprites.nex` 0c3209d80bf309ff264a535629c4fdc5; verified 2026-12-12
+- Krakout (krakout): `krakout.nex` 9353fd3c33c734a307feeea69811310a, `krakout_sprites.nex` 81e70438353d96fb6b3ab34ad9de6096; verified 2026-12-13
+- Who Dares Wins II (who_dares_wins_ii): `who_dares_wins_ii.nex` 757fe83fd05dc1c7320f2ce1bca8c9cf, `who_dares_wins_ii_sprites.nex` cb18a977235ec59107e84ca70534d036; verified 2026-12-13
+- Druid (druid): `druid.nex` c7da92ac6454bf60a85c674877eec1fc, `druid_sprites.nex` c30dbe391fad5f3e0372738839a9f0ba; verified 2026-12-13
+- Antiquity Jones (antiquity_jones): `antiquity_jones.nex` c7a73415eb20460a8631814f65a9968a, `antiquity_jones_sprites.nex` 0847d2f46416f2b84f31322c1bf84b5a; verified 2026-12-13
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

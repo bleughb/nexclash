@@ -2,27 +2,26 @@
 
 **At each stage, incorporate or disposition reusable learning and keep the record consistent.**
 `python tools/learncheck.py` (doccheck, PR CI) checks structure; the session checks substance.
-Capture lessons and reusable scripts before the container disappears.
+Capture lessons and reusable scripts before the container disappears. Failures and successes, retries, the kb entry,
+hand-overs, held games, batch findings: docs/LEARNING_CAPTURE.md (games after its cut-off).
 
 ## 1. Source refresh and verification freeze
 Git: refresh before development or final verification, with a clean tree and no verification running.
 Read Next session first; do not merge at every stage.
-`git fetch origin main`; review incoming log/diff, changed cards and stage docs; `git merge origin/main`.
+`git fetch origin main`; review incoming log, diff, changed cards and docs; `git merge origin/main`.
 `python -m nexclash.records deps <game>` says what the game's stamp depends on: a merge that touches
-none of those files (docs, cards) invalidates nothing. If the merge must wait (a verification running, a conflict in flight), say in the Stage log line why and which main commit the
-session's knowledge is from.
-Freeze source and dependencies from the stamping run through delivery. Record source commit,
-output hashes and stamp in the handoff. A required merge/fix changing those dependencies supersedes
-the proof: use records plan and rerun the affected verification. Package users preserve the entire
-modified package and manifest; do not run Git refresh or commit commands.
+none of those files (docs, cards) invalidates nothing. If the merge must wait, say in the Stage log line why and
+which main commit the session's knowledge is from.
+Freeze source and dependencies from the stamping run through delivery; record source commit, output
+hashes and stamp in the handoff. A merge/fix changing them supersedes the proof: records plan, rerun
+the affected verification. Package users keep the whole modified package and manifest; no Git commands.
 
 ## 2. Capture (as you go)
 games/<game>.md "## Lessons": one bullet per finding - a new fact, a failed approach, a probe that
 worked, a coverage limit - in one or two lines (observation, evidence, limit), starting with its
 disposition tag. Mark observed / inferred / demonstrated. Only "- " bullets (continuation lines
 indented) count; any other line in the section fails. A stage with
-no reusable finding says so: `- [none: <why>]`. A script that answered a question another
-game may ask goes to tools/probes/ (its README) the same day.
+no reusable finding says so: `- [none: <why>]`. A script that answered another game's question goes to tools/probes/ (README) the same day.
 
 ## 2b. Friction sweep (stage end; learncheck)
 games/<game>.md "## Friction": five bullets, each `- <key>: [tag] <answer>` (tags as below,
@@ -45,9 +44,9 @@ A `[local]` lesson naming shared code (simpool, rzx, z80tonex, ...) fails: it is
 | `[deferred C2 #N\|Open: reconsider when <condition>]` | unresolved; evidence kept there | target exists, a condition |
 | `[none: <why>]` | this stage found nothing reusable (stated, not skipped) | a reason |
 
-Docs and cards change at once (nothing rebuilds). Executable changes keep their gates: a probe
-first, tested in `selftest --tools`; promotion to a shared command when a second game uses it
-(tools/probes/README.md); shared runtime code: `selftest --canary`, the maintainers' `--affected`.
+Docs and cards change at once (nothing rebuilds). Executable changes keep their gates: a probe first,
+tested in `selftest --tools`; a shared command when a second game uses it (tools/probes/README.md);
+shared runtime code: `selftest --canary`, the maintainers' `--affected`.
 `[local: ...]` is for what no other game can meet.
 
 ## 4. Cards (docs/techniques/STANDARD.md)
