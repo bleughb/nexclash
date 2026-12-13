@@ -375,8 +375,13 @@ yet.
     - `COPY=PS`: PostScript in colour, for a printer that takes PostScript but not PCL (PostScript level 1 is
       enough).
     - `COPY=PSMONO`: PostScript in black and white.
+    - `COPY=ESCP` (2026-12-13, never the default): Epson ESC/P bit image in black, for Epson dot-matrix printers
+      (FX / LX / LQ / DFX with a network card or print server on port 9100) and others that emulate ESC/P. Laser
+      printers and most current inkjets (Epson's own consumer inkjets take only the host-based ESC/P-R raster) do
+      not take it: they would print odd characters, so it is an option only. See **ESC/P** below.
     - `COPY=OFF`: COPY is not sent. Any other word after `COPY=` is taken as off, so a mistyped type never prints
-      pages of odd characters. The word must be one of the five whole (`COPY=PCLX` is off). Printers that take
+      pages of odd characters. The word must be one of the six whole (`COPY=PCLX`, `COPY=ESC`, `COPY=EPSON` are
+      off). Printers that take
       neither PCL nor PostScript (many inkjets, host-based lasers) need `COPY=OFF`; their text still prints.
     - A `PRINTER.CFG` written before colour (`COPY=PCL`, `COPY=PS` or none) now gets colour; for a mono printer
       change the word to `COPY=PCLMONO` or `COPY=PSMONO`.
@@ -399,6 +404,16 @@ yet.
     - **PostScript.** Colour: the 192 pixel lines in hex, then the 768 attributes in hex, then a short program that
       paints each 8 x 8 cell's paper and then its pixels in its ink (`imagemask`). Black and white: one `imagemask`
       of the pixels in black.
+    - **ESC/P.** `ESC @` (reset), `ESC U 1` (print in one direction, so the columns of each band line up), `ESC 3 24`
+      (line spacing 24/216 inch on 9-pin printers, 24/180 on 24-pin ones: in both exactly the height of 8 graphics
+      dots, 1/72 and 1/60 inch, so the bands touch with no gap or overlap), then for each of the 24 bands of 8 lines
+      `ESC * 0` with 256 columns (8-dot single density, 60 dpi across, the top dot the high bit of each column byte)
+      and CR LF; at the end a form feed (the page comes out) and `ESC @`. Ink black, paper not printed, as the ZX
+      Printer's COPY; 6,323 bytes for any screen. `ESC * 0` (the same as `ESC K`) is the one bit-image mode every
+      Epson-compatible printer since the MX-80 takes, which is why it is used. On a 9-pin printer the picture is 4.3
+      x 2.7 inches (10.8 x 6.8 cm), on a 24-pin one 4.3 x 3.2: the dots are not square (60 across, 72 or 60 down), as
+      with the 1980s screen dumps that used the same mode. The text job is unchanged: plain text with CR LF, which
+      ESC/P printers print as it is (PC8 = code page 437, the ESC/P2 default table).
     - **The bytes sent.** They go through the ESP's AT+CIPSEND, so they are kept down. Packed PCL depends on the
       screen: the hardware test's screen is 10,812 bytes in colour and 4,182 in black and white (the old picture
       was 26,928); a screen of busy detail in every cell, as `copy_net_check`'s top third, comes to about 21K in
@@ -450,7 +465,16 @@ yet.
     up mid-picture. The BMP and PBM are still written. Negative controls: `COPY=OFF` not honoured, the picture sent
     in the open text job, chunk lengths with a leading 0, colour PCL without the attributes (all ink black on white
     paper), colour PostScript without the attributes, plain white printed grey (the PCL palette entry, the
-    PostScript colour), `COPY=PCLMONO` sent in colour, rows not packed, row lengths with a leading 0.
+    PostScript colour), `COPY=PCLMONO` sent in colour, rows not packed, row lengths with a leading 0. `COPY=ESCP`
+    (and `Copy=EscP` after a port and characters word) sends `copy_print`'s ESC/P job, printed back dot for dot as the
+    screen's pixels by `escp_decode`; `COPY=ESC`, `COPY=ESCPX` and `COPY=EPSON` send nothing. Its negative controls:
+    `COPY=ESCP` sent as PCL, the column bits upside down, line spacing 18 (bands overlap), no form feed.
+  - COPY=ESCP printed (`escp_check`, 2026-12-13): `escp_decode`, an ESC/P reader of its own (not the encoder),
+    places every dot as a 9-pin and as a 24-pin printer would (`ESC 3` in 216ths or 180ths, a graphics dot 1/72 or
+    1/60 inch down, 60 dpi across) and the page must be the screen's pixels exactly, each dot on the grid, 192 dots
+    fed and a form feed at the end. No tool is needed. Negative controls on the job: the column bits upside down,
+    line spacing 18/216, the form feed dropped. `hwtest` writes the expected job as `SDTEST_expected_copy.prn` and
+    the page it prints as `SDTEST_expected_copy_prn.png`.
   - COPY rendered (`render_check`, 2026-12-13): each kind's job for the same screen goes through a real
     interpreter, Ghostscript for PostScript and GhostPCL for PCL, at 150 dpi (two dots a pixel), one page each.
     The picture is looked for within 8 dots of where its language puts it (PostScript: 40 points in, 744 up on A4;

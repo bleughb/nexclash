@@ -105,7 +105,7 @@ V_PORT  EQU 0xF2A9              ; 6: the printer's port, as text
 V_HOST  EQU 0xF2AF              ; 48: its name or address (to 0xF2DF)
 V_BT    EQU 0xF2E0              ; 4: COPY's BMP, the byte for each two pixels of one attribute
 V_PCS   EQU 0xF2E4              ; the network printer's characters (PRINTER.CFG): 0 PC-8, 1 UTF-8, 2 ASCII
-V_PCOPY EQU 0xF2E5              ; COPY to the network printer (PRINTER.CFG COPY=): bit 0 PostScript, bit 1 mono; 4 off
+V_PCOPY EQU 0xF2E5              ; COPY to the network printer (PRINTER.CFG COPY=): bit 0 PostScript, bit 1 mono; 4 ESC/P; 5 off
 V_NB    EQU 0xF2E6              ; 2: bytes in NBUF (COPY's picture on its way to the printer)
 V_NERR  EQU 0xF2E8              ; 1: a part of the picture was not sent (the rest is dropped)
 V_RN    EQU 0xF2E9              ; COPY's PCL row: its bytes in BOUNCE
@@ -2907,7 +2907,7 @@ n_parse:                        ; blank lines and lines starting #, ; or / are s
 .ok:    pop hl
         xor a                   ; then words: the characters the printer takes (the first word that is not COPY=;
         ld (V_PCS),a            ; UTF8, ASCII or PC8, the default, by its first letter in either case) and COPY=PCL
-        ld (V_PCOPY),a          ; (the default), PS, PCLMONO, PSMONO or OFF (anything else after COPY= is off)
+        ld (V_PCOPY),a          ; (the default), PS, PCLMONO, PSMONO, ESCP or OFF (anything else after COPY= is off)
         ld c,a                  ; C = 1: the characters word seen
 .w:     ld a,(hl)
         cp ' '
@@ -2943,7 +2943,7 @@ n_parse:                        ; blank lines and lines starting #, ; or / are s
 .copy:  ld de,t_copy            ; HL after COPY=: a word of t_copy (either case) gives its type; any other word off
 .ce:    ld a,(de)
         or a
-        ld b,4
+        ld b,5
         jr z,.cpset             ; the table's end: off
         push hl
 .cc:    ld a,(de)
@@ -3341,7 +3341,7 @@ u_out:  push bc                 ; A to the ESP (BC, A kept)
 
 s_pcfg: db "/PRINTER.CFG", 0
 s_copyw: db "copy="
-t_copy: db "pcl", 0, 0, "ps", 0, 1, "pclmono", 0, 2, "psmono", 0, 3, 0     ; COPY=: V_PCOPY (4: off)
+t_copy: db "pcl", 0, 0, "ps", 0, 1, "pclmono", 0, 2, "psmono", 0, 3, "escp", 0, 4, 0     ; COPY=: V_PCOPY (5: off)
 s_9100: db "9100", 0
 s_at:   db "AT", 13, 10, 0
 s_ate0: db "ATE0", 13, 10, 0
@@ -3366,7 +3366,10 @@ w_sent: db "SEND OK", 13, 10, 0, "ERROR", 13, 10, 0, "FAIL", 13, 10, 0, 0
 ; line as the BMP's. COPY=PCLMONO: PCL 5 raster in black and white (the pixels
 ; as they are, ink black, paper white, as the ZX Printer's COPY). Both pack each row (TIFF PackBits, mode 2).
 ; COPY=PS: PostScript in colour: the pixels and the attributes in hex, then a short program that paints each cell's
-; paper and its pixels in ink (PostScript level 1), the same colours as COPY=PCL (plain white as the page's white). COPY=PSMONO: one imagemask in black. COPY=OFF: nothing. The
+; paper and its pixels in ink (PostScript level 1), the same colours as COPY=PCL (plain white as the page's white). COPY=PSMONO: one imagemask in black.
+; COPY=ESCP: Epson ESC/P 8-dot bit image in black (dot-matrix printers; never the default): 24 bands of 8 lines, each
+; ESC * 0 (60 dpi across) and 256 column bytes, top dot the high bit, line spacing ESC 3 24 (8 dots on 9-pin and
+; 24-pin printers alike), then a form feed and ESC @. COPY=OFF: nothing. The
 ; picture goes in chunks of up to NBLEN bytes (one AT+CIPSEND each). A chunk that fails drops the rest; the text
 ; goes on.
 NBUF    EQU 0xDC00              ; NBLEN: the picture's chunk (page 2, so only while it is mapped)
@@ -3381,7 +3384,7 @@ net_copy:
         cp 2
         ret c                   ; no printer, or given up
         ld a,(V_PCOPY)
-        cp 4
+        cp 5
         ret nc                  ; COPY=OFF
         ld a,(V_NET)
         cp 2
@@ -3402,11 +3405,15 @@ net_copy:
         ld l,a
         ld (V_NB),hl
         ld a,(V_PCOPY)
+        cp 4
+        jr z,.esc
         rra
         jr c,.ps
         call cp_pcl
         jr .end
 .ps:    call cp_ps
+        jr .end
+.esc:   call cp_escp
 .end:   call cp_flush
         ld hl,s_close           ; the connection closed: the printer ends the picture's job
         call n_cmd
@@ -3484,6 +3491,48 @@ cp_pcl:                         ; PCL raster, 75 dpi, a dot a pixel, rows packed
         call cp_dec
         ld a,e
         jp cp_out
+
+cp_escp:                        ; ESC/P: reset, one direction, 24/216 (24/180) inch a line; 24 bands of 256 columns
+        ld hl,s_esc_head
+        ld b,8
+        call cp_bytes
+        xor a
+.band:  push af
+        ld hl,s_esc_img         ; ESC * 0, 256 columns
+        ld b,5
+        call cp_bytes
+        pop af
+        push af
+        call scr_at             ; HL = the band's top line; its 8 lines are 256 bytes apart
+        ld c,0x80               ; C = the column's bit
+.col:   push hl
+        ld b,8
+        ld e,0
+.bit:   ld a,(hl)               ; the line's dot into E, the top line ending as the high bit
+        and c
+        add a,0xFF
+        rl e
+        inc h
+        djnz .bit
+        ld a,e
+        call cp_out
+        pop hl
+        rrc c
+        jr nc,.col
+        inc l                   ; the next byte across; 32 make the band
+        ld a,l
+        and 31
+        jr nz,.col
+        ld hl,s_crlf
+        ld b,2
+        call cp_bytes
+        pop af
+        add a,8
+        cp 192
+        jr c,.band
+        ld hl,s_esc_end         ; form feed (the page comes out), reset
+        ld b,3
+        jp cp_bytes
 
 cp_row:                         ; BOUNCE (B bytes) as one PCL row: ESC*b<n>W and the n bytes, packed
         ld a,b
@@ -3756,6 +3805,12 @@ s_pcl_row:
         db 27, "*b", 0
 s_pcl_end:                      ; raster done, reset (the page comes out), universal exit
         db 27, "*rB", 27, "E", 27, "%-12345X", 0
+s_esc_head:                     ; ESC @ reset, ESC U 1 one direction (columns line up), ESC 3 24 the band's height
+        db 27, "@", 27, "U", 1, 27, "3", 24
+s_esc_img:                      ; ESC * 0: 8-dot single density (60 dpi), 256 columns (low, high)
+        db 27, "*", 0, 0, 1
+s_esc_end:
+        db 12, 27, "@"
 s_ps_head:
         db "%!PS", 10
         db "% ZX Spectrum screen, COPY from a NexClash SD build", 10, 0
