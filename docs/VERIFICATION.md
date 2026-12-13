@@ -308,7 +308,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Automania (Mikro-Gen, 1985, 48K game on a 128K snapshot) (automania): `automania.nex` dea816f7d62648a86f3cc55f982e7d8d, `automania_sprites.nex` 5e4b246c3ad0dc519c2c55de4b0f8886; verified 2026-12-13
 - Dingo (dingo): ; verified 2026-12-13
 - Snare (Holburn, 128K) (snare): `snare.nex` 746d0da5b800491ec2d6b19f396eb2e9, `snare_sprites.nex` 081baed2a7592d46cd8460a6750d014b; verified 2026-12-13
-- The Sacred Armour of Antiriad (48K) (the_sacred_armour_of_antiriad): `the_sacred_armour_of_antiriad.nex` da6ff8f0b4bf648cb3ad9406e435c8b1, `the_sacred_armour_of_antiriad_sprites.nex` 0b30b6193bdea99adfdae837adf1bfa1; verified never
+- The Sacred Armour of Antiriad (48K) (the_sacred_armour_of_antiriad): `the_sacred_armour_of_antiriad.nex` da6ff8f0b4bf648cb3ad9406e435c8b1, `the_sacred_armour_of_antiriad_sprites.nex` 0b30b6193bdea99adfdae837adf1bfa1; verified 2026-12-14
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

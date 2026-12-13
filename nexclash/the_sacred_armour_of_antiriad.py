@@ -20,6 +20,8 @@ import os
 from . import enginekit, hooklib, hwaddr, sitetable, tailplace
 from .detectors import is_the_sacred_armour_of_antiriad      # noqa: F401  (the registry's detector)
 
+CMP = tuple(hooklib.CMP_R)                  # the engine contract's name (R is handled apart below)
+
 NAME = 'the_sacred_armour_of_antiriad'
 T = sitetable.load(NAME)
 S = T.site
@@ -365,7 +367,7 @@ def event(patch, addr, mem, regs, m_attr, alt, hwst):
     sh = pg.pages[SH_PAGE]
     hwst['page'] = list(sh)
     om, pmm = o.memory, p.memory
-    for i in hooklib.CMP_R:
+    for i in CMP:
         if i == 15:
             continue
         if o.registers[i] != p.registers[i]:
@@ -553,6 +555,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         def on_write(self, a, v, pc, mem):
             if ATTR <= a < ATTR + ATTR_N and st['m'] is not None and pc not in allowed:
                 c['colour write outside the hooks at 0x%04X!' % pc] += 1
+
+        def on_desync(self, *a):
+            c['replay desynchronised!'] += 1
 
         def on_frame(self, n):
             st['frame'] = n
