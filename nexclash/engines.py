@@ -204,6 +204,7 @@ ENGINES = [
     ('la_espada_sagrada', 'is_la_espada_sagrada', None),                  # La Espada Sagrada (48K): every figure of the entity loop a sprite, tile pairs cached
     ('automania', 'is_automania', None),                                  # Automania (48K game on a 128K snapshot): every XOR figure a sprite over the ULA
     ('dingo', 'is_dingo', None),                                           # Dingo (48K): the monsters, Dingo and Ted as sprites over the game's own XOR plots
+    ('snare', 'is_snare', None),                                                          # Snare (128K): the moving figures as hardware sprites (record-driven plotter hook)
 ]
 
 

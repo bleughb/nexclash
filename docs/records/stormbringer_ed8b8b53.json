@@ -64,13 +64,13 @@
    "nexclash/buildcore.py": "f3592850f826ca7c",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
-   "nexclash/detectors.py": "f3931e7a7bab0d53",
+   "nexclash/detectors.py": "f9a0c983d7d91920",
    "nexclash/dizzy5.py": "77f5d59367478c11",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "9d1737f812380b11",
+   "nexclash/engines.py": "5e829662888c1281",
    "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -92,7 +92,7 @@
    "recipe": "e1e2ff4f0100edb6",
    "proof": "ba4ba49a3471ffb6",
    "rom": "sinclair",
-   "dispatch": "e890e1d0dbcb56e8"
+   "dispatch": "a2b5738fb6685d6f"
   },
   "date": "2026-12-13",
   "accepted": "stormbringer"

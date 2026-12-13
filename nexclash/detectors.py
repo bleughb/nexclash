@@ -3945,3 +3945,19 @@ def is_dingo(snap):
         return t.accepts(snap)
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False
+
+
+# snare  (is_snare)
+# ----------------------------------------------------------------------------
+
+def is_snare(snap):
+    """128K, and every site of docs/sites/snare.json holds the unpatched game's bytes. The snapshot's header says '+2'
+    (SkoolKit '+2' or '128K'), so the machine string is not compared; the sites decide."""
+    from . import sitetable
+    try:
+        t = sitetable.load('snare')
+        if getattr(snap, 'machine', None) is None:
+            return getattr(snap, 'is128', False) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return snap.machine in ('128K', '+2') and not [m for m in t.check(snap) if m[0] != 'machine']
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False

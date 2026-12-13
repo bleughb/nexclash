@@ -1,0 +1,240 @@
+{
+ "name": "snare",
+ "order": 439,
+ "game": "Snare (Holburn, 128K)",
+ "doc": "snare.md",
+ "engine": "snare",
+ "reference": "snare",
+ "inputs": {
+  "snapshot": {
+   "name": "snare.z80",
+   "md5": "96320f0872f7e700adb5b2a8f7311ac6",
+   "path": "snare/snare.z80",
+   "note": "128K snapshot at the start of play"
+  },
+  "recordings": [
+   {
+    "name": "rec.rzx",
+    "md5": "249a4d0434077b17bd4d831a7fd2e499",
+    "path": "snare/rec.rzx",
+    "role": "play: 80,219 frames, several levels"
+   }
+  ]
+ },
+ "modules": [
+  "snare"
+ ],
+ "own_modules": [
+  "snare"
+ ],
+ "data": [
+  "docs/profiles/snare.json",
+  "asm/snare_hooks.asm",
+  "docs/sites/snare.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "rec.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "auto: the replay compared in windows (every hook site, original against hook, registers, memory, sprite pixels, the screen outside the sprites), unit cases, negative controls, 128K boot checks"
+ },
+ "outputs": {
+  "plain": {
+   "file": "snare.nex",
+   "md5": "746d0da5b800491ec2d6b19f396eb2e9"
+  },
+  "sprites": {
+   "file": "snare_sprites.nex",
+   "md5": "081baed2a7592d46cd8460a6750d014b"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Snare (128K)",
+  "engine_col": "snare (snare.md)",
+  "build": "snare_sprites.nex (the three moving figure types as 4-bit sprites, one colour per type; scenery, items, explosions and text stay on the ULA; original pace)",
+  "software": "replay of the recording in windows, unit cases, negatives, boot checks",
+  "hardware": "not run",
+  "next": "hardware play; the swarm level with type 8 on the screen"
+ },
+ "checks": [
+  "asm2profile:snare"
+ ],
+ "techniques": [
+  {
+   "application": "snare.owner",
+   "id": "patch.pixel-ownership",
+   "revision": 5,
+   "target": "a figure moves between sprite and screen without leaving pixels behind",
+   "phases": []
+  },
+  {
+   "application": "snare.cache",
+   "id": "optimise.pattern-cache",
+   "revision": 3,
+   "target": "4-bit patterns uploaded on first use, cached by graphic address",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/snare.md#verification"
+   ],
+   "coverage": "the sampled windows of the recording: the hook's cycles per plot against the original's",
+   "result": "the hook is cheaper than the original plotter, so no pace limiter"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/snare.md#verification"
+   ],
+   "coverage": "the plotter, the level loop, the dissolve effect; R is read at two places and not compared",
+   "result": "the plotter's own scratch words are private; the dissolve reads the screen and is drawn there"
+  },
+  "decision": "sprite = record index for the types that move; the rest stays on the screen",
+  "next_experiment": "hardware play of the swarm level"
+ },
+ "results": [
+  {
+   "application": "snare.owner",
+   "check": "original against hook at every hook site of the sampled windows of the recording",
+   "scope": "windows of 400 frames every 4000 of the 80,219-frame recording, every dissolve and level start; see the notes",
+   "evidence": "games/snare.md#verification",
+   "status": "pass",
+   "build": "081baed2"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/snare_hooks.asm": "7b2feb72e81037fa",
+   "docs/profiles/snare.json": "9ff0e28dabc6706c",
+   "docs/sites/snare.json": "0df041bb9b66e01f",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "f9a0c983d7d91920",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "5e829662888c1281",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/snare.py": "f8669bae45bb8b59",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "9bd593cfe8ed1365",
+   "proof": "425af3a8040da68a",
+   "rom": "sinclair",
+   "dispatch": "3644727369ac6bd7"
+  },
+  "date": "2026-12-13",
+  "accepted": "snare"
+ },
+ "checked": {
+  "deps": {
+   "asm/snare_hooks.asm": "7b2feb72e81037fa",
+   "docs/profiles/snare.json": "9ff0e28dabc6706c",
+   "docs/sites/snare.json": "0df041bb9b66e01f",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "f9a0c983d7d91920",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "5e829662888c1281",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/snare.py": "f8669bae45bb8b59",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "9bd593cfe8ed1365",
+   "proof": "425af3a8040da68a",
+   "rom": "sinclair",
+   "dispatch": "3644727369ac6bd7"
+  },
+  "date": "2026-12-13",
+  "accepted": "snare"
+ }
+}
