@@ -318,6 +318,27 @@ def event(patch, pc, mem, R, ns, Sim, hook_mem, st):
     return fails, p_after, o_after, ns2
 
 
+def seed(patch, Sim, hm, ns, R, drawn):
+    """A window that starts mid-level: the hook's state for the figures the game had drawn by then, as its own plots
+    left it (a sprite shown for each sprite figure; a figure that left through the dissolve is marked as on the screen)."""
+    for idx, (x, y, f) in sorted(drawn.items()):
+        if f is None:
+            hm[patch.syms['state'] + idx] = 2
+            continue
+        saved = bytes(hm[FLD:FLD + 7])
+        hm[FLD:FLD + 7] = f
+        regs = list(R)
+        regs[3] = idx
+        regs[12] = (R[12] - 2) & 0xFFFF
+        hm[regs[12]] = 0
+        hm[regs[12] + 1] = 0
+        sp = _machine(Sim, hm, regs, ns, 'p')
+        sp.registers[24] = patch.entry(A_PLOT)
+        _run(sp, 0)
+        hm[:] = sp.memory
+        hm[FLD:FLD + 7] = saved
+
+
 def dissolve_fields(mem, R, look):
     """The seven plotter fields the skull's effect draws at its source position: DE = y:x, IX = the record, look = the
     frame * 8 + anim the hook last drew for it (the picture on the game's own screen is that one, not the record's now)."""
@@ -450,7 +471,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, shot=None):
                     c['attribute cells the original painted outside a sprite (colour residue)'] += 1
                     continue
                 bad += 1
-                first = first or (hex(s0 + a), x, y, boxes[:3], near(mem, x, y))
+                first = first or (hex(s0 + a), x, y, boxes[:3], near(mem, x, y), mem[s0 + a], ps[s0 + a])
         c['screen checks'] += 1
         if bad:
             fail('screen differs outside the sprites', (bad, first))
@@ -464,7 +485,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, shot=None):
             c['plots'] += 1
             if R[3] < NPAT:                  # where the game's own screen last had each sprite figure drawn
                 if M[FLD + 4] in SPRITE_TYPES:
-                    drawn[R[3]] = (M[FLD + 1] * 8 + 2 * M[FLD + 3], M[FLD] * 8 + 2 * M[FLD + 2])
+                    drawn[R[3]] = (M[FLD + 1] * 8 + 2 * M[FLD + 3], M[FLD] * 8 + 2 * M[FLD + 2], bytes(M[FLD + k] for k in range(7)))
                 else:
                     drawn.pop(R[3], None)
         if pc in (A_BEGIN, A_EXIT):
@@ -473,7 +494,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, shot=None):
             ix = R[8] << 8 | R[9]
             i = (ix - LIST) // 16
             if i < NPAT and M[ix + 5] in SPRITE_TYPES:
-                drawn[i] = (M[ix + 2] * 8 + 2 * M[ix + 4], M[ix + 1] * 8 + 2 * M[ix + 3])
+                drawn[i] = (M[ix + 2] * 8 + 2 * M[ix + 4], M[ix + 1] * 8 + 2 * M[ix + 3], None)
         if pc == A_BEGIN:
             box['base'] = box['frame']
         if not (in_window(box['frame']) or pc in (A_BEGIN, A_DISS)):
@@ -487,8 +508,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, shot=None):
             box['hm'][DATA_AT:DATA_AT + len(patch.data)] = patch.data
             box['ns'] = NextState()
             box['ps'] = bytearray(mem)
-            for x, y in drawn.values():      # a window that starts mid-level: the sprites never drew these on the hook's screen
+            for x, y, _ in drawn.values():   # a window that starts mid-level: the sprites never drew these on the hook's screen
                 clear_box(box['ps'], x, y)
+            seed(patch, Sim, box['hm'], box['ns'], list(R), drawn)
         hm = box['hm']
         # the game's own writes since the last event reach the hook's memory (everything but its area and the screen
         # its sprites replaced): the hook's image of the game is the original's with the hook area from its own run
