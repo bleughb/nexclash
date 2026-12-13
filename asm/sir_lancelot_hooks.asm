@@ -205,6 +205,94 @@ hide:   nextreg 0x34,a
         ALIGN 32
 PIXTAB: db 0x00,0x00, 0x00,0x01, 0x00,0x10, 0x00,0x11, 0x01,0x00, 0x01,0x01, 0x01,0x10, 0x01,0x11
         db 0x10,0x00, 0x10,0x01, 0x10,0x10, 0x10,0x11, 0x11,0x00, 0x11,0x01, 0x11,0x10, 0x11,0x11
+; ---- attribute shadow (round 2): the colour map the game's logic reads lives at 0xD800-0xDAFF (visible map | 0x8000).
+; The routine at 0x60B1 builds every cell address the readers and the figure painter use (OR 0x58 -> 0xD8 at
+; local.attr.base+1), so they see only the shadow. The scenery writers below store to the shadow and to the visible
+; map. DE/HL hold the shadow (DE) or visible (HL) address as the game's code leaves them; SET/RES 7 flip between.
+; ---- local.attr.wipe: LD (HL),A / ADD HL,DE / DJNZ, rows of cells set to 0 ----------------------------------------
+e_wipe:
+wipe_l:     ld (hl),a
+        set 7,h
+        ld (hl),a
+neg_w:
+        res 7,h
+        add hl,de
+        djnz wipe_l
+        jp SITE_LOCAL_ATTR_WIPE + 4
+
+; ---- local.attr.feature: the two cells of a room feature, value 0x46 ---------------------------------------------
+e_feat:
+feat_l:     ld (hl),a
+        set 7,h
+        ld (hl),a
+        res 7,h
+        inc l
+        ld (hl),a
+        set 7,h
+        ld (hl),a
+        res 7,h
+        add hl,de
+        djnz feat_l
+        jp SITE_LOCAL_ATTR_FEATURE + 6
+
+; ---- local.attr.clear: LD BC,02FF / LD (HL),7 / LDIR / RET, the map filled with white ------------------------------
+e_clr:  ld bc,0x02FF
+        ld (hl),7
+        ldir
+neg_c:
+        push de
+        push hl
+        ld hl,0xD800
+        ld de,0xD801
+        ld bc,0x02FF
+        ld (hl),7
+        ldir
+        pop hl
+        pop de
+        ret
+
+; ---- local.attr.marker: DE = shadow cell; LD (DE),A / INC E / LD (DE),A / RET ---------------------------------------
+e_mark: ld (de),a
+        res 7,d
+        ld (de),a
+        set 7,d
+        inc e
+        ld (de),a
+        res 7,d
+neg_m:
+        ld (de),a
+        set 7,d
+        ret
+
+; ---- local.attr.cycle: DE = shadow cell; LD (DE),A / BIT 1,(IY+10) -----------------------------------------------
+e_cyc:  ld (de),a
+        res 7,d
+neg_y2:
+        ld (de),a
+        set 7,d
+        bit 1,(iy+10)
+        jp SITE_LOCAL_ATTR_CYCLE + 5
+
+; ---- local.attr.tile: DE = shadow cell; LD (DE),A / POP DE / RET -------------------------------------------------
+e_tile: ld (de),a
+neg_t:
+        res 7,d
+        ld (de),a
+        pop de
+        ret
+
+; ---- local.attr.blast (never reached in the recording): DE = shadow cell, two cells of 0x57 -----------------------
+e_blast:
+        ld (de),a
+        res 7,d
+        ld (de),a
+        set 7,d
+        inc de
+        ld (de),a
+        res 7,d
+        ld (de),a
+        set 7,d
+        jp SITE_LOCAL_ATTR_BLAST + 3
 rom_end:
 
 ; ---- start-up, called once by the stub --------------------------------------------------------------
@@ -243,6 +331,11 @@ setup:  ld bc,HW_PORT_SPRITE_SLOT            ; the NSPR pattern slots zero
         cp 128
         jr nz,.h
         nextreg 0x15,0x01
+neg_s:
+        ld hl,0x5800            ; the shadow starts as a copy of the visible map
+        ld de,0xD800
+        ld bc,0x0300
+        ldir
         ret
 colours:
         db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6

@@ -39,6 +39,62 @@
    "note": "the attribute-cell painter: skips attribute 0x46, else stores the figure colour. Kept as the game has it: the ladder, wall and bright tests read the painted cells"
   },
   {
+   "name": "local.attr.base",
+   "addr": "0x60B7",
+   "bytes": "f65857",
+   "mask": "ffffff",
+   "note": "the cell-address builder (pixel address to attribute address): OR 0x58. Patched: the operand byte (0x60B8) 0x58 -> 0xD8, so every logic reader and the figure painter use the shadow colour map at 0xD800-0xDAFF"
+  },
+  {
+   "name": "local.attr.wipe",
+   "addr": "0x5D96",
+   "bytes": "771910fc",
+   "mask": "ffffffff",
+   "note": "loop LD (HL),A / ADD HL,DE / DJNZ: rows of cells set to 0. Patched: JP to the hook that stores to the visible map and the shadow"
+  },
+  {
+   "name": "local.attr.feature",
+   "addr": "0x5FDC",
+   "bytes": "772c771910fa",
+   "mask": "ffffffffffff",
+   "note": "loop that sets two cells of a room feature to 0x46. Patched: JP to the dual store hook"
+  },
+  {
+   "name": "local.attr.clear",
+   "addr": "0x6079",
+   "bytes": "01ff023607edb0c9",
+   "mask": "ffffffffffffffff",
+   "note": "room clear tail: LD BC,02FF / LD (HL),7 / LDIR / RET (map filled with white). Patched: JP to the hook that fills both maps"
+  },
+  {
+   "name": "local.attr.marker",
+   "addr": "0x6457",
+   "bytes": "121c12c9",
+   "mask": "ffffffff",
+   "note": "flashing marker: two cells set to 0x96 through the cell address builder. Patched: JP to the dual store hook"
+  },
+  {
+   "name": "local.attr.cycle",
+   "addr": "0x6494",
+   "bytes": "12fdcb0a4e",
+   "mask": "ffffffffff",
+   "note": "item colour cycle: LD (DE),A / BIT 1,(IY+10). Patched: JP to the dual store hook (runs the BIT)"
+  },
+  {
+   "name": "local.attr.tile",
+   "addr": "0x6618",
+   "bytes": "12d1c9",
+   "mask": "ffffff",
+   "note": "scenery tile colour store: LD (DE),A / POP DE / RET. Patched: JP to the dual store hook"
+  },
+  {
+   "name": "local.attr.blast",
+   "addr": "0x5CC9",
+   "bytes": "121312",
+   "mask": "ffffff",
+   "note": "death flash: two cells of 0x57 (not reached by the recording). Patched: JP to the dual store hook"
+  },
+  {
    "name": "screen.clear",
    "addr": "0x606D",
    "bytes": "21004011014001001875edb0",
