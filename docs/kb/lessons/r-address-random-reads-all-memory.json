@@ -7,6 +7,12 @@
    "game": "games/heartland.md",
    "text": "Random routine 0xBBF3 reads address A*257 (A = R XOR last byte); the first design passed every picture check and failed only the whole-state comparison, 906 steps in.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/b_c_bill.md",
+   "text": "Random routine 0xD8E1 returns the byte at a stepped 16-bit address (not R): 57 attribute reads (8 on painted cells) and 499 pixel reads (39 on figure bits) in 45,289 frames; the gate had rated the game 'no logic read-back'.",
+   "quote": "reads one byte at a walking address that falls anywhere in memory",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

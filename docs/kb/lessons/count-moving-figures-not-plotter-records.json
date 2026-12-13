@@ -15,6 +15,12 @@
    "text": "Seven figure slots at 4 sprites each; patterns are not resident: a figure's patterns are rebuilt from its graphic only when its graphic address changed (cache per slot), the cost being the upload on a change.",
    "quote": "only when its graphic address changed since the last upload",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/b_c_bill.md",
+   "text": "Toggling XOR queue entries (same position, frame, descriptor) leaked: alive count 9 at frame 2,000, 55 at 44,000, because scene redraws overwrite figures with no erase entry.",
+   "quote": "its count climbs from 9 to 55 over the recording",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
