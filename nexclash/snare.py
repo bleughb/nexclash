@@ -399,6 +399,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, shot=None):
     areas = list(range(CODE_AT, CODE_AT + len(patch.code))) + list(range(DATA_AT, DATA_AT + len(patch.data)))
     box = {'area0': None, 'base': 0, 'frame': 0, 'hm': None, 'ns': NextState(), 'last': None, 'ps': None, 'sp': None}
     states = []
+    drawn = {}
     pcs = {A_PLOT, A_BEGIN, A_EXIT, A_DISS}
     patched = set()
     for a, old, new in patch.sites:
@@ -461,6 +462,13 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, shot=None):
             return
         if pc == A_PLOT:
             c['plots'] += 1
+            if R[3] < NPAT:                  # where the game's own screen last had each sprite figure drawn
+                if M[FLD + 4] in SPRITE_TYPES:
+                    drawn[R[3]] = (M[FLD + 1] * 8 + 2 * M[FLD + 3], M[FLD] * 8 + 2 * M[FLD + 2])
+                else:
+                    drawn.pop(R[3], None)
+        if pc in (A_BEGIN, A_EXIT):
+            drawn.clear()
         if pc == A_BEGIN:
             box['base'] = box['frame']
         if not (in_window(box['frame']) or pc in (A_BEGIN, A_DISS)):
@@ -474,6 +482,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, shot=None):
             box['hm'][DATA_AT:DATA_AT + len(patch.data)] = patch.data
             box['ns'] = NextState()
             box['ps'] = bytearray(mem)
+            for x, y in drawn.values():      # a window that starts mid-level: the sprites never drew these on the hook's screen
+                clear_box(box['ps'], x, y)
         hm = box['hm']
         # the game's own writes since the last event reach the hook's memory (everything but its area and the screen
         # its sprites replaced): the hook's image of the game is the original's with the hook area from its own run
@@ -512,8 +522,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, shot=None):
         if pc == A_PLOT:
             screen_check(o_after, ps2)
         c['most sprites'] = max(c['most sprites'], len(ns2.visible()))
-        if pc == A_EXIT:
-            box['hm'] = None
+        if pc == A_EXIT or (pc == A_DISS and not in_window(box['frame'])):
+            box['hm'] = None            # a dissolve outside a window stands alone: nothing of it may carry to a later window
             box['last'] = None
 
     def on_frame(sim):
