@@ -376,7 +376,8 @@ def run_kind(patch, kind, hp, mem0, regs, ns, Sim, ret=None, mode='normal'):
             # the game's own composer wraps a row at a 256-byte page: part of the figure lands above its rectangle
             # (the same bytes the patched path leaves there); the sprite shows the rectangle only: a named exception
             outside = [a for a in range(BACK, BACK + 0x1000) if a not in rect and so.memory[a] != mem0[a]]
-            if outside and not any(f[0] == 'memory' for f in fl):
+            crosses = (buf & 255) + 32 * (h - 1) > 255      # a tall figure: the wrapped rows can land inside its own rectangle
+            if (outside or crosses) and not any(f[0] == 'memory' for f in fl):
                 info['wrap_px'] = diff
                 info['pix_diff'] = 0
                 diff = 0
@@ -764,7 +765,7 @@ def auto(a, z80, name, out, say):
             '%d shot paints -> %s' % (
                 os.path.basename(str(r)), c['frames'], c['plots'], c['other callers'], c['tiles'], c['pixels compared'], c['pixels different'],
                 c['commit hooks'], c['hide hooks'], c['attr hooks'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
-        say('Exception : %d plots wrapped a row at a 256-byte page of the game buffer: its composer writes part of the figure above its own rectangle, '
+        say('Exception : %d plots wrapped a row at a 256-byte page of the game buffer: its composer writes rows of the figure 8 rows too high (above or inside its own rectangle), '
             'and the sprite shows the rectangle only (%d pixels; the buffer bytes are identical to the original)' % (
                 c['plots wrapped at a 256-byte page (exception)'], c['pixels in them not shown (exception)']))
         for k, v in ex.items():

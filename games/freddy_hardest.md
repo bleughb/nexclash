@@ -3,11 +3,10 @@
 Techniques: `detect.pacing-structure`, `patch.scratch-redirect`, `optimise.pattern-cache`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
-Stage: analysis only (gate re-proved on the whole recording, design proposed, sites table planned). Nothing built: no engine, no hooks, no record. Inputs: game.z80 sha256 266ab577746b, rec.rzx 7c500a954abe (59,163 frames, one recording, human). Start with: a builder re-proves every address here by bytes, then builds `patch.scratch-redirect` on the address helper 0xF677 (Design) and the commit at 0xF6DB; rename the planned sites table to .json when the engine is registered.
-Findings not yet lessons: none; every one is in "## Open
-- The start-up tail at 0x5B00-0x5BFF is proven untouched over the whole recording (256 bytes only: a builder checks the boot and hook code fits, else uses 0xAF81-0xB138).
-- Exact T of 0xF562 per (width, rows, x&7, flip) is not modelled; only the measured spread (4,371 to 88,729 T).
-- Colour per type is a proposal; the owner has not approved one.
+Stage: B2 done (full verifier: plot, commit, hide and shot-paint sites, unit tests, 7 negative controls, colour proof, pace). Next: B3 (owner-facing checks, hardware play). Inputs: game.z80 sha256 266ab577746b, rec.rzx 7c500a954abe (59,163 frames, human). Not covered by the recording: pause, side B, message windows over the play area, the pickup icon plot and the pad plot on the ULA (kept as the original, unit tested), shot-paint rectangles wider than the cap (kept original, unit tested). Colours (agent choice, provisional): Freddy 15, fighters 10, bursts/dots/explosion 14, aliens 12, gun/wedge 13, npc 11, ship 15.
+Hardware risks: floating bus not used (no substitute wait); pace window is a real risk: a first showing of a figure image (cache miss) costs up to about 0.3 frame at 3.5 MHz-equivalent time because the 256-byte upload and the tile build run on the CPU; repeats are at the original's time.
+Blitter evaluation: CPU: 436 bytes a frame in block operations (worst frame 4432) in blocks of 2 to 8 bytes (scratch fills, rectangle rows, attribute cells), below the crossover; candidate: the 256-byte pattern upload of a cache miss by zxnDMA, estimated saving about 2,000 T per miss (about 2,100 misses in 20,000 frames), left on the CPU for now.
+Open decisions: none.
 
 ## Lessons
 - [kb lesson.sprite-vs-pattern-limit: here 379 raw, 345 mirror-canonical tiles over the whole recording] worked: capture the picture and mask streams at the post-clip point of the plotter (0xF5E2) in a C-simulator trace hook for all 50,496 plots, drop clipped variants, count distinct 16x16 tiles with and without mirrors, then run an LRU-128 replay for the upload rate (7,137 uploads in 15,396 updates, worst 14 in one update). A 5,001-frame view would have shown far fewer images because the late scenes (interlude, ship) bring their own.
@@ -44,9 +43,9 @@ Findings not yet lessons: none; every one is in "## Open
 - cause: design-change: the hide site is the room-entry screen clear (0xD3A3) only: the menu screens in the recording (frames 56117 and 57417) start with the same clear, and the ending text follows a commit with an empty list.
 
 ## Friction
-- reuse: [none: the shared probes for tile counts, readers and cost were enough; the stream capture needed a new hook, kept in scratch only]
-- retries: [none: no attempt lost to a toolkit mistake that changes the plan; the polarity error was ours and is in Lessons]
-- environment: [none: no git or harness workaround; the whole survey took 45 minutes in the background]
+- reuse: [none: the shared probes and the karnov and snare engines were enough; the C-simulator replay and mkrecord worked as documented]
+- retries: [local: three verify reruns of 3 to 4 minutes each for a page-wrap mismatch that needed a write trace; no toolkit fault]
+- environment: [none: no git or harness workaround; full-length verify runs go to the background]
 - hand-rolled: [local: stream capture at the post-clip point and the clean-copy attribute compare were hand-written C-simulator hooks; a shared "capture streams per plot" probe would help the next game]
 - scratch: [local: scratch probes in the analyst's folder are not kept, the numbers above are the record]
 
