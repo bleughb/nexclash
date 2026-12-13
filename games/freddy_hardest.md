@@ -1,0 +1,44 @@
+# Freddy Hardest (48K game in a 128K snapshot, side-view fighter in an alien base, figures composed in a back buffer)
+
+Techniques: `detect.pacing-structure`, `patch.scratch-redirect`, `optimise.pattern-cache`, `patch.pace-limiter`, `patch.preserve-r`
+
+## Next session
+Stage: analysis only (gate re-proved on the whole recording, design proposed, sites table planned). Nothing built: no engine, no hooks, no record. Inputs: game.z80 sha256 266ab577746b, rec.rzx 7c500a954abe (59,163 frames, one recording, human). Start with: a builder re-proves every address here by bytes, then builds `patch.scratch-redirect` on the address helper 0xF677 (Design) and the commit at 0xF6DB; rename docs/sites/freddy_hardest.json.planned when the engine is registered.
+Findings not yet lessons: none; every one is in "## Open
+- The start-up tail (where the engine's boot and hook code lives) is NOT proven free: page 0x5B00 holds the 128K ROM stub in the snapshot, and the 5,001-frame gate claim was not re-proved. A builder runs the canary-fill replay over the whole recording first.
+- Exact T of 0xF562 per (width, rows, x&7, flip) is not modelled; only the measured spread (4,371 to 88,729 T).
+- Colour per type is a proposal; the owner has not approved one.
+
+## Lessons
+- [kb lesson.sprite-vs-pattern-limit: here 379 raw, 345 mirror-canonical tiles over the whole recording] worked: capture the picture and mask streams at the post-clip point of the plotter (0xF5E2) in a C-simulator trace hook for all 50,496 plots, drop clipped variants, count distinct 16x16 tiles with and without mirrors, then run an LRU-128 replay for the upload rate (7,137 uploads in 15,396 updates, worst 14 in one update). A 5,001-frame view would have shown far fewer images because the late scenes (interlude, ship) bring their own.
+- [kb lesson.figure-colour-cells-read-back-as-map: the attribute map is read here, but never a figure's own paint] worked: probe the four readers of the attribute buffer (0xCF4F, 0xCFC1, 0xD449, 0xD502) with the clean copy at 0x7200 and the rectangles painted by 0xF8A9 in the same update; 45 of 4,610 reads hit a painted cell and the compare outcome never changed. The reads are of scenery cells; the one figure painter (shots, 0xEEA4) is removable and a builder proves it by undoing its stores.
+- [kb lesson.128k-snapshot-may-be-48k-game: a 128K snapshot (7FFD 0x10) that is a 48K game] worked: port census over the whole recording: 1,216,436 OUT, all to 0xFE, no 7FFD, no AY. But the game still fetches the 48K ROM 46.5 million times for the keyboard scan (0x028E-0x02B1), so the engine must keep the ROM paged; "48K game" does not mean "no ROM".
+- [kb lesson.survey-frames-are-where-it-stopped: gate saw 5,001 of 59,163 frames] failed: the gate's short window (no frame sync, five callers, no interlude) missed the starfield interlude (dots on black), the end ship scene (caller 0xFCBD) and 11 of 16 CALL sites' later behaviour; the claimed free tail at 0x5B00 is the 128K stub. Warning sign: a gate line that lists "N callers reached" with fewer than the CALL sites a disassembly finds. Cost: a full re-run (about 45 minutes for the survey) and every table redone.
+- [local: picture and mask stream polarity of this game's plotter, not shared] failed: the first tile counter treated mask 0xFF as "empty" and padded with 0xFF; the real mask bit 1 is the silhouette that is cleared, so padding and the empty test were wrong and early tile totals were inflated. Caught by rendering the images to a sheet and looking at them; render a sample of every size before counting.
+- [local: this analysis's replay probe, not a shared recipe yet] worked: a SkoolKit C-simulator trace hook (one pass, hooks at the plotter, readers and commit) replays all 59,163 frames in about 100 to 140 seconds against about 9 minutes for one writers pass and 35 to 45 for the whole-recording run of the shared pipeline, so each new question about the whole recording cost about two minutes.
+- [local: the sprite callers EC06 and EC53 are drawn between aliens and Freddy] process: depth is draw order, so a figure plotted between two sprite figures must be a sprite or it shows through; list callers in relative plot order before deciding which stay on the ULA, not only which move.
+- [local: shared 0xF677 address helper shows the redirect point] process: 66,921 calls of one constant-length helper by plot, save and restore make it the single redirect point; look for the routine that turns (x,y) into a buffer address before looking at the plot loops.
+
+## Friction
+- reuse: [none: the shared probes for tile counts, readers and cost were enough; the stream capture needed a new hook, kept in scratch only]
+- retries: [none: no attempt lost to a toolkit mistake that changes the plan; the polarity error was ours and is in Lessons]
+- environment: [none: no git or harness workaround; the whole survey took 45 minutes in the background]
+- hand-rolled: [local: stream capture at the post-clip point and the clean-copy attribute compare were hand-written C-simulator hooks; a shared "capture streams per plot" probe would help the next game]
+- scratch: [local: scratch probes in the analyst's folder are not kept, the numbers above are the record]
+
+## Technique use
+- patch.scratch-redirect: helped (recognise lists the buffer copy and the shared address helper; both exist here; no failure to correct).
+- optimise.pattern-cache: helped (the count over 128 decided it).
+- patch.preserve-r: helped (one reader 0xE866).
+
+## Lesson use
+- lesson.sprite-vs-pattern-limit: used
+- lesson.figure-colour-cells-read-back-as-map: used
+- lesson.128k-snapshot-may-be-48k-game: used
+- lesson.survey-frames-are-where-it-stopped: used
+- lesson.count-moving-figures-not-plotter-records: used
+- lesson.sprite-slot-follows-figure-not-record-index: helped (sprite index by draw order)
+- lesson.bound-check-partial-plots-and-hook-site-writes: helped (the 9,142 clipped plots)
+- lesson.prove-identity-from-own-bytes: used
+
+## Stage log

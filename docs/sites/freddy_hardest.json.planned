@@ -1,0 +1,202 @@
+{
+ "game": "Freddy Hardest (T261)",
+ "machine": "48K",
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xF562",
+   "bytes": "ed4b8cf72a7bf97e4fe68007",
+   "mask": "ffff0000ff0000ffffffffff",
+   "note": "the figure plotter (16 CALL sites); entry loads width/height and the sprite header, flips the picture streams in place when the facing changed, clips vertically, then composes into the back buffer 0x6200. Planned: JP to the hook; the hook reads the caller's return address (stack top) to tell sprite figures from scenery, and records x,y (0xF81A word), size (0xF78C/0xF78D), picture stream (0xF78A) and mask stream (0xF97D)"
+  },
+  {
+   "name": "local.plot.postclip",
+   "addr": "0xF5E2",
+   "bytes": "cd77f6e5cd88f6e1",
+   "mask": "ff0000ffff0000ff",
+   "note": "common point after the clip for the aligned and shifted paths (also reached from the top-clip paths): width in 0xF78C, rows in 0xF78D, streams advanced past clipped rows. Planned: the figure hook reads its final geometry here, and skips the compose and the save for sprite figures (JP to the plot's RET path with the stack as at entry)"
+  },
+  {
+   "name": "local.compose.shifted",
+   "addr": "0xF5F5",
+   "bytes": "d9472a8af7ed5b7df93a8df7",
+   "mask": "ffffff0000ff0000ff0000ff",
+   "note": "composer for x not a multiple of 8 (only x&7 = 2, 4, 6 occur): EXX pair, shift tables 0x5C/0x5D, 0x5E/0x5F, 0x60/0x61; mask stream clears (AND), picture stream XORs ink"
+  },
+  {
+   "name": "local.compose.aligned",
+   "addr": "0xF641",
+   "bytes": "e5c12a8af7ed5b7df93a8df7",
+   "mask": "ffffff0000ff0000ff0000ff",
+   "note": "composer for x a multiple of 8, entered by JR Z from 0xF5EF and from the OR plotter 0xF63A; OR/AND pair per byte"
+  },
+  {
+   "name": "local.plot.or.entry",
+   "addr": "0xF63A",
+   "bytes": "ed5b1af8cd77f6e5c12a8af7",
+   "mask": "ffff0000ff0000ffffff0000",
+   "note": "second plotter, one CALL site (0xD337): room-load objects (2x8 and 2x16, 165 plots); scenery, not converted"
+  },
+  {
+   "name": "local.save.entry",
+   "addr": "0xF688",
+   "bytes": "dd2a92f73a95f73c3295f7",
+   "mask": "ffff0000ff0000ff0000ff",
+   "note": "saves the buffer rectangle under a plot into the rect store at 0x7600 (6 bytes a rect, count in 0xF795, pointer in 0xF792); runs once per plot"
+  },
+  {
+   "name": "local.restore.entry",
+   "addr": "0xF6DB",
+   "bytes": "dd2a92f73a95f7b7c8",
+   "mask": "ffff0000ff0000ffff",
+   "note": "restores every saved rectangle (LDI loop at 0xF704) at the end of an update; 11 CALL sites, one per scene routine. Planned: the sprite commit hook runs first (sprites placed from this update's plot list after the visible copy), then falls into the original"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xF72C",
+   "bytes": "01000fdd214cbc210062",
+   "mask": "ff0000ffff0000ff0000",
+   "note": "copies the back buffer 0x6200 (128 rows x 30 bytes) to the screen through the cell map at 0xBC4C, once per update; unchanged"
+  },
+  {
+   "name": "local.attrcopy.entry",
+   "addr": "0xF8EC",
+   "bytes": "01e001210074110058",
+   "mask": "ff0000ff0000ff0000",
+   "note": "copies the attribute buffer 0x7400 to 0x5800 once per update; unchanged"
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0xF8A9",
+   "bytes": "ed4b1af808c5cb38cb38cb38",
+   "mask": "ffff0000ffffffffffffffff",
+   "note": "paints a rectangle of the attribute buffer 0x7400 at the position 0xF81A with size 0xF97F; 13 CALL sites, one of them (0xEEA4, shots) belongs to a sprite figure; the others paint scenery objects"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0xD3A3",
+   "bytes": "11016201ff0fedb0",
+   "mask": "ff0000ff0000ffff",
+   "note": "clears the back buffer (LDIR 0x6201.. from a zero at 0x6200) then fills the attribute buffer with white ink (0x07): room entry, 217 times in the recording"
+  },
+  {
+   "name": "local.attr.backup",
+   "addr": "0xCD3F",
+   "bytes": "210074110072010002edb0",
+   "mask": "ff0000ff0000ff0000ffff",
+   "note": "copies the clean attribute buffer 0x7400 to 0x7200 at every room entry (215 times); the loop restores from it"
+  },
+  {
+   "name": "local.caller.freddy",
+   "addr": "0xCEA1",
+   "bytes": "cd62f5cd2cf7",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xF562 then the next instruction; player figure, 3x40, most plots"
+  },
+  {
+   "name": "local.caller.freddy_pose2",
+   "addr": "0xD5B6",
+   "bytes": "cd62f5cd1ce5",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xF562 then the next instruction; player extra pose, 13 plots"
+  },
+  {
+   "name": "local.caller.fighter_a",
+   "addr": "0xDA3F",
+   "bytes": "cd62f5c3a4ce",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xF562 then the next instruction; crouched fighter 4x32"
+  },
+  {
+   "name": "local.caller.fighter_b",
+   "addr": "0xDB61",
+   "bytes": "cd62f53e0332",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xF562 then the next instruction; crouched fighter 4x32"
+  },
+  {
+   "name": "local.caller.bursts",
+   "addr": "0xDBE7",
+   "bytes": "cd62f5c9003a",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xF562 then the next instruction; bursts and shots, 4x8 and 2x16"
+  },
+  {
+   "name": "local.caller.fighter_c",
+   "addr": "0xDC67",
+   "bytes": "cd62f5c3a4ce",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xF562 then the next instruction; fighters 3x40 / 4x32 / 4x40"
+  },
+  {
+   "name": "local.caller.item_icon",
+   "addr": "0xE22C",
+   "bytes": "cd62f5dde1dd",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xF562 then the next instruction; pickup icon 2x16, animating in place: planned ULA"
+  },
+  {
+   "name": "local.caller.pad",
+   "addr": "0xE3F1",
+   "bytes": "cd62f5cd09ec",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xF562 then the next instruction; floor pad 5x8 at a fixed place, planned ULA"
+  },
+  {
+   "name": "local.caller.aliens",
+   "addr": "0xE631",
+   "bytes": "cd62f5dde118",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xF562 then the next instruction; aliens 3x40, discs and explosions 2x16: most plots of all"
+  },
+  {
+   "name": "local.caller.gun_slab",
+   "addr": "0xEC03",
+   "bytes": "cd62f5dde1c9",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xF562 then the next instruction; object 5x8 / 5x16, moves"
+  },
+  {
+   "name": "local.caller.wedge",
+   "addr": "0xEC50",
+   "bytes": "cd62f5dde1dd",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xF562 then the next instruction; object 2x8 / 2x16, moves"
+  },
+  {
+   "name": "local.caller.npc",
+   "addr": "0xEC97",
+   "bytes": "cd62f5dde1c9",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xF562 then the next instruction; standing character 3x40"
+  },
+  {
+   "name": "local.caller.dots",
+   "addr": "0xEE9E",
+   "bytes": "cd62f53a95df",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xF562 then the next instruction; tiny dots 2x8 (starfield interlude and shots), painted by 0xF8A9"
+  },
+  {
+   "name": "local.caller.unreached",
+   "addr": "0xEFE8",
+   "bytes": "cd62f5c91a00",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xF562 then the next instruction; CALL never reached in 59,163 frames"
+  },
+  {
+   "name": "local.caller.explosion",
+   "addr": "0xF104",
+   "bytes": "cd62f5cd1ce5",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xF562 then the next instruction; explosion 3x32, 6 plots"
+  },
+  {
+   "name": "local.caller.ship",
+   "addr": "0xFCBA",
+   "bytes": "cd62f5c90201",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xF562 then the next instruction; end-scene ship 5x16"
+  }
+ ]
+}
