@@ -134,6 +134,16 @@ h_plot: push af
         ld hl,state
         add hl,de
         ld (hl),1
+        ld hl,look                      ; the graphic last drawn for this record: frame * 8 + anim (the dissolve needs it)
+        add hl,de
+        ld a,(FLD+5)
+        add a,a
+        add a,a
+        add a,a
+        ld b,a
+        ld a,(FLD+6)
+        or b
+        ld (hl),a
         jr .out
 .full:  ld hl,v_ovf
         inc (hl)
@@ -354,9 +364,19 @@ h_diss: push af
         ld (FLD+1),a
         ld a,(ix+5)
         ld (FLD+4),a
-        ld a,(ix+6)
+        ld a,(v_idx)                    ; the picture on the original's screen is the graphic last drawn, not the record's now
+        ld e,a
+        ld d,0
+        ld hl,look
+        add hl,de
+        ld a,(hl)
+        rrca
+        rrca
+        rrca
+        and 3
         ld (FLD+5),a
-        ld a,(ix+7)
+        ld a,(hl)
+        and 7
         ld (FLD+6),a
         call orig
         ld hl,sv
@@ -435,6 +455,7 @@ clear:  ld b,NPAT
 ; palette indices (RRRGGGBB): 1 type 0 bright green, 2 type 2 bright red, 3 type 4 bright white
 colours: DB 0,0x1C,0xE0,0xFF
 tcol:   DB 1,0,2,0,3
+look:   DS NREC
 
 code_end:
         ORG SITE_LOCAL_SCRATCH_DATA

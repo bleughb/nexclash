@@ -301,7 +301,7 @@ def event(patch, pc, mem, R, ns, Sim, hook_mem, st):
         if pc == A_DISS:
             ix = R[8] << 8 | R[9]
             i = (ix - LIST) // 16
-            want = draw_on(Sim, mem, R, i, dissolve_fields(mem, R), hook_mem)
+            want = draw_on(Sim, mem, R, i, dissolve_fields(mem, R, hook_mem[patch.syms['look'] + i] if i < NPAT else 0), hook_mem)
             got = {a: p_after[a] for a in range(hwaddr.SCREEN, SCREEN_END) if p_after[a] != hook_mem[a]}
             if i < NPAT and mem[ix + 5] in SPRITE_TYPES:
                 st['dissolve figures'] += 1
@@ -318,11 +318,40 @@ def event(patch, pc, mem, R, ns, Sim, hook_mem, st):
     return fails, p_after, o_after, ns2
 
 
-def dissolve_fields(mem, R):
-    """The seven plotter fields the skull's effect draws at its source position: DE = y:x, IX = the record."""
+def dissolve_fields(mem, R, look):
+    """The seven plotter fields the skull's effect draws at its source position: DE = y:x, IX = the record, look = the
+    frame * 8 + anim the hook last drew for it (the picture on the game's own screen is that one, not the record's now)."""
     ix = R[8] << 8 | R[9]
     d, e = R[4], R[5]
-    return [d >> 3, e >> 3, (d & 7) >> 1, (e & 7) >> 1, mem[ix + 5], mem[ix + 6], mem[ix + 7]]
+    return [d >> 3, e >> 3, (d & 7) >> 1, (e & 7) >> 1, mem[ix + 5], look >> 3 & 3, look & 7]
+
+
+def find_look(Sim, mem, R, i):
+    """frame * 8 + anim whose picture the game's plotter would leave exactly as the screen shows at the source (the
+    figure was shown as a sprite before the window began, so the hook's own record of it is missing); the record's
+    own values when nothing matches."""
+    ix = R[8] << 8 | R[9]
+    f0 = dissolve_fields(mem, R, mem[ix + 6] << 3 | mem[ix + 7])
+    x, y = f0[1] * 8 + 2 * f0[3], f0[0] * 8 + 2 * f0[2]
+
+    def image(m):
+        out = []
+        for yy in range(y, min(y + 16, 192)):
+            row = hwaddr.SCREEN + ((yy & 7) << 8) + (((yy >> 3) & 7) << 5) + ((yy >> 6) << 11)
+            out.append(bytes(m[row + x // 8:row + (x + 15) // 8 + 1]))
+        return out
+    target = image(mem)
+    base = bytearray(mem)
+    base[hwaddr.SCREEN:hwaddr.SCREEN + 6144] = bytes(6144)
+    for fr in range(4):
+        for an in range(8):
+            w = draw_on(Sim, mem, R, i, f0[:5] + [fr, an], base)
+            m2 = bytearray(base)
+            for k, v in w.items():
+                m2[k] = v
+            if image(m2) == target:
+                return fr << 3 | an
+    return mem[ix + 6] << 3 | mem[ix + 7]
 
 
 def clear_box(mem, x, y):
@@ -383,6 +412,18 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, shot=None):
     def in_window(f):
         return (f - box['base']) % WINDOW < WINDOW_LEN       # from each level's start, so every level is covered
 
+    def near(mem, x, y):
+        """Records whose 16 x 16 footprint touches the byte: (index, type, x, y, shown by the hook)."""
+        out = []
+        for i in range(152):
+            r = LIST + 16 * i
+            if mem[r] == 0xFF:
+                break
+            fx, fy = mem[r + 2] * 8 + 2 * mem[r + 4], mem[r + 1] * 8 + 2 * mem[r + 3]
+            if fx - 8 < x + 8 and x < fx + 16 and fy - 8 < y + 1 and y < fy + 16:
+                out.append((i, mem[r + 5], fx, fy, i < NPAT and box['ns'].shown(i) is not None))
+        return out[:6]
+
     def screen_check(mem, ps):
         """The screen the hook leaves, outside the sprites' boxes, equals the game's own."""
         s0 = hwaddr.SCREEN
@@ -408,7 +449,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, shot=None):
                     c['attribute cells the original painted outside a sprite (colour residue)'] += 1
                     continue
                 bad += 1
-                first = first or (hex(s0 + a), x, y, boxes[:3])
+                first = first or (hex(s0 + a), x, y, boxes[:3], near(mem, x, y))
         c['screen checks'] += 1
         if bad:
             fail('screen differs outside the sprites', (bad, first))
@@ -451,9 +492,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, shot=None):
         if pc == A_DISS:
             i = ((R[8] << 8 | R[9]) - LIST) // 16
             if i < NPAT and mem[(R[8] << 8 | R[9]) + 5] in SPRITE_TYPES:       # the figure is a shown sprite by now
-                hm[patch.syms['state'] + i] = 1
+                if hm[patch.syms['state'] + i] != 1:       # shown before the window began: the hook's record of it is missing
+                    hm[patch.syms['state'] + i] = 1
+                    hm[patch.syms['look'] + i] = find_look(Sim, mem, R, i)
                 box['ns'].attr[i] = [0, 0, 0, 0xC0, 0x80]
-                fl = dissolve_fields(mem, R)
+                fl = dissolve_fields(mem, R, hm[patch.syms['look'] + i])
                 clear_box(hm, fl[1] * 8 + 2 * fl[3], fl[0] * 8 + 2 * fl[2])
         if collect and len(states) < collect and c[kind] in (1, 500) or (collect and pc == A_DISS):
             states.append((kind, pc, list(R), bytearray(mem), bytearray(hm), box['ns'].copy()))
