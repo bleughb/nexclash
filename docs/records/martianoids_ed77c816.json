@@ -138,9 +138,10 @@
    "recipe": "cf9aa70042e8f9bd",
    "proof": "cefc649f947db83a",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "6d432d055a2b30dc"
   },
   "date": "2026-12-13",
-  "accepted": "martianoids"
+  "accepted": "martianoids",
+  "via": "row"
  }
 }

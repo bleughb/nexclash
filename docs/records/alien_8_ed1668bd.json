@@ -142,9 +142,10 @@
    "recipe": "1d6386a1a40d5f61",
    "proof": "c82a230a0e06a2ad",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "bb7042c045392cb8"
   },
   "date": "2026-12-13",
-  "accepted": "alien_8"
+  "accepted": "alien_8",
+  "via": "row"
  }
 }

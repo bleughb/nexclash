@@ -329,10 +329,11 @@
    "recipe": "5114985adf9ec693",
    "proof": "7b99ce45898bbc04",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "6f1187d5a8cb3acc"
   },
   "date": "2026-12-13",
-  "accepted": ""
+  "accepted": "",
+  "via": "none"
  },
  "verified": {
   "deps": {

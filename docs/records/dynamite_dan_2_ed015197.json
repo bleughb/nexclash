@@ -158,9 +158,10 @@
    "recipe": "d65fcebbdcd809b6",
    "proof": "930fd68896f44bc7",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "6984cab496ed774b"
   },
   "date": "2026-12-13",
-  "accepted": "dynamite_dan_2"
+  "accepted": "dynamite_dan_2",
+  "via": "row"
  }
 }

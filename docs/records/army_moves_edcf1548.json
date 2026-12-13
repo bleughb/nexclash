@@ -128,9 +128,10 @@
    "recipe": "a1bfa176de1c3fcb",
    "proof": "075ad4e9bb759bfe",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "1c60b68e63a9a5fe"
   },
   "date": "2026-12-13",
-  "accepted": "army_moves"
+  "accepted": "army_moves",
+  "via": "row"
  }
 }

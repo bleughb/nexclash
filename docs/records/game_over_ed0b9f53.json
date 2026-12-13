@@ -130,9 +130,10 @@
    "recipe": "f0c8fe0ac90c00ac",
    "proof": "bc93b246343c0d82",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "0de17dc4eeca5409"
   },
   "date": "2026-12-13",
-  "accepted": "game_over"
+  "accepted": "game_over",
+  "via": "row"
  }
 }

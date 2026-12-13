@@ -121,9 +121,10 @@
    "recipe": "473832e257298776",
    "proof": "f44618fa6b84dc69",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "ee648a4a654931c8"
   },
   "date": "2026-12-13",
-  "accepted": "cybernoid"
+  "accepted": "cybernoid",
+  "via": "row"
  }
 }

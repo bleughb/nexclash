@@ -166,9 +166,10 @@
    "recipe": "1e6644a419c137ca",
    "proof": "d4d07fbd75285b5c",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "af194597ab6a43c7"
   },
   "date": "2026-12-13",
-  "accepted": "pentagram"
+  "accepted": "pentagram",
+  "via": "row"
  }
 }

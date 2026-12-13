@@ -145,9 +145,10 @@
    "recipe": "ccb5296c7cdb1f68",
    "proof": "e0fb194856718dfd",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "84eb3e4bb8cc12ff"
   },
   "date": "2026-12-13",
-  "accepted": "wanted_monty_mole"
+  "accepted": "wanted_monty_mole",
+  "via": "row"
  }
 }

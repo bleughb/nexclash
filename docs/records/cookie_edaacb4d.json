@@ -117,9 +117,10 @@
    "recipe": "83f8d628e512b0a9",
    "proof": "9bbe6a73a6d1428f",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "07ad05c1f18c0f8d"
   },
   "date": "2026-12-13",
-  "accepted": "cookie"
+  "accepted": "cookie",
+  "via": "row"
  }
 }

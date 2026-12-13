@@ -130,9 +130,10 @@
    "recipe": "5c87abd3653b8425",
    "proof": "bd9d70e02fa00c4e",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "440d91f48262a09c"
   },
   "date": "2026-12-13",
-  "accepted": "jack_the_nipper_2"
+  "accepted": "jack_the_nipper_2",
+  "via": "row"
  }
 }
