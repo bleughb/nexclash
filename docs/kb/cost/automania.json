@@ -13,6 +13,22 @@
    "units": null,
    "units_total": null,
    "until": null
+  },
+  {
+   "calls": 90,
+   "causes": [
+    "design-change",
+    "verifier-mistake"
+   ],
+   "date": "2026-12-13",
+   "hours": 1.8,
+   "retries": 3,
+   "rounds": null,
+   "stage": "3-5 finisher: room wipe, colours, record, full verify",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
   }
  ]
 }

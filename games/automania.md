@@ -103,3 +103,4 @@ Plotter callers 0xFCB2, 0xFD30, 0xFD3B, 0xFD4E are never reached; ink at x of 24
 - 2026-12-08 stage 1 (design question drafted): about 0.2 h, about 20 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.3 h, about 22 tool calls.
 - 2026-12-13 stage 2 analysis gate (gate: 48K, no shadow found, design sketch): about 1.5 h, about 60 tool calls, usage not found (no Claude Code transcript for this folder: --usage TEXT).
+- 2026-12-13 stage 3-5 finisher: room wipe, colours, record, full verify (F31F room-draw hook, colours, record, full verify PASSED and stamped (183,013 frames)): about 1.8 h, about 90 tool calls, 3 retries (design-change, verifier-mistake).
