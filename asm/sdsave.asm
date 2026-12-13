@@ -347,6 +347,41 @@ romgd_end:
         ASSERT romgd_end <= 0x39FF
         SAVEBIN "sdsave_romgd.bin", g_stub, romgd_end - g_stub
 
+; The PAW +3 disk runtime (+3DOS OPEN / WRITE / READ on "A:NAME.X"), written only into builds whose program has it
+; (nexclash/sdsave.py p3paw_sites): its save / load entry calls p3_tape instead of its name builder and +3DOS routine,
+; so the position is a tape SAVE / LOAD "NAME" CODE, which the hooked SA-BYTES / LD-BYTES take to <NAME>.TAP on the
+; card. IX = PAW's header (name at +1, length at +0x0B, start at +0x0D); T_ADDR (0x5C74) 0 = save, else load.
+; The save is SA-CONTR without its "Start tape, then press any key" wait and its pause; the load is the ROM's own
+; LOAD ... CODE (0x0708: the header search by name, then the data).
+        ORG 0x3A10              ; inside 0x3A01-0x3AFE: no byte at xxFF / xx00
+p3_tape:
+        push ix
+        ld c,(ix+0x0D)
+        ld b,(ix+0x0E)          ; BC = start
+        ld a,(0x5C74)
+        and a
+        jr z,.save
+        call 0x0708             ; LOAD "name" CODE start (IX+0x0D / 0x0E = BC, type 3, SA-ALL)
+        pop ix
+        ret
+.save:  ld (ix+0),3             ; CODE
+        push bc
+        push ix
+        ld de,17
+        xor a
+        call 0x04C2             ; the header
+        pop ix
+        ld e,(ix+0x0B)
+        ld d,(ix+0x0C)
+        ld a,0xFF
+        pop ix                  ; IX = start
+        call 0x04C2             ; the data
+        pop ix
+        ret
+romp3_end:
+        ASSERT romp3_end <= 0x3AFF
+        SAVEBIN "sdsave_romp3.bin", p3_tape, romp3_end - p3_tape
+
 ; ------------------------------------------------------------------------------------------- the module (slot 7)
         ORG 0xE000
 mod_start:

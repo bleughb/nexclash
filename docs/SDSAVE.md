@@ -820,6 +820,35 @@ Programs written for a disk system save to the card too. The plan and the survey
     checksums good. New game (empty record), then Record, Load, `game1`: the moves and the board came back. Cyrus
     looks for the file first (HGFLE) and deletes it before saving (HERAZ), so both paths ran.
 
+### +3DOS (the PAW +3 runtime)
+
+- **The experiment first (DISK_PLAN.md route 1): NextZXOS does not answer a program's own +3DOS calls.** Aunt Velma
+  (PAW +3, 48K snapshot) in OverSpec under real NextZXOS: as built (7FFD locked, 48K), its CALL 0x0106 reaches the 48K
+  ROM ("Out of memory"); with the lock bit cleared by hand, ROM 2 is NextZXOS's and answers, but with "Disc Error 1"
+  for `A:` and for `C:` alike (the program's own 0x5B00 code sits where NextZXOS keeps its paging routines). So route 2.
+- **Route 2: the call site is patched (family pattern, `p3paw_sites`).** The PAW +3 save / load entry is
+  `CALL name builder / LD L,(IX+0B) / LD H,(IX+0C) / LD C,(IX+0D) / LD B,(IX+0E) / CALL its +3DOS routine / DI / LD
+  BC,7FFD`, the routine calling OPEN (0x0106), WRITE (0x0115) and READ (0x0112) within 0x100 bytes. The build makes its
+  first five bytes `CALL p3_tape / JR` to the DI (in the .nex only). `p3_tape` (alt ROM image 1, 0x3A10, only in such
+  builds) saves the position as a tape SAVE "NAME" CODE (SA-CONTR without the "Start tape" wait and its pause) and
+  loads it with the ROM's own LOAD ... CODE (0x0708): so `<NAME>.TAP` on the card, as a tape version of the game makes
+  it, and the name builder (which pages ROM 2) is not run. Scan kind `+3 disk`. 128K: only with ROM 1 paged.
+- **Found:** 21 snapshots of the database's +3DOS savers (Zenobi, Delbert the Hamster, The Spud, Essential Myth, ...).
+  Not covered: Echelon, Chuck Yeager's AFT, 3D Construction Kit (own +3DOS code), the +3 disk loaders.
+- **Proof.** Model (`p3paw_check`, in `sdsave check`): a program made here with the entry shape saves with T_ADDR 0
+  (IM 1 and IM 2) to `<program>.TAP` and `P3SAVE.TAP`, each the tape image built in Python, IX kept; loads back with
+  T_ADDR 1; a program without it gets no patch. Negative control: a build without the patch must not save.
+  OverSpec under real NextZXOS (`C:\1NEXT\sdsave_disk\ovs\run.py`): **Aunt Velma Is Coming to Tea** (48K, tag
+  vel6/vel7): GET TROUSERS, SAVE `pos1` (header block `POS1     #` CODE and a 546-byte block, checksums good), DROP
+  TROUSERS, LOAD `pos1`: the trousers are carried again. **Microfair Madness** (128K, tag mic2): SAVE `pos2`, N to the
+  corridor, LOAD `pos2`: back in the control room. (The Final Chorus 128K snapshot stops with "Out of memory" after
+  its intro in the plain build too: not this patch.)
+
+### TR-DOS
+
+Not done. The survey's TR-DOS calls are disk loaders (function 05), and 61 of the 62 BASIC saves are one copier menu
+(not a target); 5 titles save by code.
+
 ## Stages still to come
 
 Stage 1, print to the card and 128K programs (above) are built. Castle Master saved and loaded on hardware (2026-12-10). The
@@ -828,8 +857,8 @@ later stages are planned in this order:
    network printer and printed the PC-8 characters correctly (2026-12-12). COPY to that printer (PCL) is built and
    waits for its hardware run.
 3. Interface 1 microdrive: the real IF1 ROM, with its hardware routines redirected to `.mdr` images.
-4. Disk systems (DISK_PLAN.md order): +D / DISCiPLE file hooks are built (above); then +3DOS (first an OverSpec
-   experiment: does NextZXOS answer a program's own +3DOS calls?), then TR-DOS. Opus has no machine-code users; its
+4. Disk systems (DISK_PLAN.md order): +D / DISCiPLE file hooks are built (above); the PAW +3 runtime is built
+   (above); then TR-DOS. Opus has no machine-code users; its
    BASIC syntax is Interface 1's (deferred).
 
 Verified builds stay byte-identical (docs/REFACTOR.md). They gain SD saving only when they are reworked and
