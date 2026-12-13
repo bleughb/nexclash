@@ -1,0 +1,24 @@
+{
+ "id": "lesson.scratch-area-zero-run-not-sysvars",
+ "kind": "pitfall",
+ "claim": "Do not assume 0x5C00 is free scratch RAM in a snapshot: it holds BASIC system variables; scan the snapshot for a zero run in a span the game never touches and let the sites check prove it zero.",
+ "evidence": [
+  {
+   "game": "games/kinetik.md",
+   "text": "The proposed 0x5C00 scratch was nonzero sysvars; a 243-byte zero run at 0x5DAE was used instead.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "scratch",
+  "zero run",
+  "sysvars",
+  "0x5C00",
+  "snapshot",
+  "hook RAM"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

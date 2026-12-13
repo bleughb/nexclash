@@ -8,6 +8,12 @@
    "text": "128K snapshot (7FFD=0x10: ROM1, bank 0) of a 48K game: never writes 7FFD, beeper only, never reads the ROM.",
    "quote": "Never writes 7FFD, beeper only, never reads the ROM.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/kinetik.md",
+   "text": "Kinetik: 48K game in a 128K snapshot, no paging over all 34505 frames.",
+   "quote": "a 48K game in a 128K snapshot, so the engine brings its own verify",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

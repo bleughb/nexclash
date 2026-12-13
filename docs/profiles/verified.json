@@ -4041,6 +4041,30 @@
     }
    ]
   },
+  "2d4973a614506a1770a4f54f561d75a2": {
+   "game": "Kinetik (Firebird, 1987, 48K game on a 128K snapshot)",
+   "doc": "kinetik.md",
+   "nex": {
+    "plain": "9b54dc4f7f773b07028e30b3d77fcd98",
+    "sprites": "34036e6a87d00d24a2bd34374d7c57eb"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "kinetik",
+     "game": "Kinetik (Firebird, 1987, 48K game on a 128K snapshot)",
+     "doc": "kinetik.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9b54dc4f7f773b07028e30b3d77fcd98",
+      "sprites": "34036e6a87d00d24a2bd34374d7c57eb"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "8e720b5cc11fe0d9445fe0af4825c8bf": {
    "game": "Knight Tyme (128K)",
    "doc": "knight_tyme.md",

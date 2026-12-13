@@ -1,10 +1,9 @@
 # kinetik (128K, Firebird 1987 cave-flying game with XOR-drawn figures)
 
-Techniques: `patch.xor-overlay-keep-ula`, `patch.xor-shadow`, `patch.pace-limiter`
+Techniques: `patch.xor-overlay-keep-ula`, `patch.pace-limiter`
 
 ## Next session
-Stage: 2 (analysis and design) done: design decided, sites table committed (docs/sites/kinetik.json), engine, hooks and verify NOT written. Inputs: game.z80 (sha256 e5ff290fa152), rec.rzx (34505 frames, the whole recording is the scope; no autosaves); survey in out_full. Start with: the builder writes nexclash/kinetik.py, asm/kinetik_hooks.asm, the registry row, the detector, docs/records/kinetik.json, then `python selftest.py --game kinetik --verify --stamp`.
-Open: beam dots as sprites (budget), pace repay at the tick delay, sprite coverage during a plot, end-message window, colour check against the room attributes.
+Stage 3 (build and verify) done: kinetik_sprites.nex built and stamped; draft PR. Open: end-message window leaves 4 sprites shown (not hidden), pace not measured in JNext, beams stay on the ULA, colours guessed, owner play.
 
 ## Snapshot and start (0b)
 128K, 7FFD 0x10 (ROM 1, bank 0 at C000, screen 5). PC 0xD135 in RAM (game running, not a loader; BASIC is only a 3-line REM/CLEAR stub, no USR). IM 1, DI, SP 0xFF41, border 0. Plain game.nex: tail at 0x5B00 (printer buffer never used); 128K boot not simulated by the survey (observed). Game code sits at 0xC000+ in bank 0, so every scan range there needs the bank0: prefix.
@@ -59,20 +58,33 @@ No pixel is read by game logic: the only pixel reads are the plotters' own XOR r
 ## Design (stage 2)
 patch.xor-overlay-keep-ula: the plotters keep writing the ULA, a sprite per pool record covers each figure (slot = record index, pattern = type, x = C, y = 191-B, one colour per type), hidden by the erase entry, the pool clear and the room copy. Beam pixels: sprites by FIFO entry if the budget allows (see RESUME). patch.pace-limiter: the debt is repaid at the tick delay operand. Sites: docs/sites/kinetik.json.
 
+## Verification (stage 3, measured)
+Replay of all 34505 frames on the original, hook code run from the same state at every site: 94052 plots (173 erase), 80 pool clears, 81 room copies, 4808722 figure bytes and 7192390 sprite pixels compared, most sprites 10, identical. Clash (a): every figure pixel is covered by an opaque sprite pixel of its type's colour and no plot writes an attribute byte (0 failures); ink at x >= 256 (not coverable): 0. Unit cases: 3485 (72 patterns, erase, both hides). Eight broken builds are caught in the unit cases and in the real recording.
+Colours (guessed, one per type): white ship and A, yellow octagon and eyes, green dart, cyan rocket, orange double bar and ring. Beams stay on the ULA (up to 111 pixels exceed the sprite budget).
+Pacing: hooks run at 28 MHz; modelled hook time 49447156 T over 34505 frames (about 2 percent of frame time on average, about 300 T a plot entry, 220 a tail). JNext pace was NOT measured (0 updates in lockstep with probes 0xCFA6 and 0xCFAC), so the tick delay is not lowered: the slowdown is unrepaid, expect up to about 2 percent.
+
 ## Not covered (recording scope)
-The start menu (START GAME, sound, keyboard / Sinclair / Kempston / cursor, credits at 0xC878), any pause, game over and restart paths, the end message window (text at 0xFE41, shown after the last room), rooms and weapons the single recording never reaches, and the unplayed tail of the 34505 frames (after frame 34080 no figure is plotted).
+The start menu (START GAME, sound, keyboard / Sinclair / Kempston / cursor, credits at 0xC878), any pause, game over and restart paths, the end message window (text at 0xFE41, shown after the last room; 4 sprites stay shown at the end of the recording), rooms and weapons the single recording never reaches, and the unplayed tail of the 34505 frames (after frame 34080 no figure is plotted).
 
 ## Lessons
-- [local: XOR plotter pops graphics via SP, so scan shows a very low SP] low SP here is the data pointer, not a stack fault.
-- [local: a 128K snapshot can be a 48K game] check the port 0x7FFD/0xFFFD writes, ROM fetches and bank changes over the whole recording before treating it as 128K; here none, so no paging model is needed
-- [local: pace by a counted delay] the game's tick ends in a DE-counted delay (0xD135, 36 T a count): hook time can be repaid by lowering that count
+- [local: XOR plotter pops graphics via SP, so scan shows a very low SP] process: a low SP here is the data pointer, not a stack fault (observed in the analyst's scan).
+- [kb lesson.128k-snapshot-may-be-48k-game: Kinetik] worked: checking 7FFD/AY writes, ROM fetches and bank changes over all 34505 frames showed a 48K game in a 128K snapshot, so the engine brings its own verify and boot check (the generic ones refuse 128K). Applies when the survey says 128K; not when any bank write is seen.
+- [kb lesson.scratch-area-zero-run-not-sysvars] failed: the analyst's scratch RAM at 0x5C00 held nonzero BASIC system variables (the sites check refused it; one retry). Scanning the snapshot for a zero run in a never-touched span found 0x5DAE (243 bytes). Warning sign: the survey never said which spans are zero.
+- [kb lesson.return-shortcut-verify: Kinetik] worked: the pure-Python simulator cannot run every plot twice (about 2.4e8 instructions), so the verifier replays the original on the C simulator and at each hook site runs only the displaced code and the hook from the same state, then checks the sprites against the XOR rule from the screen bytes the plot changed; 4000 frames take 19 s, the full 34505 about 3 min. Not for hooks whose effect spans many calls.
+- [kb lesson.asm2profile-jr-range-in-hook-asm] failed: asm2profile refused the first hook source (JR target out of range in the long entry hook; one retry); JP and JP cc fixed it. Warning sign: a hook over about 100 bytes with several error paths.
+- [kb lesson.boot-check-start-tail-bytes] failed: the generic boot check reported RAM differences at the start tail (0x6500) and failed the rebuild (one retry); the engine's own boot check excludes the tail and compares every register and all other RAM, with and without NEXLOAD.
+- [doc docs/CHECKS.md §pace: the penalty meter (plan 10)] failed: nexclash.pace needs NEXCLASH_JNEXT and --card (two failed runs), then measured 0 updates in lockstep with probes 0xCFA6 and 0xCFAC (a third and fourth run), so the pace cost is modelled, not measured. Probable cause: the keys do not reach play from this start state; not resolved.
+- [kb lesson.git-bash-no-pgrep-wait-loop] process: Git Bash has no pgrep, so a wait loop ending on `! pgrep` exits at once with an empty log; wait on a marker line in the run's log.
+- [local: Kinetik beams stay on the ULA] failed: converting the two dotted beams to sprites cannot work, up to 111 live pixels exceed the 128-sprite budget with the figures (an estimate from the analysis, not built). Decision: beams stay on the screen.
+- [local: Kinetik colours are guessed] process: one colour per figure type is a guess (white ship and A, yellow octagon and eyes, green dart, cyan rocket, orange double bar and ring); the owner's eye decides.
+- [local: Kinetik wrap pixels not coverable] worked: counting ink at x of 256 or more (the plotter wraps it elsewhere on the screen, no sprite can cover it) in the verify gives an honest coverage figure: 0 in this recording.
 
 ## Friction
 - reuse: [none: existing survey reused, nothing else to reuse]
-- retries: [local: 128K scan ranges need the bank0 prefix for 0xC000 and above] first scan of 0xC400 failed once until bank0 was named.
+- retries: [local: 128K scan ranges need the bank0 prefix for 0xC000 and above in the analyst's scan] first scan of 0xC400 failed once until bank0 was named; builder, cause toolkit-gap (3): asm2profile JR range, boot check tail, pace needing NEXCLASH_JNEXT and --card (see the failed bullets).
 - environment: [none: no environment lesson]
 - hand-rolled: [none: nothing hand-rolled; disassembly with sna2skool]
-- scratch: [none: only run logs in scratch]
+- scratch: [none: scratch scripts (census, dots, delays, ports) answered Kinetik-only questions; the replay design is in nexclash/kinetik.py]
 
 ## Technique use
 - patch.xor-overlay-keep-ula: helped: confirmed by the measured reads (no pixel logic read, no figure attribute write); sprite plan follows its contract
@@ -86,3 +98,4 @@ The start menu (START GAME, sound, keyboard / Sinclair / Kempston / cursor, cred
 - 2026-12-08 stage 0 (intake from existing survey): about 0.1 h, about 4 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.2 h, about 10 tool calls.
 - 2026-12-13 stage 2 (analysis and design: 48K game in a 128K snapshot, overlay design, sites table, no build): about 2 h, about 90 tool calls, usage not found (no Claude Code transcript for this folder: --usage TEXT).
+- 2026-12-13 stage 3 (build, hooks asm, engine with own verify, full replay verify stamped; pace not measured in JNext): about 6 h, about 150 tool calls, 3 retries (toolkit-gap), usage not found (no Claude Code transcript for this folder: --usage TEXT).

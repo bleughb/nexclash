@@ -52,7 +52,7 @@
    "note": "room copy 0xD098 (4 callers): block copy of a whole room (pixels and attributes) to the screen. Overwrites figures without an erase. Patched: hide all sprites at entry"
   },
   {
-   "name": "plotter.pixel",
+   "name": "local.plotter.pixel",
    "addr": "0xD10D",
    "bank": 0,
    "bytes": "2132c5581600a7ed52ed525e",

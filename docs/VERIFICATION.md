@@ -293,6 +293,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - International Karate (48K karate fighting) (international_karate): `international_karate.nex` e66fe3f837023b53a440e596e065b17f, `international_karate_sprites.nex` fd3ae4b119434556bddee9489fe75745; verified 2026-12-13
 - Barbarian: The Ultimate Warrior (barbarian_the_ultimate_warrior): `barbarian_the_ultimate_warrior.nex` e69a04003e65ea7aca5be9baee6a7eb2, `barbarian_the_ultimate_warrior_sprites.nex` bec789df7542c322307f9f374da434d5; verified 2026-12-13
 - Match Point (match_point): `match_point.nex` 7abaa4ed0ce7e9404cb6a8107e32141f, `match_point_sprites.nex` 0c3209d80bf309ff264a535629c4fdc5; verified 2026-12-12
+- Kinetik (Firebird, 1987, 48K game on a 128K snapshot) (kinetik): `kinetik.nex` 9b54dc4f7f773b07028e30b3d77fcd98, `kinetik_sprites.nex` 34036e6a87d00d24a2bd34374d7c57eb; verified 2026-12-13
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13
