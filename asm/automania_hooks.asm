@@ -12,6 +12,7 @@
 ;            (return address on the stack) are not touched: they stay on the ULA.
 ;   e_exit   (plotter tail)    the sprite of an erase plot is hidden after the XOR has removed the ink.
 ;   e_clear  (play area clear) every sprite hidden, the table emptied (the clear wipes the figures without an erase plot).
+;   e_room   (room draw) the same wipe: the room is repainted from its cells and the figures of the room before are not erased.
 ; The hooks run at 28 MHz and give the caller's speed back. Interrupts are never touched (DI is the plotter's own first
 ; instruction). Code and tables in alt ROM image 1 (the game never runs ROM code), state in scratch.area.
 
@@ -228,7 +229,18 @@ e_exit: pop ix
 e_clear: push hl
         push bc
         push de
-        push af
+        call wipe
+        jp SITE_SCREEN_CLEAR + 3
+
+; ---- room draw: LD A,(room mode) is run last ---------------------------------------------------------------------------
+; The room draw repaints the whole room from its cells WITHOUT erase plots, so every figure drawn before it is gone from the
+; screen: the same wipe as the play-area clear.
+e_room: call wipe
+        ld a,(SITE_LOCAL_ROOM_MODE)
+        jp SITE_ROOM_DRAW + 3
+
+; every sprite hidden, the live-figure table emptied; every register kept
+wipe:   push af
         push bc
         push de
         push hl
@@ -251,7 +263,7 @@ e_clear: push hl
         pop de
         pop bc
         pop af
-        jp SITE_SCREEN_CLEAR + 3
+        ret
 rom_end:
 
 ; ---- start-up, called once by the stub ------------------------------------------------------------------------------

@@ -2,10 +2,10 @@
 sprites over the game's own screen. Facts and design: games/automania.md; hooks: asm/automania_hooks.asm; sites: docs/sites/automania.json.
 
 The game XORs every 16 x 16 figure onto the screen with ONE plotter (graphic number in A, position in two variables); a second
-plot of the same graphic at the same place erases it. The plotter keeps writing the screen. Three hooks keep a table of the
+plot of the same graphic at the same place erases it. The plotter keeps writing the screen. Four hooks keep a table of the
 figures that are drawn right now (graphic, x, y) and show each as one sprite: the plotter entry (a new key: take a table
 entry, turn the graphic into a 4 bit pattern, show the sprite before the plot runs; a known key: an erase), the plotter tail
-(an erase plot hides its sprite after the XOR) and the play-area clear (every sprite hidden, the table emptied). Plots from
+(an erase plot hides its sprite after the XOR) and the play-area clear and the room draw (every sprite hidden, the table emptied). Plots from
 the four fixed-position scenery callers are left to the ULA.
 
 The game never writes port 0x7FFD, never runs ROM code and plays no AY: nothing needs paging, so the engine brings its own
@@ -25,6 +25,7 @@ S = T.site
 CMP = tuple(hooklib.CMP)
 
 PLOT, EXIT, CLEAR, CELL = S('plotter.entry'), S('plotter.exit'), S('screen.clear'), S('local.cell.plotter')
+ROOM = S('room.draw')
 POS, GFX, ROWS = S('local.plot.pos'), S('gfx.table'), S('local.rows.table')
 STATICS = tuple(S('local.plot.static%d' % i) + 3 for i in (1, 2, 3, 4))      # not-address: the CALLs are 3 bytes long
 SCRATCH, TAIL = S('scratch.area'), S('start.tail')
@@ -36,7 +37,7 @@ LUT4_ORG, TCOL_ORG = 0x3000, 0x3400     # not-address: the pattern lookup table 
 ALT_PAGE, ALT_BANK = 24, 12             # not-address: alt ROM image 1's 8K pages, their 16K bank
 BANK_N = hwaddr.BANK_SIZE
 MAX_SPRITE_CLEARANCE = 64               # not-address: stack bytes below SP a hook may leave different
-SITES_HOOK = {PLOT: 3, EXIT: 3, CLEAR: 3}      # not-address: bytes of game code each hook displaces
+SITES_HOOK = {PLOT: 3, EXIT: 3, CLEAR: 3, ROOM: 3}      # not-address: bytes of game code each hook displaces
 INTERIORS = {}
 for _a, _n in SITES_HOOK.items():
     for _k in range(1, _n):
@@ -116,7 +117,7 @@ class Patch:
     def hook_sites(self, ram):
         s = self.syms
         j = lambda t: b'\xC3' + t.to_bytes(2, 'little')
-        want = [(PLOT, j(s['e_plot'])), (EXIT, j(s['e_exit'])), (CLEAR, j(s['e_clear']))]
+        want = [(PLOT, j(s['e_plot'])), (EXIT, j(s['e_exit'])), (CLEAR, j(s['e_clear'])), (ROOM, j(s['e_room']))]
         return [(a, bytes(ram[a - BANK_N:a - BANK_N + len(n)]), n) for a, n in want]
 
     def apply(self, snap):
@@ -139,7 +140,7 @@ class Patch:
 
     @staticmethod
     def _name(a):
-        return {PLOT: 'plotter.entry', EXIT: 'plotter.exit', CLEAR: 'screen.clear'}[a]
+        return {PLOT: 'plotter.entry', EXIT: 'plotter.exit', CLEAR: 'screen.clear', ROOM: 'room.draw'}[a]
 
 
 class PlainPatch(Patch):
@@ -325,11 +326,11 @@ class Model:
 
 
 def hook_event(patch, kind, get, R, ns, alt, Sim):
-    """Run the displaced original and the patched hook from one state. kind: p plot entry, x plot tail, c play-area clear.
+    """Run the displaced original and the patched hook from one state. kind: p plot entry, x plot tail, c play-area clear, r room draw.
     -> list of failures (strings / tuples). The register set after both must be equal; memory writes outside the hooks' RAM too."""
     f = []
     sp0 = R[12]
-    end = {'p': PLOT + 3, 'x': EXIT + 3, 'c': CLEAR + 3}[kind]  # not-address: the displaced bytes
+    end = {'p': PLOT + 3, 'x': EXIT + 3, 'c': CLEAR + 3, 'r': ROOM + 3}[kind]  # not-address: the displaced bytes
 
     def stop(r):
         return r[24] == end
@@ -339,7 +340,7 @@ def hook_event(patch, kind, get, R, ns, alt, Sim):
         return ['original did not return']
     p = _P(get, alt, ns)
     Rp = list(R)
-    Rp[24] = {'p': patch.syms['e_plot'], 'x': patch.syms['e_exit'], 'c': patch.syms['e_clear']}[kind]
+    Rp[24] = {'p': patch.syms['e_plot'], 'x': patch.syms['e_exit'], 'c': patch.syms['e_clear'], 'r': patch.syms['e_room']}[kind]
     sp, nm = _machine(Sim, p, Rp, ns, 'p')
     low = [sp0]
 
@@ -454,14 +455,14 @@ def exit_event(patch, get, R, ns, model, alt, Sim, c):
     return f
 
 
-def clear_event(patch, get, R, ns, model, alt, Sim, c):
-    f = hook_event(patch, 'c', get, R, ns, alt, Sim)
-    c['play area clears'] += 1
+def clear_event(patch, get, R, ns, model, alt, Sim, c, kind='c'):
+    f = hook_event(patch, kind, get, R, ns, alt, Sim)
+    c['play area clears' if kind == 'c' else 'room draws'] += 1
     c['sprites hidden by clears'] += len(model.live)
     c['figures with ink above the cleared area'] += sum(1 for k in model.live if k[2] < 24)   # not-address: first cleared line
     model.live.clear()
     model.erasing = None
-    check_layer(ns, model, f, 'clear')
+    check_layer(ns, model, f, 'clear' if kind == 'c' else 'room draw')
     if any(ns.scratch[LIVE_OFF:LIVE_OFF + 4 * NLIVE]):
         f.append(('clear left entries in the live-figure table',))
     return f
@@ -500,7 +501,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             if any(k[1] < col * 8 + 8 and k[1] + 16 > col * 8 and k[2] < row * 8 + 8 and k[2] + 16 > row * 8 for k in model.live):
                 c['cell redraws under a live figure'] += 1
             return
-        kind = {PLOT: 'p', EXIT: 'x', CLEAR: 'c'}[pc]
+        kind = {PLOT: 'p', EXIT: 'x', CLEAR: 'c', ROOM: 'r'}[pc]
         if collect and c['collected ' + kind] < collect:
             c['collected ' + kind] += 1
             states.append((kind, list(R), bytes(M[a] for a in range(65536)), ns.copy(), model.copy()))
@@ -509,7 +510,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         elif kind == 'x':
             fl = exit_event(patch, get, list(R), ns, model, alt, Sim, c)
         else:
-            fl = clear_event(patch, get, list(R), ns, model, alt, Sim, c)
+            fl = clear_event(patch, get, list(R), ns, model, alt, Sim, c, kind)
         for k in fl:
             fail('%s: %s' % (kind, k[0] if isinstance(k, tuple) else k), k[1:] if isinstance(k, tuple) else ())
 
@@ -524,7 +525,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     c['frames'] = fc
     c['sprites shown at the end'] = sum(1 for i in range(128) if ns.attrs[i][3] & 0x80)
     c['hooks never run'] = sum(1 for a in SITES_HOOK if not hits[a])
-    for k in 'pxc':
+    for k in 'pxcr':
         if ns.pace[k + '#']:
             c['hook T/call %s' % k] = int(ns.pace[k] / ns.pace[k + '#'])
     c['hook T total'] = int(sum(v for k, v in ns.pace.items() if not k.endswith('#')))
@@ -607,6 +608,9 @@ def unit_tests(patch, flat, neg=None):
     R[12], R[24] = 0xFF00, CLEAR                  # not-address: a free stack in the unit machine
     m2, n2 = model.copy(), ns.copy()
     note(clear_event(patch, mem.__getitem__, R, n2, m2, alt, Sim, c), 'clear with a full table')
+    R[24] = ROOM
+    m2, n2 = model.copy(), ns.copy()
+    note(clear_event(patch, mem.__getitem__, R, n2, m2, alt, Sim, c, 'r'), 'room draw with a full table')
     # a full table: the next draw is not placed and counted, the game is not touched
     f = unit_plot_full(patch, mem, ns, model, alt, Sim, c)
     note(f, 'draw into a full table')
@@ -658,6 +662,7 @@ def negative_patches(patch):
     out.append(('erase does not hide', find('e_exit', b'\xED\x91\x38\x00', b'\xED\x91\x38\x80')))
     out.append(('wrong colour table', find('e_plot', b'\x06' + bytes([TCOL_ORG >> 8]), b'\x06' + bytes([(TCOL_ORG >> 8) + 1]))))
     out.append(('clear does not empty the table', find('e_clear', b'\xED\xB0', b'\x00\x00')))
+    out.append(('room draw does not wipe', patched_rom(patch, s['e_room'], b'\x00\x00\x00')))
     out.append(('clear does not hide', find('e_clear', b'\xED\x91\x38\x00', b'\xED\x91\x38\x80')))
     out.append(('wrong pattern byte order', find('e_plot', b'\x29\x29\x11' + LUT4_ORG.to_bytes(2, 'little'), b'\x29\x00\x11' + LUT4_ORG.to_bytes(2, 'little'))))
     return out
@@ -742,9 +747,9 @@ def auto(a, z80, name, out, say):
         cc, ex = verify(patch, r, stop=getattr(a, 'quick', None))
         fails = {k: v for k, v in cc.items() if k.endswith('!')}
         ok = ok and not fails
-        say('Verify    : %s  %d frames; plots %d (draw %d, erase %d, static %d), play-area clears %d; %d figure bytes and %d sprite pixels compared; '
+        say('Verify    : %s  %d frames; plots %d (draw %d, erase %d, static %d), play-area clears %d, room draws %d; %d figure bytes and %d sprite pixels compared; '
             'most sprites %d; sprites still shown at the end %d; ink pixels past the edges %d; hook time %d T -> %s' % (
-                os.path.basename(r), cc['frames'], cc['plots'], cc['draw plots'], cc['erase plots'], cc['static plots'], cc['play area clears'],
+                os.path.basename(r), cc['frames'], cc['plots'], cc['draw plots'], cc['erase plots'], cc['static plots'], cc['play area clears'], cc['room draws'],
                 cc['figure bytes compared'], cc['sprite pixels compared'], cc['most sprites'], cc['sprites shown at the end'],
                 cc['ink pixels past the edges'], cc['hook T total'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         say('            cell redraws %d, of them under a live figure %d; sprites hidden by clears %d (figures with ink above the cleared area %d)' % (

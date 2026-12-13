@@ -26,6 +26,20 @@
    "note": "clears the play area (lines 24-191, no XOR erase) and sets its attributes to 0x46 (called from the title, the room changes and the death paths). Patched: the three displaced PUSHes, then every figure sprite is hidden and the live-figure table cleared"
   },
   {
+   "name": "room.draw",
+   "addr": "0xF31F",
+   "bank": 0,
+   "bytes": "3a23f2fe01",
+   "mask": "ffffffffff",
+   "note": "the room draw (LD A,(room mode) / CP 1 ...): repaints the whole room from its cells through the cell decoder 0xBFDE (calls at 0xF338 and 0xF351) and the cell plotter, WITHOUT erase plots of the figures drawn before: about every 1000 frames in the recording, while the play-area clear 0xD1D0 fires once. Patched: the wipe of the clear (every figure sprite hidden, the table emptied), then the displaced LD A,(room mode)"
+  },
+  {
+   "name": "local.room.mode",
+   "kind": "value",
+   "value": "0xF223",
+   "note": "variable read by the first instruction of the room draw (1 = the second layout); the room hook runs that displaced instruction"
+  },
+  {
    "name": "local.plot.pos",
    "kind": "value",
    "value": "0xB440",
