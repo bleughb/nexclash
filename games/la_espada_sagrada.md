@@ -72,6 +72,7 @@ Attach: preview.png, game.nex (plain build FAILED in the survey, needs the tail-
 - patch.scratch-redirect: used: analysis only, readers and writers listed, builder applies it
 - patch.attribute-shadow: used: analysis only, readers and writers listed, builder applies it
 - patch.pixel-ownership: used: analysis only, readers and writers listed, builder applies it
+- optimise.pattern-cache: used: card read first (docs/techniques/optimise.pattern-cache.md); the shared asm/lib/hlib_pcache.asm used as in jack_the_nipper_2: 64 pair slots, key = 1 | pair<<8, never evict the current or previous commit's slots
 
 ## Lesson use
 - [none: read the survey list only]

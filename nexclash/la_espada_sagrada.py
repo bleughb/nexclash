@@ -49,7 +49,8 @@ COLOURS = bytes([0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE
 INK_NAMES = ['black', 'blue', 'red', 'magenta', 'green', 'cyan', 'yellow', 'white']
 COLOUR_NOTE = ("the sprite colour is the figure's own attribute ink (hero 70 = bright yellow, 7 white, 6 yellow, 3 magenta, "
                "71 bright white, 67 bright magenta); a figure the game draws with no attribute (0) is bright cyan")
-# the figure images the recording draws: (graphics pointer, width in cells, rows). Other images run the game's plotter.
+# the figure images the recording draws, but three whose bytes change while it runs (0xACA3, 0xB571, 0xBA3E: 382 of 43,755 plots; they
+# run the game's own plotter): (graphics pointer, width in cells, rows). Other images run the game's plotter.
 IMAGES = (
     (0x9E34, 3, 32), (0x9EF4, 3, 32), (0x9FB4, 3, 32), (0xA07A, 2, 16), (0xA0BA, 2, 16), (0xA0FA, 2, 16),
     (0xA18B, 2, 16), (0xA1CB, 2, 16), (0xA20B, 2, 16), (0xA24B, 2, 16), (0xA28B, 1, 8), (0xA28B, 1, 9),
@@ -59,11 +60,11 @@ IMAGES = (
     (0xA28B, 1, 28), (0xA28B, 1, 29), (0xA28B, 1, 30), (0xA28B, 1, 31), (0xA2E1, 3, 24), (0xA371, 3, 24),
     (0xA40B, 2, 16), (0xA44B, 2, 16), (0xA497, 4, 16), (0xA517, 4, 16), (0xA597, 4, 16), (0xA61F, 3, 16),
     (0xA67F, 3, 16), (0xA6DF, 3, 16), (0xA74D, 3, 24), (0xA7DD, 3, 24), (0xA86D, 3, 24), (0xA8FD, 3, 24),
-    (0xA9A3, 4, 24), (0xAA63, 4, 24), (0xAB23, 4, 24), (0xABE3, 4, 24), (0xACA3, 4, 24), (0xB031, 3, 5),
+    (0xA9A3, 4, 24), (0xAA63, 4, 24), (0xAB23, 4, 24), (0xABE3, 4, 24), (0xB031, 3, 5),
     (0xB031, 3, 9), (0xB031, 3, 13), (0xB031, 3, 17), (0xB031, 3, 21), (0xB031, 3, 25), (0xB031, 3, 29),
     (0xB031, 3, 32), (0xB0F1, 3, 32), (0xB1B1, 3, 32), (0xB271, 3, 32), (0xB331, 3, 32), (0xB3F1, 3, 32),
-    (0xB4B1, 3, 32), (0xB571, 3, 32), (0xB674, 3, 32), (0xB734, 3, 32), (0xB7F4, 3, 32), (0xB8BE, 3, 32),
-    (0xB97E, 3, 32), (0xBA3E, 3, 32), (0xBB0E, 3, 32), (0xBBCE, 3, 32), (0xBC98, 3, 32), (0xBD58, 3, 32),
+    (0xB4B1, 3, 32), (0xB674, 3, 32), (0xB734, 3, 32), (0xB7F4, 3, 32), (0xB8BE, 3, 32),
+    (0xB97E, 3, 32), (0xBB0E, 3, 32), (0xBBCE, 3, 32), (0xBC98, 3, 32), (0xBD58, 3, 32),
     (0xBE18, 3, 32), (0xBED8, 3, 32), (0xBF9E, 3, 32), (0xC05E, 3, 32), (0xC124, 3, 32), (0xC1E4, 3, 32),
     (0xC2B0, 2, 16), (0xC2F0, 2, 16), (0xC33E, 2, 16), (0xC37E, 2, 16), (0xC47E, 2, 16), (0xC4BE, 2, 16),
     (0xC53E, 2, 16), (0xC5BE, 2, 16), (0xC5FE, 2, 16), (0xC63E, 2, 16), (0xC67E, 2, 16), (0xC868, 1, 48),
@@ -530,12 +531,13 @@ def _truth_pixels(get, R, memo, key):
         res.append(z.ov)
     out = []
     for fill, ov in zip((0, 0xFF), res):
+        want = 1 if fill == 0 else 0                     # on a 0 buffer the plot sets ink bits; on a 0xFF buffer it clears the silhouette
         px = set()
         for a, v in ov.items():
             if BUF <= a < BUF + BUFN:
                 r, c = divmod(a - BUF, 28)
                 for k in range(8):
-                    if (v >> (7 - k) & 1) != (1 if fill == 0 else 0) and fill == 0xFF or (fill == 0 and v >> (7 - k) & 1):
+                    if (v >> (7 - k) & 1) == want:
                         px.add((16 + c * 8 + k, r))
         out.append(px)
     ink = out[0]
@@ -626,7 +628,7 @@ def event(patch, pc, get, R, ns, rom, psite, memo, model, st):
     del ns.ports[n0:]
     top = sp.registers[12]
     for a in set(o.ov) | set(p.ov):
-        if noted is not None and (BUF <= a < 0x7B00 or 0xD481 <= a < 0xD700 or 0xD495 <= a < 0xD800):
+        if noted is not None and (0x5B00 <= a < 0x7B00 or 0xD481 <= a < 0xD700 or 0xD495 <= a < 0xD800):
             continue                                    # the plot's pixels, attribute paint, scratch, dirty marks, self-modified operands
         vo, vp = o.ov.get(a, get(a)), p.ov.get(a, get(a))
         if 0 < (top - a) & 0xFFFF <= DEAD:
@@ -793,7 +795,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, units=None):
                 miss, extra = layer_diff(lay, exp)
                 if miss or extra:
                     h.fail('commit: sprite layer != plotter pixels (missing %d, extra %d)' % (len(miss), len(extra)),
-                           (miss[:3], extra[:3]))
+                           (miss[:3], extra[:3], [nt for nt, _t in h.plots][:4]))
                 c['sprite pixels compared'] += len(exp)
                 c['sprites shown max'] = max(c['sprites shown max'], len(ns.shown()))
                 c['sprites shown total'] += len(ns.shown())
@@ -923,9 +925,11 @@ def unit_tests(patch, states, neg=True, per=0):
                 def pg2(pg, pgm=pgm, prev=prev):
                     pgm(pg)
                     pg[V_PREV - PAGE_BASE] = prev
+                    for i in range(prev):                # the earlier commit's patterns: their slots count as used by it
+                        pg[STAMP - PAGE_BASE + i % 64] = pg[V_SER - PAGE_BASE]
                 st = (base[0], base[1], base[2], base[3].copy())
                 for i in range(prev):
-                    st[3].attr[i] = [9, 9, 0x10, 0xC0 | i, 0x80]
+                    st[3].attr[i] = [9, 9, 0x10, 0xC0 | i % 64, 0x80]
                 fl, ns, info, R = _case(patch, rom, psite, memo, model, st, COMMIT, None, pg2)
                 miss, extra = layer_diff(ns.layer(), model_layer(P.pix, plots))
                 if miss or extra:
