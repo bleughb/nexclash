@@ -15,35 +15,49 @@
 
         DEVICE ZXSPECTRUMNEXT
 
-NSPR    EQU 100                 ; not-address: list entries (sprites) per update
-SCRA    EQU 0x2E00              ; not-address: scratch image on a zero background, 48 rows of 32 bytes
-SCRB    EQU 0x3A00              ; not-address: scratch image on a 0xFF background (SCRA + 0x0C00)
-HLIB_PCACHE EQU 0x3400          ; not-address: hlib_pcache keys (128 bytes, 256-aligned)
-HLIB_V_R EQU 0x3480             ; not-address: hlib_r: +0 R at entry, +1 R to set, +2 A saved
-V_SPD   EQU 0x3483              ; not-address: the caller's speed latch
-V_GEN   EQU 0x3484              ; not-address: update generation (marks the slots shown)
-V_N     EQU 0x3485              ; not-address: list entries
-V_PREV  EQU 0x3486              ; not-address: sprites shown by the last commit
-V_RR    EQU 0x3487              ; not-address: round-robin slot pointer
-V_OVF   EQU 0x3488              ; not-address: tiles dropped (list or slots full)
-V_PO    EQU 0x3489              ; not-address: palette offset of the figure
-V_W     EQU 0x348A              ; not-address: width in bytes
-V_H     EQU 0x348B              ; not-address: rows
-V_X     EQU 0x348C              ; not-address: x of the plot
-V_Y     EQU 0x348D              ; not-address: y of the plot
-V_WP    EQU 0x348E              ; not-address: width of the image in bytes (shifted: one more)
-V_TW    EQU 0x348F              ; not-address: tiles across
-V_TH    EQU 0x3490              ; not-address: tile rows
-V_TX    EQU 0x3491              ; not-address: tile column in work
-V_TY    EQU 0x3492              ; not-address: tile row in work
-V_R     EQU 0x3493              ; not-address: rows left in the tile
-V_T0    EQU 0x3494              ; not-address: temp
-V_CNT   EQU 0x3495              ; not-address: converted plots (a test counter)
-SV_IN   EQU 0x34A0              ; not-address: registers at entry (20 bytes)
-SV_OUT  EQU 0x34C0              ; not-address: registers at the end of the original path (20 bytes)
-MARK    EQU 0x3500              ; not-address: slot -> generation of the last use (64 bytes, 256-aligned)
-TILE    EQU 0x3600              ; not-address: the tile in work (128 bytes of pixels, 128 zero bytes for the 8-bit slot)
-LIST    EQU 0x3700              ; not-address: NSPR entries of 4 bytes: x low, y, palette offset << 4 | x bit 8, 0xC0 | slot
+NSPR    EQU 64                  ; not-address: list entries (sprites) per update
+PCH     EQU 0x3000              ; not-address: hook page data: hlib_pcache keys (128 bytes, 256-aligned), then the state
+HLIB_PCACHE EQU PCH             ; not-address: hlib_pcache keys
+HLIB_V_R EQU PCH + 0x80         ; not-address: hlib_r: +0 R at entry, +1 R to set, +2 A saved
+V_SPD   EQU PCH + 0x83          ; not-address: the caller's speed latch
+V_GEN   EQU PCH + 0x84          ; not-address: update generation (marks the slots shown)
+V_N     EQU PCH + 0x85          ; not-address: list entries
+V_PREV  EQU PCH + 0x86          ; not-address: sprites shown by the last commit
+V_RR    EQU PCH + 0x87          ; not-address: round-robin slot pointer
+V_OVF   EQU PCH + 0x88          ; not-address: tiles dropped (list or slots full)
+V_PO    EQU PCH + 0x89          ; not-address: palette offset of the figure
+V_W     EQU PCH + 0x8A          ; not-address: width in bytes
+V_H     EQU PCH + 0x8B          ; not-address: rows
+V_X     EQU PCH + 0x8C          ; not-address: x of the plot
+V_Y     EQU PCH + 0x8D          ; not-address: y of the plot
+V_WP    EQU PCH + 0x8E          ; not-address: width of the image in bytes (shifted: one more)
+V_TW    EQU PCH + 0x8F          ; not-address: tiles across
+V_TH    EQU PCH + 0x90          ; not-address: tile rows
+V_TX    EQU PCH + 0x91          ; not-address: tile column in work
+V_TY    EQU PCH + 0x92          ; not-address: tile row in work
+V_R     EQU PCH + 0x93          ; not-address: rows left in the tile
+V_T0    EQU PCH + 0x94          ; not-address: temp
+V_CNT   EQU PCH + 0x95          ; not-address: converted plots (a test counter)
+V_D     EQU PCH + 0x96          ; not-address: (2) real buffer address of a row byte less its scratch B address
+V_K     EQU PCH + 0x98          ; not-address: third key byte of the tile in work
+V_AO    EQU PCH + 0x99          ; not-address: (2) attribute rectangle origin
+V_AR    EQU PCH + 0x9B          ; not-address: attribute rectangle rows
+V_AC    EQU PCH + 0x9C          ; not-address: attribute rectangle cells across
+V_T1    EQU PCH + 0x9D          ; not-address: temp
+V_T2    EQU PCH + 0x9E          ; not-address: temp
+SV_IN   EQU PCH + 0xA0          ; not-address: registers at entry (20 bytes)
+SV_OUT  EQU PCH + 0xC0          ; not-address: registers at the end of the original path (20 bytes)
+MISC    EQU PCH + 0x100         ; not-address: one page: slot -> generation (64), slot -> third key byte (64), tile bytes (64), pace, saved cells
+MARK    EQU MISC                ; not-address: slot -> generation of the last use (64 bytes, 256-aligned)
+CHK     EQU MISC + 0x40         ; not-address: slot -> third key byte
+RBUF    EQU MISC + 0x80         ; not-address: the tile in work as 16 rows of (ink, black) for two columns: 64 bytes
+HLIB_V_PACE EQU MISC + 0xC0     ; not-address: (26) the pace limiter's state
+SVA     EQU MISC + 0xE0         ; not-address: the attribute cells saved by the shots' paint (24 bytes)
+HLIB_PACE_NL EQU 311            ; not-address: lines a frame, 128K timing
+TILE    EQU PCH + 0x200         ; not-address: the tile in work (128 bytes of pixels, 128 zero bytes for the 8-bit slot)
+LIST    EQU PCH + 0x300         ; not-address: NSPR entries of 4 bytes: x low, y, palette offset << 4 | x bit 8, 0xC0 | slot
+SCRA    EQU 0x3400              ; not-address: scratch image on a zero background, 48 rows of 32 bytes
+SCRB    EQU SCRA + 0x600        ; not-address: scratch image on a 0xFF background
 
         INCLUDE "lib/hlib_speed.asm"
         ORG 0x22D0              ; not-address: just above the ROM the game reads (local.rom.free_from)
@@ -134,6 +148,7 @@ h_plot:
 .found: inc hl
         ld a,(hl)
         ld (V_PO),a
+        call hlib_pace_open     ; the window: the time the original plot takes
         ld a,(V_GEN)
         or a
         jr nz,.g
@@ -151,6 +166,24 @@ h_plot:
         ld (V_X),a
         ld a,h
         ld (V_Y),a
+        ld a,(V_Y)              ; V_D = back buffer + 32 * y + x / 8 - SCRB (the scratch image to the real buffer)
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,(V_X)
+        srl a
+        srl a
+        srl a
+        ld e,a
+        ld d,0
+        add hl,de
+        ld de,SITE_LOCAL_BUF_BACK - SCRB
+        add hl,de
+        ld (V_D),hl
         ld a,(V_X)
         and 7
         ld a,(V_W)
@@ -167,29 +200,13 @@ h_plot:
         srl a
         srl a
         ld (V_TH),a
-        ; the two scratch images: h rows of 32 bytes
-        ld a,(V_H)
-        ld h,a
-        ld l,0
-        srl h
-        rr l
-        srl h
-        rr l
-        srl h
-        rr l
-        ld b,h
-        ld c,l
-        dec bc
-        push bc
+        ; the two scratch images: h rows of V_TW * 2 bytes of 32
         ld hl,SCRA
-        ld de,SCRA + 1
-        ld (hl),0
-        ldir
-        pop bc
+        xor a
+        call fill_img
         ld hl,SCRB
-        ld de,SCRB + 1
-        ld (hl),0xFF
-        ldir
+        ld a,0xFF
+        call fill_img
         ld hl,.afterA
         push hl
         ld hl,SCRA
@@ -255,6 +272,9 @@ tramp:  call save_out
 .nc:    ld a,(V_T0)
         ld b,a
         djnz .row
+        call pace_target
+        ld a,(V_SPD)
+        call hlib_pace_wait
         call rdelta
         call hlib_r_set
         call load_out
@@ -294,17 +314,77 @@ rdelta: ld a,(SITE_LOCAL_VAR_POS)
         and 127
         ret
 
+; ---- the pace window's target (1/16 lines at 3.5 MHz, 228 T a line): the original plot's exact time, measured
+; T = 571 + h * (202 + 122 * w) aligned, 567 + h * (198 + 261 * w) shifted; per width w a 16-bit rate K = row T * 16 / 228
+; in 1/256, so lines16 = 40 + h * K / 256. HL = target.
+pace_target:
+        ld a,(SITE_LOCAL_VAR_WIDTH)
+        and 0x7F
+        cp 8
+        jr c,.w
+        ld a,7
+.w:     add a,a
+        ld e,a
+        ld d,0
+        ld a,(SITE_LOCAL_VAR_POS)
+        and 7
+        ld hl,kal
+        jr z,.k
+        ld hl,ksh
+.k:     add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)               ; D = K high, E = K low
+        ld a,(SITE_LOCAL_VAR_ROWS)
+        ld b,a
+        ld c,e
+        ld e,d
+        ld d,b
+        mul d,e                 ; h * K high
+        ex de,hl
+        ld d,b
+        ld e,c
+        push hl
+        mul d,e                 ; h * K low
+        pop hl
+        ld e,d
+        ld d,0
+        add hl,de
+        ld de,40
+        add hl,de
+        ret
+
+; ---- fill a scratch image: HL = base, A = value: V_H rows, the first V_TW * 2 bytes of each --------------------------
+fill_img:
+        ld (V_T1),a
+        ld a,(V_H)
+        ld (V_T0),a
+.r:     ld a,(V_T1)
+        ld (hl),a
+        ld a,(V_TW)
+        add a,a
+        dec a
+        ld c,a
+        ld b,0
+        push hl
+        ld d,h
+        ld e,l
+        inc de
+        ldir
+        pop hl
+        ld de,32
+        add hl,de
+        ld a,(V_T0)
+        dec a
+        ld (V_T0),a
+        jr nz,.r
+        ret
+
 ; ---- one tile: V_TX, V_TY ----------------------------------------------------------------------------------------
 do_tile:
-        call build_tile
-        ld hl,TILE
-        ld b,128
-        xor a
-.z:     or (hl)
-        inc hl
-        djnz .z
-        ret z                   ; nothing to show
-        call hash16             ; DE = key
+        call build_rb
+        call hash_rb            ; DE = key (never 0), V_K = third byte; carry: nothing to show
+        ret c
         ld a,(V_N)
         cp NSPR
         jr c,.room
@@ -360,13 +440,41 @@ do_tile:
         inc (hl)
         ret
 
-; the tile's 16 x 16 nibbles into TILE: ink = scratch A bit, black = bit clear in both images
-build_tile:
-        ld hl,TILE
-        ld de,TILE + 1
-        ld bc,127
-        ld (hl),0
-        ldir
+; HL = scratch A byte -> C = ink bits, B = black bits. Black = clear in both images. A picture bit outside the silhouette
+; (set in A, clear in B) toggles the background in the game's shifted composer: the real buffer byte decides, a set
+; background bit comes out black (the original clears it), a clear one stays ink. DE kept.
+rowbyte:
+        ld c,(hl)
+        ld a,h
+        add a,(SCRB >> 8) - (SCRA >> 8)
+        ld h,a
+        ld a,(hl)
+        ld b,a
+        cpl
+        and c
+        jr nz,.tog
+        ld a,b
+        or c
+        cpl
+        ld b,a
+        ret
+.tog:   push de
+        ex de,hl
+        ld hl,(V_D)
+        add hl,de
+        and (hl)                ; the toggled bits that were set in the real buffer
+        cpl
+        and c
+        ld c,a                  ; ink without them
+        ld a,b
+        or c
+        cpl
+        ld b,a                  ; black = clear in ink and B
+        pop de
+        ret
+
+; the tile's rows into RBUF as (ink, black) for two columns: 4 bytes a row, 16 rows (rows below the figure are zero)
+build_rb:
         ld a,(V_TY)
         add a,a
         add a,SCRA >> 8
@@ -386,29 +494,34 @@ build_tile:
         jr c,.n
         ld a,16
 .n:     ld (V_R),a
-        ld ix,TILE
+        cp 16
+        jr z,.full
+        push hl
+        ld hl,RBUF
+        ld de,RBUF + 1
+        ld bc,63
+        ld (hl),0
+        ldir
+        pop hl
+.full:  ld de,RBUF
 .row:   push hl
-        ld c,(hl)
-        ld a,h
-        add a,0x0C
-        ld h,a
-        ld a,(hl)
-        or c
-        cpl
-        ld b,a
-        call px8
+        call rowbyte
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,b
+        ld (de),a
+        inc de
         pop hl
         push hl
         inc l
-        ld c,(hl)
-        ld a,h
-        add a,0x0C
-        ld h,a
-        ld a,(hl)
-        or c
-        cpl
-        ld b,a
-        call px8
+        call rowbyte
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,b
+        ld (de),a
+        inc de
         pop hl
         ld a,l
         add a,32
@@ -419,6 +532,64 @@ build_tile:
         dec a
         ld (V_R),a
         jr nz,.row
+        ret
+
+; DE = 16-bit content key of RBUF (never 0), V_K = a third byte; carry set when the tile is empty
+hash_rb:
+        ld hl,RBUF
+        ld b,64
+        ld de,0
+        ld c,0
+.l:     ld a,c
+        rlca
+        xor (hl)
+        ld c,a
+        ld a,(hl)
+        inc hl
+        add a,d
+        ld d,a
+        add a,e
+        ld e,a
+        djnz .l
+        ld a,c
+        ld (V_K),a
+        or d
+        or e
+        jr nz,.ok
+        ld hl,RBUF              ; all three zero: empty, or a hash that happens to be 0
+        ld b,64
+        xor a
+.z:     or (hl)
+        inc hl
+        djnz .z
+        or a
+        jr nz,.one
+        scf
+        ret
+.ok:    ld a,d
+        or e
+        ret nz
+.one:   ld e,1
+        or a
+        ret
+
+; the tile in RBUF as 16 x 16 sprite nibbles in TILE (ink 1, black 2): 32 pairs
+build_tile:
+        ld hl,RBUF
+        ld ix,TILE
+        ld a,32
+        ld (V_R),a
+.p:     ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        push hl
+        call px8
+        pop hl
+        ld a,(V_R)
+        dec a
+        ld (V_R),a
+        jr nz,.p
         ret
 
 ; C = ink bits, B = black bits (8 pixels, bit 7 left) -> 4 bytes at IX (left pixel = high nibble)
@@ -444,29 +615,7 @@ px8:    ld d,4
         jr nz,.l
         ret
 
-; DE = 16-bit content hash of TILE (never 0)
-hash16: ld ix,TILE
-        ld b,128
-        ld de,0x3C6D
-.l:     ld h,d
-        ld l,e
-        add hl,hl
-        add hl,hl
-        add hl,de
-        ld a,(ix + 0)
-        inc ix
-        ld e,a
-        ld d,0
-        add hl,de
-        ex de,hl
-        djnz .l
-        ld a,d
-        or e
-        ret nz
-        inc e
-        ret
-
-; DE = key -> A = pattern slot (uploaded when new), carry set when no slot is free
+; DE = key, V_K = third byte -> A = pattern slot (uploaded when new), carry set when no slot is free
 find_slot:
         ld hl,HLIB_PCACHE
         ld b,64
@@ -478,6 +627,14 @@ find_slot:
         ld a,(hl)
         res 6,l
         cp d
+        jr nz,.nx
+        ld l,c
+        ld h,CHK >> 8
+        set 6,l
+        ld a,(V_K)
+        cp (hl)
+        ld h,HLIB_PCACHE >> 8
+        ld l,c
         jr z,.hit
 .nx:    inc l
         inc c
@@ -501,9 +658,17 @@ find_slot:
         jr z,.busy
 .free:  ld a,(V_GEN)
         ld (hl),a
+        set 6,l
+        ld a,(V_K)
+        ld (hl),a               ; the slot's third key byte
+        res 6,l
         ld a,l
         ld (V_T0),a
+        push de
+        call build_tile
+        pop de
         ld hl,TILE
+        ld a,(V_T0)
         call hlib_pc_upload
         ld a,(V_T0)
         or a
@@ -520,13 +685,8 @@ find_slot:
         ret
 
 ; ---- the commit: CALL h_commit / NOP replaces LD IX,(rect pointer) at the start of the restore routine -------------
-h_commit:
-        HLIB_R_IN
-        HLIB_SPEED_IN V_SPD
-        push af
-        push bc
-        push de
-        push hl
+; commit_core: the list to the sprite registers, the sprites the last update showed beyond it hidden, the list emptied
+commit_core:
         ld a,(V_N)
         ld e,a
         or a
@@ -577,6 +737,16 @@ h_commit:
         ldir
         inc a
 .g:     ld (V_GEN),a
+        ret
+
+h_commit:
+        HLIB_R_IN
+        HLIB_SPEED_IN V_SPD
+        push af
+        push bc
+        push de
+        push hl
+        call commit_core
         pop hl
         pop de
         pop bc
@@ -586,6 +756,151 @@ h_commit:
         call hlib_r_set
         HLIB_SPEED_OUT V_SPD
         HLIB_R_OUT
+        ret
+
+; ---- the hide: CALL h_hide replaces LD DE,0x6201 at the start of the screen clear (room entry, menus): every sprite off
+h_hide:
+        HLIB_R_IN
+        HLIB_SPEED_IN V_SPD
+        push af
+        push bc
+        push de
+        push hl
+        xor a
+        ld (V_N),a
+        call commit_core
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ld de,SITE_LOCAL_BUF_BACK + 1
+        ld a,123                ; R: delta 1 - 2 - 4 (the original LD DE,nn is 1 M1; here CALL and RET)
+        call hlib_r_set
+        HLIB_SPEED_OUT V_SPD
+        HLIB_R_OUT
+        ret
+
+; ---- the shots' attribute paint: CALL h_attr replaces CALL 0xF8A9 after the shots' plot. The game's own routine runs;
+; the cells it painted (the figure is a sprite with its own colour) are put back from a copy taken before. R: the
+; routine's own M1 count is measured (two LD A,R) because it depends on the rectangle.
+ATTR_R  EQU 117                 ; not-address: R delta = measured - 11 (O = 1 + B, E = 4, N = 2; two reads span B + 6)
+h_attr:
+        HLIB_R_IN
+        push af
+        push bc
+        push de
+        push hl
+        xor a
+        ld (V_AR),a
+        ld hl,(SITE_LOCAL_VAR_ATTR_SIZE)
+        ld a,l
+        cp 7
+        jr nc,.go               ; wider than six cells: not undone (not in the recording)
+        ld (V_AC),a
+        ld a,h
+        srl a
+        srl a
+        srl a
+        ld b,a
+        ld a,(SITE_LOCAL_VAR_POS + 1)
+        and 7
+        jr z,.r
+        inc b
+.r:     ld a,b
+        cp 5
+        jr nc,.go               ; more than four rows
+        ld (V_AR),a
+        ld hl,(SITE_LOCAL_VAR_POS)
+        ld a,l
+        srl a
+        srl a
+        srl a
+        ld e,a
+        ld d,0
+        ld a,h
+        and 0xF8
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,de
+        ld de,SITE_LOCAL_ATTR_BUF
+        add hl,de
+        ld (V_AO),hl
+        ld de,SVA
+        call attr_copy
+.go:    pop hl
+        pop de
+        pop bc
+        pop af
+        push af
+        ld a,r
+        ld (V_T1),a
+        pop af
+        call SITE_ATTR_WRITER
+        push af
+        ld a,r
+        ld (V_T2),a
+        pop af
+        push af
+        push bc
+        push de
+        push hl
+        ld a,(V_AR)
+        or a
+        jr z,.done
+        ld hl,SVA
+        ld de,(V_AO)
+        call attr_copy_back
+.done:  ld a,(V_T2)
+        ld hl,V_T1
+        sub (hl)
+        add a,ATTR_R
+        and 127
+        ld (V_T1),a
+        pop hl
+        pop de
+        pop bc
+        pop af
+        push af
+        ld a,(V_T1)
+        call hlib_r_set
+        pop af
+        HLIB_R_OUT
+        ret
+
+; HL = origin in the attribute buffer, DE = packed copy: V_AR rows of V_AC cells
+attr_copy:
+        ld a,(V_AR)
+        ld b,a
+.r:     push bc
+        ld a,(V_AC)
+        ld c,a
+        ld b,0
+        push hl
+        ldir
+        pop hl
+        ld bc,32
+        add hl,bc
+        pop bc
+        djnz .r
+        ret
+attr_copy_back:
+        ld a,(V_AR)
+        ld b,a
+.r:     push bc
+        ld a,(V_AC)
+        ld c,a
+        ld b,0
+        push de
+        ldir
+        pop de
+        ld bc,32
+        ex de,hl
+        add hl,bc
+        ex de,hl
+        pop bc
+        djnz .r
         ret
 
 callers:                        ; return address (CALL site + 3) and palette offset (Spectrum colour + 8 * bright)
@@ -617,11 +932,27 @@ callers:                        ; return address (CALL site + 3) and palette off
         db 15
 NCALL   EQU 13
 
+        DEFINE HLIB_PACE_LEAN
+        INCLUDE "lib/hlib_pace.asm"
         DEFINE HLIB_CPU_ONLY
         INCLUDE "lib/hlib_pcache.asm"
 
+; pace rates: per width 0-7 the row time * 16 / 228 in 1/256 (aligned 202 + 122 w, shifted 198 + 261 w T a row)
+kal:
+KW      DEFL 0
+        DUP 8
+        dw ((202 + 122 * KW) * 4096) / 228
+KW      DEFL KW + 1
+        EDUP
+ksh:
+KW      DEFL 0
+        DUP 8
+        dw ((198 + 261 * KW) * 4096) / 228
+KW      DEFL KW + 1
+        EDUP
+
 rom_end:
-        ASSERT rom_end <= SCRA
+        ASSERT rom_end <= PCH
 
 ; ---- start-up, called once by the stub (the loader stub's own bank, outside game memory) ------------------------
         ORG SITE_LOCAL_SETUP_CALL

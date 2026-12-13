@@ -27,7 +27,7 @@ T = sitetable.load(ENGINE)
 S = T.site
 
 ROM_ORG = 0x22D0                # not-address: where the hook page's code starts (above local.rom.free_from)
-PAGE_DATA = 0x2E00              # not-address: from here the hook page holds scratch, tables and state (zero at start)
+PAGE_DATA = 0x3000              # not-address: from here the hook page holds scratch, tables and state (zero at start)
 ALT_PAGE = 24
 TAIL_ADDR = hwaddr.PRINTER_BUFFER
 POST = S('local.plot.postclip')
@@ -41,8 +41,24 @@ CONVERTED = ('freddy_main', 'freddy_pose2', 'fighter_a', 'fighter_b', 'fighter_c
              'wedge', 'npc', 'dots', 'explosion', 'ship')
 RET_OF = {S('local.caller.' + n) + 3: n for n in CONVERTED}
 # hook page variables (hook-local addresses, see the asm header)
-H_N, H_GEN, H_PO, H_OVF, H_CNT = 0x3485, 0x3484, 0x3489, 0x3488, 0x3495
-H_LIST = 0x3700
+
+def _asm_equ(*names):
+    """EQU values of the hooks asm (the one place the page layout is written down)."""
+    import re
+    env = {}
+    with open(os.path.join(os.path.dirname(_HERE), 'asm', ENGINE + '_hooks.asm'), encoding='utf-8') as f:
+        for ln in f:
+            m = re.match(r'^(\w+)\s+EQU\s+([^;]+)', ln)
+            if m:
+                try:
+                    env[m.group(1)] = eval(m.group(2).strip().replace('>>', '>>'), {}, env)
+                except Exception:   # noqa: BLE001  (expressions with symbols that are not EQUs here)
+                    pass
+    return [env[n] for n in names]
+
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+H_N, H_GEN, H_PO, H_OVF, H_CNT, H_PREV, H_LIST, H_NSPR = _asm_equ('V_N', 'V_GEN', 'V_PO', 'V_OVF', 'V_CNT', 'V_PREV', 'LIST', 'NSPR')
 STACK_SKIP = 96                 # not-address: bytes below SP the hook's own pushes and the composer's use
 
 _HERE = os.path.dirname(os.path.abspath(__file__))

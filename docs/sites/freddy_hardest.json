@@ -271,6 +271,25 @@
    "kind": "value",
    "value": "0x22CB",
    "note": "ROM bytes from here to 0x3FFF are never read or written in the whole recording (7477 bytes): the hook page overlays them"
+  },
+  {
+   "name": "local.attr.call_shots",
+   "addr": "0xEEA4",
+   "bytes": "cda9f8",
+   "mask": "ffffff",
+   "note": "CALL 0xF8A9 after the shots' plot (caller dots): paints the shot's rectangle in the attribute buffer; the hook runs it and then puts the cells back, so the sprite carries the colour"
+  },
+  {
+   "name": "local.attr.buf",
+   "kind": "value",
+   "value": "0x7400",
+   "note": "attribute buffer copied to the screen once an update"
+  },
+  {
+   "name": "local.var.attr_size",
+   "kind": "value",
+   "value": "0xF97F",
+   "note": "size of the attribute rectangle: width in cells (low), height in pixels (high)"
   }
  ],
  "edition_of": null
