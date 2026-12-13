@@ -1,0 +1,257 @@
+{
+ "name": "dingo",
+ "order": 438,
+ "game": "Dingo",
+ "doc": "dingo.md",
+ "engine": "dingo",
+ "reference": "dingo",
+ "inputs": {
+  "snapshot": {
+   "name": "dingo.z80",
+   "md5": "daea2cb7fbb43a54f4f495628023e04d",
+   "path": "dingo/dingo.z80",
+   "note": "the 48K game, a snapshot taken at the start"
+  },
+  "recordings": [
+   {
+    "name": "dingo.rzx",
+    "md5": "028a29d9c30c483134315adb0ca52a99",
+    "path": "dingo/dingo.rzx",
+    "role": "human-played: 46,627 frames, the walk-ins, the rounds with monsters and Ted"
+   }
+  ]
+ },
+ "modules": [
+  "dingo"
+ ],
+ "own_modules": [
+  "dingo"
+ ],
+ "data": [
+  "docs/profiles/dingo.json",
+  "asm/dingo_hooks.asm",
+  "docs/sites/dingo.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "dingo.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto replays the recording with an event at every figure plot (monster, Dingo, walk-in, Ted), the commit and the loop exit: the patched hook against the original's code from the same state (all registers with R, memory, ports); the shadow entries against the game's own variables; each figure's XOR pixels from the plotters' own writes against its sprite at every loop head (colour per figure type); every colour paint routine run on both the original and the patched code (no attribute cell written, same path and registers after the return); unit cases for every picture at the edges and 10 negative controls"
+ },
+ "outputs": {},
+ "repro": [],
+ "status": {
+  "title": "Dingo",
+  "engine_col": "dingo (dingo.md)",
+  "build": "dingo_sprites.nex (the four monsters, Dingo and Ted as 16 x 16 4-bit sprites, one colour per figure type; maze, items and text on the ULA)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; a recording of the menus and pause"
+ },
+ "checks": [
+  "asm2profile:dingo"
+ ],
+ "techniques": [
+  {
+   "application": "dingo.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "the five XOR plotters untouched; the figure noted at each entry, the sprites committed once at the end of the update; the colour paint skipped",
+   "phases": []
+  },
+  {
+   "application": "dingo.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the original would (the game reads R)",
+   "phases": []
+  },
+  {
+   "application": "dingo.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the commit and the exit, the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "dingo.readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "one reader of the attribute area over the whole recording (0x906D); its value unused, so the figure colour paint is cosmetic",
+   "phases": []
+  },
+  {
+   "application": "dingo.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 4,
+   "target": "HALT loop at the top of each update; the commit at the end of the update",
+   "phases": []
+  },
+  {
+   "application": "dingo.records",
+   "id": "detect.tracked-unit",
+   "revision": 3,
+   "target": "the four monster records (table, stride 21) plus Dingo and Ted variables: one sprite each",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/dingo.md"
+   ],
+   "coverage": "the one recording: 46,627 frames",
+   "result": "frame-locked by HALT; the hooks add a few hundred T at 3.5 MHz per plot (measured by the verify)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/dingo.md"
+   ],
+   "coverage": "the whole recording: reads of the pixel and attribute areas by code address",
+   "result": "no code reads the figures' pixels or the attributes the figure paint writes"
+  },
+  "decision": "sprites over the game's own XOR figures: the plots noted, the colour paint skipped, the sprites committed at the end of each update",
+  "next_experiment": "a recording of the menus and the pause; hardware check of the build"
+ },
+ "results": [],
+ "verified": {
+  "deps": {
+   "asm/dingo_hooks.asm": "e82caceb518fb7ad",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/dingo.json": "06ccdf6bc012a55f",
+   "docs/sites/dingo.json": "fa816020f9ab7d84",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "755b3d290d6eaaeb",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "10f9dce57c86033b",
+   "nexclash/dingo.py": "6ae98499696f9ddc",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "fff60b6e59b0a741",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "1e693289a59af009",
+   "proof": "2c587d7aa5012b24",
+   "rom": "sinclair",
+   "dispatch": "12b94af438d25ad6"
+  },
+  "date": "2026-12-13",
+  "accepted": "dingo"
+ },
+ "checked": {
+  "deps": {
+   "asm/dingo_hooks.asm": "e82caceb518fb7ad",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/dingo.json": "06ccdf6bc012a55f",
+   "docs/sites/dingo.json": "fa816020f9ab7d84",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "755b3d290d6eaaeb",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "10f9dce57c86033b",
+   "nexclash/dingo.py": "6ae98499696f9ddc",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "fff60b6e59b0a741",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "1e693289a59af009",
+   "proof": "2c587d7aa5012b24",
+   "rom": "sinclair",
+   "dispatch": "12b94af438d25ad6"
+  },
+  "date": "2026-12-13",
+  "accepted": "dingo"
+ }
+}

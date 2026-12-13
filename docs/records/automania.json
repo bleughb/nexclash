@@ -1,0 +1,258 @@
+{
+ "name": "automania",
+ "order": 437,
+ "game": "Automania (Mikro-Gen, 1985, 48K game on a 128K snapshot)",
+ "doc": "automania.md",
+ "engine": "automania",
+ "reference": "automania",
+ "inputs": {
+  "snapshot": {
+   "name": "automania.z80",
+   "md5": "c35d3720f4cfde2d02ece37d6a0f539b",
+   "path": "automania/automania.z80",
+   "note": "128K snapshot taken at the title menu (PC in the game, ROM 1); the game never pages, runs no ROM code and plays no AY"
+  },
+  "recordings": [
+   {
+    "name": "automania.rzx",
+    "md5": "845aa18c36929a72d925aaeee4df1acb",
+    "path": "automania/automania.rzx",
+    "role": "a human recording, 183013 frames: menu, play, 124 room draws"
+   }
+  ]
+ },
+ "modules": [
+  "automania"
+ ],
+ "own_modules": [
+  "automania"
+ ],
+ "data": [
+  "docs/profiles/automania.json",
+  "asm/automania_hooks.asm",
+  "docs/sites/automania.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "automania.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto: the replay on the original game with the displaced code and the hooks run from the same state at every plotter entry and tail, play-area clear and room draw; every plot compared with the XOR rule and the sprite layer; unit cases for all 256 graphics, the erase plot, shared keys, the full table, the clear and the room draw; ten broken builds counted in the unit cases and in the real recording"
+ },
+ "outputs": {
+  "plain": {
+   "file": "automania.nex",
+   "md5": "dea816f7d62648a86f3cc55f982e7d8d"
+  },
+  "sprites": {
+   "file": "automania_sprites.nex",
+   "md5": "5e4b246c3ad0dc519c2c55de4b0f8886"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Automania",
+  "engine_col": "automania (automania.md)",
+  "build": "automania_sprites.nex (every moving figure a 16 x 16 sprite, one colour per figure type, over the unchanged screen; scenery, panel and text on the ULA)",
+  "software": "replay of the whole recording (183013 frames), unit cases, 10 negatives",
+  "hardware": "none",
+  "next": "hardware or JNext play; recordings that reach other rooms, the menu keys, pause and game over"
+ },
+ "checks": [
+  "asm2profile:automania"
+ ],
+ "techniques": [
+  {
+   "application": "automania.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "the screen keeps every plot; a sprite per live figure covers its ink, the new image pending while the plot runs",
+   "phases": []
+  },
+  {
+   "application": "automania.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "hooks at 28 MHz; the cost is modelled, see the notes",
+   "phases": []
+  },
+  {
+   "application": "automania.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 4,
+   "target": "no frame sync and no interrupt taken in the whole recording: hook time is slowdown, modelled in the verify",
+   "phases": []
+  },
+  {
+   "application": "automania.readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "the one logic reader of attribute cells 0xBFB2: the neutralised-paint replay shows the player's paint is not read back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/automania.md#pacing"
+   ],
+   "coverage": "hook time in the replay (modelled)",
+   "result": "see the notes"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/automania.md#screen-reads"
+   ],
+   "coverage": "40000 frames neutralised-paint replay and the whole recording",
+   "result": "no logic reads a figure pixel and the player's paint is not read back: the screen stays the original's"
+  },
+  "decision": "Hook the plotter entry and tail and the two wipes (play-area clear, room draw), keep the screen writes, one colour per figure type",
+  "next_experiment": "A recording of other rooms, pause and game over; success: replay verify with 0 failures"
+ },
+ "results": [
+  {
+   "application": "automania.overlay",
+   "check": "every plot of the recording against the XOR rule and the sprite layer",
+   "scope": "the recording (183013 frames); other rooms and levels, menu keys, pause and game over are not covered",
+   "evidence": "games/automania.md#verification",
+   "status": "pass",
+   "build": "5e4b246c"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/automania_hooks.asm": "b6e1c55bf18416bc",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/automania.json": "c46034611a305e05",
+   "docs/sites/automania.json": "53b04c790e460638",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/automania.py": "dd49fe5a997c3535",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "755b3d290d6eaaeb",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "d409fd9ad6586fb3",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "9135df6e62d6bf1a",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "2ceb791dd3e0fd65",
+   "proof": "4a65838ac94d4c4f",
+   "rom": "sinclair",
+   "dispatch": "6ae8b5da69f5068e"
+  },
+  "date": "2026-12-13",
+  "accepted": "automania"
+ },
+ "checked": {
+  "deps": {
+   "asm/automania_hooks.asm": "b6e1c55bf18416bc",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/automania.json": "c46034611a305e05",
+   "docs/sites/automania.json": "53b04c790e460638",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/automania.py": "dd49fe5a997c3535",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "755b3d290d6eaaeb",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "d409fd9ad6586fb3",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "9135df6e62d6bf1a",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "2ceb791dd3e0fd65",
+   "proof": "4a65838ac94d4c4f",
+   "rom": "sinclair",
+   "dispatch": "6ae8b5da69f5068e"
+  },
+  "date": "2026-12-13",
+  "accepted": "automania"
+ }
+}
