@@ -1,4 +1,4 @@
-# karnov (48K, Karnov: platform action, tile-cell back buffer copied to screen)
+﻿# karnov (48K, Karnov: platform action, tile-cell back buffer copied to screen)
 
 Techniques: `patch.scratch-redirect`, `patch.ink-rectangle-sprites`, `patch.attribute-shadow`
 
@@ -67,6 +67,9 @@ Attach: preview.png, game.nex (plain, hardware test).
 - [local: the attribute map is not at 0x5520 and IS read] failed: the analyst's notes (and the sites note) put the figure attribute map at 0x5520 and called it read by nobody. The plotter computes (buffer address >> 3) + 0x5520 and the buffer is at 0x6400, so the map is 0x61A0-0x63FF; the flash routine 0x9EF6 reads it (0x42 becomes 0x41 over the last figure's cells). Cost: found only when decoding the plotter's address set-up. Warning sign: a constant in a shift-and-add address calculation is an offset, not the table base.
 - [local: figures are flipped in RAM] worked: 0x99EB, called first in the plotter, mirrors the compiled stream IN RAM when the entity's direction bit (IY+0A bit 3) differs from the frame's flag byte (stream address - 2, bit 3) and moves the entity's x by the stored offset nibble. Run on all 65 valid streams it produces exactly the pixel mirror (cells of each row reversed, every data byte bit-reversed) and flipping back restores the original, so one pattern set serves both directions with the sprite X-mirror. Warning sign: the same frame pointer plotted with both directions in a recording.
 
+- [local: figure count versus pattern slots, 2026-12-13] worked: counted chunks, not entities: peak simultaneous hardware sprites in the recording is 29 (limit 128), but the used frames hold 201 distinct non-zero 16x16 chunks (255 over all 65 streams), more than the 128 pattern slots, so a pattern cache is needed; the analyst's note counted only entities (16) and would have missed it.
+- [local: composition order and commit time, 2026-12-13] worked: traced one tick with pc probes: erase loop, plot loop, 0x9EF0, 0x8655 and the frame wait run in the first frame; the copier at 0x86D0 runs one or two frames later, after the HALT wait. Sprites committed at 0x9EF0 would show a tick before the copied background, so the commit belongs after the copier return.
+- [local: rom reads confine the hook page, 2026-12-13] worked: probed every ROM read over the recording: reads only in pages 0x00-0x15 and 0x3D-0x3E (font at 0x91BF-0x91DB, 0x8224, 0x822D), none in 0x16-0x3C or 0x3F; a hook page in MMU slot 1 must therefore carry the font bytes at 0x3D00-0x3EFF or hold only code below 0x3D00.
 ## Friction
 - reuse: [none: existing survey reused, nothing else to reuse]
 - retries: [none: no attempts lost]
