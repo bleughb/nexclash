@@ -139,7 +139,7 @@ neg_mir:
         inc hl
         ld b,(hl)               ; w
         inc hl
-        ld c,(hl)               ; h
+        ld c,(iy+5)             ; h: the entity's own height, which the plotter's vertical test uses
         inc hl
         ld a,(V_N)
         add a,(hl)              ; chunks

@@ -25,7 +25,7 @@ BEGIN, NOTE, WAIT, COMMIT = SITE('local.plot.begin'), SITE('local.plot.note'), S
 PLOTTER = SITE('plotter.entry')
 LOOKUP, TAIL_ADDR = SITE('local.sprite.frame.lookup'), SITE('local.tail.free')
 T_END, T_ROW, T_SKIP, T_TAB, T_AND = (SITE('local.op.' + n) for n in ('end', 'row', 'skip', 'tab', 'and'))
-ATTR_OPS = {SITE('local.op.attr.%02x' % v): v for v in (0x01, 0x41, 0x03, 0x43, 0x04, 0x44, 0x05, 0x45, 0x06, 0x46, 0x07, 0x47, 0x02, 0x42)}
+ATTR_OPS = {SITE('local.op.attr_%02x' % v): v for v in (0x01, 0x41, 0x03, 0x43, 0x04, 0x44, 0x05, 0x45, 0x06, 0x46, 0x07, 0x47, 0x02, 0x42)}
 R_STORE, R_MASKOR, R_MASK = (SITE('local.routine.' + n) for n in ('store', 'maskor', 'mask'))
 NTYPES, NFRAMES, NSPR = 41, 4, 48       # not-address: figure types and frames the tables hold, list entries
 ROM_ORG, PAGE_BASE = 0x2100, 0x2000     # not-address: the hooks' origin and the page's address (MMU slot 1)
@@ -279,7 +279,8 @@ class Patch:
         self.stub_extra = self.setup_code
         self.setup_call = SETUP_ORG
         self.hook_page_data = b''
-        self.uses_printer_buffer = False
+        self.uses_printer_buffer = True
+        self.keep_printer_buffer = True
         self.tail_addr = TAIL_ADDR
         self.max_tail = 428
         self.slot1 = (ALT_PAGE, REGBLOCK)
@@ -297,8 +298,8 @@ class Patch:
             raise ValueError('too many chunks')
         self.sites = [(a, bytes([SITES[a][0]]) + self.syms[SITES[a][1]].to_bytes(2, 'little') + bytes([0] * (SITES[a][4] - 3)))
                       for a in SITES]
-        self.extra_banks = {ALT_PAGE // 2: self.page + bytes(8192), DATA_PAGE0 // 2: self.data[:16384],
-                            DATA_PAGE0 // 2 + 1: self.data[16384:]}
+        self.extra_banks = {ALT_PAGE // 2: self.page + bytes(8192), DATA_PAGE0 // 2: self.data[:hwaddr.BANK_SIZE],
+                            DATA_PAGE0 // 2 + 1: self.data[hwaddr.BANK_SIZE:]}
 
     def apply(self, snap):
         if snap.is128:
@@ -321,12 +322,12 @@ def build(z80, out, name, say=print):
     from .nextboot import check
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     plain = os.path.join(out, name + '.nex')
-    conv = zt.convert(z80, plain, TAIL_ADDR, True, quiet=True)
+    conv = zt.convert(z80, plain, TAIL_ADDR, True, quiet=True, keep_printer_buffer=True)
     bad = check(plain, z80, None, (conv[1], conv[1] + len(conv[2])))
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     patch = Patch()
     spr = os.path.join(out, name + '_sprites.nex')
-    conv = zt.convert(z80, spr, None, True, quiet=True, patch=patch)
+    conv = zt.convert(z80, spr, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
     bad2 = check(spr, z80, patch, (conv[1], conv[1] + len(conv[2])))
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
     say('Figures   : %d figure pictures (type, frame), %d distinct 16 x 16 chunks in %d rows of 2 (hardware pattern slots: 64 rows of 2 chunks)' % (
@@ -469,7 +470,7 @@ def entity_truth(get, R):
                 for j in range(8):
                     if nb[k] >> (7 - j) & 1:
                         out.add((8 * xx + j, 16 + 8 * yy + k))
-    vis = dy + S['h'] > 0 and dy < 19
+    vis = dy + rec[5] > 0 and dy < 19
     return out, vis, rec, S
 
 
@@ -600,6 +601,7 @@ def _stopper(pc, get, R, patched=False, patch=None):
 
 
 CMP_ALL = list(range(0, 15)) + list(range(16, 25)) + [26, 27]     # every register but R, T, MEMPTR
+CMP = CMP_ALL                                                     # the engine contract's name
 CMP_KEEP = [8, 9, 10, 11, 12, 14, 26, 27]                          # IX IY SP I IFF IM
 DEAD = 200                                                         # not-address: stack bytes below SP a hook may leave different
 SCRATCH = (SP_SAVE, SP_SAVE + 1, HL_SAVE, HL_SAVE + 1, FLASH, FLASH + 1)
@@ -1018,6 +1020,8 @@ def unit_tests(patch, states, neg=True, per=0):
                     iy = R[10] << 8 | R[11]
                     m[iy + 0x0B], m[iy + 0x0C] = 4, 1
                     m[iy + 1], m[iy + 3] = (sx + dx) & 255, (sy + dy) & 255
+                    S0 = P.figs[ptr]
+                    m[iy + 4], m[iy + 5] = S0['w'], S0['h']        # not-address: the entity's size cells, as the game keeps them
                     m[iy + 0x0A] = m[iy + 0x0A] & 0xD7 | m[ptr - 2] & 8     # not-address: no skip flag, not drawn; the live direction
                     R[24] = PLOTTER                     # the whole plotter: its prefix clips for the entity's new place
                 fl, ns, info, R = _case(patch, rom, psite, memo, P, st, NOTE, mod)

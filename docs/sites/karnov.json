@@ -177,85 +177,85 @@
    "note": "compiled stream opcode: mask cell: AND the 8 bytes into the buffer"
   },
   {
-   "name": "local.op.attr.01",
+   "name": "local.op.attr_01",
    "kind": "value",
    "value": "0xA03F",
    "note": "compiled stream opcode: store the cell and set its attribute to 0x01"
   },
   {
-   "name": "local.op.attr.41",
+   "name": "local.op.attr_41",
    "kind": "value",
    "value": "0xA048",
    "note": "compiled stream opcode: store the cell and set its attribute to 0x41"
   },
   {
-   "name": "local.op.attr.03",
+   "name": "local.op.attr_03",
    "kind": "value",
    "value": "0xA051",
    "note": "compiled stream opcode: store the cell and set its attribute to 0x03"
   },
   {
-   "name": "local.op.attr.43",
+   "name": "local.op.attr_43",
    "kind": "value",
    "value": "0xA05A",
    "note": "compiled stream opcode: store the cell and set its attribute to 0x43"
   },
   {
-   "name": "local.op.attr.04",
+   "name": "local.op.attr_04",
    "kind": "value",
    "value": "0xA063",
    "note": "compiled stream opcode: store the cell and set its attribute to 0x04"
   },
   {
-   "name": "local.op.attr.44",
+   "name": "local.op.attr_44",
    "kind": "value",
    "value": "0xA06C",
    "note": "compiled stream opcode: store the cell and set its attribute to 0x44"
   },
   {
-   "name": "local.op.attr.05",
+   "name": "local.op.attr_05",
    "kind": "value",
    "value": "0xA075",
    "note": "compiled stream opcode: store the cell and set its attribute to 0x05"
   },
   {
-   "name": "local.op.attr.45",
+   "name": "local.op.attr_45",
    "kind": "value",
    "value": "0xA07E",
    "note": "compiled stream opcode: store the cell and set its attribute to 0x45"
   },
   {
-   "name": "local.op.attr.06",
+   "name": "local.op.attr_06",
    "kind": "value",
    "value": "0xA087",
    "note": "compiled stream opcode: store the cell and set its attribute to 0x06"
   },
   {
-   "name": "local.op.attr.46",
+   "name": "local.op.attr_46",
    "kind": "value",
    "value": "0xA090",
    "note": "compiled stream opcode: store the cell and set its attribute to 0x46"
   },
   {
-   "name": "local.op.attr.07",
+   "name": "local.op.attr_07",
    "kind": "value",
    "value": "0xA099",
    "note": "compiled stream opcode: store the cell and set its attribute to 0x07"
   },
   {
-   "name": "local.op.attr.47",
+   "name": "local.op.attr_47",
    "kind": "value",
    "value": "0xA0A2",
    "note": "compiled stream opcode: store the cell and set its attribute to 0x47"
   },
   {
-   "name": "local.op.attr.02",
+   "name": "local.op.attr_02",
    "kind": "value",
    "value": "0xA0B0",
    "note": "compiled stream opcode: store the cell and set its attribute to 0x02"
   },
   {
-   "name": "local.op.attr.42",
+   "name": "local.op.attr_42",
    "kind": "value",
    "value": "0xA0B9",
    "note": "compiled stream opcode: store the cell and set its attribute to 0x42"

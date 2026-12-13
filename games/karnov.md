@@ -1,6 +1,6 @@
 ﻿# karnov (48K, Karnov: platform action, tile-cell back buffer copied to screen)
 
-Techniques: `patch.scratch-redirect`, `patch.ink-rectangle-sprites`, `patch.attribute-shadow`
+Techniques: `patch.ink-rectangle-sprites`, `optimise.pattern-cache`
 
 ## Next session
 Stage: 2 analysis done (gate), verdict HARD: a design exists, one blocker to prove first. Inputs: game.z80 (sha256 34db00ee2405), human recording 10287 frames (whole recording surveyed; the "5,001" in older notes is where the first survey stopped). Level-overlay class: later levels load from tape; scope is this snapshot and recording (first stretch: forest, house, castle wall); between-level pictures and text are kept untouched on the ULA; later levels, bosses past those met, death and menu paths are not covered.
@@ -19,7 +19,7 @@ Moving figures: yes. Basis: pixel memory redrawn in 100% of the 100 s analysed, 
 - observed: 0x91B6 (and 0x91AF, 0x92A8, 0x92B4, 0x933E) write the screen directly in the HUD rows only (121960 bytes for 0x91B6).
 - observed: interrupts accepted 1362 in 5001 frames, IM 1 handler reads IY (IY+1, IY+7), never touches slots 1, 3, 5, 6, 7; survey pace "frame-wait".
 - observed: 0x8A8A-0x8B20 are NOT figure code: 0x8A8A is a tile writer, 0x8ACD / 0x8B20 are LDIR / LDDR whole-buffer scrolls (0x6500 to 0x6400, 0x1200 bytes; row counter 0x6151) used by the vertical room transition.
-- observed: figures are drawn by 0x9F48 (one call per entity record, IY, 0x13 bytes, 48 records from 0x611D down; loop at 0x9EB9 and 0x9EDA). It clips against the scroll position (0x6151 / 0x6176), pops compiled sprite data (SP = frame data) and stores rows into the buffer, with colour-attribute opcodes (ink 1-7, bright 0x40) into an attribute map at 0x5520+cell. Erase is by recompose: 0xA215 marks cells and the tile composer 0xA29D redraws scenery.
+- observed: figures are drawn by 0x9F48 (one call per entity record, IY, 0x13 bytes, 48 records from 0x611D down; loop at 0x9EB9 and 0x9EDA). It clips against the scroll position (0x6151 / 0x6176), pops compiled sprite data (SP = frame data) and stores rows into the buffer, with colour-attribute opcodes (ink 1-7, bright 0x40) into an attribute map at 0x61A0+cell. Erase is by recompose: 0xA215 marks cells and the tile composer 0xA29D redraws scenery.
 - observed: record fields: IY+1 x, IY+3 y, IY+4 width and IY+5 height in cells, IY+8/9 previous x/y, IY+0A flags (bit0 skip draw, bit5 erase pending, bits7/6 select), IY+0B type, IY+0C frame.
 - observed (whole recording): plotted entities per frame: max 16, mean about 4.5; types 0-2 and 6 Karnov-size 5x5 cells, types 8 and 10 one-cell objects (5944 plots, the commonest), 13-17,21,23,24 2x2 cells, larger 4x4 to 6x7 cells (types 29, 33, 35, 37, 38 appear later in the recording).
 - observed: nothing but the copier and the whole-buffer scroll LDIRs reads figure pixels back; the attribute map at 0x5520 is read by no logic. The only game-logic map read is the tile map at 0x5B00-0x5D3F (0x996F compares tiles to a solid threshold at 0xC009), which figures never write. Attribute reads in 0x5800 (0x938A, 0x9398, 0x9581) are HUD flash toggles. So this is NOT the attribute-shadow class.
@@ -58,32 +58,46 @@ Always ask: bullets and fireballs, explosions, solid or see-through figures, out
 Also: recording gaps: only the first stretch of the game is shown (forest, house, castle wall); later levels, bosses, power-ups and the death sequence were not reached; keyboard controls not recorded.
 Attach: preview.png, game.nex (plain, hardware test).
 
-## Lessons
-- [kb lesson.survey-frames-are-where-it-stopped: another game met the same stop point] process: the stage-0 notes said 5,001 frames and rec.rzx covers 10,287; the whole-recording survey is the one to use (out_full), and the plotter table there shows where figures are not.
-- [kb lesson.figure-colour-cells-read-back-as-map: counter-case with provenance probe] worked: checked reader and writer sites of every map before choosing a class: tile map 0x5B00 is read (collision) but never written by figures; the figure attribute map 0x5520 is written by figures and read by nobody; so no shadow needed. A scan --writers per candidate range plus a read-provenance probe (last writer pc per address) answered it in two runs.
-- [local: this game's plotter hides behind a scroll LDIR pair] failed: the stage-1 lead named 0x8A8A, 0x8ACD and 0x8B20 as figure plotters; they are a tile writer and the two whole-buffer scroll copies, found only by disassembling them. Top writers by count are the scroll and copier, not figures: find figure code from the entity loop (IY records) instead of from write counts.
-- [local: compiled sprite stream] failed: assumed figure data is bitmap rows; it is a POP-driven token stream with attribute opcodes, so patterns cannot be read as plain bytes. Warning sign: the plotter does LD SP,HL and POPs then JP to computed targets.
-- [local: stream decoder proof, 2026-12-13] worked: the build-time decoder (nexclash/karnov.py parse_stream / plot_cell) was proved by predicting, for EVERY plot the replay makes, the buffer and attribute map after the plot from the buffer before it, and comparing with what the game's own plotter left: 17,263 plots in 10,287 frames equal, 583 bit-0 skips store nothing. The first 1,500-frame run found 2 of 2,045 wrong: x = 255 is -1 (the plotter's JP P tests a SIGNED 8-bit x - scroll), fixed by a signed difference. Applies to any compiled-stream plotter: predict the whole destination, not the figure alone, so clipping and op semantics are proved together; it needs the plotter's pre/post state per call (a before-hook at entry and at the caller's return address).
-- [local: the attribute map is not at 0x5520 and IS read] failed: the analyst's notes (and the sites note) put the figure attribute map at 0x5520 and called it read by nobody. The plotter computes (buffer address >> 3) + 0x5520 and the buffer is at 0x6400, so the map is 0x61A0-0x63FF; the flash routine 0x9EF6 reads it (0x42 becomes 0x41 over the last figure's cells). Cost: found only when decoding the plotter's address set-up. Warning sign: a constant in a shift-and-add address calculation is an offset, not the table base.
-- [local: figures are flipped in RAM] worked: 0x99EB, called first in the plotter, mirrors the compiled stream IN RAM when the entity's direction bit (IY+0A bit 3) differs from the frame's flag byte (stream address - 2, bit 3) and moves the entity's x by the stored offset nibble. Run on all 65 valid streams it produces exactly the pixel mirror (cells of each row reversed, every data byte bit-reversed) and flipping back restores the original, so one pattern set serves both directions with the sprite X-mirror. Warning sign: the same frame pointer plotted with both directions in a recording.
+## Design changes
+- The analyst's design hooked the plotter entry 0x9F48 and committed at 0x9EF0. Final: the note hook sits at 0x9FB3 (inside the plotter, after the mirror call and the x clip, so the game's own clipping and mirroring run first) and the commit runs after the copier at 0x8710, because the copier shows the buffer one or two frames after the plot loop. Cause: wrong-hook-site (commit).
+- Figures are keyed by the stream pointer the frame lookup returns, not by (type, frame): the game rewrites the table entry of type 4 frame 1 at run time (six different streams in the recording). A (type, frame) table drew the wrong picture. Cause: design-change.
 
-- [local: figure count versus pattern slots, 2026-12-13] worked: counted chunks, not entities: peak simultaneous hardware sprites in the recording is 29 (limit 128), but the used frames hold 201 distinct non-zero 16x16 chunks (255 over all 65 streams), more than the 128 pattern slots, so a pattern cache is needed; the analyst's note counted only entities (16) and would have missed it.
-- [local: composition order and commit time, 2026-12-13] worked: traced one tick with pc probes: erase loop, plot loop, 0x9EF0, 0x8655 and the frame wait run in the first frame; the copier at 0x86D0 runs one or two frames later, after the HALT wait. Sprites committed at 0x9EF0 would show a tick before the copied background, so the commit belongs after the copier return.
-- [local: rom reads confine the hook page, 2026-12-13] worked: probed every ROM read over the recording: reads only in pages 0x00-0x15 and 0x3D-0x3E (font at 0x91BF-0x91DB, 0x8224, 0x822D), none in 0x16-0x3C or 0x3F; a hook page in MMU slot 1 must therefore carry the font bytes at 0x3D00-0x3EFF or hold only code below 0x3D00.
+## Results (this recording only)
+- Peak 30 chunk sprites in one pass, at most 22 distinct chunks per pass; 255 distinct chunks over 69 streams, held as 128 rows of two 4-bit chunks in four data pages, 64 pattern pair slots resident.
+- Pace MEASURED on the simulator by the verify (hooks and commit minus the draw code they replace): net cost about 2,300 T per frame on average, worst pass about 40,700 T; the game ticks every 3 to 6 frames (209,000 T and more), so it fits.
+- Colours (one per figure type, chosen here, the game gives none): Karnov types 0, 1, 2, 6 bright yellow; one-cell objects white; 2 x 2 cells bright cyan; up to 4 x 4 bright green; larger orange.
+- Overlap: sprite number follows the entity loop and a higher number is in front, as the game paints later entities over earlier ones. The game's colour-clash cutout (MASK routine over some scenery inks) is gone: figures always show whole. The hit flash (0x9EF6) is dropped (its address word stays 0, the routine returns at once).
+- Sprites off in menus and pause: a wait hook hides them when no plot loop ran since the last wait. Not seen in the recording, covered by unit cases only.
+- NOT covered: later levels (loaded from tape), bosses past those met, death, menus, pause, the hit flash, streams the game builds that are not in the snapshot (they fall back to the game's own plot; never happened in the recording).
+
+## Lessons
+- [kb lesson.survey-frames-are-where-it-stopped: another game met the same stop point] process: the stage-0 notes said 5,001 frames and rec.rzx covers 10,287; the whole-recording survey is the one to use.
+- [kb lesson.figure-colour-cells-read-back-as-map: counter-case with provenance probe] worked: checked reader and writer sites of every map before choosing a class; the figure attribute map is read only by the hit-flash routine, so no shadow is needed.
+- [local: this game's plotter hides behind a scroll LDIR pair] failed: the stage-1 lead named 0x8A8A, 0x8ACD and 0x8B20 as figure plotters; they are a tile writer and two whole-buffer scroll copies. Find figure code from the entity loop (the IY entries), not from write counts.
+- [local: figure data is a POP-driven compiled stream, not bitmaps] failed: assumed figure data is bitmap rows; it is a POP-driven token stream, so a build-time decoder was needed.
+- [local: stream decoder proof, 2026-12-13] worked: the decoder was proved by predicting the whole buffer and attribute map after every plot (17,263 plots exact); x = 255 is -1 (signed difference). Predict the whole destination so clipping and op meaning are proved together.
+- [local: the attribute map is at 0x61A0, not 0x5520] failed: the analyst put it at 0x5520 and read by nobody; the plotter adds 0x5520 to buffer address >> 3 (an offset, not a base). Warning sign: a constant in a shift-and-add address.
+- [local: figures are flipped in RAM] worked: 0x99EB mirrors the stream in RAM when the entity's direction bit differs from the flag byte at stream - 2 (bit 3); one pattern set serves both directions with the sprite X-mirror; the runtime mirror is the RAM flag XOR the build's flag.
+- [local: figure pointer table is rewritten at run time] failed: the first engine keyed figures by (type, frame); the first replay showed 4 of 4 failures on type 4 frame 1 because the game points that entry at six streams. A census of the pointers the lookup returns over the recording plus a scan of the snapshot for complete streams fixed it. Warning sign: the same type and frame with different pictures; count distinct returned pointers before choosing the key.
+- [kb lesson.sprite-vs-pattern-limit: the same limit met again] worked: 255 distinct chunks against 128 pattern slots was met by the existing content cache (asm/lib/hlib_pcache.asm, keys from hooklib.pcache_key, CPU upload), found at once through the card and the lesson; only the slot choice (round robin skipping this commit's slots) is the engine's own.
+- [local: rom reads confine the hook page] worked: ROM reads only in pages 0x00-0x15 and 0x3D-0x3E, so the slot 1 page carries the ROM font bytes at 0x3D00-0x3EFF.
+- [local: ISR is the ROM IM 1 handler] failed: the usual interrupt hook to hide sprites in menus cannot be used (the handler is in ROM at 0x38); a hook on the frame wait with a seen flag does the job. Warning sign: IM 1 and no handler in RAM.
+- [local: tail address proven by read-first scan] worked: over all 10,287 frames 0x9C7B-0x9E26 was never read before written, so the start-up tail goes there; a read-first scan per address, not a guess at free memory.
+- [local: composition order and commit time] worked: traced one tick with pc probes: plot loop, frame wait, then the copier one or two frames later; sprites belong after the copier return.
+
 ## Friction
-- reuse: [none: existing survey reused, nothing else to reuse]
-- retries: [none: no attempts lost]
+- reuse: [local: the shared content cache library and the Majikazo engine as structure model, both reused as they are]
+- retries: [local: the figure pointer table is rewritten by this game at run time] 1 in stage 2: design-change (figures keyed by type and frame, found by the first replay)
 - environment: [none: no environment lesson]
-- hand-rolled: [none: disassembly with sna2skool only]
-- scratch: [none: no scratch scripts]
+- hand-rolled: [local: the slot allocator and the pointer hash are the engine's own; the library has no slot choice]
+- scratch: [local: pointer census, tail probe and pass probe scripts kept in the scratch folder]
 
 ## Technique use
-- patch.scratch-redirect: no help: chosen from the survey, not exercised before stage 2
-- patch.ink-rectangle-sprites: no help: chosen from the survey, not exercised before stage 2
-- patch.attribute-shadow: no help: chosen from the survey, not exercised before stage 2
+- patch.ink-rectangle-sprites: helped: figures as colour sprites, one colour per type; here in 16 x 16 chunks
+- optimise.pattern-cache: helped: read the card first as the coordinator asked; the shared library did the upload and key check, the engine only chose slots
 
 ## Lesson use
-- [none: read the survey list only]
+- lesson.sprite-vs-pattern-limit: helped: it named the helper at once
 
 ## Stage log
 - 2026-12-08 stage 0 (intake from existing survey): about 0.2 h, about 16 tool calls.
