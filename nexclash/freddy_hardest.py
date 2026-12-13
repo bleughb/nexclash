@@ -98,7 +98,7 @@ class Patch:
         from .build import rom48
         page = bytearray(rom48()[0x2000:0x4000])      # not-address: the upper 8K of ROM 0, the alt ROM page
         page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
-        page[PAGE_DATA - 0x2000:] = bytes(0x4000 - PAGE_DATA)     # scratch, tables and state start at zero
+        page[PAGE_DATA - 0x2000:] = bytes(hwaddr.SCREEN - PAGE_DATA)     # scratch, tables and state start at zero
         self.page = bytes(page)
         self.sites = []
         self.extra_banks = {}
@@ -262,7 +262,7 @@ def _setup_pair(patch, kind, hp, mem0, regs, ns, Sim):
     mo = bytearray(mem0)
     so = _machine(Sim, mo, list(regs), NextState(), 'o')
     mp = bytearray(mem0)
-    mp[0x2000:0x4000] = hp
+    mp[0x2000:hwaddr.SCREEN] = hp
     one = [x for x in patch.new_sites(lambda ad, n: mem0[ad:ad + n]) if x[0] == KIND_PC[kind]]
     a, old, new = one[0] if one else (KIND_PC[kind], b'', b'')
     mp[a:a + len(new)] = new
@@ -336,7 +336,7 @@ def run_kind(patch, kind, hp, mem0, regs, ns, Sim, ret=None, mode='normal'):
             info['attr_fallback'] = 1
     patched = {sa + k for k in range(sl)}
     bad = []
-    for ad in range(0x4000, 0x10000):
+    for ad in range(hwaddr.SCREEN, 0x10000):
         if sp - STACK_SKIP <= ad < sp or ad in patched:
             continue
         if ad in rect:
@@ -345,7 +345,7 @@ def run_kind(patch, kind, hp, mem0, regs, ns, Sim, ret=None, mode='normal'):
         elif sp_.memory[ad] != so.memory[ad]:
             bad.append(('memory', ad, so.memory[ad], sp_.memory[ad]))
     fl.extend(bad[:5])
-    hp[:] = sp_.memory[0x2000:0x4000]
+    hp[:] = sp_.memory[0x2000:hwaddr.SCREEN]
     n_after = hp[H_N - 0x2000]
     if kind == 'plot' and mode == 'other':
         info['sprites made'] = n_after - n_before
@@ -616,7 +616,7 @@ def unit_tests(patch, states, neg=None, quick=False):
         sim = info.get('_sim')
         if fl:
             return -1, ('failed', str(fl[0])[:60])
-        mem_sum = hashlib.md5(bytes(sim.memory[0x4000:0x10000])).hexdigest()
+        mem_sum = hashlib.md5(bytes(sim.memory[hwaddr.SCREEN:0x10000])).hexdigest()
         return sim.hook_clock.nr[7] & 3, (tuple(sim.registers[i] for i in hooklib.CMP_R), mem_sum, str(ns.attr[:8]))
     cc, rows = hooklib.every_site(kinds, run_site)
     for k, v in cc.items():
