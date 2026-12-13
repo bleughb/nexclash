@@ -19,7 +19,7 @@ import copy
 import hashlib
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, sitetable
+from . import enginekit, hooklib, hwaddr, runchecks, sitetable, visiblecheck
 from .detectors import is_freddy_hardest   # noqa: F401  (the engine's detector lives with the others)
 
 ENGINE = 'freddy_hardest'
@@ -760,6 +760,8 @@ def auto(a, z80, name, out, say):
         say('Colours   : method: at each shot paint (0xEEA4) the cells of its rectangle are compared before and after the hook; '
             '%d visible colour cells checked, %d still holding a figure colour, the original painted %d' % (
                 c['attribute cells checked'], c['cells still holding the figure colour'], c['cells the original painted']))
+        visiblecheck.report(runchecks.RUN, 'rectangle compare before and after the hook at each shot paint (0xEEA4)',
+                            c['attribute cells checked'], c['cells still holding the figure colour'], c['cells the original painted'])
         ok = ok and not fails
         say('Verify    : %s  %d frames, %d converted plots (%d other callers passed), %d tiles, pixels %d / different %d, %d commits, %d hides, '
             '%d shot paints -> %s' % (
