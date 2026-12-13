@@ -155,6 +155,7 @@ PRINTER_TEMPLATE = b'\r\n'.join([
     b'#               COPY=PCLMONO  PCL in black and white, for a printer without colour (most mono lasers)',
     b'#               COPY=PS       PostScript in colour, for a printer that takes PostScript but not PCL',
     b'#               COPY=PSMONO   PostScript in black and white',
+    b'#               COPY=ESCP     Epson ESC/P bit image in black, for Epson dot-matrix printers (not lasers)',
     b'#               COPY=OFF      not sent to the printer (it still goes to the card as a .BMP)',
     b'#   A mono printer may print COPY=PCL as greys or not at all: use COPY=PCLMONO.',
     b'#   If a COPY prints as pages of odd characters, the printer takes neither: use COPY=OFF.',
@@ -1487,7 +1488,14 @@ PS_DRAW = (b'pop pop\n'
            b'8 8 true [1 0 0 1 x -8 mul y -8 mul] {c} imagemask} for} for\n')
 PS_END = b'grestore showpage\n'
 COPY_CHUNK = 1024                                     # the module's NBLEN: bytes in one AT+CIPSEND at most
-COPY_KINDS = ('pcl', 'ps', 'pclmono', 'psmono')
+COPY_KINDS = ('pcl', 'ps', 'pclmono', 'psmono')       # the kinds a page-language interpreter renders (render_check)
+# COPY=ESCP (never the default): Epson ESC/P, the 1980s dot-matrix standard (FX / LX / LQ, and ESC/P2), in black: reset
+# (ESC @), one direction (ESC U 1), line spacing 24/216 inch (ESC 3 24: 8 dots of 1/72 inch on 9-pin printers, of 1/60
+# on 24-pin, where n is in 180ths), then 24 bands of ESC * 0 (8-dot single density, 60 dpi across), 256 column bytes
+# (top dot the high bit) and CR LF; a form feed and ESC @ at the end. 4.3 x 2.7 inches on a 9-pin printer.
+ESCP_HEAD = b'\x1b@\x1bU\x01\x1b3\x18'
+ESCP_BAND = b'\x1b*\x00\x00\x01'
+ESCP_END = b'\x0c\x1b@'
 
 
 def screen_rows(peek):
@@ -1563,8 +1571,15 @@ def unpackbits(data):
 
 
 def copy_print(peek, kind='pcl'):
-    """What COPY sends the network printer for kind (COPY_KINDS)."""
+    """What COPY sends the network printer for kind (COPY_KINDS, or 'escp')."""
     rows = screen_rows(peek)
+    if kind == 'escp':
+        bands = []
+        for b in range(0, 192, 8):
+            cols = bytes(sum((rows[b + k][x >> 3] >> (7 - (x & 7)) & 1) << (7 - k) for k in range(8))
+                         for x in range(256))
+            bands.append(ESCP_BAND + cols + b'\r\n')
+        return ESCP_HEAD + b''.join(bands) + ESCP_END
     if kind == 'psmono':
         return PS_HEAD + PS_MONO + b''.join(r.hex().upper().encode() + b'\n' for r in rows) + PS_END
     if kind == 'ps':
@@ -1629,6 +1644,92 @@ def pcl_decode(data):
     if cid is not None and cid != PCL_CID[5:]:
         return 'Configure Image Data %s' % cid.hex()
     return (pal if cid is not None else None), rows
+
+
+def escp_decode(data, pins=9):
+    """An ESC/P job read back as a printer puts its dots, by a reader of its own (not the encoder): ESC @, ESC U n,
+    ESC 3 n (n/216 inch on 9-pin printers, n/180 on 24-pin), ESC A n (n/72, n/60), ESC * m / ESC K (8-dot, 60 dpi
+    across; 1/72 inch a dot down on 9-pin, 1/60 on 24-pin), CR, LF and FF. -> 192 rows of 256 (1: a black dot), the dots
+    on a grid of one 8-dot pitch, or a string saying what it could not read (an unknown command, a dot between grid
+    lines, a form feed missing, dots outside 256 x 192)."""
+    unit = 216 if pins == 9 else 180                  # ESC 3 n: n / unit inch
+    pitch = unit // (72 if pins == 9 else 60)          # one 8-dot graphics dot down, in those units
+    y, x, sp, i, dots, fed, ff = 0, 0, unit // 6, 0, set(), False, False
+    while i < len(data):
+        c = data[i]
+        if ff:
+            if data[i:i + 2] == b'\x1b@' and i + 2 == len(data):
+                break
+            return 'bytes after the form feed at %d' % i
+        if c == 13:
+            x, i = 0, i + 1
+        elif c == 10:
+            y, i = y + sp, i + 1
+        elif c == 12:
+            ff, i = True, i + 1
+        elif c == 27:
+            cmd = data[i + 1:i + 2]
+            if cmd == b'@':
+                sp, i = unit // 6, i + 2
+            elif cmd == b'U':
+                i += 3
+            elif cmd == b'3':
+                sp, i = data[i + 2], i + 3
+            elif cmd == b'A':
+                sp, i = data[i + 2] * (unit // (72 if pins == 9 else 60)), i + 3
+            elif cmd in (b'*', b'K'):
+                if cmd == b'*':
+                    if data[i + 2] != 0:
+                        return 'bit image mode %d' % data[i + 2]
+                    i += 1
+                n = data[i + 2] | data[i + 3] << 8
+                cols, i = data[i + 4:i + 4 + n], i + 4 + n
+                if len(cols) != n:
+                    return 'a bit image cut short'
+                for k, v in enumerate(cols):
+                    for b in range(8):
+                        if v >> (7 - b) & 1:
+                            dots.add((x + k, y + b * pitch))
+                x += n
+            else:
+                return 'an unknown command ESC %r at %d' % (cmd, i)
+        else:
+            return 'a byte outside a command (%02X) at %d' % (c, i)
+    if not ff:
+        return 'no form feed (the page stays in the printer)'
+    rows = [[0] * 256 for _ in range(192)]
+    for dx, dy in dots:
+        if dy % pitch or not (0 <= dx < 256 and 0 <= dy // pitch < 192):
+            return 'a dot off the grid at %d,%d (bands overlap or leave gaps)' % (dx, dy)
+        rows[dy // pitch][dx] = 1
+    if y // pitch != 192:
+        return 'the paper fed %d dots, not 192' % (y // pitch)
+    return rows
+
+
+def escp_check(peek=None, neg=True):
+    """COPY=ESCP's job (copy_print) printed by escp_decode on a 9-pin and on a 24-pin printer -> each dot the screen's
+    pixel (ink black). Negative controls (neg): the column's bits upside down, line spacing 18/216 (bands overlap) and
+    the form feed dropped must each fail. -> [problems]"""
+    peek = peek or (lambda a: copy_screen(a - 0x4000))
+    want = [[r[x >> 3] >> (7 - (x & 7)) & 1 for x in range(256)] for r in screen_rows(peek)]
+    job = copy_print(peek, 'escp')
+    probs = []
+    for pins in (9, 24):
+        got = escp_decode(job, pins)
+        if got != want:
+            probs.append(('COPY=ESCP does not print as the screen on a %d-pin printer' % pins,
+                          got if isinstance(got, str) else sum(a != b for r, q in zip(got, want) for a, b in zip(r, q))))
+    if neg:
+        flip = bytearray(job)
+        k = job.index(ESCP_BAND) + len(ESCP_BAND)
+        flip[k:k + 256] = bytes(int('{:08b}'.format(v)[::-1], 2) for v in job[k:k + 256])
+        for what, bad in (('the column bits upside down', bytes(flip)),
+                          ('line spacing 18/216', job.replace(ESCP_HEAD, ESCP_HEAD[:-1] + b'\x12', 1)),
+                          ('no form feed', job[:-len(ESCP_END)])):
+            if escp_decode(bad) == want:
+                probs.append(('negative control passed', 'COPY=ESCP: ' + what))
+    return probs
 
 
 def png_bytes(w, h, rgb_rows):
@@ -1714,7 +1815,8 @@ def copy_net_check(nex, patch=None, quick=None):
     for cfg, kind in ((b'10.0.0.5\r\n', 'pcl'), (b'10.0.0.5 copy=ps\n', 'ps'), (b'10.0.0.5 COPY=PCLMONO\r\n', 'pclmono'),
                       (b'10.0.0.5 COPY=PSMONO\r\n', 'psmono'), (b'10.0.0.5 9100 PC8 COPY=PCL\r\n', 'pcl'),
                       (b'# a comment\r\n10.0.0.5:9101\tCopy=Ps ascii\r\n', 'ps'),
-                      (b'10.0.0.5 utf8 copy=PclMono\r\n', 'pclmono'), (b'10.0.0.5:9100 COPY=psmono PC8\r\n', 'psmono')):
+                      (b'10.0.0.5 utf8 copy=PclMono\r\n', 'pclmono'), (b'10.0.0.5:9100 COPY=psmono PC8\r\n', 'psmono'),
+                      (b'10.0.0.5 COPY=ESCP\r\n', 'escp'), (b'10.0.0.5:9100 pc8 Copy=EscP\r\n', 'escp')):
         if quick is not None and (kind not in quick or kind in seen):
             continue
         seen.add(kind)
@@ -1738,6 +1840,10 @@ def copy_net_check(nex, patch=None, quick=None):
                     [r[x >> 3] >> (7 - (x & 7)) & 1 for x in range(256)] for r in screen_rows(m.peek)]
             ck(ok, 'network COPY: the %s picture read back is not the screen' % kind,
                got if isinstance(got, str) else len(got[1]))
+        if kind == 'escp' and jobs:                              # printed back by the ESC/P reader
+            got = escp_decode(jobs[0])
+            ck(got == [[r[x >> 3] >> (7 - (x & 7)) & 1 for x in range(256)] for r in screen_rows(m.peek)],
+               'network COPY: the ESC/P picture prints other than the screen', got if isinstance(got, str) else '')
     if 'ps' in pics and quick is None:
         m, esp = run({'PRINTER.CFG': b'10.0.0.5:9101 COPY=PS UTF8\r\n'}, [sym, 'COPY', b'after\r'])
         jobs = [bytes(j) for j in esp.jobs]
@@ -1750,7 +1856,8 @@ def copy_net_check(nex, patch=None, quick=None):
         ck(jobs == [pc8(m.files.get('SDTEST.TXT', b''), 'ascii'), pics['pcl']],
            'network COPY: text then the PCL picture', [len(j) for j in jobs])
     offs = (b'10.0.0.5 9100 ASCII COPY=OFF\r\n', b'10.0.0.5 copy=off\r\n', b'10.0.0.5 COPY=XYZ PC8\r\n',
-            b'10.0.0.5 COPY=PCLX\r\n', b'10.0.0.5 COPY=PC\r\n', b'10.0.0.5 COPY=MONO\r\n', b'10.0.0.5 COPY=\r\n')
+            b'10.0.0.5 COPY=PCLX\r\n', b'10.0.0.5 COPY=PC\r\n', b'10.0.0.5 COPY=MONO\r\n', b'10.0.0.5 COPY=\r\n',
+            b'10.0.0.5 COPY=ESC\r\n', b'10.0.0.5 COPY=ESCPX\r\n', b'10.0.0.5 COPY=EPSON\r\n')
     for cfg in offs[:1] if quick is not None else offs:
         m, esp = run({'PRINTER.CFG': cfg}, [sym, 'COPY', b'after\r'])
         cs = 'ascii' if b'ASCII' in cfg else 'pc8'
@@ -2415,6 +2522,7 @@ def selfcheck(neg=True, quiet=False):
         probs.extend(net_check(nex))
         probs.extend(bmp_check(nex))
         probs.extend(copy_net_check(nex))
+        probs.extend(escp_check(neg=neg))
         probs.extend(render_check(neg=neg, quiet=quiet) or [])  # None: no Ghostscript / GhostPCL here, skipped
         probs.extend(copies_check())
         probs.extend(body_rule_check())
@@ -2524,7 +2632,7 @@ def selfcheck(neg=True, quiet=False):
             elif not bmp_check(nex, patch=(BRIGHT, bytes.fromhex('e6001f1f1f'))):
                 probs.append(('negative control passed', 'BMP without BRIGHT'))
             for what, kinds, old, new in (              # COPY to the network printer
-                    ('COPY=OFF not honoured', 'pcl', '3ae5f2fe04d0', '3ae5f2fe0400'),   # net_copy: V_PCOPY 4, ret nc
+                    ('COPY=OFF not honoured', 'pcl', '3ae5f2fe05d0', '3ae5f2fe0500'),   # net_copy: V_PCOPY 5, ret nc
                     ('COPY in the open text job', 'pcl', 'fe042006', 'fe041806'),       # net_copy: the text job not ended
                     ('COPY lengths with leading zeros', 'pcl', 'cb43c8', 'cb4300'),     # n_dec16: a leading 0 sent
                     ('COPY in colour without the attributes', 'pcl', 'c51a13d5', 'c53e38d5'),  # bmp_row: all 0x38
@@ -2533,7 +2641,11 @@ def selfcheck(neg=True, quiet=False):
                     ('COPY=PS plain white printed grey', 'ps', b'{pop 1 1 1}'.hex(), b'{pop k k k}'.hex()),  # s_ps_draw
                     ('COPY=PCLMONO in colour', 'pclmono', '70636c6d6f6e6f0002', '70636c6d6f6e6f0000'),  # t_copy
                     ('COPY rows not packed', 'pcl', '78fe033815', '78fe813815'),        # cp_pack: no runs
-                    ('COPY row lengths with leading zeros', 'pcl', 'cb432805', 'cb430000')):    # cp_dec
+                    ('COPY row lengths with leading zeros', 'pcl', 'cb432805', 'cb430000'),     # cp_dec
+                    ('COPY=ESCP sent as PCL', 'escp', '65736370000400', '65736370000000'),   # t_copy: escp 0
+                    ('COPY=ESCP columns upside down', 'escp', 'a1c6ffcb13', 'a1c6ffcb1b'),  # cp_escp: rl e -> rr e
+                    ('COPY=ESCP bands overlap', 'escp', '1b55011b3318', '1b55011b3312'),  # s_esc_head: ESC 3 18
+                    ('COPY=ESCP no form feed', 'escp', '0c1b40', '001b40')):    # s_esc_end
                 if module_bytes().count(bytes.fromhex(old)) != 1:
                     probs.append(('negative control site', what, module_bytes().count(bytes.fromhex(old))))
                 elif not copy_net_check(nex, patch=(bytes.fromhex(old), bytes.fromhex(new)), quick=(kinds,)):
@@ -2692,7 +2804,7 @@ def hwtest(outdir, quiet=False):
     if not all(tools.values()) and not quiet:
         print('sdsave hwtest: no Ghostscript / GhostPCL, the COPY pages are not rendered (docs/SDSAVE.md)')
     for kind, cfg in (('pcl', b'10.0.0.5\r\n'), ('ps', b'10.0.0.5 COPY=PS\r\n'), ('pclmono', b'10.0.0.5 COPY=PCLMONO\r\n'),
-                      ('psmono', b'10.0.0.5 COPY=PSMONO\r\n')):               # with a network printer
+                      ('psmono', b'10.0.0.5 COPY=PSMONO\r\n'), ('escp', b'10.0.0.5 COPY=ESCP\r\n')):  # a network printer
         esp, shots = FakeEsp(), []
         mp = Machine(nex, files={'PRINTER.CFG': cfg}, game_area=False, esp=esp)
         esp.on_connect = lambda: shots.append({a: mp.peek(a) for a in range(0x4000, 0x5B00)})
@@ -2704,6 +2816,16 @@ def hwtest(outdir, quiet=False):
         pic = copy_print(shots[1].__getitem__, kind) if len(shots) == 2 else None
         if jobs != [pc8(txt), pic] or mp.files.get('SDTES001.BMP') != bmp:
             probs.append(('printer run: the printer did not get the text, then the COPY', kind, [len(j) for j in jobs]))
+        if kind == 'escp':                                     # ESC/P: the job (.prn) and the page it prints
+            open(os.path.join(outdir, 'SDTEST_expected_copy.prn'), 'wb').write(pic or b'')
+            got = escp_decode(pic) if pic else 'no picture'
+            want_rows = [[r[x >> 3] >> (7 - (x & 7)) & 1 for x in range(256)] for r in screen_rows(shots[1].__getitem__)]
+            if got != want_rows:
+                probs.append(('the expected ESC/P does not print as the screen', got if isinstance(got, str) else ''))
+            else:
+                open(os.path.join(outdir, 'SDTEST_expected_copy_prn.png'), 'wb').write(
+                    png_bytes(256, 192, [[(0, 0, 0) if v else (255, 255, 255) for v in r] for r in got]))
+            continue
         name = 'SDTEST_expected_copy' + ('_mono' if kind.endswith('mono') else '')
         open(os.path.join(outdir, name + ('.pcl' if kind.startswith('pcl') else '.ps')), 'wb').write(pic or b'')
         if pic and kind.startswith('pcl'):                     # the page as the PCL reads back
