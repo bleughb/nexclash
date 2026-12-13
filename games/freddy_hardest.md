@@ -18,6 +18,14 @@ Findings not yet lessons: none; every one is in "## Open
 - [local: this analysis's replay probe, not a shared recipe yet] worked: a SkoolKit C-simulator trace hook (one pass, hooks at the plotter, readers and commit) replays all 59,163 frames in about 100 to 140 seconds against about 9 minutes for one writers pass and 35 to 45 for the whole-recording run of the shared pipeline, so each new question about the whole recording cost about two minutes.
 - [local: the sprite callers EC06 and EC53 are drawn between aliens and Freddy] process: depth is draw order, so a figure plotted between two sprite figures must be a sprite or it shows through; list callers in relative plot order before deciding which stay on the ULA, not only which move.
 - [local: shared 0xF677 address helper shows the redirect point] process: 66,921 calls of one constant-length helper by plot, save and restore make it the single redirect point; look for the routine that turns (x,y) into a buffer address before looking at the plot loops.
+- [local: 0xF677 is called by four routines, so it is not one redirect point] failed: the analysis named 0xF677 the single redirect point; the call list is F5E2, F63E (OR plotter), F88A and FCDA. The redirect that holds is the three bytes at the post-clip point 0xF5E2, which sees only plots; found by listing callers of the helper before designing on it.
+- [local: plot cost and R are exact functions of (shifted, w, h)] worked: replaying 400 captured plot states from 0xF5E2 to the return gives T aligned = 571 + h*(202+122*w) and T shifted = 567 + h*(198+261*w) exactly, and R advance mod 128 fixed per (shifted, w, h); a pace window and a preserve-R need no per-image table.
+- [local: play-area paper is always black here] worked: the attribute census shows paper 0 in every play-area cell, so a sprite silhouette can be an opaque black index; the silhouette needs two composer runs (zero and 0xFF scratch).
+- [local: tile content is made at run time after flip, clip and shift] process: a static pair table cannot exist for this plotter; the pattern keys must be content hashes through the shared cache, which is a design change from the analysis (see Design changes).
+
+## Design changes
+- cause: wrong-hook-site: the shared helper 0xF677 has four callers; the hook goes at 0xF5E2 (post-clip) and non-sprite callers (0xE22C, 0xE3F1) take the original path.
+- cause: design-change: tiles are built after flip and shift, so keys are 16-bit content hashes (hlib_pc_upload) and not build-time rows. Not built yet; the build session is unfinished.
 
 ## Friction
 - reuse: [none: the shared probes for tile counts, readers and cost were enough; the stream capture needed a new hook, kept in scratch only]
