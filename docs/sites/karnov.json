@@ -145,6 +145,138 @@
    "kind": "value",
    "value": "0x9C7B",
    "note": "start of 428 bytes the game never reads before writing (probe over all 10,287 frames: 0x9C7B-0x9E26, also 0xAE6C-0xB039); the start-up tail goes here"
+  },
+  {
+   "name": "local.op.end",
+   "kind": "value",
+   "value": "0xA1C3",
+   "note": "compiled stream opcode: stream end: marks the figure drawn and returns"
+  },
+  {
+   "name": "local.op.row",
+   "kind": "value",
+   "value": "0xA1B8",
+   "note": "compiled stream opcode: next row of cells"
+  },
+  {
+   "name": "local.op.skip",
+   "kind": "value",
+   "value": "0xA1CC",
+   "note": "compiled stream opcode: skip one cell"
+  },
+  {
+   "name": "local.op.tab",
+   "kind": "value",
+   "value": "0xA10D",
+   "note": "compiled stream opcode: table cell: attribute-ink picks a routine"
+  },
+  {
+   "name": "local.op.and",
+   "kind": "value",
+   "value": "0xA0DC",
+   "note": "compiled stream opcode: mask cell: AND the 8 bytes into the buffer"
+  },
+  {
+   "name": "local.op.attr.01",
+   "kind": "value",
+   "value": "0xA03F",
+   "note": "compiled stream opcode: store the cell and set its attribute to 0x01"
+  },
+  {
+   "name": "local.op.attr.41",
+   "kind": "value",
+   "value": "0xA048",
+   "note": "compiled stream opcode: store the cell and set its attribute to 0x41"
+  },
+  {
+   "name": "local.op.attr.03",
+   "kind": "value",
+   "value": "0xA051",
+   "note": "compiled stream opcode: store the cell and set its attribute to 0x03"
+  },
+  {
+   "name": "local.op.attr.43",
+   "kind": "value",
+   "value": "0xA05A",
+   "note": "compiled stream opcode: store the cell and set its attribute to 0x43"
+  },
+  {
+   "name": "local.op.attr.04",
+   "kind": "value",
+   "value": "0xA063",
+   "note": "compiled stream opcode: store the cell and set its attribute to 0x04"
+  },
+  {
+   "name": "local.op.attr.44",
+   "kind": "value",
+   "value": "0xA06C",
+   "note": "compiled stream opcode: store the cell and set its attribute to 0x44"
+  },
+  {
+   "name": "local.op.attr.05",
+   "kind": "value",
+   "value": "0xA075",
+   "note": "compiled stream opcode: store the cell and set its attribute to 0x05"
+  },
+  {
+   "name": "local.op.attr.45",
+   "kind": "value",
+   "value": "0xA07E",
+   "note": "compiled stream opcode: store the cell and set its attribute to 0x45"
+  },
+  {
+   "name": "local.op.attr.06",
+   "kind": "value",
+   "value": "0xA087",
+   "note": "compiled stream opcode: store the cell and set its attribute to 0x06"
+  },
+  {
+   "name": "local.op.attr.46",
+   "kind": "value",
+   "value": "0xA090",
+   "note": "compiled stream opcode: store the cell and set its attribute to 0x46"
+  },
+  {
+   "name": "local.op.attr.07",
+   "kind": "value",
+   "value": "0xA099",
+   "note": "compiled stream opcode: store the cell and set its attribute to 0x07"
+  },
+  {
+   "name": "local.op.attr.47",
+   "kind": "value",
+   "value": "0xA0A2",
+   "note": "compiled stream opcode: store the cell and set its attribute to 0x47"
+  },
+  {
+   "name": "local.op.attr.02",
+   "kind": "value",
+   "value": "0xA0B0",
+   "note": "compiled stream opcode: store the cell and set its attribute to 0x02"
+  },
+  {
+   "name": "local.op.attr.42",
+   "kind": "value",
+   "value": "0xA0B9",
+   "note": "compiled stream opcode: store the cell and set its attribute to 0x42"
+  },
+  {
+   "name": "local.routine.store",
+   "kind": "value",
+   "value": "0xA197",
+   "note": "table-cell routine store"
+  },
+  {
+   "name": "local.routine.maskor",
+   "kind": "value",
+   "value": "0xA12D",
+   "note": "table-cell routine maskor"
+  },
+  {
+   "name": "local.routine.mask",
+   "kind": "value",
+   "value": "0xA166",
+   "note": "table-cell routine mask"
   }
  ]
 }
