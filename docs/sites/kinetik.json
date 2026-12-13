@@ -110,6 +110,40 @@
    "bytes": "00000000000000000000000000000000",
    "mask": "ffffffffffffffffffffffffffffffff",
    "note": "the blank graphic (48 zero bytes) the erase entry draws as the new image"
+  },
+  {
+   "name": "local.plot.pos",
+   "kind": "value",
+   "value": "0xD7F4",
+   "note": "variable 0xD7F4: the plotter's B (row index) and C (x) store, written by the displaced LD (nn),BC of the entry; the entry hook runs that instruction itself"
+  },
+  {
+   "name": "local.plot.sp_save",
+   "kind": "value",
+   "value": "0xDBB8",
+   "note": "variable 0xDBB8: the stack pointer saved by the plotter and by the copier; the exit hook restores it, the copier hook stores it (both displaced instructions)"
+  },
+  {
+   "name": "local.figures.base",
+   "kind": "field",
+   "offset": "2",
+   "note": "a pool record's field +2/+3: the graphic base of the figure's type (0x67FC + 0x180 a type); its high byte tells the type"
+  },
+  {
+   "name": "scratch.area",
+   "kind": "data",
+   "addr": "0x5DAE",
+   "bytes": "0000000000000000000000000000000000000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "hook state and tables (up to 243 bytes from here, the first 32 compared): zero bytes inside the span 0x5B19-0x658F that no instruction of the recording read, wrote or ran"
+  },
+  {
+   "name": "start.tail",
+   "kind": "data",
+   "addr": "0x6500",
+   "bytes": "00000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "zero bytes in the same never-touched span: the place for the start-up tail (below 0xC000; the game's stack is in bank 0)"
   }
  ]
 }
