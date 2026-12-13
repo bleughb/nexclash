@@ -119,5 +119,13 @@
    "status": "pass",
    "build": "e20dcd97"
   }
+ ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x386E",
+   "to": "0x38F2",
+   "why": "a sound routine (0xD880: XOR (HL), AND C, OUT (0xFE),A in an INC HL loop, read at 0xD895, frame 28361 of the recording) plays the ROM's bytes as a noise waveform, reading the 128K ROM 1 keypad code from 0x386E on. The build's alt ROM image holds the real ROM 1 bytes everywhere in that span except the 133 bytes of its hook veneers; those bytes only change the noise waveform, no value is stored or tested"
+  }
  ]
 }
