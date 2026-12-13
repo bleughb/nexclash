@@ -44,9 +44,19 @@ def repository():
         yield root, git
 
 
-def archive(path, files=None, originals=None, legacy=False, corrupt=False, extras=None):
-    files = files or {'nexclash/shared.py': b'contributor'}
-    originals = originals if originals is not None else {'nexclash/shared.py': md5(b'original')}
+NOTES = b'# Example\n\n## Lessons\n- [none: fixture] failed: -\n- [none: fixture] worked: -\n'
+
+
+def add_notes(root):
+    """Game notes with Lessons bullets: a contribution without them is refused (nexclash/knowledge_page.py)."""
+    (root/'games').mkdir(exist_ok=True); (root/'games/example.md').write_bytes(NOTES)
+
+
+def archive(path, files=None, originals=None, legacy=False, corrupt=False, extras=None, knowledge=True):
+    files = dict(files or {'nexclash/shared.py': b'contributor'})
+    originals = dict(originals if originals is not None else {'nexclash/shared.py': md5(b'original')})
+    if knowledge and not any(f.startswith('games/') for f in files):
+        files['games/example.md'] = NOTES; originals['games/example.md'] = None
     extras = extras or {}
     meta = {'game': 'example', 'files': {p: md5(data) for p, data in files.items()},
             'reports': [p.split('/', 1)[1] for p in extras if p.startswith('reports/')],
@@ -250,7 +260,7 @@ runpy.run_path(entry, run_name='__main__')
         module = load('tools/merge_contribution.py')
         with repository() as (root, git):
             worktree = root.parent/'receiving'; git('worktree', 'add', '--detach', worktree, 'HEAD')
-            (root/'nexclash/shared.py').write_bytes(b'contributor'); git('commit', '-am', 'contribution')
+            (root/'nexclash/shared.py').write_bytes(b'contributor'); add_notes(root); git('add', '.'); git('commit', '-am', 'contribution')
             path = root.parent/'contribution.zip'
             a = types.SimpleNamespace(base=None, output=str(path), name='example', note='', report=[])
             with patch.object(u, 'ROOT', str(root)), patch.object(u, 'MANIFEST', str(root/'MANIFEST.json')), \
@@ -258,7 +268,7 @@ runpy.run_path(entry, run_name='__main__')
                 self.assertEqual(u.cmd_contribute(a), 0)
             with zipfile.ZipFile(path) as z:
                 meta = json.loads(z.read('CONTRIBUTION.json'))
-                self.assertEqual(meta['base_files'], {'nexclash/shared.py': md5(b'original')})
+                self.assertEqual(meta['base_files'], {'nexclash/shared.py': md5(b'original'), 'games/example.md': None})
                 self.assertEqual(meta['source']['kind'], 'git')
             with patch.object(module, 'ROOT', str(worktree)), patch.object(sys, 'argv', ['merge', str(path)]), redirect_stdout(io.StringIO()):
                 module.main()

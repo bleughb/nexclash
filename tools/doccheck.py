@@ -50,6 +50,12 @@ SIBLING = ('nexclash/CLAUDE.md', 'nexclash/requirements.txt', 'nexclash/nexclash
 SKIP_WORDS = {'the', 'and', 'is', 'with', 'or', 'in', 'to', 'only'}
 
 
+def launcher_flags(src):
+    """{command: {flag}} of the LAUNCHER_FLAGS table in nexclash.py source (flags the launcher parses itself)."""
+    m = re.search(r'^LAUNCHER_FLAGS = (\{.*\})\s*$', src, re.M)
+    return {k: set(v) for k, v in ast.literal_eval(m.group(1)).items()} if m else {}
+
+
 def cli_flags():
     out = {}
     src = open(os.path.join(ROOT, 'nexclash.py'), encoding='utf-8').read()
@@ -61,6 +67,8 @@ def cli_flags():
     for c in cmds:
         h = subprocess.run([sys.executable, 'nexclash.py', c, '--help'], cwd=ROOT, capture_output=True, text=True).stdout
         out[c] = set(re.findall(r'(?<![\w-])(--?[a-z][a-z0-9-]*)', h))
+    for c, flags in launcher_flags(src).items():
+        out.setdefault(c, set()).update(flags)
     return out
 
 
