@@ -57,11 +57,11 @@
  "outputs": {
   "plain": {
    "file": "game.nex",
-   "md5": "8325b985928b90ac9cd5b3f657f667d7"
+   "md5": "26f7e8393307efc0784118bd081489f3"
   },
   "sprites": {
    "file": "game_sprites.nex",
-   "md5": "e2721f4113f57ef402b46797f5b3d2f3"
+   "md5": "dd52fbef535cae2a15158132ddda2cc3"
   }
  },
  "repro": [],

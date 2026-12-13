@@ -64,6 +64,7 @@ Attach: preview.png, game.nex (plain build FAILED in the survey, needs the tail-
 - [local: three images change while the game runs] failed: the static tile tables assumed image bytes fixed since the snapshot; hashing the image bytes at every plot call found 3 of 150 images (0xACA3, 0xB571, 0xBA3E; 382 of 43,755 plots) whose bytes change (generated or unpacked). They are left to the game's own plotter and listed as not covered. Warning sign: no check of image bytes over the recording before building tables.
 - [local: hash image bytes at the plot call over the recording] worked: a 30-line before(pc) hook hashing C*B*2+C*8 bytes at the image pointer per plot found the dynamic images in one 5-minute replay; reusable for any game that builds tile tables from the snapshot.
 - [local: the plotter's dirty map is plotter output] process: the plotter also writes a dirty-cell map (0x5B00-0x6190) and self-modified operands in its own code (0xD4E0-0xD670); the event comparison excludes them for a noted plot because the figure never reaches the buffer; the writer/reader scan of the buffer was run to confirm no other code reads them.
+- [local: a negative control the recording cannot reach] failed: the first full run missed the control "cache may evict a pair shown this commit" because the recording never fills all 64 pair slots; units alone did not exercise it. Fixed with a unit case that marks every slot as used and shows sprites, then checks no upload lands in a shown slot (the correct hook passes, the broken one is caught). Cost: one 25-minute full run.
 - [local: replay time over two minutes] process: every full replay of 68,676 frames is minutes long; probes and the verify run in the background with a log and an until-loop wait.
 - [local: truth-by-simulation method for sprite images] worked: running the original plotter in the simulator on an all-zero and an all-0xFF buffer gives each key's exact ink and silhouette pixels; all 322 keys equal the canonical flag-0 shift-0 image translated by 4*x and mirrored about its cell box, so sprite X-mirror and a pixel offset replace per-key patterns.
 
@@ -81,7 +82,7 @@ Attach: preview.png, game.nex (plain build FAILED in the survey, needs the tail-
 
 ## Friction
 - reuse: [none: existing survey reused, nothing else to reuse]
-- retries: [local: one wrong truth check and one test-state mistake, each fixed within the stage] the full pipeline was run three times in quick mode before the first full verify; causes: my own test code
+- retries: [local: two attempts lost, cause verifier-mistake (my truth bit test inverted; a negative control the recording cannot reach) and one full-run record md5 lag] each fixed within the stage
 - environment: [none: no environment lesson]
 - hand-rolled: [local: tile derivation by the game's own plotter is engine code and specific to this plotter] the image-byte hash probe and the cache simulation stay in private scratch
 - scratch: [local: probes stay private, covered by existing tools] census and trace probes kept only in the private scratch folder; both are small rzx.trace / rzx.scan loops already covered by tools/probes/attr_census.py and rzx_census.py
@@ -101,3 +102,5 @@ Attach: preview.png, game.nex (plain build FAILED in the survey, needs the tail-
 - 2026-12-13 stage 2 (analysis gate HARD): about 0.6 h, about 40 tool calls, usage not found (no Claude Code transcript for this folder: --usage TEXT).
 - 2026-12-13 stage 2 (analysis gate HARD): about 0.6 h, about 40 tool calls, usage not found (no Claude Code transcript for this folder: --usage TEXT).
 - 2026-12-13 stage 2 (analysis gate HARD): about 0.6 h, about 40 tool calls, usage not found (no Claude Code transcript for this folder: --usage TEXT).
+- 2026-12-13 stage 3 (finisher: engine, hooks, pair cache, record, full verify 68677 frames identical): about 5 h, about 150 tool calls, 2 retries (verifier-mistake), usage not found (no Claude Code transcript for this folder: --usage TEXT).
+- 2026-12-13 stage 3 (finisher: engine, hooks, pair cache, record, full verify 68677 frames identical): about 5 h, about 150 tool calls, 2 retries (verifier-mistake), usage not found (no Claude Code transcript for this folder: --usage TEXT).

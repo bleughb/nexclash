@@ -4187,8 +4187,8 @@
    "game": "La Espada Sagrada",
    "doc": "la_espada_sagrada.md",
    "nex": {
-    "plain": "8325b985928b90ac9cd5b3f657f667d7",
-    "sprites": "e2721f4113f57ef402b46797f5b3d2f3"
+    "plain": "26f7e8393307efc0784118bd081489f3",
+    "sprites": "dd52fbef535cae2a15158132ddda2cc3"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -4200,8 +4200,8 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "8325b985928b90ac9cd5b3f657f667d7",
-      "sprites": "e2721f4113f57ef402b46797f5b3d2f3"
+      "plain": "26f7e8393307efc0784118bd081489f3",
+      "sprites": "dd52fbef535cae2a15158132ddda2cc3"
      },
      "grade": "human-played"
     }

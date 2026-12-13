@@ -10,28 +10,28 @@
   ],
   "coverage_revision": 4,
   "args": [
-   68676,
+   5000,
    null,
    null,
    6,
    true
   ]
  },
- "frames": 68677,
+ "frames": 5001,
  "model": "back buffer, block copy to the screen",
  "pacing": "interrupts on",
- "interrupts_accepted": 47247,
+ "interrupts_accepted": 3481,
  "source_buffers": {
   "54178": [
    [
     54400,
     54463,
-    13482086
+    995020
    ],
    [
     23296,
     23871,
-    13028400
+    961520
    ]
   ]
  },
@@ -41,16 +41,16 @@
   "tail": "FAILED: snapshot with SP=0xFFFE in the paged top 16K: no automatic place for the start-up tail; use --tail ADDR in 0x5B00-0xBFFF on memory the game never reads before writing (access scan: e.g. a zeroed printer buffer, dead stack, or a back buffer the game redraws; Rainbow Islands: 0x9F00). An engine build with an alt ROM can start it anyway: the tail restore (card patch.tail-restore, nexclash.tailplace.place) puts the tail's bytes back before the game starts",
   "boot": "not run"
  },
- "outcome": "analysed",
+ "outcome": "converted",
  "routines": [
   {
    "routine": 54178,
    "role": "screen copier",
-   "pixel_bytes": 19938464,
-   "attr_bytes": 2492308,
-   "block_copy_bytes": 22430772,
-   "calls": 11633,
-   "T_median": 137958,
+   "pixel_bytes": 1373568,
+   "attr_bytes": 171696,
+   "block_copy_bytes": 1545264,
+   "calls": 859,
+   "T_median": 135888,
    "fingerprint": {
     "n": 96,
     "full": "4b661c3976",
@@ -129,104 +129,12 @@
    "callers": 1
   },
   {
-   "routine": 53842,
-   "role": "plotter",
-   "pixel_bytes": 107520,
-   "attr_bytes": 1680,
-   "block_copy_bytes": 1620,
-   "calls": 11632,
-   "T_median": 156618,
-   "fingerprint": {
-    "n": 84,
-    "full": "52a0d866fe",
-    "win": [
-     "005c9bf05e",
-     "0921956a11",
-     "0bb863b1f3",
-     "0d4ea53a02",
-     "10e3b45a1e",
-     "1c680834ae",
-     "2a2f869f31",
-     "2b7fcc1c2a",
-     "33e52b940e",
-     "3715d6ead0",
-     "380f736aa3",
-     "39aacd5c13",
-     "3b42d6aebb",
-     "3ebb5ca221",
-     "45f45619a4",
-     "4a008cb26a",
-     "4c18c16329",
-     "4d5ba3d27c",
-     "4ff48eb7e6",
-     "5334939ab0",
-     "53cab7bdc2",
-     "54cdcdc8d3",
-     "5d72a6399d",
-     "5f2712408f",
-     "663c4d9ebd",
-     "688e23d6f0",
-     "6e42c81615",
-     "6fc64080fc",
-     "715138cbab",
-     "724bce1108",
-     "7371b51d7e",
-     "746e9320bf",
-     "7affe6331f",
-     "7cb68ebff6",
-     "85e1fdb9d1",
-     "8d1ecd4444",
-     "8d599f1789",
-     "9034ca86ba",
-     "913f992b85",
-     "93fe703ec2",
-     "9532ce94b1",
-     "963394f475",
-     "981913fe75",
-     "9826ebca92",
-     "9a8a59682f",
-     "9f43608644",
-     "9fdaa72e99",
-     "a32a184535",
-     "ab3f90e643",
-     "ac098cb9f3",
-     "ac318ca10c",
-     "b2ae8ce681",
-     "b312501125",
-     "b35ab140ef",
-     "b6ba354998",
-     "b7478ddfa4",
-     "b7d1b58e2a",
-     "b993f3bee4",
-     "bac0fce9b5",
-     "bfb7f7a534",
-     "c5a182ae29",
-     "c764883299",
-     "c7a8e9304d",
-     "ca7bbf3025",
-     "cb1906d6c8",
-     "d27b432a3e",
-     "d6dcac3df9",
-     "d705210a54",
-     "ddcf4216de",
-     "e56f2e3d13",
-     "e87bc51d60",
-     "ec28424afb",
-     "ef0d6b49e2",
-     "efef862a28",
-     "f1478382f1",
-     "f8603d7215"
-    ]
-   },
-   "callers": 1
-  },
-  {
    "routine": 55218,
    "role": "plotter",
-   "pixel_bytes": 15480,
+   "pixel_bytes": 1440,
    "attr_bytes": 0,
-   "block_copy_bytes": 15480,
-   "calls": 11633,
+   "block_copy_bytes": 1440,
+   "calls": 859,
    "T_median": 105,
    "fingerprint": {
     "n": 96,
@@ -330,10 +238,10 @@
   {
    "routine": 55174,
    "role": "plotter",
-   "pixel_bytes": 7968,
+   "pixel_bytes": 288,
    "attr_bytes": 0,
-   "block_copy_bytes": 7968,
-   "calls": 249,
+   "block_copy_bytes": 288,
+   "calls": 9,
    "T_median": 1336,
    "fingerprint": {
     "n": 30,
@@ -367,47 +275,21 @@
     ]
    },
    "callers": 1
-  },
-  {
-   "routine": 55504,
-   "role": "plotter",
-   "pixel_bytes": 1032,
-   "attr_bytes": 0,
-   "block_copy_bytes": 1032,
-   "calls": 129,
-   "T_median": 380,
-   "fingerprint": {
-    "n": 14,
-    "full": "4307db55a1",
-    "win": [
-     "0e74bf647f",
-     "4b0baa797f",
-     "6a94db0ae7",
-     "83f0eb4e17",
-     "b9b30b58f5",
-     "c103044f1e",
-     "db5e2b5426",
-     "e1570b0eba",
-     "ece540b26b"
-    ]
-   },
-   "callers": 1
   }
  ],
  "measured": {
-  "frames": 68677,
+  "frames": 5001,
   "recordings": 1,
-  "whole": true,
+  "whole": false,
   "episodes": 1,
   "ld_a_r_in_ram": [
    2,
    2
   ],
   "ld_a_r_run": {
-   "53831": 48666,
-   "60544": 1180
+   "53831": 3481
   },
-  "interrupts_accepted": 47247,
+  "interrupts_accepted": 3481,
   "isr_slots": {
    "2": "rw",
    "3": "rw",
@@ -415,75 +297,68 @@
    "6": "rwx",
    "7": "rwx"
   },
-  "attr_writes": 2494548,
+  "attr_writes": 172256,
   "pace": {
-   "busy": 27045,
-   "poll": 11632,
-   "spin": 8570
+   "busy": 1973,
+   "poll": 859,
+   "spin": 648
   },
-  "spin_at_poll_loops": 8162,
+  "spin_at_poll_loops": 624,
   "pace_pcs": {
-   "spin 53155": 8879,
-   "spin 53159": 8123,
-   "spin 53158": 2792,
-   "busy 64073": 1537,
-   "busy 53670": 1010,
-   "busy 64066": 890
+   "spin 53155": 648,
+   "spin 53159": 636,
+   "spin 53158": 200,
+   "busy 64073": 117,
+   "busy 53670": 87,
+   "busy 64066": 86
   },
   "wait_gaps": {
-   "1": 542,
-   "2": 2701,
-   "3": 12473,
-   "4": 65,
-   "5": 1084,
-   "6": 2670,
-   "7": 150,
-   "8": 1,
-   "11": 19,
-   "12": 43,
-   "13": 23,
-   "14": 11,
-   "15": 5,
-   "16": 4,
-   "17": 1,
-   "18": 1
+   "1": 57,
+   "2": 207,
+   "3": 926,
+   "5": 168,
+   "6": 113,
+   "7": 2,
+   "11": 2,
+   "12": 6,
+   "13": 1
   },
   "tape": {
-   "ula_reads": 1200466,
+   "ula_reads": 54520,
    "edge_frames": 0,
    "signal_frames": {},
    "rom_edge_runs": 0,
    "rom_edge_frames": 0
   },
   "compose": {
-   "over": 19962944,
-   "rmw": 143360
+   "over": 1375296,
+   "rmw": 35840
   },
   "xor_pcs": {},
   "copies": {
-   "computed": 18931,
-   "fresh": 2340644,
-   "scroll": 2145,
-   "static": 6815124,
-   "zero": 10929460
+   "computed": 1073,
+   "fresh": 161024,
+   "scroll": 186,
+   "static": 480145,
+   "zero": 768708
   },
   "fresh_pcs": {
-   "54286": 113830,
-   "54290": 113637,
-   "54280": 106319,
-   "54272": 106057,
-   "54274": 104854,
-   "54294": 101551,
-   "54264": 100434,
-   "54270": 99711
+   "54290": 9029,
+   "54264": 9020,
+   "54294": 8828,
+   "54268": 8504,
+   "54280": 8472,
+   "54288": 8453,
+   "54266": 8086,
+   "54276": 7603
   },
   "same_source": {
-   "unwritten": 12321,
-   "written": 9134913
+   "unwritten": 779,
+   "written": 635699
   },
   "screen_reads": {
-   "attr draw": 2160,
-   "pixel draw": 143360
+   "attr draw": 540,
+   "pixel draw": 35840
   },
   "screen_read_pcs": {}
  },
@@ -492,26 +367,25 @@
    "predicate": "exec.game_reads_r",
    "value": "unknown",
    "source": "survey",
-   "scope": "1 recording(s), 68677 frames, every recording whole",
+   "scope": "1 recording(s), 5001 frames (cut short)",
    "basis": {
     "ld_a_r_in_ram_per_episode_start_end": [
      2,
      2
     ],
-    "ld_a_r_executed": 49846,
+    "ld_a_r_executed": 3481,
     "ld_a_r_pcs": [
-     53831,
-     60544
+     53831
     ]
    }
   },
   {
    "predicate": "mem.hook_page_slot_free",
-   "value": true,
+   "value": "unknown",
    "source": "survey",
-   "scope": "1 recording(s), 68677 frames, every recording whole",
+   "scope": "1 recording(s), 5001 frames (cut short)",
    "basis": {
-    "interrupts_accepted": 47247,
+    "interrupts_accepted": 3481,
     "isr_slots_touched": [
      2,
      3,
@@ -528,33 +402,34 @@
    "predicate": "render.paints_figure_attributes",
    "value": "unknown",
    "source": "survey",
-   "scope": "1 recording(s), 68677 frames, every recording whole",
+   "scope": "1 recording(s), 5001 frames (cut short)",
    "basis": {
-    "attribute_writes": 2494548
+    "attribute_writes": 172256
    }
   },
   {
    "predicate": "render.composition.xor",
    "value": "unknown",
    "source": "survey",
-   "scope": "1 recording(s), 68677 frames, every recording whole",
+   "scope": "1 recording(s), 5001 frames (cut short)",
    "basis": {
     "xor": 0,
-    "pixel_writes": 20106304,
-    "fresh": 0.2551,
-    "same": 0.9954
+    "pixel_writes": 1411136,
+    "fresh": 0.2506,
+    "same": 0.9895
    }
   },
   {
    "predicate": "render.target.back_buffer",
    "value": true,
    "source": "survey",
-   "scope": "1 recording(s), 68677 frames, every recording whole",
+   "scope": "1 recording(s), 5001 frames (cut short)",
    "basis": {
-    "copies": 9176844,
-    "same": 0.9954,
-    "fresh": 0.2551
+    "copies": 642428,
+    "same": 0.9895,
+    "fresh": 0.2506
    }
   }
- ]
+ ],
+ "family": "la_espada_sagrada"
 }
