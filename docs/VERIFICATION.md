@@ -307,6 +307,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - La Espada Sagrada (la_espada_sagrada): `game.nex` 26f7e8393307efc0784118bd081489f3, `game_sprites.nex` dd52fbef535cae2a15158132ddda2cc3; verified 2026-12-13
 - Automania (Mikro-Gen, 1985, 48K game on a 128K snapshot) (automania): `automania.nex` dea816f7d62648a86f3cc55f982e7d8d, `automania_sprites.nex` 5e4b246c3ad0dc519c2c55de4b0f8886; verified 2026-12-13
 - Dingo (dingo): ; verified 2026-12-13
+- Snare (Holburn, 128K) (snare): `snare.nex` 746d0da5b800491ec2d6b19f396eb2e9, `snare_sprites.nex` 081baed2a7592d46cd8460a6750d014b; verified 2026-12-13
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13
