@@ -17,7 +17,7 @@
 
         DEVICE ZXSPECTRUMNEXT
 
-CODE      EQU 0x2100                            ; not-address: the hooks' origin in the alt ROM page (Sinclair's 0x2000-0x3FFF)
+CODE      EQU 0x3000                            ; not-address: the hooks' origin in the alt ROM page (Sinclair's 0x2000-0x3FFF)
 DAT       EQU SITE_LOCAL_SCRATCH_DATA
 KLO       EQU DAT + 0x7C                        ; 128 key low bytes (256-aligned)
 KHI       EQU KLO + 0x80                        ; 128 key high bytes

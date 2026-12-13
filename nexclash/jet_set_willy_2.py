@@ -26,10 +26,10 @@ STORES = (S('attr.writer'), S('attr.writer') + 2, S('local.attr.writer.last'), S
           S('local.attr.writer.willy'))
 DATA = S('local.scratch.data')
 ALT_PAGE = 24                           # not-address: the 8K page (bank 12) behind the alt ROM image
-CODE, PAGE_BASE = 0x2100, 0x2000        # not-address: the hooks' origin in the alt ROM and the page's address
+CODE, PAGE_BASE = 0x3000, 0x2000        # not-address: the hooks' origin in the alt ROM and the page's address
 FIG_TABLE, FIG_SIZE, EXTRA, BLANK = S('figure.table'), S('figure.size'), S('local.figure.extra'), S('local.gfx.blank')
 VCOL, VCLR = S('local.var.column'), S('local.var.colour')
-CODE_SIZE = 0x300                       # not-address: the bytes the hooks may take (0x2100-0x23FF, below the register block)
+CODE_SIZE = 0x300                       # not-address: the bytes the hooks may take (0x3000-0x32FF, below the register block)
 TAB_SIZE = 0x1D5                        # not-address: the tables (0xFD00-0xFED4)
 TAB = DATA + 0x7C                      # = KLO of the hooks source (256-aligned)
 ROM = hwaddr.BANK_SIZE
