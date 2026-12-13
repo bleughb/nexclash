@@ -1,0 +1,18 @@
+{
+ "game": "freddy_hardest",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-14",
+   "hours": 2.0,
+   "retries": 0,
+   "rounds": null,
+   "stage": "0",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}
