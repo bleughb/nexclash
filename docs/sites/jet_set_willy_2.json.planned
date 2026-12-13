@@ -1,0 +1,158 @@
+{
+ "game": "Jet Set Willy II (planned sites table: no engine registered yet; the builder renames this file to jet_set_willy_2.json)",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "local.guardian.draw.call",
+   "addr": "0x7CAF",
+   "bytes": "cdbd7c",
+   "mask": "ffffff",
+   "note": "CALL 0x7CBD that draws a guardian or arrow at its new place (IY = record 0x7001+17*i, DE = image, IXl>>1 = y, (0x5286) = column, (0x528D) = colour byte). Patched: CALL to the hook, which records the sprite in the shadow table and jumps on to 0x7CBD (return address 0x7CB2 kept)"
+  },
+  {
+   "name": "local.guardian.erase.call",
+   "addr": "0x7C94",
+   "bytes": "ccbd7c",
+   "mask": "ffffff",
+   "note": "CC BD 7C = CALL Z,0x7CBD that erases the old image (return 0x7C97); skipped on a record's first plot. Patched: CALL Z to a hook that hides the record's sprite and jumps on to 0x7CBD"
+  },
+  {
+   "name": "local.willy.erase.call",
+   "addr": "0x794D",
+   "bytes": "cdbd7c",
+   "mask": "ffffff",
+   "note": "CALL 0x7CBD that erases Willy's old image (return 0x7950, colour byte 7, no paint). Patched like the guardian erase: hides Willy's sprite"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0x7CBD",
+   "bytes": "3a86524f0610c5dd7e00dd2cb1dd6600",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "XOR plotter, 16 rows x 2 bytes into the buffer through the row table at 0x5E00 (IX), graphic at DE; three callers (draw 0x7CB2, erase 0x7C97, Willy erase 0x7950). Not patched itself: its callers are"
+  },
+  {
+   "name": "local.willy.plot",
+   "addr": "0x7DD6",
+   "bytes": "3a86524f0610dd7e00",
+   "mask": "ffffffffffffffffff",
+   "note": "Willy's own inline plot with the pixel collision test (AND (HL) / CALL NZ,0x7D65 on every row byte). Patched: JP to the hook (replays LD A,(0x5286) / LD C,A / LD B,0x10), which records Willy's sprite (DE = image, IX = row table pointer, column (0x5286))"
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0x7CEF",
+   "bytes": "772b7710cf",
+   "mask": "ffffffffff",
+   "note": "77 2B 77 10 CF = LD (HL),A / DEC HL / LD (HL),A and the DJNZ after it: the figure's attribute store for the two cells of a row group (only when bit 6 of the colour byte is set). Patched: the two stores to NOP (same length and timing 4 T instead of 7: the instruction count is what the replay keys on)"
+  },
+  {
+   "name": "local.attr.writer.last",
+   "addr": "0x7D0E",
+   "bytes": "772377c9",
+   "mask": "ffffffff",
+   "note": "77 23 77 C9 = the same stores for the last row's cells, then RET. Patched: the two stores to NOP"
+  },
+  {
+   "name": "local.attr.writer.willy",
+   "addr": "0x7D1F",
+   "bytes": "12d1c9",
+   "mask": "ffffff",
+   "note": "12 D1 C9 = LD (DE),A (Willy's 0x47 on an empty cell) / POP DE / RET. Patched: the store to NOP"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x75E4",
+   "bytes": "dd21005e0680c5dd6e00dd23",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "copier: LD IX,0x5E00 / LD B,0x80 / loop: 128 rows x 32 bytes from the buffer 0x6000 to the screen (LDIR). Not patched"
+  },
+  {
+   "name": "copier.exit",
+   "addr": "0x75FF",
+   "bytes": "10e9c9",
+   "mask": "ffffff",
+   "note": "10 E9 C9 = DJNZ 0x75EA / RET at the end of the copier (B was popped just before). Patched: JP to the commit hook that replays the DJNZ, writes the sprite registers from the shadow table, then RETs: sprites appear after the pixels they cover"
+  },
+  {
+   "name": "local.room.ldir",
+   "addr": "0x802C",
+   "bytes": "110060010010edb0",
+   "mask": "ffffffffffffffff",
+   "note": "LD DE,0x6000 / LD BC,0x1000 / LDIR (0x4000 -> 0x6000): the room's clean scenery is copied into the buffer (306 times in the recording). Patched: JP to a hook that hides every sprite, replaying the first instruction"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0x7602",
+   "bytes": "af21004011014001001b77ed",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "clears the whole ULA (title, attract, game over): hide every sprite here"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0x7559",
+   "bytes": "cd4176cde475cdc580",
+   "mask": "ffffffffffffffffff",
+   "note": "CALL 0x7641 (update) / CALL 0x75E4 (copier) / CALL 0x80C5; 61,801 updates in the recording. Not patched"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0x6000",
+   "note": "back buffer: 128 rows x 32 bytes, XOR figures and the room's clean scenery; the pixel collision test reads it"
+  },
+  {
+   "name": "buffer.size",
+   "kind": "value",
+   "value": "0x1000",
+   "note": "bytes of the back buffer"
+  },
+  {
+   "name": "map.cells",
+   "kind": "value",
+   "value": "0x5B00",
+   "note": "cell map 0x5B00-0x5DFF (low nibble = tile type of each attribute cell): read by Willy's code 0x7D12, so it is NOT free memory"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0x7001",
+   "note": "guardian records, 17 bytes each; the sprite slot of a record is its index (IY = 0x7001 + 17*i); count = (0x519D) & 15, at most 8 (CP 9 at 0x7BAB)"
+  },
+  {
+   "name": "figure.size",
+   "kind": "value",
+   "value": "17",
+   "note": "bytes of one guardian record"
+  },
+  {
+   "name": "figure.count",
+   "kind": "value",
+   "value": "8",
+   "note": "guardian records at most; Willy is a ninth figure with his own plot"
+  },
+  {
+   "name": "gfx.table",
+   "kind": "value",
+   "value": "0xD4A1",
+   "note": "guardian and Willy images, 32 bytes each (16 rows x 2 bytes), pre-shifted; every address has one content in the whole recording (immutable: pattern-cache key = address); 0x5780 is the blank image"
+  },
+  {
+   "name": "local.row.table",
+   "kind": "value",
+   "value": "0x5E00",
+   "note": "row address table, 128 entries x 2 bytes, indexed by y; the plotter's IX = 0x5E00 + 2*y; draws at y 113-120 run past it"
+  },
+  {
+   "name": "local.var.column",
+   "kind": "value",
+   "value": "0x5286",
+   "note": "column byte OR-ed into each row address (x = 8 * column; column 31 wraps the right byte into the next row)"
+  },
+  {
+   "name": "local.var.colour",
+   "kind": "value",
+   "value": "0x528D",
+   "note": "colour byte of the figure being plotted: 0x44 / 0x45 / 0x46 paint attributes, 0x07 and 0x00 do not"
+  }
+ ]
+}
