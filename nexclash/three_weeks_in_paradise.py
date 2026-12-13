@@ -794,7 +794,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             ink, pap = PALETTE[(at & 7) + br] or 0xE3, PALETTE[((at >> 3) & 7) + br] or 0xE3    # black: transparent
             for l in range(8):
                 y = r_ * 8 + l
-                v = get(BUF + y * 32 + c_)
+                v = cget(BUF + y * 32 + c_)        # the tile without a figure over it: Layer 2 is in front of the sprites
                 for b in range(8):
                     if ns.l2[y * 256 + c_ * 8 + b] != (ink if v & (0x80 >> b) else pap):
                         bad += 1
