@@ -23,6 +23,9 @@ Findings not yet lessons: none; every one is in "## Open
 - [local: play-area paper is always black here] worked: the attribute census shows paper 0 in every play-area cell, so a sprite silhouette can be an opaque black index; the silhouette needs two composer runs (zero and 0xFF scratch).
 - [local: tile content is made at run time after flip, clip and shift] process: a static pair table cannot exist for this plotter; the pattern keys must be content hashes through the shared cache, which is a design change from the analysis (see Design changes).
 
+- [patch.scratch-redirect] failed: redirecting the plotter to a scratch buffer after the post-clip point left A', B', H' different from the original (they carry data read from the scenery bytes), so a register compare at the hook site cannot pass. Run the original composition on the real buffer last instead.
+- [detect.free-memory] worked: one access scan with --writers over the whole recording proved 7,477 bytes of the ROM page (0x22CB-0x3FFF) and six game spans (0x5B00-0x5BFF 256, 0xAF81-0xB138 440, 0x8CDC-0x8E39 350, 0xB9EF-0xBB06 280, 0xA412-0xA4B7 166, 0x9B6E-0x9C11 164 bytes) never read or written in 59,163 frames; ROM is read only below 0x22CB by 15 instructions.
+- [local: shifted composer] failed: assuming the shifted composer is (b and mask) or picture; it is an XOR with the picture, so picture bits outside the mask toggle the background (7 of 37,640 bytes differ from the ink/silhouette model in 400 states).
 ## Design changes
 - cause: wrong-hook-site: the shared helper 0xF677 has four callers; the hook goes at 0xF5E2 (post-clip) and non-sprite callers (0xE22C, 0xE3F1) take the original path.
 - cause: design-change: tiles are built after flip and shift, so keys are 16-bit content hashes (hlib_pc_upload) and not build-time rows. Not built yet; the build session is unfinished.
