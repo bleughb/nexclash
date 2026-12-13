@@ -201,15 +201,34 @@ How it is placed:
   stubs written into SA-BYTES's own body, which is no longer used. A program that calls into the middle of either
   routine does not reach the stubs; the scan reports it as `rom tape inside`.
 - **The module** sits in bank 45. The stubs map its first page (90) at slot 7 while it runs. It never uses the
-  program's stack.
-  - Its second page (91) holds the routines that need room, at present the network printer (text and COPY) and the
-    colour BMP. It
-    is reached through `far`, which maps page 91 at slot 6 (0xC000) for the call and puts the program's page back.
-    The game's slot-6 page is already kept in the module while it runs.
+  program's stack. Printing has a page of its own (below, "Pages").
   - Each card call puts slot 6 back as it was before the call (`c_call`), because the cell's 7FFD write pages a
     bank there. A negative control drops that and must fail.
-  - Room left in 2026-12: about 1.3K in page 90 below its variables, and about 4.9K in page 91 below the 1K buffer
-    at 0xDC00 that COPY's picture goes through on its way to the network printer.
+- **Pages** (2026-12-13). Saving and printing are in separate pages, each with room to grow:
+
+  | page | bank | slot while it runs | holds |
+  |---|---|---|---|
+  | 90 (`MP`) | 45 | 7 (0xE000), mapped by the ROM stubs | save / load: tape, +D / G+DOS, PAW +3, TR-DOS, the games' own +3DOS calls, LOAD "" picker; the card calls, the cell, the variables; the print entries `sd_pr` / `sd_cp` |
+  | 91 (`MP2`) | 45 | 6, through a `far` like the print page's | free, for the save / load side to grow into |
+  | 88 (`PP`) | 44 | 6 (0xC000), through `far` | every printing routine: LPRINT / LLIST text to NAME.TXT, COPY (PBM, BMP, PCL, PCLMONO, PS, PSMONO, ESCP), PRINTER.CFG, the network printer; its 1K COPY buffer at 0xDC00 |
+  | 89 | 44 | | free, for printing to grow into |
+
+  - The call between them: the ROM's print and COPY stubs reach `sd_pr` / `sd_cp` in page 90, which keep the
+    program's SP and registers (and, for COPY, `ctx_in` / `ctx_out` around the call) and call `far` with
+    `p_char` / `p_copy`. `far` maps page 88 at slot 6, calls, and puts the program's page back. A text line's
+    card write (`pr_flush`, in page 88) makes its own `ctx_in` / `ctx_out` there, which keep and put back page 88.
+  - Code in a slot-6 page must not read or write the program's memory above 0xBFFF: `peek` / `poke` / `mem_at`
+    map the program's slot-7 page at slot 6 for that. The print code reads only the screen at 0x4000, so it
+    moved whole; the disk hooks use `peek` / `poke`, so they stay in page 90.
+  - Why bank 44 is free: an SD build is a plain conversion (`sdsave.SdPatch`, the only user of the module). Its
+    banks are the snapshot's (0-7), the stub's (10, `z80tonex.STUB_BANK`), the alt ROM images (12 / 13,
+    `ALT_HI_PAGE` / `ALT_LO_PAGE`), the module (45), the 128K editor ROM source (46, `ROM128_0_BANK`, 128K only)
+    and the 48K ROM source (47, `ROM48_BANK`). Nothing else in `z80tonex.convert` / `write_nex` adds a bank, and
+    `extra_banks` from the patch is the only other source. Bank 44 is inside a 768K Next, as 45-47 are. Builds
+    without the SD option never take the module or the print page and are byte for byte as before.
+  - Room left (2026-12-13, with +D / PAW +3 / TR-DOS / +3DOS and COPY=ESCP all in): page 90 3886 of 4608 bytes
+    (722 free below its variables at 0xF200), page 88 4005 of 7168 (3163 free below the COPY buffer), pages 91
+    and 89 empty.
 - **The call cell.** For each disk call the module:
   1. keeps the program's 0x5B00-0x5FFF in its own page;
   2. puts back the system's 0x5B00-0x5CFF (copied at boot, after NEXLOAD and before the game);

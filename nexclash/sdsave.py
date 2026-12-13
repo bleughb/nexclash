@@ -24,8 +24,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROFILE = os.path.join(ROOT, 'docs', 'profiles', 'sdsave.json')
 
 MP = 90                         # the module's page (asm MP)
-MP2 = 91                        # its second page (asm MP2): the rest of bank 45
+MP2 = 91                        # its second page (asm MP2): kept free for the save / load side to grow into
 MP_BANK = MP // 2
+PP = 88                         # the print page (asm PP): every printing routine; page 89 kept free for printing
+PP_BANK = PP // 2
 ALT_HI_PAGE, ALT_LO_PAGE = 24, 26   # alt ROM image sources: banks 12 / 13 (as Inferno's BootstrapPatch)
 REGBLOCK = 0x3CE0               # the start-up register block in the alt ROM: 0xFF in the 48K ROM, below 0x3D00
 TAIL_ROM = 0x3C80               # the start-up tail in the alt ROM when RAM has no place for it (SP in the top 16K)
@@ -48,7 +50,7 @@ def tape_name(z80):
 
 
 def module_page(name, p7ffd=0x30):
-    """The module's bank (page MP, then page MP2): the file name, and cfg_7f = the program's 7FFD bits 4-5 (48K: 0x30, ROM 1 and locked; 128K:
+    """The module's bank (page MP, then page MP2, free): the file name, and cfg_7f = the program's 7FFD bits 4-5 (48K: 0x30, ROM 1 and locked; 128K:
     ROM 1 and the snapshot's lock bit)."""
     h = profile()
     mod = bytearray(bytes.fromhex(h['module']))
@@ -58,8 +60,13 @@ def module_page(name, p7ffd=0x30):
         raise ValueError('SD file name %r is longer than 8.3' % name)
     mod[at:at + 13] = nm + bytes(13 - len(nm))
     mod[int(h['syms']['cfg_7f'], 16) - 0xE000] = 0x10 | (p7ffd & 0x20)
-    mod2 = bytes.fromhex(h['module2'])
-    return bytes(mod) + bytes(8192 - len(mod)) + mod2 + bytes(8192 - len(mod2))
+    return bytes(mod) + bytes(16384 - len(mod))
+
+
+def print_page():
+    """The print bank (page PP, then page PP + 1, free): every printing routine (docs/SDSAVE.md "Pages")."""
+    prn = bytes.fromhex(profile()['print'])
+    return prn + bytes(16384 - len(prn))
 
 
 def setup_code():
@@ -139,7 +146,7 @@ class SdPatch:
         self.page = hi
         self.stub_extra = setup_code()
         self.extra_banks = {ALT_HI_PAGE // 2: hi + bytes(8192), ALT_LO_PAGE // 2: low + bytes(8192),
-                            MP_BANK: module_page(name)}
+                            MP_BANK: module_page(name), PP_BANK: print_page()}
 
     def apply(self, snap):
         if snap.is128:
@@ -1518,8 +1525,8 @@ def print_check(nex):
 
 
 def patch_module(m, old, new):
-    """The bytes old, once in the module's two pages, made new in Machine m (a negative control)."""
-    for pg in (m.page(MP), m.page(MP2)):
+    """The bytes old, once in the module's page or the print page, made new in Machine m (a negative control)."""
+    for pg in (m.page(MP), m.page(PP)):
         at = bytes(pg).find(old)
         if at >= 0:
             pg[at:at + len(old)] = new
@@ -1530,7 +1537,7 @@ def patch_module(m, old, new):
 def module_bytes():
     """Both pages' code, for counting a negative control's site."""
     h = profile()
-    return bytes.fromhex(h['module']) + bytes.fromhex(h['module2'])
+    return bytes.fromhex(h['module']) + bytes.fromhex(h['print'])
 
 
 def screen_bmp(peek):
