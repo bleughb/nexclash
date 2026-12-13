@@ -3961,3 +3961,18 @@ def is_snare(snap):
         return snap.machine in ('128K', '+2') and not [m for m in t.check(snap) if m[0] != 'machine']
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False
+
+
+# jet_set_willy_2  (is_jet_set_willy_2)
+# ----------------------------------------------------------------------------
+
+def is_jet_set_willy_2(snap):
+    """48K, and every site of docs/sites/jet_set_willy_2.json holds the unpatched game's bytes."""
+    from . import sitetable
+    try:
+        t = sitetable.load('jet_set_willy_2')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False

@@ -205,6 +205,7 @@ ENGINES = [
     ('automania', 'is_automania', None),                                  # Automania (48K game on a 128K snapshot): every XOR figure a sprite over the ULA
     ('dingo', 'is_dingo', None),                                           # Dingo (48K): the monsters, Dingo and Ted as sprites over the game's own XOR plots
     ('snare', 'is_snare', None),                                                          # Snare (128K): the moving figures as hardware sprites (record-driven plotter hook)
+    ('jet_set_willy_2', 'is_jet_set_willy_2', None),                      # Jet Set Willy II (48K): guardians, arrows and Willy as sprites over the game's own back buffer
 ]
 
 

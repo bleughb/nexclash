@@ -3,7 +3,7 @@
 Techniques: `patch.xor-overlay-keep-ula`, `optimise.pattern-cache`
 
 ## Next session
-Stage: 2 analysis done (no engine, no build). Verdict: HARD, difficulty 3 (gate said 4): a NEW engine (never merged with `jsw`), a clear design exists, nothing blocks it.
+Stage: B1 done (sites table final, hooks, engine, registry, quick-2000 build boots, main-hook check IDENTICAL); B2 next (full verifier, units, negatives, visible-colour proof, blitter line). Verdict: HARD, difficulty 3 (gate said 4): a NEW engine (never merged with `jsw`), a clear design exists, nothing blocks it.
 Inputs: snapshot 9d75a77254f9 (embedded in the RZX, 39,031 bytes as .z80), recording baa7f27f7337 (201,521 frames, the whole of it measured here, not 5,001).
 Start with: build the engine from the sites table docs/sites/jet_set_willy_2.json.planned (rename it when the engine is registered); read "## Design" and "## Visible-colour check" first. Re-prove every address by bytes (docs/LEARNING_CAPTURE.md 7).
 Open decisions for the builder: the start-up tail location (pending the free-memory list below), one palette per figure type (proposals under "## Colours"), whether to repay hook time (it cannot be repaid: free-running game, see "## Pacing").
@@ -27,8 +27,6 @@ Open decisions for the builder: the start-up tail location (pending the free-mem
 - observed: three calls reach 0x7CBD: 0x7CB2 = DRAW of a guardian or arrow at its new place (201,273 calls; after the old image was erased), 0x7C97 = ERASE of its old image (CALL Z at 0x7C94; 200,271), 0x7950 = ERASE of Willy's old image (60,672; colour byte 7). The draw is always the same plotter: one plotter, one table (guardian records at 0x7001, 17 bytes each, count = (0x519D) & 15, at most 8; bit 3 of record byte 8 = arrow).
 - observed: Willy's DRAW is its own inline plot 0x7DD6 (60,672 calls, 16 images in the whole recording): XOR into the buffer with a collision test `AND (HL)` / `CALL NZ,0x7D65` on both bytes of every row (any set pixel already in the buffer under Willy's image: guardians and scenery alike). Willy's cells are painted by 0x7D1F (colour 0x47 on empty cells, 252,454 stores); his tile restore is 0x7D3E -> 0x82A5 (8x8 XOR tile, 41,092 calls from 0x7D60 plus 156 from the room code 0x827C, 0x8532, 0x853B).
 - observed: room build 0x8029: the room is drawn on the ULA (tile plots 0x8188 / 0x81B4) then `LDIR 0x4000 -> 0x6000` (0x8032) copies the clean scenery into the buffer, then the guardians are drawn once without erase. 306 room loads, 167 distinct pictures.
-- observed: Pacing is free-running with interrupts off: no frame wait; the speed of the game is the speed of its own code.
-- inferred: the rows below y 127 (the HUD, rows 128-191: room name, score, lives) are drawn straight on the ULA by the text plotters 0x8188 / 0x830E and never by a figure.
 - unknown: arrows versus other guardians by sprite (all in one record table: not told apart), the pause loop (0x759F is never reached in the recording), game over and the code-sheet path.
 
 ## Drawing model (read from code, probes over the whole recording)
@@ -56,14 +54,13 @@ Figures are never plotted on the ULA directly: everything goes through the buffe
 - ULA left as the original (keep-ula): the plotters keep XORing the buffer, the copier keeps copying; the five attribute stores become inert (NOP, same length). The sprite covers the 1-bits of the image: XOR holes where the image crosses scenery ink are covered by sprite ink.
 - Clip window and wrap-around (whole recording): sprites clipped to rows 0-127, columns 0-255. 372 non-blank guardian draws at y 113-120 (14 at y 120) run past row 127: the plotter steps the row table with 8-bit `INC IXl`, so rows 128-135 wrap to table entries 0-7 (the scan shows 0x5F00-0x5FE6 never read) and the lower rows land at screen rows 0-7. Keep-ula leaves those rows on the ULA; a second sprite for the wrapped part would make it exact (builder's choice, 0.18% of draws). 174 non-blank draws at column 31 push the right byte into the next cell row (kept on the ULA); the sprite is clipped at x = 255.
 - Colours (proposals, one per figure type, bright, readable on the black paper): guardians that paint keep their own ink (0x44 green, 0x45 cyan, 0x46 yellow, all bright); guardians with colour byte 0x07 or 0x00 (24% of draws) and Willy: bright white (the empty-cell colour 0x47 they take in the original); a guardian over a coloured scenery tile takes that tile's colour in the original (that is the clash that goes away).
-- Start-up tail: not placed yet (needs the free-memory list; 0x5B00-0x5DFF is NOT free: it is the cell map the game reads).
 - Hook entries: call sites (0x7CAF, 0x7C94, 0x794D) replaced by CALL hook, the hook jumps on to 0x7CBD (the return address stays); the Willy plot entry 0x7DD6 by JP with the replaced bytes replayed. R IS read: the LD A,R at 0x860E, 0x8611, 0x8724, 0x875F execute in the recording (random numbers), so hooks must keep R as the original leaves it.
 
 ## Pattern budget (whole recording, scratch an2.py / an3.py)
 - Distinct 16x16 images drawn: 285 guardian contents (one is the blank 0x5780, so 284) + 16 Willy images, 8 of them equal to guardian images: 292 distinct non-blank by content (287 non-blank guardian addresses + 16 Willy addresses). 292 > 128: a pattern cache is needed (card optimise.pattern-cache, helper asm/lib/hlib_pcache.asm, lesson sprite-vs-pattern-limit).
 - Per-frame peak: 11 distinct images in one update (update 10768, a room build), 9 in steady play (8 guardians + Willy). The working set per room visit (306 visits) peaks at 36 addresses, mean 14.7: it fits 128 with large margin.
 - The images are immutable: every graphic address has one content for the whole recording (the one address with six contents, 0x5680, is only Willy's erase of a not-yet-drawn old image, 6 times, never a draw). Key = graphic address.
-- LRU model of the cache (analyst's estimate, keyed by address, draws only): 128 slots: 742 misses in 245,368 draws, at most 5 uploads in one update, 516 updates with any upload; 64 slots: 1,108 misses. Patterns are one-colour shapes, so one 4-bit pattern per image with the colour taken from the sprite's palette block.
+- LRU model (analyst's estimate, address key, draws only): 128 slots 742 misses in 245,368 draws, at most 5 uploads in one update.
 - Sprite peak: 9 in steady play (1,437 updates have 8 records + Willy; distinct figures per update: 5 at most 15,959 times, 9 at most 1,437 times), 15 draws in one room-build update (the build pass and the first pass both counted, 28 such updates); 128 sprites and 105 per line are never in question (per-line peak not measured, at most 15).
 
 ## Pacing
@@ -78,16 +75,12 @@ A verify that only compares sprite pixels does not prove clash removal (docs/LEA
 
 ## Memory (whole recording; scan 0x4000-0xFFFF, 201,521 frames, run to the end)
 - Lowest SP 0x5FE7 (stack 0x5FE7-0x5FFE, the snapshot SP is 0x5FFD). The cell map 0x5B00-0x5D14 is written and read; 0x5D2A-0x5D2B is read; 0x5E00-0x5EFF (row table) is read only; the buffer 0x6000-0x6FFF is written first and read (collision); a 10-draw stray write reaches 0x7000 (column 31, last row: the right byte of the plot runs one past the buffer, first at frame 51,433; the byte is game data at 0x7000, kept as the original does).
-- Never read, written or executed in the whole recording (candidates for the start tail, proved only for this recording):
-  - 0x5F00-0x5FE6 (231 bytes, below the lowest SP; the snapshot's start code sits here: unused after the snapshot) - the first choice for a small tail.
-  - 0x70AD-0x73CC (800 bytes: the Control-keys text and the story text the title screen would print; never read here, so the title code that uses it did not run: a risk if the player reaches that code path).
-  - 0x79EF-0x7ADD (239 bytes, unused code path), 0x9BA6-0x9C5E (185), 0xFC84-0xFF00 (637 bytes of data).
-  - 0x5D2C-0x5DFF (212 bytes, below the row table in the cell map's page; zeros).
-- Builder: a small tail fits 0x5F00-0x5FE6; the pattern-cache tables (292 addresses, about 600 bytes) need 0x70AD-0x73CC (the title text is lost) or a Next bank. Prove the choice with a whole-recording scan of the built game (only the hooks may write the span).
+- Placed (B1): hook code 0x70AD-0x7376 (title text span), tables 0xFD00-0xFED4; start-up tail 0x5F9E-0x5FEC (the 231 untouched bytes below the stack). Other untouched spans: 0x79EF-0x7ADD, 0x9BA6-0x9C5E, 0x5D2C-0x5DFF. Prove with a whole-recording scan of the built game (only the hooks may write the spans).
 - ISR: none (DI, no interrupt accepted in 201,521 frames).
 
 ## Design changes
-- [none: analysis only, no hook or engine was built, so nothing was designed twice] Difficulty lowered from the gate's 4 to 3 on the whole-recording numbers (9 sprites at most, one commit point, no attribute shadow needed).
+- Pattern cache is the engine's own (no `hlib_pcache`): that library needs a 256-byte staging buffer and the DMA code, which do not fit the 800 + 637 free bytes; images are converted straight to the pattern port on a miss, 128 four-bit patterns, 16-slot probe window, a slot used by the current commit is never evicted. Hooks sit in the title-text span (code, 713 of 800 bytes) and 0xFC84-0xFEFF (tables), the commit is a CALL at the main loop's copier call (0x755C), not a replaced DJNZ at the copier's end (that DJNZ runs 128 times a copy).
+- Difficulty lowered from the gate's 4 to 3 on the whole-recording numbers (9 sprites at most, one commit point, no attribute shadow needed).
 
 ## Not covered
 - Everything the recording does not reach: the pause loop (0x759F-0x75D7: never executed), the second and third copier call sites (0x79F9, 0x7A5D), the unreached tile plot at 0x74DD, game over / code-sheet paths, rooms not among the 167 pictures visited (the game has more).
@@ -98,6 +91,9 @@ A verify that only compares sprite pixels does not prove clash removal (docs/LEA
 - Reconsider when the coordinator places batch findings: the whole-recording process lesson below (survey replays twice in the Python simulator; the C simulator probes answer plotter questions in minutes).
 
 ## Lessons
+- [local: the commit point is the copier's call site, not its last instruction] failed: the analyst's plan replaced the copier's final DJNZ/RET (0x75FF), but that DJNZ runs once per row (128 times a copy), so a JP there enters the hook 128 times; wrapping the CALL at 0x755C does one commit per copy. Cost: one design step before coding. Warning sign: a loop-end instruction named as the hook point.
+- [local: a hook that jumps on to the original routine is one M1 short of a CALL] worked: R_ deltas 122 for the CALL-wrapping and JP-replay hooks, 123 for the three CALL-then-JP-plotter hooks; the verifier's "add 1" message gave the value in one run (1476 draws, 2046 erases all R-exact after). Applies to any hook ending in a JP to the routine the call site named.
+- [local: a notes table of free memory is not a placement: measure the hook size first] worked: 713 code bytes + 469 table bytes fit the two never-touched spans; the check was the assembler's size, done before the engine.
 - [kb lesson.sprite-slot-follows-figure-not-record-index: take the slot from the live IY, not from the table layout] worked: capturing IY at the draw call over the whole recording found a ninth record address 0x706C (809 draws, 0.4%) that a table of eight 17-byte records at 0x7001 would have missed; slot = (IY - 0x7001) / 17 would have given 6.29. Applies to any plotter fed from a record pointer register; the capture costs one extra register read at the hook.
 - [kb lesson.figure-colour-cells-read-back-as-map: the write-only proof is a state digest, not only a reader list] worked: replaying the whole recording with all five attribute stores replaced by NOP and hashing RAM plus registers at every copier call showed 61,743 of 61,743 calls identical to the original (probe jsw2_nop.py, 7 minutes per run in the C simulator at about 500 frames per second). A reader list shows only that a read exists; the digest shows no logic depends on the value. Applies to any XOR-into-buffer game whose paint stores are enumerable; does not cover state kept only in the attribute file (hash it separately if a game does that).
 - [kb lesson.survey-frames-are-where-it-stopped: the 5,001-frame survey said Willy plots at 0x7DD6 and guardians at 0x7CBD; the whole recording says more] failed: the gate sized the figures from 5,001 of 201,521 frames ("about 5-9 moving figures at peak, not measured per class"); the whole recording gives 9 in steady play and 15 in the room-build update, 292 distinct images (the first 3,000 frames saw 37), per-room working set 36. The 128 pattern limit is exceeded 2.3 times only over the whole recording. Warning sign: a distinct-image count taken over a prefix; count it per room visit and in total over the whole recording.
@@ -109,11 +105,11 @@ A verify that only compares sprite pixels does not prove clash removal (docs/LEA
 - [none: no kept probe] worked: -
 
 ## Friction
-- reuse: [none: the shape of the census probes follows tools/probes/rzx_census.py but needs memory reads at the hook, so it was a new scratch script]
+- reuse: [none: census probes need memory reads at the hook]
 - retries: [none: one lost run (hash randomisation), a probe mistake not a toolkit mistake]
 - environment: [none: no git or harness workaround needed]
 - hand-rolled: [none: disassembly with sna2skool through a scratch wrapper (jdis.py, not named after a standard-library module)]
-- scratch: [local: the census scripts read live registers and memory at plotter entries of this game's addresses and the commit set is specific; the generic part (a C-simulator hook with memory capture) is rzx_census.py --sample-frames] jsw2_census.py, jsw2_recs.py, jsw2_attr.py, jsw2_nop.py, an2.py, an3.py (scratch folder, not kept)
+- scratch: [local: census scripts are specific to this game's plotter addresses] jsw2_*.py, an2.py, an3.py (not kept)
 
 ## Technique use
 - patch.xor-overlay-keep-ula: used as the design (rev 3); no build yet, so no help/no help yet

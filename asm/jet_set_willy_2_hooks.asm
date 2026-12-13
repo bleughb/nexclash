@@ -360,9 +360,9 @@ hide_all:
 
 hooks_end:
 
-R_GDRAW   EQU 122                               ; not-address: hlib_r_set deltas, tuned from the verifier's R check
-R_GERASE  EQU 122                               ; not-address
-R_WERASE  EQU 122                               ; not-address
+R_GDRAW   EQU 123                               ; not-address: hlib_r_set deltas, tuned from the verifier's R check
+R_GERASE  EQU 123                               ; not-address
+R_WERASE  EQU 123                               ; not-address
 R_WDRAW   EQU 122                               ; not-address
 R_COPIER  EQU 122                               ; not-address
 R_ROOM    EQU 122                               ; not-address
