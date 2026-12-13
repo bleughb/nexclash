@@ -253,6 +253,13 @@
    "note": "the colour animation on/off byte"
   },
   {
+   "name": "local.fig.halt",
+   "addr": "0xB4E6",
+   "bytes": "76",
+   "mask": "ff",
+   "note": "the update loop's frame wait (HALT, mode byte 8); not patched, read for the timing of a record update"
+  },
+  {
    "name": "local.tab.c31a",
    "kind": "value",
    "value": "0xFAB7",
@@ -281,6 +288,13 @@
    "kind": "value",
    "value": "0x5A5E",
    "note": "the HUD cell the hud4 store writes"
+  },
+  {
+   "name": "local.fig.pause",
+   "addr": "0xD9BE",
+   "bytes": "3efddbfe",
+   "mask": "ffffffff",
+   "note": "pause loop (all of H J K L ENTER held, wait for S): LD A,253 / IN A,(254); patched (4 bytes): sprites off, then the displaced instructions"
   }
  ]
 }

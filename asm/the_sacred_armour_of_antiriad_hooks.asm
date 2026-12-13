@@ -10,6 +10,7 @@
 ; All hooks live in the alt ROM image (no RAM but the stack).
 
         DEVICE ZXSPECTRUMNEXT
+        INCLUDE "lib/hlib_speed.asm"
 
 SHPAGE  EQU 26          ; not-address: Next page of the shadow (its offset 0x1800 = the colour map)
 ULAPAGE EQU 10          ; not-address: slot 2's own page in a 48K game (bank 5, first half)
@@ -33,18 +34,34 @@ MAPLEN  EQU 0x200       ; not-address: the room copy's length (LD BC,512)
         nextreg MMU4,LOPAGE
         ENDM
         MACRO DRAWHOOK col, target
-        push af
-        push bc
-        push de
         push hl
+        push de
+        push bc
+        push af
+        HLIB_SPEED_IN_SP        ; the sprite work runs at 28 MHz (A, F, B, C lost: reloaded from the stack)
+        ld hl,4
+        add hl,sp
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
         SP_ON
         ld a,col
         call spr_draw
         SP_OFF
-        pop hl
-        pop de
-        pop bc
+        HLIB_SPEED_OUT_SP
         pop af
+        pop bc
+        pop de
+        pop hl
         jp target
         ENDM
 
@@ -201,9 +218,11 @@ e_room: ld bc,MAPLEN            ; local.attr.roomcopy + 6: LD BC,512 / LDIR, the
         ld bc,MAPLEN
         ldir
         nextreg MMU4,LOPAGE
+        HLIB_SPEED_IN_SP
         SP_ON                   ; a new room: every figure sprite off (they are redrawn by the game's own draws)
         call spr_hideall
         SP_OFF
+        HLIB_SPEED_OUT_SP
         pop hl
         pop de
         pop bc
@@ -312,9 +331,11 @@ e_er:   push af                 ; local.fig.erase: the displaced PUSH AF / PUSH 
         push bc
         push de
         push hl
+        HLIB_SPEED_IN_SP
         SP_ON
         call spr_erase
         SP_OFF
+        HLIB_SPEED_OUT_SP
         pop hl
         pop de
         pop bc
@@ -327,14 +348,23 @@ e_ka:   push af                 ; local.fig.killall: the displaced PUSH AF / PUS
         push bc
         push de
         push hl
+        HLIB_SPEED_IN_SP
         SP_ON
         call spr_hideall
         SP_OFF
+        HLIB_SPEED_OUT_SP
         pop hl
         pop de
         pop bc
         pop af
         jp SITE_LOCAL_FIG_KILLALL+3
+; ---- pause wait: the figure sprites are switched off (NextReg 0x15) while the game waits; the next figure draw switches them
+; on again (the screen then still shows every figure, as the original does). The key-wait loops at 0xDCD2 / 0xDCE1 run all
+; through play (5,000 calls in 600 frames), so they are NOT hooked: a menu hide is not covered. -------------------------
+e_pz:   nextreg 0x15,0          ; local.fig.pause: LD A,253 / IN A,(254) (the pause loop: waiting for the resume key)
+        ld a,253
+        in a,(254)
+        jp SITE_LOCAL_FIG_PAUSE+4
 rom_end:
 
 
@@ -366,6 +396,7 @@ TABLE   EQU 0x8800              ; not-address: 256 x 4 bytes: a source byte as e
         ORG 0x8100
 ; spr_draw: A = colour offset, IX = the record, HL = screen address, DE = graphic g, B = bytes a row, C = rows
 spr_draw:
+        nextreg 0x15,1          ; sprites on (a pause or menu wait switched them off)
         ld (V_COL),a
         ld (V_DE),de
         ld a,b
