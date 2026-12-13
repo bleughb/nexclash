@@ -18,6 +18,7 @@ Stage: <stage done, what is open>. Inputs: <file names, sha256 first 12, recordi
 
 ## Patch plan (STANDARD 4-5)
 - Chosen: <card id> (<predicate facts>). Rejected: <card id> (<reason>).
+- Blitter evaluation: <used | not used because ...> (docs/DDMA.md).
 
 ## Lessons
 - [none: <why no approach failed this stage>] failed: <or one line per failure: tried, how it failed, evidence, cost, earlier warning sign; tag card X §Did not work when>
