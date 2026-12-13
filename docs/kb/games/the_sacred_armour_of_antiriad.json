@@ -1,0 +1,530 @@
+{
+ "game": "the_sacred_armour_of_antiriad",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "unknown",
+ "inputs": {
+  "z80": "d56dd787554fb27e4dc8d20bd8cced91",
+  "rzx": [
+   "4260407db79611671e95a366f0455760"
+  ],
+  "coverage_revision": 4,
+  "args": [
+   28453,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 28453,
+ "model": "several routines draw to the screen directly",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 28237,
+ "source_buffers": {},
+ "coverage_gaps": 0,
+ "plain": {
+  "file": "game.nex",
+  "tail": "WARNING: no proven-safe tail location; converter default used",
+  "boot": "OK (registers, RAM, ROM view, paging)"
+ },
+ "outcome": "held: gameplay reads back the attribute cells its figure painter writes; attribute shadow awaits an owner decision (no engine built)",
+ "routines": [
+  {
+   "routine": 48666,
+   "role": "plotter",
+   "pixel_bytes": 2444784,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 30766,
+   "T_median": 4821,
+   "fingerprint": {
+    "n": 38,
+    "full": "2bcbe01324",
+    "win": [
+     "07b9a7e4bb",
+     "193bf356bb",
+     "1be9c7a7a8",
+     "29a6e0f583",
+     "2d45a84280",
+     "32bd89213c",
+     "3926c0ab75",
+     "392b4eb15b",
+     "3997c04c72",
+     "3e73c3e647",
+     "3f4102902d",
+     "45803c1853",
+     "4e0f62451a",
+     "4e454b43d5",
+     "53a3890bda",
+     "5c2318848e",
+     "6008d7dbeb",
+     "6bcd112928",
+     "7b11898ccc",
+     "9491c786d0",
+     "95d5d077b6",
+     "a26d74fa70",
+     "a33562c01e",
+     "a39ecc65cb",
+     "ae8b118295",
+     "bc4dfef314",
+     "be82c78a3e",
+     "c5f2cda8b1",
+     "d6e67a4a70",
+     "eb3d8d1514",
+     "ee9c0c4ce1",
+     "f260f827c9",
+     "fb2c14f1a6"
+    ]
+   },
+   "callers": 3
+  },
+  {
+   "routine": 48381,
+   "role": "plotter",
+   "pixel_bytes": 1336104,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 8605,
+   "T_median": 19202,
+   "fingerprint": {
+    "n": 88,
+    "full": "726a658a98",
+    "win": [
+     "0010d22784",
+     "04ac4fd661",
+     "0eb1c23ff0",
+     "0ec98afac7",
+     "104f25a360",
+     "1bfcaf8a6b",
+     "21e028e4ef",
+     "24c72b3d31",
+     "29bfffa46a",
+     "2ca9a2007f",
+     "2e6501137e",
+     "31ee238839",
+     "355bc915cb",
+     "392b4eb15b",
+     "3a52823061",
+     "3c516ef1fb",
+     "3cfc7ad5f1",
+     "3e69f29106",
+     "3e73c3e647",
+     "3f4102902d",
+     "3f55d638d2",
+     "406cd1134b",
+     "40803aa68f",
+     "440ae67db4",
+     "4429c49877",
+     "45c034f6c5",
+     "4a173f7a63",
+     "4da192ca73",
+     "51f393b690",
+     "5853699630",
+     "6008d7dbeb",
+     "608360ed1e",
+     "6878001e10",
+     "6c63d8a742",
+     "6d6c3d0b68",
+     "6d729b0646",
+     "6dcba678e8",
+     "6f13cbe0db",
+     "777dec51f6",
+     "95d5d077b6",
+     "97b46b08dc",
+     "9e64298855",
+     "a076a5d8bf",
+     "a120d2fdc5",
+     "a3e2ac4ef8",
+     "a79dea3992",
+     "a7a903c630",
+     "bee8909d08",
+     "bf83f9d478",
+     "c352772087",
+     "c48d02d30f",
+     "c5f2cda8b1",
+     "ccb18c2ffe",
+     "cf2b9be35d",
+     "d88c499632",
+     "d969da4446",
+     "ddb648f281",
+     "def87e2dbf",
+     "e1ff02a917",
+     "e8339dd508",
+     "ea6106b533",
+     "eb0d541e25",
+     "ee9c0c4ce1",
+     "f5dd1a1324"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 54326,
+   "role": "plotter",
+   "pixel_bytes": 862080,
+   "attr_bytes": 0,
+   "block_copy_bytes": 862080,
+   "calls": 7858,
+   "T_median": 4183,
+   "fingerprint": {
+    "n": 44,
+    "full": "d7094eec97",
+    "win": [
+     "049c870924",
+     "0c6c856d5b",
+     "0d6e1b9748",
+     "0e42c04ac8",
+     "117084303f",
+     "226aa09b3c",
+     "2831a91a22",
+     "29b0769a59",
+     "2f434a7540",
+     "319bfe5d7b",
+     "368dcd4f08",
+     "49e630b7a5",
+     "52a2d746ce",
+     "52acb43857",
+     "54f40e86d5",
+     "5911e7ff63",
+     "625db97bf1",
+     "6b544abcc0",
+     "6e56c4e346",
+     "717796410d",
+     "793d360a54",
+     "7af1191157",
+     "7af4b5804c",
+     "92e8181f99",
+     "99d97295ec",
+     "9dfc000a50",
+     "9fc5535d77",
+     "b628549292",
+     "c7ae5365c5",
+     "cf4ed22225",
+     "d01ce9420c",
+     "d388a3e530",
+     "dac048e46b",
+     "e5c608d555",
+     "e7b1e1ce4a",
+     "e7b9c2d4c1",
+     "ed78ec4d81",
+     "f15559c536",
+     "fd7022ea89"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 48428,
+   "role": "plotter",
+   "pixel_bytes": 651878,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 7861,
+   "T_median": 6809,
+   "fingerprint": {
+    "n": 50,
+    "full": "04f2e41aab",
+    "win": [
+     "0010d22784",
+     "0eb1c23ff0",
+     "0ec98afac7",
+     "104f25a360",
+     "1bfcaf8a6b",
+     "21e028e4ef",
+     "2ca9a2007f",
+     "31ee238839",
+     "355bc915cb",
+     "392b4eb15b",
+     "3a52823061",
+     "3c516ef1fb",
+     "3cfc7ad5f1",
+     "3e69f29106",
+     "3e73c3e647",
+     "3f4102902d",
+     "406cd1134b",
+     "40803aa68f",
+     "440ae67db4",
+     "4a173f7a63",
+     "51f393b690",
+     "5853699630",
+     "6008d7dbeb",
+     "608360ed1e",
+     "6878001e10",
+     "6c63d8a742",
+     "6d729b0646",
+     "6dcba678e8",
+     "6f13cbe0db",
+     "777dec51f6",
+     "95d5d077b6",
+     "97b46b08dc",
+     "a076a5d8bf",
+     "a3e2ac4ef8",
+     "bee8909d08",
+     "bf83f9d478",
+     "c352772087",
+     "c5f2cda8b1",
+     "ccb18c2ffe",
+     "cf2b9be35d",
+     "d88c499632",
+     "d969da4446",
+     "ddb648f281",
+     "ea6106b533",
+     "ee9c0c4ce1"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 51924,
+   "role": "plotter",
+   "pixel_bytes": 393024,
+   "attr_bytes": 49124,
+   "block_copy_bytes": 0,
+   "calls": 49134,
+   "T_median": 427,
+   "fingerprint": {
+    "n": 46,
+    "full": "1c319a9d53",
+    "win": [
+     "1d4a7e4996",
+     "3342aaf534",
+     "338733afdb",
+     "3e95c8e3ca",
+     "4cd9a77ea5",
+     "671584d173",
+     "6ea0a0523f",
+     "77dfccaed8",
+     "7d8c052744",
+     "7ecb508cc6",
+     "81c5a5d197",
+     "8c0524a659",
+     "b9629cfd8e",
+     "baf97ba32f",
+     "d7c5f6ac78",
+     "e4284c0729",
+     "f5e361b120",
+     "f6ae200d0e"
+    ]
+   },
+   "callers": 3
+  },
+  {
+   "routine": 48320,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 317088,
+   "block_copy_bytes": 0,
+   "calls": 26470,
+   "T_median": 1238,
+   "fingerprint": {
+    "n": 21,
+    "full": "3213df2830",
+    "win": [
+     "07fac50ccf",
+     "085d26e63b",
+     "0d4c1c15f1",
+     "3ee22d029a",
+     "4919c63df4",
+     "5050fdd3b9",
+     "8241796d21",
+     "9318fa55bc",
+     "97a2402c9b",
+     "ab28023f9a",
+     "af7aa2370c",
+     "c3e06c7cec",
+     "cf6cf62536",
+     "e52681eeae",
+     "e5b767eaff",
+     "f63bcba333"
+    ]
+   },
+   "callers": 1
+  }
+ ],
+ "measured": {
+  "frames": 28453,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   2,
+   2
+  ],
+  "ld_a_r_run": {
+   "48047": 62,
+   "53766": 1
+  },
+  "interrupts_accepted": 28237,
+  "isr_slots": {
+   "0": "rx",
+   "5": "rwx",
+   "6": "rwx",
+   "7": "rwx"
+  },
+  "attr_writes": 885261,
+  "pace": {
+   "busy": 15254,
+   "halt": 3589,
+   "poll": 8644,
+   "spin": 749
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "spin 45786": 3900,
+   "spin 45790": 3548,
+   "halt 46310": 3489,
+   "spin 45789": 1167,
+   "busy 48399": 833,
+   "busy 48382": 586
+  },
+  "wait_gaps": {
+   "1": 2525,
+   "2": 4660,
+   "3": 4175,
+   "4": 758,
+   "5": 94,
+   "6": 10,
+   "7": 2,
+   "9": 1,
+   "21": 1,
+   "26": 1,
+   "27": 1,
+   "28": 1,
+   "29": 1,
+   "34": 1,
+   "50": 1
+  },
+  "tape": {
+   "ula_reads": 141325,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 2011308,
+   "over": 1511668,
+   "rmw": 123080,
+   "xor": 2444741
+  },
+  "xor_pcs": {
+   "48670": 2444741
+  },
+  "copies": {
+   "computed": 167576,
+   "fresh": 1233828,
+   "scroll": 176876,
+   "static": 1024793,
+   "zero": 3487724
+  },
+  "fresh_pcs": {
+   "48392": 719717,
+   "48432": 404287,
+   "48670": 105594,
+   "54358": 864,
+   "54356": 842,
+   "54362": 836,
+   "54354": 805,
+   "54360": 799
+  },
+  "same_source": {
+   "unwritten": 297806,
+   "written": 598705
+  },
+  "screen_reads": {
+   "attr copy": 4,
+   "attr draw": 395810,
+   "attr logic": 18646,
+   "attr open": 39232,
+   "attr other": 400,
+   "pixel copy": 357,
+   "pixel draw": 4637255,
+   "pixel logic": 823,
+   "pixel open": 194857,
+   "pixel other": 2031
+  },
+  "screen_read_pcs": {
+   "pixel open 49819": 165459,
+   "attr logic 48326": 17398,
+   "pixel open 49567": 15120,
+   "attr open 50724": 14615,
+   "attr open 50727": 14571,
+   "pixel open 50494": 11661,
+   "attr open 50703": 4578,
+   "attr open 50714": 4578
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 28453 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     2,
+     2
+    ],
+    "ld_a_r_executed": 63,
+    "ld_a_r_pcs": [
+     48047,
+     53766
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 28453 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 28237,
+    "isr_slots_touched": [
+     0,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 28453 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 885261
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 28453 frames, every recording whole",
+   "basis": {
+    "xor": 2444741,
+    "pixel_writes": 6090797,
+    "fresh": 0.474,
+    "same": 0.23
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 28453 frames, every recording whole",
+   "basis": {
+    "copies": 2603073,
+    "same": 0.23,
+    "fresh": 0.474
+   }
+  }
+ ],
+ "title": "The Sacred Armour of Antiriad"
+}
