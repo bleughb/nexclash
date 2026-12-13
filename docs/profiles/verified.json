@@ -663,6 +663,30 @@
    ],
    "edition_of": "auf_wiedersehen_monty"
   },
+  "c35d3720f4cfde2d02ece37d6a0f539b": {
+   "game": "Automania (Mikro-Gen, 1985, 48K game on a 128K snapshot)",
+   "doc": "automania.md",
+   "nex": {
+    "plain": "dea816f7d62648a86f3cc55f982e7d8d",
+    "sprites": "5e4b246c3ad0dc519c2c55de4b0f8886"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "automania",
+     "game": "Automania (Mikro-Gen, 1985, 48K game on a 128K snapshot)",
+     "doc": "automania.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "dea816f7d62648a86f3cc55f982e7d8d",
+      "sprites": "5e4b246c3ad0dc519c2c55de4b0f8886"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "7958abbaea66f9e9622803929099d7f6": {
    "game": "Barbarian: The Ultimate Warrior",
    "doc": "barbarian_the_ultimate_warrior.md",
