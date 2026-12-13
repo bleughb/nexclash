@@ -2163,6 +2163,24 @@
     }
    ]
   },
+  "daea2cb7fbb43a54f4f495628023e04d": {
+   "game": "Dingo",
+   "doc": "dingo.md",
+   "nex": {},
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "dingo",
+     "game": "Dingo",
+     "doc": "dingo.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {},
+     "grade": "human-played"
+    }
+   ]
+  },
   "0659328fd54fd446e39d1740bafd02e7": {
    "game": "Dizzy: The Ultimate Cartoon Adventure",
    "doc": "dizzy_ultimate_cartoon_adventure.md",

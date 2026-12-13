@@ -238,7 +238,7 @@ def expected_entry(get, kind, rec=None):
     else:
         i = 5
         x, y = get(VT + 1), get(VT + 2)
-        same = False
+        same = (x, y) == GHOST                                      # Ted leaving: the dummy new place, hidden
         v = get(VT + 3)
         src, pat, blk = GFX_T + 384 * v, 24 + v, 2
     X = x + 32
