@@ -19,6 +19,7 @@ T = sitetable.load(ENGINE)
 S = T.site
 BANK = hwaddr.BANK_SIZE
 CODE_PAGE, ROM_PAGE = 24, 25                    # Next pages: the hooks' page, the ROM image the game sees (with the veneers)
+TAIL_ADDR = S('start.tail')                     # 1605 bytes the whole recording never reads, writes or runs (measured)
 CMP = tuple(hooklib.CMP)                        # all but R (the game never reads it: LD A,R is never run), T, MEMPTR
 
 # site name: (veneer symbol, bytes the JP covers); the original bytes come from the sites table and the snapshot
@@ -58,7 +59,7 @@ def _bank_of(snap, a):
 class Patch:
     name = 'Thunderbirds: the figures as hardware sprites'
     uses_printer_buffer = False
-    keep_printer_buffer = True              # 0x5B00 is read before it is written (survey)
+    keep_printer_buffer = True              # 0x5B00 is read before it is written: NEXLOAD's leftovers there must stay
     hook_page_data = b''
     setup_call = 0xD000                     # not-address: the loader stub's own setup origin, outside game memory
 
@@ -114,5 +115,6 @@ class PlainPatch(Patch):
 
 def build(source, destination):
     p = Patch()
-    zt.convert(str(source), str(destination), patch=p, quiet=True)
+    zt.convert(str(source), str(destination), TAIL_ADDR, True, quiet=True, patch=p)
     return p
+

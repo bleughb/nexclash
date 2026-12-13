@@ -59,10 +59,21 @@ Later missions (separate loads, password RECOVERY), pause, game-over, password s
 ## Lessons
 - [local: the 0xE000 range holds both the copy source and text-printer code in this snapshot] The buffer address range overlapped code, so a range scan needed the bank named and the producer check deferred.
 - [local: a 128K figure game whose ink is stored through three plotter store sites] Hooking the store, not the plotter entry, catches every caller and keeps the depth rule; no shared-code lesson.
+- [deferred Open: reconsider when another store-site game is converted] Hook cost on per-byte store sites (observed, 3000 frames): 76.9 stores/frame (232 per pass, 384 max), 0.33 passes/frame, passes are 68% of all T. A speed-switching hook per store (about 240 T each) would cost about 26% pace, far over the 2% limit, so a per-store hook at game speed is not a design. Chosen instead (inferred, pace-meter run owed): run the whole figure pass at 28 MHz in one pace window and let the store hooks be cheap inside it.
+- [deferred Open: reconsider when a game has a store site and a cheaper capture point] No cheaper capture point exists here: the depth-masked ink exists only in a register at the store (D at B034, E at B042 and B062), not in the buffer afterwards, so the buffer diff cannot replace the store hook.
+- [local: the Thunderbirds start-up tail] The default tail address (0x6027) overwrites live game bytes and the printer buffer 0x5B00 is read before it is written; the tail went to 0x8A32, a span the whole recording (54,814 frames) never reads, writes or runs (measured, scratch scan). The converter's restore-boot check compares the tail's own bytes, which differ by design.
+- [deferred Open: reconsider when the pace-meter docs are next edited] docs/CHECKS.md says JNext and a card are needed but not where this machine keeps them (jnext.exe in the 1NEXT folder, the NextZXOS card image beside it); the first pace run failed with "no SD card image" and then "JNext not found" before any measure. Give them with NEXCLASH_JNEXT and --card.
+- [deferred Open: reconsider when a build is first run in JNext] The first pace run of the build measured 0 updates (original 301): the build does not reach the probe in JNext (cause open at this commit; replay in the simulator first).
+- [deferred Open: reconsider when the survey is next refreshed] Survey/notes were silent on the sprite port: one write to port 0x303B selects the sprite index (bits 6:0) and the pattern slot (bits 5:0, bit 7 = half) together, so the index select after a pattern select is a plain index; no second port.
+- [deferred Open: reconsider when a second game needs a free-span scan] Probe: a whole-recording access scan of candidate free spans (scratch p5.py) answers "is this span ever touched" for any game; kept in scratch, not yet in tools/probes.
+- [deferred Open: reconsider when a figure game is verified] Hardware limit: 4-bit sprite transparency with palette offset 1 (index 0x10 for a clear pixel) relies on the transparent index comparing the low 4 bits only; unverified on hardware.
+
+## Open
+- Pace of the 28 MHz pass window (K) unmeasured; JNext build run reached 0 updates; verifier not yet written; clash proof not yet run.
 
 ## Friction
 - reuse: [none: existing survey reused, nothing else to reuse]
-- retries: [none: one scan call failed on a missing bank name and was rerun]
+- retries: [none: one scan call failed on a missing bank name and was rerun; the builder had three failed starts (tail address, JNext paths, 0 updates in JNext), see Lessons]
 - environment: [none: no environment lesson]
 - hand-rolled: [none: nothing hand-rolled; disassembly with sna2skool]
 - scratch: [none: no scratch scripts, only logs and a preview png]
