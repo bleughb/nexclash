@@ -919,7 +919,8 @@ Programs written for a disk system save to the card too. The plan and the survey
   loads it with the ROM's own LOAD ... CODE (0x0708): so `<NAME>.TAP` on the card, as a tape version of the game makes
   it, and the name builder (which pages ROM 2) is not run. Scan kind `+3 disk`. 128K: only with ROM 1 paged.
 - **Found:** 21 snapshots of the database's +3DOS savers (Zenobi, Delbert the Hamster, The Spud, Essential Myth, ...).
-  Not covered: Echelon, Chuck Yeager's AFT, 3D Construction Kit (own +3DOS code), the +3 disk loaders.
+  Not covered here: Echelon, Chuck Yeager's AFT, 3D Construction Kit (own +3DOS code; its DISK menu choice is
+  handled by DISK_TO_TAPE below), the +3 disk loaders.
 - **Proof.** Model (`p3paw_check`, in `sdsave check`): a program made here with the entry shape saves with T_ADDR 0
   (IM 1 and IM 2) to `<program>.TAP` and `P3SAVE.TAP`, each the tape image built in Python, IX kept; loads back with
   T_ADDR 1; a program without it gets no patch. Negative control: a build without the patch must not save.
@@ -945,7 +946,34 @@ card.
   and then hangs. It is an installer, not a save, so nothing is done.
 - **3D Construction Kit** (Editor): its +3DOS calls are a boot loader and a copy utility (load from one disk, save to
   another, then RST 0). It also has its own disk-controller driver (ports 2FFD / 3FFD), which counts as sector access
-  (left out, as above). Its world files go through its tape routines, so nothing is patched here.
+  (left out, as above). Its world files go through its tape routines; see the next section for its DISK choice.
+
+### A DISK choice made the TAPE one (DISK_TO_TAPE)
+
+- **3D Construction Kit, 128K editor (2026-12-13).** FILE > SAVE / LOAD asks TAPE, DISK or ABORT, then a file number
+  0-9; the world is saved as a CODE file `KITDATAn-K` (0x5E00, its length at 0x5E04).
+  - **TAPE already reaches the card, with no patch.** The editor's own tape wrapper (and the same one in the 48K
+    snapshots and the 3D Compiler) is `LD HL,ret / PUSH HL / INC D / EX AF,AF' / DEC D / DI / OUT (FE) / JP 0562` to
+    load and `LD HL,ret / PUSH HL / JP 04C6` to save: straight into the hooked ROM entries. The scan counts the two
+    JPs only as leads (no register set-up just before them), which is why the earlier disk survey thought they were
+    the editor's own tape code. Card files: `<program>.TAP` and `KITDATAn.TAP` (the header's 8.3 name). The editor's
+    loader reads the program's file, newest header first, and its own name test picks the number.
+  - **DISK drove the +3 disk controller itself**: on a Next (OverSpec under NextZXOS) it stops with "attempted to
+    access the +3 FDC hardware". `DISK_TO_TAPE` in nexclash/sdsave.py matches the TAPE menu routine with the DISK one
+    right after it, by their bytes (the same registers in, the same A = 0 / error code out), and makes the DISK
+    routine's first `CALL` a `JP` to the TAPE routine (C754 -> C739 save, C6AC -> C691 load in the snapshot): 6 bytes,
+    in the .nex only, and only when ROM 1 is paged. Scan kind `disk menu`. No module change; no other build changes.
+  - Not matched in the 48K snapshots or the 3D Compiler: they have no such menu pair (the Compiler asks D/T with its
+    own key test, and its disk output uses +3DOS from ROM 2). The five 48K snapshots in the database folder carry the
+    same file routines, but nothing in them calls the save or load: they do not save.
+- **Proof.** Model: `disk2tape_check` in `sdsave check` (the two routines' shapes made here, their calls pointed at
+  stubs): the DISK save writes the block, the DISK load puts it back, IM 1 and IM 2; negative control: without the
+  patch the DISK save writes nothing. OverSpec under real NextZXOS (`C:\1NEXT\sdsave_3dck\ovs`, `p1.py`; TAPE in
+  `ed.py` / `ef.py`): CREATE > CUBE (FREE 13489 -> 13477), FILE > SAVE > DISK > 5 wrote `KITDATA5.TAP` (373 bytes:
+  header `KITDATA5-K` CODE 348 bytes at 0x5E00, both checksums good); FILE > NEW > OK (cube gone, FREE 13489); FILE >
+  LOAD > DISK > 5: the cube is back, FREE 13477. The same with TAPE and file 3 (`KITDATA3.TAP`, same data bytes).
+- **Left:** the 3D Compiler loads a world through its own loader, which reads only its own program file, so a world
+  saved by the editor (`KITDATAn.TAP`) is not seen by it unless copied over the Compiler's `.TAP` name.
 
 `ownp3_check` in `python -m nexclash.sdsave check` covers it, with a negative control.
 
