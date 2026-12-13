@@ -106,7 +106,7 @@ p_found:
         ld a,(de)               ; tiles
         ld hl,V_TILES
         add a,(hl)
-        cp NTILEMAX + 1
+neg_cap: cp NTILEMAX + 1
         jp nc,p_orig
         ld (hl),a
         ld a,(V_N)
@@ -196,7 +196,7 @@ c_fig:  ld hl,(V_LP)
         ld l,a
         ld h,0
         push bc
-        ld bc,32
+neg_y:   ld bc,32
         add hl,bc
         pop bc
         cp 160
@@ -210,7 +210,7 @@ c_y1:   ld (V_YB),hl
         ld l,e
         add hl,hl
         add hl,hl
-        ld de,48
+neg_x:   ld de,48
         add hl,de
         ld a,b
         or a
@@ -225,6 +225,7 @@ c_y1:   ld (V_YB),hl
         ld de,-16
         add hl,de
         ld (V_XD),de
+neg_mir:
         ld a,8
         jr c_mx
 c_nm:   ld de,16
@@ -370,7 +371,7 @@ h_slot: ld a,(V_PAIR)
         jr nz,s_use
         ld hl,STAMP             ; a miss: the oldest slot not used by this or the last commit (age >= 2)
         ld b,64
-        ld c,1
+neg_age: ld c,1
         ld d,0xFF
         ld a,(V_SER)
         ld e,a
@@ -399,7 +400,7 @@ s_n:    inc l
         push hl
         ld l,a
         ld h,high SLOTOF
-        ld (hl),0xFF            ; no longer resident
+neg_inv: ld (hl),0xFF            ; no longer resident
         pop hl
 s_np:   ld a,(V_PAIR)
         ld (hl),a
@@ -506,7 +507,7 @@ sp_c:   ld a,d
         nextreg 0x4B,0
         nextreg 0x1C,2          ; reset the sprite clip index, then x1 x2 y1 y2
         nextreg 0x19,16
-        nextreg 0x19,239
+neg_clip: nextreg 0x19,239
         nextreg 0x19,0
         nextreg 0x19,159
         xor a

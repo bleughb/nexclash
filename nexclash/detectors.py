@@ -3824,3 +3824,18 @@ def is_kinetik(snap):
         return t.accepts(snap)
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False
+
+
+# la_espada_sagrada  (is_la_espada_sagrada)
+# ----------------------------------------------------------------------------
+
+def is_la_espada_sagrada(snap):
+    """48K, and every site of docs/sites/la_espada_sagrada.json holds the unpatched game's bytes."""
+    from . import sitetable
+    try:
+        t = sitetable.load('la_espada_sagrada')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False

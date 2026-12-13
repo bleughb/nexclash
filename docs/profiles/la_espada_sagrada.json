@@ -15,6 +15,13 @@
    "h_commit": "0x30AF",
    "h_plot": "0x3000",
    "h_text": "0x32D2",
+   "neg_age": "0x3238",
+   "neg_cap": "0x305C",
+   "neg_clip": "0xD033",
+   "neg_inv": "0x3266",
+   "neg_mir": "0x311D",
+   "neg_x": "0x3105",
+   "neg_y": "0x30F1",
    "setup": "0xD000"
   },
   "assembled_with": "sjasmplus 1.24.0"
