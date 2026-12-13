@@ -659,6 +659,8 @@ Kinds known (2026-12-12, updated 2026-12-13):
     have the two kinds below). Of the database's ACE .z80
     files, three call something else (cracked) and are left alone, two have no Lenslok, and one holds it but is
     taken after it (its builds look the same with and without the option).
+  - The [Lenslok] .tzx (the second tape layout) has the same shape once loaded (2026-12-13): from its "Press space"
+    screen the plain build goes to the Lenslok and "ENTER CODE:", the option build to PLAYER OPTIONS.
 - **Lenslok, Digital Integration** (`lenslok_di`: Tomahawk). Here the Lenslok writes the game's start address into
   its caller's jump while it runs, so the option turns the CALL into a jump to that address (read from the Lenslok's
   own code) and the game starts with no Lenslok; for a snapshot taken inside it, the code entry returns "right".
@@ -690,7 +692,15 @@ Kinds known (2026-12-12, updated 2026-12-13):
     build keeps asking (also after a wrong word), the option build reaches the credits screen and the mission menu
     with no key pressed.
   - The code is in the screen memory once loaded from the tape (coded on tape), so the find works on snapshots.
-    The other F-16 tapes on the database are cracked.
+    The Action Sixteen and System 4 re-release tapes hold the same code and are checked the same way; the other
+    F-16 tapes on the database are cracked.
+- **Word from the novella** (`novella_word`: Starglider, +3 disk). "Please enter the word at PAGE n PARAGRAPH n
+  WORD n", three goes. The option turns the typed-word loop's key CALL (and the ENTER test after it) into a jump to
+  the right-answer path, which sets the game's interrupt jump and returns.
+  - Checked in OverSpec (2026-12-13) on a snapshot of the +3 disk at the question: the plain build asks again
+    after a wrong word, the option build reaches the Starglider menu and title. Both builds show a garbled screen
+    for the first seconds (the snapshot's display before the game redraws it).
+  - Only the +3 disk asks; the tapes on the database have no question.
 
 `python -m nexclash.sdsave check` tests each kind on a made-up routine of its shape. It also tests that a broken
 routine, another kind's routine and plain filler find nothing.

@@ -68,6 +68,11 @@ iff_code - the IFF code from the manual (F-16 Combat Pilot): "PAGE n, PARAGRAPH 
   screen once loaded from the tape. The skip turns the loop's first CALL key into a JR past the second, and the
   instructions there into POP BC / POP IX / JP right-code path, so the question goes on with no word typed (also
   for a snapshot taken in the key routine).
+
+novella_word - a word from the novella (Starglider, +3 disk): "PAGE n PARAGRAPH n WORD n", a typed-word loop (CALL
+  key / CP 0D / CP 5F delete / up to 20 letters), a compare against the coded word, and a right path that writes the
+  game's interrupt JP and returns (three goes, then a dead loop). The skip turns the loop's CALL key, and the
+  CP 0D / JR Z after it, into a JP to that right path.
 """
 import re
 
@@ -176,7 +181,19 @@ IF_CMP = re.compile(rb'\xDD\x7E\x02\xBD\x20\x1D\xDD\x7E\x03\xBC\x20\x17\xDD\x7E\
 IF_OK = 0x18                    # the right-code path's POP BC, from the compare's start
 IF_REACH = 0x100
 
-MENU = 'Skip manual check'    # the option's name (at most 25 characters)
+# Word from the novella (Starglider +3): the typed-word loop CALL key / CP 0D / JR Z,check / CP 5F / JR Z,delete /
+# CP 20 / JR C,loop / LD B,A / LD A,(len) / CP 14 / JR Z,loop; NV_CMP bytes on, the compare LD DE,typed /
+# LD A,(HL) / INC HL / LD B,A / LD A,(DE) / CP (HL) / JR NZ,wrong / INC HL / INC DE / DJNZ / LD A,(DE) / CP 20 /
+# JR Z,right / CP A4 / JR Z,right / JR wrong; right (NV_OK bytes on) LD HL,jp / LD DE,vector / LD BC,3 / LDIR / EI /
+# RET, the LD HL its own JP right after the RET
+NV_LOOP = re.compile(rb'\xCD..\xFE\x0D\x28\x2C\xFE\x5F\x28\x1A\xFE\x20\x38\xF1\x47\x3A..\xFE\x14\x28\xE9', re.S)
+NV_CMP = 0x69
+NV_CMPS = re.compile(rb'\x11..\x7E\x23\x47\x1A\xBE\x20\x21\x23\x13\x10\xF8\x1A\xFE\x20\x28\x06\xFE\xA4\x28\x02\x18\x12',
+                     re.S)
+NV_OK = 0x82
+NV_RIGHT = re.compile(rb'\x21(..)\x11..\x01\x03\x00\xED\xB0\xFB\xC9\xC3', re.S)
+
+MENU = 'Skip manual check'   # the option's name (at most 25 characters)
 WHAT = ('no question from the printed material: the check the game asks before going on (Level 9: the troll at '
         'RESTORE; Jet Set Willy: the colour-code card; Digital Integration: the security code) always passes')
 
@@ -381,9 +398,35 @@ def iff_code(banks):
     return out
 
 
+def novella_word(banks):
+    """Sites of the novella-word question, two for each: the typed-word loop's CALL key -> JP right path, and the
+    CP 0D / JR Z after it -> JP right path / NOP (for a snapshot taken in the key routine, which comes back there).
+    The right path writes the game's interrupt JP and returns, with the loop's stack as it is at the CALL.
+    [(bank, offset, original, new)]"""
+    out = []
+    for bank in sorted(banks):
+        b = banks[bank]
+        for m in NV_LOOP.finditer(b):
+            l = m.start()
+            if not NV_CMPS.match(b, l + NV_CMP):
+                continue
+            r = NV_RIGHT.match(b, l + NV_OK)
+            if not r:
+                continue
+            base = int.from_bytes(r.group(1), 'little') - (l + NV_OK + 13)    # its own JP, after the RET
+            if base & 0x3FFF:
+                continue
+            ok = (base + l + NV_OK) & 0xFFFF
+            jp = bytes([0xC3, ok & 0xFF, ok >> 8])
+            out.append((bank, l, bytes(b[l:l + 3]), jp))
+            out.append((bank, l + 3, bytes(b[l + 3:l + 7]), jp + b'\x00'))
+    return out
+
+
 KINDS = (('level9_troll', level9_troll), ('jsw_grid', jsw_grid), ('di_security', di_security),
          ('di_softlock', di_softlock), ('padlock_ppw', padlock_ppw), ('lenslok_input', lenslok_input),
-         ('lenslok_di', lenslok_di), ('lenslok_fb', lenslok_fb), ('iff_code', iff_code))
+         ('lenslok_di', lenslok_di), ('lenslok_fb', lenslok_fb), ('iff_code', iff_code),
+         ('novella_word', novella_word))
 
 
 def find(snap):
@@ -450,6 +493,9 @@ def samples():
           0x632: _h('76 ED4B8BC7 0B ED438BC7 78 B1 2822 CD88C6 28ED CBAE 3A085C F5 D7 F1 2A86C7 77 23 2286C7 3A79C7'
                     '3C 3279C7 FE02 2804 18D0 37 C9 2199C7 11A1C7 0602 1A 13 BE 2805 C620 BE 2005 23 10F3 A7 C9 37 C9'),
           0x107C: _h('CD13C2')}
+    nv = {0x3918: _h('CDF49E FE0D 282C FE5F 281A FE20 38F1 47 3AAAF9 FE14 28E9'),
+          0x3981: _h('1104EE 7E 23 47 1A BE 2021 23 13 10F8 1A FE20 2806 FEA4 2802 1812'),
+          0x399A: _h('21A7F9 118181 010300 EDB0 FB C9 C3')}
     iff = {0x10EC: _h('DD216050 0607 C5 CDB77C A7 20FA CDB77C A7 28FA FE0D CA4451 FE08 20'),
            0x1144: _h('C1'),
            0x1162: _h('DDE1 2A6050 ED4B6250 ED5B6450 AF'),
@@ -470,7 +516,9 @@ def samples():
             'lenslok_fb': ({0: _bank(fb)}, [(0, 0x107C, _h('CD13C2'), _h('000000')),
                                             (0, 0x640, _h('CD88C6'), _h('AFC900'))]),
             'iff_code': ({5: _bank(iff)}, [(5, 0x10F3, _h('CDB77C'), _h('180700')),
-                                           (5, 0x10FC, _h('A728FAFE0DCA'), _h('C1DDE1C3B951'))])}
+                                           (5, 0x10FC, _h('A728FAFE0DCA'), _h('C1DDE1C3B951'))]),
+            'novella_word': ({0: _bank(nv)}, [(0, 0x3918, _h('CDF49E'), _h('C39AF9')),
+                                              (0, 0x391B, _h('FE0D282C'), _h('C39AF900'))])}
 
 
 def selfcheck():
