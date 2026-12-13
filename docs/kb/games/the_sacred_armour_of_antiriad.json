@@ -28,7 +28,7 @@
   "tail": "WARNING: no proven-safe tail location; converter default used",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "held: gameplay reads back the attribute cells its figure painter writes; attribute shadow awaits an owner decision (no engine built)",
+ "outcome": "held: attribute shadow designed (round 2, buildable, difficulty 4, about 23 hook sites, page-swapped shadow); no engine built, awaits an owner decision",
  "routines": [
   {
    "routine": 48666,
