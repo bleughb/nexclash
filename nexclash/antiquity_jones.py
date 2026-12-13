@@ -16,6 +16,9 @@ import os
 from . import hwaddr, sitetable
 from .detectors import is_antiquity_jones      # noqa: F401  (the registry's detector)
 
+from . import hooklib
+CMP = hooklib.CMP                                      # all but T, MEMPTR (and R): hooks do not preserve R
+
 T = sitetable.load('antiquity_jones')
 S = T.site
 CALLS = {   # site -> (hook symbol, what the CALL calls, kind)
@@ -115,10 +118,10 @@ class Patch:
         self.sites = sites
         ram = bytearray(snap.banks[5] + snap.banks[2])          # 0x4000-0xBFFF
         for a, old, new in sites:
-            ram[a - 0x4000:a - 0x4000 + 3] = new
-        ram[SCRATCH - 0x4000:end - 0x4000] = self.hooks
-        ram[V_PAR - 0x4000:V_PAR - 0x4000 + STATE] = bytes(NREC) + bytes(range(NREC))
-        snap.banks[5], snap.banks[2] = bytes(ram[:0x4000]), bytes(ram[0x4000:])
+            ram[a - hwaddr.SCREEN:a - hwaddr.SCREEN + 3] = new
+        ram[SCRATCH - hwaddr.SCREEN:end - hwaddr.SCREEN] = self.hooks
+        ram[V_PAR - hwaddr.SCREEN:V_PAR - hwaddr.SCREEN + STATE] = bytes(NREC) + bytes(range(NREC))
+        snap.banks[5], snap.banks[2] = bytes(ram[:0x4000]), bytes(ram[0x4000:])   # not-address: bank size
         self.hook_page_data = patterns(snap)
         if len(self.hook_page_data) > 0x2000:
             raise ValueError('patterns do not fit the stub bank page')
@@ -167,7 +170,7 @@ def boot_check(nex, z80, patch=None, tail=None):
     top = s.port7ffd & 7
     ram = s.banks[5] + s.banks[2] + s.banks[top]
     t0, t1 = tail if tail else (TAIL_ADDR, TAIL_ADDR + 0x100)
-    diffs = [a for a in range(0x4000, 0x10000) if mem[a] != ram[a - 0x4000] and not t0 <= a < t1]
+    diffs = [a for a in range(hwaddr.SCREEN, 0x10000) if mem[a] != ram[a - hwaddr.SCREEN] and not t0 <= a < t1]
     if diffs:
         bad.append(('RAM differs', len(diffs), diffs[:6]))
     if st['p7ffd'] != s.port7ffd or st['p1ffd'] != (4 if s.port7ffd & 0x10 else 0):    # ROM 1 = the Next's ROM 3 (1FFD bit 2)
@@ -397,7 +400,7 @@ def ink(Sim, get, R, entry, ret):
     z[sz.registers[12]] = ret & 255
     z[sz.registers[12] + 1] = ret >> 8
     sz.registers[24] = entry
-    ok = _run(sz, ret, 20000)
+    ok = _run(sz, ret, 20000)   # not-address: step budget
     return ink_of(z.ov) if ok else None
 
 
@@ -406,17 +409,17 @@ def setup_machine(patch, get, R, Sim):
     ns = NextState()
     img = {}
     for k, v in enumerate(patch.stub_extra):
-        img[0xD000 + k] = v
+        img[0xD000 + k] = v   # not-address: stub page address in the setup image
     for k, v in enumerate(patch.hook_page_data):
-        img[0xE000 + k] = v
+        img[0xE000 + k] = v   # not-address: stub page address in the setup image
     m = _O(lambda a: img.get(a, 0))
     m.ov = dict(img)                                    # the stub bank is above the game's write line
     regs = list(R)
     sim = _machine(Sim, m, regs, ns, 'u')
     r = sim.registers
-    r[12], r[24] = 0xFF00, patch.setup_call
-    m.ov[0xFEFE], m.ov[0xFEFF] = 0, 0
-    r[12] = 0xFEFE
+    r[12], r[24] = 0xFF00, patch.setup_call   # not-address: register value
+    m.ov[0xFEFE], m.ov[0xFEFF] = 0, 0   # not-address: IM 2 vector bytes
+    r[12] = 0xFEFE   # not-address: register value
     if not _run(sim, 0, 200000):
         raise ValueError('the setup routine did not return')
     return ns
@@ -570,12 +573,34 @@ class _Stop(Exception):
     pass
 
 
+
+class View:
+    """The rzxplay simulator's paged memory, with slices."""
+
+    def __init__(self, m):
+        self.m = m
+        self.slots = m.memory
+
+    def __getitem__(self, a):
+        if isinstance(a, slice):
+            out = bytearray()
+            p, stop = a.start, a.stop
+            while p < stop:
+                n = min(stop, (p | 0x3FFF) + 1)
+                out += bytes(self.slots[p >> 14][p & 0x3FFF:(p & 0x3FFF) + n - p])
+                p = n
+            return bytes(out)
+        return self.slots[a >> 14][a & 0x3FFF]
+
+    def __setitem__(self, a, v):
+        self.m[a] = v
+
+
 def verify(patch, rzx_path, stop=None, collect=0, progress=None, first_fail=False):
     """Replay the recording on the ORIGINAL game; at each hook site run the original and the patched code from the same state to the
     common resume point (registers, memory, sprites against the game's own plot routine run on a screen that reads 0). Every
     frame.wait the sprites are checked against the figure table. -> (Counter, examples[, states])."""
     from . import rzx as RZ
-    from .renegade128 import View
     c = collections.Counter()
     ex = collections.defaultdict(list)
     Sim = _rw()

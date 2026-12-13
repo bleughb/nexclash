@@ -1,6 +1,6 @@
 # antiquity_jones (128K, Antiquity Jones: platform game by Paul Jenkinson, 2012, 16x16 one-bit XOR figures over tile rooms)
 
-Techniques: `patch.xor-overlay-keep-ula`, `patch.tail-restore`
+Techniques: `patch.xor-overlay-keep-ula`
 
 ## Next session
 Stage: engine built (nexclash/antiquity_jones.py, asm/antiquity_jones_hooks.asm, profile, record, detector, registry row); the full verify runs once and is stamped, PR #536 draft. Next: owner play of antiquity_jones_sprites.nex (JNext or hardware); a recording past the first game (later rooms, pause); on hardware the 128K ROM 1 is the Next's ROM 3 (the 128K ROM 1's IM 1 keypad poll and AY writes are absent; the game never reads the keypad).
@@ -28,7 +28,7 @@ So the usual alt-ROM hook area 0x386E-0x3CFE is live 128K ROM 1 code here: no al
 - On the Next, ROM 1 is NextZXOS's ROM 3, not the 128K ROM 1: the IM 1 keypad poll and its AY writes are absent. The game does not read the keypad, so this is a hardware difference to list, not a blocker.
 
 ## Suitability and coverage
-Moving figures: yes. Scope: the one recording (29,673 frames: title, 68 room draws, game over, title). Not covered: later levels or rooms the player did not enter, pause (none seen), the spawn routine 0x8F5F (call site 0x8F96 never reached), X >= 240 (the plotter's third column would wrap into the next pixel row; the recording's largest X is 232), a second game after game over.
+Moving figures: yes. Scope: the one recording (29,673 frames: title, 68 room draws, game over, title). Not covered: later levels or rooms the player did not enter, pause (not reachable in the machine code), the spawn routine (unit-tested only) 0x8F5F (call site 0x8F96 never reached), X >= 240 (the plotter's third column would wrap into the next pixel row; the recording's largest X is 232), a second game after game over.
 
 ## Observations (basis; scope: this recording)
 - observed: row plotter 0x9592 (LD A,(DE) / AND C / XOR (HL) / LD (HL),A; two data bytes a row, masks C and B only cut the shift edge): a pure XOR straight onto the ULA, 16 rows a figure, no attribute write, no buffer, no scrolling. Three entries: 0x9563 (old fields), 0x9572 (new fields), 0x957A (old and new, rows interleaved by EXX). Callers: the record pass 0x94A9 (sites 0x94EC erase, 0x9506 draw, 0x94F9 pair) and the spawn routine 0x8F5F (0x8F96, unreached).
@@ -50,6 +50,8 @@ Hooks wrap the plot CALL sites (pair 0x94F9, draw 0x9506, erase 0x94EC, spawn 0x
 CHANGE (found by the verify, 84 of 6,031 pair plots in the first 3,000 frames): the game depth-sorts the 12 records by swapping whole 15-byte records (routine 0x9453 from the bubble sort 0x9419), so a figure moves between records with its current fields and a sprite slot tied to the record index covers the wrong place. The sort swap is hooked (JP at 0x9453, displaced PUSH IX / POP HL): it swaps the two map entries, so the pair follows the figure. 0 failures after.
 Hide-all hooks: the room draw call 0x8C6F (then JP 0x912C), the start clear call 0x8C48 (then JP 0xF105) and the one exit of the machine code to the BASIC program (0x8CF5, game over). Start of the NEX: PC 0xFFF4 (the snapshot's PC 0xFFFF is a JR onto it). Patterns ride in the loader stub bank's upper page and the stub's setup (0xD000) uploads them with the palette (entry 1 of each 16-block) and enables sprites.
 
+Hook time (measured in the verify): about 1,100 T an event, worst 2,092 T, 2 to 3 percent of a 70,908 T frame; the game idles 62 percent of every frame in its frame wait, so the pace is unchanged.
+
 ## Clash (a), game over (b), menus (c), colours (d)
 (a) The game's figure drawing writes pixels only, never an attribute (verified at every plot: 0 attribute writes), so scenery cells keep their own colours: the clash is the figure's ink taking the cell's ink colour. The ULA stays byte for byte the game's; at every plot every pixel the game's own plotter changes (old and new figure, XOR holes where a figure crosses scenery ink included) is under an opaque sprite pixel, and the sprite pixels in the figure's colour equal the pixels the plotter itself sets on a screen that reads 0. Clash removed, not "clash not removed". What is NOT removed: the game's own XOR artefacts are covered, not erased (a figure overlapping scenery ink shows the sprite's colour, as the card intends); X >= 240 would wrap the plotter's third column into the next pixel row, the sprite does not (not reached, max X 232).
 (b) The game-over screen clear is not game code: at frame 29,496 the machine code RETURNS to the BASIC program (its one exit 0x8CF1: LD HL,0x2758 / EXX / LD BC,36769 / RET) and BASIC's CLS runs through the 0x5B00 ROM trampoline. The hide-all hook sits on that exit, so sprites are hidden before BASIC runs.
@@ -62,7 +64,7 @@ Scenery is blue and cyan on dark blue, so no blue or cyan. Type 0 (images 0-5, t
 ## Lessons
 - [local: 128K ROM 1 owns the usual hook area] A 128K game that keeps ROM 1 selected runs the 128K ROM 1's 0x386E-0x3CFE code from its IM 1 handler, so the alt-ROM hook area is not free there; hooks in a proven-untouched RAM hole avoid it.
 - [local: snapshot at an interrupt entry] PC 0xFFFF with a relative jump that reads ROM byte 0 lands on 0xFFF4: start there.
-- [local: records are swapped by a depth sort] Sprite slots keyed by a record index break when the game swaps whole records: hook the swap and keep a record-to-pair map; the differential check that every pixel a plot changes is under a sprite found it in the first 3,000 frames.
+- [local: figures are swapped by a depth sort] Sprite slots keyed by a figure's table index break when the game swaps whole entries: hook the swap and keep an entry-to-pair map; the differential check that every pixel a plot changes is under a sprite found it in the first 3,000 frames.
 - [local: game over is a return to BASIC] The screen clear at game over is BASIC's CLS through the ROM trampoline; the hide goes on the machine code's one exit.
 - [local: a 128K recording starts in BASIC] The rom_paths check cannot model the 128K ROM 0 of the BASIC loader: the engine names UNPACKED_PC (the game's first IM 2 entry) so the observation starts there; a plain build's tail goes in the proven-empty RAM hole, not the ROM trampoline's buffer.
 - [local: wrap call sites] One plot routine erases from the pass and draws from the spawn: hook the call sites, not the routine, so each hook knows which it is.
@@ -76,7 +78,6 @@ Scenery is blue and cyan on dark blue, so no blue or cyan. Type 0 (images 0-5, t
 
 ## Technique use
 - patch.xor-overlay-keep-ula: helped: fixed the sprite-over-unchanged-ULA design; the every-changed-pixel-under-a-sprite check found the record-swap flaw
-- patch.tail-restore: helped: the tail goes in the RAM hole at 0x7C00 for both builds (the printer buffer is the ROM trampoline's)
 
 ## Lesson use
 - lesson.recorder-128k-not-in-toolkit: used: the verifier and boot check are per engine
@@ -86,3 +87,4 @@ Scenery is blue and cyan on dark blue, so no blue or cyan. Type 0 (images 0-5, t
 - 2026-12-08 stage 0 (intake from existing survey): about 0.1 h, about 14 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.1 h, about 8 tool calls.
 - 2026-12-13 stage 2 (analysis: 128K answer, design, sites table): usage not found (no Claude Code transcript for this folder: --usage TEXT).
+- 2026-12-13 stage 3 (engine, hooks, verify, full replay stamped): usage none recorded.

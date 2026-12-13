@@ -35,21 +35,21 @@
    "name": "local.plot.call_erase",
    "addr": "0x94EC",
    "bytes": "cd6395c3b894",
-   "mask": "ff0000ff0000",
+   "mask": "ffffffffffff",
    "note": "in the pass: CALL erase_entry / JP next record: the old figure is XORed out, nothing is drawn (record killed or new Y >= 177). Patched: CALL to the erase hook (hide this record's sprite after the plot)"
   },
   {
    "name": "local.plot.call_draw",
    "addr": "0x9506",
    "bytes": "cd7295c3b894",
-   "mask": "ff0000ff0000",
+   "mask": "ffffffffffff",
    "note": "in the pass: CALL draw_entry / JP next record: old Y >= 177, new figure drawn only (spawn, or first plot after a room change). Patched: CALL to the draw hook (show the new sprite)"
   },
   {
    "name": "local.plot.call_pair",
    "addr": "0x94F9",
    "bytes": "cd7a95c3b894",
-   "mask": "ff0000ff0000",
+   "mask": "ffffffffffff",
    "note": "in the pass: CALL pair_entry / JP next record: old figure erased and new drawn in one loop. Patched: CALL to the pair hook (show the new sprite in the spare slot, run the plot, then hide the old one)"
   },
   {
@@ -127,7 +127,7 @@
    "name": "local.start.clear_call",
    "addr": "0x8C48",
    "bytes": "cd05f1cdf98c",
-   "mask": "ff0000ff0000",
+   "mask": "ffffffffffff",
    "note": "game start: CALL screen.clear (0xF105) / CALL 0x8CF9. Patched: CALL to the hide-all hook which then jumps to screen.clear (the start screen is a clear)"
   },
   {

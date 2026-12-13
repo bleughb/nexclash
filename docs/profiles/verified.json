@@ -293,6 +293,30 @@
     }
    ]
   },
+  "1876f55c485e38990c6091d3c1a4a347": {
+   "game": "Antiquity Jones",
+   "doc": "antiquity_jones.md",
+   "nex": {
+    "plain": "c7a73415eb20460a8631814f65a9968a",
+    "sprites": "0847d2f46416f2b84f31322c1bf84b5a"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "antiquity_jones",
+     "game": "Antiquity Jones",
+     "doc": "antiquity_jones.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "c7a73415eb20460a8631814f65a9968a",
+      "sprites": "0847d2f46416f2b84f31322c1bf84b5a"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "f58236395e737aaa0fac1f8476711ad8": {
    "game": "The Arc of Yesod",
    "doc": "arc_of_yesod.md",
