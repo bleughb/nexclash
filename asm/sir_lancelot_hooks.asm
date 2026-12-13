@@ -206,9 +206,17 @@ hide:   nextreg 0x34,a
 PIXTAB: db 0x00,0x00, 0x00,0x01, 0x00,0x10, 0x00,0x11, 0x01,0x00, 0x01,0x01, 0x01,0x10, 0x01,0x11
         db 0x10,0x00, 0x10,0x01, 0x10,0x10, 0x10,0x11, 0x11,0x00, 0x11,0x01, 0x11,0x10, 0x11,0x11
 ; ---- attribute shadow (round 2): the colour map the game's logic reads lives at 0xD800-0xDAFF (visible map | 0x8000).
-; The routine at 0x60B1 builds every cell address the readers and the figure painter use (OR 0x58 -> 0xD8 at
-; local.attr.base+1), so they see only the shadow. The scenery writers below store to the shadow and to the visible
+; The routine at 0x60B1 builds every cell address the readers and the figure painter use; its last two instructions
+; (OR 0x58 / LD D,A) are replaced by e_base, which keeps A and the flags as the game left them and sets bit 7 of D,
+; so the readers and the painter see only the shadow. The scenery writers below store to the shadow and to the visible
 ; map. DE/HL hold the shadow (DE) or visible (HL) address as the game's code leaves them; SET/RES 7 flip between.
+; ---- local.attr.base: OR 0x58 / LD D,A displaced; RET: the cell address now points into the shadow --------------------
+e_base: or 0x58
+        ld d,a
+neg_b:
+        set 7,d
+        ret
+
 ; ---- local.attr.wipe: LD (HL),A / ADD HL,DE / DJNZ, rows of cells set to 0 ----------------------------------------
 e_wipe:
 wipe_l:     ld (hl),a
@@ -236,15 +244,15 @@ feat_l:     ld (hl),a
         jp SITE_LOCAL_ATTR_FEATURE + 6
 
 ; ---- local.attr.clear: LD BC,02FF / LD (HL),7 / LDIR / RET, the map filled with white ------------------------------
-e_clr:  ld bc,0x02FF
+e_clr:  ld bc,SITE_LOCAL_ATTR_COUNT-1
         ld (hl),7
         ldir
 neg_c:
         push de
         push hl
-        ld hl,0xD800
-        ld de,0xD801
-        ld bc,0x02FF
+        ld hl,SITE_LOCAL_ATTR_SHADOW
+        ld de,SITE_LOCAL_ATTR_SHADOW+1
+        ld bc,SITE_LOCAL_ATTR_COUNT-1
         ld (hl),7
         ldir
         pop hl
@@ -332,9 +340,9 @@ setup:  ld bc,HW_PORT_SPRITE_SLOT            ; the NSPR pattern slots zero
         jr nz,.h
         nextreg 0x15,0x01
 neg_s:
-        ld hl,0x5800            ; the shadow starts as a copy of the visible map
-        ld de,0xD800
-        ld bc,0x0300
+        ld hl,HW_ATTR           ; the shadow starts as a copy of the visible map
+        ld de,SITE_LOCAL_ATTR_SHADOW
+        ld bc,SITE_LOCAL_ATTR_COUNT
         ldir
         ret
 colours:

@@ -9,10 +9,18 @@ local.lives.call, the loop counter on the stack). It paints the figure's attribu
 (local.mover.commit) shows the figure on a sprite over its pixels, in the colour the painter just used; the room
 clear (screen.clear) hides every sprite. Every pixel and attribute write stays the game's: it reads figure pixels
 (collisions) and painted cells (ladders, walls, figure against figure), so the painter is NOT skipped and no clash
-is removed - the sprites sit exactly over the figures the game draws.
+is removed by the figure sprites alone.
+
+Round 2 (attribute shadow, patch.attribute-shadow): the colour map the game's logic reads and its figure painter writes
+moves to a hidden copy (the shadow, the visible map with bit 15 set). The one routine that builds every cell address
+(local.attr.base) points the readers and the painter into the shadow; the scenery colour writers store to both maps;
+so the visible map receives scenery colours only and the figure colours the painter writes never reach the screen.
+Pixels are unchanged. The verify keeps the shadow model of the original's map (what every read sees) and the visible
+map model (scenery only), and runs sampled propagation episodes of the real patched code beside the original.
 """
 import collections
 import os
+import random
 
 from . import enginekit, hooklib, hwaddr, runchecks, sitetable, tailplace
 from .detectors import is_sir_lancelot      # noqa: F401  (the registry's detector)
@@ -25,6 +33,12 @@ MOVER, COMMIT, CLEAR = S('local.mover.entry'), S('local.mover.commit'), S('scree
 PLOT, PLOT_ROW = S('plotter.entry'), S('local.plotter.row')
 PLAYER, LIVES, GUARDS = S('local.rec.player'), S('local.rec.lives'), S('local.rec.guards')
 COLOUR_AT, LIVES_AT = S('local.var.colour'), S('local.var.lives')
+SHADOW, NCELL, BUILDER = S('local.attr.shadow'), S('local.attr.count'), S('local.attr.builder')
+ATTR0 = hwaddr.ATTR                     # the visible colour map; the shadow is the same map one bit up
+PAINT_RD, PAINT_WR = S('local.attr.painter'), S('local.attr.paintwr')       # the painter's first read and its store
+READERS = tuple(S('local.attr.reader%d' % i) for i in range(1, 12))        # the logic reads; with PAINT_RD: through the builder
+TITLE = tuple(S('local.attr.title%d' % i) for i in (1, 2, 3))              # the title effect's own-pointer accesses
+RD, RH, RAD, RAH, RSP, RPC, RT = 4, 6, 20, 22, 12, 24, 25                  # not-address: register indexes of the simulator
 GUARD_STRIDE, GUARD_N, LIVES_ID, LIVES_MAX = 7, 4, 5, 10
 NSPR = LIVES_ID + LIVES_MAX     # sprites 0 Lancelot, 1-4 guards, 5-14 the lives row
 NEW_PHASE, OLD_PHASE = PLOT + 2, PLOT + 6       # the CALLs of the row plotter: the main registers (the new image), then the alternates (the old)
@@ -32,7 +46,33 @@ SITES = {   # addr: (original, opcode, hook symbol, resume, kind, length)
     COMMIT: ('fdcb0ac6', 0xC3, 'e_mv', COMMIT + 4, 'figure', 4),
     CLEAR: ('210040', 0xC3, 'e_cl', CLEAR + 3, 'clear', 3),
 }
-INTERIORS = tuple(a + k for a, s in SITES.items() for k in range(1, s[5]))
+
+
+def _a(name):
+    return S('local.attr.' + name)
+
+
+ATTR = {    # addr: (original, hook symbol, resume ('ret' = the return address on the stack, 'ret2' = under one pushed word),
+            #        kind, length, DE holds a shadow cell on entry, DE still does on exit)
+    _a('base'): ('f65857', 'e_base', 'ret', 'cell address', 3, False, True),
+    _a('wipe'): ('771910fc', 'e_wipe', _a('wipe') + 4, 'wipe', 4, False, False),
+    _a('feature'): ('772c771910fa', 'e_feat', _a('feature') + 6, 'feature', 6, False, False),
+    _a('clear'): ('01ff023607edb0c9', 'e_clr', 'ret', 'map clear', 8, False, False),
+    _a('marker'): ('121c12c9', 'e_mark', 'ret', 'marker', 4, True, True),
+    _a('cycle'): ('12fdcb0a4e', 'e_cyc', _a('cycle') + 5, 'colour cycle', 5, True, True),
+    _a('tile'): ('12d1c9', 'e_tile', 'ret2', 'tile', 3, True, False),
+    _a('blast'): ('121312', 'e_blast', _a('blast') + 3, 'blast', 3, True, True),
+}
+HK = {a: dict(orig=bytes.fromhex(o), sym=sy, resume=r, kind=k, n=n, din=False, dout=False)
+      for a, (o, _op, sy, r, k, n) in SITES.items()}
+HK.update({a: dict(orig=bytes.fromhex(o), sym=sy, resume=r, kind=k, n=n, din=di, dout=do)
+           for a, (o, sy, r, k, n, di, do) in ATTR.items()})
+INTERIORS = tuple(a + k for a, h in HK.items() for k in range(1, h['n']))
+PIX_CLEAR = _a('clear') - 2             # the pixel clear's LDIR: its last byte lands on cell 0 of the visible map (7 follows at once)
+# the store instructions of the scenery writers the original runs (their PCs): the hooks above do their work
+WRITERS = {_a('wipe'), _a('feature'), _a('feature') + 2, _a('clear') + 3, _a('clear') + 5, _a('marker'), _a('marker') + 2,
+           _a('cycle'), _a('tile'), _a('blast'), _a('blast') + 2}
+CLEAR_LDIR = _a('clear') + 5            # the map fill reads the cell it just wrote
 CMP = list(range(0, 13)) + [14] + list(range(16, 25)) + [26, 27]   # all registers but R, T, MEMPTR
 DEAD = 24                       # not-address: stack bytes below SP a hook may leave different (its own calls and pushes)
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -69,8 +109,8 @@ class Patch:
         page = bytearray(rom[0x2000:hwaddr.BANK_SIZE])
         page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
         self.page = bytes(page)
-        self.sites = [(a, bytes.fromhex(s[0]), (bytes([s[1]]) + self.syms[s[2]].to_bytes(2, 'little')).ljust(len(s[0]) // 2, b'\0'))
-                      for a, s in SITES.items()]
+        self.sites = [(a, h['orig'], (b'\xC3' + self.syms[h['sym']].to_bytes(2, 'little')).ljust(h['n'], b'\0'))
+                      for a, h in HK.items()]
         self.extra_banks = {}
 
     def apply(self, snap):
@@ -180,11 +220,13 @@ def figure_key(get, ix, sp):
 # ---------------------------------------------------------------------------------------------
 
 class _Ov:
-    """64K view of the live memory; writes stay in ov."""
+    """64K view of the live memory; writes stay in ov. log: also the (cell, value, writer PC) of every colour map write."""
 
-    def __init__(self, get):
+    def __init__(self, get, log=False):
         self.get = get
         self.ov = {}
+        self.sim = None
+        self.wlog = [] if log else None
 
     def __getitem__(self, a):
         v = self.ov.get(a)
@@ -193,17 +235,20 @@ class _Ov:
     def __setitem__(self, a, v):
         if a >= hwaddr.BANK_SIZE:
             self.ov[a] = v
+            if self.wlog is not None and ATTR0 <= a < ATTR0 + NCELL:
+                self.wlog.append((a - ATTR0, v, self.sim.registers[RPC]))
 
     def __len__(self):
         return 65536
 
 
 class _OvP(_Ov):
-    """The patched machine: alt ROM below 0x4000, site bytes patched."""
+    """The patched machine: alt ROM below 0x4000, site bytes patched, the shadow map from sm (the model's bytes)."""
 
-    def __init__(self, get, alt, psite):
+    def __init__(self, get, alt, psite, sm=None):
         _Ov.__init__(self, get)
         self.alt, self.psite, self.romw = alt, psite, 0
+        self.sm = sm if sm is not None else bytearray(NCELL)
 
     def __getitem__(self, a):
         if a < hwaddr.BANK_SIZE:
@@ -211,6 +256,9 @@ class _OvP(_Ov):
         v = self.psite.get(a)
         if v is not None:
             return v
+        if SHADOW <= a < SHADOW + NCELL:
+            v = self.ov.get(a)
+            return self.sm[a - SHADOW] if v is None else v
         return _Ov.__getitem__(self, a)
 
     def __setitem__(self, a, v):
@@ -259,12 +307,25 @@ def _rw():
     return _rw_simulator()
 
 
-def event(patch, pc, get, R, ns, alt, psite):
-    """-> (failures, hook T, stack depth the hook used below SP)."""
+def _stop(hk, get, R):
+    """The address both machines run to: a fixed resume point, or the return address on the stack."""
+    r = hk['resume']
+    if r in ('ret', 'ret2'):
+        sp = R[RSP] + (2 if r == 'ret2' else 0)
+        return get(sp) | get(sp + 1) << 8
+    return r
+
+
+def event(patch, pc, get, R, ns, alt, psite, sm=None):
+    """-> (failures, hook T, stack depth the hook used below SP, (visible map writes, shadow writes) as {cell: value}).
+    Both machines run from the same state to the same resume point. A colour map hook runs the patched machine with the
+    shadow in the pointer it was entered with (bit 7 of D); its writes must be the original's, to the visible map and
+    (shifted up) to the shadow."""
     from .simpool import machine
     from .z80n import install
     Sim = _rw()
-    stop = SITES[pc][3]
+    hk = HK[pc]
+    stop = _stop(hk, get, R)
     fl = []
     ports = []
     o = _Ov(get)
@@ -272,8 +333,11 @@ def event(patch, pc, get, R, ns, alt, psite):
     so.set_tracer(_Ports(ports=ports))
     if not _run(so, stop):
         fl.append('original did not reach the resume point')
-    p = _OvP(get, alt, psite)
-    sp = machine(Sim, p, list(R), 'p')
+    p = _OvP(get, alt, psite, sm)
+    Rp = list(R)
+    if hk['din']:
+        Rp[RD] |= 0x80
+    sp = machine(Sim, p, Rp, 'p')
     install(sp, ns.nextreg)
     sp.set_tracer(_Ports(ns=ns))
     n0 = len(ns.ports)
@@ -282,13 +346,17 @@ def event(patch, pc, get, R, ns, alt, psite):
         reached = _run(sp, stop)
     except Exception as x:                     # a broken hook running away (a negative control)
         fl.append('hook crashed: %s' % str(x)[:80])
-        return fl, 0, 0
+        return fl, 0, 0, ({}, {})
     if not reached:
         fl.append('hook did not reach the resume point')
-        return fl, 0, 0
+        return fl, 0, 0, ({}, {})
     for i in CMP:
-        if so.registers[i] != sp.registers[i]:
-            fl.append('register %d: original %02X, patched %02X' % (i, so.registers[i], sp.registers[i]))
+        a, b = so.registers[i], sp.registers[i]
+        if i == RD and hk['dout']:
+            if b != a | 0x80:
+                fl.append('register D: original %02X, patched %02X (expected bit 7 set)' % (a, b))
+        elif a != b:
+            fl.append('register %d: original %02X, patched %02X' % (i, a, b))
     if p.romw:
         fl.append('hook wrote the ROM')
     if ns.nr.get(hwaddr.NR_TURBO, 0) != speed:
@@ -296,25 +364,175 @@ def event(patch, pc, get, R, ns, alt, psite):
     if ports != ns.ports[n0:]:
         fl.append('port writes differ %s %s' % (ports[:3], ns.ports[n0:][:3]))
     del ns.ports[n0:]
+    vo = {a - ATTR0: v for a, v in o.ov.items() if ATTR0 <= a < ATTR0 + NCELL}
+    vp = {a - ATTR0: v for a, v in p.ov.items() if ATTR0 <= a < ATTR0 + NCELL}
+    sh = {a - SHADOW: v for a, v in p.ov.items() if SHADOW <= a < SHADOW + NCELL}
+    if vp != vo:
+        fl.append('visible map writes differ: original %s, patched %s' % (sorted(vo.items())[:2], sorted(vp.items())[:2]))
+    if sh != vo:
+        fl.append('shadow writes differ from the original map writes: original %s, shadow %s' % (sorted(vo.items())[:2], sorted(sh.items())[:2]))
     top = sp.registers[12]
     depth = 0
     for a in set(o.ov) | set(p.ov):
-        vo = o.ov.get(a, get(a))
-        vp = p.ov.get(a, get(a))
+        if ATTR0 <= a < ATTR0 + NCELL or SHADOW <= a < SHADOW + NCELL:
+            continue
+        vo_ = o.ov.get(a, get(a))
+        vp_ = p.ov.get(a, get(a))
         if top - 64 <= a < top and a in p.ov and a not in o.ov:     # below the live SP: the hook's own stack
             depth = max(depth, top - a)
             if top - a > DEAD:
                 fl.append('stack used %d bytes below SP' % (top - a))
             continue
-        if vo != vp:
-            fl.append('memory %04X: original %02X, patched %02X' % (a, vo, vp))
+        if vo_ != vp_:
+            fl.append('memory %04X: original %02X, patched %02X' % (a, vo_, vp_))
             break
-    return fl, sp.registers[25] - so.registers[25], depth
+    return fl, sp.registers[25] - so.registers[25], depth, (vp, sh)
 
 
-def verify(patch, rzx_path, stop=None, every=16, progress=None, collect=0):
+def _levels(sim, target, want, st, limit):
+    """Run until `want` returns beyond the SP `target` have happened (a RET that leaves SP above it), the instruction
+    limit, or an instruction that reads R (the game's random numbers differ by design). -> None or the reason."""
+    R, ops, mem = sim.registers, sim.opcodes, sim.memory
+    while st['rets'] < want:
+        pc = R[RPC]
+        op = mem[pc]
+        if op == 0xED and mem[pc + 1] == 0x5F:
+            return 'reads R'
+        sp = R[RSP]
+        ops[op]()
+        st['n'] += 1
+        if st['n'] > limit:
+            return 'limit'
+        if (op == 0xC9 or op & 0xC7 == 0xC0) and R[RSP] == sp + 2 and R[RSP] > target:
+            st['rets'] += 1
+    return None
+
+
+def episode(patch, get, R, alt, psite, sm, ns, limit=20000, levels=8):
+    """Propagation check: from a call of the cell address builder, the original and the PATCHED game run on from the same
+    state until the routine that called it (and then its caller, up to `levels` returns) has returned. Whatever the
+    patched code does with a shadow pointer (the readers' compares, the painter, the scenery writers) must leave the
+    registers as the original's (bit 7 of D/H may stay set while the cell pointer lives) and write the original's cells
+    to the visible map (scenery writes) and to the shadow (every write). -> (failures, level converged at or 0, note)."""
+    from .simpool import machine
+    from .z80n import install
+    Sim = _rw()
+    o = _Ov(get, log=True)
+    so = machine(Sim, o, list(R), 'o')
+    o.sim = so
+    so.set_tracer(_Ports(ports=[]))
+    p = _OvP(get, alt, psite, sm)
+    p.wlog = []
+    sp = machine(Sim, p, list(R), 'p')
+    p.sim = sp
+    install(sp, ns.nextreg)
+    sp.set_tracer(_Ports(ns=ns))
+    n0 = len(ns.ports)
+    target = R[RSP] + 2
+    so_st, sp_st = {'n': 0, 'rets': 0}, {'n': 0, 'rets': 0}
+    fl = []
+    done = 0
+    note = ''
+    for lv in range(1, levels + 1):
+        try:
+            ro, rp = _levels(so, target, lv, so_st, limit), _levels(sp, target, lv, sp_st, limit)
+        except Exception as x:
+            fl.append('patched code crashed: %s' % str(x)[:80])
+            break
+        if ro or rp:
+            note = ro or rp
+            if ro != rp:
+                fl.append('one machine stopped (%s / %s)' % (ro, rp))
+            break
+        if so.registers[RPC] != sp.registers[RPC]:
+            fl.append('level %d: original at %04X, patched at %04X' % (lv, so.registers[RPC], sp.registers[RPC]))
+            break
+        delta = False
+        for i in CMP:
+            a, b = so.registers[i], sp.registers[i]
+            if a == b:
+                continue
+            if (i in (RD, RH, RAD, RAH, 0, 16) and b == a | 0x80) or (i in (1, 17) and (a ^ b) & ~0x84 == 0):
+                delta = True                    # a cell pointer's bit 7, or what OR H / LD A,H made of it (A, and the S and P/V flags)
+                continue
+            fl.append('level %d register %d: original %02X, patched %02X' % (lv, i, a, b))
+        if fl:
+            break
+        if not delta:
+            done = lv
+            break
+        note = 'bit 7 of a cell pointer register still set after %d return(s)' % lv
+    del ns.ports[n0:]
+    last = {}
+    allw = {}
+    for cell, v, wpc in o.wlog:
+        allw[cell] = v
+        if wpc != PAINT_WR:
+            last[cell] = v
+    vp = {a - ATTR0: v for a, v in p.ov.items() if ATTR0 <= a < ATTR0 + NCELL}
+    sh = {a - SHADOW: v for a, v in p.ov.items() if SHADOW <= a < SHADOW + NCELL}
+    if not fl and not (so_st['n'] > limit or sp_st['n'] > limit) and note != 'reads R':
+        if vp != last:
+            fl.append('episode: visible map writes differ (scenery only expected): original %s, patched %s' % (sorted(last.items())[:2], sorted(vp.items())[:2]))
+        if sh != allw:
+            fl.append('episode: shadow writes differ from the original map writes: original %s, shadow %s' % (sorted(allw.items())[:2], sorted(sh.items())[:2]))
+        top = min(so.registers[RSP], sp.registers[RSP])
+        for a in set(o.ov) | set(p.ov):
+            if ATTR0 <= a < ATTR0 + NCELL or SHADOW <= a < SHADOW + NCELL or a < top:
+                continue
+            if o.ov.get(a, get(a)) != p.ov.get(a, get(a)):
+                fl.append('episode: memory %04X: original %02X, patched %02X' % (a, o.ov.get(a, get(a)), p.ov.get(a, get(a))))
+                break
+    return fl, done, note, so_st['n'] + sp_st['n']
+
+
+def run_setup(patch, get, R):
+    """The start-up stub on its own: -> (shadow bytes it leaves, failures). It runs once before the game; the shadow is
+    to start as the visible map."""
+    from .simpool import machine
+    from .z80n import install
+    Sim = _rw()
+    base = Patch.setup_call
+    sp0 = SHADOW + 4 * NCELL                  # a scratch stack and a stop address above the shadow
+    stop = sp0 + 0x100
+    o = _Ov(get)
+    for i, b in enumerate(patch.stub_extra):
+        o.ov[base + i] = b
+    pre = set(o.ov)
+    o.ov[sp0], o.ov[sp0 + 1] = stop & 255, stop >> 8
+    regs = list(R)
+    regs[RSP], regs[RPC] = sp0, base
+    sim = machine(Sim, o, regs, 'o')
+    ns = NextState()
+    install(sim, ns.nextreg)
+    sim.set_tracer(_Ports(ns=ns))
+    fl = []
+    if not _run(sim, stop):
+        fl.append('start-up stub did not return')
+    out = bytearray(o.ov.get(SHADOW + i, get(SHADOW + i)) for i in range(NCELL))
+    for a in set(o.ov) - pre - {sp0, sp0 + 1}:
+        if not SHADOW <= a < SHADOW + NCELL:
+            fl.append('start-up stub wrote %04X outside the shadow' % a)
+            break
+    return out, fl
+
+
+class _Models:
+    """The converted game's two colour maps beside the original's (the live memory, A): S the shadow (the hooks' own
+    writes), M the visible map (scenery only), SC what the scenery writers alone left (from the original's writes
+    by PC, independent of the hooks)."""
+
+    def __init__(m, a):
+        m.S, m.M, m.SC = bytearray(a), bytearray(a), bytearray(a)
+        m.synced = True                  # S == A
+
+
+def verify(patch, rzx_path, stop=None, every=16, progress=None, collect=0, neg=(), episodes=True):
     """Replay the RZX on the original (each segment from its own snapshot); an event at every site; the sprite of
-    the figure against the pixels its mover call XORed in. -> (Counter, examples[, states])."""
+    the figure against the pixels its mover call XORed in; the colour maps: every read sees the shadow's value, the
+    shadow equals the original's map, the visible map holds scenery colours only; propagation episodes of the patched
+    code beside the original. neg: model faults for the negative controls ('painter_v': the painter's store lands in
+    the visible map, 'reader_v': the readers read the visible map). -> (Counter, examples[, states])."""
     from .simrun import play_rzx
     c = collections.Counter()
     ex = collections.defaultdict(list)
@@ -323,11 +541,18 @@ def verify(patch, rzx_path, stop=None, every=16, progress=None, collect=0):
     SITE = {a for a, old, new in patch.sites}
     INTER = set(INTERIORS)
     lo, hi = PLOT_ROW, PLOT_ROW + 16
+    readers = set(READERS) | {PAINT_RD}
+    memo = {}
+    seen = collections.Counter()
 
     class H:
+        read_filter = (0, set(range(ATTR0, ATTR0 + NCELL)) | set(range(SHADOW, SHADOW + NCELL)))
+
         def __init__(h):
             h.R = h.mem = None
             h.frame = 0
+            h.prev = 0
+            h.mod = None
             h.reset()
 
         def reset(h):
@@ -337,11 +562,28 @@ def verify(patch, rzx_path, stop=None, every=16, progress=None, collect=0):
             h.new = {}                      # screen address -> the new image's byte, this call
             h.truth = {}                    # key -> pixels of its last call
             h.drawn = set()
+            h.pcells = []                   # the cells the painter wrote for the mover call in progress
+            h.pending = None                # (resume PC, visible writes, shadow writes) of the colour hook in flight
+
+        def amap(h):
+            m = h.mem
+            if hasattr(m, 'm'):
+                return bytes(m.m[ATTR0:ATTR0 + NCELL])
+            return bytes(m[ATTR0 + i] for i in range(NCELL))
 
         def on_sim(h, sim):
             h.R, h.mem = sim.registers, sim.memory
             h.reset()
             c['segments'] += 1
+            a = h.amap()
+            h.mod = _Models(a)
+            S, bad = run_setup(patch, h.get, h.R)
+            for k in bad:
+                h.fail('start-up: ' + k)
+            h.mod.S = S
+            h.mod.synced = bytes(S) == a
+            if not h.mod.synced:
+                h.fail('start-up stub: the shadow is not a copy of the visible map')
 
         def on_desync(h, *a):
             h.fail('replay desynchronised', a[:2])
@@ -350,6 +592,27 @@ def verify(patch, rzx_path, stop=None, every=16, progress=None, collect=0):
             h.frame = n
             if progress and n % 1000 == 0:
                 progress(n, c)
+            if h.mod is None:
+                return
+            m, a = h.mod, h.amap()
+            if h.pending:
+                c['frames ended inside a colour hook (maps not compared)'] += 1
+                return
+            diff = sum(1 for x, y in zip(a, m.SC) if x != y) if a != bytes(m.SC) else 0
+            if diff:
+                c['frames the original map differs from the scenery-only map'] += 1
+                c['cells (all frames) the original map differs from the scenery-only map'] += diff
+            bad = sum(1 for x, y in zip(m.M, m.SC) if x != y) if m.M != m.SC else 0
+            if bad:
+                h.fail('visible map holds a colour no scenery writer stored', (bad,))
+                c['visible cells differing from scenery-only'] += bad
+            c['frames checked: visible map == scenery-only'] += 1
+            if m.synced:
+                c['frames checked: shadow == original map'] += 1
+                if bytes(m.S) != a:
+                    h.fail('shadow differs from the original map', (sum(1 for x, y in zip(m.S, a) if x != y),))
+            else:
+                c['frames not compared (title effect wrote the visible map since the last clear)'] += 1
 
         def fail(h, k, info=()):
             c[k + '!'] += 1
@@ -360,18 +623,106 @@ def verify(patch, rzx_path, stop=None, every=16, progress=None, collect=0):
             m = h.mem
             return m.m[a] if hasattr(m, 'm') else m[a]
 
+        def on_read(h, a, pc, mem):
+            if SHADOW <= a < SHADOW + NCELL:
+                h.fail('the game read the shadow area', (a, pc))
+                return
+            m = h.mod
+            i = a - ATTR0
+            if pc in readers:
+                c['colour reads by the logic and the painter'] += 1
+                got = m.M[i] if 'reader_v' in neg else m.S[i]
+                if not m.synced:
+                    h.fail('a logic read while the shadow was stale', (pc, a))
+                elif got != h.get(a):
+                    h.fail('a logic read sees another colour than the original', (pc, a, got, h.get(a)))
+            elif pc in TITLE:
+                c['colour reads by the title effect'] += 1
+                if m.M[i] != h.get(a):
+                    h.fail('title read sees a different visible map', (pc, a))
+            elif pc != CLEAR_LDIR:
+                h.fail('colour read from an unlisted PC', (pc, a))
+
         def on_write(h, a, v, pc, mem):
             if a in psite:
                 h.fail('game wrote a patch site', (a,))
+            if SHADOW <= a < SHADOW + NCELL:
+                h.fail('the game wrote the shadow area', (a, pc))
+            if ATTR0 <= a < ATTR0 + NCELL:
+                m, i = h.mod, a - ATTR0
+                c['colour writes'] += 1
+                if pc == PAINT_WR:
+                    c['painter stores'] += 1
+                    if 'painter_v' in neg:
+                        m.M[i] = v
+                    else:
+                        m.S[i] = v
+                    if h.cur is not None:
+                        h.pcells.append(i)
+                else:
+                    m.SC[i] = v
+                    if pc in TITLE or pc == PIX_CLEAR:
+                        m.M[i] = v              # the title effect and the pixel clear store to the visible map only
+                        m.synced = False
+                    elif pc not in WRITERS:
+                        h.fail('colour write from an unlisted PC', (pc, a))
             if h.cur is not None and h.phase == 'new' and lo <= pc < hi and hwaddr.SCREEN <= a <= hwaddr.SCREEN_END:
                 d = h.get(a) ^ v                # the plotter XORs the image byte into the screen
                 if d:
                     h.new[a] = h.new.get(a, 0) | d
 
+        def attr_event(h, pc):
+            hk = HK[pc]
+            if h.pending is not None:
+                if h.pending[3] != pc:
+                    h.fail('a colour hook site reached inside another colour hook', (pc,))
+                c['loop iterations of a colour hook (the first entry covered them)'] += 1
+                return
+            key = ('base', h.R[0]) if hk['kind'] == 'cell address' else None
+            if key and key in memo:
+                fl, t = memo[key]
+                wr = ({}, {})
+            else:
+                fl, t, _d, wr = event(patch, pc, h.get, h.R, h.ns, alt, psite, h.mod.S)
+                if key:
+                    memo[key] = (fl, t)
+            c['colour hook events (%s)' % hk['kind']] += 1
+            c['colour hook T (game speed, patched minus original)'] += t
+            for k in fl:
+                h.fail('%s: %s' % (hk['kind'], k))
+            vp, sh = wr
+            if vp or sh:
+                h.pending = (_stop(hk, h.get, h.R), vp, sh, pc)     # the models take the writes when the original has made them
+            if hk['kind'] == 'map clear':
+                h.mod.synced = True
+
         def before(h, pc):
+            prev, h.prev = h.prev, pc
+            if h.pending and pc == h.pending[0]:
+                _r, vp, sh, _s = h.pending
+                for i, v in vp.items():
+                    h.mod.M[i] = v
+                for i, v in sh.items():
+                    h.mod.S[i] = v
+                h.pending = None
+            if pc == BUILDER:
+                c['builder calls'] += 1
+                if episodes and h.mod.synced:
+                    ret = h.get(h.R[RSP]) | h.get(h.R[RSP] + 1) << 8
+                    seen[ret] += 1
+                    if seen[ret] <= 12 or seen[ret] % 61 == 0:
+                        fl, lv, note, n = episode(patch, h.get, h.R, alt, psite, h.mod.S, NextState())
+                        c['propagation episodes'] += 1
+                        c['episode instructions (both machines)'] += n
+                        c['episodes ended: registers equal at return %d' % lv if lv else 'episodes ended: %s' % (note or 'registers equal with bit 7 of a cell pointer')] += 1
+                        if not lv and not fl:
+                            c['  unresolved, builder called from %04X: %s' % (ret, note[:20])] += 1
+                        for k in fl:
+                            h.fail(k, (ret,))
             if pc == MOVER:
                 h.cur = figure_key(h.get, h.R[8] << 8 | h.R[9], h.R[12])
                 h.phase, h.new = None, {}
+                h.pcells = []
                 c['mover calls'] += 1
                 if h.cur is None:
                     h.fail('mover call for no known figure', (h.R[8] << 8 | h.R[9],))
@@ -380,7 +731,11 @@ def verify(patch, rzx_path, stop=None, every=16, progress=None, collect=0):
             elif pc == NEW_PHASE:
                 h.phase = 'new'
             if pc in SITE:
-                kind = SITES[pc][4]
+                kind = HK[pc]['kind']
+                if kind not in ('figure', 'clear'):
+                    h.attr_event(pc)
+                    cnt[pc] += 1
+                    return
                 c[kind] += 1
                 cnt[pc] += 1
                 if pc == COMMIT and h.cur is None:
@@ -392,7 +747,7 @@ def verify(patch, rzx_path, stop=None, every=16, progress=None, collect=0):
                     h.drawn.clear()
                     if collect and len(states) < collect + 2:
                         states.append((pc, list(h.R), bytes(h.get(a) for a in range(65536))))
-                fl, t, depth = event(patch, pc, h.get, h.R, h.ns, alt, psite)
+                fl, t, depth, _w = event(patch, pc, h.get, h.R, h.ns, alt, psite, h.mod.S)
                 c['hook T (28 MHz, patched minus original)'] += t
                 c['most stack below SP'] = max(c['most stack below SP'], depth)
                 for k in fl:
@@ -408,12 +763,28 @@ def verify(patch, rzx_path, stop=None, every=16, progress=None, collect=0):
                     else:
                         c['sprite pixels compared'] += len(got)
                     c['figure checks'] += 1
+                    h.under(key)
                     if c['figure'] % every == 0:
                         h.all()
                 else:
                     h.all()
             elif pc in INTER:
                 cnt[pc] += 1
+                if prev not in h.site_range.get(pc, ()):
+                    h.fail('the game jumped into a patched site', (pc, prev))
+
+        def under(h, key):
+            """The cells under the figure just drawn: the visible map holds the scenery colour, the original's map the
+            figure's."""
+            m = h.mod
+            a = h.amap()
+            n = len(h.pcells)
+            c['cells under figures'] += n
+            c['cells under figures where the original map shows a figure colour'] += sum(1 for i in h.pcells if a[i] != m.SC[i])
+            bad = sum(1 for i in h.pcells if m.M[i] != m.SC[i])
+            c['visible cells under figures holding a figure colour'] += bad
+            if bad:
+                h.fail('visible cells under figure %d hold a figure colour' % key, (bad,))
 
         def all(h):
             c['sprite set checks'] += 1
@@ -427,6 +798,7 @@ def verify(patch, rzx_path, stop=None, every=16, progress=None, collect=0):
     cnt = collections.Counter()
     states = []
     h = H()
+    h.site_range = {a + k: range(a, a + hk['n']) for a, hk in HK.items() for k in range(1, hk['n'])}
     c['frames'] = play_rzx(rzx_path, h, stop=stop, keep_snapshots=True)
     return (c, dict(ex), states) if collect else (c, dict(ex))
 
@@ -471,7 +843,7 @@ def unit_tests(patch, states):
                     ns.nr[hwaddr.NR_TURBO] = (col + row + n) % 4         # entered at each CPU speed in turn
                     for k in range(NSPR):
                         ns.attr[k] = [9, 9, 0, 0xC0 | k, 0x80]       # shown before: a hidden result must hide it
-                    fl, _, _ = event(patch, pc, m.__getitem__, R2, ns, alt, psite)
+                    fl, _, _, _ = event(patch, pc, m.__getitem__, R2, ns, alt, psite)
                     image = R2[6] << 8 | R2[7]
                     key = figure_key(m.__getitem__, ix, sp)
                     bad = list(fl)
@@ -495,12 +867,80 @@ def unit_tests(patch, states):
             ns.nr[hwaddr.NR_TURBO] = n
             for k in range(NSPR):
                 ns.attr[k] = [9, 9, 0, 0xC0 | k, 0x80]
-            fl, _, _ = event(patch, pc, mem.__getitem__, list(R), ns, alt, psite)
+            fl, _, _, _ = event(patch, pc, mem.__getitem__, list(R), ns, alt, psite)
             bad = list(fl) + ['sprite %d left shown' % k for k in range(NSPR) if ns.visible(k)]
             c['clear hook' + (' FAIL!' if bad else ' ok')] += 1
             if bad and c['  example'] < 3:
                 c['  example'] += 1
                 c['  clear hook: %s' % bad[:2]] += 1
+    return c
+
+
+def attr_units(patch, states):
+    """Every colour map hook from states the recording reached, with the maps random and different (shadow != visible):
+    registers, memory and the writes to both maps as the original's (event). The cell address hook for every value it
+    can see; the pointer hooks for every cell of the map; the loops for every start cell, step and count; the clear
+    from the map's start. Includes the death flash, which the recording never reaches."""
+    c = collections.Counter()
+    alt = _alt(patch)
+    psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
+    rnd = random.Random(2026)
+    base = [x for x in states if x[0] == COMMIT][:1]
+    if not base:
+        return c
+    pc0, R0, mem0 = base[0]
+    sp = R0[RSP]
+
+    def run(pc, regs, tag, mem=None):
+        m = bytearray(mem0 if mem is None else mem)
+        for i in range(NCELL):
+            m[ATTR0 + i] = rnd.randrange(256)
+        sm = bytearray(rnd.randrange(256) for _ in range(NCELL))
+        ret = hwaddr.SCREEN + 0x2000 + rnd.randrange(0x400)              # a return address, never run
+        m[sp], m[sp + 1] = ret & 255, ret >> 8
+        m[sp + 2], m[sp + 3] = ret & 255, ret >> 8
+        R = list(R0)
+        R[RPC] = pc
+        for k, v in regs.items():
+            R[k] = v
+        ns = NextState()
+        ns.nr[hwaddr.NR_TURBO] = rnd.randrange(4)
+        fl, _t, _d, _w = event(patch, pc, m.__getitem__, R, ns, alt, psite, sm)
+        c['attr hook %s %s' % (HK[pc]['kind'], 'FAIL!' if fl else 'ok')] += 1
+        if fl and c['  example'] < 4:
+            c['  example'] += 1
+            c['  %s: %s' % (tag, fl[:2])] += 1
+
+    c['shadow is the visible map one bit up, whole map inside it %s' % ('ok' if SHADOW ^ ATTR0 == 1 << 15 and (SHADOW + NCELL - 1) >> 8 == (SHADOW >> 8) + 2 else 'FAIL!')] += 1
+    for a_ in range(256):
+        for dd in (0x00, 0x58, 0xFF):
+            run(_a('base'), {0: a_ & 3, 1: rnd.randrange(256), RD: dd}, 'builder')
+    for cell in range(NCELL):
+        d, e = (ATTR0 + cell) >> 8, (ATTR0 + cell) & 255
+        for kind in ('marker', 'cycle', 'tile', 'blast'):
+            run(_a(kind), {0: rnd.randrange(256), RD: d, 5: e}, kind)
+    for cell in range(0, NCELL, 3):
+        for step, cnt in ((0x20, 16), (-0x20, 16), (0x20, 1), (0x20, 5)):
+            top = ATTR0 + cell
+            last = top + step * (cnt - 1)
+            if ATTR0 <= last < ATTR0 + NCELL:
+                for kind, a_ in (('wipe', 0), ('feature', 0x46)):
+                    if kind == 'feature' and (cell & 31) == 31:
+                        continue
+                    run(_a(kind), {0: a_, 2: cnt, RH: top >> 8, 7: top & 255, RD: step >> 8 & 255, 5: step & 255}, kind)
+    for _ in range(8):
+        run(_a('clear'), {RH: ATTR0 >> 8, 7: ATTR0 & 255, RD: (ATTR0 + 1) >> 8, 5: (ATTR0 + 1) & 255}, 'map clear')
+    # the start-up stub: shadow := visible map, nothing else written
+    for _ in range(4):
+        m = bytearray(mem0)
+        for i in range(NCELL):
+            m[ATTR0 + i] = rnd.randrange(256)
+        out, fl = run_setup(patch, m.__getitem__, R0)
+        bad = list(fl) + (['shadow differs from the visible map'] if bytes(out) != bytes(m[ATTR0:ATTR0 + NCELL]) else [])
+        c['start-up copy %s' % ('FAIL!' if bad else 'ok')] += 1
+        if bad and c['  example'] < 4:
+            c['  example'] += 1
+            c['  start-up: %s' % bad[:2]] += 1
     return c
 
 
@@ -514,18 +954,64 @@ def _broken(patch, sym, new):
     return q
 
 
+def _edit(patch, sym, off, n):
+    """A copy whose hook code has n bytes at sym + off replaced by NOPs."""
+    import copy
+    q = copy.copy(patch)
+    a = patch.syms[sym] - 0x2000 + off
+    page = bytearray(patch.page)
+    page[a:a + n] = bytes(n)
+    q.page = bytes(page)
+    return q
+
+
+def _no_copy(patch):
+    """A copy whose start-up stub no longer copies the visible map to the shadow."""
+    import copy
+    q = copy.copy(patch)
+    a = patch.syms['neg_s'] - Patch.setup_call
+    stub = bytearray(patch.stub_extra)
+    stub[a:a + 11] = bytes(11)
+    q.stub_extra = bytes(stub)
+    return q
+
+
 def negative_patches(patch):
+    """-> [(name, patched build, model faults for verify)]: each must make a check fail."""
     import copy
     no_site = copy.copy(patch)
     no_site.sites = [s for s in patch.sites if s[0] != COMMIT]
-    return [('figure hook leaves the CPU at 28 MHz', _broken(patch, 'neg_spd', b'\0\0\0')),
-            ('sprites one row low', _broken(patch, 'neg_y', b'\xC6\x21')),
-            ('ink lost in the pattern upload', _broken(patch, 'neg_pix', b'\xAF')),
-            ('figure hook never shows the sprite', _broken(patch, 'neg_skip', b'\0\0\0')),
-            ('lives row figures share a sprite', _broken(patch, 'neg_life', b'\x90\x90')),
-            ('room clear leaves the sprites', _broken(patch, 'neg_room', b'\0\0\0')),
-            ('clear hook loses a register (H)', _broken(patch, 'neg_disp', b'\x26\x01')),
-            ('figure site not applied', no_site)]
+    no_base = copy.copy(patch)
+    no_base.sites = [s for s in patch.sites if s[0] != _a('base')]
+    figs = [('figure hook leaves the CPU at 28 MHz', _broken(patch, 'neg_spd', b'\0\0\0'), ()),
+            ('sprites one row low', _broken(patch, 'neg_y', b'\xC6\x21'), ()),
+            ('ink lost in the pattern upload', _broken(patch, 'neg_pix', b'\xAF'), ()),
+            ('figure hook never shows the sprite', _broken(patch, 'neg_skip', b'\0\0\0'), ()),
+            ('lives row figures share a sprite', _broken(patch, 'neg_life', b'\x90\x90'), ()),
+            ('room clear leaves the sprites', _broken(patch, 'neg_room', b'\0\0\0'), ()),
+            ('clear hook loses a register (H)', _broken(patch, 'neg_disp', b'\x26\x01'), ()),
+            ('figure site not applied', no_site, ())]
+    cols = [('cell address hook not applied (readers and painter see the visible map)', no_base, ()),
+            ('cell address hook leaves bit 7 clear', _broken(patch, 'neg_b', b'\0\0'), ()),
+            ('cell address hook sets bit 6, not 7', _broken(patch, 'neg_b', b'\xCB\xF2'), ()),
+            ('painter store lands in the visible map', patch, ('painter_v',)),
+            ('logic readers read the visible map', patch, ('reader_v',)),
+            ('start-up copy removed', _no_copy(patch), ()),
+            ('wipe: visible map store lost', _edit(patch, 'e_wipe', 0, 1), ()),
+            ('wipe: shadow store lost', _edit(patch, 'e_wipe', 1, 3), ()),
+            ('feature: visible map store lost', _edit(patch, 'e_feat', 0, 1), ()),
+            ('feature: second shadow store lost', _edit(patch, 'e_feat', 8, 3), ()),
+            ('map clear: visible map not filled', _edit(patch, 'e_clr', 5, 2), ()),
+            ('map clear: shadow not filled', _edit(patch, 'neg_c', 13, 2), ()),
+            ('marker: shadow store lost', _edit(patch, 'e_mark', 0, 1), ()),
+            ('marker: second visible store lost', _edit(patch, 'neg_m', 0, 1), ()),
+            ('colour cycle: shadow store lost', _edit(patch, 'e_cyc', 0, 1), ()),
+            ('colour cycle: visible store lost', _edit(patch, 'neg_y2', 0, 1), ()),
+            ('tile: shadow store lost', _edit(patch, 'e_tile', 0, 1), ()),
+            ('tile: visible store lost', _edit(patch, 'neg_t', 2, 1), ()),
+            ('tile: visible store to the wrong cell (RES 6)', _broken(patch, 'neg_t', b'\xCB\xB2'), ()),
+            ('death flash (not in the recording): second visible store lost', _edit(patch, 'e_blast', 10, 1), ())]
+    return figs + cols
 
 
 class PlainPatch(tailplace.PlainAltrom):
@@ -558,7 +1044,7 @@ def build(z80, out, name, say=print):
 
 def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
-    say('Engine    : sir_lancelot (one mover, XOR figures, sprites as an overlay, painter kept)')
+    say('Engine    : sir_lancelot (one mover, XOR figures, sprites over the pixels the game draws, colour map shadowed)')
     ok, patch = build(z80, out, name, say)
     say('Colours   : %s' % '; '.join('%s %s' % (k, v) for k, v in COLOUR_NAMES.items()))
     for r in list(a.rzx or []):
@@ -568,14 +1054,16 @@ def auto(a, z80, name, out, say):
         if not c['figure checks']:
             fails['no figure drawn: nothing verified'] = 1
         u = unit_tests(patch, states)
+        u.update(attr_units(patch, states))
         fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
         negs = negative_patches(patch)
         missed = []
-        for nm, q in negs:
-            nc = verify(q, r, stop=min(quick or 1500, 1500))[0]
-            if not any(k.endswith('!') for k in nc) and not any(k.endswith('FAIL!') for k in unit_tests(q, states[:5])):
+        for nm, q, flags in negs:
+            nc = verify(q, r, stop=min(quick or 1500, 1500), neg=flags)[0]
+            if not any(k.endswith('!') for k in nc) and not any(k.endswith('FAIL!') for k in unit_tests(q, states[:5])) \
+                    and not any(k.endswith('FAIL!') for k in attr_units(q, states[:5])):
                 missed.append(nm)
-        runchecks.negatives(runchecks.RUN, {nm: nm not in missed for nm, _q in negs})
+        runchecks.negatives(runchecks.RUN, {nm: nm not in missed for nm, _q, _f in negs})
         if missed:
             fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
         say('Units     : %s; negative controls: %d of %d caught' % (
@@ -586,6 +1074,9 @@ def auto(a, z80, name, out, say):
                 os.path.basename(str(r)), c['frames'], c['segments'], c['mover calls'], c['figure'], c['clear'],
                 c['figure checks'], c['sprite set checks'], c['sprite pixels compared'], c['most stack below SP'],
                 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        say('Colour map: %s' % '; '.join('%s %d' % (k, v) for k, v in sorted(c.items()) if not k.endswith('!') and (
+            k.startswith(('colour', 'frames checked', 'frames not', 'frames ended', 'frames the', 'cells', 'visible cells',
+                          'painter', 'builder', 'propagation', 'episode')))))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:220]))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
