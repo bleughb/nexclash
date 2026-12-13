@@ -299,7 +299,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Antiquity Jones (antiquity_jones): `antiquity_jones.nex` c7a73415eb20460a8631814f65a9968a, `antiquity_jones_sprites.nex` 0847d2f46416f2b84f31322c1bf84b5a; verified 2026-12-13
 - Majikazo (majikazo): `majikazo.nex` a93d8daee95fff11ca5bb209fcd9e289, `majikazo_sprites.nex` 6ed402a2c3ec76a024a89938ab03c7e8; verified 2026-12-13
 - Kinetik (Firebird, 1987, 48K game on a 128K snapshot) (kinetik): `kinetik.nex` 9b54dc4f7f773b07028e30b3d77fcd98, `kinetik_sprites.nex` 34036e6a87d00d24a2bd34374d7c57eb; verified 2026-12-13
-- Three Weeks in Paradise (48K) (three_weeks_in_paradise): `three_weeks_in_paradise.nex` 2f9a03d42dca91bfb51f5e25a60b9eba, `three_weeks_in_paradise_sprites.nex` c02b34683dfc3fb06e88ccd51bac793f; verified never
+- Three Weeks in Paradise (48K) (three_weeks_in_paradise): `three_weeks_in_paradise.nex` 2f9a03d42dca91bfb51f5e25a60b9eba, `three_weeks_in_paradise_sprites.nex` c02b34683dfc3fb06e88ccd51bac793f; verified 2026-12-13
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

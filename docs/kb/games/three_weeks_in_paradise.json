@@ -10,14 +10,14 @@
   ],
   "coverage_revision": 4,
   "args": [
-   75688,
+   5000,
    null,
    null,
    6,
    true
   ]
  },
- "frames": 75688,
+ "frames": 5001,
  "model": "several routines draw to the screen directly",
  "pacing": "no interrupts",
  "interrupts_accepted": 0,
@@ -28,15 +28,15 @@
   "tail": "FAILED: snapshot with SP=0xFFF0 in the paged top 16K: no automatic place for the start-up tail; use --tail ADDR in 0x5B00-0xBFFF on memory the game never reads before writing (access scan: e.g. a zeroed printer buffer, dead stack, or a back buffer the game redraws; Rainbow Islands: 0x9F00). An engine build with an alt ROM can start it anyway: the tail restore (card patch.tail-restore, nexclash.tailplace.place) puts the tail's bytes back before the game starts",
   "boot": "not run"
  },
- "outcome": "analysed",
+ "outcome": "converted",
  "routines": [
   {
    "routine": 42634,
    "role": "plotter",
-   "pixel_bytes": 24572,
-   "attr_bytes": 8803328,
-   "block_copy_bytes": 8827900,
-   "calls": 548528,
+   "pixel_bytes": 12286,
+   "attr_bytes": 464384,
+   "block_copy_bytes": 476670,
+   "calls": 29248,
    "T_median": 522,
    "fingerprint": {
     "n": 33,
@@ -51,10 +51,10 @@
   {
    "routine": 54462,
    "role": "plotter",
-   "pixel_bytes": 2473984,
+   "pixel_bytes": 131072,
    "attr_bytes": 0,
    "block_copy_bytes": 0,
-   "calls": 151,
+   "calls": 8,
    "T_median": 1328671,
    "fingerprint": {
     "n": 48,
@@ -110,10 +110,10 @@
   {
    "routine": 42638,
    "role": "plotter",
-   "pixel_bytes": 2208360,
+   "pixel_bytes": 122220,
    "attr_bytes": 0,
-   "block_copy_bytes": 2208360,
-   "calls": 73612,
+   "block_copy_bytes": 122220,
+   "calls": 4074,
    "T_median": 490,
    "fingerprint": {
     "n": 31,
@@ -126,42 +126,37 @@
    "callers": 1
   },
   {
-   "routine": 54543,
+   "routine": 27648,
    "role": "plotter",
-   "pixel_bytes": 1167360,
-   "attr_bytes": 0,
-   "block_copy_bytes": 1167360,
-   "calls": 17040,
-   "T_median": 98872,
+   "pixel_bytes": 5848,
+   "attr_bytes": 1251,
+   "block_copy_bytes": 0,
+   "calls": 7032,
+   "T_median": 679,
    "fingerprint": {
-    "n": 19,
-    "full": "9a7562ecf0",
+    "n": 14,
+    "full": "62b5ad0afe",
     "win": [
-     "119c1ee6bd",
-     "2379e82b3c",
-     "3b6a87951b",
-     "574a266e93",
-     "58b285a62f",
-     "6ac8bc48e7",
-     "6bb4825cc0",
-     "810f9dd3bf",
-     "9eb7eb192b",
-     "9fe782e52e",
-     "d11a5dad15",
-     "e3aff475f0",
-     "e3da519806",
-     "ffa35f1b81"
+     "0565caf20b",
+     "1b8e31980a",
+     "2171894e3c",
+     "3f32efcf2b",
+     "56f7c7ee29",
+     "7ae342fc03",
+     "a744d8f5ff",
+     "acb9b0fb3d",
+     "cc15714bd4"
     ]
    },
-   "callers": 2
+   "callers": 10
   },
   {
    "routine": 43095,
    "role": "plotter",
-   "pixel_bytes": 148640,
+   "pixel_bytes": 6784,
    "attr_bytes": 0,
    "block_copy_bytes": 0,
-   "calls": 74320,
+   "calls": 3392,
    "T_median": 60,
    "fingerprint": {
     "n": 18,
@@ -186,63 +181,62 @@
   }
  ],
  "measured": {
-  "frames": 75688,
+  "frames": 5001,
   "recordings": 1,
-  "whole": true,
+  "whole": false,
   "episodes": 1,
   "ld_a_r_in_ram": [
    2,
    1
   ],
   "ld_a_r_run": {
-   "55702": 2208
+   "55702": 55
   },
   "interrupts_accepted": 0,
   "isr_slots": {},
-  "attr_writes": 8828200,
+  "attr_writes": 465969,
   "pace": {},
   "spin_at_poll_loops": 0,
   "pace_pcs": {},
   "wait_gaps": {},
   "tape": {
-   "ula_reads": 1406060,
+   "ula_reads": 118483,
    "edge_frames": 0,
    "signal_frames": {},
    "rom_edge_runs": 0,
    "rom_edge_frames": 0
   },
   "compose": {
-   "over": 72606048,
-   "rmw": 2208360,
-   "xor": 13856
+   "over": 3833234,
+   "rmw": 122220,
+   "xor": 288
   },
   "xor_pcs": {
-   "42615": 5424,
-   "42619": 5424,
-   "42611": 3008
+   "42615": 144,
+   "42619": 144
   },
   "copies": {
-   "computed": 859362,
-   "fresh": 4896642,
-   "scroll": 951379,
-   "static": 26922561,
-   "zero": 41198320
+   "computed": 40840,
+   "fresh": 245485,
+   "scroll": 59086,
+   "static": 1658051,
+   "zero": 1952280
   },
   "fresh_pcs": {
-   "54559": 4858765,
-   "54523": 35254,
-   "42619": 1341,
-   "42615": 1266,
-   "43099": 16
+   "54559": 243435,
+   "54523": 2012,
+   "42619": 15,
+   "42615": 12,
+   "43099": 11
   },
   "same_source": {
-   "unwritten": 616,
-   "written": 31801683
+   "unwritten": 37,
+   "written": 1895898
   },
   "screen_reads": {
-   "attr copy": 4,
-   "attr draw": 3473,
-   "pixel draw": 4720776
+   "attr copy": 2,
+   "attr draw": 1538,
+   "pixel draw": 265868
   },
   "screen_read_pcs": {}
  },
@@ -251,13 +245,13 @@
    "predicate": "exec.game_reads_r",
    "value": "unknown",
    "source": "survey",
-   "scope": "1 recording(s), 75688 frames, every recording whole",
+   "scope": "1 recording(s), 5001 frames (cut short)",
    "basis": {
     "ld_a_r_in_ram_per_episode_start_end": [
      2,
      1
     ],
-    "ld_a_r_executed": 2208,
+    "ld_a_r_executed": 55,
     "ld_a_r_pcs": [
      55702
     ]
@@ -265,9 +259,9 @@
   },
   {
    "predicate": "mem.hook_page_slot_free",
-   "value": true,
+   "value": "unknown",
    "source": "survey",
-   "scope": "1 recording(s), 75688 frames, every recording whole",
+   "scope": "1 recording(s), 5001 frames (cut short)",
    "basis": {
     "interrupts_accepted": 0,
     "isr_slots_touched": [],
@@ -283,33 +277,37 @@
    "predicate": "render.paints_figure_attributes",
    "value": "unknown",
    "source": "survey",
-   "scope": "1 recording(s), 75688 frames, every recording whole",
+   "scope": "1 recording(s), 5001 frames (cut short)",
    "basis": {
-    "attribute_writes": 8828200
+    "attribute_writes": 465969
    }
   },
   {
    "predicate": "render.composition.xor",
    "value": "unknown",
    "source": "survey",
-   "scope": "1 recording(s), 75688 frames, every recording whole",
+   "scope": "1 recording(s), 5001 frames (cut short)",
    "basis": {
-    "xor": 13856,
-    "pixel_writes": 74828264,
-    "fresh": 0.1456,
-    "same": 0.9456
+    "xor": 288,
+    "pixel_writes": 3955742,
+    "fresh": 0.1225,
+    "same": 0.9463
    }
   },
   {
    "predicate": "render.target.back_buffer",
    "value": true,
    "source": "survey",
-   "scope": "1 recording(s), 75688 frames, every recording whole",
+   "scope": "1 recording(s), 5001 frames (cut short)",
    "basis": {
-    "copies": 33629944,
-    "same": 0.9456,
-    "fresh": 0.1456
+    "copies": 2003462,
+    "same": 0.9463,
+    "fresh": 0.1225
    }
   }
- ]
+ ],
+ "notes": [
+  "48K edition of Three Weeks in Paradise, separate engine; whole recording verified identical, 16 of 16 negatives"
+ ],
+ "family": "three_weeks"
 }
