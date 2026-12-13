@@ -55,7 +55,7 @@ Findings not yet lessons: none; every one is in "## Lessons".
 - Reads of R: the game reads R for its random numbers (0x91CE); R must be preserved (`patch.preserve-r`) and is a documented exception for the original-vs-hook compare only if the hooks change R.
 
 ## Open
-- Reconsider a planned sites table for an analysis-only branch: `selftest --rules` fails a docs/sites table whose game is not registered in engines.py, so the analyst's table is kept as docs/sites/dingo.json.planned (the builder renames it).
+- Reconsider when another analysis-only branch needs a sites table: `selftest --rules` fails a docs/sites table whose game is not registered in engines.py, so the analyst's table is kept as docs/sites/dingo.json.planned (the builder renames it).
 - Reconsider the batch finding (the whole-recording survey missing for T120) and a shared undo-the-stores differential probe when the coordinator or a second game asks.
 
 ## Lessons
@@ -66,7 +66,7 @@ Findings not yet lessons: none; every one is in "## Lessons".
 - [kb lesson.count-moving-figures-not-plotter-records: six figures at most from per-entry plot counts] worked: counting plot calls per frame by plotter entry over the whole recording (hook at each plotter entry, key by caller and record) gave six figures at most (peak 7 calls, one double plot) where the survey's raw call counts (11,000 per 5,000 frames) suggested a plotter full of records; the record table has four entries and the same four addresses in all 130,278 monster plots.
 - [local: hook on plotter entries covers unreached callers] worked: the three CALL sites the gate listed as never reached (0xA605, 0xA72C, 0xC608) call plotters whose entries the recording does reach from other sites; a hook on the entry covers every caller, so the coverage gap matters only for what the figure looks like there, not for the hook sites.
 
-- [deferred Open: reconsider a planned sites table for an analysis-only branch] failed: the analyst brief asks for docs/sites/<slug>.json, but with no engine registered the first push turned the draft PR's doccheck job red ("dingo is not an engine of nexclash/engines.py", from `selftest --rules`); renamed to dingo.json.planned (one extra push). Warning sign: sitetable rules list every docs/sites/*.json against the engine registry; run `selftest --rules` before the first push.
+- [deferred Open: reconsider when another analysis-only branch needs a sites table] failed: the analyst brief asks for docs/sites/<slug>.json, but with no engine registered the first push turned the draft PR's doccheck job red ("dingo is not an engine of nexclash/engines.py", from `selftest --rules`); renamed to dingo.json.planned (one extra push). Warning sign: sitetable rules list every docs/sites/*.json against the engine registry; run `selftest --rules` before the first push.
 
 ## Friction
 - reuse: [none: no earlier game here has three XOR plotters with their own paint helpers; the undo-the-stores differential was written new in the scratch folder]
