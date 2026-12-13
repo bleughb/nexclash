@@ -1,0 +1,160 @@
+{
+ "game": "antiquity_jones",
+ "machine": "128K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0x9592",
+   "bytes": "1aa1ae772c2c1aa0ae7713",
+   "mask": "ffffffffffffffffffffff",
+   "note": "row plotter: LD A,(DE) / AND C / XOR (HL) / LD (HL),A, three bytes a row (2 data bytes, edge masks C and B), INC H step. Pure XOR onto the ULA. Not patched (the overlay keeps every ULA write)"
+  },
+  {
+   "name": "local.plot.erase_entry",
+   "addr": "0x9563",
+   "bytes": "cd26953e1008cd9295083dc26895c9",
+   "mask": "ff0000ffffffff0000ffffff0000ff",
+   "note": "draws one figure at its OLD place only (XOR out): CALL setup_old / LD A,16 / 16 row loop. Not patched (called from two places: the pass at 0x94EC erases, the spawn at 0x8F96 draws)"
+  },
+  {
+   "name": "local.plot.draw_entry",
+   "addr": "0x9572",
+   "bytes": "cd0c953e10c36895cd26",
+   "mask": "ff0000ffffff0000ffff",
+   "note": "draws one figure at its NEW place only (spawn): CALL setup_new / LD A,16 / JP 16 row loop. Not patched (one caller, 0x9506)"
+  },
+  {
+   "name": "local.plot.pair_entry",
+   "addr": "0x957A",
+   "bytes": "cd2695d9cd0c953e1008cd9295d9cd9295d9083dc28395c9",
+   "mask": "ff0000ffff0000ffffffff0000ffff0000ffffffff0000ff",
+   "note": "erase old + draw new in one 16-row loop (EXX pair): CALL setup_old / EXX / CALL setup_new / LD A,16 / row loop with two CALL plotter. Not patched (one caller, 0x94F9)"
+  },
+  {
+   "name": "local.plot.call_erase",
+   "addr": "0x94EC",
+   "bytes": "cd6395c3b894",
+   "mask": "ff0000ff0000",
+   "note": "in the pass: CALL erase_entry / JP next record: the old figure is XORed out, nothing is drawn (record killed or new Y >= 177). Patched: CALL to the erase hook (hide this record's sprite after the plot)"
+  },
+  {
+   "name": "local.plot.call_draw",
+   "addr": "0x9506",
+   "bytes": "cd7295c3b894",
+   "mask": "ff0000ff0000",
+   "note": "in the pass: CALL draw_entry / JP next record: old Y >= 177, new figure drawn only (spawn, or first plot after a room change). Patched: CALL to the draw hook (show the new sprite)"
+  },
+  {
+   "name": "local.plot.call_pair",
+   "addr": "0x94F9",
+   "bytes": "cd7a95c3b894",
+   "mask": "ff0000ff0000",
+   "note": "in the pass: CALL pair_entry / JP next record: old figure erased and new drawn in one loop. Patched: CALL to the pair hook (show the new sprite in the spare slot, run the plot, then hide the old one)"
+  },
+  {
+   "name": "local.plot.call_spawn",
+   "addr": "0x8F96",
+   "bytes": "cd6395dde1c9",
+   "mask": "ff0000ffffff",
+   "note": "spawn routine 0x8F5F (never reached in the recording): builds a record in a free slot and calls erase_entry, which here DRAWS the new figure at its current fields (+1..+4). Patched: CALL to the spawn hook (show the sprite after the plot)"
+  },
+  {
+   "name": "local.plot.setup_old",
+   "addr": "0x9526",
+   "bytes": "dd6e03dd660422fc8b7dfeb1d0dd7e01",
+   "mask": "ffffffffffffff0000ffffffffffffff",
+   "note": "sets up a plot at the record's CURRENT fields (IX+1 image, +2 frame, +3 Y, +4 X): stores Y,X in 0x8BFC, image table lookup, frame data address in DE, edge masks in BC; RET NC when Y>=177"
+  },
+  {
+   "name": "local.plot.setup_new",
+   "addr": "0x950C",
+   "bytes": "dd6e08dd660922fc8b7dfeb1d0dd7e06",
+   "mask": "ffffffffffffff0000ffffffffffffff",
+   "note": "the same at the NEW fields (IX+6 image, +7 frame, +8 Y, +9 X)"
+  },
+  {
+   "name": "local.sprite.pass",
+   "addr": "0x94A9",
+   "bytes": "0606c5dd7e003c202ddd7e053c2047dd7e05dd46",
+   "mask": "ffffffffffffffffffffffffffffffffffffffff",
+   "note": "one pass over 6 figure records 30 bytes apart (IX = first record): decides erase only / draw only / erase+draw per record, then copies the NEW fields over the current ones (0x94B8)"
+  },
+  {
+   "name": "local.sprite.copy_new",
+   "addr": "0x94B8",
+   "bytes": "dd7e05dd4606dd4e07dd5608dd5e09dd",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "end of a record: copies new type/image/frame/Y/X (+5..+9) over +0..+4 and steps IX by 30; after it the CURRENT fields describe what the ULA shows for this record"
+  },
+  {
+   "name": "figure.table",
+   "kind": "data",
+   "addr": "0x9885",
+   "bytes": "01070248c8010702",
+   "mask": "ffffffffffffffff",
+   "note": "12 figure records of 15 bytes: +0 type (255 none), +1 image, +2 frame, +3 Y (>=177 = not drawn), +4 X, +5..+9 the same NEW, +10..+14 state. Contents at the snapshot are title-screen leftovers (compared first 8 bytes only)"
+  },
+  {
+   "name": "local.room.kill_all",
+   "addr": "0x97B8",
+   "bytes": "060cdd218598110f00dd7e00a7280ddd3600ffdd3605",
+   "mask": "ffffffff0000ffffffffffffffffffffffffffffffff",
+   "note": "room change: every record whose type is not 0 gets type 255 and new type 255 with NO erase plot (the room redraw wipes the screen); patched: nothing (the room-draw hook hides all sprites)"
+  },
+  {
+   "name": "local.room.draw_call",
+   "addr": "0x8C6F",
+   "bytes": "cd2c91cd808edd218598",
+   "mask": "ff0000ff0000ffff0000",
+   "note": "CALL room draw (0x912C, its only caller): clears three flag bytes before it. Patched: CALL to the hide-all hook which then jumps to the room draw"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0xF105",
+   "bank": 0,
+   "bytes": "3e0932ef8b3e45328d5c328f5c3e00cd9b22",
+   "mask": "ffffff0000ffffff0000ff0000ffffff0000",
+   "note": "game start screen set-up: LD A,9 / LD (35823),A / attributes 69 / BORDER 0 / CLS (ROM 0x0DAF via 0xF117). Called once from the game start path (0x8C48)"
+  },
+  {
+   "name": "frame.wait",
+   "addr": "0x8D00",
+   "bytes": "210b8d3a785cbe28fa77c9fb",
+   "mask": "ff0000ffffffffffffffffff",
+   "note": "main-loop frame wait: spins on FRAMES (0x5C78) until it differs from the last value kept in the byte after the routine (not HALT, not the floating bus); called twice a loop, once before each group pass"
+  },
+  {
+   "name": "mask.table",
+   "kind": "data",
+   "addr": "0x95E3",
+   "bytes": "ff003fc00ff003fc",
+   "mask": "ffffffffffffffff",
+   "note": "edge masks by shift (x AND 6): C,B = FF,00 / 3F,C0 / 0F,F0 / 03,FC"
+  },
+  {
+   "name": "gfx.table",
+   "kind": "data",
+   "addr": "0x999E",
+   "bytes": "0004040408040c041004140418041c042004240428042c012d0431043501",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "image table: 15 images x (first frame number, frame count); frame data at (0x8C06) + frame*128 (4 shifts of 32 bytes: 16 rows x 2 bytes); shift 0 (x AND 6 = 0) holds the plain 16x16 picture"
+  },
+  {
+   "name": "local.gfx.base_var",
+   "kind": "data",
+   "addr": "0x8C04",
+   "bytes": "9e99bc99",
+   "mask": "ffffffff",
+   "note": "two game variables: image table address (0x999E) and graphics base (0x99BC), read by setup_old / setup_new"
+  },
+  {
+   "name": "scratch.area",
+   "kind": "data",
+   "addr": "0x6400",
+   "bytes": "00000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "free hook memory: 0x63C5-0x8453 is zero in the snapshot and never read, written or run in 29,672 frames (the dump has the stack low-water at 0x8454)"
+  }
+ ]
+}
