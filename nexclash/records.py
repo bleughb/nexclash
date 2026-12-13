@@ -549,8 +549,9 @@ def dispatch_digest(rec, accepted, mods=None, via=None):
     accepted: the table module engines.find returned for its snapshot, '' = none (generic path).
     via: how the snapshot was accepted ('row' = a detector row, 'footprint' = footprint.py after every row said no,
     'none'); default = the stamp's `via`. A row-accepted record (edition or not) counts only the rows up to its own.
-    A footprint / none record, and a stamp without `via` (before 2026-12-14) that is an edition or that no row names,
-    counts every row and every table."""
+    A footprint / none record reads the dispatch loop, footprint.py and its own table; what the OTHER rows and tables
+    do to its snapshot is proven over the reference snapshots by `selftest.py --dispatch-check`. A stamp without `via`
+    (before 2026-12-14) keeps the older rule: an edition or a game no row names counts every row and every table."""
     table = _engine_table()
     defs, other, whole = _detectors_parts()
     mods = mods or _dep_modules(rec)
@@ -561,13 +562,35 @@ def dispatch_digest(rec, accepted, mods=None, via=None):
     if via is None:
         via = (rec.get('checked') or {}).get('via')
     at = [i for i, r in enumerate(rows) if r[0] == accepted]
+    if via in ('footprint', 'none'):
+        return _sha16([code, other, _detectors_reach(set().union(*used)), _footprint_own(accepted)])
     if via == 'row' and at:
         rows, fallback = rows[:at[0] + 1], False
     else:
-        fallback = via in ('footprint', 'none') or not (accepted and at) or bool(rec.get('edition'))     # no row takes it: footprint.py is asked too
+        fallback = not (accepted and at) or bool(rec.get('edition'))     # no row takes it: footprint.py is asked too
         rows = rows if fallback else rows[:at[0] + 1]
     reach = _detectors_reach({r[1] for r in rows} | set().union(*used))
     return _sha16([code, [r[2] for r in rows], other, reach] + ([_footprint_state()] if fallback else []))
+
+
+def _read_norm(path):
+    plant = _DISPATCH.get('file_plant') or {}
+    if os.path.basename(path) in plant:
+        return plant[os.path.basename(path)]
+    with open(path, 'rb') as fh:
+        return fh.read().replace(b'\r\n', b'\n')
+
+
+def _footprint_own(accepted):
+    """What the footprint fallback reads for ONE record: footprint.py and the sites table of the engine it was taken
+    by (docs/sites/<engine>.json, else derived/). Another game's table is not here (dispatch-check covers it)."""
+    d = os.path.join(ROOT, 'docs', 'sites')
+    own = [p for p in (os.path.join(d, accepted + '.json'), os.path.join(d, 'derived', accepted + '.json'))
+           if accepted and os.path.isfile(p)][:1]
+    h = hashlib.sha256()
+    for f in [os.path.join(PKG, 'footprint.py')] + own:
+        h.update(os.path.basename(f).encode() + b'\0' + _read_norm(f) + b'\0')
+    return h.hexdigest()
 
 
 def _footprint_state():
@@ -596,15 +619,15 @@ def dispatch_selfcheck():
     first, last = order[0], order[-1]
     det_of = dict((r[0], r[1]) for r in table[1])
 
-    def digests(e=None, d=None, fp=None):
+    def digests(e=None, d=None, fp=None, files=None):
         keep = dict(_DISPATCH)
         for k in ('eng', 'det', 'fp'):              # the modules' own imports (the 'use' entries) stay cached
             _DISPATCH.pop(k, None)
-        _DISPATCH.update(eng_src=e or eng, det_src=d or det, fp_plant=fp)
+        _DISPATCH.update(eng_src=e or eng, det_src=d or det, fp_plant=fp, file_plant=files)
         try:
             return {r['name']: dispatch_digest(r, r['checked']['accepted'], mods[r['name']], via[r['name']]) for r in recs}
         finally:
-            for k in ('eng', 'det', 'fp', 'eng_src', 'det_src', 'fp_plant'):
+            for k in ('eng', 'det', 'fp', 'eng_src', 'det_src', 'fp_plant', 'file_plant'):
                 _DISPATCH.pop(k, None)
             _DISPATCH.update({k: keep[k] for k in ('eng', 'det', 'fp') if k in keep})
 
@@ -634,18 +657,25 @@ def dispatch_selfcheck():
     if len(last_row) != 1:
         return ['dispatch selfcheck: the last table row is not on one line']
     foot = {n for n in base if via[n] != 'row'}
+    own_tables = {a for n, a in acc.items() if via[n] == 'footprint'}
+    other_table = next((os.path.basename(f)[:-5] for f in sorted(glob.glob(os.path.join(ROOT, 'docs', 'sites', '*.json')))
+                        if os.path.basename(f)[:-5] not in own_tables), None)
     want('comments and blank lines', digests(eng + '\n# c\n', det + '\n# c\n'), set())
     # a record accepted by row k: a row or detector AFTER k changes nothing; a row BEFORE k, or row k's detector, does
-    want('an engine appended', digests(edit(eng, last_row[0], last_row[0] + row), new_det), foot)
-    want('an engine put first', digests(edit(eng, head, head + row), new_det), set(base))
+    want('an engine appended', digests(edit(eng, last_row[0], last_row[0] + row), new_det), set())
+    want('an engine put first', digests(edit(eng, head, head + row), new_det), rowed)
     want('the find loop', digests(edit(eng, 'def find(snapshot, args=None):', 'def find(snapshot, args=None, _x=0):')), set(base))
-    want('the first detector', digests(None, edit(det, 'def %s(snap' % det_of[first], 'def %s(snap, _x=0' % det_of[first])), set(base))
+    want('the first detector', digests(None, edit(det, 'def %s(snap' % det_of[first], 'def %s(snap, _x=0' % det_of[first])), rowed)
     want('the last detector', digests(None, edit(det, 'def %s(snap' % det_of[last], 'def %s(snap, _x=0' % det_of[last])),
-         foot | {n for n in rowed if acc[n] == last})
+         {n for n in rowed if acc[n] == last})
     mid = order[len(order) // 2]
     want('a detector in the middle', digests(None, edit(det, 'def %s(snap' % det_of[mid], 'def %s(snap, _x=0' % det_of[mid])),
-         foot | {n for n in rowed if order.index(acc[n]) >= len(order) // 2})
-    want('a sites table or footprint.py', digests(fp='planted'), foot)
+         {n for n in rowed if order.index(acc[n]) >= len(order) // 2})
+    want('footprint.py', digests(files={'footprint.py': b'planted'}), foot)
+    want('a sites table of a game no record uses as its own', digests(files={other_table + '.json': b'planted'}), set())
+    for t in sorted(own_tables)[:1]:
+        want('the record\'s own sites table', digests(files={t + '.json': b'planted'}),
+             {n for n in foot if acc[n] == t})
     want('an import in detectors.py', digests(None, edit(det, 'import json\n', 'import json\nimport glob\n')), set(base))
     stamp_, now = {'nexclash/engines.py': 'a', 'dispatch': 'd'}, {'nexclash/engines.py': 'b', 'dispatch': 'd'}
     if changed(stamp_, now) or not changed(stamp_, dict(now, dispatch='e')) or not changed({'nexclash/engines.py': 'a'}, now) \

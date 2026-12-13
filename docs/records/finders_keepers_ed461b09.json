@@ -113,9 +113,10 @@
    "recipe": "3d7013e4affddb58",
    "proof": "a6917c926f8302e0",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "d3359e29e0727ca0"
   },
   "date": "2026-12-13",
-  "accepted": "finders_keepers"
+  "accepted": "finders_keepers",
+  "via": "row"
  }
 }

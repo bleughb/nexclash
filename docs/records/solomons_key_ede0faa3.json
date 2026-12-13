@@ -114,9 +114,10 @@
    "recipe": "0c84b5932d967dc8",
    "proof": "77a7c6eee2d2f53b",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "6c44648386648fac"
   },
   "date": "2026-12-13",
-  "accepted": "solomons_key"
+  "accepted": "solomons_key",
+  "via": "row"
  }
 }

@@ -167,9 +167,10 @@
    "recipe": "d7752840530eae68",
    "proof": "3d72493eba7800e6",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "a8eb522035391df6"
   },
   "date": "2026-12-13",
-  "accepted": "platoon"
+  "accepted": "platoon",
+  "via": "row"
  }
 }

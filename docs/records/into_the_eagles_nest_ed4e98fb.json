@@ -136,9 +136,10 @@
    "recipe": "640f540ea4b9074b",
    "proof": "ccf54f0391c79f13",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "7bc0c8c23e4d6160"
   },
   "date": "2026-12-13",
-  "accepted": "into_the_eagles_nest"
+  "accepted": "into_the_eagles_nest",
+  "via": "row"
  }
 }

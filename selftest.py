@@ -20,6 +20,9 @@
     python selftest.py --rules             the dependency rule (records.py), no game data; CI runs it.
     python selftest.py --adopt-dispatch    give current checked stamps their dispatch digest and `via` (records.py), no
                                            rebuild; touches nothing else and no record that is due.
+    python selftest.py --dispatch-check    maintainers, before a merge that adds an engine row or sites table: engines.find
+                                           and every detector over the reference snapshots (~16 s); the accepting engine and
+                                           `via` must be the stamps', no unlisted snapshot taken by two detectors.
     python selftest.py --tools-ci          every --tools check that needs no game data (CI runs it); the rest is listed
                                            as SKIPPED with a count, never as passed; the audits docs/audit_open.json pins
                                            are reported as known open. Plain --tools (with the folder) stays strict.
@@ -58,6 +61,7 @@ the release zip = no push access). Offline maintainers: NEXCLASH_MAINTAINER=1 sk
 import concurrent.futures
 import threading
 import datetime
+import time
 import hashlib
 import io
 import json
@@ -1071,6 +1075,121 @@ def adopt_dispatch(src):
     return n
 
 
+# --dispatch-check: engines.find over every reference snapshot the records name. The digest of a footprint / generic-path
+# record (records.dispatch_digest) leaves the other rows and tables out; this check is what covers them.
+# A snapshot accepted by more than one detector row is a fault unless the pair is listed here, with the reason.
+# Pairs are (earlier row, later row) in table order; the earlier one wins in engines.find.
+DISPATCH_OVERLAPS = {
+    ('cauldron_v11', 'cauldron'): 'opt-in row (a condition on the auto arguments): the rework of the base game',
+    ('wally2', 'wally'): 'opt-in row: the rework of the base game',
+    ('jetpac_v11', 'jetpac'): 'opt-in row: the rework of the base game',
+    ('matchday_v2', 'matchday'): 'opt-in row: the rework of the base game',
+    ('rainbow_z80n', 'rainbow'): 'opt-in row: the Z80N rework of the base game',
+    ('incredible_shrinking_fireman_add_GPT6_ASTRA', 'incredible_shrinking_fireman_add_opus'):
+        'opt-in row (ASTRA edition) over the OPUS row on the same dump',
+    ('incredible_shrinking_fireman_add_GPT6_ASTRA', 'finders_keepers'):
+        'opt-in row over a real overlap: the Fireman dump is also a Finders Keepers dump to that detector',
+    ('incredible_shrinking_fireman_add_opus', 'finders_keepers'):
+        'real overlap: table order decides (the Fireman row is first)',
+    ('kosmos', 'heartbroken'): 'real overlap: table order decides (Kosmos is first)',
+}
+
+
+def dispatch_overlap_problems(accepting, allowed=None):
+    """accepting {snapshot: [detector rows that accept it, in table order]} -> problems: every pair of rows accepting
+    one snapshot must be in `allowed` (default DISPATCH_OVERLAPS), and every allowed pair must still occur (a stale
+    entry hides nothing today but would excuse a new overlap later)."""
+    allowed = DISPATCH_OVERLAPS if allowed is None else allowed
+    bad, used = [], set()
+    for snap, rows in sorted(accepting.items()):
+        for i, a in enumerate(rows):
+            for b in rows[i + 1:]:
+                if (a, b) in allowed:
+                    used.add((a, b))
+                else:
+                    bad.append('%s is accepted by two detector rows, %s and %s (%s decides): not in the allow-list '
+                               '(selftest.DISPATCH_OVERLAPS)' % (snap, a, b, a))
+    bad += ['allow-list entry %s -> %s matches no snapshot any more: remove it' % k for k in sorted(set(allowed) - used)]
+    return bad
+
+
+def dispatch_stamp_problems(found, stamped):
+    """found / stamped {record: (engine, via)} -> problems: the engine or `via` engines.find gives now is not the stamp's.
+    A stamp with no `via` (None) is judged on the engine alone, and listed by the caller."""
+    bad = []
+    for n in sorted(found):
+        want, got = stamped.get(n), found[n]
+        if want is None:
+            continue
+        if got[0] != want[0] or (want[1] is not None and got[1] != want[1]):
+            bad.append('%s: engine dispatch now takes its snapshot by %s via %s, the stamp says %s via %s' % (
+                n, got[0] or '(nothing)', got[1], want[0] or '(nothing)', want[1] or '(no via)'))
+    return bad
+
+
+def dispatch_check_logic():
+    """No game data: the two judgements above on made-up rows, planted faults included. -> problems"""
+    bad = []
+    ok = {('a', 'b'): 'x'}
+    if dispatch_overlap_problems({'s1': ['a', 'b'], 's2': ['c']}, ok):
+        bad.append('dispatch-check: an allowed overlap was reported')
+    if len(dispatch_overlap_problems({'s1': ['a', 'b'], 's2': ['c', 'd']}, ok)) != 1:
+        bad.append('dispatch-check: an overlap outside the allow-list was not reported once')
+    if len(dispatch_overlap_problems({'s1': ['b', 'a']}, ok)) != 2:      # the other order is another pair + a stale entry
+        bad.append('dispatch-check: a reversed pair was not refused')
+    if len(dispatch_overlap_problems({'s1': ['c']}, ok)) != 1:
+        bad.append('dispatch-check: a stale allow-list entry was not reported')
+    if dispatch_overlap_problems({'s1': ['a', 'b', 'c'], }, {('a', 'b'): 1, ('a', 'c'): 1, ('b', 'c'): 1}):
+        bad.append('dispatch-check: three rows on one snapshot, all pairs allowed, were reported')
+    st = {'g': ('eng', 'footprint'), 'h': ('eng2', None), 'i': ('', 'none')}
+    if dispatch_stamp_problems({'g': ('eng', 'footprint'), 'h': ('eng2', 'row'), 'i': ('', 'none')}, st):
+        bad.append('dispatch-check: a matching stamp was reported')
+    for name, found in (('a detector now takes a footprint snapshot', {'g': ('eng', 'row')}),
+                        ('another engine', {'g': ('eng9', 'footprint')}),
+                        ('a generic game taken by a table', {'i': ('eng', 'footprint')}),
+                        ('a via-less stamp, other engine', {'h': ('eng3', 'row')})):
+        if len(dispatch_stamp_problems(found, st)) != 1:
+            bad.append('dispatch-check: planted fault not reported: %s' % name)
+    return bad
+
+
+def dispatch_check(src):
+    """engines.find and every detector over every snapshot the records name (needs the reference folder): the engine and
+    `via` must be the stamp's, and no snapshot may be accepted by two detector rows outside DISPATCH_OVERLAPS.
+    -> (problems, note lines)"""
+    from skoolkit.snapshot import Snapshot
+    from nexclash import engines, detectors
+    found, stamped, snaps, notes, missing = {}, {}, {}, [], []
+    for r in R.all_records():
+        c = r.get('checked') or {}
+        got = accepted_via(r, src)
+        if got is None:
+            missing.append(r['name'])
+            continue
+        found[r['name']] = got
+        if 'accepted' in c:
+            via = c.get('via') or ('row' if c['accepted'] and not r.get('edition') else None)
+            stamped[r['name']] = (c['accepted'], via)
+        snaps.setdefault(os.path.join(src, r['inputs']['snapshot']['path']), []).append(r['name'])
+    accepting = {}
+    for z, names in snaps.items():
+        snap = Snapshot.get(z)
+        hit = [name for name, det, _ in engines.ENGINES if getattr(detectors, det)(snap)]
+        if len(hit) > 1:
+            accepting[names[0]] = hit
+    bad = dispatch_stamp_problems(found, stamped) + dispatch_overlap_problems(accepting)
+    noem = sorted(n for n in found if n in stamped and stamped[n][1] is None)
+    notes.append('dispatch-check: %d snapshot(s) of %d record(s) run through %d detector rows and the footprint fallback'
+                 % (len(snaps), len(found), len(engines.ENGINES)))
+    if noem:
+        notes.append('%d record(s) have no `via` stamped (engine checked; --adopt-dispatch stamps it, a record due for another '
+                     'reason gets it when it is next rebuilt): %s' % (len(noem), ', '.join(noem)))
+    if missing:
+        notes.append('%d record(s) not run (no auto rebuild, or the snapshot is not in the folder): %s'
+                     % (len(missing), ', '.join(missing)))
+    return bad, notes
+
+
 def yolk128_copy_problems(dizzy6_src, detectors_src):
     """detectors.py's yolk128 copy of dizzy6.layout, _ABS_OPS and _w (it may not import an engine module) must equal
     the original: bodies and values compared as ASTs (the names aside)."""
@@ -1576,6 +1695,11 @@ def tools_check(src, ci=False):
           '"nexclash.py record"), --classic the first recorder, `auto` unchanged%s' % (
               'OK' if not dbad else 'FAIL', '' if not dbad else ' (%s)' % str(dbad)[:300]))
     cbad += len(dbad)
+    kbad = dispatch_check_logic()
+    print('%-4s tools: --dispatch-check judgements on made-up rows (an allowed overlap passes; an unlisted one, a reversed '
+          'pair, a stale allow-list entry, a changed engine or via fail)%s' % (
+              'OK' if not kbad else 'FAIL', '' if not kbad else ' (%s)' % str(kbad)[:300]))
+    cbad += len(kbad)
     from nexclash import jnext                 # play checks: soak / pace / flicker / looksheet (docs/CHECKS.md)
     for name, jbad in jnext.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not jbad else 'FAIL', name, '' if not jbad else ' (%s)' % str(jbad)[:200]))
@@ -2546,7 +2670,7 @@ def record_is_new(name):
 
 def contributor_gate(flags, game):
     """None when the run is allowed, else the reason it is not (no push access)."""
-    if flags & {'--plan', '--canary', '--smoke', '--tools'} and not flags & {'--affected', '--full'}:
+    if flags & {'--plan', '--canary', '--smoke', '--tools', '--dispatch-check'} and not flags & {'--affected', '--full'}:
         return None
     if game and record_is_new(game) and not flags & {'--affected', '--full'}:
         return None
@@ -2572,7 +2696,8 @@ def main():
     src = reference_dir(pos)
     flags = set(x for x in sys.argv[1:] if x.startswith('--'))
     known = {'--plan', '--full', '--smoke', '--canary', '--tools', '--game', '--affected', '--verify',
-             '--stamp', '--jobs', '--human', '--quick', '--work', '--rules', '--tools-ci', '--adopt-dispatch'}
+             '--stamp', '--jobs', '--human', '--quick', '--work', '--rules', '--tools-ci', '--adopt-dispatch',
+             '--dispatch-check'}
     if '-h' in sys.argv[1:] or flags - known:   # an unknown flag used to start a release run
         print(__doc__)
         bad = sorted(flags - known - {'--help'})
@@ -2609,6 +2734,10 @@ def main():
     if gate:
         print(gate)
         return 3
+    if '--dispatch-check' in flags and not os.path.isdir(src):
+        print('selftest: --dispatch-check needs the reference folder (the snapshots the records name): set NEXCLASH_REFERENCE '
+              'or pass FOLDER. It is a maintainer check; without game data `--tools-ci` tests its logic on made-up rows.')
+        return 1
     if not os.path.isdir(src):
         sys.exit(__doc__)
     if '--smoke' in flags:
@@ -2618,6 +2747,12 @@ def main():
     if '--tools' in flags:
         bad = tools_check(src)
         print('TOOLS %s' % ('PASSED' if not bad else 'FAILED'))
+        return 1 if bad else 0
+    if '--dispatch-check' in flags:
+        t0 = time.time()
+        bad, notes = dispatch_check(src)
+        print('\n'.join(notes + ['FAIL ' + b for b in bad]))
+        print('DISPATCH-CHECK %s (%.0f s)' % ('FAILED: %d problem(s)' % len(bad) if bad else 'PASSED', time.time() - t0))
         return 1 if bad else 0
     if '--adopt-dispatch' in flags:
         print('adopted: %d current checked stamp(s) now carry their dispatch digest' % adopt_dispatch(src))

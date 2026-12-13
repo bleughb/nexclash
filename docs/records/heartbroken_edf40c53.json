@@ -152,9 +152,10 @@
    "recipe": "dc08389165df5f83",
    "proof": "5421dd6661b7cdb0",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "077f1e330a0005d1"
   },
   "date": "2026-12-13",
-  "accepted": "heartbroken"
+  "accepted": "heartbroken",
+  "via": "row"
  }
 }

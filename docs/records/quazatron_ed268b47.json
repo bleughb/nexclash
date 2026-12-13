@@ -173,9 +173,10 @@
    "recipe": "e0a476e5120081a1",
    "proof": "117a525e6fb4ac59",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "3210b47ebd83c67a"
   },
   "date": "2026-12-13",
-  "accepted": "quazatron"
+  "accepted": "quazatron",
+  "via": "row"
  }
 }

@@ -179,9 +179,10 @@
    "recipe": "336a6e9c738d9694",
    "proof": "992969190dc732a6",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "4ad53f2afe92e638"
   },
   "date": "2026-12-13",
-  "accepted": "bubble_bobble"
+  "accepted": "bubble_bobble",
+  "via": "row"
  }
 }

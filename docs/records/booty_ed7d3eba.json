@@ -156,9 +156,10 @@
    "recipe": "0558b6f417f8dd88",
    "proof": "e42f6f3117081c94",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "564b5ea610e3ed21"
   },
   "date": "2026-12-13",
-  "accepted": "booty"
+  "accepted": "booty",
+  "via": "row"
  }
 }
