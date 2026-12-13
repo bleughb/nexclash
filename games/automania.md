@@ -46,6 +46,15 @@ Always ask: whether figures that cancel against scenery (dark over bright) shoul
 Also: recording gaps: callers 0xB676 and 0xB75F (room object lists), the attribute painters 0xB8E9, 0xB8F2, 0xB96F, 0xB9DE, rooms and levels not reached; keyboard controls from the menu (Q/A/O/P/M, Sinclair, Kempston).
 Attach: preview.png, game.nex (plain, hardware test).
 
+## Verification
+`python selftest.py --game automania --verify --stamp` (about 18 minutes, 1,051 s in the first run): the original game is replayed on the C simulator over the whole recording (183,013 frames); at every hook site the displaced code and the hook run from the same state and the sprite layer is compared with the XOR rule. First full run: 524,499 plots (draw 262,754, erase 261,376, static 369), 1 play-area clear, 123 room draws, 23,345,696 figure bytes and 31,890,999 sprite pixels compared, most sprites 17 at once, 10 still shown at the end, 0 ink pixels past the edges, IDENTICAL; unit cases 1,468 pass; 10 broken builds are caught by the unit cases and nine by the real recording (the tenth, a static caller, was outside its 2,500-frame window until the caller was changed: see Lessons). ROM paths: 0 ROM bytes used. Cell redraws 321,468, of them 224 under a live figure (the original loses that part of the figure's ink, the sprite keeps the whole figure: a small known difference). Figures with ink above the cleared area at a clear: 4.
+
+## Pacing
+The game has no frame sync and takes no interrupt, so hook time is slowdown. Modelled, not measured (JNext not run): per call 789 T (plot entry), 137 T (tail), 794 T (clear), 774 T (room draw) at the model's clock; 486,461,684 T over 183,013 frames is 2,658 T per frame, at most 3.8% of a 69,888 T frame, against about 5,500 T for one original plot. The hooks run at 28 MHz and give the speed back at every exit.
+
+## Screen reads
+The game reads the screen only through the plotter's XOR and the attribute cells below the player (0xBFB2). The neutralised-paint replay (40,000 frames) and the whole-recording check showed the player's paint is not read back, so no attribute shadow is needed and every pixel and attribute stays the original's.
+
 ## Lessons
 - [kb lesson.128k-snapshot-may-be-48k-game: evidence extended with Automania] worked: 7FFD/OUT/ROM-fetch census over all 183,013 frames (one pass, 0 ROM fetches, OUT 0xFE only) plus a static scan of OUT opcodes settled 48K in about 12 minutes; extends the kb lesson with Automania.
 - [kb lesson.figure-colour-cells-read-back-as-map: neutralised-paint replay added as the test] [card detect.gameplay-screen-readers §Use] worked: before declaring the attribute-shadow class, replay with the figure's colour paint neutralised by putting the old value back in the replay hook after the write (equal instruction count keeps the RZX in sync) and diff the reader's (frame, cell, value) trace: 0 differences in 40,000 frames; extends the lesson with a test that avoids a false stop. Fails if the read result changes the game later than the window.
