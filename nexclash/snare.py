@@ -469,6 +469,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, shot=None):
                     drawn.pop(R[3], None)
         if pc in (A_BEGIN, A_EXIT):
             drawn.clear()
+        if pc == A_DISS:                     # the effect leaves the figure's picture on the screen at the record's position
+            ix = R[8] << 8 | R[9]
+            i = (ix - LIST) // 16
+            if i < NPAT and M[ix + 5] in SPRITE_TYPES:
+                drawn[i] = (M[ix + 2] * 8 + 2 * M[ix + 4], M[ix + 1] * 8 + 2 * M[ix + 3])
         if pc == A_BEGIN:
             box['base'] = box['frame']
         if not (in_window(box['frame']) or pc in (A_BEGIN, A_DISS)):
