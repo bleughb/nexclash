@@ -34,6 +34,7 @@ OSCOPY_OFF = 0xF800 - 0xE000    # asm OSCOPY in the module page
 SETUP_ORG = zt.STUB_ORG + 0x1000
 SA_SITE, LD_SITE = 0x04C6, 0x0562
 SA_ORIG, LD_ORIG = bytes.fromhex('21801f'), bytes.fromhex('dbfe1f')
+RST8_ORIG = bytes.fromhex('2a5d5c')     # 0x0008: LD HL,(CH_ADD), the first of the error report's three instructions
 
 
 def profile():
@@ -70,8 +71,9 @@ def setup_code():
     return c + b'\xC9'
 
 
-def alt_images():
-    """(low 8K, high 8K) of alt ROM image 1: Sinclair's 48K ROM with the two jumps and the stubs."""
+def alt_images(gdos=False):
+    """(low 8K, high 8K) of alt ROM image 1: Sinclair's 48K ROM with the two jumps and the stubs. gdos: also RST 8
+    (0x0008) to g_stub, the +D / DISCiPLE hooks (only for a program that calls them: gdos_sites)."""
     rom = zt.rom48()
     h = profile()
     low = bytearray(rom[:0x2000])
@@ -95,6 +97,14 @@ def alt_images():
     if set(hi[st:st + len(stubs)]) != {0xFF}:
         raise ValueError('the print stubs\' place is not free in the 48K ROM')
     hi[st:st + len(stubs)] = stubs
+    if gdos:
+        if bytes(low[0x0008:0x000B]) != RST8_ORIG:
+            raise ValueError('48K ROM differs at 0x0008')
+        low[0x0008:0x000B] = bytes.fromhex(h['rom08'])
+        g, code = int(h['syms']['g_stub'], 16) - 0x2000, bytes.fromhex(h['romgd'])
+        if set(hi[g:g + len(code)]) != {0xFF}:
+            raise ValueError('the G+DOS stub\'s place is not free in the 48K ROM')
+        hi[g:g + len(code)] = code
     return bytes(low), bytes(hi)
 
 
@@ -130,6 +140,13 @@ class SdPatch:
             self.altrom0 = (0x2000, 0x2000)          # the editor ROM as it is: no bytes of the build over it
             self.extra_banks[MP_BANK] = module_page(self.tape, snap.port7ffd)
         self.copies = patch_copies(snap)
+        self.gdos = gdos_sites(_ram(snap)) if not snap.is128 or snap.port7ffd & 0x10 else []
+        if self.gdos:                               # RST 8 to the module's G+DOS hooks (alt ROM image 1 only)
+            low, hi = alt_images(gdos=True)
+            self.altrom_low = (ALT_LO_PAGE, low)
+            self.page = hi
+            self.extra_banks[ALT_HI_PAGE // 2] = hi + bytes(8192)
+            self.extra_banks[ALT_LO_PAGE // 2] = low + bytes(8192)
         if self.skip_manual:
             from . import manualskip
             self.manual = manualskip.apply(snap)
@@ -495,6 +512,37 @@ def patch_copies(snap):
     return done
 
 
+# +D / DISCiPLE (G+DOS) file hooks: RST 8 + code, IX = the UFIA (docs/SDSAVE.md "Disk saving"). The module takes
+# HOFLE / HSVBK / CFSM (save) and HGFLE / LBYT / HLDBK (load), HERAZ, PATCH, REST and select drive (0x21); any other
+# code from 0x33 to 0x47 returns an error (carry).
+GDOS_HOOKS = {0x33: 'HXFER', 0x34: 'OFSM', 0x35: 'HOFLE', 0x36: 'SBYT', 0x37: 'HSVBK', 0x38: 'CFSM', 0x39: 'PNTP',
+              0x3A: 'COPS', 0x3B: 'HGFLE', 0x3C: 'LBYT', 0x3D: 'HLDBK', 0x3E: 'WSAD', 0x3F: 'RSAD', 0x40: 'REST',
+              0x41: 'HERAZ', 0x42: 'large dump', 0x43: 'PCAT', 0x44: 'HRSAD', 0x45: 'HWSAD', 0x46: 'streams',
+              0x47: 'PATCH'}
+GDOS_TAKEN = {0x35, 0x37, 0x38, 0x3B, 0x3C, 0x3D, 0x40, 0x41, 0x47}
+
+
+def gdos_sites(ram):
+    """The program's G+DOS file routines: [(at, what)] for each RST 8 / HOFLE or HGFLE with LD IX,nn within 32 bytes
+    before it and its block hook (HSVBK, or LBYT / HLDBK) within 96 bytes after, every hook of that routine set
+    being one the module takes (the plan's rule, C:\\1NEXT\\sdsave_survey\\disks\\disks.py, less the variants no
+    program was found with)."""
+    out = []
+    for m in re.finditer(rb'\xCF[\x35\x3B]', ram[0x4000:]):
+        a = 0x4000 + m.start()
+        if b'\xDD\x21' not in ram[max(0x4000, a - 32):a]:
+            continue
+        after = ram[a + 2:a + 98]
+        want = (b'\xCF\x37',) if ram[a + 1] == 0x35 else (b'\xCF\x3C', b'\xCF\x3D')
+        if not any(w in after for w in want):
+            continue
+        hooks = {ram[k + 1] for k in range(max(0x4000, a - 32), min(len(ram) - 1, a + 98))
+                 if ram[k] == 0xCF and ram[k + 1] in GDOS_HOOKS}
+        if hooks <= GDOS_TAKEN:
+            out.append((a, ' '.join(GDOS_HOOKS[h] for h in sorted(hooks))))
+    return out
+
+
 def _ram(snap):
     if snap.is128:
         return bytes(16384) + snap.banks[5] + snap.banks[2] + snap.banks[snap.port7ffd & 7]
@@ -567,6 +615,9 @@ def scan(z80):
                                                                                                 b'\xED\x78'))
     sa, ld, saves = copy_sites(ram)
     rom1 = not snap.is128 or bool(snap.port7ffd & 0x10)
+    for at, hooks in gdos_sites(ram):
+        add('+d disk', at, 'G+DOS file routine (RST 8: %s): to <NAME>.TAP on the card' % hooks if rom1 else
+            'G+DOS file routine (RST 8: %s): not taken over (ROM 0 paged in the snapshot)' % hooks, rom1, True)
     taken = [a for a in sa + (ld if saves else []) if rom1]
     for lo, hi, what in ((0x04C2, 0x053F, 'SA-BYTES'), (0x0556, 0x0605, 'LD-BYTES')):
         for s_, r, n in _runs(ram, rom, lo, hi):
@@ -1028,6 +1079,17 @@ class Machine:
                 a = 1
             else:
                 a = 0
+        elif fn == 0xAD:                                             # F_UNLINK
+            name, p = '', ix
+            while mem[p] and len(name) < 64:
+                name, p = name + chr(mem[p]), p + 1
+            self.calls.append(('unlink', name))
+            if a != ord('*') or not 0x4000 <= ix < 0xBFE0:
+                bad('unlink', a, hex(ix))
+            if name in self.files and not self.fail_write:
+                del self.files[name]
+            else:
+                a, err = 5, True
         elif fn == 0x9B:
             self.calls.append(('close',))
             err = self.open.pop(a, None) is None
@@ -1072,7 +1134,7 @@ class Machine:
             if pc == 0x0008 and self.nr[0x0A] & 0x10:
                 self.esx(R, sim)
                 continue
-            if pc == 0x0008:
+            if pc == 0x0008 and self.peek(0x0008) != 0xC3:          # not a G+DOS build's JP g_stub
                 self.bad.append(('RST 8 with automap off',))
                 break
             sim.opcodes[sim.memory[pc]]()
@@ -2215,6 +2277,154 @@ def copies_check(neg=False):
     return probs
 
 
+def _asm(org, items):
+    """A few bytes of Z80 with labels: items are bytes, 'name:' (a label) or ('jr', op, 'name') -> bytes."""
+    lab, at, fix, out = {}, org, [], bytearray()
+    for it in items:
+        if isinstance(it, str):
+            lab[it[:-1]] = org + len(out)
+        elif isinstance(it, tuple):
+            out += bytes([it[1], 0])
+            fix.append((len(out) - 1, it[2]))
+        else:
+            out += it
+    for k, name in fix:
+        out[k] = (lab[name] - (org + k + 1)) & 255
+    return bytes(out)
+
+
+GD_UFIA, GD_HEAD, GD_SAVE, GD_LOAD, GD_MISC = 0xA000, 0xA100, 0x9000, 0x9040, 0x9200
+GD_DATA, GD_LEN = 0xDF80, 0x0200            # the block crosses into slot 7
+
+
+def _gdos_snapshot(path, name=b'SAVEGAME1 '):
+    """A 48K .z80 made here (no game data) with a G+DOS file routine in PAW's call order (IX = the UFIA; HOFLE /
+    HSVBK / CFSM after HERAZ, as Cyrus II; HGFLE, 9 x LBYT, HLDBK) and a UFIA: CODE, GD_LEN bytes at GD_DATA."""
+    _test_snapshot(path)
+    raw = bytearray(open(path, 'rb').read())
+    ram = memoryview(raw)[30:]
+
+    def put(a, b):
+        ram[a - 0x4000:a - 0x4000 + len(b)] = b
+    put(GD_SAVE, _asm(GD_SAVE, [b'\xDD\x21' + GD_UFIA.to_bytes(2, 'little'), b'\xCF\x41', b'\xCF\x35',
+                                ('jr', 0x38, 'f'), b'\xED\x5B' + (GD_UFIA + 18).to_bytes(2, 'little'),
+                                b'\xED\x4B' + (GD_UFIA + 16).to_bytes(2, 'little'), b'\xCF\x37', ('jr', 0x38, 'f'),
+                                b'\xCF\x38', ('jr', 0x38, 'f'), b'\xB7\xC9', 'f:', b'\x37\xC9']))
+    put(GD_LOAD, _asm(GD_LOAD, [b'\xDD\x21' + GD_UFIA.to_bytes(2, 'little'), b'\xCF\x3B', ('jr', 0x38, 'f'),
+                                b'\x11' + GD_HEAD.to_bytes(2, 'little'), b'\x06\x09', 'l:', b'\xC5\xD5\xCF\x3C\xD1\xC1\x12\x13',
+                                ('jr', 0x10, 'l'), b'\xED\x5B' + (GD_HEAD + 3).to_bytes(2, 'little'),
+                                b'\xED\x4B' + (GD_HEAD + 1).to_bytes(2, 'little'), b'\xCF\x3D', ('jr', 0x38, 'f'),
+                                b'\xB7\xC9', 'f:', b'\x37\xC9']))
+    put(GD_MISC, bytes.fromhex('210000cf47c9' 'cf36c9' '3e01cf21c9' 'cf05'))    # PATCH; SBYT; select drive; error 6
+    put(GD_UFIA, bytes([1, 0, 0, ord('d'), 4]) + name + bytes([3]) + GD_LEN.to_bytes(2, 'little') +
+        GD_DATA.to_bytes(2, 'little') + b'\xFF\xFF\x00\x00')
+    open(path, 'wb').write(bytes(raw))
+
+
+def gdos_check(neg=True):
+    """The +D / DISCiPLE (G+DOS) hooks on the model -> [problems]: a synthetic program saves through HOFLE / HSVBK /
+    CFSM (after HERAZ) and loads back through HGFLE / LBYT / HLDBK; <program>.TAP and <NAME>.TAP hold the tape header
+    and the data block as a ROM SAVE "NAME" CODE would; a second save replaces <NAME>.TAP; a missing name, SBYT
+    (not taken) fail with carry; PATCH gives HL = 1; any other RST 8 code still reaches the ROM's error report;
+    IM 2. Negative controls: a build without the RST 8 jump, and a module that saves the header from game memory."""
+    import tempfile
+    probs = []
+
+    def ck(cond, *what):
+        if not cond:
+            probs.append(('G+DOS',) + what)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        z80 = os.path.join(tmp, 'gdtest.z80')
+        _gdos_snapshot(z80)
+        nex = os.path.join(tmp, 'gdtest.nex')
+        build(z80, nex, 'GDTEST.TAP', printer_cfg=False)
+        sure = [(f['kind'], f['handled']) for f in scan(z80)[1] if f['sure']]
+        ck(sure.count(('+d disk', True)) == 2, 'scan', sure)
+        plain = os.path.join(tmp, 'sdtest.z80')
+        _test_snapshot(plain)
+        ck(not gdos_sites(_ram(zt.Z80Snapshot(plain))), 'a program without G+DOS calls found to have them')
+        from . import nextboot as nb
+        _, t0, tn = nb.tail_of(nex)
+        for p in nb.check(nex, z80, patch=SdPatch('GDTEST.TAP'), nexload=True, tail=(t0, t0 + tn)):
+            probs.append(('G+DOS boot',) + (tuple(p) if isinstance(p, tuple) else (p,)))
+        for im in (1, 2):
+            m = Machine(nex, im=im)
+            data = bytes((k * 11 + 5) & 255 for k in range(GD_LEN))
+            for k, v in enumerate(data):
+                m.poke(GD_DATA + k, v)
+            how, R, bad = m.call(GD_SAVE, {})
+            ck(how == 'ret' and not bad and not R[1] & 1 and R[26] == 1, 'save', im, how, bad[:2], R[1] & 1)
+            hd = bytes([3]) + b'SAVEGAME1 ' + GD_LEN.to_bytes(2, 'little') + GD_DATA.to_bytes(2, 'little') + b'\xFF\xFF'
+            pair = tap_block(0, hd) + tap_block(0xFF, data)
+            ck(m.files.get('GDTEST.TAP') == pair, 'the program\'s file', len(m.files.get('GDTEST.TAP', b'')))
+            ck(m.files.get('SAVEGAME.TAP') == pair, 'SAVEGAME.TAP', len(m.files.get('SAVEGAME.TAP', b'')))
+            for k in range(GD_LEN):
+                m.poke(GD_DATA + k, 0)
+            for k in range(9):
+                m.poke(GD_HEAD + k, 0)
+            how, R, bad = m.call(GD_LOAD, {})
+            ck(how == 'ret' and not bad and not R[1] & 1 and R[26] == 1, 'load', im, how, bad[:2], R[1] & 1)
+            ck(bytes(m.peek(GD_DATA + k) for k in range(GD_LEN)) == data, 'the data loaded back')
+            ck(bytes(m.peek(GD_HEAD + k) for k in range(9)) == bytes([3]) + GD_LEN.to_bytes(2, 'little') +
+               GD_DATA.to_bytes(2, 'little') + b'\xFF\xFF\x00\x00', 'the 9-byte header from LBYT',
+               bytes(m.peek(GD_HEAD + k) for k in range(9)).hex())
+        data2 = bytes(range(256)) * 2
+        for k, v in enumerate(data2):
+            m.poke(GD_DATA + k, v)
+        how, R, bad = m.call(GD_SAVE, {})
+        ck(m.files.get('SAVEGAME.TAP') == tap_block(0, hd) + tap_block(0xFF, data2), 'a second save does not replace')
+        ck(('unlink', 'SAVEGAME.TAP') in m.calls, 'HERAZ did not delete the file')
+        ck(len(m.files.get('GDTEST.TAP', b'')) == 2 * len(pair), 'the program\'s file has not both saves')
+        for k, v in enumerate(b'NOFILE    '):
+            m.poke(GD_UFIA + 5 + k, v)
+        how, R, bad = m.call(GD_LOAD, {})
+        ck(how == 'ret' and not bad and R[1] & 1, 'a missing file loads', how, bad[:2])
+        how, R, bad = m.call(GD_SAVE, {})                           # HERAZ of a missing file: no error
+        ck(how == 'ret' and not bad and not R[1] & 1 and 'NOFILE.TAP' in m.files, 'save after HERAZ of nothing')
+        how, R, bad = m.call(GD_MISC, {})
+        ck(how == 'ret' and not bad and (R[6] << 8 | R[7]) == 1, 'PATCH', how, R[6] << 8 | R[7])
+        how, R, bad = m.call(GD_MISC + 6, {})
+        ck(how == 'ret' and not bad and R[1] & 1 and R[0] == 6, 'SBYT not taken: carry, A = 6', how, R[1] & 1, R[0])
+        how, R, bad = m.call(GD_MISC + 9, {})
+        ck(how == 'ret' and not bad and not R[1] & 1, 'select drive', how, bad[:2])
+        sim = m._sim(dict(PC=GD_MISC + 14, SP=0xFF00, IY=0x5C3A))     # RST 8 / 05: the ROM's error report as before
+        m.poke(0x5C5D, 0x34)
+        m.poke(0x5C5E, 0x12)
+        n = 0
+        while sim.registers[24] != 0x000B and n < 200:
+            sim.opcodes[sim.memory[sim.registers[24]]]()
+            n += 1
+        R = sim.registers
+        ck(R[24] == 0x000B and (R[6] << 8 | R[7]) == 0x1234 and R[12] == 0xFEFE and
+           (m.peek(0xFEFE) | m.peek(0xFEFF) << 8) == GD_MISC + 15, 'another RST 8 code does not reach the ROM',
+           hex(R[24]), hex(R[12]))
+        if neg:
+            g = globals()
+            real = g['gdos_sites']
+            try:
+                g['gdos_sites'] = lambda ram: []
+                nex2 = os.path.join(tmp, 'gdneg.nex')
+                build(z80, nex2, 'GDTEST.TAP', printer_cfg=False)
+            finally:
+                g['gdos_sites'] = real
+            m = Machine(nex2)
+            how, R, bad = m.call(GD_SAVE, {})
+            if how == 'ret' and not bad and 'SAVEGAME.TAP' in m.files:
+                probs.append(('negative control passed', 'G+DOS without the RST 8 jump'))
+            src = bytes.fromhex('3aebf2b7c0')                     # mem_at: V_SRC, the header in the module's page
+            if module_bytes().count(src) != 1:
+                probs.append(('negative control site', 'G+DOS header from game memory'))
+            else:
+                m = Machine(nex)
+                patch_module(m, src, bytes.fromhex('3aebf2b700'))
+                m.call(GD_SAVE, {})
+                if m.files.get('SAVEGAME.TAP', b'')[:21] == tap_block(0, hd):
+                    probs.append(('negative control passed', 'G+DOS header from game memory'))
+    return probs
+
+
+
 def selfcheck(neg=True, quiet=False):
     """The module on the Next model: saves (header + data, across 0x5B00, 0x6000, 0xE000 and up to 0xFFFF), the file
     against a tape image made here, loads back newest first, the next older header, the data after a header, a
@@ -2234,6 +2444,7 @@ def selfcheck(neg=True, quiet=False):
         build(z80, nex, 'SDTEST.TAP')
         sure = [(f['at'], f['handled']) for f in scan(z80)[1] if f['sure']]
         ck(sure == [(0x8018, True)], 'scan of the test snapshot', sure)
+        probs.extend(gdos_check(neg))               # +D / DISCiPLE (G+DOS) file hooks
         from . import manualskip                    # --skip-manual-check: each kind on its own synthetic routine
         probs.extend(manualskip.selfcheck())
         from . import nextboot as nb                 # the build boots to the game as a plain conversion does

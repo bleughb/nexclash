@@ -110,6 +110,17 @@ V_NB    EQU 0xF2E6              ; 2: bytes in NBUF (COPY's picture on its way to
 V_NERR  EQU 0xF2E8              ; 1: a part of the picture was not sent (the rest is dropped)
 V_RN    EQU 0xF2E9              ; COPY's PCL row: its bytes in BOUNCE
 V_PKN   EQU 0xF2EA              ; and their count once packed
+V_SRC   EQU 0xF2EB              ; 1: the block saved is in this page (G+DOS's header at G_HB), not the game's memory
+V_GA    EQU 0xF2EC              ; G+DOS hook: A back to the program
+V_GCF   EQU 0xF2ED              ; and its F (carry: failed)
+V_GBC   EQU 0xF2EE              ; 2: BC in and out
+V_GHL   EQU 0xF2F0              ; 2: HL out
+V_GOK   EQU 0xF2F2              ; 1: HGFLE found the file (V_NAME), LBYT / HLDBK read it
+G_UF    EQU PSAVE               ; 24: the program's UFIA (PSAVE is free outside the LOAD "" picker)
+G_HB    EQU PSAVE + 24          ; 17: the tape header made from it
+G_9     EQU PSAVE + 41          ; 9: the +D file header HGFLE serves first (type, length, start, BASIC length, autostart)
+G_POS   EQU PSAVE + 50          ; 2: bytes LBYT / HLDBK served since HGFLE
+G_EOF   EQU 6                   ; A after a failed hook (with carry): the programs found test the carry only
 PSAVE   EQU 0xF700              ; 256: line 23's pixels, kept
 PLIST   EQU INDEX               ; NPICK x 13 (+ 1 being read), before any scan
 NPICK   EQU 38
@@ -276,6 +287,66 @@ romhi_end:
         ASSERT romhi_end <= 0x3CE0
         SAVEBIN "sdsave_romhi.bin", po_stub, romhi_end - po_stub
 
+; +D / DISCiPLE (G+DOS) hooks, written only into builds whose program calls them (nexclash/sdsave.py gdos_sites):
+; RST 8 at 0x0008 jumps to g_stub. A code 0x21 or 0x33-0x47 after the RST goes to the module (sd_gd); any other
+; code runs the ROM's three instructions there and goes on to its error report, as before.
+        ORG 0x0008
+rom_r8: jp g_stub               ; was LD HL,(CH_ADD)
+        SAVEBIN "sdsave_rom08.bin", rom_r8, 3
+
+        ORG 0x3910              ; inside 0x3901-0x39FE: no byte at xxFF / xx00, which an IM 2 vector may read
+g_stub: ex (sp),hl              ; HL = the code's address, the program's HL on the stack
+        push af
+        ld a,(hl)
+        cp 0x21                 ; select drive (PAW +D)
+        jr z,.us
+        cp 0x33
+        jr c,.rom
+        cp 0x48
+        jr c,.us
+.rom:   pop af
+        ex (sp),hl
+        ld hl,(0x5C5D)          ; the instruction under the JP at 0x0008, then the ROM's error report
+        jp 0x000B
+.us:    inc hl
+        push hl                 ; the return, past the code
+        push bc                 ; frame: BC, return, F, A, HL (the module reads and writes them)
+        ld h,a                  ; H = the code, bit 7: interrupts were on
+        ld a,i
+        jp pe,.on
+        ld a,i
+.on:    di
+        ld a,h
+        jp po,.off
+        or 0x80
+.off:   ld h,a
+        ld bc,0x243B
+        ld a,0x57
+        out (c),a
+        inc b
+        in a,(c)
+        ld l,a                  ; L = the game's slot 7 page
+        nextreg 0x57,MP
+        jp mod_gd
+g_back:                         ; from the module: L = slot 7 page, H bit 7 = interrupts on; the frame holds the results
+        ld a,l
+        nextreg 0x57,a
+        ld a,h
+        pop bc
+        pop hl                  ; the return
+        rla
+        jr nc,.di
+        pop af
+        ex (sp),hl
+        ei
+        ret
+.di:    pop af
+        ex (sp),hl
+        ret
+romgd_end:
+        ASSERT romgd_end <= 0x39FF
+        SAVEBIN "sdsave_romgd.bin", g_stub, romgd_end - g_stub
+
 ; ------------------------------------------------------------------------------------------- the module (slot 7)
         ORG 0xE000
 mod_start:
@@ -287,6 +358,7 @@ cfg_name:                       ; E009: the file, 8.3 and a 0 (nexclash/sdsave.p
         ds cfg_name + 13 - $
 mod_cp: jp sd_cp                ; E016
 cfg_7f: db 0x30                 ; E019: the game's 7FFD bits 4-5 (ROM 1, lock); nexclash/sdsave.py writes it (128K)
+mod_gd: jp sd_gd                ; E01A: G+DOS hooks (RST 8), from g_stub
 
 ; ---------------------------------------------------------------- PRINT: text to NAME.TXT, COPY to NAME.PBM
 sd_pr:                          ; H = the character, L = slot 7 page; most characters only go into TBUF
@@ -763,6 +835,357 @@ sd_go:  ld (V_OP),a
         jp z,sa_back
         jp ld_back
 
+; ---------------------------------------------------------------- +D / DISCiPLE (G+DOS) file hooks (docs/SDSAVE.md)
+; A save is a tape save: HOFLE makes a 17-byte tape header from the UFIA (IX) and HSVBK the data block, both through
+; do_save, so the card gets <program>.TAP and <NAME>.TAP exactly as a ROM SAVE "NAME" makes them. HGFLE opens
+; <NAME>.TAP; LBYT gives the 9-byte +D file header first, then the data; HLDBK loads the data block.
+sd_gd:  ld (V_SP),sp            ; H = the code (bit 7: interrupts on), L = slot 7 page; DE, IX as the program set them
+        ld sp,MSTACK
+        ld (V_HL),hl
+        ld (V_IX),ix
+        ld (V_DE),de
+        call ctx_in
+        ld a,0xFF
+        ld (V_C),a              ; mem_put loads
+        ld hl,(V_SP)            ; the frame: BC, the return, F, A, HL
+        ld de,V_GBC
+        call g_peek2
+        inc hl
+        inc hl
+        inc hl
+        call peek
+        ld (V_GA),a
+        inc hl
+        ld de,V_GHL
+        call g_peek2
+        xor a
+        ld (V_GCF),a
+        ld a,(V_HL + 1)
+        and 0x7F
+        ld b,a
+        ld hl,g_tab
+.f:     ld a,(hl)
+        or a
+        jr z,.none
+        cp b
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        jr nz,.f
+        ex de,hl
+        call .go
+        jr .done
+.none:  call g_fail
+.done:  ld hl,(V_SP)
+        ld a,(V_GBC)
+        call poke
+        inc hl
+        ld a,(V_GBC + 1)
+        call poke
+        inc hl
+        inc hl
+        inc hl
+        ld a,(V_GCF)
+        call poke
+        inc hl
+        ld a,(V_GA)
+        call poke
+        inc hl
+        ld a,(V_GHL)
+        call poke
+        inc hl
+        ld a,(V_GHL + 1)
+        call poke
+        call ctx_out
+        ld ix,(V_IX)
+        ld de,(V_DE)
+        ld hl,(V_HL)
+        ld sp,(V_SP)
+        jp g_back
+.go:    jp (hl)
+
+g_tab:  db 0x21
+        dw g_ok                 ; select drive
+        db 0x35
+        dw g_hofle
+        db 0x37
+        dw g_hsvbk
+        db 0x38
+        dw g_ok                 ; CFSM: each block is on the card already
+        db 0x3B
+        dw g_hgfle
+        db 0x3C
+        dw g_lbyt
+        db 0x3D
+        dw g_hldbk
+        db 0x40
+        dw g_ok                 ; REST
+        db 0x41
+        dw g_heraz
+        db 0x47
+        dw g_patch
+        db 0
+
+g_peek2:                        ; HL = a game address -> 2 bytes at DE, HL past them
+        push de
+        call peek
+        pop de
+        ld (de),a
+        inc de
+        inc hl
+        push de
+        call peek
+        pop de
+        ld (de),a
+        inc hl
+        ret
+
+g_patch:
+        ld hl,1                 ; PATCH: HL = 1, a +D
+        ld (V_GHL),hl
+g_ok:   xor a
+        ld (V_GA),a
+        ld a,0x40               ; Z, NC
+        ld (V_GCF),a
+        ret
+g_res:  or a                    ; A = 1 done, 0 not
+        jp nz,g_ok
+g_fail: ld a,G_EOF
+        ld (V_GA),a
+        ld a,0x01               ; carry
+        ld (V_GCF),a
+        ret
+
+g_name:                         ; the UFIA's name (IX + 5) -> V_NAME = NAME.TAP, FNAME too; Z: no usable name
+        ld hl,(V_IX)
+        push hl
+        ld de,4
+        add hl,de
+        ld (V_IX),hl
+        call get_name
+        pop hl
+        ld (V_IX),hl
+        ret z
+        ld hl,V_NAME
+        ld de,FNAME
+        ld bc,13
+        ldir
+        or 1
+        ret
+
+g_hofle:                        ; HOFLE: the UFIA as a tape header, saved as one
+        ld hl,(V_IX)
+        ld de,G_UF
+        ld b,24
+.c:     push de
+        call peek
+        pop de
+        ld (de),a
+        inc de
+        inc hl
+        djnz .c
+        ld hl,G_UF + 5
+        ld de,G_HB + 1
+        ld bc,10
+        ldir
+        ld hl,(G_UF + 16)       ; length
+        ld (G_HB + 11),hl
+        ld hl,(G_UF + 20)       ; BASIC length (param 2)
+        ld (G_HB + 15),hl
+        ld a,(G_UF + 15)        ; type
+        ld (G_HB),a
+        or a
+        ld hl,(G_UF + 18)       ; start (param 1)
+        jr nz,.p
+        ld hl,(G_UF + 22)       ; BASIC: the autostart line
+.p:     ld (G_HB + 13),hl
+        ld hl,G_HB
+        ld de,17
+        xor a
+        inc a
+        ld (V_SRC),a
+        xor a
+        call g_save
+        xor a
+        ld (V_SRC),a
+        ld a,b
+        jp g_res
+
+g_hsvbk:                        ; HSVBK: DE = start, BC = length, saved as the data block
+        ld hl,(V_DE)
+        ld de,(V_GBC)
+        ld a,0xFF
+        call g_save
+        ld a,b
+        jp g_res
+
+g_save:                         ; HL = start, DE = length, A = flag -> B = 1 saved, 0 not (V_IX, V_DE kept)
+        ld (V_FLAG),a
+        ld bc,(V_IX)
+        push bc
+        ld bc,(V_DE)
+        push bc
+        ld (V_IX),hl
+        ld (V_DE),de
+        call do_save
+        ld b,a
+        pop hl
+        ld (V_DE),hl
+        pop hl
+        ld (V_IX),hl
+        ret
+
+g_hgfle:                        ; HGFLE: <NAME>.TAP, a header block and a data block
+        xor a
+        ld (V_GOK),a
+        ld h,a
+        ld l,a
+        ld (G_POS),hl
+        ld (V_SEEK),hl
+        ld (V_SEEK + 2),hl
+        call g_name
+        jp z,g_fail
+        ld bc,24
+        call g_read
+        jp c,g_fail
+        ld hl,(BOUNCE)
+        ld de,19
+        or a
+        sbc hl,de
+        jp nz,g_fail            ; not a header block
+        ld a,(BOUNCE + 2)
+        or a
+        jp nz,g_fail
+        ld a,(BOUNCE + 23)
+        inc a
+        jp nz,g_fail            ; no data block after it
+        ld a,(BOUNCE + 3)
+        ld (G_9),a              ; type
+        ld hl,(BOUNCE + 14)
+        ld (G_9 + 1),hl         ; length
+        ld hl,(BOUNCE + 18)
+        ld (G_9 + 5),hl         ; BASIC length
+        ld hl,(BOUNCE + 16)
+        ld de,0
+        or a
+        jr nz,.code
+        ex de,hl                ; BASIC: the autostart line, the program at PROG's usual place
+        ld hl,0x5CCB
+.code:  ld (G_9 + 3),hl         ; start
+        ld (G_9 + 7),de
+        ld a,1
+        ld (V_GOK),a
+        jp g_ok
+
+g_lbyt:                         ; LBYT: A = the next byte (the 9-byte header, then the data)
+        ld a,(V_GOK)
+        or a
+        jp z,g_fail
+        ld hl,(G_POS)
+        ld de,9
+        or a
+        sbc hl,de
+        jr nc,.file
+        add hl,de
+        ld de,G_9
+        add hl,de
+        ld a,(hl)
+        jr .got
+.file:  call g_at
+        ld bc,1
+        call g_read
+        jp c,g_fail
+        ld a,(BOUNCE)
+.got:   ld (V_GA),a
+        ld hl,(G_POS)
+        inc hl
+        ld (G_POS),hl
+        xor a                   ; NC
+        ld (V_GCF),a
+        ret
+
+g_at:                           ; V_SEEK = the data's offset in the file (24) + G_POS - 9 (0 at least); FNAME = V_NAME
+        ld hl,(G_POS)
+        ld de,9
+        or a
+        sbc hl,de
+        jr nc,.k
+        ld hl,0
+.k:     ld de,24
+        add hl,de
+        ld (V_SEEK),hl
+        ld hl,0
+        ld (V_SEEK + 2),hl
+        ld hl,V_NAME
+        ld de,FNAME
+        ld bc,13
+        ldir
+        ret
+
+g_read:                         ; FNAME from V_SEEK: BC bytes -> BOUNCE; carry: failed or short
+        push bc
+        ld b,0x01               ; FA_READ
+        call f_open
+        pop bc
+        ret c
+        push bc
+        call f_seek
+        pop bc
+        jr c,.e
+        call f_rd
+.e:     push af
+        call f_close
+        pop af
+        ret
+
+g_hldbk:                        ; HLDBK: DE = start, BC = length, from the data
+        ld a,(V_GOK)
+        or a
+        jp z,g_fail
+        call g_at
+        ld b,0x01
+        call f_open
+        jp c,g_fail
+        call f_seek
+        jr c,.err
+        ld hl,(V_DE)
+        ld (V_POS),hl
+        ld hl,(V_GBC)
+        ld (V_LEFT),hl
+.loop:  ld hl,(V_LEFT)
+        ld a,h
+        or l
+        jr z,.done
+        call chunk
+        push bc
+        call f_rd
+        pop bc
+        jr c,.err
+        push bc
+        call mem_put
+        pop bc
+        call advance
+        jr .loop
+.done:  call f_close
+        ld hl,(G_POS)
+        ld bc,(V_GBC)
+        add hl,bc
+        ld (G_POS),hl
+        jp g_ok
+.err:   call f_close
+        jp g_fail
+
+g_heraz:                        ; HERAZ: <NAME>.TAP deleted (none there: done, as on a +D)
+        call g_name
+        jp z,g_ok
+        ld ix,FNAME
+        ld a,'*'
+        ld e,0xAD               ; F_UNLINK
+        call esx
+        jp g_ok
+
 nr_get:                         ; A = NextReg -> A = its value (BC kept)
         push bc
         ld bc,0x243B
@@ -1054,6 +1477,9 @@ chunk:                          ; -> BC = the next piece at V_POS: at most BUFLE
 
 mem_at:                         ; -> HL = where the game's V_POS is now (call mem_end after)
         ld hl,(V_POS)
+        ld a,(V_SRC)
+        or a
+        ret nz                  ; a block in this page (G+DOS's header)
         ld a,h
         cp 0xE0
         jr nc,.top

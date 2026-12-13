@@ -759,6 +759,67 @@ Design: docs/SDSAVE_AUTO.md. Built 2026-12-12 (nexclash/sdauto.py, called from b
     no toggle). The same on the real Knight Orc (Loosed Orc) plain conversion, made as a stand-in sprite build
     outside the repo: the .nxc's two variants differ in the 2 site bytes only.
 
+## Disk saving (stage 4, 2026-12-13)
+
+Programs written for a disk system save to the card too. The plan and the survey behind it are in
+`C:\1NEXT\sdsave_survey\disks\DISK_PLAN.md` (no repo files). Decisions taken from the plan's recommendations
+(owner, 2026-12-13: drive prefixes in BASIC and Interface 1 syntax are deferred; saves always go to the card):
+- **The card file is a tape file.** A disk save is written as `<NAME>.TAP` (a tape header block and the data block)
+  and added to `<program>.TAP`, exactly as a ROM `SAVE "NAME" CODE` makes them. Why: LOAD by name, the LOAD ""
+  picker and every emulator read it, a file saved by the disk path loads through the tape path and the other way
+  round, and nothing new has to be documented for the player. The disk header's fields go into the tape header (type,
+  name, length, start; for BASIC the autostart line as parameter 1 and the BASIC length as parameter 2).
+- **Sector access** (G+DOS WSAD / RSAD / HRSAD / HWSAD, TR-DOS sectors, +3 DD_*) is left out: no program saves that
+  way; only disk loaders use it.
+- Disk-image-only titles (no `.z80`) are out of scope for this path.
+
+### +D / DISCiPLE (G+DOS)
+
+- **Found by its code.** `gdos_sites`: `RST 8` + HOFLE (0x35) or HGFLE (0x3B), with `LD IX,nn` (the UFIA) within 32
+  bytes before and its block hook (HSVBK, or LBYT / HLDBK) within 96 bytes after, and every hook of that routine one the
+  module takes. The scan lists it as `+d disk`. Only such a build gets the RST 8 jump; every other build's alt ROM is
+  as before.
+- **Where it is caught.** Alt ROM image 1, 0x0008 (`LD HL,(CH_ADD)`) becomes `JP g_stub`. The stub is at 0x3910, in
+  the 48K ROM's spare 0xFF bytes but clear of 0x38FF/0x3900 and 0x39FF/0x3A00, which an IM 2 vector could read. It
+  reads the code after the RST: 0x21 (select drive) and 0x33-0x47 go to the module (`sd_gd`, page 90); any other code
+  runs the ROM's instruction and goes on to its error report, as before. A 128K program reaches it only with ROM 1
+  paged, as for tape.
+- **What each hook does.**
+
+| hook | on the card |
+| --- | --- |
+| HOFLE 0x35 | the UFIA (IX) made into a tape header and saved as one (`<program>.TAP`, and `<NAME>.TAP` made new) |
+| HSVBK 0x37 | DE = start, BC = length: saved as the data block after it |
+| CFSM 0x38, REST 0x40, select drive 0x21 | done (each block is on the card already) |
+| HGFLE 0x3B | opens `<NAME>.TAP` (the UFIA's name made 8.3): it must start with a header block and a data block |
+| LBYT 0x3C | the 9-byte +D file header first (type, length, start, BASIC length, autostart), then the data bytes |
+| HLDBK 0x3D | DE = start, BC = length, from the data |
+| HERAZ 0x41 | deletes `<NAME>.TAP` (F_UNLINK); none there is not an error, as on a +D |
+| PATCH 0x47 | HL = 1 (a +D) |
+| any other 0x33-0x47 | A = 6, carry set: the program reports it, nothing is written |
+
+  Success returns A = 0 with Z and NC; a failure carry with A = 6. The programs found test the carry only. BC and HL
+  are as the hook leaves them (HL = 1 after PATCH, else the program's); DE, IX and the interrupt state are kept.
+- **Not handled.** SBYT (0x36, byte by byte), PCAT (catalogue), PNTP / COPS (printer), sector hooks, HXFER / OFSM
+  on their own. No program found saves with them.
+- **The PAW +D runtime is not reached in the database's snapshots.** The survey found the PAW +D file routine (0x71F4)
+  in 13 adventure titles, but in every snapshot PAW's device switch at 0x71D5 is `JR` to the tape path (`18 00` or
+  `18 0A`), or the bytes before the routine are other code. They are tape releases: their SAVE already goes to the card
+  through the ROM's SAVE-ETC (stage 1), as The Axe of Kolt did in OverSpec ("Start tape, then press any key").
+- **Proof.**
+  - Model (`gdos_check`, in `sdsave check`): a program made here with a UFIA saves through HERAZ / HOFLE / HSVBK /
+    CFSM a block that crosses into slot 7, with IM 1 and IM 2; `<program>.TAP` and `<NAME>.TAP` must be the tape
+    image built in Python; it loads back through HGFLE / 9 x LBYT / HLDBK (the bytes and the 9-byte header); a second
+    save replaces `<NAME>.TAP`; a missing name fails with carry; HERAZ of a missing file is no error; PATCH, SBYT
+    (carry, A = 6), select drive; another RST 8 code reaches the ROM's 0x000B with HL = CH_ADD and the stack as it
+    was. A program without G+DOS calls gets no jump. Negative controls: a build without the RST 8 jump, and a module
+    that saves the header from the game's memory, must fail.
+  - OverSpec under real NextZXOS (`C:\1NEXT\sdsave_disk\ovs\run.py`, tag `cyr5`): **Cyrus II** (128K, Alligata), whose
+    only save is its +D "game record". Two moves (1 d2-d4 Ng8-f6), Record, Save, name `game1`: `GAME1.TAP` (and
+    `CYRUS2.TAP`) on the card, a 19-byte header block (`game1`, CODE, 1,023 bytes at 0x8000) and the data block, both
+    checksums good. New game (empty record), then Record, Load, `game1`: the moves and the board came back. Cyrus
+    looks for the file first (HGFLE) and deletes it before saving (HERAZ), so both paths ran.
+
 ## Stages still to come
 
 Stage 1, print to the card and 128K programs (above) are built. Castle Master saved and loaded on hardware (2026-12-10). The
@@ -767,8 +828,9 @@ later stages are planned in this order:
    network printer and printed the PC-8 characters correctly (2026-12-12). COPY to that printer (PCL) is built and
    waits for its hardware run.
 3. Interface 1 microdrive: the real IF1 ROM, with its hardware routines redirected to `.mdr` images.
-4. Opus, then +D / DISCiPLE, then Beta. Beta comes last because its ROM entry at 0x3Dxx conflicts with the
-   Next's automap.
+4. Disk systems (DISK_PLAN.md order): +D / DISCiPLE file hooks are built (above); then +3DOS (first an OverSpec
+   experiment: does NextZXOS answer a program's own +3DOS calls?), then TR-DOS. Opus has no machine-code users; its
+   BASIC syntax is Interface 1's (deferred).
 
 Verified builds stay byte-identical (docs/REFACTOR.md). They gain SD saving only when they are reworked and
 verified again: no dedicated engine reaches sdauto (checked with `selftest.py --affected`, docs/SDSAVE_AUTO.md).
