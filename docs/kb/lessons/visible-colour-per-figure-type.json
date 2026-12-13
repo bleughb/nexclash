@@ -1,0 +1,33 @@
+{
+ "id": "lesson.visible-colour-per-figure-type",
+ "kind": "method",
+ "claim": "SUCCESS: Where a game's own ink is invisible against its background (green on green), choose a visible colour and list it; otherwise keep the game's own ink per figure type, one colour per type, and list the choices for the owner.",
+ "limit": "Success: list the colour chosen per type and why. Applies when the game's ink is invisible or clashes with scenery; otherwise keep the game's own ink.",
+ "evidence": [
+  {
+   "game": "games/antiquity_jones.md",
+   "text": "Scenery is blue and cyan on dark blue, so no figure type takes blue or cyan: one colour per type (yellow, red, magenta, white, orange, green, pink, pale green-white), listed in the PR.",
+   "quote": "Scenery is blue and cyan on dark blue, so no blue or cyan.",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/krakout.md",
+   "text": "One colour per figure type (bat bright cyan, ball bright white, effects bright yellow, others bright green); a guess by image groups, not named by the game.",
+   "quote": "bat bright cyan, ball bright white, effects bright yellow",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "colour",
+  "ink",
+  "invisible",
+  "background",
+  "figure type",
+  "palette",
+  "owner list"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8"
+}

@@ -1,13 +1,25 @@
 {
  "id": "lesson.cover-check-every-copy",
  "kind": "method",
- "claim": "Replay the whole recording and check at every copy that each figure pixel the game changes lies under an opaque sprite pixel; this finds sprite masks that leave ULA pixels showing.",
+ "claim": "SUCCESS: replay the whole recording; at every copy each changed figure pixel lies under an opaque sprite pixel, and figure drawing writes no colour cells; list what stays on the ULA (wrapped rows, clipped edges).",
  "evidence": [
   {
    "game": "games/el_capitan_trueno.md",
    "text": "Cover check over the whole RZX: every figure pixel the game changes lies under an opaque sprite pixel - 10,508 renders, 17 flushes, 0 uncovered after the consistent-state shapes; before them 5,769 renders were uncovered (the white flashes). Mask outlines had to come from the game.",
    "shown_on": "simulator",
    "quote": "figure pixel the game changes lies under an opaque sprite pixel - 10,508 renders, 17 flushes,"
+  },
+  {
+   "game": "games/krakout.md",
+   "text": "Overlay: a 16 x 16 4-bit sprite sits over each figure with the same pixel set; images 0-5 overlay system variables and are left to the ULA.",
+   "quote": "images 0-5 overlay the system variables",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/druid.md",
+   "text": "Every figure pixel the plotter ORs is an opaque sprite pixel; 25,233,296 sprite pixels compared over 144,553 frames; 47,129 wrapped pixels left to the ULA.",
+   "quote": "47,129 wrapped pixels left to the ULA",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
@@ -22,5 +34,5 @@
   "figure pixels"
  ],
  "review": "source-checked",
- "as_of": "0.1.7"
+ "as_of": "0.1.8"
 }

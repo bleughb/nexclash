@@ -1,0 +1,360 @@
+{
+ "game": "barbarian_the_ultimate_warrior",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "unknown",
+ "inputs": {
+  "z80": "7958abbaea66f9e9622803929099d7f6",
+  "rzx": [
+   "b6abb7d4683faddcd7d0849458487e73"
+  ],
+  "coverage_revision": 4,
+  "args": [
+   28339,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 28340,
+ "model": "back buffer, block copy to the screen",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 6717,
+ "source_buffers": {
+  "38273": [
+   [
+    24192,
+    26751,
+    13525119
+   ]
+  ]
+ },
+ "coverage_gaps": 4,
+ "plain": {
+  "file": "game.nex",
+  "tail": "FAILED: snapshot with SP=0xFFFA in the paged top 16K: no automatic place for the start-up tail; use --tail ADDR in 0x5B00-0xBFFF on memory the game never reads before writing (access scan: e.g. a zeroed printer buffer, dead stack, or a back buffer the game redraws; Rainbow Islands: 0x9F00). An engine build with an alt ROM can start it anyway: the tail restore (card patch.tail-restore, nexclash.tailplace.place) puts the tail's bytes back before the game starts",
+  "boot": "not run"
+ },
+ "outcome": "converted (docs/records/barbarian_the_ultimate_warrior.json)",
+ "routines": [
+  {
+   "routine": 38273,
+   "role": "screen copier",
+   "pixel_bytes": 13525120,
+   "attr_bytes": 0,
+   "block_copy_bytes": 13525120,
+   "calls": 6568,
+   "T_median": 39679,
+   "fingerprint": {
+    "n": 41,
+    "full": "cfedc35cfd",
+    "win": [
+     "390ac81af1",
+     "3b58ea9503",
+     "3f2ff3669c",
+     "4e6f8b860b",
+     "644b6fb4b2",
+     "6636b37cfa",
+     "66cb829118",
+     "69f214cb9f",
+     "78baa68d62",
+     "b14c3f1381",
+     "b47aa5de3f",
+     "c954ba2c77",
+     "d8905e40e5",
+     "eeb3ede6a2"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 36001,
+   "role": "plotter",
+   "pixel_bytes": 635416,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 79427,
+   "T_median": 756,
+   "fingerprint": {
+    "n": 18,
+    "full": "c0b2b1bbed",
+    "win": [
+     "127b445f87",
+     "2d07cbca8b",
+     "3e27b6866a",
+     "4134fc71e5",
+     "42d89e4371",
+     "508f3f5743",
+     "9d0b4b4fd7",
+     "c2a728665f",
+     "cca1cf4f24",
+     "d48b23b08d",
+     "dacb12f0ca",
+     "dec0ddacc2",
+     "fdf06b6d34"
+    ]
+   },
+   "callers": 3
+  },
+  {
+   "routine": 39119,
+   "role": "plotter",
+   "pixel_bytes": 111600,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 6568,
+   "T_median": 103,
+   "fingerprint": {
+    "n": 55,
+    "full": "b90a6f6632",
+    "win": [
+     "013c78b3ea",
+     "121c0aefe1",
+     "24f8def2f1",
+     "2923ffe7ec",
+     "2c0b4af856",
+     "2ca1c3ab00",
+     "2e5a9bf1e2",
+     "34d63f5656",
+     "36d99e9b20",
+     "3f718aab53",
+     "3fdd6780af",
+     "44d33b08e5",
+     "46a86d8255",
+     "47ccc6f4ee",
+     "4cd0f939a7",
+     "57ae3d809b",
+     "5ce374d9bd",
+     "5cf68571d9",
+     "6e428ede8d",
+     "711ffe76c6",
+     "73e8202cfb",
+     "79248bb946",
+     "79a587dc99",
+     "7e2df6d34c",
+     "873b0cfa23",
+     "89856432df",
+     "9590189268",
+     "9684fd8b02",
+     "983c1668c5",
+     "99ff590d9b",
+     "9bf9577498",
+     "9e0ad75bdf",
+     "a0ea08e8c7",
+     "a5f14d6ecc",
+     "a965791b7d",
+     "aaa368b364",
+     "af60e3e452",
+     "c3e4a86546",
+     "c623b98852",
+     "c9e5fb3160",
+     "ca377dc43e",
+     "cceb3118e9",
+     "ced2ef70fe",
+     "d357c7e8f7",
+     "dd8c45e464",
+     "e2d7bb0980",
+     "eb96e0a127",
+     "f6ed8b612a",
+     "f9124d8821",
+     "fbf428fa5c"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 37266,
+   "role": "plotter",
+   "pixel_bytes": 47880,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 532,
+   "T_median": 6512,
+   "fingerprint": {
+    "n": 13,
+    "full": "da49ac1892",
+    "win": [
+     "2f7d131980",
+     "8292e3b5aa",
+     "9372d79deb",
+     "c27709fef2",
+     "c5c01cfb76",
+     "e20a78c676",
+     "f136821900",
+     "f46472c2a4"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 38812,
+   "role": "plotter",
+   "pixel_bytes": 30240,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 1080,
+   "T_median": 1104,
+   "fingerprint": {
+    "n": 7,
+    "full": "08cd62f9d0",
+    "win": [
+     "09a91db670",
+     "1663e7592a"
+    ]
+   },
+   "callers": 1
+  }
+ ],
+ "measured": {
+  "frames": 28340,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   1,
+   1
+  ],
+  "ld_a_r_run": {
+   "35801": 6510
+  },
+  "interrupts_accepted": 6717,
+  "isr_slots": {
+   "4": "rx",
+   "5": "rw",
+   "6": "r",
+   "7": "rwx"
+  },
+  "attr_writes": 14827,
+  "pace": {
+   "busy": 11,
+   "halt": 6568,
+   "spin": 138
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 35329": 6568,
+   "spin 39931": 102,
+   "spin 39930": 35,
+   "busy 38650": 2,
+   "busy 38644": 1,
+   "busy 38629": 1
+  },
+  "wait_gaps": {
+   "3": 926,
+   "4": 4197,
+   "5": 1296,
+   "6": 21,
+   "7": 87,
+   "8": 30,
+   "50": 10
+  },
+  "tape": {
+   "ula_reads": 46334,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 15556138
+  },
+  "xor_pcs": {},
+  "copies": {
+   "fresh": 11239018,
+   "static": 637089,
+   "zero": 3680031
+  },
+  "fresh_pcs": {
+   "38288": 503318,
+   "38342": 502000,
+   "38290": 498549,
+   "38340": 498250,
+   "38292": 494864,
+   "38338": 493679,
+   "38298": 419418,
+   "38324": 413429
+  },
+  "same_source": {
+   "unwritten": 553744,
+   "written": 11242231
+  },
+  "screen_reads": {
+   "attr draw": 7963,
+   "attr open": 2034
+  },
+  "screen_read_pcs": {
+   "attr open 38503": 2034
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 28340 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     1,
+     1
+    ],
+    "ld_a_r_executed": 6510,
+    "ld_a_r_pcs": [
+     35801
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 28340 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 6717,
+    "isr_slots_touched": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 28340 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 14827
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 28340 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 15556138,
+    "fresh": 0.9464,
+    "same": 0.9466
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 28340 frames, every recording whole",
+   "basis": {
+    "copies": 11876107,
+    "same": 0.9466,
+    "fresh": 0.9464
+   }
+  }
+ ],
+ "title": "Barbarian: The Ultimate Warrior"
+}

@@ -1,6 +1,6 @@
 # <game> (<48K|128K>, <what the game is, 5-10 words>)
 <!-- Copy to games/<game>.md at stage 0, replace every <...>, keep the section names and line forms.
-`python tools/stage_close.py --dry-run <game>` lists what still breaks the format rules. Delete this comment. -->
+`python tools/stage_close.py --dry-run <game>` lists what still breaks the format rules. Lessons: tag first, then failed: / worked: / process: (docs/LEARNING_CAPTURE.md); retries logged with design-change or wrong-hook-site need a "## Design changes" section. Delete this comment. -->
 
 ## Next session
 Stage: <stage done, what is open>. Inputs: <file names, sha256 first 12, recording frames>. Start with: <next step>.
@@ -20,8 +20,8 @@ Stage: <stage done, what is open>. Inputs: <file names, sha256 first 12, recordi
 - Chosen: <card id> (<predicate facts>). Rejected: <card id> (<reason>).
 
 ## Lessons
-- [none: <why this stage found nothing reusable; or one line per finding, each starting with its tag>]
-- [local: <reason true of this game only>] <finding>; other tags: card, doc, tool, backlog, probe, kb, deferred (docs/LEARNING.md 3)
+- [none: <why no approach failed this stage>] failed: <or one line per failure: tried, how it failed, evidence, cost, earlier warning sign; tag card X §Did not work when>
+- [none: <why nothing new worked>] worked: <or one line per success: what, evidence, when it applies and when not>
 
 ## Friction
 - reuse: [none: <what could be reused>]
@@ -31,7 +31,7 @@ Stage: <stage done, what is open>. Inputs: <file names, sha256 first 12, recordi
 - scratch: [none: <scratch scripts: kept in tools/probes/ or dropped>]
 
 ## Technique use
-- patch.scratch-redirect: no help: <why; or used | helped | corrected: what>
+- patch.scratch-redirect: used <or helped; no help: why / corrected: what need a failed: lesson tagged [card ID §Did not work when]>
 
 ## Lesson use
 - [none: <no shared lesson read; or `lesson.<id>: used | helped | no help: why`>]

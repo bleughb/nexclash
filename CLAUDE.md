@@ -93,14 +93,14 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
 - At stage 2-3: the evidence record docs/records/<game>.json (PLAYBOOK 7), then `python -m
   nexclash.records views` (writes STATUS.md's table, VERIFICATION.md's checksum list, verified.json;
   never edit those by hand - selftest fails when they are stale).
-- Learning loop (docs/LEARNING.md; a stage is not complete without it): every finding a line in
+- Learning loop (docs/LEARNING.md, LEARNING_CAPTURE.md; a stage is not complete without it): every finding a line in
   games/<game>.md "## Lessons" with its disposition tag (card / doc / tool / backlog / probe / kb / local
   / deferred), each acted on now: card or doc amended, wrong or reasonless rules fixed in place,
   recurring mistakes' warnings sharpened, hardware-only failures in BRIEFING A1. "## Friction"
   sweep (docs/LEARNING.md 2b): toolkit + environment lessons, scratch scripts to tools/probes/
   or dropped. "## Technique use" / "## Lesson use": which cards / probes / lessons helped. Record matches the build. Grep
   before adding a line anywhere; sharpen the existing one. Say in the reply what you wrote.
-- `python tools/stage_close.py GAME --stage N --note ..` (Stage log, tokens, views, doccheck) must PASS; retries > 0: `--retries N --cause C` (docs/kb/cost-causes.json; `knowledge.py cost`).
+- `python tools/stage_close.py GAME --stage N --note .. --survey DIR` (or --no-survey WHY) must PASS; retries > 0: `--retries N --cause C` (docs/kb/cost-causes.json).
 - At delivery or close, contributors provide the contribution zip and upload step; maintainers use
   a PR and reference files (docs/MAINTAIN.md). Reply with results and artifacts;
   a hardware checklist with a build, the next session prompt when needed.
