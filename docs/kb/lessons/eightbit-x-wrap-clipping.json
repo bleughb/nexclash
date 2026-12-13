@@ -14,6 +14,12 @@
    "text": "The original renderer allows linear right-edge spill: clip against the 192-pixel original buffer before translating to the 256-pixel display; reject x beyond the viewport before an 8-bit x+width test can wrap.",
    "shown_on": "unknown",
    "quote": "Clip against the 192-pixel original buffer before translating to the 256-pixel display. Reject x beyond the viewport before an 8-bit x+width test can wrap."
+  },
+  {
+   "game": "games/eugene_lord_of_the_bathroom.md",
+   "text": "Right-edge wrap in the original plotter: 443 buffer bytes; the sprite is clipped, the verify counts it.",
+   "quote": "the original wraps its right part onto the next row, a sprite is clipped there",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

@@ -8,6 +8,12 @@
    "text": "doccheck counts CRLF bytes unless core.autocrlf is false.",
    "quote": "counts CRLF bytes unless core.autocrlf is false.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/eugene_lord_of_the_bathroom.md",
+   "text": "mkrecord's notes step rewrote the game notes in text mode: whole-file CRLF diff.",
+   "quote": "rewrote games/<game>.md in text mode and turned the whole file into CRLF",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

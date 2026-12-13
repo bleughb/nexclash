@@ -112,11 +112,11 @@
    "docs/profiles/tid128_v11.json": "6f85496a175ddfb6",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/buildcore.py": "755b3d290d6eaaeb",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "ba2a23818dc4d442",
+   "nexclash/detectors.py": "131ac1afb4a69d6b",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -125,7 +125,7 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "1a105254e26aac6d",
+   "nexclash/engines.py": "6b770bafdbee3e54",
    "nexclash/evidence.json": "a6c823114223e2c3",
    "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
@@ -160,7 +160,7 @@
    "recipe": "699637c8b951dea3",
    "proof": "620f3c8123058c4b",
    "rom": "sinclair",
-   "dispatch": "d140de2cdc990bb4"
+   "dispatch": "bca913cc8070d7a3"
   },
   "date": "2026-12-13",
   "accepted": ""

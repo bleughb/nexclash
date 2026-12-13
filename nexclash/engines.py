@@ -196,6 +196,8 @@ ENGINES = [
     ('antiquity_jones', 'is_antiquity_jones', None),                                                  # Antiquity Jones (128K): the figures as sprites over the XOR plotter
     ('majikazo', 'is_majikazo', None),                                    # Majikazo (48K): every draw-phase figure a sprite
     ('kinetik', 'is_kinetik', None),                                           # Kinetik (48K game on a 128K snapshot): every figure as sprites over the game's own screen
+    ('eugene_lord_of_the_bathroom', 'is_eugene_lord_of_the_bathroom', None),                        # Eugene - Lord of the Bathroom (128K snapshot of a 48K Manic Miner hack): every figure as sprites
+    ('karnov', 'is_karnov', None),                                        # Karnov (48K): every plot-loop figure as sprites over the game's own buffer
 ]
 
 
