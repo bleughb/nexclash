@@ -16,7 +16,11 @@
 ; sees and in the code page, the same bytes.
         DEVICE ZXSPECTRUMNEXT
 CODE_PAGE EQU 24                ; not-address: a Next page number
-PASS_K  EQU 104                 ; the pass's original time for each unit of its 28 MHz time, x 16 (to be measured)
+PASS_K  EQU 104                 ; the pass's original time for each unit of its 28 MHz time, x 16 (6.5: the core's real factor)
+PASS_C0 EQU 18                  ; not-address: debt for each store hook run (sixteenths of a line, x K): its time left out of the scaling
+PASS_C1 EQU 14                  ; not-address: debt more for each store that is noted
+PASS_CF EQU 825                  ; not-address: debt for the window's fixed hook time
+PASS_CN EQU 0                   ; not-address: the publish nest's own unmeasured part, sixteenths of a line
 OBJ_ID  EQU 43                  ; not-address: figure numbers from here on (body type) are objects, not characters
 LOG_N   EQU 255                 ; not-address: entries the log holds
 PLANE_LEN EQU 128               ; not-address: 32 rows of 4 bytes
@@ -51,6 +55,9 @@ pass_open:
         ld (v_logp),hl
         xor a
         ld (v_nlog),a
+        ld h,a
+        ld l,a
+        ld (v_ns),hl
         HLIB_SPEED_IN v_speed
         call hlib_pace_open
         jr .x
@@ -61,6 +68,18 @@ pass_open:
         pop de
         pop bc
         pop af
+        ret
+
+; mul16x8: HL = HL x A (no overflow check: the products here are far below 65536). AF, B, DE lost.
+mul16x8:
+        ex de,hl
+        ld hl,0
+        ld b,8
+.l:     add hl,hl
+        rla
+        jr nc,.n
+        add hl,de
+.n:     djnz .l
         ret
 
 ; ---------------------------------------------------------------- the pass: close (after the restore)
@@ -75,6 +94,20 @@ pass_close:
         xor a
         ld (v_open),a
         HLIB_SPEED_OUT v_speed
+        ld hl,(v_ns)
+        ld a,PASS_C0
+        call mul16x8
+        push hl
+        ld a,(v_nlog)
+        ld l,a
+        ld h,0
+        ld a,PASS_C1
+        call mul16x8
+        pop de
+        add hl,de
+        ld de,PASS_CF
+        add hl,de
+        call hlib_debt_add      ; the store hooks' time (x K) is not the original's: it does not scale
         ld a,(v_speed)
         ld c,a
         ld a,PASS_K
@@ -120,6 +153,7 @@ c34:    push af
         ld a,(v_open)
         or a
         jr z,x_af
+        call count
         ld a,d
         or a
         jr z,x_af
@@ -128,6 +162,7 @@ c42:    push af
         ld a,(v_open)
         or a
         jr z,x_af
+        call count
         ld a,e
         or a
         jr z,x_af
@@ -160,6 +195,14 @@ note:   push bc
 x_af:   pop af
         ret
 
+; count: one more store hook run in the window (the debt's measure). Every register kept.
+count:  push hl
+        ld hl,(v_ns)
+        inc hl
+        ld (v_ns),hl
+        pop hl
+        ret
+
 ; ---------------------------------------------------------------- the pass: publish (after the window copy)
 pass_publish:
         push af
@@ -173,6 +216,7 @@ pass_publish:
         push hl
         push ix
         push iy
+        call hlib_nest_open     ; the publish is not the original's time: left out of the window, repaid from its wait
 ; the planes cleared
         ld hl,planes
         ld de,planes + 1
@@ -278,6 +322,11 @@ pass_publish:
         ld l,e
         ld h,d
         ld a,(iy+2)
+        push hl
+        ld l,(iy+0)
+        ld h,(iy+1)
+        and (hl)                ; the ink the buffer still holds: a figure drawn later may have cleared it
+        pop hl
         or (hl)
         ld (hl),a
 .skip:  ld de,4
@@ -289,7 +338,7 @@ pass_publish:
         ld (v_nb),a
         xor a
         ld (v_k),a
-        ld iy,s_tab
+        ld iy,s_tab + 40        ; the last figure drawn first: the lowest sprite numbers are in front
         ld a,6
         ld (v_s),a
 .slot:  ld a,(iy+3)
@@ -310,18 +359,37 @@ pass_publish:
         ld (v_tx),a
         cp 2
         jr c,.tx
-.next:  ld de,8
+.next:  ld de,-8
         add iy,de
         ld a,(v_s)
         dec a
         ld (v_s),a
         jr nz,.slot
-; the old set off; the new one is the one shown
-        call hide_all
+; the attributes in one burst: the new set on, then the old set off
+        ld a,(v_k)
+        or a
+        jr z,.old
+        ld (v_s),a
+        ld hl,a_tab
+        ld a,(v_nb)
+        ld e,a
+.sp:    ld a,e
+        ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
+        ld bc,0x0557
+        otir
+        inc e
+        ld a,(v_s)
+        dec a
+        ld (v_s),a
+        jr nz,.sp
+.old:   call hide_all
         ld a,(v_nb)
         ld (v_base),a
         ld a,(v_k)
         ld (v_n),a
+        ld a,PASS_CN
+        call hlib_nest_close
         pop iy
         pop ix
         pop hl
@@ -401,25 +469,36 @@ tile:   ld l,(iy+4)
         add a,(iy+1)
         add a,96                ; not-address: 88 (the window's top) - 24 (buffer row = y - 24) + 32 (the sprite plane's origin)
         ld d,a                  ; D = y
-        ld a,(v_cur)
-        ld bc,HW_PORT_SPRITE_SLOT
-        out (c),a
-        ld c,0x57
-        out (c),l               ; attribute 0: x, low 8 bits
-        out (c),d               ; attribute 1: y
+        ld a,(v_k)              ; the attributes wait in a table: they are written in one burst
+        ld c,a
+        add a,a
+        add a,a
+        add a,c                 ; 5 x the sprite's place in the set
+        ld c,a
+        ld b,0
+        push hl
+        ld hl,a_tab
+        add hl,bc
+        pop bc                  ; BC = x on the sprite plane
+        ld (hl),c               ; attribute 0: x, low 8 bits
+        inc hl
+        ld (hl),d               ; attribute 1: y
+        inc hl
         ld a,(iy+2)
-        or h                    ; palette offset, x bit 8
-        out (c),a
+        or b                    ; palette offset, x bit 8
+        ld (hl),a
+        inc hl
         ld a,(v_cur)
         srl a
         or 0xC0                 ; shown, a fifth byte follows
-        out (c),a
+        ld (hl),a
+        inc hl
         ld a,(v_cur)
         rrca
         rrca
         and 0x40
         or 0x80                 ; a 4-bit pattern, and which half of its 256 bytes
-        out (c),a
+        ld (hl),a
         ld a,(v_k)
         inc a
         ld (v_k),a
@@ -479,7 +558,9 @@ v_s:    db 0
 v_tx:   db 0
 v_ty:   db 0
 v_cur:  db 0
+v_ns:   dw 0                    ; store hooks run in the open window
 v_pace: ds 26
+a_tab:  ds 5 * 24              ; the set's attributes
         ORG 0x3100
 log:    ds LOG_N * 4
         ORG 0x3500
