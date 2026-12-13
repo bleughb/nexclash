@@ -63,28 +63,13 @@ e_mon:  HK_IN
         mul d,e
         ld a,d
         cp SITE_FIGURE_COUNT
-neg_mon: jr nc,mon_out
+neg_mon: jp nc,mon_out
         add a,a
         add a,a
         add a,a
         ld l,a
         ld h,SHADOW >> 8                        ; HL = the entry
-        ld (hl),1
-        inc l
-        ld a,(ix+2)                             ; x
-        add a,32
-        ld (hl),a
-        ld a,0
-        adc a,0                                 ; X bit 8; palette block 0 (monsters)
-        ld c,a
-        inc l
-        ld a,(ix+3)                             ; y
-neg_y:  add a,32
-        ld (hl),a
-        inc l
-        ld (hl),c
-        inc l
-        ld b,0                                  ; the picture: bit 0 = (+6), bit 1 = (+5), bit 2 = (+7) is 1, as the plotter adds 384, 768, 1536
+        ld b,0                                  ; the new picture: bit 0 = (+6), bit 1 = (+5), bit 2 = (+7) is 1, as the plotter adds 384, 768, 1536
         ld a,(ix+6)
         or a
         jr z,.a
@@ -97,15 +82,57 @@ neg_y:  add a,32
         cp 1
         jr nz,.c
         set 2,b
-.c:     ld (hl),b                               ; pattern n = the variant
+.c:     ld c,0                                  ; the old picture the same way from (+9) (+8) (+20)
+        ld a,(ix+9)
+        or a
+        jr z,.d
+        set 0,c
+.d:     ld a,(ix+8)
+        or a
+        jr z,.e
+        set 1,c
+.e:     ld a,(ix+20)
+        cp 1
+        jr nz,.f
+        set 2,c
+.f:     ld d,1                                  ; plotted; a monster in state 2 that has not moved is covered by the game's object: not shown
+        ld a,(ix+7)
+        cp 2
+        jr nz,.g
+        ld a,b
+        cp c
+        jr nz,.g
+        ld a,(ix+2)
+        cp (ix+10)
+        jr nz,.g
+        ld a,(ix+3)
+        cp (ix+11)
+        jr nz,.g
+        ld d,0
+.g:     ld (hl),d
+        inc l
+        ld a,(ix+2)                             ; x
+        add a,32
+        ld (hl),a
+        ld a,0
+        adc a,0                                 ; X bit 8; palette block 0 (monsters)
+        ld e,a
+        inc l
+        ld a,(ix+3)                             ; y
+neg_y:  add a,32
+        ld (hl),a
+        inc l
+        ld (hl),e
+        inc l
+        ld (hl),b                               ; pattern n = the variant
         inc l
         ld d,b
-        ld e,192                                ; not-address: one shift step of a variant: 4 shifts x 48 bytes... see below
+        ld e,192                                ; not-address: half the bytes of a variant (8 shifts x 48 = 384): added twice
         mul d,e
         push hl
         ld hl,SITE_LOCAL_GFX_MONSTER
         add hl,de
-        add hl,de                               ; 384 per variant: 8 shifts x 48
+        add hl,de
         ex de,hl
         pop hl
         ld (hl),e
@@ -125,7 +152,8 @@ mon_out:
 ; ---- Dingo in play: JP from the plotter entry; the first instruction LD BC,(x y) is replayed ------------------------------
 e_dingo:
         HK_IN
-        ld b,0xFE                               ; an odd shift draws the even image: the ink starts at an even pixel
+        ld d,1                                  ; plotted
+.sh:    ld b,0xFE                               ; an odd shift draws the even image: the ink starts at an even pixel
         call dingo_set
         ld a,R_DINGO
         call hlib_r_set
@@ -139,6 +167,7 @@ e_dingo:
 
 ; ---- Dingo's walk-in: JP from the plot of the new position; LD A,(frame) is replayed ----------------------------------------
 e_walk: HK_IN
+        ld d,1
         ld b,0xFF                               ; this plotter shifts by every pixel
         call dingo_set
         call commit_now
@@ -155,7 +184,7 @@ e_walk: HK_IN
 ; B = the mask of x. Sets Dingo's shadow entry from his variables.
 dingo_set:
         ld hl,SHADOW + DINGO_I * ESIZE
-        ld (hl),1
+        ld (hl),d
         inc l
         ld a,(V_DX)
         and b
@@ -197,8 +226,9 @@ dingo_set:
 
 ; ---- Ted: JP from the plotter entry; LD BC,(x y) is replayed -------------------------------------------------------------
 e_ted:  HK_IN
+        ld d,1
         ld hl,SHADOW + TED_I * ESIZE
-        ld (hl),1
+        ld (hl),d
         inc l
         ld a,(V_TX)
         add a,32
@@ -259,9 +289,11 @@ e_commit:
 commit_now:
         push af
         push bc
+        push ix
         HLIB_SPEED_IN_SP
         call commit_all
         HLIB_SPEED_OUT_SP
+        pop ix
         pop bc
         pop af
         ret
@@ -368,12 +400,12 @@ e_exit: HK_IN
         jp SITE_LOCAL_LEAVE_TARGET
 hooks_end:
 
-R_MON     EQU 0                                 ; not-address: hlib_r_set deltas, set from the verifier's R check
-R_DINGO   EQU 0                                 ; not-address
-R_WALK    EQU 0                                 ; not-address
-R_TED     EQU 0                                 ; not-address
-R_COMMIT  EQU 0                                 ; not-address
-R_EXIT    EQU 0                                 ; not-address
+R_MON     EQU 122                                 ; not-address: hlib_r_set deltas, set from the verifier's R check
+R_DINGO   EQU 122                                 ; not-address
+R_WALK    EQU 122                                 ; not-address
+R_TED     EQU 122                                 ; not-address
+R_COMMIT  EQU 122                                 ; not-address
+R_EXIT    EQU 122                                 ; not-address
 
 ; ---- start-up, called once by the stub --------------------------------------------------------------------------------
         ORG 0xD000                              ; not-address: the loader stub's own setup origin, outside game memory

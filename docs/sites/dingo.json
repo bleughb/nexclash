@@ -137,6 +137,41 @@
    "kind": "value",
    "value": "0xF0CC",
    "note": "the byte the update loop tests after each update (255 = leave the loop); the commit hook replays its load"
+  },
+  {
+   "name": "local.loop.head",
+   "addr": "0x93D0",
+   "bytes": "76cddc91cdd0a2cd",
+   "mask": "ffffffffffffffff",
+   "note": "main loop head: the HALT every update waits at; the sprites are compared with the figures here (verifier)"
+  },
+  {
+   "name": "local.walk.halt",
+   "addr": "0x9853",
+   "bytes": "762a51ef444d7df5",
+   "mask": "ffffffffffffffff",
+   "note": "the HALT of the walk-in loop between levels (verifier compare point)"
+  },
+  {
+   "name": "local.paint.monster",
+   "addr": "0xA552",
+   "bytes": "dd7e03fe18d8cd94",
+   "mask": "ffffffffffffffff",
+   "note": "monster colour paint routine entry (called from the plotter); its stores are the 12 patched ones"
+  },
+  {
+   "name": "local.paint.player",
+   "addr": "0xC0FA",
+   "bytes": "cd948f3a51efe607",
+   "mask": "ffffffffffffffff",
+   "note": "Dingo colour paint routine entry"
+  },
+  {
+   "name": "local.paint.ted",
+   "addr": "0xC3EA",
+   "bytes": "78fe18d8fea8d079",
+   "mask": "ffffffffffffffff",
+   "note": "Ted colour paint routine entry"
   }
  ]
 }
