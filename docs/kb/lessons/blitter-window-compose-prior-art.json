@@ -12,6 +12,12 @@
   },
   {
    "game": "reference",
+   "source": "the same repository: ddma_sprite.c, hw_spr.asm, Kernel.asm (read 2026-12-14)",
+   "text": "Clip = adjust source offset, row length, row count and x,y; flip = port A decrementing from offset + width - 1; only the area the figure will not cover is cleared; a 32x32 window reaches four 16x16 sprite patterns by two 16x32 2D transfers (source stride 32) to the pattern port.",
+   "shown_on": "documentation"
+  },
+  {
+   "game": "reference",
    "source": "Spectrum Next developers' discussion of that test, 2026-12 (an estimate, not a measurement)",
    "text": "Unpacked tiles blitted a row at a time are said to redraw a whole screen in about 1-2 cm of raster; start just before the bottom of the display to avoid tearing, then send a prepared sprite-attribute buffer by DMA in the border.",
    "shown_on": "documentation"
