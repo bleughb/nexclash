@@ -540,9 +540,10 @@ hash_rb:
         ld b,64
         ld de,0
         ld c,0
-.l:     ld a,c
-        rlca
+.l:     ld a,c                  ; third byte: xor, rotate, add the running sum (mixes the two kinds of arithmetic)
         xor (hl)
+        rlca
+        add a,d
         ld c,a
         ld a,(hl)
         inc hl
