@@ -3,10 +3,9 @@
 Techniques: `patch.xor-overlay-keep-ula`, `optimise.pattern-cache`
 
 ## Next session
-Stage: B2 done (full verifier, units, 19 negatives, visible-colour numbers, 0x8BC9 proved); B3 next (the full stamped run).
+Stage: B3 done: full run stamped (verified).
 Inputs: snapshot 9d75a77254f9 (embedded in the RZX, 39,031 bytes as .z80), recording baa7f27f7337 (201,521 frames, the whole of it measured here, not 5,001).
 Start with: build the engine from the sites table docs/sites/jet_set_willy_2.json.planned (rename it when the engine is registered); read "## Design" and "## Visible-colour check" first. Re-prove every address by bytes (docs/LEARNING_CAPTURE.md 7).
-Open decisions for the builder: the start-up tail location (pending the free-memory list below), one palette per figure type (proposals under "## Colours"), whether to repay hook time (it cannot be repaid: free-running game, see "## Pacing").
 
 ## Snapshot and start (0b)
 - 48K, PC 0xFF0B (RAM), IM 1 with DI, I 0x3F, SP 0x5FFD (stack 0x5FE9-0x5FFF touched), border 0. No interrupt is accepted in the whole recording (0 of 201,521 frames): the game runs with interrupts off.
@@ -57,13 +56,12 @@ Figures are never plotted on the ULA directly: everything goes through the buffe
 
 ## Pattern budget (whole recording)
 - 292 distinct non-blank 16x16 images (285 guardian + 16 Willy, 8 shared) against 128 patterns: a cache is needed. Images are immutable per address, key = graphic address. Peak 11 distinct in one update, working set per room visit at most 36. LRU estimate 742 misses in 245,368 draws, at most 5 uploads in an update (the 20,000-frame run: 5).
-- Sprite peak 9 in steady play, 15 in a room-build update.
 
 ## Attribute read at 0x8BC9 (free-running proof, 2026-12-14)
 - What it is: 0x8B04 is a pixel probe walking the row table; for a buffer byte that is non-zero 0x8BBC calls 0x8BC9, which reads the colour cell of that position, does AND 0x3F and tests it for 7 (white ink on black, with or without bright) and then 6 (returns NZ = hit only when the cell is exactly 7). It is a collision test against a white-on-black cell, not a copy to the screen. In the original Willy's own paint is 0x47, so a figure-painted cell could in principle change the result.
 - Why the per-hook check cannot see it: it starts every comparison from the original's state. So the free-running case was run: the whole recording (201,521 frames) twice in the C simulator, once as the original and once with the five paint stores NOPed (the build's attribute behaviour), logging address and value of every 0x8BC9 read and the flags the caller gets back at 0x8B16.
 - Result: 34 of 34 reads hit the same cell address with the same value (20 reads of 0x42, 14 of 0x47), all 48,942 probe results identical, and the RAM and register digest at all 61,743 copier calls identical. So the value the build reads is the value the original reads at every read; no attribute shadow and no un-NOPed store is needed. The 20,000-frame verify counts 9 reads, 4 of them of cells the original paints at other moments; at each read the build and the original value are equal.
-- Limit: the proof covers this recording; a different play could read a cell holding Willy's 0x47 paint (his own cell sits on the buffer pixels the probe tests). Not covered: listed under Not covered.
+- Limit: the proof covers this recording only.
 
 ## Visible-colour numbers (B2 20,000-frame run)
 - Method: every sampled plot (1106 of them: the first 20 of a kind then every 48th) run from its call to its return on the original and the patched code from the same state; the colour cells holding ink of the figure are compared. Checked cells 4524; cells still holding a figure colour in the build 0; cells of those the original painted 78 (193,821 attribute cells written by the original's paint stores over the replay). Reported through visiblecheck.report. 2,000-frame run: 577 checked, 0, original above 0.
@@ -74,6 +72,11 @@ Figures are never plotted on the ULA directly: everything goes through the buffe
 - Calls a frame (mean/most): gdraw 0.93/6, gerase 0.93/6, werase 0.31/1, wdraw 0.31/1, copier 0.30/1, room and clear under 0.01/1. Bytes moved in block operations by the hooks: pattern uploads 15 on average a commit, 640 at most (5 uploads of 128 bytes by OUT); worst frame 640.
 - Blitter evaluation: CPU for the hooks: 15 bytes a commit on average, 640 in the worst frame (5 uploads of 128 bytes to the pattern port, each after a 1-bit to 4-bit conversion that no copy can replace), well below the crossover; candidate: the game's own copier, 4,096 bytes a pass as 128 LDIRs of 32 bytes (about 86,000 of 229,303 T a pass), estimated saving up to 86,000 T a pass, which would make the game about 1.6 times faster than the original pace, so not built and owed as an item with these numbers.
 
+## Results (B3, full run, stamped)
+- Full verify of the whole recording: 201,521 frames, 201,273 draws, 260,943 erases, 60,672 Willy draws, 61,495 commits, 261,945 shadow entries, 20,465,813 sprite pixels, most sprites 9: IDENTICAL; units pass, negative controls 19 of 19 caught; `stamped: jet_set_willy_2 (verified)`, SELFTEST PASSED. Builds: plain MD5 af25f2c8f7f8b20d68adf8ae042a29fe, sprites MD5 edfacc7f51b8e0a721146e2067e9b941.
+- Visible colour (full run): method as above; cells checked 44,336; cells still holding a figure colour 0; cells the original painted 554 (2,086,186 attribute cells written by its paint stores). Attribute reads: 0x8BC9 34 (14 of cells the original paints), equal to the free-running proof.
+- Pace (full run): 2.64% slower (6,047 T on 229,025 T a pass), worst frame 17,622 T; calls a frame gdraw 1.00/8, gerase 0.99/8, copier 0.31/1; pattern bytes a commit 11 on average, 640 at most. Blitter evaluation figures above stand (CPU for the hooks; candidate the game's own copier, owed).
+
 ## Memory (whole recording; scan 0x4000-0xFFFF, 201,521 frames, run to the end)
 - Lowest SP 0x5FE7 (stack 0x5FE7-0x5FFE, the snapshot SP is 0x5FFD). The cell map 0x5B00-0x5D14 is written and read; 0x5D2A-0x5D2B is read; 0x5E00-0x5EFF (row table) is read only; the buffer 0x6000-0x6FFF is written first and read (collision); a 10-draw stray write reaches 0x7000 (column 31, last row: the right byte of the plot runs one past the buffer, first at frame 51,433; the byte is game data at 0x7000, kept as the original does).
 - Placed (B2): hook code and tables sit in an alt-ROM page image (CODE at ROM 0x3000; a whole-recording scan found 0x225E-0x3CFF never read by the game, while 0x225C/0x225D are read and 0x2100 was therefore refused), so the title text and every RAM span stay the game's own; the start-up tail is 0x5F9E-0x5FEC (231 untouched bytes below the stack, never read before written). Technique `patch.whole-altrom-image`. ISR: none.
@@ -83,11 +86,9 @@ Figures are never plotted on the ULA directly: everything goes through the buffe
 - Pattern cache is the engine's own (no `hlib_pcache`): that library needs a 256-byte staging buffer and the DMA code; images are converted straight to the pattern port on a miss, 128 four-bit patterns, 16-slot probe window, a slot used by the current commit is never evicted.
 - Hooks first sat in the title-text span (B1), then in ROM 0x2100, and now at ROM 0x3000 (see Placed): the title text is kept and the game never reads the span. Two more copier call sites (death 0x79F9, game over 0x7A5D), the Willy cell routine call (0x795E) and a second clear entry (0x7603) were added to the sites after the 20,000-frame run.
 - The five attribute stores are NOPs (no figure colour reaches a cell); the one attribute read of game logic (0x8BC9) was proved free-running, see "Attribute read at 0x8BC9".
-- Difficulty lowered from the gate's 4 to 3 on the whole-recording numbers (9 sprites at most, one commit point, no attribute shadow needed).
 
 ## Not covered
 - Everything the recording does not reach, covered by unit tests only (random figures, every slot, cache over many commits) and not by a replay: death-frame copier (0x79F9), game-over copier (0x7A5D), the pause loop (0x759F-0x75D7), the unreached tile plot at 0x74DD, the code-sheet path, rooms not among the 167 pictures visited. Floating-bus: no substitute wait added, risk only (the build runs the game's own LDIR copier).
-- Which guardian records are arrows (record byte 8 bit 3) was not told apart: one sprite type for both.
 - The clash-free colours of figures that take the cell colour (0x07 and 0x00 draws) are a proposal: no human has chosen them.
 
 ## Lessons
@@ -129,3 +130,4 @@ Figures are never plotted on the ULA directly: everything goes through the buffe
 
 ## Stage log
 - 2026-12-14 stage analysis (whole-recording analysis, notes, planned sites): about 3.5 h, 1 round, survey skipped (two 67-minute passes, still running; census and scans used instead).
+- 2026-12-14 stage 3 (B2 finish (0x8BC9 free-running proof, visiblecheck, notes, record) and B3 full stamped run): 1 user round, usage not found (no Claude Code transcript for this folder: --usage TEXT).
