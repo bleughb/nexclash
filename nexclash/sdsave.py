@@ -34,6 +34,7 @@ OSCOPY_OFF = 0xF800 - 0xE000    # asm OSCOPY in the module page
 SETUP_ORG = zt.STUB_ORG + 0x1000
 SA_SITE, LD_SITE = 0x04C6, 0x0562
 SA_ORIG, LD_ORIG = bytes.fromhex('21801f'), bytes.fromhex('dbfe1f')
+RST8_ORIG = bytes.fromhex('2a5d5c')     # 0x0008: LD HL,(CH_ADD), the first of the error report's three instructions
 
 
 def profile():
@@ -70,8 +71,11 @@ def setup_code():
     return c + b'\xC9'
 
 
-def alt_images():
-    """(low 8K, high 8K) of alt ROM image 1: Sinclair's 48K ROM with the two jumps and the stubs."""
+def alt_images(gdos=False, p3=False, trdos=False):
+    """(low 8K, high 8K) of alt ROM image 1: Sinclair's 48K ROM with the two jumps and the stubs. gdos: also RST 8
+    (0x0008) to g_stub, the +D / DISCiPLE hooks (only for a program that calls them: gdos_sites). p3: also p3_tape,
+    the PAW +3 runtime's save / load as a tape one (only for a program that has it: p3paw_sites). trdos: the G+DOS
+    stub block (t_stub is in it) without the RST 8 jump (a program that saves through TR-DOS: trdos_sites)."""
     rom = zt.rom48()
     h = profile()
     low = bytearray(rom[:0x2000])
@@ -95,6 +99,20 @@ def alt_images():
     if set(hi[st:st + len(stubs)]) != {0xFF}:
         raise ValueError('the print stubs\' place is not free in the 48K ROM')
     hi[st:st + len(stubs)] = stubs
+    if gdos:
+        if bytes(low[0x0008:0x000B]) != RST8_ORIG:
+            raise ValueError('48K ROM differs at 0x0008')
+        low[0x0008:0x000B] = bytes.fromhex(h['rom08'])
+    if gdos or trdos:
+        g, code = int(h['syms']['g_stub'], 16) - 0x2000, bytes.fromhex(h['romgd'])
+        if set(hi[g:g + len(code)]) != {0xFF}:
+            raise ValueError('the G+DOS stub\'s place is not free in the 48K ROM')
+        hi[g:g + len(code)] = code
+    if p3:
+        g, code = int(h['syms']['p3_tape'], 16) - 0x2000, bytes.fromhex(h['romp3'])
+        if set(hi[g:g + len(code)]) != {0xFF}:
+            raise ValueError('the PAW +3 stub\'s place is not free in the 48K ROM')
+        hi[g:g + len(code)] = code
     return bytes(low), bytes(hi)
 
 
@@ -130,6 +148,17 @@ class SdPatch:
             self.altrom0 = (0x2000, 0x2000)          # the editor ROM as it is: no bytes of the build over it
             self.extra_banks[MP_BANK] = module_page(self.tape, snap.port7ffd)
         self.copies = patch_copies(snap)
+        rom1 = not snap.is128 or snap.port7ffd & 0x10
+        self.gdos = gdos_sites(_ram(snap)) if rom1 else []
+        self.p3 = patch_p3paw(snap) if rom1 else []
+        self.trdos = patch_trdos(snap)
+        self.own = patch_ownp3(snap) if rom1 else []
+        if self.gdos or self.p3 or self.trdos or self.own:      # RST 8 to the G+DOS hooks, p3_tape, t_stub (alt ROM image 1)
+            low, hi = alt_images(gdos=bool(self.gdos), p3=bool(self.p3), trdos=bool(self.trdos or self.own))
+            self.altrom_low = (ALT_LO_PAGE, low)
+            self.page = hi
+            self.extra_banks[ALT_HI_PAGE // 2] = hi + bytes(8192)
+            self.extra_banks[ALT_LO_PAGE // 2] = low + bytes(8192)
         if self.skip_manual:
             from . import manualskip
             self.manual = manualskip.apply(snap)
@@ -495,6 +524,168 @@ def patch_copies(snap):
     return done
 
 
+# +D / DISCiPLE (G+DOS) file hooks: RST 8 + code, IX = the UFIA (docs/SDSAVE.md "Disk saving"). The module takes
+# HOFLE / HSVBK / CFSM (save) and HGFLE / LBYT / HLDBK (load), HERAZ, PATCH, REST and select drive (0x21); any other
+# code from 0x33 to 0x47 returns an error (carry).
+GDOS_HOOKS = {0x33: 'HXFER', 0x34: 'OFSM', 0x35: 'HOFLE', 0x36: 'SBYT', 0x37: 'HSVBK', 0x38: 'CFSM', 0x39: 'PNTP',
+              0x3A: 'COPS', 0x3B: 'HGFLE', 0x3C: 'LBYT', 0x3D: 'HLDBK', 0x3E: 'WSAD', 0x3F: 'RSAD', 0x40: 'REST',
+              0x41: 'HERAZ', 0x42: 'large dump', 0x43: 'PCAT', 0x44: 'HRSAD', 0x45: 'HWSAD', 0x46: 'streams',
+              0x47: 'PATCH'}
+GDOS_TAKEN = {0x35, 0x37, 0x38, 0x3B, 0x3C, 0x3D, 0x40, 0x41, 0x47}
+
+
+def gdos_sites(ram):
+    """The program's G+DOS file routines: [(at, what)] for each RST 8 / HOFLE or HGFLE with LD IX,nn within 32 bytes
+    before it and its block hook (HSVBK, or LBYT / HLDBK) within 96 bytes after, every hook of that routine set
+    being one the module takes (the plan's rule, C:\\1NEXT\\sdsave_survey\\disks\\disks.py, less the variants no
+    program was found with)."""
+    out = []
+    for m in re.finditer(rb'\xCF[\x35\x3B]', ram[0x4000:]):
+        a = 0x4000 + m.start()
+        if b'\xDD\x21' not in ram[max(0x4000, a - 32):a]:
+            continue
+        after = ram[a + 2:a + 98]
+        want = (b'\xCF\x37',) if ram[a + 1] == 0x35 else (b'\xCF\x3C', b'\xCF\x3D')
+        if not any(w in after for w in want):
+            continue
+        hooks = {ram[k + 1] for k in range(max(0x4000, a - 32), min(len(ram) - 1, a + 98))
+                 if ram[k] == 0xCF and ram[k + 1] in GDOS_HOOKS}
+        if hooks <= GDOS_TAKEN:
+            out.append((a, ' '.join(GDOS_HOOKS[h] for h in sorted(hooks))))
+    return out
+
+
+# The PAW +3 disk runtime (Zenobi, Delbert the Hamster, The Spud, ...; DISK_PLAN.md "+3DOS"): its save / load entry
+# is CALL name builder / LD L,(IX+0B) / LD H,(IX+0C) / LD C,(IX+0D) / LD B,(IX+0E) / CALL its +3DOS routine (OPEN,
+# WRITE, READ) / DI / LD BC,7FFD. The build makes the first five bytes CALL p3_tape (alt ROM image 1) / JR to the DI:
+# the position is saved and loaded as a tape SAVE / LOAD "NAME" CODE, so to <NAME>.TAP on the card.
+P3PAW_ENTRY = re.compile(rb'\xCD[\x00-\xff]{2}\xDD\x6E\x0B\xDD\x66\x0C\xDD\x4E\x0D\xDD\x46\x0E\xCD([\x00-\xff]{2})'
+                         rb'\xF3\x01\xFD\x7F', re.S)
+
+
+def p3paw_sites(ram):
+    """The PAW +3 runtime's save / load entries: [at] where P3PAW_ENTRY calls a routine that, within 0x100 bytes,
+    calls +3DOS OPEN (0x0106), WRITE (0x0115) and READ (0x0112)."""
+    out = []
+    for m in P3PAW_ENTRY.finditer(ram, 0x4000):
+        t = m.group(1)[0] | m.group(1)[1] << 8
+        body = ram[t:t + 0x100] if t >= 0x4000 else b''
+        if all(c in body for c in (b'\xCD\x06\x01', b'\xCD\x15\x01', b'\xCD\x12\x01')):
+            out.append(m.start())
+    return out
+
+
+def patch_p3paw(snap):
+    """CALL p3_tape / JR over the rest at each PAW +3 entry in the snapshot's 64K view -> [at]."""
+    ram = _ram(snap)
+    top = snap.port7ffd & 7 if snap.is128 else 0
+    p3 = int(profile()['syms']['p3_tape'], 16)
+    done = []
+    for at in p3paw_sites(ram):
+        bank, off = {0x4000: 5, 0x8000: 2, 0xC000: top}[at & 0xC000], at & 0x3FFF
+        if off > 0x4000 - 5:
+            continue
+        b = bytearray(snap.banks[bank])
+        b[off:off + 5] = bytes([0xCD, p3 & 255, p3 >> 8, 0x18, 0x0D])
+        snap.banks[bank] = bytes(b)
+        done.append(at)
+    return done
+
+
+# TR-DOS (Beta 128; DISK_PLAN.md "TR-DOS"): CALL / JP 3D13 with LD C,n (the function) within 8 bytes before. A
+# program with a save among them (0B save CODE, 06 write sectors) gets every such call made CALL / JP t_stub (alt ROM
+# image 1, so only with the 48K ROM paged, as TR-DOS itself); the module answers on <NAME>.TAP (docs/SDSAVE.md).
+TRDOS_FNS = {0x00: 'restart', 0x01: 'select drive', 0x05: 'read sectors', 0x06: 'write sectors', 0x07: 'catalogue',
+             0x08: 'read descriptor', 0x0A: 'find', 0x0B: 'save CODE', 0x12: 'delete', 0x13: 'name to 5CDD',
+             0x14: 'name from 5CDD', 0x18: 'disk type'}
+
+
+def trdos_sites(ram):
+    """[(at, function)] for each CALL / JP 3D13 with LD C,n within 8 bytes before, when one of them saves (0B / 06)."""
+    out = []
+    for m in re.finditer(rb'[\xCD\xC3]\x13\x3D', ram[0x4000:]):
+        a = 0x4000 + m.start()
+        w = ram[max(0x4000, a - 8):a]
+        k = w.rfind(b'\x0E')
+        if k >= 0 and k + 1 < len(w):
+            out.append((a, w[k + 1]))
+    return out if any(f in (0x06, 0x0B) for _, f in out) else []
+
+
+def patch_trdos(snap):
+    """CALL / JP t_stub for each of trdos_sites in the snapshot's 64K view -> [(at, function)]."""
+    ram = _ram(snap)
+    top = snap.port7ffd & 7 if snap.is128 else 0
+    t = int(profile()['syms']['t_stub'], 16)
+    done = []
+    for at, fn in trdos_sites(ram):
+        bank, off = {0x4000: 5, 0x8000: 2, 0xC000: top}[at & 0xC000], at & 0x3FFF
+        if off > 0x4000 - 3:
+            continue
+        b = bytearray(snap.banks[bank])
+        b[off + 1:off + 3] = bytes([t & 255, t >> 8])
+        snap.banks[bank] = bytes(b)
+        done.append((at, fn))
+    return done
+
+
+# Games with their own +3DOS code (DISK_PLAN.md "+3DOS"): each entry is matched by its bytes in any bank. Its save /
+# load routines become LD HL,block / LD DE,length / LD C,1E (save) or 1F (load) / CALL t_stub / RET; the block (8
+# name characters, the start) goes in the dead routine. `force` turns the game's own tape-or-disk test into the disk
+# routine, so its saves go to the card. Echelon: the disk path saves 0x5B00-0x5D5F ("ECHELDATA.BIN").
+OWN_P3 = [
+    dict(game='Echelon',
+         save=bytes.fromhex('CD93A5010200110302212CA5CD0601010000116002 2178F8CD1501'.replace(' ', '')),
+         load=bytes.fromhex('CD93A5010100110200212CA5CD0601010000116002 2178F8CD1201'.replace(' ', '')),
+         name=b'ECHELDAT', start=0x5B00, length=0x260,
+         force=[(bytes.fromhex('3AD4A5B7C238A5'), 4), (bytes.fromhex('3AD4A5B7C255A5'), 4)]),
+]
+
+
+def ownp3_sites(snap):
+    """-> [(game, (bank, offset) of save, of load, [(bank, offset) to make JP])] for the OWN_P3 games in the snapshot."""
+    out = []
+    for g in OWN_P3:
+        sv = ld = None
+        force = []
+        for b, d in snap.banks.items():
+            d = bytes(d)
+            if sv is None and d.find(g['save']) >= 0:
+                sv = (b, d.find(g['save']))
+            if ld is None and d.find(g['load']) >= 0:
+                ld = (b, d.find(g['load']))
+            for pat, k in g['force']:
+                at = d.find(pat)
+                if at >= 0:
+                    force.append((b, at + k))
+        if sv and ld and len(force) == len(g['force']) and sv[0] == ld[0] and sv[0] in (5, 2):
+            out.append((g, sv, ld, force))
+    return out
+
+
+def patch_ownp3(snap):
+    """The OWN_P3 patches in the snapshot's banks -> [game]."""
+    t = int(profile()['syms']['t_stub'], 16)
+    done = []
+    for g, sv, ld, force in ownp3_sites(snap):
+        base = {5: 0x4000, 2: 0x8000}[sv[0]]
+        blk = base + sv[1] + 12
+
+        def call(code):
+            return (b'\x21' + blk.to_bytes(2, 'little') + b'\x11' + g['length'].to_bytes(2, 'little') +
+                    bytes([0x0E, code, 0xCD, t & 255, t >> 8, 0xC9]))
+        b = bytearray(snap.banks[sv[0]])
+        b[sv[1]:sv[1] + 22] = call(0x1E) + g['name'] + g['start'].to_bytes(2, 'little')
+        b[ld[1]:ld[1] + 12] = call(0x1F)
+        snap.banks[sv[0]] = bytes(b)
+        for fb, fo in force:
+            c = bytearray(snap.banks[fb])
+            c[fo] = 0xC3
+            snap.banks[fb] = bytes(c)
+        done.append(g['game'])
+    return done
+
+
 def _ram(snap):
     if snap.is128:
         return bytes(16384) + snap.banks[5] + snap.banks[2] + snap.banks[snap.port7ffd & 7]
@@ -567,6 +758,15 @@ def scan(z80):
                                                                                                 b'\xED\x78'))
     sa, ld, saves = copy_sites(ram)
     rom1 = not snap.is128 or bool(snap.port7ffd & 0x10)
+    for at, hooks in gdos_sites(ram):
+        add('+d disk', at, 'G+DOS file routine (RST 8: %s): to <NAME>.TAP on the card' % hooks if rom1 else
+            'G+DOS file routine (RST 8: %s): not taken over (ROM 0 paged in the snapshot)' % hooks, rom1, True)
+    for at, fn in trdos_sites(ram):
+        add('tr-dos disk', at, 'TR-DOS function %02X %s: on <NAME>.TAP on the card' % (fn, TRDOS_FNS.get(fn, '?'))
+            if fn in TRDOS_FNS and fn != 0x0E else 'TR-DOS function %02X: answered with an error' % fn, True, True)
+    for at in p3paw_sites(ram):
+        add('+3 disk', at, 'PAW +3 runtime save / load (+3DOS OPEN, WRITE, READ): to <NAME>.TAP on the card as a tape '
+            'SAVE / LOAD CODE' if rom1 else 'PAW +3 runtime: not taken over (ROM 0 paged in the snapshot)', rom1, True)
     taken = [a for a in sa + (ld if saves else []) if rom1]
     for lo, hi, what in ((0x04C2, 0x053F, 'SA-BYTES'), (0x0556, 0x0605, 'LD-BYTES')):
         for s_, r, n in _runs(ram, rom, lo, hi):
@@ -1028,6 +1228,17 @@ class Machine:
                 a = 1
             else:
                 a = 0
+        elif fn == 0xAD:                                             # F_UNLINK
+            name, p = '', ix
+            while mem[p] and len(name) < 64:
+                name, p = name + chr(mem[p]), p + 1
+            self.calls.append(('unlink', name))
+            if a != ord('*') or not 0x4000 <= ix < 0xBFE0:
+                bad('unlink', a, hex(ix))
+            if name in self.files and not self.fail_write:
+                del self.files[name]
+            else:
+                a, err = 5, True
         elif fn == 0x9B:
             self.calls.append(('close',))
             err = self.open.pop(a, None) is None
@@ -1072,7 +1283,7 @@ class Machine:
             if pc == 0x0008 and self.nr[0x0A] & 0x10:
                 self.esx(R, sim)
                 continue
-            if pc == 0x0008:
+            if pc == 0x0008 and self.peek(0x0008) != 0xC3:          # not a G+DOS build's JP g_stub
                 self.bad.append(('RST 8 with automap off',))
                 break
             sim.opcodes[sim.memory[pc]]()
@@ -2215,6 +2426,383 @@ def copies_check(neg=False):
     return probs
 
 
+def _asm(org, items):
+    """A few bytes of Z80 with labels: items are bytes, 'name:' (a label) or ('jr', op, 'name') -> bytes."""
+    lab, at, fix, out = {}, org, [], bytearray()
+    for it in items:
+        if isinstance(it, str):
+            lab[it[:-1]] = org + len(out)
+        elif isinstance(it, tuple):
+            out += bytes([it[1], 0])
+            fix.append((len(out) - 1, it[2]))
+        else:
+            out += it
+    for k, name in fix:
+        out[k] = (lab[name] - (org + k + 1)) & 255
+    return bytes(out)
+
+
+GD_UFIA, GD_HEAD, GD_SAVE, GD_LOAD, GD_MISC = 0xA000, 0xA100, 0x9000, 0x9040, 0x9200
+GD_DATA, GD_LEN = 0xDF80, 0x0200            # the block crosses into slot 7
+
+
+def _gdos_snapshot(path, name=b'SAVEGAME1 '):
+    """A 48K .z80 made here (no game data) with a G+DOS file routine in PAW's call order (IX = the UFIA; HOFLE /
+    HSVBK / CFSM after HERAZ, as Cyrus II; HGFLE, 9 x LBYT, HLDBK) and a UFIA: CODE, GD_LEN bytes at GD_DATA."""
+    _test_snapshot(path)
+    raw = bytearray(open(path, 'rb').read())
+    ram = memoryview(raw)[30:]
+
+    def put(a, b):
+        ram[a - 0x4000:a - 0x4000 + len(b)] = b
+    put(GD_SAVE, _asm(GD_SAVE, [b'\xDD\x21' + GD_UFIA.to_bytes(2, 'little'), b'\xCF\x41', b'\xCF\x35',
+                                ('jr', 0x38, 'f'), b'\xED\x5B' + (GD_UFIA + 18).to_bytes(2, 'little'),
+                                b'\xED\x4B' + (GD_UFIA + 16).to_bytes(2, 'little'), b'\xCF\x37', ('jr', 0x38, 'f'),
+                                b'\xCF\x38', ('jr', 0x38, 'f'), b'\xB7\xC9', 'f:', b'\x37\xC9']))
+    put(GD_LOAD, _asm(GD_LOAD, [b'\xDD\x21' + GD_UFIA.to_bytes(2, 'little'), b'\xCF\x3B', ('jr', 0x38, 'f'),
+                                b'\x11' + GD_HEAD.to_bytes(2, 'little'), b'\x06\x09', 'l:', b'\xC5\xD5\xCF\x3C\xD1\xC1\x12\x13',
+                                ('jr', 0x10, 'l'), b'\xED\x5B' + (GD_HEAD + 3).to_bytes(2, 'little'),
+                                b'\xED\x4B' + (GD_HEAD + 1).to_bytes(2, 'little'), b'\xCF\x3D', ('jr', 0x38, 'f'),
+                                b'\xB7\xC9', 'f:', b'\x37\xC9']))
+    put(GD_MISC, bytes.fromhex('210000cf47c9' 'cf36c9' '3e01cf21c9' 'cf05'))    # PATCH; SBYT; select drive; error 6
+    put(GD_UFIA, bytes([1, 0, 0, ord('d'), 4]) + name + bytes([3]) + GD_LEN.to_bytes(2, 'little') +
+        GD_DATA.to_bytes(2, 'little') + b'\xFF\xFF\x00\x00')
+    open(path, 'wb').write(bytes(raw))
+
+
+def gdos_check(neg=True):
+    """The +D / DISCiPLE (G+DOS) hooks on the model -> [problems]: a synthetic program saves through HOFLE / HSVBK /
+    CFSM (after HERAZ) and loads back through HGFLE / LBYT / HLDBK; <program>.TAP and <NAME>.TAP hold the tape header
+    and the data block as a ROM SAVE "NAME" CODE would; a second save replaces <NAME>.TAP; a missing name, SBYT
+    (not taken) fail with carry; PATCH gives HL = 1; any other RST 8 code still reaches the ROM's error report;
+    IM 2. Negative controls: a build without the RST 8 jump, and a module that saves the header from game memory."""
+    import tempfile
+    probs = []
+
+    def ck(cond, *what):
+        if not cond:
+            probs.append(('G+DOS',) + what)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        z80 = os.path.join(tmp, 'gdtest.z80')
+        _gdos_snapshot(z80)
+        nex = os.path.join(tmp, 'gdtest.nex')
+        build(z80, nex, 'GDTEST.TAP', printer_cfg=False)
+        sure = [(f['kind'], f['handled']) for f in scan(z80)[1] if f['sure']]
+        ck(sure.count(('+d disk', True)) == 2, 'scan', sure)
+        plain = os.path.join(tmp, 'sdtest.z80')
+        _test_snapshot(plain)
+        ck(not gdos_sites(_ram(zt.Z80Snapshot(plain))), 'a program without G+DOS calls found to have them')
+        from . import nextboot as nb
+        _, t0, tn = nb.tail_of(nex)
+        for p in nb.check(nex, z80, patch=SdPatch('GDTEST.TAP'), nexload=True, tail=(t0, t0 + tn)):
+            probs.append(('G+DOS boot',) + (tuple(p) if isinstance(p, tuple) else (p,)))
+        for im in (1, 2):
+            m = Machine(nex, im=im)
+            data = bytes((k * 11 + 5) & 255 for k in range(GD_LEN))
+            for k, v in enumerate(data):
+                m.poke(GD_DATA + k, v)
+            how, R, bad = m.call(GD_SAVE, {})
+            ck(how == 'ret' and not bad and not R[1] & 1 and R[26] == 1, 'save', im, how, bad[:2], R[1] & 1)
+            hd = bytes([3]) + b'SAVEGAME1 ' + GD_LEN.to_bytes(2, 'little') + GD_DATA.to_bytes(2, 'little') + b'\xFF\xFF'
+            pair = tap_block(0, hd) + tap_block(0xFF, data)
+            ck(m.files.get('GDTEST.TAP') == pair, 'the program\'s file', len(m.files.get('GDTEST.TAP', b'')))
+            ck(m.files.get('SAVEGAME.TAP') == pair, 'SAVEGAME.TAP', len(m.files.get('SAVEGAME.TAP', b'')))
+            for k in range(GD_LEN):
+                m.poke(GD_DATA + k, 0)
+            for k in range(9):
+                m.poke(GD_HEAD + k, 0)
+            how, R, bad = m.call(GD_LOAD, {})
+            ck(how == 'ret' and not bad and not R[1] & 1 and R[26] == 1, 'load', im, how, bad[:2], R[1] & 1)
+            ck(bytes(m.peek(GD_DATA + k) for k in range(GD_LEN)) == data, 'the data loaded back')
+            ck(bytes(m.peek(GD_HEAD + k) for k in range(9)) == bytes([3]) + GD_LEN.to_bytes(2, 'little') +
+               GD_DATA.to_bytes(2, 'little') + b'\xFF\xFF\x00\x00', 'the 9-byte header from LBYT',
+               bytes(m.peek(GD_HEAD + k) for k in range(9)).hex())
+        data2 = bytes(range(256)) * 2
+        for k, v in enumerate(data2):
+            m.poke(GD_DATA + k, v)
+        how, R, bad = m.call(GD_SAVE, {})
+        ck(m.files.get('SAVEGAME.TAP') == tap_block(0, hd) + tap_block(0xFF, data2), 'a second save does not replace')
+        ck(('unlink', 'SAVEGAME.TAP') in m.calls, 'HERAZ did not delete the file')
+        ck(len(m.files.get('GDTEST.TAP', b'')) == 2 * len(pair), 'the program\'s file has not both saves')
+        for k, v in enumerate(b'NOFILE    '):
+            m.poke(GD_UFIA + 5 + k, v)
+        how, R, bad = m.call(GD_LOAD, {})
+        ck(how == 'ret' and not bad and R[1] & 1, 'a missing file loads', how, bad[:2])
+        how, R, bad = m.call(GD_SAVE, {})                           # HERAZ of a missing file: no error
+        ck(how == 'ret' and not bad and not R[1] & 1 and 'NOFILE.TAP' in m.files, 'save after HERAZ of nothing')
+        how, R, bad = m.call(GD_MISC, {})
+        ck(how == 'ret' and not bad and (R[6] << 8 | R[7]) == 1, 'PATCH', how, R[6] << 8 | R[7])
+        how, R, bad = m.call(GD_MISC + 6, {})
+        ck(how == 'ret' and not bad and R[1] & 1 and R[0] == 6, 'SBYT not taken: carry, A = 6', how, R[1] & 1, R[0])
+        how, R, bad = m.call(GD_MISC + 9, {})
+        ck(how == 'ret' and not bad and not R[1] & 1, 'select drive', how, bad[:2])
+        sim = m._sim(dict(PC=GD_MISC + 14, SP=0xFF00, IY=0x5C3A))     # RST 8 / 05: the ROM's error report as before
+        m.poke(0x5C5D, 0x34)
+        m.poke(0x5C5E, 0x12)
+        n = 0
+        while sim.registers[24] != 0x000B and n < 200:
+            sim.opcodes[sim.memory[sim.registers[24]]]()
+            n += 1
+        R = sim.registers
+        ck(R[24] == 0x000B and (R[6] << 8 | R[7]) == 0x1234 and R[12] == 0xFEFE and
+           (m.peek(0xFEFE) | m.peek(0xFEFF) << 8) == GD_MISC + 15, 'another RST 8 code does not reach the ROM',
+           hex(R[24]), hex(R[12]))
+        if neg:
+            g = globals()
+            real = g['gdos_sites']
+            try:
+                g['gdos_sites'] = lambda ram: []
+                nex2 = os.path.join(tmp, 'gdneg.nex')
+                build(z80, nex2, 'GDTEST.TAP', printer_cfg=False)
+            finally:
+                g['gdos_sites'] = real
+            m = Machine(nex2)
+            how, R, bad = m.call(GD_SAVE, {})
+            if how == 'ret' and not bad and 'SAVEGAME.TAP' in m.files:
+                probs.append(('negative control passed', 'G+DOS without the RST 8 jump'))
+            src = bytes.fromhex('3aebf2b7c0')                     # mem_at: V_SRC, the header in the module's page
+            if module_bytes().count(src) != 1:
+                probs.append(('negative control site', 'G+DOS header from game memory'))
+            else:
+                m = Machine(nex)
+                patch_module(m, src, bytes.fromhex('3aebf2b700'))
+                m.call(GD_SAVE, {})
+                if m.files.get('SAVEGAME.TAP', b'')[:21] == tap_block(0, hd):
+                    probs.append(('negative control passed', 'G+DOS header from game memory'))
+    return probs
+
+
+
+P3_AT, P3_NAMER, P3_DOS, P3_HEAD = 0x9400, 0x9480, 0x9500, 0xA200
+
+
+def _p3paw_snapshot(path):
+    """A 48K .z80 made here (no game data) with the PAW +3 runtime's entry shape at P3_AT (CALL its name builder,
+    the four header loads, CALL its +3DOS routine, then DI / page ROM 1 / EI, here RET) and PAW's header at P3_HEAD:
+    'P3SAVE    ', CODE, GD_LEN bytes at GD_DATA."""
+    _test_snapshot(path)
+    raw = bytearray(open(path, 'rb').read())
+    ram = memoryview(raw)[30:]
+
+    def put(a, b):
+        ram[a - 0x4000:a - 0x4000 + len(b)] = b
+    put(P3_AT, b'\xDD\x21' + P3_HEAD.to_bytes(2, 'little') + b'\xCD' + P3_NAMER.to_bytes(2, 'little') +
+        bytes.fromhex('dd6e0bdd660cdd4e0ddd460e') + b'\xCD' + P3_DOS.to_bytes(2, 'little') +
+        bytes.fromhex('f301fd7f3a5c5bf610325c5bed79fbc9'))
+    put(P3_NAMER, b'\xC9')
+    put(P3_DOS, bytes.fromhex('110101010f02cd0601' 'cd1501' 'cd1201' 'c9'))     # +3DOS OPEN, WRITE, READ
+    put(P3_HEAD, bytes([3]) + b'P3SAVE    ' + GD_LEN.to_bytes(2, 'little') + GD_DATA.to_bytes(2, 'little') +
+        b'\x00\x80' + bytes(17))
+    open(path, 'wb').write(bytes(raw))
+
+
+def p3paw_check(neg=True):
+    """The PAW +3 runtime on the model -> [problems]: a synthetic program with its entry shape saves (T_ADDR 0) to
+    <program>.TAP and P3SAVE.TAP as a ROM SAVE "P3SAVE" CODE (no "Start tape" wait), then loads back (T_ADDR 1);
+    a program without it gets no patch. Negative control: a build without the patch must not save."""
+    import tempfile
+    probs = []
+
+    def ck(cond, *what):
+        if not cond:
+            probs.append(('PAW +3',) + what)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        z80 = os.path.join(tmp, 'p3test.z80')
+        _p3paw_snapshot(z80)
+        nex = os.path.join(tmp, 'p3test.nex')
+        build(z80, nex, 'P3TEST.TAP', printer_cfg=False)
+        sure = [(f['kind'], f['at'], f['handled']) for f in scan(z80)[1] if f['sure']]
+        ck(('+3 disk', P3_AT + 4, True) in sure, 'scan', sure)
+        plain = os.path.join(tmp, 'sdtest.z80')
+        _test_snapshot(plain)
+        ck(not p3paw_sites(_ram(zt.Z80Snapshot(plain))), 'a program without the PAW +3 runtime found to have it')
+        hd = bytes([3]) + b'P3SAVE    ' + GD_LEN.to_bytes(2, 'little') + GD_DATA.to_bytes(2, 'little') + b'\x00\x80'
+        data = bytes((k * 7 + 3) & 255 for k in range(GD_LEN))
+        for im in (1, 2):
+            m = Machine(nex, im=im)
+            for k, v in enumerate(data):
+                m.poke(GD_DATA + k, v)
+            m.poke(0x5C74, 0)
+            how, R, bad = m.call(P3_AT, {})
+            pair = tap_block(0, hd) + tap_block(0xFF, data)
+            ck(how == 'ret' and not bad, 'save', im, how, bad[:2])
+            ck(m.files.get('P3TEST.TAP') == pair, 'the program\'s file', im, len(m.files.get('P3TEST.TAP', b'')))
+            ck(m.files.get('P3SAVE.TAP') == pair, 'P3SAVE.TAP', im, len(m.files.get('P3SAVE.TAP', b'')))
+            ck((R[8] << 8 | R[9]) == P3_HEAD, 'IX not kept', hex(R[8] << 8 | R[9]))
+            for k in range(GD_LEN):
+                m.poke(GD_DATA + k, 0)
+            m.poke(0x5C74, 1)
+            how, R, bad = m.call(P3_AT, {})          # the ROM prints 'Bytes: P3SAVE' (RST 16 uses the alternate set)
+            bad = [b for b in bad if b != ('IY / I / alternate set not kept',)]
+            ck(how == 'ret' and not bad, 'load', im, how, bad[:2])
+            ck(bytes(m.peek(GD_DATA + k) for k in range(GD_LEN)) == data, 'the data loaded back', im)
+        if neg:
+            g = globals()
+            real = g['patch_p3paw']
+            try:
+                g['patch_p3paw'] = lambda snap: []
+                nex2 = os.path.join(tmp, 'p3neg.nex')
+                build(z80, nex2, 'P3TEST.TAP', printer_cfg=False)
+            finally:
+                g['patch_p3paw'] = real
+            m = Machine(nex2)
+            m.poke(0x5C74, 0)
+            how, R, bad = m.call(P3_AT, {})
+            if 'P3SAVE.TAP' in m.files:
+                probs.append(('negative control passed', 'PAW +3 without the patch'))
+    return probs
+
+
+TR_NAME, TR_SAVE, TR_LOAD, TR_WR, TR_DEL, TR_DST = 0x9600, 0x9620, 0x9640, 0x9680, 0x96C0, 0xA400
+
+
+def _trdos_snapshot(path):
+    """A 48K .z80 made here (no game data) calling TR-DOS as Sex Tetris does: 13 (name), 0B (save GD_LEN - 0x80
+    bytes at GD_DATA, so not whole sectors); 13, 0A, 08, then 05 with D / E from 0x5CEB and B from 0x5CEA (to TR_DST);
+    13, 0A, 08, 06 (one write over the file); 13, 12."""
+    _test_snapshot(path)
+    raw = bytearray(open(path, 'rb').read())
+    ram = memoryview(raw)[30:]
+
+    def put(a, b):
+        ram[a - 0x4000:a - 0x4000 + len(b)] = b
+
+    def w(v):
+        return v.to_bytes(2, 'little')
+    nm = b'\x0e\x13\x21' + w(TR_NAME) + b'\xcd\x13\x3d'
+    find = nm + b'\x0e\x0a\xcd\x13\x3d\x79\x0e\x08\xcd\x13\x3d'
+    put(TR_NAME, b'TRSAVE  C' + bytes(7))
+    put(TR_SAVE, nm + b'\x0e\x0b\x21' + w(GD_DATA) + b'\x11' + w(GD_LEN - 0x80) + b'\xcd\x13\x3d\xc9')
+    put(TR_LOAD, find + b'\xed\x5b\xeb\x5c\x3a\xea\x5c\x47\x21' + w(TR_DST) + b'\x0e\x05\xcd\x13\x3d\xc9')
+    put(TR_WR, find + b'\xed\x5b\xeb\x5c\x06\x02\x21' + w(GD_DATA) + b'\x0e\x06\xcd\x13\x3d\xc9')
+    put(TR_DEL, nm + b'\x0e\x12\xc3\x13\x3d')
+    open(path, 'wb').write(bytes(raw))
+
+
+def trdos_check(neg=True):
+    """TR-DOS on the model -> [problems]: the synthetic program saves TRSAVE.TAP in whole sectors (a CODE header of
+    GD_LEN and the data), finds it (C = 0), reads its descriptor and its sectors back, rewrites it with a sector write,
+    deletes it; a missing name gives C = 0xFF; a program that only loads gets no patch. Negative control: a build
+    without the patch must not save."""
+    import tempfile
+    probs = []
+
+    def ck(cond, *what):
+        if not cond:
+            probs.append(('TR-DOS',) + what)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        z80 = os.path.join(tmp, 'trtest.z80')
+        _trdos_snapshot(z80)
+        nex = os.path.join(tmp, 'trtest.nex')
+        build(z80, nex, 'TRTEST.TAP', printer_cfg=False)
+        ram = _ram(zt.Z80Snapshot(z80))
+        ck(len(trdos_sites(ram)) == 12, 'sites', len(trdos_sites(ram)))
+        ck(not trdos_sites(ram[:TR_SAVE] + bytes(0x20) + ram[TR_SAVE + 0x20:TR_WR] + bytes(0x20) +
+                           ram[TR_WR + 0x20:]), 'a program that only loads is patched')
+        for im in (1, 2):
+            m = Machine(nex, im=im)
+            data = bytes((k * 13 + 1) & 255 for k in range(GD_LEN))
+            for k, v in enumerate(data):
+                m.poke(GD_DATA + k, v)
+            how, R, bad = m.call(TR_SAVE, {})
+            hd = bytes([3]) + b'TRSAVE    ' + GD_LEN.to_bytes(2, 'little') + GD_DATA.to_bytes(2, 'little') + b'\x00\x80'
+            pair = tap_block(0, hd) + tap_block(0xFF, data)
+            ck(how == 'ret' and not bad, 'save', im, how, bad[:2])
+            ck(m.files.get('TRSAVE.TAP') == pair, 'TRSAVE.TAP', im, len(m.files.get('TRSAVE.TAP', b'')))
+            how, R, bad = m.call(TR_LOAD, {})
+            ck(how == 'ret' and not bad, 'load', im, how, bad[:2])
+            ck(bytes(m.peek(0x5CE5 + k) for k in range(8)) == b'C' + GD_DATA.to_bytes(2, 'little') +
+               GD_LEN.to_bytes(2, 'little') + bytes([GD_LEN >> 8, 0, 1]), 'descriptor',
+               bytes(m.peek(0x5CE5 + k) for k in range(8)).hex())
+            ck(bytes(m.peek(TR_DST + k) for k in range(GD_LEN)) == data, 'the sectors read back', im)
+            data2 = bytes(255 - c for c in data)
+            for k, v in enumerate(data2):
+                m.poke(GD_DATA + k, v)
+            how, R, bad = m.call(TR_WR, {})
+            ck(m.files.get('TRSAVE.TAP') == tap_block(0, hd) + tap_block(0xFF, data2), 'sector write', im)
+            how, R, bad = m.call(TR_DEL, {})
+            ck(('unlink', 'TRSAVE.TAP') in m.calls, 'delete', im)
+            m.files.pop('TRSAVE.TAP', None)
+        if neg:
+            g = globals()
+            real = g['patch_trdos']
+            try:
+                g['patch_trdos'] = lambda snap: []
+                nex2 = os.path.join(tmp, 'trneg.nex')
+                build(z80, nex2, 'TRTEST.TAP', printer_cfg=False)
+            finally:
+                g['patch_trdos'] = real
+            m = Machine(nex2)
+            how, R, bad = m.call(TR_SAVE, {})
+            if 'TRSAVE.TAP' in m.files:
+                probs.append(('negative control passed', 'TR-DOS without the patch'))
+    return probs
+
+
+OWN_SV, OWN_LD, OWN_F = 0x9700, 0x9740, 0x9780
+
+
+def ownp3_check(neg=True):
+    """Own +3DOS code (OWN_P3) on the model -> [problems]: a 48K .z80 made here with Echelon's routine bytes (code only)
+    at OWN_SV / OWN_LD and its tape-or-disk tests at OWN_F: the save writes ECHELDAT.TAP (CODE header, 0x5B00, 0x260
+    bytes), the load puts it back, the tests become JP. Negative control: without the patch nothing is saved."""
+    import tempfile
+    probs = []
+
+    def ck(cond, *what):
+        if not cond:
+            probs.append(('own +3DOS',) + what)
+
+    g = OWN_P3[0]
+    with tempfile.TemporaryDirectory() as tmp:
+        z80 = os.path.join(tmp, 'own.z80')
+        _test_snapshot(z80)
+        raw = bytearray(open(z80, 'rb').read())
+        for at, b in ((OWN_SV, g['save']), (OWN_LD, g['load']), (OWN_F, g['force'][0][0]), (OWN_F + 0x10, g['force'][1][0])):
+            raw[30 + at - 0x4000:30 + at - 0x4000 + len(b)] = b
+        open(z80, 'wb').write(bytes(raw))
+        snap = zt.Z80Snapshot(z80)
+        ck(len(ownp3_sites(snap)) == 1, 'sites')
+        nex = os.path.join(tmp, 'own.nex')
+        build(z80, nex, 'OWN.TAP', printer_cfg=False)
+        ck(patch_ownp3(snap) == ['Echelon'] and _ram(snap)[OWN_F + 4] == 0xC3 and _ram(snap)[OWN_F + 0x14] == 0xC3, 'tests to JP')
+        for im in (1, 2):
+            m = Machine(nex, im=im)
+            data = bytes((k * 7 + 3) & 255 for k in range(0x260))
+            for k, v in enumerate(data):
+                m.poke(0x5B00 + k, v)
+            how, R, bad = m.call(OWN_SV, {})
+            hd = bytes([3]) + b'ECHELDAT  ' + (0x260).to_bytes(2, 'little') + (0x5B00).to_bytes(2, 'little') + b'\x00\x80'
+            ck(how == 'ret' and not bad, 'save', im, how, bad[:2])
+            ck(m.files.get('ECHELDAT.TAP') == tap_block(0, hd) + tap_block(0xFF, data), 'ECHELDAT.TAP', im)
+            for k in range(0x260):
+                m.poke(0x5B00 + k, 0)
+            how, R, bad = m.call(OWN_LD, {})
+            ck(how == 'ret' and not bad, 'load', im, how, bad[:2])
+            ck(bytes(m.peek(0x5B00 + k) for k in range(0x260)) == data, 'loaded back', im)
+            m.files.pop('ECHELDAT.TAP')
+            m.poke(0x5B00, 0x55)
+            m.call(OWN_LD, {})
+            ck(m.peek(0x5B00) == 0x55, 'a load with no file changes nothing', im)
+        if neg:
+            gl = globals()
+            real = gl['patch_ownp3']
+            try:
+                gl['patch_ownp3'] = lambda snap: []
+                nex2 = os.path.join(tmp, 'ownneg.nex')
+                build(z80, nex2, 'OWN.TAP', printer_cfg=False)
+            finally:
+                gl['patch_ownp3'] = real
+            m = Machine(nex2)
+            m.call(OWN_SV, {})
+            if 'ECHELDAT.TAP' in m.files:
+                probs.append(('negative control passed', 'own +3DOS without the patch'))
+    return probs
+
+
 def selfcheck(neg=True, quiet=False):
     """The module on the Next model: saves (header + data, across 0x5B00, 0x6000, 0xE000 and up to 0xFFFF), the file
     against a tape image made here, loads back newest first, the next older header, the data after a header, a
@@ -2234,6 +2822,10 @@ def selfcheck(neg=True, quiet=False):
         build(z80, nex, 'SDTEST.TAP')
         sure = [(f['at'], f['handled']) for f in scan(z80)[1] if f['sure']]
         ck(sure == [(0x8018, True)], 'scan of the test snapshot', sure)
+        probs.extend(gdos_check(neg))               # +D / DISCiPLE (G+DOS) file hooks
+        probs.extend(p3paw_check(neg))              # the PAW +3 runtime (+3DOS save / load)
+        probs.extend(trdos_check(neg))              # TR-DOS function calls
+        probs.extend(ownp3_check(neg))              # games' own +3DOS code (OWN_P3)
         from . import manualskip                    # --skip-manual-check: each kind on its own synthetic routine
         probs.extend(manualskip.selfcheck())
         from . import nextboot as nb                 # the build boots to the game as a plain conversion does

@@ -27,9 +27,9 @@ def detect(z80):
 
 def known_rom():
     """The ROM bytes an SD build changes on purpose, as nextboot.rom_paths' known [(image, lo, hi, why)]: alt ROM image
-    1's jumps into the module (SA-BYTES, LD-BYTES, PRINT-OUT, COPY, PRINT-A-2). Their behaviour is proven by the
-    module test (sdsave check), not by a replay of the original game."""
-    low, _hi = sdsave.alt_images()
+    1's jumps into the module (SA-BYTES, LD-BYTES, PRINT-OUT, COPY, PRINT-A-2, and RST 8 for a program with G+DOS
+    file calls). Their behaviour is proven by the module test (sdsave check), not by a replay of the original game."""
+    low, _hi = sdsave.alt_images(gdos=True)
     rom = zt.rom48()
     diff = [a for a in range(0x2000) if low[a] != rom[a]]
     out, start = [], None

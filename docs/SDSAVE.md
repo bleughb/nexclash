@@ -800,6 +800,133 @@ Design: docs/SDSAVE_AUTO.md. Built 2026-12-12 (nexclash/sdauto.py, called from b
     no toggle). The same on the real Knight Orc (Loosed Orc) plain conversion, made as a stand-in sprite build
     outside the repo: the .nxc's two variants differ in the 2 site bytes only.
 
+## Disk saving (stage 4, 2026-12-13)
+
+Programs written for a disk system save to the card too. The plan and the survey behind it are in
+`C:\1NEXT\sdsave_survey\disks\DISK_PLAN.md` (no repo files). Decisions taken from the plan's recommendations
+(owner, 2026-12-13: drive prefixes in BASIC and Interface 1 syntax are deferred; saves always go to the card):
+- **The card file is a tape file.** A disk save is written as `<NAME>.TAP` (a tape header block and the data block)
+  and added to `<program>.TAP`, exactly as a ROM `SAVE "NAME" CODE` makes them. Why: LOAD by name, the LOAD ""
+  picker and every emulator read it, a file saved by the disk path loads through the tape path and the other way
+  round, and nothing new has to be documented for the player. The disk header's fields go into the tape header (type,
+  name, length, start; for BASIC the autostart line as parameter 1 and the BASIC length as parameter 2).
+- **Sector access** (G+DOS WSAD / RSAD / HRSAD / HWSAD, raw TR-DOS sectors, +3 DD_*) is left out: no program saves that
+  way; only disk loaders use it.
+- Disk-image-only titles (no `.z80`) are out of scope for this path.
+
+### +D / DISCiPLE (G+DOS)
+
+- **Found by its code.** `gdos_sites`: `RST 8` + HOFLE (0x35) or HGFLE (0x3B), with `LD IX,nn` (the UFIA) within 32
+  bytes before and its block hook (HSVBK, or LBYT / HLDBK) within 96 bytes after, and every hook of that routine one the
+  module takes. The scan lists it as `+d disk`. Only such a build gets the RST 8 jump; every other build's alt ROM is
+  as before.
+- **Where it is caught.** Alt ROM image 1, 0x0008 (`LD HL,(CH_ADD)`) becomes `JP g_stub`. The stub is at 0x3910, in
+  the 48K ROM's spare 0xFF bytes but clear of 0x38FF/0x3900 and 0x39FF/0x3A00, which an IM 2 vector could read. It
+  reads the code after the RST: 0x21 (select drive) and 0x33-0x47 go to the module (`sd_gd`, page 90); any other code
+  runs the ROM's instruction and goes on to its error report, as before. A 128K program reaches it only with ROM 1
+  paged, as for tape.
+- **What each hook does.**
+
+| hook | on the card |
+| --- | --- |
+| HOFLE 0x35 | the UFIA (IX) made into a tape header and saved as one (`<program>.TAP`, and `<NAME>.TAP` made new) |
+| HSVBK 0x37 | DE = start, BC = length: saved as the data block after it |
+| CFSM 0x38, REST 0x40, select drive 0x21 | done (each block is on the card already) |
+| HGFLE 0x3B | opens `<NAME>.TAP` (the UFIA's name made 8.3): it must start with a header block and a data block |
+| LBYT 0x3C | the 9-byte +D file header first (type, length, start, BASIC length, autostart), then the data bytes |
+| HLDBK 0x3D | DE = start, BC = length, from the data |
+| HERAZ 0x41 | deletes `<NAME>.TAP` (F_UNLINK); none there is not an error, as on a +D |
+| PATCH 0x47 | HL = 1 (a +D) |
+| any other 0x33-0x47 | A = 6, carry set: the program reports it, nothing is written |
+
+  Success returns A = 0 with Z and NC; a failure carry with A = 6. The programs found test the carry only. BC and HL
+  are as the hook leaves them (HL = 1 after PATCH, else the program's); DE, IX and the interrupt state are kept.
+- **Not handled.** SBYT (0x36, byte by byte), PCAT (catalogue), PNTP / COPS (printer), sector hooks, HXFER / OFSM
+  on their own. No program found saves with them.
+- **The PAW +D runtime is not reached in the database's snapshots.** The survey found the PAW +D file routine (0x71F4)
+  in 13 adventure titles, but in every snapshot PAW's device switch at 0x71D5 is `JR` to the tape path (`18 00` or
+  `18 0A`), or the bytes before the routine are other code. They are tape releases: their SAVE already goes to the card
+  through the ROM's SAVE-ETC (stage 1), as The Axe of Kolt did in OverSpec ("Start tape, then press any key").
+- **Proof.**
+  - Model (`gdos_check`, in `sdsave check`): a program made here with a UFIA saves through HERAZ / HOFLE / HSVBK /
+    CFSM a block that crosses into slot 7, with IM 1 and IM 2; `<program>.TAP` and `<NAME>.TAP` must be the tape
+    image built in Python; it loads back through HGFLE / 9 x LBYT / HLDBK (the bytes and the 9-byte header); a second
+    save replaces `<NAME>.TAP`; a missing name fails with carry; HERAZ of a missing file is no error; PATCH, SBYT
+    (carry, A = 6), select drive; another RST 8 code reaches the ROM's 0x000B with HL = CH_ADD and the stack as it
+    was. A program without G+DOS calls gets no jump. Negative controls: a build without the RST 8 jump, and a module
+    that saves the header from the game's memory, must fail.
+  - OverSpec under real NextZXOS (`C:\1NEXT\sdsave_disk\ovs\run.py`, tag `cyr5`): **Cyrus II** (128K, Alligata), whose
+    only save is its +D "game record". Two moves (1 d2-d4 Ng8-f6), Record, Save, name `game1`: `GAME1.TAP` (and
+    `CYRUS2.TAP`) on the card, a 19-byte header block (`game1`, CODE, 1,023 bytes at 0x8000) and the data block, both
+    checksums good. New game (empty record), then Record, Load, `game1`: the moves and the board came back. Cyrus
+    looks for the file first (HGFLE) and deletes it before saving (HERAZ), so both paths ran.
+
+### +3DOS (the PAW +3 runtime)
+
+- **The experiment first (DISK_PLAN.md route 1): NextZXOS does not answer a program's own +3DOS calls.** Aunt Velma
+  (PAW +3, 48K snapshot) in OverSpec under real NextZXOS: as built (7FFD locked, 48K), its CALL 0x0106 reaches the 48K
+  ROM ("Out of memory"); with the lock bit cleared by hand, ROM 2 is NextZXOS's and answers, but with "Disc Error 1"
+  for `A:` and for `C:` alike (the program's own 0x5B00 code sits where NextZXOS keeps its paging routines). So route 2.
+- **Route 2: the call site is patched (family pattern, `p3paw_sites`).** The PAW +3 save / load entry is
+  `CALL name builder / LD L,(IX+0B) / LD H,(IX+0C) / LD C,(IX+0D) / LD B,(IX+0E) / CALL its +3DOS routine / DI / LD
+  BC,7FFD`, the routine calling OPEN (0x0106), WRITE (0x0115) and READ (0x0112) within 0x100 bytes. The build makes its
+  first five bytes `CALL p3_tape / JR` to the DI (in the .nex only). `p3_tape` (alt ROM image 1, 0x3A10, only in such
+  builds) saves the position as a tape SAVE "NAME" CODE (SA-CONTR without the "Start tape" wait and its pause) and
+  loads it with the ROM's own LOAD ... CODE (0x0708): so `<NAME>.TAP` on the card, as a tape version of the game makes
+  it, and the name builder (which pages ROM 2) is not run. Scan kind `+3 disk`. 128K: only with ROM 1 paged.
+- **Found:** 21 snapshots of the database's +3DOS savers (Zenobi, Delbert the Hamster, The Spud, Essential Myth, ...).
+  Not covered: Echelon, Chuck Yeager's AFT, 3D Construction Kit (own +3DOS code), the +3 disk loaders.
+- **Proof.** Model (`p3paw_check`, in `sdsave check`): a program made here with the entry shape saves with T_ADDR 0
+  (IM 1 and IM 2) to `<program>.TAP` and `P3SAVE.TAP`, each the tape image built in Python, IX kept; loads back with
+  T_ADDR 1; a program without it gets no patch. Negative control: a build without the patch must not save.
+  OverSpec under real NextZXOS (`C:\1NEXT\sdsave_disk\ovs\run.py`): **Aunt Velma Is Coming to Tea** (48K, tag
+  vel6/vel7): GET TROUSERS, SAVE `pos1` (header block `POS1     #` CODE and a 546-byte block, checksums good), DROP
+  TROUSERS, LOAD `pos1`: the trousers are carried again. **Microfair Madness** (128K, tag mic2): SAVE `pos2`, N to the
+  corridor, LOAD `pos2`: back in the control room. (The Final Chorus 128K snapshot stops with "Out of memory" after
+  its intro in the plain build too: not this patch.)
+
+### +3DOS in a game's own code
+
+Games that call +3DOS from their own code are patched one by one (`OWN_P3` in nexclash/sdsave.py, matched by the
+routine's bytes in any bank). The save and load routines become `LD HL,block / LD DE,length / LD C,1Eh or 1Fh /
+CALL t_stub / RET`, answered by `o_save` / `o_load` in the module on the same plain `.TAP` files (the block holds the 8
+name characters and the start). The game's own tape-or-disk test is made a jump to the disk routine, so saves go to the
+card.
+
+- **Echelon** (128K): its game save is 0x5B00-0x5D5F ("ECHELDATA.BIN", card file ECHELDAT.TAP). Its tape path is its
+  own loader, so before this patch a save never reached the card. In OverSpec under NextZXOS (X, 2, 2: the
+  LOAD/SAVE/RESTART menu), SAVE A GAME wrote ECHELDAT.TAP (633 bytes, checksums good). LOAD A GAME read an edited copy
+  (one value changed from 900 to 777), and a save straight after it wrote that copy back byte for byte.
+- **Chuck Yeager's Advanced Flight Trainer**: its +3DOS code writes the program itself to disk (AFTCODE0 / AFTCODE1)
+  and then hangs. It is an installer, not a save, so nothing is done.
+- **3D Construction Kit** (Editor): its +3DOS calls are a boot loader and a copy utility (load from one disk, save to
+  another, then RST 0). It also has its own disk-controller driver (ports 2FFD / 3FFD), which counts as sector access
+  (left out, as above). Its world files go through its tape routines, so nothing is patched here.
+
+`ownp3_check` in `python -m nexclash.sdsave check` covers it, with a negative control.
+
+### TR-DOS
+
+A program that calls the TR-DOS entry (`CALL` / `JP 3D13h` with `LD C,n` just before) and saves with it (function 06
+or 0B somewhere) has those calls pointed at `t_stub` in the alt ROM, which joins the +D dispatcher with code 60h + C.
+The file name comes from the descriptor at 5CDDh. Handled functions:
+
+- 13h / 14h: copy the 16-byte descriptor in / out. 0Ah: find the file on the card (C = 0 found, FFh not).
+- 08h: read the descriptor (type 'C', start, length, sectors; first sector 0, track 1).
+- 05h: read sectors of a found file. 06h: write sectors: only from the file's first sector and the whole file, so it
+  is saved again whole.
+- 0Bh: save CODE. 12h: delete. 00h, 01h, 07h, 18h answer OK.
+
+The card file is the same plain `.TAP` (header and data) as the +D path. The length is rounded up to whole 256-byte
+sectors, as TR-DOS writes them: a program that reads a sector back checks every byte of it.
+
+Covered: of the 5 code-saving titles, Sex Tetris v1.2 saves its high-score file "sex hisc" (found, written over, read
+back with a checksum). It was saved in OverSpec under NextZXOS (SEX_HISC.TAP, 281 bytes) and loaded back (an edited
+name shows in the table). The game reads the file only when it starts, so the load test used a work build that starts at
+the game's own start. Batman Demo Music, the Doom demo and Time Cop (demo) are patched but only read their own disk
+data, which is not there: nothing to save. Best Demo Music Part 4 has no call that this finds. `trdos_check` in
+`python -m nexclash.sdsave check` covers it, with a negative control.
+
 ## Stages still to come
 
 Stage 1, print to the card and 128K programs (above) are built. Castle Master saved and loaded on hardware (2026-12-10). The
@@ -808,8 +935,9 @@ later stages are planned in this order:
    network printer and printed the PC-8 characters correctly (2026-12-12). COPY to that printer (PCL) is built and
    waits for its hardware run.
 3. Interface 1 microdrive: the real IF1 ROM, with its hardware routines redirected to `.mdr` images.
-4. Opus, then +D / DISCiPLE, then Beta. Beta comes last because its ROM entry at 0x3Dxx conflicts with the
-   Next's automap.
+4. Disk systems (DISK_PLAN.md order): +D / DISCiPLE file hooks are built (above); the PAW +3 runtime is built
+   (above); TR-DOS function calls are built (above). Opus has no machine-code users; its
+   BASIC syntax is Interface 1's (deferred).
 
 Verified builds stay byte-identical (docs/REFACTOR.md). They gain SD saving only when they are reworked and
 verified again: no dedicated engine reaches sdauto (checked with `selftest.py --affected`, docs/SDSAVE_AUTO.md).
