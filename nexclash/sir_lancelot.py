@@ -408,7 +408,7 @@ def _levels(sim, target, want, st, limit):
     return None
 
 
-def episode(patch, get, R, alt, psite, sm, ns, limit=20000, levels=8):
+def episode(patch, get, R, alt, psite, sm, ns, limit=20000, levels=8):  # not-address: instruction and return-level caps
     """Propagation check: from a call of the cell address builder, the original and the PATCHED game run on from the same
     state until the routine that called it (and then its caller, up to `levels` returns) has returned. Whatever the
     patched code does with a shadow pointer (the readers' compares, the painter, the scenery writers) must leave the
@@ -909,7 +909,7 @@ def attr_units(patch, states):
         c['attr hook %s %s' % (HK[pc]['kind'], 'FAIL!' if fl else 'ok')] += 1
         if fl and c['  example'] < 4:
             c['  example'] += 1
-            c['  %s: %s' % (tag, fl[:2])] += 1
+            c['  %s: %s %s' % (tag, fl[:2], {k: hex(v) for k, v in regs.items()})] += 1
 
     c['shadow is the visible map one bit up, whole map inside it %s' % ('ok' if SHADOW ^ ATTR0 == 1 << 15 and (SHADOW + NCELL - 1) >> 8 == (SHADOW >> 8) + 2 else 'FAIL!')] += 1
     for a_ in range(256):
@@ -918,6 +918,8 @@ def attr_units(patch, states):
     for cell in range(NCELL):
         d, e = (ATTR0 + cell) >> 8, (ATTR0 + cell) & 255
         for kind in ('marker', 'cycle', 'tile', 'blast'):
+            if kind == 'blast' and cell == NCELL - 1:
+                continue                        # the death flash stores two neighbouring cells: never the last
             run(_a(kind), {0: rnd.randrange(256), RD: d, 5: e}, kind)
     for cell in range(0, NCELL, 3):
         for step, cnt in ((0x20, 16), (-0x20, 16), (0x20, 1), (0x20, 5)):
@@ -925,8 +927,16 @@ def attr_units(patch, states):
             last = top + step * (cnt - 1)
             if ATTR0 <= last < ATTR0 + NCELL:
                 for kind, a_ in (('wipe', 0), ('feature', 0x46)):
-                    if kind == 'feature' and (cell & 31) == 31:
-                        continue
+                    drift = 1 if kind == 'feature' else 0           # the feature's second cell steps right once per row
+                    path, x = [], top
+                    for _k in range(cnt):           # the loop as the game runs it (INC L wraps inside its page)
+                        path.append(x)
+                        if drift:
+                            x = x & ~255 | (x + 1) & 255
+                            path.append(x)
+                        x = (x + step) & 0xFFFF
+                    if not all(ATTR0 <= x < ATTR0 + NCELL for x in path):
+                        continue                # a case the game never builds: cells outside the map
                     run(_a(kind), {0: a_, 2: cnt, RH: top >> 8, 7: top & 255, RD: step >> 8 & 255, 5: step & 255}, kind)
     for _ in range(8):
         run(_a('clear'), {RH: ATTR0 >> 8, 7: ATTR0 & 255, RD: (ATTR0 + 1) >> 8, 5: (ATTR0 + 1) & 255}, 'map clear')
