@@ -122,9 +122,10 @@
    "recipe": "e286d470f3081b5b",
    "proof": "e92aa564a6d8cea3",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "2e51ac8c8d44eee1"
   },
   "date": "2026-12-13",
-  "accepted": "olli_and_lissa_3"
+  "accepted": "olli_and_lissa_3",
+  "via": "row"
  }
 }

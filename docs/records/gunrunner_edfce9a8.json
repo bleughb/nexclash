@@ -140,9 +140,10 @@
    "recipe": "4222446454c88f14",
    "proof": "598184caa4402ad9",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "c73c3bca7b8485bf"
   },
   "date": "2026-12-13",
-  "accepted": "gunrunner"
+  "accepted": "gunrunner",
+  "via": "row"
  }
 }

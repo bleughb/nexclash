@@ -137,9 +137,10 @@
    "recipe": "cdb9d30b69b39b6a",
    "proof": "dd5507f3e2afddda",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "da209f05b151e329"
   },
   "date": "2026-12-13",
-  "accepted": "yie_ar_kung_fu"
+  "accepted": "yie_ar_kung_fu",
+  "via": "row"
  }
 }

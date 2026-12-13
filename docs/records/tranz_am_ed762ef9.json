@@ -117,9 +117,10 @@
    "recipe": "0303cc5d6c65a16e",
    "proof": "fa0e0585e3536ae4",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "fee816500b001f21"
   },
   "date": "2026-12-13",
-  "accepted": "tranz_am"
+  "accepted": "tranz_am",
+  "via": "row"
  }
 }

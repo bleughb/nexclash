@@ -42,11 +42,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUDGET = {'docs/ENGINE_CONTRACT.md': 6000, 'CLAUDE.md': 10700, 'docs/PLAYBOOK.md': 27750, 'docs/COLOURS.md': 9000, 'docs/MAINTAIN.md': 6000,
           'docs/BRIEFING.md': 56000, 'docs/LEARNINGS.md': 90000, 'docs/TECHNIQUES.md': 68000,
           'docs/VERIFICATION.md': 72000, 'README.md': 13000, 'docs/techniques/STANDARD.md': 32000,
-          'docs/LEARNING.md': 6000, 'docs/LEARNING_CAPTURE.md': 6000, 'tools/probes/README.md': 3000, 'docs/CHECKS.md': 8500}
+          'docs/LEARNING.md': 6000, 'docs/LEARNING_CAPTURE.md': 6000, 'tools/probes/README.md': 3000, 'docs/CHECKS.md': 8500,
+          'docs/stages/B1.md': 1850, 'docs/stages/B2.md': 2950, 'docs/stages/B3.md': 2100, 'docs/stages/MAINTAINER.md': 1100, 'docs/stages/README.md': 750, 'docs/stages/RULES.md': 3600}
 GAME_BUDGET = 25000          # games/<game>.md; older notes over it are listed and must not grow
 GAME_GRANDFATHERED = {'games/rainbow_islands.md': 72000}
 SIBLING = ('nexclash/CLAUDE.md', 'nexclash/requirements.txt', 'nexclash/nexclash.py')   # ../nexclash/... in specnext sessions
 SKIP_WORDS = {'the', 'and', 'is', 'with', 'or', 'in', 'to', 'only'}
+
+
+def launcher_flags(src):
+    """{command: {flag}} of the LAUNCHER_FLAGS table in nexclash.py source (flags the launcher parses itself)."""
+    m = re.search(r'^LAUNCHER_FLAGS = (\{.*\})\s*$', src, re.M)
+    return {k: set(v) for k, v in ast.literal_eval(m.group(1)).items()} if m else {}
 
 
 def cli_flags():
@@ -60,6 +67,8 @@ def cli_flags():
     for c in cmds:
         h = subprocess.run([sys.executable, 'nexclash.py', c, '--help'], cwd=ROOT, capture_output=True, text=True).stdout
         out[c] = set(re.findall(r'(?<![\w-])(--?[a-z][a-z0-9-]*)', h))
+    for c, flags in launcher_flags(src).items():
+        out.setdefault(c, set()).update(flags)
     return out
 
 

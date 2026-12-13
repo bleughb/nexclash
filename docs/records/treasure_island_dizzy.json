@@ -160,10 +160,11 @@
    "recipe": "699637c8b951dea3",
    "proof": "620f3c8123058c4b",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "6f1187d5a8cb3acc"
   },
   "date": "2026-12-13",
-  "accepted": ""
+  "accepted": "",
+  "via": "none"
  },
  "verified": {
   "deps": {

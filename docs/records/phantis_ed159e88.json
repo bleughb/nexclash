@@ -146,9 +146,10 @@
    "recipe": "d4a9b5d98428fd98",
    "proof": "e253a11e46ba38ae",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "16758c2b254535e5"
   },
   "date": "2026-12-13",
-  "accepted": "phantis"
+  "accepted": "phantis",
+  "via": "row"
  }
 }

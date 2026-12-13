@@ -156,10 +156,11 @@
    "recipe": "32368909c43a4dcd",
    "proof": "6fe73ec0ae96dc01",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "6f1187d5a8cb3acc"
   },
   "date": "2026-12-13",
-  "accepted": ""
+  "accepted": "",
+  "via": "none"
  },
  "verified": {
   "deps": {

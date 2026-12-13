@@ -106,9 +106,10 @@
    "recipe": "a170ecc897cf1fe4",
    "proof": "9a024efe73b32260",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "e88305c5dbca7aff"
   },
   "date": "2026-12-13",
-  "accepted": "arkanoid"
+  "accepted": "arkanoid",
+  "via": "row"
  }
 }

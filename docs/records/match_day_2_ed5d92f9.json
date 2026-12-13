@@ -144,9 +144,10 @@
    "recipe": "6c4f3e192c3206a7",
    "proof": "02d9d50f2262b828",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "255e31b7c2a269c1"
   },
   "date": "2026-12-13",
-  "accepted": "match_day_2"
+  "accepted": "match_day_2",
+  "via": "row"
  }
 }
