@@ -26,12 +26,6 @@
    "text": "The per-level replays found the canvas clear covering the wrong span, leaving stale pixels after a restart; the shorter recording had passed.",
    "quote": "The per-level replays found the canvas clear covering the wrong span, leaving stale pixels after a restart; the shorter recording had passed.",
    "shown_on": "simulator"
-  },
-  {
-   "game": "games/krakout.md",
-   "text": "The stage-0 notes said 5,001 frames; the recording is 438,614 frames. Early 'frames' is where the survey stopped, not the recording length: a full verify takes about an hour, negative controls are cut to 1,600 frames.",
-   "quote": "the recording is 438,614 frames, not the 5,001",
-   "shown_on": "simulator"
   }
  ],
  "level": "observed",
@@ -46,5 +40,5 @@
   "frame cap"
  ],
  "review": "source-checked",
- "as_of": "0.1.8"
+ "as_of": "0.1.7"
 }

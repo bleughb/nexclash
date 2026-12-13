@@ -1,0 +1,33 @@
+{
+ "id": "lesson.survey-frames-are-where-it-stopped",
+ "kind": "pitfall",
+ "claim": "FAILURE: Early notes' 'frames' is where the first-pass survey stopped, not the recording's length (they differ by orders of magnitude): read the true length from the recording before planning verify time or short probes.",
+ "limit": "Failure: planning from the first-pass frame count. Warning: a survey that stops at a fixed frame count; compare with the recording's own length. Use short probes on long recordings, the whole run as the gate.",
+ "evidence": [
+  {
+   "game": "games/krakout.md",
+   "text": "The stage-0 notes said 5,001 frames; the recording is 438,614 frames. A full verify takes about an hour and negative controls are cut to 1,600 frames.",
+   "quote": "the recording is 438,614 frames, not the 5,001",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/druid.md",
+   "text": "The recording is 144,553 frames; the verify ran over all of them.",
+   "quote": "Inputs: druid.z80, druid.rzx (144,553 frames, human)",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "recording length",
+  "frames",
+  "survey",
+  "first pass",
+  "verify time",
+  "short probe",
+  "cap"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8"
+}
