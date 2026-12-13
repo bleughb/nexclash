@@ -138,6 +138,20 @@
    "kind": "value",
    "value": "0x8A32",
    "note": "1605 bytes never read, written or run in the 54,814 recorded frames (0x8A32-0x9076): candidate start-up tail place, below 0xC000"
+  },
+  {
+   "name": "local.pass.save_under",
+   "addr": "0xB067",
+   "bytes": "060611915cdd210db1c5cdc9b07db42816",
+   "mask": "ffffffffffffffffffffffffffffffffff",
+   "note": "the figure pass's save-under routine (the six figure boxes' background to the save area): the hook replays the pass's first CALL to it"
+  },
+  {
+   "name": "local.pass.restore",
+   "addr": "0xB097",
+   "bytes": "060611915cdd210db1c5cdc9b07db42818",
+   "mask": "ffffffffffffffffffffffffffffffffff",
+   "note": "the figure pass's restore routine (the saved background back into the buffer): the hook replays the pass's CALL to it after publishing"
   }
  ]
 }
