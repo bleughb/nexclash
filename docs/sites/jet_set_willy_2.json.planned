@@ -116,7 +116,7 @@
    "name": "figure.table",
    "kind": "value",
    "value": "0x7001",
-   "note": "guardian records, 17 bytes each; the sprite slot of a record is its index (IY = 0x7001 + 17*i); count = (0x519D) & 15, at most 8 (CP 9 at 0x7BAB)"
+   "note": "guardian records, 17 bytes each; the sprite slot of a record is (IY - 0x7001) / 17; count = (0x519D) & 15, at most 8 (CP 9 at 0x7BAB). One more record is drawn from IY = 0x706C (off the 17-byte grid, 809 draws): slot 8"
   },
   {
    "name": "figure.size",
@@ -127,8 +127,8 @@
   {
    "name": "figure.count",
    "kind": "value",
-   "value": "8",
-   "note": "guardian records at most; Willy is a ninth figure with his own plot"
+   "value": "9",
+   "note": "guardian records: eight on the grid plus the one at 0x706C (never more than 8 figures at once in the guardian pass); Willy is a tenth figure with his own plot"
   },
   {
    "name": "gfx.table",
