@@ -29,6 +29,7 @@ Moving figures: yes. Gate: 1 unreached CALL (0x92DD, text printer). No desync. T
 - DMA not used: the source is 1-bit data that needs expanding, a DMA copy cannot do that (docs/DDMA.md evaluated).
 - Covered pixels: every figure pixel the plotter ORs is an opaque pixel of the sprite (the verify compares sprite pixels with the plotter's own pixels and that each is lit on the screen). The ULA keeps the game's pixels under the sprite, so the figure shows in the sprite colour, not the cell colour.
 - Wrapped rows: when E < 8 or E >= 241 the plotter wraps part of the figure to the other screen edge. The sprite is clipped at the screen edge, so the player sees the figure cut there and the wrapped sliver on the ULA at the opposite edge in the cell colour (as the original shows it, only uncoloured). Measured in the recording: 502 of 14,712 plots in the first 20,000 frames.
+- Pace (whole recording, measured): per 3-frame update (209,664 T) staging and hide hooks 740 T, commit 47,933 T at 28 MHz; 3.5 MHz equivalent mean 6,923 T (3.3 %), worst 16,296 T (7.8 %). Verified over 144,553 frames: 116,226 figure plots, 2,406 shot plots, 25,233,296 sprite pixels compared and all lit on the screen; 47,129 wrapped pixels left to the ULA.
 - Colours (a proposal): Druid bright yellow; hooded figure, beetle, skeleton, snake, bat, eye, slime, demon, flames one colour each; shots one colour per spell; anything else grey. The eye (cyan) and the spell identities are guesses.
 
 ## Not covered (owner: only what the recording shows)
@@ -57,3 +58,4 @@ Levels, rooms and monsters never drawn (idx 107-110, 112+; slot 6; the Golem for
 - 2026-12-08 stage 1 (design question drafted): about 0.2 h, about 12 tool calls.
 - 2026-12-13 stage 2 (analysis: drawing model, no attribute or pixel reads, overlay design, sites table, hook list (build not started)): about 1.5 h, about 75 tool calls, usage not found (no Claude Code transcript for this folder: --usage TEXT).
 - 2026-12-13 stage 3 (build: hooks, engine with verify, units, 16 negative controls, record): about 3 h, about 100 tool calls, usage not found (--usage TEXT).
+- 2026-12-13 stage 3 (built overlay engine, hooks, units, 16 negative controls; full verify passed): usage not found (no Claude Code transcript for this folder: --usage TEXT).
