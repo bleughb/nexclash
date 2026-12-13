@@ -308,6 +308,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Automania (Mikro-Gen, 1985, 48K game on a 128K snapshot) (automania): `automania.nex` dea816f7d62648a86f3cc55f982e7d8d, `automania_sprites.nex` 5e4b246c3ad0dc519c2c55de4b0f8886; verified 2026-12-13
 - Dingo (dingo): ; verified 2026-12-13
 - Snare (Holburn, 128K) (snare): `snare.nex` 746d0da5b800491ec2d6b19f396eb2e9, `snare_sprites.nex` 081baed2a7592d46cd8460a6750d014b; verified 2026-12-13
+- Jet Set Willy II (jet_set_willy_2): `jet_set_willy_2.nex` af25f2c8f7f8b20d68adf8ae042a29fe, `jet_set_willy_2_sprites.nex` edfacc7f51b8e0a721146e2067e9b941; verified never
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

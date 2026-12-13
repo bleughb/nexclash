@@ -1,0 +1,137 @@
+{
+ "name": "jet_set_willy_2",
+ "order": 440,
+ "game": "Jet Set Willy II",
+ "doc": "jet_set_willy_2.md",
+ "engine": "jet_set_willy_2",
+ "reference": "jet_set_willy_2",
+ "inputs": {
+  "snapshot": {
+   "name": "jet_set_willy_2.z80",
+   "md5": "f7acb5c357c1d1dbb0be3a241c3571f5",
+   "path": "jet_set_willy_2/jet_set_willy_2.z80",
+   "note": "48K snapshot embedded in the RZX (PC 0xFF0B, DI, IM 1); the recording's own start"
+  },
+  "recordings": [
+   {
+    "name": "jet_set_willy_2.rzx",
+    "md5": "48db142f1c990ee5afeceab4c07f3253",
+    "path": "jet_set_willy_2/jet_set_willy_2.rzx",
+    "role": "201,521 frames of play, human"
+   }
+  ]
+ },
+ "modules": [
+  "jet_set_willy_2"
+ ],
+ "own_modules": [
+  "jet_set_willy_2"
+ ],
+ "data": [
+  "docs/profiles/jet_set_willy_2.json",
+  "asm/jet_set_willy_2_hooks.asm",
+  "docs/sites/jet_set_willy_2.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "jet_set_willy_2.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 120,
+  "note": "auto replays the recording with an event at every plot (guardian draw and erase, Willy erase and draw, the Willy cell routine), the copier commit, the room load and the clear: the patched hook against the original code from the same state (registers with R, memory, ports); every sampled plot run from call to return on both for the visible colour cells; the shadow entries against the game variables; sprite pixels against the XOR pixels; unit cases for the paths the recording does not reach and 19 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "jet_set_willy_2.nex",
+   "md5": "af25f2c8f7f8b20d68adf8ae042a29fe"
+  },
+  "sprites": {
+   "file": "jet_set_willy_2_sprites.nex",
+   "md5": "edfacc7f51b8e0a721146e2067e9b941"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Jet Set Willy II",
+  "engine_col": "jet_set_willy_2 (jet_set_willy_2.md)",
+  "build": "jet_set_willy_2_sprites.nex (guardians, arrows and Willy as 16 x 16 4-bit hardware sprites through a 128-pattern cache, one colour per figure type; rooms, HUD and text on the ULA; hook code in an alt-ROM page)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; a recording of the pause, death and game-over paths"
+ },
+ "checks": [
+  "asm2profile:jet_set_willy_2"
+ ],
+ "techniques": [
+  {
+   "application": "jet_set_willy_2.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "the plotters untouched; figures noted at the draw, erase and Willy plot, the sprites committed once per copier call; the five colour stores NOPed",
+   "phases": []
+  },
+  {
+   "application": "jet_set_willy_2.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the original would (the game reads R)",
+   "phases": []
+  },
+  {
+   "application": "jet_set_willy_2.altrom",
+   "id": "patch.whole-altrom-image",
+   "revision": 1,
+   "target": "hook code and tables in an alt-ROM page at 0x3000, a span the game never reads",
+   "phases": []
+  },
+  {
+   "application": "jet_set_willy_2.cache",
+   "id": "optimise.pattern-cache",
+   "revision": 1,
+   "target": "292 distinct images through 128 four-bit patterns: a 16-slot probe window, LRU, converted straight to the pattern port on a miss",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/jet_set_willy_2.md#pace"
+   ],
+   "coverage": "the whole recording: 61,743 copier passes; hook cost measured over 20,000 frames",
+   "result": "free-running, DI, no frame wait; the hooks add 2.53% to a pass of the main loop"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/jet_set_willy_2.md#attribute-read-at-0x8bc9-free-running-proof-2026-12-14"
+   ],
+   "coverage": "whole recording: readers of the attribute area and the pixels by code address; one free-running replay of the read at 0x8BC9",
+   "result": "one logic read of the colour cells (0x8BC9) gives the same value and result in the original and the build at all 34 reads; figure pixels are read only in the back buffer, which the build keeps"
+  },
+  "decision": "sprites over the game's own XOR figures: the plots noted, the five colour stores skipped, the sprites committed once after each copy",
+  "next_experiment": "a recording of the pause, death and game-over paths; hardware check of the build"
+ },
+ "results": [
+  {
+   "application": "jet_set_willy_2.overlay",
+   "check": "auto replay, hooks against the original code",
+   "scope": "first 2,000 and 20,000 frames of the recording",
+   "evidence": "games/jet_set_willy_2.md",
+   "status": "pass",
+   "build": "edfacc7f"
+  }
+ ]
+}
