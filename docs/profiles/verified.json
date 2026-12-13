@@ -4087,6 +4087,30 @@
     }
    ]
   },
+  "34bbbf0df47b6d92aba68443bfaeab4b": {
+   "game": "Krakout",
+   "doc": "krakout.md",
+   "nex": {
+    "plain": "9353fd3c33c734a307feeea69811310a",
+    "sprites": "81e70438353d96fb6b3ab34ad9de6096"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "krakout",
+     "game": "Krakout",
+     "doc": "krakout.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9353fd3c33c734a307feeea69811310a",
+      "sprites": "81e70438353d96fb6b3ab34ad9de6096"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "9319573580e2aa892ac17e9878ecc63d": {
    "game": "Light Force",
    "doc": "lightforce.md",
@@ -7003,6 +7027,30 @@
      "nex": {
       "plain": "e8c5e50a32e8868c9740d742104da786",
       "sprites": "12c88f57c0798655fde5821f03f26ac1"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "267d194b9d36f01b1e19ce05da21e4fe": {
+   "game": "Who Dares Wins II",
+   "doc": "who_dares_wins_ii.md",
+   "nex": {
+    "plain": "757fe83fd05dc1c7320f2ce1bca8c9cf",
+    "sprites": "cb18a977235ec59107e84ca70534d036"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "who_dares_wins_ii",
+     "game": "Who Dares Wins II",
+     "doc": "who_dares_wins_ii.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "757fe83fd05dc1c7320f2ce1bca8c9cf",
+      "sprites": "cb18a977235ec59107e84ca70534d036"
      },
      "grade": "human-played"
     }
