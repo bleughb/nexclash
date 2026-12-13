@@ -53,7 +53,7 @@
   "tail": "WARNING: no proven-safe tail location; converter default used",
   "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
  },
- "outcome": "WIP: hooks and build done, verify pending",
+ "outcome": "converted (docs/records/thunderbirds.json): Mission 1 hardware sprites, verified",
  "routines": [
   {
    "routine": 64913,

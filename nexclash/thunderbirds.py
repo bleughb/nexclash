@@ -92,7 +92,7 @@ class Patch:
         self.ram[lo - 0x2000:hi - 0x2000] = ven
         self.page = bytearray(rom[0x2000:BANK])
         from skoolkit import ROM128, read_bin_file       # the recording's ROM 1: the game reads its keypad code as data
-        self.page[lo - 0x2000:KEYPAD_END - 0x2000] = bytes(read_bin_file(ROM128[1], 16384))[lo:KEYPAD_END]
+        self.page[lo - 0x2000:KEYPAD_END - 0x2000] = bytes(read_bin_file(ROM128[1], hwaddr.SCREEN))[lo:KEYPAD_END]
         self.page[lo - 0x2000:hi - 0x2000] = ven
         self.extra_banks = {CODE_PAGE // 2: bytes(self.ram) + bytes(self.page)}
         for name, (sym, n) in SITES.items():
@@ -319,7 +319,7 @@ def ink_pixels(addr, ink):
 
 def screen_row(y):
     """The screen address of the first byte of pixel row y (0-191)."""
-    return 0x4000 | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2
+    return hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2
 
 
 def figure_colour(mem, rec):
