@@ -3,7 +3,7 @@
  "engine": "three_weeks_in_paradise",
  "signature": {
   "addr": "0xD50F",
-  "bytes": "ed7303a9"
+  "bytes": "ed7325d5"
  },
  "hooks": {
   "source": "asm/three_weeks_in_paradise_hooks.asm",
