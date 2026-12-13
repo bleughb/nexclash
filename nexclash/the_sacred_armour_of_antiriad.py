@@ -222,10 +222,9 @@ def event(patch, addr, mem, regs, m_attr, alt):
         if o.registers[i] != p.registers[i]:
             fails.append('register %d!' % i)
     sp = o.registers[RSP]
-    lo = (min(sp, regs[RSP]) - DEAD) & 0xFFFF
     skip = {a + k for a, _o, new in patch.sites for k in range(len(new))}
     for a in range(0x4000, 0x10000):
-        if ATTR <= a < ATTR + ATTR_N or lo <= a < sp or a in skip:
+        if ATTR <= a < ATTR + ATTR_N or 1 <= ((sp - a) & 0xFFFF) <= DEAD or a in skip:
             continue
         if om[a] != pmm[a]:
             fails.append('memory 0x%04X!' % a)

@@ -69,17 +69,63 @@ e_r24:  SH_ON                   ; local.attr.rd_c624: LD A,(HL) / AND 7 / BIT 6,
         SH_OFF
         jp SITE_LOCAL_ATTR_RD_C624+5
 
-; ---- the figure painter and its restore: whole, on the shadow only ---------------------------------------------
-e_pnt:  SH_ON
+; ---- the figure painter and its restore: whole, on the shadow only, through slot 4 ------------------------------
+; Their per-cell flag buffer (IX) lies in 0x5B00-0x5FFF (slot 2), so slot 2 stays; the cell pointer moves up by
+; S4DIFF for the loop and back at the end (A and flags kept). Copies of the game's two loops, instruction for
+; instruction.
+e_pnt:  nextreg MMU4,SHPAGE     ; local.attr.paint: cells equal to the background get colour D, flag 1 / 0 at (IX)
+        ld a,h
+        add a,S4DIFF>>8
+        ld h,a
         ld a,(SITE_LOCAL_VAR_BG)
-        call SITE_LOCAL_ATTR_PAINT+3
-        SH_OFF
+        ld e,a
+.r:     push bc
+        ld c,l
+.c:     ld a,(hl)
+        cp e
+        ld a,0
+        jr nz,.f
+        ld (hl),d
+        inc a
+.f:     ld (ix+0),a
+        inc ix
+        inc l
+        djnz .c
+        ld l,c
+        ld c,32                 ; not-address: one row of cells
+        add hl,bc
+        pop bc
+        dec c
+        jr nz,.r
+pt_end: push af
+        ld a,h
+        sub S4DIFF>>8
+        ld h,a
+        pop af
+        nextreg MMU4,LOPAGE
         ret
-e_unp:  SH_ON
+e_unp:  nextreg MMU4,SHPAGE     ; local.attr.unpaint: flagged cells get the background colour
+        ld a,h
+        add a,S4DIFF>>8
+        ld h,a
         ld a,(SITE_LOCAL_VAR_BG)
-        call SITE_LOCAL_ATTR_UNPAINT+3
-        SH_OFF
-        ret
+        ld d,a
+.r:     push bc
+        ld c,l
+.c:     ld a,(ix+0)
+        and a
+        jr z,.n
+        ld (hl),d
+.n:     inc l
+        inc ix
+        djnz .c
+        ld l,c
+        ld c,32                 ; not-address: one row of cells
+        add hl,bc
+        pop bc
+        dec c
+        jr nz,.r
+        jr pt_end
 
 ; ---- colour convert (CPIR for A, store E): shadow pass, then the original on the visible map -------------------
 e_cpir: push af
