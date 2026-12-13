@@ -3,8 +3,8 @@
 Techniques: `patch.pixel-ownership`, `patch.attribute-shadow`, `detect.tracked-unit`, `patch.tail-restore`
 
 ## Next session
-DESIGN DONE (round 2, 2026-12-13): attribute shadow designed, no engine, no sites table committed (the planned one is in "Round 2" below). VERDICT: BUILDABLE, difficulty 4 of 5. Owner decision still needed: fund the build (about 23 hook sites in the alt ROM, a Next RAM page for the shadow, a pattern cache for the figures) or leave the game as the plain .nex. Colour per figure type is the owner's default 4, still to choose.
-Start with: "Round 2: attribute shadow (design)" below, then the sites table, detector, engine module, hooks, record. Prove S, M and SC3 (below) before any visual check.
+STAGE B1 (2026-12-14): the attribute shadow is built and boots; sprites are not added yet (stage B2). Sites table docs/sites/the_sacred_armour_of_antiriad.json (23 patched sites), hooks in the alt ROM image, shadow in Next page 26. `auto --quick 2000`: plain and shadow builds boot OK, per-hook differential IDENTICAL (anim 546, paint 1,717, unpaint 1,703, readers C31A 1,286 / C3A9 20 / C3B3 20 / C60F 794 / C61A 794 / C624 2,221, room copy 6, tile 1,474). Not reached in 2,000 frames: the convert (first frame 2,750), HUD writers (2,751-2,978), rect and block fill (2,751), C310 reader (13,415), table store (27,050), plane fill (27,817).
+Next: sprites (draw sites below, pattern cache), then the B2 verifier (unit cases for the unreached hooks, negative controls, the visible-map model M against SC3).
 Inputs: game snapshot (sha256 3d5a1179cd02), one human recording of 28,453 frames. Owner's "Defaults" answer (2026-12-10) applies.
 
 ## Snapshot and start (0b)
