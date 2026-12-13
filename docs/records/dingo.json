@@ -1,0 +1,133 @@
+{
+ "name": "dingo",
+ "order": 431,
+ "game": "Dingo",
+ "doc": "dingo.md",
+ "engine": "dingo",
+ "reference": "dingo",
+ "inputs": {
+  "snapshot": {
+   "name": "dingo.z80",
+   "md5": "daea2cb7fbb43a54f4f495628023e04d",
+   "path": "dingo/dingo.z80",
+   "note": "the 48K game, a snapshot taken at the start"
+  },
+  "recordings": [
+   {
+    "name": "dingo.rzx",
+    "md5": "028a29d9c30c483134315adb0ca52a99",
+    "path": "dingo/dingo.rzx",
+    "role": "human-played: 46,627 frames, the walk-ins, the rounds with monsters and Ted"
+   }
+  ]
+ },
+ "modules": [
+  "dingo"
+ ],
+ "own_modules": [
+  "dingo"
+ ],
+ "data": [
+  "docs/profiles/dingo.json",
+  "asm/dingo_hooks.asm",
+  "docs/sites/dingo.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "dingo.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto replays the recording with an event at every figure plot (monster, Dingo, walk-in, Ted), the commit and the loop exit: the patched hook against the original's code from the same state (all registers with R, memory, ports); the shadow entries against the game's own variables; each figure's XOR pixels from the plotters' own writes against its sprite at every loop head (colour per figure type); every colour paint routine run on both the original and the patched code (no attribute cell written, same path and registers after the return); unit cases for every picture at the edges and 10 negative controls"
+ },
+ "outputs": {},
+ "repro": [],
+ "status": {
+  "title": "Dingo",
+  "engine_col": "dingo (dingo.md)",
+  "build": "dingo_sprites.nex (the four monsters, Dingo and Ted as 16 x 16 4-bit sprites, one colour per figure type; maze, items and text on the ULA)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; a recording of the menus and pause"
+ },
+ "checks": [
+  "asm2profile:dingo"
+ ],
+ "techniques": [
+  {
+   "application": "dingo.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "the five XOR plotters untouched; the figure noted at each entry, the sprites committed once at the end of the update; the colour paint skipped",
+   "phases": []
+  },
+  {
+   "application": "dingo.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the original would (the game reads R)",
+   "phases": []
+  },
+  {
+   "application": "dingo.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the commit and the exit, the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "dingo.readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "one reader of the attribute area over the whole recording (0x906D); its value unused, so the figure colour paint is cosmetic",
+   "phases": []
+  },
+  {
+   "application": "dingo.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 4,
+   "target": "HALT loop at the top of each update; the commit at the end of the update",
+   "phases": []
+  },
+  {
+   "application": "dingo.records",
+   "id": "detect.tracked-unit",
+   "revision": 3,
+   "target": "the four monster records (table, stride 21) plus Dingo and Ted variables: one sprite each",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/dingo.md"
+   ],
+   "coverage": "the one recording: 46,627 frames",
+   "result": "frame-locked by HALT; the hooks add a few hundred T at 3.5 MHz per plot (measured by the verify)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/dingo.md"
+   ],
+   "coverage": "the whole recording: reads of the pixel and attribute areas by code address",
+   "result": "no code reads the figures' pixels or the attributes the figure paint writes"
+  },
+  "decision": "sprites over the game's own XOR figures: the plots noted, the colour paint skipped, the sprites committed at the end of each update",
+  "next_experiment": "a recording of the menus and the pause; hardware check of the build"
+ },
+ "results": []
+}

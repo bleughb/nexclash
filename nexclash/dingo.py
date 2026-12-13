@@ -629,3 +629,243 @@ def verify(patch, rzx_path, stop=None, every=1, progress=None, collect=0):
             c['jump into a patched instruction (%04X)!' % a] += 1
     c['plots'] = c['monster'] + c['dingo'] + c['ted'] + c['walk-in']
     return (c, dict(ex), states) if collect else (c, dict(ex))
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Unit tests: every picture of each figure type, edge positions, every CPU speed, the commit and exit hooks
+# ---------------------------------------------------------------------------------------------------------------
+
+def _prep_state(base_ns, shown):
+    ns = base_ns.copy()
+    ns.ports = []
+    for k in range(128):
+        ns.attr[k] = [40, 40, 0, 0xC0 | (k & 63), 0x80] if shown and k < NSPR else [0] * 5
+    return ns
+
+
+def _set_entry(ns, i, ent):
+    ns.scratch[i * ESIZE:i * ESIZE + len(ent)] = bytes(ent)
+
+
+def unit_tests(patch, states, neg=True, per=1):
+    """The plot hooks over every picture of the game's tables, at the edges, from each CPU speed; the commit and exit hooks
+    from captured states with all sprites shown. The expected shadow entries and pixels come from expected_entry and
+    pattern_of (independent of the hook's code)."""
+    c = collections.Counter()
+    psite = patch.psite()
+    plots = [s for s in states if s[0][24] in (PLOT_M, PLOT_P, PLOT_T, WALK)]
+    for n, (R, mem, ns0) in enumerate(plots[:per]):
+        get = mem.__getitem__
+        step = 1 if neg else 3
+        cases = []
+        for rec_i in range(NREC):
+            for v in range(0, 8, step):
+                for x, y in ((0, 0), (3, 17), (248, 175), (255, 191), (129, 90)):
+                    cases.append(('monster', rec_i, v, x, y))
+        for v in range(0, 16, step):
+            for x, y in ((0, 0), (5, 17), (254, 175), (255, 191)):
+                cases += [('dingo', 0, v, x, y), ('walk-in', 0, v, x, y)]
+        for v in range(0, 8, step):
+            for x, y in ((0, 0), (7, 17), (255, 191)):
+                cases.append(('ted', 0, v, x, y))
+        for kind, rec_i, v, x, y in cases:
+            m = bytearray(mem)
+            ns = _prep_state(ns0, shown=(x + y + v) % 2 == 0)
+            ns.nr[7] = (x + y + v) % 4
+            for k in range(NSPR * ESIZE):
+                ns.scratch[k] = 0
+            R2 = list(R)
+            if kind == 'monster':
+                rec = TABLE + RECSZ * rec_i
+                m[rec + 2], m[rec + 3] = x, y
+                m[rec + 6], m[rec + 5], m[rec + 7] = v & 1, (v >> 1) & 1, 1 if v & 4 else 0
+                m[rec + 10], m[rec + 11] = (x + 1) & 255, y             # moved: shown
+                m[rec + 9], m[rec + 8], m[rec + 20] = m[rec + 6], m[rec + 5], m[rec + 7]
+                R2[8], R2[9], R2[24] = rec >> 8, rec & 255, PLOT_M
+            elif kind in ('dingo', 'walk-in'):
+                m[VD], m[VD + 1] = v & 3, v >> 2
+                m[VD + 2], m[VD + 3] = x, y
+                m[VD + 6], m[VD + 7], m[VD + 4], m[VD + 5] = x, y, v & 3, v >> 2     # standing still: shown, as the game draws him
+                R2[24] = PLOT_P if kind == 'dingo' else WALK
+            else:
+                m[VT + 3] = v
+                m[VT + 1], m[VT + 2] = x, y
+                R2[24] = PLOT_T
+            gm = m.__getitem__
+            want = expected_entry(gm, kind, rec if kind == 'monster' else None)
+            fl, _t = event(patch, R2[24], gm, R2, ns, psite)
+            bad = list(fl)
+            i, ent = want
+            if kind != 'walk-in':
+                got = list(ns.scratch[i * ESIZE:i * ESIZE + 7])
+                if got != ent:
+                    bad.append('entry %s, expected %s' % (got, ent))
+            else:                                                      # committed at once
+                if ns.attr[i][:2] != [ent[1], ent[2]] or ns.attr[i][3] != 0xC0 | ent[4]:
+                    bad.append('sprite %s, expected %s' % (ns.attr[i], ent))
+            # the commit shows it: pattern from the live images
+            if kind != 'walk-in':
+                R3 = list(R)
+                R3[24] = COMMIT
+                fl2, _t2 = event(patch, COMMIT, gm, R3, ns, psite)
+                bad += fl2
+                if ent[0]:
+                    pat = bytes(ns.pat[ent[4] * 256:ent[4] * 256 + 128])
+                    if pat != pattern_of(gm, ent[5] | ent[6] << 8):
+                        bad.append('pattern differs from the picture')
+                    if ns.attr[i][3] != 0xC0 | ent[4] or ns.attr[i][:3] != [ent[1], ent[2], ent[3]]:
+                        bad.append('sprite %s, expected %s' % (ns.attr[i], ent))
+                elif ns.visible(i):
+                    bad.append('sprite left shown for a covered monster')
+            k = 'plot hook %s' % kind
+            c[k + (' FAIL!' if bad else ' ok')] += 1
+            if bad and c['  example'] < 4:
+                c['  example'] += 1
+                c['  %s v=%d x=%d y=%d: %s' % (k, v, x, y, str(bad[:2])[:160])] += 1
+    # a covered monster: state 2, not moved
+    for n, (R, mem, ns0) in enumerate(plots[:per]):
+        m = bytearray(mem)
+        rec = TABLE
+        m[rec + 7] = 2
+        m[rec + 10], m[rec + 11] = m[rec + 2], m[rec + 3]
+        m[rec + 9], m[rec + 8], m[rec + 20] = m[rec + 6], m[rec + 5], 2
+        ns = _prep_state(ns0, shown=True)
+        R2 = list(R)
+        R2[8], R2[9], R2[24] = rec >> 8, rec & 255, PLOT_M
+        fl, _t = event(patch, PLOT_M, m.__getitem__, R2, ns, psite)
+        want = expected_entry(m.__getitem__, 'monster', rec)
+        bad = fl + ([] if want[1][0] == 0 and ns.scratch[0] == 0 else ['a covered monster is plotted as shown'])
+        c['covered monster' + (' FAIL!' if bad else ' ok')] += 1
+    for pc in (COMMIT, LEAVE):
+        for n, (R, mem, ns0) in enumerate([s for s in states if s[0][24] == pc][:12]):
+            for speed in range(4):
+                ns = _prep_state(ns0, shown=True)
+                ns.nr[7] = speed
+                for k in range(NSPR):
+                    _set_entry(ns, k, (1 if pc == COMMIT and k % 2 == 0 else 0, 40 + k, 50 + k, 0x10 * (k % 3), k, 0, 0x60))
+                R2 = list(R)
+                R2[24] = pc
+                fl, _t = event(patch, pc, mem.__getitem__, R2, ns, psite)
+                bad = list(fl)
+                if pc == LEAVE:
+                    bad += ['sprite %d left shown' % k for k in ns.shown()]
+                    if any(ns.scratch[k] for k in range(NSPR * ESIZE)):
+                        bad.append('shadow table not cleared')
+                else:
+                    bad += ['sprite %d: shown %s, planned %s' % (k, ns.visible(k), k % 2 == 0) for k in range(NSPR)
+                            if ns.visible(k) != (k % 2 == 0)]
+                    bad += ['entry %d not cleared' % k for k in range(NSPR) if ns.scratch[k * ESIZE]]
+                k = '%s hook' % SITE_KINDS[pc][1]
+                c[k + (' FAIL!' if bad else ' ok')] += 1
+                if bad and c['  example'] < 4:
+                    c['  example'] += 1
+                    c['  %s: %s' % (k, str(bad[:2])[:160])] += 1
+    return c
+
+
+def _broken(patch, sym, new):
+    q = copy.copy(patch)
+    a = patch.syms[sym] - SCRATCH
+    h = bytearray(patch.hooks)
+    h[a:a + len(new)] = new
+    q.hooks = bytes(h)
+    return q
+
+
+def _broken_at(patch, sym, off, new):
+    q = copy.copy(patch)
+    a = patch.syms[sym] - SCRATCH + off
+    h = bytearray(patch.hooks)
+    h[a:a + len(new)] = new
+    q.hooks = bytes(h)
+    return q
+
+
+def _bump_r(patch, sym):
+    """The hook's R constant (LD A,n before the CALL hlib_r_set) one too many."""
+    q = copy.copy(patch)
+    h = bytearray(patch.hooks)
+    a = patch.hooks.index(bytes((0x3E, 122, 0xCD)), patch.syms[sym] - SCRATCH)
+    h[a + 1] += 1
+    q.hooks = bytes(h)
+    return q
+
+
+def _omit(patch, kind):
+    q = copy.copy(patch)
+    q.omit = set(patch.omit) | {kind}
+    return q
+
+
+def negative_patches(patch):
+    return [('sprites one row low', _broken(patch, 'neg_y', b'\xC6\x21')),
+            ('ink lost in the pattern upload', _broken_at(patch, 'emit8', 8, b'\x3E\x00')),
+            ('record bounds check dropped', _broken(patch, 'neg_mon', b'\x00\x00\x00')),
+            ('R off by one (commit)', _bump_r(patch, 'e_commit')),
+            ('monster plot site not applied', _omit(patch, 'monster')),
+            ('Dingo plot site not applied', _omit(patch, 'dingo')),
+            ('Ted plot site not applied', _omit(patch, 'ted')),
+            ('commit site not applied', _omit(patch, 'commit')),
+            ('exit site not applied', _omit(patch, 'exit')),
+            ('colour paint left in', _omit(patch, 'paint'))]
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# The whole run
+# ---------------------------------------------------------------------------------------------------------------
+
+def auto(a, z80, name, out, say):
+    from . import z80tonex as zt
+    from .nextboot import check
+    md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
+    say('Game      : %s' % name)
+    say('Engine    : dingo (four monsters, Dingo and Ted as sprites over the game\'s own XOR plots; colour paint skipped)')
+    plain = os.path.join(str(out), name + '.nex')
+    conv = zt.convert(str(z80), plain, None, True, quiet=True)
+    bad = check(plain, str(z80), None, (conv[1], conv[1] + len(conv[2])))
+    say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
+    patch = Patch()
+    spr = os.path.join(str(out), name + '_sprites.nex')
+    conv = zt.convert(str(z80), spr, None, True, quiet=True, patch=patch)
+    bad2 = check(spr, str(z80), patch, (conv[1], conv[1] + len(conv[2])))
+    say('Sprites   : %s  %s  boot %s  (tail 0x%04X)' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200], conv[1]))
+    ok = not bad and not bad2
+    say('Colours   : %s' % COLOUR_NOTE)
+    for r in list(a.rzx or []):
+        quick = getattr(a, 'quick', None)
+        c, ex, states = verify(patch, r, stop=quick, collect=6)
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        if not c['figure checks'] or not c['sprite pixels compared']:
+            fails['no figure sprite compared: nothing verified'] = 1
+        if c['attribute cells written by the original paint stores'] and not c['paint routines run on both']:
+            fails['no paint routine proven'] = 1
+        u = unit_tests(patch, states)
+        fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
+        negs = negative_patches(patch)
+        missed = []
+        for nm, q in negs:
+            nc = verify(q, r, stop=min(quick or 3000, 3000))[0]
+            if not any(k.endswith('!') for k in nc) and not any(k.endswith('FAIL!') for k in unit_tests(q, states, neg=False)):
+                missed.append(nm)
+        runchecks.negatives(runchecks.RUN, {nm: nm not in missed for nm, _q in negs})
+        if missed:
+            fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
+        say('Units     : %s; negative controls: %d of %d caught' % (
+            ', '.join('%s %d' % (k, v) for k, v in sorted(u.items()) if not k.startswith('  ')),
+            len(negs) - len(missed), len(negs)))
+        ok = ok and not fails
+        say('Verify    : %s  %d frames, %d segments, %d plots (%d monster, %d Dingo, %d walk-in, %d Ted), %d commits, '
+            '%d figure checks, %d sprite pixels, most sprites %d, %d paint routines run on both (%d attribute cells the '
+            'original painted, none by the patched code), hook time %.1f T per site (28 MHz) -> %s' % (
+                os.path.basename(str(r)), c['frames'], c['segments'], c['plots'], c['monster'], c['dingo'], c['walk-in'], c['ted'],
+                c['commit'], c['figure checks'], c['sprite pixels compared'], c['most sprites on show'],
+                c['paint routines run on both'], c['attribute cells the original paint wrote (not written by the patched code)'],
+                c['hook T (28 MHz, patched minus original)'] / max(1, c['plots'] + c['commit'] + c['exit']),
+                'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        for k, v in sorted(c.items()):
+            if not k.endswith('!') and k not in ('frames', 'segments') and not k.startswith('hook T'):
+                say('            %s: %s' % (k, v))
+        for k, v in ex.items():
+            say('            %s: %s' % (k, str(v)[:240]))
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok
