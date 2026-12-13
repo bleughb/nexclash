@@ -472,8 +472,6 @@ def add_parser(sub, cmd):
         p.add_argument('--report', action='append', help='nexclash report(s) to include (GAME_report.txt)')
         p.add_argument('--note', help='one line for the maintainers'); p.add_argument('--base', help='reviewed ancestor override (default: current merge base with origin/main)'); p.add_argument('-o', '--output')
         p.add_argument('--exclude', action='append', help='explicitly omit an unrelated changed path (repeatable; recorded in metadata)')
-        p.add_argument('--knowledge-only', action='store_true', help='text only (game notes, research entry, cost file, lesson files, '
-                       'KNOWLEDGE.md): for a game that was stopped, blocked or has no clash; the notes say why under "Stopped:"')
     elif cmd == 'identify':
         p = sub.add_parser('identify'); p.add_argument('z80')
     elif cmd == 'convert':

@@ -65,7 +65,11 @@ def main():
     sub = ap.add_subparsers(dest='cmd', required=True)
     for cmd in ORDER:
         (devcli if cmd in DEV else buildcore).add_parser(sub, cmd)
-    a = ap.parse_args()
+    a, rest = ap.parse_known_args()
+    if rest == ['--knowledge-only'] and a.cmd == 'contribute':     # parsed here, not in buildcore.py (a change there makes every game due)
+        a.knowledge_only = True
+    elif rest:
+        ap.error('unrecognized arguments: ' + ' '.join(rest))
     buildcore.configure(a)
     return (devcli if a.cmd in DEV else buildcore).run(a)
 
