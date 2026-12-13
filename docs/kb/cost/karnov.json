@@ -2,12 +2,14 @@
  "game": "karnov",
  "stages": [
   {
-   "calls": 70,
-   "causes": [],
+   "calls": 200,
+   "causes": [
+    "design-change"
+   ],
    "date": "2026-12-13",
-   "hours": 1.5,
-   "retries": 0,
-   "rounds": 1,
+   "hours": 3.0,
+   "retries": 1,
+   "rounds": 0,
    "stage": "2",
    "tokens": null,
    "units": null,

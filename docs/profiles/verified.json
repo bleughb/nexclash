@@ -4093,8 +4093,8 @@
    "game": "Karnov",
    "doc": "karnov.md",
    "nex": {
-    "plain": "128f56172942bc89c3eae18349d7fe0f",
-    "sprites": "cfcaabcb452a29dfcbf5e7dfd2063ce7"
+    "plain": "179986522d1dad0fec84155fcbf84c71",
+    "sprites": "925333b45cb8210eeedf50becb411334"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -4106,8 +4106,8 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "128f56172942bc89c3eae18349d7fe0f",
-      "sprites": "cfcaabcb452a29dfcbf5e7dfd2063ce7"
+      "plain": "179986522d1dad0fec84155fcbf84c71",
+      "sprites": "925333b45cb8210eeedf50becb411334"
      },
      "grade": "human-played"
     }

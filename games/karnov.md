@@ -103,3 +103,4 @@ Attach: preview.png, game.nex (plain, hardware test).
 - 2026-12-08 stage 0 (intake from existing survey): about 0.2 h, about 16 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.2 h, about 18 tool calls.
 - 2026-12-13 stage 2 (analysis gate: HARD, decoder needed): about 1.5 h, about 70 tool calls, 1 user round, usage not found (no Claude Code transcript for this folder: --usage TEXT).
+- 2026-12-13 stage 2 (engine, hooks, record, full verify stamped): about 3 h, about 200 tool calls, 0 user rounds, 1 retry (design-change).
