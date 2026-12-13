@@ -32,6 +32,12 @@
    "text": "A negative control that changes \"the first LD A,n after the entry\" changed the mark's constant, not R's; the hook's lines were reordered so the control changes what it names.",
    "quote": "A negative control that changes \"the first LD A,n after the entry\" changed the mark's",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/automania.md",
+   "text": "A negative that broke the static caller first plotted at frame 3209 ran in the first 2,500 frames: 0 failures, the full verify's checks failed; a first-hit probe chose the caller plotted at frame 705.",
+   "quote": "which the real recording first plots at frame 3209",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",
