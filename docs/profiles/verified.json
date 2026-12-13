@@ -2627,6 +2627,30 @@
     }
    ]
   },
+  "be8f38faaafcb0717d7ea21fe5b43ccc": {
+   "game": "Eugene - Lord of the Bathroom",
+   "doc": "eugene_lord_of_the_bathroom.md",
+   "nex": {
+    "plain": "e978d57d4c6a2de7cafe84987bd56177",
+    "sprites": "41d9cef25d5ee150d0fee2957fdb488a"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "eugene_lord_of_the_bathroom",
+     "game": "Eugene - Lord of the Bathroom",
+     "doc": "eugene_lord_of_the_bathroom.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e978d57d4c6a2de7cafe84987bd56177",
+      "sprites": "41d9cef25d5ee150d0fee2957fdb488a"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "a9eeb555a327e5794b0ba19bc80dccf0": {
    "game": "Everyone's a Wally (updated)",
    "doc": "everyones_a_wally_updated.md",
@@ -4086,6 +4110,30 @@
       "enhanced_loading": "04450eafe454c5fb60cf5621c8993355"
      },
      "grade": "player unconfirmed"
+    }
+   ]
+  },
+  "4417d345e7135a0ec71abebb3d7f6f11": {
+   "game": "Karnov",
+   "doc": "karnov.md",
+   "nex": {
+    "plain": "179986522d1dad0fec84155fcbf84c71",
+    "sprites": "925333b45cb8210eeedf50becb411334"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "karnov",
+     "game": "Karnov",
+     "doc": "karnov.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "179986522d1dad0fec84155fcbf84c71",
+      "sprites": "925333b45cb8210eeedf50becb411334"
+     },
+     "grade": "human-played"
     }
    ]
   },

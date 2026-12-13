@@ -1,0 +1,244 @@
+{
+ "name": "eugene_lord_of_the_bathroom",
+ "order": 431,
+ "game": "Eugene - Lord of the Bathroom",
+ "doc": "eugene_lord_of_the_bathroom.md",
+ "engine": "eugene_lord_of_the_bathroom",
+ "reference": "eugene_lord_of_the_bathroom",
+ "inputs": {
+  "snapshot": {
+   "name": "eugene_lord_of_the_bathroom.z80",
+   "md5": "be8f38faaafcb0717d7ea21fe5b43ccc",
+   "path": "eugene_lord_of_the_bathroom/eugene_lord_of_the_bathroom.z80",
+   "note": "the start state of the recording (128K snapshot of a 48K game)"
+  },
+  "recordings": [
+   {
+    "name": "eugene_lord_of_the_bathroom.rzx",
+    "md5": "d48316a8b006d8b99f9c577a2ed5e235",
+    "path": "eugene_lord_of_the_bathroom/eugene_lord_of_the_bathroom.rzx",
+    "role": "a recording that plays all 16 caverns, 53415 frames"
+   }
+  ]
+ },
+ "modules": [
+  "eugene_lord_of_the_bathroom"
+ ],
+ "own_modules": [
+  "eugene_lord_of_the_bathroom"
+ ],
+ "data": [
+  "docs/profiles/eugene_lord_of_the_bathroom.json",
+  "asm/eugene_lord_of_the_bathroom_hooks.asm",
+  "docs/sites/eugene_lord_of_the_bathroom.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "eugene_lord_of_the_bathroom.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "auto: the replay with every plot, pixel blit and attribute blit compared against the sprite layer; a lockstep of the whole patched game against the original on the recording's inputs; unit cases for plot positions, Willy, the slot limit, the hide hooks, room 15 and the four CPU speeds; twelve broken builds counted"
+ },
+ "outputs": {
+  "plain": {
+   "file": "eugene_lord_of_the_bathroom.nex",
+   "md5": "e978d57d4c6a2de7cafe84987bd56177"
+  },
+  "sprites": {
+   "file": "eugene_lord_of_the_bathroom_sprites.nex",
+   "md5": "41d9cef25d5ee150d0fee2957fdb488a"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Eugene - Lord of the Bathroom",
+  "engine_col": "eugene_lord_of_the_bathroom (eugene_lord_of_the_bathroom.md)",
+  "build": "eugene_lord_of_the_bathroom_sprites.nex (Willy, guardians, Skylabs, Eugene, items and the portal as 4-bit sprites in the game's own ink; the clash is gone; room 15 shows its animation set; original pace)",
+  "software": "replay of the whole recording, lockstep, unit cases, negative controls",
+  "hardware": "not run",
+  "next": "hardware play; falling Kong, the HUD icon and the title screen"
+ },
+ "checks": [
+  "asm2profile:eugene_lord_of_the_bathroom"
+ ],
+ "techniques": [
+  {
+   "application": "eugene_lord_of_the_bathroom.buffer-layout",
+   "id": "detect.buffer-layout-producer",
+   "revision": 1,
+   "target": "LDIR 0x6000 -> 0x4000 and 0x5C00 -> 0x5800; clean layers 0x7000, 0x5E00",
+   "phases": []
+  },
+  {
+   "application": "eugene_lord_of_the_bathroom.screen-readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "no logic reads the ULA",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/eugene_lord_of_the_bathroom.md#verification"
+   ],
+   "coverage": "The recording in the simulator.",
+   "result": "Simulated hook cost against the original per frame, reported in the verify log."
+  },
+  "dependencies": {
+   "evidence": [
+    "games/eugene_lord_of_the_bathroom.md#design"
+   ],
+   "coverage": "The back-buffer composer's writes and both blits in the recording.",
+   "result": "A back-buffer composer: figures become sprites at the blit, the buffers are untouched, the clean layers show on the ULA."
+  },
+  "decision": "Figures as sprites over the back-buffer composer (the Manic Miner design with the cavern load first, room 15 animation set, 24 slots).",
+  "next_experiment": "A board run: no stray sprites, pace within 2 % in a busy cavern."
+ },
+ "results": [
+  {
+   "application": "eugene_lord_of_the_bathroom.buffer-layout",
+   "check": "the sprite layer against the figures plotted, every pixel blit of the recording",
+   "scope": "the recording (53415 frames, all 16 caverns); callers it does not reach are listed in the notes",
+   "evidence": "games/eugene_lord_of_the_bathroom.md#verification",
+   "status": "pass",
+   "build": "41d9cef2"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/eugene_lord_of_the_bathroom_hooks.asm": "8e73fa9d8ac91705",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/eugene_lord_of_the_bathroom.json": "157d13ef4b6f1050",
+   "docs/sites/eugene_lord_of_the_bathroom.json": "3aad8cad5610fee9",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "755b3d290d6eaaeb",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "b0cd22f5a26b3ab9",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "bccfc442aeb5712d",
+   "nexclash/eugene_lord_of_the_bathroom.py": "8c4b1f8d5132ce83",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "3a0fbd6652dc6b89",
+   "proof": "6b451bd671354648",
+   "rom": "sinclair",
+   "dispatch": "f6838533b743fbad"
+  },
+  "date": "2026-12-13",
+  "accepted": "eugene_lord_of_the_bathroom"
+ },
+ "checked": {
+  "deps": {
+   "asm/eugene_lord_of_the_bathroom_hooks.asm": "8e73fa9d8ac91705",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/eugene_lord_of_the_bathroom.json": "157d13ef4b6f1050",
+   "docs/sites/eugene_lord_of_the_bathroom.json": "3aad8cad5610fee9",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "755b3d290d6eaaeb",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "b0cd22f5a26b3ab9",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "bccfc442aeb5712d",
+   "nexclash/eugene_lord_of_the_bathroom.py": "8c4b1f8d5132ce83",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "3a0fbd6652dc6b89",
+   "proof": "6b451bd671354648",
+   "rom": "sinclair",
+   "dispatch": "f6838533b743fbad"
+  },
+  "date": "2026-12-13",
+  "accepted": "eugene_lord_of_the_bathroom"
+ }
+}
