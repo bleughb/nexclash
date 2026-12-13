@@ -485,6 +485,21 @@ def _checks_status(out, name, label, lines, had_rzx, rec=None):
     return 0
 
 
+def _visible_gate(rec, out, name, lines):
+    """New games (nexclash/visiblecheck.py): no verified stamp without a passing visible-colour-cells report; the
+    method and counts go into the stamp (rec['_visible']). -> failures (0: a missing report is INCOMPLETE)."""
+    from nexclash import runchecks, visiblecheck
+    if QUICK:
+        return 0
+    why, st = visiblecheck.gate(rec, runchecks.read(out, name))
+    if why:
+        lines.append('INCOMPLETE %s: %s' % (rec['name'], why))
+        rec.setdefault('_incomplete', []).append(why)
+    elif st:
+        rec['_visible'] = st
+    return 0
+
+
 def _verify_report(rep, label, lines, rec=None):
     if not rep or 'FAILED' in rep or 'MISMATCH' in rep:
         lines.append('FAIL %s verification' % label)
@@ -535,6 +550,7 @@ def reverify(rec, d, lines, human=False):
     bad += _quick_soft(_check_outputs(rec, out, lines, stage_='verify'), lines, k)
     bad += _verify_report(_report(out, name), rec['name'], lines, rec)
     bad += _checks_status(out, name, rec['name'], lines, bool(rz), rec)
+    bad += _visible_gate(rec, out, name, lines)
     dec_p = os.path.join(out, name + '_decisions.json')
     stored = (rec.get('rebuild') or {}).get('decisions')
     if stored is not None:
@@ -786,6 +802,30 @@ def coverage_stamp_check():
             prf = nxcout.proof('Result    : PASSED', 'no-such-md5', 'no-such-md5', checks=runchecks.read(d, 'g'))
             if want and not nxcout.qualified(prf):
                 bad.append('%s: PRF1 not qualified' % status)
+    return bad
+
+
+def visible_gate_check():
+    """The visible-colour-cells gate at the stamp boundary (no game data): missing report, zero cells, figure cells,
+    an original with none and no reason -> no verified stamp; a valid report -> stamp; below the cut-off, unaffected.
+    -> failures"""
+    from nexclash import runchecks, visiblecheck
+    bad = visiblecheck.selfcheck()
+    with tempfile.TemporaryDirectory() as d:
+        for label, args, want in (('missing', None, True), ('zero cells', ('m', 0, 0, 4), True),
+                                  ('figure cells', ('m', 768, 2, 4), True), ('original 0, no reason', ('m', 768, 0, 0), True),
+                                  ('valid', ('m', 768, 0, 4), False)):
+            for order, gated in ((visiblecheck.CUTOFF, want), (visiblecheck.CUTOFF - 1, False)):
+                c = []
+                if args:
+                    visiblecheck.report(c, *args)
+                runchecks.write(d, 'g', c)
+                lines, rec = [], {'name': 'g', 'order': order}
+                _visible_gate(rec, d, 'g', lines)
+                if bool(rec.get('_incomplete')) != gated:
+                    bad.append('%s, order %d: stamp %s' % (label, order, 'allowed' if gated else 'blocked'))
+                if order >= visiblecheck.CUTOFF and want == bool(rec.get('_visible')):
+                    bad.append('%s: stored counts %s' % (label, rec.get('_visible')))
     return bad
 
 
@@ -1347,6 +1387,11 @@ def tools_check(src, ci=False):
     print('%-4s tools: empty evidence (no rows, states or cases) = not measured: no stamp, qualified PRF1; not applicable '
           'stays distinct and does not block%s' % ('OK' if not cb else 'FAIL', '' if not cb else ' (%s)' % cb[:3]))
     bad = list(bad) + cb
+    vg = visible_gate_check()
+    print('%-4s tools: visible colour cells - a new game (order >= 440) gets no verified stamp without a passing report '
+          '(missing, zero cells, figure cells, original 0 without reason); older records unaffected%s' % (
+              'OK' if not vg else 'FAIL', '' if not vg else ' (%s)' % vg[:3]))
+    bad = list(bad) + vg
     from nexclash import rzx as _rzx
     rb = _rzx.selfcheck()
     print('%-4s tools: survey keeps the recorder\'s episode snapshots and strips only emulator autosaves%s' % (
@@ -2603,6 +2648,8 @@ def main():
         for rec, act in passed:
             r = R.load(rec['name'])
             now, extra = stamp_dispatch(r, now_all[rec['name']], src)
+            if act == 'reverify' and rec.get('_visible'):
+                extra = dict(extra or {}, visible_colour=rec['_visible'])
             R.stamp(r, 'verified' if act == 'reverify' else 'checked', now, today, extra)
             R.save(r)
         print('stamped: %s' % ', '.join('%s (%s)' % (r['name'], 'verified' if a == 'reverify' else 'checked')
