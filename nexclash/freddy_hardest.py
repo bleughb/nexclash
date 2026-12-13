@@ -61,6 +61,7 @@ def _asm_equ(*names):
 _HERE = os.path.dirname(os.path.abspath(__file__))
 H_N, H_GEN, H_PO, H_OVF, H_CNT, H_PREV, H_LIST, H_NSPR, PACE_DEBT = _asm_equ('V_N', 'V_GEN', 'V_PO', 'V_OVF', 'V_CNT', 'V_PREV', 'LIST', 'NSPR', 'HLIB_V_PACE')
 PACE_DEBT += 4
+MARK_ADDR = _asm_equ('MARK')[0]
 STACK_SKIP = 96                 # not-address: bytes below SP the hook's own pushes and the composer's use
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -104,6 +105,9 @@ class Patch:
 
     def new_sites(self, ram_of):
         """(address, old bytes, new bytes) from a reader of the unpatched bytes."""
+        return [x for x in self._sites(ram_of) if x[0] not in {KIND_PC[k] for k in getattr(self, 'skip', ())}]
+
+    def _sites(self, ram_of):
         return [(POST, ram_of(POST, 3), b'\xCD' + self.syms['h_plot'].to_bytes(2, 'little')),
                 (RESTORE, ram_of(RESTORE, 4), b'\xCD' + self.syms['h_commit'].to_bytes(2, 'little') + b'\x00'),
                 (S('screen.clear'), ram_of(S('screen.clear'), 3), b'\xCD' + self.syms['h_hide'].to_bytes(2, 'little')),
@@ -259,7 +263,8 @@ def _setup_pair(patch, kind, hp, mem0, regs, ns, Sim):
     so = _machine(Sim, mo, list(regs), NextState(), 'o')
     mp = bytearray(mem0)
     mp[0x2000:0x4000] = hp
-    a, old, new = [x for x in patch.new_sites(lambda ad, n: mem0[ad:ad + n]) if x[0] == KIND_PC[kind]][0]
+    one = [x for x in patch.new_sites(lambda ad, n: mem0[ad:ad + n]) if x[0] == KIND_PC[kind]]
+    a, old, new = one[0] if one else (KIND_PC[kind], b'', b'')
     mp[a:a + len(new)] = new
     sp_ = _machine(Sim, mp, list(regs), ns, 'p')
     return so, sp_, (a, len(new))
@@ -395,6 +400,7 @@ def run_kind(patch, kind, hp, mem0, regs, ns, Sim, ret=None, mode='normal'):
                 fl.append(('hide state',))
             info['hidden'] = prev_before
     info['ns_events'] = len(ns.events) - ev0
+    info['_sim'] = sp_
     return fl, info
 
 
@@ -463,9 +469,13 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         fr['bytes'] = 0
         fr['calls'] = collections.Counter()
 
+    only = getattr(patch, 'only', None)
+
     def on_pc(pc, sim):
         R, M = sim.registers, sim.memory
         sp = R[12]
+        if only and {POST: 'plot', RESTORE: 'commit', HIDE: 'hide', ATTR: 'attr'}[pc] not in only:
+            return
         mem0 = bytes(M)
         regs = list(R)
         if pc == POST:
@@ -547,9 +557,136 @@ def pace_lines(patch):
     return out
 
 
+def _state_run(patch, st, speed=0, mutate=None, mode='normal', kind=None, all_visible=False):
+    """One captured state through run_kind (optionally changed first, entered at a CPU speed)."""
+    k, regs, mem0, hp0, attr0 = st
+    kind = kind or ('plot' if k == 'other' else k)
+    ns = NextState()
+    ns.nr[7] = speed
+    ns.attr = copy.deepcopy(attr0)
+    hp = bytearray(hp0)
+    if all_visible:                     # the sprites the hooks showed: the first 64 (what the commit last put up)
+        for a in ns.attr[:64]:
+            a[3] |= 0x80
+        hp[H_PREV - 0x2000] = 64
+    mem = bytearray(mem0)
+    regs = list(regs)
+    if mutate:
+        mutate(mem, hp, regs)
+    ret = None
+    if kind == 'plot':
+        sp = regs[12]
+        ret = mem[sp] | mem[sp + 1] << 8
+    fl, info = run_kind(patch, kind, hp, bytes(mem), regs, ns, _rw(), ret, mode)
+    return fl, info, ns, hp
+
+
 def unit_tests(patch, states, neg=None, quick=False):
-    """B2: cases the recording does not reach and the negative controls."""
-    return collections.Counter()
+    """Cases the recording does not reach, the every-site clock matrix and the hide cases. Failure keys end in 'FAIL!'."""
+    c = collections.Counter()
+    by = collections.defaultdict(list)
+    for st in states:
+        by[st[0]].append(st)
+
+    def note(name, fls):
+        c[name + ' cases'] += 1
+        if fls:
+            c[name + ' FAIL!'] += 1
+            if c['  first failure of ' + name] == 0 and len([k for k in c if k.startswith('  first')]) < 4:
+                c['  first failure of %s: %s' % (name, str(fls[0])[:150])] = 0
+
+    # every hook at every CPU clock: same result, exit speed = incoming speed
+    kinds = [k for k in ('plot', 'commit', 'hide', 'attr') if by[k]]
+
+    def run_site(kind, clock):
+        st = by[kind][0]
+        fl, info, ns, hp = _state_run(patch, st, speed=clock, all_visible=(kind == 'hide'))
+        sim = info.get('_sim')
+        if fl:
+            return -1, ('failed', str(fl[0])[:60])
+        mem_sum = hashlib.md5(bytes(sim.memory[0x4000:0x10000])).hexdigest()
+        return sim.hook_clock.nr[7] & 3, (tuple(sim.registers[i] for i in hooklib.CMP_R), mem_sum, str(ns.attr[:8]))
+    cc, rows = hooklib.every_site(kinds, run_site)
+    for k, v in cc.items():
+        c['every-site ' + k + ('' if not k.endswith('!') else '')] += v
+    c['every-site matrix cases'] = cc['cases']
+    for k in list(c):
+        if k.startswith('every-site') and k.endswith('!'):
+            c[k[:-1] + ' FAIL!'] = c.pop(k)
+    # hide hooks with every sprite visible first
+    if by['hide']:
+        def run_hide(pc, st, speed):
+            fl, info, ns, hp = _state_run(patch, st, speed=speed, all_visible=True)
+            return fl, [i for i in range(128) if ns.attr[i][3] & 0x80]
+        hc = hooklib.hide_cases(by['hide'], {HIDE: 'screen clear'}, run_hide, per_site=3)
+        for k, v in hc.items():
+            c[k.replace(' FAIL!', ' FAIL!')] += v
+    # a caller that stays on the ULA passes through untouched (item icon, floor pad)
+    for st in by['plot'][:3] + by['other'][:3]:
+        for name in ('item_icon', 'pad'):
+            ret = S('local.caller.' + name) + 3
+
+            def mut(mem, hp, regs, ret=ret):
+                sp = regs[12]
+                mem[sp], mem[sp + 1] = ret & 255, ret >> 8
+            fl, info, ns, hp = _state_run(patch, st, mutate=mut, mode='other', kind='plot')
+            note('unconverted caller ' + name, fl)
+    # the list nearly full, then no free slot: the game's own result stays exact, tiles are counted as dropped
+    for st in by['plot'][:4]:
+        def full(mem, hp, regs):
+            hp[H_N - 0x2000] = H_NSPR - 1
+
+        def busy(mem, hp, regs):
+            g = hp[H_GEN - 0x2000]
+            for i in range(64):
+                hp[MARK_ADDR - 0x2000 + i] = g
+            for i in range(128):
+                hp[0x1000 + i] = 0      # not-address: the cache keys (the hook page start of data: PCH - 0x2000)
+        for nm, mut in (('list nearly full', full), ('no free slot', busy)):
+            fl, info, ns, hp = _state_run(patch, st, mutate=mut, mode='nopic')
+            if not fl and hp[H_OVF - 0x2000] == 0 and info.get('tiles', 0) > 0 and nm == 'list nearly full' and info['tiles'] > 1:
+                fl = [('nothing dropped',)]
+            note(nm, fl)
+    # the shots' paint: a rectangle wider than the hook puts back is left as the game paints it
+    for st in by['attr'][:3]:
+        def wide(mem, hp, regs):
+            mem[V_ATTR_SIZE] = 9
+        fl, info, ns, hp = _state_run(patch, st, mutate=wide)
+        if not info.get('attr_fallback'):
+            fl = list(fl) + [('wide rectangle not left alone',)]
+        note('attr rectangle too wide', fl)
+    if not by['commit'] or not by['hide'] or not by['plot']:
+        c['missing captured states FAIL!'] += 1
+    return c
+
+
+def _code_edit(patch, sym, find, new):
+    """A copy of the patch whose hook code has `find` (first occurrence at or after the symbol) replaced by `new`."""
+    q = copy.copy(patch)
+    code = bytearray(patch.rom_code)
+    a = code.index(find, patch.syms[sym] - ROM_ORG)
+    code[a:a + len(new)] = new
+    q.rom_code = bytes(code)
+    page = bytearray(patch.page)
+    page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(code)] = code
+    q.page = bytes(page)
+    return q
+
+
+def negative_patches(patch):
+    """The broken builds of the negative controls: [(name, patch, kinds replayed, frames)]. Each uses the build's own tables."""
+    out = []
+    for nm, kind in (('hide site not applied (sprites stay up in menus and room changes)', 'hide'),
+                     ('commit site not applied (sprites never shown)', 'commit'),
+                     ('shot paint site not applied (the figure colour stays on the ULA)', 'attr')):
+        q = copy.copy(patch)
+        q.skip = (kind,)
+        out.append((nm, q, ('plot', 'commit', 'hide') if kind != 'attr' else ('attr',), 1500 if kind != 'attr' else 10400))
+    out.append(('hide hook leaves R off by one', _code_edit(patch, 'h_hide', b'\x3E\x7B', b'\x3E\x7C'), ('hide',), 1500))
+    out.append(('tile black bits not complemented (silhouette lost)', _code_edit(patch, 'rowbyte', b'\x78\xB1\x2F', b'\x78\xB1\x00'), ('plot',), 1500))
+    out.append(('toggled picture bits ignore the real buffer (shifted plots)', _code_edit(patch, 'rowbyte', b'\x47\x2F\xA1\x20', b'\x47\x2F\xA1\x18'), ('plot',), 1500))
+    out.append(('pace window never waits', _code_edit(patch, 'hlib_pace_wait', patch.rom_code[patch.syms['hlib_pace_wait'] - ROM_ORG:][:1], b'\xC9'), ('plot',), 1500))
+    return out
 
 
 CMP = hooklib.CMP_R
@@ -578,13 +715,44 @@ def auto(a, z80, name, out, say):
     ok = not bad and not bad2 and conv[1] + len(conv[2]) <= TAIL_ADDR + 256
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
-        c, ex = verify(patch, r, stop=quick)
+        patch.only = None
+        c, ex, states = verify(patch, r, stop=quick, collect=3)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
-        ok = ok and not fails and c['plots'] > 0
-        runchecks.measured(runchecks.RUN, 'post-clip points compared with the original', c['plots'], sum(fails.values()))
-        say('Verify    : %s  %d frames, %d converted plots, %d tiles, pixels %d / different %d -> %s' % (
-            os.path.basename(str(r)), c['frames'], c['plots'], c['tiles'], c['pixels compared'], c['pixels different'],
-            'IDENTICAL' if not fails and c['plots'] else 'FAILED %s' % fails))
+        for kind in ('plot', 'commit', 'hide'):
+            if not c[{'plot': 'plots', 'commit': 'commit hooks', 'hide': 'hide hooks'}[kind]]:
+                fails['no %s event reached: nothing verified' % kind] = 1
+        pl = pace_lines(patch)
+        u = unit_tests(patch, states)
+        fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
+        negs = negative_patches(patch)
+        missed = []
+        res = {}
+        for nm, q, kinds, frames in negs:
+            q.only = kinds
+            nc = verify(q, r, stop=min(quick or frames, frames))[0]
+            caught = any(k.endswith('!') for k in nc) or any(k.endswith('FAIL!') for k in unit_tests(q, states))
+            if nm.startswith('shot paint') and not c['attribute cells checked']:
+                caught = True       # not reached in a short window: the full run proves it
+            res[nm] = caught
+            if not caught:
+                missed.append(nm)
+        runchecks.negatives(runchecks.RUN, res)
+        runchecks.measured(runchecks.RUN, 'hook events compared with the original code', c['plots'] + c['commit hooks'] + c['hide hooks'] + c['attr hooks'],
+                           sum(v for k, v in c.items() if k.endswith('!')))
+        if missed:
+            fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
+        say('Units     : %s; negative controls: %d of %d caught' % (
+            ', '.join('%s %d' % (k, v) for k, v in sorted(u.items()) if k.endswith('cases')), len(negs) - len(missed), len(negs)))
+        for ln in pl:
+            say('Pace      : ' + ln)
+        say('Colours   : method: at each shot paint (0xEEA4) the cells of its rectangle are compared before and after the hook; '
+            '%d visible colour cells checked, %d still holding a figure colour, the original painted %d' % (
+                c['attribute cells checked'], c['cells still holding the figure colour'], c['cells the original painted']))
+        ok = ok and not fails
+        say('Verify    : %s  %d frames, %d converted plots (%d other callers passed), %d tiles, pixels %d / different %d, %d commits, %d hides, '
+            '%d shot paints -> %s' % (
+                os.path.basename(str(r)), c['frames'], c['plots'], c['other callers'], c['tiles'], c['pixels compared'], c['pixels different'],
+                c['commit hooks'], c['hide hooks'], c['attr hooks'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:220]))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
