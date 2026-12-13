@@ -36,7 +36,10 @@ LIST    EQU 0x2020              ; not-address: NSPR entries of 4 bytes: x low, a
 SLOT_OF EQU 0x3180              ; not-address: row -> pattern slot, 0xFF = not resident (128 bytes)
 ROW_OF  EQU 0x3200              ; not-address: slot -> row, 0xFF = none (64 bytes)
 MARK    EQU 0x3240              ; not-address: slot -> generation of the last commit that showed it (64 bytes)
-ETAB    EQU 0x3300              ; not-address: (type * 4 + frame) -> entry address, 0 = unknown (41 * 4 words)
+PT_LO   EQU 0x3300              ; not-address: pointer table, 256 slots: stream address low
+PT_HI   EQU 0x3400              ; not-address: stream address high
+EN_LO   EQU 0x3500              ; not-address: entry address low
+EN_HI   EQU 0x3600              ; not-address: entry address high, 0 = empty slot
 HLIB_PCACHE EQU 0x3100          ; not-address: hlib_pcache keys (128 bytes, 256-aligned)
 SRC_WIN EQU 0xA000              ; not-address: MMU slot 5, where the data page of a row is mapped for the upload
 SRC_PAGE0 EQU 26                ; not-address: first 8K data page (32 rows each)
@@ -99,36 +102,38 @@ h_note: push af
         ld a,(V_INPASS)
         or a
         jp z,n_orig
-        ld a,(iy+0x0B)          ; type
-        cp 41                   ; not-address: the number of figure types in the tables
-        jp nc,n_orig
-        add a,a
-        add a,a
+        call SITE_LOCAL_SPRITE_FRAME_LOOKUP   ; HL = the figure's stream (the game's own pointer, which it also rewrites)
+        ex de,hl                ; DE = stream; its entry through the pointer table (open addressing, slot = low xor high)
+        ld a,e
+        xor d
         ld c,a
-        ld a,(iy+0x0C)          ; frame
-        cp 4
-        jp nc,n_orig
-        add a,c
+pr_l:   ld b,EN_HI >> 8
+        ld a,(bc)
+        or a
+        jp z,n_orig             ; an empty slot: a stream the build does not know
+        ld b,PT_LO >> 8
+        ld a,(bc)
+        cp e
+        jr nz,pr_n
+        ld b,PT_HI >> 8
+        ld a,(bc)
+        cp d
+        jr z,pr_hit
+pr_n:   inc c
+        jr pr_l
+pr_hit: ld b,EN_LO >> 8
+        ld a,(bc)
         ld l,a
-        ld h,0
-        add hl,hl
-        ld de,ETAB
-        add hl,de
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        ld a,d
-        or e
-        jp z,n_orig             ; a figure the build does not know
-        push de                 ; the entry: flag, w, h, chunks, ink, then 3 bytes per chunk
-        call SITE_LOCAL_SPRITE_FRAME_LOOKUP
-        dec hl
-        dec hl
-        ld a,(hl)               ; the stream's own flag byte now (the game mirrors it in RAM)
+        ld b,EN_HI >> 8
+        ld a,(bc)
+        ld h,a                  ; HL = the entry: flag, w, h, chunks, ink, then 3 bytes per chunk
+        dec de
+        dec de
+        ld a,(de)               ; the stream's own flag byte now (the game mirrors it in RAM)
         and 8
         ld b,a
-        pop hl
         ld a,(hl)
+neg_mir:
         xor b
         ld (V_MIR),a            ; 0 as the table's picture, 8 mirrored
         inc hl
@@ -220,6 +225,7 @@ n_xt:   push hl                 ; px: visible when -16 < px < 256
         sbc hl,bc
         pop hl
         jr nc,n_skip
+neg_x:
         ld bc,32
         add hl,bc               ; sprite x = px + 32
         push hl
@@ -249,6 +255,7 @@ n_xt:   push hl                 ; px: visible when -16 < px < 256
         ld (de),a
         inc de
         ld a,(V_INK)
+neg_ink:
         add a,a
         add a,a
         add a,a
@@ -406,6 +413,7 @@ c_have: ld l,a
         ld a,(ix+3)
         and 1
         rrca
+neg_half:
         rrca                    ; the chunk's half -> bit 6
         or 0x80                 ; 4-bit pattern
         nextreg 0x39,a
