@@ -1,0 +1,250 @@
+{
+ "game": "sir_lancelot",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "local.mover.entry",
+   "addr": "0x60D8",
+   "bytes": "cd3661cd8a63cdbb60fdcb007ecc7861",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the mover: erase the figure's old image and draw the new one in one XOR pass (CALL attribute painter / load old and new position / commit the record / CALL plotter). Called for Lancelot, the guards and the lives row. Not patched; the verify reads it"
+  },
+  {
+   "name": "local.mover.commit",
+   "addr": "0x610E",
+   "bytes": "fdcb0ac606101aa6bec01c23",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "after the XOR pass: SET 0,(IY+10) (4 bytes) then the collision test. DE = screen address and HL = image of the new position, IX = the figure record. Patched: JP to the sprite hook (the displaced SET is run by the hook, then JP to the collision test)"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0x6089",
+   "bytes": "0610cd9660d9cd9660d910f6",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the two-image 16 row XOR plot: old image through the main registers, new image through the alternates. Not patched"
+  },
+  {
+   "name": "local.plotter.row",
+   "addr": "0x6096",
+   "bytes": "1aae121c231aae121d23147ae607c07b",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "one row of 2 bytes XORed into the screen (LD A,(DE) / XOR (HL) / LD (DE),A ...). The only figure pixel writer; not patched, the ULA keeps every pixel"
+  },
+  {
+   "name": "local.attr.painter",
+   "addr": "0x615D",
+   "bytes": "7efe46c8e63ffe96c83ab15b77c9",
+   "mask": "ffffffffffffffffff000000ffff",
+   "note": "the attribute-cell painter: skips attribute 0x46, else stores the figure colour. Not patched: its cell address comes from the builder (local.attr.base), so it now reads and writes the shadow only"
+  },
+  {
+   "name": "local.attr.base",
+   "addr": "0x60B7",
+   "bytes": "f65857c9",
+   "mask": "ffffffff",
+   "note": "the cell-address builder (pixel address to attribute address) ends OR 0x58 / LD D,A / RET. Patched: JP to a hook that runs the same two instructions (A and the flags stay as the game left them) and sets bit 7 of D, so every logic reader and the figure painter use the shadow colour map at 0xD800-0xDAFF"
+  },
+  {
+   "name": "local.attr.wipe",
+   "addr": "0x5D96",
+   "bytes": "771910fc",
+   "mask": "ffffffff",
+   "note": "loop LD (HL),A / ADD HL,DE / DJNZ: rows of cells set to 0. Patched: JP to the hook that stores to the visible map and the shadow"
+  },
+  {
+   "name": "local.attr.feature",
+   "addr": "0x5FDC",
+   "bytes": "772c771910fa",
+   "mask": "ffffffffffff",
+   "note": "loop that sets two cells of a room feature to 0x46. Patched: JP to the dual store hook"
+  },
+  {
+   "name": "local.attr.clear",
+   "addr": "0x6079",
+   "bytes": "01ff023607edb0c9",
+   "mask": "ffffffffffffffff",
+   "note": "room clear tail: LD BC,02FF / LD (HL),7 / LDIR / RET (map filled with white). Patched: JP to the hook that fills both maps"
+  },
+  {
+   "name": "local.attr.marker",
+   "addr": "0x6457",
+   "bytes": "121c12c9",
+   "mask": "ffffffff",
+   "note": "flashing marker: two cells set to 0x96 through the cell address builder. Patched: JP to the dual store hook"
+  },
+  {
+   "name": "local.attr.cycle",
+   "addr": "0x6494",
+   "bytes": "12fdcb0a4e",
+   "mask": "ffffffffff",
+   "note": "item colour cycle: LD (DE),A / BIT 1,(IY+10). Patched: JP to the dual store hook (runs the BIT)"
+  },
+  {
+   "name": "local.attr.tile",
+   "addr": "0x6618",
+   "bytes": "12d1c9cd",
+   "mask": "ffffffff",
+   "note": "scenery tile colour store: LD (DE),A / POP DE / RET. Patched: JP to the dual store hook"
+  },
+  {
+   "name": "local.attr.blast",
+   "addr": "0x5CC9",
+   "bytes": "121312d1",
+   "mask": "ffffffff",
+   "note": "death flash: two cells of 0x57 (not reached by the recording). Patched: JP to the dual store hook"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0x606D",
+   "bytes": "21004011014001001875edb0",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "room set-up clear: LD HL,0x4000 / LD DE,0x4001 / LD BC,6144 / LD (HL),L / LDIR. Patched: JP to the hook that hides every sprite, then the displaced LD HL,nn runs and the clear goes on"
+  },
+  {
+   "name": "local.lives.call",
+   "addr": "0x6302",
+   "bytes": "cdd860f1dd77",
+   "mask": "ff0000ffffff",
+   "note": "the lives row loop calls the mover for each remaining life: CALL mover / POP AF / LD (IX+2),A. At the mover commit the loop counter B is on the stack, which gives each life its own sprite"
+  },
+  {
+   "name": "local.rec.player",
+   "kind": "value",
+   "value": "0x5B80",
+   "note": "the player's figure record (x, y, frame; new x, y, frame; colour), 7 bytes"
+  },
+  {
+   "name": "local.rec.lives",
+   "kind": "value",
+   "value": "0x5B86",
+   "note": "the lives row's record: one mover call per life, x advancing 16 a life"
+  },
+  {
+   "name": "local.rec.guards",
+   "kind": "value",
+   "value": "0x5B94",
+   "note": "the first guard / creature record; four records of 7 bytes"
+  },
+  {
+   "name": "local.var.colour",
+   "kind": "value",
+   "value": "0x5BB1",
+   "note": "the attribute colour the painter writes for the figure being moved (IY+1)"
+  },
+  {
+   "name": "local.var.lives",
+   "kind": "value",
+   "value": "0x5BB7",
+   "note": "lives to show (the row draws at most 10)"
+  },
+  {
+   "name": "local.attr.shadow",
+   "kind": "value",
+   "value": "0xD800",
+   "note": "the shadow colour map (the visible map with bit 15 set): 768 cells the readers and the figure painter use; free memory, never touched by the game in the whole recording"
+  },
+  {
+   "name": "local.attr.builder",
+   "kind": "value",
+   "value": "0x60B1",
+   "note": "entry of the cell-address builder; nine callers (the readers, the painter and the scenery colour writers)"
+  },
+  {
+   "name": "local.attr.paintwr",
+   "kind": "value",
+   "value": "0x6169",
+   "note": "the painter's store of the figure colour, PC of the one write that must never reach the visible map"
+  },
+  {
+   "name": "local.attr.title1",
+   "kind": "value",
+   "value": "0x67E7",
+   "note": "title effect: a read of the visible map by its own pointer (not through the builder); first 244 frames"
+  },
+  {
+   "name": "local.attr.title2",
+   "kind": "value",
+   "value": "0x67F5",
+   "note": "title effect: a store to the visible map by its own pointer; first 244 frames"
+  },
+  {
+   "name": "local.attr.title3",
+   "kind": "value",
+   "value": "0x67F9",
+   "note": "title effect: LDIR over the visible map by its own pointer; first 244 frames"
+  },
+  {
+   "name": "local.attr.reader1",
+   "kind": "value",
+   "value": "0x5DFB",
+   "note": "a logic read of one colour cell (BIT / CP against the cell): its address comes from the builder, so it reads the shadow"
+  },
+  {
+   "name": "local.attr.reader2",
+   "kind": "value",
+   "value": "0x5DFF",
+   "note": "a logic read of one colour cell (BIT / CP against the cell): its address comes from the builder, so it reads the shadow"
+  },
+  {
+   "name": "local.attr.reader3",
+   "kind": "value",
+   "value": "0x5F54",
+   "note": "a logic read of one colour cell (BIT / CP against the cell): its address comes from the builder, so it reads the shadow"
+  },
+  {
+   "name": "local.attr.reader4",
+   "kind": "value",
+   "value": "0x5F58",
+   "note": "a logic read of one colour cell (BIT / CP against the cell): its address comes from the builder, so it reads the shadow"
+  },
+  {
+   "name": "local.attr.reader5",
+   "kind": "value",
+   "value": "0x5FA0",
+   "note": "a logic read of one colour cell (BIT / CP against the cell): its address comes from the builder, so it reads the shadow"
+  },
+  {
+   "name": "local.attr.reader6",
+   "kind": "value",
+   "value": "0x5FA3",
+   "note": "a logic read of one colour cell (BIT / CP against the cell): its address comes from the builder, so it reads the shadow"
+  },
+  {
+   "name": "local.attr.reader7",
+   "kind": "value",
+   "value": "0x5FB1",
+   "note": "a logic read of one colour cell (BIT / CP against the cell): its address comes from the builder, so it reads the shadow"
+  },
+  {
+   "name": "local.attr.reader8",
+   "kind": "value",
+   "value": "0x6421",
+   "note": "a logic read of one colour cell (BIT / CP against the cell): its address comes from the builder, so it reads the shadow"
+  },
+  {
+   "name": "local.attr.reader9",
+   "kind": "value",
+   "value": "0x6425",
+   "note": "a logic read of one colour cell (BIT / CP against the cell): its address comes from the builder, so it reads the shadow"
+  },
+  {
+   "name": "local.attr.reader10",
+   "kind": "value",
+   "value": "0x6429",
+   "note": "a logic read of one colour cell (BIT / CP against the cell): its address comes from the builder, so it reads the shadow"
+  },
+  {
+   "name": "local.attr.reader11",
+   "kind": "value",
+   "value": "0x642D",
+   "note": "a logic read of one colour cell (BIT / CP against the cell): its address comes from the builder, so it reads the shadow"
+  },
+  {
+   "name": "local.attr.count",
+   "kind": "value",
+   "value": "0x0300",
+   "note": "colour cells in the map (24 rows of 32); the shadow has as many"
+  }
+ ]
+}

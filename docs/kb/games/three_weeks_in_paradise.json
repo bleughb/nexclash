@@ -1,0 +1,313 @@
+{
+ "game": "three_weeks_in_paradise",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "unknown",
+ "inputs": {
+  "z80": "de1c4f383ec6a0b50dc2ffbda12eea66",
+  "rzx": [
+   "44f0b24ce4518b9a0f8afa1a461cc91b"
+  ],
+  "coverage_revision": 4,
+  "args": [
+   5000,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 5001,
+ "model": "several routines draw to the screen directly",
+ "pacing": "no interrupts",
+ "interrupts_accepted": 0,
+ "source_buffers": {},
+ "coverage_gaps": 0,
+ "plain": {
+  "file": "game.nex",
+  "tail": "FAILED: snapshot with SP=0xFFF0 in the paged top 16K: no automatic place for the start-up tail; use --tail ADDR in 0x5B00-0xBFFF on memory the game never reads before writing (access scan: e.g. a zeroed printer buffer, dead stack, or a back buffer the game redraws; Rainbow Islands: 0x9F00). An engine build with an alt ROM can start it anyway: the tail restore (card patch.tail-restore, nexclash.tailplace.place) puts the tail's bytes back before the game starts",
+  "boot": "not run"
+ },
+ "outcome": "converted",
+ "routines": [
+  {
+   "routine": 42634,
+   "role": "plotter",
+   "pixel_bytes": 12286,
+   "attr_bytes": 464384,
+   "block_copy_bytes": 476670,
+   "calls": 29248,
+   "T_median": 522,
+   "fingerprint": {
+    "n": 33,
+    "full": "46850a5b23",
+    "win": [
+     "4e6f8b860b",
+     "ac51fc0330"
+    ]
+   },
+   "callers": 4
+  },
+  {
+   "routine": 54462,
+   "role": "plotter",
+   "pixel_bytes": 131072,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 8,
+   "T_median": 1328671,
+   "fingerprint": {
+    "n": 48,
+    "full": "1f351e1d73",
+    "win": [
+     "1104e5b05a",
+     "1e998ef620",
+     "21c20bcbe1",
+     "2951f7654b",
+     "29533fa07b",
+     "2d034a8bac",
+     "2e6cdb8cc1",
+     "3928cad692",
+     "4059a8a08c",
+     "45bfe726f6",
+     "464d894226",
+     "49944a2683",
+     "4e7dca6d0b",
+     "533042d4c1",
+     "54c6e3e23e",
+     "5564dd5f4d",
+     "5abf51108b",
+     "5ed0e39c31",
+     "607a7200af",
+     "642a1a9982",
+     "72af0114bb",
+     "762baa64c1",
+     "78e82fd2fc",
+     "7a06c4eb39",
+     "840da7d255",
+     "95ecb107c8",
+     "9bf0bfd136",
+     "9d45f4ccc8",
+     "9f1a827e4b",
+     "aacf889b8e",
+     "b5c45769da",
+     "bfc71da2e7",
+     "ca56ded449",
+     "cc83cf8b96",
+     "cd76ff7ba3",
+     "d34a8d437c",
+     "d3886d7cf8",
+     "d54d65873f",
+     "d56b8ecfa2",
+     "d73d270f40",
+     "dd295aaac5",
+     "e1c9735cdb",
+     "fa2a67de71"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 42638,
+   "role": "plotter",
+   "pixel_bytes": 122220,
+   "attr_bytes": 0,
+   "block_copy_bytes": 122220,
+   "calls": 4074,
+   "T_median": 490,
+   "fingerprint": {
+    "n": 31,
+    "full": "152da49607",
+    "win": [
+     "4e6f8b860b",
+     "ac51fc0330"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 27648,
+   "role": "plotter",
+   "pixel_bytes": 5848,
+   "attr_bytes": 1251,
+   "block_copy_bytes": 0,
+   "calls": 7032,
+   "T_median": 679,
+   "fingerprint": {
+    "n": 14,
+    "full": "62b5ad0afe",
+    "win": [
+     "0565caf20b",
+     "1b8e31980a",
+     "2171894e3c",
+     "3f32efcf2b",
+     "56f7c7ee29",
+     "7ae342fc03",
+     "a744d8f5ff",
+     "acb9b0fb3d",
+     "cc15714bd4"
+    ]
+   },
+   "callers": 10
+  },
+  {
+   "routine": 43095,
+   "role": "plotter",
+   "pixel_bytes": 6784,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 3392,
+   "T_median": 60,
+   "fingerprint": {
+    "n": 18,
+    "full": "c2160d74a3",
+    "win": [
+     "1190580f3f",
+     "1b8272394c",
+     "2aeca25459",
+     "4bf7f46d43",
+     "682f946a2b",
+     "7d2a6b5958",
+     "803b23540f",
+     "832a3a1e99",
+     "8d3f0cffee",
+     "91f0f6ec59",
+     "9c59ad8e53",
+     "b29a0b4a00",
+     "fc9f979a34"
+    ]
+   },
+   "callers": 2
+  }
+ ],
+ "measured": {
+  "frames": 5001,
+  "recordings": 1,
+  "whole": false,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   2,
+   1
+  ],
+  "ld_a_r_run": {
+   "55702": 55
+  },
+  "interrupts_accepted": 0,
+  "isr_slots": {},
+  "attr_writes": 465969,
+  "pace": {},
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {},
+  "wait_gaps": {},
+  "tape": {
+   "ula_reads": 118483,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 3833234,
+   "rmw": 122220,
+   "xor": 288
+  },
+  "xor_pcs": {
+   "42615": 144,
+   "42619": 144
+  },
+  "copies": {
+   "computed": 40840,
+   "fresh": 245485,
+   "scroll": 59086,
+   "static": 1658051,
+   "zero": 1952280
+  },
+  "fresh_pcs": {
+   "54559": 243435,
+   "54523": 2012,
+   "42619": 15,
+   "42615": 12,
+   "43099": 11
+  },
+  "same_source": {
+   "unwritten": 37,
+   "written": 1895898
+  },
+  "screen_reads": {
+   "attr copy": 2,
+   "attr draw": 1538,
+   "pixel draw": 265868
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 5001 frames (cut short)",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     2,
+     1
+    ],
+    "ld_a_r_executed": 55,
+    "ld_a_r_pcs": [
+     55702
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 5001 frames (cut short)",
+   "basis": {
+    "interrupts_accepted": 0,
+    "isr_slots_touched": [],
+    "free_of_2_to_5": [
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 5001 frames (cut short)",
+   "basis": {
+    "attribute_writes": 465969
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 5001 frames (cut short)",
+   "basis": {
+    "xor": 288,
+    "pixel_writes": 3955742,
+    "fresh": 0.1225,
+    "same": 0.9463
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 5001 frames (cut short)",
+   "basis": {
+    "copies": 2003462,
+    "same": 0.9463,
+    "fresh": 0.1225
+   }
+  }
+ ],
+ "notes": [
+  "48K edition of Three Weeks in Paradise, separate engine; whole recording verified identical, 16 of 16 negatives"
+ ],
+ "family": "three_weeks"
+}

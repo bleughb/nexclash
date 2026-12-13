@@ -3855,3 +3855,62 @@ def is_karnov(snap):
         return t.accepts(snap)
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False
+
+
+# thunderbirds  (is_thunderbirds)
+# ----------------------------------------------------------------------------
+
+def is_thunderbirds(snap):
+    """128K, and every site of docs/sites/thunderbirds.json holds the unpatched game's bytes."""
+    from . import sitetable
+    try:
+        return sitetable.load('thunderbirds').accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# sir_lancelot  (is_sir_lancelot)
+# ----------------------------------------------------------------------------
+
+def is_sir_lancelot(snap):
+    """48K, and every site of docs/sites/sir_lancelot.json holds the unpatched game's bytes. A SkoolKit snapshot says
+    '48K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('sir_lancelot')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# three_weeks_in_paradise  (is_three_weeks_in_paradise)
+# ----------------------------------------------------------------------------
+
+def is_three_weeks_in_paradise(snap):
+    """48K, and every site of docs/sites/three_weeks_in_paradise.json holds the unpatched game's bytes (the 128K release
+    is engine three_weeks)."""
+    from . import sitetable
+    try:
+        t = sitetable.load('three_weeks_in_paradise')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# la_espada_sagrada  (is_la_espada_sagrada)
+# ----------------------------------------------------------------------------
+
+def is_la_espada_sagrada(snap):
+    """48K, and every site of docs/sites/la_espada_sagrada.json holds the unpatched game's bytes."""
+    from . import sitetable
+    try:
+        t = sitetable.load('la_espada_sagrada')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False

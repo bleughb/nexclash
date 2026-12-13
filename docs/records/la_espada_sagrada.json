@@ -1,0 +1,245 @@
+{
+ "name": "la_espada_sagrada",
+ "order": 436,
+ "game": "La Espada Sagrada",
+ "doc": "la_espada_sagrada.md",
+ "engine": "la_espada_sagrada",
+ "reference": "la_espada_sagrada",
+ "inputs": {
+  "snapshot": {
+   "name": "game.z80",
+   "md5": "58d729d27af5f8600bec88525e901930",
+   "path": "la_espada_sagrada/game.z80",
+   "note": "the 48K game, a snapshot taken in play"
+  },
+  "recordings": [
+   {
+    "name": "rec.rzx",
+    "md5": "f857b50b4d67c701441d41b31568b857",
+    "path": "la_espada_sagrada/rec.rzx",
+    "role": "human-played: 68,676 frames of the first level (phase 1 only)"
+   }
+  ]
+ },
+ "modules": [
+  "la_espada_sagrada"
+ ],
+ "own_modules": [
+  "la_espada_sagrada"
+ ],
+ "data": [
+  "docs/profiles/la_espada_sagrada.json",
+  "asm/la_espada_sagrada_hooks.asm",
+  "docs/sites/la_espada_sagrada.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_pcache.asm",
+  "asm/lib/hlib_dma.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "rec.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 240,
+  "note": "auto replays the recording with an event at every figure plot, the commit and every window clear and text call: the patched hook against the original's code from the same state (registers but R and T, all RAM but the pixel area, plotter scratch and dead stack, ports), the sprite layer after each commit against the pixels the game's own plotter stores for the same calls on a copy whose buffer reads 0 and 0xFF, the sprite colour against the game's attribute; unit cases (every image at the edges, fall-backs, the pattern cache over 80 commits, the hide hooks, the setup routine, the page tables) and 12 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "game.nex",
+   "md5": "26f7e8393307efc0784118bd081489f3"
+  },
+  "sprites": {
+   "file": "game_sprites.nex",
+   "md5": "dd52fbef535cae2a15158132ddda2cc3"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "La Espada Sagrada",
+  "engine_col": "la_espada_sagrada (la_espada_sagrada.md)",
+  "build": "la_espada_sagrada_sprites.nex (every figure of the first level as 4-bit sprites, coloured by the game's attribute ink, tile pairs cached; scenery, HUD and text on the ULA)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; levels after the first are not covered"
+ },
+ "checks": [
+  "asm2profile:la_espada_sagrada"
+ ],
+ "techniques": [
+  {
+   "application": "la_espada_sagrada.figures",
+   "id": "patch.ink-rectangle-sprites",
+   "revision": 2,
+   "target": "every plotter-called figure as 16x16 sprite tiles of its image, the game's ink the palette offset; the plot and the attribute paint skipped",
+   "phases": []
+  },
+  {
+   "application": "la_espada_sagrada.pattern-cache",
+   "id": "optimise.pattern-cache",
+   "revision": 4,
+   "target": "144 tile pairs in Next pages, 64 pair slots, the oldest slot not shown this or the last commit on a miss",
+   "phases": []
+  },
+  {
+   "application": "la_espada_sagrada.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "start-up tail in free bytes at the end of the screen-buffer area",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/la_espada_sagrada.md"
+   ],
+   "coverage": "the one recording: 68,676 frames",
+   "result": "interrupt-paced (update every 4 ticks); the hooks cost less than the plot they replace (modelled)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/la_espada_sagrada.md"
+   ],
+   "coverage": "the whole recording: reads of the buffer by code address",
+   "result": "see notes"
+  },
+  "decision": "sprites over the game's own scenery: the figure plot noted, the sprite tiles shown after the copier, hidden at windows and text",
+  "next_experiment": "owner play of the build"
+ },
+ "results": [],
+ "verified": {
+  "deps": {
+   "asm/la_espada_sagrada_hooks.asm": "735e7884ee3be329",
+   "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
+   "asm/lib/hlib_pcache.asm": "e312737f71ce583c",
+   "docs/profiles/la_espada_sagrada.json": "243628c72806765a",
+   "docs/sites/la_espada_sagrada.json": "4d879f7f622616c1",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "755b3d290d6eaaeb",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "2cad175666bd8525",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "abda16c8459a3f54",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/la_espada_sagrada.py": "ec14dbccd2ea7630",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "896e7ba41eed8690",
+   "proof": "f3b9322844d4705c",
+   "rom": "sinclair",
+   "dispatch": "5ca6d69cb88c66eb"
+  },
+  "date": "2026-12-13",
+  "accepted": "la_espada_sagrada"
+ },
+ "checked": {
+  "deps": {
+   "asm/la_espada_sagrada_hooks.asm": "735e7884ee3be329",
+   "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
+   "asm/lib/hlib_pcache.asm": "e312737f71ce583c",
+   "docs/profiles/la_espada_sagrada.json": "243628c72806765a",
+   "docs/sites/la_espada_sagrada.json": "4d879f7f622616c1",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "755b3d290d6eaaeb",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "2cad175666bd8525",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "abda16c8459a3f54",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/la_espada_sagrada.py": "ec14dbccd2ea7630",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "896e7ba41eed8690",
+   "proof": "f3b9322844d4705c",
+   "rom": "sinclair",
+   "dispatch": "5ca6d69cb88c66eb"
+  },
+  "date": "2026-12-13",
+  "accepted": "la_espada_sagrada"
+ }
+}

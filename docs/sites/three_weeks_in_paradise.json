@@ -1,0 +1,239 @@
+{
+ "game": "Three Weeks in Paradise (48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "local.plot.or16",
+   "addr": "0xE1D3",
+   "bytes": "fde5d9cd70e1f5ed",
+   "mask": "ffffffffffffffff",
+   "note": "OR 16x16 plotter entry (PUSH IY / EXX / CALL / PUSH AF): the log hook replaces its first 3 bytes; graphics = (gfx.base var) + A*32, position at local.var.small.x; 128K plotter B82C"
+  },
+  {
+   "name": "local.plot.m24",
+   "addr": "0xE25B",
+   "bytes": "fde5d9cd70e1dde5",
+   "mask": "ffffffffffffffff",
+   "note": "masked 24x32 plotter entry (shares its body with Wally); graphics = (gfx.base var) + A*192, position at local.var.big.x; 128K B8B4"
+  },
+  {
+   "name": "local.plot.wally",
+   "addr": "0xE269",
+   "bytes": "fde5d9cd70e1dde5",
+   "mask": "ffffffffffffffff",
+   "note": "Wally's masked 24x32 plotter entry; frame at local.var.wally.frame, graphics fixed at local.gfx.wally, no bank paging; 128K B8C2"
+  },
+  {
+   "name": "local.plot.or24",
+   "addr": "0xE34E",
+   "bytes": "fde5d9cd70e1dde5",
+   "mask": "ffffffffffffffff",
+   "note": "OR 24x32 plotter entry; graphics = (gfx.base var) + A*96; 128K B9B0"
+  },
+  {
+   "name": "local.plot.m16",
+   "addr": "0xE3FD",
+   "bytes": "fde5d9cd70e1f5ed",
+   "mask": "ffffffffffffffff",
+   "note": "masked 16x16 plotter entry (also the collectables, called from local.item.return); graphics = (gfx.base var) + A*64; 128K BA5F"
+  },
+  {
+   "name": "local.save.restore",
+   "addr": "0xE17E",
+   "bytes": "3ac7f6b7c8472a4f",
+   "mask": "ffffffffffffffff",
+   "note": "restores the save-under list into the back buffer (LD A,(count)); the hook drops plots not yet shown; 128K B7D7"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xD50F",
+   "bytes": "ed7325d531bda221",
+   "mask": "ffffffffffffffff",
+   "note": "the blit: back buffer rows to the screen by the line table, then the attributes; the hook restores the save-under list first, shows the sprites, opens the pace window; 128K A8ED"
+  },
+  {
+   "name": "local.room.wipe",
+   "addr": "0xD4BE",
+   "bytes": "3acdf6fe15280f21",
+   "mask": "ffffffffffffffff",
+   "note": "the room change wipe (room 21 test first): shows the buffer without figures, the old sprites go; 128K A89C"
+  },
+  {
+   "name": "local.room.built",
+   "addr": "0xD5DA",
+   "bytes": "c37ee13ac4f6fe02",
+   "mask": "ffffffffffffffff",
+   "note": "JP to the save-under restore after the wipe: the new room figures are committed here; 128K A9B8"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0xA4C9",
+   "bytes": "afd3fe2100403600",
+   "mask": "ffffffffffffffff",
+   "note": "clears the screen for the menu and the message windows (XOR A / OUT (254),A / LD HL,screen): sprites and Layer 2 off; 128K 6F09"
+  },
+  {
+   "name": "local.room21.effect",
+   "addr": "0xD08B",
+   "bytes": "2100f90100027ee6",
+   "mask": "ffffffffffffffff",
+   "note": "room 21's dark effect that repaints the attribute buffer: the next blit shows the painted copy; 128K A3F1"
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0xD527",
+   "bytes": "2100f91100581806",
+   "mask": "ffffffffffffffff",
+   "note": "the blit attribute copy (LD HL,painted / LD DE,screen attributes): replaced by the clean copy at 28 MHz, then the pace wait; 128K A905"
+  },
+  {
+   "name": "local.front.on",
+   "addr": "0xCE83",
+   "bytes": "213ae122016c3acd",
+   "mask": "ffffffffffffffff",
+   "note": "the room's front routine starts printing tiles over the figures (sets the tile vector): the hook notes the cells for Layer 2; 128K A1E9"
+  },
+  {
+   "name": "local.front.off",
+   "addr": "0xCE9E",
+   "bytes": "2195a722016cc9af",
+   "mask": "ffffffffffffffff",
+   "note": "the front routine ends (tile vector back to the normal printer); 128K A204"
+  },
+  {
+   "name": "local.tile.print",
+   "addr": "0xE13A",
+   "bytes": "f5e5c5d5ebe516f7",
+   "mask": "ffffffffffffffff",
+   "note": "the tile printer into the back buffer (D = row, E = column); 128K B78E (the 128K has a bank-paging wrapper B787 before it)"
+  },
+  {
+   "name": "local.copier.ldi",
+   "addr": "0xA68A",
+   "bytes": "eda0eda0eda0eda0",
+   "mask": "ffffffffffffffff",
+   "note": "the 8-byte LDI screen copier (never hooked): byte-identical to the 128K 0x70D4, identity site"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0x5B00",
+   "note": "the back buffer (rows 0-127, 32 bytes a row)"
+  },
+  {
+   "name": "buffer.size",
+   "kind": "value",
+   "value": "0x1000",
+   "note": "bytes of the back buffer"
+  },
+  {
+   "name": "local.var.room",
+   "kind": "value",
+   "value": "0xF6CD",
+   "note": "current room number; 128K 0x6CD8"
+  },
+  {
+   "name": "local.var.wally.x",
+   "kind": "value",
+   "value": "0xF6AB",
+   "note": "Wally's x, y at +1 (word at 0xF6AB); 128K 0x6CB6"
+  },
+  {
+   "name": "local.var.wally.frame",
+   "kind": "value",
+   "value": "0xF6B6",
+   "note": "Wally's frame number; 128K 0x6CC1"
+  },
+  {
+   "name": "local.var.big.x",
+   "kind": "value",
+   "value": "0xF6B4",
+   "note": "x, y (+1) of the 24x32 plots; 128K 0x6CBF"
+  },
+  {
+   "name": "local.var.small.x",
+   "kind": "value",
+   "value": "0xF6F7",
+   "note": "x, y (+1) of the 16x16 plots; y is a word (+2 = high byte); 128K 0x6D02"
+  },
+  {
+   "name": "local.var.save.count",
+   "kind": "value",
+   "value": "0xF6C7",
+   "note": "number of entries in the save-under list; 128K 0x6CD2"
+  },
+  {
+   "name": "local.var.save.ptr",
+   "kind": "value",
+   "value": "0xB94F",
+   "note": "end pointer of the save-under list (word); 128K 0x8B4F"
+  },
+  {
+   "name": "local.var.wally.paint",
+   "kind": "value",
+   "value": "0xF6CF",
+   "note": "non-zero: the game does not paint Wally's cells (key 3 off); 128K 0x6CDA"
+  },
+  {
+   "name": "local.gfx.base",
+   "kind": "value",
+   "value": "0xE409",
+   "note": "the word operand of LD DE,nn in the masked 16x16 plotter: the graphics base the callers set; 128K 0xBA6B"
+  },
+  {
+   "name": "local.gfx.wally",
+   "kind": "value",
+   "value": "0xE71C",
+   "note": "Wally's 18 frames of 192 bytes (fixed, no bank paging); 128K bank 3 0xC006"
+  },
+  {
+   "name": "local.table.room.ink",
+   "kind": "value",
+   "value": "0xD170",
+   "note": "the room's attribute, one byte a room; 128K 0xA53A"
+  },
+  {
+   "name": "local.table.item.paint",
+   "kind": "value",
+   "value": "0x9C6D",
+   "note": "collectable paint table: 4 cell attributes a frame (255 = the room colour); 128K 0x8040"
+  },
+  {
+   "name": "local.item.return",
+   "kind": "value",
+   "value": "0xE4F1",
+   "note": "return address of the masked 16x16 plotter when the collectables are drawn; 128K 0xBB53"
+  },
+  {
+   "name": "local.attr.clean",
+   "kind": "value",
+   "value": "0xF700",
+   "note": "clean attribute copy of the room (512 bytes); 128K 0x7400"
+  },
+  {
+   "name": "local.attr.painted",
+   "kind": "value",
+   "value": "0xF900",
+   "note": "painted attribute copy (room 21 effect; 512 bytes); 128K 0x7600"
+  },
+  {
+   "name": "local.save.list",
+   "kind": "value",
+   "value": "0xFB00",
+   "note": "the save-under list; 128K 0x7800"
+  },
+  {
+   "name": "local.blit.sp",
+   "kind": "value",
+   "value": "0xD525",
+   "note": "the operand of the blit LD SP,0 (the blit stores SP there); 128K 0xA903"
+  },
+  {
+   "name": "local.tile.vector.off",
+   "kind": "value",
+   "value": "0xA795",
+   "note": "the normal text and tile printer the game points its print vector at outside the front routine (LD HL,nn at local.front.off); 128K 0x71DF"
+  }
+ ]
+}

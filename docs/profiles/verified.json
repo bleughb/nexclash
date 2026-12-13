@@ -4231,6 +4231,30 @@
     }
    ]
   },
+  "58d729d27af5f8600bec88525e901930": {
+   "game": "La Espada Sagrada",
+   "doc": "la_espada_sagrada.md",
+   "nex": {
+    "plain": "26f7e8393307efc0784118bd081489f3",
+    "sprites": "dd52fbef535cae2a15158132ddda2cc3"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "la_espada_sagrada",
+     "game": "La Espada Sagrada",
+     "doc": "la_espada_sagrada.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "26f7e8393307efc0784118bd081489f3",
+      "sprites": "dd52fbef535cae2a15158132ddda2cc3"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "9319573580e2aa892ac17e9878ecc63d": {
    "game": "Light Force",
    "doc": "lightforce.md",
@@ -6302,6 +6326,30 @@
     }
    ]
   },
+  "1432a6fb752b43ef1f22df8c3d0f17c3": {
+   "game": "Sir Lancelot",
+   "doc": "sir_lancelot.md",
+   "nex": {
+    "plain": "2e1c43897bf61696291bc677c43a67d3",
+    "sprites": "6e47f36e1c07055166fd5afd4ef7908b"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "sir_lancelot",
+     "game": "Sir Lancelot",
+     "doc": "sir_lancelot.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "2e1c43897bf61696291bc677c43a67d3",
+      "sprites": "6e47f36e1c07055166fd5afd4ef7908b"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "3b89344c6d7e6433bf044bef1880a2f1": {
    "game": "Smash TV",
    "doc": "smash_tv.md",
@@ -6709,6 +6757,54 @@
       "plain": "40e4041f450f383f993cb1b230d403f2",
       "sprites": "0dad91d9e6355e5560811b7bb5ce3a28",
       "enhanced": "0c7ca78122a257696323d86e90170957"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "de1c4f383ec6a0b50dc2ffbda12eea66": {
+   "game": "Three Weeks in Paradise (48K)",
+   "doc": "three_weeks_in_paradise.md",
+   "nex": {
+    "plain": "2f9a03d42dca91bfb51f5e25a60b9eba",
+    "sprites": "c02b34683dfc3fb06e88ccd51bac793f"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "three_weeks_in_paradise",
+     "game": "Three Weeks in Paradise (48K)",
+     "doc": "three_weeks_in_paradise.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "2f9a03d42dca91bfb51f5e25a60b9eba",
+      "sprites": "c02b34683dfc3fb06e88ccd51bac793f"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "0252b9ae70c3612075065c446722fcc5": {
+   "game": "Thunderbirds",
+   "doc": "thunderbirds.md",
+   "nex": {
+    "plain": "f934a10ef89865f0764e13a4eaba07ec",
+    "sprites": "e20dcd9755589548125bbce665a16e00"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "thunderbirds",
+     "game": "Thunderbirds",
+     "doc": "thunderbirds.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f934a10ef89865f0764e13a4eaba07ec",
+      "sprites": "e20dcd9755589548125bbce665a16e00"
      },
      "grade": "human-played"
     }
