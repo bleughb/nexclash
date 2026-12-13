@@ -56,11 +56,11 @@
  },
  "outputs": {
   "plain": {
-   "file": "la_espada_sagrada.nex",
+   "file": "game.nex",
    "md5": "8325b985928b90ac9cd5b3f657f667d7"
   },
   "sprites": {
-   "file": "la_espada_sagrada_sprites.nex",
+   "file": "game_sprites.nex",
    "md5": "e2721f4113f57ef402b46797f5b3d2f3"
   }
  },
