@@ -1,0 +1,244 @@
+{
+ "name": "kinetik",
+ "order": 418,
+ "game": "Kinetik (Firebird, 1987, 48K game on a 128K snapshot)",
+ "doc": "kinetik.md",
+ "engine": "kinetik",
+ "reference": "kinetik",
+ "inputs": {
+  "snapshot": {
+   "name": "kinetik.z80",
+   "md5": "2d4973a614506a1770a4f54f561d75a2",
+   "path": "kinetik/kinetik.z80",
+   "note": "128K snapshot taken in play (PC inside the tick delay); the game never pages, runs no ROM code and plays no AY"
+  },
+  "recordings": [
+   {
+    "name": "kinetik.rzx",
+    "md5": "c673502d652291961c63731bf5fc78da",
+    "path": "kinetik/kinetik.rzx",
+    "role": "a human recording, 34505 frames: play, 80 room changes, the end message"
+   }
+  ]
+ },
+ "modules": [
+  "kinetik"
+ ],
+ "own_modules": [
+  "kinetik"
+ ],
+ "data": [
+  "docs/profiles/kinetik.json",
+  "asm/kinetik_hooks.asm",
+  "docs/sites/kinetik.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "kinetik.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 8,
+  "note": "auto: the replay on the original game with the displaced code and the hooks run from the same state at every plotter entry and tail, pool clear and room copy; every plot compared with the XOR rule and the sprite layer; unit cases for all 72 patterns, the erase plot and both hides; eight broken builds counted in the unit cases and in the real recording"
+ },
+ "outputs": {
+  "plain": {
+   "file": "kinetik.nex",
+   "md5": "9b54dc4f7f773b07028e30b3d77fcd98"
+  },
+  "sprites": {
+   "file": "kinetik_sprites.nex",
+   "md5": "34036e6a87d00d24a2bd34374d7c57eb"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Kinetik",
+  "engine_col": "kinetik (kinetik.md)",
+  "build": "kinetik_sprites.nex (every figure a 16 x 16 sprite, one colour per type, over the unchanged screen; beams, scenery, panel and text on the ULA)",
+  "software": "replay of the whole recording (34505 frames), unit cases, 8 negatives",
+  "hardware": "none",
+  "next": "hardware or JNext play; a recording that reaches the menu, game over and other rooms"
+ },
+ "checks": [
+  "asm2profile:kinetik"
+ ],
+ "techniques": [
+  {
+   "application": "kinetik.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "the screen keeps every plot; a sprite per pool record covers the figure's ink, the new image pending while the plot runs",
+   "phases": []
+  },
+  {
+   "application": "kinetik.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "hooks at 28 MHz; the cost is measured, see the notes",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/kinetik.md#pacing-measurement"
+   ],
+   "coverage": "hook time in the replay; JNext start state",
+   "result": "see the notes"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/kinetik.md#screen-reads"
+   ],
+   "coverage": "every plot of the recording",
+   "result": "no figure routine writes an attribute and no logic reads a figure pixel: the screen stays the original's"
+  },
+  "decision": "Hook the plotter entry and tail, keep the screen writes, one colour per figure type",
+  "next_experiment": "A recording of the menu and game over; success: replay verify with 0 failures"
+ },
+ "results": [
+  {
+   "application": "kinetik.overlay",
+   "check": "every plot of the recording against the XOR rule and the sprite layer",
+   "scope": "the recording (34505 frames); the menu, game over, other rooms and the beams are not covered",
+   "evidence": "games/kinetik.md#verification",
+   "status": "pass",
+   "build": "34036e6a"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/kinetik_hooks.asm": "f7c76d30cf44b598",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/kinetik.json": "613fb799f09ad77d",
+   "docs/sites/kinetik.json": "d7b85ddc853d0767",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "8409ec541ce84086",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "225ffe5e346131c0",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/kinetik.py": "a76b403c71673021",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "de2113a68a72aea5",
+   "proof": "7edb9e01713897b0",
+   "rom": "sinclair",
+   "dispatch": "08d1058d7b0e9bab"
+  },
+  "date": "2026-12-13",
+  "accepted": "kinetik"
+ },
+ "checked": {
+  "deps": {
+   "asm/kinetik_hooks.asm": "f7c76d30cf44b598",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/kinetik.json": "613fb799f09ad77d",
+   "docs/sites/kinetik.json": "d7b85ddc853d0767",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "8409ec541ce84086",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "225ffe5e346131c0",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/kinetik.py": "a76b403c71673021",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "de2113a68a72aea5",
+   "proof": "7edb9e01713897b0",
+   "rom": "sinclair",
+   "dispatch": "08d1058d7b0e9bab"
+  },
+  "date": "2026-12-13",
+  "accepted": "kinetik"
+ }
+}
