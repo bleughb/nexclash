@@ -1,0 +1,23 @@
+{
+ "id": "lesson.boot-check-start-tail-bytes",
+ "kind": "pitfall",
+ "claim": "A boot check that compares all RAM to the snapshot flags the start-up tail's own bytes; exclude the tail span and compare registers and every other byte, with and without NEXLOAD.",
+ "evidence": [
+  {
+   "game": "games/kinetik.md",
+   "text": "The generic boot check reported RAM differences at the 0x6500 tail; the engine's own check excludes the tail.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "boot check",
+  "tail",
+  "NEXLOAD",
+  "RAM compare",
+  "start"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

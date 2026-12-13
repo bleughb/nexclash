@@ -3789,3 +3789,38 @@ def is_antiquity_jones(snap):
         return t.accepts(snap)
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False
+
+
+# majikazo  (is_majikazo)
+# ----------------------------------------------------------------------------
+
+def majikazo_load_profile():
+    return enginekit.load_profile('majikazo')
+
+
+def is_majikazo(snap):
+    """48K, and every site of docs/sites/majikazo.json holds the unpatched game's bytes."""
+    from . import sitetable
+    try:
+        t = sitetable.load('majikazo')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# kinetik  (is_kinetik)
+# ----------------------------------------------------------------------------
+
+def is_kinetik(snap):
+    """128K snapshot, and every site of docs/sites/kinetik.json holds the unpatched game's bytes. A SkoolKit snapshot
+    says '128K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('kinetik')
+        if getattr(snap, 'machine', None) is None:
+            return bool(getattr(snap, 'is128', False)) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False

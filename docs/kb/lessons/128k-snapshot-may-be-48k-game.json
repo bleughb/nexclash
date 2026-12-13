@@ -10,6 +10,12 @@
    "shown_on": "analysis"
   },
   {
+   "game": "games/kinetik.md",
+   "text": "Kinetik: 48K game in a 128K snapshot, no paging over all 34505 frames.",
+   "quote": "a 48K game in a 128K snapshot, so the engine brings its own verify",
+   "shown_on": "simulator"
+  },
+  {
    "game": "games/antiquity_jones.md",
    "text": "Decided by measurement over the whole recording: 436 pairs of 7FFD writes (ROM 0/1 only, bank 0 at C000), AY writes 198,758 data writes, 128K ROM 1 code run: 128K by ROM paging and AY, never RAM banks.",
    "quote": "7FFD writes after the start: 436 pairs",

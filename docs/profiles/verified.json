@@ -4089,6 +4089,30 @@
     }
    ]
   },
+  "2d4973a614506a1770a4f54f561d75a2": {
+   "game": "Kinetik (Firebird, 1987, 48K game on a 128K snapshot)",
+   "doc": "kinetik.md",
+   "nex": {
+    "plain": "9b54dc4f7f773b07028e30b3d77fcd98",
+    "sprites": "34036e6a87d00d24a2bd34374d7c57eb"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "kinetik",
+     "game": "Kinetik (Firebird, 1987, 48K game on a 128K snapshot)",
+     "doc": "kinetik.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9b54dc4f7f773b07028e30b3d77fcd98",
+      "sprites": "34036e6a87d00d24a2bd34374d7c57eb"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "8e720b5cc11fe0d9445fe0af4825c8bf": {
    "game": "Knight Tyme (128K)",
    "doc": "knight_tyme.md",
@@ -4294,6 +4318,30 @@
       "sprites": "f0e32785990472fb01a8370e3a187e78"
      },
      "grade": "machine-played"
+    }
+   ]
+  },
+  "9352359fc4bdc49cc4cb4bd582627cba": {
+   "game": "Majikazo",
+   "doc": "majikazo.md",
+   "nex": {
+    "plain": "a93d8daee95fff11ca5bb209fcd9e289",
+    "sprites": "6ed402a2c3ec76a024a89938ab03c7e8"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "majikazo",
+     "game": "Majikazo",
+     "doc": "majikazo.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a93d8daee95fff11ca5bb209fcd9e289",
+      "sprites": "6ed402a2c3ec76a024a89938ab03c7e8"
+     },
+     "grade": "human-played"
     }
    ]
   },
