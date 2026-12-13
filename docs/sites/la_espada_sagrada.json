@@ -1,0 +1,14 @@
+{
+ "game": "La Espada Sagrada (Topo Soft 1990, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {"name": "plotter.call", "addr": "0xD2D2", "bytes": "cd95d4e1c13a", "mask": "ffffffffffff", "note": "CALL plotter in the entity-list loop: the only caller; SP points into the record here"},
+  {"name": "plotter.entry", "addr": "0xD495", "bytes": "d979b7c4c3d678d9", "mask": "ffffffffffffffff", "note": "first instruction of the one figure plotter (EXX / LD A,C / OR A / CALL NZ attr painter)"},
+  {"name": "plotter.attr.paint", "addr": "0xD6C3", "bytes": "7908c5d9c5d5e579", "mask": "ffffffffffffffff", "note": "writes the figure attribute into the attribute buffer 0x7310"},
+  {"name": "plotter.dirty.mark", "addr": "0xD683", "bytes": "c5d5e57acb3acb3a", "mask": "ffffffffffffffff", "note": "sets dirty-cell flags for the cells a figure covers"},
+  {"name": "copier.entry", "addr": "0xD3A2", "bytes": "11005b0e1c2181d4", "mask": "ffffffffffffffff", "note": "copies dirty cells from the back buffer 0x6190 and attributes 0x7310 to the screen; commit point candidate at its end"},
+  {"name": "isr.entry", "addr": "0xFDFD", "bytes": "c3a982fdfdfdfdfd", "mask": "ffffffffffffffff", "note": "IM 2 handler entry (vector table at 0xFE00, I = 0xFE)"},
+  {"name": "frame.wait.call", "addr": "0xCF96", "bytes": "cd52d2", "mask": "ffffff", "note": "main loop CALL of the update routine 0xD252"}
+ ]
+}
