@@ -1,6 +1,6 @@
 # thunderbirds (128K, Thunderbirds rescue platformer, back-buffer copy to screen)
 
-Techniques: `detect.buffer-layout-producer`, `patch.ink-rectangle-sprites`, `patch.pixel-ownership`
+Techniques: `patch.pixel-ownership`, `patch.pace-limiter`
 
 ## Next session
 Stage: 2 (analysis) done; design decided, hooks not written. Owner answer to the stage-1 question still open: the colour default below applies until then.
@@ -85,9 +85,8 @@ Later missions (separate loads, password RECOVERY), pause, game-over, password s
 - scratch: [local: probes p5.py, prof.py, prof2.py (free-span driver, two stack/time profilers) were dropped: hard-coded input paths and spans, their answers are in the Lessons and the verify's own counters]
 
 ## Technique use
-- detect.buffer-layout-producer: no help: chosen from the survey, not exercised before stage 2
-- patch.ink-rectangle-sprites: no help: chosen from the survey, not exercised before stage 2
-- patch.pixel-ownership: no help: chosen from the survey, not exercised before stage 2
+- patch.pixel-ownership: used: the figure pixels are known from the original's own stores (ink and buffer address), not from an owner map; the verify's independent expected-pixel set is this card's check
+- patch.pace-limiter: helped: the K window with debt accounting brought the pace penalty from +84% to under 0.1% in the model (see Lessons)
 
 ## Lesson use
 - [none: read the survey list only]

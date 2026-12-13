@@ -1,0 +1,123 @@
+{
+ "name": "thunderbirds",
+ "order": 429,
+ "game": "Thunderbirds",
+ "doc": "thunderbirds.md",
+ "engine": "thunderbirds",
+ "reference": "thunderbirds",
+ "inputs": {
+  "snapshot": {
+   "name": "thunderbirds.z80",
+   "md5": "0252b9ae70c3612075065c446722fcc5",
+   "path": "thunderbirds/thunderbirds.z80",
+   "note": "128K snapshot of Thunderbirds (Grandslam, 1989), Mission 1, the recording's start state"
+  },
+  "recordings": [
+   {
+    "name": "thunderbirds.rzx",
+    "md5": "8c2e69b078abf68f6374afe692b80f64",
+    "path": "thunderbirds/thunderbirds.rzx",
+    "role": "human recording from the snapshot: Mission 1 play, 54,814 frames; no pause, no game over, no second mission"
+   }
+  ]
+ },
+ "modules": [
+  "thunderbirds"
+ ],
+ "own_modules": [
+  "thunderbirds"
+ ],
+ "data": [
+  "docs/profiles/thunderbirds.json",
+  "asm/thunderbirds_hooks.asm",
+  "docs/sites/thunderbirds.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "thunderbirds.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: the replay with registers, all RAM, MMU, ports and the attribute-burst rule at every hook run and sampled store, the screen against the buffer after every copy, no colour cell written during a pass, and the sprite layer against the pixels the original's own stores drew (colour per figure type); the pace over timed passes against the 2% limit; unit cases (every store and copy hook at four clocks, menu hides, the window at four speeds, synthetic passes including the right edge, object colour, overlaps and 24 sprites, a full log) and 11 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "thunderbirds.nex",
+   "md5": "f934a10ef89865f0764e13a4eaba07ec"
+  },
+  "sprites": {
+   "file": "thunderbirds_sprites.nex",
+   "md5": "1564c7651e6cedebf57ee77a85e3d514"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Thunderbirds (128K)",
+  "engine_col": "thunderbirds (thunderbirds.md)",
+  "build": "thunderbirds_sprites.nex (the original plot runs unchanged; the figures' ink noted at the plotter's three stores and shown as 4-bit hardware sprites, white characters and yellow objects; the figure pass in a 28 MHz pace window)",
+  "software": "replay IDENTICAL on 1 recording; unit cases; negatives detected (see games/thunderbirds.md)",
+  "hardware": "none",
+  "next": "hardware test of the 28 MHz window pace and the colours; owner colour choice; later missions"
+ },
+ "checks": [
+  "asm2profile:thunderbirds"
+ ],
+ "techniques": [
+  {
+   "application": "thunderbirds.owners",
+   "id": "patch.pixel-ownership",
+   "revision": 5,
+   "target": "figure pixels noted from the plotter's own stores (ink and buffer address) and cut to the final buffer's bits; shown as sprites over the unchanged screen",
+   "phases": []
+  },
+  {
+   "application": "thunderbirds.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the figure pass in a 28 MHz K window; store hooks' and the publish's time repaid as debt",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/thunderbirds.md#design-stage-2"
+   ],
+   "coverage": "The whole recording (54,814 frames); passes timed in the replay's Next model",
+   "result": "Processor-bound: no HALT in play; the figure pass runs at 28 MHz in a K window and waits out the original's time; hook time is repaid as debt (measured in games/thunderbirds.md Results)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/thunderbirds.md#design-stage-2"
+   ],
+   "coverage": "The three plotter stores, copier and pass entry and exit disassembled; readers of the buffer found by a scan over the recording",
+   "result": "The screen stays the original's (the original plot runs); sprites are added over it; no figure writes a colour cell"
+  },
+  "decision": "Original plot unchanged; store hooks log ink; sprites after the window copy",
+  "next_experiment": "hardware run: sprite colours and pace within 2% of the original"
+ },
+ "results": [
+  {
+   "application": "thunderbirds.owners",
+   "check": "state.rzx-differential",
+   "scope": "one human recording of Mission 1; unit cases; 11 negatives; no hardware, no second recording",
+   "evidence": "games/thunderbirds.md \"Results\"",
+   "status": "pass",
+   "build": "1564c765"
+  }
+ ]
+}

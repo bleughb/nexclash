@@ -347,7 +347,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
     A_OPEN, A_NLOG, A_LOGP, A_OVF, A_LOG, A_NS = (_sym(patch, k) for k in ('v_open', 'v_nlog', 'v_logp', 'v_ovf', 'log', 'v_ns'))
     interiors = {a + i: a for a, k in ((STORE_L, 3), (STORE_R, 3), (STORE_N, 3)) for i in range(1, k)}
     table = {a: KIND[a] for a in MEET}
-    ATTR0, ATTR1 = 0x5800, 0x5B00
+    ATTR0, ATTR1 = hwaddr.ATTR, hwaddr.ATTR + hwaddr.ATTR_SIZE
 
     def on_frame_end(sim):
         frame[0] += 1
@@ -655,7 +655,7 @@ def boot_check(nex, source, patch):
 # whether it carried ink; for the open, exit and copy events, whether the pass is a main pass (a copy: a window open).
 NEG_STOP = 1200
 PACE_LIMIT = 2.0                # per cent: the pace meter's limit for a timed pass against the original's
-CELLS = (0x5800, 0x5B00)
+CELLS = (hwaddr.ATTR, hwaddr.ATTR + hwaddr.ATTR_SIZE)
 
 
 def _state(patch, x, speed=None):
