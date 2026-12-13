@@ -701,6 +701,12 @@ Kinds known (2026-12-12, updated 2026-12-13):
     after a wrong word, the option build reaches the Starglider menu and title. Both builds show a garbled screen
     for the first seconds (the snapshot's display before the game redraws it).
   - Only the +3 disk asks; the tapes on the database have no question.
+- **Part-two access code** (`access_code`: Army Moves). "4-PLAY 2ND" asks "ACCESS CODE ?" (the code shown at the
+  end of part one). The option turns the number input into a load of the code itself, so the compare passes.
+  - Checked in OverSpec (2026-12-13) on the 128K re-release .z80 ([a]): the plain build asks and goes back to the
+    menu after a wrong number, the option build goes straight to the part-two menu (FIRE-2).
+  - The 48K Part 1 .z80 files hold the same check; there part two then loads from tape, so it is found by its
+    bytes only.
 
 `python -m nexclash.sdsave check` tests each kind on a made-up routine of its shape. It also tests that a broken
 routine, another kind's routine and plain filler find nothing.

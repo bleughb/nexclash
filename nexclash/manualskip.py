@@ -73,6 +73,10 @@ novella_word - a word from the novella (Starglider, +3 disk): "PAGE n PARAGRAPH 
   key / CP 0D / CP 5F delete / up to 20 letters), a compare against the coded word, and a right path that writes the
   game's interrupt JP and returns (three goes, then a dead loop). The skip turns the loop's CALL key, and the
   CP 0D / JR Z after it, into a JP to that right path.
+
+access_code - the part-two access code (Army Moves, compiled code): "ACCESS CODE ?", CALL input number / store /
+  load / LD HL,(code) / SBC HL,DE / JP Z,right / JP wrong. The skip turns the CALL input into LD HL,(code), so the
+  number compared is the code itself: the part-two choice goes straight on.
 """
 import re
 
@@ -193,7 +197,11 @@ NV_CMPS = re.compile(rb'\x11..\x7E\x23\x47\x1A\xBE\x20\x21\x23\x13\x10\xF8\x1A\x
 NV_OK = 0x82
 NV_RIGHT = re.compile(rb'\x21(..)\x11..\x01\x03\x00\xED\xB0\xFB\xC9\xC3', re.S)
 
-MENU = 'Skip manual check'   # the option's name (at most 25 characters)
+# Part-two access code (Army Moves, compiled code): CALL input number / LD (n),HL / LD HL,(n) / EX DE,HL /
+# LD HL,(code) / XOR A / SBC HL,DE / JP Z,right (the next instruction but one) / JP wrong
+AC_CHECK = re.compile(rb'\xCD..\x22(..)\x2A(..)\xEB\x2A(..)\xAF\xED\x52\xCA(..)\xC3..', re.S)
+
+MENU = 'Skip manual check'  # the option's name (at most 25 characters)
 WHAT = ('no question from the printed material: the check the game asks before going on (Level 9: the troll at '
         'RESTORE; Jet Set Willy: the colour-code card; Digital Integration: the security code) always passes')
 
@@ -423,10 +431,26 @@ def novella_word(banks):
     return out
 
 
+def access_code(banks):
+    """Sites of the part-two access code: the CALL input number -> LD HL,(code), so the number compared is the code
+    itself and the JP Z goes the right way with nothing typed. [(bank, offset, original, new)]"""
+    out = []
+    for bank in sorted(banks):
+        b = banks[bank]
+        for m in AC_CHECK.finditer(b):
+            if m.group(1) != m.group(2):
+                continue                                    # not the number just stored: left alone
+            l = m.start()
+            if (int.from_bytes(m.group(4), 'little') - (l + 0x16)) & 0x3FFF:
+                continue                                    # JP Z not to the instruction after the JP: left alone
+            out.append((bank, l, bytes(b[l:l + 3]), b'\x2A' + m.group(3)))
+    return out
+
+
 KINDS = (('level9_troll', level9_troll), ('jsw_grid', jsw_grid), ('di_security', di_security),
          ('di_softlock', di_softlock), ('padlock_ppw', padlock_ppw), ('lenslok_input', lenslok_input),
          ('lenslok_di', lenslok_di), ('lenslok_fb', lenslok_fb), ('iff_code', iff_code),
-         ('novella_word', novella_word))
+         ('novella_word', novella_word), ('access_code', access_code))
 
 
 def find(snap):
@@ -496,6 +520,7 @@ def samples():
     nv = {0x3918: _h('CDF49E FE0D 282C FE5F 281A FE20 38F1 47 3AAAF9 FE14 28E9'),
           0x3981: _h('1104EE 7E 23 47 1A BE 2021 23 13 10F8 1A FE20 2806 FEA4 2802 1812'),
           0x399A: _h('21A7F9 118181 010300 EDB0 FB C9 C3')}
+    ac = {0x3E10: _h('CDABBB 22E9FE 2AE9FE EB 2AD7FE AF ED52 CA267E C3497E')}
     iff = {0x10EC: _h('DD216050 0607 C5 CDB77C A7 20FA CDB77C A7 28FA FE0D CA4451 FE08 20'),
            0x1144: _h('C1'),
            0x1162: _h('DDE1 2A6050 ED4B6250 ED5B6450 AF'),
@@ -518,7 +543,8 @@ def samples():
             'iff_code': ({5: _bank(iff)}, [(5, 0x10F3, _h('CDB77C'), _h('180700')),
                                            (5, 0x10FC, _h('A728FAFE0DCA'), _h('C1DDE1C3B951'))]),
             'novella_word': ({0: _bank(nv)}, [(0, 0x3918, _h('CDF49E'), _h('C39AF9')),
-                                              (0, 0x391B, _h('FE0D282C'), _h('C39AF900'))])}
+                                              (0, 0x391B, _h('FE0D282C'), _h('C39AF900'))]),
+            'access_code': ({5: _bank(ac)}, [(5, 0x3E10, _h('CDABBB'), _h('2AD7FE'))])}
 
 
 def selfcheck():
