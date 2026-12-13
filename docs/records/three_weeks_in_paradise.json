@@ -1,0 +1,120 @@
+{
+ "name": "three_weeks_in_paradise",
+ "order": 431,
+ "game": "Three Weeks in Paradise (48K)",
+ "doc": "three_weeks_in_paradise.md",
+ "engine": "three_weeks_in_paradise",
+ "reference": "three_weeks_in_paradise",
+ "inputs": {
+  "snapshot": {
+   "name": "three_weeks_in_paradise.z80",
+   "md5": "de1c4f383ec6a0b50dc2ffbda12eea66",
+   "path": "three_weeks_in_paradise/three_weeks_in_paradise.z80",
+   "note": "the 48K release, stopped on the game's own start (PC in RAM, DI, SP at the top of RAM), title screen"
+  },
+  "recordings": [
+   {
+    "name": "t48_play.rzx",
+    "md5": "44f0b24ce4518b9a0f8afa1a461cc91b",
+    "path": "three_weeks_in_paradise/t48_play.rzx",
+    "role": "human playthrough from the title: walks, creatures, items, the panel; 75,688 frames"
+   }
+  ]
+ },
+ "modules": [
+  "three_weeks_in_paradise"
+ ],
+ "own_modules": [
+  "three_weeks_in_paradise"
+ ],
+ "data": [
+  "docs/profiles/three_weeks_in_paradise.json",
+  "docs/profiles/three_weeks_in_paradise_figs.json",
+  "asm/three_weeks_in_paradise_hooks.asm"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "t48_play.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "auto: differential verify at every hook site (5 plotters, save-under restore, blit with the pace window, wipe, room build, clear, room 21 effect, front cells on and off, tile print): all registers, memory outside the screen and the dead stack, MMU and speed restored; sprite layer and Layer 2 front cells against an independent model; the whole recording; unit cases, the guard and effect negatives, and the negative patches on the recording"
+ },
+ "outputs": {
+  "plain": {
+   "file": "three_weeks_in_paradise.nex",
+   "md5": "2f9a03d42dca91bfb51f5e25a60b9eba"
+  },
+  "sprites": {
+   "file": "three_weeks_in_paradise_sprites.nex",
+   "md5": "c02b34683dfc3fb06e88ccd51bac793f"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Three Weeks in Paradise (48K)",
+  "engine_col": "three_weeks_in_paradise (three_weeks_in_paradise.md)",
+  "build": "three_weeks_in_paradise_sprites.nex (every figure a sprite, fixed colours by graphics, fill; front cells on Layer 2; pace window ORIGINAL; the 128K engine's method on the 48K addresses)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; the floating-bus-free pace window measured"
+ },
+ "checks": [
+  "asm2profile:three_weeks_in_paradise"
+ ],
+ "techniques": [
+  {
+   "application": "three_weeks_in_paradise.figures.pattern-cache",
+   "id": "optimise.pattern-cache",
+   "revision": 2,
+   "target": "patterns built at run time from the game's bytes, cached by kind, graphics address, a rotating hash and inks (14 small, 12 large entries)",
+   "phases": []
+  },
+  {
+   "application": "three_weeks_in_paradise.pace",
+   "id": "patch.pace-limiter",
+   "revision": 1,
+   "target": "the blit's pace window on the shared limiter, lib/hlib_pace.asm, the caller's speed restored",
+   "phases": []
+  },
+  {
+   "application": "three_weeks_in_paradise.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail in the back buffer, write-first over the whole recording",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/three_weeks_in_paradise.md"
+   ],
+   "coverage": "the one recording: 75,688 frames",
+   "result": "DI loop with no frame sync; the hooks' time is repaid in the blit's pace window (lib/hlib_pace.asm) as the 128K engine does"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/three_weeks_in_paradise.md"
+   ],
+   "coverage": "the whole recording: readers of the attribute buffers and the back buffer by code address",
+   "result": "no code tests figure cells; the five plotters log, the blit restores the save-under list first"
+  },
+  "decision": "the 128K engine's method on the 48K addresses: figures logged, restored out of the buffer, shown as sprites; front cells on Layer 2",
+  "next_experiment": "a hardware check of the build; a recording through more rooms (room 21 dark effect, game over)"
+ }
+}

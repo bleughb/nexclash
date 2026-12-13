@@ -6666,6 +6666,30 @@
     }
    ]
   },
+  "de1c4f383ec6a0b50dc2ffbda12eea66": {
+   "game": "Three Weeks in Paradise (48K)",
+   "doc": "three_weeks_in_paradise.md",
+   "nex": {
+    "plain": "2f9a03d42dca91bfb51f5e25a60b9eba",
+    "sprites": "c02b34683dfc3fb06e88ccd51bac793f"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "three_weeks_in_paradise",
+     "game": "Three Weeks in Paradise (48K)",
+     "doc": "three_weeks_in_paradise.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "2f9a03d42dca91bfb51f5e25a60b9eba",
+      "sprites": "c02b34683dfc3fb06e88ccd51bac793f"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "50c665e674e5831125889f5e89ff2eec": {
    "game": "Trantor - The Last Stormtrooper",
    "doc": "trantor.md",

@@ -1197,8 +1197,9 @@ def negative_patches(patch):
 
 
 # negatives: the recordings (name, frames; 0 = whole) that reach each case, first that detects counts
-NEG_PLAN = {}
-NEG_DEFAULT = [('t48_play', 1500)]
+# the unit tests' guard and effect cases carry those two: the recording reaches neither the room 21 effect nor a restore with plots pending
+NEG_PLAN = {'plots survive the restore': [], 'the effect not shown': []}
+NEG_DEFAULT = [('t48_play', 3000)]
 
 
 def _verify_one(patch, r, stop, say, label):
