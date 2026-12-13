@@ -13,6 +13,22 @@
    "units": null,
    "units_total": null,
    "until": null
+  },
+  {
+   "calls": 150,
+   "causes": [
+    "toolkit-gap",
+    "verifier-mistake"
+   ],
+   "date": "2026-12-13",
+   "hours": 4.0,
+   "retries": 2,
+   "rounds": null,
+   "stage": "3-5",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
   }
  ]
 }

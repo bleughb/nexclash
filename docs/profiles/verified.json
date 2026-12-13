@@ -2579,6 +2579,30 @@
     }
    ]
   },
+  "be8f38faaafcb0717d7ea21fe5b43ccc": {
+   "game": "Eugene - Lord of the Bathroom",
+   "doc": "eugene_lord_of_the_bathroom.md",
+   "nex": {
+    "plain": "e978d57d4c6a2de7cafe84987bd56177",
+    "sprites": "41d9cef25d5ee150d0fee2957fdb488a"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "eugene_lord_of_the_bathroom",
+     "game": "Eugene - Lord of the Bathroom",
+     "doc": "eugene_lord_of_the_bathroom.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e978d57d4c6a2de7cafe84987bd56177",
+      "sprites": "41d9cef25d5ee150d0fee2957fdb488a"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "a9eeb555a327e5794b0ba19bc80dccf0": {
    "game": "Everyone's a Wally (updated)",
    "doc": "everyones_a_wally_updated.md",

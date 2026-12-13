@@ -190,6 +190,7 @@ ENGINES = [
     ('el_misterio_del_nilo', 'is_el_misterio_del_nilo', None),            # El Misterio del Nilo (48K): composed figures as sprites
     ('international_karate', 'is_international_karate', None),                                                # International Karate (48K): the two fighters as sprites over the game's own scenery
     ('barbarian_the_ultimate_warrior', 'is_barbarian_the_ultimate_warrior', None),                  # Barbarian: The Ultimate Warrior (48K): every figure as sprites (two-plane scratch redirect)
+    ('eugene_lord_of_the_bathroom', 'is_eugene_lord_of_the_bathroom', None),                        # Eugene - Lord of the Bathroom (128K snapshot of a 48K Manic Miner hack): every figure as sprites
 ]
 
 

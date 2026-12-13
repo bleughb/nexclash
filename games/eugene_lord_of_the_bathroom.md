@@ -1,10 +1,10 @@
 # eugene_lord_of_the_bathroom (128K snapshot of a 48K game: a Manic Miner hack, "Eugene - Lord of the Bathroom")
 
-Techniques: `detect.buffer-layout-producer`, `detect.gameplay-screen-readers`, `detect.pacing-structure`
+Techniques: `detect.buffer-layout-producer`, `detect.gameplay-screen-readers`
 
 ## Next session
-Stage: 2 design decided (analysis only, no engine yet). Inputs: game.z80 (128K snapshot), rec.rzx (human, 53,415 frames, all 16 caverns). Start with: build `nexclash/eugene_lord_of_the_bathroom.py`, `asm/eugene_lord_of_the_bathroom_hooks.asm`, its own verify, registry row and detector (the sites table docs/sites/eugene_lord_of_the_bathroom.json is committed); the design and every trap are in "Design" below.
-Open: hook build, verify, record, colour sheets; "Not covered" list below.
+Stage: 5 built and verified in the simulator (full recording, stamped 2026-12-13). Start with: a board run (no stray sprites, pace in a busy cavern, colours on the sprites), then the unreached callers (falling Kong, the 0x873C HUD icon, title screen) if a recording reaches them.
+Open: hardware play; "Not covered" list below.
 
 ## Snapshot and start (0b)
 128K snapshot, 7FFD = 0x10 (ROM 1 = the 48K BASIC ROM, bank 0 at 0xC000, normal screen). PC 0x8753 in RAM (inside the main loop, not a loader), IM 1, DI, SP 0x9CFE, border 0.
@@ -39,25 +39,52 @@ Not hooked (stay on the ULA): lives icons (HUD), title, game over, end figures, 
 Depth: the game's own order (plot order = slot order, higher on top; portal last). Colour proposal: the game's own ink per figure type, as Manic Miner (Willy white, each guardian its record's paint, items cycling, portal its attribute, Eugene white / cycling); the owner's one-colour-per-type default is not needed because the game paints its figures; a fixed colour table is the fallback if asked.
 Sprites off: title, game over, end sequence (the three hide hooks). No menu or pause screens exist.
 
+## Verification
+Full run: `selftest.py --game eugene_lord_of_the_bathroom --verify --stamp`, 53,415 frames, all 16 caverns, 12,612 passes. Replay: every plot, pixel blit and attribute blit compared with the original (pictures IDENTICAL, 12,612 compared, 443 buffer bytes the original wraps past the right edge are the only thing a clipped sprite cannot show); lockstep of the whole patched game against the original on the recording's 134,159 inputs IDENTICAL; unit cases PASS (cavern loads from all 15 changes, plot grids for every frame, Willy 192 cases, slot limit, hide hooks, room 15 phases, extra-life fill, four CPU speeds); 11 negative controls all detected. Most slots used in one pass: 13 of 24. Pace: hooks add 0.71 % of the frames' T at the 3.5 MHz clock (about 212 T a hook call, simulated).
+
+Decisions found by measurement:
+- (a) Start-up tail: 53 bytes at 0x5B00 (the printer buffer), requested explicitly with the snapshot's printer buffer restored (the buffer is not zero in this snapshot, so the automatic choice does not apply). The hook counter is 0x5BFE, above the tail; the game reads 0x5BFF once. The set-up routine runs from the stub bank, so bank 0 being full does not matter.
+- (b) The clash is removed as in the reference design: the ULA shows the clean layers, the figures are sprites.
+- (c) Colour: each sprite carries the game's own ink (Willy white, guardians and Skylabs the record's paint, items cycling ink, the portal its attribute with FLASH as a pattern swap); not one fixed colour per type. Sprites are off only in the title, game over and ending hooks; the game has no menu or pause screen.
+- The cavern hook calls the load first (it rewrites the Willy frames at its end), then builds patterns; the set-up routine builds them for the snapshot's cavern.
+- Room 15 shows the animation set the game's own routine chooses; the original adds only the portal's cells to it (at most 4).
+
+Guessed points (no recording, unit cases only): the shown-phase rule for room 15 (derived from the code and compared with the game's own routine); sprite ink at figure edges (the sprite keeps one ink where the original paints per cell: 4,987 of 99,252 sprite shows had a different top-left cell ink).
+
 ## Not covered (the recording does not show; unit cases only)
-Falling Kong (0x91D7), the 0x873C HUD icon (variable 0x845D = 7), the title screen and its scroller, rooms beyond 15 (a room-35 Kong test at 0x8792 has no room data). The extra-life fill (0x87C6) did run in the recording.
+Falling Kong (0x91D7), the 0x873C HUD icon (variable 0x845D = 7), the title screen and its scroller, rooms beyond 15 (a room-35 Kong test at 0x8792 has no room data). A figure past the right edge: the original wraps its right part onto the next row, a sprite is clipped. The extra-life fill (0x87C6) did run in the recording.
 
 ## Lessons
-- [local: Eugene hack of the Manic Miner engine] observed: a hack that adds code to the cavern load moves the graphics the hook reads (Willy frames written at the end of the load); a hook that ran before the call builds stale patterns, so diff the hack against the solved engine's snapshot and check each differing span against what the old hooks read.
-- [local: room 15 animation] observed: the original overwrote the whole dirty attribute buffer after the figure paint, so the clean layer is not the display for that room; check every writer of the dirty buffer (scan --writers) against the clean layer, not only the readers.
-- [local: state byte 0x5BFF] observed: a free-looking printer-buffer byte can be read once by the game (a cell test at a map corner); take hook state from the bytes the scan proves untouched, not from the end of the page.
+- [kb lesson.hack-of-solved-engine-diff-sites: this game is its first evidence] worked: a hack that adds code to the cavern load moves the graphics the hook reads (Willy frames written at the end of the load); a hook that ran before the call builds stale patterns, so diff the hack against the solved engine's snapshot and hook after the load. Kept as the verify's "cavern hook builds before the load" negative. [kb lesson.hack-of-solved-engine-diff-sites: this game adds evidence]
+- [local: the room 15 attribute override exists only in this hack of the engine] worked: the original overwrote the whole dirty attribute buffer after the figure paint, so the clean layer is not the display for that room; check every writer of the dirty buffer (scan --writers) against the clean layer, not only the readers. Unit cases run the game's own animation routine for all phases and counters.
+- [local: the one read of 0x5BFF at a map corner is in this game's code] worked: a free-looking printer-buffer byte can be read once by the game (a cell test at a map corner); take hook state from the bytes the scan proves untouched, not from the end of the page. The tail sits at 0x5B00, the counter at 0x5BFE.
+- [kb lesson.128k-snapshot-may-be-48k-game: this game adds evidence] worked: the 128K snapshot of this 48K game has a non-zero printer buffer, so the automatic tail choice does not apply; the tail was requested at 0x5B00 with the snapshot's buffer restored, the set-up routine runs from the stub bank, and bank 0 being full did not matter. the buffer is not zero in this snapshot, so the automatic choice does not apply.
+- [kb lesson.negative-control-must-reach-path: this game adds evidence] failed: two negative controls (cavern hook builds before the load; patterns inverted) passed as "not detected" on the first 2000 frames because the first cavern change is near frame 4000; the replay length was raised for those two and the full run detects all eleven. Choose each negative's replay length from when its hook first runs.
+- [kb lesson.eightbit-x-wrap-clipping: this game adds evidence] failed: a figure past the right edge: the original wraps its right part onto the next row, a sprite is clipped there (443 buffer bytes in the recording); the verify's expected picture lays the wrapped part down and counts it, it is the one thing a sprite cannot show.
+- [kb lesson.verify-driver-needs-applied-patch-sites: this game adds evidence] failed: Patch.sites is empty until convert applies the patch, so a verify driven straight from Patch() ran the unpatched game and failed on the first pictures (first debugging detour, about 4 runs); the module now builds the site list at construction and apply replaces it with the real old bytes.
+- [kb lesson.speed-latch-restore-caller-speed: this game adds evidence] failed: the first hooks were copied from the Manic Miner asm with fixed NEXTREG 7 exits; the speed audit refuses those, so every hook was rewritten with the stack forms of the speed library (HLIB_SPEED_IN_SP / OUT_SP) and the verify enters each site at all four clocks. Reusing the sibling's design saved the whole analysis (about 0.5 h of notes and the 53-site table), the sibling's asm cost one rewrite.
+- [kb lesson.windows-crlf-doc-budget: this game adds evidence] failed: tools/mkrecord.py rewrote games/<game>.md in text mode and turned the whole file into CRLF (a 134-line diff on a new record); my Python edits of the engine and asm did the same. Convert back with sed 's/\r$//' and write files with newline=''.
+- [local: the six extra sites are this game's blit and set-up addresses] failed: the analyst's table lacked six sites the build needs (clean-copy capture point, the two stop addresses past each LDIR, the item row routine, the set-up call, the ending graphic operand); they were added from reading the blit code, then `nexclash.sites check` stayed at "footprint matches". A table that names only the hooked sites is not enough for the verify's run-to-stop pairs.
+- [local: the gaps found in this game's own analysis notes and hand-over] failed: the analyst's RESUME and the recording analysis were right on the engine match, the 0x5BFF trap and the room-15 override; silent on the right-edge wrap (see the eightbit-x-wrap lesson above), on the peak slot use (18 figures predicted, 13 used), and on the need for the stub-bank set-up routine to build the first cavern's patterns (the snapshot starts inside a cavern, so no cavern load runs first). The set-up routine now runs the same pattern build as the cavern hook (one macro, assembled twice).
+- [local: slot peak, ink loss and pace figures are this game's own numbers] process: the build keeps one ink per sprite where the original paints per cell (4,987 of 99,252 sprite shows differ at the top-left cell); 24 slots hold the recording's peak of 13 with room to spare; the sprite palette is shared with nothing else here. No board run yet: pace is simulated (0.71 % of the frames' T at the 3.5 MHz clock).
+- [none: no card was consulted that failed here] process: the hand-over from the analyst (RESUME, sites table, design with four named changes) saved the analysis, about 0.5 h of notes against about 4 h of building; the cost was the asm copied from the sibling needing the speed rewrite.
+
+## Design changes
+- Sites table: six sites added after the analyst's stage (clean-copy capture point, two stop addresses, item row routine, set-up call, ending graphic operand); the earlier warning sign was that the verify needs run-to-stop pairs, which a table naming only hooked sites cannot give.
+- Set-up routine: the analyst's design built patterns only at the cavern load; the snapshot starts inside a cavern, so the stub-bank set-up routine runs the same build (one macro, assembled twice). Warning sign: the first picture of the recording had no patterns.
+- Hook asm: fixed NEXTREG 7 exits from the sibling replaced by the speed library's stack forms after the speed audit refused them.
+- Verify: the expected picture gained the right-edge wrap (443 bytes), found only by the full run (31 passes failed in cavern 8); a short run cannot show it.
 
 ## Friction
 - reuse: [none: the Manic Miner engine notes, hook asm and the survey were reused; no tool reuse beyond them]
-- retries: [none: no attempts lost]
+- retries: [kb lesson.verify-driver-needs-applied-patch-sites: causes verifier-mistake and toolkit-gap: two full-run attempts lost to my own engine code (a missing info key, then the right-edge wrap not modelled) and about four short runs to a verify driven without applying the patch sites]
 - environment: [local: scratch probes named dis.py shadow the standard library when run from their folder; renamed]
 - hand-rolled: [none: disassembly with the shared simrun disassembler; probes in a scratch folder, dropped]
-- scratch: [none: scratch probes (ports, sites, readers, pass counts) dropped, results are in this file]
+- scratch: [none: scratch probes (ports, sites, readers, pass counts, the debug drivers for the pattern, picture and wrap checks) dropped; they answer questions of this engine only and the results are in this file]
 
 ## Technique use
 - detect.buffer-layout-producer: helped: named the clean layers 0x7000 / 0x5E00 and their writers
 - detect.gameplay-screen-readers: helped: the reader list proved no ULA read, and found the room-15 attribute writers
-- detect.pacing-structure: no help: confirmed no sync; nothing to design around
 
 ## Lesson use
 - lesson.recorder-128k-not-in-toolkit: used: the 128K snapshot needs the engine's own verify module
@@ -65,3 +92,4 @@ Falling Kong (0x91D7), the 0x873C HUD icon (variable 0x845D = 7), the title scre
 
 ## Stage log
 - 2026-12-13 stage 2 (analysis and design: Manic Miner engine variant proven by bytes, sites table, 4 traps, no engine yet): about 0.5 h, about 75 tool calls, usage not found (no Claude Code transcript for this folder: --usage TEXT).
+- 2026-12-13 stage 3-5 (hooks, engine module with its own verify, record, full verify stamped, lessons): about 4 h, about 150 tool calls, 2 retries (toolkit-gap, verifier-mistake).

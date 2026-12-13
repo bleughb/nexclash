@@ -3728,3 +3728,19 @@ def is_barbarian_the_ultimate_warrior(snap):
         return t.accepts(snap)
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False
+
+
+# eugene_lord_of_the_bathroom  (is_eugene_lord_of_the_bathroom)
+# ----------------------------------------------------------------------------
+
+def is_eugene_lord_of_the_bathroom(snap):
+    """128K, and every site of docs/sites/eugene_lord_of_the_bathroom.json holds the unpatched game's bytes (48K Manic
+    Miner hack on a 128K snapshot). A SkoolKit snapshot says '128K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('eugene_lord_of_the_bathroom')
+        if getattr(snap, 'machine', None) is None:
+            return bool(getattr(snap, 'is128', False)) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False

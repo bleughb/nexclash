@@ -307,6 +307,46 @@
    "kind": "value",
    "value": "0x5BFE",
    "note": "hook state byte: sprites used this pass. NOT 0x5BFF: the game reads that byte (a Willy cell test at the top left corner), and the printer buffer is untouched elsewhere"
+  },
+  {
+   "name": "local.plot.item_rows",
+   "addr": "0x92D5",
+   "bytes": "7e12231410fac950",
+   "mask": "ffffffffffffffff",
+   "note": "the item plotter: 8 rows, DE = graphic... HL = screen/buffer address; the hook jumps into it after setting the sprite"
+  },
+  {
+   "name": "local.loop.copied",
+   "addr": "0x8755",
+   "bytes": "cd0f8d3a5a84b7cc",
+   "mask": "ffffffffffffffff",
+   "note": "first instruction after the two clean-to-dirty LDIRs of the pass: the verifier snapshots the clean pixels here"
+  },
+  {
+   "name": "local.stop.pixels",
+   "addr": "0x87B1",
+   "bytes": "28153d3258840707",
+   "mask": "ffffffffffffffff",
+   "note": "where the pixel blit routine run ends for the per-site comparison (past the pixel LDIR and the extra-life test)"
+  },
+  {
+   "name": "local.stop.attrs",
+   "addr": "0x92D1",
+   "bytes": "292906087e122314",
+   "mask": "ffffffffffffffff",
+   "note": "where the attribute blit run ends for the per-site comparison (the HUD print after the attribute LDIR)"
+  },
+  {
+   "name": "local.setup_call",
+   "kind": "value",
+   "value": "0xD000",
+   "note": "where the stub bank holds the setup routine (stub bank + 0x1000, mapped at slot 6)"
+  },
+  {
+   "name": "local.ending.graphic",
+   "kind": "value",
+   "value": "0x8260",
+   "note": "the graphic address the end-sequence hook site loads into DE (the replaced LD DE,nn operand): the first end figure"
   }
  ]
 }
