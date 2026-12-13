@@ -136,7 +136,7 @@
  ],
  "verified": {
   "deps": {
-   "asm/jet_set_willy_2_hooks.asm": "c35028cce25ad36d",
+   "asm/jet_set_willy_2_hooks.asm": "7b515f946c42d695",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "docs/profiles/jet_set_willy_2.json": "87365792ca019c8c",
@@ -162,7 +162,7 @@
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/jet_set_willy_2.py": "3fac0d3f4d1e88d5",
+   "nexclash/jet_set_willy_2.py": "1951bb76cbcd9a10",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "cf24ab6bc28431b9",
@@ -205,7 +205,7 @@
  },
  "checked": {
   "deps": {
-   "asm/jet_set_willy_2_hooks.asm": "c35028cce25ad36d",
+   "asm/jet_set_willy_2_hooks.asm": "7b515f946c42d695",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "docs/profiles/jet_set_willy_2.json": "87365792ca019c8c",
@@ -231,7 +231,7 @@
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/jet_set_willy_2.py": "3fac0d3f4d1e88d5",
+   "nexclash/jet_set_willy_2.py": "1951bb76cbcd9a10",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "cf24ab6bc28431b9",
