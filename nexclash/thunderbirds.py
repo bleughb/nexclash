@@ -881,7 +881,7 @@ NEGATIVES = (
     ('objects drawn white', (b'\x0E\x10\xFD\x71\x02', 1, b'\x00')),
     ('characters drawn yellow', (b'\x0E\x00\xDD\x7E\x03\xB7', 1, b'\x10')),
     ('the caller\'s speed not restored', (b'\xED\x92\x07', 0, b'\x00\x00\x00')),
-    ('a colour cell written by a store hook', (b'\xE5\x2A\x3E\x30\x23\x22\x3E\x30\xE1\xC9', 4, b'\x32\x00\x58\x00')),
+    ('a colour cell written by a store hook', (None, 4, b'\x32\x00\x58\x00')),   # count: INC HL / LD (v_ns),HL become LD (0x5800),A / NOP
 )
 SYMBOL_NEGATIVES = (               # (name, symbol, new first bytes): the library or a routine made inert
     ('the figure window never waits', 'hlib_pace_waitk', b'\xC9'),
@@ -898,6 +898,9 @@ def negative_patches(patch):
     out = {}
     for name, (pat, off, new) in NEGATIVES:
         p = copy.deepcopy(patch)
+        if pat is None:
+            ns = p.syms['v_ns']
+            pat = bytes((0xE5, 0x2A, ns & 255, ns >> 8, 0x23, 0x22, ns & 255, ns >> 8, 0xE1, 0xC9))
         code = bytes(p.ram)
         at = code.find(pat)
         if at < 0 or code.find(pat, at + 1) >= 0:
