@@ -379,6 +379,7 @@ def figure_check(h, mem, regs, hwst, exp, c):
     want = set().union(*exp.values()) if exp else set()
     got, bad = hwst['hw'].shown()
     c['figures live (sum)'] += len(exp)
+    c['sprites live (max)'] = max(c['sprites live (max)'], sum(1 for i in range(128) if hwst['hw'].attr[i][3] & 0x80))
     c['sprite pixels (sum)'] += len(got)
     fails = []
     if bad:
@@ -451,6 +452,13 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 progress(n)
 
     c['frames'] = simrun.play_rzx(rzx_path, H(), stop=stop)
+    if hwst['page']:
+        pgb = hwst['page']
+        c['sprite tiles built'] = pgb[V_TILES] | pgb[V_TILES + 1] << 8
+        c['sprite lookups beyond 128 sprites or a 255-byte figure!'] = pgb[V_OVF]
+        c['sprites live at the end'] = sum(1 for i in range(OWN_N) if pgb[i] != 0xFF)
+        if not c['sprite lookups beyond 128 sprites or a 255-byte figure!']:
+            del c['sprite lookups beyond 128 sprites or a 255-byte figure!']
     return c, dict(ex)
 
 
