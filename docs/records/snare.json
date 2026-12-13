@@ -1,0 +1,120 @@
+{
+ "name": "snare",
+ "order": 418,
+ "game": "Snare (Holburn, 128K)",
+ "doc": "snare.md",
+ "engine": "snare",
+ "reference": "snare",
+ "inputs": {
+  "snapshot": {
+   "name": "snare.z80",
+   "md5": "96320f0872f7e700adb5b2a8f7311ac6",
+   "path": "snare/snare.z80",
+   "note": "128K snapshot at the start of play"
+  },
+  "recordings": [
+   {
+    "name": "rec.rzx",
+    "md5": "249a4d0434077b17bd4d831a7fd2e499",
+    "path": "snare/rec.rzx",
+    "role": "play: 80,219 frames, several levels"
+   }
+  ]
+ },
+ "modules": [
+  "snare"
+ ],
+ "own_modules": [
+  "snare"
+ ],
+ "data": [
+  "docs/profiles/snare.json",
+  "asm/snare_hooks.asm",
+  "docs/sites/snare.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "rec.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "auto: the replay compared in windows (every hook site, original against hook, registers, memory, sprite pixels, the screen outside the sprites), unit cases, negative controls, 128K boot checks"
+ },
+ "outputs": {
+  "plain": {
+   "file": "snare.nex",
+   "md5": "746d0da5b800491ec2d6b19f396eb2e9"
+  },
+  "sprites": {
+   "file": "snare_sprites.nex",
+   "md5": "052d779afd6fb360a5ab1badb22eabb6"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Snare (128K)",
+  "engine_col": "snare (snare.md)",
+  "build": "snare_sprites.nex (the three moving figure types as 4-bit sprites, one colour per type; scenery, items, explosions and text stay on the ULA; original pace)",
+  "software": "replay of the recording in windows, unit cases, negatives, boot checks",
+  "hardware": "not run",
+  "next": "hardware play; the swarm level with type 8 on the screen"
+ },
+ "checks": [
+  "asm2profile:snare"
+ ],
+ "techniques": [
+  {
+   "application": "snare.owner",
+   "id": "patch.pixel-ownership",
+   "revision": 5,
+   "target": "a figure moves between sprite and screen without leaving pixels behind",
+   "phases": []
+  },
+  {
+   "application": "snare.cache",
+   "id": "optimise.pattern-cache",
+   "revision": 3,
+   "target": "4-bit patterns uploaded on first use, cached by graphic address",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/snare.md#verification"
+   ],
+   "coverage": "the sampled windows of the recording: the hook's cycles per plot against the original's",
+   "result": "the hook is cheaper than the original plotter, so no pace limiter"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/snare.md#verification"
+   ],
+   "coverage": "the plotter, the level loop, the dissolve effect; R is read at two places and not compared",
+   "result": "the plotter's own scratch words are private; the dissolve reads the screen and is drawn there"
+  },
+  "decision": "sprite = record index for the types that move; the rest stays on the screen",
+  "next_experiment": "hardware play of the swarm level"
+ },
+ "results": [
+  {
+   "application": "snare.owner",
+   "check": "original against hook at every hook site of the sampled windows of the recording",
+   "scope": "windows of 400 frames every 4000 of the 80,219-frame recording, every dissolve and level start; see the notes",
+   "evidence": "games/snare.md#verification",
+   "status": "pass",
+   "build": "052d779a"
+  }
+ ]
+}

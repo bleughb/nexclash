@@ -53,6 +53,59 @@
    "bytes": "cd06ca3afbc9fe02",
    "mask": "ffffffffffffffff",
    "note": "the only CALL of the plotter (draw pass C8B5 loop): record index is C on the stack, record address under it; not patched"
+  },
+  {
+   "name": "local.dissolve.entry",
+   "addr": "0xF8DB",
+   "bank": 0,
+   "bytes": "2242f9ed5344f9d9d5e5c5",
+   "mask": "ffffffffffffffffffffff",
+   "note": "the skull dissolve effect (one caller, IX = the skull's record, DE = source position y:x, HL = destination). Patched: JP to the hook (LD (nn),HL replayed): the figure is drawn on the ordinary screen at the source by the game's own plotter and its sprite hidden, so the particles still appear"
+  },
+  {
+   "name": "local.plot.fields",
+   "addr": "0xC9F7",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "00000000000000c7ccbbccafcc9dcc",
+   "mask": "00000000000000ffffffffffffffff",
+   "note": "the plotter's field copy: row, col, y step, x step, type, frame, anim (seven bytes, rewritten by every draw), then the shift-routine pointers"
+  },
+  {
+   "name": "local.record.list",
+   "kind": "value",
+   "value": "0x94C7",
+   "note": "first 16-byte figure record (flag, row, col, ystep, xstep, type, frame, anim, timers), 0xFF ends the list"
+  },
+  {
+   "name": "scratch.area",
+   "kind": "value",
+   "value": "0x6168",
+   "note": "988 bytes the survey scan found untouched (never read or written) over the whole recording: the hook code"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x653b",
+   "note": "where the start-up tail (79 bytes) sits: the end of the untouched 988 bytes, below the lowest SP the game reaches (0x6544 is touched)"
+  },
+  {
+   "name": "local.scratch.data",
+   "kind": "value",
+   "value": "0x6768",
+   "note": "528 bytes the survey scan found untouched over the whole recording: the pattern tags, the record states and the hook variables"
+  },
+  {
+   "name": "local.plot.scratch",
+   "kind": "value",
+   "value": "0xcc8f",
+   "note": "two plotter-private words: a saved register pair at 0xCC8F and the shift-routine pointer pair at 0xCC9B, both rewritten at the start of every plot and referenced only inside the plotter"
+  },
+  {
+   "name": "local.plot.vector",
+   "kind": "value",
+   "value": "0xcc9b",
+   "note": "the shift-routine pointer pair (see local.plot.scratch)"
   }
  ]
 }

@@ -6158,6 +6158,30 @@
     }
    ]
   },
+  "96320f0872f7e700adb5b2a8f7311ac6": {
+   "game": "Snare (Holburn, 128K)",
+   "doc": "snare.md",
+   "nex": {
+    "plain": "746d0da5b800491ec2d6b19f396eb2e9",
+    "sprites": "052d779afd6fb360a5ab1badb22eabb6"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "snare",
+     "game": "Snare (Holburn, 128K)",
+     "doc": "snare.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "746d0da5b800491ec2d6b19f396eb2e9",
+      "sprites": "052d779afd6fb360a5ab1badb22eabb6"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "23ee5b2123dbc8a9a5daccbd51db4db0": {
    "game": "Solomon's Key",
    "doc": "solomons_key.md",
