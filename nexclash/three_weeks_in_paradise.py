@@ -1197,8 +1197,9 @@ def negative_patches(patch):
 
 
 # negatives: the recordings (name, frames; 0 = whole) that reach each case, first that detects counts
-# the unit tests' guard and effect cases carry those two: the recording reaches neither the room 21 effect nor a restore with plots pending
-NEG_PLAN = {'plots survive the restore': [], 'the effect not shown': []}
+# the effect: room 21 is on the recording from frame 37,208 (74 effect runs), so the whole recording is the plan.
+# The restore guard: no restore of the recording's 17,619 has a plot pending, so its unit case (unit_tests) carries it
+NEG_PLAN = {'plots survive the restore': [], 'the effect not shown': [('t48_play', 0)]}
 NEG_DEFAULT = [('t48_play', 3000)]
 
 

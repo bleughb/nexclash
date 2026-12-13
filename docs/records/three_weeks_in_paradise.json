@@ -52,7 +52,7 @@
   ],
   "auto_record": false,
   "minutes": 30,
-  "note": "auto: differential verify at every hook site (5 plotters, save-under restore, blit with the pace window, wipe, room build, clear, room 21 effect, front cells on and off, tile print): all registers, memory outside the screen and the dead stack, MMU and speed restored; sprite layer and Layer 2 front cells against an independent model; the whole recording; unit cases, the guard and effect negatives, and the negative patches on the recording"
+  "note": "auto: differential verify at every hook site (5 plotters, save-under restore, blit with the pace window, wipe, room build, clear, room 21 effect, front cells on and off, tile print): all registers, memory outside the screen and the dead stack, MMU and speed restored; sprite layer and Layer 2 front cells against an independent model; the whole recording; unit cases, the guard and effect negatives, and the negative patches on the recording (the room 21 effect from frame 37,208; the restore guard by its unit case alone: no restore in 17,619 has a plot pending)"
  },
  "outputs": {
   "plain": {
@@ -115,6 +115,6 @@
    "result": "no code tests figure cells; the five plotters log, the blit restores the save-under list first"
   },
   "decision": "the 128K engine's method on the 48K addresses: figures logged, restored out of the buffer, shown as sprites; front cells on Layer 2",
-  "next_experiment": "a hardware check of the build; a recording through more rooms (room 21 dark effect, game over)"
+  "next_experiment": "a hardware check of the build; a recording through game over and the hut door"
  }
 }
