@@ -1,0 +1,139 @@
+{
+ "name": "freddy_hardest",
+ "order": 440,
+ "game": "Freddy Hardest",
+ "doc": "freddy_hardest.md",
+ "engine": "freddy_hardest",
+ "reference": "freddy_hardest",
+ "inputs": {
+  "snapshot": {
+   "name": "freddy_hardest.z80",
+   "md5": "865bbea7dd54c334f5ae41c24a0f2096",
+   "path": "freddy_hardest/freddy_hardest.z80",
+   "note": "the 48K game as a 128K snapshot (7FFD 0x10), taken at the start of the recording"
+  },
+  "recordings": [
+   {
+    "name": "rec.rzx",
+    "md5": "852a2013acc2082b67d248b71fb3de74",
+    "path": "freddy_hardest/rec.rzx",
+    "role": "human-played: 59,163 frames from the title through the whole of part 1 to the ending ship scene (side B not covered)"
+   }
+  ]
+ },
+ "modules": [
+  "freddy_hardest"
+ ],
+ "own_modules": [
+  "freddy_hardest"
+ ],
+ "data": [
+  "docs/profiles/freddy_hardest.json",
+  "asm/freddy_hardest_hooks.asm",
+  "docs/sites/freddy_hardest.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_pcache.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "rec.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 90,
+  "note": "auto: plain and sprite builds with boot checks, replay of the recording against the original code at the plot, commit, hide and shot-paint sites (registers with R, memory, sprite pixels, sprite registers), unit tests, seven negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "freddy_hardest.nex",
+   "md5": "393df8048ec3caf9a27188fd808d9710"
+  },
+  "sprites": {
+   "file": "freddy_hardest_sprites.nex",
+   "md5": "10f3cabe1600abbfa75ea5bec4fcd99a"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Freddy Hardest",
+  "engine_col": "freddy_hardest (freddy_hardest.md)",
+  "build": "freddy_hardest_sprites.nex (every figure of the plotter as 16 x 16 4-bit sprites, one colour per figure type; scenery, HUD and text from the game's own back buffer)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; part 1 only: side B, pause and message windows not covered"
+ },
+ "checks": [
+  "asm2profile:freddy_hardest"
+ ],
+ "techniques": [
+  {
+   "application": "freddy_hardest.figures",
+   "id": "patch.scratch-redirect",
+   "revision": 2,
+   "target": "composer run on scratch images at the post-clip point, the game's own path then runs on the real buffer and the rectangle is put back",
+   "phases": []
+  },
+  {
+   "application": "freddy_hardest.patterns",
+   "id": "optimise.pattern-cache",
+   "revision": 4,
+   "target": "tiles keyed by a content hash of the composed rows through the shared cache, built only on a miss",
+   "phases": []
+  },
+  {
+   "application": "freddy_hardest.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the plot window from the exact T model, the shared limiter",
+   "phases": []
+  },
+  {
+   "application": "freddy_hardest.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R delta fitted per width and rows, measured for the shot paint",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/freddy_hardest.md"
+   ],
+   "coverage": "the one recording: 59,163 frames",
+   "result": "no frame sync: the game runs as fast as its T count allows; the plot window is the exact T model and the limiter pads the hook to it"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/freddy_hardest.md"
+   ],
+   "coverage": "the whole recording: readers of the buffer, attribute buffer and ROM by code address",
+   "result": "the figure pixels are read by the copier only; the attribute map reads never hit a figure's own paint; R read once (E866); ROM below 0x22CB only"
+  },
+  "decision": "composer on scratch images, tiles through the content cache, the game's own path on the real buffer, rectangle put back; hide at the room entry clear, shot paint undone",
+  "next_experiment": "an owner play of the build on hardware: the first showing of each image costs up to 0.3 frame (measured)"
+ },
+ "results": [
+  {
+   "application": "freddy_hardest.figures",
+   "check": "verify replay of the recording against the original code, the plotter's own pixels and the sprite registers",
+   "scope": "this recording: part 1 (title, base, ending ship scene); not side B, pause, message windows over the play area",
+   "evidence": "games/freddy_hardest.md",
+   "status": "pass",
+   "build": "10f3cabe"
+  }
+ ]
+}

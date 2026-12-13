@@ -308,6 +308,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Automania (Mikro-Gen, 1985, 48K game on a 128K snapshot) (automania): `automania.nex` dea816f7d62648a86f3cc55f982e7d8d, `automania_sprites.nex` 5e4b246c3ad0dc519c2c55de4b0f8886; verified 2026-12-13
 - Dingo (dingo): ; verified 2026-12-13
 - Snare (Holburn, 128K) (snare): `snare.nex` 746d0da5b800491ec2d6b19f396eb2e9, `snare_sprites.nex` 081baed2a7592d46cd8460a6750d014b; verified 2026-12-13
+- Freddy Hardest (freddy_hardest): `freddy_hardest.nex` 393df8048ec3caf9a27188fd808d9710, `freddy_hardest_sprites.nex` 10f3cabe1600abbfa75ea5bec4fcd99a; verified never
 <!-- end generated -->
 
 ## Evidence records + selective selftest - 2026-10-13

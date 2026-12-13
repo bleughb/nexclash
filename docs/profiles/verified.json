@@ -2958,6 +2958,30 @@
     }
    ]
   },
+  "865bbea7dd54c334f5ae41c24a0f2096": {
+   "game": "Freddy Hardest",
+   "doc": "freddy_hardest.md",
+   "nex": {
+    "plain": "393df8048ec3caf9a27188fd808d9710",
+    "sprites": "10f3cabe1600abbfa75ea5bec4fcd99a"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "freddy_hardest",
+     "game": "Freddy Hardest",
+     "doc": "freddy_hardest.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "393df8048ec3caf9a27188fd808d9710",
+      "sprites": "10f3cabe1600abbfa75ea5bec4fcd99a"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "e52f2171c0559eb1afc4dc71250a9003": {
    "game": "Galaxians clone (48K)",
    "doc": "galaxians.md",
