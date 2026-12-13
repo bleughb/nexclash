@@ -51,6 +51,100 @@
    "bytes": "fd360100fb76f322795ced53",
    "mask": "ffffffffffffffffffffffff",
    "note": "HALT pacing point (2716 halts in 10287 frames, gaps 3-6 frames)"
+  },
+  {
+   "name": "local.plot.begin",
+   "addr": "0x9ED6",
+   "bytes": "fd211d610630",
+   "mask": "ffffffffffff",
+   "note": "start of the plot loop (LD IY,first record): the hook clears the figure list and opens the draw phase"
+  },
+  {
+   "name": "local.plot.note",
+   "addr": "0x9FB3",
+   "bytes": "cd8c99ed733761f9",
+   "mask": "ffffffffffffffff",
+   "note": "inside the figure plotter after the clip set-up, at CALL frame lookup: the hook notes the figure as sprites and returns for the plotter, or runs the original from here"
+  },
+  {
+   "name": "local.frame.wait.halt",
+   "addr": "0x863B",
+   "bytes": "fb76f322795c",
+   "mask": "ffffffffffff",
+   "note": "EI / HALT / DI of the shared frame wait (called by the pass and by the other wait): the hook hides the sprites when no draw phase came since the last wait"
+  },
+  {
+   "name": "local.copier.tail",
+   "addr": "0x8710",
+   "bytes": "e1c1f1712b702b77c9",
+   "mask": "ffffffffffffffffff",
+   "note": "end of the copier: POP HL/BC/AF then restore the three patched bytes; the commit hook shows the noted sprites after the copy"
+  },
+  {
+   "name": "local.sprite.frame.table",
+   "kind": "value",
+   "value": "0xBE5C",
+   "note": "frame pointer table: pointer = table + type * 15 + frame * 2"
+  },
+  {
+   "name": "local.scroll.x",
+   "kind": "value",
+   "value": "0x6176",
+   "note": "horizontal scroll in cells"
+  },
+  {
+   "name": "local.scroll.y",
+   "kind": "value",
+   "value": "0x6151",
+   "note": "vertical scroll in cells"
+  },
+  {
+   "name": "local.back.buffer",
+   "kind": "value",
+   "value": "0x6400",
+   "note": "back buffer: 19 rows of 256 bytes, one 8-byte cell after another"
+  },
+  {
+   "name": "local.back.buffer.end",
+   "kind": "value",
+   "value": "0x7700",
+   "note": "end of the back buffer"
+  },
+  {
+   "name": "local.attr.map",
+   "kind": "value",
+   "value": "0x61A0",
+   "note": "attribute map of the back buffer, one byte per cell (32 per row), read by the flash routine only"
+  },
+  {
+   "name": "local.flash.cells",
+   "kind": "value",
+   "value": "0x9F46",
+   "note": "address of the last plotted figure the flash routine recolours (0 = none)"
+  },
+  {
+   "name": "local.plot.sp",
+   "kind": "value",
+   "value": "0x6137",
+   "note": "saved SP of the plotter"
+  },
+  {
+   "name": "local.plot.hl",
+   "kind": "value",
+   "value": "0x6139",
+   "note": "buffer address of the plotter's current row"
+  },
+  {
+   "name": "local.entity.first",
+   "kind": "value",
+   "value": "0x611D",
+   "note": "first entity record (48 records of 0x13 bytes, downward)"
+  },
+  {
+   "name": "local.tail.free",
+   "kind": "value",
+   "value": "0x9C7B",
+   "note": "start of 428 bytes the game never reads before writing (probe over all 10,287 frames: 0x9C7B-0x9E26, also 0xAE6C-0xB039); the start-up tail goes here"
   }
  ]
 }
