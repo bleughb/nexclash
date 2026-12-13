@@ -33,10 +33,10 @@
   },
   {
    "name": "local.draw.commit",
-   "addr": "0x86B4",
-   "bytes": "000000cdf3b0cd49b8",
-   "mask": "ffffffffffffffffff",
-   "note": "three NOPs between the last draw-phase call and CALL 0xB0F3 (queue reset); patched: CALL to the commit hook (sprite attributes from the figure list, in-loop flag cleared); the NOPs are the only bytes overwritten"
+   "addr": "0x86B7",
+   "bytes": "cdf3b0cd49b8",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xB0F3 (queue reset) after the last draw-phase call; patched: CALL to the commit hook (sprite attributes from the figure list, in-loop flag cleared) which tail-jumps to the queue reset. The game itself rewrites the three bytes at 0x86B4 for a one-shot redraw, so the hook sits behind them"
   },
   {
    "name": "frame.wait",
@@ -136,6 +136,52 @@
    "kind": "value",
    "value": "0x5B00",
    "note": "proposed start-up tail address: the printer buffer, write-first over all 150,709 recorded frames (the game clears 0x5B00-0x5FFF itself at 0x8ED3)"
+  },
+
+  {
+   "name": "local.tile.restore",
+   "addr": "0x9692",
+   "bytes": "3a24f6b7c8ed732c",
+   "mask": "ffffffffffffffff",
+   "note": "tile-restore list drawer, called first in the draw phase (the original CALL at local.draw.begin); the begin hook tail-jumps here"
+  },
+  {
+   "name": "local.flush.loop",
+   "addr": "0xAF24",
+   "bytes": "21dbf5e5ed73d8b0",
+   "mask": "ffffffffffffffff",
+   "note": "first instruction after the flush's count test (LD HL,queue records); the flush hook falls back here with A = count when a record cannot be a sprite"
+  },
+  {
+   "name": "local.irq.body",
+   "addr": "0x9875",
+   "bytes": "34cd5d8fe1f1fbed",
+   "mask": "ffffffffffffffff",
+   "note": "INC (HL) of the interrupt handler after its LD HL,tick; the ISR hook resumes here"
+  },
+  {
+   "name": "local.queue.count",
+   "kind": "value",
+   "value": "0xf5d8",
+   "note": "figure queue: record count byte"
+  },
+  {
+   "name": "local.queue.records",
+   "kind": "value",
+   "value": "0xf5db",
+   "note": "figure queue: first 10-byte record (y, column, image lo, hi, ink, -, y, x, attribute address)"
+  },
+  {
+   "name": "local.irq.tick",
+   "kind": "value",
+   "value": "0xf4d3",
+   "note": "frame tick counter the interrupt handler increments"
+  },
+  {
+   "name": "local.player.table",
+   "kind": "value",
+   "value": "0xce48",
+   "note": "the player's picture table: 8 rows of 8 pointers (one per x and 7), the table the player routine starts from; its shift-0 pointers get the partial (shrinking) variants"
   }
  ]
 }

@@ -3,10 +3,9 @@
 Techniques: `patch.ink-rectangle-sprites`, `patch.pixel-ownership`, `patch.preserve-r`
 
 ## Next session
-Stage: 2 analysis done (design decided, no engine yet); next the build (hooks asm, engine module, verify, record).
-Inputs: snapshot + human RZX (150,708 frames, no autosaves); sites table docs/sites/majikazo.json (footprint matches the snapshot).
-Start with: build the hooks from "Design" below; read "Measured facts" first. Branch add-majikazo.
-Open: colour table (owner, in the PR), floating-bus wait on the Next, R handling (the RNG reads R), see "Not covered".
+Stage: 3 build done (hooks, engine, verify, record); full verify in progress or stamped, see the record. Next: owner play of the build (JNext or a Next), the floating-bus wait.
+Inputs: snapshot + human RZX (150,708 frames, no autosaves); sites table docs/sites/majikazo.json.
+Open: the floating-bus frame wait on hardware (unmeasured), later rounds / game over / high-score entry (see "Not covered").
 
 ## Snapshot and start
 48K, PC 0xFDFD in RAM (IM 2 vector target, game running, not a loader), DI, I = 0xFE, SP 0xFFFE. Plain game.nex boots in simulation.
@@ -38,15 +37,24 @@ Start-up tail: default 0x5B00 (printer buffer); 0x5B00-0x5DFF is write-first ove
 Every in-pass figure becomes one 16x16 hardware sprite at pixel (x+32, y+32); plots are noted, not drawn, and the sprites are set once per pass at the end of the draw phase.
 - In-pass flag: set at 0x86A2 (draw begin), cleared at the commit. Plots made outside it (spawn marker, the 0x8D5D transition draws, unreached paths) run the original code: figure and ink stay on the ULA as today.
 - Wrapper hook 0x9494: record (image, shift = x and 7, x, y, ink), skip plot and paint (callers ignore the registers: skip probe). Partial hook at 0xAA60 and 0xAA6D: same with a row count.
-- Flush hook 0xAF1F: record every queued record, draw nothing. Commit at 0x86B4 (three NOPs, the only bytes overwritten): sprite i = list entry i in draw order (later in front), the rest hidden.
+- Flush hook 0xAF1F: record every queued record, draw nothing. Commit at 0x86B7 (the CALL of the queue reset 0xB0F3; the hook tail-jumps to it). The three NOPs at 0x86B4 are NOT used: the game itself writes CALL 0x8D5D there for a one-shot redraw: sprite i = list entry i in draw order (later in front), the rest hidden.
 - Patterns: 4-bit, built on first use from the unshifted image (masked family: data bits only), cached by image pointer; colour by sprite palette offset = ink, so one pattern serves every ink.
 - Colours (owner default one per figure type; proposal = the game's own ink, bright, over the blue floor): player white (7); objects and enemies by ink 2 red, 3 magenta, 4 green, 5 cyan, 6 yellow, 7 white. Ink 4 (the most frequent enemy) sits on green floor dots; the owner may want another.
 - Scenery, HUD, score, text, tiles and the spawn marker stay on the ULA. Sprites hidden at pause (0x872E), windows and screen set-up (0x8E27 callers): no pass runs then, so the commit never refreshes the list.
 - Rejected: attribute shadow (no gameplay reads), scratch-redirect (no back buffer), xor techniques (OR/AND blits).
 - Hook time: about 0.4 kT per note and 2.5 kT for the commit against 8-9 kT the original spends per pass on these plots; the pass gets faster and the floating-bus wait absorbs it.
 
+## Build decisions (stage 3)
+- Hook state: a RAM page (NextReg 0x51 = page 24, slot 1, no alt ROM) holds the hooks, the list (16 entries) and the image table; the game never reads ROM from 0x2000 up. The first 64 sprite patterns sit in the stub bank's upper page, the rest after the setup block (the stub bank keeps 0xDE00 for the automap code).
+- R: not preserved (documented exception to patch.preserve-r). The skipped plots change R, which the game's random numbers read; the verify replays the original game, so the recording is not affected, but a play on a Next differs from the original's random sequence.
+- Floating-bus wait (0x86FF): unmeasured on hardware; the hooks only shorten a pass, but if the wait is skewed by the sprite engine the game's pace changes. Not fixed.
+- Colours (sprite palette offset = the game's ink): player white, ink 2 bright red, 3 bright magenta, 4 ORANGE (the game's green sits on the green floor dots), 5 bright cyan, 6 bright yellow, 7 white.
+- Pause and windows: the interrupt hook (0x9870 entry) hides every sprite when sprites are shown; interrupts only fire in HALT waits (menus, windows, pause). Probed in the replay: 995 interrupts, all compared; the one-shot redraw effect (0x8D5D) runs a HALT inside a pass once.
+- Figures the hooks refuse (outside a pass, caller not the main loop, x over 240, y over 176, unknown image, more than 16) stay on the ULA with the game's own paint.
+- Partial player (0xAA60) and flush use A'F' as plotter scratch: not compared.
+
 ## Not covered by the recording / not verified
-Wrapper callers A9E7 and B618 and the other plotter variants never ran; rounds, enemies and objects beyond those the recording reaches; game over, high-score entry and pause were not looked at in detail;
+Wrapper callers A9E7 and B618 and the other plotter variants never ran (unit cases only prove the fall-back); rounds, enemies and objects beyond those the recording reaches; game over, high-score entry and pause were not looked at in detail; the opaque outline round the player is not done (the sprite is the figure's own bits);
 hardware: the floating-bus wait (IN A,(0xFF)) on the Next is unmeasured and the whole game depends on it.
 
 ## Lessons
@@ -63,7 +71,7 @@ hardware: the floating-bus wait (IN A,(0xFF)) on the Next is unmeasured and the 
 ## Technique use
 - patch.ink-rectangle-sprites: helped: the ink-over-rectangle model matched the figures; colour comes from the owner default instead of a clip window
 - patch.pixel-ownership: no help: not needed, nothing reads figure pixels
-- patch.preserve-r: no help: not exercised before the build; listed because R feeds the RNG
+- patch.preserve-r: no help: R feeds the RNG and the skipped plots change it; kept as a documented exception, not applied
 
 ## Lesson use
 - [none: survey list only]
@@ -72,3 +80,4 @@ hardware: the floating-bus wait (IN A,(0xFF)) on the Next is unmeasured and the 
 - 2026-12-08 stage 0 (intake from existing survey): about 0.1 h, about 14 tool calls.
 - 2026-12-08 stage 1 (design question drafted): about 0.1 h, about 18 tool calls.
 - 2026-12-13 stage 2 (analysis: drawing model, screen-read check (none), design, sites table (no engine yet)): about 1.3 h, about 95 tool calls, 0 user rounds, usage not found (no Claude Code transcript for this folder: --usage TEXT).
+- 2026-12-13 stage 3 (build: hooks asm, engine module with verify, units and negatives, record; commit moved behind the game's self-modified NOPs; partial-bounds bug found by the full replay): about 6 h, about 160 tool calls, 0 user rounds, 2 retries (verifier-mistake, wrong-hook-site), usage not measured.

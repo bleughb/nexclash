@@ -4177,6 +4177,30 @@
     }
    ]
   },
+  "9352359fc4bdc49cc4cb4bd582627cba": {
+   "game": "Majikazo",
+   "doc": "majikazo.md",
+   "nex": {
+    "plain": "a93d8daee95fff11ca5bb209fcd9e289",
+    "sprites": "6ed402a2c3ec76a024a89938ab03c7e8"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "majikazo",
+     "game": "Majikazo",
+     "doc": "majikazo.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a93d8daee95fff11ca5bb209fcd9e289",
+      "sprites": "6ed402a2c3ec76a024a89938ab03c7e8"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "d8face31a18a9543b093443b6f115f84": {
    "game": "Manic Miner",
    "doc": "manic_miner.md",
