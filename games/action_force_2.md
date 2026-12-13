@@ -50,7 +50,7 @@ Findings not yet lessons: none; every one is in "## Lessons".
 
 ## Memory (whole recording, 741,314 frames; probe full2)
 - No free RAM. Runs of at least 48 identical bytes that were never written and never executed over the recording are only 0x7F4C-0x7F7F (52), 0x804C-0x807F (52), 0xA4D0.. (48), 0xA5D0.. (48), 0xA700-0xA739, 0xA780.., 0xAC43-0xAC7F, 0xACCB.., 0xAD43.., 0xADCB.., 0xFE00-0xFF00 (257, vector table). All smaller than a hook. The "untouched" areas 0x9400-0xA0FF and 0x8400-0x8DFF of the 5,001-frame survey hold images and are NOT free: the earlier short survey was misleading. Larger "never written, never executed" spans (0x6220-0x7608, 0x9B00-0xB4FF, 0xB895-0xC0C1) are read-only data (tile graphics, images, level tables), the read check is not possible with my probe.
-- Executed code is 5,880 bytes; the ROM is never executed. So the plan for hook code is the alt ROM (about 1.1 KB after the register block, lesson `alt-rom-space-finite`) and the tail restore (`patch.tail-restore`) for the SP 0xFFF8 start; this needs the game never to READ the ROM, which the whole-recording survey (out_full) must show; at the time of writing it is still running.
+- Executed code is 5,880 bytes; the ROM is never executed. So the plan for hook code is the alt ROM (about 1.1 KB after the register block, lesson `alt-rom-space-finite`) and the tail restore (`patch.tail-restore`) for the SP 0xFFF8 start; this needs the game never to READ the ROM, which the whole-recording survey (out_full) must show. That survey (two CPython passes of 247 minutes) was started by the analyst and stopped unfinished after about 2.3 of 4 hours; the builder must run it (or a read-tracking probe) before choosing the alt ROM use or the tail.
 - Lowest SP over the whole recording: 0xFFC2 (stack never deeper than 62 bytes below the top); the stack top range is the dead area the 43 differing checkpoints were found in.
 
 ## Design changes
@@ -71,7 +71,7 @@ Findings not yet lessons: none; every one is in "## Lessons".
 - Reconsider when the short run's untouched list is next changed: it listed image pages as untouched (`--stop` warning not enough).
 - The 39 differing checkpoints not byte-compared are in the same chunk (stack top); a builder's verify checks the stack bytes against SP.
 - Depth against foreground tiles: choose Layer 2 priority or pixel ownership before the first hook.
-- Hook memory and the start-up tail location: wait for the whole-recording survey (out_full, about 4 hours) and the read scan of the alt ROM.
+- Hook memory and the start-up tail location: run the whole-recording survey (about 4 hours, not done here) and the read scan of the alt ROM; nothing is proven free yet.
 - The ISR rewrite at 0xFDFE (JP 0xB7F8 to JP 0xC639 after frame 112) and the engine's interrupt hook: check what a conversion's own IM 2 handling does with a self-modifying vector jump.
 
 ## Visible-colour check
