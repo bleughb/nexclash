@@ -160,6 +160,7 @@ class SdPatch:
         self.p3 = patch_p3paw(snap) if rom1 else []
         self.trdos = patch_trdos(snap)
         self.own = patch_ownp3(snap) if rom1 else []
+        self.d2t = patch_disk2tape(snap) if rom1 else []     # DISK choice -> the program's TAPE routine (to the card)
         if self.gdos or self.p3 or self.trdos or self.own:      # RST 8 to the G+DOS hooks, p3_tape, t_stub (alt ROM image 1)
             low, hi = alt_images(gdos=bool(self.gdos), p3=bool(self.p3), trdos=bool(self.trdos or self.own))
             self.altrom_low = (ALT_LO_PAGE, low)
@@ -694,6 +695,45 @@ def patch_ownp3(snap):
     return done
 
 
+# A DISK choice next to the program's own TAPE choice (2026-12-13): the program's tape path already reaches the card
+# (its wrapper jumps straight into the hooked ROM entries), but its disk path drives the +3 disk controller itself
+# (ports 2FFD / 3FFD), which a Next stops with "attempted to access the +3 FDC hardware". Matched by the bytes of the
+# TAPE menu routine with the DISK one right after it (the same registers in, the same result out); the DISK routine's
+# first CALL becomes JP to the TAPE routine, so either choice saves to / loads from the card. 3D Construction Kit's
+# 128K editor (FILE > SAVE / LOAD > TAPE | DISK): world files KITDATAn-K, n the file number typed.
+DISK_TO_TAPE = [
+    dict(game='3D Construction Kit', what='save',
+         rx=re.compile(rb'(\xCD..\x3C\x28\x0F\x3D\xFE\x3F\x28\xF5\x21..\xED\x4B..\xCD..\xCD..\xC3..)'
+                       rb'(\xCD..\x3C\x28\x15\x3D\xFE\x3F\x28\xF5\x21..\xED\x4B..\xCD..\xB7\x3E\x53\xC2..)', re.S)),
+    dict(game='3D Construction Kit', what='load',
+         rx=re.compile(rb'(\xCD..\x3C\x28\x0F\x3D\x21..\x01..\xCD..\xB7\x3E\x4C\x20.\xCD..\xC3..)'
+                       rb'(\xCD..\x3C\x28\x13\x3D\xFE\x3F\x28\xF5\x21..\x01..\xCD..\xB7\x3E\x4C\x20.)', re.S)),
+]
+
+
+def disk2tape_sites(snap):
+    """-> [(game, what, bank, offset of the DISK routine, address of the TAPE routine)] for DISK_TO_TAPE in the banks
+    the snapshot has paged in (5, 2 and the top bank)."""
+    top = snap.port7ffd & 7 if snap.is128 else 0
+    out = []
+    for g in DISK_TO_TAPE:
+        for b, base in ((5, 0x4000), (2, 0x8000), (top, 0xC000)):
+            for m in g['rx'].finditer(bytes(snap.banks[b])):
+                out.append((g['game'], g['what'], b, m.start(2), base + m.start(1)))
+    return out
+
+
+def patch_disk2tape(snap):
+    """JP to the TAPE routine over the first CALL of each DISK_TO_TAPE DISK routine -> [(game, what, address)]."""
+    done = []
+    for game, what, b, off, tape in disk2tape_sites(snap):
+        d = bytearray(snap.banks[b])
+        d[off:off + 3] = bytes([0xC3, tape & 255, tape >> 8])
+        snap.banks[b] = bytes(d)
+        done.append((game, what, {5: 0x4000, 2: 0x8000}.get(b, 0xC000) + off))
+    return done
+
+
 def _ram(snap):
     if snap.is128:
         return bytes(16384) + snap.banks[5] + snap.banks[2] + snap.banks[snap.port7ffd & 7]
@@ -775,6 +815,10 @@ def scan(z80):
     for at in p3paw_sites(ram):
         add('+3 disk', at, 'PAW +3 runtime save / load (+3DOS OPEN, WRITE, READ): to <NAME>.TAP on the card as a tape '
             'SAVE / LOAD CODE' if rom1 else 'PAW +3 runtime: not taken over (ROM 0 paged in the snapshot)', rom1, True)
+    for game, what, b, off, tape in disk2tape_sites(snap):
+        add('disk menu', {5: 0x4000, 2: 0x8000}.get(b, 0xC000) + off, '%s DISK %s: JP to its TAPE routine at %04X (to '
+            'the card)' % (game, what, tape) if rom1 else '%s DISK %s: not taken over (ROM 0 paged in the snapshot)' %
+            (game, what), rom1, True)
     taken = [a for a in sa + (ld if saves else []) if rom1]
     for lo, hi, what in ((0x04C2, 0x053F, 'SA-BYTES'), (0x0556, 0x0605, 'LD-BYTES')):
         for s_, r, n in _runs(ram, rom, lo, hi):
@@ -2917,6 +2961,80 @@ def ownp3_check(neg=True):
     return probs
 
 
+D2T_SV, D2T_LD, D2T_STUB = 0x9800, 0x9840, 0x9A00
+
+
+def disk2tape_check(neg=True):
+    """DISK_TO_TAPE on the model -> [problems]: a 48K .z80 made here with the TAPE / DISK menu routines' shapes (code
+    only, 3D Construction Kit's layout) at D2T_SV / D2T_LD, their calls pointed at stubs: the file number (A = '3'),
+    a save of 0x5E00-0x5E3F through SA-BYTES, a load of it through LD-BYTES, a DISK routine that fails (A = 1). The
+    DISK save writes the block to the card and the DISK load puts it back; a TAPE routine is not touched. Negative
+    control: without the patch the DISK save writes nothing."""
+    import tempfile
+    probs = []
+
+    def ck(cond, *what):
+        if not cond:
+            probs.append(('disk to tape',) + what)
+
+    def w(a):
+        return bytes([a & 255, a >> 8])
+    name, sv, ld, ret, disk = D2T_STUB, D2T_STUB + 0x10, D2T_STUB + 0x20, D2T_STUB + 0x30, D2T_STUB + 0x40
+    tsave = (b'\xCD' + w(name) + b'\x3C\x28\x0F\x3D\xFE\x3F\x28\xF5\x21\x00\x5E\xED\x4B\x04\x5E\xCD' + w(sv) + b'\xCD' +
+             w(ret) + b'\xC3' + w(ret))
+    dsave = (b'\xCD' + w(name) + b'\x3C\x28\x15\x3D\xFE\x3F\x28\xF5\x21\x00\x5E\xED\x4B\x04\x5E\xCD' + w(disk) +
+             b'\xB7\x3E\x53\xC2' + w(ret))
+    tload = (b'\xCD' + w(name) + b'\x3C\x28\x0F\x3D\x21\x00\x5E\x01\x00\x36\xCD' + w(ld) + b'\xB7\x3E\x4C\x20\x25\xCD' +
+             w(ret) + b'\xC3' + w(ret))
+    dload = (b'\xCD' + w(name) + b'\x3C\x28\x13\x3D\xFE\x3F\x28\xF5\x21\x00\x5E\x01\x00\x36\xCD' + w(disk) +
+             b'\xB7\x3E\x4C\x20\x06')
+    code = {D2T_SV: tsave + dsave, D2T_LD: tload + dload, name: b'\x3E\x33\xC9',
+            sv: b'\xDD\x21\x00\x5E\x11\x40\x00\x3E\xFF\xCD\xC2\x04\xC9',
+            ld: b'\xDD\x21\x00\x5E\x11\x40\x00\x3E\xFF\x37\xCD\x56\x05\x3E\x00\xC9', ret: b'\xC9', disk: b'\x3E\x01\xC9'}
+    with tempfile.TemporaryDirectory() as tmp:
+        z80 = os.path.join(tmp, 'd2t.z80')
+        _test_snapshot(z80)
+        raw = bytearray(open(z80, 'rb').read())
+        for at, b in code.items():
+            raw[30 + at - 0x4000:30 + at - 0x4000 + len(b)] = b
+        open(z80, 'wb').write(bytes(raw))
+        snap = zt.Z80Snapshot(z80)
+        ds, dl = D2T_SV + len(tsave), D2T_LD + len(tload)
+        ck(sorted((x[1], x[4]) for x in disk2tape_sites(snap)) == [('load', D2T_LD), ('save', D2T_SV)], 'sites')
+        ck(sorted(a for _, _, a in patch_disk2tape(snap)) == [ds, dl], 'patched')
+        ck(_ram(snap)[ds:ds + 3] == b'\xC3' + w(D2T_SV) and _ram(snap)[dl:dl + 3] == b'\xC3' + w(D2T_LD), 'JP bytes')
+        ck(_ram(snap)[D2T_SV:D2T_SV + len(tsave)] == tsave, 'TAPE routine untouched')
+        nex = os.path.join(tmp, 'd2t.nex')
+        build(z80, nex, 'KIT.TAP', printer_cfg=False)
+        data = bytes((k * 5 + 1) & 255 for k in range(0x40))
+        for im in (1, 2):
+            m = Machine(nex, im=im)
+            for k, v in enumerate(data):
+                m.poke(0x5E00 + k, v)
+            how, R, bad = m.call(ds, {})
+            ck(how == 'ret' and not bad, 'DISK save', im, how, bad[:2])
+            ck(m.files.get('KIT.TAP') == tap_block(0xFF, data), 'KIT.TAP', im)
+            for k in range(0x40):
+                m.poke(0x5E00 + k, 0)
+            how, R, bad = m.call(dl, {})
+            ck(how == 'ret' and not bad, 'DISK load', im, how, bad[:2])
+            ck(bytes(m.peek(0x5E00 + k) for k in range(0x40)) == data, 'loaded back', im)
+        if neg:
+            gl = globals()
+            real = gl['patch_disk2tape']
+            try:
+                gl['patch_disk2tape'] = lambda snap: []
+                nex2 = os.path.join(tmp, 'd2tneg.nex')
+                build(z80, nex2, 'KIT.TAP', printer_cfg=False)
+            finally:
+                gl['patch_disk2tape'] = real
+            m = Machine(nex2)
+            m.call(ds, {})
+            if 'KIT.TAP' in m.files:
+                probs.append(('negative control passed', 'DISK menu without the patch'))
+    return probs
+
+
 def selfcheck(neg=True, quiet=False):
     """The module on the Next model: saves (header + data, across 0x5B00, 0x6000, 0xE000 and up to 0xFFFF), the file
     against a tape image made here, loads back newest first, the next older header, the data after a header, a
@@ -2940,6 +3058,7 @@ def selfcheck(neg=True, quiet=False):
         probs.extend(p3paw_check(neg))              # the PAW +3 runtime (+3DOS save / load)
         probs.extend(trdos_check(neg))              # TR-DOS function calls
         probs.extend(ownp3_check(neg))              # games' own +3DOS code (OWN_P3)
+        probs.extend(disk2tape_check(neg))          # a DISK menu choice made the program's TAPE one (DISK_TO_TAPE)
         from . import manualskip                    # --skip-manual-check: each kind on its own synthetic routine
         probs.extend(manualskip.selfcheck())
         from . import nextboot as nb                 # the build boots to the game as a plain conversion does
