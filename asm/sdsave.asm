@@ -319,7 +319,8 @@ g_stub: ex (sp),hl              ; HL = the code's address, the program's HL on t
         ld a,h
         jp po,.off
         or 0x80
-.off:   ld h,a
+.off:
+g_code: ld h,a
         ld bc,0x243B
         ld a,0x57
         out (c),a
@@ -343,6 +344,23 @@ g_back:                         ; from the module: L = slot 7 page, H bit 7 = in
 .di:    pop af
         ex (sp),hl
         ret
+; TR-DOS (Beta 128): each CALL / JP 3D13 of a program that saves through it (nexclash/sdsave.py trdos_sites) is made
+; CALL / JP t_stub. The function in C goes to the module as code 0x60 + C, with the same frame as a G+DOS hook.
+t_stub: ex (sp),hl              ; HL = the return, the program's HL on the stack
+        push af
+        push hl
+        push bc
+        ld a,c
+        add a,0x60
+        ld h,a                  ; as g_stub from here (H = code; interrupts)
+        ld a,i
+        jp pe,.on
+        ld a,i
+.on:    di
+        ld a,h
+        jp po,g_code
+        or 0x80
+        jp g_code
 romgd_end:
         ASSERT romgd_end <= 0x39FF
         SAVEBIN "sdsave_romgd.bin", g_stub, romgd_end - g_stub
@@ -961,6 +979,30 @@ g_tab:  db 0x21
         dw g_heraz
         db 0x47
         dw g_patch
+        db 0x60                 ; TR-DOS (0x60 + C): 00 restart, 01 select drive, 07 catalogue, 18 disk type: done
+        dw g_ok
+        db 0x61
+        dw g_ok
+        db 0x67
+        dw g_ok
+        db 0x78
+        dw g_ok
+        db 0x65
+        dw t_rd                 ; 05 read sectors
+        db 0x66
+        dw t_wr                 ; 06 write sectors
+        db 0x68
+        dw t_desc               ; 08 read descriptor
+        db 0x6A
+        dw t_find               ; 0A find
+        db 0x6B
+        dw t_save               ; 0B save CODE
+        db 0x72
+        dw t_del                ; 12 delete
+        db 0x73
+        dw t_13                 ; 13 16 bytes HL -> 0x5CDD
+        db 0x74
+        dw t_14                 ; 14 16 bytes 0x5CDD -> HL
         db 0
 
 g_peek2:                        ; HL = a game address -> 2 bytes at DE, HL past them
@@ -1073,6 +1115,9 @@ g_save:                         ; HL = start, DE = length, A = flag -> B = 1 sav
         ret
 
 g_hgfle:                        ; HGFLE: <NAME>.TAP, a header block and a data block
+        call g_name
+        jp z,g_fail
+g_open:                         ; V_NAME = FNAME: the file opened for LBYT / HLDBK (V_GOK = 1), else g_fail
         xor a
         ld (V_GOK),a
         ld h,a
@@ -1080,8 +1125,6 @@ g_hgfle:                        ; HGFLE: <NAME>.TAP, a header block and a data b
         ld (G_POS),hl
         ld (V_SEEK),hl
         ld (V_SEEK + 2),hl
-        call g_name
-        jp z,g_fail
         ld bc,24
         call g_read
         jp c,g_fail
@@ -1215,11 +1258,233 @@ g_hldbk:                        ; HLDBK: DE = start, BC = length, from the data
 g_heraz:                        ; HERAZ: <NAME>.TAP deleted (none there: done, as on a +D)
         call g_name
         jp z,g_ok
-        ld ix,FNAME
+.u:     ld ix,FNAME
         ld a,'*'
         ld e,0xAD               ; F_UNLINK
         call esx
         jp g_ok
+
+;  TR-DOS functions (C) on <NAME>.TAP, the name at 0x5CDD (8 characters). A file is one CODE header and its data, as
+; a ROM SAVE makes it. Find gives entry 0 (or C = 0xFF); its descriptor says start, length, sectors, first sector 0
+; on track T_TRK, so sectors are 256-byte pieces of the data. A save is whole sectors (the length rounded up to 256,
+; as TR-DOS writes them from memory). A sector write must cover the whole file from its start (the program rewriting
+; a file in place): the file is saved again.
+T_TRK   EQU 1
+t_name:                         ; 0x5CDD's 8 characters -> V_NAME = NAME.TAP, FNAME too; Z: no usable name
+        ld hl,0x5CDD
+        ld de,G_UF + 1
+        ld b,8
+.c:     push de
+        call peek
+        pop de
+        ld (de),a
+        inc de
+        inc hl
+        djnz .c
+        ld a,' '
+        ld (de),a
+        inc de
+        ld (de),a
+        ld hl,(V_IX)
+        push hl
+        ld hl,G_UF
+        ld (V_IX),hl
+        ld a,1
+        ld (V_SRC),a
+        call get_name
+        push af
+        xor a
+        ld (V_SRC),a
+        pop af
+        pop hl
+        ld (V_IX),hl
+        ret z
+        ld hl,V_NAME
+        ld de,FNAME
+        ld bc,13
+        ldir
+        or 1
+        ret
+
+t_13:   ld hl,(V_GHL)
+        ld de,0x5CDD
+        jr t_cp
+t_14:   ld hl,0x5CDD
+        ld de,(V_GHL)
+t_cp:   ld b,16
+.l:     push de
+        call peek
+        pop de
+        ex de,hl
+        push de
+        call poke
+        pop de
+        ex de,hl
+        inc hl
+        inc de
+        djnz .l
+        jp g_ok
+
+t_find: call t_name             ; 0A: C = 0 found, 0xFF not
+        ld a,0xFF
+        jr z,.c
+        call g_open
+        ld a,(V_GOK)
+        dec a                   ; 1 -> 0, 0 -> 0xFF
+.c:     ld (V_GBC),a
+        jp g_ok
+
+t_desc: ld a,(V_GOK)            ; 08: the found file's descriptor at 0x5CE5
+        or a
+        jp z,g_fail
+        ld hl,0x5CE5
+        ld a,'C'
+        call poke
+        inc hl
+        ld de,(G_9 + 3)         ; start
+        call t_pw
+        ld de,(G_9 + 1)         ; length
+        call t_pw
+        ld a,e
+        or a
+        ld a,d
+        jr z,.s
+        inc a
+.s:     call poke               ; sectors
+        inc hl
+        xor a
+        call poke               ; first sector
+        inc hl
+        ld a,T_TRK
+        call poke               ; its track
+        jp g_ok
+t_pw:   push de                 ; DE -> the game's HL, HL past it (poke does not keep DE)
+        ld a,e
+        call poke
+        inc hl
+        pop de
+        ld a,d
+        push de
+        call poke
+        inc hl
+        pop de
+        ret
+
+t_off:                          ; DE = track / sector -> A = the sector's number in the file; carry: not this file
+        ld a,(V_GOK)
+        sub 1
+        ret c
+        ld a,(V_DE + 1)
+        sub T_TRK
+        ret c
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld b,a
+        ld a,(V_DE)
+        add a,b
+        ret
+
+t_rd:   call t_off              ; 05: B sectors from D / E -> HL (the part of them the file has)
+        jp c,g_fail
+        ld d,a
+        ld e,0
+        ld hl,(G_9 + 1)
+        or a
+        sbc hl,de
+        jp c,g_ok               ; past the end: nothing
+        jp z,g_ok
+        ld a,(V_GBC + 1)
+        ld b,a
+        ld c,0
+        push hl
+        sbc hl,bc
+        pop hl
+        jr c,.n
+        ld h,b
+        ld l,c
+.n:     ex de,hl
+        ld bc,9
+        add hl,bc
+        ld (G_POS),hl
+        ld hl,(V_DE)
+        push hl
+        ld hl,(V_GBC)
+        push hl
+        ld (V_GBC),de
+        ld hl,(V_GHL)
+        ld (V_DE),hl
+        call g_hldbk
+        pop hl
+        ld (V_GBC),hl
+        pop hl
+        ld (V_DE),hl
+        ret
+
+t_wr:   call t_off              ; 06: only a write of the whole file from its first sector: saved again
+        jp c,g_fail
+        or a
+        jp nz,g_fail
+        ld hl,(G_9 + 1)
+        dec hl
+        ld a,(V_GBC + 1)
+        cp h
+        jp c,g_fail
+        jp z,g_fail
+        ld hl,(V_DE)
+        push hl
+        ld hl,(G_9 + 1)
+        ld (V_DE),hl
+        call t_save
+        pop hl
+        ld (V_DE),hl
+        ret
+
+t_save: call t_name             ; 0B: HL = start, DE = length, in whole sectors as TR-DOS writes them
+        jp z,g_fail
+        ld hl,(V_DE)
+        ld a,l
+        or a
+        jr z,.r
+        inc h
+        jr z,.r                 ; over 0xFF00: as asked
+        ld l,0
+        ld (V_DE),hl
+.r:
+        ld hl,G_UF + 1
+        ld de,G_HB + 1
+        ld bc,10
+        ldir
+        ld a,3
+        ld (G_HB),a
+        ld hl,(V_DE)
+        ld (G_HB + 11),hl
+        ld hl,(V_GHL)
+        ld (G_HB + 13),hl
+        ld hl,0x8000
+        ld (G_HB + 15),hl
+        ld hl,G_HB
+        ld de,17
+        ld a,1
+        ld (V_SRC),a
+        xor a
+        call g_save
+        xor a
+        ld (V_SRC),a
+        ld a,b
+        or a
+        jp z,g_fail
+        ld hl,(V_GHL)
+        ld de,(V_DE)
+        ld a,0xFF
+        call g_save
+        ld a,b
+        jp g_res
+
+t_del:  call t_name             ; 12: <NAME>.TAP deleted (none there: done)
+        jp z,g_ok
+        jp g_heraz.u
 
 nr_get:                         ; A = NextReg -> A = its value (BC kept)
         push bc

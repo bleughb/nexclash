@@ -769,7 +769,7 @@ Programs written for a disk system save to the card too. The plan and the survey
   picker and every emulator read it, a file saved by the disk path loads through the tape path and the other way
   round, and nothing new has to be documented for the player. The disk header's fields go into the tape header (type,
   name, length, start; for BASIC the autostart line as parameter 1 and the BASIC length as parameter 2).
-- **Sector access** (G+DOS WSAD / RSAD / HRSAD / HWSAD, TR-DOS sectors, +3 DD_*) is left out: no program saves that
+- **Sector access** (G+DOS WSAD / RSAD / HRSAD / HWSAD, raw TR-DOS sectors, +3 DD_*) is left out: no program saves that
   way; only disk loaders use it.
 - Disk-image-only titles (no `.z80`) are out of scope for this path.
 
@@ -846,8 +846,25 @@ Programs written for a disk system save to the card too. The plan and the survey
 
 ### TR-DOS
 
-Not done. The survey's TR-DOS calls are disk loaders (function 05), and 61 of the 62 BASIC saves are one copier menu
-(not a target); 5 titles save by code.
+A program that calls the TR-DOS entry (`CALL` / `JP 3D13h` with `LD C,n` just before) and saves with it (function 06
+or 0B somewhere) has those calls pointed at `t_stub` in the alt ROM, which joins the +D dispatcher with code 60h + C.
+The file name comes from the descriptor at 5CDDh. Handled functions:
+
+- 13h / 14h: copy the 16-byte descriptor in / out. 0Ah: find the file on the card (C = 0 found, FFh not).
+- 08h: read the descriptor (type 'C', start, length, sectors; first sector 0, track 1).
+- 05h: read sectors of a found file. 06h: write sectors: only from the file's first sector and the whole file, so it
+  is saved again whole.
+- 0Bh: save CODE. 12h: delete. 00h, 01h, 07h, 18h answer OK.
+
+The card file is the same plain `.TAP` (header and data) as the +D path. The length is rounded up to whole 256-byte
+sectors, as TR-DOS writes them: a program that reads a sector back checks every byte of it.
+
+Covered: of the 5 code-saving titles, Sex Tetris v1.2 saves its high-score file "sex hisc" (found, written over, read
+back with a checksum). It was saved in OverSpec under NextZXOS (SEX_HISC.TAP, 281 bytes) and loaded back (an edited
+name shows in the table). The game reads the file only when it starts, so the load test used a work build that starts at
+the game's own start. Batman Demo Music, the Doom demo and Time Cop (demo) are patched but only read their own disk
+data, which is not there: nothing to save. Best Demo Music Part 4 has no call that this finds. `trdos_check` in
+`python -m nexclash.sdsave check` covers it, with a negative control.
 
 ## Stages still to come
 
@@ -858,7 +875,7 @@ later stages are planned in this order:
    waits for its hardware run.
 3. Interface 1 microdrive: the real IF1 ROM, with its hardware routines redirected to `.mdr` images.
 4. Disk systems (DISK_PLAN.md order): +D / DISCiPLE file hooks are built (above); the PAW +3 runtime is built
-   (above); then TR-DOS. Opus has no machine-code users; its
+   (above); TR-DOS function calls are built (above). Opus has no machine-code users; its
    BASIC syntax is Interface 1's (deferred).
 
 Verified builds stay byte-identical (docs/REFACTOR.md). They gain SD saving only when they are reworked and
