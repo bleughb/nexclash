@@ -44,6 +44,12 @@ Figures are hardware sprites (16x16, own palette index per type), so they no lon
 - Static type-7 bricks (cell aligned, own attribute, never redrawn) stay on the ULA when the 128-slot budget is exceeded; the builder measures this first.
 - No DDMA needed. Pattern upload by OTIR on cache miss (about 70 distinct patterns).
 
+## Type classification and sprite budget (measured over the whole recording, 80,220 frames, build step 1)
+- Per record instance (one level run): moved = x/y changed between draws, animated = graphic changed. Types that move: 0 (129 of 136 records), 2 (99 of 517), 4 (42 of 42). Types that animate in place and never move: 3 explosion (887 of 1374), 8 (255 of 256), 12 gems (188 of 242). Static once drawn (never moved, never changed graphic): 1, 6, 7 bricks, 9, 10, 11. Every record that dies turns into type 3 at the same position (0, 1, 2, 6, 7, 8, 10, 11, 12 to 3); no other type change was seen. Types are guessed from shapes.
+- Peak live sprite-drawn records (a record is live from its first non-blank draw until its blank draw or loop exit): moving types {0,2,4} 88 (type 2 77, type 0 10, type 4 1); plus 3 and 12: 88; plus type 8 (all six types): 133 at frame 41401, of which type 8 is 130 (one level, frames 41300-41900, 24 of these records have index 128 to 151). Hardware: 128 sprites, 105 unscaled 16x16 per scan line (docs/LEARNINGS.md, N-Go 3.03.00); per scan line peak 17 in every set.
+- So moving-or-animating types together exceed 128 by 5 in one level; the type 8 swarm (stationary, animated, killable) is the cause. Open decision for the owner: (A) type 8 on the ULA as animated scenery, (B) type 8 sprites for records with index below 128 and the original ULA plot for index 128 to 151 (up to 24 figures with clash in that level), (C) other.
+- No window is drawn over the play area inside the level loop: the text blitter is called only for the HUD rows 0 and 23 there; menus, passwords and fades are outside 0xB6D4..0xB88C where sprites are off.
+
 ## Not covered
 - Anything beyond the recording (other levels, record types never drawn: 5 and 13 point into the ROM), the password-entry menu (text only), the death animation if not reached, 48K-ROM behaviour outside the recording.
 
