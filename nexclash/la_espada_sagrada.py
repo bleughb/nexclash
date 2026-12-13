@@ -937,6 +937,21 @@ def unit_tests(patch, states, neg=True, per=0):
                 if len(ns.shown()) != ns.page[V_PREV - PAGE_BASE]:
                     fl.append('V_PREV %d, %d sprites shown' % (ns.page[V_PREV - PAGE_BASE], len(ns.shown())))
                 note('commit n=%d after %d' % (n, prev), fl)
+        # every slot used by this or the last commit: a miss must find no slot, and no upload may land in a shown pattern
+        keys2 = [k for k in keys if len(P.tiles_of[k]) > 1][:3]
+        ents = [(k, 0, 20 + 8 * i, 60, 3) for i, k in enumerate(keys2)]
+        pgm, _plots = _entries(patch, ents)
+
+        def pg3(pg, pgm=pgm):
+            pgm(pg)
+            pg[V_PREV - PAGE_BASE] = 10
+            for i in range(64):
+                pg[STAMP - PAGE_BASE + i] = (pg[V_SER - PAGE_BASE] + (1 if i >= 10 else 0)) & 255
+        st = (base[0], base[1], base[2], base[3].copy())
+        for i in range(10):
+            st[3].attr[i] = [9, 9, 0x10, 0xC0 | i, 0x80]
+        fl, ns, info, R = _case(patch, rom, psite, memo, model, st, COMMIT, None, pg3)
+        note('commit with every pattern slot in use: nothing uploaded into a shown slot', fl)
         # the pattern cache: 80 commits of random figures on one carried state (evictions, hits, the two protected commits)
         ns = ns0.copy()
         st = (base[0], base[1], base[2], ns)
