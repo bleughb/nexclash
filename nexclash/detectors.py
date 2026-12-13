@@ -3824,3 +3824,19 @@ def is_kinetik(snap):
         return t.accepts(snap)
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False
+
+
+# three_weeks_in_paradise  (is_three_weeks_in_paradise)
+# ----------------------------------------------------------------------------
+
+def is_three_weeks_in_paradise(snap):
+    """48K, and every site of docs/sites/three_weeks_in_paradise.json holds the unpatched game's bytes (the 128K release
+    is engine three_weeks)."""
+    from . import sitetable
+    try:
+        t = sitetable.load('three_weeks_in_paradise')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
