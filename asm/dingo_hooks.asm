@@ -171,6 +171,8 @@ e_walk: HK_IN
         ld b,0xFF                               ; this plotter shifts by every pixel
         call dingo_set
         call commit_now
+        ld a,1                                  ; shown at once; a plot of the update's own commit (level start) must not hide him
+        ld (SHADOW + DINGO_I * ESIZE),a
         ld a,R_WALK
         call hlib_r_set
         pop hl
@@ -226,7 +228,15 @@ dingo_set:
 
 ; ---- Ted: JP from the plotter entry; LD BC,(x y) is replayed -------------------------------------------------------------
 e_ted:  HK_IN
-        ld d,1
+        ld a,(V_TX)                             ; Ted leaving: new place is the dummy (160,0): hide him, branch-free so R stays fixed
+        xor 160                                 ; not-address: the dummy x of a figure off the board
+        ld b,a
+        ld a,(V_TY)
+        or b
+        add a,255
+        ld a,0
+        rla
+        ld d,a
         ld hl,SHADOW + TED_I * ESIZE
         ld (hl),d
         inc l
@@ -405,7 +415,7 @@ R_DINGO   EQU 122                                 ; not-address
 R_WALK    EQU 122                                 ; not-address
 R_TED     EQU 122                                 ; not-address
 R_COMMIT  EQU 122                                 ; not-address
-R_EXIT    EQU 122                                 ; not-address
+R_EXIT    EQU 123                                 ; not-address
 
 ; ---- start-up, called once by the stub --------------------------------------------------------------------------------
         ORG 0xD000                              ; not-address: the loader stub's own setup origin, outside game memory

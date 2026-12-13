@@ -564,6 +564,7 @@ def verify(patch, rzx_path, stop=None, every=1, progress=None, collect=0):
                     states.append((list(h.R), bytes(h.get(a) for a in range(65536)), h.ns.copy()))
                 fl, t = event(patch, pc, h.get, h.R, h.ns, psite)
                 c['hook T (28 MHz, patched minus original)'] += t
+                c['hook T %s' % kind] += t
                 for k in fl:
                     h.fail('%s: %s' % (kind, k))
                 if want is not None and kind != 'walk-in':
@@ -736,8 +737,22 @@ def unit_tests(patch, states, neg=True, per=1):
         want = expected_entry(m.__getitem__, 'monster', rec)
         bad = fl + ([] if want[1][0] == 0 and ns.scratch[0] == 0 else ['a covered monster is plotted as shown'])
         c['covered monster' + (' FAIL!' if bad else ' ok')] += 1
+    # a monster plot for a record outside the table must not write the shadow table
+    for n, (R, mem, ns0) in enumerate(plots[:per]):
+        ns = _prep_state(ns0, shown=True)
+        for k in range(NSPR * ESIZE):
+            ns.scratch[k] = 0xA5
+        R2 = list(R)
+        out = TABLE + RECSZ * NREC + 5
+        R2[8], R2[9], R2[24] = out >> 8, out & 255, PLOT_M
+        fl, _t = event(patch, PLOT_M, mem.__getitem__, R2, ns, psite)
+        bad = fl + ([] if all(ns.scratch[k] == 0xA5 for k in range(NSPR * ESIZE)) else ['shadow table written for an outside record'])
+        c['outside record' + (' FAIL!' if bad else ' ok')] += 1
     for pc in (COMMIT, LEAVE):
-        for n, (R, mem, ns0) in enumerate([s for s in states if s[0][24] == pc][:12]):
+        have = [s for s in states if s[0][24] == pc][:12]
+        if not have:                                  # the recording may not reach it: any plot state with the pc set
+            have = [([*R[:24], pc, *R[25:]], mem, ns0) for R, mem, ns0 in plots[:3]]
+        for n, (R, mem, ns0) in enumerate(have):
             for speed in range(4):
                 ns = _prep_state(ns0, shown=True)
                 ns.nr[7] = speed
@@ -863,7 +878,9 @@ def auto(a, z80, name, out, say):
                 c['hook T (28 MHz, patched minus original)'] / max(1, c['plots'] + c['commit'] + c['exit']),
                 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         for k, v in sorted(c.items()):
-            if not k.endswith('!') and k not in ('frames', 'segments') and not k.startswith('hook T'):
+            if k.startswith('hook T ') and not k.startswith('hook T ('):
+                say('            %s: %.0f T a hook' % (k, v / max(1, c[k[7:]])))
+            elif not k.endswith('!') and k not in ('frames', 'segments') and not k.startswith('hook T'):
                 say('            %s: %s' % (k, v))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:240]))
