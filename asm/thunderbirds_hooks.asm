@@ -18,11 +18,11 @@
 CODE_PAGE EQU 24                ; not-address: a Next page number
 PASS_K  EQU 104                 ; the pass's original time for each unit of its 28 MHz time, x 16 (6.5: the core's real factor)
 PASS_C0 EQU 18                  ; not-address: debt for each store hook run (sixteenths of a line, x K): its time left out of the scaling
-PASS_C1 EQU 14                  ; not-address: debt more for each store that is noted
-PASS_CF EQU 825                  ; not-address: debt for the window's fixed hook time
+PASS_C1 EQU 12                  ; not-address: debt more for each store that is noted
+PASS_CF EQU 858                  ; not-address: debt for the window's fixed hook time
 PASS_CN EQU 0                   ; not-address: the publish nest's own unmeasured part, sixteenths of a line
 OBJ_ID  EQU 43                  ; not-address: figure numbers from here on (body type) are objects, not characters
-LOG_N   EQU 255                 ; not-address: entries the log holds
+LOG_N   EQU 320                 ; not-address: entries the log holds
 PLANE_LEN EQU 128               ; not-address: 32 rows of 4 bytes
 HLIB_V_PACE EQU v_pace
 HLIB_PACE_NL EQU 311            ; not-address: lines a frame, 128K timing
@@ -54,7 +54,6 @@ pass_open:
         ld hl,log
         ld (v_logp),hl
         xor a
-        ld (v_nlog),a
         ld h,a
         ld l,a
         ld (v_ns),hl
@@ -98,9 +97,13 @@ pass_close:
         ld a,PASS_C0
         call mul16x8
         push hl
-        ld a,(v_nlog)
-        ld l,a
-        ld h,0
+        ld hl,(v_logp)          ; the entries: (the pointer - log) / 4
+        ld de,-log
+        add hl,de
+        srl h
+        rr l
+        srl h
+        rr l
         ld a,PASS_C1
         call mul16x8
         pop de
@@ -171,11 +174,9 @@ note:   push bc
         ld c,a
         ex de,hl                ; DE = the buffer byte
         ld hl,(v_logp)
-        ld a,(v_nlog)
-        cp LOG_N
+        ld a,h                  ; the log is full when its pointer reaches LOG_END
+        cp HIGH LOG_END
         jr nc,.ovf
-        inc a
-        ld (v_nlog),a
         ld (hl),e
         inc hl
         ld (hl),d
@@ -547,7 +548,6 @@ lut:                            ; four pixels (a nibble, bit 3 the left) as two 
 s_tab:  ds 48                   ; 6 x 8: first column, top row, palette offset, tile rows, plane (2 bytes), 2 spare
 v_open: db 0                    ; a pass of the main loop is open: the stores are noted
 v_speed: db 0
-v_nlog: db 0
 v_ovf:  db 0                    ; notes lost to a full log (the verifier fails on it)
 v_logp: dw 0
 v_base: db 0                    ; the first sprite of the set shown
@@ -563,10 +563,12 @@ v_pace: ds 26
 a_tab:  ds 5 * 24              ; the set's attributes
         ORG 0x3100
 log:    ds LOG_N * 4
-        ORG 0x3500
+LOG_END EQU log + LOG_N * 4
+        ASSERT LOW LOG_END == 0
+        ORG 0x3900
 planes: ds 6 * PLANE_LEN
 planes_end:
-        ASSERT planes_end <= 0x386E
+        ASSERT planes_end <= 0x3D00
 page_end:
 
 ; ---- veneers: the same bytes in the ROM the game sees and in the code page

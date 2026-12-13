@@ -6575,7 +6575,7 @@
    "doc": "thunderbirds.md",
    "nex": {
     "plain": "f934a10ef89865f0764e13a4eaba07ec",
-    "sprites": "1564c7651e6cedebf57ee77a85e3d514"
+    "sprites": "c7e3823012f45e86b366b0c701ef6871"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -6588,7 +6588,7 @@
      "proof": "differential",
      "nex": {
       "plain": "f934a10ef89865f0764e13a4eaba07ec",
-      "sprites": "1564c7651e6cedebf57ee77a85e3d514"
+      "sprites": "c7e3823012f45e86b366b0c701ef6871"
      },
      "grade": "human-played"
     }

@@ -134,7 +134,7 @@ from . import simpool
 FRAME_T = 70908                                 # 128K frame, T
 FAST = 6.5                                      # 28 MHz's real factor with the read wait states (hooklib.NextModel)
 DEAD = 64                                       # stack bytes below SP a hook may leave different
-LOG_N, PLANE_LEN, OBJ_ID = 255, 128, 43         # the asm's constants (a mismatch shows as a verify failure)
+LOG_N, PLANE_LEN, OBJ_ID = 320, 128, 43         # the asm's constants (a mismatch shows as a verify failure)
 WIN_Y, WIN_ROWS = 88, 96                        # the play window: screen rows 88-183 = the buffer's 96 rows
 FIRST_STORES, EVERY_STORES = 40, 23             # stores whose hook runs against the original: the first of a pass, then 1 in
 MEET = {PASS_ENTRY: PASS_ENTRY + 3, PASS_EXIT: PASS_EXIT + 3, STORE_L: STORE_L + 4, STORE_R: STORE_R + 3,
@@ -344,7 +344,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
     scost = {False: [0, 0.0], True: [0, 0.0]}            # store hook runs and their real T, by whether the store is noted
     p = {'on': False, 'stores': [], 'buf': None, 'attr': None, 'n': 0, 'main': False}   # the pass in hand
     sym = patch.syms
-    A_OPEN, A_NLOG, A_LOGP, A_OVF, A_LOG, A_NS = (_sym(patch, k) for k in ('v_open', 'v_nlog', 'v_logp', 'v_ovf', 'log', 'v_ns'))
+    A_OPEN, A_LOGP, A_OVF, A_LOG, A_NS = (_sym(patch, k) for k in ('v_open', 'v_logp', 'v_ovf', 'log', 'v_ns'))
+    LOG_END = sym['LOG_END']
     interiors = {a + i: a for a, k in ((STORE_L, 3), (STORE_R, 3), (STORE_N, 3)) for i in range(1, k)}
     table = {a: KIND[a] for a in MEET}
     ATTR0, ATTR1 = hwaddr.ATTR, hwaddr.ATTR + hwaddr.ATTR_SIZE
@@ -383,15 +384,14 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
         ink = regs[4] if regs[24] == STORE_L else regs[5]
         if not ink:
             return
-        n = st.code[A_NLOG]
-        if n >= LOG_N:
-            st.code[A_OVF] += 1
-            return
         at = st.code[A_LOGP] | st.code[A_LOGP + 1] << 8
+        if at >> 8 >= LOG_END >> 8:
+            st.code[A_OVF] = (st.code[A_OVF] + 1) & 255
+            return
         for k, b in enumerate((hl & 255, hl >> 8, ink, regs[9])):
             st.code[at - 0x2000 + k] = b
         at += 4
-        st.code[A_LOGP], st.code[A_LOGP + 1], st.code[A_NLOG] = at & 255, at >> 8, n + 1
+        st.code[A_LOGP], st.code[A_LOGP + 1] = at & 255, at >> 8
 
     def compare(kind, pc, regs, mem, sp_same=False):
         meet = MEET[pc]
@@ -580,7 +580,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
                 pace['n'] += 1
                 if rows is not None:
                     rows.append((now + t_orig - pace['t0'], st.real - pace['r0'], st.code[A_NS] | st.code[A_NS + 1] << 8,
-                                 st.code[A_NLOG]))
+                                 ((st.code[A_LOGP] | st.code[A_LOGP + 1] << 8) - sym['log']) // 4))
         p['on'] = False
         if progress and c['passes'] % 200 == 0:
             progress(start + frame[0], c['passes'])
@@ -732,7 +732,6 @@ def _synthetic(recs, entries, buf):
             st.code[log + 4 * n:log + 4 * n + 4] = bytes((addr & 255, addr >> 8, ink, (FIGURES + 4 * slot) & 255))
             mem[addr] = buf[(row, col)]
         base = _PATCH[0].syms
-        st.code[base['v_nlog'] - 0x2000] = len(entries)
         at = base['log'] + 4 * len(entries)
         st.code[base['v_logp'] - 0x2000], st.code[base['v_logp'] - 0x2000 + 1] = at & 255, at >> 8
         st.code[base['v_ovf'] - 0x2000] = 0
@@ -859,11 +858,12 @@ def unit_tests(patch, states, neg=True):
     stores = by.get((STORE_L, True))
     if stores:
         def full_log(st, mem):
-            st.code[_sym(patch, 'v_nlog')] = LOG_N
+            at = patch.syms['LOG_END']
+            st.code[_sym(patch, 'v_logp')], st.code[_sym(patch, 'v_logp') + 1] = at & 255, at >> 8
             st.code[_sym(patch, 'v_open')] = 1
         want, omem, got, v, model, st, mem = _case(patch, stores[0], 3, full_log)
         _same(patch, 'full log', c, want, omem, got, v, model, mem)
-        if st.code[_sym(patch, 'v_ovf')] != 1 or st.code[_sym(patch, 'v_nlog')] != LOG_N:
+        if st.code[_sym(patch, 'v_ovf')] != 1 or st.code[_sym(patch, 'v_logp') + 1] != patch.syms['LOG_END'] >> 8:
             c['full log: the store was not dropped and counted!'] += 1
         c['full log: cases'] += 1
     return c
