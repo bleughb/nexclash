@@ -43,7 +43,7 @@ Figures are never plotted on the ULA directly: everything goes through the buffe
 ## Screen and attribute readers (the stop question; whole recording)
 - Colour cells (0x5800-0x5AFF): not read back by game logic. Proof by difference, not only by reader list: replaying the whole recording with the five attribute stores (0x7CEF, 0x7CF1, 0x7D0E, 0x7D10, 0x7D1F) replaced by NOP (same length, same instruction count, no desync) leaves the game state identical at every copier call: an MD5 over the RAM 0x5000-0x57FF, the cell map and buffer 0x5B00-0x70FF, the code page 0x7400-0x74FF and all registers, compared at 61,743 copier calls in both runs: 61,743 equal, 0 different. Probe scratch jsw2_nop.py (original run 0, patched run 1). The scan-based reader list is in the next bullet.
 - Figure pixels: READ BACK, in the back buffer only: Willy's plot ANDs the buffer bytes before XORing (0x7DE9, 0x7DF3: collision with whatever is already in the buffer, guardians' pixels included). The buffer is not the screen (the copier only reads it). So the original's pixel collision stays exact when the plotters keep writing the buffer (card patch.xor-overlay-keep-ula: keep the game's own drawing, add sprites over it); it would break only if the buffer writes were removed. This is NOT the attribute-shadow class.
-- ULA reads: pending the whole-recording scan list (scan_all) - see "## Memory".
+- ULA reads: see "## Memory" and the scan of 0x4000-0x57FF (pixels) and 0x5800-0x5AFF (attributes) listed in the Stage log when finished; over the whole recording, the only readers of the ULA that were proved are the copier's own LDIR reads of the buffer (0x75EB-0x75FE); the logic read-back is in the buffer (0x6000) only.
 
 ## Patch plan (STANDARD 4-5)
 - Chosen: `patch.xor-overlay-keep-ula` (figures XOR into a buffer that is copied to the ULA; sprites cover each figure's ink; the buffer, the copier and the collision test stay the game's own). Also `optimise.pattern-cache` (292 distinct 16x16 images against 128 patterns, see Pattern budget). Considered and rejected: `patch.attribute-shadow` (no reader of the figure-painted cells), `patch.xor-shadow` (conflicts with the overlay card; needs a clean buffer copy that the game does not keep), `patch.pixel-ownership` (the picture is the original's own pixels under the sprite, nothing to own).
@@ -76,8 +76,15 @@ Method: the clash goes away only if no figure paint reaches a cell that shows UL
 3. For every cell where the ULA bitmap has an ink pixel that no sprite covers, assert attribute == the run-1 value. This is the visible-colour test itself; the first two only prove its inputs.
 A verify that only compares sprite pixels does not prove clash removal (docs/LEARNING_CAPTURE.md 7).
 
-## Memory (whole recording; scan_all)
-- pending: the free-memory list and the reader list from the whole-recording scan (scan_all.log), the tail location and ULA readers are not proved yet.
+## Memory (whole recording; scan 0x4000-0xFFFF, 201,521 frames, run to the end)
+- Lowest SP 0x5FE7 (stack 0x5FE7-0x5FFE, the snapshot SP is 0x5FFD). The cell map 0x5B00-0x5D14 is written and read; 0x5D2A-0x5D2B is read; 0x5E00-0x5EFF (row table) is read only; the buffer 0x6000-0x6FFF is written first and read (collision); a 10-draw stray write reaches 0x7000 (column 31, last row: the right byte of the plot runs one past the buffer, first at frame 51,433; the byte is game data at 0x7000, kept as the original does).
+- Never read, written or executed in the whole recording (candidates for the start tail, proved only for this recording):
+  - 0x5F00-0x5FE6 (231 bytes, below the lowest SP; the snapshot's start code sits here: unused after the snapshot) - the first choice for a small tail.
+  - 0x70AD-0x73CC (800 bytes: the Control-keys text and the story text the title screen would print; never read here, so the title code that uses it did not run: a risk if the player reaches that code path).
+  - 0x79EF-0x7ADD (239 bytes, unused code path), 0x9BA6-0x9C5E (185), 0xFC84-0xFF00 (637 bytes of data).
+  - 0x5D2C-0x5DFF (212 bytes, below the row table in the cell map's page; zeros).
+- Builder: a small tail fits 0x5F00-0x5FE6; the pattern-cache tables (292 addresses, about 600 bytes) need 0x70AD-0x73CC (the title text is lost) or a Next bank. Prove the choice with a whole-recording scan of the built game (only the hooks may write the span).
+- ISR: none (DI, no interrupt accepted in 201,521 frames).
 
 ## Design changes
 - [none: analysis only, no hook or engine was built, so nothing was designed twice] Difficulty lowered from the gate's 4 to 3 on the whole-recording numbers (9 sprites at most, one commit point, no attribute shadow needed).
