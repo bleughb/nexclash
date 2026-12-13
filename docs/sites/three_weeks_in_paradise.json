@@ -1,0 +1,105 @@
+{
+ "game": "Three Weeks in Paradise (48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "plot.or16",
+   "addr": "0xE1D3",
+   "bytes": "fde5d9cd70e1f5ed",
+   "mask": "ffffffffffffffff",
+   "note": "OR 16x16 plotter entry (PUSH IY/EXX); graphics base (0xE409)+A*32, pos 0xF6F7/8; 128K B82C"
+  },
+  {
+   "name": "plot.mask24",
+   "addr": "0xE25B",
+   "bytes": "fde5d9cd70e1dde5",
+   "mask": "ffffffffffffffff",
+   "note": "masked 24x32 plotter entry, shares body with Wally at 0xE27E; 128K B8B4"
+  },
+  {
+   "name": "plot.wally",
+   "addr": "0xE269",
+   "bytes": "fde5d9cd70e1dde5",
+   "mask": "ffffffffffffffff",
+   "note": "Wally masked 24x32 plotter entry, graphics fixed at 0xE71C (no paging), pos 0xF5AB..; 128K B8C2"
+  },
+  {
+   "name": "plot.or24",
+   "addr": "0xE34E",
+   "bytes": "fde5d9cd70e1dde5",
+   "mask": "ffffffffffffffff",
+   "note": "OR 24x32 plotter entry; 128K B9B0"
+  },
+  {
+   "name": "plot.mask16",
+   "addr": "0xE3FD",
+   "bytes": "fde5d9cd70e1f5ed",
+   "mask": "ffffffffffffffff",
+   "note": "masked 16x16 plotter entry (items too: return 0xBB53 unverified here); 128K BA5F"
+  },
+  {
+   "name": "buf.restore_list",
+   "addr": "0xE17E",
+   "bytes": "3ac7f6b7c8472a4f",
+   "mask": "ffffffffffffffff",
+   "note": "restore save-under list (count 0xF6C7, pointer 0xB94F, list 0xFB00); 128K B7D7"
+  },
+  {
+   "name": "blit.copy",
+   "addr": "0xD50F",
+   "bytes": "ed7325d531bda221",
+   "mask": "ffffffffffffffff",
+   "note": "back buffer 0x5B00 -> screen by line table 0xA2BD, then attributes; 128K A8ED"
+  },
+  {
+   "name": "attr.fill",
+   "addr": "0xD4BE",
+   "bytes": "3acdf6fe15280f21",
+   "mask": "ffffffffffffffff",
+   "note": "attribute fill / dark-room test (room 0xF6CD == 21); 128K A3F1 area"
+  },
+  {
+   "name": "copier.ldi",
+   "addr": "0xA68A",
+   "bytes": "eda0eda0eda0eda0",
+   "mask": "ffffffffffffffff",
+   "note": "8-byte LDI screen copier (identical bytes to 128K 0x70D4)"
+  },
+  {
+   "name": "tile.print",
+   "addr": "0xE13A",
+   "bytes": "f5e5c5d5ebe516f7",
+   "mask": "ffffffffffffffff",
+   "note": "tile copy into the buffer (LDI at 0xE163); 128K B78E"
+  },
+  {
+   "name": "fx.room21",
+   "addr": "0xD08B",
+   "bytes": "2100f90100027ee6",
+   "mask": "ffffffffffffffff",
+   "note": "room 21 effect, 128K A3F1"
+  },
+  {
+   "name": "attr.set",
+   "addr": "0xD527",
+   "bytes": "2100f91100581806",
+   "mask": "ffffffffffffffff",
+   "note": "128K A905 equivalent (stream match 14/14)"
+  },
+  {
+   "name": "front.off",
+   "addr": "0xCE9E",
+   "bytes": "2195a722016cc9af",
+   "mask": "ffffffffffffffff",
+   "note": "128K A204 equivalent (stream match 14/14)"
+  },
+  {
+   "name": "wipe.aw",
+   "addr": "0xD5DA",
+   "bytes": "c37ee13ac4f6fe02",
+   "mask": "ffffffffffffffff",
+   "note": "128K A9B8 equivalent (stream match 14/14)"
+  }
+ ]
+}
