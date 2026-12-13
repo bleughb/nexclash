@@ -984,6 +984,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, shot=None, scal
             box['pend'] = True
         else:
             check_record(M, R, ns)
+            want = {88: 167, 112: 143}.get(M[BOTTOM])       # the sprite clip window's bottom = the game's plot's
+            if want is not None:                            # (2026-12-13: reaches 'clip window not updated' on
+                c['clip checks at line %d' % want] += 1     # surface rooms; the screen compare sees it only when a
+                if ns.clip[3] != want:                      # figure crosses line 143)
+                    fail('sprite clip window is not the game\'s bottom line', (ns.clip[3], want, M[ROOMV]))
             check_screen(M, ns, o, c['blit'] % 32 == 0)
             d = ns.state[V_DROP] | ns.state[V_DROP + 1] << 8
             if d != box.get('drop', 0):
@@ -1510,11 +1515,40 @@ def negative_real(patch, rzx_path, stop=1500, only=None):
     return out
 
 
+LATE_TARGETS = {'game over leaves sprites on': OVER}    # controls whose event no recording reaches in 2,000 frames
+
+
+def _first_event(rzx_path, pc):
+    """The frame at which the original first reaches pc in the recording, or None (a plain trace, no checks)."""
+    from . import rzx as RZ
+    box = {'f': 0, 'hit': None}
+
+    def on_pc(p, sim):
+        if box['hit'] is None:
+            box['hit'] = box['f']
+            raise StopIteration
+
+    def on_frame(sim):
+        box['f'] += 1
+    try:
+        RZ.trace(rzx_path, {pc}, on_pc, on_frame_end=on_frame)
+    except StopIteration:
+        pass
+    return box['hit']
+
+
 def negative_any(patch, rzx_paths, stop=2000):
     """Every broken build against the recordings in turn, each until one catches it (as yolk128's loop): a control that
     reaches its target only in some recordings (game over, a teleport, an item paint) is shown by the first that does.
     A control no recording catches in `stop` frames stays undetected and fails the run. -> [(name, caught, recording)]."""
     out = []
+    late = {}                                   # a control whose target first comes after `stop`: replayed to it
+    for name, pc in LATE_TARGETS.items():
+        for r in rzx_paths:
+            f = _first_event(r, pc)
+            if f is not None and stop is not None and f >= stop:
+                late[name] = (r, f + 50)
+                break
     for name, q in negative_patches(patch).items():
         hit = None
         for r in rzx_paths:
@@ -1522,6 +1556,11 @@ def negative_any(patch, rzx_paths, stop=2000):
             if any(k.endswith('!') for k in cc):
                 hit = os.path.basename(r)
                 break
+        if hit is None and name in late:        # the first recording that reaches it, to its frame (+50)
+            r, upto = late[name]
+            cc, _ = verify(q, r, stop=upto, scaled=name.startswith('pace'))
+            if any(k.endswith('!') for k in cc):
+                hit = os.path.basename(r)
         out.append((name, hit is not None, hit))
     return out
 

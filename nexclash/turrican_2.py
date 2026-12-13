@@ -1240,7 +1240,7 @@ def package(start, tzx, out_dir, info, proof=None, helps=None, name='Turrican II
     if music:
         toggles[NXC_MUSIC] = (str(nexes[0, False, False, True]), False)
     colours = {NXC_COLOURS: str(nexes[0, False, True, False])} if enhanced else None
-    f, _ = nxc.make(str(tzx), str(nexes[0, False, False, False]), {'file': Path(tzx).name, 'title': NXC_TITLE}, info,
+    f, _ = nxcout.nxc_make(str(tzx), str(nexes[0, False, False, False]), {'file': Path(tzx).name, 'title': NXC_TITLE}, info,
                     proof=proof, start=str(off), tape_banks=banks, tape_summary=summary, trainer_blocks=[trainer],
                     toggles=toggles or None, colours=colours, rules=[] if music else None)
     if helps:

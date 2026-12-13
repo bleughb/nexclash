@@ -1,0 +1,22 @@
+{
+ "id": "lesson.git-bash-no-pgrep-wait-loop",
+ "kind": "pitfall",
+ "claim": "Git Bash has no pgrep: a wait loop ending on a negated pgrep exits at once; wait on a marker line in the run's log.",
+ "evidence": [
+  {
+   "game": "games/kinetik.md",
+   "text": "An until-loop with ! pgrep returned immediately and reported an empty log.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "git bash",
+  "pgrep",
+  "wait loop",
+  "log marker"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

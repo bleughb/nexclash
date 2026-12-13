@@ -293,6 +293,30 @@
     }
    ]
   },
+  "1876f55c485e38990c6091d3c1a4a347": {
+   "game": "Antiquity Jones",
+   "doc": "antiquity_jones.md",
+   "nex": {
+    "plain": "c7a73415eb20460a8631814f65a9968a",
+    "sprites": "0847d2f46416f2b84f31322c1bf84b5a"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "antiquity_jones",
+     "game": "Antiquity Jones",
+     "doc": "antiquity_jones.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "c7a73415eb20460a8631814f65a9968a",
+      "sprites": "0847d2f46416f2b84f31322c1bf84b5a"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "f58236395e737aaa0fac1f8476711ad8": {
    "game": "The Arc of Yesod",
    "doc": "arc_of_yesod.md",
@@ -638,6 +662,30 @@
     }
    ],
    "edition_of": "auf_wiedersehen_monty"
+  },
+  "7958abbaea66f9e9622803929099d7f6": {
+   "game": "Barbarian: The Ultimate Warrior",
+   "doc": "barbarian_the_ultimate_warrior.md",
+   "nex": {
+    "plain": "e69a04003e65ea7aca5be9baee6a7eb2",
+    "sprites": "bec789df7542c322307f9f374da434d5"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "barbarian_the_ultimate_warrior",
+     "game": "Barbarian: The Ultimate Warrior",
+     "doc": "barbarian_the_ultimate_warrior.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e69a04003e65ea7aca5be9baee6a7eb2",
+      "sprites": "bec789df7542c322307f9f374da434d5"
+     },
+     "grade": "human-played"
+    }
+   ]
   },
   "af9f1a6fb79c47bdf9a3ac15a5fef9c7": {
    "game": "Batman",
@@ -2317,6 +2365,30 @@
     }
    ]
   },
+  "9670a5a8420b6df7aa660207b1167afd": {
+   "game": "Druid",
+   "doc": "druid.md",
+   "nex": {
+    "plain": "c7da92ac6454bf60a85c674877eec1fc",
+    "sprites": "c30dbe391fad5f3e0372738839a9f0ba"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "druid",
+     "game": "Druid",
+     "doc": "druid.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "c7da92ac6454bf60a85c674877eec1fc",
+      "sprites": "c30dbe391fad5f3e0372738839a9f0ba"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "3470d12b21edb24d6b665dfac5e8d84d": {
    "game": "Dynamite Dan",
    "doc": "dynamite_dan.md",
@@ -2484,6 +2556,30 @@
     }
    ],
    "edition_of": "dynamite_dan_2"
+  },
+  "bcb84cd5e5dccd65f394ae41c62d904e": {
+   "game": "El Misterio del Nilo (Zigurat, 48K)",
+   "doc": "el_misterio_del_nilo.md",
+   "nex": {
+    "plain": "af6e56ebe75d4c97fab8b7f9b061c796",
+    "sprites": "07363a9d4bed18372b8cf23becc84f5a"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "el_misterio_del_nilo",
+     "game": "El Misterio del Nilo (Zigurat, 48K)",
+     "doc": "el_misterio_del_nilo.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "af6e56ebe75d4c97fab8b7f9b061c796",
+      "sprites": "07363a9d4bed18372b8cf23becc84f5a"
+     },
+     "grade": "human-played"
+    }
+   ]
   },
   "800d9e11bfd7d01d1478abfe3a7b2406": {
    "game": "Elite",
@@ -3252,6 +3348,30 @@
    ],
    "edition_of": "gunrunner"
   },
+  "2a562432b458a7fd413a1341c2d4f5ef": {
+   "game": "H.E.R.O.",
+   "doc": "h_e_r_o.md",
+   "nex": {
+    "plain": "a3029899c390fc2d329e0ca748db5522",
+    "sprites": "cc220287f475ee911ca9506f6eaf1851"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "h_e_r_o",
+     "game": "H.E.R.O.",
+     "doc": "h_e_r_o.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a3029899c390fc2d329e0ca748db5522",
+      "sprites": "cc220287f475ee911ca9506f6eaf1851"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "18809405ae5fdacbf254c4ed5029b76c": {
    "game": "Hard Drivin'",
    "doc": "hard_drivin.md",
@@ -3710,6 +3830,30 @@
     }
    ]
   },
+  "0cb0df334d620ece5a5315a26cf75d77": {
+   "game": "International Karate (48K karate fighting)",
+   "doc": "international_karate.md",
+   "nex": {
+    "plain": "e66fe3f837023b53a440e596e065b17f",
+    "sprites": "fd3ae4b119434556bddee9489fe75745"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "international_karate",
+     "game": "International Karate (48K karate fighting)",
+     "doc": "international_karate.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e66fe3f837023b53a440e596e065b17f",
+      "sprites": "fd3ae4b119434556bddee9489fe75745"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "0566e3b37d49c6fa6f62e81eb883ad0c": {
    "game": "Into the Eagle's Nest",
    "doc": "into_the_eagles_nest.md",
@@ -3945,6 +4089,30 @@
     }
    ]
   },
+  "2d4973a614506a1770a4f54f561d75a2": {
+   "game": "Kinetik (Firebird, 1987, 48K game on a 128K snapshot)",
+   "doc": "kinetik.md",
+   "nex": {
+    "plain": "9b54dc4f7f773b07028e30b3d77fcd98",
+    "sprites": "34036e6a87d00d24a2bd34374d7c57eb"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "kinetik",
+     "game": "Kinetik (Firebird, 1987, 48K game on a 128K snapshot)",
+     "doc": "kinetik.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9b54dc4f7f773b07028e30b3d77fcd98",
+      "sprites": "34036e6a87d00d24a2bd34374d7c57eb"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "8e720b5cc11fe0d9445fe0af4825c8bf": {
    "game": "Knight Tyme (128K)",
    "doc": "knight_tyme.md",
@@ -3986,6 +4154,30 @@
      "proof": "differential",
      "nex": {
       "sprites": "7542545a4ea6bfe4c9b0ca9ea9bd0cfc"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "34bbbf0df47b6d92aba68443bfaeab4b": {
+   "game": "Krakout",
+   "doc": "krakout.md",
+   "nex": {
+    "plain": "9353fd3c33c734a307feeea69811310a",
+    "sprites": "81e70438353d96fb6b3ab34ad9de6096"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "krakout",
+     "game": "Krakout",
+     "doc": "krakout.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9353fd3c33c734a307feeea69811310a",
+      "sprites": "81e70438353d96fb6b3ab34ad9de6096"
      },
      "grade": "human-played"
     }
@@ -4126,6 +4318,30 @@
       "sprites": "f0e32785990472fb01a8370e3a187e78"
      },
      "grade": "machine-played"
+    }
+   ]
+  },
+  "9352359fc4bdc49cc4cb4bd582627cba": {
+   "game": "Majikazo",
+   "doc": "majikazo.md",
+   "nex": {
+    "plain": "a93d8daee95fff11ca5bb209fcd9e289",
+    "sprites": "6ed402a2c3ec76a024a89938ab03c7e8"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "majikazo",
+     "game": "Majikazo",
+     "doc": "majikazo.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a93d8daee95fff11ca5bb209fcd9e289",
+      "sprites": "6ed402a2c3ec76a024a89938ab03c7e8"
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -6907,6 +7123,30 @@
      "nex": {
       "plain": "e8c5e50a32e8868c9740d742104da786",
       "sprites": "12c88f57c0798655fde5821f03f26ac1"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "267d194b9d36f01b1e19ce05da21e4fe": {
+   "game": "Who Dares Wins II",
+   "doc": "who_dares_wins_ii.md",
+   "nex": {
+    "plain": "757fe83fd05dc1c7320f2ce1bca8c9cf",
+    "sprites": "cb18a977235ec59107e84ca70534d036"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "who_dares_wins_ii",
+     "game": "Who Dares Wins II",
+     "doc": "who_dares_wins_ii.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "757fe83fd05dc1c7320f2ce1bca8c9cf",
+      "sprites": "cb18a977235ec59107e84ca70534d036"
      },
      "grade": "human-played"
     }

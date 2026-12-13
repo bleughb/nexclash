@@ -466,6 +466,7 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
     from nexclash import nxc
     nxc.ZX0_DIR = zx0_dir()
     colours, toggles = colours or {}, toggles or {}
+    toggles, skip_sites = _skip_in_make(a, z80, out, spr, colours, toggles, say)
     h, spr_md5 = md5(z80), md5(spr)
     t = title(a, z80, h)
     who, where = patch_by(a)
@@ -566,6 +567,13 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
         say('            shows ' + screen)
     if tnote:
         say('            note: ' + tnote)
+    if skip_sites:                              # added for a tape_packager (_skip_in_make): off / on / only the sites
+        from nexclash import manualskip
+        tf, _lg, _w, cs = toggles[manualskip.MENU]
+        probs = check_skip_toggle(dst, z80, spr, colours, {manualskip.MENU: (tf, cs)}, skip_sites, say)
+        if probs:
+            os.remove(dst)
+            raise ValueError('; '.join(probs))
     return dst
 
 
@@ -610,6 +618,15 @@ def package(a):
     elif 'FAILED' in rep or 'MISMATCH' in rep or any(c['status'] == 'fail' for c in (ck or {}).get('checks', [])):
         lines.append('NXC       : not made - the build failed its checks (its .nex files are kept)')
     else:
+        sites = None
+        try:
+            if maker is make:                   # a .z80 target: the manual-check skip as a toggle (add_manual_skip)
+                sites = add_manual_skip(z80, out, name, m, lines.append)
+                if sites:
+                    tgl, tskip = toggle_selection(m, sets)
+                    skip += tskip
+        except (ValueError, OSError) as e:
+            lines.append('NXC       : %s not offered - %s' % (_skip_menu(), e))
         try:
             from . import nxcr
             from pathlib import Path
@@ -618,6 +635,12 @@ def package(a):
                                  {k: os.path.join(out, f) for k, f in sets.items()},
                                  {k: (os.path.join(out, f), lg, w, {c: os.path.join(out, g) for c, g in cs.items()})
                                   for k, (f, lg, w, cs) in tgl.items()}, ck, m.get('needs', ()))
+                if maker is make:
+                    for x in check_main_off(produced, z80) + check_skip_toggle(
+                            produced, z80, os.path.join(out, main), {k: os.path.join(out, f) for k, f in sets.items()},
+                            {k: (os.path.join(out, f), {c: os.path.join(out, g) for c, g in cs.items()})
+                             for k, (f, _lg, _w, cs) in tgl.items()}, sites, lines.append):
+                        raise ValueError(x)
                 destination = Path(out) / Path(produced).name
                 try:
                     patch_bytes = Path(produced).read_bytes()
@@ -682,6 +705,328 @@ def package(a):
     if os.path.exists(rp):
         open(rp, 'a').write('\n'.join(lines) + '\n')
     return dst
+
+
+# ------------------------------------------------------------------------- "Skip manual check" on every build
+
+SKIP_SUFFIX = '_skipmanual'     # NAME_sprites.nex -> NAME_sprites_skipmanual.nex (the SD path names its own: sdauto)
+
+
+def _skip_menu():
+    from nexclash import manualskip
+    return manualskip.MENU
+
+
+def nex_offsets(d):
+    """{16K bank: file offset of its first byte} of a .nex (nxc.ORDER, after the header and any screen)."""
+    from nexclash import nxc
+    nxc.check_nex(d)
+    off, out = 512 + nxc.screen_size(d[10]), {}
+    for b in nxc.ORDER:
+        if d[18 + b]:
+            out[b] = off
+            off += nxc.BANK
+    if off > len(d):
+        raise ValueError('the .nex is shorter than the banks it lists')
+    return out
+
+
+def skip_nex(d, sites):
+    """A finished build d (.nex bytes) with the manual-check skip written at the snapshot's sites (manualskip.find on
+    the .z80) -> (bytes, [file offsets of the bytes changed]); ValueError when the build does not hold them. Engines
+    move and patch code, so each site must be found again in the build itself, by manualskip.find on its own banks:
+    the same kind, bank, offset and original bytes, the routine's whole shape around it unchanged. Nothing else is
+    written, and nothing is moved: the .nex only, never the player's game."""
+    from nexclash import manualskip
+    at = nex_offsets(d)
+    banks = {b: bytes(d[o:o + 0x4000]) for b, o in at.items()}
+    have = set(manualskip.find(manualskip._Snap(banks)))
+    miss = [s for s in sites if s not in have]
+    if miss:
+        raise ValueError('the build does not hold the check as the snapshot has it (%s)' % ', '.join(
+            '%s bank %d 0x%04X' % (k, b, o) for k, b, o, _x, _y in miss))
+    out, pos = bytearray(d), []
+    for _k, b, o, orig, new in sites:
+        p = at[b] + o
+        if bytes(out[p:p + len(orig)]) != orig:         # two sites over one another: never in manualskip's kinds
+            raise ValueError('bank %d 0x%04X: not the original bytes' % (b, o))
+        out[p:p + len(new)] = new
+        pos += [p + i for i in range(len(new)) if orig[i] != new[i]]
+    return bytes(out), sorted(pos)
+
+
+def _snapshot_sites(z80):
+    """manualskip's sites in the .z80 the build was made from -> [] for anything else (a tape set, a .sna)."""
+    from nexclash import manualskip
+    if not str(z80).lower().endswith('.z80'):
+        return []
+    try:
+        from nexclash import z80tonex
+        return manualskip.find(z80tonex.Z80Snapshot(str(z80)))
+    except (ValueError, IndexError, OSError):
+        return []
+
+
+def add_manual_skip(z80, out, name, m, say):
+    """The owner's decision (2026-12-12): every build of a snapshot with a manual check manualskip finds offers
+    "Skip manual check", a logic toggle off by default, whatever made it (a dedicated engine, a generic sprite build,
+    the SD build). The SD build declares its own (sdauto, built from the patched snapshot): nothing is added then.
+    Otherwise each build the .nxc carries (the main one, default or loading, and each colour set) gets a twin
+    NAME_..._skipmanual.nex, written by skip_nex from the finished file, added to the manifest m as the toggle. The
+    base builds are not touched. Every build carried must hold the sites as the snapshot has them, the engine's own
+    toggles too (else their changes and the skip could overlap): if any does not, no toggle, a report line says why.
+    -> the sites, or None when nothing is added."""
+    from nexclash import manualskip, nxc
+    if manualskip.MENU in m['toggles']:
+        return None
+    sites = _snapshot_sites(z80)
+    if not sites:
+        return None
+    v = 'loading' if m['loading'] is not None else 'default'
+    main = m[v]
+    if main is None:
+        return None
+    where = '%s at %s' % (', '.join(sorted({s[0] for s in sites})),
+                          ', '.join('bank %d 0x%04X' % (s[1], s[2]) for s in sites))
+    if len(m['toggles']) >= nxc.TOGGLES_MAX:
+        say('NXC       : %s not offered (%s): the build already has %d toggles, the most a .nxc offers' % (
+            manualskip.MENU, where, nxc.TOGGLES_MAX))
+        return None
+    carried = {None: main}
+    carried.update({k: c[v] for k, c in m['colours'].items() if c[v]})
+    others = [f for t in m['toggles'].values() for f in [t[v]] + [c[v] for c in t['colours'].values()] if f]
+    made = {}
+    try:
+        for f in others:
+            skip_nex(open(os.path.join(out, f), 'rb').read(), sites)
+        for k, f in carried.items():
+            data, _pos = skip_nex(open(os.path.join(out, f), 'rb').read(), sites)
+            made[k] = f[:-4] + SKIP_SUFFIX + '.nex'
+            with open(os.path.join(out, made[k]), 'wb') as g:
+                g.write(data)
+    except ValueError as e:
+        for f in made.values():
+            os.remove(os.path.join(out, f))
+        say('NXC       : %s not offered (%s in the snapshot): %s' % (manualskip.MENU, where, e))
+        return None
+    t = {'logic': True, 'what': manualskip.WHAT, 'default': None, 'loading': None,
+         'colours': {k: {'default': None, 'loading': None} for k in made if k}}
+    t[v] = made[None]
+    for k in made:
+        if k:
+            t['colours'][k][v] = made[k]
+    m['toggles'][manualskip.MENU] = t
+    say('NXC       : %s: %s (%s), the toggle off by default; each build carried holds the check as the '
+        'snapshot has it' % (manualskip.MENU, made[None], where))
+    return sites
+
+
+def check_skip_toggle(f, z80, main, colours, toggles, sites, say):
+    """After make: the .nxc's "Skip manual check" toggle, if it has one, gives the base build with the option off and
+    exactly skip_nex(base) with it on, for the main build and each colour set: the two differ only in the sites'
+    bytes. Holds for the SD path's toggle (sdauto builds it from the patched snapshot) as for add_manual_skip's.
+    toggles: {NAME: (file, {SET: file})} as make had them. -> problems."""
+    from nexclash import manualskip, nxc
+    if manualskip.MENU not in toggles:
+        return []
+    sites = sites or _snapshot_sites(z80)
+    if not sites:
+        return ['%s offered, but the snapshot has no manual check' % manualskip.MENU]
+    data, game = open(f, 'rb').read(), open(z80, 'rb').read()
+    tf, tcs = toggles[manualskip.MENU]
+    probs = []
+    for c, base_f, skip_f in [(None, main, tf)] + [(c, colours[c], g) for c, g in sorted(tcs.items())]:
+        base = open(base_f, 'rb').read()
+        off = nxc.apply(data, game=game, colours=c)
+        on = nxc.apply(data, game=game, colours=c, toggles=[manualskip.MENU])
+        want, pos = skip_nex(base, sites)
+        diff = [i for i in range(min(len(off), len(on))) if off[i] != on[i]]
+        what = ' with colour set %s' % c if c else ''
+        if off != base:
+            probs.append('%s off%s: not %s' % (manualskip.MENU, what, os.path.basename(base_f)))
+        if on != want or on != open(skip_f, 'rb').read():
+            probs.append('%s on%s: not %s written at the sites' % (manualskip.MENU, what, os.path.basename(base_f)))
+        if len(off) != len(on) or diff != pos:
+            probs.append('%s%s: off and on differ at %d bytes, the sites at %d' % (manualskip.MENU, what, len(diff), len(pos)))
+        if not probs:
+            say('            %s%s: off gives %s, on gives it with only the %d site bytes changed (%s)' % (
+                manualskip.MENU, what, os.path.basename(base_f), len(pos),
+                ', '.join('%s bank %d 0x%04X' % (k, b, o) for k, b, o, _x, _y in sites)))
+    return probs
+
+
+def check_main_off(f, z80):
+    """An SD-only patch (main line "SD Card Support", sdauto.FIX_LABEL): the main line starts on (the format: every
+    menu's main line starts [ ON]), and off it gives the player's own game file exactly, which the Next then loads as
+    the plain conversion. -> problems."""
+    from nexclash import nxc, sdauto
+    data = open(f, 'rb').read()
+    if nxc.fix_label(data) != sdauto.FIX_LABEL:
+        return []
+    game = open(z80, 'rb').read()
+    if nxc.original_with_pokes(data, game, []) != game:
+        return ['%s off does not give %s itself' % (sdauto.FIX_LABEL, os.path.basename(z80))]
+    return []
+
+
+# ------------------------------------------- "Skip manual check" for tape packagers and engines' release commands
+# The owner's decision (2026-12-13): builds whose .nxc an engine makes itself (a tape_packager, a release command such
+# as `python -m nexclash.cauldron_2 nxc`) offer the toggle as every other build does, wherever manualskip finds a
+# check in the state the build starts from (the snapshot, or a tape target's --start). No site: nothing changes.
+
+def skip_twins(state, builds, folder, say, others=()):
+    """manualskip's sites in state (the .z80 the build starts from) and a twin of each build in builds {key: .nex
+    path} with them written (skip_nex), in folder; every build in others (ones the .nxc also holds) must hold the sites
+    too. -> (sites, {key: twin path}); (None, {}) with no site, or with a line said when a build does not hold them."""
+    from nexclash import manualskip
+    sites = _snapshot_sites(state)
+    if not sites:
+        return None, {}
+    where = '%s at %s' % (', '.join(sorted({s[0] for s in sites})),
+                          ', '.join('bank %d 0x%04X' % (s[1], s[2]) for s in sites))
+    made = {}
+    try:
+        for f in others:
+            skip_nex(open(f, 'rb').read(), sites)
+        for k, f in builds.items():
+            data, _pos = skip_nex(open(f, 'rb').read(), sites)
+            made[k] = os.path.join(folder, os.path.basename(f)[:-4] + SKIP_SUFFIX + '.nex')
+            with open(made[k], 'wb') as g:
+                g.write(data)
+    except ValueError as e:
+        for f in made.values():
+            os.remove(f)
+        say('NXC       : %s not offered (%s in the start state): %s' % (manualskip.MENU, where, e))
+        return None, {}
+    say('NXC       : %s: %s (%s), the toggle off by default; each build carried holds the check as the start '
+        'state has it' % (manualskip.MENU, os.path.basename(made[None]), where))
+    return sites, made
+
+
+def _skip_in_make(a, z80, out, spr, colours, toggles, say):
+    """nxcout.make called by an engine's tape_packager (nxcout.package's own make path adds the toggle before make,
+    add_manual_skip): the toggle added here the same way, twins in out. -> (toggles, sites or None)."""
+    from nexclash import manualskip
+    if not getattr(a, 'tape_packager', None) or manualskip.MENU in toggles:
+        return toggles, None
+    if len(toggles) >= _toggles_max():
+        if _snapshot_sites(z80):
+            say('NXC       : %s not offered: the build already has %d toggles, the most a .nxc offers' % (
+                manualskip.MENU, len(toggles)))
+        return toggles, None
+    others = [x for f, _lg, _w, cs in toggles.values() for x in [f] + list(cs.values())]
+    sites, made = skip_twins(z80, dict({None: spr}, **colours), out, say, others)
+    if not sites:
+        return toggles, None
+    toggles = dict(toggles)
+    toggles[manualskip.MENU] = (made[None], True, manualskip.WHAT, {k: f for k, f in made.items() if k})
+    return toggles, sites
+
+
+def _toggles_max():
+    from nexclash import nxc
+    return nxc.TOGGLES_MAX
+
+
+def nxc_make(z80, nex, target, info, say=None, **kw):
+    """nxc.make for an engine's own packager or release command, with "Skip manual check" added when manualskip finds
+    a check in the start state (kw's start for a tape target, else the .z80 itself) and every build the .nxc holds
+    (nex, its colour and language sets, its toggles) holds it unchanged: a twin of nex with the sites written goes in
+    as a logic toggle with its PRF1 toggle_N line. Afterwards the .nxc must give nex with the option off and the twin
+    with it on, differing only in the sites' bytes, for each colour set too. With no site (or one a build does not
+    hold: a line says why) the call is nxc.make's own, unchanged. -> nxc.make's (patch, stats)."""
+    from nexclash import manualskip, nxc
+    paths = list(z80) if isinstance(z80, (list, tuple)) else [z80]
+    toggles = dict(kw.get('toggles') or {})
+    state = kw.get('start') or paths[0]
+    if manualskip.MENU in toggles or not _snapshot_sites(state):
+        return nxc.make(z80, nex, target, info, **kw)
+    say = say or print
+    if len(toggles) >= nxc.TOGGLES_MAX:
+        say('NXC       : %s not offered: the build already has %d toggles, the most a .nxc offers' % (
+            manualskip.MENU, len(toggles)))
+        return nxc.make(z80, nex, target, info, **kw)
+    path_of = lambda v: v[0] if isinstance(v, tuple) else v
+    colours = {k: path_of(v) for k, v in (kw.get('colours') or {}).items()}
+    others = list(colours.values()) + [path_of(v) for v in (kw.get('languages') or {}).values()] + \
+        [p for p, _lg in toggles.values()]
+    with tempfile.TemporaryDirectory() as d:
+        sites, made = skip_twins(state, {None: str(nex)}, d, say, [str(x) for x in others])
+        if not sites:
+            return nxc.make(z80, nex, target, info, **kw)
+        n = sum(1 for _p, lg in toggles.values() if lg) + 1        # nxc.make numbers logic toggles in order
+        proof = dict(kw.get('proof') or {})
+        proof['toggle_%d' % n] = _ascii('%s; the build with only the check\'s site bytes changed, checked on read-back'
+                                        % manualskip.WHAT)
+        toggles[manualskip.MENU] = (made[None], True)
+        f, stats = nxc.make(z80, nex, target, info, **dict(kw, toggles=toggles, proof=proof))
+        _check_skip_nxc(f, paths, str(nex), colours, sites, say)
+        return f, stats
+
+
+def _check_skip_nxc(f, paths, nex, colours, sites, say):
+    """The .nxc f (bytes) made with "Skip manual check": applied to the game (paths: its file, or a set of tapes) it
+    gives nex with the option off and skip_nex(nex) with it on, the two differing only in the sites' bytes; each
+    colour set {NAME: .nex path} the same way. ValueError otherwise."""
+    from nexclash import manualskip, nxc
+    datas = [nxc.read_file(p) for p in paths]
+    game = datas[0] if len(paths) == 1 else nxc.FileSet(datas, [nxc.kind_of_name(p) for p in paths])
+    probs, count = [], None
+    for c, base_f in [(None, nex)] + sorted(colours.items()):
+        base = open(base_f, 'rb').read()
+        want, pos = skip_nex(base, sites)
+        count = len(pos) if count is None else count
+        off = nxc.apply(f, game=game, colours=c)
+        on = nxc.apply(f, game=game, colours=c, toggles=[manualskip.MENU])
+        diff = [i for i in range(min(len(off), len(on))) if off[i] != on[i]]
+        if off != base or on != want or len(off) != len(on) or diff != pos:
+            probs.append('%s%s: off is %s, on is %s, they differ at %d bytes, the sites at %d' % (
+                manualskip.MENU, ' with colour set %s' % c if c else '', 'the build' if off == base else 'not the build',
+                'the build with the sites written' if on == want else 'not that', len(diff), len(pos)))
+    if probs:
+        raise ValueError('; '.join(probs))
+    say('            %s: off gives %s, on gives it with only the %d site bytes changed%s' % (
+        manualskip.MENU, os.path.basename(nex), count, ' (each colour set too)' if colours else ''))
+
+
+def run_make(nxc, argv, say=None):
+    """_run(nxc, argv) for an engine's `nxc.py make NEX GAME ... -o OUT` (tape targets with --start), with "Skip
+    manual check" added as nxc_make adds it: when manualskip finds a check in the start state (--start, else GAME) and
+    every build the command names holds it, --toggle-logic with a twin of NEX and its PRF1 toggle_N line are added,
+    and the written .nxc is checked off / on. With no site argv runs unchanged. -> _run's lines."""
+    import argparse
+    from nexclash import manualskip
+    if argv[:1] != ['make']:
+        return _run(nxc, argv)
+    ap = argparse.ArgumentParser(add_help=False)
+    ap.add_argument('nex'); ap.add_argument('game'); ap.add_argument('-o', '--output')
+    ap.add_argument('--start'); ap.add_argument('--also', action='append', default=[])
+    for x in ('--colours', '--language', '--toggle', '--toggle-logic'):
+        ap.add_argument(x, action='append', default=[])
+    a, _rest = ap.parse_known_args(argv[1:])
+    named = lambda items: dict(x.split('=', 1) for x in items)
+    toggles = dict(named(a.toggle), **named(a.toggle_logic))
+    state = a.start or a.game
+    if manualskip.MENU in toggles or not _snapshot_sites(state):
+        return _run(nxc, argv)
+    say = say or print
+    if len(toggles) >= nxc.TOGGLES_MAX:
+        say('NXC       : %s not offered: the build already has %d toggles, the most a .nxc offers' % (
+            manualskip.MENU, len(toggles)))
+        return _run(nxc, argv)
+    colours = named(a.colours)
+    with tempfile.TemporaryDirectory() as d:
+        sites, made = skip_twins(state, {None: a.nex}, d, say,
+                                 list(colours.values()) + list(named(a.language).values()) + list(toggles.values()))
+        if not sites:
+            return _run(nxc, argv)
+        n = len(a.toggle_logic) + 1                 # nxc.make numbers logic toggles in order
+        lines = _run(nxc, list(argv) + [
+            '--toggle-logic', '%s=%s' % (manualskip.MENU, made[None]),
+            '--proof', 'toggle_%d=%s' % (n, _ascii('%s; the build with only the check\'s site bytes changed, checked on '
+                                                   'read-back' % manualskip.WHAT))])
+        _check_skip_nxc(open(a.output, 'rb').read(), [a.game] + a.also, a.nex, colours, sites, say)
+        return lines
 
 
 # ------------------------------------------------------------------------------------------- checks

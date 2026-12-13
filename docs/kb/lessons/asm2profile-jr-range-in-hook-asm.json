@@ -1,0 +1,23 @@
+{
+ "id": "lesson.asm2profile-jr-range-in-hook-asm",
+ "kind": "pitfall",
+ "claim": "A long hook entry routine can exceed JR range (asm2profile: Target out of range): use JP and JP cc for its bad and exit paths from the start.",
+ "evidence": [
+  {
+   "game": "games/kinetik.md",
+   "text": "asm2profile refused the first Kinetik hook source with JR out of range; changed to JP.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "asm2profile",
+  "jr",
+  "out of range",
+  "jp",
+  "hook"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

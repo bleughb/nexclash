@@ -1,0 +1,33 @@
+{
+ "id": "lesson.verify-final-tree-after-every-change",
+ "kind": "pitfall",
+ "claim": "FAILURE: Any change to engine, hooks or sites after the full-recording verify invalidates it: rerun the whole recording on the final committed tree. A short-range verify can pass where the whole recording fails.",
+ "limit": "Failure: relying on a short or earlier verify. Cost: a failing full run after short runs passed (4 of 16 cases). Warning: any edit after the stamp.",
+ "evidence": [
+  {
+   "game": "games/where_time_stood_still.md",
+   "text": "Quick runs of 2,000 frames passed; the full recording held a 24-pixel plot made with figures kept, and 4 of 16 set-full and too-tall cases failed.",
+   "quote": "the 2,000-frame quick runs kept no 24-pixel plot made while figures were kept",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/antiquity_jones.md",
+   "text": "The first verify failed on the per-record sprite slots (the game depth-sorts whole records); the fix was a hook change, so the stamped run is the one made after it.",
+   "quote": "the per-record sprite slots failed the first verify",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "full verify",
+  "final tree",
+  "rerun",
+  "stamp",
+  "short verify",
+  "committed",
+  "hook change"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8"
+}

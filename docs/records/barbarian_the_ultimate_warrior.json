@@ -1,0 +1,258 @@
+{
+ "name": "barbarian_the_ultimate_warrior",
+ "order": 416,
+ "game": "Barbarian: The Ultimate Warrior",
+ "doc": "barbarian_the_ultimate_warrior.md",
+ "engine": "barbarian_the_ultimate_warrior",
+ "reference": "barbarian_the_ultimate_warrior",
+ "inputs": {
+  "snapshot": {
+   "name": "barbarian_the_ultimate_warrior.z80",
+   "md5": "7958abbaea66f9e9622803929099d7f6",
+   "path": "barbarian_the_ultimate_warrior/barbarian_the_ultimate_warrior.z80",
+   "note": "the 48K game (Palace Software), a snapshot taken in the game (running, not a loader start)"
+  },
+  "recordings": [
+   {
+    "name": "barbarian_the_ultimate_warrior.rzx",
+    "md5": "b6abb7d4683faddcd7d0849458487e73",
+    "path": "barbarian_the_ultimate_warrior/barbarian_the_ultimate_warrior.rzx",
+    "role": "human-played: the whole recording, 28,340 frames (fights in the arena)"
+   }
+  ]
+ },
+ "modules": [
+  "barbarian_the_ultimate_warrior"
+ ],
+ "own_modules": [
+  "barbarian_the_ultimate_warrior"
+ ],
+ "data": [
+  "docs/profiles/barbarian_the_ultimate_warrior.json",
+  "asm/barbarian_the_ultimate_warrior_hooks.asm",
+  "docs/sites/barbarian_the_ultimate_warrior.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "barbarian_the_ultimate_warrior.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto replays the recording with an event at every plot (0x8FB5) and every copier call (0x9581): the patched hook against the original's code from the same state (registers with the differences proved dead at the caller, memory, ports, NextReg 7 restored); the original plotter's result against (buffer AND F) OR Z from its runs on an all-0xFF and an all-0x00 buffer; the planes against the original plotter run on them; the owner map; at the copier the sprites against plane 0 on the screen, the buffer against a model, and the ULA plus the ink against the original's buffer; unit cases and 15 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "barbarian_the_ultimate_warrior.nex",
+   "md5": "e69a04003e65ea7aca5be9baee6a7eb2"
+  },
+  "sprites": {
+   "file": "barbarian_the_ultimate_warrior_sprites.nex",
+   "md5": "bec789df7542c322307f9f374da434d5"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Barbarian: The Ultimate Warrior",
+  "engine_col": "barbarian_the_ultimate_warrior (barbarian_the_ultimate_warrior.md)",
+  "build": "barbarian_the_ultimate_warrior_sprites.nex (both fighters, the third actor and every object piece as 4-bit sprites, one colour a figure type; arena, panel and text on the ULA)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; recordings of later arenas, the sorcerer and menus"
+ },
+ "checks": [
+  "asm2profile:barbarian_the_ultimate_warrior"
+ ],
+ "techniques": [
+  {
+   "application": "barbarian_the_ultimate_warrior.redirect",
+   "id": "patch.scratch-redirect",
+   "revision": 2,
+   "target": "the one plotter run twice on two scratch planes in the slot-1 page: ink and opacity, the live buffer keeps the scenery",
+   "phases": []
+  },
+  {
+   "application": "barbarian_the_ultimate_warrior.restore-speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside each hook, the caller's NR 7 kept in the hook page and put back",
+   "phases": []
+  },
+  {
+   "application": "barbarian_the_ultimate_warrior.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "start-up tail at the printer buffer, the bytes put back from the page before the game starts",
+   "phases": []
+  },
+  {
+   "application": "barbarian_the_ultimate_warrior.readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "readers of the buffer over the whole recording: the plotter's own edge reads, the copier and one text routine; no logic reads figure pixels",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/barbarian_the_ultimate_warrior.md#pacing-measurement"
+   ],
+   "coverage": "the one recording: 28,340 frames",
+   "result": "frame-wait game (EI/HALT, then the copier); the hooks' time per frame is measured by the verify (see the notes)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/barbarian_the_ultimate_warrior.md#dependency-investigation"
+   ],
+   "coverage": "the whole recording: every read and write of the buffer by code address; one R read",
+   "result": "no logic reads figure pixels; R is read once as a random source and not preserved"
+  },
+  "decision": "two-plane scratch redirect of the one plotter; figures as sprites from the copier's entry; one colour a figure type",
+  "next_experiment": "JNext pace meter on the build: penalty within 5 % in a fight"
+ },
+ "results": [
+  {
+   "application": "barbarian_the_ultimate_warrior.redirect",
+   "check": "replay IDENTICAL",
+   "scope": "the one recording",
+   "evidence": "games/barbarian_the_ultimate_warrior.md",
+   "status": "pass",
+   "build": "bec789df"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/barbarian_the_ultimate_warrior_hooks.asm": "156ba21a4db034f2",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/barbarian_the_ultimate_warrior.json": "37a9aa7b615b3669",
+   "docs/sites/barbarian_the_ultimate_warrior.json": "aa8cd58943e0bdf3",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/barbarian_the_ultimate_warrior.py": "fda531b0f2ac3ad0",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "b8a7417716b3905f",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "d56c14a81e651fb8",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "847279b9ef069d1d",
+   "proof": "cfb9a77f711fadc9",
+   "rom": "sinclair",
+   "dispatch": "13efbfe088a98e59"
+  },
+  "date": "2026-12-13",
+  "accepted": "barbarian_the_ultimate_warrior"
+ },
+ "checked": {
+  "deps": {
+   "asm/barbarian_the_ultimate_warrior_hooks.asm": "156ba21a4db034f2",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/barbarian_the_ultimate_warrior.json": "37a9aa7b615b3669",
+   "docs/sites/barbarian_the_ultimate_warrior.json": "aa8cd58943e0bdf3",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/barbarian_the_ultimate_warrior.py": "fda531b0f2ac3ad0",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "755b3d290d6eaaeb",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "3c15aeddd731e510",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "bc469f719b9946e1",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "847279b9ef069d1d",
+   "proof": "cfb9a77f711fadc9",
+   "rom": "sinclair",
+   "dispatch": "6802566628c9ca68"
+  },
+  "date": "2026-12-13",
+  "accepted": "barbarian_the_ultimate_warrior"
+ }
+}

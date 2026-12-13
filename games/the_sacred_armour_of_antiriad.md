@@ -3,11 +3,14 @@
 Techniques: `patch.pixel-ownership`, `patch.attribute-shadow`, `detect.tracked-unit`
 
 ## Next session
-Stage: 2 (build) NOT STARTED: stopped after the attribute probe (2026-12-12), design below needs a bigger session.
-Inputs: game.z80 (sha256 3d5a1179cd02), rec.rzx (28,453 frames, whole recording; the older "5001" is only where the first survey stopped); whole-recording survey out_full.
-Branch: add-the_sacred_armour_of_antiriad (notes only). Owner's "Defaults" answer (2026-12-10) applies.
-Start with: the attribute-shadow design (section "Stage 2 findings"); sites table docs/sites/<engine>.json first.
-Open: reader hooks for 8 attribute read sites, painter redirect, sprite hooks for 13 object records, room-redraw hide-all, colours per figure type.
+HELD (2026-12-13): analysed to stage 2, no engine, sites table, hooks or record exists; this file lands alone so the analysis is kept.
+BLOCKER: gameplay reads back the attribute cells the figure painter writes, as an object collision and identity map. The painter 0xBCC0 fills the cells under a figure with the figure colour D, only where the cell equals the background attribute (0x6598, value 6); 0xBCDF puts the background back. Readers measured over the whole recording (28,453 frames, reads that hit a painted cell of all reads): 0xC31A 2,260 of 6,856; 0xC3A9 798 of 959; 0xC3B3 911 of 959; 0xC61A 4,172 of 4,578; 0xC624 5,452 of 15,131; 0xD06D 25 of 511; CPIR at 0xD7FF (the background-colour changer 0xD78B) 174 of 8,704; values seen 2-7 and 0x42/0x46/0x47. Why it blocks: removing the paint changes gameplay, so the sprite overlay cannot simply stop the painter, and the XOR and back-buffer cards do not fit (masked AND/OR draw with an undo delta, no back buffer composer).
+Candidate design (not built): patch.attribute-shadow in its cheap form: suppress the two paint stores (same-length CP (HL) at 0xBCCC and 0xBCEB, timing kept) so the ULA keeps scenery colours; keep a small painted-cell list in hook state (per object rectangle from the IX record bytes 37-40 and its flag buffer, colour D); hook every attribute reader above to return D for a painted cell and the ULA value otherwise; hide all sprites at room redraw. Sprites from the draw sites 0xB53E (masked), 0xB543 (OR) and 0xB5E3 (XOR), hidden at the erases 0xBD85 and 0xBDCF.
+Decision needed from the owner: fund this build (about 8 reader sites, the paint redirect, 13 object records; hook memory in slots 2-4, the game uses the printer buffer 0x5B00; each patched read verified against a model of the original attribute file) or leave the game as a plain .nex. Colour per figure type (hero, OR enemies, XOR effects) is the owner's default 4, still to choose.
+Stage: 2 (build) NOT STARTED, stopped after the attribute probe on 2026-12-12; the design was too big for one session.
+Inputs: game snapshot (sha256 3d5a1179cd02) and one human recording of 28,453 frames (the older 5001 is only where the first survey stopped); whole-recording survey. Owner's "Defaults" answer (2026-12-10) applies.
+Start with: the sites table docs/sites/the_sacred_armour_of_antiriad.json, then the detector, engine module and hooks, then the record.
+Open: reader hooks for the 8 attribute read sites, painter redirect, sprite hooks for 13 object records, room-redraw hide-all, colours per figure type.
 
 ## Snapshot and start (0b)
 48K, PC 0xAC2E in RAM (game running, not a loader snapshot), IM 2 (vector 0xFEFF -> 0xFDFD -> 0xD2C1), DI, SP 0xFFE2, border 0, no inspect warning. Plain game.nex: no proven-safe tail location (converter default used), simulated boot OK. Recording is human-played.
@@ -42,8 +45,12 @@ Also: recording gaps: one area, no armour-pickup scenes, no pause or death, no s
 Attach: preview.png, game.nex (plain, hardware test).
 
 ## Lessons
-- [local: engine specific mixed XOR erase, masked draw and cell colours] this game erases by an XOR delta kept in an undo buffer and recolours whole attribute cells, so neither pure XOR nor back-buffer cards fit as they are.
-- [local: unreached call belongs to the HUD copier] the one unreached CALL site at 0xD77E is the scanner panel copy, a non-figure site, so stage 0 exit holds.
+- [kb lesson.figure-colour-cells-read-back-as-map: Antiriad gameplay reads the cells the figure painter writes] failed: the stage-0/1 plan chose patch.attribute-shadow but treated the readers as unknown ("likely yes" for painted figure attributes); until the stage-2 scan of 0x5800-0x5AFF readers was run the design could not be costed. Measured: 6 reader routines hit painted cells thousands of times (0xC624 5,452, 0xC61A 4,172, 0xC31A 2,260), so the paint cannot be dropped. Cost: the build was stopped after the probe, no engine. Warning sign: the survey's unknown list already named render.paints_figure_attributes and the gameplay attribute readers as open.
+- [kb lesson.figure-colour-cells-read-back-as-map: a cheap shadow must replace every reader] worked: probing the readers on painted cells by a simulated replay of the whole recording (count of reads that hit a painted cell per reader) separated readers that matter (0xC3B3 911 of 959) from near-miss ones (0xD06D 25 of 511) and gave the list of sites to hook; applies when the recording exercises the readers, and it does not cover levels, rooms or pickups not in the recording.
+- [local: mixed XOR erase, masked draw and cell colours] worked: the probe showed that this game erases by an XOR delta kept in an undo buffer and recolours whole attribute cells, so a sprite is exactly the graphic bits g (new = (old AND mask) OR g, delta new^old at DE+256) and the overlay keeps every ULA write; neither pure XOR nor back-buffer cards fit as they are.
+- [local: unreached call belongs to the HUD copier] worked: the one unreached CALL site 0xD77E is the scanner panel copy, a non-figure site, so the stage 0 exit holds.
+- [local: design needs a larger session than one] failed: the design covers 13 objects and 8 attribute reader sites; the work was stopped after the probe because it was too big for one session. Sign: the stage 0 GATE only counts plotter call sites and says nothing of readers.
+- [doc docs/LEARNING_CAPTURE.md §5. Blocked or held games] process: the analysis stopped early was kept only on a branch; the blocker and measured numbers now live in this file and the shared lesson.
 
 ## Friction
 - reuse: [none: existing survey reused, nothing else to reuse]
@@ -53,9 +60,9 @@ Attach: preview.png, game.nex (plain, hardware test).
 - scratch: [none: no scratch scripts]
 
 ## Technique use
-- patch.pixel-ownership: no help: chosen from the survey, not exercised before stage 2
-- patch.attribute-shadow: no help: chosen from the survey, not exercised before stage 2
-- detect.tracked-unit: no help: chosen from the survey, not exercised before stage 2
+- patch.pixel-ownership: used: chosen from the survey; the stage 2 probe read the draw and erase paths, nothing built
+- patch.attribute-shadow: used: its precondition (readers of painted cells) probed in stage 2 and found; cheap form designed, not built
+- detect.tracked-unit: used: the 13 object records walked from the update at 0xB4D6; nothing built
 
 ## Lesson use
 - [none: read the survey list only]
