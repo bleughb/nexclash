@@ -89,6 +89,20 @@
    "revision": 4,
    "target": "hooks at 28 MHz; the cost is modelled, see the notes",
    "phases": []
+  },
+  {
+   "application": "automania.pacing",
+   "id": "detect.pacing-structure",
+   "revision": 4,
+   "target": "no frame sync and no interrupt taken in the whole recording: hook time is slowdown, modelled in the verify",
+   "phases": []
+  },
+  {
+   "application": "automania.readers",
+   "id": "detect.gameplay-screen-readers",
+   "revision": 2,
+   "target": "the one logic reader of attribute cells 0xBFB2: the neutralised-paint replay shows the player's paint is not read back",
+   "phases": []
   }
  ],
  "feasibility": {

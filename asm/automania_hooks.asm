@@ -237,7 +237,7 @@ e_clear: push hl
 ; screen: the same wipe as the play-area clear.
 e_room: call wipe
         ld a,(SITE_LOCAL_ROOM_MODE)
-        jp SITE_ROOM_DRAW + 3
+        jp SITE_LOCAL_ROOM_DRAW + 3
 
 ; every sprite hidden, the live-figure table emptied; every register kept
 wipe:   push af

@@ -26,7 +26,7 @@
    "note": "clears the play area (lines 24-191, no XOR erase) and sets its attributes to 0x46 (called from the title, the room changes and the death paths). Patched: the three displaced PUSHes, then every figure sprite is hidden and the live-figure table cleared"
   },
   {
-   "name": "room.draw",
+   "name": "local.room.draw",
    "addr": "0xF31F",
    "bank": 0,
    "bytes": "3a23f2fe01",

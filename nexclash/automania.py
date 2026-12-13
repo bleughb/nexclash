@@ -25,7 +25,7 @@ S = T.site
 CMP = tuple(hooklib.CMP)
 
 PLOT, EXIT, CLEAR, CELL = S('plotter.entry'), S('plotter.exit'), S('screen.clear'), S('local.cell.plotter')
-ROOM = S('room.draw')
+ROOM = S('local.room.draw')
 POS, GFX, ROWS = S('local.plot.pos'), S('gfx.table'), S('local.rows.table')
 STATICS = tuple(S('local.plot.static%d' % i) + 3 for i in (1, 2, 3, 4))      # not-address: the CALLs are 3 bytes long
 SCRATCH, TAIL = S('scratch.area'), S('start.tail')
@@ -149,7 +149,7 @@ class Patch:
 
     @staticmethod
     def _name(a):
-        return {PLOT: 'plotter.entry', EXIT: 'plotter.exit', CLEAR: 'screen.clear', ROOM: 'room.draw'}[a]
+        return {PLOT: 'plotter.entry', EXIT: 'plotter.exit', CLEAR: 'screen.clear', ROOM: 'local.room.draw'}[a]
 
 
 class PlainPatch(Patch):
