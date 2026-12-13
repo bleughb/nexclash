@@ -1,6 +1,6 @@
 # la_espada_sagrada (48K, side-view jungle action game, back buffer with dirty-cell copier)
 
-Techniques: `patch.scratch-redirect`, `patch.attribute-shadow`, `patch.pixel-ownership`
+Techniques: `patch.ink-rectangle-sprites`, `optimise.pattern-cache`, `patch.tail-restore`
 
 ## Next session
 Stage 2 analysis done (gate verdict HARD, not blocked; no attribute-shadow readback found). Builder starts at: hook site 0xD2D2 (CALL 0xD495 in the entity-list loop), tail in untouched 0x7B89-0x7CFF (375 B, never touched in 68,676 frames) via the tail-restore card (SP 0xFFFE), colours per record address, hide-points, then engine + record.
@@ -83,14 +83,12 @@ Attach: preview.png, game.nex (plain build FAILED in the survey, needs the tail-
 - reuse: [none: existing survey reused, nothing else to reuse]
 - retries: [local: one wrong truth check and one test-state mistake, each fixed within the stage] the full pipeline was run three times in quick mode before the first full verify; causes: my own test code
 - environment: [none: no environment lesson]
-- hand-rolled: [none: nothing hand-rolled; disassembly with sna2skool]
-- hand-rolled note: tile derivation by the game's own plotter is engine code (derive in the module); the image-byte hash probe and the cache simulation stay in private scratch
+- hand-rolled: [local: tile derivation by the game's own plotter is engine code and specific to this plotter] the image-byte hash probe and the cache simulation stay in private scratch
 - scratch: [local: probes stay private, covered by existing tools] census and trace probes kept only in the private scratch folder; both are small rzx.trace / rzx.scan loops already covered by tools/probes/attr_census.py and rzx_census.py
 
 ## Technique use
-- patch.scratch-redirect: used: analysis only, readers and writers listed, builder applies it
-- patch.attribute-shadow: used: analysis only, readers and writers listed, builder applies it
-- patch.pixel-ownership: used: analysis only, readers and writers listed, builder applies it
+- patch.ink-rectangle-sprites: used: every plotter-called figure as sprite tiles of its image, the game's attribute ink the palette offset, plot and attribute paint skipped
+- patch.tail-restore: used: card read; explicit tail at 0x7B89 (SP 0xFFFE) boots in the build check
 - optimise.pattern-cache: used: card read first (docs/techniques/optimise.pattern-cache.md); the shared asm/lib/hlib_pcache.asm used as in jack_the_nipper_2: 64 pair slots, key = 1 | pair<<8, never evict the current or previous commit's slots
 
 ## Lesson use
