@@ -39,8 +39,14 @@ Findings not yet lessons: none; every one is in "## Lessons".
 - Sprites: slot = record index 0 to 3 for monsters, 4 Dingo, 5 Ted; 6 at most, against 128 in total and 105 per line. Patterns: the 16x16 unshifted image of each graphic selector (shift 0 of the pre-shifted data, first two bytes of each three-byte row): Dingo 16 images (direction byte 0xEF4F 0-3 x frame byte 0xEF50 0-3, all 16 seen), Ted 8 images (byte 0x7F7A 0-7, all seen), monsters selected by record byte +6 (0 or 1 in every plot; the exact image index also depends on +5 and +7, builder to derive from 0xC13E-0xC17E), so a few dozen patterns in all; the pattern cache keeps them in the 128 pattern slots (`optimise.pattern-cache`), a graphic is uploaded once.
 - Colours (proposals, one per figure type): monsters 0x43 bright magenta as the original paint, Dingo and Ted bright white as the original paint (one of the two could be changed to tell them apart: Ted bright cyan is the proposal).
 - The attribute stores: replace each `LD (HL),A` (0x77) of the 36 sites by `CP (HL)` (0xBE), same 7 T and same access, so timing and every register but F are unchanged (the flags are rewritten by the next instruction in every one of the three paint routines: to be proven by the verify, not assumed).
-- Start-up tail and hook memory: see "## Memory" below.
+- Start-up tail and hook memory: see "## Memory".
 - Pace estimate: the hooks add about 300 T per plot (five to seven plots) plus the commit (about 1,500 T for six sprites): about 3,500 T = 1 ms; the original loses 0.9 % of updates to a whole frame at that much added work. Whether hook time is repaid (`patch.pace-limiter`) is for the builder to measure; the frame-wait HALT at 0x93D0 absorbs it when the slack is there.
+
+## Memory (whole recording, 46,628 frames; survey scan)
+- Never touched: 0xA8FE-0xAD1D (1,056 bytes), 0xA097-0xA2CF (569), 0x9E5A-0xA07D (548), 0xBDFE-0xBFFF (514), 0x8881-0x8A74 (500), 0x81FE-0x83EB (494). Hook code (five entry hooks, the commit, the pattern conversion: estimated 600 to 900 bytes) goes in 0xA8FE-0xAD1D, the sprite shadow table and the pattern cache tags in 0x9E5A-0xA07D or 0x8881 (to be sized by the builder; the proposal, not a proof of fit).
+- Start-up tail: 0x5B00 (printer buffer 0x5B00-0x5BFF not touched in the recording, above the lowest SP 0x5E5D); the plain conversion's tail was checked there by the short survey. The ROM interrupt handler (IM 1, 0x0038) runs 138 distinct instructions, reads IY (sysvars 0x5C3A), keeps 16 bytes below the interrupted SP; slots 1, 3 and 7 are never touched.
+- No instruction wrote to any hook site over the whole recording (`scan --writers` on 0x9D5B-0x9EFF, 0xA552-0xA598, 0xC065-0xC1F4, 0xC318-0xC420, 0x93BC-0x9410: 0 writers each), so no self-modifying site; the plotters' own graphics (0xE34E, 0x6C00) are read only.
+- Screen writers other than the figure plotters (not touched by the design): tile and text writers 0x8C3B.., 0x8ED8, 0x8FFD, 0x90C7, 0x9553, 0x960D, 0x9907 (291,392 pixel bytes, 9,106 calls, one of its eight callers 0x9538 unreached), 0x9944, 0x9B2E..., and the attribute writers 0xAE92 and 0xB07C (HUD, lives and level text, 11,156 and 378 stores; not classified further).
 
 ## Not covered
 - Anything the recording does not show: levels beyond those played, the game-over and high-score screens (text only), the squash animations at the three unreached call sites.
@@ -72,7 +78,9 @@ Findings not yet lessons: none; every one is in "## Lessons".
 - detect.tracked-unit: helped: record table 0x5E88 stride 21 gives position and graphic of each monster
 
 ## Lesson use
+- lesson.nop-stores-keep-timing: helped: the paint stores become CP (HL), same 7 T, as the design says
 - lesson.figure-colour-cells-read-back-as-map: helped: measured before design, as it says
 - lesson.count-moving-figures-not-plotter-records: helped: see the worked bullet
 
 ## Stage log
+- 2026-12-13 stage 2 (analysis and design, no build) (whole-recording attribute-reader scan and undo-the-stores differential, figure census, pacing, sites, design): about 1.4 h, about 110 tool calls, 1 retry (verifier-mistake).

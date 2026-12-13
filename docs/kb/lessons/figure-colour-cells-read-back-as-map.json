@@ -21,6 +21,12 @@
    "text": "Counter-case: the whole recording shows the figure plotter writes pixels only and no instruction reads the attribute area for logic, so the paint can stay off.",
    "quote": "attribute area read only by the ROM CLS",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/dingo.md",
+   "text": "Dingo: one reader of the attribute file (149 reads, value overwritten by every caller); an undo-the-stores digest compare over the whole recording shows nothing depends on the painted cells, so the paint is removable",
+   "quote": "889,332 stores undone, 46,627 frames",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",
