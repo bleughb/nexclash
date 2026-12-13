@@ -75,7 +75,7 @@ class Patch:
         self.slot1 = (ALT_PAGE, self.regblock)
         self.altrom = (CODE, self.regblock + 20)      # the bytes the build puts over Sinclair's ROM (the rest is the whole image)
         from .build import rom48
-        page = bytearray(rom48()[0x2000:0x4000])
+        page = bytearray(rom48()[0x2000:0x4000])    # not-address: the ROM half copied into the page (offsets in the ROM image)
         page[CODE - PAGE_BASE:CODE - PAGE_BASE + len(self.hooks)] = self.hooks
         self.page = bytes(page)
         self.extra_banks = {ALT_PAGE // 2: self.page + bytes(8192)}
@@ -393,14 +393,14 @@ def paint_event(patch, ret, get, R, ns, psite, foot):
     o = _Ov(get)
     so = machine(Sim, o, list(R), 'o')
     so.set_tracer(_Ports(ports=[]))
-    ok, _t = _run(so, {ret}, 30000)
+    ok, _t = _run(so, {ret}, 30000)    # not-address: instruction budget of the unit case
     ns2 = ns.copy()
     p = _OvP(get, psite, ns2)
     sp = machine(Sim, p, list(R), 'p')
     install(sp, ns2.nextreg)
     sp.set_tracer(_Ports(ns=ns2))
     try:
-        ok2, _t = _run(sp, {ret}, 30000, ns2)
+        ok2, _t = _run(sp, {ret}, 30000, ns2)    # not-address: instruction budget of the unit case
     except Exception as x:
         return ['patched run crashed: %s' % str(x)[:60]], 0, 0, 0, 0
     if not ok or not ok2:
@@ -779,15 +779,15 @@ def setup_failures(patch):
     mem = bytearray(65536)
     a = patch.setup_call
     mem[a:a + len(patch.stub_extra)] = patch.stub_extra
-    mem[0xFEFE], mem[0xFEFF] = 0xF0, 0xFF
+    mem[0xFEFE], mem[0xFEFF] = 0xF0, 0xFF    # not-address: scratch stack of the unit case (simulator only)
     R = [0] * 28
-    R[12] = 0xFEFE
+    R[12] = 0xFEFE    # not-address: scratch stack of the unit case (simulator only)
     R[24] = a
     ns = NextState()
     sim = machine(Sim, mem, R, 'setup')
     install(sim, ns.nextreg)
     sim.set_tracer(_Ports(ns=ns))
-    ok, _t = _run(sim, {0xFFF0}, 5000)
+    ok, _t = _run(sim, {0xFFF0}, 5000)    # not-address: stop address of the unit case (simulator only)
     if not ok:
         return ['setup did not return']
     fl = []

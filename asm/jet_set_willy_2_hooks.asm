@@ -29,7 +29,7 @@ V_GEN     EQU V_R + 3
 V_CAND    EQU V_R + 4
 TAB_END   EQU V_R + 5
         ASSERT (KLO & 255) == 0
-        ASSERT TAB_END <= 0xFF00
+        ASSERT TAB_END <= 0xFF00    ; not-address: upper bound of the hook tables
 NSPR      EQU 10                                ; not-address: sprites used (guardian records 0-8, Willy 9)
 ESIZE     EQU 8                                 ; not-address: bytes of one shadow entry
 WILLY_I   EQU 9                                 ; not-address: Willy's entry
