@@ -61,6 +61,13 @@ lenslok_fb - Firebird's Lenslok (Elite): a subroutine LD IX / LD IY,5C3A / LD A,
   the right code. The skip turns the one CALL of the routine into three NOPs, so the game starts with no Lenslok;
   and the code entry loop's CALL key into XOR A / RET / NOP for a snapshot taken inside the Lenslok (after the lens
   size screen, which still wants ENTER).
+
+iff_code - the IFF code from the manual (F-16 Combat Pilot): "PAGE n, PARAGRAPH n, WORD n", a typed-word loop
+  (CALL key twice, CP 0D / JP Z,done, CP 8) and a compare of the word's code against a table entry (POP IX /
+  CP L, H, C, B against (IX+2..5)), right: POP BC / wait for ENTER up / RET, wrong: retry. The code sits in the
+  screen once loaded from the tape. The skip turns the loop's first CALL key into a JR past the second, and the
+  instructions there into POP BC / POP IX / JP right-code path, so the question goes on with no word typed (also
+  for a snapshot taken in the key routine).
 """
 import re
 
@@ -156,7 +163,20 @@ FB_LOOP = re.compile(rb'\x76\xED\x4B..\x0B\xED\x43..\x78\xB1\x28\x22\xCD..\x28\x
 FB_KEY = 0x0E                   # the loop's CALL key, from the HALT
 FB_REACH = 0x800
 
-MENU = 'Skip manual check'     # the option's name (at most 25 characters)
+# IFF code from the manual (F-16 Combat Pilot): "PAGE n, PARAGRAPH n, WORD n" with a typed-word loop LD IX,buf /
+# LD B,7 / PUSH BC / CALL key / AND A / JR NZ,-6 / CALL key / AND A / JR Z,-6 / CP 0D / JP Z,done / CP 8 / JR NZ;
+# done (IF_DONE bytes on) POP BC; then, at most IF_REACH bytes on, POP IX (the code's table entry) and the compare
+# CP L / JR NZ / CP H / JR NZ / CP C / JR NZ / CP B / JR NZ (each against (IX+2..5)) / POP BC / wait for ENTER up /
+# RET (right) and POP BC / DEC B / JP NZ,retry / JP again (wrong)
+IF_LOOP = re.compile(rb'\xDD\x21..\x06\x07\xC5\xCD..\xA7\x20\xFA\xCD..\xA7\x28\xFA\xFE\x0D\xCA(..)\xFE\x08\x20', re.S)
+IF_DONE = 0x58
+IF_POPIX = re.compile(rb'\xDD\xE1\x2A..\xED\x4B..\xED\x5B..\xAF', re.S)
+IF_CMP = re.compile(rb'\xDD\x7E\x02\xBD\x20\x1D\xDD\x7E\x03\xBC\x20\x17\xDD\x7E\x04\xB9\x20\x11\xDD\x7E\x05\xB8'
+                    rb'\x20\x0B\xC1\x01\xFE\xBF\xED\x78\xCB\x47\x28\xF7\xC9\xC1\x05\xC2..\xC3..', re.S)
+IF_OK = 0x18                    # the right-code path's POP BC, from the compare's start
+IF_REACH = 0x100
+
+MENU = 'Skip manual check'    # the option's name (at most 25 characters)
 WHAT = ('no question from the printed material: the check the game asks before going on (Level 9: the troll at '
         'RESTORE; Jet Set Willy: the colour-code card; Digital Integration: the security code) always passes')
 
@@ -338,9 +358,32 @@ def lenslok_fb(banks):
     return out
 
 
+def iff_code(banks):
+    """Sites of the IFF-code question, two for each: the typed-word loop's first CALL key -> JR to the instruction
+    after the second CALL key (whole instructions: JR +7 / NOP), and that instruction on -> POP BC (the loop's
+    counter) / POP IX (the table entry the compare would pop) / JP right-code path (POP BC / wait for ENTER up /
+    RET, as a right answer). A snapshot taken in the key routine returns there too. [(bank, offset, original, new)]"""
+    out = []
+    for bank in sorted(banks):
+        b = banks[bank]
+        for m in IF_LOOP.finditer(b):
+            l = m.start()
+            base = int.from_bytes(m.group(1), 'little') - (l + IF_DONE)    # the address this bank's offset 0 runs at
+            if base & 0x3FFF or b[l + IF_DONE] != 0xC1:
+                continue                                    # JP Z,done is not this routine's POP BC: left alone
+            p = IF_POPIX.search(b, l + IF_DONE, l + IF_REACH)
+            c = p and IF_CMP.search(b, p.end(), p.end() + IF_REACH)
+            if not c:
+                continue
+            ok = (base + c.start() + IF_OK) & 0xFFFF
+            out.append((bank, l + 7, bytes(b[l + 7:l + 10]), b'\x18\x07\x00'))
+            out.append((bank, l + 16, bytes(b[l + 16:l + 22]), bytes([0xC1, 0xDD, 0xE1, 0xC3, ok & 0xFF, ok >> 8])))
+    return out
+
+
 KINDS = (('level9_troll', level9_troll), ('jsw_grid', jsw_grid), ('di_security', di_security),
          ('di_softlock', di_softlock), ('padlock_ppw', padlock_ppw), ('lenslok_input', lenslok_input),
-         ('lenslok_di', lenslok_di), ('lenslok_fb', lenslok_fb))
+         ('lenslok_di', lenslok_di), ('lenslok_fb', lenslok_fb), ('iff_code', iff_code))
 
 
 def find(snap):
@@ -407,6 +450,11 @@ def samples():
           0x632: _h('76 ED4B8BC7 0B ED438BC7 78 B1 2822 CD88C6 28ED CBAE 3A085C F5 D7 F1 2A86C7 77 23 2286C7 3A79C7'
                     '3C 3279C7 FE02 2804 18D0 37 C9 2199C7 11A1C7 0602 1A 13 BE 2805 C620 BE 2005 23 10F3 A7 C9 37 C9'),
           0x107C: _h('CD13C2')}
+    iff = {0x10EC: _h('DD216050 0607 C5 CDB77C A7 20FA CDB77C A7 28FA FE0D CA4451 FE08 20'),
+           0x1144: _h('C1'),
+           0x1162: _h('DDE1 2A6050 ED4B6250 ED5B6450 AF'),
+           0x11A1: _h('DD7E02 BD 201D DD7E03 BC 2017 DD7E04 B9 2011 DD7E05 B8 200B C1 01FEBF ED78 CB47 28F7 C9'
+                      'C1 05 C27940 C37440')}
     return {'level9_troll': ({3: _bank(l9)}, [(3, 0x100, _h('7940'), _h('2037'))]),
             'jsw_grid': ({2: _bank(jsw)}, [(2, 0x6B0, _h('CDC386'), _h('C3CA87')),
                                             (2, 0x73C, _h('01FEF7'), _h('E1AFC9')),
@@ -420,7 +468,9 @@ def samples():
             'lenslok_di': ({0: _bank(ld)}, [(0, 0x227B, _h('CDB6E2'), _h('C3C05D')),
                                             (0, 0x25F8, _h('CD00EE'), _h('AFC900'))]),
             'lenslok_fb': ({0: _bank(fb)}, [(0, 0x107C, _h('CD13C2'), _h('000000')),
-                                            (0, 0x640, _h('CD88C6'), _h('AFC900'))])}
+                                            (0, 0x640, _h('CD88C6'), _h('AFC900'))]),
+            'iff_code': ({5: _bank(iff)}, [(5, 0x10F3, _h('CDB77C'), _h('180700')),
+                                           (5, 0x10FC, _h('A728FAFE0DCA'), _h('C1DDE1C3B951'))])}
 
 
 def selfcheck():

@@ -615,7 +615,7 @@ only. nexclash/manualskip.py finds each kind of check by its code, never by the 
 on both sides of the change before writing. A snapshot with no known check fails the option rather than building
 without it.
 
-Kinds known (2026-12-12):
+Kinds known (2026-12-12, updated 2026-12-13):
 - **Level 9 RESTORE question** (Gnome Ranger, all three 128K parts). RESTORE asks for "page P, line L, word W" of
   The Gnettlefield Journal. The option writes one 2-byte A-code GOTO at the start of that routine, to the
   routine's own success tail, so the restore goes on without the question.
@@ -679,7 +679,18 @@ Kinds known (2026-12-12):
     the plain build asks "ENTER CODE:" and stays there, the option build reaches "Load New Commander (Y/N)?" and
     "Press Space, Commander". The same snapshot set to the loader's CALL (PC D07C, the routine's return addresses
     taken off the stack) shows the caller's change: plain goes into the Lenslok, the option build to the game.
-  - The Elite .z80 files on the database are cracked or taken after the Lenslok (not this shape).
+  - On the database, "Lenslock Protection (19xx)(-).z80" in the Elite folder holds the same code at the lens size
+    screen and is checked the same way (plain asks, the option build reaches the game). The other Elite .z80 files
+    are cracked or taken after the Lenslok (not this shape).
+- **IFF code from the manual** (`iff_code`: F-16 Combat Pilot). "PLEASE ENTER IFF CODE AT PAGE n, PARAGRAPH n,
+  WORD n": a typed-word loop, then a compare against a table entry; right goes on, wrong asks again. The option
+  turns the loop's first key CALL into a jump past the second, and the code there into the right-answer path, so
+  the question goes on with nothing typed.
+  - Checked in OverSpec (2026-12-13) on a 128K snapshot made from the [passworded] tape at the question: the plain
+    build keeps asking (also after a wrong word), the option build reaches the credits screen and the mission menu
+    with no key pressed.
+  - The code is in the screen memory once loaded from the tape (coded on tape), so the find works on snapshots.
+    The other F-16 tapes on the database are cracked.
 
 `python -m nexclash.sdsave check` tests each kind on a made-up routine of its shape. It also tests that a broken
 routine, another kind's routine and plain filler find nothing.
