@@ -1,0 +1,36 @@
+{
+ "id": "lesson.blitter-window-compose-prior-art",
+ "kind": "method",
+ "claim": "A small off-screen byte-per-pixel window, built with blitter fill and transparent 2D copies and then copied to the hidden Layer 2 screen or into a sprite pattern, can replace a full redraw in back-buffer and isometric engines.",
+ "limit": "A lead for the docs/DDMA.md evaluation; nothing measured here. Byte-per-pixel sources only; a transparent skip is not XOR / AND / OR; core 3.03.00+, so gate it and keep a CPU path. The source has no licence: ideas only.",
+ "evidence": [
+  {
+   "game": "reference",
+   "source": "https://github.com/seedy1812/blitter_test (release 0.4, 2026-12-13; z88dk C + asm, no licence)",
+   "text": "Clears a 32x32 window (fill), blits two clipped figures into it with a transparent index, copies it to the hidden Layer 2 screen by X/Y and flips; masks with a second blit after switching the transparent index; moves one masked result into a hardware sprite.",
+   "shown_on": "documentation"
+  },
+  {
+   "game": "reference",
+   "source": "Spectrum Next developers' discussion of that test, 2026-12 (an estimate, not a measurement)",
+   "text": "Unpacked tiles blitted a row at a time are said to redraw a whole screen in about 1-2 cm of raster; start just before the bottom of the display to avoid tearing, then send a prepared sprite-attribute buffer by DMA in the border.",
+   "shown_on": "documentation"
+  }
+ ],
+ "level": "inferred",
+ "area": "design",
+ "next_check": "Measure CPU against blitter for one real hook at its real byte counts on a core 3.03.00 board (docs/DDMA.md steps 1 and 5).",
+ "words": [
+  "blitter",
+  "ddma",
+  "window",
+  "layer2",
+  "isometric",
+  "back-buffer",
+  "compose",
+  "transparent",
+  "fill"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
