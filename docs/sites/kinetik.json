@@ -1,0 +1,115 @@
+{
+ "game": "kinetik",
+ "machine": "128K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xD7F6",
+   "bank": 0,
+   "bytes": "ed43f4d722f1d7110a0019eb",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the figure plotter: LD (55284),BC (B = row index, y = 191-B; C = x pixel) / LD (55281),HL (HL = record in the 10-record pool) / LD DE,10 / ADD HL,DE / EX DE,HL. XORs the OLD image (record +10..+19) and the NEW image in ONE call. Patched: JP to the entry hook (it runs the displaced 4-byte LD, reads HL, BC, the erase flag, sets the pending sprite)"
+  },
+  {
+   "name": "plotter.exit",
+   "addr": "0xDBA7",
+   "bank": 0,
+   "bytes": "ed7bb8dbc9",
+   "mask": "ffffffffff",
+   "note": "the plotter tail: LD SP,(56248) / RET. Patched: JP to the exit hook (it does the LD SP and RET itself; commits the pending sprite)"
+  },
+  {
+   "name": "local.plot.erase_entry",
+   "addr": "0xD7D7",
+   "bank": 0,
+   "bytes": "22f1d746234e2b3e0132f0d7cdf6",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "record removal: LD (55281),HL / LD B,(HL) / INC HL / LD C,(HL) / DEC HL / LD A,1 / LD (55280),A / CALL plotter. After it returns the record byte 0 is set to 0 (record free) (the erase flag variable is 0xD7F0)"
+  },
+  {
+   "name": "local.figures.alloc",
+   "addr": "0xD763",
+   "bank": 0,
+   "bytes": "32f3d7ed43f4d73e003288d721bbdb11",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "record allocation: LD (55283),A (A = figure type, graphic base 26620 + 384 * type) / LD (55284),BC / first free record (byte 0 = 0) / sets +0..+9"
+  },
+  {
+   "name": "local.figures.clear",
+   "addr": "0xD753",
+   "bank": 0,
+   "bytes": "3abadb4721bbdb11140036001910fbc932",
+   "mask": "ffffffffffffffffffffffffffffffffff",
+   "note": "clears every record of the pool (LD (HL),0 per 20 bytes) with no erase plot: the figures stay on the ULA until the room copy overwrites them. Patched: hide all sprites"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xD098",
+   "bank": 0,
+   "bytes": "1600ed73b8db7b3204d17832",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "room copy 0xD098 (4 callers): block copy of a whole room (pixels and attributes) to the screen. Overwrites figures without an erase. Patched: hide all sprites at entry"
+  },
+  {
+   "name": "plotter.pixel",
+   "addr": "0xD10D",
+   "bank": 0,
+   "bytes": "2132c5581600a7ed52ed525e",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "single-pixel XOR plotter (B row index, C x): the two dotted beams (6 callers 0xEE6A, 0xEE95, 0xEEC0, 0xEF88, 0xEFB3, 0xEFDE); each beam is a 50-entry FIFO of pixel positions (draw newest, erase oldest)"
+  },
+  {
+   "name": "gfx.table",
+   "addr": "0x67FC",
+   "kind": "data",
+   "bytes": "04200018180023c40044220049120092",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "figure graphics: 9 types x 8 pre-shifts x 48 bytes (16 rows x 3 bytes, XOR); base = 26620 + 384 * type; shift 0 is the pixel image, 16 wide, third byte 0"
+  },
+  {
+   "name": "local.rows.table",
+   "addr": "0xC3B4",
+   "kind": "data",
+   "bank": 0,
+   "bytes": "00400041004200430044004500460047",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "row address table: entry B at 50482 - 2 * B holds the screen address of line 191 - B (B = 0..191); the plotter reads 16 consecutive entries from B downwards-in-address"
+  },
+  {
+   "name": "local.tick.delay",
+   "addr": "0xCFA6",
+   "bank": 0,
+   "bytes": "32b9cffe00c811c800cd35d1",
+   "mask": "ffffffffffffff0000ffffff",
+   "note": "main loop tick: LD (nn),A / CP 0 / RET Z / LD DE,200 / CALL delay (0xD135, 36 T per count). One tick = about 13.7 kT (5.2 per frame). Patched (pace): the LD DE operand is lowered by the hook debt / 36"
+  },
+  {
+   "name": "local.plot.erase_flag",
+   "kind": "value",
+   "value": "0xD7F0",
+   "note": "variable 0xD7F0: 1 while the erase entry plots the blank graphic, else 0; the entry hook reads it"
+  },
+  {
+   "name": "local.figures.pool",
+   "kind": "value",
+   "value": "0xDBBB",
+   "note": "the figure record pool: 10 records of 20 bytes (0xDBBB..0xDC82), free when byte 0 = 0. +0 B (row index), +1 C (x), +2/+3 graphic base (type), +4 byte column, +6/+7 row table pointer, +8/+9 shifted graphic pointer, +10..+19 the previous values (old image to erase)"
+  },
+  {
+   "name": "local.figures.count",
+   "kind": "value",
+   "value": "0xDBBA",
+   "note": "variable 0xDBBA: number of records (10)"
+  },
+  {
+   "name": "local.plot.blank",
+   "kind": "data",
+   "addr": "0xDC83",
+   "bank": 0,
+   "bytes": "00000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the blank graphic (48 zero bytes) the erase entry draws as the new image"
+  }
+ ]
+}
