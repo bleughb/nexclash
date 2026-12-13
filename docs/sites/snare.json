@@ -1,0 +1,58 @@
+{
+ "game": "snare",
+ "machine": "128K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xCA06",
+   "bank": 0,
+   "bytes": "dd21f7c9dd6e032600cb2511fec91911",
+   "mask": "ffff0000ffffffffffffffff0000ffff",
+   "note": "the one figure plotter (every figure: 16x16, shifted in 2 px steps, attribute 2x2 painted); fields at C9F7..C9FD. Patched: JP to the hook, which replaces the whole routine and ends with RET"
+  },
+  {
+   "name": "local.loop.begin",
+   "addr": "0xB6D4",
+   "bytes": "325eb0325db03267b03e3232",
+   "mask": "ff0000ff0000ff0000ffffff",
+   "note": "play-loop setup, once per level and per retry, before the first draw pass at B747. Patched: JP to the hook (LD (B05E),A replayed): clear all sprites, enable the sprite layer"
+  },
+  {
+   "name": "local.loop.exit",
+   "addr": "0xB88C",
+   "bytes": "ed7b6cb0",
+   "mask": "ffff00ff",
+   "note": "the loop returns to the level sequence here (LD SP,(B06C) after DI). Patched: JP to the hook (LD SP,(nn) replayed, one pad NOP): clear all sprites, then JP B890"
+  },
+  {
+   "name": "frame.wait",
+   "addr": "0xB846",
+   "bytes": "216bb03e01be30fd3600c9",
+   "mask": "ff0000ffffffffffffffff",
+   "note": "software pace: waits until the ISR counter B06B reaches 2, then clears it (one game pass per 2 interrupts); not patched, read by the verify module"
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0xC1B0",
+   "bytes": "dd6e0126002929292929dd7e02b56f11",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "type-9 object handler: cycles the colour of its 2x2 attribute cells every pass (writes 0x5800+). Not patched in the first design; the cells hold black paper, the figure is a sprite"
+  },
+  {
+   "name": "local.gfx.table",
+   "addr": "0xB078",
+   "kind": "data",
+   "bytes": "f6ce7ccf70ce25d0abd0abd0abd0abd0",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "figure graphic pointer table: 4 words per type (type*8 + frame*2), then 33 bytes per anim step (attribute byte + 16 rows of 2 bytes). Read by the hook"
+  },
+  {
+   "name": "local.draw.call",
+   "addr": "0xC92E",
+   "bytes": "cd06ca3afbc9fe02",
+   "mask": "ffffffffffffffff",
+   "note": "the only CALL of the plotter (draw pass C8B5 loop): record index is C on the stack, record address under it; not patched"
+  }
+ ]
+}
