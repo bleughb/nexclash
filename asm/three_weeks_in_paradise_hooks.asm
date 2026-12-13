@@ -748,10 +748,6 @@ h_rest: ld a,(UCNT)
 ; ---- Layer 2 over the sprites: the cells of the room's front routine ----
 h_front:
         nextreg 0x69,0x80
-        ld a,(V_GBD)
-        ld hl,V_NOGB
-        or (hl)
-        call z,h_gb
         ld hl,FCL
         ld (V_FI),hl
 .l:     ld hl,(V_FI)
@@ -936,9 +932,6 @@ h_cell: push bc
 ; nothing on Layer 2: every cell that shows something back to transparent
 h_l2clr:
         nextreg 0x69,0
-        xor a
-        ld (V_GBD),a
-        ld (V_GBN),a
         ld hl,SHD
         ld bc,0                 ; b = row, c = column
 .l:     ld a,(hl)
