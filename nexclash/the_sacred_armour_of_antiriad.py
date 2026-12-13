@@ -32,7 +32,8 @@ SH_OFF = ATTR - 0x4000          # not-address: the map's offset inside an 8K pag
 RSP, RPC = 12, 24
 COLOURS = (None, 0x1F, 0xFC, 0xFF)    # not-address: sprite palette colour of draw kind 1 (masked), 2 (OR), 3 (XOR): RGB332
 COLOUR_NOTE = 'masked draws (the hero, 1 record) bright cyan, OR draws (3 records) yellow, XOR draws (9 records) white; provisional, the agent\'s choice'
-BLIT_DECISION = 'below the crossover'
+BLIT_DECISION = ('the tile rebuild is the only block move: 128 bytes a tile by OTIR of 4-byte source expansions, tiny copies that the CPU wins '
+                 '(lesson blitter-tiny-copies-cpu); no DMA state; kept on the CPU, below the crossover')
 DEAD = 64                       # not-address: stack bytes below SP a hook may leave different (its pushes and calls)
 
 # site name: (patch offset, patch length, hook symbol, resume: 'ret' (the return address on the stack at entry) or
@@ -477,11 +478,12 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                     st['hf'] = st['frame']
                     if st['hp'] is not None:
                         busy = (st['frame'] - st['hp'] - 1) * FRAME_T + r[25]
-                        c['record updates timed'] += 1
-                        c['update T original max'] = max(c['update T original max'], busy)
-                        c['update T patched max'] = max(c['update T patched max'], busy + st['bx'])
-                        if (busy + st['bx']) // FRAME_T > busy // FRAME_T:
-                            c['record updates that would overrun the frame'] += 1
+                        if busy < FRAME_T:             # an update the original finished inside its frame (the frame wait is the only HALT)
+                            c['record updates timed'] += 1
+                            c['update T original max'] = max(c['update T original max'], busy)
+                            c['update T patched max'] = max(c['update T patched max'], busy + int(st['bx']))
+                            if busy + st['bx'] > FRAME_T:
+                                c['record updates that would overrun the frame'] += 1
                     st['hp'] = st['frame']
                     st['bx'] = 0
             elif a == pc and (a in sites or a in watch):
@@ -832,5 +834,7 @@ def auto(a, z80, name, out, say):
 
 
 def blitter_line(c, fr):
-    return ('Blitter evaluation: CPU: %d bytes a frame in blocks (pattern uploads by OTIR of 4 bytes, room copy LDIR 512), worst frame %d, %d tiles in %d frames; %s' % (
-        c['block bytes sum'] / fr, c['block bytes frame max'], c['sprite tiles built'], fr, BLIT_DECISION))
+    return ('Blitter evaluation: CPU: %d bytes a frame in blocks of 128 (one pattern a tile; room copy LDIR 512), worst frame %d bytes, %d tiles in %d frames; '
+            'sprite work at 28 MHz costs %.0f T a frame at the game clock, worst %d T of %d; %s' % (
+                c['block bytes sum'] / fr, c['block bytes frame max'], c['sprite tiles built'], fr, c['extra T sum'] / fr,
+                c['extra T frame max'], FRAME_T, BLIT_DECISION))

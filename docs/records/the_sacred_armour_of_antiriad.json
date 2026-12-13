@@ -1,0 +1,122 @@
+{
+ "name": "the_sacred_armour_of_antiriad",
+ "order": 440,
+ "game": "The Sacred Armour of Antiriad (48K)",
+ "doc": "games/the_sacred_armour_of_antiriad.md",
+ "engine": "the_sacred_armour_of_antiriad",
+ "reference": "the_sacred_armour_of_antiriad",
+ "inputs": {
+  "snapshot": {
+   "name": "the_sacred_armour_of_antiriad.z80",
+   "md5": "d56dd787554fb27e4dc8d20bd8cced91",
+   "path": "the_sacred_armour_of_antiriad/the_sacred_armour_of_antiriad.z80",
+   "note": "48K snapshot, game running"
+  },
+  "recordings": [
+   {
+    "name": "rec.rzx",
+    "md5": "4260407db79611671e95a366f0455760",
+    "path": "the_sacred_armour_of_antiriad/rec.rzx",
+    "role": "play: 28,453 frames, human"
+   }
+  ]
+ },
+ "modules": [
+  "the_sacred_armour_of_antiriad"
+ ],
+ "own_modules": [
+  "the_sacred_armour_of_antiriad"
+ ],
+ "data": [
+  "docs/profiles/the_sacred_armour_of_antiriad.json",
+  "asm/the_sacred_armour_of_antiriad_hooks.asm",
+  "docs/sites/the_sacred_armour_of_antiriad.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "rec.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto: per-hook differential on a paged colour-map shadow, sprite pixels at every figure hook and at every frame end, visible colour cells, unit cases, negative controls, boot checks"
+ },
+ "outputs": {
+  "plain": {
+   "file": "the_sacred_armour_of_antiriad.nex",
+   "md5": "da6ff8f0b4bf648cb3ad9406e435c8b1"
+  },
+  "sprites": {
+   "file": "the_sacred_armour_of_antiriad_sprites.nex",
+   "md5": "0b30b6193bdea99adfdae837adf1bfa1"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "The Sacred Armour of Antiriad (48K)",
+  "engine_col": "the_sacred_armour_of_antiriad (the_sacred_armour_of_antiriad.md)",
+  "build": "game_sprites.nex (figures as 16 x 16 4-bit sprites, one colour per draw kind; scenery, HUD and text stay on the ULA; the colour map shadowed in a Next page; sprite work at 28 MHz)",
+  "software": "replay of the recording, unit cases, negatives, boot checks",
+  "hardware": "not run",
+  "next": "hardware play; menus and message windows not covered"
+ },
+ "checks": [
+  "asm2profile:the_sacred_armour_of_antiriad"
+ ],
+ "techniques": [
+  {
+   "application": "antiriad.shadow",
+   "id": "patch.attribute-shadow",
+   "revision": 1,
+   "target": "the game reads the colour cells its figure painter writes; a paged shadow keeps the original map",
+   "phases": []
+  },
+  {
+   "application": "antiriad.restore",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "start-up tail restored before the game starts",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/the_sacred_armour_of_antiriad.md#verification"
+   ],
+   "coverage": "first 2,000 frames, update timing from frame 878",
+   "result": "sprite work at 28 MHz: worst frame extra 19,862 T of 69,888 at the game clock"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/the_sacred_armour_of_antiriad.md#verification"
+   ],
+   "coverage": "readers and writers of the colour map over the whole recording",
+   "result": "every reader and writer hooked; death dissolve and scanner copy read noise only"
+  },
+  "decision": "colour map shadow in a Next page plus figure sprites by draw kind",
+  "next_experiment": "hardware play of a room change and a pause"
+ },
+ "results": [
+  {
+   "application": "antiriad.shadow",
+   "check": "original against hook at every hook site, sprite pixels, visible colour cells",
+   "scope": "the replayed frames of the recording; see the notes",
+   "evidence": "games/the_sacred_armour_of_antiriad.md#verification",
+   "status": "pass",
+   "build": "0b30b619"
+  }
+ ]
+}
