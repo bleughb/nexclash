@@ -26,6 +26,7 @@ ENGINE = 'freddy_hardest'
 T = sitetable.load(ENGINE)
 S = T.site
 
+T_LINE, LINES = 228, 311       # not-address: the 128K timing the build runs in (HLIB_PACE_NL 311)
 ROM_ORG = 0x22D0                # not-address: where the hook page's code starts (above local.rom.free_from)
 PAGE_DATA = 0x3000              # not-address: from here the hook page holds scratch, tables and state (zero at start)
 ALT_PAGE = 24
@@ -58,7 +59,8 @@ def _asm_equ(*names):
 
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-H_N, H_GEN, H_PO, H_OVF, H_CNT, H_PREV, H_LIST, H_NSPR = _asm_equ('V_N', 'V_GEN', 'V_PO', 'V_OVF', 'V_CNT', 'V_PREV', 'LIST', 'NSPR')
+H_N, H_GEN, H_PO, H_OVF, H_CNT, H_PREV, H_LIST, H_NSPR, PACE_DEBT = _asm_equ('V_N', 'V_GEN', 'V_PO', 'V_OVF', 'V_CNT', 'V_PREV', 'LIST', 'NSPR', 'HLIB_V_PACE')
+PACE_DEBT += 4
 STACK_SKIP = 96                 # not-address: bytes below SP the hook's own pushes and the composer's use
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -103,7 +105,10 @@ class Patch:
     def new_sites(self, ram_of):
         """(address, old bytes, new bytes) from a reader of the unpatched bytes."""
         return [(POST, ram_of(POST, 3), b'\xCD' + self.syms['h_plot'].to_bytes(2, 'little')),
-                (RESTORE, ram_of(RESTORE, 4), b'\xCD' + self.syms['h_commit'].to_bytes(2, 'little') + b'\x00')]
+                (RESTORE, ram_of(RESTORE, 4), b'\xCD' + self.syms['h_commit'].to_bytes(2, 'little') + b'\x00'),
+                (S('screen.clear'), ram_of(S('screen.clear'), 3), b'\xCD' + self.syms['h_hide'].to_bytes(2, 'little')),
+                (S('local.attr.call_shots'), ram_of(S('local.attr.call_shots'), 3),
+                 b'\xCD' + self.syms['h_attr'].to_bytes(2, 'little'))]
 
     def apply(self, snap):
         if not snap.is128 or snap.port7ffd != 0x10:
@@ -132,6 +137,7 @@ class NextState:
         self.attr = [[0, 0, 0, 0, 0] for _ in range(128)]
         self.pat = bytearray(16384)     # not-address: size, mask or offset
         self.pat_at = 0
+        self.pat_bytes = 0
         self.pal = {}
         self.pal_i = 0
         self.events = []
@@ -153,6 +159,7 @@ class NextState:
         elif port & 0xFF == 0x5B:
             self.pat[self.pat_at % 16384] = val     # not-address: size, mask or offset
             self.pat_at += 1
+            self.pat_bytes += 1
         else:
             self.events.append(('out', port, val))
 
@@ -162,7 +169,7 @@ def _machine(Sim, mem, regs, ns, slot='o'):
     from .simpool import machine
     from . import z80n
     sim = machine(Sim, mem, regs, slot)
-    clock = hooklib.NextModel(sim, speed=ns.nr.get(7, 0))
+    clock = hooklib.NextModel(sim, speed=ns.nr.get(7, 0), t_line=T_LINE, lines=LINES)
 
     class Tr:
         def read_port(self, regs_, port):
@@ -212,8 +219,15 @@ def _rw():
 
 
 # ---------------------------------------------------------------------------------------------
-# Verify (B1: the post-clip hook)
+# Verify: every site, replayed from the recording
 # ---------------------------------------------------------------------------------------------
+
+HIDE = S('screen.clear')
+ATTR = S('local.attr.call_shots')
+RECT_COLS, RECT_ROWS = 6, 4             # not-address: the largest attribute rectangle the shot hook puts back
+ATTR_BUF = S('local.attr.buf')
+V_ATTR_SIZE = S('local.var.attr_size')
+
 
 def _render(get_pat, entries, bg, x0, y0, wp, h):
     """bg: {(col, row): byte} of the rectangle before the plot. Sprite tiles over it -> same dict."""
@@ -234,79 +248,153 @@ def _render(get_pat, entries, bg, x0, y0, wp, h):
     return out
 
 
-def event(patch, hp, get, regs, ns, Sim, ret):
-    """One converted post-clip point. -> (failures, info). hp: the hook page bytes (state carried between events)."""
+def sites_of(patch):
+    """The patched sites by name: [(addr, old, new)] in the order of Patch.new_sites."""
+    return dict(zip(('plot', 'commit', 'hide', 'attr'), (s for s in patch.new_sites(lambda ad, n: b'\0' * n))))
+
+
+def _setup_pair(patch, kind, hp, mem0, regs, ns, Sim):
+    """Original and patched machines from the same state, the patched with only this kind's site and the hook page."""
+    mo = bytearray(mem0)
+    so = _machine(Sim, mo, list(regs), NextState(), 'o')
+    mp = bytearray(mem0)
+    mp[0x2000:0x4000] = hp
+    a, old, new = [x for x in patch.new_sites(lambda ad, n: mem0[ad:ad + n]) if x[0] == KIND_PC[kind]][0]
+    mp[a:a + len(new)] = new
+    sp_ = _machine(Sim, mp, list(regs), ns, 'p')
+    return so, sp_, (a, len(new))
+
+
+KIND_PC = {'plot': POST, 'commit': RESTORE, 'hide': HIDE, 'attr': ATTR}
+KIND_END = {'plot': None, 'commit': RESTORE + 4, 'hide': HIDE + 3, 'attr': ATTR + 3}
+
+
+def _list_of(mem, n):
+    out = []
+    for i in range(n):
+        b = H_LIST + 4 * i
+        out.append((mem[b], mem[b + 1], mem[b + 2], mem[b + 3]))
+    return out
+
+
+def run_kind(patch, kind, hp, mem0, regs, ns, Sim, ret=None, mode='normal'):
+    """One hook from one state: -> (failures, info). hp: the hook page bytes, updated in place from the patched run."""
     fl = []
     info = {}
     sp = regs[12]
-    mem0 = bytes(get(a) for a in range(65536)) if not isinstance(get, (bytes, bytearray)) else bytes(get)
-    # original
-    mo = bytearray(mem0)
-    so = _machine(Sim, mo, list(regs), NextState(), 'o')
+    end = ret if kind == 'plot' else KIND_END[kind]
+    stk = sp + 2 if kind == 'plot' else sp
+    so, sp_, (sa, sl) = _setup_pair(patch, kind, hp, mem0, regs, ns, Sim)
     t0 = so.registers[25]
-    if _run_to(so, ret, sp + 2) is None:
+    if _run_to(so, end, stk) is None:
         return [('original did not return',)], info
     info['t_o'] = so.registers[25] - t0
-    # patched
-    mp = bytearray(mem0)
-    mp[0x2000:0x4000] = hp
-    a, old, new = patch.new_sites(lambda ad, n: mem0[ad:ad + n])[0]
-    mp[a:a + len(new)] = new
-    sp_ = _machine(Sim, mp, list(regs), ns, 'p')
-    n0 = len(ns.events)
-    t1 = sp_.registers[25]
-    if _run_to(sp_, ret, sp + 2) is None:
+    n_before = hp[H_N - 0x2000]
+    info['debt_before'] = hp[PACE_DEBT - 0x2000] | hp[PACE_DEBT + 1 - 0x2000] << 8
+    prev_before = hp[H_PREV - 0x2000]
+    list_before = _list_of(hp, 0) if False else None
+    lst_all = [(hp[H_LIST - 0x2000 + 4 * i + k]) for i in range(n_before) for k in range(4)]
+    attr_before = [list(a) for a in ns.attr]
+    ev0 = len(ns.events)
+    pb0 = ns.pat_bytes
+    r0 = sp_.hook_clock.now()
+    if _run_to(sp_, end, stk) is None:
         return [('patched did not return',)], info
-    info['t_p'] = sp_.registers[25] - t1
+    info['t_real'] = sp_.hook_clock.now() - r0
+    info['t_raw'] = sp_.registers[25] - 0
     for i in hooklib.CMP_R:
         if sp_.registers[i] != so.registers[i]:
             fl.append(('register %d' % i, so.registers[i], sp_.registers[i]))
-    # the rect the plot saved: last entry of the rect store
-    ptr = so.memory[V_RECT_PTR] | so.memory[V_RECT_PTR + 1] << 8
-    e = so.memory[ptr - 6:ptr]
-    buf = e[0] | e[1] << 8
-    wp, h = e[2], e[3]
-    rect = {buf + r * 32 + c for r in range(h) for c in range(wp)}
+    if sp_.hook_clock.nr[7] & 3 != ns.nr.get(7, 0) & 3 and False:
+        fl.append(('speed',))
+    rect = set()
+    if kind == 'plot' and mode != 'other':
+        ptr = so.memory[V_RECT_PTR] | so.memory[V_RECT_PTR + 1] << 8
+        e = so.memory[ptr - 6:ptr]
+        buf = e[0] | e[1] << 8
+        wp, h = e[2], e[3]
+        rect = {buf + r * 32 + c for r in range(h) for c in range(wp)}
+        info['rect_bytes'] = len(rect)
+    elif kind == 'attr':
+        size = mem0[V_ATTR_SIZE] | mem0[V_ATTR_SIZE + 1] << 8
+        cols, hpx = size & 255, size >> 8
+        x, y = mem0[V_POS], mem0[V_POS + 1]
+        rows = (hpx >> 3) + (1 if y & 7 else 0)
+        if 0 < cols <= RECT_COLS and 0 < rows <= RECT_ROWS:
+            org = ATTR_BUF + (y >> 3) * 32 + (x >> 3)
+            rect = {org + r * 32 + c for r in range(rows) for c in range(cols)}
+            info['attr_cells'] = len(rect)
+            info['attr_orig_changed'] = sum(1 for a in rect if so.memory[a] != mem0[a])
+            info['attr_still_figure'] = sum(1 for a in rect if so.memory[a] != mem0[a] and sp_.memory[a] != mem0[a])
+            info['attr_visible_cells'] = len(rect)
+        else:
+            info['attr_fallback'] = 1
+    patched = {sa + k for k in range(sl)}
     bad = []
-    patched = {a + k for a, _o, n in patch.new_sites(lambda ad, n: mem0[ad:ad + n]) for k in range(len(n))}
     for ad in range(0x4000, 0x10000):
         if sp - STACK_SKIP <= ad < sp or ad in patched:
             continue
         if ad in rect:
             if sp_.memory[ad] != mem0[ad]:
-                bad.append(('rect not restored', ad))
+                bad.append(('rect not restored', ad, mem0[ad], sp_.memory[ad]))
         elif sp_.memory[ad] != so.memory[ad]:
             bad.append(('memory', ad, so.memory[ad], sp_.memory[ad]))
-    for b in bad[:5]:
-        fl.append(b)
-    # picture
-    n_after = sp_.memory[0x2000 + H_N - 0x2000]
+    fl.extend(bad[:5])
     hp[:] = sp_.memory[0x2000:0x4000]
-    first = info['n_before'] if 'n_before' in info else 0
-    lst = []
-    for i in range(first, n_after):
-        base = H_LIST + 4 * i
-        x = sp_.memory[base] + (256 if sp_.memory[base + 2] & 1 else 0)
-        y = sp_.memory[base + 1]
-        po = sp_.memory[base + 2] >> 4
-        slot = sp_.memory[base + 3] & 0x3F
-        lst.append((x, y, po, slot))
+    n_after = hp[H_N - 0x2000]
+    if kind == 'plot' and mode == 'other':
+        info['sprites made'] = n_after - n_before
+        if n_after != n_before:
+            fl.append(('sprites made for a caller that stays on the ULA', n_after - n_before))
+    elif kind == 'plot':
+        lst = []
+        for i in range(n_before, n_after):
+            base = H_LIST + 4 * i
+            x = sp_.memory[base] + (256 if sp_.memory[base + 2] & 1 else 0)
+            y = sp_.memory[base + 1]
+            po = sp_.memory[base + 2] >> 4
+            slot = sp_.memory[base + 3] & 0x3F
+            lst.append((x, y, po, slot))
 
-    def get_pat(slot, r, c):
-        b = ns.pat[slot * 256 + r * 8 + c // 2]
-        return (b >> 4) if c % 2 == 0 else (b & 15)
-    x0 = (buf - BACK) % 32
-    y0 = (buf - BACK) // 32
-    bg = {(c, r): mem0[buf + r * 32 + c] for r in range(h) for c in range(wp)}
-    img = _render(get_pat, lst, bg, x0, y0, wp, h)
-    want = {(c, r): so.memory[buf + r * 32 + c] for r in range(h) for c in range(wp)}
-    diff = sum(bin(img[k] ^ want[k]).count('1') for k in want)
-    info['pix'] = len(want) * 8
-    info['pix_diff'] = diff
-    info['tiles'] = len(lst)
-    if diff:
-        fl.append(('picture', diff, len(want) * 8, 'x&7=%d w=%d h=%d' % (mem0[V_POS] & 7, mem0[V_WIDTH] & 127, mem0[V_ROWS]),
-                   sorted(k for k in want if img[k] != want[k])[:6]))
+        def get_pat(slot, r, c):
+            b = ns.pat[slot * 256 + r * 8 + c // 2]
+            return (b >> 4) if c % 2 == 0 else (b & 15)
+        x0 = (buf - BACK) % 32
+        y0 = (buf - BACK) // 32
+        bg = {(c, r): mem0[buf + r * 32 + c] for r in range(h) for c in range(wp)}
+        img = _render(get_pat, lst, bg, x0, y0, wp, h)
+        want = {(c, r): so.memory[buf + r * 32 + c] for r in range(h) for c in range(wp)}
+        diff = sum(bin(img[k] ^ want[k]).count('1') for k in want)
+        info['pix'] = len(want) * 8
+        info['pix_diff'] = diff
+        info['tiles'] = len(lst)
+        info['pat_bytes'] = ns.pat_bytes - pb0
+        info['w'], info['h'] = wp, h
+        info['shift'] = mem0[V_POS] & 7
+        if diff and mode != 'nopic':
+            fl.append(('picture', diff, len(want) * 8, 'x&7=%d w=%d h=%d' % (mem0[V_POS] & 7, mem0[V_WIDTH] & 127, mem0[V_ROWS]),
+                       sorted(k for k in want if img[k] != want[k])[:6]))
+    else:
+        # sprite registers: what the list holds is shown, the rest of what was shown before is hidden
+        if kind == 'commit':
+            entries = [tuple(lst_all[4 * i:4 * i + 4]) for i in range(n_before)]
+            for i, (b0, b1, b2, b3) in enumerate(entries):
+                if ns.attr[i] != [b0, b1, b2, b3, 0x80]:
+                    fl.append(('sprite %d' % i, ns.attr[i], (b0, b1, b2, b3)))
+            for i in range(n_before, max(prev_before, n_before)):
+                if ns.attr[i][3] & 0x80:
+                    fl.append(('sprite %d left shown' % i,))
+            info['shown'] = n_before
+            if hp[H_N - 0x2000] != 0 or hp[H_PREV - 0x2000] != n_before:
+                fl.append(('commit state', hp[H_N - 0x2000], hp[H_PREV - 0x2000]))
+        elif kind == 'hide':
+            shown = [i for i in range(128) if ns.attr[i][3] & 0x80]
+            if shown:
+                fl.append(('sprites left shown', shown[:6]))
+            if hp[H_PREV - 0x2000] != 0 or hp[H_N - 0x2000] != 0:
+                fl.append(('hide state',))
+            info['hidden'] = prev_before
+    info['ns_events'] = len(ns.events) - ev0
     return fl, info
 
 
@@ -319,43 +407,144 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     ns = NextState()
     hp = bytearray(patch.page)
     states = []
+    got = collections.Counter()
+    fr = {'n': 0, 'hook': 0.0, 'orig': 0, 'calls': collections.Counter(), 'bytes': 0}
+    per = collections.defaultdict(lambda: {'calls': 0, 'worst_calls': 0, 't': 0.0, 't_worst': 0.0, 'bytes': 0})
+    worst = {'frame_hook': 0.0, 'frame_orig': 0, 'frame': 0, 'frame_bytes': 0, 'over_max': 0.0}
 
     def fail(k, info=()):
         c[k + '!'] += 1
         if len(ex[k]) < 5:
-            ex[k].append((c['plots'],) + tuple(info))
+            ex[k].append((c['plots'], c['frames_seen']) + tuple(info))
+
+    def account(kind, info, nbytes):
+        p = per[kind]
+        p['calls'] += 1
+        fr['calls'][kind] += 1
+        t = info.get('t_real', 0.0)
+        p['t'] += t
+        p['t_worst'] = max(p['t_worst'], t)
+        p['bytes'] += nbytes
+        fr['hook'] += t
+        fr['orig'] += info.get('t_o', 0)
+        fr['bytes'] += nbytes
+        if kind == 'plot':
+            if getattr(patch, 'dbg', None) is not None:
+                patch.dbg.append((info.get('w'), info.get('h'), info.get('shift'), info.get('tiles'), info.get('pat_bytes', 0) // 256, int(t), info.get('t_o')))
+            c['T orig'] += info.get('t_o', 0)
+            c['T hook (real, 3.5 MHz T)'] += int(t)
+            over = t - info.get('t_o', 0) - 2 * T_LINE
+            if over > 0:
+                c['plots slower than the original by more than 2 lines'] += 1
+                c['T over (sum)'] += int(over)
+            worst['over_max'] = max(worst['over_max'], t - info.get('t_o', 0))
+            k = hooklib.pace_check(info.get('t_o', 0), t, T_LINE, 2.0)
+            if k and 'faster' in k:
+                c['plots faster than the original (limiter debt repaid)'] += 1
+
+    def block_bytes(kind, info):
+        if kind == 'plot':
+            nc = 2 * ((info.get('w', 0) + 1) // 2)
+            return info.get('rect_bytes', 0) + 2 * info.get('h', 0) * nc + info.get('pat_bytes', 0)
+        if kind == 'attr':
+            return 2 * info.get('attr_cells', 0)
+        return 0
+
+    def on_frame_end(sim):
+        c['frames_seen'] += 1
+        if fr['calls']:
+            for k, v in fr['calls'].items():
+                per[k]['worst_calls'] = max(per[k]['worst_calls'], v)
+            if fr['hook'] > worst['frame_hook']:
+                worst.update(frame_hook=fr['hook'], frame_orig=fr['orig'], frame=c['frames_seen'], frame_bytes=fr['bytes'])
+            c['frames with hook calls'] += 1
+        fr['hook'] = 0.0
+        fr['orig'] = 0
+        fr['bytes'] = 0
+        fr['calls'] = collections.Counter()
 
     def on_pc(pc, sim):
         R, M = sim.registers, sim.memory
         sp = R[12]
-        ret = M[sp] | M[sp + 1] << 8
-        c['post-clip points'] += 1
-        if ret not in RET_OF:
-            c['other callers'] += 1
-            return
-        c['plots'] += 1
-        c[RET_OF[ret]] += 1
-        # stand-in for the commit between updates: the list starts again, the generation moves on
-        hp[H_N - 0x2000] = 0
-        hp[H_GEN - 0x2000] = (hp[H_GEN - 0x2000] + 1) & 255 or 1
-        if collect and c['collected'] < collect:
-            c['collected'] += 1
-            states.append((list(R), bytes(M)))
-        fl, info = event(patch, hp, M.__getitem__, list(R), ns, Rw, ret)
-        c['T orig'] += info.get('t_o', 0)
-        c['T hook'] += info.get('t_p', 0)
-        c['tiles'] += info.get('tiles', 0)
-        c['pixels compared'] += info.get('pix', 0)
-        c['pixels different'] += info.get('pix_diff', 0)
+        mem0 = bytes(M)
+        regs = list(R)
+        if pc == POST:
+            c['post-clip points'] += 1
+            ret = M[sp] | M[sp + 1] << 8
+            kind = 'plot'
+            if ret not in RET_OF:
+                c['other callers'] += 1
+                name = 'other'
+            else:
+                name = RET_OF[ret]
+                c['plots'] += 1
+                c[name] += 1
+        else:
+            kind = {RESTORE: 'commit', HIDE: 'hide', ATTR: 'attr'}[pc]
+            ret = None
+            name = kind
+            c[kind + ' hooks'] += 1
+        skey = 'other' if (pc == POST and ret not in RET_OF) else kind
+        if collect and got[skey] < collect:
+            got[skey] += 1
+            states.append((skey, regs, mem0, bytes(hp), copy.deepcopy(ns.attr)))
+        mode = 'other' if (pc == POST and ret not in RET_OF) else 'normal'
+        pat0 = ns.pat_at
+        n0 = len(ns.events)
+        fl, info = run_kind(patch, kind, hp, mem0, regs, ns, Rw, ret, mode)
         for k in fl:
-            fail(str(k[0]), k[1:])
+            fail(kind + ' ' + str(k[0]), k[1:])
+        if kind == 'plot':
+            c['tiles'] += info.get('tiles', 0)
+            c['pattern bytes uploaded'] += info.get('pat_bytes', 0)
+            c['plots with an upload'] += 1 if info.get('pat_bytes') else 0
+            c['pixels compared'] += info.get('pix', 0)
+            c['pixels different'] += info.get('pix_diff', 0)
+        elif kind == 'attr':
+            c['attribute cells checked'] += info.get('attr_cells', 0)
+            c['cells the original painted'] += info.get('attr_orig_changed', 0)
+            c['cells still holding the figure colour'] += info.get('attr_still_figure', 0)
+            c['attr paint not undone (rectangle too big)'] += info.get('attr_fallback', 0)
+        elif kind == 'commit':
+            c['sprites shown (sum)'] += info.get('shown', 0)
+        elif kind == 'hide':
+            c['sprites hidden by a hide (sum)'] += info.get('hidden', 0)
+        if kind == 'plot' and mode == 'normal' and not info.get('debt_before') \
+                and info.get('t_real', 0) < info.get('t_o', 0) - 2 * T_LINE:
+            fail('plot faster than the original with no debt (limiter not waiting)', (info.get('t_o'), int(info.get('t_real', 0))))
+        account('other' if mode == 'other' else kind, info, block_bytes(kind, info))
 
-    fc, err = RZ.trace(rzx_path, {POST}, on_pc, stop=stop)
+    fc, err = RZ.trace(rzx_path, {POST, RESTORE, HIDE, ATTR}, on_pc, stop=stop, on_frame_end=on_frame_end)
     if err:
         c['replay stopped: %s!' % err] += 1
     c['frames'] = fc
-    c['hook page: tiles dropped'] = hp[H_OVF - 0x2000]
+    c['hook page: tiles dropped!'] += hp[H_OVF - 0x2000]
+    if not c['hook page: tiles dropped!']:
+        del c['hook page: tiles dropped!']
+        c['hook page: tiles dropped'] = 0
+    c['pace report'] = 0
+    del c['pace report']
+    c['_pace'] = 0
+    del c['_pace']
+    patch.pace = {'per': {k: dict(v) for k, v in per.items()}, 'worst': dict(worst), 'frames': fc,
+                  'seen': c['frames_seen']}
     return (c, dict(ex), states) if collect else (c, dict(ex))
+
+
+def pace_lines(patch):
+    """The per-hook numbers of the last verify, as note lines."""
+    P = getattr(patch, 'pace', None)
+    if not P:
+        return []
+    out = []
+    n = max(1, P['seen'])
+    for k, v in sorted(P['per'].items()):
+        out.append('%s: %d calls, %.3f a frame (worst %d in one frame), mean %.0f T / worst %.0f T of real time (3.5 MHz T), %.0f bytes in block ops a call' % (
+            k, v['calls'], v['calls'] / n, v['worst_calls'], v['t'] / max(1, v['calls']), v['t_worst'], v['bytes'] / max(1, v['calls'])))
+    w = P['worst']
+    out.append('worst frame (%d): hooks %.0f T real against the original %d T, %d bytes in block operations; frame length %d T' % (
+        w['frame'], w['frame_hook'], w['frame_orig'], w['frame_bytes'], T_LINE * LINES))
+    return out
 
 
 def unit_tests(patch, states, neg=None, quick=False):

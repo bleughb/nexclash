@@ -752,8 +752,10 @@ h_commit:
         pop bc
         pop af
         ld ix,(SITE_LOCAL_VAR_RECT_PTR)
+        push af
         ld a,123                ; R: delta 2 - 3 - 4 (the original LD IX,(nn) is 2 M1; here CALL, RET and NOP follow)
         call hlib_r_set
+        pop af
         HLIB_SPEED_OUT V_SPD
         HLIB_R_OUT
         ret
@@ -774,8 +776,10 @@ h_hide:
         pop bc
         pop af
         ld de,SITE_LOCAL_BUF_BACK + 1
+        push af
         ld a,123                ; R: delta 1 - 2 - 4 (the original LD DE,nn is 1 M1; here CALL and RET)
         call hlib_r_set
+        pop af
         HLIB_SPEED_OUT V_SPD
         HLIB_R_OUT
         ret
