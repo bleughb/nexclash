@@ -293,6 +293,30 @@
     }
    ]
   },
+  "1876f55c485e38990c6091d3c1a4a347": {
+   "game": "Antiquity Jones",
+   "doc": "antiquity_jones.md",
+   "nex": {
+    "plain": "c7a73415eb20460a8631814f65a9968a",
+    "sprites": "0847d2f46416f2b84f31322c1bf84b5a"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "antiquity_jones",
+     "game": "Antiquity Jones",
+     "doc": "antiquity_jones.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "c7a73415eb20460a8631814f65a9968a",
+      "sprites": "0847d2f46416f2b84f31322c1bf84b5a"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "f58236395e737aaa0fac1f8476711ad8": {
    "game": "The Arc of Yesod",
    "doc": "arc_of_yesod.md",
@@ -2336,6 +2360,30 @@
      "nex": {
       "plain": "c2bd4e51e4671a7fec43dd6061c6f950",
       "sprites": "cd6df4b07d20003a1325a6983ab7a71d"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "9670a5a8420b6df7aa660207b1167afd": {
+   "game": "Druid",
+   "doc": "druid.md",
+   "nex": {
+    "plain": "c7da92ac6454bf60a85c674877eec1fc",
+    "sprites": "c30dbe391fad5f3e0372738839a9f0ba"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "druid",
+     "game": "Druid",
+     "doc": "druid.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "c7da92ac6454bf60a85c674877eec1fc",
+      "sprites": "c30dbe391fad5f3e0372738839a9f0ba"
      },
      "grade": "human-played"
     }
