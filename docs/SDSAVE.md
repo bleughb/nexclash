@@ -615,7 +615,7 @@ only. nexclash/manualskip.py finds each kind of check by its code, never by the 
 on both sides of the change before writing. A snapshot with no known check fails the option rather than building
 without it.
 
-Kinds known (2026-12-12):
+Kinds known (2026-12-12, updated 2026-12-13):
 - **Level 9 RESTORE question** (Gnome Ranger, all three 128K parts). RESTORE asks for "page P, line L, word W" of
   The Gnettlefield Journal. The option writes one 2-byte A-code GOTO at the start of that routine, to the
   routine's own success tail, so the restore goes on without the question.
@@ -655,9 +655,12 @@ Kinds known (2026-12-12):
   - Checked in OverSpec (48K snapshots made from the Lenslok tape, 2026-12-13): from the title, the plain build
     goes to the Lenslok and the option build to the game's menu; from the lens size screen, the plain build asks
     "ENTER CODE:" and the option build reaches the menu.
-  - The other Lenslok titles on the list use other code (not found by this shape). Of the database's ACE .z80
+  - The other Lenslok titles on the list use other code (not found by this shape; Tomahawk, TT Racer and Elite
+    have the two kinds below). Of the database's ACE .z80
     files, three call something else (cracked) and are left alone, two have no Lenslok, and one holds it but is
     taken after it (its builds look the same with and without the option).
+  - The [Lenslok] .tzx (the second tape layout) has the same shape once loaded (2026-12-13): from its "Press space"
+    screen the plain build goes to the Lenslok and "ENTER CODE:", the option build to PLAYER OPTIONS.
 - **Lenslok, Digital Integration** (`lenslok_di`: Tomahawk). Here the Lenslok writes the game's start address into
   its caller's jump while it runs, so the option turns the CALL into a jump to that address (read from the Lenslok's
   own code) and the game starts with no Lenslok; for a snapshot taken inside it, the code entry returns "right".
@@ -666,6 +669,44 @@ Kinds known (2026-12-12):
     build asks "ENTER CODE" and the option build reaches the options.
   - The Tomahawk Lenslok tapes hold this code only once loaded (it is coded on the tape), so the find works on
     snapshots, not the tape files; the .z80 files on the database are cracked and do not have it.
+  - The same code is in TT Racer (Digital Integration, 2026-12-13), also only once loaded from the tape. Checked in
+    OverSpec (48K snapshots made from the tape): from the title, the plain build goes to the Lenslok and the option
+    build to TT RACER GAME SELECTION; from the lens size screen, the plain build asks "ENTER CODE" (WRONG-CODE for
+    a wrong one) and the option build reaches the game selection. TT Racer's one .z80 on the database is cracked.
+- **Lenslok, Firebird** (`lenslok_fb`: Elite). The loader calls the Lenslok subroutine once; it returns for a right
+  code and resets the machine after the last wrong try. The option turns that one CALL into three NOPs, so the game
+  starts with no Lenslok; for a snapshot taken inside it, the code entry returns "right" (the lens size screen still
+  wants ENTER).
+  - Checked in OverSpec (2026-12-13) on a 48K snapshot made from the Elite [Lenslok] tape at the lens size screen:
+    the plain build asks "ENTER CODE:" and stays there, the option build reaches "Load New Commander (Y/N)?" and
+    "Press Space, Commander". The same snapshot set to the loader's CALL (PC D07C, the routine's return addresses
+    taken off the stack) shows the caller's change: plain goes into the Lenslok, the option build to the game.
+  - On the database, "Lenslock Protection (19xx)(-).z80" in the Elite folder holds the same code at the lens size
+    screen and is checked the same way (plain asks, the option build reaches the game). The other Elite .z80 files
+    are cracked or taken after the Lenslok (not this shape).
+- **IFF code from the manual** (`iff_code`: F-16 Combat Pilot). "PLEASE ENTER IFF CODE AT PAGE n, PARAGRAPH n,
+  WORD n": a typed-word loop, then a compare against a table entry; right goes on, wrong asks again. The option
+  turns the loop's first key CALL into a jump past the second, and the code there into the right-answer path, so
+  the question goes on with nothing typed.
+  - Checked in OverSpec (2026-12-13) on a 128K snapshot made from the [passworded] tape at the question: the plain
+    build keeps asking (also after a wrong word), the option build reaches the credits screen and the mission menu
+    with no key pressed.
+  - The code is in the screen memory once loaded from the tape (coded on tape), so the find works on snapshots.
+    The Action Sixteen and System 4 re-release tapes hold the same code and are checked the same way; the other
+    F-16 tapes on the database are cracked.
+- **Word from the novella** (`novella_word`: Starglider, +3 disk). "Please enter the word at PAGE n PARAGRAPH n
+  WORD n", three goes. The option turns the typed-word loop's key CALL (and the ENTER test after it) into a jump to
+  the right-answer path, which sets the game's interrupt jump and returns.
+  - Checked in OverSpec (2026-12-13) on a snapshot of the +3 disk at the question: the plain build asks again
+    after a wrong word, the option build reaches the Starglider menu and title. Both builds show a garbled screen
+    for the first seconds (the snapshot's display before the game redraws it).
+  - Only the +3 disk asks; the tapes on the database have no question.
+- **Part-two access code** (`access_code`: Army Moves). "4-PLAY 2ND" asks "ACCESS CODE ?" (the code shown at the
+  end of part one). The option turns the number input into a load of the code itself, so the compare passes.
+  - Checked in OverSpec (2026-12-13) on the 128K re-release .z80 ([a]): the plain build asks and goes back to the
+    menu after a wrong number, the option build goes straight to the part-two menu (FIRE-2).
+  - The 48K Part 1 .z80 files hold the same check; there part two then loads from tape, so it is found by its
+    bytes only.
 
 `python -m nexclash.sdsave check` tests each kind on a made-up routine of its shape. It also tests that a broken
 routine, another kind's routine and plain filler find nothing.

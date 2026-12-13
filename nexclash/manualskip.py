@@ -54,6 +54,29 @@ lenslok_di - Digital Integration's Lenslok (Tomahawk): the caller LD IX / CALL l
   entry whose timed key loop returns Z for the right code. The skip turns the caller's CALL into JP game (the
   address the Lenslok would have written), and the entry's CALL key into XOR A / RET / NOP for a snapshot taken
   inside the Lenslok (after the lens size screen, which still wants ENTER).
+
+lenslok_fb - Firebird's Lenslok (Elite): a subroutine LD IX / LD IY,5C3A / LD A,2 / CALL 1601 / CALL 0D6B / CALL lens /
+  CALL / LD A,(result) / RR A / JR C,its RET (right code) / ... / RST 0 (reset after the last wrong try) / RET, called
+  once by the game's loader; its code entry reads two letters in a timed key loop (ROM LAST_K) and returns NC for
+  the right code. The skip turns the one CALL of the routine into three NOPs, so the game starts with no Lenslok;
+  and the code entry loop's CALL key into XOR A / RET / NOP for a snapshot taken inside the Lenslok (after the lens
+  size screen, which still wants ENTER).
+
+iff_code - the IFF code from the manual (F-16 Combat Pilot): "PAGE n, PARAGRAPH n, WORD n", a typed-word loop
+  (CALL key twice, CP 0D / JP Z,done, CP 8) and a compare of the word's code against a table entry (POP IX /
+  CP L, H, C, B against (IX+2..5)), right: POP BC / wait for ENTER up / RET, wrong: retry. The code sits in the
+  screen once loaded from the tape. The skip turns the loop's first CALL key into a JR past the second, and the
+  instructions there into POP BC / POP IX / JP right-code path, so the question goes on with no word typed (also
+  for a snapshot taken in the key routine).
+
+novella_word - a word from the novella (Starglider, +3 disk): "PAGE n PARAGRAPH n WORD n", a typed-word loop (CALL
+  key / CP 0D / CP 5F delete / up to 20 letters), a compare against the coded word, and a right path that writes the
+  game's interrupt JP and returns (three goes, then a dead loop). The skip turns the loop's CALL key, and the
+  CP 0D / JR Z after it, into a JP to that right path.
+
+access_code - the part-two access code (Army Moves, compiled code): "ACCESS CODE ?", CALL input number / store /
+  load / LD HL,(code) / SBC HL,DE / JP Z,right / JP wrong. The skip turns the CALL input into LD HL,(code), so the
+  number compared is the code itself: the part-two choice goes straight on.
 """
 import re
 
@@ -134,7 +157,51 @@ LD_KEY = 0x22 + 0x0C
 LD_JP = 0x3C
 LD_SET = re.compile(rb'\x21(..)\x23\x23\x23\x22..\x21(..)\x22', re.S)
 
-MENU = 'Skip manual check'      # the option's name (at most 25 characters)
+# Lenslok, Firebird's (Elite): the routine LD IX,table / LD IY,5C3A / LD A,2 / CALL 1601 / CALL 0D6B / CALL lens /
+# CALL / LD A,(result) / RR A / JR C,+2C (to its RET, right code) / ... / RST 0 / RET; its code entry's timed key
+# loop (HALT / LD BC,(t) / DEC BC / LD (t),BC / LD A,B / OR C / JR Z,out / CALL key / JR Z,loop / RES 5,(HL) /
+# LD A,(LAST_K) / PUSH AF / RST 10 / POP AF / store / count / CP 2 / JR Z,compare / JR loop / SCF / RET) and its
+# compare (LD HL,code / LD DE,typed / LD B,2 / either case / AND A / RET (right) / SCF / RET), at most FB_REACH
+# bytes after the routine
+FB_ROUTINE = re.compile(rb'\xDD\x21..\xFD\x21\x3A\x5C\x3E\x02\xCD\x01\x16\xCD\x6B\x0D\xCD..\xCD..\x3A..\xCB\x1F'
+                        rb'\x38\x2C', re.S)
+FB_RET = 0x49                   # the routine's RET (the JR C target), from its start; RST 0 just before it
+FB_LOOP = re.compile(rb'\x76\xED\x4B..\x0B\xED\x43..\x78\xB1\x28\x22\xCD..\x28\xED\xCB\xAE\x3A\x08\x5C\xF5\xD7\xF1'
+                     rb'\x2A..\x77\x23\x22..\x3A..\x3C\x32..\xFE\x02\x28\x04\x18\xD0\x37\xC9\x21..\x11..\x06\x02'
+                     rb'\x1A\x13\xBE\x28\x05\xC6\x20\xBE\x20\x05\x23\x10\xF3\xA7\xC9\x37\xC9', re.S)
+FB_KEY = 0x0E                   # the loop's CALL key, from the HALT
+FB_REACH = 0x800
+
+# IFF code from the manual (F-16 Combat Pilot): "PAGE n, PARAGRAPH n, WORD n" with a typed-word loop LD IX,buf /
+# LD B,7 / PUSH BC / CALL key / AND A / JR NZ,-6 / CALL key / AND A / JR Z,-6 / CP 0D / JP Z,done / CP 8 / JR NZ;
+# done (IF_DONE bytes on) POP BC; then, at most IF_REACH bytes on, POP IX (the code's table entry) and the compare
+# CP L / JR NZ / CP H / JR NZ / CP C / JR NZ / CP B / JR NZ (each against (IX+2..5)) / POP BC / wait for ENTER up /
+# RET (right) and POP BC / DEC B / JP NZ,retry / JP again (wrong)
+IF_LOOP = re.compile(rb'\xDD\x21..\x06\x07\xC5\xCD..\xA7\x20\xFA\xCD..\xA7\x28\xFA\xFE\x0D\xCA(..)\xFE\x08\x20', re.S)
+IF_DONE = 0x58
+IF_POPIX = re.compile(rb'\xDD\xE1\x2A..\xED\x4B..\xED\x5B..\xAF', re.S)
+IF_CMP = re.compile(rb'\xDD\x7E\x02\xBD\x20\x1D\xDD\x7E\x03\xBC\x20\x17\xDD\x7E\x04\xB9\x20\x11\xDD\x7E\x05\xB8'
+                    rb'\x20\x0B\xC1\x01\xFE\xBF\xED\x78\xCB\x47\x28\xF7\xC9\xC1\x05\xC2..\xC3..', re.S)
+IF_OK = 0x18                    # the right-code path's POP BC, from the compare's start
+IF_REACH = 0x100
+
+# Word from the novella (Starglider +3): the typed-word loop CALL key / CP 0D / JR Z,check / CP 5F / JR Z,delete /
+# CP 20 / JR C,loop / LD B,A / LD A,(len) / CP 14 / JR Z,loop; NV_CMP bytes on, the compare LD DE,typed /
+# LD A,(HL) / INC HL / LD B,A / LD A,(DE) / CP (HL) / JR NZ,wrong / INC HL / INC DE / DJNZ / LD A,(DE) / CP 20 /
+# JR Z,right / CP A4 / JR Z,right / JR wrong; right (NV_OK bytes on) LD HL,jp / LD DE,vector / LD BC,3 / LDIR / EI /
+# RET, the LD HL its own JP right after the RET
+NV_LOOP = re.compile(rb'\xCD..\xFE\x0D\x28\x2C\xFE\x5F\x28\x1A\xFE\x20\x38\xF1\x47\x3A..\xFE\x14\x28\xE9', re.S)
+NV_CMP = 0x69
+NV_CMPS = re.compile(rb'\x11..\x7E\x23\x47\x1A\xBE\x20\x21\x23\x13\x10\xF8\x1A\xFE\x20\x28\x06\xFE\xA4\x28\x02\x18\x12',
+                     re.S)
+NV_OK = 0x82
+NV_RIGHT = re.compile(rb'\x21(..)\x11..\x01\x03\x00\xED\xB0\xFB\xC9\xC3', re.S)
+
+# Part-two access code (Army Moves, compiled code): CALL input number / LD (n),HL / LD HL,(n) / EX DE,HL /
+# LD HL,(code) / XOR A / SBC HL,DE / JP Z,right (the next instruction but one) / JP wrong
+AC_CHECK = re.compile(rb'\xCD..\x22(..)\x2A(..)\xEB\x2A(..)\xAF\xED\x52\xCA(..)\xC3..', re.S)
+
+MENU = 'Skip manual check'  # the option's name (at most 25 characters)
 WHAT = ('no question from the printed material: the check the game asks before going on (Level 9: the troll at '
         'RESTORE; Jet Set Willy: the colour-code card; Digital Integration: the security code) always passes')
 
@@ -289,9 +356,101 @@ def lenslok_di(banks):
     return out
 
 
+def lenslok_fb(banks):
+    """Sites of the Firebird Lenslok, two for each: the one CALL of the routine -> three NOPs (the routine is a
+    subroutine that returns by its RET for a right code, with nothing else kept), so the game starts without the
+    Lenslok; and the code entry's key loop CALL key -> XOR A / RET / NOP (NC, the entry's right-code result, as its
+    AND A / RET; nothing of its own on the stack in the loop), for a snapshot taken inside the Lenslok.
+    [(bank, offset, original, new)]"""
+    out = []
+    for bank in sorted(banks):
+        b = banks[bank]
+        for m in FB_ROUTINE.finditer(b):
+            r = m.start()
+            if b[r + FB_RET] != 0xC9 or b[r + FB_RET - 1] != 0xC7:
+                continue                                    # not its own RET / RST 0 ending: left alone
+            loops = list(FB_LOOP.finditer(b, m.end(), r + FB_REACH))
+            if len(loops) != 1:
+                continue
+            calls = [c.start() for c in re.finditer(rb'\xCD', b)
+                     if c.start() + 3 <= len(b) and not ((b[c.start() + 1] | b[c.start() + 2] << 8) - r) & 0x3FFF]
+            if len(calls) != 1:
+                continue                                    # no single caller of its own: left alone
+            c = calls[0]
+            out.append((bank, c, bytes(b[c:c + 3]), b'\x00\x00\x00'))
+            at = loops[0].start() + FB_KEY
+            out.append((bank, at, bytes(b[at:at + 3]), b'\xAF\xC9\x00'))
+    return out
+
+
+def iff_code(banks):
+    """Sites of the IFF-code question, two for each: the typed-word loop's first CALL key -> JR to the instruction
+    after the second CALL key (whole instructions: JR +7 / NOP), and that instruction on -> POP BC (the loop's
+    counter) / POP IX (the table entry the compare would pop) / JP right-code path (POP BC / wait for ENTER up /
+    RET, as a right answer). A snapshot taken in the key routine returns there too. [(bank, offset, original, new)]"""
+    out = []
+    for bank in sorted(banks):
+        b = banks[bank]
+        for m in IF_LOOP.finditer(b):
+            l = m.start()
+            base = int.from_bytes(m.group(1), 'little') - (l + IF_DONE)    # the address this bank's offset 0 runs at
+            if base & 0x3FFF or b[l + IF_DONE] != 0xC1:
+                continue                                    # JP Z,done is not this routine's POP BC: left alone
+            p = IF_POPIX.search(b, l + IF_DONE, l + IF_REACH)
+            c = p and IF_CMP.search(b, p.end(), p.end() + IF_REACH)
+            if not c:
+                continue
+            ok = (base + c.start() + IF_OK) & 0xFFFF
+            out.append((bank, l + 7, bytes(b[l + 7:l + 10]), b'\x18\x07\x00'))
+            out.append((bank, l + 16, bytes(b[l + 16:l + 22]), bytes([0xC1, 0xDD, 0xE1, 0xC3, ok & 0xFF, ok >> 8])))
+    return out
+
+
+def novella_word(banks):
+    """Sites of the novella-word question, two for each: the typed-word loop's CALL key -> JP right path, and the
+    CP 0D / JR Z after it -> JP right path / NOP (for a snapshot taken in the key routine, which comes back there).
+    The right path writes the game's interrupt JP and returns, with the loop's stack as it is at the CALL.
+    [(bank, offset, original, new)]"""
+    out = []
+    for bank in sorted(banks):
+        b = banks[bank]
+        for m in NV_LOOP.finditer(b):
+            l = m.start()
+            if not NV_CMPS.match(b, l + NV_CMP):
+                continue
+            r = NV_RIGHT.match(b, l + NV_OK)
+            if not r:
+                continue
+            base = int.from_bytes(r.group(1), 'little') - (l + NV_OK + 13)    # its own JP, after the RET
+            if base & 0x3FFF:
+                continue
+            ok = (base + l + NV_OK) & 0xFFFF
+            jp = bytes([0xC3, ok & 0xFF, ok >> 8])
+            out.append((bank, l, bytes(b[l:l + 3]), jp))
+            out.append((bank, l + 3, bytes(b[l + 3:l + 7]), jp + b'\x00'))
+    return out
+
+
+def access_code(banks):
+    """Sites of the part-two access code: the CALL input number -> LD HL,(code), so the number compared is the code
+    itself and the JP Z goes the right way with nothing typed. [(bank, offset, original, new)]"""
+    out = []
+    for bank in sorted(banks):
+        b = banks[bank]
+        for m in AC_CHECK.finditer(b):
+            if m.group(1) != m.group(2):
+                continue                                    # not the number just stored: left alone
+            l = m.start()
+            if (int.from_bytes(m.group(4), 'little') - (l + 0x16)) & 0x3FFF:
+                continue                                    # JP Z not to the instruction after the JP: left alone
+            out.append((bank, l, bytes(b[l:l + 3]), b'\x2A' + m.group(3)))
+    return out
+
+
 KINDS = (('level9_troll', level9_troll), ('jsw_grid', jsw_grid), ('di_security', di_security),
          ('di_softlock', di_softlock), ('padlock_ppw', padlock_ppw), ('lenslok_input', lenslok_input),
-         ('lenslok_di', lenslok_di))
+         ('lenslok_di', lenslok_di), ('lenslok_fb', lenslok_fb), ('iff_code', iff_code),
+         ('novella_word', novella_word), ('access_code', access_code))
 
 
 def find(snap):
@@ -353,6 +512,20 @@ def samples():
           0x22B0: _h('C40FE0 C30080'),
           0x25EC: _h('0E02 C5 01BA41 0B 78 B1 20FB C1 CD00EE 380B 10EF'),
           0x26A4: _h('21B1E2 23 23 23 22B1E6 21C05D 2296E6')}
+    fb = {0x213: _h('DD21B6C7 FD213A5C 3E02 CD0116 CD6B0D CD5DC2 CDA8C3 3A81C7 CB1F 382C'),
+          0x25B: _h('C7 C9'),
+          0x632: _h('76 ED4B8BC7 0B ED438BC7 78 B1 2822 CD88C6 28ED CBAE 3A085C F5 D7 F1 2A86C7 77 23 2286C7 3A79C7'
+                    '3C 3279C7 FE02 2804 18D0 37 C9 2199C7 11A1C7 0602 1A 13 BE 2805 C620 BE 2005 23 10F3 A7 C9 37 C9'),
+          0x107C: _h('CD13C2')}
+    nv = {0x3918: _h('CDF49E FE0D 282C FE5F 281A FE20 38F1 47 3AAAF9 FE14 28E9'),
+          0x3981: _h('1104EE 7E 23 47 1A BE 2021 23 13 10F8 1A FE20 2806 FEA4 2802 1812'),
+          0x399A: _h('21A7F9 118181 010300 EDB0 FB C9 C3')}
+    ac = {0x3E10: _h('CDABBB 22E9FE 2AE9FE EB 2AD7FE AF ED52 CA267E C3497E')}
+    iff = {0x10EC: _h('DD216050 0607 C5 CDB77C A7 20FA CDB77C A7 28FA FE0D CA4451 FE08 20'),
+           0x1144: _h('C1'),
+           0x1162: _h('DDE1 2A6050 ED4B6250 ED5B6450 AF'),
+           0x11A1: _h('DD7E02 BD 201D DD7E03 BC 2017 DD7E04 B9 2011 DD7E05 B8 200B C1 01FEBF ED78 CB47 28F7 C9'
+                      'C1 05 C27940 C37440')}
     return {'level9_troll': ({3: _bank(l9)}, [(3, 0x100, _h('7940'), _h('2037'))]),
             'jsw_grid': ({2: _bank(jsw)}, [(2, 0x6B0, _h('CDC386'), _h('C3CA87')),
                                             (2, 0x73C, _h('01FEF7'), _h('E1AFC9')),
@@ -364,7 +537,14 @@ def samples():
             'lenslok_input': ({5: _bank(lk)}, [(5, 0x29EE, _h('CDF869'), _h('0E0300')),
                                                 (5, 0x30A6, _h('CDEE70'), _h('AFC900'))]),
             'lenslok_di': ({0: _bank(ld)}, [(0, 0x227B, _h('CDB6E2'), _h('C3C05D')),
-                                            (0, 0x25F8, _h('CD00EE'), _h('AFC900'))])}
+                                            (0, 0x25F8, _h('CD00EE'), _h('AFC900'))]),
+            'lenslok_fb': ({0: _bank(fb)}, [(0, 0x107C, _h('CD13C2'), _h('000000')),
+                                            (0, 0x640, _h('CD88C6'), _h('AFC900'))]),
+            'iff_code': ({5: _bank(iff)}, [(5, 0x10F3, _h('CDB77C'), _h('180700')),
+                                           (5, 0x10FC, _h('A728FAFE0DCA'), _h('C1DDE1C3B951'))]),
+            'novella_word': ({0: _bank(nv)}, [(0, 0x3918, _h('CDF49E'), _h('C39AF9')),
+                                              (0, 0x391B, _h('FE0D282C'), _h('C39AF900'))]),
+            'access_code': ({5: _bank(ac)}, [(5, 0x3E10, _h('CDABBB'), _h('2AD7FE'))])}
 
 
 def selfcheck():
