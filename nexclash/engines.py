@@ -196,6 +196,7 @@ ENGINES = [
     ('antiquity_jones', 'is_antiquity_jones', None),                                                  # Antiquity Jones (128K): the figures as sprites over the XOR plotter
     ('majikazo', 'is_majikazo', None),                                    # Majikazo (48K): every draw-phase figure a sprite
     ('kinetik', 'is_kinetik', None),                                           # Kinetik (48K game on a 128K snapshot): every figure as sprites over the game's own screen
+    ('the_sacred_armour_of_antiriad', 'is_the_sacred_armour_of_antiriad', None),   # The Sacred Armour of Antiriad (48K): colour map shadowed in a Next page
 ]
 
 

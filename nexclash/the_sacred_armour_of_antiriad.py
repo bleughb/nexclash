@@ -1,0 +1,333 @@
+"""The Sacred Armour of Antiriad (48K) - engine 'the_sacred_armour_of_antiriad'. Facts and decisions:
+games/the_sacred_armour_of_antiriad.md; hooks: asm/the_sacred_armour_of_antiriad_hooks.asm; sites:
+docs/sites/the_sacred_armour_of_antiriad.json.
+
+Stage B1: the attribute shadow (patch.attribute-shadow, paged form). The game's logic reads the colour cells its
+figure painter writes and no CPU memory is free, so the original colour map (the shadow, S) lives at offset 0x1800 of
+a Next page that a hook maps at slot 2 only for the instructions that must see it: the readers read S, the painter
+and its restore run whole on S, the scenery writers store to both maps, the colour convert and the colour animation
+run on S and then on the visible map (M). The visible map keeps scenery colours only. Sprites: not yet (stage B2).
+
+verify(): replays the original; at every hook site it runs the original and the patched code (paged memory model)
+from the same state to the resume point and compares registers, memory outside the colour map, S against the
+original's map (S must equal it), the page mapping after the hook; M is kept as its own model from hook to hook.
+Outside the hooks any colour-map write fails; a read of a cell where M differs from S is counted per reader PC.
+"""
+import collections
+import os
+
+from . import enginekit, hooklib, hwaddr, sitetable, tailplace
+from .detectors import is_the_sacred_armour_of_antiriad      # noqa: F401  (the registry's detector)
+
+NAME = 'the_sacred_armour_of_antiriad'
+T = sitetable.load(NAME)
+S = T.site
+ROM_ORG = 0x386E                # not-address: the alt ROM image's free span starts here
+ALT_PAGE = 24
+SH_PAGE, ULA_PAGE, LO_PAGE = 26, 10, 4      # not-address: Next pages: the shadow, slot 2's own, slot 4's own
+SH_BANK = SH_PAGE // 2
+ATTR, ATTR_N = hwaddr.ATTR, hwaddr.ATTR_SIZE
+SH_OFF = ATTR - 0x4000          # not-address: the map's offset inside an 8K page of slot 2
+RSP, RPC = 12, 24
+DEAD = 24                       # not-address: stack bytes below SP a hook may leave different (its pushes and calls)
+
+# site name: (patch offset, patch length, hook symbol, resume: 'ret' (the return address on the stack at entry) or
+#             offsets from the site's address, kind)
+HOOKS = {
+    'local.attr.rd_bgtest': (0, 4, 'e_bgt', (4,), 'reader'),
+    'local.attr.rd_c31a': (0, 5, 'e_r1a', (5,), 'reader'),
+    'local.attr.rd_c3a9': (0, 5, 'e_ra9', (5,), 'reader'),
+    'local.attr.rd_c3b3': (0, 4, 'e_rb3', (4, S('local.attr.hit_c3b3') - S('local.attr.rd_c3b3')), 'reader'),
+    'local.attr.rd_c60f': (0, 3, 'e_r0f', (3,), 'reader'),
+    'local.attr.rd_c61a': (0, 4, 'e_r1b', (4, 5), 'reader'),
+    'local.attr.rd_c624': (0, 5, 'e_r24', (5,), 'reader'),
+    'local.attr.paint': (0, 3, 'e_pnt', 'ret', 'painter'),
+    'local.attr.unpaint': (0, 3, 'e_unp', 'ret', 'painter'),
+    'local.attr.cpir': (0, 3, 'e_cpir', 'ret', 'convert'),
+    'local.attr.anim': (0, 3, 'e_anim', 'ret', 'animation'),
+    'local.attr.tile': (0, 4, 'e_tile', (4,), 'writer'),
+    'local.attr.roomcopy': (6, 5, 'e_room', (11,), 'writer'),
+    'local.attr.hud1': (0, 4, 'e_hd1', (4,), 'writer'),
+    'local.attr.hud2': (0, 5, 'e_hd2', (5,), 'writer'),
+    'local.attr.hud3': (0, 3, 'e_hd3', (3,), 'writer'),
+    'local.attr.hud4': (0, 3, 'e_hd4', (3,), 'writer'),
+    'local.attr.hud5': (0, 3, 'e_hd5', (3,), 'writer'),
+    'local.attr.hud6': (0, 3, 'e_hd6', (3,), 'writer'),
+    'local.attr.rect': (0, 4, 'e_rect', (4,), 'writer'),
+    'local.attr.fill': (0, 3, 'e_fill', (3,), 'writer'),
+    'local.attr.plane': (0, 3, 'e_plane', (3,), 'writer'),
+    'local.attr.table': (3, 4, 'e_tab', (0, 7), 'writer'),
+}
+HK = {}
+for _n, (_o, _len, _sym, _res, _kind) in HOOKS.items():
+    _a = S(_n) + _o
+    HK[_a] = dict(name=_n, orig=T.expected(_n)[_o:_o + _len], n=_len, sym=_sym, kind=_kind,
+                  resume=_res if _res == 'ret' else tuple(S(_n) + r for r in _res))
+INTERIORS = tuple(a + k for a, h in HK.items() for k in range(1, h['n']))
+# the original's colour-map stores and reads that the hooks above take over (PCs inside the hooked spans)
+PAINT_SPAN = (S('local.attr.paint'), S('local.attr.paint') + 0x3A)          # not-address: painter + restore length
+CPIR_SPAN = (S('local.attr.cpir'), S('local.attr.cpir') + 10)               # not-address: the convert's length
+ANIM_SPAN = (S('local.attr.anim'), S('local.attr.anim') + 0x3A)             # not-address: animation + its SET 6 call
+COSMETIC = (0xE001, 0xD452)     # not-address: TODO move to the sites table (death dissolve, scanner copy: noise reads)
+
+
+def load_profile():
+    return enginekit.load_profile(NAME)
+
+
+def _shadow_bank(snap):
+    page = bytearray(hwaddr.BANK_SIZE)
+    page[SH_OFF:SH_OFF + ATTR_N] = snap.banks[5][SH_OFF:SH_OFF + ATTR_N]
+    return bytes(page)
+
+
+class Patch:
+    name = 'Sacred Armour of Antiriad: colour map shadowed in a Next page (altrom hooks), sprites not yet'
+    uses_printer_buffer = True
+    keep_printer_buffer = True
+    hook_page_data = b''
+    setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside game memory
+
+    def __init__(self, prof=None, rom_code=None, drop=()):
+        from .build import rom48
+        self.prof = prof or load_profile()
+        h = self.prof['hooks']
+        self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
+        self.rom_code = rom_code or bytes.fromhex(h['rom'])
+        self.stub_extra = bytes.fromhex(h['setup'])
+        self.tail_addr = None
+        self.regblock = ROM_ORG + len(self.rom_code)
+        if self.regblock + 20 > 0x3D00:
+            raise ValueError('ROM hooks too long')
+        self.slot1 = (ALT_PAGE, self.regblock)
+        self.altrom = (ROM_ORG, self.regblock + 20)
+        rom = rom48()
+        if any(b != 0xFF for b in rom[ROM_ORG:self.regblock + 20]):
+            raise ValueError('alt ROM hook range is not free ($FF) in the 48K ROM')
+        page = bytearray(rom[0x2000:hwaddr.BANK_SIZE])
+        page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
+        self.page = bytes(page)
+        self.sites = [(a, h['orig'], (b'\xC3' + self.syms[h['sym']].to_bytes(2, 'little')).ljust(h['n'], b'\0'))
+                      for a, h in HK.items() if h['name'] not in drop]
+        self.extra_banks = {}
+
+    def apply(self, snap):
+        if not is_the_sacred_armour_of_antiriad(snap):
+            raise ValueError('Not the supported Sacred Armour of Antiriad snapshot')
+        ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
+        for a, old, new in self.sites:
+            cur = bytes(ram[a - hwaddr.BANK_SIZE:a - hwaddr.BANK_SIZE + len(old)])
+            if cur != old:
+                raise ValueError('unexpected code at %d (%s, expected %s)' % (a, cur.hex(), old.hex()))
+        for a, old, new in self.sites:
+            ram[a - hwaddr.BANK_SIZE:a - hwaddr.BANK_SIZE + len(new)] = new
+        n = hwaddr.BANK_SIZE
+        snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:n]), bytes(ram[n:2 * n]), bytes(ram[2 * n:])
+        shadow = _shadow_bank(snap)
+        self.tail_addr = tailplace.FALLBACK      # card patch.tail-restore: no free memory, the tail's bytes go back
+        enginekit.restore_tail(self, snap)       # before the game starts
+        self.extra_banks = {ALT_PAGE // 2: self.page + bytes(8192), SH_BANK: shadow[0x0000:0x2000] + bytes(8192)}
+
+
+class PlainPatch(tailplace.PlainAltrom):
+    """The plain build: no hooks, the same tail restore."""
+    uses_printer_buffer = True
+
+    def apply(self, snap):
+        self.tail_addr = tailplace.FALLBACK
+        enginekit.restore_tail(self, snap)
+        self.extra_banks = {self.PAGE // 2: self.page + bytes(8192)}
+
+
+# ---------------------------------------------------------------------------------------------
+# verify
+# ---------------------------------------------------------------------------------------------
+
+def _alt(patch):
+    from .build import rom48
+    alt = bytearray(rom48())
+    alt[0x2000:hwaddr.BANK_SIZE] = patch.page
+    return alt
+
+
+class _Paged:
+    """Slot 2 and slot 4 paging of the patched machine: NEXTREG 0x52 / 0x54 swaps 8K pages in and out of memory."""
+    def __init__(self, mem, shadow, m_attr):
+        self.mem = mem
+        self.pages = {SH_PAGE: shadow}
+        mem[ATTR:ATTR + ATTR_N] = m_attr
+        self.cur = {2: ULA_PAGE, 4: LO_PAGE}
+        self.bad = []
+
+    def nextreg(self, reg, val):
+        slot = reg - hwaddr.NR_MMU0
+        if slot not in (2, 4):
+            self.bad.append('nextreg 0x%02X' % reg)
+            return
+        lo = slot * 0x2000
+        self.pages[self.cur[slot]] = self.mem[lo:lo + 0x2000]
+        if val not in self.pages:
+            self.bad.append('page %d not modelled' % val)
+            self.pages[val] = [0] * 0x2000
+        self.mem[lo:lo + 0x2000] = self.pages.pop(val)
+        self.cur[slot] = val
+
+
+def _run(sim, stops, limit=400000):
+    R, ops, mem = sim.registers, sim.opcodes, sim.memory
+    n = 0
+    while R[RPC] not in stops:
+        ops[mem[R[RPC]]]()
+        n += 1
+        if n > limit:
+            return False
+    return True
+
+
+def event(patch, addr, mem, regs, m_attr, alt):
+    """One hook call from the original's state (mem, regs) with the visible map model m_attr.
+    -> (failures list, new visible map)."""
+    from skoolkit.simulator import Simulator
+    from . import simpool, z80n
+    h = HK[addr]
+    if h['resume'] == 'ret':
+        sp = regs[RSP]
+        stops = {mem[sp] | mem[(sp + 1) & 0xFFFF] << 8}
+    else:
+        stops = set(h['resume'])
+    o = simpool.machine(Simulator, list(mem), list(regs), slot='sa_o', copy=True)
+    if not _run(o, stops):
+        return ['original did not reach the resume point!'], m_attr
+    pm = list(mem)
+    pm[0:0x4000] = alt
+    for a, _old, new in patch.sites:
+        pm[a:a + len(new)] = new
+    p = simpool.machine(Simulator, pm, list(regs), slot='sa_p', copy=True)
+    shadow = [0] * 0x2000
+    shadow[SH_OFF:SH_OFF + ATTR_N] = mem[ATTR:ATTR + ATTR_N]
+    pg = _Paged(p.memory, shadow, m_attr)
+    z80n.install(p, pg.nextreg)
+    stops_p = stops | {0x10000}
+    if not _run(p, stops_p):
+        return ['patched did not reach the resume point!'], m_attr
+    fails = list(pg.bad)
+    if pg.cur != {2: ULA_PAGE, 4: LO_PAGE}:
+        fails.append('page map not restored!')
+        return fails, m_attr
+    sh = pg.pages[SH_PAGE]
+    om, pmm = o.memory, p.memory
+    for i in hooklib.CMP_R:
+        if i == 15:
+            continue
+        if o.registers[i] != p.registers[i]:
+            fails.append('register %d!' % i)
+    sp = o.registers[RSP]
+    lo = (min(sp, regs[RSP]) - DEAD) & 0xFFFF
+    skip = {a + k for a, _o, new in patch.sites for k in range(len(new))}
+    for a in range(0x4000, 0x10000):
+        if ATTR <= a < ATTR + ATTR_N or lo <= a < sp or a in skip:
+            continue
+        if om[a] != pmm[a]:
+            fails.append('memory 0x%04X!' % a)
+            break
+    if sh[SH_OFF:SH_OFF + ATTR_N] != om[ATTR:ATTR + ATTR_N]:
+        fails.append('shadow differs from the original map!')
+    return fails, pmm[ATTR:ATTR + ATTR_N]
+
+
+def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+    from . import simrun
+    c = collections.Counter()
+    ex = collections.defaultdict(list)
+    alt = list(_alt(patch))
+    sites = {a for a, _o, _n in patch.sites}
+    st = {'m': None, 'frame': 0, 'mem': None, 'regs': None, 'last': None, 'in': None}
+    allowed = set()
+    for a, h in HK.items():
+        if h['resume'] != 'ret':
+            allowed.update(range(a, a + h['n']))
+    for lo, hi in (PAINT_SPAN, CPIR_SPAN, ANIM_SPAN):
+        allowed.update(range(lo, hi))
+
+    class H:
+        read_filter = (ATTR + ATTR_N, sites)
+
+        def on_sim(self, sim):
+            st['sim'] = sim
+
+        def on_read(self, a, pc, mem):
+            if a == pc and a in sites:
+                sim = st['sim']
+                key = (a, sim.registers[25])
+                if key == st['last']:
+                    return
+                st['last'] = key
+                raw = mem.m if hasattr(mem, 'm') else mem
+                if st['m'] is None:
+                    st['m'] = list(raw[ATTR:ATTR + ATTR_N])
+                c['hook ' + HK[a]['name']] += 1
+                f, st['m'] = event(patch, a, list(raw), list(sim.registers), st['m'], alt)
+                for k in f:
+                    c[HK[a]['name'] + ': ' + k] += 1
+                    if len(ex[k]) < 5:
+                        ex[k].append((st['frame'], hex(a)))
+            elif ATTR <= a < ATTR + ATTR_N and a != pc and st['m'] is not None:
+                raw = mem.m if hasattr(mem, 'm') else mem
+                if raw[a] != st['m'][a - ATTR]:
+                    k = 'read of a figure-painted cell at 0x%04X' % pc
+                    if pc not in allowed and not any(lo <= pc < lo + 0x60 for lo in COSMETIC):
+                        k += '!'
+                    c[k] += 1
+
+        def on_write(self, a, v, pc, mem):
+            if ATTR <= a < ATTR + ATTR_N and st['m'] is not None and pc not in allowed:
+                c['colour write outside the hooks at 0x%04X!' % pc] += 1
+
+        def on_frame(self, n):
+            st['frame'] = n
+            if progress and n % 500 == 0:
+                progress(n)
+
+    c['frames'] = simrun.play_rzx(rzx_path, H(), stop=stop)
+    return c, dict(ex)
+
+
+def unit_tests(patch, states, neg=()):
+    return collections.Counter({'unit tests: stage B2': 0})
+
+
+def build(z80, out, name, say=print):
+    import hashlib
+    from . import z80tonex as zt
+    md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
+    plain = os.path.join(out, name + '.nex')
+    pp = PlainPatch(True)
+    zt.convert(z80, plain, None, True, quiet=True, patch=pp, keep_printer_buffer=True)
+    bad = enginekit.restored_boot_check(plain, z80, pp)
+    say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
+    patch = Patch()
+    spr = os.path.join(out, name + '_sprites.nex')
+    zt.convert(z80, spr, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
+    bad2 = enginekit.restored_boot_check(spr, z80, patch)
+    say('Tail      : %d bytes at 0x%04X put back from the alt ROM before the game starts (tail restore)' % (patch.tail_restore_bytes, patch.tail_addr))
+    say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
+    return not bad and not bad2, patch
+
+
+def auto(a, z80, name, out, say):
+    say('Game      : %s' % name)
+    say('Engine    : the_sacred_armour_of_antiriad (colour map shadowed in a Next page; sprites: stage B2)')
+    ok, patch = build(z80, out, name, say)
+    for r in list(a.rzx or []):
+        c, ex = verify(patch, r, stop=getattr(a, 'quick', None))
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        ok = ok and not fails
+        say('Verify    : %s  %d frames, %s -> %s' % (os.path.basename(str(r)), c['frames'], ', '.join(
+            '%s %d' % (k, v) for k, v in sorted(c.items()) if k.startswith('hook ')), 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        for k, v in sorted(c.items()):
+            if k.startswith('read of'):
+                say('            %s: %d' % (k, v))
+        for k, v in ex.items():
+            say('            %s: %s' % (k, str(v)[:220]))
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok
