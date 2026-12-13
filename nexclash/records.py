@@ -544,9 +544,13 @@ def _dep_modules(rec):
                   if f.startswith('nexclash/') and f.endswith('.py') and f.count('/') == 1)
 
 
-def dispatch_digest(rec, accepted, mods=None):
+def dispatch_digest(rec, accepted, mods=None, via=None):
     """Digest of everything in engines.py and detectors.py that can change this game's build (the rule above).
-    accepted: the table module engines.find returned for its snapshot, '' = none (generic path: every row counts)."""
+    accepted: the table module engines.find returned for its snapshot, '' = none (generic path).
+    via: how the snapshot was accepted ('row' = a detector row, 'footprint' = footprint.py after every row said no,
+    'none'); default = the stamp's `via`. A row-accepted record (edition or not) counts only the rows up to its own.
+    A footprint / none record, and a stamp without `via` (before 2026-12-14) that is an edition or that no row names,
+    counts every row and every table."""
     table = _engine_table()
     defs, other, whole = _detectors_parts()
     mods = mods or _dep_modules(rec)
@@ -554,10 +558,14 @@ def dispatch_digest(rec, accepted, mods=None):
     if table is None or whole or None in used:
         return _sha16(hashes(['nexclash/engines.py', 'nexclash/detectors.py']))
     code, rows = table
+    if via is None:
+        via = (rec.get('checked') or {}).get('via')
     at = [i for i, r in enumerate(rows) if r[0] == accepted]
-    fallback = not (accepted and at) or bool(rec.get('edition'))     # no row takes it: footprint.py is asked too
-    rows = rows if fallback else rows[:at[0] + 1]        # an edition may be taken by
-    # footprint (engines.find), which runs only after EVERY row said no: all rows count for it
+    if via == 'row' and at:
+        rows, fallback = rows[:at[0] + 1], False
+    else:
+        fallback = via in ('footprint', 'none') or not (accepted and at) or bool(rec.get('edition'))     # no row takes it: footprint.py is asked too
+        rows = rows if fallback else rows[:at[0] + 1]
     reach = _detectors_reach({r[1] for r in rows} | set().union(*used))
     return _sha16([code, [r[2] for r in rows], other, reach] + ([_footprint_state()] if fallback else []))
 
@@ -594,7 +602,7 @@ def dispatch_selfcheck():
             _DISPATCH.pop(k, None)
         _DISPATCH.update(eng_src=e or eng, det_src=d or det, fp_plant=fp)
         try:
-            return {r['name']: dispatch_digest(r, r['checked']['accepted'], mods[r['name']]) for r in recs}
+            return {r['name']: dispatch_digest(r, r['checked']['accepted'], mods[r['name']], via[r['name']]) for r in recs}
         finally:
             for k in ('eng', 'det', 'fp', 'eng_src', 'det_src', 'fp_plant'):
                 _DISPATCH.pop(k, None)
@@ -605,9 +613,13 @@ def dispatch_selfcheck():
             raise ValueError('dispatch selfcheck: %r is not once in the source' % a)
         return src.replace(a, b)
     mods = {r['name']: _dep_modules(r) for r in recs}
-    base = digests()
+    base_names = [r['name'] for r in recs]
     acc = {r['name']: r['checked']['accepted'] for r in recs}
-    generic = {n for n, a in acc.items() if not a or a not in order} | {r['name'] for r in recs if r.get('edition')}   # an edition: every row counts
+    # how each record is accepted, as the digest sees it (an edition taken by a row counts like a primary: forced here,
+    # whatever the stamps say, so the rule is tested on every record); a footprint / none record reads no row
+    via = {n: 'row' if a in order else 'footprint' if a else 'none' for n, a in acc.items()}
+    rowed = {n for n, v in via.items() if v == 'row'}
+    base = digests()
     row = "    ('planted', 'is_planted', None),\n"
     new_det = det + '\n\ndef is_planted(snap):\n    return False\n'
     head = 'ENGINES = [\n'
@@ -621,14 +633,19 @@ def dispatch_selfcheck():
                 what, sorted(moved ^ set(names))[:6] if len(moved ^ set(names)) < len(base) else 'all/none', len(set(names))))
     if len(last_row) != 1:
         return ['dispatch selfcheck: the last table row is not on one line']
+    foot = {n for n in base if via[n] != 'row'}
     want('comments and blank lines', digests(eng + '\n# c\n', det + '\n# c\n'), set())
-    want('an engine appended', digests(edit(eng, last_row[0], last_row[0] + row), new_det), generic)
+    # a record accepted by row k: a row or detector AFTER k changes nothing; a row BEFORE k, or row k's detector, does
+    want('an engine appended', digests(edit(eng, last_row[0], last_row[0] + row), new_det), foot)
     want('an engine put first', digests(edit(eng, head, head + row), new_det), set(base))
     want('the find loop', digests(edit(eng, 'def find(snapshot, args=None):', 'def find(snapshot, args=None, _x=0):')), set(base))
     want('the first detector', digests(None, edit(det, 'def %s(snap' % det_of[first], 'def %s(snap, _x=0' % det_of[first])), set(base))
     want('the last detector', digests(None, edit(det, 'def %s(snap' % det_of[last], 'def %s(snap, _x=0' % det_of[last])),
-         generic | {n for n, a in acc.items() if a == last})
-    want('a sites table or footprint.py', digests(fp='planted'), generic)
+         foot | {n for n in rowed if acc[n] == last})
+    mid = order[len(order) // 2]
+    want('a detector in the middle', digests(None, edit(det, 'def %s(snap' % det_of[mid], 'def %s(snap, _x=0' % det_of[mid])),
+         foot | {n for n in rowed if order.index(acc[n]) >= len(order) // 2})
+    want('a sites table or footprint.py', digests(fp='planted'), foot)
     want('an import in detectors.py', digests(None, edit(det, 'import json\n', 'import json\nimport glob\n')), set(base))
     stamp_, now = {'nexclash/engines.py': 'a', 'dispatch': 'd'}, {'nexclash/engines.py': 'b', 'dispatch': 'd'}
     if changed(stamp_, now) or not changed(stamp_, dict(now, dispatch='e')) or not changed({'nexclash/engines.py': 'a'}, now) \

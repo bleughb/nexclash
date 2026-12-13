@@ -18,7 +18,8 @@
                                            on Chuckie Egg, records.plan() on synthetic stamps, and the shared
                                            hook library's unit tests + negative controls (nexclash/hooklib.py)
     python selftest.py --rules             the dependency rule (records.py), no game data; CI runs it.
-    python selftest.py --adopt-dispatch    give current checked stamps their dispatch digest (records.py), no rebuild.
+    python selftest.py --adopt-dispatch    give current checked stamps their dispatch digest and `via` (records.py), no
+                                           rebuild; touches nothing else and no record that is due.
     python selftest.py --tools-ci          every --tools check that needs no game data (CI runs it); the rest is listed
                                            as SKIPPED with a count, never as passed; the audits docs/audit_open.json pins
                                            are reported as known open. Plain --tools (with the folder) stays strict.
@@ -1000,14 +1001,15 @@ def dispatch_trace_check(src):
     return bad + dispatch_planted_check(), n
 
 
-def accepted_engine(rec, src):
-    """The table module engines.find returns for the record's snapshot ('' = none: the generic path), with the
-    record's own auto arguments and each rework's; they must agree, else '' (every row counts: records.py,
-    dispatch_digest). None = cannot tell here (the snapshot is not in the reference folder, or a build that is not
-    `auto`): the stamp then carries no dispatch digest and is judged by the file hashes."""
+def accepted_via(rec, src):
+    """-> (the table module engines.find returns for the record's snapshot, how) or None. '' = none: the generic path.
+    how = 'row' (a detector row took it), 'footprint' (no row did, footprint.py named the engine), 'none'. Run with the
+    record's own auto arguments and each rework's; they must agree, else ('', 'none') (records.dispatch_digest).
+    None = cannot tell here (the snapshot is not in the reference folder, or a build that is not `auto`): the stamp then
+    carries no dispatch digest and is judged by the file hashes."""
     import argparse
     from skoolkit.snapshot import Snapshot
-    from nexclash import engines, buildcore
+    from nexclash import engines, buildcore, footprint
     it = rec['inputs']['snapshot']
     z80 = os.path.join(src, it.get('path', ''))
     rb = rec.get('rebuild') or {}
@@ -1016,36 +1018,56 @@ def accepted_engine(rec, src):
     ap = argparse.ArgumentParser()
     buildcore.add_parser(ap.add_subparsers(dest='cmd'), 'auto')
     snap, got = Snapshot.get(z80), set()
-    for args in [rb.get('args', [])] + [(x.get('rebuild') or {}).get('args', x.get('args', [])) for x in rec.get('rework', [])]:
-        m = engines.find(snap, ap.parse_known_args(['auto', z80, '--no-record'] + list(args))[0])
-        got.add(m.__name__.split('.')[-1] if m else '')
-    return got.pop() if len(got) == 1 else ''
+    real, asked = footprint.accepted, []
+
+    def spy(snapshot, rows):
+        asked.append(real(snapshot, rows))
+        return asked[-1]
+    footprint.accepted = spy
+    try:
+        for args in [rb.get('args', [])] + [(x.get('rebuild') or {}).get('args', x.get('args', [])) for x in rec.get('rework', [])]:
+            del asked[:]
+            m = engines.find(snap, ap.parse_known_args(['auto', z80, '--no-record'] + list(args))[0])
+            how = 'none' if not m else 'footprint' if asked and asked[-1] else 'row'
+            got.add((m.__name__.split('.')[-1] if m else '', how))
+    finally:
+        footprint.accepted = real
+    return got.pop() if len(got) == 1 else ('', 'none')
 
 
 def stamp_dispatch(rec, now, src):
     """-> (now with the dispatch digest, the stamp's extra fields) for a stamp written with the reference folder."""
-    acc = accepted_engine(rec, src)
-    if acc is None:
+    got = accepted_via(rec, src)
+    if got is None:
         return {k: v for k, v in now.items() if k != 'dispatch'}, None
-    return dict(now, dispatch=R.dispatch_digest(rec, acc)), {'accepted': acc}
+    return dict(now, dispatch=R.dispatch_digest(rec, got[0], via=got[1])), {'accepted': got[0], 'via': got[1]}
 
 
 def adopt_dispatch(src):
-    """One-off, and after it for any stamp made before 2026-12-10: give a CURRENT checked stamp its dispatch digest
-    without a rebuild. Sound only because the stamp is current: its hashes of engines.py and detectors.py are the
-    tree's, so what the rebuild proved, it proved with exactly the dispatch read now. -> number adopted"""
+    """One-off, and after it for any stamp made before 2026-12-10 (the digest) or 2026-12-14 (`via`): give a CURRENT
+    checked stamp (its record `skip` in the plan, nothing else due) its dispatch digest and `via` without a rebuild.
+    Sound only because the stamp is current: its hashes of engines.py and detectors.py are the tree's, so what the
+    rebuild proved, it proved with exactly the dispatch read now. Rewrites the dispatch entry, `accepted`, `via` and
+    nothing else; a record due for any reason, or whose snapshot is taken by another engine than its stamp says, is
+    left as it is. A row-accepted primary needs no `via` (its digest does not change): not rewritten.
+    -> number adopted"""
     n = 0
     for r, act, _ in R.plan()[0]:
         c = r.get('checked') or {}
-        if act not in ('skip', 'reverify') or 'accepted' in c or R.changed(c.get('deps'), R.state(r), build=True):
+        if act != 'skip' or R.changed(c.get('deps'), R.state(r), build=True):
             continue
-        now, extra = stamp_dispatch(r, {}, src)
-        if extra:
-            rec = R.load(r['name'])
-            rec['checked']['deps']['dispatch'] = now['dispatch']
-            rec['checked'].update(extra)
-            R.save(rec)
-            n += 1
+        got = accepted_via(r, src)
+        if got is None or ('accepted' in c and c['accepted'] != got[0]):
+            continue
+        digest = R.dispatch_digest(r, got[0], via=got[1])
+        if 'accepted' in c and c['deps'].get('dispatch') == digest and (c.get('via') == got[1] or (
+                'via' not in c and got[1] == 'row' and not r.get('edition'))):
+            continue
+        rec = R.load(r['name'])
+        rec['checked']['deps']['dispatch'] = digest
+        rec['checked'].update({'accepted': got[0], 'via': got[1]})
+        R.save(rec)
+        n += 1
     return n
 
 
