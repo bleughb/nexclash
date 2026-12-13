@@ -1003,6 +1003,10 @@ g_tab:  db 0x21
         dw t_13                 ; 13 16 bytes HL -> 0x5CDD
         db 0x74
         dw t_14                 ; 14 16 bytes 0x5CDD -> HL
+        db 0x7E                 ; a game's own +3DOS save / load, patched (nexclash/sdsave.py OWN_P3): C = 1E / 1F
+        dw o_save
+        db 0x7F
+        dw o_load
         db 0
 
 g_peek2:                        ; HL = a game address -> 2 bytes at DE, HL past them
@@ -1285,7 +1289,7 @@ t_name:                         ; 0x5CDD's 8 characters -> V_NAME = NAME.TAP, FN
         ld (de),a
         inc de
         ld (de),a
-        ld hl,(V_IX)
+t_nm2:  ld hl,(V_IX)            ; G_UF + 1 = 10 characters -> as t_name
         push hl
         ld hl,G_UF
         ld (V_IX),hl
@@ -1452,7 +1456,7 @@ t_save: call t_name             ; 0B: HL = start, DE = length, in whole sectors 
         ld l,0
         ld (V_DE),hl
 .r:
-        ld hl,G_UF + 1
+t_sv:   ld hl,G_UF + 1
         ld de,G_HB + 1
         ld bc,10
         ldir
@@ -1481,6 +1485,46 @@ t_save: call t_name             ; 0B: HL = start, DE = length, in whole sectors 
         call g_save
         ld a,b
         jp g_res
+
+o_blk:                          ; HL = the patch's block (8 characters, start) -> G_UF + 1, V_GHL = start; as t_name
+        ld hl,(V_GHL)
+        ld de,G_UF + 1
+        ld b,8
+.c:     push de
+        call peek
+        pop de
+        ld (de),a
+        inc de
+        inc hl
+        djnz .c
+        ld a,' '
+        ld (de),a
+        inc de
+        ld (de),a
+        ld de,V_GHL
+        call g_peek2
+        jp t_nm2
+
+o_save: call o_blk              ; 1E: HL = block, DE = length -> <NAME>.TAP (header and data)
+        jp z,g_fail
+        jp t_sv
+
+o_load: call o_blk              ; 1F: HL = block, DE = most bytes -> loaded at the block's start
+        jp z,g_fail
+        call g_open
+        ld a,(V_GOK)
+        or a
+        jp z,g_fail
+        ld hl,(V_DE)
+        ld a,l
+        or a
+        jr z,.s
+        inc h
+.s:     ld a,h
+        ld (V_GBC + 1),a        ; sectors
+        ld hl,T_TRK * 256
+        ld (V_DE),hl
+        jp t_rd
 
 t_del:  call t_name             ; 12: <NAME>.TAP deleted (none there: done)
         jp z,g_ok

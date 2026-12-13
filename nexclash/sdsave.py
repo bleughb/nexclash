@@ -152,8 +152,9 @@ class SdPatch:
         self.gdos = gdos_sites(_ram(snap)) if rom1 else []
         self.p3 = patch_p3paw(snap) if rom1 else []
         self.trdos = patch_trdos(snap)
-        if self.gdos or self.p3 or self.trdos:      # RST 8 to the G+DOS hooks, p3_tape, t_stub (alt ROM image 1)
-            low, hi = alt_images(gdos=bool(self.gdos), p3=bool(self.p3), trdos=bool(self.trdos))
+        self.own = patch_ownp3(snap) if rom1 else []
+        if self.gdos or self.p3 or self.trdos or self.own:      # RST 8 to the G+DOS hooks, p3_tape, t_stub (alt ROM image 1)
+            low, hi = alt_images(gdos=bool(self.gdos), p3=bool(self.p3), trdos=bool(self.trdos or self.own))
             self.altrom_low = (ALT_LO_PAGE, low)
             self.page = hi
             self.extra_banks[ALT_HI_PAGE // 2] = hi + bytes(8192)
@@ -625,6 +626,63 @@ def patch_trdos(snap):
         b[off + 1:off + 3] = bytes([t & 255, t >> 8])
         snap.banks[bank] = bytes(b)
         done.append((at, fn))
+    return done
+
+
+# Games with their own +3DOS code (DISK_PLAN.md "+3DOS"): each entry is matched by its bytes in any bank. Its save /
+# load routines become LD HL,block / LD DE,length / LD C,1E (save) or 1F (load) / CALL t_stub / RET; the block (8
+# name characters, the start) goes in the dead routine. `force` turns the game's own tape-or-disk test into the disk
+# routine, so its saves go to the card. Echelon: the disk path saves 0x5B00-0x5D5F ("ECHELDATA.BIN").
+OWN_P3 = [
+    dict(game='Echelon',
+         save=bytes.fromhex('CD93A5010200110302212CA5CD0601010000116002 2178F8CD1501'.replace(' ', '')),
+         load=bytes.fromhex('CD93A5010100110200212CA5CD0601010000116002 2178F8CD1201'.replace(' ', '')),
+         name=b'ECHELDAT', start=0x5B00, length=0x260,
+         force=[(bytes.fromhex('3AD4A5B7C238A5'), 4), (bytes.fromhex('3AD4A5B7C255A5'), 4)]),
+]
+
+
+def ownp3_sites(snap):
+    """-> [(game, (bank, offset) of save, of load, [(bank, offset) to make JP])] for the OWN_P3 games in the snapshot."""
+    out = []
+    for g in OWN_P3:
+        sv = ld = None
+        force = []
+        for b, d in snap.banks.items():
+            d = bytes(d)
+            if sv is None and d.find(g['save']) >= 0:
+                sv = (b, d.find(g['save']))
+            if ld is None and d.find(g['load']) >= 0:
+                ld = (b, d.find(g['load']))
+            for pat, k in g['force']:
+                at = d.find(pat)
+                if at >= 0:
+                    force.append((b, at + k))
+        if sv and ld and len(force) == len(g['force']) and sv[0] == ld[0] and sv[0] in (5, 2):
+            out.append((g, sv, ld, force))
+    return out
+
+
+def patch_ownp3(snap):
+    """The OWN_P3 patches in the snapshot's banks -> [game]."""
+    t = int(profile()['syms']['t_stub'], 16)
+    done = []
+    for g, sv, ld, force in ownp3_sites(snap):
+        base = {5: 0x4000, 2: 0x8000}[sv[0]]
+        blk = base + sv[1] + 12
+
+        def call(code):
+            return (b'\x21' + blk.to_bytes(2, 'little') + b'\x11' + g['length'].to_bytes(2, 'little') +
+                    bytes([0x0E, code, 0xCD, t & 255, t >> 8, 0xC9]))
+        b = bytearray(snap.banks[sv[0]])
+        b[sv[1]:sv[1] + 22] = call(0x1E) + g['name'] + g['start'].to_bytes(2, 'little')
+        b[ld[1]:ld[1] + 12] = call(0x1F)
+        snap.banks[sv[0]] = bytes(b)
+        for fb, fo in force:
+            c = bytearray(snap.banks[fb])
+            c[fo] = 0xC3
+            snap.banks[fb] = bytes(c)
+        done.append(g['game'])
     return done
 
 
@@ -2684,6 +2742,67 @@ def trdos_check(neg=True):
     return probs
 
 
+OWN_SV, OWN_LD, OWN_F = 0x9700, 0x9740, 0x9780
+
+
+def ownp3_check(neg=True):
+    """Own +3DOS code (OWN_P3) on the model -> [problems]: a 48K .z80 made here with Echelon's routine bytes (code only)
+    at OWN_SV / OWN_LD and its tape-or-disk tests at OWN_F: the save writes ECHELDAT.TAP (CODE header, 0x5B00, 0x260
+    bytes), the load puts it back, the tests become JP. Negative control: without the patch nothing is saved."""
+    import tempfile
+    probs = []
+
+    def ck(cond, *what):
+        if not cond:
+            probs.append(('own +3DOS',) + what)
+
+    g = OWN_P3[0]
+    with tempfile.TemporaryDirectory() as tmp:
+        z80 = os.path.join(tmp, 'own.z80')
+        _test_snapshot(z80)
+        raw = bytearray(open(z80, 'rb').read())
+        for at, b in ((OWN_SV, g['save']), (OWN_LD, g['load']), (OWN_F, g['force'][0][0]), (OWN_F + 0x10, g['force'][1][0])):
+            raw[30 + at - 0x4000:30 + at - 0x4000 + len(b)] = b
+        open(z80, 'wb').write(bytes(raw))
+        snap = zt.Z80Snapshot(z80)
+        ck(len(ownp3_sites(snap)) == 1, 'sites')
+        nex = os.path.join(tmp, 'own.nex')
+        build(z80, nex, 'OWN.TAP', printer_cfg=False)
+        ck(patch_ownp3(snap) == ['Echelon'] and _ram(snap)[OWN_F + 4] == 0xC3 and _ram(snap)[OWN_F + 0x14] == 0xC3, 'tests to JP')
+        for im in (1, 2):
+            m = Machine(nex, im=im)
+            data = bytes((k * 7 + 3) & 255 for k in range(0x260))
+            for k, v in enumerate(data):
+                m.poke(0x5B00 + k, v)
+            how, R, bad = m.call(OWN_SV, {})
+            hd = bytes([3]) + b'ECHELDAT  ' + (0x260).to_bytes(2, 'little') + (0x5B00).to_bytes(2, 'little') + b'\x00\x80'
+            ck(how == 'ret' and not bad, 'save', im, how, bad[:2])
+            ck(m.files.get('ECHELDAT.TAP') == tap_block(0, hd) + tap_block(0xFF, data), 'ECHELDAT.TAP', im)
+            for k in range(0x260):
+                m.poke(0x5B00 + k, 0)
+            how, R, bad = m.call(OWN_LD, {})
+            ck(how == 'ret' and not bad, 'load', im, how, bad[:2])
+            ck(bytes(m.peek(0x5B00 + k) for k in range(0x260)) == data, 'loaded back', im)
+            m.files.pop('ECHELDAT.TAP')
+            m.poke(0x5B00, 0x55)
+            m.call(OWN_LD, {})
+            ck(m.peek(0x5B00) == 0x55, 'a load with no file changes nothing', im)
+        if neg:
+            gl = globals()
+            real = gl['patch_ownp3']
+            try:
+                gl['patch_ownp3'] = lambda snap: []
+                nex2 = os.path.join(tmp, 'ownneg.nex')
+                build(z80, nex2, 'OWN.TAP', printer_cfg=False)
+            finally:
+                gl['patch_ownp3'] = real
+            m = Machine(nex2)
+            m.call(OWN_SV, {})
+            if 'ECHELDAT.TAP' in m.files:
+                probs.append(('negative control passed', 'own +3DOS without the patch'))
+    return probs
+
+
 def selfcheck(neg=True, quiet=False):
     """The module on the Next model: saves (header + data, across 0x5B00, 0x6000, 0xE000 and up to 0xFFFF), the file
     against a tape image made here, loads back newest first, the next older header, the data after a header, a
@@ -2706,6 +2825,7 @@ def selfcheck(neg=True, quiet=False):
         probs.extend(gdos_check(neg))               # +D / DISCiPLE (G+DOS) file hooks
         probs.extend(p3paw_check(neg))              # the PAW +3 runtime (+3DOS save / load)
         probs.extend(trdos_check(neg))              # TR-DOS function calls
+        probs.extend(ownp3_check(neg))              # games' own +3DOS code (OWN_P3)
         from . import manualskip                    # --skip-manual-check: each kind on its own synthetic routine
         probs.extend(manualskip.selfcheck())
         from . import nextboot as nb                 # the build boots to the game as a plain conversion does

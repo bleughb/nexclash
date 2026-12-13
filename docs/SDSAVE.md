@@ -844,6 +844,26 @@ Programs written for a disk system save to the card too. The plan and the survey
   corridor, LOAD `pos2`: back in the control room. (The Final Chorus 128K snapshot stops with "Out of memory" after
   its intro in the plain build too: not this patch.)
 
+### +3DOS in a game's own code
+
+Games that call +3DOS from their own code are patched one by one (`OWN_P3` in nexclash/sdsave.py, matched by the
+routine's bytes in any bank). The save and load routines become `LD HL,block / LD DE,length / LD C,1Eh or 1Fh /
+CALL t_stub / RET`, answered by `o_save` / `o_load` in the module on the same plain `.TAP` files (the block holds the 8
+name characters and the start). The game's own tape-or-disk test is made a jump to the disk routine, so saves go to the
+card.
+
+- **Echelon** (128K): its game save is 0x5B00-0x5D5F ("ECHELDATA.BIN", card file ECHELDAT.TAP). Its tape path is its
+  own loader, so before this patch a save never reached the card. In OverSpec under NextZXOS (X, 2, 2: the
+  LOAD/SAVE/RESTART menu), SAVE A GAME wrote ECHELDAT.TAP (633 bytes, checksums good). LOAD A GAME read an edited copy
+  (one value changed from 900 to 777), and a save straight after it wrote that copy back byte for byte.
+- **Chuck Yeager's Advanced Flight Trainer**: its +3DOS code writes the program itself to disk (AFTCODE0 / AFTCODE1)
+  and then hangs. It is an installer, not a save, so nothing is done.
+- **3D Construction Kit** (Editor): its +3DOS calls are a boot loader and a copy utility (load from one disk, save to
+  another, then RST 0). It also has its own disk-controller driver (ports 2FFD / 3FFD), which counts as sector access
+  (left out, as above). Its world files go through its tape routines, so nothing is patched here.
+
+`ownp3_check` in `python -m nexclash.sdsave check` covers it, with a negative control.
+
 ### TR-DOS
 
 A program that calls the TR-DOS entry (`CALL` / `JP 3D13h` with `LD C,n` just before) and saves with it (function 06
