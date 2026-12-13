@@ -61,6 +61,7 @@ Audit (pilot runs/pace-audit-20261108/REPORT-2.md): 1.5 whole -2.54 to -1.65%, b
 - Lockstep trap for the next audit: the state list without object records missed that the spawner at 0x5FBD reads the interrupt's seconds byte 0x5B17 before R, so an object started at different updates and R's fixture sequence moved with it (object 14 parted at updates 130 to 634, in 1.5 too). A fixture now holds that read to the update count, and the 16 object records are in the state list: 208 addresses (pilot runs/nodes_of_yesod/pacefix-20261108/nodes3).
 - Verifier, second pass: the replay's line clock counts T at whatever speed ran, so a wait at 28 MHz looked 8 times longer and the "never waits" negative passed unseen. The clock can now count T at the CPU's speed (NextState.scaled, _run_scaled): the pace negatives replay on it, and auto replays the first recording on it once more (Pace line). On b1, 2,000 frames: IDENTICAL; both pace negatives detected.
 - selftest --verify reports FAILED on Negative 22 of 26 detected (item paint, game over, teleport, clip window). Those four are missed the same way by the 1.5 engine (c086e2b) on the same recording and frames: the record says it, "the generic auto negative runner assumes every control reaches its target in the first recording", and no stamp was claimed for 1.5. Not a change by this work.
+- 2026-12-13, the two still missed (24 of 26 by then) are now reached; verifier only, the builds' bytes unchanged. Game over: no recording reaches it in 2,000 frames (first at frame 22,132 of n1, 17,435 of n2), so negative_any replays a LATE_TARGETS control to the first recording's event frame + 50 when the 2,000-frame pass misses it. Clip window: the surface clip (line 143) differs from the initial 167, but the screen compare sees a stale bottom only when a figure crosses line 143; each blit now checks the sprite clip window's bottom against the game's (BOTTOM 88 -> 167, 112 -> 143). b1, 2,000 frames: 1,680 surface + 16 cavern checks, clean; the control fails all 1,680.
 - Limits: surface rooms only by script, no cavern; JNext's timing; contention figures are JNext's. Results, before / after: NOTES.md there.
 
 ## Unchanged engine evidence and limits
@@ -95,6 +96,10 @@ Techniques: detect.gameplay-screen-readers
 - [kb lesson.pace-fixture-and-control: pace audit state lists] Before trusting lockstep on a figure-heavy game, put the objects' own bytes in the state list and read every source of chance: a time-dependent read in front of a fixed random sequence moves the sequence. The audit's list, picked from addresses that agreed, could not see it.
 - [local: R span entry count] Code added to e_blit before ny_r_begin moves the count original_m1 subtracts (59 -> 84): the replay's R compare caught it at every copy, and JNext's lockstep with R fixed per site could not.
 - [kb lesson.original-time-by-running-it: fit by size] Screen contention moves a copy's cost 5% by scene; a fit by rows and columns is unbiased over a stretch, and the carry takes up the rest.
+- [local: a negative control must be run to the frame where its target happens] A control whose event first comes late in a long recording (game over at frame 22,132) looks undetectable under a fixed 2,000-frame budget; and a state the screen compare cannot see (a clip bottom with no figure below it) needs a direct check of that state, not a longer replay.
+
+## Lesson use
+- [none: no lesson was read for this verifier fix; the cause came from the run's own report]
 
 ## Friction
 

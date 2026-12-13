@@ -1887,6 +1887,36 @@ def automap_off_check(src, work, ok):
     except ValueError:
         refused = True
     ok('automap off: a window that is not zero is refused', refused)
+    automap_failed_verify_check(old, work, ok)
+
+
+def automap_failed_verify_check(old, work, ok):
+    """buildcore.cmd_auto finishes the outputs (automap off) also when auto returns False (a failed verification):
+    a stand-in auto writes an unfinished build and fails; the build must come out finished and the status stay False.
+    Negative control: the same run with finish_outputs disabled leaves the build unfinished, and the check sees it."""
+    from unittest.mock import patch
+    from nexclash import buildcore as bc, z80tonex as zt
+    out = os.path.join(work, 'automap_failed_verify')
+    os.makedirs(out, exist_ok=True)
+    nex = os.path.join(out, 'game.nex')
+
+    def failing_auto(a):
+        open(nex, 'wb').write(old)
+        return False
+
+    def run(finish):
+        a = type('A', (), {'z80': os.path.join(work, 'game.z80'), 'out': out})()
+        with patch.object(bc, '_cmd_auto', failing_auto), patch.object(bc, 'finish_outputs', finish), \
+                patch('sys.stdout', io.StringIO()):
+            r = bc.cmd_auto(a)
+        got = open(nex, 'rb').read()
+        return r, got == zt.automap_off(old) and got != old
+
+    real = bc.finish_outputs
+    r, done = run(lambda paths, since=None, z80=None: real(paths, since))   # no .z80: NEXLOAD's check needs one
+    r0, done0 = run(lambda *x, **k: None)
+    ok('automap off: applied when verification fails (status stays failed); negative: without it the build is '
+       'unfinished and seen', r is False and done and r0 is False and not done0, (r, done, r0, done0))
 
 
 def rom3_v210_check(src, work, ok):
