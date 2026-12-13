@@ -530,6 +530,12 @@ def check(ctx=None):
             bad.append('card %s (active): no record with a "pass" result for an application of it' % cid)
     pb, pw = post_cutoff_problems(cs)
     bad += pb
+    sys.path.insert(0, ROOT)
+    from nexclash import visiblecheck
+    for p in sorted(glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json'))):
+        w = visiblecheck.stored_problem(json.load(open(p, encoding='utf-8')))
+        if w:
+            bad.append('%s: %s' % (os.path.basename(p), w))
     for w in pw:
         print('learncheck: WARNING ' + w)
     return bad

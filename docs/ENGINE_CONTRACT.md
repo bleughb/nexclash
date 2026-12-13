@@ -1,8 +1,7 @@
 # Engine contract
 
 Start with tools/templates/verify_contract.py (CMP_R, measured coverage, stable case reruns).
-Exact where cheap; PLAYBOOK 6 permits evidenced exceptions (record state, consumers, replay
-treatment and limits first). Supplied-R replay also needs natural-play validation. doccheck checks REQUIRED names only.
+Exact where cheap; PLAYBOOK 6 permits evidenced exceptions. Supplied-R replay also needs natural-play validation. doccheck checks REQUIRED names only.
 
 ## Files (one game = one engine; CLAUDE.md "Keep changes additive")
 nexclash/<engine>.py, asm/<engine>_hooks.asm, docs/profiles/<record>.json (hook hex + symbols, from
@@ -41,19 +40,16 @@ Outputs (nxcout.manifest): `NAME_sprites[_loading].nex`, sets `NAME_SET[_loading
 nexclash/tapeset.py `load`, blocks by content; record `inputs.tapes`.
 
 ## The patch object (what z80tonex.convert and nextboot.check read)
-`name`; `sites` = [(addr, original bytes, new bytes)] - `apply(snap)` refuses a snapshot whose
-bytes differ; `stub_extra` + `setup_call` (setup code the stub runs), `hook_page_data`,
+`name`; `sites` = [(addr, original bytes, new bytes)]; `apply(snap)` refuses differing bytes; `stub_extra` + `setup_call` (setup code the stub runs), `hook_page_data`,
 `extra_banks` {bank: bytes}, `uses_printer_buffer`, `tail_addr` (below 0xC000; no place: card patch.tail-restore); alt-ROM hooks:
 `altrom = (lo, hi)` + `page` (8K image over Sinclair's ROM, z80tonex.altrom_whole); ROM bytes below 0x2000 (a JP into the hooks at a
 ROM routine, Cauldron): `altrom_low = (RAM page, 8K image of 0x0000-0x1FFF)` - with `altrom =
 (0x2000, 0x4000)` the whole image is the build's, not NextZXOS's ROM3 (BRIEFING C2 #5;
-altrom_fill copies it, nextboot.check compares it); 128K ROM 0 read with the
-alt ROM on: `altrom0 = (lo, hi)` (ROM 0 + those bytes, altrom0); older strategies `slot1`,
+altrom_fill copies it, nextboot.check compares it); 128K ROM 0 read with alt ROM on: `altrom0 = (lo, hi)` (ROM 0 + those bytes, altrom0); older strategies `slot1`,
 `keep_printer_buffer`, `max_tail`. New verifiers' alt ROM image: nextboot.alt_image.
 
 For replaced loader prefixes, `nextboot.rom_paths(..., start_pc=ENTRY)` requires exact
-boot register/R/RAM proof with and without NEXLOAD; it reports the first entry frame (missing: incomplete). Decoded recordings: full audit. Never waive
-loader addresses through `rom_paths_known`.
+boot register/R/RAM proof with and without NEXLOAD; it reports the first entry frame (missing: incomplete). Decoded recordings: full audit. Never waive loader addresses (`rom_paths_known`).
 
 ## Hook library (new engines; old ones keep theirs)
 asm/lib/hlib_*.asm + nexclash/hooklib.py. Hooks: HLIB_SPEED_IN/_OUT (alt ROM: _SP), HLIB_R_IN/_OUT
@@ -64,12 +60,12 @@ See ENGINE_TEMPLATES.
 ## Verify loop (the part every engine repeats; adapt chuckie.verify with tools/templates/verify_contract.py)
 At each RZX hook site, copy state, run original and patched code to return (`simpool.machine`),
 compare CMP, memory and sprite pixels; keep 5 failures per key. Count site writes and jumps into
-INTERIORS (a site whose first instruction is 1 byte: the original runs the next bytes - count them
-against the site's own count, SEQUELS; Fireman, Cauldron). Z80N in hooks: verifiers use `z80n.install(sim, nextreg)`.
+INTERIORS (1-byte first instruction: count the next bytes against the site's own count, SEQUELS). Z80N in hooks: verifiers use `z80n.install(sim, nextreg)`.
 A hook wrapping a routine meets the original at its CALLER return (Cauldron 0x6357);
 skip nested sites until then (`span`) or they apply twice.
+New games (order >= 440): `visiblecheck.report(checks, method, checked, figure, original)` - screen colour cells; no report, no verified stamp.
 Return shortcut (Nemesis): push a trampoline, run the original; verify the full patched path
-for the first N calls, then the trampoline from the original RET state.
+for the first N calls, then the trampoline from the RET state.
 `simpool.machine` keeps one simulator per slot: name concurrent ones apart.
 
 ## Record (docs/records/<record>.json)
