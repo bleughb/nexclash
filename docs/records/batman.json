@@ -319,7 +319,7 @@
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/knowledge_page.py": "251b8783e51e1079",
+   "nexclash/knowledge_page.py": "27bbc2c5aa50bd9f",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "cf24ab6bc28431b9",
@@ -332,6 +332,7 @@
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/reference_pack.py": "c8f78642932a06a0",
    "nexclash/runchecks.py": "2f09f0e926d842ab",
    "nexclash/rzx.py": "162b17ecb58407dd",
    "nexclash/sdauto.py": "5cdb44952a9b465f",
@@ -345,7 +346,7 @@
    "nexclash/tid128_colour.py": "a1b4857e9371e04e",
    "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
    "nexclash/tid_layer2.py": "bc9beda611be4d53",
-   "nexclash/userflow.py": "a3bcd09dca3103cc",
+   "nexclash/userflow.py": "a600dff567b67034",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "c417501d34ed1673",
@@ -358,7 +359,8 @@
    "dispatch": "67fde2374e919e6b"
   },
   "date": "2026-12-14",
-  "accepted": "batman"
+  "accepted": "batman",
+  "via": "row"
  },
  "verified": {
   "deps": {

@@ -164,6 +164,15 @@ def publish(files):
         raise
 
 
+def own_files_report(meta, files):
+    """The shared files a full bundle changes (reported, never refused): the runner's own-files check on the bundle."""
+    import runner
+    from nexclash.reference_pack import stem
+    root = Path(ROOT).resolve()
+    new = {p.relative_to(root).as_posix(): d for p, d in files.items() if 'contrib_reports' not in p.relative_to(root).parts[:1]}
+    return runner.bundle_foreign(stem(meta['game']), new, ROOT)
+
+
 def main():
     archive_path = Path(sys.argv[1]).resolve()
     status = git('status', '--porcelain=v1', '-z', '--untracked-files=all')
@@ -184,6 +193,11 @@ def main():
         git('branch', '-D', branch)
         raise
     print('game %s, package %s, note: %s' % (meta['game'], meta.get('package_version'), meta.get('note')))
+    shared = own_files_report(meta, files)
+    if shared:
+        print('Needs a maintainer decision (files that are not this game\'s own):')
+        for line in shared:
+            print('  ' + line)
     print('branch %s; validated files:' % branch)
     for path in files:
         print('  ' + str(path.relative_to(Path(ROOT).resolve())))

@@ -7,7 +7,7 @@ games/<doc> its `Techniques:` line and a `## Friction` skeleton when it has none
 runs `selftest.py --game <name> --verify --stamp`. Fill the Friction lines and the feasibility evidence before the PR.
 
 SPEC (JSON):
-  name, order, game, doc, engine        record identity (order: the next free number, see docs/records)
+  name, game, doc, engine               record identity (order: optional, leave it out; a maintainer may set one)
   snapshot: [path, note]                the .z80 the record builds from
   recordings: [[path, staged name, role], ...]
   pok: [path, note]                     optional: the checked cheats
@@ -53,8 +53,8 @@ def stage(spec, ref):
 
 
 def record(spec, snap, recs):
-    return {'name': spec['name'], 'order': spec['order'], 'game': spec['game'], 'doc': spec['doc'],
-            'engine': spec['engine'], 'reference': spec['name'],
+    return {'name': spec['name'], **({'order': spec['order']} if spec.get('order') is not None else {}),
+            'game': spec['game'], 'doc': spec['doc'], 'engine': spec['engine'], 'reference': spec['name'],
             'inputs': {'snapshot': snap, 'recordings': recs},
             'modules': [spec['engine']], 'own_modules': [spec['engine']],
             'data': spec['data'], 'shared_data': spec.get('shared_data', []),

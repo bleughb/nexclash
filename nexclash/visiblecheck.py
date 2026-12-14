@@ -69,7 +69,7 @@ def gate(rec, ck):
 
 def stored_problem(rec):
     """doccheck/learncheck: a verified record the gate covers must carry passing stored counts. -> text or None."""
-    if not rec.get('verified') or not applies(rec) or (rec.get('order') or 0) < CUTOFF:
+    if not rec.get('verified') or not applies(rec):
         return None
     s = stored(rec)
     if not s:

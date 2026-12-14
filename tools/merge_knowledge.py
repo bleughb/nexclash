@@ -46,7 +46,7 @@ def read_bundle(archive, strict=True):
     for info in infos:
         name = info.filename
         if name in ('CONTRIBUTION.json', KP.JOURNAL) or info.is_dir():
-            continue                         # the journal is a reserved member: not read until the journal step exists
+            continue                         # the journal is a reserved member: not a knowledge file (its counts are on the page)
         if name == KP.PAGE:
             page = archive.read(info).decode('utf-8', 'replace')
         elif name.startswith('files/'):

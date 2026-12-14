@@ -1453,9 +1453,11 @@ def grouped(recs):
     """The records in view order: by `order`, each edition (record field `edition`: its primary's name) right after its
     primary, editions of one primary by their own order. Without editions this is plain `order`."""
     by = {r['name']: r for r in recs}
+    def o(r):                       # a record without `order` (a contributor leaves it out) sorts after the numbered ones
+        return (r.get('order') is None, r.get('order') or 0)
     def key(r):
         p = by.get(r.get('edition'))
-        return (p.get('order', 999), 1, r.get('order', 999), r['name']) if p else (r.get('order', 999), 0, 0, r['name'])
+        return (o(p), 1, o(r), r['name']) if p else (o(r), 0, (False, 0), r['name'])
     return sorted(recs, key=key)
 
 

@@ -58,6 +58,7 @@ diagnosis and is skipped). Allowed: --canary, --smoke, --tools, --plan, and --ga
 Push access = `git push --dry-run` to origin succeeds (checked once, ~1-2 s; no git checkout, e.g.
 the release zip = no push access). Offline maintainers: NEXCLASH_MAINTAINER=1 skips the check.
 """
+import contextlib
 import concurrent.futures
 import threading
 import datetime
@@ -1190,6 +1191,87 @@ def dispatch_check(src):
     return bad, notes
 
 
+def dispatch_gate(flags, src, check=None):
+    """--affected / --full with the reference folder present: run the dispatch check first, print its result line (and
+    each problem). -> 1 when it reports a problem (the run ends, nothing is stamped), else 0; 0 without those flags or
+    without the folder (the run is then what it always was). check: the check to call (tests plant one)."""
+    if not flags & {'--affected', '--full'} or not os.path.isdir(src):
+        return 0
+    t0 = time.time()
+    bad, _ = (check or dispatch_check)(src)
+    for b in bad:
+        print('FAIL ' + b)
+    print('DISPATCH-CHECK %s (%.0f s)' % ('FAILED: %d problem(s)' % len(bad) if bad else 'PASSED', time.time() - t0))
+    return 1 if bad else 0
+
+
+def order_optional_check():
+    """A record without `order` (no game data): sorts after the numbered ones, by name; the learning rules cover it
+    (planted: a verified one without lessons FAILS learncheck and stage_close; an old numbered one is exempt);
+    mkrecord writes no order when the spec has none. -> failures"""
+    sys.path.insert(0, os.path.join(HERE, 'tools'))
+    import learncheck, mkrecord, stage_close
+    bad, cwd = [], os.getcwd()
+    recs = [{'name': 'zz'}, {'name': 'b', 'order': 5}, {'name': 'aa'}, {'name': 'a', 'order': 7.5},
+            {'name': 'e', 'edition': 'zz'}, {'name': 'e2', 'edition': 'b', 'order': 9}]
+    got = [r['name'] for r in R.grouped(recs)]
+    if got != ['b', 'e2', 'a', 'aa', 'zz', 'e']:
+        bad.append('views order: %s' % got)
+    if not learncheck.rules_apply({}) or learncheck.rules_apply({'order': learncheck.LEARN_RULES_FROM - 1}) \
+            or not learncheck.rules_apply({'order': learncheck.LEARN_RULES_FROM}):
+        bad.append('rules_apply: no order = rules apply, an old order = exempt')
+    notes = '# g\n\n## Lessons\n- [local: nothing yet here at all]\n'
+    with tempfile.TemporaryDirectory() as d:
+        os.makedirs(os.path.join(d, 'docs', 'records'))
+        os.makedirs(os.path.join(d, 'games'))
+        with open(os.path.join(d, 'games', 'g.md'), 'w') as f:
+            f.write(notes)
+        for name, extra, want in (('g', {}, True), ('old', {'order': 100}, False)):
+            with open(os.path.join(d, 'docs', 'records', name + '.json'), 'w') as f:
+                json.dump(dict({'name': name, 'doc': 'g.md', 'verified': {'deps': {}}}, **extra), f)
+        old = learncheck.ROOT, stage_close.ROOT
+        learncheck.ROOT = stage_close.ROOT = d
+        try:
+            shown = [n for n, _ in learncheck.new_game_records()]
+            lc = [b for b in learncheck.post_cutoff_problems(learncheck.cards())[0] if '"failed:" lesson' in b]
+            sc = [b for b in stage_close.notes_problems('g', notes) if '"failed:" lesson' in b]
+            sc_old = [b for b in stage_close.notes_problems('old', notes) if '"failed:" lesson' in b]
+        finally:
+            learncheck.ROOT, stage_close.ROOT = old
+            os.chdir(cwd)                 # the learncheck helpers chdir to their ROOT
+    if shown != ['g'] or not lc:
+        bad.append('learncheck: a verified record without order and lessons is not refused (%s)' % shown)
+    if not sc or sc_old:
+        bad.append('stage_close: no order must apply the rules, an old order not (%s / %s)' % (len(sc), len(sc_old)))
+    spec = {'name': 'g', 'game': 'G', 'doc': 'g.md', 'engine': 'g', 'data': [], 'minutes': 1, 'verify_note': 'n',
+            'outputs': {'plain': 'g.nex'}, 'status': {}, 'feasibility': {}}
+    snap = {'name': 'g.z80', 'md5': '0' * 32}
+    if 'order' in mkrecord.record(spec, snap, []) or mkrecord.record(dict(spec, order=441), snap, []).get('order') != 441:
+        bad.append('mkrecord: order is written when omitted, or lost when given')
+    return bad
+
+
+def dispatch_gate_check():
+    """dispatch_gate on planted results, and its place in main (before the plan, so before any stamp). -> failures"""
+    import inspect
+    bad = []
+    with tempfile.TemporaryDirectory() as d:
+        for flags, chk, want in (({'--affected', '--stamp'}, lambda s: (['planted: engine differs'], []), 1),
+                                 ({'--full', '--stamp'}, lambda s: (['planted'], []), 1),
+                                 ({'--affected'}, lambda s: ([], []), 0),
+                                 ({'--stamp'}, lambda s: (['planted'], []), 0)):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                got = dispatch_gate(flags, d, chk)
+            if got != want or (want and 'DISPATCH-CHECK FAILED' not in out.getvalue()):
+                bad.append('dispatch gate: %s with %s gave %r' % (sorted(flags), 'a problem' if chk(d)[0] else 'none', got))
+        if dispatch_gate({'--affected'}, os.path.join(d, 'absent'), lambda s: (['planted'], [])) != 0:
+            bad.append('dispatch gate: without the reference folder the run is not as before')
+    src = inspect.getsource(main)
+    if src.count('dispatch_gate(') != 1 or not 0 < src.index('dispatch_gate(') < src.rindex('R.plan(full='):
+        bad.append('dispatch gate: not called once, before the plan and any stamp')
+    return bad
+
+
 def yolk128_copy_problems(dizzy6_src, detectors_src):
     """detectors.py's yolk128 copy of dizzy6.layout, _ABS_OPS and _w (it may not import an engine module) must equal
     the original: bodies and values compared as ASTs (the names aside)."""
@@ -1430,6 +1512,8 @@ def tools_check(src, ci=False):
     for mode in ('--selfcheck', ''):                                      # docs/stages briefs: budget, no local path, EXIT line, commands exist
         sg = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stagecheck.py')] + ([mode] if mode else []))
         bad += [] if sg.returncode == 0 else ['stagecheck ' + (mode or 'pages')]
+    rn = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'runner.py'), '--selfcheck'])    # stage runner: next / check / park / journal scrub
+    bad += [] if rn.returncode == 0 else ['runner selfcheck']
     gs = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'gen_sites.py'), '--selfcheck'] + (['--reference', src] if src else []), capture_output=True, text=True)
     bad += [] if gs.returncode == 0 else ['gen_sites selfcheck: ' + gs.stdout.strip()[:300]]      # derived sites tables
     bad += [b for r in R.all_records() for b in R.evidence_problems(r)]
@@ -1700,6 +1784,15 @@ def tools_check(src, ci=False):
           'pair, a stale allow-list entry, a changed engine or via fail)%s' % (
               'OK' if not kbad else 'FAIL', '' if not kbad else ' (%s)' % str(kbad)[:300]))
     cbad += len(kbad)
+    obad = order_optional_check()
+    print('%-4s tools: record `order` optional - a record without one sorts after the numbered ones, the learning rules cover it '
+          '(planted: no lessons fails learncheck and stage_close), mkrecord omits it%s' % (
+              'OK' if not obad else 'FAIL', '' if not obad else ' (%s)' % str(obad)[:300]))
+    cbad += len(obad)
+    gbad = dispatch_gate_check()
+    print('%-4s tools: --affected / --full run the dispatch check first (a planted problem ends the run before any stamp; '
+          'no reference folder: as before)%s' % ('OK' if not gbad else 'FAIL', '' if not gbad else ' (%s)' % str(gbad)[:300]))
+    cbad += len(gbad)
     from nexclash import jnext                 # play checks: soak / pace / flicker / looksheet (docs/CHECKS.md)
     for name, jbad in jnext.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not jbad else 'FAIL', name, '' if not jbad else ' (%s)' % str(jbad)[:200]))
@@ -2757,6 +2850,8 @@ def main():
     if '--adopt-dispatch' in flags:
         print('adopted: %d current checked stamp(s) now carry their dispatch digest' % adopt_dispatch(src))
         return 0
+    if dispatch_gate(flags, src):          # --affected / --full: the dispatch check first; a problem ends the run, nothing stamped
+        return 1
     items, now_all = R.plan(full='--full' in flags)
     game = _arg('--game')
     if game:

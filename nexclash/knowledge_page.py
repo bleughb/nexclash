@@ -13,7 +13,7 @@ import re
 # a knowledge-only bundle (and merge_knowledge --apply) may hold exactly these paths; anything else is refused
 KNOWLEDGE_PATHS = ('games/*.md', 'docs/kb/games/*.json', 'docs/kb/cost/*.json', 'docs/kb/lessons/*.json')
 PAGE = 'KNOWLEDGE.md'
-JOURNAL = 'journal.jsonl'        # reserved top-level bundle member for the run journal (a later step writes it; nothing reads it yet)
+JOURNAL = 'journal.jsonl'        # reserved top-level bundle member: the scrubbed run journal (contribute writes it; the page counts it)
 NOTHING = '- nothing recorded'
 LEAD = re.compile(r'^(?:\[[^\]]*\]\s*)+(failed|worked|process)\b', re.I)
 NOT_COVERED = r'(?:Not covered|Not verified|Open|Limits|Limitations|Known issues|Blocked|Stopped)'
@@ -90,7 +90,7 @@ def _section(text, pattern):
     return [x.strip()[:200] for x in m.group(1).splitlines() if x.strip()][:12] if m else []
 
 
-def build(name, files, read, learned, note='', patches=(), knowledge_only=False):
+def build(name, files, read, learned, note='', patches=(), knowledge_only=False, journal=None):
     """KNOWLEDGE.md text. files: bundle paths; read(rel) -> text or None; learned: [(file, bullet or lesson line)]."""
     s = stem(name)
     rel = notes_for(name, files)
@@ -114,11 +114,12 @@ def build(name, files, read, learned, note='', patches=(), knowledge_only=False)
              + _section(notes, NOT_COVERED))
     lessons = ['[%s] %s%s' % (kind(x), x[:600], '' if f.startswith('games/') else '  (%s)' % f) for f, x in learned]
     cost = _cost(read('docs/kb/cost/%s.json' % s))
+    ran = ['stages passed: %(stages)d, attempts: %(attempts)d, fails: %(fails)d, parks: %(parks)d, wall time: %(wall_s)s s' % journal] if journal else []
     out = ['# Knowledge page: ' + name, '', 'Taken from the contributor\'s own files; nothing here was written by a model.']
     if note:
         out.append('Contributor note: ' + note)
     for head, rows in (('What was converted', conv), ('What is not covered', cover),
                        ('Lessons added or changed (%d)' % len(lessons), lessons),
-                       ('Retries, causes and cost', cost), ('Run journal', [])):
+                       ('Retries, causes and cost', cost), ('Run journal', ran)):
         out += ['', '## ' + head] + (['- ' + x for x in rows] if rows else [NOTHING])
     return '\n'.join(out) + '\n'
