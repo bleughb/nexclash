@@ -304,25 +304,141 @@ def _machine_used(ctx):
     return not ctx['run'].get('rzx') or any(v.get('reached') for v in _discovery(ctx).get('targets', {}).values())
 
 
-def _unreached_sites(js):
-    """survey.json -> [(site, routine, what is known about the routine)] for each CALL site the survey found unreached
-    that the aimed machine search (survey.json `discovery`) did not reach."""
-    hit = {int(t) for t, v in (js.get('discovery') or {}).get('targets', {}).items() if v.get('reached')}
+# --- open calls: CALL sites to the screen writers that no person was seen running. Reported at A0, never a stop there;
+# B1 (where the hook placement is fixed) gives each one a disposition, and stops for the user on `not safe`. ---
+# Evidence levels, strongest first. Today the runner gives person-played (not open), machine-played and none; a note may
+# say code-only (read, not run). The forced levels belong to a later, on-demand forcing tool.
+EVIDENCE = ('person-played', 'machine-played', 'forced-state', 'forced-branch', 'forced-jump', 'code-only', 'none')
+NEED_DISPOSITION = EVIDENCE[2:]          # never seen running naturally: B1 must say what the converted game does there
+# entry: the hook is at the routine entry and this caller passes the same arguments (disassembly lines); own-site: the site
+# has its own patch in docs/sites/<slug>.json; fallback: the original look is drawn there (why); not safe: stop for the user.
+DISPOSITIONS = ('entry', 'own-site', 'fallback', 'not safe')
+OPEN_FILE = 'open_calls.json'
+Z80_WORD = re.compile(r'(?i)\b(?:ld|ex)\s+\(?[a-z0-9$+]+\)?\s*,|\b(?:call|jp|jr|djnz)\s+(?:(?:n?z|n?c|pe|po|p|m)\s*,\s*)?'
+                      r'(?:0x[0-9a-f]+|\$[0-9a-f]+|[0-9a-f]{4}h|\d{3,5}|\(?(?:hl|ix|iy)\)?)(?![\w])|\b(?:push|pop)\s+(?:af|bc|de|hl|ix|iy)\b')   # a disassembly line, not prose
+
+
+def _call_sites(js):
+    """survey.json -> [(site, routine, what the routine writes, 'reached' | 'unreached')] for the CALL sites the survey lists."""
     out = []
     for r in js.get('routines') or []:
         pix, att = r.get('pixel_bytes') or 0, r.get('attr_bytes') or 0
         kind = ('attribute-only: draws no pixels' if att and not pix else
                 '%s, %d pixel / %d attribute bytes' % (r.get('role') or 'role unknown', pix, att))
-        out += [(int(a), r['routine'], kind) for a in r.get('not_reached') or [] if int(a) not in hit]
-    return sorted(out)
+        out += [(int(a), r['routine'], kind, 'unreached') for a in r.get('not_reached') or []]
+        out += [(int(c['at']), r['routine'], kind, 'reached') for c in r.get('call_sites') or [] if c.get('kind') == 'CALL' and c.get('reached')]
+    return sorted(set(out))
 
 
-def _coverage_missing(notes, sites):
-    """The unreached sites the notes' `Coverage:` lines do not name (decimal or 0x hex); every one must be named."""
-    text = ' '.join(m.group(1) for m in re.finditer(r'(?m)^\s*(?:[-*]\s*)?Coverage:\s*(.*)$', notes.replace('\r\n', '\n')))
-    named = {int(x) for x in re.findall(r'(?<![\w])(\d{3,5})(?![\w])', text)}
-    named |= {int(x, 16) for x in re.findall(r'(?i)\b0x([0-9a-f]{1,4})\b', text)}
-    return [t for t in sites if t[0] not in named]
+def open_calls(js, person):
+    """-> [{site, target, what, level, tried}]: every CALL site no person was seen running. person: the survey's recording
+    was played by a person (not the machine). Sites the aimed machine search reached are machine-played."""
+    disc = (js.get('discovery') or {}).get('targets', {})
+    out = []
+    for site, target, what, state in _call_sites(js):
+        d = disc.get(str(site)) or {}
+        if state == 'reached' or d.get('reached'):
+            if person and not d.get('reached'):
+                continue                                    # person-played: seen running, not open
+            level, tried = 'machine-played', 'reached by the machine recording'
+        else:
+            level, tried = 'none', ('machine search: %s' % d['tried']) if d.get('tried') else 'no machine search reached it'
+        out.append({'site': site, 'target': target, 'what': what, 'level': level, 'tried': tried})
+    return out
+
+
+def _addr(x):
+    return int(x, 16) if x.lower().startswith('0x') else int(x)
+
+
+def open_call_notes(notes):
+    """games/<slug>.md -> {site: (level or None, disposition or None, evidence text)} from its `- Open call <site> ...` lines:
+    `- Open call 0xA08C -> 0xAB3B: none. What it draws. Disposition: entry: the evidence`."""
+    got = {}
+    for m in re.finditer(r'(?mi)^\s*(?:[-*]\s*)?Open call\s+(0x[0-9a-f]{1,4}|\d{1,5})\b(.*)$', notes.replace('\r\n', '\n')):
+        body, _, disp = m.group(2).partition('Disposition:')
+        at = [(m2.start(), w) for w in EVIDENCE for m2 in [re.search(r'(?<![\w-])%s(?![\w-])' % re.escape(w), body)] if m2]
+        lv = [w for _, w in sorted(at)]                     # the first level word on the line is its level
+        d = disp.strip()
+        word = next((w for w in DISPOSITIONS if d.lower().startswith(w)), None)
+        got[_addr(m.group(1))] = (lv[0] if lv else None, word, d[len(word):].strip(' :-') if word else d)
+    return got
+
+
+def _open_list(ctx):
+    """The run's open calls (survey/open_calls.json written at A0), [] when A0 did not run in this folder."""
+    try:
+        return json.load(open(os.path.join(_survey_dir(ctx), OPEN_FILE), encoding='utf-8')).get('sites') or []
+    except (OSError, ValueError):
+        return []
+
+
+def _machine_count_line(ctx, items):
+    """The ONE notes line for the machine-played open calls (they need no B1 disposition; open_calls.json lists them)."""
+    recs = (['machine.rzx'] if not ctx['run'].get('rzx') else []) + (['aim.rzx'] if any(
+        v.get('reached') for v in _discovery(ctx).get('targets', {}).values()) else [])
+    return ('- Machine-played calls: %d (recording: %s, played_by machine; listed in survey/%s; a person\'s recording upgrades them)'
+            % (sum(1 for s in items if s['level'] == 'machine-played'), ' + '.join(recs) or 'none', OPEN_FILE))
+
+
+def _open_named(ctx):
+    """A0 notes test: each open call below machine-played named on its own `Open call` line with an evidence level no stronger
+    than the runner's (`code-only` for a `none`: the code was read, not run); the machine-played ones counted on ONE line."""
+    notes = _notes(ctx) or ''
+    named = open_call_notes(notes)
+    items = _open_list(ctx)
+    n = sum(1 for s in items if s['level'] == 'machine-played')
+    for s in items:
+        if s['level'] == 'machine-played' and s['site'] not in named:
+            continue                                        # counted on the Machine-played calls line
+        h = '%d -> %d (%s; runner: %s)' % (s['site'], s['target'], s['what'], s['level'])
+        if s['site'] not in named:
+            return ('games/%s.md names no `- Open call %d -> %d: %s. ... Disposition: not yet (stage B1)` line: every open call '
+                    'is named (the check output lists them all)' % (ctx['slug'], s['site'], s['target'], s['level']))
+        lv = named[s['site']][0]
+        if lv is None:
+            return 'Open call %s: no evidence level (one of %s)' % (h, ', '.join(EVIDENCE))
+        if EVIDENCE.index(lv) < EVIDENCE.index(s['level']) and not (lv == 'code-only' and s['level'] == 'none'):
+            return 'Open call %s: the notes say %s, stronger than the evidence the runner found' % (h, lv)
+    if n or _machine_used(ctx):
+        got = re.match(r'\s*(\d+)', _note_line(notes, 'Machine-played calls'))
+        if not got or int(got.group(1)) != n:
+            return ('the survey used a machine recording (played_by machine): games/%s.md needs the one line the check printed, '
+                    '`%s`' % (ctx['slug'], _machine_count_line(ctx, items)))
+    return None
+
+
+def _open_disposed(ctx):
+    """B1 / B3: each open call never seen running naturally has a disposition; `not safe` stops for the user."""
+    named = open_call_notes(_notes(ctx) or '')
+    sites = {s['site']: s for s in _open_list(ctx)}
+    for site, (lv, _, _) in named.items():
+        sites.setdefault(site, {'site': site, 'target': '?', 'level': lv or 'none'})
+    todo = sorted(s for s, v in sites.items() if v['level'] in NEED_DISPOSITION or (named.get(s, (None,))[0] or 'x') in NEED_DISPOSITION)
+    unsafe = [s for s in todo if s in named and named[s][1] == 'not safe']
+    if unsafe:
+        raise Need('Open call %s: `not safe`: the converted game may corrupt the screen or crash when it runs. Ask the user: a recording '
+                   'that reaches it (docs/RECORDING_CHECKLIST.md) and a hook for it, or a hook design that covers it, then change the '
+                   'disposition in games/%s.md' % (', '.join(str(s) for s in unsafe), ctx['slug']))
+    try:
+        table = json.load(open(os.path.join(ROOT, 'docs', 'sites', '%s.json' % ctx['slug']), encoding='utf-8')).get('sites') or []
+        patched = {_addr(str(x.get('addr'))) for x in table if x.get('addr') is not None}
+    except (OSError, ValueError, AttributeError):
+        patched = set()
+    for s in todo:
+        lv, word, ev = named.get(s, (None, None, ''))
+        if s not in named:
+            return 'games/%s.md has no `- Open call %d ...` line (open since A0)' % (ctx['slug'], s)
+        if word is None:
+            return ('Open call %d (%s): `Disposition:` must start with one of %s, then the evidence (docs/stages/B1.md)'
+                    % (s, lv, ' | '.join(DISPOSITIONS)))
+        if len(ev) < 20:
+            return 'Open call %d: `%s` needs its evidence (20+ characters)' % (s, word)
+        if word == 'entry' and not Z80_WORD.search(ev):
+            return 'Open call %d: `entry` needs the disassembly lines that show the caller passes the same arguments' % s
+        if word == 'own-site' and s not in patched:
+            return 'Open call %d: `own-site`, but docs/sites/%s.json has no site at that address' % (s, ctx['slug'])
+    return None
 
 
 def _a0_verdict(ctx):
@@ -348,24 +464,25 @@ def _a0_verdict(ctx):
         raise Need('Decision: not suitable. Stop here and tell the user: %s. Hand back the notes with `contribute <slug> --knowledge-only`' % decision)
     if decision.lower().startswith('needs a recording'):
         raise Need('the notes say the game needs a recording: ask the user for it (docs/RECORDING_CHECKLIST.md), then run the survey again')
-    sites = _unreached_sites(js)
-    cover = _note_line(notes, 'Coverage')
-    missing = _coverage_missing(notes, sites) if sites else []
-    if gate.group(1) != 'OK' and (len(cover) < 15 or missing):
-        left = [(t, v) for t, v in sorted(_discovery(ctx).get('targets', {}).items(), key=lambda kv: int(kv[0])) if not v.get('reached')]
-        tried = ('The machine searched for them: %s. ' % '; '.join('%s NOT REACHED (%s)' % (t, v.get('tried', '?')) for t, v in left[:4])
-                 if left else 'The machine did not search (see the discover step\'s log). ')
-        listed = ('Unreached: %s. ' % '; '.join('%d -> %d (%s)' % t for t in (missing or sites)[:8])) if sites else ''
-        whole = '(2) none here: no long recording to survey whole; '
-        if ctx['run'].get('rzx') and 'FIRST LOOK' in md:
-            whole = ('(2) survey the whole recording: `python -m nexclash.survey <SNAPSHOT> --rzx <RECORDING> --whole-recording -o %s` '
-                     '(it prints how long it takes: ask the user first; a whole recording may still miss them); ' % _survey_dir(ctx))
-        raise Need('survey GATE says %s: some CALL sites to screen-writing routines never ran. %s%sAsk the user, three ways on: '
-                   '(1) a recording that reaches them (docs/RECORDING_CHECKLIST.md), then `check --rzx FILE`; %s(3) only with the '
-                   "user's yes: a `Coverage:` line in games/%s.md that names each unreached site and why it may be left: a text/score "
-                   'printer, or a target that is neither a figure plotter nor a printer (scenery or room drawing, an attribute-only '
-                   'effect) the user accepts at the risk that what it draws is not converted. A figure plotter needs (1) or (2)'
-                   % (gate.group(1), listed, tried, whole, ctx['slug']))
+    # GATE not OK is REPORTED, never a stop: the open calls go to <FOLDER>/survey/open_calls.json and into the notes; B1 decides
+    items = open_calls(js, person=bool(ctx['run'].get('rzx')))
+    with open(os.path.join(d, OPEN_FILE), 'w', encoding='utf-8') as f:
+        json.dump({'gate': gate.group(1), 'levels': list(EVIDENCE), 'dispositions': list(DISPOSITIONS), 'sites': items}, f, indent=1)
+    if (items or _machine_used(ctx)) and not ctx.get('preview'):
+        rep = ctx.setdefault('report', [])
+        low = [s for s in items if s['level'] != 'machine-played']
+        rep.append('OPEN CALLS (GATE %s; a report, not a stop): %d CALL site(s) to screen writers no person was seen running '
+                   '(all in %s). Copy these lines into games/%s.md (Suitability and coverage), add what a target draws if you know '
+                   'more; B1 gives each `- Open call` its disposition (%s):'
+                   % (gate.group(1), len(items), os.path.join(d, OPEN_FILE), ctx['slug'], ' | '.join(DISPOSITIONS)))
+        rep += ['- Open call %d -> %d (0x%04X -> 0x%04X): %s. %s; %s. Disposition: not yet (stage B1)' % (
+                s['site'], s['target'], s['site'], s['target'], s['level'], s['what'], re.sub(r'start\(s\) \([^)]*\)', 'start(s)', s['tried']))
+                for s in low]
+        if len(low) < len(items) or _machine_used(ctx):
+            rep.append(_machine_count_line(ctx, items))
+        if gate.group(1) != 'OK':
+            rep.append('Stronger evidence is welcome, never required: a recording that reaches them (docs/RECORDING_CHECKLIST.md), '
+                       'then `check --rzx FILE`.')
     return None
 
 
@@ -376,9 +493,9 @@ def _a0_notes(ctx):
     notes = _notes(ctx)
     if not _note_line(notes, 'Decision').lower().startswith('suitable'):
         return 'the Suitability section needs a line `Decision: suitable` (or `not suitable: why`, `needs a recording: what`)'
-    if _machine_used(ctx) and len(_note_line(notes, 'Machine-found')) < 15:
-        return ('the survey used a machine recording (played_by machine): add a line `Machine-found:` to games/%s.md saying which '
-                'recording and which sites the machine found (survey.md, Discovery)' % ctx['slug'])
+    why = _open_named(ctx)
+    if why:
+        return why
     rest = _notes_unfilled(ctx)                             # stage_close --dry-run reads the whole file, not only the A0 sections
     if rest:
         return ('%s. The title and the later sections (Next session, Patch plan, Lessons, Friction, Technique use, Lesson use) '
@@ -567,8 +684,10 @@ def a0(ctx):
                    '(GATE OK: nothing to do; else the machine searches for the unreached CALL sites and surveys again)' % PY,
                    argv=['-m', 'nexclash.discover', 'aim', snap, '--survey', _survey_dir(ctx), '--rzx', rzx, '-o', _aim_rzx(ctx), '--minutes', '10'],
                    once=True),
-              Step('survey.md has a GATE line; a known engine, an unsuitable game or a GATE that is not OK stops here for the user', fn=_a0_verdict),
-              Step('notes: Snapshot and start, Suitability and coverage, Observations hold no template text; Suitability has `Decision: suitable`', fn=_a0_notes),
+              Step('survey.md has a GATE line; a known engine or an unsuitable game stops here for the user; a GATE that is not OK is reported '
+                   '(survey/open_calls.json: each open CALL site with its evidence level), not a stop', fn=_a0_verdict),
+              Step('notes: Snapshot and start, Suitability and coverage, Observations hold no template text; Suitability has `Decision: suitable`, '
+                   'one `- Open call <site> -> <target>: <level>. ...` line per open call below machine-played, the `Machine-played calls: N` line', fn=_a0_notes),
               Step('%s tools/stage_close.py --dry-run <slug>   (PASS)' % PY, argv=['tools/stage_close.py', '--dry-run', s], need=['PASS'])]
     if not _a0_closed(ctx):
         steps.append(Step('%s tools/stage_close.py <slug> --stage 0 --note "intake" --survey <FOLDER>/survey --no-usage   (the kb entry)' % PY,
@@ -591,6 +710,8 @@ def b1(ctx):
     return [Step('RESUME.md is not in the checkout (it lives in the runner folder)', fn=_no_stray),
             Step('files named in the page exist; sites table final and "register": true (or the engines.py row and is_<slug>)', fn=_b1_files),
             Step('branch diff against its merge base: only the game\'s own files and the two appended registry lines', fn=_b1_own),
+            Step('every open call (A0, level below machine-played) has `Disposition: entry | own-site | fallback` and its evidence; '
+                 '`not safe` stops for the user', fn=_open_disposed),
             Step('%s nexclash.py auto <SNAPSHOT> --rzx <RECORDING> --quick 2000 --nex -o <SCRATCH>/out' % PY,
                  argv=['nexclash.py', 'auto', ctx['run']['snapshot'], '--rzx', ctx['run']['rzx'], '--quick', '2000', '--nex',
                        '-o', os.path.join(ctx['rundir'], 'out')], need=['Automap   :'], refuse=['MISMATCH', 'boot simulation error'])]
@@ -611,7 +732,8 @@ def b3(ctx):
     s = ctx['slug']
     if ctx['run']['path'] == 'maintainer':
         _need_reference(ctx)
-        return [Step('%s selftest.py --game <slug> --verify --stamp   (prints `stamped: <slug> (verified)` and SELFTEST PASSED)' % PY,
+        return [Step('the open calls keep their B1 dispositions in the notes (the hand-in shows what was never seen running)', fn=_open_disposed),
+                Step('%s selftest.py --game <slug> --verify --stamp   (prints `stamped: <slug> (verified)` and SELFTEST PASSED)' % PY,
                      argv=['selftest.py', '--game', s, '--verify', '--stamp'],
                      need=['stamped: %s (verified)' % s, 'SELFTEST PASSED'])]
     _need_inputs(ctx)
@@ -620,6 +742,7 @@ def b3(ctx):
               ('views', ['-m', 'nexclash.records', 'views', '--check'])]
     return [Step('RESUME.md is not in the checkout', fn=_no_stray),
             Step('games/<slug>.md is complete: no template text anywhere', fn=_notes_unfilled),
+            Step('the open calls keep their B1 dispositions in the notes (the hand-in shows what was never seen running)', fn=_open_disposed),
             Step('%s tools/stage_close.py --dry-run <slug>   (PASS)' % PY, argv=['tools/stage_close.py', '--dry-run', s], need=['PASS']),
             Step('%s selftest.py --game <slug> --verify   (ONE full run against your reference folder; SELFTEST PASSED; not repeated by a later attempt)' % PY,
                  argv=['selftest.py', '--game', s, '--verify'], need=['SELFTEST PASSED'], refuse=['no verify recipe'], env=_ref_env(ctx), once=True)] + [
@@ -932,8 +1055,10 @@ def cmd_check(a, stages):
     stage = run['stage']
     attempt = run['attempts'].get(stage, 0) + 1
 
+    report = []                                  # lines an exit test reports without stopping (A0: the open calls)
+
     def done(code, text, line=None, tail=None, result=None):
-        print(text)
+        print('\n'.join([text] + report))
         journal(a.dir, run, 'check', code, line=line, tail=tail, t0=t0, stage=stage, attempt=0 if stage == 'DONE' else attempt, result=result)
         return code
     if run['parked']:
@@ -941,6 +1066,7 @@ def cmd_check(a, stages):
     if stage == 'DONE':
         return done(0, 'DONE: every stage has passed', result='DONE')
     ctx = context(a.dir, run, stages, stage)
+    ctx['report'] = report
     where = ' (runner folder %s)' % a.dir
     try:
         steps = stages[stage].steps(ctx)
@@ -1322,37 +1448,54 @@ def selfcheck_path():
         survey_files('recognition-only', engine='batman')
         want('known engine' in (need(_a0_verdict) or ''), 'A0: a known engine was not stopped')
         survey_files(gate='CHECK')
-        want('NEED' in (need(_a0_verdict) or ''), 'A0: GATE CHECK without a Coverage line was not stopped')
-        with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
-            f.write('- Coverage: the three unreached CALLs print the high-score table, which did not come up\n')
-        want(need(_a0_verdict) is None, 'A0: GATE CHECK with a Coverage line still stops')
-        # a survey that lists its unreached sites: the Coverage line must name each one (decimal or 0x hex)
-        sj = {'mode': 'full', 'routines': [{'routine': 50000, 'pixel_bytes': 0, 'attr_bytes': 90, 'not_reached': [41000, 41100]}]}
-        json.dump(sj, open(os.path.join(ctx['rundir'], 'survey', 'survey.json'), 'w'))
-        msg = need(_a0_verdict) or ''
-        want('41000 -> 50000 (attribute-only' in msg and '41100' in msg, 'A0: a Coverage line that names no site passed: %r' % msg[:160])
-        with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
-            f.write('- Coverage: 41000 and 0xA08C call an attribute-only colour effect (no pixels); the user accepted the risk\n')
-        want(need(_a0_verdict) is None, 'A0: a Coverage line naming every unreached site (decimal and hex) still stops')
+        want(need(_a0_verdict) is None, 'A0: GATE CHECK with no open call listed stopped the run')
         survey_files(gate='CHECK')
         with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
             f.write('- Decision: not suitable: a text adventure, nothing moves\n')
         want('not suitable' in (need(_a0_verdict) or ''), 'A0: a not-suitable decision was not stopped')
-        # discovery: GATE CHECK after the machine searched names what it tried and the three ways on; a machine recording
-        # in the survey needs a Machine-found line in the notes; with no recording A0 records first, then surveys that
+        # GATE CHECK is a REPORT: open calls (unreached: none; reached by the aimed machine search: machine-played) go to
+        # open_calls.json and the check output; a person-played site is not open; the notes test (exit 1) wants each one named
         kept = open(os.path.join(t, 'games', 'zed.md'), encoding='utf-8').read()
         open(os.path.join(t, 'games', 'zed.md'), 'w', encoding='utf-8').write(filled + '- Decision: suitable\n')
-        survey_files(gate='CHECK')
-        js = {'mode': 'full', 'discovery': {'targets': {'40000': {'reached': False, 'tried': '9000 frames explored from 2 start(s)'},
-                                                         '40100': {'reached': True, 'segment': 1, 'frame': 5}}}}
-        json.dump(js, open(os.path.join(ctx['rundir'], 'survey', 'survey.json'), 'w'))
-        msg = need(_a0_verdict) or ''
-        want('NOT REACHED (9000 frames' in msg and '(1) a recording' in msg and '(3) only with' in msg and '40100' not in msg,
-             'A0: GATE CHECK after discovery does not say what was tried and the three ways on: %r' % msg[:120])
-        want('Machine-found' in (_a0_notes(ctx) or ''), 'A0: a machine-reached site passed without a Machine-found line')
+        sj = {'mode': 'full', 'routines': [{'routine': 50000, 'pixel_bytes': 0, 'attr_bytes': 90, 'not_reached': [41000, 41100],
+                                            'call_sites': [{'at': 41200, 'kind': 'CALL', 'reached': True}]}],
+              'discovery': {'targets': {'41000': {'reached': False, 'tried': '9000 frames explored from 2 start(s)'},
+                                        '41100': {'reached': True, 'segment': 1, 'frame': 5}}}}
+        json.dump(sj, open(os.path.join(ctx['rundir'], 'survey', 'survey.json'), 'w'))
+        rc = dict(ctx, report=[])
+        want(need(_a0_verdict, rc) is None, 'A0: GATE CHECK with open calls stopped the run (it is a report)')
+        oc = {s['site']: s['level'] for s in _open_list(ctx)}
+        rep = '\n'.join(rc['report'])
+        want(oc == {41000: 'none', 41100: 'machine-played'} and 'OPEN CALLS' in rep and '9000 frames explored' in rep and
+             '- Open call 41000 -> 50000 (0xA028 -> 0xC350): none. attribute-only' in rep and '2 start(s);' not in rep and
+             'Open call 41100' not in rep and '- Machine-played calls: 1 (recording: aim.rzx' in rep,
+             'A0: open calls or their report wrong (machine-played: one count line, not a line each): %r %r' % (oc, rep[:300]))
+        msg = _a0_notes(ctx) or ''
+        want('Open call 41000' in msg and 'NEED' not in msg, 'A0: an unnamed open call passed the notes test: %r' % msg[:120])
         with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
-            f.write('- Machine-found: 40100 reached by the aimed machine recording aim.rzx\n')
-        want(_a0_notes(ctx) is None, 'A0: a Machine-found line did not satisfy the notes test')
+            f.write('- Open call 41000 -> 50000: person-played. Attribute-only effect. Disposition: not yet (stage B1)\n')
+        want('stronger than the evidence' in (_a0_notes(ctx) or ''), 'A0: an open call claiming person-played passed')
+        with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
+            f.write('- Open call 41000 -> 50000: none. Attribute-only effect, high-score table. Disposition: not yet (stage B1)\n')
+        want('Machine-played calls: 1' in (_a0_notes(ctx) or ''), 'A0: machine-played sites passed without the count line')
+        with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
+            f.write('- Machine-played calls: 3 (aim.rzx)\n')
+        want('Machine-played calls: 1' in (_a0_notes(ctx) or ''), 'A0: a wrong machine-played count passed')
+        with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
+            f.write('- Machine-played calls: 1 (recording: aim.rzx, played_by machine)\n')
+        with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
+            f.write('- Open call 41000 -> 50000: code-only, none seen. Read: prints the table. Disposition: not yet (stage B1)\n')
+        want(_a0_notes(ctx) is None, 'A0: every open call named with its level, still not a pass: %r' % (_a0_notes(ctx) or '')[:120])
+        # B1: every open call below machine-played needs a disposition; `not safe` stops for the user; entry needs disassembly
+        want('Disposition:` must start' in (need(_open_disposed) or ''), 'B1: an open call without a disposition passed')
+        for disp, ok in (('not safe: the hook NOPs the plotter stores for every caller', 'NEED'),
+                         ('entry: same arguments as the others', 'disassembly'), ('own-site: patched there too, see the table', 'no site'),
+                         ('fallback: ok', 'evidence'), ('entry: 40996 LD HL,(0x9000) / 40999 CALL 50000: HL as at the reached sites', None),
+                         ('fallback: the hook passes a non-figure HL to the original plotter untouched', None)):
+            with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
+                f.write('- Open call 41000 -> 50000: none. Attribute-only. Disposition: %s\n' % disp)
+            got = need(_open_disposed)
+            want(got is None if ok is None else ok in (got or ''), 'B1: disposition %r judged wrong: %r' % (disp, got))
         with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
             f.write('## Patch plan (STANDARD 4-5)\n- Chosen: <card id> (<predicate facts>).\n')
         want('not yet (stage 0)' in (_a0_notes(ctx) or ''), 'A0: a later-section template prompt passed the notes test '
@@ -1396,6 +1539,9 @@ def selfcheck_path():
     want(any(s_.echo for s_ in b3(c3)) and 'zip 2' in ' '.join(hand_in_lines(dict(c3, rundir='F'))) and 'USER' in hand_in_lines(c3)[0],
          'B3 hand-in does not show contribute output or say the user sends')
     want([s_.argv[:2] for s_ in a0(dict(c3, stage='A0')) if s_.argv][:1] == [['-m', 'nexclash.survey']], 'A0 does not start with the survey')
+    want(any(s_.fn is _open_disposed for s_ in b1(dict(c3, stage='B1'))) and any(s_.fn is _open_disposed for s_ in b3(c3)) and
+         any(s_.fn is _open_disposed for s_ in b3(dict(c3, run=dict(c3['run'], path='maintainer')))),
+         'B1 / B3 do not test the open calls\' dispositions')
     want([s_.argv[:3] for s_ in a0(dict(c3, stage='A0')) if s_.argv][1] == ['-m', 'nexclash.discover', 'aim'],
          'A0 with a recording does not aim the machine at unreached sites after the survey')
     # fail lines: the exception line after a traceback, never a docstring line; usage text is said so

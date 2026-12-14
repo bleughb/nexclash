@@ -58,15 +58,13 @@ A KNOWN engine: recognition-only report; use `auto`, no stage 1-2.
 only for what it leaves open. Its routine attribution is a shadow call stack (BRIEFING C4): a game
 that drops return addresses or blits with SP can blur it: check a surprising row with `cost --at`.
 Coverage gate (survey.md GATE line): CALL sites near executed code; JP sites are listed but not
-tracked; unseen code can have further callers. An unreached CALL to a FIGURE plotter in code that ran -> ask the user
-for a recording that reaches it (RECORDING_CHECKLIST.md) BEFORE stage 1 (Cyclone needed a second
-recording halfway through its build); to a text / score printer it is usually a message that did
-not come up: note it in games/<game>.md.
+tracked; unseen code can have further callers. An unreached CALL is REPORTED (an `Open call` line in the notes;
+B1 gives its disposition), not a stop; a recording that reaches it is stronger evidence.
 Suitability: survey.md "Moving figures" WARNING / unclear -> look at the preview and the game; no figure moves
 in play (text adventure, stills) -> stop here, record "not suitable", tell the user.
 survey.md "Clash:" NONE is a warning only: ask the user before dropping a game.
 First filter, seconds: `python -m nexclash.gate GAME.z80 --rzx R` (first 5000 frames: the survey's GATE line decides).
-Exit check: GATE OK, then `python tools/stage_close.py GAME --stage 0 --note ".." --survey DIR` PASS (`--dry-run GAME` first).
+Exit check: GATE line, open calls named, `python tools/stage_close.py GAME --stage 0 --note ".." --survey DIR` PASS (`--dry-run GAME` first).
 
 ## 0. Inputs (ask once, up front)
 - `.z80` snapshot, 48K or 128K, at the title or in game, keyboard controls (not joystick mode:

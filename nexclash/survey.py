@@ -22,7 +22,7 @@ Per routine: screen bytes written, calls, callers seen, T-states per call (inter
 the routines that call it, block-copy writes (LDIR / LDI / PUSH: a back buffer copy).
 Coverage gate: every CALL to a top plot routine found in the 64K view (byte pattern CD/C4/.. nn,
 so some can be data) against the callers the recording reached. A site in code that ran but not
-reached = a path the recording missed; ask for a recording that reaches it before stage 1.
+reached = a path the recording missed: reported as an open call (tools/runner.py), not a stop.
 
 Game-independent. Reuses memscan.Scanner / isrinfo.IsrTracker and their report() unchanged; this
 module is no game's dependency (docs/records), so changing it re-verifies nothing.
@@ -692,9 +692,9 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     say('- %d frames analysed%s.' % (n, ' (free run, keys: %s)' % (keys or 'none') if not rz else ''))
     say('- GATE: %s' % ('OK - every CALL site to the top plot routines in code that ran was reached'
                          if not gaps else 'CHECK - %d CALL site(s) to these routines, in code that ran, were never reached '
-                         '(table below). For a FIGURE plotter that is a path the recording missed: ask the user for a '
-                         'recording that reaches it (docs/RECORDING_CHECKLIST.md) before stage 1. For a text / score '
-                         'printer it usually is a message that did not come up: say so in games/<game>.md.' % gaps))
+                         '(table below). A report, not a stop: the stage runner lists them as open calls with their '
+                         'evidence level and stage B1 says what the converted game does at each (a FIGURE plotter needs '
+                         'the most care). A recording that reaches them (docs/RECORDING_CHECKLIST.md) is stronger evidence.' % gaps))
     say('')
     say('## Findings (derived from the counts - heuristics, each with its basis)')
     md.extend(f_lines)

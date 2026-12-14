@@ -1,0 +1,35 @@
+{
+ "id": "lesson.open-calls-reported-not-blocked",
+ "kind": "owner-rule",
+ "claim": "Unreached CALL sites to screen writers are reported at A0 with an evidence level and carried as open calls; B1, where the hook placement is known, gives each a disposition and stops only on `not safe`. Forcing is a later on-demand tool.",
+ "limit": "Owner decision after one trial game; a game whose open calls are mostly figure plotters may still need a recording that reaches them.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Trial 2026-12: a full 34-minute person recording still left 4 CALL sites unreached; the aimed machine search reached 0 of 3 after about a million frames; four trial assistants all stopped at the A0 coverage gate and none reached a building stage.",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "docs/stages/B1.md",
+   "text": "B1 names the allowed dispositions and the runner checks each open call at B1 and again at hand-in.",
+   "quote": "or `not safe` (check stops)",
+   "shown_on": "documentation"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "coverage gate",
+  "open call",
+  "unreached",
+  "evidence level",
+  "disposition",
+  "owner rule",
+  "stage A0"
+ ],
+ "enforced_by": [
+  "tools/runner.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.0.1"
+}
