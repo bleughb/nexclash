@@ -1583,6 +1583,8 @@ def tools_check(src, ci=False):
     for mode in ('--selfcheck', ''):                                      # docs/stages briefs: budget, no local path, EXIT line, commands exist
         sg = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stagecheck.py')] + ([mode] if mode else []))
         bad += [] if sg.returncode == 0 else ['stagecheck ' + (mode or 'pages')]
+    dp = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'depcheck.py'), '--selfcheck'])    # dependency list, table, pins, planted failures
+    bad += [] if dp.returncode == 0 else ['depcheck selfcheck']
     rn = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'runner.py'), '--selfcheck'])    # stage runner: next / check / park / journal scrub
     bad += [] if rn.returncode == 0 else ['runner selfcheck']
     gs = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'gen_sites.py'), '--selfcheck'] + (['--reference', src] if src else []), capture_output=True, text=True)
