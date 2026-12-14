@@ -3961,3 +3961,18 @@ def is_snare(snap):
         return snap.machine in ('128K', '+2') and not [m for m in t.check(snap) if m[0] != 'machine']
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False
+
+
+# freddy_hardest  (is_freddy_hardest)
+# ----------------------------------------------------------------------------
+
+def is_freddy_hardest(snap):
+    """128K, and every site of docs/sites/freddy_hardest.json holds the unpatched game's bytes (48K game on a 128K snapshot)."""
+    from . import sitetable
+    try:
+        t = sitetable.load('freddy_hardest')
+        if getattr(snap, 'machine', None) is None:
+            return bool(getattr(snap, 'is128', False)) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
