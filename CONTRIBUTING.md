@@ -1,5 +1,8 @@
 # Contributing a game
 
+First time in a checkout: `python tools/depcheck.py --for build` lists what is missing with its licence, source and install command
+(docs/DEPENDENCIES.md). Install only what it lists, and only with your say-so.
+
 1. `python nexclash.py new MyGame.z80` and follow `MyGame_session/SESSION.md` (record an RZX, run an
    AI assistant session with the prompt there).
    Per-stage briefs for the assistant: `docs/stages/README.md` (a contributor ends at `contribute`, not a stamp).

@@ -26,7 +26,8 @@ changes, merge). The game may already have notes and files (games/<game>.md, STA
 first. Names: folder and games/<game>.md after the game, lower case, underscores.
 
 ## Setup
-`pip install -r requirements.txt --break-system-packages`. sjasmplus (only for .asm
+First run: `python tools/depcheck.py --for convert|build|maintain`, then AGENTS.md "First run" (ask before installing).
+sjasmplus (only for .asm
 edits) is bundled and pinned: `python tools/asm2profile.py <engine>` assembles and updates the profile (never build or download another
 version; tools/sjasmplus/README.md). Maintainers: repos and reference files in docs/MAINTAIN.md.
 
@@ -63,7 +64,7 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
   games/ file, one line in nexclash/engines.py + is_<game> in detectors.py, one record docs/records/<game>.json.
   Both are rebuild-only (they pick the module), so a new game re-verifies alone.
 - Speed: every simulator a verifier builds per event comes from `simpool.machine(Sim, mem, regs,
-  slot)` (~3 ms each, more than the code it runs). Profile before guessing: `python -m cProfile -s
+  slot)` . Profile before guessing: `python -m cProfile -s
   tottime nexclash.py auto ... --quick 300 | head -30`.
 - Ask the user before decisions that change what they see (figures, colours, anything left on the
   ULA): the stage-1 question; a new one later (a figure the first recording never showed) gets its
@@ -95,13 +96,13 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
 - Learning loop (docs/LEARNING.md, LEARNING_CAPTURE.md; a stage is not complete without it): every finding a line in
   games/<game>.md "## Lessons" with its disposition tag (card / doc / tool / backlog / probe / kb / local
   / deferred), each acted on now: card or doc amended, wrong or reasonless rules fixed in place,
-  recurring mistakes' warnings sharpened, hardware-only failures in BRIEFING A1. "## Friction"
+  repeat mistakes' warnings sharpened, hardware-only failures in BRIEFING A1. "## Friction"
   sweep (docs/LEARNING.md 2b): toolkit + environment lessons, scratch scripts to tools/probes/
   or dropped. "## Technique use" / "## Lesson use": which cards / probes / lessons helped. Record matches the build. Grep
   before adding a line anywhere; sharpen the existing one. Say in the reply what you wrote.
 - `python tools/stage_close.py GAME --stage N --note .. --survey DIR` (or --no-survey WHY) must PASS; retries > 0: `--retries N --cause C` (docs/kb/cost-causes.json).
 - At delivery or close, contributors provide the contribution zip and upload step; maintainers use
-  a PR and reference files (docs/MAINTAIN.md). Reply with results and artifacts;
+  a PR and reference files (docs/MAINTAIN.md). Reply: results, artifacts,
   a hardware checklist with a build, the next session prompt when needed.
 
 ## Layout
@@ -114,5 +115,5 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
 | docs/profiles/ | per-game profiles (hook hex read by the engines), signatures.json, verified.json (generated) |
 | docs/records/ | one evidence record per game: inputs, dependencies, recipes, outputs, status, stamps (nexclash/records.py) |
 | games/ | one file per game, named like its folder in specnext/reference/ (facts, decisions, results, checklist, lessons, Next session); tid_engine.md = shared TID facts |
-| docs/ | LEARNING (learning loop), techniques/ (STANDARD, cards, index.json), PLAYBOOK, ENGINE_CONTRACT (what an engine provides), COLOURS, MAINTAIN, BRIEFING (facts + backlog C2), LEARNINGS, TECHNIQUES (Next techniques, other projects), VERIFICATION (results log + checksums), RECORDING_CHECKLIST, NEXT_REGISTERS, GUIDE_R3_REVIEW, CHECKS, ENGINE_TEMPLATES, NXC_PATCHES, REFACTOR, risks.json, contribute.json |
+| docs/ | LEARNING (learning loop), techniques/ (STANDARD, cards, index.json), PLAYBOOK, ENGINE_CONTRACT (what an engine provides), COLOURS, MAINTAIN, BRIEFING (facts + backlog C2), LEARNINGS, TECHNIQUES (Next techniques), VERIFICATION (results log + checksums), RECORDING_CHECKLIST, NEXT_REGISTERS, GUIDE_R3_REVIEW, CHECKS, DEPENDENCIES, ENGINE_TEMPLATES, NXC_PATCHES, REFACTOR, risks.json, contribute.json |
 | tools/ | doccheck.py (+ learncheck.py), probes/, asm2profile.py, sjasmplus/, hwtests/, make_package.py, merge_contribution.py, prototypes |
