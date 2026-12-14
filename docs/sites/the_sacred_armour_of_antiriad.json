@@ -174,22 +174,22 @@
   {
    "name": "local.fig.draw_mask",
    "addr": "0xB53E",
-   "bytes": "cdfdbc",
-   "mask": "ffffff",
+   "bytes": "cdfdbc18",
+   "mask": "ffffffff",
    "note": "figure draw: CALL masked plotter (graphic g at DE, W bytes B, H rows C, screen HL); patched (3 bytes): CALL the sprite hook, which JPs to the plotter"
   },
   {
    "name": "local.fig.draw_or",
    "addr": "0xB543",
-   "bytes": "cd2cbd",
-   "mask": "ffffff",
+   "bytes": "cd2cbde1",
+   "mask": "ffffffff",
    "note": "figure draw: CALL OR plotter; patched (3 bytes) like the masked one"
   },
   {
    "name": "local.fig.draw_xor",
    "addr": "0xB5E3",
-   "bytes": "c41abe",
-   "mask": "ffffff",
+   "bytes": "c41abec3",
+   "mask": "ffffffff",
    "note": "figure draw: CALL NZ xor plotter (mode byte 255 skips); patched (3 bytes): CALL NZ the sprite hook"
   },
   {
@@ -255,8 +255,8 @@
   {
    "name": "local.fig.halt",
    "addr": "0xB4E6",
-   "bytes": "76",
-   "mask": "ff",
+   "bytes": "76dd7e24",
+   "mask": "ffffffff",
    "note": "the update loop's frame wait (HALT, mode byte 8); not patched, read for the timing of a record update"
   },
   {

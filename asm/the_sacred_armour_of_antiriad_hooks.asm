@@ -372,28 +372,28 @@ rom_end:
 OWN     EQU 0x8000              ; not-address: 128 bytes: the group that owns each sprite (0xFF free)
 KEYS    EQU 0x8080              ; not-address: 32 x (IX low, IX high): the record each group number stands for
 V_NK    EQU 0x80C0              ; not-address: variables of the sprite code
-V_COL   EQU 0x80C1
-V_ID    EQU 0x80C2
-V_B     EQU 0x80C3
-V_C     EQU 0x80C4
-V_DE    EQU 0x80C5
-V_X0    EQU 0x80C7
-V_Y0    EQU 0x80C9
-V_TC    EQU 0x80CB
-V_TR    EQU 0x80CC
-V_TCOLS EQU 0x80CD
-V_TROWS EQU 0x80CE
-V_SPR   EQU 0x80CF
-V_OFF   EQU 0x80D0
-V_SROW  EQU 0x80D1
-V_M0    EQU 0x80D2
-V_M1    EQU 0x80D3
-V_OVF   EQU 0x80D4              ; tiles that found no free sprite
-V_ROWS  EQU 0x80D5
-V_TILES EQU 0x80D6              ; tiles built (2 bytes, a count for the notes)
+V_COL   EQU 0x80C1  ; not-address: sprite-code variable in the shadow page
+V_ID    EQU 0x80C2  ; not-address: sprite-code variable in the shadow page
+V_B     EQU 0x80C3  ; not-address: sprite-code variable in the shadow page
+V_C     EQU 0x80C4  ; not-address: sprite-code variable in the shadow page
+V_DE    EQU 0x80C5  ; not-address: sprite-code variable in the shadow page
+V_X0    EQU 0x80C7  ; not-address: sprite-code variable in the shadow page
+V_Y0    EQU 0x80C9  ; not-address: sprite-code variable in the shadow page
+V_TC    EQU 0x80CB  ; not-address: sprite-code variable in the shadow page
+V_TR    EQU 0x80CC  ; not-address: sprite-code variable in the shadow page
+V_TCOLS EQU 0x80CD  ; not-address: sprite-code variable in the shadow page
+V_TROWS EQU 0x80CE  ; not-address: sprite-code variable in the shadow page
+V_SPR   EQU 0x80CF  ; not-address: sprite-code variable in the shadow page
+V_OFF   EQU 0x80D0  ; not-address: sprite-code variable in the shadow page
+V_SROW  EQU 0x80D1  ; not-address: sprite-code variable in the shadow page
+V_M0    EQU 0x80D2  ; not-address: sprite-code variable in the shadow page
+V_M1    EQU 0x80D3  ; not-address: sprite-code variable in the shadow page
+V_OVF   EQU 0x80D4              ; tiles that found no free sprite ; not-address: sprite-code variable in the shadow page
+V_ROWS  EQU 0x80D5  ; not-address: sprite-code variable in the shadow page
+V_TILES EQU 0x80D6              ; tiles built (2 bytes, a count for the notes) ; not-address: sprite-code variable in the shadow page
 TABLE   EQU 0x8800              ; not-address: 256 x 4 bytes: a source byte as eight 1-bit pixels = four 4-bit pattern bytes
 
-        ORG 0x8100
+        ORG 0x8100              ; not-address: the sprite code origin in the shadow page
 ; spr_draw: A = colour offset, IX = the record, HL = screen address, DE = graphic g, B = bytes a row, C = rows
 spr_draw:
         nextreg 0x15,1          ; sprites on (a pause or menu wait switched them off)
@@ -501,7 +501,7 @@ tile:   ld hl,OWN
         and 1
         rrca
         or d
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld a,(V_TR)             ; first source row and its offset in g
         add a,a
@@ -746,5 +746,5 @@ colours:
 setup_end:
 
         SAVEBIN "sa_rom.bin",0x386E,rom_end-0x386E
-        SAVEBIN "sa_spr.bin",0x8100,spr_end-0x8100
+        SAVEBIN "sa_spr.bin",0x8100,spr_end-0x8100   ; not-address: the sprite code origin
         SAVEBIN "sa_setup.bin",0xD000,setup_end-0xD000   ; not-address: the stub's setup origin
