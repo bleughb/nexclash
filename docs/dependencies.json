@@ -285,7 +285,7 @@
     "build": "optional",
     "maintain": "optional"
    },
-   "buys": "builds the bundled ZX0 once, which is what makes the .nxc patch file; also tools/probes/batman_replay.c (one game, maintainers). Without it a build keeps its .nex files",
+   "buys": "builds the bundled ZX0 once (it makes the .nxc patch file); also tools/probes/batman_replay.c (one game, maintainers). Without it a build keeps its .nex files",
    "version": "any",
    "want": "any",
    "licence": "varies by compiler",
@@ -318,7 +318,7 @@
     "build": "required",
     "maintain": "optional"
    },
-   "buys": "compresses blocks for the .nxc patch file; a hand-back holds it, so build needs it; applying or listing a .nxc never needs it. Counts as present when a `zx0` is in $NXC_ZX0_DIR or the cache, or a C compiler (cc, gcc, clang, $CC) can build it, or on Windows tools/zx0/zx0.exe exists; a copy on PATH is not used",
+   "buys": "compresses blocks for the .nxc patch file; a hand-back holds it, so build needs it; applying or listing one never does. Counts as present when a `zx0` is in $NXC_ZX0_DIR or the cache, or a C compiler (cc, gcc, clang, $CC) can build it, or on Windows tools/zx0/zx0.exe exists; a copy on PATH is not used",
    "version": "commit ecde3a2 (tools/zx0/pin.json)",
    "want": "any",
    "licence": "BSD-3-Clause (tools/zx0/LICENSE-zx0)",
@@ -326,7 +326,7 @@
    "source": "https://github.com/einar-saukas/ZX0",
    "verified": true,
    "install": {
-    "all": "sources are bundled in tools/zx0/ and built on first use by a C compiler (cc, gcc or clang; ask the user to install one if missing); Windows without a compiler: the user downloads upstream zx0.exe to tools/zx0/zx0.exe (tools/zx0/README.md, SHA-256 in pin.json)"
+    "all": "bundled sources (tools/zx0/), built on first use by a C compiler (ask the user to install one if missing); Windows without a compiler: the user downloads upstream zx0.exe to tools/zx0/zx0.exe (tools/zx0/README.md, SHA-256 in pin.json)"
    },
    "admin": false,
    "manual": [
@@ -370,6 +370,38 @@
    "adminplat": []
   },
   {
+   "id": "overspec",
+   "name": "OverSpec",
+   "kind": "program",
+   "exes": [
+    "OverSpec",
+    "overspec"
+   ],
+   "vargs": null,
+   "use": {
+    "convert": "optional",
+    "build": "optional",
+    "maintain": "optional"
+   },
+   "buys": "trying a game or .nex; has an MCP tool",
+   "version": "any",
+   "want": "any",
+   "licence": "not verified",
+   "author": "Jon Attree",
+   "source": "no public page",
+   "verified": false,
+   "install": {
+    "all": "from its author"
+   },
+   "admin": false,
+   "manual": [
+    "windows",
+    "macos",
+    "linux"
+   ],
+   "adminplat": []
+  },
+  {
    "id": "cspect",
    "name": "CSpect",
    "kind": "program",
@@ -383,7 +415,7 @@
     "build": "optional",
     "maintain": "optional"
    },
-   "buys": "trying a .nex before hardware (run_cspect.bat)",
+   "buys": "trying a .nex before hardware (run_cspect.bat); has an MCP tool",
    "version": "any",
    "want": "any",
    "licence": "proprietary freeware; its page says distribution is not permitted",
@@ -391,7 +423,7 @@
    "source": "https://mdf200.itch.io/cspect",
    "verified": true,
    "install": {
-    "all": "download from https://mdf200.itch.io/cspect yourself (do not redistribute)"
+    "all": "from its page, yourself (do not redistribute)"
    },
    "admin": false,
    "manual": [
@@ -455,7 +487,7 @@
    "source": "https://github.com/jorgegv/jnext",
    "verified": true,
    "install": {
-    "all": "download a release from https://github.com/jorgegv/jnext (releases page)"
+    "all": "a release from its releases page"
    },
    "admin": false,
    "manual": [
@@ -485,7 +517,7 @@
    "buys": "renders a printer job (PostScript/PCL) to a picture in the SD-save work (nexclash/sdsave.py)",
    "version": "any",
    "want": "any",
-   "licence": "GNU AGPLv3 or a commercial licence (Artifex: most of its products, Ghostscript among them; GhostPCL not named on that page)",
+   "licence": "GNU AGPLv3 or a commercial licence (GhostPCL is not named on that page)",
    "author": "Artifex Software, Inc.",
    "source": "https://ghostscript.com/licensing/index.html",
    "verified": true,
