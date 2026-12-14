@@ -226,11 +226,11 @@ def where_it_goes(zname, refname=None):
              '  Zip 1 %s: toolkit files, notes, report and the .nxc patch. It holds no game data (screened). '
              'It may go to the upload link above or to a public pull request.' % os.path.basename(zname)]
     if refname:
-        lines += ['  Zip 2 %s: YOUR GAME FILES (snapshot, recordings). NEVER send it to a public pull request or issue, '
-                  'and not to the upload link above. This repository publishes no private address for it: ask the '
-                  'maintainer for one first.' % os.path.basename(refname),
+        lines += ['  Zip 2 %s: YOUR GAME FILES (snapshot, recordings). NEVER send it to a public pull request or issue. '
+                  'Send it through the upload link above (upload only: nobody but the maintainers sees what arrives).'
+                  % os.path.basename(refname),
                   "  The maintainer's reference repository (bleughb/specnext) is PUBLIC: your game files are stored there "
-                  'only if you agree. Say whether you do when you ask.']
+                  'only if you agree. Say whether you do in --note.']
     else:
         lines += ['  Game files (your snapshot, recordings) are not in it. If the maintainer wants them, `--reference` makes '
                   'a second zip; that one is never public (see CONTRIBUTING.md).']
@@ -403,7 +403,7 @@ def leak_selfcheck():
     if 'John' in repr(val) or not n or val['a'][1] != 3:
         bad.append('scrub_value: %r' % (val,))
     say = ' '.join(where_it_goes('/x/nexclash_contribution_zed.zip', '/x/nexclash_contribution_zed_reference.zip'))
-    for must in ('NEVER', 'PUBLIC', 'ask the maintainer', 'you send them', 'bleughb/specnext'):
+    for must in ('NEVER', 'PUBLIC', 'upload link', 'you send them', 'bleughb/specnext'):
         if must.lower() not in say.lower():
             bad.append('destinations text lacks %r' % must)
     if 'GAME FILES' in ' '.join(where_it_goes('/x/a.zip')) or 'dropbox' in say.lower():
