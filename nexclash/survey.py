@@ -1,8 +1,10 @@
 """Stage 0 (PLAYBOOK): one command that does the mechanical part of a new game before any design work.
 
-    python -m nexclash.survey GAME.z80 [--rzx R ...] [--stop N] [--frames N --keys K] [--full] [--no-plain] [--no-preview] [-o DIR]
+    python -m nexclash.survey GAME.z80 [--rzx R ...] [--stop N] [--frames N --keys K] [--full] [--whole-recording] [--no-plain] [--no-preview] [-o DIR]
 
 Known engines return survey.md/json with recognition only; --full opts into all steps below.
+A recording above LONG frames without --stop is replayed for its first FIRST_LOOK frames only (one line says so, with the
+command for the whole recording: --whole-recording). An explicit --stop is never changed.
 Writes DIR (default <game>_survey/ next to the snapshot): survey.md (one page: read it first),
 survey.json (the raw numbers), preview.png (what each plot routine draws, per caller), <game>.nex
 (the plain conversion). Steps:
@@ -32,7 +34,7 @@ import os
 import statistics
 import sys
 
-LONG, FIRST_LOOK = 20000, 15000        # frames: warn above LONG, suggest --stop FIRST_LOOK
+LONG, FIRST_LOOK = 20000, 15000        # frames: above LONG a recording without --stop gets the first FIRST_LOOK frames
 
 CALLS = {0xCD} | {0xC4, 0xCC, 0xD4, 0xDC, 0xE4, 0xEC, 0xF4, 0xFC}
 JPS = {0xC3} | {0xC2, 0xCA, 0xD2, 0xDA, 0xE2, 0xEA, 0xF2, 0xFA}
@@ -430,6 +432,10 @@ def selfcheck():
     text, js = survey(path, None, os.path.join(t, 'cut'), log=lambda m: None, full=True)
     if js.get('mode') != 'unreadable-snapshot' or not js['outcome'].startswith('not supported: unreadable snapshot'):
         bad.append('cut: %s' % js.get('outcome'))
+    for args, want in (((LONG + 1, None, False), True), ((LONG + 1, 5000, False), False), ((LONG + 1, None, True), False),
+                       ((LONG, None, False), False)):
+        if first_look(*args) is not want:
+            bad.append('first_look%r is not %r' % (args, want))
     return bad
 
 
@@ -450,8 +456,13 @@ def rank_routines(pix, attr):
     return sorted(set(pix) | set(attr), key=lambda r: (-(pix[r] + attr[r]), not isinstance(r, int), r if isinstance(r, int) else str(r)))
 
 
+def first_look(nfr, stop, whole):
+    """True when a recording of nfr frames gets only the first look: long, no --stop given, whole recording not asked for."""
+    return nfr > LONG and not stop and not whole
+
+
 def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, log=print, full=False, fresh=False,
-           plain=True, preview=True):
+           plain=True, preview=True, whole=False):
     from skoolkit.snapshot import Snapshot, SnapshotError
     from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred, surveyclash
     from .simrun import run
@@ -527,14 +538,15 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
             nsnap = sum(1 for b in blocks if isinstance(b.obj, Snapshot))
             nfr = sum(int.from_bytes(b.data[5:9], 'little') for b in blocks if b.data[0] == 0x80)
             rec_frames.append(nfr)
-            if nfr > LONG and not stop:
-                log('survey: %s is %d frames (about %d min of play): a full survey replays it twice and takes a long time. '
-                    'Stop now (Ctrl+C) and run the first look: python -m nexclash.survey %s --rzx %s --stop %d'
-                    % (os.path.basename(r), nfr, nfr // 3000, z80, r, FIRST_LOOK))
-                msg = ('%s: %d frames (%d min of play; the checklist asks for 3-5): the survey replays it twice, '
-                       'about %d min. First look: --stop %d.' % (os.path.basename(r), nfr, nfr // 3000, nfr // 3000, FIRST_LOOK))
-                log('survey: WARNING ' + msg)
-                say('- WARNING ' + msg)
+            if first_look(nfr, stop, whole):
+                stop = FIRST_LOOK                           # the first look, never a 30-minute replay by default
+                inputs['args'][0] = stop
+                msg = ('%s: %d frames (%d min of play): running the FIRST LOOK only, the first %d frames (the survey\'s GATE line '
+                       'decides for these frames). The whole recording takes about %d min: python -m nexclash.survey %s --rzx %s '
+                       '--whole-recording' % (os.path.basename(r), nfr, nfr // 3000, FIRST_LOOK, nfr // 1500 + 1,
+                                              os.path.basename(z80), os.path.basename(r)))
+                log('survey: ' + msg)
+                say('- FIRST LOOK ' + msg)
             auto = RZ.autosave_snapshots(r)
             if auto:               # analyse() (the plain build's tail proof) desyncs on autosave snapshots
                 r2 = os.path.join(out, os.path.splitext(os.path.basename(r))[0] + '_stripped.rzx')
@@ -738,6 +750,8 @@ def main(argv=None):
     ap.add_argument('--stop', type=int, help='RZX: stop after N frames')
     ap.add_argument('--frames', type=int, help='free run: frames (default 500)')
     ap.add_argument('--keys', help='free run: key schedule, e.g. "5-14:SPACE; 30-:N"')
+    ap.add_argument('--whole-recording', action='store_true', help='replay a recording above %d frames in full (about 1 min per 1,500 '
+                    'frames); without it and without --stop only the first %d frames run' % (LONG, FIRST_LOOK))
     ap.add_argument('--fresh', action='store_true', help='run again even when survey.json has the same inputs')
     ap.add_argument('--full', action='store_true', help='analyse even a recognised game (default: recognition only)')
     ap.add_argument('--no-plain', action='store_true', help='mass runs: skip the plain conversion and its replay (about 10%% of the time; '
@@ -747,7 +761,7 @@ def main(argv=None):
     ap.add_argument('-o', '--out', help='output folder (default <game>_survey next to the snapshot)')
     a = ap.parse_args(argv)
     text, js = survey(a.z80, a.rzx, a.out, a.stop, a.frames, a.keys, a.top, log=lambda m: print(m, file=sys.stderr), full=a.full,
-                      fresh=a.fresh, plain=not a.no_plain, preview=not a.no_preview)
+                      fresh=a.fresh, plain=not a.no_plain, preview=not a.no_preview, whole=a.whole_recording)
     print(text)
     return 2 if js.get('mode') in ('unsupported-hardware', 'unreadable-snapshot') else 0
 
