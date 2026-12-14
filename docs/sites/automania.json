@@ -1,0 +1,116 @@
+{
+ "game": "automania",
+ "machine": "128K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xB443",
+   "bytes": "f3f5e5c5d5dde5d96f260029",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the one figure plotter: DI / PUSH AF / PUSH HL / PUSH BC / PUSH DE / PUSH IX / EXX / LD L,A ... A = graphic number (32 bytes at 0x9440 + 32 * A, 16 rows of 2 bytes), x at 0xB440, y at 0xB441. XORs the image shifted by x and 7 onto the screen (a second plot of the same image erases it). Patched: JP to the entry hook, which runs the three displaced one-byte instructions last and keeps every register"
+  },
+  {
+   "name": "plotter.exit",
+   "addr": "0xB4A3",
+   "bytes": "dde1d1c1e1f1c9",
+   "mask": "ffffffffffffff",
+   "note": "the plotter's tail: POP IX / POP DE / POP BC / POP HL / POP AF / RET. Patched: JP to the exit hook (it runs POP IX and POP DE itself, then hides the sprite of an erase plot, and returns to the POP BC)"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0xD1D0",
+   "bank": 0,
+   "bytes": "e5c5d521c09211300019e5dde10e",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "clears the play area (lines 24-191, no XOR erase) and sets its attributes to 0x46 (called from the title, the room changes and the death paths). Patched: the three displaced PUSHes, then every figure sprite is hidden and the live-figure table cleared"
+  },
+  {
+   "name": "local.room.draw",
+   "addr": "0xF31F",
+   "bank": 0,
+   "bytes": "3a23f2fe01",
+   "mask": "ffffffffff",
+   "note": "the room draw (LD A,(room mode) / CP 1 ...): repaints the whole room from its cells through the cell decoder 0xBFDE (calls at 0xF338 and 0xF351) and the cell plotter, WITHOUT erase plots of the figures drawn before: about every 1000 frames in the recording, while the play-area clear 0xD1D0 fires once. Patched: the wipe of the clear (every figure sprite hidden, the table emptied), then the displaced LD A,(room mode)"
+  },
+  {
+   "name": "local.room.mode",
+   "kind": "value",
+   "value": "0xF223",
+   "note": "variable read by the first instruction of the room draw (1 = the second layout); the room hook runs that displaced instruction"
+  },
+  {
+   "name": "local.plot.pos",
+   "kind": "value",
+   "value": "0xB440",
+   "note": "variables 0xB440 (x, pixel) and 0xB441 (y, pixel, high byte 0xB442 is 0): the plotter's position, set by every caller; the entry hook reads them"
+  },
+  {
+   "name": "local.plot.static1",
+   "addr": "0xB64C",
+   "bytes": "cd43b43aefbc",
+   "mask": "ffffffffffff",
+   "note": "CALL plotter of an animated scenery piece at one fixed position (3 graphics, 61 calls in the recording); its return address 0xB64F is on the stack top at plotter entry: left on the ULA (owner rule: scenery stays on the ULA)"
+  },
+  {
+   "name": "local.plot.static2",
+   "addr": "0xB6D1",
+   "bytes": "cd43b43aefbc",
+   "mask": "ffffffffffff",
+   "note": "CALL plotter of an animated scenery piece at one fixed position (3 graphics, 62 calls); return address 0xB6D4: left on the ULA"
+  },
+  {
+   "name": "local.plot.static3",
+   "addr": "0xB721",
+   "bytes": "cd43b41e7a73",
+   "mask": "ffffffffffff",
+   "note": "CALL plotter of an animated scenery piece at one fixed position (6 graphics, 123 calls); return address 0xB724: left on the ULA"
+  },
+  {
+   "name": "local.plot.static4",
+   "addr": "0xB731",
+   "bytes": "cd43b43a5ef3",
+   "mask": "ffffffffffff",
+   "note": "CALL plotter of an animated scenery piece at one fixed position (6 graphics, 123 calls); return address 0xB734: left on the ULA"
+  },
+  {
+   "name": "local.cell.plotter",
+   "addr": "0xBD57",
+   "bytes": "f5e5c5d5e516585d6c26",
+   "mask": "ffffffffffffffffffff",
+   "note": "the 8x8 scenery cell plotter (H row, L column, A character, C attribute); not patched: the verifier counts how often it redraws a cell under a live figure sprite"
+  },
+  {
+   "name": "gfx.table",
+   "addr": "0x9440",
+   "kind": "data",
+   "bytes": "03c007a007a0034001806186",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "figure graphics: 256 graphics of 32 bytes, 16 rows of 2 bytes (16 pixels, most significant bit leftmost), graphic number A at 0x9440 + 32 * A; the entry hook turns one into a 4 bit sprite pattern at every draw"
+  },
+  {
+   "name": "local.rows.table",
+   "addr": "0x92C0",
+   "kind": "data",
+   "bytes": "02400241024202430244024502460247",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "row address table: entry y holds the screen address of line y plus 2 (the plotter adds the byte column and writes 3 bytes downwards)"
+  },
+  {
+   "name": "scratch.area",
+   "addr": "0x6000",
+   "kind": "data",
+   "bytes": "0000000000000000000000000000000000000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "hook state and the live-figure table (up to 0x100 bytes from here, the first 32 compared): zero bytes inside 0x5F00-0x7FFF, a span the game never read, wrote or ran in the whole recording (non-zero fill replay)"
+  },
+  {
+   "name": "start.tail",
+   "addr": "0x6400",
+   "kind": "data",
+   "bytes": "00000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "zero bytes in the same never-touched span: the place for the start-up tail (below 0xC000)"
+  }
+ ]
+}

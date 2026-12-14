@@ -61,16 +61,16 @@
    "asm/stormbringer_hooks.asm": "028790ce85f62d11",
    "docs/profiles/stormbringer.json": "ce8f74ad82ba7f65",
    "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/buildcore.py": "755b3d290d6eaaeb",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
-   "nexclash/detectors.py": "ba2a23818dc4d442",
+   "nexclash/detectors.py": "f9a0c983d7d91920",
    "nexclash/dizzy5.py": "77f5d59367478c11",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "1a105254e26aac6d",
+   "nexclash/engines.py": "5e829662888c1281",
    "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -92,9 +92,10 @@
    "recipe": "e1e2ff4f0100edb6",
    "proof": "ba4ba49a3471ffb6",
    "rom": "sinclair",
-   "dispatch": "d140de2cdc990bb4"
+   "dispatch": "17e41c6c7fd70181"
   },
   "date": "2026-12-13",
-  "accepted": "stormbringer"
+  "accepted": "stormbringer",
+  "via": "row"
  }
 }

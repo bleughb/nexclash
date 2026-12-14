@@ -47,3 +47,22 @@ Findings made across several conversions (recording lengths, machine-model and i
 integration, hand-over failures) are shared lessons: `docs/kb/lessons/<id>.json` with `"area": "process"`
 (tools/templates/lesson.json), evidence from each game. An integration PR body ends with "Batch lessons:" listing
 those ids, or `[none: why]`. The reviewer checks it by hand.
+
+## 7. Gate and whole-recording rules (before analysis and hook code; batch 2026-12-13)
+- Cheap gate first: identity by own bytes, real clash from real attribute values (survey preview tints are per
+  plotter, not game colours), colour/pixel read-back, pacing. Figures that never write attributes have no clash
+  to remove: stop (11 of 19 gated games had none).
+- Measure over the WHOLE recording before any hook is written: clear/erase points, colour read-back, free memory
+  for the tail, sprite peak and distinct 16x16 pattern count (total and per-frame peak). A clear point fired once
+  in 183,013 frames; three analyses rested on a 5,001-frame survey of much longer recordings.
+- A builder re-proves every address and claim in an analyst's notes by bytes before relying on it (wrong plotter
+  addresses, stack claim and attribute-map address in three analyses).
+- Prior art at the point of use: at the start of design and again before writing hooks, list docs/techniques and
+  grep docs/kb/lessons and nexclash/hooklib.py for the mechanism about to be built; record what was found in
+  "## Technique use" / "## Lesson use". Two builders planned a new pattern cache: card optimise.pattern-cache,
+  helper asm/lib/hlib_pcache.asm, lesson docs/kb/lessons/sprite-vs-pattern-limit.json.
+- Same game, another edition: prove by bytes (instruction-stream match of the plotters), then port differences
+  only as a separate engine and record.
+- A verify that compares only sprite pixels does not prove clash removal; the notes state how the visible colour
+  cells were checked (a game passed while figure colours still reached them; a code check is a separate follow-up).
+- Never name a scratch script after a standard-library module (dis.py broke the disassembler import for five agents).

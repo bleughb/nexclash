@@ -1,0 +1,30 @@
+{
+ "id": "lesson.hack-of-solved-engine-diff-sites",
+ "kind": "method",
+ "claim": "A hack of a solved engine: check the sites table against the solved game's snapshot site by site, and hook code that follows a hacked load after it, since added code can rewrite the data the hook reads.",
+ "evidence": [
+  {
+   "game": "games/eugene_lord_of_the_bathroom.md",
+   "text": "The hack's cavern load rewrites the Willy frames at its end, so the hook calls the load first; a hook built before the load builds stale patterns.",
+   "quote": "a hook that ran before the call builds stale patterns",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "facts": {
+  "machine": "128K"
+ },
+ "next_check": "Compare the sites table's footprint against the solved sibling's snapshot and list the differing sites.",
+ "words": [
+  "hack",
+  "solved engine",
+  "sibling",
+  "sites table",
+  "cavern load",
+  "stale patterns",
+  "diff"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

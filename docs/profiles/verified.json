@@ -663,6 +663,30 @@
    ],
    "edition_of": "auf_wiedersehen_monty"
   },
+  "c35d3720f4cfde2d02ece37d6a0f539b": {
+   "game": "Automania (Mikro-Gen, 1985, 48K game on a 128K snapshot)",
+   "doc": "automania.md",
+   "nex": {
+    "plain": "dea816f7d62648a86f3cc55f982e7d8d",
+    "sprites": "5e4b246c3ad0dc519c2c55de4b0f8886"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "automania",
+     "game": "Automania (Mikro-Gen, 1985, 48K game on a 128K snapshot)",
+     "doc": "automania.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "dea816f7d62648a86f3cc55f982e7d8d",
+      "sprites": "5e4b246c3ad0dc519c2c55de4b0f8886"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "7958abbaea66f9e9622803929099d7f6": {
    "game": "Barbarian: The Ultimate Warrior",
    "doc": "barbarian_the_ultimate_warrior.md",
@@ -2163,6 +2187,24 @@
     }
    ]
   },
+  "daea2cb7fbb43a54f4f495628023e04d": {
+   "game": "Dingo",
+   "doc": "dingo.md",
+   "nex": {},
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "dingo",
+     "game": "Dingo",
+     "doc": "dingo.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {},
+     "grade": "human-played"
+    }
+   ]
+  },
   "0659328fd54fd446e39d1740bafd02e7": {
    "game": "Dizzy: The Ultimate Cartoon Adventure",
    "doc": "dizzy_ultimate_cartoon_adventure.md",
@@ -2624,6 +2666,30 @@
       "plain": "4b3cbe16f9839c4746e04f92f1ecbf7e"
      },
      "grade": "none"
+    }
+   ]
+  },
+  "be8f38faaafcb0717d7ea21fe5b43ccc": {
+   "game": "Eugene - Lord of the Bathroom",
+   "doc": "eugene_lord_of_the_bathroom.md",
+   "nex": {
+    "plain": "e978d57d4c6a2de7cafe84987bd56177",
+    "sprites": "41d9cef25d5ee150d0fee2957fdb488a"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "eugene_lord_of_the_bathroom",
+     "game": "Eugene - Lord of the Bathroom",
+     "doc": "eugene_lord_of_the_bathroom.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e978d57d4c6a2de7cafe84987bd56177",
+      "sprites": "41d9cef25d5ee150d0fee2957fdb488a"
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -4089,6 +4155,30 @@
     }
    ]
   },
+  "4417d345e7135a0ec71abebb3d7f6f11": {
+   "game": "Karnov",
+   "doc": "karnov.md",
+   "nex": {
+    "plain": "179986522d1dad0fec84155fcbf84c71",
+    "sprites": "925333b45cb8210eeedf50becb411334"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "karnov",
+     "game": "Karnov",
+     "doc": "karnov.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "179986522d1dad0fec84155fcbf84c71",
+      "sprites": "925333b45cb8210eeedf50becb411334"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "2d4973a614506a1770a4f54f561d75a2": {
    "game": "Kinetik (Firebird, 1987, 48K game on a 128K snapshot)",
    "doc": "kinetik.md",
@@ -4178,6 +4268,30 @@
      "nex": {
       "plain": "9353fd3c33c734a307feeea69811310a",
       "sprites": "81e70438353d96fb6b3ab34ad9de6096"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "58d729d27af5f8600bec88525e901930": {
+   "game": "La Espada Sagrada",
+   "doc": "la_espada_sagrada.md",
+   "nex": {
+    "plain": "26f7e8393307efc0784118bd081489f3",
+    "sprites": "dd52fbef535cae2a15158132ddda2cc3"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "la_espada_sagrada",
+     "game": "La Espada Sagrada",
+     "doc": "la_espada_sagrada.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "26f7e8393307efc0784118bd081489f3",
+      "sprites": "dd52fbef535cae2a15158132ddda2cc3"
      },
      "grade": "human-played"
     }
@@ -6254,6 +6368,30 @@
     }
    ]
   },
+  "1432a6fb752b43ef1f22df8c3d0f17c3": {
+   "game": "Sir Lancelot",
+   "doc": "sir_lancelot.md",
+   "nex": {
+    "plain": "2e1c43897bf61696291bc677c43a67d3",
+    "sprites": "6e47f36e1c07055166fd5afd4ef7908b"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "sir_lancelot",
+     "game": "Sir Lancelot",
+     "doc": "sir_lancelot.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "2e1c43897bf61696291bc677c43a67d3",
+      "sprites": "6e47f36e1c07055166fd5afd4ef7908b"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "3b89344c6d7e6433bf044bef1880a2f1": {
    "game": "Smash TV",
    "doc": "smash_tv.md",
@@ -6273,6 +6411,30 @@
      "nex": {
       "plain": "68b2f357221f36338d7ec704b15560b4",
       "sprites": "af7a59f22315e03299bda91758fbe20e"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "96320f0872f7e700adb5b2a8f7311ac6": {
+   "game": "Snare (Holburn, 128K)",
+   "doc": "snare.md",
+   "nex": {
+    "plain": "746d0da5b800491ec2d6b19f396eb2e9",
+    "sprites": "081baed2a7592d46cd8460a6750d014b"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "snare",
+     "game": "Snare (Holburn, 128K)",
+     "doc": "snare.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "746d0da5b800491ec2d6b19f396eb2e9",
+      "sprites": "081baed2a7592d46cd8460a6750d014b"
      },
      "grade": "human-played"
     }
@@ -6661,6 +6823,54 @@
       "plain": "40e4041f450f383f993cb1b230d403f2",
       "sprites": "0dad91d9e6355e5560811b7bb5ce3a28",
       "enhanced": "0c7ca78122a257696323d86e90170957"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "de1c4f383ec6a0b50dc2ffbda12eea66": {
+   "game": "Three Weeks in Paradise (48K)",
+   "doc": "three_weeks_in_paradise.md",
+   "nex": {
+    "plain": "2f9a03d42dca91bfb51f5e25a60b9eba",
+    "sprites": "c02b34683dfc3fb06e88ccd51bac793f"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "three_weeks_in_paradise",
+     "game": "Three Weeks in Paradise (48K)",
+     "doc": "three_weeks_in_paradise.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "2f9a03d42dca91bfb51f5e25a60b9eba",
+      "sprites": "c02b34683dfc3fb06e88ccd51bac793f"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "0252b9ae70c3612075065c446722fcc5": {
+   "game": "Thunderbirds",
+   "doc": "thunderbirds.md",
+   "nex": {
+    "plain": "f934a10ef89865f0764e13a4eaba07ec",
+    "sprites": "e20dcd9755589548125bbce665a16e00"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "thunderbirds",
+     "game": "Thunderbirds",
+     "doc": "thunderbirds.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f934a10ef89865f0764e13a4eaba07ec",
+      "sprites": "e20dcd9755589548125bbce665a16e00"
      },
      "grade": "human-played"
     }

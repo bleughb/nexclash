@@ -1,0 +1,26 @@
+{
+ "id": "lesson.front-layer-check-against-clean-buffer",
+ "kind": "pitfall",
+ "claim": "A Layer 2 front-tile check must compare with the restored clean buffer, not the original's buffer: where a figure overlaps a front cell the original holds the figure's pixels while Layer 2 shows the tile in front.",
+ "limit": "Seen on a 48K edition with one recording (2 of 17,040 commits); the 128K three_weeks verifier has the same line and no recording tripped it.",
+ "evidence": [
+  {
+   "game": "games/three_weeks_in_paradise.md",
+   "text": "Full verify failed at frames 11,408 and 25,252: 4 Layer 2 pixels differed where Wally's plot edge overlapped a front tree cell; the hook's restored clean buffer matched Layer 2. Fixed by comparing with the clean buffer.",
+   "quote": "the front-cell check read the ORIGINAL buffer, where Wally's mask edge sat over a front tree cell",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "layer 2",
+  "front cells",
+  "clean buffer",
+  "verifier",
+  "figure overlap",
+  "tile"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

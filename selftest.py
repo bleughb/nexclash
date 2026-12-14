@@ -18,7 +18,11 @@
                                            on Chuckie Egg, records.plan() on synthetic stamps, and the shared
                                            hook library's unit tests + negative controls (nexclash/hooklib.py)
     python selftest.py --rules             the dependency rule (records.py), no game data; CI runs it.
-    python selftest.py --adopt-dispatch    give current checked stamps their dispatch digest (records.py), no rebuild.
+    python selftest.py --adopt-dispatch    give current checked stamps their dispatch digest and `via` (records.py), no
+                                           rebuild; touches nothing else and no record that is due.
+    python selftest.py --dispatch-check    maintainers, before a merge that adds an engine row or sites table: engines.find
+                                           and every detector over the reference snapshots (~16 s); the accepting engine and
+                                           `via` must be the stamps', no unlisted snapshot taken by two detectors.
     python selftest.py --tools-ci          every --tools check that needs no game data (CI runs it); the rest is listed
                                            as SKIPPED with a count, never as passed; the audits docs/audit_open.json pins
                                            are reported as known open. Plain --tools (with the folder) stays strict.
@@ -54,9 +58,11 @@ diagnosis and is skipped). Allowed: --canary, --smoke, --tools, --plan, and --ga
 Push access = `git push --dry-run` to origin succeeds (checked once, ~1-2 s; no git checkout, e.g.
 the release zip = no push access). Offline maintainers: NEXCLASH_MAINTAINER=1 skips the check.
 """
+import contextlib
 import concurrent.futures
 import threading
 import datetime
+import time
 import hashlib
 import io
 import json
@@ -485,6 +491,21 @@ def _checks_status(out, name, label, lines, had_rzx, rec=None):
     return 0
 
 
+def _visible_gate(rec, out, name, lines):
+    """New games (nexclash/visiblecheck.py): no verified stamp without a passing visible-colour-cells report; the
+    method and counts go into the stamp (rec['_visible']). -> failures (0: a missing report is INCOMPLETE)."""
+    from nexclash import runchecks, visiblecheck
+    if QUICK:
+        return 0
+    why, st = visiblecheck.gate(rec, runchecks.read(out, name))
+    if why:
+        lines.append('INCOMPLETE %s: %s' % (rec['name'], why))
+        rec.setdefault('_incomplete', []).append(why)
+    elif st:
+        rec['_visible'] = st
+    return 0
+
+
 def _verify_report(rep, label, lines, rec=None):
     if not rep or 'FAILED' in rep or 'MISMATCH' in rep:
         lines.append('FAIL %s verification' % label)
@@ -535,6 +556,7 @@ def reverify(rec, d, lines, human=False):
     bad += _quick_soft(_check_outputs(rec, out, lines, stage_='verify'), lines, k)
     bad += _verify_report(_report(out, name), rec['name'], lines, rec)
     bad += _checks_status(out, name, rec['name'], lines, bool(rz), rec)
+    bad += _visible_gate(rec, out, name, lines)
     dec_p = os.path.join(out, name + '_decisions.json')
     stored = (rec.get('rebuild') or {}).get('decisions')
     if stored is not None:
@@ -789,6 +811,30 @@ def coverage_stamp_check():
     return bad
 
 
+def visible_gate_check():
+    """The visible-colour-cells gate at the stamp boundary (no game data): missing report, zero cells, figure cells,
+    an original with none and no reason -> no verified stamp; a valid report -> stamp; below the cut-off, unaffected.
+    -> failures"""
+    from nexclash import runchecks, visiblecheck
+    bad = visiblecheck.selfcheck()
+    with tempfile.TemporaryDirectory() as d:
+        for label, args, want in (('missing', None, True), ('zero cells', ('m', 0, 0, 4), True),
+                                  ('figure cells', ('m', 768, 2, 4), True), ('original 0, no reason', ('m', 768, 0, 0), True),
+                                  ('valid', ('m', 768, 0, 4), False)):
+            for order, gated in ((visiblecheck.CUTOFF, want), (visiblecheck.CUTOFF - 1, False)):
+                c = []
+                if args:
+                    visiblecheck.report(c, *args)
+                runchecks.write(d, 'g', c)
+                lines, rec = [], {'name': 'g', 'order': order}
+                _visible_gate(rec, d, 'g', lines)
+                if bool(rec.get('_incomplete')) != gated:
+                    bad.append('%s, order %d: stamp %s' % (label, order, 'allowed' if gated else 'blocked'))
+                if order >= visiblecheck.CUTOFF and want == bool(rec.get('_visible')):
+                    bad.append('%s: stored counts %s' % (label, rec.get('_visible')))
+    return bad
+
+
 def tape_stage_check():
     """stage() and _tapes() on a synthetic record with two tape sets sharing a file (no game bytes) -> failures."""
     bad = []
@@ -960,14 +1006,15 @@ def dispatch_trace_check(src):
     return bad + dispatch_planted_check(), n
 
 
-def accepted_engine(rec, src):
-    """The table module engines.find returns for the record's snapshot ('' = none: the generic path), with the
-    record's own auto arguments and each rework's; they must agree, else '' (every row counts: records.py,
-    dispatch_digest). None = cannot tell here (the snapshot is not in the reference folder, or a build that is not
-    `auto`): the stamp then carries no dispatch digest and is judged by the file hashes."""
+def accepted_via(rec, src):
+    """-> (the table module engines.find returns for the record's snapshot, how) or None. '' = none: the generic path.
+    how = 'row' (a detector row took it), 'footprint' (no row did, footprint.py named the engine), 'none'. Run with the
+    record's own auto arguments and each rework's; they must agree, else ('', 'none') (records.dispatch_digest).
+    None = cannot tell here (the snapshot is not in the reference folder, or a build that is not `auto`): the stamp then
+    carries no dispatch digest and is judged by the file hashes."""
     import argparse
     from skoolkit.snapshot import Snapshot
-    from nexclash import engines, buildcore
+    from nexclash import engines, buildcore, footprint
     it = rec['inputs']['snapshot']
     z80 = os.path.join(src, it.get('path', ''))
     rb = rec.get('rebuild') or {}
@@ -976,37 +1023,253 @@ def accepted_engine(rec, src):
     ap = argparse.ArgumentParser()
     buildcore.add_parser(ap.add_subparsers(dest='cmd'), 'auto')
     snap, got = Snapshot.get(z80), set()
-    for args in [rb.get('args', [])] + [(x.get('rebuild') or {}).get('args', x.get('args', [])) for x in rec.get('rework', [])]:
-        m = engines.find(snap, ap.parse_known_args(['auto', z80, '--no-record'] + list(args))[0])
-        got.add(m.__name__.split('.')[-1] if m else '')
-    return got.pop() if len(got) == 1 else ''
+    real, asked = footprint.accepted, []
+
+    def spy(snapshot, rows):
+        asked.append(real(snapshot, rows))
+        return asked[-1]
+    footprint.accepted = spy
+    try:
+        for args in [rb.get('args', [])] + [(x.get('rebuild') or {}).get('args', x.get('args', [])) for x in rec.get('rework', [])]:
+            del asked[:]
+            m = engines.find(snap, ap.parse_known_args(['auto', z80, '--no-record'] + list(args))[0])
+            how = 'none' if not m else 'footprint' if asked and asked[-1] else 'row'
+            got.add((m.__name__.split('.')[-1] if m else '', how))
+    finally:
+        footprint.accepted = real
+    return got.pop() if len(got) == 1 else ('', 'none')
 
 
 def stamp_dispatch(rec, now, src):
     """-> (now with the dispatch digest, the stamp's extra fields) for a stamp written with the reference folder."""
-    acc = accepted_engine(rec, src)
-    if acc is None:
+    got = accepted_via(rec, src)
+    if got is None:
         return {k: v for k, v in now.items() if k != 'dispatch'}, None
-    return dict(now, dispatch=R.dispatch_digest(rec, acc)), {'accepted': acc}
+    return dict(now, dispatch=R.dispatch_digest(rec, got[0], via=got[1])), {'accepted': got[0], 'via': got[1]}
 
 
 def adopt_dispatch(src):
-    """One-off, and after it for any stamp made before 2026-12-10: give a CURRENT checked stamp its dispatch digest
-    without a rebuild. Sound only because the stamp is current: its hashes of engines.py and detectors.py are the
-    tree's, so what the rebuild proved, it proved with exactly the dispatch read now. -> number adopted"""
+    """One-off, and after it for any stamp made before 2026-12-10 (the digest) or 2026-12-14 (`via`): give a CURRENT
+    checked stamp (its record `skip` in the plan, nothing else due) its dispatch digest and `via` without a rebuild.
+    Sound only because the stamp is current: its hashes of engines.py and detectors.py are the tree's, so what the
+    rebuild proved, it proved with exactly the dispatch read now. Rewrites the dispatch entry, `accepted`, `via` and
+    nothing else; a record due for any reason, or whose snapshot is taken by another engine than its stamp says, is
+    left as it is. A row-accepted primary needs no `via` (its digest does not change): not rewritten.
+    -> number adopted"""
     n = 0
     for r, act, _ in R.plan()[0]:
         c = r.get('checked') or {}
-        if act not in ('skip', 'reverify') or 'accepted' in c or R.changed(c.get('deps'), R.state(r), build=True):
+        if act != 'skip' or R.changed(c.get('deps'), R.state(r), build=True):
             continue
-        now, extra = stamp_dispatch(r, {}, src)
-        if extra:
-            rec = R.load(r['name'])
-            rec['checked']['deps']['dispatch'] = now['dispatch']
-            rec['checked'].update(extra)
-            R.save(rec)
-            n += 1
+        got = accepted_via(r, src)
+        if got is None or ('accepted' in c and c['accepted'] != got[0]):
+            continue
+        digest = R.dispatch_digest(r, got[0], via=got[1])
+        if 'accepted' in c and c['deps'].get('dispatch') == digest and (c.get('via') == got[1] or (
+                'via' not in c and got[1] == 'row' and not r.get('edition'))):
+            continue
+        rec = R.load(r['name'])
+        rec['checked']['deps']['dispatch'] = digest
+        rec['checked'].update({'accepted': got[0], 'via': got[1]})
+        R.save(rec)
+        n += 1
     return n
+
+
+# --dispatch-check: engines.find over every reference snapshot the records name. The digest of a footprint / generic-path
+# record (records.dispatch_digest) leaves the other rows and tables out; this check is what covers them.
+# A snapshot accepted by more than one detector row is a fault unless the pair is listed here, with the reason.
+# Pairs are (earlier row, later row) in table order; the earlier one wins in engines.find.
+DISPATCH_OVERLAPS = {
+    ('cauldron_v11', 'cauldron'): 'opt-in row (a condition on the auto arguments): the rework of the base game',
+    ('wally2', 'wally'): 'opt-in row: the rework of the base game',
+    ('jetpac_v11', 'jetpac'): 'opt-in row: the rework of the base game',
+    ('matchday_v2', 'matchday'): 'opt-in row: the rework of the base game',
+    ('rainbow_z80n', 'rainbow'): 'opt-in row: the Z80N rework of the base game',
+    ('incredible_shrinking_fireman_add_GPT6_ASTRA', 'incredible_shrinking_fireman_add_opus'):
+        'opt-in row (ASTRA edition) over the OPUS row on the same dump',
+    ('incredible_shrinking_fireman_add_GPT6_ASTRA', 'finders_keepers'):
+        'opt-in row over a real overlap: the Fireman dump is also a Finders Keepers dump to that detector',
+    ('incredible_shrinking_fireman_add_opus', 'finders_keepers'):
+        'real overlap: table order decides (the Fireman row is first)',
+    ('kosmos', 'heartbroken'): 'real overlap: table order decides (Kosmos is first)',
+}
+
+
+def dispatch_overlap_problems(accepting, allowed=None):
+    """accepting {snapshot: [detector rows that accept it, in table order]} -> problems: every pair of rows accepting
+    one snapshot must be in `allowed` (default DISPATCH_OVERLAPS), and every allowed pair must still occur (a stale
+    entry hides nothing today but would excuse a new overlap later)."""
+    allowed = DISPATCH_OVERLAPS if allowed is None else allowed
+    bad, used = [], set()
+    for snap, rows in sorted(accepting.items()):
+        for i, a in enumerate(rows):
+            for b in rows[i + 1:]:
+                if (a, b) in allowed:
+                    used.add((a, b))
+                else:
+                    bad.append('%s is accepted by two detector rows, %s and %s (%s decides): not in the allow-list '
+                               '(selftest.DISPATCH_OVERLAPS)' % (snap, a, b, a))
+    bad += ['allow-list entry %s -> %s matches no snapshot any more: remove it' % k for k in sorted(set(allowed) - used)]
+    return bad
+
+
+def dispatch_stamp_problems(found, stamped):
+    """found / stamped {record: (engine, via)} -> problems: the engine or `via` engines.find gives now is not the stamp's.
+    A stamp with no `via` (None) is judged on the engine alone, and listed by the caller."""
+    bad = []
+    for n in sorted(found):
+        want, got = stamped.get(n), found[n]
+        if want is None:
+            continue
+        if got[0] != want[0] or (want[1] is not None and got[1] != want[1]):
+            bad.append('%s: engine dispatch now takes its snapshot by %s via %s, the stamp says %s via %s' % (
+                n, got[0] or '(nothing)', got[1], want[0] or '(nothing)', want[1] or '(no via)'))
+    return bad
+
+
+def dispatch_check_logic():
+    """No game data: the two judgements above on made-up rows, planted faults included. -> problems"""
+    bad = []
+    ok = {('a', 'b'): 'x'}
+    if dispatch_overlap_problems({'s1': ['a', 'b'], 's2': ['c']}, ok):
+        bad.append('dispatch-check: an allowed overlap was reported')
+    if len(dispatch_overlap_problems({'s1': ['a', 'b'], 's2': ['c', 'd']}, ok)) != 1:
+        bad.append('dispatch-check: an overlap outside the allow-list was not reported once')
+    if len(dispatch_overlap_problems({'s1': ['b', 'a']}, ok)) != 2:      # the other order is another pair + a stale entry
+        bad.append('dispatch-check: a reversed pair was not refused')
+    if len(dispatch_overlap_problems({'s1': ['c']}, ok)) != 1:
+        bad.append('dispatch-check: a stale allow-list entry was not reported')
+    if dispatch_overlap_problems({'s1': ['a', 'b', 'c'], }, {('a', 'b'): 1, ('a', 'c'): 1, ('b', 'c'): 1}):
+        bad.append('dispatch-check: three rows on one snapshot, all pairs allowed, were reported')
+    st = {'g': ('eng', 'footprint'), 'h': ('eng2', None), 'i': ('', 'none')}
+    if dispatch_stamp_problems({'g': ('eng', 'footprint'), 'h': ('eng2', 'row'), 'i': ('', 'none')}, st):
+        bad.append('dispatch-check: a matching stamp was reported')
+    for name, found in (('a detector now takes a footprint snapshot', {'g': ('eng', 'row')}),
+                        ('another engine', {'g': ('eng9', 'footprint')}),
+                        ('a generic game taken by a table', {'i': ('eng', 'footprint')}),
+                        ('a via-less stamp, other engine', {'h': ('eng3', 'row')})):
+        if len(dispatch_stamp_problems(found, st)) != 1:
+            bad.append('dispatch-check: planted fault not reported: %s' % name)
+    return bad
+
+
+def dispatch_check(src):
+    """engines.find and every detector over every snapshot the records name (needs the reference folder): the engine and
+    `via` must be the stamp's, and no snapshot may be accepted by two detector rows outside DISPATCH_OVERLAPS.
+    -> (problems, note lines)"""
+    from skoolkit.snapshot import Snapshot
+    from nexclash import engines, detectors
+    found, stamped, snaps, notes, missing = {}, {}, {}, [], []
+    for r in R.all_records():
+        c = r.get('checked') or {}
+        got = accepted_via(r, src)
+        if got is None:
+            missing.append(r['name'])
+            continue
+        found[r['name']] = got
+        if 'accepted' in c:
+            via = c.get('via') or ('row' if c['accepted'] and not r.get('edition') else None)
+            stamped[r['name']] = (c['accepted'], via)
+        snaps.setdefault(os.path.join(src, r['inputs']['snapshot']['path']), []).append(r['name'])
+    accepting = {}
+    for z, names in snaps.items():
+        snap = Snapshot.get(z)
+        hit = [name for name, det, _ in engines.ENGINES if getattr(detectors, det)(snap)]
+        if len(hit) > 1:
+            accepting[names[0]] = hit
+    bad = dispatch_stamp_problems(found, stamped) + dispatch_overlap_problems(accepting)
+    noem = sorted(n for n in found if n in stamped and stamped[n][1] is None)
+    notes.append('dispatch-check: %d snapshot(s) of %d record(s) run through %d detector rows and the footprint fallback'
+                 % (len(snaps), len(found), len(engines.ENGINES)))
+    if noem:
+        notes.append('%d record(s) have no `via` stamped (engine checked; --adopt-dispatch stamps it, a record due for another '
+                     'reason gets it when it is next rebuilt): %s' % (len(noem), ', '.join(noem)))
+    if missing:
+        notes.append('%d record(s) not run (no auto rebuild, or the snapshot is not in the folder): %s'
+                     % (len(missing), ', '.join(missing)))
+    return bad, notes
+
+
+def dispatch_gate(flags, src, check=None):
+    """--affected / --full with the reference folder present: run the dispatch check first, print its result line (and
+    each problem). -> 1 when it reports a problem (the run ends, nothing is stamped), else 0; 0 without those flags or
+    without the folder (the run is then what it always was). check: the check to call (tests plant one)."""
+    if not flags & {'--affected', '--full'} or not os.path.isdir(src):
+        return 0
+    t0 = time.time()
+    bad, _ = (check or dispatch_check)(src)
+    for b in bad:
+        print('FAIL ' + b)
+    print('DISPATCH-CHECK %s (%.0f s)' % ('FAILED: %d problem(s)' % len(bad) if bad else 'PASSED', time.time() - t0))
+    return 1 if bad else 0
+
+
+def order_optional_check():
+    """A record without `order` (no game data): sorts after the numbered ones, by name; the learning rules cover it
+    (planted: a verified one without lessons FAILS learncheck and stage_close; an old numbered one is exempt);
+    mkrecord writes no order when the spec has none. -> failures"""
+    sys.path.insert(0, os.path.join(HERE, 'tools'))
+    import learncheck, mkrecord, stage_close
+    bad, cwd = [], os.getcwd()
+    recs = [{'name': 'zz'}, {'name': 'b', 'order': 5}, {'name': 'aa'}, {'name': 'a', 'order': 7.5},
+            {'name': 'e', 'edition': 'zz'}, {'name': 'e2', 'edition': 'b', 'order': 9}]
+    got = [r['name'] for r in R.grouped(recs)]
+    if got != ['b', 'e2', 'a', 'aa', 'zz', 'e']:
+        bad.append('views order: %s' % got)
+    if not learncheck.rules_apply({}) or learncheck.rules_apply({'order': learncheck.LEARN_RULES_FROM - 1}) \
+            or not learncheck.rules_apply({'order': learncheck.LEARN_RULES_FROM}):
+        bad.append('rules_apply: no order = rules apply, an old order = exempt')
+    notes = '# g\n\n## Lessons\n- [local: nothing yet here at all]\n'
+    with tempfile.TemporaryDirectory() as d:
+        os.makedirs(os.path.join(d, 'docs', 'records'))
+        os.makedirs(os.path.join(d, 'games'))
+        with open(os.path.join(d, 'games', 'g.md'), 'w') as f:
+            f.write(notes)
+        for name, extra, want in (('g', {}, True), ('old', {'order': 100}, False)):
+            with open(os.path.join(d, 'docs', 'records', name + '.json'), 'w') as f:
+                json.dump(dict({'name': name, 'doc': 'g.md', 'verified': {'deps': {}}}, **extra), f)
+        old = learncheck.ROOT, stage_close.ROOT
+        learncheck.ROOT = stage_close.ROOT = d
+        try:
+            shown = [n for n, _ in learncheck.new_game_records()]
+            lc = [b for b in learncheck.post_cutoff_problems(learncheck.cards())[0] if '"failed:" lesson' in b]
+            sc = [b for b in stage_close.notes_problems('g', notes) if '"failed:" lesson' in b]
+            sc_old = [b for b in stage_close.notes_problems('old', notes) if '"failed:" lesson' in b]
+        finally:
+            learncheck.ROOT, stage_close.ROOT = old
+            os.chdir(cwd)                 # the learncheck helpers chdir to their ROOT
+    if shown != ['g'] or not lc:
+        bad.append('learncheck: a verified record without order and lessons is not refused (%s)' % shown)
+    if not sc or sc_old:
+        bad.append('stage_close: no order must apply the rules, an old order not (%s / %s)' % (len(sc), len(sc_old)))
+    spec = {'name': 'g', 'game': 'G', 'doc': 'g.md', 'engine': 'g', 'data': [], 'minutes': 1, 'verify_note': 'n',
+            'outputs': {'plain': 'g.nex'}, 'status': {}, 'feasibility': {}}
+    snap = {'name': 'g.z80', 'md5': '0' * 32}
+    if 'order' in mkrecord.record(spec, snap, []) or mkrecord.record(dict(spec, order=441), snap, []).get('order') != 441:
+        bad.append('mkrecord: order is written when omitted, or lost when given')
+    return bad
+
+
+def dispatch_gate_check():
+    """dispatch_gate on planted results, and its place in main (before the plan, so before any stamp). -> failures"""
+    import inspect
+    bad = []
+    with tempfile.TemporaryDirectory() as d:
+        for flags, chk, want in (({'--affected', '--stamp'}, lambda s: (['planted: engine differs'], []), 1),
+                                 ({'--full', '--stamp'}, lambda s: (['planted'], []), 1),
+                                 ({'--affected'}, lambda s: ([], []), 0),
+                                 ({'--stamp'}, lambda s: (['planted'], []), 0)):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                got = dispatch_gate(flags, d, chk)
+            if got != want or (want and 'DISPATCH-CHECK FAILED' not in out.getvalue()):
+                bad.append('dispatch gate: %s with %s gave %r' % (sorted(flags), 'a problem' if chk(d)[0] else 'none', got))
+        if dispatch_gate({'--affected'}, os.path.join(d, 'absent'), lambda s: (['planted'], [])) != 0:
+            bad.append('dispatch gate: without the reference folder the run is not as before')
+    src = inspect.getsource(main)
+    if src.count('dispatch_gate(') != 1 or not 0 < src.index('dispatch_gate(') < src.rindex('R.plan(full='):
+        bad.append('dispatch gate: not called once, before the plan and any stamp')
+    return bad
 
 
 def yolk128_copy_problems(dizzy6_src, detectors_src):
@@ -1246,6 +1509,11 @@ def tools_check(src, ci=False):
     bad = R.selfcheck() + R.verified_selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
     sc = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stage_close.py'), '--selfcheck'])   # Stage log + token usage
     bad += [] if sc.returncode == 0 else ['stage_close selfcheck']
+    for mode in ('--selfcheck', ''):                                      # docs/stages briefs: budget, no local path, EXIT line, commands exist
+        sg = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stagecheck.py')] + ([mode] if mode else []))
+        bad += [] if sg.returncode == 0 else ['stagecheck ' + (mode or 'pages')]
+    rn = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'runner.py'), '--selfcheck'])    # stage runner: next / check / park / journal scrub
+    bad += [] if rn.returncode == 0 else ['runner selfcheck']
     gs = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'gen_sites.py'), '--selfcheck'] + (['--reference', src] if src else []), capture_output=True, text=True)
     bad += [] if gs.returncode == 0 else ['gen_sites selfcheck: ' + gs.stdout.strip()[:300]]      # derived sites tables
     bad += [b for r in R.all_records() for b in R.evidence_problems(r)]
@@ -1347,6 +1615,11 @@ def tools_check(src, ci=False):
     print('%-4s tools: empty evidence (no rows, states or cases) = not measured: no stamp, qualified PRF1; not applicable '
           'stays distinct and does not block%s' % ('OK' if not cb else 'FAIL', '' if not cb else ' (%s)' % cb[:3]))
     bad = list(bad) + cb
+    vg = visible_gate_check()
+    print('%-4s tools: visible colour cells - a new game (order >= 440) gets no verified stamp without a passing report '
+          '(missing, zero cells, figure cells, original 0 without reason); older records unaffected%s' % (
+              'OK' if not vg else 'FAIL', '' if not vg else ' (%s)' % vg[:3]))
+    bad = list(bad) + vg
     from nexclash import rzx as _rzx
     rb = _rzx.selfcheck()
     print('%-4s tools: survey keeps the recorder\'s episode snapshots and strips only emulator autosaves%s' % (
@@ -1506,6 +1779,20 @@ def tools_check(src, ci=False):
           '"nexclash.py record"), --classic the first recorder, `auto` unchanged%s' % (
               'OK' if not dbad else 'FAIL', '' if not dbad else ' (%s)' % str(dbad)[:300]))
     cbad += len(dbad)
+    kbad = dispatch_check_logic()
+    print('%-4s tools: --dispatch-check judgements on made-up rows (an allowed overlap passes; an unlisted one, a reversed '
+          'pair, a stale allow-list entry, a changed engine or via fail)%s' % (
+              'OK' if not kbad else 'FAIL', '' if not kbad else ' (%s)' % str(kbad)[:300]))
+    cbad += len(kbad)
+    obad = order_optional_check()
+    print('%-4s tools: record `order` optional - a record without one sorts after the numbered ones, the learning rules cover it '
+          '(planted: no lessons fails learncheck and stage_close), mkrecord omits it%s' % (
+              'OK' if not obad else 'FAIL', '' if not obad else ' (%s)' % str(obad)[:300]))
+    cbad += len(obad)
+    gbad = dispatch_gate_check()
+    print('%-4s tools: --affected / --full run the dispatch check first (a planted problem ends the run before any stamp; '
+          'no reference folder: as before)%s' % ('OK' if not gbad else 'FAIL', '' if not gbad else ' (%s)' % str(gbad)[:300]))
+    cbad += len(gbad)
     from nexclash import jnext                 # play checks: soak / pace / flicker / looksheet (docs/CHECKS.md)
     for name, jbad in jnext.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not jbad else 'FAIL', name, '' if not jbad else ' (%s)' % str(jbad)[:200]))
@@ -1887,6 +2174,36 @@ def automap_off_check(src, work, ok):
     except ValueError:
         refused = True
     ok('automap off: a window that is not zero is refused', refused)
+    automap_failed_verify_check(old, work, ok)
+
+
+def automap_failed_verify_check(old, work, ok):
+    """buildcore.cmd_auto finishes the outputs (automap off) also when auto returns False (a failed verification):
+    a stand-in auto writes an unfinished build and fails; the build must come out finished and the status stay False.
+    Negative control: the same run with finish_outputs disabled leaves the build unfinished, and the check sees it."""
+    from unittest.mock import patch
+    from nexclash import buildcore as bc, z80tonex as zt
+    out = os.path.join(work, 'automap_failed_verify')
+    os.makedirs(out, exist_ok=True)
+    nex = os.path.join(out, 'game.nex')
+
+    def failing_auto(a):
+        open(nex, 'wb').write(old)
+        return False
+
+    def run(finish):
+        a = type('A', (), {'z80': os.path.join(work, 'game.z80'), 'out': out})()
+        with patch.object(bc, '_cmd_auto', failing_auto), patch.object(bc, 'finish_outputs', finish), \
+                patch('sys.stdout', io.StringIO()):
+            r = bc.cmd_auto(a)
+        got = open(nex, 'rb').read()
+        return r, got == zt.automap_off(old) and got != old
+
+    real = bc.finish_outputs
+    r, done = run(lambda paths, since=None, z80=None: real(paths, since))   # no .z80: NEXLOAD's check needs one
+    r0, done0 = run(lambda *x, **k: None)
+    ok('automap off: applied when verification fails (status stays failed); negative: without it the build is '
+       'unfinished and seen', r is False and done and r0 is False and not done0, (r, done, r0, done0))
 
 
 def rom3_v210_check(src, work, ok):
@@ -2446,7 +2763,7 @@ def record_is_new(name):
 
 def contributor_gate(flags, game):
     """None when the run is allowed, else the reason it is not (no push access)."""
-    if flags & {'--plan', '--canary', '--smoke', '--tools'} and not flags & {'--affected', '--full'}:
+    if flags & {'--plan', '--canary', '--smoke', '--tools', '--dispatch-check'} and not flags & {'--affected', '--full'}:
         return None
     if game and record_is_new(game) and not flags & {'--affected', '--full'}:
         return None
@@ -2472,7 +2789,8 @@ def main():
     src = reference_dir(pos)
     flags = set(x for x in sys.argv[1:] if x.startswith('--'))
     known = {'--plan', '--full', '--smoke', '--canary', '--tools', '--game', '--affected', '--verify',
-             '--stamp', '--jobs', '--human', '--quick', '--work', '--rules', '--tools-ci', '--adopt-dispatch'}
+             '--stamp', '--jobs', '--human', '--quick', '--work', '--rules', '--tools-ci', '--adopt-dispatch',
+             '--dispatch-check'}
     if '-h' in sys.argv[1:] or flags - known:   # an unknown flag used to start a release run
         print(__doc__)
         bad = sorted(flags - known - {'--help'})
@@ -2509,6 +2827,10 @@ def main():
     if gate:
         print(gate)
         return 3
+    if '--dispatch-check' in flags and not os.path.isdir(src):
+        print('selftest: --dispatch-check needs the reference folder (the snapshots the records name): set NEXCLASH_REFERENCE '
+              'or pass FOLDER. It is a maintainer check; without game data `--tools-ci` tests its logic on made-up rows.')
+        return 1
     if not os.path.isdir(src):
         sys.exit(__doc__)
     if '--smoke' in flags:
@@ -2519,9 +2841,17 @@ def main():
         bad = tools_check(src)
         print('TOOLS %s' % ('PASSED' if not bad else 'FAILED'))
         return 1 if bad else 0
+    if '--dispatch-check' in flags:
+        t0 = time.time()
+        bad, notes = dispatch_check(src)
+        print('\n'.join(notes + ['FAIL ' + b for b in bad]))
+        print('DISPATCH-CHECK %s (%.0f s)' % ('FAILED: %d problem(s)' % len(bad) if bad else 'PASSED', time.time() - t0))
+        return 1 if bad else 0
     if '--adopt-dispatch' in flags:
         print('adopted: %d current checked stamp(s) now carry their dispatch digest' % adopt_dispatch(src))
         return 0
+    if dispatch_gate(flags, src):          # --affected / --full: the dispatch check first; a problem ends the run, nothing stamped
+        return 1
     items, now_all = R.plan(full='--full' in flags)
     game = _arg('--game')
     if game:
@@ -2573,6 +2903,8 @@ def main():
         for rec, act in passed:
             r = R.load(rec['name'])
             now, extra = stamp_dispatch(r, now_all[rec['name']], src)
+            if act == 'reverify' and rec.get('_visible'):
+                extra = dict(extra or {}, visible_colour=rec['_visible'])
             R.stamp(r, 'verified' if act == 'reverify' else 'checked', now, today, extra)
             R.save(r)
         print('stamped: %s' % ', '.join('%s (%s)' % (r['name'], 'verified' if a == 'reverify' else 'checked')

@@ -32,6 +32,12 @@
    "text": "A negative control that changes \"the first LD A,n after the entry\" changed the mark's constant, not R's; the hook's lines were reordered so the control changes what it names.",
    "quote": "A negative control that changes \"the first LD A,n after the entry\" changed the mark's",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/eugene_lord_of_the_bathroom.md",
+   "text": "Two negatives passed unseen on 2000 frames because the first cavern change is near frame 4000.",
+   "quote": "Choose each negative's replay length from when its hook first runs",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

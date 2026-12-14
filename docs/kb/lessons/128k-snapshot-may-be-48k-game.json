@@ -20,6 +20,12 @@
    "text": "Decided by measurement over the whole recording: 436 pairs of 7FFD writes (ROM 0/1 only, bank 0 at C000), AY writes 198,758 data writes, 128K ROM 1 code run: 128K by ROM paging and AY, never RAM banks.",
    "quote": "7FFD writes after the start: 436 pairs",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/eugene_lord_of_the_bathroom.md",
+   "text": "128K snapshot of a 48K game with a non-zero printer buffer: tail requested at 0x5B00, snapshot buffer restored, bank 0 full but unused by the stub.",
+   "quote": "the buffer is not zero in this snapshot, so the automatic choice does not apply",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

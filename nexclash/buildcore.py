@@ -99,12 +99,13 @@ def finish_outputs(paths, since=None, z80=None):
 
 
 def cmd_auto(a):
-    """auto, then every output starts with DivMMC automap off (finish_outputs)."""
+    """auto, then every output starts with DivMMC automap off (finish_outputs). Also when auto returns False (its
+    verification or a check failed, the builds written): the outputs are the builds' bytes, so a failed verification
+    is reported once, never also as every output's MD5 (Nodes of Yesod, 2026-12-13). The status stays False."""
     started = time.time() - 2                    # mtime resolution: a build written in this run is at or after this
     r = _cmd_auto(a)
-    if r is not False:
-        name = os.path.splitext(os.path.basename(a.z80))[0]
-        finish_outputs([a.out or os.path.join(os.path.dirname(os.path.abspath(a.z80)), name + '_nexclash')], started, a.z80)
+    name = os.path.splitext(os.path.basename(a.z80))[0]
+    finish_outputs([a.out or os.path.join(os.path.dirname(os.path.abspath(a.z80)), name + '_nexclash')], started, a.z80)
     return r
 
 

@@ -15,6 +15,23 @@
    "units": null,
    "units_total": null,
    "until": null
+  },
+  {
+   "calls": 150,
+   "causes": [
+    "design-change",
+    "verifier-mistake"
+   ],
+   "date": "2026-12-13",
+   "hours": 6.0,
+   "retries": 2,
+   "rounds": null,
+   "stage": "round 2",
+   "survey_skipped": "kb entry updated with kb add on the original survey folder (outcome converted)",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
   }
  ]
 }

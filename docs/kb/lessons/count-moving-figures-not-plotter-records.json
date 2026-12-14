@@ -17,6 +17,12 @@
    "shown_on": "analysis"
   },
   {
+   "game": "games/dingo.md",
+   "text": "Dingo: 130,278 monster plot calls are four records; six figures (four monsters, Dingo, Ted) at most in one update",
+   "quote": "gave six figures at most",
+   "shown_on": "analysis"
+  },
+  {
    "game": "games/b_c_bill.md",
    "text": "Toggling XOR queue entries (same position, frame, descriptor) leaked: alive count 9 at frame 2,000, 55 at 44,000, because scene redraws overwrite figures with no erase entry.",
    "quote": "its count climbs from 9 to 55 over the recording",

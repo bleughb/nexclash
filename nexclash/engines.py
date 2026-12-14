@@ -196,6 +196,15 @@ ENGINES = [
     ('antiquity_jones', 'is_antiquity_jones', None),                                                  # Antiquity Jones (128K): the figures as sprites over the XOR plotter
     ('majikazo', 'is_majikazo', None),                                    # Majikazo (48K): every draw-phase figure a sprite
     ('kinetik', 'is_kinetik', None),                                           # Kinetik (48K game on a 128K snapshot): every figure as sprites over the game's own screen
+    ('eugene_lord_of_the_bathroom', 'is_eugene_lord_of_the_bathroom', None),                        # Eugene - Lord of the Bathroom (128K snapshot of a 48K Manic Miner hack): every figure as sprites
+    ('karnov', 'is_karnov', None),                                        # Karnov (48K): every plot-loop figure as sprites over the game's own buffer
+    ('thunderbirds', 'is_thunderbirds', None),                            # Thunderbirds (128K): figure plots caught as per-slot ink, hardware sprites over the ULA
+    ('sir_lancelot', 'is_sir_lancelot', None),                            # Sir Lancelot (48K): moving figures as sprites over the XOR plots
+    ('three_weeks_in_paradise', 'is_three_weeks_in_paradise', None),      # Three Weeks in Paradise (48K): figures as sprites over the back buffer's blit
+    ('la_espada_sagrada', 'is_la_espada_sagrada', None),                  # La Espada Sagrada (48K): every figure of the entity loop a sprite, tile pairs cached
+    ('automania', 'is_automania', None),                                  # Automania (48K game on a 128K snapshot): every XOR figure a sprite over the ULA
+    ('dingo', 'is_dingo', None),                                           # Dingo (48K): the monsters, Dingo and Ted as sprites over the game's own XOR plots
+    ('snare', 'is_snare', None),                                                          # Snare (128K): the moving figures as hardware sprites (record-driven plotter hook)
 ]
 
 

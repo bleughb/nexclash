@@ -397,12 +397,20 @@ def contribution_pair(report):
 
 
 def cmd_contribute(a):
+    from nexclash import knowledge_page as KP
+    knowledge_only = getattr(a, 'knowledge_only', False)
     files = changed_files(getattr(a, 'base', None))
     excluded = sorted(set(getattr(a, 'exclude', None) or []))
     if set(excluded) - set(files):
         sys.exit('--exclude does not name changed files: ' + ', '.join(sorted(set(excluded) - set(files))))
     files = [f for f in files if f not in excluded]
+    if knowledge_only:      # text only: game notes, research entry, cost file, lesson files; the rest stays out, game data is still refused
+        print('Knowledge-only: left out %d changed file(s) outside the knowledge folders.' % sum(not KP.in_knowledge_dirs(f) for f in files))
+        files = [f for f in files if KP.in_knowledge_dirs(f)]
     keep, refused = screen(files)
+    if knowledge_only:
+        refused += [(f, 'not a text knowledge file (games/*.md, docs/kb/{games,cost,lessons}/*.json)') for f in keep if not KP.is_knowledge_path(f)]
+        keep = [f for f in keep if KP.is_knowledge_path(f)]
     # Player inputs outside toolkit paths are expected; unsupported source changes require a decision.
     data = [f for f, _ in refused if f.lower().endswith(GAME_DATA) and not f.startswith('assets/')
             and not any(fnmatch.fnmatch(f, g) for g in ALLOWED)]
@@ -421,6 +429,13 @@ def cmd_contribute(a):
     if not keep:
         print('Nothing to contribute: no toolkit file was added or changed.')
         return 1
+    def read(rel):
+        p = os.path.join(ROOT, rel)
+        return open(p, encoding='utf-8', errors='replace').read() if os.path.isfile(p) else None
+    problem = KP.missing(a.name, keep, read, (a.note or '') if knowledge_only else None)
+    if problem:
+        print('No archive written. Knowledge missing: ' + problem)
+        return 1
     source, originals = contribution_base(keep, getattr(a, 'base', None))
     zname = os.path.abspath(a.output or 'nexclash_contribution_%s.zip' % a.name)
     meta = {'schema': 2, 'source': source, 'base_files': originals, 'excluded': excluded, 'game': a.name, 'date': time.strftime('%Y-%m-%d'), 'note': a.note or '',
@@ -434,6 +449,8 @@ def cmd_contribute(a):
     artifacts = {}
     reports = {}
     try:
+        from nexclash import reference_pack as RP
+        journal, jstats = RP.journal_member(getattr(a, 'journal', None), a.name)
         for r in a.report or []:
             path = Path(r)
             if path.stat().st_size > MAX_FILE or path.name.lower().endswith(GAME_DATA):
@@ -450,7 +467,13 @@ def cmd_contribute(a):
     except (OSError, ValueError) as exc:
         print('Cannot package contribution: ' + str(exc))
         return 1
+    page = KP.build(a.name, keep, read, learned, a.note or '', sorted(artifacts), knowledge_only, jstats)
+    meta['knowledge_only'] = bool(knowledge_only)
+    meta['knowledge_md5'] = hashlib.md5(page.encode('utf-8')).hexdigest()
     with zipfile.ZipFile(zname, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr(KP.PAGE, page)
+        if journal:
+            z.writestr(KP.JOURNAL, journal)
         for f in keep:
             z.write(os.path.join(ROOT, f), 'files/' + f)
         for filename, data in reports.items():
@@ -466,6 +489,7 @@ def cmd_contribute(a):
                                                if meta['patches'] else ''))
     for f in keep:
         print('  ' + f)
+    print('Knowledge page: %s at the top of the zip (read it before you upload)' % KP.PAGE)
     print('Lessons added or changed: %d%s' % (len(learned), '' if learned else
                                               ' (none: say what this game taught in games/<game>.md "## Lessons")'))
     for f, x in learned[:8]:
@@ -475,4 +499,4 @@ def cmd_contribute(a):
     print('Upload it: %s' % (c.get('upload_url') or 'see CONTRIBUTING.md'))
     if c.get('pull_requests'):
         print('(GitHub users can open a pull request instead: %s)' % c['pull_requests'])
-    return 0
+    return RP.write_pack(a.name, zname, ROOT) if getattr(a, 'reference', False) and not knowledge_only else 0

@@ -20,6 +20,11 @@
    "text": "Elite's mono HUD (cell census, Docking and Havoc whole): only three cells clash, where scanner sticks reach the condition light's cells and the S cell; bars switch whole cell rows.",
    "quote": "HUD cell census (Docking, Havoc whole): only three",
    "shown_on": "analysis"
+  },
+  {
+   "game": "notes",
+   "text": "11 of 19 gated games in the 2026-12-13 batch had no real clash; figures that never write attributes have none to remove. Gate on real attribute values, not survey preview tints.",
+   "shown_on": "analysis"
   }
  ],
  "level": "inferred",

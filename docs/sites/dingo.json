@@ -1,0 +1,177 @@
+{
+ "game": "dingo",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xC13B",
+   "bytes": "dd4e02dd4603cd99a5e5cd52a5dd7e02",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "monster plotter (IX = record): XORs the old image (IX+10,+11) and the new one (IX+2,+3), 16 rows x 3 bytes shifted by x and 7. Patched: JP to the hook, which records the sprite (record index, pixel x y, image variant from IX+5 +6 +7) in the shadow table, replays LD C,(IX+2) and jumps to the second instruction"
+  },
+  {
+   "name": "local.plotter.player",
+   "addr": "0xC065",
+   "bytes": "ed4b51efcd99a5e52271ef3a4fef8787",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "Dingo plotter in play (one caller 0x91F4): position 0xEF51 0xEF52, image bytes 0xEF4F 0xEF50. Patched like plotter.entry (the 4-byte first instruction is replaced by a JP and a NOP the hook never runs)"
+  },
+  {
+   "name": "local.plotter.ted",
+   "addr": "0xC318",
+   "bytes": "ed4b787fcd99a5e5cdeac379e6078716",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "Ted plotter: presence 0x7F77, position 0x7F78 0x7F79, image 0x7F7A. Patched like plotter.entry"
+  },
+  {
+   "name": "local.plotter.walkin",
+   "addr": "0x9D6C",
+   "bytes": "3a50ef3254ef6f2600292929545d3a4f",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "Dingo's walk-in between levels, draw of the new position (the erase 0x9DEA is left alone): hook shows sprite 4 at once"
+  },
+  {
+   "name": "local.commit.point",
+   "addr": "0x9402",
+   "bytes": "3accf0feff20c7cdf58cc9",
+   "mask": "ffffffffffffffffffffff",
+   "note": "end of one game update, just before the loop's JR back to the HALT at 0x93D0: LD A,(0xF0CC) replaced by CALL hook; the hook commits the shadow table to the sprites once per update, then replays the LD"
+  },
+  {
+   "name": "local.loop.exit",
+   "addr": "0x9409",
+   "bytes": "cdf58cc9",
+   "mask": "ffffffff",
+   "note": "the game loop's exit (CALL 0x8CF5 after the last update): CALL replaced by a CALL to the hook that hides every sprite, then jumps to the original target"
+  },
+  {
+   "name": "local.attr.paint.monster",
+   "addr": "0xA564",
+   "bytes": "772377111f0019772377dd7e11fe03c0dd7e03d618e60ffe00c83e43111f0019772377c93e437723772377111e00197723772377",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "monster colour paint (value 0x43, routine 0xA552): its 12 store instructions LD (HL),A (0x77) become CP (HL) (0xBE), same 7 T; nothing reads the painted cells"
+  },
+  {
+   "name": "local.attr.paint.player",
+   "addr": "0xC106",
+   "bytes": "772377111f00197723773a50effe00c03a52efd618e60ffe00c83e47111f0019772377c93e477723772377111e00197723772377",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "Dingo colour paint (value 0x47, routine 0xC0FD): 12 stores 0x77 become 0xBE"
+  },
+  {
+   "name": "local.attr.paint.ted",
+   "addr": "0xC404",
+   "bytes": "772377111f00197723773a717ffe03c03a797fd618e60ffe00c83e47111f0019772377c93e477723772377111e00197723772377",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "Ted colour paint (value 0x47, routine 0xC3EA): 12 stores 0x77 become 0xBE"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0x5E88",
+   "note": "monster records, 21 bytes each; the sprite slot of a record is its index"
+  },
+  {
+   "name": "figure.size",
+   "kind": "value",
+   "value": "21",
+   "note": "bytes of one monster record"
+  },
+  {
+   "name": "figure.count",
+   "kind": "value",
+   "value": "4",
+   "note": "monster records (count byte 0xEF63 is 4 at every sampled frame)"
+  },
+  {
+   "name": "local.gfx.monster",
+   "kind": "value",
+   "value": "0x6000",
+   "note": "the game's shifted monster images: 8 variants of 384 bytes (8 shifts x 48), built by the game after the snapshot point, so the patterns are made from live RAM at first use"
+  },
+  {
+   "name": "local.gfx.ted",
+   "kind": "value",
+   "value": "0x6C00",
+   "note": "Ted's shifted images: 8 variants of 384 bytes"
+  },
+  {
+   "name": "local.gfx.dingo",
+   "kind": "value",
+   "value": "0xE34E",
+   "note": "Dingo's shifted images: 16 variants of 192 bytes (shifts 0,2,4,6; an odd shift draws the even image), static in the snapshot"
+  },
+  {
+   "name": "local.var.dingo",
+   "kind": "value",
+   "value": "0xEF4F",
+   "note": "Dingo variables: image bytes 0xEF4F 0xEF50, position 0xEF51 0xEF52"
+  },
+  {
+   "name": "local.var.ted",
+   "kind": "value",
+   "value": "0x7F77",
+   "note": "Ted variables: presence 0x7F77, position 0x7F78 0x7F79, image 0x7F7A"
+  },
+  {
+   "name": "scratch.area",
+   "kind": "value",
+   "value": "0xA900",
+   "note": "hook RAM and code from 0xA900 to 0xAD1D, bytes the whole recording never touches (the snapshot holds unused data there)"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x5B00",
+   "note": "printer buffer 0x5B00-0x5BFF, never touched in the 46,627 frames, above the lowest SP"
+  },
+  {
+   "name": "local.leave.target",
+   "kind": "value",
+   "value": "0x8CF5",
+   "note": "the routine the game loop's exit calls (operand of the CALL at local.loop.exit); the exit hook ends with a jump to it"
+  },
+  {
+   "name": "local.var.loop_flag",
+   "kind": "value",
+   "value": "0xF0CC",
+   "note": "the byte the update loop tests after each update (255 = leave the loop); the commit hook replays its load"
+  },
+  {
+   "name": "local.loop.head",
+   "addr": "0x93D0",
+   "bytes": "76cddc91cdd0a2cd",
+   "mask": "ffffffffffffffff",
+   "note": "main loop head: the HALT every update waits at; the sprites are compared with the figures here (verifier)"
+  },
+  {
+   "name": "local.walk.halt",
+   "addr": "0x9853",
+   "bytes": "762a51ef444d7df5",
+   "mask": "ffffffffffffffff",
+   "note": "the HALT of the walk-in loop between levels (verifier compare point)"
+  },
+  {
+   "name": "local.paint.monster",
+   "addr": "0xA552",
+   "bytes": "dd7e03fe18d8cd94",
+   "mask": "ffffffffffffffff",
+   "note": "monster colour paint routine entry (called from the plotter); its stores are the 12 patched ones"
+  },
+  {
+   "name": "local.paint.player",
+   "addr": "0xC0FA",
+   "bytes": "cd948f3a51efe607",
+   "mask": "ffffffffffffffff",
+   "note": "Dingo colour paint routine entry"
+  },
+  {
+   "name": "local.paint.ted",
+   "addr": "0xC3EA",
+   "bytes": "78fe18d8fea8d079",
+   "mask": "ffffffffffffffff",
+   "note": "Ted colour paint routine entry"
+  }
+ ]
+}
