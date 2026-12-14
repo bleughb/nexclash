@@ -17,4 +17,4 @@ Do not walk docs/PLAYBOOK.md by hand: the stage runner starts a game and prints 
 `python tools/runner.py -d FOLDER init SLUG --snapshot GAME.z80 --rzx R.rzx` (add `--path maintainer` only for a maintainer)
 `python tools/runner.py -d FOLDER next` prints the current stage's page, its exit test and stop rule;
 `python tools/runner.py -d FOLDER check` runs that exit test (exit 0 pass, 1 fail, 2 needs the user, 3 parked, 124 still running: run again).
-Details: docs/stages/README.md. A finished hand-back always includes the .nxc (CONTRIBUTING.md).
+Details: docs/stages/README.md. A finished hand-back always includes the .nxc (the last stage makes it with `patch`, then `contribute --report`; CONTRIBUTING.md).

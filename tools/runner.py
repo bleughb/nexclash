@@ -229,6 +229,30 @@ def _zip_ok(ctx):
     return None
 
 
+def _nxc_report(ctx):
+    """Where `patch` writes the report of the contributor's build (named after the snapshot)."""
+    stem = os.path.splitext(os.path.basename(ctx['run'].get('snapshot') or 'GAME.z80'))[0]
+    return os.path.join(ctx['rundir'], 'nxc', stem + '_report.txt')
+
+
+def _nxc_made(ctx):
+    """A finished hand-back always holds the .nxc: the report must name one that exists (what contribute packs)."""
+    rp = _nxc_report(ctx)
+    if not os.path.isfile(rp):
+        return 'patch wrote no report (%s)' % os.path.basename(rp)
+    sys.path.insert(0, ROOT)
+    from pathlib import Path
+    from nexclash import userflow
+    try:
+        if userflow.read_report_artifacts(rp, Path(rp).read_bytes()):
+            return None
+    except (OSError, ValueError) as e:
+        return 'the report names a .nxc that cannot be used: %s' % e
+    nxc = [l.strip() for l in open(rp, encoding='utf-8', errors='replace') if l.startswith('NXC')]
+    return 'no .nxc was made (%s): contribute needs it; a C compiler or the zx0 tool is missing (`python tools/depcheck.py --for build`)' % (
+        nxc[0] if nxc else 'no NXC line in the report')
+
+
 def b1(ctx):
     _need_inputs(ctx)
     return [Step('files named in the page exist; sites table final and "register": true (or the engines.py row and is_<slug>)', fn=_b1_files),
@@ -253,9 +277,14 @@ def b3(ctx):
         return [Step('%s selftest.py --game <slug> --verify --stamp   (prints `stamped: <slug> (verified)` and SELFTEST PASSED)' % PY,
                      argv=['selftest.py', '--game', s, '--verify', '--stamp'],
                      need=['stamped: %s (verified)' % s, 'SELFTEST PASSED'])]
+    _need_inputs(ctx)
     return [Step('(removes an older zip, so the zip below is this run\'s)', fn=_drop_zip),
-            Step('%s nexclash.py contribute <slug> -o <FOLDER>/nexclash_contribution_<slug>.zip' % PY,
-                 argv=['nexclash.py', 'contribute', s, '-o', _zip_path(ctx)]),
+            Step('%s nexclash.py patch <SNAPSHOT> --rzx <RECORDING> -o <FOLDER>/nxc   (the .nxc and its report)' % PY,
+                 argv=['nexclash.py', 'patch', ctx['run'].get('snapshot') or 'GAME.z80', '--rzx', ctx['run'].get('rzx') or 'R.rzx',
+                       '-o', os.path.join(ctx['rundir'], 'nxc')]),
+            Step('the report names a .nxc that exists (else a C compiler or zx0 is missing)', fn=_nxc_made),
+            Step('%s nexclash.py contribute <slug> --report <FOLDER>/nxc/<snapshot>_report.txt -o <FOLDER>/nexclash_contribution_<slug>.zip' % PY,
+                 argv=['nexclash.py', 'contribute', s, '--report', _nxc_report(ctx), '-o', _zip_path(ctx)]),
             Step('the zip exists and is a valid archive', fn=_zip_ok)]
 
 
@@ -713,6 +742,26 @@ def selfcheck():
         want('zed' in sbuf.getvalue() and 'stage DONE' in sbuf.getvalue(), 'status line missing')
     except Exception as e:
         bad.append('runner crashed: %r' % e)
+    # B3 contributor hand-back: a finished game's contribute step needs the .nxc the report names
+    with tempfile.TemporaryDirectory() as t4:
+        os.makedirs(os.path.join(t4, 'nxc'))
+        cx = {'slug': 'zed', 'rundir': t4, 'run': {'snapshot': os.path.join(t4, 'g.z80'), 'rzx': os.path.join(t4, 'g.rzx')}}
+        rpt = os.path.join(t4, 'nxc', 'g_report.txt')
+        want('no report' in (_nxc_made(cx) or ''), 'missing patch report accepted')
+        with open(rpt, 'w') as f:
+            f.write('NXC       : not made (no zx0)\n')
+        why = _nxc_made(cx) or ''
+        want('C compiler' in why and 'zx0' in why and 'not made' in why, 'a report without .nxc did not fail with the cause: ' + why)
+        with open(rpt, 'w') as f:
+            f.write('NXC       : g.nxc  4 bytes\n')
+        want('cannot be used' in (_nxc_made(cx) or ''), 'a named but missing .nxc accepted')
+        with open(os.path.join(t4, 'nxc', 'g.nxc'), 'wb') as f:
+            f.write(b'NXC!')
+        want(_nxc_made(cx) is None, 'a report with its .nxc refused')
+        steps = b3(dict(cx, preview=True, run=dict(cx['run'], path='contributor')))
+        argvs = [s_.argv for s_ in steps if s_.argv]
+        want(any(a_[1] == 'patch' for a_ in argvs) and any(a_[1] == 'contribute' and '--report' in a_ and a_[a_.index('--report') + 1] == rpt
+                                                          for a_ in argvs), 'B3 contributor path lacks patch or contribute --report')
     # next on the real pages, both paths: EXIT line present, no local path
     for path in ('contributor', 'maintainer'):
         t3 = tempfile.mkdtemp(prefix='runner_selfcheck_')
