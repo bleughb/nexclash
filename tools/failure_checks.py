@@ -209,7 +209,7 @@ runpy.run_path(entry, run_name='__main__')
                     kwargs.update(files={'nexclash/../escaped.py': b'escape'}, originals={'nexclash/../escaped.py': None})
                 archive(path, **kwargs)
                 before = (root/'nexclash/shared.py').read_bytes(); branch = git('branch', '--show-current')
-                with patch.object(module, 'ROOT', str(root)), patch.object(sys, 'argv', ['merge', str(path)]):
+                with patch.object(module, 'ROOT', str(root)), patch.object(sys, 'argv', ['merge', str(path), '--allow-shared', 'nexclash/shared.py']):
                     with self.assertRaises(ValueError): module.main()
                 self.assertEqual((root/'nexclash/shared.py').read_bytes(), before)
                 self.assertEqual(git('branch', '--show-current'), branch)
@@ -229,7 +229,7 @@ runpy.run_path(entry, run_name='__main__')
                     calls.append(destination)
                     if fail and len(calls) == 2: raise OSError('injected write failure')
                     return original(source, destination)
-                with patch.object(module, 'ROOT', str(root)), patch.object(sys, 'argv', ['merge', str(path)]), \
+                with patch.object(module, 'ROOT', str(root)), patch.object(sys, 'argv', ['merge', str(path), '--allow-shared', 'nexclash/shared.py', '--allow-shared', 'docs/new.md']), \
                      patch.object(module.os, 'replace', side_effect=replace), redirect_stdout(io.StringIO()):
                     if fail:
                         with self.assertRaises(OSError): module.main()
@@ -250,7 +250,7 @@ runpy.run_path(entry, run_name='__main__')
         with repository() as (root, git):
             path = root.parent/'legacy.zip'
             archive(path, files={'nexclash/new.py': b'new module'}, legacy=True)
-            with patch.object(module, 'ROOT', str(root)), patch.object(sys, 'argv', ['merge', str(path)]), redirect_stdout(io.StringIO()):
+            with patch.object(module, 'ROOT', str(root)), patch.object(sys, 'argv', ['merge', str(path), '--allow-shared', 'nexclash/new.py']), redirect_stdout(io.StringIO()):
                 module.main()
             self.assertEqual((root/'nexclash/new.py').read_bytes(), b'new module')
             self.assertEqual((root/'nexclash/shared.py').read_bytes(), b'original')
@@ -270,7 +270,7 @@ runpy.run_path(entry, run_name='__main__')
                 meta = json.loads(z.read('CONTRIBUTION.json'))
                 self.assertEqual(meta['base_files'], {'nexclash/shared.py': md5(b'original'), 'games/example.md': None})
                 self.assertEqual(meta['source']['kind'], 'git')
-            with patch.object(module, 'ROOT', str(worktree)), patch.object(sys, 'argv', ['merge', str(path)]), redirect_stdout(io.StringIO()):
+            with patch.object(module, 'ROOT', str(worktree)), patch.object(sys, 'argv', ['merge', str(path), '--allow-shared', 'nexclash/shared.py']), redirect_stdout(io.StringIO()):
                 module.main()
             self.assertEqual((worktree/'nexclash/shared.py').read_bytes(), b'contributor')
 

@@ -1,0 +1,26 @@
+{
+ "id": "lesson.merge-tool-must-not-run-what-it-writes",
+ "kind": "pitfall",
+ "claim": "FAILED (toolkit): an intake tool must check an untrusted bundle with its own reviewed code before writing, and never import or run a file it just wrote; a folder allow-list (tools/, .github/, .claude/) lets a zip carry code and CI.",
+ "limit": "One tool and one crafted zip; the importer of the second zip got the same order fix but was not attacked.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "The maintainer merge imported tools/runner.py from the zip after writing it, so contributed code ran inside the tool, and it wrote a workflow, an agent settings file and git-ignored compiled and exe files.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "merge",
+  "untrusted",
+  "zip",
+  "allow-list",
+  "import",
+  "intake",
+  "git-ignored"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

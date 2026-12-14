@@ -1,4 +1,5 @@
 """Reference pack, importer, run journal and own-files checks. Made-up bytes and names only; no game data."""
+import contextlib
 from contextlib import redirect_stdout
 import hashlib
 import io
@@ -21,8 +22,8 @@ import merge_contribution as MC  # noqa: E402
 import runner  # noqa: E402
 
 NOTES = ('# Example\n\n## Lessons\n- [none: fixture] failed: -\n- [none: fixture] worked: -\n')
-BYTES = {'example/example.z80': b'made-up snapshot bytes', 'example/play.rzx': b'made-up recording bytes',
-         'example/tapes/side.tap': b'made-up tape bytes', 'example/art/sheet.png': b'made-up asset bytes'}
+BYTES = {'example/example.z80': b'made-up snapshot bytes', 'example/play.rzx': b'RZX!made-up recording bytes',
+         'example/tapes/side.tap': b'made-up tape bytes', 'example/art/sheet.png': b'\x89PNG\r\n\x1a\nmade-up asset bytes'}
 
 
 def record(extra_missing=False):
@@ -58,11 +59,18 @@ def contribute(root, ref, **kw):
     return rc, out.getvalue()
 
 
+def toolkit_zip(path, game='example'):
+    """A stand-in for the first zip; the same bytes every time, so its MD5 is a constant."""
+    with zipfile.ZipFile(path, 'w') as z:
+        z.writestr(zipfile.ZipInfo('CONTRIBUTION.json', (2026, 1, 1, 0, 0, 0)), json.dumps({'game': game}))
+    return str(path)
+
+
 def pack(path, files=None, manifest=None, extra=None, rec=None):
     """A reference pack, honest by default; every planted fault is one argument."""
     rec = rec or record()
     files = BYTES if files is None else files
-    m = {'schema': 1, 'game': 'example', 'reference': 'example', 'toolkit_zip': 'c.zip', 'toolkit_zip_md5': '0' * 32,
+    m = {'schema': 1, 'game': 'example', 'reference': 'example', 'toolkit_zip': 'c.zip', 'toolkit_zip_md5': md5(Path(toolkit_zip(Path(path).parent/'first.zip')).read_bytes()),
          'files': [{'role': 'x', 'name': p.rsplit('/', 1)[-1], 'path': p, 'size': len(d), 'md5': md5(rec_bytes(p, d))} for p, d in files.items()]}
     m.update(manifest or {})
     with warnings.catch_warnings(), zipfile.ZipFile(path, 'w') as z:
@@ -142,13 +150,19 @@ class ReferenceChecks(unittest.TestCase):
                 _, out = IR.plan(z, str(root), str(into))
             self.assertEqual(len(out), 4)
             self.assertFalse(any(into.rglob('*.*')))
+            tk = str(root.parent/'first.zip')
             with patch.object(IR, 'ROOT', str(root)):
-                self.assertEqual(IR.main([str(good), '--into', str(into)]), 0)
+                with self.assertRaises(SystemExit), redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    IR.main([str(good), '--into', str(into)])               # --toolkit-zip is required
+                self.assertEqual(IR.main([str(good), '--into', str(into), '--toolkit-zip', tk]), 0)
                 self.assertFalse(any(into.rglob('*.*')))
-                self.assertEqual(IR.main([str(good), '--into', str(into), '--apply']), 0)
+                with redirect_stdout(io.StringIO()) as shown:
+                    self.assertEqual(IR.main([str(good), '--into', str(into), '--toolkit-zip', toolkit_zip(root.parent/'other.zip', 'other')]), 1)
+                self.assertIn('not the toolkit zip this pack belongs to', shown.getvalue())   # a different first zip: its MD5 differs
+                self.assertEqual(IR.main([str(good), '--into', str(into), '--toolkit-zip', tk, '--apply']), 0)
                 for p, d in BYTES.items():
                     self.assertEqual((into/p).read_bytes(), d)
-                self.assertEqual(IR.main([str(good), '--into', str(into), '--apply']), 0)    # again: identical files stay
+                self.assertEqual(IR.main([str(good), '--into', str(into), '--toolkit-zip', tk, '--apply']), 0)    # again: identical files stay
             self.assertFalse(list(into.rglob('*.part')))
             self.assertFalse((into/'.git').exists())
 
@@ -184,7 +198,7 @@ class ReferenceChecks(unittest.TestCase):
                 (other/'example/play.rzx').write_bytes(b'someone else\'s file')
                 refuse(self, good, root, other)
                 with patch.object(IR, 'ROOT', str(root)), redirect_stdout(io.StringIO()):
-                    self.assertEqual(IR.main([str(good), '--into', str(other), '--apply']), 1)
+                    self.assertEqual(IR.main([str(good), '--into', str(other), '--toolkit-zip', tk, '--apply']), 1)
                 self.assertFalse((other/'example/example.z80').exists())              # all or nothing
                 self.assertEqual((other/'example/play.rzx').read_bytes(), b'someone else\'s file')
             with self.subTest('record not in the checkout'):
@@ -192,6 +206,37 @@ class ReferenceChecks(unittest.TestCase):
                 with zipfile.ZipFile(good) as zf:
                     with self.assertRaisesRegex(ValueError, 'merge the toolkit zip first'):
                         IR.plan(zf, str(root), str(into))
+
+    def test_importer_takes_data_files_only_by_type_name_magic_and_size(self):
+        data = {'example/example.z80': b'made-up snapshot bytes', 'example/tool.exe': b'MZ made-up',
+                'example/run.py': b'print(1)\n', 'example/data.xyz': b'made-up', 'example/bad.png': b'not a picture',
+                'example/bad.rzx': b'not a recording', 'example/disk.bin': b'MZ\x90\0' + b'x' * 60 + b'This program cannot be run in DOS mode',
+                'example/CON.bin': b'x', 'example/trail.bin.': b'x', 'example/lib.bin': b'\x7fELF made-up'}
+        rec = {'name': 'example', 'reference': 'example', 'inputs': {'snapshot': {'name': 'example.z80', 'path': 'example/example.z80', 'md5': md5(data['example/example.z80'])},
+               'assets': [{'name': p.rsplit('/', 1)[-1], 'path': p, 'md5': md5(d)} for p, d in data.items() if p != 'example/example.z80']}}
+        with repository() as (root, git):
+            setup(root, root.parent/'ref', rec)
+            into = root.parent/'into'; into.mkdir()
+            ok = pack(root.parent/'ok.zip', files={'example/example.z80': data['example/example.z80']}, rec=rec)
+            with zipfile.ZipFile(ok) as z:
+                _, out = IR.plan(z, str(root), str(into))
+            self.assertEqual([o[4] for o in out], ['z80'])
+            for path, text in (('example/tool.exe', 'script or executable'), ('example/run.py', 'script or executable'),
+                               ('example/data.xyz', 'not a game-data type'), ('example/bad.png', 'magic bytes'),
+                               ('example/bad.rzx', 'magic bytes'), ('example/disk.bin', 'script or executable'),
+                               ('example/CON.bin', 'Windows device name'), ('example/trail.bin.', 'trailing dot'),
+                               ('example/lib.bin', 'script or executable')):
+                with self.subTest(path):
+                    z = pack(root.parent/'bad.zip', files={path: data[path]}, rec=rec)
+                    with zipfile.ZipFile(z) as zf, self.assertRaisesRegex(ValueError, text):
+                        IR.plan(zf, str(root), str(into))
+            z = pack(root.parent/'odd.zip', files={'example/data.xyz': data['example/data.xyz']}, rec=rec)
+            with zipfile.ZipFile(z) as zf:                                  # a named type is taken, an executable one never
+                self.assertEqual(IR.plan(zf, str(root), str(into), allow=('.xyz',))[1][0][4], 'type allowed by flag .xyz')
+            z = pack(root.parent/'exe.zip', files={'example/tool.exe': data['example/tool.exe']}, rec=rec)
+            with zipfile.ZipFile(z) as zf, self.assertRaisesRegex(ValueError, 'script or executable'):
+                IR.plan(zf, str(root), str(into), allow=('.exe',))
+            self.assertFalse(any(into.rglob('*.*')))
 
     def test_journal_member_is_scrubbed_counted_and_accepted_by_the_merge_tools(self):
         lines = [{'command': 'init', 'stage': 'F1', 'result': 'INIT', 'exit': 0, 'wall_s': None, 'line': None},
@@ -253,7 +298,8 @@ class ReferenceChecks(unittest.TestCase):
             as_paths = {root/p: d for p, d in files.items()}
             as_paths[root/'contrib_reports/example/r.txt'] = b'report'
             with patch.object(MC, 'ROOT', str(root)):
-                self.assertEqual(MC.own_files_report(meta, as_paths), ['nexclash/shared.py: not a file of this game'])
+                hard, needs, allowed = MC.decide(meta, as_paths, set())
+                self.assertEqual((hard, list(needs), allowed), ({}, ['nexclash/shared.py'], {}))
             # the CI command: exit 1 with the list, 0 for own files only
             (root/'nexclash/example_art.py').write_bytes(b'x'); (root/'tools').mkdir(exist_ok=True); (root/'tools/example_checks.py').write_bytes(b'x')
             with patch.object(runner, 'ROOT', str(root)):

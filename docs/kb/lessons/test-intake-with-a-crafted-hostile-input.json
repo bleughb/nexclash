@@ -1,0 +1,24 @@
+{
+ "id": "lesson.test-intake-with-a-crafted-hostile-input",
+ "kind": "pitfall",
+ "claim": "SUCCESS (process): test every tool that takes outside input with a crafted hostile input (made-up bytes): it must be refused with a clear list, nothing written or run. An honest-input test passes on the broken tool.",
+ "limit": "Made-up bytes cover names, types and order, not an attack nobody thought of.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "The old merge tests used an honest contribution and passed while a zip with six extra members ran code and wrote ignored files; the crafted zip now fails the old order and passes the new.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "hostile",
+  "crafted zip",
+  "self-check",
+  "intake",
+  "planted"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
