@@ -168,6 +168,19 @@ class Step:
         self.refuse, self.env, self.once, self.echo = tuple(refuse), env, once, echo
 
 
+# What each stage asks of the AI system that runs it, so a third party can pick one that suits (no model or vendor names here).
+TIERS = {'Operator': 'follows printed steps, runs commands, reports results exactly',
+         'Analyst': 'reads disassembly, weighs technique cards, writes the design question',
+         'Builder': 'writes Z80 hooks and the Python engine, debugs against recordings'}
+STAGE_TIER = {'A0': 'Operator', 'A1': 'Analyst', 'B1': 'Builder', 'B2': 'Builder', 'B3': 'Operator'}
+
+
+def tier_line(name):
+    """The one line `next` prints about the capability a stage needs."""
+    t = STAGE_TIER.get(name)
+    return 'Capability tier: %s - %s.' % (t, TIERS[t]) if t else ''
+
+
 class Stage:
     def __init__(self, name, steps, page=None, text=None):
         self.name, self.steps, self.page, self.text = name, steps, page, text
@@ -806,6 +819,8 @@ def cmd_next(a, stages):
         st = stages[run['stage']]
         print('Stage %s of game %s (%s path, attempt %d of %d)' % (st.name, run['game'], run['path'],
                                                                  run['attempts'].get(st.name, 0) + 1, MAX_ATTEMPTS))
+        if tier_line(st.name):
+            print(tier_line(st.name))
         print('Runner folder: %s   (RESUME.md lives there, never in the checkout; no commit holds it)\n' % os.path.abspath(a.dir))
         print(page_text(st, run, run['path']).rstrip())
         print('\n## EXIT test (`python tools/runner.py check` runs it itself; do not paste a log line instead)')
@@ -997,6 +1012,13 @@ def selfcheck():
     want('<hex>' in scrub('sha ' + md5 + 'ab12'), 'scrub kept a 34-digit hex run')
     keep = 'PASS B1 -> next B2; docs/sites/x.json 0x3e 2000 frames, SELFTEST PASSED, md5 deadbeef'
     want(scrub(keep) == keep, 'scrub changed ordinary text: ' + scrub(keep))
+    for name in STAGES:                                      # every stage names a tier; the wording is short and names no vendor or model
+        want(name in STAGE_TIER and STAGE_TIER.get(name) in TIERS, 'stage %s has no capability tier' % name)
+    want([STAGE_TIER[n] for n in ('A0', 'A1', 'B1', 'B2', 'B3')] == ['Operator', 'Analyst', 'Builder', 'Builder', 'Operator'], 'tier table changed')
+    for t, meaning in TIERS.items():
+        want(6 <= len(meaning.split()) <= 10, 'tier %s: meaning is not 6 to 10 words: %s' % (t, meaning))
+        want(not re.search(r'claude|opus|sonnet|haiku|gpt|gemini|openai|anthropic|llama|mistral|qwen', t + meaning, re.I), 'tier %s names a model or vendor' % t)
+    want(tier_line('B2').startswith('Capability tier: Builder - ') and '\n' not in tier_line('B2'), 'tier line shape')
     # own-files scan
     want(not foreign_files('zed', [('nexclash/zed.py', 9, 0), ('games/zed.md', 3, 0), ('docs/kb/games/zed.json', 1, 0),
                                    ('nexclash/engines.py', 1, 0), ('nexclash/detectors.py', 6, 0)],
