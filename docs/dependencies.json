@@ -447,12 +447,12 @@
    "buys": "headless play-through checks of a build (docs/CHECKS.md); also $NEXCLASH_JNEXT",
    "version": "1.1.104+ (docs/CHECKS.md)",
    "want": "any",
-   "licence": "not verified",
-   "author": "not verified",
-   "source": "not verified (no official URL in the repo)",
-   "verified": false,
+   "licence": "GPL-3.0",
+   "author": "Jorge Gonzalez Villalonga (ZXjogv)",
+   "source": "https://github.com/jorgegv/jnext",
+   "verified": true,
    "install": {
-    "all": "not verified: no official URL in this repository; see docs/CHECKS.md"
+    "all": "download a release from https://github.com/jorgegv/jnext (releases page)"
    },
    "admin": false,
    "manual": [
@@ -482,10 +482,10 @@
    "buys": "renders a printer job (PostScript/PCL) to a picture in the SD-save work (nexclash/sdsave.py)",
    "version": "any",
    "want": "any",
-   "licence": "not verified",
-   "author": "Artifex Software (licensing page)",
-   "source": "https://ghostscript.com/",
-   "verified": false,
+   "licence": "GNU AGPLv3 or a commercial licence (Artifex: most of its products, Ghostscript among them; GhostPCL not named on that page)",
+   "author": "Artifex Software, Inc.",
+   "source": "https://ghostscript.com/licensing/index.html",
+   "verified": true,
    "install": {
     "all": "see https://ghostscript.com/ ; $NEXCLASH_GS and $NEXCLASH_GPCL name the programs"
    },
@@ -517,10 +517,10 @@
    "buys": "faster runs of the survey and the gate, which run under PyPy as well (docs/PLAYBOOK.md); same output",
    "version": "any",
    "want": "any",
-   "licence": "not verified",
+   "licence": "MIT (bundled parts under their own licences)",
    "author": "The PyPy Team",
    "source": "https://www.pypy.org/download.html",
-   "verified": false,
+   "verified": true,
    "install": {
     "all": "download from https://www.pypy.org/download.html (Windows zip, macOS and Linux tar.gz; Homebrew formula on macOS)"
    },

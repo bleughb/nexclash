@@ -9,4 +9,5 @@ Run `python tools/depcheck.py --for convert` (or `build`, `maintain`). If items 
 licence, source and the exact command it prints, and ask: "shall I install these, or will you?" Install only after an explicit
 yes, only the listed items at the listed versions from the listed sources, never anything else, never with administrator
 rights unless the user says so. If the user installs them, wait and rerun the check. Record nothing about the user.
+On a managed system Python, pip needs `--break-system-packages` added (or use a venv).
 Offer the optional items separately, each with what it buys.

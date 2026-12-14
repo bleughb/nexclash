@@ -33,7 +33,7 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
 
 ## Tokens: read, write, print as little as needed
 - Read: this file, PLAYBOOK intro + your stage, games/<game>.md, survey.md. Look things up in
-  BRIEFING (platform + toolkit facts, C2 = backlog), LEARNINGS (lessons; all: `python tools/knowledge.py lessons WORD` | `--facts GAME`), TECHNIQUES (Next techniques):
+  BRIEFING (platform + toolkit facts, C2 = backlog), LEARNINGS (lessons; all: `python tools/knowledge.py lessons WORD` | `--facts GAME`), TECHNIQUES (Next techniques, other projects):
   `grep -n '^#' FILE` is the map, then grep the subject and Read +-30 lines - never end to end.
   MAME: `grep -n '\[MAME\]' docs/*.md`.
 - Patch plan first (PLAYBOOK 2): docs/techniques/index.json, then at most 3
@@ -64,7 +64,7 @@ version; tools/sjasmplus/README.md). Maintainers: repos and reference files in d
   games/ file, one line in nexclash/engines.py + is_<game> in detectors.py, one record docs/records/<game>.json.
   Both are rebuild-only (they pick the module), so a new game re-verifies alone.
 - Speed: every simulator a verifier builds per event comes from `simpool.machine(Sim, mem, regs,
-  slot)` . Profile before guessing: `python -m cProfile -s
+  slot)` (~3 ms each, more than the code it runs) . Profile before guessing: `python -m cProfile -s
   tottime nexclash.py auto ... --quick 300 | head -30`.
 - Ask the user before decisions that change what they see (figures, colours, anything left on the
   ULA): the stage-1 question; a new one later (a figure the first recording never showed) gets its
