@@ -1,0 +1,25 @@
+{
+ "id": "lesson.pin-an-upstream-release-by-two-checksums",
+ "kind": "method",
+ "claim": "SUCCESS (tool): a platform with no bundled program can use the upstream project's own release when the pin holds size and SHA-256 of the archive and of the program inside, and it is fetched only after the user's yes.",
+ "limit": "Shown for sjasmplus 1.24.0 on Windows only; macOS and ARM Linux still build from source. If upstream withdraws the release the fetch fails and keeps nothing.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "The sjasmplus project's 1.24.0 Windows release program gave IDENTICAL for all 244 profiles (asm2profile.py --check --all, exit 0). sjasm.py --fetch refuses a zip or program whose size or SHA-256 differs and keeps nothing.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "assembler",
+  "sjasmplus",
+  "windows",
+  "checksum",
+  "pin",
+  "fetch"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
