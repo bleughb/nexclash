@@ -178,10 +178,16 @@ def _b1_files(ctx):
             return 'missing file: ' + p
     if _exists(ctx, 'docs/sites/%s.json.planned' % s):
         return 'docs/sites/%s.json.planned still exists: rename it to the final sites table' % s
+    try:
+        with open(os.path.join(ROOT, 'docs/sites/%s.json' % s), encoding='utf-8') as f:
+            if json.load(f).get('register') is True:
+                return None                     # registered by its sites table: no row, no detector (footprint.py)
+    except (OSError, ValueError, AttributeError):
+        pass
     eng = open(os.path.join(ROOT, 'nexclash/engines.py'), encoding='utf-8').read()
     det = open(os.path.join(ROOT, 'nexclash/detectors.py'), encoding='utf-8').read()
     if not re.search(r"['\"]%s['\"]" % re.escape(s), eng):
-        return 'no registry row for %s in nexclash/engines.py' % s
+        return 'no registry row for %s in nexclash/engines.py (a new game: "register": true in its sites table instead)' % s
     if not re.search(r'def is_%s\(' % re.escape(s), det):
         return 'no is_%s in nexclash/detectors.py' % s
     return None
@@ -225,7 +231,7 @@ def _zip_ok(ctx):
 
 def b1(ctx):
     _need_inputs(ctx)
-    return [Step('files named in the page exist; sites table final; engines.py row and is_<slug> present', fn=_b1_files),
+    return [Step('files named in the page exist; sites table final and "register": true (or the engines.py row and is_<slug>)', fn=_b1_files),
             Step('branch diff against its merge base: only the game\'s own files and the two appended registry lines', fn=_b1_own),
             Step('%s nexclash.py auto <SNAPSHOT> --rzx <RECORDING> --quick 2000 --nex -o <SCRATCH>/out' % PY,
                  argv=['nexclash.py', 'auto', ctx['run']['snapshot'], '--rzx', ctx['run']['rzx'], '--quick', '2000', '--nex',
@@ -603,6 +609,22 @@ def selfcheck():
         want(bundle_foreign('zed', {'nexclash/shared.py': b'a\nB\n', 'nexclash/zed_art.py': b'x\n'}, t) ==
              ['nexclash/shared.py: not a file of this game'], 'bundle: shared edit not listed alone')
         want(not bundle_foreign('zed', {'nexclash/shared.py': b'a\nb\n', 'nexclash/zed.py': b'x\n'}, t), 'bundle: unchanged file listed')
+    # B1 registry step: a registered sites table needs no row and no detector; an unregistered one does
+    saved_root = globals()['ROOT']
+    with tempfile.TemporaryDirectory() as t:
+        for sub in ('docs/sites', 'docs/profiles', 'asm', 'nexclash'):
+            os.makedirs(os.path.join(t, sub))
+        for rel in ('asm/zed_hooks.asm', 'docs/profiles/zed.json', 'nexclash/zed.py', 'nexclash/engines.py', 'nexclash/detectors.py'):
+            with open(os.path.join(t, rel), 'w') as f:
+                f.write('x\n')
+        globals()['ROOT'] = t
+        try:
+            for flag, bad_ in ((True, False), (False, True), (None, True)):
+                with open(os.path.join(t, 'docs/sites/zed.json'), 'w') as f:
+                    json.dump({'game': 'zed'} if flag is None else {'game': 'zed', 'register': flag}, f)
+                want(bool(_b1_files({'slug': 'zed'})) == bad_, 'B1 registry step: register=%r judged wrong' % flag)
+        finally:
+            globals()['ROOT'] = saved_root
     # a fake stage driven through the real runner commands (its exit command passes or fails on demand)
     tmp = tempfile.mkdtemp(prefix='runner_selfcheck_')
     ctl = os.path.join(tmp, 'ctl')
