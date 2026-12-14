@@ -253,7 +253,7 @@
    "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
    "nexclash/tid_layer2.py": "bc9beda611be4d53",
    "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/visiblecheck.py": "ef5bc95d84988023",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "c417501d34ed1673",
    "skoolkit": "10.2",
@@ -265,11 +265,6 @@
   },
   "date": "2026-12-14",
   "accepted": "jet_set_willy_2",
-  "visible_colour": {
-   "method": "every sampled plot run from call to return on the original and the patched code from the same state; screen colour cells holding the figure ink counted",
-   "checked": 44336,
-   "figure": 0,
-   "original": 554
-  }
+  "via": "row"
  }
 }
