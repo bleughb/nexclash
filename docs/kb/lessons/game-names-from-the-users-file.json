@@ -1,0 +1,28 @@
+{
+ "id": "lesson.game-names-from-the-users-file",
+ "kind": "pitfall",
+ "claim": "A game's internal name is made from the user's file name by one rule, with the machine added when the plain name is taken; the player's files keep the user's file name unless the user chooses another. A free choice of name collides.",
+ "limit": "One trial. The file name is a label only: recognition stays by bytes. A games database file may supply the title later.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Trial 2026-12: an assistant named a 48K game by its bare title; the name was the start of a 128K game's file names, the rules check counted 323 foreign lines at hand-in, and the engine had to be renamed late.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "slug",
+  "file name",
+  "output name",
+  "database title",
+  "init",
+  "collision"
+ ],
+ "enforced_by": [
+  "tools/runner.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.0.5"
+}
