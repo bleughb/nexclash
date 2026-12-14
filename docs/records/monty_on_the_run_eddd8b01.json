@@ -113,9 +113,10 @@
    "recipe": "de6c4ba3837e0160",
    "proof": "edb2da81250efcd3",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "0271b732f1442acc"
   },
   "date": "2026-12-13",
-  "accepted": "monty_on_the_run"
+  "accepted": "monty_on_the_run",
+  "via": "row"
  }
 }

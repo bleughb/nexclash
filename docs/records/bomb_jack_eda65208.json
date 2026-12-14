@@ -106,9 +106,10 @@
    "recipe": "e2479665fcc367b1",
    "proof": "f86baef2bfb861a4",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "b677bb391370a61f"
   },
   "date": "2026-12-13",
-  "accepted": "bomb_jack"
+  "accepted": "bomb_jack",
+  "via": "row"
  }
 }

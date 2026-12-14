@@ -730,9 +730,10 @@
    "recipe": "5c78191ee5e90ccb",
    "proof": "e6334513155318a5",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "20b0df9be5dd7272"
   },
   "date": "2026-12-13",
-  "accepted": "cobra"
+  "accepted": "cobra",
+  "via": "row"
  }
 }

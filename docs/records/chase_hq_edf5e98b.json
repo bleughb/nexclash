@@ -146,9 +146,10 @@
    "recipe": "731c9c8a7c3847c8",
    "proof": "e0fe54de0a955e25",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "d68cc424c9d87249"
   },
   "date": "2026-12-13",
-  "accepted": "chase_hq"
+  "accepted": "chase_hq",
+  "via": "row"
  }
 }

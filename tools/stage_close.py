@@ -189,7 +189,7 @@ def notes_problems(game, text=None):
         text = open(os.path.join(ROOT, rel), encoding='utf-8', newline='').read()
     bad = learncheck.notes_check(rel, text)
     rec = os.path.join(ROOT, 'docs', 'records', game + '.json')
-    if not os.path.isfile(rec) or (json.load(open(rec, encoding='utf-8')).get('order') or 0) >= learncheck.LEARN_RULES_FROM:
+    if not os.path.isfile(rec) or learncheck.rules_apply(json.load(open(rec, encoding='utf-8'))):
         cost = os.path.join(ROOT, COST_DIR, game + '.json')                  # a game still being built, or added after the cut-off
         bad += learncheck.game_rules(rel, text, learncheck.cards(), json.load(open(cost, encoding='utf-8')) if os.path.isfile(cost) else None)[0]
     cap = doccheck.GAME_GRANDFATHERED.get(rel, doccheck.GAME_BUDGET)

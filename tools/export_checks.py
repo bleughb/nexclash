@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from tools.failure_checks import repository, load
+from tools.failure_checks import repository, load, add_notes
 from nexclash import userflow as u
 
 
@@ -60,7 +60,8 @@ class ExportChecks(unittest.TestCase):
             files = {'requirements.txt': 'dependency', 'CONTRIBUTING.md': 'guide',
                      '.github/workflows/checks.yml': 'name: checks', '.claude/skills/new/SKILL.md': 'skill',
                      'VERSION': '1.0.0', 'LICENSE': 'license', 'THIRD-PARTY-NOTICES': 'notices',
-                     '.gitignore': 'contrib_reports/\n.venv/\n'}
+                     '.gitignore': 'contrib_reports/\n.venv/\n',
+                     'games/example.md': '# Example\n\n## Lessons\n- [none: fixture] failed: -\n- [none: fixture] worked: -\n'}
             for name, text in files.items():
                 path = root/name; path.parent.mkdir(parents=True, exist_ok=True); path.write_text(text)
             output = root.parent/'contribution.zip'
@@ -79,7 +80,7 @@ class ExportChecks(unittest.TestCase):
         with repository() as (root, git):
             receiving = root.parent/'receiving'
             git('worktree', 'add', '--detach', receiving, 'HEAD')
-            (root/'nexclash/shared.py').write_text('new code')
+            (root/'nexclash/shared.py').write_text('new code'); add_notes(root)
             report = root.parent/'start_report.txt'
             report.write_text('NXCR      : tape.nxcr\n')
             patch_data = b'synthetic patch'
@@ -97,7 +98,7 @@ class ExportChecks(unittest.TestCase):
 
     def test_report_without_publication_omits_stale_files_from_zip(self):
         with repository() as (root, git):
-            (root/'nexclash/shared.py').write_text('new code')
+            (root/'nexclash/shared.py').write_text('new code'); add_notes(root)
             report = root.parent/'example_report.txt'
             report.write_text('Result    : FAILED\n')
             (root.parent/'example.nxc').write_bytes(b'previous build')
@@ -114,7 +115,7 @@ class ExportChecks(unittest.TestCase):
     def test_unsupported_changes_block_export_until_explicitly_excluded(self):
         for oversized in [False, True]:
             with self.subTest(oversized=oversized), repository() as (root, git):
-                (root/'nexclash/shared.py').write_bytes(b'contributor')
+                (root/'nexclash/shared.py').write_bytes(b'contributor'); add_notes(root)
                 blocked = 'requirements.txt' if oversized else 'scratch.txt'
                 (root/blocked).write_text('x' * (u.MAX_FILE+1) if oversized else 'unrelated note')
                 output = root.parent/'contribution.zip'; output.write_bytes(b'previous archive')
@@ -127,7 +128,7 @@ class ExportChecks(unittest.TestCase):
                     with zipfile.ZipFile(output) as z:
                         meta = json.loads(z.read('CONTRIBUTION.json'))
                     self.assertEqual(meta['excluded'], [blocked])
-                    self.assertEqual(set(meta['files']), {'nexclash/shared.py'})
+                    self.assertEqual(set(meta['files']), {'nexclash/shared.py', 'games/example.md'})
                     a.exclude = ['typo.txt']
                     with self.assertRaisesRegex(SystemExit, 'does not name changed files'):
                         u.cmd_contribute(a)
@@ -179,7 +180,7 @@ class ExportChecks(unittest.TestCase):
 
     def test_player_inputs_are_summarised_not_hashed_or_exported(self):
         with repository() as (root, git):
-            (root/'nexclash/shared.py').write_bytes(b'contributor')
+            (root/'nexclash/shared.py').write_bytes(b'contributor'); add_notes(root)
             (root/'Game.z80').write_bytes(b'player input')
             output = root.parent/'contribution.zip'; original = u.md5
             def md5(path):

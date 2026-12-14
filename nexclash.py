@@ -5,6 +5,8 @@ Copyright (C) 2026 the nexclash contributors. GPL-3.0-or-later (see LICENSE).
   python nexclash.py patch GAME.z80                     YOUR game: GAME.nxc to share (--nex: the .nex files too)
   python nexclash.py new GAME.z80                       not supported yet: session folder to add it
   python nexclash.py contribute NAME [--report R]       zip what a session added, for upload
+  python nexclash.py contribute NAME --knowledge-only   text-only zip of what a stopped game taught
+  python nexclash.py contribute NAME --reference [--journal F]   also a second, private zip of the game files; the run journal
   python nexclash.py auto GAME.z80 [--rzx MY.rzx ...]   everything: GAME.nxc (+ .nex with --nex) + report
       --strategy altrom|printer|slot1   patch memory (default: altrom where proven; old builds: printer/slot1)
       --allow-60hz                      keep the Next's video rate (default: 50 Hz forced, as verified)
@@ -53,6 +55,8 @@ except ImportError:
 # DEV is what runs from nexclash/devcli.py (development only), every other command from nexclash/buildcore.py.
 ORDER = ('auto', 'patch', 'new', 'contribute', 'identify', 'record', 'convert', 'verify', 'recolour', 'rzx',
          'inspect', 'scan', 'isr', 'cost', 'preview')
+# Flags the launcher itself accepts (tools/doccheck.py reads this table, so docs may name them).
+LAUNCHER_FLAGS = {'contribute': ('--knowledge-only', '--reference', '--journal')}
 DEV = ('record', 'inspect', 'scan', 'isr', 'cost', 'preview')
 
 
@@ -64,7 +68,16 @@ def main():
     sub = ap.add_subparsers(dest='cmd', required=True)
     for cmd in ORDER:
         (devcli if cmd in DEV else buildcore).add_parser(sub, cmd)
-    a = ap.parse_args()
+    a, rest = ap.parse_known_args()
+    if a.cmd == 'contribute' and rest:     # parsed here, not in buildcore.py (a change there makes every game due)
+        cp = argparse.ArgumentParser(prog='nexclash.py contribute', add_help=False)
+        cp.add_argument('--knowledge-only', action='store_true')
+        cp.add_argument('--reference', action='store_true')
+        cp.add_argument('--journal')
+        cf, rest = cp.parse_known_args(rest)
+        a.knowledge_only, a.reference, a.journal = cf.knowledge_only, cf.reference, cf.journal
+    if rest:
+        ap.error('unrecognized arguments: ' + ' '.join(rest))
     buildcore.configure(a)
     return (devcli if a.cmd in DEV else buildcore).run(a)
 

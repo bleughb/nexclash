@@ -114,9 +114,10 @@
    "recipe": "a427d74eca0482bb",
    "proof": "b38d981ce582367d",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "e5baabd2147dd866"
   },
   "date": "2026-12-13",
-  "accepted": "tid128"
+  "accepted": "tid128",
+  "via": "row"
  }
 }
