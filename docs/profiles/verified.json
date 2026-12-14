@@ -6850,6 +6850,30 @@
     }
    ]
   },
+  "d56dd787554fb27e4dc8d20bd8cced91": {
+   "game": "The Sacred Armour of Antiriad (48K)",
+   "doc": "games/the_sacred_armour_of_antiriad.md",
+   "nex": {
+    "plain": "da6ff8f0b4bf648cb3ad9406e435c8b1",
+    "sprites": "0b30b6193bdea99adfdae837adf1bfa1"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "the_sacred_armour_of_antiriad",
+     "game": "The Sacred Armour of Antiriad (48K)",
+     "doc": "games/the_sacred_armour_of_antiriad.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "da6ff8f0b4bf648cb3ad9406e435c8b1",
+      "sprites": "0b30b6193bdea99adfdae837adf1bfa1"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "72bcb108d7baec2ee10ede47594010dd": {
    "game": "Three Weeks in Paradise (128K)",
    "doc": "three_weeks.md",
