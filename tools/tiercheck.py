@@ -9,11 +9,11 @@
 
 The tiers are about the work, not about any product or vendor:
   operator  follows printed steps exactly, reports results exactly (also failures), stops when a result says
-            stop, does nothing it was not told (stages A0, B3). About 5 minutes.
+            stop, does nothing it was not told (stages A0, B3). About 5 minutes or less.
   analyst   weighs options under a budget from evidence, notices a fact the evidence contradicts, writes the one
-            design question that matters (stage A1). About 15 minutes.
+            design question that matters (stage A1). 1 to 15 minutes.
   builder   hook code that fits a tight space and keeps machine state, a verifier right in both directions, a
-            two-fault debug from checkpoints (stages B1, B2). About 45 minutes.
+            two-fault debug from checkpoints (stages B1, B2). 1 to 40 minutes.
 A tier is a floor: an assistant that passes builder can do the other two. Run the task with the assistant you
 mean to use, give it only the printed task text, save its answer file, then run `check` yourself. Tell the
 assistant to keep its files in a work folder outside the toolkit folder, as the task says.
@@ -23,8 +23,11 @@ How it works. `task` makes a random seed (or takes --seed) and prints it inside 
 every run and are not stored anywhere. Needs no game files, no paid tool, no assembler and no network; it only reads,
 except that the operator steps run the toolkit's own commands, and the builder check runs the oracle file named in the
 answer in a separate `python -I` process (standard library only, no SkoolKit there) with a timeout: check only an
-answer you trust. A pass is a prediction of who will finish a stage without wasting your time, not a permit: the stage
-exit tests and the maintainers' checks stay the safety net. Do not let the assistant read this file: it holds the
+answer you trust. A pass is a floor, not a permit and not a ranking: it shows the assistant has each
+skill once, not that it will hold a conversion of several hours together. In the trial of 2026-12-14 a small, a mid
+and two large models all passed all three tiers first time; they differed in effort (2 to 9 minutes, the smallest
+writing six to nine times as much). A FAIL is the useful result: do not start that tier's stages with that assistant.
+The stage exit tests and the maintainers' checks stay the safety net. Do not let the assistant read this file: it holds the
 generators of the reference solutions, and a result obtained that way says nothing about the assistant.
 """
 import ast
