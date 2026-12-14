@@ -46,9 +46,9 @@ First time in a checkout: `python tools/depcheck.py --for build` lists what is m
   (`--journal FILE`, or the `journal.jsonl` beside your runner's `RUN.json`; scrubbed again, counted on the page). No game data.
 - **Zip 2** (`contribute MyGame --reference`): the game files your record names (snapshot, recordings, tapes, assets) with a
   manifest of their MD5s, written beside zip 1 as `..._reference.zip`. It holds game files: **never attach it to a public
-  pull request or issue, and do not use the upload link above for it**. This repository publishes no private address for it:
-  ask the maintainer for one first. The maintainer's reference repository (bleughb/specnext) is PUBLIC, so your snapshot and
-  recording are stored there only if you agree; say so when you ask. Zip 1 may be public; zip 2 is yours to send, or not.
+  pull request or issue**. Send it through the upload link above (upload only: nobody but the maintainers sees what arrives).
+  The maintainer's reference repository (bleughb/specnext) is PUBLIC, so your snapshot and recording are stored there
+  only if you agree; say so in `--note`. Zip 1 may be public; zip 2 is yours to send, or not.
 - **A stopped game**: the knowledge-only zip above. No zip 2.
 - **Then**: with your agreement the maintainer imports zip 2 into the reference repo and re-verifies every contributed game against those
   files before it is listed as verified. A game with no reference files cannot be listed.

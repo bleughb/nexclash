@@ -131,7 +131,7 @@ def write_pack(name, zname, root, dirs=None):
             z.write(p, 'files/' + e['path'])
     print('Reference pack: %s (%d game file(s), %d MB)' % (out, len(found), (total + (1 << 20) - 1) >> 20))
     print('  THIS ZIP CONTAINS GAME FILES. Do NOT attach it to a public pull request or issue.')
-    print('  Send it to the maintainer privately (ask them how; no address is published here), together with the first zip it belongs to (%s). You send it yourself.' % os.path.basename(zname))
+    print('  Send it to the maintainer privately (the upload link in CONTRIBUTING.md; never a public pull request or issue), together with the first zip it belongs to (%s). You send it yourself.' % os.path.basename(zname))
     return 0
 
 
