@@ -71,6 +71,12 @@ class ExportChecks(unittest.TestCase):
             with zipfile.ZipFile(output) as z:
                 self.assertEqual(set(json.loads(z.read('CONTRIBUTION.json'))['files']), set(files))
             with patch.object(importer, 'ROOT', str(receiving)), patch('sys.argv', ['merge', str(output)]), redirect_stdout(io.StringIO()):
+                with self.assertRaises(ValueError):                      # none of the shared files is taken without a flag
+                    importer.main()
+            self.assertEqual(git('-C', str(receiving), 'status', '--porcelain'), '')
+            wanted = [n for n in files if n != 'games/example.md']
+            with patch.object(importer, 'ROOT', str(receiving)), patch('sys.argv', ['merge', str(output)] + [x for n in wanted for x in ('--allow-shared', n)]), \
+                 redirect_stdout(io.StringIO()):
                 importer.main()
             for name, text in files.items():
                 self.assertEqual((receiving/name).read_text(), text)

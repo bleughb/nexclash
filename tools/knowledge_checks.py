@@ -162,7 +162,7 @@ class KnowledgeChecks(unittest.TestCase):
             with self.subTest(knowledge=knowledge), repository() as (root, git):
                 path = root.parent/'c.zip'; archive(path, knowledge=knowledge)
                 out = io.StringIO()
-                with patch.object(module, 'ROOT', str(root)), patch.object(sys, 'argv', ['merge', str(path)]), redirect_stdout(out):
+                with patch.object(module, 'ROOT', str(root)), patch.object(sys, 'argv', ['merge', str(path), '--allow-shared', 'nexclash/shared.py']), redirect_stdout(out):
                     if wanted:
                         with self.assertRaisesRegex(ValueError, wanted):
                             module.main()
