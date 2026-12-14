@@ -8,6 +8,11 @@
    "game": "notes",
    "text": "A batch of conversions run as analyst then builder, with the verified games merged in one branch, hit one conflict set in the shared registry, detector and view files instead of one per game.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "notes",
+   "text": "Three verified games merged in one branch: conflicts only in the engine rows, the detector file and two generated views. Kept every row, regenerated the views, gave the records distinct orders; one affected-games run restamped all and cleared eight due canaries.",
+   "shown_on": "analysis"
   }
  ],
  "level": "inferred",
