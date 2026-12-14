@@ -1,0 +1,24 @@
+{
+ "id": "lesson.doccheck-budget-keys-are-repo-paths",
+ "kind": "fact",
+ "claim": "doccheck BUDGET keys are repo paths, so a new docs subfolder needs no glob; its command and path checks already cover the folder through git ls-files.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "docs/stages/ got a per-file cap just above each file's size with no new glob (PR 569).",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "doccheck",
+  "BUDGET",
+  "docs",
+  "git ls-files",
+  "glob",
+  "stages"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

@@ -1,0 +1,31 @@
+{
+ "id": "lesson.own-files-one-table",
+ "kind": "method",
+ "claim": "Feed the intake list and the CI check from one table (OWN_FILES in tools/runner.py) so they cannot disagree; the B1 check and the bundle check both read it.",
+ "limit": "A game that needs a file outside the table (a sibling nexclash/<slug>_*.py) fails B1 until the table changes. Not run to a real PASS: B1-B3 exit commands, `contribute --reference`, import_reference (made-up data only).",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "One OWN_FILES table feeds runner B1 and merge_contribution's bundle check; `nexclash/{s}_*.py` and `tools/{s}_checks.py` were added to it (PR 574).",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "notes",
+   "text": "Owed: merge_knowledge does not cross-check the journal against the page counts; the table follows docs/stages/RULES.md literally (PRs 572, 574).",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "OWN_FILES",
+  "own files",
+  "runner",
+  "B1",
+  "bundle",
+  "intake",
+  "CI"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

@@ -13,6 +13,16 @@
    "text": "Part only: verification is keyed to hashes of everything the build reads, so shared files mean rebuilding all dependents; the doc does not give the 80 games or the hours-long full selftest.",
    "quote": "A verification is evidence about exact inputs, not about a game",
    "shown_on": "analysis"
+  },
+  {
+   "game": "notes",
+   "text": "A digest edit that dropped the truncation for via-less stamps made 165 primaries due; the plan diff before and after caught it. Diff `records plan` before and after any shared edit (PR 570).",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "notes",
+   "text": "A shared-module edit made batman due (userflow in its modules); `selftest.py --game batman --stamp` rebuilt it with identical MD5s (PR 571).",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",
