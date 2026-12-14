@@ -1,0 +1,31 @@
+{
+ "id": "lesson.stale-stamp-after-main-change-rebuild-check",
+ "kind": "method",
+ "claim": "A shared-file change on main after a new game's stamp makes its record stale: merge main and run the rebuild check `selftest.py --game NAME --stamp` (seconds), not a new full verify.",
+ "limit": "Only when the game's own outputs are unchanged (the rebuild matches the record's MD5s); a changed output needs the full verify.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "New games stamped before a shared-file change on main were stale after it; merging main and the rebuild-only stamp restored them in seconds.",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "notes",
+   "text": "Batman (userflow, knowledge_page, reference_pack in its modules): after edits it was due; the rebuild-only stamp kept every output MD5 and moved only the deps hashes (PR 571, PR 574).",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "stale",
+  "stamp",
+  "main",
+  "merge",
+  "rebuild",
+  "shared file",
+  "verify"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

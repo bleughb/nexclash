@@ -1,0 +1,26 @@
+{
+ "id": "lesson.dispatch-via-by-spying-footprint-accepted",
+ "kind": "method",
+ "claim": "To learn how a snapshot was accepted (detector row, footprint, none), run engines.find with a spy on footprint.accepted (selftest.accepted_via); no copy of the dispatch loop is needed.",
+ "limit": "A record stamped without `via` keeps the old digest rule until next rebuilt (two generic canaries). `--dispatch-check` judges each record's own snapshot (275), stamped engine and via, not outputs.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "The spy gave the exact `via` for every record; with `via` stored, a new game no longer made 98 other records due (PR 570).",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "dispatch",
+  "via",
+  "footprint",
+  "spy",
+  "digest",
+  "engines.find",
+  "accepted"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

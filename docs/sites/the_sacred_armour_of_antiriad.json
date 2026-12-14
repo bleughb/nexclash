@@ -1,0 +1,300 @@
+{
+ "game": "the_sacred_armour_of_antiriad",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "local.attr.builder",
+   "addr": "0xCACA",
+   "bytes": "7c0f0f0fe603f65867",
+   "mask": "ffffffffffffffffff",
+   "note": "the shared cell-address builder (pixel address H -> colour cell H): LD A,H / RRCA x3 / AND 3 / OR 0x58 / LD H,A / RET; 11 callers. Not patched: pointers stay in the visible map"
+  },
+  {
+   "name": "local.attr.rd_bgtest",
+   "addr": "0xC310",
+   "bytes": "3a9865bee120",
+   "mask": "ffffffffffff",
+   "note": "reader: LD A,(bg) / CP (HL) / POP HL / JR NZ; patched (4 bytes): the CP reads the shadow"
+  },
+  {
+   "name": "local.attr.rd_c31a",
+   "addr": "0xC31A",
+   "bytes": "7e0801b7facd",
+   "mask": "ffffffffffff",
+   "note": "reader: LD A,(HL) / EX AF,AF' / LD BC,table; patched (5 bytes): the load reads the shadow"
+  },
+  {
+   "name": "local.attr.rd_c3a9",
+   "addr": "0xC3A9",
+   "bytes": "7ef5dd7e00eb",
+   "mask": "ffffffffffff",
+   "note": "reader: LD A,(HL) / PUSH AF / LD A,(IX+0); patched (5 bytes)"
+  },
+  {
+   "name": "local.attr.rd_c3b3",
+   "addr": "0xC3B3",
+   "bytes": "becaf1c33eff",
+   "mask": "ffffffffffff",
+   "note": "reader: CP (HL) / JP Z,hit / LD A,255; patched (4 bytes)"
+  },
+  {
+   "name": "local.attr.hit_c3b3",
+   "addr": "0xC3F1",
+   "bytes": "e1d1c1c9",
+   "mask": "ffffffff",
+   "note": "the JP Z target of the C3B3 reader (not patched)"
+  },
+  {
+   "name": "local.attr.rd_c60f",
+   "addr": "0xC60F",
+   "bytes": "56e1a728",
+   "mask": "ffffffff",
+   "note": "reader: LD D,(HL) / POP HL / AND A; patched (3 bytes)"
+  },
+  {
+   "name": "local.attr.rd_c61a",
+   "addr": "0xC61A",
+   "bytes": "7eba28011c",
+   "mask": "ffffffffff",
+   "note": "reader: LD A,(HL) / CP D / JR Z,+1 / INC E; patched (4 bytes)"
+  },
+  {
+   "name": "local.attr.rd_c624",
+   "addr": "0xC624",
+   "bytes": "7ee607cb7628",
+   "mask": "ffffffffffff",
+   "note": "reader routine body: LD A,(HL) / AND 7 / BIT 6,(HL); patched (5 bytes); 5 callers"
+  },
+  {
+   "name": "local.attr.paint",
+   "addr": "0xBCC0",
+   "bytes": "3a98655fc54d7ebb",
+   "mask": "ffffffffffffffff",
+   "note": "figure painter: cells equal to the background colour get the figure colour, flag per cell at (IX); patched (3 bytes): runs whole on the shadow"
+  },
+  {
+   "name": "local.attr.unpaint",
+   "addr": "0xBCDF",
+   "bytes": "3a986557c54ddd7e",
+   "mask": "ffffffffffffffff",
+   "note": "figure colour restore: flagged cells get the background colour; patched (3 bytes): runs whole on the shadow"
+  },
+  {
+   "name": "local.attr.cpir",
+   "addr": "0xD7FF",
+   "bytes": "edb1c02b7323eaffd7c9",
+   "mask": "ffffffffffffffffffff",
+   "note": "colour convert: CPIR for A, store E, repeat (callers restore their registers); patched (3 bytes): runs on the shadow, then on the visible map"
+  },
+  {
+   "name": "local.attr.anim",
+   "addr": "0xDB4A",
+   "bytes": "3a49dba7c8f5",
+   "mask": "ffffffffffff",
+   "note": "colour animation (INC (HL) / SET 6 chain over a column of cells, registers pushed and popped); patched (3 bytes): runs on the shadow, then on the visible map"
+  },
+  {
+   "name": "local.attr.tile",
+   "addr": "0xCAE3",
+   "bytes": "3ad4e077e11a",
+   "mask": "ffffffffffff",
+   "note": "tile colour store: LD A,(tile colour) / LD (HL),A / POP HL; patched (4 bytes): stores to both maps"
+  },
+  {
+   "name": "local.attr.roomcopy",
+   "addr": "0xBC00",
+   "bytes": "21005b110058010002edb0e1d1",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "room colour copy: LD HL,buffer / LD DE,map / LD BC,512 / LDIR; patched at +6 (5 bytes): a second copy into the shadow"
+  },
+  {
+   "name": "local.attr.hud1",
+   "addr": "0xD5D2",
+   "bytes": "71dd5e00dd56",
+   "mask": "ffffffffffff",
+   "note": "HUD store LD (HL),C / LD E,(IX+0); patched (4 bytes): both maps"
+  },
+  {
+   "name": "local.attr.hud2",
+   "addr": "0xD6FD",
+   "bytes": "77d5dd5e00dd",
+   "mask": "ffffffffffff",
+   "note": "HUD store LD (HL),A / PUSH DE / LD E,(IX+0); patched (5 bytes): both maps"
+  },
+  {
+   "name": "local.attr.hud3",
+   "addr": "0xD60F",
+   "bytes": "32b75ae1f1",
+   "mask": "ffffffffff",
+   "note": "HUD store LD (cell),A / POP HL / POP AF; patched (3 bytes): both maps"
+  },
+  {
+   "name": "local.attr.hud4",
+   "addr": "0xD8EE",
+   "bytes": "325e5af1c9",
+   "mask": "ffffffffff",
+   "note": "HUD store LD (cell),A / POP AF / RET; patched (3 bytes): both maps"
+  },
+  {
+   "name": "local.attr.hud5",
+   "addr": "0xD90A",
+   "bytes": "edb0e111",
+   "mask": "ffffffff",
+   "note": "HUD copy LDIR / POP HL (4 cells); patched (3 bytes): both maps"
+  },
+  {
+   "name": "local.attr.hud6",
+   "addr": "0xD913",
+   "bytes": "edb0e1d1",
+   "mask": "ffffffff",
+   "note": "HUD copy LDIR / POP HL (4 cells); patched (3 bytes): both maps"
+  },
+  {
+   "name": "local.attr.rect",
+   "addr": "0xD08E",
+   "bytes": "772c10fc69c1",
+   "mask": "ffffffffffff",
+   "note": "rectangle fill row: LD (HL),A / INC L / DJNZ; patched (4 bytes): both maps"
+  },
+  {
+   "name": "local.attr.fill",
+   "addr": "0xD0A7",
+   "bytes": "77edb0e1d1c1",
+   "mask": "ffffffffffff",
+   "note": "block fill LD (HL),A / LDIR (callers 0xD09B, 0xD889, unreached 0xCC52, 0xD249, 0xBBEA, 0xD169, 0xD172); patched (3 bytes): shadow pass, then the original"
+  },
+  {
+   "name": "local.attr.plane",
+   "addr": "0xD06C",
+   "bytes": "77edb0e1d1c1",
+   "mask": "ffffffffffff",
+   "note": "whole colour map fill LD (HL),A / LDIR; patched (3 bytes): shadow pass, then the original"
+  },
+  {
+   "name": "local.fig.draw_mask",
+   "addr": "0xB53E",
+   "bytes": "cdfdbc18",
+   "mask": "ffffffff",
+   "note": "figure draw: CALL masked plotter (graphic g at DE, W bytes B, H rows C, screen HL); patched (3 bytes): CALL the sprite hook, which JPs to the plotter"
+  },
+  {
+   "name": "local.fig.draw_or",
+   "addr": "0xB543",
+   "bytes": "cd2cbde1",
+   "mask": "ffffffff",
+   "note": "figure draw: CALL OR plotter; patched (3 bytes) like the masked one"
+  },
+  {
+   "name": "local.fig.draw_xor",
+   "addr": "0xB5E3",
+   "bytes": "c41abec3",
+   "mask": "ffffffff",
+   "note": "figure draw: CALL NZ xor plotter (mode byte 255 skips); patched (3 bytes): CALL NZ the sprite hook"
+  },
+  {
+   "name": "local.fig.erase",
+   "addr": "0xBD85",
+   "bytes": "f5c5d5e5",
+   "mask": "ffffffff",
+   "note": "figure erase (XOR with the saved delta, record IX): PUSH AF/BC/DE/HL; patched (3 bytes): the hook frees the record's sprites, then the displaced pushes"
+  },
+  {
+   "name": "local.fig.killall",
+   "addr": "0xBD51",
+   "bytes": "f5c5e5dd",
+   "mask": "ffffffff",
+   "note": "kill every record (loop of 14, IX+36 = 0): PUSH AF/BC/HL/IX; patched (3 bytes): all sprites off"
+  },
+  {
+   "name": "local.routine.masked",
+   "addr": "0xBCFD",
+   "bytes": "c51ad96f",
+   "mask": "ffffffff",
+   "note": "the masked plotter entry (PUSH BC / LD A,(DE)); the hook ends with a JP here"
+  },
+  {
+   "name": "local.routine.or",
+   "addr": "0xBD2C",
+   "bytes": "c51a4eb1",
+   "mask": "ffffffff",
+   "note": "the OR plotter entry; the hook ends with a JP here"
+  },
+  {
+   "name": "local.routine.xor",
+   "addr": "0xBE1A",
+   "bytes": "c54d1aae",
+   "mask": "ffffffff",
+   "note": "the XOR plotter entry; the hook ends with a JP here"
+  },
+  {
+   "name": "local.attr.table",
+   "addr": "0xDFC2",
+   "bytes": "5e2356122310f9dde1",
+   "mask": "ffffffffffffffffff",
+   "note": "table store loop LD E,(HL) / INC HL / LD D,(HL) / LD (DE),A / INC HL / DJNZ; patched at +3 (4 bytes): both maps"
+  },
+  {
+   "name": "local.var.bg",
+   "kind": "value",
+   "value": "0x6598",
+   "note": "the background colour byte (painter and readers compare with it)"
+  },
+  {
+   "name": "local.var.tilecol",
+   "kind": "value",
+   "value": "0xE0D4",
+   "note": "the tile colour byte the tile store writes"
+  },
+  {
+   "name": "local.var.anim",
+   "kind": "value",
+   "value": "0xDB49",
+   "note": "the colour animation on/off byte"
+  },
+  {
+   "name": "local.fig.halt",
+   "addr": "0xB4E6",
+   "bytes": "76dd7e24",
+   "mask": "ffffffff",
+   "note": "the update loop's frame wait (HALT, mode byte 8); not patched, read for the timing of a record update"
+  },
+  {
+   "name": "local.tab.c31a",
+   "kind": "value",
+   "value": "0xFAB7",
+   "note": "the table the C31A reader loads into BC"
+  },
+  {
+   "name": "local.cosmetic.dissolve",
+   "kind": "value",
+   "value": "0xE001",
+   "note": "the death dissolve reads memory as noise into screen pixels (visual only, not hooked)"
+  },
+  {
+   "name": "local.cosmetic.copy",
+   "kind": "value",
+   "value": "0xD452",
+   "note": "the scanner copy reads memory as noise (visual only, not hooked)"
+  },
+  {
+   "name": "local.cell.hud3",
+   "kind": "value",
+   "value": "0x5AB7",
+   "note": "the HUD cell the hud3 store writes"
+  },
+  {
+   "name": "local.cell.hud4",
+   "kind": "value",
+   "value": "0x5A5E",
+   "note": "the HUD cell the hud4 store writes"
+  },
+  {
+   "name": "local.fig.pause",
+   "addr": "0xD9BE",
+   "bytes": "3efddbfe",
+   "mask": "ffffffff",
+   "note": "pause loop (all of H J K L ENTER held, wait for S): LD A,253 / IN A,(254); patched (4 bytes): sprites off, then the displaced instructions"
+  }
+ ]
+}

@@ -1,0 +1,26 @@
+{
+ "id": "lesson.pr-body-lessons-lost-by-squash-merge",
+ "kind": "pitfall",
+ "claim": "Lessons written only in a pull request body are lost by a squash merge: commit them in the same pull request (game notes, docs/kb/lessons).",
+ "limit": "A later filing pull request can recover them (PRs 567-574 were filed this way), at a cost of reading each body.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "The Lessons sections of eight merged pull requests existed only in the pull request text; the squash merge did not carry them onto main.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "pull request",
+  "squash",
+  "lessons",
+  "body",
+  "merge",
+  "lost",
+  "commit"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

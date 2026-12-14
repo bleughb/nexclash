@@ -318,7 +318,7 @@ def print_decisions(hard, needs):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description='Validate a contribution zip and import it on a new branch.')
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('archive')
     ap.add_argument('--allow-shared', action='append', default=[], metavar='PATH',
                     help='take this one shared file of the zip (repeat per file; read it first)')

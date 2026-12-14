@@ -3961,3 +3961,46 @@ def is_snare(snap):
         return snap.machine in ('128K', '+2') and not [m for m in t.check(snap) if m[0] != 'machine']
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False
+
+
+# freddy_hardest  (is_freddy_hardest)
+# ----------------------------------------------------------------------------
+
+def is_freddy_hardest(snap):
+    """128K, and every site of docs/sites/freddy_hardest.json holds the unpatched game's bytes (48K game on a 128K snapshot)."""
+    from . import sitetable
+    try:
+        t = sitetable.load('freddy_hardest')
+        if getattr(snap, 'machine', None) is None:
+            return bool(getattr(snap, 'is128', False)) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# jet_set_willy_2  (is_jet_set_willy_2)
+# ----------------------------------------------------------------------------
+
+def is_jet_set_willy_2(snap):
+    """48K, and every site of docs/sites/jet_set_willy_2.json holds the unpatched game's bytes."""
+    from . import sitetable
+    try:
+        t = sitetable.load('jet_set_willy_2')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+def is_the_sacred_armour_of_antiriad(snap):
+    """48K, and every site of docs/sites/the_sacred_armour_of_antiriad.json holds the unpatched game's bytes. A
+    SkoolKit snapshot says '48K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('the_sacred_armour_of_antiriad')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False

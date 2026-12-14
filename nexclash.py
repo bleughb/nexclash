@@ -42,6 +42,10 @@ import argparse, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, 'nexclash'))
+if sys.argv[1:2] == ['deps']:                           # dependency check (tools/depcheck.py): before the SkoolKit import, it must run without it
+    sys.path.insert(0, os.path.join(HERE, 'tools'))
+    import depcheck
+    sys.exit(depcheck.main(sys.argv[2:]))
 try:
     import skoolkit  # noqa
 except ImportError:
@@ -79,6 +83,9 @@ def main():
     if rest:
         ap.error('unrecognized arguments: ' + ' '.join(rest))
     buildcore.configure(a)
+    if a.cmd == 'contribute':                 # its hand-back checks live in nexclash/handback.py (no record depends on it)
+        from nexclash import handback
+        return handback.run(a, buildcore.run)
     return (devcli if a.cmd in DEV else buildcore).run(a)
 
 

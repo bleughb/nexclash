@@ -2958,6 +2958,30 @@
     }
    ]
   },
+  "865bbea7dd54c334f5ae41c24a0f2096": {
+   "game": "Freddy Hardest",
+   "doc": "freddy_hardest.md",
+   "nex": {
+    "plain": "393df8048ec3caf9a27188fd808d9710",
+    "sprites": "10f3cabe1600abbfa75ea5bec4fcd99a"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "freddy_hardest",
+     "game": "Freddy Hardest",
+     "doc": "freddy_hardest.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "393df8048ec3caf9a27188fd808d9710",
+      "sprites": "10f3cabe1600abbfa75ea5bec4fcd99a"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "e52f2171c0559eb1afc4dc71250a9003": {
    "game": "Galaxians clone (48K)",
    "doc": "galaxians.md",
@@ -4083,6 +4107,30 @@
       "sprites": "e7e16baae5df2b97ec66d615a0579f78"
      },
      "grade": "machine-played"
+    }
+   ]
+  },
+  "f7acb5c357c1d1dbb0be3a241c3571f5": {
+   "game": "Jet Set Willy II",
+   "doc": "jet_set_willy_2.md",
+   "nex": {
+    "plain": "af25f2c8f7f8b20d68adf8ae042a29fe",
+    "sprites": "edfacc7f51b8e0a721146e2067e9b941"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "jet_set_willy_2",
+     "game": "Jet Set Willy II",
+     "doc": "jet_set_willy_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "af25f2c8f7f8b20d68adf8ae042a29fe",
+      "sprites": "edfacc7f51b8e0a721146e2067e9b941"
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -6799,6 +6847,30 @@
       "enhanced_loading": "c7d2a28d655190b7c7aae295641aa236"
      },
      "grade": "player unconfirmed"
+    }
+   ]
+  },
+  "d56dd787554fb27e4dc8d20bd8cced91": {
+   "game": "The Sacred Armour of Antiriad (48K)",
+   "doc": "games/the_sacred_armour_of_antiriad.md",
+   "nex": {
+    "plain": "da6ff8f0b4bf648cb3ad9406e435c8b1",
+    "sprites": "0b30b6193bdea99adfdae837adf1bfa1"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "the_sacred_armour_of_antiriad",
+     "game": "The Sacred Armour of Antiriad (48K)",
+     "doc": "games/the_sacred_armour_of_antiriad.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "da6ff8f0b4bf648cb3ad9406e435c8b1",
+      "sprites": "0b30b6193bdea99adfdae837adf1bfa1"
+     },
+     "grade": "human-played"
     }
    ]
   },

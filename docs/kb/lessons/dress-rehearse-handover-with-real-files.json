@@ -1,0 +1,26 @@
+{
+ "id": "lesson.dress-rehearse-handover-with-real-files",
+ "kind": "method",
+ "claim": "SUCCESS (process): rehearse a hand-over path end to end with real files and a fresh agent before calling it ready; made-up bytes and the author's own runs miss what a newcomer hits first.",
+ "limit": "One game (a carried stamp, quick verify only) and one first-run agent; the full conversion by a newcomer was not rehearsed.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Contribution zip, reference zip, merge, import and quick verify passed on a real game, yet the rehearsal found a merge tool that read --help as a path and a quick verify that exited as failed because the first 2000 frames held no visible colour cells.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "rehearsal",
+  "third party",
+  "hand-over",
+  "help",
+  "quick",
+  "verify",
+  "real files"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
