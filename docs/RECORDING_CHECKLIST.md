@@ -1,5 +1,10 @@
 # Making a recording (Fuse)
 
+A recording is welcome and the strongest evidence, but not required to start: without one stage A0 lets the machine
+play the snapshot (`python -m nexclash.discover record`; labelled played_by machine, graded below a person's), and when
+the survey finds CALL sites no recording reached, `python -m nexclash.discover aim` searches for them first. A person's
+recording is still what proves a person-played path.
+
 Before recording: Options -> RZX -> turn OFF "autosave". Load the SAME .z80 you
 will give the agent (title screen or in game, keyboard controls) and use "Record from snapshot".
 Agent: an RZX alone is enough - `nexclash.py rzx extract R -o GAME.z80` gives its snapshot.

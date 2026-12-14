@@ -1,0 +1,26 @@
+{
+ "id": "lesson.machine-search-misses-typed-entry-calls",
+ "kind": "pitfall",
+ "claim": "FAILED (method): a saved-state input search that answers prompts and sweeps every key near a target still did not reach CALL sites behind a typed multi-key entry or inside a script interpreter's opcodes.",
+ "limit": "One adventure, about one million frames from the snapshot and seven states taken from a person's recording; longer runs or typed sequences were not tried.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Targeted discovery ended 3, 6 and 15 bytes short of three unreached CALL sites after 1,002,270 frames from 8 starts (456 s); the person's recording reached them by typing an entry, which single held keys never form.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "discovery",
+  "targeted",
+  "call site",
+  "unreached",
+  "typed entry",
+  "script",
+  "search"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

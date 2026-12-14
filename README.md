@@ -73,8 +73,8 @@ ships in the next release, for everyone.
 | `dead stack ... 54 needed` | record an RZX in Fuse (docs/RECORDING_CHECKLIST.md) and rerun with `--rzx MY.rzx` |
 | `unknown engine` / `needs a virtual read` / `FAILED` | start the runner (add it with an AI assistant, above) |
 
-Your own recordings are always welcome: `--rzx A.rzx --rzx B.rzx` analyses and
-verifies each one. A recording you supply is remembered as evidence for that game
+Your own recordings are always welcome (stage A0 starts without one):
+`--rzx A.rzx --rzx B.rzx` analyses and verifies each one. A recording you supply is remembered as evidence for that game
 (`nexclash/evidence.json`), so it only has to be proved once.
 
 ## Quick iterations

@@ -1,0 +1,26 @@
+{
+ "id": "lesson.own-font-densest-window",
+ "kind": "method",
+ "claim": "SUCCESS (method): to find a game's own font in memory, look for the densest 256-glyph window of screen-cell matches per byte alignment; a whole-alignment span fails when graphics with the same alignment sit near the font.",
+ "limit": "Two snapshots (one 48K, one 128K) and made-up fonts; fonts stored rotated, packed or drawn with masks are not found this way.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "A span check over every match of one alignment read nothing on a text adventure, because graphics glyphs 768 bytes away shared the alignment; the densest window read its prompts, menus and messages.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "screen text",
+  "font",
+  "glyph",
+  "own font",
+  "prompt",
+  "alignment",
+  "window"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
