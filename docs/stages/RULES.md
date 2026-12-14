@@ -6,8 +6,8 @@ Read this page, then your stage page (B1, B2 or B3), then the game's notes `game
 ## Files and shared code
 - Your files only: `nexclash/<slug>.py`, `asm/<slug>_hooks.asm`, `docs/profiles/<slug>.json`,
   `docs/sites/<slug>.json`, `games/<slug>.md`, `docs/records/<slug>.json`, `docs/kb/**/<slug>.json`, kept probes in
-  `tools/probes/`; ONE row appended at the END of the table in `nexclash/engines.py` and `is_<slug>` at the END of
-  `nexclash/detectors.py`. Any other shared-code change: stop and report it.
+  `tools/probes/`; a new game registers by its sites table (`"register": true`), no row or
+  detector. Any other shared-code change: stop and report it.
 - Never put game data (snapshots, recordings, ROMs, tapes, built .nex) in the repo. Existing builds stay byte-identical.
 - Never raise a doc size budget (`tools/doccheck.py`); shorten instead. Keep each file's line endings.
 - Names and titles are leads only: prove by bytes. SkoolKit 10.2 only; do not change the Python version.

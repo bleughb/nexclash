@@ -212,8 +212,8 @@ def literal_problems(table, files, ex, used, markers=None):
 
 
 def engine_modules(root=ROOT):
-    src = open(os.path.join(root, 'nexclash', 'engines.py'), encoding='utf-8').read()
-    return sorted(set(re.findall(r"^\s*\('(\w+)',\s*'is_", src, re.M)))
+    from . import enginerows
+    return enginerows.names(root)
 
 
 def game_files(root, engine, table):
