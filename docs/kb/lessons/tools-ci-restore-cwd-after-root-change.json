@@ -1,0 +1,25 @@
+{
+ "id": "lesson.tools-ci-restore-cwd-after-root-change",
+ "kind": "pitfall",
+ "claim": "learncheck helpers chdir to their ROOT: a check that points ROOT at a temp folder must restore the working directory, or the temp folder cannot be removed on Windows.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "A tools-ci case that set learncheck's ROOT to a temp folder left the cwd inside it (PR 573).",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "learncheck",
+  "ROOT",
+  "chdir",
+  "tempdir",
+  "cwd",
+  "Windows",
+  "tools-ci"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

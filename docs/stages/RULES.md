@@ -36,13 +36,13 @@ Read this page, then your stage page (B1, B2 or B3), then the game's notes `game
 - Model engine: `grep -n '^def \|^class ' nexclash/<model>.py`, then read only the functions your stage needs; at most two.
 - A question: `grep -n WORD docs/*.md docs/techniques/*.md docs/kb/lessons/*.json`, then read 30 lines around. Technique
   cards only when the notes name them. What the notes mark as proven is not re-derived.
-- First commit within 30 tool calls. After each numbered step: commit, push, update `RESUME.md` in your working folder
+- First commit within 30 tool calls. After each step: commit, push, update `RESUME.md` in your working folder
   (done / exact next command / learned so far). Never commit RESUME.md.
 
 ## Lessons
 Add each to `games/<slug>.md` "## Lessons": `- [tag] failed: what, evidence, cost, earlier warning sign`,
 `- [tag] worked: ...`, `- [tag] process: ...`. Tags: `card <id>`, `doc`, `tool`, `backlog`, `probe`, `kb`,
-`local: reason of 25+ characters`. Every retry and every change to the analyst's design gets a `failed:` line.
+`local: reason of 25+ characters`. Every retry or analyst design change gets a `failed:` line. Commit them in the PR: a squash merge drops body-only lessons.
 
 ## Git
 Commit with a trailer naming the model you are. Do not run `selftest.py --affected`; do not commit other games' stamps
