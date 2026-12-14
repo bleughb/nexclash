@@ -802,7 +802,7 @@ def b3(ctx):
             Step('the report names a .nxc that exists (else a C compiler or zx0 is missing)', fn=_nxc_made),
             Step('%s nexclash.py contribute <slug> --report <FOLDER>/nxc/<snapshot>_report.txt --reference --journal <FOLDER>/journal.jsonl -o <FOLDER>/nexclash_contribution_<slug>.zip' % PY,
                  argv=['nexclash.py', 'contribute', s, '--report', _nxc_report(ctx), '--reference', '--journal',
-                       os.path.join(ctx['rundir'], 'journal.jsonl'), '-o', _zip_path(ctx)], echo=40),
+                       os.path.join(ctx['rundir'], 'journal.jsonl'), '-o', _zip_path(ctx)], echo=40, env=_ref_env(ctx)),
             Step('both zips exist and are valid archives (zip 1 toolkit files, zip 2 your game files)', fn=_zip_ok)]
 
 
