@@ -1,0 +1,24 @@
+{
+ "id": "lesson.never-fetch-without-the-users-yes",
+ "kind": "method",
+ "claim": "SUCCESS (tool): a helper that can download or build software must default to off and print what is missing, where it comes from, its licence and that the user is asked first; an explicit flag turns it on.",
+ "limit": "One assembler; other tools that fetch (zx0 build) keep their own rules and were not re-audited.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "sjasm.py cloned and built the pinned assembler on any machine without a bundled binary; it now accepts a pinned-version copy on PATH or in an environment variable and builds only with --build or NEXCLASH_SJASMPLUS_BUILD=1.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "tool",
+ "words": [
+  "assembler",
+  "sjasmplus",
+  "consent",
+  "fetch",
+  "default off"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

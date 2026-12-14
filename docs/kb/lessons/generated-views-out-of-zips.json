@@ -1,0 +1,24 @@
+{
+ "id": "lesson.generated-views-out-of-zips",
+ "kind": "method",
+ "claim": "SUCCESS (tool): leave generated views out of a contribution unless hand-edited; a view taken from a stale branch conflicts as soon as another game lands, while the maintainer regenerates it from the records.",
+ "limit": "Checked against the merge tool's own rules and made-up zips; a real two-game collision was not replayed.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "STATUS.md, docs/VERIFICATION.md and verified.json differ in every contribution; contribute now drops each one that equals what the records generate and keeps a differing one.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "tool",
+ "words": [
+  "views",
+  "contribute",
+  "merge",
+  "baseline conflict",
+  "generated"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
