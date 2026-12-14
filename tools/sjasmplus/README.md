@@ -10,9 +10,11 @@ docs/profiles keep the assembled hex. You need it only to change or add hook cod
     python tools/sjasmplus/sjasm.py               path of the pinned sjasmplus
 
 `sjasm.py` uses `sjasmplus-1.24.0-linux-x86_64` here (static, checked by SHA-256 and
---version). Elsewhere (macOS, Windows, ARM) or if it will not run, it builds the pinned tag
-from source into ~/.cache/nexclash/ (~15 s; needs git, make, a C++ compiler). Any other
-version is refused. Both paths give byte-identical output (`asm2profile.py --check --all`).
+--version). Elsewhere (macOS, Windows, ARM) or if it will not run, it takes a copy on PATH or in
+NEXCLASH_SJASMPLUS that reports exactly the pinned version, or a cached build. It never fetches or builds
+by itself: with none of these it prints what is missing, where it comes from and its licence, and an AI agent
+asks the user first; after a yes `sjasm.py --build` (or NEXCLASH_SJASMPLUS_BUILD=1) builds the pinned tag
+into ~/.cache/nexclash/ (~15 s; needs git, make, a C++ compiler). Any other version is refused. Both paths give byte-identical output (`asm2profile.py --check --all`).
 
 Dizzy V (`asm/dizzy5_hooks.asm`) has no hooks section: dizzy5.py emits the bytes itself and
 selftest (the Dizzy V record's `dizzy5_asm` check, run with every Dizzy V rebuild) checks the
