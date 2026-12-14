@@ -8,6 +8,7 @@ game's cost file, and a plain "nothing recorded" under any heading with no conte
 """
 import fnmatch
 import json
+import os
 import re
 
 # a knowledge-only bundle (and merge_knowledge --apply) may hold exactly these paths; anything else is refused
@@ -31,6 +32,18 @@ def in_knowledge_dirs(rel):
 
 def is_knowledge_path(rel):
     return any(fnmatch.fnmatch(rel, g) for g in KNOWLEDGE_PATHS)
+
+
+TEMPLATE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools', 'templates', 'game_notes.md')
+
+
+def placeholders():
+    """The fill-in prompts of the notes template ("<why no approach failed this stage>"): longer than a bare word."""
+    try:
+        text = open(TEMPLATE, encoding='utf-8').read()
+    except OSError:
+        return []
+    return sorted({m for m in re.findall(r'<[^<>\n]{6,}>', text) if re.search(r'[ |]', m)})
 
 
 def lesson_bullets(text):
@@ -63,6 +76,10 @@ def missing(name, files, read, why=None):
     if not lesson_bullets(text):
         return ('%s has no "## Lessons" bullet: add a "## Lessons" section with at least one "- [tag] failed|worked|process: ..." '
                 'bullet (nothing new: "- [none: why] failed: -").' % rel)
+    left = [x for x in placeholders() if x in text]
+    if left:
+        return ('%s still holds %d template prompt(s), e.g. %s: write what happened in their place (nothing new: "[none: why]").'
+                % (rel, len(left), left[0]))
     if why is not None and not STOPPED.search(text) and not why.strip():
         return '%s needs one line saying why the work stopped: "Stopped: <why>" (or pass --note).' % rel
     return None
@@ -115,7 +132,7 @@ def build(name, files, read, learned, note='', patches=(), knowledge_only=False,
     lessons = ['[%s] %s%s' % (kind(x), x[:600], '' if f.startswith('games/') else '  (%s)' % f) for f, x in learned]
     cost = _cost(read('docs/kb/cost/%s.json' % s))
     ran = ['stages passed: %(stages)d, attempts: %(attempts)d, fails: %(fails)d, parks: %(parks)d, wall time: %(wall_s)s s' % journal] if journal else []
-    out = ['# Knowledge page: ' + name, '', 'Taken from the contributor\'s own files; nothing here was written by a model.']
+    out = ['# Knowledge page: ' + name, '', 'Assembled by code (no model call) from the contributor\'s own files; the notes quoted were written by the contributor or their assistant.']
     if note:
         out.append('Contributor note: ' + note)
     for head, rows in (('What was converted', conv), ('What is not covered', cover),
