@@ -38,7 +38,9 @@ def read_bundle(archive, strict=True):
     infos = archive.infolist()
     if len({i.filename for i in infos}) != len(infos):
         raise ValueError('duplicate archive members')
-    meta = json.loads(archive.read('CONTRIBUTION.json'))
+    if len(infos) > MC.MAX_MEMBERS or sum(i.file_size for i in infos) > MC.MAX_TOTAL:
+        raise ValueError('archive too large')
+    meta = json.loads(MC.read_member(archive, archive.getinfo('CONTRIBUTION.json'), MAX_FILE))
     expected = meta.get('files')
     if not isinstance(expected, dict):
         raise ValueError('invalid file manifest')
@@ -46,17 +48,21 @@ def read_bundle(archive, strict=True):
     for info in infos:
         name = info.filename
         if name in ('CONTRIBUTION.json', KP.JOURNAL) or info.is_dir():
+            if info.file_size > MAX_FILE:
+                raise ValueError('archive member too large: ' + name)
             continue                         # the journal is a reserved member: not a knowledge file (its counts are on the page)
         if name == KP.PAGE:
-            page = archive.read(info).decode('utf-8', 'replace')
+            page = MC.read_member(archive, info, MAX_FILE).decode('utf-8', 'replace')
         elif name.startswith('files/'):
             rel = name[len('files/'):]
             MC.destination(rel)
             if rel.lower().endswith(GAME_DATA) or (strict and not KP.is_knowledge_path(rel)):
                 raise ValueError('refused: %s is not a knowledge file (allowed: %s)' % (rel, ', '.join(KP.KNOWLEDGE_PATHS)))
-            if info.file_size > MAX_FILE:
-                raise ValueError('file too large: ' + rel)
-            files[rel] = archive.read(info)
+            if MC.name_problem(rel) or MC.type_problem(rel, b''):
+                raise ValueError('refused: %s is not a plain text file name' % rel)
+            files[rel] = MC.read_member(archive, info, MAX_FILE)
+            if MC.type_problem(rel, files[rel]):
+                raise ValueError('refused: %s is binary or executable content' % rel)
             if expected.get(rel) != hashlib.md5(files[rel]).hexdigest():
                 raise ValueError('file hash mismatch: ' + rel)
         elif strict:

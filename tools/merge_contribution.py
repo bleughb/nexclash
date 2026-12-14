@@ -1,11 +1,20 @@
 #!/usr/bin/env python3
 """Validate a contribution and its original hashes before importing on a new branch.
 
-    python tools/merge_contribution.py nexclash_contribution_GAME.zip
+    python tools/merge_contribution.py nexclash_contribution_GAME.zip [--allow-shared PATH ...]
 
 Requires a clean checkout. Legacy archives can add files, but cannot replace existing files.
 Reports and .nxc patches stay outside git in contrib_reports/.
+
+Nothing from the zip is run, and nothing is written until every check has passed: all checks use this checkout's own
+reviewed code (compiled files lying in the checkout are never loaded). A game's own files (runner.OWN_FILES), its
+appended registry lines, the generated views and shared lesson cards are taken. Anything else (tools/, .github/, .claude/,
+requirements, shared engine code) is printed under "Needs a maintainer decision" and refused, unless you name that exact
+path with --allow-shared after reading the contributed file. Never allowed by any flag: compiled or executable files,
+anything not text, git-ignored paths, .git* names, case clashes, hostile names. Review the branch diff before running
+any python from it; a new engine is arbitrary code by design: first run it in a sandbox.
 """
+import argparse
 import fnmatch
 import hashlib
 import json
@@ -19,9 +28,31 @@ import tempfile
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if __name__ == '__main__':          # a compiled file lying in the checkout (git-ignored, unchecked) is never loaded by this tool
+    import atexit
+    import shutil
+    sys.pycache_prefix = tempfile.mkdtemp(prefix='merge_pyc_')
+    atexit.register(shutil.rmtree, sys.pycache_prefix, True)
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from nexclash.userflow import ALLOWED, GAME_DATA, MAX_FILE, MAX_NXC  # noqa: E402
+
+
+MAX_MEMBERS = 2000                  # archive members
+MAX_TOTAL = 64 * 1024 * 1024        # declared bytes of all members together
+TEXT_EXT = ('.py', '.asm', '.json', '.md', '.txt', '.planned')      # the only file types a contribution may bring
+CONFIG_EXT = ('.yml', '.yaml', '.toml', '.cfg', '.ini')             # text, but never a game's own: shared, by decision only
+GIT_CONTROL = ('.git', '.gitattributes', '.gitmodules', '.gitconfig')
+BARE_NAMES = ('VERSION', 'LICENSE', 'THIRD-PARTY-NOTICES', '.gitignore')
+REPORT_EXT = ('.txt', '.md', '.json', '.log')
+VIEWS = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json')       # generated: expected in a bundle
+WIN_RESERVED = {'con', 'prn', 'aux', 'nul'} | {'com%d' % i for i in range(1, 10)} | {'lpt%d' % i for i in range(1, 10)}
+BINARY_MAGIC = (b'MZ', b'\x7fELF', b'\xca\xfe\xba\xbe', b'\xcf\xfa\xed\xfe', b'\xfe\xed\xfa', b'PK\x03\x04', b'\x1f\x8b',
+                b'7z\xbc\xaf', b'Rar!')
+
+
+class Refused(ValueError):
+    """Files were refused; the list was printed and nothing was written."""
 
 
 def git(*args):
@@ -32,9 +63,47 @@ def digest(data):
     return hashlib.md5(data).hexdigest()
 
 
+def read_member(archive, info, limit):
+    """A member's bytes, never more than `limit` and exactly the size its header says (a lying header cannot get past)."""
+    if info.file_size > limit:
+        raise ValueError('archive member too large: ' + info.filename)
+    with archive.open(info) as stream:
+        data = stream.read(limit + 1)
+    if len(data) != info.file_size:
+        raise ValueError('archive member differs from its header: ' + info.filename)
+    return data
+
+
+def name_problem(relative):
+    """Why a path may never be written (None when fine): hostile names, git control names, compiled folders."""
+    if len(relative) > 200:
+        return 'path longer than 200 characters'
+    for part in relative.split('/'):
+        low = part.lower()
+        if part != part.rstrip('. ') or any(ord(c) < 32 or c in '<>"|?*' for c in part):
+            return 'name with a trailing dot or space, a control character or a Windows-forbidden character'
+        if low.split('.')[0] in WIN_RESERVED:
+            return 'Windows device name'
+        if low == '__pycache__':
+            return 'compiled-code folder'
+        if low in GIT_CONTROL:
+            return 'git control name'
+    return None
+
+
+def type_problem(relative, data):
+    name = relative.rsplit('/', 1)[-1]
+    if name not in BARE_NAMES and PurePosixPath(name).suffix.lower() not in TEXT_EXT + CONFIG_EXT:
+        return 'not a text file type (allowed: %s)' % ' '.join(TEXT_EXT + CONFIG_EXT)
+    if b'\0' in data or data.startswith(BINARY_MAGIC):
+        return 'binary or executable content'
+    return None
+
+
 def destination(relative):
     parts = relative.split('/')
-    if not relative or any(p in ('', '.', '..') for p in parts) or '\\' in relative or ':' in relative:
+    if not relative or any(p in ('', '.', '..') for p in parts) or '\\' in relative or ':' in relative \
+            or any(ord(c) < 32 for c in relative):
         raise ValueError('refused path: ' + relative)
     root = Path(ROOT).resolve()
     path = root.joinpath(*parts)
@@ -50,11 +119,11 @@ def destination(relative):
 def validate(archive):
     """Read and validate the whole archive before creating a branch or writing files."""
     infos = archive.infolist()
-    if len(infos) != len({i.filename for i in infos}):
+    if len(infos) != len({i.filename for i in infos}) or len(infos) != len({i.filename.lower() for i in infos}):
         raise ValueError('duplicate archive members')
-    if archive.getinfo('CONTRIBUTION.json').file_size > MAX_FILE:
-        raise ValueError('contribution metadata too large')
-    meta = json.loads(archive.read('CONTRIBUTION.json'))
+    if len(infos) > MAX_MEMBERS or sum(i.file_size for i in infos) > MAX_TOTAL:
+        raise ValueError('archive too large (limit %d members, %d MB)' % (MAX_MEMBERS, MAX_TOTAL >> 20))
+    meta = json.loads(read_member(archive, archive.getinfo('CONTRIBUTION.json'), MAX_FILE))
     expected, originals = meta['files'], meta.get('base_files')
     if not isinstance(expected, dict):
         raise ValueError('invalid file manifest')
@@ -69,6 +138,8 @@ def validate(archive):
     for info in infos:
         name = info.filename
         if name in ('CONTRIBUTION.json', 'KNOWLEDGE.md', 'journal.jsonl') or info.is_dir():
+            if info.file_size > MAX_FILE:
+                raise ValueError('archive member too large: ' + name)
             continue        # the knowledge page and the reserved run journal: checked by merge_knowledge, not imported
         if stat.S_ISLNK(info.external_attr >> 16):
             raise ValueError('refused archive symlink: ' + name)
@@ -79,7 +150,7 @@ def validate(archive):
                 raise ValueError('refused toolkit file: ' + rel)
             if info.file_size > MAX_FILE:
                 raise ValueError('toolkit file too large: ' + rel)
-            data = archive.read(info)
+            data = read_member(archive, info, MAX_FILE)
             if expected.get(rel) != digest(data):
                 raise ValueError('file hash mismatch: ' + rel)
             current = target.read_bytes() if target.exists() else None
@@ -95,7 +166,7 @@ def validate(archive):
             seen.add(rel)
         elif name.startswith(('reports/', 'patches/')):
             kind, rel = name.split('/', 1)
-            if PurePosixPath(rel).name != rel or '\\' in rel:
+            if PurePosixPath(rel).name != rel or '\\' in rel or name_problem(rel):
                 raise ValueError('refused report/patch name: ' + name)
             target = destination('contrib_reports/' + branch + '/' + rel)
             if target in extras or target.exists():
@@ -103,13 +174,13 @@ def validate(archive):
             is_patch = kind == 'patches'
             if info.file_size > (MAX_NXC if is_patch else MAX_FILE):
                 raise ValueError('report/patch too large: ' + name)
-            data = archive.read(info)
+            data = read_member(archive, info, MAX_NXC if is_patch else MAX_FILE)
             if is_patch:
                 if not rel.lower().endswith(('.nxc', '.nxcr')) or meta.get('patches', {}).get(rel) != digest(data):
                     raise ValueError('patch hash/type mismatch: ' + rel)
                 patches.add(rel)
             else:
-                if rel.lower().endswith(GAME_DATA):
+                if rel.lower().endswith(GAME_DATA) or not rel.lower().endswith(REPORT_EXT) or b'\0' in data:
                     raise ValueError('refused report type: ' + rel)
                 reports.add(rel)
             extras[target] = data
@@ -135,7 +206,7 @@ def validate(archive):
 
 
 def publish(files):
-    """Replace files atomically; restore prior bytes if any write fails."""
+    """Replace files atomically; restore prior bytes if any write fails. -> what rollback() needs to undo it."""
     backups = {p: p.read_bytes() if p.exists() else None for p in files}
     created_dirs = []
     try:
@@ -154,27 +225,106 @@ def publish(files):
                 if os.path.exists(temporary):
                     os.remove(temporary)
     except BaseException:
-        for path, data in backups.items():
-            if data is None:
-                path.unlink(missing_ok=True)
-            elif not path.exists() or path.read_bytes() != data:
-                path.write_bytes(data)
-        for directory in reversed(created_dirs):
-            directory.rmdir()
+        rollback((backups, created_dirs))
         raise
+    return backups, created_dirs
 
 
-def own_files_report(meta, files):
-    """The shared files a full bundle changes (reported, never refused): the runner's own-files check on the bundle."""
-    import runner
+def rollback(undo):
+    backups, created_dirs = undo
+    for path, data in backups.items():
+        if data is None:
+            path.unlink(missing_ok=True)
+        elif not path.exists() or path.read_bytes() != data:
+            path.write_bytes(data)
+    for directory in reversed(created_dirs):
+        directory.rmdir()
+
+
+def ignored_paths(relatives):
+    """Which of these paths git ignores (a path git ignores never shows in a branch diff)."""
+    if not relatives:
+        return set()
+    r = subprocess.run(['git', '-C', ROOT, 'check-ignore', '-z', '--stdin'], input=b'\0'.join(p.encode() for p in relatives),
+                       capture_output=True)
+    if r.returncode not in (0, 1):
+        raise ValueError('git check-ignore failed: ' + r.stderr.decode('utf-8', 'replace').strip())
+    return {x.decode() for x in r.stdout.split(b'\0') if x}
+
+
+def scope_problem(relative, data, slug, has_record, runner):
+    """None when a contribution for `slug` may bring this file as it is; else why it needs a maintainer decision."""
+    if relative in VIEWS or fnmatch.fnmatch(relative, 'docs/kb/lessons/*.json'):
+        return None                                  # generated views and shared lesson cards: expected (reviewed as knowledge)
+    if relative in runner.REGISTRY:                  # two registry files: only the appended entry of this game
+        problems = runner.bundle_foreign(slug, {relative: data}, ROOT)
+        return problems[0].split(': ', 1)[-1] if problems else None
+    if runner.own_file(relative, slug):
+        if relative.startswith('tools/probes/') and not relative.rsplit('/', 1)[-1].startswith(slug + '_'):
+            return 'a probe not named %s_*: probes are shared code' % slug
+        if not has_record and relative.startswith(('nexclash/', 'asm/', 'tools/')) and os.path.isfile(os.path.join(ROOT, *relative.split('/'))):
+            return 'replaces a file already in the checkout, and %s has no record here' % slug
+        return None
+    if PurePosixPath(relative).suffix.lower() in CONFIG_EXT or relative.startswith(('.github/', '.claude/')):
+        return 'CI / agent configuration'
+    if relative.startswith('tools/') or relative in ('requirements.txt', 'selftest.py', 'nexclash.py', '.gitignore'):
+        return 'shared tool, requirement or checkout setting'
+    return 'shared file, not this game\'s own'
+
+
+def decide(meta, files, allow):
+    """Before anything is written: -> (refused outright {path: why}, needing a decision {path: why}, allowed by flag {path: why}).
+    Only this checkout's own code runs here. `allow`: the paths the maintainer named with --allow-shared."""
+    import runner                                    # tools/runner.py of THIS checkout, as reviewed: the zip has not been written
     from nexclash.reference_pack import stem
     root = Path(ROOT).resolve()
-    new = {p.relative_to(root).as_posix(): d for p, d in files.items() if 'contrib_reports' not in p.relative_to(root).parts[:1]}
-    return runner.bundle_foreign(stem(meta['game']), new, ROOT)
+    slug = stem(meta['game'])
+    new = {p.relative_to(root).as_posix(): d for p, d in files.items() if p.relative_to(root).parts[0] != 'contrib_reports'}
+    unknown = sorted(set(allow) - set(new))
+    if unknown:
+        raise ValueError('--allow-shared names a file the contribution does not change: ' + ', '.join(unknown))
+    tracked = {t.lower(): t for t in git('ls-files', '-z').split('\0') if t}
+    lowered = {}
+    for rel in new:
+        lowered.setdefault(rel.lower(), []).append(rel)
+    ignored = ignored_paths(sorted(new))
+    has_record = os.path.isfile(os.path.join(ROOT, 'docs', 'records', slug + '.json'))
+    hard, needs, allowed = {}, {}, {}
+    for rel, data in sorted(new.items()):
+        why = name_problem(rel) or type_problem(rel, data)
+        if not why and rel in ignored:
+            why = 'git-ignored path (it would never show in the branch diff)'
+        if not why and (len(lowered[rel.lower()]) > 1 or tracked.get(rel.lower(), rel) != rel):
+            why = 'differs only by letter case from another path'
+        if why:
+            hard[rel] = why
+            continue
+        why = scope_problem(rel, data, slug, has_record, runner)
+        if why:
+            (allowed if rel in allow else needs)[rel] = why
+    return hard, needs, allowed
 
 
-def main():
-    archive_path = Path(sys.argv[1]).resolve()
+def print_decisions(hard, needs):
+    if needs:
+        print('Needs a maintainer decision (files that are not this game\'s own; read each contributed file, then name it with '
+              '--allow-shared PATH):')
+        for rel, why in needs.items():
+            print('  %s: %s' % (rel, why))
+    if hard:
+        print('Refused, no flag allows these:')
+        for rel, why in hard.items():
+            print('  %s: %s' % (rel, why))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description='Validate a contribution zip and import it on a new branch.')
+    ap.add_argument('archive')
+    ap.add_argument('--allow-shared', action='append', default=[], metavar='PATH',
+                    help='take this one shared file of the zip (repeat per file; read it first)')
+    a = ap.parse_args(argv)
+    allow = {x.replace('\\', '/') for x in a.allow_shared}
+    archive_path = Path(a.archive).resolve()
     status = git('status', '--porcelain=v1', '-z', '--untracked-files=all')
     dirty = [s for s in status.split('\0') if s and not (
         s.startswith('?? ') and Path(ROOT, s[3:]).resolve() == archive_path)]
@@ -182,25 +332,31 @@ def main():
         raise ValueError('checkout has local changes; commit/stash them or use a clean worktree')
     with zipfile.ZipFile(archive_path) as archive:
         meta, branch, files = validate(archive)
+        hard, needs, allowed = decide(meta, files, allow)
+        if hard or needs:
+            print_decisions(hard, needs)
+            raise Refused('%d file(s) refused; nothing was written and nothing from the zip was run' % (len(hard) + len(needs)))
         import merge_knowledge        # the same check and page as `merge_knowledge.py BUNDLE`; refuses a bundle with no lessons
         merge_knowledge.check_full(archive, meta, ROOT)
     previous = git('branch', '--show-current') or git('rev-parse', 'HEAD')
     git('checkout', '-b', branch)
+    undo = None
     try:
-        publish(files)
+        undo = publish(files)
+        print('game %s, package %s, note: %s' % (meta['game'], meta.get('package_version'), meta.get('note')))
+        if allowed:
+            print('Shared files taken because you named them (review the diff before running ANY python on the branch):')
+            for rel, why in allowed.items():
+                print('  %s: %s' % (rel, why))
+        print('branch %s; validated files:' % branch)
+        for path in files:
+            print('  ' + str(path.relative_to(Path(ROOT).resolve())))
     except BaseException:
+        if undo:
+            rollback(undo)
         git('checkout', previous)
         git('branch', '-D', branch)
         raise
-    print('game %s, package %s, note: %s' % (meta['game'], meta.get('package_version'), meta.get('note')))
-    shared = own_files_report(meta, files)
-    if shared:
-        print('Needs a maintainer decision (files that are not this game\'s own):')
-        for line in shared:
-            print('  ' + line)
-    print('branch %s; validated files:' % branch)
-    for path in files:
-        print('  ' + str(path.relative_to(Path(ROOT).resolve())))
 
 
 if __name__ == '__main__':
