@@ -1063,6 +1063,12 @@ def cmd_init(a, stages):
         if getattr(a, key) and not os.path.isfile(getattr(a, key)):
             print('init: the %s %s is not a file' % (what, getattr(a, key)))
             return 2
+    import glob
+    taken = sorted(glob.glob(os.path.join(ROOT, 'nexclash', a.slug + '_*.py')) + glob.glob(os.path.join(ROOT, 'asm', a.slug + '_*.asm')))
+    if taken:
+        print('init: slug %s is the start of another game\'s file names (%s): its files would count as yours and fail the '
+              'rules check at hand-in. Choose a longer slug, such as %s48 for a 48K edition' % (a.slug, os.path.basename(taken[0]), a.slug))
+        return 2
     if os.path.exists(os.path.join(ROOT, 'docs', 'records', a.slug + '.json')) or os.path.exists(os.path.join(ROOT, 'nexclash', a.slug + '.py')):
         print('init: %s is already a game of this toolkit (record or engine exists): choose another slug, or `python nexclash.py auto` for it' % a.slug)
         return 2
