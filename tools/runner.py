@@ -373,11 +373,24 @@ def _open_list(ctx):
         return []
 
 
+def _machine_count_line(ctx, items):
+    """The ONE notes line for the machine-played open calls (they need no B1 disposition; open_calls.json lists them)."""
+    recs = (['machine.rzx'] if not ctx['run'].get('rzx') else []) + (['aim.rzx'] if any(
+        v.get('reached') for v in _discovery(ctx).get('targets', {}).values()) else [])
+    return ('- Machine-played calls: %d (recording: %s, played_by machine; listed in survey/%s; a person\'s recording upgrades them)'
+            % (sum(1 for s in items if s['level'] == 'machine-played'), ' + '.join(recs) or 'none', OPEN_FILE))
+
+
 def _open_named(ctx):
-    """A0 notes test: every open call named on its own `Open call` line with an evidence level no stronger than the runner's
-    (`code-only` for a `none`: the code was read, not run)."""
-    named = open_call_notes(_notes(ctx) or '')
-    for s in _open_list(ctx):
+    """A0 notes test: each open call below machine-played named on its own `Open call` line with an evidence level no stronger
+    than the runner's (`code-only` for a `none`: the code was read, not run); the machine-played ones counted on ONE line."""
+    notes = _notes(ctx) or ''
+    named = open_call_notes(notes)
+    items = _open_list(ctx)
+    n = sum(1 for s in items if s['level'] == 'machine-played')
+    for s in items:
+        if s['level'] == 'machine-played' and s['site'] not in named:
+            continue                                        # counted on the Machine-played calls line
         h = '%d -> %d (%s; runner: %s)' % (s['site'], s['target'], s['what'], s['level'])
         if s['site'] not in named:
             return ('games/%s.md names no `- Open call %d -> %d: %s. ... Disposition: not yet (stage B1)` line: every open call '
@@ -387,6 +400,11 @@ def _open_named(ctx):
             return 'Open call %s: no evidence level (one of %s)' % (h, ', '.join(EVIDENCE))
         if EVIDENCE.index(lv) < EVIDENCE.index(s['level']) and not (lv == 'code-only' and s['level'] == 'none'):
             return 'Open call %s: the notes say %s, stronger than the evidence the runner found' % (h, lv)
+    if n or _machine_used(ctx):
+        got = re.match(r'\s*(\d+)', _note_line(notes, 'Machine-played calls'))
+        if not got or int(got.group(1)) != n:
+            return ('the survey used a machine recording (played_by machine): games/%s.md needs the one line the check printed, '
+                    '`%s`' % (ctx['slug'], _machine_count_line(ctx, items)))
     return None
 
 
@@ -450,15 +468,18 @@ def _a0_verdict(ctx):
     items = open_calls(js, person=bool(ctx['run'].get('rzx')))
     with open(os.path.join(d, OPEN_FILE), 'w', encoding='utf-8') as f:
         json.dump({'gate': gate.group(1), 'levels': list(EVIDENCE), 'dispositions': list(DISPOSITIONS), 'sites': items}, f, indent=1)
-    if items and not ctx.get('preview'):
+    if (items or _machine_used(ctx)) and not ctx.get('preview'):
         rep = ctx.setdefault('report', [])
-        rep.append('OPEN CALLS (GATE %s; a report, not a stop): %d CALL site(s) to screen writers no person was seen running, in %s. '
-                   'Copy each line into games/%s.md (Suitability and coverage), add what the target draws if you know more; '
-                   'B1 gives each `none` / `code-only` one its disposition (%s):'
+        low = [s for s in items if s['level'] != 'machine-played']
+        rep.append('OPEN CALLS (GATE %s; a report, not a stop): %d CALL site(s) to screen writers no person was seen running '
+                   '(all in %s). Copy these lines into games/%s.md (Suitability and coverage), add what a target draws if you know '
+                   'more; B1 gives each `- Open call` its disposition (%s):'
                    % (gate.group(1), len(items), os.path.join(d, OPEN_FILE), ctx['slug'], ' | '.join(DISPOSITIONS)))
         rep += ['- Open call %d -> %d (0x%04X -> 0x%04X): %s. %s; %s. Disposition: not yet (stage B1)' % (
                 s['site'], s['target'], s['site'], s['target'], s['level'], s['what'], re.sub(r'start\(s\) \([^)]*\)', 'start(s)', s['tried']))
-                for s in items]
+                for s in low]
+        if len(low) < len(items) or _machine_used(ctx):
+            rep.append(_machine_count_line(ctx, items))
         if gate.group(1) != 'OK':
             rep.append('Stronger evidence is welcome, never required: a recording that reaches them (docs/RECORDING_CHECKLIST.md), '
                        'then `check --rzx FILE`.')
@@ -475,9 +496,6 @@ def _a0_notes(ctx):
     why = _open_named(ctx)
     if why:
         return why
-    if _machine_used(ctx) and len(_note_line(notes, 'Machine-found')) < 15:
-        return ('the survey used a machine recording (played_by machine): add a line `Machine-found:` to games/%s.md saying which '
-                'recording and which sites the machine found (survey.md, Discovery)' % ctx['slug'])
     rest = _notes_unfilled(ctx)                             # stage_close --dry-run reads the whole file, not only the A0 sections
     if rest:
         return ('%s. The title and the later sections (Next session, Patch plan, Lessons, Friction, Technique use, Lesson use) '
@@ -668,8 +686,8 @@ def a0(ctx):
                    once=True),
               Step('survey.md has a GATE line; a known engine or an unsuitable game stops here for the user; a GATE that is not OK is reported '
                    '(survey/open_calls.json: each open CALL site with its evidence level), not a stop', fn=_a0_verdict),
-              Step('notes: Snapshot and start, Suitability and coverage, Observations hold no template text; Suitability has `Decision: suitable` '
-                   'and one `- Open call <site> -> <target>: <level>. ...` line per open call', fn=_a0_notes),
+              Step('notes: Snapshot and start, Suitability and coverage, Observations hold no template text; Suitability has `Decision: suitable`, '
+                   'one `- Open call <site> -> <target>: <level>. ...` line per open call below machine-played, the `Machine-played calls: N` line', fn=_a0_notes),
               Step('%s tools/stage_close.py --dry-run <slug>   (PASS)' % PY, argv=['tools/stage_close.py', '--dry-run', s], need=['PASS'])]
     if not _a0_closed(ctx):
         steps.append(Step('%s tools/stage_close.py <slug> --stage 0 --note "intake" --survey <FOLDER>/survey --no-usage   (the kb entry)' % PY,
@@ -1449,21 +1467,24 @@ def selfcheck_path():
         oc = {s['site']: s['level'] for s in _open_list(ctx)}
         rep = '\n'.join(rc['report'])
         want(oc == {41000: 'none', 41100: 'machine-played'} and 'OPEN CALLS' in rep and '9000 frames explored' in rep and
-             '- Open call 41000 -> 50000 (0xA028 -> 0xC350): none. attribute-only' in rep and '2 start(s);' not in rep, 'A0: open calls or their report wrong: %r %r' % (oc, rep[:200]))
+             '- Open call 41000 -> 50000 (0xA028 -> 0xC350): none. attribute-only' in rep and '2 start(s);' not in rep and
+             'Open call 41100' not in rep and '- Machine-played calls: 1 (recording: aim.rzx' in rep,
+             'A0: open calls or their report wrong (machine-played: one count line, not a line each): %r %r' % (oc, rep[:300]))
         msg = _a0_notes(ctx) or ''
         want('Open call 41000' in msg and 'NEED' not in msg, 'A0: an unnamed open call passed the notes test: %r' % msg[:120])
         with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
-            f.write('- Open call 41000 -> 50000: person-played. Attribute-only effect. Disposition: not yet (stage B1)\n'
-                    '- Open call 0xA08C -> 50000: machine-played. Found by the aimed search. Disposition: not yet (stage B1)\n')
+            f.write('- Open call 41000 -> 50000: person-played. Attribute-only effect. Disposition: not yet (stage B1)\n')
         want('stronger than the evidence' in (_a0_notes(ctx) or ''), 'A0: an open call claiming person-played passed')
         with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
             f.write('- Open call 41000 -> 50000: none. Attribute-only effect, high-score table. Disposition: not yet (stage B1)\n')
-        want('Machine-found' in (_a0_notes(ctx) or ''), 'A0: a machine-reached site passed without a Machine-found line')
+        want('Machine-played calls: 1' in (_a0_notes(ctx) or ''), 'A0: machine-played sites passed without the count line')
+        with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
+            f.write('- Machine-played calls: 3 (aim.rzx)\n')
+        want('Machine-played calls: 1' in (_a0_notes(ctx) or ''), 'A0: a wrong machine-played count passed')
+        with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
+            f.write('- Machine-played calls: 1 (recording: aim.rzx, played_by machine)\n')
         with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
             f.write('- Open call 41000 -> 50000: code-only, none seen. Read: prints the table. Disposition: not yet (stage B1)\n')
-        want('Machine-found' in (_a0_notes(ctx) or ''), 'A0: code-only for a site the runner found unreached was refused')
-        with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
-            f.write('- Machine-found: 41100 reached by the aimed machine recording aim.rzx\n')
         want(_a0_notes(ctx) is None, 'A0: every open call named with its level, still not a pass: %r' % (_a0_notes(ctx) or '')[:120])
         # B1: every open call below machine-played needs a disposition; `not safe` stops for the user; entry needs disassembly
         want('Disposition:` must start' in (need(_open_disposed) or ''), 'B1: an open call without a disposition passed')

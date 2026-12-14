@@ -9,8 +9,9 @@ Stage: <stage done, what is open>. Inputs: <file names, sha256 first 12, recordi
 <machine, PC, IM, SP, border; plain-.nex boot line from the survey>
 
 ## Suitability and coverage (stage 0)
-<moving figures yes / unclear / no; GATE line; the A0 check prints one `- Open call` line per open call: copy each, or delete the line below if none>
+<moving figures yes / unclear / no; GATE line; copy the `- Open call` and `- Machine-played calls` lines the A0 check prints; delete a line below it does not print>
 - Open call <site> -> <target>: <level from the A0 check output>. <what it draws>. Disposition: <not yet (stage B1) | entry | own-site | fallback: evidence>
+- Machine-played calls: <count and recording, as the A0 check prints it>
 - Decision: <suitable | not suitable: why | needs a recording: what>
 
 ## Observations (basis; scope: this recording)
