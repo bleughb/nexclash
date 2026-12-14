@@ -1,0 +1,26 @@
+{
+ "id": "lesson.check-command-before-the-import-it-checks",
+ "kind": "pitfall",
+ "claim": "A launcher command that reports missing dependencies (nexclash.py deps) must run before the launcher's own SkoolKit import, or it dies with an ImportError exactly when it is needed.",
+ "limit": "Only the launcher imports SkoolKit at module level; tools/depcheck.py itself uses the standard library only.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "nexclash.py imports skoolkit at the top; the deps command is dispatched before that import, so it works on a checkout with nothing installed.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "launcher",
+  "deps",
+  "depcheck",
+  "import",
+  "skoolkit",
+  "missing",
+  "first run"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

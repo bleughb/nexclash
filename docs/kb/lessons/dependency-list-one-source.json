@@ -1,0 +1,27 @@
+{
+ "id": "lesson.dependency-list-one-source",
+ "kind": "method",
+ "claim": "Keep the dependency table generated from one JSON plus requirements.txt and the pin files; a self-check that fails on drift (planted: a changed cell, a changed pin) stops the list going stale.",
+ "limit": "Versions of pip packages, sjasmplus and ZX0 are read from their own pin files, never copied into the JSON; licence and author are checked by hand against installed metadata.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "docs/DEPENDENCIES.md is generated from docs/dependencies.json; tools/depcheck.py --selfcheck compares them, the ruff pin with CI, and plants a changed cell and a changed pin to prove the check fails.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "process",
+ "words": [
+  "dependencies",
+  "table",
+  "drift",
+  "pins",
+  "requirements",
+  "self-check",
+  "generated",
+  "licence"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
