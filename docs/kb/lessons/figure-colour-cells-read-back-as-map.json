@@ -12,8 +12,8 @@
   },
   {
    "game": "games/the_sacred_armour_of_antiriad.md",
-   "text": "Held: gameplay readers hit the cells the painter 0xBCC0 fills with the figure colour (0xC624 5,452 of 15,131 reads, 0xC61A 4,172 of 4,578, 0xC31A 2,260 of 6,856), so the paint cannot be dropped without a hidden copy of the colour map.",
-   "quote": "GAMEPLAY READS THE PAINTED CELLS",
+   "text": "Held, then designed: readers hit painted cells (0xC624 5,452 of 15,131 reads). Census: one builder (0xCACA, 11 sites), but all of 0x5B00-0xFFFF is read so no rebase; page-swapped shadow, about 23 hook sites, scenery model SC3 (strict SC goes stale).",
+   "quote": "S = a 768-byte plane in a Next RAM page",
    "shown_on": "analysis"
   },
   {

@@ -1,0 +1,32 @@
+{
+ "game": "jet_set_willy_2",
+ "stages": [
+  {
+   "calls": 0,
+   "causes": [],
+   "date": "2026-12-14",
+   "hours": 3.5,
+   "retries": 0,
+   "rounds": 1,
+   "stage": "analysis",
+   "survey_skipped": "the 201,521-frame survey needs two 67-minute passes and was still running; the whole-recording C-simulator census and Python scans of the memory, pixel and attribute ranges replace it for this analysis",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  },
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-14",
+   "hours": null,
+   "retries": 0,
+   "rounds": 1,
+   "stage": "3",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}

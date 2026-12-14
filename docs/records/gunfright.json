@@ -128,7 +128,7 @@
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "f9a0c983d7d91920",
+   "nexclash/detectors.py": "eaa0280d4b346ff3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -137,8 +137,8 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "5e829662888c1281",
-   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/engines.py": "bcaf7f91068828a3",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
    "nexclash/gunfright.py": "e72a9a44aa7b0010",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
@@ -173,8 +173,9 @@
    "rom": "sinclair",
    "dispatch": "8ac85c64a9707177"
   },
-  "date": "2026-12-13",
-  "accepted": "gunfright"
+  "date": "2026-12-14",
+  "accepted": "gunfright",
+  "via": "row"
  },
  "verified": {
   "deps": {
@@ -193,11 +194,11 @@
    "docs/profiles/gunfright_enhanced.json": "6f1aab0116e24f7e",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "769ec8846b4f20bb",
+   "nexclash/detectors.py": "eaa0280d4b346ff3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -206,7 +207,8 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/engines.py": "bcaf7f91068828a3",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
    "nexclash/gunfright.py": "e72a9a44aa7b0010",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
@@ -214,7 +216,7 @@
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/nxc.py": "43be8b1d79bd8b09",
    "nexclash/recolour.py": "868e8f96699d6e9a",
@@ -233,13 +235,16 @@
    "nexclash/tid_layer2.py": "bc9beda611be4d53",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
    "recipe": "2dfc9f374e78556a",
    "proof": "0a19a49f2e4017a3",
-   "rom": "sinclair"
+   "rom": "sinclair",
+   "dispatch": "8ac85c64a9707177"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-14",
+  "accepted": "gunfright",
+  "via": "row"
  }
 }
