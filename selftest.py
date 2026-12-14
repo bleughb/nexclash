@@ -1829,6 +1829,10 @@ def tools_check(src, ci=False):
           'refused), attract, seeds, stuck files%s' % (
               'OK' if not sbad else 'FAIL', '' if not sbad else ' (%s)' % str(sbad)[:300]))
     cbad += len(sbad)
+    from nexclash import discover, screenread    # A0 discovery: made-up font, screens, prompts and game, no game data
+    dsb = screenread.selfcheck() + discover.selfcheck()
+    print('%-4s tools: discovery - own font found in memory (odd address, letters-only, inverse, bold, hidden rows), prompt rules with never-press words, a far room aimed at and reached (replay proves it), a dead address NOT REACHED%s' % ('OK' if not dsb else 'FAIL', '' if not dsb else ' (%s)' % str(dsb)[:300]))
+    cbad += len(dsb)
     from nexclash import tape2snap              # `python -m nexclash.tape2snap`: made-up tapes, no game data
     tsb = tape2snap.selfcheck()
     print('%-4s tools: tape2snap - made-up tapes: loader + code = RUNNING (exit 0; tape left or cut = exit 3 unless --accept-tape-left), '

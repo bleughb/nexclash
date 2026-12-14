@@ -18,7 +18,8 @@ Offer the optional items separately, each with what it buys. Never send, upload,
 Do not walk docs/PLAYBOOK.md by hand: the stage runner starts at the true beginning and prints the next step (stages A0 survey,
 A1 design, B1 hooks, B2 verifier, B3 prove and hand in). Keep FOLDER outside the checkout; RESUME.md goes in FOLDER, never the checkout.
 `python tools/runner.py -d FOLDER init SLUG --snapshot GAME.z80 --rzx R.rzx` (`--path maintainer` only for a maintainer, who may
-add `--start B1` when the analysis, notes and branch already exist)
+add `--start B1` when the analysis, notes and branch already exist). A recording is welcome, stronger evidence, not required:
+without `--rzx` stage A0 lets the machine play the snapshot (a recording labelled played_by machine).
 `python tools/runner.py -d FOLDER next` prints the current stage's page, its exit test and stop rule;
 `python tools/runner.py -d FOLDER check [--timeout S]` runs that exit test (waits S seconds, default 90; exit 0 pass, 1 fail, 2 needs the
 user, 3 parked, 124 still running or killed: run it again, nothing is counted). `unpark` needs the user's own words.

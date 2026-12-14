@@ -37,6 +37,12 @@ COMMON = {'THE', 'AND', 'OF', 'TO', 'IN', 'IS', 'IT', 'YOU', 'YOUR', 'PRESS', 'K
           'KEYBOARD', 'PULSA', 'TECLA', 'PARA', 'JUEGO', 'DE', 'LA', 'EL', 'TASTE', 'SPIEL', 'DIE', 'DER', 'UND'}
 JUNK = set('~[]{}|^@#$%&*\\`')
 LADDER = ('SPACE', 'ENTER', '0', '1', 'K:FIRE')
+# a redefine-keys screen asks for one control at a time: each gets its own key (the movement learning finds them after)
+DEFINE = {'LEFT': 'O', 'IZQUIERDA': 'O', 'LINKS': 'O', 'GAUCHE': 'O', 'RIGHT': 'P', 'DERECHA': 'P', 'RECHTS': 'P',
+          'DROITE': 'P', 'UP': 'Q', 'ARRIBA': 'Q', 'OBEN': 'Q', 'HAUT': 'Q', 'DOWN': 'A', 'ABAJO': 'A', 'UNTEN': 'A',
+          'BAS': 'A', 'FIRE': 'M', 'DISPARO': 'M', 'FUEGO': 'M', 'FEUER': 'M', 'JUMP': 'N', 'SALTO': 'N', 'SPRUNG': 'N',
+          'PAUSE': 'H', 'PAUSA': 'H', 'ABORT': 'K', 'QUIT': 'K', 'SELECT': 'L'}
+DEFINE_CONTEXT = r'DEFIN|\bKEY FOR\b|\bKEYS?\b.*\?|TECLA PARA|TASTE FU|TOUCHE POUR|\bSELECT KEYS\b|\bPRESS (A )?KEY (FOR|TO)\b'
 NAMED = {'SPACE': 'SPACE', 'SPACEBAR': 'SPACE', 'ENTER': 'ENTER', 'RETURN': 'ENTER', 'FIRE': 'FIRE', 'BREAK': None}
 UNREAD = '\x00'
 
@@ -94,6 +100,7 @@ class Reader:
     def __init__(self):
         self.fonts = []             # [(label, {packed glyph: char})]
         self.shapes = None
+        self.searched = set()       # cell values a font search already looked for (not searched again)
 
     def _shape_ref(self, mem):
         if self.shapes is None:
@@ -216,7 +223,8 @@ class Reader:
         lines, n = self.decode(cs, self.fonts)
         ink = sum(1 for v, at in cs if v not in (BLANK, FULL) and visible(at))
         unknown = {v for v, at in cs if v not in (BLANK, FULL) and visible(at)} - {g for _, f in self.fonts for g in f}
-        if len(unknown) >= MIN_DISTINCT and n < ink:
+        if len(unknown - self.searched) >= MIN_DISTINCT and n < ink:
+            self.searched |= unknown
             new = [f for f in self.find_fonts(mem, cs) if f[0] not in [x for x, _ in self.fonts]]
             if new:
                 self.fonts = (new + self.fonts)[:6]
@@ -255,6 +263,10 @@ def follow(lines, fire='K:FIRE', tried=()):
     good = '|'.join(re.escape(g) for g in GOOD)
     tok = r'(SPACEBAR|SPACE|ENTER|RETURN|FIRE|[A-Z0-9])'
     out = []
+    if any(re.search(DEFINE_CONTEXT, x) for x in lines):            # 0. a redefine-keys screen: the control asked last
+        asked = [w for x in lines for w in x.replace('?', ' ').split() if w in DEFINE]
+        if asked:
+            out.append((DEFINE[asked[-1]], 'define: %s' % asked[-1]))
     for x in ok:                                                    # 1. "X OR Y"
         m = re.search(r'\b%s OR %s\b' % (tok, tok), x)
         if m:
@@ -333,7 +345,8 @@ def selfcheck():
       read; a wrong code offset is not chosen (the rows must read exactly); the font is kept for the next screen;
     - a letters-only table (26 glyphs from 'A') at another alignment reads its rows;
     - random graphic cells read no text;
-    - follow(): SPACE for "PRESS SPACE OR FIRE TO CONTINUE" (also wrapped over two rows of a bordered window), L for "Q OR L", nothing for "PRESS Q TO QUIT" and
+    - follow(): a redefine screen gets the asked control's own key (O for IZQUIERDA under PULSA UNA TECLA PARA, Q for
+      UP ?), a controls list with no define words does not; SPACE for "PRESS SPACE OR FIRE TO CONTINUE" (also wrapped over two rows of a bordered window), L for "Q OR L", nothing for "PRESS Q TO QUIT" and
       "PRESS ENTER TO ERASE", 1 for a menu "1. START GAME" over "2. INSTRUCTIONS", N for "INSTRUCTIONS (Y/N)", Y for
       "PLAY AGAIN Y/N", SPACE for "PRESS ANY KEY", a tried key skipped."""
     import random
@@ -377,7 +390,8 @@ def selfcheck():
     cases = [(['PRESS SPACE OR FIRE TO CONTINUE'], 'SPACE'), (['wPRESS SPACE OR  x', 'wFIRE TO CONTINUE x'], 'SPACE'), (['Q OR L'], 'L'), (['PRESS Q TO QUIT'], None),
              (['PRESS ENTER TO ERASE'], None), (['1. START GAME', '2. INSTRUCTIONS'], '1'),
              (['DO YOU WANT INSTRUCTIONS (Y/N)'], 'N'), (['PLAY AGAIN Y/N'], 'Y'), (['PRESS ANY KEY'], 'SPACE'),
-             (['PRESS 5 TO PLAY'], '5')]
+             (['PRESS 5 TO PLAY'], '5'), (['PULSA UNA TECLA PARA', 'IZQUIERDA'], 'O'), (['DEFINE KEYS', 'UP ?'], 'Q'),
+             (['Q UP A DOWN', 'PRESS ANY KEY'], 'SPACE')]
     for lines, k in cases:
         got = follow(lines)
         if (got[0] if got else None) != k:
