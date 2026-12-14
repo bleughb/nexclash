@@ -35,6 +35,7 @@ if __name__ == '__main__':          # a compiled file lying in the checkout (git
     atexit.register(shutil.rmtree, sys.pycache_prefix, True)
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from nexclash import handback as HB  # noqa: E402  this checkout's own code: the contributor's content screen, run again here
 from nexclash.userflow import ALLOWED, GAME_DATA, MAX_FILE, MAX_NXC  # noqa: E402
 
 
@@ -98,6 +99,15 @@ def type_problem(relative, data):
     if b'\0' in data or data.startswith(BINARY_MAGIC):
         return 'binary or executable content'
     return None
+
+
+def screen_problem(relative, data):
+    """The hand-back screens again, on the maintainer's side and from this checkout's code (a zip not made by `contribute` skipped
+    them): a game-data file type, or text that holds embedded binary. NEXCLASH_ALLOW_CONTENT (the maintainer's own, after
+    reading the file) lifts the content screen only."""
+    if HB.is_game_data(relative, GAME_DATA):
+        return 'game data or binary file type (never imported)'
+    return None if relative in HB.allowed_content(None) else HB.content_problem(relative, data)
 
 
 def destination(relative):
@@ -291,7 +301,7 @@ def decide(meta, files, allow):
     has_record = os.path.isfile(os.path.join(ROOT, 'docs', 'records', slug + '.json'))
     hard, needs, allowed = {}, {}, {}
     for rel, data in sorted(new.items()):
-        why = name_problem(rel) or type_problem(rel, data)
+        why = name_problem(rel) or type_problem(rel, data) or screen_problem(rel, data)
         if not why and rel in ignored:
             why = 'git-ignored path (it would never show in the branch diff)'
         if not why and (len(lowered[rel.lower()]) > 1 or tracked.get(rel.lower(), rel) != rel):

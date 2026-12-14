@@ -3,9 +3,11 @@
 First time in a checkout: `python tools/depcheck.py --for build` lists what is missing with its licence, source and install command
 (docs/DEPENDENCIES.md). Install only what it lists, and only with your say-so.
 
-1. `python nexclash.py new MyGame.z80` and follow `MyGame_session/SESSION.md` (record an RZX, run an
-   AI assistant session with the prompt there).
-   Per-stage briefs for the assistant: `docs/stages/README.md` (a contributor ends at `contribute`, not a stamp).
+1. Record an RZX (docs/RECORDING_CHECKLIST.md), then start the stage runner (the same lines as AGENTS.md; FOLDER outside the checkout):
+   `python tools/runner.py -d FOLDER init SLUG --snapshot MyGame.z80 --rzx MyGame.rzx`, then `next` and `check` for each stage
+   (a maintainer with analysis done adds `--path maintainer --start B1`). Do not walk docs/PLAYBOOK.md by hand.
+   Per-stage briefs: `docs/stages/README.md` (a contributor ends at `contribute`, not a stamp).
+   `python nexclash.py new MyGame.z80` only writes a first-look folder (plain `.nex`, what was found, a checklist); it is not the path.
    Only a tape (.tap / .tzx)? `python -m nexclash.tape2snap TAPE -o MyGame.z80` first: it writes a labelled snapshot and
    its sidecar (first-round input only: exit 0 means RUNNING with no tape left, 3 a WARNING; read the sidecar).
    `python -m nexclash.tapeclass TAPE [--machine 48|128]` reads the tape's blocks only (no emulation) and prints JSON plus one line:

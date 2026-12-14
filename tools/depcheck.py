@@ -122,8 +122,8 @@ def evaluate(d, env, pins):
         return ('present' if spec_ok(spec, got) else 'wrong-version'), got
     if d['id'] == 'zx0':
         return _zx0_state(env, pins)
-    # sjasmplus: tools/sjasmplus/sjasm.py uses the bundled binary or the cache, never PATH: a PATH copy proves nothing
-    on_path = [] if d['id'] == 'sjasmplus' else [p for e in d['exes'] for p in [env.which(e)] if p]
+    # sjasmplus: sjasm.py takes the bundled binary, $NEXCLASH_SJASMPLUS, a copy on PATH or the cache, each only at the pinned version
+    on_path = [p for e in d['exes'] for p in [env.which(e)] if p and d['id'] != 'zx0']
     paths = on_path + _extra_paths(d, env, pins)
     if not paths:
         return 'missing', None
@@ -272,8 +272,13 @@ def selfcheck():
     if evaluate(zx, zenv(platform='windows'), pins)[0] != 'missing':
         bad.append('zx0: a C compiler without tools/zx0/zx0.exe is no route on Windows')
     sj = next(d for d in deps if d['id'] == 'sjasmplus')
-    if evaluate(sj, Env(which=lambda n: '/x/sjasmplus', run=lambda c: 'sjasmplus 1.24.0', environ={'XDG_CACHE_HOME': '/nonexistent'}, root='/nonexistent'), pins)[0] != 'missing':
-        bad.append('sjasmplus: a copy on PATH alone must not count (sjasm.py never looks there)')
+    for ver, want in (('1.24.0', 'present'), ('1.23.0', 'wrong-version')):
+        got = evaluate(sj, Env(which=lambda n: '/x/sjasmplus', run=lambda c: 'SjASMPlus Z80 Cross-Assembler v' + ver, environ={'XDG_CACHE_HOME': '/nonexistent'}, root='/nonexistent'), pins)[0]
+        if got != want:
+            bad.append('sjasmplus: a PATH copy of %s must be %s (sjasm.py accepts the pinned version there), got %s' % (ver, want, got))
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'sjasmplus'))
+    import sjasm
+    bad += sjasm.selfcheck()                                         # sjasm.py: no build unless allowed, PATH copy of the pinned version
     if sj['use']['build'] != 'required' or not any(r['name'] == 'sjasmplus' and r['need'] == 'required' for r in report('build', env=env)):
         bad.append('sjasmplus must be required for build')
     if any(r['need'] == '-' for r in report('convert', env=env)) or {r['name'] for r in report('convert', env=env)} & {'git'}:

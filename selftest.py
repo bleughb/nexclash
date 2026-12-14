@@ -1593,6 +1593,7 @@ def tools_check(src, ci=False):
     bad += [] if rn.returncode == 0 else ['runner selfcheck']
     hb = subprocess.run([sys.executable, '-m', 'nexclash.handback', '--selfcheck'], cwd=HERE)    # contribute's .nxc refusal and analysis-only note
     bad += [] if hb.returncode == 0 else ['handback selfcheck']
+    bad += [] if 'NEXCLASH_REFERENCE' in no_reference_line('') and '\n' not in no_reference_line('') else ['no-reference line']
     gs = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'gen_sites.py'), '--selfcheck'] + (['--reference', src] if src else []), capture_output=True, text=True)
     bad += [] if gs.returncode == 0 else ['gen_sites selfcheck: ' + gs.stdout.strip()[:300]]      # derived sites tables
     bad += [b for r in R.all_records() for b in R.evidence_problems(r)]
@@ -2871,6 +2872,12 @@ def _arg(name, default=None):
     return sys.argv[sys.argv.index(name) + 1] if name in sys.argv[:-1] else default
 
 
+def no_reference_line(src):
+    """The one line printed when there is no reference folder (instead of the docstring)."""
+    return ('selftest: no reference folder%s: the game files these runs need are missing. Set NEXCLASH_REFERENCE to that folder or pass it '
+            'as FOLDER (without game data: --rules, --tools-ci, --help).' % (' (%s)' % src if src else ''))
+
+
 def main():
     global QUICK, WORKDIR
     vals = {_arg(x) for x in ('--game', '--jobs', '--quick', '--work')}
@@ -2921,7 +2928,7 @@ def main():
               'or pass FOLDER. It is a maintainer check; without game data `--tools-ci` tests its logic on made-up rows.')
         return 1
     if not os.path.isdir(src):
-        sys.exit(__doc__)
+        sys.exit(no_reference_line(src))
     if '--smoke' in flags:
         smoke(src)
     if '--canary' in flags:

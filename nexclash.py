@@ -72,6 +72,8 @@ def main():
     sub = ap.add_subparsers(dest='cmd', required=True)
     for cmd in ORDER:
         (devcli if cmd in DEV else buildcore).add_parser(sub, cmd)
+    sub.choices['contribute'].epilog = ('flags the launcher reads: --knowledge-only (text-only zip of what a stopped game taught), '
+                                        '--reference (also a second, private zip of the game files), --journal FILE (add the run journal)')
     a, rest = ap.parse_known_args()
     if a.cmd == 'contribute' and rest:     # parsed here, not in buildcore.py (a change there makes every game due)
         cp = argparse.ArgumentParser(prog='nexclash.py contribute', add_help=False)
