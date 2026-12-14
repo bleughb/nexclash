@@ -484,6 +484,9 @@ def _checks_status(out, name, label, lines, had_rzx, rec=None):
         if had_rzx:
             why += ['%s not run although recordings were given' % c['check'] for c in ck['checks']
                     if c['status'] == 'not run']
+        if QUICK and why and all(' not measured: ' in w for w in why):      # nothing to measure in the first N frames
+            lines.append('NOTE %s: %s [quick: only %d frames analysed; the full run decides]' % (label, '; '.join(why), QUICK))
+            why = []
     if why:
         lines.append('INCOMPLETE %s: %s' % (label, '; '.join(why)))
         if rec is not None:

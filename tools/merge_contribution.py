@@ -174,6 +174,9 @@ def own_files_report(meta, files):
 
 
 def main():
+    if len(sys.argv) != 2 or sys.argv[1].startswith('-'):
+        print(__doc__.strip())
+        raise SystemExit(0 if sys.argv[1:] in (['-h'], ['--help']) else 2)
     archive_path = Path(sys.argv[1]).resolve()
     status = git('status', '--porcelain=v1', '-z', '--untracked-files=all')
     dirty = [s for s in status.split('\0') if s and not (
