@@ -510,6 +510,9 @@ def check(ctx=None):
         if re.search(r'^## Lesson candidates', t, re.M):
             bad.append('%s: both "## Lessons" and "## Lesson candidates"' % rel)
         bad += notes_problems(rel, t, lessons, stray, revisited, cs, ps, ctx, lesson_ids)
+        if changed is not None and rel in changed:
+            import notesfill
+            bad += [x for x in [notesfill.problem(rel, t)] if x]
         if revisited and base:
             old = set(_section(_at_base(base, rel), 'Lessons') or [])
             import knowledge
@@ -627,6 +630,14 @@ def selfcheck():
         bad.append('friction: an untouched old file fails')
     if not check_friction('g.md', good.replace('[none: x]', '[local: a simpool slot clash]'), {}, {}, {}, True):
         bad.append('friction: a [local] lesson naming shared code passes')
+    import notesfill
+    tpl = open(notesfill.TEMPLATE, encoding='utf-8').read()
+    if not notesfill.problem('g.md', tpl):
+        bad.append('template prompts: the untouched template passes')
+    if not notesfill.problem('g.md', '# G\n- Decision: <suitable | not suitable: why | needs a recording: what>\n'):
+        bad.append('template prompts: a planted prompt passes')
+    if notesfill.problem('g.md', '# G\nscreens <8x8 cells> and a <name> in `<why no approach failed this stage>`\n'):
+        bad.append('template prompts: ordinary angle brackets or a code span flagged')
     bad += capture_selfcheck()
     return bad
 

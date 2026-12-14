@@ -1,0 +1,24 @@
+{
+ "id": "lesson.one-start-line-everywhere",
+ "kind": "method",
+ "claim": "FAILURE (process): when the start command changes, every file a newcomer reads first (README, CONTRIBUTING, the generated session brief, the stage pages) must name the same one; a stale second path costs a first-run agent its hours.",
+ "limit": "One audit and one first-run log; whether the single line removes all stalls is not measured.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "The runner became the start line, yet README, CONTRIBUTING and the session file written by `new` still told a newcomer to walk the playbook by hand; a first-run agent followed those and stalled.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "start line",
+  "runner",
+  "session file",
+  "README",
+  "newcomer"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

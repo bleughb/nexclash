@@ -153,7 +153,11 @@ def main(argv=None):
     names = hook_profiles() if a.all else a.names
     if not names:
         ap.error('name a profile or use --all (profiles with hooks: %s)' % ', '.join(hook_profiles()))
-    exe = sjasm.find()
+    try:
+        exe = sjasm.find()
+    except sjasm.Missing as e:
+        print(e)
+        return 3
     ok = all([run(n, exe, a.check, a.add_sym) for n in names])
     return 0 if ok else 1
 

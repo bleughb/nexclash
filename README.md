@@ -2,7 +2,7 @@
 
 **AI agent: open `AGENTS.md` and follow it.**
 **Person:** install once (below), run `python nexclash.py patch MyGame.z80` on your own snapshot, and share the `.nxc` it writes
-(or, for a game that is not supported yet, `python nexclash.py new MyGame.z80`, then CONTRIBUTING.md).
+(or, for a game that is not supported yet, the stage runner below and CONTRIBUTING.md).
 
 Turns a ZX Spectrum `.z80` snapshot of a game into Spectrum Next `.nex` files: a plain conversion
 and a sprite build in which the game's figures are Next hardware sprites (no attribute clash).
@@ -54,11 +54,10 @@ verified MD5s).
 
 ## Your game is not supported yet: add it with an AI assistant
 ```
-python nexclash.py new MyGame.z80
+python tools/runner.py -d FOLDER init SLUG --snapshot MyGame.z80 --rzx MyGame.rzx
 ```
-makes `MyGame_session/` with a plain `.nex`, what nexclash found, a recording checklist and
-`SESSION.md`: a ready-made prompt for any AI assistant that can run code; it follows this
-package's CLAUDE.md to add the game. When it works:
+(FOLDER outside the checkout; a maintainer with the analysis done adds `--path maintainer --start B1`), then `next` and `check`:
+the stage runner of AGENTS.md prints each stage's page and exit test for any AI assistant that can run code. When it works:
 ```
 python nexclash.py contribute MyGame --report MyGame_session/MyGame_nexclash/MyGame_report.txt
 ```
@@ -72,7 +71,7 @@ ships in the next release, for everyone.
 | `weak recording` / `start=none detected` | add `--start "SPACE"` (or the real start keys, e.g. `--start "4 5, wait 20, 0 5"`) |
 | `inputs=none responded` | add `--keys Z,X,SPACE` (Kempston: `--keys K:LEFT,K:RIGHT,K:FIRE`) or `--input kempston` |
 | `dead stack ... 54 needed` | record an RZX in Fuse (docs/RECORDING_CHECKLIST.md) and rerun with `--rzx MY.rzx` |
-| `unknown engine` / `needs a virtual read` / `FAILED` | `python nexclash.py new GAME.z80` (add it with an AI assistant, below) |
+| `unknown engine` / `needs a virtual read` / `FAILED` | start the runner (add it with an AI assistant, above) |
 
 Your own recordings are always welcome: `--rzx A.rzx --rzx B.rzx` analyses and
 verifies each one. A recording you supply is remembered as evidence for that game
@@ -139,10 +138,9 @@ record an RZX in Fuse (autosave OFF) showing it and send it with the report.
 Maintainers put this two line prompt into an AI agent chat (tested with OPUS 5.5 and GPT-6 Astra):
 ```
 Add GAME NAME to nexclash. Snapshot and my RZX are attached.
-Clone bleughb/nexclash and bleughb/specnext side by side and follow nexclash/CLAUDE.md
+Clone bleughb/nexclash and bleughb/specnext side by side and follow nexclash/AGENTS.md
 ```
-(No reference files (bleughb/specnext, currently public)? Run `python nexclash.py new MyGame.z80` and use the prompt in its
-SESSION.md.) Recommended OPUS 5.5 on MEDIUM; Sonnet 5.5 used MORE tokens, was verbose and less accurate; lower models untried.
+(No reference files (bleughb/specnext, currently public)? The runner above needs none.) Recommended OPUS 5.5 on MEDIUM; Sonnet 5.5 used MORE tokens, was verbose and less accurate; lower models untried.
 Please post your success stories. Optional: a developer directory the AI app can use saves tokens (`python tools/depcheck.py`
 lists tools with licence and source; install only what you agree to). It all works within the context window, BUT complex
 games WILL eat multiple sessions of tokens; the more games you convert, the more local tools exist and the fewer tokens you use.

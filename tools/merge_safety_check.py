@@ -13,6 +13,7 @@ import json
 import os
 from contextlib import redirect_stdout
 from pathlib import Path
+import subprocess
 import sys
 import unittest
 from unittest.mock import patch
@@ -181,6 +182,38 @@ class MergeSafety(unittest.TestCase):
             error, text = run(root, make_zip(root.parent/'x.zip', {**OWN, rel: b'x = 1\n'}), '--allow-shared', rel)
             self.assertIsInstance(error, ValueError, rel)
             self.assertUntouched(root, git, before, branch)
+
+    def test_the_hand_back_content_screen_runs_again_on_the_maintainers_side(self):
+        root, git = self.checkout()
+        before, branch = tree(root), git('branch', '--show-current')
+        packed = {**OWN, 'docs/profiles/zed_dump.json': b'{"ram": "' + b'4F' * 40000 + b'"}\n',      # made-up bytes, 80 KB of hex in a non-profile name
+                  'tools/probes/zed_table.txt': b'screen: ' + b' '.join(b'%02X' % (i % 256) for i in range(700)) + b'\n',
+                  'docs/zed.pok': b'POKE 1,2\n'}
+        error, text = run(root, make_zip(root.parent/'packed.zip', packed), *[x for rel in packed for x in ('--allow-shared', rel)])
+        self.assertIsInstance(error, MC.Refused, text)                       # no --allow-shared lifts a screen
+        self.assertIn('  tools/probes/zed_table.txt: content screen', text)
+        self.assertIn('  docs/zed.pok: ', text)
+        self.assertUntouched(root, git, before, branch)
+        fine = {**OWN, 'tools/probes/zed_notes.txt': b'# Zed\n' + b'a table of 12 numbers: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12\n'}
+        error, text = run(root, make_zip(root.parent/'fine.zip', fine))
+        self.assertIsNone(error, text)                                       # ordinary text still passes
+
+    def test_contribute_leaves_unedited_generated_views_out_of_the_zip(self):
+        from nexclash import userflow
+        done = lambda out, rc: subprocess.CompletedProcess([], rc, out, '')
+        files = ['STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json', 'games/zed.md']
+        with patch.object(userflow.subprocess, 'run', return_value=done('out of date: nothing\n', 0)):       # every view equals what the records generate
+            kept, out, edited = userflow.drop_generated_views(files)
+        self.assertEqual((kept, edited), (['games/zed.md'], []))
+        self.assertEqual(out, files[:3])
+        with patch.object(userflow.subprocess, 'run', return_value=done('out of date: STATUS.md\n', 1)):      # STATUS.md was edited: it stays in the zip
+            kept, out, edited = userflow.drop_generated_views(files)
+        self.assertEqual((kept, edited), (['STATUS.md', 'games/zed.md'], ['STATUS.md']))
+        self.assertEqual(userflow.drop_generated_views(['games/zed.md']), (['games/zed.md'], [], []))
+        root, git = self.checkout()                                              # and a zip without views is taken, no flag
+        error, text = run(root, make_zip(root.parent/'noviews.zip', OWN))
+        self.assertIsNone(error, text)
+        self.assertNotIn('Needs a maintainer decision', text)
 
     def test_size_and_count_caps_and_report_names(self):
         root, git = self.checkout()
