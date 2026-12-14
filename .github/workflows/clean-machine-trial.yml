@@ -1,0 +1,145 @@
+# Clean-machine trial of the release zip: Ubuntu, Windows and macOS, each from an empty folder with a fresh virtual
+# environment, no git history, no game files. NOT run on pull requests. Start it by hand (Actions -> clean-machine-trial ->
+# Run workflow, or `gh workflow run clean-machine-trial.yml --ref BRANCH`), or it runs after the release workflow.
+# Without a release tag it builds the zip the way release.yml does; with one it downloads the published zip and checks its
+# SHA-256 against the attached checksum file. Steps marked (info) are recorded, never failed on: a missing assembler, or
+# a maintainer check that needs git history, is a finding to read in the summary, not a broken zip.
+name: clean-machine-trial
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch, tag or commit to build the zip from (default: the ref this run was started on)'
+        required: false
+        default: ''
+      release_tag:
+        description: 'Published release tag to test instead of building (e.g. v0.1.9); leave empty to build'
+        required: false
+        default: ''
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: false
+        default: ''
+      release_tag:
+        type: string
+        required: false
+        default: ''
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build the zip the way release.yml does
+        if: ${{ inputs.release_tag == '' }}
+        run: |
+          python -m pip install -r requirements.txt
+          python tools/make_package.py -o dist
+      - name: Download the published zip and check its checksum
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dist --pattern 'nexclash-*.zip' --pattern 'nexclash-*.zip.checksum.json'
+          python - <<'PY'
+          import glob, hashlib, json, os
+          z = glob.glob('dist/nexclash-*.zip')[0]
+          c = json.load(open(glob.glob('dist/*.checksum.json')[0]))
+          got = hashlib.sha256(open(z, 'rb').read()).hexdigest()
+          assert got == c['sha256'] and os.path.getsize(z) == c['bytes'], 'zip does not match its checksum file: %s' % got
+          print('published zip matches its checksum file:', got, c['bytes'], 'bytes')
+          PY
+      - name: The zip under test
+        run: |
+          sha256sum dist/nexclash-*.zip | tee -a "$GITHUB_STEP_SUMMARY"
+          stat -c '%s bytes' dist/nexclash-*.zip | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-zip
+          path: dist/nexclash-*.zip
+          retention-days: 3
+  trial:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-zip
+          path: zip
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Unpack into an empty folder, make a virtual environment, install the requirements
+        run: |
+          mkdir "$RUNNER_TEMP/clean"
+          python -m zipfile -e zip/nexclash-*.zip "$RUNNER_TEMP/clean"
+          python - <<'PY' >> "$GITHUB_ENV"
+          import glob, os
+          t = os.environ['RUNNER_TEMP']
+          top = glob.glob(os.path.join(t, 'clean', 'nexclash-*'))[0].replace(os.sep, '/')
+          sub = 'Scripts/python.exe' if os.name == 'nt' else 'bin/python'
+          print('TOP=' + top)
+          print('VPY=' + os.path.join(t, 'venv', sub).replace(os.sep, '/'))
+          PY
+          python -m venv "$RUNNER_TEMP/venv"
+      - name: Install the requirements into the environment
+        working-directory: ${{ env.TOP }}
+        run: |
+          ls -a | head -40
+          test ! -e .git && echo "no .git: this is an unpacked release"
+          "$VPY" -m pip install -r requirements.txt
+      - name: Run the steps that need no game files
+        working-directory: ${{ env.TOP }}
+        run: |
+          set +e
+          RES="$RUNNER_TEMP/results.txt"; : > "$RES"; HARD=0
+          step() {   # step KIND EXPECTED-EXIT NAME COMMAND...   KIND: hard (a wrong exit fails the job) or info
+            kind="$1"; want="$2"; name="$3"; shift 3
+            "$@" > "$RUNNER_TEMP/out.txt" 2>&1; rc=$?
+            echo "::group::$name (exit $rc)"; tail -n 12 "$RUNNER_TEMP/out.txt"; echo "::endgroup::"
+            if [ "$rc" = "$want" ]; then r=ok; else r="UNEXPECTED exit $rc (wanted $want)"; [ "$kind" = hard ] && HARD=$((HARD+1)); fi
+            echo "| $RUNNER_OS | $kind | $name | $r |" | tee -a "$RES" >> "$GITHUB_STEP_SUMMARY"
+          }
+          echo "| platform | kind | step | result |" >> "$GITHUB_STEP_SUMMARY"; echo "|---|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          step hard 0 "depcheck --for convert" "$VPY" tools/depcheck.py --for convert
+          "$VPY" tools/depcheck.py --for build --json > "$RUNNER_TEMP/build.json"; BRC=$?
+          MISS="$("$VPY" -c "import json,sys;d=json.load(open(sys.argv[1]));print(', '.join(i['name'] for i in d['items'] if i['need']=='required' and i['state']!='present') or 'none')" "$RUNNER_TEMP/build.json")"
+          echo "TRIAL $RUNNER_OS: depcheck --for build exit $BRC; required items missing for build: $MISS" | tee -a "$RES" >> "$GITHUB_STEP_SUMMARY"
+          step hard 0 "runner --selfcheck" "$VPY" tools/runner.py --selfcheck
+          step hard 0 "handback --selfcheck" "$VPY" -m nexclash.handback --selfcheck
+          step hard 0 "depcheck --selfcheck" "$VPY" tools/depcheck.py --selfcheck
+          step hard 0 "tiercheck --selfcheck" "$VPY" tools/tiercheck.py --selfcheck
+          step hard 0 "nexclash.py --help" "$VPY" nexclash.py --help
+          step hard 0 "nexclash.py contribute --help" "$VPY" nexclash.py contribute --help
+          mkdir "$RUNNER_TEMP/empty"
+          step hard 2 "runner -d EMPTY next (no run folder: must refuse)" "$VPY" tools/runner.py -d "$RUNNER_TEMP/empty" next
+          step hard 2 "runner -d EMPTY check (no run folder: must refuse)" "$VPY" tools/runner.py -d "$RUNNER_TEMP/empty" check
+          step hard 0 "tiercheck task operator" "$VPY" tools/tiercheck.py task operator
+          printf '# Smoke\n\n## Lessons\n- [none: smoke] failed: -\n- [none: smoke] worked: -\n' > games/smoke.md
+          step hard 0 "nexclash.py contribute from the unpacked zip" "$VPY" nexclash.py contribute smoke -o "$RUNNER_TEMP/smoke.zip" --note trial
+          test -s "$RUNNER_TEMP/smoke.zip" || { echo "| $RUNNER_OS | hard | contribute wrote no zip | FAIL |" | tee -a "$RES" >> "$GITHUB_STEP_SUMMARY"; HARD=$((HARD+1)); }
+          rm games/smoke.md
+          step info 0 "doccheck (needs no git)" "$VPY" tools/doccheck.py
+          step info 0 "learncheck (compares with origin/main)" "$VPY" tools/learncheck.py
+          step info 0 "knowledge check" "$VPY" tools/knowledge.py check
+          step info 0 "records views --check" "$VPY" -m nexclash.records views --check
+          step info 0 "selftest --rules (needs origin/main history)" "$VPY" selftest.py --rules
+          step info 0 "make_package (needs git ls-files)" "$VPY" tools/make_package.py -o "$RUNNER_TEMP/again"
+          echo "TRIAL $RUNNER_OS: $HARD hard step(s) failed; $(grep -c 'UNEXPECTED' "$RES") unexpected result(s) in all" | tee -a "$RES" >> "$GITHUB_STEP_SUMMARY"
+          [ "$HARD" = 0 ]

@@ -18,6 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+      release_tag: ${{ inputs.tag || github.ref_name }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -35,15 +36,38 @@ jobs:
         run: python tools/make_package.py -o dist
       - name: Smoke-test archive and contribution workflow
         run: python tools/workflow_check.py --package "dist/nexclash-$(cat VERSION).zip"
+      - name: Checksum of the zip (SHA-256 and size, for pinning)
+        run: |
+          VER="$(cat VERSION)"
+          ZIP="dist/nexclash-$VER.zip"
+          SHA="$(sha256sum "$ZIP" | cut -d' ' -f1)"
+          SIZE="$(stat -c %s "$ZIP")"
+          printf '{"file": "%s", "version": "%s", "tag": "%s", "commit": "%s", "sha256": "%s", "bytes": %s}\n' \
+            "nexclash-$VER.zip" "$VER" "$TAG" "$(git rev-parse HEAD)" "$SHA" "$SIZE" > "dist/nexclash-$VER.zip.checksum.json"
+          printf 'nexclash-%s.zip  SHA-256 %s  %s bytes\n' "$VER" "$SHA" "$SIZE" | tee -a "$GITHUB_STEP_SUMMARY"
+          printf '\nSHA-256 of nexclash-%s.zip: `%s` (%s bytes); also attached as nexclash-%s.zip.checksum.json.\n' \
+            "$VER" "$SHA" "$SIZE" "$VER" > dist/checksum-note.md
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           NOTES="Download nexclash-$(cat VERSION).zip, unzip, \`pip install -r requirements.txt\`, then \`python nexclash.py patch MyGame.z80\`. Supported games: STATUS.md. No game files included - bring your own snapshot. GPL-3.0-or-later."
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" dist/nexclash-*.zip --clobber
+            gh release upload "$TAG" dist/nexclash-*.zip dist/nexclash-*.zip.checksum.json --clobber
           elif test -f "docs/releases/v$(cat VERSION).md"; then
-            gh release create "$TAG" dist/nexclash-*.zip --title "nexclash $(cat VERSION)" --notes-file "docs/releases/v$(cat VERSION).md"
+            cat "docs/releases/v$(cat VERSION).md" dist/checksum-note.md > dist/notes.md
+            gh release create "$TAG" dist/nexclash-*.zip dist/nexclash-*.zip.checksum.json --title "nexclash $(cat VERSION)" --notes-file dist/notes.md
           else
-            gh release create "$TAG" dist/nexclash-*.zip --title "nexclash $(cat VERSION)" --notes "$NOTES"
+            gh release create "$TAG" dist/nexclash-*.zip dist/nexclash-*.zip.checksum.json --title "nexclash $(cat VERSION)" --notes "$NOTES"$'\n'"$(cat dist/checksum-note.md)"
           fi
+  # After the release is published: the same zip, unpacked on a clean Ubuntu, Windows and macOS runner.
+  # It downloads the published zip, checks its SHA-256 against the checksum asset, and does not gate the release;
+  # read the summary of each platform (clean-machine-trial.yml).
+  trial:
+    needs: release
+    permissions:
+      contents: read
+    uses: ./.github/workflows/clean-machine-trial.yml
+    with:
+      ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+      release_tag: ${{ inputs.tag || github.ref_name }}
