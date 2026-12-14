@@ -453,14 +453,14 @@ def rank_routines(pix, attr):
 def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, log=print, full=False, fresh=False,
            plain=True, preview=True):
     from skoolkit.snapshot import Snapshot, SnapshotError
-    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred
+    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred, surveyclash
     from .simrun import run
     from .identify import identify
     from .engines import find
     name = os.path.splitext(os.path.basename(z80))[0]
     out = out or os.path.join(os.path.dirname(os.path.abspath(z80)), name + '_survey')
     os.makedirs(out, exist_ok=True)
-    inputs = {'z80': _md5(z80), 'rzx': [_md5(r) for r in rzx or []], 'coverage_revision': 4,
+    inputs = {'z80': _md5(z80), 'rzx': [_md5(r) for r in rzx or []], 'coverage_revision': 5,
               'args': [stop, frames, keys, top, bool(full)] + ([] if plain else ['no-plain']) + ([] if preview else ['no-preview'])}
     old_js, old_md = os.path.join(out, 'survey.json'), os.path.join(out, 'survey.md')
     if not fresh and os.path.exists(old_js) and os.path.exists(old_md):
@@ -596,9 +596,11 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     screen = '0x4000-0x5AFF'
     watch = [(screen, set(memscan.parse_range(screen, is128)))]
     sc, it, pt, mt = memscan.Scanner(None, watch), isrinfo.IsrTracker(), PlotTracker(), surveypred.Tracker()
-    n = run(z80, rz or None, Multi(sc, it, pt, mt), frames=frames, keys=keys, stop=stop)
+    ct = surveyclash.Tracker(pt)                              # after pt: it reads pt's call stack
+    n = run(z80, rz or None, Multi(sc, it, pt, mt, ct), frames=frames, keys=keys, stop=stop)
     mt.finish()
     js['frames'] = n
+    js['clash'] = dict(ct.numbers(), word=surveyclash.word(ct.numbers()))
     js['measured'] = surveypred.counts(mt, it, n, len(rz), rz and all(f <= (stop or frames or f) for f in rec_frames))
     js['predicates'] = surveypred.measure(js['measured'])
     mem_txt = memscan.report(sc, n, rz or None, keys, None, None, is128, None)[0]
@@ -669,6 +671,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     say('')
     say('## Findings (derived from the counts - heuristics, each with its basis)')
     md.extend(f_lines)
+    say(surveyclash.line(js['clash']))
     say('- Predicates measured (STANDARD 5; `python tools/knowledge.py precedent --values %s`): %s.' % (
         os.path.basename(out) + '/survey.json',
         '; '.join('%s %s' % (x['predicate'], str(x['value']).lower()) for x in js['predicates'])))
