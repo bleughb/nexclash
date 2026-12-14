@@ -229,11 +229,11 @@ def where_it_goes(zname, refname=None):
         lines += ['  Zip 2 %s: YOUR GAME FILES (snapshot, recordings). NEVER send it to a public pull request or issue. '
                   'Send it through the upload link above (upload only: nobody but the maintainers sees what arrives).'
                   % os.path.basename(refname),
-                  "  The maintainer's reference repository (bleughb/specnext) is PUBLIC: your game files are stored there "
-                  'only if you agree. Say whether you do in --note.']
+                  '  CONSENT: an AI assistant asks the user "may these game files be uploaded to the maintainers?" and waits '
+                  'for a yes. With that yes the maintainers keep them with their reference files.']
     else:
         lines += ['  Game files (your snapshot, recordings) are not in it. If the maintainer wants them, `--reference` makes '
-                  'a second zip; that one is never public (see CONTRIBUTING.md).']
+                  'a second zip; that one goes only through the upload link (see CONTRIBUTING.md).']
     return lines
 
 
@@ -404,7 +404,7 @@ def leak_selfcheck():
     if 'John' in repr(val) or not n or val['a'][1] != 3:
         bad.append('scrub_value: %r' % (val,))
     say = ' '.join(where_it_goes('/x/nexclash_contribution_zed.zip', '/x/nexclash_contribution_zed_reference.zip'))
-    for must in ('NEVER', 'PUBLIC', 'upload link', 'you send them', 'bleughb/specnext'):
+    for must in ('NEVER', 'CONSENT', 'upload link', 'you send them'):
         if must.lower() not in say.lower():
             bad.append('destinations text lacks %r' % must)
     if 'GAME FILES' in ' '.join(where_it_goes('/x/a.zip')) or 'dropbox' in say.lower():
