@@ -443,10 +443,12 @@ def notes_problems(rel, t, lessons, stray, required, cs, ps, ctx, lesson_ids):
         bad.append('%s: "## Lessons" needs "## Technique use" (docs/LEARNING.md 5)' % rel)
     else:
         for item in use:
+            if re.match(r'\[none:\s*[^\]]{7,}\]\s*$', item):       # no card or probe used this stage, said in the writer's words
+                continue
             m = re.match(r'([\w./-]+):\s*(used|helped|no help|corrected)\b', item)
             if not m:
                 bad.append('%s: technique use line "%s" (want "<card id | probe>: used | helped | '
-                           'no help: why | corrected: what")' % (rel, item[:60]))
+                           'no help: why | corrected: what", or "[none: why]" when none was used)' % (rel, item[:60]))
             elif m.group(1) not in cs and os.path.basename(m.group(1)) not in ps:
                 bad.append('%s: technique use names no card or probe: %s' % (rel, m.group(1)))
     return bad

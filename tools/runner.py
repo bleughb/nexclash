@@ -499,8 +499,20 @@ def _a0_notes(ctx):
     rest = _notes_unfilled(ctx)                             # stage_close --dry-run reads the whole file, not only the A0 sections
     if rest:
         return ('%s. The title and the later sections (Next session, Patch plan, Lessons, Friction, Technique use, Lesson use) '
-                'are checked too at stage close: write what you know, else `not yet (stage 0)`, in place of each `<...>`' % rest)
-    return None
+                'are checked too at stage close: write what you know, else `not yet (stage 0)`, in place of each `<...>` '
+                '(the angle brackets go too)' % rest)
+    return _notes_form(ctx)
+
+
+def _notes_form(ctx):
+    """The notes' format problems as stage close will see them (tools/stage_close.py notes_problems), as a text test:
+    nothing is run, so a wrong form costs no attempt and cannot park the game."""
+    try:
+        import stage_close
+        bad = stage_close.notes_problems(ctx['slug'])
+    except Exception:                                       # the stage close step itself reports what this could not read
+        return None
+    return ('notes form (%d): %s' % (len(bad), ' | '.join(b.strip()[:260] for b in bad[:3]))) if bad else None
 
 
 def _a0_closed(ctx):
