@@ -1,6 +1,7 @@
 {
-  "reason": "Tracked owner artwork: Nodes of Yesod (games/nodes_of_yesod.md); Sabre Wulf's Jungle floor, art by Jon Attree (games/sabre_wulf.md). Only these exact bytes are exceptions to the package extension filter.",
+  "reason": "Tracked owner artwork: Nodes of Yesod (games/nodes_of_yesod.md); Sabre Wulf's Jungle floor, art by Jon Attree (games/sabre_wulf.md); the pause menu's status glyphs, by Jon Attree, approved by the owner 2026-12-14 (docs/PAUSE-MENU.md). Only these exact bytes are exceptions to the package extension filter.",
   "sha256": {
+    "asm/pause/art/menu-font.bin": "182bec0b494cb532c524d3ea71da83eca3dcd329493f359cd713f010806368c5",
     "assets/nodes_of_yesod/aurora.bin": "9dca6b2b335700be2fdc76b22110c726f5e6bebe489a10c1ec09fd044bbf0f41",
     "assets/nodes_of_yesod/aurora.png": "b1f4b2231cc53e5238fe9d34d64832f3ae6d4aadbcca61e2b51e1d22585c193c",
     "assets/nodes_of_yesod/cavern.bin": "10b0f9f7f112339e41e3142c6822c47090855a9ef1452cf1ff2c0ddc003723cf",
