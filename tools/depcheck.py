@@ -79,13 +79,14 @@ def _cache(env):
 
 
 def _extra_paths(d, env, pins):
-    """Where a program may sit besides PATH: $env, and for sjasmplus the only two copies the tools use (see evaluate)."""
+    """Where a program may sit besides PATH: $env, and for sjasmplus the only copies the tools use (see evaluate)."""
     out = []
     if d.get('env') and env.environ.get(d['env']):
         out.append(env.environ[d['env']])
     if d['id'] == 'sjasmplus':
         out += [os.path.join(env.root, 'tools', 'sjasmplus', 'sjasmplus-%s-linux-x86_64' % pins['sjasmplus']),
-                os.path.join(_cache(env), 'sjasmplus-' + pins['sjasmplus'], 'sjasmplus')]
+                os.path.join(_cache(env), 'sjasmplus-' + pins['sjasmplus'], 'sjasmplus'),
+                os.path.join(_cache(env), 'sjasmplus-' + pins['sjasmplus'], 'sjasmplus.exe')]
     return [p for p in out if os.path.isfile(p)]
 
 

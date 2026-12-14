@@ -6,5 +6,14 @@
  "repo": "https://github.com/z00m128/sjasmplus",
  "make": "make USE_LUA=0 LDFLAGS=\"-static -s\"",
  "binary": "sjasmplus-1.24.0-linux-x86_64",
- "binary_sha256": "9dd415406e0a4a5a0e85bafc8e41bc2d8e3a051ca563cd3772332e342bede19e"
+ "binary_sha256": "9dd415406e0a4a5a0e85bafc8e41bc2d8e3a051ca563cd3772332e342bede19e",
+ "windows": {
+  "_note": "The sjasmplus project's own Windows release of the same tag. Never bundled: fetched only after the user's yes (sjasm.py --fetch), and used only when both checksums match. asm2profile.py --check --all is IDENTICAL with it.",
+  "url": "https://github.com/z00m128/sjasmplus/releases/download/v1.24.0/sjasmplus-1.24.0.win.zip",
+  "zip_bytes": 737953,
+  "zip_sha256": "7e1f8840842039bdb97e51a59abda2e5c25a9da160097e8f79a62583ab72d0e0",
+  "member": "sjasmplus-1.24.0.win/sjasmplus.exe",
+  "exe_bytes": 622080,
+  "exe_sha256": "0064b0476c77723dcbdfc4d6baeaf56ed5677ae484287e9de25291664d73168c"
+ }
 }
