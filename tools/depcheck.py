@@ -1,6 +1,7 @@
 """Dependency check: what NexClash needs for a use, what is installed here, and the exact command for each missing one.
 
-    python tools/depcheck.py [--for convert|build|maintain] [--json]
+    python tools/depcheck.py [--for convert|build|maintain] [--all] [--json]
+    (default: the required rows and a count of the optional ones; --all prints every row)
     python tools/depcheck.py --table        the markdown table of docs/DEPENDENCIES.md (generated from docs/dependencies.json)
     python tools/depcheck.py --selfcheck    no game data: planted failures + the table and the pins agree with their sources
 
@@ -64,28 +65,46 @@ def _run(cmd):
 
 class Env:
     """What the machine offers; replaced in the self-check by planted answers."""
-    def __init__(self, which=shutil.which, run=_run, dist=md.version, py=sys.version_info[:3], environ=os.environ, root=ROOT):
+    def __init__(self, which=shutil.which, run=_run, dist=md.version, py=sys.version_info[:3], environ=os.environ, root=ROOT, platform=None):
         self.which, self.run, self.dist, self.py, self.environ, self.root = which, run, dist, py, environ, root
+        self.platform = platform or platform_key()
 
 
 def platform_key():
     return {'win32': 'windows', 'darwin': 'macos'}.get(sys.platform, 'linux')
 
 
+def _cache(env):
+    return os.path.join(env.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache'), 'nexclash')
+
+
 def _extra_paths(d, env, pins):
-    """Where a program may sit besides PATH: $env, the bundled/cached sjasmplus, the ZX0 folders."""
+    """Where a program may sit besides PATH: $env, and for sjasmplus the only two copies the tools use (see evaluate)."""
     out = []
     if d.get('env') and env.environ.get(d['env']):
         out.append(env.environ[d['env']])
-    cache = os.path.join(env.environ.get('XDG_CACHE_HOME', os.path.expanduser('~/.cache')), 'nexclash')
     if d['id'] == 'sjasmplus':
         out += [os.path.join(env.root, 'tools', 'sjasmplus', 'sjasmplus-%s-linux-x86_64' % pins['sjasmplus']),
-                os.path.join(cache, 'sjasmplus-' + pins['sjasmplus'], 'sjasmplus')]
-    if d['id'] == 'zx0':
-        for base in ([env.environ['NXC_ZX0_DIR']] if env.environ.get('NXC_ZX0_DIR') else []) + [
-                os.path.join(env.root, 'tools', 'zx0'), os.path.join(cache, 'zx0-' + pins['zx0'])]:
-            out += [os.path.join(base, 'zx0'), os.path.join(base, 'zx0.exe')]
+                os.path.join(_cache(env), 'sjasmplus-' + pins['sjasmplus'], 'sjasmplus')]
     return [p for p in out if os.path.isfile(p)]
+
+
+def _zx0_state(env, pins):
+    """What nexclash.nxcout.zx0_dir() can use: a `zx0` in $NXC_ZX0_DIR or the cache, else it can BUILD one (a C compiler,
+    or on Windows the downloaded tools/zx0/zx0.exe). It never looks on PATH. -> (state, note)"""
+    here = [os.path.join(env.environ['NXC_ZX0_DIR'], 'zx0')] if env.environ.get('NXC_ZX0_DIR') else []
+    here.append(os.path.join(_cache(env), 'zx0-' + pins['zx0'], 'zx0'))
+    for p in here:
+        if os.path.isfile(p):
+            return 'present', 'ready: ' + p
+    if env.platform == 'windows':
+        if os.path.isfile(os.path.join(env.root, 'tools', 'zx0', 'zx0.exe')):
+            return 'present', 'tools/zx0/zx0.exe will be copied on first use'
+    else:
+        cc = [c for c in (env.environ.get('CC'), 'cc', 'gcc', 'clang') if c and env.which(c)]
+        if cc:
+            return 'present', 'no built copy yet; %s builds tools/zx0 on first use' % cc[0]
+    return 'missing', None
 
 
 def evaluate(d, env, pins):
@@ -101,12 +120,16 @@ def evaluate(d, env, pins):
             return 'missing', None
         spec = ('==' + d['pin']) if d.get('pin') else pins['requirements'].get(d['dist'].lower(), '')
         return ('present' if spec_ok(spec, got) else 'wrong-version'), got
-    paths = [p for e in d['exes'] for p in [env.which(e)] if p] + _extra_paths(d, env, pins)
+    if d['id'] == 'zx0':
+        return _zx0_state(env, pins)
+    # sjasmplus: tools/sjasmplus/sjasm.py uses the bundled binary or the cache, never PATH: a PATH copy proves nothing
+    on_path = [] if d['id'] == 'sjasmplus' else [p for e in d['exes'] for p in [env.which(e)] if p]
+    paths = on_path + _extra_paths(d, env, pins)
     if not paths:
         return 'missing', None
     exe = paths[0]
     want = d.get('want', 'any')
-    if d['id'] == 'zx0' or not d.get('vargs'):
+    if not d.get('vargs'):
         return 'present', 'found (version not asked)'
     out = env.run([exe] + d['vargs']) or ''
     m = re.search(r'(\d+(?:\.\d+)+)', out)
@@ -239,6 +262,20 @@ def selfcheck():
     rows = report('build', env=env)                                  # planted machine: required items missing -> exit 1, each has a command
     if exit_code(rows) != 1 or any(not r['install'] for r in rows if r['state'] != 'present'):
         bad.append('report on a planted machine')
+    zenv = lambda **k: Env(which=lambda n: '/x/' + n if n == 'gcc' else None, environ=k.pop('environ', {'XDG_CACHE_HOME': '/nonexistent'}),
+                           root='/nonexistent', **k)
+    zx = next(d for d in deps if d['id'] == 'zx0')
+    if evaluate(zx, zenv(platform='linux'), pins)[0] != 'present' or evaluate(zx, Env(which=lambda n: None, environ={'XDG_CACHE_HOME': '/nonexistent'}, root='/nonexistent', platform='linux'), pins)[0] != 'missing':
+        bad.append('zx0: a C compiler must make it present and no compiler missing')
+    if evaluate(zx, Env(which=lambda n: '/x/zx0' if n == 'zx0' else None, environ={'XDG_CACHE_HOME': '/nonexistent'}, root='/nonexistent', platform='linux'), pins)[0] != 'missing':
+        bad.append('zx0: a copy on PATH alone must not count (nxcout never looks there)')
+    if evaluate(zx, zenv(platform='windows'), pins)[0] != 'missing':
+        bad.append('zx0: a C compiler without tools/zx0/zx0.exe is no route on Windows')
+    sj = next(d for d in deps if d['id'] == 'sjasmplus')
+    if evaluate(sj, Env(which=lambda n: '/x/sjasmplus', run=lambda c: 'sjasmplus 1.24.0', environ={'XDG_CACHE_HOME': '/nonexistent'}, root='/nonexistent'), pins)[0] != 'missing':
+        bad.append('sjasmplus: a copy on PATH alone must not count (sjasm.py never looks there)')
+    if sj['use']['build'] != 'required' or not any(r['name'] == 'sjasmplus' and r['need'] == 'required' for r in report('build', env=env)):
+        bad.append('sjasmplus must be required for build')
     if any(r['need'] == '-' for r in report('convert', env=env)) or {r['name'] for r in report('convert', env=env)} & {'git'}:
         bad.append('convert lists a use it does not need')
     return bad
@@ -254,7 +291,13 @@ def main(argv):
     if '--table' in argv:
         sys.stdout.write(table())
         return 0
+    if '--help' in argv or '-h' in argv:
+        print(__doc__)
+        return 0
     use = argv[argv.index('--for') + 1] if '--for' in argv and argv.index('--for') + 1 < len(argv) else 'convert'
+    for a in argv:
+        if a.startswith('--for='):
+            use = a[6:]
     if use not in USES:
         print('--for takes one of: ' + ', '.join(USES))
         return 2
@@ -264,6 +307,11 @@ def main(argv):
         print(json.dumps({'for': use, 'ok': code == 0, 'platform': platform_key(), 'items': rows}, indent=1))
         return code
     for grp in ('required', 'optional'):
+        if grp == 'optional' and '--all' not in argv:
+            hid = [r for r in rows if r['need'] == 'optional']
+            miss = sum(r['state'] != 'present' for r in hid)
+            print('optional: %d row(s) not shown (%d not installed); `--all` lists them' % (len(hid), miss) if hid else 'optional: none')
+            break
         print('%s (for %s):' % (grp, use))
         for r in (x for x in rows if x['need'] == grp):
             print('  %-8s %-30s wanted %-14s found %s' % (r['state'].upper() if r['state'] != 'present' else 'ok', r['name'], r['wanted'] or 'any', r['found'] or '-'))

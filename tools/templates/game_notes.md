@@ -10,6 +10,7 @@ Stage: <stage done, what is open>. Inputs: <file names, sha256 first 12, recordi
 
 ## Suitability and coverage (stage 0)
 <moving figures yes / unclear / no; GATE line; unreached callers>
+- Decision: <suitable | not suitable: why | needs a recording: what>
 
 ## Observations (basis; scope: this recording)
 - observed: <routine addresses, what each writes, pacing, from the survey>
@@ -19,6 +20,7 @@ Stage: <stage done, what is open>. Inputs: <file names, sha256 first 12, recordi
 ## Patch plan (STANDARD 4-5)
 - Chosen: <card id> (<predicate facts>). Rejected: <card id> (<reason>).
 - Blitter evaluation: <used | not used because ...> (docs/DDMA.md).
+- Approved: <date, the user's own words answering the design question>
 
 ## Lessons
 - [none: <why no approach failed this stage>] failed: <or one line per failure: tried, how it failed, evidence, cost, earlier warning sign; tag card X §Did not work when>

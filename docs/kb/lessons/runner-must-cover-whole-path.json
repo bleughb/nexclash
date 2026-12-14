@@ -1,0 +1,24 @@
+{
+ "id": "lesson.runner-must-cover-whole-path",
+ "kind": "method",
+ "claim": "FIX (process): when one tool is the front door, it must start at the true beginning (survey, design question) and end with the hand-in files; a runner that starts mid-path sends a newcomer back to reading the playbook.",
+ "limit": "One newcomer run and one audit; the new stages are untried by a fresh agent.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "A newcomer agent given the runner still read CLAUDE.md and the PLAYBOOK for analysis and design, because the runner began at hooks and ended before the reference zip and journal.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "runner",
+  "front door",
+  "stages",
+  "newcomer",
+  "hand-in"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
