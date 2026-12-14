@@ -164,29 +164,24 @@ nexclash could not patch it: {why}
 - This folder, and the nexclash package it came from (or `git clone` of the public repo).
 - A recording: open {z80} in Fuse, Options -> RZX: autosave OFF, "Record from snapshot", then play
   3-5 minutes covering what docs/RECORDING_CHECKLIST.md lists. Save it as {game}.rzx in this folder.
-- An AI assistant session that can run code and read files (any assistant; the instructions are CLAUDE.md,
-  also reached from AGENTS.md).
+- An AI assistant session that can run code and read files (any assistant; the instructions are AGENTS.md).
 
-## Start the session with (copy-paste, attach {z80} and {game}.rzx)
-> I want to add a game to nexclash (Spectrum Next colour-clash remover, GPL). The package is
-> attached / at <path or repo URL>: follow its CLAUDE.md. Game: {game}. Snapshot and my RZX are
-> attached. Show me the preview and the design defaults (PLAYBOOK 3c) and ask me before anything
-> that changes what I see.
-
-Work goes in stages (PLAYBOOK "Sessions"). Preserve a handoff at each stage; start a new chat at
-a meaningful boundary when context is large or the environment changes, e.g.
-> Continue {game} in nexclash (package attached / at <path>): follow its CLAUDE.md, start from the
-> "Next session" block in games/<game>.md.
-Reply to the design question with "defaults" or the numbers to change.
-Git: retain branch and commit; follow docs/LEARNING.md before final verification.
-Release zip: retain the whole modified package and MANIFEST.json; do not run Git refresh/commit.
+## The path (the same lines as AGENTS.md)
+Do not walk docs/PLAYBOOK.md by hand. Keep FOLDER outside the checkout, then, attaching {z80} and {game}.rzx:
+`python tools/runner.py -d FOLDER init {game} --snapshot {z80} --rzx {game}.rzx`
+`python tools/runner.py -d FOLDER next` prints the stage's page and exit test; `... check` runs that exit test.
+Stages: A0 survey, A1 design (the user answers the design question: "defaults" or the numbers to change), B1 hooks,
+B2 verifier, B3 prove and hand in. Details: docs/stages/README.md.
+Start the assistant with: "Add the game {game} to nexclash (GPL, Spectrum Next colour-clash remover): the package is
+attached / at <path or repo URL>; follow its AGENTS.md. Snapshot and RZX attached. Ask me before anything that changes
+what I see." A new chat per stage; each stage's RESUME.md is in FOLDER.
 
 ## When the session is done
 1. `python nexclash.py patch "{z80path}"` builds {game}.nxc and {game}.nxcr (add `--nex` for the .nex files to test on
    the Next with the session's checklist; the .nxc loader: github.com/jattree/nxc).
 2. `python nexclash.py contribute "{game}" --report "{report}"`
    makes nexclash_contribution_{game}.zip: code, profile, notes, results and the NXC/NXCR pair - no game data.
-3. Upload that zip: {upload}
+3. Upload that zip (sending is your own action, not the assistant's): {upload}
 '''
 
 
@@ -403,6 +398,24 @@ def contribution_pair(report):
     return list(read_report_artifacts(report, Path(report).read_bytes()))
 
 
+GENERATED_VIEWS = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json')
+
+
+def drop_generated_views(files):
+    """(files without the generated views, the views left out). A view the records regenerate exactly is not the contributor's
+    work and would conflict after another game lands; one that differs (hand-edited, or not regenerated) stays in."""
+    mine = [f for f in files if f in GENERATED_VIEWS]
+    if not mine:
+        return files, [], []
+    try:
+        from nexclash import records
+        stale = {x.replace(os.sep, '/') for x in records.views(check=True)}
+    except Exception:                       # no records to compare with: leave the files as they are
+        return files, [], []
+    out = [f for f in mine if f not in stale]
+    return [f for f in files if f not in out], out, [f for f in mine if f in stale]
+
+
 def cmd_contribute(a):
     from nexclash import knowledge_page as KP
     knowledge_only = getattr(a, 'knowledge_only', False)
@@ -414,6 +427,12 @@ def cmd_contribute(a):
     if knowledge_only:      # text only: game notes, research entry, cost file, lesson files; the rest stays out, game data is still refused
         print('Knowledge-only: left out %d changed file(s) outside the knowledge folders.' % sum(not KP.in_knowledge_dirs(f) for f in files))
         files = [f for f in files if KP.in_knowledge_dirs(f)]
+    files, views_out, views_kept = drop_generated_views(files)
+    if views_out:
+        print('Left out the generated view(s) %s (the maintainer regenerates them).' % ', '.join(views_out))
+    if views_kept:
+        print('Kept %s: it differs from what `python -m nexclash.records views` writes (hand-edited? run it, then contribute again).'
+              % ', '.join(views_kept))
     allow = HB.allowed_content(a)
     keep, refused = screen(files, allow)
     for f in sorted(allow & set(keep)):
@@ -523,6 +542,9 @@ def cmd_contribute(a):
         print('Scrubbed %d private path / address / token item(s) in the zip copy of %s (your file is unchanged).' % (n, f))
     if note_n:
         print('Scrubbed %d item(s) in --note.' % note_n)
+    if getattr(a, 'analysis_note', None):
+        print(a.analysis_note)
+        a.note_printed = True
     print('Upload it: %s' % (c.get('upload_url') or 'see CONTRIBUTING.md'))
     if c.get('pull_requests'):
         print('(GitHub users can open a pull request instead, with the toolkit files only: %s)' % c['pull_requests'])

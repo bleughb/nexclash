@@ -197,7 +197,9 @@ def notes_problems(game, text=None):
     rel = 'games/%s.md' % game
     if text is None:
         text = open(os.path.join(ROOT, rel), encoding='utf-8', newline='').read()
+    import notesfill
     bad = learncheck.notes_check(rel, text)
+    bad += [x for x in [notesfill.problem(rel, text)] if x]
     rec = os.path.join(ROOT, 'docs', 'records', game + '.json')
     if not os.path.isfile(rec) or learncheck.rules_apply(json.load(open(rec, encoding='utf-8'))):
         cost = os.path.join(ROOT, COST_DIR, game + '.json')                  # a game still being built, or added after the cut-off
@@ -252,8 +254,9 @@ def selfcheck():
     if cost_entry(a, '2026-01-02')['units'] is not None:
         bad.append('cost_entry without usage')
     tpl = open(os.path.join(ROOT, 'tools', 'templates', 'game_notes.md'), encoding='utf-8').read()
-    if notes_problems('g', tpl):
-        bad.append('notes template fails the format rules: %r' % notes_problems('g', tpl))
+    rest = [x for x in notes_problems('g', tpl) if 'fill-in prompts' not in x]       # the template: right format, prompts unfilled
+    if rest or len(rest) == len(notes_problems('g', tpl)):
+        bad.append('notes template: format problems %r, or its unfilled prompts pass' % rest)
     broken = tpl.replace('- retries: [none:', '- retries: [nope:').replace('## Technique use', '## Technique usage')
     if len(notes_problems('g', broken)) < 2:
         bad.append('--dry-run misses a broken retries line / Technique use heading: %r' % notes_problems('g', broken))

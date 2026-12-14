@@ -278,13 +278,14 @@ def run(a, run_command, root=ROOT):
         print(refusal(a.name))
         return 1
     note = full and not rec and not nxc
+    a.analysis_note = NOTE if note else None          # contribute prints it before its upload line, then sets note_printed
     try:
         rc = run_command(a)
     except SystemExit as e:               # contribute ends in sys.exit(code)
-        if note and e.code in (0, None):
+        if note and e.code in (0, None) and not getattr(a, 'note_printed', False):
             print(NOTE)
         raise
-    if note and not rc:
+    if note and not rc and not getattr(a, 'note_printed', False):
         print(NOTE)
     return rc
 
@@ -461,6 +462,13 @@ def selfcheck():
         code, out, ran = go('free', None, make(0))                     # no record, no .nxc: the note, rc unchanged
         if code != 0 or not ran or NOTE not in out:
             bad.append('handback: analysis-only note missing')
+        def early(a):                                                  # contribute printed the note itself, before its upload line
+            print(a.analysis_note)
+            a.note_printed = True
+            return 0
+        code, out, ran = go('free', None, early)
+        if code != 0 or out.count(NOTE) != 1:
+            bad.append('handback: note printed twice or not handed to contribute')
         code, out, ran = go('free', None, make(1))
         if code != 1 or NOTE in out:
             bad.append('handback: note printed for a failed run or rc changed')

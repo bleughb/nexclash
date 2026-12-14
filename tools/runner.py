@@ -198,24 +198,9 @@ def _ref_env(ctx):
 
 
 # --- the game's notes: games/<slug>.md from tools/templates/game_notes.md; nothing passes with a template line left ---
-PLACEHOLDER = re.compile(r'<(?!hex>|path>|blob>)[^<>\n]{2,}>')
+from notesfill import PLACEHOLDER, placeholder_lines      # noqa: E402,F401 - the one shared helper (also stage_close, learncheck)
 S0_SECTIONS = ('Snapshot and start', 'Suitability and coverage', 'Observations')
 S1_SECTIONS = ('Patch plan',)
-
-
-def placeholder_lines(text, sections=None):
-    """The lines of a notes text that still hold a template `<...>` placeholder (comments and `code` spans ignored). sections: only
-    under `## ` headings starting with one of these; '' means the title line."""
-    text = re.sub(r'<!--.*?-->', '', text.replace('\r\n', '\n'), flags=re.S)
-    cur, out = '', []
-    for line in text.splitlines():
-        if line.startswith('#'):
-            cur = line[3:].strip() if line.startswith('## ') else ''
-        if sections is not None and not any(s == cur if s == '' else cur.startswith(s) for s in sections):
-            continue
-        if PLACEHOLDER.search(re.sub(r'`[^`]*`', '', line)):
-            out.append(line.strip()[:90])
-    return out
 
 
 def _notes_file(ctx):
