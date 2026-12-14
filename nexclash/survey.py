@@ -528,6 +528,9 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
             nfr = sum(int.from_bytes(b.data[5:9], 'little') for b in blocks if b.data[0] == 0x80)
             rec_frames.append(nfr)
             if nfr > LONG and not stop:
+                log('survey: %s is %d frames (about %d min of play): a full survey replays it twice and takes a long time. '
+                    'Stop now (Ctrl+C) and run the first look: python -m nexclash.survey %s --rzx %s --stop %d'
+                    % (os.path.basename(r), nfr, nfr // 3000, z80, r, FIRST_LOOK))
                 msg = ('%s: %d frames (%d min of play; the checklist asks for 3-5): the survey replays it twice, '
                        'about %d min. First look: --stop %d.' % (os.path.basename(r), nfr, nfr // 3000, nfr // 3000, FIRST_LOOK))
                 log('survey: WARNING ' + msg)

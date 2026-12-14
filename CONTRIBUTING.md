@@ -15,7 +15,8 @@ First time in a checkout: `python tools/depcheck.py --for build` lists what is m
    test): `python nexclash.py contribute MyGame --report MyGame_session/MyGame_nexclash/MyGame_report.txt`
    (the report `new`/`auto` wrote; same path as README.md).
    The zip holds only files the session added or changed in the toolkit (code, .asm, profile,
-   docs), the nexclash report, and the matching `MyGame.nxc` and `MyGame.nxcr` from the report's folder. The playable patch
+   docs), the nexclash report, and the matching `MyGame.nxc` and `MyGame.nxcr` from the report's folder. The .nxc is always part of a finished hand-back, and making it needs a C compiler or a zx0 binary
+   (`python tools/depcheck.py --for build`). The playable patch
    needs the player's own copy of the game (loader and card setup: https://github.com/jattree/nxc).
    Game data (.z80/.rzx/.tap/...) and the .nex files are refused.
    Changed anything outside your own engine (shared modules, shared

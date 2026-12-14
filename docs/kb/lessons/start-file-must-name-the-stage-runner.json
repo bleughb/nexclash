@@ -1,0 +1,25 @@
+{
+ "id": "lesson.start-file-must-name-the-stage-runner",
+ "kind": "pitfall",
+ "claim": "A tool built to shorten the path is unused when no start file names it: a rehearsing agent walked the playbook by hand because AGENTS.md and CLAUDE.md never mentioned the stage runner.",
+ "limit": "Naming it in the start files costs a few bytes each; the start files are size-budgeted.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "A newcomer rehearsal on a long recording read the playbook stage by stage and never found the runner that prints the next step.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "start file",
+  "stage runner",
+  "agents.md",
+  "newcomer",
+  "rehearsal",
+  "discoverability"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

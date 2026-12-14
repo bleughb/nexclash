@@ -83,6 +83,9 @@ def main():
     if rest:
         ap.error('unrecognized arguments: ' + ' '.join(rest))
     buildcore.configure(a)
+    if a.cmd == 'contribute':                 # its hand-back checks live in nexclash/handback.py (no record depends on it)
+        from nexclash import handback
+        return handback.run(a, buildcore.run)
     return (devcli if a.cmd in DEV else buildcore).run(a)
 
 

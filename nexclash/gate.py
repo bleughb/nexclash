@@ -103,7 +103,7 @@ def summary(r):
             '%d frames%s%s' % ('PASS' if s['pass'] else 'REJECT ' + ' + '.join(k for k in ('no_moving_figures', 'no_ram_plotter') if s[k]),
                                f['verdict'], 100 * f['live'], f['still'], f['seconds'], r['ram_pixel_writes'],
                                r['rom_pixel_writes'], top, r['frames'], ' (replay cut short)' if r['cut_short'] else '',
-                               ' [gate only: run the survey next]' if s['pass'] else ''))
+                               ' [gate only, first %d frames: run the survey next; its GATE line over more frames decides]' % r['frames'] if s['pass'] else ''))
 
 
 def _put(path, data):

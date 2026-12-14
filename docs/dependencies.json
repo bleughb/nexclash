@@ -314,10 +314,10 @@
    "vargs": null,
    "use": {
     "convert": "optional",
-    "build": "optional",
+    "build": "required",
     "maintain": "optional"
    },
-   "buys": "compresses blocks for the .nxc patch file; applying or listing a .nxc never needs it",
+   "buys": "compresses blocks for the .nxc patch file; a hand-back holds it, so build needs it; applying or listing a .nxc never needs it",
    "version": "commit ecde3a2 (tools/zx0/pin.json)",
    "want": "any",
    "licence": "BSD-3-Clause (tools/zx0/LICENSE-zx0)",

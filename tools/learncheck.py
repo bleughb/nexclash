@@ -287,7 +287,7 @@ def _check_tag(kind, arg, game_text, cs, ps, ctx):
             return 'no shared lesson "%s" in docs/kb/lessons/ (add the file in the same change)' % arg
     elif kind == 'none':
         if not re.match(r':\s*\S.{6,}', arg):
-            return 'none tag needs a reason "[none: <why there is no new finding>]"'
+            return 'none tag needs a reason of 7+ characters in your own words, written as in the template: "[none: <why no approach failed this stage>]" (replace the angle-bracket text; "n/a" or an empty reason is refused)'
     elif kind == 'local':
         if not re.match(r':\s*\S.{6,}', arg):
             return 'local tag needs a reason "[local: <reason>]"'
