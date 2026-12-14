@@ -1,0 +1,24 @@
+{
+ "id": "lesson.killed-check-is-not-a-failed-attempt",
+ "kind": "method",
+ "claim": "FIX (process): a step that is killed, timed out or only probed is not a failed attempt: save the running step at once, never start it twice, and never park a game for a probe; unparking is the user's decision in their words.",
+ "limit": "Seen in one stall log; the Windows process test is only checked on the machine that wrote it.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "A check call that timed out started the long step again, probing calls used up the two attempts and parked the game, and the agent unparked it with a one-word reason.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "timeout",
+  "killed",
+  "attempt",
+  "park",
+  "unpark"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

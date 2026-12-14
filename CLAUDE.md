@@ -26,10 +26,10 @@ changes, merge). The game may already have notes and files (games/<game>.md, STA
 first. Names: folder and games/<game>.md after the game, lower case, underscores.
 
 ## Setup
-First run: `python tools/depcheck.py --for convert|build|maintain`, then AGENTS.md "First run" (ask before installing).
-Start a game: `python tools/runner.py -d FOLDER init SLUG`, then `next`, `check` (AGENTS.md).
+First run: `tools/depcheck.py --for build|maintain`, then AGENTS.md "First run" (ask before installing).
+Start a game: the runner is the path (A0-A1, B1-B3): `tools/runner.py -d FOLDER init SLUG --snapshot S --rzx R`, `next`, `check` (AGENTS.md).
 sjasmplus (.asm edits only) is bundled and pinned: `python tools/asm2profile.py <engine>` assembles and updates the profile (never build or download another
-version; tools/sjasmplus/README.md). Maintainers: repos and reference files in docs/MAINTAIN.md.
+version; tools/sjasmplus/README.md). Maintainers: docs/MAINTAIN.md.
 
 ## Tokens: read, write, print as little as needed
 - Read: this file, PLAYBOOK intro + your stage, games/<game>.md, survey.md. Look things up in

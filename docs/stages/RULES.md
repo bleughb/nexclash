@@ -18,9 +18,7 @@ Read this page, then your stage page (B1, B2 or B3), then the game's notes `game
 - Use `asm/lib/hlib_*.asm` and `nexclash/hooklib.py` instead of your own copies. Z80N is allowed in hooks; a verifier
   gets it from `z80n.install(sim, nextreg)`. Verify simulators come from `simpool.machine(...)`.
 - More than 128 distinct 16x16 tiles means the pattern cache (`asm/lib/hlib_pcache.asm`). The start-up tail ends below 0xC000.
-- Design defaults: every moving figure a sprite, from every caller; scenery, HUD, score and text stay on the ULA;
-  depth follows the game's own rule; ONE colour per figure type, listed in the notes; sprites off during menus, pause
-  and message windows. Bullets, explosions and beams have no default: state what you did.
+- Design defaults and the always-ask items: `docs/stages/A1.md` (the user answers; list one colour per figure type in the notes).
 - No floating-bus substitute wait: note it as a risk only. Convert only what the recording shows; list the rest as
   "not covered".
 
@@ -36,8 +34,8 @@ Read this page, then your stage page (B1, B2 or B3), then the game's notes `game
 - Model engine: `grep -n '^def \|^class ' nexclash/<model>.py`, then read only the functions your stage needs; at most two.
 - A question: `grep -n WORD docs/*.md docs/techniques/*.md docs/kb/lessons/*.json`, then read 30 lines around. Technique
   cards only when the notes name them. What the notes mark as proven is not re-derived.
-- First commit within 30 tool calls. After each step: commit, push, update `RESUME.md` in your working folder
-  (done / exact next command / learned so far). Never commit RESUME.md.
+- First commit within 30 tool calls. After each step: commit, update `RESUME.md` in the RUNNER folder (done / exact next
+  command / learned so far); never in the checkout (it fails the own-files test), never committed.
 
 ## Lessons
 Add each to `games/<slug>.md` "## Lessons": `- [tag] failed: what, evidence, cost, earlier warning sign`,
@@ -45,5 +43,5 @@ Add each to `games/<slug>.md` "## Lessons": `- [tag] failed: what, evidence, cos
 `local: reason of 25+ characters`. Every retry or analyst design change gets a `failed:` line. Commit them in the PR: a squash merge drops body-only lessons.
 
 ## Git
-Commit with a trailer naming the model you are. Do not run `selftest.py --affected`; do not commit other games' stamps
-or generated views.
+Commit with a trailer naming the model you are; `git add` named own files only, never `-A` or `.`. Contributor: commits stay
+local; no push, fork or upload without the user's yes. Do not run `selftest.py --affected`; do not commit other games' stamps or generated views.

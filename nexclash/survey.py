@@ -155,6 +155,17 @@ class Multi:
                 setattr(self, name, ns['f'])
 
 
+class FrameLine:
+    """Progress only (no result reads it): `survey: frame N of M` every 1,000 frames of a replay of 3,000 or more, for tools/run_logged.py."""
+
+    def __init__(self, total, log):
+        self.total, self.log = total, log
+
+    def on_frame(self, n):
+        if self.total >= 3000 and n and n % 1000 == 0:
+            self.log('survey: frame %d of %d' % (n, self.total))
+
+
 def _code_ran_near(flags, addr, is128):
     from .memscan import EXEC
     # 48K has one flat address space. On 128K only the fixed memory is unambiguous here.
@@ -612,7 +623,8 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     watch = [(screen, set(memscan.parse_range(screen, is128)))]
     sc, it, pt, mt = memscan.Scanner(None, watch), isrinfo.IsrTracker(), PlotTracker(), surveypred.Tracker()
     ct = surveyclash.Tracker(pt)                              # after pt: it reads pt's call stack
-    n = run(z80, rz or None, Multi(sc, it, pt, mt, ct), frames=frames, keys=keys, stop=stop)
+    total = min(sum(rec_frames), stop or sum(rec_frames)) if rz else (frames or 500)
+    n = run(z80, rz or None, Multi(sc, it, pt, mt, ct, FrameLine(total, log)), frames=frames, keys=keys, stop=stop)
     mt.finish()
     js['frames'] = n
     js['clash'] = dict(ct.numbers(), word=surveyclash.word(ct.numbers()))

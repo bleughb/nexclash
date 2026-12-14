@@ -247,10 +247,10 @@
    ],
    "use": {
     "convert": "-",
-    "build": "optional",
+    "build": "required",
     "maintain": "required"
    },
-   "buys": "assembling hook sources (asm/); builds read stored hex, so convert and build never need it",
+   "buys": "assembling hook sources (asm/): every new game assembles its hooks with it (convert of an existing game does not)",
    "version": "1.24.0 (tools/sjasmplus/pin.json)",
    "want": "exact:1.24.0",
    "licence": "BSD-3-Clause (tools/sjasmplus/LICENSE-sjasmplus.md)",
@@ -258,7 +258,7 @@
    "source": "https://github.com/z00m128/sjasmplus",
    "verified": true,
    "install": {
-    "all": "Linux x86-64: bundled, nothing to install. Elsewhere: python tools/sjasmplus/sjasm.py --build (clones the pinned tag; needs git, make, a C++ compiler)"
+    "all": "ASK THE USER FIRST. Linux x86-64: bundled, nothing to install. Elsewhere there is no download: `python tools/sjasmplus/sjasm.py --build` clones the pinned tag from GitHub and needs git, make and a C++ compiler (not Windows: use Linux or WSL). Only the bundled or cached copy counts, never a copy on PATH"
    },
    "admin": false,
    "manual": [],
@@ -317,7 +317,7 @@
     "build": "required",
     "maintain": "optional"
    },
-   "buys": "compresses blocks for the .nxc patch file; a hand-back holds it, so build needs it; applying or listing a .nxc never needs it",
+   "buys": "compresses blocks for the .nxc patch file; a hand-back holds it, so build needs it; applying or listing a .nxc never needs it. Counts as present when a `zx0` is in $NXC_ZX0_DIR or the cache, or a C compiler (cc, gcc, clang, $CC) can build it, or on Windows tools/zx0/zx0.exe exists; a copy on PATH is not used",
    "version": "commit ecde3a2 (tools/zx0/pin.json)",
    "want": "any",
    "licence": "BSD-3-Clause (tools/zx0/LICENSE-zx0)",
@@ -325,10 +325,12 @@
    "source": "https://github.com/einar-saukas/ZX0",
    "verified": true,
    "install": {
-    "all": "sources are bundled in tools/zx0/ and built on first use by the C compiler above; Windows without a compiler: tools/zx0/README.md (download upstream zx0.exe, SHA-256 in pin.json)"
+    "all": "sources are bundled in tools/zx0/ and built on first use by a C compiler (cc, gcc or clang; ask the user to install one if missing); Windows without a compiler: the user downloads upstream zx0.exe to tools/zx0/zx0.exe (tools/zx0/README.md, SHA-256 in pin.json)"
    },
    "admin": false,
-   "manual": [],
+   "manual": [
+    "windows"
+   ],
    "adminplat": [],
    "vendored": "C sources in tools/zx0/",
    "zx0": true
