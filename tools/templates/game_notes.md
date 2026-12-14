@@ -36,7 +36,7 @@ Stage: <stage done, what is open>. Inputs: <file names, sha256 first 12, recordi
 - scratch: [none: <scratch scripts: kept in tools/probes/ or dropped>]
 
 ## Technique use
-- patch.scratch-redirect: used <or helped; no help: why / corrected: what need a failed: lesson tagged [card ID §Did not work when]>
+- [none: <no card or probe used this stage; or instead of this whole line `card.id: used | helped`; `no help: why` and `corrected: what` need a failed: lesson tagged with the card>]
 
 ## Lesson use
 - [none: <no shared lesson read; or `lesson.<id>: used | helped | no help: why`>]

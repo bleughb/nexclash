@@ -1,0 +1,36 @@
+{
+ "id": "lesson.notes-form-errors-cost-no-attempt",
+ "kind": "pitfall",
+ "claim": "A wrong form in the game notes is shown by the stage's free notes test with the exact expected form, before the stage-close command runs: a format slip costs no attempt and cannot park the game. A notes section that may honestly be empty at a stage needs a `[none: why]` form, and the template must not pre-fill a claim the first stage cannot make.",
+ "limit": "One trial; the free test is wired into stage A0 only.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Trial 2026-12: an assistant ran the A0 survey correctly, then lost both counted attempts to two different notes-format errors reported under the same generic failing line, and the game parked before any design work. The template's technique line pre-filled a card as used; saying it had not helped required a failed lesson the first stage cannot have.",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "tools/runner.py",
+   "text": "The A0 notes test now reports the form problems itself.",
+   "quote": "a wrong form costs no attempt and cannot park the game",
+   "shown_on": "code"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "notes form",
+  "parked",
+  "attempt",
+  "stage close",
+  "template",
+  "technique use",
+  "stage A0"
+ ],
+ "enforced_by": [
+  "tools/runner.py",
+  "tools/learncheck.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.0.2"
+}
