@@ -4110,6 +4110,30 @@
     }
    ]
   },
+  "f7acb5c357c1d1dbb0be3a241c3571f5": {
+   "game": "Jet Set Willy II",
+   "doc": "jet_set_willy_2.md",
+   "nex": {
+    "plain": "af25f2c8f7f8b20d68adf8ae042a29fe",
+    "sprites": "edfacc7f51b8e0a721146e2067e9b941"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "jet_set_willy_2",
+     "game": "Jet Set Willy II",
+     "doc": "jet_set_willy_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "af25f2c8f7f8b20d68adf8ae042a29fe",
+      "sprites": "edfacc7f51b8e0a721146e2067e9b941"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "5875d535442974a0de82737652854f1f": {
    "game": "Jetpac",
    "doc": "jetpac.md",
