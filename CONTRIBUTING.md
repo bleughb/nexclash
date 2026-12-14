@@ -112,3 +112,5 @@ For an engine branch started before early December 2026. Merge or rebase onto cu
 
 ## New engines
 A new engine names every game place in a sites table, not in address literals: docs/SITES_PLAYBOOK.md (skeleton: tools/templates/named_sites/).
+It registers by that table: `"register": true` in docs/sites/<engine>.json, no row in `nexclash/engines.py`, no detector (footprint.py takes a
+snapshot when exactly one table accepts it and no row does). A detector that cannot be a table keeps the row path, maintainer-merged.

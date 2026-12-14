@@ -548,8 +548,8 @@ def dispatch_digest(rec, accepted, mods=None, via=None):
     """Digest of everything in engines.py and detectors.py that can change this game's build (the rule above).
     accepted: the table module engines.find returned for its snapshot, '' = none (generic path).
     via: how the snapshot was accepted ('row' = a detector row, 'footprint' = footprint.py after every row said no,
-    'none'); default = the stamp's `via`. A row-accepted record (edition or not) counts only the rows up to its own.
-    A footprint / none record reads the dispatch loop, footprint.py and its own table; what the OTHER rows and tables
+    'registered' = footprint.py by a table with "register": true and no row, 'none'); default = the stamp's `via`. A row-accepted record (edition or not) counts only the rows up to its own.
+    A footprint / registered / none record reads the dispatch loop, footprint.py and its own table; what the OTHER rows and tables
     do to its snapshot is proven over the reference snapshots by `selftest.py --dispatch-check`. A stamp without `via`
     (before 2026-12-14) keeps the older rule: an edition or a game no row names counts every row and every table."""
     table = _engine_table()
@@ -562,7 +562,7 @@ def dispatch_digest(rec, accepted, mods=None, via=None):
     if via is None:
         via = (rec.get('checked') or {}).get('via')
     at = [i for i, r in enumerate(rows) if r[0] == accepted]
-    if via in ('footprint', 'none'):
+    if via in ('footprint', 'registered', 'none'):
         return _sha16([code, other, _detectors_reach(set().union(*used)), _footprint_own(accepted)])
     if via == 'row' and at:
         rows, fallback = rows[:at[0] + 1], False
@@ -672,6 +672,16 @@ def dispatch_selfcheck():
     want('a detector in the middle', digests(None, edit(det, 'def %s(snap' % det_of[mid], 'def %s(snap, _x=0' % det_of[mid])),
          {n for n in rowed if order.index(acc[n]) >= len(order) // 2})
     want('footprint.py', digests(files={'footprint.py': b'planted'}), foot)
+    for v in ('registered',):                       # a registered game reads what a footprint one does: footprint.py and its own table
+        r0 = recs[0]
+        d0 = dispatch_digest(r0, 'planted_game', mods[r0['name']], v)
+        _DISPATCH['file_plant'] = {'footprint.py': b'planted'}
+        try:
+            d1 = dispatch_digest(r0, 'planted_game', mods[r0['name']], v)
+        finally:
+            _DISPATCH.pop('file_plant', None)
+        if d0 == d1 or d0 != dispatch_digest(r0, 'planted_game', mods[r0['name']], 'footprint'):
+            bad.append('dispatch digest, registered: footprint.py must move it and it must equal the footprint rule')
     want('a sites table of a game no record uses as its own', digests(files={other_table + '.json': b'planted'}), set())
     for t in sorted(own_tables)[:1]:
         want('the record\'s own sites table', digests(files={t + '.json': b'planted'}),

@@ -1008,7 +1008,8 @@ def dispatch_trace_check(src):
 
 def accepted_via(rec, src):
     """-> (the table module engines.find returns for the record's snapshot, how) or None. '' = none: the generic path.
-    how = 'row' (a detector row took it), 'footprint' (no row did, footprint.py named the engine), 'none'. Run with the
+    how = 'row' (a detector row took it), 'footprint' (no row did, footprint.py named the engine), 'registered' (the
+    same, the engine has no row: its table says "register": true), 'none'. Run with the
     record's own auto arguments and each rework's; they must agree, else ('', 'none') (records.dispatch_digest).
     None = cannot tell here (the snapshot is not in the reference folder, or a build that is not `auto`): the stamp then
     carries no dispatch digest and is judged by the file hashes."""
@@ -1033,7 +1034,8 @@ def accepted_via(rec, src):
         for args in [rb.get('args', [])] + [(x.get('rebuild') or {}).get('args', x.get('args', [])) for x in rec.get('rework', [])]:
             del asked[:]
             m = engines.find(snap, ap.parse_known_args(['auto', z80, '--no-record'] + list(args))[0])
-            how = 'none' if not m else 'footprint' if asked and asked[-1] else 'row'
+            how = 'none' if not m else 'row' if not (asked and asked[-1]) else \
+                'registered' if asked[-1] in footprint.registered(engines.ENGINES) else 'footprint'
             got.add((m.__name__.split('.')[-1] if m else '', how))
     finally:
         footprint.accepted = real
@@ -1125,6 +1127,75 @@ def dispatch_stamp_problems(found, stamped):
         if got[0] != want[0] or (want[1] is not None and got[1] != want[1]):
             bad.append('%s: engine dispatch now takes its snapshot by %s via %s, the stamp says %s via %s' % (
                 n, got[0] or '(nothing)', got[1], want[0] or '(nothing)', want[1] or '(no via)'))
+    return bad
+
+
+def register_check():
+    """No game data: footprint.accepted over made-up tables and snapshots. A registered table (\"register\": true, no
+    row) is accepted when it is the only one that accepts; two registered tables accepting take nothing; a row's table
+    wins over a registered one; an unflagged table and a row's opt-in condition are never taken; machine '+2' reads as
+    128K and '48K' does not. Planted: each rule fails when its input is wrong. -> problems"""
+    import json
+    import tempfile
+    import types
+    from nexclash import footprint
+    bad = []
+    d = tempfile.mkdtemp(prefix='nexclash_register_')
+
+    def table(name, byte, machine='128K', register=True):
+        data = {'game': name, 'machine': machine, 'sites': [{'name': 'local.x', 'addr': '0x8000', 'bytes': byte * 16}]}
+        if register is not None:
+            data['register'] = register
+        with open(os.path.join(d, name + '.json'), 'w', encoding='utf-8') as f:
+            json.dump(data, f)
+
+    def snap(byte, machine='128K'):
+        mem = bytearray(65536)
+        mem[0x8000:0x8010] = bytes.fromhex(byte * 16)
+        return types.SimpleNamespace(machine=machine, memory=mem)
+    saved = (footprint.TABLES, dict(footprint._CACHE))
+    footprint.TABLES = d
+    footprint._CACHE.clear()
+    try:
+        table('reg_a', 'aa')
+        table('reg_b', 'bb')
+        table('reg_c', 'cc', register=None)             # a table without the flag is not registered
+        table('reg_d1', 'dd')
+        table('reg_d2', 'dd')                           # two registered tables with the same bytes
+        table('reg_e', 'ee', '48K')
+        table('row_a', 'aa', register=None)             # a row's table, same bytes as reg_a
+        table('row_opt', 'ab', register=None)
+        rows = [('row_a', 'is_row_a', None), ('row_opt', 'is_row_opt', lambda a: True)]
+        for what, rws, sn, want in (
+                ('a registered table, the only one', [], snap('bb'), 'reg_b'),
+                ('a table without "register"', [], snap('cc'), None),
+                ('two registered tables accepting', [], snap('dd'), None),
+                ('a row wins over a registered table', rows, snap('aa'), 'row_a'),
+                ('an opt-in row is never taken', rows, snap('ab'), None),
+                ('a registered table after rows, no row accepting', rows, snap('bb'), 'reg_b'),
+                ('a row naming the engine takes it out of the registered', [('reg_b', 'is_reg_b', lambda a: True)], snap('bb'), None),
+                ("machine '+2' is 128K", [], snap('bb', '+2'), 'reg_b'),
+                ("machine '48K' is not 128K", [], snap('bb', '48K'), None),
+                ("a 48K table, a '+2' snapshot", [], snap('ee', '+2'), None),
+                ('a 48K table, a 48K snapshot', [], snap('ee', '48K'), 'reg_e'),
+                ('another machine, the bytes right', [], snap('bb', '+3'), None)):
+            got = footprint.accepted(sn, rws)
+            if got != want:
+                bad.append('register: %s: got %r, want %r' % (what, got, want))
+        table('reg_b', '11')                    # planted: the answer must change when the table does
+        footprint._CACHE.clear()
+        if footprint.accepted(snap('bb'), []) is not None:
+            bad.append('register: a changed table still accepted the old bytes')
+        table('reg_b', 'bb')
+        table('reg_b2', 'bb')
+        footprint._CACHE.clear()
+        if footprint.accepted(snap('bb'), []) is not None:
+            bad.append('register: a second registered table with the same bytes did not make the snapshot ambiguous')
+    finally:
+        footprint.TABLES = saved[0]
+        footprint._CACHE.clear()
+        footprint._CACHE.update(saved[1])
+        shutil.rmtree(d, ignore_errors=True)
     return bad
 
 
@@ -1789,6 +1860,11 @@ def tools_check(src, ci=False):
           '(planted: no lessons fails learncheck and stage_close), mkrecord omits it%s' % (
               'OK' if not obad else 'FAIL', '' if not obad else ' (%s)' % str(obad)[:300]))
     cbad += len(obad)
+    rgbad = register_check()
+    print('%-4s tools: engines register by their sites table (docs/sites/<g>.json "register": true, no row): accepted when the only '
+          'one, two accept nothing, a row wins, an unflagged table is not taken, machine +2 reads as 128K%s' % (
+              'OK' if not rgbad else 'FAIL', '' if not rgbad else ' (%s)' % str(rgbad)[:300]))
+    cbad += len(rgbad)
     gbad = dispatch_gate_check()
     print('%-4s tools: --affected / --full run the dispatch check first (a planted problem ends the run before any stamp; '
           'no reference folder: as before)%s' % ('OK' if not gbad else 'FAIL', '' if not gbad else ' (%s)' % str(gbad)[:300]))
