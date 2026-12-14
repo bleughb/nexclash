@@ -52,7 +52,11 @@ except ImportError:
     for p in (r'C:\skoolkit-10.2', os.path.expanduser('~/skoolkit')):
         if os.path.isdir(p):
             sys.path.insert(0, p)
-    import skoolkit  # noqa
+    try:
+        import skoolkit  # noqa
+    except ImportError:
+        sys.exit('SkoolKit is missing. `python nexclash.py deps` lists what this checkout needs and the exact command for each '
+                 '(docs/DEPENDENCIES.md); usually `python -m pip install -r requirements.txt` in a virtual environment.')
 
 # The launcher is a table and a loop: it holds no build or verify code, which is why it is not a dependency of any
 # game's evidence (nexclash/records.py ALWAYS names nexclash/buildcore.py). Commands in the order --help lists them;

@@ -10,7 +10,8 @@ Run `python tools/depcheck.py --for build` (a contributor who hands a game back 
 licence, source and the exact command it prints, and ask: "shall I install these, or will you?" Install only after an explicit
 yes, only the listed items at the listed versions from the listed sources, never anything else, never with administrator
 rights unless the user says so. If the user installs them, wait and rerun the check. Record nothing about the user.
-On a managed system Python, pip needs `--break-system-packages` added (or use a venv).
+On a managed system Python use a virtual environment (`python -m venv .venv`); `--break-system-packages` only if the user says so.
+Unsure an assistant is up to a stage? `python tools/tiercheck.py task TIER` sets a known-answer task (`--help`).
 Offer the optional items separately, each with what it buys. Never send, upload, fork or push for the user: you prepare, the user sends.
 
 ## Converting a game
