@@ -1636,6 +1636,11 @@ def tools_check(src, ci=False):
           '"not supported" result in survey.md / survey.json, no traceback%s' % (
               'OK' if not hb else 'FAIL', '' if not hb else ' (%s)' % hb[:3]))
     bad = list(bad) + hb
+    from nexclash import surveyclash as _sc
+    cl = _sc.selfcheck() + ['planted wrong tracker passed: %s' % x for x in _sc.planted()]
+    print('%-4s tools: survey clash measure - a figure repainting scenery counts, whole-cell moves and monochrome read zero, '
+          'wrong trackers fail%s' % ('OK' if not cl else 'FAIL', '' if not cl else ' (%s)' % cl[:3]))
+    bad = list(bad) + cl
     from nexclash import caseselect
     sb2 = caseselect.selfcheck()
     print('%-4s tools: case selection - failed cases, samples and the full set give each case the same phase and injections%s' % (
