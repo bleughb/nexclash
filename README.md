@@ -54,7 +54,7 @@ verified MD5s).
 
 ## Your game is not supported yet: add it with an AI assistant
 ```
-python tools/runner.py -d FOLDER init SLUG --snapshot MyGame.z80 --rzx MyGame.rzx
+python tools/runner.py -d FOLDER init --snapshot MyGame.z80 --rzx MyGame.rzx
 ```
 (FOLDER outside the checkout; a maintainer with the analysis done adds `--path maintainer --start B1`), then `next` and `check`:
 the stage runner of AGENTS.md prints each stage's page and exit test for any AI assistant that can run code. When it works:

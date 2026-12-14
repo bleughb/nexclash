@@ -690,7 +690,7 @@ def hand_in_lines(ctx):
 
 def _nxc_report(ctx):
     """Where `patch` writes the report of the contributor's build (named after the snapshot)."""
-    stem = os.path.splitext(os.path.basename(ctx['run'].get('snapshot') or 'GAME.z80'))[0]
+    stem = ctx['run'].get('name') or os.path.splitext(os.path.basename(ctx['run'].get('snapshot') or 'GAME.z80'))[0]
     return os.path.join(ctx['rundir'], 'nxc', stem + '_report.txt')
 
 
@@ -797,12 +797,12 @@ def b3(ctx):
         Step('%s %s' % (PY, ' '.join(a)), argv=a) for _, a in checks] + [
             Step('(removes an older zip, so the zip below is this run\'s)', fn=_drop_zip),
             Step('%s nexclash.py patch <SNAPSHOT> --rzx <RECORDING> -o <FOLDER>/nxc   (the .nxc and its report)' % PY,
-                 argv=['nexclash.py', 'patch', ctx['run'].get('snapshot') or 'GAME.z80', '--rzx', ctx['run'].get('rzx') or 'R.rzx',
+                 argv=['nexclash.py', 'patch', build_snapshot(ctx), '--rzx', ctx['run'].get('rzx') or 'R.rzx',
                        '-o', os.path.join(ctx['rundir'], 'nxc')]),
             Step('the report names a .nxc that exists (else a C compiler or zx0 is missing)', fn=_nxc_made),
             Step('%s nexclash.py contribute <slug> --report <FOLDER>/nxc/<snapshot>_report.txt --reference --journal <FOLDER>/journal.jsonl -o <FOLDER>/nexclash_contribution_<slug>.zip' % PY,
                  argv=['nexclash.py', 'contribute', s, '--report', _nxc_report(ctx), '--reference', '--journal',
-                       os.path.join(ctx['rundir'], 'journal.jsonl'), '-o', _zip_path(ctx)], echo=40),
+                       os.path.join(ctx['rundir'], 'journal.jsonl'), '-o', _zip_path(ctx)], echo=40, env=_ref_env(ctx)),
             Step('both zips exist and are valid archives (zip 1 toolkit files, zip 2 your game files)', fn=_zip_ok)]
 
 
@@ -1042,11 +1042,96 @@ def context(folder, run, stages, stage):
 
 
 # --- commands ---
+OUT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ()\[\]._,'&!+-]{0,79}$")
+
+
+def slug_from_name(text):
+    """The game's internal name from a file name or title: 'Spellbound (1985)(Mastertronic).z80' -> spellbound_1985_mastertronic.
+    Square-bracket flags ([a], [cr ...]) are dropped; at most 48 characters, cut at a word. '' when nothing is left."""
+    stem = os.path.splitext(os.path.basename(text))[0] if re.search(r'\.[A-Za-z0-9]{2,4}$', text) else text
+    s = re.sub(r'[^a-z0-9]+', '_', re.sub(r'\[[^\]]*\]', ' ', stem).lower()).strip('_')
+    while len(s) > 48 and '_' in s:
+        s = s.rsplit('_', 1)[0]
+    return s[:48]
+
+
+def snapshot_machine(path):
+    """'48k' or '128k' from a .z80 or .sna header (a label for the name only); '' when it cannot be told."""
+    try:
+        with open(path, 'rb') as f:
+            h = f.read(40)
+        size = os.path.getsize(path)
+    except OSError:
+        return ''
+    if path.lower().endswith('.sna'):
+        return '48k' if size == 49179 else '128k'
+    if len(h) < 35 or not path.lower().endswith('.z80'):
+        return ''
+    if h[6] or h[7]:
+        return '48k'
+    return '48k' if h[34] < (3 if h[30] == 23 else 4) else '128k'
+
+
+def _slug_taken(slug):
+    import glob
+    if os.path.exists(os.path.join(ROOT, 'docs', 'records', slug + '.json')) or os.path.exists(os.path.join(ROOT, 'nexclash', slug + '.py')):
+        return 'is already a game of this toolkit (record or engine exists)'
+    taken = sorted(glob.glob(os.path.join(ROOT, 'nexclash', slug + '_*.py')) + glob.glob(os.path.join(ROOT, 'asm', slug + '_*.asm')))
+    if taken:
+        return 'is the start of another game\'s file names (%s): its files would count as yours and fail the rules check at hand-in' % os.path.basename(taken[0])
+    return None
+
+
+def build_snapshot(ctx):
+    """The snapshot the hand-in build reads. Outputs are named after it, so a chosen output name (`init --name`, `name`)
+    is a copy of the user's file under that name in <FOLDER>/named; the user's own file is never renamed."""
+    snap, name = ctx['run'].get('snapshot'), ctx['run'].get('name')
+    if not snap or not name:
+        return snap or 'GAME.z80'
+    dst = os.path.join(ctx['rundir'], 'named', name + os.path.splitext(snap)[1])
+    try:
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with open(snap, 'rb') as f:
+            data = f.read()
+        if not os.path.exists(dst) or open(dst, 'rb').read() != data:
+            with open(dst, 'wb') as f:
+                f.write(data)
+    except OSError:
+        return snap
+    return dst
+
+
+def cmd_name(a, stages):
+    run = load(a.dir)
+    if not run:
+        print('name: no RUN.json in %s' % a.dir)
+        return 2
+    if not OUT_NAME.match(a.name):
+        print('name: letters, digits, spaces and ()[]._,\'&!+- only, at most 80 characters, no folder')
+        return 2
+    run['name'] = a.name
+    save(a.dir, run)
+    print('name: the files made for the player will be named "%s" (.nxc, .nex, report); the game\'s internal name stays %s' % (a.name, run['game']))
+    return 0
+
+
 def cmd_init(a, stages):
     t0 = time.time()
     folder = a.dir
-    if not SLUG.match(a.slug):
-        print('init: slug must be lower-case letters, digits, underscore')
+    derived = not a.slug
+    if derived:
+        if not a.snapshot:
+            print('init: give --snapshot GAME.z80 (the game\'s name is taken from that file name), or a slug')
+            return 2
+        a.slug = slug_from_name(a.snapshot)
+        why = _slug_taken(a.slug) if a.slug else None
+        if why and snapshot_machine(a.snapshot) and not _slug_taken(a.slug + '_' + snapshot_machine(a.snapshot)):
+            a.slug += '_' + snapshot_machine(a.snapshot)
+    if a.name and not OUT_NAME.match(a.name):
+        print('init: --name takes letters, digits, spaces and ()[]._,\'&!+- only, at most 80 characters, no folder')
+        return 2
+    if not SLUG.match(a.slug or ''):
+        print('init: slug must be lower-case letters, digits, underscore' + (' (none could be made from the file name: give one)' if derived else ''))
         return 2
     prob = folder_problem(folder)
     if prob:
@@ -1063,20 +1148,25 @@ def cmd_init(a, stages):
         if getattr(a, key) and not os.path.isfile(getattr(a, key)):
             print('init: the %s %s is not a file' % (what, getattr(a, key)))
             return 2
-    import glob
-    taken = sorted(glob.glob(os.path.join(ROOT, 'nexclash', a.slug + '_*.py')) + glob.glob(os.path.join(ROOT, 'asm', a.slug + '_*.asm')))
-    if taken:
-        print('init: slug %s is the start of another game\'s file names (%s): its files would count as yours and fail the '
-              'rules check at hand-in. Choose a longer slug, such as %s48 for a 48K edition' % (a.slug, os.path.basename(taken[0]), a.slug))
-        return 2
-    if os.path.exists(os.path.join(ROOT, 'docs', 'records', a.slug + '.json')) or os.path.exists(os.path.join(ROOT, 'nexclash', a.slug + '.py')):
-        print('init: %s is already a game of this toolkit (record or engine exists): choose another slug, or `python nexclash.py auto` for it' % a.slug)
+    why = _slug_taken(a.slug)
+    if why:
+        print('init: the name %s %s. Give a longer one after `init`, such as %s_48k for a 48K edition (or `python nexclash.py auto` '
+              'if this IS that game)' % (a.slug, why, a.slug))
         return 2
     os.makedirs(folder, exist_ok=True)
     run = {'game': a.slug, 'path': a.path, 'stage': start, 'attempts': {k: 0 for k in stages}, 'fails': {},
            'passed': {}, 'started': now(), 'parked': None, 'pending': None, 'unparked': [],
            'snapshot': os.path.abspath(a.snapshot) if a.snapshot else None, 'rzx': os.path.abspath(a.rzx) if a.rzx else None}
+    if a.name:
+        run['name'] = a.name
     save(folder, run)
+    if derived:
+        print('init: internal name %s, from the file name' % a.slug)
+    if a.snapshot:
+        shown = a.name or os.path.splitext(os.path.basename(a.snapshot))[0]
+        print('init: the files made for the player will be named "%s"%s' % (shown, '' if a.name else (
+            ' (the user\'s file name). Offer the user ONE chance to choose another, such as the title as their games database '
+            'shows it, and carry on without waiting: `python tools/runner.py -d %s name "Title (Year)(Publisher)"` any time before hand-in' % folder)))
     print('init: %s, path %s, stage %s%s' % (a.slug, a.path, run['stage'], '' if run['stage'] == next(iter(stages)) else
                                            ' (not the first stage: analysis and design are taken as done)'))
     print('Next: python tools/runner.py -d %s next   (RESUME.md goes in that folder, never in the checkout)' % folder)
@@ -1678,6 +1768,20 @@ def selfcheck_path():
             os.remove(os.path.join(zroot, 'nexclash', 'gone.py'))
             zbad = ' '.join(foreign_files('zed', *manifest_diff(zroot)))
             want('nexclash/a.py' in zbad and 'nexclash/gone.py' in zbad, 'release zip: a changed or removed shared file passes: ' + zbad)
+        want(slug_from_name('Spellbound (1985)(Mastertronic)[a].z80') == 'spellbound_1985_mastertronic', 'name from a database-style file name')
+        want(slug_from_name('my game.sna') == 'my_game' and slug_from_name('[x].z80') == '', 'name from a plain or empty file name')
+        want(len(slug_from_name('A' + ' very long title' * 9 + '.z80')) <= 48, 'a long file name not cut')
+        want(OUT_NAME.match('Spellbound (1985)(Mastertronic)') and not OUT_NAME.match('a/b') and not OUT_NAME.match('..\\x'), 'output name rule')
+        with __import__('tempfile').TemporaryDirectory() as nt:
+            snap = os.path.join(nt, 'My Game (1985)(Acme).z80')
+            open(snap, 'wb').write(bytes(6) + b'\x01\x80' + bytes(32))
+            want(snapshot_machine(snap) == '48k', 'a version 1 .z80 not read as 48K')
+            cx = {'run': {'snapshot': snap, 'name': 'Other Name (1985)'}, 'rundir': os.path.join(nt, 'run')}
+            made = build_snapshot(cx)
+            want(os.path.basename(made) == 'Other Name (1985).z80' and open(made, 'rb').read() == open(snap, 'rb').read() and os.path.exists(snap),
+                 'a chosen output name is not a same-bytes copy beside the untouched file')
+            want(build_snapshot({'run': {'snapshot': snap}, 'rundir': nt}) == snap, 'no chosen name: the user file is not used as is')
+            want(os.path.basename(_nxc_report(cx)) == 'Other Name (1985)_report.txt', 'report path ignores the chosen name')
         want('check --timeout 540' in text and ' watch' in text, 'the running line does not say how to wait cheaply: ' + text)
         code, text = go('watch', '--once')
         want(code == 0 and '.log' in text, 'watch --once did not show the running step log: ' + text)
@@ -1721,8 +1825,11 @@ def main(argv=None, stages=None):
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument('-d', '--dir', default=None, help='folder of RUN.json and journal.jsonl (default: current folder)')
     sub = ap.add_subparsers(dest='cmd')
+    p = sub.add_parser('name', parents=[common])
+    p.add_argument('name', help='the name of the files made for the player, such as the title as a games database shows it')
     p = sub.add_parser('init', parents=[common])
-    p.add_argument('slug')
+    p.add_argument('slug', nargs='?', help='internal name; default: made from the snapshot\'s file name')
+    p.add_argument('--name', help='name of the files made for the player (default: the snapshot\'s file name)')
     p.add_argument('--path', choices=('contributor', 'maintainer'), default='contributor')
     p.add_argument('--start', help='first stage (default A0, the true beginning); a maintainer who already has games/<slug>.md, the sites '
                    'and a branch starts at B1')
@@ -1762,7 +1869,7 @@ def main(argv=None, stages=None):
     if a.cmd == 'ownfiles':
         return cmd_ownfiles(a)
     a.dir = os.path.abspath(a.dir or os.getcwd())
-    return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'status': cmd_status, 'watch': cmd_watch}[a.cmd](a, stages)
+    return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name}[a.cmd](a, stages)
 
 
 if __name__ == '__main__':
