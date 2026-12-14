@@ -13,6 +13,12 @@
    "text": "Part only: verification is keyed to hashes of everything the build reads, so shared files mean rebuilding all dependents; the doc does not give the 80 games or the hours-long full selftest.",
    "quote": "A verification is evidence about exact inputs, not about a game",
    "shown_on": "analysis"
+  },
+  {
+   "game": "docs/ENGINE_CONTRACT.md",
+   "text": "Registering engines by sites table: the helper lives in a new module, since editing engines.py moves every row-accepted record's digest; footprint.py alone made 8 games (not 10) due. 'Last 27 detectors' = last 27 rows with a table.",
+   "quote": "engines.py row + detectors.py, maintainer-merged",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",
