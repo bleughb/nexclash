@@ -6,8 +6,8 @@ Read this page, then your stage page (B1, B2 or B3), then the game's notes `game
 ## Files and shared code
 - Your files only: `nexclash/<slug>.py`, `asm/<slug>_hooks.asm`, `docs/profiles/<slug>.json`,
   `docs/sites/<slug>.json`, `games/<slug>.md`, `docs/records/<slug>.json`, `docs/kb/**/<slug>.json`, kept probes in
-  `tools/probes/`; ONE row appended at the END of the table in `nexclash/engines.py` and `is_<slug>` at the END of
-  `nexclash/detectors.py`. Any other shared-code change: stop and report it.
+  `tools/probes/`; a new game registers by its sites table (`"register": true`), no row or
+  detector. Any other shared-code change: stop and report it.
 - Never put game data (snapshots, recordings, ROMs, tapes, built .nex) in the repo. Existing builds stay byte-identical.
 - Never raise a doc size budget (`tools/doccheck.py`); shorten instead. Keep each file's line endings.
 - Names and titles are leads only: prove by bytes. SkoolKit 10.2 only; do not change the Python version.
@@ -36,13 +36,13 @@ Read this page, then your stage page (B1, B2 or B3), then the game's notes `game
 - Model engine: `grep -n '^def \|^class ' nexclash/<model>.py`, then read only the functions your stage needs; at most two.
 - A question: `grep -n WORD docs/*.md docs/techniques/*.md docs/kb/lessons/*.json`, then read 30 lines around. Technique
   cards only when the notes name them. What the notes mark as proven is not re-derived.
-- First commit within 30 tool calls. After each numbered step: commit, push, update `RESUME.md` in your working folder
+- First commit within 30 tool calls. After each step: commit, push, update `RESUME.md` in your working folder
   (done / exact next command / learned so far). Never commit RESUME.md.
 
 ## Lessons
 Add each to `games/<slug>.md` "## Lessons": `- [tag] failed: what, evidence, cost, earlier warning sign`,
 `- [tag] worked: ...`, `- [tag] process: ...`. Tags: `card <id>`, `doc`, `tool`, `backlog`, `probe`, `kb`,
-`local: reason of 25+ characters`. Every retry and every change to the analyst's design gets a `failed:` line.
+`local: reason of 25+ characters`. Every retry or analyst design change gets a `failed:` line. Commit them in the PR: a squash merge drops body-only lessons.
 
 ## Git
 Commit with a trailer naming the model you are. Do not run `selftest.py --affected`; do not commit other games' stamps

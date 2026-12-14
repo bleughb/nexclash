@@ -1,12 +1,22 @@
 {
  "id": "lesson.survey-findings-heuristic",
  "kind": "pitfall",
- "claim": "Survey 'Findings' lines come from counts, not verified classifications, and seeded fingerprints from one recording should not be trusted across games.",
- "limit": "No cross-game fingerprint match observed; matcher proven only on a synthetic relocated routine.",
+ "claim": "Survey 'Findings' lines come from counts, not verified classifications; seeded fingerprints from one recording are not trusted across games. The Clash: line is a warning only: NONE means ask, not drop.",
+ "limit": "Fingerprints: no cross-game match seen. Clash: compositors that recolour in one routine read low; level-start repaints read high.",
  "evidence": [
   {
    "game": "notes",
    "text": "Across 28 seeded entries: 7 back buffer, 15 several routines draw directly, 4 one routine, 1 cell copier, 1 unclassified; fingerprints from the first 3,000 frames of one recording.",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "notes",
+   "text": "Clash calibration, 18 gate verdicts + 10 converted games, first 5000 frames: 11 of 18 exact (in-sample); 6 of 9 converted read CLEAR, none NONE. Counts attribute rewrites that change a cell's ink over pixels another routine drew under another ink.",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "notes",
+   "text": "Failed definitions: a standing pixels-under-another-ink state reads 90+ cells on monochrome games; requiring the pixel drawer to set the attribute itself reads zero on converted games (kept as a second opinion only).",
    "shown_on": "analysis"
   }
  ],
@@ -18,7 +28,10 @@
   "rendering model",
   "fingerprint",
   "heuristic",
-  "back buffer"
+  "back buffer",
+  "clash",
+  "warning",
+  "calibration"
  ],
  "review": "extracted",
  "as_of": "0.1.7"

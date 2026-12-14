@@ -104,9 +104,9 @@ def _facts(path):
 @functools.lru_cache(maxsize=None)
 def _engines():
     """nexclash/engines.py's ENGINES table (read, not imported): ((module, detector), ...); the detectors are in detectors.py."""
-    t = ast.parse(open(os.path.join(ROOT, 'nexclash', 'engines.py'), encoding='utf-8').read())
-    table = next(n.value for n in t.body if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'ENGINES')
-    return tuple((e.elts[0].value, e.elts[1].value) for e in table.elts)    # 'is_<engine>': in nexclash/detectors.py
+    sys.path.insert(0, ROOT) if ROOT not in sys.path else None
+    from nexclash import enginerows
+    return tuple(enginerows.all_rows(ROOT))      # 'is_<engine>' in nexclash/detectors.py; None for a registered engine (no row)
 
 
 @functools.lru_cache(maxsize=None)
@@ -139,7 +139,7 @@ def engine_contract():
     defs = module_names()                                # once: it parses every module (was once per engine, 90 s)
     for mod, det in _engines():
         names = defs.get(mod, set())
-        miss = [x for x in (det,) + CONTRACT if x not in (names, defs.get('detectors', set()))[x == det]]
+        miss = [x for x in ((det,) if det else ()) + CONTRACT if x not in (names, defs.get('detectors', set()))[x == det]]
         if miss:
             out['engine contract: REQUIRED name missing (docs/ENGINE_CONTRACT.md; the detector is_<engine> goes in nexclash/detectors.py)'].append(
                 '%s  %s' % ('nexclash/detectors.py' if det in miss else 'nexclash/%s.py' % mod, ', '.join(miss)))

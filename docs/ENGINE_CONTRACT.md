@@ -5,8 +5,8 @@ Exact where cheap; PLAYBOOK 6 permits evidenced exceptions. Supplied-R replay al
 
 ## Files (one game = one engine; CLAUDE.md "Keep changes additive")
 nexclash/<engine>.py, asm/<engine>_hooks.asm, docs/profiles/<record>.json (hook hex + symbols, from
-`python tools/asm2profile.py <engine>`), docs/sites/<engine>.json (new engines), games/<game>.md, docs/records/<record>.json, one line in
-engines.py: `('<engine>', 'is_<engine>', None)` + detectors.py.
+`tools/asm2profile.py <engine>`), docs/sites/<engine>.json (new engines: `"register": true`, no row or detector), games/<game>.md,
+docs/records/<record>.json. No table possible: engines.py row + detectors.py, maintainer-merged.
 
 ## Module names
 REQUIRED (doccheck):
@@ -25,11 +25,11 @@ OPTIONAL for legacy engines; new engines must provide colour sheets and recolour
 | Name | Contract |
 |---|---|
 | `RECOLOUR = {...}` + `recolour(nex_bytes, cmap)` | both or neither (doccheck); docs/COLOURS.md RECOLOUR |
-| `COLOURS`, `load_colours()`, `sheets(...)` / `capture(...)` | colour map path (via `recolour.build_colours_path`), sheet capture (docs/COLOURS.md) |
-| `colour_identity(peek)` (+ `nex_peek(nex)` for 128K) | what a map / sheet means for this build; stored in sheet layouts, compared by recolour (docs/COLOURS.md "Identity") |
+| `COLOURS`, `load_colours()`, `sheets(...)` / `capture(...)` | colour map path (`recolour.build_colours_path`), sheet capture (docs/COLOURS.md) |
+| `colour_identity(peek)` (+ `nex_peek(nex)` for 128K) | what a map / sheet means for this build; stored in sheet layouts, compared by recolour (COLOURS.md "Identity") |
 | `negative_patch(patch)` / `negative_patches(...)` | the broken builds the negative controls run |
 | `boot_check(nex, z80, patch)` | 128K builds: the engine's own boot check (nextboot.check is 48K only) |
-| `DECISIONS` | stored build facts for `auto --decisions` (docs/records `rebuild.decisions`) |
+| `DECISIONS` | stored build facts for `auto --decisions` (record `rebuild.decisions`) |
 | `INTERIORS`, `TAIL_ADDR`, `ROM_ORG`, `ALT_PAGE` | patched-instruction interiors (no jumps into them), tail and hook addresses |
 | `delivery_tests(start, tapes)` | a tape route (outputs.json `tape`): start + TAP1 alone (no SIT1) loads every level, no tape prompt; negatives fail; selftest |
 
@@ -69,5 +69,4 @@ for the first N calls, then the trampoline from the original RET state.
 `simpool.machine` keeps one simulator per slot: name concurrent ones apart.
 
 ## Record (docs/records/<record>.json)
-Fields: nexclash/records.py; new-engine feasibility: docs/LEARNING.md 6. `python -m nexclash.records
-deps <record>` lists evidence dependencies.
+Fields: nexclash/records.py; new-engine feasibility: docs/LEARNING.md 6. `records deps <record>` lists its dependencies.
