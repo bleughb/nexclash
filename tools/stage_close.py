@@ -1,7 +1,7 @@
 """Close a stage in one command (CLAUDE.md "End of every stage"): the Stage log line, then the checks.
 
     python tools/stage_close.py GAME --stage 2 --note "engine + quick verify" [--hours 1.5] [--calls 120]
-                                [--rounds 1] [--retries N --cause CAUSE ...] (--survey DIR | --no-survey REASON) [--usage TEXT | --no-usage]
+                                [--rounds 1] [--retries N --cause CAUSE ...] (--survey DIR | --no-survey REASON) [--usage TEXT | --usage-from-claude]
     python tools/stage_close.py --dry-run GAME      the format checks of games/GAME.md alone (template: tools/templates/game_notes.md)
 
 Writes ONE line under "## Stage log" in games/GAME.md (date, stage, note, wall time, tool calls, user rounds,
@@ -18,15 +18,18 @@ without a record works), one entry per stage: date, hours, calls, rounds, tokens
 --retries N (attempts lost to a toolkit / verifier mistake, the Friction "retries" key) needs one or more --cause CAUSE,
 from the vocabulary in docs/kb/cost-causes.json (an unknown cause is refused). `python tools/knowledge.py cost` reads it.
 
-Usage (the cost per game is how NexClash measures whether it gets cheaper as games are added): read from this
-session's Claude Code transcript (~/.claude/projects/<folder>/<session>.jsonl and its subagents), counted from the
-previous stage close of the same session (its "until" time in any games/*.md), tokens by model, plus cost units =
-input + 0.1 x cache read + 1.25 x cache write + 5 x output (in units of that model's input price). Other tools:
---usage "what your tool reports". Nothing found: the line says so; the stage still closes.
+Usage (the cost per game is how NexClash measures whether it gets cheaper as games are added): NOT recorded by default.
+`--usage-from-claude` reads this session's Claude Code transcript (~/.claude/projects/<folder>/<session>.jsonl and its subagents),
+counted from the previous stage close of the same session (its "until" time in any games/*.md), tokens by model, plus cost
+units = input + 0.1 x cache read + 1.25 x cache write + 5 x output (in units of that model's input price). Kept in the
+files you hand back: model names, token counts, the "until" time and a one-way 8-character tag of the session (to find the
+previous close); the session id itself is not written. Other tools: --usage "what your tool reports". The notes and the
+cost file ARE handed back by `contribute`: read them before sending.
 """
 import argparse
 import datetime
 import glob
+import hashlib
 import json
 import os
 import re
@@ -118,11 +121,17 @@ def usage_of(lines, since=''):
     return tot, last
 
 
+def session_tag(sid):
+    """What the notes keep of a session id: a short one-way tag, enough to know where the previous close ended (the
+    id itself identifies the user's session and is not written to files that are handed back)."""
+    return hashlib.sha256(sid.encode('utf-8')).hexdigest()[:8]
+
+
 def usage_text(tot, sid, last):
     m = lambda n: '%.2fM' % (n / 1e6)
     parts = ['%s %s in + %s cache read + %s cache write + %s out = %s units' % (
         k, m(v[0]), m(v[1]), m(v[2]), m(v[3]), m(v[0] + 0.1 * v[1] + 1.25 * v[2] + 5 * v[3])) for k, v in sorted(tot.items())]
-    return 'usage %s (session %s until %s)' % ('; '.join(parts), sid[:8], last[:19] + 'Z')
+    return 'usage %s (session %s until %s)' % ('; '.join(parts), session_tag(sid), last[:19] + 'Z')
 
 
 def units_of(v):
@@ -155,7 +164,8 @@ def session_usage(folders):
     sid = os.path.splitext(os.path.basename(f))[0]
     since = ''
     for g in glob.glob(os.path.join(ROOT, 'games', '*.md')):
-        for t in re.findall(r'\(session %s until (\S+?)Z\)' % re.escape(sid[:8]), open(g, encoding='utf-8', errors='replace').read()):
+        for t in re.findall(r'\(session (?:%s|%s) until (\S+?)Z\)' % (re.escape(session_tag(sid)), re.escape(sid[:8])),
+                            open(g, encoding='utf-8', errors='replace').read()):         # the tag; older notes hold the id prefix
             since = max(since, t)
     files = [f] + glob.glob(os.path.join(os.path.splitext(f)[0], 'subagents', '*.jsonl'))
     tot, last = {}, ''
@@ -216,9 +226,9 @@ def selfcheck():
         bad.append('usage_of %r %r' % (tot, last))
     if usage_of(lines, '2026-01-02T10:30:00Z')[0] != {'opus': [0, 2000000, 0, 8000]}:
         bad.append('usage_of since')
-    want = 'usage opus 0.00M in + 3.00M cache read + 0.10M cache write + 0.01M out = 0.48M units (session abcdef12 until 2026-01-02T11:00:00Z)'
-    if usage_text(tot, 'abcdef12-3456', last) != want:
-        bad.append(usage_text(tot, 'abcdef12-3456', last))
+    want = 'usage opus 0.00M in + 3.00M cache read + 0.10M cache write + 0.01M out = 0.48M units (session %s until 2026-01-02T11:00:00Z)' % session_tag('abcdef12-3456')
+    if usage_text(tot, 'abcdef12-3456', last) != want or 'abcdef12' in usage_text(tot, 'abcdef12-3456', last):
+        bad.append('usage text must carry the one-way tag, not the session id: ' + usage_text(tot, 'abcdef12-3456', last))
     if not project_dirs(['C:/1NEXT/x.y'])[0].endswith('C--1NEXT-x-y') and os.name == 'nt':
         bad.append(project_dirs(['C:/1NEXT/x.y'])[0])
     vocab = {'none': '', 'pacing': '', 'toolkit-gap': ''}
@@ -279,8 +289,10 @@ def main(argv):
     ap.add_argument('--cause', action='append', default=[], metavar='CAUSE', help='why (repeatable): see docs/kb/cost-causes.json')
     ap.add_argument('--survey', help='the survey folder, for the research database')
     ap.add_argument('--no-survey', metavar='REASON', help='close without a survey; the reason is recorded')
-    ap.add_argument('--usage', help="token usage as another tool reports it (default: this Claude Code session's)")
-    ap.add_argument('--no-usage', action='store_true', help='leave usage out')
+    ap.add_argument('--usage', help='token usage as another tool reports it (written to the notes as given)')
+    ap.add_argument('--usage-from-claude', action='store_true', help="read this Claude Code session's token usage from its local transcript "
+                    "(off by default: it opens your transcripts; writes model names, token counts and a one-way session tag into files you hand back)")
+    ap.add_argument('--no-usage', action='store_true', help='leave usage out (the default)')
     ap.add_argument('--dry-run', action='store_true', help='only check games/GAME.md against the format rules (no --stage / --note needed); write and run nothing else')
     a = ap.parse_args(argv)
     if a.dry_run:
@@ -299,11 +311,12 @@ def main(argv):
         print(why)
         return 1
     tot = until = None
-    if not a.usage and not a.no_usage:
-        a.usage, tot, until = session_usage([os.getcwd(), ROOT, os.path.dirname(ROOT)])
-        a.usage = a.usage or 'usage not found (no Claude Code transcript for this folder: --usage TEXT)'
-    elif a.usage:
+    if a.usage:
         a.usage = 'usage ' + a.usage
+    elif a.usage_from_claude and not a.no_usage:
+        a.usage, tot, until = session_usage([os.getcwd(), ROOT, os.path.dirname(ROOT)])
+        if not a.usage:
+            print('usage: no Claude Code transcript found for this folder; nothing recorded (--usage TEXT to give your own)')
     path = os.path.join(ROOT, 'games', a.game + '.md')
     if not os.path.isfile(path):
         print('no games/%s.md: write the game notes first' % a.game)

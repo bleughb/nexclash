@@ -18,7 +18,13 @@ First time in a checkout: `python tools/depcheck.py --for build` lists what is m
    docs), the nexclash report, and the matching `MyGame.nxc` and `MyGame.nxcr` from the report's folder. The .nxc is always part of a finished hand-back, and making it needs a C compiler or a zx0 binary
    (`python tools/depcheck.py --for build`). The playable patch
    needs the player's own copy of the game (loader and card setup: https://github.com/jattree/nxc).
-   Game data (.z80/.rzx/.tap/...) and the .nex files are refused.
+   Game data (.z80/.rzx/.tap/... and the other snapshot, tape, disk, audio, archive and executable types) and the .nex files are refused,
+   and so is any packed text file that holds embedded binary (a long run of hex, base64 or DB data, NUL bytes, text far larger than its
+   kind; the file and offset are printed). Exclude it with `--exclude`, or name it in `NEXCLASH_ALLOW_CONTENT` (comma list of paths)
+   when it really is toolkit text. `contribute` also refuses while git tracks or has staged a game file, and writes its zips
+   outside the checkout (a folder beside it, printed; `-o` inside the checkout is refused). Notes and reports are scrubbed of
+   private paths, e-mail addresses and tokens in the zip copy only; the run prints what it changed. Add files to git by name, never
+   `git add -A` (game files are git-ignored, but do not rely on it).
    Changed anything outside your own engine (shared modules, shared
    docs)? Say so in the note. Without push access the only check of other games you run is the
    single canary, `python selftest.py --canary` (Chuckie Egg, if you have its reference files);
@@ -30,20 +36,21 @@ First time in a checkout: `python tools/depcheck.py --for build` lists what is m
    A game you stopped, got blocked on, or found has no clash is still worth sending: add the Lessons and one line
    `Stopped: <why>` to the notes and run `python nexclash.py contribute MyGame --knowledge-only` (text files only, no
    engine needed; game data is refused).
-3. Upload `nexclash_contribution_MyGame.zip`:
+3. Send `nexclash_contribution_MyGame.zip` (zip 1). Sending is YOUR action: an AI assistant prepares the zips and never uploads them.
    - **No GitHub account:** https://www.dropbox.com/request/7zanmicpbn5oafod24qs - anyone can
-     upload there, no sign-in (uploads are visible only to the maintainers). Add your name/handle
-     to the file name if you want credit.
-   - **GitHub users:** open a pull request with the same files instead.
+     upload there, no sign-in (uploads are visible only to the maintainers). Put credit in `--note`, not in the file name.
+   - **GitHub users:** open a pull request with the toolkit files `contribute` listed (not the zip, the .nxc/.nxcr or any game file).
 
 ## What you send / what happens next
 - **Zip 1** (`contribute MyGame`): your toolkit files, `KNOWLEDGE.md` and, when you have one, the run journal
   (`--journal FILE`, or the `journal.jsonl` beside your runner's `RUN.json`; scrubbed again, counted on the page). No game data.
 - **Zip 2** (`contribute MyGame --reference`): the game files your record names (snapshot, recordings, tapes, assets) with a
   manifest of their MD5s, written beside zip 1 as `..._reference.zip`. It holds game files: **never attach it to a public
-  pull request or issue**; send it to the maintainer privately.
+  pull request or issue, and do not use the upload link above for it**. This repository publishes no private address for it:
+  ask the maintainer for one first. The maintainer's reference repository (bleughb/specnext) is PUBLIC, so your snapshot and
+  recording are stored there only if you agree; say so when you ask. Zip 1 may be public; zip 2 is yours to send, or not.
 - **A stopped game**: the knowledge-only zip above. No zip 2.
-- **Then**: the maintainer imports zip 2 into the reference repo and re-verifies every contributed game against those
+- **Then**: with your agreement the maintainer imports zip 2 into the reference repo and re-verifies every contributed game against those
   files before it is listed as verified. A game with no reference files cannot be listed.
 - Your pull request should change only your own game's files (`python tools/runner.py ownfiles --slug MyGame --base origin/main`
   lists the rest); a shared-file change is not refused, it needs a maintainer decision.
