@@ -1,12 +1,12 @@
 {
  "id": "lesson.notes-form-errors-cost-no-attempt",
  "kind": "pitfall",
- "claim": "A wrong form in the game notes is shown by the stage's free notes test with the exact expected form, before the stage-close command runs: a format slip costs no attempt and cannot park the game. A notes section that may honestly be empty at a stage needs a `[none: why]` form, and the template must not pre-fill a claim the first stage cannot make.",
+ "claim": "A wrong form in the game notes is reported by the stage's free notes test with the expected form, before stage close runs: it costs no attempt and cannot park the game. A section that may be empty needs a `[none: why]` form.",
  "limit": "One trial; the free test is wired into stage A0 only.",
  "evidence": [
   {
    "game": "notes",
-   "text": "Trial 2026-12: an assistant ran the A0 survey correctly, then lost both counted attempts to two different notes-format errors reported under the same generic failing line, and the game parked before any design work. The template's technique line pre-filled a card as used; saying it had not helped required a failed lesson the first stage cannot have.",
+   "text": "Trial 2026-12: an assistant ran the A0 survey correctly, then lost both counted attempts to two different notes-format errors shown under one generic failing line; the game parked before any design work.",
    "shown_on": "analysis"
   }
  ],
