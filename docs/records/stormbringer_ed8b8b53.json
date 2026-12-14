@@ -92,9 +92,10 @@
    "recipe": "e1e2ff4f0100edb6",
    "proof": "ba4ba49a3471ffb6",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "17e41c6c7fd70181"
   },
   "date": "2026-12-13",
-  "accepted": "stormbringer"
+  "accepted": "stormbringer",
+  "via": "row"
  }
 }

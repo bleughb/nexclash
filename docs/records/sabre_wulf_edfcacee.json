@@ -106,9 +106,10 @@
    "recipe": "c399fedeb9c8a054",
    "proof": "e472beb9b4293977",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "59e5be715fd99586"
   },
   "date": "2026-12-13",
-  "accepted": "sabre_wulf"
+  "accepted": "sabre_wulf",
+  "via": "row"
  }
 }

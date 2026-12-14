@@ -113,9 +113,10 @@
    "recipe": "903aa0517960e61e",
    "proof": "bedd0d51545f9275",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "a2eb13f373b12fcd"
   },
   "date": "2026-12-13",
-  "accepted": "monty_is_innocent"
+  "accepted": "monty_is_innocent",
+  "via": "row"
  }
 }

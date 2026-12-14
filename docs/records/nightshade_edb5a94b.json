@@ -126,9 +126,10 @@
    "recipe": "7ce0a6efe535e290",
    "proof": "9092a3e9562c9b12",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "fd15ef18be47cc3a"
   },
   "date": "2026-12-13",
-  "accepted": "nightshade"
+  "accepted": "nightshade",
+  "via": "row"
  }
 }

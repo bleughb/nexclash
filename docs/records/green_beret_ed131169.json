@@ -211,9 +211,10 @@
    "recipe": "6955d2486dbd6e24",
    "proof": "0d3abc9232f37fcb",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "ff422c608d6ff00b"
   },
   "date": "2026-12-13",
-  "accepted": "green_beret"
+  "accepted": "green_beret",
+  "via": "row"
  }
 }

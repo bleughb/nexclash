@@ -237,7 +237,7 @@ Hooks: asm/<engine>_hooks.asm (+ asm/lib, ENGINE_CONTRACT) with `SAVEBIN "<prefi
 Contract: docs/ENGINE_CONTRACT.md (doccheck-checked). Cards' example functions first; then the nearest engine
 (docs/ENGINE_TEMPLATES.md), one function at a time. Every site keeps its original-byte check.
 New engines: every address a named site (docs/SITES.md; exemptions there).
-Sessions build with `--nex`: tests, recolour and play checks use the .nex.
+Stage briefs: docs/stages/README.md (builds use `--nex`).
 Colour map (every game): build it and its verify as docs/ENGINE_TEMPLATES.md "Colour map".
 Also build the sheet capture and `recolour` now (docs/COLOURS.md): stage 3 sends the sheets.
 

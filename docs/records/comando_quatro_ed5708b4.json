@@ -122,9 +122,10 @@
    "recipe": "c6be18a1ed3cb88d",
    "proof": "d4497c0fad4ca564",
    "rom": "sinclair",
-   "dispatch": "a2b5738fb6685d6f"
+   "dispatch": "479ddf2ade10f989"
   },
   "date": "2026-12-13",
-  "accepted": "comando_quatro"
+  "accepted": "comando_quatro",
+  "via": "row"
  }
 }
