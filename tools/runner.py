@@ -304,6 +304,27 @@ def _machine_used(ctx):
     return not ctx['run'].get('rzx') or any(v.get('reached') for v in _discovery(ctx).get('targets', {}).values())
 
 
+def _unreached_sites(js):
+    """survey.json -> [(site, routine, what is known about the routine)] for each CALL site the survey found unreached
+    that the aimed machine search (survey.json `discovery`) did not reach."""
+    hit = {int(t) for t, v in (js.get('discovery') or {}).get('targets', {}).items() if v.get('reached')}
+    out = []
+    for r in js.get('routines') or []:
+        pix, att = r.get('pixel_bytes') or 0, r.get('attr_bytes') or 0
+        kind = ('attribute-only: draws no pixels' if att and not pix else
+                '%s, %d pixel / %d attribute bytes' % (r.get('role') or 'role unknown', pix, att))
+        out += [(int(a), r['routine'], kind) for a in r.get('not_reached') or [] if int(a) not in hit]
+    return sorted(out)
+
+
+def _coverage_missing(notes, sites):
+    """The unreached sites the notes' `Coverage:` lines do not name (decimal or 0x hex); every one must be named."""
+    text = ' '.join(m.group(1) for m in re.finditer(r'(?m)^\s*(?:[-*]\s*)?Coverage:\s*(.*)$', notes.replace('\r\n', '\n')))
+    named = {int(x) for x in re.findall(r'(?<![\w])(\d{3,5})(?![\w])', text)}
+    named |= {int(x, 16) for x in re.findall(r'(?i)\b0x([0-9a-f]{1,4})\b', text)}
+    return [t for t in sites if t[0] not in named]
+
+
 def _a0_verdict(ctx):
     """The survey's own words decide what the notes must say; the agent's Decision line is read, not trusted blindly."""
     d = _survey_dir(ctx)
@@ -327,17 +348,24 @@ def _a0_verdict(ctx):
         raise Need('Decision: not suitable. Stop here and tell the user: %s. Hand back the notes with `contribute <slug> --knowledge-only`' % decision)
     if decision.lower().startswith('needs a recording'):
         raise Need('the notes say the game needs a recording: ask the user for it (docs/RECORDING_CHECKLIST.md), then run the survey again')
-    if gate.group(1) != 'OK' and len(_note_line(notes, 'Coverage')) < 15:
+    sites = _unreached_sites(js)
+    cover = _note_line(notes, 'Coverage')
+    missing = _coverage_missing(notes, sites) if sites else []
+    if gate.group(1) != 'OK' and (len(cover) < 15 or missing):
         left = [(t, v) for t, v in sorted(_discovery(ctx).get('targets', {}).items(), key=lambda kv: int(kv[0])) if not v.get('reached')]
         tried = ('The machine searched for them: %s. ' % '; '.join('%s NOT REACHED (%s)' % (t, v.get('tried', '?')) for t, v in left[:4])
                  if left else 'The machine did not search (see the discover step\'s log). ')
+        listed = ('Unreached: %s. ' % '; '.join('%d -> %d (%s)' % t for t in (missing or sites)[:8])) if sites else ''
         whole = '(2) none here: no long recording to survey whole; '
         if ctx['run'].get('rzx') and 'FIRST LOOK' in md:
             whole = ('(2) survey the whole recording: `python -m nexclash.survey <SNAPSHOT> --rzx <RECORDING> --whole-recording -o %s` '
-                     '(it prints how long it takes: ask the user first); ' % _survey_dir(ctx))
-        raise Need('survey GATE says %s: some CALL sites to the plotters never ran. %sAsk the user, three ways on: (1) a recording that reaches '
-                   'them (docs/RECORDING_CHECKLIST.md), then `check --rzx FILE`; %s(3) for text/score printers only, a `Coverage:` line in '
-                   'games/%s.md saying why they do not matter' % (gate.group(1), tried, whole, ctx['slug']))
+                     '(it prints how long it takes: ask the user first; a whole recording may still miss them); ' % _survey_dir(ctx))
+        raise Need('survey GATE says %s: some CALL sites to screen-writing routines never ran. %s%sAsk the user, three ways on: '
+                   '(1) a recording that reaches them (docs/RECORDING_CHECKLIST.md), then `check --rzx FILE`; %s(3) only with the '
+                   "user's yes: a `Coverage:` line in games/%s.md that names each unreached site and why it may be left: a text/score "
+                   'printer, or a target that is neither a figure plotter nor a printer (scenery or room drawing, an attribute-only '
+                   'effect) the user accepts at the risk that what it draws is not converted. A figure plotter needs (1) or (2)'
+                   % (gate.group(1), listed, tried, whole, ctx['slug']))
     return None
 
 
@@ -351,6 +379,10 @@ def _a0_notes(ctx):
     if _machine_used(ctx) and len(_note_line(notes, 'Machine-found')) < 15:
         return ('the survey used a machine recording (played_by machine): add a line `Machine-found:` to games/%s.md saying which '
                 'recording and which sites the machine found (survey.md, Discovery)' % ctx['slug'])
+    rest = _notes_unfilled(ctx)                             # stage_close --dry-run reads the whole file, not only the A0 sections
+    if rest:
+        return ('%s. The title and the later sections (Next session, Patch plan, Lessons, Friction, Technique use, Lesson use) '
+                'are checked too at stage close: write what you know, else `not yet (stage 0)`, in place of each `<...>`' % rest)
     return None
 
 
@@ -1294,6 +1326,15 @@ def selfcheck_path():
         with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
             f.write('- Coverage: the three unreached CALLs print the high-score table, which did not come up\n')
         want(need(_a0_verdict) is None, 'A0: GATE CHECK with a Coverage line still stops')
+        # a survey that lists its unreached sites: the Coverage line must name each one (decimal or 0x hex)
+        sj = {'mode': 'full', 'routines': [{'routine': 50000, 'pixel_bytes': 0, 'attr_bytes': 90, 'not_reached': [41000, 41100]}]}
+        json.dump(sj, open(os.path.join(ctx['rundir'], 'survey', 'survey.json'), 'w'))
+        msg = need(_a0_verdict) or ''
+        want('41000 -> 50000 (attribute-only' in msg and '41100' in msg, 'A0: a Coverage line that names no site passed: %r' % msg[:160])
+        with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
+            f.write('- Coverage: 41000 and 0xA08C call an attribute-only colour effect (no pixels); the user accepted the risk\n')
+        want(need(_a0_verdict) is None, 'A0: a Coverage line naming every unreached site (decimal and hex) still stops')
+        survey_files(gate='CHECK')
         with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
             f.write('- Decision: not suitable: a text adventure, nothing moves\n')
         want('not suitable' in (need(_a0_verdict) or ''), 'A0: a not-suitable decision was not stopped')
@@ -1306,12 +1347,16 @@ def selfcheck_path():
                                                          '40100': {'reached': True, 'segment': 1, 'frame': 5}}}}
         json.dump(js, open(os.path.join(ctx['rundir'], 'survey', 'survey.json'), 'w'))
         msg = need(_a0_verdict) or ''
-        want('NOT REACHED (9000 frames' in msg and '(1) a recording' in msg and '(3) for text' in msg and '40100' not in msg,
+        want('NOT REACHED (9000 frames' in msg and '(1) a recording' in msg and '(3) only with' in msg and '40100' not in msg,
              'A0: GATE CHECK after discovery does not say what was tried and the three ways on: %r' % msg[:120])
         want('Machine-found' in (_a0_notes(ctx) or ''), 'A0: a machine-reached site passed without a Machine-found line')
         with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
             f.write('- Machine-found: 40100 reached by the aimed machine recording aim.rzx\n')
         want(_a0_notes(ctx) is None, 'A0: a Machine-found line did not satisfy the notes test')
+        with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
+            f.write('## Patch plan (STANDARD 4-5)\n- Chosen: <card id> (<predicate facts>).\n')
+        want('not yet (stage 0)' in (_a0_notes(ctx) or ''), 'A0: a later-section template prompt passed the notes test '
+             '(stage_close --dry-run would fail on it)')
         nor = dict(ctx, run=dict(run, rzx=None), preview=True)
         argv0 = [s_.argv for s_ in a0(nor) if s_.argv]
         want(argv0[0][:3] == ['-m', 'nexclash.discover', 'record'] and argv0[1][:2] == ['-m', 'nexclash.survey'] and
