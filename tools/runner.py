@@ -4,6 +4,7 @@
     python tools/runner.py [-d FOLDER] init <slug> [--path contributor|maintainer] [--snapshot F --rzx F] [--start A0|A1|B1]
     python tools/runner.py [-d FOLDER] next      the current stage's page (with <slug> filled in), its EXIT test, stop rule
     python tools/runner.py [-d FOLDER] check     RUNS the exit test itself: one line PASS / FAIL / RUNNING / PARKED
+    python tools/runner.py [-d FOLDER] watch     for the user, in a second terminal: progress of the running step (free)
     python tools/runner.py [-d FOLDER] unpark --reason TEXT --user-words "THE USER'S REPLY"
     python tools/runner.py [-d FOLDER] status    one line per RUN.json found under FOLDER
     python tools/runner.py ownfiles --slug NAME [--base REF]   exit 1 and the list when the branch changes files that are not the game's
@@ -584,7 +585,42 @@ def _b1_files(ctx):
     return None
 
 
+def manifest_diff(root=None):
+    """A release zip has no git history: -> (rows, added) as branch_diff gives them, from the MD5s in its MANIFEST.json.
+    A file that is new or differs counts as changed, a listed file that is gone as removed; a changed registry file
+    cannot be shown to have only grown, so it carries a removed line and fails (a new engine registers by its sites table).
+    None when there is no MANIFEST.json."""
+    import hashlib
+    root = root or ROOT
+    try:
+        man = json.load(open(os.path.join(root, 'MANIFEST.json'), encoding='utf-8'))['files']
+    except (OSError, ValueError, KeyError):
+        return None
+    rows, seen = [], set()
+    for d, dirs, files in os.walk(root):
+        dirs[:] = [x for x in dirs if x not in ('__pycache__', '.git', '.venv', 'venv', '.ruff_cache', '.pytest_cache')]
+        for f in files:
+            p = os.path.relpath(os.path.join(d, f), root).replace(os.sep, '/')
+            if p == 'MANIFEST.json' or p.endswith('.pyc'):
+                continue
+            seen.add(p)
+            if p not in man:
+                rows.append((p, 1, 0))
+            else:
+                with open(os.path.join(d, f), 'rb') as fh:
+                    if hashlib.md5(fh.read()).hexdigest() != man[p]:
+                        rows.append((p, 1, 1))
+    rows += [(p, 0, 1) for p in man if p not in seen and p != 'MANIFEST.json']
+    return sorted(rows), {}
+
+
 def _b1_own(ctx):
+    if not os.path.isdir(os.path.join(ROOT, '.git')):       # a release zip, not a clone: compare with its MANIFEST.json
+        got = manifest_diff()
+        if got is None:
+            return 'no git history and no MANIFEST.json: the own-files test needs one of them'
+        bad = foreign_files(ctx['slug'], *got)
+        return ('files outside the game differ from the release (MANIFEST.json): ' + '; '.join(bad[:5])) if bad else None
     base, rows, added = branch_diff()
     if base is None:
         return 'no merge base with origin/main (git fetch first)'
@@ -907,6 +943,45 @@ def _progress(log):
     return run_logged.progress_text(Path(log), info['started']) if info else 'no status yet'
 
 
+def _wait_advice(folder, waited):
+    """What to do while a long step runs. Each check an assistant makes re-reads its whole conversation, so one long wait is
+    cheaper than several short ones; the user's own view of progress (`watch`) costs the assistant nothing."""
+    return ('Wait with ONE call, as long as your tool allows (you waited %d s): `check --timeout 540`; several short checks cost '
+            'more than one long one. The user can see progress for free in a second terminal: '
+            '`python tools/runner.py -d %s watch`' % (waited, folder))
+
+
+def cmd_watch(a, stages=None):
+    """For the user, in their own terminal: one line per change in the newest step log, a dot every few seconds between
+    changes. Reads the log files only (never the status file a running step is writing); starts and changes nothing."""
+    logs = os.path.join(a.dir, 'logs')
+    end = time.time() + a.minutes * 60 if a.minutes else None
+    print('watching %s (Ctrl+C to stop; this window costs the assistant nothing)' % logs, flush=True)
+    shown, dots = None, 0
+    try:
+        while end is None or time.time() < end:
+            try:
+                names = [os.path.join(logs, n) for n in os.listdir(logs) if n.endswith('.log')]
+                newest = max(names, key=os.path.getmtime) if names else None
+            except OSError:
+                newest = None
+            lines = _log_lines(newest) if newest else []
+            now_ = (os.path.basename(newest), lines[-1][:150] if lines else '(no output yet)') if newest else ('', 'no step has started yet')
+            if now_ != shown:
+                print('%s%s  %s  %s' % ('\n' if dots else '', time.strftime('%H:%M:%S'), now_[0], now_[1]), flush=True)
+                shown, dots = now_, 0
+            else:
+                print('.', end='', flush=True)
+                dots += 1
+            if a.once:
+                break
+            time.sleep(a.every)
+    except KeyboardInterrupt:
+        pass
+    print()
+    return 0
+
+
 KILLED = {129, 130, 131, 137, 143, 3221225786}      # SIGHUP/INT/QUIT/KILL/TERM as run_logged reports them; Windows Ctrl+C
 
 
@@ -1098,8 +1173,8 @@ def cmd_check(a, stages):
             return done(2, 'NEEDS HUMAN %s: %s%s' % (stage, e, where), result='NEEDS HUMAN')
         if res == 'running':
             save(a.dir, run)
-            return done(124, 'RUNNING %s: step %d of %d still running (%s); run check again, no attempt is counted'
-                        % (stage, i + 1, len(steps), _progress(log)), result='RUNNING')
+            return done(124, 'RUNNING %s: step %d of %d still running (%s); no attempt is counted. %s'
+                        % (stage, i + 1, len(steps), _progress(log), _wait_advice(a.dir, a.timeout)), result='RUNNING')
         if res == 'killed':
             save(a.dir, run)
             return done(124, 'KILLED %s: step %d of %d: %s. Not counted as an attempt; run check again (it starts the step once more)'
@@ -1584,6 +1659,22 @@ def selfcheck_path():
         want(code == 124 and load(tmp)['pending'] and load(tmp)['pending'].get('pid'), 'a slow step did not leave `pending` saved: %s' % text)
         code, text = go('check', '--timeout', '1')
         want(code == 124 and 'elapsed' in text, 'the running line has no elapsed time: ' + text)
+        import hashlib
+        with __import__('tempfile').TemporaryDirectory() as zroot:      # a release zip: the own-files test reads MANIFEST.json
+            os.makedirs(os.path.join(zroot, 'nexclash'))
+            for name, body in (('nexclash/a.py', b'a'), ('nexclash/gone.py', b'g')):
+                open(os.path.join(zroot, name), 'wb').write(body)
+            json.dump({'files': {'nexclash/a.py': hashlib.md5(b'a').hexdigest(), 'nexclash/gone.py': hashlib.md5(b'g').hexdigest()}},
+                      open(os.path.join(zroot, 'MANIFEST.json'), 'w'))
+            open(os.path.join(zroot, 'nexclash', 'zed.py'), 'wb').write(b'new')
+            want(foreign_files('zed', *manifest_diff(zroot)) == [], 'release zip: a new own file fails the own-files test')
+            open(os.path.join(zroot, 'nexclash', 'a.py'), 'wb').write(b'changed')
+            os.remove(os.path.join(zroot, 'nexclash', 'gone.py'))
+            zbad = ' '.join(foreign_files('zed', *manifest_diff(zroot)))
+            want('nexclash/a.py' in zbad and 'nexclash/gone.py' in zbad, 'release zip: a changed or removed shared file passes: ' + zbad)
+        want('check --timeout 540' in text and ' watch' in text, 'the running line does not say how to wait cheaply: ' + text)
+        code, text = go('watch', '--once')
+        want(code == 0 and '.log' in text, 'watch --once did not show the running step log: ' + text)
         code, text = go('check', '--timeout', '30')
         want(code == 0 and open(mark).read() == 'x', 'a slow step was started twice (%s starts)' % len(open(mark).read()))
         # killed step: exit 143 -> 124 KILLED, no attempt, then it starts again
@@ -1641,6 +1732,10 @@ def main(argv=None, stages=None):
     p.add_argument('--reason', required=True, help='what will be different this time (the user decides; not a throwaway line)')
     p.add_argument('--user-words', required=True, help="the user's own reply, quoted")
     sub.add_parser('status', parents=[common])
+    p = sub.add_parser('watch', parents=[common], help='for the user, in a second terminal: progress of the running step, a dot every few seconds')
+    p.add_argument('--every', type=float, default=5, help='seconds between looks (default 5)')
+    p.add_argument('--minutes', type=float, default=0, help='stop after this long (default: until Ctrl+C)')
+    p.add_argument('--once', action='store_true', help='one look, then exit')
     p = sub.add_parser('ownfiles')
     p.add_argument('--slug', required=True)
     p.add_argument('--base', help='git ref to diff against (default: the merge base with origin/main)')
@@ -1661,7 +1756,7 @@ def main(argv=None, stages=None):
     if a.cmd == 'ownfiles':
         return cmd_ownfiles(a)
     a.dir = os.path.abspath(a.dir or os.getcwd())
-    return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'status': cmd_status}[a.cmd](a, stages)
+    return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'status': cmd_status, 'watch': cmd_watch}[a.cmd](a, stages)
 
 
 if __name__ == '__main__':

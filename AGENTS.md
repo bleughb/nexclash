@@ -22,6 +22,7 @@ add `--start B1` when the analysis, notes and branch already exist). A recording
 without `--rzx` stage A0 lets the machine play the snapshot (a recording labelled played_by machine).
 `python tools/runner.py -d FOLDER next` prints the current stage's page, its exit test and stop rule;
 `python tools/runner.py -d FOLDER check [--timeout S]` runs that exit test (waits S seconds, default 90; exit 0 pass, 1 fail, 2 needs the
-user, 3 parked, 124 still running or killed: run it again, nothing is counted). `unpark` needs the user's own words.
+user, 3 parked, 124 still running or killed: run it again, nothing is counted; one long wait is
+cheaper than several short ones, and the user can follow progress free with `python tools/runner.py -d FOLDER watch`). `unpark` needs the user's own words.
 Details: docs/stages/README.md. A finished hand-back always includes the .nxc (B3 makes it with `patch`, then `contribute --report`; CONTRIBUTING.md);
 B3 also makes the reference zip and journal, and prints what to send: the user sends.
