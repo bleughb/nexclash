@@ -258,7 +258,7 @@
    "source": "https://github.com/z00m128/sjasmplus",
    "verified": true,
    "install": {
-    "all": "ASK THE USER FIRST. Linux x86-64: bundled, nothing to install. A copy you already have counts when it reports exactly the pinned version (on PATH or named by NEXCLASH_SJASMPLUS). Otherwise `python tools/sjasmplus/sjasm.py --build` clones the pinned tag from GitHub (git, make, a C++ compiler; not Windows: use Linux or WSL); nothing is built unless that is run or NEXCLASH_SJASMPLUS_BUILD=1 is set"
+    "all": "ASK THE USER FIRST. Linux x86-64: bundled, nothing to install. A copy you already have counts when it reports exactly the pinned version (on PATH or named by NEXCLASH_SJASMPLUS). Otherwise, after a yes: Windows `python tools/sjasmplus/sjasm.py --fetch` (the project's own release zip, kept only if it matches pin.json's SHA-256); macOS, ARM: `--build` (git, make, C++). Neither runs by itself"
    },
    "admin": false,
    "manual": [],
