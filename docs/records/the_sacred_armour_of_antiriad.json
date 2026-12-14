@@ -202,7 +202,7 @@
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "129c6d8a244fa522",
+   "nexclash/detectors.py": "eaa0280d4b346ff3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -211,8 +211,8 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "a548539a15fda7fd",
-   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/engines.py": "bcaf7f91068828a3",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -247,16 +247,10 @@
    "recipe": "30e40f3319deb55d",
    "proof": "c16575ff1ae02fa4",
    "rom": "sinclair",
-   "dispatch": "20b57649317a3bb5"
+   "dispatch": "bf5aba91fde3e04f"
   },
   "date": "2026-12-14",
   "accepted": "the_sacred_armour_of_antiriad",
-  "via": "row",
-  "visible_colour": {
-   "method": "cells the figure painter changed in the original map, read in the patched machine's visible map after every paint hook",
-   "checked": 137815,
-   "figure": 0,
-   "original": 137815
-  }
+  "via": "row"
  }
 }
