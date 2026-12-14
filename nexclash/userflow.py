@@ -407,10 +407,13 @@ def drop_generated_views(files):
     mine = [f for f in files if f in GENERATED_VIEWS]
     if not mine:
         return files, [], []
-    try:
-        from nexclash import records
-        stale = {x.replace(os.sep, '/') for x in records.views(check=True)}
-    except Exception:                       # no records to compare with: leave the files as they are
+    try:                                    # a subprocess: the build core never imports the development-only records module
+        r = subprocess.run([sys.executable, '-m', 'nexclash.records', 'views', '--check'], cwd=ROOT, capture_output=True, text=True,
+                           timeout=120)
+        if r.returncode not in (0, 1) or not r.stdout.startswith('out of date: '):
+            raise ValueError(r.stderr)
+        stale = {x.strip() for x in r.stdout[len('out of date: '):].split(',')}
+    except (OSError, ValueError, subprocess.SubprocessError):      # no records to compare with: leave the files as they are
         return files, [], []
     out = [f for f in mine if f not in stale]
     return [f for f in files if f not in out], out, [f for f in mine if f in stale]

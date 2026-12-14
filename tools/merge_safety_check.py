@@ -13,6 +13,7 @@ import json
 import os
 from contextlib import redirect_stdout
 from pathlib import Path
+import subprocess
 import sys
 import unittest
 from unittest.mock import patch
@@ -198,13 +199,14 @@ class MergeSafety(unittest.TestCase):
         self.assertIsNone(error, text)                                       # ordinary text still passes
 
     def test_contribute_leaves_unedited_generated_views_out_of_the_zip(self):
-        from nexclash import records, userflow
+        from nexclash import userflow
+        done = lambda out, rc: subprocess.CompletedProcess([], rc, out, '')
         files = ['STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json', 'games/zed.md']
-        with patch.object(records, 'views', return_value=[]):                      # every view equals what the records generate
+        with patch.object(userflow.subprocess, 'run', return_value=done('out of date: nothing\n', 0)):       # every view equals what the records generate
             kept, out, edited = userflow.drop_generated_views(files)
         self.assertEqual((kept, edited), (['games/zed.md'], []))
         self.assertEqual(out, files[:3])
-        with patch.object(records, 'views', return_value=['STATUS.md']):           # STATUS.md was edited: it stays in the zip
+        with patch.object(userflow.subprocess, 'run', return_value=done('out of date: STATUS.md\n', 1)):      # STATUS.md was edited: it stays in the zip
             kept, out, edited = userflow.drop_generated_views(files)
         self.assertEqual((kept, edited), (['STATUS.md', 'games/zed.md'], ['STATUS.md']))
         self.assertEqual(userflow.drop_generated_views(['games/zed.md']), (['games/zed.md'], [], []))
