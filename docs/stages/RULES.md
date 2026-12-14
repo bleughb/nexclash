@@ -34,7 +34,7 @@ Read this page, then your stage page (B1, B2 or B3), then the game's notes `game
 - Model engine: `grep -n '^def \|^class ' nexclash/<model>.py`, then read only the functions your stage needs; at most two.
 - A question: `grep -n WORD docs/*.md docs/techniques/*.md docs/kb/lessons/*.json`, then read 30 lines around. Technique
   cards only when the notes name them. What the notes mark as proven is not re-derived.
-- First commit within 30 tool calls (release zip: no git, skip commits). After each step: commit, update `RESUME.md` in the RUNNER folder (done / exact next
+- First commit within 30 tool calls (release zip: no git; skip commit, merge, push). After each step: commit, update `RESUME.md` in the RUNNER folder (done / exact next
   command / learned so far); never in the checkout (it fails the own-files test), never committed.
 
 ## Lessons
