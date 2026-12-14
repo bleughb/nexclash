@@ -108,6 +108,11 @@ def write_pack(name, zname, root, dirs=None):
         print('No reference pack written: none of the record\'s input files was found in the reference folder.')
         return 1
     out = pack_name(zname)
+    from nexclash import handback
+    if handback.inside(out, root):
+        print('No reference pack written: %s is inside the checkout, where `git add` can reach game files. Put the first zip '
+              'outside it (-o).' % out)
+        return 1
     total, files = 0, []
     for e, p in found:
         size = os.path.getsize(p)
@@ -126,7 +131,7 @@ def write_pack(name, zname, root, dirs=None):
             z.write(p, 'files/' + e['path'])
     print('Reference pack: %s (%d game file(s), %d MB)' % (out, len(found), (total + (1 << 20) - 1) >> 20))
     print('  THIS ZIP CONTAINS GAME FILES. Do NOT attach it to a public pull request or issue.')
-    print('  Send it to the maintainer privately, together with the first zip it belongs to (%s).' % os.path.basename(zname))
+    print('  Send it to the maintainer privately (ask them how; no address is published here), together with the first zip it belongs to (%s). You send it yourself.' % os.path.basename(zname))
     return 0
 
 
@@ -160,7 +165,9 @@ def journal_file(explicit, name, folder=None):
 
 
 def scrubbed_journal(path):
-    """The journal's lines passed through the runner's scrub again -> bytes (bad lines dropped)."""
+    """The journal's lines passed through the runner's scrub again -> bytes (bad lines dropped). The scrub of
+    handback.scrub_value runs first: the runner's stops at the first space of a path."""
+    from nexclash import handback
     scrub = _scrub()
     out = []
     for line in open(path, encoding='utf-8', errors='replace'):
@@ -169,6 +176,7 @@ def scrubbed_journal(path):
         except ValueError:
             continue
         if isinstance(v, dict):
+            v, _ = handback.scrub_value(v, handback.private_roots())    # known folders, home folders with spaces, e-mail, tokens
             out.append(json.dumps(scrub(v)))
     data = ('\n'.join(out) + '\n').encode('utf-8') if out else b''
     if len(data) > MAX_JOURNAL:

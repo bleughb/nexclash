@@ -28,3 +28,35 @@ tools/zx0/zx0.exe
 .coverage
 /.recolour_*/
 /out_*/
+
+# Game files and emulator files never go in this repository (they live in the reference repository). `git add -A` skips them.
+*.z80
+*.rzx
+*.sna
+*.szx
+*.tap
+*.tzx
+*.pzx
+*.dsk
+*.trd
+*.scl
+*.mgt
+*.fdi
+*.udi
+*.csw
+*.sp
+*.slt
+*.snx
+*.nex
+*.rom
+*.scr
+*.zip
+*.7z
+*.rar
+*.exe
+
+# The two hand-back zips, the reference folder and local run notes
+nexclash_contribution_*.zip
+*_reference.zip
+/reference/
+/RESUME.md
