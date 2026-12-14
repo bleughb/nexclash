@@ -182,6 +182,21 @@ class MergeSafety(unittest.TestCase):
             self.assertIsInstance(error, ValueError, rel)
             self.assertUntouched(root, git, before, branch)
 
+    def test_the_hand_back_content_screen_runs_again_on_the_maintainers_side(self):
+        root, git = self.checkout()
+        before, branch = tree(root), git('branch', '--show-current')
+        packed = {**OWN, 'docs/profiles/zed_dump.json': b'{"ram": "' + b'4F' * 40000 + b'"}\n',      # made-up bytes, 80 KB of hex in a non-profile name
+                  'tools/probes/zed_table.txt': b'screen: ' + b' '.join(b'%02X' % (i % 256) for i in range(700)) + b'\n',
+                  'docs/zed.pok': b'POKE 1,2\n'}
+        error, text = run(root, make_zip(root.parent/'packed.zip', packed), *[x for rel in packed for x in ('--allow-shared', rel)])
+        self.assertIsInstance(error, MC.Refused, text)                       # no --allow-shared lifts a screen
+        self.assertIn('  tools/probes/zed_table.txt: content screen', text)
+        self.assertIn('  docs/zed.pok: ', text)
+        self.assertUntouched(root, git, before, branch)
+        fine = {**OWN, 'tools/probes/zed_notes.txt': b'# Zed\n' + b'a table of 12 numbers: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12\n'}
+        error, text = run(root, make_zip(root.parent/'fine.zip', fine))
+        self.assertIsNone(error, text)                                       # ordinary text still passes
+
     def test_size_and_count_caps_and_report_names(self):
         root, git = self.checkout()
         before, branch = tree(root), git('branch', '--show-current')

@@ -121,21 +121,36 @@ _SCRUBS = ((re.compile(r'[A-Za-z]:[\\/][^\s\'",;)]*'), '<path>'),
            (re.compile(r'(?<![\w.:/])/[\w.-]+(?:/[\w.\- ]*[\w.-])+'), '<path>'),
            (re.compile(r'\b(?:[0-9A-Fa-f]{2}[ ,:-]+){11,}[0-9A-Fa-f]{2}\b'), '<hex>'),
            (re.compile(r'(?:\b0x[0-9A-Fa-f]{2}\s*,\s*){11,}0x[0-9A-Fa-f]{2}\b'), '<hex>'),
-           (re.compile(r'\b[0-9A-Fa-f]{24,}\b'), '<hex>'),
+           (re.compile(r'\b(?![0-9A-Fa-f]{32}\b)[0-9A-Fa-f]{24,}\b'), '<hex>'),       # a 32-digit MD5 is kept (it is how results are quoted)
            (re.compile(r'[A-Za-z0-9+/]{40,}={0,2}'), '<blob>'))
 
 
-def scrub(value):
-    """Strings (recursively through lists and dicts) with absolute or user-profile paths -> <path>, long hex runs
-    (24+ digits, 12+ spaced or 0x bytes) -> <hex>, base64-like blobs (40+ characters) -> <blob>."""
+def _roots(extra=()):
+    """Folders to name away first (the checkout, its parent, the home folder, the working folder, the run folder): the
+    handback scrub, which also handles names with spaces. () when that module cannot be imported."""
+    try:
+        sys.path.insert(0, ROOT)
+        from nexclash import handback
+        return handback, handback.private_roots(ROOT, extra)
+    except ImportError:
+        return None, ()
+
+
+def scrub(value, extra=()):
+    """Strings (recursively through lists and dicts): known folders and home paths (spaces in names too, nexclash.handback) then
+    absolute or user-profile paths -> <path>, long hex runs (24+ digits except a 32-digit MD5, 12+ spaced or 0x bytes) -> <hex>,
+    base64-like blobs (40+ characters) -> <blob>. extra: more folders to name away."""
     if isinstance(value, str):
+        hb, roots = _roots(extra)
+        if hb:
+            value = hb.scrub_text(value, roots)[0]
         for rx, to in _SCRUBS:
             value = rx.sub(to, value)
         return value
     if isinstance(value, list):
-        return [scrub(v) for v in value]
+        return [scrub(v, extra) for v in value]
     if isinstance(value, dict):
-        return {k: scrub(v) for k, v in value.items()}
+        return {k: scrub(v, extra) for k, v in value.items()}
     return value
 
 
@@ -566,7 +581,7 @@ def journal(folder, run, command, code, line=None, tail=None, t0=None, stage=Non
              'command': command, 'exit': code, 'result': result, 'line': line, 'tail': (tail or [])[-40:],
              'wall_s': round(time.time() - t0, 2) if t0 else None}
     with open(os.path.join(folder, 'journal.jsonl'), 'a', encoding='utf-8') as f:
-        f.write(json.dumps(scrub(entry)) + '\n')
+        f.write(json.dumps(scrub(entry, [os.path.abspath(folder)])) + '\n')
 
 
 def folder_problem(folder):
@@ -974,6 +989,12 @@ def selfcheck():
     out = scrub(private)
     want('Users' not in out and 'home' not in out and 'ab12ab12' not in out and 'QUJDQUJD' not in out and '3E 00 C3' not in out
          and '~/' not in out, 'scrub left a planted path, hex run or blob: ' + out)
+    spaced = chr(92).join(('D:', 'My Games', 'run one'))                  # a run folder with spaces: replaced as a whole, not cut at the space
+    out = scrub('saved ' + spaced + chr(92) + 'RUN.json and ' + spaced.replace(chr(92), '/') + '/journal.jsonl', [spaced])
+    want('My Games' not in out and 'run one' not in out and 'Games' not in out, 'scrub cut a known folder with spaces at the space: ' + out)
+    md5 = 'd41d8cd98f00b204e9800998ecf8427e'
+    want(scrub('md5 ' + md5 + ' and ' + md5.upper()) == 'md5 ' + md5 + ' and ' + md5.upper(), 'scrub removed a 32-digit MD5')
+    want('<hex>' in scrub('sha ' + md5 + 'ab12'), 'scrub kept a 34-digit hex run')
     keep = 'PASS B1 -> next B2; docs/sites/x.json 0x3e 2000 frames, SELFTEST PASSED, md5 deadbeef'
     want(scrub(keep) == keep, 'scrub changed ordinary text: ' + scrub(keep))
     # own-files scan
