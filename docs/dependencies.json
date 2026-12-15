@@ -370,6 +370,38 @@
    "adminplat": []
   },
   {
+   "id": "overspec",
+   "name": "OverSpec",
+   "kind": "program",
+   "exes": [
+    "OverSpec",
+    "overspec"
+   ],
+   "vargs": null,
+   "use": {
+    "convert": "optional",
+    "build": "optional",
+    "maintain": "optional"
+   },
+   "buys": "emulating and trying a game or a .nex; it has an MCP tool an assistant can drive",
+   "version": "any",
+   "want": "any",
+   "licence": "not verified (its own terms)",
+   "author": "Jon Attree",
+   "source": "no public page recorded",
+   "verified": false,
+   "install": {
+    "all": "get it from its author yourself"
+   },
+   "admin": false,
+   "manual": [
+    "windows",
+    "macos",
+    "linux"
+   ],
+   "adminplat": []
+  },
+  {
    "id": "cspect",
    "name": "CSpect",
    "kind": "program",
@@ -383,7 +415,7 @@
     "build": "optional",
     "maintain": "optional"
    },
-   "buys": "trying a .nex before hardware (run_cspect.bat)",
+   "buys": "trying a .nex before hardware (run_cspect.bat); it has an MCP tool an assistant can drive",
    "version": "any",
    "want": "any",
    "licence": "proprietary freeware; its page says distribution is not permitted",

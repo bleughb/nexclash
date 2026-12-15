@@ -175,8 +175,19 @@ def exit_code(rows):
     return 1 if any(r['need'] == 'required' and r['state'] != 'present' for r in rows) else 0
 
 
-def table(deps=None, root=ROOT):
+OPTIONAL_DOC = 'docs/DEPENDENCIES_OPTIONAL.md'
+ROW_MAX = 700          # characters a row of the optional page may take: the page grows by rows, so the limit is per row
+
+
+def is_core(d):
+    """Needed for some use (the main page); the rest are optional tools (their own page, which has no page budget)."""
+    return 'required' in d['use'].values()
+
+
+def table(deps=None, root=ROOT, part=None):
+    """part: None = every row, 'core' = rows some use requires, 'optional' = the rest."""
     deps, pins = deps or load(root), _pins(root)
+    deps = [d for d in deps if part is None or is_core(d) == (part == 'core')]
     head = ('| Name | For | convert / build / maintain | Version | Licence | Author | Source | Install |\n'
             '|---|---|---|---|---|---|---|---|\n')
     out = []
@@ -201,7 +212,17 @@ def table_problems(root=ROOT, text=None):
     if BEGIN not in text or END not in text:
         return ['DEPENDENCIES.md has no %s / %s markers' % (BEGIN, END)]
     got = text.split(BEGIN, 1)[1].split(END, 1)[0].strip()
-    return [] if got == table(root=root).strip() else ['docs/DEPENDENCIES.md table differs from docs/dependencies.json (regenerate: python tools/depcheck.py --table)']
+    bad = [] if got == table(root=root, part='core').strip() else ['docs/DEPENDENCIES.md table differs from docs/dependencies.json (regenerate: python tools/depcheck.py --table core)']
+    try:
+        opt = open(os.path.join(root, OPTIONAL_DOC), encoding='utf-8').read()
+    except OSError:
+        return bad + ['%s is missing' % OPTIONAL_DOC]
+    want = table(root=root, part='optional').strip()
+    if BEGIN not in opt or END not in opt or opt.split(BEGIN, 1)[1].split(END, 1)[0].strip() != want:
+        bad.append('%s table differs from docs/dependencies.json (regenerate: python tools/depcheck.py --table optional)' % OPTIONAL_DOC)
+    bad += ['%s: the row of %s is %d characters, over %d: shorten its text in docs/dependencies.json' % (
+        OPTIONAL_DOC, r.split('|')[1].strip(), len(r), ROW_MAX) for r in want.splitlines()[2:] if len(r) > ROW_MAX]
+    return bad
 
 
 def pin_problems(root=ROOT, deps=None):
@@ -295,7 +316,8 @@ def main(argv):
             print('  ' + b)
         return 1 if bad else 0
     if '--table' in argv:
-        sys.stdout.write(table())
+        nxt = argv[argv.index('--table') + 1:argv.index('--table') + 2]
+        sys.stdout.write(table(part=nxt[0] if nxt and nxt[0] in ('core', 'optional') else None))
         return 0
     if '--help' in argv or '-h' in argv:
         print(__doc__)
