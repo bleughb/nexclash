@@ -833,10 +833,10 @@ def stage_lessons(stage, facts, rows, top=6):
         return (-hit, len(fx) - hit, len(x.get('stage') or []), x.get('level') != 'demonstrated',
                 {'owner-rule': 0, 'pitfall': 1, 'failed-approach': 1}.get(x.get('kind'), 2), x.get('id', ''))
     ok.sort(key=rank)
-    return ['- %s: %s  (`python tools/knowledge.py lessons --show %s`)' % (x.get('kind'), x.get('claim'), x.get('id')) for x in ok[:top]]
+    return ['- %s: %s  (`python tools/knowledge.py lessons --show %s`)' % (x.get('kind'), x.get('claim'), x.get('id')) for x in (ok if top is None else ok[:top])]
 
 
-def _stage_lessons(stage, slug):
+def _stage_lessons(stage, slug, top=6):
     rows, facts = [], {}
     for p in sorted(glob.glob(os.path.join(ROOT, 'docs', 'kb', 'lessons', '*.json'))):
         try:
@@ -849,7 +849,7 @@ def _stage_lessons(stage, slug):
         facts = knowledge.game_facts(json.load(open(os.path.join(ROOT, 'docs', 'kb', 'games', slug + '.json'), encoding='utf-8'))) or {}
     except Exception:
         facts = {}
-    return stage_lessons(stage, facts, rows)
+    return stage_lessons(stage, facts, rows, top)
 
 
 def hex_operands(op):
@@ -1142,6 +1142,8 @@ NEXT_BY = {'NEXT': ('do the steps below, then `check --timeout 540`', None),
            'NEEDS HUMAN': ('ask the user the question above, then `check` again', 'the answer to the question above'),
            'RUNNING': ('`check --timeout 540` again (one long wait)', 'nothing; `watch` shows them the progress free'),
            'KILLED': ('`check --timeout 540` again', 'nothing'),
+           'STOPPED': ('a fresh session runs `next` and reads the hand-over as leads', None),
+           'STATUS': ('`next` prints the stage page and its exit test', None),
            'PARKED': ('stop and ask the user', 'their own words: unpark (and what will change), or stop')}
 
 
@@ -2243,6 +2245,26 @@ def cmd_name(a, stages):
     return 0
 
 
+def _converted_game(snapshot):
+    """The record name of a game the toolkit already converts from this very snapshot (its MD5 is a record's input), or None."""
+    import glob
+    import hashlib
+    try:
+        with open(snapshot, 'rb') as f:
+            h = hashlib.md5(f.read()).hexdigest()
+    except OSError:
+        return None
+    for p in sorted(glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json'))):
+        try:
+            r = json.load(open(p, encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        ins = [(r.get('inputs') or {}).get('snapshot') or {}] + [i for x in r.get('rework') or [] for i in x.get('inputs') or []]
+        if any(isinstance(i, dict) and i.get('md5') == h for i in ins):
+            return r.get('name') or os.path.basename(p)[:-5]
+    return None
+
+
 def cmd_init(a, stages):
     t0 = time.time()
     folder = a.dir
@@ -2276,6 +2298,11 @@ def cmd_init(a, stages):
         if getattr(a, key) and not os.path.isfile(getattr(a, key)):
             print('init: the %s %s is not a file' % (what, getattr(a, key)))
             return 2
+    known = _converted_game(a.snapshot) if a.snapshot and a.path != 'maintainer' else None
+    if known:
+        print('init: this snapshot is the game the toolkit already converts (%s). No survey is needed: python nexclash.py patch %s '
+              'makes your .nxc (add --nex for the .nex files). Nothing was created here.' % (known, a.snapshot))
+        return 2
     why = _slug_taken(a.slug)
     if why:
         print('init: the name %s %s. Give a longer one after `init`, such as %s_48k for a 48K edition (or `python nexclash.py auto` '
@@ -2357,9 +2384,12 @@ def cmd_next(a, stages):
         print(page_text(st, run, run['path']).rstrip())
         if st.name in ('A1', 'B1', 'B2'):
             print('\n' + TOOLS_TEXT)
-        got = _stage_lessons(st.name, run['game'])
+        every = _stage_lessons(st.name, run['game'], None)
+        got = every if getattr(a, 'lessons', False) else every[:6]
         if got:
             print('\n## Lessons for this stage and this kind of game\n' + '\n'.join(got))
+            if len(every) > len(got):
+                print('(%d more lesson cards fit this stage: `python tools/runner.py -d FOLDER next --lessons` lists them all)' % (len(every) - len(got)))
         print('\n## EXIT test (`python tools/runner.py check` runs it itself; do not paste a log line instead)')
         try:
             steps = st.steps(dict(context(a.dir, run, stages, st.name), preview=True))
@@ -2555,6 +2585,7 @@ def cmd_stop(a, stages):
     print('Next: a fresh session runs `python tools/runner.py -d %s next`; it reads the hand-over as leads to check.' % a.dir)
     for line in known_lines(stage, measured_rows())[:2]:
         print(line)
+    print(where_line(run, 'STOPPED'))
     return 0
 
 
@@ -2642,6 +2673,7 @@ def cmd_status(a, stages):
             print('%-24s %-11s stage %-4s attempts %-14s %-7s started %s  %s' % (
                 run['game'], run['path'], run['stage'], ','.join('%s:%s' % kv for kv in run['attempts'].items()), state,
                 run['started'], rel))
+            print('  ' + where_line(run, 'STATUS'))
             n += 1
     if not n:
         print('status: no RUN.json found under this folder')
@@ -3154,6 +3186,41 @@ def selfcheck_user():
             want(seen.count('F1 step 1 still running: elapsed') >= 2, 'progress lines not in the output file while waiting: %r' % seen)
         finally:
             globals()['PROGRESS_EVERY'] = saved_every
+        # T13: status and stop print the where line; next counts the lesson cards left; init recognises a converted game
+        want('NEXT: a fresh session' in where_line({'stage': 'B1'}, 'STOPPED') and where_line({'stage': 'B1'}, 'STATUS').startswith('WHERE: stage B1'),
+             'where line: stop or status text missing')
+        rows13 = [dict(id='l%d' % i, kind='method', claim='c%d' % i, stage=['B1'], level='demonstrated') for i in range(9)]
+        want(len(stage_lessons('B1', {}, rows13)) == 6 and len(stage_lessons('B1', {}, rows13, None)) == 9, 'lessons: top and the full list differ wrongly')
+        saved13 = globals()['ROOT']
+        t13 = tempfile.mkdtemp(prefix='runner_t13_')
+        try:
+            os.makedirs(os.path.join(t13, 'docs', 'records'))
+            snap13 = os.path.join(t13, 'g.z80')
+            open(snap13, 'wb').write(b'planted snapshot')
+            other13 = os.path.join(t13, 'h.z80')
+            open(other13, 'wb').write(b'another snapshot')
+            import hashlib
+            json.dump({'name': 'zed', 'inputs': {'snapshot': {'md5': hashlib.md5(b'planted snapshot').hexdigest()}}},
+                      open(os.path.join(t13, 'docs', 'records', 'zed.json'), 'w'))
+            globals()['ROOT'] = t13
+            want(_converted_game(snap13) == 'zed' and _converted_game(other13) is None and _converted_game(os.path.join(t13, 'none.z80')) is None,
+                 'init: a converted snapshot is not recognised by its MD5 (or an unknown one is)')
+            run13 = tempfile.mkdtemp(prefix='runner_t13r_')
+            ns13 = argparse.Namespace(dir=run13, slug=None, snapshot=snap13, rzx=None, name=None, path='contributor',
+                                      start=None, assistant=None, model=None)
+            buf13 = io.StringIO()
+            with contextlib.redirect_stdout(buf13):
+                code13 = cmd_init(ns13, STAGES)
+            want(code13 == 2 and 'patch %s' % snap13 in buf13.getvalue() and not os.path.exists(os.path.join(run13, 'RUN.json')),
+                 'init: a converted game was not stopped with the patch command: ' + buf13.getvalue())
+            ns13.snapshot = other13
+            with contextlib.redirect_stdout(io.StringIO()):
+                code13 = cmd_init(ns13, STAGES)
+            want(code13 == 0 and os.path.exists(os.path.join(run13, 'RUN.json')), 'init: an unknown snapshot was refused')
+        finally:
+            globals()['ROOT'] = saved13
+            shutil.rmtree(t13, ignore_errors=True)
+            shutil.rmtree(run13, ignore_errors=True)
     except Exception as e:
         bad.append('user lines selfcheck crashed: %r' % e)
     finally:
@@ -3386,6 +3453,9 @@ def selfcheck_path():
         import mkrecord                                     # its example SPEC is complete: record() builds from it, the docstring's fields are in it
         ex = json.loads(mkrecord.example('zed'))
         rx = mkrecord.record(ex, {'name': 'zed.z80'}, [])
+        src13 = open(mkrecord.__file__, encoding='utf-8').read()          # T13: the generated views are rewritten only on --views
+        want(src13.count("'nexclash.records', 'views'") == 2 and src13.count("if '--views' in argv:") == 2 and '--views' in mkrecord.__doc__,
+             'mkrecord: a views regeneration is not behind --views')
         want(rx['name'] == 'zed' and rx['verify']['rzx'] == ['zed.rzx'] and all(k in ex for k in re.findall(r'(?m)^  (\w+)[:,]', mkrecord.__doc__) if k != 'pok')
              and '--example' in (need(_need_record, dict(ctx, rundir=ctx['rundir'])) or ''), 'mkrecord --example: the example SPEC is incomplete')
         open(os.path.join(t, 'RESUME.md'), 'w').close()
@@ -3613,7 +3683,8 @@ def main(argv=None, stages=None):
     p.add_argument('--into', nargs='?', const=os.path.join(ROOT, MEASURED), metavar='FILE',
                    help='merge those rows into this stage_models.json-shaped file (same stage, model and result: replaced); '
                         'with no FILE, docs/stage_models.json, which `next` reads')
-    sub.add_parser('next', parents=[common])
+    p = sub.add_parser('next', parents=[common])
+    p.add_argument('--lessons', action='store_true', help='list every lesson card that fits the stage, not the first six')
     p = sub.add_parser('check', parents=[common])
     p.add_argument('--snapshot')
     p.add_argument('--rzx')

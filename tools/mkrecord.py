@@ -1,9 +1,11 @@
 """mkrecord.py SPEC.json REFERENCE_DIR [--stamp] [--played-by machine|unconfirmed]: write a new game's evidence record in
 one go. `mkrecord.py --example [SLUG]` prints a complete SPEC to copy and fill (EXAMPLE below). --played-by labels every recording of the spec (absent = human; nexclash/records.py grade).
+The generated views (STATUS.md, docs/VERIFICATION.md, docs/profiles/verified.json) are left alone, as a trial must not
+change them (stage B2): --views regenerates them (a maintainer).
 
 Stages the inputs into REFERENCE_DIR/<name>/ (copied, MD5s taken from the copies), writes docs/records/<name>.json with
 the outputs a real rebuild gives, adds the techniques / results / feasibility blocks doccheck asks for, gives
-games/<doc> its `Techniques:` line and a `## Friction` skeleton when it has none, regenerates the views; --stamp then
+games/<doc> its `Techniques:` line and a `## Friction` skeleton when it has none; --stamp then
 runs `selftest.py --game <name> --verify --stamp`. Fill the Friction lines and the feasibility evidence before the PR.
 
 SPEC (JSON):
@@ -134,7 +136,8 @@ def main(argv):
     rec = record(spec, snap, recs)
     p = os.path.join(ROOT, 'docs', 'records', spec['name'] + '.json')
     json.dump(rec, open(p, 'w'), indent=1)
-    subprocess.run([py, '-m', 'nexclash.records', 'views'], cwd=ROOT, capture_output=True, text=True)
+    if '--views' in argv:
+        subprocess.run([py, '-m', 'nexclash.records', 'views'], cwd=ROOT, capture_output=True, text=True)
     out = subprocess.run([py, 'selftest.py', ref, '--game', spec['name']], cwd=ROOT, capture_output=True,
                          text=True).stdout       # the caller's environment: selftest's own access rules apply
     seeded = re.compile(r'FAIL %s rebuild (\S+) \(got ([0-9a-f]{32})\)' % re.escape(spec['name']))
@@ -151,8 +154,11 @@ def main(argv):
         rec['results'] = [dict(spec['result'], status='pass', build=sprites)]
     json.dump(rec, open(p, 'w'), indent=1)
     notes(spec)
-    subprocess.run([py, '-m', 'nexclash.records', 'views'], cwd=ROOT, capture_output=True, text=True)
+    if '--views' in argv:
+        subprocess.run([py, '-m', 'nexclash.records', 'views'], cwd=ROOT, capture_output=True, text=True)
     print('wrote %s; outputs %s' % (os.path.relpath(p, ROOT), {k: v['md5'][:8] for k, v in rec['outputs'].items()}))
+    if '--views' not in argv:
+        print('the generated views were not touched (a maintainer runs `python -m nexclash.records views`, or add --views)')
     if '--stamp' in argv:
         r = subprocess.run([py, 'selftest.py', ref, '--game', spec['name'], '--verify', '--stamp'], cwd=ROOT,
                            capture_output=True, text=True)
