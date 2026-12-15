@@ -795,6 +795,32 @@ def _snap(ctx):
     return ctx['run'].get('snapshot') or '<SNAPSHOT>', ctx['run'].get('rzx') or '<RECORDING>'
 
 
+def _keys_arg(ctx):
+    k = ctx['run'].get('keys')
+    return ['--keys', k] if k and k != 'unknown' else []
+
+
+def controls_question(report, keys):
+    """-> the question for the user when the machine reached a screen but no key it tried moved anything, else None."""
+    if keys or (report or {}).get('inputs') != 'none responded':
+        return None
+    return ('the machine started the game but no control key it tried did anything (discover/machine.stuck.png shows where it stopped). '
+            'Ask the user: "Which keys or joystick does the game use (left, right, up, down, fire)?" Then '
+            '`python tools/runner.py check --keys "Q A O P SPACE"` (Kempston joystick: `--keys kempston`; they do not know: `--keys unknown`). '
+            'A recording of their own play does as well: `check --rzx FILE`')
+
+
+def _a0_controls(ctx):
+    try:
+        rep = json.load(open(os.path.splitext(_machine_rzx(ctx))[0] + '.discover.json', encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    q = controls_question(rep, ctx['run'].get('keys'))
+    if q:
+        raise Need(q)
+    return None
+
+
 def a0(ctx):
     _need_inputs(ctx, rzx=False)
     s, (snap, rzx) = ctx['slug'], _snap(ctx)
@@ -803,7 +829,10 @@ def a0(ctx):
         rzx = _machine_rzx(ctx)
         steps.append(Step('%s -m nexclash.discover record <SNAPSHOT> -o <FOLDER>/discover/machine.rzx --minutes 8 --budget 200000   '
                           '(no recording: the machine plays, reading prompts; up to 8 min)' % PY,
-                          argv=['-m', 'nexclash.discover', 'record', snap, '-o', rzx, '--minutes', '8', '--budget', '200000'], once=True))
+                          argv=['-m', 'nexclash.discover', 'record', snap, '-o', rzx, '--minutes', '8', '--budget', '200000'] + _keys_arg(ctx),
+                          once=True))
+        steps.append(Step('the machine found the game\'s controls, or the user gave them (exit 2 with the question when no key responded)',
+                          fn=_a0_controls))
     extra = ['--rzx', _aim_rzx(ctx)] if os.path.isfile(_aim_rzx(ctx)) else []
     steps += [Step('%s -m nexclash.survey <SNAPSHOT> --rzx <RECORDING> -o <FOLDER>/survey   (a recording over 20,000 frames: its first 15,000)' % PY,
                    argv=['-m', 'nexclash.survey', snap, '--rzx', rzx] + extra + ['-o', _survey_dir(ctx)]),
@@ -1308,6 +1337,22 @@ def cmd_check(a, stages):
     if not run:
         print('check: no RUN.json here: python tools/runner.py -d FOLDER init <slug>')
         return 2
+    if getattr(a, 'keys', None):
+        k = a.keys.strip()
+        if k.lower() != 'unknown':
+            sys.path.insert(0, ROOT)
+            from nexclash.discover import given_keys
+            try:
+                k = ' '.join(given_keys(k))
+            except ValueError as e:
+                print('check: --keys: %s' % e)
+                return 2
+        if k != run.get('keys'):
+            run['keys'] = k
+            if k != 'unknown' and run['stage'] == 'A0':      # the machine plays again with the user's keys
+                run.get('once', {}).pop('A0', None)
+                run['pending'] = None
+            save(a.dir, run)
     for key in ('snapshot', 'rzx'):
         if getattr(a, key, None):
             if not os.path.isfile(getattr(a, key)):
@@ -1870,6 +1915,9 @@ def selfcheck_path():
         want('not one of' in routine_problems('- Routine 0x9938: sprite thing. Evidence: 0x9938 XOR (HL)\n', fake), 'an unknown role passed')
         want('touches no memory' in routine_problems('- Routine 0x9000: other. Evidence: 0x9000 INC H\n', fake), 'evidence that touches no memory passed')
         want(_same_op('LD (23695),A', 'LD (0x5C8F),A') and not _same_op('LD (23695),A', 'LD (0x5C8E),A'), 'number spelling in evidence')
+        want(controls_question({'inputs': 'none responded'}, None) and not controls_question({'inputs': 'none responded'}, 'Q A')
+             and not controls_question({'inputs': 'Q A O P'}, None) and not controls_question({'inputs': 'none responded'}, 'unknown'),
+             'the controls question: asked only when no key responded and the user gave none')
         want(approved_ok('2026-12-15, defaults') and not approved_ok('not yet (stage 1)') and not approved_ok('<date>, <words>')
              and not approved_ok('2026-12-15'), 'the Approved: line must be a dated answer')
         want('check --timeout 540' in text and ' watch' in text, 'the running line does not say how to wait cheaply: ' + text)
@@ -1932,6 +1980,7 @@ def main(argv=None, stages=None):
     p = sub.add_parser('check', parents=[common])
     p.add_argument('--snapshot')
     p.add_argument('--rzx')
+    p.add_argument('--keys', help='A0, when asked: the game\'s controls in the user\'s words, e.g. "Q A O P SPACE", "kempston" or "unknown"')
     p.add_argument('--timeout', type=float, default=90, help='seconds to wait for a long step (default 90; the step keeps running, check again)')
     p.add_argument('--rerun', action='store_true', help='also repeat the expensive steps an earlier attempt of this stage passed')
     p = sub.add_parser('unpark', parents=[common])
