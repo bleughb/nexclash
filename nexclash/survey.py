@@ -58,6 +58,7 @@ class PlotTracker:
         self.tcost = collections.defaultdict(list)                   # target -> T per call (sampled)
         self.frames_active = collections.defaultdict(set)
         self.src = collections.defaultdict(collections.Counter)      # screen-writing routine -> 64-byte granule -> data reads
+        self.ram = collections.defaultdict(collections.Counter)      # 64-byte RAM granule -> routine -> bytes written (back buffers)
         self.frame = 0
         self.pixframe = collections.Counter()  # frame -> pixel bytes written (figure_activity)
         self.rompix = 0                       # pixel bytes written by ROM code (PRINT, PLOT, DRAW)
@@ -126,6 +127,8 @@ class PlotTracker:
         elif a >= 0xC000 and o & 7 == 7 and a < 0xDB00:
             a -= 0x8000                                    # shadow screen (bank 7) seen at 0xC000
         else:
+            if a >= 0x5B00:                                # RAM: who writes what a copier later copies (back_buffer_writers)
+                self.ram[a >> 6][self.stack[-1][0] if self.stack else 'top'] += 1
             return
         r = self.stack[-1][0] if self.stack else 'top'
         (self.pix if a < 0x5800 else self.attr)[r] += 1
@@ -268,6 +271,7 @@ def findings(pt, it, n, routines):
                     out.append('  - %s reads its data from %s: the buffer / cell map / graphics it copies. Next: '
                                '`scan --range LO-HI --writers` on the largest (who composes it), not the preview below.'
                                % (_h(r), ', '.join('0x%04X-0x%04X (x%d)' % x for x in sp)))
+    out += back_buffer_writers(pt, routines, js)
     for r in ints:
         if 'role' not in r:
             r['role'] = 'attribute writer' if not r['pixel_bytes'] and r['attr_bytes'] else 'plotter'
@@ -443,6 +447,15 @@ def selfcheck():
     text, js = survey(path, None, os.path.join(t, 'cut'), log=lambda m: None, full=True)
     if js.get('mode') != 'unreadable-snapshot' or not js['outcome'].startswith('not supported: unreadable snapshot'):
         bad.append('cut: %s' % js.get('outcome'))
+    class FakePt:                                          # a copier at 0x9000 reads 0xC000-0xC03F; 0xB000 drew there
+        src = {0x9000: collections.Counter({0xC000 >> 6: 50})}
+        ram = {0xC000 >> 6: collections.Counter({0xB000: 64, 0x9000: 64}), 0x8000 >> 6: collections.Counter({0xA000: 99})}
+    js_ = {}
+    got = back_buffer_writers(FakePt, [{'routine': 0x9000, 'pixel_bytes': 100, 'block_copy_bytes': 90}], js_)
+    if [x['routine'] for x in js_['back_buffer_writers']] != [0xB000] or not got or '(0xB000) 64 bytes into 0xC000-0xC03F' not in got[0]:
+        bad.append('back buffer writers: %r %r' % (js_, got))
+    if back_buffer_writers(FakePt, [{'routine': 0x9000, 'pixel_bytes': 100, 'block_copy_bytes': 10}], {}):
+        bad.append('back buffer writers: a plotter (no block copy) was taken for a copier')
     for args, want in (((LONG + 1, None, False), True), ((LONG + 1, 5000, False), False), ((LONG + 1, None, True), False),
                        ((LONG, None, False), False)):
         if first_look(*args) is not want:
@@ -470,6 +483,30 @@ def rank_routines(pix, attr):
 def first_look(nfr, stop, whole):
     """True when a recording of nfr frames gets only the first look: long, no --stop given, whole recording not asked for."""
     return nfr > LONG and not stop and not whole
+
+
+def back_buffer_writers(pt, routines, js, top=6):
+    """Routines that write the RAM a block copier reads: the figure and scenery drawers of a back-buffer game, which never
+    write the screen and so are missing from the screen-writer table. A copier: a screen writer whose pixel bytes are at least
+    half block copies (LDIR / LDI / PUSH). -> lines; js['back_buffer_writers'] = [{routine, bytes, copier, span}]."""
+    ram, got = getattr(pt, 'ram', {}), []
+    for r in routines:
+        if not isinstance(r['routine'], int) or not r['pixel_bytes'] or r['block_copy_bytes'] * 2 < r['pixel_bytes']:
+            continue
+        for lo, hi, _ in _spans(pt.src.get(r['routine'], {})):
+            who = collections.Counter()
+            for g in range(lo >> 6, (hi >> 6) + 1):
+                who.update(ram.get(g, {}))
+            who.pop(r['routine'], None)                    # the copier's own writes (a clear of its buffer) are not drawing
+            got += [{'routine': w, 'bytes': c, 'copier': r['routine'], 'span': [lo, hi]} for w, c in who.most_common(top)]
+    js['back_buffer_writers'] = got
+    if not got:
+        return []
+    return ['- Back buffer writers (they write the RAM a block copier shows; they never write the screen, so the screen-writer '
+            'table below cannot list them): %s. Guesses from counts: read each with `dis` before the design names it '
+            '(role `back buffer writer` or what the code shows).' % '; '.join(
+                '%s %d bytes into 0x%04X-0x%04X (copied by %s)' % (_h(x['routine']), x['bytes'], x['span'][0], x['span'][1],
+                                                                 _h(x['copier'])) for x in got[:top])]
 
 
 def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, log=print, full=False, fresh=False,

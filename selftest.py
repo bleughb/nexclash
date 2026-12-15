@@ -494,6 +494,15 @@ def _checks_status(out, name, label, lines, had_rzx, rec=None):
     return 0
 
 
+# What visiblecheck.report's four numbers count, for a game whose figures become sprites (said with every refusal; the
+# text lives here, not in visiblecheck.py, which every new game's build depends on).
+VISIBLE_CELL = ('a visible colour cell is one 8x8 attribute cell of the ULA screen as the player sees it, read after the frame '
+                'is drawn (never inside a hook). For a sprite game: run the original and the build from the same state; checked = '
+                'the cells a figure covers or its plotter changed in the original; figure = those cells whose attribute in the build '
+                'still holds the figure\'s colour instead of the scenery\'s; original = those cells holding the figure\'s colour in the '
+                'original (the clash the build removes; 0 only with a stated reason)')
+
+
 def _visible_gate(rec, out, name, lines):
     """New games (nexclash/visiblecheck.py): no verified stamp without a passing visible-colour-cells report; the
     method and counts go into the stamp (rec['_visible']). -> failures (0: a missing report is INCOMPLETE)."""
@@ -502,7 +511,7 @@ def _visible_gate(rec, out, name, lines):
         return 0
     why, st = visiblecheck.gate(rec, runchecks.read(out, name))
     if why:
-        lines.append('INCOMPLETE %s: %s' % (rec['name'], why))
+        lines.append('INCOMPLETE %s: %s. What to count: %s' % (rec['name'], why, VISIBLE_CELL))
         rec.setdefault('_incomplete', []).append(why)
     elif st:
         rec['_visible'] = st
@@ -833,6 +842,8 @@ def visible_gate_check():
                 _visible_gate(rec, d, 'g', lines)
                 if bool(rec.get('_incomplete')) != gated:
                     bad.append('%s, order %d: stamp %s' % (label, order, 'allowed' if gated else 'blocked'))
+                if gated and 'For a sprite game' not in ' '.join(lines):
+                    bad.append('%s: the refusal does not say what a visible colour cell is for a sprite game' % label)
                 if order >= visiblecheck.CUTOFF and want == bool(rec.get('_visible')):
                     bad.append('%s: stored counts %s' % (label, rec.get('_visible')))
     return bad

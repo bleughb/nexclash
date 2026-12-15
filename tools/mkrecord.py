@@ -1,5 +1,5 @@
 """mkrecord.py SPEC.json REFERENCE_DIR [--stamp] [--played-by machine|unconfirmed]: write a new game's evidence record in
-one go. --played-by labels every recording of the spec (absent = human; nexclash/records.py grade).
+one go. `mkrecord.py --example [SLUG]` prints a complete SPEC to copy and fill (EXAMPLE below). --played-by labels every recording of the spec (absent = human; nexclash/records.py grade).
 
 Stages the inputs into REFERENCE_DIR/<name>/ (copied, MD5s taken from the copies), writes docs/records/<name>.json with
 the outputs a real rebuild gives, adds the techniques / results / feasibility blocks doccheck asks for, gives
@@ -28,6 +28,33 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# A complete SPEC for a made-up game `zed`: every field mkrecord reads. Paths are the user's own files, outside the checkout.
+EXAMPLE = {
+    'name': 'zed', 'game': 'Zed (48K)', 'doc': 'zed.md', 'engine': 'zed',
+    'snapshot': ['YOUR_FOLDER/Zed.z80', 'the user\'s snapshot, as given to the runner (init --snapshot)'],
+    'recordings': [['YOUR_FOLDER/zed_play.rzx', 'zed.rzx', 'verify: one play through two rooms']],
+    'outputs': {'plain': 'zed.nex', 'sprites': 'zed_sprites.nex'},
+    'data': ['asm/zed_hooks.asm', 'docs/profiles/zed.json', 'docs/sites/zed.json'],
+    'shared_data': [],
+    'minutes': 4, 'verify_note': 'auto: the replay with registers and RAM at every hook run; the sprite layer against the plotter model',
+    'status': {'title': 'Zed (48K)', 'engine_col': 'zed (zed.md)',
+               'build': 'zed_sprites.nex (the figures as sprites in front of the unchanged screen)',
+               'software': 'Verified against the recording', 'hardware': 'Not tested.', 'next': 'A hardware round.'},
+    'techniques': [['zed.figures', 'patch.pixel-ownership', 1, 'the figure plotter: each figure a sprite, its pixels owned']],
+    'result': {'application': 'zed.figures', 'check': 'the sprite layer against the plotter model at every plot',
+               'scope': 'the recording', 'evidence': 'games/zed.md#results'},
+    'feasibility': {'pacing': {'evidence': ['games/zed.md#pacing-measurement'], 'coverage': 'the recording, every frame',
+                               'result': 'one update per frame, the hook adds under 3 percent'},
+                    'dependencies': {'evidence': ['games/zed.md#dependency-investigation'], 'coverage': 'every plotter caller',
+                                     'result': 'nothing reads the screen back'},
+                    'decision': 'sprites over the unchanged screen', 'next_experiment': 'hardware: the figures show, exit 0'},
+}
+
+
+def example(slug='zed'):
+    """EXAMPLE with the made-up name replaced by SLUG, as JSON text."""
+    return json.dumps(EXAMPLE, indent=1).replace('zed', slug).replace('Zed', slug.replace('_', ' ').title())
 
 
 def md5(p):
@@ -86,6 +113,9 @@ def notes(spec):
 
 
 def main(argv):
+    if argv[:1] == ['--example']:
+        print(example(argv[1] if len(argv) > 1 else 'zed'))
+        return 0
     spec = json.load(open(argv[0]))
     ref = os.path.abspath(argv[1])
     py = sys.executable
@@ -135,6 +165,6 @@ def main(argv):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) < 3:
+    if len(sys.argv) < 3 and sys.argv[1:2] != ['--example']:
         sys.exit(__doc__)
     sys.exit(main(sys.argv[1:]))

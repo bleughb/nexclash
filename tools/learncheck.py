@@ -372,11 +372,28 @@ def merge_base():
         return None
 
 
+def manifest_games(root=None):
+    """A release zip has no git: the games' notes that are new or differ from the zip's MANIFEST.json (MD5s). None: no manifest."""
+    import hashlib
+    root = root or ROOT
+    try:
+        man = json.load(open(os.path.join(root, 'MANIFEST.json'), encoding='utf-8'))['files']
+    except (OSError, ValueError, KeyError):
+        return None
+    out = set()
+    for g in glob.glob(os.path.join(root, 'games', '*.md')):
+        rel = os.path.relpath(g, root).replace(os.sep, '/')
+        if man.get(rel) != hashlib.md5(open(g, 'rb').read()).hexdigest():
+            out.add(rel)
+    return out
+
+
 def changed_games(base=None):
-    """Game files changed against origin/main (merge base, incl. the working tree); None: no git."""
+    """Game files changed against origin/main (merge base, incl. the working tree); a release zip (no git): against its
+    MANIFEST.json; None: neither."""
     base = base or merge_base()
     if not base:
-        return None
+        return manifest_games() if not os.path.isdir(os.path.join(ROOT, '.git')) else None
     try:                                # NUL-delimited (a path with a space is one path), and untracked new notes too:
         out = subprocess.run(['git', 'diff', '--name-only', '-z', base], cwd=ROOT, capture_output=True,     # a new
                              text=True, check=True).stdout.split('\0')                                     # game's
@@ -493,6 +510,8 @@ def check(ctx=None):
         bad.append('no merge base with origin/main (CI checkout needs fetch-depth: 0): changed game files not checked')
     elif changed is None:
         print('learncheck: no Git merge base with origin/main; changed-game checks skipped')
+    elif not base:
+        print('learncheck: no git (release zip): changed games found against MANIFEST.json: %d' % len(changed))
     rdocs = record_docs()
     lesson_ids = {'lesson.' + os.path.basename(p)[:-5] for p in glob.glob(os.path.join(KB, '*.json'))}
     for g in sorted(glob.glob(os.path.join(ROOT, 'games', '*.md'))):
@@ -589,6 +608,16 @@ def usage():
 def selfcheck():
     """The parser and counting rules on synthetic notes (no git, no game files) -> list of failures."""
     bad = []
+    import hashlib
+    import tempfile
+    with tempfile.TemporaryDirectory() as z:              # a release zip: the changed notes come from MANIFEST.json
+        os.makedirs(os.path.join(z, 'games'))
+        for n, body in (('same', b'a'), ('edited', b'b'), ('new', b'c')):
+            open(os.path.join(z, 'games', n + '.md'), 'wb').write(body)
+        json.dump({'files': {'games/same.md': hashlib.md5(b'a').hexdigest(), 'games/edited.md': hashlib.md5(b'x').hexdigest()}},
+                  open(os.path.join(z, 'MANIFEST.json'), 'w'))
+        if manifest_games(z) != {'games/edited.md', 'games/new.md'} or manifest_games(os.path.join(z, 'games')) is not None:
+            bad.append('release zip: changed games against MANIFEST.json: %r' % manifest_games(z))
     stray = []
     t = '## Lessons\n- [local: one line\n  continued here]\n* starred\nplain paragraph\n\n## Open\n- x\n'
     items = _section(t, 'Lessons', stray)
