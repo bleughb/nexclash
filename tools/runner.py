@@ -533,7 +533,10 @@ def _a1_plan(ctx):
     chosen = _note_line(text, 'Chosen')
     if not chosen:
         return 'the Patch plan needs a `Chosen:` line (card ids from `python tools/knowledge.py eligible <slug>`, or `none` and why)'
-    ids = set(re.findall(r'[a-z]+\.[a-z0-9-]+', chosen.split('Rejected:')[0]))
+    picked = chosen.split('Rejected:')[0]
+    if picked.strip().lower().startswith('none'):
+        return None                                      # `none: why`: the reason is free text, not card ids
+    ids = set(re.findall(r'[a-z]+\.[a-z0-9-]+', picked))
     known = {c['id'] for c in json.load(open(os.path.join(ROOT, 'docs', 'techniques', 'index.json'), encoding='utf-8'))}
     bad = sorted(i for i in ids if i not in known)
     if bad:
@@ -579,7 +582,8 @@ def routine_problems(text, dis):
             return 'Routine %s: role "%s" is not one of: %s' % (addr, role.strip(), ', '.join(ROLES))
         real = dis(int(at, 0))
         if not _same_op(cited, real):
-            return 'Routine %s: the evidence says `%s` at %s, the snapshot holds `%s` there' % (addr, cited.strip('` '), at, real)
+            return ('Routine %s: the evidence says `%s` at %s, the snapshot holds `%s` there (the line ends with the instruction: '
+                    'no words after it)' % (addr, cited.strip('` '), at, real))
         if not re.search(r'\((HL|DE|BC|I[XY][^)]*|0X[0-9A-F]+|\d+)\)|LDIR|LDDR|LDI|LDD', _norm_op(real)):
             return 'Routine %s: `%s` at %s touches no memory; cite the instruction that writes the screen or attributes' % (addr, real, at)
     return None
@@ -609,11 +613,16 @@ def cmd_dis(a, stages):
     return 0
 
 
+def approved_ok(ans):
+    """An answer, not a note that none came yet: it starts with the date it was given (YYYY-MM-DD), then the user's words."""
+    return bool(re.match(r'\d{4}-\d\d-\d\d\b\W+\S', ans)) and not PLACEHOLDER.search(ans)
+
+
 def _a1_approved(ctx):
     """The design question is the user's: nothing passes until their answer is in the notes."""
     ans = _note_line(_notes(ctx) or '', 'Approved')
-    if len(ans) < 12 or PLACEHOLDER.search(ans):
-        raise Need('the ONE design question is the user\'s (docs/stages/A1.md step 3): send it, then write `- Approved: <date>, <their words>` '
+    if not approved_ok(ans):
+        raise Need('the ONE design question is the user\'s (docs/stages/A1.md step 3): send it, then write `- Approved: YYYY-MM-DD, <their words>` '
                    'in the Patch plan of games/%s.md. Never decide it yourself' % ctx['slug'])
     return None
 
@@ -1861,6 +1870,8 @@ def selfcheck_path():
         want('not one of' in routine_problems('- Routine 0x9938: sprite thing. Evidence: 0x9938 XOR (HL)\n', fake), 'an unknown role passed')
         want('touches no memory' in routine_problems('- Routine 0x9000: other. Evidence: 0x9000 INC H\n', fake), 'evidence that touches no memory passed')
         want(_same_op('LD (23695),A', 'LD (0x5C8F),A') and not _same_op('LD (23695),A', 'LD (0x5C8E),A'), 'number spelling in evidence')
+        want(approved_ok('2026-12-15, defaults') and not approved_ok('not yet (stage 1)') and not approved_ok('<date>, <words>')
+             and not approved_ok('2026-12-15'), 'the Approved: line must be a dated answer')
         want('check --timeout 540' in text and ' watch' in text, 'the running line does not say how to wait cheaply: ' + text)
         code, text = go('watch', '--once')
         want(code == 0 and '.log' in text, 'watch --once did not show the running step log: ' + text)
