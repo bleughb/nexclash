@@ -8,6 +8,10 @@
     python tools/runner.py [-d FOLDER] unpark --reason TEXT --user-words "THE USER'S REPLY"
     python tools/runner.py [-d FOLDER] stop --reason TEXT --done T --unproven T [--corrections T] --next-step T
                                                  an early stop: no attempt, journaled, hand-over section in RESUME.md
+    python tools/runner.py [-d FOLDER] session --assistant NAME --model NAME [--tokens N]
+                                                 once per session: every journal line carries assistant and model
+    python tools/runner.py [-d FOLDER] report [PATHS] [--models | --into FILE]
+                                                 stage by model from journals or contribution zips (feeds docs/stage_models.json)
     python tools/runner.py [-d FOLDER] status    one line per RUN.json found under FOLDER
     python tools/runner.py ownfiles --slug NAME [--base REF]   exit 1 and the list when the branch changes files that are not the game's
     python tools/runner.py --selfcheck           planted tests, no game data
@@ -20,7 +24,8 @@ not be a tracked part of this repo: a folder inside it is refused unless git ign
 Stop rules: two failed attempts at one stage, or two fails with the same failing line, park the game; a stage is never
 re-entered after PASS. Only a failed COMMAND counts as an attempt: a missing file or a killed step does not. A step's command
 never trusts a log an assistant wrote: check starts it itself (run_logged.py). `check --timeout S` waits S seconds (default 90).
-Every init / next / check / unpark / stop appends one scrubbed JSON line to journal.jsonl beside RUN.json (see scrub()).
+Every init / next / check / unpark / stop / session appends one scrubbed JSON line to journal.jsonl beside RUN.json (see scrub()),
+with the session's assistant and model (null before a statement) and tokens (null unless the user gave a number).
 """
 import argparse
 import contextlib
@@ -141,14 +146,45 @@ def _roots(extra=()):
         return None, ()
 
 
+_USERS = []
+
+
+def user_names():
+    """This computer's user names (login name, home folder name, git user.name; 3+ characters), worked out once."""
+    if not _USERS:
+        import getpass
+        names = {os.environ.get('USERNAME', ''), os.environ.get('USER', ''), os.path.basename(os.path.expanduser('~'))}
+        try:
+            names.add(getpass.getuser())
+        except Exception:                                # no login name (some containers)
+            pass
+        try:
+            names.add(subprocess.run(['git', 'config', 'user.name'], capture_output=True, text=True, timeout=10).stdout.strip())
+        except (OSError, subprocess.SubprocessError):
+            pass
+        _USERS.extend(sorted((n.strip() for n in names if len(n.strip()) >= 3), key=len, reverse=True) or [''])
+    return [n for n in _USERS if n]
+
+
+def scrub_users(text, names=None):
+    """-> (text, changes): each user name (whole words, any case) -> <user>. names: default user_names()."""
+    n = 0
+    for name in (user_names() if names is None else names):
+        text, k = re.subn(r'(?<!\w)%s(?!\w)' % re.escape(name), '<user>', text, flags=re.I)
+        n += k
+    return text, n
+
+
 def scrub(value, extra=()):
-    """Strings (recursively through lists and dicts): known folders and home paths (spaces in names too, nexclash.handback) then
+    """Strings (recursively through lists and dicts): known folders and home paths (spaces in names too, nexclash.handback),
+    this computer's user names -> <user>, then
     absolute or user-profile paths -> <path>, long hex runs (24+ digits except a 32-digit MD5, 12+ spaced or 0x bytes) -> <hex>,
     base64-like blobs (40+ characters) -> <blob>. extra: more folders to name away."""
     if isinstance(value, str):
         hb, roots = _roots(extra)
         if hb:
             value = hb.scrub_text(value, roots)[0]
+        value = scrub_users(value)[0]
         for rx, to in _SCRUBS:
             value = rx.sub(to, value)
         return value
@@ -1017,11 +1053,24 @@ def _zip_ok(ctx):
     return None
 
 
+def journal_note(zpath):
+    """The line that tells the user the public zip holds a copy of the run journal (when it does)."""
+    try:
+        with zipfile.ZipFile(zpath) as z:
+            held = 'journal.jsonl' in z.namelist()
+    except (OSError, zipfile.BadZipFile):
+        held = False
+    return ['  zip 1 also holds journal.jsonl, a copy of this run\'s journal with local paths and user names removed: each stage\'s '
+            'checks, attempts, early stops and time, with the assistant and model stated (tokens only if you gave them). It goes '
+            'wherever zip 1 goes: tell the user it is there and let them read it before they send.'] if held else []
+
+
 def hand_in_lines(ctx):
     """What the agent tells the user at the end: the runner sends nothing."""
     return ['HAND-IN (nothing has been sent: sending a file is the USER\'s action; do not upload, attach or push anything yourself):',
             '  zip 1, toolkit files (no game data): %s' % _zip_path(ctx),
             '  zip 2, YOUR GAME FILES: %s  - private, to the maintainer only; never a pull request, issue or public upload' % _zip2_path(ctx),
+            ] + journal_note(_zip_path(ctx)) + [
             'Show the user the file list and the upload line printed above, and ask them to send the zips.']
 
 
@@ -1443,13 +1492,175 @@ def save(folder, run):
     os.replace(tmp, run_file(folder))
 
 
-def journal(folder, run, command, code, line=None, tail=None, t0=None, stage=None, attempt=None, result=None):
+def journal(folder, run, command, code, line=None, tail=None, t0=None, stage=None, attempt=None, result=None, tokens=None):
+    """One line per command. assistant / model / session come from the session statement (null when none was made);
+    tokens only on a `session --tokens N` line, a number the user gave (null otherwise, never an estimate)."""
+    ses = run.get('session') or {}
     entry = {'time': now(), 'game': run.get('game'), 'stage': stage or run.get('stage'),
              'attempt': attempt if attempt is not None else run.get('attempts', {}).get(run.get('stage'), 0) + 1,
              'command': command, 'exit': code, 'result': result, 'line': line, 'tail': (tail or [])[-40:],
-             'wall_s': round(time.time() - t0, 2) if t0 else None}
+             'wall_s': round(time.time() - t0, 2) if t0 else None,
+             'assistant': ses.get('assistant'), 'model': ses.get('model'), 'session': ses.get('since'), 'tokens': tokens}
     with open(os.path.join(folder, 'journal.jsonl'), 'a', encoding='utf-8') as f:
         f.write(json.dumps(scrub(entry, [os.path.abspath(folder)])) + '\n')
+
+
+# --- the session statement and the stage report ---
+SESSION_NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9 ._:+()/-]{0,59}$')
+SESSION_HINT = ('python tools/runner.py -d FOLDER session --assistant NAME --model NAME   (once per session: every journal line then '
+                'carries them; add --tokens N only with a number the user gives you)')
+
+
+def new_session(run, assistant, model):
+    """-> (session dict, None) or (None, why). Restating the same pair keeps the session's start time."""
+    assistant, model = (assistant or '').strip(), (model or '').strip()
+    if not assistant or not model:
+        return None, 'give both --assistant and --model (the assistant program and the model it runs, as it names them)'
+    bad = [x for x in (assistant, model) if not SESSION_NAME.match(x)]
+    if bad:
+        return None, '%s: letters, digits, spaces and ._:+()/- only, at most 60 characters' % ', '.join(bad)
+    old = run.get('session') or {}
+    if (old.get('assistant'), old.get('model'), old.get('stage')) == (assistant, model, run.get('stage')):
+        return old, None
+    return {'assistant': assistant, 'model': model, 'since': now(), 'stage': run.get('stage')}, None
+
+
+UNSTATED = 'unstated'                     # a journal line from before the session statement existed, or without one
+REPORT_CMDS = ('check', 'stop', 'unpark')  # lines that make a stage-by-model row (init / next / session lines only add time)
+
+
+def journal_rows(path):
+    """A journal.jsonl, or the journal.jsonl member of a contribution zip -> [dict]. Bad lines are skipped; old journals load
+    (a missing assistant or model reads as unstated)."""
+    try:
+        if path.lower().endswith('.zip'):
+            with zipfile.ZipFile(path) as z:
+                if 'journal.jsonl' not in z.namelist():
+                    return []
+                text = z.read('journal.jsonl').decode('utf-8', 'replace')
+        else:
+            with open(path, encoding='utf-8', errors='replace') as f:
+                text = f.read()
+    except (OSError, zipfile.BadZipFile):
+        return []
+    out = []
+    for line in text.splitlines():
+        try:
+            v = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(v, dict):
+            out.append(v)
+    return out
+
+
+def journal_paths(paths):
+    """Files as given; folders searched for journal.jsonl and contribution zips (a reference zip holds no journal)."""
+    out = []
+    for p in paths:
+        if os.path.isdir(p):
+            for d, dirs, files in os.walk(p):
+                dirs[:] = sorted(x for x in dirs if not x.startswith('.'))
+                out += [os.path.join(d, f) for f in sorted(files) if f == 'journal.jsonl'
+                        or (f.lower().endswith('.zip') and not f.lower().endswith('_reference.zip'))]
+        elif os.path.isfile(p):
+            out.append(p)
+    return out
+
+
+def _secs(t):
+    try:
+        return time.mktime(time.strptime(t, '%Y-%m-%dT%H:%M:%SZ'))
+    except (TypeError, ValueError):
+        return None
+
+
+def _num(x):
+    return x if isinstance(x, (int, float)) and not isinstance(x, bool) and x >= 0 else 0
+
+
+def stage_report(journals):
+    """journals: [rows of one run's journal] -> {(stage, assistant, model): counts}. runs: journals with a row there;
+    passes; attempts (check PASS or FAIL); stops (early stops); span_s (first to last line of the run there); run_s (the
+    commands' own time); tokens (the last number the user gave per session, summed; None when none was given);
+    passed_runs / stopped_runs (runs that passed there; that stopped early there and did not pass)."""
+    groups = {}
+    for rows in journals:
+        per = {}
+        for r in rows:
+            st = r.get('stage')
+            if isinstance(st, str) and st and st != 'DONE':
+                per.setdefault((st, r.get('assistant') or UNSTATED, r.get('model') or UNSTATED), []).append(r)
+        for key, rs in per.items():
+            if not any(r.get('command') in REPORT_CMDS for r in rs):
+                continue
+            g = groups.setdefault(key, {'runs': 0, 'passes': 0, 'attempts': 0, 'stops': 0, 'span_s': 0, 'run_s': 0.0,
+                                        'tokens': None, 'passed_runs': 0, 'stopped_runs': 0})
+            checks = [r for r in rs if r.get('command') == 'check']
+            passes = sum(r.get('result') == 'PASS' for r in checks)
+            stops = sum(r.get('command') == 'stop' or r.get('result') == 'STOPPED' for r in rs)
+            g['runs'] += 1
+            g['passes'] += passes
+            g['attempts'] += sum(r.get('result') in ('PASS', 'FAIL') for r in checks)
+            g['stops'] += stops
+            g['passed_runs'] += passes > 0
+            g['stopped_runs'] += passes == 0 and stops > 0
+            ts = sorted(t for t in (_secs(r.get('time')) for r in rs) if t is not None)
+            g['span_s'] += int(ts[-1] - ts[0]) if ts else 0
+            g['run_s'] += sum(_num(r.get('wall_s')) for r in rs)
+            tok = {}
+            for r in rs:
+                t = r.get('tokens')
+                if isinstance(t, int) and not isinstance(t, bool) and t >= 0:
+                    tok[r.get('session')] = t
+            if tok:
+                g['tokens'] = (g['tokens'] or 0) + sum(tok.values())
+    return groups
+
+
+def _stage_key(stage):
+    order = list(STAGE_TIER)
+    return (order.index(stage) if stage in order else len(order), stage)
+
+
+def report_lines(groups):
+    head = ('stage', 'assistant', 'model', 'runs', 'passes', 'attempts', 'early stops', 'time min', 'command s', 'tokens')
+    rows = [head]
+    for (st, asst, model), g in sorted(groups.items(), key=lambda kv: (_stage_key(kv[0][0]), kv[0][1], kv[0][2])):
+        rows.append((st, asst, model, str(g['runs']), str(g['passes']), str(g['attempts']), str(g['stops']),
+                     str(round(g['span_s'] / 60)), str(round(g['run_s'])), '-' if g['tokens'] is None else str(g['tokens'])))
+    w = [max(len(r[i]) for r in rows) for i in range(len(head))]
+    return ['  '.join(c.ljust(w[i]) for i, c in enumerate(r)).rstrip() for r in rows]
+
+
+def model_rows(groups):
+    """The stage report in the shape of docs/stage_models.json "results": one row per stage, model and result, games = runs.
+    Rows with an unstated model or a stage the runner does not know are left out."""
+    count = {}
+    for (st, asst, model), g in groups.items():
+        if model == UNSTATED or st not in STAGE_TIER:
+            continue
+        for result, n in (('passed', g['passed_runs']), ('stopped early', g['stopped_runs'])):
+            if n:
+                count[(st, model, result)] = count.get((st, model, result), 0) + n
+    return [{'stage': s, 'model': m, 'result': r, 'games': n}
+            for (s, m, r), n in sorted(count.items(), key=lambda kv: (_stage_key(kv[0][0]), kv[0][1], kv[0][2]))]
+
+
+def write_models(path, rows):
+    """Merge rows into a stage_models.json-shaped file: a row with the same stage, model and result is replaced (the report
+    is taken as the full count for it), others are kept, new ones are added at the end. -> number of rows written."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        doc = {}
+    new = {(r['stage'], r['model'], r['result']): r for r in rows}
+    merged = [new.pop((r.get('stage'), r.get('model'), r.get('result')), r) for r in doc.get('results', [])] + list(new.values())
+    about = doc.get('about', 'Measured results per stage and model (runner report --into).')
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:       # LF, as docs/stage_models.json is committed
+        f.write('{\n  "about": %s,\n  "results": [\n%s\n  ]\n}\n' % (json.dumps(about), ',\n'.join('    ' + json.dumps(r) for r in merged)))
+    return len(merged)
 
 
 def folder_problem(folder):
@@ -1779,6 +1990,12 @@ def cmd_init(a, stages):
            'snapshot': os.path.abspath(a.snapshot) if a.snapshot else None, 'rzx': os.path.abspath(a.rzx) if a.rzx else None}
     if a.name:
         run['name'] = a.name
+    if getattr(a, 'assistant', None) or getattr(a, 'model', None):
+        ses, why = new_session(run, a.assistant, a.model)
+        if why:
+            print('init: ' + why)
+            return 2
+        run['session'] = ses
     save(folder, run)
     if derived:
         print('init: internal name %s, from the file name' % a.slug)
@@ -1833,6 +2050,11 @@ def cmd_next(a, stages):
         if ho and ho.get('stage') == st.name:
             print('Hand-over: an earlier session stopped early here (%s). The notes in RESUME.md (its hand-over section and anything '
                   'before it) are LEADS to check against the code and a run, not facts: confirm each before you build on it.' % ho['time'])
+        ses = run.get('session')
+        if ses:
+            print('Session: %s, model %s (stated %s)' % (ses['assistant'], ses['model'], ses['since']))
+        else:
+            print('Session: not stated. State it once: ' + SESSION_HINT)
         print(where_line(run, 'NEXT'))
         print('Runner folder: %s   (RESUME.md lives there, never in the checkout; no commit holds it)\n' % os.path.abspath(a.dir))
         print(page_text(st, run, run['path']).rstrip())
@@ -1896,6 +2118,8 @@ def cmd_check(a, stages):
     def done(code, text, line=None, tail=None, result=None):
         print('\n'.join([text] + report + [where_line(run, result)]))
         journal(a.dir, run, 'check', code, line=line, tail=tail, t0=t0, stage=stage, attempt=0 if stage == 'DONE' else attempt, result=result)
+        if result == 'PASS' and run.pop('session', None):          # the next stage is a fresh session: it states its own
+            save(a.dir, run)
         return code
     if run['parked']:
         return done(3, 'PARKED %s: %s\n%s' % (stage, run['parked'], UNPARK_TEXT % a.dir), result='PARKED')
@@ -2027,9 +2251,64 @@ def cmd_stop(a, stages):
     run['handover'] = {'time': when, 'stage': stage, 'reason': a.reason.strip()}
     save(a.dir, run)
     journal(a.dir, run, 'stop', 0, line='reason: %s' % a.reason.strip(), t0=t0, stage=stage, attempt=0, result='STOPPED')
+    if run.pop('session', None):                     # this session ends here; the next one states its own
+        save(a.dir, run)
     print('stopped %s early: no attempt spent; hand-over written to %s' % (stage, path))
     print('Next: a fresh session runs `python tools/runner.py -d %s next`; it reads the hand-over as leads to check.' % a.dir)
     for line in known_lines(stage, measured_rows())[:2]:
+        print(line)
+    return 0
+
+
+def cmd_session(a, stages):
+    """The session statement: assistant and model once per session (every journal line carries them until the stage passes
+    or stops); --tokens N stores a number the user gave, for this session so far."""
+    t0 = time.time()
+    run = load(a.dir)
+    if not run or run['stage'] == 'DONE':
+        print('session: no stage is running here')
+        return 1
+    ses = run.get('session')
+    if a.assistant or a.model:
+        ses, why = new_session(run, a.assistant, a.model)
+        if why:
+            print('session: refused. ' + why)
+            return 2
+    elif not ses:
+        print('session: refused. State the session first: ' + SESSION_HINT)
+        return 2
+    if a.tokens is not None and a.tokens < 0:
+        print('session: refused. --tokens is a count the user read from their assistant (0 or more), never an estimate')
+        return 2
+    run['session'] = ses
+    save(a.dir, run)
+    journal(a.dir, run, 'session', 0, t0=t0, attempt=0, result='SESSION', tokens=a.tokens)
+    print('session: %s, model %s at %s; every journal line carries them until this stage passes or stops%s'
+          % (ses['assistant'], ses['model'], run['stage'], '' if a.tokens is None else '; tokens so far: %d (the user\'s number)' % a.tokens))
+    return 0
+
+
+def cmd_report(a, stages):
+    """Stage by model from journals: runs, passes, attempts, early stops, time, tokens. --models / --into feed
+    docs/stage_models.json."""
+    paths = journal_paths(a.paths or [a.dir])
+    journals = [rows for rows in (journal_rows(p) for p in paths) if rows]
+    if not journals:
+        print('report: no journal found in %s' % ', '.join(a.paths or [a.dir]))
+        return 1
+    groups = stage_report(journals)
+    if a.into:
+        rows = model_rows(groups)
+        n = write_models(a.into, rows)
+        print('report: %d row(s) from %d journal(s) merged into %s (%d row(s) in it)' % (len(rows), len(journals), a.into, n))
+        return 0
+    if a.models:
+        print(json.dumps({'results': model_rows(groups)}, indent=1))
+        return 0
+    print('Stage report from %d journal(s). time min: first to last journal line of a run at that stage, summed; command s: the '
+          'runner commands\' own time; tokens: only numbers users gave. Lines from before a session was stated read %s.'
+          % (len(journals), UNSTATED))
+    for line in report_lines(groups):
         print(line)
     return 0
 
@@ -2126,6 +2405,66 @@ def selfcheck():
         txt_h = open(rp, encoding='utf-8').read()
         want(txt_h.startswith('# notes\nold lead') and txt_h.count(HANDOVER_START) == 1 and 'r two' in txt_h and 'r one' not in txt_h
              and all(h in txt_h for h in ('### Done', '### Unproven', '### Corrections', '### Exact next step')), 'hand-over section: ' + txt_h)
+    # the stage report: old journals (no assistant / model / tokens) still load as unstated; a contribution zip's journal is
+    # read; early stops count; the --models rows have the data file's shape and merge into it (same key replaced, others kept)
+    with tempfile.TemporaryDirectory() as tr:
+        old_j = os.path.join(tr, 'a', 'journal.jsonl')
+        os.makedirs(os.path.dirname(old_j))
+        open(old_j, 'w', encoding='utf-8').write(
+            '{"time": "2026-01-01T10:00:00Z", "stage": "B1", "command": "next", "result": "NEXT", "wall_s": 1}\n'
+            '{"time": "2026-01-01T10:30:00Z", "stage": "B1", "command": "check", "result": "FAIL", "exit": 1, "wall_s": 60}\nnot json\n')
+        new_l = [dict(time='2026-01-02T10:00:00Z', stage='B1', command='check', result='PASS', assistant='Asst A', model='Model big', session='s1', wall_s=30),
+                 dict(time='2026-01-02T09:00:00Z', stage='B1', command='session', result='SESSION', assistant='Asst A', model='Model big', session='s1', tokens=900),
+                 dict(time='2026-01-02T11:00:00Z', stage='A1', command='stop', result='STOPPED', assistant='Asst A', model='Model small', session='s2')]
+        os.makedirs(os.path.join(tr, 'b'))
+        with zipfile.ZipFile(os.path.join(tr, 'b', 'nexclash_contribution_zed.zip'), 'w') as z:
+            z.writestr('journal.jsonl', '\n'.join(json.dumps(r) for r in new_l) + '\n')
+        zj = os.path.join(tr, 'b', 'nexclash_contribution_zed.zip')
+        with zipfile.ZipFile(os.path.join(tr, 'nojournal.zip'), 'w') as z:
+            z.writestr('KNOWLEDGE.md', 'x')
+        want(len(journal_note(zj)) == 1 and 'user names removed' in journal_note(zj)[0] and 'tell the user' in journal_note(zj)[0]
+             and journal_note(os.path.join(tr, 'nojournal.zip')) == [] and journal_note(os.path.join(tr, 'none.zip')) == [],
+             'hand-in does not say the zip holds the journal')
+        os.remove(os.path.join(tr, 'nojournal.zip'))
+        found = journal_paths([tr])
+        want(len(found) == 2 and len(journal_rows(found[0])) == 2, 'journal paths / old journal rows: %s' % found)
+        g = stage_report([journal_rows(p) for p in found])
+        want(g[('B1', UNSTATED, UNSTATED)]['attempts'] == 1 and g[('B1', UNSTATED, UNSTATED)]['span_s'] == 1800
+             and g[('B1', 'Asst A', 'Model big')] ['passes'] == 1 and g[('B1', 'Asst A', 'Model big')]['tokens'] == 900
+             and g[('A1', 'Asst A', 'Model small')]['stops'] == 1, 'stage report: %s' % g)
+        mr = model_rows(g)
+        want(mr == [{'stage': 'A1', 'model': 'Model small', 'result': 'stopped early', 'games': 1},
+                    {'stage': 'B1', 'model': 'Model big', 'result': 'passed', 'games': 1}], 'model rows: %s' % mr)
+        sm = os.path.join(tr, 'stage_models.json')
+        open(sm, 'w', encoding='utf-8').write(json.dumps({'about': 'x', 'results': [
+            {'stage': 'B1', 'model': 'Model big', 'result': 'passed', 'games': 5}, {'stage': 'A0', 'model': 'Model z', 'result': 'passed', 'games': 2}]}))
+        want(write_models(sm, mr) == 3 and measured_rows(sm) == [mr[1], {'stage': 'A0', 'model': 'Model z', 'result': 'passed', 'games': 2}, mr[0]]
+             and json.load(open(sm, encoding='utf-8'))['about'] == 'x', 'write_models merge: %s' % measured_rows(sm))
+        want(b'\r' not in open(sm, 'rb').read() and known_lines('B1', measured_rows(sm))[0] == 'Known to work at B1: Model big (1 game).',
+             'report --into: the file is not LF, or `next` does not read the merged rows: %s' % known_lines('B1', measured_rows(sm)))
+        saved_root = globals()['ROOT']                                   # --into with no FILE: the data file `next` reads
+        globals()['ROOT'] = os.path.join(tr, 'root')
+        try:
+            os.makedirs(os.path.join(ROOT, 'docs'))
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = main(['report', zj, '--into'])
+            want(code == 0 and {'stage': 'B1', 'model': 'Model big', 'result': 'passed', 'games': 1} in measured_rows(),
+                 'report --into with no FILE did not feed %s: %s' % (MEASURED, measured_rows()))
+        finally:
+            globals()['ROOT'] = saved_root
+        rl = report_lines(g)
+        want(rl[0].startswith('stage') and 'early stops' in rl[0] and len(rl) == 4 and rl[1].startswith('A1'), 'report lines: %s' % rl)
+    # user names: whole words only, any case, in the journal as written and as it goes in the zip
+    want(scrub_users('run by Ann Lee, ann lee; annlee stays', ['Ann Lee']) == ('run by <user>, <user>; annlee stays', 2), 'scrub_users')
+    me = user_names()
+    if me:
+        want(me[0] not in scrub('note by %s here' % me[0]), 'the runner scrub kept this computer\'s user name')
+        with tempfile.TemporaryDirectory() as tu:
+            pj = os.path.join(tu, 'journal.jsonl')
+            open(pj, 'w', encoding='utf-8').write(json.dumps({'line': 'by %s in %s' % (me[0], os.path.expanduser('~'))}) + '\n')
+            from nexclash import reference_pack as rp_
+            got = rp_.scrubbed_journal(pj).decode('utf-8')
+            want(me[0].lower() not in got.lower() and '<user>' in got, 'the zip journal kept a user name or home path: ' + got)
     # own-files scan
     want(not foreign_files('zed', [('nexclash/zed.py', 9, 0), ('games/zed.md', 3, 0), ('docs/kb/games/zed.json', 1, 0),
                                    ('nexclash/engines.py', 1, 0), ('nexclash/detectors.py', 6, 0)],
@@ -2189,9 +2528,21 @@ def selfcheck():
         want(go('init', 'zed')[0] == 2, 'second init allowed (re-entry)')
         code, text = go('next')
         want(code == 0 and 'Fake page for zed' in text and 'EXIT test' in text, 'next output: ' + text[:80])
+        # the session statement: once, both names, carried on each journal line; tokens only when given; a PASS ends it
+        want('Session: not stated' in text, 'next does not ask for the session statement')
+        want(go('session', '--assistant', 'Asst A')[0] == 2, 'session with an assistant only accepted')
+        want(go('session', '--tokens', '5')[0] == 2, 'tokens before any session statement accepted')
+        want(go('session', '--assistant', 'Asst A', '--model', 'Model;big')[0] == 2, 'a model name with ; accepted')
+        want(go('session', '--assistant', 'Asst A', '--model', 'Model big')[0] == 0, 'session statement refused')
+        want(go('session', '--tokens', '-1')[0] == 2, 'negative tokens accepted')
+        want('Session: Asst A, model Model big' in go('next')[1], 'next does not show the stated session')
         code, text = go('check', '--timeout', '30')
         want((code, text.splitlines()[0]) == (0, 'PASS F1 -> next F2') and text.splitlines()[-1].startswith('WHERE: stage F2 ')
              and 'NEXT: a fresh session' in text, 'pass did not advance: %s %s' % (code, text))
+        jl = [json.loads(l) for l in open(os.path.join(tmp, 'journal.jsonl'), encoding='utf-8')]
+        want(jl[-1]['result'] == 'PASS' and (jl[-1]['assistant'], jl[-1]['model'], jl[-1]['tokens']) == ('Asst A', 'Model big', None)
+             and jl[0]['model'] is None and 'tokens' in jl[0], 'journal lines do not carry the session: %s' % jl[-1])
+        want('session' not in load(tmp), 'a PASS kept the session (the next stage is a fresh session)')
         setctl('boom one')                                  # F2: first fail
         code, text = go('check', '--timeout', '30')
         want(code == 1 and text.startswith('FAIL F2: boom one'), 'first fail: %s %s' % (code, text))
@@ -2209,6 +2560,8 @@ def selfcheck():
         want(load(tmp)['unparked'][-1]['user_words'] == 'yes, try it again now', "the user's words were not recorded")
         # an early stop: needs a reason, spends no attempt, is journaled, writes the hand-over; `next` then calls the notes leads
         att0 = dict(load(tmp)['attempts'])
+        want(go('session', '--assistant', 'Asst A', '--model', 'Model small', '--tokens', '1200')[0] == 0, 'session with tokens refused')
+        want(go('session', '--tokens', '3400')[0] == 0, 'a later token count refused')
         want(go('stop', '--reason', 'x', '--done', 'd', '--unproven', 'u', '--next-step', 'n')[0] == 2, 'stop without a real reason accepted')
         want(go('stop', '--reason', 'needs a stronger model here', '--done', ' ', '--unproven', 'u', '--next-step', 'n')[0] == 2, 'stop with empty --done accepted')
         code, text = go('stop', '--reason', 'needs a stronger model here', '--done', 'probe written', '--unproven', 'line two',
@@ -2216,7 +2569,16 @@ def selfcheck():
         rs = open(os.path.join(tmp, 'RESUME.md'), encoding='utf-8').read()
         want(code == 0 and load(tmp)['attempts'] == att0 and 'note 3 was wrong' in rs and 'run check' in rs and 'early stop at F2' in rs,
              'stop: %s %s' % (code, text))
-        want(json.loads(open(os.path.join(tmp, 'journal.jsonl'), encoding='utf-8').read().splitlines()[-1])['result'] == 'STOPPED', 'stop not journaled')
+        last = json.loads(open(os.path.join(tmp, 'journal.jsonl'), encoding='utf-8').read().splitlines()[-1])
+        want(last['result'] == 'STOPPED' and last['model'] == 'Model small' and last['tokens'] is None, 'stop not journaled with its session')
+        want('session' not in load(tmp), 'a stop kept the session')
+        # the stage report over this journal: the PASS under one model, the early stop (and its tokens) under the other
+        g = stage_report([journal_rows(os.path.join(tmp, 'journal.jsonl'))])
+        want(g.get(('F1', 'Asst A', 'Model big'), {}).get('passes') == 1 and g[('F2', 'Asst A', 'Model small')]['stops'] == 1
+             and g[('F2', 'Asst A', 'Model small')]['tokens'] == 3400 and g[('F2', 'Asst A', 'Model small')]['attempts'] == 0
+             and g[('F2', UNSTATED, UNSTATED)]['attempts'] == 2, 'stage report over the run: %s' % g)
+        code, text = go('report')
+        want(code == 0 and 'early stops' in text and 'Model small' in text and '3400' in text, 'report output: ' + text)
         want('LEADS to check against the code' in go('next')[1], 'next after a hand-over does not call the notes leads')
         setctl('same line')
         go('check', '--timeout', '30')
@@ -2776,6 +3138,21 @@ def selfcheck_path():
     finally:
         shutil.rmtree(t2, ignore_errors=True)
     import run_logged
+    # a step's final status must land even while a reader (the progress line, a --wait poll) holds the status file open:
+    # on Windows the rename was refused, the step read as running for good, and a check failed now and then
+    import threading
+    with tempfile.TemporaryDirectory() as ts:
+        st_path = Path(ts) / 'x.log.status.json'
+        run_logged.write_status(st_path, {'state': 'running'})
+        held = open(st_path, encoding='utf-8')
+        err = []
+        th = threading.Thread(target=lambda: err.append(run_logged.write_status(st_path, {'state': 'completed', 'exit_code': 0})))
+        th.start()
+        time.sleep(0.3)
+        held.close()
+        th.join(15)
+        want(not th.is_alive() and err == [None] and json.loads(st_path.read_text())['state'] == 'completed',
+             'run_logged: the final status was lost while a reader held the status file')
     p = os.path.join(tempfile.gettempdir(), 'runner_progress_%d.log' % os.getpid())
     open(p, 'w').write('start\nsurvey: frame 3000 of 15000\nplain\n')
     txt = run_logged.progress_text(p, time.time() - 300)
@@ -2808,6 +3185,18 @@ def main(argv=None, stages=None):
                    'and a branch starts at B1')
     p.add_argument('--snapshot')
     p.add_argument('--rzx')
+    p.add_argument('--assistant', help='the session statement, as `session` takes it (optional here)')
+    p.add_argument('--model')
+    p = sub.add_parser('session', parents=[common], help='state this session\'s assistant and model once; every journal line carries them')
+    p.add_argument('--assistant', help='the assistant program, as it names itself')
+    p.add_argument('--model', help='the model it runs, as the assistant names it')
+    p.add_argument('--tokens', type=int, help='tokens this session used so far: only a number the user gives, never an estimate')
+    p = sub.add_parser('report', parents=[common], help='stage by model from journals: runs, passes, attempts, early stops, time')
+    p.add_argument('paths', nargs='*', help='journal.jsonl files, contribution zips, or folders searched for them (default: -d FOLDER)')
+    p.add_argument('--models', action='store_true', help='print the rows in the shape of docs/stage_models.json')
+    p.add_argument('--into', nargs='?', const=os.path.join(ROOT, MEASURED), metavar='FILE',
+                   help='merge those rows into this stage_models.json-shaped file (same stage, model and result: replaced); '
+                        'with no FILE, docs/stage_models.json, which `next` reads')
     sub.add_parser('next', parents=[common])
     p = sub.add_parser('check', parents=[common])
     p.add_argument('--snapshot')
@@ -2856,7 +3245,8 @@ def main(argv=None, stages=None):
     if a.cmd == 'ownfiles':
         return cmd_ownfiles(a)
     a.dir = os.path.abspath(a.dir or os.getcwd())
-    return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name, 'dis': cmd_dis, 'refs': cmd_refs, 'stop': cmd_stop}[a.cmd](a, stages)
+    return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name, 'dis': cmd_dis, 'refs': cmd_refs, 'stop': cmd_stop,
+            'session': cmd_session, 'report': cmd_report}[a.cmd](a, stages)
 
 
 if __name__ == '__main__':
