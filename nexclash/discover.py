@@ -28,7 +28,7 @@ import re
 import sys
 import time
 import numpy as np
-from .machine import Machine, parse_inputs, KEYPOS, KEMPSTON
+from .machine import Machine, parse_inputs, KEYPOS, KEMPSTON, ROWS
 from .search import (SearchRecorder, Node, ram_pcs, _mask, room_index, MIN_NEW, run_path, replays, write_record_json,
                      clear_side_files, scr_png, RAMLO)
 from .screenread import Reader, follow, changed, LADDER
@@ -89,6 +89,74 @@ class DiscoverRecorder(SearchRecorder):
             if not p.start:
                 self.unruled = True
         return rd
+
+    code_keys = ()                               # inputs the game's own code reads (wait_for_input), tried first
+
+    def polled(self, frames=25):
+        """What the game's code reads in `frames` idle frames from here (state restored) -> (inputs, device names).
+        Keyboard: the keys of each half-row a read selects (Sinclair and cursor joysticks are keys); a read that selects
+        all eight rows is 'any key' and names none. Kempston: port 0x1F. Fuller (0x7F) is named, not played."""
+        g, log = self.m.save(), {}
+        plain = self.m.read_port
+
+        def logged(registers, port):
+            log[port] = log.get(port, 0) + 1
+            return plain(registers, port)
+        self.m.read_port = logged                # this machine object only; the machine's own code is not changed
+        try:
+            self.m.sim.set_tracer(self.m)
+            self.run(frames)
+        finally:
+            del self.m.read_port
+            self.m.sim.set_tracer(self.m)
+            self.m.load(g)
+        keys, dev = [], []
+        for port in sorted(log):
+            if port & 1 == 0:
+                rows = [r for r in ROWS if (port >> 8) & (r ^ 0xFF) == 0]
+                if len(rows) < 8:
+                    keys += [k for r in rows for k in ROWS[r] if k not in keys]
+            elif port & 0xFF == 0x1F and 'kempston' not in dev:
+                dev.append('kempston')
+            elif port & 0xFF == 0x7F and 'fuller' not in dev:
+                dev.append('fuller')
+        if keys:
+            dev.insert(0, 'keyboard')
+        return keys + (list(KEMPSTON) if 'kempston' in dev else []), dev
+
+    def wait_for_input(self, limit=600):
+        """Idle (recorded) until the game reads a control: a start that is still fading in or counting down reads none,
+        and holding keys there shows nothing. -> the inputs its code reads, kept in self.code_keys and reported as
+        `inputs_read`. Nothing read within `limit` frames: the state is put back, [] returned."""
+        try:
+            g, n0, waited = self.m.save(), len(self.first), 0
+            keys, dev = self.polled()
+            while not keys and waited < limit:
+                self.play([(frozenset(), 25)])
+                waited += 25
+                keys, dev = self.polled()
+            if not keys:
+                self.m.load(g)
+                del self.first[n0:]
+        except AttributeError:                   # a machine without the port hook: nothing learned, nothing changed
+            return []
+        keys = [k for k in keys if not (self.inputs == 'keyboard' and k in KEMPSTON) and not (self.inputs == 'kempston' and k in KEYPOS)]
+        self.code_keys = keys
+        self.report['inputs_read'] = ('%s: %s%s' % (' + '.join(dev), ' '.join(keys), ' (after %d idle frames)' % waited if waited else '')
+                                      if keys else 'none in %d frames%s' % (limit, ' (%s)' % ', '.join(dev) if dev else ''))
+        return keys
+
+    def probe_inputs(self, order, hinted=()):
+        """The screen's hinted keys first, then the keys the code reads, then the rest (the first of equal effects is kept)."""
+        code = set(self.code_keys)
+        return super().probe_inputs(sorted(order, key=lambda k: 0 if k in hinted else 1 if k in code else 2), hinted)
+
+    def choose_inputs(self, keys=None):
+        self.wait_for_input()
+        super().choose_inputs(keys)
+        if not keys and not self.atoms and self.code_keys:   # no effect seen in the short test: explore with what the code reads
+            self.atoms = list(self.code_keys)[:20]
+            self.report['inputs'] = ' '.join(self.atoms) + ' (read by the code; no effect seen yet)'
 
     def auto_start(self, rounds=3):
         """PromptRecorder.auto_start, then what the screen still asks (a redefine-keys screen, a menu, a prompt in the

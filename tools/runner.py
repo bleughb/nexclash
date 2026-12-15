@@ -806,7 +806,7 @@ def controls_question(report, keys):
         return None
     return ('the machine started the game but no control key it tried did anything (discover/machine.stuck.png shows where it stopped). '
             'Ask the user: "Which keys or joystick does the game use (left, right, up, down, fire)?" Then '
-            '`python tools/runner.py check --keys "Q A O P SPACE"` (Kempston joystick: `--keys kempston`; they do not know: `--keys unknown`). '
+            '`python tools/runner.py check --keys "Q A O P SPACE"` (Kempston joystick: `--keys kempston`; they do not know: look the instructions up with their yes, else `--keys unknown`). '
             'A recording of their own play does as well: `check --rzx FILE`')
 
 
