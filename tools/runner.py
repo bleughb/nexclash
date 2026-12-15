@@ -561,7 +561,12 @@ def _a0_verdict(ctx):
     notes = _notes(ctx) or ''
     decision = _note_line(notes, 'Decision')
     if decision.lower().startswith('not suitable'):
-        raise Need('Decision: not suitable. Stop here and tell the user: %s. Hand back the notes with `contribute <slug> --knowledge-only`' % decision)
+        extra = ''
+        if (js.get('clash') or {}).get('word') == 'NONE':
+            extra = (' No clash measured is not a reason by itself: first show the user what else the conversion could add (%s) '
+                     'and write their answer in the notes' % '; '.join('%s, %s' % (e[0], e[1]) for e in EXTRAS))
+        raise Need('Decision: not suitable. Stop here and tell the user: %s. Hand back the notes with `contribute <slug> --knowledge-only`.%s'
+                   % (decision, extra))
     if decision.lower().startswith('needs a recording'):
         raise Need('the notes say the game needs a recording: ask the user for it (docs/RECORDING_CHECKLIST.md), then run the survey again')
     # GATE not OK is REPORTED, never a stop: the open calls go to <FOLDER>/survey/open_calls.json and into the notes; B1 decides
@@ -1013,6 +1018,147 @@ def hand_in_lines(ctx):
             'Show the user the file list and the upload line printed above, and ask them to send the zips.']
 
 
+# --- what the user is told along the way: where we are, what it may cost, what else the conversion can add, what was seen ---
+STAGE_WHAT = {'A0': 'survey and suitability', 'A1': 'the design', 'B1': 'hooks and a booting build', 'B2': 'the full verifier',
+              'B3': 'prove and hand in'}
+USER_PART = {'A0': 'nothing unless the check asks (the controls, or a recording of their play)',
+             'A1': 'their answer to the one design question, in their own words', 'B1': 'nothing',
+             'B2': 'a look at the before / after pictures, in their own words',
+             'B3': 'nothing until the hand-in; then they send the zips themselves'}
+NEXT_BY = {'NEXT': ('do the steps below, then `check --timeout 540`', None),
+           'PASS': ('a fresh session runs `next`', None),
+           'FAIL': ('fix the failing line above, then `check` again', None),
+           'NEEDS HUMAN': ('ask the user the question above, then `check` again', 'the answer to the question above'),
+           'RUNNING': ('`check --timeout 540` again (one long wait)', 'nothing; `watch` shows them the progress free'),
+           'KILLED': ('`check --timeout 540` again', 'nothing'),
+           'PARKED': ('stop and ask the user', 'their own words: unpark (and what will change), or stop')}
+
+
+def where_line(run, result):
+    """ONE line at every stage for the user: where we are, what is next, what is needed from them."""
+    st = run.get('stage')
+    if st == 'DONE':
+        return 'WHERE: every stage has passed. NEXT: nothing in the runner. FROM THE USER: %s.' % (
+            'they send the zips themselves (nothing was sent)' if run.get('path') == 'contributor' else 'nothing')
+    if run.get('parked'):
+        result = 'PARKED'
+    order = list(STAGE_WHAT)
+    nxt, user = NEXT_BY.get(result, NEXT_BY['NEXT'])
+    if user is None:
+        user = 'nothing' if (st == 'B3' and run.get('path') == 'maintainer') else USER_PART.get(st, 'nothing')
+    return 'WHERE: stage %s (%s, %s of %d). NEXT: %s. FROM THE USER: %s.' % (
+        st, STAGE_WHAT.get(st, '?'), order.index(st) + 1 if st in order else '?', len(order), nxt, user)
+
+
+COST_MIN_GAMES = 5                       # fewer recorded games than this: "not enough data", never a number
+
+
+def cost_lines(rows=None):
+    """After A0: a rough estimate of the assistant's work from the recorded runs (docs/kb/cost, written at stage close),
+    with its caveats; 'not enough data' when too few games have figures. Time and tool calls, never a price."""
+    if rows is None:
+        try:
+            import knowledge
+            rows = knowledge.cost_rows()
+        except Exception:                # noqa: BLE001 - an estimate is information, not a test
+            rows = []
+    games = {}
+    for x in rows:
+        if x.get('hours'):
+            g = games.setdefault(x['game'], [0.0, 0])
+            g[0] += x['hours']
+            g[1] += x.get('calls') or 0
+    if len(games) < COST_MIN_GAMES:
+        return ['COST ESTIMATE: not enough data (%d recorded conversion(s) with hours; at least %d needed).' % (len(games), COST_MIN_GAMES)]
+
+    def mid(xs):
+        xs = sorted(xs)
+        q = lambda f: xs[int(round(f * (len(xs) - 1)))]
+        return q(.5), q(.25), q(.75), xs[-1]
+    h, c = mid(v[0] for v in games.values()), [v[1] for v in games.values() if v[1]]
+    out = 'COST ESTIMATE from %d recorded conversions: about %.0f hours of assistant work in the middle case (middle half %.0f to %.0f; ' \
+          'most %.0f)' % ((len(games),) + h)
+    if len(c) >= COST_MIN_GAMES:
+        out += ', about %d tool calls (middle half %d to %d)' % mid(c)[:3]
+    return [out + '.',
+            '  Caveats: the assistants wrote these figures at stage close (the runner did not measure them); most come from an older '
+            'process and experienced hands; stages with no figure are left out, so totals read low; no token or money figures were '
+            'recorded, so this is time, not a price; the game itself decides most of it. A guide, not a quote.']
+
+
+EXTRAS = (('SD card saving', 'docs/SDSAVE.md', 'a game that saves or loads to tape does it on the SD card; '
+           '`python -m nexclash.sdsave scan <SNAPSHOT>` says what saves'),
+          ('the G+H pause menu', 'docs/PAUSE-MENU.md', 'an in-game menu: pause, options, live settings, resume'),
+          ('tape and loader patches (.nxc)', 'docs/NXC_PATCHES.md', 'options the player picks on the loader menu, '
+           'a loading screen, a skipped manual check'),
+          ('colours', 'docs/COLOURS.md', 'colour sheets the user paints: more colours per figure, the Next palette'),
+          ('DMA / DDMA', 'docs/DDMA.md', 'faster screen copies, only where a measurement shows a gain'))
+
+
+def extras_lines(clash=None):
+    """After A0: what this conversion could add beyond removing colour clash, so `no clash measured` never ends it alone."""
+    out = ['BEYOND COLOUR CLASH (tell the user; ask which they want; none is promised before a later stage measures it):']
+    out += ['  - %s (%s): %s' % e for e in EXTRAS]
+    if clash == 'NONE':
+        out.append('  The survey measured NO clash. That alone never ends a conversion: tell the user and ask whether any item '
+                   'above is worth it before anyone writes `Decision: not suitable`.')
+    return out
+
+
+def _clash_word(ctx):
+    try:
+        return (json.load(open(os.path.join(_survey_dir(ctx), 'survey.json'), encoding='utf-8')).get('clash') or {}).get('word')
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def coverage_lines(ctx):
+    """The hand-in's coverage, stated honestly: who played, frames and rooms seen, and what was never seen running."""
+    run, notes = ctx['run'], _notes(ctx) or ''
+    try:
+        frames = json.load(open(os.path.join(_survey_dir(ctx), 'survey.json'), encoding='utf-8')).get('frames')
+    except (OSError, ValueError, AttributeError):
+        frames = None
+    rooms = 'not counted (the survey counts no rooms in a person\'s recording)'
+    if run.get('rzx'):
+        who = 'a person (the recording given to the runner)'
+    else:
+        who = 'the machine only (no recording: played_by machine; a title screen counts as well)'
+        try:
+            r = json.load(open(os.path.splitext(_machine_rzx(ctx))[0] + '.discover.json', encoding='utf-8')).get('rooms_seen')
+            rooms = '%s (the machine player\'s count)' % r if r is not None else 'not counted'
+        except (OSError, ValueError, AttributeError):
+            rooms = 'unknown (no machine report)'
+    if any(v.get('reached') for v in _discovery(ctx).get('targets', {}).values()):
+        who += '; plus the machine\'s aimed search (aim.rzx)'
+    named = open_call_notes(notes)
+    unseen = [s for s in _open_list(ctx) if s['level'] != 'machine-played']
+    gp = _note_line(notes, 'Gameplay reached')
+    out = ['COVERAGE (what the checks saw; nothing outside it is proven):',
+           '  played by: %s' % who,
+           '  frames surveyed: %s; rooms seen: %s; gameplay reached (notes): %s' % (
+               frames if frames is not None else 'unknown (no survey.json)', rooms, gp or 'not stated in the notes')]
+    if unseen:
+        out.append('  never seen running: %d screen-writer CALL site(s): %s' % (len(unseen), ', '.join(
+            '0x%04X -> 0x%04X (%s)' % (s['site'], s['target'], (named.get(s['site']) or (None, None))[1] or 'no disposition')
+            for s in unseen[:12]) + (', ...' if len(unseen) > 12 else '')))
+    else:
+        out.append('  never seen running: no screen-writer CALL site the survey found')
+    out.append('  never seen at all: whatever the recording did not reach (later levels, endings, menus); it is not listed')
+    return out
+
+
+def _coverage(ctx):
+    """B3: the coverage goes into the run journal (packed in the hand-in by `contribute --journal`) once per change."""
+    if ctx.get('preview'):
+        return None
+    lines = coverage_lines(ctx)
+    if ctx['run'].get('coverage') != lines:
+        ctx['run']['coverage'] = lines
+        journal(ctx['rundir'], ctx['run'], 'coverage', 0, tail=lines, result='COVERAGE')
+    return None
+
+
 def _nxc_report(ctx):
     """Where `patch` writes the report of the contributor's build (named after the snapshot)."""
     stem = ctx['run'].get('name') or os.path.splitext(os.path.basename(ctx['run'].get('snapshot') or 'GAME.z80'))[0]
@@ -1170,11 +1316,15 @@ def _b2_look(ctx, make=None):
                '(%s) in one and compare it with the before PNG. %s %s' % (why or 'no emulator', out, nexes[0] if nexes else 'FOLDER/out/*.nex', ask, note))
 
 
+COVERAGE_STEP = 'the hand-in states its coverage (who played, frames and rooms seen, what was never seen) in the run journal'
+
+
 def b3(ctx):
     s = ctx['slug']
     if ctx['run']['path'] == 'maintainer':
         _need_reference(ctx)
         return [Step('the open calls keep their B1 dispositions in the notes (the hand-in shows what was never seen running)', fn=_open_disposed),
+                Step(COVERAGE_STEP, fn=_coverage),
                 Step('%s selftest.py --game <slug> --verify --stamp   (prints `stamped: <slug> (verified)` and SELFTEST PASSED)' % PY,
                      argv=['selftest.py', '--game', s, '--verify', '--stamp'],
                      need=['stamped: %s (verified)' % s, 'SELFTEST PASSED'])]
@@ -1194,6 +1344,7 @@ def b3(ctx):
                  argv=['nexclash.py', 'patch', build_snapshot(ctx), '--rzx', ctx['run'].get('rzx') or 'R.rzx',
                        '-o', os.path.join(ctx['rundir'], 'nxc')]),
             Step('the report names a .nxc that exists (else a C compiler or zx0 is missing)', fn=_nxc_made),
+            Step(COVERAGE_STEP, fn=_coverage),
             Step('%s nexclash.py contribute <slug> --report <FOLDER>/nxc/<snapshot>_report.txt --reference --journal <FOLDER>/journal.jsonl -o <FOLDER>/nexclash_contribution_<slug>.zip' % PY,
                  argv=['nexclash.py', 'contribute', s, '--report', _nxc_report(ctx), '--reference', '--journal',
                        os.path.join(ctx['rundir'], 'journal.jsonl'), '-o', _zip_path(ctx)], echo=40, env=_ref_env(ctx)),
@@ -1271,27 +1422,42 @@ def _start(argv, log, env=None):
 
 
 PROCS = {}                                      # log -> the run_logged process this invocation started
+PROGRESS_EVERY = 50                             # seconds: a waiting check prints a progress line at least this often
 
 
-def _wait(log, timeout):
+def _wait(log, timeout, say=None, every=None):
     """-> the command's exit status, or 124 while it still runs. A process this invocation started is waited on directly
     (polling its status file while it writes it can make the writer's rename fail on Windows); a run started by an
-    earlier invocation is waited on through run_logged."""
+    earlier invocation is waited on through run_logged. While it waits, `say(progress)` is called every `every` seconds,
+    so an assistant's tool that waits on the output (on screen or in a file) sees the check alive."""
     import run_logged
-    proc = PROCS.get(log)
-    if proc is not None:
-        try:
-            proc.wait(timeout)
-        except subprocess.TimeoutExpired:
+    proc, every = PROCS.get(log), every or PROGRESS_EVERY
+    end = time.time() + timeout
+    while True:
+        chunk = max(0.05, min(end - time.time(), every))
+        if proc is not None:
+            try:
+                proc.wait(chunk)
+                break
+            except subprocess.TimeoutExpired:
+                pass
+        else:
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = run_logged.wait(Path(os.path.abspath(log)), chunk, poll=0.2)
+            if code != 124:
+                return code
+        if time.time() >= end - 0.01:
             return 124
+        if say:
+            say(_progress(log))
+    if proc is not None:
         try:
             with open(log + '.status.json', encoding='utf-8') as f:
                 info = json.load(f)
         except (OSError, ValueError):
             return 127
         return info.get('exit_code', 127) if info.get('state') == 'completed' else 127
-    with contextlib.redirect_stdout(io.StringIO()):
-        return run_logged.wait(Path(os.path.abspath(log)), timeout, poll=0.2)
+    return 127
 
 
 def _log_lines(log):
@@ -1410,7 +1576,8 @@ def run_step(step, ctx, log, run, idx, timeout):
         if (info is None or info.get('state') != 'completed') and pend.get('pid') and not _alive(pend['pid']):
             run['pending'] = None                # the step died with the earlier check (no status will ever come)
             return 'killed', 'the step died without finishing (its process is gone)', _log_lines(log)
-    code = _wait(log, timeout)
+    code = _wait(log, timeout, say=lambda p: print('[%s] %s step %d still running: %s' % (
+        time.strftime('%H:%M:%S'), ctx['stage'], idx + 1, p[:200]), flush=True))
     if code == 124:
         return 'running', None, []
     run['pending'] = None
@@ -1607,6 +1774,7 @@ def cmd_next(a, stages):
         if ho and ho.get('stage') == st.name:
             print('Hand-over: an earlier session stopped early here (%s). The notes in RESUME.md (its hand-over section and anything '
                   'before it) are LEADS to check against the code and a run, not facts: confirm each before you build on it.' % ho['time'])
+        print(where_line(run, 'NEXT'))
         print('Runner folder: %s   (RESUME.md lives there, never in the checkout; no commit holds it)\n' % os.path.abspath(a.dir))
         print(page_text(st, run, run['path']).rstrip())
         if st.name in ('A1', 'B1', 'B2'):
@@ -1667,7 +1835,7 @@ def cmd_check(a, stages):
     report = []                                  # lines an exit test reports without stopping (A0: the open calls)
 
     def done(code, text, line=None, tail=None, result=None):
-        print('\n'.join([text] + report))
+        print('\n'.join([text] + report + [where_line(run, result)]))
         journal(a.dir, run, 'check', code, line=line, tail=tail, t0=t0, stage=stage, attempt=0 if stage == 'DONE' else attempt, result=result)
         return code
     if run['parked']:
@@ -1740,6 +1908,10 @@ def cmd_check(a, stages):
         if step.echo:
             shown = _log_lines(os.path.join(a.dir, 'logs', '%s-a%d-s%d.log' % (stage, attempt, i)))
             out += '\n' + '\n'.join(l for l in shown[-step.echo:] if not l.startswith('Exit: '))
+    if stage == 'A0':                                                # (a) what it may cost, (b) what else it could add
+        out += '\n' + '\n'.join(cost_lines() + extras_lines(_clash_word(ctx)))
+    if stage == 'B3':
+        out += '\n' + '\n'.join(coverage_lines(ctx))
     if nxt == 'DONE' and run['path'] == 'contributor' and stage == 'B3':
         out += '\n' + '\n'.join(hand_in_lines(ctx))
     if tier_advice(stage, nxt):
@@ -1959,7 +2131,8 @@ def selfcheck():
         code, text = go('next')
         want(code == 0 and 'Fake page for zed' in text and 'EXIT test' in text, 'next output: ' + text[:80])
         code, text = go('check', '--timeout', '30')
-        want((code, text) == (0, 'PASS F1 -> next F2'), 'pass did not advance: %s %s' % (code, text))
+        want((code, text.splitlines()[0]) == (0, 'PASS F1 -> next F2') and text.splitlines()[-1].startswith('WHERE: stage F2 ')
+             and 'NEXT: a fresh session' in text, 'pass did not advance: %s %s' % (code, text))
         setctl('boom one')                                  # F2: first fail
         code, text = go('check', '--timeout', '30')
         want(code == 1 and text.startswith('FAIL F2: boom one'), 'first fail: %s %s' % (code, text))
@@ -1993,7 +2166,7 @@ def selfcheck():
         go('unpark', '--reason', 'probe is fixed now', '--user-words', 'ok, run it once more')
         setctl('pass')
         code, text = go('check', '--timeout', '30')
-        want((code, text) == (0, 'PASS F2 -> next DONE'), 'second stage: %s %s' % (code, text))
+        want((code, text.splitlines()[0]) == (0, 'PASS F2 -> next DONE') and text.splitlines()[-1].startswith('WHERE: every stage has passed'), 'second stage: %s %s' % (code, text))
         code, text = go('check')
         want(code == 0 and text.startswith('DONE') and load(tmp)['stage'] == 'DONE', 'DONE re-entered a stage: ' + text)
         want(len(load(tmp)['passed']) == 2 and 'F1' in load(tmp)['passed'], 'passed stages lost')
@@ -2079,7 +2252,107 @@ def selfcheck():
     for t in (tmp, tmp2):
         shutil.rmtree(t, ignore_errors=True)
     bad += selfcheck_path()
+    bad += selfcheck_user()
     return [b for b in bad if b]
+
+
+def selfcheck_user():
+    """What the user is told: the where line, the cost estimate, what else a conversion adds, the progress line while a
+    check waits, the hand-in's coverage. Planted inputs, no game data. -> failures."""
+    import shutil
+    import tempfile
+    bad = []
+
+    def want(cond, what):
+        if not cond:
+            bad.append(what)
+    # (c) one line at every stage: where we are, what is next, what is needed from the user
+    for st in STAGE_WHAT:
+        for res in list(NEXT_BY) + ['DONE?']:
+            w = where_line({'stage': st, 'path': 'contributor', 'parked': None}, res)
+            want(w.startswith('WHERE: stage %s (' % st) and 'NEXT: ' in w and 'FROM THE USER: ' in w and '\n' not in w, 'where line: ' + w)
+    want('the answer to the question above' in where_line({'stage': 'A1'}, 'NEEDS HUMAN'), 'where line: a question without the user part')
+    want('design question' in where_line({'stage': 'A1'}, 'FAIL') and 'NEXT: stop' in where_line({'stage': 'B1', 'parked': 'x'}, 'FAIL'),
+         'where line: stage need or park')
+    want('zips' in where_line({'stage': 'DONE', 'path': 'contributor'}, 'DONE') and where_line(
+        {'stage': 'DONE', 'path': 'maintainer'}, 'DONE').endswith('FROM THE USER: nothing.'), 'where line at DONE')
+    # (a) the cost estimate: a number only from enough recorded games, always with caveats; the real data does not crash it
+    rows = [{'game': 'g%d' % i, 'hours': h, 'calls': c} for i, (h, c) in enumerate(((1, 10), (2, 20), (3, 30), (4, 40), (10, 100)))]
+    want(cost_lines(rows[:4])[0].startswith('COST ESTIMATE: not enough data (4 '), 'cost lines with 4 games: %s' % cost_lines(rows[:4]))
+    cl = cost_lines(rows + [{'game': 'g0', 'hours': None, 'calls': 5}])
+    want(len(cl) == 2 and 'from 5 recorded' in cl[0] and 'about 3 hours' in cl[0] and '2 to 4' in cl[0] and 'most 10' in cl[0]
+         and 'about 30 tool calls' in cl[0] and 'not a price' in cl[1], 'cost lines: %s' % cl)
+    want(cost_lines()[0].startswith('COST ESTIMATE'), 'cost lines on the recorded data')
+    # (b) beyond clash: every document exists; no clash measured never ends a conversion by itself
+    want(all(os.path.isfile(os.path.join(ROOT, e[1])) for e in EXTRAS), 'an EXTRAS document is missing')
+    want('never ends' in extras_lines('NONE')[-1] and 'never ends' not in ' '.join(extras_lines('CLEAR')), 'extras lines and clash')
+    saved_notes = globals()['_notes']
+    tmp = tempfile.mkdtemp(prefix='runner_selfcheck_')
+    try:
+        os.makedirs(os.path.join(tmp, 'survey'))
+        open(os.path.join(tmp, 'survey', 'survey.md'), 'w').write('- GATE: OK\n')
+        for word, has in (('NONE', True), ('CLEAR', False)):
+            json.dump({'mode': 'full', 'clash': {'word': word}}, open(os.path.join(tmp, 'survey', 'survey.json'), 'w'))
+            globals()['_notes'] = lambda ctx: '- Decision: not suitable: no clash\n'
+            try:
+                _a0_verdict({'slug': 'zed', 'rundir': tmp, 'run': {'rzx': 'x'}})
+                why = ''
+            except Need as e:
+                why = str(e)
+            want(why.startswith('Decision: not suitable') and ('not a reason by itself' in why) == has, 'A0 not suitable, clash %s: %s' % (word, why))
+        # (e) the hand-in's coverage: who played, frames, rooms, what was never seen; journaled once per change
+        json.dump({'frames': 1234, 'clash': {'word': 'NONE'}}, open(os.path.join(tmp, 'survey', 'survey.json'), 'w'))
+        json.dump({'sites': [{'site': 0xA08C, 'target': 0xAB3B, 'level': 'none'}, {'site': 0xA100, 'target': 0xAB3B, 'level': 'machine-played'}]},
+                  open(os.path.join(tmp, 'survey', OPEN_FILE), 'w'))
+        os.makedirs(os.path.join(tmp, 'discover'))
+        json.dump({'rooms_seen': 3}, open(os.path.join(tmp, 'discover', 'machine.discover.json'), 'w'))
+        globals()['_notes'] = lambda ctx: ('- Gameplay reached: yes, the first room\n- Open call 0xA08C -> 0xAB3B: none. Text. '
+                                           'Disposition: fallback: the original look is drawn there\n')
+        cx = {'slug': 'zed', 'rundir': tmp, 'run': {'game': 'zed', 'stage': 'B3', 'attempts': {}}, 'stage': 'B3'}
+        cv = '\n'.join(coverage_lines(cx))
+        want('machine only' in cv and 'frames surveyed: 1234' in cv and 'rooms seen: 3 ' in cv and 'yes, the first room' in cv
+             and '0xA08C -> 0xAB3B (fallback)' in cv and '0xA100' not in cv and 'never seen at all' in cv, 'coverage, machine: ' + cv)
+        cv = '\n'.join(coverage_lines(dict(cx, run=dict(cx['run'], rzx='r.rzx'))))
+        want('a person' in cv and 'rooms seen: not counted' in cv, 'coverage, person: ' + cv)
+        want(_coverage(dict(cx, preview=True)) is None and not os.path.exists(os.path.join(tmp, 'journal.jsonl')), 'coverage journaled on a preview')
+        _coverage(cx)
+        _coverage(cx)
+        js_ = [json.loads(l) for l in open(os.path.join(tmp, 'journal.jsonl'), encoding='utf-8')]
+        want(len(js_) == 1 and js_[0]['command'] == 'coverage' and any('frames surveyed' in l for l in js_[0]['tail']), 'coverage journal: %s' % js_)
+        want(any(s_.fn is _coverage for s_ in b3(dict(cx, preview=True, run=dict(cx['run'], path='maintainer'))))
+             and any(s_.show == COVERAGE_STEP for s_ in b3_show(cx)), 'B3 has no coverage step')
+        # (d) a waiting check prints a progress line at least every PROGRESS_EVERY seconds, flushed, also into a file
+        saved_every = globals()['PROGRESS_EVERY']
+        globals()['PROGRESS_EVERY'] = 0.5
+        try:
+            log = os.path.join(tmp, 'logs', 'F1-a1-s0.log')
+            out_file = os.path.join(tmp, 'out.txt')
+            st_ = Step('sleep', argv=['-c', 'import time; print("frame 1 of 1000", flush=True); time.sleep(2.5)'])
+            rn = {'stage': 'F1'}
+            with open(out_file, 'w') as fo, contextlib.redirect_stdout(fo):
+                save(tmp, rn)
+                r1 = run_step(st_, {'stage': 'F1', 'rundir': tmp}, log, rn, 0, 1.6)
+                seen = open(out_file).read()
+                r2 = run_step(st_, {'stage': 'F1', 'rundir': tmp}, log, rn, 0, 30)
+            want(r1[0] == 'running' and r2[0] == 'ok', 'progress: step results %s %s' % (r1[0], r2[0]))
+            want(seen.count('F1 step 1 still running: elapsed') >= 2, 'progress lines not in the output file while waiting: %r' % seen)
+        finally:
+            globals()['PROGRESS_EVERY'] = saved_every
+    except Exception as e:
+        bad.append('user lines selfcheck crashed: %r' % e)
+    finally:
+        globals()['_notes'] = saved_notes
+        shutil.rmtree(tmp, ignore_errors=True)
+    return bad
+
+
+def b3_show(ctx):
+    """The contributor B3 steps as `next` lists them (selfcheck; the inputs are planted)."""
+    run = dict(ctx['run'], path='contributor', snapshot='g.z80', rzx='g.rzx')
+    try:
+        return b3(dict(ctx, preview=True, run=run))
+    except Need:
+        return []
 
 
 def selfcheck_path():
