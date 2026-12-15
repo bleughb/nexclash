@@ -1,12 +1,17 @@
 {
  "id": "lesson.identical-picture-does-not-prove-speed",
- "kind": "open",
- "claim": "The differential check proves the converted game draws the same picture, not that it runs at the same pace. Count the game's screen passes over a fixed number of frames in an emulator, original against converted, same keys.",
- "limit": "No stage check does this yet. One game measured, on an emulator, one scene; a real board may differ. The stage counters give T states per call, which predicts the slowdown but does not measure it.",
+ "kind": "method",
+ "claim": "The differential check proves the same picture, not the same pace. Count the game's passes over a fixed number of frames, original against converted, same keys: the B2 pace report does this.",
+ "limit": "A report, not a fail. One game: the ratio matched an emulator's to 0.01, the counts were 13 % lower (compare ratios). Not modelled: contention, 28 MHz wait states, DMA time, 128K.",
  "evidence": [
   {
    "game": "notes",
    "text": "Trial 2026-12-15: a build that passed every stage check made 184 screen passes in 1,500 frames where the original made 229 (0.80), and 177 against 214 with keys held (0.83). A logging watch on one screen byte counted the passes. Shown on an emulator.",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "notes",
+   "text": "T5 2026-12-16, the same trial build in the toolkit's simulator, 1,500 frames: original 199 passes, converted 160 (0.80; emulator 229 and 184). Keys held: W+D 0.79, A 0.84 (emulator 0.83, keys unknown). The screen copy hook took most of the extra time, at 28 MHz.",
    "shown_on": "unknown"
   }
  ],
@@ -19,9 +24,12 @@
   "frame rate",
   "copier",
   "28 MHz",
-  "emulator"
+  "emulator",
+  "pace report"
  ],
- "enforced_by": [],
+ "enforced_by": [
+  "nexclash.pacerun.report"
+ ],
  "review": "extracted",
  "as_of": "1.0.11",
  "stage": [

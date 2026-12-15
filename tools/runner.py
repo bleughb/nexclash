@@ -1281,8 +1281,60 @@ def b2(ctx):
         Step('%s selftest.py --game <slug> --verify --quick %s   (ends SELFTEST PASSED; your own reference folder: NEXCLASH_REFERENCE)' % (PY, q),
              argv=['selftest.py', '--game', s, '--verify', '--quick', q], need=['SELFTEST PASSED'], refuse=['no verify recipe'],
              env=_ref_env(ctx)) for q in ('2000', '20000')] + [
+        Step('pace report (a report, never a fail): passes in the same frames, original against converted, CPU speed switches counted; '
+             'with a deficit a correction plan (FOLDER/pace/PACE.txt)', fn=_b2_pace),
         Step('the user has looked at the before / after pictures (FOLDER/look) and answered `Look: YYYY-MM-DD, <their words>` in the notes (exit 2 until then)',
              fn=_b2_look)]
+
+
+def _discover(ctx):
+    """The machine player's findings (FOLDER/discover/*.discover.json): its start keys and the inputs the game read."""
+    for p in sorted(glob.glob(os.path.join(ctx['rundir'], 'discover', '*.discover.json'))):
+        try:
+            return json.load(open(p, encoding='utf-8'))
+        except (OSError, ValueError):
+            pass
+    return {}
+
+
+def _b2_pace(ctx, report=None):
+    """The pace report (nexclash/pacerun.py): the original and the build run the same frames with the same keys in the toolkit's
+    simulator, NR 7 speed switches counted. Never a fail: printed, and kept in FOLDER/pace/PACE.txt until the build changes.
+    Notes lines it reads: `Pace start: SPACE then ENTER` (keys that start a game; default: the machine player's), `Pace keys: W,D`
+    (held in the second run; default: the first two inputs the machine player found), `Pace pass: 0xADDR` (default: a hooked site)."""
+    if ctx.get('preview'):
+        return None
+    out = os.path.join(ctx['rundir'], 'pace', 'PACE.txt')
+    nexes = sorted(glob.glob(os.path.join(ctx['rundir'], 'out', '*_sprites.nex'))) + sorted(glob.glob(os.path.join(ctx['rundir'], 'out', '*.nex')))
+    if not nexes:
+        print('Pace: not measured: no build in %s' % os.path.join(ctx['rundir'], 'out'))
+        return None
+    text, found = _notes(ctx) or '', _discover(ctx)
+    start = _note_line(text, 'Pace start') or found.get('start', '')
+    keys = _note_line(text, 'Pace keys') or ','.join(str(found.get('inputs', '')).split()[:2]) or None
+    at = _note_line(text, 'Pace pass')
+    head = '# pace inputs: build %s; start %s; keys %s; pass %s' % (os.path.basename(nexes[0]), start or '-', keys or '-', at or '-')
+    if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(nexes[0]):
+        kept = open(out, encoding='utf-8').read().rstrip().split('\n')
+        if kept[0] == head:
+            print('\n'.join(kept[1:]))
+            return None
+    try:
+        from nexclash import pacerun
+        report = report or pacerun.report
+        lines, _, _ = report(build_snapshot(ctx), nexes[0], os.path.join(ROOT, 'docs', 'sites', '%s.json' % ctx['slug']),
+                             int(at, 0) if at else None, pacerun.FRAMES, keys,
+                             os.path.join(ROOT, 'docs', 'profiles', '%s.json' % ctx['slug']), start)
+    except Exception as e:      # noqa: BLE001 - a report, never a stop
+        lines = ['Pace: not measured: %s' % str(e)[:200]]
+    if any(l.startswith('Pace: not measured') for l in lines):
+        lines.append('  If the game waits for a key, write `- Pace start: <keys, e.g. SPACE then ENTER>` in games/%s.md; `- Pace pass: 0xADDR` '
+                     'names the address the game runs once a pass (its screen copy). Then run check again.' % ctx['slug'])
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, 'w', encoding='utf-8') as f:
+        f.write('\n'.join([head] + lines) + '\n')
+    print('\n'.join(lines))
+    return None
 
 
 def _b2_look(ctx, make=None):
@@ -2517,6 +2569,36 @@ def selfcheck_path():
         for ans, ok in (('- Look: YYYY-MM-DD, <their words>', False), ('- Look: looks fine', False), ('- Look: 2026-12-16, same scenery, fighters darker', True)):
             open(notes, 'w').write('# Zed\n' + ans + '\n')
             want((need(lambda c: _b2_look(c, broken), lk) is None) == ok, 'B2 look: %r judged wrong' % ans)
+        # B2 pace: a report, never a fail; the notes' and the machine player's start keys reach it; kept until the build changes
+        pc_calls = []
+
+        def fake_pace(z80, nex, sites, at, frames, keys, profile, start):
+            pc_calls.append((nex, at, keys, start))
+            if start:
+                return ['Pace: DEFICIT 20 % (ratio 0.80). Not a failure: a correction plan follows.', 'Correction plan (run no keys):'], 0.8, {}
+            return ['Pace: not measured: no pass address'], None, {}
+        with contextlib.redirect_stdout(io.StringIO()) as so:
+            want(_b2_pace(lk, fake_pace) is None and not pc_calls and 'no build' in so.getvalue(), 'B2 pace: no build did not say so')
+        os.makedirs(os.path.join(t, 'F', 'out'), exist_ok=True)
+        open(os.path.join(t, 'F', 'out', 'zed.nex'), 'wb').write(b'NEX')
+        open(notes, 'w').write('# Zed\n')
+        with contextlib.redirect_stdout(io.StringIO()) as so:
+            want(_b2_pace(lk, fake_pace) is None and 'Pace start' in so.getvalue(), 'B2 pace: no pass did not say how to give the start keys')
+        os.remove(os.path.join(t, 'F', 'pace', 'PACE.txt'))
+        os.makedirs(os.path.join(t, 'F', 'discover'), exist_ok=True)
+        json.dump({'start': 'SPACE then ENTER', 'inputs': 'W D A'}, open(os.path.join(t, 'F', 'discover', 'machine.discover.json'), 'w'))
+        with contextlib.redirect_stdout(io.StringIO()) as so:
+            want(_b2_pace(lk, fake_pace) is None and 'Correction plan' in so.getvalue(), 'B2 pace: a deficit failed or printed no plan')
+        want(pc_calls[-1][2:] == ('W,D', 'SPACE then ENTER'), 'B2 pace: the machine player\'s keys were not used (%r)' % (pc_calls[-1],))
+        open(notes, 'w').write('# Zed\n- Pace start: ENTER\n- Pace pass: 0x8123\n')
+        with contextlib.redirect_stdout(io.StringIO()) as so:
+            _b2_pace(lk, fake_pace)
+        want(len(pc_calls) == 3 and pc_calls[-1][1] == 0x8123 and pc_calls[-1][3] == 'ENTER' and 'Correction plan' in so.getvalue(),
+             'B2 pace: the notes\' Pace lines were not used (%r)' % (pc_calls[-1],))
+        with contextlib.redirect_stdout(io.StringIO()) as so:
+            _b2_pace(lk, fake_pace)
+        want(len(pc_calls) == 3 and 'Correction plan' in so.getvalue() and '# pace inputs' not in so.getvalue(),
+             'B2 pace: an unchanged build was measured again')
         want('mkrecord' in (need(_need_record, dict(ctx, rundir=ctx['rundir'])) or ''), 'B2: no record did not name mkrecord.py')
         import mkrecord                                     # its example SPEC is complete: record() builds from it, the docstring's fields are in it
         ex = json.loads(mkrecord.example('zed'))
@@ -2748,6 +2830,8 @@ def main(argv=None, stages=None):
         from nexclash import looksbs
         if looksbs.selfcheck():             # the before / after picture and GIF writer (B2 look step)
             r.append('looksbs selfcheck')
+        from nexclash import pacerun
+        r += pacerun.selfcheck()            # the pace simulator and its report (B2 pace step)
         for x in r:
             print('FAIL ' + x)
         print('runner selfcheck: %s' % ('FAIL' if r else 'PASS'))
