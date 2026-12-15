@@ -605,12 +605,66 @@ def cmd_dis(a, stages):
         print('dis: no RUN.json with a snapshot in %s' % a.dir)
         return 2
     simrun, mem = snapshot_view({'run': run})
-    addr = int(a.addr, 0)
-    for _ in range(a.count):
+    try:
+        lo, _, hi = a.addr.partition('-')
+        addr, end = int(lo, 0), int(hi, 0) if hi else None
+    except ValueError:
+        print('dis: ADDR is an address (0x9938 or 39224) or a range LO-HI')
+        return 2
+    lines, left = [], a.count
+    while (addr <= end) if end is not None else left > 0:
         op, n = simrun.disasm(mem, addr)
-        print('0x%04X  %-12s %s' % (addr, ''.join('%02X' % b for b in mem[addr:addr + n]), op))
-        addr = (addr + n) & 0xFFFF
+        lines.append('0x%04X  %-12s %s' % (addr, ''.join('%02X' % b for b in mem[addr:addr + n]), hex_operands(op)))
+        addr, left = addr + n, left - 1
+        if addr > 0xFFFF:
+            break
+    return _emit(a, lines)
+
+
+TOOLS_TEXT = """## Tools you already have (free: they count no attempt). Do not write a disassembler, a snapshot reader or a caller search.
+- `python tools/runner.py -d FOLDER dis ADDR [COUNT]` or `dis LO-HI [--to FILE]`: the snapshot's instructions.
+- `python tools/runner.py -d FOLDER refs ADDR [--to FILE]`: every CALL, JP and 16-bit load of ADDR in the snapshot (its callers).
+- `python nexclash.py scan SNAPSHOT --rzx RECORDING --range 0xLO-0xHI --writers`: which code writes a memory range in the
+  recording (a figure routine that draws to a back buffer is found this way; the survey lists screen writers only).
+- In your own Python: `from nexclash import simrun; from skoolkit.snapshot import Snapshot; mem = simrun.addr_view(Snapshot.get(PATH))`
+  is the 64K memory as a list; `simrun.disasm(mem, addr)` -> (text, length)."""
+REF_OPS = dict([(0xCD, 'CALL'), (0xC3, 'JP')] + [(0xC4 + 8 * i, 'CALL %s,' % c) for i, c in enumerate('NZ Z NC C PO PE P M'.split())]
+               + [(0xC2 + 8 * i, 'JP %s,' % c) for i, c in enumerate('NZ Z NC C PO PE P M'.split())]
+               + [(0x01, 'LD BC,'), (0x11, 'LD DE,'), (0x21, 'LD HL,')])
+
+
+def hex_operands(op):
+    """Numbers of three digits or more as 0xHEX: addresses read the same as in the notes and the survey."""
+    return re.sub(r'(?<![0-9A-Za-z])(\d{3,5})(?![0-9A-Za-z])', lambda m: '0x%04X' % int(m.group(1)) if int(m.group(1)) > 255 else m.group(1), op)
+
+
+def refs(mem, target, lo=0x4000):
+    """[(address, text)] of every byte pattern in RAM that is an instruction naming `target`. A pattern inside data is listed
+    too: check a line with `dis` before relying on it."""
+    tl, th, out = target & 0xFF, target >> 8, []
+    for a in range(lo, 0xFFFE):
+        if mem[a + 1] == tl and mem[a + 2] == th and mem[a] in REF_OPS:
+            out.append((a, '%s 0x%04X' % (REF_OPS[mem[a]], target)))
+    return out
+
+
+def _emit(a, lines):
+    if getattr(a, 'to', None):
+        open(a.to, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+        print('%d lines -> %s' % (len(lines), a.to))
+    else:
+        print('\n'.join(lines))
     return 0
+
+
+def cmd_refs(a, stages):
+    run = load(a.dir)
+    if not run or not run.get('snapshot'):
+        print('refs: no RUN.json with a snapshot in %s' % a.dir)
+        return 2
+    _, mem = snapshot_view({'run': run})
+    got = refs(mem, int(a.addr, 0))
+    return _emit(a, ['0x%04X  %s' % x for x in got] or ['no CALL, JP or 16-bit load of 0x%04X (it may be reached by a table or a computed jump)' % int(a.addr, 0)])
 
 
 def approved_ok(ans):
@@ -1318,6 +1372,8 @@ def cmd_next(a, stages):
             print(tier_line(st.name))
         print('Runner folder: %s   (RESUME.md lives there, never in the checkout; no commit holds it)\n' % os.path.abspath(a.dir))
         print(page_text(st, run, run['path']).rstrip())
+        if st.name in ('A1', 'B1', 'B2'):
+            print('\n' + TOOLS_TEXT)
         print('\n## EXIT test (`python tools/runner.py check` runs it itself; do not paste a log line instead)')
         try:
             steps = st.steps(dict(context(a.dir, run, stages, st.name), preview=True))
@@ -1918,6 +1974,12 @@ def selfcheck_path():
         want(controls_question({'inputs': 'none responded'}, None) and not controls_question({'inputs': 'none responded'}, 'Q A')
              and not controls_question({'inputs': 'Q A O P'}, None) and not controls_question({'inputs': 'none responded'}, 'unknown'),
              'the controls question: asked only when no key responded and the user gave none')
+        m = [0] * 0x10000
+        m[0x8000:0x8003], m[0x8010:0x8013], m[0x8020:0x8023] = [0xCD, 0x38, 0x99], [0xCA, 0x38, 0x99], [0x21, 0x38, 0x99]
+        want([x[1] for x in refs(m, 0x9938)] == ['CALL 0x9938', 'JP Z, 0x9938', 'LD HL, 0x9938'], 'refs: %s' % refs(m, 0x9938))
+        want(hex_operands('LD (24343),A') == 'LD (0x5F17),A' and hex_operands('LD A,255') == 'LD A,255' and hex_operands('JR 39224') == 'JR 0x9938',
+             'dis prints addresses in hex')
+        want('refs ADDR' in TOOLS_TEXT and 'dis LO-HI' in TOOLS_TEXT, 'the tools block names dis and refs')
         want(approved_ok('2026-12-15, defaults') and not approved_ok('not yet (stage 1)') and not approved_ok('<date>, <words>')
              and not approved_ok('2026-12-15'), 'the Approved: line must be a dated answer')
         want('check --timeout 540' in text and ' watch' in text, 'the running line does not say how to wait cheaply: ' + text)
@@ -1964,8 +2026,12 @@ def main(argv=None, stages=None):
     common.add_argument('-d', '--dir', default=None, help='folder of RUN.json and journal.jsonl (default: current folder)')
     sub = ap.add_subparsers(dest='cmd')
     p = sub.add_parser('dis', parents=[common], help='the instructions at an address of the run\'s snapshot (free; no attempt)')
-    p.add_argument('addr')
+    p.add_argument('addr', help='an address, or a range LO-HI')
     p.add_argument('count', nargs='?', type=int, default=24)
+    p.add_argument('--to', help='write the lines to this file')
+    p = sub.add_parser('refs', parents=[common], help='every CALL, JP and 16-bit load of an address in the run\'s snapshot (free)')
+    p.add_argument('addr')
+    p.add_argument('--to', help='write the lines to this file')
     p = sub.add_parser('name', parents=[common])
     p.add_argument('name', help='the name of the files made for the player, such as the title as a games database shows it')
     p = sub.add_parser('init', parents=[common])
@@ -2011,7 +2077,7 @@ def main(argv=None, stages=None):
     if a.cmd == 'ownfiles':
         return cmd_ownfiles(a)
     a.dir = os.path.abspath(a.dir or os.getcwd())
-    return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name, 'dis': cmd_dis}[a.cmd](a, stages)
+    return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name, 'dis': cmd_dis, 'refs': cmd_refs}[a.cmd](a, stages)
 
 
 if __name__ == '__main__':
