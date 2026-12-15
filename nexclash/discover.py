@@ -24,6 +24,7 @@ selfcheck(): a made-up 48K game (search.GAME): a far room's code reached on purp
 reported NOT REACHED with what was tried, the written recording replayed to prove REACHED; a made-up prompt read."""
 import json
 import os
+import re
 import sys
 import time
 import numpy as np
@@ -368,7 +369,19 @@ def reached_in(path, targets):
     return got
 
 
-def record(z80, out_rzx, frames=6000, budget=20000, seed=1, minutes=8.0, inputs='auto', tool=None, log=_say):
+def given_keys(text):
+    """'Q A O P SPACE' / 'q,a,o,p,space' / 'kempston' -> the list of input names; ValueError names an unknown key. None when empty."""
+    if not text or not text.strip():
+        return None
+    if text.strip().lower() in ('kempston', 'joystick'):
+        return list(KEMPSTON)
+    keys = [k for k in re.split(r'[\s,;]+', text.strip().upper()) if k]
+    for k in keys:
+        parse_inputs(k)
+    return keys
+
+
+def record(z80, out_rzx, frames=6000, budget=20000, seed=1, minutes=8.0, inputs='auto', tool=None, log=_say, keys=None):
     """Snapshot only: a machine recording with prompts answered. -> report dict (also OUT.discover.json)."""
     t0 = time.time()
     clear_side_files(out_rzx)
@@ -376,7 +389,7 @@ def record(z80, out_rzx, frames=6000, budget=20000, seed=1, minutes=8.0, inputs=
     log('discover: starting the game (start keys, screen prompts) ...')
     r.start_game(None)
     start_cov = set(r.cov)
-    r.choose_inputs(None)
+    r.choose_inputs(keys)
     r.report_texts()
     log('discover: start %s; inputs %s' % (r.report.get('start'), r.report.get('inputs')))
     best = r.search(budget, frames, start_cov, _progress_fn(t0, ''))
@@ -650,6 +663,8 @@ def main(argv=None):
         p.add_argument('--minutes', type=float, default=8.0, help='wall-time bound (default 8)')
         p.add_argument('--seed', type=int, default=1)
         p.add_argument('--input', default='auto', choices=['auto', 'keyboard', 'kempston'])
+    a1.add_argument('--keys', help='the game\'s controls as the user gave them, e.g. "Q A O P SPACE" or "K:LEFT K:RIGHT K:UP K:DOWN K:FIRE": '
+                    'explored instead of the learned ones')
     a1.add_argument('--frames', type=int, default=6000, help='length of the recording (default 6000)')
     a1.add_argument('--budget', type=int, default=20000, help='frames explored (default 20000)')
     a2.add_argument('--survey', required=True, help='the survey folder (survey.json)')
@@ -662,7 +677,9 @@ def main(argv=None):
     tool = 'python -m nexclash.discover %s %s -o %s' % (a.cmd, os.path.basename(a.z80), os.path.basename(a.output))
     try:
         if a.cmd == 'record':
-            record(a.z80, a.output, a.frames, a.budget, a.seed, a.minutes, a.input, tool)
+            keys = given_keys(a.keys)
+            record(a.z80, a.output, a.frames, a.budget, a.seed, a.minutes, a.input, tool + (' --keys "%s"' % ' '.join(keys) if keys else ''),
+                   keys=keys)
         else:
             aim(a.z80, a.survey, a.output, a.rzx, a.minutes, a.budget, a.seed, a.input, tool, not a.no_resurvey)
     except (ValueError, OSError) as e:
