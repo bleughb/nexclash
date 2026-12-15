@@ -19,7 +19,9 @@
   "verify",
   "differential"
  ],
- "enforced_by": [],
+ "enforced_by": [
+  "tools.trialchecks.negatives_credit"
+ ],
  "review": "extracted",
  "as_of": "1.0.11",
  "stage": [

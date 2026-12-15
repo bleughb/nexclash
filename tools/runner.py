@@ -1356,6 +1356,7 @@ def a1(ctx):
     s = ctx['slug']
     return [Step('Patch plan in games/<slug>.md: `Chosen:` names real cards (or `none` and why), `Blitter evaluation:`, no template text', fn=_a1_plan),
             Step('each routine the design relies on has a `Routine ADDR: role. Evidence: ADDR instruction` line that matches the snapshot', fn=_a1_routines),
+            Step(RECORDING_STEP, fn=_recording),
             Step('the user\'s answer to the ONE design question is in the notes as `Approved:` (exit 2 until it is)', fn=_a1_approved),
             Step('on branch add-<slug> (`git switch -c add-<slug>`); a contributor commits locally and does not push. '
                  'Release zip (no .git folder): nothing to do, the step passes; B3\'s zip is the hand-back', fn=_a1_branch),
@@ -1373,9 +1374,14 @@ def b1(ctx):
                  '`not safe` stops for the user', fn=_open_disposed),
             Step('`python selftest.py --rules` names no line of your own files (hardware addresses come from nexclash/hwaddr.py)', fn=_own_rules),
             Step('your engine accepts the runner\'s snapshot, as `auto` will pick it (a file test: a refusal here counts no attempt)', fn=_b1_accepts),
+            Step(IM2_STEP + ' (the hook source, before the build)', fn=lambda c: _im2_vector(c, reports=False)),
+            Step(RECORDING_STEP, fn=_recording),
             Step('%s nexclash.py auto <SNAPSHOT> --rzx <RECORDING> --quick 2000 --nex -o <SCRATCH>/out' % PY,
                  argv=['nexclash.py', 'auto', ctx['run']['snapshot'], '--rzx', ctx['run']['rzx'], '--quick', '2000', '--nex',
-                       '-o', os.path.join(ctx['rundir'], 'out')], need=['Automap   :'], refuse=['MISMATCH', 'boot simulation error'])]
+                       '-o', os.path.join(ctx['rundir'], 'out')], need=['Automap   :'], refuse=['MISMATCH', 'boot simulation error']),
+            Step(IM2_STEP + ' (the build report\'s ROM path check too)', fn=_im2_vector),
+            Step('negative controls in the build\'s check status: caught, and counted only over a clean unbroken build (a report here)',
+                 fn=_negatives)]
 
 
 def b2(ctx):
@@ -1384,10 +1390,17 @@ def b2(ctx):
     s = ctx['slug']
     return [Step('games/<slug>.md has a `Blitter evaluation:` line with numbers', fn=_b2_notes),
             Step('`python selftest.py --rules` names no line of your own files', fn=_own_rules),
-            Step('docs/records/<slug>.json exists and has a `verify` recipe (a record without one only rebuilds)', fn=_b2_record)] + [
+            Step('docs/records/<slug>.json exists and has a `verify` recipe (a record without one only rebuilds)', fn=_b2_record),
+            Step(RECORDING_STEP, fn=_recording),
+            Step('each approved default (A1 step 3) is met, from evidence, or named `- Default N: not covered: <why>` in the notes',
+                 fn=_b2_defaults),
+            Step(IM2_STEP + ' (the hook source, before the verify runs)', fn=lambda c: _im2_vector(c, reports=False))] + [
         Step('%s selftest.py --game <slug> --verify --quick %s   (ends SELFTEST PASSED; your own reference folder: NEXCLASH_REFERENCE)' % (PY, q),
              argv=['selftest.py', '--game', s, '--verify', '--quick', q], need=['SELFTEST PASSED'], refuse=['no verify recipe'],
              env=_ref_env(ctx)) for q in ('2000', '20000')] + [
+        Step(IM2_STEP + ' (the verify run\'s build report too)', fn=_im2_vector),
+        Step('at least %d negative controls count: caught, with the unbroken build clean over the same frames (the verify run\'s check status)'
+             % NEGATIVES_NEEDED, fn=lambda c: _negatives(c, NEGATIVES_NEEDED)),
         Step('pace report (a report, never a fail): passes in the same frames, original against converted, CPU speed switches counted; '
              'with a deficit a correction plan (FOLDER/pace/PACE.txt)', fn=_b2_pace),
         Step('the user has looked at the before / after pictures (FOLDER/look) and answered `Look: YYYY-MM-DD, <their words>` in the notes (exit 2 until then)',
@@ -1478,6 +1491,223 @@ def _b2_look(ctx, make=None):
                'compare it with that picture: "same scenery, figures and colours? what differs?" %s' % (
                    (glob.glob(os.path.join(out, '*_before.png')) or [out])[0], why or 'no emulator',
                    nexes[0] if nexes else 'FOLDER/out/*.nex', note))
+
+
+# --- checks from real trials (tools/trialchecks.py): the IM 2 vector, the approved defaults, negative controls that count,
+# and what the recording covered. Each is a file or text test: a fail here counts no attempt. ---
+import trialchecks  # noqa: E402
+
+
+def _survey_js(ctx):
+    try:
+        return json.load(open(os.path.join(_survey_dir(ctx), 'survey.json'), encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+
+
+def _snap_states(ctx):
+    """[(label, snapshot)]: the run's snapshot and the snapshots inside its recording (each has .im and .i)."""
+    out = []
+    try:
+        from skoolkit.snapshot import Snapshot
+    except ImportError:
+        return out
+    snap, rzx = ctx['run'].get('snapshot'), ctx['run'].get('rzx')
+    if snap and os.path.isfile(snap):
+        try:
+            out.append(('the snapshot %s' % os.path.basename(snap), Snapshot.get(snap)))
+        except Exception:       # noqa: BLE001 - a snapshot this reader cannot open: the survey's replay still says
+            pass
+    if rzx and os.path.isfile(rzx):
+        try:
+            import skoolkit.rzxplay as rz
+            snaps = [b.obj for b in rz.parse_rzx(rzx) if isinstance(b.obj, Snapshot)]
+            out += [('the recording\'s snapshot %d' % (k + 1), s) for k, s in enumerate(snaps)]
+        except Exception:       # noqa: BLE001
+            pass
+    return out
+
+
+def _hook_blocks(ctx):
+    """[(block, start, bytes)] of the game's hook source (docs/profiles/<slug>.json `hooks`): assembled as
+    tools/asm2profile.py does; without the assembler, the profile's own blocks and symbols."""
+    try:
+        prof = json.load(open(os.path.join(ROOT, 'docs', 'profiles', '%s.json' % ctx['slug']), encoding='utf-8'))
+    except (OSError, ValueError):
+        return []
+    out = []
+    for key, h in prof.items() if isinstance(prof, dict) else ():
+        if not (key == 'hooks' or key.endswith('_hooks')) or not isinstance(h, dict) or not h.get('source'):
+            continue
+        src = os.path.join(ROOT, h['source'])
+        try:
+            text = open(src, encoding='utf-8', errors='replace').read()
+        except OSError:
+            continue
+        blocks = {k: bytes.fromhex(v) for k, v in h.items() if k not in ('source', 'assembled_with', 'sites')
+                  and isinstance(v, str) and re.fullmatch(r'(?:[0-9A-Fa-f]{2})+', v)}
+        syms = {}
+        for k, v in (h.get('syms') or {}).items():
+            try:
+                syms[k] = int(str(v), 16)
+            except ValueError:
+                pass
+        try:
+            import asm2profile
+            defs = list(h.get('defines', ())) + (asm2profile.sitetable.load(h['sites']).defines() if h.get('sites') else [])
+            for d in defs:
+                n, _, v = str(d).partition('=')
+                syms.setdefault(n, trialchecks.evaluate(v or '1', {}))
+            got, full = asm2profile.assemble(src, asm2profile.sjasm.find(), defs)
+            blocks.update(got)
+            syms.update(full)
+        except Exception:       # noqa: BLE001 - no assembler, or the source does not assemble now: the profile's blocks
+            pass
+        out += trialchecks.placed_blocks(text, blocks, {k: v for k, v in syms.items() if v is not None})
+    return out
+
+
+def _original_byte(ctx):
+    """-> f(addr): the byte the game has at addr (the ROM below 0x4000, else the snapshot), None when unknown."""
+    try:
+        sys.path.insert(0, ROOT)
+        from nexclash import simrun
+        from skoolkit import ROM48, ROM128, read_bin_file
+        from skoolkit.snapshot import Snapshot
+        snap = Snapshot.get(ctx['run']['snapshot'])
+        mem = simrun.addr_view(snap)
+        is128 = len(snap.ram(-1)) == 0x20000
+        rom = read_bin_file(ROM128[1] if (getattr(snap, 'out7ffd', 0) or 0) & 0x10 else ROM128[0], 16384) if is128 else read_bin_file(ROM48, 16384)
+    except Exception:           # noqa: BLE001 - unknown bytes: a hook byte there counts as a cover
+        return lambda a: None
+    return lambda a: rom[a] if a < 0x4000 else mem[a]
+
+
+def _verify_folders(ctx):
+    """The run folders of this stage's verify runs, newest first (selftest ends `SELFTEST ... (run folder, reports and logs: DIR)`)."""
+    out = []
+    logs = glob.glob(os.path.join(ctx['rundir'], 'logs', '%s-a*-s*.log' % ctx.get('stage', 'B2')))
+    for p in sorted(logs, key=os.path.getmtime, reverse=True):
+        for line in reversed(_log_lines(p)):
+            m = re.match(r'SELFTEST \w+ \(run folder, reports and logs: (.+)\)\s*$', line.strip())
+            if m:
+                if os.path.isdir(m.group(1)) and m.group(1) not in out:
+                    out.append(m.group(1))
+                break
+    return out
+
+
+def _build_files(ctx, pattern):
+    """B1: the build in FOLDER/out; B2: the newest verify run's `verify` folder (and FOLDER/out when it has none)."""
+    if ctx.get('stage') == 'B2':
+        for d in _verify_folders(ctx)[:1]:
+            got = sorted(glob.glob(os.path.join(d, '**', 'verify', pattern), recursive=True))
+            if got:
+                return got
+    return sorted(glob.glob(os.path.join(ctx['rundir'], 'out', pattern)))
+
+
+def _im2_vector(ctx, reports=True):
+    """B1 / B2: with IM 2 the build's own bytes must not cover the two vector bytes the interrupt reads. reports=False:
+    the hook source only (before a build: an old build's report is not this build's)."""
+    if ctx.get('preview'):
+        return None
+    regs = trialchecks.im2_registers(_survey_js(ctx).get('interrupt_modes'), _snap_states(ctx))
+    if not regs:
+        return None
+    texts = []
+    for p in _build_files(ctx, '*_report.txt') if reports else []:
+        try:
+            texts.append(open(p, encoding='utf-8', errors='replace').read())
+        except OSError:
+            pass
+    return trialchecks.im2_problem(regs, _hook_blocks(ctx), _original_byte(ctx), texts)
+
+
+def _sites_rows(ctx):
+    try:
+        table = json.load(open(os.path.join(ROOT, 'docs', 'sites', '%s.json' % ctx['slug']), encoding='utf-8')).get('sites') or []
+    except (OSError, ValueError, AttributeError):
+        return []
+    out = []
+    for x in table:
+        try:
+            out.append((x.get('name', ''), _addr(str(x['addr'])) if x.get('addr') is not None and x.get('kind', 'code') == 'code' else None))
+        except (ValueError, AttributeError, TypeError):
+            pass
+    return out
+
+
+def _routine_rows(notes):
+    return [(_addr(a), role) for a, role, _, _ in ROUTINE_LINE.findall(notes or '')]
+
+
+def _b2_defaults(ctx):
+    """B2: each default the user approved at A1 is listed as met or not met, from evidence (tools/trialchecks.py); an unmet
+    one is named `- Default N: not covered: why` in the notes, or the stage fails."""
+    if ctx.get('preview'):
+        return None
+    notes = _notes(ctx) or ''
+    named = open_call_notes(notes)
+    opens = [s for s in _open_list(ctx) if s.get('level') in NEED_DISPOSITION]
+    calls = {r['routine']: [c['at'] for c in r.get('call_sites') or []] for r in _survey_js(ctx).get('routines') or []
+             if isinstance(r.get('routine'), int)}
+    rows = _sites_rows(ctx)
+    labels = []
+    try:
+        prof = json.load(open(os.path.join(ROOT, 'docs', 'profiles', '%s.json' % ctx['slug']), encoding='utf-8'))
+        src = (prof.get('hooks') or {}).get('source')
+        labels = re.findall(r'(?m)^([A-Za-z_][\w.]*):?(?=\s)', open(os.path.join(ROOT, src), encoding='utf-8', errors='replace').read()) if src else []
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass
+    ev = {1: trialchecks.default1_evidence(_routine_rows(notes), rows, opens, {s: v[1] for s, v in named.items()}, calls),
+          5: trialchecks.default5_evidence([n for n, _ in rows] + labels)}
+    lines, fail = trialchecks.defaults_check(notes, _note_line(notes, 'Approved'), ev)
+    ctx.setdefault('report', []).extend(lines)
+    return fail.replace('<slug>', ctx['slug']) if fail else None
+
+
+NEGATIVES_NEEDED = 3            # docs/stages/B2.md step 3: at least three detected negative controls
+
+
+def _negatives(ctx, need=0):
+    """B1 (need 0: a report) / B2 (need 3: a test): the negative controls the run's check status counts as caught, and how
+    many of them count: only those whose unbroken build is clean over the same frames (tools/trialchecks.py)."""
+    if ctx.get('preview'):
+        return None
+    files = _build_files(ctx, '*_checks.json')
+    checks = []
+    for p in files:
+        try:
+            checks += json.load(open(p, encoding='utf-8')).get('checks') or []
+        except (OSError, ValueError, AttributeError):
+            pass
+    claimed, counted, why = trialchecks.negatives_credit(checks)
+    ctx.setdefault('report', []).append('NEGATIVE CONTROLS: %d caught, %d counted%s' % (
+        len(claimed), len(counted), (' (%s)' % why) if why else '' if files else ' (no NAME_checks.json from the build)'))
+    if need and len(counted) < need:
+        return ('%d negative control(s) count, %d needed (B2 step 3)%s. A planted fault counts as caught only when the unbroken '
+                'build is clean over the same frames; report them with runchecks.negatives in the engine\'s verify (lesson.negative-needs-clean-base)' % (
+                    len(counted), need, ': ' + why if why else '' if checks else ': no check status from the verify run'))
+    return None
+
+
+def _recording(ctx):
+    """After a recording (a report, never a fail): the inputs used, the rooms reached and the approved routines (the
+    notes' `- Routine` lines) that never ran in the survey's recording."""
+    if ctx.get('preview'):
+        return None
+    js, person = _survey_js(ctx), _person_rzx(ctx)
+    rep = None if person else _machine_report(ctx)
+    who = 'a person\'s recording; its keys are not decoded' if person else 'played_by machine'
+    ctx.setdefault('report', []).extend(trialchecks.recording_lines(
+        who, rep.get('inputs') if rep else None, rep.get('rooms_seen') if rep else None, _routine_rows(_notes(ctx)),
+        js.get('executed'), js.get('machine') == '128K'))
+    return None
+
+
+RECORDING_STEP = 'after the recording: the inputs used, the rooms reached, the approved routines it never ran (a report, never a fail)'
+IM2_STEP = 'IM 2: the build\'s own bytes leave the two vector bytes the interrupt reads (I*256+0xFF, +0x100) as the game has them'
 
 
 COVERAGE_STEP = 'the hand-in states its coverage (who played, frames and rooms seen, what was never seen) in the run journal'
@@ -2746,7 +2976,87 @@ def selfcheck():
         shutil.rmtree(t, ignore_errors=True)
     bad += selfcheck_path()
     bad += selfcheck_user()
+    bad += trialchecks.selfcheck() + selfcheck_trials()
     return [b for b in bad if b]
+
+
+def selfcheck_trials():
+    """The trial checks as the stages run them (tools/trialchecks.py has the pure cases): planted files in a made-up
+    checkout, no game data. Each check: a good case passes and a bad case fails. -> failures"""
+    import shutil
+    import tempfile
+    bad = []
+
+    def want(cond, what):
+        if not cond:
+            bad.append('trial checks: ' + what)
+    saved_root = globals()['ROOT']
+    t = tempfile.mkdtemp(prefix='runner_selfcheck_')
+    try:
+        for sub in ('games', 'docs/sites', 'docs/profiles', 'asm', 'run/survey', 'run/out', 'run/logs', 'verify/zed/verify'):
+            os.makedirs(os.path.join(t, sub))
+        globals()['ROOT'] = t
+        ctx = {'slug': 'zed', 'rundir': os.path.join(t, 'run'), 'stage': 'B1', 'report': [],
+               'run': {'path': 'contributor', 'game': 'zed', 'snapshot': os.path.join(t, 'none.z80'), 'rzx': os.path.join(t, 'p.rzx')}}
+
+        def put(rel, text):
+            with open(os.path.join(t, rel), 'w', encoding='utf-8') as f:
+                f.write(text if isinstance(text, str) else json.dumps(text))
+
+        def hooks(start, n, label='hide_all'):          # a hook block at start, n bytes; the profile carries its bytes
+            put('asm/zed_hooks.asm', '        ORG 0x%04X\n%s:\n        DS %d, 0xC9\nblk_end:\n        SAVEBIN "zed_page.bin",0x%04X,blk_end-0x%04X\n'
+                % (start, label, n, start, start))
+            put('docs/profiles/zed.json', {'game': 'zed', 'hooks': {'source': 'asm/zed_hooks.asm', 'page': 'C9' * n, 'syms': {}}})
+        put('run/survey/survey.json', {'machine': '48K', 'interrupt_modes': [{'im': 2, 'i': 0x39, 'count': 10}],
+                                       'executed': [[0x9938, 0x9960]], 'routines': []})
+        # (a) IM 2 vector: I=0x39 reads 0x39FF / 0x3A00
+        hooks(0x3800, 0x248)
+        want('0x39FF' in (_im2_vector(ctx) or ''), 'B1: a hook block over the IM 2 vector passed')
+        hooks(0x3A10, 0x38)
+        want(_im2_vector(ctx) is None, 'B1: a hook block above the IM 2 vector failed: %s' % _im2_vector(ctx))
+        put('run/out/zed_report.txt', 'z.nex: 2000 frames\n            reads 2 ROM bytes held differently on the Next (data: the '
+            'build\'s own, e.g. a vector, or a fault): 0x39FF, 0x3A00\n')
+        want(_im2_vector(ctx) and _im2_vector(ctx, reports=False) is None, 'B1: the build report\'s vector reads, after the build only')
+        put('run/survey/survey.json', {'machine': '48K', 'interrupt_modes': [{'im': 1, 'i': 0x3F, 'count': 10}], 'executed': [[0x9938, 0x9960]]})
+        want(_im2_vector(ctx) is None, 'B1: IM 1 failed the IM 2 vector test')
+        # (b) approved defaults
+        put('docs/sites/zed.json', {'game': 'zed', 'sites': [{'name': 'plotter.entry', 'addr': '0x9938', 'bytes': '00'}]})
+        notes = ('# Zed\n## Patch plan\n- Routine 0x9938: figure plotter. Evidence: 0x9938 LD (HL),A\n'
+                 '- Routine 0xA000: attribute writer. Evidence: 0xA000 LD (HL),A\n- Approved: 2026-12-01, defaults\n' +
+                 ''.join('- Default %d: met: the look pictures show it, frame 100\n' % n for n in (2, 3, 4)))
+        put('games/zed.md', notes)
+        want(_b2_defaults(ctx) is None and sum('MET' in l for l in ctx['report']) == 5, 'B2: every default met failed: %s' % ctx['report'])
+        hooks(0x3A10, 0x38, label='blk')
+        want((_b2_defaults(ctx) or '').startswith('Default 5'), 'B2: default 5 with no hide site or label passed')
+        put('games/zed.md', notes + '- Default 5: not covered: the game has no menu, pause or message window\n')
+        want(_b2_defaults(ctx) is None, 'B2: an unmet default named as not covered failed')
+        # (c) negatives: counted only over a clean unbroken build
+        negs = {'check': 'negative controls', 'status': 'pass', 'required': True, 'coverage': {'caught': ['a', 'b', 'c']}}
+        rp = lambda st: {'check': 'rom_paths', 'status': st, 'required': True, 'coverage': {}}
+        put('run/out/zed_checks.json', {'checks': [rp('pass'), negs]})
+        want(_negatives(ctx, 3) is None and _negatives(ctx) is None, 'B1: three negatives over a clean build failed')
+        put('run/out/zed_checks.json', {'checks': [rp('fail'), negs]})
+        want(_negatives(ctx) is None and 'NEGATIVE CONTROLS: 3 caught, 0 counted' in ctx['report'][-1], 'B1: negatives counted over a failing build')
+        ctx['stage'] = 'B2'
+        put('run/logs/B2-a1-s7.log', 'SELFTEST PASSED (run folder, reports and logs: %s)\n' % os.path.join(t, 'verify'))
+        put('verify/zed/verify/zed_checks.json', {'checks': [rp('incomplete'), negs]})
+        want('0 negative control(s) count' in (_negatives(ctx, 3) or ''), 'B2: negatives counted over an incomplete verify')
+        put('verify/zed/verify/zed_checks.json', {'checks': [rp('pass'), negs]})
+        want(_negatives(ctx, 3) is None, 'B2: three negatives over a clean verify failed')
+        # (d) the recording: inputs, rooms, the approved routines it never ran (a person's recording: keys not decoded)
+        ctx['report'] = []
+        want(_recording(ctx) is None and any('0xA000 (attribute writer)' in l for l in ctx['report'])
+             and not any('0x9938' in l for l in ctx['report']), 'recording: the routine that never ran is not named: %s' % ctx['report'])
+        put('run/survey/survey.json', {'machine': '48K', 'executed': [[0x9938, 0x9960], [0xA000, 0xA010]]})
+        ctx['report'] = []
+        _recording(ctx)
+        want(any('none (each' in l for l in ctx['report']), 'recording: every routine ran, yet one is named: %s' % ctx['report'])
+    except Exception as e:      # noqa: BLE001
+        bad.append('trial checks crashed: %r' % e)
+    finally:
+        globals()['ROOT'] = saved_root
+        shutil.rmtree(t, ignore_errors=True)
+    return bad
 
 
 def selfcheck_user():

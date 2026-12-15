@@ -466,7 +466,25 @@ def selfcheck():
                        ((LONG, None, False), False)):
         if first_look(*args) is not want:
             bad.append('first_look%r is not %r' % (args, want))
+    fl = bytearray(0x10)
+    for a in (2, 3, 5, 12):
+        fl[a] = 4
+    if exec_ranges(fl, 4) != [[2, 5], [12, 12]] or exec_ranges(bytearray(4), 4) != []:
+        bad.append('exec_ranges: %r' % exec_ranges(fl, 4))
     return bad
+
+
+def exec_ranges(flags, bit, gap=3):
+    """[[lo, hi]] of the flat indexes whose flag has `bit` (memscan EXEC: an instruction started there), runs joined over
+    gaps of up to `gap` bytes (the operands of one instruction). survey.json `executed`: did a routine ever run."""
+    out = []
+    for i, f in enumerate(flags):
+        if f & bit:
+            if out and i - out[-1][1] <= gap + 1:
+                out[-1][1] = i
+            else:
+                out.append([i, i])
+    return out
 
 
 def _idle_frames(blocks, stop):
@@ -530,7 +548,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     name = os.path.splitext(os.path.basename(z80))[0]
     out = out or os.path.join(os.path.dirname(os.path.abspath(z80)), name + '_survey')
     os.makedirs(out, exist_ok=True)
-    inputs = {'z80': _md5(z80), 'rzx': [_md5(r) for r in rzx or []], 'coverage_revision': 5,
+    inputs = {'z80': _md5(z80), 'rzx': [_md5(r) for r in rzx or []], 'coverage_revision': 6,
               'args': [stop, frames, keys, top, bool(full)] + ([] if plain else ['no-plain']) + ([] if preview else ['no-preview'])}
     old_js, old_md = os.path.join(out, 'survey.json'), os.path.join(out, 'survey.md')
     if not fresh and os.path.exists(old_js) and os.path.exists(old_md):
@@ -675,7 +693,11 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     n = run(z80, rz or None, Multi(sc, it, pt, mt, ct, FrameLine(total, log)), frames=frames, keys=keys, stop=stop)
     mt.finish()
     js['frames'] = n
-    js['clash'] = dict(ct.numbers(), word=surveyclash.word(ct.numbers()))
+    # what the stage runner reads later (tools/trialchecks.py): the (IM, I) of each accepted interrupt (an IM 2 vector must
+    # stay the game's), and the code the recording ran (the approved routines it never ran)
+    js['interrupt_modes'] = [{'im': m, 'i': i, 'count': c} for (m, i), c in sorted(it.modes.items(), key=str)]
+    js['executed'] = exec_ranges(sc.flags, memscan.EXEC)
+    js['clash'] =dict(ct.numbers(), word=surveyclash.word(ct.numbers()))
     js['measured'] = surveypred.counts(mt, it, n, len(rz), rz and all(f <= (stop or frames or f) for f in rec_frames))
     js['predicates'] = surveypred.measure(js['measured'])
     mem_txt = memscan.report(sc, n, rz or None, keys, None, None, is128, None)[0]

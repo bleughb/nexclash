@@ -20,7 +20,9 @@
   "rom paths",
   "crash"
  ],
- "enforced_by": [],
+ "enforced_by": [
+  "tools.trialchecks.im2_problem"
+ ],
  "review": "extracted",
  "as_of": "1.0.11",
  "stage": [
