@@ -745,7 +745,14 @@ def stage_lessons(stage, facts, rows, top=6):
     The stage pages do not grow: what a stage needs to know beyond its steps is a lesson card, shown only where it applies."""
     ok = [x for x in rows if stage in (x.get('stage') or []) and x.get('status') != 'retired'
           and not any(k in facts and facts[k] != v for k, v in (x.get('facts') or {}).items())]
-    ok.sort(key=lambda x: (-len(x.get('facts') or {}), x.get('id', '')))
+    # best first: most of its facts shown to hold for this game, then none left unmeasured (a general card beats one whose facts are
+    # unknown), then written for fewer stages (more particular), then proven by a trial, owner rules and pitfalls before methods
+    def rank(x):
+        fx = x.get('facts') or {}
+        hit = sum(facts.get(k) == v for k, v in fx.items())
+        return (-hit, len(fx) - hit, len(x.get('stage') or []), x.get('level') != 'demonstrated',
+                {'owner-rule': 0, 'pitfall': 1, 'failed-approach': 1}.get(x.get('kind'), 2), x.get('id', ''))
+    ok.sort(key=rank)
     return ['- %s: %s  (`python tools/knowledge.py lessons --show %s`)' % (x.get('kind'), x.get('claim'), x.get('id')) for x in ok[:top]]
 
 
@@ -2720,6 +2727,11 @@ def selfcheck_path():
                  {'id': 'c', 'kind': 'fact', 'claim': 'C', 'stage': ['B2']}, {'id': 'd', 'kind': 'fact', 'claim': 'D'}]
         want([l.split(':')[0] for l in stage_lessons('B1', {'machine': '48K'}, rows_)] == ['- pitfall'] and len(stage_lessons('B1', {}, rows_)) == 2
              and not stage_lessons('A0', {}, rows_), 'stage lessons: tagged, fitting the facts, this stage only')
+        rk_ = [{'id': 'm', 'kind': 'method', 'claim': 'M', 'stage': ['B1'], 'level': 'demonstrated'}, {'id': 'p', 'kind': 'pitfall', 'claim': 'P', 'stage': ['B1']},
+               {'id': 'g', 'kind': 'pitfall', 'claim': 'G', 'stage': ['B1', 'B2']}, {'id': 'u', 'kind': 'pitfall', 'claim': 'U', 'stage': ['B1'], 'facts': {'draw': 'direct'}},
+               {'id': 'h', 'kind': 'fact', 'claim': 'H', 'stage': ['B1'], 'facts': {'xor': 'yes'}}]
+        want([x.split(': ')[1][0] for x in stage_lessons('B1', {'xor': 'yes'}, rk_)] == list('HMPGU') and len(stage_lessons('B1', {}, rk_, top=2)) == 2,
+             'stage lessons ranking: facts held, none unmeasured, more particular, proven by a trial, then kind')
         want(approved_ok('2026-12-15, defaults') and not approved_ok('not yet (stage 1)') and not approved_ok('<date>, <words>')
              and not approved_ok('2026-12-15'), 'the Approved: line must be a dated answer')
         for words in ('chosen by the assistant, defaults', 'standing instruction: defaults', 'the user did not object', 'keep going',

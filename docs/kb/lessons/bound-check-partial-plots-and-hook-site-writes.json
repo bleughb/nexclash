@@ -30,5 +30,8 @@
   "bound check"
  ],
  "review": "source-checked",
- "as_of": "0.1.8"
+ "as_of": "0.1.8",
+ "stage": [
+  "B1"
+ ]
 }
