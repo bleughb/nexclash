@@ -20,6 +20,7 @@ Stage: <stage done, what is open>. Inputs: <file names, sha256 first 12, recordi
 - unknown: <left open by the survey>
 
 ## Patch plan (STANDARD 4-5)
+- Routine <0xADDR>: <figure plotter | character printer | screen copier | attribute writer | other>. Evidence: <0xADDR> <the instruction there that writes the screen; one line per routine the design relies on>
 - Chosen: <card id> (<predicate facts>). Rejected: <card id> (<reason>).
 - Blitter evaluation: <used | not used because ...> (docs/DDMA.md).
 - Approved: <date, the user's own words answering the design question>

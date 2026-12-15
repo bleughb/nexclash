@@ -59,7 +59,7 @@ class ExportChecks(unittest.TestCase):
             receiving = root.parent/'receiving'; git('worktree', 'add', '--detach', receiving, 'HEAD')
             files = {'requirements.txt': 'dependency', 'CONTRIBUTING.md': 'guide',
                      '.github/workflows/checks.yml': 'name: checks', '.claude/skills/new/SKILL.md': 'skill',
-                     'VERSION': '1.0.6', 'LICENSE': 'license', 'THIRD-PARTY-NOTICES': 'notices',
+                     'VERSION': '1.0.7', 'LICENSE': 'license', 'THIRD-PARTY-NOTICES': 'notices',
                      '.gitignore': 'contrib_reports/\n.venv/\n',
                      'games/example.md': '# Example\n\n## Lessons\n- [none: fixture] failed: -\n- [none: fixture] worked: -\n'}
             for name, text in files.items():
