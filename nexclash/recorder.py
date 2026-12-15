@@ -10,7 +10,7 @@ Input script format (for `record --script FILE` / `--start`), one step per line:
 """
 import random
 from skoolkit.snapshot import Snapshot
-from .machine import Machine, parse_inputs, KEYPOS, KEMPSTON, ROWS
+from .machine import Machine, parse_inputs, KEYPOS, KEMPSTON
 
 START_CANDIDATES = ['SPACE', 'ENTER', '0', '1', '2', '3', '4', '5', 'S', 'P', 'K:FIRE', 'N', 'Y', 'J', 'K']
 PLAY_ATTRS = slice(0x5860, 0x5AA0)          # attribute rows 3-20: identifies the room
@@ -94,60 +94,12 @@ class Recorder:
         self.report['start'] = ' then '.join(chosen) if chosen else 'none detected'
         return chosen
 
-    code_keys = ()                               # inputs the game's own code reads (wait_for_input), tried first
-
-    def polled(self, frames=25):
-        """What the game's code reads in `frames` idle frames from here (state restored) -> (inputs, device names).
-        Keyboard: the keys of each half-row a read selects (Sinclair and cursor joysticks are keys); a read that selects
-        all eight rows is 'any key' and names none. Kempston: port 0x1F. Fuller (0x7F) is named, not played."""
-        g = self.m.save()
-        self.m.port_log = {}
-        try:
-            self.run(frames)
-            log = self.m.port_log
-        finally:
-            self.m.port_log = None
-            self.m.load(g)
-        keys, dev = [], []
-        for port in sorted(log):
-            if port & 1 == 0:
-                rows = [r for r in ROWS if (port >> 8) & (r ^ 0xFF) == 0]
-                if len(rows) < 8:
-                    keys += [k for r in rows for k in ROWS[r] if k not in keys]
-            elif port & 0xFF == 0x1F and 'kempston' not in dev:
-                dev.append('kempston')
-            elif port & 0xFF == 0x7F and 'fuller' not in dev:
-                dev.append('fuller')
-        if keys:
-            dev.insert(0, 'keyboard')
-        return keys + (list(KEMPSTON) if 'kempston' in dev else []), dev
-
-    def wait_for_input(self, limit=600):
-        """Idle (recorded) until the game reads a control: a start that is still fading in or counting down reads none,
-        and holding keys there shows nothing. -> the inputs its code reads, kept in self.code_keys and reported as
-        `inputs_read`. Nothing read within `limit` frames: the state is put back, [] returned."""
-        g, n0, waited = self.m.save(), len(self.first), 0
-        keys, dev = self.polled()
-        while not keys and waited < limit:
-            self.play([(frozenset(), 25)])
-            waited += 25
-            keys, dev = self.polled()
-        if not keys:
-            self.m.load(g)
-            del self.first[n0:]
-        keys = [k for k in keys if not (self.inputs == 'keyboard' and k in KEMPSTON) and not (self.inputs == 'kempston' and k in KEYPOS)]
-        self.code_keys = keys
-        self.report['inputs_read'] = ('%s: %s%s' % (' + '.join(dev), ' '.join(keys), ' (after %d idle frames)' % waited if waited else '')
-                                      if keys else 'none in %d frames%s' % (limit, ' (%s)' % ', '.join(dev) if dev else ''))
-        return keys
-
     def learn_inputs(self, keep=6):
         """Classify responsive inputs by effect, from 40 frames of holding each one:
         movement (screen changes, no attribute change), action (a few attribute cells,
         e.g. an inventory box) and menu (large attribute change: map, pause, other
         screens). Inputs with an identical effect are merged (Z / 6 / Sinclair keys)."""
-        code = list(self.code_keys)
-        res, _ = self.probe_inputs(code + [k for k in list(KEYPOS) + list(KEMPSTON) if k not in code])
+        res, _ = self.probe_inputs(list(KEYPOS) + list(KEMPSTON))
         self.atoms = [k for d, k, c in res if c == 0][:keep]
         self.actions = [k for d, k, c in res if 0 < c <= 58][:3]
         self.menus = [k for d, k, c in res if c > 58][:3]
@@ -185,10 +137,6 @@ class Recorder:
         """After atoms / actions / menus are chosen: the report line (no movement input: the actions take its place)."""
         if not self.atoms:
             self.atoms, self.actions = self.actions, []
-        if not self.atoms and self.code_keys:    # no effect seen in 40 frames, but these are what the code reads: explore with them
-            self.atoms = list(self.code_keys)[:20]
-            self.report['inputs'] = ' '.join(self.atoms) + ' (read by the code; no effect seen yet)'
-            return self.atoms
         self.report['inputs'] = ' '.join(self.atoms) if self.atoms else 'none responded'
         if self.actions or self.menus:
             self.report['inputs'] += ' (actions: %s; menus: %s)' % (' '.join(self.actions) or '-', ' '.join(self.menus) or '-')
@@ -212,7 +160,6 @@ class Recorder:
 
     def choose_inputs(self, keys=None):
         """The inputs to explore with: `keys` as given, or learned from the game."""
-        self.wait_for_input()
         if keys:
             self.atoms = [k for k in keys]
             self.report['inputs'] = ' '.join(self.atoms) + ' (given)'
