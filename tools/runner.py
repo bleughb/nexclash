@@ -195,9 +195,13 @@ def _need_inputs(ctx, rzx=True):
     for key, what in (('snapshot', 'snapshot'), ('rzx', 'recording'))[:2 if rzx else 1]:
         if not run.get(key) or not os.path.isfile(run[key]):
             more = ''
-            if key == 'rzx' and os.path.isfile(_machine_rzx(ctx)):
-                more = ('; A0 ran on the machine recording %s (played_by machine, graded below a person\'s): give your own, '
-                        'or that one with its .record.json label' % _machine_rzx(ctx))
+            if key == 'rzx' and not run.get(key) and os.path.isfile(_machine_rzx(ctx)):
+                # no recording was ever given: the later stages go on with the one A0 made, as A0 did
+                run['rzx'] = _machine_rzx(ctx)
+                save(ctx['rundir'], run)
+                print('NOTE: no recording of yours: using the machine recording %s (played_by machine, graded below a person\'s). '
+                      'Say so in the notes; a person\'s recording replaces it with `check --rzx FILE`.' % run['rzx'])
+                continue
             raise Need('the runner needs your %s: `python tools/runner.py check --%s FILE`%s' % (what, 'snapshot' if key == 'snapshot' else 'rzx', more))
 
 
@@ -539,6 +543,72 @@ def _a1_plan(ctx):
     return None
 
 
+ROLES = ('figure plotter', 'character printer', 'screen copier', 'attribute writer', 'other')
+ROUTINE_LINE = re.compile(r'^\s*[-*]\s*Routine\s+(0x[0-9A-Fa-f]{4}|\d{4,5})\s*:\s*([^.]+)\.\s*Evidence:\s*(0x[0-9A-Fa-f]{4}|\d{4,5})\s+(.+?)\s*$', re.M)
+
+
+def _norm_op(text):
+    return re.sub(r'[\s`]+', '', text.split(';')[0].split('  (')[0]).upper().replace('$', '0X').replace('#', '0X')
+
+
+def _same_op(cited, real):
+    """The cited instruction is the one at that address: spelling of numbers aside (hex or decimal, 0x / $ / #)."""
+    def nums(t):
+        return re.sub(r'0X([0-9A-F]+)|(?<![0-9A-Z])(\d+)', lambda m: str(int(m.group(1), 16) if m.group(1) else int(m.group(2))), t)
+    return nums(_norm_op(cited)) == nums(_norm_op(real))
+
+
+def snapshot_view(ctx):
+    sys.path.insert(0, ROOT)
+    from nexclash import simrun
+    from skoolkit.snapshot import Snapshot
+    return simrun, simrun.addr_view(Snapshot.get(ctx['run']['snapshot']))
+
+
+def routine_problems(text, dis):
+    """The design names what each routine it relies on IS, from the code and not from the survey's guess: every
+    `- Routine ADDR: role. Evidence: ADDR instruction` line must cite an instruction that is really at that address
+    and that touches memory (the write that shows the role). dis(addr) -> the instruction text there."""
+    rows = ROUTINE_LINE.findall(text)
+    if not rows:
+        return ('the Patch plan needs a line per routine the design relies on: `- Routine 0xADDR: <%s>. Evidence: 0xADDR <the '
+                'instruction there that writes the screen or attributes>` (read the code: `python tools/runner.py -d FOLDER dis ADDR`; '
+                'the survey\'s roles are guesses from counts)' % ' | '.join(ROLES))
+    for addr, role, at, cited in rows:
+        if role.strip().lower() not in ROLES:
+            return 'Routine %s: role "%s" is not one of: %s' % (addr, role.strip(), ', '.join(ROLES))
+        real = dis(int(at, 0))
+        if not _same_op(cited, real):
+            return 'Routine %s: the evidence says `%s` at %s, the snapshot holds `%s` there' % (addr, cited.strip('` '), at, real)
+        if not re.search(r'\((HL|DE|BC|I[XY][^)]*|0X[0-9A-F]+|\d+)\)|LDIR|LDDR|LDI|LDD', _norm_op(real)):
+            return 'Routine %s: `%s` at %s touches no memory; cite the instruction that writes the screen or attributes' % (addr, real, at)
+    return None
+
+
+def _a1_routines(ctx):
+    if not ctx['run'].get('snapshot'):
+        return None
+    try:
+        simrun, mem = snapshot_view(ctx)
+    except Exception as e:                                   # a snapshot kind this reader cannot open: the test cannot run
+        return None if isinstance(e, (ImportError, ValueError, OSError)) else str(e)
+    return routine_problems(_notes(ctx) or '', lambda a: simrun.disasm(mem, a)[0])
+
+
+def cmd_dis(a, stages):
+    run = load(a.dir)
+    if not run or not run.get('snapshot'):
+        print('dis: no RUN.json with a snapshot in %s' % a.dir)
+        return 2
+    simrun, mem = snapshot_view({'run': run})
+    addr = int(a.addr, 0)
+    for _ in range(a.count):
+        op, n = simrun.disasm(mem, addr)
+        print('0x%04X  %-12s %s' % (addr, ''.join('%02X' % b for b in mem[addr:addr + n]), op))
+        addr = (addr + n) & 0xFFFF
+    return 0
+
+
 def _a1_approved(ctx):
     """The design question is the user's: nothing passes until their answer is in the notes."""
     ans = _note_line(_notes(ctx) or '', 'Approved')
@@ -747,6 +817,7 @@ def a0(ctx):
 def a1(ctx):
     s = ctx['slug']
     return [Step('Patch plan in games/<slug>.md: `Chosen:` names real cards (or `none` and why), `Blitter evaluation:`, no template text', fn=_a1_plan),
+            Step('each routine the design relies on has a `Routine ADDR: role. Evidence: ADDR instruction` line that matches the snapshot', fn=_a1_routines),
             Step('the user\'s answer to the ONE design question is in the notes as `Approved:` (exit 2 until it is)', fn=_a1_approved),
             Step('on branch add-<slug> (`git switch -c add-<slug>`); a contributor commits locally and does not push', fn=_a1_branch),
             Step('%s tools/knowledge.py eligible <slug>   (cards eligible / excluded / deferred)' % PY,
@@ -1782,6 +1853,14 @@ def selfcheck_path():
                  'a chosen output name is not a same-bytes copy beside the untouched file')
             want(build_snapshot({'run': {'snapshot': snap}, 'rundir': nt}) == snap, 'no chosen name: the user file is not used as is')
             want(os.path.basename(_nxc_report(cx)) == 'Other Name (1985)_report.txt', 'report path ignores the chosen name')
+        fake = {0x8E7B: 'LD (HL),A', 0x9938: 'XOR (HL)', 0x9000: 'INC H'}.get
+        okl = '- Routine 0x9938: figure plotter. Evidence: 0x9938 `xor (hl)`\n- Routine 36475: character printer. Evidence: 0x8E7B LD (HL),A\n'
+        want(routine_problems(okl, fake) is None, 'true routine evidence refused: %s' % routine_problems(okl, fake))
+        want('needs a line per routine' in routine_problems('- Chosen: x\n', fake), 'a plan without routine lines passed')
+        want('snapshot holds' in routine_problems('- Routine 0x9938: figure plotter. Evidence: 0x9938 LD (HL),A\n', fake), 'evidence that is not in the snapshot passed')
+        want('not one of' in routine_problems('- Routine 0x9938: sprite thing. Evidence: 0x9938 XOR (HL)\n', fake), 'an unknown role passed')
+        want('touches no memory' in routine_problems('- Routine 0x9000: other. Evidence: 0x9000 INC H\n', fake), 'evidence that touches no memory passed')
+        want(_same_op('LD (23695),A', 'LD (0x5C8F),A') and not _same_op('LD (23695),A', 'LD (0x5C8E),A'), 'number spelling in evidence')
         want('check --timeout 540' in text and ' watch' in text, 'the running line does not say how to wait cheaply: ' + text)
         code, text = go('watch', '--once')
         want(code == 0 and '.log' in text, 'watch --once did not show the running step log: ' + text)
@@ -1825,6 +1904,9 @@ def main(argv=None, stages=None):
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument('-d', '--dir', default=None, help='folder of RUN.json and journal.jsonl (default: current folder)')
     sub = ap.add_subparsers(dest='cmd')
+    p = sub.add_parser('dis', parents=[common], help='the instructions at an address of the run\'s snapshot (free; no attempt)')
+    p.add_argument('addr')
+    p.add_argument('count', nargs='?', type=int, default=24)
     p = sub.add_parser('name', parents=[common])
     p.add_argument('name', help='the name of the files made for the player, such as the title as a games database shows it')
     p = sub.add_parser('init', parents=[common])
@@ -1869,7 +1951,7 @@ def main(argv=None, stages=None):
     if a.cmd == 'ownfiles':
         return cmd_ownfiles(a)
     a.dir = os.path.abspath(a.dir or os.getcwd())
-    return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name}[a.cmd](a, stages)
+    return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name, 'dis': cmd_dis}[a.cmd](a, stages)
 
 
 if __name__ == '__main__':

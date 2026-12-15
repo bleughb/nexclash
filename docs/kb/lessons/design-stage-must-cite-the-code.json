@@ -1,0 +1,29 @@
+{
+ "id": "lesson.design-stage-must-cite-the-code",
+ "kind": "pitfall",
+ "claim": "A design stage whose test only checks that a plan exists passes a wrong plan. The plan must say what each routine it relies on is, citing the instruction that writes the screen; the runner checks the citation against the snapshot.",
+ "limit": "One trial. The test proves the code was read, not that the role is right; the building stage still corrects designs.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Trial 2026-12: the survey called a figure mover a 'screen copier' and two character printers 'plotters'. A mid-tier assistant took the labels, chose a wrong card and passed the design stage; the builder found it by disassembly.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "design stage",
+  "routine role",
+  "survey label",
+  "evidence",
+  "disassembly",
+  "figure plotter",
+  "character printer"
+ ],
+ "enforced_by": [
+  "tools/runner.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.0.6"
+}
