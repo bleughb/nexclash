@@ -456,6 +456,12 @@ def selfcheck():
         bad.append('back buffer writers: %r %r' % (js_, got))
     if back_buffer_writers(FakePt, [{'routine': 0x9000, 'pixel_bytes': 100, 'block_copy_bytes': 10}], {}):
         bad.append('back buffer writers: a plotter (no block copy) was taken for a copier')
+    class TwoCopiers:                                      # field test: 3 spans x 2 writers filled the 6 shown, the 2nd copier was cut
+        src = {0x9000: collections.Counter({0xC000 >> 6: 9, 0xC100 >> 6: 9, 0xC200 >> 6: 9}), 0x9100: collections.Counter({0xC300 >> 6: 9})}
+        ram = {g >> 6: collections.Counter({0xB000: 64, 'top': 10}) for g in (0xC000, 0xC100, 0xC200, 0xC300)}
+    got = back_buffer_writers(TwoCopiers, [{'routine': r, 'pixel_bytes': 100, 'block_copy_bytes': 90} for r in (0x9000, 0x9100)], {})
+    if not got or got[0].count('copied by') != 2 or '(0xB000) 192 bytes into 0xC000-0xC23F' not in got[0] or 'outside any CALL' not in got[0]:
+        bad.append('back buffer writers: per copier %r' % got)
     for args, want in (((LONG + 1, None, False), True), ((LONG + 1, 5000, False), False), ((LONG + 1, None, True), False),
                        ((LONG, None, False), False)):
         if first_look(*args) is not want:
@@ -502,11 +508,16 @@ def back_buffer_writers(pt, routines, js, top=6):
     js['back_buffer_writers'] = got
     if not got:
         return []
-    return ['- Back buffer writers (they write the RAM a block copier shows; they never write the screen, so the screen-writer '
-            'table below cannot list them): %s. Guesses from counts: read each with `dis` before the design names it '
-            '(role `back buffer writer` or what the code shows).' % '; '.join(
-                '%s %d bytes into 0x%04X-0x%04X (copied by %s)' % (_h(x['routine']), x['bytes'], x['span'][0], x['span'][1],
-                                                                 _h(x['copier'])) for x in got[:top])]
+    by = collections.OrderedDict()                         # one clause per copier, its writers summed over its source spans
+    for x in got:
+        w = by.setdefault(x['copier'], collections.OrderedDict()).setdefault(x['routine'], [0, x['span'][0], x['span'][1]])
+        w[0], w[1], w[2] = w[0] + x['bytes'], min(w[1], x['span'][0]), max(w[2], x['span'][1])
+    name = lambda r: _h(r) if isinstance(r, int) else ('code outside any CALL' if r == 'top' else 'the interrupt handler')
+    return ['- Back buffer writers (they write the RAM a block copier shows, never the screen, so the screen-writer table '
+            'below cannot list them; guesses from counts: read each with `dis` before the design names it): %s.' % '; '.join(
+                'copied by %s: %s' % (_h(c), ', '.join('%s %d bytes into 0x%04X-0x%04X' % (name(r), b, lo, hi) for r, (b, lo, hi)
+                                                       in sorted(ws.items(), key=lambda kv: -kv[1][0])[:3]))
+                for c, ws in by.items())]
 
 
 def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, log=print, full=False, fresh=False,

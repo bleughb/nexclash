@@ -222,8 +222,7 @@ def tier_line(name):
     return 'Capability tier: %s - %s.' % (t, TIERS[t]) if t else ''
 
 
-FRESH = ('a fresh session is cheaper because it does not carry this stage\'s long history, which a continued session '
-         'pays for again with every message')
+FRESH = 'a fresh session is cheaper: it does not pay again for this stage\'s history'
 
 
 def tier_advice(stage, nxt):
@@ -410,9 +409,17 @@ def _discovery(ctx):
         return {}
 
 
+def _person_rzx(ctx):
+    """The run's recording is a person's. From B1 on `rzx` holds the machine's own discover/machine.rzx when no person's
+    recording was given (_need_inputs), so a set `rzx` alone never says a person played."""
+    r = ctx['run'].get('rzx')
+    mine = {os.path.normcase(os.path.abspath(p)) for p in (_machine_rzx(ctx), _aim_rzx(ctx))}
+    return bool(r) and os.path.normcase(os.path.abspath(r)) not in mine
+
+
 def _machine_used(ctx):
     """The survey's recordings include a machine one: the snapshot-only start, or sites the aimed search reached."""
-    return not ctx['run'].get('rzx') or any(v.get('reached') for v in _discovery(ctx).get('targets', {}).values())
+    return not _person_rzx(ctx) or any(v.get('reached') for v in _discovery(ctx).get('targets', {}).values())
 
 
 # --- open calls: CALL sites to the screen writers that no person was seen running. Reported at A0, never a stop there;
@@ -486,7 +493,7 @@ def _open_list(ctx):
 
 def _machine_count_line(ctx, items):
     """The ONE notes line for the machine-played open calls (they need no B1 disposition; open_calls.json lists them)."""
-    recs = (['machine.rzx'] if not ctx['run'].get('rzx') else []) + (['aim.rzx'] if any(
+    recs = (['machine.rzx'] if not _person_rzx(ctx) else []) + (['aim.rzx'] if any(
         v.get('reached') for v in _discovery(ctx).get('targets', {}).values()) else [])
     return ('- Machine-played calls: %d (recording: %s, played_by machine; listed in survey/%s; a person\'s recording upgrades them)'
             % (sum(1 for s in items if s['level'] == 'machine-played'), ' + '.join(recs) or 'none', OPEN_FILE))
@@ -552,24 +559,50 @@ def _open_disposed(ctx):
     return None
 
 
-def machine_play_lines(ctx):
-    """A0 with no recording: what the machine player did, and the picture to look at BEFORE anyone says what it reached.
-    The counts (frames, code, rooms) never show whether the game itself was played: a title screen counts as well."""
-    stem = os.path.splitext(_machine_rzx(ctx))[0]
+def _machine_report(ctx):
+    """discover/machine.discover.json (the machine player's report), None when the machine did not play."""
     try:
-        rep = json.load(open(stem + '.discover.json', encoding='utf-8'))
+        return json.load(open(os.path.splitext(_machine_rzx(ctx))[0] + '.discover.json', encoding='utf-8'))
     except (OSError, ValueError):
+        return None
+
+
+def _look_picture(ctx):
+    """The picture that shows where the machine player got to: its stuck screen, else the survey's preview sheet."""
+    stuck = os.path.splitext(_machine_rzx(ctx))[0] + '.stuck.png'
+    return stuck if os.path.exists(stuck) else os.path.join(_survey_dir(ctx), 'preview.png')
+
+
+GAMEPLAY = re.compile(r'(?i)(yes|no|unknown)\b')
+
+
+def machine_play_lines(ctx, passed=False):
+    """A0 with no recording: what the machine player did, the controls it found (nexclash/controls.py), and the picture to
+    look at BEFORE anyone says what it reached. The counts (frames, code, rooms) never show whether the game itself was
+    played: a title screen counts as well. passed: the notes are done, so their `Gameplay reached` answer is shown."""
+    rep = _machine_report(ctx)
+    if rep is None:
         return ['MACHINE PLAY: no discover/machine.discover.json: what the machine reached is unknown; say so, never guess']
-    stuck = stem + '.stuck.png'
-    look = stuck if os.path.exists(stuck) else os.path.join(_survey_dir(ctx), 'preview.png')
+    look = _look_picture(ctx)
     inputs = str(rep.get('inputs') or 'none recorded')
     keys = inputs.split('(')[0].split()
     rooms = rep.get('rooms_seen')
-    out = ['MACHINE PLAY (played_by machine): inputs %s; rooms seen %s; RAM code %s; search %s.' % (
-               inputs, rooms if rooms is not None else 'not counted', rep.get('ram_code', '?'),
-               'stalled (%s)' % rep.get('stuck', 'stuck.txt') if rep.get('stuck') else 'ran its budget'),
-           'Gameplay reached? These numbers cannot say (a title screen counts too). Look at %s FIRST, then write in the notes and '
-           'your report `Gameplay reached: yes | no | unknown` from that picture, never from the counts.' % look]
+    out = ['MACHINE PLAY (played_by machine): rooms seen %s; RAM code %s; search %s.' % (
+        rooms if rooms is not None else 'not counted', rep.get('ram_code', '?'),
+        'stalled (%s)' % rep.get('stuck', 'stuck.txt') if rep.get('stuck') else 'ran its budget')]
+    gp = _note_line(_notes(ctx) or '', 'Gameplay reached')
+    if passed and GAMEPLAY.match(gp):
+        out.append('Gameplay reached (notes, from %s): %s' % (os.path.basename(look), gp))
+    else:
+        out.append('Gameplay reached? The counts cannot say (a title screen counts too). Look at %s FIRST, then write '
+                   '`- Gameplay reached: yes | no | unknown, <what the picture shows>` in games/%s.md.' % (look, ctx['slug']))
+    try:
+        sys.path.insert(0, ROOT)
+        from nexclash import controls
+        out += (['Controls the machine found (the user\'s `- Controls: Q up, A down, ...` line in the notes overrides):'] +
+                ['  ' + l for l in controls.lines(controls.from_discover(rep, _notes(ctx)))])
+    except Exception as e:      # noqa: BLE001 - a report, not a test
+        out.append('Controls: not read (%s)' % str(e)[:100])
     if len(keys) <= 1 or 'none responded' in inputs or (rooms is not None and rooms <= 1):
         out.append('THIN machine recording (%s): the player may never have moved, and every later check covers little. Tell the '
                    'user; a recording of their own play (`check --rzx FILE`) or the keys (`check --keys "Q A O P SPACE"`) help.'
@@ -606,28 +639,36 @@ def _a0_verdict(ctx):
     if decision.lower().startswith('needs a recording'):
         raise Need('the notes say the game needs a recording: ask the user for it (docs/RECORDING_CHECKLIST.md), then run the survey again')
     # GATE not OK is REPORTED, never a stop: the open calls go to <FOLDER>/survey/open_calls.json and into the notes; B1 decides
-    items = open_calls(js, person=bool(ctx['run'].get('rzx')))
+    items = open_calls(js, person=_person_rzx(ctx))
     with open(os.path.join(d, OPEN_FILE), 'w', encoding='utf-8') as f:
         json.dump({'gate': gate.group(1), 'levels': list(EVIDENCE), 'dispositions': list(DISPOSITIONS), 'sites': items}, f, indent=1)
-    if not ctx['run'].get('rzx') and not ctx.get('preview'):
-        ctx.setdefault('report', []).extend(machine_play_lines(ctx))
-    if (items or _machine_used(ctx)) and not ctx.get('preview'):
-        rep = ctx.setdefault('report', [])
+    if ctx.get('preview'):
+        return None
+    rep, done = ctx.setdefault('report', []), []           # done: what a PASS shows instead (the notes hold the rest by then)
+    if not _person_rzx(ctx):
+        rep += machine_play_lines(ctx)
+        done += machine_play_lines(ctx, passed=True)
+    if items or _machine_used(ctx):
         low = [s for s in items if s['level'] != 'machine-played']
+        tried = [re.sub(r'start\(s\) \([^)]*\)', 'start(s)', s['tried']).split('; ') for s in low]
+        same = [p for p in tried[0] if all(p in t for t in tried[1:])] if len(tried) > 1 else []
         rep.append('OPEN CALLS (GATE %s; a report, not a stop): %d CALL site(s) to screen writers no person was seen running '
-                   '(all in %s): %d below machine-played, one `- Open call` line each below, and %d machine-played, counted on the '
-                   'ONE `- Machine-played calls` line. Copy these lines into games/%s.md (Suitability and coverage), add what a '
-                   'target draws if you know more; B1 gives each `- Open call` its disposition (%s):'
-                   % (gate.group(1), len(items), os.path.join(d, OPEN_FILE), len(low), len(items) - len(low), ctx['slug'],
-                      ' | '.join(DISPOSITIONS)))
-        rep += ['- Open call %d -> %d (0x%04X -> 0x%04X): %s. %s; %s. Disposition: not yet (stage B1)' % (
-                s['site'], s['target'], s['site'], s['target'], s['level'], s['what'], re.sub(r'start\(s\) \([^)]*\)', 'start(s)', s['tried']))
-                for s in low]
+                   '(survey/%s): %d below machine-played, one `- Open call` line each below, and %d machine-played, counted on the '
+                   'ONE `- Machine-played calls` line. Copy these lines into games/%s.md (Suitability and coverage); B1 gives each '
+                   '`- Open call` its disposition (%s).%s'
+                   % (gate.group(1), len(items), OPEN_FILE, len(low), len(items) - len(low), ctx['slug'], ' | '.join(DISPOSITIONS),
+                      ' For all of them: %s.' % '; '.join(same) if same else ''))
+        rep += ['- Open call %d -> %d (0x%04X -> 0x%04X): %s. %s%s. Disposition: not yet (stage B1)' % (
+                s['site'], s['target'], s['site'], s['target'], s['level'], s['what'], ''.join('; ' + p for p in t if p not in same))
+                for s, t in zip(low, tried)]
         if len(low) < len(items) or _machine_used(ctx):
             rep.append(_machine_count_line(ctx, items))
         if gate.group(1) != 'OK':
             rep.append('Stronger evidence is welcome, never required: a recording that reaches them (docs/RECORDING_CHECKLIST.md), '
                        'then `check --rzx FILE`.')
+        done.append('OPEN CALLS (GATE %s): %d never seen running, each on its `- Open call` line in the notes (B1 gives each its '
+                    'disposition); %d machine-played (survey/%s).' % (gate.group(1), len(low), len(items) - len(low), OPEN_FILE))
+    ctx['pass_report'] = done
     return None
 
 
@@ -638,6 +679,9 @@ def _a0_notes(ctx):
     notes = _notes(ctx)
     if not _note_line(notes, 'Decision').lower().startswith('suitable'):
         return 'the Suitability section needs a line `Decision: suitable` (or `not suitable: why`, `needs a recording: what`)'
+    if not _person_rzx(ctx) and _machine_report(ctx) is not None and not GAMEPLAY.match(_note_line(notes, 'Gameplay reached')):
+        return ('the machine played (no recording of yours): games/%s.md needs a `- Gameplay reached:` line (MACHINE PLAY below '
+                'says how)' % ctx['slug'])
     why = _open_named(ctx)
     if why:
         return why
@@ -1060,18 +1104,29 @@ def journal_note(zpath):
             held = 'journal.jsonl' in z.namelist()
     except (OSError, zipfile.BadZipFile):
         held = False
-    return ['  zip 1 also holds journal.jsonl, a copy of this run\'s journal with local paths and user names removed: each stage\'s '
-            'checks, attempts, early stops and time, with the assistant and model stated (tokens only if you gave them). It goes '
-            'wherever zip 1 goes: tell the user it is there and let them read it before they send.'] if held else []
+    return ['  zip 1 also holds journal.jsonl (this run\'s checks, attempts, stops and time, with the assistant and model; local '
+            'paths and user names removed): tell the user it is there and let them read it before they send.'] if held else []
 
 
 def hand_in_lines(ctx):
     """What the agent tells the user at the end: the runner sends nothing."""
-    return ['HAND-IN (nothing has been sent: sending a file is the USER\'s action; do not upload, attach or push anything yourself):',
+    return ['HAND-IN: nothing has been sent. Sending is the USER\'s action: do not upload, attach or push anything yourself.',
             '  zip 1, toolkit files (no game data): %s' % _zip_path(ctx),
-            '  zip 2, YOUR GAME FILES: %s  - private, to the maintainer only; never a pull request, issue or public upload' % _zip2_path(ctx),
+            '  zip 2, YOUR GAME FILES (private: the maintainer only, never public): %s' % _zip2_path(ctx),
             ] + journal_note(_zip_path(ctx)) + [
-            'Show the user the file list and the upload line printed above, and ask them to send the zips.']
+            'Show the user the file list and the upload line above, and ask them to send the zips.']
+
+
+def echo_lines(lines, n):
+    """The last n lines of a step the agent must see (contribute's file list, upload line), without the exit line and the
+    lesson list under `Lessons added or changed` (field test: 7 of 28 lines, read by no user; the notes hold them)."""
+    out, skip = [], False
+    for l in lines[-n:]:
+        if l.startswith('Exit: ') or (skip and l.startswith('  ')):
+            continue
+        skip = l.startswith('Lessons added or changed')
+        out.append(l)
+    return out
 
 
 # --- what the user is told along the way: where we are, what it may cost, what else the conversion can add, what was seen ---
@@ -1132,32 +1187,28 @@ def cost_lines(rows=None):
         q = lambda f: xs[int(round(f * (len(xs) - 1)))]
         return q(.5), q(.25), q(.75), xs[-1]
     h, c = mid(v[0] for v in games.values()), [v[1] for v in games.values() if v[1]]
-    out = 'COST ESTIMATE from %d recorded conversions: about %.0f hours of assistant work in the middle case (middle half %.0f to %.0f; ' \
-          'most %.0f)' % ((len(games),) + h)
+    out = 'COST ESTIMATE from %d recorded conversions: about %.0f hours of assistant work (middle half %.0f to %.0f, most %.0f)' % (
+        (len(games),) + h)
     if len(c) >= COST_MIN_GAMES:
         out += ', about %d tool calls (middle half %d to %d)' % mid(c)[:3]
     return [out + '.',
-            '  Caveats: the assistants wrote these figures at stage close (the runner did not measure them); most come from an older '
-            'process and experienced hands; stages with no figure are left out, so totals read low; no token or money figures were '
-            'recorded, so this is time, not a price; the game itself decides most of it. A guide, not a quote.']
+            '  A guide, not a quote: the assistants wrote these figures themselves, mostly under an older process; stages with no '
+            'figure are left out (totals read low); time, not a price; the game decides most of it.']
 
 
-EXTRAS = (('SD card saving', 'docs/SDSAVE.md', 'a game that saves or loads to tape does it on the SD card; '
-           '`python -m nexclash.sdsave scan <SNAPSHOT>` says what saves'),
-          ('the G+H pause menu', 'docs/PAUSE-MENU.md', 'an in-game menu: pause, options, live settings, resume'),
-          ('tape and loader patches (.nxc)', 'docs/NXC_PATCHES.md', 'options the player picks on the loader menu, '
-           'a loading screen, a skipped manual check'),
-          ('colours', 'docs/COLOURS.md', 'colour sheets the user paints: more colours per figure, the Next palette'),
-          ('DMA / DDMA', 'docs/DDMA.md', 'faster screen copies, only where a measurement shows a gain'))
+EXTRAS = (('SD card saving', 'docs/SDSAVE.md', 'tape saves and loads go to the SD card (`python -m nexclash.sdsave scan <SNAPSHOT>`)'),
+          ('the G+H pause menu', 'docs/PAUSE-MENU.md', 'pause, options, live settings'),
+          ('loader options (.nxc)', 'docs/NXC_PATCHES.md', 'choices on the loader menu, a loading screen'),
+          ('colours', 'docs/COLOURS.md', 'colour sheets the user paints, the Next palette'),
+          ('DMA / DDMA', 'docs/DDMA.md', 'faster screen copies, where a measurement shows a gain'))
 
 
 def extras_lines(clash=None):
     """After A0: what this conversion could add beyond removing colour clash, so `no clash measured` never ends it alone."""
-    out = ['BEYOND COLOUR CLASH (tell the user; ask which they want; none is promised before a later stage measures it):']
+    out = ['BEYOND COLOUR CLASH (ask the user which they want; nothing is promised before a later stage measures it):']
     out += ['  - %s (%s): %s' % e for e in EXTRAS]
     if clash == 'NONE':
-        out.append('  The survey measured NO clash. That alone never ends a conversion: tell the user and ask whether any item '
-                   'above is worth it before anyone writes `Decision: not suitable`.')
+        out.append('  The survey measured NO clash. That never ends a conversion by itself: ask about the items above first.')
     return out
 
 
@@ -1176,7 +1227,7 @@ def coverage_lines(ctx):
     except (OSError, ValueError, AttributeError):
         frames = None
     rooms = 'not counted (the survey counts no rooms in a person\'s recording)'
-    if run.get('rzx'):
+    if _person_rzx(ctx):
         who = 'a person (the recording given to the runner)'
     else:
         who = 'the machine only (no recording: played_by machine; a title screen counts as well)'
@@ -1376,6 +1427,7 @@ def _b2_pace(ctx, report=None):
             print('\n'.join(kept[1:]))
             return None
     try:
+        sys.path.insert(0, ROOT)                        # the runner runs as a script: tools/ is on the path, the toolkit is not
         from nexclash import pacerun
         report = report or pacerun.report
         lines, _, _ = report(build_snapshot(ctx), nexes[0], os.path.join(ROOT, 'docs', 'sites', '%s.json' % ctx['slug']),
@@ -1384,8 +1436,9 @@ def _b2_pace(ctx, report=None):
     except Exception as e:      # noqa: BLE001 - a report, never a stop
         lines = ['Pace: not measured: %s' % str(e)[:200]]
     if any(l.startswith('Pace: not measured') for l in lines):
-        lines.append('  If the game waits for a key, write `- Pace start: <keys, e.g. SPACE then ENTER>` in games/%s.md; `- Pace pass: 0xADDR` '
-                     'names the address the game runs once a pass (its screen copy). Then run check again.' % ctx['slug'])
+        lines = [l.replace('; give one with --at ADDR', '') for l in lines]          # the runner reads the notes line instead
+        lines.append('  To measure: `- Pace pass: 0xADDR` in games/%s.md names code the game runs once a pass (its main loop or screen '
+                     'copy); `- Pace start: SPACE then ENTER` the keys that start a game. Then check again.' % ctx['slug'])
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, 'w', encoding='utf-8') as f:
         f.write('\n'.join([head] + lines) + '\n')
@@ -1404,10 +1457,11 @@ def _b2_look(ctx, make=None):
     nexes = sorted(glob.glob(os.path.join(ctx['rundir'], 'out', '*_sprites.nex')) + glob.glob(os.path.join(ctx['rundir'], 'out', '*.nex')))
     pairs = sorted(glob.glob(os.path.join(out, '*_flip.gif')))
     if not pairs and not glob.glob(os.path.join(out, '*_before.png')):
-        if make is None:
-            from nexclash import looksbs as make_mod
-            make = make_mod.make
         try:
+            if make is None:
+                sys.path.insert(0, ROOT)
+                from nexclash import looksbs as make_mod
+                make = make_mod.make
             res = make(build_snapshot(ctx), [run['rzx']], out, build=nexes[0] if nexes else None, moments=1, say=lambda *a: None)
         except Exception as e:      # noqa: BLE001 - the pictures are help for the user's look, not a test
             res = {'emulator': 'not used: %s' % str(e)[:100], 'pairs': []}
@@ -1415,13 +1469,15 @@ def _b2_look(ctx, make=None):
         why = res.get('emulator') or ''
     else:
         why = ''
-    ask = 'Ask the user: "does the after picture look like the before one - same scenery, same figures, same colours? what differs?"'
-    note = 'then write `- Look: YYYY-MM-DD, <their words>` in games/%s.md. Never answer for them' % ctx['slug']
+    ask = 'Ask the user: "same scenery, figures and colours? what differs?"'
+    note = 'Write their answer as `- Look: YYYY-MM-DD, <their words>` in games/%s.md. Never answer for them' % ctx['slug']
     if pairs:
-        raise Need('look: %s shows the original (before) and the build with its sprites (after), one second each, looping; the two PNGs beside it '
-                   'are the same pair (folder %s). %s %s' % (pairs[0], out, ask, note))
-    raise Need('look: only the before picture could be made (%s; folder %s). The after picture needs an emulator: ask the user to run the build '
-               '(%s) in one and compare it with the before PNG. %s %s' % (why or 'no emulator', out, nexes[0] if nexes else 'FOLDER/out/*.nex', ask, note))
+        raise Need('look: %s flips between the original (before) and the build (after); the two PNGs beside it are the same pair. %s %s'
+                   % (pairs[0], ask, note))
+    raise Need('look: only the before picture exists (%s; %s: the after one needs an emulator). Ask the user to run %s in an emulator and '
+               'compare it with that picture: "same scenery, figures and colours? what differs?" %s' % (
+                   (glob.glob(os.path.join(out, '*_before.png')) or [out])[0], why or 'no emulator',
+                   nexes[0] if nexes else 'FOLDER/out/*.nex', note))
 
 
 COVERAGE_STEP = 'the hand-in states its coverage (who played, frames and rooms seen, what was never seen) in the run journal'
@@ -1577,6 +1633,17 @@ def _secs(t):
 
 def _num(x):
     return x if isinstance(x, (int, float)) and not isinstance(x, bool) and x >= 0 else 0
+
+
+def one_per_run(journals):
+    """One journal per run. A runner folder also holds its contribution zip, whose journal.jsonl is a copy of the same run
+    taken before the last lines (field test: every count doubled). Same game and same first line: the longest is kept."""
+    best = {}
+    for rows in journals:
+        k = (rows[0].get('game'), rows[0].get('time'), rows[0].get('command'))
+        if k not in best or len(rows) > len(best[k]):
+            best[k] = rows
+    return list(best.values())
 
 
 def stage_report(journals):
@@ -2190,9 +2257,10 @@ def cmd_check(a, stages):
     for i, step in enumerate(steps):                                 # what the agent must see (contribute's file list, upload line)
         if step.echo:
             shown = _log_lines(os.path.join(a.dir, 'logs', '%s-a%d-s%d.log' % (stage, attempt, i)))
-            out += '\n' + '\n'.join(l for l in shown[-step.echo:] if not l.startswith('Exit: '))
-    if stage == 'A0':                                                # (a) what it may cost, (b) what else it could add
-        out += '\n' + '\n'.join(cost_lines() + extras_lines(_clash_word(ctx)))
+            out += '\n' + '\n'.join(echo_lines(shown, step.echo))
+    if stage == 'A0':          # what the machine played and the open calls in short (the notes hold them), cost, what else it could add
+        out += '\n' + '\n'.join(ctx.get('pass_report', report) + cost_lines() + extras_lines(_clash_word(ctx)))
+        report[:] = []
     if stage == 'B3':
         out += '\n' + '\n'.join(coverage_lines(ctx))
     if nxt == 'DONE' and run['path'] == 'contributor' and stage == 'B3':
@@ -2292,7 +2360,7 @@ def cmd_report(a, stages):
     """Stage by model from journals: runs, passes, attempts, early stops, time, tokens. --models / --into feed
     docs/stage_models.json."""
     paths = journal_paths(a.paths or [a.dir])
-    journals = [rows for rows in (journal_rows(p) for p in paths) if rows]
+    journals = one_per_run([rows for rows in (journal_rows(p) for p in paths) if rows])
     if not journals:
         print('report: no journal found in %s' % ', '.join(a.paths or [a.dir]))
         return 1
@@ -2300,14 +2368,13 @@ def cmd_report(a, stages):
     if a.into:
         rows = model_rows(groups)
         n = write_models(a.into, rows)
-        print('report: %d row(s) from %d journal(s) merged into %s (%d row(s) in it)' % (len(rows), len(journals), a.into, n))
+        print('report: %d row(s) from %d run(s) merged into %s (%d row(s) in it)' % (len(rows), len(journals), a.into, n))
         return 0
     if a.models:
         print(json.dumps({'results': model_rows(groups)}, indent=1))
         return 0
-    print('Stage report from %d journal(s). time min: first to last journal line of a run at that stage, summed; command s: the '
-          'runner commands\' own time; tokens: only numbers users gave. Lines from before a session was stated read %s.'
-          % (len(journals), UNSTATED))
+    print('Stage report from %d run(s) (a contribution zip\'s copy of a journal counts once). time min: first to last line at '
+          'the stage; command s: the commands\' own time; tokens: numbers users gave; no session stated: %s.' % (len(journals), UNSTATED))
     for line in report_lines(groups):
         print(line)
     return 0
@@ -2428,6 +2495,11 @@ def selfcheck():
         os.remove(os.path.join(tr, 'nojournal.zip'))
         found = journal_paths([tr])
         want(len(found) == 2 and len(journal_rows(found[0])) == 2, 'journal paths / old journal rows: %s' % found)
+        # field test: a runner folder holds its journal and the contribution zip with a shorter copy of it: one run, not two
+        open(os.path.join(tr, 'b', 'journal.jsonl'), 'w', encoding='utf-8').write('\n'.join(json.dumps(r) for r in new_l[:2]) + '\n')
+        runs = one_per_run([journal_rows(p) for p in journal_paths([tr])])
+        want(len(journal_paths([tr])) == 3 and len(runs) == 2 and sorted(len(r) for r in runs) == [2, 3], 'one journal per run: %s' % runs)
+        os.remove(os.path.join(tr, 'b', 'journal.jsonl'))
         g = stage_report([journal_rows(p) for p in found])
         want(g[('B1', UNSTATED, UNSTATED)]['attempts'] == 1 and g[('B1', UNSTATED, UNSTATED)]['span_s'] == 1800
              and g[('B1', 'Asst A', 'Model big')] ['passes'] == 1 and g[('B1', 'Asst A', 'Model big')]['tokens'] == 900
@@ -2735,6 +2807,19 @@ def selfcheck_user():
              and '0xA08C -> 0xAB3B (fallback)' in cv and '0xA100' not in cv and 'never seen at all' in cv, 'coverage, machine: ' + cv)
         cv = '\n'.join(coverage_lines(dict(cx, run=dict(cx['run'], rzx='r.rzx'))))
         want('a person' in cv and 'rooms seen: not counted' in cv, 'coverage, person: ' + cv)
+        cv = '\n'.join(coverage_lines(dict(cx, run=dict(cx['run'], rzx=_machine_rzx(cx)))))   # field test: both trials read "a person"
+        want('machine only' in cv and 'rooms seen: 3 ' in cv, 'coverage, the machine recording B1 keeps as `rzx`: ' + cv)
+        # field test: the runner runs as a script (tools/ on its path, not the toolkit): pace said "No module named 'nexclash'"
+        # and look stopped the check with a traceback
+        os.makedirs(os.path.join(tmp, 'out'))
+        open(os.path.join(tmp, 'out', 'g.nex'), 'wb').write(b'\0' * 64)
+        code = ('import os, sys\nsys.path[:] = [%r] + [p for p in sys.path[1:] if p and os.path.normcase(os.path.abspath(p)) != %r]\n'
+                'import runner\nc = {"slug": "zed_no_game", "rundir": %r, "run": {"snapshot": %r, "rzx": %r}}\nrunner._b2_pace(c)\n'
+                'try:\n    runner._b2_look(c)\nexcept runner.Need as e:\n    print("NEED", e)\n'
+                % (os.path.join(ROOT, 'tools'), os.path.normcase(ROOT), tmp, os.path.join(tmp, 'g.z80'), os.path.join(tmp, 'g.rzx')))
+        pr = subprocess.run([sys.executable, '-c', code], cwd=tmp, capture_output=True, text=True, timeout=300)
+        want('Pace: not measured' in pr.stdout and 'No module named' not in pr.stdout + pr.stderr and 'NEED look: only the before' in pr.stdout,
+             'pace / look as a script: %s %s' % (pr.stdout[-300:], pr.stderr[-300:]))
         want(_coverage(dict(cx, preview=True)) is None and not os.path.exists(os.path.join(tmp, 'journal.jsonl')), 'coverage journaled on a preview')
         _coverage(cx)
         _coverage(cx)
@@ -2859,6 +2944,24 @@ def selfcheck_path():
         json.dump({'inputs': 'Q A O P SPACE', 'rooms_seen': 6, 'ram_code': 900},
                   open(os.path.join(ctx['rundir'], 'discover', 'machine.discover.json'), 'w'))
         want(not any('THIN' in l for l in machine_play_lines(ctx)), 'A0: a machine recording of 5 keys and 6 rooms called thin')
+        # field test on two finished trials: the controls show with the machine's play; the notes must answer `Gameplay reached`
+        # (no trial wrote it); a PASS shows that answer and one open-calls line, not the lines already copied into the notes
+        mp = '\n'.join(machine_play_lines(ctx))
+        want('Controls the machine found' in mp and 'Q A O P SPACE' in mp and 'Start: none known' in mp, 'A0: no controls with the machine play: ' + mp)
+        rm = dict(ctx, run=dict(run, rzx=None), report=[])
+        want('`- Gameplay reached:` line' in (_a0_notes(rm) or ''), 'A0: machine play passed without `Gameplay reached`: %r' % _a0_notes(rm))
+        want('Gameplay reached' not in (_a0_notes(ctx) or ''), 'A0: a person\'s recording was asked for `Gameplay reached`')
+        need(_a0_verdict, rm)
+        pr = '\n'.join(rm['pass_report'])
+        want(pr.startswith('MACHINE PLAY') and 'FIRST' in pr and 'OPEN CALLS (GATE CHECK): 1 never seen running' in pr and '- Open call 41000' not in pr
+             and len(pr) < len('\n'.join(rm['report'])), 'A0: the PASS summary: ' + pr)
+        with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
+            f.write('- Gameplay reached: no, the title screen only\n')
+        need(_a0_verdict, rm)
+        want('Gameplay reached (notes, from machine.stuck.png): no, the title screen only' in '\n'.join(rm['pass_report'])
+             and 'Gameplay reached' not in (_a0_notes(rm) or ''), 'A0: the notes\' gameplay answer: %r' % rm['pass_report'])
+        want(not _person_rzx(dict(ctx, run=dict(run, rzx=_machine_rzx(ctx)))) and _person_rzx(ctx),
+             'the machine\'s own recording (B1 on keeps it as `rzx`) was taken for a person\'s')
         shutil.rmtree(os.path.join(ctx['rundir'], 'discover'))
         need(_a0_verdict, dict(ctx, report=[]))             # open_calls.json as the person-played run wrote it
         msg = _a0_notes(ctx) or ''
@@ -2945,14 +3048,15 @@ def selfcheck_path():
             pc_calls.append((nex, at, keys, start))
             if start:
                 return ['Pace: DEFICIT 20 % (ratio 0.80). Not a failure: a correction plan follows.', 'Correction plan (run no keys):'], 0.8, {}
-            return ['Pace: not measured: no pass address'], None, {}
+            return ['Pace: not measured: no pass address (in 1500 frames; give one with --at ADDR)'], None, {}
         with contextlib.redirect_stdout(io.StringIO()) as so:
             want(_b2_pace(lk, fake_pace) is None and not pc_calls and 'no build' in so.getvalue(), 'B2 pace: no build did not say so')
         os.makedirs(os.path.join(t, 'F', 'out'), exist_ok=True)
         open(os.path.join(t, 'F', 'out', 'zed.nex'), 'wb').write(b'NEX')
         open(notes, 'w').write('# Zed\n')
         with contextlib.redirect_stdout(io.StringIO()) as so:
-            want(_b2_pace(lk, fake_pace) is None and 'Pace start' in so.getvalue(), 'B2 pace: no pass did not say how to give the start keys')
+            want(_b2_pace(lk, fake_pace) is None and 'Pace start' in so.getvalue() and 'Pace pass: 0xADDR' in so.getvalue()
+                 and '--at' not in so.getvalue(), 'B2 pace: no pass did not say how to give the pass and start keys (not a CLI flag)')
         os.remove(os.path.join(t, 'F', 'pace', 'PACE.txt'))
         os.makedirs(os.path.join(t, 'F', 'discover'), exist_ok=True)
         json.dump({'start': 'SPACE then ENTER', 'inputs': 'W D A'}, open(os.path.join(t, 'F', 'discover', 'machine.discover.json'), 'w'))
@@ -2987,6 +3091,8 @@ def selfcheck_path():
          any(a_[1:2] == ['contribute'] and '--reference' in a_ and '--journal' in a_ for a_ in argv3), 'B3 contributor lacks a closing check or a zip')
     want(any(s_.echo for s_ in b3(c3)) and 'zip 2' in ' '.join(hand_in_lines(dict(c3, rundir='F'))) and 'USER' in hand_in_lines(c3)[0],
          'B3 hand-in does not show contribute output or say the user sends')
+    el = echo_lines(['x', 'Files:', '  a.py', 'Lessons added or changed: 2', '  g.md [one]', '  g.md [two]', 'Upload it: L', '  zip 2', 'Exit: 0'], 40)
+    want(el == ['x', 'Files:', '  a.py', 'Lessons added or changed: 2', 'Upload it: L', '  zip 2'], 'B3 echo lines: %s' % el)
     want([s_.argv[:2] for s_ in a0(dict(c3, stage='A0')) if s_.argv][:1] == [['-m', 'nexclash.survey']], 'A0 does not start with the survey')
     want(any(s_.fn is _open_disposed for s_ in b1(dict(c3, stage='B1'))) and any(s_.fn is _open_disposed for s_ in b3(c3)) and
          any(s_.fn is _open_disposed for s_ in b3(dict(c3, run=dict(c3['run'], path='maintainer')))),
@@ -3235,6 +3341,8 @@ def main(argv=None, stages=None):
         r += pacerun.selfcheck()            # the pace simulator and its report (B2 pace step)
         from nexclash import controls, discover
         r += controls.selfcheck() + discover.selfcheck()   # controls as data (kb entry `controls`) and the machine player's key effects
+        from nexclash import survey
+        r += survey.selfcheck()             # the A0 survey: refusals and the back buffer writers' text
         for x in r:
             print('FAIL ' + x)
         print('runner selfcheck: %s' % ('FAIL' if r else 'PASS'))

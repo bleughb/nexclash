@@ -185,15 +185,26 @@ def problems(c):
 
 
 def lines(c):
-    """The controls dict -> text lines for a status screen."""
+    """The controls dict -> text lines for a status screen: keys with the same function, how and effect share one line;
+    keys only read by the code (their half-row was read: each may be one of five) are one line at the end."""
     if not c:
         return ['Controls: unknown (the machine player has not run)']
-    t = ', '.join('%s (%s)' % (x['type'], x['how']) for x in c.get('input_types', [])) or 'unknown'
+    t = ', '.join(x['type'] if x['how'] == 'unknown' else '%s (%s)' % (x['type'], x['how'])
+                  for x in c.get('input_types', [])) or 'unknown'
     s = c.get('start') or {}
+    seq = ' then '.join(s.get('sequence') or [])
     out = ['Inputs: %s%s' % (t, '; ports read %s' % ' '.join(c['ports_read']) if c.get('ports_read') else ''),
-           'Start: %s (%s)' % (' then '.join(s.get('sequence') or []) or 'none', s.get('how', 'unknown'))]
+           'Start: %s' % ('%s (%s)' % (seq, s.get('how', 'unknown')) if seq else 'none known')]
+    groups, read = {}, []
     for k in c.get('keys', []):
-        out.append('  %-8s %-10s %-22s %s' % (k['key'], k['function'], k['how'], k['effect']))
+        if k['how'] == 'read from the code' and k['function'] == 'unknown':
+            read.append(k['key'])
+        else:
+            groups.setdefault((k['function'], k['how'], k['effect']), []).append(k['key'])
+    for (fn, how, eff), ks in groups.items():
+        out.append('  %s: %s; %s; %s' % (' '.join(ks), fn if fn != 'unknown' else 'function unknown', how, eff))
+    if read:
+        out.append('  read by the code only, effect unknown (a half-row was read: each may be one of five keys): %s' % ' '.join(read))
     if not c.get('keys'):
         out.append('  no key known')
     return out
@@ -240,8 +251,13 @@ def selfcheck():
         bad.append('controls: keys %r' % c['keys'])
     if c['start'] != {'sequence': ['SPACE', 'ENTER'], 'how': 'seen to respond'} or [t['type'] for t in c['input_types']] != ['keyboard', 'kempston']:
         bad.append('controls: start / types %r %r' % (c['start'], c['input_types']))
-    if problems(c) or not problems({'schema': 1, 'keys': [{'key': 'P'}]}) or 'P        right' not in '\n'.join(lines(c)):
+    if problems(c) or not problems({'schema': 1, 'keys': [{'key': 'P'}]}) or '  P: right; seen to respond; ink moved right' not in '\n'.join(lines(c)):
         bad.append('controls: format %r %r' % (problems(c), lines(c)))
+    many = from_discover({'inputs': 'P O I', 'inputs_read': 'keyboard: P O I U Y 1 2 3 4 5 Q W E R T'})
+    ls = lines(many)            # field test: one line per key made 16 lines; now same facts share a line
+    if (len(ls) != 4 or ls[2] != '  P O I: function unknown; seen to respond; not measured' or ': U Y 1 2 3 4 5 Q W E R T' not in ls[3]
+            or lines(from_discover({'inputs': 'Q'}))[:2] != ['Inputs: unknown', 'Start: none known']):
+        bad.append('controls: grouped lines %r' % ls)
     c2 = from_discover({'start': 'none detected', 'inputs': 'none responded', 'inputs_read': 'none in 600 frames'},
                        '- Controls start: SPACE then 1\n')
     if c2['keys'] or c2['start'] != {'sequence': ['SPACE', '1'], 'how': 'confirmed by a person'} or c2['input_types'][0]['how'] != 'unknown':

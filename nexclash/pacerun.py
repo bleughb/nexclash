@@ -261,15 +261,13 @@ def _name(a, syms):
     return 'hook at 0x%04X' % a
 
 
-def techniques(hooks_t):
-    """The known techniques for where the time goes (the lesson cards and docs the plan names)."""
-    return ['the hook at 28 MHz throughout (NR 7 = 3 on entry, restored on exit): time at a lower speed costs 2-8 times as much',
-            'block copies, clears and pattern uploads by the DMA instead of loops (docs/DDMA.md 12-25: the crossover; '
-            '`python tools/knowledge.py lessons dma`, `... lessons blitter`)',
-            'do less: skip work the hardware does for you (sprites over the scenery need no cut-out of the buffer every '
-            'pass; copy only the rows that changed)',
-            'only then a pace limiter, never to hide a deficit: it holds a fast build to the original\'s pace '
-            '(`python tools/knowledge.py lessons pace`)']
+def techniques(hooks_t, slow=True):
+    """The known techniques for where the time goes (the lesson cards and docs the plan names). slow: some hook time is
+    below 28 MHz (else the 28 MHz item is left out: it would not help)."""
+    return (['the hook at 28 MHz throughout (NR 7 = 3 on entry, restored on exit): a lower speed costs 2-8 times as much'] if slow else []) + [
+        'the DMA for block copies, clears and pattern uploads (docs/DDMA.md 12-25; `python tools/knowledge.py lessons dma`)',
+        'do less: sprites over the scenery need no cut-out of the buffer every pass; copy only the rows that changed',
+        'a pace limiter only after that, never to hide a deficit (`python tools/knowledge.py lessons pace`)']
 
 
 def lines(res):
@@ -279,9 +277,9 @@ def lines(res):
         out.append('Pace: not measured: no pass address (no hooked site the original ran at most once a frame in %d '
                    'frames; give one with --at ADDR)' % fr)
         return out, None
-    out.append('Pace: passes = executions of 0x%04X (%s) in %d frames, the toolkit\'s simulator (no contention; '
-               'NR 7 speed switches counted)%s. Compare the ratio: the counts are the model\'s, not an emulator\'s' % (
-                   p, res['pass_name'], fr, '; start keys %s' % res['start'] if res.get('start') else ''))
+    out.append('Pace: passes of 0x%04X (%s) in %d frames%s; the toolkit\'s simulator (no contention, NR 7 speed switches '
+               'counted): compare the ratios, not the counts' % (
+                   p, res['pass_name'], fr, ', start keys %s' % res['start'] if res.get('start') else ''))
     worst = None
     for r in res['runs']:
         o, c = r['orig']['counts'].get(p, 0), r['conv']['counts'].get(p, 0)
@@ -308,9 +306,13 @@ def lines(res):
     out.append('Correction plan (run %s):' % (', '.join(r['keys']) or 'no keys'))
     extra = (c['busy'] - o['busy'] * nc / max(o['counts'].get(p, 1), 1)) / 8 / nc
     out.append('  1. where the time goes: busy T a pass +%d over the original; by hook (calls, T a pass in 3.5 MHz T, share at each speed):' % extra)
-    for a, (n, cy, by) in sorted(c['hooks'].items(), key=lambda kv: -kv[1][1])[:6]:
+    ranked = sorted(c['hooks'].items(), key=lambda kv: -kv[1][1])
+    shown = [h for h in ranked if h[1][1] * 100 >= ranked[0][1][1]][:6]      # hooks under 1 % of the busiest are counted, not listed
+    for a, (n, cy, by) in shown:
         out.append('     %-26s %6d calls, %7d T a pass, %s' % (_name(a, res['syms']), n, cy / 8 / nc, ', '.join(
             '%s MHz %d%%' % (SPEEDS[i], 100 * by[i] // max(cy, 1)) for i in range(4) if by[i])))
+    if len(shown) < len(ranked):
+        out.append('     (%d more hook(s), each under 1 %% of the busiest)' % (len(ranked) - len(shown)))
     slow = [a for a, (n, cy, by) in c['hooks'].items() if (by[0] + by[1] + by[2]) / 8 / nc > 0.05 * max(extra, 1)]
     top = max(c['hooks'].items(), key=lambda kv: kv[1][1], default=None)
     say = []
@@ -321,12 +323,11 @@ def lines(res):
     if not c['hooks']:
         say.append('no hook time: the cost is in game code the build changed, or in waits')
     out.append('  2. techniques that apply%s' % (': ' + '; '.join(say) + '.' if say else ':'))
-    for t in techniques(c['hooks']):
+    for t in techniques(c['hooks'], bool(slow) or not top or top[1][2][3] * 10 < top[1][1] * 9):
         out.append('     - ' + t)
     out.append('  3. hand on: %s' % (
-        'yes: a deficit over %d %% is a hook rewrite, Builder-tier work: give this plan to a session on a model that '
-        'docs/stage_models.json lists as passing B1 (the hooks). The stage still passes; write the deficit in the notes '
-        'as an owed item' % round((1 - HAND_ON) * 100) if worst < HAND_ON else
+        'yes (a deficit over %d %% is a hook rewrite): give this plan to a model docs/stage_models.json lists as passing B1. '
+        'The stage still passes; write the deficit in the notes as owed' % round((1 - HAND_ON) * 100) if worst < HAND_ON else
         'not needed: a small deficit; note it as an owed item and fix it while the hooks are open'))
     return out, worst
 
@@ -395,8 +396,15 @@ def selfcheck():
     if not (w is not None and w < DEFICIT and 'DEFICIT' in txt and 'FIRST: h_slow 0x2000' in txt and 'below 28 MHz' in txt
             and 'hand on: yes' in txt and 'DDMA.md' in txt):
         bad.append('pacerun: a slow hook gave no plan: %s' % txt[:300])
+    # field test (a finished trial's build): hooks of a few T each filled the list, and the 28 MHz advice was printed for a
+    # hook already at 28 MHz; now hooks under 1 % of the busiest are counted on one line, the 28 MHz item only when it helps
+    tiny = dict(slow, hooks={**slow['hooks'], 0x2100: (1, 8, [8, 0, 0, 0])})
+    txt2 = '\n'.join(lines(mk(orig0, tiny))[0])
+    if '28 MHz throughout' not in txt or '(1 more hook(s), each under 1 %' not in txt2 or 'hook at 0x2100' in txt2:
+        bad.append('pacerun: small hooks or the 28 MHz item: %s' % txt2[:400])
     ln, w = lines(mk(orig0, go(200, 3)))                   # a big hook at 28 MHz: shrink its work, not its clock
-    if not (w is not None and w < DEFICIT and 'already runs at 28 MHz' in '\n'.join(ln) and 'FIRST' not in '\n'.join(ln)):
+    if not (w is not None and w < DEFICIT and 'already runs at 28 MHz' in '\n'.join(ln) and 'FIRST' not in '\n'.join(ln)
+            and '28 MHz throughout' not in '\n'.join(ln)):
         bad.append('pacerun: a slow 28 MHz hook was not named as the work to shrink: %s' % ln)
     ln, w = lines(mk(orig0, fast))
     if 'no deficit' not in '\n'.join(ln) or 'Correction plan' in '\n'.join(ln):
