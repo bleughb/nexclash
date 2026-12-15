@@ -6,6 +6,8 @@
     python tools/runner.py [-d FOLDER] check     RUNS the exit test itself: one line PASS / FAIL / RUNNING / PARKED
     python tools/runner.py [-d FOLDER] watch     for the user, in a second terminal: progress of the running step (free)
     python tools/runner.py [-d FOLDER] unpark --reason TEXT --user-words "THE USER'S REPLY"
+    python tools/runner.py [-d FOLDER] stop --reason TEXT --done T --unproven T [--corrections T] --next-step T
+                                                 an early stop: no attempt, journaled, hand-over section in RESUME.md
     python tools/runner.py [-d FOLDER] status    one line per RUN.json found under FOLDER
     python tools/runner.py ownfiles --slug NAME [--base REF]   exit 1 and the list when the branch changes files that are not the game's
     python tools/runner.py --selfcheck           planted tests, no game data
@@ -18,7 +20,7 @@ not be a tracked part of this repo: a folder inside it is refused unless git ign
 Stop rules: two failed attempts at one stage, or two fails with the same failing line, park the game; a stage is never
 re-entered after PASS. Only a failed COMMAND counts as an attempt: a missing file or a killed step does not. A step's command
 never trusts a log an assistant wrote: check starts it itself (run_logged.py). `check --timeout S` waits S seconds (default 90).
-Every init / next / check / unpark appends one scrubbed JSON line to journal.jsonl beside RUN.json (see scrub()).
+Every init / next / check / unpark / stop appends one scrubbed JSON line to journal.jsonl beside RUN.json (see scrub()).
 """
 import argparse
 import contextlib
@@ -182,6 +184,72 @@ def tier_line(name):
     """The one line `next` prints about the capability a stage needs."""
     t = STAGE_TIER.get(name)
     return 'Capability tier: %s - %s.' % (t, TIERS[t]) if t else ''
+
+
+FRESH = ('a fresh session is cheaper because it does not carry this stage\'s long history, which a continued session '
+         'pays for again with every message')
+
+
+def tier_advice(stage, nxt):
+    """The one sentence a PASS prints: does the next stage need a higher, lower or equal tier, and what the user does."""
+    a, b = STAGE_TIER.get(stage), STAGE_TIER.get(nxt)
+    if not a or not b:
+        return ''
+    rank = list(TIERS)
+    if rank.index(b) > rank.index(a):
+        return ('Model: %s needs a HIGHER tier (%s, this stage was %s): start %s in a fresh session with a stronger model; %s.'
+                % (nxt, b, a, nxt, FRESH))
+    if rank.index(b) < rank.index(a):
+        return ('Model: %s needs a LOWER tier (%s, this stage was %s): start %s in a fresh session; a smaller, cheaper model will do, '
+                'and %s.' % (nxt, b, a, nxt, FRESH))
+    return 'Model: %s needs the EQUAL tier (%s): start %s in a fresh session with the same model; %s.' % (nxt, b, nxt, FRESH)
+
+
+MEASURED = 'docs/stage_models.json'      # measured results per stage and model (the one place model names appear)
+
+
+def measured_rows(path=None):
+    try:
+        with open(path or os.path.join(ROOT, MEASURED), encoding='utf-8') as f:
+            return json.load(f).get('results', [])
+    except (OSError, ValueError):
+        return []
+
+
+def known_lines(stage, rows):
+    """What `next` prints from the measurements: worked / stopped early at this stage, labelled as few-game measurements."""
+    rows = [r for r in rows if r.get('stage') == stage]
+    if not rows:
+        return []
+    ok = ['%s (%d game%s)' % (r['model'], r['games'], '' if r['games'] == 1 else 's') for r in rows if r.get('result') == 'passed']
+    no = ['%s (%d game%s)' % (r['model'], r['games'], '' if r['games'] == 1 else 's') for r in rows if r.get('result') != 'passed']
+    out = ['Known to work at %s: %s.' % (stage, ', '.join(ok) if ok else 'none measured yet')]
+    if no:
+        out.append('Stopped early at %s: %s.' % (stage, ', '.join(no)))
+    out.append('(Measurements on few games, not a guarantee or a rule: any model that passes the exit test is fine; %s.)' % MEASURED)
+    return out
+
+
+HANDOVER_START, HANDOVER_END = '<!-- hand-over: written by runner stop -->', '<!-- end of hand-over -->'
+
+
+def handover_text(stage, reason, done, unproven, corrections, next_step, when):
+    """The fixed hand-over section `stop` writes into RESUME.md (replacing an earlier one)."""
+    return '\n'.join([HANDOVER_START, '## Hand-over: early stop at %s (%s)' % (stage, when),
+                      'Reason: %s' % reason, '', '### Done', done, '', '### Unproven (leads to check against the code, not facts)',
+                      unproven, '', '### Corrections (earlier notes found wrong)', corrections, '',
+                      '### Exact next step', next_step, '', 'No attempt was spent: `next` then continues %s.' % stage, HANDOVER_END])
+
+
+def write_handover(path, section):
+    old = open(path, encoding='utf-8').read() if os.path.isfile(path) else ''
+    i, j = old.find(HANDOVER_START), old.find(HANDOVER_END)
+    if i >= 0 and j > i:
+        new = old[:i] + section + old[j + len(HANDOVER_END):]
+    else:
+        new = old.rstrip('\n') + ('\n\n' if old.strip() else '') + section + '\n'
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(new)
 
 
 class Stage:
@@ -1533,6 +1601,12 @@ def cmd_next(a, stages):
                                                                  run['attempts'].get(st.name, 0) + 1, MAX_ATTEMPTS))
         if tier_line(st.name):
             print(tier_line(st.name))
+        for line in known_lines(st.name, measured_rows()):
+            print(line)
+        ho = run.get('handover')
+        if ho and ho.get('stage') == st.name:
+            print('Hand-over: an earlier session stopped early here (%s). The notes in RESUME.md (its hand-over section and anything '
+                  'before it) are LEADS to check against the code and a run, not facts: confirm each before you build on it.' % ho['time'])
         print('Runner folder: %s   (RESUME.md lives there, never in the checkout; no commit holds it)\n' % os.path.abspath(a.dir))
         print(page_text(st, run, run['path']).rstrip())
         if st.name in ('A1', 'B1', 'B2'):
@@ -1548,7 +1622,9 @@ def cmd_next(a, stages):
         except Need as e:
             print('(needs first: %s)' % e)
         print('\n## Runner stop rule\nTwo failed attempts at this stage, or two fails with the same failing line, park the game '
-              '(check exits 3). Stop at the EXIT line; never start the next stage in this session.')
+              '(check exits 3). Stop at the EXIT line; never start the next stage in this session.\n'
+              'Stopping before the EXIT line (stage too hard for this model, session too long) spends no attempt: '
+              'python tools/runner.py -d FOLDER stop --reason WHY --done ... --unproven ... --corrections ... --next-step ...')
     journal(a.dir, run, 'next', code, t0=t0, result='NEXT' if code == 0 else 'PARKED')
     return code
 
@@ -1666,6 +1742,8 @@ def cmd_check(a, stages):
             out += '\n' + '\n'.join(l for l in shown[-step.echo:] if not l.startswith('Exit: '))
     if nxt == 'DONE' and run['path'] == 'contributor' and stage == 'B3':
         out += '\n' + '\n'.join(hand_in_lines(ctx))
+    if tier_advice(stage, nxt):
+        out += '\n' + tier_advice(stage, nxt)
     return done(0, out, result='PASS')
 
 
@@ -1692,6 +1770,36 @@ def cmd_unpark(a, stages):
     save(a.dir, run)
     print('unparked %s: attempts reset; reason and the user\'s words recorded' % stage)
     journal(a.dir, run, 'unpark', 0, line='reason: %s; user said: %s' % (a.reason, a.user_words), t0=t0, stage=stage, attempt=0, result='UNPARKED')
+    return 0
+
+
+def cmd_stop(a, stages):
+    """An early stop: no attempt spent, a journal line, and the fixed hand-over section in RESUME.md (runner folder)."""
+    t0 = time.time()
+    run = load(a.dir)
+    if not run or run['stage'] == 'DONE':
+        print('stop: no stage is running here')
+        return 1
+    if throwaway(a.reason):
+        print('stop: refused. --reason must say why this session stops (at least 3 words, 12 characters), e.g. '
+              '"the hook debug needs a stronger model"')
+        return 2
+    empty = [n for n in ('done', 'unproven', 'next_step') if not (getattr(a, n) or '').strip()]
+    if empty:
+        print('stop: refused. Give --%s (write "nothing" when that is the truth)' % ' --'.join(n.replace('_', '-') for n in empty))
+        return 2
+    stage, when = run['stage'], now()
+    section = handover_text(stage, a.reason.strip(), a.done.strip(), a.unproven.strip(), (a.corrections or '').strip() or 'none',
+                            a.next_step.strip(), when)
+    path = os.path.join(a.dir, 'RESUME.md')
+    write_handover(path, section)
+    run['handover'] = {'time': when, 'stage': stage, 'reason': a.reason.strip()}
+    save(a.dir, run)
+    journal(a.dir, run, 'stop', 0, line='reason: %s' % a.reason.strip(), t0=t0, stage=stage, attempt=0, result='STOPPED')
+    print('stopped %s early: no attempt spent; hand-over written to %s' % (stage, path))
+    print('Next: a fresh session runs `python tools/runner.py -d %s next`; it reads the hand-over as leads to check.' % a.dir)
+    for line in known_lines(stage, measured_rows())[:2]:
+        print(line)
     return 0
 
 
@@ -1764,6 +1872,29 @@ def selfcheck():
         want(6 <= len(meaning.split()) <= 10, 'tier %s: meaning is not 6 to 10 words: %s' % (t, meaning))
         want(not re.search(r'claude|opus|sonnet|haiku|gpt|gemini|openai|anthropic|llama|mistral|qwen', t + meaning, re.I), 'tier %s names a model or vendor' % t)
     want(tier_line('B2').startswith('Capability tier: Builder - ') and '\n' not in tier_line('B2'), 'tier line shape')
+    # model guidance on a pass: higher / lower / equal tier for the next stage, one sentence that says why a fresh session
+    for st_, nx_, word in (('A0', 'A1', 'HIGHER'), ('A1', 'B1', 'HIGHER'), ('B1', 'B2', 'EQUAL'), ('B2', 'B3', 'LOWER')):
+        adv = tier_advice(st_, nx_)
+        want(word in adv and 'fresh session is cheaper' in adv and '\n' not in adv and adv.count('. ') == 0, 'tier advice %s->%s: %s' % (st_, nx_, adv))
+    want(tier_advice('B3', 'DONE') == '' and tier_advice('F1', 'F2') == '', 'tier advice where no tier is known')
+    # measured results per stage and model: the data file is well formed, and `next` labels them as few-game measurements
+    rows_m = measured_rows()
+    want(rows_m and all(r.get('stage') in STAGE_TIER and r.get('model') and r.get('result') in ('passed', 'stopped early')
+                        and isinstance(r.get('games'), int) and r['games'] >= 1 for r in rows_m), 'docs/stage_models.json malformed')
+    kl = known_lines('B1', [{'stage': 'B1', 'model': 'M big', 'result': 'passed', 'games': 1},
+                            {'stage': 'B1', 'model': 'M small', 'result': 'stopped early', 'games': 2}, {'stage': 'A0', 'model': 'X', 'result': 'passed', 'games': 1}])
+    want(len(kl) == 3 and kl[0] == 'Known to work at B1: M big (1 game).' and 'M small (2 games)' in kl[1] and 'X' not in ' '.join(kl)
+         and 'few games' in kl[2], 'known lines: %s' % kl)
+    want(known_lines('A0', []) == [], 'known lines with no measurement')
+    # the hand-over section: written once, replaced (not doubled) by a second stop, earlier notes kept
+    with tempfile.TemporaryDirectory() as th:
+        rp = os.path.join(th, 'RESUME.md')
+        open(rp, 'w', encoding='utf-8').write('# notes\nold lead\n')
+        write_handover(rp, handover_text('B1', 'r one', 'd', 'u', 'none', 'n', 't1'))
+        write_handover(rp, handover_text('B1', 'r two', 'd', 'u', 'none', 'n', 't2'))
+        txt_h = open(rp, encoding='utf-8').read()
+        want(txt_h.startswith('# notes\nold lead') and txt_h.count(HANDOVER_START) == 1 and 'r two' in txt_h and 'r one' not in txt_h
+             and all(h in txt_h for h in ('### Done', '### Unproven', '### Corrections', '### Exact next step')), 'hand-over section: ' + txt_h)
     # own-files scan
     want(not foreign_files('zed', [('nexclash/zed.py', 9, 0), ('games/zed.md', 3, 0), ('docs/kb/games/zed.json', 1, 0),
                                    ('nexclash/engines.py', 1, 0), ('nexclash/detectors.py', 6, 0)],
@@ -1844,6 +1975,17 @@ def selfcheck():
         want(go('unpark', '--reason', 'probe corrected so it can pass', '--user-words', 'yes, try it again now')[0] == 0 and not load(tmp)['parked'],
              'unpark failed')
         want(load(tmp)['unparked'][-1]['user_words'] == 'yes, try it again now', "the user's words were not recorded")
+        # an early stop: needs a reason, spends no attempt, is journaled, writes the hand-over; `next` then calls the notes leads
+        att0 = dict(load(tmp)['attempts'])
+        want(go('stop', '--reason', 'x', '--done', 'd', '--unproven', 'u', '--next-step', 'n')[0] == 2, 'stop without a real reason accepted')
+        want(go('stop', '--reason', 'needs a stronger model here', '--done', ' ', '--unproven', 'u', '--next-step', 'n')[0] == 2, 'stop with empty --done accepted')
+        code, text = go('stop', '--reason', 'needs a stronger model here', '--done', 'probe written', '--unproven', 'line two',
+                        '--corrections', 'note 3 was wrong', '--next-step', 'run check')
+        rs = open(os.path.join(tmp, 'RESUME.md'), encoding='utf-8').read()
+        want(code == 0 and load(tmp)['attempts'] == att0 and 'note 3 was wrong' in rs and 'run check' in rs and 'early stop at F2' in rs,
+             'stop: %s %s' % (code, text))
+        want(json.loads(open(os.path.join(tmp, 'journal.jsonl'), encoding='utf-8').read().splitlines()[-1])['result'] == 'STOPPED', 'stop not journaled')
+        want('LEADS to check against the code' in go('next')[1], 'next after a hand-over does not call the notes leads')
         setctl('same line')
         go('check', '--timeout', '30')
         code, text = go('check', '--timeout', '30')         # same failing line twice (attempt 2 = cap, same-line named)
@@ -2309,6 +2451,12 @@ def main(argv=None, stages=None):
     p = sub.add_parser('unpark', parents=[common])
     p.add_argument('--reason', required=True, help='what will be different this time (the user decides; not a throwaway line)')
     p.add_argument('--user-words', required=True, help="the user's own reply, quoted")
+    p = sub.add_parser('stop', parents=[common], help='stop this stage early: no attempt spent, journaled, hand-over section in RESUME.md')
+    p.add_argument('--reason', required=True, help='why this session stops (not a throwaway line)')
+    p.add_argument('--done', required=True, help='what is done and proven by a run')
+    p.add_argument('--unproven', required=True, help='what is believed but not yet proven')
+    p.add_argument('--corrections', default='', help='earlier notes found wrong (default: none)')
+    p.add_argument('--next-step', required=True, help='the exact next step (a command or a file and line)')
     sub.add_parser('status', parents=[common])
     p = sub.add_parser('watch', parents=[common], help='for the user, in a second terminal: progress of the running step, a dot every few seconds')
     p.add_argument('--every', type=float, default=5, help='seconds between looks (default 5)')
@@ -2337,7 +2485,7 @@ def main(argv=None, stages=None):
     if a.cmd == 'ownfiles':
         return cmd_ownfiles(a)
     a.dir = os.path.abspath(a.dir or os.getcwd())
-    return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name, 'dis': cmd_dis, 'refs': cmd_refs}[a.cmd](a, stages)
+    return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name, 'dis': cmd_dis, 'refs': cmd_refs, 'stop': cmd_stop}[a.cmd](a, stages)
 
 
 if __name__ == '__main__':
