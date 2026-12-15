@@ -1,0 +1,29 @@
+{
+ "id": "lesson.run-the-rules-where-the-code-is-written",
+ "kind": "method",
+ "claim": "A rule that is checked only at the last stage is broken at the first and fixed at the last, after the proof was run. Run each code rule in the exit test of the stage that writes the code, on the game's own files.",
+ "limit": "Covers the rules `selftest.py --rules` reports. The assistant also wrote its own disassembler until the stage printed the tools it already had: name the tools at the stage that needs them.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Trial 2026-12-15: an engine written at B1 held 18 hardware address literals. Only the B3 check ran the rule; the fix there voided the verify stamp and cost the run its one counted failure.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "rules",
+  "hardware literal",
+  "hwaddr",
+  "stamp",
+  "exit test",
+  "stage",
+  "tools"
+ ],
+ "enforced_by": [
+  "tools/runner.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.0.11"
+}

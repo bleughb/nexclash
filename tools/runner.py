@@ -23,6 +23,7 @@ Every init / next / check / unpark appends one scrubbed JSON line to journal.jso
 import argparse
 import contextlib
 import fnmatch
+import glob
 import io
 import json
 import os
@@ -633,6 +634,31 @@ REF_OPS = dict([(0xCD, 'CALL'), (0xC3, 'JP')] + [(0xC4 + 8 * i, 'CALL %s,' % c) 
                + [(0x01, 'LD BC,'), (0x11, 'LD DE,'), (0x21, 'LD HL,')])
 
 
+def stage_lessons(stage, facts, rows, top=6):
+    """The shared lessons tagged for this stage (`"stage": ["B1"]`) that the game's facts do not rule out, as one line each.
+    The stage pages do not grow: what a stage needs to know beyond its steps is a lesson card, shown only where it applies."""
+    ok = [x for x in rows if stage in (x.get('stage') or []) and x.get('status') != 'retired'
+          and not any(k in facts and facts[k] != v for k, v in (x.get('facts') or {}).items())]
+    ok.sort(key=lambda x: (-len(x.get('facts') or {}), x.get('id', '')))
+    return ['- %s: %s  (`python tools/knowledge.py lessons --show %s`)' % (x.get('kind'), x.get('claim'), x.get('id')) for x in ok[:top]]
+
+
+def _stage_lessons(stage, slug):
+    rows, facts = [], {}
+    for p in sorted(glob.glob(os.path.join(ROOT, 'docs', 'kb', 'lessons', '*.json'))):
+        try:
+            rows.append(json.load(open(p, encoding='utf-8')))
+        except (OSError, ValueError):
+            pass
+    try:
+        sys.path.insert(0, os.path.join(ROOT, 'tools'))
+        import knowledge
+        facts = knowledge.game_facts(json.load(open(os.path.join(ROOT, 'docs', 'kb', 'games', slug + '.json'), encoding='utf-8'))) or {}
+    except Exception:
+        facts = {}
+    return stage_lessons(stage, facts, rows)
+
+
 def hex_operands(op):
     """Numbers of three digits or more as 0xHEX: addresses read the same as in the notes and the survey."""
     return re.sub(r'(?<![0-9A-Za-z])(\d{3,5})(?![0-9A-Za-z])', lambda m: '0x%04X' % int(m.group(1)) if int(m.group(1)) > 255 else m.group(1), op)
@@ -705,7 +731,11 @@ def _b1_files(ctx):
         return 'docs/sites/%s.json.planned still exists: rename it to the final sites table' % s
     try:
         with open(os.path.join(ROOT, 'docs/sites/%s.json' % s), encoding='utf-8') as f:
-            if json.load(f).get('register') is True:
+            table = json.load(f)
+            clash = site_name_clash([x.get('name', '') for x in table.get('sites', [])])
+            if clash:
+                return 'site names %s and %s: one is the start of the other, which breaks the assembler defines; rename one' % clash
+            if table.get('register') is True:
                 return None                     # registered by its sites table: no row, no detector (footprint.py)
     except (OSError, ValueError, AttributeError):
         pass
@@ -761,14 +791,41 @@ def _b1_own(ctx):
     return ('branch touches files outside the game: ' + '; '.join(bad[:5])) if bad else None
 
 
+NOT_DONE = re.compile(r'not (evaluated|yet|taken|measured)', re.I)
+
+
+def site_name_clash(names):
+    """The first pair where one site name is the start of another: the assembler's defines would substitute the short one inside
+    the long one."""
+    keys = sorted(re.sub(r'[^A-Za-z0-9]', '_', n).upper() for n in names)
+    for a, b in zip(keys, keys[1:]):
+        if b.startswith(a + '_'):
+            return a, b
+    return None
+
+
+def own_rule_lines(text, slug):
+    """Lines of `selftest.py --rules` output that name this game's own files."""
+    return [l.strip() for l in text.splitlines() if slug in l and 'WARNING' not in l]
+
+
+def _own_rules(ctx):
+    """The rules B3 checks, on the game's own files, while the engine is being written (a fix at B3 voids the verify stamp)."""
+    r = subprocess.run([sys.executable, 'selftest.py', '--rules'], cwd=ROOT, capture_output=True, text=True)
+    mine = own_rule_lines(r.stdout + r.stderr, ctx['slug']) if r.returncode else []
+    if mine:
+        return '`python selftest.py --rules` names %d line(s) of your files, e.g. %s' % (len(mine), mine[0][:160])
+    return None
+
+
 def _b2_notes(ctx):
     p = os.path.join(ROOT, 'games/%s.md' % ctx['slug'])
     if not os.path.exists(p):
         return 'missing games/%s.md' % ctx['slug']
     lines = [l for l in open(p, encoding='utf-8').read().splitlines() if 'Blitter evaluation:' in l]
-    good = [l for l in lines if 'not evaluated' not in l and '<' not in l and re.search(r'\d', l.split('Blitter evaluation:', 1)[1])]
+    good = [l for l in lines if not NOT_DONE.search(l) and '<' not in l and re.search(r'\d', l.split('Blitter evaluation:', 1)[1])]
     if not good:
-        return 'notes have no `Blitter evaluation:` line with numbers (no `not evaluated`, no template text; the template line has none)'
+        return 'notes have no `Blitter evaluation:` line with measured numbers (no `not evaluated`, `not yet`, `not taken` or `not measured`; no template text)'
     return None
 
 
@@ -923,6 +980,7 @@ def b1(ctx):
             Step('branch diff against its merge base: only the game\'s own files and the two appended registry lines', fn=_b1_own),
             Step('every open call (A0, level below machine-played) has `Disposition: entry | own-site | fallback` and its evidence; '
                  '`not safe` stops for the user', fn=_open_disposed),
+            Step('`python selftest.py --rules` names no line of your own files (hardware addresses come from nexclash/hwaddr.py)', fn=_own_rules),
             Step('%s nexclash.py auto <SNAPSHOT> --rzx <RECORDING> --quick 2000 --nex -o <SCRATCH>/out' % PY,
                  argv=['nexclash.py', 'auto', ctx['run']['snapshot'], '--rzx', ctx['run']['rzx'], '--quick', '2000', '--nex',
                        '-o', os.path.join(ctx['rundir'], 'out')], need=['Automap   :'], refuse=['MISMATCH', 'boot simulation error'])]
@@ -933,6 +991,7 @@ def b2(ctx):
     _need_record(ctx)
     s = ctx['slug']
     return [Step('games/<slug>.md has a `Blitter evaluation:` line with numbers', fn=_b2_notes),
+            Step('`python selftest.py --rules` names no line of your own files', fn=_own_rules),
             Step('docs/records/<slug>.json exists and has a `verify` recipe (a record without one only rebuilds)', fn=_b2_record)] + [
         Step('%s selftest.py --game <slug> --verify --quick %s   (ends SELFTEST PASSED; your own reference folder: NEXCLASH_REFERENCE)' % (PY, q),
              argv=['selftest.py', '--game', s, '--verify', '--quick', q], need=['SELFTEST PASSED'], refuse=['no verify recipe'],
@@ -1374,6 +1433,9 @@ def cmd_next(a, stages):
         print(page_text(st, run, run['path']).rstrip())
         if st.name in ('A1', 'B1', 'B2'):
             print('\n' + TOOLS_TEXT)
+        got = _stage_lessons(st.name, run['game'])
+        if got:
+            print('\n## Lessons for this stage and this kind of game\n' + '\n'.join(got))
         print('\n## EXIT test (`python tools/runner.py check` runs it itself; do not paste a log line instead)')
         try:
             steps = st.steps(dict(context(a.dir, run, stages, st.name), preview=True))
@@ -1460,7 +1522,7 @@ def cmd_check(a, stages):
             where_log = ' (log: %s)' % log if step.argv else ''
             if not step.argv:                    # a file or text test: nothing was run, so nothing is counted or parked
                 save(a.dir, run)
-                return done(1, 'FAIL %s: %s  [not counted: nothing was run]' % (stage, line), line=line, tail=tail, result='FAIL')
+                return done(1, 'FAIL %s: %s  [not counted: a notes or file test, not a run; steps that passed are kept]' % (stage, line), line=line, tail=tail, result='FAIL')
             run['attempts'][stage] = attempt
             fails = run['fails'].setdefault(stage, [])
             same = bool(fails) and fails[-1] == line
@@ -1473,7 +1535,7 @@ def cmd_check(a, stages):
             if why:
                 run['parked'] = '%s at %s: %s' % (why, stage, line)
             save(a.dir, run)
-            msg = 'FAIL %s: %s%s' % (stage, line, where_log)
+            msg = 'FAIL %s: %s%s  [counted: failed attempt %d of %d]' % (stage, line, where_log, attempt, MAX_ATTEMPTS)
             if why:
                 msg += '\n[parked: %s] %s' % (why, UNPARK_TEXT % a.dir)
             return done(3 if why else 1, msg, line=line, tail=tail, result='FAIL')
@@ -1980,6 +2042,16 @@ def selfcheck_path():
         want(hex_operands('LD (24343),A') == 'LD (0x5F17),A' and hex_operands('LD A,255') == 'LD A,255' and hex_operands('JR 39224') == 'JR 0x9938',
              'dis prints addresses in hex')
         want('refs ADDR' in TOOLS_TEXT and 'dis LO-HI' in TOOLS_TEXT, 'the tools block names dis and refs')
+        want(site_name_clash(['local.figure.player', 'local.figure.player.gfx', 'main.loop']) and not site_name_clash(['a.b', 'a.bc', 'main.loop']),
+             'site name prefix clash')
+        want(own_rule_lines('WARNING zed shallow\nnexclash/zed.py:12: literal 0x4000\nnexclash/other.py:3: x\n', 'zed') == ['nexclash/zed.py:12: literal 0x4000'],
+             'own rule lines')
+        want(NOT_DONE.search('not used: measured cost not yet taken (B2), 90 bytes') and not NOT_DONE.search('not used, CPU 90 bytes a frame'),
+             'a blitter line that says not yet')
+        rows_ = [{'id': 'a', 'kind': 'pitfall', 'claim': 'A', 'stage': ['B1']}, {'id': 'b', 'kind': 'fact', 'claim': 'B', 'stage': ['B1'], 'facts': {'machine': '128K'}},
+                 {'id': 'c', 'kind': 'fact', 'claim': 'C', 'stage': ['B2']}, {'id': 'd', 'kind': 'fact', 'claim': 'D'}]
+        want([l.split(':')[0] for l in stage_lessons('B1', {'machine': '48K'}, rows_)] == ['- pitfall'] and len(stage_lessons('B1', {}, rows_)) == 2
+             and not stage_lessons('A0', {}, rows_), 'stage lessons: tagged, fitting the facts, this stage only')
         want(approved_ok('2026-12-15, defaults') and not approved_ok('not yet (stage 1)') and not approved_ok('<date>, <words>')
              and not approved_ok('2026-12-15'), 'the Approved: line must be a dated answer')
         want('check --timeout 540' in text and ' watch' in text, 'the running line does not say how to wait cheaply: ' + text)
