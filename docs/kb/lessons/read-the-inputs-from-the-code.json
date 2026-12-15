@@ -24,7 +24,7 @@
   "inputs"
  ],
  "enforced_by": [
-  "nexclash/recorder.py"
+  "nexclash/discover.py"
  ],
  "review": "extracted",
  "as_of": "1.0.9"
