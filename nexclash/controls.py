@@ -1,0 +1,288 @@
+"""Controls as data: a game's input types, start sequence and keys, each fact with how it was established.
+
+    python -m nexclash.controls FOLDER [--notes games/GAME.md]   the controls the machine player found in
+                                     FOLDER/discover/*.discover.json (and the notes' person lines), as text
+    python -m nexclash.controls FOLDER --json                     the same as the kb entry's `controls` value
+
+The machine player (nexclash/discover.py record) writes what it pressed and read; `from_discover` turns that into
+one small dict, kept in the game's kb entry (docs/kb/games/<game>.json `controls`, written by `kb add` for a new
+entry when FOLDER/discover holds a report) and shown by `lines` (a status screen reads the same dict):
+
+    {"schema": 1,
+     "input_types": [{"type": "keyboard", "how": "read from the code"}, ...],
+     "ports_read": ["0xDFFE", "0x001F"],                       the ports the game's code read while waiting
+     "start": {"sequence": ["SPACE", "ENTER"], "how": "seen to respond"},
+     "keys": [{"key": "P", "function": "right", "how": "seen to respond", "effect": "ink moved right 8 px while held"}]}
+
+`how` is one of HOW: read from the code (the key's half-row or the joystick port was read: the key may be one of
+five), seen to respond (holding it changed the game's RAM), confirmed by a person (the notes or `--keys`), unknown.
+`function` is left, right, up, down, a diagonal (up-left ...) when the screen ink moved that way while the key
+was held (`shift`: what appeared against what vanished, a figure's step; a scrolling game moves the other way),
+a person's word, else unknown: never a guess from the key's name.
+Person lines in games/<game>.md (bullet dash allowed; the last line of each wins):
+    - Controls: Q up, A down, O left, P right, SPACE fire
+    - Controls start: SPACE then 1
+No game's dependency (docs/records): changing this module re-verifies nothing.
+"""
+import argparse
+import glob
+import json
+import os
+import re
+import sys
+
+SCHEMA = 1
+HOW = ('read from the code', 'seen to respond', 'confirmed by a person', 'unknown')
+MOVES = ('left', 'right', 'up', 'down', 'up-left', 'up-right', 'down-left', 'down-right')
+MIN_PIXELS = 4          # set pixels that appeared and vanished, each, before a move is named
+MIN_STEP = 2.0          # pixels the ink's centre moved
+MENU_CELLS = 58         # attribute cells changed: another screen (recorder.learn_inputs' menu bound)
+
+
+def bitmap(display):
+    """6144 display bytes (0x4000-0x57FF, the Spectrum's interleaved layout) -> 192 x 256 array of 0/1, row = screen line."""
+    import numpy as np
+    b = np.frombuffer(bytes(display[:6144]), dtype=np.uint8).reshape(3, 8, 8, 32)    # third, pixel row, char row, column
+    b = b.transpose(0, 2, 1, 3).reshape(192, 32)                                      # third, char row, pixel row
+    return np.unpackbits(b, axis=1)
+
+
+def shift(idle, held):
+    """Two screens after the same frames from one state, without and with a key held -> (dx, dy) in pixels from the
+    ink that vanished to the ink that appeared (screen y grows down), or None when too little of either changed."""
+    import numpy as np
+    a, b = bitmap(idle), bitmap(held)
+    came, went = np.argwhere((b == 1) & (a == 0)), np.argwhere((a == 1) & (b == 0))
+    if len(came) < MIN_PIXELS or len(went) < MIN_PIXELS:
+        return None
+    (y1, x1), (y0, x0) = came.mean(axis=0), went.mean(axis=0)
+    return round(float(x1 - x0), 1), round(float(y1 - y0), 1)
+
+
+def move_name(d):
+    """(dx, dy) -> a MOVES name, or None for no clear move."""
+    if not d:
+        return None
+    dx, dy = d
+    big, small = max(abs(dx), abs(dy)), min(abs(dx), abs(dy))
+    if big < MIN_STEP:
+        return None
+    h, v = ('left' if dx < 0 else 'right'), ('up' if dy < 0 else 'down')
+    if small >= big / 2:
+        return '%s-%s' % (v, h)
+    return h if abs(dx) > abs(dy) else v
+
+
+def effect_text(e):
+    """A measured key effect (discover.py key_effects: ram_bytes, attr_cells, shift) -> (function, effect words)."""
+    if not e.get('ram_bytes'):
+        return 'unknown', 'nothing changed while held'
+    if (e.get('attr_cells') or 0) > MENU_CELLS:
+        return 'unknown', 'another screen (%d attribute cells changed)' % e['attr_cells']
+    m = move_name(e.get('shift'))
+    if m:
+        dx, dy = e['shift']
+        return m, 'ink moved %s (%+.0f, %+.0f px) while held' % (m, dx, dy)
+    return 'unknown', 'RAM changed (%d bytes), no clear move on screen' % e['ram_bytes']
+
+
+def _keys_of(text):
+    """'P O (actions: SPACE; menus: H)' -> (['P', 'O', 'SPACE', 'H'], the words in brackets)."""
+    text = str(text or '')
+    head, _, tail = text.partition('(')
+    keys = head.split()
+    for part in re.findall(r'(?:actions|menus):\s*([^;)]*)', tail):
+        keys += [k for k in part.split() if k != '-']
+    return keys, tail
+
+
+def person_lines(text):
+    """Notes text -> ({key: function}, [start keys]) from the last `Controls:` / `Controls start:` lines."""
+    got, start = {}, []
+    for line in (text or '').replace('\r\n', '\n').splitlines():
+        m = re.match(r'\s*(?:[-*]\s*)?Controls( start)?:\s*(.*)$', line)
+        if not m:
+            continue
+        if m.group(1):
+            start = [k.strip().upper() for k in re.split(r'\s+then\s+', m.group(2).strip()) if k.strip()]
+        else:
+            got = {}
+            for part in m.group(2).split(','):
+                w = part.split(None, 1)
+                if w:
+                    got[w[0].upper()] = (w[1].strip() if len(w) > 1 else 'unknown') or 'unknown'
+    return got, start
+
+
+def from_discover(rep, notes=None):
+    """A discover.json report (dict) and the notes text -> the controls dict (module docstring)."""
+    rep = rep or {}
+    inputs = str(rep.get('inputs') or '')
+    given = '(given)' in inputs
+    said, said_start = person_lines(notes)
+    responded, tail = _keys_of(inputs)
+    if 'none responded' in inputs or 'read by the code' in tail:
+        responded = []
+    read = rep.get('inputs_read') or ''
+    read_keys = _keys_of(read.split(':', 1)[1])[0] if ':' in read else []
+    types = rep.get('input_types')
+    if types is None:                       # an older report: the words before the colon, or the devices in brackets
+        if ':' in read and not read.startswith('none'):
+            types = [t.strip() for t in read.split(':', 1)[0].split('+')]
+        elif read.startswith('none') and '(' in read:
+            types = [t.strip() for t in read.rsplit('(', 1)[1].rstrip(')').split(',')]
+        else:
+            types = []
+    out = {'schema': SCHEMA,
+           'input_types': [{'type': t, 'how': 'read from the code'} for t in types if t] or [{'type': 'unknown', 'how': 'unknown'}],
+           'ports_read': list(rep.get('ports_read') or [])}
+    if said_start:
+        out['start'] = {'sequence': said_start, 'how': 'confirmed by a person'}
+    else:
+        seq = [k for k in re.split(r'\s+then\s+', str(rep.get('start') or '')) if k and k != 'none detected']
+        out['start'] = {'sequence': seq, 'how': 'seen to respond' if seq else 'unknown'}
+    effects = {e.get('key'): e for e in rep.get('key_effects') or []}
+    keys, order = {}, []
+
+    def put(k, **v):
+        if k not in keys:
+            order.append(k)
+            keys[k] = {'key': k, 'function': 'unknown', 'how': 'unknown', 'effect': 'not measured'}
+        keys[k].update(v)
+    for k in responded:
+        put(k, how='confirmed by a person' if given else 'seen to respond')
+    for k in read_keys:
+        if k not in keys:
+            put(k, how='read from the code', effect='its half-row or port was read' if not k.startswith('K:') else 'the joystick port was read')
+    for k, e in effects.items():
+        fn, words = effect_text(e)
+        if k not in keys:
+            put(k, how='seen to respond' if e.get('ram_bytes') else 'read from the code' if k in read_keys else 'unknown')
+        put(k, function=fn, effect=words)
+        if e.get('ram_bytes') and keys[k]['how'] == 'read from the code':
+            keys[k]['how'] = 'seen to respond'
+    for k, fn in said.items():
+        put(k, how='confirmed by a person', function=fn)
+    out['keys'] = [keys[k] for k in order]
+    return out
+
+
+def problems(c):
+    """The controls dict against the format -> [problems] (empty: a status screen can show it)."""
+    bad = []
+    if not isinstance(c, dict) or c.get('schema') != SCHEMA:
+        return ['controls: not a dict with schema %d' % SCHEMA]
+    for t in c.get('input_types', []):
+        if t.get('how') not in HOW or not t.get('type'):
+            bad.append('controls: input type %r' % t)
+    s = c.get('start') or {}
+    if s.get('how') not in HOW or not isinstance(s.get('sequence'), list):
+        bad.append('controls: start %r' % s)
+    for k in c.get('keys', []):
+        if set(k) != {'key', 'function', 'how', 'effect'} or k['how'] not in HOW or not k['function']:
+            bad.append('controls: key %r' % k)
+    return bad
+
+
+def lines(c):
+    """The controls dict -> text lines for a status screen."""
+    if not c:
+        return ['Controls: unknown (the machine player has not run)']
+    t = ', '.join('%s (%s)' % (x['type'], x['how']) for x in c.get('input_types', [])) or 'unknown'
+    s = c.get('start') or {}
+    out = ['Inputs: %s%s' % (t, '; ports read %s' % ' '.join(c['ports_read']) if c.get('ports_read') else ''),
+           'Start: %s (%s)' % (' then '.join(s.get('sequence') or []) or 'none', s.get('how', 'unknown'))]
+    for k in c.get('keys', []):
+        out.append('  %-8s %-10s %-22s %s' % (k['key'], k['function'], k['how'], k['effect']))
+    if not c.get('keys'):
+        out.append('  no key known')
+    return out
+
+
+def discover_report(folder):
+    """FOLDER/discover/machine.discover.json, else the first *.discover.json there -> dict, or None."""
+    d = os.path.join(folder, 'discover')
+    for p in [os.path.join(d, 'machine.discover.json')] + sorted(glob.glob(os.path.join(d, '*.discover.json'))):
+        try:
+            return json.load(open(p, encoding='utf-8'))
+        except (OSError, ValueError):
+            pass
+    return None
+
+
+def selfcheck():
+    """Planted reports and screens, no game data -> failures."""
+    import numpy as np
+    bad = []
+
+    def screen(x, y):
+        bm = np.zeros((192, 256), dtype=np.uint8)
+        bm[y:y + 8, x:x + 8] = 1
+        b = np.packbits(bm, axis=1).reshape(3, 8, 8, 32).transpose(0, 2, 1, 3)
+        return bytes(b.reshape(-1))
+    if bitmap(screen(16, 72))[72:80, 16:24].sum() != 64 or bitmap(screen(16, 72)).sum() != 64:
+        bad.append('controls: bitmap layout')
+    got = [move_name(shift(screen(100, 100), screen(*p))) for p in ((92, 100), (108, 100), (100, 92), (100, 108), (92, 92), (100, 100))]
+    if got != ['left', 'right', 'up', 'down', 'up-left', None]:
+        bad.append('controls: moves %r' % got)
+    rep = {'start': 'SPACE then ENTER', 'inputs': 'P O (actions: SPACE; menus: H)',
+           'inputs_read': 'keyboard + kempston: P O I U Y SPACE K:RIGHT (after 50 idle frames)', 'ports_read': ['0xDFFE', '0x001F'],
+           'key_effects': [{'key': 'P', 'ram_bytes': 40, 'attr_cells': 0, 'shift': [8.0, 0.0]},
+                           {'key': 'SPACE', 'ram_bytes': 6, 'attr_cells': 2, 'shift': None},
+                           {'key': 'H', 'ram_bytes': 900, 'attr_cells': 600, 'shift': [1.0, 3.0]}]}
+    c = from_discover(rep, '- Controls: O left, Q jump\n')
+    k = {x['key']: x for x in c['keys']}
+    want = {'P': ('right', 'seen to respond'), 'O': ('left', 'confirmed by a person'), 'SPACE': ('unknown', 'seen to respond'),
+            'H': ('unknown', 'seen to respond'), 'I': ('unknown', 'read from the code'), 'U': ('unknown', 'read from the code'),
+            'Y': ('unknown', 'read from the code'), 'K:RIGHT': ('unknown', 'read from the code'),
+            'Q': ('jump', 'confirmed by a person')}
+    if {n: (x['function'], x['how']) for n, x in k.items()} != want or 'another screen' not in k['H']['effect']:
+        bad.append('controls: keys %r' % c['keys'])
+    if c['start'] != {'sequence': ['SPACE', 'ENTER'], 'how': 'seen to respond'} or [t['type'] for t in c['input_types']] != ['keyboard', 'kempston']:
+        bad.append('controls: start / types %r %r' % (c['start'], c['input_types']))
+    if problems(c) or not problems({'schema': 1, 'keys': [{'key': 'P'}]}) or 'P        right' not in '\n'.join(lines(c)):
+        bad.append('controls: format %r %r' % (problems(c), lines(c)))
+    c2 = from_discover({'start': 'none detected', 'inputs': 'none responded', 'inputs_read': 'none in 600 frames'},
+                       '- Controls start: SPACE then 1\n')
+    if c2['keys'] or c2['start'] != {'sequence': ['SPACE', '1'], 'how': 'confirmed by a person'} or c2['input_types'][0]['how'] != 'unknown':
+        bad.append('controls: nothing found %r' % c2)
+    c3 = from_discover({'inputs': 'Q A (given)'})
+    if [(x['key'], x['how'], x['function']) for x in c3['keys']] != [('Q', 'confirmed by a person', 'unknown'), ('A', 'confirmed by a person', 'unknown')]:
+        bad.append('controls: given keys %r' % c3['keys'])
+    c4 = from_discover({'inputs': 'Q W (read by the code; no effect seen yet)', 'inputs_read': 'keyboard: Q W E R T'})
+    if {x['how'] for x in c4['keys']} != {'read from the code'}:
+        bad.append('controls: read-only keys %r' % c4['keys'])
+    import shutil
+    import tempfile
+    from .kb import controls_for                # kb add: a new entry gets them, an entry written before stays as it was
+    t = tempfile.mkdtemp(prefix='nexclash_controls_')
+    try:
+        os.makedirs(os.path.join(t, 'discover'))
+        json.dump(rep, open(os.path.join(t, 'discover', 'machine.discover.json'), 'w', encoding='utf-8'))
+        sv, name = os.path.join(t, 'survey'), 'no_such_game_selfcheck'
+        new, kept, old = controls_for(sv, name, None), controls_for(sv, name, {'controls': {}}), controls_for(sv, name, {'outcome': 'x'})
+        if not new or new != kept or old is not None or controls_for(os.path.join(t, 'x', 'survey'), name, None) is not None:
+            bad.append('controls: kb add %r %r %r' % (new, kept, old))
+    finally:
+        shutil.rmtree(t, ignore_errors=True)
+    return bad
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog='python -m nexclash.controls', description=__doc__.split('\n')[0])
+    ap.add_argument('folder', help='the runner folder (holds discover/)')
+    ap.add_argument('--notes', help='games/GAME.md: its `Controls:` lines (a person\'s word)')
+    ap.add_argument('--json', action='store_true')
+    a = ap.parse_args(argv)
+    rep = discover_report(a.folder)
+    if rep is None:
+        print('controls: no discover/*.discover.json in %s: unknown' % a.folder)
+        return 1
+    notes = open(a.notes, encoding='utf-8').read() if a.notes else None
+    c = from_discover(rep, notes)
+    print(json.dumps(c, indent=1) if a.json else '\n'.join(lines(c)))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

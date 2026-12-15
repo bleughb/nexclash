@@ -14,7 +14,8 @@
 
 Entries: docs/kb/games/<game>.json (facts only: addresses, counts, routine fingerprints - never game
 bytes). `add` reads survey.json (python -m nexclash.survey) and keeps the hand-written fields of an
-existing entry (title, model, outcome, design, notes), and the survey's measured predicates (`predicates`,
+existing entry (title, model, outcome, design, notes), the controls of a new entry (nexclash/controls.py: the machine
+player's report in the folder beside SURVEY_DIR, and the notes' `Controls:` lines), and the survey's measured predicates (`predicates`,
 source survey: tools/knowledge.py reads them as stated values; STANDARD 5). Analysed-but-not-converted games belong here
 too (outcome "skipped: why"): the finding is the value.
 
@@ -39,7 +40,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KB = os.path.join(ROOT, 'docs', 'kb')
 GAMES = os.path.join(KB, 'games')
 WINDOW, MAX_INS = 6, 96
-KEEP = ('title', 'publisher', 'author', 'year', 'model', 'outcome', 'design', 'cards', 'notes', 'family')
+KEEP = ('title', 'publisher', 'author', 'year', 'model', 'outcome', 'design', 'cards', 'notes', 'family', 'controls')
 
 
 def _disassembler(mem):
@@ -243,6 +244,20 @@ def hw(words):
     return out
 
 
+def controls_for(survey_dir, game, old):
+    """nexclash/controls.py from the machine player's report beside the survey (FOLDER/discover next to FOLDER/survey) and
+    games/<game>.md's `Controls:` lines -> the entry's `controls`, or None. Only a new entry, or one that already has
+    `controls`, gets them: the entries written before the machine player reported controls stay as they are."""
+    from . import controls
+    if old is not None and 'controls' not in old:
+        return None
+    rep = controls.discover_report(os.path.dirname(os.path.abspath(survey_dir)))
+    if rep is None:
+        return None
+    notes = os.path.join(ROOT, 'games', game + '.md')
+    return controls.from_discover(rep, open(notes, encoding='utf-8').read() if os.path.isfile(notes) else None)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -277,8 +292,12 @@ def main(argv=None):
             sys.exit('kb: recognition-only survey has no facts - run the survey with --full')
         os.makedirs(GAMES, exist_ok=True)
         p = os.path.join(GAMES, a.game + '.json')
-        e = from_survey(js, json.load(open(p)) if os.path.exists(p) else None)
+        old = json.load(open(p)) if os.path.exists(p) else None
+        e = from_survey(js, old)
         e['game'] = a.game
+        c = controls_for(a.survey_dir, a.game, old)
+        if c:
+            e['controls'] = c
         for k in ('title', 'model', 'outcome', 'family'):
             if getattr(a, k):
                 e[k] = getattr(a, k)

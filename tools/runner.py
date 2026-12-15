@@ -2832,6 +2832,8 @@ def main(argv=None, stages=None):
             r.append('looksbs selfcheck')
         from nexclash import pacerun
         r += pacerun.selfcheck()            # the pace simulator and its report (B2 pace step)
+        from nexclash import controls, discover
+        r += controls.selfcheck() + discover.selfcheck()   # controls as data (kb entry `controls`) and the machine player's key effects
         for x in r:
             print('FAIL ' + x)
         print('runner selfcheck: %s' % ('FAIL' if r else 'PASS'))
