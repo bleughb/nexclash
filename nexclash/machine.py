@@ -400,8 +400,12 @@ class Machine:
             self.ldr = {a for a in range(0x4000, 65535) if m[a] == 0xED and m[a + 1] == 0x4F}
         self.exact_frames = 0
 
+    port_log = None                              # a dict while a recorder asks what the game reads: port -> reads
+
     # --- tracer interface ---
     def read_port(self, registers, port):
+        if self.port_log is not None:
+            self.port_log[port] = self.port_log.get(port, 0) + 1
         v = 0xFF
         if port & 1 == 0:
             hi = port >> 8

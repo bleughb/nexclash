@@ -699,7 +699,8 @@ class PromptRecorder(Recorder):
                     hinted.append((w, x))
         if not hinted:
             return super().learn_inputs(keep)
-        order = [x for _, x in hinted] + [k for k in list(KEYPOS) + list(KEMPSTON) if k not in [x for _, x in hinted]]
+        first = [x for _, x in hinted] + [k for k in self.code_keys if k not in [x for _, x in hinted]]
+        order = first + [k for k in list(KEYPOS) + list(KEMPSTON) if k not in first]
         word = dict((x, w) for w, x in hinted)
         res, hint_ok = self.probe_inputs(order, word)
         move = [k for k in hint_ok if word[k] not in FIRE_WORDS]
