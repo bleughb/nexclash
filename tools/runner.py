@@ -995,7 +995,40 @@ def b2(ctx):
             Step('docs/records/<slug>.json exists and has a `verify` recipe (a record without one only rebuilds)', fn=_b2_record)] + [
         Step('%s selftest.py --game <slug> --verify --quick %s   (ends SELFTEST PASSED; your own reference folder: NEXCLASH_REFERENCE)' % (PY, q),
              argv=['selftest.py', '--game', s, '--verify', '--quick', q], need=['SELFTEST PASSED'], refuse=['no verify recipe'],
-             env=_ref_env(ctx)) for q in ('2000', '20000')]
+             env=_ref_env(ctx)) for q in ('2000', '20000')] + [
+        Step('the user has looked at the before / after pictures (FOLDER/look) and answered `Look: YYYY-MM-DD, <their words>` in the notes (exit 2 until then)',
+             fn=_b2_look)]
+
+
+def _b2_look(ctx, make=None):
+    """The user looks at a before / after picture of one recording frame (nexclash/looksbs.py) and answers in the notes as
+    `Look: YYYY-MM-DD, <their words>`. The files are made once (delete FOLDER/look to make them again)."""
+    if ctx.get('preview'):
+        return None
+    if approved_ok(_note_line(_notes(ctx) or '', 'Look')):
+        return None
+    run, out = ctx['run'], os.path.join(ctx['rundir'], 'look')
+    nexes = sorted(glob.glob(os.path.join(ctx['rundir'], 'out', '*_sprites.nex')) + glob.glob(os.path.join(ctx['rundir'], 'out', '*.nex')))
+    pairs = sorted(glob.glob(os.path.join(out, '*_flip.gif')))
+    if not pairs and not glob.glob(os.path.join(out, '*_before.png')):
+        if make is None:
+            from nexclash import looksbs as make_mod
+            make = make_mod.make
+        try:
+            res = make(build_snapshot(ctx), [run['rzx']], out, build=nexes[0] if nexes else None, moments=1, say=lambda *a: None)
+        except Exception as e:      # noqa: BLE001 - the pictures are help for the user's look, not a test
+            res = {'emulator': 'not used: %s' % str(e)[:100], 'pairs': []}
+        pairs = sorted(glob.glob(os.path.join(out, '*_flip.gif')))
+        why = res.get('emulator') or ''
+    else:
+        why = ''
+    ask = 'Ask the user: "does the after picture look like the before one - same scenery, same figures, same colours? what differs?"'
+    note = 'then write `- Look: YYYY-MM-DD, <their words>` in games/%s.md. Never answer for them' % ctx['slug']
+    if pairs:
+        raise Need('look: %s shows the original (before) and the build with its sprites (after), one second each, looping; the two PNGs beside it '
+                   'are the same pair (folder %s). %s %s' % (pairs[0], out, ask, note))
+    raise Need('look: only the before picture could be made (%s; folder %s). The after picture needs an emulator: ask the user to run the build '
+               '(%s) in one and compare it with the before PNG. %s %s' % (why or 'no emulator', out, nexes[0] if nexes else 'FOLDER/out/*.nex', ask, note))
 
 
 def b3(ctx):
@@ -1950,6 +1983,29 @@ def selfcheck_path():
             json.dump(body, open(rec, 'w'))
             want((_b2_record(ctx) is None) == ok, 'B2 record %r judged wrong' % body)
         os.remove(rec)
+        # B2 look: the pictures are made once, the user's dated answer is the only way through, an emulator is not needed to ask
+        lk = dict(ctx, rundir=os.path.join(t, 'F'), run=dict(ctx['run'], rzx='r.rzx'))
+        open(notes, 'w').write('# Zed\n')
+        made = []
+
+        def fake(z80, rzx, out, build=None, **kw):
+            made.append(build)
+            os.makedirs(out, exist_ok=True)
+            open(os.path.join(out, 'zed_flip.gif'), 'wb').write(b'GIF89a')
+            return {'emulator': 'used', 'pairs': [{}]}
+        msg = need(lambda c: _b2_look(c, fake), lk) or ''
+        want('NEED' in msg and 'zed_flip.gif' in msg and 'Look:' in msg and 'Never answer' in msg, 'B2 look: no answer did not ask the user (%s)' % msg[:80])
+        need(lambda c: _b2_look(c, fake), lk)
+        want(len(made) == 1, 'B2 look: the pictures were made again on a second check')
+        shutil.rmtree(os.path.join(t, 'F', 'look'))
+
+        def broken(*a, **k):
+            raise RuntimeError('no emulator found')
+        msg = need(lambda c: _b2_look(c, broken), lk) or ''
+        want('NEED' in msg and 'only the before' in msg and 'no emulator found' in msg, 'B2 look: a missing emulator did not say so (%s)' % msg[:80])
+        for ans, ok in (('- Look: YYYY-MM-DD, <their words>', False), ('- Look: looks fine', False), ('- Look: 2026-12-16, same scenery, fighters darker', True)):
+            open(notes, 'w').write('# Zed\n' + ans + '\n')
+            want((need(lambda c: _b2_look(c, broken), lk) is None) == ok, 'B2 look: %r judged wrong' % ans)
         want('mkrecord' in (need(_need_record, dict(ctx, rundir=ctx['rundir'])) or ''), 'B2: no record did not name mkrecord.py')
         open(os.path.join(t, 'RESUME.md'), 'w').close()
         want('RESUME.md' in (_no_stray(ctx) or ''), 'RESUME.md in the checkout passed')
@@ -2139,6 +2195,9 @@ def main(argv=None, stages=None):
     a.dir = pre.dir
     if a.selfcheck:
         r = selfcheck()
+        from nexclash import looksbs
+        if looksbs.selfcheck():             # the before / after picture and GIF writer (B2 look step)
+            r.append('looksbs selfcheck')
         for x in r:
             print('FAIL ' + x)
         print('runner selfcheck: %s' % ('FAIL' if r else 'PASS'))
