@@ -84,6 +84,25 @@ v_undo  EQU VARS+36             ; 2 bytes: the next free UNDO entry
 v_upic  EQU VARS+38             ; the picture being unpacked a chunk at a time (0xFF none)
 v_uptr  EQU VARS+39             ; 2 bytes: its next chunk
 v_icol  EQU VARS+41             ; the intro's block columns drawn so far
+; the picture pack (the .nxb beside the patch): what its buffers hold, what it could not give
+v_buf   EQU VARS+42             ; the picture (0-7) whose entry the buffer holds (0xFF none, or the palette's)
+v_fail  EQU VARS+44             ; a bit a picture (0-7): the pack has none for it, or it failed: never asked again
+v_pal   EQU VARS+45             ; the palette: 0 not read yet, 1 in Layer 2's palette, 2 none (no pictures at all)
+g_pic   EQU VARS+46             ; fetch: the picture being fetched
+g_len   EQU VARS+47             ; 2 bytes: its entry's length as read
+g_at    EQU VARS+49             ; 2 bytes: the next stream's place in the buffer (from the buffer's start)
+g_cnt   EQU VARS+51             ; streams left
+g_dst   EQU VARS+52             ; the next stream's store page
+g_nblk  EQU VARS+53             ; block pages in the entry
+v_bare  EQU VARS+54             ; 1: this intro has no picture (the game's own shows), its stage's store still made
+
+; the pack: the reader in a page the build lists (zero in 1.3); every entry read to one buffer, pages 72-79, memory
+; every Next has that no build of the game loads or uses (lib/nxb_reader.asm's NXB_BUF: 64K it may use)
+READER  EQU 40                  ; the reader, its path and state (bank 20's lower page), at slot 7 while it runs
+BUF     EQU 72
+CL_ST   EQU 0x1A80              ; the chunk lists made from the entry in the buffer (green_beret_painted.CL_STAGE)
+CL_IN   EQU 0x1AB0
+EHEAD   EQU 5                   ; an entry: rows, columns (2), block pages, map pages; a u16 length a stream; streams
 
 ; ============================================================================================================
 ; Alt ROM trampolines (0x3CB0-0x3CFF: free in both colour builds)
@@ -200,32 +219,14 @@ init:   ld a,(v_init)
         ld (v_last),a
         ld (v_last+1),a
         ld (v_upic),a
+        ld (v_buf),a
         xor a
         ld (v_mode),a
         ld (v_snap),a
+        ld (v_fail),a
+        ld (v_pal),a
+        ld (v_bare),a
         call undo_clear
-        ld bc,0x243B            ; NR 0x43 kept (1.3 selects palettes there)
-        ld a,0x43
-        out (c),a
-        inc b
-        in a,(c)
-        ld (t_a),a
-        and 0x0F
-        or 0x10                 ; Layer 2 first palette, auto-increment
-        nextreg 0x43,a
-        nextreg 0x40,0
-        ld hl,PAL
-        ld b,(hl)
-        inc hl
-.p:     ld a,(hl)
-        inc hl
-        nextreg 0x44,a
-        ld a,(hl)
-        inc hl
-        nextreg 0x44,a
-        djnz .p
-        ld a,(t_a)
-        nextreg 0x43,a
         nextreg 0x12,L2BANK
         nextreg 0x70,0
         nextreg 0x71,0
@@ -264,7 +265,11 @@ pic_use:
 ; ---- unpacking a picture (0-7) into its store pages, a chunk (dest page, source page, source address) at a time
 ; ustart: picture A next; ustep: up to B chunks of it -> Z when the picture is complete (a stage then in v_stage)
 ustart: ld (v_upic),a
-        add a,a
+        cp 4
+        jr nc,.i
+        ld hl,v_stage           ; a stage's store being remade: it holds no whole stage until this one is done
+        ld (hl),0xFF
+.i:     add a,a
         add a,a
         add a,a
         add a,a
@@ -318,6 +323,264 @@ slots_back:
         nextreg 0x53,ULASLOT3
         nextreg 0x56,G6
         nextreg 0x57,G7
+        ret
+
+; ---- the picture pack -------------------------------------------------------------------------------------------
+; fetch: picture A (0-3 a stage, 4-7 its intro) -> NC: its entry in the buffer and its chunk list made (CL_ST or
+; CL_IN, as its directory entry names); carry: no picture for it (no pack, the pack has none, or the entry fails a
+; check), and it is not asked for again this session. The palette is read first, once; without it, no pictures.
+; The buffer holds one entry: a picture still being unpacked from it when another is read starts again later.
+fetch:  ld (g_pic),a
+        call bitof
+        ld hl,v_fail
+        and (hl)
+        scf
+        ret nz
+        ld a,(g_pic)
+        ld hl,v_buf
+        cp (hl)
+        ret z                   ; already in the buffer (NC)
+        ld (hl),0xFF            ; the buffer is about to change: it holds no picture until this one passes
+        ld a,0xFF
+        ld (v_upic),a
+        ld a,(v_pal)
+        cp 1
+        jr z,.read
+        or a
+        jr nz,.no               ; the palette failed: no pictures this session
+        ld de,0x0200            ; kind 2, number 0: the palette
+        call get
+        ld a,2
+        jr c,.pn
+        call pal_load
+        ld a,2
+        jr c,.pn
+        ld a,1
+.pn:    ld (v_pal),a
+        cp 1
+        jr nz,.no
+.read:  ld a,(g_pic)
+        ld d,0                  ; kind 0: a stage, numbered 1-4
+        cp 4
+        jr c,.k
+        sub 4
+        inc d                   ; kind 1: its intro, the same number
+.k:     inc a
+        ld e,a
+        call get
+        jr c,.bad
+        call chunks
+        jr c,.bad
+        ld a,(g_pic)
+        ld (v_buf),a
+        or a
+        ret
+.bad:   ld a,(g_pic)
+        call bitof
+        ld hl,v_fail
+        or (hl)
+        ld (hl),a
+.no:    scf
+        ret
+
+; get: the entry of kind D, number E read from the pack into the buffer (pages BUF on), its CRC-32 checked the first
+; time this session (the reader in page READER at slot 7, lib/nxb_reader.asm) -> NC: its length in g_len; carry: no
+; such entry, or it failed. The reader keeps every register, slots 4-6 and the speed; slot 7 back to the game's.
+get:    nextreg 0x57,READER
+        call nxb_run
+        ld hl,(gb_len)
+        ld a,(gb_ok)
+        nextreg 0x57,G7
+        ld (g_len),hl
+        rra                     ; carry: bit 0, 1 = not read
+        ret
+
+; bitof: A = 0-7 -> A = its bit
+bitof:  ld b,a
+        inc b
+        xor a
+        scf
+.l:     rla
+        djnz .l
+        ret
+
+; chunks: the entry g_pic in the buffer (g_len bytes) -> its chunk list, as ustart reads one: a stream at a
+; time (store page, buffer page, address at slot 6). Its head checked against the picture's directory entry first:
+; rows, columns, block pages within its store, map pages, every stream 1 to 8,192 bytes, the lengths adding up to
+; the entry. Carry if it does not fit (the store untouched).
+chunks: nextreg 0x56,BUF        ; the entry's first page at slot 6 (0xC000)
+        ld a,(g_pic)
+        call pic_use            ; r_rows, r_cols, r_blk, r_map
+        ld ix,0xC000
+        ld a,(r_rows)
+        cp (ix+0)
+        jp nz,.bad
+        ld hl,(r_cols)
+        ld a,l
+        cp (ix+1)
+        jp nz,.bad
+        ld a,h
+        cp (ix+2)
+        jp nz,.bad
+        ld a,(r_map)            ; block pages: 1 up to the store's (a stage 7, an intro 2)
+        ld hl,r_blk
+        sub (hl)
+        ld c,a
+        ld a,(ix+3)
+        or a
+        jp z,.bad
+        cp c
+        jr z,.bk
+        jp nc,.bad
+.bk:    ld (g_nblk),a
+        ld b,(ix+4)             ; map pages: 1 up to 3 for a stage, 1 for an intro
+        ld a,b
+        or a
+        jp z,.bad
+        ld a,(g_pic)
+        cp 4
+        ld a,3
+        jr c,.mx
+        ld a,1
+.mx:    cp b
+        jp c,.bad
+        ld a,(g_nblk)
+        add a,b
+        ld (g_cnt),a            ; streams
+        add a,a
+        add a,EHEAD
+        ld l,a
+        ld h,0
+        ld (g_at),hl            ; the first stream's place
+        ld a,(r_blk)
+        ld (g_dst),a
+        ld a,(g_pic)
+        cp 4
+        ld hl,CL_IN
+        jr nc,.cl
+        ld hl,CL_ST
+.cl:    ld ix,0xC000 + EHEAD    ; the lengths
+.s:     ld c,(ix+0)
+        ld b,(ix+1)             ; BC = this stream's length: 1 to 8192
+        inc ix
+        inc ix
+        ld a,b
+        or c
+        jr z,.bad
+        ld a,b
+        cp 0x20
+        jr c,.ln
+        jr nz,.bad
+        ld a,c
+        or a
+        jr nz,.bad
+.ln:    ld a,(g_dst)            ; the chunk: store page, buffer page, address at slot 6
+        ld (hl),a
+        inc hl
+        ld de,(g_at)
+        ld a,d
+        rlca
+        rlca
+        rlca
+        and 7
+        add a,BUF
+        ld (hl),a
+        inc hl
+        ld (hl),e
+        inc hl
+        ld a,d
+        and 0x1F
+        or 0xC0
+        ld (hl),a
+        inc hl
+        ex de,hl
+        add hl,bc
+        ld (g_at),hl            ; the next stream's place
+        ex de,hl
+        ld a,(g_dst)            ; the next store page: the block pages, then the map's
+        inc a
+        ld (g_dst),a
+        push hl
+        ld hl,r_blk
+        sub (hl)
+        ld hl,g_nblk
+        cp (hl)
+        pop hl
+        jr nz,.nd
+        ld a,(r_map)
+        ld (g_dst),a
+.nd:    ld a,(g_cnt)
+        dec a
+        ld (g_cnt),a
+        jr nz,.s
+        ld (hl),0               ; the list's end
+        ld hl,(g_at)            ; the lengths add up to the entry
+        ld de,(g_len)
+        or a
+        sbc hl,de
+        jr nz,.bad
+        or a
+        jp slots_back
+.bad:   call slots_back
+        scf
+        ret
+
+; pal_load: the palette's entry in the buffer (g_len bytes): a count, then two bytes a colour, into Layer 2's first
+; palette from index 0 (NR 0x43 kept). Carry, the palette untouched, if the count does not match the entry.
+pal_load:
+        nextreg 0x56,BUF
+        ld hl,0xC000
+        ld a,(hl)               ; colours: 1-255, or 0 for 256
+        ld c,a
+        ld b,0
+        or a
+        jr nz,.n
+        inc b
+.n:     push bc
+        ex de,hl
+        ld h,b
+        ld l,c
+        add hl,hl
+        inc hl                  ; the entry: 1 + 2 a colour
+        ld bc,(g_len)
+        or a
+        sbc hl,bc
+        pop bc
+        ex de,hl
+        jr nz,.bad
+        inc hl
+        push hl
+        push bc
+        ld bc,0x243B            ; NR 0x43 kept (1.3 selects palettes there)
+        ld a,0x43
+        out (c),a
+        inc b
+        in a,(c)
+        ld (t_a),a
+        and 0x0F
+        or 0x10                 ; Layer 2 first palette, auto-increment
+        nextreg 0x43,a
+        nextreg 0x40,0
+        pop bc
+        pop hl
+        ld a,b                  ; B:C colours -> B loops of C (256: B 1, C 0)
+        or a
+        jr z,.p
+        ld c,0
+.p:     ld b,c
+.l:     ld a,(hl)
+        inc hl
+        nextreg 0x44,a
+        ld a,(hl)
+        inc hl
+        nextreg 0x44,a
+        djnz .l
+        ld a,(t_a)
+        nextreg 0x43,a
+        or a
+        jp slots_back
+.bad:   call slots_back
+        scf
         ret
 
 ; ---- render one pixel column: HL = its column in the picture (picture x), C = Layer 2 x;
@@ -661,6 +924,7 @@ play:   ld hl,(FFB1)
         sbc hl,bc
         jp c,l2_off             ; not play (FFB1 below 112)
         call stage_in
+        jp c,l2_off             ; no picture for this stage: the game's own scenery
         call scroll_of
         xor a                   ; an AB60 rectangle left from an update before is stale
         ld (v_snap),a
@@ -709,7 +973,8 @@ play:   ld hl,(FFB1)
         nextreg 0x69,0x80
         ret
 
-; the stage's store complete (any chunks left unpacked now), the stage picture current
+; the stage's store complete (any chunks left unpacked now), the stage picture current -> NC; carry: the stage has
+; no picture (no pack, or the pack cannot give it), Layer 2 to stay off
 stage_in:
         ld a,(FFDF)
         and 3
@@ -721,6 +986,11 @@ stage_in:
         cp c
         jr z,.f
         ld a,c
+        push bc
+        call fetch
+        pop bc
+        ret c
+        ld a,c
         call ustart
 .f:     ld b,255
         call ustep
@@ -728,7 +998,9 @@ stage_in:
         ld (v_last),hl
 .u:     ld a,(FFDF)
         and 3
-        jp pic_use
+        call pic_use
+        or a
+        ret
 
 ; ---- AB60's opened pixels put back (UNDO, last first) ------------------------------------------------------------
 restore:
@@ -1092,7 +1364,7 @@ p_col:  HOOK_IN
         ld hl,(FFB1)
         ld a,h
         or l
-        jr nz,.play
+        jp nz,.play
         ld a,(v_mode)
         cp 1
         jr z,.more
@@ -1102,7 +1374,17 @@ p_col:  HOOK_IN
         ld hl,v_ipic
         cp (hl)
         jr z,.have
-        ld (hl),a
+        push af
+        call fetch              ; its entry from the pack
+        jr nc,.got
+        pop af
+        call l2_off             ; none: the game's own intro; its stage's store still made a column at a time
+        ld a,1
+        ld (v_bare),a
+        ld (v_mode),a
+        jp .x
+.got:   pop af
+        ld (v_ipic),a
         call ustart
         ld b,255
         call ustep
@@ -1112,28 +1394,19 @@ p_col:  HOOK_IN
         xor a
         ld (v_icol),a
         nextreg 0x16,0
-        ld a,1
+        xor a
+        ld (v_bare),a
+        inc a
         ld (v_mode),a
         call icols
-        ld a,(FFDF)             ; then the stage's store, a chunk a column while the intro shows
-        and 3
-        ld c,a
-        ld a,(v_stage)
-        cp c
-        jr z,.ic
-        ld a,c
-        call ustart
-        jr .one
-.more:  call icols
-        ld a,(v_upic)           ; the next chunk of the stage's store, if one is left
-        cp 4
-        jr nc,.ic
-        ld c,a
-        ld a,(v_stage)
-        cp c
-        jr z,.ic
-.one:   ld b,1
-        call ustep
+        jr .ic                  ; the stage's store from the next column on
+.more:  ld a,(v_bare)
+        or a
+        jr z,.pic
+        call col_stage          ; the game's own intro: only the stage's store, Layer 2 stays off
+        jr .x
+.pic:   call icols
+        call col_stage
 .ic:    ld a,(t_b)
         cp 29                   ; the reveal ends at column 29: the painted frame's right edge shows with it
         ld c,255
@@ -1153,6 +1426,7 @@ p_col:  HOOK_IN
         cp 2
         jr z,.pc
         call stage_in
+        jr c,.off               ; no picture for this stage: the game's own scenery
         call scroll_of
         call view
         ld hl,(FFB1)
@@ -1171,8 +1445,32 @@ p_col:  HOOK_IN
         ld de,32 * 256 + 175
         call l2_clip
         nextreg 0x69,0x80
+        jr .x
+.off:   call l2_off
 .x:     ld hl,x_col
         jp hook_exit
+
+; col_stage: an intro column's share of its stage's store: the stage's entry read from the pack at the first, then
+; a page of it unpacked a column (none for the stage: it plays with the game's own scenery)
+col_stage:
+        ld a,(FFDF)
+        and 3
+        ld c,a
+        ld a,(v_stage)
+        cp c
+        ret z
+        ld a,(v_upic)
+        cp c
+        jr z,.one
+        ld a,c
+        push bc
+        call fetch
+        pop bc
+        ret c
+        ld a,c
+        call ustart
+.one:   ld b,1
+        jp ustep
 
 ; ---- stage 1's end (FFB1 960): the truck AF12 parks in the buffer (0x831B, 40 lines x 3 bytes) opened where it
 ;      differs from the original ground (PARKREF)
@@ -1266,5 +1564,38 @@ dzx0:   ld bc,0xFFFF
 page_code_end:
         ASSERT page_code_end <= SNAP
 
+; ============================================================================================================
+; Page 40 (READER) at slot 7: the picture pack's reader (lib/nxb_reader.asm), its path at offset 1024 (INF1
+; pack_path=20:1024), and this game's job for it.
+        ORG 0xE000
+reader_start:
+NXB_MAXE  EQU 16
+NXB_BUF   EQU BUF
+NXB_STACK EQU 0x0000           ; the top of this page: the stack grows down from 0xFFFF
+        INCLUDE "lib/nxb_reader.asm"
+gb_ok:  db 1                    ; the job's result: 0 read and passed, 1 not
+gb_len: dw 0                    ; the entry's length
+; nxb_job (nxb_run calls it): D = the entry's kind, E = its number -> the entry in the buffer, gb_ok and gb_len
+nxb_job:
+        ld a,1
+        ld (gb_ok),a
+        ld c,e
+        ld b,0
+        ld l,d
+        ld h,0
+        call nxb_find
+        ret c
+        ld de,1
+        call nxb_load
+        ret c
+        ld hl,(nxb_ent+8)
+        ld (gb_len),hl
+        xor a
+        ld (gb_ok),a
+        ret
+reader_code_end:
+        ASSERT reader_code_end <= 0xFE00     ; 512 bytes at the top for the reader's stack
+
         SAVEBIN "gbp_rom.bin",rom_start,rom_end-rom_start
         SAVEBIN "gbp_page.bin",page_start,page_code_end-page_start
+        SAVEBIN "gbp_reader.bin",reader_start,reader_code_end-reader_start

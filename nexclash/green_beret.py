@@ -1683,8 +1683,12 @@ def auto(a, z80, name, out, say):
     from . import green_beret_painted as gbp
     paint_dir = os.path.dirname(os.path.abspath(z80))
     painted = screen and gbp.present(paint_dir)
-    if painted:                 # the owner's painted stages beside the snapshot: the "Painted scenery" toggle's builds
-        art = gbp.build(out, paint_dir, out, name, say)
+    if painted:                 # the owner's painted stages beside the snapshot: the "Painted scenery" toggle's builds,
+        # the pictures read from the picture pack beside the patch (NAME.nxb); NEXCLASH_PACK_PATH: a test build that
+        # carries the pack's path, for a loader that does not write it
+        pack_path = getattr(a, 'pack_path', None) or os.environ.get('NEXCLASH_PACK_PATH') or None
+        art = gbp.build(out, paint_dir, out, name, say, pack_path=pack_path)
+        a.nxc_pack = art['pack']
         a.nxcr_features = {}
         for picture in art['pictures']:
             filename = picture['file']
@@ -1693,11 +1697,11 @@ def auto(a, z80, name, out, say):
             a.nxcr_features[key] = dict(
                 label=key.replace('-', ' ').title(), binding='Painted scenery', effect='display',
                 categories=['stage-intros' if intro else 'playfields'], source=filename,
-                storage=dict(compression='zx0', chunks=picture['chunks']),
-                description='%s uses %d distinct blocks in a %d by %d block map.' %
+                storage=dict(pack=name + '.nxb', key=picture['key'], codec=gbp.CODEC, length=picture['packed']),
+                description='%s uses %d distinct blocks in a %d by %d block map, read from the picture pack.' %
                             (filename, picture['blocks'], picture['columns'], picture['rows']),
-                verification='Enable Painted scenery and compare this stage%s with the named painting.' %
-                             (' intro' if intro else ''))
+                verification='Enable Painted scenery with the .nxb beside the patch and compare this stage%s with '
+                             'the named painting.' % (' intro' if intro else ''))
 
         json.dump({'plain': name + '.nex', 'default': name + '_sprites.nex', 'loading': name + '_sprites_loading.nex',
                    'colours': {'Enhanced': {'default': name + '_enhanced.nex', 'loading': name + '_enhanced_loading.nex'}},
@@ -1713,13 +1717,19 @@ def auto(a, z80, name, out, say):
             say('Replay    : %s' % ('Enhanced' if variant.enhanced else 'Spectrum with grey ring'))
             ok = verify_recordings(variant, a, say) and ok
     if painted and a.rzx:
+        pack = open(os.path.join(out, name + '.nxb'), 'rb').read()
         for build in (name + '_painted_loading.nex', name + '_enhanced_painted_loading.nex'):
-            for r in a.rzx:
-                cnt, ex = gbp.verify(os.path.join(out, build), paint_dir, r, stop=getattr(a, 'quick', None) or None)
+            for r in a.rzx:             # the pack on the model's card at the path the build carries (or a loader's)
+                cnt, ex = gbp.verify(os.path.join(out, build), paint_dir, r, stop=getattr(a, 'quick', None) or None,
+                                     pack=pack)
                 fails = sorted(k for k in cnt if k.endswith('!'))
-                say('Painted   : %s %s  %s  %d updates read back (%d pixels), %d AB60 plots, %d hook events' % (
-                    build, os.path.basename(r), 'FAILED %s' % fails if fails else 'IDENTICAL', cnt['pre checked'],
-                    cnt['pre read-back pixels'], cnt['shot end'], cnt['events']))
+                say('Painted   : %s %s  %s  %d updates read back (%d pixels), %d AB60 plots, %d hook events, '
+                    '%d card bytes read (%d hooks in stage intros, %d at a first view, %d in play)' % (
+                        build, os.path.basename(r), 'FAILED %s' % fails if fails else 'IDENTICAL', cnt['pre checked'],
+                        cnt['pre read-back pixels'], cnt['shot end'], cnt['events'], cnt['card bytes read'],
+                        cnt['card reads at the intro'], cnt['card reads at the first view'], cnt['card reads at the play']))
+                if cnt['card reads at the play']:
+                    fails.append('card read while the game scrolls!')
                 for k in fails:
                     say('            %s %s' % (k, ex[k][:2]))
                 ok = ok and not fails
