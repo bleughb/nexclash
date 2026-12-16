@@ -103,10 +103,13 @@ def inventory(entries, declarations, descriptions):
     return features
 
 
-def create(name, patch, paths, *, declarations=None, descriptions=None, packs=None):
+def create(name, patch, paths, *, declarations=None, descriptions=None, packs=None, pending=None, coverage=None):
     """paths are the actual player input(s), in target order, never the private tape start snapshot. packs: the
     picture packs (.nxb) the patch reads beside it, each a record of what it is, how it is rebuilt and its SHA-256
-    (the pack's own header never holds that)."""
+    (the pack's own header never holds that). pending: {id: asset}, assets the nxc tools do not read yet (a picture
+    pack's entries, a codec they lack): NXCR assets in every field, view included, kept as pending_assets until the
+    format and tools take them (nexclash/recipe_codecs.py). coverage: (view's sets, its coverage) -> the coverage to
+    write, for a builder that knows which categories its assets cover completely."""
     from jsonschema import Draft202012Validator
 
     media = [Path(p).read_bytes() for p in paths]
@@ -148,6 +151,7 @@ def create(name, patch, paths, *, declarations=None, descriptions=None, packs=No
                 details.setdefault(e["name"].decode("ascii"), text)
     features = inventory(entries, declarations or {}, details)
     views, assets = {}, {}
+    coverage_of = coverage
 
     def record(vid, base, selected, banks):
         sets = [binding(e) for e in selected]
@@ -186,6 +190,8 @@ def create(name, patch, paths, *, declarations=None, descriptions=None, packs=No
                     coverage[cat] = claim
         if entries and base != "plain":
             coverage["options"] = "unmapped"
+        if coverage_of and base != "plain":
+            coverage = coverage_of(sets, coverage)
         views[vid] = dict(
             base=base,
             sets=sets,
@@ -269,13 +275,19 @@ def create(name, patch, paths, *, declarations=None, descriptions=None, packs=No
     )
     if packs:
         doc["packs"] = list(packs)
-    error = next(
-        Draft202012Validator(json.loads(SCHEMA.read_text())).iter_errors(doc), None
-    )
+    schema = json.loads(SCHEMA.read_text())
+    error = next(Draft202012Validator(schema).iter_errors(doc), None)
     if error:
         raise ValueError(
             "Invalid build recipe at %s: %s" % (error.json_path, error.message)
         )
+    if pending:
+        check = Draft202012Validator({"$defs": schema["$defs"], "$ref": "#/$defs/asset"})
+        for key, item in pending.items():
+            error = next(check.iter_errors(item), None)
+            if error or key in assets or item["view"] not in views:
+                raise ValueError("Invalid pending NXCR asset %s: %s" % (key, error.message if error else "id or view"))
+        doc["pending_assets"] = dict(pending)
     return doc
 
 

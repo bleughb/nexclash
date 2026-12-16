@@ -265,15 +265,25 @@ def crc_tables():
     return bytes((t[i] >> (8 * k)) & 255 for k in range(4) for i in range(256))
 
 
-def reader_page(code, syms, base, path=None):
+def reader_page(code, syms, base, ids, path=None):
     """The reader's 8K page as a build lists it: code (the assembled page from base on, lib/nxb_reader.asm first), its
-    CRC-32 tables written at nxb_crc, and path (a test build's, for a loader that does not write it) at nxb_path; a
-    release build leaves the path zero for the loader. -> a bytearray the game fills further (its own tables)."""
+    CRC-32 tables written at nxb_crc, ids = (game_id, fits, codec), the pack it reads, written at nxb_ids (the game
+    refuses any other pack), and path (a test build's, for a loader that does not write it) at nxb_path; a release
+    build leaves the path zero for the loader. -> a bytearray the game fills further (its own tables)."""
     if syms['nxb_path'] - base != READER_PATH or syms['nxb_crc'] != base or base % 0x2000:
         raise ValueError('the reader must start its page (nxb_crc at the page\'s start, nxb_path at +1024)')
     page = bytearray(8192)
     page[:len(code)] = code
     page[0:1024] = crc_tables()
+    raw = b''
+    for (name, _off, size), value in zip(FIELDS[1:], ids):
+        if not value or len(value) >= size or not value.isascii() or not value.isprintable():
+            raise ValueError('the reader\'s %s must be 1 to %d printable ASCII characters' % (name, size - 1))
+        raw += value.encode('ascii') + b'\0'
+    at = syms['nxb_ids'] - base
+    if any(page[at:at + 256]):
+        raise ValueError('nxb_ids is not the reader\'s 256 zero bytes')
+    page[at:at + len(raw)] = raw
     if path:
         raw = path.encode('ascii') + b'\0'
         if len(raw) > PATH_AREA:
