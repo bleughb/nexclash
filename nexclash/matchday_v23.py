@@ -543,6 +543,7 @@ def build_all(z80, out, name, say=print, crowd=CROWD, pack_path=None):
         if screen:                              # the published patch shows the tape's picture while it builds
             open(path[:-4] + '_loading.nex', 'wb').write(loading_nex(open(path, 'rb').read(), screen))
     open(os.path.join(out, name + '.nxb'), 'wb').write(pack[0])
+    json.dump(pack[1], open(os.path.join(out, name + '_nxb.json'), 'w'), indent=1)     # what its entry is made from
     say('Pack      : %s.nxb  %d bytes, 1 entry (%d bytes), SHA-256 %s, fits %s, codec %s' % (
         name, len(pack[0]), pack[1][0]['length'], hashlib.sha256(pack[0]).hexdigest(), PACK_FITS, PACK_CODEC))
     return res, ok, art, pack
@@ -1271,7 +1272,7 @@ def auto(a, z80, name, out, say):
                                       'default': name + '_sprites_scenery.nex', 'loading': ld('sprites_scenery'),
                                       'colours': {'Enhanced': {'default': name + '_enhanced_scenery.nex',
                                                                'loading': ld('enhanced_scenery')}}}},
-            'other': [name + '.nxb']}
+            'other': [name + '.nxb', name + '_nxb.json']}
     json.dump(decl, open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
     a.nxc_pack = nxb.declare(pack, made, PACK_TOGGLE, PACK_BANK, path=pack_path,
                              rebuild='NEXCLASH_REWORK=matchday_v23 python nexclash.py auto <game>.z80 --altrom-fill whole '
