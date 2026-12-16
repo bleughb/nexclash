@@ -1683,9 +1683,9 @@ def auto(a, z80, name, out, say):
     from . import green_beret_painted as gbp
     paint_dir = os.path.dirname(os.path.abspath(z80))
     painted = screen and gbp.present(paint_dir)
-    if painted:                 # the owner's painted stages beside the snapshot: the "Painted scenery" toggle's builds,
-        # the pictures read from the picture pack beside the patch (NAME.nxb); NEXCLASH_PACK_PATH: a test build that
-        # carries the pack's path, for a loader that does not write it
+    if painted:                 # Jon Attree's painted stages beside the snapshot: the "Painted scenery" toggle's
+        # builds, the pictures read from the picture pack beside the patch (NAME.nxb); NEXCLASH_PACK_PATH: a test build
+        # that carries the pack's path, for a loader that does not write it
         pack_path = getattr(a, 'pack_path', None) or os.environ.get('NEXCLASH_PACK_PATH') or None
         art = gbp.build(out, paint_dir, out, name, say, pack_path=pack_path)
         a.nxc_pack = art['pack']
@@ -1698,7 +1698,7 @@ def auto(a, z80, name, out, say):
         json.dump({'plain': name + '.nex', 'default': name + '_sprites.nex', 'loading': name + '_sprites_loading.nex',
                    'colours': {'Enhanced': {'default': name + '_enhanced.nex', 'loading': name + '_enhanced_loading.nex'}},
                    'toggles': {'Painted scenery': {
-                       'logic': False, 'what': "the owner's painted stages and stage intros on Layer 2, read from "
+                       'logic': False, 'what': "Jon Attree's painted stages and stage intros on Layer 2, read from "
                                                "the picture pack (.nxb) beside the patch",
                        'loading': name + '_painted_loading.nex',
                        'colours': {'Enhanced': {'loading': name + '_enhanced_painted_loading.nex'}}}}},

@@ -1,8 +1,8 @@
-"""Green Beret: "Painted scenery", the owner's painted stages and stage intros on Layer 2 (a toggle over 1.3).
+"""Green Beret: "Painted scenery", Jon Attree's painted stages and stage intros on Layer 2 (a toggle over 1.3).
 
     python -m nexclash.green_beret_painted build BUILD_DIR PAINT_DIR [-o OUT]
         BUILD_DIR holds green_beret_sprites_loading.nex and green_beret_enhanced_loading.nex (auto --nex);
-        PAINT_DIR the owner's pictures (green_beret_stage1_missile_base_painted.png ... and the unpainted
+        PAINT_DIR Jon Attree's pictures (green_beret_stage1_missile_base_painted.png ... and the unpainted
         green_beret_stage1_missile_base.png with its layout). Writes OUT/green_beret_painted_loading.nex and
         OUT/green_beret_enhanced_painted_loading.nex: each colour build plus the same bytes (the toggle).
 
@@ -14,7 +14,7 @@ into pages the build does not load (58-70). The palette is every colour of the e
 auto builds these outputs itself when the pictures are beside the snapshot (green_beret.auto, present()).
 verify() runs the toggle's own hook code at every hook event of a recording of the original on a model Next and
 reads Layer 2 back against the painting after every update (the record's verify, through auto).
-The rocket noses: the owner's stage 1 has the background where the noses stand (blocks x 187-188, 202-203,
+The rocket noses: Jon Attree's stage 1 has the background where the noses stand (blocks x 187-188, 202-203,
 217-218, 232-233, rows 7-8); nose() puts the game's own nose there, its ink in the darkest colour of his
 painted rocket below and the inside in his rocket's light colour.
 """
@@ -459,7 +459,7 @@ def write_pack(entries, made, path=None):
     return data, rows
 
 
-REBUILD = ('python nexclash.py auto green_beret.z80 --nex, the owner\'s pictures beside the snapshot: writes '
+REBUILD = ('python nexclash.py auto green_beret.z80 --nex, Jon Attree\'s pictures beside the snapshot: writes '
            'green_beret.nxb beside the builds (NEXCLASH_PACK_PATH=PATH: a test build that carries the path)')
 
 
@@ -504,7 +504,7 @@ def build(build_dir, paint_dir, out, name='green_beret', say=print, pack_path=No
 
 
 def present(paint_dir):
-    """True when the owner's pictures are all in paint_dir (auto builds the painted outputs then)."""
+    """True when Jon Attree's pictures are all in paint_dir (auto builds the painted outputs then)."""
     return all(os.path.exists(os.path.join(paint_dir, f)) for f in PAINTED + [ORIGINAL, ORIGINAL_LAYOUT])
 
 
@@ -514,9 +514,9 @@ def main(argv=None):
                                  description='Green Beret: the painted stages as a toggle over the 1.3 builds, their '
                                              'pictures in the picture pack; the recipe\'s assets both ways.')
     sub = ap.add_subparsers(dest='cmd', required=True)
-    b = sub.add_parser('build', help='the toggle and the pack from the owner\'s paintings')
+    b = sub.add_parser('build', help='the toggle and the pack from Jon Attree\'s paintings')
     b.add_argument('build_dir', help="auto's output folder (NAME_sprites_loading.nex, NAME_enhanced_loading.nex)")
-    b.add_argument('paint_dir', help="the owner's painted pictures")
+    b.add_argument('paint_dir', help="Jon Attree's painted pictures")
     b.add_argument('-o', '--out', default='.')
     b.add_argument('--name', default='green_beret')
     e = sub.add_parser('export', help="the pack's entries as the recipe's files")
@@ -560,7 +560,7 @@ def main(argv=None):
 # ---------------------------------------------------------------------------------------------------------------
 # The recipe's assets: every entry of the pack, both ways (codec CODEC, docs/formats/NXB.md). Export: each picture
 # as a PNG of its colours, the palette as a strip of 8 x 8 swatches. Import: the same files, changed or not, encoded
-# again as the build encodes the owner's pictures; unchanged, they give the pack byte for byte. Nothing in the .nxc
+# again as the build encodes Jon Attree's pictures; unchanged, they give the pack byte for byte. Nothing in the .nxc
 # depends on a picture but its size (dir_entry), so an import that keeps every size leaves the .nxc as it is.
 # ---------------------------------------------------------------------------------------------------------------
 
