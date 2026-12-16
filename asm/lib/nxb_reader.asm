@@ -20,8 +20,9 @@
 ;                6; DI, 28 MHz; calls nxb_job with DE; puts all of it back. Its caller's stack may be anywhere.
 ;   nxb_avail    NC: a path is there and the pack has not failed this session. Carry: no pictures. A lost.
 ;   nxb_find     BC = the entry's number, HL = its kind (key = kind * 65536 + number). Opens the pack at first need
-;                and checks its header and table once (header CRC, table CRC, keys ascending, entries in place within
-;                the file). NC: nxb_ent = the entry (key, offset, length, CRC-32, 4 bytes each, least significant
+;                and checks its header and table once (header CRC; its game_id, fits and codec those in nxb_ids, so
+;                that another game's pack, or one this build does not read, is refused even where nothing checked it
+;                before; table CRC, keys ascending, entries in place within the file). NC: nxb_ent = the entry (key, offset, length, CRC-32, 4 bytes each, least significant
 ;                first), IX = its place in nxb_table. Carry: no pack, not in the pack, or it failed before this session.
 ;   nxb_load     after nxb_find; DE = the least length the codec accepts. Reads the whole entry (below 64K) into the
 ;                buffer, NXB_BUF on, 8K a page through slot 6, and checks its CRC-32 the first time it is read this
@@ -65,6 +66,8 @@ nxb_pos:  ds 4                  ; nxb_range: where in the file
 nxb_pg:   db 0                  ; the buffer page at slot 6
 nxb_s6:   db 0                  ; nxb_verify: slot 6 as it found it
 nxb_magic: db "NXBP",1          ; magic and version_major
+nxb_ids:  ds 256                ; the pack this build reads: its game_id, fits and codec, each ending in 0, one after the
+                                ; other (INF1 game_id, pack_fits, pack_codec): the build writes them (nxb.py reader_page)
 
 ; nxb_run: DE = the game's argument, handed to nxb_job. See above.
 nxb_run:
@@ -402,6 +405,16 @@ nxb_open:
         ld de,nxb_head+508
         call nxb_crc_cmp
         jp c,.close             ; header_crc
+        ld de,nxb_ids
+        ld hl,nxb_head+88
+        call nxb_idcmp
+        jp nz,.close            ; game_id: another game's pack
+        ld hl,nxb_head+216
+        call nxb_idcmp
+        jp nz,.close            ; fits: pictures this build was not made for
+        ld hl,nxb_head+280
+        call nxb_idcmp
+        jp nz,.close            ; codec: one this build does not unpack
         ld hl,(nxb_head+12)
         add hl,hl
         add hl,hl
@@ -545,6 +558,18 @@ nxb_search:
         jr .l
 .f:     ld a,(nxb_idx)
         or a
+        ret
+
+; nxb_idcmp: HL = one of the header's ID fields (zero-padded), DE = the wanted ID, ending in 0. Z: the same, its 0
+; included; DE then on the next ID. NZ: not.
+nxb_idcmp:
+        ld a,(de)
+        cp (hl)
+        ret nz
+        inc hl
+        inc de
+        or a
+        jr nz,nxb_idcmp
         ret
 
 ; nxb_cmp32: the 4-byte numbers at HL and DE (least significant first). Carry: (HL) < (DE); Z: equal. Keeps HL, DE.

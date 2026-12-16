@@ -348,7 +348,8 @@ class StockCar3dPatch:
         """The pack page: the reader, the CRC-32 tables, each circuit's track data address, pk_on, the path if the build
         carries one."""
         sym = lambda n: self.syms[n] - 0xE000
-        page = nxb.reader_page(bytes.fromhex(self.prof['hooks']['pack']), self.syms, 0xE000, self.pack_path)
+        page = nxb.reader_page(bytes.fromhex(self.prof['hooks']['pack']), self.syms, 0xE000,
+                               (PACK_GAME_ID, PACK_FITS, nxb.L2_320), self.pack_path)
         for i, t in enumerate(self.tracks):
             page[sym('pk_tracks') + 2 * i:sym('pk_tracks') + 2 * i + 2] = t.to_bytes(2, 'little')
         page[sym('pk_on')] = int(self.with_backdrops if on is None else on)
