@@ -96,7 +96,8 @@
   "asm/green_beret_painted.asm"
  ],
  "shared_data": [
-  "asm/lib/hlib_iff.asm"
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/nxb_reader.asm"
  ],
  "rebuild": {
   "args": [
@@ -127,11 +128,11 @@
   },
   "painted_loading": {
    "file": "green_beret_ed131169_painted_loading.nex",
-   "md5": "6c65d2fad1cb9f4fdac964bba33cdf7c"
+   "md5": "0d142e1239b289dfb372af759fcd114b"
   },
   "enhanced_painted_loading": {
    "file": "green_beret_ed131169_enhanced_painted_loading.nex",
-   "md5": "0d7886de3d85f0f94184722fad536f2c"
+   "md5": "9d330d1aa1b54ef4d09931dccd0835fe"
   }
  },
  "repro": [],

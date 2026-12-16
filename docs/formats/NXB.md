@@ -39,6 +39,24 @@ One Layer 2 picture at 320 x 256, 256 colours (Layer 2 held a column at a time, 
 The lengths add up to the entry, less 532. Each stream is 1 byte or more and ends within the 8K page after the one
 it starts in (a reader maps two pages to read it). `nxb.l2_layout()` and `nxb.l2_decode()` check both.
 
+### `nxc.layer2-blocks8-zx0@1`
+
+One picture as 8 x 8 blocks of Layer 2 colour indices and a map of them, for a game that draws its picture a column at
+a time (Green Beret's stages are 144 lines high and as wide as the stage, up to 2,048 pixels):
+
+| Offset | Size | What |
+|---:|---:|---|
+| 0 | 1 | rows of blocks |
+| 1 | 2 | columns of blocks, u16 little-endian |
+| 3 | 1 | block pages: the blocks, 64 bytes each in order of first use, cut into 8K pages |
+| 4 | 1 | map pages: the map, column by column, a u16 block number for each row; a column never split over a page |
+| 5 | 2 per stream | each stream's length, u16 little-endian: the block pages', then the map pages' |
+| then | the rest | the ZX0 streams (v2, standard), one after another; each 1 to 8,192 bytes, unpacking to at most 8,192 |
+
+The lengths add up to the entry, less the head. The palette is an entry of its own (kind 2, number 0): a count of
+colours (mod 256), then two bytes a colour as NEXTREG 0x44 takes them, index 0 the global transparent colour (0xE3,
+so the game's own drawing shows through it). `green_beret_painted.decode_entry()` checks a picture entry.
+
 ## The patch's side
 
 The build no longer carries the pictures. A pack is read through one shared reader, and a builder hands the packager
@@ -85,3 +103,13 @@ pack on a simulated card, every path above, with negative controls.
 The reader's page is bank 13's lower page (`pack_path=13:1024`), its buffer banks 21 to 24, Layer 2 banks 16 to 20.
 An entry is circuit n's picture (kind 0, number n) or the menu's (kind 1, number 0), in the codec above. A picture
 Layer 2 already holds is not read again.
+
+### Green Beret, the second
+
+The reader's page is bank 20's lower page (`pack_path=20:1024`), its buffer pages 72 to 79 (banks 36 to 39), all
+below page 96, so a 1MB Next holds it. Stage n's picture is kind 0 number n, its intro's kind 1 number n, the shared
+palette kind 2 number 0, in the codec above. The pack is read where the game already stops: at an intro's first
+column, the palette (once) and the intro's picture; at its second, the stage's. Never while the game scrolls: on the
+four recordings every card read is in an intro (green_beret_painted.verify counts reads by hook and fails on one in
+play). A picture that cannot be read leaves that stage or intro with the game's own scenery, and is not tried again.
+The recipe's export and import of every entry: `python -m nexclash.green_beret_painted export|import|roundtrip`.
