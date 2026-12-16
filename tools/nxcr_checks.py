@@ -169,6 +169,32 @@ class RecipeChecks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'reference build for every graphics choice'):
             nxcout.language_options(args.nxc_language_profile, {})
 
+    def test_package_passes_pending_assets_and_coverage(self):
+        """package() gives the recipe the pending assets (made from the finished patch) and the coverage hook."""
+        from types import SimpleNamespace
+        data = bytearray(self.build.read_bytes())
+        data[512 + 64] = 22
+        (self.folder / 'ru.nex').write_bytes(data)
+        (self.folder / 'original_sprites.nex').write_bytes(self.build.read_bytes())
+        seen = []
+        table = dict(label='A table', kind='sprites', view='base', owner='base', access='editable', file='table.csv',
+                     codec='nxc.u16-table@1', requires=['nxcr.pack-entry@1'], params={},
+                     spans=[dict(bank=5, offset=0, length=8)])
+
+        def pending(patch_bytes, pack_name):
+            seen.append((patch_bytes, pack_name))
+            return {'table': table}
+        args = SimpleNamespace(z80=str(self.game), out=str(self.folder), nex=True, title='Example',
+                               nxc_language_profile={'translations': {'Russian': {
+                                   'code': 'ru', 'builds': {None: str(self.folder / 'ru.nex')}}}},
+                               nxcr_pending=pending, nxcr_coverage=lambda sets, cov: dict(cov, sprites='complete'))
+        dest = Path(nxcout.package(args))
+        doc = json.loads(dest.with_suffix('.nxcr').read_bytes())
+        self.assertEqual(seen, [(dest.read_bytes(), None)])
+        self.assertEqual(doc['pending_assets'], {'table': table})
+        self.assertEqual(doc['views']['base']['coverage']['sprites'], 'complete')
+        self.assertNotIn('sprites', doc['views']['plain']['coverage'])
+
     def test_translations_through_normal_paired_export(self):
         from types import SimpleNamespace
         from nexclash.machine import Refused
