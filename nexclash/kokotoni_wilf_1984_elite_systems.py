@@ -15,7 +15,7 @@ hides every sprite and copies the new room's colours into the shadow. The ULA ke
 import collections
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, sitetable, tailplace
+from . import enginekit, hooklib, hwaddr, runchecks, sitetable, tailplace, visiblecheck
 
 GAME = 'kokotoni_wilf_1984_elite_systems'
 T = sitetable.load(GAME)
@@ -364,6 +364,7 @@ def event(patch, pc, get, R, ns, alt, psite, vis, sh):
     from .z80n import install
     Sim = _rw()
     sym, n, op, kind, stop = HK[pc]
+    ns.vc = (0, 0, 0)
     fl = []
     ports = []
     o = _Ov(get)
@@ -427,6 +428,7 @@ def event(patch, pc, get, R, ns, alt, psite, vis, sh):
         if o.ov.get(a, get(a)) != p.ov.get(a, get(a)):
             fl.append('memory %04X: original %02X, patched %02X (SP %04X)' % (a, o.ov.get(a, get(a)), p.ov.get(a, get(a)), top))
             break
+    ns.vc = (len(ao), len(ap), sum(1 for i, v in ao.items() if v != vis[i])) if kind == 'paint' else (0, 0, 0)
     for k, v in ap.items():                     # commit the build's state
         vis[k] = v
     for k, v in sw.items():
@@ -460,6 +462,9 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
             h.frame = 0
             h.room_end = None
             h.in_site = None
+            h.pace = {}
+            h.ft = h.fn = 0
+            h.worst = (0, 0, 0)
 
         def get(h, a):
             m = h.sim.memory
@@ -484,6 +489,9 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
         def on_frame(h, n):
             h.frame = n
             c['frames'] += 1
+            if h.ft > h.worst[0]:
+                h.worst = (h.ft, n, h.fn)
+            h.ft = h.fn = 0
             if progress and n % 1000 == 0:
                 progress(n, c)
             if h.sim is None or h.room_end is not None or h.in_site is not None:
@@ -536,6 +544,16 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
                     fig = None
             fl, kind, t = event(patch, pc, h.get, R, h.ns, alt, psite, h.vis, h.sh)
             c['hook T ' + kind] += t
+            c['visible colour cells checked'] += h.ns.vc[0]
+            c['cells still holding a figure colour'] += h.ns.vc[1]
+            c['cells the original painted other than the room colour'] += h.ns.vc[2]
+            pk = h.pace.setdefault(kind, dict(calls=0, t=0, worst=0, bytes=0))
+            pk['calls'] += 1
+            pk['t'] += t
+            pk['worst'] = max(pk['worst'], t)
+            pk['bytes'] += hwaddr.ATTR_SIZE if kind == 'room' else 0
+            h.ft += t
+            h.fn += 1
             if kind == 'figure' and fig is not None and fig < NFIG:
                 exp = expected_figure(h.get)
                 c['figure checks'] += 1
@@ -555,6 +573,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
 
     hk = H()
     play_rzx(rzx_path, hk, stop=stop)
+    patch.pace = dict(frames=c['frames'], per=hk.pace, worst=hk.worst)
     if not c['figure checks']:
         hk.fail('no figure hook reached: nothing verified')
     return c, ex, states
@@ -617,6 +636,20 @@ def negative_patches(patch):
     return out
 
 
+def pace_lines(patch):
+    """The per-hook numbers of the last verify (T of the clock the hook ran at, the hooks' added cost over the original)."""
+    P = getattr(patch, 'pace', None)
+    if not P:
+        return []
+    n = max(1, P['frames'])
+    out = ['%s: %d calls, %.3f a frame, mean %.0f T added a call (worst %d), %d bytes moved in block operations a call' % (
+        k, v['calls'], v['calls'] / n, v['t'] / max(1, v['calls']), v['worst'], v['bytes'] / max(1, v['calls']))
+        for k, v in sorted(P['per'].items())]
+    w = P['worst']
+    out.append('worst frame (%d): %d T added by %d hook calls, frame length 69888 T' % (w[1], w[0], w[2]))
+    return out
+
+
 def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : %s (object loop hook, XOR figures as sprites over the pixels, colours shadowed)' % GAME)
@@ -648,6 +681,15 @@ def auto(a, z80, name, out, say):
                 c['store'], c['plot'],
                 c['figure checks'], c['figures shown'], c['sprite pixels compared'],
                 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        for ln in pace_lines(patch):
+            say('Pace      : ' + ln)
+        say('Colours   : method: at each figure attribute paint (0x7239) the cells the original wrote are compared with the ULA cells after the hook; '
+            '%d visible colour cells checked, %d still holding a figure colour, the original painted %d' % (
+                c['visible colour cells checked'], c['cells still holding a figure colour'],
+                c['cells the original painted other than the room colour']))
+        visiblecheck.report(runchecks.RUN, 'ULA cells compared before and after the figure attribute paint hook (0x7239)',
+                            c['visible colour cells checked'], c['cells still holding a figure colour'],
+                            c['cells the original painted other than the room colour'])
         say('Colour map: %s' % '; '.join('%s %d' % (k, v) for k, v in sorted(c.items()) if k.startswith(('frames', 'cells'))))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:220]))

@@ -22,7 +22,11 @@ Moving figures: yes (pixels redrawn through 100% of 300 s). GATE: OK - every CAL
 - Routine 0x720F: attribute writer. Evidence: 0x7239 LD (HL),A
 - Routine 0x70E5: other. Evidence: 0x70F0 LD A,(HL)
 - Chosen: patch.xor-overlay-keep-ula (XOR composition true: 0x6EA1 XOR E then LD (HL),A; figures in front waits for the user's answer), patch.attribute-shadow (the plotter paints figure attributes: 0x7239; play reads them: 0x70F0; hook page slot not yet settled, B1, 0xC000-0xDC63 untouched in 15001 frames; no figure clash waits for the user's answer). Rejected: patch.xor-shadow (conflicts with the overlay card; 0x706B shows play reads figure pixels).
-- Blitter evaluation: not used because the plotters write 2 bytes per row with a read-modify-write XOR and no block copy runs in play (only the 12 full-screen draws at 0x5FDC), so DMA has nothing to gain; not yet measured (docs/DDMA.md).
+Blitter evaluation: CPU: 768 bytes a room draw in one LDIR (3 room draws in the first 2000 frames, 24,439 T a call, below the crossover), 0 bytes in block operations in the other hooks (the original's plotters write 2 bytes a row, no block copy in play); candidate: the sprite pattern and attribute upload of the figure hook (16,533 T a call mean, 0.73 calls a frame, worst frame 73,956 T over 22 hook calls, which exceeds a 69,888 T frame), estimated saving unknown until its out-loops are split from its image work (an owed item), left on the CPU for now.
+- Default 2: met: the build hooks only the figure plotters and colour stores; verify compares memory at every hook with the original, so scenery, panel, score and text pixels stay on the ULA (2001 frames, 1466 figure hooks identical).
+- Default 3: not covered: sprite order follows the figure's table index; the game's own XOR draw order is not reproduced and sprite priority (NR 0x15) is untested on hardware.
+- Default 4: not covered: every figure takes its own ink, but Wilf's recorded ink is 0 (black) and he never paints, so his colour is the user's open question; the build keeps him black with a black outline.
+- Default 5: not covered: no pause, menu or message-window code was found or reached in the recording, so no hook turns the sprites off; a window over a figure is unproven.
 - Approved: 2026-12-16, "every figure as a sprite and keep the rooms own colours. A - See-through, B Outlines yes, C - if discovered, best guess."
 
 ## Build (B1)

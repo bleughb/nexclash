@@ -1,0 +1,102 @@
+{
+ "name": "kokotoni_wilf_1984_elite_systems",
+ "game": "Kokotoni Wilf 1984 Elite Systems (48K)",
+ "doc": "kokotoni_wilf_1984_elite_systems.md",
+ "engine": "kokotoni_wilf_1984_elite_systems",
+ "reference": "kokotoni_wilf_1984_elite_systems",
+ "inputs": {
+  "snapshot": {
+   "name": "kokotoni_wilf_1984_elite_systems.z80",
+   "md5": "87961dc4ef3ddad3df3851796ef34fa2",
+   "path": "kokotoni_wilf_1984_elite_systems/kokotoni_wilf_1984_elite_systems.z80",
+   "note": "the user's snapshot, as given to the runner (init --snapshot)"
+  },
+  "recordings": [
+   {
+    "name": "kokotoni_wilf_1984_elite_systems.rzx",
+    "md5": "0ca676d5a3dc55470055ede8fdbaa92e",
+    "path": "kokotoni_wilf_1984_elite_systems/kokotoni_wilf_1984_elite_systems.rzx",
+    "role": "verify: one person's recording of play, 114120 frames"
+   }
+  ]
+ },
+ "modules": [
+  "kokotoni_wilf_1984_elite_systems"
+ ],
+ "own_modules": [
+  "kokotoni_wilf_1984_elite_systems"
+ ],
+ "data": [
+  "asm/kokotoni_wilf_1984_elite_systems_hooks.asm",
+  "docs/profiles/kokotoni_wilf_1984_elite_systems.json",
+  "docs/sites/kokotoni_wilf_1984_elite_systems.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "kokotoni_wilf_1984_elite_systems.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 4,
+  "note": "auto: the replay with registers and RAM at every hook run; the sprite layer against the plotter model"
+ },
+ "outputs": {
+  "plain": {
+   "file": "kokotoni_wilf_1984_elite_systems.nex",
+   "md5": "00000000000000000000000000000000"
+  },
+  "sprites": {
+   "file": "kokotoni_wilf_1984_elite_systems_sprites.nex",
+   "md5": "00000000000000000000000000000000"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Kokotoni Wilf 1984 Elite Systems (48K)",
+  "engine_col": "kokotoni_wilf_1984_elite_systems (kokotoni_wilf_1984_elite_systems.md)",
+  "build": "kokotoni_wilf_1984_elite_systems_sprites.nex (the figures as sprites in front of the unchanged screen)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:kokotoni_wilf_1984_elite_systems"
+ ],
+ "techniques": [
+  {
+   "application": "kokotoni_wilf_1984_elite_systems.figures",
+   "id": "patch.pixel-ownership",
+   "revision": 1,
+   "target": "the figure plotter: each figure a sprite, its pixels owned",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/kokotoni_wilf_1984_elite_systems.md#pacing-measurement"
+   ],
+   "coverage": "the recording, every frame",
+   "result": "one update per frame, the hook adds under 3 percent"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/kokotoni_wilf_1984_elite_systems.md#dependency-investigation"
+   ],
+   "coverage": "every plotter caller",
+   "result": "nothing reads the screen back"
+  },
+  "decision": "sprites over the unchanged screen",
+  "next_experiment": "hardware: the figures show, exit 0"
+ }
+}
