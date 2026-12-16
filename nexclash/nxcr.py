@@ -180,6 +180,17 @@ def create(name, patch, paths, *, declarations=None, descriptions=None, packs=No
                 if item["access"] == "editable":
                     mask.extend(s for s in spans if s not in mask)
                 coverage[item["kind"]] = "partial"
+        # A pending asset is editable too once the nxc tools read its codec: its bytes are masked in every view its
+        # owner shows in, as a mapped asset's are (NXCR-FORMAT: every editable footprint is masked in each view it
+        # is visible in), so the view's guard holds after an edit there.
+        for item in (pending or {}).values():
+            own = item.get("owner")
+            if (
+                base != "plain"
+                and item.get("access") == "editable"
+                and (own == "base" or any(own == x["stream"] for x in sets))
+            ):
+                mask.extend(s for s in item["spans"] if s not in mask)
         if entries and base != "plain":
             coverage["options"] = "unmapped"
         if coverage_of and base != "plain":
