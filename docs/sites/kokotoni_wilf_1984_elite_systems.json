@@ -1,0 +1,172 @@
+{
+ "game": "kokotoni_wilf_1984_elite_systems",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.objloop.entry",
+   "addr": "0x6D60",
+   "bytes": "fb3a2f75470e00",
+   "mask": "ffffffffffffff",
+   "note": "the object loop (entered at its EI from seven callers): copies each 25-byte record of figure.table to the workspace local.workspace, CALLs local.objloop.body, copies it back. Not patched"
+  },
+  {
+   "name": "local.objloop.after",
+   "addr": "0x6D7D",
+   "bytes": "011900d1e1edb0",
+   "mask": "ffffffffffffff",
+   "note": "LD BC,25 / POP DE / POP HL / LDIR right after CALL local.objloop.body returns: the workspace holds the object just processed, the record address is on the stack. Patched: JP e_obj (sprite set or hidden), then LD BC,25 done by the hook"
+  },
+  {
+   "name": "local.objloop.body",
+   "addr": "0x6D92",
+   "bytes": "3e00324b75325975",
+   "mask": "ffffffffffffffff",
+   "note": "one object per call: state 3 erase, 2 appear, 1 move (other objects: paint cells + XOR old and new in one pass; Wilf, the first record: erase then draw with the collision test). Not patched"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0x6E4B",
+   "bytes": "2a3975223775ed4b",
+   "mask": "ffffffffffffffff",
+   "note": "XOR plotter of the other objects (old and new image interleaved line by line). Not patched; the verify reads it"
+  },
+  {
+   "name": "local.plot.wilf_erase",
+   "addr": "0x7147",
+   "bytes": "2a5a755e235623",
+   "mask": "ffffffffffffff",
+   "note": "XOR plotter of Wilf from the pre-shifted buffer (erase, and the draw of the appear state). Not patched"
+  },
+  {
+   "name": "local.plot.wilf_draw",
+   "addr": "0x705A",
+   "bytes": "2a5a755e235623",
+   "mask": "ffffffffffffff",
+   "note": "Wilf's XOR draw with the pixel collision test that calls local.attr.test. Not patched"
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0x720F",
+   "bytes": "3a3a75cb3fcb3f",
+   "mask": "ffffffffffffff",
+   "note": "the attribute painter of the other objects: sets the ink of every cell the figure covers (0x7547 at the old place, the figure ink at the new). Not patched: its store is local.attr.store"
+  },
+  {
+   "name": "local.attr.store",
+   "addr": "0x7235",
+   "bytes": "7ee6f8b177",
+   "mask": "ffffffffff",
+   "note": "the painter cell store LD A,(HL) / AND 248 / OR C / LD (HL),A. Patched: JP e_paint (the same on the attribute shadow; the ULA keeps the room colours)"
+  },
+  {
+   "name": "local.attr.test",
+   "addr": "0x70E5",
+   "bytes": "e5d5c5f5",
+   "mask": "ffffffff",
+   "note": "Wilf's collision cell test: PUSH HL/DE/BC/AF then reads the colour of the cell he touched. Not patched"
+  },
+  {
+   "name": "local.attr.read",
+   "addr": "0x70ED",
+   "bytes": "cded717e",
+   "mask": "ffffffff",
+   "note": "CALL local.attr.celladdr / LD A,(HL): the read of the touched cell (ink 3/5/6 deadly, bright, ink 7). Patched: JP e_read + NOP (the same cell read from the attribute shadow)"
+  },
+  {
+   "name": "local.attr.celladdr",
+   "addr": "0x71ED",
+   "bytes": "cb39cb39cb39",
+   "mask": "ffffffffffff",
+   "note": "cell address of (C = x, B = y from the bottom) in the attribute file. Not patched; e_read calls it"
+  },
+  {
+   "name": "local.room.draw",
+   "addr": "0x5FDC",
+   "bytes": "2100581100003600",
+   "mask": "ffffffffffffffff",
+   "note": "room draw: clears the top 16 attribute rows, unpacks the room pixels and colours. Not patched"
+  },
+  {
+   "name": "local.room.call_a",
+   "addr": "0xA377",
+   "bytes": "cddc5f3e02",
+   "mask": "ffffffffff",
+   "note": "CALL local.room.draw (game start). Patched: CALL e_room (hide every sprite, the draw, the attribute shadow copied from the new room)"
+  },
+  {
+   "name": "local.room.call_b",
+   "addr": "0xA63E",
+   "bytes": "cddc5f216400",
+   "mask": "ffffffffffff",
+   "note": "CALL local.room.draw (each room change). Patched: CALL e_room"
+  },
+  {
+   "name": "local.workspace",
+   "kind": "value",
+   "value": "0x7530",
+   "note": "the workspace the object loop copies each 25-byte record to; the fields below are offsets in it (and in a record)"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0x7918",
+   "note": "the object records, Wilf first; the count is the byte local.obj.count"
+  },
+  {
+   "name": "figure.size",
+   "kind": "value",
+   "value": "0x19",
+   "note": "bytes per record (25)"
+  },
+  {
+   "name": "local.obj.count",
+   "kind": "value",
+   "value": "0x752F",
+   "note": "number of records the loop processes"
+  },
+  {
+   "name": "local.img.width",
+   "kind": "field",
+   "offset": "0x09",
+   "note": "image width in bytes"
+  },
+  {
+   "name": "local.img.height",
+   "kind": "field",
+   "offset": "0x0A",
+   "note": "image height in pixel lines"
+  },
+  {
+   "name": "figure.x",
+   "kind": "field",
+   "offset": "0x0F",
+   "note": "x in pixels of the image on screen (after the call: the committed place)"
+  },
+  {
+   "name": "figure.y",
+   "kind": "field",
+   "offset": "0x10",
+   "note": "y counted from the bottom as ROM PIXEL-ADD takes it: top line = 175 - y"
+  },
+  {
+   "name": "figure.flags",
+   "kind": "field",
+   "offset": "0x13",
+   "note": "state: 0 none, 1 move, 2 appear, 3 erase (the call leaves 0 or 1)"
+  },
+  {
+   "name": "figure.sprite",
+   "kind": "field",
+   "offset": "0x14",
+   "note": "address of the image on screen (word)"
+  },
+  {
+   "name": "figure.colour",
+   "kind": "field",
+   "offset": "0x16",
+   "note": "ink the painter uses for the figure (0-7)"
+  }
+ ]
+}
