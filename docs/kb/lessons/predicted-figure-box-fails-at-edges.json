@@ -1,0 +1,31 @@
+{
+ "id": "lesson.predicted-figure-box-fails-at-edges",
+ "kind": "failed-approach",
+ "claim": "Marking the area a part can reach from its position alone failed: near the left edge the plotter's first column borrows from the row above and the clipped columns are never drawn, so the safe fallback marked the whole area most of the time.",
+ "limit": "One game's plotter (columns of 2 bytes, clipped by x, 48 rows). Marking from the columns it really drew fixed it.",
+ "evidence": [
+  {
+   "game": "notes",
+   "shown_on": "simulator",
+   "text": "T14 2026-12-16: about 30 % of the parts drawn into the planes had a first byte over 26 from the position (scenery at the screen edge, figures entering); the whole-area fallback ran in 58 of 66 copies and the pace rose only from 0.79 to 0.85."
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "spans",
+  "dirty",
+  "bounding box",
+  "position",
+  "clip",
+  "edge",
+  "pace",
+  "do less"
+ ],
+ "review": "extracted",
+ "as_of": "1.0.11",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

@@ -1,0 +1,35 @@
+{
+ "id": "lesson.mark-drawn-spans-not-predicted-boxes",
+ "kind": "method",
+ "claim": "A copy hook that cuts, scans and clears the whole play area every pass can visit only what the figures reached: let the part hook note the columns the plotter really drew, widen each character row's span, and empty the spans at the copy.",
+ "limit": "One game, toolkit simulator: 3,072 bytes a copy fell to about 1,300 (scenery drawn after a figure widens the same rows); the pace went from 0.79 to 0.94, not enough alone. Tests that inject ink must mark the spans too.",
+ "evidence": [
+  {
+   "game": "notes",
+   "shown_on": "simulator",
+   "text": "T14 2026-12-16, a finished trial's build (masked figures drawn into two plane pages, a copy hook at 28 MHz): spans from the drawn columns took the hook from 116k to 34k T a pass (3.5 MHz T); pace 0.80 / 0.79 to 0.93 / 0.94; verify identical, a new negative control (span not marked) caught."
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "spans",
+  "dirty",
+  "do less",
+  "copy hook",
+  "planes",
+  "cut-out",
+  "pace",
+  "28 MHz",
+  "columns"
+ ],
+ "enforced_by": [
+  "nexclash.pacerun.techniques"
+ ],
+ "review": "extracted",
+ "as_of": "1.0.11",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

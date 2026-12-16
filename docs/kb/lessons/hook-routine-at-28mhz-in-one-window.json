@@ -1,0 +1,35 @@
+{
+ "id": "lesson.hook-routine-at-28mhz-in-one-window",
+ "kind": "method",
+ "claim": "To run the game routine a hook jumps into at 28 MHz, swap the caller's return address for the hook's exit (same stack depth, so the routine's own SP saves match), restore the speed there, and time hook and routine with one pace window.",
+ "limit": "One game, toolkit simulator (no wait states, no contention): a fixed-cost copier, so the window's target is one constant. On hardware the margin (hook work under the routine's saved time) is unmeasured.",
+ "evidence": [
+  {
+   "game": "notes",
+   "shown_on": "simulator",
+   "text": "T14 2026-12-16: the copier (50,540 T every call, 3,610 sixteenths of a line) at 28 MHz after the hook: pace 0.93 / 0.94 to 1.03 / 1.05; an hlib_pace window from the hook's entry to the copier's return: 1.01 / 1.02. The clock-matrix test then leaves out the window's state."
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "window",
+  "pace window",
+  "28 MHz",
+  "return address",
+  "copier",
+  "hlib_pace",
+  "limiter",
+  "pace",
+  "fast"
+ ],
+ "enforced_by": [
+  "nexclash.pacerun.techniques"
+ ],
+ "review": "extracted",
+ "as_of": "1.0.11",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

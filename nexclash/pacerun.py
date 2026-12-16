@@ -29,6 +29,7 @@ INT_T = 32                   # T the /INT line is held
 MULT = (8, 4, 2, 1)          # master (28 MHz) cycles a T at NR 7 speed 0, 1, 2, 3
 SPEEDS = ('3.5', '7', '14', '28')
 DEFICIT = 0.98               # converted / original passes below this: a deficit (2 %, the toolkit's pace tolerance)
+FAST = 1.02                  # above this: the build runs the game faster than the original (the same tolerance)
 HAND_ON = 0.90               # below this the plan says to hand it on with the plan
 FRAMES = 1500
 KEYS = 'K:LEFT,K:FIRE'       # the keys-held run's default: a direction and fire on the Kempston port
@@ -265,8 +266,14 @@ def techniques(hooks_t, slow=True):
     """The known techniques for where the time goes (the lesson cards and docs the plan names). slow: some hook time is
     below 28 MHz (else the 28 MHz item is left out: it would not help)."""
     return (['the hook at 28 MHz throughout (NR 7 = 3 on entry, restored on exit): a lower speed costs 2-8 times as much'] if slow else []) + [
-        'the DMA for block copies, clears and pattern uploads (docs/DDMA.md 12-25; `python tools/knowledge.py lessons dma`)',
-        'do less: sprites over the scenery need no cut-out of the buffer every pass; copy only the rows that changed',
+        'do less: visit only the bytes the figures reached this pass (mark the columns the plotter really drew; a box '
+        'predicted from the position can be wrong at the edges); a masked figure still needs its buffer cut-out there, or the '
+        'scenery shows through its paper (`python tools/knowledge.py lessons spans`)',
+        'the DMA only for plain copies and fills, never for AND / OR mask work; the report cannot measure a build that starts '
+        'the DMA (docs/DDMA.md 12-25; `python tools/knowledge.py lessons dma`)',
+        'the game routine the hook hands on to (its copier, its plotter) at 28 MHz too, with a pace window (hlib_pace) of '
+        'that routine\'s original time around the hook and the routine: the window takes up the hook\'s own work '
+        '(`python tools/knowledge.py lessons window`)',
         'a pace limiter only after that, never to hide a deficit (`python tools/knowledge.py lessons pace`)']
 
 
@@ -280,7 +287,7 @@ def lines(res):
     out.append('Pace: passes of 0x%04X (%s) in %d frames%s; the toolkit\'s simulator (no contention, NR 7 speed switches '
                'counted): compare the ratios, not the counts' % (
                    p, res['pass_name'], fr, ', start keys %s' % res['start'] if res.get('start') else ''))
-    worst = None
+    worst = best = None
     for r in res['runs']:
         o, c = r['orig']['counts'].get(p, 0), r['conv']['counts'].get(p, 0)
         if c and r['conv']['dma']:
@@ -290,6 +297,7 @@ def lines(res):
         ratio = c / o if o else None
         if ratio is not None:
             worst = ratio if worst is None else min(worst, ratio)
+            best = ratio if best is None else max(best, ratio)
         bo, bc = r['orig']['busy'] / 8 / max(o, 1), r['conv']['busy'] / 8 / max(c, 1)
         out.append('  %-22s original %4d, converted %4d: %s; busy T a pass (3.5 MHz T) original %d, converted %d' % (
             (', '.join(r['keys']) or 'no keys') + ':', o, c, '%.2f' % ratio if ratio is not None else 'no passes', bo, bc))
@@ -298,6 +306,9 @@ def lines(res):
         return out, None
     if worst >= DEFICIT:
         out.append('Pace: no deficit (worst ratio %.2f; below %.2f is reported)' % (worst, DEFICIT))
+        if best > FAST:
+            out.append('Pace: FASTER than the original (ratio %.2f, over %.2f): the game runs fast; hold it to the original\'s time '
+                       'with a pace window round the code that got faster (`python tools/knowledge.py lessons window`)' % (best, FAST))
         return out, worst
     r = min((x for x in res['runs'] if x['orig']['counts'].get(p)), key=lambda x: x['conv']['counts'].get(p, 0) / x['orig']['counts'][p])
     c, o = r['conv'], r['orig']
@@ -319,7 +330,8 @@ def lines(res):
     if slow:
         say.append('FIRST: %s spend over 5 %% of the deficit below 28 MHz' % ', '.join(_name(a, res['syms']) for a in slow))
     if top and top[1][2][3] * 10 >= top[1][1] * 9 and top[1][1] / 8 / nc > 0.5 * max(extra, 1):
-        say.append('%s already runs at 28 MHz and takes most of the time: its work must shrink (DMA, do less)' % _name(top[0], res['syms']))
+        say.append('%s already runs at 28 MHz and takes most of the time: its work must shrink (do less), or the game routine it '
+                   'hands on to run at 28 MHz inside a pace window' % _name(top[0], res['syms']))
     if not c['hooks']:
         say.append('no hook time: the cost is in game code the build changed, or in waits')
     out.append('  2. techniques that apply%s' % (': ' + '; '.join(say) + '.' if say else ':'))
@@ -407,8 +419,20 @@ def selfcheck():
             and '28 MHz throughout' not in '\n'.join(ln)):
         bad.append('pacerun: a slow 28 MHz hook was not named as the work to shrink: %s' % ln)
     ln, w = lines(mk(orig0, fast))
-    if 'no deficit' not in '\n'.join(ln) or 'Correction plan' in '\n'.join(ln):
+    if 'no deficit' not in '\n'.join(ln) or 'Correction plan' in '\n'.join(ln) or 'FASTER' in '\n'.join(ln):
         bad.append('pacerun: an even pace printed a plan: %s' % ln)
+    # T14 (a trial build taken from 0.79 to 1.05, then held to 1.02 by a window): a build faster than the original is said
+    # so; the plan's do-less item keeps a masked figure's cut-out, its DMA item is for plain copies only, and the game
+    # routine a 28 MHz hook hands on to is named with a pace window
+    ln, w = lines(mk(slow, orig0))
+    if 'FASTER' not in '\n'.join(ln) or 'Correction plan' in '\n'.join(ln):
+        bad.append('pacerun: a build faster than the original was not said: %s' % ln)
+    if not ('need no cut-out' not in txt and 'still needs its buffer cut-out' in txt and 'never for AND / OR mask' in txt
+            and 'hands on to' in txt and 'pace window' in txt):
+        bad.append('pacerun: the plan text was not the corrected one: %s' % txt[:600])
+    big = '\n'.join(lines(mk(orig0, go(200, 3)))[0])
+    if 'hands on to run at 28 MHz inside a pace window' not in big or '(DMA, do less)' in big:
+        bad.append('pacerun: a 28 MHz hook did not name the routine it hands on to: %s' % big[:400])
     ln, w = lines(mk(orig0, slow, dma=3))
     if w is not None or 'NOT a measurement' not in '\n'.join(ln):
         bad.append('pacerun: a DMA build was given a number: %s' % ln)
