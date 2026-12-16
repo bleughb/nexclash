@@ -5493,7 +5493,7 @@ def recipe_features(patches, scenery, syms, pack_name, snap):
         'English W (the font\'s M upside down). Pages (8K): ' + '; '.join(
             '%s: %s' % (str(a) if a == b else '%d-%d' % (a, b), t) for a, b, _k, t in PAGE_MAP) + '.')
 
-    def pending(patch):
+    def pending(patch, pack_name=None):   # nxcout passes the .nxb's file name too
         from . import nxc
         stream = {e['name'].decode('ascii'): e['stream'] for e in nxc.sets(patch)}
         scen = stream[PACK_TOGGLE]

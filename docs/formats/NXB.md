@@ -1,10 +1,12 @@
 # .nxb picture packs on the Next
 
 A game's painted backdrops and gamefields live outside the `.nxc`, in a picture pack beside it with the patch's stem
-and `.nxb`. The container is the one both sides of the 0.2 ingredients agreed on 2026-12-15 (draft 1.0): a 512-byte
-header, a table of 16-byte entries sorted by key, then the entries' bytes, each entry with its own CRC-32. The
-writer and checker is `nexclash/nxb.py`; `python -c "from nexclash import nxb; nxb.selftest()"` writes the draft's
-test vector and checks its SHA-256.
+and `.nxb`. The container is format 1.0, frozen 2026-12-16: a 512-byte header, a table of 16-byte entries sorted by
+key, then the entries' bytes, each entry with its own CRC-32. Both sides of the 0.2 ingredients agreed it as a draft
+on 2026-12-15 and froze it with the layout unchanged. The freeze also settles two rules this page follows: an entry's
+CRC-32 is checked the first time it is read in a session, and a reader may remember that it passed; and the codec is
+checked by the game when it first uses the pack, not by the loader. The writer and checker is `nexclash/nxb.py`;
+`python -c "from nexclash import nxb; nxb.selftest()"` writes the 1.0 test vector and checks its SHA-256.
 
 ## Keys
 
@@ -129,7 +131,7 @@ pack lacks, or one that fails its CRC, shows the game's own tiles.
 Everything a patch or its pack adds or changes is in its recipe (`.nxcr`), and every recipe asset works both ways:
 exported, then read back changed or unchanged, the build is made again from the files, and unchanged it is the same
 `.nxc` and `.nxb` byte for byte (Jon, 2026-12-16). `nexclash/recipe_codecs.py` reads back each file the nxc tools
-export (`tools/nxcr_preview.py`, which NXC Workbench uses) and writes and reads the codecs the nxc tools lack.
+export (`jattree/nxc/tools/nxcr_preview.py`, which NXC Workbench uses) and writes and reads the codecs the nxc tools lack.
 
 - NXCR assets: what the nxc tools export today, with bank spans (sprite patterns and palettes, the loading screen,
   the cheats).

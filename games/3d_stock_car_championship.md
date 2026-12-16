@@ -55,6 +55,43 @@ by signature at 0xC55A. Reference: 3d_stock_car_championship/3d_stock_car_champi
 - Bank use: 11 patterns, sprite palette, menu palette; 12 alt ROM image; 16-20 Layer 2; 21-46, 48-89 the
   packed pictures (47 is the converter's).
 
+## 1.2: Painted scenery from the .nxb picture pack (2026-12-16)
+Jon, 2026-12-15: the pictures go in a picture pack beside the patch, every backdrop game the same way; the option is
+called Painted scenery. Timed on his KS3 (Jon, 2026-12-15): 28 s with the pictures in the .nxc, 7 s with them in a
+.nxb. This supersedes the index in bank 21 and the packed pictures in banks 21-46, 48-89 above.
+- The pictures are not in any build. Bank 13's lower page (page 26, at slot 7 while it runs) holds the shared reader
+  (asm/lib/nxb_reader.asm, docs/formats/NXB.md "A game's reader") and this game's job: e_track and e_cls call
+  `nxb_run` with the track data address (or MENU); the job finds the entry (kind 0 circuit n, kind 1 number 0 the
+  menu), loads it whole into banks 21-24, checks its CRC-32 the first time this session, checks the codec's streams
+  (asm/lib/nxb_l2zx0.asm) and unpacks it into Layer 2 (banks 16-20). Any failure: Layer 2 off, the game's own
+  scenery, and that entry is not read again this session. A picture Layer 2 holds is not read again.
+- The path is the page's offset 1024, INF1 `nxb=3d-stock-car-championship-1988 stock-car-3d.circuits.1 3 13:1024`
+  (docs/formats/NXB.md): the new loader writes it when Painted scenery is on and the pack passed its menu check. A
+  release build carries none; `NEXCLASH_PACK_PATH=c:/...nxb` makes a test build that carries one, for a loader that
+  does not write it.
+- The game checks the pack's game_id, fits and codec itself (nxb_ids, written by nxb.reader_page), so a test build,
+  which no loader's check stands in front of, also refuses another game's pack.
+- Every option fits a 1MB Next; Painted scenery is a toggle (choice 3, nxb's third part) beside Enhanced colours and
+  Engines.
+- The recipe (.nxcr): every asset both ways (nexclash/recipe_codecs.py): the plain and painted cars' patterns and
+  palettes, the loading screen and the cheats as NXCR assets; the 26 pictures (from the .nxb) and the engine pitch
+  table as pending_assets, which the nxc tools do not read yet. `NEXCLASH_ASSETS_FROM=FOLDER` (a recipe's export with
+  its recipe.nxcr) builds every option and the pack from the files.
+
+Results, 2026-12-16 (`nexclash.py auto ... --no-record --nex`, no path): builds plain 7ffdcd3e, sprites 5ffdb506,
+painted ea9c188b, engines d70d1e22, scenery b9bc5161, everything 5e7ada40 (MD5s as built; after packaging, as the
+.nxc gives them: sprites 68870abd, painted 31fffb33, engines ef8ce55d, scenery 66fc1503), all boot OK; RZX IDENTICAL
+on every option and on the base (10,003 frames, 9,002 draws, 1,227,976 car pixels); unit 3,236 cases, negative
+control 6/6; ROM paths complete. Pack 1,102,310 bytes, 26 entries, SHA-256 cac76117...c59a. Reader unit tests 41
+cases, 5 negative controls (`python -m nexclash.nxbreader`). The 1.2 candidate (nxc.py make as for 1.1, then INF1
+`nxb`, then PAK1: evidence/2026-12-16-nxb-shared/make_release.py) passes jattree/nxc/tools/nxcr_check_release.py (9 views,
+6 exports); exported, read back unchanged and rebuilt, its .nxc and .nxb are the same byte for byte
+(evidence/2026-12-16-nxb-shared/roundtrip.py). OverSpec under NextZXOS, test build, circuits 1-3 raced by the
+computer cars: with the pack every picture; pack missing, own scenery; circuit 2 damaged, that circuit own scenery
+and the others pictured; another game's pack refused, own scenery. The candidate with nxc main's loader: lists and
+plays, own scenery (no path). Not played on a Next. The stamp is owed: a maintainer runs
+`python selftest.py --game 3d_stock_car_championship --stamp`.
+
 ## Game facts
 - Car records 0xD900 + 0x100 n, count at 0xF994 (records are compacted when a car is UNWANTED; +0x3B is the
   original car number). +0x01 speed, +0x10 bit 6 crash, bit 7 skid, +0x3F ink, +0x52..0x57 attributes kept
@@ -152,9 +189,16 @@ pixels on a display).
 - [card patch.iff-safe-read §Use] `show` first trusted one LD A,I; review caught it, hooklib.iff_audit now says twice.
 - [kb lesson.loader-clears-turbosound-bit: turbosound after setup] the loader clears NR 0x08 bit 1 after the setup stub; a hook that needs the
   second chip must set it itself.
+- [doc docs/formats/NXB.md §The patch's INF1 key] five INF1 pack keys after another game's menu keys passed the 252 bytes a
+  loader reads; one `nxb` key, set after every menu key, and the build refuses a line that ends past 252.
+- [doc docs/formats/NXB.md §A game's reader] a test build with a baked path has no loader check in front of it; the game checks
+  the pack's game_id, fits and codec itself, so another game's pack is refused there too.
 
 ## Technique use
 - patch.xor-overlay-keep-ula: helped: the idea of keeping the game's own figure on the ULA under the sprite.
+
+## Lesson use
+- [none: 1.2 read no shared lesson; the reader's checks follow docs/formats/NXB.md]
 
 ## Friction
 - reuse: [local: this game's build] chuckie.py as the loop to adapt; hooklib.CMP; simpool; z80n.install.
@@ -164,5 +208,7 @@ pixels on a display).
 - scratch: [local: they build against a private emulator] measuring harnesses kept outside the repo.
 
 ## Next session
-Stage 3 done in software; played fine on a real Next (owner, 2026-11-17). Next: a human recording over
-several circuits; the checklist item by item with each option on; whether Engines sounds right.
+Stage 3 done in software; played fine on a real Next (owner, 2026-11-17). 1.2 (Painted scenery from the .nxb)
+is a release candidate in test/3D Stock Car 1.2 nxb/: it needs the new loader (nxc, worktrees/nxc/nxb-packs) and a
+maintainer's stamp. Next: the 1.2 test build on the KS3; a human recording over several circuits; the checklist
+item by item with each option on; whether Engines sounds right.
