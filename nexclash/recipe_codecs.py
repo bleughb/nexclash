@@ -81,6 +81,34 @@ def palette_import(path, length):
     return bytes(out)
 
 
+# ---- nxc.layer2-256x128@1 (a picture pack entry, palette numbers as they are) ----
+# Pending in the recipe (the nxc tools do not export it yet). The entry: 32,768 bytes, 256 x 128 palette numbers row
+# after row, not packed (Game Over's world backdrops, shown from their pages as they are). The file: an indexed PNG
+# 256 x 128 shown in the palette at params.palette (the patch's: the entry holds palette numbers only, so a repainted
+# backdrop keeps to that palette's numbers).
+
+L2_256X128 = 'nxc.layer2-256x128@1'
+
+
+def l2_256x128_export(pixels, palette):
+    """(32,768 palette numbers, 512 palette bytes) -> PNG bytes: indexed 256 x 128 in that palette."""
+    if len(pixels) != 256 * 128 or len(palette) != 512:
+        raise ValueError('a 256 x 128 picture is 32,768 palette numbers, shown in 256 colours (512 bytes)')
+    im = Image.frombytes('P', (256, 128), bytes(pixels))
+    im.putpalette([v for i in range(256) for v in _rgb(palette[2 * i], palette[2 * i + 1])])
+    out = io.BytesIO()
+    im.save(out, 'PNG')
+    return out.getvalue()
+
+
+def l2_256x128_import(path):
+    """-> the 32,768 palette numbers of an indexed PNG 256 x 128."""
+    with Image.open(path) as im:
+        if im.mode != 'P' or im.size != (256, 128):
+            raise ValueError('%s: a 256 x 128 picture is an indexed PNG 256 x 128' % path)
+        return im.tobytes()
+
+
 # ---- nxc.trainers@1 ----
 
 def trainers_import(path):
@@ -391,6 +419,14 @@ def export_pending(doc, patch, game, packs, folder):
     cache, out = {}, {}
     for key, a in (doc.get("pending_assets") or {}).items():
         path = os.path.join(folder, a["file"])
+        if a["codec"] == L2_256X128:
+            raw = nxb.entry(packs[a["params"]["pack"]], int(a["params"]["key"], 16))
+            if raw is None:
+                raise ValueError("%s: entry %s is not in %s, or fails its CRC" % (key, a["params"]["key"], a["params"]["pack"]))
+            palette = span_bytes(view_banks(doc, a["view"], patch, game, cache), [a["params"]["palette"]])
+            open(path, "wb").write(l2_256x128_export(raw, palette))
+            out[key] = raw
+            continue
         if a["codec"] == "nxc.layer2-320x256-zx0@1":
             raw = nxb.entry(packs[a["params"]["pack"]], int(a["params"]["key"], 16))
             if raw is None:
@@ -419,6 +455,8 @@ def import_file(a, path, original=None):
     trainers' list for a trainer table. original: the screen the patch carries, for a loading screen."""
     length = sum(s["length"] for s in a["spans"])
     codec = a["codec"]
+    if codec == L2_256X128:
+        return l2_256x128_import(path)
     if codec == "nxc.next-patterns-4bpp@1":
         return patterns_4bpp_import(path, length)
     if codec == "nxc.next-palette@1":
@@ -475,6 +513,10 @@ def selfcheck():
         open(p + '.csv', 'w').write(u16_export(tab))
         if u16_import(p + '.csv', 128) != tab:
             bad.append('nxc.u16-table@1: not the same after export and import')
+        pix = bytes(rnd.randrange(256) for _ in range(256 * 128))
+        open(p + '.b128.png', 'wb').write(l2_256x128_export(pix, bytes(pal)))
+        if l2_256x128_import(p + '.b128.png') != pix:
+            bad.append('nxc.layer2-256x128@1: not the same after export and import')
         for hi in range(256):
             for lo in (0, 1):
                 if _nine(_rgb(hi, lo)) != (hi, lo):
