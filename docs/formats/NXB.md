@@ -87,3 +87,21 @@ pack on a simulated card, every path above, with negative controls.
 The reader's page is bank 13's lower page (`pack_path=13:1024`), its buffer banks 21 to 24, Layer 2 banks 16 to 20.
 An entry is circuit n's picture (kind 0, number n) or the menu's (kind 1, number 0), in the codec above. A picture
 Layer 2 already holds is not read again.
+
+## Recipes
+
+Everything a patch or its pack adds or changes is in its recipe (`.nxcr`), and every recipe asset works both ways:
+exported, then read back changed or unchanged, the build is made again from the files, and unchanged it is the same
+`.nxc` and `.nxb` byte for byte (Jon, 2026-12-16). `nexclash/recipe_codecs.py` reads back each file the nxc tools
+export (`tools/nxcr_preview.py`, which NXC Workbench uses) and writes and reads the codecs the nxc tools lack.
+
+- NXCR assets: what the nxc tools export today, with bank spans (sprite patterns and palettes, the loading screen,
+  the cheats).
+- `pending_assets`: NXCR assets in every field, kept apart until the format and the tools take them. A pack's
+  entries: codec `nxc.layer2-320x256-zx0@1`, `requires` `nxcr.pack-entry@1`, no spans, `params` the pack's file, the
+  entry's key, offset, length and CRC-32, and the files it was made from. A table the nxc tools have no codec for:
+  `nxc.u16-table@1`, bank spans.
+- `nxcr.create(..., pending=, coverage=)` validates the pending assets as NXCR assets and lets the builder say which
+  categories its assets cover completely.
+- A game reads a recipe's export back (3D Stock Car: `NEXCLASH_ASSETS_FROM=FOLDER`, the export with its
+  `recipe.nxcr`) and builds every option and the pack from the files.
