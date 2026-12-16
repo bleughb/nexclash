@@ -172,9 +172,9 @@ ALWAYS-ASK, decided here: solid: follows the mask everywhere, so in the sky (y <
 - [none: card only]
 
 ## Stage log
-- 2026-12-16: 1.5: Painted scenery from the .nxb through the shared reader; esxsim.py (NextZXOS's card calls for a
-  model Next); the recipe's pack entries both ways and its features; OverSpec under NextZXOS from the Browser with
-  the card's loader. Read the shared reader, nxb.py, nxcout's packaging and nxcr.create with their callers.
+- 2026-12-16 (stage 4, below): the shared reader; esxsim.py (a model Next's card calls); the recipe's pack entries
+  both ways, its features; OverSpec, NextZXOS Browser, card's loader. Read the reader, nxb.py, nxcout's packaging
+  and nxcr.create with their callers.
 - 2026-12-01: Painted scenery (1.4 test): the scroll found and proven on all four recordings, Layer 2 chosen by
   measurement, the toggle built over both colour builds, a model verifier (every hook event, Layer 2 read back after
   every update), OverSpec captures from the patch menu, pace. Read the engine's auto, the hooks' setup and intro code,
@@ -182,6 +182,7 @@ ALWAYS-ASK, decided here: solid: follows the mask everywhere, so in the sky (y <
 - 2026-11-27: Combined the two Enhanced treatments, carried the approved map unchanged, and added the Spectrum ring. Read the engine, art and intro modules and the hooks together to reconcile setup addresses, plane formats and verifier assumptions.
 - 2026-11-03 stages 0-3 in one session (pilot, unattended), about 1 h, ~55 tool calls, 0 user rounds.
 - 2026-11-23 maintenance: the full re-verify for the Codex review PR failed the tail proof; restore_tail in both builds, record MD5s, re-stamped.
+- 2026-12-16 stage 4 (1.5: Painted scenery from the .nxb): survey skipped: no new analysis: a packaging change of the 1.4 toggle.
 
 ## Results (stamped 2026-11-23, `selftest.py --game green_beret --verify --stamp`, NEXCLASH_MAINTAINER=1; simulation only)
 Builds (restore_tail, automap off): green_beret_sprites.nex bdfaa782be7651d631fb1eabd2b51598, green_beret.nex 0679156534b3372bfb2280262b39bcb1; boot OK. ROM paths COMPLETE, pass: both builds, every recording, every ROM byte the game runs as recorded, tail put back before the game starts. First stamp 2026-11-03 (462c599c, before the edge trim and the tail proof); a first try then failed on 4 pixels (margin wrap, frame 19032 of gb_stage4), and the verifier counts wrapped bytes since.
