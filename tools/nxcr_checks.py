@@ -181,9 +181,12 @@ class RecipeChecks(unittest.TestCase):
                      codec='nxc.u16-table@1', requires=['nxcr.pack-entry@1'], params={},
                      spans=[dict(bank=5, offset=0, length=8)])
 
+        words = dict(table, label='Its words', kind='text', view='set-0', owner=0, file='words.txt',
+                     codec='nxc.byte-lines@1', params=dict(terminator=255, lines=1), spans=[dict(bank=5, offset=16, length=4)])
+
         def pending(patch_bytes, pack_name):
             seen.append((patch_bytes, pack_name))
-            return {'table': table}
+            return {'table': table, 'words': words}
         args = SimpleNamespace(z80=str(self.game), out=str(self.folder), nex=True, title='Example',
                                nxc_language_profile={'translations': {'Russian': {
                                    'code': 'ru', 'builds': {None: str(self.folder / 'ru.nex')}}}},
@@ -191,7 +194,10 @@ class RecipeChecks(unittest.TestCase):
         dest = Path(nxcout.package(args))
         doc = json.loads(dest.with_suffix('.nxcr').read_bytes())
         self.assertEqual(seen, [(dest.read_bytes(), None)])
-        self.assertEqual(doc['pending_assets'], {'table': table})
+        self.assertEqual(doc['pending_assets'], {'table': table, 'words': words})
+        masks = {v: doc['views'][v]['mask'] for v in ('plain', 'base', 'set-0')}
+        self.assertEqual([table['spans'][0] in masks[v] for v in masks], [False, True, True])   # every view it is in
+        self.assertEqual([words['spans'][0] in masks[v] for v in masks], [False, False, True])  # its set's views
         self.assertEqual(doc['views']['base']['coverage']['sprites'], 'complete')
         self.assertNotIn('sprites', doc['views']['plain']['coverage'])
 
