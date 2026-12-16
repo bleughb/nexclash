@@ -16,7 +16,8 @@ Techniques: `detect.gameplay-screen-readers`, `detect.tracked-unit`, `patch.runt
 Jon, 2026-12-15: Enhanced colours is the figures and items, never the blanket picture, and every painted backdrop goes
 in a picture pack beside the patch (llmwiki gamefield-backdrops). 1.4's one switch is now two toggles, off by default
 and independent: **Enhanced colours** (painted figures, bullets, items, panel) and **Painted scenery** (each stage's
-painting and ground). Model: 3D Stock Car 1.2. Layout: cobra_enhanced.py's docstring.
+painting and ground). Model: 3D Stock Car 1.2. Layout: cobra_enhanced.py's docstring. Painted by Jon Attree
+(figures, panel, stages: the credit and colours_by).
 - The base is the sprite build listing the options' banks (21, 22, 30, 31), so a toggle is bytes over it. Each option
   has its own code page (42, 43), half of bank 2's free run and sites; each reads the other's state byte (e_cfg, s_scen).
 - A stage (RoundNumber 0-2, kind 0) is its six 8K stage pages (46-51: map, ground, Layer 2 tiles), one entry, codec
