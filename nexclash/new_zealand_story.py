@@ -12,13 +12,15 @@ Three stages, as the published patch (github.com/jattree/nxc, v1.2; v1.3 = + the
   2. colour (nexclash/new_zealand_story_paint.py): tilemap scenery from each level's map and char set, every figure
      a painted 4-bit sprite program; hooks (asm/new_zealand_story_hooks.asm) in alt ROM image 1 0x2000-0x3FFF, the
      1.1 speed pass in them (drawing at 28 MHz; before the player update a wait for the original's time, capped); "Smooth scrolling" toggle.
-  3. "Backdrops" toggle (v1.2): Layer 2 backdrops behind the sky (nexclash/new_zealand_story_backdrops.py; original
-     tiles by Jon Attree, assets/new_zealand_story/backdrops), asm/new_zealand_story_backdrop.asm at alt ROM 0x34C0.
+  3. "Painted scenery" toggle (1.2 to 1.6 "Backdrops"): Layer 2 backdrops behind the sky
+     (nexclash/new_zealand_story_backdrops.py; original tiles by Jon Attree, assets/new_zealand_story/backdrops),
+     asm/new_zealand_story_backdrop.asm at alt ROM 0x34C0. 1.7: the tiles are in the picture pack beside the patch
+     (docs/formats/NXB.md), read once at start-up by asm/new_zealand_story_pack.asm (page 80, in every build).
 The hooks are assembled at build time with the pinned sjasmplus (their tables come from the tapes; herbert does the
 same), so there is no hook hex in the profile and no asm2profile check.
 
-Outputs (the four builds of the published patch v1.4, byte for byte): NAME_sprites.nex (default), NAME_smooth.nex,
-NAME_backdrops.nex, NAME_smooth_backdrops.nex; NAME_outputs.json names the two toggles.
+Outputs: NAME_sprites.nex (default), NAME_smooth.nex, NAME_backdrops.nex, NAME_smooth_backdrops.nex, the picture pack
+NAME.nxb; NAME_outputs.json names the two toggles, NAME_nxb.json the pack's entries.
 
 Two things are kept as published, both local to this engine:
   - alt ROM image 1 is filled as v1.2 filled it (_altrom_fill_v209: NextZXOS's ROM3 + the hooks) plus, since v1.3,
@@ -29,10 +31,10 @@ Two things are kept as published, both local to this engine:
     page at MMU7 for the copy and a tail that writes 7FFD before 1FFD (_stage1_tail(), patched into z80tonex for the
     one convert() call and restored).
 
-Proof: not a differential RZX verifier. The published builds were proven in the run folder by lockstep JSON-input
-replays on its Next simulator (v1.1: 52 replays / 141,000 frames; v1.2: 34 runs / 51,000 frames, Layer 2 against
-bd model at every interrupt, negatives detected), JNext pace, flicker and soak runs; this engine reproduces those
-builds byte for byte, which is what the record checks. verify() / unit_tests() say so rather than pretend.
+Proof: no recording of this game, so not an RZX verifier. new_zealand_story_verify.py plays the original and each finished
+build side by side from 17 start states with the same key presses, and checks the state at every screen copy and every
+pixel against the maps, the colour rules and the backdrop model; auto runs it when the states are beside the snapshot.
+JNext pace, flicker and soak runs: the games page.
 """
 import hashlib
 import json
@@ -304,9 +306,12 @@ def variant(wd, smooth=0, bd=0, neg=None):
     from . import new_zealand_story_paint as G
     from . import new_zealand_story_backdrops as BD
     pages, info = G.build_all(wd, 'own', neg)
+    if IMPORTED:
+        open(os.path.join(wd, 'spal.bin'), 'wb').write(_imported(pages, info))
     reader, rsyms = reader_page(wd, neg)
-    assert PACK_PAGE not in pages
-    pages[PACK_PAGE] = reader
+    if neg != 'NEG_OUTLINE':                # (outlined, the patterns reach page 80: that fault's run needs no reader)
+        assert not {PACK_PAGE, *BD.PAGES} & set(pages)
+        pages[PACK_PAGE] = reader
     defs = {'STAGEF': 1}
     if smooth:
         defs['SMOOTH'] = 1
@@ -318,12 +323,13 @@ def variant(wd, smooth=0, bd=0, neg=None):
     pages[G.ALTPG] = bytes(img)
     fill, v210 = _altrom_fill_v210(SETUP, G.ALTPG, 0x2000, 0x2000 + len(code))
     open(os.path.join(wd, 'altfill.bin'), 'wb').write(fill)
-    # page 81 is Painted scenery's tables: zeros in every build (both sides of a menu toggle need the same bank list), and
-    # pages 45, 67 and 83 its tiles: zeros too, in banks every build lists. The start-up read fills them.
-    pages[BD.DIRPG] = bytes(8192)
+    # Painted scenery's tables (page 81) and tiles (45, 67, 83): zeros in every build (both sides of a menu toggle need the
+    # same bank list); the start-up read fills them.
+    for p in BD.PAGES:
+        pages.setdefault(p, bytes(8192))
     if not bd:
-        setup, _ = assemble('new_zealand_story_setup.asm', 'setup', {}, wd)
-        return pages, info, code, syms, _with_v210(setup, v210)
+        setup, ss = assemble('new_zealand_story_setup.asm', 'setup', {}, wd)
+        return pages, info, code, dict(syms, spal=ss['spal']), _with_v210(setup, v210)
     k = syms['speed_irq_original'] - syms['h_irq'] - (3 if smooth else 0)   # where the smooth build has its JP h_irq_smooth
     assert k == 63, k
     open(os.path.join(wd, 'bd_layout.inc'), 'w').write(BD.layout_inc(k))
@@ -344,7 +350,7 @@ def variant(wd, smooth=0, bd=0, neg=None):
     open(os.path.join(wd, 'bdfill.bin'), 'wb').write(_bd_fill(ss['bdfill'], G.ALTPG, BD_ORG, BD_ORG + len(bcode)))
     setup, ss2 = assemble('new_zealand_story_setup.asm', 'setup', sdefs, wd)
     assert ss2['bdfill'] == ss['bdfill']
-    syms.update({n: v for n, v in rsyms.items() if n.startswith(('nxb_', 'pk_'))}, packread=ss2['packread'])
+    syms.update({n: v for n, v in rsyms.items() if n.startswith(('nxb_', 'pk_'))}, packread=ss2['packread'], spal=ss2['spal'])
     return pages, info, code, syms, _with_v210(setup, v210)
 
 
@@ -430,6 +436,59 @@ def check_figure_programs(nex, directory):
     return cases, pixels
 
 
+MADE = {}                               # {build: what variant() made of it}: the last build()'s, for the proof and the recipe
+IMPORTED = {}                           # a recipe's export read back (import_recipe): the builds and the pack are made from it
+
+
+def level_asset(level):
+    """The names of a level's two recipe assets (nexclash/new_zealand_story_backdrops.py NAMES)."""
+    from . import new_zealand_story_backdrops as BD
+    return 'level-%s-tiles' % BD.NAMES[level], 'level-%s-colours' % BD.NAMES[level]
+
+
+def import_recipe(folder):
+    """IMPORTED and the backdrops' from a recipe's export in folder (recipe.nxcr beside the files) -> how many assets. The
+    loading screen and the cheats are the packaging's (evidence make_release.py), not the builds'."""
+    from . import recipe_codecs, new_zealand_story_backdrops as BD
+    doc = json.load(open(os.path.join(folder, 'recipe.nxcr'), encoding='utf-8'))
+    IMPORTED.clear()
+    BD.IMPORTED.clear()
+    for key, a in dict(doc['assets'], **doc.get('pending_assets', {})).items():
+        path = os.path.join(folder, a['file'])
+        if a['codec'] == BD.CODEC:
+            w = int(a['params']['key'], 16)
+            BD.IMPORTED[w] = recipe_codecs.import_file(a, path)
+            BD.IMPORTED.setdefault('sources', {})[w] = [dict(file=a['file'], md5=hashlib.md5(open(path, 'rb').read()).hexdigest())]
+        elif a['kind'] not in ('loading-screens', 'trainers'):
+            IMPORTED[key] = recipe_codecs.import_file(a, path)
+    want = {'figures', 'figure-colours'} | {n for lv in range(21) for n in level_asset(lv)}
+    if set(IMPORTED) != want or set(BD.IMPORTED) != set(BD.WORLDS) | {'sources'}:
+        raise ValueError('the recipe\'s export is not all here: %s' % sorted(want ^ set(IMPORTED)))
+    return len(IMPORTED) + len(BD.WORLDS)
+
+
+def _imported(pages, info):
+    """The export's figures, colours and level tiles in the place of the ones made by the rules."""
+    from . import new_zealand_story_paint as G
+    data = IMPORTED['figures']
+    if len(data) != 128 * len(info['plist']):
+        raise ValueError('figures: %d bytes for %d patterns' % (len(data), len(info['plist'])))
+    for k in range(0, len(data), 8192):
+        pages[G.PTBASE + k // 8192] = data[k:k + 8192].ljust(8192, b'\0')
+    pal = IMPORTED['figure-colours']
+    info['spal'] = [pal[2 * i] << 1 | pal[2 * i + 1] & 1 for i in range(256)]
+    for lv in range(21):
+        tiles, colours = (IMPORTED[n] for n in level_asset(lv))
+        pg = bytearray(pages[G.LVBASE + lv])
+        if len(tiles) != 32 * pg[0] or len(colours) != 512:
+            raise ValueError('level %d: its tiles or colours are not the length they were' % lv)
+        pg[0x100:0x300], pg[0x500:0x500 + len(tiles)] = colours, tiles
+        pages[G.LVBASE + lv] = bytes(pg)
+        info['lvinfo'][lv] = dict(info['lvinfo'][lv], tiles={n + 1: tiles[32 * n:32 * n + 32] for n in range(pg[0])},
+                                  palette=[colours[2 * i] << 1 | colours[2 * i + 1] & 1 for i in range(256)])
+    return pal
+
+
 def load_game(z80, tapes):
     """The tape files (in order) and the start state, for the paint module -> (the world blocks, the tape set, its index)."""
     from skoolkit.snapshot import Snapshot
@@ -467,10 +526,14 @@ def build(z80, tapes, out, name, say, variants=VARIANTS):
             p = os.path.join(out, '%s_%s.nex' % (name, key))
             with _stage1_tail():
                 z80tonex.convert(z80, p, None, patch=Patch(pages, syms, setup, s1banks, s1stub), quiet=True)
-            with open(p, 'rb') as built:
-                cases, pixels = check_figure_programs(built.read(), syms['DIRT'])
-            say('Figures   : %s, %d sprite programs, %d opaque pixels match the outline-free source' % (key, cases, pixels))
+            if IMPORTED:
+                say('Figures   : %s, from the recipe\'s export' % key)
+            else:
+                with open(p, 'rb') as built:
+                    cases, pixels = check_figure_programs(built.read(), syms['DIRT'])
+                say('Figures   : %s, %d sprite programs, %d opaque pixels match the outline-free source' % (key, cases, pixels))
             res[key] = p
+            MADE[key] = pages, info, code, syms, setup
             say('%-10s: %s  %s  (hooks %d bytes%s)' % (
                 {'sprites': 'Sprites', 'smooth': 'Smooth', 'backdrops': 'Backdrops'}.get(key, 'Both'), os.path.basename(p),
                 hashlib.md5(open(p, 'rb').read()).hexdigest(), len(code), ', toggle ' + ' + '.join(
@@ -478,38 +541,194 @@ def build(z80, tapes, out, name, say, variants=VARIANTS):
     return res
 
 
+# ---------------------------------------------------------------- the recipe (.nxcr)
+def recipe(patch, syms, info, screen_sha, pack_name, pack_made):
+    """What the .nxcr says beyond what nxcr.create reads from the patch -> dict(descriptions, declarations, pending,
+    coverage) for nxcr.create. patch: the finished .nxc; syms, info: variant()'s; screen_sha: the loading screen's SHA-256;
+    pack_name: the .nxb beside the patch; pack_made: what its entries are made from (picture_pack)."""
+    from . import nxc, new_zealand_story_backdrops as BD, new_zealand_story_paint as G
+    scenery, smooth = TOGGLES['backdrops'], TOGGLES['smooth']
+    stream = {e['name'].decode('ascii'): e['stream'] for e in nxc.sets(patch)}[scenery]
+    page = lambda pg, offset, length: dict(bank=pg // 2, offset=(pg & 1) * 8192 + offset, length=length)
+    count = len(info['plist'])
+    pat = [page(G.PTBASE + k // 64, 0, 128 * min(64, count - k)) for k in range(0, count, 64)]
+    hook = lambda label, effect, binding, text, mapped=None: dict(
+        label=label, effect=effect, binding=binding, description=text,
+        verification='Replayed beside the original from 17 start states (nexclash new_zealand_story_verify.py): the state at '
+                     'every screen copy, every tile, figure and Layer 2 pixel, with deliberate faults that must be caught.',
+        **({'mapped': mapped} if mapped else {}))
+    figures = {
+        'figures': dict(
+            label='The figures: the player, enemies, bosses, items and shots as %d sprite patterns of 16 x 16, in the order '
+                  'their programs name them (pages %d-%d)' % (count, G.PTBASE, G.PTBASE + len(pat) - 1),
+            kind='sprites', access='editable', file='figures.png', codec='nxc.next-patterns-4bpp@1', params=dict(patterns=count),
+            spans=pat),
+        'figure-colours': dict(label='The figures\' 256 colours: 16 lines of 16, a line for each pattern\'s program',
+                               kind='palettes', access='editable', file='figure-colours.png', codec='nxc.next-palette@1',
+                               params=dict(colours=256), spans=[dict(bank=10, offset=syms['spal'] - 0xC000, length=512)])}
+    colours, pending = {}, {}
+    for lv in range(21):
+        tiles, pal = level_asset(lv)
+        where, li = 'World %s, stage %s' % tuple(BD.NAMES[lv].split('-')), info['lvinfo'][lv]
+        colours[pal] = dict(label='%s: its scenery\'s colours, a line of 16 for each kind of character (line 0 the background\'s: '
+                                  '1 and 3 its paper, 2 its ink)' % where, kind='palettes', access='editable', file=pal + '.png',
+                            codec='nxc.next-palette@1', params=dict(colours=256), spans=[page(G.LVBASE + lv, 0x100, 512)])
+        pending[tiles] = dict(
+            label='%s: its scenery\'s %d tiles of 8 x 8, in the order of the characters the stage uses. Keep a background '
+                  'tile\'s paper colours 1 and 3 and its ink 2: Painted scenery makes 1 and 3 see-through at start-up'
+                  % (where, len(li['codes'])), kind='tiles', view='base', access='editable', owner='base', file=tiles + '.png',
+            codec='nxc.image-4bpp@1', params=dict(width=8, height=8),
+            spans=[page(G.LVBASE + lv, 0x500, 32 * len(li['codes']))])
+    for m in pack_made:
+        w = m['number']
+        pending['world-%d' % w] = dict(
+            label='World %d\'s backdrop: the picture that repeats behind its stages, its four stages\' colours and where each '
+                  'stage\'s floor is' % w, kind='playfields', view='set-%d' % stream, access='editable', owner=stream,
+            file='world-%d.png' % w, codec=BD.CODEC, requires=['nxcr.pack-entry@1'], spans=[],
+            params=dict(pack=pack_name, key='0x%08X' % m['key'], offset=m['offset'], length=m['length'], crc32=m['crc32'],
+                        sources=m['from'], room=BD.PLACE[w][2]))
+    descriptions = {
+        smooth: 'The camera glides two pixels an interrupt towards the game\'s own steps: the interrupt hook in alternate ROM '
+                'image 1 sets the tilemap offset and moves the figures with it. The game\'s logic is untouched. Off by default.',
+        scenery: 'Jon Attree\'s painted backdrops on Layer 2 behind the sky, one picture a world, varied a stage (world-1 to '
+                 'world-5), read once at start-up from the .nxb picture pack beside the patch. Without the pack, or for a world '
+                 'whose entry is damaged, the sky keeps its own colour. Off by default.'}
+    declarations = {
+        'multiload': hook('The worlds from memory', 'other', 'base', 'The 37 blocks the game loads between worlds, raw from '
+                          'the player\'s own tapes in banks 12 to 22, with a loader in bank 11 behind the game\'s tape '
+                          'routine (bank 1, 0x11EA): no tape is asked for.'),
+        'scenery': hook('Scenery on the tilemap', 'display', 'base', 'Each stage\'s map drawn with 8 x 8 tiles made from '
+                        'the game\'s own characters and coloured by what each one is (background, solid, water, waterfall, '
+                        'spikes): pages 46 to 66 hold a stage each, its colours at 0x0100, the tile and the colour line of '
+                        'each character at 0x0300 and 0x0400, its tiles at 0x0500.', colours),
+        'figures-as-sprites': hook('Figures as sprites', 'display', 'base', 'Every figure the game plots drawn with hardware '
+                                   'sprites from a program of parts (pages 68 and 69) in its own colours; the game\'s plotter '
+                                   'and screen copy are hooked at 0xDDCC, 0xDAC1 and 0xDB16.', figures),
+        'pace': hook('The original\'s pace, without its slowdown', 'timing', 'base', 'The game\'s drawing runs at 28 MHz; '
+                     'before each player update the patch waits until the original\'s time for that update has passed, at most '
+                     '81 ms, so light scenes keep their pace and busy ones no longer slow down.'),
+        'set-up': hook('Set-up (0xD000, the start-up stub)', 'other', 'base', 'Alternate ROM image 1 filled with the '
+                       'hooks, the figures\' colours uploaded, the sprites\' clip and the see-through colours set; with '
+                       'Painted scenery, Layer 2 set up and the picture pack read.'),
+        'reader': hook('The picture pack\'s reader (bank 40)', 'other', scenery, 'Bank 40\'s lower page in every build: the '
+                       'shared reader (lib/nxb_reader.asm) and this game\'s job: each world\'s tiles into page 45, 67, 81 or 83, '
+                       'its colours and floors into page 81, and the background paper of its stages\' tiles made see-through. '
+                       'INF1 nxb names it (BANK:1024, the path the loader writes).'),
+        'backdrop': hook('Layer 2 in play', 'display', scenery, 'A ring of 320 x 256 pixels in banks 42 to 46, drawn a strip '
+                         'at a time as the camera moves; its scroll follows the camera, or the glided view with Smooth '
+                         'scrolling. Hooks at 0xDAC4, 0xA404, 0xA300 and 0xA394.'),
+        'loading-screen': hook('Loading screen', 'display', 'base', 'The tape\'s own loading screen, shown while the patch '
+                               'applies.', {'loading-screen': dict(
+                                   label='Loading screen', kind='loading-screens', access='editable', file='loading-screen.png',
+                                   codec='nxc.spectrum-loading-screen@1',
+                                   params=dict(source='nex-ula', sha256={'target-0': screen_sha}), spans=[])}),
+        'cheats': hook('Cheats', 'logic', 'base', 'From the archive\'s POKEs for this release, all off by default: Infinite '
+                       'lives, No enemies, Immunity to pain!, Unlimited oxygen.',
+                       {'trainer-table': dict(label='Cheats: each one\'s POKEs (bank, offset, value)', kind='trainers',
+                                              access='editable', file='trainer-table.csv', codec='nxc.trainers@1', params={},
+                                              spans=[])})}
+
+    def coverage(sets, cov):
+        cov = dict(cov, sprites='complete', palettes='complete', tiles='complete', trainers='complete', options='complete',
+                   **{'loading-screens': 'complete'})
+        if scenery in {x['name'] for x in sets}:
+            cov['playfields'] = 'complete'
+        return cov
+    return dict(descriptions=descriptions, declarations=declarations, pending=pending, coverage=coverage)
+
+
 # ---------------------------------------------------------------- the contract
 def auto(a, z80, name, out, say):
-    """The four builds from the start state and the tapes (--tape, in order); no differential verification here (see
-    the module docstring): `Verify` and `Unit` say so, and `Result` is BUILT, never PASSED."""
+    """The four builds and the picture pack from the start state and the tapes (--tape, in order), then the proof
+    (nexclash/new_zealand_story_verify.py): the start-up read of the pack and every figure always; the replays and their
+    deliberate faults when the 17 start states (nzs_*.sna) are beside the snapshot (a selftest --verify puts them there).
+    $NEXCLASH_ASSETS_FROM: a recipe's export the builds and the pack are made from. $NEXCLASH_PACK_PATH: a test build's pack
+    path. Result: PASSED with the replays, BUILT without."""
+    from . import runchecks, new_zealand_story_backdrops as BD, new_zealand_story_verify as NV
     say('Game      : %s' % name)
     say('Engine    : new_zealand_story (The New Zealand Story, 128K, tape set)')
+    tapes, src = list(getattr(a, 'tape', None) or []), os.environ.get('NEXCLASH_ASSETS_FROM')
+    IMPORTED.clear()
+    BD.IMPORTED.clear()
     try:
-        res = build(z80, list(getattr(a, 'tape', None) or []), out, name, say)
+        if src:
+            say('Assets    : %d read back from the recipe\'s export in %s' % (import_recipe(src), src))
+        res = build(z80, tapes, out, name, say)
+        pack, made = BD.picture_pack()
     except ValueError as e:
         say('Refused   : %s' % e)
         say('Result    : FAILED')
         return False
+    open(os.path.join(out, name + '.nxb'), 'wb').write(pack)
+    json.dump({'file': name + '.nxb', 'game_id': BD.GAME_ID, 'fits': BD.FITS, 'codec': BD.CODEC, 'entries': made},
+              open(os.path.join(out, name + '_nxb.json'), 'w'), indent=1)
+    say('Pack      : %s.nxb  %d bytes, worlds 1-5 (%s bytes), SHA-256 %s, fits %s, codec %s' % (
+        name, len(pack), ', '.join(str(m['length']) for m in made), hashlib.sha256(pack).hexdigest(), BD.FITS, BD.CODEC))
     json.dump({'default': os.path.basename(res['sprites']),
                'toggles': {TOGGLES['smooth']: os.path.basename(res['smooth']),
                            TOGGLES['backdrops']: os.path.basename(res['backdrops'])},
                'combined': {'+'.join((TOGGLES['smooth'], TOGGLES['backdrops'])): os.path.basename(res['smooth_backdrops'])}},
               open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
     say('Boot      : not simulated (128K tape build; the published builds boot in JNext, games/new_zealand_story.md)')
-    if getattr(a, 'rzx', None):
-        say('Verify    : not run: this engine has no RZX verifier; the proof is the run-folder replay suite '
-            '(games/new_zealand_story.md "Evidence"), which these byte-identical builds inherit')
-    say('Unit      : every packed figure and mirror matches the source art on every build')
-    say('Result    : BUILT (all figure programs checked; no gameplay replay in this run)')
-    return True
+    if os.environ.get('NEXCLASH_BUILD_ONLY'):   # selftest's rebuild stage: the bytes only
+        say('Verify    : not run (NEXCLASH_BUILD_ONLY: a rebuild; the proof runs in the verify stage)')
+        say('Result    : BUILT')
+        return True
+    if src:
+        say('Verify    : not run: what the pictures must be is the recipe\'s export, not the rules\'')
+        say('Result    : BUILT')
+        return True
+    ok, states = True, os.path.dirname(os.path.abspath(z80))
+    for key in ('backdrops', 'smooth_backdrops'):
+        b = NV.Build(MADE[key], key, res[key], pack)
+        c = NV.start_up_cases(b, pack)
+        bad = [k for k in c if k.endswith('!')]
+        good = sum(v for k, v in c.items() if k.endswith(' ok'))
+        runchecks.measured(runchecks.RUN, 'start-up read (%s)' % key, good + len(bad), len(bad))
+        say('Pack read : %s, on a simulated card: %d checks -> %s' % (key, good + len(bad), 'PASS' if not bad else 'FAILED %s' % bad))
+        ok = ok and not bad
+        if key == 'backdrops':
+            say('Pack time : once, at start-up, before the game runs: %d T at 28 MHz and %d bytes from the card, about %d ms; '
+                'nothing is read during play' % (c['T read'], len(pack), round(NV.read_time(c['T read'], pack))))
+            caught = NV.start_up_negatives(b, pack)
+            runchecks.negatives(runchecks.RUN, caught, 'start-up read negatives')
+            for k, v in caught.items():
+                say('Negative  : pack read: %s -> %s' % (k, 'DETECTED' if v else 'NOT DETECTED'))
+            ok = ok and all(caught.values())
+    missing = NV.missing_states(states)
+    if missing:
+        say('Verify    : not run: %d of the %d start states are not beside the snapshot (%s ..)' % (len(missing), len(NV.STATES), missing[0]))
+        say('Result    : %s' % ('BUILT (the pack read and every figure program checked; no gameplay replay in this run)' if ok else 'FAILED'))
+        return ok
+    for key in ('sprites', 'smooth'):
+        n, wrong = NV.figure_cases(NV.Build(MADE[key], key, res[key]), NV.state_path(states, 'n1_s04200'))
+        runchecks.measured(runchecks.RUN, 'figures (%s)' % key, n, len(wrong))
+        say('Unit      : %s, %d figure cases through the sprite code -> %s' % (key, n, 'PASS' if not wrong else 'FAILED %s' % wrong[:3]))
+        ok = ok and not wrong
+    C, faults = NV.verify(z80, tapes, res, states, pack, stop=getattr(a, 'quick', None))
+    for look, c in C.items():
+        seen = ', '.join('%d %s' % (v, k) for k, v in sorted(c.items()) if k not in ('runs', 'frames', 'copies') and not k.endswith('!'))
+        runchecks.measured(runchecks.RUN, 'replays: %s' % look, c['runs'], len(faults[look]))
+        say('Verify    : %s: %d runs, %d frames, %d screen copies, %s -> %s' % (
+            look, c['runs'], c['frames'], c['copies'], seen, 'IDENTICAL' if not faults[look] else 'FAILED %s' % faults[look][:4]))
+        ok = ok and not faults[look]
+    caught = NV.negatives(z80, tapes, res, states, pack)
+    runchecks.negatives(runchecks.RUN, {k: bool(v) for k, v in caught.items()}, 'replay negatives')
+    for k, v in caught.items():
+        say('Negative  : %s -> %s' % (k, 'DETECTED by %s' % ', '.join(v) if v else 'NOT DETECTED'))
+    ok = ok and all(caught.values())
+    say('Result    : %s' % ('PASSED (replays from start states, on the simulator; no recording, no hardware proof in this run)' if ok else 'FAILED'))
+    return ok
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None):
-    """Not an RZX verifier: NZS's proof is the run folder's lockstep JSON-input replays on its own Next simulator
-    (games/new_zealand_story.md "Evidence"). Porting that harness is the open item; until then this says so."""
-    raise NotImplementedError('new_zealand_story: no RZX verifier yet (games/new_zealand_story.md "Open")')
+def verify(z80, tapes, nexes, states, pack, stop=None, progress=None):
+    """Not a recording's verifier: the replays from the start states in folder states of the finished builds nexes
+    ({build: .nex}) and the pack's bytes -> ({look: Counter}, {look: faults}). new_zealand_story_verify.py."""
+    from . import new_zealand_story_verify as NV
+    return NV.verify(z80, tapes, nexes, states, pack, stop, progress)
 
 
-def unit_tests(patch, states, neg=None):
-    """No unit tests in the engine yet: the negative controls ran in the run folder (games/new_zealand_story.md)."""
-    raise NotImplementedError('new_zealand_story: no unit tests yet (games/new_zealand_story.md "Open")')
+def unit_tests(z80, tapes, nexes, states, pack):
+    """The replays' deliberate faults -> {fault: the checks that caught it}. new_zealand_story_verify.py."""
+    from . import new_zealand_story_verify as NV
+    return NV.negatives(z80, tapes, nexes, states, pack)

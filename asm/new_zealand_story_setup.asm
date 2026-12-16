@@ -46,6 +46,10 @@ setup:
     out (0x57),a
     out (0x57),a
     djnz .h
+    jp spal_end
+spal:                           ; here, before what only some builds have: one address in every build (the recipe's)
+    INCBIN "spal.bin"
+spal_end:
     IF BACKDROP
 bdfill:                         ; alt ROM image 1 0x34C0-0x3FFF = page 82 0x14C0-0x1FFF (backdrop.asm)
     INCBIN "bdfill.bin"
@@ -57,6 +61,4 @@ packread:
     ENDIF
     nextreg 0x57,1              ; stage 1's setup (its tail goes into bank 0 at 0xFFxx)
     ret
-spal:
-    INCBIN "spal.bin"
     SAVEBIN "OUT.bin", 0xD000, $-0xD000

@@ -286,11 +286,10 @@ class Build:
                     raise ValueError('%s: site 0x%04X differs from the release' % (os.path.basename(sna), a))
                 M.banks[bk][off:off + 3] = bytes((0xC3, sy[lab] & 255, sy[lab] >> 8))
         M.banks[7][:] = self.pages[14] + self.pages[15]
-        # the state is in play: its level as the level-start hook leaves it (later level starts run the hook)
-        li = self.info['lvinfo'][level_id(M.mem)]
-        for n, tile in li['tiles'].items():
-            M.banks[7][32 * n:32 * n + 32] = tile
-        M.pal[2], M.pal[3] = list(self.info['spal']), list(li['palette'])
+        # the state is in play: its level as the level-start hook leaves it, from the build's own page (not the model)
+        pg = self.pages[G.LVBASE + level_id(M.mem)]
+        M.banks[7][32:32 + 32 * pg[0]] = pg[0x500:0x500 + 32 * pg[0]]
+        M.pal[2], M.pal[3] = list(self.info['spal']), [pg[0x100 + 2 * i] << 1 | pg[0x101 + 2 * i] & 1 for i in range(256)]
         return M
 
 
