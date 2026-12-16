@@ -3,16 +3,12 @@
 Techniques: `patch.pixel-ownership`, `patch.xor-overlay-keep-ula`, `patch.pace-limiter`, `detect.pacing-structure`
 
 ## Next session
-Stage 4 (hardware round), v1.1 test build 5 on the owner's card 2026-12-10 (~/Dev_Projects/nexclash/intake/abadia_del_crimen/play_v11_TEST5,
-.nxc sha256 4700f8d69d67a22a; work folder exports/v11_full3, its auto PASSED: the whole recording IDENTICAL, pace +0.42%,
-21/21 broken builds). Committed to branch abadia-enhanced 2026-12-11, not yet a PR. Waiting on: the owner's KS3 play of build 5 (room changes from the card, the
-music, Russian, Music off); the Russian text_by credit (his call); then `selftest.py --game abadia_del_crimen --verify
---stamp`, the record (version 1.1 is in it), stage_close. The NXC side is on the loader repo's branch format/no-main-line
-(main_line=none, SET4, toggle_on_N: spec, tools/nxc.py, firmware, tests) and OverSpec's nxc/no-main-line; nexclash/nxc.py
-is a copy of the loader repo's tools/nxc.py. Inputs: env.sh's NXC_ABADIA_* (art, paint = art_fixes/paint_final, rooms,
-hud, music = exports/music_final); Russian data: nexclash/abadia_del_crimen_ru.py, written by
-exports/russian/make_engine_data.py from the reviewed sources. The canary could not run here (no Chuckie_Egg.rzx in the
-reference clone): run it before the PR (nxc.py, nxcr.py changed).
+Branch nxb-abadia (2026-12-16): the painted rooms moved from the .nex's tail to a .nxb beside the patch (below). Waiting
+on: the owner's KS3 play of the test copy (test/La Abadia nxb: the path-baked TEST build and the release candidate);
+the Russian text_by credit (his call); a .NEXCLASH loader that fills in a pack's path, for the release candidate's
+Painted scenery; then `selftest.py --game abadia_del_crimen --verify --stamp`, the record (docs/records still holds
+1.0's outputs), stage_close. Inputs as before (env.sh's NXC_ABADIA_*); evidence/2026-12-16-nxb-abadia holds the
+round trip, the coverage check, the OverSpec cases and the release script.
 
 ## Owner decisions
 - 2026-12-08, owner: "both games are monochrome, we we need to turn the game into hardware sprites, build out the nxc/nxcr for both with the poke. then for La Abadia del Crimen we should build out the translation for english from spanish. both should be in the menu. secondly we should mark where all the sprints are and the background for both." Then: "theres no colour clash to fix due to the monochrome state of the originals" and "we also need the huds in the nxcrs as well".
@@ -184,6 +180,22 @@ on the aged pilot: "thats looks a LOT better!". Brown stone chosen.
 - Figures: art_fixes/paint_final (owner: "Pink free"). Version 1.1, changes and the Extensum credit (permission: never
   sold, credited) in INF1; PRF1 display_model says the play area has no colour clash (the .nfo's wording).
 
+## 1.1 with a .nxb (2026-12-16): the rooms from a picture pack
+- The rooms' pictures are the .nxb beside the patch (draft 1.0, docs/formats/NXB.md): 92 entries, kind 0, the game's
+  room numbers, codec nxc.layer2-256x160-zx0@1 (five 32-line strips, zx0; an empty strip is all PAPER), fits
+  rooms.<CRC-32 of pal9>. The shared reader (lib/nxb_reader.asm) is page 74 (SD_PAGE: its path area must be in a
+  16K bank's first 8K, so the page is even), the buffers 78-79; sd_room asks it for the room's entry, checks its CRC
+  and unpacks it; a room the pack lacks or fails shows the game's own tiles. The story's masks now take pages 70-73
+  (ITEXT_PAGES 4: Russian's 407 rows).
+- INF1: one line after the menu keys, nxb=la-abadia-del-crimen-1988 rooms.611814ed 2 37:1024, ending at byte 191 of
+  the 252 a loader reads (nxb.set_inf1, called again after the tape steps add build_screen).
+- NEXCLASH_PACK_PATH bakes a path into the reader (test builds only): the test copy reads
+  c:/nxc/Tests/La Abadia nxb/abadia_del_crimen.nxb.
+- The recipe: every asset the options and the pack add is mapped (174 assets, 95 pending: the rooms and the phrases),
+  every hook and switch is a feature, PAGE_MAP names every page above the game's. NEXCLASH_ASSETS_FROM rebuilds every
+  option and the pack from an export; only the songs (no codec) and the front end's lettering (Noto Serif) are still
+  read from their folders.
+
 ## Lessons
 - [tool nexclash/survey.py] A 128K game that shows the shadow screen from the start and never the normal one (7FFD bit 3) keeps its own code and data in bank 5 from 0x4000; the survey, the gate and the preview counted every write there as a pixel write and drew bank 5 as the picture. Now a write to 0x4000-0x5AFF counts only once the normal screen has been the shown one, and the preview draws bank 7 when it is shown (survey.py, gate.py, preview.py).
 - [kb lesson.k-window-target-saturates] `hlib_pace_waitk`'s target (window lines x K) saturates at 0xFFFF sixteenths (4,096 original lines, about 630 window lines at K = 104): with the small hooks' time inside the window (credited after), late updates came near it and waited short. Now the update's end takes a 24-bit target, takes the credits off it and waits in parts of at most 0xF000 (wait_long); the library is unchanged (every K engine's bytes).
@@ -223,6 +235,11 @@ on the aged pilot: "thats looks a LOT better!". Brown stone chosen.
   window its time otherwise counts as the game's work, scaled (+3.3% pace over the recording; quick runs did not show it).
 - [local] Never edit the hook source while a full auto runs: every Patch reads the profile from disk, so its workers
   would verify other code than its builds.
+- [local: this release's text layout] A recipe's text assets must stop where the game's reading stops: the release's
+  Spanish dictionary is followed by 76 bytes nothing reads, which nxc's release check refused as unmapped glyphs. Count
+  the words by the phrases' word numbers and the phrases by their ends, not by the space up to the next pointer.
+- [local: this engine's page plan] The pack reader's path area must lie in the first 8K of its 16K bank (the loader
+  writes it through one 8K window): an odd reader page breaks it. Choose the page even, and say so where it is chosen.
 - [kb] Translations: a Context column from the first draft; % or an invariant word where a raw number is printed; one
   register across every table; check the source beside an English pivot; draw every letter of reserved font slots.
 

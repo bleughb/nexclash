@@ -35,7 +35,9 @@
  ],
  "data": [
   "docs/profiles/abadia_del_crimen.json",
-  "asm/abadia_del_crimen_hooks.asm"
+  "asm/abadia_del_crimen_hooks.asm",
+  "asm/abadia_front.inc",
+  "asm/abadia_hold.inc"
  ],
  "shared_data": [
   "asm/lib/hlib_speed.asm",
@@ -43,7 +45,10 @@
   "asm/lib/hlib_pace.asm",
   "asm/pause/runtime.inc",
   "asm/pause/shortcut.inc",
-  "asm/pause/art/menu-font.bin"
+  "asm/pause/art/menu-font.bin",
+  "asm/lib/dzx0.inc",
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/nxb_reader.asm"
  ],
  "rebuild": {
   "args": [
