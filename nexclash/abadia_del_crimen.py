@@ -3163,10 +3163,6 @@ def package(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks
     whole = '; '.join(x for x in (credit.split('; ')[0], EXTENSUM, SUNSOFT) if x)   # the remake's team (Daniel Celemin:
     if credit != whole:                 # never sold) and the Russian letters' (the wiki's languages page), in the .nfo
         f = nxc.set_field(f, game, 'credit', whole)
-    pack = getattr(a, 'nxc_pack', None)
-    if pack:                            # the pack keys again right after the menu's lines (the fields above moved them)
-        from . import nxb
-        f = nxb.inf1_keys(f, game, dict(pack['inf1'], pack_toggle=str(nxb.pack_toggle(f, pack['toggle']))))
     profile = getattr(a, 'nxc_language_profile', None)
     choices = [(dict(), want)]
     if profile:
@@ -3217,6 +3213,12 @@ def package(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks
             f = nxc.set_field(f, data, 'build_screen', str(at))
             screens[tname] = at
         check(data, tname)
+    pack = getattr(a, 'nxc_pack', None)
+    if pack:                            # the pack keys again, once every menu line is set (build_screen is one): right
+        from . import nxb               # after them, refused unless they end within what a loader reads at the menu
+        f = nxb.inf1_keys(f, game, dict(pack['inf1'], pack_toggle=str(nxb.pack_toggle(f, pack['toggle']))))
+        for _path, data in found:
+            check(data, known[sha(data)])
     check(game, 'the start snapshot')
     dst.write_bytes(f)
     say('            trainers: %s (off unless chosen; each changes only its own byte, checked in every build)' % ', '.join(sorted(got.values())))
@@ -4898,16 +4900,17 @@ def _span(bank, offset, length):
     return dict(bank=bank, offset=offset, length=length)
 
 
-def _fixed_slot(at, n, label):
+def _fixed_slot(at, n, label, glyphs=TEXT_GLYPHS):
     b, off = _bank(at)
-    return dict(label=label, kind='text', access='preview', file='text-%04x.txt' % at, codec='nxcr.text-slot@1',
-                params=dict(glyphs=TEXT_GLYPHS, first=0x20, end='terminator', terminator=0xFF), spans=[_span(b, off, n + 1)],
+    return dict(label=label, kind='text', access='editable', file='text-%04x.txt' % at, codec='nxcr.text-slot@1',
+                params=dict(glyphs=glyphs, first=0x20, end='terminator', terminator=0xFF), spans=[_span(b, off, n + 1)],
                 notes='Printed by 0x8FC5 from the bytes after its CALL; the code goes on after the 0xFF, so a new text has '
                       'the same length. < prints a comma, = a full stop.')
 
 
-def _text_assets(view, lang):
-    """The dialogue's word dictionary and the fixed strings, as a build of lang holds them."""
+def _text_assets(view, lang, words=None, glyphs=TEXT_GLYPHS):
+    """The dialogue's word dictionary and the fixed strings, as a build of lang holds them. words, glyphs: the codec's
+    glyph maps for the words (bit 7: a word's last letter) and for the rest (Russian's: _ru_glyphs)."""
     tag = '-' + lang                                    # every text asset carries its language (up-ru, continue-es)
     words_at = view[WORDS_OPERAND] | view[WORDS_OPERAND + 1] << 8
     k = words_at
@@ -4922,8 +4925,8 @@ def _text_assets(view, lang):
     # the words: bytes 0x20-0x5A as themselves, 0xC1-0xDA (a word's last letter) as a-z, the bytes between (never used)
     # as private-use characters, so that every glyph is unique as the codec asks
     out['words' + tag] = dict(
-        label='Dialogue words (%d)' % n_words, kind='text', access='preview', file='words%s.txt' % tag, codec='nxcr.text@1',
-        params=dict(glyphs=''.join(chr(c) if 0x20 <= c <= 0x5A else ('abcdefghijklmnopqrstuvwxyz'[c - 0xC1] if 0xC1 <= c <= 0xDA
+        label='Dialogue words (%d)' % n_words, kind='text', access='editable', file='words%s.txt' % tag, codec='nxcr.text@1',
+        params=dict(glyphs=words or ''.join(chr(c) if 0x20 <= c <= 0x5A else ('abcdefghijklmnopqrstuvwxyz'[c - 0xC1] if 0xC1 <= c <= 0xDA
                                    else chr(PRIVATE_USE + c)) for c in range(0x20, 0xDB)), first=0x20, pad=' '),   # unused bytes:
                                                                                                         # private-use glyphs
         spans=[_span(TEXT_BANK, words_at - BX, k - words_at)],
@@ -4931,10 +4934,11 @@ def _text_assets(view, lang):
               'phrases at 0xC000 in bank 3 are word numbers (0xF9 joins the next word with no space; 0xFA-0xFE a mark; '
               '0xFF ends a phrase) and are not mapped: no NXCR codec reads them.')
     for at, (es, en) in FIXED.items():
-        out['text-%04x%s' % (at, tag)] = dict(_fixed_slot(at, len(es), 'Message at %04X' % at), file='text-%04x%s.txt' % (at, tag))
+        out['text-%04x%s' % (at, tag)] = dict(_fixed_slot(at, len(es), 'Message at %04X' % at, glyphs),
+                                              file='text-%04x%s.txt' % (at, tag))
     b, off = _bank(HOURS_AT)
-    out['hours' + tag] = dict(label='Hours of the day', kind='hud', access='preview', file='hours%s.txt' % tag, codec='nxcr.text@1',
-                              params=dict(glyphs=TEXT_GLYPHS, first=0x20, pad=' '), spans=[_span(b, off, 49)],
+    out['hours' + tag] = dict(label='Hours of the day', kind='hud', access='editable', file='hours%s.txt' % tag, codec='nxcr.text@1',
+                              params=dict(glyphs=glyphs, first=0x20, pad=' '), spans=[_span(b, off, 49)],
                               notes='Seven fields of 7 characters shown on the panel. The Spanish joins letters in the font\'s '
                                     '- . / > glyphs to fit VISPERAS and COMPLETAS.')
     return out
@@ -4942,30 +4946,31 @@ def _text_assets(view, lang):
 
 def features(snap):
     """a.nxcr_features: where the game's figures, scenery tiles, panel, font and text are in the build's banks, read from
-    this snapshot. Everything is access 'preview': nothing has been put through the Workbench for this game."""
+    this snapshot. Each is editable, its owner its feature's binding. What the builds add (the painted figures and
+    tiles, the palettes, the painted panel, the Russian text and font, the front end) is not declared here yet."""
     banks = {b: bytes(snap.banks[b]) for b in snap.banks}
     src = 'nexclash/abadia_del_crimen.py: features'
     figs = {}
     for bank, off, w, h, part in FIGURES:
         figs['figure-%d-%04x' % (bank, off)] = dict(
             label='%s, bank %d at %04X, %d x %d' % (FIGURE_PART[part], bank, BX + off if bank not in (5, 2) else B2 + off if bank == 2 else BANK + off, 4 * w, h),
-            kind='sprites', access='preview', file='figure-%d-%04x.png' % (bank, off), codec='nxcr.mono@1',
+            kind='sprites', access='editable', file='figure-%d-%04x.png' % (bank, off), codec='nxcr.mono@1',
             params=dict(width=8 * w, height=h), spans=[_span(bank, off, w * h)],
             notes='Two bits a pixel, four pixels a byte; the game turns each byte into a mask and an ink nibble through '
                   'its tables at 0xC800 and 0xC900 in bank 4. The sheet shows the bits as they are stored.')
     tiles = {}
     for bank, off, use in TILES:
         tiles['tiles-bank%d' % bank] = dict(
-            label='Scenery tiles, 256 of 16 x 8 (bank %d)' % bank, kind='tiles', access='preview', file='tiles-bank%d.png' % bank,
+            label='Scenery tiles, 256 of 16 x 8 (bank %d)' % bank, kind='tiles', access='editable', file='tiles-bank%d.png' % bank,
             codec='nxcr.mono@1', params=dict(width=32, height=8 * 256), spans=[_span(bank, off, 8192)],
             notes='Each 32-pixel line is one tile line: mask, ink, mask, ink (a clear mask bit is the tile). Tile n is lines '
                   '8n to 8n+7. The same 256 tiles are in bank 4 (%s) and bank 7 (%s): change both.' % (TILES[0][2], TILES[1][2]))
-    hud = dict(label='Panel, 256 x 32', kind='hud', access='preview', file='panel.png', codec='nxcr.mono@1',
+    hud = dict(label='Panel, 256 x 32', kind='hud', access='editable', file='panel.png', codec='nxcr.mono@1',
                params=dict(width=256, height=HUD_LINES), spans=[_span(4, HUD_AT, 32 * HUD_LINES)],
                notes='The panel under the play window, screen lines 160-191, one line after another; its attributes follow '
                      'in bank 4 at 0xC400 (4 rows of 32, not mapped: no attribute codec). The hour, the day, the obsequium bar '
                      'and the objects are drawn over it in play.')
-    font = dict(label='Game font, \'-\' to \'Z\'', kind='fonts', access='preview', file='font.png', codec='nxcr.mono@1',
+    font = dict(label='Game font, \'-\' to \'Z\'', kind='fonts', access='editable', file='font.png', codec='nxcr.mono@1',
                 params=dict(width=8, height=8 * FONT_GLYPHS), spans=[_span(5, FONT_BANK_OFFSET, 8 * FONT_GLYPHS)],
                 notes='Glyphs for codes 0x2D to 0x5A, 8 bytes each, as the default (English) build holds them: there W is the '
                       'font\'s own M upside down; in the release (the Spanish builds) W draws an N with a tilde. < a comma, '
