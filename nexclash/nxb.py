@@ -1,4 +1,4 @@
-"""The .nxb picture pack, format 1.0 (draft agreed 2026-12-15 by both sides of the 0.2 ingredients: docs/formats/NXB.md):
+"""The .nxb picture pack, format 1.0, frozen 2026-12-16 by both sides of the 0.2 ingredients (docs/formats/NXB.md):
 write a pack, read one back the way each stage of the check table says, and the Next's codecs for its entries.
 
 A pack holds a game's painted backdrops and gamefields outside the .nxc, beside it with the patch's stem and .nxb. The
@@ -434,7 +434,7 @@ def inf1_check(f, game):
 
 
 def selftest():
-    """The draft's test vector (nxc_amstrad docs/nxb-draft-vector-2026-12-15.json), written and read back."""
+    """The 1.0 test vector (the 0.2 ingredients' nxb-draft-vector-2026-12-15.json), written and read back."""
     data = write(None, 'spectrum-next', 'test-game-1985', 'test-fit.1', 'nxc.test-raw@1',
                  {1: b'ROOM ONE', 5: b'ROOM FIVE!', 0x10000: b'MENU'})
     assert hashlib.sha256(data).hexdigest() == '79816c5afb49fdf96b6002c139521e0f8383d0e953f5c3aed641eb4a731d0930'
