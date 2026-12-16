@@ -59,10 +59,13 @@ L2_BANK EQU SC_PAGE / 2
 ; holds their directory: 128 rooms x (offset in the tail: 3 bytes, packed length: 2, each of 5 strips' address in the
 ; read buffers at slots 6-7: 2, 0 = paper), each room's strips one after another (zx0, 32 lines each)
 PR_PAGE EQU 84                  ; 16K banks 42-44 (pages 84-88)
-PIC_DIR_PAGE EQU 90             ; 16K bank 45 (46 and 47 hold the ROMs' sources: z80tonex)
-BUF0    EQU 78                  ; the read buffers: a room's packed strips (14,472 bytes at most), BUF0 then BUF1
+PIC_DIR_PAGE EQU 90             ; 16K bank 45 (46 and 47 hold the ROMs' sources: z80tonex): the pictures' palettes
+BUF0    EQU 78                  ; the read buffers: a room's entry (16K at most), BUF0 then BUF1
 BUF1    EQU 79
-SD_PAGE EQU 80                  ; the card's read routine (sd_room) and its stack, at slot 7 while it runs
+SD_PAGE EQU 80                  ; the pack's reader (lib/nxb_reader.asm), sd_room and the figures' copies' notes, at
+                                ; slot 7 while they run (INF1 pack_path=40:1024)
+ROOM_MAX EQU 0x4000             ; a room's entry: at most what BUF0 and BUF1 hold
+ROOM_HEAD EQU 10                ; its 5 streams' lengths, before the streams
 PIC_PAL EQU 0x0780              ; in PIC_DIR_PAGE after the directory: Layer 2's 256 colours by day, then at night (9-bit
                                 ; pairs, 512 bytes each)
 TRANSP  EQU 0xE3                ; Layer 2's global transparency colour: no palette entry has it (the engine checks)
@@ -960,7 +963,7 @@ col_rect:
         rlca
         rlca
         ld e,a                  ; DE: the line's first pixel in Layer 2, slot 7 (a row never crosses a page)
-        ld a,(v_pics)
+        ld a,(v_pr)
         or a
         jr z,.nopic
         push de                 ; the room's picture under the row first (its PR page: Layer 2's layout)
@@ -1363,7 +1366,9 @@ tbyte:  ld a,d
         call bplane
         ex de,hl
         pop hl
-        xor a
+        ld a,(v_pr)
+        or a
+        jr nz,.pic              ; under a room's picture: the paper (it shows there), A = 0 otherwise
 !neg_tcol:
         ldix
         ldix
@@ -1373,6 +1378,18 @@ tbyte:  ld a,d
         ldix
         ldix
         ldix
+        pop de
+        ret
+.pic:   ld b,8                  ; each of the tile's pixels (its colour not 0) the paper
+.q:     ld a,(hl)
+        or a
+        jr z,.t
+        ld a,PAPER
+!neg_tpic:
+        ld (de),a
+.t:     inc hl
+        inc de
+        djnz .q
         pop de
         ret
 .skip:  ld bc,8
@@ -1415,7 +1432,7 @@ stile_body:
         ld (c_tt),a
         ld (c_tde),de
         call hlib_nest_open     ; inside an update's window its time is the hook's
-        ld a,(v_pics)
+        ld a,(v_pr)
         or a
         jr nz,.pics             ; the room's picture is already there (pic_show)
         call m7in
@@ -2629,28 +2646,29 @@ t_cur:  db 4,0x10,K_ADSO, 4,0x08,K_FWD, 4,0x04,K_RIGHT, 4,0x01,K_SPACE, 0xFF
 t_pad:  db 8,0x08,K_FWD, 8,0x02,K_LEFT, 8,0x01,K_RIGHT, 8,0x04,K_ADSO, 8,0x10,K_SPACE, 8,0x40,K_ADSO
         db 8,0x20,K_SPACE, 8,0x80,K_SPACE, 0xFF
 ven_end:
-        ASSERT ven_end <= 0x3D00
+        ASSERT ven_end <= 0x3CC0
 
 ; ---- whole-room pictures (2026-12-10): the code page only (past the veneers; 0x3D00 up in the ROM is its font)
-        ORG 0x3D00
+        ORG 0x3CC0
 pics:
-v_pics: db 0                    ; 1: whole-room pictures (the build sets it: nexclash/abadia_del_crimen.py)
-v_dark: db PAPER                ; the lamp's darkness colour (the build: 0, black, with the pictures)
-v_skip: db 0xFF                 ; col_rect's LDIRX: the buffer plane's colour that lets the picture show (the build:
-                                ; PAPER with the pictures; without, 0xFF, which no pixel has)
+v_pics: db 0                    ; 1: Painted scenery, whole-room pictures (the build sets it: nexclash/abadia_del_crimen.py)
+v_dark: db PAPER                ; the lamp's darkness colour (the build: 0, black, with Painted scenery)
+v_skip: db 0xFF                 ; col_rect's LDIRX: the buffer plane's colour that lets the picture show (sd_room: PAPER
+                                ; under a room's picture; without one, 0xFF, which no pixel has)
 v_proom: db 0xFF                ; the room whose picture the PR pages hold
 c_lpg:  db 0                    ; col_rect: the line's Layer 2 page
 c_bv:   db 0                    ; bcfill: the colour
 v_spp:  dw 0                    ; pic_get / pic_show: the caller's SP
 v_speed6: db 0
 c_m6:   db 0                    ; pic_get: slot 6's page on entry (sd_room notes it)
-c_strips: ds 15                 ; the room's directory entry (sd_room): offset (3), length (2), 5 strips' addresses
+v_pr:   db 0                    ; 1: the PR pages hold this room's picture (sd_room); 0: none, the game's own tiles show
+c_strips: ds 10                 ; the room's 5 strips' addresses (sd_room): BUF0 at slot 6, BUF1 at 7; 0: the paper
 
-; pic_get: the room's picture (local.room.number) into the PR pages unless it is there already: its directory entry
-; and its packed strips read from the card into BUF0 and BUF1 (sd_room, SD_PAGE at slot 7), then each of its 5 strips
-; (32 lines, 8K) unpacked by dzx0 from the buffers at slots 6 and 7 into its PR page at slot 0; a strip the directory
-; leaves out (address 0), or a room the card did not give, the paper. At 28 MHz in a nest window, on the hook stack.
-; Every register kept; slots 0, 6 and 7 back.
+; pic_get: the room's picture (local.room.number) into the PR pages unless it is there already: its entry read from
+; the pack into BUF0 and BUF1 (sd_room, SD_PAGE at slot 7), then each of its 5 strips (32 lines, 8K) unpacked by dzx0
+; from the buffers at slots 6 and 7 into its PR page at slot 0; a strip the entry leaves out (address 0) the paper. A
+; room the pack does not give: none (v_pr 0). At 28 MHz in a nest window, on the hook stack. Every register kept;
+; slots 0, 6 and 7 back.
 pic_get:
         push af
         ld a,(v_pics)
@@ -2676,10 +2694,11 @@ pic_get:
         call m7in
         nextreg 0x57,SD_PAGE
         ld a,(v_proom)
-        call sd_room            ; (a room not read: its strips all paper)
+        call sd_room
+        jr c,.f                 ; no picture: the game's own tiles
         nextreg 0x56,BUF0
         nextreg 0x57,BUF1
-        ld ix,c_strips + 5
+        ld ix,c_strips
         ld bc,(5 << 8) | PR_PAGE
 .s:     push bc
         ld a,c
@@ -2704,7 +2723,7 @@ pic_get:
         pop bc
         inc c
         djnz .s
-        nextreg 0x50,255
+.f:     nextreg 0x50,255
         ld a,(c_m6)
         nextreg 0x56,a
         call m7out
@@ -2721,15 +2740,18 @@ pic_get:
 .no:    pop af
         ret
 
-; pic_show: the room's picture (pic_get first) into Layer 2's window, all 160 lines. At 28 MHz in a nest window, on
-; the hook stack. Every register kept; slots 0 and 7 back.
+; pic_show: the room's picture (pic_get first) into Layer 2's window, all 160 lines; none without one (v_pr). At 28 MHz
+; in a nest window, on the hook stack. Every register kept; slots 0 and 7 back.
 pic_show:
         push af
         ld a,(v_pics)
         or a
         jp z,.no
-        pop af
         call pic_get
+        ld a,(v_pr)
+        or a
+        jp z,.no                ; no picture for this room: its tiles are in Layer 2 already
+        pop af
         ld (v_spp),sp
         ld sp,stack_top
         push af
@@ -2949,21 +2971,7 @@ pics_end:
 
 ; ---- setup (stub bank, 0xD000): sprite palette, transparency, clip window, every sprite hidden
         ORG 0xD000              ; not-address: the loader stub's own setup origin
-setup:  ld a,(HOLD_HANDLE)       ; NEXLOAD's handle of the .nex, kept open for the rooms (the header asks for it here,
-        inc a                   ; with the pictures; else the build's 0xFF stays: none) into the read routine's page,
-        jr z,.nh                ; mapped at slot 1 for it
-        ld bc,HW_PORT_NEXT_REG_SELECT
-        ld a,0x51
-        out (c),a
-        inc b
-        in e,(c)
-        nextreg 0x51,SD_PAGE
-        ld a,(HOLD_HANDLE)
-!setup_h:
-        ld (sd_handle - sd_page + 0x2000),a
-        ld a,e
-        nextreg 0x51,a
-.nh:    call hold                ; the tape's loading picture held, left on show (abadia_hold.inc)
+setup:  call hold                ; the tape's loading picture held, left on show (abadia_hold.inc)
         nextreg 0x43,0x14       ; Layer 2's first palette written, auto-increment (the second still shown: the picture)
         nextreg 0x40,0
         ld hl,pal
@@ -3143,163 +3151,100 @@ hud_page_end:
         SAVEBIN "abadia_hud.bin",hud_page,hud_page_end-hud_page
 
 ; ---- the rooms from the card (2026-12-10; owner: "the sd card room stream is needed for this release ... fully
-; accessible to everyone"): the rooms' packed pictures are the .nex's tail (the build appends them, a 1MB Next keeps
-; only their directory). The header asks NEXLOAD to keep the file open and write its handle at HOLD_HANDLE; the setup
-; copies it to sd_handle. This page is at slot 7 while pic_get reads a room: in a call to NextZXOS's esxDOS API (RST 8)
-; the card's ROM and RAM replace slots 0 and 1, so the code and its stack are here, with the 48K ROM itself selected
-; (the alternate ROM off) and interrupts off (the game's handler, in slots 2-5, and its veneers). A frame interrupt
-; that came meanwhile is latched (NR 0xC8) and serviced after, through the game's own IM 2 vector (tid_layer2's way).
+; accessible to everyone"; 2026-12-16: from the .nxb, owner 2026-12-15: "Enhanced Colours are Sprites and indivudals
+; items in the scenery not the blanket painted backdrop"). Painted scenery's room pictures are not in the .nex: they are
+; in the .nxb beside the patch, read by the shared reader (lib/nxb_reader.asm, docs/formats/NXB.md), whose path the
+; loader writes into nxb_path (INF1 pack_path=40:1024) when the option is on and the pack passed its menu check. An
+; entry is one room (kind 0, the game's room number) in codec nxc.layer2-256x160-strips-zx0@1: 5 x u16, each strip's
+; stream length (0: the strip is the paper), then the streams. It is read whole into BUF0 and BUF1 (16K at most, memory
+; every Next has), its CRC-32 checked the first time it is read this session; pic_get unpacks it. Any failure: no
+; picture for that room, which the game draws with its own tiles (v_pr 0), and the game plays on. This page is at
+; slot 7 while sd_room runs; the reader keeps its own stack here and gives back every register, the interrupts, the
+; speed and slots 4-6. A frame interrupt that came meanwhile is latched (NR 0xC8) and serviced after, through the
+; game's own IM 2 vector (tid_layer2's way).
         ORG 0xE000              ; not-address: SD_PAGE at slot 7
 sd_page:
-; sd_room: A = the room -> c_strips (the code page): its directory entry (PIC_DIR_PAGE at slot 6); then its packed
-; strips read into BUF0 and, past 8K, BUF1 (each at slot 6 as it is read; c_strips' addresses: BUF0 at slot 6, BUF1
-; at 7). Carry: not read (no handle, the card's error, fewer bytes): its strips all paper, v_proom 0xFF (read again
-; next time). c_m6 = slot 6's page on entry. Slot 6 changed; AF, BC, DE, HL, IX lost.
-sd_room:
-        ld (sd_spp),sp
-        ld sp,sd_stack_top
-        ld e,a
-        ld bc,HW_PORT_NEXT_REG_SELECT
-        ld a,0x56
-        out (c),a
-        inc b
-        in a,(c)
-        ld (c_m6),a
-        nextreg 0x56,PIC_DIR_PAGE
-        ld l,e
-        ld h,0
-        ld d,h
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        or a
-        sbc hl,de               ; x 15
-        ld de,0xC000
-        add hl,de
-        ld de,c_strips
-        ld bc,15
-        ldir
-        ld hl,(c_strips + 3)    ; its packed length: 0, no picture (its strips all paper)
+NXB_MAXE  EQU 128               ; rooms 1 to 127: at most one entry each
+NXB_BUF   EQU BUF0              ; the read buffers: BUF0, then BUF1 (the job refuses an entry longer than both)
+NXB_STACK EQU 0x0000            ; the page's top
+        INCLUDE "lib/nxb_reader.asm"
+
+; nxb_job (nxb_run calls it): DE = the room. Its entry read into BUF0 and BUF1 and checked; c_strips (the code page) =
+; its 5 streams' addresses (BUF0 at 0xC000: slot 6 while pic_get unpacks, BUF1 at 7), 0 for a strip of the paper.
+; sd_res = 0 when it did, else 1.
+nxb_job:
+        ld a,1
+        ld (sd_res),a
+        ld b,d
+        ld c,e                  ; BC = the room
+        ld hl,0                 ; kind 0: the game's places
+        call nxb_find
+        ret c                   ; no pack, not in it, or it failed before
+        ld hl,(nxb_ent+10)
         ld a,h
         or l
-        jr z,.ok
-        ld a,(sd_handle)
-        inc a
-        jr z,.bad               ; 0xFF: no file (NEXLOAD wrote no handle)
-        ld hl,(sd_tail)         ; its offset in the file: the tail's, plus its own in the tail
-        ld de,(c_strips)
-        add hl,de
-        ld (sd_off),hl
-        ld hl,(sd_tail + 2)
-        ld a,(c_strips + 2)
-        ld e,a
-        ld d,0
-        adc hl,de
-        ld (sd_off + 2),hl
-        ld hl,(c_strips + 3)
-        ld de,0x2000
+        jp nz,nxb_fail          ; 64K or more
+        ld hl,(nxb_ent+8)
+        ld de,ROOM_MAX+1
         or a
-        sbc hl,de               ; HL = what is past 8K (NC), or all of it fits one
-        jr nc,.two
-        ld bc,(c_strips + 3)
-        ld a,BUF0
-        call sd_piece
-        jr c,.bad
-        jr .ok
-.two:   ld (sd_rest),hl
-        ld bc,0x2000
-        ld a,BUF0
-        call sd_piece
-        jr c,.bad
-        call hlib_debt_tick     ; (its time so far: one frame wrap at most between readings)
-        ld bc,(sd_rest)
-        ld a,b
-        or c
-        jr z,.ok                ; exactly 8K
-        ld hl,(sd_off)          ; the rest from 8K on, into BUF1
-        ld de,0x2000
+        sbc hl,de
+        jp nc,nxb_fail          ; more than BUF0 and BUF1 hold (the reader would go on into SD_PAGE)
+        ld de,ROOM_HEAD
+!neg_sdread:
+        call nxb_load           ; read whole, its CRC checked once this session
+        ret c
+        nextreg 0x56,BUF0       ; (nxb_run puts slot 6 back)
+        ld iy,0xC000            ; the lengths
+        ld ix,c_strips
+        ld de,0xC000+ROOM_HEAD  ; the first stream
+        ld b,5
+.s:     ld l,(iy+0)
+        ld h,(iy+1)
+        inc iy
+        inc iy
+        ld a,h
+        or l
+        jr z,.p                 ; the paper: not stored
+        ld (ix+0),e
+        ld (ix+1),d
         add hl,de
-        ld (sd_off),hl
-        ld hl,(sd_off + 2)
-        ld de,0
-        adc hl,de               ; the carry into the high word
-        ld (sd_off + 2),hl
-        ld a,BUF1
-        call sd_piece
-        jr c,.bad
-.ok:    or a
-.out:   ld sp,(sd_spp)
+        jp c,nxb_fail           ; past the buffers
+        ex de,hl
+        jr .n
+.p:     ld (ix+0),a
+        ld (ix+1),a
+.n:     inc ix
+        inc ix
+        djnz .s
+        ld hl,(nxb_ent+8)       ; the streams fill the entry exactly
+        ld bc,0xC000
+        add hl,bc
+        or a
+        sbc hl,de
+        jp nz,nxb_fail
+        xor a
+        ld (sd_res),a
         ret
-.bad:   ld hl,c_strips + 5      ; not read: every strip paper
-        ld b,10
-.z:     ld (hl),0
-        inc hl
-        djnz .z
-        ld a,0xFF
-        ld (v_proom),a          ; and read again next time
-        scf
-        jr .out
 
-; sd_piece: BC bytes (1 to 8K) from the file at sd_off into page A through slot 6 (0xC000): F_SEEK, then F_READ.
-; Interrupts off for the calls; a frame interrupt latched meanwhile serviced after, if they were on. Carry: the card's
-; error, or fewer bytes. AF, BC, DE, HL, IX lost.
-sd_piece:
-        nextreg 0x56,a
-        ld (sd_len),bc
+; sd_room: A = the room -> c_strips (above), v_pr and v_skip (the code page): 1 and PAPER with its picture read (col_rect
+; then lets the picture show where the buffer is the paper; tbyte gives a tile's pixels the paper), 0 and 0xFF without
+; (the game's own tiles in their colours). Carry: not read. Interrupts off while the reader runs; a frame interrupt
+; latched meanwhile serviced after, if they were on. c_m6 = slot 6's page on entry, as on return. AF, BC, DE, HL, IX
+; lost.
+sd_room:
+        ld e,a
+        ld a,0x56
+        call sd_nr
+        ld (c_m6),a
         HLIB_IFF_DI             ; P/V: the caller's IFF
         push af
         nextreg 0xC8,1          ; the frame interrupt's latch cleared: set from here on, one came while they were off
-        ld a,0x0A
-        call sd_nr
-        ld (sd_0a),a
-        or 0x10
-        nextreg 0x0A,a          ; DivMMC automap on: RST 8 maps the card's ROM and RAM in
-        ld a,0x8C
-        call sd_nr
-        ld (sd_8c),a
-        ld a,0x50
-        call sd_nr
-        ld (sd_50),a
-        ld a,0x51
-        call sd_nr
-        ld (sd_51),a
-        nextreg 0x8C,0          ; the alternate ROM off: the 48K ROM itself, as the API wants it
-        nextreg 0x50,0xFF
-        nextreg 0x51,0xFF
-        ld a,(sd_handle)        ; F_SEEK: A = handle, BCDE = offset, IXL = 0 (from the start)
-        ld bc,(sd_off + 2)
-        ld de,(sd_off)
-        ld ix,0
-        rst 8
-        db 0x9F
-        jr c,.done
-        ld a,(sd_handle)        ; F_READ: A = handle, IX = where, BC = bytes -> BC = bytes read
-        ld ix,0xC000
-        ld bc,(sd_len)
-!neg_sdread:
-        rst 8
-        db 0x9D
-        jr c,.done
-        ld hl,(sd_len)
-        or a
-        sbc hl,bc
-        jr z,.done              ; all of them (NC)
-        scf
-.done:  push af                 ; the result
-        ld a,(sd_0a)            ; automap off, the alternate ROM and slots 0 and 1 back
-        nextreg 0x0A,a
-        ld a,(sd_8c)
-        nextreg 0x8C,a
-        ld a,(sd_50)
-        nextreg 0x50,a
-        ld a,(sd_51)
-        nextreg 0x51,a
+        ld d,0
+        call nxb_run            ; (it gives the interrupts back off)
+        call hlib_debt_tick     ; its time
         ld a,0xC8
         call sd_nr
-        pop hl                  ; the result
         pop de                  ; the caller's IFF: E's P/V (bit 2)
-        push hl
         and 1
         jr z,.ei                ; no frame interrupt while they were off
         nextreg 0xC8,1
@@ -3307,9 +3252,7 @@ sd_piece:
         jr z,.res               ; they were off: the game was not taking it
         ld a,(v_speed6)         ; the game's handler at the game's speed, as if its interrupt came now: through I's
         nextreg 0x07,a          ; vector, interrupts off; it returns to .back with them on (its EI). On the caller's
-        ld (sd_svp),sp          ; stack (the code page): the music's hook in it maps its own page at slot 7, over ours
-        ld sp,(sd_spp)
-        ld hl,.back
+        ld hl,.back             ; stack (the code page): the music's hook in it maps its own page at slot 7, over ours
         push hl
         ld a,i
         ld h,a
@@ -3320,13 +3263,23 @@ sd_piece:
         ld l,a
 !sd_isr:
         jp (hl)
-.back:  ld sp,(sd_svp)
-        nextreg 0x07,3
+.back:  nextreg 0x07,3
         jr .res
 .ei:    push de
         pop af
         HLIB_IFF_EI
-.res:   pop af                  ; the result
+.res:   ld a,(sd_res)
+        or a
+        ld a,1
+        ld b,PAPER
+        jr z,.set               ; read: its picture shows
+        xor a
+        ld b,0xFF
+.set:   ld (v_pr),a
+        ld a,b
+        ld (v_skip),a
+        ld a,(sd_res)
+        rra                     ; carry: not read
         ret
 
 ; sd_nr: A = NextREG A. BC lost.
@@ -3465,21 +3418,9 @@ v_fslot: ds 16                  ; the figure copies noted (fcopy_body, the refle
                                 ; length, bytes a row, mirrored)
 v_fnext: db 1                   ; the slot the next new copy takes: the other one in turn
 
-sd_handle: db 0xFF              ; the file's handle (the setup copies NEXLOAD's); 0xFF: none
-sd_tail: dd 0                   ; the tail's offset in the file (the build writes it)
-sd_off: dd 0                    ; the piece's offset in the file
-sd_len: dw 0                    ; its length
-sd_rest: dw 0                   ; a room's bytes past 8K
-sd_spp: dw 0                    ; the caller's SP
-sd_svp: dw 0                    ; ours while the game's handler runs on the caller's
-sd_0a:  db 0                    ; NR 0x0A, 0x8C, 0x50, 0x51 as the call found them
-sd_8c:  db 0
-sd_50:  db 0
-sd_51:  db 0
-sd_stack: ds 512                ; the card's API's own use of the caller's stack, and the game's handler (26 bytes)
-sd_stack_top:
+sd_res: db 0                    ; nxb_job's result: 0 read, 1 not
 sd_page_end:
-        ASSERT sd_page_end <= 0x10000
+        ASSERT sd_page_end <= 0x10000 - 512   ; the reader's stack above (the card's API uses it too)
         SAVEBIN "abadia_sd.bin",sd_page,sd_page_end-sd_page
 
 ; ---- the music (2026-12-10; owner: "wheres the music? that should be an option in the nxc menu", the "Music" line

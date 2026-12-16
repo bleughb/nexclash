@@ -83,18 +83,17 @@ CT_PAGE, BC_PAGE, SC_PAGE = 30, 38, 40  # the colour table (8 pages), the buffer
 # the scenery tiles' colours in 4 pages from TT_PAGE; PAPER / INK: the window's blue and yellow (palette 1, 2)
 TT_PAGE, PAPER, INK, WIN_LINES, TRANSP = 46, 1, 2, 160, 0xE3
 # whole-room pictures (asm pic_get, pic_show, col_rect; see rooms_dir)
-PR_PAGE, PIC_DIR_PAGE = 84, 90          # asm: the unpacked picture (5 pages), the packed pictures' directory
-PIC_PAGES = (PIC_DIR_PAGE,)             # the packed pictures themselves are the .nex's tail, read from the card
-BUF_PAGES, SD_PAGE = (78, 79), 80       # asm BUF0 / BUF1: a room's packed strips as read; SD_PAGE: sd_room's page
+PR_PAGE, PIC_DIR_PAGE = 84, 90          # asm: the unpacked picture (5 pages), the pictures' palettes (day, night)
+PIC_PAGES = (PIC_DIR_PAGE,)             # the room pictures themselves are in the .nxb beside the patch
+BUF_PAGES, SD_PAGE = (78, 79), 80       # asm BUF0 / BUF1: a room's entry as read; SD_PAGE: the pack's reader, sd_room
 MUSIC_PAGE = 89                         # asm MUSIC_PAGE: the music's player, its state, directory and unpacked chunk
 SONG_PAGES = (16, 17, 18, 19, 22, 23, 62, 63, 82, 83, 61, 81)    # the songs' chunks: pages under bank 48 no other use
 ISR_SOUND, SOUND = S('local.isr.sound'), S('local.sound.entry')  # the interrupt's CALL 4B30, the game's sound routine
 FCOPY = S('local.figure.copy')          # a figure copied into a buffer (the mirror's reflection): asm fcopy_body
-ROOM_MAX = 0x4000                       # a room's packed strips fit the two read buffers
-HOLD_HANDLE = 0xE003                    # asm: where NEXLOAD writes the .nex's handle (header 140-141; the stub bank)
-ESX_HANDLE = 0x7E                       # the handle the models give (nextboot's NEXLOAD model writes this one too)
+ROOM_MAX = 0x4000                       # asm: a room's entry fits the two read buffers
 ESX_T_CALL, ESX_T_BYTE = 2100, 5.25     # a call's and a byte's time on the card, 3.5 MHz T (owner's KS3, 2026-12-10:
                                         # 27-28 ticks of 2.34 ms for 5 reads of 8K, 64 ms a 40K room)
+PACK_TEST_PATH = 'c:/nxc/games/La Abadia del Crimen/La Abadia del Crimen.nxb'   # the models' card: the pack's path
 ROOM_NO, ROOM_DARK = S('local.room.number'), S('local.room.dark')
 DARKC = 0                               # the lamp's darkness with the pictures: palette 0, black
 STRIP = 0x2000                          # a picture is 5 strips of 32 lines, each packed alone (dzx0 into one page)
@@ -230,13 +229,17 @@ def l2_from_screen(screen):
     return out
 
 
-def colour_table(bank4, paint=None, extra=()):
+def colour_table(bank4, paint=None, extra=(), pal=None):
     """-> (the 64K table: four colours for each byte of bank 4, its RGB333 palette from PAL_FIRST, report). An opaque
     pixel gets its painted colour; one a painting left blank (a hole) the nearest painted pixel's in the same byte run
-    of its figure; one no painting covers 2 (ink) or 1 (paper), as the original shows it."""
+    of its figure; one no painting covers 2 (ink) or 1 (paper), as the original shows it. pal: the palette to use (every
+    painted colour in it), else the painted colours and extra, sorted."""
     paint = paint or {}
     rep = Counter()
-    pal = sorted(set(paint.values()) | set(extra))
+    if pal is None:
+        pal = sorted(set(paint.values()) | set(extra))
+    elif not set(paint.values()) <= set(pal):
+        raise ValueError('a painted colour is not in the palette given')
     if len(pal) > 256 - PAL_FIRST:
         raise ValueError('%d painted colours: the sprite palette holds %d' % (len(pal), 256 - PAL_FIRST))
     idx = {c: PAL_FIRST + i for i, c in enumerate(pal)}
@@ -745,42 +748,6 @@ def hold_cases(nex, z80, patch):
     return c
 
 
-def handle_cases(nex, z80, patch):
-    """The rooms' file handle through the boot (nextboot: NEXLOAD keeps the .nex open and writes ESX_HANDLE at the
-    header's address, 140-141): the setup must have copied it into the read routine's page (sd_handle) by the game's
-    start; a broken build (setup_h: the copy's store gone) must be caught. -> Counter"""
-    import copy
-    import tempfile
-    from . import nextboot
-    c = Counter()
-    s = zt.Z80Snapshot(str(z80))
-
-    def boot(f):
-        return nextboot.boot(str(f), s.pc, sysrom=nextboot.system_rom3()[0])
-    c['handle: the setup copied NEXLOAD\'s' if sd_handle_of(boot(nex), patch) == ESX_HANDLE
-      else 'handle: NEXLOAD\'s not copied for the rooms!'] += 1
-    b = copy.deepcopy(patch)
-    a = b.syms['setup_h'] - b.syms['setup']
-    b.stub_extra = b.stub_extra[:a] + b'\x00' * 3 + b.stub_extra[a + 3:]
-    with tempfile.TemporaryDirectory() as tmp:
-        f = os.path.join(tmp, 'broken.nex')
-        zt.convert(str(z80), f, patch=b, quiet=True)
-        d = attach_tail(bytearray(open(f, 'rb').read()), b)
-        open(f, 'wb').write(d)
-        c['handle: a broken build caught' if sd_handle_of(boot(f), b) != ESX_HANDLE
-          else 'handle: a broken build MISSED!'] += 1
-    return c
-
-
-def sd_handle_of(st, patch):
-    """The read routine's handle (sd_handle in SD_PAGE) in a boot's end state."""
-    m7 = st['mmu'][7]
-    st['mmu'][7] = SD_PAGE
-    h = st['mem'][patch.syms['sd_handle']]
-    st['mmu'][7] = m7
-    return h
-
-
 def redefine_text(lang):
     """The bytes at REDEF_TEXT in the pictures' page: 4 prompts of 20 characters and 0, two names of 7 and 0 (in the
     game's codes: Russian's through RU_CODES, printed from REDEF_FONT, menu_font)."""
@@ -845,7 +812,13 @@ class Patch:
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside game memory
 
     def __init__(self, source=None, palette=None, stock=False, lang='en', paint=None, screen=None, rooms=None, hud=None,
-                 music=True):
+                 music=True, scenery=False, pack_path=None):
+        """paint: Enhanced colours, the painted figures (paint_dir(); '' = the game's own two colours). scenery: Painted
+        scenery, the whole-room pictures (rooms_dir()) read from the .nxb beside the patch, and the painted panel
+        (hud_dir()). The two are independent (owner, 2026-12-15: "Enhanced Colours are Sprites and indivudals items in
+        the scenery not the blanket painted backdrop"), so every build lays Layer 2's palette out the same way, from all
+        the paintings there are, and lists the same banks: each option then changes only its own bytes (a colour set and
+        a toggle). pack_path: the pack's path written into the build (a test build for a loader that does not write it)."""
         from .build import rom48
         self.source = str(source) if source else None
         self.stock, self.lang = bool(stock), lang
@@ -858,57 +831,71 @@ class Patch:
             setup[at:at + 4] = bytes(b for v in palette for b in (v, (v | v >> 1) & 1))   # 9-bit pairs, as 8-bit writes
         self.table = self.pal = None
         self.tile_cols, self.ttable, self.l2 = (), None, None
-        self.pictures, self.pic_pages, self.pic_report = {}, {}, Counter()
-        self.tail, self.sd_tail = b'', 0                # with the pictures: the .nex's tail (pack_pictures) and its
-                                                        # offset as sd_room has it (build() writes the file's own)
+        self.pictures, self.pic_report = {}, Counter()  # with Painted scenery: {room: Layer 2 bytes}
+        self.all_pictures = {}                          # every room's picture, the option on or not (the pack's)
+        self.pack, self.pack_made = b'', []             # the .nxb's bytes and what each entry is made from
+        self.pack_fits = None
+        self.pack_path = pack_path
         self.dark = PAPER                               # the lamp's darkness colour (DARKC with the pictures)
-        self.pal_day = self.pal_night = None            # with the pictures: Layer 2's colours by day and at night
-        self.hud = None                                 # with the pictures: the painted panel (hud_build)
+        self.pal_day = self.pal_night = None            # with the rooms' pictures: Layer 2's colours by day and at night
+        self.hud = self.hud_all = None                  # the painted panel (hud_build): with Painted scenery
         if paint is None:                               # the Enhanced colours: paint_dir(); '' = unpainted (the
             paint = paint_dir()                         # original's two colours)
+        self.scenery = bool(scenery)
         self.ula = not paint and not palette and not stock and source is not None   # the unpainted build: the window's
-                                                        # paper and ink follow the game's own (attr_body)
-        if rooms is None and paint:                     # the whole-room pictures: rooms_dir(); '' = none
+                                                        # paper and ink follow the game's own (attr_body; the pictures'
+                                                        # palette goes first with Painted scenery)
+        if rooms is None:                               # the whole-room pictures: rooms_dir(); '' = none
             rooms = rooms_dir()
-        if source and not stock:                        # the Enhanced colours: the table from bank 4 and the paintings
+        if source and not stock:                        # the table from bank 4, the paintings, the rooms
             snap = zt.Z80Snapshot(str(source))
             self.bank4 = bytes(snap.banks[4])
             self.paint_report = Counter()
             pnt = {}
             if paint:
-                pnt, self.paint_report = painted(paint)
+                pnt, self.paint_report = _painted_cached(paint)
+                self.paint_report = Counter(self.paint_report)
             self.paint_px, self.paint_geom = pnt, self.paint_report.pop('geometry', [])
-            pics = room_pictures(rooms) if rooms and paint else {}
-            tpnt = painted_tiles(paint) if paint and not pics else {}     # with pictures the tiles take none
-            self.tile_cols = tuple(sorted(set(tpnt.values())))
-            pic_cols = sorted({c for px in pics.values() for c in px})
-            self.table, self.pal, r = colour_table(self.bank4, pnt, self.tile_cols + tuple(pic_cols))
+            pics = _room_pictures_cached(rooms) if rooms else {}
+            kit = paint or paint_dir()                  # the palette's layout: every painting there is, the build's own
+            self.pal = shared_palette(kit, pics)        # options or not (the same in every build)
+            self.table, _pal, r = colour_table(self.bank4, pnt, pal=self.pal)
             self.paint_report.update(r)
             idx = {c: PAL_FIRST + i for i, c in enumerate(self.pal)}
-            self.ttable, r = tile_table(self.bank4, tpnt, idx)
+            tpnt = _painted_tiles_cached(paint) if paint and not (pics and self.scenery) else {}
+            self.tile_cols = tuple(sorted(set(tpnt.values())))   # Enhanced colours: the scenery's pieces painted too
+            self.ttable, r = tile_table(self.bank4, tpnt, idx)   # (without the rooms' pictures, which cover them)
             self.paint_report.update(r)
-            if pics:                                    # a tile's opaque pixels: "the picture shows here" (PAPER)
-                self.ttable = bytes(PAPER if v else 0 for v in self.ttable)
-                self.pictures = {n: bytes(idx[c] for c in px) for n, px in pics.items()}
+            if pics:
                 if hud is None:                         # the painted panel: hud_dir(); '' = the original's
                     hud = hud_dir()
                 if hud:                                 # its colours after the painted ones, the same by night
-                    self.hud = hud_build(hud, self.bank4, PAL_FIRST + len(self.pal))
-                self.pal_day, self.pal_night = l2_palettes(self.pal, self.hud['cols'] if self.hud else ())
-                self.pic_pages, self.tail, self.pic_report = pack_pictures(self.pictures, self.pal_day + self.pal_night)
+                    self.hud_all = hud_build(hud, self.bank4, PAL_FIRST + len(self.pal))
+                self.pal_day, self.pal_night = l2_palettes(self.pal, self.hud_all['cols'] if self.hud_all else ())
+                key = ('rooms', pack_fits(self.pal), rooms)     # the same in every build: made once
+                if key not in _CACHE:
+                    allp = {n: bytes(idx[c] for c in px) for n, px in pics.items()}
+                    _CACHE[key] = (allp,) + pack_rooms(allp, key[1], rooms)
+                self.all_pictures, self.pack, self.pack_made, self.pic_report = _CACHE[key]
+                self.pack_fits = key[1]
+            if pics and self.scenery:                   # a tile's opaque pixels: "the picture shows here" (PAPER)
+                self.ttable = bytes(PAPER if v else 0 for v in self.ttable)
+                self.pictures = self.all_pictures
+                self.hud = self.hud_all
                 self.dark = DARKC
-            elif PAL_FIRST + len(self.pal) > 255:
-                raise ValueError('col_rect\'s LDIRX skips 0xFF without pictures: at most %d colours' % (255 - PAL_FIRST))
-            if TRANSP in {0x00, 0x02, 0xB4} | {c >> 1 for c in self.pal + (self.hud['cols'] if self.hud else [])}:
+            hud_cols = self.hud_all['cols'] if self.hud_all else []
+            if PAL_FIRST + len(self.pal) + len(hud_cols) > 255:
+                raise ValueError('col_rect\'s LDIRX skips 0xFF: at most %d colours' % (255 - PAL_FIRST))
+            if TRANSP in {0x00, 0x02, 0xB4} | {c >> 1 for c in self.pal + hud_cols}:
                 raise ValueError('a palette colour is Layer 2\'s transparency colour 0x%02X (asm TRANSP)' % TRANSP)
             shown = bytes(snap.banks[7][:hwaddr.SCREEN_SIZE])
             self.l2 = l2_from_screen(shown)
             if self.hud:                                # the panel as the start shows it, painted
                 self.l2[HUD_TOP * 256:] = hud_l2(self.hud, shown)
-            setup += pal9(self.pal + (self.hud['cols'] if self.hud else []))
-        if paint and not palette:                       # Enhanced colours: the window's background black, as the remake
-            at = self.syms['pal'] + 2 - self.syms['setup']   # (9-bit pair); OFF keeps the blue
-            setup[at:at + 2] = bytes(ENH_PAPER) if not self.pictures else b'\x00\x00'   # pictures: a dark room black
+            setup += pal9(self.pal + hud_cols)
+        if paint and not palette or self.pictures:      # the window's background (9-bit pair): Enhanced colours dark
+            at = self.syms['pal'] + 2 - self.syms['setup']   # grey, as the remake; Painted scenery black (a dark room);
+            setup[at:at + 2] = b'\x00\x00' if self.pictures else bytes(ENH_PAPER)   # neither: the blue
         lo = self.syms['HOLD_DATA'] - self.syms['setup']      # the hold's data (abadia_hold.inc) after the set-up
         if len(setup) > lo:
             raise ValueError('the set-up runs into the hold\'s data')
@@ -916,9 +903,7 @@ class Patch:
             raise ValueError('the loading picture is %d bytes, not 6,912' % len(screen))
         self.screen = bytes(screen) if screen else None
         self.art = load_art(art_dir())
-        self.stub_extra = bytes(setup).ljust(lo, b'\x00') + bytes((1 if screen else 0,)) + zt.w16(HOLD_FRAMES) + b'\xff'
-        if self.syms['HOLD_HANDLE'] != HOLD_HANDLE or lo + 3 != HOLD_HANDLE - self.syms['setup']:   # NEXLOAD's handle
-            raise ValueError('HOLD_HANDLE is not after the hold\'s data')
+        self.stub_extra = bytes(setup).ljust(lo, b'\x00') + bytes((1 if screen else 0,)) + zt.w16(HOLD_FRAMES)
         if stock:                                       # no sprite is ever shown: nothing to set up
             self.name = 'La Abadia del Crimen: the original graphics, with the in-game menu'
             self.setup_call = None
@@ -978,12 +963,14 @@ class Patch:
                 self.extra_banks[SC_PAGE // 2 + i] = bytes(self.l2[i * BANK:(i + 1) * BANK])
             for i in range(2):                                              # the tiles' colours
                 self.extra_banks[TT_PAGE // 2 + i] = bytes(self.ttable[i * BANK:(i + 1) * BANK])
-        self.sd_page = bytearray.fromhex(h['sd'])           # the card's read routine (sd_room) and the figures' copies'
-        pages = {SD_PAGE: bytes(self.sd_page)}              # notes (fcopy_body: the reflection), in every build
-        if self.pictures:
-            for b in range(PR_PAGE // 2, PR_PAGE // 2 + 3):                  # the unpacked picture
-                self.extra_banks[b] = bytes(BANK)
-            pages.update({**self.pic_pages, **{pg: bytes(0x2000) for pg in BUF_PAGES}})
+        self.sd_page = self.reader_page()                   # the pack's reader (lib/nxb_reader.asm), the room job and
+        pages = {SD_PAGE: bytes(self.sd_page)}              # the figures' copies' notes (fcopy_body: the reflection)
+        if self.all_pictures:                               # every build lists what Painted scenery uses, so the toggle
+            for b in range(PR_PAGE // 2, PR_PAGE // 2 + 3):  # changes bytes only (the unpacked picture, the buffers, the
+                self.extra_banks[b] = bytes(BANK)            # pictures' palettes by day and at night)
+            pal_page = bytearray(0x2000)
+            pal_page[PIC_PAL:PIC_PAL + 1024] = self.pal_day + self.pal_night
+            pages.update({PIC_DIR_PAGE: bytes(pal_page), **{pg: bytes(0x2000) for pg in BUF_PAGES}})
         for pg, data in pages.items():                                      # page by page: banks are shared
             b = bytearray(self.extra_banks.get(pg // 2, bytes(BANK)))
             b[(pg & 1) * 0x2000:(pg & 1) * 0x2000 + len(data)] = data
@@ -998,8 +985,8 @@ class Patch:
             b = bytearray(self.extra_banks.get(pg // 2, bytes(BANK)))
             b[(pg & 1) * 0x2000:(pg & 1) * 0x2000 + len(data)] = data
             self.extra_banks[pg // 2] = bytes(b)
-        if self.hud:                                                        # the painted panel's page
-            self.hud_page = hud_page(bytes.fromhex(h['hud']), self.hud)
+        if self.hud_all:                                                    # the painted panel's page (shown with
+            self.hud_page = hud_page(bytes.fromhex(h['hud']), self.hud_all)  # Painted scenery: v_hud), in every build
             b = bytearray(self.extra_banks.get(HUD_PAGE // 2, bytes(BANK)))
             b[(HUD_PAGE & 1) * 0x2000:(HUD_PAGE & 1) * 0x2000 + 0x2000] = self.hud_page
             self.extra_banks[HUD_PAGE // 2] = bytes(b)
@@ -1007,6 +994,18 @@ class Patch:
         self.kinds = {a: kind for a, (old, op, sym, kind, what) in table.items()}
         self.sites = [(a, bytes.fromhex(old), (bytes((op,)) + zt.w16(self.syms[sym])).ljust(len(old) // 2, b'\x00'))
                       for a, (old, op, sym, kind, what) in table.items()]
+
+    def reader_page(self):
+        """SD_PAGE as the build lists it: the shared reader with its CRC-32 tables and, in a test build, the pack's path
+        (nxb.reader_page); the room job and the figures' copies' notes after it."""
+        from . import nxb
+        return nxb.reader_page(bytes.fromhex(load_profile()['hooks']['sd']), self.syms, 0xE000, self.pack_path)
+
+    def inf1_pack(self):
+        """The INF1 pack keys but pack_toggle (the .nxc's choice ID, nxcout sets it)."""
+        from . import nxb
+        return dict(game_id=PACK_GAME_ID, pack_fits=self.pack_fits, pack_codec=ROOM_CODEC,
+                    pack_path='%d:%d' % (SD_PAGE // 2, self.syms['nxb_path'] - 0xE000))
 
     def apply(self, snap):
         if not is_abadia_del_crimen(snap):
@@ -1023,12 +1022,10 @@ class Patch:
 
 
 def build(source, destination, palette=None, stock=False, lang='en', paint=None, screen=None, rooms=None, hud=None,
-          music=True):
-    p = Patch(source, palette, stock, lang, paint, screen, rooms, hud, music)
+          music=True, scenery=False, pack_path=None):
+    p = Patch(source, palette, stock, lang, paint, screen, rooms, hud, music, scenery, pack_path)
     zt.convert(str(source), str(destination), patch=p, quiet=True)
     data = bytearray(open(destination, 'rb').read())
-    if p.tail:
-        data = attach_tail(data, p)
     if any(data[18 + b] for b in range(48, 112)) and not data[8]:
         data[8] = 1                     # "needs 2MB": the converter writes 0 whatever the banks
     open(destination, 'wb').write(data)
@@ -1045,28 +1042,6 @@ def nex_bank_at(data, bank):
                 where = at
             at += BANK
     return where, at
-
-
-def attach_tail(data, p):
-    """The rooms' packed pictures (p.tail) appended to a built .nex, which asks NEXLOAD to keep itself open and write
-    its handle at HOLD_HANDLE (header 140-141: an address in the entry bank at 0xC000, z80tonex's STUB_BANK); sd_tail
-    in the read routine's page set to the tail's offset. All of it read back, or ValueError."""
-    sd, end = nex_bank_at(data, SD_PAGE // 2)
-    if end != len(data) or data[140] or data[141]:
-        raise ValueError('the .nex already has bytes past its banks, or a handle')
-    if sd is None:
-        raise ValueError('the .nex does not list the read routine\'s bank')
-    if data[139] != zt.STUB_BANK or not 0xC000 <= HOLD_HANDLE < 0x10000:
-        raise ValueError('the handle\'s address is not in the entry bank')
-    at = sd + (SD_PAGE & 1) * 0x2000 + p.syms['sd_tail'] - 0xE000
-    data[at:at + 4] = end.to_bytes(4, 'little')
-    data[140:142] = zt.w16(HOLD_HANDLE)
-    data += p.tail
-    stub, _ = nex_bank_at(data, zt.STUB_BANK)
-    if data[at:at + 4] != end.to_bytes(4, 'little') or data[end:] != p.tail or data[stub + HOLD_HANDLE - 0xC000] != 0xFF \
-            or data[sd + (SD_PAGE & 1) * 0x2000 + p.syms['sd_handle'] - 0xE000] != 0xFF:
-        raise ValueError('the tail, its offset or the handle\'s bytes did not read back')
-    return data
 
 
 # ---- the machine a hook runs on ------------------------------------------------------------------------------------
@@ -1320,16 +1295,26 @@ class State:
         self.pages = {}                         # the front end's pages as they run (fpage)
         self.timed = False                      # this update's events move the clock as the original's time does
         self.nr05 = REPLAY_NR05                 # the Next's joystick modes (NR $05) and the pads (ports 0x1F, 0x37)
-        self.l2pal = bytearray(patch.pal_day or bytes((0x00, 0x00, 0x02, 0x01, 0xB4, 0x00)).ljust(512, b'\x00'))
+        self.l2pal = bytearray((patch.pal_day if patch.pictures else None) or bytes((0x00, 0x00, 0x02, 0x01, 0xB4, 0x00))
+                               .ljust(512, b'\x00'))
         self.pal_at = [0, 0]                    # Layer 2's first palette as the setup leaves it; the next entry written
         self.pads = (0, 0)
         self.ay_chip = 3                        # TurboSound's AY selected: 3 the first (the game's), 2 and 1 the music's
         self.ays = {2: bytearray(16), 1: bytearray(16)}   # the music's two AYs' registers
         self.nr08 = 0                           # NR 0x08 as the hooks leave it (bit 1: TurboSound)
-        self.esx_pos = 0                        # the kept-open .nex's position (F_SEEK, F_READ)
-        self.esx_calls = Counter()
-        if patch.tail:                          # the setup copied NEXLOAD's handle (the models' own: ESX_HANDLE)
-            self.fpage(SD_PAGE)[patch.syms['sd_handle'] - 0xE000] = ESX_HANDLE
+        self.esx_calls = Counter()              # the card's API calls (asm/lib/nxb_reader.asm's) by service
+        self.files = {}                         # the files they opened: handle -> [bytes, position]
+        self.card = {}                          # the card's files by path
+        if patch.pictures:                      # Painted scenery on: the pack on the card, its path in nxb_path as the
+            self.card[PACK_TEST_PATH] = patch.pack  # loader writes it (or the test build's own)
+            if not patch.pack_path:
+                self.set_path(PACK_TEST_PATH)
+
+    def set_path(self, path):
+        """nxb_path as the loader writes it (None: zero, no pack)."""
+        at = self.patch.syms['nxb_path'] - 0xE000
+        raw = (path.encode('ascii') if path else b'') + bytes(256)
+        self.fpage(SD_PAGE)[at:at + 256] = raw[:256]
 
 
     def fpage(self, n):
@@ -1377,44 +1362,66 @@ def run_hook(patch, st, mem, regs, stop_pc, stop_sp=None, limit=4000000, view=No
 
 
 def esx_call(patch, v, m, R):
-    """RST 8 with DivMMC automap on: NextZXOS's esxDOS API as sd_room calls it, from a program (IX, not HL), on the .nex
-    kept open, whose tail (patch.tail) is at patch.sd_tail: F_SEEK (A = handle, BCDE = offset, IXL = 0, from the start)
-    and F_READ (A = handle, IX = where, BC = bytes -> BC = bytes read), each taking the owner's KS3's time. Its AF, BC, DE
-    and HL changed as the API says (DE, HL scrambled). Anything else, another handle, a read outside the tail or a call
-    not from SD_PAGE at slot 7: AssertionError. The unit cases' faults: v.esx_fail = a service answered with the card's
-    error; v.esx_latch: a frame interrupt latched (NR 0xC8) during F_READ, as when one comes while they are off."""
+    """RST 8 with DivMMC automap on: NextZXOS's esxDOS API as the shared reader calls it (asm/lib/nxb_reader.asm, as
+    the card test proved them on a Next): F_OPEN (A = '*', IX = the path, B = 1: read), F_SEEK (A = handle, BCDE =
+    offset, IXL = 0: from the start), F_READ (A = handle, IX = where, BC = bytes -> BC = bytes read), F_CLOSE, on the
+    card the State holds (st.card), each taking the owner's KS3's time (ESX_T_CALL, ESX_T_BYTE a byte read). A missing
+    file, a bad handle: carry and an error code. Its AF and BC as the API gives them; DE, HL, the alternate set
+    scrambled. Anything else (a call not from SD_PAGE at slot 7, with the ROM or the alternate ROM or the interrupts
+    not as the card test had them, another service): AssertionError. The unit cases' faults: v.esx_fail = a service
+    answered with the card's error; v.esx_latch: a frame interrupt latched (NR 0xC8) during F_READ."""
     pc = R[24]
     service = v[(pc + 1) & 0xFFFF]
     st = v.st
     if pc < 0xE000 or m.nr.get(0x57) != SD_PAGE:
-        raise AssertionError('an esxDOS call from %04X, not sd_room\'s page' % pc)
-    if R[0] != ESX_HANDLE:
-        raise AssertionError('esxDOS call %02X with handle %02X' % (service, R[0]))
+        raise AssertionError('an esxDOS call from %04X, not the reader\'s page' % pc)
+    if m.nr.get(0x8C, 0) & 0x80 or R[26]:
+        raise AssertionError('esxDOS call %02X with the alternate ROM or the interrupts on' % service)
     st.esx_calls[service] += 1
+    a, ix, bc = R[0], R[8] << 8 | R[9], R[2] << 8 | R[3]
+    carry, out_a, out_bc = False, a, bc
     if service == getattr(v, 'esx_fail', None):
-        R[0], R[1] = 5, R[1] | 1                # the card's error: carry, A = an error code
+        carry, out_a = True, 5                  # the card's error
+    elif service == 0x9A:
+        name = bytearray()
+        while v[(ix + len(name)) & 0xFFFF] and len(name) < 256:
+            name.append(v[(ix + len(name)) & 0xFFFF])
+        if a != 0x2A or R[2] != 1:
+            raise AssertionError('F_OPEN not as the card test made it (A %02X, B %02X)' % (a, R[2]))
+        data = st.card.get(name.decode('latin-1'))
+        if data is None:
+            carry, out_a = True, 5              # no such file
+        else:
+            h = 1 + max(st.files, default=0)
+            st.files[h] = [data, 0]
+            out_a = h
     elif service == 0x9F:
-        if R[9] != 0:
-            raise AssertionError('F_SEEK mode %d, not 0 (from the start)' % R[9])
-        st.esx_pos = R[2] << 24 | R[3] << 16 | R[4] << 8 | R[5]
-        R[1] &= 0xFE
+        if a not in st.files or R[9] != 0:
+            carry, out_a = True, 0x0B
+        else:
+            st.files[a][1] = R[2] << 24 | R[3] << 16 | R[4] << 8 | R[5]
     elif service == 0x9D:
-        dest, count = R[8] << 8 | R[9], R[2] << 8 | R[3]
-        off = st.esx_pos - patch.sd_tail
-        if off < 0 or off + count > len(patch.tail) or not count:
-            raise AssertionError('F_READ of %d bytes at %d: outside the tail (%d bytes at %d)'
-                                 % (count, st.esx_pos, len(patch.tail), patch.sd_tail))
-        for i in range(count):
-            v[(dest + i) & 0xFFFF] = patch.tail[off + i]
-        st.esx_pos += count
-        m.real += ESX_T_BYTE * count
+        if a not in st.files or ix < 0x4000 or ix + bc > 0x10000:
+            raise AssertionError('F_READ of %d bytes to %04X (handle %02X)' % (bc, ix, a))
+        f = st.files[a]
+        part = f[0][f[1]:f[1] + bc]
+        for i, b in enumerate(part):
+            v[(ix + i) & 0xFFFF] = b
+        f[1] += len(part)
+        out_bc = len(part)
+        m.real += ESX_T_BYTE * len(part)
         if getattr(v, 'esx_latch', False):
             m.nr[0xC8] = m.nr.get(0xC8, 0) | 1
-        R[1] &= 0xFE
+    elif service == 0x9B:
+        if st.files.pop(a, None) is None:
+            carry, out_a = True, 0x0B
     else:
-        raise AssertionError('esxDOS call %02X: sd_room makes only F_SEEK and F_READ' % service)
+        raise AssertionError('esxDOS call %02X: the reader makes only F_OPEN, F_SEEK, F_READ and F_CLOSE' % service)
     m.real += ESX_T_CALL
-    R[4] = R[5] = R[6] = R[7] = 0x5A            # DE, HL: changed
+    R[0], R[2], R[3] = out_a & 255, out_bc >> 8, out_bc & 255
+    R[1] = (R[1] & 0xFE) | int(carry)
+    for i in (4, 5, 6, 7, 10, 11) + tuple(range(16, 24)):
+        R[i] = (R[i] * 7 + 0x5A + i) & 255      # DE, HL, IY and the alternate set: changed
     R[24] = (pc + 2) & 0xFFFF
 
 
@@ -1673,9 +1680,20 @@ def window_bytes(screen):
 
 
 # each buffer writer's colours (the figure's: col_figure)
-COLOURS = {CLEAR: lambda p, r, m, pt: col_clear(p, r), TILE: lambda p, r, m, pt: col_tile(p, r, m, pt.ttable),
-           DARK1: lambda p, r, m, pt: col_fill(p, r, pt.dark), DARK2: lambda p, r, m, pt: col_fill(p, r, pt.dark),
-           DARK_AND: lambda p, r, m, pt: col_and(p, r, pt.dark)}
+COLOURS = {CLEAR: lambda p, r, m, pt, pic: col_clear(p, r),
+           TILE: lambda p, r, m, pt, pic: col_tile(p, r, m, tiles_now(pt, pic)),
+           DARK1: lambda p, r, m, pt, pic: col_fill(p, r, pt.dark), DARK2: lambda p, r, m, pt, pic: col_fill(p, r, pt.dark),
+           DARK_AND: lambda p, r, m, pt, pic: col_and(p, r, pt.dark)}
+
+
+def tiles_now(patch, picture):
+    """The colours a buffer tile writes (tcol): under a room's picture (v_pr) the paper wherever the tile is (tbyte: the
+    picture shows there), else the tiles' own (TT_PAGE)."""
+    if not picture or patch.ttable is None:
+        return patch.ttable
+    if getattr(patch, 'tmask', None) is None:
+        patch.tmask = bytes(PAPER if v else 0 for v in patch.ttable)
+    return patch.tmask
 OWNERS = {CLEAR: lambda a, b, r, m: own_clear(a, b, r), TILE: own_tile, FIGURE: lambda a, b, r, m: own_figure(a, b, r),
           DARK1: lambda a, b, r, m: own_fill(a, b, r), DARK2: lambda a, b, r, m: own_fill(a, b, r),
           DARK_AND: lambda a, b, r, m: own_and(a, b, r)}
@@ -1761,6 +1779,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, warm=0
     bcolm = bytearray(8 * (BUF_HI - BUF_LO))    # and their colours (the Enhanced colours' planes)
     scolm = bytearray(8 * hwaddr.SCREEN_SIZE)
     prm, proom = bytearray(5 * STRIP), [0xFF]   # the pictures: the unpacked one modelled (the build: zeros), its room
+    pr = [False]                                # and whether it is that room's (asm v_pr)
     fslots, fnext = [[0] * 5, [0] * 5], [1]     # the figure copies noted (asm v_fslot, v_fnext): the reflection's
     fcont = [None]                              # the copy's LDIR going on: the DE and BC of its next byte
     tablem = bytearray(patch.table) if patch.table else None      # the colour table, mirrored with the figures
@@ -2004,7 +2023,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, warm=0
             seq[0], seq[1] = pc, len(SEQUELS[pc])
             if copy[0] is not None:
                 own_row(scr, own, 0, regs, m)
-                col_row(scolm, bcolm, regs, m, prm if patch.pictures else None)
+                col_row(scolm, bcolm, regs, m, prm if pr[0] else None)
                 if full:                    # the row the game copies: its bytes as the modelled writes leave them
                     src, n = regs[22] << 8 | regs[23], m[G_CNT]
                     if BUF_LO <= src and src + n <= BUF_HI:
@@ -2074,7 +2093,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, warm=0
                         c['unpainted figure byte %04x' % fsrc] += fn
             if full:
                 if pc in COLOURS:
-                    COLOURS[pc](bcolm, regs, m, patch)
+                    COLOURS[pc](bcolm, regs, m, patch, pr[0])
                 if pc == TILE:
                     bits_tile(bbits, regs, m)
                 elif pc == FIGURE:
@@ -2084,7 +2103,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, warm=0
         elif kind == 'stile' and full and regs[1] & 0x40:
             c['room tile calls not taken (Z)'] += 1
         elif kind == 'stile' and full:
-            col_stile(scolm, regs, m, patch.ttable, bool(patch.pictures))
+            col_stile(scolm, regs, m, patch.ttable, pr[0])
             bits_stile(sbits, regs, m)
             c['room tiles'] += 1
             if opened[0]:
@@ -2097,9 +2116,12 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, warm=0
         elif kind == 'hide':
             scr[:] = bytes(hwaddr.SCREEN_SIZE)
             if full and patch.pictures and pc in (WINDOW, ROOM) and m[ROOM_NO] != proom[0]:
-                proom[0] = m[ROOM_NO]               # pic_get: the room's picture unpacked
-                prm[:] = pristine_of(patch, proom[0])
-            if full and patch.pictures and pc == ROOM:
+                proom[0] = m[ROOM_NO]               # pic_get: the room's picture read from the pack and unpacked; a
+                pr[0] = proom[0] in patch.pictures  # room the pack does not give keeps the PR pages, and its tiles show
+                if pr[0]:
+                    prm[:] = patch.pictures[proom[0]]
+                c['rooms read from the pack' if pr[0] else 'rooms the pack does not give'] += 1
+            if full and pr[0] and pc == ROOM:
                 scolm[:5 * STRIP] = prm             # pic_show: a lit room drawn, its picture into the window
                 c['room pictures shown'] += 1
             if full and pc == WINDOW:
@@ -2140,9 +2162,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, warm=0
                 if pc == FIGURE and not patch.stock:
                     col_figure(st.bcol, regs, m, st.table, b4m, slots=fslots)
                 if full and pc in COLOURS:
-                    COLOURS[pc](st.bcol, regs, m, patch)
+                    COLOURS[pc](st.bcol, regs, m, patch, bool(st.code[patch.syms['v_pr'] - 0x2000]))
             elif kind == 'stile' and not regs[1] & 0x40:
-                col_stile(st.scol, regs, m, patch.ttable, bool(patch.pictures))
+                col_stile(st.scol, regs, m, patch.ttable, bool(st.code[patch.syms['v_pr'] - 0x2000]))
             elif kind == 'hudrow' and patch.hud:
                 hud_row_model(st.scol, regs[6] << 8 | regs[7], m, patch.hud, pc)
             return
@@ -2476,7 +2498,7 @@ def unit_tests(patch, states, neg=True):
     for x in by.get(KEY, [])[:1]:
         c.update(key_cases(patch, x))
     # 6. the card (sd_room): the ways the recording never takes
-    if patch.tail:
+    if patch.pictures:
         for x in by.get(WINDOW, [])[:1]:
             c.update(sd_cases(patch, x, neg=neg))
     # 7. the music: each song through the interrupt's hook against the stream it was composed with
@@ -2590,28 +2612,39 @@ def music_cases(patch, x, neg=True, frames=1100):
 
 
 def sd_cases(patch, x, neg=True):
-    """The card's ways the recording never takes, at a window clear whose pic_get reads its room (v_proom made 0xFF):
-    1. read and unpacked: the room's picture in the PR pages, the original's registers and RAM;
-    2. no handle (NEXLOAD wrote none: an older loader, a .nex run another way): no call, the paper, v_proom 0xFF;
-    3. the card's error at F_SEEK, 4. at F_READ: the paper, v_proom 0xFF (read again next time), the original's
-       registers and RAM;
-    5. a frame interrupt latched in each read, interrupts on: the game's handler run once for each, through its own
-       vector (its RAM as the original's handler run that often after the original), the latch cleared, interrupts on;
-    6. the same with interrupts off: no handler, the latch cleared, interrupts still off.
-    The control: the handler's call made a RET (sd_isr) must miss 5. -> Counter, failures end in '!'"""
+    """The pack's ways the recording never takes (Painted scenery on), at a window clear whose pic_get reads its room
+    (v_proom made 0xFF), each a new session (the reader's page as built):
+    1. read: the room's picture in the PR pages, v_pr 1, v_skip PAPER, the original's registers and RAM; read again in
+       the same session: no F_OPEN (the pack stays open), the same picture;
+    2. no path (no pack, or a loader that writes none): no card call, v_pr 0, v_skip 0xFF (the game's own tiles);
+    3. no file at the path: v_pr 0, and no card call for the next room (no pictures this session);
+    4. its entry damaged on the card (one byte): v_pr 0, its bit in nxb_bad; 5. an entry longer than the buffers
+       (ROOM_MAX): refused unread, v_pr 0;
+    6. the card's error at F_SEEK, 7. at F_READ: v_pr 0; each with the original's registers and RAM;
+    8. a frame interrupt latched while it reads, interrupts on: the game's handler run once after, through its own
+       vector (its RAM as the original's handler run once after the original), the latch cleared, interrupts on;
+    9. the same with interrupts off: no handler, the latch cleared, interrupts still off.
+    The control: the handler's call made a RET (sd_isr) must miss 8. -> Counter, failures end in '!'"""
     import copy
+    from . import nxb
     c = Counter()
+    if not patch.pictures:
+        return c
     _, regs, mem, code, data = x
     room = mem[ROOM_NO]
     meet = MEET[WINDOW]
-    paper = bytes((PAPER,)) * (5 * STRIP)
-    pic = bytes(pristine_of(patch, room))
+    pic = bytes(patch.pictures.get(room, b''))
+    if not pic:
+        c['card: the start\'s room has no picture to read!'] += 1
+        return c
+    place = sorted(patch.pictures).index(room)
+    v_pr, v_skip = patch.syms['v_pr'] - 0x2000, patch.syms['v_skip'] - 0x2000
 
-    def go(p, iff, handle=True, fail=None, latch=False):
-        st = _state(p, code, data)
+    def go(p, iff, path=PACK_TEST_PATH, card=None, fail=None, latch=False, st=None):
+        st = st or _state(p, code, data)
         st.code[p.syms['v_proom'] - 0x2000] = 0xFF
-        if not handle:
-            st.fpage(SD_PAGE)[p.syms['sd_handle'] - 0xE000] = 0xFF
+        st.card = {PACK_TEST_PATH: p.pack} if card is None else card
+        st.set_path(path)
         r = list(regs)
         r[26] = iff
         v = View(_patched(mem, p), p, st)
@@ -2648,21 +2681,52 @@ def sd_cases(patch, x, neg=True):
         if actual != expected:
             c['card, %s: RAM differs (%d bytes)!' % (name, sum(1 for a, b in zip(actual, expected) if a != b))] += 1
 
+    def none(name, st, calls=None):
+        if st.code[v_pr] or st.code[v_skip] != 0xFF:
+            c['card, %s: not the game\'s own tiles (v_pr %d, v_skip %02X)!' % (name, st.code[v_pr], st.code[v_skip])] += 1
+        if calls is not None and sum(st.esx_calls.values()) != calls:
+            c['card, %s: %d card calls, not %d!' % (name, sum(st.esx_calls.values()), calls)] += 1
+
     got, want, omem, v, m, st, pr = go(patch, 1)
-    reads = st.esx_calls[0x9D]
-    c['card, read: the room\'s picture' if pr == pic and reads else 'card, read: not the room\'s picture!'] += 1
+    if pr != pic or not st.code[v_pr] or st.code[v_skip] != PAPER or st.esx_calls[0x9A] != 1:
+        c['card, read: not the room\'s picture!'] += 1
+    else:
+        c['card, read: the room\'s picture (%d card calls)' % sum(st.esx_calls.values())] += 1
     ram_ok('read', got, want, omem, v)
-    for name, kw in (('no handle', dict(handle=False)), ('error at F_SEEK', dict(fail=0x9F)),
-                     ('error at F_READ', dict(fail=0x9D))):
-        got, want, omem, v, m, st, pr = go(patch, 1, **kw)
-        if pr != paper:
-            c['card, %s: not the paper!' % name] += 1
-        if st.code[patch.syms['v_proom'] - 0x2000] != 0xFF:
-            c['card, %s: the room not read again next time!' % name] += 1
-        if name == 'no handle' and st.esx_calls:
-            c['card, no handle: a call made!'] += 1
+    st.esx_calls.clear()
+    got, want, omem, v, m, st, pr = go(patch, 1, st=st)
+    c['card, read again: no F_OPEN, the same picture' if pr == pic and not st.esx_calls[0x9A] and st.code[v_pr]
+      else 'card, read again: not as the first!'] += 1
+    got, want, omem, v, m, st, pr = go(patch, 1, path=None)
+    none('no path', st, 0)
+    ram_ok('no path', got, want, omem, v)
+    got, want, omem, v, m, st, pr = go(patch, 1, card={})
+    none('no file', st, 1)
+    ram_ok('no file', got, want, omem, v)
+    st.esx_calls.clear()
+    got, want, omem, v, m, st, pr = go(patch, 1, card={}, st=st)
+    none('no file, the next room', st, 0)
+    off, length, _crc = nxb.find(patch.pack, nxb.key(nxb.KIND_PLACE, room))
+    bad = bytearray(patch.pack)
+    bad[off + length // 2] ^= 0x55
+    got, want, omem, v, m, st, pr = go(patch, 1, card={PACK_TEST_PATH: bytes(bad)})
+    none('a damaged entry', st)
+    if not st.fpage(SD_PAGE)[patch.syms['nxb_bad'] - 0xE000 + (place >> 3)] & 1 << (place & 7):
+        c['card, a damaged entry: not marked failed!'] += 1
+    ram_ok('a damaged entry', got, want, omem, v)
+    entries = {k: nxb.entry(patch.pack, k) for k, _o, _l, _c in nxb.table(patch.pack)}
+    entries[nxb.key(nxb.KIND_PLACE, room)] = pic[:ROOM_MAX + 1]
+    long_pack = nxb.write(None, PACK_SYSTEM, PACK_GAME_ID, patch.pack_fits, ROOM_CODEC, entries)
+    got, want, omem, v, m, st, pr = go(patch, 1, card={PACK_TEST_PATH: long_pack})
+    none('an entry longer than the buffers', st)
+    if st.esx_calls[0x9D] > 2:
+        c['card, an entry longer than the buffers: read (%d reads)!' % st.esx_calls[0x9D]] += 1
+    ram_ok('an entry longer than the buffers', got, want, omem, v)
+    for name, svc in (('error at F_SEEK', 0x9F), ('error at F_READ', 0x9D)):
+        got, want, omem, v, m, st, pr = go(patch, 1, fail=svc)
+        none(name, st)
         ram_ok(name, got, want, omem, v)
-        c['card, %s: cases' % name] += 1
+    c['card: cases with no picture (no path, no file, damaged, too long, F_SEEK, F_READ)'] += 6
     for name, iff in (('interrupt latched, on', 1), ('interrupt latched, off', 0)):
         got, want, omem, v, m, st, pr = go(patch, iff, latch=True)
         if pr != pic:
@@ -2671,8 +2735,8 @@ def sd_cases(patch, x, neg=True):
             c['card, %s: the latch left set!' % name] += 1
         if got[26] != iff:
             c['card, %s: interrupts %s at the end!' % (name, 'on' if got[26] else 'off')] += 1
-        ram_ok(name, got, want, omem, v, reads if iff else 0)
-        c['card, %s: cases (%d reads)' % (name, reads)] += 1
+        ram_ok(name, got, want, omem, v, 1 if iff else 0)
+        c['card, %s: cases' % name] += 1
     if neg:
         b = copy.deepcopy(patch)                    # the control: the handler's call a RET (straight back)
         a = b.syms['sd_isr'] - 0xE000
@@ -2684,7 +2748,7 @@ def sd_cases(patch, x, neg=True):
         before = sum(v for k, v in c.items() if k.endswith('!'))
         patch, keep = b, patch
         got, want, omem, v, m, st, pr = go(b, 1, latch=True)
-        ram_ok('control', got, want, omem, v, reads)
+        ram_ok('control', got, want, omem, v, 1)
         patch = keep
         caught = sum(v for k, v in c.items() if k.endswith('!')) > before
         for k in [k for k in c if k.startswith('card, control')]:
@@ -2805,7 +2869,8 @@ NEGATIVES = (
     ('a copied row leaves the picture under it as it was', 'neg_prow', 0, b'\x00\x00'),   # LDIR
     ('a lit room\'s picture never shown', 'neg_pshow', 0, b'\x00\x00'),                  # LDIR
     ('a room\'s picture never unpacked', 'neg_pget', 0, b'\x00\x00\x00'),               # CALL dzx0
-    ('a room never read from the card', 'neg_sdread', 0, b'\x00\x00'),                # RST 8 / F_READ
+    ('a room never read from the pack', 'neg_sdread', 0, b'\x00\x00\x00'),            # CALL nxb_load
+    ('a buffer tile under a picture keeps its old colours', 'neg_tpic', 0, b'\x00'),     # LD (DE),A
     ('the night\'s colours never loaded', 'neg_night', 0, b'\x00\x00\x00'),             # NEXTREG 0x44,A
     ('a mirror\'s colours half reversed', 'neg_mirror', 0, b'\x00'),          # LD (DE),A
     ('a figure\'s copy never noted (the reflection in the original\'s colours)', 'neg_fcopy', 0, b'\x00\x00\x00'),   # CALL fslot_put
@@ -2821,17 +2886,21 @@ NEG_CHUNK = {'the darkness leaves its colours': (239000, 600),      # the lamp-l
 PACE_LIMIT = 2.0                # per cent: a timed update's total against the original's, as the pace meter's limit
 
 
+PICTURE_NEGATIVES = ('neg_prow', 'neg_pshow', 'neg_pget', 'neg_night', 'neg_sdread', 'neg_fcopy', 'neg_tpic')
+TILE_NEGATIVES = ('neg_lcol', 'neg_tcol')
+
+
 def negative_patches(patch):
     """-> {name: a Patch whose code page has that one fault}."""
     import copy
     out = {}
     for name, label, off, new in NEGATIVES:
-        if label in ('neg_prow', 'neg_pshow', 'neg_pget', 'neg_night', 'neg_sdread', 'neg_fcopy') and not patch.pictures:
+        if label in PICTURE_NEGATIVES and not patch.pictures:
             continue
         if label == 'neg_hud' and not patch.hud:
             continue
-        if label == 'neg_lcol' and patch.pictures:      # with the pictures a room tile takes no colours (stile_body)
-            continue
+        if label in TILE_NEGATIVES and patch.pictures:  # under a picture a room tile takes no colours (stile_body) and a
+            continue                                    # buffer tile the paper (tbyte): the build without the pictures
         p = copy.deepcopy(patch)
         if label == 'neg_sdread':       # in the read routine's page (SD_PAGE at slot 7)
             a = p.syms[label] - 0xE000 + off
@@ -4060,48 +4129,133 @@ def _zx0_cached(raw):
     return packed
 
 
-def pack_pictures(pictures, palettes=b''):
-    """{room: 40,960 palette numbers} -> ({PIC_DIR_PAGE: its bytes}, tail, report). The tail is the .nex's: each room's
-    strips packed (zx0) one after another, rooms in order, padded to whole 16K (a loader writes it as banks after the
-    .nex's own). The directory, at PIC_DIR_PAGE's start: for each of 128 rooms its offset in the tail (3 bytes), its
-    packed length (2; 0: no picture) and each strip's address in the read buffers (2: 0xC000 up; 0: all paper, not
-    stored); the palettes after it. Each packed strip is unpacked again here and must give its strip back."""
-    from concurrent.futures import ThreadPoolExecutor
+# ---- the rooms' pack (2026-12-16; owner, 2026-12-15: "Enhanced Colours are Sprites and indivudals items in the scenery
+# not the blanket painted backdrop"): the whole-room pictures are Painted scenery, read from the .nxb beside the patch
+# (docs/formats/NXB.md) by the shared reader (asm/lib/nxb_reader.asm) in SD_PAGE
+PACK_GAME_ID = 'la-abadia-del-crimen-1988'   # the game's ID both sides of the 0.2 ingredients agreed
+PACK_SYSTEM = 'spectrum-next'
+PACK_TOGGLE = 'Painted scenery'
+PACK_WHAT = 'Each room of the abbey as one painted picture, and the painted panel, read from the .nxb beside the patch'
+ROOM_CODEC = 'nxc.layer2-256x160-strips-zx0@1'  # an entry: 5 x u16, each strip's stream length (0: the strip is all the
+ROOM_HEAD = 10                                  # window's paper), then the streams; each unpacks to 8,192 bytes of
+                                                # Layer 2 (32 lines), palette numbers of the patch's own layout (fits)
+_CACHE = {}
+
+
+def _cached(fn, *args):
+    k = (fn.__name__,) + args
+    if k not in _CACHE:
+        _CACHE[k] = fn(*args)
+    return _CACHE[k]
+
+
+def _painted_cached(folder):
+    return _cached(painted, folder)
+
+
+def _painted_tiles_cached(folder):
+    return _cached(painted_tiles, folder)
+
+
+def _room_pictures_cached(folder):
+    return _cached(room_pictures, folder)
+
+
+def shared_palette(paint, pics):
+    """Layer 2's painted colours from PAL_FIRST, one layout for every build: the painted figures' and tiles' (paint: the
+    paint kit, or None) and every room picture's (pics: room_pictures()), sorted. A build's options then change which
+    numbers it writes, never what a number is, and the rooms' pack (numbers of this layout) fits every build."""
+    cols = set()
+    if paint:
+        cols |= set(_painted_cached(paint)[0].values()) | set(_painted_tiles_cached(paint).values())
+    for px in pics.values():
+        cols |= set(px)
+    pal = sorted(cols)
+    if len(pal) > 256 - PAL_FIRST:
+        raise ValueError('%d painted colours: the palette holds %d' % (len(pal), 256 - PAL_FIRST))
+    return pal
+
+
+def pack_fits(pal):
+    """INF1 pack_fits and the pack's fits: the rooms' numbers are this palette layout's (a pack made for another is the
+    loader's "other build")."""
+    from . import nxb
+    return 'la-abadia-del-crimen.rooms.%08x' % nxb.crc(pal9(pal))
+
+
+def room_entry(pic):
+    """A room's picture (40,960 palette numbers) -> its pack entry (ROOM_CODEC): each strip packed (zx0) unless it is all
+    the paper, unpacked again here and compared."""
     from . import nxc
-    jobs = [(n, k, bytes(pic[k * STRIP:(k + 1) * STRIP])) for n, pic in sorted(pictures.items()) for k in range(5)]
+    head, body = bytearray(), bytearray()
+    for k in range(5):
+        raw = bytes(pic[k * STRIP:(k + 1) * STRIP])
+        if set(raw) == {PAPER}:
+            head += zt.w16(0)
+            continue
+        z = _zx0_cached(raw)
+        if nxc.unzx0(z, STRIP) != raw:
+            raise ValueError('a strip: zx0 does not give it back')
+        head += zt.w16(len(z))
+        body += z
+    return bytes(head + body)
+
+
+def room_decode(entry):
+    """A pack entry (ROOM_CODEC) -> the room's 40,960 palette numbers; ValueError if it is not one."""
+    from . import nxc
+    if len(entry) < ROOM_HEAD or len(entry) > ROOM_MAX:
+        raise ValueError('a room entry is %d bytes: %d to %d' % (len(entry), ROOM_HEAD, ROOM_MAX))
+    out, at = bytearray(), ROOM_HEAD
+    for k in range(5):
+        n = entry[2 * k] | entry[2 * k + 1] << 8
+        if not n:
+            out += bytes((PAPER,)) * STRIP
+            continue
+        out += nxc.unzx0(entry[at:at + n], STRIP)
+        at += n
+    if at != len(entry):
+        raise ValueError('a room entry\'s lengths do not add up to it')
+    return bytes(out)
+
+
+def pack_rooms(pictures, fits, folder=None):
+    """{room: 40,960 palette numbers} -> (the .nxb's bytes, what each entry is made from for the .nxcr, report). Kind 0
+    (the game's places), numbered as the game numbers its rooms (local.room.number); each entry at most ROOM_MAX bytes,
+    what the read buffers hold."""
+    import hashlib
+    from concurrent.futures import ThreadPoolExecutor
+    from . import nxb
+    rooms = sorted(pictures)
     with ThreadPoolExecutor(8) as ex:
-        packed = list(ex.map(lambda j: None if set(j[2]) == {PAPER} else _zx0_cached(j[2]), jobs))
-    d = bytearray(0x2000)
-    d[PIC_PAL:PIC_PAL + len(palettes)] = palettes
-    tail = bytearray()
+        entries = dict(zip(rooms, ex.map(lambda n: room_entry(pictures[n]), rooms)))
     rep = Counter()
-    for n in sorted(pictures):
-        if not 0 <= n < 128:
-            raise ValueError('room %d: the directory holds rooms 0 to 127' % n)
-        start, addrs = len(tail), []
-        for k in range(5):
-            raw, z = next((r, z) for (m, j, r), z in zip(jobs, packed) if m == n and j == k)
-            if z is None:
-                rep['strips all paper'] += 1
-                addrs.append(0)
-                continue
-            if nxc.unzx0(z, STRIP) != raw:
-                raise ValueError('room %d strip %d: zx0 does not give it back' % (n, k))
-            addrs.append(0xC000 + len(tail) - start)
-            tail += z
-        size = len(tail) - start
-        if size > ROOM_MAX:
-            raise ValueError('room %d: %d packed bytes, more than the read buffers\' %d' % (n, size, ROOM_MAX))
-        d[n * 15:n * 15 + 15] = bytes((start & 0xFF, start >> 8 & 0xFF, start >> 16, size & 0xFF, size >> 8)) + \
-            b''.join(bytes((x & 0xFF, x >> 8)) for x in addrs)
-        rep['packed bytes'] += size
-        rep['largest room'] = max(rep['largest room'], size)
-    if len(tail) >= 1 << 24:
-        raise ValueError('the tail is past the directory\'s 24-bit offsets')
-    tail += bytes(-len(tail) % BANK)
-    rep['tail bytes'] = len(tail)
-    rep['rooms'] = len(pictures)
-    return {PIC_DIR_PAGE: bytes(d)}, bytes(tail), rep
+    made = []
+    for n in rooms:
+        if not 0 < n < 128:
+            raise ValueError('room %d: rooms are 1 to 127' % n)
+        if len(entries[n]) > ROOM_MAX:
+            raise ValueError('room %d: %d bytes, more than the read buffers\' %d' % (n, len(entries[n]), ROOM_MAX))
+        rep['packed bytes'] += len(entries[n])
+        rep['largest room'] = max(rep['largest room'], len(entries[n]))
+        rep['strips all paper'] += sum(1 for k in range(5) if not entries[n][2 * k] | entries[n][2 * k + 1])
+        src = os.path.join(folder, 'room_%03d.png' % n) if folder else None
+        made.append(dict(key=nxb.key(nxb.KIND_PLACE, n), kind=nxb.KIND_PLACE, number=n, what='room %d' % n,
+                         **{'from': [dict(file='rooms/room_%03d.png' % n, sha256=hashlib.sha256(
+                             open(src, 'rb').read()).hexdigest())] if src and os.path.exists(src) else []}))
+    keyed = {nxb.key(nxb.KIND_PLACE, n): entries[n] for n in rooms}
+    data = nxb.write(None, PACK_SYSTEM, PACK_GAME_ID, fits, ROOM_CODEC, keyed)
+    wrong = nxb.tool_check(data, PACK_SYSTEM, PACK_GAME_ID, fits, [ROOM_CODEC])
+    if wrong:
+        raise ValueError('the rooms\' pack fails its own checks: %s' % wrong)
+    for m in made:
+        at = nxb.find(data, m['key'])
+        m.update(offset=at[0], length=at[1], crc32='%08X' % at[2])
+        if room_decode(nxb.entry(data, m['key'])) != bytes(pictures[m['number']]):
+            raise ValueError('room %d: its entry does not give the picture back' % m['number'])
+    rep['rooms'] = len(rooms)
+    rep['pack bytes'] = len(data)
+    return data, made, rep
 
 
 # ---- the music (2026-12-10; owner: "wheres the music? that should be an option in the nxc menu"; the "Music" line
@@ -4354,12 +4508,14 @@ def pristine_of(patch, room):
     return bytearray(pic) if pic is not None else bytearray((PAPER,)) * (5 * STRIP)
 
 
-def proof_patch(z80):
-    """The build the replay, the unit cases and the broken builds run on: the Enhanced colours build (paint_dir; the
-    unpainted one without it) with the release's own text. Any recording of the Spanish game loses sync once English
-    text is decoded (the decoder's time changes), so the English default is tied to it by translation_only() instead:
-    the same bytes but the translation's; and the unpainted build by colours_only(): the same but the colours'."""
-    return Patch(z80, lang=RELEASE_LANGUAGE, paint=paint_dir() or '')
+def proof_patch(z80, scenery=True):
+    """The build the replay, the unit cases and the broken builds run on: every option, Enhanced colours (paint_dir;
+    unpainted without it) and Painted scenery (the rooms' pictures read from the pack on the models' card), with the
+    release's own text; scenery=False: Enhanced colours alone (the scenery's painted tiles, the tiles' own paths). Any
+    recording of the Spanish game loses sync once English text is decoded (the decoder's time changes), so the English
+    default is tied to it by translation_only() instead: the same bytes but the translation's; the unpainted build by
+    colours_only() and the builds without Painted scenery by scenery_only(): the same but the option's own bytes."""
+    return Patch(z80, lang=RELEASE_LANGUAGE, paint=paint_dir() or '', scenery=scenery)
 
 
 def translation_only(a_nex, b_nex, z80, lang='es'):
@@ -4418,15 +4574,15 @@ def colours_only(off_nex, on_nex, z80):
     return out
 
 
-def _replay(z80, rzx, stop, collect):
+def _replay(z80, rzx, stop, collect, scenery=True):
     if not stop or stop >= PAR_MIN:
-        return verify_parallel(proof_patch(z80), rzx, stop=stop, collect=collect)
-    got = verify(proof_patch(z80), rzx, stop=stop, collect=collect)
+        return verify_parallel(proof_patch(z80, scenery), rzx, stop=stop, collect=collect)
+    got = verify(proof_patch(z80, scenery), rzx, stop=stop, collect=collect)
     return got if collect else (got[0], got[1], [])
 
 
-def _negative(z80, name, rzx, stop, states):
-    return name, run_negative(negative_patches(proof_patch(z80))[name], rzx, stop, states, NEG_CHUNK.get(name))
+def _negative(z80, name, rzx, stop, states, scenery=True):
+    return name, run_negative(negative_patches(proof_patch(z80, scenery))[name], rzx, stop, states, NEG_CHUNK.get(name))
 
 
 def auto(a, z80, name, out, say):

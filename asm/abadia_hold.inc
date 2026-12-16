@@ -12,10 +12,9 @@
 INTRO_BANK EQU 25               ; 16K banks 25-27: the start's Layer 2 (above the build's own pages, which end at 24)
 INTRO_PAGE EQU INTRO_BANK * 2
 PIC_PAGE EQU 57                 ; the loading picture (the front end's bank 28, its upper page)
-HOLD_DATA EQU 0xE000            ; the engine writes: picture present (1 byte), frames to hold (word), 0xFF (handle)
+HOLD_DATA EQU 0xE000            ; the engine writes: picture present (1 byte), frames to hold (word)
 HOLD_ON EQU HOLD_DATA
 HOLD_N  EQU HOLD_DATA + 1
-HOLD_HANDLE EQU HOLD_DATA + 3   ; NEXLOAD writes the .nex's file handle here when the header asks (the pictures)
 
 hold:   ld e,8                  ; the AY's three volumes to 0: the snapshot caught a sound mid-note, and the stub has
 .v:     ld bc,0xFFFD            ; put its registers back; held for the picture and the front end it is a screech. The
