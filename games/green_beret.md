@@ -37,6 +37,8 @@ pack of another game_id, fits or codec: its header read (512 bytes), refused, th
 OverSpec (NextZXOS, nxc's loader): card reads in the two intros only; stage 2 spoilt: it alone unpainted; another
 game's pack: refused at its header.
 The .nxc: 65,292 bytes (1.4: 108,334), the toggle 5,391 bytes (1.4: 49,038).
+Masks (2026-12-16, evidence/2026-12-16-nxcr-masks): pending assets masked in their owner's views, .nxc, .nxb, .nfo
+unchanged; nxc PR #78's check clean (6 unmasked before); each edit reaches its owner's views, as the toolkit's does.
 
 ## Painted scenery: the design (1.4, 2026-12-01; pilot runs/green_beret/painted-scenery)
 A toggle over 1.3 (kind 3): off is 1.3 byte for byte; on, the owner's painted stages scroll on Layer 2 under the
@@ -47,7 +49,7 @@ sprites and his painted intros replace the game's. Design and sites at the top o
 - Layer 2, by measurement: a tilemap fits only bank 5 or bank 7's first 8K (211 tiles; stage 1 needs 244 in one
   view). Stores: 8x8 blocks + a column-major map (the .nxb codec), unpacked into pages 58-70; Layer 2 pages 52-57.
 - The game's own drawing over its scenery shows through (index 0 = 0xE3): AB60's changed pixels for one update
-  (weapon shot, truck), GAME OVER, the parked truck. Rocket noses: the game's shape in his rocket's colours.
+  (weapon shot, truck), GAME OVER, the parked truck.
 1.4 results kept by 1.5: 5,828 AB60 plots, all 676,121 changed pixels shown; the parked truck's 236,236 pixels and 20
 GAME OVER cells the only read-back exceptions. Pace (1.4, JNext 1.1.104, the toolkit's meter): painted quiet +0.18%,
 busy +0.49%, sound +0.49%; with Enhanced +0.36 / +0.49 / +0.56%; off 0.00%. 1.5 not re-measured (the meter has no card).
@@ -155,6 +157,8 @@ ALWAYS-ASK, decided here: solid: follows the mask everywhere, so in the sky (y <
   and its CRC) fits one intro column, so nothing streams; the verifier counts card reads by hook.
 - [local: OverSpec card reads] A breakpoint stop refuses `keys`: log instead (`watch_io` port 0xE7, the card's chip
   select, and `watch` FFB1, `log: 1`). A state saved at the patch menu holds the .nxc it read.
+- [deferred Open: reconsider when nxc pins a set's bytes under a base edit] Set chunks are diffs: base bytes
+  Enhanced equals (figure-patterns 39,220 of 68,608, palette 2 of 14) show there; nxc edits them, the toolkit not.
 
 ## Friction
 - reuse: [none: engine came whole from the pilot clone]
@@ -183,7 +187,7 @@ ALWAYS-ASK, decided here: solid: follows the mask everywhere, so in the sky (y <
   measurement, the toggle built over both colour builds, a model verifier (every hook event, Layer 2 read back after
   every update), OverSpec captures from the patch menu, pace. Read the engine's auto, the hooks' setup and intro code,
   the Skool family's shared layer (origin/add-skool-daze) and Super Tank Simulator's painted hooks for their model.
-- 2026-11-27: Combined the two Enhanced treatments, carried the approved map unchanged, and added the Spectrum ring. Read the engine, art and intro modules and the hooks together to reconcile setup addresses, plane formats and verifier assumptions.
+- 2026-11-27: the two Enhanced treatments combined, the approved map carried, the Spectrum ring added; read the engine, art and intro modules and hooks together (setup addresses, plane formats, verifier assumptions).
 - 2026-11-03 stages 0-3 in one session (pilot, unattended), about 1 h, ~55 tool calls, 0 user rounds.
 - 2026-11-23 maintenance: the full re-verify for the Codex review PR failed the tail proof; restore_tail in both builds, record MD5s, re-stamped.
 - 2026-12-16 stage 4 (1.5: Painted scenery from the .nxb): survey skipped: no new analysis: a packaging change of the 1.4 toggle.
@@ -210,10 +214,8 @@ Colour route: recolour on a throwaway painting 1.3 s; JNext showed it (jn/painte
    scenery, the game plays. 6. The release candidate: the game's own scenery with this loader (it writes no path yet).
 
 ## Open
-- 1.5 (2026-12-16): the owner's KS3 test of the test copy; the release candidate shows the paintings only with a loader
-  that reads INF1 nxb (nxc's does not yet). nxc's tools pass the recipe but export only its NXCR assets; the pending
-  ones (pack entries, figures, intro map and tiles) need their codecs there. The verify stamp is due (Next session).
+- 1.5 (2026-12-16): the KS3 test, the loader, the stamp (Next session); nxc main reads NXCR assets only, PR #78 all.
 - 1.4 (with 1.3's Enhanced) played by the owner on the KS3 2026-12-01: good; "Painted scenery: decided here" not
-  answered item by item. Stage 3's end and stage 4's boss paths are in no recording (read back in OverSpec only).
-- Stage 3's end (helicopters) was reached by cheat, not finished by the bot; the true end of the game unreached. Boss paths of stage 4 not reached.
-- The stage 4 boss and the ending still need recordings.
+  answered item by item.
+- No recording reaches stage 3's end (helicopters: by cheat, not finished by the bot; read back in OverSpec only),
+  stage 4's boss paths or the game's end: they need recordings.
