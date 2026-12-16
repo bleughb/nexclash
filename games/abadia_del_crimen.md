@@ -127,7 +127,9 @@ Moving figures: yes (gate pass; survey GATE OK on 15,001 frames after the survey
   every byte the builds change is an asset, a hook site or a page PAGE_MAP names (0 unexplained). Each pair of builds
   differs only in its option's or language's bytes; the English and Russian text read back IDENTICAL by the game's
   rules.
-- Record rebuild (2026-12-16, declared inputs only, both tape sets): the 11 .nex and the .nxb as recorded.
+- Record rebuild and re-verify (2026-12-16, declared inputs only, both tape sets; no stamp): the 11 .nex and the
+  .nxb as recorded; the whole recording IDENTICAL on Enhanced + Painted scenery + Spanish and on Enhanced alone,
+  pace +0.73% and +1.00%, 23 of 23 broken builds caught.
 - Phrase tables (2026-12-16, dba320ab): masked in every view that shows them. nxc's release check (PR #78's tools)
   on the kit: 25 views, 270 exports, 0 pending, no warnings; only the .nxcr changed. One phrase a language edited
   through nxc's tools reaches all 24 views that are not plain; the toolkit's build of the same edit gives the same
