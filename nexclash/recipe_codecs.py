@@ -62,41 +62,12 @@ def _nine(rgb):
     r, g, b = (round(v * 7 / 255) for v in rgb[:3])
     return r << 5 | g << 2 | b >> 1, b & 1
 
-# ---- nxc.next-palette-8@1 (pending: the nxc tools do not export it yet) ----
+# ---- nxc.next-palette-8@1 ----
 # The Next's 8-bit colours as NextReg 0x41 takes them, a byte each: RRRGGGBB (Army Moves' ULA colours under the panel
-# and on the menus). The file: the swatch grid of nxc.next-palette@1 (16 a row, 8 x 8 pixels each, RGB), each channel
-# scaled to 0-255 with integer division; read back, each to its 3 (blue: 2) bits by rounding, exact for any colour the
-# export writes.
+# and on the menus). The file is nxc.next-palette-8bit@1's swatch grid (palette8_export / palette8_import below: each
+# colour as the Next shows it, its ninth bit the OR of its two blue bits), so the two codecs share one file format.
 
 NEXT_PALETTE_8 = 'nxc.next-palette-8@1'
-
-
-def palette8_export(data):
-    """bytes, one RRRGGGBB colour each -> PNG bytes: the swatch grid."""
-    count = len(data)
-    im = Image.new('RGB', (128, 8 * ((count + 15) // 16)))
-    for i, v in enumerate(data):
-        c = ((v >> 5) * 255 // 7, ((v >> 2) & 7) * 255 // 7, (v & 3) * 255 // 3)
-        im.paste(c, (8 * (i % 16), 8 * (i // 16), 8 * (i % 16) + 8, 8 * (i // 16) + 8))
-    out = io.BytesIO()
-    im.save(out, 'PNG')
-    return out.getvalue()
-
-
-def palette8_import(path, length):
-    """-> length bytes, one RRRGGGBB colour each, from the swatch grid."""
-    with Image.open(path) as im:
-        im = im.convert('RGB')
-        if im.size != (128, 8 * ((length + 15) // 16)):
-            raise ValueError('%s: %d colours are an RGB PNG 128 x %d' % (path, length, 8 * ((length + 15) // 16)))
-        out = bytearray()
-        for i in range(length):
-            x, y = 8 * (i % 16), 8 * (i // 16)
-            c = im.getpixel((x, y))
-            if any(im.getpixel((x + dx, y + dy)) != c for dx in range(8) for dy in range(8)):
-                raise ValueError('%s: colour %d is not one colour over its 8 x 8 square' % (path, i))
-            out.append(round(c[0] * 7 / 255) << 5 | round(c[1] * 7 / 255) << 2 | round(c[2] * 3 / 255))
-    return bytes(out)
 
 
 # ---- nxc.next-patterns-4bpp@1 ----
