@@ -46,8 +46,7 @@ nxb_l2_check:
         jp nc,.no               ; past the second page
         pop hl
         add hl,de
-        ccf
-        ret nc                  ; (carry: past 64K)
+        ret c                   ; past 64K: refused (the lengths wrap; the check would pass them)
         inc ix
         inc ix
         djnz .v
