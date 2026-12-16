@@ -545,10 +545,190 @@ def picture_pack(paint):
     entry = paint_tables(paint)[1]
     made = [dict(key=nxb.key(nxb.KIND_PLACE, PACK_KEY), kind=nxb.KIND_PLACE, number=PACK_KEY,
                  what='the painted scenery tiles (7 sections), the panel and score strip, the font, with their colours',
-                 **{'from': [dict(file=f, md5=m) for k, (f, m) in sorted(PAINT.items())]})]
+                 **{'from': paint.get('sources') or [dict(file=f, md5=m) for k, (f, m) in sorted(PAINT.items())]})]
     if len(entry) > 8 * 8192 - 1:
         raise ValueError('the painting is more than the reader\'s buffer holds')
     return nxb.build(PACK_SYSTEM, PACK_GAME_ID, PACK_FITS, PACK_CODEC, {made[0]['key']: entry}, made)
+
+
+# ---------------------------------------------------------------------------------------------
+# The recipe both ways: what a recipe's export gives back (IMPORTED), the recipe itself
+# ---------------------------------------------------------------------------------------------
+
+IMPORTED = {}       # NEXCLASH_ASSETS_FROM=<a recipe's export>: the builds are made from these, not the sheets
+ASSET_LEN = {'figures': SHOT_E * 512, 'shot-patterns': 512, 'palette-default': 256, 'palette-enhanced': 256,
+             'scenery-palette': 64}
+SCENERY_ASSET = 'painted-scenery'
+
+
+def paint_from_entry(area, pages):
+    """The pack's entry, decoded (page 27's tables, {page: 8K}) -> the painting as read_painting gives it: what the
+    builds, the pack and the verifier's model are made from. Every font slot is kept (an unpainted one is zeros, as
+    the model draws a glyph it lacks)."""
+    tidx, lvsec, pal = area[:1792], area[1792:1808], area[1808:1936]
+    secs = sorted(p - TPG0 for p in pages if TPG0 <= p < FONTPG)
+    if secs != list(range(len(secs))) or any(pages[2 * L2A + i] != pages[2 * L2B + i] for i in range(6)):
+        raise ValueError('the entry\'s pages are not the painting\'s')
+    sections = []
+    for sct in secs:
+        tiles = {t: pages[TPG0 + sct][(tidx[sct * 256 + t] - 1) * 64:tidx[sct * 256 + t] * 64]
+                 for t in range(256) if tidx[sct * 256 + t]}
+        sections.append({'levels': [lv for lv in range(16) if lvsec[lv] == sct], 'tiles': tiles})
+    palette = [None] + [(pal[2 * i] >> 5, (pal[2 * i] >> 2) & 7, (pal[2 * i] & 3) << 1 | (pal[2 * i + 1] & 1))
+                        for i in range(1, 64)]
+    font = {c: pages[FONTPG][(c - 0x20) * 64:(c - 0x1F) * 64] for c in range(0x20, 0x80)}
+    return {'palette': palette, 'sections': sections, 'font': font,
+            'panel': b''.join(pages[2 * L2A + i] for i in range(6))}
+
+
+def art(ref_dir, blocks):
+    """-> (atlas, paint): from the owner's sheets and painting, or each asset a recipe's export gave back (IMPORTED)."""
+    atlas = build_atlas(game_memory(blocks), load_colours())
+    if 'figures' in IMPORTED:
+        if sorted(atlas['patterns']) != list(range(SHOT_E)):
+            raise ValueError('the atlas\'s figures are not entries 0-%d' % (SHOT_E - 1))
+        f = IMPORTED['figures']
+        atlas['patterns'] = {n: f[n * 512:(n + 1) * 512] for n in range(SHOT_E)}
+    for key, k in (('shot-patterns', 'shotpat'), ('palette-default', 'pal_def'), ('palette-enhanced', 'pal_enh')):
+        if key in IMPORTED:
+            atlas[k] = IMPORTED[key]
+    if SCENERY_ASSET in IMPORTED:
+        paint = paint_from_entry(*IMPORTED[SCENERY_ASSET])
+        paint['sources'] = IMPORTED.get('sources', [])
+    else:
+        paint = read_painting(ref_dir)
+    return atlas, paint
+
+
+def import_recipe(folder):
+    """IMPORTED from a recipe's export in folder (recipe.nxcr beside the files) -> how many assets were read back."""
+    from . import recipe_codecs
+    doc = json.load(open(os.path.join(folder, 'recipe.nxcr')))
+    every = dict(doc['assets'], **doc.get('pending_assets', {}))
+    IMPORTED.clear()
+    n = 0
+    for key, a in every.items():
+        if a['codec'] == 'nxc.spectrum-loading-screen@1':
+            continue                            # the player's own tape's SCREEN$: not in the patch
+        path = os.path.join(folder, a['file'])
+        IMPORTED[key] = recipe_codecs.import_file(a, path)
+        if key == SCENERY_ASSET:
+            IMPORTED['sources'] = [dict(file=a['file'], sha256=hashlib.sha256(open(path, 'rb').read()).hexdigest())]
+        n += 1
+    for key, length in ASSET_LEN.items():
+        if len(IMPORTED.get(key, b'')) != length:
+            raise ValueError('the recipe\'s export has no %s of %d bytes' % (key, length))
+    if SCENERY_ASSET not in IMPORTED:
+        raise ValueError('the recipe\'s export has no picture pack entry')
+    return n
+
+
+def recipe(patch, atlas, pack_name, pack_made):
+    """What the .nxcr says beyond what nxcr.create reads from the patch: -> dict(descriptions, declarations, pending,
+    coverage). patch: the finished .nxc; pack_name: the .nxb beside it; pack_made: what its entry is made from."""
+    from . import nxc
+    y = {k: int(v, 16) for k, v in load_profile()['painted_hooks']['syms'].items()}
+    stream = {e['name'].decode('ascii'): e['stream'] for e in nxc.sets(patch)}
+    span = lambda bank, offset, length: dict(bank=bank, offset=offset, length=length)
+    pages = sorted({ATLAS_P0 + n // 16 for n in atlas['patterns']})
+    fig_spans = [span(p // 2, (p & 1) * 8192, 512 * sum(1 for n in atlas['patterns'] if ATLAS_P0 + n // 16 == p))
+                 for p in pages]
+    hp = lambda key, n: [span(HP // 2, HP_OFF[key], n)]
+    verification = ('Replayed against the original game\'s recordings at every hook (nexclash super_tank_simulator.'
+                    'verify: registers, memory, every figure\'s pixels, every shown sprite; with Painted scenery the '
+                    'shadow and both Layer 2 buffers against an independent model) and unit tests on the paths the '
+                    'recordings do not reach.')
+    hook = lambda label, effect, binding, text, mapped=None: dict(
+        label=label, effect=effect, binding=binding, description=text, verification=verification,
+        **({'mapped': mapped} if mapped else {}))
+    figures = {
+        'figures': dict(label='Every figure the game draws (85 atlas entries): four 16 x 16 sprite patterns each, at 4 '
+                              'bits, a palette row per figure kind (0 see-through, 1 black)', kind='sprites',
+                        access='editable', file='figures.png', codec='nxc.next-patterns-4bpp@1',
+                        params=dict(entries=SHOT_E, layout='entry n at page %d + n / 16, (n %% 16) * 512' % ATLAS_P0),
+                        spans=fig_spans),
+        'shot-patterns': dict(label='The four shots (player and enemy, two alignments): sprite patterns at 4 bits',
+                              kind='sprites', access='editable', file='shot-patterns.png',
+                              codec='nxc.next-patterns-4bpp@1', params=dict(entries=4), spans=hp('SHOTPAT', 512)),
+    }
+    pal8 = lambda key, label, at: {key: dict(label=label, kind='palettes', access='editable', file=key + '.png',
+                                             codec='nxc.next-palette-8bit@1', params=dict(colours=256),
+                                             spans=hp(at, 256))}
+    descriptions = {
+        'Enhanced': 'The owner\'s painted figures: olive tanks, camouflaged aircraft, soldiers and guns in military '
+                    'colours, shaded explosions (palette-enhanced, the sprite palette the hook page loads when the '
+                    'option byte OPT_ENH is 1). Off by default.',
+        PACK_TOGGLE: 'The owner\'s painting on Layer 2 behind the play, scrolling with the game, with the panel and '
+                     'the score strip painted too (painted-scenery, read at start-up from the .nxb picture pack beside '
+                     'the patch). Its own hooks (the painted build of asm/super_tank_simulator_hooks.asm) mirror the '
+                     'game\'s back buffer; without the pack, or with another, the game plays as the default build. '
+                     'Off by default.',
+    }
+    for o, (bs, label, text) in CHEATS.items():
+        descriptions[label] = '%s; checked in play on the original. Written by the installer over its original byte ' \
+                              '(the option byte at the hook page\'s 0x%02X).' % (text, HP_OFF['OPT'] + OPTIONS.index(o))
+    declarations = {
+        'hooks': hook('The figures as sprites', 'display', 'base',
+                      'The alt ROM feeder at 0x0556 copies the tape\'s blocks from the player\'s file and installs the '
+                      'game sites (the masked plotter 0xCA77, the shot plotter 0xD96E, the blit\'s end 0x951D, the '
+                      'menu copier 0x944A, the buffer clear 0xABAF, the wipe 0xA745, the tile colours 0xAA56): every '
+                      'figure is a hardware sprite from the atlas, in the default colours (palette-default).',
+                      dict(figures, **pal8('palette-default', 'The figures\' default colours: sprite palette 0, a row '
+                                                              'of 16 for each figure kind', 'PAL_DEF'))),
+        'enhanced-colours': hook('The painted figures', 'display', 'Enhanced',
+                                 'The sprite palette the installer loads with Enhanced colours.',
+                                 pal8('palette-enhanced', 'The figures\' Enhanced colours (the owner\'s painted sheet): '
+                                                          'sprite palette 0, a row of 16 for each figure kind',
+                                      'PAL_ENH')),
+        'military-scenery': hook('Military scenery (not on the menu)', 'display', 'base',
+                                 'The approved recolour of the scenery, the panel and the score strip as ULA+ palettes '
+                                 '(option byte 0x%02X; 1.0\'s menu line, which Painted scenery took the place of: the '
+                                 'menu holds four).' % (HP_OFF['OPT'] + 1),
+                                 {'scenery-palette': dict(label='Scenery and panel ULA+ ink and paper palettes',
+                                                          kind='palettes', access='editable',
+                                                          file='scenery-palette.png', codec='nxc.ula-plus-palette@1',
+                                                          params={}, spans=hp('ULAP', 64))}),
+        'painted-hooks': hook('Painted scenery\'s hooks', 'display', PACK_TOGGLE,
+                              'The painted build: t_tile, t_vsh, t_shr, t_shl, t_rld, t_txt, t_chr, t_bst and t_wcopy '
+                              'queue every tile draw, scroll, text byte and wipe for the shadow (pages 60-63), replayed '
+                              'into the hidden Layer 2 buffer at the blit; installed only when the painting was read '
+                              '(P_ON).'),
+        'setup': hook('Set-up (s_pack, the stub at 0x%04X)' % y['s_pack'], 'other', PACK_TOGGLE,
+                      'The painting read from the pack through the shared reader (bank 36, 0xE000 at slot 7; INF1 nxb): '
+                      'the tiles into pages 64-70, the panel into both Layer 2 buffers, the font into page 71, page '
+                      '27\'s tables; then P_ON 1, or P_ON 0 and the site table cut before the painted sites.'),
+        'loading-screen': hook('Loading screen', 'display', 'base', 'The tape\'s own SCREEN$ from the player\'s file, '
+                               'shown while the patch applies (build_screen 191): not carried in the patch.',
+                               {'loading-screen': dict(label='Loading screen shown during patching',
+                                                       kind='loading-screens', access='preview',
+                                                       file='loading-screen.png',
+                                                       codec='nxc.spectrum-loading-screen@1',
+                                                       params=dict(source='first-original', offset=191), spans=[])}),
+    }
+    pending = {}
+    for m in pack_made:
+        pending[SCENERY_ASSET] = dict(
+            label='The painted scenery: the panel and score strip (both Layer 2 buffers), the seven tile sections, the '
+                  'font, their colours and the tile and level tables', kind='playfields',
+            view='set-%d' % stream[PACK_TOGGLE], access='editable', owner=stream[PACK_TOGGLE],
+            file='painted-scenery.png', codec=PACK_CODEC, requires=['nxcr.pack-entry@1'], spans=[],
+            params=dict(pack=pack_name, key='0x%08X' % m['key'], offset=m['offset'], length=m['length'],
+                        crc32=m['crc32'], sources=m['from']))
+    enh = stream[COLOUR_SET[0]]
+    for key, view, owner in (('palette-default', 'base', 'base'),      # one-byte palettes: no nxc tools codec yet
+                             ('palette-enhanced', 'set-%d' % enh, enh)):
+        for f in declarations.values():
+            a = (f.get('mapped') or {}).pop(key, None)
+            if a:
+                pending[key] = dict(a, view=view, owner=owner)
+
+    def coverage(sets, cov):
+        names = {x['name'] for x in sets}
+        cov = dict(cov, sprites='complete', options='complete', palettes='complete')
+        if PACK_TOGGLE in names:
+            cov['playfields'] = 'complete'
+        return cov
+    return dict(descriptions=descriptions, declarations=declarations, pending=pending, coverage=coverage)
 
 
 def site_table(syms, sites=GAME_SITES):
@@ -656,7 +836,7 @@ class STSPatch:
         hp[o['SHOTPAT']:o['SHOTPAT'] + 512] = atlas['shotpat']
         hp[o['PAL_DEF']:o['PAL_DEF'] + 256] = atlas['pal_def']
         hp[o['PAL_ENH']:o['PAL_ENH'] + 256] = atlas['pal_enh']
-        hp[o['ULAP']:o['ULAP'] + 64] = ula_plus()
+        hp[o['ULAP']:o['ULAP'] + 64] = IMPORTED.get('scenery-palette') or ula_plus()
         code0 = self.syms['hp_code'] - HP_BASE
         if code0 != o['CODE']:
             raise ValueError('hook page code at 0x%04X' % self.syms['hp_code'])
@@ -2550,11 +2730,15 @@ def auto(a, z80, name, out, say):
     if _md5(open(z80, 'rb').read()) != START_MD5:
         raise ValueError('start state: expected %s (MD5 %s)' % (START, START_MD5))
     d, blocks = inputs(z80)
-    cmap = load_colours()
-    atlas = build_atlas(game_memory(blocks), cmap)
+    src = os.environ.get('NEXCLASH_ASSETS_FROM')
+    if src:
+        say('Assets    : %d read back from the recipe\'s export in %s' % (import_recipe(src), src))
+    else:
+        IMPORTED.clear()
+    atlas, paint = art(d, blocks)
     say('Atlas     : %d entries (figures %d, shots 4), %d palette rows, %d pages; colour map %s' % (
         len(atlas['ents']), len(atlas['patterns']), len(atlas['rows']), (len(atlas['patterns']) + 15) // 16,
-        os.path.basename(COLOURS)))
+        'the recipe\'s export' if src else os.path.basename(COLOURS)))
     ok = True
     built = {}
     for label, plain, fn in (('Plain', True, name + '.nex'), ('Sprites', False, name + '_sprites.nex')):
@@ -2570,7 +2754,6 @@ def auto(a, z80, name, out, say):
                                                                'OK' if not bad else 'differs %s' % str(bad[:3])[:200],
                                                                conv[1], len(conv[2])))
     patch, spr = built['Sprites']
-    paint = read_painting(d)
     pack_path = os.environ.get('NEXCLASH_PACK_PATH') or None    # a test build: the pack's path built in
     for o in OPTIONS:                            # the .nxc's options: one hook-page byte each; Painted scenery its own
         vp = os.path.join(out, '%s_sprites_%s.nex' % (name, o))    # code and its option byte; the art in the pack
@@ -2613,7 +2796,7 @@ def auto(a, z80, name, out, say):
         return ok
     for label in ('Plain', 'Sprites', 'Painted'):
         p, path = built[label]
-        if label == 'Painted' and not pack_path:    # no pack at boot: only the game's sites
+        if label == 'Painted':          # the simulated boot has no card (a test build's path fails): the game's sites
             p = missing_view(p)
         bad = loader_check(path, p, d) + loader_check(path, p, d, nexload=True)
         ok = ok and not bad
@@ -2621,11 +2804,10 @@ def auto(a, z80, name, out, say):
             label, ENTRY, 'RAM as tap2sna\'s load (FRAMES, dead stack apart), registers but F, HL, R'
             if not bad else 'DIFFERS', bad[:3] if bad else ''))
     p, path = built['Painted']
-    if not pack_path:
-        bad = painted_boot_check(path, p)
-        ok = ok and not bad
-        say('Boot      : Painted with no pack: P_ON 0, the site table cut, the game\'s sites only, Layer 2 never on: %s'
-            % ('AS BUILT' if not bad else bad))
+    bad = painted_boot_check(path, p)
+    ok = ok and not bad
+    say('Boot      : Painted with no pack%s: P_ON 0, the site table cut, the game\'s sites only, Layer 2 never on: %s'
+        % (' (the simulated boot has no card)' if pack_path else '', 'AS BUILT' if not bad else bad))
     c, negs = setup_tests(p)
     cf = [k for k in c if k.endswith('!')]
     ok = ok and not cf and all(negs.values())
@@ -2670,7 +2852,8 @@ def auto(a, z80, name, out, say):
                 say('            %s' % str(e)[:200])
         mp = missing_view(pp)               # the same build with no painting: the default build's checks
         for r in a.rzx or []:
-            c, ex, st = verify(mp, r, stop=getattr(a, 'quick', None))
+            res = verify(mp, r, stop=getattr(a, 'quick', None))
+            c, ex = res[0], res[1]
             c = collections.Counter({k: v for k, v in c.items() if not k.startswith(('collected ', 'seen '))})
             fails = {k: v for k, v in c.items() if k.endswith('!')}
             ok = ok and not fails
@@ -2723,15 +2906,16 @@ COLOUR_SET = ('Enhanced', 'enhanced')      # the menu's colours line (KIND_COLOU
 TOGGLES = (('Painted scenery', 'painted', False), ('Infinite lives', 'lives', True), ('Immunity', 'immunity', True),
            ('Start at level 2', 'level2', True))
 SCREEN_OFFSET = 191                         # the SCREEN$ data in the .tap (build_screen: shown while patching)
-PATCH_VERSION = '1.2'                       # 1.2: 1.1 (Painted scenery) + the tape start
+PATCH_VERSION = '1.3'                       # 1.2: 1.1 (Painted scenery) + the tape start; 1.3: the painting in the .nxb
 MOCKUP_FRAMES = (4581, 5504, 10005)         # the owner's painted mock-ups' frames of the bot recording
 
 
-def make_nxc(ref_dir, build_dir, name, out, proof=None, patch_by=None):
+def make_nxc(ref_dir, build_dir, name, out, proof=None, patch_by=None, pack_path=None):
     """GAME.nxc from the auto outputs and the player's TAP: TAP1 from the tape start (tape_start: the loader entry with
     the feeder; the fix off runs from it alone, delivery_tests on what the .nxc writes with the fix off) with the
     tape's blocks as banks 16-18, the loading picture from the player's own file while patching, Enhanced as the
-    colours line, the other options as toggles; every combination rebuilt and compared. -> (path, lines,
+    colours line, the other options as toggles; every combination rebuilt and compared (pack_path: a test build's,
+    as auto had it). INF1's nxb key is not written here (nxb.set_inf1, after every other field). -> (path, lines,
     combinations)."""
     import itertools
     from . import nxc, nxcout
@@ -2773,8 +2957,7 @@ def make_nxc(ref_dir, build_dir, name, out, proof=None, patch_by=None):
         raise ValueError('the .nxc with the fix off: %s' % dict(dl))
     checked.append('fix off: %s' % ', '.join('%s %d' % kv for kv in sorted(dl.items())))
     blocks = tape_blocks(game)
-    atlas = build_atlas(game_memory(blocks), load_colours())
-    paint = read_painting(ref_dir)
+    atlas, paint = art(ref_dir, blocks)
     for enh in (False, True):
         for r in range(0, len(TOGGLES) + 1):
             for combo in itertools.combinations(TOGGLES, r):
@@ -2782,7 +2965,7 @@ def make_nxc(ref_dir, build_dir, name, out, proof=None, patch_by=None):
                 if not opts:
                     continue
                 tmp = out + '.tmp.nex'
-                build(start, tmp, blocks, atlas, options=opts, paint=paint)
+                build(start, tmp, blocks, atlas, options=opts, paint=paint, pack_path=pack_path)
                 want = open(tmp, 'rb').read()
                 os.remove(tmp)
                 got = nxc.apply(f, game=game, colours=COLOUR_SET[0] if enh else None,
