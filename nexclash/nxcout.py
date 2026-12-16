@@ -523,13 +523,14 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
     except nxc.Wrong:
         screen = None
     pack = getattr(a, 'nxc_pack', None)
-    if pack:                                    # a picture pack beside the patch (nexclash/nxb.py declare): INF1's keys
-        from . import nxb
-        keys = dict(pack['inf1'], pack_toggle=str(nxb.pack_toggle(f, pack['toggle'])))
-        g = nxb.inf1_keys(f, game, keys)
+    if pack:                                    # a picture pack beside the patch (nexclash/nxb.py declare): INF1 nxb,
+        from . import nxb                       # after every menu key: build_screen above is the last one set here
+        pack['inf1'] = nxb.inf1_value(pack['game_id'], pack['fits'], nxb.pack_toggle(f, pack['toggle']), pack['bank'],
+                                      pack['offset'])
+        g = nxb.set_inf1(f, game, pack['inf1'])
         if nxc.apply(g, game=game) != nxc.apply(f, game=game):
             os.remove(dst)
-            raise ValueError('the pack keys changed what the patch gives')
+            raise ValueError('INF1 nxb changed what the patch gives')
         f = g
         open(dst, 'wb').write(f)
     if nxc.apply(f, game=game) != open(spr, 'rb').read():
@@ -578,9 +579,8 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
     if screen:
         say('            shows ' + screen)
     if pack:
-        say('            picture pack: %s reads the .nxb beside the patch (%s, %s); INF1 %s' % (
-            pack['toggle'], pack['inf1']['pack_fits'], pack['inf1']['pack_codec'],
-            ', '.join('%s=%s' % kv for kv in sorted(dict(pack['inf1'], pack_toggle=nxb.pack_toggle(f, pack['toggle'])).items()))))
+        say('            picture pack: %s reads the .nxb beside the patch (%s, %s); INF1 nxb=%s' % (
+            pack['toggle'], pack['fits'], pack['codec'], pack['inf1']))
         if pack.get('path'):
             say('            NOT FOR RELEASE: the pack path is written into the builds (%s)' % pack['path'])
     if tnote:

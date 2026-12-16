@@ -16,8 +16,8 @@ to the codec.
 
 | When | What | If it fails |
 |---|---|---|
-| The loader's menu | the header: magic, version, sizes, header CRC, file length, `target_system`, `game_id`, `fits`, `codec` | the option is greyed out |
-| The game, first need | the table's CRC, keys ascending, entries in place | no pictures this session |
+| The loader's menu | the header: magic, version, sizes, header CRC, file length, `target_system`, and `game_id` and `fits` against INF1 `nxb` | the option is greyed out |
+| The game, first need | the header's CRC, its `game_id`, `fits` and `codec` against those the build wrote, the table's CRC, keys ascending, entries in place | no pictures this session |
 | The game, each entry | its CRC-32, the first time it is read this session | no picture for that entry |
 | Tools | all of that, the zero bytes, the whole file's SHA-256 against the `.nxcr`'s | refused |
 
@@ -50,13 +50,13 @@ INCLUDE it at the start of a RAM page of its own that every build lists (ORG on 
 0x2000 above 0x4000), mapped at that slot whenever the reader runs. Define `NXB_MAXE` (most entries, a multiple of 8,
 8 to 248), `NXB_BUF` (the first of eight 8K pages it may use as a buffer: memory every Next has) and `NXB_STACK` (the
 top of its own stack, in the page) before the INCLUDE, and a routine `nxb_job` after it. The path is then always the
-page's offset 1024: INF1 `pack_path=BANK:1024`.
+page's offset 1024: INF1 `nxb=<game_id> <fits> <choice> BANK:1024`.
 
 | Routine | Does |
 |---|---|
 | `nxb_run` | The entry, from the game's hook with the page at its slot and DE = the game's argument: saves every register, the interrupt state, the CPU speed and slots 4 to 6; DI, 28 MHz; calls `nxb_job` with DE; puts it all back. |
 | `nxb_avail` | NC when there is a path and the pack has not failed this session. |
-| `nxb_find` | BC = number, HL = kind: opens the pack at first need (header CRC, table CRC, keys ascending, entries in place, once a session) and finds the entry. Carry: no pack, not there, or it failed before. |
+| `nxb_find` | BC = number, HL = kind: opens the pack at first need (header CRC; `game_id`, `fits` and `codec` those at `nxb_ids`; table CRC, keys ascending, entries in place; once a session) and finds the entry. Carry: no pack, not there, or it failed before. |
 | `nxb_load` | DE = the codec's least length: the whole entry (below 64K) into the buffer, its CRC-32 checked the first time it is read this session. Carry: refused, and never read again this session. |
 | `nxb_verify` | The entry's CRC-32 without keeping it, once a session (for a game that reads an entry in pieces). |
 | `nxb_range` | BC bytes from `nxb_roff` (4 bytes) within the entry to IX; checks the entry first if it has not passed. |
@@ -72,16 +72,50 @@ pack on a simulated card, every path above, with negative controls.
 
 - `nxb.build(system, game_id, fits, codec, entries, made)`: the pack's bytes, checked at every stage of the check
   table, and each entry's offset, length and CRC-32 added to `made` (what each entry was made from).
-- `nxb.reader_page(code, syms, base, path=None)`: the reader's page as the build lists it, CRC tables in place; `path`
-  only in a test build for a loader that does not write it yet (`NEXCLASH_PACK_PATH`).
+- `nxb.reader_page(code, syms, base, ids, path=None)`: the reader's page as the build lists it, CRC tables in place,
+  `ids` = (`game_id`, `fits`, `codec`) of the pack it reads at `nxb_ids`, so that the game itself refuses any other
+  pack, as the loader's menu does; `path` only in a test build for a loader that does not write it yet
+  (`NEXCLASH_PACK_PATH`), which no loader's check stands in front of.
 - `nxb.declare(data, made, toggle, bank, rebuild, path=None)` as `a.nxc_pack`: the packager (`nexclash/nxcout.py`)
-  then sets INF1's pack keys right after the menu's lines (`game_id`, `pack_fits`, `pack_codec`, `pack_toggle` = the
-  toggle's choice ID, `pack_path`), checks they change nothing the patch gives, writes `<stem>.nxb` beside the
-  `.nxc`, and records the pack in the `.nxcr` (`packs`: file, size, SHA-256, every entry's sources, offset, length
-  and CRC-32, how it is rebuilt). The `.nxb` is renamed with the `.nxc` when the pair is published.
+  then sets INF1's one key `nxb` (below) after every menu key, checks it changes nothing the patch gives, writes
+  `<stem>.nxb` beside the `.nxc`, and records the pack in the `.nxcr` (`packs`: file, size, SHA-256, every entry's
+  sources, offset, length and CRC-32, how it is rebuilt). The `.nxb` is renamed with the `.nxc` when the pair is
+  published.
+- `nxb.inf1_value(game_id, fits, choice, bank, offset)`, `nxb.set_inf1(f, game, value)`, `nxb.inf1_of(f)`,
+  `nxb.parse_inf1(value)`: the key itself, for a game whose packaging sets a menu key after the packager's step (a
+  tape step's `build_screen`): call `set_inf1` again last. `nxb.inf1_check` runs in `selftest.py --tools`.
+
+### The patch's INF1 key: `nxb`
+
+`nxb=<game_id> <fits> <choice> <bank>:<offset>`, single spaces, decimal: the pack's `game_id` and `fits` as its header
+has them, the choice ID of the toggle that reads the pack (`nxc.sets`), and where the 256 bytes of its path are (the
+reader's page: offset 1024). It is written after every menu key, `build_screen` included, and a build refuses it
+unless the line ends within the first 252 bytes of INF1, where a loader reads it. The patch does not name the codec:
+`fits` changes whenever the codec does, and the game checks the header's codec, `game_id` and `fits` itself when it
+first opens the pack (a mismatch: no pictures this session, as a damaged table). The first draft's five keys
+(`game_id`, `pack_fits`, `pack_codec`, `pack_toggle`, `pack_path`) are gone; `set_inf1` takes them out.
 
 ### 3D Stock Car Championship, the first
 
-The reader's page is bank 13's lower page (`pack_path=13:1024`), its buffer banks 21 to 24, Layer 2 banks 16 to 20.
-An entry is circuit n's picture (kind 0, number n) or the menu's (kind 1, number 0), in the codec above. A picture
+The reader's page is bank 13's lower page, its buffer banks 21 to 24, Layer 2 banks 16 to 20; INF1
+`nxb=3d-stock-car-championship-1988 stock-car-3d.circuits.1 3 13:1024` (Painted scenery is choice 3). An entry is
+circuit n's picture (kind 0, number n) or the menu's (kind 1, number 0), in the codec above. A picture
 Layer 2 already holds is not read again.
+
+## Recipes
+
+Everything a patch or its pack adds or changes is in its recipe (`.nxcr`), and every recipe asset works both ways:
+exported, then read back changed or unchanged, the build is made again from the files, and unchanged it is the same
+`.nxc` and `.nxb` byte for byte (Jon, 2026-12-16). `nexclash/recipe_codecs.py` reads back each file the nxc tools
+export (`tools/nxcr_preview.py`, which NXC Workbench uses) and writes and reads the codecs the nxc tools lack.
+
+- NXCR assets: what the nxc tools export today, with bank spans (sprite patterns and palettes, the loading screen,
+  the cheats).
+- `pending_assets`: NXCR assets in every field, kept apart until the format and the tools take them. A pack's
+  entries: codec `nxc.layer2-320x256-zx0@1`, `requires` `nxcr.pack-entry@1`, no spans, `params` the pack's file, the
+  entry's key, offset, length and CRC-32, and the files it was made from. A table the nxc tools have no codec for:
+  `nxc.u16-table@1`, bank spans.
+- `nxcr.create(..., pending=, coverage=)` validates the pending assets as NXCR assets and lets the builder say which
+  categories its assets cover completely.
+- A game reads a recipe's export back (3D Stock Car: `NEXCLASH_ASSETS_FROM=FOLDER`, the export with its
+  `recipe.nxcr`) and builds every option and the pack from the files.

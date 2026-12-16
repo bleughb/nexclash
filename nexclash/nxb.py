@@ -2,17 +2,20 @@
 write a pack, read one back the way each stage of the check table says, and the Next's codecs for its entries.
 
 A pack holds a game's painted backdrops and gamefields outside the .nxc, beside it with the patch's stem and .nxb. The
-patch names what it accepts in INF1 (game_id, pack_fits, pack_codec, pack_toggle, pack_path); the loader checks the
+patch names what it accepts in one INF1 key, after every menu key and within the 252 bytes a loader reads:
+nxb=<game_id> <fits> <choice ID of the pack's toggle> <bank>:<offset> (single spaces, decimal). The loader checks the
 header when it shows the menu and, when the pack's toggle is on and the pack passed, writes the pack's absolute path
-into the 256 bytes pack_path names. The game reads one entry at a time from the card.
+into the 256 bytes at bank:offset. The patch does not name the codec (fits changes whenever the codec does): the game
+checks the header's codec, game_id and fits itself when it first opens the pack. It reads one entry at a time.
 
 write(path, target_system, game_id, fits, codec, entries, revision=1, align=0) -> the file's bytes
     entries: {key: bytes}; key = kind * 65536 + number. align=512 starts every entry on a 512-byte boundary.
-menu_check(data, machine, game_id, fits, codecs) -> None, or the reason the option is greyed out
+menu_check(data, machine, game_id, fits, codecs=None) -> None, or the reason the option is greyed out
 table_check(data) -> None, or the reason there are no pictures this session
 entry(data, key) -> the entry's bytes, or None (not in the pack, or its CRC fails)
 tool_check(data, ...) -> None, or the reason a tool refuses the pack (all of the above, every entry, the zero bytes)
-inf1_keys(f, game, keys) -> the .nxc with the pack's INF1 keys set, right after the menu's lines
+inf1_value(game_id, fits, choice, bank, offset) -> INF1's nxb value; parse_inf1(value) -> its parts, or ValueError
+set_inf1(f, game, value) -> the .nxc with nxb=value after every menu key (set it last); inf1_of(f) -> its parts or None
 """
 import hashlib
 import re
@@ -28,8 +31,10 @@ ID = re.compile(r'^[a-z][a-z0-9._-]*$')
 MACHINES = {'spectrum-48k', 'spectrum-128k', 'spectrum-plus3', 'spectrum-next', 'cpc-464', 'cpc-6128', 'cpc-plus',
             'gx4000', 'aurora'}
 KIND_PLACE, KIND_SCREEN = 0, 1          # the game's own places (rooms, stages, circuits); other painted screens
-PATH_AREA = 256                         # pack_path: the bytes the loader may write, the NUL included
-INF1_KEYS = ('game_id', 'pack_fits', 'pack_codec', 'pack_toggle', 'pack_path')
+PATH_AREA = 256                         # the path's area at bank:offset: the bytes the loader may write, the NUL included
+INF1_KEY = 'nxb'                        # INF1: nxb=<game_id> <fits> <choice> <bank>:<offset>
+INF1_VALUE = re.compile(r'(\S+) (\S+) ([0-9]{1,3}) ([0-9]{1,3}):([0-9]{1,5})')
+OLD_KEYS = ('game_id', 'pack_fits', 'pack_codec', 'pack_toggle', 'pack_path')     # the first draft's five keys
 
 
 def crc(b):
@@ -92,8 +97,9 @@ def header(data):
     return f
 
 
-def menu_check(data, machine, game_id, fits, codecs):
-    """The menu, each launch: one 512-byte read and the file's size."""
+def menu_check(data, machine, game_id, fits, codecs=None):
+    """The menu, each launch: one 512-byte read and the file's size; game_id and fits as INF1 nxb names them. The patch
+    does not name the codec (the game checks it): codecs=None, as a loader has it; a tool gives the codecs it reads."""
     if len(data) < HEADER:
         return 'too short'
     h = data[:HEADER]
@@ -114,7 +120,7 @@ def menu_check(data, machine, game_id, fits, codecs):
         return 'other game'
     if f['fits'] != fits:
         return 'other build'
-    if f['codec'] not in codecs:
+    if codecs is not None and f['codec'] not in codecs:
         return 'unknown codec'
     return None
 
@@ -250,7 +256,7 @@ def l2_decode(data):
 # The patch's side: the reader's page (asm/lib/nxb_reader.asm), the builder's declaration, INF1, the .nxcr
 # ---------------------------------------------------------------------------------------------
 
-READER_PATH = 1024                      # nxb_path's offset in the reader's page: pack_path=BANK:1024
+READER_PATH = 1024                      # nxb_path's offset in the reader's page: INF1 nxb=... BANK:1024
 
 
 def crc_tables():
@@ -265,15 +271,25 @@ def crc_tables():
     return bytes((t[i] >> (8 * k)) & 255 for k in range(4) for i in range(256))
 
 
-def reader_page(code, syms, base, path=None):
+def reader_page(code, syms, base, ids, path=None):
     """The reader's 8K page as a build lists it: code (the assembled page from base on, lib/nxb_reader.asm first), its
-    CRC-32 tables written at nxb_crc, and path (a test build's, for a loader that does not write it) at nxb_path; a
-    release build leaves the path zero for the loader. -> a bytearray the game fills further (its own tables)."""
+    CRC-32 tables written at nxb_crc, ids = (game_id, fits, codec), the pack it reads, written at nxb_ids (the game
+    refuses any other pack), and path (a test build's, for a loader that does not write it) at nxb_path; a release
+    build leaves the path zero for the loader. -> a bytearray the game fills further (its own tables)."""
     if syms['nxb_path'] - base != READER_PATH or syms['nxb_crc'] != base or base % 0x2000:
         raise ValueError('the reader must start its page (nxb_crc at the page\'s start, nxb_path at +1024)')
     page = bytearray(8192)
     page[:len(code)] = code
     page[0:1024] = crc_tables()
+    raw = b''
+    for (name, _off, size), value in zip(FIELDS[1:], ids):
+        if not value or len(value) >= size or not value.isascii() or not value.isprintable():
+            raise ValueError('the reader\'s %s must be 1 to %d printable ASCII characters' % (name, size - 1))
+        raw += value.encode('ascii') + b'\0'
+    at = syms['nxb_ids'] - base
+    if any(page[at:at + 256]):
+        raise ValueError('nxb_ids is not the reader\'s 256 zero bytes')
+    page[at:at + len(raw)] = raw
     if path:
         raw = path.encode('ascii') + b'\0'
         if len(raw) > PATH_AREA:
@@ -298,20 +314,19 @@ def build(system, game_id, fits, codec, entries, made):
 
 
 def declare(data, made, toggle, bank, rebuild, path=None):
-    """What a game's builder hands the packager as a.nxc_pack (nxcout then sets INF1's pack keys, records the pack in
+    """What a game's builder hands the packager as a.nxc_pack (nxcout then sets INF1's nxb key, records the pack in
     the .nxcr and keeps the .nxb beside the .nxc): the pack (build()), the toggle that reads it, the bank of the
     reader's page, how the pack is made again, and the path a test build carries (None for a release build)."""
     h = header(data)
-    return dict(toggle=toggle, data=data, made=made, rebuild=rebuild, path=path,
-                inf1=dict(game_id=h['game_id'], pack_fits=h['fits'], pack_codec=h['codec'],
-                          pack_path='%d:%d' % (bank, READER_PATH)))
+    return dict(toggle=toggle, data=data, made=made, rebuild=rebuild, path=path, game_id=h['game_id'], fits=h['fits'],
+                codec=h['codec'], bank=bank, offset=READER_PATH)
 
 
 def nxcr_record(pack, file_name):
     """The .nxcr's packs entry for a declared pack (declare()), named as it ships beside the .nxc."""
     data = pack['data']
     return dict(file=file_name, size=len(data), sha256=hashlib.sha256(data).hexdigest(), format='NXBP 1.0',
-                game_id=pack['inf1']['game_id'], fits=pack['inf1']['pack_fits'], codec=pack['inf1']['pack_codec'],
+                game_id=pack['game_id'], fits=pack['fits'], codec=pack['codec'],
                 option=pack['toggle'], path=pack.get('path'),
                 entries=[dict(key='0x%08X' % m['key'], kind=m['kind'], number=m['number'], what=m['what'],
                               sources=m['from'], offset=m['offset'], length=m['length'], crc32=m['crc32'])
@@ -320,47 +335,102 @@ def nxcr_record(pack, file_name):
 
 
 def pack_toggle(f, toggle):
-    """The choice ID the .nxc f gives its toggle named toggle (INF1 pack_toggle)."""
+    """The choice ID the .nxc f gives its toggle named toggle (INF1 nxb's third part)."""
     from . import nxc
     for e in nxc.sets(f):
         if e['name'].decode('ascii', 'replace') == toggle and e['kind'] in (nxc.KIND_TOGGLE, nxc.KIND_TOGGLE_LOGIC):
             return e['choice']
     raise ValueError('the patch has no toggle %r' % toggle)
 
-def inf1_keys(f, game, keys):
-    """The .nxc f with INF1's pack keys {name: value} set (INF1_KEYS, in that order) right after the menu's lines, the
-    same nonce and blocks, a new check value. Refused unless they end within the first TEXT_READ bytes, where a loader
-    reads them. Until the packager knows these keys (nxc.py set refuses them), this is how a build sets them."""
+def parse_inf1(value):
+    """INF1's nxb value -> {game_id, fits, choice, bank, offset}, or ValueError."""
+    m = INF1_VALUE.fullmatch(value or '')
+    if not m:
+        raise ValueError('nxb is <game_id> <fits> <choice> <bank>:<offset>, single spaces, decimal: %r' % value)
+    out = dict(game_id=m[1], fits=m[2], choice=int(m[3]), bank=int(m[4]), offset=int(m[5]))
+    if not GAME_ID.match(out['game_id']) or len(out['game_id']) >= 128:
+        raise ValueError('nxb: the game_id does not follow the rule: %r' % out['game_id'])
+    if not ID.match(out['fits']) or len(out['fits']) >= 64:
+        raise ValueError('nxb: the fits ID does not follow the rule: %r' % out['fits'])
+    if not 1 <= out['choice'] <= 255 or not 0 <= out['bank'] <= 223 or out['offset'] + PATH_AREA > 8192:
+        raise ValueError('nxb: choice 1 to 255, bank 0 to 223, and the path area within the bank\'s first 8K: %r' % value)
+    return out
+
+
+def inf1_value(game_id, fits, choice, bank, offset=READER_PATH):
+    """INF1's nxb value for a pack: checked as a loader will read it."""
+    value = '%s %s %d %d:%d' % (game_id, fits, choice, bank, offset)
+    parse_inf1(value)
+    return value
+
+
+def inf1_of(f):
+    """The .nxc f's nxb key as a loader reads it (within the first TEXT_READ bytes of INF1) -> its parts, or None."""
     from . import nxc
-    if set(keys) - set(INF1_KEYS):
-        raise ValueError('not a pack key: %s' % sorted(set(keys) - set(INF1_KEYS)))
-    for k, v in keys.items():
-        if not v or '\n' in str(v) or not str(v).isascii() or not str(v).isprintable():
-            raise ValueError('%s must be one line of printable ASCII' % k)
-    if 'game_id' in keys and not GAME_ID.match(keys['game_id']):
-        raise ValueError('game_id does not follow the rule')
-    for k in ('pack_fits',):
-        if k in keys and not ID.match(keys[k]):
-            raise ValueError('%s does not follow the ID rule' % k)
-    if 'pack_path' in keys and not re.fullmatch(r'[0-9]{1,3}:[0-9]{1,5}', keys['pack_path']):
-        raise ValueError('pack_path is BANK:OFFSET, decimal')
+    for line in dict(nxc.blocks(f)[1]).get(b'INF1', b'')[:nxc.TEXT_READ].split(b'\n'):
+        k, eq, v = line.partition(b'=')
+        if eq and k == INF1_KEY.encode():
+            return parse_inf1(v.decode('latin-1'))
+    return None
+
+
+def set_inf1(f, game, value):
+    """The .nxc f with INF1's nxb=value after every menu key (an nxb line already there, and the first draft's five
+    keys, taken out), the same nonce and blocks, a new check value. Refused unless the line ends within the first
+    TEXT_READ bytes, where a loader reads it. Set it last: nxc.py set puts a menu key set later among the menu's
+    lines, before it, and a game whose packaging adds one (a tape step's build_screen) calls this again after."""
+    from . import nxc
+    parse_inf1(value)
     st, bl = nxc.check_key(f, game)[:2]
     out = [[t, d] for t, d in bl]
     for e in out:
         if e[0] != b'INF1':
             continue
         name = lambda line: line.partition(b'=')[0].decode('latin-1')
-        lines = [l + b'\n' for l in e[1].split(b'\n') if l and name(l) not in keys]
+        lines = [l + b'\n' for l in e[1].split(b'\n') if l and name(l) not in (INF1_KEY,) + OLD_KEYS]
         menu = [l for l in lines if name(l) in nxc.MENU_KEYS]
-        ours = [('%s=%s\n' % (k, keys[k])).encode() for k in INF1_KEYS if k in keys]
-        e[1] = b''.join(menu + ours + [l for l in lines if name(l) not in nxc.MENU_KEYS])
-        if len(b''.join(menu + ours)) > nxc.TEXT_READ:
-            raise ValueError('the pack keys must end within the first %d bytes of INF1 (they end at %d)' % (
-                nxc.TEXT_READ, len(b''.join(menu + ours))))
+        ours = ('%s=%s\n' % (INF1_KEY, value)).encode()
+        e[1] = b''.join(menu + [ours] + [l for l in lines if name(l) not in nxc.MENU_KEYS])
+        end = len(b''.join(menu)) + len(ours)
+        if end > nxc.TEXT_READ:
+            raise ValueError('INF1 nxb must end within the first %d bytes of INF1 (the menu keys take %d, it ends at %d)'
+                             % (nxc.TEXT_READ, len(b''.join(menu)), end))
         break
     else:
         raise ValueError('the patch has no INF1')
     return nxc.seal(f[:nxc.CHECK_AT], out, st)
+
+
+def inf1_check(f, game):
+    """For selftest --tools, on any .nxc and its game: nxb set after every menu key, read back, nothing the patch gives
+    changed, set again in place, the first draft's keys taken out, too long a line refused. -> [problems]."""
+    from . import nxc
+    bad = []
+    value = inf1_value('test-game-1985', 'test-fit.1', 3, 13)
+    g = set_inf1(f, game, value)
+    if inf1_of(g) != dict(game_id='test-game-1985', fits='test-fit.1', choice=3, bank=13, offset=READER_PATH):
+        bad.append('nxb not read back: %r' % inf1_of(g))
+    names = [l.partition(b'=')[0].decode() for l in dict(nxc.blocks(g)[1])[b'INF1'].split(b'\n') if l]
+    at = names.index(INF1_KEY)
+    if any(n in nxc.MENU_KEYS for n in names[at:]) or any(n not in nxc.MENU_KEYS for n in names[:at]):
+        bad.append('nxb not right after every menu key: %s' % names)
+    if nxc.apply(g, game=game) != nxc.apply(f, game=game):
+        bad.append('nxb changed what the patch gives')
+    if set_inf1(g, game, value) != set_inf1(f, game, value) or names.count(INF1_KEY) != 1:
+        bad.append('nxb set twice is not the same as once')
+    long = nxc.set_field(f, game, 'publisher', 'P' * 60)          # menu keys of 60 bytes and more
+    try:
+        set_inf1(long, game, inf1_value('a' * 122 + '-1985', 'f' * 63, 255, 223, 7936))
+        bad.append('a line ending past %d bytes accepted' % nxc.TEXT_READ)
+    except ValueError:
+        pass
+    for v in ('test-game-1985 test-fit.1 3 13', 'test-game-1985  test-fit.1 3 13:1024', 'Test-1985 test-fit.1 3 13:1024'):
+        try:
+            parse_inf1(v)
+            bad.append('a wrong nxb value accepted: %r' % v)
+        except ValueError:
+            pass
+    return bad
 
 
 def selftest():

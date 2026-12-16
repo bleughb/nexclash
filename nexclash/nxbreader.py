@@ -3,7 +3,7 @@
 `python -m nexclash.nxbreader` = selfcheck(): asm/lib/nxb_selftest.asm (the reader in a page at 0xE000 with a job
 that runs one operation) on the simulator, against a pack on a simulated card (esxDOS's F_OPEN, F_SEEK, F_READ,
 F_CLOSE as the card test proved them on a Next), through every path a game uses: no path, no file, a damaged header
-or table, a key not in the pack, a whole entry loaded, its CRC-32 checked once a session (a damaged entry passes once
+or table, another game's pack, another fit or codec, a key not in the pack, a whole entry loaded, its CRC-32 checked once a session (a damaged entry passes once
 it has passed, and fails in a new session), too short and too long for the buffer, an entry checked without keeping it,
 pieces of an entry past 64K. Each call through nxb_run must give back every register, the interrupt state, the speed
 and slots 4 to 6, and leave the DivMMC automap off; every card call must find the ROM, the alternate ROM and the
@@ -24,6 +24,7 @@ NAME = 'c:/nxc/Game/Game.nxb'
 SLOTS = {0x54: 0x8000, 0x55: 0xA000, 0x56: 0xC000}
 GAME_PAGES = {0x54: 4, 0x55: 5, 0x56: 0}
 BUF = 64                                    # NXB_BUF as the harness defines it
+IDS = ('test-game-1985', 'test-fit.1', 'nxc.test-raw@1')       # the pack the harness reads: game_id, fits, codec
 
 # Negative controls: (label, offset from it, the bytes there instead). Each must make a check fail.
 NEGATIVES = {
@@ -31,16 +32,17 @@ NEGATIVES = {
     'the CRC-32 never compared': ('nxb_crc_cmp', 0, b'\xB7\xC9'),         # OR A / RET: always equal
     'the automap left on after a card call': ('nxb_esx_post', 0, b'\xC9'),
     'slot 6 not put back by nxb_verify': ('nxb_verify', 19, b'\x00\x00\x00'),       # its NEXTREG 0x56,A
+    "another game's pack accepted": ('nxb_idcmp', 0, b'\xAF\xC9'),          # XOR A / RET: every ID "the same"
 }
 
 
-def pack():
+def pack(ids=IDS):
     """The test pack: entries in one page, across two pages, past 64K, and a short one."""
     rnd = random.Random(1985)
     blob = lambda n: bytes(rnd.randrange(256) for _ in range(n))
     entries = {nxb.key(0, 1): blob(3000), nxb.key(0, 2): blob(9000), nxb.key(0, 3): blob(70000),
                nxb.key(1, 0): blob(100)}
-    return nxb.write(None, 'spectrum-next', 'test-game-1985', 'test-fit.1', 'nxc.test-raw@1', entries), entries
+    return nxb.write(None, 'spectrum-next', *ids, entries), entries
 
 
 class Machine(object):
@@ -49,7 +51,7 @@ class Machine(object):
     def __init__(self, code, syms, card, path):
         from skoolkit.simulator import Simulator
         m = [0] * 65536
-        page = nxb.reader_page(code, syms, 0xE000, path)
+        page = nxb.reader_page(code, syms, 0xE000, IDS, path)
         m[0xE000:0xE000 + len(page)] = page
         self.sim = Simulator(m, {'SP': 0xBF00})
         self.m, self.R, self.syms = m, self.sim.registers, syms
@@ -212,6 +214,13 @@ def _cases(code, syms):
         mc = fresh(card={NAME: bytes(bad)})
         check(mc.run(0, 0, 1) == 1 and mc.run(0, 0, 2) == 1 and mc.calls.count(0x9A) == 1 and 0x9B in mc.calls,
               'damaged %s: no pictures this session, the pack closed' % label)
+    # another game's pack, pictures made for another fit, another codec: refused at the header, as a damaged one
+    for what, ids in (("another game's pack", ('other-game-1986',) + IDS[1:]), ('another fit', IDS[:1] + ('test-fit.2',)
+                      + IDS[2:]), ('another codec', IDS[:2] + ('nxc.test-other@1',)), ('a fits ID that only starts the same',
+                      IDS[:1] + (IDS[1] + '0',) + IDS[2:])):
+        mc = fresh(card={NAME: pack(ids)[0]})
+        check(mc.run(0, 0, 1) == 1 and mc.run(0, 0, 2) == 1 and mc.calls.count(0x9A) == 1 and 0x9B in mc.calls
+              and 0x9D in mc.calls and mc.calls.count(0x9D) == 1, '%s: refused, no pictures this session' % what)
     # a whole entry, once a session
     mc = fresh()
     ok = mc.run(0, 0, 2) == 0 and buffered(mc, 9000) == entries[nxb.key(0, 2)] and mc.bit('nxb_pass', places[nxb.key(0, 2)])
@@ -269,7 +278,8 @@ def selfcheck():
     code, syms = hooklib.assemble(HARNESS)
     c = _cases(code, syms)
     fails = sorted(k for k in c if k.endswith('!'))
-    out.append(('nxb reader: %d cases (no path, no file, damaged header and table, entries loaded once a session, '
+    out.append(('nxb reader: %d cases (no path, no file, damaged header and table, another game, fit or codec, entries '
+                'loaded once a session, '
                 'refused, checked and read in pieces past 64K), every register, slot, speed and the automap given back'
                 % sum(v for k, v in c.items() if k.endswith(' ok')), fails))
     for label, (sym, off, new) in NEGATIVES.items():
