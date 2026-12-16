@@ -114,6 +114,8 @@ def nine_bit(rgb):
 def painted_cars():
     """-> (patterns: LIVERIES * IMAGES x 128 bytes, palette: LIVERIES x 16 colours x 2 bytes). A cell of the
     sheet is 16 x 16 with the game's image in rows 4-11; the sheet's grey is see-through (index 0)."""
+    if 'cars-painted' in IMPORTED:
+        return IMPORTED['cars-painted'], IMPORTED['cars-painted-palette']
     from PIL import Image
     lay = json.load(open(_asset('cars_layout.json')))
     sheet = Image.open(_asset('cars.png')).convert('RGB')
@@ -144,6 +146,8 @@ PLAIN_INKS = ((0, 255, 255), (0, 255, 0), (255, 255, 0), (255, 255, 255))   # li
 def plain_cars(peek):
     """-> (patterns, palette) as painted_cars(): the game's own shapes, each car in the colour the game gives it,
     its windows black. The image sits in rows 4-11 of its cell, where the painted ones have it."""
+    if 'cars-plain' in IMPORTED:
+        return IMPORTED['cars-plain'], IMPORTED['cars-plain-palette']
     pats, pal = bytearray(), bytearray()
     for ink in PLAIN_INKS:
         pal += bytes(2) + nine_bit(ink) + nine_bit((0, 0, 0)) + bytes(2 * 13)
@@ -240,6 +244,8 @@ def picture_pack_():
     entries, pictures, made = {}, {}, []
     sha = lambda p: hashlib.sha256(open(p, 'rb').read()).hexdigest()
     shown = lambda p: 'assets/' + os.path.basename(p)
+    if 'pictures' in IMPORTED:                               # a rebuild from a recipe's export: the pictures as given
+        return _pack_from(IMPORTED['pictures'])
     for n, track in enumerate(circuit_tracks(), 1):
         path, cover = _asset('circuit_%02d.png' % n), _asset('circuit_%02d_cover.png' % n)
         data, pal = circuit_picture(path, cover)
@@ -263,6 +269,165 @@ def picture_pack_():
     return pack, pictures, made
 
 
+def _pack_from(given):
+    """picture_pack_() from pictures given as {(kind, number): (pixels, palette, file, sha256)}: a rebuild from the
+    recipe's export (IMPORTED). The same checks and the same pack as from the painted sources."""
+    entries, pictures, made, tracks = {}, {}, [], circuit_tracks()
+    for (kind, number), (data, pal, file, sha) in sorted(given.items()):
+        k = nxb.key(kind, number)
+        entries[k] = nxb.l2_encode(data, pal, _pack)
+        if kind == nxb.KIND_PLACE:
+            pictures[tracks[number - 1]] = (data, pal)
+            what = 'circuit %d (track data 0x%04X)' % (number, tracks[number - 1])
+        else:
+            pictures[MENU_KEY] = (data, pal)
+            what = 'the menu, the instructions and the final positions'
+        made.append(dict(key=k, kind=kind, number=number, what=what, **{'from': [dict(file=file, sha256=sha)]}))
+    if sorted(entries) != sorted([nxb.key(nxb.KIND_PLACE, n) for n in range(1, len(tracks) + 1)] + [nxb.key(nxb.KIND_SCREEN, 0)]):
+        raise ValueError('the recipe\'s pictures are not one for each circuit and one for the menu')
+    for e in entries.values():
+        nxb.l2_layout(e)
+    pack, made = nxb.build(PACK_SYSTEM, PACK_GAME_ID, PACK_FITS, nxb.L2_320, entries, made)
+    return pack, pictures, made
+
+
+# ---------------------------------------------------------------------------------------------
+# The recipe (.nxcr): every asset the patch and its pack add, each both ways (nexclash/recipe_codecs.py)
+# ---------------------------------------------------------------------------------------------
+# A rebuild from a recipe's export: NEXCLASH_ASSETS_FROM names the folder the assets were exported into (each under
+# its recipe file name, the recipe beside them as recipe.nxcr); auto reads them back into IMPORTED, and every build
+# and the pack are made from them instead of from the painted sources. Exported and read back unchanged, they give the
+# same builds and pack byte for byte.
+IMPORTED = {}
+PAT_LEN, PAL_LEN, PITCH_LEN = LIVERIES * IMAGES * 128, LIVERIES * 32, 128
+
+
+def import_recipe(folder):
+    """IMPORTED from a recipe's export in folder -> how many assets were read back."""
+    from . import recipe_codecs
+    doc = json.load(open(os.path.join(folder, 'recipe.nxcr')))
+    got = recipe_codecs.import_folder(dict(doc, assets={k: a for k, a in doc['assets'].items()
+                                                        if a['codec'] not in ('nxc.trainers@1', 'nxc.spectrum-loading-screen@1')}),
+                                      folder)
+    IMPORTED.clear()
+    pictures = {}
+    for key, value in got.items():
+        a = dict(doc['assets'], **doc.get('pending_assets', {}))[key]
+        if a['codec'] == nxb.L2_320:
+            k = int(a['params']['key'], 16)
+            path = os.path.join(folder, a['file'])
+            data, pal = value
+            pictures[(k >> 16, k & 0xFFFF)] = (data, l2pal.fix(pal, 'pairs'), a['file'],
+                                               __import__('hashlib').sha256(open(path, 'rb').read()).hexdigest())
+        else:
+            IMPORTED[key] = value
+    if pictures:
+        IMPORTED['pictures'] = pictures
+    want = {'cars-plain': PAT_LEN, 'cars-plain-palette': PAL_LEN, 'cars-painted': PAT_LEN,
+            'cars-painted-palette': PAL_LEN, 'engine-pitch': PITCH_LEN}
+    for key, n in want.items():
+        if len(IMPORTED.get(key, b'')) != n:
+            raise ValueError('the recipe\'s export has no %s of %d bytes' % (key, n))
+    return len(got)
+
+
+def recipe(patch, syms, screen_sha, pack_name, pack_made):
+    """What the .nxcr says beyond what nxcr.create reads from the patch: -> dict(descriptions, declarations, pending,
+    coverage) for nxcr.create. patch: the finished .nxc (its options' stream numbers name the views); syms: the hooks';
+    screen_sha: the loading screen's SHA-256; pack_name: the .nxb's file name beside the patch; pack_made: what each of
+    its entries is made from (nxb.build)."""
+    from . import nxc
+    stream = {e['name'].decode('ascii'): e['stream'] for e in nxc.sets(patch)}
+    enh, eng, scen = stream['Enhanced colours'], stream['Engines'], stream[PACK_TOGGLE]
+    tid = 'target-0'
+    span = lambda bank, offset, length: dict(bank=bank, offset=offset, length=length)
+    cars = lambda what, owner: {
+        'cars-%s' % what: dict(label='The four cars, %s: 28 images each, 16 x 16, 4 bits a pixel' % (
+            'the game\'s own shapes in its own colours' if what == 'plain' else 'painted, each in its livery'),
+            kind='sprites', access='editable', file='cars-%s.png' % what, codec='nxc.next-patterns-4bpp@1',
+            params=dict(images=IMAGES, liveries=LIVERIES, image_rows='4-11 of each pattern'),
+            spans=[span(11, 0, PAT_LEN)]),
+        'cars-%s-palette' % what: dict(label='Their colours: 16 for each livery (cyan, green, yellow, white car)',
+            kind='palettes', access='editable', file='cars-%s-palette.png' % what, codec='nxc.next-palette@1',
+            params=dict(liveries=LIVERIES, colours=16, see_through=0), spans=[span(11, PAL_AT, PAL_LEN)])}
+    pitch_at = syms['pitch'] - 0x2000
+    descriptions = {
+        'Enhanced colours': 'The four cars painted, each in its own livery: the sprite patterns and colours in bank 11 '
+                            '(cars-painted, cars-painted-palette) in place of the game\'s own shapes in its own colours. '
+                            'No code changes. Off by default.',
+        'Engines': 'An engine note for every car on the Next\'s sound chips: cars 1 to 3 on chip 1\'s channels A to C, '
+                   'car 4 on chip 2\'s channel A, crash and skid noise on chip 2\'s channel B, each pitch from the car\'s '
+                   'speed (engine-pitch). Sets one byte of the hooks, engines (bank 12, the alternate ROM, 0x%04X), from 0 '
+                   'to 1. The game\'s own beeper sound stays. Off by default.' % syms['engines'],
+        PACK_TOGGLE: 'A painted picture for each of the 25 circuits and for the menu, 320 x 256 on Layer 2, read one at a '
+                     'time from the .nxb picture pack beside the patch (circuit-01 to circuit-25, menu-picture). Adds the '
+                     'hook at 0xD27B and sets pk_on in the pack page (bank 13, 0x%04X). Without the pack, or with another, '
+                     'the game draws its own scenery. Off by default.' % syms['pk_on'],
+    }
+    hook = lambda label, effect, binding, text, mapped=None: dict(
+        label=label, effect=effect, binding=binding, description=text,
+        verification='Replayed against the original game\'s recording at every hook (nexclash stock_car_3d.verify) and '
+                     'unit tests on the paths the recording does not reach.', **({'mapped': mapped} if mapped else {}))
+    declarations = {
+        'hook-draw': hook('Cars as sprites (0xC90D)', 'display', 'base',
+                          '0xC90D, the end of the game\'s "draw all cars" (JP e_done, was 3D C2 FD): the four cars are put '
+                          'on hardware sprites over the game\'s own, in each car\'s livery, the image picked from the '
+                          'game\'s own. The game\'s cars still decide every collision.'),
+        'hook-colour': hook('No car colour in the screen\'s cells', 'display', 'base',
+                            '0xC8AE, 0xC8B7, 0xC8BF, 0xC8CF, 0xC8D8, 0xC8E0 (LD (HL),B, now NOP): the car\'s colour is no '
+                            'longer written into the cells under it; the sprite carries it, so the scenery keeps its own.'),
+        'hook-cls': hook('Screen clear (0xF9D0)', 'display', 'base',
+                         '0xF9D0, the game\'s screen clear before a track or a text screen (JP e_cls, was 26 5B 06): '
+                         'takes the sprites away; with Painted scenery, the menu\'s picture goes behind a text screen.'),
+        'hook-track': hook('Circuit picture (0xD27B)', 'display', PACK_TOGGLE,
+                           '0xD27B, before the game draws a circuit (JP e_track, was 16 D6 D9): its picture is read from '
+                           'the pack and shown on Layer 2 (banks 16 to 20); a picture Layer 2 already holds is not read '
+                           'again. Only with Painted scenery.'),
+        'setup': hook('Set-up (0xD000, the start-up stub)', 'other', 'base',
+                      'Before the game starts: the sprite patterns and colours uploaded from bank 11, the sprites and '
+                      'Layer 2 set up, the second sound chip for Engines, and with Painted scenery the menu\'s picture '
+                      'read from the pack.'),
+        'cars': hook('The cars', 'display', 'base', 'The sprites the base draws: the game\'s own car shapes in its own '
+                     'colours, made from the game\'s images at build time.', cars('plain', 'base')),
+        'painted-cars': hook('The painted cars', 'display', 'Enhanced colours', 'The sprites Enhanced colours draws: Jon '
+                             'Attree\'s painted cars, one livery for each car colour the game gives.', cars('painted', enh)),
+        'loading-screen': hook('Loading screen', 'display', 'base', 'The game\'s own loading screen, shown while the '
+                               'patch applies.', {'loading-screen': dict(
+                                   label='Loading screen', kind='loading-screens', access='editable',
+                                   file='loading-screen.png', codec='nxc.spectrum-loading-screen@1',
+                                   params=dict(source='nex-ula', sha256={tid: screen_sha}), spans=[])}),
+        'cheats': hook('Cheats', 'logic', 'base', 'Written for this patch and tested against this exact release, all off '
+                       'by default (trainer-table): One minute qualifying, POKEs 0xC14F = 1 and 0xC154 = 60; Easy computer '
+                       'cars, POKEs 0xF99B, 0xF99F, 0xF9A3 = 6; Hard computer cars, the same three = 15.',
+                       {'trainer-table': dict(label='Cheats: each one\'s POKEs (bank, offset, value)', kind='trainers',
+                                              access='editable', file='trainer-table.csv', codec='nxc.trainers@1',
+                                              params={}, spans=[])}),
+    }
+    pending = {'engine-pitch': dict(
+        label='Engine note: the tone period for each speed, 0 to 252 in steps of 4 (110837 / (60 + 5.4 n))',
+        kind='sfx', view='base', access='editable', owner='base', file='engine-pitch.csv', codec='nxc.u16-table@1',
+        params=dict(values=PITCH_LEN // 2, unit='AY tone period'), spans=[span(12, pitch_at, PITCH_LEN)])}
+    for m in pack_made:
+        place = m['kind'] == nxb.KIND_PLACE
+        aid = 'circuit-%02d' % m['number'] if place else 'menu-picture'
+        pending[aid] = dict(
+            label=('Circuit %d\'s picture' % m['number']) if place else 'The menu\'s picture (menu, instructions, final positions)',
+            kind='playfields' if place else 'menus', view='set-%d' % scen, access='editable', owner=scen,
+            file=aid + '.png', codec=nxb.L2_320, requires=['nxcr.pack-entry@1'], spans=[],
+            params=dict(pack=pack_name, key='0x%08X' % m['key'], offset=m['offset'], length=m['length'],
+                        crc32=m['crc32'], sources=m['from'], fix='an opaque 0xE3 colour moves to 0xE7 (the game\'s '
+                        'Layer 2 transparency)'))
+
+    def coverage(sets, cov):
+        names = {s['name'] for s in sets}
+        cov = dict(cov, sprites='complete', palettes='complete', trainers='complete', options='complete',
+                   sfx='partial', **{'loading-screens': 'complete'})
+        if PACK_TOGGLE in names:
+            cov.update(playfields='partial', menus='partial', palettes='partial')
+        return cov
+    return dict(descriptions=descriptions, declarations=declarations, pending=pending, coverage=coverage)
+
+
 # ---------------------------------------------------------------------------------------------
 # The patch
 # ---------------------------------------------------------------------------------------------
@@ -275,6 +440,9 @@ class StockCar3dPatch:
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         code = bytearray(rom_code or bytes.fromhex(h['rom']))
+        if 'engine-pitch' in IMPORTED:
+            at = self.syms['pitch'] - ROM_ORG
+            code[at:at + len(IMPORTED['engine-pitch'])] = IMPORTED['engine-pitch']
         self.engine_sound = bool(sound)
         code[self.syms['engines'] - ROM_ORG] = int(self.engine_sound)      # the "engine sound for every car" option
         self.rom_code = bytes(code)
@@ -1197,6 +1365,10 @@ def auto(a, z80, name, out, say):
     say('Plain     : %s  %s  boot %s  (tail 0x%04X = printer buffer, never touched in the reference RZX)' % (
         os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200], TAIL_ADDR))
     ok = not bad
+    given = os.environ.get('NEXCLASH_ASSETS_FROM')
+    if given:
+        say('Assets    : %d read back from the recipe\'s export in %s: every build and the pack made from them' % (
+            import_recipe(given), given))
     # A test build for a loader that does not write the pack's path yet: the path written into every build.
     pack_path = getattr(a, 'pack_path', None) or os.environ.get('NEXCLASH_PACK_PATH') or None
     a.pack_path = pack_path
