@@ -4,10 +4,9 @@
 Stage 4. 1.5 test: Painted scenery from green_beret.nxb beside the patch; test copy and release candidate in
 ~/Dev_Projects/nexclash/test/Green Beret nxb/, not yet played by the owner. The release candidate needs a loader that
 reads INF1 nxb and writes the pack's path; nxc's of 2026-12-16 does not, so only the test copy shows the paintings.
-Credits (Jon, 2026-12-16): he painted the figure colours, stages and intros; INF1 colours_by and credit name him
-(the .nfo's Enhanced source).
+Credits (Jon, 2026-12-16): his figure colours, stages and intros; INF1 colours_by and credit name him (.nfo).
 `selftest.py --game green_beret --verify --stamp` is due (the record's painted MD5s changed): a maintainer runs it.
-Inputs: the record's (green_beret.z80 c1a76349, four recordings, the owner's pictures beside the snapshot).
+Inputs: the record's (green_beret.z80 c1a76349, four recordings, Jon's pictures beside it).
 Start with: the owner's KS3 test of the 1.5 test copy (checklist "1.5" below), then the 1.4 answers ("Painted scenery:
 decided here").
 Read: this file. Open: everything under "Open".
@@ -15,7 +14,7 @@ Read: this file. Open: everything under "Open".
 Techniques: `detect.gameplay-screen-readers`, `detect.tracked-unit`, `patch.runtime-colour-map` (recipe and results: docs/records/green_beret.json)
 
 ## Painted scenery from the .nxb (1.5, 2026-12-16; evidence/2026-12-16-nxb-green-beret)
-The eight pictures and their palette moved out of the .nxc into green_beret.nxb (draft 1.0, codec
+The eight pictures and their palette moved out of the .nxc into green_beret.nxb (1.0, codec
 nxc.layer2-blocks8-zx0@1, docs/formats/NXB.md), read through the shared reader asm/lib/nxb_reader.asm on page 40
 (INF1 `nxb=green-beret-1986 green-beret.stages.1 1 20:1024`), into pages 72-79 (banks 36-39, free in every build); all below page 96, so a 1MB Next holds it.
 Keys: stage n kind 0 number n, its intro kind 1, the palette kind 2 number 0.
@@ -33,10 +32,11 @@ green_beret_painted.verify, the pack on a model card (nexclash/esxsim.py serves 
 automap, the alt ROM, DI and the caller), each build on the four recordings: 172,914 hook events IDENTICAL, 22,521
 updates read back (726,437,376 pixels); card reads in 14 intro hooks (90,946 bytes), none at a first view or in play;
 the longest hook 325,372 instructions (the stage's read, the intro's second column), the longest without a card
-read 75,915. No pack and two spoilt-entry cases (stage 2 + intro 3, intro 1 + stage 3): the same recordings IDENTICAL,
-no failures; a pack of another game_id, fits or codec: its header read (512 bytes), refused, the game's own scenery.
-OverSpec, NextZXOS, nxc's loader: card reads in the two intros only (evidence README).
-The .nxc: 64,552 bytes (1.4's was 108,334), the toggle 5,292 bytes (1.4: 49,038).
+read 75,915. No pack and two spoilt-entry cases (stage 2 + intro 3, intro 1 + stage 3): IDENTICAL, no failures; a
+pack of another game_id, fits or codec: its header read (512 bytes), refused, the game's own scenery.
+OverSpec (NextZXOS, nxc's loader): card reads in the two intros only; stage 2 spoilt: it alone unpainted; another
+game's pack: refused at its header.
+The .nxc: 65,292 bytes (1.4: 108,334), the toggle 5,391 bytes (1.4: 49,038).
 
 ## Painted scenery: the design (1.4, 2026-12-01; pilot runs/green_beret/painted-scenery)
 A toggle over 1.3 (kind 3): off is 1.3 byte for byte; on, the owner's painted stages scroll on Layer 2 under the
