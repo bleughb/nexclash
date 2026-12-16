@@ -3088,6 +3088,8 @@ CHANGES = ('1.1: Painted scenery (off at first): every room a painted picture, r
 EXTENSUM = ('the figures\' colours and objects after La Abadia del Crimen Extensum (2016, Daniel Celemin and Manuel '
             'Pazos), and its music by David Canadas: the two parchment themes arranged for the AY; used with their '
             'permission, never to be sold')
+SUNSOFT = ('the Russian letters after Sunsoft\'s (Chelyabinsk, 1994), drawn for their Russian Spellbound Dizzy '
+           'in the font the two games share')
 NOTES = ('Start: the tape\'s loading picture while it builds, held a few seconds (any key); the story on a scroll (any key '
          'skips it); the title (ENTER plays, 1 controls and keys, 2 the story). Keys: A forward, K and L turn, Z moves '
          'Adso, Space drops an object; the Next\'s arrows the same (Down: Adso); Kempston, Mega Drive, Sinclair and '
@@ -3158,8 +3160,9 @@ def package(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks
     f = nxc.set_field(f, game, 'changes', CHANGES)
     f = nxc.set_field(f, game, 'version', RELEASE)     # (the record's is taken only for a build it has stamped)
     credit = nxc.text_fields(f, b'INF1').get('credit', '')
-    if EXTENSUM not in credit:          # the remake's team (Daniel Celemin: never sold, credited in the .nfo)
-        f = nxc.set_field(f, game, 'credit', (credit.split('; ')[0] + '; ' + EXTENSUM).strip('; '))
+    whole = '; '.join(x for x in (credit.split('; ')[0], EXTENSUM, SUNSOFT) if x)   # the remake's team (Daniel Celemin:
+    if credit != whole:                 # never sold) and the Russian letters' (the wiki's languages page), in the .nfo
+        f = nxc.set_field(f, game, 'credit', whole)
     pack = getattr(a, 'nxc_pack', None)
     if pack:                            # the pack keys again right after the menu's lines (the fields above moved them)
         from . import nxb
@@ -4143,7 +4146,7 @@ PACK_SYSTEM = 'spectrum-next'
 PACK_TOGGLE = 'Painted scenery'
 PACK_WHAT = ('Each room of the abbey as one painted picture, read from the .nxb beside the patch as it is entered, and '
              'the painted panel')
-ROOM_CODEC = 'nxc.layer2-256x160-strips-zx0@1'  # an entry: 5 x u16, each strip's stream length (0: the strip is all the
+ROOM_CODEC = 'nxc.layer2-256x160-zx0@1'  # an entry: 5 x u16, each strip's stream length (0: the strip is all the
 ROOM_HEAD = 10                                  # window's paper), then the streams; each unpacks to 8,192 bytes of
                                                 # Layer 2 (32 lines), palette numbers of the patch's own layout (fits)
 _CACHE = {}
@@ -4193,7 +4196,7 @@ def pack_fits(pal):
     """INF1 pack_fits and the pack's fits: the rooms' numbers are this palette layout's (a pack made for another is the
     loader's "other build")."""
     from . import nxb
-    return 'la-abadia-del-crimen.rooms.%08x' % nxb.crc(pal9(pal))
+    return 'rooms.%08x' % nxb.crc(pal9(pal))      # game_id names the game; INF1's pack keys and the menu's lines share 252 bytes
 
 
 def room_entry(pic):

@@ -3144,7 +3144,7 @@ hud_page_end:
 ; items in the scenery not the blanket painted backdrop"). Painted scenery's room pictures are not in the .nex: they are
 ; in the .nxb beside the patch, read by the shared reader (lib/nxb_reader.asm, docs/formats/NXB.md), whose path the
 ; loader writes into nxb_path (INF1 pack_path=40:1024) when the option is on and the pack passed its menu check. An
-; entry is one room (kind 0, the game's room number) in codec nxc.layer2-256x160-strips-zx0@1: 5 x u16, each strip's
+; entry is one room (kind 0, the game's room number) in codec nxc.layer2-256x160-zx0@1: 5 x u16, each strip's
 ; stream length (0: the strip is the paper), then the streams. It is read whole into BUF0 and BUF1 (16K at most, memory
 ; every Next has), its CRC-32 checked the first time it is read this session; pic_get unpacks it. Any failure: no
 ; picture for that room, which the game draws with its own tiles (v_pr 0), and the game plays on. This page is at
