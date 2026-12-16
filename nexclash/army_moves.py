@@ -1256,11 +1256,11 @@ def _negative(z80, name, rzx, stop, mode='default'):
 def _verify(z80, mode, path, quick, whole=None):
     """One replay in a process of its own: -> (mode, path, Counter, examples, states). whole: the recording with its
     separate starts, replayed from each one's own snapshot when the first start's replay desyncs."""
-    c, ex, got = verify(_patch(z80, mode), path, stop=quick, collect=1 if mode == 'enhanced_painted' else 0)
+    c, ex, *got = verify(_patch(z80, mode), path, stop=quick, collect=1 if mode == 'enhanced_painted' else 0)
     if whole and [k for k in c if k.endswith('!')] == ['recording desynced!']:
-        c, ex, got = verify(_patch(z80, mode), whole, stop=quick, collect=1 if mode == 'enhanced_painted' else 0)
+        c, ex, *got = verify(_patch(z80, mode), whole, stop=quick, collect=1 if mode == 'enhanced_painted' else 0)
         c['replayed from each start\'s own snapshot'] += 1
-    return mode, path, c, dict(ex), got
+    return mode, path, c, dict(ex), got[0] if got else []
 
 
 def auto(a, z80, name, out, say):
