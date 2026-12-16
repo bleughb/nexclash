@@ -25,6 +25,2080 @@
     "path": "abadia_del_crimen/abadia_del_crimen.pok",
     "note": "Infinite obedience (0x961C) and Infinite days (0x956C), each checked against the game's code and the patch sites"
    }
+  ],
+  "tapes": [
+   {
+    "set": "[a].tzx",
+    "files": [
+     {
+      "name": "Abadia del Crimen, La (1988)(Opera Soft)(128K)(ES)[a].tzx",
+      "md5": "4d69a9142e83880c594fef478ca7fc33",
+      "path": "abadia_del_crimen/Abadia del Crimen, La (1988)(Opera Soft)(128K)(ES)[a].tzx"
+     }
+    ]
+   },
+   {
+    "set": "[a2].tzx",
+    "files": [
+     {
+      "name": "Abadia del Crimen, La (1988)(Opera Soft)(128K)(ES)[a2].tzx",
+      "md5": "0e97c3d574a4cecdeed09b895153df91",
+      "path": "abadia_del_crimen/Abadia del Crimen, La (1988)(Opera Soft)(128K)(ES)[a2].tzx"
+     }
+    ]
+   }
+  ],
+  "assets": [
+   {
+    "name": "art/fonts/NotoSerif-Bold.ttf",
+    "md5": "ee90700802d504d203e90247f6025499",
+    "path": "abadia_del_crimen/assets/art/fonts/NotoSerif-Bold.ttf"
+   },
+   {
+    "name": "art/fonts/NotoSerif-Regular.ttf",
+    "md5": "f791f270f243168204c114a29934fbb5",
+    "path": "abadia_del_crimen/assets/art/fonts/NotoSerif-Regular.ttf"
+   },
+   {
+    "name": "art/fonts/OFL-LICENSE.txt",
+    "md5": "86d3f3a95c324c9479bd8986968f4327",
+    "path": "abadia_del_crimen/assets/art/fonts/OFL-LICENSE.txt"
+   },
+   {
+    "name": "art/initial.png",
+    "md5": "e5884f7c3ae41217bdc576c00ba76236",
+    "path": "abadia_del_crimen/assets/art/initial.png"
+   },
+   {
+    "name": "art/ornament.png",
+    "md5": "c3efc9d19ac4843e87e3e76b2465a970",
+    "path": "abadia_del_crimen/assets/art/ornament.png"
+   },
+   {
+    "name": "art/scroll_body.png",
+    "md5": "1e6c919588954a653e37e1c19aa403f3",
+    "path": "abadia_del_crimen/assets/art/scroll_body.png"
+   },
+   {
+    "name": "art/scroll_bottom.png",
+    "md5": "d1ec1be61785c6618776fef75d307d15",
+    "path": "abadia_del_crimen/assets/art/scroll_bottom.png"
+   },
+   {
+    "name": "art/scroll_top.png",
+    "md5": "30911ca8756566617142979a52c56407",
+    "path": "abadia_del_crimen/assets/art/scroll_top.png"
+   },
+   {
+    "name": "art/title.png",
+    "md5": "acd02a6a9ae04a3f93ba614961359b5c",
+    "path": "abadia_del_crimen/assets/art/title.png"
+   },
+   {
+    "name": "hud/hud_clear.png",
+    "md5": "0224ffd6f7787dc2d4b1a3fae468e190",
+    "path": "abadia_del_crimen/assets/hud/hud_clear.png"
+   },
+   {
+    "name": "hud/hud_set.png",
+    "md5": "a544252f6e04c2bb3597968713a40c72",
+    "path": "abadia_del_crimen/assets/hud/hud_set.png"
+   },
+   {
+    "name": "music/bells.json",
+    "md5": "7d3344aa2665840dba275b060984344d",
+    "path": "abadia_del_crimen/assets/music/bells.json"
+   },
+   {
+    "name": "music/day1.json",
+    "md5": "e1b0c5bdc6e0d344925afaec4152718a",
+    "path": "abadia_del_crimen/assets/music/day1.json"
+   },
+   {
+    "name": "music/day2.json",
+    "md5": "6ece831b07a0d1a83a1a22421a6b98c1",
+    "path": "abadia_del_crimen/assets/music/day2.json"
+   },
+   {
+    "name": "music/final.json",
+    "md5": "3b7b2deb429d7284f8428c713dcbec40",
+    "path": "abadia_del_crimen/assets/music/final.json"
+   },
+   {
+    "name": "music/intro.json",
+    "md5": "7a28d3e8d6c51a60d97e4bb7f78d7b70",
+    "path": "abadia_del_crimen/assets/music/intro.json"
+   },
+   {
+    "name": "music/night.json",
+    "md5": "d4e8ff71f569c182ebac0b5a5c9639c0",
+    "path": "abadia_del_crimen/assets/music/night.json"
+   },
+   {
+    "name": "paint/figure-4-0c00.png",
+    "md5": "85069d38489294a0ab3977d888d9b105",
+    "path": "abadia_del_crimen/assets/paint/figure-4-0c00.png"
+   },
+   {
+    "name": "paint/figure-4-0cb4.png",
+    "md5": "6a11af2b5eda74bc26efb4b3c160ab58",
+    "path": "abadia_del_crimen/assets/paint/figure-4-0cb4.png"
+   },
+   {
+    "name": "paint/figure-4-0d5e.png",
+    "md5": "2d3a0c2dd60bbaa215e51f4d15e9dfca",
+    "path": "abadia_del_crimen/assets/paint/figure-4-0d5e.png"
+   },
+   {
+    "name": "paint/figure-4-0e08.png",
+    "md5": "6ed4783e7e67e2736ece189785b7ce84",
+    "path": "abadia_del_crimen/assets/paint/figure-4-0e08.png"
+   },
+   {
+    "name": "paint/figure-4-0eb7.png",
+    "md5": "28ad2040f7908d3956dd4f81d0a3847e",
+    "path": "abadia_del_crimen/assets/paint/figure-4-0eb7.png"
+   },
+   {
+    "name": "paint/figure-4-0f66.png",
+    "md5": "7572070f3de906fa8cbfe45996c02dfa",
+    "path": "abadia_del_crimen/assets/paint/figure-4-0f66.png"
+   },
+   {
+    "name": "paint/figure-4-0fea.png",
+    "md5": "fc814a69385a62e63669285c0ff88328",
+    "path": "abadia_del_crimen/assets/paint/figure-4-0fea.png"
+   },
+   {
+    "name": "paint/figure-4-108a.png",
+    "md5": "0607069f6fde8be8a84fe0051c9b7ad1",
+    "path": "abadia_del_crimen/assets/paint/figure-4-108a.png"
+   },
+   {
+    "name": "paint/figure-4-112a.png",
+    "md5": "1dbb85f60c9d776a6baf10930122e803",
+    "path": "abadia_del_crimen/assets/paint/figure-4-112a.png"
+   },
+   {
+    "name": "paint/figure-4-11c5.png",
+    "md5": "3bf472b1cac4c89f344fef9619f2b801",
+    "path": "abadia_del_crimen/assets/paint/figure-4-11c5.png"
+   },
+   {
+    "name": "paint/figure-4-123d.png",
+    "md5": "730043324351a99de6ffe62c32dbafcc",
+    "path": "abadia_del_crimen/assets/paint/figure-4-123d.png"
+   },
+   {
+    "name": "paint/figure-4-12b5.png",
+    "md5": "deaeaedc9283af43896e642cc758a515",
+    "path": "abadia_del_crimen/assets/paint/figure-4-12b5.png"
+   },
+   {
+    "name": "paint/figure-4-1349.png",
+    "md5": "a6402d5472b8752814d3d4bfaca83edf",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1349.png"
+   },
+   {
+    "name": "paint/figure-4-1459.png",
+    "md5": "05f1c5870b9a0523f73b8039738ced59",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1459.png"
+   },
+   {
+    "name": "paint/figure-4-14db.png",
+    "md5": "8e3ce29ff47d69d2f799dcdd06e123de",
+    "path": "abadia_del_crimen/assets/paint/figure-4-14db.png"
+   },
+   {
+    "name": "paint/figure-4-1553.png",
+    "md5": "919f9be3f4ed18c3525e1efd575c5173",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1553.png"
+   },
+   {
+    "name": "paint/figure-4-15cb.png",
+    "md5": "143e13d7e356ee7b5adace4a668adf2c",
+    "path": "abadia_del_crimen/assets/paint/figure-4-15cb.png"
+   },
+   {
+    "name": "paint/figure-4-1648.png",
+    "md5": "005a6214c1d9fbe532776925c4259071",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1648.png"
+   },
+   {
+    "name": "paint/figure-4-16bb.png",
+    "md5": "897bb27b3e2842d72847cb6880a19825",
+    "path": "abadia_del_crimen/assets/paint/figure-4-16bb.png"
+   },
+   {
+    "name": "paint/figure-4-172e.png",
+    "md5": "7b80ac47df1cf57a7cb65189288d410b",
+    "path": "abadia_del_crimen/assets/paint/figure-4-172e.png"
+   },
+   {
+    "name": "paint/figure-4-17b0.png",
+    "md5": "bda381a8359aa035f5ec328efb7ebe66",
+    "path": "abadia_del_crimen/assets/paint/figure-4-17b0.png"
+   },
+   {
+    "name": "paint/figure-4-1828.png",
+    "md5": "8f9bf2297378834e9529e84b506ea149",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1828.png"
+   },
+   {
+    "name": "paint/figure-4-18a0.png",
+    "md5": "8921ba5999a4f074c7dda50fbeb50b03",
+    "path": "abadia_del_crimen/assets/paint/figure-4-18a0.png"
+   },
+   {
+    "name": "paint/figure-4-191d.png",
+    "md5": "a8a52033c4f270e339ca00d8d7fb9499",
+    "path": "abadia_del_crimen/assets/paint/figure-4-191d.png"
+   },
+   {
+    "name": "paint/figure-4-1990.png",
+    "md5": "1688e3bc3f9bdbcea76889a37116271f",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1990.png"
+   },
+   {
+    "name": "paint/figure-4-1a03.png",
+    "md5": "fa9248b39539e124fb609ca5ddae1268",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1a03.png"
+   },
+   {
+    "name": "paint/figure-4-1a35.png",
+    "md5": "4cd8ddd5984c8f9dbd86ee4176f678ee",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1a35.png"
+   },
+   {
+    "name": "paint/figure-4-1a67.png",
+    "md5": "7f9a77ae3895485abf682deffba35f81",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1a67.png"
+   },
+   {
+    "name": "paint/figure-4-1a99.png",
+    "md5": "f2bc012b9e01121c61bf2b8fb01f93f0",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1a99.png"
+   },
+   {
+    "name": "paint/figure-4-1acb.png",
+    "md5": "0ca22f95386b5b3d593b7f96996ca7ec",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1acb.png"
+   },
+   {
+    "name": "paint/figure-4-1afd.png",
+    "md5": "41956d5072a428e24f08d4b2e79675bf",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1afd.png"
+   },
+   {
+    "name": "paint/figure-4-1b2f.png",
+    "md5": "e459cd96c9e15290c6bb77a1817049be",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1b2f.png"
+   },
+   {
+    "name": "paint/figure-4-1b61.png",
+    "md5": "5de734af581516bf4b99d540ff1b1f9f",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1b61.png"
+   },
+   {
+    "name": "paint/figure-4-1b93.png",
+    "md5": "288df8731bf3e7eb87d3391729037c9a",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1b93.png"
+   },
+   {
+    "name": "paint/figure-4-1bc5.png",
+    "md5": "83df03dc1b91acda9d79e8df2a1add53",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1bc5.png"
+   },
+   {
+    "name": "paint/figure-4-1bf7.png",
+    "md5": "4417d708e63f69c62635d857251645f3",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1bf7.png"
+   },
+   {
+    "name": "paint/figure-4-1c29.png",
+    "md5": "30f2a18482a58a8bdf62640fc19b938e",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1c29.png"
+   },
+   {
+    "name": "paint/figure-4-1c5b.png",
+    "md5": "9dbb94b6b08712def6214b6f4f1fd6a4",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1c5b.png"
+   },
+   {
+    "name": "paint/figure-4-1c8d.png",
+    "md5": "b138e3ab8fd378dff6dbd945bf1368d6",
+    "path": "abadia_del_crimen/assets/paint/figure-4-1c8d.png"
+   },
+   {
+    "name": "paint/figure-4-25c0.png",
+    "md5": "b611b60d68f1bc0d98f1aca39212d430",
+    "path": "abadia_del_crimen/assets/paint/figure-4-25c0.png"
+   },
+   {
+    "name": "paint/figure-4-25f0.png",
+    "md5": "1a2ba392718e3a36bf8f57c1c2305618",
+    "path": "abadia_del_crimen/assets/paint/figure-4-25f0.png"
+   },
+   {
+    "name": "paint/figure-4-3c80.png",
+    "md5": "ef48d77110b94fe7367ba5923b9917b3",
+    "path": "abadia_del_crimen/assets/paint/figure-4-3c80.png"
+   },
+   {
+    "name": "paint/figure-4-3cb0.png",
+    "md5": "66998b73b237c4881b43fa22336f6228",
+    "path": "abadia_del_crimen/assets/paint/figure-4-3cb0.png"
+   },
+   {
+    "name": "paint/figure-4-3ce0.png",
+    "md5": "0fdfed6addea305f7377b26f0bfb2dbc",
+    "path": "abadia_del_crimen/assets/paint/figure-4-3ce0.png"
+   },
+   {
+    "name": "paint/figure-4-3d10.png",
+    "md5": "28e3265b9bb5f0754a334130eae84672",
+    "path": "abadia_del_crimen/assets/paint/figure-4-3d10.png"
+   },
+   {
+    "name": "paint/tile-000.png",
+    "md5": "1e48d1fde038277320bd548c147fc6cd",
+    "path": "abadia_del_crimen/assets/paint/tile-000.png"
+   },
+   {
+    "name": "paint/tile-001.png",
+    "md5": "520dcb34ec5211ec476d092d66e8e67f",
+    "path": "abadia_del_crimen/assets/paint/tile-001.png"
+   },
+   {
+    "name": "paint/tile-002.png",
+    "md5": "1a08404031153ad9fe26d6796741624a",
+    "path": "abadia_del_crimen/assets/paint/tile-002.png"
+   },
+   {
+    "name": "paint/tile-003.png",
+    "md5": "d3c8292c739c1a703821981427df0b17",
+    "path": "abadia_del_crimen/assets/paint/tile-003.png"
+   },
+   {
+    "name": "paint/tile-004.png",
+    "md5": "46a3c6eb152e630c51dc68683d7b5b58",
+    "path": "abadia_del_crimen/assets/paint/tile-004.png"
+   },
+   {
+    "name": "paint/tile-005.png",
+    "md5": "6c6f738aee1d1f5066c0d354ecf239e1",
+    "path": "abadia_del_crimen/assets/paint/tile-005.png"
+   },
+   {
+    "name": "paint/tile-006.png",
+    "md5": "34673554c2b6ee186ccc87b8a3013731",
+    "path": "abadia_del_crimen/assets/paint/tile-006.png"
+   },
+   {
+    "name": "paint/tile-007.png",
+    "md5": "5e3e9cdea68bbe499d1a704e55f9684b",
+    "path": "abadia_del_crimen/assets/paint/tile-007.png"
+   },
+   {
+    "name": "paint/tile-008.png",
+    "md5": "589041915f20ff5895cb27df805fc626",
+    "path": "abadia_del_crimen/assets/paint/tile-008.png"
+   },
+   {
+    "name": "paint/tile-009.png",
+    "md5": "ba35bde591669694b768346c8d3c6c03",
+    "path": "abadia_del_crimen/assets/paint/tile-009.png"
+   },
+   {
+    "name": "paint/tile-010.png",
+    "md5": "6dd5c26f575a57d14ac81b7475154a19",
+    "path": "abadia_del_crimen/assets/paint/tile-010.png"
+   },
+   {
+    "name": "paint/tile-011.png",
+    "md5": "d1b546848e2d5361bfb6a5a8b6ca5d3a",
+    "path": "abadia_del_crimen/assets/paint/tile-011.png"
+   },
+   {
+    "name": "paint/tile-012.png",
+    "md5": "7d5db2848f3a7ab50a1c077e63c9fc2c",
+    "path": "abadia_del_crimen/assets/paint/tile-012.png"
+   },
+   {
+    "name": "paint/tile-013.png",
+    "md5": "81a551d2e44d85cbc456b45be20f494d",
+    "path": "abadia_del_crimen/assets/paint/tile-013.png"
+   },
+   {
+    "name": "paint/tile-014.png",
+    "md5": "8fec5691838995ba41e8972c60711089",
+    "path": "abadia_del_crimen/assets/paint/tile-014.png"
+   },
+   {
+    "name": "paint/tile-015.png",
+    "md5": "329e983b5348245f401b8cfdf70fba9c",
+    "path": "abadia_del_crimen/assets/paint/tile-015.png"
+   },
+   {
+    "name": "paint/tile-016.png",
+    "md5": "b07614c59bf1407f8ec2874ee0ff81dc",
+    "path": "abadia_del_crimen/assets/paint/tile-016.png"
+   },
+   {
+    "name": "paint/tile-017.png",
+    "md5": "c3b1263b84308692e63f43d7feffe052",
+    "path": "abadia_del_crimen/assets/paint/tile-017.png"
+   },
+   {
+    "name": "paint/tile-018.png",
+    "md5": "a03271cba297194d3ff2750234bea145",
+    "path": "abadia_del_crimen/assets/paint/tile-018.png"
+   },
+   {
+    "name": "paint/tile-019.png",
+    "md5": "6a24d7d37cc1b6d9489d58e4c375a792",
+    "path": "abadia_del_crimen/assets/paint/tile-019.png"
+   },
+   {
+    "name": "paint/tile-020.png",
+    "md5": "d9f4d5b287a70ddf9d25b94b06bfa050",
+    "path": "abadia_del_crimen/assets/paint/tile-020.png"
+   },
+   {
+    "name": "paint/tile-021.png",
+    "md5": "7502bec515ecd6012d7cc3e68a271a1a",
+    "path": "abadia_del_crimen/assets/paint/tile-021.png"
+   },
+   {
+    "name": "paint/tile-022.png",
+    "md5": "f202bea123ed7194cebfac74b819252e",
+    "path": "abadia_del_crimen/assets/paint/tile-022.png"
+   },
+   {
+    "name": "paint/tile-023.png",
+    "md5": "167e26a9d7edd92f7c74ee4e24601abd",
+    "path": "abadia_del_crimen/assets/paint/tile-023.png"
+   },
+   {
+    "name": "paint/tile-024.png",
+    "md5": "5133558e7466d8d2fb3e140dd1cea00f",
+    "path": "abadia_del_crimen/assets/paint/tile-024.png"
+   },
+   {
+    "name": "paint/tile-025.png",
+    "md5": "64903cde85ad51ce0cc903a949986a75",
+    "path": "abadia_del_crimen/assets/paint/tile-025.png"
+   },
+   {
+    "name": "paint/tile-026.png",
+    "md5": "4541ef0e306d9ec24940f0354d370e01",
+    "path": "abadia_del_crimen/assets/paint/tile-026.png"
+   },
+   {
+    "name": "paint/tile-027.png",
+    "md5": "0e88aea04f27644c30ca5fb8ef2f718a",
+    "path": "abadia_del_crimen/assets/paint/tile-027.png"
+   },
+   {
+    "name": "paint/tile-028.png",
+    "md5": "307b42bf0ec011d4714bb68cbbefea3e",
+    "path": "abadia_del_crimen/assets/paint/tile-028.png"
+   },
+   {
+    "name": "paint/tile-029.png",
+    "md5": "4f63d0531c8ff430a7d7dc6c6c5f9535",
+    "path": "abadia_del_crimen/assets/paint/tile-029.png"
+   },
+   {
+    "name": "paint/tile-030.png",
+    "md5": "505ace95f6db4b824581e1fb8e9790a6",
+    "path": "abadia_del_crimen/assets/paint/tile-030.png"
+   },
+   {
+    "name": "paint/tile-031.png",
+    "md5": "ba2351ee0c302ad168224e2f642d4f8b",
+    "path": "abadia_del_crimen/assets/paint/tile-031.png"
+   },
+   {
+    "name": "paint/tile-032.png",
+    "md5": "245859d57eaacb350cb4b409c1dfb86b",
+    "path": "abadia_del_crimen/assets/paint/tile-032.png"
+   },
+   {
+    "name": "paint/tile-033.png",
+    "md5": "500d8052e4ed0f20bf6aab8301ed0b6d",
+    "path": "abadia_del_crimen/assets/paint/tile-033.png"
+   },
+   {
+    "name": "paint/tile-034.png",
+    "md5": "dcebc32223ffc57f15fb0a05ee21397d",
+    "path": "abadia_del_crimen/assets/paint/tile-034.png"
+   },
+   {
+    "name": "paint/tile-035.png",
+    "md5": "067eaffdb140b60c15977cb4bf4d7708",
+    "path": "abadia_del_crimen/assets/paint/tile-035.png"
+   },
+   {
+    "name": "paint/tile-036.png",
+    "md5": "b1db89fd6e09ba94de12adbccb19b708",
+    "path": "abadia_del_crimen/assets/paint/tile-036.png"
+   },
+   {
+    "name": "paint/tile-037.png",
+    "md5": "c780ba176e5f2c53cb6b0a6ee6f3b6d4",
+    "path": "abadia_del_crimen/assets/paint/tile-037.png"
+   },
+   {
+    "name": "paint/tile-038.png",
+    "md5": "6692aaf14dd5b69b8c3ab21f1e6e645c",
+    "path": "abadia_del_crimen/assets/paint/tile-038.png"
+   },
+   {
+    "name": "paint/tile-039.png",
+    "md5": "d59769ff33d89a44366ff90980d8c8f7",
+    "path": "abadia_del_crimen/assets/paint/tile-039.png"
+   },
+   {
+    "name": "paint/tile-040.png",
+    "md5": "16cc5ae5c8e34b8bffa9159c44c111cf",
+    "path": "abadia_del_crimen/assets/paint/tile-040.png"
+   },
+   {
+    "name": "paint/tile-041.png",
+    "md5": "3f03ddc0ff04a7bee94bd30a72b6d0e5",
+    "path": "abadia_del_crimen/assets/paint/tile-041.png"
+   },
+   {
+    "name": "paint/tile-042.png",
+    "md5": "249b24b25623c36a36f52a7ffe3fbd89",
+    "path": "abadia_del_crimen/assets/paint/tile-042.png"
+   },
+   {
+    "name": "paint/tile-043.png",
+    "md5": "022047653241692b1aaee07261d983f0",
+    "path": "abadia_del_crimen/assets/paint/tile-043.png"
+   },
+   {
+    "name": "paint/tile-044.png",
+    "md5": "26c854b8e67cbc57ec66bdf350d18549",
+    "path": "abadia_del_crimen/assets/paint/tile-044.png"
+   },
+   {
+    "name": "paint/tile-045.png",
+    "md5": "eeb427685dcb3f6b45227b381143e93b",
+    "path": "abadia_del_crimen/assets/paint/tile-045.png"
+   },
+   {
+    "name": "paint/tile-046.png",
+    "md5": "47b9a746aac53a06f54f1ca8005f7884",
+    "path": "abadia_del_crimen/assets/paint/tile-046.png"
+   },
+   {
+    "name": "paint/tile-047.png",
+    "md5": "81fbb05c2f95513f72f94ad4f809da1b",
+    "path": "abadia_del_crimen/assets/paint/tile-047.png"
+   },
+   {
+    "name": "paint/tile-048.png",
+    "md5": "c44a207643f481b7c05cc07e9296732a",
+    "path": "abadia_del_crimen/assets/paint/tile-048.png"
+   },
+   {
+    "name": "paint/tile-049.png",
+    "md5": "18e20227713744c4d82ac3fb0d34f526",
+    "path": "abadia_del_crimen/assets/paint/tile-049.png"
+   },
+   {
+    "name": "paint/tile-050.png",
+    "md5": "d26b8966476c592038cfee8d3c9f2cca",
+    "path": "abadia_del_crimen/assets/paint/tile-050.png"
+   },
+   {
+    "name": "paint/tile-051.png",
+    "md5": "962004b8a549b1bedf9970c2312cf357",
+    "path": "abadia_del_crimen/assets/paint/tile-051.png"
+   },
+   {
+    "name": "paint/tile-052.png",
+    "md5": "57599d311404d88a34c08e00c0683e63",
+    "path": "abadia_del_crimen/assets/paint/tile-052.png"
+   },
+   {
+    "name": "paint/tile-053.png",
+    "md5": "834aaa0172681a17702aebc2beff3be3",
+    "path": "abadia_del_crimen/assets/paint/tile-053.png"
+   },
+   {
+    "name": "paint/tile-054.png",
+    "md5": "ddbde95895bae54edb4737f6eb4c6bac",
+    "path": "abadia_del_crimen/assets/paint/tile-054.png"
+   },
+   {
+    "name": "paint/tile-055.png",
+    "md5": "17449f725ae1c8192988c2a1936586df",
+    "path": "abadia_del_crimen/assets/paint/tile-055.png"
+   },
+   {
+    "name": "paint/tile-056.png",
+    "md5": "39f08478bbe1c2f9f044e342c496d5bf",
+    "path": "abadia_del_crimen/assets/paint/tile-056.png"
+   },
+   {
+    "name": "paint/tile-057.png",
+    "md5": "ee7bacecf9fad0efa14cea47bcb199aa",
+    "path": "abadia_del_crimen/assets/paint/tile-057.png"
+   },
+   {
+    "name": "paint/tile-058.png",
+    "md5": "795be13bc1933128e95bbf0e7bfa406f",
+    "path": "abadia_del_crimen/assets/paint/tile-058.png"
+   },
+   {
+    "name": "paint/tile-059.png",
+    "md5": "820c0e4509005c190beb268f732bf2b1",
+    "path": "abadia_del_crimen/assets/paint/tile-059.png"
+   },
+   {
+    "name": "paint/tile-060.png",
+    "md5": "8c97cd58c3d96879df384be0cce85200",
+    "path": "abadia_del_crimen/assets/paint/tile-060.png"
+   },
+   {
+    "name": "paint/tile-061.png",
+    "md5": "9fc71f8593d3aedc089d4dd7c74ac36f",
+    "path": "abadia_del_crimen/assets/paint/tile-061.png"
+   },
+   {
+    "name": "paint/tile-062.png",
+    "md5": "6abb3e96ab3c62209eaaf7b16b1328af",
+    "path": "abadia_del_crimen/assets/paint/tile-062.png"
+   },
+   {
+    "name": "paint/tile-063.png",
+    "md5": "7a1db0017f1545a076c1233506df6067",
+    "path": "abadia_del_crimen/assets/paint/tile-063.png"
+   },
+   {
+    "name": "paint/tile-064.png",
+    "md5": "3d29228c02fa74dabb76a472074dcc67",
+    "path": "abadia_del_crimen/assets/paint/tile-064.png"
+   },
+   {
+    "name": "paint/tile-065.png",
+    "md5": "0c5818c902bbd0c7912b1a04dc861fe4",
+    "path": "abadia_del_crimen/assets/paint/tile-065.png"
+   },
+   {
+    "name": "paint/tile-066.png",
+    "md5": "3b4a2c92ab725f1be24dd1b767d84c6a",
+    "path": "abadia_del_crimen/assets/paint/tile-066.png"
+   },
+   {
+    "name": "paint/tile-067.png",
+    "md5": "5518f1280d0dcb264a16903e6819a558",
+    "path": "abadia_del_crimen/assets/paint/tile-067.png"
+   },
+   {
+    "name": "paint/tile-068.png",
+    "md5": "1c2c27c3513a00781a8e656555bd3c41",
+    "path": "abadia_del_crimen/assets/paint/tile-068.png"
+   },
+   {
+    "name": "paint/tile-069.png",
+    "md5": "f914f242b95468c17d04201bdeac4eaf",
+    "path": "abadia_del_crimen/assets/paint/tile-069.png"
+   },
+   {
+    "name": "paint/tile-070.png",
+    "md5": "0b6237c4074246552fe2e13f7a0c47a3",
+    "path": "abadia_del_crimen/assets/paint/tile-070.png"
+   },
+   {
+    "name": "paint/tile-071.png",
+    "md5": "1bab9e093572bbf6e4d446785c77427c",
+    "path": "abadia_del_crimen/assets/paint/tile-071.png"
+   },
+   {
+    "name": "paint/tile-072.png",
+    "md5": "46ffd1a1ad585f1a17923a802eea0065",
+    "path": "abadia_del_crimen/assets/paint/tile-072.png"
+   },
+   {
+    "name": "paint/tile-073.png",
+    "md5": "d7666acbbd6a39ab12f79d545d3b609d",
+    "path": "abadia_del_crimen/assets/paint/tile-073.png"
+   },
+   {
+    "name": "paint/tile-074.png",
+    "md5": "07ecac8c352bff4a097732ef6c11f52f",
+    "path": "abadia_del_crimen/assets/paint/tile-074.png"
+   },
+   {
+    "name": "paint/tile-075.png",
+    "md5": "01e831234a2eb1df77e6de12e47f116c",
+    "path": "abadia_del_crimen/assets/paint/tile-075.png"
+   },
+   {
+    "name": "paint/tile-076.png",
+    "md5": "32652599aee8c80ec557264d88424b06",
+    "path": "abadia_del_crimen/assets/paint/tile-076.png"
+   },
+   {
+    "name": "paint/tile-077.png",
+    "md5": "611f1806959a1cf4ce2fe1b6a091e352",
+    "path": "abadia_del_crimen/assets/paint/tile-077.png"
+   },
+   {
+    "name": "paint/tile-078.png",
+    "md5": "016d3f97c7ac719e981344dd852d683c",
+    "path": "abadia_del_crimen/assets/paint/tile-078.png"
+   },
+   {
+    "name": "paint/tile-079.png",
+    "md5": "f40311834cf383a00531ac38c80e9e36",
+    "path": "abadia_del_crimen/assets/paint/tile-079.png"
+   },
+   {
+    "name": "paint/tile-080.png",
+    "md5": "e9a1148fc620fecf33ac0a52f0d7a9e6",
+    "path": "abadia_del_crimen/assets/paint/tile-080.png"
+   },
+   {
+    "name": "paint/tile-081.png",
+    "md5": "22e43b252895a5ac98fcbecf3b936831",
+    "path": "abadia_del_crimen/assets/paint/tile-081.png"
+   },
+   {
+    "name": "paint/tile-082.png",
+    "md5": "95390310dd5c38bd1f916d14a4a0a054",
+    "path": "abadia_del_crimen/assets/paint/tile-082.png"
+   },
+   {
+    "name": "paint/tile-083.png",
+    "md5": "124792bd33fbc3354012f580d3ad9c6f",
+    "path": "abadia_del_crimen/assets/paint/tile-083.png"
+   },
+   {
+    "name": "paint/tile-084.png",
+    "md5": "894dd28bc225922bb38e12bb60b444c7",
+    "path": "abadia_del_crimen/assets/paint/tile-084.png"
+   },
+   {
+    "name": "paint/tile-085.png",
+    "md5": "d8618d967fe2f6421393efa5fae4364c",
+    "path": "abadia_del_crimen/assets/paint/tile-085.png"
+   },
+   {
+    "name": "paint/tile-086.png",
+    "md5": "89608a331db7786c53c2657dede130df",
+    "path": "abadia_del_crimen/assets/paint/tile-086.png"
+   },
+   {
+    "name": "paint/tile-087.png",
+    "md5": "963c8f541ab17721af107d287d3a6f22",
+    "path": "abadia_del_crimen/assets/paint/tile-087.png"
+   },
+   {
+    "name": "paint/tile-088.png",
+    "md5": "820b51e78f991b2838a7f130c81b51df",
+    "path": "abadia_del_crimen/assets/paint/tile-088.png"
+   },
+   {
+    "name": "paint/tile-089.png",
+    "md5": "d13423d2dc1739ec300dbacf9f16957b",
+    "path": "abadia_del_crimen/assets/paint/tile-089.png"
+   },
+   {
+    "name": "paint/tile-090.png",
+    "md5": "b4f5b21aab3ff6dc21f944e7b183dcca",
+    "path": "abadia_del_crimen/assets/paint/tile-090.png"
+   },
+   {
+    "name": "paint/tile-091.png",
+    "md5": "5da06273e83bc1c8fc7fd5e71bd85885",
+    "path": "abadia_del_crimen/assets/paint/tile-091.png"
+   },
+   {
+    "name": "paint/tile-092.png",
+    "md5": "eb947a62a64eae5b249669b3ee44ea67",
+    "path": "abadia_del_crimen/assets/paint/tile-092.png"
+   },
+   {
+    "name": "paint/tile-093.png",
+    "md5": "7297e7b50ec1b48d6784a361d6a1aa6a",
+    "path": "abadia_del_crimen/assets/paint/tile-093.png"
+   },
+   {
+    "name": "paint/tile-094.png",
+    "md5": "5b3e972cca350189a0eaf1effe8b87eb",
+    "path": "abadia_del_crimen/assets/paint/tile-094.png"
+   },
+   {
+    "name": "paint/tile-095.png",
+    "md5": "ca424ba5d6be60e367593e669ea887a6",
+    "path": "abadia_del_crimen/assets/paint/tile-095.png"
+   },
+   {
+    "name": "paint/tile-096.png",
+    "md5": "99705ec024cef4278c002af94a23e096",
+    "path": "abadia_del_crimen/assets/paint/tile-096.png"
+   },
+   {
+    "name": "paint/tile-097.png",
+    "md5": "8576e9451b619eecb16e41d480f3e3bb",
+    "path": "abadia_del_crimen/assets/paint/tile-097.png"
+   },
+   {
+    "name": "paint/tile-098.png",
+    "md5": "85611a2d421f1761ecb2c2f3b2ca56a5",
+    "path": "abadia_del_crimen/assets/paint/tile-098.png"
+   },
+   {
+    "name": "paint/tile-099.png",
+    "md5": "7848270f0dea8f2f66151f3fed4aaaa9",
+    "path": "abadia_del_crimen/assets/paint/tile-099.png"
+   },
+   {
+    "name": "paint/tile-100.png",
+    "md5": "0fe00b05ed1f4957afbfe6a546a7ad45",
+    "path": "abadia_del_crimen/assets/paint/tile-100.png"
+   },
+   {
+    "name": "paint/tile-101.png",
+    "md5": "1761176510b23d0df6dab01aebf41c7b",
+    "path": "abadia_del_crimen/assets/paint/tile-101.png"
+   },
+   {
+    "name": "paint/tile-102.png",
+    "md5": "b3afcf94482b138cbc11086df5538f45",
+    "path": "abadia_del_crimen/assets/paint/tile-102.png"
+   },
+   {
+    "name": "paint/tile-103.png",
+    "md5": "196e8ea87841e8c46d0d367e6011aedc",
+    "path": "abadia_del_crimen/assets/paint/tile-103.png"
+   },
+   {
+    "name": "paint/tile-104.png",
+    "md5": "5bd4e84901b9294013a25e9b410af274",
+    "path": "abadia_del_crimen/assets/paint/tile-104.png"
+   },
+   {
+    "name": "paint/tile-105.png",
+    "md5": "0a8d1ec41226657edebccfe0a87649b8",
+    "path": "abadia_del_crimen/assets/paint/tile-105.png"
+   },
+   {
+    "name": "paint/tile-106.png",
+    "md5": "5b9fd0f656769089cd7c63e6c8562e8e",
+    "path": "abadia_del_crimen/assets/paint/tile-106.png"
+   },
+   {
+    "name": "paint/tile-107.png",
+    "md5": "d4ba0bad2ab35d0d6165a7f643a3f5df",
+    "path": "abadia_del_crimen/assets/paint/tile-107.png"
+   },
+   {
+    "name": "paint/tile-108.png",
+    "md5": "a7fa8a5600733b304731dada63a05e28",
+    "path": "abadia_del_crimen/assets/paint/tile-108.png"
+   },
+   {
+    "name": "paint/tile-109.png",
+    "md5": "95700d5fae91d4a4c25ce355754d960f",
+    "path": "abadia_del_crimen/assets/paint/tile-109.png"
+   },
+   {
+    "name": "paint/tile-110.png",
+    "md5": "596994216686d5fffd65ffe19d009fba",
+    "path": "abadia_del_crimen/assets/paint/tile-110.png"
+   },
+   {
+    "name": "paint/tile-111.png",
+    "md5": "98af1aa7685081b847341da39df2300a",
+    "path": "abadia_del_crimen/assets/paint/tile-111.png"
+   },
+   {
+    "name": "paint/tile-112.png",
+    "md5": "6b972d86ccada561a7806528177d7ee6",
+    "path": "abadia_del_crimen/assets/paint/tile-112.png"
+   },
+   {
+    "name": "paint/tile-113.png",
+    "md5": "373b785881aa3d5062cc256e52203c40",
+    "path": "abadia_del_crimen/assets/paint/tile-113.png"
+   },
+   {
+    "name": "paint/tile-114.png",
+    "md5": "b1c9bbd0eba2d389b3dca7263ab6e6b9",
+    "path": "abadia_del_crimen/assets/paint/tile-114.png"
+   },
+   {
+    "name": "paint/tile-115.png",
+    "md5": "c375410db219dd1bcab3c2748c7153f5",
+    "path": "abadia_del_crimen/assets/paint/tile-115.png"
+   },
+   {
+    "name": "paint/tile-116.png",
+    "md5": "bff39599c4757154706035fc9b7e9b52",
+    "path": "abadia_del_crimen/assets/paint/tile-116.png"
+   },
+   {
+    "name": "paint/tile-117.png",
+    "md5": "b6c6819ced4d7ebadfe9e7e038ef56c3",
+    "path": "abadia_del_crimen/assets/paint/tile-117.png"
+   },
+   {
+    "name": "paint/tile-118.png",
+    "md5": "4b91d2af8c90c2cebb4f9b68e56f263a",
+    "path": "abadia_del_crimen/assets/paint/tile-118.png"
+   },
+   {
+    "name": "paint/tile-119.png",
+    "md5": "32d711586f011893afa021b1382cd7e1",
+    "path": "abadia_del_crimen/assets/paint/tile-119.png"
+   },
+   {
+    "name": "paint/tile-120.png",
+    "md5": "55f662f183d55582aba463462bc9b30d",
+    "path": "abadia_del_crimen/assets/paint/tile-120.png"
+   },
+   {
+    "name": "paint/tile-121.png",
+    "md5": "df7ad36e7a3de19de6d0c1c370dae73c",
+    "path": "abadia_del_crimen/assets/paint/tile-121.png"
+   },
+   {
+    "name": "paint/tile-122.png",
+    "md5": "495d000015be7095ce6c6ef1d528943e",
+    "path": "abadia_del_crimen/assets/paint/tile-122.png"
+   },
+   {
+    "name": "paint/tile-123.png",
+    "md5": "b04d50417bf13e6bd517b640db5e7747",
+    "path": "abadia_del_crimen/assets/paint/tile-123.png"
+   },
+   {
+    "name": "paint/tile-124.png",
+    "md5": "eec8c51c3f1a47bb43d1eade6a80a71a",
+    "path": "abadia_del_crimen/assets/paint/tile-124.png"
+   },
+   {
+    "name": "paint/tile-125.png",
+    "md5": "ab2485702e42036a3a8d66a7643e2d20",
+    "path": "abadia_del_crimen/assets/paint/tile-125.png"
+   },
+   {
+    "name": "paint/tile-126.png",
+    "md5": "b5c0578f0af9e5b5a782b089452b27cd",
+    "path": "abadia_del_crimen/assets/paint/tile-126.png"
+   },
+   {
+    "name": "paint/tile-127.png",
+    "md5": "d9435cd7486fb7be33b47c4137697c58",
+    "path": "abadia_del_crimen/assets/paint/tile-127.png"
+   },
+   {
+    "name": "paint/tile-128.png",
+    "md5": "b2a655b397b666d5fb2293c88a4c22a1",
+    "path": "abadia_del_crimen/assets/paint/tile-128.png"
+   },
+   {
+    "name": "paint/tile-129.png",
+    "md5": "5caf9d8a30701f9437d589fa0679e1cd",
+    "path": "abadia_del_crimen/assets/paint/tile-129.png"
+   },
+   {
+    "name": "paint/tile-130.png",
+    "md5": "e4de1a78fb9c93d356d3ebd2a63b4ae0",
+    "path": "abadia_del_crimen/assets/paint/tile-130.png"
+   },
+   {
+    "name": "paint/tile-131.png",
+    "md5": "f84cd498cef524d91b0ddaf8d13f2232",
+    "path": "abadia_del_crimen/assets/paint/tile-131.png"
+   },
+   {
+    "name": "paint/tile-132.png",
+    "md5": "b3017aa657df40a8efddbd553f0e4949",
+    "path": "abadia_del_crimen/assets/paint/tile-132.png"
+   },
+   {
+    "name": "paint/tile-133.png",
+    "md5": "0f36e5d9ca224dfa0d034d87aac2c733",
+    "path": "abadia_del_crimen/assets/paint/tile-133.png"
+   },
+   {
+    "name": "paint/tile-134.png",
+    "md5": "a01e96820ba586c2bf07707051885321",
+    "path": "abadia_del_crimen/assets/paint/tile-134.png"
+   },
+   {
+    "name": "paint/tile-135.png",
+    "md5": "a1f1f0749fb99aff6c964dc8c6748d74",
+    "path": "abadia_del_crimen/assets/paint/tile-135.png"
+   },
+   {
+    "name": "paint/tile-136.png",
+    "md5": "bc78303e48b91356add225ae5ae18574",
+    "path": "abadia_del_crimen/assets/paint/tile-136.png"
+   },
+   {
+    "name": "paint/tile-137.png",
+    "md5": "ea8362522e1956db89ab648aad4b1ca4",
+    "path": "abadia_del_crimen/assets/paint/tile-137.png"
+   },
+   {
+    "name": "paint/tile-138.png",
+    "md5": "bc5a54d86972710a8d6909f9103bbbe2",
+    "path": "abadia_del_crimen/assets/paint/tile-138.png"
+   },
+   {
+    "name": "paint/tile-139.png",
+    "md5": "33b8b0248b8d904c85e902299500af45",
+    "path": "abadia_del_crimen/assets/paint/tile-139.png"
+   },
+   {
+    "name": "paint/tile-140.png",
+    "md5": "bdf6efb9bbe5adaa4a4d0447734ae3fc",
+    "path": "abadia_del_crimen/assets/paint/tile-140.png"
+   },
+   {
+    "name": "paint/tile-141.png",
+    "md5": "5ad0037bc8b973ca64970d34023f651e",
+    "path": "abadia_del_crimen/assets/paint/tile-141.png"
+   },
+   {
+    "name": "paint/tile-142.png",
+    "md5": "90cfc4cefca0e6d825d20752886fec12",
+    "path": "abadia_del_crimen/assets/paint/tile-142.png"
+   },
+   {
+    "name": "paint/tile-143.png",
+    "md5": "f25b4a0a35735db2813a617cb6238fe5",
+    "path": "abadia_del_crimen/assets/paint/tile-143.png"
+   },
+   {
+    "name": "paint/tile-144.png",
+    "md5": "ca9d127b8abad21c88ec3560dbd0d34a",
+    "path": "abadia_del_crimen/assets/paint/tile-144.png"
+   },
+   {
+    "name": "paint/tile-145.png",
+    "md5": "7bcae45045e22344d7c289d5a9da0bf7",
+    "path": "abadia_del_crimen/assets/paint/tile-145.png"
+   },
+   {
+    "name": "paint/tile-146.png",
+    "md5": "4ed29fdf75e79a4b6232a60f157228ec",
+    "path": "abadia_del_crimen/assets/paint/tile-146.png"
+   },
+   {
+    "name": "paint/tile-147.png",
+    "md5": "308ff9ecade7bcf07fe8a9604139cd7e",
+    "path": "abadia_del_crimen/assets/paint/tile-147.png"
+   },
+   {
+    "name": "paint/tile-148.png",
+    "md5": "dc1228320ca697b3df07fb3b2a8bf679",
+    "path": "abadia_del_crimen/assets/paint/tile-148.png"
+   },
+   {
+    "name": "paint/tile-149.png",
+    "md5": "5738e8c749f949ff068f8c56b9375b4b",
+    "path": "abadia_del_crimen/assets/paint/tile-149.png"
+   },
+   {
+    "name": "paint/tile-150.png",
+    "md5": "783593698aa5f38d5f65cd7208f4a22e",
+    "path": "abadia_del_crimen/assets/paint/tile-150.png"
+   },
+   {
+    "name": "paint/tile-151.png",
+    "md5": "75f601ccf944697886bd753bfb05fdda",
+    "path": "abadia_del_crimen/assets/paint/tile-151.png"
+   },
+   {
+    "name": "paint/tile-152.png",
+    "md5": "8591e9ebde686dfd5e0d6d5165cbf276",
+    "path": "abadia_del_crimen/assets/paint/tile-152.png"
+   },
+   {
+    "name": "paint/tile-153.png",
+    "md5": "de2241844c628f92ab1cc6a91642251c",
+    "path": "abadia_del_crimen/assets/paint/tile-153.png"
+   },
+   {
+    "name": "paint/tile-154.png",
+    "md5": "646ac9f416cd8530fdcd92ffe12e56e1",
+    "path": "abadia_del_crimen/assets/paint/tile-154.png"
+   },
+   {
+    "name": "paint/tile-155.png",
+    "md5": "ead253f5684834490ed3cb0b14adce01",
+    "path": "abadia_del_crimen/assets/paint/tile-155.png"
+   },
+   {
+    "name": "paint/tile-156.png",
+    "md5": "c97ad203015f80a2abf6e01d974d39a9",
+    "path": "abadia_del_crimen/assets/paint/tile-156.png"
+   },
+   {
+    "name": "paint/tile-157.png",
+    "md5": "2733ef7592126ab8300fa1a38814679a",
+    "path": "abadia_del_crimen/assets/paint/tile-157.png"
+   },
+   {
+    "name": "paint/tile-158.png",
+    "md5": "258d4dc25bb94f1bacb2f4559db4954a",
+    "path": "abadia_del_crimen/assets/paint/tile-158.png"
+   },
+   {
+    "name": "paint/tile-159.png",
+    "md5": "488d06c61bd07f09aece1f3bf1fc1d3a",
+    "path": "abadia_del_crimen/assets/paint/tile-159.png"
+   },
+   {
+    "name": "paint/tile-160.png",
+    "md5": "ea737a6ee952267fe40e50eaaa50089c",
+    "path": "abadia_del_crimen/assets/paint/tile-160.png"
+   },
+   {
+    "name": "paint/tile-161.png",
+    "md5": "11bfdb9cd495b705e835c6612298bbce",
+    "path": "abadia_del_crimen/assets/paint/tile-161.png"
+   },
+   {
+    "name": "paint/tile-162.png",
+    "md5": "b397944e6fa65ce2bfa9130ed4123171",
+    "path": "abadia_del_crimen/assets/paint/tile-162.png"
+   },
+   {
+    "name": "paint/tile-163.png",
+    "md5": "c55d9a75f40ba0fd22a5a8f60bce886e",
+    "path": "abadia_del_crimen/assets/paint/tile-163.png"
+   },
+   {
+    "name": "paint/tile-164.png",
+    "md5": "48ad9041928a34013a65d6f8d21a974b",
+    "path": "abadia_del_crimen/assets/paint/tile-164.png"
+   },
+   {
+    "name": "paint/tile-165.png",
+    "md5": "2aeaafd1135325df263c97f12b83bc6e",
+    "path": "abadia_del_crimen/assets/paint/tile-165.png"
+   },
+   {
+    "name": "paint/tile-166.png",
+    "md5": "35a2a93c484326840e3c7950ada24fb8",
+    "path": "abadia_del_crimen/assets/paint/tile-166.png"
+   },
+   {
+    "name": "paint/tile-167.png",
+    "md5": "3e8e76bb0901366009d475016b55d091",
+    "path": "abadia_del_crimen/assets/paint/tile-167.png"
+   },
+   {
+    "name": "paint/tile-168.png",
+    "md5": "06b541ae0d676ae1ae8e02b2b0ba646c",
+    "path": "abadia_del_crimen/assets/paint/tile-168.png"
+   },
+   {
+    "name": "paint/tile-169.png",
+    "md5": "3e7ea3f76057e8a6c932859303f8239f",
+    "path": "abadia_del_crimen/assets/paint/tile-169.png"
+   },
+   {
+    "name": "paint/tile-170.png",
+    "md5": "52199b7dbc58430b9fc8b0998048525b",
+    "path": "abadia_del_crimen/assets/paint/tile-170.png"
+   },
+   {
+    "name": "paint/tile-171.png",
+    "md5": "8faa71c281318bc2f6b9fbe1c5d24990",
+    "path": "abadia_del_crimen/assets/paint/tile-171.png"
+   },
+   {
+    "name": "paint/tile-172.png",
+    "md5": "12b7df59e155c6efe571554254cb4b5e",
+    "path": "abadia_del_crimen/assets/paint/tile-172.png"
+   },
+   {
+    "name": "paint/tile-173.png",
+    "md5": "779795152f62cddc25fe72d7ccf805f7",
+    "path": "abadia_del_crimen/assets/paint/tile-173.png"
+   },
+   {
+    "name": "paint/tile-174.png",
+    "md5": "ba835a105b97303d4478c396d9cb6517",
+    "path": "abadia_del_crimen/assets/paint/tile-174.png"
+   },
+   {
+    "name": "paint/tile-175.png",
+    "md5": "5ac09cb9ae05fc3c89d44635276153df",
+    "path": "abadia_del_crimen/assets/paint/tile-175.png"
+   },
+   {
+    "name": "paint/tile-176.png",
+    "md5": "7e378960a0402fe2c4b704ca2c263190",
+    "path": "abadia_del_crimen/assets/paint/tile-176.png"
+   },
+   {
+    "name": "paint/tile-177.png",
+    "md5": "8c2ce8a500c568e97b3d11c0f1810592",
+    "path": "abadia_del_crimen/assets/paint/tile-177.png"
+   },
+   {
+    "name": "paint/tile-178.png",
+    "md5": "a0ca6d209c730a3e0b39e990dfe8c69d",
+    "path": "abadia_del_crimen/assets/paint/tile-178.png"
+   },
+   {
+    "name": "paint/tile-179.png",
+    "md5": "592954fc7c21bc5c45062e7b81af902d",
+    "path": "abadia_del_crimen/assets/paint/tile-179.png"
+   },
+   {
+    "name": "paint/tile-180.png",
+    "md5": "91409e3ca5762cbe1edb7de20b6d2c22",
+    "path": "abadia_del_crimen/assets/paint/tile-180.png"
+   },
+   {
+    "name": "paint/tile-181.png",
+    "md5": "021e665042bfa92c4456e6acd1af889a",
+    "path": "abadia_del_crimen/assets/paint/tile-181.png"
+   },
+   {
+    "name": "paint/tile-182.png",
+    "md5": "7196f3a5a1e382c10896d8b978735094",
+    "path": "abadia_del_crimen/assets/paint/tile-182.png"
+   },
+   {
+    "name": "paint/tile-183.png",
+    "md5": "136efc8caf2070b7bab908a6aa3f566e",
+    "path": "abadia_del_crimen/assets/paint/tile-183.png"
+   },
+   {
+    "name": "paint/tile-184.png",
+    "md5": "ba6f65dbf000cc8cfd27b275bd47397e",
+    "path": "abadia_del_crimen/assets/paint/tile-184.png"
+   },
+   {
+    "name": "paint/tile-185.png",
+    "md5": "cd782c4d3d2a763e7d07960055a25645",
+    "path": "abadia_del_crimen/assets/paint/tile-185.png"
+   },
+   {
+    "name": "paint/tile-186.png",
+    "md5": "fe7da84e1e49faaf22e011a5a977ddf3",
+    "path": "abadia_del_crimen/assets/paint/tile-186.png"
+   },
+   {
+    "name": "paint/tile-187.png",
+    "md5": "0f677acde44328c7427db167a30c10f2",
+    "path": "abadia_del_crimen/assets/paint/tile-187.png"
+   },
+   {
+    "name": "paint/tile-188.png",
+    "md5": "7f5d77786972beb40173cc8939f27e39",
+    "path": "abadia_del_crimen/assets/paint/tile-188.png"
+   },
+   {
+    "name": "paint/tile-189.png",
+    "md5": "2cab1ae9be78b98c2f162bbfd729e54f",
+    "path": "abadia_del_crimen/assets/paint/tile-189.png"
+   },
+   {
+    "name": "paint/tile-190.png",
+    "md5": "25d12686ec5218a98a5446fc6f8cdac1",
+    "path": "abadia_del_crimen/assets/paint/tile-190.png"
+   },
+   {
+    "name": "paint/tile-191.png",
+    "md5": "92bf55af9d04348cc47ee368c13a35d4",
+    "path": "abadia_del_crimen/assets/paint/tile-191.png"
+   },
+   {
+    "name": "paint/tile-192.png",
+    "md5": "b44a0a1fd1948b35b4714897485e0914",
+    "path": "abadia_del_crimen/assets/paint/tile-192.png"
+   },
+   {
+    "name": "paint/tile-193.png",
+    "md5": "45ae061519f4f15b1f49c56e84bfa5f8",
+    "path": "abadia_del_crimen/assets/paint/tile-193.png"
+   },
+   {
+    "name": "paint/tile-194.png",
+    "md5": "24f236bb10f28de6183ffd09248374a3",
+    "path": "abadia_del_crimen/assets/paint/tile-194.png"
+   },
+   {
+    "name": "paint/tile-195.png",
+    "md5": "cbcec2e1308272913e7f6ff8849e9b86",
+    "path": "abadia_del_crimen/assets/paint/tile-195.png"
+   },
+   {
+    "name": "paint/tile-196.png",
+    "md5": "b9adf4aa53a2992fb472336e68cde21a",
+    "path": "abadia_del_crimen/assets/paint/tile-196.png"
+   },
+   {
+    "name": "paint/tile-197.png",
+    "md5": "2ea7a5ef62cc5a6b2758ad4119c92680",
+    "path": "abadia_del_crimen/assets/paint/tile-197.png"
+   },
+   {
+    "name": "paint/tile-198.png",
+    "md5": "f5d5c1808856f04c834fc0b8f8d920b4",
+    "path": "abadia_del_crimen/assets/paint/tile-198.png"
+   },
+   {
+    "name": "paint/tile-199.png",
+    "md5": "f912193e041f792c757276a5765226c8",
+    "path": "abadia_del_crimen/assets/paint/tile-199.png"
+   },
+   {
+    "name": "paint/tile-200.png",
+    "md5": "c3d9efef1ea12f866e6343946f94d9d1",
+    "path": "abadia_del_crimen/assets/paint/tile-200.png"
+   },
+   {
+    "name": "paint/tile-201.png",
+    "md5": "831ddc76d685238ffe55ab1a8e2dfe9a",
+    "path": "abadia_del_crimen/assets/paint/tile-201.png"
+   },
+   {
+    "name": "paint/tile-202.png",
+    "md5": "3fbde0d98fa9bf7f63f99a247302bcfe",
+    "path": "abadia_del_crimen/assets/paint/tile-202.png"
+   },
+   {
+    "name": "paint/tile-203.png",
+    "md5": "42562e43090a996088fa0cb6a6d620d3",
+    "path": "abadia_del_crimen/assets/paint/tile-203.png"
+   },
+   {
+    "name": "paint/tile-204.png",
+    "md5": "16761946f19be85d310ef2c770697021",
+    "path": "abadia_del_crimen/assets/paint/tile-204.png"
+   },
+   {
+    "name": "paint/tile-205.png",
+    "md5": "6fd10774c715b308384a0551e16f2b4c",
+    "path": "abadia_del_crimen/assets/paint/tile-205.png"
+   },
+   {
+    "name": "paint/tile-206.png",
+    "md5": "ba4381cd6676a18ca040debd07a06356",
+    "path": "abadia_del_crimen/assets/paint/tile-206.png"
+   },
+   {
+    "name": "paint/tile-207.png",
+    "md5": "68b77f131366e80215e11a579d04a7e3",
+    "path": "abadia_del_crimen/assets/paint/tile-207.png"
+   },
+   {
+    "name": "paint/tile-208.png",
+    "md5": "aa26e95743f2489bd6424c59b0109218",
+    "path": "abadia_del_crimen/assets/paint/tile-208.png"
+   },
+   {
+    "name": "paint/tile-209.png",
+    "md5": "0f85b5133bbb3eff1dc1121634e2940d",
+    "path": "abadia_del_crimen/assets/paint/tile-209.png"
+   },
+   {
+    "name": "paint/tile-210.png",
+    "md5": "f6b0fa7ee528e021b9365d69119393b5",
+    "path": "abadia_del_crimen/assets/paint/tile-210.png"
+   },
+   {
+    "name": "paint/tile-211.png",
+    "md5": "f826570539197c86a0ed72f7606f0858",
+    "path": "abadia_del_crimen/assets/paint/tile-211.png"
+   },
+   {
+    "name": "paint/tile-212.png",
+    "md5": "53b5737ff518a1c0cf0a8fe7b28128ca",
+    "path": "abadia_del_crimen/assets/paint/tile-212.png"
+   },
+   {
+    "name": "paint/tile-213.png",
+    "md5": "9a23f17af308a7c254318833101d66a4",
+    "path": "abadia_del_crimen/assets/paint/tile-213.png"
+   },
+   {
+    "name": "paint/tile-214.png",
+    "md5": "e11ca1f25a9f560d200401dfddf20c1d",
+    "path": "abadia_del_crimen/assets/paint/tile-214.png"
+   },
+   {
+    "name": "paint/tile-215.png",
+    "md5": "fdd5dd1f5547c8ede2abc082b0c293ec",
+    "path": "abadia_del_crimen/assets/paint/tile-215.png"
+   },
+   {
+    "name": "paint/tile-216.png",
+    "md5": "b5e4af0bedca68a5aac5f26597858872",
+    "path": "abadia_del_crimen/assets/paint/tile-216.png"
+   },
+   {
+    "name": "paint/tile-217.png",
+    "md5": "f408197dc980f14ff50344ab3b724fa0",
+    "path": "abadia_del_crimen/assets/paint/tile-217.png"
+   },
+   {
+    "name": "paint/tile-218.png",
+    "md5": "3c61ceddb50b1b65ad2b5a06ee303e7b",
+    "path": "abadia_del_crimen/assets/paint/tile-218.png"
+   },
+   {
+    "name": "paint/tile-219.png",
+    "md5": "38ce490813dc2f8bd8fddb952f7635be",
+    "path": "abadia_del_crimen/assets/paint/tile-219.png"
+   },
+   {
+    "name": "paint/tile-220.png",
+    "md5": "6cef3c362016057bfe879965ee14d95d",
+    "path": "abadia_del_crimen/assets/paint/tile-220.png"
+   },
+   {
+    "name": "paint/tile-221.png",
+    "md5": "36cccbcaf48152be470ce7b61165e59e",
+    "path": "abadia_del_crimen/assets/paint/tile-221.png"
+   },
+   {
+    "name": "paint/tile-222.png",
+    "md5": "fca25ff0eba8d93b97b9d95639460807",
+    "path": "abadia_del_crimen/assets/paint/tile-222.png"
+   },
+   {
+    "name": "paint/tile-223.png",
+    "md5": "073b289907fe5d80473581272055590e",
+    "path": "abadia_del_crimen/assets/paint/tile-223.png"
+   },
+   {
+    "name": "paint/tile-224.png",
+    "md5": "f58e7b4d59fcfefba993519679dad5be",
+    "path": "abadia_del_crimen/assets/paint/tile-224.png"
+   },
+   {
+    "name": "paint/tile-225.png",
+    "md5": "79ffb3ede777d72bb6df5abf479d10a5",
+    "path": "abadia_del_crimen/assets/paint/tile-225.png"
+   },
+   {
+    "name": "paint/tile-226.png",
+    "md5": "089bf82a191b044b1bab871e5beb7dd1",
+    "path": "abadia_del_crimen/assets/paint/tile-226.png"
+   },
+   {
+    "name": "paint/tile-227.png",
+    "md5": "33b25b32cefdcc7c2c5ac39ef762331f",
+    "path": "abadia_del_crimen/assets/paint/tile-227.png"
+   },
+   {
+    "name": "paint/tile-228.png",
+    "md5": "980f38679b7270f761b3ad165d70d116",
+    "path": "abadia_del_crimen/assets/paint/tile-228.png"
+   },
+   {
+    "name": "paint/tile-229.png",
+    "md5": "fe78e31c935b6d40336694e977ba26ce",
+    "path": "abadia_del_crimen/assets/paint/tile-229.png"
+   },
+   {
+    "name": "paint/tile-230.png",
+    "md5": "4cbcbfd555c9c08462bc0a85de0c5a38",
+    "path": "abadia_del_crimen/assets/paint/tile-230.png"
+   },
+   {
+    "name": "paint/tile-231.png",
+    "md5": "9b2944e1740cf3e5b5622777c716b66d",
+    "path": "abadia_del_crimen/assets/paint/tile-231.png"
+   },
+   {
+    "name": "paint/tile-232.png",
+    "md5": "66926ccb59b991c8d58318ab76275aba",
+    "path": "abadia_del_crimen/assets/paint/tile-232.png"
+   },
+   {
+    "name": "paint/tile-233.png",
+    "md5": "d7453b0eabe3a621ab273cab2b05897d",
+    "path": "abadia_del_crimen/assets/paint/tile-233.png"
+   },
+   {
+    "name": "paint/tile-234.png",
+    "md5": "a56b7340a649633e5b9c095e89aa7d60",
+    "path": "abadia_del_crimen/assets/paint/tile-234.png"
+   },
+   {
+    "name": "paint/tile-235.png",
+    "md5": "06162559edfb5a9f48e2ad04d1c10e31",
+    "path": "abadia_del_crimen/assets/paint/tile-235.png"
+   },
+   {
+    "name": "paint/tile-236.png",
+    "md5": "7a550aa7d0e69bbc8b6f73d9e15b9ef9",
+    "path": "abadia_del_crimen/assets/paint/tile-236.png"
+   },
+   {
+    "name": "paint/tile-237.png",
+    "md5": "957e5d2c5cbe03f3d094a9e5ae67a9d1",
+    "path": "abadia_del_crimen/assets/paint/tile-237.png"
+   },
+   {
+    "name": "paint/tile-238.png",
+    "md5": "88f5da6cc2027884ff09cd5627587688",
+    "path": "abadia_del_crimen/assets/paint/tile-238.png"
+   },
+   {
+    "name": "paint/tile-239.png",
+    "md5": "cfde616e7aab6a4407735bb3363f9bfc",
+    "path": "abadia_del_crimen/assets/paint/tile-239.png"
+   },
+   {
+    "name": "paint/tile-240.png",
+    "md5": "d5594d38aa494f5b29be5d00134a4b9d",
+    "path": "abadia_del_crimen/assets/paint/tile-240.png"
+   },
+   {
+    "name": "paint/tile-241.png",
+    "md5": "63ba11765ff9335c77e0b8d339d7fbf0",
+    "path": "abadia_del_crimen/assets/paint/tile-241.png"
+   },
+   {
+    "name": "paint/tile-242.png",
+    "md5": "2680a08dd02d8e2eb22c5158c08215fa",
+    "path": "abadia_del_crimen/assets/paint/tile-242.png"
+   },
+   {
+    "name": "paint/tile-243.png",
+    "md5": "8e7db82a299e7a10efd391fe234cb144",
+    "path": "abadia_del_crimen/assets/paint/tile-243.png"
+   },
+   {
+    "name": "paint/tile-244.png",
+    "md5": "fa7cff7c4aa5f1cf50befff3e91b9f26",
+    "path": "abadia_del_crimen/assets/paint/tile-244.png"
+   },
+   {
+    "name": "paint/tile-245.png",
+    "md5": "b7dc5f192ef2e98c1a3e4ba46357a03e",
+    "path": "abadia_del_crimen/assets/paint/tile-245.png"
+   },
+   {
+    "name": "paint/tile-246.png",
+    "md5": "494f43bde2b4f4ace96eddc30ce4b687",
+    "path": "abadia_del_crimen/assets/paint/tile-246.png"
+   },
+   {
+    "name": "paint/tile-247.png",
+    "md5": "214afc2344385743c1dfcb82b87c4b5b",
+    "path": "abadia_del_crimen/assets/paint/tile-247.png"
+   },
+   {
+    "name": "paint/tile-248.png",
+    "md5": "80b61ea69c53ce8d4bac893926a88e19",
+    "path": "abadia_del_crimen/assets/paint/tile-248.png"
+   },
+   {
+    "name": "paint/tile-249.png",
+    "md5": "31415d689dcfb832bd726b7f2e0579f9",
+    "path": "abadia_del_crimen/assets/paint/tile-249.png"
+   },
+   {
+    "name": "paint/tile-250.png",
+    "md5": "3f22269fbf6798ee73f0ae500c6463af",
+    "path": "abadia_del_crimen/assets/paint/tile-250.png"
+   },
+   {
+    "name": "paint/tile-251.png",
+    "md5": "05b52fe2c8be496a0e1f6003da2dde0f",
+    "path": "abadia_del_crimen/assets/paint/tile-251.png"
+   },
+   {
+    "name": "paint/tile-252.png",
+    "md5": "59ebf508ef1b35ae5a8aca6c28d2c982",
+    "path": "abadia_del_crimen/assets/paint/tile-252.png"
+   },
+   {
+    "name": "paint/tile-253.png",
+    "md5": "7b4539c6ac86ffc1c479d3224b7f8875",
+    "path": "abadia_del_crimen/assets/paint/tile-253.png"
+   },
+   {
+    "name": "paint/tile-254.png",
+    "md5": "6b3e43155a943aff0cb4a695c94d423b",
+    "path": "abadia_del_crimen/assets/paint/tile-254.png"
+   },
+   {
+    "name": "paint/tile-255.png",
+    "md5": "ac315a3be9dc6275212c0593ec6236fa",
+    "path": "abadia_del_crimen/assets/paint/tile-255.png"
+   },
+   {
+    "name": "rooms/room_001.png",
+    "md5": "3d0140148091cf18647f74114e30c9ec",
+    "path": "abadia_del_crimen/assets/rooms/room_001.png"
+   },
+   {
+    "name": "rooms/room_002.png",
+    "md5": "9f0d460b7f6f16633cb15f49120ce13a",
+    "path": "abadia_del_crimen/assets/rooms/room_002.png"
+   },
+   {
+    "name": "rooms/room_003.png",
+    "md5": "583bca4759d1190ccd48e80d4b3250ca",
+    "path": "abadia_del_crimen/assets/rooms/room_003.png"
+   },
+   {
+    "name": "rooms/room_004.png",
+    "md5": "a21725f216e3e2656a4ab2df49e440d4",
+    "path": "abadia_del_crimen/assets/rooms/room_004.png"
+   },
+   {
+    "name": "rooms/room_005.png",
+    "md5": "7a290f78ccc472148abf149dc5914e30",
+    "path": "abadia_del_crimen/assets/rooms/room_005.png"
+   },
+   {
+    "name": "rooms/room_006.png",
+    "md5": "741afebfd5ff944f9b279389f56104ee",
+    "path": "abadia_del_crimen/assets/rooms/room_006.png"
+   },
+   {
+    "name": "rooms/room_007.png",
+    "md5": "8a4544efbdf1e43899838abb6d724f3e",
+    "path": "abadia_del_crimen/assets/rooms/room_007.png"
+   },
+   {
+    "name": "rooms/room_008.png",
+    "md5": "87d4289cfcf41970cdb21d12ab2f2a45",
+    "path": "abadia_del_crimen/assets/rooms/room_008.png"
+   },
+   {
+    "name": "rooms/room_009.png",
+    "md5": "df4fb5d3ab4952cbc40d67918c3e520b",
+    "path": "abadia_del_crimen/assets/rooms/room_009.png"
+   },
+   {
+    "name": "rooms/room_010.png",
+    "md5": "42dbee7ead63c5106e4881bc5819bfd8",
+    "path": "abadia_del_crimen/assets/rooms/room_010.png"
+   },
+   {
+    "name": "rooms/room_011.png",
+    "md5": "d8ab2ad355e9a721ca67c72511620ca9",
+    "path": "abadia_del_crimen/assets/rooms/room_011.png"
+   },
+   {
+    "name": "rooms/room_012.png",
+    "md5": "85cb537696b371b4be992f135634f68b",
+    "path": "abadia_del_crimen/assets/rooms/room_012.png"
+   },
+   {
+    "name": "rooms/room_013.png",
+    "md5": "83fde4d883cf5e1905c8ee25cd4b6ee6",
+    "path": "abadia_del_crimen/assets/rooms/room_013.png"
+   },
+   {
+    "name": "rooms/room_014.png",
+    "md5": "9c3d298327ecec5e203f048b34ffb608",
+    "path": "abadia_del_crimen/assets/rooms/room_014.png"
+   },
+   {
+    "name": "rooms/room_015.png",
+    "md5": "5a6027d7d9f5395e9f800c9c7a26a5bc",
+    "path": "abadia_del_crimen/assets/rooms/room_015.png"
+   },
+   {
+    "name": "rooms/room_016.png",
+    "md5": "4838c74cc4f409c1d32cb61bf5aa8c7e",
+    "path": "abadia_del_crimen/assets/rooms/room_016.png"
+   },
+   {
+    "name": "rooms/room_017.png",
+    "md5": "bd4755907ec89e2378fd343dc9c0b92a",
+    "path": "abadia_del_crimen/assets/rooms/room_017.png"
+   },
+   {
+    "name": "rooms/room_018.png",
+    "md5": "4edca313d1993248873890c1480abc66",
+    "path": "abadia_del_crimen/assets/rooms/room_018.png"
+   },
+   {
+    "name": "rooms/room_019.png",
+    "md5": "3398c17f41556dcc1fba315a28dcf71e",
+    "path": "abadia_del_crimen/assets/rooms/room_019.png"
+   },
+   {
+    "name": "rooms/room_020.png",
+    "md5": "5df26973727155a032dfffd3ed6e5a70",
+    "path": "abadia_del_crimen/assets/rooms/room_020.png"
+   },
+   {
+    "name": "rooms/room_021.png",
+    "md5": "2eb7384350e82e75fb3a67c93696bdc9",
+    "path": "abadia_del_crimen/assets/rooms/room_021.png"
+   },
+   {
+    "name": "rooms/room_022.png",
+    "md5": "28c7d12e4243a38c65bd58d38cc2d325",
+    "path": "abadia_del_crimen/assets/rooms/room_022.png"
+   },
+   {
+    "name": "rooms/room_023.png",
+    "md5": "3e290626b8f39408d0d3ed1f6d1da8ce",
+    "path": "abadia_del_crimen/assets/rooms/room_023.png"
+   },
+   {
+    "name": "rooms/room_024.png",
+    "md5": "9c7e5b39b1a3d9d1f03c75e2d58379a7",
+    "path": "abadia_del_crimen/assets/rooms/room_024.png"
+   },
+   {
+    "name": "rooms/room_025.png",
+    "md5": "f01495c9e30c410ae78154891f8b3cde",
+    "path": "abadia_del_crimen/assets/rooms/room_025.png"
+   },
+   {
+    "name": "rooms/room_026.png",
+    "md5": "963fe4506bc686c37e3fd8b461de0d86",
+    "path": "abadia_del_crimen/assets/rooms/room_026.png"
+   },
+   {
+    "name": "rooms/room_027.png",
+    "md5": "d40097d559ddf5c53b3088e8eab92bcb",
+    "path": "abadia_del_crimen/assets/rooms/room_027.png"
+   },
+   {
+    "name": "rooms/room_028.png",
+    "md5": "cc3e064d373db1c73f9aab86c6840c8d",
+    "path": "abadia_del_crimen/assets/rooms/room_028.png"
+   },
+   {
+    "name": "rooms/room_029.png",
+    "md5": "31ed5bc87ce1dff7353c300a943a04ad",
+    "path": "abadia_del_crimen/assets/rooms/room_029.png"
+   },
+   {
+    "name": "rooms/room_030.png",
+    "md5": "0a5d547f142d14fd4e722b93b37e7f5c",
+    "path": "abadia_del_crimen/assets/rooms/room_030.png"
+   },
+   {
+    "name": "rooms/room_031.png",
+    "md5": "9c855ced6e82b145f01808ec6743dca1",
+    "path": "abadia_del_crimen/assets/rooms/room_031.png"
+   },
+   {
+    "name": "rooms/room_032.png",
+    "md5": "c8be2cb222d9957b0f4365fbbce6ea90",
+    "path": "abadia_del_crimen/assets/rooms/room_032.png"
+   },
+   {
+    "name": "rooms/room_033.png",
+    "md5": "149edfd24c5063efb94f41897ba44451",
+    "path": "abadia_del_crimen/assets/rooms/room_033.png"
+   },
+   {
+    "name": "rooms/room_034.png",
+    "md5": "1faf8f6ceb870d3de2c2e7838baf991f",
+    "path": "abadia_del_crimen/assets/rooms/room_034.png"
+   },
+   {
+    "name": "rooms/room_035.png",
+    "md5": "6886c83d030a4c5baf20b150da2fce87",
+    "path": "abadia_del_crimen/assets/rooms/room_035.png"
+   },
+   {
+    "name": "rooms/room_036.png",
+    "md5": "3894c39cbe0512b177d1ad5e87b5bf25",
+    "path": "abadia_del_crimen/assets/rooms/room_036.png"
+   },
+   {
+    "name": "rooms/room_037.png",
+    "md5": "a71ec3afdcd7b01d1ea27bc24a381bb3",
+    "path": "abadia_del_crimen/assets/rooms/room_037.png"
+   },
+   {
+    "name": "rooms/room_038.png",
+    "md5": "20450ab85d69eab506f620c776ff395c",
+    "path": "abadia_del_crimen/assets/rooms/room_038.png"
+   },
+   {
+    "name": "rooms/room_039.png",
+    "md5": "08e9d17e5bd339689efcb3693203f3aa",
+    "path": "abadia_del_crimen/assets/rooms/room_039.png"
+   },
+   {
+    "name": "rooms/room_040.png",
+    "md5": "6d38fc91331be645d09615e6f4f93691",
+    "path": "abadia_del_crimen/assets/rooms/room_040.png"
+   },
+   {
+    "name": "rooms/room_041.png",
+    "md5": "7e668516305ae24175123cdc72c0874b",
+    "path": "abadia_del_crimen/assets/rooms/room_041.png"
+   },
+   {
+    "name": "rooms/room_042.png",
+    "md5": "f7dea6664e20ee0bc9c9328962998eee",
+    "path": "abadia_del_crimen/assets/rooms/room_042.png"
+   },
+   {
+    "name": "rooms/room_043.png",
+    "md5": "4dcdc9a55ed889422899be566683d52c",
+    "path": "abadia_del_crimen/assets/rooms/room_043.png"
+   },
+   {
+    "name": "rooms/room_044.png",
+    "md5": "6b6136deb8faa784365085f6ba3d16d2",
+    "path": "abadia_del_crimen/assets/rooms/room_044.png"
+   },
+   {
+    "name": "rooms/room_045.png",
+    "md5": "397c72c556333293ab8321239ca8121d",
+    "path": "abadia_del_crimen/assets/rooms/room_045.png"
+   },
+   {
+    "name": "rooms/room_046.png",
+    "md5": "2391767c688bf60bd7925434b3171205",
+    "path": "abadia_del_crimen/assets/rooms/room_046.png"
+   },
+   {
+    "name": "rooms/room_047.png",
+    "md5": "1c0f12debe5ef2a14dda89bffad6fe7d",
+    "path": "abadia_del_crimen/assets/rooms/room_047.png"
+   },
+   {
+    "name": "rooms/room_048.png",
+    "md5": "000a1245b7bad6e6408d70917232794e",
+    "path": "abadia_del_crimen/assets/rooms/room_048.png"
+   },
+   {
+    "name": "rooms/room_049.png",
+    "md5": "486ff9dcee3c9264c479005464bdb5ec",
+    "path": "abadia_del_crimen/assets/rooms/room_049.png"
+   },
+   {
+    "name": "rooms/room_050.png",
+    "md5": "4e33e0c67b0d4ecc048179ef70781753",
+    "path": "abadia_del_crimen/assets/rooms/room_050.png"
+   },
+   {
+    "name": "rooms/room_051.png",
+    "md5": "08af8bedf14e32240189f740cba54c8d",
+    "path": "abadia_del_crimen/assets/rooms/room_051.png"
+   },
+   {
+    "name": "rooms/room_052.png",
+    "md5": "f6a81afbe97fbbb8c48294e0894c77a7",
+    "path": "abadia_del_crimen/assets/rooms/room_052.png"
+   },
+   {
+    "name": "rooms/room_053.png",
+    "md5": "18dc156d644038de13f45eb33dab3d7f",
+    "path": "abadia_del_crimen/assets/rooms/room_053.png"
+   },
+   {
+    "name": "rooms/room_054.png",
+    "md5": "7c2732f00a427b753bb44e7c35d01638",
+    "path": "abadia_del_crimen/assets/rooms/room_054.png"
+   },
+   {
+    "name": "rooms/room_055.png",
+    "md5": "05df82f6ae369e5c289ba436874a8a60",
+    "path": "abadia_del_crimen/assets/rooms/room_055.png"
+   },
+   {
+    "name": "rooms/room_056.png",
+    "md5": "4f7ef2f38db108f0eaf1233d3c9cdaa5",
+    "path": "abadia_del_crimen/assets/rooms/room_056.png"
+   },
+   {
+    "name": "rooms/room_057.png",
+    "md5": "6017aa2651077c964a4788a96a03c833",
+    "path": "abadia_del_crimen/assets/rooms/room_057.png"
+   },
+   {
+    "name": "rooms/room_060.png",
+    "md5": "d3d9451b9527fc097ad0ff040bc9a8ad",
+    "path": "abadia_del_crimen/assets/rooms/room_060.png"
+   },
+   {
+    "name": "rooms/room_061.png",
+    "md5": "0763aaf5921c5c25636b9cb9968a68de",
+    "path": "abadia_del_crimen/assets/rooms/room_061.png"
+   },
+   {
+    "name": "rooms/room_062.png",
+    "md5": "80cea9b7e9a95683755f3e1f5c0df602",
+    "path": "abadia_del_crimen/assets/rooms/room_062.png"
+   },
+   {
+    "name": "rooms/room_063.png",
+    "md5": "aca77f05c712be97dd22d010fe0ba254",
+    "path": "abadia_del_crimen/assets/rooms/room_063.png"
+   },
+   {
+    "name": "rooms/room_064.png",
+    "md5": "41c3cd444cca8673150914dab6ccf2c4",
+    "path": "abadia_del_crimen/assets/rooms/room_064.png"
+   },
+   {
+    "name": "rooms/room_065.png",
+    "md5": "61f48da6ede882859000f391229cc10d",
+    "path": "abadia_del_crimen/assets/rooms/room_065.png"
+   },
+   {
+    "name": "rooms/room_066.png",
+    "md5": "4f1c8c0017a4bcf4bff758797a22364f",
+    "path": "abadia_del_crimen/assets/rooms/room_066.png"
+   },
+   {
+    "name": "rooms/room_067.png",
+    "md5": "919e0f3c831b537500b18b6965014455",
+    "path": "abadia_del_crimen/assets/rooms/room_067.png"
+   },
+   {
+    "name": "rooms/room_068.png",
+    "md5": "764cfeccba14bd3f38309fea101241c6",
+    "path": "abadia_del_crimen/assets/rooms/room_068.png"
+   },
+   {
+    "name": "rooms/room_069.png",
+    "md5": "14fd0b212d1260c7f61358b5786ca243",
+    "path": "abadia_del_crimen/assets/rooms/room_069.png"
+   },
+   {
+    "name": "rooms/room_070.png",
+    "md5": "f57bd27b4dc9fa8b3a9d70ae640b22c9",
+    "path": "abadia_del_crimen/assets/rooms/room_070.png"
+   },
+   {
+    "name": "rooms/room_071.png",
+    "md5": "4878d9fb8358a871393d0f938fc24e1b",
+    "path": "abadia_del_crimen/assets/rooms/room_071.png"
+   },
+   {
+    "name": "rooms/room_072.png",
+    "md5": "aa489891d7d29f12318c9d1ab76e0c21",
+    "path": "abadia_del_crimen/assets/rooms/room_072.png"
+   },
+   {
+    "name": "rooms/room_073.png",
+    "md5": "44362ad3a5286e56be5d51c80c6ed9ec",
+    "path": "abadia_del_crimen/assets/rooms/room_073.png"
+   },
+   {
+    "name": "rooms/room_074.png",
+    "md5": "0fc55e8a1f12fdd47b606a4e3b9702d5",
+    "path": "abadia_del_crimen/assets/rooms/room_074.png"
+   },
+   {
+    "name": "rooms/room_075.png",
+    "md5": "949aa3bdcc532106d661daae4221f36c",
+    "path": "abadia_del_crimen/assets/rooms/room_075.png"
+   },
+   {
+    "name": "rooms/room_076.png",
+    "md5": "21bb4d6f743b2c048db01d323fe80ee6",
+    "path": "abadia_del_crimen/assets/rooms/room_076.png"
+   },
+   {
+    "name": "rooms/room_077.png",
+    "md5": "d0f46f9b75888846d3dd4039c1597b31",
+    "path": "abadia_del_crimen/assets/rooms/room_077.png"
+   },
+   {
+    "name": "rooms/room_078.png",
+    "md5": "3465c9e4608fa63a583d7654cd6f2452",
+    "path": "abadia_del_crimen/assets/rooms/room_078.png"
+   },
+   {
+    "name": "rooms/room_100.png",
+    "md5": "ef89658ddec804f39a64180237f67a71",
+    "path": "abadia_del_crimen/assets/rooms/room_100.png"
+   },
+   {
+    "name": "rooms/room_101.png",
+    "md5": "58d2ba02bd1f82e183952e9c56e357f6",
+    "path": "abadia_del_crimen/assets/rooms/room_101.png"
+   },
+   {
+    "name": "rooms/room_102.png",
+    "md5": "150d772bf576c78e8f2584ded89c366c",
+    "path": "abadia_del_crimen/assets/rooms/room_102.png"
+   },
+   {
+    "name": "rooms/room_103.png",
+    "md5": "d8931384087eed9b9fcae5bebd390a37",
+    "path": "abadia_del_crimen/assets/rooms/room_103.png"
+   },
+   {
+    "name": "rooms/room_104.png",
+    "md5": "34fe86048d30435b9d00f3d373b224e8",
+    "path": "abadia_del_crimen/assets/rooms/room_104.png"
+   },
+   {
+    "name": "rooms/room_105.png",
+    "md5": "3dbe279b1e545024bc0de08b591f3c14",
+    "path": "abadia_del_crimen/assets/rooms/room_105.png"
+   },
+   {
+    "name": "rooms/room_106.png",
+    "md5": "26d711a442d69a99799d18bf9584372b",
+    "path": "abadia_del_crimen/assets/rooms/room_106.png"
+   },
+   {
+    "name": "rooms/room_107.png",
+    "md5": "f84f360f1ccc9e1121d5fdcb541964b1",
+    "path": "abadia_del_crimen/assets/rooms/room_107.png"
+   },
+   {
+    "name": "rooms/room_108.png",
+    "md5": "0cf0e63c3c2c372637cb479f375e107b",
+    "path": "abadia_del_crimen/assets/rooms/room_108.png"
+   },
+   {
+    "name": "rooms/room_109.png",
+    "md5": "b6c31be877a6f59e74a1bc833b40aef4",
+    "path": "abadia_del_crimen/assets/rooms/room_109.png"
+   },
+   {
+    "name": "rooms/room_110.png",
+    "md5": "426def945901312f3ff869689eb1214a",
+    "path": "abadia_del_crimen/assets/rooms/room_110.png"
+   },
+   {
+    "name": "rooms/room_111.png",
+    "md5": "94d0c319893ce4a7da0a4193cd5d209c",
+    "path": "abadia_del_crimen/assets/rooms/room_111.png"
+   },
+   {
+    "name": "rooms/room_112.png",
+    "md5": "2f68f6a1087b611947ba99962f18cb38",
+    "path": "abadia_del_crimen/assets/rooms/room_112.png"
+   },
+   {
+    "name": "rooms/room_113.png",
+    "md5": "8d39ae75eb7a5ca8680315524495c9f9",
+    "path": "abadia_del_crimen/assets/rooms/room_113.png"
+   },
+   {
+    "name": "rooms/room_114.png",
+    "md5": "c2ea9b616d9ed1970772ecb3618748ed",
+    "path": "abadia_del_crimen/assets/rooms/room_114.png"
+   },
+   {
+    "name": "rooms/room_115.png",
+    "md5": "b5944396ecbb008281050b60441c80bd",
+    "path": "abadia_del_crimen/assets/rooms/room_115.png"
+   }
   ]
  },
  "modules": [
@@ -66,7 +2140,7 @@
   ],
   "auto_record": false,
   "minutes": null,
-  "note": "auto: the replay with registers, R, all RAM, both owner planes and the sprite layer at every hook run and copy, the pace over timed updates; unit cases (every site at every speed, the pool empty, window redraws with every sprite shown, the update window at each speed); the in-game menu in all four builds; ten broken builds and the menu's control, counted"
+  "note": "auto: the replay with registers, R, all RAM, both owner planes and Layer 2 at every hook run and copy, the pace over timed updates, in two builds: Enhanced colours with Painted scenery (the rooms read from the pack as the card gives them) and the Spanish text, and Enhanced colours alone; unit cases (every site at every speed, the pool empty, the window hooks, the update window at each speed); the intro, the title, the start and pause menus, the controls and every way a room read can fail, by their own cases; 23 broken builds, counted"
  },
  "outputs": {
   "plain": {
@@ -74,19 +2148,55 @@
    "md5": "7b6635c9f0ea6724d032ecbcbfd3cf50"
   },
   "sprites": {
-   "file": "abadia_del_crimen_sprites.nex",
-   "md5": "cd5b5fd3cde06bd8c5a1a30441fc3475"
+   "file": "abadia_del_crimen_off.nex",
+   "md5": "8b412a912d6416d3ff1c30c5628ad66c"
   },
   "sprites_es": {
-   "file": "abadia_del_crimen_sprites_es.nex",
-   "md5": "dcb4fc14b9c7fbe8e5299ca9ff97cf37"
+   "file": "abadia_del_crimen_off_es.nex",
+   "md5": "a7b067963019d4978d369976b7e6f0c9"
+  },
+  "sprites_ru": {
+   "file": "abadia_del_crimen_off_ru.nex",
+   "md5": "b843efee7f16dc80db7a39222b856e2b"
+  },
+  "enhanced": {
+   "file": "abadia_del_crimen_enhanced.nex",
+   "md5": "5f30ddd4f56cc16b09769be969cefb76"
+  },
+  "enhanced_es": {
+   "file": "abadia_del_crimen_enhanced_es.nex",
+   "md5": "06c305f8495cc057309528e483032e8f"
+  },
+  "enhanced_ru": {
+   "file": "abadia_del_crimen_enhanced_ru.nex",
+   "md5": "e05a3b5ea416b1fa021addf42c74e608"
+  },
+  "musicoff": {
+   "file": "abadia_del_crimen_off_musicoff.nex",
+   "md5": "4dc32b496ce496ac5955f9a4d45a5993"
+  },
+  "enhanced_musicoff": {
+   "file": "abadia_del_crimen_enhanced_musicoff.nex",
+   "md5": "2a33312396eb0004c9086cde1233f9ae"
+  },
+  "scenery": {
+   "file": "abadia_del_crimen_off_scenery.nex",
+   "md5": "389a8720b410c7cd4f04f045698ffc89"
+  },
+  "enhanced_scenery": {
+   "file": "abadia_del_crimen_enhanced_scenery.nex",
+   "md5": "1bd08ac7c5722a95eb17e4d2aa665c96"
+  },
+  "pack": {
+   "file": "abadia_del_crimen.nxb",
+   "md5": "3ba0e583a876722eed4f81474bf84f25"
   }
  },
  "repro": [],
  "status": {
   "title": "La Abadia del Crimen (128K)",
   "engine_col": "abadia_del_crimen (abadia_del_crimen.md)",
-  "build": "abadia_del_crimen_sprites.nex (the figures as 4-bit sprites in front of the unchanged screen, cut out by an owner bit kept beside every bit of the game's sprite buffer; original pace; G+H in-game menu; English and Spanish builds)",
+  "build": "abadia_del_crimen_off.nex and its Enhanced colours, Music off and Painted scenery builds, English, Spanish and Russian (the play window on Layer 2 from the game's own drawing; the rooms' pictures from abadia_del_crimen.nxb; original pace; G+H in-game menu)",
   "software": "replay, unit cases, menu cases, negatives",
   "hardware": "not run",
   "next": "hardware play; colour sheets"

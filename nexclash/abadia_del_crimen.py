@@ -4173,10 +4173,12 @@ def room_pictures(folder):
 
 
 def _zx0_cached(raw):
+    """raw packed by the pinned zx0, kept in the user's cache by its SHA-1. A run that proves it reads only its declared
+    inputs (selftest sets NEXCLASH_INPUT_AUDIT) packs for itself: the cache is no input of the record."""
     import hashlib
     d = os.path.join(os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache'), 'nexclash', 'abadia_rooms')
     f = os.path.join(d, hashlib.sha1(raw).hexdigest() + '.zx0')
-    if os.path.exists(f):
+    if os.path.exists(f) and not os.environ.get('NEXCLASH_INPUT_AUDIT'):
         return open(f, 'rb').read()
     from . import nxc, nxcout
     nxc.ZX0_DIR = nxcout.zx0_dir()

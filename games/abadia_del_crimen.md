@@ -3,11 +3,13 @@
 Techniques: `patch.pixel-ownership`, `patch.xor-overlay-keep-ula`, `patch.pace-limiter`, `detect.pacing-structure`
 
 ## Next session
-Branch nxb-abadia (2026-12-16): 1.1 with the painted rooms in a .nxb beside the patch. Waiting on: the owner's KS3 play
-of the test copy (test/La Abadia nxb); the Russian text_by credit (his call); a .NEXCLASH loader that fills in a pack's
-path; then `selftest.py --game abadia_del_crimen --verify --stamp`, the record (docs/records still holds 1.0's
-outputs), stage_close. Inputs as before (env.sh's NXC_ABADIA_*); evidence/2026-12-16-nxb-abadia: the round trip, the
-coverage check, the OverSpec cases, the release script.
+Branch nxb-abadia (2026-12-16): 1.1 with the painted rooms in a .nxb beside the patch. The record now rebuilds every
+build the release carries (inputs: the snapshot, both .tzx releases and the 410 painted inputs under
+reference/abadia_del_crimen/assets/; outputs: the 11 .nex and the .nxb). Waiting on: the owner's KS3 play of the test
+copy (test/La Abadia nxb); the Russian text_by credit (his call); a .NEXCLASH loader that fills in a pack's path; the
+assets and both tapes into specnext/reference/abadia_del_crimen; then `selftest.py --game abadia_del_crimen --verify
+--stamp` (the verified stamp is 1.0's) and stage_close. evidence/2026-12-16-nxb-abadia: the round trip, the coverage
+check, the OverSpec cases, the release script.
 
 ## Owner decisions
 - 2026-12-08: "both games are monochrome, we we need to turn the game into hardware sprites, build out the nxc/nxcr for
@@ -106,6 +108,8 @@ Moving figures: yes (gate pass; survey GATE OK on 15,001 frames after the survey
 - Recipe: every asset the options and the pack add (175 mapped, 95 pending: the rooms and the phrases), every hook and
   switch a feature, PAGE_MAP for every page above the game's; NEXCLASH_ASSETS_FROM rebuilds every build and the pack
   from an export. The songs (no codec) and the Noto Serif lettering are still read from their folders.
+- Record: the painted inputs (art, paint, rooms, hud, music) are staged under assets/; an audited run packs the rooms
+  itself (the zx0 cache in ~/.cache is no input).
 
 ## Results
 - 1.0 (2026-12-08; `stamped: abadia_del_crimen (verified)`, twice): the whole recording (277,028 frames) IDENTICAL,
@@ -123,6 +127,11 @@ Moving figures: yes (gate pass; survey GATE OK on 15,001 frames after the survey
   every byte the builds change is an asset, a hook site or a page PAGE_MAP names (0 unexplained). Each pair of builds
   differs only in its option's or language's bytes; the English and Russian text read back IDENTICAL by the game's
   rules.
+- Record rebuild (2026-12-16, declared inputs only, both tape sets): the 11 .nex and the .nxb as recorded.
+- Phrase tables (2026-12-16, dba320ab): masked in every view that shows them. nxc's release check (PR #78's tools)
+  on the kit: 25 views, 270 exports, 0 pending, no warnings; only the .nxcr changed. One phrase a language edited
+  through nxc's tools reaches all 24 views that are not plain; the toolkit's build of the same edit gives the same
+  25 views and .nxb (the .nxc differs only in INF1's nex_md5, which nxc's save leaves at the unedited build's).
 
 ## Hardware checklist
 1. The .nxc with the game file: the loading picture, the story, the title; play starts in the first room.
@@ -159,6 +168,9 @@ Moving figures: yes (gate pass; survey GATE OK on 15,001 frames after the survey
 - [local: this engine's packaging] build_screen was set once per accepted tape, so the last tape's offset won: 410, the .tap's, for the two .tzx releases too (1.1 test build 5). The release the recipe names sets it; a release that disagrees is not accepted.
 - [local: this engine's page plan] The pack reader's path area must lie in the first 8K of its 16K bank (the loader writes it through one 8K window): choose the page even, and say so where it is chosen.
 - [local: this game's three translations] Translations: a Context column from the first draft; % or an invariant word where a raw number is printed; one register across every table; check the source beside an English pivot; draw every letter of reserved font slots.
+- [tool nexclash.nxcr] A pending asset's bank bytes were not masked in the views that show them (only the features' mapped assets were): nxc's release check warned for the three phrase tables in every view, and an editor refused their edits. nxcr.create now masks an editable pending asset's spans in every view its owner reaches (3D Stock Car's engine-pitch table too).
+- [local: this record's outputs] The engine's report prints each build's MD5 before the build core's last step (automap off, every .nex) rewrites the file: a first record update took them from a folder read while the run was still going. Take a record's outputs from the files once the run has ended.
+- [tool selftest.py] A record's assets could not keep folders of their own: stage copied each to assets/<name> with only assets/ made. It now makes the name's folder (checked by reference_pack.safe_relative), so the painted inputs keep art/, paint/, rooms/, hud/, music/. The same rebuild read the engine's zx0 room cache in ~/.cache, no input of the record: the engine skips it when NEXCLASH_INPUT_AUDIT is set.
 
 ## Friction
 - reuse: [tool nexclash.pausemenu] the in-game menu's pictures, their unpacking and a keyboard script for menu cases, written here as a shared module (no game in it).
