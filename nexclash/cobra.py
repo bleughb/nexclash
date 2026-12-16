@@ -1500,16 +1500,58 @@ def auto(a, z80, name, out, say):
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr),
                                           'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
     from . import cobra_enhanced as ce
+    from . import nxb
     paint = os.path.dirname(os.path.abspath(z80))
-    if ce.present(paint):               # the painted set beside the snapshot: Enhanced colours (1.4) over the sprite build
-        enh = os.path.join(out, name + '_enhanced.nex')
-        data, info = ce.build(open(spr, 'rb').read(), paint)
-        open(enh, 'wb').write(data)
-        say('Enhanced  : %s  %s  (%d painted sprite planes; tiles city %d, country %d, factory %d; banks %s)' % (
-            os.path.basename(enh), md5(enh), info['images with colours'], info['city tiles'], info['country tiles'],
-            info['factory tiles'], info['banks added']))
+    opts = None
+    # A test build for a loader that does not write the pack's path yet: the path written into the reader's page.
+    pack_path = getattr(a, 'pack_path', None) or os.environ.get('NEXCLASH_PACK_PATH') or None
+    given = os.environ.get('NEXCLASH_ASSETS_FROM')
+    if ce.present(paint):               # the painted set beside the snapshot: the two options over the sprite build
+        from .nxc import nex_banks
+        mem0 = bytes(16384) + b''.join(nex_banks(open(spr, 'rb').read())[k] for k in (5, 2, 0))
+        imported = ce.import_recipe(given, mem0) if given else None
+        if given:
+            say('Assets    : the stage pictures and colours read back from the recipe\'s export in %s' % given)
+        opts = ce.build(open(spr, 'rb').read(), paint, pack_path, imported)
+        tail = (conv[1], conv[1] + len(conv[2]))
+        for role, fname in ce.OUTPUTS:
+            path = os.path.join(out, fname.replace('cobra', name, 1))
+            open(path, 'wb').write(opts[role])
+            diff = ce.game_diff(open(spr, 'rb').read(), opts[role])
+            wrong = check(path, z80, ce.BootPatch(patch, diff), tail)
+            bad2 = bad2 or wrong
+            say('%-10s: %s  %s  boot %s' % ({'base': 'Base', 'enhanced': 'Enhanced', 'scenery': 'Scenery',
+                                             'both': 'Both'}[role], os.path.basename(path), md5(path),
+                                            'OK' if not wrong else 'MISMATCH %s' % str(wrong[:3])[:200]))
+        info = opts['info']
+        say('            %d painted sprite planes; tiles city %d, country %d, factory %d; banks listed %s; bridge %s' % (
+            info['images with colours'], info['city tiles'], info['country tiles'], info['factory tiles'],
+            info['banks listed'], info['bridge']))
+        pack_file = os.path.join(out, name + '.nxb')
+        open(pack_file, 'wb').write(opts['pack'])
+        say('Pack      : %s  %d bytes, %d stages, SHA-256 %s  (%s, fits %s)' % (
+            os.path.basename(pack_file), len(opts['pack']), len(opts['made']),
+            hashlib.sha256(opts['pack']).hexdigest(), ce.CODEC, ce.PACK_FITS))
+        if pack_path:
+            say('            path written into the reader\'s page: %s' % pack_path)
+        fn = lambda role: dict(ce.OUTPUTS)[role].replace('cobra', name, 1)
+        json.dump({'default': fn('base'), 'loading': None, 'plain': os.path.basename(plain),
+                   'toggles': {ce.E_TOGGLE: {'logic': False, 'default': fn('enhanced'), 'loading': None,
+                                             'what': 'Painted figures and the painted instrument panel'},
+                               ce.S_TOGGLE: {'logic': False, 'default': fn('scenery'), 'loading': None,
+                                             'what': 'Painted City, Country and Factory scenery, read from the .nxb '
+                                                     'beside the patch'}},
+                   'other': [fn('both'), os.path.basename(pack_file)]},
+                  open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
+        json.dump({k: {n: v for n, v in d.items()} for k, d in opts['syms'].items()},
+                  open(os.path.join(out, name + '_syms.json'), 'w'), indent=0, sort_keys=True)
+        a.nxc_no_cap = True                              # two toggles, on together or alone (OPR1 with no rule)
+        a.nxc_pack = nxb.declare(opts['pack'], opts['made'], ce.S_TOGGLE, ce.PACK_BANK, path=pack_path,
+                                 rebuild='python nexclash.py auto <game>.z80 --rzx <game>.rzx with the painted set '
+                                         'beside it writes <game>.nxb beside the .nxc (nexclash/cobra_enhanced.py, '
+                                         'docs/records/cobra.json)')
     else:
-        say('Enhanced  : none (the painted set is not beside the snapshot: nexclash/cobra_enhanced.py)')
+        say('Options   : none (the painted set is not beside the snapshot: nexclash/cobra_enhanced.py)')
     ok = not bad and not bad2
     states = []
     for r in list(a.rzx or []):
@@ -1532,6 +1574,26 @@ def auto(a, z80, name, out, say):
             os.path.basename(r), cc['T original plot'], est, cc['plot bytes below the play area'], cc['plot bytes in the panel rows (y >= 152)']))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:200]))
+    if opts is not None:
+        for r in list(a.rzx or []):
+            oc, oex, chk = ce.verify_options(patch, opts, r, stop=getattr(a, 'quick', None))
+            fails = {k: v for k, v in oc.items() if k.endswith('!')}
+            ok = ok and not fails
+            import re
+            runs = lambda role: sum(v for k, v in oc.items() if re.match(r'^%s [0-9A-F]{4}$' % role, k))
+            say('Options   : %s  %d frames, %d site visits; runs against the base: Enhanced %d, Scenery %d, Both %d '
+                '-> %s' % (os.path.basename(r), oc['frames'], runs('site'), runs('enhanced'), runs('scenery'),
+                           runs('both'), 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+            for k, v in oex.items():
+                say('            %s: %s' % (k, str(v)[:200]))
+            for role, frame, t, calls in chk.held_t:
+                say('            %s round start at frame %s: %d T-states added (%.2f frames at 28 MHz), %d card calls' % (
+                    role, frame, t, t / (28e6 / 50), calls))
+        u = ce.unit_options(patch, opts)
+        uf = {k: v for k, v in u.items() if k.endswith('!')}
+        ok = ok and not uf
+        say('Unit      : options: %s -> %s' % (', '.join('%s %d' % (k, v) for k, v in sorted(u.items())),
+                                               'PASS' if not uf else 'FAIL %s' % uf))
     if states:
         u = unit_tests(patch, states, negative_patches(patch))
         uf = {k: v for k, v in u.items() if k.endswith('!')}
