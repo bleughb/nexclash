@@ -774,9 +774,8 @@ def menu_font(lang):
     base = pausemenu.FONT.read_bytes()
     if lang != 'ru':
         return base.ljust(96 * 8, b'\x00')
-    from . import abadia_del_crimen_ru as RU
     t = bytearray(base[:(0x2D - 0x20) * 8].ljust((0x2D - 0x20) * 8, b'\x00'))
-    t += RU.FONT
+    t += ru_font()
     return bytes(t.ljust(96 * 8, b'\x00'))
 T_OBEY, T_DAYS = S('local.trainer.obedience'), S('local.trainer.days')
 TRAINERS = (('Infinite obedience', T_OBEY, 0x32, 0x3A), ('Infinite days', T_DAYS, 0x3C, 0x00))   # name, address, off, on
@@ -851,36 +850,57 @@ class Patch:
         if source and not stock:                        # the table from bank 4, the paintings, the rooms
             snap = zt.Z80Snapshot(str(source))
             self.bank4 = bytes(snap.banks[4])
+            if IMPORTED:                                # the game's graphics as read back: the tables follow them
+                b4 = bytearray(self.bank4)
+                for b, at, new in imported_game({}, lang):
+                    if b == 4:
+                        b4[at:at + len(new)] = new
+                self.bank4 = bytes(b4)
             self.paint_report = Counter()
             pnt = {}
-            if paint:
+            imp = bool(IMPORTED)                        # a rebuild from a recipe's export: no painting is read
+            if paint and not imp:
                 pnt, self.paint_report = _painted_cached(paint)
                 self.paint_report = Counter(self.paint_report)
             self.paint_px, self.paint_geom = pnt, self.paint_report.pop('geometry', [])
-            pics = _room_pictures_cached(rooms) if rooms else {}
+            pics = _room_pictures_cached(rooms) if rooms and not imp else {}
             kit = paint or paint_dir()                  # the palette's layout: every painting there is, the build's own
-            self.pal = shared_palette(kit, pics)        # options or not (the same in every build)
+            self.pal = (_nine_colours(IMPORTED['palette-painted']) if imp   # options or not (the same in every build)
+                        else shared_palette(kit, pics))
             self.table, _pal, r = colour_table(self.bank4, pnt, pal=self.pal)
+            if imp and paint:                           # the painted figures as read back; the rest is derived
+                t = bytearray(self.table)
+                for _b, off, w, h, _part in FIGURES:
+                    t[4 * off:4 * (off + w * h)] = IMPORTED['figure-colours-%04x' % off]
+                self.table = bytes(t)
             self.paint_report.update(r)
             idx = {c: PAL_FIRST + i for i, c in enumerate(self.pal)}
-            tpnt = _painted_tiles_cached(paint) if paint else {}
+            tpnt = _painted_tiles_cached(paint) if paint and not imp else {}
             self.tile_cols = tuple(sorted(set(tpnt.values())))   # Enhanced colours: the scenery's pieces painted too
             self.ttable, r = tile_table(self.bank4, tpnt, idx)   # (a room with its picture shows the picture there:
                                                                  # the paper from TTM_PAGE, v_ttp)
+            if imp and paint:
+                self.ttable = bytes(IMPORTED['tiles-painted'])
             self.paint_report.update(r)
-            if pics:
-                if hud is None:                         # the painted panel: hud_dir(); '' = the original's
-                    hud = hud_dir()
-                if hud:                                 # its colours after the painted ones, the same by night
-                    self.hud_all = hud_build(hud, self.bank4, PAL_FIRST + len(self.pal))
+            room_px = {int(k[5:]): v for k, v in IMPORTED.items() if k.startswith('room-')}
+            if pics or room_px:
+                if imp:                                 # the panel as read back (its colours: palette-panel)
+                    self.hud_all = hud_from_import(self.bank4, _nine_colours(IMPORTED['palette-panel']),
+                                                   IMPORTED['panel-painted'], IMPORTED['panel-drawn']) \
+                        if 'panel-painted' in IMPORTED else None
+                else:
+                    if hud is None:                     # the painted panel: hud_dir(); '' = the original's
+                        hud = hud_dir()
+                    if hud:                             # its colours after the painted ones, the same by night
+                        self.hud_all = hud_build(hud, self.bank4, PAL_FIRST + len(self.pal))
                 self.pal_day, self.pal_night = l2_palettes(self.pal, self.hud_all['cols'] if self.hud_all else ())
-                key = ('rooms', pack_fits(self.pal), rooms)     # the same in every build: made once
+                key = ('rooms', pack_fits(self.pal), rooms if not imp else 'imported')   # the same in every build
                 if key not in _CACHE:
-                    allp = {n: bytes(idx[c] for c in px) for n, px in pics.items()}
-                    _CACHE[key] = (allp,) + pack_rooms(allp, key[1], rooms)
+                    allp = room_px if imp else {n: bytes(idx[c] for c in px) for n, px in pics.items()}
+                    _CACHE[key] = (allp,) + pack_rooms(allp, key[1], None if imp else rooms)
                 self.all_pictures, self.pack, self.pack_made, self.pic_report = _CACHE[key]
                 self.pack_fits = key[1]
-            if pics and self.scenery:                   # Painted scenery: the rooms' pictures, the painted panel
+            if (pics or room_px) and self.scenery:      # Painted scenery: the rooms' pictures, the painted panel
                 self.pictures = self.all_pictures
                 self.hud = self.hud_all
                 self.dark = DARKC
@@ -894,10 +914,14 @@ class Patch:
             if self.hud:                                # the panel as the start shows it, painted
                 self.l2[HUD_TOP * 256:] = hud_l2(self.hud, shown)
             setup += pal9(self.pal + hud_cols)
+        if IMPORTED and not palette and not stock:      # the window's colours as read back
+            at = self.syms['pal'] - self.syms['setup']
+            setup[at:at + 6] = IMPORTED['window-colours']
         if paint and not palette:                       # the window's background (9-bit pair): Enhanced colours dark
             at = self.syms['pal'] + 2 - self.syms['setup']   # grey, as the remake; neither: the blue. (Painted scenery
-            setup[at:at + 2] = bytes(ENH_PAPER)              # leaves it: a room's pictures bring their palettes, PIC_PAL,
-                                                             # whose paper is black; its bytes are Enhanced colours' own)
+            setup[at:at + 2] = bytes(IMPORTED.get('window-paper-enhanced', ENH_PAPER))   # leaves it: a room's pictures
+                                                             # bring their palettes, PIC_PAL, whose paper is black; its
+                                                             # bytes are Enhanced colours' own)
         lo = self.syms['HOLD_DATA'] - self.syms['setup']      # the hold's data (abadia_hold.inc) after the set-up
         if len(setup) > lo:
             raise ValueError('the set-up runs into the hold\'s data')
@@ -938,7 +962,7 @@ class Patch:
             from . import abadia_del_crimen_ru as RU
             if RU_FONT_AT < hi or RU_FONT_AT + len(RU.FONT) > BANK:
                 raise ValueError('the Russian font does not fit the ROM page past the veneers')
-            self.page[RU_FONT_AT - 0x2000:RU_FONT_AT - 0x2000 + len(RU.FONT)] = RU.FONT
+            self.page[RU_FONT_AT - 0x2000:RU_FONT_AT - 0x2000 + len(RU.FONT)] = ru_font()
         art = bytearray(BANK)
         for sym, pic in zip(('HOME_ART', 'OPTIONS_ART'), menu_art(lang)):
             a = self.syms[sym]
@@ -946,10 +970,13 @@ class Patch:
                 raise ValueError('the in-game menu\'s picture does not fit at %s' % sym)
             art[a:a + len(pic)] = pic
         rt = redefine_text(lang)
+        if IMPORTED:                                    # the prompts as read back (each slot with its 0)
+            rt = b''.join(IMPORTED['redefine-%s-%d' % (lang, k)] for k in range(1, 7))
         art[self.syms['REDEF_TEXT']:self.syms['REDEF_TEXT'] + len(rt)] = rt
         if self.syms['REDEF_TEXT'] + len(rt) > self.syms['REDEF_FONT']:
             raise ValueError('the redefine prompts run into their glyphs')
-        art[self.syms['REDEF_FONT']:self.syms['REDEF_FONT'] + 96 * 8] = menu_font(lang)
+        art[self.syms['REDEF_FONT']:self.syms['REDEF_FONT'] + 96 * 8] = IMPORTED.get(
+            'menu-font-' + ('ru' if lang == 'ru' else 'en'), menu_font(lang))
         self.extra_banks = {CODE_PAGE // 2: bytes(self.ram) + bytes(self.page), DATA_PAGE // 2: bytes(BANK),
                             ART_PAGE // 2: bytes(art),
                             # the front end's page, then the loading picture (abadia_hold.inc PIC_PAGE)
@@ -1018,6 +1045,9 @@ class Patch:
             banks[b][at:at + len(new)] = new
         for b, at, new in translation(banks, self.lang):
             banks[b][at:at + len(new)] = new
+        if IMPORTED:                                    # the game's graphics and the language's text as read back
+            for b, at, new in imported_game(banks, self.lang) + imported_text(banks, self.lang):
+                banks[b][at:at + len(new)] = new
         snap.banks = type(snap.banks)((i, bytes(banks[i])) for i in banks)
 
 
@@ -1268,8 +1298,8 @@ REPLAY_NR05 = 0x48                      # the replay's Next: joystick 1 an MD pa
 FRONT_PAGES = frozenset(range(2 * INTRO_BANK, 84)) | frozenset(range(PR_PAGE, PR_PAGE + 5)) | frozenset(PIC_PAGES) \
     | frozenset(SONG_PAGES + (MUSIC_PAGE,))
                                     # the start's Layer 2 (50-55), the front page and picture (56, 57), the art and text
-                                    # (58-77: front_banks); the card's buffers and read routine (78-80: BUF_PAGES,
-                                    # SD_PAGE); the rooms' unpacked picture (84-88) and their directory (PIC_PAGES)
+                                    # (58-73, 76: front_banks); the pack's reader (74: SD_PAGE) and its buffers (78, 79:
+                                    # BUF_PAGES); the rooms' unpacked picture (84-88) and their palettes (PIC_PAGES)
 
 
 class State:
@@ -3707,19 +3737,22 @@ def front_screen(patch, n):
 
 def front_banks(lang, art):
     """-> {16K bank: bytes}: the title and the controls page, composed and packed (SCREEN_PAGES 58-60: pack_screens);
-    the scroll's lines (64-68); the palettes, the initial and the ornament (69); the story's masks (70-75); the
-    controls page's masks (76). Pages 61-63 and 81-83 are free; 78-80 are the card's read buffers and routine."""
+    the scroll's lines (64-68); the palettes, the initial and the ornament (69); the story's masks (70-73); the
+    controls page's masks (76). 74 is the pack's reader, 78 and 79 its buffers. A rebuild from a recipe's export
+    (IMPORTED) takes the pictures, the palettes, the scroll, the initial and the ornament as read back."""
     fixed = fixed_colours(art)
     tidx, tpal = title_screen(lang, art)
     cidx, cpal, _k, _y = ctrl_screen(lang, art)
     st = story_layout(lang, art)
-    rows = art['rows'].ljust(5 * 0x2000, bytes([ART_FIRST]))
+    rows = IMPORTED.get('scroll') or art['rows'].ljust(5 * 0x2000, bytes([ART_FIRST]))
+    got = lambda k, v: IMPORTED.get(k) or v     # a rebuild from a recipe's export: its pictures and colours
     misc = bytearray(0x2000)
-    misc[0:0x200] = _pal_bytes(fixed, tpal)
-    misc[0x200:0x400] = _pal_bytes(fixed, art['scroll_pal'])
-    misc[0x400:0x800] = st['initial']
-    misc[0x800:0x800 + 1920] = art['ornament_idx']
-    misc[MISC_CTRL_PAL:MISC_CTRL_PAL + 0x200] = _pal_bytes(fixed, cpal)
+    misc[0:0x200] = got('title-palette-' + lang, _pal_bytes(fixed, tpal))
+    misc[0x200:0x400] = got('scroll-palette', _pal_bytes(fixed, art['scroll_pal']))
+    misc[0x400:0x800] = got('initial-' + lang, st['initial'])
+    misc[0x800:0x800 + 1920] = got('ornament', art['ornament_idx'])
+    misc[MISC_CTRL_PAL:MISC_CTRL_PAL + 0x200] = got('controls-palette-' + lang, _pal_bytes(fixed, cpal))
+    tidx, cidx = got('title-' + lang, tidx), got('controls-' + lang, cidx)
     itext = bytearray(0x2000 * ITEXT_PAGES)
     for r, (cov, col) in enumerate(zip(st['rows'], st['colours'])):
         if col:
@@ -4656,8 +4689,14 @@ def auto(a, z80, name, out, say):
     if not rooms:
         say('Scenery   : no room pictures found (rooms_dir: the reference repo\'s abadia_del_crimen/rooms or '
             '$NXC_ABADIA_ROOMS); no Painted scenery')
+    given = os.environ.get('NEXCLASH_ASSETS_FROM')
+    if given:                           # a rebuild from a recipe's export: every asset read back, the cheats too
+        say('Assets    : %d read back from the recipe\'s export in %s: every build and the pack made from them' % (
+            import_recipe(given), given))
+        a.pok = str(out / (name + '_from_recipe.pok'))
+        imported_pok(a.pok, zt.Z80Snapshot(str(z80)))
     enh = (False, True) if paint else (False,)
-    builds = {}
+    builds, patches = {}, {}
 
     def one(f, label, what, **kw):
         nonlocal ok
@@ -4678,6 +4717,7 @@ def auto(a, z80, name, out, say):
                 'Enhanced colours ON' if enhanced else 'Enhanced colours OFF', LANGUAGES.get(lang, 'English')),
                 lang=lang, paint=paint if enhanced else '')
             builds[(enhanced, lang)] = f
+            patches[(enhanced, lang)] = p
             if not enhanced:
                 hc = hold_cases(f, z80, p)
                 fail = {k: v for k, v in hc.items() if k.endswith('!')}
@@ -4696,8 +4736,8 @@ def auto(a, z80, name, out, say):
             off[enhanced] = f
         toggles[MUSIC_TOGGLE] = dict(logic=False, what=MUSIC_WHAT, default=off[False].name, loading=None,
                                      colours={'Enhanced': {'default': off[True].name, 'loading': None}} if paint else {})
-    scen = {}
-    if rooms:                           # Painted scenery: the rooms' pictures from the .nxb and the painted panel
+    scen, pt = {}, None
+    if rooms or given:                  # Painted scenery: the rooms' pictures from the .nxb and the painted panel
         for enhanced in enh:
             f = out / (name + ('_enhanced' if enhanced else '_off') + '_scenery.nex')
             pt = one(f, 'Scenery', 'Painted scenery ON%s' % (', Enhanced colours ON' if enhanced else ''),
@@ -4720,6 +4760,16 @@ def auto(a, z80, name, out, say):
                                  rebuild='python nexclash.py auto <game>.z80 writes <game>.nxb beside the builds from '
                                          'the room pictures (rooms_dir: room_NNN.png, 256 x 160, Next colours) in the '
                                          'patch\'s palette layout (fits)')
+    extra, a.nxcr_pending, a.nxcr_coverage = recipe_features(   # the recipe: what the builds and the pack add
+        patches, pt, patches[(False, 'en')].syms, name + '.nxb', zt.Z80Snapshot(str(z80)))
+    a.nxcr_features.update(extra)
+    a.nxcr_credits = [                  # the recipe's credits beyond the patch's own (INF1 credit says the same)
+        dict(who='Daniel Celemín and Manuel Pazos', role='The figures\' colours and objects after La Abadía del Crimen '
+             'Extensum (2016): used with their permission, never to be sold'),
+        dict(who='David Cañadas', role='The two parchment themes, from Extensum\'s music, arranged for the AY: used with '
+             'his permission, never to be sold'),
+        dict(who='Sunsoft (Chelyabinsk, 1994)', role='The Russian letters, after their Russian Spellbound Dizzy, in the '
+             'font the two games share')]
     (out / (name + '_outputs.json')).write_text(json.dumps(dict(default=nex.name, plain=plain.name, colours=colours,
                                                                 toggles=toggles, other=other), indent=1))
     a.nxc_language_profile = dict(translations={LANGUAGES[code]: dict(code=code, builds={
@@ -4911,14 +4961,14 @@ def _text_assets(view, lang, words=None, glyphs=TEXT_GLYPHS):
     glyph maps for the words (bit 7: a word's last letter) and for the rest (Russian's: _ru_glyphs)."""
     tag = '-' + lang                                    # every text asset carries its language (up-ru, continue-es)
     words_at = view[WORDS_OPERAND] | view[WORDS_OPERAND + 1] << 8
-    k = words_at
-    for _ in range(MAXWORDS):
+    n_words = max(b for b in view[PHRASES:words_at] if b < 0xF9) + 1   # as many as the phrases use: the release's
+    k = words_at                                                        # dictionary is followed by other bytes
+    for _ in range(n_words):
         while not view[k] & 0x80:
             k += 1
         k += 1
-        if k >= TEXT_END:
-            break
-    n_words = sum(1 for a in range(words_at, k) if view[a] & 0x80)
+    if k > TEXT_END:
+        raise ValueError('the dictionary runs past the text\'s end')
     out = {}
     # the words: bytes 0x20-0x5A as themselves, 0xC1-0xDA (a word's last letter) as a-z, the bytes between (never used)
     # as private-use characters, so that every glyph is unique as the codec asks
@@ -5024,7 +5074,478 @@ def features(snap):
                                            'carries no loading screen: nothing mapped.', source='games/abadia_del_crimen.md',
                                verification='None: not mapped.'),
         'music': dict(label='Music and sound', binding='base', effect='audio', categories=['music', 'sfx'],
-                      description='AY music and effects, played by the interrupt handler (0x67FB, 0x4B30); unchanged by the '
-                                  'build and not mapped.', source='games/abadia_del_crimen.md', verification='None: not mapped.'),
+                      description='The game\'s own AY sounds (0x67FB, 0x4B30), unchanged. Added: six songs on the Next\'s '
+                                  'second and third AY (the parchment themes, David Cañadas\'s from the remake, by '
+                                  'permission; four for the hours, written for this patch), their AY register frames in '
+                                  'zx0 chunks (pages %s) and their player (page %d): not mapped, no NXCR codec reads two '
+                                  'chips\' register frames yet.' % (', '.join(map(str, SONG_PAGES)), MUSIC_PAGE),
+                      source='nexclash/abadia_del_crimen.py: pack_music', verification='None: not mapped.'),
     }
     return out
+
+
+# ---- the recipe both ways (2026-12-16): every asset the builds and the pack add, each exported and read back ----------
+# Exported by the nxc tools (nxcr_preview, NXC Workbench) or, for a codec they lack yet, by nexclash/recipe_codecs.py
+# (pending_assets); read back by recipe_codecs. NEXCLASH_ASSETS_FROM=FOLDER (an export with its recipe beside it as
+# recipe.nxcr): auto reads every asset back into IMPORTED, and the builds and the pack are made from them, not from the
+# paintings: the figures' and the tiles' colours, the palette, the rooms, the panel, the fonts, the text, the front
+# end's pictures. What the build derives from them (the tiles' paper under a room, the rooms' night palette, the panel's
+# records, the story's masks) is made again from what was read. Read back unchanged, they give the same builds and
+# pack byte for byte.
+IMPORTED = {}
+SETUP_BANK, SETUP_AT = 10, 0x1000       # the stub bank: the set-up (stub_extra) from 0x1000 (z80tonex), 0xD000 there
+CT_BANK, TT_BANK = CT_PAGE // 2, TT_PAGE // 2
+PIC_PAL_SPAN = dict(bank=PIC_DIR_PAGE // 2, offset=(PIC_DIR_PAGE & 1) * 0x2000 + PIC_PAL, length=512)
+HUD_L2_SPAN = dict(bank=HUD_L2 // 2, offset=(HUD_L2 & 1) * 0x2000, length=256 * HUD_LINES)
+MISC_AT = (MISC_PAGE & 1) * 0x2000      # MISC_PAGE in its 16K bank
+
+
+def _page_span(page, offset, length):
+    return dict(bank=page // 2, offset=(page & 1) * 0x2000 + offset, length=length)
+
+
+def _setup_span(sym_at, length):
+    return dict(bank=SETUP_BANK, offset=SETUP_AT + sym_at - 0xD000, length=length)
+
+
+def _nine_colours(data):
+    """9-bit pairs (RRRGGGBB, B's low bit) -> the colours as the build keeps them (RRRGGGBBB)."""
+    return [data[i] << 1 | data[i + 1] & 1 for i in range(0, len(data), 2)]
+
+
+def ru_font():
+    """The Russian letters (Sunsoft's, 1994): as abadia_del_crimen_ru has them, or read back from a recipe's export."""
+    from . import abadia_del_crimen_ru as RU
+    return IMPORTED.get('font-ru', RU.FONT)
+
+
+def _ru_glyphs(words=False):
+    """Russian's one-byte glyph map from 0x20 (nxcr.text): the game's codes as Russian letters (the ten letters shared
+    with the Latin ones as Cyrillic), the hours' two joined letters and the codes nothing uses as private-use characters;
+    words=True: on to 0xF4, a word's last letter (bit 7) as the lower case."""
+    inv = {}
+    for ch, c in RU_CODES.items():
+        if len(ch) == 1 and (c not in inv or ch in RU_SHARED):
+            inv[c] = ch
+    for i, lig in enumerate(RU_LIGATURES):
+        inv[RU_CODES[lig]] = chr(PRIVATE_USE + 0x100 + i)
+    top = 0xF5 if words else 0x80
+    out = []
+    for c in range(0x20, top):
+        base = inv.get(c & 0x7F) if (c < 0x80 or words) else None
+        if c >= 0x80 and base is not None:
+            low = base.lower()
+            base = low if low != base else chr(PRIVATE_USE + 0x200 + c)
+        out.append(base if base is not None else chr(PRIVATE_USE + c))
+    if len(set(out)) != len(out):
+        raise ValueError('the Russian glyph map has a glyph twice')
+    return ''.join(out)
+
+
+def _cb(off):
+    """A byte of bank 4 -> where its four colours start in the colour table: (16K bank, offset)."""
+    i = 4 * off
+    return CT_BANK + i // BANK, i % BANK
+
+
+def _ct_spans(off, n):
+    """The colour table's bytes for n bytes of bank 4 from off: one span a bank."""
+    out, i, end = [], 4 * off, 4 * (off + n)
+    while i < end:
+        b, o = CT_BANK + i // BANK, i % BANK
+        k = min(end - i, BANK - o)
+        out.append(_span(b, o, k))
+        i += k
+    return out
+
+
+def _palettes():
+    """indexed-blocks palettes: the window's three colours from 0, the painted ones from PAL_FIRST (the set-up's)."""
+    return lambda n: [dict(span=_setup_span(0xD042, 6), first=0), dict(span=_setup_span(0xD196, 2 * n), first=PAL_FIRST)]
+
+
+def _blocks(label, kind, file, w, h, spans, palettes, notes, runs=None, **extra):
+    return dict(label=label, kind=kind, access='editable', file=file, codec='nxc.indexed-blocks@1',
+                params=dict(width=w, height=h, runs=runs or [dict(w=w, h=h, rows=1, cols=1)], palettes=palettes, **extra),
+                spans=spans, notes=notes)
+
+
+def lang_view(snap, lang):
+    """The game's 48K and its text bank as a build of lang holds them (translation): 0x0000-0x3FFF zeros, then banks
+    5, 2 and the text bank, so an address is its own offset."""
+    banks = {b: bytearray(snap.banks[b]) for b in snap.banks}
+    for b, at, new in translation(banks, lang):
+        banks[b][at:at + len(new)] = new
+    return bytes(BANK) + bytes(banks[5]) + bytes(banks[2]) + bytes(banks[TEXT_BANK])
+
+
+def phrases_length(view):
+    """The phrase table's bytes: from PHRASES to the end of its NPHRASES-th phrase (the release has 76 bytes more
+    before its dictionary, which nothing reads)."""
+    ends = [i for i, b in enumerate(view[PHRASES:TEXT_END]) if b == 0xFF]
+    return ends[NPHRASES - 1] + 1
+
+
+
+def imported_game(banks, lang):
+    """The game's own graphics as read back from a recipe's export (IMPORTED): the panel, the tiles (both copies), the
+    figures and the font (the English build's; the Spanish build's is the release's, font-es; the Russian prints from
+    its own) -> [(bank, offset, bytes)]. The figures go last: some lie among the tiles."""
+    at = dict([('panel', (4, HUD_AT))] + [('tiles-bank%d' % b, (b, off)) for b, off, _u in TILES]
+              + [('figure-%d-%04x' % (b, off), (b, off)) for b, off, _w, _h, _p in FIGURES])
+    if lang == 'en':
+        at['font'] = (5, FONT_BANK_OFFSET)
+    return [at[k] + (IMPORTED[k],) for k in at if k in IMPORTED]
+
+
+def imported_text(banks, lang):
+    """A language's text as read back from a recipe's export (IMPORTED): [(bank, offset, bytes)] at the spans its
+    assets name in a build of that language (banks: the game's, translated)."""
+    view = bytes(BANK) + bytes(banks[5]) + bytes(banks[2]) + bytes(banks[TEXT_BANK])
+    ru = lang == 'ru'
+    out = []
+    for key, a in _text_assets(view, lang, _ru_glyphs(True) if ru else None, _ru_glyphs() if ru else TEXT_GLYPHS).items():
+        if key in IMPORTED:
+            (s,) = a['spans']
+            out.append((s['bank'], s['offset'], IMPORTED[key]))
+    k = 'phrases-' + lang
+    if k in IMPORTED:
+        if len(IMPORTED[k]) != phrases_length(view):
+            raise ValueError('%s: %d bytes, the phrase table holds %d' % (k, len(IMPORTED[k]), phrases_length(view)))
+        out.append((TEXT_BANK, PHRASES - BX, IMPORTED[k]))
+    return out
+
+
+def hud_from_import(bank4, cols, painted, drawn):
+    """hud_build's result from the panel as read back: cols, its colours (palette-panel); painted, Layer 2's lines
+    160-191 as the start shows them (panel-painted); drawn, each drawn place's 8 pairs (clear, set) in HUD_DRAWN's
+    order (panel-drawn). The clean panel (static) is the picture, with each drawn place as bank 4's panel gives it."""
+    rows, recs = {}, {}
+    for k, (y, xb) in enumerate(HUD_DRAWN):
+        rec = drawn[16 * k:16 * k + 16]
+        rows.setdefault(y, []).append(xb)
+        recs[(y, xb)] = (bytes(rec[0::2]), bytes(rec[1::2]))
+    static = bytearray(painted)
+    for (y, xb), (c0, c1) in recs.items():
+        for k in range(8):
+            i = y * 256 + xb * 8 + k
+            static[i] = c1[k] if bank4[i // 256 * 32 + i % 256 // 8] >> (7 - i % 8) & 1 else c0[k]
+    return dict(cols=cols, static=bytes(static), rows=rows, recs=recs)
+
+
+# Every 8K page a build adds above the game's banks, and what it holds (the recipe's 'derived' feature; the evidence's
+# coverage check: every byte an option changes is in an asset, a hook's site, or one of these pages)
+PAGE_MAP = (
+    (16, 19, 'music', 'the songs\' register streams, 1,024-frame zx0 chunks (music_regs; also 22-23, 61-63): no codec'),
+    (20, 21, 'setup', 'z80tonex\'s stub bank (10): its boot (0x0000), the set-up from 0x1000 (stub_extra: the window\'s '
+                      'colours, the painted palette pal9: assets)'),
+    (22, 23, 'music', 'songs, as 16-19'),
+    (24, 24, 'code', 'the hooks\' code and state (CODE_PAGE; the options\' switches)'),
+    (25, 25, 'code', 'the alternative ROM: the 48K ROM\'s copy, the hooks\' veneers, the Russian font at 0x3D00 (font-ru)'),
+    (26, 27, 'work', 'the hooks\' data and the in-game menu\'s copy of the screen: empty in the file'),
+    (28, 28, 'menus', 'the in-game menu\'s two pictures (run-length, drawn from MENU_TEXT in the menu font: no codec), '
+                      'the redefine prompts and the menu font (assets)'),
+    (29, 29, 'free', 'empty'),
+    (30, 37, 'colours', 'four colours for each byte of bank 4\'s graphics (CT): from bank 4 and, with Enhanced colours, '
+                        'the figure-colours assets'),
+    (38, 39, 'work', 'the sprite buffers\' colours: empty in the file'),
+    (40, 45, 'colours', 'the window on Layer 2 as the start shows it (from the start\'s screen); page 45\'s upper half '
+                        'the painted panel (panel-painted)'),
+    (46, 49, 'colours', 'the scenery tiles\' colours (TT): tiles-painted, or the original\'s two colours'),
+    (50, 55, 'work', 'the start\'s Layer 2 (the loading picture held): empty in the file'),
+    (56, 56, 'code', 'the front end\'s code and its layout'),
+    (57, 57, 'loading', 'the tape\'s loading picture, held at the start: the loader copies it from the player\'s tape '
+                        '(loading-screen)'),
+    (58, 60, 'title', 'the title and the controls page, zx0 (assets), after their directory'),
+    (61, 63, 'music', 'songs, as 16-19'),
+    (64, 68, 'title', 'the scroll (asset)'),
+    (69, 69, 'title', 'the palettes, the initial, the ornament (assets)'),
+    (70, 73, 'title', 'the story\'s mask rows: its text in the parchment\'s hand, drawn by the build from STORY (no codec)'),
+    (74, 74, 'code', 'the pack\'s reader (lib/nxb_reader.asm: game_id, fits, codec, CRC tables; the path area at 0x0400)'),
+    (75, 75, 'free', 'empty'),
+    (76, 76, 'title', 'the controls page\'s masks: the key names, drawn by the build'),
+    (77, 77, 'free', 'empty'),
+    (78, 79, 'work', 'a room\'s entry as read: empty in the file'),
+    (80, 83, 'colours', 'the tiles\' opaque pixels, laid out as the tiles\' colours (TTM: from bank 4\'s tiles): what '
+                        'stays in front of a room\'s picture'),
+    (84, 88, 'work', 'a room\'s picture unpacked: empty in the file'),
+    (89, 89, 'music', 'the music\'s player, its state and directory'),
+    (90, 90, 'colours', 'the rooms\' palettes by day and at night (from palette-painted)'),
+    (91, 91, 'hud', 'the painted panel\'s drawn places, row by row (from panel-drawn)'),
+    (92, 95, 'rom', 'z80tonex\'s ROM sources (banks 46-47)'),
+)
+
+
+def recipe_features(patches, scenery, syms, pack_name, snap):
+    """What the builds add, for the .nxcr: -> (declarations to add to features(), pending(patch) -> the pack's rooms as
+    pending assets, coverage(sets, cov)). patches: {(enhanced, lang): Patch}; scenery: a Painted scenery build's Patch;
+    syms: the hooks' symbols; pack_name: the .nxb's name beside the patch."""
+    from . import abadia_del_crimen_ru as RU
+    p0 = patches[(False, 'en')]
+    npal, nhud = len(p0.pal), len(p0.hud_all['cols']) if p0.hud_all else 0
+    pals = _palettes()(npal + nhud)
+    l2pal = [dict(span=PIC_PAL_SPAN, first=0)]
+    src = 'nexclash/abadia_del_crimen.py'
+    out = {}
+    hook = lambda label, effect, binding, text, mapped=None, **kw: dict(
+        label=label, effect=effect, binding=binding, description=text, source=src,
+        verification='Replayed against the original\'s recording at every hook (abadia_del_crimen.verify) and unit '
+                     'cases on the paths the recording does not reach.', **({'mapped': mapped} if mapped else {}), **kw)
+    # the palette: every painted colour, then the painted panel's, in the set-up (pal9: a count, then the pairs)
+    out['palette'] = hook('The painted palette', 'display', 'base',
+        '%d painted colours (sprite and Layer 2 palette numbers %d on) and the painted panel\'s %d after them, the same '
+        'in every build: the figures, the tiles, the rooms and the panel are palette numbers of this layout (the pack\'s '
+        'fits, %s, is its CRC-32). Derived from it: the count before it, and the rooms\' palettes by day and at night '
+        '(bank %d 0x%04X, 1,024 bytes: the night ones darkened, night_colour).' % (
+            npal, PAL_FIRST, nhud, p0.pack_fits, PIC_PAL_SPAN['bank'], PIC_PAL_SPAN['offset']), {
+            'palette-painted': dict(label='Painted colours (%d)' % npal, kind='palettes', access='editable',
+                                    file='palette-painted.png', codec='nxc.next-palette@1', params=dict(colours=npal),
+                                    spans=[_setup_span(0xD196, 2 * npal)],
+                                    notes='Palette numbers %d to %d. Change a colour here and every figure, tile and room '
+                                          'that uses it follows.' % (PAL_FIRST, PAL_FIRST + npal - 1)),
+            'palette-panel': dict(label='The painted panel\'s colours (%d)' % nhud, kind='palettes', access='editable',
+                                  file='palette-panel.png', codec='nxc.next-palette@1', params=dict(colours=nhud),
+                                  spans=[_setup_span(0xD196 + 2 * npal, 2 * nhud)],
+                                  notes='Palette numbers %d on: the same by night.' % (PAL_FIRST + npal)),
+            'window-colours': dict(label='The window\'s see-through, paper and ink', kind='palettes', access='editable',
+                                   file='window-colours.png', codec='nxc.next-palette@1', params=dict(colours=3),
+                                   spans=[_setup_span(0xD042, 6)],
+                                   notes='Palette numbers 0 to 2 for the play window as the original draws it: paper blue, '
+                                         'ink yellow.')}, complete=['palettes'])
+    out['window-enhanced'] = hook('Enhanced colours\' window background', 'display', 'Enhanced',
+        'The play window\'s paper with Enhanced colours: dark grey, as the remake.', {
+            'window-paper-enhanced': dict(label='The window\'s paper, Enhanced colours', kind='palettes',
+                                          access='editable', file='window-paper-enhanced.png', codec='nxc.next-palette@1',
+                                          params=dict(colours=1), spans=[_setup_span(0xD044, 2)])})
+    # the figures' painted colours: the colour table (CT_PAGE) gives each pixel of bank 4's graphics its colour
+    figs = {}
+    for bank, off, w, h, part in FIGURES:
+        figs['figure-colours-%04x' % off] = _blocks(
+            '%s at %04X, painted, %d x %d' % (FIGURE_PART[part], BX + off, 4 * w, h), 'sprites',
+            'figure-colours-%04x.png' % off, 4 * w, h, _ct_spans(off, w * h), pals,
+            'Each pixel\'s palette number (0 see-through, 1 paper, 2 ink, %d on the painted colours) for the figure '
+            'graphic of the same name (figure-4-%04x); the colour table at banks %d-%d, 4 bytes for each byte of '
+            'bank 4.' % (PAL_FIRST, off, CT_BANK, CT_BANK + 3), transparent=0)
+    out['figure-colours'] = hook('Painted figures', 'display', 'Enhanced',
+        'Every figure graphic painted: Jon Attree\'s paintings from the remake\'s sprites, a colour for each pixel. The '
+        'colour table (banks %d-%d) gives each pixel of bank 4\'s graphics its palette number; outside the figures it is '
+        'derived from the graphics themselves (paper, ink, see-through: colour_table), and so it is in the unpainted '
+        'builds.' % (CT_BANK, CT_BANK + 3), figs, categories=['sprites'], complete=['sprites'])
+    out['tiles-painted'] = hook('Painted scenery tiles', 'display', 'Enhanced',
+        'The 256 tiles every room is built from, painted: each a 16 x 8 picture of palette numbers (banks %d-%d). '
+        'Derived from them: where each is opaque (banks %d-%d, the paper under a room\'s picture). The unpainted builds '
+        'derive their tiles from the game\'s own (tile_table).' % (TT_BANK, TT_BANK + 1, TTM_PAGE // 2, TTM_PAGE // 2 + 1),
+        {'tiles-painted': _blocks('Scenery tiles, painted: 256 of 16 x 8', 'tiles', 'tiles-painted.png', 256, 128,
+                                  [_span(TT_BANK, 0, BANK), _span(TT_BANK + 1, 0, BANK)], pals,
+                                  'Tile n at column n % 16, row n // 16; 0 is see-through.',
+                                  runs=[dict(w=16, h=8, rows=16, cols=16)], transparent=0)},
+        categories=['tiles'], complete=['tiles'])
+    # the painted panel (Painted scenery) and what it shows where the game draws (every build: HUD_PAGE)
+    if scenery is not None and scenery.hud:
+        spans, runs = [], []
+        page = scenery.hud_page
+        at = HUD_ROWS + 3 * HUD_LINES
+        for y in range(HUD_LINES):
+            cols = scenery.hud['rows'].get(y, [])
+            if cols:
+                runs.append(dict(w=16, h=1, rows=1, cols=len(cols), x=0, y=y))
+            for _xb in cols:
+                spans.append(_page_span(HUD_PAGE, at + 1, 16))
+                at += 17
+        out['panel'] = hook('Painted panel', 'display', PACK_TOGGLE,
+            'The panel under the play window painted (Layer 2 lines 160-191, bank %d from 0x%04X), as the start shows it.'
+            ' Where the game draws (the day, the hour, the messages, the objects, the bar), the colour of each pixel '
+            'for a clear and a set bit (panel-drawn) are in the panel\'s page, in every build.' % (
+                HUD_L2_SPAN['bank'], HUD_L2_SPAN['offset']),
+            {'panel-painted': _blocks('Painted panel, 256 x 32', 'hud', 'panel-painted.png', 256, HUD_LINES,
+                                      [HUD_L2_SPAN], l2pal, 'Layer 2 palette numbers.')}, categories=['hud'])
+        out['panel-drawn'] = hook('Painted panel where the game draws', 'display', 'base',
+            'For each byte of the panel the game draws: 8 pixels\' colours for a clear bit and for a set one, '
+            'interleaved (the panel\'s page, bank %d from 0x%04X, a column byte before each).' % (
+                HUD_PAGE // 2, (HUD_PAGE & 1) * 0x2000 + HUD_ROWS),
+            {'panel-drawn': _blocks('The panel\'s drawn places: a row of the panel a line, 16 numbers a place (clear, '
+                                    'set, clear, set ...)', 'hud', 'panel-drawn.png', 16 * max(r['cols'] for r in runs),
+                                    HUD_LINES, spans, l2pal, 'Each place\'s 8 pixels: the colour for a clear bit, then '
+                                    'for a set bit.', runs=runs)})
+    # the rooms' pictures: pending (the nxc tools export no pack entry yet)
+    rooms = scenery.pack_made if scenery is not None else []
+    # the Russian letters, text and font
+    views = {lang: lang_view(snap, lang) for lang in ('en', 'es', 'ru')}
+    out['text-ru'] = hook('Russian text', 'display', 'Russian',
+        'Our Russian, reviewed: the dialogue\'s dictionary and phrases in the release\'s own pool, the fixed strings at '
+        'the release\'s lengths, the hours (two pairs of letters joined), the font. The letters are Sunsoft\'s (their '
+        'Russian Spellbound Dizzy, 1994, in the font the two games share), on codes from 0x5B the release never used; '
+        'the printer\'s font pointer moves to the Russian font (bank 12 0x%04X).' % (0x2000 + RU_FONT_AT - 0x2000),
+        dict(_text_assets(views['ru'], 'ru', words=_ru_glyphs(True), glyphs=_ru_glyphs()), **{
+            'font-ru': dict(label='Russian font: codes 0x2D on, 8 x 8', kind='fonts', access='editable',
+                            file='font-ru.png', codec='nxcr.mono@1', params=dict(width=8, height=len(RU.FONT)),
+                            spans=[_span(CODE_PAGE // 2, 0x2000 + RU_FONT_AT - 0x2000, len(RU.FONT))],
+                            notes='The game\'s own glyphs from 0x2D, then the Russian letters from 0x5B (Sunsoft\'s), '
+                                  'the hours\' joined letters and %.')}),
+        categories=['text', 'fonts', 'hud'])
+    for lang in ('en', 'es', 'ru'):
+        tag = '-' + lang
+        out['phrases' + tag] = hook('Dialogue phrases (%s)' % LANGUAGES.get(lang, 'English'), 'display',
+            'base' if lang == 'en' else LANGUAGES[lang],
+            'The 56 phrases as word numbers (the dictionary\'s order), 0xF9 joining the next word with no space, 0xFA-0xFE '
+            'a mark, 0xFF the end: pending, no nxc codec reads them yet.', categories=['text'])
+    # the in-game menu (G+H): its font and the redefine prompts, per language; its pictures are derived from them
+    for lang in ('en', 'es', 'ru'):
+        tag = '-' + lang
+        glyphs = _ru_glyphs() if lang == 'ru' else TEXT_GLYPHS
+        at = syms['REDEF_TEXT']
+        slots = {}
+        prompts, enter, space = REDEFINE[lang]
+        for k, (t, n) in enumerate([(t, 20) for t in prompts] + [(enter, 7), (space, 7)]):
+            slots['redefine%s-%d' % (tag, k + 1)] = dict(
+                label='Redefine keys: %s' % ('prompt %d' % (k + 1) if k < 4 else ('the ENTER key\'s name', 'the SPACE key\'s name')[k - 4]),
+                kind='text', access='editable', file='redefine%s-%d.txt' % (tag, k + 1), codec='nxcr.text-slot@1',
+                params=dict(glyphs=glyphs, first=0x20, end='terminator', terminator=0),
+                spans=[_span(ART_PAGE // 2, (ART_PAGE & 1) * 0x2000 + at, n + 1)],
+                notes='%d characters, spaces after the text.' % n)
+            at += n + 1
+        if lang != 'es':
+            slots['menu-font' + tag] = dict(
+                label='In-game menu font: 96 glyphs from space, 8 x 8', kind='fonts', access='editable',
+                file='menu-font%s.png' % tag, codec='nxcr.mono@1', params=dict(width=8, height=96 * 8),
+                spans=[_span(ART_PAGE // 2, (ART_PAGE & 1) * 0x2000 + syms['REDEF_FONT'], 96 * 8)],
+                notes='The shared menu font%s.' % (', the Russian letters from 0x2D (the game\'s font, font-ru)' if lang == 'ru' else ''))
+        out['menu' + tag] = hook('In-game menu (%s)' % LANGUAGES.get(lang, 'English'), 'display',
+            'base' if lang == 'en' else LANGUAGES[lang],
+            'G and H together in play. Its Home and Options pictures (bank %d, 0x%04X and 0x%04X, packed) are drawn from '
+            'its labels (MENU_TEXT) in its font at build time; the redefine prompts and the font are below.' % (
+                ART_PAGE // 2, syms['HOME_ART'], syms['OPTIONS_ART']), slots, categories=['text', 'fonts'])
+    # the front end: the title, the controls page, the parchment, per language where they differ
+    for lang in ('en', 'es', 'ru'):
+        pt = patches[(False, lang)]
+        tag = '-' + lang
+        lens = front_stream_lengths(pt)
+        d = pt.extra_banks[SCREEN_PAGE // 2][(SCREEN_PAGE & 1) * 0x2000:]
+        mapped = {}
+        for n, (what, pal_at) in enumerate((('title', 0), ('controls', MISC_CTRL_PAL))):
+            spans = []
+            for i in range(6):
+                pg, a = d[18 * n + 3 * i], d[18 * n + 3 * i + 1] | d[18 * n + 3 * i + 2] << 8
+                spans.append(_page_span(pg, a - 0xC000, lens[n][i]))
+            pspan = _page_span(MISC_PAGE, pal_at, 512)
+            mapped['%s%s' % (what, tag)] = _blocks(
+                'The %s, 256 x 192' % ('title screen' if not n else 'controls page'), 'title' if not n else 'menus',
+                '%s%s.png' % (what, tag), 256, 192, spans, [dict(span=pspan, first=0)],
+                'Layer 2 palette numbers; the build packs its six pages again (zx0) and lays them out.',
+                zx0_lengths=lens[n][:6])
+            mapped['%s-palette%s' % (what, tag)] = dict(
+                label='The %s\'s colours' % ('title screen' if not n else 'controls page'), kind='palettes',
+                access='editable', file='%s-palette%s.png' % (what, tag), codec='nxc.next-palette@1',
+                params=dict(colours=256), spans=[pspan])
+        mapped['initial' + tag] = _blocks('The story\'s initial, 32 x 32', 'title', 'initial%s.png' % tag, 32, 32,
+                                          [_page_span(MISC_PAGE, 0x400, 1024)], [dict(span=_page_span(MISC_PAGE, 0x200, 512), first=0)],
+                                          'The first letter of the story in gold.')
+        out['front' + tag] = hook('Title, controls and story (%s)' % LANGUAGES.get(lang, 'English'), 'display',
+            'base' if lang == 'en' else LANGUAGES[lang],
+            'The start: the title screen, the controls page and the story on the parchment, in this language. Derived '
+            'at build time: the story\'s masks (pages %d-%d, its text in the parchment\'s hand), the controls page\'s key '
+            'names (page %d), the front end\'s directory and layout (page %d).' % (
+                ITEXT_PAGE, ITEXT_PAGE + ITEXT_PAGES - 1, CMASK_PAGE, 2 * FRONT_BANK), mapped,
+            categories=['title', 'menus', 'palettes'])
+    rows = [_span(ROWS_PAGE // 2, 0, BANK), _span(ROWS_PAGE // 2 + 1, 0, BANK), _span(ROWS_PAGE // 2 + 2, 0, 0x2000)]
+    spal = [dict(span=_page_span(MISC_PAGE, 0x200, 512), first=0)]
+    out['parchment'] = hook('The parchment', 'display', 'base',
+        'The story\'s scroll: its top roller, its band and its bottom roller (160 lines of 256) and its colours; the '
+        'ornament between the paragraphs.', {
+            'scroll': _blocks('The scroll, 256 x 160', 'title', 'scroll.png', 256, 160, rows, spal,
+                              'The top roller (lines 0-35), the band repeated under the story (36-99), the bottom roller.'),
+            'scroll-palette': dict(label='The scroll\'s colours', kind='palettes', access='editable',
+                                   file='scroll-palette.png', codec='nxc.next-palette@1', params=dict(colours=256),
+                                   spans=[spal[0]['span']]),
+            'ornament': _blocks('The ornament, 160 x 12', 'title', 'ornament.png', 160, 12,
+                                [_page_span(MISC_PAGE, 0x800, 1920)], spal, 'Between the story\'s paragraphs.')},
+        categories=['title'])
+    # every hook, with what it replaced
+    for a, (old, op, sym, kind, what) in SITES.items():
+        out['hook-%04x' % a] = hook('Hook at 0x%04X (%s)' % (a, kind), 'logic' if kind in ('key', 'music') else 'display',
+            'base', '0x%04X: %s (was %s, now %s %s): %s.' % (a, what.split(':')[0], old, 'JP' if op == 0xC3 else 'CALL',
+                                                            sym, what.split(':', 1)[-1].strip()))
+    out['options'] = hook('The options\' switches', 'other', 'base',
+        'What each option sets in the hooks\' page (bank %d): Enhanced colours, v_ula (0x%04X) 0 and the window\'s '
+        'paper; Painted scenery, v_pics and v_dark (0x%04X), v_hud (0x%04X) and the panel\'s clip line in the veneers; '
+        'Music off, music.on (MUSIC_PAGE, 0x%04X) 0; a language, its text, fonts and front end above.' % (
+            CODE_PAGE // 2, syms['v_ula'], syms['v_pics'], syms['v_hud'], syms['music.on']), complete=['options'])
+    out['derived'] = hook('Made by the build: every page above the game\'s', 'other', 'base',
+        'Not assets: what the build makes from the assets above and the game, and where. In the game\'s banks: the '
+        'hooks\' sites (hook-*), the text (text-*, phrases-*; the dictionary\'s pointer follows the phrases), the '
+        'English W (the font\'s M upside down). Pages (8K): ' + '; '.join(
+            '%s: %s' % (str(a) if a == b else '%d-%d' % (a, b), t) for a, b, _k, t in PAGE_MAP) + '.')
+
+    def pending(patch):
+        from . import nxc
+        stream = {e['name'].decode('ascii'): e['stream'] for e in nxc.sets(patch)}
+        scen = stream[PACK_TOGGLE]
+        got = {}
+        for m in rooms:
+            got['room-%03d' % m['number']] = dict(
+                label='Room %d\'s picture, 256 x 160' % m['number'], kind='playfields', view='set-%d' % scen,
+                access='editable', owner=scen, file='room-%03d.png' % m['number'], codec=ROOM_CODEC,
+                requires=['nxcr.pack-entry@1'], spans=[],
+                params=dict(pack=pack_name, key='0x%08X' % m['key'], offset=m['offset'], length=m['length'],
+                            crc32=m['crc32'], sources=m['from'], fill=PAPER, palette=PIC_PAL_SPAN),
+                notes='Palette numbers of the patch\'s palette (palette-painted): the picture\'s colours are changed '
+                      'there.')
+        for lang in ('en', 'es', 'ru'):
+            b, o = TEXT_BANK, PHRASES - BX
+            n = phrases_length(views[lang])
+            got['phrases-' + lang] = dict(
+                label='Dialogue phrases (%s): 56, as word numbers' % LANGUAGES.get(lang, 'English'), kind='text',
+                view='base' if lang == 'en' else 'set-%d' % stream[LANGUAGES[lang]], access='editable',
+                owner='base' if lang == 'en' else stream[LANGUAGES[lang]], file='phrases-%s.txt' % lang,
+                codec='nxc.byte-lines@1', params=dict(terminator=0xFF, lines=NPHRASES), spans=[_span(b, o, n)],
+                notes='A line a phrase, its bytes in hex: word numbers in the dictionary (words-%s), F9 joins the '
+                      'next word with no space, FA-FE a mark, FF ends it.' % lang)
+        return got
+
+    def coverage(sets, cov):
+        names = {s['name'] for s in sets}
+        cov = dict(cov, trainers='complete', options='complete', palettes='complete', fonts='complete', hud='complete',
+                   text='partial', title='partial', menus='partial', music='unmapped', sfx='unmapped')
+        if 'Enhanced' in names:
+            cov.update(sprites='complete', tiles='complete')
+        if PACK_TOGGLE in names:
+            cov.update(playfields='complete')
+        return cov
+    return out, pending, coverage
+
+
+def front_stream_lengths(pt):
+    """The title's and the controls page's six zx0 streams' lengths, as pack_screens packed them for pt's language."""
+    lang = pt.lang
+    tidx, _tp = title_screen(lang, pt.art)
+    cidx, _cp, _k, _y = ctrl_screen(lang, pt.art)
+    tidx, cidx = IMPORTED.get('title-' + lang, tidx), IMPORTED.get('controls-' + lang, cidx)
+    return [[len(_zx0_cached(bytes(s[i * 0x2000:(i + 1) * 0x2000]))) for i in range(6)] for s in (tidx, cidx)]
+
+
+def import_recipe(folder):
+    """IMPORTED from a recipe's export in folder (its recipe beside it as recipe.nxcr) -> how many assets were read
+    back. The loading screen is the tape's own (the loader shows it from the player's tape): not read back."""
+    import json
+    from . import recipe_codecs
+    doc = json.load(open(os.path.join(folder, 'recipe.nxcr')))
+    IMPORTED.clear()
+    n = 0
+    for key, a in dict(doc['assets'], **doc.get('pending_assets', {})).items():
+        if a['codec'] == 'nxc.spectrum-loading-screen@1':
+            continue
+        IMPORTED[key] = recipe_codecs.import_file(a, os.path.join(folder, a['file']))
+        n += 1
+    return n
+
+
+def imported_pok(path, snap):
+    """The trainer table read back (IMPORTED) as a .pok at path, the game's own bytes beside each POKE."""
+    base = {5: BANK, 2: B2, 0: BX}
+    lines = []
+    for name, pokes in IMPORTED['trainer-table']:
+        lines.append('N' + name)
+        for i, (bank, offset, value) in enumerate(pokes):
+            orig = snap.banks[bank][offset]
+            lines.append('%s  8 %5d %3d %3d' % ('Z' if i == len(pokes) - 1 else 'M', base[bank] + offset, value, orig))
+    open(path, 'w').write('\n'.join(lines + ['Y']) + '\n')
