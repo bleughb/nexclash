@@ -677,15 +677,16 @@ def package(a):
                         pack_name = destination.stem + '.nxb'
                         (Path(out) / pack_name).write_bytes(pack['data'])
                         packs = [nxb.nxcr_record(pack, pack_name)]
-                    # a.nxcr_pending: (the patch's bytes, the .nxb's file name or None) -> the recipe's pending assets
-                    # (a picture pack's entries: their owner is a set's stream, known once the patch is made);
+                    # a.nxcr_pending: the recipe's pending assets (those the nxc tools do not export yet, such as a
+                    # picture pack's entries), or a callable (the patch's bytes, the .nxb's file name or None) -> them,
+                    # for games whose views are named by stream number, known once the patch is made;
                     # a.nxcr_coverage: nxcr.create's coverage hook
-                    pending_of = getattr(a, 'nxcr_pending', None)
+                    pending = getattr(a, 'nxcr_pending', None)
                     recipe = nxcr.publish(destination, patch_bytes,
                                           getattr(a, 'nxcr_media', [z80]),
                                           declarations=getattr(a, 'nxcr_features', {}),
                                           descriptions={k: v[2] for k, v in tgl.items()}, packs=packs,
-                                          pending=pending_of(patch_bytes, pack_name) if pending_of else None,
+                                          pending=pending(patch_bytes, pack_name) if callable(pending) else pending,
                                           coverage=getattr(a, 'nxcr_coverage', None))
                 except (ImportError, OSError, ValueError) as e:
                     reason = str(e)
