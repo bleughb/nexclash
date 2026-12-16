@@ -17,7 +17,7 @@ off, Enhanced plays on black. Credits as 1.2's .nfo gives them (Patch: Jon Attre
 - The seven backdrops' pages (38-79, banks 19-39) are zeros in every build, and so are Layer 2's (banks 16-18) and,
   in the default, bank 40 (Enhanced's glyphs and blocks): every build lists Enhanced's banks, so Enhanced is a colour
   set over them, not a SET3, and the rule "Painted scenery needs Enhanced" may name it (a rule may not name a SET3
-  option). The .nxc falls from 188,570 bytes to 52,809.
+  option). The candidate .nxc is 53,953 bytes (1.2: 188,570).
 - Bank 42's lower page (page 84) holds the shared reader (`asm/lib/nxb_reader.asm`, unchanged, NXB_MAXE 8) and the
   job (pk_on, nxb_job, pk_entry, pk_check, pk_unpack, pk_clear). Enhanced's set-up (`setup_enh`) maps it at slot 7,
   calls `nxb_run` once and maps the stub's page 21 back, before the title. With Painted scenery on and the pack
