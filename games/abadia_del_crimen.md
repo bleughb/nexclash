@@ -3,7 +3,16 @@
 Techniques: `patch.pixel-ownership`, `patch.xor-overlay-keep-ula`, `patch.pace-limiter`, `detect.pacing-structure`
 
 ## Next session
-Stage: 3 closed 2026-12-08: `stamped: abadia_del_crimen (verified)` (selftest --verify --stamp, the whole recording); the pair delivered from the full auto (work folder exports/final; menu: trainers and Language only, owner 2026-12-08). Next: stage 4, the owner's hardware play (the checklist below); nothing committed. Built: asm/abadia_del_crimen_hooks.asm, nexclash/abadia_del_crimen.py (sites, Patch with four builds, the 128K boot check, verify and its chunked form verify_parallel, unit cases, menu cases, broken builds, the recipe's features, auto), docs/sites/abadia_del_crimen.json (45 sites), docs/profiles/abadia_del_crimen.json, the detector in detectors.py and its engines.py line, the shared module nexclash/pausemenu.py (menu pictures). Inputs: abadia_del_crimen.z80 (sha256 7aab81fda8da, from the recording), abadia_del_crimen.rzx (sha256 0b4738c9cf64, 277,028 frames), abadia_del_crimen.pok, three Opera Soft tapes. Work folder: ~/nxc-intake/abadia_del_crimen (source env.sh). Record docs/records/abadia_del_crimen.json (order 306). A full `auto` now takes about 4 minutes for the engine's checks (replay in chunks, 24 processes) plus the shared ROM-path replay (17 minutes the first time, then cached: keep NEXCLASH_ROM_PATHS_CACHE on).
+Stage 4 (hardware round), v1.1 test build 5 on the owner's card 2026-12-10 (~/Dev_Projects/nexclash/intake/abadia_del_crimen/play_v11_TEST5,
+.nxc sha256 4700f8d69d67a22a; work folder exports/v11_full3, its auto PASSED: the whole recording IDENTICAL, pace +0.42%,
+21/21 broken builds). Committed to branch abadia-enhanced 2026-12-11, not yet a PR. Waiting on: the owner's KS3 play of build 5 (room changes from the card, the
+music, Russian, Music off); the Russian text_by credit (his call); then `selftest.py --game abadia_del_crimen --verify
+--stamp`, the record (version 1.1 is in it), stage_close. The NXC side is on the loader repo's branch format/no-main-line
+(main_line=none, SET4, toggle_on_N: spec, tools/nxc.py, firmware, tests) and OverSpec's nxc/no-main-line; nexclash/nxc.py
+is a copy of the loader repo's tools/nxc.py. Inputs: env.sh's NXC_ABADIA_* (art, paint = art_fixes/paint_final, rooms,
+hud, music = exports/music_final); Russian data: nexclash/abadia_del_crimen_ru.py, written by
+exports/russian/make_engine_data.py from the reviewed sources. The canary could not run here (no Chuckie_Egg.rzx in the
+reference clone): run it before the PR (nxc.py, nxcr.py changed).
 
 ## Owner decisions
 - 2026-12-08, owner: "both games are monochrome, we we need to turn the game into hardware sprites, build out the nxc/nxcr for both with the poke. then for La Abadia del Crimen we should build out the translation for english from spanish. both should be in the menu. secondly we should mark where all the sprints are and the background for both." Then: "theres no colour clash to fix due to the monochrome state of the originals" and "we also need the huds in the nxcrs as well".
@@ -49,6 +58,16 @@ Moving figures: yes (gate pass; survey GATE OK on 15,001 frames after the survey
 - Tapes: the patch also accepts three release tapes (Opera Soft [a].tzx, [a2].tzx, [a].tap), each through nxc.add_target with at most 21,504 bytes of start state not on the tape (20,802 measured); every build and trainer checked with each. Refused (other data): the MCM re-release, [a3], [m].
 - Languages (the NXC standard): the default build is English (a new dictionary and phrase table in the release's pool, one pointer moved, the fixed strings at the release's lengths, the hours, the font's W as its M upside down); Spanish, the release's, is the language set. No Original graphics route (owner, 2026-12-08): nexclash/nxcout.py now takes a language profile without `stock`. Not translated: "S:N" (its key is read elsewhere) and the panel's Gothic "Dia"/"obsequium" pictures.
 
+## Enhanced colours (test build, 2026-12-09; branch abadia-enhanced, not committed, not stamped)
+- Owner, 2026-12-09: "do all four games if they look good for me to test in the morning with enhanced colours". Built from the paint kit's 45 fixed figures (exports/paint/kit/returned/fixed, 50 colours), passed to every Patch by NXC_ABADIA_PAINT. The test .nxc carries it as the sprite build; a release would offer it as an "Enhanced colours" set beside the plain sprite build (owner, 2026-12-08: "enhanced colour is not colour clash fix").
+- Colour table (pages 30-37, 64K): four colours for every byte of bank 4 (its opaque pixels' painted colours from palette 3, or 2 ink / 1 paper as the game's tables 0xC800 / 0xC900 give them; a hole in a painting takes the nearest painted pixel's colour). Pixel k of a source byte lands on pixel k of the buffer nibble (the tables are nibble-symmetric).
+- The figure byte (0x898C, fcol): each opaque pixel's colour into a buffer colour plane (pages 38-39, a byte a pixel, (address - 0xB600) x 8 + bit); the table is read through slot 7 (bank 4's upper half, put back as page 9: the figure loop always has bank 4). A source byte below 0xC000 (none in the recording) gets 2 / 1 from L'.
+- The copy: crow_body notes the first buffer row and the stride (from the second row: more than G_CNT when the copy is clipped); copy_post copies the rectangle's colours, a row of 8 x G_CNT at a time, from the buffer plane (slot 0) to a screen-shaped colour plane (pages 40-45, offset x 8 + bit) through slot 7 (read with NextREG $57 and put back), inside its nest window. Each cell's 8-bit pattern (sprite n = pattern n, pool 64) is its owned pixels' colours, read straight from the screen plane; others 0 (transparent, NR $4B = 0). The setup loads the painted palette (9-bit) from entry 3.
+- The game mirrors a figure's graphics in place when a character turns (0x7053: B rows of C bytes from HL, each row end for end, each byte through the full bit-reverse table at 0xC700, which reverses the 2-bit pixels and swaps codes 1 and 2, both ink). New site local.figure.mirror (0x7053 LD A,(8DFD)): mirror_body reverses each row's 4 x C colours in the table (through a bounce buffer, pcopy), at 28 MHz in a nest window.
+- Pace: the figure byte costs 168.2 T (82.5 before); its credit is 64 + 52/4 sixteenths (a sixteenth a byte is 2.7% of the pace: about 400 bytes an update, each x 6.5), and the hook reads the clock every 32 bytes (TICK_B: without it a long run of figure bytes lost a frame, pace -5%). Rows keep their old credit (the colours are in copy_post's nest window).
+- Verifier: buffer and screen colour planes modelled from the game's state (col_figure, col_row) and compared whole after every sampled hook; the colour table and bank 4 mirrored at 0x7053 and compared; every figure byte the game reads checked against the mirrored bank 4 ('figure byte not bank 4's'); the sprite layer is 8-bit, an owned pixel its plane colour (or 2 / 1 by the screen bit); slot 7 must come back as it went in. Broken builds added: a colour never written (neg_col), a copied row's colours lost (neg_ccopy), a mirror half reversed (neg_mirror).
+- Results: full auto (the whole recording, 2026-12-09) PASSED: 277,028 frames, 415,501 hooks run, 27,063 updates, 50,438 copies, 44,148,746 sprite pixels IDENTICAL (with both colour planes and the table compared), pace +0.25% over 583 timed updates, most sprites on show 36 (pool 64); unit and menu cases PASSED; 13 of 13 broken builds caught; ROM paths as recorded. The first whole run found two things the first 6,000 frames never met: col_rect took a row of colours that ends exactly at the buffer plane's page end (0x2000) for one that crosses it, and its second LDIR then ran with BC = 0 (64K over the code page); and a chunk of the recording starts after characters have turned, so verify starts a chunk's table from bank 4 as the recording has it there (table_now: a painted figure whose rows are all the game's mirror of the start's has its painting mirrored). OverSpec (probes/enh/ab_os_enh.py): after a walk, a turn and a walk the sprites OverSpec holds are the owned pixels in their painted colours and the palette the painted one: PASSED, the .nex and the .nxc through the NXC loader beside the [a].tzx (evidence/os_enh, os_enh_nxc). Test files: ~/Dev_Projects/nexclash/intake/abadia_del_crimen/play_enhanced_TEST (.nex MD5 77b1b7bcc09f, .nxc sha256 8cd1b77393fa).
+
 ## Results
 - Full verification (2026-12-08, `selftest.py --game abadia_del_crimen --verify --stamp`): `stamped: abadia_del_crimen (verified)`; the five outputs rebuilt and replayed as recorded (3 PASSED, boot OK); 79 minutes with the first verifier.
 - Full `auto` (2026-12-08, the whole recording, 277,028 frames), the Spanish sprite build: 408,903 hook runs (8,335,978 sites met), 27,063 updates, 50,438 copies, every register and R at each hook run, 20,098,400,256 RAM bytes, 3,349,733,376 owner-plane bytes and 44,148,746 sprite pixels compared: IDENTICAL; at most 36 sprites on show; pace +0.42% over 581 timed updates. Unit cases (40 site cases at every speed, the pool empty, the three window redraws, the update window at each speed) and menu cases (all four builds) PASSED; 10 of 10 broken builds caught; rom_paths: every byte the game runs as recorded, 5 ROM bytes used. 61 minutes with the first verifier.
@@ -70,6 +89,101 @@ Moving figures: yes (gate pass; survey GATE OK on 15,001 frames after the survey
 6. G and H in play: the menu, both trainers on and off, resume with the music back.
 7. Language: English and Spanish; the NXC menu offers only the trainers and Language.
 
+## Full colour (Enhanced colours, test build, 2026-12-09)
+Owner, 2026-12-09: "why arent you giving me the whole colour enhanced?" (the play window, not only the figures); Adso
+"coloured as two different charaters": a black novice habit in every frame; the .nxc line Enhanced colours ON/OFF.
+- Paintings: exports/paint/consistent (probes/enh/consistency.py from the kit's fixed folder): Adso's six frames to
+  one look by each pixel's class (the game's mask / ink tables) and band (head / habit), the 12 shared monk bodies to
+  one brown; 256 scenery tiles as painted. 53 colours (palette 3-55 of Layer 2's).
+- Design: Layer 2 (16K banks 20-22 = the screen colour plane, y x 256 + x) shown in front of the ULA, clipped to the
+  window (256 x 160); no sprites. Buffer colours: a tile (8DAA) by LDIX rows from the tile colour pages (TT_PAGE 46,
+  0 where the tile is transparent: LDIX leaves those), a figure byte (fcol), the clear and the darkness the paper; the
+  copy (col_rect) into Layer 2's lines; the window clear (553B) fills Layer 2's window; each room tile drawn straight
+  onto the screen (new sites 8D6B / 8D72 CALL NZ,8D88) into Layer 2. The screen's tiles are the buffer's (checked).
+  The menu hides Layer 2 (port 0x123B) while it is up. The sprite pass is gone (its code made room).
+- Verifier: models the buffer colours (tiles, clear, darkness, figures) and Layer 2 (rows, window clear, room tiles),
+  compared whole at each hook run; and the game's own pixels beside them: each copied row's bytes and the window at
+  each copy and update start must be what the modelled writes leave (catches an unmodelled writer). The buffers
+  themselves are not compared whole: other code uses them as scratch between draws (82C5, 67DE, 4687, the pathfinder's
+  stack at 0xBDFE): every record's buffer is cleared before it is drawn.
+- Pace: the tile hook's credit 645 sixteenths (1,414 T at the sprite build's 2.19 T a sixteenth), the darkness block's
+  68 + 169 (calibrated in the lamp-lit library, frame 239,000); ordinary sections +2.0, +1.9, -2.0%; the opening's 41
+  timed updates -12.8% and the library's -15.9% at those values... the whole recording -0.94% over 583 timed updates.
+- Found on the way: the verifier's LDIX refuses writes below 0x4000 unless the simulator has low_writes (slot 0 holds
+  a RAM page here); col_rect's DJNZ out of range; the window clear's owner-plane clear depended on the sprite pass.
+- Results (exports/full_colour, auto PASSED): the whole recording IDENTICAL; unit and menu cases PASSED; 14 of 14
+  broken builds caught (the darkness one through a chunk at frame 239,000, NEG_CHUNK); OverSpec .nex and .nxc
+  (Enhanced colours ON) PASSED, the menu over it. .nxc (probes/enh/ab_onoff.py): OFF cd5b5fd3 (the release), ON 07ba91de.
+
+## Whole-room pictures (Enhanced colours, 2026-12-10)
+Owner, 2026-12-09/10: piece-by-piece scenery colour "barely improved"; "flips or scrolls, the flattening and painting the
+rooms/levels as a complete item and not piece by piece"; "so the edges need to be the same edges"; on the pilot's flat
+fills: "the floors dont look like an old monastery more like a modern building", "things need texture and weathering";
+on the aged pilot: "thats looks a LOT better!". Brown stone chosen.
+- Rooms: 94 in the floor tables (23841 ground, 23985 first floor, 23993 library; a cell y_hi x 16 + x_hi); 58 and 59
+  have empty room records (2 bytes, 0xFF): nothing drawn. Captured by probes/enh/room_capture*.py (SkoolKit, the room
+  change entered at 24178 with the place set, 8D88 calls from 8D6B/8D72): 92 rooms. The library's dark rooms (20526 set
+  at 24210: floor 22 but its entrance) are drawn only by lamp light: captured with 21658's dark test and 21705's tile-draw
+  test jumped over in the simulator (the scenery is the same).
+- Art (~/Dev_Projects/nexclash/intake/abadia_del_crimen/exports/room_paint): each room is painted flat in the brown-stone
+  palette with the 1987 outlines locked (AGENT.md, AGENT_BATCH.md, check.py), then aged (texture_kit); probes/
+  enh/room_lock.py puts the aged picture back on the flat one's exact outlines (each material its own palette by k-means,
+  snapped to the Next's colours; the flat painting's face shading; invented openings flattened; floors dithered).
+- Engine (asm pics block at 0x3D00 in the code page, past the veneers: the ROM there is its font): the build's rooms
+  (rooms_dir: room_NNN.png) are packed as 5 strips of 32 lines each (zx0, a page each at most) from page 90 (16K bank
+  45, then 48-111: 46/47 are z80tonex's ROM sources), a directory of 128 x 5 x (page, address) first. pic_get unpacks the
+  room's picture (local.room.number) into 5 pages from PR_PAGE 84 at each window clear; pic_show copies it into Layer 2
+  at the room draw (8CE7: lit rooms only; the dark library shows it through the lamp's light); col_rect puts each copied
+  row's picture back (LDIR) and the figures over it (LDIRX skipping PAPER, which the clear and a tile's opaque pixels
+  write); the room tiles (8D88) take no colours; the darkness is black (palette 0). A tile's colours are all PAPER.
+- Night: the game writes its window colours from 7D1B (7D45 by day, 7D4A at night, an entry a floor: 0E/0F/02 by day,
+  01/03/02 at night). New site 7D4F (LD A,(HL) / LD HL,D800): with pictures the night's palette (night_colour: darker,
+  toward blue) or the day's into Layer 2's first palette on a change; unpainted, Layer 2's paper and ink the game's own
+  (before, the OFF build kept yellow on blue at night). The verifier keeps the palette as the hooks write it (Model.
+  nextreg) and checks it at every 7D4F.
+- Memory: flat rooms 3-5 KB zx0 each, aged ~11.7 KB (7.9-14.5; the texture, not the floors' dither: half the colours
+  saves 3%): all 92 aged 1,076,822 bytes, so the pictures need a 2 MB Next (owner to confirm). They did not fit the
+  130 pages of banks 45 and 48-111 (strips laid one after another also waste about half a strip a page), so (2026-12-10):
+  pack_pictures places the largest strip first into the fullest page it fits (best fit decreasing); the front end's
+  title and controls page, 48K each and stored raw, are zx0 streams a Layer 2 page each in SCREEN_PAGES 58-60
+  (pack_screens; f_screen unpacks them with the code page's dzx0; the models unpack them with nxc.unzx0), which frees
+  pages 61-63 and 78-83; and page 89 (bank 44's half past the unpacked picture). 139 pages used, 67,114 bytes free.
+- All 92 rooms aged (2026-12-10); 42 and 57 redone (their plain grey floors had come back smooth: their briefs now
+  name those areas). Review page: the "La Abadía aged rooms" artifact (day, night by night_colour, 1987, in-game
+  mock-ups); folder exports/art_review/rooms_gallery.
+- Test .nxc, all 92 aged rooms (2026-12-10, owner: "are you ready to spit out a nxc?"): play_v11_rooms_TEST (.nxc 1,239,577 bytes, sha256 b8ba12ea0809; builds OFF f094e868, OFF es 8ba1ddd1, Enhanced 0cbc96a8, Enhanced es 82a6253c; boot and hold PASSED). The Enhanced .nex now sets header byte 8 ("needs 2MB": build(), as Stock Car 3D) when it lists banks 48-111; without it the packager refused the set ("a set that adds banks must be the same build...": extended_header sets it). On a 1MB Next the NXC menu leaves the Enhanced colours line out (menu_lines at NEXT_1MB). INF1 tested/notes now say test build (2,000 frames) and describe the title; restore "the whole replay" at release. OverSpec through the .nxc, ON and OFF: the start room painted, figures over it, pause menu (probes/enh/ab_os_rooms_nxc.py; the scroll takes no key in its first frames, so it needs ENTER twice). Room changes not walked in OverSpec (the route stays in the start room); the quick replay showed 5.
+- Quick checks, all 92 aged rooms (2026-12-10): IDENTICAL (15,073,280 Layer 2 pixels); unit, menu, hold and front
+  PASSED (title and controls page unpacked and compared); Languages and Colours YES; 18 of 18 broken builds caught;
+  the opening's pace -3.48%.
+- Quick checks (2,000 frames, interim rooms): IDENTICAL, 368 copies, 5 pictures shown, 15,073,280 Layer 2 pixels; unit,
+  menu and front PASSED; 19 of 19 broken builds caught (4 new: a row's picture not put back, a picture never shown,
+  never unpacked, the night's colours never loaded (chunk 14,000: the first night)). Chunks 6,000-18,000: IDENTICAL, 7
+  night palettes checked. The opening's pace -2.98% (-12.1% the same 2,000 frames without pictures: the known opening).
+
+## v1.1 round 3 (2026-12-10): rooms from the card, music, the reflection, Russian
+- Rooms from the card: the packed pictures are the .nex's tail (attach_tail; 66 banks, 1,081,344 bytes); the header asks
+  NEXLOAD to keep the file open and write its handle at 0xE003 (HOLD_HANDLE, the stub bank); setup copies it to sd_handle
+  (SD_PAGE 80). sd_room (slot 7) reads a room (at most 14,472 bytes) in pieces of 8K into BUF0/BUF1 (78, 79): automap on,
+  the alt ROM off, MMU0/1 = ROM, interrupts off; a frame interrupt latched in NR 0xC8 meanwhile is serviced after through
+  the game's own IM 2 vector, on the caller's stack. Any Next (highest bank 47). Model: run_hook serves F_SEEK/F_READ from
+  the tail at the owner's KS3 timing (esx_call); sd_cases (no handle, errors, a latched interrupt on/off, a control);
+  handle_cases (the boot copies NEXLOAD's handle). Owner's KS3 prototype: 27-28 ticks (64 ms) a raw 40K room, bytes right.
+- Music: each song the register stream of the model it was composed with (music_regs, checked IDENTICAL against the
+  renderers), 1024-frame zx0 chunks with keyframes in SONG_PAGES, the player in MUSIC_PAGE 89 (music.*); h_music at
+  local.isr.sound (0x6805 CALL 4B30) plays AY 2/3 at 28 MHz in a nest window when no hook is running (uncredited it cost
+  +3.3% pace inside the update window), its own R (R_MUSIC); the hour local.hour 0x6831, the end local.game.over 0x7A8C;
+  the front end plays the intro itself (interrupts off); pause_sound/resume_sound mute and restore it. The Music off toggle
+  (music.on = 0) is shown as "Music [ON]" by INF1 toggle_on_1. music_cases: each song through the hook against its stream.
+- The reflection: local.figure.copy 0x94A0 (LDIR / POP HL) notes the copy (fslot_put, notes in SD_PAGE); the mirror of a
+  copy flips its note; fcol's slow path gives a copy's byte its source's colours (reversed when mirrored). The replay takes
+  an LDIR site's first hit only (fcont). 'figure pixels in the original's colours': 0 over the whole recording.
+- Russian: our reviewed translation (abadia_del_crimen_ru); the font moved to the alt ROM at 0x3D00 (local.font.base
+  0x779C points at it; the alt ROM fill now runs to 0x4000), Cyrillic codes from 0x5B; the pause menu's pictures and its
+  redefine prompts in the same font (menu_font, REDEF_FONT in the pictures' page, pz_line). English and Russian read back
+  IDENTICAL; translation_only takes the language's own ranges. Options lines checked against the ON/OFF column (25).
+- Figures: art_fixes/paint_final (owner: "Pink free"). Version 1.1, changes and the Extensum credit (permission: never
+  sold, credited) in INF1; PRF1 display_model says the play area has no colour clash (the .nfo's wording).
+
 ## Lessons
 - [tool nexclash/survey.py] A 128K game that shows the shadow screen from the start and never the normal one (7FFD bit 3) keeps its own code and data in bank 5 from 0x4000; the survey, the gate and the preview counted every write there as a pixel write and drew bank 5 as the picture. Now a write to 0x4000-0x5AFF counts only once the normal screen has been the shown one, and the preview draws bank 7 when it is shown (survey.py, gate.py, preview.py).
 - [kb lesson.k-window-target-saturates] `hlib_pace_waitk`'s target (window lines x K) saturates at 0xFFFF sixteenths (4,096 original lines, about 630 window lines at K = 104): with the small hooks' time inside the window (credited after), late updates came near it and waited short. Now the update's end takes a 24-bit target, takes the credits off it and waits in parts of at most 0xF000 (wait_long); the library is unchanged (every K engine's bytes).
@@ -82,10 +196,40 @@ Moving figures: yes (gate pass; survey GATE OK on 15,001 frames after the survey
 - [tool nexclash.nxcout] The shared packager required an Original graphics build beside every translation (`language_options`: "needs stock graphics"). For a monochrome game the owner wants none, so `stock` is now optional there and in `verify_languages`; no existing build changes. Checked by a new case in tools/nxcr_checks.py (a language patch without Original graphics: views plain, base, set-0; an undeclared route refused).
 - [local: this game's two-part figures] The figure list held two entries inside the sprite buffers (bank 2 at 0xBBDC and 0xBCD6: the buffer's contents in the snapshot, not graphics) and fourteen heads sized as whole figures (5 bytes x 35 lines, so each export showed three heads stacked): a figure whose drawing entry has bit 7 of its byte 11 clear is drawn in two parts (0x89A5), 10 rows from IY+7 and the rest from the body table at 0x8713. Found only by decoding every entry at two bits a pixel; now 45 entries (heads 10 rows, 12 bodies from the table, each matching the table and ending where the next starts).
 
+- [local: this engine's module] The front end's `KEY_NAMES = 'ABC...'` (redefinable key names, 2026-12-09) shadowed the
+  keyboard table KEY_NAMES further up: key_cases indexed a string (IndexError) and the unit cases never ran. Renamed
+  LETTER_NAMES. Found by the first quick auto after the front end.
+- [local: this engine's checks] colours_only had not learnt ENH_PAPER (2026-12-09): the window paper's pair in the
+  set-up differs between OFF and ON by design. It now allows it, the code page's four colour switches and the pictures'
+  banks.
+- [local: room_lock.py, exports/room_paint] The lock flattened room 12's shaded walls as "invented openings": darkness
+  was judged against every pixel of the same flat colour, and the dark grey (36,36,36) is both the lit faces' mortar
+  and whole faces in shadow. Now against the flat painting's own light around the pixel (5 x 5 mean), and an opening
+  must be compact and doorway-sized; the face-shading step leaves that grey alone (dark_light=0). Room 35's invented
+  door is still caught; every room re-locked, median change 4.4%, the shaded walls keep their brickwork.
+- [local: this engine's memory] Budget a picture engine's memory from the final art, not the pilot: the aged rooms came
+  to 2.4 times the flat ones and 0.6% over the pages set aside. Packing (best fit, the front end's raw screens packed)
+  found 9% more room without touching the art.
+- [local: this engine's build] z80tonex.write_nex writes header byte 8 = 0 whatever the banks; a set adding banks above 47 must set it (the packager compares extended_header). Stock Car 3D, Chase H.Q., Inferno set it by hand too: a shared fix in write_nex would change no existing build only if every listed-above-47 build already sets it (backlog).
+- [local: the negatives] a broken build is "caught" when its run's pace is beyond the limit; in a quick run whose own
+  pace already is (the opening), a build whose fault never runs looks caught. neg_lcol is left out with the pictures
+  (room tiles take no colours there).
+
+- [doc] An LDIR at a patched site is met once per byte by the replay (the CPU runs its address again each time): take
+  the first hit only (fcont), or the model notes the copy's last byte.
+- [local] The code page's state has a fixed ORG; moving it up a page gave the code room (the space after the state was
+  free); the veneer block holds more than veneers, and routines run only with the code page can leave it.
+- [local] A hook in the interrupt must run in a nest window when no other hook is running: inside the update's pace
+  window its time otherwise counts as the game's work, scaled (+3.3% pace over the recording; quick runs did not show it).
+- [local] Never edit the hook source while a full auto runs: every Patch reads the profile from disk, so its workers
+  would verify other code than its builds.
+- [kb] Translations: a Context column from the first draft; % or an invariant word where a raw number is printed; one
+  register across every table; check the source beside an English pivot; draw every letter of reserved font slots.
+
 ## Friction
 - reuse: [tool nexclash.pausemenu] the in-game menu's pictures, their unpacking and a keyboard script for menu cases, written here as a shared module (no game in it).
 - retries: [kb lesson.k-window-target-saturates] the first full verification (70 minutes) failed on three things the first 2,000 frames never reach: the darkness hooks' R constants, a JR past the window-clear hook, and the pace window late in the game (no reading for over a frame; the 16-bit K target). Fixed and re-checked on a cut of the late part (media/tail239.rzx) before the second run.
-- environment: [none: SkoolKit 10.2 needed a second venv, ~/nxc-intake/venv-2026-12]
+- environment: [none: SkoolKit 10.2 needed a second venv, ~/Dev_Projects/nexclash/intake/venv-2026-12]
 - hand-rolled: [doc docs/PLAYBOOK.md §6. Verify (differential test)] cutting the recording's late part and quick-verifying it was done by hand (`rzxplay.py --stop N IN OUT`); the playbook now says to.
 - scratch: [none: the scratchpad scripts (a verify of any recording cut, per-site hook timing, the row hook timed at 1 to 32 bytes) read this engine's verify; dropped, the engine's own report gives hook time per kind]
 

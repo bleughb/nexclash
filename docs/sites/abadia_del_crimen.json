@@ -72,6 +72,12 @@
    "note": "LD A,(DE) / EXX / AND C: a figure byte composed into the buffer. Patched: CALL to the hook that sets its owner bits"
   },
   {
+   "name": "local.figure.mirror",
+   "addr": "0x7053",
+   "bytes": "3afd8df5",
+   "note": "LD A,(8DFD) / PUSH AF: the routine that mirrors B rows of C figure bytes from HL in bank 4 in place (each row reversed, each byte through the table at 0xC700) when a character turns; every caller enters here. Patched (Enhanced colours): CALL to the hook that mirrors the rows' painted colours with them"
+  },
+  {
    "name": "local.buffer.clear",
    "addr": "0x886A",
    "bytes": "6b62130b",
@@ -121,6 +127,12 @@
    "note": "LD HL,0: the spiral wipe starts. Patched: CALL to the hide hook"
   },
   {
+   "name": "local.attr.fill",
+   "addr": "0x7D4F",
+   "bytes": "7e2100d8",
+   "note": "LD A,(HL) / LD HL,D800: the window's colours written (7D45 by day, 7D4A at night: HL into the table at 7D1B, one entry a floor). Patched: CALL to the hook that follows them (Enhanced colours: the night palette; unpainted: the window's paper and ink)"
+  },
+  {
    "name": "local.update.saved_sp",
    "kind": "value",
    "value": "0x6B40",
@@ -131,6 +143,18 @@
    "kind": "value",
    "value": "0x8DFD",
    "note": "the variable holding the bank the game last paged at 0xC000"
+  },
+  {
+   "name": "local.room.number",
+   "kind": "value",
+   "value": "0x686D",
+   "note": "the screen (room) number the room change looked up (26547 stores it): the room a whole-room picture belongs to"
+  },
+  {
+   "name": "local.room.dark",
+   "kind": "value",
+   "value": "0x502E",
+   "note": "1 while the room is one of the library's dark ones (24210): the room draw then clears the window and draws no tiles"
   },
   {
    "name": "buffer.base",
@@ -281,6 +305,132 @@
    "bytes": "000f00fc000300f0",
    "bank": 7,
    "note": "the same 256 tiles drawn straight onto the screen (from 0xDB00; tile 1 compared)"
+  },
+  {
+   "name": "local.room.tile1",
+   "addr": "0x8D6B",
+   "bytes": "c4888d",
+   "note": "CALL NZ,0x8D88: a cell's first tile layer drawn straight onto the screen as a room is drawn. Patched (full colour): CALL NZ to the hook that paints the tile into Layer 2, then the original"
+  },
+  {
+   "name": "local.room.tile2",
+   "addr": "0x8D72",
+   "bytes": "c4888d",
+   "note": "CALL NZ,0x8D88: the cell's second tile layer. Patched (full colour): as local.room.tile1"
+  },
+  {
+   "name": "local.room.tiledraw",
+   "addr": "0x8D88",
+   "bytes": "d56f2600",
+   "note": "PUSH DE / LD L,A / LD H,0: one tile (A) onto the screen at DE (bank 7), 8 rows of AND mask, OR ink from 0xDB00 + 32 x tile"
+  },
+  {
+   "name": "local.key.row",
+   "addr": "0x6D79",
+   "bytes": "ed78f6e0",
+   "note": "IN A,(C) / OR 0xE0: the keyboard scan's read of one row (B = 0x7F, 0xBF ... 0xFE, C = 0xFE), into the game's two key buffers. Patched: CALL to the hook that reads the keyboard and a Kempston / MD pad once a scan and gives each row with the Next's arrow keys, the cursor / Sinclair joystick digits and the pad turned into the game's own keys"
+  },
+  {
+   "name": "local.key.table",
+   "addr": "0x6EC6",
+   "bytes": "01",
+   "note": "the key table: an Amstrad key number's Spectrum key (bits 0-2 the row from 0xFEFE, 3-5 the bit, 6-7 the shift state wanted; 0xFE none). Forward is 0x00 and 0x45, left 0x08 and 0x25, right 0x01 and 0x24, Adso 0x02 and 0x47, Space 0x2F"
+  },
+  {
+   "name": "local.panel.down",
+   "addr": "0x7657",
+   "bytes": "7c3c67",
+   "note": "LD A,H / INC A / LD H,A: HL one screen line down (the panel's writers call it after each row they write)"
+  },
+  {
+   "name": "local.panel.row1",
+   "addr": "0x77B3",
+   "bytes": "cd5776",
+   "note": "CALL 0x7657 after the font printer (0x77A1) writes a row of a character: the hour's name, the message line. Patched (the painted panel): CALL to the hook that repaints the panel row just written into Layer 2, then the game's own"
+  },
+  {
+   "name": "local.panel.row2",
+   "addr": "0x782A",
+   "bytes": "cd5776",
+   "note": "CALL 0x7657 after the message line scrolls a row a byte (LDIR at 0x7826). Patched: as local.panel.row1"
+  },
+  {
+   "name": "local.panel.row3",
+   "addr": "0x8FF5",
+   "bytes": "cd5776",
+   "note": "CALL 0x7657 after the message line is cleared a row (LDIR at 0x8FF2). Patched: as local.panel.row1"
+  },
+  {
+   "name": "local.panel.row4",
+   "addr": "0x91FF",
+   "bytes": "cd5776",
+   "note": "CALL 0x7657 after an inventory slot is written a row (0x91FB, 0x91FD). Patched: as local.panel.row1"
+  },
+  {
+   "name": "local.panel.row5",
+   "addr": "0x9246",
+   "bytes": "cd5776",
+   "note": "CALL 0x7657 after an object's icon is drawn a row into its slot (0x9236, 0x923F). Patched: as local.panel.row1"
+  },
+  {
+   "name": "local.panel.row6",
+   "addr": "0x94E1",
+   "bytes": "cd5776",
+   "note": "CALL 0x7657 after the hour's name scrolls a row a byte (LDIR at 0x94DE). Patched: as local.panel.row1"
+  },
+  {
+   "name": "local.panel.row7",
+   "addr": "0x95DE",
+   "bytes": "cd5776",
+   "note": "CALL 0x7657 after the day's numeral is written a row (0x95DC). Patched: as local.panel.row1"
+  },
+  {
+   "name": "local.panel.row8",
+   "addr": "0x965D",
+   "bytes": "cd5776",
+   "note": "CALL 0x7657 after the obsequium bar is written a byte down a column (0x965C, LD (HL),D: clear what is left, set what is lost). Patched: as local.panel.row1"
+  },
+  {
+   "name": "local.paged.bank",
+   "addr": "0x8DFD",
+   "bytes": "04",
+   "note": "the game's note of the 16K bank it has paged at 0xC000 (0-7), written by its paging helper (0x8DE4 on) just before it writes 7FFD; 4 at the start"
+  },
+  {
+   "name": "local.isr.sound",
+   "addr": "0x6805",
+   "bytes": "cd304b",
+   "note": "CALL 0x4B30 in the interrupt handler (0x67FB: DI, the frame count, this call, EI, RETI): the game's own sound, every frame. Patched (the music): CALL to the hook that plays a frame of the music on the second and third AY, then the game's own"
+  },
+  {
+   "name": "local.sound.entry",
+   "kind": "value",
+   "value": "0x4B30",
+   "note": "the game's sound routine (the interrupt's every frame; it writes the AY through 0x4E1D, which starts with DI, so a register select and its write are never parted)"
+  },
+  {
+   "name": "local.hour",
+   "kind": "value",
+   "value": "0x6831",
+   "note": "the hour of the day, 0-6: Night, Prime, Terce, Sext, None, Vespers, Compline (0x9563 steps it; the panel prints its name from 0x8F93 + 7 x it); 4 at the start"
+  },
+  {
+   "name": "local.game.over",
+   "kind": "value",
+   "value": "0x7A8C",
+   "note": "set to 1 when the game ends (0x80F6); 0x80FE then clears the window and prints the investigation's share solved"
+  },
+  {
+   "name": "local.figure.copy",
+   "addr": "0x94A0",
+   "bytes": "edb0e1",
+   "note": "LDIR / POP HL in 0x9481: a figure's graphic (HL, bank 4; BC bytes) copied into a buffer (DE, below 0xC000: 0xBBDC, 0xBCD6), then mirrored in place (POP BC / JP 0x7053): the mirror's reflection (Finis Africae, day VII). Patched (Enhanced colours): CALL to the hook that notes the copy, so its pixels take the painted graphic's colours, then the game's LDIR and POP HL"
+  },
+  {
+   "name": "local.font.base",
+   "addr": "0x779C",
+   "bytes": "11de78",
+   "note": "LD DE,0x78DE in the printer (0x778A): the font's base, the one place it is loaded (code c's glyph at base + (c - 0x2D) x 8, c masked to 7 bits; a space has its own glyph). The Russian build points it at its own font in the alt ROM (0x3D00)"
   }
  ]
 }
