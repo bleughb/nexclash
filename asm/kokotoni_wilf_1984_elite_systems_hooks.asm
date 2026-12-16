@@ -147,6 +147,81 @@ neg_copy:
         pop af
         ret
 
+; ---- colour stores of the item marks and the effect: the store as the game, then the shadow cell follows ------
+e_mark: ld (hl),a               ; local.item.mark: LD (HL),A / LD A,22
+        push af
+        ld a,7                  ; the painted ink stays in the shadow
+        call mirror
+        pop af
+        ld a,22                 ; not-address: the displaced LD A,22
+        jp SITE_LOCAL_ITEM_MARK+3
+e_unmark: ld (hl),a             ; local.item.unmark: LD (HL),A / POP BC / LD A,22
+        push af
+        ld a,7
+        call mirror
+        pop af
+        pop bc
+        ld a,22                 ; not-address: the displaced LD A,22
+        jp SITE_LOCAL_ITEM_UNMARK+4
+e_fxa:  sbc hl,de               ; local.fx.cell_a: SBC HL,DE / LD (HL),15
+        call fxst
+        jp SITE_LOCAL_FX_CELL_A+4
+e_fxb:  sbc hl,de               ; local.fx.cell_b
+        call fxst
+        jp SITE_LOCAL_FX_CELL_B+4
+e_fxc:  inc hl                  ; local.fx.cell_c: INC HL / LD (HL),15
+        call fxst
+        jp SITE_LOCAL_FX_CELL_C+3
+e_fxd:  dec hl                  ; local.fx.cell_d: DEC HL / LD (HL),15
+        call fxst
+        jp SITE_LOCAL_FX_CELL_D+3
+fxst:   ld (hl),15              ; not-address: the effect's colour (white on blue)
+        push af
+        xor a                   ; the whole byte to the shadow
+neg_fx:
+        call mirror
+        pop af
+        ret
+e_plot: call SITE_LOCAL_ROM_PLOT_SUB    ; local.fx.plot: CALL PLOT-SUB; it ends in PO-ATTR: HL = the colour cell
+        push af
+        push hl
+        ld a,(SITE_LOCAL_SYS_P_FLAG)
+        bit 4,a
+        ld a,0
+        jr nz,pl_k              ; INK 9: the ink comes from the paper, as on the ULA
+        ld a,(SITE_LOCAL_SYS_MASK_T)
+        and 7                   ; the ink bits PO-ATTR kept from the cell
+pl_k:   call mirror
+        pop hl
+        pop af
+        ret
+
+; mirror: HL = a colour cell the game just stored, A = the ink bits the shadow keeps (0 or 7, or MASK_T's);
+; shadow = (ULA AND NOT A) OR (shadow AND A). Every register and flag kept.
+mirror: push af
+        push bc
+        push de
+        push hl
+        ld e,a
+        HLIB_SPEED_IN_SP
+        call shmap
+        ld b,h
+        ld c,(hl)               ; the cell as the game stored it
+        set 7,h
+        ld a,(hl)               ; the shadow cell
+        xor c
+        and e
+        xor c
+        ld (hl),a
+        ld h,b
+        call shunmap
+        HLIB_SPEED_OUT_SP
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ret
+
 ; shmap: D = MMU slot 6's page, then the shadow there. A, F, B, C lost.
 shmap:  ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,SHSLOT
@@ -506,5 +581,5 @@ colours:
         db 0x00,0x03,0xE0,0xE3,0x1C,0x1F,0xFC,0xFF
 setup_end:
 
-        SAVEBIN "kw_rom.bin",0x386E,rom_end-0x386E
-        SAVEBIN "kw_setup.bin",0xD000,setup_end-0xD000
+        SAVEBIN "kw_rom.bin",e_obj,rom_end-e_obj
+        SAVEBIN "kw_setup.bin",setup,setup_end-setup

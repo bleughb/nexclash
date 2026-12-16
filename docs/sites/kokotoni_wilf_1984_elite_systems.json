@@ -103,6 +103,73 @@
    "note": "CALL local.room.draw (each room change). Patched: CALL e_room"
   },
   {
+   "name": "local.item.mark",
+   "addr": "0xA6A5",
+   "bytes": "773e169047cb",
+   "mask": "ffffffffffff",
+   "note": "LD (HL),A / LD A,22: stores a cell with BRIGHT set (read from the cell at 0xA696: an item marked). Patched: JP e_mark (the store, the shadow gets it with its own ink kept)"
+  },
+  {
+   "name": "local.item.unmark",
+   "addr": "0xABFA",
+   "bytes": "77c13e16",
+   "mask": "ffffffff",
+   "note": "LD (HL),A / POP BC / LD A,22: stores a cell with BRIGHT and FLASH cleared (read at 0xABF5: an item taken). Patched: JP e_unmark + NOP"
+  },
+  {
+   "name": "local.fx.cell_a",
+   "addr": "0xA7AA",
+   "bytes": "ed52360f",
+   "mask": "ffffffff",
+   "note": "SBC HL,DE / LD (HL),15 of the effect at 0xA7A0 (white on blue cells). Patched: JP e_fxa + NOP (the store to both colour maps)"
+  },
+  {
+   "name": "local.fx.cell_b",
+   "addr": "0xA7B8",
+   "bytes": "ed52360f",
+   "mask": "ffffffff",
+   "note": "SBC HL,DE / LD (HL),15, the JR after it stays. Patched: JP e_fxb + NOP"
+  },
+  {
+   "name": "local.fx.cell_c",
+   "addr": "0xA7C5",
+   "bytes": "23360fed4bc4",
+   "mask": "ffffffffffff",
+   "note": "INC HL / LD (HL),15. Patched: JP e_fxc"
+  },
+  {
+   "name": "local.fx.cell_d",
+   "addr": "0xA7CF",
+   "bytes": "2b360fcd64fa",
+   "mask": "ffffffffffff",
+   "note": "DEC HL / LD (HL),15 (the JR at 0xA7BC lands after it, at the CALL). Patched: JP e_fxd"
+  },
+  {
+   "name": "local.fx.plot",
+   "addr": "0xFB3A",
+   "bytes": "cde522010000",
+   "mask": "ffffffffffff",
+   "note": "CALL ROM PLOT-SUB / LD BC,0: the effect plots points with the ROM, whose PO-ATTR sets the cell colour. Patched: CALL e_plot (the ROM plot, then the shadow cell set as PO-ATTR set the ULA cell, painted ink kept where MASK_T keeps ink)"
+  },
+  {
+   "name": "local.rom.plot_sub",
+   "kind": "value",
+   "value": "0x22E5",
+   "note": "ROM PLOT-SUB, which the effect calls (e_plot calls it)"
+  },
+  {
+   "name": "local.sys.mask_t",
+   "kind": "value",
+   "value": "0x5C90",
+   "note": "ROM system variable MASK_T, read by e_plot (which ink bits PO-ATTR keeps)"
+  },
+  {
+   "name": "local.sys.p_flag",
+   "kind": "value",
+   "value": "0x5C91",
+   "note": "ROM system variable P_FLAG, read by e_plot (bit 4: INK 9)"
+  },
+  {
    "name": "local.workspace",
    "kind": "value",
    "value": "0x7530",

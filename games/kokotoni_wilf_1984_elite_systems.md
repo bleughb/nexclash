@@ -1,7 +1,7 @@
 # kokotoni_wilf_1984_elite_systems (48K, side-view flip-screen platform collecting game)
 
 ## Next session
-Stage: A0 done; A1 design question open (user must answer). Inputs: Kokotoni Wilf (1984)(Elite Systems).z80 (48K), Kokotoni Wilf (1984)(Elite Systems Ltd)[RZX].rzx (114120 frames, first 15000 surveyed, no autosave snapshots). Start with: A1.
+Stage: A1 passed 2026-12-16; B1 (hooks, engine, booting builds) in progress or done: see RESUME.md in the runner folder. Inputs: Kokotoni Wilf (1984)(Elite Systems).z80 (48K), Kokotoni Wilf (1984)(Elite Systems Ltd)[RZX].rzx (114120 frames, no autosave snapshots).
 
 ## Snapshot and start (0b)
 48K, PC 56 (0x0038, ROM IM 1 handler), IM 1, DI, SP 24061 (0x5DFD), border 0. Plain .nex: tail at 0x5B00, simulated boot OK. The RZX's own start snapshot differs from the .z80 in 418 of 49152 RAM bytes (PC 57 vs 56, R 7 vs 18; screen, BASIC variables, stack, a few data bytes; no game code), i.e. same game and same loader moment, captured a few instructions apart.
@@ -25,9 +25,43 @@ Moving figures: yes (pixels redrawn through 100% of 300 s). GATE: OK - every CAL
 - Blitter evaluation: not used because the plotters write 2 bytes per row with a read-modify-write XOR and no block copy runs in play (only the 12 full-screen draws at 0x5FDC), so DMA has nothing to gain; not yet measured (docs/DDMA.md).
 - Approved: 2026-12-16, "every figure as a sprite and keep the rooms own colours. A - See-through, B Outlines yes, C - if discovered, best guess."
 
+## Build (B1)
+- Design as approved: every figure a sprite, the room's own colours on the ULA. A "see-through": a sprite holds the figure's
+  ink pixels only (paper transparent; my reading, the A1 question's wording of "solid" described the same thing: the user
+  should confirm on hardware). B "outlines yes": a black 1-pixel 4-neighbour outline (four copies of the silhouette one
+  pixel off, behind the colour sprite). C "if discovered, best guess": no bullets or effects found in the object loop.
+- Hooks (alt ROM image 1 at 0x386E, no RAM of their own, 28 MHz inside, caller's speed back):
+  e_obj at local.objloop.after (one hook for every figure: the workspace holds the processed record, its address is on
+  the stack); e_paint at local.attr.store and e_read at local.attr.read (the attribute shadow, Next page 25 at slot 6
+  while mapped: slot 6 is never touched by the ROM IM 1 handler, so no DI); e_room at local.room.call_a / call_b (hide
+  every sprite, the game's room draw, the shadow copied from the new room). Stub setup: palette, sprites off, shadow = attributes.
+- Sprites: figure n (records 0-5) owns sprites 1+20n..20+20n (up to 4 blocks of 16 x 16, 5 sprites a block) and 4-bit
+  patterns 4n..4n+3; images seen: 2 x 8, 2 x 16 bytes x lines in play, 4 x 8 and 8 x 8 (other screens).
+- Colour per figure type: each figure in its own ink (workspace figure.colour: monsters 5 cyan, 6 yellow, ...).
+  Wilf's record holds ink 0 (he never paints cells), so he shows black with a black outline: OPEN, the user must say.
+- Open calls: none (survey open_calls.json lists no site), so no Disposition lines are needed.
+- Colour writers in play (census, 15,000 frames, reads and writes of 0x5800-0x5AFF by PC): the painter 0x7239, the room
+  draw (0x5FE2, 0x6145), item BRIGHT set 0xA6A5 / cleared 0xABFA (Wilf's read sees BRIGHT: items), the effect's
+  LD (HL),15 at 0xA7AC/0xA7BA (from frame 8837) and 0xA7C6/0xA7D0 (from 920), ROM PLOT from 0xFB3A (1184 writes).
+  Each is hooked (local.item.*, local.fx.*): the store as the game, then the shadow cell = the stored value with the
+  painted ink kept where the game kept the cell's own ink (mark/unmark: all ink bits; PO-ATTR: MASK_T's; constants:
+  none). The painter only changes ink bits, so the shadow and the ULA differ in ink bits only.
+- Not covered: ROM prints into the status panel (rows 16-23, 0x0C08 from 0xAD68-0xAE45) reach the ULA only; the
+  painter never paints there and no hook reads there; the verify marks such cells stale and fails a hook reading one.
+- B1 result (`auto --quick 2000 --nex`): plain and sprite .nex boot OK; 1466 figure hooks, 9514 paint, 13 read,
+  3 room, 171 store, 348 plot events identical; 108,278 sprite pixels as the images; units 168 cases at four speeds;
+  negative controls 7 of 7 caught.
+
 ## Lessons
-- [none: nothing failed in this stage; survey and aim ran as printed] failed: none
-- [none: nothing new beyond the runner's steps] worked: none
+- [local: hook bug found by the first differential run] failed: e_room kept the slot's old page in D across an LDIR,
+  which moves DE, so slot 6 stayed mapped to page 219 after the room draw (the game's code at 0xC000 gone on hardware);
+  caught by the first 300-frame verify (slot 6 check); cost one rebuild; warning sign: a register held across a block op.
+- [local: A0 survey counted reads in the first 6000 frames only] failed: the Patch plan named one attribute reader
+  (0x70F0); the 2000-frame verify failed Wilf's read (BRIGHT differs) because 0xA6A5 / 0xABFA (items) and an effect
+  also write colours; a census of 15,000 frames found six more writers; cost two rebuilds; warning sign: a survey
+  "reads in play" line from a short window.
+- [card patch.attribute-shadow] worked: unit cases with every ULA cell different from the shadow made the read-site
+  negative control reachable (the recording's reads hit unpainted cells only).
 
 ## Friction
 - reuse: [none: no earlier engine matches]
@@ -44,3 +78,4 @@ Moving figures: yes (pixels redrawn through 100% of 300 s). GATE: OK - every CAL
 
 ## Stage log
 - 2026-12-16 stage 0 (intake: survey, gate, notes).
+- 2026-12-16 A1 approved (user's answer recorded); B1 sites table, hooks, engine, first builds (Claude, claude-opus-5-5).

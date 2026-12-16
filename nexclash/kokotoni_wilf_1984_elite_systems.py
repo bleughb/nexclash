@@ -26,12 +26,16 @@ F_W, F_H, F_X, F_Y = S('local.img.width'), S('local.img.height'), S('figure.x'),
 F_STATE, F_IMG, F_INK = S('figure.flags'), S('figure.sprite'), S('figure.colour')
 AFTER, STORE, READ = S('local.objloop.after'), S('local.attr.store'), S('local.attr.read')
 ROOM_A, ROOM_B, ROOM = S('local.room.call_a'), S('local.room.call_b'), S('local.room.draw')
+MARK, UNMARK, PLOT = S('local.item.mark'), S('local.item.unmark'), S('local.fx.plot')
+FX = tuple(S('local.fx.cell_' + k) for k in 'abcd')
+MASK_T, P_FLAG = S('local.sys.mask_t'), S('local.sys.p_flag')
 ATTR0, NCELL = hwaddr.ATTR, hwaddr.ATTR_END - hwaddr.ATTR + 1
 ROM_ORG = 0x386E                # not-address: the alt ROM image's free span starts here
 ALT_PAGE = 24                   # not-address: Next page of alt ROM image 1 (0x2000-0x3FFF)
 SHPAGE = 25                     # not-address: Next page of the attribute shadow (the asm's SHPAGE)
 NR_SLOT6 = hwaddr.NR_MMU0 + 6   # not-address: the MMU slot a hook maps the shadow into
 SHIFT = 0x8000                  # not-address: shadow cell = attribute cell + 0x8000 while mapped
+SLOT6 = 6 * 0x2000              # not-address: the first address of MMU slot 6 (8K slots)
 NFIG, NBLK, SPF = 6, 4, 20      # not-address: figures with sprites, blocks a figure, sprites a figure (the asm's)
 SCRBOT = 175                    # not-address: ROM PIXEL-ADD's bottom line
 # patched site: (hook symbol, length, opcode, kind, resume = address both machines run to)
@@ -39,9 +43,27 @@ HK = {AFTER: ('e_obj', 3, 0xC3, 'figure', AFTER + 3),
       STORE: ('e_paint', 5, 0xC3, 'paint', STORE + 5),
       READ: ('e_read', 4, 0xC3, 'read', READ + 4),
       ROOM_A: ('e_room', 3, 0xCD, 'room', ROOM_A + 3),
-      ROOM_B: ('e_room', 3, 0xCD, 'room', ROOM_B + 3)}
+      ROOM_B: ('e_room', 3, 0xCD, 'room', ROOM_B + 3),
+      MARK: ('e_mark', 3, 0xC3, 'store', MARK + 3),
+      UNMARK: ('e_unmark', 4, 0xC3, 'store', UNMARK + 4),
+      FX[0]: ('e_fxa', 4, 0xC3, 'store', FX[0] + 4),
+      FX[1]: ('e_fxb', 4, 0xC3, 'store', FX[1] + 4),
+      FX[2]: ('e_fxc', 3, 0xC3, 'store', FX[2] + 3),
+      FX[3]: ('e_fxd', 3, 0xC3, 'store', FX[3] + 3),
+      PLOT: ('e_plot', 3, 0xCD, 'plot', PLOT + 3)}
 SITE_NAMES = {AFTER: 'local.objloop.after', STORE: 'local.attr.store', READ: 'local.attr.read',
-              ROOM_A: 'local.room.call_a', ROOM_B: 'local.room.call_b'}
+              ROOM_A: 'local.room.call_a', ROOM_B: 'local.room.call_b', MARK: 'local.item.mark',
+              UNMARK: 'local.item.unmark', PLOT: 'local.fx.plot'}
+SITE_NAMES.update({a: 'local.fx.cell_' + k for a, k in zip(FX, 'abcd')})
+
+
+def keep_ink(pc, get):
+    """The ink bits a colour store leaves in the shadow (and in the build's ULA cell) from the cell's old value."""
+    if pc in (MARK, UNMARK):
+        return 7                                # BRIGHT / FLASH set or cleared on the cell read back
+    if pc == PLOT:                              # ROM PO-ATTR: MASK_T's ink bits kept, none with INK 9
+        return 0 if get(P_FLAG) & 0x10 else get(MASK_T) & 7
+    return 0                                    # the effect's constant colour
 INTERIORS = tuple(a + k for a, h in HK.items() for k in range(1, h[1]))
 INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
 CMP = hooklib.CMP               # every register but R (the game never reads R: survey exec.game_reads_r false), T, MEMPTR
@@ -226,14 +248,14 @@ class _OvP(_Ov):
         self.romw, self.shw = 0, {}
 
     def _mapped(self, a):
-        return 0xC000 <= a < 0xE000 and self.ns.nr.get(NR_SLOT6) == SHPAGE
+        return SLOT6 <= a < SLOT6 + 0x2000 and self.ns.nr.get(NR_SLOT6) == SHPAGE
 
     def __getitem__(self, a):
         if a < hwaddr.BANK_SIZE:
             return self.alt[a]
         if self._mapped(a):
             v = self.shw.get(a)
-            off = a - 0xC000 - (ATTR0 + SHIFT - 0xC000)
+            off = a - SHIFT - ATTR0
             return v if v is not None else (self.sh[off] if 0 <= off < NCELL else 0)
         v = self.ov.get(a)
         if v is not None:
@@ -382,6 +404,13 @@ def event(patch, pc, get, R, ns, alt, psite, vis, sh):
             fl.append('the painter wrote the ULA colours')
         if sw != ao:
             fl.append('shadow writes differ from the original colour writes')
+    elif kind in ('store', 'plot'):
+        if ap != ao:
+            fl.append('ULA colour writes differ')
+        if sw != ao:
+            fl.append('shadow writes differ from the original colour writes')
+        k = keep_ink(pc, get)                   # the build stored a value computed from its own ULA cell
+        ap = {i: (v & ~k) | (vis[i] & k) for i, v in ap.items()}
     elif kind == 'room':
         if ap != ao:
             fl.append('room draw colour writes differ')
@@ -457,7 +486,8 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
             c['frames'] += 1
             if progress and n % 1000 == 0:
                 progress(n, c)
-            if h.sim is None or h.room_end is not None:
+            if h.sim is None or h.room_end is not None or h.in_site is not None:
+                c['frames ending inside a patched span (not compared)'] += h.sim is not None and h.in_site is not None
                 return
             a = bytes(h.get(ATTR0 + i) for i in range(NCELL))
             c['frames checked: shadow == original colours'] += 1
@@ -473,9 +503,9 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
                 c['cells (all frames) with the clash removed'] += d
 
         def on_write(h, a, v, pc, mem):
-            if h.room_end is not None:
-                return
-            if pc != STORE + 4:                 # the painter's store is the hook's; any other writer reaches the
+            if h.room_end is not None or h.in_site is not None:
+                return                          # inside a patched span: the event did it
+            if True:                            # any other writer reaches the
                 c['colour writes outside the hooks (ULA only)'] += 1    # ULA only: the cell is stale in the shadow
                 if len(ex['colour writes outside the hooks (pc, cell)']) < 5:
                     ex['colour writes outside the hooks (pc, cell)'].append((h.frame, pc, a))
@@ -531,8 +561,9 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
 
 
 def unit_tests(patch, states, neg=False):
-    """Every captured hook state again at all four CPU speeds: registers, memory and the speed restored, the
-    figure's sprites (a hidden-state case too: state 0 hides). -> Counter, failures end in FAIL!"""
+    """Every captured hook state again at all four CPU speeds, with every ULA colour cell different from the shadow:
+    registers, memory and the speed restored, the figure's sprites (a hidden-state case too: state 0 hides).
+    -> Counter, failures end in FAIL!"""
     c = collections.Counter()
     alt = _alt(patch)
     psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
@@ -546,8 +577,8 @@ def unit_tests(patch, states, neg=False):
                     m[WS + F_STATE] = 0
                 get = m.__getitem__
                 ns = NextState(speed)
-                vis = bytearray(get(ATTR0 + i) for i in range(NCELL))
-                sh = bytearray(vis)
+                sh = bytearray(get(ATTR0 + i) for i in range(NCELL))
+                vis = bytearray(x ^ 0x3F for x in sh)  # every ULA cell differs from the shadow (ink and paper)
                 if kind == 'figure':                # every sprite of the figure shown first: a hide must clear them
                     for i in range(128):
                         ns.attr[i] = [40, 40, 0, 0xC0, 0x80]
@@ -570,6 +601,7 @@ NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by 
     ('room draw leaves the sprites', 'neg_room', b'\0\0\0'),
     ('shadow not copied after the room draw', 'neg_copy', b'\0\0'),
     ('left pixel of each pair lost', 'neg_pix', b'\x3e\x00'),
+    ('effect colour store skips the shadow', 'neg_fx', b'\0\0\0'),
 )
 
 
@@ -610,9 +642,10 @@ def auto(a, z80, name, out, say):
         say('Units     : %s; negative controls: %d of %d caught' % (
             ', '.join('%s %d' % (k, v) for k, v in sorted(u.items())), len(outcomes) - len(missed), len(outcomes)))
         ok = ok and not fails
-        say('Verify    : %s  %d frames, %d segments, %d figure hooks, %d paint, %d read, %d room, %d figure checks, '
-            '%d figures shown, %d sprite pixels -> %s' % (
+        say('Verify    : %s  %d frames, %d segments, %d figure hooks, %d paint, %d read, %d room, %d store, %d plot, '
+            '%d figure checks, %d figures shown, %d sprite pixels -> %s' % (
                 os.path.basename(str(r)), c['frames'], c['segments'], c['figure'], c['paint'], c['read'], c['room'],
+                c['store'], c['plot'],
                 c['figure checks'], c['figures shown'], c['sprite pixels compared'],
                 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         say('Colour map: %s' % '; '.join('%s %d' % (k, v) for k, v in sorted(c.items()) if k.startswith(('frames', 'cells'))))
