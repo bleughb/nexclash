@@ -677,10 +677,13 @@ def package(a):
                         pack_name = destination.stem + '.nxb'
                         (Path(out) / pack_name).write_bytes(pack['data'])
                         packs = [nxb.nxcr_record(pack, pack_name)]
-                    recipe = nxcr.publish(destination, patch_bytes,
+                    pending = getattr(a, 'nxcr_pending', None)     # assets the nxc tools do not export yet (a
+                    recipe = nxcr.publish(destination, patch_bytes,   # callable: they name views by stream number)
                                           getattr(a, 'nxcr_media', [z80]),
                                           declarations=getattr(a, 'nxcr_features', {}),
                                           descriptions={k: v[2] for k, v in tgl.items()}, packs=packs,
+                                          pending=pending(patch_bytes) if callable(pending) else pending,
+                                          coverage=getattr(a, 'nxcr_coverage', None),
                                           credits=getattr(a, 'nxcr_credits', None))
                 except (ImportError, OSError, ValueError) as e:
                     reason = str(e)
