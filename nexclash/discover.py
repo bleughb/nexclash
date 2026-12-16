@@ -6,7 +6,9 @@ python -m nexclash.discover record GAME.z80 -o OUT.rzx [--minutes M] [--budget N
     screen is read with the game's own font and a prompt is answered (one key, never a quit / erase / reset word)
     before movement; a static screen nothing reads gets the LADDER keys one at a time, each kept only when the screen
     changed. Bounded by --budget frames explored and --minutes of wall time. Writes OUT.rzx (one segment from the
-    snapshot), OUT.record.json (played_by machine), OUT.discover.json (what was pressed and read) and, when the
+    snapshot), OUT.record.json (played_by machine), OUT.discover.json (what was pressed and read: start keys, inputs,
+    ports_read, input_types, key_effects: how the screen ink moved while each responding key was held; read by
+    nexclash/controls.py) and, when the
     search stalled, OUT.stuck.txt with the decoded screen text.
 python -m nexclash.discover aim GAME.z80 --survey DIR [--rzx R ...] -o OUT.rzx [--minutes M]
     Reads DIR/survey.json: the CALL sites to plot routines that ran nowhere in the surveyed frames (not_reached).
@@ -111,6 +113,7 @@ class DiscoverRecorder(SearchRecorder):
             self.m.sim.set_tracer(self.m)
             self.m.load(g)
         keys, dev = [], []
+        self.ports_seen = ['0x%04X' % p for p in sorted(log)]
         for port in sorted(log):
             if port & 1 == 0:
                 rows = [r for r in ROWS if (port >> 8) & (r ^ 0xFF) == 0]
@@ -142,7 +145,9 @@ class DiscoverRecorder(SearchRecorder):
             return []
         keys = [k for k in keys if not (self.inputs == 'keyboard' and k in KEMPSTON) and not (self.inputs == 'kempston' and k in KEYPOS)]
         self.code_keys = keys
-        self.report['inputs_read'] = ('%s: %s%s' % (' + '.join(dev), ' '.join(keys), ' (after %d idle frames)' % waited if waited else '')
+        self.report['ports_read'] = list(getattr(self, 'ports_seen', []))
+        self.report['input_types'] = dev
+        self.report['inputs_read'] =('%s: %s%s' % (' + '.join(dev), ' '.join(keys), ' (after %d idle frames)' % waited if waited else '')
                                       if keys else 'none in %d frames%s' % (limit, ' (%s)' % ', '.join(dev) if dev else ''))
         return keys
 
@@ -157,6 +162,27 @@ class DiscoverRecorder(SearchRecorder):
         if not keys and not self.atoms and self.code_keys:   # no effect seen in the short test: explore with what the code reads
             self.atoms = list(self.code_keys)[:20]
             self.report['inputs'] = ' '.join(self.atoms) + ' (read by the code; no effect seen yet)'
+
+    def key_effects(self, keys, frames=40):
+        """Each key held `frames` frames from this state against the same frames idle -> [{key, ram_bytes, attr_cells, shift}]
+        (shift: nexclash/controls.py, how the screen ink moved; None when no clear change). The state and the coverage
+        are put back: the search runs as it would without this measurement. Kept as `key_effects` in the report."""
+        from .controls import shift
+        g, cov, out = self.m.save(), getattr(self.m, 'cov', None), []
+        try:
+            self.m.cov = set()
+            self.run(frames)
+            idle_ram, idle_scr, idle_attr = self._ram(), self._attrs(0x4000, 0x5800), self._attrs()
+            for k in keys:
+                self.m.load(g)
+                self.run(frames, parse_inputs(k))
+                ram, scr = self._ram(), self._attrs(0x4000, 0x5800)
+                out.append({'key': k, 'ram_bytes': sum(1 for a, b in zip(ram, idle_ram) if a != b),
+                            'attr_cells': sum(1 for a, b in zip(self._attrs(), idle_attr) if a != b), 'shift': shift(idle_scr, scr)})
+        finally:
+            self.m.load(g)
+            self.m.cov = cov
+        return out
 
     def auto_start(self, rounds=3):
         """PromptRecorder.auto_start, then what the screen still asks (a redefine-keys screen, a menu, a prompt in the
@@ -458,6 +484,8 @@ def record(z80, out_rzx, frames=6000, budget=20000, seed=1, minutes=8.0, inputs=
     r.start_game(None)
     start_cov = set(r.cov)
     r.choose_inputs(keys)
+    r.report['key_effects'] = r.key_effects(list(dict.fromkeys(list(r.atoms) + list(getattr(r, 'actions', [])) +
+                                                                list(getattr(r, 'menus', [])))))
     r.report_texts()
     log('discover: start %s; inputs %s' % (r.report.get('start'), r.report.get('inputs')))
     best = r.search(budget, frames, start_cov, _progress_fn(t0, ''))
@@ -693,6 +721,16 @@ def selfcheck():
                 bad.append('aim: written recording %s, replay reached %r' % (err, got))
         if not r.nearest.get(never):
             bad.append('aim: no nearest code noted for the unreachable target')
+        from .controls import effect_text           # the figure moves while a key is held: P right, O left, Q nothing
+        r0 = DiscoverRecorder(z, 1, log=None)
+        r0.run(20)
+        cov, st = set(r0.cov), r0.m.save()
+        eff = r0.key_effects(['P', 'O', 'Q'], 20)
+        names = [effect_text(e)[0] for e in eff]
+        if names != ['right', 'left', 'unknown'] or eff[2]['ram_bytes'] or r0.cov != cov or r0._ram() != (r0.m.load(st) or r0._ram()):
+            bad.append('key effects: %r' % eff)
+        if r0.wait_for_input() != ROWS[0xDF] or r0.report.get('ports_read') != ['0xDFFE'] or r0.report.get('input_types') != ['keyboard']:
+            bad.append('ports read: %r' % r0.report)
         font = _made_up_font(5)
         mem2 = list(mem)
         mem2[0x9103 - 0x4000:0x9103 - 0x4000 + 768] = list(font)

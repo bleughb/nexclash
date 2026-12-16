@@ -1,0 +1,491 @@
+"""`python -m nexclash.pacerun ORIGINAL.z80 BUILD.nex [--sites S.json] [--at ADDR] [--frames 1500] [--keys K,K]` - pace report.
+
+A build can pass every check and still be slow. This runs the original snapshot and the built .nex side by side in the
+toolkit's own simulator for the same number of 50 Hz frames and counts the game's passes (executions of one address,
+normally the hooked site the game reaches once a game update: its screen copy or main loop) in each.
+
+Model, the same for both runs: Z80 T-states from SkoolKit's simulator; the frame is 69,888 T at 3.5 MHz (the Next in
+48K timing); an interrupt is accepted while IFF1 is set within its first 32 T; HALT sleeps to the next interrupt.
+The .nex is booted by the Next model (nextboot.boot) to the snapshot's PC and then runs on with every Z80N instruction
+(z80n.install); time advances by the NR 7 CPU speed in force at each instruction (3.5 / 7 / 14 / 28 MHz: 8 / 4 / 2 / 1
+master cycles a T), so a hook that switches to 28 MHz costs an eighth. NR 0x1E / 0x1F read the modelled beam.
+Not modelled: memory contention (none in either run), the Next's 28 MHz wait states, DMA transfer time (a build that
+starts the DMA is reported unmeasured), 128K snapshots (refused).
+
+Reported: passes in both runs and their ratio, with keys held and without; busy (not halted) time a pass; time
+in each hook (instructions run from slot 0/1 RAM, credited to the entry from game code they belong to; game
+code a hook calls is not hook time), at which speeds; and with a deficit a correction plan (where the time goes, which techniques apply,
+whether to hand it on). A report, never a failure: the B2 runner step prints it and writes FOLDER/pace/PACE.txt.
+"""
+import argparse
+import collections
+import json
+import os
+import sys
+
+FRAME_T = 69888              # T a frame at 3.5 MHz (48K timing: 312 lines of 224 T)
+LINE_T = 224
+INT_T = 32                   # T the /INT line is held
+MULT = (8, 4, 2, 1)          # master (28 MHz) cycles a T at NR 7 speed 0, 1, 2, 3
+SPEEDS = ('3.5', '7', '14', '28')
+DEFICIT = 0.98               # converted / original passes below this: a deficit (2 %, the toolkit's pace tolerance)
+FAST = 1.02                  # above this: the build runs the game faster than the original (the same tolerance)
+HAND_ON = 0.90               # below this the plan says to hand it on with the plan
+FRAMES = 1500
+KEYS = 'K:LEFT,K:FIRE'       # the keys-held run's default: a direction and fire on the Kempston port
+RETS = (0xC9, 0xC0, 0xC8, 0xD0, 0xD8, 0xE0, 0xE8, 0xF0, 0xF8)
+DMA_PORTS = (0x6B, 0x0B)     # zxnDMA / MB02 DMA port low bytes
+
+
+class Refused(ValueError):
+    pass
+
+
+def key_ports(keys):
+    """['SPACE', 'K:FIRE', ...] -> ({half-row port high byte: bits low}, Kempston byte). SHIFT = CAPS."""
+    from .simrun import ROWS, KEMPSTON
+    low, k = collections.Counter(), 0
+    for key in keys:
+        key = 'CAPS' if key == 'SHIFT' else key
+        if key in KEMPSTON:
+            k |= KEMPSTON[key]
+            continue
+        for hi, names in ROWS.items():
+            if key in names:
+                low[hi] |= 1 << names.index(key)
+                break
+        else:
+            raise Refused('unknown key %r (Spectrum key names as in nexclash/simrun.py ROWS, or K:UP/DOWN/LEFT/RIGHT/FIRE)' % key)
+    return dict(low), k
+
+
+class Ports:
+    """Keyboard (port 0xFE: every half-row whose address bit is low), Kempston (0x1F), the beam (NR 0x1E / 0x1F read
+    through 0x253B) and DMA use, over an inner tracer (the Next model's ports; None for the original)."""
+
+    def __init__(self, inner, keys, clock, st=None):
+        self.inner, self.st, self.clock = inner, st, clock
+        self.dma = 0
+        self.hold(keys)
+
+    def hold(self, keys):
+        self.rows, self.kemp = key_ports(keys)
+
+    def read_port(self, regs, port):
+        if port & 0xFF == 0xFE:
+            v, hi = 0xFF, port >> 8
+            for row, bits in self.rows.items():
+                if not hi & (row ^ 0xFF):          # the row's one address bit is low: selected
+                    v &= ~bits & 0xFF
+            return v
+        if self.st is not None and port == 0x253B and self.st.get('sel') in (0x1E, 0x1F):
+            line = (self.clock() // LINE_T) % 312
+            return (line >> 8) & 1 if self.st['sel'] == 0x1E else line & 0xFF
+        if port & 0xFF == 0x1F:
+            return self.kemp
+        if self.inner is not None:
+            return self.inner.read_port(regs, port)
+        return 0xFF
+
+    def write_port(self, regs, port, value, *x):
+        if port & 0xFF in DMA_PORTS:
+            self.dma += 1
+        if self.inner is not None:
+            return self.inner.write_port(regs, port, value, *x)
+
+
+def original_sim(z80):
+    from skoolkit.simulator import Simulator
+    from skoolkit.simutils import from_snapshot
+    from skoolkit.snapshot import Snapshot
+    snap = Snapshot.get(str(z80))
+    if len(snap.ram(-1)) > 49152:
+        raise Refused('%s: a 128K snapshot; the pace report models the 48K machine only' % os.path.basename(str(z80)))
+    return from_snapshot(Simulator, snap), snap
+
+
+def converted_sim(nex, pc):
+    """The .nex booted by the Next model to the game's PC (the start-up tail first), every Z80N instruction installed."""
+    from . import nextboot, z80n
+    made, base = [], nextboot._rw_simulator
+
+    def capture():                                  # boot() keeps its simulator to itself: keep the one it makes
+        cls = base()
+
+        class Kept(cls):
+            def __init__(self, *a, **k):
+                cls.__init__(self, *a, **k)
+                made.append(self)
+        return Kept
+    nextboot._rw_simulator = capture
+    try:
+        st = nextboot.boot(nex, pc, sysrom=nextboot.system_rom3()[0], nexload=True, after=nextboot._tail_addr(nex))
+    finally:
+        nextboot._rw_simulator = base
+    sim = made[-1]
+    keep = (sim.after_ED[0x91], sim.after_ED[0x92])            # boot()'s NEXTREG: MMU and paging
+    z80n.install(sim, None, strict=False)
+    sim.after_ED[0x91], sim.after_ED[0x92] = keep
+    return sim, st
+
+
+def schedule(start, keys, warm):
+    """start: '5-9:SPACE; 40-44:ENTER' (simrun.parse_keys: 0-based frames, inclusive); keys: held from frame `warm` on.
+    -> [(first, last or None, keys)]"""
+    from .simrun import parse_keys
+    return [(a, b, sorted(k)) for a, b, k in parse_keys(start)] + ([(warm, None, list(keys))] if keys else [])
+
+
+def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0):
+    """Free-run sim for warm + `frames` interrupts; passes and time are counted after the first `warm` frames. keys: a
+    schedule (schedule()) or a list held throughout. watch: addresses whose executions are counted. st: the Next model's state
+    (NR 7 speed, MMU) or None (the original at 3.5 MHz). hook_code(pc, st) -> True for hook code (default: slot 0/1
+    mapped to RAM). -> dict(counts, busy, idle, hooks {entry: [calls, cycles, cycles by speed]}, dma)."""
+    R, mem, ops = sim.registers, sim.memory, sim.opcodes
+    frame_c = FRAME_T * 8
+    cyc = [phase % FRAME_T * 8]
+    sched = keys if keys and isinstance(keys[0], tuple) else [(0, None, list(keys))]
+    held = lambda f: sorted({k for a, b, ks in sched if a <= f and (b is None or f <= b) for k in ks})
+    ports = Ports(sim.tracer, held(0), lambda: cyc[0] // 8 % FRAME_T, st)
+    sim.set_tracer(ports)
+    watch = set(watch)
+    counts, hooks = collections.Counter(), {}
+    nr = st['nr'] if st is not None else {}
+    mmu = st['mmu'] if st is not None else None
+    if hook_code is None:
+        hook_code = lambda pc, s: s is not None and pc < 0x4000 and s['mmu'][pc >> 13] != 0xFF
+    busy = idle = 0
+    inside, was_hook, was_ret = None, False, False                 # [entry, sp at entry]; the last instruction was hook code
+    frame, next_int, total = 0, frame_c, warm + frames
+    while frame < total:
+        pc = R[24]
+        if frame == warm and warm:
+            counts.clear(); hooks.clear(); busy = idle = 0
+            warm = 0
+        if pc in watch:
+            counts[pc] += 1
+        in_hook = mmu is not None and pc < 0x4000 and hook_code(pc, st)
+        if in_hook and not was_hook and not (inside is not None and was_ret):
+            inside = [pc, R[12]]                                # a new entry (not a return from code it called)
+            hooks.setdefault(pc, [0, 0, [0, 0, 0, 0]])[0] += 1
+        was_hook = in_hook
+        op = mem[pc]
+        was_ret = op in RETS or op == 0xED and mem[(pc + 1) % 65536] in (0x45, 0x4D)
+        if mem[pc] == 0x76 and R[26]:                    # HALT, interrupts on: asleep until the next one
+            idle += next_int - cyc[0]
+            cyc[0] = next_int
+            R[24] = (pc + 1) % 65536
+        else:
+            t0 = R[25]
+            ops[mem[pc]]()
+            sp = nr.get(7, 0) & 3
+            dc = (R[25] - t0) * MULT[sp]
+            cyc[0] += dc
+            busy += dc
+            if in_hook:
+                h = hooks[inside[0]]
+                h[1] += dc
+                h[2][sp] += dc
+        if cyc[0] >= next_int:
+            frame += 1
+            start, next_int = next_int, next_int + frame_c
+            ports.hold(held(frame))
+            if R[26] and cyc[0] < start + INT_T * 8:
+                sim.accept_interrupt(R, mem, pc)
+                cyc[0] += (13 if R[27] != 2 else 19) * 8
+            elif R[26]:                                    # an instruction ran past the /INT window: take it late
+                sim.accept_interrupt(R, mem, pc)            # (fast_ldir runs a block move as one step)
+    return {'counts': counts, 'busy': busy, 'idle': idle, 'hooks': hooks, 'dma': ports.dma, 'frames': frames}
+
+
+def patched_sites(sites, snap, st):
+    """Sites (docs/sites/<slug>.json entries with an addr) whose bytes the booted build changed: the hooked ones."""
+    out = []
+    for s in sites:
+        a = s.get('addr')
+        if a is None:
+            continue
+        a = int(str(a), 0)
+        if a >= 0x4000 and any(st['mem'][(a + i) % 65536] != snap.ram(-1)[(a + i - 0x4000) % 49152] for i in range(3)):
+            out.append((a, s.get('name', '0x%04X' % a)))
+    return out
+
+
+def pick_pass(cands, counts, frames):
+    """The pass address: of the candidates, the one the ORIGINAL ran most often while at most once a frame. -> addr or None."""
+    ok = [(counts.get(a, 0), -i, a) for i, a in enumerate(cands) if 0 < counts.get(a, 0) <= frames]
+    return max(ok)[2] if ok else None                 # a tie: the site listed first
+
+
+def start_keys(text, gap=35, hold=5, first=5):
+    """'SPACE then ENTER' (discover's "start") or '5-9:SPACE; 40-44:ENTER' -> the schedule string."""
+    text = (text or '').strip()
+    if not text or ':' in text:
+        return text
+    keys = [k.strip().upper() for k in text.replace(',', ' then ').split(' then ') if k.strip()]
+    return '; '.join('%d-%d:%s' % (first + i * gap, first + i * gap + hold - 1, '+'.join(k.split())) for i, k in enumerate(keys))
+
+
+def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms=None, start=''):
+    """-> report dict. keysets: key lists; None = the default held keys (KEYS). start: start_keys() text, pressed the
+    same frames in both runs; held keys begin when it ends."""
+    osim0, snap = original_sim(z80)
+    phase = snap.tstates
+    sim0, st0 = converted_sim(nex, snap.pc)
+    found = patched_sites(sites, snap, st0)
+    names = {a: n for a, n in found}
+    cands = [at] if at is not None else [a for a, _ in found]
+    start = start_keys(start)
+    from .simrun import parse_keys
+    after = max([(b if b is not None else a) + 1 for a, b, _ in parse_keys(start)] or [0])
+    res = {'frames': frames, 'runs': [], 'sites': ['%s 0x%04X' % (n, a) for a, n in found], 'syms': syms or {},
+           'start': start}
+    for keys in keysets:
+        keys = KEYS.split(',') if keys is None else list(keys)
+        sched = schedule(start, keys, after)
+        o = run(original_sim(z80)[0], frames, cands, sched, phase=phase)
+        if res['runs']:
+            sim0, st0 = converted_sim(nex, snap.pc)
+        c = run(sim0, frames, cands, sched, st=st0, phase=phase)
+        res['runs'].append({'keys': keys, 'orig': o, 'conv': c})
+    o0 = res['runs'][0]['orig']['counts']
+    p = at if at is not None else pick_pass(cands, o0, frames)
+    res['pass'] = p
+    res['pass_name'] = names.get(p, 'given' if at is not None else None)
+    return res
+
+
+def _name(a, syms):
+    for k, v in (syms or {}).items():
+        if int(str(v), 0) == a:
+            return '%s 0x%04X' % (k, a)
+    return 'hook at 0x%04X' % a
+
+
+def techniques(hooks_t, slow=True):
+    """The known techniques for where the time goes (the lesson cards and docs the plan names). slow: some hook time is
+    below 28 MHz (else the 28 MHz item is left out: it would not help)."""
+    return (['the hook at 28 MHz throughout (NR 7 = 3 on entry, restored on exit): a lower speed costs 2-8 times as much'] if slow else []) + [
+        'do less: visit only the bytes the figures reached this pass (mark the columns the plotter really drew; a box '
+        'predicted from the position can be wrong at the edges); a masked figure still needs its buffer cut-out there, or the '
+        'scenery shows through its paper (`python tools/knowledge.py lessons spans`)',
+        'the DMA only for plain copies and fills, never for AND / OR mask work; the report cannot measure a build that starts '
+        'the DMA (docs/DDMA.md 12-25; `python tools/knowledge.py lessons dma`)',
+        'the game routine the hook hands on to (its copier, its plotter) at 28 MHz too, with a pace window (hlib_pace) of '
+        'that routine\'s original time around the hook and the routine: the window takes up the hook\'s own work '
+        '(`python tools/knowledge.py lessons window`)',
+        'a pace limiter only after that, never to hide a deficit (`python tools/knowledge.py lessons pace`)']
+
+
+def lines(res):
+    """The report's lines; the plan with a deficit."""
+    out, fr, p = [], res['frames'], res['pass']
+    if p is None:
+        out.append('Pace: not measured: no pass address (no hooked site the original ran at most once a frame in %d '
+                   'frames; give one with --at ADDR)' % fr)
+        return out, None
+    out.append('Pace: passes of 0x%04X (%s) in %d frames%s; the toolkit\'s simulator (no contention, NR 7 speed switches '
+               'counted): compare the ratios, not the counts' % (
+                   p, res['pass_name'], fr, ', start keys %s' % res['start'] if res.get('start') else ''))
+    worst = best = None
+    for r in res['runs']:
+        o, c = r['orig']['counts'].get(p, 0), r['conv']['counts'].get(p, 0)
+        if c and r['conv']['dma']:
+            out.append('  %s: the build used the DMA (%d port writes): its transfer time is not modelled, so this run is '
+                       'NOT a measurement' % (', '.join(r['keys']) or 'no keys', r['conv']['dma']))
+            continue
+        ratio = c / o if o else None
+        if ratio is not None:
+            worst = ratio if worst is None else min(worst, ratio)
+            best = ratio if best is None else max(best, ratio)
+        bo, bc = r['orig']['busy'] / 8 / max(o, 1), r['conv']['busy'] / 8 / max(c, 1)
+        out.append('  %-22s original %4d, converted %4d: %s; busy T a pass (3.5 MHz T) original %d, converted %d' % (
+            (', '.join(r['keys']) or 'no keys') + ':', o, c, '%.2f' % ratio if ratio is not None else 'no passes', bo, bc))
+    if worst is None:
+        out.append('Pace: not measured (no passes in the original, or the DMA ran)')
+        return out, None
+    if worst >= DEFICIT:
+        out.append('Pace: no deficit (worst ratio %.2f; below %.2f is reported)' % (worst, DEFICIT))
+        if best > FAST:
+            out.append('Pace: FASTER than the original (ratio %.2f, over %.2f): the game runs fast; hold it to the original\'s time '
+                       'with a pace window round the code that got faster (`python tools/knowledge.py lessons window`)' % (best, FAST))
+        return out, worst
+    r = min((x for x in res['runs'] if x['orig']['counts'].get(p)), key=lambda x: x['conv']['counts'].get(p, 0) / x['orig']['counts'][p])
+    c, o = r['conv'], r['orig']
+    nc = max(c['counts'].get(p, 0), 1)
+    out.append('Pace: DEFICIT %.0f %% (ratio %.2f). Not a failure: a correction plan follows.' % ((1 - worst) * 100, worst))
+    out.append('Correction plan (run %s):' % (', '.join(r['keys']) or 'no keys'))
+    extra = (c['busy'] - o['busy'] * nc / max(o['counts'].get(p, 1), 1)) / 8 / nc
+    out.append('  1. where the time goes: busy T a pass +%d over the original; by hook (calls, T a pass in 3.5 MHz T, share at each speed):' % extra)
+    ranked = sorted(c['hooks'].items(), key=lambda kv: -kv[1][1])
+    shown = [h for h in ranked if h[1][1] * 100 >= ranked[0][1][1]][:6]      # hooks under 1 % of the busiest are counted, not listed
+    for a, (n, cy, by) in shown:
+        out.append('     %-26s %6d calls, %7d T a pass, %s' % (_name(a, res['syms']), n, cy / 8 / nc, ', '.join(
+            '%s MHz %d%%' % (SPEEDS[i], 100 * by[i] // max(cy, 1)) for i in range(4) if by[i])))
+    if len(shown) < len(ranked):
+        out.append('     (%d more hook(s), each under 1 %% of the busiest)' % (len(ranked) - len(shown)))
+    slow = [a for a, (n, cy, by) in c['hooks'].items() if (by[0] + by[1] + by[2]) / 8 / nc > 0.05 * max(extra, 1)]
+    top = max(c['hooks'].items(), key=lambda kv: kv[1][1], default=None)
+    say = []
+    if slow:
+        say.append('FIRST: %s spend over 5 %% of the deficit below 28 MHz' % ', '.join(_name(a, res['syms']) for a in slow))
+    if top and top[1][2][3] * 10 >= top[1][1] * 9 and top[1][1] / 8 / nc > 0.5 * max(extra, 1):
+        say.append('%s already runs at 28 MHz and takes most of the time: its work must shrink (do less), or the game routine it '
+                   'hands on to run at 28 MHz inside a pace window' % _name(top[0], res['syms']))
+    if not c['hooks']:
+        say.append('no hook time: the cost is in game code the build changed, or in waits')
+    out.append('  2. techniques that apply%s' % (': ' + '; '.join(say) + '.' if say else ':'))
+    for t in techniques(c['hooks'], bool(slow) or not top or top[1][2][3] * 10 < top[1][1] * 9):
+        out.append('     - ' + t)
+    out.append('  3. hand on: %s' % (
+        'yes (a deficit over %d %% is a hook rewrite): give this plan to a model docs/stage_models.json lists as passing B1. '
+        'The stage still passes; write the deficit in the notes as owed' % round((1 - HAND_ON) * 100) if worst < HAND_ON else
+        'not needed: a small deficit; note it as an owed item and fix it while the hooks are open'))
+    return out, worst
+
+
+def selfcheck():
+    """-> failures. A synthetic 48K program (no game data): a main loop that HALTs, counts a pass and burns time; the
+    'converted' copy calls a hook in slot 1 RAM that burns more, at 3.5 MHz then at 28 MHz."""
+    from skoolkit.simulator import Simulator
+    bad = []
+
+    def prog(extra, speed):
+        # 8000: EI / HALT / CALL 9000 / JR 8000 ; 9000: (pass) LD B,n / DJNZ $ / CALL hook? / RET
+        m = [0] * 65536
+        m[0x38] = 0xFB; m[0x39] = 0xC9                          # EI / RET at 0x38 (IM 1)
+        m[0x8000:0x8006] = [0xFB, 0x76, 0xCD, 0x00, 0x90, 0x18]
+        m[0x8006] = 0xF9                                        # JR 8000 (-7)
+        m[0x9000:0x9004] = [0x06, 200, 0x10, 0xFE]              # LD B,200 / DJNZ $  (~2,600 T)
+        k = 0x9004
+        for _ in range(30):                                     # 30 x that: ~78,000 T, a bit over a frame
+            m[k:k + 4] = [0x06, 200, 0x10, 0xFE]
+            k += 4
+        if extra:
+            m[k:k + 3] = [0xCD, 0x00, 0x20]                     # CALL 0x2000 (the hook, slot 1 RAM)
+            k += 3
+        m[k] = 0xC9
+        h = [0xED, 0x91, 7, speed]                              # NEXTREG 7,speed
+        for _ in range(extra):
+            h += [0x06, 250, 0x10, 0xFE]
+        h += [0xED, 0x91, 7, 0, 0xC9]
+        m[0x2000:0x2000 + len(h)] = h
+        return m
+
+    def go(extra, speed, keys=()):
+        m = prog(extra, speed)
+        sim = Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0})
+        st = {'nr': {}, 'mmu': [0xFF, 20, 10, 11, 4, 5, 0, 1], 'sel': 0}
+        from skoolkit.simulator import R2
+
+        def nn():
+            R = sim.registers
+            st['nr'][m[(R[24] + 2) % 65536]] = m[(R[24] + 3) % 65536]
+            R[15] = R2[R[15]]; R[24] = (R[24] + 4) % 65536
+        sim.after_ED[0x91] = nn
+        return run(sim, 200, [0x9000], keys, st=st)
+
+    base = go(0, 0)['counts'][0x9000]
+    slow = go(25, 0)
+    fast = go(25, 3)
+    if not 95 <= base <= 101:
+        bad.append('pacerun: the plain loop made %d passes in 200 frames, want ~100 (one pass every 2 frames)' % base)
+    if not slow['counts'][0x9000] < base:
+        bad.append('pacerun: a 3.5 MHz hook did not slow the passes (%d vs %d)' % (slow['counts'][0x9000], base))
+    if fast['counts'][0x9000] != base:
+        bad.append('pacerun: the same hook at 28 MHz should keep the pace (%d vs %d)' % (fast['counts'][0x9000], base))
+    h = slow['hooks'].get(0x2000)
+    if not h or abs(h[0] - slow['counts'][0x9000]) > 1 or h[2][0] == 0:
+        bad.append('pacerun: the hook was not timed at its entry (%r)' % (h,))
+    if fast['hooks'].get(0x2000, [0, 0, [0, 0, 0, 0]])[2][3] == 0:
+        bad.append('pacerun: the 28 MHz hook time was not counted at speed 3')
+    # the report: a deficit gives the plan, no deficit none; a DMA run is no measurement
+    mk = lambda o, c, dma=0: {'frames': 200, 'pass': 0x9000, 'pass_name': 'loop', 'syms': {'h_slow': '0x2000'}, 'runs': [
+        {'keys': [], 'orig': dict(o, counts={0x9000: o['counts'][0x9000]}), 'conv': dict(c, dma=dma)}]}
+    orig0 = go(0, 0)
+    ln, w = lines(mk(orig0, slow))
+    txt = '\n'.join(ln)
+    if not (w is not None and w < DEFICIT and 'DEFICIT' in txt and 'FIRST: h_slow 0x2000' in txt and 'below 28 MHz' in txt
+            and 'hand on: yes' in txt and 'DDMA.md' in txt):
+        bad.append('pacerun: a slow hook gave no plan: %s' % txt[:300])
+    # field test (a finished trial's build): hooks of a few T each filled the list, and the 28 MHz advice was printed for a
+    # hook already at 28 MHz; now hooks under 1 % of the busiest are counted on one line, the 28 MHz item only when it helps
+    tiny = dict(slow, hooks={**slow['hooks'], 0x2100: (1, 8, [8, 0, 0, 0])})
+    txt2 = '\n'.join(lines(mk(orig0, tiny))[0])
+    if '28 MHz throughout' not in txt or '(1 more hook(s), each under 1 %' not in txt2 or 'hook at 0x2100' in txt2:
+        bad.append('pacerun: small hooks or the 28 MHz item: %s' % txt2[:400])
+    ln, w = lines(mk(orig0, go(200, 3)))                   # a big hook at 28 MHz: shrink its work, not its clock
+    if not (w is not None and w < DEFICIT and 'already runs at 28 MHz' in '\n'.join(ln) and 'FIRST' not in '\n'.join(ln)
+            and '28 MHz throughout' not in '\n'.join(ln)):
+        bad.append('pacerun: a slow 28 MHz hook was not named as the work to shrink: %s' % ln)
+    ln, w = lines(mk(orig0, fast))
+    if 'no deficit' not in '\n'.join(ln) or 'Correction plan' in '\n'.join(ln) or 'FASTER' in '\n'.join(ln):
+        bad.append('pacerun: an even pace printed a plan: %s' % ln)
+    # T14 (a trial build taken from 0.79 to 1.05, then held to 1.02 by a window): a build faster than the original is said
+    # so; the plan's do-less item keeps a masked figure's cut-out, its DMA item is for plain copies only, and the game
+    # routine a 28 MHz hook hands on to is named with a pace window
+    ln, w = lines(mk(slow, orig0))
+    if 'FASTER' not in '\n'.join(ln) or 'Correction plan' in '\n'.join(ln):
+        bad.append('pacerun: a build faster than the original was not said: %s' % ln)
+    if not ('need no cut-out' not in txt and 'still needs its buffer cut-out' in txt and 'never for AND / OR mask' in txt
+            and 'hands on to' in txt and 'pace window' in txt):
+        bad.append('pacerun: the plan text was not the corrected one: %s' % txt[:600])
+    big = '\n'.join(lines(mk(orig0, go(200, 3)))[0])
+    if 'hands on to run at 28 MHz inside a pace window' not in big or '(DMA, do less)' in big:
+        bad.append('pacerun: a 28 MHz hook did not name the routine it hands on to: %s' % big[:400])
+    ln, w = lines(mk(orig0, slow, dma=3))
+    if w is not None or 'NOT a measurement' not in '\n'.join(ln):
+        bad.append('pacerun: a DMA build was given a number: %s' % ln)
+    # the keyboard: a held key reads low only on its own half-row
+    p = Ports(None, ['SPACE', 'K:FIRE'], lambda: 0)
+    if p.read_port(None, 0x7FFE) != 0xFE or p.read_port(None, 0xFEFE) != 0xFF or p.read_port(None, 0x00FE) != 0xFE \
+            or p.read_port(None, 0x001F) != 0x10:
+        bad.append('pacerun: key ports wrong: %02X %02X %02X %02X' % (p.read_port(None, 0x7FFE), p.read_port(None, 0xFEFE),
+                                                                     p.read_port(None, 0x00FE), p.read_port(None, 0x001F)))
+    return bad
+
+
+def report(z80, nex, sites_json=None, at=None, frames=FRAMES, keys=None, profile=None, start=''):
+    sites = json.load(open(sites_json)).get('sites', []) if sites_json and os.path.exists(sites_json) else []
+    syms = {}
+    if profile and os.path.exists(profile):
+        h = json.load(open(profile)).get('hooks') or {}
+        syms = h.get('syms', {}) if isinstance(h, dict) else {}
+    held = keys.split(',') if keys else None
+    res = measure(z80, nex, sites, at, frames, ((), held), syms, start)
+    ln, worst = lines(res)
+    return ln, worst, res
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('z80', nargs='?')
+    ap.add_argument('nex', nargs='?')
+    ap.add_argument('--sites', help='docs/sites/<slug>.json: the hooked sites are the pass candidates')
+    ap.add_argument('--profile', help='docs/profiles/<slug>.json: hook names')
+    ap.add_argument('--at', type=lambda s: int(s, 0), help='the pass address (default: picked from the hooked sites)')
+    ap.add_argument('--frames', type=int, default=FRAMES)
+    ap.add_argument('--keys', help='keys held in the second run, comma separated (default %s)' % KEYS)
+    ap.add_argument('--start', default='', help="keys that start the game, the same frames in both runs: 'SPACE then ENTER' "
+                    "or '5-9:SPACE; 40-44:ENTER' (0-based frames)")
+    ap.add_argument('--selfcheck', action='store_true')
+    a = ap.parse_args(argv)
+    if a.selfcheck:
+        b = selfcheck()
+        for x in b:
+            print(x)
+        print('pacerun selfcheck: %s' % ('FAIL' if b else 'PASS'))
+        return 1 if b else 0
+    if not (a.z80 and a.nex):
+        ap.error('ORIGINAL.z80 and BUILD.nex are needed')
+    try:
+        ln, _, _ = report(a.z80, a.nex, a.sites, a.at, a.frames, a.keys, a.profile, a.start)
+    except Refused as e:
+        print('Pace: not measured: %s' % e)
+        return 0
+    print('\n'.join(ln))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

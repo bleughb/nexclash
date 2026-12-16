@@ -89,6 +89,24 @@ def wait(path, timeout, poll=2.0):
     return 124
 
 
+def write_status(status, info, patience=10.0):
+    """Write the status file through a temporary file and a rename. On Windows the rename is refused while another process
+    has the status file open (a runner reading progress, a --wait poll); the final write must still land, or the run reads
+    as running for good. So a refused rename is retried for up to `patience` seconds (a read holds the file for
+    milliseconds), and only then raises."""
+    temporary = Path(str(status) + '.tmp')
+    temporary.write_text(json.dumps(info, indent=2) + '\n')
+    end = time.time() + patience
+    while True:
+        try:
+            temporary.replace(status)
+            return
+        except PermissionError:
+            if time.time() >= end:
+                raise
+            time.sleep(0.02)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--log')
@@ -108,9 +126,7 @@ def main(argv=None):
     status = Path(str(path) + '.status.json')
     info = {'command': command, 'started': time.time(), 'state': 'running', 'log': str(path)}
     def save():
-        temporary = Path(str(status) + '.tmp')
-        temporary.write_text(json.dumps(info, indent=2) + '\n')
-        temporary.replace(status)
+        write_status(status, info)
     save()
     try:
         with path.open('wb') as log:

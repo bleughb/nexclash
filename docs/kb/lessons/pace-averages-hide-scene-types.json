@@ -53,5 +53,8 @@
  ],
  "review": "source-checked",
  "as_of": "0.1.7",
- "card": "verify.update-locked-pace"
+ "card": "verify.update-locked-pace",
+ "stage": [
+  "B2"
+ ]
 }

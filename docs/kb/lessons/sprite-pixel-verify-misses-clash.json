@@ -20,5 +20,8 @@
  ],
  "review": "extracted",
  "as_of": "0.1.8",
- "next_check": "Compare the visible attribute cells against the patched-screen model in the verifier."
+ "next_check": "Compare the visible attribute cells against the patched-screen model in the verifier.",
+ "stage": [
+  "B2"
+ ]
 }

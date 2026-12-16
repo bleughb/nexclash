@@ -1,0 +1,11 @@
+{
+  "about": "Measured results per stage and model: which models passed a stage's exit test in real conversions. Measurements on few games, not a guarantee and not a rule; any model that passes the exit test is fine. `games` counts the conversions measured. result: passed, or stopped early (the session stopped before the exit test passed).",
+  "results": [
+    {"stage": "A0", "model": "Claude Sonnet", "result": "passed", "games": 1},
+    {"stage": "A1", "model": "Claude Sonnet", "result": "passed", "games": 1},
+    {"stage": "B1", "model": "Claude Sonnet", "result": "stopped early", "games": 1},
+    {"stage": "B1", "model": "Claude Opus", "result": "passed", "games": 1},
+    {"stage": "B2", "model": "Claude Sonnet", "result": "passed", "games": 1},
+    {"stage": "B3", "model": "Claude Sonnet", "result": "passed", "games": 1}
+  ]
+}

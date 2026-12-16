@@ -63,10 +63,17 @@ def _run(cmd):
         return None
 
 
+def _can_run(path):
+    """False for a file that exists but carries no run permission (a download or an archive that lost it); True otherwise."""
+    return not os.path.isfile(path) or sys.platform == 'win32' or os.access(path, os.X_OK)
+
+
 class Env:
     """What the machine offers; replaced in the self-check by planted answers."""
-    def __init__(self, which=shutil.which, run=_run, dist=md.version, py=sys.version_info[:3], environ=os.environ, root=ROOT, platform=None):
+    def __init__(self, which=shutil.which, run=_run, dist=md.version, py=sys.version_info[:3], environ=os.environ, root=ROOT, platform=None,
+                 can_run=_can_run):
         self.which, self.run, self.dist, self.py, self.environ, self.root = which, run, dist, py, environ, root
+        self.can_run = can_run
         self.platform = platform or platform_key()
 
 
@@ -128,6 +135,12 @@ def evaluate(d, env, pins):
     paths = on_path + _extra_paths(d, env, pins)
     if not paths:
         return 'missing', None
+    blocked = [p for p in paths if not env.can_run(p)]
+    paths = [p for p in paths if p not in blocked]
+    if not paths:                       # found, but it will not start: say why, not "unknown version"
+        return 'wrong-version', ('%s is there but has no run permission, so it cannot start. The user can allow it with '
+                                 '`chmod +x %s` (their own call; on a mounted or downloaded copy that stays refused, put a copy in a normal folder)'
+                                 % (blocked[0], blocked[0]))
     exe = paths[0]
     want = d.get('want', 'any')
     if not d.get('vargs'):
@@ -298,6 +311,21 @@ def selfcheck():
         got = evaluate(sj, Env(which=lambda n: '/x/sjasmplus', run=lambda c: 'SjASMPlus Z80 Cross-Assembler v' + ver, environ={'XDG_CACHE_HOME': '/nonexistent'}, root='/nonexistent'), pins)[0]
         if got != want:
             bad.append('sjasmplus: a PATH copy of %s must be %s (sjasm.py accepts the pinned version there), got %s' % (ver, want, got))
+    st13, why13 = evaluate(sj, Env(which=lambda n: '/x/sjasmplus', run=lambda c: None, can_run=lambda p: False,
+                                   environ={'XDG_CACHE_HOME': '/nonexistent'}, root='/nonexistent'), pins)
+    if st13 == 'present' or 'run permission' not in (why13 or '') or 'chmod +x /x/sjasmplus' not in why13:
+        bad.append('sjasmplus without a run permission must say so and name the command, got %s %s' % (st13, why13))
+    import tempfile
+    with tempfile.TemporaryDirectory() as td13:                     # the real test: a plain file is not executable on POSIX
+        f13 = os.path.join(td13, 'sjasmplus')
+        open(f13, 'w').close()
+        if sys.platform != 'win32':
+            os.chmod(f13, 0o644)
+            if _can_run(f13):
+                bad.append('_can_run: a file without the execute bit counted as runnable')
+            os.chmod(f13, 0o755)
+        if not _can_run(f13) or not _can_run(os.path.join(td13, 'absent')):
+            bad.append('_can_run: a runnable (or absent) path was refused')
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'sjasmplus'))
     import sjasm
     bad += sjasm.selfcheck()                                         # sjasm.py: no build unless allowed, PATH copy of the pinned version
