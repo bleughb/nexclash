@@ -148,8 +148,11 @@ STANDS_FOR = ('site or hook label that turns the sprites off: a name such as spr
               'the notes\' `met` is not either)')
 
 
-# a change word right after a negation is no change: don't / doesn't / won't / dont / do not / not / no / never / cannot / nothing to
-NEGATED = re.compile(r"(?i)\b(?:\w+n['\u2019]t|(?:do|does|did|wo|ca|would|should|must|could)nt|not|no|never|cannot|nothing\s+to)\s+$")
+# a negation anywhere earlier in the same clause: "I don't want you to change 5", "do not ever change 5", "no need to change 5".
+# Read wide on purpose: an answer misread as "keep the default" fails the gate and is seen; the other way round passes unseen.
+NEGATED = re.compile(r"(?i)\b(?:\w+n['\u2019]t|(?:do|does|did|wo|ca|would|should|must|could)nt|not|no|never|cannot|nothing|none|"
+                     r"without|neither|nor|avoid|refuse)\b")
+CLAUSE_END = re.compile(r'(?i)[,;.:!?\n]|\bbut\b')
 
 
 def changed_defaults(approved):
@@ -157,7 +160,7 @@ def changed_defaults(approved):
     change word (`don't change 5`, `do not change default 5`, `never change 5`) is no change: the user insists on it."""
     got = set()
     for m in re.finditer(r'(?i)\bchange[sd]?\s+(?:defaults?\s+)?([1-5](?:\s*(?:,|and|&)\s*[1-5])*)', approved or ''):
-        if NEGATED.search((approved or '')[:m.start()]):
+        if NEGATED.search(CLAUSE_END.split((approved or '')[:m.start()])[-1]):
             continue
         got |= {int(x) for x in re.findall(r'[1-5]', m.group(1))}
     return got
@@ -355,9 +358,12 @@ def selfcheck():
     want(changed_defaults('2026-12-01, defaults but change 3 and 5: no outlines') == {3, 5} and not changed_defaults('2026-12-01, defaults'),
          'changed defaults')
     # review_1226_2: a negated change word is the user insisting on the default, not changing it
-    for said in ("2026-12-15, defaults; don't change 5", 'do not change default 5', 'never change 5', 'won\u2019t change 5'):
+    for said in ("2026-12-15, defaults; don't change 5", 'do not change default 5', 'never change 5', 'won\u2019t change 5',
+                 "2026-12-16, defaults; I don't want you to change 5", '2026-12-16, defaults, do not ever change 5',
+                 '2026-12-16, defaults; no need to change 5'):
         want(not changed_defaults(said), 'bad: a negated change read as a change: ' + said)
     want(changed_defaults('do not change 3, change 5') == {5}, 'a negated and a plain change in one answer')
+    want(changed_defaults('no outlines, but change 2 and 4') == {2, 4}, 'a negation in another clause hid a real change')
     ev1 = default1_evidence([(0x9938, 'figure plotter'), (0x8000, 'screen copier')], [('plotter.entry', 0x9938)],
                             [{'site': 0xA08C, 'target': 0x9938}], {0xA08C: 'entry'}, {})
     want(ev1[0], 'good: default 1 with the plotter hooked and its caller at entry: %s' % ev1[1])
@@ -394,7 +400,8 @@ def selfcheck():
     want(fail is None and len(lines) == 6 and all(' MET' in l for l in lines[1:]), 'good: all defaults met: %s %s' % (fail, lines))
     _, fail = defaults_check(full, '2026-12-01, defaults', {1: ev1, 5: (False, 'no hide site')})
     want(fail and fail.startswith('Default 5'), 'bad: default 5 unmet and not named passed: %s' % fail)
-    for said in ("2026-12-15, defaults; don't change 5", 'do not change default 5'):
+    for said in ("2026-12-15, defaults; don't change 5", 'do not change default 5', "defaults; I don't want you to change 5",
+                 'defaults, do not ever change 5', 'defaults; no need to change 5'):
         _, fail = defaults_check(full, said, {1: ev1, 5: (False, 'no hide label')})
         want(fail and fail.startswith('Default 5'), 'bad: %r skipped default 5: %s' % (said, fail))
     lines, fail = defaults_check(full + '- Default 5: not covered: no hide hooks yet, owed to a later version\n', '2026-12-01, defaults',

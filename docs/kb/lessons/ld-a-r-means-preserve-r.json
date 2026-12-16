@@ -1,7 +1,7 @@
 {
  "id": "lesson.ld-a-r-means-preserve-r",
  "kind": "pitfall",
- "claim": "If LD A,R (ED 5F) runs in the recording, treat the game as reading R even when the survey says unknown, and keep R as the original has it after each hook (the preserve-R patch). Count executed instructions, not byte patterns in data.",
+ "claim": "If LD A,R (ED 5F) runs in the recording, treat the game as reading R even when the survey says unknown: unknown is not false. Check the build for R then. Count executed instructions, not byte patterns in data.",
  "limit": "Executed hits only; a pattern inside graphics or tables is not a read.",
  "evidence": [
   {

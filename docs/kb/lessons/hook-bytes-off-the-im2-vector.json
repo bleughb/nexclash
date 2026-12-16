@@ -1,7 +1,7 @@
 {
  "id": "lesson.hook-bytes-off-the-im2-vector",
  "kind": "pitfall",
- "claim": "With IM 2 the two bytes at I * 256 + 0xFF are the interrupt vector. Hook code over them sends every interrupt elsewhere: a ROM-paths read pair at 0xXXFF is a crash to fix, not a note.",
+ "claim": "With IM 2 the two bytes at I * 256 + 0xFF are the interrupt vector. Hook code over them changes where the interrupt jumps: treat a ROM-paths read pair at 0xXXFF as a fault to fix (read from the code; no crash observed).",
  "limit": "Games running IM 2 with I pointing into the area the build owns (an alternative ROM or a slot-1 page). The check prints the pair; whether the game runs IM 2 is read from the snapshot (`isr`).",
  "evidence": [
   {

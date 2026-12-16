@@ -1840,6 +1840,8 @@ def journal_rows(path):
     (a missing assistant or model reads as unstated)."""
     try:
         if path.lower().endswith('.zip'):
+            if ROOT not in sys.path:
+                sys.path.insert(0, ROOT)                     # run as a script: tools/ is on the path, the toolkit is not
             from nexclash.userflow import MAX_FILE           # the member cap merge_contribution uses for the same zips
             with zipfile.ZipFile(path) as z:
                 if 'journal.jsonl' not in z.namelist():
@@ -2817,6 +2819,9 @@ def selfcheck():
             globals()['ROOT'] = saved_root
         rl = report_lines(g)
         want(rl[0].startswith('stage') and 'early stops' in rl[0] and len(rl) == 4 and rl[1].startswith('A1'), 'report lines: %s' % rl)
+        # as a user runs it: a fresh process, so no earlier check has put the toolkit on the path
+        p_ = subprocess.run([sys.executable, os.path.abspath(__file__), 'report', zj], capture_output=True, text=True, cwd=tr)
+        want(p_.returncode == 0 and 'Model big' in p_.stdout, 'bad: report on a zip in a fresh process: %s' % (p_.stdout + p_.stderr)[-400:])
         # review_1226_2: a contribution zip from someone else whose journal.jsonl inflates past the member cap is not read
         from nexclash.userflow import MAX_FILE as cap
         big = os.path.join(tr, 'big_contribution.zip')
