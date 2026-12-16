@@ -191,6 +191,8 @@ on the aged pilot: "thats looks a LOT better!". Brown stone chosen.
   the 252 a loader reads (nxb.set_inf1, called again after the tape steps add build_screen).
 - NEXCLASH_PACK_PATH bakes a path into the reader (test builds only): the test copy reads
   c:/nxc/Tests/La Abadia nxb/abadia_del_crimen.nxb.
+- The patch takes the snapshot and the two .tzx releases (build_screen=447); the [a].tap, whose loading picture is at
+  410, is left out (build with --tape from the intake's media folder, where all three are).
 - The recipe: every asset the options and the pack add is mapped (174 assets, 95 pending: the rooms and the phrases),
   every hook and switch is a feature, PAGE_MAP names every page above the game's. NEXCLASH_ASSETS_FROM rebuilds every
   option and the pack from an export; only the songs (no codec) and the front end's lettering (Noto Serif) are still
@@ -238,6 +240,9 @@ on the aged pilot: "thats looks a LOT better!". Brown stone chosen.
 - [local: this release's text layout] A recipe's text assets must stop where the game's reading stops: the release's
   Spanish dictionary is followed by 76 bytes nothing reads, which nxc's release check refused as unmapped glyphs. Count
   the words by the phrases' word numbers and the phrases by their ends, not by the space up to the next pointer.
+- [local: this engine's packaging] build_screen was set once per accepted tape, so the last tape's offset won: 410,
+  the .tap's, for the two .tzx releases too (1.1 test build 5 shipped it). One offset serves every target: the
+  release the recipe names sets it, and a release that disagrees is not accepted.
 - [local: this engine's page plan] The pack reader's path area must lie in the first 8K of its 16K bank (the loader
   writes it through one 8K window): an odd reader page breaks it. Choose the page even, and say so where it is chosen.
 - [kb] Translations: a Context column from the first draft; % or an invariant word where a raw number is printed; one
