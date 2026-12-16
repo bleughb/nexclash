@@ -1693,6 +1693,8 @@ def auto(a, z80, name, out, say):
         pok = getattr(a, 'pok', None) or os.path.join(os.path.dirname(os.path.abspath(z80)), name + '.pok')
         if os.path.exists(pok):         # the cheats nxcout imports from it: in the recipe as what each POKE changes
             a.nxcr_features['cheats'] = cheats_feature(open(pok).read(), os.path.basename(pok))
+        if screen:                      # the tape's loading screen the _loading builds show
+            a.nxcr_features['loading-screen'] = loading_screen_feature(screen)
         json.dump({'plain': name + '.nex', 'default': name + '_sprites.nex', 'loading': name + '_sprites_loading.nex',
                    'colours': {'Enhanced': {'default': name + '_enhanced.nex', 'loading': name + '_enhanced_loading.nex'}},
                    'toggles': {'Painted scenery': {
@@ -1752,20 +1754,39 @@ def cheats_feature(pok_text, pok_name):
                 description="Each chosen cheat's POKEs are applied to the game before it starts; the original byte at "
                             "each is checked against the release. " + ' | '.join(items),
                 verification="Recordings made with cheats chosen (gb_cheat) replay identical; the loader refuses a "
-                             "release whose bytes differ.")
+                             "release whose bytes differ.",
+                mapped={'trainer-table': dict(label="Cheats: each one's POKEs (bank, offset, value)", kind='trainers',
+                                              access='editable', file='trainer-table.csv', codec='nxc.trainers@1',
+                                              params={}, spans=[])})
 
 
-def nxcr_pending(art, pack_name, view):
+def loading_screen_feature(screen):
+    """The recipe's account of the loading screen (the tape's, shown while the patch applies): an NXCR asset the nxc
+    tools export from the build's ULA screen, checked against its SHA-256. screen: its 6,912 bytes."""
+    import hashlib
+    return dict(label='Loading screen', binding='base', effect='display', categories=['loading-screens'],
+                source=LOADING_SCREEN + " (the tape's own loading screen, beside the snapshot)",
+                description="The tape's loading screen, shown while the patch applies and before the game's menu, as "
+                            "the original shows it.",
+                verification='The build\'s ULA screen is the tape\'s, byte for byte (its SHA-256 in the asset).',
+                mapped={'loading-screen': dict(
+                    label='Loading screen', kind='loading-screens', access='editable', file='loading-screen.png',
+                    codec='nxc.spectrum-loading-screen@1', spans=[],
+                    params=dict(source='nex-ula', sha256={'target-0': hashlib.sha256(screen).hexdigest()}))})
+
+
+def nxcr_pending(art, pack_name, stream):
     """The recipe's pending assets (nxcr.create pending=; docs/formats/NXB.md "Recipes"): every entry of the picture pack
-    pack_name, an editable asset both ways (python -m nexclash.green_beret_painted export / import), in view (the
-    recipe view with Painted scenery on alone). art: the build's green_beret_painted_info.json, its pack declared."""
+    pack_name, an editable asset both ways (python -m nexclash.green_beret_painted export / import), owned by Painted
+    scenery (its stream number in the patch) and in its view. art: the build's green_beret_painted_info.json, its pack
+    declared."""
     from . import green_beret_painted as gbp
     made = {'0x%08X' % m['key']: m for m in art['pack']['made']}
     tool = 'python -m nexclash.green_beret_painted export NXB FOLDER / import NXC NXB GAME FOLDER -o OUT'
 
     def entry(key, **params):
         m = made[key]
-        return dict(owner=dict(feature=gbp.OWNER, params=dict(key=key, fits=gbp.PACK_FITS)), view=view,
+        return dict(owner=stream, view='set-%d' % stream,
                     codec=gbp.CODEC, requires=['nxcr.pack-entry@1'], access='editable', spans=[],
                     params=dict(params, pack=pack_name, key=key, offset=m['offset'], length=m['length'],
                                 crc32=m['crc32'], sources=m['from'], tool=tool))
@@ -1774,23 +1795,25 @@ def nxcr_pending(art, pack_name, view):
         entry(key, swatch=8, colours=art['colours']), label='Layer 2 palette (%d colours)' % art['colours'],
         kind='palettes', file=gbp.PALETTE_ASSET + '.png',
         notes="An 8 x 8 swatch an index, index 1 first; index 0 is the transparent colour 0xE3. A swatch changed "
-              "recolours that index in every picture. Made from the owner's eight paintings' colours, commonest first.")}
+              "recolours that index in every picture. Made from Jon Attree's eight paintings' colours, commonest first.")}
     for p, (aid, pic) in enumerate(zip(gbp.ASSETS, art['pictures'])):
         pending[aid] = dict(
             entry(pic['key'], width=pic['columns'] * 8, height=pic['rows'] * 8, blocks=pic['blocks'],
                   palette=gbp.PALETTE_ASSET),
             label=aid.replace('-', ' ').capitalize(), kind='playfields' if p < 4 else 'stage-intros',
             file=aid + '.png', depends_on=[gbp.PALETTE_ASSET],
-            notes="From %s, the owner's painting%s. Keep its size; use the palette's colours (add one there first)."
+            notes="From %s, Jon Attree's painting%s. Keep its size; use the palette's colours (add one there first)."
                   % (pic['file'], " (the four rocket noses drawn in from the original's ink)" if p == 0 else ''))
     return pending
 
 
 def nxcr_coverage(sets, coverage):
-    """nxcr.create's coverage hook: with Painted scenery on, its pending assets cover every playfield, and every stage
-    intro unless Enhanced (which colours the intros' captives and text, not mapped) is on too; palettes partly (the
-    Layer 2 palette, not the sprites')."""
+    """nxcr.create's coverage hook (every view but plain): the cheats (trainer-table), the loading screen and the options
+    (each described with where it patches) complete; with Painted scenery on, its pending assets cover every playfield,
+    and every stage intro unless Enhanced (which colours the intros' captives and text, not mapped) is on too; palettes
+    partly (the Layer 2 palette, not the sprites')."""
     names = {s['name'] for s in sets}
+    coverage = dict(coverage, trainers='complete', options='complete', **{'loading-screens': 'complete'})
     if 'Painted scenery' in names:
         coverage = dict(coverage, playfields='complete', palettes='partial',
                         **{'stage-intros': 'partial' if 'Enhanced' in names else 'complete'})
@@ -1806,7 +1829,7 @@ def nxcr_declarations(art):
         'painted-pictures': dict(
             label='Painted stages and stage intros', binding='Painted scenery', effect='display',
             categories=['playfields', 'stage-intros', 'palettes'],
-            source="The owner's paintings (green_beret_*_painted.png), nexclash/green_beret_painted.py build",
+            source="Jon Attree's paintings (green_beret_*_painted.png), nexclash/green_beret_painted.py build",
             description="Each stage's painted picture (144 lines high, as wide as the stage) and each stage intro's "
                         "(256 x 192), and the palette they share, are entries of the picture pack beside the patch "
                         "(codec %s: 8 x 8 blocks of Layer 2 indices and a column-major map, ZX0 per 8K), each a pending "
@@ -1835,7 +1858,7 @@ def nxcr_declarations(art):
                          "the pack on a model card, Layer 2 read back against the painting after every update "
                          "(green_beret_painted.verify); off: the 1.3 builds byte for byte."),
         'sprite-engine': dict(
-            label='Figures as Next sprites', binding='base', effect='display', categories=[],
+            label='Figures as Next sprites', binding='base', effect='display', categories=['sprites'],
             source='asm/green_beret_hooks.asm, nexclash/green_beret.py',
             description="Thirteen game sites, each a CALL or JP into the hook range from %04X of the alternate ROM "
                         "(Sinclair's 48K ROM there, page %d at slot 1 while a hook runs): A38F (frame start) and A392 "
@@ -1847,10 +1870,11 @@ def nxcr_declarations(art):
                         "are checked before it is patched." % (ROM_ORG, ALT_PAGE),
             verification="Every recording replays identical, every figure raster compared, for both colour choices."),
         'enhanced-figures': dict(
-            label='Enhanced figures and intros', binding='Enhanced', effect='display', categories=[],
-            source="docs/profiles/green_beret_arcade_colours.json (the owner's figure painting), "
+            label='Enhanced figures and intros', binding='Enhanced', effect='display',
+            categories=['sprites', 'palettes', 'stage-intros'],
+            source="docs/profiles/green_beret_arcade_colours.json (Jon Attree's figure painting), "
                    "nexclash/green_beret_art.py (nine 16-colour sprite palettes), nexclash/green_beret_intro.py",
-            description="The player, soldiers and dogs in the owner's painted colours with black lines: colour planes "
+            description="The player, soldiers and dogs in Jon Attree's painted colours with black lines: colour planes "
                         "for each figure image in banks 14-25, a palette of 16 for each of nine groups. Three more "
                         "sites, A21D (intro start), A4AE (intro end) and 6658 (each intro column), show every stage "
                         "intro (the captives, the brick wall, the text) as a coloured tilemap. Each site's original "
