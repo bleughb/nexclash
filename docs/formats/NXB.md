@@ -146,7 +146,8 @@ export (`jattree/nxc/tools/nxcr_preview.py`, which NXC Workbench uses) and write
   entries: codec `nxc.layer2-320x256-zx0@1`, `requires` `nxcr.pack-entry@1`, no spans, `params` the pack's file, the
   entry's key, offset, length and CRC-32, and the files it was made from. A table the nxc tools have no codec for:
   `nxc.u16-table@1`, bank spans.
-- `nxcr.create(..., pending=, coverage=)` validates the pending assets as NXCR assets and lets the builder say which
-  categories its assets cover completely.
+- `nxcr.create(..., pending=, coverage=)` validates the pending assets as NXCR assets, masks an editable one's bank
+  spans in every view its owner reaches (as a mapped asset's are: nxc refuses an edit a view does not mask), and lets
+  the builder say which categories its assets cover completely.
 - A game reads a recipe's export back (3D Stock Car: `NEXCLASH_ASSETS_FROM=FOLDER`, the export with its
   `recipe.nxcr`) and builds every option and the pack from the files.
