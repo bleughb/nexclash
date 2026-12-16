@@ -32,7 +32,11 @@ painting and ground). Model: 3D Stock Car 1.2. Layout: cobra_enhanced.py's docst
   with R, memory but the option's own bytes, the stack's last 64 bytes, slots and speed given back; card calls on
   nxbreader's model); `unit_options` covers the pack's paths and each stage's picture; 5 negative controls.
 
-Results, 2026-12-16 (RESULTS_PENDING)
+Results, 2026-12-16 (evidence/2026-12-16-nxb-cobra): on disk base 9b10ddf0, Enhanced 7ba35483, scenery 7de8ff39,
+both 28a48ea1, boot OK; options IDENTICAL to the base on the 4 recordings (37,054 frames, 54,648 site events, 15 pack
+reads a role); unit 110 cases, negatives 5/5; a read adds 2.1-5.8 frames at a round start (stall.txt); OverSpec: pack,
+missing, damaged, another game's, nxc main's loader as designed; round trip byte for byte. `auto`: the base IDENTICAL on the 4
+recordings, ROM paths clean on all five builds, Result PASSED.
 
 ## Enhanced colours (1.4, 2026-12-02): the painted set (split in 1.5, above)
 Published as Cobra 1.4 in jattree/nxc (cd81df5) by a side script over the 1.2 sprite build; carried into the toolkit
@@ -253,9 +257,9 @@ library's hlib_debt_open does not). Sprites 00ead70a -> 82b05daf, replay IDENTIC
   colour and store helpers and auto, green_beret.auto and green_beret_painted (precedent), selftest staging and the input
   audit.
 - 2026-12-10: hud_safe in the bridge reads the interrupt state twice (HLIB_IFF_DI, card patch.iff-safe-read); the clock exit in the display code is marked as the caller's speed. Enhanced MD5 changed, replay re-run; audit entries removed.
-- 2026-12-16: 1.5 (branch nxb-cobra): Enhanced colours and Painted scenery split into two toggles; the stages moved to
-  the .nxb through the shared reader (asm/cobra_nxb.asm, asm/cobra_scenery_display.asm); verify_options and
-  unit_options added. Read docs/formats/NXB.md, nxb.py, nxb_reader.asm, nxbreader.py, 3D Stock Car's 1.2 module.
+- 2026-12-16: 1.5: the stages to the .nxb (asm/cobra_nxb.asm, asm/cobra_scenery_display.asm), verify_options and
+  unit_options. Read docs/formats/NXB.md, nxb.py, nxb_reader.asm, nxbreader.py, 3D Stock Car's 1.2 module.
+- 2026-12-16 stage 4 (1.5: Enhanced colours and Painted scenery split; stages read from cobra.nxb): survey skipped: maintenance of a converted game; no new intake.
 
 ## Enhanced-colour check (2026-11-05): HARD, not built then (built 2026-12-02)
 No .256 for Cobra; silhouette figures; the scenery is compiled PUSH-blit code, not tiles: a repaint needed figures and
