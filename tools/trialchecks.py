@@ -135,9 +135,16 @@ DEFAULTS = {1: 'every figure a sprite, from every caller of each plotter', 2: 's
             5: 'sprites off while menus, pause or message windows are up'}
 # within one line: a bare `- Default 3: met` must not take the next line as its evidence
 DEFAULT_LINE = re.compile(r'(?mi)^[ \t]*[-*][ \t]*Default[ \t]+([1-5])[ \t]*:[ \t]*(met|not covered)\b[ \t:,-]*(.*)$')
-HIDE_WORDS = re.compile(r'(?i)hide|window|menu|pause|message')
-STANDS_FOR = ('site or hook label whose name says hide, window, menu, pause or message, and no `- Default 5: met:` line naming '
-              'the site or label of the build that turns the sprites off')
+# Default 5 counts only a label that says it turns the SPRITES off (sprites_off, hide_sprites, spr_hide, disable_sprites),
+# or one whose own code writes NR 0x15 with bit 0 (sprites visible) clear. A bare window / menu / pause / message / hide
+# label proves nothing: a pace window or a hooked message printer has such a name and leaves the sprites on (T16 review).
+HIDE_NAME = re.compile(r'(?i)(?:^|[._])(?:hide|disable|off)_?(?:all_?)?(?:sprites?|spr)(?:$|[._])|'
+                       r'(?:^|[._])(?:sprites?|spr)_?(?:all_?)?(?:off|hide|hidden|disabled?)(?:$|[._])')
+NR15_OFF = re.compile(r'(?im)^[ \t]*(?:[A-Za-z_][\w.]*:?[ \t]+)?nextreg[ \t]+(?:0x15|\$15|15h|21)[ \t]*,[ \t]*'
+                      r'(?:0x([0-9A-F]{1,2})|\$([0-9A-F]{1,2})|([0-9A-F]{1,2})h|%([01]{1,8})|(\d{1,3}))\b')
+STANDS_FOR = ('site or hook label that turns the sprites off: a name such as sprites_off or hide_sprites, or a label whose code '
+              'writes `nextreg 0x15,<value with bit 0 clear>` (a window, menu, pause or message name alone is not evidence; '
+              'the notes\' `met` is not either)')
 
 
 def changed_defaults(approved):
@@ -174,16 +181,29 @@ def default1_evidence(routines, sites, opens, dispositions, call_sites):
         '' if len(plots) == 1 else 's', ', '.join('0x%04X' % r for r in plots), 'it' if len(plots) == 1 else 'them')
 
 
-def default5_evidence(names, said=''):
-    """Default 5: at least one site or hook label of a hide type. names: sites table names and hook source labels.
-    said: the notes' `- Default 5: met:` text; it counts when it names a site or label the build really has (a hide
-    hook under another name, e.g. sprites_off), so an honest build is never pushed to write `not covered`."""
-    hit = sorted({n for n in names if HIDE_WORDS.search(n)})
+def _nr15_off_labels(source):
+    """The labels of hook source whose own code (up to the next label) writes NR 0x15 with bit 0 clear, as a constant."""
+    got, label = set(), None
+    for line in (source or '').replace('\r\n', '\n').split('\n'):
+        m = re.match(r'([A-Za-z_][\w.]*):?(?=\s|$)', line)
+        if m:
+            label = m.group(1)
+        w = NR15_OFF.match(line)
+        if w and label:
+            h1, h2, h3, b, d = w.groups()
+            v = int(h1 or h2 or h3, 16) if (h1 or h2 or h3) else int(b, 2) if b else int(d)
+            if v <= 0xFF and not v & 1:
+                got.add(label)
+    return got
+
+
+def default5_evidence(names, source=''):
+    """Default 5: at least one site or hook label that turns the sprites off. names: sites table names and hook source
+    labels; source: the hook source text. A label counts by a sprites-off name (HIDE_NAME) or by its own code writing
+    NR 0x15 with the sprites bit clear. The notes' `- Default 5: met:` text is not evidence (any label can be named)."""
+    hit = sorted({n for n in names if HIDE_NAME.search(n)} | (_nr15_off_labels(source) & set(names)))
     if hit:
-        return True, 'hide-type sites or labels: %s' % ', '.join(hit[:4])
-    named = sorted({n for n in names if len(n) >= 3 and re.search(r'(?<![\w.])%s(?!\w|\.\w)' % re.escape(n), said or '')})
-    if named:
-        return True, 'the notes name %s, in the build\'s sites or hook labels: %s' % (', '.join(named[:4]), said)
+        return True, 'sites or labels that turn the sprites off: %s' % ', '.join(hit[:4])
     return False, 'no %s' % STANDS_FOR
 
 
@@ -334,17 +354,26 @@ def selfcheck():
     want(not ev1b[0] and 'fallback' in ev1b[1], 'bad: default 1 with a fallback caller is met')
     want(not default1_evidence([(0x9938, 'figure plotter')], [('screen.clear', 0x8000)], [], {}, {})[0], 'bad: unhooked plotter is met')
     want(not default1_evidence([], [], [], {}, {})[0], 'bad: no figure plotter line is met')
-    want(default5_evidence(['plotter.entry', 'local.window_open'])[0] and not default5_evidence(['plotter.entry', 'h_plot'])[0], 'default 5')
-    # T15: a room drawer is no hide hook; a hide hook under another name counts when the notes name it (a label the build has)
+    want(default5_evidence(['plotter.entry', 'local.sprites_off'])[0] and not default5_evidence(['plotter.entry', 'h_plot'])[0], 'default 5')
+    # T15: a room drawer is no hide hook
     want(not default5_evidence(['plotter.entry', 'draw_room_tiles'])[0], 'bad: a room-drawing label met default 5')
-    said5 = 'local.sprites_off runs at each menu and window, frame 410 shows no sprites.'
-    want(default5_evidence(['plotter.entry', 'local.sprites_off'], said5)[0], 'good: the notes name the build\'s hide label')
-    want(not default5_evidence(['plotter.entry', 'local.sprites'], said5)[0] and not default5_evidence(['plotter.entry'], said5)[0],
-         'bad: default 5 met by a label the build does not have')
+    # T16 review: window / menu / message / pause / hide names alone are no evidence; a sprites-off name or NR 0x15 code is
+    for n in ('pace_window_start', 'h_print_message', 'local.window_open', 'menu_hook', 'pause_loop', 'hide_cursor', 'spread_off'):
+        want(not default5_evidence(['plotter.entry', n])[0], 'bad: label %s met default 5 without turning the sprites off' % n)
+    for n in ('hide_sprites', 'spr_off', 'SpritesOff'.lower(), 'local.disable_sprites', 'sprites_hidden'):
+        want(default5_evidence(['plotter.entry', n])[0], 'good: sprites-off label refused: ' + n)
+    src5 = 'window_open:\n    push af\n    nextreg 0x15,0x00\n    ret\nwindow_close:\n    nextreg 0x15, %00000001\n    ret\n'
+    want(default5_evidence(['plotter.entry', 'window_open', 'window_close'], src5) ==
+         (True, 'sites or labels that turn the sprites off: window_open'), 'good: a label whose code clears NR 0x15 bit 0')
+    want(not default5_evidence(['plotter.entry', 'window_close'], 'window_close:\n    nextreg 0x15,1\n    ret\n')[0]
+         and not default5_evidence(['plotter.entry', 'w'], 'w:\n    nextreg 0x15,a\n')[0], 'bad: NR 0x15 sprites on / unknown met default 5')
+    # T16 review: the notes naming a label is not evidence (the parameter is the hook source, not the notes)
+    for said in ('h_plot draws the figures', 'plotter.entry hides them'):
+        want(not default5_evidence(['plotter.entry', 'h_plot'], said)[0], 'bad: default 5 met by the notes naming a label: ' + said)
     want(noted_defaults('- Default 3: met\n- Default 4: met: the build does this, see the look pictures\n') ==
          {3: ('met', ''), 4: ('met', 'the build does this, see the look pictures')}, 'bad: a bare `met` took the next line as evidence')
     full = ''.join('- Default %d: met: the build does this, see the look pictures\n' % n for n in (2, 3, 4))
-    lines, fail = defaults_check(full, '2026-12-01, defaults', {1: ev1, 5: (True, 'hide-type sites: local.window_open')})
+    lines, fail = defaults_check(full, '2026-12-01, defaults', {1: ev1, 5: (True, 'sites that turn the sprites off: local.sprites_off')})
     want(fail is None and len(lines) == 6 and all(' MET' in l for l in lines[1:]), 'good: all defaults met: %s %s' % (fail, lines))
     _, fail = defaults_check(full, '2026-12-01, defaults', {1: ev1, 5: (False, 'no hide site')})
     want(fail and fail.startswith('Default 5'), 'bad: default 5 unmet and not named passed: %s' % fail)

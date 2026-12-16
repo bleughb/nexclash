@@ -887,25 +887,33 @@ def cmd_refs(a, stages):
 
 
 # Words that say the answer did not come from the user: chosen by the assistant, a standing instruction, silence (trials 2026-12).
-# The bare word "assistant" is not one of them: a user may name their assistant in a real answer (T15).
+# The bare word "assistant" is not one of them: a user may name their assistant in a real answer (T15). Nor is "keep going"
+# inside a real answer ("yes, defaults, keep going"); only an answer that is nothing but "keep going" is refused (T16 review).
 NOT_USER = re.compile(r"(?i)\b((?:chosen|decided|picked|answered) by (?:me|the agent|(?:the |an |my )?assistant)|"
-                      r"assistant(?:'s)? (?:chose|decided|picked|choice)|standing instruction|did(?: not|n't) object|keep going|"
+                      r"assistant(?:'s)? (?:chose|decided|picked|choice)|standing instruction|did(?: not|n't) object|"
                       r"on (?:the user's|their|his|her) behalf|no (?:answer|reply) (?:came|yet))\b")
+ONLY_KEEP_GOING = re.compile(r"(?i)^\d{4}-\d\d-\d\d\b[\W_]*(?:(?:the )?user (?:said|says|wrote)\b[\W_]*)?(keep going)[\W_]*$")
+
+
+def not_user(ans):
+    """The words that show an answer line is not the user's answer, or None."""
+    m = NOT_USER.search(ans) or ONLY_KEEP_GOING.match(ans)
+    return m and m.group(1)
 
 
 def approved_ok(ans):
     """An answer, not a note that none came yet: it starts with the date it was given (YYYY-MM-DD), then the user's words."""
-    return bool(re.match(r'\d{4}-\d\d-\d\d\b\W+\S', ans)) and not PLACEHOLDER.search(ans) and not NOT_USER.search(ans)
+    return bool(re.match(r'\d{4}-\d\d-\d\d\b\W+\S', ans)) and not PLACEHOLDER.search(ans) and not not_user(ans)
 
 
 def _a1_approved(ctx):
     """The design question is the user's: nothing passes until their answer is in the notes."""
     ans = _note_line(_notes(ctx) or '', 'Approved')
-    bad = NOT_USER.search(ans)
+    bad = not_user(ans)
     if bad:
         raise Need('the `Approved:` line says "%s": that is not the user\'s answer to the design question. Send them the question '
                    '(docs/stages/A1.md step 3) and wait; silence, "keep going" or a standing instruction is no answer. Then write '
-                   '`- Approved: YYYY-MM-DD, <their words>`. Never decide it yourself' % bad.group(0))
+                   '`- Approved: YYYY-MM-DD, <their words>`. Never decide it yourself' % bad)
     if not approved_ok(ans):
         raise Need('the ONE design question is the user\'s (docs/stages/A1.md step 3): send it, then write `- Approved: YYYY-MM-DD, <their words>` '
                    'in the Patch plan of games/%s.md. Never decide it yourself' % ctx['slug'])
@@ -1657,16 +1665,16 @@ def _b2_defaults(ctx):
     calls = {r['routine']: [c['at'] for c in r.get('call_sites') or []] for r in _survey_js(ctx).get('routines') or []
              if isinstance(r.get('routine'), int)}
     rows = _sites_rows(ctx)
-    labels = []
+    labels, text = [], ''
     try:
         prof = json.load(open(os.path.join(ROOT, 'docs', 'profiles', '%s.json' % ctx['slug']), encoding='utf-8'))
         src = (prof.get('hooks') or {}).get('source')
-        labels = re.findall(r'(?m)^([A-Za-z_][\w.]*):?(?=\s)', open(os.path.join(ROOT, src), encoding='utf-8', errors='replace').read()) if src else []
+        text = open(os.path.join(ROOT, src), encoding='utf-8', errors='replace').read() if src else ''
+        labels = re.findall(r'(?m)^([A-Za-z_][\w.]*):?(?=\s)', text)
     except (OSError, ValueError, AttributeError, TypeError):
         pass
     ev = {1: trialchecks.default1_evidence(_routine_rows(notes), rows, opens, {s: v[1] for s, v in named.items()}, calls),
-          5: trialchecks.default5_evidence([n for n, _ in rows] + labels,
-                                           dict([trialchecks.noted_defaults(notes).get(5, ('', ''))]).get('met', ''))}
+          5: trialchecks.default5_evidence([n for n, _ in rows] + labels, text)}
     lines, fail = trialchecks.defaults_check(notes, _note_line(notes, 'Approved'), ev)
     ctx.setdefault('report', []).extend(lines)
     return fail.replace('<slug>', ctx['slug']) if fail else None
@@ -3038,9 +3046,9 @@ def selfcheck_trials():
             with open(os.path.join(t, rel), 'w', encoding='utf-8') as f:
                 f.write(text if isinstance(text, str) else json.dumps(text))
 
-        def hooks(start, n, label='hide_all'):          # a hook block at start, n bytes; the profile carries its bytes
-            put('asm/zed_hooks.asm', '        ORG 0x%04X\n%s:\n        DS %d, 0xC9\nblk_end:\n        SAVEBIN "zed_page.bin",0x%04X,blk_end-0x%04X\n'
-                % (start, label, n, start, start))
+        def hooks(start, n, label='hide_sprites', code=''):          # a hook block at start, n bytes; the profile carries its bytes
+            put('asm/zed_hooks.asm', '        ORG 0x%04X\n%s:\n%s        DS %d, 0xC9\nblk_end:\n        SAVEBIN "zed_page.bin",0x%04X,blk_end-0x%04X\n'
+                % (start, label, code, n, start, start))
             put('docs/profiles/zed.json', {'game': 'zed', 'hooks': {'source': 'asm/zed_hooks.asm', 'page': 'C9' * n, 'syms': {}}})
         put('run/survey/survey.json', {'machine': '48K', 'interrupt_modes': [{'im': 2, 'i': 0x39, 'count': 10}],
                                        'executed': [[0x9938, 0x9960]], 'routines': []})
@@ -3063,8 +3071,11 @@ def selfcheck_trials():
         want(_b2_defaults(ctx) is None and sum('MET' in l for l in ctx['report']) == 5, 'B2: every default met failed: %s' % ctx['report'])
         hooks(0x3A10, 0x38, label='blk')
         want((_b2_defaults(ctx) or '').startswith('Default 5'), 'B2: default 5 with no hide site or label passed')
-        put('games/zed.md', notes + '- Default 5: met: blk turns the sprites off at each window, frame 410\n')   # T15: a label the build has
-        want(_b2_defaults(ctx) is None, 'B2: default 5 met by the build\'s own hide label, named in the notes, failed')
+        put('games/zed.md', notes + '- Default 5: met: blk turns the sprites off at each window, frame 410\n')
+        want((_b2_defaults(ctx) or '').startswith('Default 5'), 'B2: default 5 met by the notes naming a label (T16 review)')
+        hooks(0x3A10, 0x38, label='blk', code='        nextreg 0x15,0x00\n')
+        want(_b2_defaults(ctx) is None, 'B2: default 5 met by a label whose code clears NR 0x15 bit 0 failed: %s' % ctx['report'][-1])
+        hooks(0x3A10, 0x38, label='blk')
         put('games/zed.md', notes + '- Default 5: met: sprites_off turns the sprites off at each window\n')
         want((_b2_defaults(ctx) or '').startswith('Default 5'), 'B2: default 5 met by a label the build does not have')
         put('games/zed.md', notes + '- Default 5: not covered: the game has no menu, pause or message window\n')
@@ -3595,6 +3606,10 @@ def selfcheck_path():
         want(approved_ok('2026-12-15, "defaults, but outline the bullets"'), 'a real answer refused')
         for words in ('defaults; my assistant can pick the colours', 'yes, as the assistant suggested, defaults'):   # T15
             want(approved_ok('2026-12-15, ' + words), 'a real answer that names the assistant refused: ' + words)
+        for words in ('yes, defaults, keep going', 'defaults are fine; keep going', 'looks right, keep going'):   # T16 review
+            want(approved_ok('2026-12-15, ' + words), 'a real answer with "keep going" in it refused: ' + words)
+        for words in ('keep going.', 'the user said "keep going"', 'Keep going!'):
+            want(not approved_ok('2026-12-15, ' + words), 'an answer that is only "keep going" passed: ' + words)
         want(not approved_ok("2026-12-15, the assistant's choice: defaults"), 'an assistant\'s choice passed as the user\'s answer')
         for role in ('rectangle filler', 'pixel plotter', 'back buffer writer'):
             want(routine_problems('- Routine 0x9938: %s. Evidence: 0x9938 XOR (HL)\n' % role, fake) is None, 'role refused: ' + role)
