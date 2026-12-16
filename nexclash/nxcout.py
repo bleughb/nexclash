@@ -444,8 +444,8 @@ def verify_languages(profile, data, game, colours):
         raise ValueError('Missing original-graphics profile on the packaged patch')
     if not profile.get('stock') and nxc.stock_graphics(data):
         raise ValueError('An original-graphics profile the language profile does not declare')
-    if (nxc.inf1_value(data, 'game_language_name') != b'English'
-            or nxc.inf1_value(data, 'game_language') != b'en'
+    if (nxc.inf1_value(data, 'game_language_name') != b'English'   # a menu line: within what a loader reads
+            or nxc.text_fields(data, b'INF1').get('game_language') != 'en'  # no loader reads it: anywhere in INF1
             or {e['name'].decode('ascii') for e in nxc.offered(data, nxc.KIND_LANGUAGE)} != set(profile['translations'])):
         raise ValueError('Packaged language choices differ from the language profile')
     if profile.get('stock') and nxc.apply(data, game=game, colours=stock) != Path(profile['stock']).read_bytes():
@@ -680,7 +680,8 @@ def package(a):
                     recipe = nxcr.publish(destination, patch_bytes,
                                           getattr(a, 'nxcr_media', [z80]),
                                           declarations=getattr(a, 'nxcr_features', {}),
-                                          descriptions={k: v[2] for k, v in tgl.items()}, packs=packs)
+                                          descriptions={k: v[2] for k, v in tgl.items()}, packs=packs,
+                                          credits=getattr(a, 'nxcr_credits', None))
                 except (ImportError, OSError, ValueError) as e:
                     reason = str(e)
                     if isinstance(e, ImportError):
