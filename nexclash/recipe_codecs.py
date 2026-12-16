@@ -17,6 +17,10 @@ Codecs only this toolkit reads and writes so far (pending in the recipe: the nxc
   nxc.layer2-320x256-zx0@1        a picture pack entry (nxb.py): an indexed PNG 320 x 256, its palette the entry's colours,
                                   and the palette's own bytes (the priority bit too) in a text chunk, nxc-next-palette
   nxc.u16-table@1                 a table of 16-bit values, least significant byte first: a CSV, index and value
+  nxc.match-day-pitch-zx0@1       Match Day's picture pack entry: an indexed PNG 1024 x 208, the pitch in rows 0-183 and
+                                  the twelve crowd tiles (32 x 24, the game's order) side by side in rows 184-207, the
+                                  rest of those rows index 0; its palette the entry's colours, their own bytes in the text
+                                  chunk nxc-next-palette
 """
 import csv
 import io
@@ -200,6 +204,97 @@ def u16_import(path, length):
     return bytes(out)
 
 
+# ---- nxc.match-day-pitch-zx0@1 ----
+# The entry: n (1 to 255), n colours (two bytes each, as NEXTREG 0x44 takes them), 34 stream lengths (u16), 34 ZX0
+# streams, each one 8K page: pages 0-31 the pitch (column x at page x / 32, (x % 32) * 256 + row, rows 0-183), pages
+# 32-33 the crowd tiles (tile t at page 32 + t / 8, (t % 8) * 768 + 32 * row + column). Only the rows and tiles are kept:
+# the other bytes of each page are 0.
+MD_STREAMS, MD_W, MD_H, MD_TILES = 34, 1024, 184, 12
+
+
+def md_pitch_pages(raw):
+    """The entry -> (palette bytes, the 34 pages), or ValueError where it breaks the codec."""
+    import struct
+    from .nxc import unzx0
+    if not raw or not raw[0] or len(raw) < 1 + 2 * raw[0] + 2 * MD_STREAMS:
+        raise ValueError('a Match Day pitch entry starts with its colours and its 34 lengths')
+    n = raw[0]
+    lengths = struct.unpack_from('<%dH' % MD_STREAMS, raw, 1 + 2 * n)
+    at, pages = 1 + 2 * n + 2 * MD_STREAMS, []
+    for k in lengths:
+        page = unzx0(bytes(raw[at:at + k]), 8192)
+        if len(page) != 8192:
+            raise ValueError('a stream of a Match Day pitch entry does not give 8K')
+        pages.append(page)
+        at += k
+    if at != len(raw):
+        raise ValueError('the stream lengths of a Match Day pitch entry do not add up to it')
+    return bytes(raw[1:1 + 2 * n]), pages
+
+
+def md_pitch_export(raw):
+    """The entry -> PNG bytes (indexed 1024 x 208). Refuses an entry whose pages hold bytes the picture cannot show."""
+    return md_pitch_png(*md_pitch_pages(raw))
+
+
+def md_pitch_png(palette, pages):
+    """(palette bytes, the 34 pages) -> PNG bytes."""
+    pix = bytearray(MD_W * 208)
+    for x in range(MD_W):
+        col = pages[x // 32][(x % 32) * 256:(x % 32) * 256 + 256]
+        if any(col[MD_H:]):
+            raise ValueError('a pitch column holds bytes below row 183')
+        for y in range(MD_H):
+            pix[y * MD_W + x] = col[y]
+    for t in range(MD_TILES):
+        tile = pages[32 + t // 8][(t % 8) * 768:(t % 8) * 768 + 768]
+        for y in range(24):
+            pix[(MD_H + y) * MD_W + 32 * t:(MD_H + y) * MD_W + 32 * t + 32] = tile[32 * y:32 * y + 32]
+    if any(pages[32][8 * 768:]) or any(pages[33][4 * 768:]):
+        raise ValueError('a crowd page holds bytes past its tiles')
+    n = len(palette) // 2
+    if max(pix) >= n:
+        raise ValueError('the picture uses a colour its palette does not have')
+    im = Image.frombytes('P', (MD_W, 208), bytes(pix))
+    im.putpalette([v for i in range(n) for v in _rgb(palette[2 * i], palette[2 * i + 1])])
+    info = PngImagePlugin.PngInfo()
+    info.add_text(L2_CHUNK, palette.hex())
+    out = io.BytesIO()
+    im.save(out, 'PNG', pnginfo=info)
+    return out.getvalue()
+
+
+def md_pitch_import(path):
+    """The PNG -> (palette bytes, the 34 pages). A colour whose RGB is the chunk's keeps the chunk's two bytes; a changed
+    or added colour gets its RGB at 9 bits. Rows 184-207 past the twelfth tile must be index 0."""
+    with Image.open(path) as im:
+        if im.mode != 'P' or im.size != (MD_W, 208):
+            raise ValueError('%s: a Match Day pitch is an indexed PNG 1024 x 208' % path)
+        pix = im.tobytes()
+        rgb = (im.getpalette() or []) + [0] * 768
+        kept = bytes.fromhex(im.text.get(L2_CHUNK, '')) if hasattr(im, 'text') else b''
+    n = max(len(kept) // 2, max(pix) + 1)
+    if n > 255:
+        raise ValueError('%s: 255 colours at most' % path)
+    palette = bytearray()
+    for i in range(n):
+        colour = tuple(rgb[3 * i:3 * i + 3])
+        hi, lo = (kept[2 * i], kept[2 * i + 1]) if 2 * i + 1 < len(kept) else _nine(colour)
+        if _rgb(hi, lo) != colour:
+            hi, lo = _nine(colour)
+        palette += bytes((hi, lo))
+    if any(any(pix[(MD_H + y) * MD_W + 32 * MD_TILES:(MD_H + y + 1) * MD_W]) for y in range(24)):
+        raise ValueError('%s: rows 184-207 hold only the twelve crowd tiles (x 0-383)' % path)
+    pages = [bytearray(8192) for _ in range(MD_STREAMS)]
+    for x in range(MD_W):
+        pages[x // 32][(x % 32) * 256:(x % 32) * 256 + MD_H] = bytes(pix[y * MD_W + x] for y in range(MD_H))
+    for t in range(MD_TILES):
+        o = (t % 8) * 768
+        for y in range(24):
+            pages[32 + t // 8][o + 32 * y:o + 32 * y + 32] = pix[(MD_H + y) * MD_W + 32 * t:(MD_H + y) * MD_W + 32 * t + 32]
+    return bytes(palette), [bytes(p) for p in pages]
+
+
 # ---- a recipe's assets, all of them ----
 
 def view_options(view):
@@ -242,6 +337,11 @@ def export_pending(doc, patch, game, packs, folder):
         elif a["codec"] == "nxc.u16-table@1":
             raw = span_bytes(view_banks(doc, a["view"], patch, game, cache), a["spans"])
             open(path, "w", encoding="utf-8", newline="").write(u16_export(raw))
+        elif a["codec"] == "nxc.match-day-pitch-zx0@1":
+            raw = nxb.entry(packs[a["params"]["pack"]], int(a["params"]["key"], 16))
+            if raw is None:
+                raise ValueError("%s: entry %s is not in %s, or fails its CRC" % (key, a["params"]["key"], a["params"]["pack"]))
+            open(path, "wb").write(md_pitch_export(raw))
         else:
             raise ValueError("%s: no exporter for %s" % (key, a["codec"]))
         out[key] = raw
@@ -267,6 +367,8 @@ def import_file(a, path, original=None):
         return screen_import(path, original)
     if codec == "nxc.layer2-320x256-zx0@1":
         return l2_import(path)
+    if codec == "nxc.match-day-pitch-zx0@1":
+        return md_pitch_import(path)
     raise ValueError("no importer for %s" % codec)
 
 
@@ -301,6 +403,15 @@ def selfcheck():
             for lo in (0, 1):
                 if _nine(_rgb(hi, lo)) != (hi, lo):
                     bad.append('a Next colour %02X %02X does not come back' % (hi, lo))
+        pages = [bytearray(8192) for _ in range(MD_STREAMS)]
+        for x in range(MD_W):
+            pages[x // 32][(x % 32) * 256:(x % 32) * 256 + MD_H] = bytes(rnd.randrange(40) for _ in range(MD_H))
+        for t in range(MD_TILES):
+            pages[32 + t // 8][(t % 8) * 768:(t % 8) * 768 + 768] = bytes(rnd.randrange(40) for _ in range(768))
+        mdpal = b''.join(bytes((rnd.randrange(256), rnd.randrange(2))) for _ in range(40))
+        open(p + '.md.png', 'wb').write(md_pitch_png(mdpal, [bytes(q) for q in pages]))
+        if md_pitch_import(p + '.md.png') != (mdpal, [bytes(q) for q in pages]):
+            bad.append('nxc.match-day-pitch-zx0@1: not the same after export and import')
         scr = bytes(rnd.randrange(256) for _ in range(6912))
         im = Image.frombytes('P', (256, 192), bytes(i for cy in range(24) for y in range(8) for cx in range(32)
                                                     for i in _screen_cell(scr, cx, cy)[y * 8:y * 8 + 8]))
