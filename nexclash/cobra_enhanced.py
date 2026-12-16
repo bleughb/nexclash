@@ -245,10 +245,21 @@ def stage_pages(world, name, mem):
     return pages, len(patterns)
 
 
+def _zx0(data):
+    """ZX0, the format the reader page's decoder takes (the compressor the .nxc packager uses, nxcout.zx0_dir)."""
+    from . import nxcout
+    exe = os.path.join(nxcout.zx0_dir(), 'zx0.exe' if os.name == 'nt' else 'zx0')
+    with tempfile.TemporaryDirectory() as tmp:
+        a, b = os.path.join(tmp, 'a'), os.path.join(tmp, 'b')
+        open(a, 'wb').write(data)
+        subprocess.run([exe, '-f', a, b], check=True, capture_output=True)
+        return open(b, 'rb').read()
+
+
 def entry_of(pages):
     """The stage pages -> a pack entry, codec nxc.cobra-stage-zx0@1 (asm/cobra_nxb.asm): n, 0, six u16 lengths, then
     one ZX0 stream a page. Each stream must end within the 8K page after the one it starts in."""
-    streams = [nxc.zx0(p) for p in pages]
+    streams = [_zx0(p) for p in pages]
     for p, s in zip(pages, streams):
         if nxc.unzx0(s, limit=PAGE) != p:
             raise ValueError('a stage page does not unpack to itself')
@@ -568,10 +579,18 @@ def export_stage(pack, a, folder):
 
 
 class BootPatch(object):
-    """nextboot.check's patch for an option build: the sprite build's patch, then the option's own game bytes."""
+    """nextboot.check's patch for an option build: the sprite build's patch, then the option's own game bytes and its
+    changes to the alternate ROM image's hook half (bank 12's first page, 0x2000-0x3FFF: Enhanced colours' upload)."""
 
-    def __init__(self, patch, diff):
+    def __init__(self, patch, diff, base=None, option=None):
         self.__dict__['_p'], self.__dict__['_diff'] = patch, dict(diff)
+        if base is not None:
+            page = bytearray(patch.page)
+            b12, o12 = nxc.nex_banks(base)[12], nxc.nex_banks(option)[12]
+            for i in range(PAGE):
+                if b12[i] != o12[i]:
+                    page[i] = o12[i]
+            self.__dict__['page'] = bytes(page)
 
     def __getattr__(self, name):
         if name.startswith('__'):

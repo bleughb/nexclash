@@ -1518,7 +1518,7 @@ def auto(a, z80, name, out, say):
             path = os.path.join(out, fname.replace('cobra', name, 1))
             open(path, 'wb').write(opts[role])
             diff = ce.game_diff(open(spr, 'rb').read(), opts[role])
-            wrong = check(path, z80, ce.BootPatch(patch, diff), tail)
+            wrong = check(path, z80, ce.BootPatch(patch, diff, open(spr, 'rb').read(), opts[role]), tail)
             bad2 = bad2 or wrong
             say('%-10s: %s  %s  boot %s' % ({'base': 'Base', 'enhanced': 'Enhanced', 'scenery': 'Scenery',
                                              'both': 'Both'}[role], os.path.basename(path), md5(path),
@@ -1592,8 +1592,13 @@ def auto(a, z80, name, out, say):
         u = ce.unit_options(patch, opts)
         uf = {k: v for k, v in u.items() if k.endswith('!')}
         ok = ok and not uf
-        say('Unit      : options: %s -> %s' % (', '.join('%s %d' % (k, v) for k, v in sorted(u.items())),
-                                               'PASS' if not uf else 'FAIL %s' % uf))
+        cases = sum(v for k, v in u.items() if k not in ('picture pixels compared', 'negative controls caught'))
+        negs = sum(1 for k in u if k.startswith('negative control caught: '))
+        say('Unit      : options: %d cases (the pack present, missing, without a path, damaged, another game\'s, '
+            'another fit or codec, an entry the codec refuses, each stage on Layer 2: %d picture pixels compared), '
+            'negative controls caught %d of %d -> %s' % (cases, u['picture pixels compared'],
+                                                         u['negative controls caught'], negs,
+                                                         'PASS' if not uf else 'FAIL %s' % uf))
     if states:
         u = unit_tests(patch, states, negative_patches(patch))
         uf = {k: v for k, v in u.items() if k.endswith('!')}
