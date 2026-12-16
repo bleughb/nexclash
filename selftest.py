@@ -2052,6 +2052,11 @@ def tools_check(src, ci=False):
            r['calls'] == 1402 and r['median'] == 19535, r)
         for name, cond, info in nxcout.chuckie_check(ez, work, NEXCLASH, sys.executable):
             ok(name, cond, info)                # default output GAME.nxc = the --nex sprite build when applied
+        from nexclash import nxb                # a picture pack's INF1 key on that .nxc (docs/formats/NXB.md)
+        cpa = os.path.join(work, 'nxc_default', os.path.splitext(os.path.basename(ez))[0] + '.nxc')
+        ib = nxb.inf1_check(open(cpa, 'rb').read(), open(ez, 'rb').read()) if os.path.exists(cpa) else ['no .nxc']
+        ok('nxb: INF1 nxb=<game_id> <fits> <choice> <bank>:<offset> after every menu key, read back, nothing the patch '
+           'gives changed, set again in place, past 252 bytes and malformed values refused', not ib, ib)
         for x in nxcout.multi_check(src, work, NEXCLASH, sys.executable, stage) + \
                 nxcout.proof_check(src, work, NEXCLASH, sys.executable, stage):
             if x[0] == 'SKIP':

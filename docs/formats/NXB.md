@@ -16,7 +16,7 @@ to the codec.
 
 | When | What | If it fails |
 |---|---|---|
-| The loader's menu | the header: magic, version, sizes, header CRC, file length, `target_system`, `game_id`, `fits`, `codec` | the option is greyed out |
+| The loader's menu | the header: magic, version, sizes, header CRC, file length, `target_system`, and `game_id` and `fits` against INF1 `nxb` | the option is greyed out |
 | The game, first need | the header's CRC, its `game_id`, `fits` and `codec` against those the build wrote, the table's CRC, keys ascending, entries in place | no pictures this session |
 | The game, each entry | its CRC-32, the first time it is read this session | no picture for that entry |
 | Tools | all of that, the zero bytes, the whole file's SHA-256 against the `.nxcr`'s | refused |
@@ -68,7 +68,7 @@ INCLUDE it at the start of a RAM page of its own that every build lists (ORG on 
 0x2000 above 0x4000), mapped at that slot whenever the reader runs. Define `NXB_MAXE` (most entries, a multiple of 8,
 8 to 248), `NXB_BUF` (the first of eight 8K pages it may use as a buffer: memory every Next has) and `NXB_STACK` (the
 top of its own stack, in the page) before the INCLUDE, and a routine `nxb_job` after it. The path is then always the
-page's offset 1024: INF1 `pack_path=BANK:1024`.
+page's offset 1024: INF1 `nxb=<game_id> <fits> <choice> BANK:1024`.
 
 | Routine | Does |
 |---|---|
@@ -95,15 +95,29 @@ pack on a simulated card, every path above, with negative controls.
   pack, as the loader's menu does; `path` only in a test build for a loader that does not write it yet
   (`NEXCLASH_PACK_PATH`), which no loader's check stands in front of.
 - `nxb.declare(data, made, toggle, bank, rebuild, path=None)` as `a.nxc_pack`: the packager (`nexclash/nxcout.py`)
-  then sets INF1's pack keys right after the menu's lines (`game_id`, `pack_fits`, `pack_codec`, `pack_toggle` = the
-  toggle's choice ID, `pack_path`), checks they change nothing the patch gives, writes `<stem>.nxb` beside the
-  `.nxc`, and records the pack in the `.nxcr` (`packs`: file, size, SHA-256, every entry's sources, offset, length
-  and CRC-32, how it is rebuilt). The `.nxb` is renamed with the `.nxc` when the pair is published.
+  then sets INF1's one key `nxb` (below) after every menu key, checks it changes nothing the patch gives, writes
+  `<stem>.nxb` beside the `.nxc`, and records the pack in the `.nxcr` (`packs`: file, size, SHA-256, every entry's
+  sources, offset, length and CRC-32, how it is rebuilt). The `.nxb` is renamed with the `.nxc` when the pair is
+  published.
+- `nxb.inf1_value(game_id, fits, choice, bank, offset)`, `nxb.set_inf1(f, game, value)`, `nxb.inf1_of(f)`,
+  `nxb.parse_inf1(value)`: the key itself, for a game whose packaging sets a menu key after the packager's step (a
+  tape step's `build_screen`): call `set_inf1` again last. `nxb.inf1_check` runs in `selftest.py --tools`.
+
+### The patch's INF1 key: `nxb`
+
+`nxb=<game_id> <fits> <choice> <bank>:<offset>`, single spaces, decimal: the pack's `game_id` and `fits` as its header
+has them, the choice ID of the toggle that reads the pack (`nxc.sets`), and where the 256 bytes of its path are (the
+reader's page: offset 1024). It is written after every menu key, `build_screen` included, and a build refuses it
+unless the line ends within the first 252 bytes of INF1, where a loader reads it. The patch does not name the codec:
+`fits` changes whenever the codec does, and the game checks the header's codec, `game_id` and `fits` itself when it
+first opens the pack (a mismatch: no pictures this session, as a damaged table). The first draft's five keys
+(`game_id`, `pack_fits`, `pack_codec`, `pack_toggle`, `pack_path`) are gone; `set_inf1` takes them out.
 
 ### 3D Stock Car Championship, the first
 
-The reader's page is bank 13's lower page (`pack_path=13:1024`), its buffer banks 21 to 24, Layer 2 banks 16 to 20.
-An entry is circuit n's picture (kind 0, number n) or the menu's (kind 1, number 0), in the codec above. A picture
+The reader's page is bank 13's lower page, its buffer banks 21 to 24, Layer 2 banks 16 to 20; INF1
+`nxb=3d-stock-car-championship-1988 stock-car-3d.circuits.1 3 13:1024` (Painted scenery is choice 3). An entry is
+circuit n's picture (kind 0, number n) or the menu's (kind 1, number 0), in the codec above. A picture
 Layer 2 already holds is not read again.
 
 ### Green Beret, the second

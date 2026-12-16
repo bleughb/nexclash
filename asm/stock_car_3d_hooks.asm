@@ -414,7 +414,7 @@ setup_end:
 
 ; ---- The picture pack reader: the pack page (bank 13's lower page, PACK_PAGE), at slot 7 while it runs. ----
 ; Painted scenery's pictures are not in the .nex: they are in the .nxb beside the patch, read by the shared reader
-; (lib/nxb_reader.asm, docs/formats/NXB.md), whose path the loader writes into nxb_path (INF1 pack_path=13:1024) when
+; (lib/nxb_reader.asm, docs/formats/NXB.md), whose path the loader writes into nxb_path (INF1 nxb=... 13:1024) when
 ; the option is on and the pack passed its menu check. An entry is one circuit's picture (kind 0, its number) or the
 ; menu's (kind 1, number 0), in codec nxc.layer2-320x256-zx0@1 (lib/nxb_l2zx0.asm). Each picture is read whole into
 ; the buffer (banks 21-24, memory every Next has), its CRC-32 checked the first time it is read this session, and
