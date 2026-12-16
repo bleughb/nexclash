@@ -21,7 +21,67 @@ No DMA here: the overlay is cleared and drawn by the CPU, interrupts stay on for
 ## Enhanced
 Layer 2 full screen, double buffered, over the unchanged ULA: every figure, all the scenery and the panel's labels, one byte a pixel from the English sets, matched to this release's graphics by content (part 1: 69 of 71 records; part 2: 85 of 87). Part 1's scrolling rows are a ring. Backdrop: part 1's sky and clouds, part 2's jungle; only behind the scenery, never on title or text screens.
 Departures from the sets: panel digits and text stay ULA text through a green-tinted ULA palette; the title logo (a different logo in this release) keeps the Spectrum colours; POINTS and PHASE are drawn from this release's bits in the FUEL label's two colours; figures keep a black edge where their mask is opaque; colours from 192 up are a fixed nearest colour; part 2's backdrop is a steady jungle (the set switches it with a game variable).
-"Backdrop off": a .nxc toggle starts off, so the picture is part of Enhanced and the line takes it away (V_BDT; only Enhanced's code reads it). Both looks fit a 1MB Next (top bank 47).
+Until 1.2 the backdrop came on with Enhanced and a "Backdrop off" line took it away (V_BDT). Since 1.3 the backdrop is not in Enhanced: it is the Painted scenery line's, off by default, read from the .nxb picture pack (below). Enhanced alone plays on black; the default look is unchanged. Every option fits a 1MB Next (top bank 47).
+
+
+## 1.3: Painted scenery from the .nxb picture pack (2026-12-16)
+Jon, 2026-12-15: every painted backdrop goes in the game's .nxb, read through the shared reader; the line is Painted
+scenery, off by default, greyed out when the pack is missing; Enhanced colours keeps only figures and items. The
+parts' backdrops were Enhanced's, with a "Backdrop off" line, so the line's sense turns round: Painted scenery off is
+1.2's "Backdrop off" on, and 1.2's default look (no options) is 1.3's. Built as Game Over 1.4 (same library, same
+reader job).
+- The pictures are not in any build. Pages 52-59, where 1.2 kept them, are zeros. Bank 37's lower page (page 74, at
+  slot 7 while it runs) holds the shared reader (asm/lib/nxb_reader.asm, NXB_MAXE 8, its buffer page 52) and this
+  game's job (pk_on, nxb_job, pk_read). The set-up calls `nxb_run` once, with Enhanced, before the game starts: if
+  pk_on is set (the Painted scenery line) and the pack is there, part 2's entry (kind 0, number 2) is read whole into
+  pages 52-55, its CRC-32 and length (32,768) checked, and copied to 56-59; then part 1's into 52-55. V_BDP1 /
+  V_BDP2 in the hook page name a part's pages only once they hold its picture; Enhanced draws a backdrop only from
+  those. Any failure: that part on black, the game plays. Nothing is read in play.
+- V_BDT is 1 in every build (the 1.2 code still reads it); the rule `Painted scenery needs Enhanced` is the patch's,
+  so the key turns Enhanced on with it.
+- The path is the page's offset 1024, INF1 `nxb=army-moves-1987 army-moves.backdrops.1 1 37:1024`: a loader that
+  knows picture packs writes it. A release build carries none; `NEXCLASH_PACK_PATH=c:/...nxb` makes a test build
+  that carries one.
+- The pack: army_moves.nxb, .nxb 1.0, 2 entries (part 1's sky gradient and clouds, part 2's dark jungle), codec
+  nxc.layer2-256x128@1 (a 256x128 Layer 2 picture as it is, 32,768 bytes; Game Over 1.4's), fits
+  army-moves.backdrops.1, written by nxb.build / nxb.declare from the same pages 1.2 built, so the pictures are
+  1.2's byte for byte.
+- The recipe (.nxcr): the palette and every plot and tile record (enhanced-palette, part-N-plot-*, part-N-tile-*)
+  editable both ways; the ULA's 16 colours (ula-colours, new codec nxc.next-palette-8@1) and the two backdrops
+  (part-N-backdrop, nxcr.pack-entry@1) as pending assets, read both ways by nexclash/recipe_codecs.py.
+  `NEXCLASH_ASSETS_FROM=FOLDER` builds every option and the pack from an export.
+
+Results, 2026-12-16:
+- Builds (`NEXCLASH_ARMY_MOVES_ENHANCED=1 nexclash.py auto ... --no-record --nex`, no path): default 2c74cfb0,
+  Enhanced 0a764c8e, Enhanced with Painted scenery 9bd94a9c (the _loading builds), all boot OK in the simulator.
+- Replay (`... --rzx p1full.rzx --rzx p2full.rzx --rzx p1cheat.rzx --rzx p2cheat.rzx`): the four recordings on the
+  default, on Enhanced and on Enhanced with Painted scenery's pictures read, 121,839 frames, 190,334 hooks with R,
+  23,394 Layer 2 pictures and 392,313,149 pixels against the independent model (with the backdrops where the pack
+  put them): IDENTICAL, the same counts as 1.2's run (p1cheat replayed from each start's own snapshot, as the
+  engine does); unit 1,568 ABI cases; 18 of 18 broken builds caught; ROM paths COMPLETE; Result PASSED. The
+  verified builds are the ones above, byte for byte.
+- The pack read at start-up: 17 set-up cases on a model card through the shared reader's own code PASS (as Game
+  Over's: both parts; either entry spoilt; no pack; another game's pack, fit or codec; one part alone; an entry a
+  byte short or long; a damaged header; the line off; no path; the line without Enhanced); 5 of 5 readers with a
+  fault caught. The read adds 1,589,779 instructions, 8,184,704 T-states (292.3 ms at 28 MHz, card time apart) and
+  13 card calls to the start-up, before the game's menu; none in play.
+- Pack: 66,080 bytes, 2 entries, SHA-256 27d3abcb4ccd4fa23fffb795f2837e3e51df4122cd5b8e954fa53b997bc2027c.
+- The 1.3 candidate (nxc.py make as for 1.2, then INF1 `nxb`, then PAK1:
+  evidence/2026-12-16-nxb-army-moves/make_release.py) passes jattree/nxc/tools/nxcr_check_release.py (4 views, 160
+  exports). With nxc main's nxc.py: default, Enhanced and Enhanced with Painted scenery equal the toolkit's builds;
+  Painted scenery alone is refused by the rule.
+- Round trip: 163 assets exported (160 through NXC Workbench's worker, 3 pending), all read back unchanged, rebuilt:
+  .nxc, .nxb and .nfo the same byte for byte. Edits reach the build: a backdrop pixel changes only part 1's entry;
+  a plot pixel, a tile pixel, a palette colour and a ULA colour change the .nxc.
+- OverSpec under NextZXOS 26.11a, test build, Painted scenery on, part 1 played: with the pack both parts' pictures
+  in pages 52-59 equal to the pack's entries, the sky gradient and clouds behind the bridge; pack missing, Enhanced on
+  black; part 1's entry damaged, part 1 on black and part 2's picture read; another game's pack refused, on black.
+  Card reads end before the game's menu in every case (the reader's two entries at frames 2222-2234 of 2671); none in
+  about 1,750 frames of play. The candidate with nxc main's loader: lists and plays, Enhanced on black (no path).
+  Repeated on the final kits (the pack, and the candidate with nxc main's loader): the same; the entries at frames
+  2204-2216, the game's menu at 2636.
+- `selftest.py --game army_moves` and `--game army_moves_edcf1548` rebuild every output; doccheck passes. Not played
+  on a Next. The stamp is owed: a maintainer runs `python selftest.py --game army_moves --verify --stamp`.
 
 ## Cheats
 Off by default, each tested alone in the simulator (3 seeds x 4,000 frames, same keys with and without): Infinite lives 33067 = 0 and in the stored part 1; Immunity 35741-35744 and in the stored part 1. Lives never fall with either; 4 lost without. Left out: the archive's Jeep doesn't fall and No enemies (no clear result).
@@ -65,6 +125,11 @@ Nothing has run on a Next. To check: Layer 2 timing and the beam wait (JNext's s
 - [kb lesson.auto-snapshot-class-detector: detector input] The first draft of the detector read `.banks`, which only the converter's snapshot class has: auto's skoolkit snapshot never matched. The published bytes were not affected. Detect on `.memory` for that class.
 - [kb lesson.palette-origin-and-check: licence of a set's palette] 1.1 committed the Spec256-Games palette as army_moves_palette.json in docs/profiles/ (since removed), byte for byte the palette Booty and Lunar Jetman keep out of the repo (licence not established). It is now a local input beside the sets, MD5-pinned as Booty's; the output bytes are unchanged. Check a palette's origin before committing it.
 - [local: the published default reserves Enhanced's banks] From 1.1 the published default lists zero banks up to Enhanced's top page, as the review build made it; its bytes differ from 1.0's with no hook changed, so auto builds the default that way (reserve=True) to match the published patch.
+- [local: this game's pack job] Two 32K pictures through the shared reader with its buffer in the pictures' own pages: part 2 read into 52-55 and copied to 56-59, then part 1 into 52-55; V_BDP names a part's pages only once its picture passed, so a damaged entry leaves that part alone on black (demonstrated: the model card's spoilt cases and OverSpec's damaged entry). Game Over 1.4 uses the same job.
+- [local: this engine's _verify wrapper] verify() returns the states only with collect=1; the pooled wrapper unpacked three values from every mode and failed when the first long replay ended, after an hour. A --quick run through the whole pooled path (replays, unit tests, negatives) before the long run catches that in minutes.
+
+## Lesson use
+- [none: 1.3 read no shared lesson; the pack job follows docs/formats/NXB.md and 3D Stock Car 1.2]
 
 ## Friction
 - reuse: [none: the Game Over engine was the base, no new shared tool needed]
@@ -78,3 +143,4 @@ Nothing has run on a Next. To check: Layer 2 timing and the beam wait (JNext's s
 - 2026-11-08 Upstream: `auto`, registration and record added; the engine bytes are the published ones, MD5 85ba62ef.
 - 2026-11-08 v1.1: Enhanced and backdrop; .nxc 1.1 published (nxc d622047); main rebuilds default 1b60bd04, Enhanced c8cb9484, Backdrop off 9825b827.
 - 2026-11-09 Spec256-Games' palette moved out of the repo to a local input beside the sets (as Booty's); default 1b60bd04, Enhanced c8cb9484, Backdrop off 9825b827 unchanged.
+- 2026-12-16 v1.3 (release candidate, not published): the parts' backdrops move to the .nxb picture pack; Painted scenery replaces Backdrop off; default 2c74cfb0, Enhanced 0a764c8e, Enhanced with Painted scenery 9bd94a9c.
