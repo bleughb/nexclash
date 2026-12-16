@@ -49,7 +49,8 @@ reader job).
 - The recipe (.nxcr): the palette and every plot and tile record (enhanced-palette, part-N-plot-*, part-N-tile-*)
   editable both ways; the ULA's 16 colours (ula-colours, new codec nxc.next-palette-8@1) and the two backdrops
   (part-N-backdrop, nxcr.pack-entry@1) as pending assets, read both ways by nexclash/recipe_codecs.py.
-  `NEXCLASH_ASSETS_FROM=FOLDER` builds every option and the pack from an export.
+  `NEXCLASH_ASSETS_FROM=FOLDER` builds every option and the pack from an export. Since 2026-12-16 nxcr.create masks
+  a pending asset's spans too: ula-colours (bank 10, 16 bytes) in both Enhanced views, so nxc takes an edit of it.
 
 Results, 2026-12-16:
 - Builds (`NEXCLASH_ARMY_MOVES_ENHANCED=1 nexclash.py auto ... --no-record --nex`, no path): default 2c74cfb0,
@@ -73,6 +74,11 @@ Results, 2026-12-16:
 - Round trip: 163 assets exported (160 through NXC Workbench's worker, 3 pending), all read back unchanged, rebuilt:
   .nxc, .nxb and .nfo the same byte for byte. Edits reach the build: a backdrop pixel changes only part 1's entry;
   a plot pixel, a tile pixel, a palette colour and a ULA colour change the .nxc.
+- Masks (2026-12-16, evidence/2026-12-16-nxcr-masks): the candidate remade with the fix above, .nxc, .nxb and .nfo
+  byte for byte, the .nxcr's set-0 and set-0-1 masks with ula-colours' span. nxc PR #78's nxcr_check_release: 4
+  views, 163 exports, 0 pending, no warning (before: ula-colours unmasked in set-0, set-0-1). A ULA colour edited
+  through nxcr_preview export / import reaches both Enhanced views and nothing else; the toolkit's build from the
+  same export gives the same .nxc byte for byte. The old recipe refuses that edit.
 - OverSpec under NextZXOS 26.11a, test build, Painted scenery on, part 1 played: with the pack both parts' pictures
   in pages 52-59 equal to the pack's entries, the sky gradient and clouds behind the bridge; pack missing, Enhanced on
   black; part 1's entry damaged, part 1 on black and part 2's picture read; another game's pack refused, on black.
