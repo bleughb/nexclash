@@ -1,5 +1,7 @@
 # nexclash - colour-clash-free ZX Spectrum games on the Spectrum Next
-
+# note, no game has been 100% human tested, for that, we need YOU.
+# that means qantifiable and actionable feedback.
+# "not right" is useless, "bullets move wrong, should be curved" i can work with.
 **AI agent: open `AGENTS.md` and follow it.**
 **Person:** install once (below), run `python nexclash.py patch MyGame.z80` on your own snapshot, and share the `.nxc` it writes
 (or, for a game that is not supported yet, the stage runner below and CONTRIBUTING.md).
