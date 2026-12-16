@@ -39,10 +39,49 @@ One Layer 2 picture at 320 x 256, 256 colours (Layer 2 held a column at a time, 
 The lengths add up to the entry, less 532. Each stream is 1 byte or more and ends within the 8K page after the one
 it starts in (a reader maps two pages to read it). `nxb.l2_layout()` and `nxb.l2_decode()` check both.
 
-## The patch's side (3D Stock Car Championship, the first)
+## The patch's side
 
-The build no longer carries the pictures. The reader runs from a RAM page the build lists (3D Stock Car: bank 13's
-lower page): RST 8 with the DivMMC automap on only around each call, the alternate ROM off and the 48K ROM in slots 0
-and 1, interrupts off, at 28 MHz; the code, its stack, the path and the buffers above 0x4000. The path is a 256-byte
-area of that page, zero in the build, which a loader fills when the pack's toggle is on and the pack passed its menu
-check. A test build can carry the path itself (`NEXCLASH_PACK_PATH`), for a loader that does not write it yet.
+The build no longer carries the pictures. A pack is read through one shared reader, and a builder hands the packager
+one declaration; nothing about either is game-specific but the keys, the codec and what the game does with a picture.
+
+### A game's reader: `asm/lib/nxb_reader.asm`
+
+INCLUDE it at the start of a RAM page of its own that every build lists (ORG on the page's first byte, a multiple of
+0x2000 above 0x4000), mapped at that slot whenever the reader runs. Define `NXB_MAXE` (most entries, a multiple of 8,
+8 to 248), `NXB_BUF` (the first of eight 8K pages it may use as a buffer: memory every Next has) and `NXB_STACK` (the
+top of its own stack, in the page) before the INCLUDE, and a routine `nxb_job` after it. The path is then always the
+page's offset 1024: INF1 `pack_path=BANK:1024`.
+
+| Routine | Does |
+|---|---|
+| `nxb_run` | The entry, from the game's hook with the page at its slot and DE = the game's argument: saves every register, the interrupt state, the CPU speed and slots 4 to 6; DI, 28 MHz; calls `nxb_job` with DE; puts it all back. |
+| `nxb_avail` | NC when there is a path and the pack has not failed this session. |
+| `nxb_find` | BC = number, HL = kind: opens the pack at first need (header CRC, table CRC, keys ascending, entries in place, once a session) and finds the entry. Carry: no pack, not there, or it failed before. |
+| `nxb_load` | DE = the codec's least length: the whole entry (below 64K) into the buffer, its CRC-32 checked the first time it is read this session. Carry: refused, and never read again this session. |
+| `nxb_verify` | The entry's CRC-32 without keeping it, once a session (for a game that reads an entry in pieces). |
+| `nxb_range` | BC bytes from `nxb_roff` (4 bytes) within the entry to IX; checks the entry first if it has not passed. |
+| `nxb_fail` | Marks the entry failed (a codec that refuses it). |
+
+Card calls are made as the card test proved them on a Next: RST 8 with the DivMMC automap on only around each call,
+the alternate ROM off and the 48K ROM in slots 0 and 1, interrupts off, the code, stack, path and buffers above
+0x4000. The pack stays open for the session. `asm/lib/nxb_l2zx0.asm` is the codec below for it (`nxb_l2_check`,
+`nxb_l2_show`). `python -m nexclash.nxbreader` (in `selftest.py --tools`) runs the reader on the simulator against a
+pack on a simulated card, every path above, with negative controls.
+
+### A game's builder: `nexclash/nxb.py`
+
+- `nxb.build(system, game_id, fits, codec, entries, made)`: the pack's bytes, checked at every stage of the check
+  table, and each entry's offset, length and CRC-32 added to `made` (what each entry was made from).
+- `nxb.reader_page(code, syms, base, path=None)`: the reader's page as the build lists it, CRC tables in place; `path`
+  only in a test build for a loader that does not write it yet (`NEXCLASH_PACK_PATH`).
+- `nxb.declare(data, made, toggle, bank, rebuild, path=None)` as `a.nxc_pack`: the packager (`nexclash/nxcout.py`)
+  then sets INF1's pack keys right after the menu's lines (`game_id`, `pack_fits`, `pack_codec`, `pack_toggle` = the
+  toggle's choice ID, `pack_path`), checks they change nothing the patch gives, writes `<stem>.nxb` beside the
+  `.nxc`, and records the pack in the `.nxcr` (`packs`: file, size, SHA-256, every entry's sources, offset, length
+  and CRC-32, how it is rebuilt). The `.nxb` is renamed with the `.nxc` when the pair is published.
+
+### 3D Stock Car Championship, the first
+
+The reader's page is bank 13's lower page (`pack_path=13:1024`), its buffer banks 21 to 24, Layer 2 banks 16 to 20.
+An entry is circuit n's picture (kind 0, number n) or the menu's (kind 1, number 0), in the codec above. A picture
+Layer 2 already holds is not read again.
