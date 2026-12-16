@@ -353,8 +353,12 @@ class PaintPatch(B.MatchDayPatch):
             kit = b''.join(bytes(nine(_hex(KIT[c][0]))) for c in range(8)) + \
                 b''.join(bytes(nine(_hex(KIT[c][1]))) for c in range(8))
             fix = b''.join(bytes(nine(c)) for c in enhanced[1]) + bytes(22 - 2 * len(enhanced[1]))
-            put(sy['PE_KIT'], self.imported.get('kit-colours', kit))
-            put(sy['PE_FIX'], self.imported.get('painted-colours', fix))
+            # what the tables were made from, kept apart from the page: the palette check compares the colours shown
+            # with these, so a broken table in the page (the 'kit' negative) cannot vouch for itself
+            self.kit_bytes = bytes(self.imported.get('kit-colours', kit))
+            self.fix_bytes = bytes(self.imported.get('painted-colours', fix))
+            put(sy['PE_KIT'], self.kit_bytes)
+            put(sy['PE_FIX'], self.fix_bytes)
             site(sy['getbank'], b'\x79\xE6\x07', b'\xC3' + w16(sy['pg_getbank']))
             stub += bytes(max(0, 0x80 - len(stub)))
             stub[sy['PE_FLAG'] - 0xD000] = 1
@@ -875,10 +879,10 @@ class Verifier23(_BaseVerifier):
 
     def palette_check(s):
         """Enhanced colours: every allocated bank's 16 entries are the kit table's (PE_KIT) and the painted ones
-        (PE_FIX), as the build holds them."""
-        sy = _syms()
-        pg = s.patch.page
-        nine2 = lambda at: pg[at - 0x2000] << 1 | (pg[at - 0x2000 + 1] & 1)
+        (PE_FIX), as the patch was made from them (KIT and the painting, or a recipe's import), never as the page
+        holds them."""
+        kt, fx = s.patch.kit_bytes, s.patch.fix_bytes
+        nine2 = lambda t, i: t[2 * i] << 1 | (t[2 * i + 1] & 1)
         stp = s.ns.pages[B.STATE_PG]
         for combo in range(64):
             b1 = stp[0x680 + combo]
@@ -886,9 +890,8 @@ class Verifier23(_BaseVerifier):
                 continue
             bank = b1 - 1
             strip, socks = combo >> 3, combo & 7
-            kit = lambda c, sh: nine2(sy['PE_KIT'] + 2 * (c + 8 * sh))
-            want = [kit(strip, 0), kit(socks, 0), kit(strip, 1), kit(socks, 1)] + \
-                [nine2(sy['PE_FIX'] + 2 * i) for i in range(11)]
+            kit = lambda c, sh: nine2(kt, c + 8 * sh)
+            want = [kit(strip, 0), kit(socks, 0), kit(strip, 1), kit(socks, 1)] + [nine2(fx, i) for i in range(11)]
             got = [s.ns.pal9.get((2, 16 * bank + i)) for i in range(1, 1 + len(want))]
             s.note('palette: banks checked')
             if got != want:
