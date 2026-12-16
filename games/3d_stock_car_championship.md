@@ -76,7 +76,8 @@ called Painted scenery. Timed on his KS3 (Jon, 2026-12-15): 28 s with the pictur
 - The recipe (.nxcr): every asset both ways (nexclash/recipe_codecs.py): the plain and painted cars' patterns and
   palettes, the loading screen and the cheats as NXCR assets; the 26 pictures (from the .nxb) and the engine pitch
   table as pending_assets, which the nxc tools do not read yet. `NEXCLASH_ASSETS_FROM=FOLDER` (a recipe's export with
-  its recipe.nxcr) builds every option and the pack from the files.
+  its recipe.nxcr) builds every option and the pack from the files. Since 2026-12-16 nxcr.create masks a pending
+  asset's spans too: the pitch table (bank 12, 128 bytes) in all 8 views, so nxc takes an edit of it.
 
 Results, 2026-12-16 (`nexclash.py auto ... --no-record --nex`, no path): builds plain 7ffdcd3e, sprites 5ffdb506,
 painted ea9c188b, engines d70d1e22, scenery b9bc5161, everything 5e7ada40 (MD5s as built; after packaging, as the
@@ -90,7 +91,15 @@ cases, 5 negative controls (`python -m nexclash.nxbreader`). The 1.2 candidate (
 computer cars: with the pack every picture; pack missing, own scenery; circuit 2 damaged, that circuit own scenery
 and the others pictured; another game's pack refused, own scenery. The candidate with nxc main's loader: lists and
 plays, own scenery (no path). Not played on a Next. The stamp is owed: a maintainer runs
-`python selftest.py --game 3d_stock_car_championship --stamp`.
+`python selftest.py --game 3d_stock_car_championship --stamp` (until then selftest fails on the sprites build,
+68870abd against the record's 413b1ec2, with or without the masks below).
+
+Masks, 2026-12-16 (evidence/2026-12-16-nxcr-masks): the 1.2 candidate and test build remade with the fix above,
+.nxc, .nxb and .nfo byte for byte; each .nxcr's 8 views gain the pitch table's span. nxc PR #78's
+nxcr_check_release: 9 views, 33 exports, 0 pending, no warning (before: engine-pitch unmasked in all 8). A pitch
+edited through nxcr_preview export / import changes one byte in every view; the toolkit's build from the same
+export applies to the same bytes in every view (its INF1 nex_md5 is the new base's; nxc's import keeps the old
+one). The old recipe refuses that edit.
 
 ## Game facts
 - Car records 0xD900 + 0x100 n, count at 0xF994 (records are compacted when a car is UNWANTED; +0x3B is the
