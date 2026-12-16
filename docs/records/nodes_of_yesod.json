@@ -285,7 +285,9 @@
  ],
  "shared_data": [
   "asm/lib/hlib_r.asm",
-  "asm/lib/hlib_speed.asm"
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/dzx0.inc",
+  "asm/lib/nxb_reader.asm"
  ],
  "rebuild": {
   "args": [],
@@ -344,8 +346,8 @@
    "t_r94.rzx"
   ],
   "auto_record": false,
-  "minutes": 20,
-  "note": "Final evidence is the external suite in enhanced-20261105/work. Generic auto negative runner assumes every control reaches its target in the first recording; captured reset/item and boundary controls are exercised separately. No generic verification stamp claimed."
+  "minutes": 143,
+  "note": "1.8 (2026-12-16): the generic auto run is the evidence: 48 recordings in six looks, 26 of 26 negatives (the item paint, game over and teleport controls detected by later recordings), 3 Layer 2 and 6 pack-read negatives; 143 minutes on a loaded machine, the five other looks in a process pool. Earlier rounds: the external suite in enhanced-20261105/work. No generic verification stamp claimed."
  },
  "outputs": {
   "plain": {
@@ -354,45 +356,49 @@
   },
   "sprites": {
    "file": "nodes_of_yesod_sprites.nex",
-   "md5": "5303d5e8866f4123cb9e30ec6cde91e4"
+   "md5": "70915970232cf745aec00d6ba046eedb"
   },
   "enhanced": {
    "file": "nodes_of_yesod_enhanced.nex",
-   "md5": "8553f1e57019b63e348ec35b2e1dbf46"
+   "md5": "4ebd1687d66408f61a58f80f6b5f3a5c"
   },
   "backdrops": {
    "file": "nodes_of_yesod_backdrops.nex",
-   "md5": "efbde4756feaa085f64837948c8a36a8"
+   "md5": "0761fb1eadf8d35e325a57c5b8d27448"
   },
   "enhanced_backdrops": {
    "file": "nodes_of_yesod_enhanced_backdrops.nex",
-   "md5": "b98f2a7213c566b3364ca1743ca07bc6"
+   "md5": "2a171a7c6ae768de37dd63e89644fdf3"
   },
   "sprites_loading": {
    "file": "nodes_of_yesod_sprites_loading.nex",
-   "md5": "c129b0decc7c11971581ea57b7337857"
+   "md5": "f4c050769b8d2ad7636bdd8848660ad3"
   },
   "enhanced_loading": {
    "file": "nodes_of_yesod_enhanced_loading.nex",
-   "md5": "cee16a75581f01be8a7c3623cac610a4"
+   "md5": "c41f63b0eaa38e90aa384f793a250513"
   },
   "backdrops_loading": {
    "file": "nodes_of_yesod_backdrops_loading.nex",
-   "md5": "b325e2ea42bcadd1159486a53f75eda4"
+   "md5": "d3727cf45ad73d0cb9a024f665866b15"
   },
   "enhanced_backdrops_loading": {
    "file": "nodes_of_yesod_enhanced_backdrops_loading.nex",
-   "md5": "7d1e685a6dcc3d0b68159cb7e3e8f30f"
+   "md5": "6eddcc04d11bd01ab8ca6dd4be198256"
+  },
+  "pack": {
+   "file": "nodes_of_yesod.nxb",
+   "md5": "7902d37b525ad362d1c06222c859ff44"
   }
  },
  "repro": [],
  "status": {
   "title": "Nodes of Yesod",
   "engine_col": "nodes_of_yesod (nodes_of_yesod.md)",
-  "build": "v1.6: pace windows on the screen copy and the attribute walk in place of the update floor (sprites 3f8ce0fc, Enhanced db6f976f, Backdrops 2e5cb62e, Enhanced + Backdrops abe82a30); with the tape's loading screen beside the snapshot the four _loading builds = the published .nxc 1.6 --bare (71a5351b, 59d95f3a, 6a2597ef, b9928a6e); owner sprite revision 3, Enhanced HUD and independent Backdrops retained, art banks as 1.5",
-  "software": "Current colour-only round: 2 replays/6194 frames, 136 graphic units, exact NEX pixels/edges, native cycles/AY identical to v1.4, four dot-loader rebuilds exact. Five changed poses unit-only. v1.4 full engine proof inherited; original limits remain.",
+  "build": "v1.6: pace windows on the screen copy and the attribute walk in place of the update floor (sprites 3f8ce0fc, Enhanced db6f976f, Backdrops 2e5cb62e, Enhanced + Backdrops abe82a30); with the tape's loading screen beside the snapshot the four _loading builds = the published .nxc 1.6 --bare (71a5351b, 59d95f3a, 6a2597ef, b9928a6e); owner sprite revision 3, Enhanced HUD and independent Backdrops retained, art banks as 1.5; 1.8 (2026-12-16): the Painted scenery line (was Backdrops) reads its two planes from the .nxb picture pack at start-up (bank 24: the reader; banks 18-23 no longer in the .nex), the default, Enhanced and both builds differ from 1.7's in bank 10 (setup) alone",
+  "software": "1.8 (2026-12-16): Painted scenery read from the .nxb picture pack; 48 replays/243719 frames IDENTICAL in six looks (default, Enhanced, Painted scenery, both, the last two with no pack), 136 graphic units, 26/26 negatives + 3 Layer 2 + 6 pack-read, 44 start-up read checks, ROM paths pass. Original limits remain.",
   "hardware": "untested",
-  "next": "Owner art review; generic negative-runner integration; hardware untested"
+  "next": "Owner art review; generic negative-runner integration; hardware untested; 1.8 (Painted scenery from the .nxb picture pack, 2026-12-16): release candidate and test build in test/Nodes of Yesod 1.8 nxb; not stamped; next the owner plays the 1.8 test build"
  },
  "checks": [
   "asm2profile:nodes_of_yesod"
