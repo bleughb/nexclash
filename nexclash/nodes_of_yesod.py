@@ -55,6 +55,20 @@ COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'nodes_of_yesod_colours.
 # data, never in this repo. With it auto also writes the published .nxc's bare builds (1.6: default 71a5351b, Enhanced
 # 59d95f3a, Backdrops 6a2597ef, Enhanced + Backdrops b9928a6e).
 LOAD_SCREEN = 'nodes_of_yesod_loading.scr'
+# 1.8: Painted scenery (was Backdrops) reads its two planes from the picture pack beside the patch (docs/formats/NXB.md)
+PACK_BANK, PACK_PAGE, PACK_BUF = 24, 48, 50     # the reader (bank 24's lower page, every build lists bank 24), its buffer
+PACK_SYSTEM, PACK_GAME_ID = 'spectrum-next', 'nodes-of-yesod-1985'      # nxc-common catalogue/zx-spectrum.json
+PACK_FITS, PACK_CODEC = 'nodes-of-yesod.backdrops.1', 'nxc.nodes-of-yesod-backdrop-zx0@1'
+PACK_TOGGLE = 'Painted scenery'
+PLANES = ((1, 'aurora', 36, 'the surface sky (aurora), 256 x 192, 16 colours from Layer 2 palette index 0'),
+          (2, 'cavern', 42, 'the cavern walls, 256 x 192, 16 colours from Layer 2 palette index 16'))
+PLANE_BANKS = range(18, 24)                     # the planes' pages 36-47: in no build's list, the reader fills them
+TEST_PATH = 'c:/nxc/Tests/Nodes of Yesod 1.8 test/Nodes of Yesod (1985)(Odin Computer Graphics)(128K).nxb'
+# The recipe's spans (1.8): the pattern pages from their second pattern (the first 128 bytes hold the handler's 0xF3),
+# the HUD portrait in bank 7 (its 12 tiles, three rows of 4 map cells of 2 bytes)
+PAT_PAGES, PAT_SKIP, PAT_LEN = range(PAT_PAGE0, PAT_PAGE0 + 10), 128, 8192 - 128
+HUD_TILES, HUD_MAP = 0x1B00, (0x1ED8, 0x1F28, 0x1F78)
+HUD_ADDRS = list(range(HUD_TILES, HUD_TILES + 384)) + [a + k for a in HUD_MAP for k in range(8)]
 LOAD_MD5 = '3afc516842c5c51bc082ac7eb1847221'
 
 
@@ -228,6 +242,248 @@ def build_tables(mem, cmap=None, outline=False):
 
 
 # ---------------------------------------------------------------------------------------------
+# Painted scenery's two planes and the picture pack (1.8)
+# ---------------------------------------------------------------------------------------------
+
+IMPORTED = {}       # NEXCLASH_ASSETS_FROM=<a recipe's export>: the builds and the pack are made from these
+
+
+def _md5(b):
+    return hashlib.md5(b).hexdigest()
+
+
+def read_planes():
+    """-> {number: (49,152 palette numbers, 32 palette bytes)}: the owner's two planes (assets/nodes_of_yesod: aurora,
+    cavern, each .bin and .pal from the .png beside them), or a recipe export's (IMPORTED)."""
+    out = {}
+    assets = os.path.join(_HERE, '..', 'assets', 'nodes_of_yesod')
+    for num, name, page, _what in PLANES:
+        if name in IMPORTED:
+            pixels, pal = IMPORTED[name]
+        else:
+            pixels = open(os.path.join(assets, name + '.bin'), 'rb').read()
+            pal = open(os.path.join(assets, name + '.pal'), 'rb').read()
+        if len(pixels) != 49152 or len(pal) != 32:
+            raise ValueError('%s needs a 256x192 indexed plane and 16 paired RGB333 palette entries' % name)
+        lo = 16 * (num - 1)
+        if any(not lo <= v < lo + 16 for v in pixels):
+            raise ValueError('%s: palette numbers outside %d-%d' % (name, lo, lo + 15))
+        out[num] = (bytes(pixels), bytes(pal))
+    return out
+
+
+def plane_sources():
+    """-> {number: [{file, md5}]}: what each plane is made from."""
+    assets = os.path.join(_HERE, '..', 'assets', 'nodes_of_yesod')
+    out = {}
+    for num, name, page, _what in PLANES:
+        if name in IMPORTED:
+            out[num] = [dict(file=IMPORTED[name + '.file'], md5=IMPORTED[name + '.md5'])]
+        else:
+            out[num] = [dict(file='assets/nodes_of_yesod/' + f, md5=_md5(open(os.path.join(assets, f), 'rb').read()))
+                        for f in (name + '.png', name + '.bin', name + '.pal')]
+    return out
+
+
+def import_recipe(folder, original_screen=None):
+    """IMPORTED from a recipe's export in folder (recipe.nxcr beside the files) -> how many assets were read back.
+    original_screen: the loading screen the patch carries (a cell the file does not change keeps its bytes)."""
+    from . import recipe_codecs
+    doc = json.load(open(os.path.join(folder, 'recipe.nxcr')))
+    every = dict(doc['assets'], **doc.get('pending_assets', {}))
+    IMPORTED.clear()
+    n = 0
+    for key, a in every.items():
+        path = os.path.join(folder, a['file'])
+        if a['codec'] == 'nxc.spectrum-loading-screen@1':
+            if original_screen is None:
+                continue
+            IMPORTED[key] = recipe_codecs.import_file(a, path, original_screen)
+        elif a['codec'] == PACK_CODEC:
+            pal, pixels = recipe_codecs.import_file(a, path)
+            IMPORTED[key] = (pixels, pal)
+            IMPORTED[key + '.file'] = a['file']
+            IMPORTED[key + '.md5'] = _md5(open(path, 'rb').read())
+        else:
+            IMPORTED[key] = recipe_codecs.import_file(a, path)
+        n += 1
+    for key in ('figures', 'figures-painted', 'sprite-colours', 'sprite-colours-painted', 'hud-tiles', 'hud-map',
+                'hud-colours', 'aurora', 'cavern'):
+        if key not in IMPORTED:
+            raise ValueError('the recipe\'s export has no %s' % key)
+    return n
+
+
+def recipe(patch, syms, screen_sha, pack_name, pack_made):
+    """What the .nxcr says beyond what nxcr.create reads from the patch: -> dict(descriptions, declarations, pending,
+    coverage) for nxcr.create. patch: the finished .nxc; syms: the hooks'; screen_sha: the loading screen's SHA-256;
+    pack_name: the .nxb's file name beside the patch; pack_made: what its entries are made from (picture_pack)."""
+    from . import nxc
+    stream = {e['name'].decode('ascii'): e['stream'] for e in nxc.sets(patch)}
+    enh, scen = stream['Enhanced'], stream[PACK_TOGGLE]
+    span = lambda bank, offset, length: dict(bank=bank, offset=offset, length=length)
+    at10 = lambda sym, n: [span(10, syms[sym] - 0xC000, n)]
+    pat_spans = [span(pg // 2, (pg & 1) * 8192 + PAT_SKIP, PAT_LEN) for pg in PAT_PAGES]
+    figures = lambda aid, what: {aid: dict(
+        label='The figures\' sprite patterns, %s: pages %d-%d from their second pattern (the first holds the handler\'s '
+              'byte), 16 x 16 at 4 bits, as the graphics table (T_FRAME, alternate ROM) places each graphic\'s tiles'
+              % (what, PAT_PAGES[0], PAT_PAGES[-1]), kind='sprites', access='editable', file=aid + '.png',
+        codec='nxc.next-patterns-4bpp@1', params=dict(patterns=len(PAT_PAGES) * PAT_LEN // 128), spans=pat_spans)}
+    colours = lambda aid, what, view, owner: dict(
+        label='The sprites\' 256 colours (16 lines of 16), %s: NEXTREG 0x41 bytes, uploaded by setup' % what,
+        kind='palettes', view=view, access='editable', owner=owner, file=aid + '.png', codec='nxc.next-palette-8bit@1',
+        params=dict(colours=256), spans=at10('pal', 256))
+    descriptions = {
+        'Enhanced': 'Jon Attree\'s painted sprites (figures-painted, sprite-colours-painted) and the pink, grey and '
+                    'orange HUD portrait on the tilemap (hud-tiles, hud-map, hud-colours; in every build, shown only with '
+                    'this option: setup\'s hud_enabled, 0x%04X, 0 to 1). Off by default.' % syms['hud_enabled'],
+        PACK_TOGGLE: 'Jon Attree\'s surface sky (aurora) and cavern walls (cavern) on Layer 2 behind black paper, read '
+                     'at start-up from the .nxb picture pack beside the patch through the reader in bank 24 (s_pack, '
+                     'every build). Sets setup\'s backdrop_enabled (0x%04X) from 0 to 1. Without the pack, or with another, '
+                     'the game plays as with the option off. Off by default.' % syms['backdrop_enabled'],
+    }
+    hook = lambda label, effect, binding, text, mapped=None: dict(
+        label=label, effect=effect, binding=binding, description=text,
+        verification='Replayed against the original game\'s recordings at every hook (nexclash nodes_of_yesod.verify: '
+                     'registers, memory, every sprite against the original screen, Layer 2 at every player update and '
+                     'redraw) and unit tests on the paths the recordings do not reach.', **({'mapped': mapped} if mapped else {}))
+    declarations = {
+        'hooks': hook('Figures as sprites', 'display', 'base',
+                      'Hooks in the alternate ROM (bank 12) at the game\'s screen copy (36680, JP e_blit), its paints '
+                      '(36889, RST 0x30; the item paint 40371-40382), the player update (40048), the room, new game, game '
+                      'over and teleport redraws, the interrupt and the random read: every figure a hardware sprite from '
+                      'its object record, the screen copy and paints no longer write; the game decides every move. The '
+                      'patterns are made from the game\'s own graphics at build time.', figures('figures', 'the game\'s '
+                      'own shapes in the default colours')),
+        'painted-figures': hook('The painted figures', 'display', 'Enhanced', 'The sprites Enhanced draws.',
+                                figures('figures-painted', 'painted')),
+        'hud': hook('The HUD portrait', 'display', 'Enhanced', 'A clipped 32 x 24 tilemap over the ULA in the HUD: 12 '
+                    'tiles (bank 7, 0x1B00) and three rows of four map cells (0x1ED8, 0x1F28, 0x1F78), its 16 colours '
+                    'in setup (hud_pal, 0x%04X).' % syms['hud_pal'],
+                    {'hud-colours': dict(label='The HUD portrait\'s 16 colours (tilemap palette)', kind='palettes',
+                                         access='editable', file='hud-colours.png', codec='nxc.next-palette@1',
+                                         params=dict(colours=16), spans=at10('hud_pal', 32))}),
+        'setup': hook('Set-up (0xD000, the start-up stub)', 'other', 'base',
+                      'Before the game starts: s_pack (with Painted scenery the two planes read from the pack), the '
+                      'sprites\' colours (sprite-colours) and the HUD\'s uploaded, the sprite clip window, Layer 2 at '
+                      'bank 18 behind the ULA with black paper (0xE2) see-through, its colours (backdrop_pal, 0x%04X, '
+                      'zeros until s_pack fills them), the HUD and Painted scenery flags into the game\'s state.'
+                      % syms['backdrop_pal']),
+        'reader': hook('The picture pack\'s reader (bank 24)', 'other', PACK_TOGGLE,
+                       'Bank 24\'s lower page in every build: the shared reader (lib/nxb_reader.asm) and its job: entry 1 '
+                       '(the sky) into pages 36-41 and entry 2 (the cavern walls) into pages 42-47, their colours into '
+                       'backdrop_pal; a damaged, refused or missing entry leaves backdrop_enabled 0. INF1 nxb names it '
+                       '(BANK:1024, the path the loader writes). Banks 18-23 are no longer in the .nex.'),
+        'backdrop': hook('Layer 2 in play (backdrop_update, hideall)', 'display', PACK_TOGGLE,
+                         'At every player update: Layer 2 bank 18 (the sky) on the surface, 21 (the cavern walls) '
+                         'underground, shown only in those two play modes; every room, new game, game over and teleport '
+                         'redraw hides it first.'),
+        'loading-screen': hook('Loading screen', 'display', 'base', 'The tape\'s own loading screen, shown while the '
+                               'patch applies.', {'loading-screen': dict(
+                                   label='Loading screen', kind='loading-screens', access='editable',
+                                   file='loading-screen.png', codec='nxc.spectrum-loading-screen@1',
+                                   params=dict(source='nex-ula', sha256={'target-0': screen_sha}), spans=[])}),
+        'cheats': hook('Cheats', 'logic', 'base', 'From the archive\'s POKEs for this release, all off by default '
+                       '(trainer-table): Infinite lives, Infinite time, Infinite energy, Drop from any height, Don\'t get '
+                       'stunned, Don\'t get bounced, No alchiem stealing.',
+                       {'trainer-table': dict(label='Cheats: each one\'s POKEs (bank, offset, value)', kind='trainers',
+                                              access='editable', file='trainer-table.csv', codec='nxc.trainers@1',
+                                              params={}, spans=[])}),
+    }
+    pending = {
+        'sprite-colours': colours('sprite-colours', 'the default', 'base', 'base'),
+        'sprite-colours-painted': colours('sprite-colours-painted', 'painted', 'set-%d' % enh, enh),
+        'hud-tiles': dict(label='The HUD portrait\'s 12 tiles, 8 x 8 at 4 bits', kind='hud', view='set-%d' % enh,
+                          access='editable', owner=enh, file='hud-tiles.png', codec='nxc.image-4bpp@1',
+                          params=dict(width=8, height=8), spans=[span(7, HUD_TILES, 384)]),
+        'hud-map': dict(label='The HUD portrait\'s map: three rows of four cells, tile and attribute each',
+                        kind='hud', view='set-%d' % enh, access='editable', owner=enh, file='hud-map.csv',
+                        codec='nxc.tilemap-8bit@1', params=dict(columns=8, rows=3),
+                        spans=[span(7, a, 8) for a in HUD_MAP]),
+    }
+    for m in pack_made:
+        name = PLANES[m['number'] - 1][1]
+        pending[name] = dict(
+            label=PLANES[m['number'] - 1][3][0].upper() + PLANES[m['number'] - 1][3][1:], kind='playfields',
+            view='set-%d' % scen, access='editable', owner=scen, file=name + '.png', codec=PACK_CODEC,
+            requires=['nxcr.pack-entry@1'], spans=[],
+            params=dict(pack=pack_name, key='0x%08X' % m['key'], offset=m['offset'], length=m['length'],
+                        crc32=m['crc32'], sources=m['from'], first=16 * (m['number'] - 1)))
+
+    def coverage(sets, cov):
+        names = {x['name'] for x in sets}
+        cov = dict(cov, sprites='complete', palettes='complete', trainers='complete', options='complete',
+                   **{'loading-screens': 'complete'})
+        if 'Enhanced' in names:
+            cov['hud'] = 'complete'
+        if PACK_TOGGLE in names:
+            cov['playfields'] = 'complete'
+        return cov
+    return dict(descriptions=descriptions, declarations=declarations, pending=pending, coverage=coverage)
+
+
+def _pack(data):
+    """ZX0, the format the reader's dzx0 reads (the compressor the .nxc packager uses)."""
+    import subprocess
+    import tempfile
+    from . import nxcout
+    exe = os.path.join(nxcout.zx0_dir(), 'zx0.exe' if os.name == 'nt' else 'zx0')
+    with tempfile.TemporaryDirectory() as tmp:
+        a, b = os.path.join(tmp, 'a'), os.path.join(tmp, 'b')
+        open(a, 'wb').write(data)
+        subprocess.run([exe, '-f', a, b], check=True, capture_output=True)
+        return open(b, 'rb').read()
+
+
+def plane_entry(pixels, pal, first):
+    """A plane -> its pack entry (codec nxc.nodes-of-yesod-backdrop-zx0@1, asm/nodes_of_yesod_hooks.asm "The picture
+    pack's reader"): the 32 palette bytes, n = 6, n x (page, offset, length), the six 8K pages' ZX0 streams."""
+    at = 33 + 5 * 6
+    head, body = bytearray(pal) + bytes([6]), bytearray()
+    for k in range(6):
+        z = _pack(pixels[k * 8192:(k + 1) * 8192])
+        off = at + len(body)
+        if (off & 0x1FFF) + len(z) > 0x4000:
+            raise ValueError('page %d\'s stream ends past the page after its first' % (first + k))
+        head += bytes([first + k]) + off.to_bytes(2, 'little') + len(z).to_bytes(2, 'little')
+        body += z
+    entry = bytes(head) + bytes(body)
+    if len(entry) > 8 * 8192 - 1:
+        raise ValueError('the entry is %d bytes: more than the reader\'s buffer holds' % len(entry))
+    return entry
+
+
+def entry_decode(entry):
+    """An entry -> (its 32 palette bytes, {page: 8K}) as the reader leaves them (ZX0 unpacked here)."""
+    from .nxc import unzx0
+    if entry[32] != 6:
+        raise ValueError('an entry fills 6 pages, not %d' % entry[32])
+    pages = {}
+    for k in range(6):
+        d = 33 + 5 * k
+        pg, off, ln = entry[d], int.from_bytes(entry[d + 1:d + 3], 'little'), int.from_bytes(entry[d + 3:d + 5], 'little')
+        out = unzx0(entry[off:off + ln])
+        if len(out) != 8192:
+            raise ValueError('page %d: %d bytes unpacked' % (pg, len(out)))
+        pages[pg] = bytes(out)
+    return bytes(entry[:32]), pages
+
+
+def picture_pack(planes=None):
+    """-> (the .nxb's bytes, [what each entry is made from]): two entries, kind 0 numbers 1 and 2, in codec
+    nxc.nodes-of-yesod-backdrop-zx0@1, checked at every stage of the check table (nexclash/nxb.py build)."""
+    from . import nxb
+    planes = planes or read_planes()
+    src = plane_sources()
+    entries, made = {}, []
+    for num, name, first, what in PLANES:
+        k = nxb.key(nxb.KIND_PLACE, num)
+        entries[k] = plane_entry(planes[num][0], planes[num][1], first)
+        made.append(dict(key=k, kind=nxb.KIND_PLACE, number=num, what=what, **{'from': src[num]}))
+    return nxb.build(PACK_SYSTEM, PACK_GAME_ID, PACK_FITS, PACK_CODEC, entries, made)
+
+
+# ---------------------------------------------------------------------------------------------
 # Builds
 # ---------------------------------------------------------------------------------------------
 
@@ -249,9 +505,12 @@ class PlainPatch:
 class NodesPatch:
     name = 'Nodes of Yesod 128K: figures -> hardware sprites (altrom hooks, interrupts on, tables in Next pages at slot 0)'
 
-    def __init__(self, z80=None, prof=None, rom_code=None, colours=None, stores=None, outline=False, mem=None, pal=None, backdrop=False, hud=None):
+    def __init__(self, z80=None, prof=None, rom_code=None, colours=None, stores=None, outline=False, mem=None, pal=None, backdrop=False, hud=None,
+                 pack_path=None):
         self.prof = prof or load_profile()
         self.backdrop = bool(backdrop)
+        self.read = True                # the verifier's model: the pack read at start-up (False: none, the flag cleared)
+        self.pack_path = pack_path      # a test build's pack path, built in
         self.outline = outline
         self.colours = {} if colours is None else colours
         self.hud = bool(self.colours) if hud is None else bool(hud)
@@ -261,29 +520,27 @@ class NodesPatch:
         setup = bytearray(bytes.fromhex(h['setup']))
         off = self.syms['pal'] - 0xD000
         self.palette = bytes(pal) if pal is not None else palette()
+        imp = 'sprite-colours-painted' if self.colours else 'sprite-colours'
+        if imp in IMPORTED:             # a recipe's export: the colours as the file gives them
+            self.palette = IMPORTED[imp]
         if len(self.palette) != 256:
             raise ValueError('sprite palette must have 256 RGB332 entries')
         setup[off:off + 256] = self.palette
         assets = os.path.join(_HERE, '..', 'assets', 'nodes_of_yesod')
-        with open(os.path.join(assets, 'aurora.bin'), 'rb') as f:
-            self.backdrop_pixels = f.read()
-        with open(os.path.join(assets, 'aurora.pal'), 'rb') as f:
-            backdrop_palette = f.read()
-        if len(self.backdrop_pixels) != 49152 or len(backdrop_palette) != 32:
-            raise ValueError('aurora needs a 256x192 indexed plane and 16 paired RGB333 palette entries')
-        with open(os.path.join(assets, 'cavern.bin'), 'rb') as f:
-            self.cavern_pixels = f.read()
-        with open(os.path.join(assets, 'cavern.pal'), 'rb') as f:
-            cavern_palette = f.read()
-        if len(self.cavern_pixels) != 49152 or len(cavern_palette) != 32:
-            raise ValueError('cavern needs a 256x192 indexed plane and 16 paired RGB333 palette entries')
+        self.planes = read_planes()     # 1.8: in the pack, not in the build: s_pack reads them into pages 36-47
         setup[self.syms['backdrop_enabled'] - 0xD000] = int(self.backdrop)
-        off = self.syms['backdrop_pal'] - 0xD000
-        setup[off:off + 64] = backdrop_palette + cavern_palette
         with open(os.path.join(assets, 'hud_map.json')) as f:
             self.hud_writes = {int(k): v for k, v in json.load(f).items()}
         with open(os.path.join(assets, 'hud.pal'), 'rb') as f:
             hud_palette = f.read()
+        if 'hud-tiles' in IMPORTED:      # a recipe's export: the portrait's tiles, its map cells and colours
+            for k, b in enumerate(IMPORTED['hud-tiles']):
+                self.hud_writes[HUD_TILES + k] = b
+            for k, b in enumerate(IMPORTED['hud-map']):
+                self.hud_writes[HUD_MAP[k // 8] + k % 8] = b
+            hud_palette = IMPORTED['hud-colours']
+        if sorted(self.hud_writes) != HUD_ADDRS:
+            raise ValueError('the HUD portrait is its tiles (0x1B00, 384 bytes) and three rows of map cells')
         if len(hud_palette) != 32 or any(not 0x1B00 <= a < 0x2000 for a in self.hud_writes):
             raise ValueError('invalid HUD palette or reserved-bank footprint')
         setup[self.syms['hud_enabled'] - 0xD000] = int(self.hud)
@@ -328,6 +585,13 @@ class NodesPatch:
 
     def tables(self):
         self.low, self.pages, self.nums = build_tables(self.mem, self.colours, self.outline)
+        imp = 'figures-painted' if self.colours else 'figures'
+        if imp in IMPORTED:             # a recipe's export: the patterns as the file gives them
+            data = IMPORTED[imp]
+            if sorted(self.pages) != list(PAT_PAGES) or len(data) != len(PAT_PAGES) * PAT_LEN:
+                raise ValueError('%s: %d bytes for pages %s' % (imp, len(data), sorted(self.pages)))
+            for k, pg in enumerate(PAT_PAGES):
+                self.pages[pg] = self.pages[pg][:PAT_SKIP] + data[k * PAT_LEN:(k + 1) * PAT_LEN]
         self.altrom_low = (ALT_PAGE + 1, self.low)
         # Recover original ink from source bits only when the uploaded tile exactly
         # matches approved art. Mutant runtime pages never define this oracle.
@@ -393,16 +657,19 @@ class NodesPatch:
             cur = self.extra_banks.get(bank, bytes(16384))
             o = (p & 1) * 8192
             self.extra_banks[bank] = cur[:o] + data + cur[o + 8192:]
-        for bank in range(18, 21):
+        for bank in list(PLANE_BANKS) + [PACK_BANK]:
             if bank in self.extra_banks:
-                raise ValueError('aurora bank overlaps engine data')
-            off = (bank - 18) * 16384
-            self.extra_banks[bank] = self.backdrop_pixels[off:off + 16384]
-        for bank in range(21, 24):
-            if bank in self.extra_banks:
-                raise ValueError('cavern bank overlaps engine data')
-            off = (bank - 21) * 16384
-            self.extra_banks[bank] = self.cavern_pixels[off:off + 16384]
+                raise ValueError('bank %d (the planes, the pack\'s reader) overlaps engine data' % bank)
+        # 1.8: banks 18-23 are no longer listed (the planes are in the pack; s_pack fills pages 36-47 before the game
+        # runs, and with no pack Layer 2 is never shown); bank 24's lower page is the pack's reader, in every build
+        self.extra_banks[PACK_BANK] = self.reader_page() + bytes(8192)
+
+    def reader_page(self):
+        """Bank 24's lower page: the pack's reader (asm/nodes_of_yesod_hooks.asm, lib/nxb_reader.asm), the pack it
+        reads (game_id, fits, codec) and, for a test build, the pack's path."""
+        from . import nxb
+        return bytes(nxb.reader_page(bytes.fromhex(self.prof['hooks']['pack']), self.syms, 0xE000,
+                                     (PACK_GAME_ID, PACK_FITS, PACK_CODEC), self.pack_path))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -418,7 +685,7 @@ class NextState:
         self.pat = bytearray(16384)
         self.patptr = 0
         self.state = bytearray(STATE_HI - STATE_LO)
-        self.state[BACKDROP_FLAG] = int(patch.backdrop)
+        self.state[BACKDROP_FLAG] = int(patch.backdrop and getattr(patch, 'read', True))     # s_pack: 0 unless read
         self.state[HUD_FLAG] = int(patch.hud)
         self.l2_port = 0
         self.cache = {}
@@ -975,9 +1242,20 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, shot=None, scal
         fl, o = event(patch, pc, M.__getitem__, list(R), ns, alt, psite, Sim, c)
         for k in fl:
             fail('%s: %s' % (kind, k[0] if isinstance(k, tuple) else k), k[1:] if isinstance(k, tuple) else ())
+        if kind == 'player':            # 1.8: Painted scenery's Layer 2 at every player update (backdrop_update)
+            bot = M[BOTTOM]
+            want = 2 if ns.state[BACKDROP_FLAG] and bot in (112, 88) else 0
+            c['Layer 2 at the player update: %s' % (('shown, the sky' if bot == 112 else 'shown, the cavern walls')
+                                                    if want else 'hidden')] += 1
+            if ns.l2_port != want or ns.nr.get(0x12) != (18 if bot == 112 else 21):
+                fail('Layer 2 is not as the game\'s play mode and Painted scenery say', (ns.l2_port, want,
+                                                                                        ns.nr.get(0x12), bot))
         if kind in ('attribute', 'attribute_enter', 'attribute_row', 'random', 'player', 'irq_in', 'irq_out'):
             pass
         elif kind != 'blit':
+            c['Layer 2 hidden at %s' % kind] += 1
+            if ns.l2_port != 0:
+                fail('%s leaves Layer 2 on' % kind, (ns.l2_port,))
             if ns.visible():
                 fail('%s leaves sprites on' % kind, (len(ns.visible()),))
             box['clean'] = None
@@ -1505,6 +1783,47 @@ def negative_patches(patch):
     return out
 
 
+def _low_patch(patch, off, new):
+    import copy
+    q = copy.copy(patch)
+    low = bytearray(patch.low)
+    low[off:off + len(new)] = new
+    q.low = bytes(low)
+    return q
+
+
+def painted_negatives(patch):
+    """1.8: broken Painted scenery builds (patch: the Painted build, the pack read). Each must be caught by the Layer 2
+    checks at the player update or at a redraw."""
+    if patch.low is None:
+        patch.tables()
+    s, low = patch.syms, patch.low
+    bu = s['backdrop_update']
+    out = {}
+    k = low.index(bytes([0xE6, 18]), bu)                    # AND 18: the surface plane's bank
+    out['Painted: the sky and the cavern walls swapped (AND 18 -> AND 21)'] = _low_patch(patch, k, bytes([0xE6, 21]))
+    k = low.index(bytes([0xED, 0x44, 0xA1]), bu)            # NEG / AND C: the flag
+    out['Painted: never shown (NEG -> XOR A / NOP)'] = _low_patch(patch, k, bytes([0xAF, 0x00]))
+    code = patch.rom_code
+    h = code.index(bytes([0x01, 0x3B, 0x12, 0xAF, 0xED, 0x79]), s['hideall'] - ROM_ORG)
+    out['Painted: left on at a redraw (hideall: its OUT -> NOP NOP)'] = _rom_patch(patch, h + 4, bytes(2))
+    return out
+
+
+def negative_painted(patch, rzx_paths, stop=2000):
+    """painted_negatives against the recordings in turn, each until one catches it. -> [(name, caught, recording)]."""
+    out = []
+    for name, q in painted_negatives(patch).items():
+        hit = None
+        for r in rzx_paths:
+            cc, _ = verify(q, r, stop=stop)[:2]
+            if any(k.endswith('!') for k in cc):
+                hit = os.path.basename(r)
+                break
+        out.append((name, hit is not None, hit))
+    return out
+
+
 def negative_real(patch, rzx_path, stop=1500, only=None):
     out = []
     for name, q in negative_patches(patch).items():
@@ -1565,6 +1884,272 @@ def negative_any(patch, rzx_paths, stop=2000):
     return out
 
 
+# ---------------------------------------------------------------------------------------------
+# The start-up read of the picture pack (1.8): setup on a simulated card
+# ---------------------------------------------------------------------------------------------
+
+STUB_PAGES = (20, 21)                   # slots 6 and 7 as the stub runs setup (the stub bank: its stack at 0xDFFE)
+CARD_MS_PER_KB, CARD_OPEN_MS = 66 / 40, 11      # the card on Jon's Next (evidence/2026-12-15-nxb-loader)
+
+
+class SetupMachine(object):
+    """setup (0xD000) on SkoolKit's Simulator as the stub runs it: slots 4 to 7 paged (8K pages; bank 2 at slots 4 and
+    5 as the game has it), NextReg, the ports, RST 8 with the DivMMC automap on as NextZXOS's esxDOS API on a card
+    (nexclash/nxbreader.py's model). -> what it leaves."""
+
+    SLOTS = {0x54: 0x8000, 0x55: 0xA000, 0x56: 0xC000, 0x57: 0xE000}
+    JUNK = bytes((i * 7 + 0x5A) & 255 for i in range(8192))     # a page no build lists: not zeros on a Next
+
+    def __init__(self, patch, card, path, bank2=None):
+        from skoolkit.simulator import Simulator
+        from . import z80n, nxb, nxbreader
+        self.pages = {}
+        for bank, data in patch.extra_banks.items():
+            self.pages[2 * bank], self.pages[2 * bank + 1] = bytes(data[:8192]), bytes(data[8192:])
+        b2 = bank2 if bank2 is not None else bytes(16384)
+        self.pages[4], self.pages[5] = bytes(b2[:8192]), bytes(b2[8192:])
+        stub = bytearray(8192)
+        stub[0x1000:0x1000 + len(patch.stub_extra)] = patch.stub_extra
+        self.pages[STUB_PAGES[0]], self.pages[STUB_PAGES[1]] = bytes(stub), bytes(8192)
+        if path and not patch.pack_path:           # the loader writes the path, as INF1 nxb says
+            pg = bytearray(self.pages[PACK_PAGE])
+            pg[nxb.READER_PATH:nxb.READER_PATH + len(path) + 1] = path.encode() + b'\0'
+            self.pages[PACK_PAGE] = bytes(pg)
+        self.nr = {0x07: 0, 0x0A: 0x01, 0x8C: 0x80, 0x50: 0xFF, 0x51: 0xFF, 0x54: 4, 0x55: 5,
+                   0x56: STUB_PAGES[0], 0x57: STUB_PAGES[1]}
+        m = [0] * 65536
+        for reg, base in self.SLOTS.items():
+            m[base:base + 8192] = self.pages.setdefault(self.nr[reg], self.JUNK)
+        self.sim = Simulator(m, {'SP': 0xDFF0})
+        self.m, self.R = m, self.sim.registers
+        self.sel, self.events, self.ports = 0, [], []
+        self.card, self.files, self.calls, self.bad = dict(card), {}, [], []
+        self.esx = nxbreader.Machine.esx.__get__(self)      # the shared card model
+        z80n.install(self.sim, self.nextreg)
+        self.sim.set_tracer(self)
+
+    def nextreg(self, reg, val):
+        if reg in self.SLOTS:
+            self.sync()
+            base = self.SLOTS[reg]
+            self.m[base:base + 8192] = self.pages.setdefault(val, self.JUNK)
+        self.nr[reg] = val
+        self.events.append((reg, val))
+
+    def sync(self):
+        """Every mapped page's writes back to its page. A page mapped at two slots at once is one memory on the Next:
+        the bytes either slot changed since the last sync are merged, and both slots given the result (a byte both
+        changed differently is a fault of the model, reported)."""
+        for p in set(self.nr[r] for r in self.SLOTS):
+            bases = [b for r, b in self.SLOTS.items() if self.nr[r] == p]
+            old = self.pages.setdefault(p, self.JUNK)
+            changed = [c for c in (bytes(self.m[b:b + 8192]) for b in bases) if c != old]
+            if not changed:
+                continue
+            new = bytearray(changed[0])
+            for c in changed[1:]:
+                for i in range(8192):
+                    if c[i] != old[i]:
+                        if new[i] != old[i] and new[i] != c[i]:
+                            self.bad.append('page %d written at two slots differently' % p)
+                        new[i] = c[i]
+            self.pages[p] = bytes(new)
+            for b in bases:
+                self.m[b:b + 8192] = new
+
+    def page(self, p):
+        self.sync()
+        return self.pages.setdefault(p, self.JUNK)
+
+    def read_port(self, registers, port):
+        return self.nr.get(self.sel, 0) if port == 0x253B else 0xFF
+
+    def write_port(self, registers, port, value, *x):
+        if port == 0x243B:
+            self.sel = value
+        elif port == 0x253B:
+            self.nextreg(self.sel, value)
+        else:
+            self.ports.append((port, value))
+
+    def run(self, setup, limit=200000000):
+        """setup from its first byte to its RET. -> T-states."""
+        R, m = self.R, self.m
+        sp = 0xDFF0
+        m[sp], m[sp + 1] = 0xF0, 0xFF
+        R[12], R[24], R[26] = sp, setup, 0
+        t0, n, ops = R[25], 0, self.sim.opcodes
+        while R[24] != 0xFFF0:
+            if R[24] == 0x0008 and self.nr[0x0A] & 0x10:
+                self.esx()
+                continue
+            ops[m[R[24]]]()
+            n += 1
+            if n > limit:
+                raise RuntimeError('setup: no return (PC %04X)' % R[24])
+        if R[12] != sp + 2:
+            self.bad.append('setup did not give back its stack')
+        return R[25] - t0
+
+
+def setup_cases(patch, default, pack):
+    """-> Counter: the start-up read of the Painted scenery build (patch) on every path the pack can take, each case's
+    name ending ' ok' or '!' (a failure); 'T read' and 'card bytes read' for the case with the pack. default: the
+    default build's patch (the setup a failed read must leave); pack: the .nxb's bytes."""
+    from . import nxb
+    y = patch.syms
+    path = patch.pack_path or TEST_PATH
+    planes = {num: entry_decode(nxb.entry(pack, nxb.key(nxb.KIND_PLACE, num))) for num, _n, _f, _w in PLANES}
+    want_pal = planes[1][0] + planes[2][0]
+    want_pages = {**planes[1][1], **planes[2][1]}
+    pal_at = y['backdrop_pal'] - 0xD000 + 0x1000
+    c = __import__('collections').Counter()
+
+    def check(ok, name):
+        c[name + (' ok' if ok else '!')] += 1
+
+    def outcome(mc):
+        """What setup leaves that the game sees: the state bytes, the setup page's tables, NextReg and port writes
+        but the reader's own paging and speed, and the planes' pages."""
+        ev = [(r, v) for r, v in mc.events if r not in (0x54, 0x55, 0x56, 0x57, 0x07, 0x0A, 0x8C, 0x50, 0x51)]
+        return (bytes(mc.m[0xB417:0xB419]), ev, list(mc.ports),
+                bytes(mc.page(STUB_PAGES[0])[0x1000:0x1000 + len(patch.stub_extra)]))
+
+    ref = SetupMachine(default, {path: pack}, path)
+    ref.run(default.setup_call)
+    base = outcome(ref)
+    check(not ref.calls, 'the default build (Painted scenery off): no card call')
+
+    def run(card, name, want_read, pt=path, p=patch):
+        mc = SetupMachine(p, card, pt)
+        t = mc.run(p.setup_call)
+        back = all(mc.nr[r] == v for r, v in ((0x54, 4), (0x55, 5), (0x56, STUB_PAGES[0]), (0x57, STUB_PAGES[1]),
+                                               (0x07, 0), (0x0A, 0x01), (0x8C, 0x80), (0x50, 0xFF), (0x51, 0xFF)))
+        check(back and not mc.bad, '%s: slots 4 to 7, the speed, the automap and the ROMs given back; every card call '
+                                   'as the card test made it' % name)
+        got = outcome(mc)
+        pages = {q: mc.page(q) for q in range(36, 48)}
+        if want_read:
+            check(got[0] == bytes([1, 0]), '%s: V_BACKDROP 1 (Painted scenery shows from the first player update)' % name)
+            check(all(pages[q] == want_pages[q] for q in want_pages), '%s: the sky in pages 36-41, the cavern walls '
+                  'in pages 42-47, as the planes' % name)
+            st = mc.page(STUB_PAGES[0])
+            check(bytes(st[pal_at:pal_at + 64]) == want_pal, '%s: backdrop_pal the two entries\' colours' % name)
+            l2 = [v for r, v in got[1] if r == 0x44]
+            check(l2[:64] == list(want_pal), '%s: Layer 2 palette 0 given those colours (NR 0x44)' % name)
+            check([e for e in got[1] if e[0] != 0x44] == [e for e in base[1] if e[0] != 0x44] and got[2] == base[2],
+                  '%s: every other NextReg and port write as the default build\'s' % name)
+        else:
+            # the sky may be in its pages when the cavern's entry fails after it: pages 36-47 are the planes' alone
+            # and Layer 2 is never shown with V_BACKDROP 0 (every NextReg and port write as the default build's)
+            check(got == base, '%s: as the default build (V_BACKDROP 0, backdrop_enabled cleared, no colours, '
+                               'every NextReg and port write the same)' % name)
+        return mc, t
+
+    mc, t = run({path: pack}, 'pack beside the patch', True)
+    c['T read'] = t
+    c['card bytes read'] = len(pack)
+    if not patch.pack_path:
+        mc, _ = run({path: pack}, 'no path (an older loader, or the option off)', False, pt=None)
+        check(mc.calls == [], 'no path: no card call')
+    mc, _ = run({}, 'no pack on the card', False)
+    check(mc.calls == [0x9A], 'no pack: one F_OPEN, nothing more')
+    for num, label in ((1, 'the sky'), (2, 'the cavern walls')):
+        off, length, _ = nxb.find(pack, nxb.key(nxb.KIND_PLACE, num))
+        hurt = bytearray(pack)
+        hurt[off + length // 2] ^= 0x01
+        mc, _ = run({path: bytes(hurt)}, '%s\'s entry damaged (one bit)' % label, False)
+        check(mc.page(PACK_PAGE)[y['nxb_bad'] - 0xE000] & (1 << (num - 1)), '%s\'s entry damaged: marked failed' % label)
+    hurt = bytearray(pack)
+    hurt[100] ^= 0x01
+    run({path: bytes(hurt)}, 'the header damaged', False)
+    entries = {nxb.key(nxb.KIND_PLACE, num): nxb.entry(pack, nxb.key(nxb.KIND_PLACE, num)) for num, _n, _f, _w in PLANES}
+    other = lambda gid=PACK_GAME_ID, fits=PACK_FITS, codec=PACK_CODEC, e=entries: nxb.write(
+        None, PACK_SYSTEM, gid, fits, codec, e)
+    run({path: other(gid='another-game-1986')}, 'another game\'s pack', False)
+    run({path: other(fits='nodes-of-yesod.backdrops.2')}, 'pictures made for another build (fits)', False)
+    run({path: other(codec='nxc.layer2-320x256-zx0@1')}, 'another codec', False)
+    run({path: other(e={k: v for k, v in entries.items() if k == 1})}, 'the cavern walls\' entry missing', False)
+    for label, num, at, val in (('5 pages (n)', 2, 32, 5),
+                                ('a page not the entry\'s (the sky\'s first page 37)', 1, 33, 37),
+                                ('a stream inside the list (offset 1)', 2, 34, 1),
+                                ('a stream past the entry\'s end', 1, 37, 0xF0),
+                                ('a stream of length 0', 2, 36, 0)):
+        bad = dict(entries)
+        e = bytearray(entries[num])
+        if at in (34, 36):
+            e[at:at + 2] = bytes([val, 0])
+        else:
+            e[at] = val
+        bad[num] = bytes(e)
+        mc, _ = run({path: other(e=bad)}, 'an entry that breaks the codec, its CRC right: %s' % label, False)
+        check(mc.page(PACK_PAGE)[y['nxb_bad'] - 0xE000] & (1 << (num - 1)), '%s: marked failed' % label)
+    return c
+
+
+SETUP_NEGATIVES = {
+    'the codec\'s list never checked (pk_check: OR A / RET)': ('pk_check', b'\xB7\xC9'),
+    'the CRC-32 never compared (nxb_crc_cmp: OR A / RET)': ('nxb_crc_cmp', b'\xB7\xC9'),
+    'another game\'s pack accepted (nxb_idcmp: XOR A / RET)': ('nxb_idcmp', b'\xAF\xC9'),
+    'the colours never copied (pk_show: its LDIR -> NOP NOP)': ('pk_show', 'ldir'),
+    'Painted scenery kept on with no pack (s_pack: JR Z,.off -> NOP NOP)': ('s_pack', 'keep'),
+    'the pack read with the option off (s_pack: RET Z -> NOP)': ('s_pack', 'always'),
+}
+
+
+def setup_negative(patch, label):
+    """A copy of patch with one fault (SETUP_NEGATIVES[label]) in the reader's page or s_pack."""
+    import copy
+    sym, how = SETUP_NEGATIVES[label]
+    q = copy.copy(patch)
+    q.extra_banks = dict(patch.extra_banks)
+    y = patch.syms
+    if sym == 's_pack':
+        stub = bytearray(q.stub_extra)
+        at = y['s_pack'] - 0xD000
+        if how == 'always':
+            j = stub.index(b'\xB7\xC8', at)       # OR A / RET Z
+            stub[j + 1] = 0x00
+        else:
+            j = stub.index(b'\xB7\x28', stub.index(bytes([0x3A]) + y['pk_ok'].to_bytes(2, 'little'), at))
+            stub[j + 1:j + 3] = b'\x00\x00'      # OR A / JR Z,.off -> OR A / NOP NOP
+        q.stub_extra = bytes(stub)
+        return q
+    pg = bytearray(q.extra_banks[PACK_BANK][:8192])
+    at = y[sym] - 0xE000
+    if how == 'ldir':
+        k = pg.index(b'\xED\xB0', at)
+        pg[k:k + 2] = b'\x00\x00'
+    else:
+        pg[at:at + len(how)] = how
+    q.extra_banks[PACK_BANK] = bytes(pg) + q.extra_banks[PACK_BANK][8192:]
+    return q
+
+
+def setup_tests(patch, default, pack):
+    """-> (cases Counter, {negative label: caught}). Each negative control must make a case fail. The option-off
+    negative runs on the default build (the one whose setup it breaks)."""
+    c = setup_cases(patch, default, pack)
+    negs = {}
+    for label in SETUP_NEGATIVES:
+        try:
+            if SETUP_NEGATIVES[label][1] == 'always':
+                nd = setup_negative(default, label)
+                nc = setup_cases(patch, nd, pack)
+            else:
+                nc = setup_cases(setup_negative(patch, label), default, pack)
+            negs[label] = any(k.endswith('!') for k in nc)
+        except (RuntimeError, ValueError):
+            negs[label] = True
+    return c, negs
+
+
+def read_time(c, pack_len):
+    """-> (ms, frames at 50 Hz): the start-up read, CPU (28 MHz) plus the card at the speed measured on Jon's Next."""
+    ms = c['T read'] / 28000.0 + CARD_OPEN_MS + CARD_MS_PER_KB * pack_len / 1024.0
+    return ms, ms / 20.0
+
+
 def loading_nex(nex, screen):
     """A built .nex -> the same with the loading screen in the NEX file (header byte 10 = 2), as the published .nxc."""
     if len(screen) != 6912 or nex[10] != 0:
@@ -1585,46 +2170,114 @@ def find_screen(z80):
     return data
 
 
+def _ranges(xs):
+    out, xs = [], sorted(xs)
+    for x in xs:
+        if out and out[-1][1] == x - 1:
+            out[-1][1] = x
+        else:
+            out.append([x, x])
+    return ', '.join('%d' % a if a == b else '%d-%d' % (a, b) for a, b in out)
+
+
 def auto(a, z80, name, out, say):
     from . import z80tonex as zt
+    from . import nextboot
     say('Game      : %s' % name)
-    say('Engine    : nodes_of_yesod (the screen copy and paints no longer write; object records -> sprites at the copy; scenery/text stay on the ULA; optional Enhanced HUD tilemap)')
+    say('Engine    : nodes_of_yesod (the screen copy and paints no longer write; object records -> sprites at the copy; scenery/text stay on the ULA; optional Enhanced HUD tilemap; Painted scenery from the picture pack)')
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
+    src = os.environ.get('NEXCLASH_ASSETS_FROM')
+    if src:
+        say('Assets    : %d read back from the recipe\'s export in %s' % (import_recipe(src, find_screen(z80)), src))
+    else:
+        IMPORTED.clear()
+    pack_path = os.environ.get('NEXCLASH_PACK_PATH') or None    # a test build: the pack's path built in (every build)
     plain = os.path.join(out, name + '.nex')
     zt.convert(z80, plain, TAIL_ADDR, True, quiet=True, patch=PlainPatch())
     say('Plain     : %s  %s  (tail 0x%04X)' % (os.path.basename(plain), md5(plain), TAIL_ADDR))
-    patch = NodesPatch(z80)
-    spr = os.path.join(out, name + '_sprites.nex')
-    zt.convert(z80, spr, TAIL_ADDR, True, quiet=True, patch=patch)
-    say('Sprites   : %s  %s' % (os.path.basename(spr), md5(spr)))
     cmap = load_colours()           # Enhanced (the .nxc's colour set): the painted map, its palette and the HUD tilemap
-    enh = os.path.join(out, name + '_enhanced.nex')
     pal = json.load(open(os.path.join(_HERE, '..', 'docs', 'profiles', 'nodes_of_yesod_palette.json'))) if cmap else None
-    zt.convert(z80, enh, TAIL_ADDR, True, quiet=True, patch=NodesPatch(z80, colours=cmap, pal=pal))
-    say('Enhanced  : %s  %s' % (os.path.basename(enh), md5(enh)))
-    for label, cm, suffix in (('Backdrops', {}, '_backdrops'), ('Enh + bg', cmap, '_enhanced_backdrops')):   # the .nxc's toggle
-        bd = os.path.join(out, name + suffix + '.nex')
-        zt.convert(z80, bd, TAIL_ADDR, True, quiet=True, patch=NodesPatch(z80, colours=cm, pal=pal if cm else None, backdrop=True))
-        say('%-10s: %s  %s' % (label, os.path.basename(bd), md5(bd)))
+    ok = True
+    looks = {}
+    for label, suffix, enh, bd in (('Sprites', '_sprites', False, False), ('Enhanced', '_enhanced', True, False),
+                                   ('Painted', '_backdrops', False, True), ('Enh + Pnt', '_enhanced_backdrops', True, True)):
+        path = os.path.join(out, name + suffix + '.nex')
+        q = NodesPatch(z80, colours=cmap if enh else None, pal=pal if enh else None, backdrop=bd, pack_path=pack_path)
+        conv = zt.convert(z80, path, TAIL_ADDR, True, quiet=True, patch=q)
+        bad = []
+        for nl in (False, True):
+            bad += nextboot.check(path, z80, NodesPatch(z80, colours=cmap if enh else None, pal=pal if enh else None,
+                                                        backdrop=bd, pack_path=pack_path),
+                                  (conv[1], conv[1] + len(conv[2])), nexload=nl)
+        if enh:                     # setup sets V_HUD (0xB418) to 1 for the Enhanced HUD portrait; the snapshot has 0
+            bad = [x for x in bad if not (x[0] == 'RAM differs' and list(x[2]) == [0xB418])]
+        ok = ok and not bad
+        looks[suffix] = q
+        raw = open(path, 'rb').read()
+        listed = [b for b in range(112) if raw[18 + b]]
+        say('%-10s: %s  %s  boot %s; banks %s' % (label, os.path.basename(path), md5(path),
+                                                 'OK' if not bad else 'differs %s' % str(bad[:3])[:200],
+                                                 _ranges(listed)))
+        ok = ok and max(listed) <= 47 and not set(listed) & set(PLANE_BANKS) and PACK_BANK in listed
+    patch, painted = looks['_sprites'], looks['_backdrops']
+    pack, made = picture_pack()
+    open(os.path.join(out, name + '.nxb'), 'wb').write(pack)
+    json.dump({'file': name + '.nxb', 'game_id': PACK_GAME_ID, 'fits': PACK_FITS, 'codec': PACK_CODEC,
+               'entries': made}, open(os.path.join(out, name + '_nxb.json'), 'w'), indent=1)
+    say('Pack      : %s.nxb  %d bytes, %d entries (%s bytes), SHA-256 %s, fits %s, codec %s%s' % (
+        name, len(pack), len(made), ', '.join(str(m['length']) for m in made), hashlib.sha256(pack).hexdigest(),
+        PACK_FITS, PACK_CODEC, '; test build: path %s' % pack_path if pack_path else ''))
+    a_ = open(os.path.join(out, name + '_sprites.nex'), 'rb').read()
+    b_ = open(os.path.join(out, name + '_backdrops.nex'), 'rb').read()
+    diff = sum(1 for x, y in zip(a_, b_) if x != y) + abs(len(a_) - len(b_))
+    ok = ok and diff == 1
+    say('Option    : Painted scenery: %d byte differs from the default (backdrop_enabled)' % diff)
     screen = find_screen(z80)
+    if 'loading-screen' in IMPORTED:
+        screen = IMPORTED['loading-screen']
     if screen is None:
         say('Loading   : no %s beside the snapshot: no builds with the loading screen' % LOAD_SCREEN)
     else:
         for suffix in ('_sprites', '_enhanced', '_backdrops', '_enhanced_backdrops'):
-            src = os.path.join(out, name + suffix + '.nex')
-            dst = src[:-4] + '_loading.nex'
-            open(dst, 'wb').write(loading_nex(open(src, 'rb').read(), screen))
-            say('Loading   : %s  %s  (the published .nxc --bare)' % (os.path.basename(dst), md5(dst)))
-    ok = True
+            src_ = os.path.join(out, name + suffix + '.nex')
+            dst = src_[:-4] + '_loading.nex'
+            open(dst, 'wb').write(loading_nex(open(src_, 'rb').read(), screen))
+            say('Loading   : %s  %s  (the release .nxc --bare)' % (os.path.basename(dst), md5(dst)))
+    c, negs = setup_tests(painted, patch, pack)
+    cf = [k for k in c if k.endswith('!')]
+    ok = ok and not cf and all(negs.values())
+    say('Pack read : start-up read on a simulated card, %d cases -> %s' % (
+        sum(v for k, v in c.items() if k.endswith(' ok')) + len(cf), 'PASS' if not cf else 'FAILED %s' % cf))
+    for label, caught in negs.items():
+        say('Negative  : pack read: %s -> %s' % (label, 'DETECTED' if caught else 'NOT DETECTED'))
+    ms, frames = read_time(c, len(pack))
+    say('Pack time : once, at start-up, before the game runs: %d T at 28 MHz + %d bytes from the card = about %d ms '
+        '(%.1f frames); never during play' % (c['T read'], c['card bytes read'], round(ms), frames))
+    if getattr(a, 'decisions', None) or not a.rzx:
+        say('Result    : %s%s' % ('PASSED' if ok else 'FAILED', '' if a.rzx else ' (no recordings: builds only)'))
+        return ok
+    import copy
+    vlooks = [('default', patch), ('Enhanced', looks['_enhanced']), ('Painted', painted),
+              ('Enh + Pnt', looks['_enhanced_backdrops'])]
+    for lbl, q in (('Painted, no pack', painted), ('Enh + Pnt, no pack', looks['_enhanced_backdrops'])):
+        q = copy.copy(q)
+        q.read = False              # s_pack found no pack: backdrop_enabled 0, V_BACKDROP 0
+        vlooks.append((lbl, q))
     states = []
-    for r in list(a.rzx or []):
-        cc, ex, st = verify(patch, r, stop=getattr(a, 'quick', None), collect=3)
-        states += st
-        fails = {k: v for k, v in cc.items() if k.endswith('!')}
-        ok = ok and not fails
-        say('Verify    : %s  %d frames, blit %d, room %d, new %d/%d, over %d, tele %d, %d screen checks, most sprites %d, %d graphics -> %s' % (
-            os.path.basename(r), cc['frames'], cc['blit'], cc['room'], cc['new1'], cc['new2'], cc['over'], cc['tele'], cc['screen checks'], cc['most sprites'], cc['graphics seen'],
-            'IDENTICAL' if not fails else 'FAILED %s' % fails))
+    for lbl, q in vlooks:
+        for r in list(a.rzx or []):
+            res = verify(q, r, stop=getattr(a, 'quick', None), collect=3 if q is patch else 0)
+            cc, ex = res[:2]
+            if q is patch:
+                states += res[2]
+            fails = {k: v for k, v in cc.items() if k.endswith('!')}
+            ok = ok and not fails
+            shown = cc['Layer 2 at the player update: shown, the sky'] + cc['Layer 2 at the player update: shown, the cavern walls']
+            say('Verify    : %-18s %s  %d frames, blit %d, room %d, new %d/%d, over %d, tele %d, %d screen checks, most sprites %d, %d graphics, Layer 2 shown at %d of %d player updates (cavern walls %d), hidden at %d redraws -> %s' % (
+                lbl, os.path.basename(r), cc['frames'], cc['blit'], cc['room'], cc['new1'], cc['new2'], cc['over'], cc['tele'], cc['screen checks'], cc['most sprites'], cc['graphics seen'],
+                shown, cc['player'], cc['Layer 2 at the player update: shown, the cavern walls'],
+                sum(v for k, v in cc.items() if k.startswith('Layer 2 hidden at ')), 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+            ok = ok and (shown > 0 or not cc['player'] if lbl in ('Painted', 'Enh + Pnt') else shown == 0)
     if states:
         u, f = unit_tests(patch, states)
         uf = {k: v for k, v in u.items() if k.endswith('!')}
@@ -1638,6 +2291,9 @@ def auto(a, z80, name, out, say):
         for n, k, r in nr:
             if k and r != os.path.basename(list(a.rzx)[0]):
                 say('Negative  : %s -> detected by %s' % (n, r))
+        for n, k, r in negative_painted(painted, list(a.rzx), stop=getattr(a, 'quick', None) or 2000):
+            ok = ok and k
+            say('Negative  : %s -> %s' % (n, 'detected by %s' % r if k else 'NOT DETECTED'))
         pc_, _ = verify(patch, list(a.rzx)[0], stop=getattr(a, 'quick', None) or 2000, scaled=True)   # v1.6: the windows on a speed-true line clock
         pf = {k: v for k, v in pc_.items() if k.endswith('!')}
         ok = ok and not pf
