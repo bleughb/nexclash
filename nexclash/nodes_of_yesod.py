@@ -2170,6 +2170,22 @@ def find_screen(z80):
     return data
 
 
+def _verify_look(z80, look, rzx, stop):
+    """A pool worker: one look (auto's labels) built again here and replayed on one recording. -> (counts, examples)."""
+    import tempfile
+    from . import z80tonex as zt
+    enh = look.startswith(('Enhanced', 'Enh'))
+    cmap = load_colours() if enh else None
+    pal = json.load(open(os.path.join(_HERE, '..', 'docs', 'profiles', 'nodes_of_yesod_palette.json'))) if cmap else None
+    q = NodesPatch(z80, colours=cmap, pal=pal, backdrop='Pnt' in look or 'Painted' in look,
+                   pack_path=os.environ.get('NEXCLASH_PACK_PATH') or None)
+    with tempfile.TemporaryDirectory() as tmp:
+        zt.convert(z80, os.path.join(tmp, 'x.nex'), TAIL_ADDR, True, quiet=True, patch=q)
+    q.read = 'no pack' not in look
+    cc, ex = verify(q, rzx, stop=stop)[:2]
+    return dict(cc), {k: list(v) for k, v in ex.items()}
+
+
 def _ranges(xs):
     out, xs = [], sorted(xs)
     for x in xs:
@@ -2256,28 +2272,47 @@ def auto(a, z80, name, out, say):
     if getattr(a, 'decisions', None) or not a.rzx:
         say('Result    : %s%s' % ('PASSED' if ok else 'FAILED', '' if a.rzx else ' (no recordings: builds only)'))
         return ok
-    import copy
-    vlooks = [('default', patch), ('Enhanced', looks['_enhanced']), ('Painted', painted),
-              ('Enh + Pnt', looks['_enhanced_backdrops'])]
-    for lbl, q in (('Painted, no pack', painted), ('Enh + Pnt, no pack', looks['_enhanced_backdrops'])):
-        q = copy.copy(q)
-        q.read = False              # s_pack found no pack: backdrop_enabled 0, V_BACKDROP 0
-        vlooks.append((lbl, q))
+    # every look on every recording: the default here (its states feed the unit tests), the other five in a pool
+    import concurrent.futures
+    others = ('Enhanced', 'Painted', 'Enh + Pnt', 'Painted, no pack', 'Enh + Pnt, no pack')
+    rz = list(a.rzx or [])
+    stop = getattr(a, 'quick', None)
+    jobs = [(lbl, r) for lbl in others for r in rz]
+    pool = concurrent.futures.ProcessPoolExecutor(max(1, min(len(jobs), (os.cpu_count() or 2) - 4)))
+    futs = [pool.submit(_verify_look, z80, lbl, r, stop) for lbl, r in jobs]
     states = []
-    for lbl, q in vlooks:
-        for r in list(a.rzx or []):
-            res = verify(q, r, stop=getattr(a, 'quick', None), collect=3 if q is patch else 0)
-            cc, ex = res[:2]
-            if q is patch:
-                states += res[2]
-            fails = {k: v for k, v in cc.items() if k.endswith('!')}
-            ok = ok and not fails
-            shown = cc['Layer 2 at the player update: shown, the sky'] + cc['Layer 2 at the player update: shown, the cavern walls']
-            say('Verify    : %-18s %s  %d frames, blit %d, room %d, new %d/%d, over %d, tele %d, %d screen checks, most sprites %d, %d graphics, Layer 2 shown at %d of %d player updates (cavern walls %d), hidden at %d redraws -> %s' % (
-                lbl, os.path.basename(r), cc['frames'], cc['blit'], cc['room'], cc['new1'], cc['new2'], cc['over'], cc['tele'], cc['screen checks'], cc['most sprites'], cc['graphics seen'],
-                shown, cc['player'], cc['Layer 2 at the player update: shown, the cavern walls'],
-                sum(v for k, v in cc.items() if k.startswith('Layer 2 hidden at ')), 'IDENTICAL' if not fails else 'FAILED %s' % fails))
-            ok = ok and (shown > 0 or not cc['player'] if lbl in ('Painted', 'Enh + Pnt') else shown == 0)
+    results = []
+    for r in rz:
+        cc, ex, st = verify(patch, r, stop=stop, collect=3)
+        states += st
+        results.append(('default', r, cc))
+    for (lbl, r), fu in zip(jobs, futs):
+        cc, ex = fu.result()
+        results.append((lbl, r, collections.Counter(cc)))
+    pool.shutdown()
+    totals = collections.defaultdict(collections.Counter)
+    for lbl, r, cc in results:
+        fails = {k: v for k, v in cc.items() if k.endswith('!')}
+        ok = ok and not fails
+        sky, cav = cc['Layer 2 at the player update: shown, the sky'], cc['Layer 2 at the player update: shown, the cavern walls']
+        hid = sum(v for k, v in cc.items() if k.startswith('Layer 2 hidden at '))
+        say('Verify    : %-18s %s  %d frames, blit %d, room %d, new %d/%d, over %d, tele %d, %d screen checks, most sprites %d, %d graphics, Layer 2 shown at %d of %d player updates (cavern walls %d), hidden at %d redraws -> %s' % (
+            lbl, os.path.basename(r), cc['frames'], cc['blit'], cc['room'], cc['new1'], cc['new2'], cc['over'], cc['tele'], cc['screen checks'], cc['most sprites'], cc['graphics seen'],
+            sky + cav, cc['player'], cav, hid, 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        ok = ok and (sky + cav > 0 or not cc['player'] if lbl in ('Painted', 'Enh + Pnt') else sky + cav == 0)
+        t = totals[lbl]
+        for k in ('frames', 'blit', 'player', 'screen checks'):
+            t[k] += cc[k]
+        t['sky'] += sky
+        t['cavern'] += cav
+        t['hidden'] += hid
+        t['recordings'] += 1
+        t['failed'] += bool(fails)
+    for lbl in ('default',) + others:
+        t = totals[lbl]
+        say('Verified  : %-18s %d recordings, %d frames, %d copies, %d screen checks, %d player updates: Layer 2 the sky at %d, the cavern walls at %d, hidden at %d redraws; %s' % (
+            lbl, t['recordings'], t['frames'], t['blit'], t['screen checks'], t['player'], t['sky'], t['cavern'], t['hidden'],
+            'IDENTICAL' if not t['failed'] else '%d FAILED' % t['failed']))
     if states:
         u, f = unit_tests(patch, states)
         uf = {k: v for k, v in u.items() if k.endswith('!')}
