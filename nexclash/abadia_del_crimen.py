@@ -870,8 +870,8 @@ class Patch:
             self.table, _pal, r = colour_table(self.bank4, pnt, pal=self.pal)
             if imp and paint:                           # the painted figures as read back; the rest is derived
                 t = bytearray(self.table)
-                for _b, off, w, h, _part in FIGURES:
-                    t[4 * off:4 * (off + w * h)] = IMPORTED['figure-colours-%04x' % off]
+                for _b, off, fw, fh, _part in FIGURES:
+                    t[4 * off:4 * (off + fw * fh)] = IMPORTED['figure-colours-%04x' % off]
                 self.table = bytes(t)
             self.paint_report.update(r)
             idx = {c: PAL_FIRST + i for i, c in enumerate(self.pal)}
@@ -5460,6 +5460,13 @@ def recipe_features(patches, scenery, syms, pack_name, snap):
             'ornament': _blocks('The ornament, 160 x 12', 'title', 'ornament.png', 160, 12,
                                 [_page_span(MISC_PAGE, 0x800, 1920)], spal, 'Between the story\'s paragraphs.')},
         categories=['title'])
+    out['cheats'] = hook('Cheats', 'logic', 'base',
+        'The archive POKEs for the release, each checked against the game\'s code, off by default (trainer-table): '
+        'Infinite obedience, POKE 38428,58 (bank 2 0x161C: the store of the obedience, LD (682F),A, becomes LD A,(682F)); '
+        'Infinite days, POKE 38252,0 (bank 2 0x156C: the day\'s INC A becomes NOP).',
+        {'trainer-table': dict(label='Cheats: each one\'s POKEs (bank, offset, value)', kind='trainers',
+                               access='editable', file='trainer-table.csv', codec='nxc.trainers@1', params={},
+                               spans=[])}, categories=['trainers'])
     # every hook, with what it replaced
     for a, (old, op, sym, kind, what) in SITES.items():
         out['hook-%04x' % a] = hook('Hook at 0x%04X (%s)' % (a, kind), 'logic' if kind in ('key', 'music') else 'display',
