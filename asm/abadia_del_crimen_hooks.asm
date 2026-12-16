@@ -63,8 +63,8 @@ PR_PAGE EQU 84                  ; 16K banks 42-44 (pages 84-88)
 PIC_DIR_PAGE EQU 90             ; 16K bank 45 (46 and 47 hold the ROMs' sources: z80tonex): the pictures' palettes
 BUF0    EQU 78                  ; the read buffers: a room's entry (16K at most), BUF0 then BUF1
 BUF1    EQU 79
-SD_PAGE EQU 77                  ; the pack's reader (lib/nxb_reader.asm), sd_room and the figures' copies' notes, at
-                                ; slot 7 while they run (INF1 pack_path=38:9216: the page's 1024 in its 16K bank)
+SD_PAGE EQU 74                  ; the pack's reader (lib/nxb_reader.asm), sd_room and the figures' copies' notes, at
+                                ; slot 7 while they run (INF1 nxb ... 37:1024: the path area in its 16K bank's first 8K)
 ROOM_MAX EQU 0x4000             ; a room's entry: at most what BUF0 and BUF1 hold
 ROOM_HEAD EQU 10                ; its 5 streams' lengths, before the streams
 PIC_PAL EQU 0x0780              ; in PIC_DIR_PAGE after the directory: Layer 2's 256 colours by day, then at night (9-bit

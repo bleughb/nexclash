@@ -85,7 +85,7 @@ TT_PAGE, PAPER, INK, WIN_LINES, TRANSP = 46, 1, 2, 160, 0xE3
 # whole-room pictures (asm pic_get, pic_show, col_rect; see rooms_dir)
 PR_PAGE, PIC_DIR_PAGE = 84, 90          # asm: the unpacked picture (5 pages), the pictures' palettes (day, night)
 PIC_PAGES = (PIC_DIR_PAGE,)             # the room pictures themselves are in the .nxb beside the patch
-BUF_PAGES, SD_PAGE = (78, 79), 77       # asm BUF0 / BUF1: a room's entry as read; SD_PAGE: the pack's reader, sd_room
+BUF_PAGES, SD_PAGE = (78, 79), 74       # asm BUF0 / BUF1: a room's entry as read; SD_PAGE: the pack's reader, sd_room
 TTM_PAGE = 80                           # asm: 4 pages, the tiles under a room's picture (PAPER at each opaque pixel)
 MUSIC_PAGE = 89                         # asm MUSIC_PAGE: the music's player, its state, directory and unpacked chunk
 SONG_PAGES = (16, 17, 18, 19, 22, 23, 62, 63, 61)    # the songs' chunks: pages under bank 48 no other use
@@ -1003,7 +1003,9 @@ class Patch:
         """SD_PAGE as the build lists it: the shared reader with its CRC-32 tables and, in a test build, the pack's path
         (nxb.reader_page); the room job and the figures' copies' notes after it."""
         from . import nxb
-        return nxb.reader_page(bytes.fromhex(load_profile()['hooks']['sd']), self.syms, 0xE000, self.pack_path)
+        fits = self.pack_fits or (pack_fits(self.pal) if self.pal else 'rooms.none')   # the pack it reads: the game
+        return nxb.reader_page(bytes.fromhex(load_profile()['hooks']['sd']), self.syms, 0xE000,  # refuses any other
+                               (PACK_GAME_ID, fits, ROOM_CODEC), self.pack_path)
 
     def apply(self, snap):
         if not is_abadia_del_crimen(snap):
@@ -3214,9 +3216,9 @@ def package(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks
             screens[tname] = at
         check(data, tname)
     pack = getattr(a, 'nxc_pack', None)
-    if pack:                            # the pack keys again, once every menu line is set (build_screen is one): right
-        from . import nxb               # after them, refused unless they end within what a loader reads at the menu
-        f = nxb.inf1_keys(f, game, dict(pack['inf1'], pack_toggle=str(nxb.pack_toggle(f, pack['toggle']))))
+    if pack:                            # INF1 nxb again, once every menu line is set (build_screen is one): after them,
+        from . import nxb               # refused unless it ends within what a loader reads at the menu
+        f = nxb.set_inf1(f, game, pack['inf1'])
         for _path, data in found:
             check(data, known[sha(data)])
     check(game, 'the start snapshot')
@@ -3300,7 +3302,8 @@ FRONT_TOPM = 10                         # parchment lines above the story's titl
 TEXT_X0, TEXT_W = 32, 196               # the story's mask columns (the parchment runs from x 31 to 227)
 TEXT_L, TEXT_R = 40, 216                # where its lines may go
 MASK_ROW = 64                           # bytes a row of the story's masks: 49 of pixels (2 bits each), then its colour
-ITEXT_PAGE, ITEXT_PAGES = 70, 6         # the story's mask rows (128 a page)
+ITEXT_PAGE, ITEXT_PAGES = 70, 4         # the story's mask rows (128 a page): Russian's 407 take all four; 74 is the
+                                        # pack's reader (SD_PAGE), whose path area must be in its 16K bank's first 8K
 CMASK_PAGE = 76                         # the controls page's masks: 28 key names, the last line's five
 MISC_CTRL_PAL = 0x1000                  # the controls page's palette in MISC_PAGE
 # the fixed colours (every palette's 0-15; the art's from ART_FIRST): 0 black; 1-3 ink over the parchment, a third, two
@@ -4188,12 +4191,6 @@ def shared_palette(paint, pics):
     return pal
 
 
-def pack_path_key():
-    """INF1 pack_path: BANK:OFFSET of the reader's path area (nxb_path) in the build: SD_PAGE's half of its 16K bank."""
-    from . import nxb
-    return '%d:%d' % (SD_PAGE // 2, (SD_PAGE & 1) * 0x2000 + nxb.READER_PATH)
-
-
 def pack_fits(pal):
     """INF1 pack_fits and the pack's fits: the rooms' numbers are this palette layout's (a pack made for another is the
     loader's "other build")."""
@@ -4547,7 +4544,7 @@ def translation_only(a_nex, b_nex, z80, lang='es'):
         ranges.append((ART_PAGE // 2, p.syms[sym], p.syms[sym] + 0x1000))
     ranges.append((ART_PAGE // 2, 0x2000, BANK))                               # the start menu's page
     ranges.append((FRONT_BANK, 0, 0x2000))                                     # the front end's page and its text
-    for pg in SCREEN_PAGES + tuple(range(ROWS_PAGE, CMASK_PAGE + 2)):               # its screens and masks
+    for pg in SCREEN_PAGES + tuple(range(ROWS_PAGE, ITEXT_PAGE + ITEXT_PAGES)) + (CMASK_PAGE,):   # screens and masks
         ranges.append((pg // 2, (pg & 1) * 0x2000, (pg & 1) * 0x2000 + 0x2000))
     out = []
     for bank in sorted(set(ba) | set(bb)):
@@ -4717,11 +4714,12 @@ def auto(a, z80, name, out, say):
         if pack_path:
             say('            NOT FOR RELEASE: the pack\'s path written into every build: %s' % pack_path)
         a.nxc_no_cap = True             # Music off, Painted scenery and the trainers: any of them on together (OPR1)
+        if SD_PAGE & 1:                 # INF1 nxb's bank:offset: the path area in its 16K bank's first 8K
+            raise ValueError('SD_PAGE must be the first 8K of its 16K bank')
         a.nxc_pack = nxb.declare(pt.pack, pt.pack_made, PACK_TOGGLE, SD_PAGE // 2, path=pack_path,
                                  rebuild='python nexclash.py auto <game>.z80 writes <game>.nxb beside the builds from '
                                          'the room pictures (rooms_dir: room_NNN.png, 256 x 160, Next colours) in the '
                                          'patch\'s palette layout (fits)')
-        a.nxc_pack['inf1']['pack_path'] = pack_path_key()  # the reader's page is the high half of its 16K bank
     (out / (name + '_outputs.json')).write_text(json.dumps(dict(default=nex.name, plain=plain.name, colours=colours,
                                                                 toggles=toggles, other=other), indent=1))
     a.nxc_language_profile = dict(translations={LANGUAGES[code]: dict(code=code, builds={
