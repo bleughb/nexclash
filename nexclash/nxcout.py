@@ -491,6 +491,8 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
         argv += ['--toggle-logic' if logic else '--toggle', '%s=%s' % (k, f)]
     for x, y in needs:
         argv += ['--needs', '%s=%s' % (x, y)]
+    if getattr(a, 'nxc_no_cap', False):        # the builder's options may all be on together (OPR1 with no rule)
+        argv += ['--no-cap']
     argv += ['--title', t] if t else []
     argv += ['--publisher', a.publisher] if getattr(a, 'publisher', None) else []
     argv += ['--patch-by', who] if who else []
@@ -520,6 +522,16 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
         screen = 'its loading screen while patching (build_screen=nex)'
     except nxc.Wrong:
         screen = None
+    pack = getattr(a, 'nxc_pack', None)
+    if pack:                                    # a picture pack beside the patch (nexclash/nxb.py declare): INF1's keys
+        from . import nxb
+        keys = dict(pack['inf1'], pack_toggle=str(nxb.pack_toggle(f, pack['toggle'])))
+        g = nxb.inf1_keys(f, game, keys)
+        if nxc.apply(g, game=game) != nxc.apply(f, game=game):
+            os.remove(dst)
+            raise ValueError('the pack keys changed what the patch gives')
+        f = g
+        open(dst, 'wb').write(f)
     if nxc.apply(f, game=game) != open(spr, 'rb').read():
         os.remove(dst)
         raise ValueError('applied to %s it does not give %s' % (os.path.basename(z80), os.path.basename(spr)))
@@ -565,6 +577,12 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
         say('            cheats: %s' % cheats)
     if screen:
         say('            shows ' + screen)
+    if pack:
+        say('            picture pack: %s reads the .nxb beside the patch (%s, %s); INF1 %s' % (
+            pack['toggle'], pack['inf1']['pack_fits'], pack['inf1']['pack_codec'],
+            ', '.join('%s=%s' % kv for kv in sorted(dict(pack['inf1'], pack_toggle=nxb.pack_toggle(f, pack['toggle'])).items()))))
+        if pack.get('path'):
+            say('            NOT FOR RELEASE: the pack path is written into the builds (%s)' % pack['path'])
     if tnote:
         say('            note: ' + tnote)
     if skip_sites:                              # added for a tape_packager (_skip_in_make): off / on / only the sites
@@ -652,10 +670,17 @@ def package(a):
                         from . import nxc
                         game = raw[0] if len(raw) == 1 else nxc.FileSet(raw, [nxc.kind_of_name(p) for p in media])
                         verify_languages(languages, patch_bytes, game, routes)
+                    pack = getattr(a, 'nxc_pack', None)
+                    packs = None
+                    if pack:                    # the .nxb ships beside the .nxc, with its stem
+                        from . import nxb
+                        pack_name = destination.stem + '.nxb'
+                        (Path(out) / pack_name).write_bytes(pack['data'])
+                        packs = [nxb.nxcr_record(pack, pack_name)]
                     recipe = nxcr.publish(destination, patch_bytes,
                                           getattr(a, 'nxcr_media', [z80]),
                                           declarations=getattr(a, 'nxcr_features', {}),
-                                          descriptions={k: v[2] for k, v in tgl.items()})
+                                          descriptions={k: v[2] for k, v in tgl.items()}, packs=packs)
                 except (ImportError, OSError, ValueError) as e:
                     reason = str(e)
                     if isinstance(e, ImportError):
@@ -667,6 +692,9 @@ def package(a):
                     raise Refused(message) from e
                 dst = str(destination)
                 lines.append('NXCR      : ' + recipe.name)
+                if packs:
+                    lines.append('NXB       : %s  %d bytes, %d entries, SHA-256 %s: ship it beside the .nxc' % (
+                        packs[0]['file'], packs[0]['size'], len(packs[0]['entries']), packs[0]['sha256']))
                 lines.append('NXC SHA256: ' + nxcr.digest(patch_bytes))
                 doc = json.loads(recipe.read_bytes())
                 lines.append('            verified layouts %d, mapped assets %d, features without mapped assets %d' % (

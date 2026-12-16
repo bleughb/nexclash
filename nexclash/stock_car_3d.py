@@ -41,7 +41,7 @@ BODY, GLASS = 1, 2          # pattern colour indexes of the plain cars (the game
 LIVERIES = 4                # painted cars: cyan, green, yellow, white, picked in the hook by the car's ink
 L2_BANK, L2_BANKS = 16, 5   # the backdrop: Layer 2 at 320 x 256, within banks 8-31 (all a NextTang's Layer 2 reaches)
 PAL_AT = 0x3800             # in bank 11, after the patterns: the sprite palette
-PACK_BANK, PACK_PAGE = 13, 26       # the picture pack's reader (pk_show), its path, its state: bank 13's lower page
+PACK_BANK, PACK_PAGE = 13, 26       # the picture pack's reader (nxb_run, lib/nxb_reader.asm), its path, its state: bank 13's lower page
 BUF_BANK, BUF_BANKS = 21, 4         # where a picture is read to from the pack: 64K, in memory every Next has
 MENU_KEY = 1                        # the menu picture's key in the hooks: no track's data is there
 PACK_GAME_ID = '3d-stock-car-championship-1988'
@@ -247,37 +247,20 @@ def picture_pack_():
         entries[k] = nxb.l2_encode(data, pal, _pack)
         pictures[track] = (data, pal)
         made.append(dict(key=k, kind=nxb.KIND_PLACE, number=n, what='circuit %d (track data 0x%04X)' % (n, track),
-                         from_=[dict(file=shown(path), sha256=sha(path)), dict(file=shown(cover), sha256=sha(cover))]))
+                         **{'from': [dict(file=shown(path), sha256=sha(path)), dict(file=shown(cover), sha256=sha(cover))]}))
     menu = _asset('menu.png')
     data, pal = circuit_picture(menu, None)
     k = nxb.key(nxb.KIND_SCREEN, 0)
     entries[k] = nxb.l2_encode(data, pal, _pack)
     pictures[MENU_KEY] = (data, pal)
     made.append(dict(key=k, kind=nxb.KIND_SCREEN, number=0, what='the menu, the instructions and the final positions',
-                     from_=[dict(file=shown(menu), sha256=sha(menu))]))
+                     **{'from': [dict(file=shown(menu), sha256=sha(menu))]}))
     if max(map(len, entries.values())) > BUF_BANKS * 16384 - 1:
         raise ValueError('a picture is more than the hooks\' buffer holds (%d bytes)' % (BUF_BANKS * 16384 - 1))
     for e in entries.values():
         nxb.l2_layout(e)                                     # every stream within the reader's two-page window
-    pack = nxb.write(None, PACK_SYSTEM, PACK_GAME_ID, PACK_FITS, nxb.L2_320, entries)
-    if nxb.tool_check(pack, PACK_SYSTEM, PACK_GAME_ID, PACK_FITS, [nxb.L2_320]):
-        raise ValueError('the pack fails its own check')
-    for m in made:
-        m['from'] = m.pop('from_')
-        at = nxb.find(pack, m['key'])
-        m.update(offset=at[0], length=at[1], crc32='%08X' % at[2])
+    pack, made = nxb.build(PACK_SYSTEM, PACK_GAME_ID, PACK_FITS, nxb.L2_320, entries, made)
     return pack, pictures, made
-
-
-def crc_tables():
-    """CRC-32 (zlib's) as the hooks' table look-up wants it: four 256-byte tables, one for each byte of a table entry."""
-    t = []
-    for i in range(256):
-        c = i
-        for _ in range(8):
-            c = (c >> 1) ^ 0xEDB88320 if c & 1 else c >> 1
-        t.append(c)
-    return bytes((t[i] >> (8 * k)) & 255 for k in range(4) for i in range(256))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -364,25 +347,12 @@ class StockCar3dPatch:
     def pack_page(self, on=None):
         """The pack page: the reader, the CRC-32 tables, each circuit's track data address, pk_on, the path if the build
         carries one."""
-        h, sym = self.prof['hooks'], lambda n: self.syms[n] - 0xE000
-        page = bytearray(8192)
-        code = bytes.fromhex(h['pack'])
-        page[:len(code)] = code
-        page[sym('pk_crc'):sym('pk_crc') + 1024] = crc_tables()
+        sym = lambda n: self.syms[n] - 0xE000
+        page = nxb.reader_page(bytes.fromhex(self.prof['hooks']['pack']), self.syms, 0xE000, self.pack_path)
         for i, t in enumerate(self.tracks):
             page[sym('pk_tracks') + 2 * i:sym('pk_tracks') + 2 * i + 2] = t.to_bytes(2, 'little')
         page[sym('pk_on')] = int(self.with_backdrops if on is None else on)
-        if self.pack_path:
-            path = self.pack_path.encode('ascii') + b'\0'
-            if len(path) > nxb.PATH_AREA:
-                raise ValueError('the pack path is %d bytes with its 0: %d at most' % (len(path), nxb.PATH_AREA))
-            page[sym('pk_path'):sym('pk_path') + len(path)] = path
         return bytes(page)
-
-    def inf1_pack(self):
-        """The INF1 keys that tell a loader about the pack: what it must be, and where to write its path."""
-        return dict(game_id=PACK_GAME_ID, pack_fits=PACK_FITS, pack_codec=nxb.L2_320,
-                    pack_path='%d:%d' % (PACK_BANK, self.syms['pk_path'] - 0xE000))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -438,7 +408,7 @@ class NextState:
     TEST_PATH = 'c:/nxc/games/3D Stock Car Championship/3D Stock Car Championship.nxb'
 
     def __init__(self, patch, card=None, path=None):
-        """card: {path: bytes}, the files the card's calls may open; path: what the loader wrote into pk_path. By default
+        """card: {path: bytes}, the files the card's calls may open; path: what the loader wrote into nxb_path. By default
         a build with Painted scenery has its pack on the card, and its path written as a loader writes it."""
         self.nr = {0x07: 0, 0x08: 0, 0x69: 0x80 if patch.menu_picture else 0, 0x0A: 0x00, 0x8C: 0x80, 0x50: 0xFF,
                    0x51: 0xFF, **GAME_PAGES}
@@ -455,7 +425,7 @@ class NextState:
             card = {path: patch.pack}
         self.card, self.files, self.esx_log, self.esx_bad = dict(card or {}), {}, [], []
         if path is not None and 2 * PACK_BANK in self.pages and not written:
-            at = patch.syms['pk_path'] - 0xE000
+            at = patch.syms['nxb_path'] - 0xE000
             self.pages[2 * PACK_BANK][at:at + nxb.PATH_AREA] = (path.encode() + bytes(nxb.PATH_AREA))[:nxb.PATH_AREA]
         self.pal_at = 0
         self.select = 0
@@ -680,7 +650,7 @@ def _readable(patch, ns, key):
     page = ns.pages.get(2 * PACK_BANK)
     if page is None:
         return False
-    at = patch.syms['pk_path'] - 0xE000
+    at = patch.syms['nxb_path'] - 0xE000
     name = bytes(page[at:at + nxb.PATH_AREA]).split(b'\0', 1)[0].decode('latin-1')
     data = ns.card.get(name) if name and page[patch.syms['pk_on'] - 0xE000] else None
     if data is None or nxb.table_check(data) or nxb.crc(data[:508]) != nxb.header(data)['header_crc']:
@@ -1273,8 +1243,9 @@ def auto(a, z80, name, out, say):
                'other': [name_of(pack_file)]},
               open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
     a.nxc_no_cap = True                              # three toggles, any of them on together (OPR1 with no rule)
-    a.nxc_pack = dict(file=pack_file, toggle=PACK_TOGGLE, inf1=patch.inf1_pack(), made=patch.pack_made,
-                      path=getattr(a, 'pack_path', None))
+    a.nxc_pack = nxb.declare(patch.pack, patch.pack_made, PACK_TOGGLE, PACK_BANK, path=pack_path,
+                             rebuild='python nexclash.py auto <game>.z80 --rzx <game>.rzx writes <game>.nxb beside the '
+                                     '.nxc (the toolkit\'s assets for this game, docs/records/3d_stock_car_championship.json)')
     states = []
     for r in list(a.rzx or []):
         from skoolkit.rzxplay import parse_rzx
