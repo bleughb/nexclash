@@ -55,7 +55,7 @@ ROM48_PAGE = 95                           # z80tonex.ROM48_BANK's upper half: th
                                           # alt ROM, then the build's hook range (0x386E to its register block)
 STAGE_BLK, STAGE_MAP = 61, 68             # run time: the stage's blocks (7 pages) and map (3 pages)
 INTRO_BLK, INTRO_MAP = 58, 60
-DIR, PAL, PARKREF = 0x1A00, 0x1C00, 0x1E00
+DIR, PARKREF = 0x1A00, 0x1E00
 PARK = (27, 30, 24, 64)                   # buffer columns 27-29, lines 24-63 (screen 128-167): AF12's copy
 PARK_FFB1 = 960
 
@@ -311,6 +311,30 @@ def palette_entry(cols):
     return bytes(out)
 
 
+def picture_entry(p, pic, index, what):
+    """Picture p (0-3 a stage, 4-7 its intro) as rows of colours, index {colour: Layer 2 index} -> (its entry, the
+    streams' raw pages, rows, columns, columns per map page, distinct blocks, raw bytes), refused unless it fits the
+    hooks' store and the reader's buffer."""
+    blk, maps, rows, ncols, cpp, nblocks = blocks_and_map(pic, index)
+    stage = p < 4
+    if len(blk) > (STAGE_MAP - STAGE_BLK if stage else INTRO_MAP - INTRO_BLK) * 8192 or len(maps) > (3 if stage else 1):
+        raise ValueError('%s: too many blocks for its store' % what)
+    entry, raw = encode_entry(blk, maps, rows, ncols)
+    if len(entry) > 65535:              # nxb_load reads an entry below 64K into the buffer
+        raise ValueError('%s: its entry is %d bytes, the buffer takes 65535' % (what, len(entry)))
+    return entry, raw, rows, ncols, cpp, nblocks, len(blk) + sum(map(len, maps))
+
+
+def dir_entry(p, rows, ncols):
+    """Picture p's 11 bytes in page 39's directory: rows, the first screen line, columns, columns per map page, its
+    store's block and map pages, a map column's bytes, its chunk list. Only its size decides them."""
+    stage = p < 4
+    cpp = 8192 // (rows * 2)
+    return (bytes([rows, 32 if stage else 0]) + ncols.to_bytes(2, 'little') + cpp.to_bytes(2, 'little') +
+            bytes((STAGE_BLK, STAGE_MAP) if stage else (INTRO_BLK, INTRO_MAP)) + bytes([rows * 2]) +
+            (CL_STAGE if stage else CL_INTRO).to_bytes(2, 'little'))
+
+
 def build_pages(paint_dir, work):
     """-> ({page: 8192 bytes}, rom bytes, symbols, info, {key: entry bytes}). The pages are the hooks' code page and
     the reader's page; the pictures go in the pack, one entry each, and the palette in an entry of its own."""
@@ -326,31 +350,14 @@ def build_pages(paint_dir, work):
                  **{'from': list(PAINTED)})]
     info = {'colours': len(cols), 'noses': noses, 'pictures': []}
     for p, pic in enumerate(pics):
-        blk, maps, rows, ncols, cpp, nblocks = blocks_and_map(pic, index)
-        stage = p < 4
-        blk_pg, map_pg = (STAGE_BLK, STAGE_MAP) if stage else (INTRO_BLK, INTRO_MAP)
-        if len(blk) > (STAGE_MAP - STAGE_BLK if stage else INTRO_MAP - INTRO_BLK) * 8192 or \
-                len(maps) > (3 if stage else 1):
-            raise ValueError('%s: too many blocks for its store' % PAINTED[p])
-        entry, raw = encode_entry(blk, maps, rows, ncols)
-        room = 65535                    # nxb_load reads an entry below 64K into the buffer
-        if len(entry) > room:
-            raise ValueError('%s: its entry is %d bytes, its buffer %d' % (PAINTED[p], len(entry), room))
+        entry, raw, rows, ncols, cpp, nblocks, size = picture_entry(p, pic, index, PAINTED[p])
         entries[pack_key(p)] = entry
-        made.append(dict(key=pack_key(p), kind=0 if stage else 1, number=p % 4 + 1,
-                         what=('stage %d' if stage else "stage %d's intro") % (p % 4 + 1), **{'from': [PAINTED[p]]}))
-        e = DIR + p * 16
-        page[e] = rows
-        page[e + 1] = 32 if stage else 0
-        page[e + 2:e + 4] = ncols.to_bytes(2, 'little')
-        page[e + 4:e + 6] = cpp.to_bytes(2, 'little')
-        page[e + 6] = blk_pg
-        page[e + 7] = map_pg
-        page[e + 8] = rows * 2
-        page[e + 9:e + 11] = (CL_STAGE if stage else CL_INTRO).to_bytes(2, 'little')
+        made.append(dict(key=pack_key(p), kind=0 if p < 4 else 1, number=p % 4 + 1,
+                         what=('stage %d' if p < 4 else "stage %d's intro") % (p % 4 + 1), **{'from': [PAINTED[p]]}))
+        page[DIR + p * 16:DIR + p * 16 + 11] = dir_entry(p, rows, ncols)
         info['pictures'].append({'file': PAINTED[p], 'blocks': nblocks, 'columns': ncols, 'rows': rows,
-                                 'raw': len(blk) + sum(map(len, maps)), 'packed': len(entry),
-                                 'key': '0x%08X' % pack_key(p), 'streams': len(raw)})
+                                 'raw': size, 'packed': len(entry), 'key': '0x%08X' % pack_key(p),
+                                 'streams': len(raw)})
     ref = park_reference(ink)
     page[PARKREF:PARKREF + len(ref)] = ref
     if syms['page_code_end'] > 0x1600:
@@ -503,16 +510,239 @@ def present(paint_dir):
 def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(prog='python -m nexclash.green_beret_painted',
-                                 description='Green Beret: the painted stages as a toggle over the 1.3 builds.')
-    ap.add_argument('cmd', choices=['build'])
-    ap.add_argument('build_dir', help="auto's output folder (NAME_sprites_loading.nex, NAME_enhanced_loading.nex)")
-    ap.add_argument('paint_dir', help="the owner's painted pictures")
-    ap.add_argument('-o', '--out', default='.')
-    ap.add_argument('--name', default='green_beret')
+                                 description='Green Beret: the painted stages as a toggle over the 1.3 builds, their '
+                                             'pictures in the picture pack; the recipe\'s assets both ways.')
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    b = sub.add_parser('build', help='the toggle and the pack from the owner\'s paintings')
+    b.add_argument('build_dir', help="auto's output folder (NAME_sprites_loading.nex, NAME_enhanced_loading.nex)")
+    b.add_argument('paint_dir', help="the owner's painted pictures")
+    b.add_argument('-o', '--out', default='.')
+    b.add_argument('--name', default='green_beret')
+    e = sub.add_parser('export', help="the pack's entries as the recipe's files")
+    e.add_argument('nxb')
+    e.add_argument('folder')
+    i = sub.add_parser('import', help='the recipe\'s files (changed or not) back: the .nxc and the .nxb rebuilt')
+    for x, h in (('nxc', 'the patch'), ('nxb', 'its pack'), ('game', 'the original the patch is for'),
+                 ('folder', "the recipe's files")):
+        i.add_argument(x, help=h)
+    i.add_argument('-o', '--out', required=True, help='a folder for the rebuilt pair (same names)')
+    r = sub.add_parser('roundtrip', help='export, import unchanged, rebuild: byte for byte; then one real edit')
+    for x in ('nxc', 'nxb', 'game'):
+        r.add_argument(x)
     a = ap.parse_args(argv)
-    os.makedirs(a.out, exist_ok=True)
-    info = build(a.build_dir, a.paint_dir, a.out, a.name)
-    print(json.dumps({k: v for k, v in info.items() if k != 'palette'}, indent=1))
+    if a.cmd == 'build':
+        os.makedirs(a.out, exist_ok=True)
+        info = build(a.build_dir, a.paint_dir, a.out, a.name)
+        print(json.dumps({k: v for k, v in info.items() if k not in ('palette', 'pack')}, indent=1))
+        return 0
+    if a.cmd == 'export':
+        for k, f in export_assets(open(a.nxb, 'rb').read(), a.folder).items():
+            print('%-28s %s' % (k, os.path.join(a.folder, f)))
+        return 0
+    read = [open(x, 'rb').read() for x in (a.nxc, a.nxb, a.game)]
+    if a.cmd == 'import':
+        f, pk, changed = rebuild(read[0], read[2], read[1], a.folder)
+        os.makedirs(a.out, exist_ok=True)
+        for src, data in ((a.nxc, f), (a.nxb, pk)):
+            with open(os.path.join(a.out, os.path.basename(src)), 'wb') as out:
+                out.write(data)
+        print('changed: %s; .nxc %s, .nxb %s' % (', '.join(changed) or 'nothing', 'unchanged' if f == read[0] else
+                                                  'rebuilt', 'unchanged' if pk == read[1] else 'rebuilt'))
+        return 0
+    import tempfile
+    with tempfile.TemporaryDirectory() as work:
+        bad = roundtrip(read[0], read[2], read[1], work)
+    print('Round trip: %s' % ('FAILED %s' % bad if bad else 'PASSED'))
+    return 1 if bad else 0
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# The recipe's assets: every entry of the pack, both ways (codec CODEC, docs/formats/NXB.md). Export: each picture
+# as a PNG of its colours, the palette as a strip of 8 x 8 swatches. Import: the same files, changed or not, encoded
+# again as the build encodes the owner's pictures; unchanged, they give the pack byte for byte. Nothing in the .nxc
+# depends on a picture but its size (dir_entry), so an import that keeps every size leaves the .nxc as it is.
+# ---------------------------------------------------------------------------------------------------------------
+
+ASSETS = ['stage1-missile-base', 'stage2-harbour', 'stage3-bridge', 'stage4-prison-camp',
+          'stage-intro-1-missile-base', 'stage-intro-2-harbour', 'stage-intro-3-bridge', 'stage-intro-4-prison-camp']
+PALETTE_ASSET = 'layer2-palette'
+OWNER = 'nxc.nxb-entry@1'
+
+
+def colour_of(pair):
+    """A palette entry's two bytes (NEXTREG 0x44) -> the colour (each channel one of LEVELS)."""
+    hi, lo = pair
+    return LEVELS[hi >> 5], LEVELS[(hi >> 2) & 7], LEVELS[(hi & 3) << 1 | lo & 1]
+
+
+def palette_colours(data):
+    """The palette's entry -> its colours, index 1 on (index 0 is the transparent colour)."""
+    n = data[0] or 256
+    if len(data) != 1 + 2 * n or data[1:3] != bytes((TRANSPARENT, 1)):
+        raise ValueError('the palette entry is %d bytes for %d colours, or its index 0 is not 0xE3' % (len(data), n))
+    return [colour_of(data[1 + 2 * i:3 + 2 * i]) for i in range(1, n)]
+
+
+def entry_picture(data, cols):
+    """A picture's entry and the palette's colours -> rows of colours."""
+    rows, ncols, blks, maps = decode_entry(data)
+    blk, m = b''.join(blks), b''.join(maps)
+    if len(m) != rows * ncols * 2:
+        raise ValueError('its map holds %d bytes for %d x %d blocks' % (len(m), ncols, rows))
+    out = [[None] * (ncols * 8) for _ in range(rows * 8)]
+    for c in range(ncols):
+        for r in range(rows):
+            b = int.from_bytes(m[(c * rows + r) * 2:(c * rows + r) * 2 + 2], 'little') * 64
+            if b + 64 > len(blk):
+                raise ValueError('its map names block %d of %d' % (b // 64, len(blk) // 64))
+            for y in range(8):
+                row = out[r * 8 + y]
+                for x in range(8):
+                    i = blk[b + y * 8 + x]
+                    if not 1 <= i <= len(cols):
+                        raise ValueError('a pixel of index %d: the palette has 1 to %d' % (i, len(cols)))
+                    row[c * 8 + x] = cols[i - 1]
+    return out
+
+
+def _png(path, rows):
+    from PIL import Image
+    im = Image.new('RGB', (len(rows[0]), len(rows)))
+    im.putdata([c for row in rows for c in row])
+    im.save(path)
+
+
+def export_assets(pack, folder):
+    """The pack's every entry as the recipe's files in folder -> {asset ID: file name}."""
+    from . import nxb
+    os.makedirs(folder, exist_ok=True)
+    cols = palette_colours(nxb.entry(pack, KEY_PALETTE))
+    _png(os.path.join(folder, PALETTE_ASSET + '.png'),
+         [[c for c in cols for _ in range(8)] for _ in range(8)])
+    out = {PALETTE_ASSET: PALETTE_ASSET + '.png'}
+    for p, a in enumerate(ASSETS):
+        _png(os.path.join(folder, a + '.png'), entry_picture(nxb.entry(pack, pack_key(p)), cols))
+        out[a] = a + '.png'
+    return out
+
+
+def import_assets(pack, folder):
+    """The recipe's files in folder (changed or not) -> (the new pack, made, [asset IDs whose entries changed]).
+    The palette strip gives each index its colour: a colour changed there changes it in every picture, and a picture
+    may use any of its colours (or, where the strip changed one, the colour it had). A picture keeps its size."""
+    from . import nxb
+    from PIL import Image
+    old = palette_colours(nxb.entry(pack, KEY_PALETTE))
+    im = Image.open(os.path.join(folder, PALETTE_ASSET + '.png')).convert('RGB')
+    w, h = im.size
+    if h != 8 or w % 8 or not 8 <= w <= 255 * 8:
+        raise ValueError('%s.png is %d x %d: a strip of 8 x 8 swatches, 1 to 255 of them' % (PALETTE_ASSET, w, h))
+    px = im.load()
+    cols = []
+    for i in range(w // 8):
+        sw = {px[i * 8 + x, y] for x in range(8) for y in range(8)}
+        c = snap(px[i * 8, 0])
+        if len(sw) != 1 or c != px[i * 8, 0][:3]:
+            raise ValueError('%s.png swatch %d: one colour of the Next\'s 512, 8 x 8' % (PALETTE_ASSET, i + 1))
+        if nine_bit(c)[0] == TRANSPARENT:
+            raise ValueError('%s.png swatch %d is the transparent colour 0xE3' % (PALETTE_ASSET, i + 1))
+        cols.append(c)
+    if len(set(cols)) != len(cols):
+        raise ValueError('%s.png: a colour is in two swatches' % PALETTE_ASSET)
+    index = {c: i + 1 for i, c in enumerate(cols)}
+    for i, c in enumerate(old[:len(cols)]):
+        if c != cols[i] and c not in index:
+            index[c] = i + 1            # a colour the strip changed: the pictures' pixels of it follow
+    entries = {KEY_PALETTE: palette_entry(cols)}
+    changed = [PALETTE_ASSET] if entries[KEY_PALETTE] != nxb.entry(pack, KEY_PALETTE) else []
+    made = [dict(key=KEY_PALETTE, kind=2, number=0, what='the palette every picture uses (%d colours)' % len(cols),
+                 **{'from': [PALETTE_ASSET + '.png']})]
+    for p, a in enumerate(ASSETS):
+        rows, ncols = decode_entry(nxb.entry(pack, pack_key(p)))[:2]
+        pic = _rgb(os.path.join(folder, a + '.png'))
+        if (len(pic), len(pic[0])) != (rows * 8, ncols * 8):
+            raise ValueError('%s.png is %d x %d: it must stay %d x %d' % (a, len(pic[0]), len(pic), ncols * 8, rows * 8))
+        missing = sorted({c for row in pic for c in row} - set(index))
+        if missing:
+            raise ValueError('%s.png uses %d colour(s) not in %s.png, such as %s' % (
+                a, len(missing), PALETTE_ASSET, missing[:3]))
+        entry = picture_entry(p, pic, index, a + '.png')[0]
+        entries[pack_key(p)] = entry
+        if entry != nxb.entry(pack, pack_key(p)):
+            changed.append(a)
+        made.append(dict(key=pack_key(p), kind=0 if p < 4 else 1, number=p % 4 + 1,
+                         what=('stage %d' if p < 4 else "stage %d's intro") % (p % 4 + 1), **{'from': [a + '.png']}))
+    made.sort(key=lambda m: m['key'])
+    data, made = write_pack(entries, made)
+    return data, made, changed
+
+
+def rebuild(patch, game, pack, folder):
+    """The pair rebuilt from the recipe's files in folder with the original game -> (.nxc, .nxb, changed asset
+    IDs). The .nxc is the patch itself when every picture keeps its size (page 39's directory, checked against the
+    patch's own Painted scenery build); a size change is refused: rebuild from the paintings (auto)."""
+    from . import nxc, nxb
+    new, _made, changed = import_assets(pack, folder)
+    build = nxc.apply(patch, game=game, toggles=[PACK_TOGGLE])
+    banks = nex_banks(build)
+    page = build[page_offset(banks, CODE_PAGE):page_offset(banks, CODE_PAGE) + 8192]
+    for p in range(8):
+        rows, ncols = decode_entry(nxb.entry(new, pack_key(p)))[:2]
+        if page[DIR + p * 16:DIR + p * 16 + 11] != dir_entry(p, rows, ncols):
+            raise ValueError('%s: the patch\'s directory does not hold this size' % ASSETS[p])
+    return patch, new, changed
+
+
+def roundtrip(patch, game, pack, work, say=print):
+    """Export every entry, import them all unchanged, rebuild: the .nxc and the .nxb must come back byte for byte.
+    Then one real edit (a block of stage 1 to another palette colour): only that entry changes, it decodes to the
+    edited picture, and the .nxc stays. -> list of failures."""
+    import hashlib
+    from . import nxb
+    bad = []
+    folder = os.path.join(work, 'export')
+    files = export_assets(pack, folder)
+    f2, p2, changed = rebuild(patch, game, pack, folder)
+    say('Round trip: %d entries exported (%s), imported unchanged: .nxc %s, .nxb %s, changed %s' % (
+        len(files), ', '.join(sorted(files.values())), 'identical' if f2 == patch else 'DIFFERS',
+        'identical' if p2 == pack else 'DIFFERS', changed or 'none'))
+    if f2 != patch or p2 != pack or changed:
+        bad.append('unchanged import')
+    edit = os.path.join(work, 'edit')
+    export_assets(pack, edit)
+    cols = palette_colours(nxb.entry(pack, KEY_PALETTE))
+    pic = _rgb(os.path.join(edit, ASSETS[0] + '.png'))
+    want = next(c for c in cols if c != pic[0][0])
+    for y in range(8):
+        for x in range(8):
+            pic[y][x] = want
+    _png(os.path.join(edit, ASSETS[0] + '.png'), pic)
+    f3, p3, changed = rebuild(patch, game, pack, edit)
+    back = entry_picture(nxb.entry(p3, pack_key(0)), cols)
+    others = all(nxb.entry(p3, k) == nxb.entry(pack, k) for k in [KEY_PALETTE] + [pack_key(p) for p in range(1, 8)])
+    say('Edit      : stage 1\'s first block painted another palette colour: changed %s, the entry decodes to the '
+        'edited picture: %s, other entries identical: %s, .nxc %s, .nxb SHA-256 %s' % (
+            changed, back == pic, others, 'identical' if f3 == patch else 'DIFFERS',
+            hashlib.sha256(p3).hexdigest()[:16]))
+    if changed != [ASSETS[0]] or back != pic or not others or f3 != patch or nxb.tool_check(
+            p3, PACK_SYSTEM, PACK_GAME_ID, PACK_FITS, [CODEC]):
+        bad.append('edit')
+    pal = os.path.join(work, 'palette')
+    export_assets(pack, pal)
+    new = next(c for c in ((r, g, b) for r in LEVELS for g in LEVELS for b in LEVELS)
+               if c not in cols and nine_bit(c)[0] != TRANSPARENT)
+    strip = [[c for c in [new] + cols[1:] for _ in range(8)] for _ in range(8)]
+    _png(os.path.join(pal, PALETTE_ASSET + '.png'), strip)
+    f4, p4, changed = rebuild(patch, game, pack, pal)
+    cols4 = palette_colours(nxb.entry(p4, KEY_PALETTE))
+    follow = all(entry_picture(nxb.entry(p4, pack_key(p)), cols4) == [[new if c == cols[0] else c for c in row]
+                 for row in entry_picture(nxb.entry(pack, pack_key(p)), cols)] for p in range(8))
+    same = all(nxb.entry(p4, pack_key(p)) == nxb.entry(pack, pack_key(p)) for p in range(8))
+    say('Palette   : swatch 1 %s -> %s: changed %s, every picture follows it: %s, picture entries identical: %s, '
+        '.nxc %s' % (cols[0], new, changed, follow, same, 'identical' if f4 == patch else 'DIFFERS'))
+    if changed != [PALETTE_ASSET] or not follow or not same or f4 != patch:
+        bad.append('palette edit')
+    return bad
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -920,4 +1150,4 @@ def verify(nex_path, paint_dir, rzx_path, stop=None, say=None, pack=None, damage
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

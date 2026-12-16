@@ -40,7 +40,6 @@ COLPTR  EQU 0x6DF7              ; the reveal's attribute pointer (6652 adds 1 fi
 TRANSP  EQU 0xE3
 
 DIR     EQU 0x1A00              ; 8 pictures x 16 bytes (green_beret_painted.directory)
-PAL     EQU 0x1C00              ; count, then 9-bit pairs
 PARKREF EQU 0x1E00              ; 40 lines x 3 bytes: stage 1's ground at x 216-239 when FFB1 = 960
 SNAP    EQU 0x1600              ; the screen around an AB60 plot, before it (at most 512 bytes)
 UNDO    EQU 0x8000              ; AB60's opened pixels (page, address, painted value), put back at the next update:
