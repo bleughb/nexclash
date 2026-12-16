@@ -623,9 +623,10 @@ def import_recipe(folder):
     return n
 
 
-def recipe(patch, atlas, pack_name, pack_made):
+def recipe(patch, atlas, pack_name, pack_made, game):
     """What the .nxcr says beyond what nxcr.create reads from the patch: -> dict(descriptions, declarations, pending,
-    coverage). patch: the finished .nxc; pack_name: the .nxb beside it; pack_made: what its entry is made from."""
+    coverage). patch: the finished .nxc; pack_name: the .nxb beside it; pack_made: what its entry is made from; game:
+    the player's .tap (its SCREEN$ block's digest for the loading screen's preview)."""
     from . import nxc
     y = {k: int(v, 16) for k, v in load_profile()['painted_hooks']['syms'].items()}
     stream = {e['name'].decode('ascii'): e['stream'] for e in nxc.sets(patch)}
@@ -703,7 +704,10 @@ def recipe(patch, atlas, pack_name, pack_made):
                                                        kind='loading-screens', access='preview',
                                                        file='loading-screen.png',
                                                        codec='nxc.spectrum-loading-screen@1',
-                                                       params=dict(source='first-original', offset=191), spans=[])}),
+                                                       params=dict(source='first-original', offset=SCREEN_OFFSET,
+                                                                   sha256={'target-0': hashlib.sha256(
+                                                                       game[SCREEN_OFFSET:SCREEN_OFFSET + 6912])
+                                                                       .hexdigest()}), spans=[])}),
     }
     pending = {}
     for m in pack_made:
