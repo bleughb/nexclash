@@ -133,9 +133,11 @@ def im2_problem(regs, placed, original, reports=()):
 DEFAULTS = {1: 'every figure a sprite, from every caller of each plotter', 2: 'scenery, HUD, score and text stay on the ULA',
             3: 'depth follows the game\'s own rule', 4: 'colour: the figure\'s own, one per figure type',
             5: 'sprites off while menus, pause or message windows are up'}
-DEFAULT_LINE = re.compile(r'(?mi)^\s*[-*]\s*Default\s+([1-5])\s*:\s*(met|not covered)\b[\s:,-]*(.*)$')
-HIDE_WORDS = re.compile(r'(?i)hide|window|menu|pause|message|room')
-STANDS_FOR = 'a site or hook label whose name says hide, window, menu, pause, message or room'
+# within one line: a bare `- Default 3: met` must not take the next line as its evidence
+DEFAULT_LINE = re.compile(r'(?mi)^[ \t]*[-*][ \t]*Default[ \t]+([1-5])[ \t]*:[ \t]*(met|not covered)\b[ \t:,-]*(.*)$')
+HIDE_WORDS = re.compile(r'(?i)hide|window|menu|pause|message')
+STANDS_FOR = ('site or hook label whose name says hide, window, menu, pause or message, and no `- Default 5: met:` line naming '
+              'the site or label of the build that turns the sprites off')
 
 
 def changed_defaults(approved):
@@ -172,11 +174,16 @@ def default1_evidence(routines, sites, opens, dispositions, call_sites):
         '' if len(plots) == 1 else 's', ', '.join('0x%04X' % r for r in plots), 'it' if len(plots) == 1 else 'them')
 
 
-def default5_evidence(names):
-    """Default 5: at least one site or hook label of a hide type. names: sites table names and hook source labels."""
+def default5_evidence(names, said=''):
+    """Default 5: at least one site or hook label of a hide type. names: sites table names and hook source labels.
+    said: the notes' `- Default 5: met:` text; it counts when it names a site or label the build really has (a hide
+    hook under another name, e.g. sprites_off), so an honest build is never pushed to write `not covered`."""
     hit = sorted({n for n in names if HIDE_WORDS.search(n)})
     if hit:
         return True, 'hide-type sites or labels: %s' % ', '.join(hit[:4])
+    named = sorted({n for n in names if len(n) >= 3 and re.search(r'(?<![\w.])%s(?!\w|\.\w)' % re.escape(n), said or '')})
+    if named:
+        return True, 'the notes name %s, in the build\'s sites or hook labels: %s' % (', '.join(named[:4]), said)
     return False, 'no %s' % STANDS_FOR
 
 
@@ -244,6 +251,8 @@ def negatives_credit(checks):
                 dirty.append('%s covers frames 1-%d of %d%s' % (c['check'], f, max(of, want), ' (partial)' if how == 'partial' else ''))
     if dirty:
         return caught, [], 'the unbroken build is not clean over the same frames: ' + '; '.join(dirty[:3])
+    if not any(c.get('status') in ('pass', 'waived') for c in base):   # `not run` claims nothing (nexclash/runchecks.py)
+        return caught, [], 'no check of the unbroken build passed (none, or only `not run` / `not applicable`): nothing shows it clean'
     return caught, caught, ''
 
 
@@ -326,6 +335,14 @@ def selfcheck():
     want(not default1_evidence([(0x9938, 'figure plotter')], [('screen.clear', 0x8000)], [], {}, {})[0], 'bad: unhooked plotter is met')
     want(not default1_evidence([], [], [], {}, {})[0], 'bad: no figure plotter line is met')
     want(default5_evidence(['plotter.entry', 'local.window_open'])[0] and not default5_evidence(['plotter.entry', 'h_plot'])[0], 'default 5')
+    # T15: a room drawer is no hide hook; a hide hook under another name counts when the notes name it (a label the build has)
+    want(not default5_evidence(['plotter.entry', 'draw_room_tiles'])[0], 'bad: a room-drawing label met default 5')
+    said5 = 'local.sprites_off runs at each menu and window, frame 410 shows no sprites.'
+    want(default5_evidence(['plotter.entry', 'local.sprites_off'], said5)[0], 'good: the notes name the build\'s hide label')
+    want(not default5_evidence(['plotter.entry', 'local.sprites'], said5)[0] and not default5_evidence(['plotter.entry'], said5)[0],
+         'bad: default 5 met by a label the build does not have')
+    want(noted_defaults('- Default 3: met\n- Default 4: met: the build does this, see the look pictures\n') ==
+         {3: ('met', ''), 4: ('met', 'the build does this, see the look pictures')}, 'bad: a bare `met` took the next line as evidence')
     full = ''.join('- Default %d: met: the build does this, see the look pictures\n' % n for n in (2, 3, 4))
     lines, fail = defaults_check(full, '2026-12-01, defaults', {1: ev1, 5: (True, 'hide-type sites: local.window_open')})
     want(fail is None and len(lines) == 6 and all(' MET' in l for l in lines[1:]), 'good: all defaults met: %s %s' % (fail, lines))
@@ -348,6 +365,8 @@ def selfcheck():
     want(n == ['a', 'b', 'c'] and not why, 'good: a clean base counts its negatives: %r' % why)
     want(negatives_credit([rp(2000, 15000, 'as recorded'), negs])[1] == ['a', 'b', 'c'], 'good: a quick run (2000 of 15000 frames)')
     want(negatives_credit([rp(2000, 2000, 'as recorded')]) == ([], [], ''), 'no negatives: nothing claimed')
+    want(negatives_credit([negs])[1] == [] and negatives_credit([dict(rp(2000, 2000, 'as recorded'), status='not run'), negs])[1] == [],
+         'bad: negatives counted with no passing check of the unbroken build (T15)')
     c, n, why = negatives_credit([rp(2000, 2000, 'as recorded', 'fail'), negs])
     want(c == ['a', 'b', 'c'] and n == [] and 'not clean' in why, 'bad: negatives counted over a failing base')
     c, n, why = negatives_credit([rp(700, 2000, 'partial', 'incomplete'), negs])

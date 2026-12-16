@@ -887,8 +887,10 @@ def cmd_refs(a, stages):
 
 
 # Words that say the answer did not come from the user: chosen by the assistant, a standing instruction, silence (trials 2026-12).
-NOT_USER = re.compile(r"(?i)\b(assistant|standing instruction|did(?: not|n't) object|keep going|on (?:the user's|their|his|her) behalf|"
-                      r"no (?:answer|reply) (?:came|yet)|chosen by (?:me|the agent))\b")
+# The bare word "assistant" is not one of them: a user may name their assistant in a real answer (T15).
+NOT_USER = re.compile(r"(?i)\b((?:chosen|decided|picked|answered) by (?:me|the agent|(?:the |an |my )?assistant)|"
+                      r"assistant(?:'s)? (?:chose|decided|picked|choice)|standing instruction|did(?: not|n't) object|keep going|"
+                      r"on (?:the user's|their|his|her) behalf|no (?:answer|reply) (?:came|yet))\b")
 
 
 def approved_ok(ans):
@@ -1663,7 +1665,8 @@ def _b2_defaults(ctx):
     except (OSError, ValueError, AttributeError, TypeError):
         pass
     ev = {1: trialchecks.default1_evidence(_routine_rows(notes), rows, opens, {s: v[1] for s, v in named.items()}, calls),
-          5: trialchecks.default5_evidence([n for n, _ in rows] + labels)}
+          5: trialchecks.default5_evidence([n for n, _ in rows] + labels,
+                                           dict([trialchecks.noted_defaults(notes).get(5, ('', ''))]).get('met', ''))}
     lines, fail = trialchecks.defaults_check(notes, _note_line(notes, 'Approved'), ev)
     ctx.setdefault('report', []).extend(lines)
     return fail.replace('<slug>', ctx['slug']) if fail else None
@@ -3060,6 +3063,10 @@ def selfcheck_trials():
         want(_b2_defaults(ctx) is None and sum('MET' in l for l in ctx['report']) == 5, 'B2: every default met failed: %s' % ctx['report'])
         hooks(0x3A10, 0x38, label='blk')
         want((_b2_defaults(ctx) or '').startswith('Default 5'), 'B2: default 5 with no hide site or label passed')
+        put('games/zed.md', notes + '- Default 5: met: blk turns the sprites off at each window, frame 410\n')   # T15: a label the build has
+        want(_b2_defaults(ctx) is None, 'B2: default 5 met by the build\'s own hide label, named in the notes, failed')
+        put('games/zed.md', notes + '- Default 5: met: sprites_off turns the sprites off at each window\n')
+        want((_b2_defaults(ctx) or '').startswith('Default 5'), 'B2: default 5 met by a label the build does not have')
         put('games/zed.md', notes + '- Default 5: not covered: the game has no menu, pause or message window\n')
         want(_b2_defaults(ctx) is None, 'B2: an unmet default named as not covered failed')
         # (c) negatives: counted only over a clean unbroken build
@@ -3586,6 +3593,9 @@ def selfcheck_path():
                       'answered on the user\'s behalf'):
             want(not approved_ok('2026-12-15, ' + words), 'an Approved line that is not the user\'s answer passed: ' + words)
         want(approved_ok('2026-12-15, "defaults, but outline the bullets"'), 'a real answer refused')
+        for words in ('defaults; my assistant can pick the colours', 'yes, as the assistant suggested, defaults'):   # T15
+            want(approved_ok('2026-12-15, ' + words), 'a real answer that names the assistant refused: ' + words)
+        want(not approved_ok("2026-12-15, the assistant's choice: defaults"), 'an assistant\'s choice passed as the user\'s answer')
         for role in ('rectangle filler', 'pixel plotter', 'back buffer writer'):
             want(routine_problems('- Routine 0x9938: %s. Evidence: 0x9938 XOR (HL)\n' % role, fake) is None, 'role refused: ' + role)
         want('rectangle filler:' in routine_problems('- Routine 0x9938: blob. Evidence: 0x9938 XOR (HL)\n', fake), 'roles not explained')
