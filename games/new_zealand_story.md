@@ -4,7 +4,11 @@
 Stage: 5 (imported; rebuild byte-exact; v1.4 pace pass 2026-11-08, published)    State: engine + record on main's tape-set inputs (nexclash/tapeset.py); the
 four published v1.4 builds (v1.3 + the pace pass) rebuild byte for byte from either tape set; no RZX
 verifier in the engine (the proof is the run folder's replay suite, below).
-Start with: "Open" - the replay proof as this engine's verify().
+2026-12-16 (.nxb work, evidence/2026-12-16-nxb-new-zealand-story, stopped at step 2a): the 1.6 replay harness, unchanged,
+on this branch (e50e5f6b): 46 of its 85 jobs, all 18 plain runs, 12 of 18 Smooth, 7 of 34 Backdrops (88,500 frames,
+12,317 copies): state IDENTICAL, 0 faults; 9 of 9 negatives run caught. Not yet: the other 39 jobs, the port, the .nxb.
+Start with: the evidence README's "Resume": the 39 jobs left, then port the harness as verify() / unit_tests()
+(new_zealand_story_verify.py; the 17 .sna to specnext/reference), then the .nxb move (1.7, "Painted scenery").
 
 ## Inputs (the first tape-set game)
 - Start state = the record's snapshot: the 128K game loaded from Side A in an emulator, world 1 in memory, 500 frames
@@ -94,12 +98,18 @@ and off); a new life redraws the backdrop; title music and sound unchanged.
 - [backlog C2 #46] `auto` makes no .nxc for a tape-set build (nxcout skips it); nxc.py make --also does it by hand.
 - [deferred Open: reconsider when the replay harness is ported or RZX are recorded] NZS's proof is a JSON-input
   replay suite outside the contract; until then the record is rebuild-only and auto's Result says BUILT, never PASSED.
+- [deferred Open: reconsider when the harness is ported] The run folder no longer keeps three of the harness's inputs (tmp/w1.bin, files/nzs.tap,
+  v12/proof/default.jsonl): all are remade from the reference files (evidence/2026-12-16-nxb-new-zealand-story/scripts/setup.sh).
+  It needs SkoolKit 10.2 (intake/venv-2026-12): nexclash refuses the pilot venv's 10.1.
 - [doc docs/LEARNINGS.md §2.4 Recordings (Fuse / RZX)] Importing a build made on an older main: rebuild on main first
   (a shared stub piece had moved: 436 bytes); the engine's wrapper of the start-up tail takes *args and is restored.
 - [local: this game's own stub layout] v1.3's v2.10 fix-up was first made by the v2.10 fix's patch_nex on the four v1.2 builds; the engine now
   emits the same layout (_altrom_fill_v210), so the published bytes come from main's build, not a post-build patch.
 - [deferred Open: reconsider when a second tape game is imported] Nothing checks the start state came from the tapes
   (the .nxc TAP1 rule: every 16+-byte run the tapes hold, in place); one more game makes it a shared check.
+
+## Lesson use
+- [none: the harness and the run folder's notes were enough; no lesson was read]
 
 ## Technique use
 - patch.whole-altrom-image: no help: the published builds keep the ROM3 fill (+ v1.3's v2.10 fix-ups, local layout)
