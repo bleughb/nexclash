@@ -16,7 +16,7 @@ games/3d_stock_car_championship.md):
 Hooks (asm/stock_car_3d_hooks.asm, alt ROM image 1, stateless): the overlay of docs/techniques
 patch.xor-overlay-keep-ula - the game draws its cars as before; the six colour writes are removed
 (no clash) and one sprite per car, set when the draw routine has settled each car's move, covers the car's ink
-in the car's colour. Options, each its own build (auto): painted cars, engine sound, painted circuits (2MB).
+in the car's colour. Options, each its own build (auto): painted cars, engine sound, painted scenery, the circuits' and menu's pictures read from the .nxb picture pack beside the patch.
 """
 from . import enginekit, l2pal, nxb
 import collections
@@ -1226,10 +1226,13 @@ def auto(a, z80, name, out, say):
     say('Plain     : %s  %s  boot %s  (tail 0x%04X = printer buffer, never touched in the reference RZX)' % (
         os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200], TAIL_ADDR))
     ok = not bad
+    # A test build for a loader that does not write the pack's path yet: the path written into every build.
+    pack_path = getattr(a, 'pack_path', None) or os.environ.get('NEXCLASH_PACK_PATH') or None
+    a.pack_path = pack_path
 
     def build(suffix, label, sound, backdrops, painted):
         nonlocal ok
-        patch = StockCar3dPatch(sound=sound, backdrops=backdrops, painted=painted, pack_path=getattr(a, 'pack_path', None))
+        patch = StockCar3dPatch(sound=sound, backdrops=backdrops, painted=painted, pack_path=pack_path)
         path = os.path.join(out, name + suffix)
         conv = zt.convert(z80, path, None, True, quiet=True, patch=patch)
         wrong = check(path, z80, patch, (conv[1], conv[1] + len(conv[2])))
