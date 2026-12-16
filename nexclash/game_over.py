@@ -1239,8 +1239,8 @@ def _negative(z80, name, rzx, stop, mode='default'):
 
 def _verify(z80, mode, path, quick):
     """One replay in a process of its own: -> (mode, path, Counter, examples, states)."""
-    c, ex, got = verify(_patch(z80, mode), path, stop=quick, collect=1 if mode == 'enhanced_painted' else 0)
-    return mode, path, c, dict(ex), got
+    c, ex, *got = verify(_patch(z80, mode), path, stop=quick, collect=1 if mode == 'enhanced_painted' else 0)
+    return mode, path, c, dict(ex), got[0] if got else []
 
 
 def auto(a, z80, name, out, say):
