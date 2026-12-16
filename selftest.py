@@ -16,7 +16,8 @@
     python selftest.py --plan              what --affected would do, without running anything
     python selftest.py --tools             the analysis commands (inspect/scan/isr/cost) and the .nxc output
                                            on Chuckie Egg, records.plan() on synthetic stamps, and the shared
-                                           hook library's unit tests + negative controls (nexclash/hooklib.py)
+                                           hook library's unit tests + negative controls (nexclash/hooklib.py,
+                                           nexclash/nxbreader.py: the .nxb reader)
     python selftest.py --rules             the dependency rule (records.py), no game data; CI runs it.
     python selftest.py --adopt-dispatch    give current checked stamps their dispatch digest and `via` (records.py), no
                                            rebuild; touches nothing else and no record that is due.
@@ -1914,6 +1915,10 @@ def tools_check(src, ci=False):
             hbad = ci_known_open(hbad)
         print('%-4s tools: %s%s' % ('OK' if not hbad else 'FAIL', name, '' if not hbad else ' (%s)' % str(hbad)[:200]))
         cbad += len(hbad)
+    from nexclash import nxbreader              # the shared .nxb reader (asm/lib/nxb_reader.asm)
+    for name, xbad in nxbreader.selfcheck():
+        print('%-4s tools: %s%s' % ('OK' if not xbad else 'FAIL', name, '' if not xbad else ' (%s)' % str(xbad)[:200]))
+        cbad += len(xbad)
     from nexclash import dma_check
     dbad = dma_check.selfcheck()
     print('%-4s tools: DMA policies, assembled hooks, functional model, negative controls and profiler%s' % (
