@@ -453,6 +453,11 @@ class GreenBeretPatch:
                 for page, offset, lines in figure_planes(self.index, self.prof):
                     self.colour_pages[page][offset:offset + 32 * lines] = IMPORTED['figure-colours'][at:at + 32 * lines]
                     at += 32 * lines
+            if 'figure-colours-spare' in IMPORTED:
+                at = 0
+                for page, offset, length in spare_pieces(figure_planes(self.index, self.prof), len(images(self.prof))):
+                    self.colour_pages[page][offset:offset + length] = IMPORTED['figure-colours-spare'][at:at + length]
+                    at += length
             table = bytearray(4096)
             for gfx, _, _, _ in images(self.prof):
                 table[gfx >> 4] = art.group(gfx) << 4
@@ -1814,8 +1819,8 @@ def loading_screen_feature(screen):
 IMPORTED = {}
 STUB_AT = (10, 4096)        # a build's stub_extra (the setup code and the data after it): bank 10 from offset 4096
 INTRO_MAP = 40 * 32         # the intro tilemap's map, before its tiles (green_beret_intro.tile_data)
-FIGURE_ASSETS = ('figure-patterns', 'figure-palette', 'figure-ring-colour', 'figure-colours', 'figure-group-palettes',
-                 'figure-groups', 'intro-palette', 'intro-map', 'intro-tiles')
+FIGURE_ASSETS = ('figure-patterns', 'figure-palette', 'figure-ring-colour', 'figure-colours', 'figure-colours-spare',
+                 'figure-group-palettes', 'figure-groups', 'intro-palette', 'intro-map', 'intro-tiles')
 
 
 def sprite_colours(setup):
@@ -1834,6 +1839,28 @@ def figure_planes(index, prof=None):
     for k in range(int.from_bytes(index[0:2], 'little')):
         lo, hi, page, alo, ahi = index[2 + 5 * k:7 + 5 * k]
         out.append((page, (alo | ahi << 8) - 0xC000, lines[lo | hi << 8]))
+    return out
+
+
+def spare_pieces(planes, n):
+    """The bytes of Enhanced's colour pages that hold no plane where the Spectrum view holds its n figure patterns (the
+    first 512 * n bytes from bank 14): [(page, offset in it, length)]. Enhanced's build leaves them 0 and never reads
+    them; a set stores only where its build differs from the base, so those equal to a pattern byte are the base's."""
+    used = {}
+    for page, offset, lines in planes:
+        used.setdefault(page, []).append((offset, offset + 32 * lines))
+    out, page, left = [], 2 * COLOUR_BANKS[0], 512 * n
+    while left > 0:
+        end, at = min(8192, left), 0
+        for start, stop in sorted(used.get(page, [])):
+            if start >= end:
+                break
+            if start > at:
+                out.append((page, at, start - at))
+            at = max(at, stop)
+        if at < end:
+            out.append((page, at, end - at))
+        page, left = page + 1, left - 8192
     return out
 
 
@@ -1868,6 +1895,8 @@ def figure_assets(planes, prof=None):
     at = len(bytes.fromhex(ah['setup'])) + groups + len(bytes.fromhex(ah['introsetup']))
     tiles = len(intro.tile_data(lambda a: 0)) - INTRO_MAP
     spectrum = 'The Spectrum colours (Enhanced off)'
+    spare = spare_pieces(planes, n)
+    spare_length = sum(length for _p, _o, length in spare)
     return {
         'figure-patterns': ('base', 'Figure patterns (%d images, 32 x 32)' % n, 'sprites', 'nxc.image-4bpp@1',
                             dict(width=32, height=32, per_row=16,
@@ -1888,6 +1917,12 @@ def figure_assets(planes, prof=None):
                            "Enhanced: Jon Attree's colours over each figure image that has them, in the order of the "
                            "index (bank 13). An index 0 to 15 is that colour of the image's group palette; 16 + a "
                            "colour (magenta) keeps the game's own pixel there."),
+        'figure-colours-spare': ('set-0', 'Colour plane pages, unused (%d bytes)' % spare_length, 'sprites',
+                                 'nxc.tilemap-8bit@1', dict(columns=32, rows=spare_length // 32), _spans(spare),
+                                 "Enhanced: the bytes of the colour plane pages that no plane uses, where the Spectrum "
+                                 "view keeps its figure patterns (the end of a page a plane did not fit), 32 a row. "
+                                 "Enhanced never reads them (0). They are Enhanced's, so a change to the figure "
+                                 "patterns stays out of Enhanced."),
         'figure-group-palettes': ('set-0', 'Figure palettes (9 groups of 16)', 'palettes', 'nxc.next-palette@1', {},
                                   stub(len(bytes.fromhex(ah['setup'])) + 1, groups - 1),
                                   "Enhanced: a row of 16 for each group (%s); 0 clear, 1 the light fill, 2 the black "

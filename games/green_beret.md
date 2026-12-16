@@ -37,8 +37,8 @@ pack of another game_id, fits or codec: its header read (512 bytes), refused, th
 OverSpec (NextZXOS, nxc's loader): card reads in the two intros only; stage 2 spoilt: it alone unpainted; another
 game's pack: refused at its header.
 The .nxc: 65,292 bytes (1.4: 108,334), the toggle 5,391 bytes (1.4: 49,038).
-Masks (2026-12-16, evidence/2026-12-16-nxcr-masks): pending assets masked in their owner's views, .nxc, .nxb, .nfo
-unchanged; nxc PR #78's check clean (6 unmasked before); each edit reaches its owner's views, as the toolkit's does.
+Recipe fixes (2026-12-16, evidence/2026-12-16-nxcr-masks; .nxcr only): pending assets masked; `figure-colours-spare`
+(Enhanced's unused plane bytes): a pattern edit reaches Enhanced nowhere, nxc's import == the toolkit's build.
 
 ## Painted scenery: the design (1.4, 2026-12-01; pilot runs/green_beret/painted-scenery)
 A toggle over 1.3 (kind 3): off is 1.3 byte for byte; on, the owner's painted stages scroll on Layer 2 under the
@@ -157,8 +157,8 @@ ALWAYS-ASK, decided here: solid: follows the mask everywhere, so in the sky (y <
   and its CRC) fits one intro column, so nothing streams; the verifier counts card reads by hook.
 - [local: OverSpec card reads] A breakpoint stop refuses `keys`: log instead (`watch_io` port 0xE7, the card's chip
   select, and `watch` FFB1, `log: 1`). A state saved at the patch menu holds the .nxc it read.
-- [deferred Open: reconsider when nxc pins a set's bytes under a base edit] Set chunks are diffs: base bytes
-  Enhanced equals (figure-patterns 39,220 of 68,608, palette 2 of 14) show there; nxc edits them, the toolkit not.
+- [local: figure-colours-spare] Set chunks are diffs: base bytes a set equals show in its views unless an asset of
+  the set holds them (nxc keeps those under a base edit): give such bytes an asset of the set.
 
 ## Friction
 - reuse: [none: engine came whole from the pilot clone]
