@@ -32,11 +32,9 @@ CARS    EQU 0xD900
 NCARS   EQU 0xF994
 IMAGES  EQU 28
 L2BANK  EQU 16
-PACK_PAGE EQU 26                ; bank 13's lower page: the picture pack's reader (pk_show), its path and its state
+PACK_PAGE EQU 26                ; bank 13's lower page: the picture pack's reader (nxb_run), its path and its state
 BUF     EQU 42                  ; banks 21 to 24 (pages 42 to 49): a picture as read from the pack, 64K at most
 MAXE    EQU 32                  ; entries a pack may hold
-HEADER  EQU 512                 ; a pack's header
-L2HEAD  EQU 532                 ; an entry's palette and streams' lengths, before its streams
 MENU    EQU 1                   ; the menu picture's key in the hooks (no track's data is there)
 
         ORG 0x386E
@@ -333,13 +331,13 @@ e_track:
         jp 0xD27E
 
 ; Show the picture for DE (a circuit's track data address as at 0xD4B9, or MENU) from the picture pack: the
-; reader is in RAM, the pack page (pk_show), as the card's calls need it. The game's stack may be in slot 7,
+; reader is in RAM, the pack page (nxb_run), as the card's calls need it. The game's stack may be in slot 7,
 ; where the pack page goes, so the call is made on a stack of the pack page's own; the game's SP is kept there.
 ; Keeps every register but AF; slot 7 back to the game's page.
 show:   nextreg 0x57,PACK_PAGE
         ld (pk_gsp),sp
         ld sp,pk_tstack
-        call pk_show
+        call nxb_run
         ld sp,(pk_gsp)
         nextreg 0x57,1
         ret
@@ -402,8 +400,8 @@ setup:  nextreg 0x57,22             ; bank 11, lower page at 0xE000
         or 0xE0
         nextreg 0x09,a
         nextreg 0x57,PACK_PAGE      ; the game starts on its menu, with no clear: its picture from the pack now,
-        ld de,MENU                  ; if Painted scenery is on and the loader found the pack (pk_show keeps the
-        call pk_show                ; stub's slot 6 and stack: it runs on its own)
+        ld de,MENU                  ; if Painted scenery is on and the loader found the pack (nxb_run keeps the
+        call nxb_run                ; stub's slot 6 and stack: it runs on its own)
         nextreg 0x57,21
         ret
 upload: ld bc,0x005B
@@ -415,127 +413,33 @@ setup_end:
 
 
 ; ---- The picture pack reader: the pack page (bank 13's lower page, PACK_PAGE), at slot 7 while it runs. ----
-; Painted scenery's pictures are not in the .nex: they are in the .nxb beside the patch (docs/formats/NXB.md),
-; whose path the loader writes into pk_path when the option is on and the pack passed its menu check. An entry is
-; one circuit's picture (kind 0, its number) or the menu's (kind 1, number 0), in codec nxc.layer2-320x256-zx0@1:
-; the palette (512 bytes), the ten streams' lengths (2 bytes each), then ten ZX0 streams, one for each 8K of Layer 2.
-; At first need the pack is opened (read only) and its header and table read and checked once: header CRC, the
-; table's CRC, keys ascending, entries in place. Each picture is then found by a binary search of the table, read
-; whole into BUF (banks 21-24, memory every Next has), its CRC-32 checked the first time it is read this session,
-; and unpacked into Layer 2. Any failure: no picture for it (Layer 2 off, the game's own scenery), and the game plays
-; on; a pack that fails its checks gives none this session. The card is reached through NextZXOS's esxDOS API (RST 8)
-; as the card test did: the DivMMC automap on only around each call, the 48K ROM in slots 0 and 1 (the alternate
-; ROM off), interrupts off; the code, its stack, the path and every buffer above 0x4000.
+; Painted scenery's pictures are not in the .nex: they are in the .nxb beside the patch, read by the shared reader
+; (lib/nxb_reader.asm, docs/formats/NXB.md), whose path the loader writes into nxb_path (INF1 pack_path=13:1024) when
+; the option is on and the pack passed its menu check. An entry is one circuit's picture (kind 0, its number) or the
+; menu's (kind 1, number 0), in codec nxc.layer2-320x256-zx0@1 (lib/nxb_l2zx0.asm). Each picture is read whole into
+; the buffer (banks 21-24, memory every Next has), its CRC-32 checked the first time it is read this session, and
+; unpacked into Layer 2. Any failure: no picture for it (Layer 2 off, the game's own scenery), and the game plays on.
         ORG 0xE000
-pk_crc:  ds 1024                ; CRC-32, a table for each of its four bytes (0xE000, 0xE100, ...): the build writes it
-pk_path: ds 256                 ; the pack's path, ending in 0: the loader writes it (INF1 pack_path=13:1024). 0: none
-pk_head: ds 512                 ; the pack's header, as read
-pk_table: ds 16*MAXE            ; its table, as read: key, offset, length, CRC-32, 4 bytes each
+NXB_MAXE  EQU MAXE
+NXB_BUF   EQU BUF
+NXB_STACK EQU pk_stack
+NXB_L2BANK EQU L2BANK
+        INCLUDE "lib/nxb_reader.asm"
+        INCLUDE "lib/nxb_l2zx0.asm"
 pk_tracks: ds 2*MAXE            ; circuit n's track data address (as at 0xD4B9) at 2 * (n - 1), 0 after the last: the build
 pk_on:   db 0                   ; 1: Painted scenery on (the option's build sets it)
-pk_state: db 0                  ; 0: the pack not opened yet; 1: open and checked; 2: no pictures this session
-pk_handle: db 0
 pk_held: dw 0                   ; the picture Layer 2 holds (the hook's key: a track data address, or MENU); 0 none
-pk_pass: ds MAXE/8              ; a bit an entry: its CRC passed this session
-pk_bad:  ds MAXE/8              ; a bit an entry: it failed, it is not read again
 pk_gsp:  dw 0                   ; show: the game's SP
-pk_sp:   dw 0                   ; pk_show: its caller's SP
-pk_m4:   db 0                   ; slots 4, 5, 6 as pk_show found them
-pk_m5:   db 0
-pk_m6:   db 0
-pk_0a:   db 0                   ; NR 0x0A, 0x8C, 0x50, 0x51 as a card call found them
-pk_8c:   db 0
-pk_50:   db 0
-pk_51:   db 0
 pk_hkey: dw 0                   ; the hook's key being shown
-pk_key:  ds 4                   ; its key in the pack
-pk_idx:  db 0                   ; its place in the table
-pk_mask: db 0                   ; its bit in pk_pass and pk_bad
-pk_boff: dw 0                   ; and that bit's byte
-pk_ent:  ds 16                  ; its table entry
-pk_end:  ds 4                   ; the table check: where the entry before ends
-pk_crcv: ds 4                   ; a CRC-32 being worked out
-pk_lens: ds 20                  ; the ten streams' lengths
-pk_at:   dw 0                   ; the next stream's place in the entry
-pk_pg:   db 0                   ; the buffer page at slot 6
-pk_magic: db "NXBP",1           ; magic and version_major
 
-; pk_show: DE = the hook's key (a circuit's track data address, or MENU). Its caller has this page at slot 7 and
-; its stack anywhere (in slot 6 too: the setup's): this runs on its own stack at the top of this page. Shows that
+; nxb_job (the reader's nxb_run calls it): DE = the hook's key (a circuit's track data address, or MENU). Shows that
 ; picture in Layer 2 and turns Layer 2 on when the pack has it and it reads and passes; otherwise Layer 2 off.
-; Every register kept, the alternate set and IX, IY too; interrupts as they were; slots 4 to 6, the CPU speed, the
-; DivMMC automap, the alternate ROM and slots 0 and 1 as they were.
-pk_show:
-        ld (pk_sp),sp
-        ld sp,pk_stack
-        push af
-        push bc
-        push de
-        push hl
-        push ix
-        push iy
-        exx
-        push bc
-        push de
-        push hl
-        exx
-        ex af,af'
-        push af
-        ex af,af'
-        ld a,i
-        jp pe,.iff              ; on
-        ld a,i                  ; off, or an interrupt taken at the end of the first read (card patch.iff-safe-read)
-.iff:   push af                 ; P/V = interrupts were on
-        di
-        push de
-        ld a,0x07
-        call nrd
-        and 3
-        ld (.speed + 3),a       ; the speed the game runs at, put back at the end
-        nextreg 0x07,3          ; 28 MHz for the reads, the check and the unpacking
-        ld a,0x54
-        call nrd
-        ld (pk_m4),a
-        ld a,0x55
-        call nrd
-        ld (pk_m5),a
-        ld a,0x56
-        call nrd
-        ld (pk_m6),a
-        pop de
+nxb_job:
         call pk_go
         ld a,0x80               ; NC: Layer 2 holds the picture: on
         jr nc,.l2
         xor a                   ; no picture: off, the game's own scenery
 .l2:    nextreg 0x69,a
-        ld a,(pk_m4)
-        nextreg 0x54,a
-        ld a,(pk_m5)
-        nextreg 0x55,a
-        ld a,(pk_m6)
-        nextreg 0x56,a
-.speed: nextreg 0x07,0          ; (its value written above)
-        pop af
-        ld a,0xFB               ; EI, if interrupts were on
-        jp pe,.ei
-        xor a                   ; NOP
-.ei:    ld (.eiop),a
-        ex af,af'
-        pop af
-        ex af,af'
-        exx
-        pop hl
-        pop de
-        pop bc
-        exx
-        pop iy
-        pop ix
-        pop hl
-        pop de
-        pop bc
-        pop af
-        ld sp,(pk_sp)
-.eiop:  nop
         ret
 
 ; pk_go: DE = the hook's key. NC: Layer 2 holds its picture; carry: no picture for it.
@@ -543,14 +447,8 @@ pk_go:  ld a,(pk_on)
         or a
         scf
         ret z                   ; Painted scenery off
-        ld a,(pk_path)
-        or a
-        scf
-        ret z                   ; no pack: the loader found none, or an older loader that writes no path
-        ld a,(pk_state)
-        cp 2
-        scf
-        ret z                   ; the pack failed its checks this session
+        call nxb_avail
+        ret c                   ; no pack, or it failed its checks this session
         ld (pk_hkey),de
         ld hl,(pk_held)
         or a
@@ -581,611 +479,23 @@ pk_go:  ld a,(pk_on)
         inc ix
         inc bc
         jr .t
-.key:   ld (pk_key),bc
-        ld (pk_key+2),hl
-        ld a,(pk_state)
-        or a
-        call z,pk_open          ; first need: the pack opened, its header and table read and checked
-        ld a,(pk_state)
-        dec a
-        scf
-        ret nz
-        call pk_search          ; IX = its entry, A = its place
-        ret c                   ; not in the pack: no picture
-        call bitof
-        ld hl,pk_bad
-        add hl,de
-        and (hl)
-        scf
-        ret nz                  ; it failed before: not read again
-        push ix
-        pop hl
-        ld de,pk_ent
-        ld bc,16
-        ldir
-        ld hl,(pk_ent+10)
-        ld a,h
-        or l
-        jr nz,.bad              ; 64K or more: more than the buffer holds
-        ld hl,(pk_ent+8)
-        ld de,L2HEAD
-        or a
-        sbc hl,de
-        jr c,.bad               ; shorter than its palette and lengths
-        call pk_read
-        jr c,.bad
-        ld de,(pk_boff)
-        ld hl,pk_pass
-        add hl,de
-        ld a,(pk_mask)
-        and (hl)
-        jr nz,.ok               ; its CRC passed before this session
-        call pk_check
-        jr c,.bad
-        ld de,(pk_boff)
-        ld hl,pk_pass
-        add hl,de
-        ld a,(pk_mask)
-        or (hl)
-        ld (hl),a
-.ok:    call pk_unpack
-        ret nc
-.bad:   ld de,(pk_boff)
-        ld hl,pk_bad
-        add hl,de
-        ld a,(pk_mask)
-        or (hl)
-        ld (hl),a
-        scf
-        ret
-
-; bitof: A = an entry's place -> A = (pk_mask) its bit, DE = (pk_boff) the bit's byte.
-bitof:  ld c,a
-        srl a
-        srl a
-        srl a
-        ld e,a
-        ld d,0
-        ld (pk_boff),de
-        ld a,c
-        and 7
-        ld b,a
-        inc b
-        ld a,0x80
-.s:     rlca
-        djnz .s
-        ld (pk_mask),a
-        ret
-
-; pk_open: F_OPEN the path, read only; the header (512 bytes) and the table read and checked. pk_state 1 if they
-; pass, 2 if not (no pictures this session).
-pk_open:
-        ld a,2
-        ld (pk_state),a
-        ld ix,pk_path
-        ld a,'*'                ; the current drive, unless the path names one
-        ld b,0x01               ; read; the file must be there
-        call esx_pre
-        rst 8
-        db 0x9A                 ; F_OPEN: A = drive, IX = name, B = mode -> A = handle
-        call esx_post
-        ret c                   ; no such file, or the card's error
-        ld (pk_handle),a
-        ld ix,pk_head
-        ld bc,512
-        call pk_fread
-        jp c,.close
-        ld hl,pk_head
-        ld de,pk_magic
-        ld b,5
-.m:     ld a,(de)
-        cp (hl)
-        jp nz,.close
-        inc hl
-        inc de
-        djnz .m
-        ld hl,(pk_head+6)
-        ld de,HEADER
-        or a
-        sbc hl,de
-        jp nz,.close            ; header_size
-        ld hl,(pk_head+14)
-        ld de,16
-        sbc hl,de
-        jp nz,.close            ; entry_size
-        ld hl,(pk_head+12)
-        ld a,h
-        or a
-        jp nz,.close
-        ld a,l
-        or a
-        jp z,.close
-        cp MAXE+1
-        jp nc,.close            ; entry_count: 1 to MAXE
-        call crc_init
-        ld hl,pk_head
-        ld bc,508
-        call crc_run
-        ld de,pk_head+508
-        call crc_cmp
-        jp c,.close             ; header_crc
-        ld hl,(pk_head+12)
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        push hl
-        ld b,h
-        ld c,l
-        ld ix,pk_table
-        call pk_fread           ; the table follows the header
-        pop bc
-        jp c,.close
-        push bc
-        call crc_init
-        ld hl,pk_table
-        call crc_run
-        ld de,pk_head+16
-        call crc_cmp
-        pop hl                  ; 16 x entry_count
-        jp c,.close             ; table_crc
-        ld de,HEADER
-        add hl,de
-        ld (pk_end),hl          ; the first entry starts at or after the table's end
-        ld hl,0
-        ld (pk_end+2),hl
-        ld ix,pk_table
-        ld a,(pk_head+12)
-        ld b,a
-.e:     push bc
-        ld a,(pk_head+12)
-        cp b
-        jr z,.first
-        push ix
-        pop de                  ; this key
-        ld hl,-16
-        add hl,de               ; the one before
-        call cmp32
-        jp nc,.out              ; keys strictly ascending
-.first: push ix
-        pop hl
-        ld de,4
-        add hl,de               ; its offset
-        ld de,pk_end
-        call cmp32
-        jp c,.out               ; before the end of the one before
-        ld a,(ix+8)
-        or (ix+9)
-        or (ix+10)
-        or (ix+11)
-        jp z,.out               ; length 0
-        ld l,(ix+4)             ; pk_end = offset + length
-        ld h,(ix+5)
-        ld e,(ix+8)
-        ld d,(ix+9)
-        add hl,de
-        ld (pk_end),hl
-        ld l,(ix+6)
-        ld h,(ix+7)
-        ld e,(ix+10)
-        ld d,(ix+11)
-        adc hl,de
-        ld (pk_end+2),hl
-        jp c,.out
-        ld hl,pk_head+8         ; file_length
-        ld de,pk_end
-        call cmp32
-        jp c,.out               ; it ends past the file
-        ld de,16
-        add ix,de
-        pop bc
-        djnz .e
-        ld a,1
-        ld (pk_state),a
-        ret
-.out:   pop bc
-.close: ld a,(pk_handle)
-        call esx_pre
-        rst 8
-        db 0x9B                 ; F_CLOSE
-        call esx_post
-        ret
-
-; pk_fread: BC bytes from the pack where it stands to IX (above 0x4000). Carry: the card's error, or fewer bytes.
-pk_fread:
-        push bc
-        ld a,(pk_handle)
-        call esx_pre
-        rst 8
-        db 0x9D                 ; F_READ: A = handle, IX = where, BC = bytes -> BC = bytes read
-        call esx_post
-        pop hl
+.key:   call nxb_find           ; the pack opened and checked at first need, the entry looked up
         ret c
-        or a
-        sbc hl,bc
-        ret z
-        scf
-        ret
-
-; pk_search: pk_key in the table (a binary search) -> IX = its entry, A = its place. Carry: not in the pack.
-pk_search:
-        ld a,(pk_head+12)
-        ld b,a                  ; above the last place it can be
-        ld c,0                  ; the first place it can be
-.l:     ld a,c
-        cp b
-        ccf
-        ret c                   ; none left: not there
-        add a,b
-        rra
-        ld (pk_idx),a
-        ld l,a
-        ld h,0
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        ld de,pk_table
-        add hl,de
-        push hl
-        pop ix
-        ld de,pk_key
-        push bc
-        call cmp32
-        pop bc
-        jr z,.f
-        ld a,(pk_idx)
-        jr c,.up
-        ld b,a                  ; it is before this one
-        jr .l
-.up:    inc a
-        ld c,a                  ; it is after this one
-        jr .l
-.f:     ld a,(pk_idx)
-        or a
-        ret
-
-; cmp32: the 4-byte numbers at HL and DE (least significant first). Carry: (HL) < (DE); Z: equal. Keeps HL, DE.
-cmp32:  push hl
-        push de
-        inc hl
-        inc hl
-        inc hl
-        inc de
-        inc de
-        inc de
-        ld b,4
-.l:     ld a,(de)
-        ld c,a
-        ld a,(hl)
-        cp c
-        jr nz,.x
-        dec hl
-        dec de
-        djnz .l
-.x:     pop de
-        pop hl
-        ret
-
-; pk_read: the entry pk_ent names into the buffer, from page BUF on, 8K at a time through slot 6. Carry: not read.
-pk_read:
-        ld de,(pk_ent+4)
-        ld bc,(pk_ent+6)        ; BCDE = its offset
-        ld a,(pk_handle)
-        ld ix,0                 ; IXL = 0: from the start of the file
-        call esx_pre
-        rst 8
-        db 0x9F                 ; F_SEEK
-        call esx_post
+        ld de,NXB_L2HEAD
+        call nxb_load           ; read whole, its CRC checked once this session
         ret c
-        ld hl,(pk_ent+8)        ; HL = bytes left
-        ld a,BUF
-.p:     ld (pk_pg),a
-        nextreg 0x56,a
-        ld bc,0x2000
-        push hl
-        or a
-        sbc hl,bc
-        pop hl
-        jr nc,.n                ; 8K or more left: a whole page
-        ld b,h
-        ld c,l
-.n:     push hl
-        push bc
-        ld ix,0xC000
-        call pk_fread
-        pop de
-        pop hl
-        ret c
-        or a
-        sbc hl,de
-        ret z                   ; all of it (NC)
-        ld a,(pk_pg)
-        inc a
-        jr .p
-
-; pk_check: the CRC-32 of the entry in the buffer, against its table's. Carry: it differs.
-pk_check:
-        call crc_init
-        ld hl,(pk_ent+8)
-        ld a,BUF
-.p:     ld (pk_pg),a
-        nextreg 0x56,a
-        ld bc,0x2000
-        push hl
-        or a
-        sbc hl,bc
-        pop hl
-        jr nc,.n
-        ld b,h
-        ld c,l
-.n:     push hl
-        push bc
-        ld hl,0xC000
-        call crc_run
-        pop de
-        pop hl
-        or a
-        sbc hl,de
-        jr z,.done
-        ld a,(pk_pg)
-        inc a
-        jr .p
-.done:  ld de,pk_ent+12
-; crc_cmp: the CRC-32 worked out, against the 4 bytes at DE. Carry: they differ.
-crc_cmp:
-        ld hl,pk_crcv
-        ld b,4
-.c:     ld a,(de)
-        cpl                     ; (the value worked out is kept uncomplemented)
-        cp (hl)
-        scf
-        ret nz
-        inc hl
-        inc de
-        djnz .c
-        or a
-        ret
-crc_init:
-        ld hl,0xFFFF
-        ld (pk_crcv),hl
-        ld (pk_crcv+2),hl
-        ret
-; crc_run: BC bytes (1 or more) at HL into the CRC-32 being worked out (pk_crcv): a table look-up a byte, 113 T-states.
-; Uses the alternate set (pk_show keeps the game's).
-crc_run:
-        ld a,c
-        ld c,b
-        ld b,a                  ; B = the count's low byte, C = its high byte, 1 more if the low byte is not 0
-        or a
-        jr z,.z
-        inc c
-.z:     exx
-        ld de,(pk_crcv)         ; E, D, C, B: the CRC's four bytes, the lowest first
-        ld bc,(pk_crcv+2)
-        exx
-.lp:    ld a,(hl)
-        inc hl
-        exx
-        xor e
-        ld l,a
-        ld h,high pk_crc
-        ld a,(hl)
-        xor d
-        ld e,a
-        inc h
-        ld a,(hl)
-        xor c
-        ld d,a
-        inc h
-        ld a,(hl)
-        xor b
-        ld c,a
-        inc h
-        ld b,(hl)
-        exx
-        djnz .lp
-        dec c
-        jr nz,.lp
-        exx
-        ld (pk_crcv),de
-        ld (pk_crcv+2),bc
-        exx
-        ret
-
-; pk_unpack: the entry in the buffer into Layer 2. Its streams' lengths checked first (each 1 or more, ending within
-; the two pages a stream is read through, adding up to the entry): carry, and Layer 2 untouched, if they do not.
-; Then Layer 2 off, its palette, the ten streams (slot 4 = Layer 2's page, slots 5 and 6 = the stream's two pages).
-pk_unpack:
-        nextreg 0x55,BUF
-        nextreg 0x56,BUF+1
-        ld hl,0xA200
-        ld de,pk_lens
-        ld bc,20
-        ldir
-        ld hl,L2HEAD
-        ld ix,pk_lens
-        ld b,10
-.v:     ld e,(ix+0)
-        ld d,(ix+1)
-        ld a,d
-        or e
-        scf
-        ret z                   ; an empty stream
-        push hl
-        ld a,h
-        and 0x1F
-        ld h,a
-        add hl,de
-        jp c,.no
-        push bc
-        ld bc,0x4001
-        or a
-        sbc hl,bc
-        pop bc
-        jp nc,.no               ; past the second page
-        pop hl
-        add hl,de
-        ccf
-        ret nc                  ; (carry: past 64K)
-        inc ix
-        inc ix
-        djnz .v
-        ld de,(pk_ent+8)
-        or a
-        sbc hl,de
-        scf
-        ret nz                  ; they do not add up to the entry
+        call nxb_l2_check
+        jp c,nxb_fail           ; its streams do not fit the codec: never read again this session
         ld hl,0
         ld (pk_held),hl         ; Layer 2 holds no picture until this one is in
-        nextreg 0x69,0          ; off while it is unpacked
-        nextreg 0x43,0x10       ; its palette: 256 colours, two bytes each
-        nextreg 0x40,0
-        ld hl,0xA000
-        ld b,0
-.pa:    ld a,(hl)
-        inc hl
-        nextreg 0x44,a
-        djnz .pa
-.pb:    ld a,(hl)
-        inc hl
-        nextreg 0x44,a
-        djnz .pb
-        ld hl,L2HEAD
-        ld (pk_at),hl
-        ld ix,pk_lens
-        ld a,2*L2BANK           ; the ten pages of Layer 2
-.s:     push af
-        nextreg 0x54,a
-        ld hl,(pk_at)
-        ld a,h
-        rlca
-        rlca
-        rlca
-        and 7
-        add a,BUF
-        nextreg 0x55,a          ; the stream's page and the next
-        inc a
-        nextreg 0x56,a
-        ld a,h
-        and 0x1F
-        or 0xA0
-        ld h,a
-        ld de,0x8000
-        call dzx0
-        ld hl,(pk_at)
-        ld e,(ix+0)
-        ld d,(ix+1)
-        add hl,de
-        ld (pk_at),hl
-        inc ix
-        inc ix
-        pop af
-        inc a
-        cp 2*L2BANK+10
-        jr nz,.s
+        call nxb_l2_show
         ld hl,(pk_hkey)
         ld (pk_held),hl
         or a
         ret
-.no:    pop hl
-        scf
-        ret
-
-; esx_pre, esx_post: around each RST 8. The DivMMC automap on, the alternate ROM off and the 48K ROM in slots 0 and 1,
-; then each put back as it was. Keep AF, BC, DE, HL and IX.
-esx_pre:
-        push af
-        push bc
-        ld a,0x0A
-        call nrd
-        ld (pk_0a),a
-        or 0x10
-        nextreg 0x0A,a          ; automap on: RST 8 maps the card's ROM and RAM in
-        ld a,0x8C
-        call nrd
-        ld (pk_8c),a
-        ld a,0x50
-        call nrd
-        ld (pk_50),a
-        ld a,0x51
-        call nrd
-        ld (pk_51),a
-        nextreg 0x8C,0          ; the alternate ROM off: the 48K ROM itself, as the API wants it
-        nextreg 0x50,0xFF
-        nextreg 0x51,0xFF
-        pop bc
-        pop af
-        ret
-esx_post:
-        push af
-        push bc
-        ld a,(pk_0a)
-        nextreg 0x0A,a          ; automap off again
-        ld a,(pk_8c)
-        nextreg 0x8C,a
-        ld a,(pk_50)
-        nextreg 0x50,a
-        ld a,(pk_51)
-        nextreg 0x51,a
-        pop bc
-        pop af
-        ret
-; nrd: A = a Next register -> A = its value. BC lost.
-nrd:    ld bc,0x243B
-        out (c),a
-        inc b
-        in a,(c)
-        ret
-
-; ZX0 "standard" decoder, v2 format, by Einar Saukas and Urusergi (BSD-3-Clause,
-; https://github.com/einar-saukas/ZX0). HL = packed data, DE = where to unpack it.
-dzx0:   ld bc,0xFFFF
-        push bc
-        inc bc
-        ld a,0x80
-.lit:   call .elias
-        ldir
-        add a,a
-        jr c,.new
-        call .elias
-.copy:  ex (sp),hl
-        push hl
-        add hl,de
-        ldir
-        pop hl
-        ex (sp),hl
-        add a,a
-        jr nc,.lit
-.new:   pop bc
-        ld c,0xFE
-        call .loop
-        inc c
-        ret z
-        ld b,c
-        ld c,(hl)
-        inc hl
-        rr b
-        rr c
-        push bc
-        ld bc,1
-        call nc,.back
-        inc bc
-        jr .copy
-.elias: inc c
-.loop:  add a,a
-        jr nz,.skip
-        ld a,(hl)
-        inc hl
-        rla
-.skip:  ret c
-.back:  add a,a
-        rl c
-        rl b
-        jr .loop
 pk_code_end:
         ASSERT pk_code_end <= pk_tstack - 16
-pk_tstack EQU 0xFF00            ; show's stack: below pk_show's own, which runs from the top of the page
+pk_tstack EQU 0xFF00            ; show's stack: below nxb_run's own, which runs from the top of the page
 pk_stack EQU 0x0000
 
         SAVEBIN "sc_rom.bin",0x386E,rom_end-0x386E

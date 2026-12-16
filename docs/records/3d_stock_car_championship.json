@@ -303,7 +303,11 @@
   "docs/profiles/3d_stock_car_championship.json",
   "asm/stock_car_3d_hooks.asm"
  ],
- "shared_data": [],
+ "shared_data": [
+  "asm/lib/dzx0.inc",
+  "asm/lib/nxb_l2zx0.asm",
+  "asm/lib/nxb_reader.asm"
+ ],
  "rebuild": {
   "args": [
    "--no-record"
