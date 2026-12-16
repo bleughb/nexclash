@@ -815,7 +815,7 @@ def _held(patch, ns):
 
 def _readable(patch, ns, key):
     """Can the picture for key come from the card as ns has it: the path written, the pack there, whole, its entry
-    for key passing its CRC? (Otherwise no picture: Layer 2 off.)"""
+    for key passing its CRC and its streams the codec's (nxb.l2_layout)? (Otherwise no picture: Layer 2 off.)"""
     page = ns.pages.get(2 * PACK_BANK)
     if page is None:
         return False
@@ -826,7 +826,14 @@ def _readable(patch, ns, key):
         return False
     k = nxb.key(nxb.KIND_SCREEN, 0) if key == MENU_KEY else (
         nxb.key(nxb.KIND_PLACE, patch.tracks.index(key) + 1) if key in patch.tracks else None)
-    return k is not None and nxb.entry(data, k) is not None
+    e = nxb.entry(data, k) if k is not None else None
+    if e is None:
+        return False
+    try:
+        nxb.l2_layout(e)
+    except ValueError:
+        return False
+    return True
 
 
 def expected_sprites(peek):
@@ -1231,6 +1238,34 @@ def negative_patch(patch):
     return q
 
 
+def wrapped_pack(patch, n):
+    """patch's pack with circuit n's entry swapped for one nxb.build will not make (a hand-made pack or another tool's):
+    its ten stream lengths each within the reader's two-page window but adding up past 64K, the entry as long as that
+    sum is in 16 bits (so a 16-bit total agrees) and its CRC good."""
+    import struct
+    entries = {k: patch.pack[off:off + length] for k, off, length, _ in nxb.table(patch.pack)}
+    k = nxb.key(nxb.KIND_PLACE, n)
+    size = (nxb.L2_HEAD + 10 * 8000) % 65536                # 14,996: the ninth stream's end wraps
+    entry = entries[k][:512] + struct.pack('<10H', *[8000] * 10) + entries[k][nxb.L2_HEAD:]
+    entries[k] = entry[:size].ljust(size, b'\0')
+    return nxb.write(None, PACK_SYSTEM, PACK_GAME_ID, PACK_FITS, nxb.L2_320, entries)
+
+
+def wrap_negative(patch):
+    """Broken copy: the Layer 2 check lets lengths that add up past 64K through (its RET C a NOP; before 2026-12-16
+    it passed them at once, the rest unchecked)."""
+    import copy
+    q = copy.copy(patch)
+    page = bytearray(q.extra_banks[PACK_BANK])
+    fixed = bytes.fromhex('E119D8DD23DD2310')                # pop hl / add hl,de / ret c / inc ix / inc ix / djnz
+    if page.count(fixed) != 1:
+        raise ValueError('the Layer 2 check\'s RET C is not in the reader page once')
+    page[page.index(fixed) + 2] = 0x00
+    q.extra_banks = dict(q.extra_banks)
+    q.extra_banks[PACK_BANK] = bytes(page)
+    return q
+
+
 def unit_tests(patch, states, neg=None):
     """states from verify(collect=n): (kind, registers, 64K memory, the patched game's attributes and kept bytes). Cases the recording does not reach: every
     image and livery, one to four cars, hidden cars, the screen's edges; every picture; the text screens;
@@ -1324,6 +1359,25 @@ def unit_tests(patch, states, neg=None):
             fl = event(patch, 'track', m.__getitem__, R, ns, _alt(patch), Sim, {})[0]
             note('track picture', fl)
         note('track, no pictures', one(base, 'track', R, mem)[0])
+        # a circuit's entry whose stream lengths wrap past 64K (CRC good): refused, the game's own scenery; a reader
+        # that lets the wrap through must fail here
+        if patch.with_backdrops:
+            circuit = next(k for k in patch.pictures if k != MENU_KEY)
+            where = patch.pack_path or NextState.TEST_PATH
+            card = {where: wrapped_pack(patch, patch.tracks.index(circuit) + 1)}
+            m = bytearray(mem)
+            m[0xD4B9], m[0xD4BA] = circuit & 255, circuit >> 8
+            for pt in (patch, wrap_negative(patch)):
+                ns = NextState(pt, card=card, path=where)
+                ns.nr[0x69] = 0                          # the clear before a track has turned Layer 2 off
+                try:
+                    fl = event(pt, 'track', m.__getitem__, R, ns, _alt(pt), Sim, {})[0]
+                except Exception as e:                   # the broken reader may run the simulator off its rails
+                    fl = [('simulator stopped', repr(e)[:80])]
+                if pt is patch:
+                    note('track picture, stream lengths past 64K: refused', fl)
+                else:
+                    c['negative control detected' if fl else 'negative control NOT DETECTED!'] += 1
 
     # the clears: before a track, and a text screen (any other caller), interrupts on and off
     for R, mem in by['cls'][:1]:
