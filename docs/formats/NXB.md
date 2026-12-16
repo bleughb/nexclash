@@ -109,7 +109,7 @@ Layer 2 already holds is not read again.
 Everything a patch or its pack adds or changes is in its recipe (`.nxcr`), and every recipe asset works both ways:
 exported, then read back changed or unchanged, the build is made again from the files, and unchanged it is the same
 `.nxc` and `.nxb` byte for byte (Jon, 2026-12-16). `nexclash/recipe_codecs.py` reads back each file the nxc tools
-export (`tools/nxcr_preview.py`, which NXC Workbench uses) and writes and reads the codecs the nxc tools lack.
+export (`jattree/nxc/tools/nxcr_preview.py`, which NXC Workbench uses) and writes and reads the codecs the nxc tools lack.
 
 - NXCR assets: what the nxc tools export today, with bank spans (sprite patterns and palettes, the loading screen,
   the cheats).
