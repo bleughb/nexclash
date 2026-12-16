@@ -175,23 +175,30 @@ def scrub_users(text, names=None):
     return text, n
 
 
-def scrub(value, extra=()):
+# Journal fields that are fixed words or validated names (SESSION_NAME): a user name that equals one of their words (a git
+# user.name "Claude", a CI login "runner") must not rewrite them, so user names are scrubbed in the free text only (line, tail).
+JOURNAL_FIXED = ('time', 'game', 'stage', 'command', 'result', 'assistant', 'model', 'session')
+
+
+def scrub(value, extra=(), users=True):
     """Strings (recursively through lists and dicts): known folders and home paths (spaces in names too, nexclash.handback),
-    this computer's user names -> <user>, then
+    this computer's user names -> <user> (unless users is False; in a dict, not under a JOURNAL_FIXED key), then
     absolute or user-profile paths -> <path>, long hex runs (24+ digits except a 32-digit MD5, 12+ spaced or 0x bytes) -> <hex>,
-    base64-like blobs (40+ characters) -> <blob>. extra: more folders to name away."""
+    base64-like blobs (40+ characters) -> <blob>. extra: more folders to name away. A journal line is such a dict: the runner
+    writes it through here and nexclash.reference_pack scrubs it again through here for the zip."""
     if isinstance(value, str):
         hb, roots = _roots(extra)
         if hb:
             value = hb.scrub_text(value, roots)[0]
-        value = scrub_users(value)[0]
+        if users:
+            value = scrub_users(value)[0]
         for rx, to in _SCRUBS:
             value = rx.sub(to, value)
         return value
     if isinstance(value, list):
-        return [scrub(v, extra) for v in value]
+        return [scrub(v, extra, users) for v in value]
     if isinstance(value, dict):
-        return {k: scrub(v, extra) for k, v in value.items()}
+        return {k: scrub(v, extra, users and k not in JOURNAL_FIXED) for k, v in value.items()}
     return value
 
 
@@ -1833,10 +1840,21 @@ def journal_rows(path):
     (a missing assistant or model reads as unstated)."""
     try:
         if path.lower().endswith('.zip'):
+            from nexclash.userflow import MAX_FILE           # the member cap merge_contribution uses for the same zips
             with zipfile.ZipFile(path) as z:
                 if 'journal.jsonl' not in z.namelist():
                     return []
-                text = z.read('journal.jsonl').decode('utf-8', 'replace')
+                info = z.getinfo('journal.jsonl')
+                if info.file_size > MAX_FILE:
+                    print('report: skipped %s: its journal.jsonl is larger than %d KB' % (os.path.basename(path), MAX_FILE // 1024),
+                          file=sys.stderr)
+                    return []
+                with z.open(info) as stream:
+                    data = stream.read(MAX_FILE + 1)          # never more than the cap, whatever the header says
+                if len(data) != info.file_size:
+                    print('report: skipped %s: its journal.jsonl differs from its header' % os.path.basename(path), file=sys.stderr)
+                    return []
+                text = data.decode('utf-8', 'replace')
         else:
             with open(path, encoding='utf-8', errors='replace') as f:
                 text = f.read()
@@ -2799,6 +2817,36 @@ def selfcheck():
             globals()['ROOT'] = saved_root
         rl = report_lines(g)
         want(rl[0].startswith('stage') and 'early stops' in rl[0] and len(rl) == 4 and rl[1].startswith('A1'), 'report lines: %s' % rl)
+        # review_1226_2: a contribution zip from someone else whose journal.jsonl inflates past the member cap is not read
+        from nexclash.userflow import MAX_FILE as cap
+        big = os.path.join(tr, 'big_contribution.zip')
+        with zipfile.ZipFile(big, 'w', zipfile.ZIP_DEFLATED) as z:
+            z.writestr('journal.jsonl', (json.dumps(new_l[0]) + '\n') * (cap // 100 + 1))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            got = journal_rows(big)
+        want(os.path.getsize(big) < cap and zipfile.ZipFile(big).getinfo('journal.jsonl').file_size > cap and got == []
+             and 'larger than' in err.getvalue(), 'bad: an oversized zip journal was read (%d rows): %s' % (len(got), err.getvalue()))
+    # review_1226_2: a user name equal to a word of the fixed fields (git user.name Claude, CI login runner) leaves them alone;
+    # the free text (line, tail) is still scrubbed, in the journal as written and as it goes in the zip
+    saved_users = _USERS[:]
+    _USERS[:] = ['runner', 'Claude']
+    try:
+        with tempfile.TemporaryDirectory() as tu:
+            ses = {'assistant': 'Claude Code', 'model': 'Claude Opus', 'since': '2026-12-15T00:00:00Z'}
+            journal(tu, {'game': 'zed', 'stage': 'B1', 'session': ses}, 'python tools/runner.py -d F check', 0,
+                    line='checked by Claude', tail=['runner was here'], result='PASS')
+            from nexclash import reference_pack as rp_
+            for e in (json.loads(open(os.path.join(tu, 'journal.jsonl'), encoding='utf-8').read()),
+                      json.loads(rp_.scrubbed_journal(os.path.join(tu, 'journal.jsonl')).decode('utf-8'))):
+                want((e['assistant'], e['model'], e['command']) == ('Claude Code', 'Claude Opus', 'python tools/runner.py -d F check')
+                     and e['line'] == 'checked by <user>' and e['tail'] == ['<user> was here'],
+                     'bad: the user-name scrub rewrote a fixed journal field or kept a name in the free text: %s' % e)
+            journal(tu, {'game': 'zed', 'stage': 'B1', 'session': ses}, 'check', 0, line='PASS', result='PASS')
+            mr = model_rows(stage_report([journal_rows(os.path.join(tu, 'journal.jsonl'))]))
+            want(mr == [{'stage': 'B1', 'model': 'Claude Opus', 'result': 'passed', 'games': 1}], 'bad: model rows from a scrubbed journal: %s' % mr)
+    finally:
+        _USERS[:] = saved_users
     # user names: whole words only, any case, in the journal as written and as it goes in the zip
     want(scrub_users('run by Ann Lee, ann lee; annlee stays', ['Ann Lee']) == ('run by <user>, <user>; annlee stays', 2), 'scrub_users')
     me = user_names()

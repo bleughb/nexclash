@@ -141,16 +141,24 @@ DEFAULT_LINE = re.compile(r'(?mi)^[ \t]*[-*][ \t]*Default[ \t]+([1-5])[ \t]*:[ \
 HIDE_NAME = re.compile(r'(?i)(?:^|[._])(?:hide|disable|off)_?(?:all_?)?(?:sprites?|spr)(?:$|[._])|'
                        r'(?:^|[._])(?:sprites?|spr)_?(?:all_?)?(?:off|hide|hidden|disabled?)(?:$|[._])')
 NR15_OFF = re.compile(r'(?im)^[ \t]*(?:[A-Za-z_][\w.]*:?[ \t]+)?nextreg[ \t]+(?:0x15|\$15|15h|21)[ \t]*,[ \t]*'
-                      r'(?:0x([0-9A-F]{1,2})|\$([0-9A-F]{1,2})|([0-9A-F]{1,2})h|%([01]{1,8})|(\d{1,3}))\b')
+                      r'(?:0x([0-9A-F]{1,2})|\$([0-9A-F]{1,2})|([0-9A-F]{1,2})h|%([01]{1,8})|(\d{1,3}))[ \t]*(?:;|$)')
+# the constant must be the whole operand (then only a comment): `0x10+1` writes 0x11, sprites on, so it is no evidence
 STANDS_FOR = ('site or hook label that turns the sprites off: a name such as sprites_off or hide_sprites, or a label whose code '
               'writes `nextreg 0x15,<value with bit 0 clear>` (a window, menu, pause or message name alone is not evidence; '
               'the notes\' `met` is not either)')
 
 
+# a change word right after a negation is no change: don't / doesn't / won't / dont / do not / not / no / never / cannot / nothing to
+NEGATED = re.compile(r"(?i)\b(?:\w+n['\u2019]t|(?:do|does|did|wo|ca|would|should|must|could)nt|not|no|never|cannot|nothing\s+to)\s+$")
+
+
 def changed_defaults(approved):
-    """The defaults the user's `Approved:` answer changed: `change 3`, `change 2 and 4`, `changed default 5`."""
+    """The defaults the user's `Approved:` answer changed: `change 3`, `change 2 and 4`, `changed default 5`. A negated
+    change word (`don't change 5`, `do not change default 5`, `never change 5`) is no change: the user insists on it."""
     got = set()
     for m in re.finditer(r'(?i)\bchange[sd]?\s+(?:defaults?\s+)?([1-5](?:\s*(?:,|and|&)\s*[1-5])*)', approved or ''):
+        if NEGATED.search((approved or '')[:m.start()]):
+            continue
         got |= {int(x) for x in re.findall(r'[1-5]', m.group(1))}
     return got
 
@@ -346,6 +354,10 @@ def selfcheck():
     # 2. approved defaults
     want(changed_defaults('2026-12-01, defaults but change 3 and 5: no outlines') == {3, 5} and not changed_defaults('2026-12-01, defaults'),
          'changed defaults')
+    # review_1226_2: a negated change word is the user insisting on the default, not changing it
+    for said in ("2026-12-15, defaults; don't change 5", 'do not change default 5', 'never change 5', 'won\u2019t change 5'):
+        want(not changed_defaults(said), 'bad: a negated change read as a change: ' + said)
+    want(changed_defaults('do not change 3, change 5') == {5}, 'a negated and a plain change in one answer')
     ev1 = default1_evidence([(0x9938, 'figure plotter'), (0x8000, 'screen copier')], [('plotter.entry', 0x9938)],
                             [{'site': 0xA08C, 'target': 0x9938}], {0xA08C: 'entry'}, {})
     want(ev1[0], 'good: default 1 with the plotter hooked and its caller at entry: %s' % ev1[1])
@@ -367,6 +379,11 @@ def selfcheck():
          (True, 'sites or labels that turn the sprites off: window_open'), 'good: a label whose code clears NR 0x15 bit 0')
     want(not default5_evidence(['plotter.entry', 'window_close'], 'window_close:\n    nextreg 0x15,1\n    ret\n')[0]
          and not default5_evidence(['plotter.entry', 'w'], 'w:\n    nextreg 0x15,a\n')[0], 'bad: NR 0x15 sprites on / unknown met default 5')
+    # review_1226_2: only a whole constant operand counts; `0x10+1` writes 0x11 (sprites on)
+    for op in ('0x10+1', '0x10 | 1', '$10+1', '2*8+1', '0x10 +SPR_ON'):
+        want(not default5_evidence(['window_open'], 'window_open:\n    nextreg 0x15,%s\n    ret\n' % op)[0],
+             'bad: NR 0x15 operand %s met default 5' % op)
+    want(default5_evidence(['window_open'], 'window_open:\n    nextreg 0x15,0x10 ; sprites off\n    ret\n')[0], 'good: constant then a comment')
     # T16 review: the notes naming a label is not evidence (the parameter is the hook source, not the notes)
     for said in ('h_plot draws the figures', 'plotter.entry hides them'):
         want(not default5_evidence(['plotter.entry', 'h_plot'], said)[0], 'bad: default 5 met by the notes naming a label: ' + said)
@@ -377,6 +394,9 @@ def selfcheck():
     want(fail is None and len(lines) == 6 and all(' MET' in l for l in lines[1:]), 'good: all defaults met: %s %s' % (fail, lines))
     _, fail = defaults_check(full, '2026-12-01, defaults', {1: ev1, 5: (False, 'no hide site')})
     want(fail and fail.startswith('Default 5'), 'bad: default 5 unmet and not named passed: %s' % fail)
+    for said in ("2026-12-15, defaults; don't change 5", 'do not change default 5'):
+        _, fail = defaults_check(full, said, {1: ev1, 5: (False, 'no hide label')})
+        want(fail and fail.startswith('Default 5'), 'bad: %r skipped default 5: %s' % (said, fail))
     lines, fail = defaults_check(full + '- Default 5: not covered: no hide hooks yet, owed to a later version\n', '2026-12-01, defaults',
                                  {1: ev1, 5: (False, 'no hide site')})
     want(fail is None and 'not covered' in lines[5], 'good: unmet default 5 named as not covered failed: %s' % fail)
