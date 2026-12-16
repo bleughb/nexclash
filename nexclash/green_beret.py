@@ -436,21 +436,40 @@ class GreenBeretPatch:
 
     def prepare(self, peek):
         self.peek = peek
+        got = IMPORTED.get
         if self.enhanced:
             from .green_beret_intro import palettes, tile_data
             h = self.prof['hooks']
             data = tile_data(peek)
-            self.stub_extra = (bytes.fromhex(h['setup']) + art.palette_data() + bytes.fromhex(h['introsetup'])
-                               + palettes() + len(data).to_bytes(2, 'little') + data)
+            data = got('intro-map', data[:INTRO_MAP]) + got('intro-tiles', data[INTRO_MAP:])
+            groups = art.palette_data()
+            self.stub_extra = (bytes.fromhex(h['setup']) + groups[:1] + got('figure-group-palettes', groups[1:])
+                               + bytes.fromhex(h['introsetup']) + got('intro-palette', palettes())
+                               + len(data).to_bytes(2, 'little') + data)
             cmap, n = trimmed_map(peek, self.colours, self.prof) if self.trim else (self.colours, 0)
             self.index, self.colour_pages, self.cinfo = colour_tables(peek, cmap, self.prof)
+            if 'figure-colours' in IMPORTED:
+                at = 0
+                for page, offset, lines in figure_planes(self.index, self.prof):
+                    self.colour_pages[page][offset:offset + 32 * lines] = IMPORTED['figure-colours'][at:at + 32 * lines]
+                    at += 32 * lines
             table = bytearray(4096)
             for gfx, _, _, _ in images(self.prof):
                 table[gfx >> 4] = art.group(gfx) << 4
-            self.index = self.index[:4096] + table
+            self.index = self.index[:4096] + got('figure-groups', bytes(table))
             self.cinfo['graphics bytes with trimmed edge pixels'] = n
         else:
             self.index, self.colour_pages, self.cinfo = ring_tables(peek, self.colours, self.prof, self.trim)
+            if 'figure-patterns' in IMPORTED:
+                data = IMPORTED['figure-patterns']
+                for at in range(0, len(data), 8192):
+                    page = self.colour_pages[2 * COLOUR_BANKS[0] + at // 8192]
+                    page[:len(data[at:at + 8192])] = data[at:at + 8192]
+            setup = bytearray(bytes.fromhex(self.prof['hooks']['setup']))
+            pal, ring = sprite_colours(bytes(setup))
+            setup[pal:pal + 14] = got('figure-palette', bytes(setup[pal:pal + 14]))
+            setup[ring[0]], setup[ring[1]] = got('figure-ring-colour', bytes(setup[r] for r in ring))
+            self.stub_extra = bytes(setup)
         self.trims = {}
         if self.trim:
             for img in images(self.prof):
@@ -1648,6 +1667,11 @@ def auto(a, z80, name, out, say):
     from .nextboot import check
     say('Game      : %s' % name)
     say('Engine    : green_beret (four plotters -> sprites, their writes into a scratch page; scenery stays on the ULA)')
+    given = os.environ.get('NEXCLASH_ASSETS_FROM')
+    IMPORTED.clear()
+    if given:
+        say('Assets    : %d read back from the recipe\'s export in %s: the figures, their palettes and the intro '
+            'tilemap made from them' % (import_recipe(given), given))
     md5 = lambda p: H.md5(open(p, 'rb').read()).hexdigest()
     beside = os.path.join(os.path.dirname(os.path.abspath(z80)), LOADING_SCREEN)
     screen = open(beside, 'rb').read() if os.path.exists(beside) else None
@@ -1690,6 +1714,13 @@ def auto(a, z80, name, out, say):
         art = gbp.build(out, paint_dir, out, name, say, pack_path=pack_path)
         a.nxc_pack = art['pack']
         a.nxcr_features = nxcr_declarations(art)
+        planes = figure_planes(enhanced.index, enhanced.prof)
+        a.nxcr_pending = lambda patch_bytes, pack_name: nxcr_pending(art, pack_name, patch_bytes, planes)
+        a.nxcr_coverage = nxcr_coverage
+        bad4 = check_assets({'base': (spr, patch), 'set-0': (enh, enhanced)}, planes)
+        say('Recipe    : the figures, their palettes and the intro tilemap where the recipe says: %s' % (
+            'OK' if not bad4 else 'DIFFERENT %s' % bad4))
+        ok = ok and not bad4
         pok = getattr(a, 'pok', None) or os.path.join(os.path.dirname(os.path.abspath(z80)), name + '.pok')
         if os.path.exists(pok):         # the cheats nxcout imports from it: in the recipe as what each POKE changes
             a.nxcr_features['cheats'] = cheats_feature(open(pok).read(), os.path.basename(pok))
@@ -1775,12 +1806,174 @@ def loading_screen_feature(screen):
                     params=dict(source='nex-ula', sha256={'target-0': hashlib.sha256(screen).hexdigest()}))})
 
 
-def nxcr_pending(art, pack_name, stream):
+# ---- the recipe's figures, their palettes and the intro tilemap, both ways -------------------------------------------
+# Every one is an editable recipe asset with bank spans. A rebuild from a recipe's export: NEXCLASH_ASSETS_FROM names
+# the folder the assets were exported into (each under its recipe file name, the recipe beside them as recipe.nxcr);
+# auto reads them back into IMPORTED and prepare() writes each where the build keeps it. Read back unchanged, the builds
+# are the same byte for byte.
+IMPORTED = {}
+STUB_AT = (10, 4096)        # a build's stub_extra (the setup code and the data after it): bank 10 from offset 4096
+INTRO_MAP = 40 * 32         # the intro tilemap's map, before its tiles (green_beret_intro.tile_data)
+FIGURE_ASSETS = ('figure-patterns', 'figure-palette', 'figure-ring-colour', 'figure-colours', 'figure-group-palettes',
+                 'figure-groups', 'intro-palette', 'intro-map', 'intro-tiles')
+
+
+def sprite_colours(setup):
+    """The Spectrum setup's sprite colours: (offset of colours 1-14, NEXTREG 0x41's 14 bytes at its end; the offsets of
+    colour 15's two NEXTREG 0x44 values, the ring's grey)."""
+    ring = setup.find(bytes.fromhex('ed91446ded914401'))
+    if ring < 0 or setup[-14:] != bytes(PALETTE[1:]):
+        raise ValueError('the Spectrum setup does not end with the sprite colours, or sets no ring colour')
+    return len(setup) - 14, (ring + 3, ring + 7)
+
+
+def figure_planes(index, prof=None):
+    """An Enhanced build's colour planes, from its index page (colour_tables): [(page, offset in it, lines)]."""
+    lines = {img[0]: img[2] for img in images(prof)}
+    out = []
+    for k in range(int.from_bytes(index[0:2], 'little')):
+        lo, hi, page, alo, ahi = index[2 + 5 * k:7 + 5 * k]
+        out.append((page, (alo | ahi << 8) - 0xC000, lines[lo | hi << 8]))
+    return out
+
+
+def _spans(pieces):
+    """[(page, offset in it, length)] -> NXCR spans, a run that goes on where the last ended joined to it."""
+    spans = []
+    for page, offset, length in pieces:
+        bank, at = page // 2, (page & 1) * 8192 + offset
+        while length:
+            n = min(length, 16384 - at)
+            if spans and spans[-1]['bank'] == bank and spans[-1]['offset'] + spans[-1]['length'] == at:
+                spans[-1]['length'] += n
+            else:
+                spans.append(dict(bank=bank, offset=at, length=n))
+            bank, at, length = bank + 1, 0, length - n
+    return spans
+
+
+def figure_assets(planes, prof=None):
+    """Where the figures, their palettes and the intro tilemap are in the builds: {id: (view, label, kind, codec,
+    params, spans, notes)}. planes: figure_planes() of the Enhanced build. 'base' is the Spectrum colours' view,
+    'set-0' Enhanced's."""
+    from . import coloursheet, green_beret_intro as intro
+    prof = prof or load_profile()
+    stub = lambda offset, length: [dict(bank=STUB_AT[0], offset=STUB_AT[1] + offset, length=length)]
+    setup = bytes.fromhex(prof['hooks']['setup'])
+    pal, ring = sprite_colours(setup)
+    hex_ = lambda rgbs: ['#%02x%02x%02x' % tuple(c) for c in rgbs]
+    n = len(images(prof))
+    ah = prof['arcade_hooks']
+    groups = len(art.palette_data())
+    at = len(bytes.fromhex(ah['setup'])) + groups + len(bytes.fromhex(ah['introsetup']))
+    tiles = len(intro.tile_data(lambda a: 0)) - INTRO_MAP
+    spectrum = 'The Spectrum colours (Enhanced off)'
+    return {
+        'figure-patterns': ('base', 'Figure patterns (%d images, 32 x 32)' % n, 'sprites', 'nxc.image-4bpp@1',
+                            dict(width=32, height=32, per_row=16,
+                                 colours=hex_(coloursheet.palette_rgb(PALETTE) + [RING_RGB])),
+                            _spans([(2 * COLOUR_BANKS[0], 0, 512 * n)]),
+                            "%s: each figure image the sprite engine shows, a 32 x 32 sprite pattern made from the "
+                            "game's graphics (1 body, 2 dark, 15 the ring; 0 clear). Keep each image's place."
+                            % spectrum),
+        'figure-palette': ('base', 'Figure colours 1 to 14', 'palettes', 'nxc.next-palette-8bit@1', {},
+                           stub(pal, 14), "%s: the sprite palette's colours 1 to 14, a byte each (NEXTREG 0x41)."
+                           % spectrum),
+        'figure-ring-colour': ('base', 'Figure colour 15 (the ring)', 'palettes', 'nxc.next-palette@1', {},
+                               stub(ring[0], 1) + stub(ring[1], 1),
+                               "%s: the one-pixel ring's colour (two NEXTREG 0x44 values in the setup)." % spectrum),
+        'figure-colours': ('set-0', 'Figure colour planes (%d images)' % len(planes), 'sprites',
+                           'nxc.keep-planes-4bpp@1', dict(width=32, rows=[p[2] for p in planes], per_row=16),
+                           _spans((page, offset, 32 * lines) for page, offset, lines in planes),
+                           "Enhanced: Jon Attree's colours over each figure image that has them, in the order of the "
+                           "index (bank 13). An index 0 to 15 is that colour of the image's group palette; 16 + a "
+                           "colour (magenta) keeps the game's own pixel there."),
+        'figure-group-palettes': ('set-0', 'Figure palettes (9 groups of 16)', 'palettes', 'nxc.next-palette@1', {},
+                                  stub(len(bytes.fromhex(ah['setup'])) + 1, groups - 1),
+                                  "Enhanced: a row of 16 for each group (%s); 0 clear, 1 the light fill, 2 the black "
+                                  "lines." % ', '.join(g for g, _ in art.GROUPS)),
+        'figure-groups': ('set-0', 'Figure palette groups', 'sprites', 'nxc.tilemap-8bit@1',
+                          dict(columns=64, rows=64), [dict(bank=13, offset=8192 + 4096, length=4096)],
+                          "Enhanced: which group palette each figure image uses, 16 times the group, at the image's "
+                          "graphics address / 16 (row = address >> 10 & 63, column = address >> 4 & 63)."),
+        'intro-palette': ('set-0', 'Stage intro palettes', 'palettes', 'nxc.next-palette@1', {},
+                          stub(at, len(intro.palettes())),
+                          "Enhanced: the intro tilemap's 15 colours (16: tile index 15 is clear), then the intros' "
+                          "16 ULA inks and 16 papers."),
+        'intro-map': ('set-0', 'Stage intro tilemap (40 x 32)', 'stage-intros', 'nxc.tilemap-8bit@1',
+                      dict(columns=40, rows=32), stub(at + len(intro.palettes()) + 2, INTRO_MAP),
+                      "Enhanced: the tile each 8 x 8 cell of an intro shows (the 32-pixel border included), "
+                      "behind the game's text."),
+        'intro-tiles': ('set-0', 'Stage intro tiles (%d, 8 x 8)' % (tiles // 32), 'stage-intros', 'nxc.image-4bpp@1',
+                        dict(width=8, height=8, per_row=16, colours=hex_(intro.COLOURS) + ['#ff00db']),
+                        stub(at + len(intro.palettes()) + 2 + INTRO_MAP, tiles),
+                        "Enhanced: the intro tilemap's tiles (blank, the stage name's bar, the wall, the captives' "
+                        "eight), colours the intro palette's."),
+    }
+
+
+def import_recipe(folder):
+    """IMPORTED from a recipe's export in folder -> how many assets were read back."""
+    from . import recipe_codecs
+    doc = json.load(open(os.path.join(folder, 'recipe.nxcr')))
+    every = dict(doc['assets'], **doc.get('pending_assets', {}))
+    IMPORTED.clear()
+    for key in FIGURE_ASSETS:
+        if key not in every:
+            raise ValueError("the recipe's export has no %s" % key)
+        IMPORTED[key] = recipe_codecs.import_file(every[key], os.path.join(folder, every[key]['file']))
+    return len(IMPORTED)
+
+
+MAPPED_CODECS = ('nxc.next-palette@1',)      # the ones the nxc tools export: NXCR assets; the rest pending
+
+
+def figure_recipe(planes, streams):
+    """figure_assets() as recipe assets: -> ({feature: {id: NXCR asset}}, {id: pending asset}). streams: {set name:
+    its stream in the patch}."""
+    mapped, pending = {}, {}
+    for key, (view, label, kind, codec, params, spans, notes) in figure_assets(planes).items():
+        asset = dict(label=label, kind=kind, access='editable', codec=codec, params=params, spans=spans, notes=notes,
+                     file=key + ('.csv' if codec == 'nxc.tilemap-8bit@1' else '.png'))
+        if codec in MAPPED_CODECS:
+            mapped.setdefault('sprite-engine' if view == 'base' else 'enhanced-figures', {})[key] = asset
+        else:
+            owner = 'base' if view == 'base' else streams['Enhanced']
+            pending[key] = dict(asset, view='base' if view == 'base' else 'set-%d' % owner, owner=owner)
+    return mapped, pending
+
+
+def check_assets(builds, planes):
+    """Each asset's spans in the build of its view hold what the build's patch made (its stub_extra and extra banks):
+    -> [ids that do not]. builds: {view: (.nex path, the GreenBeretPatch it was made with)}."""
+    from . import nxc
+    bad = []
+    for key, (view, *_x, spans, _n) in figure_assets(planes).items():
+        path, patch = builds[view]
+        made = dict(patch.extra_banks)
+        made[STUB_AT[0]] = bytes(STUB_AT[1]) + patch.stub_extra
+        banks = nxc.nex_banks(open(path, 'rb').read())
+        read = lambda b: b''.join(bytes(b[s['bank']][s['offset']:s['offset'] + s['length']]) for s in spans)
+        if len(read(banks)) != sum(s['length'] for s in spans) or read(banks) != read(made):
+            bad.append(key)
+    return bad
+
+
+def patch_streams(patch):
+    """{set name: its stream} for the patch's colour sets and toggles."""
+    from . import nxc
+    return {e['name'].decode('ascii'): e['stream'] for e in nxc.sets(patch) + nxc.big_sets(patch)}
+
+
+def nxcr_pending(art, pack_name, patch, planes):
     """The recipe's pending assets (nxcr.create pending=; docs/formats/NXB.md "Recipes"): every entry of the picture pack
     pack_name, an editable asset both ways (python -m nexclash.green_beret_painted export / import), owned by Painted
-    scenery (its stream number in the patch) and in its view. art: the build's green_beret_painted_info.json, its pack
-    declared."""
+    scenery (its stream number in the patch) and in its view; and the figures and the intro tilemap in the codecs the
+    nxc tools lack (figure_recipe; nexclash/recipe_codecs.py). art: the build's green_beret_painted_info.json, its pack
+    declared. planes: figure_planes() of the Enhanced build."""
     from . import green_beret_painted as gbp
+    streams = patch_streams(patch)
+    stream = streams['Painted scenery']
     made = {'0x%08X' % m['key']: m for m in art['pack']['made']}
     tool = 'python -m nexclash.green_beret_painted export NXB FOLDER / import NXC NXB GAME FOLDER -o OUT'
 
@@ -1804,25 +1997,35 @@ def nxcr_pending(art, pack_name, stream):
             file=aid + '.png', depends_on=[gbp.PALETTE_ASSET],
             notes="From %s, Jon Attree's painting%s. Keep its size; use the palette's colours (add one there first)."
                   % (pic['file'], " (the four rocket noses drawn in from the original's ink)" if p == 0 else ''))
+    pending.update(figure_recipe(planes, streams)[1])
     return pending
 
 
 def nxcr_coverage(sets, coverage):
     """nxcr.create's coverage hook (every view but plain): the cheats (trainer-table), the loading screen and the options
-    (each described with where it patches) complete; with Painted scenery on, its pending assets cover every playfield,
-    and every stage intro unless Enhanced (which colours the intros' captives and text, not mapped) is on too; palettes
-    partly (the Layer 2 palette, not the sprites')."""
-    names = {s['name'] for s in sets}
+    (each described with where it patches) complete; every category a view has of sprites, palettes, playfields and
+    stage intros complete too: the figures' patterns and colours (Spectrum) or colour planes, groups and palettes
+    (Enhanced), the intro tilemap, its tiles and palettes (Enhanced), and with Painted scenery on the picture pack's
+    entries (pending assets) and its Layer 2 palette."""
     coverage = dict(coverage, trainers='complete', options='complete', **{'loading-screens': 'complete'})
-    if 'Painted scenery' in names:
-        coverage = dict(coverage, playfields='complete', palettes='partial',
-                        **{'stage-intros': 'partial' if 'Enhanced' in names else 'complete'})
+    for cat in ('sprites', 'palettes', 'playfields', 'stage-intros'):
+        if cat in coverage:
+            coverage[cat] = 'complete'
     return coverage
 
 
 def nxcr_declarations(art):
     """The recipe's account of Painted scenery and the patch's hooks (nexclash/nxcr.py declarations): what each feature
-    does and where each patches. The picture pack's entries are pending assets (nxcr_pending), out of the features."""
+    does and where each patches, with the figure and intro assets the nxc tools export (figure_recipe). The picture
+    pack's entries and the assets in codecs the nxc tools lack are pending assets (nxcr_pending), out of the
+    features."""
+    out = _declarations(art)
+    for feature, assets in figure_recipe([], {'Enhanced': 0})[0].items():
+        out[feature]['mapped'] = assets
+    return out
+
+
+def _declarations(art):
     from . import green_beret_painted as gbp
     sites = ', '.join('%04X' % s[0] for s in gbp.SITES)
     return {
@@ -1858,7 +2061,7 @@ def nxcr_declarations(art):
                          "the pack on a model card, Layer 2 read back against the painting after every update "
                          "(green_beret_painted.verify); off: the 1.3 builds byte for byte."),
         'sprite-engine': dict(
-            label='Figures as Next sprites', binding='base', effect='display', categories=['sprites'],
+            label='Figures as Next sprites', binding='base', effect='display', categories=['sprites', 'palettes'],
             source='asm/green_beret_hooks.asm, nexclash/green_beret.py',
             description="Thirteen game sites, each a CALL or JP into the hook range from %04X of the alternate ROM "
                         "(Sinclair's 48K ROM there, page %d at slot 1 while a hook runs): A38F (frame start) and A392 "
@@ -1867,7 +2070,8 @@ def nxcr_declarations(art):
                         "and their exits A82F, A86D, A919, B03A; AE5D and AE9E (the mines); 64F4 and 64E6 (the screen "
                         "wipes: every sprite hidden). The sprites' patterns are made from the game's own graphics (white "
                         "body, black dark pixels, a one-pixel dark grey ring), pages 28 on. Each site's original bytes "
-                        "are checked before it is patched." % (ROM_ORG, ALT_PAGE),
+                        "are checked before it is patched. In the recipe: the patterns (figure-patterns) and the "
+                        "sprite colours (figure-palette, figure-ring-colour)." % (ROM_ORG, ALT_PAGE),
             verification="Every recording replays identical, every figure raster compared, for both colour choices."),
         'enhanced-figures': dict(
             label='Enhanced figures and intros', binding='Enhanced', effect='display',
@@ -1878,7 +2082,9 @@ def nxcr_declarations(art):
                         "for each figure image in banks 14-25, a palette of 16 for each of nine groups. Three more "
                         "sites, A21D (intro start), A4AE (intro end) and 6658 (each intro column), show every stage "
                         "intro (the captives, the brick wall, the text) as a coloured tilemap. Each site's original "
-                        "bytes are checked before it is patched.",
+                        "bytes are checked before it is patched. In the recipe: the colour planes (figure-colours), "
+                        "each image's group (figure-groups), the nine palettes (figure-group-palettes), and the "
+                        "intro tilemap (intro-map, intro-tiles, intro-palette).",
             verification="Every recording replays identical with Enhanced, the intro transitions compared."),
     }
 
