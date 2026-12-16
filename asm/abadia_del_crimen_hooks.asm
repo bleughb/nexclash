@@ -50,20 +50,21 @@ BC_PAGE EQU 38                  ; 2 pages: a colour for each pixel of the sprite
 SC_PAGE EQU 40                  ; 6 pages: Layer 2 (16K banks 20-22): a colour for each screen pixel, y x 256 + x
 TT_PAGE EQU 46                  ; 4 pages: the scenery tiles' painted colours: tile t at page TT_PAGE + t / 64, offset
                                 ; (t & 63) x 128, 16 a row (an opaque pixel's colour; the rest unused)
+TTM_PAGE EQU 80                 ; 4 pages, laid out as TT_PAGE's: PAPER at each opaque pixel, the tiles under a room's
+                                ; picture (it shows there); tcolp reads them while v_ttp says so (sd_room)
 PAPER   EQU 1                   ; the palette's window paper (blue) and ink (yellow): an unpainted pixel's colours
 INK     EQU 2
 L2_BANK EQU SC_PAGE / 2
-; whole-room pictures (2026-12-10, owner: paint each room whole): the room's picture unpacked into 5 pages PR_PAGE
-; (y x 256 + x, Layer 2's own layout for its first 160 lines). The packed pictures are the .nex's tail, read from the
-; card as a room is entered (sd_room: a 1MB Next too; owner 2026-12-10: "fully accessible to everyone"); PIC_DIR_PAGE
-; holds their directory: 128 rooms x (offset in the tail: 3 bytes, packed length: 2, each of 5 strips' address in the
-; read buffers at slots 6-7: 2, 0 = paper), each room's strips one after another (zx0, 32 lines each)
+; whole-room pictures (2026-12-10, owner: paint each room whole; 2026-12-16: from the .nxb beside the patch): the
+; room's picture unpacked into 5 pages PR_PAGE (y x 256 + x, Layer 2's own layout for its first 160 lines), read from
+; the card as a room is entered (sd_room, the shared reader: a 1MB Next too); a room the pack does not give shows the
+; game's own tiles (v_pr, v_ttp). PIC_DIR_PAGE holds Layer 2's palettes by day and at night (PIC_PAL)
 PR_PAGE EQU 84                  ; 16K banks 42-44 (pages 84-88)
 PIC_DIR_PAGE EQU 90             ; 16K bank 45 (46 and 47 hold the ROMs' sources: z80tonex): the pictures' palettes
 BUF0    EQU 78                  ; the read buffers: a room's entry (16K at most), BUF0 then BUF1
 BUF1    EQU 79
-SD_PAGE EQU 80                  ; the pack's reader (lib/nxb_reader.asm), sd_room and the figures' copies' notes, at
-                                ; slot 7 while they run (INF1 pack_path=40:1024)
+SD_PAGE EQU 77                  ; the pack's reader (lib/nxb_reader.asm), sd_room and the figures' copies' notes, at
+                                ; slot 7 while they run (INF1 pack_path=38:9216: the page's 1024 in its 16K bank)
 ROOM_MAX EQU 0x4000             ; a room's entry: at most what BUF0 and BUF1 hold
 ROOM_HEAD EQU 10                ; its 5 streams' lengths, before the streams
 PIC_PAL EQU 0x0780              ; in PIC_DIR_PAGE after the directory: Layer 2's 256 colours by day, then at night (9-bit
@@ -1296,7 +1297,8 @@ tcolp:  ld a,(c_tt)
         rlca
         rlca
         and 3
-        add a,TT_PAGE
+        ld hl,v_ttp
+        add a,(hl)              ; TT_PAGE, or TTM_PAGE under a room's picture
         nextreg 0x57,a
         ld a,(c_tt)
         and 63
@@ -1366,9 +1368,7 @@ tbyte:  ld a,d
         call bplane
         ex de,hl
         pop hl
-        ld a,(v_pr)
-        or a
-        jr nz,.pic              ; under a room's picture: the paper (it shows there), A = 0 otherwise
+        xor a
 !neg_tcol:
         ldix
         ldix
@@ -1378,18 +1378,6 @@ tbyte:  ld a,d
         ldix
         ldix
         ldix
-        pop de
-        ret
-.pic:   ld b,8                  ; each of the tile's pixels (its colour not 0) the paper
-.q:     ld a,(hl)
-        or a
-        jr z,.t
-        ld a,PAPER
-!neg_tpic:
-        ld (de),a
-.t:     inc hl
-        inc de
-        djnz .q
         pop de
         ret
 .skip:  ld bc,8
@@ -2662,6 +2650,7 @@ v_spp:  dw 0                    ; pic_get / pic_show: the caller's SP
 v_speed6: db 0
 c_m6:   db 0                    ; pic_get: slot 6's page on entry (sd_room notes it)
 v_pr:   db 0                    ; 1: the PR pages hold this room's picture (sd_room); 0: none, the game's own tiles show
+v_ttp:  db TT_PAGE              ; the tile table tcolp reads: TTM_PAGE under this room's picture (sd_room), else TT_PAGE
 c_strips: ds 10                 ; the room's 5 strips' addresses (sd_room): BUF0 at slot 6, BUF1 at 7; 0: the paper
 
 ; pic_get: the room's picture (local.room.number) into the PR pages unless it is there already: its entry read from
@@ -3271,11 +3260,14 @@ sd_room:
 .res:   ld a,(sd_res)
         or a
         ld a,1
-        ld b,PAPER
+        ld bc,(PAPER << 8) | TTM_PAGE
         jr z,.set               ; read: its picture shows
         xor a
-        ld b,0xFF
+        ld bc,0xFF00 | TT_PAGE
 .set:   ld (v_pr),a
+        ld a,c
+!neg_ttp:
+        ld (v_ttp),a
         ld a,b
         ld (v_skip),a
         ld a,(sd_res)

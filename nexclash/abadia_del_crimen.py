@@ -85,9 +85,10 @@ TT_PAGE, PAPER, INK, WIN_LINES, TRANSP = 46, 1, 2, 160, 0xE3
 # whole-room pictures (asm pic_get, pic_show, col_rect; see rooms_dir)
 PR_PAGE, PIC_DIR_PAGE = 84, 90          # asm: the unpacked picture (5 pages), the pictures' palettes (day, night)
 PIC_PAGES = (PIC_DIR_PAGE,)             # the room pictures themselves are in the .nxb beside the patch
-BUF_PAGES, SD_PAGE = (78, 79), 80       # asm BUF0 / BUF1: a room's entry as read; SD_PAGE: the pack's reader, sd_room
+BUF_PAGES, SD_PAGE = (78, 79), 77       # asm BUF0 / BUF1: a room's entry as read; SD_PAGE: the pack's reader, sd_room
+TTM_PAGE = 80                           # asm: 4 pages, the tiles under a room's picture (PAPER at each opaque pixel)
 MUSIC_PAGE = 89                         # asm MUSIC_PAGE: the music's player, its state, directory and unpacked chunk
-SONG_PAGES = (16, 17, 18, 19, 22, 23, 62, 63, 82, 83, 61, 81)    # the songs' chunks: pages under bank 48 no other use
+SONG_PAGES = (16, 17, 18, 19, 22, 23, 62, 63, 61)    # the songs' chunks: pages under bank 48 no other use
 ISR_SOUND, SOUND = S('local.isr.sound'), S('local.sound.entry')  # the interrupt's CALL 4B30, the game's sound routine
 FCOPY = S('local.figure.copy')          # a figure copied into a buffer (the mirror's reflection): asm fcopy_body
 ROOM_MAX = 0x4000                       # asm: a room's entry fits the two read buffers
@@ -862,9 +863,10 @@ class Patch:
             self.table, _pal, r = colour_table(self.bank4, pnt, pal=self.pal)
             self.paint_report.update(r)
             idx = {c: PAL_FIRST + i for i, c in enumerate(self.pal)}
-            tpnt = _painted_tiles_cached(paint) if paint and not (pics and self.scenery) else {}
+            tpnt = _painted_tiles_cached(paint) if paint else {}
             self.tile_cols = tuple(sorted(set(tpnt.values())))   # Enhanced colours: the scenery's pieces painted too
-            self.ttable, r = tile_table(self.bank4, tpnt, idx)   # (without the rooms' pictures, which cover them)
+            self.ttable, r = tile_table(self.bank4, tpnt, idx)   # (a room with its picture shows the picture there:
+                                                                 # the paper from TTM_PAGE, v_ttp)
             self.paint_report.update(r)
             if pics:
                 if hud is None:                         # the painted panel: hud_dir(); '' = the original's
@@ -878,8 +880,7 @@ class Patch:
                     _CACHE[key] = (allp,) + pack_rooms(allp, key[1], rooms)
                 self.all_pictures, self.pack, self.pack_made, self.pic_report = _CACHE[key]
                 self.pack_fits = key[1]
-            if pics and self.scenery:                   # a tile's opaque pixels: "the picture shows here" (PAPER)
-                self.ttable = bytes(PAPER if v else 0 for v in self.ttable)
+            if pics and self.scenery:                   # Painted scenery: the rooms' pictures, the painted panel
                 self.pictures = self.all_pictures
                 self.hud = self.hud_all
                 self.dark = DARKC
@@ -893,9 +894,10 @@ class Patch:
             if self.hud:                                # the panel as the start shows it, painted
                 self.l2[HUD_TOP * 256:] = hud_l2(self.hud, shown)
             setup += pal9(self.pal + hud_cols)
-        if paint and not palette or self.pictures:      # the window's background (9-bit pair): Enhanced colours dark
-            at = self.syms['pal'] + 2 - self.syms['setup']   # grey, as the remake; Painted scenery black (a dark room);
-            setup[at:at + 2] = b'\x00\x00' if self.pictures else bytes(ENH_PAPER)   # neither: the blue
+        if paint and not palette:                       # the window's background (9-bit pair): Enhanced colours dark
+            at = self.syms['pal'] + 2 - self.syms['setup']   # grey, as the remake; neither: the blue. (Painted scenery
+            setup[at:at + 2] = bytes(ENH_PAPER)              # leaves it: a room's pictures bring their palettes, PIC_PAL,
+                                                             # whose paper is black; its bytes are Enhanced colours' own)
         lo = self.syms['HOLD_DATA'] - self.syms['setup']      # the hold's data (abadia_hold.inc) after the set-up
         if len(setup) > lo:
             raise ValueError('the set-up runs into the hold\'s data')
@@ -923,10 +925,9 @@ class Patch:
         self.ram[self.syms['pics'] - 0x2000:self.syms['pics'] - 0x2000 + len(pics_code)] = pics_code
         if self.ula:
             self.ram[self.syms['v_ula'] - 0x2000] = 1
-        if self.pictures:
+        if self.pictures:                               # (v_pr and v_skip: each room's, sd_room)
             self.ram[self.syms['v_pics'] - 0x2000] = 1
             self.ram[self.syms['v_dark'] - 0x2000] = DARKC
-            self.ram[self.syms['v_skip'] - 0x2000] = PAPER
         if self.hud:                                    # the painted panel: repainted at its writers' rows, shown
             self.ram[self.syms['v_hud'] - 0x2000] = 1
             self.ven[self.syms['v_clip'] - lo] = HUD_TOP + HUD_LINES - 1
@@ -971,6 +972,9 @@ class Patch:
             pal_page = bytearray(0x2000)
             pal_page[PIC_PAL:PIC_PAL + 1024] = self.pal_day + self.pal_night
             pages.update({PIC_DIR_PAGE: bytes(pal_page), **{pg: bytes(0x2000) for pg in BUF_PAGES}})
+            if self.ttable is not None:                     # the tiles under a picture: the paper where they are opaque
+                mask = bytes(PAPER if v else 0 for v in self.ttable)
+                pages.update({TTM_PAGE + i: mask[i * 0x2000:(i + 1) * 0x2000] for i in range(4)})
         for pg, data in pages.items():                                      # page by page: banks are shared
             b = bytearray(self.extra_banks.get(pg // 2, bytes(BANK)))
             b[(pg & 1) * 0x2000:(pg & 1) * 0x2000 + len(data)] = data
@@ -1000,12 +1004,6 @@ class Patch:
         (nxb.reader_page); the room job and the figures' copies' notes after it."""
         from . import nxb
         return nxb.reader_page(bytes.fromhex(load_profile()['hooks']['sd']), self.syms, 0xE000, self.pack_path)
-
-    def inf1_pack(self):
-        """The INF1 pack keys but pack_toggle (the .nxc's choice ID, nxcout sets it)."""
-        from . import nxb
-        return dict(game_id=PACK_GAME_ID, pack_fits=self.pack_fits, pack_codec=ROOM_CODEC,
-                    pack_path='%d:%d' % (SD_PAGE // 2, self.syms['nxb_path'] - 0xE000))
 
     def apply(self, snap):
         if not is_abadia_del_crimen(snap):
@@ -1687,8 +1685,8 @@ COLOURS = {CLEAR: lambda p, r, m, pt, pic: col_clear(p, r),
 
 
 def tiles_now(patch, picture):
-    """The colours a buffer tile writes (tcol): under a room's picture (v_pr) the paper wherever the tile is (tbyte: the
-    picture shows there), else the tiles' own (TT_PAGE)."""
+    """The colours a buffer tile writes (tcol): under a room's picture (v_pr) the paper wherever the tile is (TTM_PAGE,
+    v_ttp: the picture shows there), else the tiles' own (TT_PAGE)."""
     if not picture or patch.ttable is None:
         return patch.ttable
     if getattr(patch, 'tmask', None) is None:
@@ -2614,7 +2612,7 @@ def music_cases(patch, x, neg=True, frames=1100):
 def sd_cases(patch, x, neg=True):
     """The pack's ways the recording never takes (Painted scenery on), at a window clear whose pic_get reads its room
     (v_proom made 0xFF), each a new session (the reader's page as built):
-    1. read: the room's picture in the PR pages, v_pr 1, v_skip PAPER, the original's registers and RAM; read again in
+    1. read: the room's picture in the PR pages, v_pr 1, v_skip PAPER, v_ttp TTM_PAGE, the original's registers and RAM; read again in
        the same session: no F_OPEN (the pack stays open), the same picture;
     2. no path (no pack, or a loader that writes none): no card call, v_pr 0, v_skip 0xFF (the game's own tiles);
     3. no file at the path: v_pr 0, and no card call for the next room (no pictures this session);
@@ -2638,7 +2636,7 @@ def sd_cases(patch, x, neg=True):
         c['card: the start\'s room has no picture to read!'] += 1
         return c
     place = sorted(patch.pictures).index(room)
-    v_pr, v_skip = patch.syms['v_pr'] - 0x2000, patch.syms['v_skip'] - 0x2000
+    v_pr, v_skip, v_ttp = (patch.syms[k] - 0x2000 for k in ('v_pr', 'v_skip', 'v_ttp'))
 
     def go(p, iff, path=PACK_TEST_PATH, card=None, fail=None, latch=False, st=None):
         st = st or _state(p, code, data)
@@ -2682,13 +2680,14 @@ def sd_cases(patch, x, neg=True):
             c['card, %s: RAM differs (%d bytes)!' % (name, sum(1 for a, b in zip(actual, expected) if a != b))] += 1
 
     def none(name, st, calls=None):
-        if st.code[v_pr] or st.code[v_skip] != 0xFF:
-            c['card, %s: not the game\'s own tiles (v_pr %d, v_skip %02X)!' % (name, st.code[v_pr], st.code[v_skip])] += 1
+        if st.code[v_pr] or st.code[v_skip] != 0xFF or st.code[v_ttp] != TT_PAGE:
+            c['card, %s: not the game\'s own tiles (v_pr %d, v_skip %02X, v_ttp %d)!' % (
+                name, st.code[v_pr], st.code[v_skip], st.code[v_ttp])] += 1
         if calls is not None and sum(st.esx_calls.values()) != calls:
             c['card, %s: %d card calls, not %d!' % (name, sum(st.esx_calls.values()), calls)] += 1
 
     got, want, omem, v, m, st, pr = go(patch, 1)
-    if pr != pic or not st.code[v_pr] or st.code[v_skip] != PAPER or st.esx_calls[0x9A] != 1:
+    if pr != pic or not st.code[v_pr] or st.code[v_skip] != PAPER or st.code[v_ttp] != TTM_PAGE or st.esx_calls[0x9A] != 1:
         c['card, read: not the room\'s picture!'] += 1
     else:
         c['card, read: the room\'s picture (%d card calls)' % sum(st.esx_calls.values())] += 1
@@ -2870,7 +2869,7 @@ NEGATIVES = (
     ('a lit room\'s picture never shown', 'neg_pshow', 0, b'\x00\x00'),                  # LDIR
     ('a room\'s picture never unpacked', 'neg_pget', 0, b'\x00\x00\x00'),               # CALL dzx0
     ('a room never read from the pack', 'neg_sdread', 0, b'\x00\x00\x00'),            # CALL nxb_load
-    ('a buffer tile under a picture keeps its old colours', 'neg_tpic', 0, b'\x00'),     # LD (DE),A
+    ('a buffer tile under a picture takes its own colours', 'neg_ttp', 0, b'\x00\x00\x00'),   # LD (v_ttp),A
     ('the night\'s colours never loaded', 'neg_night', 0, b'\x00\x00\x00'),             # NEXTREG 0x44,A
     ('a mirror\'s colours half reversed', 'neg_mirror', 0, b'\x00'),          # LD (DE),A
     ('a figure\'s copy never noted (the reflection in the original\'s colours)', 'neg_fcopy', 0, b'\x00\x00\x00'),   # CALL fslot_put
@@ -2886,7 +2885,8 @@ NEG_CHUNK = {'the darkness leaves its colours': (239000, 600),      # the lamp-l
 PACE_LIMIT = 2.0                # per cent: a timed update's total against the original's, as the pace meter's limit
 
 
-PICTURE_NEGATIVES = ('neg_prow', 'neg_pshow', 'neg_pget', 'neg_night', 'neg_sdread', 'neg_fcopy', 'neg_tpic')
+PICTURE_NEGATIVES = ('neg_prow', 'neg_pshow', 'neg_pget', 'neg_night', 'neg_sdread', 'neg_fcopy', 'neg_ttp')
+SD_NEGATIVES = ('neg_sdread', 'neg_ttp')   # in the read routine's page (SD_PAGE at slot 7)
 TILE_NEGATIVES = ('neg_lcol', 'neg_tcol')
 
 
@@ -2900,9 +2900,9 @@ def negative_patches(patch):
         if label == 'neg_hud' and not patch.hud:
             continue
         if label in TILE_NEGATIVES and patch.pictures:  # under a picture a room tile takes no colours (stile_body) and a
-            continue                                    # buffer tile the paper (tbyte): the build without the pictures
+            continue                                    # buffer tile the paper (TTM_PAGE): the build without them
         p = copy.deepcopy(patch)
-        if label == 'neg_sdread':       # in the read routine's page (SD_PAGE at slot 7)
+        if label in SD_NEGATIVES:       # in the read routine's page (SD_PAGE at slot 7)
             a = p.syms[label] - 0xE000 + off
             p.sd_page[a:a + len(new)] = new
             b = bytearray(p.extra_banks[SD_PAGE // 2])
@@ -3072,15 +3072,17 @@ TAPES = (('Abadia del Crimen, La (1988)(Opera Soft)(128K)(ES)[a].tzx', '1ceff29b
 TAPE_RESIDUAL = BANK + 0x1400          # not-address: the start state's bytes no tape block holds, at most (20,802 measured:
                                         # the game's state after its loader and set-up; Light Force's is 17,408)
 LOADING = 'd8bf32d58f76fdc926bff5b2911d1dc45f293cecf2b5900b6bf77dabce329128'   # the loading picture as the tapes hold it
-TESTED = ('Test build: its whole recording replayed identical (277,028 frames), the painted rooms and panel with it; the '
-          'intro, the title, the start and pause menus and the controls by their own cases; not yet played on a ZX '
+TESTED = ('Test build: its whole recording replayed identical (277,028 frames) with every option on, the rooms read '
+          'from the .nxb as the card would give them, and with Enhanced colours alone; the intro, the title, the start '
+          'and pause menus, the controls and every way a room read can fail by their own cases; not yet played on a ZX '
           'Spectrum Next.')
                                                                                 # INF1 tested: every published patch says how
 RELEASE = '1.1'
 DISPLAY_MODEL = ('the play window redrawn on Layer 2 from the game\'s own drawing; play area has no colour clash (the '
                  'original is monochrome)')
-CHANGES = ('1.1: every room a painted picture, read from the card as it is entered (any Next); the painted panel; the '
-           'figures outlined in black in the remake\'s colours, the mirror\'s reflection too; music on the Next\'s second '
+CHANGES = ('1.1: Painted scenery (off at first): every room a painted picture, read as it is entered from the .nxb '
+           'beside the patch (any Next), and the painted panel; Enhanced colours: the figures outlined in black in the '
+           'remake\'s colours, the mirror\'s reflection too, and the scenery\'s pieces painted; music on the Next\'s second '
            'and third AY, with a Music line on the menu (on at first); Russian; at the start the tape\'s loading picture '
            'held, the story on a scroll and a title screen')
 EXTENSUM = ('the figures\' colours and objects after La Abadia del Crimen Extensum (2016, Daniel Celemin and Manuel '
@@ -3090,9 +3092,9 @@ NOTES = ('Start: the tape\'s loading picture while it builds, held a few seconds
          'skips it); the title (ENTER plays, 1 controls and keys, 2 the story). Keys: A forward, K and L turn, Z moves '
          'Adso, Space drops an object; the Next\'s arrows the same (Down: Adso); Kempston, Mega Drive, Sinclair and '
          'cursor joysticks as the Next\'s setting has them (fire: Space). G and H together: the pause menu (Infinite '
-         'obedience, Infinite days, Redefine keys). Enhanced colours ON: every room a painted picture, read from the '
-         'card as it is entered (any Next; keep the card in), and every figure painted; OFF: the original\'s two '
-         'colours. Music, on at first, on the Next\'s second and third AY: the remake\'s parchment themes (La Abadia '
+         'obedience, Infinite days, Redefine keys). Enhanced colours ON: every figure and the scenery\'s pieces '
+         'painted; OFF: the original\'s two colours. Painted scenery ON: each room a painted picture, read from the .nxb '
+         'beside the patch as it is entered (any Next; keep the card in), and the painted panel. Music, on at first, on the Next\'s second and third AY: the remake\'s parchment themes (La Abadia '
          'del Crimen Extensum, music by David Canadas, used with permission) at the start and the end, four new pieces '
          'for the hours. Language: English, Spanish (the release\'s) or Russian.')
 
@@ -3158,6 +3160,10 @@ def package(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks
     credit = nxc.text_fields(f, b'INF1').get('credit', '')
     if EXTENSUM not in credit:          # the remake's team (Daniel Celemin: never sold, credited in the .nfo)
         f = nxc.set_field(f, game, 'credit', (credit.split('; ')[0] + '; ' + EXTENSUM).strip('; '))
+    pack = getattr(a, 'nxc_pack', None)
+    if pack:                            # the pack keys again right after the menu's lines (the fields above moved them)
+        from . import nxb
+        f = nxb.inf1_keys(f, game, dict(pack['inf1'], pack_toggle=str(nxb.pack_toggle(f, pack['toggle']))))
     profile = getattr(a, 'nxc_language_profile', None)
     choices = [(dict(), want)]
     if profile:
@@ -4135,7 +4141,8 @@ def _zx0_cached(raw):
 PACK_GAME_ID = 'la-abadia-del-crimen-1988'   # the game's ID both sides of the 0.2 ingredients agreed
 PACK_SYSTEM = 'spectrum-next'
 PACK_TOGGLE = 'Painted scenery'
-PACK_WHAT = 'Each room of the abbey as one painted picture, and the painted panel, read from the .nxb beside the patch'
+PACK_WHAT = ('Each room of the abbey as one painted picture, read from the .nxb beside the patch as it is entered, and '
+             'the painted panel')
 ROOM_CODEC = 'nxc.layer2-256x160-strips-zx0@1'  # an entry: 5 x u16, each strip's stream length (0: the strip is all the
 ROOM_HEAD = 10                                  # window's paper), then the streams; each unpacks to 8,192 bytes of
                                                 # Layer 2 (32 lines), palette numbers of the patch's own layout (fits)
@@ -4174,6 +4181,12 @@ def shared_palette(paint, pics):
     if len(pal) > 256 - PAL_FIRST:
         raise ValueError('%d painted colours: the palette holds %d' % (len(pal), 256 - PAL_FIRST))
     return pal
+
+
+def pack_path_key():
+    """INF1 pack_path: BANK:OFFSET of the reader's path area (nxb_path) in the build: SD_PAGE's half of its 16K bank."""
+    from . import nxb
+    return '%d:%d' % (SD_PAGE // 2, (SD_PAGE & 1) * 0x2000 + nxb.READER_PATH)
 
 
 def pack_fits(pal):
@@ -4244,13 +4257,8 @@ def pack_rooms(pictures, fits, folder=None):
                          **{'from': [dict(file='rooms/room_%03d.png' % n, sha256=hashlib.sha256(
                              open(src, 'rb').read()).hexdigest())] if src and os.path.exists(src) else []}))
     keyed = {nxb.key(nxb.KIND_PLACE, n): entries[n] for n in rooms}
-    data = nxb.write(None, PACK_SYSTEM, PACK_GAME_ID, fits, ROOM_CODEC, keyed)
-    wrong = nxb.tool_check(data, PACK_SYSTEM, PACK_GAME_ID, fits, [ROOM_CODEC])
-    if wrong:
-        raise ValueError('the rooms\' pack fails its own checks: %s' % wrong)
+    data, made = nxb.build(PACK_SYSTEM, PACK_GAME_ID, fits, ROOM_CODEC, keyed, made)
     for m in made:
-        at = nxb.find(data, m['key'])
-        m.update(offset=at[0], length=at[1], crc32='%08X' % at[2])
         if room_decode(nxb.entry(data, m['key'])) != bytes(pictures[m['number']]):
             raise ValueError('room %d: its entry does not give the picture back' % m['number'])
     rep['rooms'] = len(rooms)
@@ -4546,32 +4554,50 @@ def translation_only(a_nex, b_nex, z80, lang='es'):
     return out
 
 
-def colours_only(off_nex, on_nex, z80):
-    """-> the bytes the unpainted and the painted build differ in outside the colours: the colour table's, the tiles'
-    and the painted palette appended to the set-up (none expected: the same code, the same intro and menus)."""
+def _differ_outside(a_nex, b_nex, banks, ranges):
+    """-> the (bank, offset) two .nex files differ at outside whole banks and (bank, lo, hi) ranges."""
     from . import nextboot
-    ba, bb = nextboot.load_nex(str(off_nex))[0], nextboot.load_nex(str(on_nex))[0]
-    p = Patch(str(z80), paint='')
-    pal_at = 0x1000 + p.syms['setup_end'] - p.syms['setup'] if 'setup_end' in p.syms else 0x1000 + len(bytes.fromhex(
-        load_profile()['hooks']['setup']))
-    colour_banks = set(range(CT_PAGE // 2, CT_PAGE // 2 + 4)) | set(range(TT_PAGE // 2, TT_PAGE // 2 + 2)) | \
-        set(range(PR_PAGE // 2, PR_PAGE // 2 + 3)) | {pg // 2 for pg in PIC_PAGES + BUF_PAGES + (SD_PAGE,)}   # the rooms'
-    panel = (HUD_L2 // 2, (HUD_L2 & 1) * 0x2000)         # Layer 2's lines 160-191: the painted panel, or nothing
-    paper_at = 0x1000 + p.syms['pal'] + 2 - p.syms['setup']         # the window's paper (ENH_PAPER, or black)
-    flags = {p.syms[k] - 0x2000 for k in ('v_pics', 'v_dark', 'v_skip', 'v_ula', 'v_hud', 'v_clip')}   # the code
-    flags.add(p.syms['v_clip'])             # page's colour switches; the panel's clip in the ROM page's veneers too
+    ba, bb = nextboot.load_nex(str(a_nex))[0], nextboot.load_nex(str(b_nex))[0]
     out = []
     for bank in sorted(set(ba) | set(bb)):
-        if bank in colour_banks:
+        if bank in banks:
             continue
         x, y = ba.get(bank, b''), bb.get(bank, b'')
         for i in range(max(len(x), len(y))):
             if (x[i] if i < len(x) else None) != (y[i] if i < len(y) else None) and \
-                    not (bank == zt.STUB_BANK and (pal_at <= i < pal_at + 1 + 2 * 255 or paper_at <= i < paper_at + 2)) \
-                    and not (bank == CODE_PAGE // 2 and i in flags) \
-                    and not (bank == panel[0] and panel[1] <= i < panel[1] + 0x2000):
+                    not any(bank == bk and lo <= i < hi for bk, lo, hi in ranges):
                 out.append((bank, i))
     return out
+
+
+def _paper_at(p):
+    """(STUB_BANK, lo, hi): the window's paper in the set-up (pal's entry 1, a 9-bit pair), as the stub bank holds it."""
+    lo = 0x1000 + p.syms['pal'] + 2 - p.syms['setup']
+    return (zt.STUB_BANK, lo, lo + 2)
+
+
+def colours_only(off_nex, on_nex, z80):
+    """-> the bytes the unpainted and the Enhanced colours build differ in outside the colours (none expected): the
+    colour table's banks, the tiles', the window's paper in the set-up (ENH_PAPER) and v_ula. The same code, intro,
+    menus, rooms' pages and panel."""
+    p = Patch(str(z80), paint='')
+    colour_banks = set(range(CT_PAGE // 2, CT_PAGE // 2 + 4)) | set(range(TT_PAGE // 2, TT_PAGE // 2 + 2))
+    ranges = [_paper_at(p), (CODE_PAGE // 2, p.syms['v_ula'] - 0x2000, p.syms['v_ula'] - 0x2000 + 1)]
+    return _differ_outside(off_nex, on_nex, colour_banks, ranges)
+
+
+def scenery_only(off_nex, on_nex, z80):
+    """-> the bytes a build without and with Painted scenery differ in outside the option's own (none expected): v_pics,
+    v_dark and v_hud in the code page, the panel's clip (v_clip) in the code page's and the ROM page's veneers, Layer
+    2's lines 160-191 (the painted panel as the start shows it). The pack's reader, the buffers, the pictures' pages and
+    palettes, the tiles' paper table and the panel's page are in every build, the same; none of these bytes is one
+    Enhanced colours changes (the packager refuses two options that can be on together changing the same byte)."""
+    p = Patch(str(z80), paint='')
+    ranges = [(HUD_L2 // 2, (HUD_L2 & 1) * 0x2000, (HUD_L2 & 1) * 0x2000 + 0x2000)]
+    for k in ('v_pics', 'v_dark', 'v_hud', 'v_clip'):
+        ranges.append((CODE_PAGE // 2, p.syms[k] - 0x2000, p.syms[k] - 0x2000 + 1))
+    ranges.append((CODE_PAGE // 2, p.syms['v_clip'], p.syms['v_clip'] + 1))
+    return _differ_outside(off_nex, on_nex, set(), ranges)
 
 
 def _replay(z80, rzx, stop, collect, scenery=True):
@@ -4593,7 +4619,7 @@ def auto(a, z80, name, out, say):
     import hashlib
     import json
     from pathlib import Path
-    from . import runchecks
+    from . import nxb, runchecks
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     if not getattr(a, 'publisher', None):
@@ -4622,26 +4648,34 @@ def auto(a, z80, name, out, say):
     if not paint:
         say('Enhanced  : no painting found (paint_dir: the reference repo\'s abadia_del_crimen/paint or $NXC_ABADIA_PAINT); '
             'the unpainted builds only')
+    pack_path = getattr(a, 'pack_path', None) or os.environ.get('NEXCLASH_PACK_PATH') or None
+    a.pack_path = pack_path                     # a test build for a loader that does not write the pack's path yet
+    rooms = rooms_dir()
+    if not rooms:
+        say('Scenery   : no room pictures found (rooms_dir: the reference repo\'s abadia_del_crimen/rooms or '
+            '$NXC_ABADIA_ROOMS); no Painted scenery')
+    enh = (False, True) if paint else (False,)
     builds = {}
-    for enhanced in ((False, True) if paint else (False,)):
+
+    def one(f, label, what, **kw):
+        nonlocal ok
+        kw = dict(dict(lang='en', screen=screen, pack_path=pack_path), **kw)
+        build(z80, f, **kw)
+        p = Patch(z80, **kw)
+        bad = boot_check(f, z80, p)
+        ok = ok and not bad
+        say('%-10s: %s  %s  boot %s  (%s)' % (
+            label, f.name, md5(f), 'OK (the hold run through; registers with R, the 48K the game sees, 7FFD, both alt '
+            'ROM images; converter loader and NEXLOAD)' if not bad else 'MISMATCH %s' % str(bad[:3])[:200], what))
+        return p
+
+    for enhanced in enh:
         for lang in ('en',) + tuple(LANGUAGES):
             f = out / (name + ('_enhanced' if enhanced else '_off') + ('' if lang == 'en' else '_' + lang) + '.nex')
-            kw = dict(lang=lang, paint=paint if enhanced else '', screen=screen)
-            build(z80, f, **kw)
-            p = Patch(z80, **kw)
-            bad = boot_check(f, z80, p)
-            ok = ok and not bad
+            p = one(f, 'Enhanced' if enhanced else 'Build', '%s, %s' % (
+                'Enhanced colours ON' if enhanced else 'Enhanced colours OFF', LANGUAGES.get(lang, 'English')),
+                lang=lang, paint=paint if enhanced else '')
             builds[(enhanced, lang)] = f
-            say('%-10s: %s  %s  boot %s  (%s, %s)' % (
-                'Enhanced' if enhanced else 'Build', f.name, md5(f),
-                'OK (the hold run through; registers with R, the 48K the game sees, 7FFD, both alt ROM images; converter '
-                'loader and NEXLOAD)' if not bad else 'MISMATCH %s' % str(bad[:3])[:200],
-                'Enhanced colours ON' if enhanced else 'Enhanced colours OFF', LANGUAGES.get(lang, 'English')))
-            if enhanced and p.tail and lang == 'en':
-                hc = handle_cases(f, z80, p)
-                fail = {k: v for k, v in hc.items() if k.endswith('!')}
-                ok = ok and not fail and bool(hc.get('handle: a broken build caught'))
-                say('            rooms\' file handle: %s: %s' % ('PASSED' if not fail else 'FAILED', dict(hc)))
             if not enhanced:
                 hc = hold_cases(f, z80, p)
                 fail = {k: v for k, v in hc.items() if k.endswith('!')}
@@ -4650,20 +4684,44 @@ def auto(a, z80, name, out, say):
     nex = builds[(False, 'en')]
     colours = {'Enhanced': {'default': builds[(True, 'en')].name, 'loading': None}} if paint else {}
     toggles = {}
+    other = []
     if music_dir():                     # the Music line: the music's toggle is the music off (INF1 toggle_on_1 shows it
         off = {}                        # as "Music", ON with it not chosen)
-        for enhanced in ((False, True) if paint else (False,)):
+        for enhanced in enh:
             f = out / (name + ('_enhanced' if enhanced else '_off') + '_musicoff.nex')
-            build(z80, f, lang='en', paint=paint if enhanced else '', screen=screen, music=False)
+            one(f, 'Music off', 'the Music line OFF%s' % (', Enhanced colours ON' if enhanced else ''),
+                paint=paint if enhanced else '', music=False)
             off[enhanced] = f
-            say('%-10s: %s  %s  (the Music line OFF%s)' % ('Music off', f.name, md5(f), ', Enhanced colours ON' if enhanced else ''))
         toggles[MUSIC_TOGGLE] = dict(logic=False, what=MUSIC_WHAT, default=off[False].name, loading=None,
                                      colours={'Enhanced': {'default': off[True].name, 'loading': None}} if paint else {})
+    scen = {}
+    if rooms:                           # Painted scenery: the rooms' pictures from the .nxb and the painted panel
+        for enhanced in enh:
+            f = out / (name + ('_enhanced' if enhanced else '_off') + '_scenery.nex')
+            pt = one(f, 'Scenery', 'Painted scenery ON%s' % (', Enhanced colours ON' if enhanced else ''),
+                     paint=paint if enhanced else '', scenery=True)
+            scen[enhanced] = f
+        toggles[PACK_TOGGLE] = dict(logic=False, what=PACK_WHAT, default=scen[False].name, loading=None,
+                                    colours={'Enhanced': {'default': scen[True].name, 'loading': None}} if paint else {})
+        pack_file = out / (name + '.nxb')
+        pack_file.write_bytes(pt.pack)
+        other.append(pack_file.name)
+        say('Pack      : %s  %d bytes, %d rooms (kind 0, the game\'s room numbers), largest %d, SHA-256 %s  (%s, fits %s)'
+            % (pack_file.name, len(pt.pack), len(pt.pack_made), pt.pic_report['largest room'],
+               hashlib.sha256(pt.pack).hexdigest(), ROOM_CODEC, pt.pack_fits))
+        if pack_path:
+            say('            NOT FOR RELEASE: the pack\'s path written into every build: %s' % pack_path)
+        a.nxc_no_cap = True             # Music off, Painted scenery and the trainers: any of them on together (OPR1)
+        a.nxc_pack = nxb.declare(pt.pack, pt.pack_made, PACK_TOGGLE, SD_PAGE // 2, path=pack_path,
+                                 rebuild='python nexclash.py auto <game>.z80 writes <game>.nxb beside the builds from '
+                                         'the room pictures (rooms_dir: room_NNN.png, 256 x 160, Next colours) in the '
+                                         'patch\'s palette layout (fits)')
+        a.nxc_pack['inf1']['pack_path'] = pack_path_key()  # the reader's page is the high half of its 16K bank
     (out / (name + '_outputs.json')).write_text(json.dumps(dict(default=nex.name, plain=plain.name, colours=colours,
-                                                                toggles=toggles), indent=1))
+                                                                toggles=toggles, other=other), indent=1))
     a.nxc_language_profile = dict(translations={LANGUAGES[code]: dict(code=code, builds={
         None: str(builds[(False, code)]), **({'Enhanced': str(builds[(True, code)])} if paint else {})}) for code in LANGUAGES})
-    for enhanced in ((False, True) if paint else (False,)):
+    for enhanced in enh:
         for code in LANGUAGES:
             extra = translation_only(builds[(enhanced, 'en')], builds[(enhanced, code)], z80, code)
             ok = ok and not extra
@@ -4675,6 +4733,11 @@ def auto(a, z80, name, out, say):
             ok = ok and not extra
             say('Colours   : %s unpainted and Enhanced builds differ only in the colours\' bytes: %s' % (
                 LANGUAGES.get(lang, 'English'), 'YES' if not extra else 'NO, also at %s' % extra[:6]))
+    for enhanced, f in scen.items():
+        extra = scenery_only(builds[(enhanced, 'en')], f, z80)
+        ok = ok and not extra
+        say('Scenery   : %s builds without and with Painted scenery differ only in the option\'s bytes: %s' % (
+            'Enhanced' if enhanced else 'unpainted', 'YES' if not extra else 'NO, also at %s' % extra[:6]))
     pb, wb = encode(ENGLISH)
     view = bytes(BANK)
     s2 = zt.Z80Snapshot(str(z80))
@@ -4707,21 +4770,29 @@ def auto(a, z80, name, out, say):
         say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
         return bool(ok)
     quick = getattr(a, 'quick', None)
-    if len(rzxs) == 1:                  # one recording: its replay runs here, in chunks side by side when long
-        done = [_replay(z80, rzxs[0], quick, 3)]
+    scenery = bool(rooms)               # the proof: every option on (Painted scenery from the pack on the models' card);
+    runs = [(r, scenery) for r in rzxs]  # then Enhanced colours alone (the tiles' own colours, painted)
+    if scenery:
+        runs.append((rzxs[0], False))
+    if len(runs) == 1:                  # one recording: its replay runs here, in chunks side by side when long
+        done = [_replay(z80, rzxs[0], quick, 3, scenery)]
     else:
-        with concurrent.futures.ProcessPoolExecutor(min(len(rzxs), os.cpu_count() or 1)) as pool:
-            done = list(pool.map(_replay, [z80] * len(rzxs), rzxs, [quick] * len(rzxs), [3 if i == 0 else 0 for i in range(len(rzxs))]))
-    states = []
-    for path, (c, ex, got) in zip(rzxs, done):
-        states += got
+        done = [_replay(z80, r, quick, 3 if i == 0 or not sc else 0, sc) for i, (r, sc) in enumerate(runs)]
+    states, states_tiles = [], []
+    for (path, sc), (c, ex, got) in zip(runs, done):
+        if sc == scenery:
+            states += got
+        else:
+            states_tiles += got
         fail = {k: v for k, v in c.items() if k.endswith('!')}
         pace = (ex.get('pace') or [{}])[0]
         pace_ok = abs(pace.get('penalty %', 0.0)) <= PACE_LIMIT
         ok = ok and not fail and pace_ok and c['copies'] > 0
         say('Verify    : %s %d frames%s (the %s build with the release\'s Spanish text): %d hooks run (%d sites met), %d updates, %d copies, %d R comparisons, %d RAM bytes, '
             '%d owner-plane bytes, %d colour bytes, %d Layer 2 pixels compared, %d keyboard scans (%d run through the hook): %s' % (
-                Path(path).name, c['frames'], ' (stop %d)' % quick if quick else '', 'Enhanced colours' if paint else 'unpainted',
+                Path(path).name, c['frames'], ' (stop %d)' % quick if quick else '',
+                ('Enhanced colours' if paint else 'unpainted') + (' and Painted scenery (%d rooms read from the pack, '
+                '%d pictures shown)' % (c['rooms read from the pack'], c['room pictures shown']) if sc else ''),
                 c['hooks run'], sum(v for k, v in c.items() if k.startswith('sites ')), c['updates'], c['copies'],
                 c['R comparisons'], c['RAM bytes compared'], c['plane bytes compared'], c['colour bytes compared'],
                 c['Layer 2 pixels compared'], c['keyboard scans'], c['keyboard scans run'],
@@ -4736,10 +4807,12 @@ def auto(a, z80, name, out, say):
         for k, v in ex.items():
             if k != 'pace':
                 say('            %s: %s' % (k, str(v)[:300]))
-    counts = unit_tests(proof_patch(z80), states)
-    fail = {k: v for k, v in counts.items() if k.endswith('!')}
-    ok = ok and not fail and bool(counts.get('every site, every speed: cases'))
-    say('Unit      : %s: %s' % ('PASSED' if not fail else 'FAILED', dict(counts)))
+    for sc, sts in ((scenery, states), (False, states_tiles)) if scenery else ((False, states),):
+        counts = unit_tests(proof_patch(z80, sc), sts)
+        fail = {k: v for k, v in counts.items() if k.endswith('!')}
+        ok = ok and not fail and bool(counts.get('every site, every speed: cases'))
+        say('Unit      : %s%s: %s' % ('(Enhanced colours alone) ' if scenery and not sc else '',
+                                      'PASSED' if not fail else 'FAILED', dict(counts)))
     mc = menu_tests(z80, states)
     fail = {k: v for k, v in mc.items() if k.endswith('!')}
     ok = ok and not fail
@@ -4752,10 +4825,14 @@ def auto(a, z80, name, out, say):
     fail = {k: v for k, v in fc.items() if k.endswith('!')}
     ok = ok and not fail and bool(xs)
     say('Front     : %s: %s' % ('PASSED' if not fail and xs else 'FAILED', dict(fc)))
-    names = list(negative_patches(proof_patch(z80)))
+    names = [(n, scenery) for n in negative_patches(proof_patch(z80, scenery))]
+    if scenery:                         # the tiles' own colours' faults: on the build without the pictures
+        names += [(x[0], False) for x in NEGATIVES if x[1] in TILE_NEGATIVES]
     stop = min(x for x in (quick, NEG_STOP) if x)
     with concurrent.futures.ProcessPoolExecutor(min(len(names), os.cpu_count() or 1)) as pool:
-        neg = list(pool.map(_negative, [z80] * len(names), names, [rzxs[0]] * len(names), [stop] * len(names), [states] * len(names)))
+        neg = list(pool.map(_negative, [z80] * len(names), [n for n, _ in names], [rzxs[0]] * len(names),
+                            [stop] * len(names), [states if sc == scenery else states_tiles for _, sc in names],
+                            [sc for _, sc in names]))
     missed = [n for n, keys in neg if not keys]
     ok = ok and not missed
     outcomes = {n: bool(keys) for n, keys in neg}
