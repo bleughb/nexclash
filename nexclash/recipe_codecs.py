@@ -58,6 +58,42 @@ def _nine(rgb):
     r, g, b = (round(v * 7 / 255) for v in rgb[:3])
     return r << 5 | g << 2 | b >> 1, b & 1
 
+# ---- nxc.next-palette-8@1 (pending: the nxc tools do not export it yet) ----
+# The Next's 8-bit colours as NextReg 0x41 takes them, a byte each: RRRGGGBB (Army Moves' ULA colours under the panel
+# and on the menus). The file: the swatch grid of nxc.next-palette@1 (16 a row, 8 x 8 pixels each, RGB), each channel
+# scaled to 0-255 with integer division; read back, each to its 3 (blue: 2) bits by rounding, exact for any colour the
+# export writes.
+
+NEXT_PALETTE_8 = 'nxc.next-palette-8@1'
+
+
+def palette8_export(data):
+    """bytes, one RRRGGGBB colour each -> PNG bytes: the swatch grid."""
+    count = len(data)
+    im = Image.new('RGB', (128, 8 * ((count + 15) // 16)))
+    for i, v in enumerate(data):
+        c = ((v >> 5) * 255 // 7, ((v >> 2) & 7) * 255 // 7, (v & 3) * 255 // 3)
+        im.paste(c, (8 * (i % 16), 8 * (i // 16), 8 * (i % 16) + 8, 8 * (i // 16) + 8))
+    out = io.BytesIO()
+    im.save(out, 'PNG')
+    return out.getvalue()
+
+
+def palette8_import(path, length):
+    """-> length bytes, one RRRGGGBB colour each, from the swatch grid."""
+    with Image.open(path) as im:
+        im = im.convert('RGB')
+        if im.size != (128, 8 * ((length + 15) // 16)):
+            raise ValueError('%s: %d colours are an RGB PNG 128 x %d' % (path, length, 8 * ((length + 15) // 16)))
+        out = bytearray()
+        for i in range(length):
+            x, y = 8 * (i % 16), 8 * (i // 16)
+            c = im.getpixel((x, y))
+            if any(im.getpixel((x + dx, y + dy)) != c for dx in range(8) for dy in range(8)):
+                raise ValueError('%s: colour %d is not one colour over its 8 x 8 square' % (path, i))
+            out.append(round(c[0] * 7 / 255) << 5 | round(c[1] * 7 / 255) << 2 | round(c[2] * 3 / 255))
+    return bytes(out)
+
 
 # ---- nxc.next-patterns-4bpp@1 ----
 
@@ -611,6 +647,11 @@ def export_pending(doc, patch, game, packs, folder):
     from . import nxb
     cache, out = {}, {}
     for key, a in (doc.get("pending_assets") or {}).items():
+        if a["codec"] == NEXT_PALETTE_8:
+            raw = span_bytes(view_banks(doc, a["view"], patch, game, cache), a["spans"])
+            open(os.path.join(folder, a["file"]), "wb").write(palette8_export(raw))
+            out[key] = raw
+            continue
         path = os.path.join(folder, a["file"])
         if a["codec"] == L2_256X128:
             raw = nxb.entry(packs[a["params"]["pack"]], int(a["params"]["key"], 16))
@@ -653,6 +694,8 @@ def export_pending(doc, patch, game, packs, folder):
 def import_file(a, path, original=None):
     """One exported file -> what the build takes: bytes for spans; (pixels, palette) for a picture pack entry; the
     trainers' list for a trainer table. original: the screen the patch carries, for a loading screen."""
+    if a["codec"] == NEXT_PALETTE_8:
+        return palette8_import(path, sum(s["length"] for s in a["spans"]))
     length = sum(s["length"] for s in a["spans"])
     codec = a["codec"]
     if codec == L2_256X128:
@@ -730,6 +773,10 @@ def selfcheck():
             for lo in (0, 1):
                 if _nine(_rgb(hi, lo)) != (hi, lo):
                     bad.append('a Next colour %02X %02X does not come back' % (hi, lo))
+        eight = bytes(range(256))
+        open(p + '.p8.png', 'wb').write(palette8_export(eight))
+        if palette8_import(p + '.p8.png', 256) != eight:
+            bad.append('nxc.next-palette-8@1: not the same after export and import')
         scr = bytes(rnd.randrange(256) for _ in range(6912))
         im = Image.frombytes('P', (256, 192), bytes(i for cy in range(24) for y in range(8) for cx in range(32)
                                                     for i in _screen_cell(scr, cx, cy)[y * 8:y * 8 + 8]))
