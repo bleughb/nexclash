@@ -13,10 +13,21 @@ Codecs the nxc tools export today (import here):
   nxc.spectrum-loading-screen@1   the loading screen: a 256 x 192 PNG in the 16 Spectrum colours. A picture does not say
                                   which colour of a cell is ink, so a cell that shows what the original shows keeps the
                                   original's bytes; a changed cell gets paper = its top left pixel's colour, ink = its other.
+  nxcr.mono@1                     one bit a pixel: a PNG width x height, the bytes row after row, the top bit leftmost
+  nxcr.text@1, nxcr.text-slot@1   text in a one-byte glyph map: a UTF-8 line; text@1 padded to its span with the pad
+                                  glyph, text-slot@1 ended by its terminator (the same length: the code goes on after it)
+  nxc.next-pattern-bytes@1        bytes as they are: an indexed PNG 16 wide, a byte a pixel
+  nxc.indexed-blocks@1            palette numbers laid out as rectangles (runs): an indexed PNG; zx0_lengths: each 8K page
+                                  packed with zx0, read back as the pages unpacked (the build packs them again)
 Codecs only this toolkit reads and writes so far (pending in the recipe: the nxc tools do not export them yet):
   nxc.layer2-320x256-zx0@1        a picture pack entry (nxb.py): an indexed PNG 320 x 256, its palette the entry's colours,
                                   and the palette's own bytes (the priority bit too) in a text chunk, nxc-next-palette
+  nxc.layer2-256x160-zx0@1        a picture pack entry: five u16 lengths, then five zx0 streams of 32 lines of 256 (a
+                                  length of 0: the strip is all palette number params.fill); an indexed PNG 256 x 160,
+                                  shown in the palette at params.palette (the patch's: the entry holds palette numbers only)
   nxc.u16-table@1                 a table of 16-bit values, least significant byte first: a CSV, index and value
+  nxc.byte-lines@1                records each ended by params.terminator: a text file, a line a record, its bytes in
+                                  hex (the terminator included), params.lines of them
 """
 import csv
 import io
@@ -173,6 +184,120 @@ def l2_import(path):
     return pixels, bytes(palette)
 
 
+# ---- nxc.layer2-256x160-zx0@1 (a picture pack entry, palette numbers only) ----
+
+def l2_256_decode(entry, fill):
+    """A pack entry -> its 40,960 palette numbers, row after row."""
+    from . import nxc
+    if len(entry) < 10:
+        raise ValueError('a 256 x 160 entry starts with its five strips\' lengths')
+    out, at = bytearray(), 10
+    for k in range(5):
+        n = entry[2 * k] | entry[2 * k + 1] << 8
+        out += nxc.unzx0(entry[at:at + n], 8192) if n else bytes((fill,)) * 8192
+        at += n
+    if at != len(entry) or len(out) != 256 * 160:
+        raise ValueError('a 256 x 160 entry\'s lengths do not add up to it')
+    return bytes(out)
+
+
+def l2_256_export(pixels, palette):
+    """(40,960 palette numbers, 512 palette bytes) -> PNG bytes: indexed 256 x 160 in that palette (its bytes in the
+    text chunk nxc-next-palette)."""
+    if len(pixels) != 256 * 160 or len(palette) != 512:
+        raise ValueError('a 256 x 160 picture is 40,960 bytes and its palette 512')
+    im = Image.frombytes('P', (256, 160), bytes(pixels))
+    im.putpalette([v for i in range(256) for v in _rgb(palette[2 * i], palette[2 * i + 1])])
+    info = PngImagePlugin.PngInfo()
+    info.add_text(L2_CHUNK, palette.hex())
+    out = io.BytesIO()
+    im.save(out, 'PNG', pnginfo=info)
+    return out.getvalue()
+
+
+def l2_256_import(path):
+    """-> the 40,960 palette numbers. The colours are the patch's (its palette asset): only the numbers are read."""
+    with Image.open(path) as im:
+        if im.mode != 'P' or im.size != (256, 160):
+            raise ValueError('%s: a 256 x 160 entry is an indexed PNG 256 x 160' % path)
+        return im.tobytes()
+
+
+# ---- nxcr.mono@1 ----
+
+def mono_import(path, width, height):
+    """-> the bytes of a one-bit picture, row after row (the top bit leftmost), as nxcr_preview draws them."""
+    with Image.open(path) as im:
+        if im.size != (width, height):
+            raise ValueError('%s: %d x %d, not %d x %d' % (path, im.size[0], im.size[1], width, height))
+        if im.mode != '1':
+            im = im.convert('L').point(lambda v: 255 if v >= 128 else 0).convert('1')
+        return im.tobytes()
+
+
+# ---- nxcr.text@1, nxcr.text-slot@1 ----
+
+def text_import(a, path, length):
+    """-> the span's bytes from the exported line, through the asset's glyph map."""
+    p = a['params']
+    glyphs, first = p['glyphs'], p['first']
+    with open(path, encoding='utf-8', newline='') as f:
+        text = f.read()
+    text = text[:-1] if text.endswith('\n') else text
+    text = text[:-1] if text.endswith('\r') else text
+    if any(ch not in glyphs for ch in text):
+        raise ValueError('%s: %r is not in the glyph map' % (path, next(ch for ch in text if ch not in glyphs)))
+    data = bytes(first + glyphs.index(ch) for ch in text)
+    if a['codec'] == 'nxcr.text@1':
+        if len(data) > length:
+            raise ValueError('%s: %d characters, the span holds %d' % (path, len(data), length))
+        return data + bytes((first + glyphs.index(p['pad']),)) * (length - len(data))
+    if p['end'] == 'terminator':
+        data += bytes((p['terminator'],))
+    elif p['end'] == 'length-u8':
+        data = bytes((len(data),)) + data
+    if len(data) != length:
+        raise ValueError('%s: the slot holds %d bytes, its end included: the text gives %d' % (path, length, len(data)))
+    return data
+
+
+# ---- nxc.next-pattern-bytes@1 ----
+
+def pattern_bytes_import(path, length):
+    with Image.open(path) as im:
+        if im.mode not in ('P', 'L') or im.size != (16, length // 16) or length % 16:
+            raise ValueError('%s: %d bytes are an indexed PNG 16 x %d' % (path, length, length // 16))
+        return im.tobytes()
+
+
+# ---- nxc.indexed-blocks@1 ----
+
+def indexed_blocks_import(a, path):
+    """-> the bytes the asset's runs lay out (with zx0_lengths: its pages unpacked, for the build to pack again). A
+    layout with bytes it does not show (skip, stride, tail) is refused: those bytes are not in the file."""
+    p = a['params']
+    if p.get('tail') or any(r.get('skip') or r.get('stride') not in (None, r['w'] * r['h']) for r in p['runs']):
+        raise ValueError('%s: a layout with bytes it does not show cannot be read back' % a['file'])
+    with Image.open(path) as im:
+        if im.mode != 'P' or im.size != (p['width'], p['height']):
+            raise ValueError('%s: an indexed PNG %d x %d' % (path, p['width'], p['height']))
+        out = bytearray()
+        for r in p['runs']:
+            w, h = r['w'], r['h']
+            for row in range(r['rows']):
+                for col in range(r['cols']):
+                    x, y = r.get('x', 0) + col * r.get('dx', w), r.get('y', 0) + row * r.get('dy', h)
+                    out += im.crop((x, y, x + w, y + h)).tobytes()
+    if p.get('packed_nibbles'):
+        if max(out, default=0) > 15 or len(out) % 2:
+            raise ValueError('%s: packed nibbles are palette numbers 0 to 15, in pairs' % path)
+        out = bytearray(out[i] << 4 | out[i + 1] for i in range(0, len(out), 2))
+    want = 8192 * len(p['zx0_lengths']) if 'zx0_lengths' in p else sum(s['length'] for s in a['spans'])
+    if len(out) != want:
+        raise ValueError('%s: the runs give %d bytes, the asset %d' % (path, len(out), want))
+    return bytes(out)
+
+
 # ---- nxc.u16-table@1 ----
 
 def u16_export(data):
@@ -197,6 +322,38 @@ def u16_import(path, length):
         if int(i) != n or not 0 <= int(v) <= 0xFFFF:
             raise ValueError('%s: row %d' % (path, n + 1))
         out += int(v).to_bytes(2, 'little')
+    return bytes(out)
+
+
+# ---- nxc.byte-lines@1 ----
+
+def byte_lines_export(data, terminator):
+    """-> text: a line for each record, its bytes as two hex digits apart, the terminator last."""
+    lines, cur = [], []
+    for b in data:
+        cur.append('%02X' % b)
+        if b == terminator:
+            lines.append(' '.join(cur))
+            cur = []
+    if cur:
+        raise ValueError('the last record has no terminator')
+    return '\n'.join(lines) + '\n'
+
+
+def byte_lines_import(a, path, length):
+    p = a['params']
+    out = bytearray()
+    with open(path, encoding='utf-8') as f:
+        lines = [l.split() for l in f.read().splitlines() if l.strip()]
+    if len(lines) != p['lines']:
+        raise ValueError('%s: %d lines, %d records' % (path, len(lines), p['lines']))
+    for n, line in enumerate(lines, 1):
+        rec = bytes(int(x, 16) for x in line)
+        if not rec or rec[-1] != p['terminator'] or p['terminator'] in rec[:-1]:
+            raise ValueError('%s: line %d does not end with its terminator %02X, once' % (path, n, p['terminator']))
+        out += rec
+    if len(out) != length:
+        raise ValueError('%s: %d bytes, the span holds %d (a new text the same length)' % (path, len(out), length))
     return bytes(out)
 
 
@@ -239,9 +396,18 @@ def export_pending(doc, patch, game, packs, folder):
             if raw is None:
                 raise ValueError("%s: entry %s is not in %s, or fails its CRC" % (key, a["params"]["key"], a["params"]["pack"]))
             open(path, "wb").write(l2_export(*nxb.l2_decode(raw)))
+        elif a["codec"] == "nxc.layer2-256x160-zx0@1":
+            raw = nxb.entry(packs[a["params"]["pack"]], int(a["params"]["key"], 16))
+            if raw is None:
+                raise ValueError("%s: entry %s is not in %s, or fails its CRC" % (key, a["params"]["key"], a["params"]["pack"]))
+            palette = span_bytes(view_banks(doc, a["view"], patch, game, cache), [a["params"]["palette"]])
+            open(path, "wb").write(l2_256_export(l2_256_decode(raw, a["params"]["fill"]), palette))
         elif a["codec"] == "nxc.u16-table@1":
             raw = span_bytes(view_banks(doc, a["view"], patch, game, cache), a["spans"])
             open(path, "w", encoding="utf-8", newline="").write(u16_export(raw))
+        elif a["codec"] == "nxc.byte-lines@1":
+            raw = span_bytes(view_banks(doc, a["view"], patch, game, cache), a["spans"])
+            open(path, "w", encoding="utf-8", newline="").write(byte_lines_export(raw, a["params"]["terminator"]))
         else:
             raise ValueError("%s: no exporter for %s" % (key, a["codec"]))
         out[key] = raw
@@ -267,6 +433,18 @@ def import_file(a, path, original=None):
         return screen_import(path, original)
     if codec == "nxc.layer2-320x256-zx0@1":
         return l2_import(path)
+    if codec == "nxc.layer2-256x160-zx0@1":
+        return l2_256_import(path)
+    if codec == "nxc.byte-lines@1":
+        return byte_lines_import(a, path, length)
+    if codec == "nxcr.mono@1":
+        return mono_import(path, a["params"]["width"], a["params"]["height"])
+    if codec in ("nxcr.text@1", "nxcr.text-slot@1"):
+        return text_import(a, path, length)
+    if codec == "nxc.next-pattern-bytes@1":
+        return pattern_bytes_import(path, length)
+    if codec == "nxc.indexed-blocks@1":
+        return indexed_blocks_import(a, path)
     raise ValueError("no importer for %s" % codec)
 
 
@@ -308,6 +486,48 @@ def selfcheck():
         im.save(p + '.scr.png')
         if screen_import(p + '.scr.png', scr) != scr:
             bad.append('nxc.spectrum-loading-screen@1: an unchanged screen does not keep its bytes')
+        # the codecs the nxc tools export (nxcr_preview), each written here as they write it
+        pix = bytes(rnd.randrange(256) for _ in range(256 * 160))
+        open(p + '.r.png', 'wb').write(l2_256_export(pix, bytes(pal)))
+        if l2_256_import(p + '.r.png') != pix:
+            bad.append('nxc.layer2-256x160-zx0@1: not the same after export and import')
+        mono = bytes(rnd.randrange(256) for _ in range(4 * 40))
+        Image.frombytes('1', (32, 40), mono).save(p + '.m.png')
+        if mono_import(p + '.m.png', 32, 40) != mono:
+            bad.append('nxcr.mono@1: not the same after export and import')
+        glyphs = ''.join(chr(c) for c in range(0x20, 0x5B))
+        for codec, data, params in (
+                ('nxcr.text@1', b'HELLO WORLD' + b' ' * 5, dict(glyphs=glyphs, first=0x20, pad=' ')),
+                ('nxcr.text-slot@1', b'AT THE END\xff', dict(glyphs=glyphs, first=0x20, end='terminator', terminator=0xFF))):
+            text = data.rstrip(b' \xff').decode('ascii')
+            open(p + '.t.txt', 'w', encoding='utf-8').write(text + '\n')
+            if text_import(dict(codec=codec, params=params), p + '.t.txt', len(data)) != data:
+                bad.append('%s: not the same after export and import' % codec)
+        raw = bytes(rnd.randrange(256) for _ in range(512))
+        im = Image.frombytes('P', (16, 32), raw)
+        im.putpalette([v for i in range(256) for v in (i, i, i)])
+        im.save(p + '.b.png')
+        lines = bytes(b for _ in range(6) for b in [rnd.randrange(255) for _ in range(rnd.randrange(1, 9))] + [0xFF])
+        open(p + '.l.txt', 'w').write(byte_lines_export(lines, 0xFF))
+        if byte_lines_import(dict(params=dict(terminator=0xFF, lines=6)), p + '.l.txt', len(lines)) != lines:
+            bad.append('nxc.byte-lines@1: not the same after export and import')
+        if pattern_bytes_import(p + '.b.png', 512) != raw:
+            bad.append('nxc.next-pattern-bytes@1: not the same after export and import')
+        runs = [dict(w=4, h=2, rows=2, cols=3, x=0, y=0), dict(w=8, h=3, rows=1, cols=1, x=0, y=4)]
+        blocks = bytes(rnd.randrange(256) for _ in range(6 * 8 + 24))
+        im = Image.new('P', (12, 7))
+        at = 0
+        for r in runs:
+            for row in range(r['rows']):
+                for col in range(r['cols']):
+                    im.paste(Image.frombytes('P', (r['w'], r['h']), blocks[at:at + r['w'] * r['h']]),
+                             (r['x'] + col * r['w'], r['y'] + row * r['h']))
+                    at += r['w'] * r['h']
+        im.putpalette([v for i in range(256) for v in (i, 255 - i, i // 2)])     # nxcr_preview: 256 colours
+        im.save(p + '.i.png')
+        a = dict(file='x', spans=[dict(bank=0, offset=0, length=len(blocks))], params=dict(width=12, height=7, runs=runs))
+        if indexed_blocks_import(a, p + '.i.png') != blocks:
+            bad.append('nxc.indexed-blocks@1: not the same after export and import')
     return bad
 
 
