@@ -91,8 +91,8 @@ cases, 5 negative controls (`python -m nexclash.nxbreader`). The 1.2 candidate (
 computer cars: with the pack every picture; pack missing, own scenery; circuit 2 damaged, that circuit own scenery
 and the others pictured; another game's pack refused, own scenery. The candidate with nxc main's loader: lists and
 plays, own scenery (no path). Not played on a Next. The stamp is owed: a maintainer runs
-`python selftest.py --game 3d_stock_car_championship --stamp` (until then selftest fails on the sprites build,
-68870abd against the record's 413b1ec2, with or without the masks below).
+`python selftest.py --game 3d_stock_car_championship --stamp` (until then selftest fails on the sprites build
+against the record's 413b1ec2: 68870abd before the reader fix below, 9311098c after it).
 
 Masks, 2026-12-16 (evidence/2026-12-16-nxcr-masks): the 1.2 candidate and test build remade with the fix above,
 .nxc, .nxb and .nfo byte for byte; each .nxcr's 8 views gain the pitch table's span. nxc PR #78's
@@ -100,6 +100,14 @@ nxcr_check_release: 9 views, 33 exports, 0 pending, no warning (before: engine-p
 edited through nxcr_preview export / import changes one byte in every view; the toolkit's build from the same
 export applies to the same bytes in every view (its INF1 nex_md5 is the new base's; nxc's import keeps the old
 one). The old recipe refuses that edit.
+
+Reader fix, 2026-12-16 (evidence/2026-12-16-nxb-shared, last section): nxb_l2_check passed stream lengths that wrap
+past 64K (Lessons); RET C refuses them. Builds as built: plain 7ffdcd3e (unchanged), sprites 4132b671, painted
+ea468de5, engines 92b74236, scenery a817b1fa, everything 2d5e6c8e; pack unchanged. Quick run (4,001 frames): RZX
+IDENTICAL on every option and the base; unit 3,237 cases (one: a circuit entry whose lengths wrap, CRC good, keeps
+the game's own scenery), negative control 7/7 (the check's RET C a NOP). Candidate and test build remade: .nxb and
+.nfo the same; .nxc MD5 ca91e0dc (every option off 8520dd46), test 9536e54d (6dae068f); nxcr_check_release clean.
+Not run since: the full replay, OverSpec.
 
 ## Game facts
 - Car records 0xD900 + 0x100 n, count at 0xF994 (records are compacted when a car is UNWANTED; +0x3B is the
@@ -202,6 +210,11 @@ pixels on a display).
   loader reads; one `nxb` key, set after every menu key, and the build refuses a line that ends past 252.
 - [doc docs/formats/NXB.md §A game's reader] a test build with a baked path has no loader check in front of it; the game checks
   the pack's game_id, fits and codec itself, so another game's pack is refused there too.
+- [tool nxcr.create] nxcr.create masked mapped assets only; nxc PR #78 reads pending ones too and refused an
+  edit of the pitch table in every view. A pending asset's spans are now masked as a mapped one's (tools/nxcr_checks).
+- [doc docs/formats/NXB.md §`nxc.layer2-320x256-zx0@1`] nxb_l2_check summed the ten lengths in 16 bits and, at a carry,
+  returned "passed" (CCF / RET NC), the rest unchecked: lengths that each fit but wrap past 64K reached nxb_l2_show,
+  which could unpack over slot 7. RET C refuses them; unit case and negative control (wrapped_pack, wrap_negative).
 
 ## Technique use
 - patch.xor-overlay-keep-ula: helped: the idea of keeping the game's own figure on the ULA under the sprite.
