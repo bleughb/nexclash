@@ -6826,10 +6826,14 @@
    "game": "That Sinking Feeling",
    "doc": "that_sinking_feeling.md",
    "nex": {
-    "sprites": "95585c91e3603dc68deaffde7fee7664",
-    "loading": "8c5de872254801323acd7c1fd2916cce",
-    "enhanced": "eb9baa5c0a847826b5d47daa72eff769",
-    "enhanced_loading": "c7d2a28d655190b7c7aae295641aa236"
+    "sprites": "2f55bcb650e97b1e0c82564abf326360",
+    "loading": "98cf0e0113fc6c627a24de26362c3fde",
+    "painted": "cfdb1b6f69e3b5a360b6f6a5698c8e03",
+    "painted_loading": "acbe73d93f616bd3f9bc06e9f8de809d",
+    "enhanced": "b75fd9a8aad1ea6c78b98941a74a59e7",
+    "enhanced_loading": "bff591ca3f3816c0f77b94c5199725d0",
+    "enhanced_painted": "fe912f97f2a122e04238c8aa932f006a",
+    "enhanced_painted_loading": "f65562d5b872fbf7e9f82c46b4ba0962"
    },
    "proof": "differential",
    "grade": "player unconfirmed",
@@ -6841,10 +6845,14 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "sprites": "95585c91e3603dc68deaffde7fee7664",
-      "loading": "8c5de872254801323acd7c1fd2916cce",
-      "enhanced": "eb9baa5c0a847826b5d47daa72eff769",
-      "enhanced_loading": "c7d2a28d655190b7c7aae295641aa236"
+      "sprites": "2f55bcb650e97b1e0c82564abf326360",
+      "loading": "98cf0e0113fc6c627a24de26362c3fde",
+      "painted": "cfdb1b6f69e3b5a360b6f6a5698c8e03",
+      "painted_loading": "acbe73d93f616bd3f9bc06e9f8de809d",
+      "enhanced": "b75fd9a8aad1ea6c78b98941a74a59e7",
+      "enhanced_loading": "bff591ca3f3816c0f77b94c5199725d0",
+      "enhanced_painted": "fe912f97f2a122e04238c8aa932f006a",
+      "enhanced_painted_loading": "f65562d5b872fbf7e9f82c46b4ba0962"
      },
      "grade": "player unconfirmed"
     }
