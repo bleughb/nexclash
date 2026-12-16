@@ -38,6 +38,9 @@ Codecs only this toolkit reads and writes so far (pending in the recipe: the nxc
   nxc.tilemap-8bit@1              a tilemap, a byte a tile, columns a row: a CSV, a line a row of the map
   nxc.next-palette-8bit@1         Next colours, a byte each (RRRGGGBB, as NEXTREG 0x41 takes them): an RGB PNG as
                                   nxc.next-palette@1's, the blue's third bit as the Next makes it (the OR of the two)
+  nxc.nodes-of-yesod-backdrop-zx0@1  Nodes of Yesod's picture pack entry (a plane): an indexed PNG 256 x 192, a pixel its
+                                  Layer 2 palette number (params.first to params.first + 15), the PNG's palette the
+                                  entry's 16 colours at those numbers, their own bytes in the text chunk nxc-next-palette
 """
 import csv
 import io
@@ -614,6 +617,75 @@ def span_export(codec, data, p):
     raise ValueError('no exporter for %s' % codec)
 
 
+# ---- nxc.nodes-of-yesod-backdrop-zx0@1 ----
+# The entry: its 16 colours (two bytes each, as NEXTREG 0x44 takes them), n = 6, n x (page, offset, length: u8, u16,
+# u16), the six ZX0 streams, each one 8K page of the 256 x 192 plane (a byte a pixel, row after row).
+NY_PAGES = 6
+
+
+def ny_backdrop_planes(raw):
+    """The entry -> (its 32 palette bytes, the 49,152 pixels), or ValueError where it breaks the codec."""
+    import struct
+    from .nxc import unzx0
+    if len(raw) < 33 + 5 * NY_PAGES or raw[32] != NY_PAGES:
+        raise ValueError('a Nodes of Yesod plane entry starts with 16 colours and its 6 pages')
+    out, end = bytearray(), 33 + 5 * NY_PAGES
+    for k in range(NY_PAGES):
+        pg, off, ln = struct.unpack_from('<BHH', raw, 33 + 5 * k)
+        if k and pg != raw[33] + k or off != end or not ln:
+            raise ValueError('the pages of a Nodes of Yesod plane entry are not in order')
+        page = unzx0(bytes(raw[off:off + ln]), 8192)
+        if len(page) != 8192:
+            raise ValueError('a stream of a Nodes of Yesod plane entry does not give 8K')
+        out += page
+        end = off + ln
+    if end != len(raw):
+        raise ValueError('the streams of a Nodes of Yesod plane entry do not add up to it')
+    return bytes(raw[:32]), bytes(out)
+
+
+def ny_backdrop_png(palette, pixels, first):
+    """(32 palette bytes, 49,152 pixels, the first palette number) -> PNG bytes (indexed 256 x 192)."""
+    if len(palette) != 32 or len(pixels) != 256 * 192 or any(not first <= v < first + 16 for v in pixels):
+        raise ValueError('a Nodes of Yesod plane is 256 x 192 in palette numbers %d to %d' % (first, first + 15))
+    im = Image.frombytes('P', (256, 192), bytes(pixels))
+    rgb = [0] * (3 * (first + 16))
+    for i in range(16):
+        rgb[3 * (first + i):3 * (first + i) + 3] = _rgb(palette[2 * i], palette[2 * i + 1])
+    im.putpalette(rgb)
+    info = PngImagePlugin.PngInfo()
+    info.add_text(L2_CHUNK, palette.hex())
+    out = io.BytesIO()
+    im.save(out, 'PNG', pnginfo=info)
+    return out.getvalue()
+
+
+def ny_backdrop_export(raw, first):
+    """The entry -> PNG bytes."""
+    return ny_backdrop_png(*ny_backdrop_planes(raw), first)
+
+
+def ny_backdrop_import(path, first):
+    """The PNG -> (32 palette bytes, 49,152 pixels). A colour whose RGB is the chunk's keeps the chunk's two bytes; a
+    changed colour gets its RGB at 9 bits."""
+    with Image.open(path) as im:
+        if im.mode != 'P' or im.size != (256, 192):
+            raise ValueError('%s: a Nodes of Yesod plane is an indexed PNG 256 x 192' % path)
+        pix = im.tobytes()
+        rgb = (im.getpalette() or []) + [0] * 768
+        kept = bytes.fromhex(im.text.get(L2_CHUNK, '')) if hasattr(im, 'text') else b''
+    if any(not first <= v < first + 16 for v in pix):
+        raise ValueError('%s: palette numbers %d to %d only' % (path, first, first + 15))
+    palette = bytearray()
+    for i in range(16):
+        colour = tuple(rgb[3 * (first + i):3 * (first + i) + 3])
+        hi, lo = (kept[2 * i], kept[2 * i + 1]) if len(kept) == 32 else _nine(colour)
+        if _rgb(hi, lo) != colour:
+            hi, lo = _nine(colour)
+        palette += bytes((hi, lo))
+    return bytes(palette), bytes(pix)
+
+
 # ---- a recipe's assets, all of them ----
 
 def view_options(view):
@@ -685,6 +757,11 @@ def export_pending(doc, patch, game, packs, folder):
                 open(path, "w", encoding="utf-8", newline="").write(data)
             else:
                 open(path, "wb").write(data)
+        elif a["codec"] == "nxc.nodes-of-yesod-backdrop-zx0@1":
+            raw = nxb.entry(packs[a["params"]["pack"]], int(a["params"]["key"], 16))
+            if raw is None:
+                raise ValueError("%s: entry %s is not in %s, or fails its CRC" % (key, a["params"]["key"], a["params"]["pack"]))
+            open(path, "wb").write(ny_backdrop_export(raw, a["params"]["first"]))
         else:
             raise ValueError("%s: no exporter for %s" % (key, a["codec"]))
         out[key] = raw
@@ -735,6 +812,8 @@ def import_file(a, path, original=None):
         return tilemap8_import(path, length, p["columns"], p["rows"])
     if codec == "nxc.next-palette-8bit@1":
         return palette8_import(path, length)
+    if codec == "nxc.nodes-of-yesod-backdrop-zx0@1":
+        return ny_backdrop_import(path, a["params"]["first"])
     raise ValueError("no importer for %s" % codec)
 
 
@@ -839,6 +918,12 @@ def selfcheck():
             a = dict(codec=codec, params=params, spans=[dict(bank=0, offset=0, length=len(data))])
             if import_file(a, f) != data:
                 bad.append('%s: not the same after export and import' % codec)
+        for first in (0, 16):
+            ny_pal = bytes(rnd.randrange(256) if k % 2 == 0 else rnd.randrange(2) for k in range(32))
+            ny_pix = bytes(first + rnd.randrange(16) for _ in range(256 * 192))
+            open(p + '.ny.png', 'wb').write(ny_backdrop_png(ny_pal, ny_pix, first))
+            if ny_backdrop_import(p + '.ny.png', first) != (ny_pal, ny_pix):
+                bad.append('nxc.nodes-of-yesod-backdrop-zx0@1: not the same after export and import')
     return bad
 
 
