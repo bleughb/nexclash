@@ -247,8 +247,85 @@ def l2_decode(data):
 
 
 # ---------------------------------------------------------------------------------------------
-# The patch's side: INF1
+# The patch's side: the reader's page (asm/lib/nxb_reader.asm), the builder's declaration, INF1, the .nxcr
 # ---------------------------------------------------------------------------------------------
+
+READER_PATH = 1024                      # nxb_path's offset in the reader's page: pack_path=BANK:1024
+
+
+def crc_tables():
+    """CRC-32 (zlib's) as the reader's table look-up wants it (nxb_crc): four 256-byte tables, one for each byte of an
+    entry of the usual table."""
+    t = []
+    for i in range(256):
+        c = i
+        for _ in range(8):
+            c = (c >> 1) ^ 0xEDB88320 if c & 1 else c >> 1
+        t.append(c)
+    return bytes((t[i] >> (8 * k)) & 255 for k in range(4) for i in range(256))
+
+
+def reader_page(code, syms, base, path=None):
+    """The reader's 8K page as a build lists it: code (the assembled page from base on, lib/nxb_reader.asm first), its
+    CRC-32 tables written at nxb_crc, and path (a test build's, for a loader that does not write it) at nxb_path; a
+    release build leaves the path zero for the loader. -> a bytearray the game fills further (its own tables)."""
+    if syms['nxb_path'] - base != READER_PATH or syms['nxb_crc'] != base or base % 0x2000:
+        raise ValueError('the reader must start its page (nxb_crc at the page\'s start, nxb_path at +1024)')
+    page = bytearray(8192)
+    page[:len(code)] = code
+    page[0:1024] = crc_tables()
+    if path:
+        raw = path.encode('ascii') + b'\0'
+        if len(raw) > PATH_AREA:
+            raise ValueError('the pack path is %d bytes with its 0: %d at most' % (len(raw), PATH_AREA))
+        page[READER_PATH:READER_PATH + len(raw)] = raw
+    return page
+
+
+def build(system, game_id, fits, codec, entries, made):
+    """A game's pack, written and checked at every stage of the check table. entries: {key: bytes}; made: [{key, kind,
+    number, what, from}] in the order the .nxcr lists them (from: the files each entry was made from). -> (the pack's
+    bytes, made with each entry's offset, length and CRC-32 added)."""
+    data = write(None, system, game_id, fits, codec, entries)
+    wrong = tool_check(data, system, game_id, fits, [codec])
+    if wrong:
+        raise ValueError('the pack fails its own checks: %s' % wrong)
+    rows = []
+    for m in made:
+        at = find(data, m['key'])
+        rows.append(dict(m, offset=at[0], length=at[1], crc32='%08X' % at[2]))
+    return data, rows
+
+
+def declare(data, made, toggle, bank, rebuild, path=None):
+    """What a game's builder hands the packager as a.nxc_pack (nxcout then sets INF1's pack keys, records the pack in
+    the .nxcr and keeps the .nxb beside the .nxc): the pack (build()), the toggle that reads it, the bank of the
+    reader's page, how the pack is made again, and the path a test build carries (None for a release build)."""
+    h = header(data)
+    return dict(toggle=toggle, data=data, made=made, rebuild=rebuild, path=path,
+                inf1=dict(game_id=h['game_id'], pack_fits=h['fits'], pack_codec=h['codec'],
+                          pack_path='%d:%d' % (bank, READER_PATH)))
+
+
+def nxcr_record(pack, file_name):
+    """The .nxcr's packs entry for a declared pack (declare()), named as it ships beside the .nxc."""
+    data = pack['data']
+    return dict(file=file_name, size=len(data), sha256=hashlib.sha256(data).hexdigest(), format='NXBP 1.0',
+                game_id=pack['inf1']['game_id'], fits=pack['inf1']['pack_fits'], codec=pack['inf1']['pack_codec'],
+                option=pack['toggle'], path=pack.get('path'),
+                entries=[dict(key='0x%08X' % m['key'], kind=m['kind'], number=m['number'], what=m['what'],
+                              sources=m['from'], offset=m['offset'], length=m['length'], crc32=m['crc32'])
+                         for m in pack['made']],
+                rebuild=pack['rebuild'])
+
+
+def pack_toggle(f, toggle):
+    """The choice ID the .nxc f gives its toggle named toggle (INF1 pack_toggle)."""
+    from . import nxc
+    for e in nxc.sets(f):
+        if e['name'].decode('ascii', 'replace') == toggle and e['kind'] in (nxc.KIND_TOGGLE, nxc.KIND_TOGGLE_LOGIC):
+            return e['choice']
+    raise ValueError('the patch has no toggle %r' % toggle)
 
 def inf1_keys(f, game, keys):
     """The .nxc f with INF1's pack keys {name: value} set (INF1_KEYS, in that order) right after the menu's lines, the
