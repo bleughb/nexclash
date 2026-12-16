@@ -22,9 +22,9 @@ Keys: stage n kind 0 number n, its intro kind 1, the palette kind 2 number 0.
   first column the palette (once a session) and the intro's picture, at its second the stage's; the stage's pages
   unpack one a column while the intro shows. An intro with no picture still loads its stage in its columns.
 - No pack, a wrong one or a spoilt entry: that stage or intro has the game's own scenery, Layer 2 off, not tried again.
-- The recipe: the pack's entries pending assets, both ways (`python -m nexclash.green_beret_painted
-  export|import|roundtrip`); the cheats and loading screen NXCR assets (nxc exports, recipe_codecs reads back);
-  features for every hook and cheat.
+- The recipe, every asset both ways: the pack's entries (`python -m nexclash.green_beret_painted export|import`);
+  the cheats, the loading screen, three palettes NXCR assets; figure patterns and colours, Enhanced's planes and
+  groups, the intro map and tiles pending (recipe_codecs). NEXCLASH_ASSETS_FROM=EXPORT: auto builds from them.
 
 Results (builds: painted 2511c29c, Enhanced + painted 2142aa2e, off 3bc33732 / 75b25faf unchanged; pack 48,594 bytes,
 SHA-256 0be50115):
@@ -211,9 +211,8 @@ Colour route: recolour on a throwaway painting 1.3 s; JNext showed it (jn/painte
 
 ## Open
 - 1.5 (2026-12-16): the owner's KS3 test of the test copy; the release candidate shows the paintings only with a loader
-  that reads INF1 nxb (nxc's does not yet). nxc's tools pass the recipe but cannot export the pack's entries (pending:
-  no codec nxc.layer2-blocks8-zx0@1 there or in recipe_codecs); the .nxc's figure patterns, the Enhanced painting and
-  palettes and the intro tilemap are not recipe assets yet. The verify stamp is due (Next session).
+  that reads INF1 nxb (nxc's does not yet). nxc's tools pass the recipe but export only its NXCR assets; the pending
+  ones (pack entries, figures, intro map and tiles) need their codecs there. The verify stamp is due (Next session).
 - 1.4 (with 1.3's Enhanced) played by the owner on the KS3 2026-12-01: good; "Painted scenery: decided here" not
   answered item by item. Stage 3's end and stage 4's boss paths are in no recording (read back in OverSpec only).
 - Stage 3's end (helicopters) was reached by cheat, not finished by the bot; the true end of the game unreached. Boss paths of stage 4 not reached.
