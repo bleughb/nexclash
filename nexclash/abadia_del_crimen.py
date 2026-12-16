@@ -3163,7 +3163,8 @@ def _loading(tape, nxc):
 def package(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=None, needs=()):
     """The .nxc: nxcout.make's for the start snapshot (the trainers from GAME.pok), then each trainer checked against the
     game's code and against every build (it changes only its own byte), "untested on a Next", and every release tape of
-    TAPES found beside --tape or beside the snapshot as one more file it accepts, each checked to give every build and
+    TAPES found beside --tape or beside the snapshot whose loading picture is where the first's is (build_screen is one
+    offset) as one more file it accepts, each checked to give every build and
     every trainer's build byte for byte. With a tape the recipe names the tape, what a player has, and maps its loading
     picture."""
     import hashlib
@@ -3236,6 +3237,15 @@ def package(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks
             data = t.read_bytes()
             if sha(data) == h and all(data != d for _p, d in found):
                 found.append((t, data))
+    # build_screen is one offset for every target (NXC-FORMAT, INF1): a release whose loading picture is elsewhere would
+    # show the wrong bytes while it patches. The release the recipe names (the first) sets it; one that disagrees is
+    # left out (the [a].tap's picture is at 410, the two .tzx releases' at 447)
+    first_at = _loading(found[0][1], nxc) if found else None
+    left_out = [known[sha(d)] for _p, d in found if _loading(d, nxc) != first_at]
+    found = [(p_, d) for p_, d in found if _loading(d, nxc) == first_at]
+    if left_out:
+        say('            not accepted: %s (its loading picture is not where the others\' is: build_screen is one offset)'
+            % ', '.join(left_out))
     screens = {}
     for _path, data in found:
         tname = known[sha(data)]
