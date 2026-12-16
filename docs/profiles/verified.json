@@ -1634,8 +1634,10 @@
    "doc": "cobra.md",
    "nex": {
     "plain": "bcc8a3e0a4829dba251d0aabbbb96ecb",
-    "sprites": "d5096a93c4052f2737bcc535af48209d",
-    "enhanced": "28e74b63f917f94cfbb5f949690397b2"
+    "sprites": "9b10ddf0b74a181265938e83437bc61d",
+    "enhanced": "7ba3548312f8530cc568739e098a6a65",
+    "scenery": "7de8ff39c016bdd5ba6ab42fef7bce85",
+    "both": "28a48ea18d404a49da117cafcf1843fd"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -1648,8 +1650,10 @@
      "proof": "differential",
      "nex": {
       "plain": "bcc8a3e0a4829dba251d0aabbbb96ecb",
-      "sprites": "d5096a93c4052f2737bcc535af48209d",
-      "enhanced": "28e74b63f917f94cfbb5f949690397b2"
+      "sprites": "9b10ddf0b74a181265938e83437bc61d",
+      "enhanced": "7ba3548312f8530cc568739e098a6a65",
+      "scenery": "7de8ff39c016bdd5ba6ab42fef7bce85",
+      "both": "28a48ea18d404a49da117cafcf1843fd"
      },
      "grade": "machine-played"
     }
