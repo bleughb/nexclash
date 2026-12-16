@@ -1565,7 +1565,7 @@ page_code_end:
 
 ; ============================================================================================================
 ; Page 40 (READER) at slot 7: the picture pack's reader (lib/nxb_reader.asm), its path at offset 1024 (INF1
-; pack_path=20:1024), and this game's job for it.
+; nxb=green-beret-1986 green-beret.stages.1 1 20:1024), and this game's job for it.
         ORG 0xE000
 reader_start:
 NXB_MAXE  EQU 16

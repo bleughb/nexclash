@@ -122,13 +122,14 @@ Layer 2 already holds is not read again.
 
 ### Green Beret, the second
 
-The reader's page is bank 20's lower page (`pack_path=20:1024`), its buffer pages 72 to 79 (banks 36 to 39), all
-below page 96, so a 1MB Next holds it. Stage n's picture is kind 0 number n, its intro's kind 1 number n, the shared
-palette kind 2 number 0, in the codec above. The pack is read where the game already stops: at an intro's first
-column, the palette (once) and the intro's picture; at its second, the stage's. Never while the game scrolls: on the
-four recordings every card read is in an intro (green_beret_painted.verify counts reads by hook and fails on one in
-play). A picture that cannot be read leaves that stage or intro with the game's own scenery, and is not tried again.
-The recipe's export and import of every entry: `python -m nexclash.green_beret_painted export|import|roundtrip`.
+The reader's page is bank 20's lower page (`nxb=green-beret-1986 green-beret.stages.1 1 20:1024`), its buffer pages
+72 to 79 (banks 36 to 39), all below page 96, so a 1MB Next holds it. Stage n's picture is kind 0 number n, its
+intro's kind 1 number n, the shared palette kind 2 number 0, in the codec above. The pack is read where the game
+already stops: at an intro's first column, the palette (once) and the intro's picture; at its second, the stage's.
+Never while the game scrolls: on the four recordings every card read is in an intro (green_beret_painted.verify
+counts reads by hook and fails on one in play). A picture that cannot be read leaves that stage or intro with the
+game's own scenery, and is not tried again. The recipe's export and import of every entry: `python -m
+nexclash.green_beret_painted export|import|roundtrip`; in the recipe each entry is a pending asset (`nxcr_pending`).
 
 ## Recipes
 

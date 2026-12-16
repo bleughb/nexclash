@@ -1826,7 +1826,7 @@ def nxcr_declarations(art):
                         "kept, what it draws opened through Layer 2); 6416, 6425 (text printed in play opened); 64EF "
                         "(both screen wipes: Layer 2 off first); 6644 (the column reveal: an intro's painted wall, the "
                         "stage's first view). Page 40 holds the shared .nxb reader (asm/lib/nxb_reader.asm), its path "
-                        "at offset 1024 (INF1 pack_path=20:1024); it reads the palette and an intro at the intro's "
+                        "at offset 1024 (INF1 nxb=... 20:1024); it reads the palette and an intro at the intro's "
                         "first column and the stage at its second, into pages 72-79, never while the game scrolls. "
                         "Stores: Layer 2 pages 52-57, intro 58-60, stage 61-70, UNDO 46-47. No pack, or an entry that "
                         "fails its CRC: that picture is the game's own scenery. Each site's original bytes are checked "
