@@ -109,7 +109,8 @@ def create(name, patch, paths, *, declarations=None, descriptions=None, packs=No
     picture packs (.nxb) the patch reads beside it, each a record of what it is, how it is rebuilt and its SHA-256
     (the pack's own header never holds that). pending: {id: asset}, assets the nxc tools do not read yet (a picture
     pack's entries, a codec they lack): NXCR assets in every field, view included, kept as pending_assets until the
-    format and tools take them (nexclash/recipe_codecs.py). coverage: (view's sets, its coverage) -> the coverage to
+    format and tools take them (nexclash/recipe_codecs.py); an editable one's spans are masked in every view its owner
+    (base, or a set's stream) reaches, as a mapped asset's are. coverage: (view's sets, its coverage) -> the coverage to
     write, for a builder that knows which categories its assets cover completely. credits: more {who, role, assets}
     than INF1's patch_by, colours_by and text_by (whose work an asset was made from). A declared feature may name
     categories it covers completely (complete: [category]): every view it applies to then says complete for them. An
@@ -186,6 +187,16 @@ def create(name, patch, paths, *, declarations=None, descriptions=None, packs=No
                 if item["access"] == "editable":
                     mask.extend(s for s in spans if s not in mask)
                 coverage[item["kind"]] = "partial"
+        streams = [s["stream"] for s in sets]
+        for key, item in (pending or {}).items():   # a pending asset's footprint, as a mapped one's: masked in every
+            owner = item.get("owner")               # view its owner reaches (an editor refuses an unmasked edit)
+            if base == "plain" or item.get("access") != "editable" or not (owner == "base" or owner in streams):
+                continue
+            for s in item.get("spans", []):
+                if s["bank"] not in banks or not 0 <= s["offset"] < s["offset"] + s["length"] <= nxc.BANK:
+                    raise ValueError("Invalid NXCR asset span: " + key)
+                if s not in mask:
+                    mask.append(s)
         if entries and base != "plain":
             coverage["options"] = "unmapped"
         for cat in complete:
