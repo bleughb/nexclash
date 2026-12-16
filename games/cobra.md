@@ -1,46 +1,54 @@
 # Cobra (Ocean, 1986; 48K) - engine `cobra` (pilot game: unattended, emulator only)
 
 ## Next session
-Stage: 4 (hardware + colour)    State: Enhanced colours (1.4, the painted set) built by the toolkit since 2026-12-02
-(nexclash/cobra_enhanced.py, record output cobra_enhanced.nex); the default build played on a KS3 2026-11-26, Enhanced
-emulator only. Inputs: specnext/reference/cobra/ (cobra.z80 md5 0268fb4d = TOSEC "Cobra (1986)(Ocean).z80";
-cobra_colour_lives, cobra_colour_all, cobra_mono_all, cobra_colour_nocheat; the painted set, "Enhanced colours" below).
+Stage: 4 (hardware + colour)    State: 1.5 (2026-12-16, branch nxb-cobra): Enhanced colours (the figures and the panel)
+and Painted scenery (the three stages, read from cobra.nxb) are two toggles over the base, built by `auto`
+(nexclash/cobra_enhanced.py); the default build played on a KS3 2026-11-26, the options emulator only. Inputs:
+specnext/reference/cobra/ (cobra.z80 md5 0268fb4d = TOSEC "Cobra (1986)(Ocean).z80"; cobra_colour_lives,
+cobra_colour_all, cobra_mono_all, cobra_colour_nocheat; the painted set, "Enhanced colours" below).
 Verify with NEXCLASH_NEXT_ROM = enNextZX.rom from the card.
-Start with: the Enhanced hardware checklist below; a replay check for the Enhanced hooks (Open).
+Start with: the stamp (`selftest.py --game cobra --verify --stamp`, a maintainer); the 1.5 hardware checklist below.
 
 Techniques: `detect.gameplay-screen-readers`, `detect.tracked-unit`, `patch.runtime-colour-map`, `patch.restore-speed`,
 `patch.whole-altrom-image`, `patch.pace-limiter`, `optimise.pattern-cache` (recipe and results: docs/records/cobra.json)
 
-## Enhanced colours (1.4, 2026-12-02): the painted set, nexclash/cobra_enhanced.py
-Published as Cobra 1.4 in jattree/nxc (cd81df5), built there by a side script over the 1.2 sprite build; carried into
-the toolkit 2026-12-02 with the same bytes. Look: Joffa's Cobra kept (headbutt, burgers, SKORE, duck meter), painted
-by material. Menu: 5 Enhanced colours, off by default; the clash fix stays the default look.
-- Inputs (specnext reference/cobra/, staged beside the snapshot, record inputs with a role): each stage's 2048 x 144
-  painting and 48 x 16 ground (cobra_<stage>_painted.png, cobra_<stage>_ground_painted.png; city, country, factory), 92
-  painted sprite frames (cobra_sprite_<address>_<name>_<phase>_painted.png: 90 frames and the two bullets), their
-  layout (cobra_sprites_painted_layout.json: frame -> graphics address, row pairs or bullet) and palette
-  (cobra_sprites_palette.json). In specnext for reference, not read: the tiles and skies the stages were painted from
-  (cobra_<stage>_tiles_painted.png, cobra_city_sky_painted.png, cobra_country_sky_painted.png) and the sprite brief
-  (cobra_sprites_paint_brief.txt). Four images have no painted frame and keep the default: 0xCDD0, 0xCE90, 0xD670 and
-  the duck 0xD610 (the panel draws it).
-- Build: `auto` makes cobra_enhanced.nex from its own cobra_sprites.nex when the whole set is beside the snapshot, else
-  says "Enhanced : none". Layout in the module's docstring; the four sources asm/cobra_enhanced_{display,hud,bridge,
-  clipped}.asm are assembled at build time by the pinned sjasmplus (they INCBIN the palettes, maps and clip tables the
-  build writes); the panel is drawn by nexclash/cobra_enhanced_hud.py from the game's font, weapon pictures and duck.
-  Factory's code-0 cells come from the game's map (0x63DE). Banks 21-31 are added (pages 42-63): a 1 MB Next.
-- The .nxc: nxcout packages it as the "Enhanced colours" set (NAME_enhanced.nex); `auto`'s .nxc applies to d5096a93
-  (default) and 28e74b63 (Enhanced).
-- Proof, byte for byte (2026-12-02): cobra_enhanced.nex 28e74b63f917f94cfbb5f949690397b2 = the Enhanced of the
-  playtest .nxc (b539a672) = published 1.4's Enhanced (cdae3ff2e59e6123f634629d9caf634a) less its loading screen;
-  cobra_sprites.nex d5096a93 = published 1.4's default (507914afde21a27b2fc5b573cb08827f) less the same screen. "Less
-  the screen": the published NEX has header byte 10 = 2 and the 6,912-byte picture after the 512-byte header; with
-  byte 10 = 0 and the picture removed it is the toolkit's file, every other byte equal.
-- Evidence carried from the 1.4 work (OverSpec, not re-run here: the bytes are the same): both menu choices boot and
-  play; City, Country and Factory in motion (Country and Factory by a test-only stage select); the panel at 0-4 gloves,
-  score 123456, all four weapon cards, the duck to expiry; a Factory stress case (seven top-clipped figures changing
-  phase) took 362 video frames for one update window, 543 on 1.3, 362 on the default build, and its 1,022 clipped
-  cases matched the source pixels. Targeted checks, not a playthrough.
-- Not covered: no replay check runs the Enhanced hooks (selftest proves its bytes only); never on a Next (Open).
+## 1.5: Painted scenery from the .nxb picture pack, Enhanced colours split off (2026-12-16)
+Jon, 2026-12-15: Enhanced colours is the figures and items, never the blanket picture, and every painted backdrop goes
+in a picture pack beside the patch (llmwiki gamefield-backdrops). 1.4's one switch is now two toggles, off by default
+and independent: **Enhanced colours** (painted figures, bullets, items, panel) and **Painted scenery** (each stage's
+painting and ground). Model: 3D Stock Car 1.2. Layout: cobra_enhanced.py's docstring.
+- The base is the sprite build listing the options' banks (21, 22, 30, 31), so a toggle is bytes over it. Each option
+  has its own code page (42, 43), half of bank 2's free run and sites; each reads the other's state byte (e_cfg, s_scen).
+- A stage (RoundNumber 0-2, kind 0) is its six 8K stage pages (46-51: map, ground, Layer 2 tiles), one entry, codec
+  `nxc.cobra-stage-zx0@1` (this game's: n streams 2-6, a zero byte, six 16-bit lengths, n ZX0 streams of one page;
+  asm/cobra_nxb.asm checks every field first). The shared reader is page 44, its buffer pages 52-59. s_round (0x8DF9,
+  SetupRound's call, interrupts off) reads a stage only when the pages hold another: never mid-play. Any failure: the
+  game's own scenery; a failed entry is not read again. Game over and a new level turn Layer 2 off (s_over, s_level).
+- Path: INF1 `nxb=cobra-1986 cobra.stages.1 2 22:1024`; `NEXCLASH_PACK_PATH` makes a test build. The game checks
+  game_id, fits and codec itself.
+- Recipe: the loading screen, cheats and both palettes editable; the 91 painted poses preview only; the three stages
+  pending_assets (2048 x 144 RGB, `export_stage` / `stage_import`). `NEXCLASH_ASSETS_FROM` builds from an export.
+- Verification: `verify_options` replays each recording on the base and each option at every site reached (registers
+  with R, memory but the option's own bytes, the stack's last 64 bytes, slots and speed given back; card calls on
+  nxbreader's model); `unit_options` covers the pack's paths and each stage's picture; 5 negative controls.
+
+Results, 2026-12-16 (RESULTS_PENDING)
+
+## Enhanced colours (1.4, 2026-12-02): the painted set (split in 1.5, above)
+Published as Cobra 1.4 in jattree/nxc (cd81df5) by a side script over the 1.2 sprite build; carried into the toolkit
+2026-12-02 with the same bytes. Look: Joffa's Cobra kept (headbutt, burgers, SKORE, duck meter), painted by material.
+- Inputs (specnext reference/cobra/, record inputs with a role): each stage's 2048 x 144 painting and 48 x 16 ground
+  (cobra_<stage>_painted.png, cobra_<stage>_ground_painted.png), 92 painted sprite frames (90 and the two bullets,
+  cobra_sprite_<address>_<name>_<phase>_painted.png), their layout (cobra_sprites_painted_layout.json) and palette
+  (cobra_sprites_palette.json). In specnext, not read: the tiles and skies the stages were painted from and the sprite
+  brief. Four images keep the default: 0xCDD0, 0xCE90, 0xD670 and the duck 0xD610 (the panel draws it).
+- The panel: nexclash/cobra_enhanced_hud.py draws it from the game's font, weapon pictures and duck. Factory's code-0
+  cells come from the game's map (0x63DE).
+- 1.4's proof (2026-12-02): cobra_enhanced.nex 28e74b63 = published 1.4's Enhanced (cdae3ff2) and cobra_sprites.nex
+  d5096a93 = its default (507914af), each less its loading screen (header byte 10 and the 6,912 bytes after the header).
+- 1.4's OverSpec evidence: both choices boot and play; the three stages in motion; the panel at 0-4 gloves, all four
+  weapon cards, the duck to expiry; a Factory stress case (seven top-clipped figures) took 362 video frames for one
+  update window (543 on 1.3, 362 on the default build), its 1,022 clipped cases equal to the source pixels.
 
 ## Import (2026-11-05)
 Ported from Jon Attree's .nxc work, 2026-11-05 (pilot clone runs/cobra/nexclash, base 1d2faa4, head 625e759). The
@@ -142,13 +150,10 @@ never runs, bullet hook never runs, no sprites shown, sprites one row low, pixel
 cache key ignores the graphics, leftover sprites not hidden, hook leaves slot 2 mapped, forced 3.5 MHz exit (replayed at
 7 MHz), limiter never waits (figure phases -39.0 %), store entries point at other images. The good build replayed at
 7 MHz: clean. Time model, cobra_colour_all: figure phases -0.89 % of the original's, worst +998 / -763 T.
-JNext 1.1.104 (pilot runs/cobra/jn2): both builds reach play from their own start; pace 30 trials (quiet, busy, sound x
-10, fixture runs in lockstep at every update): +0.00 % each, beeper writes 158.7 / 158.6, 509.6 / 510.4, 541.2 / 541.8 a
-second against the original; flicker clean in 3 windows (plain .nex control); 15-minute soak: no freeze, loop or crash.
-Re-verified 2026-12-02 with Enhanced added (`selftest.py --game cobra --verify --stamp`, Sinclair's ROM model as the
-2026-12-02 restamp): cobra.nex bcc8a3e0, cobra_sprites.nex d5096a93, cobra_enhanced.nex f3c447f2 rebuilt and built by
-the verify run alike; the 4 recordings IDENTICAL with the counts above; unit PASS (clock matrix 340 cases, 9 sites);
-ROM paths pass. The replay runs the sprite build only: no Enhanced hook is replayed.
+JNext 1.1.104 (pilot runs/cobra/jn2): both builds reach play; pace 30 trials (quiet, busy, sound, in lockstep): +0.00 %
+each, beeper writes as the original's; flicker clean (plain .nex control); 15-minute soak clean.
+Re-verified 2026-12-02 with 1.4's Enhanced added: the 4 recordings IDENTICAL, unit PASS, ROM paths pass (sprite build
+replayed only).
 
 ## Hardware checklist (the default build: played by the owner on a KS3 2026-11-26, good)
 1. Boot the .nex: the loading screen waits for a key (BASIC's PAUSE 0); if Enter from the browser is still held it may
@@ -162,22 +167,22 @@ ROM paths pass. The replay runs the sprite build only: no Enhanced hook is repla
 Hardware risk review: DivMMC: hooks 0x386E-0x3CD2, not in 0x3D00-0x3DFF. IM 2 vector table 0xFF needs ROM 0x0000 = Sinclair's
 (the alt image). The limiter needs NR 0x1E/0x1F (core 3.0+); without them it gives up after 65,536 polls.
 
-## Hardware checklist for Enhanced colours (1.4; menu 5)
-1. Fits and starts on a 1 MB Next; the loading picture while patching, then the game's own start as above.
-2. City, Country, Factory: painted scenery scrolls with the game, the ground with it, no tile seams or stale columns;
-   City's stars show through the painting; Factory's ribs turn.
+## Hardware checklist for 1.5 (5 Enhanced colours, 6 Painted scenery: the new loader, or the test build)
+1. Each of the four choices starts on a 1 MB Next; without the .nxb, or an older loader, 6 shows the game's scenery.
+2. Painted scenery: the three stages scroll with the game, the ground with it, no seams or stale columns; City's stars
+   show through; Factory's ribs turn; a round on a new stage type pauses briefly before it starts, a round on the same
+   stage does not.
 3. Round start, ROUND, text screens, game over, high score: Layer 2 and the tilemap off, nothing painted left behind.
-4. Panel: jade cobra, 0-4 boxing gloves (a spent one leaves its socket), six-digit SKORE live, the four weapon cards
-   (USE YOUR HEAD, START TO STAB, I'M THE CURE, DON'T PUSH ME), the duck dissolving with its timer.
-5. Figures in their colours walking both ways and through every pose; top-clipped figures in busy encounters drawn
-   whole and fast (no pause); bullets.
-6. All three cheats with Enhanced on; the speed and sound against the default build.
+4. Enhanced colours: the panel (jade cobra, 0-4 gloves, live SKORE, the four weapon cards, the duck dissolving); the
+   figures in their colours through every pose, top-clipped figures whole and fast, bullets; alone, over the game's
+   own scenery.
+5. All three cheats with both options on; the speed and sound against the default build.
 
 ## Open
-- The default build played on a KS3 2026-11-26 (owner, System/Next 26.11a); Enhanced 1.4 never on a Next.
-- Enhanced: no replay check runs its hooks (selftest proves the bytes only). Next: a model verifier as
-  green_beret_painted.verify (the hooks at every event of a recording, Layer 2, the tilemap and the panel read back
-  against the painting), with negatives.
+- The default build played on a KS3 2026-11-26 (owner, System/Next 26.11a); 1.4 and 1.5's options never on a Next.
+- 1.5's replay check proves each option leaves the game as the base runs it and the pack's paths by unit tests; the
+  panel's pictures and the painted poses on screen are checked by their build and OverSpec, not by a model of the
+  display at every event.
 - The toolkit's outputs carry no loading screen: the tape's picture is not a reference file, and it differs from the
   snapshot's screen in 3 attribute bytes (Inputs). The published builds add it.
 - The unpainted extracts the painting started from came from a disassembly's symbols outside the toolkit; a repaint
@@ -189,14 +194,8 @@ Hardware risk review: DivMMC: hooks 0x386E-0x3CD2, not in 0x3D00-0x3DFF. IM 2 ve
 - The flicker check reads a .z80 control's screen from bank 5's VRAM file, where a 48K JNext run does not keep it.
 
 ## On the current pace library (2026-11-07, shared engine refactor, goal 3)
-- HLIB_PACE_V1 dropped: lib/hlib_pace.asm's current code (consistent line / held readings, the frame length never
-  learned from a poll). HLIB_V_PACE 14 -> 26 bytes (0x4060-0x4079, free). dbt_open now keeps DE: the current
-  hlib_debt_open loses it (V1's kept it; the first try failed the replay on D / E at every frame hook). The verifier's
-  clock matrix leaves out all 26 bytes of limiter state.
-- Sprites 00ead70a -> 82b05daf; plain unchanged. 4 recordings IDENTICAL (37,054 frames, 42,192 plots), unit PASS
-  (clock matrix 340 cases), stamped. JNext pace on the pace fixture (300 updates keyed to 0xA5CD, state checked
-  every update, lockstep to 300): -0.00% before, +0.00% after (quiet / busy 0.00%); port FE writes 437 / 436 a second
-  (original 437); interrupts 33.53 a second all three.
+HLIB_PACE_V1 dropped for lib/hlib_pace.asm's current code (HLIB_V_PACE 26 bytes, 0x4060-0x4079; dbt_open keeps DE, the
+library's hlib_debt_open does not). Sprites 00ead70a -> 82b05daf, replay IDENTICAL, JNext pace +0.00 %.
 
 ## Lessons
 - [kb lesson.hlib-pace-library-changes: hlib_pace.asm's header already says only hlib_line keeps DE] The current library's hlib_pace_open / hlib_debt_open lose DE (V1's kept it): an
@@ -216,6 +215,12 @@ Hardware risk review: DivMMC: hooks 0x386E-0x3CD2, not in 0x3D00-0x3DFF. IM 2 ve
 - [local: these four sources] observed 2026-12-02: the 1.4 sources were first assembled with sjasmplus 1.23.1 outside
   the toolkit; the pinned 1.24.0 gives the same bytes for all four outputs (display, bridge, clipped, plane).
 - [none: no new finding; the one-site IFF fix followed the card]
+- [local: cobra_enhanced.OptMachine] observed 2026-12-16: the stage unpacker maps one page in two slots in turn (the
+  check at slot 6, then the unpack at slot 5); a paging model that copies a page out when its slot changes must take
+  it from the live window, or the second slot sees stale bytes (the first s_round replay never reached its return).
+- [local: nxc toggles] observed 2026-12-16: two toggles over one base must not change the same byte, so the base
+  lists every option's banks and each option has its own code page, bridge half and sites; the Enhanced build's
+  alternate ROM upload (bank 12) is part of what its boot check must expect.
 
 ## Friction
 - reuse: [local: the floating-bus Machine of the pilot's recorder is repeated in work2/cheats.py, outside the repo] 2026-12-02: the Enhanced build is the 1.4 side script ported whole, its packaging left to nxcout.
@@ -248,9 +253,10 @@ Hardware risk review: DivMMC: hooks 0x386E-0x3CD2, not in 0x3D00-0x3DFF. IM 2 ve
   colour and store helpers and auto, green_beret.auto and green_beret_painted (precedent), selftest staging and the input
   audit.
 - 2026-12-10: hud_safe in the bridge reads the interrupt state twice (HLIB_IFF_DI, card patch.iff-safe-read); the clock exit in the display code is marked as the caller's speed. Enhanced MD5 changed, replay re-run; audit entries removed.
+- 2026-12-16: 1.5 (branch nxb-cobra): Enhanced colours and Painted scenery split into two toggles; the stages moved to
+  the .nxb through the shared reader (asm/cobra_nxb.asm, asm/cobra_scenery_display.asm); verify_options and
+  unit_options added. Read docs/formats/NXB.md, nxb.py, nxb_reader.asm, nxbreader.py, 3D Stock Car's 1.2 module.
 
-## Enhanced-colour check (2026-11-05): HARD, not built then (built 2026-12-02: "Enhanced colours" above)
-No .256 for Cobra in Spec256-256-all38. The figures are silhouettes: body = the cell's paper, dark pixels only for
-outline and a few details; the 2026-11-02 repaint of every body pixel looked worse. The scenery is compiled PUSH-blit
-code (pixels as immediates in the code, 2-pixel scroll phases), not tiles a tilemap layer could recolour. Players and
-enemies differ in shape, not colour. A repaint would need figures and scenery together.
+## Enhanced-colour check (2026-11-05): HARD, not built then (built 2026-12-02)
+No .256 for Cobra; silhouette figures; the scenery is compiled PUSH-blit code, not tiles: a repaint needed figures and
+scenery together.
