@@ -128,7 +128,9 @@
  "shared_data": [
   "asm/lib/hlib_iff.asm",
   "asm/lib/hlib_speed.asm",
-  "asm/lib/hlib_pace.asm"
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/dzx0.inc",
+  "asm/lib/nxb_reader.asm"
  ],
  "rebuild": {
   "args": [
@@ -146,8 +148,8 @@
    "super_tank_simulator-hiscore.rzx"
   ],
   "auto_record": false,
-  "minutes": 75,
-  "note": "every hook event of both machine-played recordings (original vs patched: registers, RAM, the figure's pixels against the original plot rerun on 0x00 / 0xFF, each show's sprites and their opaque pixels against the original screen); boot -> tape loader -> fed blocks -> sites against tap2sna's own load at 0x9045; unit cases (4 speeds, IFF, unknown descriptor, list full, cache full, clears with 128 sprites, the scenery option, the installer in 32 option combinations and with a site changed); 5 negative controls; Painted scenery (and with Enhanced): every hook event of both recordings again, the shadow, both Layer 2 buffers and which one shows against an independent model of the game's tile draws, buffer moves, text and wipes, whose bits equal the original's buffer in every painted window pixel at every blit; the unpacked art and Layer 2 at boot; painted unit cases (speed and IFF, queue full, hit flash, holes, the strip, each move, the band shift and the clear on a painted shadow, the model's moves against the game's routines, the installer with each option); 8 more negative controls"
+  "minutes": 175,
+  "note": "every hook event of both machine-played recordings (original vs patched: registers, RAM, the figure's pixels against the original plot rerun on 0x00 / 0xFF, each show's sprites and their opaque pixels against the original screen); boot -> tape loader -> fed blocks -> sites against tap2sna's own load at 0x9045; unit cases (4 speeds, IFF, unknown descriptor, list full, cache full, clears with 128 sprites, the scenery option, the installer in 32 option combinations and with a site changed); 5 negative controls; Painted scenery (and with Enhanced): every hook event of both recordings again, the shadow, both Layer 2 buffers and which one shows against an independent model of the game's tile draws, buffer moves, text and wipes, whose bits equal the original's buffer in every painted window pixel at every blit; the unpacked art and Layer 2 at boot; painted unit cases (speed and IFF, queue full, hit flash, holes, the strip, each move, the band shift and the clear on a painted shadow, the model's moves against the game's routines, the installer with each option); 8 more negative controls; 1.3: the start-up read of the .nxb picture pack on a simulated card (60 cases, 6 negative controls) and, with no pack, every recording as the default build with the painted build (3 more negative controls)"
  },
  "outputs": {
   "plain": {
@@ -156,41 +158,45 @@
   },
   "sprites": {
    "file": "super_tank_simulator_sprites.nex",
-   "md5": "8c0108dbc12e7e94855c4bc95867f67b"
+   "md5": "c3ca92cde600fcd37c8ce18890eb1197"
   },
   "option_enhanced": {
    "file": "super_tank_simulator_sprites_enhanced.nex",
-   "md5": "403f83d1d80148b36e37606ccb7fbb1a"
+   "md5": "6fdf5a81453e36210286f3e1cbc42735"
   },
   "option_scenery": {
    "file": "super_tank_simulator_sprites_scenery.nex",
-   "md5": "ea4c0b36a2c6ccb4f6fc3a36c2a56de8"
+   "md5": "1a928bd112af946bec289de7eb0bb40a"
   },
   "option_lives": {
    "file": "super_tank_simulator_sprites_lives.nex",
-   "md5": "755243e54a4b8e056cd6b8c85971c0df"
+   "md5": "afb10ebdfc0b05425b0e4d9a606000bd"
   },
   "option_immunity": {
    "file": "super_tank_simulator_sprites_immunity.nex",
-   "md5": "2ee8c80bc8bec24e3c64f7111e721cc6"
+   "md5": "a88a48059c5e70400df2794d9c89fe93"
   },
   "option_level2": {
    "file": "super_tank_simulator_sprites_level2.nex",
-   "md5": "89325a0687863f61889a30f271d54065"
+   "md5": "06e20e4e80719c8103da087a80f3fbfa"
   },
   "option_painted": {
    "file": "super_tank_simulator_sprites_painted.nex",
-   "md5": "82367ab1d641e8bd9922478e64898257"
+   "md5": "d3d7908b3a7851e557ce700631fe1429"
+  },
+  "pack": {
+   "file": "super_tank_simulator.nxb",
+   "md5": "26ccd445178e55b474754f27ba5ef690"
   }
  },
  "repro": [],
  "status": {
   "title": "Super Tank Simulator",
   "engine_col": "super_tank_simulator (super_tank_simulator.md)",
-  "build": "super_tank_simulator_sprites.nex (the .nxc's default, 1.0 byte for byte: the TOSEC tape fed through ROM LD-BYTES in the alt ROM; every figure a sprite in the owner's Default colours); Enhanced (colours line) and Painted scenery (toggle: the owner's painted scenery, panel and score strip on Layer 2) as options",
-  "software": "replay IDENTICAL on both machine-played recordings (16,063 frames): every hook event, and with Painted scenery (alone and with Enhanced) the shadow and both Layer 2 buffers against an independent model after every event; boot -> tape loader -> fed blocks -> sites as tap2sna's load; unit cases; 13 negatives detected; the mock-up frames equal to the painted masters; OverSpec: pace +0.33% / -0.27% in lockstep, flicker and soak clean",
-  "hardware": "not tried on a Spectrum Next; 1.0 checked by the owner in OverSpec 2026-11-30, good",
-  "next": "Published as jattree/nxc Super Tank Simulator 1.0 (0966bb4; checked by the owner in OverSpec 2026-11-30, good). 1.1 (Painted scenery) built and verified 2026-11-30, test copy with the owner. 1.2 (1.1 + the tape start: the fix off runs with no tape) built 2026-12-01. Next: the owner's look at 1.1; 1.0 and 1.1 on a Spectrum Next.",
+  "build": "super_tank_simulator_sprites.nex (the .nxc's default: 1.0's figures and code, since 1.3 with bank 36 listed for the picture pack's reader; the TOSEC tape fed through ROM LD-BYTES in the alt ROM; every figure a sprite in the owner's Default colours); Enhanced (colours line) and Painted scenery (toggle: the owner's painted scenery, panel and score strip on Layer 2) as options",
+  "software": "replay IDENTICAL on both machine-played recordings (16,063 frames): every hook event, and with Painted scenery (alone and with Enhanced) the shadow and both Layer 2 buffers against an independent model after every event; boot -> tape loader -> fed blocks -> sites as tap2sna's load; unit cases; 13 negatives detected; the mock-up frames equal to the painted masters; OverSpec: pace +0.33% / -0.27% in lockstep, flicker and soak clean; 1.3 (2026-12-16): the painting read from the .nxb picture pack at start-up (60 cases on a simulated card, 6 negatives), every recording again with no pack as the default build (3 negatives); 22 negatives detected",
+  "hardware": "1.2 played by the owner on a Spectrum Next (KS3, System/Next 26.11a) 2026-12-02, good; 1.3 not yet; 1.0 checked by the owner in OverSpec 2026-11-30, good",
+  "next": "Published as jattree/nxc Super Tank Simulator 1.0 (0966bb4; checked by the owner in OverSpec 2026-11-30, good). 1.1 (Painted scenery) built and verified 2026-11-30, test copy with the owner. 1.2 (1.1 + the tape start: the fix off runs with no tape) built 2026-12-01. Next: the owner's look at 1.1; 1.0 and 1.1 on a Spectrum Next. 1.3 (Painted scenery from the .nxb picture pack, 2026-12-16): release candidate and test build in test/Super Tank Simulator 1.3 nxb; not stamped; next the owner plays the 1.3 test build.",
   "evidence": {}
  },
  "checks": [
