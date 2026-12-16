@@ -838,8 +838,8 @@ TEST_PATH = 'c:/nxc/Green Beret (1986)(Imagine)/Green Beret (1986)(Imagine)[a2][
 
 def verify(nex_path, paint_dir, rzx_path, stop=None, say=None, pack=None, damage=()):
     """-> (Counter, examples). Failure keys end in '!'. pack: the .nxb's bytes on the model's card (default: NAME.nxb
-    beside the .nex; b'' none), at the path the build carries, or else written into the reader's page as a loader
-    writes it. damage: pictures (0-7) whose entries are spoilt on the card (one byte flipped): those show the game's
+    beside the .nex; b'' none; one with another game_id, fits or codec is refused, so none), at the path the build
+    carries, or else written into the reader's page as a loader writes it. damage: pictures (0-7) whose entries are spoilt on the card (one byte flipped): those show the game's
     own scenery, the others theirs."""
     from skoolkit.simulator import Simulator
     from .sk import _rw_simulator
@@ -873,6 +873,8 @@ def verify(nex_path, paint_dir, rzx_path, stop=None, say=None, pack=None, damage
     missing = set()
     if not pack:
         missing = set(range(8))
+    elif tuple(nxb.header(pack)[k] for k in ('game_id', 'fits', 'codec')) != (PACK_GAME_ID, PACK_FITS, CODEC):
+        missing = set(range(8))         # another game's pack, or one this build does not read: the reader refuses it
     for p in damage:
         at, n, _crc = nxb.find(pack, pack_key(p))
         card_pack[at + n // 2] ^= 0x20
