@@ -1689,24 +1689,12 @@ def auto(a, z80, name, out, say):
         pack_path = getattr(a, 'pack_path', None) or os.environ.get('NEXCLASH_PACK_PATH') or None
         art = gbp.build(out, paint_dir, out, name, say, pack_path=pack_path)
         a.nxc_pack = art['pack']
-        a.nxcr_features = {}
-        for picture in art['pictures']:
-            filename = picture['file']
-            key = filename.removeprefix('green_beret_').removesuffix('_painted.png').replace('_', '-')
-            intro = key.startswith('stage-intro')
-            a.nxcr_features[key] = dict(
-                label=key.replace('-', ' ').title(), binding='Painted scenery', effect='display',
-                categories=['stage-intros' if intro else 'playfields'], source=filename,
-                storage=dict(pack=name + '.nxb', key=picture['key'], codec=gbp.CODEC, length=picture['packed']),
-                description='%s uses %d distinct blocks in a %d by %d block map, read from the picture pack.' %
-                            (filename, picture['blocks'], picture['columns'], picture['rows']),
-                verification='Enable Painted scenery with the .nxb beside the patch and compare this stage%s with '
-                             'the named painting.' % (' intro' if intro else ''))
-
+        a.nxcr_features = nxcr_declarations(art)
         json.dump({'plain': name + '.nex', 'default': name + '_sprites.nex', 'loading': name + '_sprites_loading.nex',
                    'colours': {'Enhanced': {'default': name + '_enhanced.nex', 'loading': name + '_enhanced_loading.nex'}},
                    'toggles': {'Painted scenery': {
-                       'logic': False, 'what': "the owner's painted stages and stage intros on Layer 2",
+                       'logic': False, 'what': "the owner's painted stages and stage intros on Layer 2, read from "
+                                               "the picture pack (.nxb) beside the patch",
                        'loading': name + '_painted_loading.nex',
                        'colours': {'Enhanced': {'loading': name + '_enhanced_painted_loading.nex'}}}}},
                   open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
@@ -1735,6 +1723,87 @@ def auto(a, z80, name, out, say):
                 ok = ok and not fails
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
+
+
+def nxcr_declarations(art):
+    """The recipe's account of Painted scenery (nexclash/nxcr.py declarations): every entry of the picture pack an
+    editable asset both ways (python -m nexclash.green_beret_painted export / import; owner: the pack's entry, its
+    key), and the toggle's hooks, where each patches and what it does."""
+    from . import green_beret_painted as gbp
+
+    def owner(key):
+        return dict(feature=gbp.OWNER, params=dict(key=key, fits=gbp.PACK_FITS))
+    tool = 'python -m nexclash.green_beret_painted export NXB FOLDER / import NXC NXB GAME FOLDER -o OUT'
+    mapped = {gbp.PALETTE_ASSET: dict(
+        label='Layer 2 palette (%d colours)' % art['colours'], kind='palettes', access='editable',
+        owner=owner('0x%08X' % gbp.KEY_PALETTE), file=gbp.PALETTE_ASSET + '.png', codec=gbp.CODEC,
+        params=dict(key='0x%08X' % gbp.KEY_PALETTE, swatch=8, colours=art['colours'], tool=tool), spans=[],
+        notes="An 8 x 8 swatch an index, index 1 first; index 0 is the transparent colour 0xE3. A swatch changed "
+              "recolours that index in every picture. Made from the owner's eight paintings' colours, commonest first.")}
+    for p, (aid, pic) in enumerate(zip(gbp.ASSETS, art['pictures'])):
+        mapped[aid] = dict(
+            label=aid.replace('-', ' ').capitalize(), kind='playfields' if p < 4 else 'stage-intros',
+            access='editable', owner=owner(pic['key']), file=aid + '.png', codec=gbp.CODEC,
+            params=dict(key=pic['key'], width=pic['columns'] * 8, height=pic['rows'] * 8, blocks=pic['blocks'],
+                        palette=gbp.PALETTE_ASSET, tool=tool),
+            spans=[], depends_on=[gbp.PALETTE_ASSET],
+            notes="From %s, the owner's painting%s. Keep its size; use the palette's colours (add one there first)."
+                  % (pic['file'], " (the four rocket noses drawn in from the original's ink)" if p == 0 else ''))
+    sites = ', '.join('%04X' % s[0] for s in gbp.SITES)
+    return {
+        'painted-pictures': dict(
+            label='Painted stages and stage intros', binding='Painted scenery', effect='display',
+            categories=['playfields', 'stage-intros', 'palettes'],
+            source="The owner's paintings (green_beret_*_painted.png), nexclash/green_beret_painted.py build",
+            description="Each stage's painted picture (144 lines high, as wide as the stage) and each stage intro's "
+                        "(256 x 192), and the palette they share, are entries of the picture pack beside the patch "
+                        "(codec %s: 8 x 8 blocks of Layer 2 indices and a column-major map, ZX0 per 8K). The .nxc holds "
+                        "none of them." % gbp.CODEC,
+            verification="Export every entry, import them unchanged and rebuild: the .nxc and the .nxb byte for byte "
+                         "(python -m nexclash.green_beret_painted roundtrip NXC NXB GAME). In play, Painted scenery on "
+                         "with the .nxb beside the patch: each stage and intro is its painting.",
+            mapped=mapped, coverage={'playfields': 'complete', 'stage-intros': {'set-1': 'complete'}}),
+        'painted-hooks': dict(
+            label='Painted scenery hooks', binding='Painted scenery', effect='display', categories=[],
+            source='asm/green_beret_painted.asm (page 39 code, page 40 the .nxb reader, alt ROM 3CB0-3CFA)',
+            description="Ten game sites (%s), each a CALL or JP into a trampoline at 3CB0-3CFA of the alternate ROM "
+                        "(page 39 at slot 0 while a hook runs, every register and the game's speed kept): A38C before "
+                        "each screen update (Layer 2 scrolled to the game's position; the columns it uncovers drawn); "
+                        "AEC6, B061, B404 and AC8A, AD03 (the object plotter AB60 and its exits: the ground around it "
+                        "kept, what it draws opened through Layer 2); 6416, 6425 (text printed in play opened); 64EF "
+                        "(both screen wipes: Layer 2 off first); 6644 (the column reveal: an intro's painted wall, the "
+                        "stage's first view). Page 40 holds the shared .nxb reader (asm/lib/nxb_reader.asm), its path "
+                        "at offset 1024 (INF1 pack_path=20:1024); it reads the palette and an intro at the intro's "
+                        "first column and the stage at its second, into pages 72-79, never while the game scrolls. "
+                        "Stores: Layer 2 pages 52-57, intro 58-60, stage 61-70, UNDO 46-47. No pack, or an entry that "
+                        "fails its CRC: that picture is the game's own scenery. Each site's original bytes are checked "
+                        "before it is patched." % sites,
+            verification="Painted scenery on: every recording replays identical with the hooks run at every event, "
+                         "the pack on a model card, Layer 2 read back against the painting after every update "
+                         "(green_beret_painted.verify); off: the 1.3 builds byte for byte."),
+        'sprite-engine': dict(
+            label='Figures as Next sprites', binding='base', effect='display', categories=[],
+            source='asm/green_beret_hooks.asm, nexclash/green_beret.py',
+            description="Thirteen game sites, each a CALL or JP into the hook range from %04X of the alternate ROM "
+                        "(Sinclair's 48K ROM there, page %d at slot 1 while a hook runs): A38F (frame start) and A392 "
+                        "(frame end: what was not plotted hidden); A7DF, A8E8 and AFD8 (the figure, object and small "
+                        "plotters: each plot a sprite over the game's own pixels, which still decide every collision) "
+                        "and their exits A82F, A86D, A919, B03A; AE5D and AE9E (the mines); 64F4 and 64E6 (the screen "
+                        "wipes: every sprite hidden). The sprites' patterns are made from the game's own graphics (white "
+                        "body, black dark pixels, a one-pixel dark grey ring), pages 28 on. Each site's original bytes "
+                        "are checked before it is patched." % (ROM_ORG, ALT_PAGE),
+            verification="Every recording replays identical, every figure raster compared, for both colour choices."),
+        'enhanced-figures': dict(
+            label='Enhanced figures and intros', binding='Enhanced', effect='display', categories=[],
+            source="docs/profiles/green_beret_arcade_colours.json (the owner's figure painting), "
+                   "nexclash/green_beret_art.py (nine 16-colour sprite palettes), nexclash/green_beret_intro.py",
+            description="The player, soldiers and dogs in the owner's painted colours with black lines: colour planes "
+                        "for each figure image in banks 14-25, a palette of 16 for each of nine groups. Three more "
+                        "sites, A21D (intro start), A4AE (intro end) and 6658 (each intro column), show every stage "
+                        "intro (the captives, the brick wall, the text) as a coloured tilemap. Each site's original "
+                        "bytes are checked before it is patched.",
+            verification="Every recording replays identical with Enhanced, the intro transitions compared."),
+    }
 
 
 def verify_recordings(patch, a, say):
