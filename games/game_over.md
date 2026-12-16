@@ -22,7 +22,65 @@ The owner's standard: the original look with colour clash removed. No figures on
 ## Enhanced
 Layer 2 full screen, double buffered, over the unchanged ULA: figures, scenery, frame, panel and text, one byte a pixel from the English sets, matched by content: 95 of 95 plot records in each world, all at the sets' addresses; the font in the sets' colours. Backdrop: world 1's planet and starfield; world 2's stars in rooms 0 to 4 and none from room 5, the sets' own rule. Only behind the scenery.
 Departures from the sets: figures keep a black edge where their mask is opaque; colours from 192 up are a fixed nearest colour (the power bar is a paler red); the earth-shake (world 1, BF20) does not shake the picture in Enhanced; the very first menu is in Spectrum colours until the game first prints it.
-"Backdrop off": a .nxc toggle starts off, so the picture is part of Enhanced and the line takes it away (V_BDT; only Enhanced's code reads it). Both looks fit a 1MB Next (top bank 47).
+Until 1.3 the backdrop came on with Enhanced and a "Backdrop off" line took it away (V_BDT). Since 1.4 the backdrop is not in Enhanced: it is the Painted scenery line's, off by default, read from the .nxb picture pack (below). Enhanced alone plays on black; the default look is unchanged. Every option fits a 1MB Next (top bank 47).
+
+
+## 1.4: Painted scenery from the .nxb picture pack (2026-12-16)
+Jon, 2026-12-15: every painted backdrop goes in the game's .nxb, read through the shared reader; the line is Painted
+scenery, off by default, greyed out when the pack is missing; Enhanced colours keeps only figures and items. The
+worlds' backdrops were Enhanced's, with a "Backdrop off" line, so the line's sense turns round: Painted scenery off
+is 1.3's "Backdrop off" on, and 1.3's default look (no options) is 1.4's.
+- The pictures are not in any build. Pages 52-59, where 1.3 kept them, are zeros. Bank 38's lower page (page 76, at
+  slot 7 while it runs) holds the shared reader (asm/lib/nxb_reader.asm, NXB_MAXE 8, its buffer page 52) and this
+  game's job (pk_on, nxb_job, pk_read). The set-up calls `nxb_run` once, with Enhanced, before the game starts: if
+  pk_on is set (the Painted scenery line) and the pack is there, world 2's entry (kind 0, number 2) is read whole into
+  pages 52-55, its CRC-32 and length (32,768) checked, and copied to 56-59; then world 1's into 52-55. V_BDP1 /
+  V_BDP2 in the hook page name a world's pages only once they hold its picture; Enhanced draws a backdrop only from
+  those. Any failure: that world on black, the game plays. Nothing is read in play.
+- V_BDT is 1 in every build (the 1.3 code still reads it); the rule `Painted scenery needs Enhanced` is the patch's,
+  so the key turns Enhanced on with it.
+- The path is the page's offset 1024, INF1 `nxb=game-over-1987 game-over.backdrops.1 1 38:1024`: a loader that knows
+  picture packs writes it. A release build carries none; `NEXCLASH_PACK_PATH=c:/...nxb` makes a test build that
+  carries one.
+- The pack: game_over.nxb, .nxb 1.0, 2 entries (part 1 and part 2: world 1's red planet and starfield, world 2's
+  stars), codec nxc.layer2-256x128@1 (a 256x128 Layer 2 picture as it is, one byte a pixel, 32,768 bytes; new),
+  fits game-over.backdrops.1, written by nxb.build / nxb.declare from the same pages 1.3 built, so the pictures are
+  1.3's byte for byte.
+- The recipe (.nxcr): the palette, both worlds' fonts and every plot record (enhanced-palette, part-N-font,
+  part-N-plot-*) editable both ways; the two backdrops as pending assets (part-N-backdrop, nxcr.pack-entry@1), read
+  both ways by nexclash/recipe_codecs.py (the new nxc.layer2-256x128@1). `NEXCLASH_ASSETS_FROM=FOLDER` builds every
+  option and the pack from an export.
+
+Results, 2026-12-16:
+- Builds (`NEXCLASH_GAME_OVER_ENHANCED=1 nexclash.py auto ... --no-record --nex`, no path): default 8eef81ec,
+  Enhanced e5fa1c95, Enhanced with Painted scenery 522dbce0 (the _loading builds), all boot OK in the simulator.
+- Replay (`... --rzx w1full.rzx --rzx w1b.rzx --rzx w2full.rzx`): the three recordings on the default, on Enhanced
+  and on Enhanced with Painted scenery's pictures read, 81,291 frames, 329,062 hooks with R, 17,472 Layer 2
+  pictures and 316,428,930 pixels against the independent model (with the backdrops where the pack put them):
+  IDENTICAL, the same counts as 1.3's run; unit 1,120 ABI cases; 15 of 15 broken builds caught; ROM paths
+  COMPLETE; Result PASSED. The verified builds are the ones above, byte for byte.
+- The pack read at start-up: 17 set-up cases on a model card through the shared reader's own code PASS (among them
+  both worlds; either entry spoilt; no pack; another game's pack, fit or codec; one world alone; an entry a byte
+  short or long; a damaged header; the line off; no path; the line without Enhanced); 5 of 5 readers with a fault
+  caught. The read adds 1,556,812 instructions, 8,184,610 T-states (292.3 ms at 28 MHz, card time apart) and 13 card
+  calls to the start-up, before the game's menu; none in play.
+- Pack: 66,080 bytes, 2 entries, SHA-256 e32bc6f3828a2e59e177000f39f846f6d0b852afcc00f198dabdd9dd3f6f8b2c.
+- The 1.4 candidate (nxc.py make as for 1.3, then INF1 `nxb`, then PAK1:
+  evidence/2026-12-16-nxb-game-over/make_release.py) passes jattree/nxc/tools/nxcr_check_release.py (4 views, 195
+  exports). With nxc main's nxc.py: default, Enhanced and Enhanced with Painted scenery equal the toolkit's builds;
+  Painted scenery alone is refused by the rule.
+- Round trip: 197 assets exported (195 through NXC Workbench's worker, 2 pending), all read back unchanged, rebuilt:
+  .nxc, .nxb and .nfo the same byte for byte. Edits reach the build: a backdrop pixel changes only world 1's entry, a
+  plot pixel and a palette colour change the .nxc.
+- OverSpec under NextZXOS 26.11a, test build, Painted scenery on, world 1 played: with the pack both worlds' pictures
+  in pages 52-59 equal to the pack's entries, the red planet behind the play; pack missing, Enhanced on black; world
+  1's entry damaged, world 1 on black and world 2's picture read; another game's pack refused, on black. Card reads
+  end before the game's menu in every case (the reader's two entries at frames 2228-2240 of 2667); none in about
+  1,750 frames of play. The candidate with nxc main's loader: lists and plays, Enhanced on black (no path).
+  Repeated on the final kits (the pack, and the candidate with nxc main's loader): the same; the entries at frames
+  2214-2226, the game's menu at 2635.
+- `selftest.py --game game_over` and `--game game_over_ed0b9f53` rebuild every output; doccheck passes. Not played on
+  a Next. The stamp is owed: a maintainer runs `python selftest.py --game game_over --verify --stamp`.
 
 ## Known issues
 - World 2 room changes run up to 6.7% long in the default (about 2 frames) and the next pass is faster; Enhanced within 1%. One 20-update stretch of +4.94% (default, world 2, seed 2) not explained. Whole runs -0.4% (1.0: -1.1 to -1.8%).
@@ -62,6 +120,11 @@ Nothing has run on a Next. To check: Layer 2 timing and the beam wait (JNext's s
 - [local: pace windows] A pace window with interrupts on saves the handler's time, and FRAMES counts them; hlib interrupt time in a window is waited out so the beat with the frame does not move the pace.
 - [kb lesson.auto-snapshot-class-detector: detector input] The first draft of the detector read `.banks`, which only the converter's snapshot class has: auto's skoolkit snapshot never matched. The published bytes were not affected. Detect on `.memory` for that class.
 - [kb lesson.published-build-steps-in-engine: reserved top page] The default lists zero banks up to Enhanced's top page; the constant for a build without the sets (83) was above the sets' real top (75), so main's default differed from the published one by four empty banks. It is 75 now, and the default builds without the sets.
+- [local: this game's pack job] Two 32K pictures through the shared reader with its buffer in the pictures' own pages: world 2 read into 52-55 and copied to 56-59, then world 1 into 52-55; V_BDP names a world's pages only once its picture passed, so a damaged entry leaves that world alone on black (demonstrated: the model card's spoilt cases and OverSpec's damaged entry). Army Moves 1.3 uses the same job.
+- [local: this engine's _verify wrapper] verify() returns the states only with collect=1; the pooled wrapper unpacked three values from every mode and failed when the first long replay ended, after an hour. A --quick run through the whole pooled path (replays, unit tests, negatives) before the long run catches that in minutes.
+
+## Lesson use
+- [none: 1.4 read no shared lesson; the pack job follows docs/formats/NXB.md and 3D Stock Car 1.2]
 
 ## Friction
 - reuse: [none: the shared pace and hook libraries were enough]
@@ -75,3 +138,4 @@ Nothing has run on a Next. To check: Layer 2 timing and the beam wait (JNext's s
 - 2026-11-08 Stage 3: Layer 2 overlay, proofs; owner played it; .nxc 1.0 published (nxc 388fd7d).
 - 2026-11-08 Upstream: `auto`, registration and record added; the engine bytes are the published ones, MD5 66d81454.
 - 2026-11-08 v1.1: Enhanced and backdrop, plot windows from what each plot draws; .nxc 1.1 published (nxc d622047); main rebuilds default cb0c403d, Enhanced 548bf3db, Backdrop off b7c17340.
+- 2026-12-16 v1.4 (release candidate, not published): the worlds' backdrops move to the .nxb picture pack; Painted scenery replaces Backdrop off; default 8eef81ec, Enhanced e5fa1c95, Enhanced with Painted scenery 522dbce0.
