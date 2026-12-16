@@ -1690,6 +1690,9 @@ def auto(a, z80, name, out, say):
         art = gbp.build(out, paint_dir, out, name, say, pack_path=pack_path)
         a.nxc_pack = art['pack']
         a.nxcr_features = nxcr_declarations(art)
+        pok = getattr(a, 'pok', None) or os.path.join(os.path.dirname(os.path.abspath(z80)), name + '.pok')
+        if os.path.exists(pok):         # the cheats nxcout imports from it: in the recipe as what each POKE changes
+            a.nxcr_features['cheats'] = cheats_feature(open(pok).read(), os.path.basename(pok))
         json.dump({'plain': name + '.nex', 'default': name + '_sprites.nex', 'loading': name + '_sprites_loading.nex',
                    'colours': {'Enhanced': {'default': name + '_enhanced.nex', 'loading': name + '_enhanced_loading.nex'}},
                    'toggles': {'Painted scenery': {
@@ -1723,6 +1726,33 @@ def auto(a, z80, name, out, say):
                 ok = ok and not fails
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
+
+
+# what each of the archive's POKEs for this release changes (the snapshot's bytes around it, read 2026-12-16)
+POKE_WHAT = {
+    0xA2B4: "DEC (IY+0x61) made OR (IY+0x61): the count there is no longer decremented",
+    0xB529: "LD (0xA10C),A made EX AF,AF': A is no longer stored at A10C",
+    0xAE3F: "DEC (HL) made NOP",
+    0xB6EB: "DEC A before LD (0xFFB7),A made OR A: the count at FFB7 is no longer decremented",
+    0xA3E3: "CALL 0xC253 made LD BC,0xC253: the routine at C253 is no longer called there",
+    0xB4F9: "RET Z made RET: the routine returns there whatever A holds",
+}
+
+
+def cheats_feature(pok_text, pok_name):
+    """The recipe's account of the trainer menu: each cheat, where it POKEs and what that changes."""
+    from . import nxc
+    items = []
+    for i, (label, pokes) in enumerate(nxc.parse_pok(pok_text), 1):
+        what = '; '.join('%d (0x%04X) %d -> %d: %s' % (addr, addr, old, value, POKE_WHAT.get(addr, 'a byte of the game'))
+                         for _, addr, value, old in pokes)
+        items.append('%d %s: %s' % (i, nxc.sentence_case(label), what))
+    return dict(label='Cheats (the trainer menu)', binding='base', effect='logic', categories=['trainers'],
+                source=pok_name + " (the archive's POKEs for this release; nxc.py import-pok)",
+                description="Each chosen cheat's POKEs are applied to the game before it starts; the original byte at "
+                            "each is checked against the release. " + ' | '.join(items),
+                verification="Recordings made with cheats chosen (gb_cheat) replay identical; the loader refuses a "
+                             "release whose bytes differ.")
 
 
 def nxcr_declarations(art):

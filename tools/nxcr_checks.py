@@ -85,6 +85,23 @@ class RecipeChecks(unittest.TestCase):
         self.assertNotEqual(second['views']['base']['banks_sha256'], third['views']['base']['banks_sha256'])
         self.assertEqual(third['revision'], second['revision'] + 1)
 
+    def test_pack_entry_owner_and_coverage_claim(self):
+        # an asset stored outside the patch (a .nxb entry) keeps the owner object its feature gives, with no spans;
+        # a feature's coverage claim applies in every view it is in, or in the views a {view: claim} names
+        entry = dict(kind='playfields', label='Stage 1', file='stage1.png', access='editable',
+                     codec='nxc.example-pack@1', params=dict(key='0x00000001'), spans=[],
+                     owner=dict(feature='nxc.nxb-entry@1', params=dict(key='0x00000001', fits='example.1')))
+        self.features['pictures'] = dict(binding='base', effect='display', label='Pictures', verification='Round trip',
+                                         description='Pack entries', categories=['playfields'],
+                                         mapped=dict(stage1=entry),
+                                         coverage=dict(playfields='complete', title=dict(plain='complete')))
+        recipe = json.loads(self.publish(self.make()).read_bytes())
+        self.assertEqual(recipe['assets']['stage1']['owner'], entry['owner'])
+        self.assertEqual(recipe['views']['base']['coverage']['playfields'], 'complete')
+        self.assertNotIn('title', recipe['views']['base']['coverage'])
+        self.assertNotIn('coverage', recipe['features']['pictures'])
+        self.assertEqual(recipe['assets']['glyph']['owner'], 'base')
+
     def test_preserve_previous_pair_and_manual_recipe(self):
         data = self.make()
         recipe = self.publish(data)
