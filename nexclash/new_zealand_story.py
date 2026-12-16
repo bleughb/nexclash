@@ -37,7 +37,7 @@ builds byte for byte, which is what the record checks. verify() / unit_tests() s
 import hashlib
 import json
 import os
-import shutil
+import re
 import subprocess
 import sys
 import tempfile
@@ -72,7 +72,8 @@ SITES = {0xA397: ('cd2ec2', 'h_paced_player'), 0xA388: ('cd14d8', 'h_fast_scroll
          0xA394: ('cd5da7', 'bd_pre')}     # the last four: Backdrops only
 BD_ORG = 0x34C0
 VARIANTS = (('sprites', 0, 0), ('smooth', 1, 0), ('backdrops', 0, 1), ('smooth_backdrops', 1, 1))
-TOGGLES = {'smooth': 'Smooth scrolling', 'backdrops': 'Backdrops'}
+TOGGLES = {'smooth': 'Smooth scrolling', 'backdrops': 'Painted scenery'}
+PACK_PAGE, PACK_BANK = 80, 40           # the picture pack's reader: a page no build used, bank 40's lower one
 
 
 def tape_sets():
@@ -123,17 +124,11 @@ def assemble(src, out, defs, wd, raw_defs=None):
         s = s.replace('%s = %d' % (k, 1 if k == 'STAGEF' else 0), '%s = %d' % (k, v), 1)
     g = os.path.join(wd, 'gen_' + out + '.asm')
     open(g, 'w').write(s)
-    r = subprocess.run([_sjasm(), '--nologo', '--msg=war', '--inc=' + ASM, '--lst=%s.lst' % out, g], cwd=wd, capture_output=True, text=True)
+    r = subprocess.run([_sjasm(), '--nologo', '--msg=war', '--inc=' + ASM, '--sym=%s.sym' % out, g], cwd=wd, capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError('sjasmplus %s:\n%s' % (src, r.stdout + r.stderr))
-    syms = {}
-    for line in open(os.path.join(wd, out + '.lst')):
-        t = line.split(';')[0].split()
-        if len(t) >= 3 and t[-1].endswith(':') and not t[-1].startswith('.') and '~' not in t:
-            try:
-                syms[t[-1][:-1]] = int(t[1], 16)
-            except ValueError:
-                pass
+    syms = {m[1]: int(m[2], 16) for m in re.finditer(r'(?m)^([A-Za-z_]\w*):\s+EQU\s+0x([0-9A-Fa-f]+)',
+                                                    open(os.path.join(wd, out + '.sym')).read())}
     return open(os.path.join(wd, out + '.bin'), 'rb').read(), syms
 
 
@@ -288,31 +283,50 @@ class _stage1_tail:
         return False
 
 
+# ---------------------------------------------------------------- the picture pack's reader (1.7)
+def reader_page(wd, neg=None):
+    """-> (page 80 as every build lists it: asm/new_zealand_story_pack.asm with its tables and the pack it reads; a test
+    build's has the pack's path too, $NEXCLASH_PACK_PATH), its symbols."""
+    from . import nxb, new_zealand_story_backdrops as BD
+    open(os.path.join(wd, 'pk_layout.inc'), 'w').write(BD.pack_inc())
+    code, syms = assemble('new_zealand_story_pack.asm', 'pack', {'NEG_OPAQUE': 1} if neg == 'NEG_OPAQUE' else {}, wd)
+    return bytes(nxb.reader_page(code, syms, 0xE000, (BD.GAME_ID, BD.FITS, BD.CODEC), os.environ.get('NEXCLASH_PACK_PATH') or None)), syms
+
+
 # ---------------------------------------------------------------- stages 2 and 3
+HOOK_FAULTS = ('NEG_TILE', 'NEG_LAG', 'NEG_DE', 'NEG_SMSTEP', 'NEG_SMFIG', 'NEG_SMCLIP')    # the hooks' own; the paint
+#                                                       module and the backdrop code take the rest (NEG_ROW, NEG_LEVEL ..)
+
+
 def variant(wd, smooth=0, bd=0, neg=None):
-    """-> (pages {8K page: bytes}, info, hook code, symbols, setup code) for one build."""
+    """-> (pages {8K page: bytes}, info, hook code, symbols, setup code) for one build. neg: a deliberate fault, for the
+    replay proof's negative controls."""
     from . import new_zealand_story_paint as G
-    pages, info = G.build_all(wd, 'own', neg, bd=bool(bd))
+    from . import new_zealand_story_backdrops as BD
+    pages, info = G.build_all(wd, 'own', neg)
+    reader, rsyms = reader_page(wd, neg)
+    assert PACK_PAGE not in pages
+    pages[PACK_PAGE] = reader
     defs = {'STAGEF': 1}
     if smooth:
         defs['SMOOTH'] = 1
+    if neg in HOOK_FAULTS:
+        defs[neg] = 1
     code, syms = assemble('new_zealand_story_hooks.asm', 'hooks', defs, wd)
     img = bytearray(8192)
     img[0:len(code)] = code
     pages[G.ALTPG] = bytes(img)
     fill, v210 = _altrom_fill_v210(SETUP, G.ALTPG, 0x2000, 0x2000 + len(code))
     open(os.path.join(wd, 'altfill.bin'), 'wb').write(fill)
+    # page 81 is Painted scenery's tables: zeros in every build (both sides of a menu toggle need the same bank list), and
+    # pages 45, 67 and 83 its tiles: zeros too, in banks every build lists. The start-up read fills them.
+    pages[BD.DIRPG] = bytes(8192)
     if not bd:
-        # Backdrops uses page 81. Both sides of a menu toggle need the same bank list,
-        # even when the smaller outline-free pattern table ends before bank 40.
-        pages.setdefault(81, bytes(8192))
         setup, _ = assemble('new_zealand_story_setup.asm', 'setup', {}, wd)
         return pages, info, code, syms, _with_v210(setup, v210)
-    from . import new_zealand_story_backdrops as BD
-    bdpages, bdinfo = BD.layout()
     k = syms['speed_irq_original'] - syms['h_irq'] - (3 if smooth else 0)   # where the smooth build has its JP h_irq_smooth
     assert k == 63, k
-    open(os.path.join(wd, 'bd_layout.inc'), 'w').write(BD.layout_inc(bdinfo, k))
+    open(os.path.join(wd, 'bd_layout.inc'), 'w').write(BD.layout_inc(k))
     bdefs = {n: 1 for n in ('NEG_SCROLL', 'NEG_LEVEL') if neg == n}
     bcode, bsyms = assemble('new_zealand_story_backdrop.asm', 'backdrop', bdefs, wd)
     assert bsyms['bd_start'] == BD_ORG and BD_ORG + len(bcode) <= 0x3D00   # 0x3D00-0x3DFF: no code (DivMMC automap)
@@ -320,19 +334,17 @@ def variant(wd, smooth=0, bd=0, neg=None):
     assert len(code) <= o and not any(img[o:o + len(bcode)])
     img[o:o + len(bcode)] = bcode
     pages[G.ALTPG] = bytes(img)
-    for pg, b in bdpages.items():
-        assert pg not in pages
-        pages[pg] = b
     syms = dict(syms)
     syms.update({n: v for n, v in bsyms.items() if n in ('bd_copy', 'bd_irq', 'bd_start', 'bd_end', 'bd_ctail', 'bd_itail',
                                                        'bd_ready', 'bd_rtail', 'bd_pre', 'bd_ptail')})
     n = len(_bd_fill(SETUP, G.ALTPG, BD_ORG, BD_ORG + len(bcode)))
     open(os.path.join(wd, 'bdfill.bin'), 'wb').write(bytes(n))          # placeholder of the right length: where is bdfill?
-    _, ss = assemble('new_zealand_story_setup.asm', 'setup', {'BACKDROP': 1}, wd)
+    sdefs = {'BACKDROP': 1, 'PACKPG': PACK_PAGE, 'NXB_RUN': rsyms['nxb_run']}
+    _, ss = assemble('new_zealand_story_setup.asm', 'setup', sdefs, wd)
     open(os.path.join(wd, 'bdfill.bin'), 'wb').write(_bd_fill(ss['bdfill'], G.ALTPG, BD_ORG, BD_ORG + len(bcode)))
-    setup, ss2 = assemble('new_zealand_story_setup.asm', 'setup', {'BACKDROP': 1}, wd)
+    setup, ss2 = assemble('new_zealand_story_setup.asm', 'setup', sdefs, wd)
     assert ss2['bdfill'] == ss['bdfill']
-    info['bd'] = bdinfo
+    syms.update({n: v for n, v in rsyms.items() if n.startswith(('nxb_', 'pk_'))}, packread=ss2['packread'])
     return pages, info, code, syms, _with_v210(setup, v210)
 
 
@@ -418,14 +430,22 @@ def check_figure_programs(nex, directory):
     return cases, pixels
 
 
+def load_game(z80, tapes):
+    """The tape files (in order) and the start state, for the paint module -> (the world blocks, the tape set, its index)."""
+    from skoolkit.snapshot import Snapshot
+    from . import new_zealand_story_paint as G
+    ts, si = tapeset.load(tapes, tape_sets())
+    wb = world_blocks(ts)
+    G.use(level_blocks(wb), bytes(Snapshot.get(z80).memory[0:65536]))
+    return wb, ts, si
+
+
 def build(z80, tapes, out, name, say, variants=VARIANTS):
     """Every variant from the start state z80 and the tape files (in order) -> {key: path}. ValueError on the wrong
     tapes or start state."""
-    from skoolkit.snapshot import Snapshot
-    from . import new_zealand_story_paint as G
     sets = load_profile()['tape_sets']
     try:
-        ts, si = tapeset.load(tapes, tape_sets())
+        wb, ts, si = load_game(z80, tapes)
     except ValueError as e:
         raise ValueError('%s. The releases: %s' % (e, '; or '.join(' + '.join(s['files']) for s in sets)))
     say('Tapes     : set %s: %s' % (sets[si]['set'], ', '.join('%s %s' % (os.path.basename(p), m[:8])
@@ -435,9 +455,6 @@ def build(z80, tapes, out, name, say, variants=VARIANTS):
     if got != want:
         say('Start     : %s md5 %s, the verified start state is %s: building anyway, outputs will differ' % (
             os.path.basename(z80), got, want))
-    wb = world_blocks(ts)
-    snap = Snapshot.get(z80)
-    G.use(level_blocks(wb), bytes(snap.memory[0:65536]))
     res = {}
     with tempfile.TemporaryDirectory(prefix='nzs_') as wd:
         s1banks, s1stub = stage1(wb, wd)

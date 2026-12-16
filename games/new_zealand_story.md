@@ -4,11 +4,12 @@
 Stage: 5 (imported; rebuild byte-exact; v1.4 pace pass 2026-11-08, published)    State: engine + record on main's tape-set inputs (nexclash/tapeset.py); the
 four published v1.4 builds (v1.3 + the pace pass) rebuild byte for byte from either tape set; no RZX
 verifier in the engine (the proof is the run folder's replay suite, below).
-2026-12-16 (.nxb work, evidence/2026-12-16-nxb-new-zealand-story, stopped at step 2a): the 1.6 replay harness, unchanged,
-on this branch (e50e5f6b): 46 of its 85 jobs, all 18 plain runs, 12 of 18 Smooth, 7 of 34 Backdrops (88,500 frames,
-12,317 copies): state IDENTICAL, 0 faults; 9 of 9 negatives run caught. Not yet: the other 39 jobs, the port, the .nxb.
-Start with: the evidence README's "Resume": the 39 jobs left, then port the harness as verify() / unit_tests()
-(new_zealand_story_verify.py; the 17 .sna to specnext/reference), then the .nxb move (1.7, "Painted scenery").
+2026-12-16 (.nxb work, evidence/2026-12-16-nxb-new-zealand-story): the published 1.6 proof reproduced twice, by its own
+harness and by this engine (new_zealand_story_verify.py): 70 runs, 147,000 frames, 21,274 copies, 15 of 15 faults.
+1.7 IN PROGRESS: "Painted scenery" (was Backdrops) reads its five worlds from the picture pack once, at start-up (page 80:
+asm/new_zealand_story_pack.asm); the start-up read passes 59 cases and 4 faults, 467 figure cases pass on both plain
+builds. NOT yet: 1.7's own replays, auto() running the proof, the record (its MD5s are still 1.6's), the package.
+Start with: the evidence README's "Resume from here (1.7)".
 
 ## Inputs (the first tape-set game)
 - Start state = the record's snapshot: the 128K game loaded from Side A in an emulator, world 1 in memory, 500 frames
