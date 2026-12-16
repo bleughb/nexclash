@@ -103,8 +103,10 @@ def inventory(entries, declarations, descriptions):
     return features
 
 
-def create(name, patch, paths, *, declarations=None, descriptions=None):
-    """paths are the actual player input(s), in target order, never the private tape start snapshot."""
+def create(name, patch, paths, *, declarations=None, descriptions=None, packs=None):
+    """paths are the actual player input(s), in target order, never the private tape start snapshot. packs: the
+    picture packs (.nxb) the patch reads beside it, each a record of what it is, how it is rebuilt and its SHA-256
+    (the pack's own header never holds that)."""
     from jsonschema import Draft202012Validator
 
     media = [Path(p).read_bytes() for p in paths]
@@ -256,6 +258,8 @@ def create(name, patch, paths, *, declarations=None, descriptions=None):
             if patch_info.get(k)
         ],
     )
+    if packs:
+        doc["packs"] = list(packs)
     error = next(
         Draft202012Validator(json.loads(SCHEMA.read_text())).iter_errors(doc), None
     )
