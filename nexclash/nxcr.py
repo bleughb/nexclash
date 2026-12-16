@@ -167,9 +167,7 @@ def create(name, patch, paths, *, declarations=None, descriptions=None, packs=No
             for key, item in f.get("mapped", {}).items():
                 if key not in assets:
                     asset = dict(item, view=vid)
-                    if asset["access"] == "editable" and not isinstance(item.get("owner"), dict):
-                        # an owner object (storage the option's stream is not, such as an entry of the patch's
-                        # picture pack) is the feature's own: kept as given
+                    if asset["access"] == "editable":
                         asset["owner"] = "base" if owner == "base" else owner["stream"]
                     assets[key] = asset
                 spans = item["spans"]
@@ -182,12 +180,6 @@ def create(name, patch, paths, *, declarations=None, descriptions=None, packs=No
                 if item["access"] == "editable":
                     mask.extend(s for s in spans if s not in mask)
                 coverage[item["kind"]] = "partial"
-            for cat, claim in f.get("coverage", {}).items():
-                # the feature's own claim: one for every view it is in, or {view ID: claim} for some of them (a
-                # category another option also touches is complete only where that option is off)
-                claim = claim.get(vid) if isinstance(claim, dict) else claim
-                if claim:
-                    coverage[cat] = claim
         if entries and base != "plain":
             coverage["options"] = "unmapped"
         if coverage_of and base != "plain":
@@ -225,7 +217,6 @@ def create(name, patch, paths, *, declarations=None, descriptions=None, packs=No
     for key, f in features.items():
         if "views" not in f:
             raise ValueError("No valid NXCR view for feature: " + key)
-        f.pop("coverage", None)
         mapped = f.pop("mapped", {})
         if mapped:
             f["assets"] = list(mapped)

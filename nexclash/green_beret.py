@@ -1755,30 +1755,52 @@ def cheats_feature(pok_text, pok_name):
                              "release whose bytes differ.")
 
 
-def nxcr_declarations(art):
-    """The recipe's account of Painted scenery (nexclash/nxcr.py declarations): every entry of the picture pack an
-    editable asset both ways (python -m nexclash.green_beret_painted export / import; owner: the pack's entry, its
-    key), and the toggle's hooks, where each patches and what it does."""
+def nxcr_pending(art, pack_name, view):
+    """The recipe's pending assets (nxcr.create pending=; docs/formats/NXB.md "Recipes"): every entry of the picture pack
+    pack_name, an editable asset both ways (python -m nexclash.green_beret_painted export / import), in view (the
+    recipe view with Painted scenery on alone). art: the build's green_beret_painted_info.json, its pack declared."""
     from . import green_beret_painted as gbp
-
-    def owner(key):
-        return dict(feature=gbp.OWNER, params=dict(key=key, fits=gbp.PACK_FITS))
+    made = {'0x%08X' % m['key']: m for m in art['pack']['made']}
     tool = 'python -m nexclash.green_beret_painted export NXB FOLDER / import NXC NXB GAME FOLDER -o OUT'
-    mapped = {gbp.PALETTE_ASSET: dict(
-        label='Layer 2 palette (%d colours)' % art['colours'], kind='palettes', access='editable',
-        owner=owner('0x%08X' % gbp.KEY_PALETTE), file=gbp.PALETTE_ASSET + '.png', codec=gbp.CODEC,
-        params=dict(key='0x%08X' % gbp.KEY_PALETTE, swatch=8, colours=art['colours'], tool=tool), spans=[],
+
+    def entry(key, **params):
+        m = made[key]
+        return dict(owner=dict(feature=gbp.OWNER, params=dict(key=key, fits=gbp.PACK_FITS)), view=view,
+                    codec=gbp.CODEC, requires=['nxcr.pack-entry@1'], access='editable', spans=[],
+                    params=dict(params, pack=pack_name, key=key, offset=m['offset'], length=m['length'],
+                                crc32=m['crc32'], sources=m['from'], tool=tool))
+    key = '0x%08X' % gbp.KEY_PALETTE
+    pending = {gbp.PALETTE_ASSET: dict(
+        entry(key, swatch=8, colours=art['colours']), label='Layer 2 palette (%d colours)' % art['colours'],
+        kind='palettes', file=gbp.PALETTE_ASSET + '.png',
         notes="An 8 x 8 swatch an index, index 1 first; index 0 is the transparent colour 0xE3. A swatch changed "
               "recolours that index in every picture. Made from the owner's eight paintings' colours, commonest first.")}
     for p, (aid, pic) in enumerate(zip(gbp.ASSETS, art['pictures'])):
-        mapped[aid] = dict(
+        pending[aid] = dict(
+            entry(pic['key'], width=pic['columns'] * 8, height=pic['rows'] * 8, blocks=pic['blocks'],
+                  palette=gbp.PALETTE_ASSET),
             label=aid.replace('-', ' ').capitalize(), kind='playfields' if p < 4 else 'stage-intros',
-            access='editable', owner=owner(pic['key']), file=aid + '.png', codec=gbp.CODEC,
-            params=dict(key=pic['key'], width=pic['columns'] * 8, height=pic['rows'] * 8, blocks=pic['blocks'],
-                        palette=gbp.PALETTE_ASSET, tool=tool),
-            spans=[], depends_on=[gbp.PALETTE_ASSET],
+            file=aid + '.png', depends_on=[gbp.PALETTE_ASSET],
             notes="From %s, the owner's painting%s. Keep its size; use the palette's colours (add one there first)."
                   % (pic['file'], " (the four rocket noses drawn in from the original's ink)" if p == 0 else ''))
+    return pending
+
+
+def nxcr_coverage(sets, coverage):
+    """nxcr.create's coverage hook: with Painted scenery on, its pending assets cover every playfield, and every stage
+    intro unless Enhanced (which colours the intros' captives and text, not mapped) is on too; palettes partly (the
+    Layer 2 palette, not the sprites')."""
+    names = {s['name'] for s in sets}
+    if 'Painted scenery' in names:
+        coverage = dict(coverage, playfields='complete', palettes='partial',
+                        **{'stage-intros': 'partial' if 'Enhanced' in names else 'complete'})
+    return coverage
+
+
+def nxcr_declarations(art):
+    """The recipe's account of Painted scenery and the patch's hooks (nexclash/nxcr.py declarations): what each feature
+    does and where each patches. The picture pack's entries are pending assets (nxcr_pending), out of the features."""
+    from . import green_beret_painted as gbp
     sites = ', '.join('%04X' % s[0] for s in gbp.SITES)
     return {
         'painted-pictures': dict(
@@ -1787,12 +1809,13 @@ def nxcr_declarations(art):
             source="The owner's paintings (green_beret_*_painted.png), nexclash/green_beret_painted.py build",
             description="Each stage's painted picture (144 lines high, as wide as the stage) and each stage intro's "
                         "(256 x 192), and the palette they share, are entries of the picture pack beside the patch "
-                        "(codec %s: 8 x 8 blocks of Layer 2 indices and a column-major map, ZX0 per 8K). The .nxc holds "
-                        "none of them." % gbp.CODEC,
+                        "(codec %s: 8 x 8 blocks of Layer 2 indices and a column-major map, ZX0 per 8K), each a pending "
+                        "asset of this recipe (pending_assets, requires nxcr.pack-entry@1). The .nxc holds none of "
+                        "them." % gbp.CODEC,
             verification="Export every entry, import them unchanged and rebuild: the .nxc and the .nxb byte for byte "
                          "(python -m nexclash.green_beret_painted roundtrip NXC NXB GAME). In play, Painted scenery on "
                          "with the .nxb beside the patch: each stage and intro is its painting.",
-            mapped=mapped, coverage={'playfields': 'complete', 'stage-intros': {'set-1': 'complete'}}),
+        ),
         'painted-hooks': dict(
             label='Painted scenery hooks', binding='Painted scenery', effect='display', categories=[],
             source='asm/green_beret_painted.asm (page 39 code, page 40 the .nxb reader, alt ROM 3CB0-3CFA)',

@@ -437,11 +437,12 @@ def apply(nex, ch):
 
 
 def reader_page(work, syms, path=None):
-    """Page READER_PAGE: the pack's reader (lib/nxb_reader.asm) and this game's job for it, its CRC-32 tables, and a
-    test build's path (none in a release build: the loader writes it)."""
+    """Page READER_PAGE: the pack's reader (lib/nxb_reader.asm) and this game's job for it, its CRC-32 tables, the
+    pack it reads (game_id, fits, codec: any other is refused), and a test build's path (none in a release build: the
+    loader writes it)."""
     from . import nxb
     code = open(os.path.join(work, 'gbp_reader.bin'), 'rb').read()
-    return bytes(nxb.reader_page(code, syms, 0xE000, path))
+    return bytes(nxb.reader_page(code, syms, 0xE000, (PACK_GAME_ID, PACK_FITS, CODEC), path))
 
 
 def write_pack(entries, made, path=None):
@@ -852,11 +853,11 @@ def verify(nex_path, paint_dir, rzx_path, stop=None, say=None, pack=None, damage
     import tempfile
     with tempfile.TemporaryDirectory() as work:
         rom_code, code, syms = assemble(work)
-        reader = open(os.path.join(work, 'gbp_reader.bin'), 'rb').read()
+        reader = reader_page(work, syms)
     rd = pages[READER_PAGE]
     path_at = nxb.READER_PATH
     if bytes(pages[CODE_PAGE][:len(code)]) != code or rom[ROM_FREE[0]:ROM_FREE[0] + len(rom_code)] != rom_code or \
-            bytes(rd[path_at + 256:len(reader)]) != reader[path_at + 256:] or bytes(rd[:1024]) != nxb.crc_tables():
+            bytes(rd[:path_at]) != reader[:path_at] or bytes(rd[path_at + 256:]) != reader[path_at + 256:]:
         raise ValueError('%s does not hold this asm/green_beret_painted.asm' % nex_path)
     if pack is None:
         folder = os.path.dirname(os.path.abspath(nex_path))
