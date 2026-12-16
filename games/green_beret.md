@@ -3,7 +3,9 @@
 ## Next session
 Stage 4. 1.5 test: Painted scenery from green_beret.nxb beside the patch; test copy and release candidate in
 ~/Dev_Projects/nexclash/test/Green Beret nxb/, not yet played by the owner. The release candidate needs a loader that
-writes the pack's path (pack_path=20:1024); nxc's of 2026-12-16 does not, so only the test copy shows the paintings.
+reads INF1 nxb and writes the pack's path; nxc's of 2026-12-16 does not, so only the test copy shows the paintings.
+Credits (Jon, 2026-12-16): he painted the figure colours, stages and intros; INF1 colours_by and credit name him
+(the .nfo's Enhanced source).
 `selftest.py --game green_beret --verify --stamp` is due (the record's painted MD5s changed): a maintainer runs it.
 Inputs: the record's (green_beret.z80 c1a76349, four recordings, the owner's pictures beside the snapshot).
 Start with: the owner's KS3 test of the 1.5 test copy (checklist "1.5" below), then the 1.4 answers ("Painted scenery:
@@ -15,23 +17,25 @@ Techniques: `detect.gameplay-screen-readers`, `detect.tracked-unit`, `patch.runt
 ## Painted scenery from the .nxb (1.5, 2026-12-16; evidence/2026-12-16-nxb-green-beret)
 The eight pictures and their palette moved out of the .nxc into green_beret.nxb (draft 1.0, codec
 nxc.layer2-blocks8-zx0@1, docs/formats/NXB.md), read through the shared reader asm/lib/nxb_reader.asm on page 40
-(`pack_path=20:1024`), into pages 72-79 (banks 36-39, free in every build); all below page 96, so a 1MB Next holds it.
-Keys: stage n = kind 0 number n, its intro kind 1 number n, the palette kind 2 number 0.
+(INF1 `nxb=green-beret-1986 green-beret.stages.1 1 20:1024`), into pages 72-79 (banks 36-39, free in every build); all below page 96, so a 1MB Next holds it.
+Keys: stage n kind 0 number n, its intro kind 1, the palette kind 2 number 0.
 - Where it reads: the game already stops for an intro, so the reader loads there, not by streaming: at the intro's
   first column the palette (once a session) and the intro's picture, at its second the stage's; the stage's pages
   unpack one a column while the intro shows. An intro with no picture still loads its stage in its columns.
 - No pack, a wrong one or a spoilt entry: that stage or intro has the game's own scenery, Layer 2 off, not tried again.
-- The recipe: every entry editable both ways (`python -m nexclash.green_beret_painted export|import|roundtrip`),
+- The recipe: the pack's entries pending assets, both ways (`python -m nexclash.green_beret_painted
+  export|import|roundtrip`); the cheats and loading screen NXCR assets (nxc exports, recipe_codecs reads back);
   features for every hook and cheat.
 
-Results (builds: painted 21f36cfb, Enhanced + painted bfac25e9, off 3bc33732 / 75b25faf unchanged; pack 48,594 bytes,
+Results (builds: painted 2511c29c, Enhanced + painted 2142aa2e, off 3bc33732 / 75b25faf unchanged; pack 48,594 bytes,
 SHA-256 0be50115):
 green_beret_painted.verify, the pack on a model card (nexclash/esxsim.py serves NextZXOS's calls and checks the
 automap, the alt ROM, DI and the caller), each build on the four recordings: 172,914 hook events IDENTICAL, 22,521
 updates read back (726,437,376 pixels); card reads in 14 intro hooks (90,946 bytes), none at a first view or in play;
-the longest hook 325,372 instructions (the stage's read in the intro's second column), the longest without a card
+the longest hook 325,372 instructions (the stage's read, the intro's second column), the longest without a card
 read 75,915. No pack and two spoilt-entry cases (stage 2 + intro 3, intro 1 + stage 3): the same recordings IDENTICAL,
-no failures. OverSpec under NextZXOS with nxc's loader: card reads in the two intros only (evidence README).
+no failures; a pack of another game_id, fits or codec: its header read (512 bytes), refused, the game's own scenery.
+OverSpec, NextZXOS, nxc's loader: card reads in the two intros only (evidence README).
 The .nxc: 64,552 bytes (1.4's was 108,334), the toggle 5,292 bytes (1.4: 49,038).
 
 ## Painted scenery: the design (1.4, 2026-12-01; pilot runs/green_beret/painted-scenery)
@@ -52,15 +56,15 @@ busy +0.49%, sound +0.49%; with Enhanced +0.36 / +0.49 / +0.56%; off 0.00%. 1.5 
 1. Rocket noses: the game's shape in his rocket's colours (his picture has background there).
 2. AB60's drawing (the weapon shot, the truck) and GAME OVER show through in the game's own ULA colours.
 3. The intro's stage-name colour cycling is not shown (his painted name is static).
-4. Painted scenery with Enhanced: both on together (his painted figures over his painted stages).
+4. With Enhanced: both on together (his painted figures over his painted stages).
 
 ## Current colour choices
 
-The normal build produces the plain conversion, Spectrum sprites and Enhanced sprites. Both sprite choices have a tape-loading-screen variant. The patch menu offers one Enhanced set. It combines the coloured stage intros with the owner’s arcade painting.
+Builds: plain, Spectrum sprites, Enhanced sprites; each sprite choice also with the tape's loading screen. The menu's one Enhanced set: the coloured intros with the owner's arcade painting.
 
-Spectrum uses swatch 15 for the one-pixel dark grey ring, RGB333 333 (109, 109, 109). A ring pixel must be in the four-connected exterior and touch the original black ink in one of eight directions. Across 134 figures there are 12,490 ring pixels, including 1,221 beyond the source rectangles.
+Spectrum: swatch 15 is the 1-px dark grey ring, RGB333 333 (109, 109, 109); a ring pixel is in the four-connected exterior and touches the original black ink in one of eight directions; 134 figures, 12,490 ring pixels, 1,221 beyond the source rectangles.
 
-Enhanced uses swatch 2 for black. The 8,962 navy pixels on the original ink turn black. The 3,176 navy pixels painted on non-ink keep their RGB in swatch 15. All 4,958 painted grey rim pixels are transparent. The two prone frames at `9880` and `98E0` include the owner’s corrections from the painting PNG.
+Enhanced: swatch 2 is black; the 8,962 navy pixels on the original ink turn black, the 3,176 on non-ink keep their RGB in swatch 15; all 4,958 painted grey rim pixels are transparent. The prone frames `9880` and `98E0` carry the owner's corrections from the painting PNG.
 
 ## Enhanced intro (1.3, 2026-11-27; pilot runs/green_beret/enhanced-captives)
 A bank-7 tilemap from the scenery tiles (brick $77A0, prisoners $77F0..$782F; stage names from the table at $A304),
@@ -87,7 +91,7 @@ Recordings (no Fuse, work/lib.py + rec_*.py, biased random keys; cheats only in 
 
 ## Clash check (work/clash_check.py, gb first run d4, 20,001 frames)
 Plots 25,485. 44.3 % of figure plots span more than one attribute. Ink pixels 3,495,540: 0 % non-black: figures are black ink. Body pixels 3,673,643 (mask 0, gfx 0) show the cell's paper: 44.1 % of plots show their body in two or more colours (bright cyan, white, cyan, red, green, yellow). Figures never write attributes.
-Kind: between A and B. Figures have black ink and leave attributes alone, as B, but their bodies take the scenery's colours crossing cells, like Cobra (49-57 %). Owner's verdict: clash. No colour option in the menus (only key choice). Build.
+Kind: between A and B. Figures have black ink and leave attributes alone, as B, but their bodies take the scenery's colours crossing cells, like Cobra (49-57 %). Owner's verdict: clash. The menus: key choice only, no colour option. Build.
 
 ## Rendering model
 Loop A37E: wait on R bit 7 (set by the ISR's LD R,255), A386/A389 in-place scroll of the sky scenery (0xAB18: reads the screen, each byte := the next), A38C blit (0xA9B9, DI, LDI chain from the buffer 0x8000-0x87FF, lines 104-167, 28 columns), A38F CALL 0xA5FE figures, A392 CALL 0xC21A, logic, A3B0 score, A3E9 EI. About 2 TV frames per loop.
@@ -102,17 +106,17 @@ Dropped: a figure at column 29+ wraps its last bytes to the far side a row down,
 Readers of the screen, `scan --writers`: the plotters' own AND, the scroll, a wipe, the attribute effects; nothing decides on pixels (verify compares all memory).
 
 ## Build design
-The original plot code still runs, with its screen writes redirected: each plot site maps Next page 26 at slot 2, so 0x4000-0x57FF land in a scratch screen; the plot's end unmaps. So a plot leaves every register as the original and takes the original's time; only hook time adds. The one exception: the mine plotter leaves its last screen read in AF', proven dead on every event by running on for 12,000 instructions with both values (verify's dead_af).
+The original plot code still runs, with its screen writes redirected: each plot site maps Next page 26 at slot 2, so 0x4000-0x57FF land in a scratch screen; the plot's end unmaps: a plot leaves every register as the original and takes its time; only hook time adds. The one exception: the mine plotter leaves its last screen read in AF', proven dead on every event by running on for 12,000 instructions with both values (verify's dead_af).
 Sites: top of asm/green_beret_hooks.asm, SITES_ORIG in the module. Code 772 bytes in alt ROM image 1 at 0x386E, 492 in page 26. State in page 26 at 0x5800-0x5FFF: cache keys, stamps, class table, BUF; ISR touches none of it. Interrupts are off in 0xA5FE.
 Sprites: 4-bit 16x16, up to 2 x 2 per figure. Cache 32 entries of 4 patterns, keyed gfx, mask low, lines; the entry idle longest goes, never one on show (age < 2). Frame end hides the slots not plotted; the two screen wipes (0x64F4, 0x64E6) hide all. Clip x 16-239 (margin columns are black on black).
 Tail: 54 bytes at 0x8342 in both builds, put back before the game starts (restore_tail, Alien 8's method): the tail jumps to the alt ROM image's free span after the register block (0x38B8 plain, 0x3BCF sprites), which copies a backup over it and runs the tail's register restore again. That scenery-buffer row is NOT written before read: the screen copier (0xA9C7) shows it before the first draw at the start of play, so the old builds showed the tail's bytes for 0 to 26 frames (median 11, gb_nocheat; the snapshot holds zero there). rom_paths' tail proof (2026-11-04) caught it on 2026-11-23; work/tailtest.py compared RAM at checkpoints and missed it. No span is write-first in all four recordings. The plain build carries an alt ROM (Sinclair's) for this. Booted to the game PC 0x8273: plain RAM equals the snapshot, the sprite build differs only at the hook sites. First choice 0x9400 was graphics of stage 4: the stage-4 recording's scan caught it.
-Colour route: Spectrum stores the padded patterns in pages 28 onward. Page 27 maps the source address to the pattern and its on-screen origin. Enhanced keeps the arcade colour planes and per-cache-entry palette offset. Each Enhanced group has 15 opaque swatches. Swatch 15 holds navy detail. Both sheets use canvas grey (100, 100, 100) for transparency.
+Colour route: Spectrum's padded patterns in pages 28 on, page 27 mapping a source address to its pattern and on-screen origin; Enhanced keeps the arcade colour planes and a palette offset per cache entry, each group 15 opaque swatches (15: navy detail). Both sheets: canvas grey (100, 100, 100) is transparent.
 
 ## Painting sheets
 
 Build both choices with `python nexclash.py auto GAME.z80 --no-record --nex -o OUTPUT`. The owner's 5,225-entry painting is the Enhanced default in `docs/profiles/green_beret_arcade_colours.json`. Export its 1:1 sheets with `python -m nexclash.green_beret_art GAME.z80 OUTPUT`.
 
-Import the edited PNG with `python nexclash.py recolour OUTPUT/green_beret_enhanced.nex EDITED.png --layout OUTPUT/green_beret_enhanced_PAINTING_SPRITES_layout.json --game green_beret`. Substitute the actual build filename when the snapshot has a different name. Keep each PNG beside its layout. Use the refreshed pair and painted NEX for the next edit.
+Import the edited PNG with `python nexclash.py recolour OUTPUT/green_beret_enhanced.nex EDITED.png --layout OUTPUT/green_beret_enhanced_PAINTING_SPRITES_layout.json --game green_beret` (the build's own filename if the snapshot's name differs); keep each PNG beside its layout; the next edit starts from the refreshed pair and painted NEX.
 
 ## Defaults taken (a human would have decided these)
 1. Every figure a sprite, from every caller of the four plotters. 2. Scenery, HUD, text on the ULA. 3. Depth: plot order, all sprites over all scenery. 4. Colours: figures have none of their own (ink black, body the cell's paper). Default chosen as Cobra: bright white body, black dark pixels; nothing painted. 5. No menus over the play area; GAME OVER is a ULA box in the sky, figures stay frozen as sprites.
@@ -157,10 +161,10 @@ ALWAYS-ASK, decided here: solid: follows the mask everywhere, so in the sky (y <
 - retries: [none: rebuild gave the published d982d5ae]
 - environment: [none: the record's sprite MD5 named the pre-trim build; corrected]
 - hand-rolled: [none: nothing written by hand in the import]
-- environment: [local: maintainer's step] `selftest.py --game green_beret --verify --stamp` stops with exit 3
-  without push access (2026-12-16); the verify recipe was run through auto with the four recordings instead.
-- scratch: [local: kept with the evidence] the OverSpec driver and placer (drive.py, place.py) and make_kit.py live in
-  evidence/2026-12-16-nxb-green-beret, game-specific.
+- environment: [local: maintainer's step] `selftest.py --game green_beret --verify --stamp` exits 3 without push
+  access (2026-12-16); the verify recipe ran through auto with the four recordings instead.
+- scratch: [local: kept with the evidence] drive.py, place.py (OverSpec) and make_kit.py, game-specific: in
+  evidence/2026-12-16-nxb-green-beret.
 - scratch: [local: dropped] 2026-11-23: gb_tailspace.py (bytes never read before written; tool gap BRIEFING C2 #46) and gb_tailglitch.py (result in Build design).
 
 ## Technique use
@@ -207,10 +211,9 @@ Colour route: recolour on a throwaway painting 1.3 s; JNext showed it (jn/painte
 
 ## Open
 - 1.5 (2026-12-16): the owner's KS3 test of the test copy; the release candidate shows the paintings only with a loader
-  that writes pack_path (nxc's does not yet). nxc's nxcr_preview / Workbench know neither the owner nxc.nxb-entry@1
-  nor the codec nxc.layer2-blocks8-zx0@1 (their check stops at the first pack entry); the .nxc's own assets (figure
-  patterns, the Enhanced painting and palettes, the intro tilemap, the loading screen) are not recipe assets yet.
-  `selftest.py --game green_beret --verify --stamp` is due (maintainer).
+  that reads INF1 nxb (nxc's does not yet). nxc's tools pass the recipe but cannot export the pack's entries (pending:
+  no codec nxc.layer2-blocks8-zx0@1 there or in recipe_codecs); the .nxc's figure patterns, the Enhanced painting and
+  palettes and the intro tilemap are not recipe assets yet. The verify stamp is due (Next session).
 - 1.4 (with 1.3's Enhanced) played by the owner on the KS3 2026-12-01: good; "Painted scenery: decided here" not
   answered item by item. Stage 3's end and stage 4's boss paths are in no recording (read back in OverSpec only).
 - Stage 3's end (helicopters) was reached by cheat, not finished by the bot; the true end of the game unreached. Boss paths of stage 4 not reached.
