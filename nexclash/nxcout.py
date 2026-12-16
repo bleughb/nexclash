@@ -671,16 +671,22 @@ def package(a):
                         game = raw[0] if len(raw) == 1 else nxc.FileSet(raw, [nxc.kind_of_name(p) for p in media])
                         verify_languages(languages, patch_bytes, game, routes)
                     pack = getattr(a, 'nxc_pack', None)
-                    packs = None
+                    packs = pack_name = None
                     if pack:                    # the .nxb ships beside the .nxc, with its stem
                         from . import nxb
                         pack_name = destination.stem + '.nxb'
                         (Path(out) / pack_name).write_bytes(pack['data'])
                         packs = [nxb.nxcr_record(pack, pack_name)]
+                    # a.nxcr_pending: (the patch's bytes, the .nxb's file name or None) -> the recipe's pending assets
+                    # (a picture pack's entries: their owner is a set's stream, known once the patch is made);
+                    # a.nxcr_coverage: nxcr.create's coverage hook
+                    pending_of = getattr(a, 'nxcr_pending', None)
                     recipe = nxcr.publish(destination, patch_bytes,
                                           getattr(a, 'nxcr_media', [z80]),
                                           declarations=getattr(a, 'nxcr_features', {}),
-                                          descriptions={k: v[2] for k, v in tgl.items()}, packs=packs)
+                                          descriptions={k: v[2] for k, v in tgl.items()}, packs=packs,
+                                          pending=pending_of(patch_bytes, pack_name) if pending_of else None,
+                                          coverage=getattr(a, 'nxcr_coverage', None))
                 except (ImportError, OSError, ValueError) as e:
                     reason = str(e)
                     if isinstance(e, ImportError):
