@@ -1,0 +1,300 @@
+"""The .nxb picture pack, format 1.0 (draft agreed 2026-12-15 by both sides of the 0.2 ingredients: docs/formats/NXB.md):
+write a pack, read one back the way each stage of the check table says, and the Next's codecs for its entries.
+
+A pack holds a game's painted backdrops and gamefields outside the .nxc, beside it with the patch's stem and .nxb. The
+patch names what it accepts in INF1 (game_id, pack_fits, pack_codec, pack_toggle, pack_path); the loader checks the
+header when it shows the menu and, when the pack's toggle is on and the pack passed, writes the pack's absolute path
+into the 256 bytes pack_path names. The game reads one entry at a time from the card.
+
+write(path, target_system, game_id, fits, codec, entries, revision=1, align=0) -> the file's bytes
+    entries: {key: bytes}; key = kind * 65536 + number. align=512 starts every entry on a 512-byte boundary.
+menu_check(data, machine, game_id, fits, codecs) -> None, or the reason the option is greyed out
+table_check(data) -> None, or the reason there are no pictures this session
+entry(data, key) -> the entry's bytes, or None (not in the pack, or its CRC fails)
+tool_check(data, ...) -> None, or the reason a tool refuses the pack (all of the above, every entry, the zero bytes)
+inf1_keys(f, game, keys) -> the .nxc with the pack's INF1 keys set, right after the menu's lines
+"""
+import hashlib
+import re
+import struct
+import zlib
+
+MAGIC = b'NXBP'
+HEADER = 512
+ENTRY = 16
+FIELDS = (('target_system', 24, 64), ('game_id', 88, 128), ('fits', 216, 64), ('codec', 280, 64))
+GAME_ID = re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*-[0-9]{4}$')
+ID = re.compile(r'^[a-z][a-z0-9._-]*$')
+MACHINES = {'spectrum-48k', 'spectrum-128k', 'spectrum-plus3', 'spectrum-next', 'cpc-464', 'cpc-6128', 'cpc-plus',
+            'gx4000', 'aurora'}
+KIND_PLACE, KIND_SCREEN = 0, 1          # the game's own places (rooms, stages, circuits); other painted screens
+PATH_AREA = 256                         # pack_path: the bytes the loader may write, the NUL included
+INF1_KEYS = ('game_id', 'pack_fits', 'pack_codec', 'pack_toggle', 'pack_path')
+
+
+def crc(b):
+    return zlib.crc32(b) & 0xFFFFFFFF
+
+
+def key(kind, number):
+    return kind * 65536 + number
+
+
+def _text(value, size):
+    b = value.encode('ascii')
+    if not b or not all(0x21 <= c <= 0x7E for c in b) or len(b) >= size:
+        raise ValueError('%r: 1 to %d printable characters, no spaces' % (value, size - 1))
+    return b + bytes(size - len(b))
+
+
+def write(path, target_system, game_id, fits, codec, entries, revision=1, align=0):
+    keys = sorted(entries)
+    if not keys or not all(0 <= k < 2 ** 32 and entries[k] for k in keys):
+        raise ValueError('a pack holds at least one entry, each of 1 byte or more, keys 0 to 2^32-1')
+    if not GAME_ID.match(game_id) or not ID.match(fits) or not 1 <= revision < 65536:
+        raise ValueError('game_id, fits or revision does not follow the format')
+    table, body = bytearray(), bytearray()
+    at = HEADER + ENTRY * len(keys)
+    for k in keys:
+        if align:
+            pad = -at % align
+            body += bytes(pad)
+            at += pad
+        d = entries[k]
+        table += struct.pack('<IIII', k, at, len(d), crc(d))
+        body += d
+        at += len(d)
+    h = bytearray(HEADER)
+    h[0:4] = MAGIC
+    h[4], h[5] = 1, 0
+    struct.pack_into('<HIHHIH', h, 6, HEADER, at, len(keys), ENTRY, crc(bytes(table)), revision)
+    for (name, off, size), value in zip(FIELDS, (target_system, game_id, fits, codec)):
+        h[off:off + size] = _text(value, size)
+    struct.pack_into('<I', h, 508, crc(bytes(h[:508])))
+    data = bytes(h) + bytes(table) + bytes(body)
+    assert len(data) == at
+    if path:
+        with open(path, 'wb') as f:
+            f.write(data)
+    return data
+
+
+def _field(h, off, size):
+    return bytes(h[off:off + size]).split(b'\0', 1)[0].decode('ascii', 'replace')
+
+
+def header(data):
+    h = data[:HEADER]
+    (hsize, length, count, esize, tcrc, rev) = struct.unpack_from('<HIHHIH', h, 6)
+    f = {name: _field(h, off, size) for name, off, size in FIELDS}
+    f.update(version=(h[4], h[5]), header_size=hsize, file_length=length, entry_count=count, entry_size=esize,
+             table_crc=tcrc, revision=rev, header_crc=struct.unpack_from('<I', h, 508)[0])
+    return f
+
+
+def menu_check(data, machine, game_id, fits, codecs):
+    """The menu, each launch: one 512-byte read and the file's size."""
+    if len(data) < HEADER:
+        return 'too short'
+    h = data[:HEADER]
+    if h[0:4] != MAGIC:
+        return 'not a pack'
+    f = header(data)
+    if f['version'][0] != 1:
+        return 'newer format'
+    if f['header_size'] != HEADER or f['entry_size'] != ENTRY:
+        return 'header size'
+    if crc(h[:508]) != f['header_crc']:
+        return 'header damaged'
+    if f['file_length'] != len(data):
+        return 'wrong length'
+    if machine not in f['target_system'].split(','):
+        return 'other machine'
+    if f['game_id'] != game_id:
+        return 'other game'
+    if f['fits'] != fits:
+        return 'other build'
+    if f['codec'] not in codecs:
+        return 'unknown codec'
+    return None
+
+
+def table(data):
+    f = header(data)
+    return [struct.unpack_from('<IIII', data, HEADER + ENTRY * i) for i in range(f['entry_count'])]
+
+
+def table_check(data):
+    """First use in the game: the table against table_crc, keys ascending, entries in place."""
+    f = header(data)
+    n = f['entry_count']
+    if n < 1:
+        return 'no entries'
+    if crc(data[HEADER:HEADER + ENTRY * n]) != f['table_crc']:
+        return 'table damaged'
+    end, last = HEADER + ENTRY * n, None
+    for k, off, length, _ in table(data):
+        if last is not None and k <= last:
+            return 'keys out of order'
+        if off < end or length < 1 or off + length > f['file_length']:
+            return 'entry out of place'
+        end, last = off + length, k
+    return None
+
+
+def find(data, k):
+    """Binary search of the table -> (offset, length, crc) or None."""
+    t = table(data)
+    lo, hi = 0, len(t)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        kk, off, length, c = t[mid]
+        if kk == k:
+            return off, length, c
+        lo, hi = (mid + 1, hi) if kk < k else (lo, mid)
+    return None
+
+
+def entry(data, k):
+    """Each entry, as it is read: binary search, then its CRC before decoding."""
+    at = find(data, k)
+    if at is None:
+        return None
+    b = data[at[0]:at[0] + at[1]]
+    return b if crc(b) == at[2] else None
+
+
+def tool_check(data, machine, game_id, fits, codecs, sha256=None):
+    """Tools and installers: all of the above, every entry's CRC, the text fields and the zero bytes; the whole file's
+    SHA-256 against the one recorded for it, when given."""
+    why = menu_check(data, machine, game_id, fits, codecs) or table_check(data)
+    if why:
+        return why
+    h = data[:HEADER]
+    f = header(data)
+    if h[22:24] != b'\0\0' or any(h[344:508]):
+        return 'header zero bytes'
+    if f['revision'] < 1:
+        return 'revision'
+    for name, off, size in FIELDS:
+        raw = h[off:off + size]
+        text = raw.split(b'\0', 1)[0]
+        if len(text) == size or any(raw[len(text):]) or not text or not all(0x21 <= c <= 0x7E for c in text):
+            return name + ' text'
+    machines = f['target_system'].split(',')
+    if len(set(machines)) != len(machines) or not set(machines) <= MACHINES:
+        return 'target_system list'
+    if not GAME_ID.match(f['game_id']) or not ID.match(f['fits']):
+        return 'id pattern'
+    used = bytearray(len(data))
+    used[:HEADER + ENTRY * f['entry_count']] = b'\1' * (HEADER + ENTRY * f['entry_count'])
+    for k, off, length, c in table(data):
+        if crc(data[off:off + length]) != c:
+            return 'entry %08X damaged' % k
+        used[off:off + length] = b'\1' * length
+    if any(data[i] for i in range(len(data)) if not used[i] and i >= HEADER):
+        return 'padding not zero'
+    if sha256 and hashlib.sha256(data).hexdigest() != sha256:
+        return 'not the pack recorded (SHA-256)'
+    return None
+
+
+# ---------------------------------------------------------------------------------------------
+# Codec nxc.layer2-320x256-zx0@1 (docs/formats/NXB.md "Next codecs"): one Layer 2 picture, 320 x 256 at 8 bits.
+# ---------------------------------------------------------------------------------------------
+
+L2_320 = 'nxc.layer2-320x256-zx0@1'
+L2_PAGES, L2_PAGE = 10, 8192
+L2_HEAD = 512 + 2 * L2_PAGES             # the palette, then the ten streams' lengths
+L2_WINDOW = 16384                        # a reader maps two 8K pages: a stream must end within the page after its own
+
+
+def l2_encode(pixels, palette, pack):
+    """pixels: 81,920 bytes as Layer 2 holds them at 320 x 256 (a column at a time); palette: 512 bytes, two a colour
+    as NEXTREG 0x44 takes them; pack: ZX0 compressor. -> the entry's bytes."""
+    if len(pixels) != L2_PAGES * L2_PAGE or len(palette) != 512:
+        raise ValueError('a 320 x 256 picture is 81,920 bytes and its palette 512')
+    streams = [pack(pixels[i:i + L2_PAGE]) for i in range(0, len(pixels), L2_PAGE)]
+    return bytes(palette) + struct.pack('<10H', *map(len, streams)) + b''.join(streams)
+
+
+def l2_layout(data):
+    """-> [(offset, length)] of the ten streams in the entry, or raise ValueError when the entry breaks the codec."""
+    if len(data) < L2_HEAD:
+        raise ValueError('shorter than its palette and lengths')
+    lengths = struct.unpack_from('<10H', data, 512)
+    at, out = L2_HEAD, []
+    for n in lengths:
+        if n < 1 or (at % L2_PAGE) + n > L2_WINDOW:
+            raise ValueError('a stream is empty or runs past the reader\'s two-page window')
+        out.append((at, n))
+        at += n
+    if at != len(data):
+        raise ValueError('the lengths do not add up to the entry (%d, %d)' % (at, len(data)))
+    return out
+
+
+def l2_decode(data):
+    """-> (pixels, palette): the decoder's own checks (nxc.unzx0) on each stream, every one exactly 8K."""
+    from .nxc import unzx0
+    pixels = bytearray()
+    for at, n in l2_layout(data):
+        page = unzx0(bytes(data[at:at + n]), L2_PAGE)
+        if len(page) != L2_PAGE:
+            raise ValueError('a stream does not give 8K')
+        pixels += page
+    return bytes(pixels), bytes(data[:512])
+
+
+# ---------------------------------------------------------------------------------------------
+# The patch's side: INF1
+# ---------------------------------------------------------------------------------------------
+
+def inf1_keys(f, game, keys):
+    """The .nxc f with INF1's pack keys {name: value} set (INF1_KEYS, in that order) right after the menu's lines, the
+    same nonce and blocks, a new check value. Refused unless they end within the first TEXT_READ bytes, where a loader
+    reads them. Until the packager knows these keys (nxc.py set refuses them), this is how a build sets them."""
+    from . import nxc
+    if set(keys) - set(INF1_KEYS):
+        raise ValueError('not a pack key: %s' % sorted(set(keys) - set(INF1_KEYS)))
+    for k, v in keys.items():
+        if not v or '\n' in str(v) or not str(v).isascii() or not str(v).isprintable():
+            raise ValueError('%s must be one line of printable ASCII' % k)
+    if 'game_id' in keys and not GAME_ID.match(keys['game_id']):
+        raise ValueError('game_id does not follow the rule')
+    for k in ('pack_fits',):
+        if k in keys and not ID.match(keys[k]):
+            raise ValueError('%s does not follow the ID rule' % k)
+    if 'pack_path' in keys and not re.fullmatch(r'[0-9]{1,3}:[0-9]{1,5}', keys['pack_path']):
+        raise ValueError('pack_path is BANK:OFFSET, decimal')
+    st, bl = nxc.check_key(f, game)[:2]
+    out = [[t, d] for t, d in bl]
+    for e in out:
+        if e[0] != b'INF1':
+            continue
+        name = lambda line: line.partition(b'=')[0].decode('latin-1')
+        lines = [l + b'\n' for l in e[1].split(b'\n') if l and name(l) not in keys]
+        menu = [l for l in lines if name(l) in nxc.MENU_KEYS]
+        ours = [('%s=%s\n' % (k, keys[k])).encode() for k in INF1_KEYS if k in keys]
+        e[1] = b''.join(menu + ours + [l for l in lines if name(l) not in nxc.MENU_KEYS])
+        if len(b''.join(menu + ours)) > nxc.TEXT_READ:
+            raise ValueError('the pack keys must end within the first %d bytes of INF1 (they end at %d)' % (
+                nxc.TEXT_READ, len(b''.join(menu + ours))))
+        break
+    else:
+        raise ValueError('the patch has no INF1')
+    return nxc.seal(f[:nxc.CHECK_AT], out, st)
+
+
+def selftest():
+    """The draft's test vector (nxc_amstrad docs/nxb-draft-vector-2026-12-15.json), written and read back."""
+    data = write(None, 'spectrum-next', 'test-game-1985', 'test-fit.1', 'nxc.test-raw@1',
+                 {1: b'ROOM ONE', 5: b'ROOM FIVE!', 0x10000: b'MENU'})
+    assert hashlib.sha256(data).hexdigest() == '79816c5afb49fdf96b6002c139521e0f8383d0e953f5c3aed641eb4a731d0930'
+    assert crc(b'123456789') == 0xCBF43926 and header(data)['table_crc'] == 0x6720B4D4
+    assert tool_check(data, 'spectrum-next', 'test-game-1985', 'test-fit.1', ['nxc.test-raw@1']) is None
+    assert entry(data, 5) == b'ROOM FIVE!' and entry(data, 2) is None
+    bad = bytearray(data)
+    bad[570] ^= 1
+    assert entry(bytes(bad), 5) is None and entry(bytes(bad), 1) == b'ROOM ONE'
+    return True
