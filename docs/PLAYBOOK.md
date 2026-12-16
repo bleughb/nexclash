@@ -284,8 +284,7 @@ change `python selftest.py --game <record> --stamp` (rebuild, seconds); the same
 as well; the quick rehearsal (6) passes first.
 Other MD5s, or a changed recording / verify recipe / expected output need
 the full run again. doccheck fails a new game's record whose rebuild check is stale.
-A record's MD5s are the built files' after the build ends: the last pass (automap off) can rewrite a build an engine
-already printed an MD5 for (Green Beret's toggle builds, 2026-12-16), so read them from the files.
+Read a record's MD5s from the files: the build's last pass (automap off) can rewrite one already printed.
 Long runs (survey, verify): `python tools/run_logged.py --log L -- CMD` in the background, then ONE blocking
 `python tools/run_logged.py --wait L`; never sleep-and-tail (a poll costs a turn).
 
