@@ -39,7 +39,8 @@ One Layer 2 picture at 320 x 256, 256 colours (Layer 2 held a column at a time, 
 | 532 | the rest | ten ZX0 streams (v2, standard), one after another; stream k unpacks to exactly 8,192 bytes, Layer 2's page k |
 
 The lengths add up to the entry, less 532. Each stream is 1 byte or more and ends within the 8K page after the one
-it starts in (a reader maps two pages to read it). `nxb.l2_layout()` and `nxb.l2_decode()` check both.
+it starts in (a reader maps two pages to read it). `nxb.l2_layout()` and `nxb.l2_decode()` check both. A reader that
+adds them in 16 bits refuses a carry: ten lengths that each fit can wrap past 64K to the entry's length.
 
 ### `nxc.layer2-blocks8-zx0@1`
 
