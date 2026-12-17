@@ -4140,7 +4140,7 @@ def hud_row_model(scol, hl, m, hud, site):
     """hud_row (HUD_PAGE): HL = an address in the row the writer at `site` has just written; with bank 7 at 0xC000 (the
     game's note of it, PAGED) and HL in the panel (0xD080-0xD7FF, the low byte from 0x80), the bytes it wrote in that
     line (HUD_SPANS) repainted into scol (Layer 2)."""
-    if hl & 0xF800 != 0xD000 or hl & 0xFF < 0x80 or m[PAGED] != 7:
+    if hl & 0xF800 != 0xD000 or hl & 0xFF < 0x80 or m[PAGED] != 7:          # not-address: the last third of bank 7's screen at 0xC000, the ULA's layout
         return False
     y = (hl & 0x60) >> 2 | (hl >> 8 & 7)
     off, n = HUD_SPANS[site]
