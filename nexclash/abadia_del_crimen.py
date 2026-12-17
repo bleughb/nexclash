@@ -17,6 +17,7 @@ T = sitetable.load('abadia_del_crimen')
 S = T.site
 BANK = hwaddr.BANK_SIZE                 # a 16K bank; the game sees bank 5 at BANK, bank 2 at 2 * BANK, a paged bank above
 B2, BX = 2 * BANK, 3 * BANK
+TOP = BX + 0x2000                       # the top 8K, MMU slot 7: where the engine maps its own pages
 UPDATE_OPEN, UPDATE_EXIT = S('local.update.open'), S('local.update.exit')
 CLEAR, TILE, FIGURE = S('local.buffer.clear'), S('local.tile.draw'), S('plotter.write')
 COPY, ROW = S('local.copy.call'), S('local.copy.row')
@@ -91,7 +92,7 @@ MUSIC_PAGE = 89                         # asm MUSIC_PAGE: the music's player, it
 SONG_PAGES = (16, 17, 18, 19, 22, 23, 62, 63, 61)    # the songs' chunks: pages under bank 48 no other use
 ISR_SOUND, SOUND = S('local.isr.sound'), S('local.sound.entry')  # the interrupt's CALL 4B30, the game's sound routine
 FCOPY = S('local.figure.copy')          # a figure copied into a buffer (the mirror's reflection): asm fcopy_body
-ROOM_MAX = 0x4000                       # asm: a room's entry fits the two read buffers
+ROOM_MAX = hwaddr.BANK_SIZE                       # asm: a room's entry fits the two read buffers
 ESX_T_CALL, ESX_T_BYTE = 2100, 5.25     # a call's and a byte's time on the card, 3.5 MHz T (owner's KS3, 2026-12-10:
                                         # 27-28 ticks of 2.34 ms for 5 reads of 8K, 64 ms a 40K room)
 PACK_TEST_PATH = 'c:/nxc/games/La Abadia del Crimen/La Abadia del Crimen.nxb'   # the models' card: the pack's path
@@ -666,7 +667,7 @@ def hold_image(screen):
         off = (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2
         row = bytearray()
         for col in range(32):
-            at = screen[0x1800 + (y >> 3) * 32 + col] if screen else 0
+            at = screen[hwaddr.SCREEN_SIZE + (y >> 3) * 32 + col] if screen else 0
             b = screen[off + col] if screen else 0
             ink, paper = (at & 7) | (at >> 3 & 8), (at >> 3 & 7) | (at >> 3 & 8)
             row += bytes(ink if b >> (7 - k) & 1 else paper for k in range(8))
@@ -693,16 +694,16 @@ def hold_cases(nex, z80, patch):
         ay = {'sel': 0}
 
         def rp(self, regs, port):
-            if port == 0x253B and self.st['sel'] == 0x1F:
+            if port == hwaddr.PORT_NEXT_REG_DATA and self.st['sel'] == 0x1F:
                 reads[0] += 1
             if port & 0xFF == 0xFE:
                 return 0xFE if keys(reads[0] // nextboot.RASTER_LINES) else 0xFF
             return orig(self, regs, port)
 
         def wp(self, regs, port, value, *x):
-            if port == 0xFFFD:
+            if port == hwaddr.PORT_AY_REG:
                 ay['sel'] = value
-            elif port == 0xBFFD:
+            elif port == hwaddr.PORT_AY_DATA:
                 ay[ay['sel'] & 15] = value
             return origw(self, regs, port, value, *x)
         nextboot.NextPorts.read_port, nextboot.NextPorts.write_port = rp, wp
@@ -726,7 +727,7 @@ def hold_cases(nex, z80, patch):
         st, rows, got = run(nex, keys)
         if rows != want:
             c['hold, %s: Layer 2 not the picture (%d rows)!' % (name, sum(1 for a, b in zip(rows, want) if a != b))] += 1
-        if st['ports'].get(0x123B) != 2 or st['nr'].get(0x12) != INTRO_BANK or not st['nr'].get(0x43, 0) & 4:
+        if st['ports'].get(hwaddr.PORT_LAYER2) != 2 or st['nr'].get(0x12) != INTRO_BANK or not st['nr'].get(0x43, 0) & 4:
             c['hold, %s: the picture not left on show!' % name] += 1
         if st['mmu'][0] != 0xFF or st['mmu'][1] != 0xFF:
             c['hold, %s: slots 0 and 1 not back to the ROM!' % name] += 1
@@ -925,7 +926,7 @@ class Patch:
         lo = self.syms['HOLD_DATA'] - self.syms['setup']      # the hold's data (abadia_hold.inc) after the set-up
         if len(setup) > lo:
             raise ValueError('the set-up runs into the hold\'s data')
-        if screen is not None and len(screen) != hwaddr.SCREEN_SIZE + 768:
+        if screen is not None and len(screen) != hwaddr.SCREEN_SIZE + hwaddr.ATTR_SIZE:
             raise ValueError('the loading picture is %d bytes, not 6,912' % len(screen))
         self.screen = bytes(screen) if screen else None
         self.art = load_art(art_dir())
@@ -939,7 +940,7 @@ class Patch:
         if set(rom[lo:hi]) != {0xFF}:
             raise ValueError('the veneers would overwrite ROM code')
         self.slot1 = (ROM_PAGE, self.syms['regblock'])
-        self.altrom = (lo, 0x4000)                      # image 1 from the veneers to the end: the ROM page's bytes (the
+        self.altrom = (lo, hwaddr.BANK_SIZE)                      # image 1 from the veneers to the end: the ROM page's bytes (the
         self.altrom0 = (lo, hi)                         # ROM's own but the veneers, and Russian's font at RU_FONT_AT)
         self.ram = bytearray(8192)
         code = bytes.fromhex(h['page'])
@@ -1010,7 +1011,7 @@ class Patch:
         self.music_pages, self.music_page, self.music_report = (       # hook maps it), the songs when there are some
             pack_music(folder, bytes.fromhex(h['music'])) if folder else ({}, bytes.fromhex(h['music']), Counter()))
         mp = bytearray(self.music_page)
-        mp[self.syms['music.on'] - 0xE000] = 1 if folder and music else 0     # the Music line (OFF: its toggle's set)
+        mp[self.syms['music.on'] - TOP] = 1 if folder and music else 0     # the Music line (OFF: its toggle's set)
         self.music_page, self.music_on = bytes(mp), bool(folder and music)
         for pg, data in {**self.music_pages, MUSIC_PAGE: self.music_page}.items():
             b = bytearray(self.extra_banks.get(pg // 2, bytes(BANK)))
@@ -1031,7 +1032,7 @@ class Patch:
         (nxb.reader_page); the room job and the figures' copies' notes after it."""
         from . import nxb
         fits = self.pack_fits or (pack_fits(self.pal) if self.pal else 'rooms.none')   # the pack it reads: the game
-        return nxb.reader_page(bytes.fromhex(load_profile()['hooks']['sd']), self.syms, 0xE000,  # refuses any other
+        return nxb.reader_page(bytes.fromhex(load_profile()['hooks']['sd']), self.syms, TOP,  # refuses any other
                                (PACK_GAME_ID, fits, ROOM_CODEC), self.pack_path)
 
     def apply(self, snap):
@@ -1122,19 +1123,19 @@ class View:
         if isinstance(a, slice):
             return bytes(self[i] for i in range(*a.indices(65536)))
         nr = self.model.nr
-        if a >= BX and nr.get(0x56 if a < 0xE000 else 0x57) in FRONT_PAGES:     # the front end's pages
-            return self.st.fpage(nr[0x56 if a < 0xE000 else 0x57])[a & 0x1FFF]
+        if a >= BX and nr.get(0x56 if a < TOP else 0x57) in FRONT_PAGES:     # the front end's pages
+            return self.st.fpage(nr[0x56 if a < TOP else 0x57])[a & 0x1FFF]
         if a < 0x2000 and nr.get(0x50) in FRONT_PAGES:
             return self.st.fpage(nr[0x50])[a]
         if a >= BANK:
             if BX <= a < BX + 0x2000 and nr.get(0x56) == BACKUP_PAGE:
                 return self.st.backup[a - BX]
-            if a >= 0xE000 and SC_PAGE <= nr.get(0x57, 0) < SC_PAGE + 6:    # the screen colours through slot 7
-                return self.st.scol[(nr[0x57] - SC_PAGE) * 0x2000 + a - 0xE000]
-            if a >= 0xE000 and CT_PAGE <= nr.get(0x57, 0) < CT_PAGE + 8 and self.st.table is not None:   # the table
-                return self.st.table[(nr[0x57] - CT_PAGE) * 0x2000 + a - 0xE000]
-            if a >= 0xE000 and TT_PAGE <= nr.get(0x57, 0) < TT_PAGE + 4 and self.patch.ttable is not None:   # tiles
-                return self.patch.ttable[(nr[0x57] - TT_PAGE) * 0x2000 + a - 0xE000]
+            if a >= TOP and SC_PAGE <= nr.get(0x57, 0) < SC_PAGE + 6:    # the screen colours through slot 7
+                return self.st.scol[(nr[0x57] - SC_PAGE) * 0x2000 + a - TOP]
+            if a >= TOP and CT_PAGE <= nr.get(0x57, 0) < CT_PAGE + 8 and self.st.table is not None:   # the table
+                return self.st.table[(nr[0x57] - CT_PAGE) * 0x2000 + a - TOP]
+            if a >= TOP and TT_PAGE <= nr.get(0x57, 0) < TT_PAGE + 4 and self.patch.ttable is not None:   # tiles
+                return self.patch.ttable[(nr[0x57] - TT_PAGE) * 0x2000 + a - TOP]
             return self.mem[a]
         if a >= 0x2000:
             return self.st.code[a - 0x2000] if nr.get(0x51, 255) == CODE_PAGE else self.patch.page[a - 0x2000]
@@ -1155,8 +1156,8 @@ class View:
 
     def __setitem__(self, a, v):
         nr = self.model.nr
-        if a >= BX and nr.get(0x56 if a < 0xE000 else 0x57) in FRONT_PAGES:
-            self.st.fpage(nr[0x56 if a < 0xE000 else 0x57])[a & 0x1FFF] = v
+        if a >= BX and nr.get(0x56 if a < TOP else 0x57) in FRONT_PAGES:
+            self.st.fpage(nr[0x56 if a < TOP else 0x57])[a & 0x1FFF] = v
             return
         if a < 0x2000 and nr.get(0x50) in FRONT_PAGES:
             self.st.fpage(nr[0x50])[a] = v
@@ -1164,10 +1165,10 @@ class View:
         if a >= BANK:
             if BX <= a < BX + 0x2000 and nr.get(0x56) == BACKUP_PAGE:
                 self.st.backup[a - BX] = v
-            elif a >= 0xE000 and SC_PAGE <= nr.get(0x57, 0) < SC_PAGE + 6:
-                self.st.scol[(nr[0x57] - SC_PAGE) * 0x2000 + a - 0xE000] = v
-            elif a >= 0xE000 and CT_PAGE <= nr.get(0x57, 0) < CT_PAGE + 8 and self.st.table is not None:
-                self.st.table[(nr[0x57] - CT_PAGE) * 0x2000 + a - 0xE000] = v
+            elif a >= TOP and SC_PAGE <= nr.get(0x57, 0) < SC_PAGE + 6:
+                self.st.scol[(nr[0x57] - SC_PAGE) * 0x2000 + a - TOP] = v
+            elif a >= TOP and CT_PAGE <= nr.get(0x57, 0) < CT_PAGE + 8 and self.st.table is not None:
+                self.st.table[(nr[0x57] - CT_PAGE) * 0x2000 + a - TOP] = v
             else:
                 self.mem[a] = v
             return
@@ -1267,7 +1268,7 @@ class Model(hooklib.NextModel):
             self.c['pattern bytes'] += 1
         elif port in (hwaddr.PORT_NEXT_REG_SELECT, hwaddr.PORT_NEXT_REG_DATA, hwaddr.PORT_SPRITE_SLOT) or port & 255 == 0x57:
             super().write_port(regs, port, v, *args)
-        elif port == 0x123B:                    # Layer 2 shown (2) or hidden (0): the in-game menu
+        elif port == hwaddr.PORT_LAYER2:                    # Layer 2 shown (2) or hidden (0): the in-game menu
             self.l2port = v
             self.c['Layer 2 port writes'] += 1
         elif port == hwaddr.PORT_AY_REG:
@@ -1342,7 +1343,7 @@ class State:
 
     def set_path(self, path):
         """nxb_path as the loader writes it (None: zero, no pack)."""
-        at = self.patch.syms['nxb_path'] - 0xE000
+        at = self.patch.syms['nxb_path'] - TOP
         raw = (path.encode('ascii') if path else b'') + bytes(256)
         self.fpage(SD_PAGE)[at:at + 256] = raw[:256]
 
@@ -1403,7 +1404,7 @@ def esx_call(patch, v, m, R):
     pc = R[24]
     service = v[(pc + 1) & 0xFFFF]
     st = v.st
-    if pc < 0xE000 or m.nr.get(0x57) != SD_PAGE:
+    if pc < TOP or m.nr.get(0x57) != SD_PAGE:
         raise AssertionError('an esxDOS call from %04X, not the reader\'s page' % pc)
     if m.nr.get(0x8C, 0) & 0x80 or R[26]:
         raise AssertionError('esxDOS call %02X with the alternate ROM or the interrupts on' % service)
@@ -1431,7 +1432,7 @@ def esx_call(patch, v, m, R):
         else:
             st.files[a][1] = R[2] << 24 | R[3] << 16 | R[4] << 8 | R[5]
     elif service == 0x9D:
-        if a not in st.files or ix < 0x4000 or ix + bc > 0x10000:
+        if a not in st.files or ix < hwaddr.SCREEN or ix + bc > 0x10000:
             raise AssertionError('F_READ of %d bytes to %04X (handle %02X)' % (bc, ix, a))
         f = st.files[a]
         part = f[0][f[1]:f[1] + bc]
@@ -1547,14 +1548,14 @@ def col_figure(plane, regs, m, table, bank4, c=None, slots=()):
         return
     opaque = ~regs[19] & 0xFF
     hi = bool(opaque & 0xF0)
-    copy = fslot_source(slots, src) if src < 0xC000 else None
+    copy = fslot_source(slots, src) if src < BX else None
     if copy:
-        four = table[4 * (copy[0] - 0xC000):4 * (copy[0] - 0xC000) + 4]
+        four = table[4 * (copy[0] - BX):4 * (copy[0] - BX) + 4]
         if copy[1]:
             four = four[::-1]
-    elif src >= 0xC000:
-        four = table[4 * (src - 0xC000):4 * (src - 0xC000) + 4]
-        if c is not None and m[src] != bank4[src - 0xC000]:
+    elif src >= BX:
+        four = table[4 * (src - BX):4 * (src - BX) + 4]
+        if c is not None and m[src] != bank4[src - BX]:
             c['figure byte not bank 4\'s!'] += 1
     else:
         ink = regs[23] if hi else regs[23] << 4 & 0xFF
@@ -1570,11 +1571,11 @@ def mirror_rows(arr, regs, width=1):
     entries each: 4 for the colour table) in reverse order. Bank 4's own bytes go through the game's table too
     (width 1: arr is bank 4, rev the table at 0xC700 read from it)."""
     hl, b, c = regs[6] << 8 | regs[7], regs[2] or 256, regs[3]
-    if hl < 0xC000 or not 0 < c < 64:
+    if hl < BX or not 0 < c < 64:
         return
     rev = bytes(arr[0x700:0x800]) if width == 1 else None
     for r in range(b):
-        o = (hl - 0xC000 + r * c) * width
+        o = (hl - BX + r * c) * width
         if o + c * width > len(arr):
             return
         row = arr[o:o + c * width][::-1]
@@ -1655,7 +1656,7 @@ def col_stile(scol, regs, m, ttable, pictures=False):
     t = TILES_SCR + tile * 32
     for r in range(8):
         for k in (0, 1):
-            a = ((de + 256 * r) & 0xFF00) | ((de + k) & 0xFF)
+            a = ((de + 256 * r) & 0xFF00) | ((de + k) & 0xFF)  # not-address: a high byte's mask, or the last page
             if not SHADOW <= a < SHADOW_END:
                 continue
             mb = m[t + 4 * r + 2 * k]
@@ -1698,7 +1699,7 @@ def bits_stile(sbits, regs, m):
     t = TILES_SCR + tile * 32
     for r in range(8):
         for k in (0, 1):
-            a = ((de + 256 * r) & 0xFF00) | ((de + k) & 0xFF)
+            a = ((de + 256 * r) & 0xFF00) | ((de + k) & 0xFF)  # not-address: a high byte's mask, or the last page
             if SHADOW <= a < SHADOW_END:
                 sbits[a - SHADOW] = sbits[a - SHADOW] & m[t + 4 * r + 2 * k] | m[t + 4 * r + 2 * k + 1]
 
@@ -2111,12 +2112,12 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, warm=0
                 col_figure(bcolm, regs, m, tablem, b4m, odd, fslots)
                 if odd:
                     fail('figure byte not bank 4\'s', {'frame': start + frame[0], 'hl': hex(regs[6] << 8 | regs[7])})
-                c['figure bytes from bank 4' if (regs[6] << 8 | regs[7]) >= 0xC000 else 'figure bytes below 0xC000'] += 1
+                c['figure bytes from bank 4' if (regs[6] << 8 | regs[7]) >= BX else 'figure bytes below BX'] += 1
                 if patch.paint_px:                      # pixels shown in the original's colours (no painting covers them)
                     fsrc, fop = regs[6] << 8 | regs[7], ~regs[19] & 0xFF
-                    fcp = fslot_source(fslots, fsrc) if fsrc < 0xC000 else None
+                    fcp = fslot_source(fslots, fsrc) if fsrc < BX else None
                     fat = fcp[0] if fcp else fsrc
-                    f4 = tablem[4 * (fat - 0xC000):4 * (fat - 0xC000) + 4] if fat >= 0xC000 else b'\x02\x02\x02\x02'
+                    f4 = tablem[4 * (fat - BX):4 * (fat - BX) + 4] if fat >= BX else b'\x02\x02\x02\x02'
                     fn = sum(1 for j in range(8) if fop >> (7 - j) & 1 and f4[j & 3] in (1, 2))
                     if fn:
                         c['figure pixels in the original\'s colours'] += fn
@@ -2211,7 +2212,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, warm=0
         if kind != 'music':                     # the interrupt comes anywhere, mid-copy too: the planes are compared
             planes(pc)                          # at the drawing's own sites
         if kind == 'attr':                      # the window's colours: Layer 2's palette as the time of day shows it
-            a = m[regs[6] << 8 | regs[7]] if (regs[6] << 8 | regs[7]) < 0xC000 else mem[regs[6] << 8 | regs[7]]
+            a = m[regs[6] << 8 | regs[7]] if (regs[6] << 8 | regs[7]) < BX else mem[regs[6] << 8 | regs[7]]
             if patch.pictures:
                 want = patch.pal_night if a in NIGHT_ATTRS else patch.pal_day
                 if bytes(st.l2pal) != want:
@@ -2226,7 +2227,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, warm=0
             c['window colours written'] += 1
         if kind == 'mirror' and tablem is not None and st.table != tablem:
             bad = [i for i in range(len(tablem)) if st.table[i] != tablem[i]]
-            fail('colour table differs after a mirror', {'pc': hex(pc), 'count': len(bad), 'first': hex(0xC000 + bad[0] // 4)})
+            fail('colour table differs after a mirror', {'pc': hex(pc), 'count': len(bad), 'first': hex(BX + bad[0] // 4)})
             st.table[:] = tablem
         if kind == 'hide':
             if any(a[3] & 0x80 for a in st.attrs):
@@ -2593,9 +2594,9 @@ def music_cases(patch, x, neg=True, frames=1100):
     # registers 0-12 back as the stream left them (bells, frame frames - 1), the game's AY selected again
     def helper(name):
         r = list(regs)
-        r[12] = 0xBF00                          # a scratch stack in bank 2: the call's return 0 (the stop)
+        r[12] = 0xBF00                          # a scratch stack in bank 2: the call's return 0 (the stop) # not-address: a scratch stack for the call, outside the game's
         m = bytearray(mem)
-        m[0xBF00:0xBF02] = b'\x00\x00'
+        m[0xBF00:0xBF02] = b'\x00\x00'  # not-address: a scratch stack for the call, outside the game's
         r[24] = patch.syms[name]
         got, v, model, _t = run_hook(patch, st, _patched(m, patch), r, 0x0000, nr={0x51: CODE_PAGE})
         return model
@@ -2614,7 +2615,7 @@ def music_cases(patch, x, neg=True, frames=1100):
       else 'music, the end\'s song: %d frames differ!' % bad] += 1
     q = copy.deepcopy(patch)
     mp = bytearray(q.music_page)
-    mp[q.syms['music.on'] - 0xE000] = 0
+    mp[q.syms['music.on'] - TOP] = 0
     bk = bytearray(q.extra_banks[MUSIC_PAGE // 2])
     bk[(MUSIC_PAGE & 1) * 0x2000:(MUSIC_PAGE & 1) * 0x2000 + len(mp)] = mp
     q.extra_banks = dict(q.extra_banks)
@@ -2624,7 +2625,7 @@ def music_cases(patch, x, neg=True, frames=1100):
     c['music, the line OFF: silent' if not n[0] else 'music, the line OFF: %d AY writes!' % n[0]] += 1
     if neg:
         b = copy.deepcopy(patch)                    # the control: a chunk never unpacked (CALL dzx0 gone)
-        a = b.syms['music.neg_music'] - 0xE000
+        a = b.syms['music.neg_music'] - TOP
         mp = bytearray(b.music_page)
         mp[a:a + 3] = b'\x00\x00\x00'
         bk = bytearray(b.extra_banks[MUSIC_PAGE // 2])
@@ -2690,13 +2691,13 @@ def sd_cases(patch, x, neg=True):
         vec = (regs[14] << 8) | 0xFF
         entry = m1[vec] | m1[(vec + 1) & 0xFFFF] << 8
         for _ in range(n):
-            keep = bytes(m1[0xFF00:0x10000])
-            m1[0xFFF0:0xFFF2] = b'\x00\x00'              # it returns to 0: the stop
+            keep = bytes(m1[0xFF00:0x10000])  # not-address: a high byte's mask, or the last page
+            m1[0xFFF0:0xFFF2] = b'\x00\x00'              # it returns to 0: the stop # not-address: a scratch stack for the call
             r = list(regs)
-            r[24], r[12], r[26] = entry, 0xFFF0, 0
+            r[24], r[12], r[26] = entry, 0xFFF0, 0  # not-address: a scratch stack for the call
             _r, m2, _t = run_original(m1, r, 0x0000)
             m1 = bytearray(m2)
-            m1[0xFF00:0x10000] = keep
+            m1[0xFF00:0x10000] = keep  # not-address: a high byte's mask, or the last page
         return m1
 
     def ram_ok(name, got, want, omem, v, n_isr=0):
@@ -2742,7 +2743,7 @@ def sd_cases(patch, x, neg=True):
     bad[off + length // 2] ^= 0x55
     got, want, omem, v, m, st, pr = go(patch, 1, card={PACK_TEST_PATH: bytes(bad)})
     none('a damaged entry', st)
-    if not st.fpage(SD_PAGE)[patch.syms['nxb_bad'] - 0xE000 + (place >> 3)] & 1 << (place & 7):
+    if not st.fpage(SD_PAGE)[patch.syms['nxb_bad'] - TOP + (place >> 3)] & 1 << (place & 7):
         c['card, a damaged entry: not marked failed!'] += 1
     ram_ok('a damaged entry', got, want, omem, v)
     entries = {k: nxb.entry(patch.pack, k) for k, _o, _l, _c in nxb.table(patch.pack)}
@@ -2770,7 +2771,7 @@ def sd_cases(patch, x, neg=True):
         c['card, %s: cases' % name] += 1
     if neg:
         b = copy.deepcopy(patch)                    # the control: the handler's call a RET (straight back)
-        a = b.syms['sd_isr'] - 0xE000
+        a = b.syms['sd_isr'] - TOP
         b.sd_page[a] = 0xC9
         bk = bytearray(b.extra_banks[SD_PAGE // 2])
         bk[(SD_PAGE & 1) * 0x2000:(SD_PAGE & 1) * 0x2000 + len(b.sd_page)] = b.sd_page
@@ -2935,7 +2936,7 @@ def negative_patches(patch):
             continue                                    # buffer tile the paper (TTM_PAGE): the build without them
         p = copy.deepcopy(patch)
         if label in SD_NEGATIVES:       # in the read routine's page (SD_PAGE at slot 7)
-            a = p.syms[label] - 0xE000 + off
+            a = p.syms[label] - TOP + off
             p.sd_page[a:a + len(new)] = new
             b = bytearray(p.extra_banks[SD_PAGE // 2])
             b[(SD_PAGE & 1) * 0x2000:(SD_PAGE & 1) * 0x2000 + len(p.sd_page)] = p.sd_page
@@ -3583,7 +3584,7 @@ def ctrl_masks(lang):
     page = bytearray(0x2000)
     at = 2 * len(packed)
     for i, r in enumerate(packed):
-        page[2 * i:2 * i + 2] = zt.w16(0xC000 + at)
+        page[2 * i:2 * i + 2] = zt.w16(BX + at)
         page[at:at + len(r)] = r
         at += len(r)
     if at > 0x2000:
@@ -3714,7 +3715,7 @@ def pack_screens(screens):
                     raise ValueError('the front end\'s screens need more than %d pages' % len(SCREEN_PAGES))
             pg = SCREEN_PAGES[k]
             pages[pg][at:at + len(z)] = z
-            pages[SCREEN_PAGE][18 * s_ + 3 * i:18 * s_ + 3 * i + 3] = bytes((pg, (0xC000 + at) & 0xFF, (0xC000 + at) >> 8))
+            pages[SCREEN_PAGE][18 * s_ + 3 * i:18 * s_ + 3 * i + 3] = bytes((pg, (BX + at) & 0xFF, (BX + at) >> 8))
             at += len(z)
     return {pg: bytes(v) for pg, v in pages.items()}
 
@@ -3727,11 +3728,11 @@ def front_screen(patch, n):
     ents = [(d[k], _w(d, k + 1)) for k in range(0, 36, 3)]
     for i in range(6):
         pg, a = ents[6 * n + i]
-        if pg not in SCREEN_PAGES or not 0xC000 <= a < 0xE000:
+        if pg not in SCREEN_PAGES or not BX <= a < TOP:
             raise ValueError('screen %d page %d: no stream' % (n, i))
         # dzx0 stops at the stream's end mark; unzx0 wants the stream exactly: it ends before the next one on its
         # page, or, the page's last, at its last bytes before the padding
-        src = page(pg)[a - 0xC000:min([b for p, b in ents if p == pg and b > a] + [0xE000]) - 0xC000]
+        src = page(pg)[a - BX:min([b for p, b in ents if p == pg and b > a] + [TOP]) - BX]
         nz = len(src.rstrip(b'\0'))
         for ln in range(nz, len(src) + 1):
             try:
@@ -3788,7 +3789,7 @@ def _rows_of(idx):
 
 def front_mask(rows, rec_page, rec_at, y, x, colour):
     """f_mblit in Python: the mask record at rec_at (its address at slot 6) blended over rows at y, x."""
-    o = rec_at - 0xC000
+    o = rec_at - BX
     wb, h, rx = rec_page[o], rec_page[o + 1], rec_page[o + 2]
     for r in range(h):
         for i in range(wb):
@@ -3816,7 +3817,7 @@ def front_ctrl_model(patch, keytab, last=0):
         y, x = fp[0x1000 + 30 + 2 * m], fp[0x1000 + 31 + 2 * m]
         front_mask(rows, mp, d(i), y, x, C_INK)
     at = d(28 + last)
-    front_mask(rows, mp, at, fp[0x1000 + 40], mp[at - 0xC000 + 2], C_RED)
+    front_mask(rows, mp, at, fp[0x1000 + 40], mp[at - BX + 2], C_RED)
     return [bytes(r) for r in rows]
 
 
@@ -4133,7 +4134,7 @@ def hud_l2(hud, screen):
     return out
 
 
-PAGED = S('local.paged.bank')          # the game's note of the bank at 0xC000 (its paging helper writes it)
+PAGED = S('local.bank.current')          # the game's note of the bank at 0xC000 (its paging helper writes it)
 
 
 def hud_row_model(scol, hl, m, hud, site):
@@ -4145,7 +4146,7 @@ def hud_row_model(scol, hl, m, hud, site):
     y = (hl & 0x60) >> 2 | (hl >> 8 & 7)
     off, n = HUD_SPANS[site]
     lo = ((hl & 31) + off) & 0xFF
-    hud_bytes(scol, HUD_TOP * 256, hud, lambda o: m[0xC000 + o], y, lo, lo + n)
+    hud_bytes(scol, HUD_TOP * 256, hud, lambda o: m[BX + o], y, lo, lo + n)
     return True
 
 
@@ -4510,7 +4511,7 @@ def pack_music(folder, code):
     syms = {k: int(v, 16) for k, v in load_profile()['hooks']['syms'].items()}
     page = bytearray(code)
     page += bytes(0x2000 - len(page))
-    dir_at = syms['music.dir'] - 0xE000
+    dir_at = syms['music.dir'] - TOP
     tables_at = len(code)
     chunks, rep = [], Counter()
     for si, name in enumerate(MUSIC_SONGS):
@@ -4533,7 +4534,7 @@ def pack_music(folder, code):
             rep['music raw bytes'] += len(raw)
             rep['largest chunk'] = max(rep['largest chunk'], len(raw))
         loop_chunk = [a for a, b, z in mine].index(loop)
-        page[dir_at + 4 * si:dir_at + 4 * si + 4] = bytes((len(mine), loop_chunk)) + zt.w16(0xE000 + tables_at)
+        page[dir_at + 4 * si:dir_at + 4 * si + 4] = bytes((len(mine), loop_chunk)) + zt.w16(TOP + tables_at)
         for a, b, z in mine:
             chunks.append((si, len(chunks), tables_at, b - a, z))
             tables_at += 5
@@ -4548,7 +4549,7 @@ def pack_music(folder, code):
             raise ValueError('the songs need more than %d pages' % len(SONG_PAGES))
         pg = min(fits, key=lambda q: (0x2000 - at[q] - len(z), SONG_PAGES.index(q)))
         pages[pg][at[pg]:at[pg] + len(z)] = z
-        page[t_at:t_at + 5] = bytes((pg,)) + zt.w16(0xC000 + at[pg]) + zt.w16(frames)
+        page[t_at:t_at + 5] = bytes((pg,)) + zt.w16(BX + at[pg]) + zt.w16(frames)
         at[pg] += len(z)
         rep['music packed bytes'] += len(z)
     used = {pg: bytes(pages[pg]) for pg in SONG_PAGES if at[pg]}
@@ -5116,7 +5117,7 @@ def _page_span(page, offset, length):
 
 
 def _setup_span(sym_at, length):
-    return dict(bank=SETUP_BANK, offset=SETUP_AT + sym_at - 0xD000, length=length)
+    return dict(bank=SETUP_BANK, offset=SETUP_AT + sym_at - 0xD000, length=length)  # not-address: where the set-up runs, in the Next's own page
 
 
 def _nine_colours(data):
@@ -5172,7 +5173,7 @@ def _ct_spans(off, n):
 
 def _palettes():
     """indexed-blocks palettes: the window's three colours from 0, the painted ones from PAL_FIRST (the set-up's)."""
-    return lambda n: [dict(span=_setup_span(0xD042, 6), first=0), dict(span=_setup_span(0xD196, 2 * n), first=PAL_FIRST)]
+    return lambda n: [dict(span=_setup_span(0xD042, 6), first=0), dict(span=_setup_span(0xD196, 2 * n), first=PAL_FIRST)]  # not-address: the set-up's own data
 
 
 def _blocks(label, kind, file, w, h, spans, palettes, notes, runs=None, **extra):
@@ -5311,23 +5312,23 @@ def recipe_features(patches, scenery, syms, pack_name, snap):
             npal, PAL_FIRST, nhud, p0.pack_fits, PIC_PAL_SPAN['bank'], PIC_PAL_SPAN['offset']), {
             'palette-painted': dict(label='Painted colours (%d)' % npal, kind='palettes', access='editable',
                                     file='palette-painted.png', codec='nxc.next-palette@1', params=dict(colours=npal),
-                                    spans=[_setup_span(0xD196, 2 * npal)],
+                                    spans=[_setup_span(0xD196, 2 * npal)],  # not-address: the set-up's own data
                                     notes='Palette numbers %d to %d. Change a colour here and every figure, tile and room '
                                           'that uses it follows.' % (PAL_FIRST, PAL_FIRST + npal - 1)),
             'palette-panel': dict(label='The painted panel\'s colours (%d)' % nhud, kind='palettes', access='editable',
                                   file='palette-panel.png', codec='nxc.next-palette@1', params=dict(colours=nhud),
-                                  spans=[_setup_span(0xD196 + 2 * npal, 2 * nhud)],
+                                  spans=[_setup_span(0xD196 + 2 * npal, 2 * nhud)],  # not-address: the set-up's own data
                                   notes='Palette numbers %d on: the same by night.' % (PAL_FIRST + npal)),
             'window-colours': dict(label='The window\'s see-through, paper and ink', kind='palettes', access='editable',
                                    file='window-colours.png', codec='nxc.next-palette@1', params=dict(colours=3),
-                                   spans=[_setup_span(0xD042, 6)],
+                                   spans=[_setup_span(0xD042, 6)],  # not-address: the set-up's own data
                                    notes='Palette numbers 0 to 2 for the play window as the original draws it: paper blue, '
                                          'ink yellow.')}, complete=['palettes'])
     out['window-enhanced'] = hook('Enhanced colours\' window background', 'display', 'Enhanced',
         'The play window\'s paper with Enhanced colours: dark grey, as the remake.', {
             'window-paper-enhanced': dict(label='The window\'s paper, Enhanced colours', kind='palettes',
                                           access='editable', file='window-paper-enhanced.png', codec='nxc.next-palette@1',
-                                          params=dict(colours=1), spans=[_setup_span(0xD044, 2)])})
+                                          params=dict(colours=1), spans=[_setup_span(0xD044, 2)])})  # not-address: the set-up's own data
     # the figures' painted colours: the colour table (CT_PAGE) gives each pixel of bank 4's graphics its colour
     figs = {}
     for bank, off, w, h, part in FIGURES:
@@ -5437,7 +5438,7 @@ def recipe_features(patches, scenery, syms, pack_name, snap):
             spans = []
             for i in range(6):
                 pg, a = d[18 * n + 3 * i], d[18 * n + 3 * i + 1] | d[18 * n + 3 * i + 2] << 8
-                spans.append(_page_span(pg, a - 0xC000, lens[n][i]))
+                spans.append(_page_span(pg, a - BX, lens[n][i]))
             pspan = _page_span(MISC_PAGE, pal_at, 512)
             mapped['%s%s' % (what, tag)] = _blocks(
                 'The %s, 256 x 192' % ('title screen' if not n else 'controls page'), 'title' if not n else 'menus',

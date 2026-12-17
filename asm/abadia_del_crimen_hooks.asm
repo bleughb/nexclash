@@ -65,14 +65,14 @@ BUF0    EQU 78                  ; the read buffers: a room's entry (16K at most)
 BUF1    EQU 79
 SD_PAGE EQU 74                  ; the pack's reader (lib/nxb_reader.asm), sd_room and the figures' copies' notes, at
                                 ; slot 7 while they run (INF1 nxb ... 37:1024: the path area in its 16K bank's first 8K)
-ROOM_MAX EQU 0x4000             ; a room's entry: at most what BUF0 and BUF1 hold
+ROOM_MAX EQU 0x4000             ; a room's entry: at most what BUF0 and BUF1 hold ; not-address: 16K, a bank's size
 ROOM_HEAD EQU 10                ; its 5 streams' lengths, before the streams
 PIC_PAL EQU 0x0780              ; in PIC_DIR_PAGE after the directory: Layer 2's 256 colours by day, then at night (9-bit
                                 ; pairs, 512 bytes each)
 TRANSP  EQU 0xE3                ; Layer 2's global transparency colour: no palette entry has it (the engine checks)
 G_STILE EQU SITE_LOCAL_ROOM_TILEDRAW    ; the game's tile onto the screen: A the tile, DE its first screen byte
 G_DOWN  EQU SITE_LOCAL_PANEL_DOWN ; the game's next screen line (HL), which the panel's writers call after each row
-G_PAGED EQU SITE_LOCAL_PAGED_BANK ; the game's note of the bank it has paged at 0xC000
+G_PAGED EQU SITE_LOCAL_BANK_CURRENT ; the game's note of the bank it has paged at 0xC000
 HUD_PAGE EQU 91                 ; the painted panel's page (2026-12-10): its code at 0 (slot 0 while it runs), its rows
 HUD_L2  EQU SC_PAGE + 5         ; Layer 2's lines 160-191: the panel (slot 7 while it is repainted)
 HUD_ROW EQU 0x0000              ; HUD_PAGE's entry for a writer's row (hudrow_body); the painted panel itself is in
@@ -1570,11 +1570,11 @@ pz_menu:
         push af
         ld (hl),0
         nextreg 0x50,ART_PAGE
-        ld bc,0x123B            ; Layer 2 hidden: the menu is drawn on the ULA screen
+        ld bc,HW_PORT_LAYER2            ; Layer 2 hidden: the menu is drawn on the ULA screen
         xor a
         out (c),a
         call menu
-        ld bc,0x123B
+        ld bc,HW_PORT_LAYER2
         ld a,2
         out (c),a
         nextreg 0x50,255
@@ -2224,7 +2224,7 @@ h_attr: nextreg 0x51,CODE_PAGE
         call attr_body
         nextreg 0x51,255
         ld a,(hl)
-        ld hl,0xD800
+        ld hl,0xD800              ; not-address: bank 7's screen colours at 0xC000, the ULA's layout
         ret
 ; 77B3 782A 8FF5 91FF 9246 94E1 95DE 965D CALL 7657: a row of the panel written: what that writer wrote in it into
 ; Layer 2 too (A: which writer; the game's next line sets A itself), then the next line
@@ -2522,7 +2522,7 @@ kpress: ld hl,KEYTAB
         ret
 
 ; kscan: -> A = the first key held as the game's table writes one (row | bit << 3, row 0 = 0xFEFE), or 0xFF. BC, DE lost.
-kscan:  ld bc,0xFEFE
+kscan:  ld bc,0xFEFE              ; not-address: the ULA's keyboard port, its first row
         ld d,0
 .r:     in a,(c)
         cpl
@@ -2572,7 +2572,7 @@ game_l2:
         ld a,(v_clip)
         nextreg 0x18,a
         nextreg 0x15,0x00
-        ld bc,0x123B
+        ld bc,HW_PORT_LAYER2
         ld a,2                  ; Layer 2 on (no memory mapping)
         out (c),a
         ret
@@ -2757,7 +2757,7 @@ pic_show:
         nextreg 0x57,a
         push bc
         ld hl,0
-        ld de,0xE000
+        ld de,0xE000              ; not-address: MMU slot 7, the engine's own page there
         ld bc,0x2000
 !neg_pshow:
         ldir
@@ -2822,7 +2822,7 @@ attr_body:
         jr z,.x
         ld (hl),a
         add a,a
-        add a,HIGH (0xE000 + PIC_PAL)
+        add a,HIGH (0xE000 + PIC_PAL)              ; not-address: MMU slot 7, the engine's own page there
         ld h,a
         ld l,LOW PIC_PAL
         push hl
@@ -2956,7 +2956,7 @@ mu_call:
 
         INCLUDE "lib/dzx0.inc"
 pics_end:
-        ASSERT pics_end <= 0x4000
+        ASSERT pics_end <= 0x4000              ; not-address: 16K, a bank's size
 
 ; ---- setup (stub bank, 0xD000): sprite palette, transparency, clip window, every sprite hidden
         ORG 0xD000              ; not-address: the loader stub's own setup origin
@@ -3183,9 +3183,9 @@ nxb_job:
         call nxb_load           ; read whole, its CRC checked once this session
         ret c
         nextreg 0x56,BUF0       ; (nxb_run puts slot 6 back)
-        ld iy,0xC000            ; the lengths
+        ld iy,0xC000            ; the lengths ; not-address: MMU slot 6, the engine's own page there
         ld ix,c_strips
-        ld de,0xC000+ROOM_HEAD  ; the first stream
+        ld de,0xC000+ROOM_HEAD  ; the first stream ; not-address: MMU slot 6, the engine's own page there
         ld b,5
 .s:     ld l,(iy+0)
         ld h,(iy+1)
@@ -3206,7 +3206,7 @@ nxb_job:
         inc ix
         djnz .s
         ld hl,(nxb_ent+8)       ; the streams fill the entry exactly
-        ld bc,0xC000
+        ld bc,0xC000              ; not-address: MMU slot 6, the engine's own page there
         add hl,bc
         or a
         sbc hl,de
@@ -3263,7 +3263,7 @@ sd_room:
         ld bc,(PAPER << 8) | TTM_PAGE
         jr z,.set               ; read: its picture shows
         xor a
-        ld bc,0xFF00 | TT_PAGE
+        ld bc,0xFF00 | TT_PAGE              ; not-address: two values in one load: B and a page number
 .set:   ld (v_pr),a
         ld a,c
 !neg_ttp:
@@ -3428,7 +3428,7 @@ R_MUSIC EQU 71                  ; music.game's R: what makes R at 0x4B30 the ori
 SONG_INTRO EQU 0                ; the songs: the directory's order (the engine's MUSIC_SONGS)
 SONG_FINAL EQU 1
 MU_SONGS EQU 6
-MU_BUF  EQU 0xE600              ; the chunk being played, unpacked (6,422 bytes at most: the engine checks)
+MU_BUF  EQU 0xE600              ; the chunk being played, unpacked (6,422 bytes at most: the engine checks) ; not-address: the engine's own page at slot 7
 G_HOUR  EQU SITE_LOCAL_HOUR
 G_OVER  EQU SITE_LOCAL_GAME_OVER
 G_SOUND EQU SITE_LOCAL_SOUND_ENTRY
@@ -3531,17 +3531,17 @@ frame:  ld e,a
         ld a,e
         call nz,start
         ld hl,(ptr)
-        ld bc,0xFFFD
+        ld bc,HW_PORT_AY_REG
         ld a,0xFE               ; AY 2 (both channels on)
         out (c),a
         ld ix,sh2
         call chip
-        ld bc,0xFFFD
+        ld bc,HW_PORT_AY_REG
         ld a,0xFD               ; AY 3
         out (c),a
         ld ix,sh3
         call chip
-        ld bc,0xFFFD
+        ld bc,HW_PORT_AY_REG
         ld a,0xFF               ; AY 1 again: the game's (its own register latch untouched)
         out (c),a
         ld (ptr),hl
@@ -3566,7 +3566,7 @@ chip:   ld e,(hl)
         srl d
         rr e
         jr nc,.n
-        ld bc,0xFFFD
+        ld bc,HW_PORT_AY_REG
         out (c),a
         ld b,0xBF
         ld a,(hl)
@@ -3647,10 +3647,10 @@ mute:   ld a,(ts)
         ld a,0xFE
         call .m
         ld a,0xFD
-.m:     ld bc,0xFFFD
+.m:     ld bc,HW_PORT_AY_REG
         out (c),a
         ld e,8
-.v:     ld bc,0xFFFD
+.v:     ld bc,HW_PORT_AY_REG
         out (c),e
         ld b,0xBF
         xor a
@@ -3659,7 +3659,7 @@ mute:   ld a,(ts)
         ld a,e
         cp 11
         jr nz,.v
-        ld bc,0xFFFD
+        ld bc,HW_PORT_AY_REG
         ld a,0xFF
         out (c),a
         ret
@@ -3672,15 +3672,15 @@ resume: ld a,(ts)
         ld a,0xFD
         ld ix,sh3
         call .c
-        ld bc,0xFFFD
+        ld bc,HW_PORT_AY_REG
         ld a,0xFF
         out (c),a
         ret
-.c:     ld bc,0xFFFD
+.c:     ld bc,HW_PORT_AY_REG
         out (c),a
         xor a
 .r:     ld (rn),a
-        ld bc,0xFFFD
+        ld bc,HW_PORT_AY_REG
         out (c),a
         ld b,0xBF
         ld a,(ix+0)
