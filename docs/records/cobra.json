@@ -734,7 +734,7 @@
   "engine_col": "cobra (cobra.md)",
   "build": "cobra_sprites.nex 9b10ddf0 (the base: figures and bullets as sprites, white body, black dark pixels, no outline; whole alt ROM image; the snapshot's own BASIC start; pace limiter, prepared patterns); 1.5's options over it: cobra_enhanced.nex 7ba35483 (Enhanced colours: painted 4-bit sprites, prepared top-clipped figures, the painted panel on the tilemap), cobra_scenery.nex 7de8ff39 (Painted scenery: each stage's painting on Layer 2 and its ground on the tilemap, read from cobra.nxb at a round start), cobra_both.nex 28a48ea1",
   "software": "Verify IDENTICAL on 4 random-key recordings (COLOUR + MONO); unit PASS incl. every-site clock matrix; negatives detected; ROM path check pass; JNext 1.1.104 reaches play; pace ORIGINAL; 1.5 (2026-12-16): each option against the base at every site the recordings reach, the pack by unit tests (110 cases, 5 negatives) and in OverSpec under NextZXOS (present, missing, damaged, another game's), round trip byte for byte; not stamped",
-  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good; 1.5's options not yet",
+  "hardware": "KS3: 1.5 played by the owner 2026-12-16 (test build, the pack's path written in), good; KS3 (System/Next 26.11a): played by the owner 2026-11-26, good",
   "next": "the stamp (selftest --game cobra --verify --stamp); the owner plays 1.5 with both options on a Next"
  },
  "checks": [
