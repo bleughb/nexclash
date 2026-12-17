@@ -1,4 +1,4 @@
-# nexclash - colour-clash-free ZX Spectrum games on the Spectrum Next
+# nexclash - not quite 100% colour-clash-free , but pretty close ZX Spectrum games on the Spectrum Next
 # note, no game has been 100% human tested, for that, we need YOU.
 # that means qantifiable and actionable feedback.
 # "not right" is useless, "bullets move wrong, should be curved" i can work with.
