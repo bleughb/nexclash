@@ -3243,7 +3243,7 @@ sd_room:
         nextreg 0x07,a          ; vector, interrupts off; it returns to .back with them on (its EI). On the caller's
         ld hl,.back             ; stack (the code page): the music's hook in it maps its own page at slot 7, over ours
         push hl
-        ld a,i
+        ld a,i                  ; IFF once: I as a value, for its vector; interrupts are off here (HLIB_IFF_DI above)
         ld h,a
         ld l,0xFF
         ld a,(hl)
