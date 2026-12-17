@@ -904,8 +904,8 @@ def replay(z80, tapes, nexes, states, pack, jobs, workers=None, progress=None):
     if workers == 1:
         return [job(j) for j in jobs]
     out = {}
-    fork = mp.get_context('fork') if 'fork' in mp.get_all_start_methods() else None
-    with ProcessPoolExecutor(min(workers, len(order)), mp_context=fork, initializer=_start, initargs=init) as pool:
+    context = mp.get_context('fork' if 'fork' in mp.get_all_start_methods() else 'spawn')
+    with ProcessPoolExecutor(min(workers, len(order)), mp_context=context, initializer=_start, initargs=init) as pool:
         for r in pool.map(job, order):
             out[r[0]] = r
             if progress:
