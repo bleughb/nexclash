@@ -397,7 +397,7 @@
   "engine_col": "nodes_of_yesod (nodes_of_yesod.md)",
   "build": "v1.6: pace windows on the screen copy and the attribute walk in place of the update floor (sprites 3f8ce0fc, Enhanced db6f976f, Backdrops 2e5cb62e, Enhanced + Backdrops abe82a30); with the tape's loading screen beside the snapshot the four _loading builds = the published .nxc 1.6 --bare (71a5351b, 59d95f3a, 6a2597ef, b9928a6e); owner sprite revision 3, Enhanced HUD and independent Backdrops retained, art banks as 1.5; 1.8 (2026-12-16): the Painted scenery line (was Backdrops) reads its two planes from the .nxb picture pack at start-up (bank 24: the reader; banks 18-23 no longer in the .nex), the default, Enhanced and both builds differ from 1.7's in bank 10 (setup) alone",
   "software": "1.8 (2026-12-16): Painted scenery read from the .nxb picture pack; 48 replays/243719 frames IDENTICAL in six looks (default, Enhanced, Painted scenery, both, the last two with no pack), 136 graphic units, 26/26 negatives + 3 Layer 2 + 6 pack-read, 44 start-up read checks, ROM paths pass. Original limits remain.",
-  "hardware": "untested",
+  "hardware": "KS3: 1.8 played by the owner 2026-12-16 (test build, the pack's path written in), good",
   "next": "Owner art review; generic negative-runner integration; hardware untested; 1.8 (Painted scenery from the .nxb picture pack, 2026-12-16): release candidate and test build in test/Nodes of Yesod 1.8 nxb; not stamped; next the owner plays the 1.8 test build"
  },
  "checks": [
