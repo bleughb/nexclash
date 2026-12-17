@@ -109,7 +109,7 @@
   "engine_col": "new_zealand_story (new_zealand_story.md)",
   "build": "1.7 (2026-12-16): Painted scenery (1.2 to 1.6 \"Backdrops\") read at start-up from the .nxb picture pack by page 80; the default and Smooth builds differ from 1.6 in the set-up and that page alone. No added white outline (1.6). All four combinations keep the painted figures and black ink.",
   "software": "1.7, by this engine's own proof (new_zealand_story_verify.py): 104 runs, 198,000 frames, 28,232 screen copies IDENTICAL in six looks (default, Smooth, Painted scenery, both, the last two again with no pack), 28,780 Layer 2 checks, 15 of 15 faults; the start-up read 59 checks on each Painted build, 4 of 4 faults; 467 figure cases on each plain build; both tape sets rebuild all four builds and the pack.",
-  "hardware": "KS3 (System/Next 26.11a): 1.6 (no white outline) played by the owner 2026-11-29, good",
+  "hardware": "KS3: 1.7 played by the owner 2026-12-16 (test build, the pack's path written in), good; KS3 (System/Next 26.11a): 1.6 (no white outline) played by the owner 2026-11-29, good",
   "next": "The owner plays the 1.7 test build (test/The New Zealand Story 1.7 nxb); stamp",
   "evidence": {
    "hardware": {
