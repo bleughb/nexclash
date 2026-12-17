@@ -39,7 +39,8 @@ One Layer 2 picture at 320 x 256, 256 colours (Layer 2 held a column at a time, 
 | 532 | the rest | ten ZX0 streams (v2, standard), one after another; stream k unpacks to exactly 8,192 bytes, Layer 2's page k |
 
 The lengths add up to the entry, less 532. Each stream is 1 byte or more and ends within the 8K page after the one
-it starts in (a reader maps two pages to read it). `nxb.l2_layout()` and `nxb.l2_decode()` check both.
+it starts in (a reader maps two pages to read it). `nxb.l2_layout()` and `nxb.l2_decode()` check both. A reader that
+adds them in 16 bits refuses a carry: ten lengths that each fit can wrap past 64K to the entry's length.
 
 ## The patch's side
 
@@ -117,7 +118,8 @@ export (`jattree/nxc/tools/nxcr_preview.py`, which NXC Workbench uses) and write
   entries: codec `nxc.layer2-320x256-zx0@1`, `requires` `nxcr.pack-entry@1`, no spans, `params` the pack's file, the
   entry's key, offset, length and CRC-32, and the files it was made from. A table the nxc tools have no codec for:
   `nxc.u16-table@1`, bank spans.
-- `nxcr.create(..., pending=, coverage=)` validates the pending assets as NXCR assets and lets the builder say which
-  categories its assets cover completely.
+- `nxcr.create(..., pending=, coverage=)` validates the pending assets as NXCR assets, masks an editable one's bank
+  spans in every view its owner reaches (as a mapped asset's are: nxc refuses an edit a view does not mask), and lets
+  the builder say which categories its assets cover completely.
 - A game reads a recipe's export back (3D Stock Car: `NEXCLASH_ASSETS_FROM=FOLDER`, the export with its
   `recipe.nxcr`) and builds every option and the pack from the files.
