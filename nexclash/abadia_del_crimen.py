@@ -3209,15 +3209,14 @@ def package(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks
         for kw, ref in choices:
             if nxc.apply(f, game=src, **kw) != ref:
                 raise ValueError('applied to %s with %s the .nxc does not give that build' % (label, kw or 'the default'))
-            end = nxc.banks_end(ref)                     # the Enhanced build's rooms (its tail): no trainer's
             for tname, ad, off, on in TRAINERS:
-                exp = {k: bytearray(v) for k, v in nxc.nex_banks(ref[:end]).items()}
+                exp = {k: bytearray(v) for k, v in nxc.nex_banks(ref).items()}
                 b, at = _bank(ad)
                 if exp[b][at] != off:
                     raise ValueError('%s: the build\'s byte at %04X is not the game\'s' % (tname, ad))
                 exp[b][at] = on
                 with_it = nxc.apply(f, game=src, chosen=(got[tname.lower()],), **kw)
-                if {k: bytes(v) for k, v in exp.items()} != nxc.nex_banks(with_it[:end]) or with_it[end:] != ref[end:]:
+                if {k: bytes(v) for k, v in exp.items()} != nxc.nex_banks(with_it) or len(with_it) != len(ref):
                     raise ValueError('applied to %s with %s the trainer %s changes more than its own byte' % (label, kw, tname))
     check(game, 'the start snapshot')
     sha = lambda b: hashlib.sha256(b).hexdigest()
