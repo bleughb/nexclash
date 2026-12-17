@@ -38,8 +38,8 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ZX0_SRC = os.path.join(ROOT, 'tools', 'zx0')
 NXC_PIN = {'repo': 'https://github.com/jattree/nxc', 'path': 'tools/nxc.py',
-           'commit': '01dd5fd92429efda74b0b6c4dc67c578e3a9f0d3',
-           'sha256': '43be8b1d79bd8b09dce61da1c942eb0c2ad4aeab3e88f5dbc03a4c91dc67c3e3'}
+           'commit': 'b2476f1db33888d169cd2ee365f3499232b1b031',
+           'sha256': '93c11233f8be4f6f0d60b83f2ed3facd2d4ca183e9acc542d135fd6a1998346e'}
 VERSION = '1.0'
 SHARE = 'github.com/jattree/nxc'
 NAME_MAX = 32                   # what a loader keeps of a credit name (nxc.CREDIT_NAME)
