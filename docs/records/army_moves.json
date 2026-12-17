@@ -126,7 +126,7 @@
   "engine_col": "army_moves (army_moves.md)",
   "build": "v1.3 (2026-12-16, a release candidate): the parts' backdrops in the .nxb picture pack (army_moves.nxb), read once at start-up by the shared reader in bank 37; Painted scenery (was Backdrop off) is a toggle that needs Enhanced. army_moves_sprites_loading.nex 2c74cfb0; with the Spec256 sets (rework enhanced) Enhanced 0a764c8e and Enhanced with Painted scenery 9bd94a9c equal --colours Enhanced [--toggle \"Painted scenery\"] of the 1.3 candidate; original bitmap and scenery attributes on the ULA, figures' ink on a double-buffered Layer 2, both parts; Enhanced on a full-screen Layer 2, off by default",
   "software": "4 recordings, 40,613 frames, 51,818 hooks with R and 48K RAM against a model; 1,152 ABI cases, 10 of 10 broken builds; v1.1 review run: all three modes replayed (121,839 frames, 190,334 hooks with R), negatives 10/10 and 18/18, pace within 2% except Enhanced part 2 room changes (40 to 55% longer, paid back; whole runs -0.03 to -0.14%), soaks, flicker, real loader 5 of 5 equal to nxc.py",
-  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good",
+  "hardware": "KS3: 1.3 played by the owner 2026-12-16 (test build, the pack's path written in), good; KS3 (System/Next 26.11a): played by the owner 2026-11-26, good",
   "next": "hardware checklist; Enhanced part 2 room-change time; the rest of part 2 and natural completion"
  },
  "checks": [
