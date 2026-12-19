@@ -41,6 +41,16 @@ Codecs only this toolkit reads and writes so far (pending in the recipe: the nxc
   nxc.tilemap-8bit@1              a tilemap, a byte a tile, columns a row: a CSV, a line a row of the map
   nxc.next-palette-8bit@1         Next colours, a byte each (RRRGGGBB, as NEXTREG 0x41 takes them): an RGB PNG as
                                   nxc.next-palette@1's, the blue's third bit as the Next makes it (the OR of the two)
+  nxc.nodes-of-yesod-backdrop-zx0@1  Nodes of Yesod's picture pack entry (a plane): an indexed PNG 256 x 192, a pixel its
+                                  Layer 2 palette number (params.first to params.first + 15), the PNG's palette the
+                                  entry's 16 colours at those numbers, their own bytes in the text chunk nxc-next-palette
+  nxc.ula-plus-palette@1          (import) ULA+ colours, one byte each (GGGRRRBB), as nxcr_preview exports them: an RGB
+                                  PNG, 16 a row, 8 x 8 pixels a colour
+  nxc.super-tank-simulator-scenery-zx0@1
+                                  Super Tank Simulator's painted scenery (its .nxb's entry): an indexed PNG 256 x 448,
+                                  the panel (rows 0-191, both Layer 2 buffers) above the seven tile pages and the font
+                                  page (16 x 8 slots of 8 x 8 each, two pages a row); its palette the entry's, with the
+                                  palette's bytes in nxc-next-palette and the tile and level tables in nxc-sts-layout
   nxc.match-day-pitch-zx0@1       Match Day's picture pack entry: an indexed PNG 1024 x 208, the pitch in rows 0-183 and
                                   the twelve crowd tiles (32 x 24, the game's order) side by side in rows 184-207, the
                                   rest of those rows index 0; its palette the entry's colours, their own bytes in the text
@@ -650,6 +660,124 @@ def span_export(codec, data, p):
     raise ValueError('no exporter for %s' % codec)
 
 
+# ---- nxc.nodes-of-yesod-backdrop-zx0@1 ----
+# The entry: its 16 colours (two bytes each, as NEXTREG 0x44 takes them), n = 6, n x (page, offset, length: u8, u16,
+# u16), the six ZX0 streams, each one 8K page of the 256 x 192 plane (a byte a pixel, row after row).
+NY_PAGES = 6
+
+
+def ny_backdrop_planes(raw):
+    """The entry -> (its 32 palette bytes, the 49,152 pixels), or ValueError where it breaks the codec."""
+    import struct
+    from .nxc import unzx0
+    if len(raw) < 33 + 5 * NY_PAGES or raw[32] != NY_PAGES:
+        raise ValueError('a Nodes of Yesod plane entry starts with 16 colours and its 6 pages')
+    out, end = bytearray(), 33 + 5 * NY_PAGES
+    for k in range(NY_PAGES):
+        pg, off, ln = struct.unpack_from('<BHH', raw, 33 + 5 * k)
+        if k and pg != raw[33] + k or off != end or not ln:
+            raise ValueError('the pages of a Nodes of Yesod plane entry are not in order')
+        page = unzx0(bytes(raw[off:off + ln]), 8192)
+        if len(page) != 8192:
+            raise ValueError('a stream of a Nodes of Yesod plane entry does not give 8K')
+        out += page
+        end = off + ln
+    if end != len(raw):
+        raise ValueError('the streams of a Nodes of Yesod plane entry do not add up to it')
+    return bytes(raw[:32]), bytes(out)
+
+
+def ny_backdrop_png(palette, pixels, first):
+    """(32 palette bytes, 49,152 pixels, the first palette number) -> PNG bytes (indexed 256 x 192)."""
+    if len(palette) != 32 or len(pixels) != 256 * 192 or any(not first <= v < first + 16 for v in pixels):
+        raise ValueError('a Nodes of Yesod plane is 256 x 192 in palette numbers %d to %d' % (first, first + 15))
+    im = Image.frombytes('P', (256, 192), bytes(pixels))
+    rgb = [0] * (3 * (first + 16))
+    for i in range(16):
+        rgb[3 * (first + i):3 * (first + i) + 3] = _rgb(palette[2 * i], palette[2 * i + 1])
+    im.putpalette(rgb)
+    info = PngImagePlugin.PngInfo()
+    info.add_text(L2_CHUNK, palette.hex())
+    out = io.BytesIO()
+    im.save(out, 'PNG', pnginfo=info)
+    return out.getvalue()
+
+
+# ---- nxc.ula-plus-palette@1 (the nxc tools export it) ----
+
+def _ulap(v):
+    return (((v >> 2) & 7) * 255 // 7, (v >> 5) * 255 // 7, (v & 3) * 255 // 3)
+
+
+def ulaplus_import(path, length):
+    """-> length bytes (GGGRRRBB) from nxcr_preview's PNG: 16 colours a row, 8 x 8 pixels each."""
+    back = {_ulap(v): v for v in range(256)}
+    with Image.open(path) as im:
+        im = im.convert('RGB')
+        if im.size != (128, 8 * ((length + 15) // 16)):
+            raise ValueError('%s: %d colours are an RGB PNG 128 x %d' % (path, length, 8 * ((length + 15) // 16)))
+        out = bytearray()
+        for i in range(length):
+            x, y = 8 * (i % 16), 8 * (i // 16)
+            colour = im.getpixel((x, y))
+            if any(im.getpixel((x + dx, y + dy)) != colour for dx in range(8) for dy in range(8)) or colour not in back:
+                raise ValueError('%s: colour %d is not one ULA+ colour over its 8 x 8 square' % (path, i))
+            out.append(back[colour])
+    return bytes(out)
+
+
+# ---- nxc.super-tank-simulator-scenery-zx0@1 ----
+
+STS_TABLES = 0x7990 - 0x7200        # page 27's TIDX (7 x 256), LVSEC (16), L2PAL (128) in the entry after n
+STS_PAGES = tuple(range(48, 60)) + tuple(range(64, 72))
+STS_LAYOUT = 'nxc-sts-layout'
+
+
+def sts_decode(entry):
+    """The entry -> (page 27's 1,936 table bytes, {page: 8K}) as the game's reader leaves them."""
+    from .nxc import unzx0
+    n = entry[0]
+    pages = {}
+    for k in range(n):
+        d = 1 + STS_TABLES + 5 * k
+        pg, off, ln = entry[d], int.from_bytes(entry[d + 1:d + 3], 'little'), int.from_bytes(entry[d + 3:d + 5], 'little')
+        out = unzx0(entry[off:off + ln])
+        if len(out) != 8192:
+            raise ValueError('page %d: %d bytes unpacked' % (pg, len(out)))
+        pages[pg] = bytes(out)
+    return bytes(entry[1:1 + STS_TABLES]), pages
+
+
+def sts_export(entry):
+    """-> PNG bytes (the codec's layout above). The layout chunk: {sections: [{levels, tiles: {tile: slot}}]}."""
+    import json
+    area, pages = sts_decode(entry)
+    if sorted(pages) != list(STS_PAGES) or any(pages[p] != pages[p + 6] for p in range(48, 54)):
+        raise ValueError('the entry fills pages %s, not both Layer 2 buffers alike and pages 64-71' % sorted(pages))
+    px = bytearray(256 * 448)
+    panel = b''.join(pages[p] for p in range(48, 54))
+    px[:256 * 192] = panel
+    for k, pg in enumerate(range(64, 72)):
+        bx, by = 128 * (k % 2), 192 + 64 * (k // 2)
+        for slot in range(128):
+            sx, sy = bx + 8 * (slot % 16), by + 8 * (slot // 16)
+            for y in range(8):
+                px[(sy + y) * 256 + sx:(sy + y) * 256 + sx + 8] = pages[pg][slot * 64 + y * 8:slot * 64 + y * 8 + 8]
+    tidx, lvsec, pal = area[:1792], area[1792:1808], area[1808:]
+    layout = {'sections': [{'levels': [lv for lv in range(16) if lvsec[lv] == s],
+                            'tiles': {str(t): tidx[s * 256 + t] - 1 for t in range(256) if tidx[s * 256 + t]}}
+                           for s in range(7)],
+              'levels_without_section': [lv for lv in range(16) if lvsec[lv] == 255]}
+    im = Image.frombytes('P', (256, 448), bytes(px))
+    im.putpalette([v for i in range(64) for v in _rgb(pal[2 * i], pal[2 * i + 1])] + [0] * 576)
+    info = PngImagePlugin.PngInfo()
+    info.add_text(L2_CHUNK, bytes(pal).hex())
+    info.add_text(STS_LAYOUT, json.dumps(layout, sort_keys=True))
+    out = io.BytesIO()
+    im.save(out, 'PNG', pnginfo=info)
+    return out.getvalue()
+
+
 # ---- nxc.match-day-pitch-zx0@1 ----
 # The entry: n (1 to 255), n colours (two bytes each, as NEXTREG 0x44 takes them), 34 stream lengths (u16), 34 ZX0
 # streams, each one 8K page: pages 0-31 the pitch (column x at page x / 32, (x % 32) * 256 + row, rows 0-183), pages
@@ -708,6 +836,76 @@ def md_pitch_png(palette, pages):
     out = io.BytesIO()
     im.save(out, 'PNG', pnginfo=info)
     return out.getvalue()
+
+
+def ny_backdrop_export(raw, first):
+    """The entry -> PNG bytes."""
+    return ny_backdrop_png(*ny_backdrop_planes(raw), first)
+
+
+def ny_backdrop_import(path, first):
+    """The PNG -> (32 palette bytes, 49,152 pixels). A colour whose RGB is the chunk's keeps the chunk's two bytes; a
+    changed colour gets its RGB at 9 bits."""
+    with Image.open(path) as im:
+        if im.mode != 'P' or im.size != (256, 192):
+            raise ValueError('%s: a Nodes of Yesod plane is an indexed PNG 256 x 192' % path)
+        pix = im.tobytes()
+        rgb = (im.getpalette() or []) + [0] * 768
+        kept = bytes.fromhex(im.text.get(L2_CHUNK, '')) if hasattr(im, 'text') else b''
+    if any(not first <= v < first + 16 for v in pix):
+        raise ValueError('%s: palette numbers %d to %d only' % (path, first, first + 15))
+    palette = bytearray()
+    for i in range(16):
+        colour = tuple(rgb[3 * (first + i):3 * (first + i) + 3])
+        hi, lo = (kept[2 * i], kept[2 * i + 1]) if len(kept) == 32 else _nine(colour)
+        if _rgb(hi, lo) != colour:
+            hi, lo = _nine(colour)
+        palette += bytes((hi, lo))
+    return bytes(palette), bytes(pix)
+
+
+def sts_import(path):
+    """-> (page 27's 1,936 table bytes, {page: 8K}). A colour whose RGB is the chunk's keeps the chunk's two bytes; a
+    changed one gets its RGB at 9 bits (index 0 stays the see-through 0xE3)."""
+    import json
+    with Image.open(path) as im:
+        if im.mode != 'P' or im.size != (256, 448):
+            raise ValueError('%s: the painted scenery is an indexed PNG 256 x 448' % path)
+        px = im.tobytes()
+        rgb = (im.getpalette() or []) + [0] * 768
+        kept = bytes.fromhex(im.text.get(L2_CHUNK, ''))
+        layout = json.loads(im.text.get(STS_LAYOUT, '{}'))
+    if len(kept) != 128 or len(layout.get('sections', [])) != 7:
+        raise ValueError('%s: its palette chunk (128 bytes) or layout chunk (7 sections) is missing' % path)
+    if max(px) > 63:
+        raise ValueError('%s: the painting uses palette indices 0 to 63' % path)
+    pal = bytearray()
+    for i in range(64):
+        hi, lo = kept[2 * i], kept[2 * i + 1]
+        if i and _rgb(hi, lo) != tuple(rgb[3 * i:3 * i + 3]):
+            hi, lo = _nine(rgb[3 * i:3 * i + 3])
+        pal += bytes((hi, lo))
+    tidx, lvsec = bytearray(7 * 256), bytearray(b'\xff' * 16)
+    for s, sec in enumerate(layout['sections']):
+        for lv in sec['levels']:
+            lvsec[lv] = s
+        for t, slot in sec['tiles'].items():
+            if not 0 <= int(t) < 256 or not 0 <= slot < 128:
+                raise ValueError('%s: section %d tile %s slot %s' % (path, s, t, slot))
+            tidx[s * 256 + int(t)] = slot + 1
+    pages = {}
+    panel = px[:256 * 192]
+    for i in range(6):
+        pages[48 + i] = pages[54 + i] = bytes(panel[i * 8192:(i + 1) * 8192])
+    for k, pg in enumerate(range(64, 72)):
+        bx, by = 128 * (k % 2), 192 + 64 * (k // 2)
+        page = bytearray(8192)
+        for slot in range(128):
+            sx, sy = bx + 8 * (slot % 16), by + 8 * (slot // 16)
+            for y in range(8):
+                page[slot * 64 + y * 8:slot * 64 + y * 8 + 8] = px[(sy + y) * 256 + sx:(sy + y) * 256 + sx + 8]
+        pages[pg] = bytes(page)
+    return bytes(tidx) + bytes(lvsec) + bytes(pal), pages
 
 
 def md_pitch_import(path):
@@ -821,6 +1019,16 @@ def export_pending(doc, patch, game, packs, folder):
                 open(path, "w", encoding="utf-8", newline="").write(data)
             else:
                 open(path, "wb").write(data)
+        elif a["codec"] == "nxc.nodes-of-yesod-backdrop-zx0@1":
+            raw = nxb.entry(packs[a["params"]["pack"]], int(a["params"]["key"], 16))
+            if raw is None:
+                raise ValueError("%s: entry %s is not in %s, or fails its CRC" % (key, a["params"]["key"], a["params"]["pack"]))
+            open(path, "wb").write(ny_backdrop_export(raw, a["params"]["first"]))
+        elif a["codec"] == "nxc.super-tank-simulator-scenery-zx0@1":
+            raw = nxb.entry(packs[a["params"]["pack"]], int(a["params"]["key"], 16))
+            if raw is None:
+                raise ValueError("%s: entry %s is not in %s, or fails its CRC" % (key, a["params"]["key"], a["params"]["pack"]))
+            open(path, "wb").write(sts_export(raw))
         elif a["codec"] == "nxc.match-day-pitch-zx0@1":
             raw = nxb.entry(packs[a["params"]["pack"]], int(a["params"]["key"], 16))
             if raw is None:
@@ -878,6 +1086,12 @@ def import_file(a, path, original=None):
         return tilemap8_import(path, length, p["columns"], p["rows"])
     if codec == "nxc.next-palette-8bit@1":
         return palette8_import(path, length)
+    if codec == "nxc.nodes-of-yesod-backdrop-zx0@1":
+        return ny_backdrop_import(path, a["params"]["first"])
+    if codec == "nxc.ula-plus-palette@1":
+        return ulaplus_import(path, length)
+    if codec == "nxc.super-tank-simulator-scenery-zx0@1":
+        return sts_import(path)
     if codec == "nxc.match-day-pitch-zx0@1":
         return md_pitch_import(path)
     raise ValueError("no importer for %s" % codec)
@@ -1006,6 +1220,12 @@ def selfcheck():
             a = dict(codec=codec, params=params, spans=[dict(bank=0, offset=0, length=len(data))])
             if import_file(a, f) != data:
                 bad.append('%s: not the same after export and import' % codec)
+        for first in (0, 16):
+            ny_pal = bytes(rnd.randrange(256) if k % 2 == 0 else rnd.randrange(2) for k in range(32))
+            ny_pix = bytes(first + rnd.randrange(16) for _ in range(256 * 192))
+            open(p + '.ny.png', 'wb').write(ny_backdrop_png(ny_pal, ny_pix, first))
+            if ny_backdrop_import(p + '.ny.png', first) != (ny_pal, ny_pix):
+                bad.append('nxc.nodes-of-yesod-backdrop-zx0@1: not the same after export and import')
     return bad
 
 

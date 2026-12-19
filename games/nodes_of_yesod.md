@@ -4,12 +4,30 @@ Owner release status (2026-11-05): **shipped, same as Pyjamarama**, as reported 
 
 Imported all 456 edited pixels across 12 mole/enemy-spaceman graphics from the owner's latest sheet. Every edit uses an exact palette colour and stays inside the existing silhouette. The red enemy visors, white suit/boot cleanup, yellow equipment and revised mole details are included exactly as painted. The separate HUD portrait is unchanged. Patch and colours: Jon Attree. NexClash: Dean Woodyatt. The local build and loader evidence below remains unchanged; hardware is unverified.
 
+## 1.8: Painted scenery read from the picture pack (branch nxb-nodes-of-yesod, 2026-12-16)
+Menu as 1.7's (1-7 cheats, 8 clash fix, 9 Enhanced, 0 the planes' line, ENTER plays); line 0 is renamed Backdrops ->
+Painted scenery, off by default, its help as 1.7's. The sky and the cavern walls left the .nxc for the two entries of
+the .nxb beside it (codec nxc.nodes-of-yesod-backdrop-zx0@1: 16 colours, six pages, ZX0 streams; 3,446 bytes), read
+once by s_pack at the start of setup through the shared reader in bank 24: about 125 ms (6.3 frames), never in play.
+Unless both entries pass, backdrop_enabled is 0 and the game plays as the default build (black backgrounds). Every
+build differs from 1.7's in bank 10 (setup) alone, less banks 18-23, plus bank 24. Software checks (no Next yet):
+`auto`, 143 min: 48 recordings, 243,719 frames IDENTICAL in six looks (default, Enhanced, Painted scenery, both, the
+last two with no pack); with the pack Layer 2 at all 148,683 player updates (sky 6,319, cavern walls 142,364), never
+without, hidden at all 667 redraws; unit PASS; negatives 26/26 + 3 Layer 2 + 6 pack read; 44 start-up read checks on
+a simulated card; ROM paths pass; pace IDENTICAL. OverSpec under NextZXOS: pack, both, missing, damaged, another
+game's pack, off and the release with nxc main's loader all play. Round trip: 11 assets back unchanged, .nxc, .nxb and
+.nfo rebuilt byte for byte, an edit reaches the build; nxcr_check_release (nxc main and PR #78): no warning, 0 pending.
+Release candidate and test build: test/Nodes of Yesod 1.8 nxb; not stamped. The rest:
+evidence/2026-12-16-nxb-nodes-of-yesod/README.md.
+
 ## Art and builds in this repo (2026-11-06)
 - The Backdrops option's sky and cavern planes and the Enhanced HUD portrait are original art by Jon Attree / NextTang:
-  assets/nodes_of_yesod/ (indexed planes, RGB333 palettes, the PNGs they were encoded from, the HUD tile map).
+  assets/nodes_of_yesod/ (indexed planes, RGB333 palettes, the PNGs they were encoded from, the HUD tile map). From 1.8
+  the planes are the .nxb's two entries (`auto` writes it beside the builds), not banks of the .nex.
 - `auto` builds all four .nxc variants: sprites (default), enhanced (the painted map + palette + HUD), backdrops and
   enhanced_backdrops. Each is byte for byte the published .nxc 1.5 --bare apart from the NEX loading-screen block
-  (header flag bit 1 + the tape's 6,912-byte picture) that the packager adds.
+  (header flag bit 1 + the tape's 6,912-byte picture) that the packager adds. 1.8's (below) are not 1.7's: no planes,
+  the pack's reader in bank 24.
 - 1.6: with nodes_of_yesod_loading.scr beside the snapshot (the 128K .tap's screen, MD5 3afc5168, game data, local only)
   auto also writes the four sets' _loading.nex = the published .nxc 1.6 --bare: default 71a5351b, Enhanced 59d95f3a,
   Backdrops 6a2597ef, Enhanced + Backdrops b9928a6e. Art banks (patterns, palettes, HUD, backdrops) as 1.5.
@@ -79,6 +97,8 @@ All writes stay in this Nodes run and its private clone. Other games, shared eng
 Techniques: detect.gameplay-screen-readers
 
 ## Open
+- 1.8: not yet played on a Next or by the owner. nxc main's loader (18018c5) gives the game no path and shows the line
+  `[ ON]` without the pack, so the release candidate shows black backgrounds until the new loader is out.
 - The two window lessons below, for card patch.pace-limiter when it has room under its 600-word budget.
 - Seed 3 of the pace runs parts at update 1197 on object 10; not traced. Stretch +3.7 at u601 of seed 4; not traced.
 
@@ -96,10 +116,15 @@ Techniques: detect.gameplay-screen-readers
 - [kb lesson.pace-fixture-and-control: pace audit state lists] Before trusting lockstep on a figure-heavy game, put the objects' own bytes in the state list and read every source of chance: a time-dependent read in front of a fixed random sequence moves the sequence. The audit's list, picked from addresses that agreed, could not see it.
 - [local: R span entry count] Code added to e_blit before ny_r_begin moves the count original_m1 subtracts (59 -> 84): the replay's R compare caught it at every copy, and JNext's lockstep with R fixed per site could not.
 - [kb lesson.original-time-by-running-it: fit by size] Screen contention moves a copy's cost 5% by scene; a fit by rows and columns is unbiased over a stretch, and the carry takes up the rest.
+- [local: a page mapped at two slots is one page] 1.8's start-up read test machine (a copy per slot) lost the cavern
+  entry when a stale slot-5 copy of page 50 overwrote the reader's write through slot 6; SetupMachine.sync merges
+  every aliased slot's changes (observed). Its unlisted pages start as a junk pattern, not zeros: a plane never
+  written must not look like one left untouched (observed).
 - [local: a negative control must be run to the frame where its target happens] A control whose event first comes late in a long recording (game over at frame 22,132) looks undetectable under a fixed 2,000-frame budget; and a state the screen compare cannot see (a clip bottom with no figure below it) needs a direct check of that state, not a longer replay.
 
 ## Lesson use
 - [none: no lesson was read for this verifier fix; the cause came from the run's own report]
+- [none: 1.8 followed 3D Stock Car 1.2 (docs/formats/NXB.md, asm/lib/nxb_reader.asm), not a lesson]
 
 ## Friction
 
@@ -108,6 +133,8 @@ Techniques: detect.gameplay-screen-readers
 - environment: [local: native JNext quiet comparison is deterministic for this pair] Player and AY event cycles match exactly.
 - hand-rolled: [local: direct NEX/sheet checks guard the import boundary] Reused the independent pixel-address checker and transparency-mask comparison.
 - scratch: [local: reproduction scripts belong with this owner revision] Kept owner03 scripts, staged source and evidence inside the owned run.
+- hand-rolled: [local: 1.8's start-up read test machine] SetupMachine (slots 4-7, the stub's pages) is the game's own,
+  on nexclash/nxbreader.py's card model; the release scripts stay in evidence/2026-12-16-nxb-nodes-of-yesod.
 
 ## Technique use
 
@@ -120,3 +147,5 @@ Techniques: detect.gameplay-screen-readers
 ## Stage log and next review
 
 2026-11-05: imported final owner sprite pass, checked exact pixels and binary scope, ran targeted proof/unit/native regression and four-way loader rebuild, packaged v1.5 and exported owner03 sheets. Owner now lists Nodes as shipped alongside Pyjamarama. Death-only breakup is a follow-up; no fix is claimed. Hardware remains unverified.
+
+2026-12-16: 1.8 (branch nxb-nodes-of-yesod): the painted planes moved to the .nxb, read at start-up; the line renamed Painted scenery; the full verify, the OverSpec cases and the recipe round trip; release candidate and test build in test/Nodes of Yesod 1.8 nxb. Not stamped; hardware untested.

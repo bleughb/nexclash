@@ -5146,14 +5146,15 @@
    "doc": "nodes_of_yesod.md",
    "nex": {
     "plain": "7f24d66a5c649eab0b9202287c62af8d",
-    "sprites": "5303d5e8866f4123cb9e30ec6cde91e4",
-    "enhanced": "8553f1e57019b63e348ec35b2e1dbf46",
-    "backdrops": "efbde4756feaa085f64837948c8a36a8",
-    "enhanced_backdrops": "b98f2a7213c566b3364ca1743ca07bc6",
-    "sprites_loading": "c129b0decc7c11971581ea57b7337857",
-    "enhanced_loading": "cee16a75581f01be8a7c3623cac610a4",
-    "backdrops_loading": "b325e2ea42bcadd1159486a53f75eda4",
-    "enhanced_backdrops_loading": "7d1e685a6dcc3d0b68159cb7e3e8f30f"
+    "sprites": "70915970232cf745aec00d6ba046eedb",
+    "enhanced": "4ebd1687d66408f61a58f80f6b5f3a5c",
+    "backdrops": "0761fb1eadf8d35e325a57c5b8d27448",
+    "enhanced_backdrops": "2a171a7c6ae768de37dd63e89644fdf3",
+    "sprites_loading": "f4c050769b8d2ad7636bdd8848660ad3",
+    "enhanced_loading": "c41f63b0eaa38e90aa384f793a250513",
+    "backdrops_loading": "d3727cf45ad73d0cb9a024f665866b15",
+    "enhanced_backdrops_loading": "6eddcc04d11bd01ab8ca6dd4be198256",
+    "pack": "7902d37b525ad362d1c06222c859ff44"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -5166,14 +5167,15 @@
      "proof": "differential",
      "nex": {
       "plain": "7f24d66a5c649eab0b9202287c62af8d",
-      "sprites": "5303d5e8866f4123cb9e30ec6cde91e4",
-      "enhanced": "8553f1e57019b63e348ec35b2e1dbf46",
-      "backdrops": "efbde4756feaa085f64837948c8a36a8",
-      "enhanced_backdrops": "b98f2a7213c566b3364ca1743ca07bc6",
-      "sprites_loading": "c129b0decc7c11971581ea57b7337857",
-      "enhanced_loading": "cee16a75581f01be8a7c3623cac610a4",
-      "backdrops_loading": "b325e2ea42bcadd1159486a53f75eda4",
-      "enhanced_backdrops_loading": "7d1e685a6dcc3d0b68159cb7e3e8f30f"
+      "sprites": "70915970232cf745aec00d6ba046eedb",
+      "enhanced": "4ebd1687d66408f61a58f80f6b5f3a5c",
+      "backdrops": "0761fb1eadf8d35e325a57c5b8d27448",
+      "enhanced_backdrops": "2a171a7c6ae768de37dd63e89644fdf3",
+      "sprites_loading": "f4c050769b8d2ad7636bdd8848660ad3",
+      "enhanced_loading": "c41f63b0eaa38e90aa384f793a250513",
+      "backdrops_loading": "d3727cf45ad73d0cb9a024f665866b15",
+      "enhanced_backdrops_loading": "6eddcc04d11bd01ab8ca6dd4be198256",
+      "pack": "7902d37b525ad362d1c06222c859ff44"
      },
      "grade": "human-played"
     }
@@ -6774,13 +6776,14 @@
    "doc": "super_tank_simulator.md",
    "nex": {
     "plain": "4a2b31422108212c9c0a6913d9dd9d27",
-    "sprites": "8c0108dbc12e7e94855c4bc95867f67b",
-    "option_enhanced": "403f83d1d80148b36e37606ccb7fbb1a",
-    "option_scenery": "ea4c0b36a2c6ccb4f6fc3a36c2a56de8",
-    "option_lives": "755243e54a4b8e056cd6b8c85971c0df",
-    "option_immunity": "2ee8c80bc8bec24e3c64f7111e721cc6",
-    "option_level2": "89325a0687863f61889a30f271d54065",
-    "option_painted": "82367ab1d641e8bd9922478e64898257"
+    "sprites": "c3ca92cde600fcd37c8ce18890eb1197",
+    "option_enhanced": "6fdf5a81453e36210286f3e1cbc42735",
+    "option_scenery": "1a928bd112af946bec289de7eb0bb40a",
+    "option_lives": "afb10ebdfc0b05425b0e4d9a606000bd",
+    "option_immunity": "a88a48059c5e70400df2794d9c89fe93",
+    "option_level2": "06e20e4e80719c8103da087a80f3fbfa",
+    "option_painted": "d3d7908b3a7851e557ce700631fe1429",
+    "pack": "26ccd445178e55b474754f27ba5ef690"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -6793,13 +6796,14 @@
      "proof": "differential",
      "nex": {
       "plain": "4a2b31422108212c9c0a6913d9dd9d27",
-      "sprites": "8c0108dbc12e7e94855c4bc95867f67b",
-      "option_enhanced": "403f83d1d80148b36e37606ccb7fbb1a",
-      "option_scenery": "ea4c0b36a2c6ccb4f6fc3a36c2a56de8",
-      "option_lives": "755243e54a4b8e056cd6b8c85971c0df",
-      "option_immunity": "2ee8c80bc8bec24e3c64f7111e721cc6",
-      "option_level2": "89325a0687863f61889a30f271d54065",
-      "option_painted": "82367ab1d641e8bd9922478e64898257"
+      "sprites": "c3ca92cde600fcd37c8ce18890eb1197",
+      "option_enhanced": "6fdf5a81453e36210286f3e1cbc42735",
+      "option_scenery": "1a928bd112af946bec289de7eb0bb40a",
+      "option_lives": "afb10ebdfc0b05425b0e4d9a606000bd",
+      "option_immunity": "a88a48059c5e70400df2794d9c89fe93",
+      "option_level2": "06e20e4e80719c8103da087a80f3fbfa",
+      "option_painted": "d3d7908b3a7851e557ce700631fe1429",
+      "pack": "26ccd445178e55b474754f27ba5ef690"
      },
      "grade": "machine-played"
     }
