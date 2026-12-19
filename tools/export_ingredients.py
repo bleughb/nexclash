@@ -13,7 +13,8 @@ GAME is the record's name (docs/records/GAME.json). What goes in:
   - title: the record's.
   - trainers: the published recipe's cheats (--recipe), by name, each with `implemented` naming that recipe. The
     standard IDs where the name is one of them, else game.<name>.
-  - credits: the recipe's, plus the adapter's.
+  - credits: Jon's only (the recipe's credits to anyone else are left out, and an adapter crediting anyone else stops
+    the export).
   - palettes and art: from the game's adapter, tools/ingredients/GAME.py (`export(ctx)`), if it has one. Each painted
     figure records the original frame's shape hash, read from the player's own file; every colour stays the painter's
     (renamed to the format's levels, never reduced).
@@ -47,6 +48,7 @@ ITEM_ID = re.compile(r'^[a-z][a-z0-9._-]*$')
 FLOOR = [n * 255 // 7 for n in range(8)]          # the format's 3-bit levels
 ROUNDED = [round(n * 255 / 7) for n in range(8)]   # the same levels as painters' PNGs often write them
 ZX_TIER = {'pixel_clock_hz': 7000000, 'rows_per_scanline': 1}
+CREDIT_WHO = 'Jon Attree'      # a pack exported from here credits Jon only (docs/formats/NXC_COMMON.md)
 ROLES = ('patch', 'colours', 'art', 'translation', 'font', 'audio', 'reverse-engineering', 'project-lead')
 # A pack carries no CPU address, bank or offset: refused in every label and note this tool writes.
 NO_PLACE = [re.compile(p) for p in (
@@ -276,8 +278,9 @@ def run_checker(nxc_common, pack_dir):
             if os.path.isdir(src):
                 shutil.copytree(src, os.path.join(tmp, d), ignore=shutil.ignore_patterns('__pycache__'))
         shutil.copytree(pack_dir, os.path.join(tmp, 'ingredients', gid))
-        r = subprocess.run([sys.executable, '-P', os.path.join(tmp, 'tools', 'check_format.py'), gid],   # -P: no script dir or cwd first; user site kept
-                           capture_output=True, text=True)
+        safe = ['-P'] if sys.version_info >= (3, 11) else []     # -P (3.11+): no script dir or cwd first; user site kept
+        r = subprocess.run([sys.executable] + safe + [os.path.join(tmp, 'tools', 'check_format.py'), gid],
+                           capture_output=True, text=True, cwd=tmp)
         return r.returncode, (r.stdout + r.stderr).strip()
 
 
@@ -385,7 +388,11 @@ def export(a):
         for t in recipe['doc'].get('catalogue', {}).get('trainers', []):
             pack.trainer(t['name'], impl)
         for c in recipe['doc'].get('credits', []):
-            pack.credit(c['who'], c['role'].lower())
+            if c['who'] == CREDIT_WHO:
+                pack.credit(c['who'], c['role'].lower())
+            else:
+                report['left_out'].append('the recipe\'s credit to someone else (%s): a pack credits %s only'
+                                          % (c['role'], CREDIT_WHO))
     else:
         report['left_out'].append('trainers and credits: no --recipe')
     adapter = load_adapter(a.game_name)
@@ -396,6 +403,9 @@ def export(a):
         report['left_out'] += out.get('left_out', [])
     else:
         report['left_out'].append('palettes and art: no adapter tools/ingredients/%s.py' % a.game_name)
+    others = sorted({c['who'] for c in pack.doc.get('credits', []) if c['who'] != CREDIT_WHO})
+    if others:
+        raise ExportError('a pack credits %s only; the adapter credits %s' % (CREDIT_WHO, ', '.join(others)))
     dest = write_pack(pack, a.out, a.into)
     doc = json.load(open(os.path.join(dest, 'ingredients.json'), encoding='utf-8'))
     report.update(game_id=gid, pack=dest, sections={k: len(v) for k, v in doc.items() if isinstance(v, (dict, list))})
