@@ -1,0 +1,106 @@
+{
+ "game": "rex",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xB296",
+   "bytes": "d5b7c203b3",
+   "mask": "ffffffffff",
+   "note": "the figure plotter (player 0x96CD/0x972D/0x9BF0, enemies 0xBD0E): PUSH DE / OR A / JP NZ,flip branch. A = mirror flag, HL = shift table, DE = graphic. Patched: JP to e_plot (records the figure, then runs the displaced PUSH DE / OR A / JP NZ)"
+  },
+  {
+   "name": "local.plotter.body",
+   "addr": "0xB29B",
+   "bytes": "3a48a2e6",
+   "mask": "ffffffff",
+   "note": "the plotter body after the JP NZ (normal orientation): LD A,(x) / AND 7. e_plot continues here when A = 0"
+  },
+  {
+   "name": "local.plotter.flip",
+   "addr": "0xB303",
+   "bytes": "3a48a211",
+   "mask": "ffffffff",
+   "note": "the plotter flip branch: LD A,(x) / LD DE,7. e_plot continues here when A != 0"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0xB2F3",
+   "bytes": "1ab677132310f9",
+   "mask": "ffffffffffffff",
+   "note": "the normal store loop: LD A,(DE) / OR (HL) / LD (HL),A / INC DE / INC HL / DJNZ. Patched: the LD (HL),A at +2 becomes NOP (the figure stays out of the back buffer; same flags and registers)"
+  },
+  {
+   "name": "local.plotter.write_flip",
+   "addr": "0xB36D",
+   "bytes": "7ee1d1b677132b10ed",
+   "mask": "ffffffffffffffffff",
+   "note": "the flip store loop: LD A,(HL) (mirror table) / POP HL / POP DE / OR (HL) / LD (HL),A / INC DE / DEC HL / DJNZ. Patched: the LD (HL),A at +4 becomes NOP"
+  },
+  {
+   "name": "local.plotter.buffer_base",
+   "addr": "0xB2C1",
+   "bytes": "11ffe819",
+   "mask": "ffffffff",
+   "note": "LD DE,back buffer base (row y at base + 32*y + x/8) / ADD HL,DE: the buffer layout the sprite placement follows"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xA432",
+   "bytes": "ed732ca231caac21ffea01b013",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "the back buffer to screen copier: LD (sp save),SP / LD SP,row table / LD HL,buffer row 16 - 1 / LD BC,168*30. 30 bytes per row, buffer rows 16-183 to screen lines 24-191"
+  },
+  {
+   "name": "copier.exit",
+   "addr": "0xA482",
+   "bytes": "ed7b2ca2c9",
+   "mask": "ffffffffff",
+   "note": "copier tail: LD SP,(sp save) / RET. Patched: JP to e_commit (does the LD SP and RET itself; shows the frame's figures as sprites)"
+  },
+  {
+   "name": "local.copier.rows",
+   "addr": "0xACCA",
+   "kind": "data",
+   "bytes": "60406041604260436044604560466047",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the copier's screen row table (168 words, screen line 24 + i)"
+  },
+  {
+   "name": "mask.table",
+   "addr": "0xAE52",
+   "kind": "data",
+   "bytes": "008040c020a060e0109050d030b070f0",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "byte mirror table (256 bytes) the flip branch reads"
+  },
+  {
+   "name": "local.plot.args",
+   "kind": "value",
+   "value": "0xA248",
+   "note": "plot arguments (4 bytes): x pixel (the plotter leaves x/8 here), y buffer row, width bytes, height rows"
+  },
+  {
+   "name": "local.plot.override",
+   "kind": "value",
+   "value": "0xA1CC",
+   "note": "plot override (3 bytes): bit 7 of the first byte set -> the graphic is the word at +1 instead of graphic + shift table entry"
+  },
+  {
+   "name": "start.tail",
+   "addr": "0x5B00",
+   "kind": "data",
+   "bytes": "f5c501fd7f3a5c5bee10f3325c5bed79",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the 128K ROM's paging routines in the printer buffer: never run, never read before written in the recording (survey printer_buffer read_before_write 0); the start-up tail goes here"
+  },
+  {
+   "name": "local.copier.sp_save",
+   "kind": "value",
+   "value": "0xA22C",
+   "note": "the copier keeps the caller SP here (LD SP,(this) at copier.exit)"
+  }
+ ]
+}
