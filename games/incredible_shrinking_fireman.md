@@ -1,6 +1,6 @@
 # The Incredible Shrinking Fireman (Mastertronic, 1986) - engine: none yet (phase A in progress)
 
-Reference: specnext/reference/incredible_shrinking_fireman/ (incredible_shrinking_fireman.z80 from
+Reference: specnext/reference/incredible_shrinking_fireman-add-OPUS/ (the original
 Incredible_Shrinking_Fireman_The_1986_Mastertronic.z80, + .rzx "incrediblefireman.rzx", Dean 2026-10-25).
 No STATUS row / evidence record / engine yet.
 

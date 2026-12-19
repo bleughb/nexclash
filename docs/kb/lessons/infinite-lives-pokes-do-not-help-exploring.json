@@ -1,0 +1,25 @@
+{
+ "id": "lesson.infinite-lives-pokes-do-not-help-exploring",
+ "kind": "failed-approach",
+ "claim": "FAILURE: infinite-lives and immunity pokes do not help a machine player explore: the recorder's room count did not change (median change 0); its failures are start keys, menus and inputs, not deaths.",
+ "limit": "Level-select pokes helped in a few forced cases; poked recordings still replay in sync.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "64 games recorded with and without lives or immunity pokes: rooms changed in 7 (up in 2, down in 5), median change 0. Level select helped only in a few cases (Monty on the Run, Fairlight, Bubble Bobble).",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "pokes",
+  "infinite lives",
+  "immunity",
+  "recorder",
+  "explore",
+  "rooms"
+ ],
+ "review": "extracted",
+ "as_of": "1.2.0"
+}

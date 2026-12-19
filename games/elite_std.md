@@ -4,11 +4,11 @@ Techniques: `patch.inbetween-views`, `patch.whole-altrom-image`
 
 ## Next session
 Stage: 2 (build)   State: M8 SD save / load 2026-11-24 (## SD save); title speed 2026-11-28
-Inputs: C:\1NEXT\elite_work\tapes\t1.tap ([a]), ejcv.tap (= t8, Joystick), e128.tap (original); work folder C:\1NEXT\elite_work\std    Branch: add-elite
+Inputs: t1.tap ([a]), ejcv.tap (= t8, Joystick), e128.tap (original) in the local work folder's tapes; work folder std    Branch: add-elite
 Checks: verify (full scenario set) a / jcv / e128 all cases PASS + title renders ok + negative controls caught; CSpect: title (frames) -> launch -> flight, all three
 Pending user answers: none
 Start with: `python -m nexclash.elite_std start TAPE start.z80` then `python nexclash.py auto start.z80 [--quick 1]`
-Read: this file, games/elite.md (the hack engine: Build plan / Lessons), games/elite_hack.md, C:\1NEXT\elite_work\STD_NOTES.md
+Read: this file, games/elite.md (the hack engine: Build plan / Lessons), games/elite_hack.md, the local work folder's STD_NOTES.md
 Open: ## Smooth title ship (M5, 2026-11-23; asm/elite_std_hooks.asm, elite_std.py VERSIONS[v]['ttl'], elite_std_verify title cases)
 - Goal (owner): the title ship turns at the original's angular speed but is drawn every frame (50 fps), mono, same
   models, same look; flight unchanged. Both rotating-ship screens are covered: "Load New Commander (Y/N)?" (a, e128;
@@ -56,7 +56,7 @@ All three are 48K games (no 7FFD, no AY; ELITE128's banks 1, 3, 4, 6 stay empty)
 pass, B 4.0; interrupts every frame in both layouts. The hack is layout A with its changes: its toggles (M4) fit a / jcv,
 e128 would need them relocated.
 
-## Survey (M1, 2026-11-23; C:\1NEXT\elite_work\std\survey.py / access.py / ports.py, scripted keys)
+## Survey (M1, 2026-11-23; local work folder std\survey.py / access.py / ports.py, scripted keys)
 Layout A [observed]:
 | Item | Standard (measured) | Hack (games/elite.md) |
 |---|---|---|
@@ -87,7 +87,7 @@ Encounter dispatcher (layout A 0xB867, B 0xF2CA; A = event, high nibble a count)
 - Coverage [observed: coverage.py / kills.py, version a]: sun fills, planet, launch rings, stars, ship lines, 8 ship
   blueprints (station, title ship, types 1, 2, 3, 4, 5, 15), one kill (0xB703 SET 4 in combat_e9), a type-1 spawn in
   the missile case (combat_missile never hits: the four event-1 ships ECM it).
-- Gap cases (2026-11-24, GAPS in elite_std_verify.py; recipes proven by free runs in C:\1NEXT\elite_work\std\gaps\A|B):
+- Gap cases (2026-11-24, GAPS in elite_std_verify.py; recipes proven by free runs in the local work folder, std\gaps\A|B):
   flight state + equipment pokes (A 0xD082-0xD08D, B 0xA844-0xA84F) or events, then docking computer, escape pod, energy
   bomb, galactic hyperdrive (G+H), in-system jump, game over (A: planet poked onto us; B: event 2, shields 0), explosion,
   missile hit (B pokes 0xA871 / 0xA872 past the target's ECM test 0xF81B: not natural play). A case that does not execute
@@ -105,15 +105,13 @@ path for every bus byte, the rest of the alt ROM = Sinclair's) with the negative
 (--quick: six cases). CSpect 3.x (MCP), all three: title, N / SPACE -> status page, 1 -> launch -> Front View, flying;
 I = 0x39 and PC caught at 0x3A3A once (jcv). Hardware: not tried.
 
-## NXC (M4, 2026-11-23; C:\1NEXT\elite_work\std\nxc, scripts mkload.py, poke.py, hk.py, harness_screen.py)
+## NXC (M4, 2026-11-23; local work folder std\nxc, scripts mkload.py, poke.py, hk.py, harness_screen.py)
 - Tape targets: `nxc.py make Elite_<v>_loading.nex TAPE --start v/<v>.z80 --rom 2` (zx0: NXC_ZX0_DIR). All three rebuild
   byte for byte; e128 from its 0x716B start too (47,489 bytes from the tape, 462 carried). a: 45,296 / 477; jcv 42,963 / 4,170.
 - Loading screen: Elite.scr is on no tape. [a]'s main block starts with nearly the same picture (offset 222; 73 hidden
   bytes differ), jcv has none, e128's SCREEN$ (offset 172) says "128K VERSION". So the patch carries it: the build .nex
-  has Elite.scr as its header screen (byte 10 = 2, atom_ant.loading_nex) and INF1 `build_screen=nex` (C:\1NEXT
-xc	ools
-xc.py
-  in the nxc repo; the vendored nexclash/nxc.py has no build_screen). Shown at ENTER after the keyed check; no hold.
+  has Elite.scr as its header screen (byte 10 = 2, atom_ant.loading_nex) and INF1 `build_screen=nex` (nxc.py
+  in a local checkout of the nxc repo; the vendored nexclash/nxc.py has no build_screen). Shown at ENTER after the keyed check; no hold.
   Z80 harness of the real loader (harness_screen.py): .nex = the build, display = Elite.scr but the Patching line, all three.
   CSpect closes on any NEX header screen (games/castle_master.md), so CSpect runs use the plain .nex.
 - Toggle map (HACK_FUNCTIONS.md): the hack is a rewrite. Its gameplay code (NPC-vs-NPC engine 7A9E-7EDD and F92D-FAC9,
@@ -127,7 +125,7 @@ xc.py
   state with the same byte (poke.py); `auto` on it gives the byte-edited variant exactly and its lockstep verify (16 cases,
   combat_e1 = the pack spawner) PASSED against that toggled original. CSpect: pack injected at 0x74E4 -> 5 ships (a),
   4 (jcv), flying and firing. `--bare` with and without the toggle = the variants' MD5s.
-- Toggle 2 "Russian hack gameplay" (a, jcv; kind 4; owner option c): C:\1NEXT\elite_work\std\mkhack.py swaps in every
+- Toggle 2 "Russian hack gameplay" (a, jcv; kind 4; owner option c): the local std\mkhack.py swaps in every
   byte where the five hack snapshots agree and differ from the version's start state (about 13,600 bytes), keeping
   4000-5D6F, C000-CFFF (back buffer), D046, D04F-D0C8 (commander block / start code) and, for [a], BE00-BFFF (squares
   table its start code builds); bytes that vary between the hack snapshots stay standard. Engine versions `a_hack` /
@@ -150,7 +148,7 @@ xc.py
   every pass. CSpect [a]: status, launch, flight, pirates + event 2 injected, ships fly and attack. Not seen: an
   NPC-vs-NPC laser (7D25) or kill (7BF5), in our variant or in the hack's own snapshots over 2,500 frames after launch;
   docking (std: reached since 2026-11-24 by the gap case; the toggled build not tried).
-- M5 rebuild (2026-11-23, the smooth title ship; C:\1NEXT\elite_work\std\m5\mk5.py, mknxc.sh; M4 files in nxc\old\m4,
+- M5 rebuild (2026-11-23, the smooth title ship; local std\m5\mk5.py, mknxc.sh; M4 files in nxc\old\m4,
   out\m4, tg\m4): NXCs a 32,000 bytes, jcv 34,581, e128 17,993; `--bare` MD5s = the builds byte for byte:
   a plain 3853cf919f95d28660f381e812597086, packs 8080110641c7a9025317a0ba825f9dfe, hack 4391d41dd0ae8d7bc7f8a24594c555f9;
   jcv plain 991a8347c8184a9cd0f89670f0f5e715, packs fc26ed3aa8b13e0ca7cd747d1b773fb9, hack 603f0eb893811b6b485ec1ddaa47ea67;
@@ -229,12 +227,16 @@ xc.py
   ISR at 3.5 MHz), from a pass log in the hook page against the original's frames per pass [measured].
 - [local: Elite standard title] a page mapped at slot 1 over the alt ROM must carry the IM 2 table and the handler's
   JP at the same offsets, or an interrupt while it is mapped jumps into data [inferred: design; no failure seen].
+- [none: local paths reworded only]
 
 ## Technique use
 - tools/probes/sprite_leftovers.py: no help: not needed (no sprites) (2026-11-23)
 
+## Lesson use
+- [none: notes edit only]
+
 ## Friction
-- reuse: [local: Elite standard survey] survey.py / access.py / keyprobe.py / coverage.py are in C:\1NEXT\elite_work\std;
+- reuse: [local: Elite standard survey] survey.py / access.py / keyprobe.py / coverage.py are in the local work folder;
   to move to tools/probes once a second game reuses them. M5 reused the hack engine's dec_v / enc_v (asm/elite_render.inc,
   copied into asm/elite_std_hooks.asm: the two engines share no include).
 - retries: [local: elite_std_verify] the lockstep first diverged at a HALT: skoolkit's HALT reads T, so the build's T
@@ -243,6 +245,6 @@ xc.py
   differed from the base (the hack builds now carry bank 13 too).
 - environment: [none: reference is elite/DockingElite.z80, named by the elite record]
 - hand-rolled: [local: start state] the start .z80 is made by the engine (start_state), not by a toolkit command.
-- scratch: [local: work folder] run.py / scr.py / mkstart*.py / entry.py / inject.py / tryk.py in C:\1NEXT\elite_work\std;
+- scratch: [local: work folder] run.py / scr.py / mkstart*.py / entry.py / inject.py / tryk.py in the local work folder;
   M5: zdis.py, titlecost.py, titlepace.py, drawwrites.py, slotprobe.py, rcheck.py, rcheck2.py, grid5.py, m5\mk5.py,
   m5\mknxc.sh there (CSpect's debugger SAVE wrote no file: screenshots + PIL diffs instead).

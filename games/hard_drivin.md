@@ -3,8 +3,8 @@
 ## Next session
 Stage: route 2a phase 1 (exact speedups, gear fix, heading blend)    State: both routes stamped verified; hardware: route 1 plays like the original; route 2a "plays much better" (test 2); phase 1 build (test 3, 2026-11-24, core 3.03): "new builds work great on hardware" (user)
 Techniques: `patch.substep-updates`, `patch.inbetween-views`, `detect.pacing-structure`, `patch.pace-limiter`, `patch.restore-speed`, `patch.whole-altrom-image`, `verify.update-locked-pace`
-Inputs: C:\1NEXT\harddrivin_work (and C:\1NEXT\hd_reference\hard_drivin, same MD5s): hard_drivin.z80 (MD5 18809405, snapshot 0 of hard_drivin.rzx), hard_drivin.rzx (MD5 c649e04c, 22,116 frames), in\hd.tap (MD5 02e1f96c), in\hd.tzx (61f7d04c), in\hd.dsk ([a], 43a6bc4c). Game data: never in this repo; not yet in specnext/reference (a maintainer push: ask first).
-Branch: hd-phase1 (worktree C:\1NEXT\nexclash-hd, from main 7aa9961)    Commit: phase 1 uncommitted (main session reviews)
+Inputs: the local work folder (and a local reference copy, same MD5s): hard_drivin.z80 (MD5 18809405, snapshot 0 of hard_drivin.rzx), hard_drivin.rzx (MD5 c649e04c, 22,116 frames), in\hd.tap (MD5 02e1f96c), in\hd.tzx (61f7d04c), in\hd.dsk ([a], 43a6bc4c). Game data: never in this repo; not yet in specnext/reference (a maintainer push: ask first).
+Branch: hd-phase1 (own worktree, from main 7aa9961)    Commit: phase 1 uncommitted (main session reviews)
 Engine: nexclash/hard_drivin.py: route 1 (HDPatch, Next, verify, unit_tests, negative_patches), route 2a (StepsPatch,
   Spec, NextSteps, verify_steps, unit_tests_steps, steps_negatives), auto, boot_problems; asm/hard_drivin_hooks.asm +
   hard_drivin_wset.inc -> docs/profiles/hard_drivin.json; asm/hard_drivin_steps.asm -> hard_drivin_steps.json.
@@ -42,7 +42,7 @@ Open: route 1: the first calibration interrupt's extra ~574 T (0.06 %), sub-unit
   ORIGINAL, per update); the renderer runs at 28 MHz and the freed time draws in-between views (display only).
   Rejected: plain only. Not now: coloured scenery (a later switchable extra).
 
-## Feasibility (PLAYBOOK 3d; probes in C:\1NEXT\harddrivin_work\tools, first 3,000-6,000 frames)
+## Feasibility (PLAYBOOK 3d; probes in the local work folder's tools, first 3,000-6,000 frames)
 ### Pacing measurement
 - No frame wait; DI for most of play (detect.pacing-structure, observed). Main loop 0x9E34 (body to 0x9E88, JR back at
   0x9E32): logic + render 0x9EA9 (from 0x9E54) + lap clock 0xA38A + view copy 0xDC37 (from 0x9E6B). Update 7-21
@@ -106,6 +106,10 @@ Open: route 1: the first calibration interrupt's extra ~574 T (0.06 %), sub-unit
 - [doc docs/NXC_PATCHES.md §1. Build options as menu toggles] demonstrated: the smooth route's whole build (other sites, other hook page) packaged as a toggle over the steps default: the same banks and length; nxc make accepted it and read it back byte for byte. Added to NXC_PATCHES.
 - [kb lesson.archive-poke-name-wrong-read-bytes: an archive POKE's name can be wrong] demonstrated: Hard Drivin' "easy steering" 62869-72 was rejected as writing ROM by taking the saved bank at C000; in the code page in play (bank 0) it is code that blanks the steering-wheel marker only: display, misnamed. Read what it writes before accepting or rejecting.
 - [local: trainer-on verification = the trainers' bytes in both sides of the existing differential verifiers (a Spec mod on the steps side; N = 1 against the recording skipped) + nxc.apply(chosen) against the engine's trainer-on build; an RZX replay with a trainer on would desync]
+- [none: local paths reworded only]
+
+## Lesson use
+- [none: notes edit only]
 
 ## Friction
 - reuse: [local: verify_steps' capture (state + port reads at each update entry) and warm start are this engine's; the general pattern is card patch.substep-updates]
@@ -216,7 +220,7 @@ noblend: not distinguishable (expected: a pixel or two on slow on-road turns); b
 Test 4 (the .nxc, not yet run): ENTER shows the loading screen, the game starts on the steps build; toggle "Original
 time steps" gives the smooth build; each trainer on its own (clock stops, off-road ignored, no crash count, 9
 replays, Hard pilot float after a crash) and all together.
-Test 1 (route 1; C:\1NEXT\harddrivin_work\hardware1: hard_drivin_smooth.nex 9fb23f8e, hard_drivin.nex d74f75e6):
+Test 1 (route 1; local folder hardware1: hard_drivin_smooth.nex 9fb23f8e, hard_drivin.nex d74f75e6):
 start-up, smoothness, no tearing, stopwatch vs race clock, crash replay, time-out, sounds, soak. Result (user): plays
 "just as unplayable as the original" (smooth picture, same control rate).
 Test 2 (route 2a; hardware2: hard_drivin_steps.nex 46e06774 = hd4_na, before automap_off): start-up, feel, tearing,
