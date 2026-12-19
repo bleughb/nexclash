@@ -32,10 +32,10 @@
    "until": null
   },
   {
-   "calls": 60,
+   "calls": 90,
    "causes": [],
    "date": "2026-12-19",
-   "hours": 2.0,
+   "hours": 3.0,
    "retries": 0,
    "rounds": null,
    "stage": "3",

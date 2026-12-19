@@ -119,6 +119,10 @@ v_pb    EQU VARS+87             ; the page at 0xC000 then
 v_bt    EQU VARS+88             ; non-zero: a build since the last drawer call (its time comes off the drawer's target)
 v_kx    EQU VARS+89             ; the key's extra: 0, or for the player 0x80 | (x & 7) << 4 | direction << 3
 v_bpal  EQU VARS+90             ; the band's palette offset (a bullet's shadow band: PAL_SHADOW)
+v_pm    EQU VARS+92             ; 1: the keyed player as its 16-pixel frame: one sprite column, placed at x & 7
+v_ps    EQU VARS+93             ; then the buffer's shift (x & 7 at the build)
+v_bx    EQU VARS+94             ; the fast bands' x (pixels)
+v_bw    EQU VARS+95             ; the fast bands' width (bytes)
 v_n     EQU VARS+91             ; M1s of the entries stepped in h_next's run (mod 256; R is 7 bits, so the sum may wrap)
 HLIB_V_DB   EQU VARS+34
 HLIB_DB_HALF EQU 32
@@ -627,6 +631,8 @@ pl_pk:  ld (v_pal),a
         sbc a,a
         inc a                                   ; 1: a frame not from the paged graphics (the buffer itself): no key
 pl_m:   ld (v_mut),a
+        xor a
+        ld (v_pm),a
         pop hl
         inc hl
         ld a,(hl)                               ; rows
@@ -713,10 +719,36 @@ pl_fh:  ld a,e
 pl_fz:  ld ix,BANDS
         xor a
         ld (v_need),a
+        ld a,(v_lx)
+        ld (v_bx),a
+        ld a,(v_w)
+        ld (v_bw),a
+; The keyed player (3 bytes: its 16-pixel frame shifted right by x & 7 in the buffer, either direction): one sprite
+; column of the unshifted frame, placed x & 7 to the right, so a frame's patterns serve every x.
+        cp 3
+        jr nz,pl_fz2
+        ld a,(v_pal)
+        cp PAL_PLAYER
+        jr nz,pl_fz2
+        ld a,(v_mut)
+        or a
+        jr nz,pl_fz2
+        inc a
+        ld (v_pm),a
+        inc a
+        ld (v_bw),a
+        ld a,(v_px)
+        and 7
+        ld (v_ps),a
+        ld b,a
+        ld a,(v_lx)
+neg_ps: add a,b
+        ld (v_bx),a
+pl_fz2: xor a
         ld c,a                                  ; C = the band's first line
         ld a,(v_nb)
         ld e,a                                  ; E = lines left
-        ld a,(v_w)
+        ld a,(v_bw)
         inc a
         srl a
         ld d,a                                  ; D = sprites a band
@@ -727,12 +759,12 @@ pl_fb:  ld (ix+0),c
         jr c,.s
         ld a,16
 .s:     ld (ix+1),a
-        ld a,(v_lx)
+        ld a,(v_bx)
         ld (ix+2),a
         ld a,(v_ly)
         add a,c
         ld (ix+3),a
-        ld a,(v_w)
+        ld a,(v_bw)
         ld (ix+4),a
         ld a,(v_need)
         add a,d
@@ -1013,7 +1045,12 @@ cache:  ld hl,(v_ent)
         jr z,.d0
         ld a,0x08
 .d0:    ld b,a
+        ld a,(v_pm)
+        or a
+        ld a,0                                  ; as one column of the unshifted frame: no x & 7 in the key
+        jr nz,c_ks
         ld a,(v_px)
+c_ks:
 neg_kx: and 7
         rlca
         rlca
@@ -1220,7 +1257,10 @@ cv_col: ld a,(v_j)
         ld ixl,a
         ld a,(v_k1)
         or a
-        jr z,cv_1
+        jp z,cv_1
+        ld a,(v_pm)
+        or a
+        jp nz,cv3
 cv2:    pop hl                                  ; two bytes a line: HL = the first in ZP
         ld d,(hl)
 neg_rz: ld (hl),0
@@ -1231,7 +1271,29 @@ neg_rz: ld (hl),0
         EMIT1 c
         dec ixl
         jp nz,cv2
-        jr cv_pad
+        jp cv_pad
+cv3:    pop hl                                  ; the keyed player: three bytes a line, shifted back by x & 7
+        ld d,(hl)
+        ld (hl),0
+        inc l
+        ld e,(hl)
+        ld (hl),0
+        inc l
+        ld c,(hl)
+        ld (hl),0
+        ld a,(v_ps)
+        or a
+        jr z,cv3e
+        ld b,a
+cv3s:   sla c
+        rl e
+        rl d
+        djnz cv3s
+cv3e:   EMIT1 d
+        EMIT1 e
+        dec ixl
+        jp nz,cv3
+        jp cv_pad
 cv_1:   ld a,(v_k0)
         or a
         jr nz,cv1c

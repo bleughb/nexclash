@@ -287,7 +287,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Cybernoid II: The Revenge (Hewson, 1988, 128K) (cybernoid_ii_the_revenge): `cybernoid_ii_the_revenge.nex` 0568fc862faf8d3e2de309a808833e68, `cybernoid_ii_the_revenge_sprites.nex` e65b634a945ea1abb71defc7175dca99; verified 2026-12-11
 - Switchblade (switchblade): `switchblade.nex` 3a60bfab18a4adb4ba8f70ee805af8da, `switchblade_sprites.nex` d4d1acfaaa35a08c1eeb0411a2ac0fb8; verified 2026-12-11
 - Galaxians clone (48K) (galaxians): `galaxians.nex` 8b1ba94f202af8ef8536f29347d9d27f, `galaxians_sprites.nex` 9e3f2383f62a2d3e29df4417f38c3d47; verified 2026-12-12
-- Navy SEALs (128K) (navy_seals): `navy_seals.nex` 12a19c61cc52822454a82fb2c168f144, `navy_seals_sprites.nex` 6843b48775d80e1026086ee2671b963d; verified 2026-12-19
+- Navy SEALs (128K) (navy_seals): `navy_seals.nex` 12a19c61cc52822454a82fb2c168f144, `navy_seals_sprites.nex` 331c526cddc48867324e9b8b6ae61fa6; verified 2026-12-19
 - Uridium Plus (uridium_plus): `uridium_plus.nex` f32f278aabbb8f372c8a39235472fa04, `uridium_plus_sprites.nex` 83d8661268900d117b00e90ba371e97d; verified 2026-12-12
 - El Misterio del Nilo (Zigurat, 48K) (el_misterio_del_nilo): `el_misterio_del_nilo.nex` af6e56ebe75d4c97fab8b7f9b061c796, `el_misterio_del_nilo_sprites.nex` 07363a9d4bed18372b8cf23becc84f5a; verified 2026-12-12
 - H.E.R.O. (h_e_r_o): `h_e_r_o.nex` a3029899c390fc2d329e0ca748db5522, `h_e_r_o_sprites.nex` cc220287f475ee911ca9506f6eaf1851; verified 2026-12-12

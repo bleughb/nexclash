@@ -1,0 +1,13 @@
+{
+ "name": "Navy SEALs keyboard play: probe at the main loop's EI before its HALT (0x954A)",
+ "start": [[215,"5",3],[282,"q",3],[295,"a",3],[306,"o",3],[318,"p",3],[329,"space",3],[364,"h",3],[474,"space",3]],
+ "play_from": 600,
+ "dirs": ["o","p","q","a",["o","q"],["p","q"]],
+ "fire": ["space"],
+ "jump": [],
+ "restart": [["space",3]],
+ "restart_every": 900,
+ "probe": "0x954a",
+ "state": ["0x9302","0x9303"],
+ "reach": ["0x9302","0x9303"]
+}

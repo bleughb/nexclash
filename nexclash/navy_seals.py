@@ -909,7 +909,7 @@ def negative_patches(patch):
             ('the scratch page never mapped for the pass', _broken(patch, 'neg_zp', 0, b'\0\0\0')),
             ('a run of entries not drawn: R off by one', _broken(patch, 'neg_ff', 1, b'\x06')),
             ('a cached image used for another key', _broken(patch, 'neg_hit', 0, b'\x79')),
-            ('the player\'s key without x & 7', _broken(patch, 'neg_kx', 1, b'\0')),
+            ('the player\'s frame not placed at x & 7', _broken(patch, 'neg_ps', 0, b'\0')),
             ('build hook R off by one', _broken(patch, 'neg_br', 1, b'\xF8')),
             ('a slot stamped as shown never', _broken(patch, 'neg_st', 0, b'\0')),
             ('no wait for the original\'s time', _broken(patch, 'neg_wait', 0, b'\0\0\0')),
