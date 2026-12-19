@@ -1,7 +1,8 @@
 # kokotoni_wilf_1984_elite_systems (48K, side-view flip-screen platform collecting game)
 
 ## Next session
-Stage: A1 passed 2026-12-16; B1 (hooks, engine, booting builds) in progress or done: see RESUME.md in the runner folder. Inputs: Kokotoni Wilf (1984)(Elite Systems).z80 (48K), Kokotoni Wilf (1984)(Elite Systems Ltd)[RZX].rzx (114120 frames, no autosave snapshots).
+Stage: B2 passed 2026-12-19 (owner look: colours fine); B3 (full verify, hand-in) in progress: see RESUME.md in the runner folder. Inputs: Kokotoni Wilf (1984)(Elite Systems).z80 (48K), Kokotoni Wilf (1984)(Elite Systems Ltd)[RZX].rzx (114120 frames, no autosave snapshots).
+Techniques: `patch.pixel-ownership`
 
 ## Snapshot and start (0b)
 48K, PC 56 (0x0038, ROM IM 1 handler), IM 1, DI, SP 24061 (0x5DFD), border 0. Plain .nex: tail at 0x5B00, simulated boot OK. The RZX's own start snapshot differs from the .z80 in 418 of 49152 RAM bytes (PC 57 vs 56, R 7 vs 18; screen, BASIC variables, stack, a few data bytes; no game code), i.e. same game and same loader moment, captured a few instructions apart.
@@ -60,15 +61,24 @@ Blitter evaluation: CPU: 768 bytes a room draw in one LDIR (3 room draws in the 
   3 room, 171 store, 348 plot events identical; 108,278 sprite pixels as the images; units 168 cases at four speeds;
   negative controls 7 of 7 caught.
 
+## Results (B3, full verify of the final tree, 2026-12-19)
+- Results: `selftest --game kokotoni_wilf_1984_elite_systems --verify --stamp` PASSED, stamped (verified). Recording 114,118 frames, 1 segment: 86,367 figure hooks, 541,127 paint, 9,069 read, 135 room, 727 store, 1,184 plot; 86,367 figure checks, 85,856 figures shown, 6,140,750 sprite pixels, all IDENTICAL to the original; units figure 48, paint 24, plot 24, read 24, store 24; negative controls 7 of 7 caught; ROM paths: every byte the game runs is as recorded (1,576 ROM bytes). MD5 plain 7f1e0f5f319972f98a120f0a5b82561e, sprites 80563a617772d0076a164c5dbf925609 (as the report prints them, before the DivMMC automap step).
+- Visible colour (4 numbers): 541,127 visible colour cells checked, 0 still holding a figure colour, the original painted 271,650 cells other than the room colour; frames checked: shadow equals original colours in 111,749 of 114,118 frames; cells with the clash removed 2,163,349.
+- Colours: each figure its own ink at normal brightness, Wilf white normal brightness, no outline (owner changes 2026-12-19; owner look: colours fine).
+- Machine-played calls: 0 (the recording is person-played; no machine recording used).
+- Hardware risks: nothing run on a real Next. Sprite order follows the figure table (NR 0x15 priority untested); the hook runs inside the game's frame (pace below); title music unchanged is unproven on hardware; a window over a figure is unproven (Default 5).
+- Owed: pace deficit 9% (ratio 0.91, pace/PACE.txt in the run folder): the hooks run at 3.5 MHz while the plan says 28 MHz entry, so the figure hook (15,215 T a call mean, worst frame 66,744 T of 69,888 T) is the candidate to trim; a report, not a failure. The figure hook's out-loop split for the Blitter evaluation is also owed.
+- Not covered: see the Not covered line above; sprite hardware behaviour, pause or menu overlays.
+
 ## Lessons
 - [local: hook bug found by the first differential run] failed: e_room kept the slot's old page in D across an LDIR,
   which moves DE, so slot 6 stayed mapped to page 219 after the room draw (the game's code at 0xC000 gone on hardware);
   caught by the first 300-frame verify (slot 6 check); cost one rebuild; warning sign: a register held across a block op.
-- [local: A0 survey counted reads in the first 6000 frames only] failed: the Patch plan named one attribute reader
+- [local: the A0 count of attribute reads used the first 6000 frames only] failed: the Patch plan named one attribute reader
   (0x70F0); the 2000-frame verify failed Wilf's read (BRIGHT differs) because 0xA6A5 / 0xABFA (items) and an effect
-  also write colours; a census of 15,000 frames found six more writers; cost two rebuilds; warning sign: a survey
-  "reads in play" line from a short window.
-- [card patch.attribute-shadow] worked: unit cases with every ULA cell different from the shadow made the read-site
+  also write colours; a census of 15,000 frames found six more writers; cost two rebuilds; warning sign: a
+  "reads in play" line taken from a short window.
+- [card patch.attribute-shadow §Verification] worked: unit cases with every ULA cell different from the shadow made the read-site
   negative control reachable (the recording's reads hit unpainted cells only).
 
 ## Friction
@@ -89,3 +99,5 @@ Blitter evaluation: CPU: 768 bytes a room draw in one LDIR (3 room draws in the 
 - 2026-12-16 A1 approved (user's answer recorded); B1 sites table, hooks, engine, first builds (Claude, claude-opus-5-5).
 - 2026-12-19 B2: Wilf's default colour (bright white), rebuilt, record MD5 of the sprite build updated (Claude, claude-opus-5-5).
 - 2026-12-19 B2: owner change: no outline, original colours (Wilf white, normal brightness), rebuilt, record MD5 updated (Claude, claude-opus-5-5).
+- Look: 2026-12-19, colours fine
+- 2026-12-19 stage B3 (B3: full verify of the final tree passed and stamped; results, colours, owed pace deficit in the notes; hand-in zips).
