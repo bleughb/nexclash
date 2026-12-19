@@ -1,0 +1,107 @@
+{
+ "name": "nether_earth",
+ "game": "Nether Earth (48K)",
+ "doc": "nether_earth.md",
+ "engine": "nether_earth",
+ "reference": "nether_earth",
+ "inputs": {
+  "snapshot": {
+   "name": "nether_earth.z80",
+   "md5": "c4856e4542e124db2b251e2ed7c35f1c",
+   "path": "nether_earth/nether_earth.z80",
+   "note": "the recording's own starting snapshot (bulk batch_001; md5 c4856e45)"
+  },
+  "recordings": [
+   {
+    "name": "nether_earth.rzx",
+    "md5": "d7e4b4a5eef038fbd3d7a35715e40d2f",
+    "path": "nether_earth/nether_earth.rzx",
+    "role": "verify: a play of the map view (16725 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "nether_earth"
+ ],
+ "own_modules": [
+  "nether_earth"
+ ],
+ "data": [
+  "asm/nether_earth_hooks.asm",
+  "docs/profiles/nether_earth.json",
+  "docs/sites/nether_earth.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "nether_earth.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 10,
+  "note": "auto: the replay with registers and RAM at every hook run; the sprite pixels against the game's own plotter at every figure plot; the colour from the screen cells at every plot; sprites off at every screen clear; visible colour cells; unit tests and 5 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "nether_earth.nex",
+   "md5": "bc601e5995fd3cea2c94bede237f6b22"
+  },
+  "sprites": {
+   "file": "nether_earth_sprites.nex",
+   "md5": "0fd92f2026a3e8fff30328b7fa36dc70"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Nether Earth (48K)",
+  "engine_col": "nether_earth (nether_earth.md)",
+  "build": "nether_earth_sprites.nex (the map view's figures as sprites over the game's own map buffer)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round (lost-interrupt check)."
+ },
+ "checks": [
+  "asm2profile:nether_earth"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/nether_earth.md#verify-b2"
+   ],
+   "coverage": "the pace report: 1500 frames, same keys, original against converted",
+   "result": "0.95 (see games/nether_earth.md Verify (B2))"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/nether_earth.md#build-b1"
+   ],
+   "coverage": "every plotter caller",
+   "result": "the plotter writes only the 0x5B00 buffer; the game never reads figure pixels back"
+  },
+  "decision": "figures as sprites, the buffer keeps the scenery",
+  "next_experiment": "hardware: the figures show over the map, interrupts not lost"
+ },
+ "results": [
+  {
+   "application": "nether_earth.figures",
+   "check": "the sprite pixels against the game's own plotter at every figure plot, colour from the screen cells, hidden at every screen clear",
+   "scope": "the recording",
+   "evidence": "games/nether_earth.md#verify-b2",
+   "status": "pass",
+   "build": "0fd92f20"
+  }
+ ]
+}
