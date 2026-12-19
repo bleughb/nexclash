@@ -1,0 +1,26 @@
+{
+ "id": "lesson.model-shares-the-hooks-source",
+ "kind": "pitfall",
+ "claim": "A verifier's model that reads a fact from the same register the hook reads shares the hook's error and passes it: take each fact from where the game decides it, and check the sprite layer in an emulator before the full run.",
+ "limit": "The replay still proves the hook equals the original; only what the model assumes about the game is unproven.",
+ "evidence": [
+  {
+   "game": "games/fairlight.md",
+   "text": "The animate flag read IX at 0xED44 (the overlap loop's last record, not the region's owner) in both hook and model: the replay passed, OverSpec showed no sprites in play; the flag now comes from the region owner.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "model",
+  "verifier",
+  "independent",
+  "register",
+  "emulator",
+  "OverSpec",
+  "sprites"
+ ],
+ "review": "extracted",
+ "as_of": "1.2.0"
+}

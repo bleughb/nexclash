@@ -88,7 +88,7 @@ never changed.
 - **Proof:**
   - `copies_check` in the model test covers a copy with its own return, one without, and a loader in Level 9's
     form. A build without the jumps must fail it.
-  - Under real NextZXOS in OverSpec (`C:\1NEXT\ovs_next\copies1.py`), five programs were each stopped mid-game,
+  - Under real NextZXOS in OverSpec (a local scenario script), five programs were each stopped mid-game,
     saved 256 bytes through their own SA copy and loaded them back through their own LD copy. All five returned
     with carry and gave the bytes back, and each card file was the block saved. The five were Monty on the Run
     (48K) and Tetris, Gnome Ranger, Knight Orc and Light Corridor (128K).
@@ -125,7 +125,7 @@ so the ROM's opening is not there. These are now found by the body that follows 
     The one case in the survey is Witch's Cauldron at 89A3 (both dumps). That copy belongs to a whole-memory saver
     at 8965 (screen, then 0x604A-0xFFFF, then `JP 0`), and nothing in the game calls it. The game's own save is the
     copy at FE86, which ends in the ROM's way.
-  - Proof in OverSpec (`C:\1NEXT\sdsave_copies\own\failsave.py`): a folder with the save file's name was made on
+  - Proof in OverSpec (a local scenario script): a folder with the save file's name was made on
     the card first, so the module could not write the file. Witch's Cauldron was then called at 89A3 and at FE86
     mid-game. Both returned to the caller with carry clear, and the game ran on. `body_rule_check` builds such an
     ending: `JP NC,1234` must be kept and `JP NC,0` must become `RET NC`.
@@ -161,7 +161,7 @@ so the ROM's opening is not there. These are now found by the body that follows 
   - The same save/load library, with the same pairing, is in four more snapshots, which are now taken over too:
     Addams Family x3 (flag 0x88; the two with ROM 0 paged are not patched), Altered Beast, Dominator (flag
     0x56) and Out of This World (0x88). Soundtracker Song Compiler has the loader alone, so it is left.
-- **Survey** (the snapshots in `C:\1NEXT\sdsave_survey\saver2.csv`): 60 more are taken over by these rules.
+- **Survey** (the snapshots of a local survey list): 60 more are taken over by these rules.
   - 34 have an SA copy taken (8 of them with an LD copy as well).
   - 26 have an LD copy only (the 3D Game Maker family).
   - Two of the 60 are the Addams Family dumps with ROM 0 paged, which are not patched.
@@ -172,7 +172,7 @@ so the ROM's opening is not there. These are now found by the body that follows 
     LD-BYTES body through a jump table. These copies are made here from the ROM's bytes.
   - `body_rule_check` makes copies that must not be taken over: the checksum from 0, `BIT 7,A`, a jump into the
     covered bytes, and an LD body without its opening. The same copies unchanged must be taken.
-  - Under real NextZXOS in OverSpec (`C:\1NEXT\sdsave_copies\own\own1.py`), 13 builds were each stopped mid-game.
+  - Under real NextZXOS in OverSpec (a local scenario script), 13 builds were each stopped mid-game.
     Each saved 256 bytes from 0xC000 through its own SA copy and loaded them back through its own LD copy (or
     the ROM's). All 13 returned, gave the bytes back, left IX = C100 and DE = FFFF, and each card file was the
     block saved. The 13: Hunchback the Adventure 1, NeverEnding Story (48K part 1 and 128K), Bored of the
@@ -264,7 +264,7 @@ How it is placed:
     - That `RET` takes the game's PC from the two bytes below its SP, which the build writes in the `.nex`.
     - **Owner decision, accepted 2026-12-13:** the build writes the game's PC into those two bytes below SP.
       **Hardware: passed** on the owner's KS3 (2026-12-13): BATMAN0, STRIDER0, OBLITER0 and DUNDEE0 (in
-      `C:\1NEXT\sdsave_copies\own`) load and start. LOCK0 (synthetic, paging lock set, no picture of its own)
+      the owner's local test folder) load and start. LOCK0 (synthetic, paging lock set, no picture of its own)
       showed its uninitialised screen of coloured blocks and stayed there, as in OverSpec and CSpect, where it
       idles in ROM 0.
     - **This is done only with interrupts on** (`z80tonex.rom0_tail_ok`). An interrupt may come at any
@@ -276,7 +276,7 @@ How it is placed:
       interrupts off must be refused, and a build without the option must fail.
     - Of the 90 snapshots in the landscape survey with ROM 0 paged, 68 built before this and 81 build now. The 13
       new ones all pass `nextboot.check`. The 9 left are all snapshots with interrupts off and SP in the top
-      16K. All 245 snapshots in `C:\1NEXT\sdsave_128\results.csv` now build.
+      16K. All 245 snapshots of the local 128K survey list now build.
     - Under real NextZXOS in OverSpec (`own_boot.py`), Batman the Movie [a], Strider [a], Obliterator [a] and
       Dundee's European Challenge started to their menus. The synthetic locked test reached ROM 0 too.
   - **Proof:**
@@ -288,7 +288,7 @@ How it is placed:
     - Model: 143 snapshots from the copies survey that could not be built before now build, and
       `nextboot.check` passes on every one (registers, all of RAM, the ROM view, paging, MMU, $8C). The boot check
       now also compares 0xC000 with the snapshot's own paged bank on 128K, not always bank 0.
-    - OverSpec, under real NextZXOS (`C:\1NEXT\ovs_next\copies1.py`): Secret Diary of Adrian Mole Part 1, Erik the
+    - OverSpec, under real NextZXOS (a local scenario script): Secret Diary of Adrian Mole Part 1, Erik the
       Viking and Growing Pains Part 1 each started, then saved and loaded 256 bytes through their own tape-routine
       copies, and each card file was the block saved.
     - On the N-Go (2026-12-12): Adrian Mole Part 1, Erik the Viking, Growing Pains Part 1 and Knight Orc (Part 2,
@@ -457,13 +457,13 @@ yet.
       `SDTEST_expected_copy_mono.pcl` (4,182), `COPY=PSMONO` `SDTEST_expected_copy_mono.ps` (12,696), `COPY=OFF` no
       second job; `SDTEST128.nex` with `COPY=PCL` the same as `SDTEST.nex`. The card's PBM and BMP equal the
       expected ones in every run.
-    - White paper printed white checked the same way (2026-12-13): see `C:\1NEXT\sdsave_hwtest\copytest2\
-      overspec_logs\RESULTS.txt`; every word's jobs byte-identical to the new expected files, and each COPY job
+    - White paper printed white checked the same way (2026-12-13): see the
+      local copy-test results file; every word's jobs byte-identical to the new expected files, and each COPY job
       as received rendered by Ghostscript / GhostPCL equal, dot for dot, to the screen as it should print.
     - Rendered by real interpreters since 2026-12-13 (the render check below): Ghostscript 10.08.1 for PostScript
       and GhostPCL 10.08.1 for PCL. Before that the PCL was only read back by `pcl_decode`, and the PostScript run
       through a small interpreter written for the check.
-    - On hardware (2026-12-13): the owner's N-Go ran `C:\1NEXT\sdsave_hwtest\copytest2` and the HP Color LaserJet
+    - On hardware (2026-12-13): the owner's N-Go ran the local copy-test files and the HP Color LaserJet
       printed the colour COPY correctly (plain white paper white, every colour and BRIGHT as expected), at the top
       left of an A4 sheet in portrait. The owner was happy with that placement. The folder also holds the expected
       bytes for each word, pictures of the expected pages and a README.
@@ -665,7 +665,9 @@ Kinds known (2026-12-12, updated 2026-12-13):
   routine's own success tail, so the restore goes on without the question.
   - Checked in OverSpec: in Parts 1 and 2 the plain build asks and the option build goes straight to the restore.
   - The Part 3 snapshot starts by asking for a Part 2 save, so its site is proven by its bytes only.
-  - The same routine is in Ingrid's Back and Knight Orc (found by its shape, not run).
+  - Checked in OverSpec (2026-12-12) on the 128K snapshots of Knight Orc Part 1, Lancelot Parts 1-3, Silicon Dreams
+    (Snowball, Return to Eden) and Ingrid's Back Parts 1-3: the plain build asks, the option build does not
+    (Lancelot Part 2 starts at its end-of-game prompt, so no saved position was restored there).
 - **Jet Set Willy colour-code card** (`jsw_grid`). The game asks for the colours at a grid location twice, then
   starts. The option turns the first code CALL into a JP to the start. For a snapshot taken at the question, the
   key routine also returns "right" at once.
@@ -755,9 +757,9 @@ Kinds known (2026-12-12, updated 2026-12-13):
 `python -m nexclash.sdsave check` tests each kind on a made-up routine of its shape. It also tests that a broken
 routine, another kind's routine and plain filler find nothing.
 
-The same shape is also found in Knight Orc Part 1, Loosed Orc (both snapshots on D:, bank 1 0x3F43; checked
-2026-12-12). It is not found in the Part 2 and 3 snapshots, which are not looked into yet. Lancelot and Silicon
-Dreams have it too (the advdb_l9 survey).
+The same shape is also found in Knight Orc Part 1, Loosed Orc (bank 1 0x3F43; run 2026-12-12). It is not found in
+the Knight Orc Part 2 and 3 snapshots, Worm in Paradise or the 48K-128K files of Lancelot and Ingrid's Back, so the
+option refuses those. Knight Orc Part 2 refuses a save made in the middle of Part 1: it needs an end-of-part save.
 
 In `auto` and its .nxc the option is the menu toggle "Skip manual check", off by default, on every build whose
 snapshot has a check manualskip finds (owner, 2026-12-12):
@@ -846,8 +848,8 @@ Design: docs/SDSAVE_AUTO.md. Built 2026-12-12 (nexclash/sdauto.py, called from b
 
 ## Disk saving (stage 4, 2026-12-13)
 
-Programs written for a disk system save to the card too. The plan and the survey behind it are in
-`C:\1NEXT\sdsave_survey\disks\DISK_PLAN.md` (no repo files). Decisions taken from the plan's recommendations
+Programs written for a disk system save to the card too. The plan and the survey behind it are in the
+owner's local disk plan (no repo files). Decisions taken from the plan's recommendations
 (owner, 2026-12-13: drive prefixes in BASIC and Interface 1 syntax are deferred; saves always go to the card):
 - **The card file is a tape file.** A disk save is written as `<NAME>.TAP` (a tape header block and the data block)
   and added to `<program>.TAP`, exactly as a ROM `SAVE "NAME" CODE` makes them. Why: LOAD by name, the LOAD ""
@@ -899,7 +901,7 @@ Programs written for a disk system save to the card too. The plan and the survey
     (carry, A = 6), select drive; another RST 8 code reaches the ROM's 0x000B with HL = CH_ADD and the stack as it
     was. A program without G+DOS calls gets no jump. Negative controls: a build without the RST 8 jump, and a module
     that saves the header from the game's memory, must fail.
-  - OverSpec under real NextZXOS (`C:\1NEXT\sdsave_disk\ovs\run.py`, tag `cyr5`): **Cyrus II** (128K, Alligata), whose
+  - OverSpec under real NextZXOS (a local scenario script, tag `cyr5`): **Cyrus II** (128K, Alligata), whose
     only save is its +D "game record". Two moves (1 d2-d4 Ng8-f6), Record, Save, name `game1`: `GAME1.TAP` (and
     `CYRUS2.TAP`) on the card, a 19-byte header block (`game1`, CODE, 1,023 bytes at 0x8000) and the data block, both
     checksums good. New game (empty record), then Record, Load, `game1`: the moves and the board came back. Cyrus
@@ -924,7 +926,7 @@ Programs written for a disk system save to the card too. The plan and the survey
 - **Proof.** Model (`p3paw_check`, in `sdsave check`): a program made here with the entry shape saves with T_ADDR 0
   (IM 1 and IM 2) to `<program>.TAP` and `P3SAVE.TAP`, each the tape image built in Python, IX kept; loads back with
   T_ADDR 1; a program without it gets no patch. Negative control: a build without the patch must not save.
-  OverSpec under real NextZXOS (`C:\1NEXT\sdsave_disk\ovs\run.py`): **Aunt Velma Is Coming to Tea** (48K, tag
+  OverSpec under real NextZXOS (a local scenario script): **Aunt Velma Is Coming to Tea** (48K, tag
   vel6/vel7): GET TROUSERS, SAVE `pos1` (header block `POS1     #` CODE and a 546-byte block, checksums good), DROP
   TROUSERS, LOAD `pos1`: the trousers are carried again. **Microfair Madness** (128K, tag mic2): SAVE `pos2`, N to the
   corridor, LOAD `pos2`: back in the control room. (The Final Chorus 128K snapshot stops with "Out of memory" after
@@ -968,8 +970,8 @@ card.
     same file routines, but nothing in them calls the save or load: they do not save.
 - **Proof.** Model: `disk2tape_check` in `sdsave check` (the two routines' shapes made here, their calls pointed at
   stubs): the DISK save writes the block, the DISK load puts it back, IM 1 and IM 2; negative control: without the
-  patch the DISK save writes nothing. OverSpec under real NextZXOS (`C:\1NEXT\sdsave_3dck\ovs`, `p1.py`; TAPE in
-  `ed.py` / `ef.py`): CREATE > CUBE (FREE 13489 -> 13477), FILE > SAVE > DISK > 5 wrote `KITDATA5.TAP` (373 bytes:
+  patch the DISK save writes nothing. OverSpec under real NextZXOS (local scenario scripts, one for DISK and
+  two for TAPE): CREATE > CUBE (FREE 13489 -> 13477), FILE > SAVE > DISK > 5 wrote `KITDATA5.TAP` (373 bytes:
   header `KITDATA5-K` CODE 348 bytes at 0x5E00, both checksums good); FILE > NEW > OK (cube gone, FREE 13489); FILE >
   LOAD > DISK > 5: the cube is back, FREE 13477. The same with TAPE and file 3 (`KITDATA3.TAP`, same data bytes).
 - **Left:** the 3D Compiler loads a world through its own loader, which reads only its own program file, so a world
