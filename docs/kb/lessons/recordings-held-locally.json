@@ -1,0 +1,23 @@
+{
+ "id": "lesson.recordings-held-locally",
+ "kind": "owner-rule",
+ "claim": "Recordings never go in a repository: import_reference sends .rzx to $NEXCLASH_RECORDINGS (same <folder>/<file> layout) and selftest reads them there when the reference folder lacks them; absent, the finish proof or a WARN skip.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "Owner, 2026-12-19: recordings are kept locally; GitHub storage is limited, so future recordings cannot be part of the repository checks. tools/import_reference.py --recordings, nexclash/common.py input_file, selftest.py recordings_check.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "process",
+ "words": [
+  "recordings",
+  "NEXCLASH_RECORDINGS",
+  "rzx",
+  "import_reference",
+  "storage"
+ ],
+ "review": "extracted",
+ "as_of": "1.2.0"
+}

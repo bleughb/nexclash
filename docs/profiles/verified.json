@@ -715,6 +715,30 @@
     }
    ]
   },
+  "4d0b03ff6cbb862f47142b00e1bfef66": {
+   "game": "Back to Skool",
+   "doc": "back_to_skool.md",
+   "nex": {
+    "plain": "d157d4fd5cb5a212ee44a3086ad73618",
+    "sprites": "928ab6bbe93426cc8f39dab8c4c3ef38"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "back_to_skool",
+     "game": "Back to Skool",
+     "doc": "back_to_skool.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "d157d4fd5cb5a212ee44a3086ad73618",
+      "sprites": "928ab6bbe93426cc8f39dab8c4c3ef38"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "7958abbaea66f9e9622803929099d7f6": {
    "game": "Barbarian: The Ultimate Warrior",
    "doc": "barbarian_the_ultimate_warrior.md",
@@ -1697,8 +1721,10 @@
    "doc": "cobra.md",
    "nex": {
     "plain": "2fd2dd5c99cc70a18519c864d9615924",
-    "sprites": "be262d9067ab8ad316fd5f73ee992514",
-    "enhanced": "10ea29ee23e0c751de41ab738eedcfc5"
+    "sprites": "4b4805014160d306de5330beb7186af7",
+    "enhanced": "7b36e3a6bfed7c69547fd501554ac263",
+    "scenery": "7e9f3fa27c6e7ab0875ee4d231340890",
+    "both": "65e24d367b136687d940b33ab500014a"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1711,8 +1737,10 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "2fd2dd5c99cc70a18519c864d9615924",
-      "sprites": "be262d9067ab8ad316fd5f73ee992514",
-      "enhanced": "10ea29ee23e0c751de41ab738eedcfc5"
+      "sprites": "4b4805014160d306de5330beb7186af7",
+      "enhanced": "7b36e3a6bfed7c69547fd501554ac263",
+      "scenery": "7e9f3fa27c6e7ab0875ee4d231340890",
+      "both": "65e24d367b136687d940b33ab500014a"
      },
      "grade": "none"
     }
@@ -1724,8 +1752,10 @@
    "doc": "cobra.md",
    "nex": {
     "plain": "6cdefea89c689bee4456ed75b3609d10",
-    "sprites": "ce4790fbfe67db348f92bac3b25afa35",
-    "enhanced": "4b615d61f60b9dc5ce06638bb0ad559e"
+    "sprites": "036b8cba57156d5fd3f8635fa625c763",
+    "enhanced": "ee27c03fed673ac39e661ba616b51d3a",
+    "scenery": "99d3e846bee9fe6c77e98afb4e66e669",
+    "both": "ba2831805cc752be366802b66f2a6bc9"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1738,8 +1768,10 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "6cdefea89c689bee4456ed75b3609d10",
-      "sprites": "ce4790fbfe67db348f92bac3b25afa35",
-      "enhanced": "4b615d61f60b9dc5ce06638bb0ad559e"
+      "sprites": "036b8cba57156d5fd3f8635fa625c763",
+      "enhanced": "ee27c03fed673ac39e661ba616b51d3a",
+      "scenery": "99d3e846bee9fe6c77e98afb4e66e669",
+      "both": "ba2831805cc752be366802b66f2a6bc9"
      },
      "grade": "none"
     }
@@ -1751,8 +1783,10 @@
    "doc": "cobra.md",
    "nex": {
     "plain": "c9deee45a979e930272a0a95ea43770e",
-    "sprites": "104b5a0365c7e6173859db94f99ad9fe",
-    "enhanced": "ede3dc105c64522def548f7c2a35518b"
+    "sprites": "8684c3e5bcd7dcc691996f0a9b1de397",
+    "enhanced": "d6cfe792a067d80dab72214081cffaf1",
+    "scenery": "33205fc00ab0b09ceeffa817b481c36e",
+    "both": "3d58ad9df6de7ebc173f56a2fb803a2b"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1765,8 +1799,10 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "c9deee45a979e930272a0a95ea43770e",
-      "sprites": "104b5a0365c7e6173859db94f99ad9fe",
-      "enhanced": "ede3dc105c64522def548f7c2a35518b"
+      "sprites": "8684c3e5bcd7dcc691996f0a9b1de397",
+      "enhanced": "d6cfe792a067d80dab72214081cffaf1",
+      "scenery": "33205fc00ab0b09ceeffa817b481c36e",
+      "both": "3d58ad9df6de7ebc173f56a2fb803a2b"
      },
      "grade": "none"
     }
@@ -6508,6 +6544,30 @@
      "nex": {
       "plain": "2e1c43897bf61696291bc677c43a67d3",
       "sprites": "6e47f36e1c07055166fd5afd4ef7908b"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "d0ab34e2b2f97921b9883853631bd6c0": {
+   "game": "Skool Daze",
+   "doc": "skool_daze.md",
+   "nex": {
+    "plain": "5a7e3a54ea31711f020c0733689f8b65",
+    "sprites": "07067083020aa8f42d9f1364a8062f6f"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "skool_daze",
+     "game": "Skool Daze",
+     "doc": "skool_daze.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "5a7e3a54ea31711f020c0733689f8b65",
+      "sprites": "07067083020aa8f42d9f1364a8062f6f"
      },
      "grade": "human-played"
     }

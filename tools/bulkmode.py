@@ -263,21 +263,32 @@ def room_problem(moments):
     return ('not the same room sequence: ' + '; '.join(bad[:3])) if bad else None
 
 
+def _at(s):
+    """' (build frame N)' when the sprite build's picture of a moment is from another frame (aligned by game progress)."""
+    return ' (build frame %d)' % s['after_frame'] if s.get('after_frame') not in (None, s['frame']) else ''
+
+
 def judge(shots, pace, answers, pace_why=None):
     """shots: [{frame, before_scr, before_pic, after_scr, after_pic, layer}]; pace: the worst pace ratio (the simulator's, else
     the emulator meter's) or None; pace_why: why the emulator gave none. -> (reasons it parks, report lines)."""
     lines, bad = [], []
     if not shots:
         return ['no moment was captured'], lines
+    lost = [s for s in shots if s.get('after_scr') is None and 'after_frame' in s]
+    for s in lost:
+        bad.append('frame %d: the sprite build never reached the original\'s game progress there (%s passes of the `Pace pass`) '
+                   'within %.0f times the frames: it stalls or runs far slower' % (s['frame'], s.get('passes'), SLACK))
+    shots = [s for s in shots if not any(s is x for x in lost)]
     if not any(s['layer'] for s in shots):
         bad.append('the sprite build showed no sprite at any moment')
     for s in shots:
+        at = _at(s)
         p = palette_problem(s['before_pic'], s['after_pic'])
         if p:
-            bad.append('frame %d: %s' % (s['frame'], p))
+            bad.append('frame %d%s: %s' % (s['frame'], at, p))
         o = outline_pixels(s['layer'])
         if o and not outlines_wanted(answers):
-            bad.append('frame %d: %d outline pixels and the standing answers ask for none' % (s['frame'], o))
+            bad.append('frame %d%s: %d outline pixels and the standing answers ask for none' % (s['frame'], at, o))
     r = room_problem([(s['frame'], s['before_scr'], s['after_scr']) for s in shots])
     if r:
         bad.append(r)
@@ -288,7 +299,7 @@ def judge(shots, pace, answers, pace_why=None):
     elif pace < want:
         bad.append('pace ratio %.2f below the threshold %.2f' % (pace, want))
     lines.append('BULK LOOK: %d moments (frames %s), pace %s (threshold %.2f): %s' % (
-        len(shots), ', '.join(str(s['frame']) for s in shots), 'not measured' if pace is None else '%.2f' % pace, want,
+        len(shots), ', '.join(str(s['frame']) + _at(s) for s in shots), 'not measured' if pace is None else '%.2f' % pace, want,
         'PASS, look owed' if not bad else 'parks: ' + bad[0]))
     return bad, lines
 
@@ -427,9 +438,18 @@ def booted(nex, pc):
     return sim, st, taps[-1]
 
 
-def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4):
-    """-> shots (judge()). The plain build (or, without one, the original snapshot) and the sprite build run the same frames
-    with the same start keys and held keys (the pace report's inputs, not the recording) in the toolkit's simulator."""
+SLACK = 2.0                  # the sprite build may take this many times the frames to reach the original's game progress
+WINDOW = 20                  # ... then, within frames/WINDOW frames, its frame closest to the original's screen is taken
+
+
+def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None):
+    """-> shots (judge()). The plain build (or, without one, the original snapshot) and the sprite build run with the same
+    start keys and held keys (the pace report's inputs, not the recording) in the toolkit's simulator. The before side is
+    taken at four frames; with a pass address (at: the `Pace pass`) the sprite build is taken when it has run that address
+    as often as the before side had (the same game progress: a slower build is not on another screen at the same frame),
+    within SLACK times the frames; from there, within frames/WINDOW frames, the frame whose attributes are closest to the
+    before picture (a pass count is not a frame; the sprite layer and its colours are judged as they are). Without passes by then, the frame itself. A moment the build never reaches has no
+    after picture ('after_scr' None)."""
     from nexclash import looksbs, pacerun
     from nexclash.simrun import parse_keys
     from skoolkit.snapshot import Snapshot
@@ -438,25 +458,54 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     start = pacerun.start_keys(start)
     after = max([(b if b is not None else a) + 1 for a, b, _ in parse_keys(start)] or [0])
     sched = pacerun.schedule(start, pacerun.KEYS.split(',') if keys is None else keys, after)
-    at = [frames * (k + 1) // (moments + 1) for k in range(moments)]
-    sides = []
+    marks = [frames * (k + 1) // (moments + 1) for k in range(moments)]
+    window = max(1, frames // WINDOW)
+    sides, want = [], None
     for nex in (plain, sprites):
         if nex:
             sim, st, tap = booted(nex, snap.pc)
         else:
             sim, st, tap = pacerun.original_sim(snapshot)[0], None, SpriteTap(None, None)
-        ports, done, shots = sim.tracer, 0, []
-        for f in at:
-            part = [(max(0, a - done), None if b is None else b - done, k) for a, b, k in sched if b is None or b >= done]
-            sim.set_tracer(ports)
-            pacerun.run(sim, f - done, (), part or [(0, None, [])], st=st, phase=snap.tstates if not done else 0)
-            done = f
+        shots, near = [], []                         # near: the best frame so far in the window after the pass count is met
+
+        def take(f, counts, sim=sim, tap=tap, shots=shots, near=near):
+            k = len(shots)
+            if k >= len(marks):
+                return True
+            n = counts.get(at, 0) if at is not None else 0
+            if want is None or not want[k]:
+                due = f >= marks[k]                  # the before side, or no passes yet at this moment: by frame
+            else:
+                due = n >= want[k]                   # the sprite build: by game progress
+            if not due:
+                return False
             scr = bytes(sim.memory[a] for a in range(0x4000, 0x5B00))
-            layer = tap.layer()
-            shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer)))
+            if want is not None and want[k]:         # a pass is not a frame: within WINDOW frames of the count, the frame
+                score = looksbs.attr_score(sides[0][k][1], scr)      # showing the original's screen (attributes only:
+                if not near or score > near[0][0]:                  # the sprite layer is judged as it is)
+                    near[:] = [(score, f, scr, tap.layer(), n)]
+                if f - near[0][1] < window and near[0][0] < 1.0 and f < limit[0]:
+                    return False
+                _, f, scr, layer, n = near.pop()
+            else:
+                layer = tap.layer()
+            shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n))
+            return len(shots) >= len(marks)
+        limit = [frames if want is None else int(frames * SLACK)]
+        pacerun.run(sim, limit[0], [at] if at is not None else (), sched, st=st, phase=snap.tstates, on_frame=take)
+        if near and len(shots) < len(marks):         # the run ended inside a window: its best frame
+            _, f, scr, layer, n = near.pop()
+            shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n))
+        if want is None:
+            want = [s[4] for s in shots]
         sides.append(shots)
-    return [{'frame': b[0], 'before_scr': b[1], 'before_pic': b[3], 'after_scr': a[1], 'after_pic': a[3], 'layer': a[2]}
-            for b, a in zip(*sides)]
+    out = []
+    for k, b in enumerate(sides[0]):
+        a = sides[1][k] if k < len(sides[1]) else None
+        out.append({'frame': b[0], 'before_scr': b[1], 'before_pic': b[3], 'passes': b[4] if at is not None else None,
+                    'after_frame': a[0] if a else None, 'after_scr': a[1] if a else None, 'after_pic': a[3] if a else None,
+                    'layer': a[2] if a else {}})
+    return out
 
 
 # --- pace in the emulator, when the simulator cannot measure (128K snapshots, a build that starts the DMA) ---------------
@@ -479,7 +528,7 @@ def emu_profile(start='', keys=None, at=''):
     if keys:
         prof['dirs'] = [jn(k.strip().upper()) for k in keys if k.strip()]
     if at:
-        prof['probe'] = at
+        prof['probe'] = '0x%04X' % pacerun.addr(at)          # A432 or 0xA432 in the notes
     return prof
 
 
@@ -520,13 +569,13 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
             return put(None, 'no emulator: set NEXCLASH_JNEXT (or put jnext on PATH) and NEXCLASH_JNEXT_CARD (a NextZXOS card image; '
                              'docs/CHECKS.md), then run check again')
         from nexclash import pace as meter_mod
-        meter = _one_at_a_time(meter_mod.main)
+        meter = meter_mod.main
     out = os.path.join(rundir, 'pace', 'emulator')
     os.makedirs(out, exist_ok=True)
     try:
         prof = emu_profile(start, keys, at)
     except ValueError as e:
-        return put(None, 'Pace start / Pace keys: %s' % e)
+        return put(None, 'Pace start / Pace keys / Pace pass: %s' % e)
     with open(os.path.join(out, 'profile.json'), 'w', encoding='utf-8') as f:
         json.dump(prof, f, indent=1)
     try:
@@ -545,27 +594,6 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
     return put(ratio, None, build=sprites[0], original=os.path.basename(str(snapshot)))
 
 
-def _one_at_a_time(main):
-    """The meter with its two JNext runs one after the other: JNext 1.4 refuses an SD card image another jnext has open, even
-    read-only ("give each jnext its own card"), and nexclash.jnext.run_all starts both at once (the build run never ran)."""
-    from nexclash import jnext
-
-    def run_all(jobs, timeout=7200):
-        out = []
-        for j in jobs:
-            out += keep([j], timeout)
-        return out
-
-    def go(argv):
-        jnext.run_all = run_all
-        try:
-            return main(argv)
-        finally:
-            jnext.run_all = keep
-    keep = jnext.run_all
-    return go
-
-
 def emu_read(rundir):
     """-> (ratio or None, why) from FOLDER/pace/emulator.json."""
     try:
@@ -579,7 +607,8 @@ def write_pictures(shots, out):
     """Before / after PNGs and a flip GIF per moment in out (bulk_mN_*), for the owner's later batch look."""
     from nexclash import looksbs
     os.makedirs(out, exist_ok=True)
-    return [looksbs.write_pair(out, 'bulk_m%d' % (k + 1), s['before_pic'], s['after_pic']) for k, s in enumerate(shots)]
+    return [looksbs.write_pair(out, 'bulk_m%d' % (k + 1), s['before_pic'], s['after_pic']) for k, s in enumerate(shots)
+            if s.get('after_pic') is not None]
 
 
 # --- the batch report and gallery ------------------------------------------------------------------------------------
@@ -608,6 +637,15 @@ def _journal(folder):
     except OSError:
         pass
     return rows
+
+
+def pace_pass(folder):
+    """The pass address the pace report used (FOLDER/pace/pace.json `pass`), or None."""
+    try:
+        p = json.load(open(os.path.join(folder, 'pace', 'pace.json'), encoding='utf-8')).get('pass')
+        return None if p is None else int(p)
+    except (OSError, ValueError, TypeError):
+        return None
 
 
 def _pace(folder):
@@ -719,6 +757,36 @@ def gallery_html(rows, base):
 
 
 # --- self check -----------------------------------------------------------------------------------------------------
+def drift_problems(at, frames=250):
+    """selfcheck: capture() of a made-up game (each pass paints the attributes with its pass count) against a build that
+    makes a pass every second frame. -> moments whose before and after screens differ."""
+    from nexclash import pacerun
+    from skoolkit.simulator import Simulator
+    from skoolkit import snapshot as sk
+
+    def game(slow):
+        m = [0] * 65536
+        m[0x38], m[0x39] = 0xFB, 0xC9
+        loop = [0xFB, 0x76] + ([0xFB, 0x76] if slow else []) + [0xCD, 0x00, 0x90]
+        m[0x8000:0x8000 + len(loop) + 2] = loop + [0x18, (-(len(loop) + 2)) & 0xFF]
+        # 9000: LD A,(9100) / INC A / LD (9100),A / LD HL,5800 / LD DE,5801 / LD BC,02FF / LD (HL),A / LDIR / RET
+        m[0x9000:0x9013] = [0x3A, 0x00, 0x91, 0x3C, 0x32, 0x00, 0x91, 0x21, 0x00, 0x58, 0x11, 0x01, 0x58, 0x01, 0xFF, 0x02,
+                            0x77, 0xED, 0xB0]
+        m[0x9013] = 0xC9
+        return Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0})
+    st = {'nr': {0x15: 1}, 'nrlog': [], 'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1], 'sel': 0}
+    keep = pacerun.original_sim, globals()['booted'], sk.Snapshot.__dict__['get']
+    pacerun.original_sim = lambda z: (game(False), None)
+    globals()['booted'] = lambda nex, pc: (game(True), st, SpriteTap(None, st))
+    sk.Snapshot.get = staticmethod(lambda p: type('S', (), {'pc': 0x8000, 'tstates': 0})())
+    try:
+        shots = capture('game.z80', None, 'game_sprites.nex', '', [], frames=frames, at=at)
+    finally:
+        pacerun.original_sim, globals()['booted'] = keep[0], keep[1]
+        sk.Snapshot.get = keep[2]
+    return [s['frame'] for s in shots if s['after_scr'] != s['before_scr']]
+
+
 def selfcheck():
     """Pure checks on planted text and pictures. -> failures."""
     import tempfile
@@ -778,6 +846,15 @@ def selfcheck():
     want(any('pace not measured' in x for x in judge([shot], None, a)[0]), 'an unmeasured pace passed')
     want(any('outline' in x for x in judge([dict(shot, layer=rim, after_pic=looksbs.draw_layer(looksbs.ula_picture(redscr), rim))], 0.95, a)[0]),
          'outlines passed with no standing answer for them')
+    # a moment the sprite build never reached parks; a moment taken at another build frame says so
+    lost = dict(shot, after_frame=None, after_scr=None, after_pic=None, layer={}, passes=40)
+    r, ln = judge([shot, lost], 0.95, a)
+    want(any('never reached' in x for x in r) and not any('palette' in x for x in r), 'a moment the build never reached: %r' % r)
+    want('(build frame 330)' in judge([dict(shot, after_frame=330)], 0.95, a)[1][0], 'the build frame of an aligned moment not shown')
+    # moments by game progress: a build at half the pace shows the original's screen of N passes later in frames, not
+    # another screen (seen on a 0.91-pace build: a different screen at the last frame, a false colour and room fail)
+    want(not drift_problems(0x9000) and drift_problems(None), 'moments not aligned by the pass count: %r / %r' % (
+        drift_problems(0x9000), drift_problems(None)))
     # the sprite tap: a pattern and an attribute set by ports, a palette entry by NEXTREG, shown only with NR 0x15 bit 0
     st = {'nr': {}, 'nrlog': [(0x43, 0x20), (0x40, 0x05), (0x41, 0xE0)]}
     tap = SpriteTap(None, st)
