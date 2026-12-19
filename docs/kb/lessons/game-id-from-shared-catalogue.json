@@ -1,0 +1,31 @@
+{
+ "id": "lesson.game-id-from-shared-catalogue",
+ "kind": "owner-rule",
+ "claim": "A game's PACK_GAME_ID is the ID the shared NXC catalogue already holds for it (jattree/nxc-common, private). Look it up; never work out a new one from the title or year, even after either changes.",
+ "limit": "For a game not yet in the catalogue, the first machine to bring it in gives the ID, once.",
+ "evidence": [
+  {
+   "game": "games/game_over.md",
+   "text": "Game Over's pack names the game by its catalogue ID in the INF1 nxb key, and the loader and the game check it against the pack's header.",
+   "shown_on": "unknown",
+   "quote": "INF1 `nxb=game-over-1987 game-over.backdrops.1 1 38:1024`"
+  },
+  {
+   "game": "games/cobra.md",
+   "text": "Cobra's pack names the game by its catalogue ID in the INF1 nxb key.",
+   "shown_on": "unknown",
+   "quote": "INF1 `nxb=cobra-1986 cobra.stages.1 2 22:1024`"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "game id",
+  "PACK_GAME_ID",
+  "nxc-common",
+  "catalogue",
+  "picture pack"
+ ],
+ "review": "source-checked",
+ "as_of": "1.2.0"
+}

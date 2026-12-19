@@ -7,6 +7,7 @@ on 2026-12-15 and froze it with the layout unchanged. The freeze also settles tw
 CRC-32 is checked the first time it is read in a session, and a reader may remember that it passed; and the codec is
 checked by the game when it first uses the pack, not by the loader. The writer and checker is `nexclash/nxb.py`;
 `python -c "from nexclash import nxb; nxb.selftest()"` writes the 1.0 test vector and checks its SHA-256.
+The standard is shared with the other NXC machines through `jattree/nxc-common` (private): docs/formats/NXC_COMMON.md.
 
 ## Keys
 
