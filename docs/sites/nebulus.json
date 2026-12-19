@@ -1,0 +1,23 @@
+{
+ "game": "nebulus",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {"name": "start.entry", "addr": "0xA232", "bytes": "1520e6b7", "mask": "ffffffff", "note": "the snapshot's PC (DEC D / JR NZ in the start-up wait)"},
+  {"name": "main.loop", "addr": "0x82A9", "bytes": "cdc78f76cd1ca4cd", "mask": "ffffffffffffffff", "note": "main loop head: CALL, HALT, then the whole tower, the objects and Pogo are drawn"},
+  {"name": "frame.wait", "addr": "0x82AC", "bytes": "76cd1ca4", "mask": "ffffffff", "note": "the main loop's HALT (then CALL)"},
+  {"name": "irq.handler", "addr": "0x83CA", "bytes": "cdc983fb", "mask": "ffffffff", "note": "IM 2 handler (vector 0xBBFF -> 0xBABA -> here); unpatched"},
+  {"name": "plotter.entry", "addr": "0xB74D", "bytes": "dd7e18feffc8cd69", "mask": "ffffffffffffffff", "note": "the object plotter (IX = object slot); unpatched, its stack plot is hooked"},
+  {"name": "local.pogo.entry", "addr": "0xB636", "bytes": "3ac260b7c83ac060", "mask": "ffffffffffffffff", "note": "Pogo's plotter (state 0x60C0-0x60C2), one caller; unpatched, its stack plot is hooked"},
+  {"name": "local.object.stack_plot", "addr": "0xB7CC", "bytes": "ed730060f3f9eb0d", "mask": "ffffffffffffffff", "note": "LD (sp.save),SP / DI before the object's masked plot: HL = image words (mask, ink), DE = screen address, C = width in bytes 1-3, B = row pairs, IX = slot. Patched: JP to the hook (5 bytes), which shows the figure's ink on sprites, runs both displaced instructions and resumes at +5; the game's own plot runs unchanged"},
+  {"name": "local.pogo.stack_plot", "addr": "0xB67E", "bytes": "ed730060f3f9eb06", "mask": "ffffffffffffffff", "note": "LD (sp.save),SP / DI before Pogo's masked plot: HL = image words, DE = screen address, C bit 2 = shifted form (3 words a row, ink in the 2nd and 3rd), 20 rows. Patched as the object's"},
+  {"name": "local.object.plot_end", "addr": "0xB863", "bytes": "ed7b0060fbc9", "mask": "ffffffffffff", "note": "LD SP,(sp.save) / EI / RET: the object's pixels are all stored (the verify's truth run stops here)"},
+  {"name": "local.pogo.plot_end", "addr": "0xB6FB", "bytes": "ed7b0060fb3a", "mask": "ffffffffffff", "note": "LD SP,(sp.save) / EI after Pogo's pixels (the lift bar after it stays the ULA's)"},
+  {"name": "local.tower.redraw", "addr": "0xB0A2", "bytes": "3e1432a1b02a3060", "mask": "ffffffffffffffff", "note": "the whole-tower redraw (LD A,20 / LD (nn),A): every frame, before any figure. Patched: JP to the hook that hides every figure sprite and runs both displaced instructions, resuming at +5"},
+  {"name": "local.text.printer", "addr": "0xAAC5", "bytes": "f5c5d5e5", "mask": "ffffffff", "note": "the character printer (score panel, messages); stays the ULA's"},
+  {"name": "local.open.call", "addr": "0xA93D", "bytes": "cdc5aa10fb", "mask": "ffffffffff", "note": "the CALL of the text printer the recording never ran (8 copies of char 0x81)"},
+  {"name": "local.sp.save", "kind": "value", "value": "0x6000", "note": "where both plotters keep SP while SP walks the image"},
+  {"name": "local.slot.first", "kind": "value", "value": "0x605B", "note": "the first object slot (IX 0x605B-0x605F, 5 slots)"}
+ ]
+}
