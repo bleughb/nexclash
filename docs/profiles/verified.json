@@ -6,7 +6,7 @@
    "doc": "3d_stock_car_championship.md",
    "nex": {
     "plain": "1e5d9d12cce23a4dac0e146576f2a2d9",
-    "sprites": "413b1ec2c76898abd7ec96aa3b274e7a"
+    "sprites": "9311098c33f4f290f2d8c7243c0df18e"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -19,7 +19,7 @@
      "proof": "differential",
      "nex": {
       "plain": "1e5d9d12cce23a4dac0e146576f2a2d9",
-      "sprites": "413b1ec2c76898abd7ec96aa3b274e7a"
+      "sprites": "9311098c33f4f290f2d8c7243c0df18e"
      },
      "grade": "machine-played"
     }

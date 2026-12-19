@@ -40,3 +40,13 @@ A change to either is a new version, signed by both sides; the signed files are 
 - **Ingredients name things, they do not locate them**: CPU addresses, banks and offsets belong in the recipe.
 - **It stays private.** Only our own work and metadata may be published. The Spectrum side's exporter and game-file
   check sit in Jon's private `jattree/nxc-export`, not here.
+
+## Exporting a game's ingredients
+
+`tools/export_ingredients.py GAME --game FILE --reference DIR --recipe PUBLISHED.nxcr --out DIR [--nxc-common
+CHECKOUT]` writes a 0.3 pack folder outside this repository: the record's title, the catalogue's game ID (never made),
+the recipe's cheats and its credits to Jon (a pack credits Jon only), and what the game's adapter in
+`tools/ingredients/` adds: painted figures with their original frame's shape hash, and palettes
+(`tools/ingredients/3d_stock_car_championship.py`). `--into` adds to an existing pack and stops on any change to it;
+with a checkout, its own format check runs on a copy. Then follow that repository's README to open a pull request
+there. `--selfcheck` uses a made-up game.

@@ -2,7 +2,7 @@
 
 When `auto` makes no .nxc (a tape, a multiload: BRIEFING C2 #46), or the owner wants build options on
 the loader's menu. Worked once, end to end: Cisco Heat 1.0, 2026-11-22 (jattree/nxc 7d9800a; the
-scripts nxcb.py and mkpatch.py in the owner's C:\1NEXT\cisco_heat\work\nxc). The format is the nxc
+scripts nxcb.py and mkpatch.py in the owner's local work folder). The format is the nxc
 repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
 
 ## 1. Build options as menu toggles

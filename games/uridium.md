@@ -171,7 +171,7 @@ B, C, H, L (reloaded at 0x971D / 0x971F).
   returns at once; nothing hurts the Manta, from the start state too), Immune to ships and walls (0x8856 C9; the
   mines still kill: three lives lost in 3,000 frames).
 - Dropped: Number of lives = 254 (0xDB7A: the game sets 3 at a game's start, so a start-state POKE does nothing),
-  No enemies (0x7A63: not on the playing path, no effect), Uridium.pok's middle-byte POKE (a stray store into ROM).
+  No enemies (0x7A63: not on the playing path, no effect), uridium_2.pok's middle-byte POKE (a stray store into ROM).
 - New: Start with 9 lives (0x79CD 03 -> 09: the operand of LD (IX+2),3 at 0x79CA, the lives a game starts with;
   from the start state the lives run 9, 8, 7, ...; from the .nxc menu in OverSpec the same). Not in either archive
   .pok.
@@ -214,6 +214,10 @@ B, C, H, L (reloaded at 0x971D / 0x971F).
   (the CLAUDE.md rule, met again).
 - [local: probe-script bug, this session only] The first NOP list overran by one instruction and blanked a store;
   the model check caught it as one byte per update.
+- [none: notes edit only: the cheat file is named as the reference folder names it now, no new finding]
+
+## Lesson use
+- [none: notes edit only]
 
 ## Friction
 - reuse: [local: figmodel.py and modelcheck.py stay in pilot/runs/uridium; the engine's verifier holds the same model] the side-simulator figure model (composer run on 0x00 and 0xFF scenery) is game-specific

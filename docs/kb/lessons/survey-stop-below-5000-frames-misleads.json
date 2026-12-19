@@ -1,0 +1,25 @@
+{
+ "id": "lesson.survey-stop-below-5000-frames-misleads",
+ "kind": "failed-approach",
+ "claim": "FAILURE: cutting the survey's --stop below 5000 frames to save time gave wrong answers (no plotter found, wrong draw model, another top plotter) in 6 of 10 games; keep 5000.",
+ "limit": "More frames is not always better either: where a game waits at menus, the figures verdict fell from likely to unclear at 5000. The verdict depends on the limit.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "Ten surveyed games with checkpoints at 1000/2000/3000/5000 frames: Pentagram showed no plotter at 1000, Jet Set Willy none at 1000, Sabre Wulf the wrong model until 5000; the top plotter moved in 6 games. Gunrunner and Renegade went from likely to unclear at 5000.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "survey",
+  "--stop",
+  "frame limit",
+  "plotter",
+  "figures verdict",
+  "speed"
+ ],
+ "review": "extracted",
+ "as_of": "1.2.0"
+}

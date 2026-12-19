@@ -1,0 +1,25 @@
+{
+ "id": "lesson.keyscan-beeper-cannot-find-play-start",
+ "kind": "failed-approach",
+ "claim": "FAILURE: key-scan rhythm and beeper tone share spot some title screens but miss most, so they cannot tell when play has started; at best they flag 'still at a title'.",
+ "limit": "Measured on 77 human recordings with in-sample thresholds; a combined rule flagged about 40% of title windows and 4% of play windows.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "Per-window key-scan and beeper signals over 77 human recordings: single signals were near chance (leave-one-out about 0.5); unflagged windows were still titles in some cases, and some stuck machine recordings sat at a menu without being flagged.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "play start",
+  "key scan",
+  "beeper",
+  "title",
+  "recorder",
+  "signal"
+ ],
+ "review": "extracted",
+ "as_of": "1.2.0"
+}

@@ -170,7 +170,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Bruce Lee (bruce_lee): `bruce_lee.nex` 7906d5691b504f78c040a28ef6690437, `bruce_lee_sprites.nex` 1b9e3d4474d480877908817e651cc006, `bruce_lee_enhanced.nex` 45d870293a6c0b3fb4feb682c27242de, `bruce_lee_sprites_loading.nex` a1fedc58046f2e6c2bbf405e75ae7528, `bruce_lee_enhanced_loading.nex` d3fcb6b84ac571b605e770a9a5418567; verified 2026-12-02
 - Highway Encounter (highway_encounter): `highway_encounter.nex` 6756618c9be463425332270e5692ee0f, `highway_encounter_sprites.nex` d87bf6c4b7d2d5a7ab9c476c662975d5, `highway_encounter_enhanced.nex` 120660f84965bfedc4d9c55df33a7bc7, `highway_encounter_sprites_loading.nex` d67f82c483459c4c10b94b4d7730cea0, `highway_encounter_enhanced_loading.nex` fccadbf8626aed9c9c92778f84a3a2ec; verified 2026-12-02
 - Exolon (exolon): `exolon.nex` 5f4cf8992995ef622cdd2d4422b32a89, `exolon_sprites.nex` 12d5e1d27aad98ce961d2f9703145471, `exolon_enhanced.nex` 2d15ad71bd55dd916f9a7b8afd6e5e09, `exolon_sprites_loading.nex` 34e7926e29f814e4f23b469f4fef99e4, `exolon_enhanced_loading.nex` 728acef4bee079a65145ff37d8fccc27; verified 2026-12-02 (player unconfirmed)
-- 3D Stock Car Championship (3d_stock_car_championship): `3d_stock_car_championship.nex` 1e5d9d12cce23a4dac0e146576f2a2d9, `3d_stock_car_championship_sprites.nex` 413b1ec2c76898abd7ec96aa3b274e7a; verified 2026-12-09 (machine-played)
+- 3D Stock Car Championship (3d_stock_car_championship): `3d_stock_car_championship.nex` 1e5d9d12cce23a4dac0e146576f2a2d9, `3d_stock_car_championship_sprites.nex` 9311098c33f4f290f2d8c7243c0df18e; verified 2026-12-19 (machine-played)
 - Gauntlet (gauntlet): `gauntlet_p1.nex` 24d0b7b932ccfef4119beb8d686d5283, `gauntlet_p1_sprites.nex` f53ba7424f6366cab9898b733fa0a77c, `gauntlet_p1_steady.nex` c435d2d12f7b3a3ca1e3fa8d6fcff4ff; verified 2026-12-02
 - The Arc of Yesod (arc_of_yesod): `arc_of_yesod.nex` cf3ad5b7ab250bd9e0400febd046990c, `arc_of_yesod_sprites.nex` 409421e631796f8c5d4c250103abb22f, `arc_of_yesod_enhanced.nex` fd94d49792885b3d23b06889b039f479, `arc_of_yesod_sprites_loading.nex` 71f9d93964c723c65568a8b2a2559d67, `arc_of_yesod_enhanced_loading.nex` bfa951c58d234fdc36335c9bb56523d8; verified 2026-12-01
 - Gauntlet (gauntlet_tape): `gauntlet_start_sprites.nex` 9a2f2559f3ef7f238600272796818bd6, `gauntlet_start_steady.nex` 2703cb61eab5d70eebfe1d8b692b579c, `gauntlet_start_painted.nex` 699d9c57edbda959074164d23e22d33c, `gauntlet_start_steady_painted.nex` 5cfb1eb624f35ef6c591b45a16da02dc; verified 2026-12-14
@@ -200,7 +200,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Tranz Am (tranz_am_ed762ef9): `tranz_am_ed762ef9.nex` 4cbbc2578b244e34af6d81983b92b9a2, `tranz_am_ed762ef9_sprites.nex` 5f34d52c0c38547c2849c6b9b4e85ad1, `tranz_am_ed762ef9_enhanced.nex` 61f2c45245a8c0c0752197ae706ad4be; verified never [edition of tranz_am]
 - R-Type (r_type): `r_type_sprites.nex` 39d465e4b07f6fabfb0883f85113134c, `r_type_sprites_loading.nex` c27d07021cd44d4db8e99120fb10ce0f, `r_type_tape_sprites.nex` 40dc062372212dabac037ed290e22d45, `r_type_tape_sprites_loading.nex` 299c60937714682b66302e47ba855f09, `r_type_tape_start.z80` e9642d1a06747f8398481b0b2dfffc1c; verified 2026-12-10
 - Winter Sports (winter_sports): `winter_sports.nex` 518144ff82bc534b5fa33a7df8d49176, `winter_sports_sprites.nex` dc0711f0a74c3e3025059010c99b0d5d; verified 2026-12-03 (machine-played)
-- Monty is Innocent (monty_is_innocent): `monty_is_innocent.nex` 673011349213f7feceff3f528bf9b4ea, `monty_is_innocent_sprites.nex` a776f3429f34364eb7263a1cde03b1c8; verified 2026-12-02
+- Monty is Innocent (monty_is_innocent): `monty_is_innocent.nex` 673011349213f7feceff3f528bf9b4ea, `monty_is_innocent_sprites.nex` a776f3429f34364eb7263a1cde03b1c8; verified 2026-12-19
 - Monty is Innocent (monty_is_innocent_edadfc6e): `monty_is_innocent_edadfc6e.nex` 01d9e232070a4ba9d9d6fed0859bd2db, `monty_is_innocent_edadfc6e_sprites.nex` c5282d423b8116772b2687f7338d97a7; verified never [edition of monty_is_innocent]
 - Finders Keepers (finders_keepers): `finders_keepers.nex` b434bc905a813514567d3cbd38dbe670, `finders_keepers_sprites.nex` ba99b0cb1058987d0ab4549eac9ce46e; verified 2026-12-01 (machine-played)
 - Finders Keepers (finders_keepers_ed312117): `finders_keepers_ed312117.nex` fe006e6033625f8a63e13a11a526f305, `finders_keepers_ed312117_sprites.nex` 6eca7769a61e5807df5dd998d280d8f8; verified never [edition of finders_keepers]
@@ -314,6 +314,14 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Jet Set Willy II (jet_set_willy_2): `jet_set_willy_2.nex` af25f2c8f7f8b20d68adf8ae042a29fe, `jet_set_willy_2_sprites.nex` edfacc7f51b8e0a721146e2067e9b941; verified 2026-12-14
 - The Sacred Armour of Antiriad (48K) (the_sacred_armour_of_antiriad): `the_sacred_armour_of_antiriad.nex` da6ff8f0b4bf648cb3ad9406e435c8b1, `the_sacred_armour_of_antiriad_sprites.nex` 0b30b6193bdea99adfdae837adf1bfa1; verified 2026-12-14
 <!-- end generated -->
+
+## Finish proof: a finished game checked without its recording - 2026-12-19
+Owner: recordings stay on the owner's PC. At B3, `python -m nexclash.finproof make <slug>` picks windows of the
+recording that reach every site the build changes, saves their start states (one .tar.xz for the reference repo)
+and keys as scripts; the record keeps scripts, state digests and the pass and counts. `--verify` replays the proof
+(units, negative controls as always; never a proof made for other outputs or short of a site), else a held
+recording, else WARN skip. Monty is Innocent: 5 states, 2,400 frames, 26,568-byte pack, 3 of 3 sites; passed with
+no RZX; a broken build failed.
 
 ## Evidence records + selective selftest - 2026-10-13
 Toolkit change: docs/records (one per game), nexclash/records.py, `auto --decisions` and a
