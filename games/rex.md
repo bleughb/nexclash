@@ -43,6 +43,7 @@ Moving figures: yes (likely by survey; the preview shows a ship, enemies, bullet
 - Design asks: effects, see-through, outlines, unconvertible, colour none
 - Approved by standing answers of 2026-12-19 (sha256 f129cded7385b0fcb5321e7527c78cff9994be034b385536cf19f647b23c563c): 2026-12-19, "your list is good"
 - Look owed: 2026-12-19, B2 passed on the bulk picture checks (4 moments, pace 0.96 (emulator); pictures in the run folder's look/); the owner's `- Look: YYYY-MM-DD, <their words>` line clears it
+- Look: 2026-12-20, "go ahead with rex"
 
 ## B1 build (hooks and a booting build)
 - Hooks: e_plot (JP at plotter.entry 0xB296) records x, y, width, height, mirror flag and graphic pointer (shift table entry, or the override word when 0xA1CC bit 7) in the state page, then runs the displaced PUSH DE / OR A / JP NZ; the plotter's two stores (0xB2F5, 0xB371) are NOP, so the back buffer keeps the scenery. e_commit (JP at copier.exit 0xA482, after the 168-row copy) turns each record into 16 x 16 4-bit sprites (window from x/8 - 1, mirror bytes through the game's table 0xAE52), hides the last commit's unused sprites, clips to the copier window (columns 1-30, lines 24-191).
@@ -66,6 +67,7 @@ Moving figures: yes (likely by survey; the preview shows a ship, enemies, bullet
 ## Results
 - auto --quick 2000: plain + sprites boot OK; verify IDENTICAL (1947 plots, 348 commits, 81940 sprite pixels, 410 colour sets); unit 24 + 12 hide cases PASS; negatives 5 caught (sprites never shown, figures left in the buffer, R not handed back, sprites left on over windows, stale pattern cache).
 - Pace fix full verify (2026-12-20, `selftest.py --game rex --verify`, 41776 frames): IDENTICAL (54300 plots, 9671 commits, 2753172 sprite pixels), unit PASS, 5 of 5 negatives caught; build rex_sprites.nex 36830e0a. Look: old (b74a1872) and new hooks from the same states, sprite pixels and palette offsets equal after all 63976 hooks and at every frame end (run folder pacefix/rex_pace_compare.py; a stale-cache build differs there).
+- Hardware risks: not run on a Next (JNext only): hooks switch to 28 MHz and back (NextReg 7), map the state page at MMU slot 0 (NextReg 0x50) with the game running DI, use the sprite clip window (NextReg 0x19) and write patterns through port 0x5B into slots the last commit does not show; the colours are the RGB333 palette set at start-up.
 
 ## Pace
 - Pace start: 4 then Y then 0
@@ -112,3 +114,4 @@ Moving figures: yes (likely by survey; the preview shows a ship, enemies, bullet
 - 2026-12-19 A1 (bulk, Claude Code Opus): back buffer writers scanned, plotter 0xB296 read, card patch.scratch-redirect.
 - 2026-12-20 B1 (bulk, Claude Code Opus): sites table, hooks, engine; auto --quick 2000 PASSED (boot OK both, verify IDENTICAL, unit PASS, 3 negatives caught).
 - 2026-12-20 B2 (bulk, Claude Code Opus): hide hooks (Default 5), colour rule (standing answer 4, measured), visible-colour report, pace and blitter numbers, record.
+- 2026-12-20 stage B3 (pace fix (pattern cache, 0.961), owner look recorded, full verify, hand-in).
