@@ -172,6 +172,27 @@ neg_hall: call hide
         ld (SITE_LOCAL_TOWER_REDRAW - 1),a   ; the displaced LD (nn),A: its operand is the byte before the site
         jp SITE_LOCAL_TOWER_REDRAW + 5
 
+; ---- local.wait.sprites_off (CALL, 3 bytes): the wait-for-frames-or-key routine shows a screen without a tower redraw
+; (messages, tower done, bonus): every figure sprite off, then on at the CALL's own target with its return address kept.
+; R: read at R(site) + 4 (CALL, PUSH AF, LD A,R); the original reaches the target at R(site) + 1; 3 M1s after LD R,A.
+sprites_off:
+        push af
+        ld a,r
+        push af                 ; R at entry
+        push bc
+        HLIB_SPEED_IN_SP
+        xor a
+        ld b,NSPR
+neg_wo: call hide
+        inc a
+        djnz neg_wo
+        HLIB_SPEED_OUT_SP
+        pop bc
+        R_SET
+        pop af
+        nop                     ; the third M1 the R delta counts
+        jp SITE_LOCAL_WAIT_KEYS
+
 ; D,E = screen address, A = x offset (pixels): frame x (+32) and y (+32)
 place:  ld c,a
         ld a,e
@@ -438,7 +459,8 @@ setup:  ld bc,HW_PORT_SPRITE_SLOT           ; the 64 pattern slots (all 128 4-bi
         nextreg 0x15,0x01
         ret
 colours:
-        db 0xFF,0xFF            ; provisional (B2 measures the on-screen colours): Pogo, objects
+        db 0x1F,0x1F            ; Pogo, objects: bright cyan, the colour the original shows them in most (B2 probe
+                                ; tools/probes/nebulus_colours.py over the whole recording: they take the tower cell's colour)
 setup_end:
 
         SAVEBIN "nebulus_rom.bin",0x386E,rom_end-0x386E

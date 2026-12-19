@@ -18,6 +18,7 @@ T = sitetable.load('nebulus')
 S = T.site
 OBJ, POGO, TOWER = S('local.object.stack_plot'), S('local.pogo.stack_plot'), S('local.tower.redraw')
 OBJ_END, POGO_END = S('local.object.plot_end'), S('local.pogo.plot_end')
+WAIT, WAIT_TO = S('local.wait.sprites_off'), S('local.wait.keys')
 SLOT0 = S('local.slot.first')
 ROM_ORG = 0x386E                                     # not-address: the alt ROM image's free area
 ALT_PAGE = 24
@@ -28,7 +29,9 @@ SITES = {   # addr: (hook symbol, resume point, kind, bytes patched, truth stop)
     OBJ: ('h_obj', OBJ + 5, 'object', 5, OBJ_END),
     POGO: ('h_pogo', POGO + 5, 'pogo', 5, POGO_END),
     TOWER: ('h_tower', TOWER + 5, 'tower', 5, None),
+    WAIT: ('sprites_off', WAIT_TO, 'wait', 3, None),       # a CALL: the hook goes on at the CALL's target
 }
+HIDES = ('tower', 'wait')                            # the kinds that turn every figure sprite off
 INTERIORS = tuple(a + k for a, s in SITES.items() for k in range(1, s[3]))
 SEQUELS = {OBJ + 4: OBJ, POGO + 4: POGO, TOWER + 2: TOWER}     # the displaced pair's 2nd instruction: reached in flow
 CMP = hooklib.CMP_R                                  # every register, R included (the game reads R: 0xA4AF)
@@ -37,7 +40,7 @@ VIS_METHOD = ('attribute writes of every plot event, original and hook build, ov
               'show in (the replay)')
 VIS_ZERO = ('the plotters 0xB636 / 0xB74D store pixels only: a figure takes the tower cell\'s colour, so no cell ever holds '
             'a figure colour, in the original either')
-PAL = {0: 'Pogo: white (provisional)', 1: 'objects: white (provisional)'}
+PAL = {0: 'Pogo: bright cyan (its most common on-screen colour: 36.7%)', 1: 'objects: bright cyan (35.1%)'}
 
 
 def is_nebulus(snap):
@@ -76,8 +79,8 @@ class Patch:
         page = bytearray(rom[0x2000:hwaddr.BANK_SIZE])
         page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
         self.page = bytes(page)
-        self.sites = [(a, _old(a, s[3]),
-                       (b'\xc3' + self.syms[s[0]].to_bytes(2, 'little')).ljust(s[3], b'\0')) for a, s in SITES.items()]
+        self.sites = [(a, _old(a, s[3]), ((b'\xcd' if s[2] == 'wait' else b'\xc3') +
+                                          self.syms[s[0]].to_bytes(2, 'little')).ljust(s[3], b'\0')) for a, s in SITES.items()]
         self.extra_banks = {}
 
     def apply(self, snap):
@@ -105,7 +108,8 @@ class Patch:
 
 
 def _old(addr, length):
-    name = {OBJ: 'local.object.stack_plot', POGO: 'local.pogo.stack_plot', TOWER: 'local.tower.redraw'}[addr]
+    name = {OBJ: 'local.object.stack_plot', POGO: 'local.pogo.stack_plot', TOWER: 'local.tower.redraw',
+            WAIT: 'local.wait.sprites_off'}[addr]
     return T.expected(name)[:length]
 
 
@@ -380,10 +384,10 @@ def check_event(patch, pc, get, R, ns, alt, psite, truths):
     kind = SITES[pc][2]
     before = [list(a) for a in ns.attr]
     fl, t = event(patch, pc, get, R, ns, alt, psite)
-    if kind == 'tower':
+    if kind in HIDES:
         truths.clear()
         if any(ns.visible(i) for i in range(NSPR)):
-            fl.append('sprites left shown after the tower redraw\'s hide')
+            fl.append('sprites left shown after the %s hook\'s hide' % kind)
         return fl, t
     g = group_of(pc, R[8] << 8 | R[9], get)
     if g is None:
@@ -472,9 +476,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             kind = SITES[pc][2]
             c[kind] += 1
             cnt[pc] += 1
-            if collect and sum(1 for s in states if s[0] == pc) < (4 if kind != 'tower' else 2) and c[kind] % 37 == 1:
+            if collect and sum(1 for s in states if s[0] == pc) < (4 if kind not in HIDES else 2) and c[kind] % 37 == 1:
                 states.append((pc, list(h.R), bytes(h.get(a) for a in range(65536))))
-            if kind == 'tower':
+            if kind in HIDES:
                 h.all()
                 h.last = -1
             else:                                       # depth: each plot of a frame in front of the ones before it
@@ -488,7 +492,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             c['hook T (28 MHz, patched minus original)'] += t
             for k in fl:
                 h.fail('%s: %s' % (kind, k))
-            if kind != 'tower':
+            if kind not in HIDES:
                 c['sprite pixels compared'] += sum(len(v) for v in h.truths.values()) and 1
 
         def all(h):
@@ -562,6 +566,10 @@ def unit_tests(patch, states, neg=True):
     for pc, R, mem in [s for s in states if s[0] == TOWER][:2]:
         for speed in hooklib.CLOCKS:
             one(pc, bytearray(mem), list(R), 'tower hook', speed)
+    waits = [s for s in states if s[0] == WAIT][:2]
+    for pc, R, mem in waits or [(WAIT, s[1][:24] + [WAIT] + s[1][25:], s[2]) for s in states if s[0] == TOWER][:2]:
+        for speed in hooklib.CLOCKS:                     # a tower state moved to the site when the recording ran no wait
+            one(WAIT, bytearray(mem), list(R), 'wait hook' + ('' if waits else ' (tower state)'), speed)
     return c
 
 
@@ -581,6 +589,7 @@ def negative_patches(patch):
             ('Pogo shifted form one byte left', _broken(patch, 'neg_pg', b'\x3E\x00')),
             ('pattern lost in the upload', _broken(patch, 'neg_px', b'\xAF')),
             ('tower hook leaves sprites', _broken(patch, 'neg_hall', b'\x00\x00\x00')),
+            ('wait hook leaves sprites', _broken(patch, 'neg_wo', b'\x00\x00\x00')),
             ('Pogo behind the objects (group 0)', _broken(patch, 'neg_pd', b'\xFD\x36\x05\x00')),
             ('object site not applied', no_obj)]
 
