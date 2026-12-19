@@ -6,7 +6,7 @@
  "evidence": [
   {
    "game": "notes",
-   "text": "2026-12-20: the survey's delay detector finds a counted BC wait called just before a 28-LDI copy in the Green Beret reference snapshot, and no delay in snapshots without one.",
+   "text": "2026-12-20: the survey's delay detector finds a counted BC wait called just before a 28-LDI copy in one reference snapshot the tests use, and no delay in snapshots without one.",
    "shown_on": "analysis"
   }
  ],

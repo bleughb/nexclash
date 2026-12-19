@@ -3118,8 +3118,6 @@ def run(argv):
         for k, t in enumerate(trainers(f)):
             print('%d  %-25s %s' % (k + 1, t[1], ' '.join('bank %d +%d=%d' % p for p in t[2])))
         print('wrote', a.output, len(f), 'bytes')
-        print('not checked against play: each POKE must patch code that runs or a value the game writes and shows, not a '
-              'table byte: python -m nexclash.pokecheck SNAPSHOT --rzx PLAY.rzx --pok %s (it reports every suspicious POKE)' % a.pok)
         return
     if argv[:1] == ['credit']:
         ap = argparse.ArgumentParser(prog='nxc.py credit', description="Set the names on the menu's credit line, in INF1.")

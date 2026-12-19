@@ -6,7 +6,7 @@
  "evidence": [
   {
    "game": "notes",
-   "text": "2026-12-20: the survey's unwind detector finds one such loop in the Chuckie Egg reference snapshot (0x9BCE: POP HL, compare, RET NC, POP HL, back) and none in snapshots without one.",
+   "text": "2026-12-20: the survey's unwind detector finds one such loop in one reference snapshot the tests use (POP HL, compare, RET NC, POP HL, back) and none in snapshots without one.",
    "shown_on": "analysis"
   }
  ],

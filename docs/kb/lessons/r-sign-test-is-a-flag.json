@@ -6,7 +6,7 @@
  "evidence": [
   {
    "game": "notes",
-   "text": "2026-12-20: in the Green Beret and Cobra reference snapshots most LD A,R sites are followed by RET P / JP M or similar, and both games run LD R,A.",
+   "text": "2026-12-20: in two reference snapshots the tests use, most LD A,R sites are followed by RET P / JP M or similar, and both games run LD R,A.",
    "shown_on": "analysis"
   }
  ],
