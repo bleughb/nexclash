@@ -36,6 +36,7 @@ Moving figures: likely (97% of frames redraw pixels). GATE: CHECK, 1 CALL site n
 - Pace start: 0
 - Pace pass: 0x82B0
 - Approved by standing answers of 2026-12-19 (sha256 f129cded7385b0fcb5321e7527c78cff9994be034b385536cf19f647b23c563c): 2026-12-19, "your list is good"
+- Look owed: 2026-12-19, B2 passed on the bulk picture checks (4 moments, pace 0.99 (simulator); pictures in the run folder's look/); the owner's `- Look: YYYY-MM-DD, <their words>` line clears it
 
 ## Results
 - B2 (2026-12-20): verify over 6000 frames: 3493 object plots, 1428 Pogo plots, 1860 tower redraws, 4 wait screens, 4921 depth order checks, every sprite set against the game's own plot: IDENTICAL; units (object 96, Pogo 16, tower 8, wait 4) ok; 7 of 7 negative controls caught. `selftest --quick 2000` PASSED.
