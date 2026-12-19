@@ -5993,6 +5993,30 @@
     }
    ]
   },
+  "5645f738cec607b34cecba2ae114e038": {
+   "game": "Rex (128K)",
+   "doc": "rex.md",
+   "nex": {
+    "plain": "41095aa97441cd2a6210c22b09deb9b8",
+    "sprites": "b74a1872684ab79b0ff21394977dbf0b"
+   },
+   "proof": "differential",
+   "grade": "player unconfirmed",
+   "variants": [
+    {
+     "record": "rex",
+     "game": "Rex (128K)",
+     "doc": "rex.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "41095aa97441cd2a6210c22b09deb9b8",
+      "sprites": "b74a1872684ab79b0ff21394977dbf0b"
+     },
+     "grade": "player unconfirmed"
+    }
+   ]
+  },
   "9499cb6ba34aae4f4657dd1372f314b7": {
    "game": "Rick Dangerous",
    "doc": "rick_dangerous.md",
