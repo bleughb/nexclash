@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "dun_darach_sprites.nex",
-   "md5": "a4e5a133412cba18a5af89e1f7f5249a"
+   "md5": "a7e7b2465b129a54fc990c26768ce343"
   }
  },
  "repro": [],
@@ -109,7 +109,7 @@
    "scope": "the recording, frames 1-20000",
    "evidence": "games/dun_darach.md#b2-verify-colour-pace",
    "status": "pass",
-   "build": "a4e5a133"
+   "build": "a7e7b246"
   }
  ]
 }

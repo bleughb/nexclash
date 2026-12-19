@@ -52,7 +52,12 @@ V_PEND  EQU 0x1F51      ; an interrupt came while the state page was in (isr bel
         push bc
         push de
         push hl
-        HLIB_IFF_DI
+        ld a,i                  ; HLIB_IFF_DI with the second read 38 T later: P/V 0 can be an interrupt accepted
+        jp pe,$+7               ; at the end of the first read; the read after it is past that window
+        ex (sp),hl
+        ex (sp),hl
+        ld a,i
+        di
         push af
         nextreg HW_NR_MMU0,STATE
         HLIB_SPEED_IN V_SPD
