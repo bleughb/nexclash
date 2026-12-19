@@ -20,6 +20,12 @@
    "text": "Knight conversion cache misses were the cost: the +2.67 % was the image conversions.",
    "quote": "The +2.67 % was the image conversions (cache misses: updates 2-33,",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/spellbound_48k.md",
+   "text": "A fixed 32-frame table uploaded once at start-up as slot = frame; the plot only selects the slot: plot hook 23321 -> 876 T at 28 MHz, pace 0.88 -> 0.99.",
+   "quote": "the plot hook only selects the slot. Plot hook 23321 -> 876 T at 28 MHz, pace 0.88 -> 0.99 standing",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

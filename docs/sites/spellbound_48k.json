@@ -1,0 +1,183 @@
+{
+ "game": "spellbound_48k",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "start.entry",
+   "addr": "0xD645",
+   "bytes": "cdfad83a1793fe06",
+   "mask": "ffffffffffffffff",
+   "note": "the snapshot's PC: CALL 0xD8FA / LD A,(0x9317) / CP 6 ... (the front end; not patched)"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0x9938",
+   "bytes": "dde587878706004f212b6309",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the Knight plotter (figure record A x 8 at figure.table; A = 0 at all ten call sites): PUSH IX / ADD A,A x 3 / LD B,0 / LD C,A / LD HL,table. One call XORs the old image (frame +2 at x, y) out and the new one (frame +3 at x + dx, y + dy) in, 16 x 32 pixels, then writes the new place and frame back. Not patched: every pixel write stays the game's"
+  },
+  {
+   "name": "local.knight.paintcall",
+   "addr": "0x9971",
+   "bytes": "feffc4359caf3215",
+   "mask": "ffffffffffffffff",
+   "note": "CP 255 / CALL NZ,painter / XOR A / LD (0x5B15),A: the plotter's call of the attribute painter, skipped by the game when the record's mask is 0xFF. Patched at +2 (the 3-byte CALL NZ): CALL the sprite hook, which shows the Knight's two sprites at the new place and then runs the painter exactly when the game would (NZ)"
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0x9C35",
+   "bytes": "dde5c5d53a235b0f0f0f",
+   "mask": "ffffffffffffffffffff",
+   "note": "the Knight's attribute painter: PUSH IX / PUSH BC / PUSH DE / LD A,(new x) ... paints the 2-3 x 4-5 cells under the new place with (cell AND mask) XOR-merged with the record's colour, but not a cell whose map byte (local.cell.map) has bit 6. The colour clash. Entry not patched"
+  },
+  {
+   "name": "local.painter.store",
+   "addr": "0x9CB5",
+   "bytes": "dd770023dd23d910eb",
+   "mask": "ffffffffffffffffff",
+   "note": "the painter's one store: LD (IX+0),A / INC HL / INC IX / EXX / DJNZ. Patched: the 3-byte store becomes three NOPs, so the painter still runs (its scratch bytes, its self-modified count and its time stay) and the Knight's colour never reaches the screen"
+  },
+  {
+   "name": "plotter.exit",
+   "addr": "0x9C2E",
+   "bytes": "3a2e6377dde1c9",
+   "mask": "ffffffffffffff",
+   "note": "the plotter's tail: LD A,(new frame) / LD (HL),A / POP IX / RET. Not patched (the verify reads it)"
+  },
+  {
+   "name": "figure.table",
+   "addr": "0x632B",
+   "kind": "data",
+   "bytes": "0000000000000000",
+   "mask": "ffffffffffffffff",
+   "note": "the figure records, 8 bytes: x, y, frame shown, frame wanted, dx, dy, colour, mask. Only record 0 (Magic Knight) is ever plotted. All zero in the snapshot (the game is at its front end)"
+  },
+  {
+   "name": "gfx.table",
+   "addr": "0xF7B4",
+   "kind": "data",
+   "bytes": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the Knight's frames, 64 bytes each (32 rows of 2 bytes, top row first); frame 0 is blank. The plotter reads them backwards from 0xF7F3 + 64 x frame"
+  },
+  {
+   "name": "local.plot.scratch",
+   "addr": "0x5B00",
+   "kind": "data",
+   "bytes": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the Knight plotter's work area, in the printer buffer (all zero in the snapshot): +0x23 the new x, +0x24 the new y (pixels), +0x29 the record's colour, +0x2A its mask (attribute bits kept from the cell), all set before the painter call"
+  },
+  {
+   "name": "local.cell.map",
+   "addr": "0x5FDB",
+   "kind": "data",
+   "bytes": "0000000000000000",
+   "mask": "ffffffffffffffff",
+   "note": "the 32 x 24 cell map the game's logic reads; bit 6 = a cell the Knight's painter leaves in its own colour. Not patched"
+  },
+  {
+   "name": "local.row.table",
+   "addr": "0x65D0",
+   "kind": "data",
+   "bytes": "00400041004200430044004500460047",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "screen address of every pixel row (2 bytes each). Not patched"
+  },
+  {
+   "name": "local.object.entry",
+   "addr": "0x7508",
+   "bytes": "08af325b7508e5c5f5793256",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the object and character plotter, overwrite entry: EX AF,AF' / XOR A / LD (opcode),A ... graphic A (4 bytes each at 0xA692: width in bytes, height in cells, data) at cell row B, column C; paints its cells and marks the map. Entries -5 (OR) and -10 (XOR) set the opcode. Not patched in this build: left as the original draws it"
+  },
+  {
+   "name": "local.text.entry",
+   "addr": "0x8E7B",
+   "bytes": "e511f4f88726006f292919eb",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the character printer (text, windows, menus). Not patched: stays on the ULA"
+  },
+  {
+   "name": "local.scenery.entry",
+   "addr": "0x6EB8",
+   "bytes": "d96fb7c2c86e3ab45bb7ca5e",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "room scenery, 2 x 2 cell blocks at the print address. Not patched: stays on the ULA. Runs only inside the room builder, after local.room.reset has ended the Knight's sprites"
+  },
+  {
+   "name": "local.window.frame",
+   "addr": "0x911B",
+   "bytes": "328f5c3ac55b4f3ac75b913d4f",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "draws a window's frame with the text printer over the box local.window.box. Patched: JP to a hook that, when the box meets the Knight's 2 x 4 cells, uploads his pattern again without the pixels in the window's cells (the original's window replaces them, the rest of him stays; default 5), runs the displaced LD and returns to +3"
+  },
+  {
+   "name": "local.window.clear",
+   "addr": "0x9611",
+   "bytes": "ed4bc55b2a888ee5cdc78e",
+   "mask": "ffffffffffffffffffffff",
+   "note": "clears a window's inside (pixels): LD BC,(box) / LD HL,(print address) ... Called only from the window routine, after local.window.frame, with the frame's box less its border. Not patched: the frame hook has already taken the whole box out of the Knight's sprites"
+  },
+  {
+   "name": "local.window.box",
+   "addr": "0x5BC5",
+   "kind": "data",
+   "bytes": "010b1e12",
+   "mask": "ffffffff",
+   "note": "the current window's box in cells: left column, top row, right column, bottom row (inclusive). Read by the window hooks"
+  },
+  {
+   "name": "local.effect.xor",
+   "addr": "0x98EE",
+   "bytes": "dd5600cd07997a5eab7723085eab77",
+   "mask": "ffffffffffffffffffffffffffffff",
+   "note": "an 8-row XOR plotter for small effects (LD D,(IX+0) / CALL shift / LD A,D / LD E,(HL) / XOR E / LD (HL),A ...): stores at +9 and +14. Not patched: XOR over the Knight keeps his pixels' place, his sprites stay in front"
+  },
+  {
+   "name": "local.plot.store.a",
+   "addr": "0x9AEE",
+   "bytes": "ae77237aae772379ae77",
+   "mask": "ffffffffffffffffffff",
+   "note": "the Knight plotter's XOR-and-store of screen bytes; stores at +1, +5, +9 (LD (HL),A -> CP (HL)). Patched: each store becomes the compare of the same length and T, so his pixels never reach the screen (only flags differ, rewritten before any use: proved per plot by the verify)"
+  },
+  {
+   "name": "local.plot.store.b",
+   "addr": "0x9B82",
+   "bytes": "ddae00dd7700dd237ad9aad9ddae00dd7700dd2378d9a8d9ddae00dd7700dd237dd9add9ddae00dd7700",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the Knight plotter's XOR-and-store of screen bytes; stores at +3, +15, +27, +39 (LD (IX+0),A -> CP (IX+0)). Patched: each store becomes the compare of the same length and T, so his pixels never reach the screen (only flags differ, rewritten before any use: proved per plot by the verify)"
+  },
+  {
+   "name": "local.plot.store.c",
+   "addr": "0x9BF8",
+   "bytes": "ddae00dd7700dd237addae00dd7700dd2379ddae00dd7700",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the Knight plotter's XOR-and-store of screen bytes; stores at +3, +12, +21 (LD (IX+0),A -> CP (IX+0)). Patched: each store becomes the compare of the same length and T, so his pixels never reach the screen (only flags differ, rewritten before any use: proved per plot by the verify)"
+  },
+  {
+   "name": "local.room.reset",
+   "addr": "0x6D40",
+   "bytes": "322d63322e63210040",
+   "mask": "ffffffffffffffffff",
+   "note": "the room builder, after it clears the cell map: LD (shown),A / LD (wanted),A with A = 0 / LD HL,screen. The Knight's old image is about to be drawn over. Patched: JP to a hook that hides his sprites, runs the displaced LD and returns to +3"
+  },
+  {
+   "name": "local.hook.state",
+   "addr": "0xFFD4",
+   "kind": "data",
+   "bytes": "00000000",
+   "mask": "ffffffff",
+   "note": "the hooks' own two bytes (COVER): the cells of the Knight that windows have, bit 3 x row + column from his first cell; cleared at every plot. First bytes of the zero span 0xFFD4-0xFFF3, which the whole recording (102,132 frames) never reads, writes or runs; no instruction loads the address. Not proven beyond the recording"
+  },
+  {
+   "name": "local.end.clear",
+   "addr": "0x81B3",
+   "bytes": "21004011014001ff0f75edb0",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the end sequence's screen clear: LD HL,screen / LD DE,screen+1 / LD BC,0x0FFF / LD (HL),L / LDIR, then the Knight's record is set anew and he is plotted (0x81E9) in the same frame, then the 50-point effect (0x97E4, the ROM's PLOT with OVER 1). Not patched: his sprites stay up for the part of a frame until that plot"
+  }
+ ]
+}

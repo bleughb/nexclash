@@ -1,0 +1,220 @@
+{
+ "name": "spellbound_48k",
+ "game": "Spellbound (48K)",
+ "doc": "spellbound_48k.md",
+ "engine": "spellbound_48k",
+ "reference": "spellbound_48k",
+ "inputs": {
+  "snapshot": {
+   "name": "spellbound_48k.z80",
+   "md5": "fb01c612b5024474fc433c9f4c31652a",
+   "path": "spellbound_48k/spellbound_48k.z80",
+   "note": "the user's snapshot, as given to the runner (init --snapshot)"
+  },
+  "recordings": [
+   {
+    "name": "spellbound_48k.rzx",
+    "md5": "5710793ecd99cb6ddda9a7adf4e4bbed",
+    "path": "spellbound_48k/spellbound_48k.rzx",
+    "role": "verify: the owner's own play (a person), 102132 frames; the whole recording verified (B3, 2026-12-20)"
+   }
+  ]
+ },
+ "modules": [
+  "spellbound_48k"
+ ],
+ "own_modules": [
+  "spellbound_48k"
+ ],
+ "data": [
+  "asm/spellbound_48k_hooks.asm",
+  "docs/profiles/spellbound_48k.json",
+  "docs/sites/spellbound_48k.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "spellbound_48k.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 6,
+  "note": "auto: the replay with registers and RAM at every hook run (plot, scenery, window frame, window clear); the Knight's XOR pixel layer against his sprite pixels at every plot; no other writer over his pixels while his sprites show"
+ },
+ "outputs": {
+  "plain": {
+   "file": "spellbound_48k.nex",
+   "md5": "500b8f1e997fb38ba4715ca37e195d43"
+  },
+  "sprites": {
+   "file": "spellbound_48k_sprites.nex",
+   "md5": "c0c4022446809afcf0f7b4713adc487d"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Spellbound (48K)",
+  "engine_col": "spellbound_48k (spellbound_48k.md)",
+  "build": "spellbound_48k_sprites.nex (Magic Knight as two sprites in front of the unchanged screen; objects and characters as the original)",
+  "software": "Verified over the whole recording (102132 frames, IDENTICAL, 20 negative controls); pattern cache build 2026-12-20: pace 0.99 standing and walking (owner's minimum 0.95), sprites pixel-identical to the looked-at build bcb7e954",
+  "hardware": "Not tested.",
+  "next": "Objects and characters (default 1); a hardware round."
+ },
+ "checks": [
+  "asm2profile:spellbound_48k"
+ ],
+ "techniques": [
+  {
+   "application": "spellbound_48k.knight",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "the Knight plotter's painter call: his ink as two sprites over his own ULA pixels, his colour painting removed",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/spellbound_48k.md#pacing-measurement"
+   ],
+   "coverage": "the recording, all 102132 frames; pace report 1500 frames standing and walking",
+   "result": "0.60 plots a frame, most 3; 876 T at 28 MHz a plot with the pattern cache (was 23300 T with an upload a plot); pace 0.99 standing and walking (was 0.88 / 0.89)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/spellbound_48k.md#dependency-investigation"
+   ],
+   "coverage": "every attribute read in the first 15000 frames",
+   "result": "no attribute read feeds logic; the plotter XORs screen bytes, which the build leaves as the original"
+  },
+  "decision": "sprites over the unchanged screen, his 32 frames cached as pattern slots at start-up (CPU upload once)",
+  "next_experiment": "hardware: the Knight shows in one colour, windows come up over him, exit 0"
+ },
+ "results": [
+  {
+   "application": "spellbound_48k.knight",
+   "check": "the sprite layer against the Knight's XOR pixel layer at every plot; hides at scenery and windows",
+   "scope": "the recording, all 102132 frames",
+   "evidence": "games/spellbound_48k.md#results",
+   "status": "pass",
+   "build": "c0c40224"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/spellbound_48k_hooks.asm": "579c52f011235491",
+   "docs/profiles/spellbound_48k.json": "4d5606ee79a82479",
+   "docs/sites/spellbound_48k.json": "490d521a13817660",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/build.py": "fb069d8febc0d2d8",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "d0dca9b2a6af1dfe",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "2bad339274d1fd04",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "7682577898d86a9a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/spellbound_48k.py": "94ea2938c48718bf",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "43209b78ad3c6253",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "5f063ea257a0eb43",
+   "proof": "f0df6591fcdd3bab",
+   "rom": "sinclair",
+   "dispatch": "016ebc31971cafa0"
+  },
+  "date": "2026-12-20",
+  "accepted": "spellbound_48k",
+  "via": "registered",
+  "visible_colour": {
+   "method": "every painter call run on the original and the patched code from the same state; the colour cells each one stores are counted",
+   "checked": 60797,
+   "figure": 0,
+   "original": 60797
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/spellbound_48k_hooks.asm": "579c52f011235491",
+   "docs/profiles/spellbound_48k.json": "4d5606ee79a82479",
+   "docs/sites/spellbound_48k.json": "490d521a13817660",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/build.py": "fb069d8febc0d2d8",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "d0dca9b2a6af1dfe",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "2bad339274d1fd04",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "7682577898d86a9a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/spellbound_48k.py": "94ea2938c48718bf",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "43209b78ad3c6253",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "5f063ea257a0eb43",
+   "proof": "f0df6591fcdd3bab",
+   "rom": "sinclair",
+   "dispatch": "016ebc31971cafa0"
+  },
+  "date": "2026-12-20",
+  "accepted": "spellbound_48k",
+  "via": "registered",
+  "visible_colour": {
+   "method": "every painter call run on the original and the patched code from the same state; the colour cells each one stores are counted",
+   "checked": 60797,
+   "figure": 0,
+   "original": 60797
+  }
+ }
+}
