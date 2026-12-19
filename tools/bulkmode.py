@@ -520,7 +520,7 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
             return put(None, 'no emulator: set NEXCLASH_JNEXT (or put jnext on PATH) and NEXCLASH_JNEXT_CARD (a NextZXOS card image; '
                              'docs/CHECKS.md), then run check again')
         from nexclash import pace as meter_mod
-        meter = _one_at_a_time(meter_mod.main)
+        meter = meter_mod.main
     out = os.path.join(rundir, 'pace', 'emulator')
     os.makedirs(out, exist_ok=True)
     try:
@@ -543,27 +543,6 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
             why = 'no result'
         return put(None, 'the emulator meter: %s (FOLDER/pace/emulator)' % why[:200])
     return put(ratio, None, build=sprites[0], original=os.path.basename(str(snapshot)))
-
-
-def _one_at_a_time(main):
-    """The meter with its two JNext runs one after the other: JNext 1.4 refuses an SD card image another jnext has open, even
-    read-only ("give each jnext its own card"), and nexclash.jnext.run_all starts both at once (the build run never ran)."""
-    from nexclash import jnext
-
-    def run_all(jobs, timeout=7200):
-        out = []
-        for j in jobs:
-            out += keep([j], timeout)
-        return out
-
-    def go(argv):
-        jnext.run_all = run_all
-        try:
-            return main(argv)
-        finally:
-            jnext.run_all = keep
-    keep = jnext.run_all
-    return go
 
 
 def emu_read(rundir):

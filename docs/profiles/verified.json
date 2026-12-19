@@ -1721,8 +1721,10 @@
    "doc": "cobra.md",
    "nex": {
     "plain": "2fd2dd5c99cc70a18519c864d9615924",
-    "sprites": "be262d9067ab8ad316fd5f73ee992514",
-    "enhanced": "10ea29ee23e0c751de41ab738eedcfc5"
+    "sprites": "4b4805014160d306de5330beb7186af7",
+    "enhanced": "7b36e3a6bfed7c69547fd501554ac263",
+    "scenery": "7e9f3fa27c6e7ab0875ee4d231340890",
+    "both": "65e24d367b136687d940b33ab500014a"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1735,8 +1737,10 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "2fd2dd5c99cc70a18519c864d9615924",
-      "sprites": "be262d9067ab8ad316fd5f73ee992514",
-      "enhanced": "10ea29ee23e0c751de41ab738eedcfc5"
+      "sprites": "4b4805014160d306de5330beb7186af7",
+      "enhanced": "7b36e3a6bfed7c69547fd501554ac263",
+      "scenery": "7e9f3fa27c6e7ab0875ee4d231340890",
+      "both": "65e24d367b136687d940b33ab500014a"
      },
      "grade": "none"
     }
@@ -1748,8 +1752,10 @@
    "doc": "cobra.md",
    "nex": {
     "plain": "6cdefea89c689bee4456ed75b3609d10",
-    "sprites": "ce4790fbfe67db348f92bac3b25afa35",
-    "enhanced": "4b615d61f60b9dc5ce06638bb0ad559e"
+    "sprites": "036b8cba57156d5fd3f8635fa625c763",
+    "enhanced": "ee27c03fed673ac39e661ba616b51d3a",
+    "scenery": "99d3e846bee9fe6c77e98afb4e66e669",
+    "both": "ba2831805cc752be366802b66f2a6bc9"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1762,8 +1768,10 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "6cdefea89c689bee4456ed75b3609d10",
-      "sprites": "ce4790fbfe67db348f92bac3b25afa35",
-      "enhanced": "4b615d61f60b9dc5ce06638bb0ad559e"
+      "sprites": "036b8cba57156d5fd3f8635fa625c763",
+      "enhanced": "ee27c03fed673ac39e661ba616b51d3a",
+      "scenery": "99d3e846bee9fe6c77e98afb4e66e669",
+      "both": "ba2831805cc752be366802b66f2a6bc9"
      },
      "grade": "none"
     }
@@ -1775,8 +1783,10 @@
    "doc": "cobra.md",
    "nex": {
     "plain": "c9deee45a979e930272a0a95ea43770e",
-    "sprites": "104b5a0365c7e6173859db94f99ad9fe",
-    "enhanced": "ede3dc105c64522def548f7c2a35518b"
+    "sprites": "8684c3e5bcd7dcc691996f0a9b1de397",
+    "enhanced": "d6cfe792a067d80dab72214081cffaf1",
+    "scenery": "33205fc00ab0b09ceeffa817b481c36e",
+    "both": "3d58ad9df6de7ebc173f56a2fb803a2b"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1789,8 +1799,10 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "c9deee45a979e930272a0a95ea43770e",
-      "sprites": "104b5a0365c7e6173859db94f99ad9fe",
-      "enhanced": "ede3dc105c64522def548f7c2a35518b"
+      "sprites": "8684c3e5bcd7dcc691996f0a9b1de397",
+      "enhanced": "d6cfe792a067d80dab72214081cffaf1",
+      "scenery": "33205fc00ab0b09ceeffa817b481c36e",
+      "both": "3d58ad9df6de7ebc173f56a2fb803a2b"
      },
      "grade": "none"
     }

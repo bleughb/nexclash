@@ -40,7 +40,8 @@ KIND_INDEX = {0: (2, 1), 1: (2, 1), 2: (3, 1), 3: (4, 1), 4: (5, 1), 5: (6, 6), 
 def silhouettes_path():
     """The owner-approved boss silhouettes stay outside the repository (reference files)."""
     from . import common
-    return Path(common.reference_dir()) / "cabal" / "boss-silhouettes.json"
+    found = common.find_reference("cabal", "boss-silhouettes.json")
+    return Path(found) if found else Path(common.reference_dir()) / "cabal" / "boss-silhouettes.json"
 
 
 def boss_art(bank7, level, addr, w, h):
