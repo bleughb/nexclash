@@ -41,7 +41,25 @@ VIS_METHOD = ('attribute writes of every plot event, original and hook build, ov
               'show in (the replay)')
 VIS_ZERO = ('the plotters 0xB636 / 0xB74D store pixels only: a figure takes the tower cell\'s colour, so no cell ever holds '
             'a figure colour, in the original either')
-PAL = {0: 'Pogo: bright cyan (its most common on-screen colour: 36.7%)', 1: 'objects: bright cyan (35.1%)'}
+PAL = {'each figure': 'the colour the original shows it in at that plot: its cell\'s ink (the box\'s first corner cell '
+                     'with an ink other than black, else the top-left), palette offset = sprite group / 4'}
+COLTAB = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF)
+
+
+def cell_colour(get, R, pc):
+    """The Next colour (RRRGGGBB) of the cell a plot's figure shows in, as the hooks pick it."""
+    x0, y0 = screen_xy(R[4] << 8 | R[5])
+    if pc == POGO:
+        x0, w, rows = x0 + 8, 2, POGO_ROWS
+    else:
+        w, rows = R[3], 2 * R[2]
+    y1 = min(((y0 + rows - 1) & 0xFF), 191) if (y0 + rows - 1) & 0xFF < 192 else 191
+    c0 = 31 if x0 > 255 else x0 >> 3
+    c1 = min((c0 + w - 1) & 0xFF, 31) if (c0 + w - 1) & 0xFF < 32 else 31
+    at = lambda y, c: get(hwaddr.ATTR + (y >> 3) * 32 + c)
+    cells = [at(y0, c0), at(y0, c1), at(y1, c0), at(y1, c1)]
+    a = next((v for v in cells if v & 7), cells[0])
+    return COLTAB[(a & 7) | (a >> 3 & 8)]
 
 
 def is_nebulus(snap):
@@ -127,10 +145,16 @@ class NextState:
         self.ports = []
         self.sel = 0
         self.vis = [0, 0, 0]
-        self.patn = 0                                    # pattern bytes uploaded (the blitter evaluation)                             # attribute cells a plot wrote: original, patched; cells checked
+        self.patn = 0
+        self.pal = {}                                    # pattern bytes uploaded (the blitter evaluation)                             # attribute cells a plot wrote: original, patched; cells checked
 
     def nextreg(self, reg, val):
         self.nr[reg] = val
+        if reg == 0x41:                                  # palette value: the sprite palette, index NR 0x40 (auto-increment)
+            i = self.nr.get(0x40, 0)
+            self.pal[i] = val
+            if not self.nr.get(0x43, 0) & 0x80:
+                self.nr[0x40] = (i + 1) & 0xFF
         if 0x35 <= reg <= 0x39:
             self.attr[self.nr.get(0x34, 0) & 0x7F][reg - 0x35] = val
 
@@ -407,10 +431,13 @@ def check_event(patch, pc, get, R, ns, alt, psite, truths):
         ns.pixels(i, got)
     if got != want:
         fl.append('sprites != plotter pixels (missing %s, extra %s)' % (sorted(want - got)[:3], sorted(got - want, key=str)[:3]))
-    pal = 0 if pc == POGO else 1
+    pal = g // 4
     for i in range(g, g + 4):
         if ns.visible(i) and ns.attr[i][2] >> 4 != pal:
             fl.append('sprite %d palette offset %d, expected %d' % (i, ns.attr[i][2] >> 4, pal))
+    want_c = cell_colour(get, R, pc)
+    if ns.pal.get(pal * 16 + 1) != want_c:
+        fl.append('figure colour %s, the original shows it in %02X' % (ns.pal.get(pal * 16 + 1), want_c))
     for i in range(128):
         if not g <= i < g + 4 and ns.attr[i] != before[i]:
             fl.append('a sprite of another group changed (%d)' % i)
@@ -610,6 +637,7 @@ def negative_patches(patch):
             ('pattern lost in the upload', _broken(patch, 'neg_px', b'\xAF')),
             ('tower hook leaves sprites', _broken(patch, 'neg_hall', b'\x00\x00\x00')),
             ('wait hook leaves sprites', _broken(patch, 'neg_wo', b'\x00\x00\x00')),
+            ('colour not written (palette entry left as before)', _broken(patch, 'neg_cl', b'\x00\x00\x00')),
             ('Pogo behind the objects (group 0)', _broken(patch, 'neg_pd', b'\xFD\x36\x05\x00')),
             ('object site not applied', no_obj)]
 
@@ -635,7 +663,7 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : nebulus (masked stack plots overlaid by sprites, hidden at the tower redraw)')
     ok, patch = build(z80, out, name, say)
-    say('Colours   : %s' % '; '.join('%d %s' % kv for kv in PAL.items()))
+    say('Colours   : %s' % '; '.join('%s: %s' % kv for kv in PAL.items()))
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
         c, ex, states = verify(patch, r, stop=quick, collect=1)

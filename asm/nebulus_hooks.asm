@@ -75,7 +75,9 @@ h_obj:  ld (SITE_LOCAL_SP_SAVE),sp
         add a,a
         add a,a                 ; 4 * (3 - class)
 .g:     ld (iy+5),a
-        ld (iy+1),0x10          ; palette offset 1: the objects
+        add a,a
+        add a,a
+        ld (iy+1),a             ; palette offset = group / 4 (<< 4): each figure its own colour
         ld a,(iy+19)            ; C: width in bytes
         ld (iy+9),a
         add a,a
@@ -92,6 +94,7 @@ h_obj:  ld (SITE_LOCAL_SP_SAVE),sp
         ld d,(iy+18)
         xor a
         call place
+        call paint
         call figure
 ob_end: ld iy,FRAME
         add iy,sp
@@ -120,7 +123,7 @@ h_pogo: ld (SITE_LOCAL_SP_SAVE),sp
         add iy,sp
         ld sp,iy
 neg_pd: ld (iy+5),POGO_GROUP    ; Pogo: sprites 20-23
-        ld (iy+1),0x00          ; palette offset 0
+        ld (iy+1),POGO_GROUP*4  ; palette offset = group / 4 (<< 4)
         ld (iy+8),POGO_ROWS
         ld (iy+9),2
         ld l,(iy+15)
@@ -140,6 +143,7 @@ neg_pg: ld a,8
 pg_go:  ld (iy+6),l
         ld (iy+7),h
         call place
+        call paint
         call figure
         ld iy,FRAME
         add iy,sp
@@ -224,6 +228,97 @@ place:  ld c,a
         or c
         add a,32
         ld (iy+4),a
+        ret
+
+; the figure's colour = what the original shows it in now: the colour of the cell it is in (figures write no attribute).
+; The first of the box's corner cells (top-left, top-right, bottom-left, bottom-right) with an ink other than black, else
+; the top-left's; written to palette entry offset * 16 + 1 (the sprite palette is selected for writes at setup).
+paint:  ld a,(iy+4)
+        sub 32
+        ld d,a                  ; top y
+        add a,(iy+8)
+        dec a
+        cp 192
+        jr c,.p1
+        ld a,191
+.p1:    ld e,a                  ; bottom y
+        ld l,(iy+2)
+        ld h,(iy+3)
+        ld bc,-32
+        add hl,bc
+        ld a,h
+        or a
+        ld a,31
+        jr nz,.p2
+        ld a,l
+        rrca
+        rrca
+        rrca
+        and 31
+.p2:    ld c,a                  ; left column
+        add a,(iy+9)
+        dec a
+        cp 32
+        jr c,.p3
+        ld a,31
+.p3:    ld b,a                  ; right column
+        ld a,d
+        call cell
+        ld (iy+0),a             ; top-left: the fallback (slot 0 is free until figure)
+        ld l,a
+        and 7
+        jr nz,.got
+        push bc
+        ld c,b
+        ld a,d
+        call cell
+        pop bc
+        ld l,a
+        and 7
+        jr nz,.got
+        ld a,e
+        call cell
+        ld l,a
+        and 7
+        jr nz,.got
+        ld c,b
+        ld a,e
+        call cell
+        ld l,a
+        and 7
+        jr nz,.got
+        ld l,(iy+0)
+.got:   ld a,l
+        and 0x40
+        rrca
+        rrca
+        rrca                    ; bright -> bit 3
+        ld h,a
+        ld a,l
+        and 7
+        or h
+        ld hl,COLTAB
+        add hl,a
+        ld a,(iy+1)
+        inc a
+        nextreg 0x40,a
+        ld a,(hl)
+neg_cl: nextreg 0x41,a
+        ret
+
+; A = y (0-191), C = column -> A = the attribute of that cell. Keeps BC, DE
+cell:   and 0xF8
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld a,l
+        or c
+        ld l,a
+        ld a,h
+        add a,HW_ATTR >> 8
+        ld h,a
+        ld a,(hl)
         ret
 
 ; the figure in the frame -> its four chunk sprites (shown or hidden)
@@ -419,6 +514,8 @@ neg_px: ld a,(de)
         ALIGN 32
 PIXTAB: db 0x00,0x00, 0x00,0x01, 0x00,0x10, 0x00,0x11, 0x01,0x00, 0x01,0x01, 0x01,0x10, 0x01,0x11
         db 0x10,0x00, 0x10,0x01, 0x10,0x10, 0x10,0x11, 0x11,0x00, 0x11,0x01, 0x11,0x10, 0x11,0x11
+COLTAB: db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6      ; the Spectrum colours (ink, bright) in the Next's RRRGGGBB
+        db 0x00,0x03,0xE0,0xE3,0x1C,0x1F,0xFC,0xFF
 rom_end:
 
 ; ---- start-up, called once by the stub --------------------------------------------------------------
