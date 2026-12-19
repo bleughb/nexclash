@@ -61,9 +61,10 @@ SETUP_ORG  EQU 0xD000           ; not-address: the stub bank's setup place (the 
 STACK_TOP  EQU 0x7FFE           ; not-address: the game's stack top, LD SP,0x7FFE at plotter.exit
 
 ; page HP, at 0x0000 while a hook runs
-SPREAD  EQU 0x0000              ; 4 tables of 256 (k = 0-3): at k, bits 7-2k, 6-2k of the ink byte -> nibbles 1/0
-                                ; (mask holes see-through, owner 2026-12-19: no table for them)
-LADDR   EQU 0x1400              ; the entry's line addresses (130 at most)
+SPREAD  EQU 0x0000              ; 8 tables of 256 (k = 0-3): at 2k, bits 7-2k, 6-2k of the ink byte -> nibbles 1/0;
+                                ; at 2k+1, the same bits of the byte over 0xFF clear (mask holes) -> nibbles 2/0
+                                ; (mask holes black as the original shows them, owner 2026-12-19 "do A for navy seals")
+LADDR   EQU 0x14A0              ; the entry's line addresses (130 at most; stepped 16-bit, so no page alignment)
 BANDS   EQU 0x1600              ; NBAND x 5: first line, lines, x, y, width
 VARS    EQU 0x1700
 STK     EQU 0x1900
@@ -123,6 +124,11 @@ v_pm    EQU VARS+92             ; 1: the keyed player as its 16-pixel frame: one
 v_ps    EQU VARS+93             ; then the buffer's shift (x & 7 at the build)
 v_bx    EQU VARS+94             ; the fast bands' x (pixels)
 v_bw    EQU VARS+95             ; the fast bands' width (bytes)
+v_f0    EQU VARS+96             ; cv3: the keyed player's three bytes over 0xFF
+v_f1    EQU VARS+97
+v_f2    EQU VARS+98
+v_i0    EQU VARS+99             ; cv3: its two ink bytes once shifted
+v_i1    EQU VARS+100
 v_n     EQU VARS+91             ; M1s of the entries stepped in h_next's run (mod 256; R is 7 bits, so the sum may wrap)
 HLIB_V_DB   EQU VARS+34
 HLIB_DB_HALF EQU 32
@@ -211,6 +217,11 @@ n = 0
         db ((n >> (7 - 2 * k)) & 1) << 4 | ((n >> (6 - 2 * k)) & 1)
 n = n + 1
         EDUP
+n = 0
+        DUP 256
+        db (((n >> (7 - 2 * k)) & 1) ^ 1) << 5 | (((n >> (6 - 2 * k)) & 1) ^ 1) << 1
+n = n + 1
+        EDUP
 k = k + 1
         EDUP
 
@@ -244,20 +255,35 @@ radd:   push bc
         pop bc
         ret
 
-; EMIT1 x: x = the byte over 0x00 (ink) -> 4 pattern bytes (ink 1, the rest transparent). A, H, L lost.
-        MACRO EMIT1 xr
+; EMIT4 x, y: x = the byte over 0x00 (ink), y = the byte over 0xFF -> 4 pattern bytes (ink 1, mask hole 2). A, H, L lost.
+        MACRO EMIT4 xr, yr
         ld h,high SPREAD
         ld l,xr
         ld a,(hl)
+        inc h
+        ld l,yr
+        or (hl)
         out (0x5B),a
         inc h
+        ld l,xr
         ld a,(hl)
+        inc h
+        ld l,yr
+        or (hl)
         out (0x5B),a
         inc h
+        ld l,xr
         ld a,(hl)
+        inc h
+        ld l,yr
+        or (hl)
         out (0x5B),a
         inc h
+        ld l,xr
         ld a,(hl)
+        inc h
+        ld l,yr
+        or (hl)
         out (0x5B),a
         ENDM
 
@@ -384,7 +410,7 @@ nx_drawn:
         ld b,2
         jr z,nx_p
         ld a,ZP
-        ld b,1                                  ; one pass over 0x00: the ink (mask holes see-through)
+        ld b,0                                  ; the pass over 0x00, then the pass over 0xFF (mask holes)
 nx_p:
 neg_zp: nextreg 0x52,a                          ; the pass's scratch page in the screen's place
         ld a,b
@@ -428,10 +454,42 @@ h_done: HIN
         push ix
         push iy
         ld a,(v_pass)
+        or a
+        jr nz,dn_p1
+neg_fp: nextreg 0x52,FP                         ; the pass over 0xFF next
+        ld a,1
+        ld (v_pass),a
+        ld a,(v_rtg)
+        ld c,(-8)&0xFF                          ; 8 M1s after LD R,A to the target
+        call radd
+        ld (v_rv),a
+        pop iy
+        pop ix
+        pop hl
+        pop de
+        pop bc
+        ld a,(v_tgt)
+        or a
+        ld a,(v_rv)
+        jr nz,dn_r5
+        ld r,a
+        exx
+        ld sp,(v_ent)
+        pop af
+        jp s_437
+dn_r5:  ld r,a
+        exx
+        ld sp,(v_ent)
+        pop af
+        jp s_505
 dn_p1:  cp 1
         jr nz,dn_j
-        call pl_fill                            ; ZP still at slot 2 from the pass: the patterns
+        nextreg 0x52,ZP                         ; ZP at slot 2, FP at slot 3: the patterns
+        nextreg 0x53,FP
+neg_conv:
+        call pl_fill
         call l_conv
+        nextreg 0x53,GP3
 dn_j:   nextreg 0x52,GP2
 neg_spr:
         call l_attr
@@ -1264,22 +1322,40 @@ cv_col: ld a,(v_j)
 cv2:    pop hl                                  ; two bytes a line: HL = the first in ZP
         ld d,(hl)
 neg_rz: ld (hl),0
+        set 5,h                                 ; the same byte in FP
+        ld e,(hl)
+        ld (hl),0xFF
         inc l
+        ld b,(hl)
+        ld (hl),0xFF
+        res 5,h
         ld c,(hl)
         ld (hl),0
-        EMIT1 d
-        EMIT1 c
+        EMIT4 d,e
+        EMIT4 c,b
         dec ixl
         jp nz,cv2
         jp cv_pad
 cv3:    pop hl                                  ; the keyed player: three bytes a line, shifted back by x & 7
         ld d,(hl)
         ld (hl),0
+        set 5,h                                 ; FP: the mask holes
+        ld a,(hl)
+        ld (hl),0xFF
+        ld (v_f0),a
         inc l
-        ld e,(hl)
-        ld (hl),0
+        ld a,(hl)
+        ld (hl),0xFF
+        ld (v_f1),a
         inc l
+        ld a,(hl)
+        ld (hl),0xFF
+        ld (v_f2),a
+        res 5,h
         ld c,(hl)
+        ld (hl),0
+        dec l
+        ld e,(hl)
         ld (hl),0
         ld a,(v_ps)
         or a
@@ -1289,8 +1365,38 @@ cv3s:   sla c
         rl e
         rl d
         djnz cv3s
-cv3e:   EMIT1 d
-        EMIT1 e
+        ld a,d
+        ld (v_i0),a
+        ld a,e
+        ld (v_i1),a
+        ld a,(v_f2)
+        ld c,a
+        ld a,(v_f1)
+        ld e,a
+        ld a,(v_f0)
+        ld d,a
+        ld a,(v_ps)
+        ld b,a
+cv3t:   scf                                     ; over 0xFF: the pixels shifted in are clear of the figure
+        rl c
+        rl e
+        rl d
+        djnz cv3t
+        ld a,(v_i0)
+        ld b,a
+        ld a,(v_i1)
+        ld c,a
+        EMIT4 b,d
+        EMIT4 c,e
+        dec ixl
+        jp nz,cv3
+        jp cv_pad
+cv3e:   ld a,(v_f0)
+        ld b,a
+        ld a,(v_f1)
+        ld c,a
+        EMIT4 d,b
+        EMIT4 e,c
         dec ixl
         jp nz,cv3
         jp cv_pad
@@ -1300,7 +1406,10 @@ cv_1:   ld a,(v_k0)
 cv1a:   pop hl                                  ; one byte a line, the band's first column
         ld d,(hl)
         ld (hl),0
-        EMIT1 d
+        set 5,h
+        ld e,(hl)
+        ld (hl),0xFF
+        EMIT4 d,e
         xor a
         out (0x5B),a
         out (0x5B),a
@@ -1314,7 +1423,10 @@ cv1c:   pop hl                                  ; one byte a line, the band's th
         inc l
         ld d,(hl)
         ld (hl),0
-        EMIT1 d
+        set 5,h
+        ld e,(hl)
+        ld (hl),0xFF
+        EMIT4 d,e
         xor a
         out (0x5B),a
         out (0x5B),a
@@ -1499,6 +1611,7 @@ TGT:    dw TGT_CALL
         INCLUDE "lib/hlib_pace.asm"
         INCLUDE "lib/hlib_commit.asm"
 hcode_end:
+        ASSERT LADDR + 260 <= BANDS
         ASSERT hcode_end <= LADDR
         ASSERT HLIB_V_PACE + 26 <= STK - 0x100
 
@@ -1506,7 +1619,7 @@ hcode_end:
         ORG SETUP_ORG
 setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increment
         ld hl,pal
-        ld b,4
+        ld b,8
 .p:     ld a,(hl)
         inc hl
         nextreg 0x40,a
@@ -1523,7 +1636,7 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increme
         jr nz,.h
         nextreg 0x15,SPR_OFF
         ret
-pal:    db 0x11,COL_PLAYER,0x21,COL_BULLET,0x31,COL_OTHER,0x41,COL_SHADOW
+pal:    db 0x11,COL_PLAYER,0x12,0x00,0x21,COL_BULLET,0x22,0x00,0x31,COL_OTHER,0x32,0x00,0x41,COL_SHADOW,0x42,0x00
 setup_end:
 
         SAVEBIN "ns_rom.bin",ROM_ORG,rom_end-ROM_ORG

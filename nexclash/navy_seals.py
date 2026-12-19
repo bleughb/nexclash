@@ -61,7 +61,7 @@ HALTS = {0x6A54: 'screen clear', 0xBE35: 'map room', 0xCD58: 'text screen', 0x71
 DECISIONS = {'figures': 'every entry of the drawer\'s list as 4-bit sprites from the game\'s own drawing code',
              'depth': 'the list order (the game\'s own sort): later entries on higher sprite numbers',
              'colours': 'the original\'s on-screen colours (owner 2026-12-19): player, figures and the bullets\' shadows '
-                        'cyan, bullets bright cyan; mask holes see-through, no outlines',
+                        'cyan, bullets bright cyan; mask holes black as the original shows them (owner 2026-12-19 "do A")',
              'scenery': 'ULA: scenery, HUD, score and text unchanged',
              'off': 'door-frame mode, still pictures and the map room: sprites off',
              'pace': 'ORIGINAL: the drawer at 28 MHz in one pace window, its target the original\'s time from the list'}
@@ -152,7 +152,7 @@ class Patch:
         self.syms = s = {k: int(v, 16) for k, v in h['syms'].items()}
         self.code = bytes.fromhex(h['rom'])
         self.hcode = bytes.fromhex(h['hpage'])
-        if s['s_draw'] != ROM_ORG or s['rom_end'] != ROM_ORG + len(self.code) or len(self.hcode) > 0x1400:
+        if s['s_draw'] != ROM_ORG or s['rom_end'] != ROM_ORG + len(self.code) or len(self.hcode) > 0x14A0:   # not-address: asm LADDR
             raise ValueError('Navy SEALs: the profile\'s blocks do not match its symbols')
         self.regblock = (ROM_ORG + len(self.code) + 15) & ~15
         rom = z80tonex.rom48()
@@ -557,19 +557,24 @@ def entry_pixels(R, get, e, fill):
 
 
 def truth(R, get, entries):
-    """The figures as the game draws them, per pixel, in list order: {(x, y): (type, 'ink')}. Mask holes are
-    see-through (owner 2026-12-19), so only the ink over 0x00 counts; a later figure's ink covers an earlier one's."""
+    """The figures as the game draws them, per pixel, in list order: {(x, y): (type, 'ink' | 'black')}. Ink in the
+    original's colours, mask holes black as the original shows them (owner 2026-12-19, "do A for navy seals")."""
     out = {}
     for e, flags, rows, gfx, how, w, lines, hatch, kind in entries:
         if how != 'sprite':
             continue
-        p0 = entry_pixels(R, get, e, 0x00)
+        p0, p1 = entry_pixels(R, get, e, 0x00), entry_pixels(R, get, e, 0xFF)
         hs = set(hatch)
-        for a, v0 in p0.items():
+        for a in set(p0) | set(p1):
+            v0, v1 = p0.get(a, 0), p1.get(a, 0xFF)
             x, y = _xy(a)
+            t = 'shadow' if a in hs else kind
             for k in range(8):
-                if v0 & 0x80 >> k:
-                    out[(x + k, y)] = ('shadow' if a in hs else kind, 'ink')
+                m = 0x80 >> k
+                if v0 & m:
+                    out[(x + k, y)] = (t, 'ink')
+                elif not v1 & m:
+                    out[(x + k, y)] = (t, 'black')
     return out
 
 
@@ -907,6 +912,7 @@ def negative_patches(patch):
             ('ink lost in the pattern', _broken(patch, 'SPREAD', 0x80, b'\0')),
             ('scratch page not put back', _broken(patch, 'neg_rz', 0, b'\0\0')),
             ('the scratch page never mapped for the pass', _broken(patch, 'neg_zp', 0, b'\0\0\0')),
+            ('the pass over 0xFF never mapped', _broken(patch, 'neg_conv', -4, b'\0\0\0\0')),
             ('a run of entries not drawn: R off by one', _broken(patch, 'neg_ff', 1, b'\x06')),
             ('a cached image used for another key', _broken(patch, 'neg_hit', 0, b'\x79')),
             ('the player\'s frame not placed at x & 7', _broken(patch, 'neg_ps', 0, b'\0')),
