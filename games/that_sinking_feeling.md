@@ -1,10 +1,45 @@
 # That Sinking Feeling (Sunteam, 2017, 48K-128K, Arcade Game Designer)
 
 ## Next session
+NXC 1.3 (2026-12-16, "1.3"): a candidate and a test build in test/That Sinking Feeling 1.3 nxb, not played on a
+Next; the stamp is owed. The backdrops now come from the .nxb (see "1.3"). Checks: selftest --game
+that_sinking_feeling, doccheck.
 Stage: 3 done for default and Enhanced; published as .nxc 1.0 (nxc 05d3127, 2026-11-08) and registered on main: `auto`, engines.py, record docs/records/that_sinking_feeling.json. Hardware: untested. Not yet played by the owner.
 Inputs: That Sinking Feeling (2017-08-02)(Sunteam)(48K-128K).tap, MD5 5123adf2c0e828a380b9e260942def4a, the published patch's target (TAP1). Start state `that_sinking_feeling.z80` (MD5 ff400566): that tape loaded by SkoolKit's tap2sna on a 128K machine to USR 25511; derived game data, never in this repo. Review run: runs/that_sinking_feeling/release-20261108.
-Build: `python nexclash.py auto that_sinking_feeling.z80` writes that_sinking_feeling_sprites.nex and, with `that_sinking_feeling_loading.scr` (the tape's screen) beside the start state, that_sinking_feeling_sprites_loading.nex = the published default bare build (7a34cae8). The default's sprite patterns come from the game's own masks, so it needs no set. With `that_sinking_feeling.256` (the Spec256 set) and `that_sinking_feeling.B00` to `.B06` (the seven backdrops of the set's source folder, "That Sink Filling") beside it, all never in this repo (MD5s in the record), it also writes that_sinking_feeling_enhanced.nex and that_sinking_feeling_enhanced_loading.nex = the published Enhanced bare build (8c9469e3). Every build boot-checked; with the record's 29 recordings both modes' replays, the ABI cases and the broken builds.
+Build: `python nexclash.py auto that_sinking_feeling.z80` writes that_sinking_feeling_sprites.nex and, with `that_sinking_feeling_loading.scr` (the tape's screen) beside the start state, that_sinking_feeling_sprites_loading.nex = the published default bare build (7a34cae8). The default's sprite patterns come from the game's own masks, so it needs no set. With `that_sinking_feeling.256` (the Spec256 set) and `that_sinking_feeling.B00` to `.B06` (the seven backdrops of the set's source folder, "That Sink Filling") beside it, all never in this repo (MD5s in the record), it also writes that_sinking_feeling_enhanced.nex and that_sinking_feeling_enhanced_loading.nex = the published Enhanced bare build (8c9469e3). Every build boot-checked; with the record's 29 recordings both modes' replays, the ABI cases and the broken builds. Since 1.3 it also writes Painted scenery's builds (`_painted`, `_enhanced_painted`) and that_sinking_feeling.nxb, and the record's outputs are 1.3's (see "1.3"); `NEXCLASH_PACK_PATH` makes a test build, `NEXCLASH_ASSETS_FROM` rebuilds from a recipe's export.
 Pending: owner's play; hardware checklist below.
+
+## 1.3: the backdrops from the .nxb (2026-12-16)
+Jon, 2026-12-16: the set's painted backdrops go in a .nxb behind Painted scenery, which needs Enhanced colours (as
+Game Over and Army Moves); Enhanced colours keeps the blocks, figures and objects. Without the pack, or with the line
+off, Enhanced plays on black. Credits as 1.2's .nfo gives them (Patch: Jon Attree; Enhanced colours: Ynicky
+(Spec256)): the backdrops are the set's own, from its source folder.
+- The seven backdrops' pages (38-79, banks 19-39) are zeros in every build, and so are Layer 2's (banks 16-18) and,
+  in the default, bank 40 (Enhanced's glyphs and blocks): every build lists Enhanced's banks, so Enhanced is a colour
+  set over them, not a SET3, and the rule "Painted scenery needs Enhanced" may name it (a rule may not name a SET3
+  option). The candidate .nxc is 53,953 bytes (1.2: 188,570).
+- Bank 42's lower page (page 84) holds the shared reader (`asm/lib/nxb_reader.asm`, unchanged, NXB_MAXE 8) and the
+  job (pk_on, nxb_job, pk_entry, pk_check, pk_unpack, pk_clear). Enhanced's set-up (`setup_enh`) maps it at slot 7,
+  calls `nxb_run` once and maps the stub's page 21 back, before the title. With Painted scenery on and the pack
+  there, each entry (kind 0, numbers 0-6) is read into pages 16-19 (32K at most; an entry over that refused), its
+  CRC-32 and its six strip lengths checked (their sum plus 12 is the entry), and each zx0 strip unpacked into its
+  backdrop's page at slot 2, exactly 8K with the stream ending where its length says. A failed entry leaves its six
+  pages empty: that backdrop is black. Slots 2 and 3 are given back. Nothing is read in play.
+- INF1 `nxb=that-sinking-feeling-2017 that-sinking-feeling.backdrops.1 1 42:1024`; `NEXCLASH_PACK_PATH` makes a test
+  build. Codec nxc.layer2-256x192-zx0@1 (as Gauntlet 1.7; its encoder `l2_256x192_encode` added to recipe_codecs).
+  Pack: 141,363 bytes, entries 16,999 to 24,565 bytes.
+- Menu: 1.2 `1 Infinite lives | 2 Colour clash fix | 3 Enhanced colours`; 1.3 adds `4 Painted scenery`, which
+  turns Enhanced on ("Also on: Enhanced colours").
+- The recipe: Enhanced's palette, both sprite pattern sets (with the bytes the set-up uploads), Enhanced's glyphs and
+  blocks, the loading screen and the cheat in the .nxcr; the seven backdrops as pending assets in the pack's codec.
+  `NEXCLASH_ASSETS_FROM` rebuilds from an export.
+- Results (evidence/2026-12-16-nxb-that-sinking-feeling/README.md): the default on 3 recordings, Enhanced and
+  Enhanced with the backdrops read on all 29: IDENTICAL (61 replays, 102,027 frames, 26m47s); 17 and 24 broken builds
+  caught; 22 model-card cases, 10 of 10 broken readers caught; the read 82.1 frames at 28 MHz on the model, 91 in
+  OverSpec, before the title; none in play; the pages equal the pack's pictures; the round trip identical.
+- Builds: default 2f55bcb6 (loading 98cf0e01), Enhanced b75fd9a8 (bff591ca), Enhanced with Painted scenery fe912f97
+  (f65562d5). Painted scenery alone (cfdb1b6f, acbe73d9) is built for the .nxc's toggle; the rule never lets a menu
+  choose it.
 
 ## Facts
 - Authorship: Sunteam, 2017, music by Grigoriy Klimenko (the tape's BASIC); a homebrew release, an Arcade Game Designer game. Nothing of the authors' is in this repo; the patch carries only what patches normally carry (the loading screen and the start state's bytes not on the tape). Enhanced colours: Ynicky (Spec256), as the published .nxc credits them (the set's CRD1 block; the review build said "Spec256 team").
@@ -45,6 +80,19 @@ Nothing has run on a Next. To check: slot 1 after the ISR's 7FFD (does the core 
 - [kb lesson.graphic-keys-collide-or-move: entries move] Keying a sprite to a figure entry's address fails when the game swaps its entries to sort them: one figure vanished and another doubled for a frame, a few times in 300 frames. The flicker tool found it; the replay's sprite check did not, as it only looked at the record plotted.
 - [tool nextboot.check] (pattern pages) 34 patterns are 8,704 bytes: the upload ran off an 8K page and the last two objects were noise, in both modes. Every test had passed, since the sprite checks compare x, y and pattern number, not the pattern; the side-by-side with the set found it. The upload now has its own check against the art. nextboot.check had in fact listed reads of ROM at 2000 on, in a long message read past: read that list when it is non-empty. What it still reports, alt image 0 differing, is only the register block at 3CE0-3CF4 inside the 2800-3D00 range it compares.
 - [kb lesson.shifted-copies-differ: colours by shift] A set can paint a frame's pre-shifts differently: the jellyfish's tentacles are yellow at even shifts, red at odd. Count colours per shift, not rows that differ.
+- [local: 1.3 rule and SET3] nxc make refused the rule "Painted scenery needs Enhanced" ("the option rules block is
+  damaged") while Enhanced had banks the default lacked, which made it a SET3: a rule may not name a SET3 option.
+  Every build now lists Enhanced's banks, zeros where it does not use them, as Game Over's reserve does.
+- [local: 1.3 negatives] A broken reader must be one a case can show: no backdrop's entry passes 24K, so a job that
+  never maps the fourth buffer page passed every case; a busy entry between 24K and 32K (a noise strip) now shows it,
+  with the model stub's free code area filled with 0xA5 so a stray read is not a run of zeros.
+- [local: 1.3 recipe patterns] nxc main's nxcr_check_release reads a pattern asset's `hardware_slots` and `sha256`:
+  without them it stops with a KeyError. The recipe gives both, from the bytes each view's bank 41 holds.
+- [local: report MD5s] auto's report gives each build's MD5 before finish_outputs turns DivMMC automap off; the
+  record's outputs are the files' MD5s after it.
+
+## Lesson use
+- [none: 1.3 read no shared lesson; the pack job follows docs/formats/NXB.md, Gauntlet 1.7 and Game Over 1.4]
 
 ## Friction
 - reuse: [none: Page Pharaoh's engine shape carried over]
@@ -56,3 +104,5 @@ Nothing has run on a Next. To check: slot 1 after the ISR's 7FFD (does the core 
 ## Stage log
 - 2026-11-08 Review build: sprites for figures in the default look, Enhanced from the Spec256 set, proofs in the review run.
 - 2026-11-09 Upstream: `auto`, engines.py line, record 252 (views rebuilt); main rebuilds the published .nxc 1.0 bare builds, default 7a34cae8 and Enhanced 8c9469e3.
+- 2026-12-16: NXC 1.3, the backdrops from the .nxb; a model card; OverSpec under NextZXOS. Read setup_enh, the
+  backdrop copy and the module's Patch, art and auto to move the backdrops out of the banks.
