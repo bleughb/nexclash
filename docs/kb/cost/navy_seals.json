@@ -30,6 +30,22 @@
    "units": null,
    "units_total": null,
    "until": null
+  },
+  {
+   "calls": 45,
+   "causes": [
+    "wrong-hook-site"
+   ],
+   "date": "2026-12-19",
+   "hours": 1.0,
+   "retries": 1,
+   "rounds": null,
+   "stage": "3",
+   "survey_skipped": "existing survey; no new analysis",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
   }
  ]
 }
