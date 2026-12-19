@@ -1,7 +1,7 @@
 # Nebulus (48K, Hewson tower-climbing platform game)
 
 ## Next session
-Stage: B1 built (bulk): overlay hooks at the stack plots 0xB7CC (objects) and 0xB67E (Pogo), hide-all at the tower redraw 0xB0A2; B2 next. Inputs: nebulus.z80 (md5 a9fdee5d), nebulus.rzx (md5 e3089810, 105745 frames, first 15000 surveyed). Start with: A1 (design questions), engine unknown (new engine at stage 1).
+Stage: B2 (bulk): overlay hooks at the stack plots 0xB7CC (objects) and 0xB67E (Pogo), hide-all at the tower redraw 0xB0A2 and in the wait screens 0x9CF4; depth in draw order; colour bright cyan (measured). B3 next (full replay). Inputs: nebulus.z80 (md5 a9fdee5d), nebulus.rzx (md5 e3089810, 105745 frames, first 15000 surveyed). Start with: A1 (design questions), engine unknown (new engine at stage 1).
 
 ## Snapshot and start (0b)
 48K, PC 0xA232 (RAM), IM 2 (vector 0xBBFF -> 0xBABA -> 0x83CA), DI, SP 0x5FFA, border 0. Plain .nex boot: no proven-safe tail location, converter default used, simulated boot OK. Printer buffer 0x5B00 is read before written (needs keep_printer_buffer).
@@ -29,13 +29,35 @@ Moving figures: likely (97% of frames redraw pixels). GATE: CHECK, 1 CALL site n
 - Routine 0xAAC5: character printer. Evidence: 0xAB43 LD (HL),A
 - Roles: 0xB636 draws Pogo (state 0x60C0-0x60C2, masked AND/OR, 20 rows), one caller 0x82B9; 0xB74D draws the IX object slots (the moving objects on the tower; which types each slot holds is B1's to list; culled by tower angle in 0xB869), callers 0x9013 (depth classes 3..0) and 0x902B (slot 0x605F); 0xB0A2 is the rotating tower and scenery (stays ULA); 0xAAC5 prints the score panel and messages (stays ULA; its unreached caller 0xA93D prints 8 copies of char 0x81, text only).
 - Chosen: none: knowledge.py lists 0 eligible cards; the design is a plain one-sprite-per-plot conversion of two masked plotters on a frame that is fully redrawn after HALT, which needs no card. Rejected: patch.xor-overlay-keep-ula (plotters AND/OR, not XOR: 0xB68F AND E, 0xB690 OR D); patch.pixel-ownership (the tower redraw replaces the whole area every frame, nothing keeps figure pixels across frames); patch.ink-rectangle-sprites (figures paint no attributes; their colour is the tower cell they are in).
-- Blitter evaluation: not used because the figures go to hardware sprites and the tower redraw stays the game's own ULA code; no copy in the design scope that DDMA would replace. The no-blitter path is the only path (core 3.03.00 DDMA not needed).
 - Defaults for this game: 1 every figure a sprite, from both callers of 0xB74D and the one caller of 0xB636; 2 tower, background skyline, score panel and text stay on the ULA; 3 depth follows the game: objects in class order 3..0, Pogo last (in front); 4 colour: figures carry no colour of their own (they take the tower cell's attribute), so the standing answer for no colour applies, one colour per figure type from what the original shows; 5 sprites off on the tower-completed / bonus screens and menus.
 - Design asks: effects, see-through, outlines, colour none, unconvertible
 - Effects in this game: Pogo's shots and flashing objects; which plotter draws each is not yet proven (B1); the standing answer keeps effects as the original.
+- Colours (one a figure type, standing answer "colour none": the most common on-screen colour, tools/probes/nebulus_colours.py over all 105745 frames; figures take the tower cell's colour, which changes by tower): Pogo bright cyan (36.7%; bright green 32.4, bright white 15.9, bright yellow 15.0); objects bright cyan (35.1%; bright green 26.0, bright white 19.1, bright yellow 17.4). Sprite palette 0x1F for both.
+- Pace start: 0
+- Pace pass: 0x82B0
 - Approved by standing answers of 2026-12-19 (sha256 f129cded7385b0fcb5321e7527c78cff9994be034b385536cf19f647b23c563c): 2026-12-19, "your list is good"
 
+## Results
+- B2 (2026-12-20): verify over 6000 frames: 3493 object plots, 1428 Pogo plots, 1860 tower redraws, 4 wait screens, 4921 depth order checks, every sprite set against the game's own plot: IDENTICAL; units (object 96, Pogo 16, tower 8, wait 4) ok; 7 of 7 negative controls caught. `selftest --quick 2000` PASSED.
+- Visible colour cells (visiblecheck.report in auto): method: attribute writes of every plot event, original and hook build, over the cells each figure's pixels show in (the replay); cells checked 27093 (6000 frames); still a figure colour 0; original 0, because the plotters 0xB636 / 0xB74D store pixels only: a figure takes the tower cell's colour, so no cell ever holds a figure colour.
+- Default 1: met: both figure plotters hooked at their stack plots (0xB7CC objects from callers 0x9013 / 0x902B, 0xB67E Pogo); the open call 0xA93D is the text printer.
+- Default 2: met: tower, skyline, score panel and text stay the game's ULA drawing (no write of the game changed; the verify compares memory at every hook).
+- Default 3: met: sprites in the game's draw order (class 3..0 slot 4*(3-c), the last slot 16, Pogo 20-23; NR 0x15 = 1 puts the higher number on top); the verify fails a later plot behind an earlier one (4921 checks) and a negative control puts Pogo in group 0.
+- Default 4: met: one colour a figure type, each its most common on-screen colour (Colours line above), bright cyan.
+- Default 5: met: sprites_off at 0x9CF4 (the wait routine of the messages, tower-done and bonus screens) and the tower redraw hook turn every figure sprite off.
+- Not covered: Pogo's lift bar (drawn after 0xB6FB) stays the ULA's; the bonus (submarine) screen's figures are not drawn by the hooked plotters and stay the original's ULA drawing (standing answer d).
+
+## Pace
+- Pace report (toolkit simulator, 1500 frames, start key 0, pass 0x82B0): no keys 331 / 327 passes, 0.99; held K:LEFT,K:FIRE 0.99; busy T a pass 228622 -> 234304. The IM 2 handler (0x83CA) only does EI / RETI: interrupts just wake the HALT, so a longer DI inside a plot cannot slow a game clock or music.
+- Per hook over 6000 frames (T counted by the simulator; the hooks run at 28 MHz, so / 8 for 3.5 MHz time): object 3493 calls, 0.58 a frame (worst 5), 20109 T a call, 231 pattern bytes a call; Pogo 1428, 0.24 (worst 1), 20754 T, 256 bytes; tower 1860, 0.31 (worst 1), 2747 T, 0 bytes; wait 4, 2741 T, 0 bytes; worst frame 120113 T (15014 at 3.5 MHz), 1408 pattern bytes.
+- Blitter evaluation: CPU: 196 pattern bytes a frame (worst 1408) in blocks of 128 (one 4-bit 16x16 pattern), each byte expanded from the game's 1-bit image through a nibble table, which DMA cannot do (it moves bytes, no bitmap expansion: docs/DDMA.md 12-25); no copy or fill in the hooks; below the crossover.
+
 ## Lessons
+- [local: Nebulus draws objects by depth class] failed: B1 gave each slot a fixed sprite group (slot n 4+4n, Pogo 0-3) and its header said sprite 0 is on top; with NR 0x15 = 1 the higher number is on top, so Pogo sat behind every object; found reading the setup against lesson sprite-order-and-layers in B2 (no run lost); warning sign: a depth comment that names the sprite number instead of the register value.
+- [local: Nebulus draws objects by depth class] worked: group from the game's own draw order (IX+36 class 3..0 -> 4*(3-c), last slot 16, Pogo 20) needs no RAM in the stateless alt-ROM hooks; the verify checks each plot is in front of the earlier ones.
+- [local: wait screens keep stale sprites] worked: one CALL site in the wait-for-frames-or-key routine (0x9CF4, 6 callers) turns the sprites off on every message / tower-done / bonus screen; found by a replay probe listing stretches over 3 frames with sprites shown and no tower redraw (7 in 105745 frames, all in 0x9CF0-0x9CF7).
+- [tool] failed: the verify flagged `jump into a patched instruction` at 0xB7D0 from frame 4837: an interrupt taken between LD (nn),SP and DI returns into the displaced pair; quick 2000 never reached it, a 6000-frame run did (one run, ~4 min); fixed by accepting a RET of the IM 2 handler landing on the pair's second instruction (the hook keeps the same boundary); warning sign: a displaced pair that is not under DI.
+- [tool] process: mkrecord.py rewrote games/nebulus.md with CRLF line endings while adding nothing (autocrlf checkout is LF); restored with git checkout; cost one diff read.
 - [local: Nebulus reads R for its random numbers] worked: hooks keep R with no RAM: LD A,R pushed at entry, LD R,A from it with a fixed delta at exit (both plots and the tower: -6); CMP_R verify passes, so the alt-ROM stateless model still fits a game that reads R.
 - [local: the plotters' stack walk fixes the hook site] worked: hooking the LD (sp.save),SP / DI pair before each stack plot gives image, screen address, width and rows in registers; the entry would have needed the plotters' whole set-up again.
 - [local: Pogo's plain form starts INC L] failed: first build put Pogo's sprite 8 pixels left (plain form also draws from byte 1); the verify's pixel compare caught it at once (1 run, ~2 min); warning sign: 0xB68C INC L before the loop.
@@ -58,6 +80,7 @@ Moving figures: likely (97% of frames redraw pixels). GATE: CHECK, 1 CALL site n
 - lesson.figure-colour-cells-read-back-as-map: noted; figures paint no attributes here, reads to measure in B1.
 
 ## Stage log
+- B2: depth in draw order, wait-screen hide, measured colour, visible-colour report, cost and blitter numbers, record, 2026-12-20.
 - B1: sites table, overlay hooks, engine (verify, units, 5 negatives), 2026-12-20.
 - A0: survey + aim + notes, 2026-12-19.
 - A1: design from the code (plotters 0xB636, 0xB74D; tower 0xB0A2), bulk mode, 2026-12-19.

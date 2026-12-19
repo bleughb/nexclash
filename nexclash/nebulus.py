@@ -19,6 +19,7 @@ S = T.site
 OBJ, POGO, TOWER = S('local.object.stack_plot'), S('local.pogo.stack_plot'), S('local.tower.redraw')
 OBJ_END, POGO_END = S('local.object.plot_end'), S('local.pogo.plot_end')
 WAIT, WAIT_TO = S('local.wait.sprites_off'), S('local.wait.keys')
+IRQ = S('irq.handler')
 SLOT0 = S('local.slot.first')
 ROM_ORG = 0x386E                                     # not-address: the alt ROM image's free area
 ALT_PAGE = 24
@@ -125,7 +126,8 @@ class NextState:
         self.patp = 0
         self.ports = []
         self.sel = 0
-        self.vis = [0, 0, 0]                             # attribute cells a plot wrote: original, patched; cells checked
+        self.vis = [0, 0, 0]
+        self.patn = 0                                    # pattern bytes uploaded (the blitter evaluation)                             # attribute cells a plot wrote: original, patched; cells checked
 
     def nextreg(self, reg, val):
         self.nr[reg] = val
@@ -136,6 +138,7 @@ class NextState:
         if port & 0xFF == 0x5B:                          # not-address: the sprite pattern port
             self.pat[self.patp % hwaddr.BANK_SIZE] = val
             self.patp += 1
+            self.patn += 1
         elif port == hwaddr.PORT_SPRITE_SLOT:
             self.patp = (val & 0x3F) * 256 + (128 if val & 0x80 else 0)
         elif port == hwaddr.PORT_NEXT_REG_SELECT:
@@ -438,6 +441,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             h.frame = 0
             h.ns = NextState()
             h.truths = {}
+            h.fr = collections.Counter()
+            h.iret = False
 
         def on_sim(h, sim):
             h.R, h.mem = sim.registers, sim.memory
@@ -448,6 +453,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
         def on_frame(h, n):
             h.frame = n
+            for k, v in h.fr.items():                   # the worst frame's hook cost (the blitter evaluation)
+                c['worst frame %s (report)' % k] = max(c['worst frame %s (report)' % k], v)
+            h.fr = collections.Counter()
             if progress and n % 1000 == 0:
                 progress(n, c)
 
@@ -466,10 +474,16 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
         def before(h, pc):
             prev, h.prev = getattr(h, 'prev', None), pc
+            if pc == IRQ:                               # the IM 2 handler ran: its RET may land inside a displaced pair
+                h.iret = True
             if pc in INTER:
                 cnt[pc] += 1
                 if SEQUELS.get(pc) != prev:
-                    h.fail('jump into a patched instruction', (pc,))
+                    if pc in SEQUELS and h.iret and h.get(prev) in (0xC9, 0xED):     # an interrupt between LD (nn),SP
+                        c['interrupt taken between the displaced pair (report: the hook has the same boundary)'] += 1
+                        h.iret = False                  # and DI, back by the handler's RET: the hook runs the same pair
+                    else:
+                        h.fail('jump into a patched instruction', (pc,))
                 return
             if pc not in SITES:
                 return
@@ -488,8 +502,14 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                         h.fail('depth: a later plot behind an earlier one', (g, h.last))
                     h.last = g
                     c['depth order checks'] += 1
+            n0 = h.ns.patn
             fl, t = check_event(patch, pc, h.get, h.R, h.ns, alt, psite, h.truths)
             c['hook T (28 MHz, patched minus original)'] += t
+            c['hook T %s (report)' % kind] += t
+            c['pattern bytes %s (report)' % kind] += h.ns.patn - n0
+            h.fr['hook T'] += t
+            h.fr['pattern bytes'] += h.ns.patn - n0
+            h.fr['%s calls' % kind] += 1
             for k in fl:
                 h.fail('%s: %s' % (kind, k))
             if kind not in HIDES:
@@ -648,6 +668,12 @@ def auto(a, z80, name, out, say):
                 os.path.basename(str(r)), c['frames'], c['segments'], c['object'], c['pogo'], c['tower'],
                 c['sprite set checks'], c['sprite pixels over no ULA ink at the redraw (report)'],
                 c['hook T (28 MHz, patched minus original)'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        say('Cost      : %s; worst frame %d T, %d pattern bytes (T at 28 MHz inside the hooks: / 8 for 3.5 MHz time)' % (
+            '; '.join('%s %d calls, %.2f a frame (worst %d), %d T a call, %d pattern bytes a call' % (
+                k, c[k], c[k] / max(c['frames'], 1), c['worst frame %s calls (report)' % k],
+                c['hook T %s (report)' % k] // max(c[k], 1), c['pattern bytes %s (report)' % k] // max(c[k], 1))
+                for k in ('object', 'pogo', 'tower', 'wait')),
+            c['worst frame hook T (report)'], c['worst frame pattern bytes (report)']))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:220]))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
