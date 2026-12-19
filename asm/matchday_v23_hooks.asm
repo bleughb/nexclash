@@ -1,6 +1,6 @@
-; Match Day 2.3: the owner's painted look as two options over the 2.2 build. asm/matchday_v21_hooks.asm is included
+; Match Day 2.4: the owner's painted look as two options over the 2.2 build. asm/matchday_v21_hooks.asm is included
 ; unchanged, so its bytes are 2.2's; this file adds code in bytes 2.2 does not use (alt ROM 0x3967-0x3BFE, the stub
-; bank's free space), and nexclash/matchday_v23.py writes an option's bytes only when it is on:
+; bank's free space, bank 11's lower page), and nexclash/matchday_v23.py writes an option's bytes only when it is on:
 ;   Enhanced colours (painted players): pg_getbank (a JP at getbank) fills a whole palette bank when a team pair is
 ;     first seen: 0 see-through, 1 strip, 2 socks, 3 strip in shadow, 4 socks in shadow (PE_KIT, by the game's 3-bit
 ;     kit colour), 5-15 the eleven painted colours (PE_FIX), 9-bit; the row tables (banks 13-15) hold the painted
@@ -9,8 +9,11 @@
 ;     painted pitch at the game's camera (0xE60B): s_frame (e_frpost's CALL w_close) draws the world columns that
 ;     came into view and sets the X scroll; s_crowd draws the painted crowd tiles where the game's copier (0x9898)
 ;     put its tiles; s_off (e_cls / e_exit's CALL hideall) turns Layer 2 off. s_setup (the setup's last NEXTREG)
-;     unpacks the painting at start-up and starts a copper list that keeps the clock box (screen x 224-255, lines
-;     0-25) and the score line (lines 184-191) on the ULA.
+;     reads the painting from the picture pack (the .nxb beside the patch, through the shared reader in bank 11's
+;     lower page: docs/formats/NXB.md) at start-up, unpacks it into pages 40-73 and starts a copper list that keeps
+;     the clock box (screen x 224-255, lines 0-25) and the score line (lines 184-191) on the ULA. Without the pack,
+;     or with a damaged or another game's, PS_OK stays 0: s_frame goes straight on to w_close, Layer 2 stays off and
+;     the game plays as with the option off.
 ; Every game byte, register and the game's stack below the match loop's level stay the original's; the painted
 ; pages are read at slot 6 only (the IM 2 handler never touches it), Layer 2 is written through the 0x123B write
 ; window over 0x0000-0x3FFF (nothing the handler runs writes there).
@@ -23,6 +26,11 @@ PITCH_PG  EQU 40                  ; painted pitch: column x at page PITCH_PG + x
 CROWD_PG  EQU 72                  ; painted crowd tiles: tile t at page CROWD_PG + t / 8, (t & 7) * 768, 32 a row
 SV_ON     EQU ST+0x1E00           ; 1 = Layer 2 on and holding the view at SV_CAM
 SV_CAM    EQU ST+0x1E02           ; world x of screen column 0 that Layer 2 holds
+PS_OK     EQU ST+0x1E04           ; 1 = s_setup read the painting from the pack at start-up (0: none this session)
+PACK_PAGE EQU 22                  ; bank 11's lower page: the picture pack's reader, its path and its state
+PK_BUF    EQU 74                  ; pages 74-81: the reader's buffer (an entry as read from the pack, 64K at most)
+PK_NUMBER EQU 1                   ; the pack's entry: kind 0 (the game's places), number 1, the pitch
+PK_STREAMS EQU 34                 ; its streams: the 32 pitch pages, then the 2 crowd pages (pages 40-73)
 Y0        EQU 24                  ; first row s_cols draws (tiles: the crowd is s_crowd's; still stand: 0)
 PS_ORG    EQU 0x3A40              ; Painted scenery's alt ROM code (Enhanced colours' ends below it)
 VECWORD   EQU 0x3BFF              ; the IM 2 vector word (matchday_v21.VECTOR): the code ends below it
@@ -119,6 +127,9 @@ ps_begin:
 ; e_frpost's CALL w_close lands here: slot 6 = the state page, 28 MHz, the window open, the game's stack (at most
 ; 12 bytes used below e_frpost's); A, F, BC, DE, HL free. Leaves slot 6 = the state page and goes on to w_close.
 s_frame:
+        ld a,(PS_OK)
+        or a
+        jp z,w_close                ; no painting this session: the build plays as with the option off
         ld hl,(CAMERA)
         ld de,(SV_CAM)
         ld (SV_CAM),hl
@@ -341,18 +352,31 @@ ps_end:
         ASSERT high(PS_OPS) == high(PS_OPS_END)
 
 ; =============================================================================================
-; Stub bank (0xC000-0xFFFF at start-up): s_setup and the painting's data
+; Stub bank (0xC000-0xFFFF at start-up): s_setup
 ; =============================================================================================
 PE_FLAG   EQU 0xD07F              ; Enhanced colours writes 1 here: s_setup leaves the figures' palette alone
-PS_PAL    EQU 0xD200              ; Layer 2 palette: count, then 9-bit pairs (matchday_v23 writes it)
 PS_COP    EQU 0xD280              ; copper list: count, then instruction bytes
-PS_TAB    EQU 0xD300              ; streams: count, then per stream: destination page, source page (0 = this bank),
-                                  ; source address (the source page at slot 5, 0xA000)
 FILLSTOP  EQU 0xD2F0              ; Painted scenery alone: the old figures' fill colour (9-bit pair), +2 = 1 on
         ORG 0xD080
-; The setup's last instruction NEXTREG 0x15,0x01 is a JP here when Painted scenery is on.
+; The setup's last instruction NEXTREG 0x15,0x01 is a JP here when Painted scenery is on. The stub's stack is in its
+; own page (slot 6), so nxb_run, which keeps slot 6 and every register, can be called from here.
 s_setup:
         nextreg 0x15,0x01           ; (the replaced instruction) sprites on, sprites / Layer 2 / ULA
+        ld bc,0x243B
+        ld a,0x57
+        out (c),a
+        inc b
+        in a,(c)
+        push af                     ; slot 7 as the stub found it
+        nextreg 0x57,PACK_PAGE
+        call nxb_run                ; the painting from the pack, unpacked into pages 40-73, its palette Layer 2's
+        ld a,(pk_ok)
+        ld e,a
+        pop af
+        nextreg 0x57,a
+        ld a,e
+        or a
+        ret z                       ; no painting: Layer 2 stays off, PS_OK 0, the figures' fill as 2.2's
         nextreg 0x12,L2BANK
         nextreg 0x70,0              ; 256 x 192, 8 bits a pixel
         nextreg 0x16,0
@@ -363,18 +387,6 @@ s_setup:
         nextreg 0x18,255
         nextreg 0x18,0
         nextreg 0x18,183            ; the pitch rows only: the score line is the ULA's
-        nextreg 0x43,0x10           ; Layer 2 palette 1st, auto-increment
-        nextreg 0x40,0
-        ld hl,PS_PAL
-        ld b,(hl)
-        inc hl
-.pal:   ld a,(hl)
-        nextreg 0x44,a
-        inc hl
-        ld a,(hl)
-        nextreg 0x44,a
-        inc hl
-        djnz .pal
         nextreg 0x62,0              ; copper stopped while its list is written
         nextreg 0x61,0
         ld hl,PS_COP
@@ -385,31 +397,10 @@ s_setup:
         inc hl
         djnz .cop
         nextreg 0x62,0xC0           ; run, from the top of every frame
-        ld hl,PS_TAB
-        ld b,(hl)
-        inc hl
-.s:     push bc
-        ld a,(hl)
-        nextreg 0x54,a              ; destination page at 0x8000
-        inc hl
-        ld a,(hl)
-        or a
-        jr z,.own
-        nextreg 0x55,a              ; source page at 0xA000
-.own:   inc hl
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        inc hl
-        push hl
-        ex de,hl
-        ld de,0x8000
-        call dzx0
-        pop hl
-        pop bc
-        djnz .s
-        nextreg 0x54,4              ; bank 2 back at 0x8000-0xBFFF
-        nextreg 0x55,5
+        nextreg 0x54,STATE_PG
+        ld a,1
+        ld (PS_OK-ST+0x8000),a      ; the hooks draw the painting from now on
+        nextreg 0x54,4              ; bank 2 back at 0x8000
         ld bc,0x123B
         xor a
         out (c),a                   ; Layer 2 off until a match is on the screen
@@ -432,10 +423,165 @@ s_setup:
         add a,16
         djnz .fs
         ret
-        INCLUDE "lib/dzx0.inc"
 s_setup_end:
-        ASSERT s_setup_end <= PS_PAL
+        ASSERT s_setup_end <= PS_COP
+
+; =============================================================================================
+; The picture pack reader: bank 11's lower page (PACK_PAGE), at slot 7 while s_setup runs it
+; =============================================================================================
+; Painted scenery's painting is not in the .nex: it is in the .nxb beside the patch, read by the shared reader
+; (lib/nxb_reader.asm, docs/formats/NXB.md), whose path the loader writes into nxb_path (INF1 nxb=... 11:1024) when the
+; option is on and the pack passed its menu check. Its one entry (kind 0, number 1) is in codec
+; nxc.match-day-pitch-zx0@1: n (1 byte, 1 to 255), n colours as NEXTREG 0x44 takes them (two bytes each), the 34
+; streams' lengths (u16 each), then 34 ZX0 streams, each unpacking to one 8K page: pages 40-71 the pitch (column x at
+; page 40 + x / 32, (x & 31) * 256, rows 0-183), pages 72-73 the crowd tiles (tile t at page 72 + t / 8, (t & 7) * 768).
+; It is read whole into the buffer (pages 74-81, memory every Next has), its CRC-32 checked (once a session), its
+; layout checked, then its palette made Layer 2's and its streams unpacked. Any failure: pk_ok 0, no painting.
+        ORG 0xE000
+NXB_MAXE  EQU 8
+NXB_BUF   EQU PK_BUF
+NXB_STACK EQU 0x0000              ; the top of the page
+        INCLUDE "lib/nxb_reader.asm"
+PK_LEAST  EQU 1+2+2*PK_STREAMS+PK_STREAMS     ; one colour, the lengths, a byte a stream
+pk_ok:   db 0                     ; 1: the painting is in pages 40-73 and its colours are Layer 2's
+pk_n:    db 0                     ; the entry's colours
+pk_lens: ds 2*PK_STREAMS          ; its streams' lengths
+pk_at:   dw 0                     ; the next stream's place in the entry
+
+; nxb_job (nxb_run calls it; DE unused): the painting read, checked and unpacked. pk_ok = 1 when it is in.
+nxb_job:
+        xor a
+        ld (pk_ok),a
+        ld bc,PK_NUMBER
+        ld hl,0                     ; kind 0: the game's places
+        call nxb_find               ; the pack opened and checked (game_id, fits, codec, table), the entry looked up
+        ret c
+        ld de,PK_LEAST
+        call nxb_load               ; read whole into the buffer, its CRC-32 checked the first time this session
+        ret c
+        call pk_check
+        jp c,nxb_fail               ; not the codec's layout: never read again this session
+        call pk_show
+        ld a,1
+        ld (pk_ok),a
+        ret
+
+; pk_check: the entry in the buffer against the codec: 1 colour or more, its 34 streams each 1 byte or more and ending
+; within the page after the one it starts in (the two pages it is read through), adding up to the entry. Carry if not.
+pk_check:
+        nextreg 0x55,NXB_BUF
+        nextreg 0x56,NXB_BUF+1
+        ld a,(0xA000)
+        or a
+        scf
+        ret z                       ; no colours
+        ld (pk_n),a
+        ld l,a
+        ld h,0
+        add hl,hl
+        inc hl                      ; 1 + 2n: where the lengths are (within the first page)
+        ld de,0xA000
+        add hl,de
+        ld de,pk_lens
+        ld bc,2*PK_STREAMS
+        ldir
+        ld a,(pk_n)
+        ld l,a
+        ld h,0
+        add hl,hl
+        ld de,1+2*PK_STREAMS
+        add hl,de                   ; HL = the first stream's place in the entry
+        ld (pk_at),hl
+        ld ix,pk_lens
+        ld b,PK_STREAMS
+.v:     ld e,(ix+0)
+        ld d,(ix+1)
+        ld a,d
+        or e
+        scf
+        ret z                       ; an empty stream
+        push hl
+        ld a,h
+        and 0x1F
+        ld h,a
+        add hl,de
+        jr c,.no
+        push bc
+        ld bc,0x4001
+        or a
+        sbc hl,bc
+        pop bc
+        jr nc,.no                   ; past the second page
+        pop hl
+        add hl,de
+        ret c                       ; past 64K
+        inc ix
+        inc ix
+        djnz .v
+        ld de,(nxb_ent+8)
+        or a
+        sbc hl,de
+        scf
+        ret nz                      ; the lengths do not add up to the entry
+        or a
+        ret
+.no:    pop hl
+        scf
+        ret
+
+; pk_show: after pk_check. Layer 2's first palette = the entry's colours; each stream unpacked into its page (slot 4),
+; read through its page and the next (slots 5 and 6). nxb_run puts slots 4 to 6 back.
+pk_show:
+        nextreg 0x55,NXB_BUF
+        nextreg 0x43,0x10           ; Layer 2's first palette, auto-increment
+        nextreg 0x40,0
+        ld hl,0xA000
+        ld b,(hl)
+        inc hl
+.pal:   ld a,(hl)
+        inc hl
+        nextreg 0x44,a
+        ld a,(hl)
+        inc hl
+        nextreg 0x44,a
+        djnz .pal
+        ld ix,pk_lens
+        ld a,PITCH_PG
+.s:     push af
+        nextreg 0x54,a              ; the stream's page at 0x8000
+        ld hl,(pk_at)
+        ld a,h
+        rlca
+        rlca
+        rlca
+        and 7
+        add a,NXB_BUF
+        nextreg 0x55,a              ; where it is read from, and the page after
+        inc a
+        nextreg 0x56,a
+        ld a,h
+        and 0x1F
+        or 0xA0
+        ld h,a
+        ld de,0x8000
+        call dzx0
+        ld hl,(pk_at)
+        ld e,(ix+0)
+        ld d,(ix+1)
+        add hl,de
+        ld (pk_at),hl
+        inc ix
+        inc ix
+        pop af
+        inc a
+        cp PITCH_PG+PK_STREAMS
+        jr nz,.s
+        ret
+        INCLUDE "lib/dzx0.inc"
+pk_code_end:
+        ASSERT pk_code_end <= 0xFF00          ; the reader's stack runs down from the top of the page
 
         SAVEBIN "md23_pe.bin",pe_begin,pe_end-pe_begin
         SAVEBIN "md23_ps.bin",ps_begin,ps_end-ps_begin
         SAVEBIN "md23_setup.bin",s_setup,s_setup_end-s_setup
+        SAVEBIN "md23_pack.bin",0xE000,pk_code_end-0xE000
