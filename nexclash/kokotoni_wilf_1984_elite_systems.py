@@ -69,7 +69,9 @@ INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
 CMP = hooklib.CMP               # every register but R (the game never reads R: survey exec.game_reads_r false), T, MEMPTR
 DEAD = 40                       # not-address: stack bytes below SP the hooks use (calls and pushes)
 RSP, RPC, RT = 12, 24, 25       # not-address: simulator register indexes
-COLOUR_NAMES = {'every figure': "its own ink (workspace figure.colour); Wilf's is 0 (black): open question",
+DEFINK = 15                     # not-address: palette offset for ink 0 (Wilf's record; he never paints): bright white
+COLOUR_NAMES = {'every figure': "its own ink (workspace figure.colour); ink 0 (Wilf, never paints) -> bright white, "
+                                "an agent-chosen default (the owner may change it)",
                 'outline': 'black, 1 pixel, 4-neighbour'}
 
 
@@ -319,7 +321,7 @@ def expected_figure(get):
             for k in range(8):
                 if b & (0x80 >> k):
                     px.add((x + 8 * c + k, top + r))
-    return px, get(WS + F_INK) & 7, bw * bh
+    return px, get(WS + F_INK) & 7 or DEFINK, bw * bh
 
 
 def sprite_check(ns, fig, exp):

@@ -4,7 +4,8 @@
 ;
 ; The object loop copies each record to the workspace SITE_LOCAL_WS, processes it (erase / appear / move, XOR) and
 ; copies it back. e_obj runs right after the processing: state 0 hides the figure's sprites, any other state shows
-; the committed image at the committed place, see-through (ink pixels only) in the figure's ink, with a black
+; the committed image at the committed place, see-through (ink pixels only) in the figure's ink (ink 0, Wilf: bright
+; white, an agent-chosen default), with a black
 ; 4-neighbour outline (four copies of the silhouette one pixel off, behind the colour sprite).
 ; Attribute shadow: Next page SHPAGE at slot 6 while a hook runs (shadow cell = attribute cell + 0x8000). The painter's
 ; store (e_paint) and Wilf's cell read (e_read) use it; the room draw (e_room) copies the new room's colours into it.
@@ -22,6 +23,7 @@ NBLK    EQU 4                   ; not-address: 16 x 16 blocks per figure at most
 SPF     EQU NBLK*5              ; not-address: sprites per figure (5 a block)
 PATP    EQU 0x5B                ; not-address: the sprite pattern upload port
 SCRBOT  EQU 175                 ; not-address: ROM PIXEL-ADD's bottom line
+DEFINK  EQU 15                  ; not-address: palette offset of the default figure colour (bright white), for ink 0
 
         ORG 0x386E
 ; ---- local.objloop.after: LD BC,25 -> JP e_obj ------------------------------------------------------------
@@ -469,7 +471,9 @@ bl_spr: pop hl                  ; (by, bx)
         dec h
         ld a,(WS+SITE_FIGURE_COLOUR)
         and 7
-        add a,a
+        jr nz,ink_ok
+        ld a,DEFINK             ; ink 0 (Wilf's record; he never paints): the default colour, bright white
+ink_ok: add a,a
         add a,a
         add a,a
         add a,a

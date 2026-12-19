@@ -25,7 +25,7 @@ Moving figures: yes (pixels redrawn through 100% of 300 s). GATE: OK - every CAL
 Blitter evaluation: CPU: 768 bytes a room draw in one LDIR (3 room draws in the first 2000 frames, 24,439 T a call, below the crossover), 0 bytes in block operations in the other hooks (the original's plotters write 2 bytes a row, no block copy in play); candidate: the sprite pattern and attribute upload of the figure hook (16,533 T a call mean, 0.73 calls a frame, worst frame 73,956 T over 22 hook calls, which exceeds a 69,888 T frame), estimated saving unknown until its out-loops are split from its image work (an owed item), left on the CPU for now.
 - Default 2: met: the build hooks only the figure plotters and colour stores; verify compares memory at every hook with the original, so scenery, panel, score and text pixels stay on the ULA (2001 frames, 1466 figure hooks identical).
 - Default 3: not covered: sprite order follows the figure's table index; the game's own XOR draw order is not reproduced and sprite priority (NR 0x15) is untested on hardware.
-- Default 4: not covered: every figure takes its own ink, but Wilf's recorded ink is 0 (black) and he never paints, so his colour is the user's open question; the build keeps him black with a black outline.
+- Default 4: met: every figure takes its own ink (census of the whole recording, 114,118 frames sampled every 25: records 1-5 hold inks 3, 4, 5, 6 only); Wilf's record holds ink 0 in all 4,559 samples and he never paints, so ink 0 shows as bright white (palette offset 15) with the black outline as built. Room paper in the play area (rows 0-15, cells x samples): black 60.5 %, blue 31.1 %, cyan 3.5 %, white 3.3 %, yellow 1.3 %, others below 0.2 %: bright white reads on black and blue, the black outline edges him on the few white rooms, and no monster uses white. Verify (2000 frames) checks the colour sprite's palette offset (15 for ink 0): identical.
 - Default 5: not covered: no pause, menu or message-window code was found or reached in the recording, so no hook turns the sprites off; a window over a figure is unproven.
 - Approved: 2026-12-16, "every figure as a sprite and keep the rooms own colours. A - See-through, B Outlines yes, C - if discovered, best guess."
 
@@ -42,7 +42,10 @@ Blitter evaluation: CPU: 768 bytes a room draw in one LDIR (3 room draws in the 
 - Sprites: figure n (records 0-5) owns sprites 1+20n..20+20n (up to 4 blocks of 16 x 16, 5 sprites a block) and 4-bit
   patterns 4n..4n+3; images seen: 2 x 8, 2 x 16 bytes x lines in play, 4 x 8 and 8 x 8 (other screens).
 - Colour per figure type: each figure in its own ink (workspace figure.colour: monsters 5 cyan, 6 yellow, ...).
-  Wilf's record holds ink 0 (he never paints cells), so he shows black with a black outline: OPEN, the user must say.
+  Wilf's record holds ink 0 (he never paints cells): he shows bright white with the black outline (see the colour line below).
+- Wilf's colour: bright white (ink 0 -> palette offset 15, DEFINK in the hooks asm and engine), chosen by the agent as a
+  default under the owner's rule (agent-chosen figure colours stand and can be changed later; not an open question),
+  2026-12-19. To change it: DEFINK (asm EQU and engine constant) and rebuild.
 - Open calls: none (survey open_calls.json lists no site), so no Disposition lines are needed.
 - Colour writers in play (census, 15,000 frames, reads and writes of 0x5800-0x5AFF by PC): the painter 0x7239, the room
   draw (0x5FE2, 0x6145), item BRIGHT set 0xA6A5 / cleared 0xABFA (Wilf's read sees BRIGHT: items), the effect's
@@ -83,3 +86,4 @@ Blitter evaluation: CPU: 768 bytes a room draw in one LDIR (3 room draws in the 
 ## Stage log
 - 2026-12-16 stage 0 (intake: survey, gate, notes).
 - 2026-12-16 A1 approved (user's answer recorded); B1 sites table, hooks, engine, first builds (Claude, claude-opus-5-5).
+- 2026-12-19 B2: Wilf's default colour (bright white), rebuilt, record MD5 of the sprite build updated (Claude, claude-opus-5-5).
