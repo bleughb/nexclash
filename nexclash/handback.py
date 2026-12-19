@@ -374,6 +374,9 @@ def leak_selfcheck():
         done = '# Zed\n\n## Lessons\n- [none: nothing new] failed: -\n- [process] worked: filled in\n'
         if KP.missing('zed', ['games/zed.md'], lambda r: done):
             bad.append('finished notes were refused: %s' % KP.missing('zed', ['games/zed.md'], lambda r: done))
+        resume = done.replace('# Zed\n', '# Zed\nStage: B3 in progress: see RESUME.md in the runner folder\n')
+        if 'RESUME.md' not in (KP.missing('zed', ['games/zed.md'], lambda r: resume) or ''):
+            bad.append('notes whose Stage line points at RESUME.md passed the knowledge gate')
     for nm, rec_name in (('My Game', 'my_game'), ('MyGame', 'MyGame')):
         with tempfile.TemporaryDirectory() as t2:
             os.makedirs(os.path.join(t2, 'docs', 'records'))

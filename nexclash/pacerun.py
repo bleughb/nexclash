@@ -21,6 +21,7 @@ import argparse
 import collections
 import json
 import os
+import re
 import sys
 
 FRAME_T = 69888              # T a frame at 3.5 MHz (48K timing: 312 lines of 224 T)
@@ -39,6 +40,19 @@ DMA_PORTS = (0x6B, 0x0B)     # zxnDMA / MB02 DMA port low bytes
 
 class Refused(ValueError):
     pass
+
+
+def addr(text):
+    """A notes or command-line address: 0xA432, A432, $A432, #A432, A432h (hex); five digits up to 65535 are decimal.
+    Words after it are a comment ('0xA432 (the main loop)'). -> int; ValueError when it is none of these."""
+    t = str(text or '').strip().split()
+    t = t[0].rstrip(',;.') if t else ''
+    m = re.match(r'^(?:0x|\$|#)?([0-9A-Fa-f]{1,4})$', t) or re.match(r'^([0-9A-Fa-f]{1,4})[hH]$', t)
+    if m:
+        return int(m.group(1), 16)
+    if re.match(r'^\d{5}$', t) and int(t) <= 0xFFFF:
+        return int(t)
+    raise ValueError('not an address: %r (write it as 0xA432 or A432)' % (text,))
 
 
 def key_ports(keys):
@@ -136,11 +150,49 @@ def schedule(start, keys, warm):
     return [(a, b, sorted(k)) for a, b, k in parse_keys(start)] + ([(warm, None, list(keys))] if keys else [])
 
 
-def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0):
+def alt_code(img, rom=None, gap=16):
+    """The addresses of an alt ROM image that hold the build's own bytes: where it differs from Sinclair's 48K ROM, gaps
+    of up to `gap` bytes filled (a hook's bytes that happen to equal the ROM's stay inside it). -> set"""
+    if rom is None:
+        from .build import rom48
+        rom = rom48()
+    diff = [a for a in range(min(len(img), len(rom), 0x4000)) if img[a] != rom[a]]
+    out = set()
+    for a, b in zip(diff, diff[1:] + [None]):
+        out.add(a)
+        if b is not None and b - a <= gap:
+            out.update(range(a, b))
+    return out
+
+
+def default_hook_code(rom=None):
+    """hook_code for run(): slot 0/1 mapped to RAM, or the alt ROM (NR 0x8C reads it: MMU 0xFF) where its image holds the
+    build's bytes (alt_code). -> fn(pc, st)"""
+    cache = {}
+
+    def hook_code(pc, s):
+        if s is None or pc >= 0x4000:
+            return False
+        if s['mmu'][pc >> 13] != 0xFF:
+            return True
+        alt = s.get('alt')
+        if not alt or s['nr'].get(0x8C, 0) & 0xC0 != 0x80:
+            return False
+        n = (s.get('p7ffd', 0) >> 4) & 1                  # the image the ROM select picks (nextboot.boot's romn() & 1)
+        if n not in cache:
+            cache[n] = alt_code(alt[n], rom)
+        return pc in cache[n]
+    return hook_code
+
+
+def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0, on_frame=None):
     """Free-run sim for warm + `frames` interrupts; passes and time are counted after the first `warm` frames. keys: a
     schedule (schedule()) or a list held throughout. watch: addresses whose executions are counted. st: the Next model's state
     (NR 7 speed, MMU) or None (the original at 3.5 MHz). hook_code(pc, st) -> True for hook code (default: slot 0/1
-    mapped to RAM). -> dict(counts, busy, idle, hooks {entry: [calls, cycles, cycles by speed]}, dma)."""
+    mapped to RAM, or the build's bytes in the alt ROM). on_frame(frame, counts) at each frame's end (before its interrupt);
+    True stops the run. -> dict(counts, busy, idle, hooks {entry: [calls, cycles, cycles by speed]}, dma, frames).
+    LD A,I / LD A,R read P/V = 0 (the IFF2 quirk) exactly when this loop takes an interrupt right after them, on this
+    loop's clock: skoolkit's own test uses its T counter, which the Next model's speeds and the phase do not follow."""
     R, mem, ops = sim.registers, sim.memory, sim.opcodes
     frame_c = FRAME_T * 8
     cyc = [phase % FRAME_T * 8]
@@ -153,48 +205,67 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     nr = st['nr'] if st is not None else {}
     mmu = st['mmu'] if st is not None else None
     if hook_code is None:
-        hook_code = lambda pc, s: s is not None and pc < 0x4000 and s['mmu'][pc >> 13] != 0xFF
+        hook_code = default_hook_code()
     busy = idle = 0
     inside, was_hook, was_ret = None, False, False                 # [entry, sp at entry]; the last instruction was hook code
     frame, next_int, total = 0, frame_c, warm + frames
-    while frame < total:
-        pc = R[24]
-        if frame == warm and warm:
-            counts.clear(); hooks.clear(); busy = idle = 0
-            warm = 0
-        if pc in watch:
-            counts[pc] += 1
-        in_hook = mmu is not None and pc < 0x4000 and hook_code(pc, st)
-        if in_hook and not was_hook and not (inside is not None and was_ret):
-            inside = [pc, R[12]]                                # a new entry (not a return from code it called)
-            hooks.setdefault(pc, [0, 0, [0, 0, 0, 0]])[0] += 1
-        was_hook = in_hook
-        op = mem[pc]
-        was_ret = op in RETS or op == 0xED and mem[(pc + 1) % 65536] in (0x45, 0x4D)
-        if mem[pc] == 0x76 and R[26]:                    # HALT, interrupts on: asleep until the next one
-            idle += next_int - cyc[0]
-            cyc[0] = next_int
-            R[24] = (pc + 1) % 65536
-        else:
-            t0 = R[25]
-            ops[mem[pc]]()
-            sp = nr.get(7, 0) & 3
-            dc = (R[25] - t0) * MULT[sp]
-            cyc[0] += dc
-            busy += dc
-            if in_hook:
-                h = hooks[inside[0]]
-                h[1] += dc
-                h[2][sp] += dc
-        if cyc[0] >= next_int:
-            frame += 1
-            start, next_int = next_int, next_int + frame_c
-            ports.hold(held(frame))
-            if R[26] and cyc[0] < start + INT_T * 8:
-                sim.accept_interrupt(R, mem, pc)
-                cyc[0] += (13 if R[27] != 2 else 19) * 8
-            elif R[26]:                                    # an instruction ran past the /INT window: take it late
-                sim.accept_interrupt(R, mem, pc)            # (fast_ldir runs a block move as one step)
+    nxt = [next_int]
+    eds = sim.after_ED
+    kept = {k: eds[k] for k in (0x57, 0x5F)}
+
+    def ld_a_ir(orig):
+        def func():
+            orig()
+            if R[26]:                                    # ends at cyc + 9 T at this speed: an interrupt taken then reads 0
+                end = cyc[0] + 9 * MULT[nr.get(7, 0) & 3]
+                R[1] = R[1] & 0xFB | (0 if end >= nxt[0] else 0x04)
+        return func
+    for k, f in kept.items():
+        eds[k] = ld_a_ir(f)
+    try:
+        while frame < total:
+            pc = R[24]
+            if frame == warm and warm:
+                counts.clear(); hooks.clear(); busy = idle = 0
+                warm = 0
+            if pc in watch:
+                counts[pc] += 1
+            in_hook = mmu is not None and pc < 0x4000 and hook_code(pc, st)
+            if in_hook and not was_hook and not (inside is not None and was_ret):
+                inside = [pc, R[12]]                                # a new entry (not a return from code it called)
+                hooks.setdefault(pc, [0, 0, [0, 0, 0, 0]])[0] += 1
+            was_hook = in_hook
+            op = mem[pc]
+            was_ret = op in RETS or op == 0xED and mem[(pc + 1) % 65536] in (0x45, 0x4D)
+            if mem[pc] == 0x76 and R[26]:                    # HALT, interrupts on: asleep until the next one
+                idle += next_int - cyc[0]
+                cyc[0] = next_int
+                R[24] = (pc + 1) % 65536
+            else:
+                t0 = R[25]
+                ops[mem[pc]]()
+                sp = nr.get(7, 0) & 3
+                dc = (R[25] - t0) * MULT[sp]
+                cyc[0] += dc
+                busy += dc
+                if in_hook:
+                    h = hooks[inside[0]]
+                    h[1] += dc
+                    h[2][sp] += dc
+            if cyc[0] >= next_int:
+                frame += 1
+                start, next_int = next_int, next_int + frame_c
+                nxt[0] = next_int
+                ports.hold(held(frame))
+                if on_frame is not None and on_frame(frame, counts):
+                    total = frame
+                if R[26] and cyc[0] < start + INT_T * 8:
+                    sim.accept_interrupt(R, mem, pc)
+                    cyc[0] += (13 if R[27] != 2 else 19) * 8
+                elif R[26]:                                    # an instruction ran past the /INT window: take it late
+                    sim.accept_interrupt(R, mem, pc)            # (fast_ldir runs a block move as one step)
+    finally:
+        eds[0x57], eds[0x5F] = kept[0x57], kept[0x5F]
     return {'counts': counts, 'busy': busy, 'idle': idle, 'hooks': hooks, 'dma': ports.dma, 'frames': frames}
 
 
@@ -217,10 +288,14 @@ def pick_pass(cands, counts, frames):
     return max(ok)[2] if ok else None                 # a tie: the site listed first
 
 
+SCHEDULE = re.compile(r'^\s*\d+\s*(?:-\s*\d*\s*)?:')     # '5-9:SPACE' (a frame range first), not 'K:FIRE then 0'
+
+
 def start_keys(text, gap=35, hold=5, first=5):
-    """'SPACE then ENTER' (discover's "start") or '5-9:SPACE; 40-44:ENTER' -> the schedule string."""
+    """'SPACE then ENTER' (discover's "start"), 'K:FIRE then 0' (Kempston names) or '5-9:SPACE; 40-44:ENTER' -> the
+    schedule string."""
     text = (text or '').strip()
-    if not text or ':' in text:
+    if not text or SCHEDULE.match(text):
         return text
     keys = [k.strip().upper() for k in text.replace(',', ' then ').split(' then ') if k.strip()]
     return '; '.join('%d-%d:%s' % (first + i * gap, first + i * gap + hold - 1, '+'.join(k.split())) for i, k in enumerate(keys))
@@ -253,6 +328,90 @@ def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms
     res['pass'] = p
     res['pass_name'] = names.get(p, 'given' if at is not None else None)
     return res
+
+
+DRY_FRAMES = 600             # frames after the start keys the dry run watches
+DRY_EVERY = 8               # the pass must run at least once every this many frames on average, and in the last quarter
+
+
+def site_addrs(sites):
+    """Addresses of docs/sites/<slug>.json entries (the dry run's pass candidates without a `Pace pass`)."""
+    out = []
+    for x in sites or ():
+        try:
+            out.append(int(str(x['addr']), 0))
+        except (KeyError, TypeError, ValueError):
+            pass
+    return sorted(set(out))
+
+
+def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FRAMES):
+    """The pace inputs tried before any pace or picture check: the start keys, then the held keys (None: KEYS), on the
+    original snapshot and, given one, on the build, in the simulator. The pass address (at, else the candidate the original
+    ran most while at most once a frame) must run at least once every DRY_EVERY frames after the start keys, and in the
+    last quarter. -> (problems, lines); problems are fixable (keys, address, a build that stalls). Refused: a 128K snapshot."""
+    from .simrun import parse_keys
+    lines = []
+    try:
+        text = start_keys(start)
+        parsed = parse_keys(text)
+        held = KEYS.split(',') if keys is None else [k.strip().upper() for k in keys if k.strip()]
+        key_ports(held)
+    except ValueError as e:                              # Refused too: an unknown key name
+        return ['the keys: %s' % e], lines
+    after = max([(b if b is not None else a) + 1 for a, b, _ in parsed] or [0])
+    cands = [at] if at is not None else sorted(set(cands))
+    if not cands:
+        return ['no pass address: write `- Pace pass: 0xADDR` (code the game runs once a pass: its main loop or screen '
+                'copy)'], lines
+    sched = schedule(text, held, after)
+    osim, snap = original_sim(z80)
+    last = after + frames - max(1, frames // 4)
+
+    def side(sim, st, phase):
+        first, mark = {}, {}
+
+        def seen(f, counts):
+            for c in cands:
+                if counts.get(c) and c not in first:
+                    first[c] = f
+            if f == last:
+                mark.update(counts)
+        r = run(sim, frames, cands, sched, st=st, phase=phase, warm=after, on_frame=seen)
+        return r['counts'], first, mark
+    oc, ofirst, omark = side(osim, None, snap.tstates)
+    p = at if at is not None else pick_pass(cands, oc, frames)
+    want = max(1, frames // DRY_EVERY)
+    lines.append('Dry run: start keys %s (held keys %s from frame %d), %d frames after them, pass %s' % (
+        text or 'none', ','.join(held) or 'none', after, frames, '0x%04X' % p if p is not None else 'none'))
+    where = 'in %d frames after the start keys (frame %d on)' % (frames, after)
+    if p is None:
+        return ['no candidate site ran at most once a frame and at all in the original %s: write `- Pace pass: 0xADDR`, '
+                'and check `- Pace start:` reaches play' % where], lines
+
+    def judge(who, counts, first, mark):
+        n, late = counts.get(p, 0), counts.get(p, 0) - mark.get(p, 0)
+        lines.append('  %-9s %4d passes of 0x%04X (want %d or more), first at frame %s, %d in the last quarter' % (
+            who + ':', n, p, want, first.get(p, '-'), late))
+        if not n:
+            return ['%s: 0x%04X never ran %s: the keys do not reach play, or it is not code the game runs once a pass. '
+                    'Fix `- Pace start:` (keys that leave the title and any screens after it) or `- Pace pass:`' % (who, p, where)]
+        if n < want:
+            return ['%s: 0x%04X ran only %d times %s (want %d: once every %d frames): it is not the main loop, or the game '
+                    'waits on a screen the keys do not leave' % (who, p, n, where, want, DRY_EVERY)]
+        if not late:
+            return ['%s: 0x%04X stopped running before the last quarter: the game left play (game over, a screen waiting for '
+                    'a key); change `- Pace start:` / `- Pace keys:`' % (who, p)]
+        return []
+    probs = judge('original', oc, ofirst, omark)
+    if nex and not probs:
+        bsim, st = converted_sim(nex, snap.pc)
+        bc, bfirst, bmark = side(bsim, st, snap.tstates)
+        bad = judge('build', bc, bfirst, bmark)
+        if bad:
+            bad = [b + ' (the original runs it: the build stalls or differs; fix the build)' for b in bad]
+        probs += bad
+    return probs, lines
 
 
 def _name(a, syms):
@@ -350,7 +509,7 @@ def selfcheck():
     from skoolkit.simulator import Simulator
     bad = []
 
-    def prog(extra, speed):
+    def prog(extra, speed, at=0x2000):
         # 8000: EI / HALT / CALL 9000 / JR 8000 ; 9000: (pass) LD B,n / DJNZ $ / CALL hook? / RET
         m = [0] * 65536
         m[0x38] = 0xFB; m[0x39] = 0xC9                          # EI / RET at 0x38 (IM 1)
@@ -362,20 +521,20 @@ def selfcheck():
             m[k:k + 4] = [0x06, 200, 0x10, 0xFE]
             k += 4
         if extra:
-            m[k:k + 3] = [0xCD, 0x00, 0x20]                     # CALL 0x2000 (the hook, slot 1 RAM)
+            m[k:k + 3] = [0xCD, at & 0xFF, at >> 8]             # CALL the hook (0x2000: slot 1 RAM)
             k += 3
         m[k] = 0xC9
         h = [0xED, 0x91, 7, speed]                              # NEXTREG 7,speed
         for _ in range(extra):
             h += [0x06, 250, 0x10, 0xFE]
         h += [0xED, 0x91, 7, 0, 0xC9]
-        m[0x2000:0x2000 + len(h)] = h
+        m[at:at + len(h)] = h
         return m
 
-    def go(extra, speed, keys=()):
-        m = prog(extra, speed)
+    def go(extra, speed, keys=(), at=0x2000, st=None, hook_code=None):
+        m = prog(extra, speed, at)
         sim = Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0})
-        st = {'nr': {}, 'mmu': [0xFF, 20, 10, 11, 4, 5, 0, 1], 'sel': 0}
+        st = st or {'nr': {}, 'mmu': [0xFF, 20, 10, 11, 4, 5, 0, 1], 'sel': 0}
         from skoolkit.simulator import R2
 
         def nn():
@@ -383,7 +542,7 @@ def selfcheck():
             st['nr'][m[(R[24] + 2) % 65536]] = m[(R[24] + 3) % 65536]
             R[15] = R2[R[15]]; R[24] = (R[24] + 4) % 65536
         sim.after_ED[0x91] = nn
-        return run(sim, 200, [0x9000], keys, st=st)
+        return run(sim, 200, [0x9000], keys, st=st, hook_code=hook_code)
 
     base = go(0, 0)['counts'][0x9000]
     slow = go(25, 0)
@@ -436,6 +595,66 @@ def selfcheck():
     ln, w = lines(mk(orig0, slow, dma=3))
     if w is not None or 'NOT a measurement' not in '\n'.join(ln):
         bad.append('pacerun: a DMA build was given a number: %s' % ln)
+    # a hook in the alt ROM (NR 0x8C reads it, MMU 0xFF): seen on a build whose hooks live there, the per-hook list was empty
+    alt = prog(25, 0, at=0x1000)[:0x4000]
+    rom = list(prog(0, 0)[:0x4000])
+    ast = lambda on: {'nr': {0x8C: 0x80 if on else 0}, 'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1], 'sel': 0, 'p7ffd': 0,
+                      'alt': [bytearray(alt), bytearray(alt)]}
+    got = go(25, 0, at=0x1000, st=ast(True), hook_code=default_hook_code(rom))
+    h = got['hooks'].get(0x1000)
+    if not h or abs(h[0] - got['counts'][0x9000]) > 1 or set(got['hooks']) != {0x1000}:
+        bad.append('pacerun: a hook in the alt ROM was not timed (%r)' % (got['hooks'],))
+    if go(25, 0, at=0x1000, st=ast(False), hook_code=default_hook_code(rom))['hooks']:
+        bad.append('pacerun: the standard ROM (NR 0x8C off) was counted as hook code')
+    # LD A,I / LD A,R: P/V reads 0 only when this loop takes an interrupt right after it. Seen on a build at 1.00 that the
+    # report put at 0.03: a hook read LD A,I twice, skoolkit's own clock said "interrupt" both times, the hook left DI.
+    # Here skoolkit's own test is forced to say "interrupt" at every read; the report's clock must decide instead.
+    def ldai(code):
+        m = [0] * 65536
+        m[0x38], m[0x39] = 0xFB, 0xC9
+        m[0x8000:0x8000 + len(code)] = code
+        sim = Simulator(m, {'PC': 0x8000, 'SP': 0xFF00, 'HL': 0xA000}, {'im': 1, 'iff': 0})
+        sim.int_active = 10 ** 9
+        run(sim, 100, (), ())
+        return m[0xA000] + 256 * m[0xA001]
+    # EI / LD A,I / JP PE,ok / LD A,I / JP PE,ok / INC (HL) / ok: JR the first LD A,I
+    twice = ldai([0xFB, 0xED, 0x57, 0xEA, 0x0C, 0x80, 0xED, 0x57, 0xEA, 0x0C, 0x80, 0x34, 0x18, 0xF3])
+    # EI / LD A,I / JP PE,loop / INC (HL) / JR loop: every "off" read, at most one an interrupt
+    once = ldai([0xFB, 0xED, 0x5F, 0xEA, 0x01, 0x80, 0x34, 0x18, 0xF8])
+    if twice or not 0 < once <= 101:
+        bad.append('pacerun: LD A,I read "interrupts off" %d times twice in a row (want 0) and %d times once (want 1-100 '
+                   'in 100 frames): its P/V is not on the interrupt clock' % (twice, once))
+    # the notes' addresses and Kempston start keys
+    if [addr(x) for x in ('0xA432', 'A432', '$a432', '#A432', 'A432h', '0xA432 (main loop)', '40000')] != [0xA432] * 6 + [40000]:
+        bad.append('pacerun: addresses without 0x not read')
+    for x in ('A43G', '70000', ''):
+        try:
+            addr(x)
+            bad.append('pacerun: %r read as an address' % x)
+        except ValueError:
+            pass
+    if start_keys('K:FIRE then 0') != '5-9:K:FIRE; 40-44:0' or start_keys('5-9:K:FIRE') != '5-9:K:FIRE':
+        bad.append('pacerun: Kempston start keys: %r' % start_keys('K:FIRE then 0'))
+    # the dry run: a game that waits for SPACE, then passes once a frame (EI / wait: LD BC,0x7FFE / IN A,(C) / RRA /
+    # JR C,wait / loop: EI / HALT / CALL 0x9000 / JR loop; 0x9000: RET)
+    def waiter(z80):
+        m = [0] * 65536
+        m[0x38], m[0x39] = 0xFB, 0xC9
+        m[0x8000:0x8010] = [0xFB, 0x01, 0xFE, 0x7F, 0xED, 0x78, 0x1F, 0x38, 0xF8, 0xFB, 0x76, 0xCD, 0x00, 0x90, 0x18, 0xF9]
+        m[0x9000] = 0xC9
+        return Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0}), type('S', (), {'tstates': 0, 'pc': 0x8000})()
+    keep = globals()['original_sim']
+    globals()['original_sim'] = waiter
+    try:
+        ok, _ = dry_run('x.z80', None, 'SPACE', [], 0x9000, frames=80)
+        none, _ = dry_run('x.z80', None, '', [], 0x9000, frames=80)
+        wrong, _ = dry_run('x.z80', None, 'SPACE', [], 0x9001, frames=80)
+        picked, ln = dry_run('x.z80', None, 'SPACE', [], None, [0x9000, 0x8001], frames=80)
+        badkey, _ = dry_run('x.z80', None, 'K:FIRE then FOO', [], 0x9000, frames=80)
+    finally:
+        globals()['original_sim'] = keep
+    if ok or not none or 'never ran' not in none[0] or not wrong or picked or '0x9000' not in ln[0] or 'FOO' not in ''.join(badkey):
+        bad.append('pacerun: dry run: %r %r %r %r %r' % (ok, none, wrong, picked, badkey))
     # the keyboard: a held key reads low only on its own half-row
     p = Ports(None, ['SPACE', 'K:FIRE'], lambda: 0)
     if p.read_port(None, 0x7FFE) != 0xFE or p.read_port(None, 0xFEFE) != 0xFF or p.read_port(None, 0x00FE) != 0xFE \
@@ -463,11 +682,13 @@ def main(argv=None):
     ap.add_argument('nex', nargs='?')
     ap.add_argument('--sites', help='docs/sites/<slug>.json: the hooked sites are the pass candidates')
     ap.add_argument('--profile', help='docs/profiles/<slug>.json: hook names')
-    ap.add_argument('--at', type=lambda s: int(s, 0), help='the pass address (default: picked from the hooked sites)')
-    ap.add_argument('--frames', type=int, default=FRAMES)
+    ap.add_argument('--at', type=addr, help='the pass address, 0xA432 or A432 (default: picked from the hooked sites)')
+    ap.add_argument('--frames', type=int, help='frames (default %d; a dry run %d after the start keys)' % (FRAMES, DRY_FRAMES))
     ap.add_argument('--keys', help='keys held in the second run, comma separated (default %s)' % KEYS)
     ap.add_argument('--start', default='', help="keys that start the game, the same frames in both runs: 'SPACE then ENTER' "
                     "or '5-9:SPACE; 40-44:ENTER' (0-based frames)")
+    ap.add_argument('--dry-run', action='store_true', help='try the start keys, held keys and pass address first (the build is '
+                    'optional): the pass must run often after the start keys; exit 1 with the reason when not')
     ap.add_argument('--selfcheck', action='store_true')
     a = ap.parse_args(argv)
     if a.selfcheck:
@@ -476,10 +697,22 @@ def main(argv=None):
             print(x)
         print('pacerun selfcheck: %s' % ('FAIL' if b else 'PASS'))
         return 1 if b else 0
+    if a.dry_run:
+        if not a.z80:
+            ap.error('ORIGINAL.z80 is needed')
+        sites = json.load(open(a.sites)).get('sites', []) if a.sites and os.path.exists(a.sites) else []
+        try:
+            probs, ln = dry_run(a.z80, a.nex, a.start, a.keys.split(',') if a.keys else None, a.at, site_addrs(sites),
+                                a.frames or DRY_FRAMES)
+        except Refused as e:
+            print('Dry run: not run: %s' % e)
+            return 0
+        print('\n'.join(ln + ['DRY RUN FAIL: ' + p for p in probs] + ([] if probs else ['DRY RUN PASS'])))
+        return 1 if probs else 0
     if not (a.z80 and a.nex):
         ap.error('ORIGINAL.z80 and BUILD.nex are needed')
     try:
-        ln, _, _ = report(a.z80, a.nex, a.sites, a.at, a.frames, a.keys, a.profile, a.start)
+        ln, _, _ = report(a.z80, a.nex, a.sites, a.at, a.frames or FRAMES, a.keys, a.profile, a.start)
     except Refused as e:
         print('Pace: not measured: %s' % e)
         return 0
