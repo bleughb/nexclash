@@ -1,0 +1,468 @@
+; Nether Earth (Argus Press, 48K) - the map view's figures as hardware sprites (games/nether_earth.md).
+; Every game address is a SITE_* name (docs/sites/nether_earth.json).
+; The game clears a 20 x 160 byte buffer, plots every map cell through one plotter (mask, graphic byte pairs,
+; bottom row first) and copies the buffer to the screen window at 0x4021. The patch:
+; - e_fig1..4 (the figure callers of the plotter: view origin, marked cell, robot part, shot): the plot's position
+;   is worked out as the plotter does, the figure becomes 16 x 16 sprites (4-bit: ink where graphic = 1, black where
+;   mask = 0 and graphic = 0, see-through elsewhere) in the hidden half, then the plotter runs with its store turned
+;   into LD A,(DE) (same timing, same registers): the buffer keeps the scenery only;
+; - e_commit (the JP to the copier at the end of the redraw): the copy, then the new half shown, the old half hidden.
+; State: NextReg 0x7F (user register): bits 6-0 sprites made in the hidden half, bit 7 which half is hidden.
+; Hooks are stateless code in the alt ROM image at 0x386E and run with interrupts off: the game's IM 2 handler
+; decrements C, C' and B' (music counters), so no interrupt may land inside a hook.
+
+        DEVICE ZXSPECTRUMNEXT
+
+SETUP_ORG EQU 0xD000    ; not-address: the loader stub's setup origin
+NR_USER EQU 0x7F        ; not-address: NextReg user register 0
+FRAME   EQU 24          ; not-address: locals on the stack (IX frame)
+P_SPR   EQU 0x5B        ; not-address: sprite pattern port (low byte)
+P_ATT   EQU 0x57        ; not-address: sprite attribute port (low byte)
+LD_A_DE EQU 0x1A        ; not-address: opcode LD A,(DE)
+LD_DE_A EQU 0x12        ; not-address: opcode LD (DE),A
+
+; locals (IX + n)
+L_X     EQU 0           ; 2: screen x of the figure's left edge (signed)
+L_Y     EQU 2           ; 2: screen y of its top row (signed)
+L_DAT   EQU 4           ; 2: graphic data (bottom row first)
+L_W     EQU 6           ; width in bytes
+L_H     EQU 7           ; height in rows
+L_SX    EQU 8           ; sub-sprite x offset (0, 16)
+L_SY    EQU 9           ; sub-sprite y offset
+L_N     EQU 10          ; sprites made in the hidden half
+L_HALF  EQU 11          ; 0 or 64: the hidden half's first sprite
+L_PAL   EQU 12          ; palette offset (class << 4)
+L_SPX   EQU 13
+L_SPY   EQU 14
+L_S     EQU 15          ; sprite = 4-bit pattern number
+L_VR    EQU 16          ; rows of graphic in this sub-sprite
+L_J0    EQU 17          ; first byte column of this sub-sprite
+S_C     EQU FRAME + 4   ; the class (e_figN put it in C, pushed by fig)
+S_E     EQU FRAME + 10  ; the caller's E, D, A (saved)
+S_D     EQU FRAME + 11
+S_A     EQU FRAME + 13
+
+        INCLUDE "lib/hlib_iff.asm"
+        INCLUDE "lib/hlib_speed.asm"
+
+        ORG 0x386E
+; ---- CALL plotter -> CALL e_figN (N = class, palette offset N) ----
+e_fig1: push bc
+        ld c,0x10
+        jr fig
+e_fig2: push bc
+        ld c,0x20
+        jr fig
+e_fig3: push bc
+        ld c,0x30
+        jr fig
+e_fig4: push bc
+        ld c,0x40
+fig:    push af
+        push de
+        push hl
+        push ix
+        push bc
+        HLIB_IFF_DI
+        push af
+        HLIB_SPEED_IN_SP
+        ld ix,-FRAME
+        add ix,sp
+        ld sp,ix
+neg_fig:
+        call fig_make
+        ld hl,FRAME
+        add hl,sp
+        ld sp,hl
+        HLIB_SPEED_OUT_SP
+        pop af
+        HLIB_IFF_EI
+        pop bc
+        pop ix
+        pop hl
+        pop de
+        pop af
+        pop bc
+        push af
+neg_store:
+        ld a,LD_A_DE
+        ld (SITE_PLOTTER_WRITE),a
+        pop af
+        call SITE_PLOTTER_ENTRY
+        push af
+        ld a,LD_DE_A
+        ld (SITE_PLOTTER_WRITE),a
+        pop af
+        ret
+
+; ---- JP copier -> JP e_commit: the copy, then the hidden half shown and the shown half hidden ----
+e_commit:
+        call SITE_COPIER_ENTRY
+        push af
+        push bc
+        push hl
+        HLIB_IFF_DI
+        push af
+        HLIB_SPEED_IN_SP
+neg_commit:
+        call commit
+        HLIB_SPEED_OUT_SP
+        pop af
+        HLIB_IFF_EI
+        pop hl
+        pop bc
+        pop af
+        ret
+
+commit: ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,NR_USER
+        out (c),a
+        inc b
+        in a,(c)
+        ld c,a
+        and 0x7F
+        ld h,a                  ; H = sprites made
+        ld a,c
+        and 0x80
+        rrca
+        ld l,a                  ; L = first sprite of the half made (0 / 64)
+        ld c,l
+        ld b,64
+.s:     ld a,c
+        nextreg 0x34,a
+        ld a,64
+        sub b
+        cp h
+        ld a,c
+        jr nc,.hid
+        srl a
+        or 0xC0                 ; visible, 5 attribute bytes, pattern N5-N0
+        jr .w
+.hid:   srl a
+        or 0x40
+.w:     nextreg 0x38,a
+        inc c
+        djnz .s
+        ld a,l
+        xor 64
+        ld c,a
+        ld b,64
+.o:     ld a,c
+        nextreg 0x34,a
+        xor a
+        nextreg 0x38,a
+        inc c
+        djnz .o
+        ld a,l
+        xor 64
+        rlca                    ; the half just hidden takes the next plots; count 0
+        nextreg NR_USER,a
+        ret
+
+; ---- one figure: its sprites in the hidden half (IX = the frame) ----
+fig_make:
+        ld a,(ix+S_C)
+        ld (ix+L_PAL),a
+        ld e,(ix+S_E)
+        ld d,(ix+S_D)
+        rlc e
+        ld a,e
+        add a,d
+        sub 24
+        ld c,a                  ; C = byte column * 2 + half (as the plotter's L)
+        rlc e
+        ld a,d
+        add a,a
+        add a,a
+        add a,a
+        add a,100
+        sub e
+        ld hl,SITE_LOCAL_PLOT_HEIGHT + 4
+        sub (hl)
+        ld b,a                  ; B = bottom row (as the plotter's H)
+        ld a,(ix+S_A)
+        and 63
+        sra c
+        adc a,a
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,SITE_GFX_TABLE
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld a,(de)
+        ld (ix+L_H),a
+        inc de
+        ld a,(de)
+        ld (ix+L_W),a
+        inc de
+        ld (ix+L_DAT),e
+        ld (ix+L_DAT+1),d
+        ld a,c
+        sub 20
+        ret p                   ; the plotter's CP 20 / RET P
+        ld a,b
+        cp 226
+        ret nc                  ; the plotter's CP 226 / RET NC
+        ld l,c
+        ld a,c
+        rla
+        sbc a,a
+        ld h,a
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,8
+        add hl,de
+        ld (ix+L_X),l
+        ld (ix+L_X+1),h
+        ld l,b
+        ld h,0
+        ld de,9
+        add hl,de
+        ld e,(ix+L_H)
+        ld d,0
+        or a
+        sbc hl,de
+        ld (ix+L_Y),l
+        ld (ix+L_Y+1),h
+        ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,NR_USER
+        out (c),a
+        inc b
+        in a,(c)
+        ld c,a
+        and 0x7F
+        ld (ix+L_N),a
+        ld a,c
+        and 0x80
+        rrca
+        ld (ix+L_HALF),a
+        ld (ix+L_SY),0
+.ly:    ld (ix+L_SX),0
+.lx:    call sub
+        ld a,(ix+L_SX)
+        add a,16
+        ld (ix+L_SX),a
+        ld e,a
+        ld a,(ix+L_W)
+        add a,a
+        add a,a
+        add a,a
+        cp e
+        jr z,.ny
+        jr nc,.lx
+.ny:    ld a,(ix+L_SY)
+        add a,16
+        ld (ix+L_SY),a
+        cp (ix+L_H)
+        jr c,.ly
+        ld a,(ix+L_HALF)
+        rlca
+        or (ix+L_N)
+        nextreg NR_USER,a
+        ret
+
+; one 16 x 16 sub-sprite at (L_SX, L_SY) of the figure, if any of it is inside the window
+sub:    ld l,(ix+L_X)
+        ld h,(ix+L_X+1)
+        ld e,(ix+L_SX)
+        ld d,0
+        add hl,de
+        ld de,8
+        add hl,de               ; screen x + 8: inside when 1..175
+        ld a,h
+        or a
+        ret nz
+        ld a,l
+        or a
+        ret z
+        cp 176
+        ret nc
+        add a,24
+        ld (ix+L_SPX),a         ; sprite x = screen x + 32
+        ld l,(ix+L_Y)
+        ld h,(ix+L_Y+1)
+        ld e,(ix+L_SY)
+        ld d,0
+        add hl,de
+        ld de,8
+        add hl,de
+        ld a,h
+        or a
+        ret nz
+        ld a,l
+        or a
+        ret z
+        cp 176
+        ret nc
+        add a,24
+        ld (ix+L_SPY),a
+        ld a,(ix+L_N)
+        cp 64
+        ret nc                  ; the half is full: left out
+        add a,(ix+L_HALF)
+        ld (ix+L_S),a
+        rrca                    ; pattern N5-N0, N6 in bit 7
+        ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
+        ld a,(ix+L_H)
+        sub (ix+L_SY)
+        cp 17
+        jr c,.vr
+        ld a,16
+.vr:    ld (ix+L_VR),a
+        ld a,(ix+L_SX)
+        rrca
+        rrca
+        rrca
+        and 0x1F
+        ld (ix+L_J0),a
+        ld a,(ix+L_H)
+        dec a
+        sub (ix+L_SY)
+        ld b,a                  ; data row of the sub-sprite's top row
+        ld a,(ix+L_W)
+        add a,a
+        ld e,a
+        ld d,0                  ; DE = bytes a row
+        ld l,(ix+L_DAT)
+        ld h,(ix+L_DAT+1)
+        inc b
+.m:     dec b
+        jr z,.md
+        add hl,de
+        jr .m
+.md:    ld b,16
+.r:     ld a,16
+        sub b
+        cp (ix+L_VR)
+        jr nc,.zr
+        push bc
+        push de
+        push hl
+        ld a,(ix+L_J0)
+        ld c,a
+        add a,a
+        ld e,a
+        ld d,0
+        add hl,de
+        call do_pair
+        inc c
+        call do_pair
+        pop hl
+        pop de
+        pop bc
+        or a
+        sbc hl,de               ; the row above: the data row before
+        djnz .r
+        jr .att
+.zr:    push bc
+        xor a
+        ld b,8
+.zz:    out (P_SPR),a
+        djnz .zz
+        pop bc
+        djnz .r
+.att:   ld a,(ix+L_S)
+        ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
+        ld a,(ix+L_SPX)
+        out (P_ATT),a
+        ld a,(ix+L_SPY)
+        out (P_ATT),a
+        ld a,(ix+L_PAL)
+        out (P_ATT),a
+        ld a,(ix+L_S)
+        srl a
+        or 0x40                 ; hidden until the commit, 5 bytes
+        out (P_ATT),a
+        ld a,(ix+L_S)
+        and 1
+        rrca
+        rrca
+        or 0x80                 ; 4-bit pattern, N6
+        out (P_ATT),a
+        inc (ix+L_N)
+        ret
+
+; byte column C of the row at HL (C < width) -> 4 pattern bytes; HL moves 2 on
+do_pair: ld a,c
+        cp (ix+L_W)
+        jr nc,.z
+        ld d,(hl)               ; mask
+        inc hl
+        ld e,(hl)               ; graphic
+        inc hl
+        ld b,4
+.l:     xor a
+        sla e
+        jr nc,.a0
+        ld a,0x10
+        sla d
+        jr .a1
+.a0:    sla d
+        jr c,.a1
+        ld a,0x20
+.a1:    sla e
+        jr nc,.b0
+        or 1
+        sla d
+        jr .b1
+.b0:    sla d
+        jr c,.b1
+        or 2
+.b1:    out (P_SPR),a
+        djnz .l
+        ret
+.z:     xor a
+        ld b,4
+.zl:    out (P_SPR),a
+        djnz .zl
+        ret
+rom_end:
+
+; ---- start-up, called once by the stub ----
+        ORG SETUP_ORG
+setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
+        ld hl,colours           ; class n: index 16 n + 1 = ink, + 2 = black
+        ld d,1
+.c:     ld a,d
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        inc a
+        nextreg 0x40,a
+        ld a,(hl)
+        nextreg 0x41,a
+        xor a
+        nextreg 0x41,a
+        inc hl
+        inc d
+        ld a,d
+        cp 5
+        jr nz,.c
+        nextreg 0x4B,0          ; 4-bit index 0 see-through
+        xor a
+.h:     nextreg 0x34,a
+        nextreg 0x38,0
+        inc a
+        cp 128
+        jr nz,.h
+        nextreg 0x1C,2          ; sprite clip index reset
+        nextreg 0x19,8          ; the map window: x 8-167, y 8-167
+        nextreg 0x19,167
+        nextreg 0x19,8
+        nextreg 0x19,167
+        nextreg NR_USER,0
+        nextreg 0x15,0x41       ; sprites on, sprite 127 on top (later plot on top), S over L over U
+        ret
+colours:                        ; RRRGGGBB: 1 origin figure, 2 marked-cell figure, 3 robot parts, 4 shots
+        db 0xFF,0xFC,0x1F,0xEC
+setup_end:
+
+        SAVEBIN "ne_rom.bin",0x386E,rom_end-0x386E
+        SAVEBIN "ne_setup.bin",SETUP_ORG,setup_end-SETUP_ORG

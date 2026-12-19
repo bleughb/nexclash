@@ -1,20 +1,20 @@
 # nether_earth (48K, isometric real-time strategy: build robots, capture bases)
 
 ## Next session
-Stage: A1 design done, B1 open. Inputs: nether_earth.z80 (sha256 10e86419dfc5), nether_earth.rzx (92dd3cc4a0b6, 16725 frames, first 15000 surveyed). Start with: stage B1 (Patch plan routines, then figure count and buffer read-back).
+Stage: B1 done (hooks, both .nex boot, first differential check over 2000 frames), B2 open. Inputs: nether_earth.z80 (sha256 10e86419dfc5), nether_earth.rzx (92dd3cc4a0b6, 16725 frames, first 15000 surveyed). Start with: stage B2 (full replay, sprites off for menus / messages, pace).
 
 ## Snapshot and start (0b)
 48K, PC 0xC4FD (RAM), IM 2 (vector 0xFEFF -> 0xFDFD -> 0xC4FD), DI, SP 0xFFF8, border 0. Plain-.nex boot: nether_earth.nex, converter default tail (no proven-safe tail location), simulated boot OK.
 
 ## Suitability and coverage (stage 0)
 Moving figures: likely (pixel memory redrawn through 78% of 334 s). GATE: CHECK, 7 CALL sites to screen writers never reached by a person.
-- Open call 42965 -> 54317: none. plotter (block copy), 3245234 pixel / 1560 attribute bytes. Disposition: not yet (stage B1)
-- Open call 43548 -> 54317: none. plotter (block copy), same routine. Disposition: not yet (stage B1)
-- Open call 44228 -> 52413: none. plotter guess, 934400 pixel bytes. Disposition: not yet (stage B1)
-- Open call 44665 -> 54317: none. plotter (block copy). Disposition: not yet (stage B1)
-- Open call 49635 -> 54317: none. plotter (block copy); machine search saw it, replay of the written file did not. Disposition: not yet (stage B1)
-- Open call 49997 -> 54317: none. plotter (block copy); no machine search reached it. Disposition: not yet (stage B1)
-- Open call 50333 -> 54317: none. plotter (block copy); no machine search reached it. Disposition: not yet (stage B1)
+- Open call 42965 -> 54317: none. plotter (block copy), 3245234 pixel / 1560 attribute bytes. Disposition: fallback: 0xD42D is the inline-string text printer (codes AT, colour, next row, size; glyphs from 0x6680), kept on the ULA by design default 2; the build leaves the call and 0xD42D unpatched, so the original text is drawn (no hook NOPs or redirects its screen writes)
+- Open call 43548 -> 54317: none. plotter (block copy), same routine. Disposition: fallback: 0xD42D is the inline-string text printer (codes AT, colour, next row, size; glyphs from 0x6680), kept on the ULA by design default 2; the build leaves the call and 0xD42D unpatched, so the original text is drawn (no hook NOPs or redirects its screen writes)
+- Open call 44228 -> 52413: none. plotter guess, 934400 pixel bytes. Disposition: entry: `0xACC4 CALL 0xCCBD` with no arguments; `0xCCBD CALL 0xCFD7` / `0xCCC0 CALL 0xCCC6` / `0xCCC3 JP 0xD071`: the hooks are inside this routine (figure CALLs 0xCCE5, 0xCD8A, 0xCF19, 0xCE50 and the JP at 0xCCC3, patched JP e_commit), so this caller runs the same hooked path as the recorded one
+- Open call 44665 -> 54317: none. plotter (block copy). Disposition: fallback: 0xD42D is the inline-string text printer (codes AT, colour, next row, size; glyphs from 0x6680), kept on the ULA by design default 2; the build leaves the call and 0xD42D unpatched, so the original text is drawn (no hook NOPs or redirects its screen writes)
+- Open call 49635 -> 54317: none. plotter (block copy); machine search saw it, replay of the written file did not. Disposition: fallback: 0xD42D is the inline-string text printer (codes AT, colour, next row, size; glyphs from 0x6680), kept on the ULA by design default 2; the build leaves the call and 0xD42D unpatched, so the original text is drawn (no hook NOPs or redirects its screen writes)
+- Open call 49997 -> 54317: none. plotter (block copy); no machine search reached it. Disposition: fallback: 0xD42D is the inline-string text printer (codes AT, colour, next row, size; glyphs from 0x6680), kept on the ULA by design default 2; the build leaves the call and 0xD42D unpatched, so the original text is drawn (no hook NOPs or redirects its screen writes)
+- Open call 50333 -> 54317: none. plotter (block copy); no machine search reached it. Disposition: fallback: 0xD42D is the inline-string text printer (codes AT, colour, next row, size; glyphs from 0x6680), kept on the ULA by design default 2; the build leaves the call and 0xD42D unpatched, so the original text is drawn (no hook NOPs or redirects its screen writes)
 - Machine-played calls: 2 (recording: aim.rzx, played_by machine; listed in survey/open_calls.json)
 - Decision: suitable
 
@@ -39,9 +39,23 @@ Moving figures: likely (pixel memory redrawn through 78% of 334 s). GATE: CHECK,
 - Risk: the game might read the buffer back (collision by pixels); B1 checks it (lesson.figure-colour-cells-read-back-as-map) before the plot stores are removed. Robots are stacked parts (up to 8 plots each): B1 counts moving figures and patterns against the sprite limits (lesson.count-moving-figures-not-plotter-records).
 - Approved by standing answers of 2026-12-19 (sha256 f129cded7385b0fcb5321e7527c78cff9994be034b385536cf19f647b23c563c): 2026-12-19, "your list is good"
 
+## Build (B1)
+- Hooks (asm/nether_earth_hooks.asm, alt ROM image at 0x386E, no RAM of their own): the four figure CALLs of the plotter (0xCCE5 origin figure, 0xCD8A marked-cell figure, 0xCF19 robot part, 0xCE50 shot) call e_fig1-4: the plot position is worked out as 0xCF2D does (column, bottom row, graphic record from 0xD6E8), the figure becomes 16 x 16 4-bit sprites in the hidden half (ink where graphic = 1, black where mask = 0, see-through elsewhere), then 0xCF2D runs with its store 0xCFBF turned into LD A,(DE) (same 7 T, same registers): the buffer keeps the scenery. 0xCCC3 JP 0xD071 -> JP e_commit: the copy, then the half just made shown and the other hidden. State: NextReg 0x7F (sprites made, which half). Clip window = the map window (8-167 both ways), sprite 127 on top (later plot on top).
+- Measured (whole recording): 1321 map redraws (one per about 12.7 frames), 3 to 11 figure plots a redraw, every figure 3-4 bytes wide and 11-30 rows (at most 4 sprites a plot, 44 a redraw; 64 a half). 0xCEE2 (graphic 43 + C) never runs: not patched, not covered.
+- Interrupts: the IM 2 handler 0xC4FD decrements C, C' and B' (music counters) and may reset SP and the vector on a key: the hooks run DI (IFF restored), never use EXX. Risk (B2 pace): a long DI window can lose an interrupt at 28 MHz.
+- R: not kept; the game's one LD A,R (0xFD83) is the tape loader's border colour, so CMP leaves R out.
+- Tail: 0x5C00 (start.tail, map buffer row 12, cleared every redraw; build report: never read before written); keep_printer_buffer puts NEXLOAD's 0x5B00-0x5BFF back (the buffer's first rows).
+- Colours (one per figure type, agent-chosen, provisional): origin figure white 0xFF, marked-cell figure yellow 0xFC, robot parts cyan 0x1F, shots orange 0xEC; black (mask) 0x00.
+- Verify: per figure, registers (CMP), memory (buffer unwritten, dead stack), sprite pixels against two runs of the original plotter on an all-0 and an all-1 buffer; per commit, registers, memory, the shown set. Unit: every site at 4 clocks, a figure into a full half. Negative controls: figures not made, plotter store left on, commit shows nothing.
+- Not covered / B2: sprites are not hidden when menus, pause or message windows cover the map window (default 5); pace; the full replay; visiblecheck report.
 ## Lessons
 - [none: survey only, no approach failed this stage] failed: none
 - [none: nothing new worked beyond the standard run] worked: the first pass and the machine aim run finished unattended
+- [local: one plotter shared by scenery and figures] worked: hooking the figure CALL sites and running the original plotter with its store turned into LD A,(DE) keeps every register and exit path exact with no copy of the clipping code; truth for the sprite check comes from two runs of the original on all-0 / all-1 buffers.
+- [local: game IM 2 handler owns C, C' and B'] failed: none lost; the handler 0xC4FD decrements C / C' / B', so a hook with interrupts on would get a wrong port in BC; found by reading the handler before writing hooks (cost 0).
+- [tool] failed: the converter refused a tail with SP 0xFFF8 and keep_printer_buffer (no automatic place); without keep_printer_buffer the NEXLOAD boot check reports MISMATCH. Fix: start.tail inside the map buffer (0x5C00), cost 2 runs.
+- [local: verifier stop at SP 0xFFFE] failed: the commit's return check compared SP with sp + 2 unwrapped (0x10000), so 3 of 4 commits never returned; cost 1 run, sign: only commits failed.
+- [local: class in C clobbered by the speed macro] failed: the hook pushed the caller's BC before loading the class, so every sprite got the caller's palette; cost 1 run, caught by the palette check.
 
 ## Friction
 - reuse: [none: no engine known, nothing to reuse]
@@ -59,3 +73,4 @@ Moving figures: likely (pixel memory redrawn through 78% of 334 s). GATE: CHECK,
 ## Stage log
 - 2026-12-19 stage 0 (intake: survey, gate, notes).
 - 2026-12-19 stage A1 (design: plotter 0xCF2D on the 0x5B00 back buffer, no card, bulk standing answers).
+- 2026-12-20 stage B1 (alt ROM hooks at the figure CALLs + copy, sites table registered, both .nex boot, 2000-frame differential check).

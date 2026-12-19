@@ -1,0 +1,502 @@
+"""Nether Earth (Argus Press, 48K) - engine 'nether_earth': the map view's figures as hardware sprites.
+Facts and design: games/nether_earth.md; hooks: asm/nether_earth_hooks.asm; the game's places: the sites table
+docs/sites/nether_earth.json (no game address stands in this module; it registers by that table).
+
+The game clears a 20 x 160 byte buffer, plots every map cell through one plotter (mask / graphic byte pairs, bottom
+row first) and copies the buffer to the screen window. The figure callers of the plotter (view origin, marked cell,
+robot part, shot) call a hook that makes the figure's 16 x 16 sprites (4-bit, hidden half) and then runs the plotter
+with its store turned into a load: the buffer keeps the scenery. The JP to the copier calls a hook that copies, then
+shows the half just made and hides the other.
+"""
+import collections
+import json
+import os
+
+from . import hwaddr, runchecks, sitetable
+
+T = sitetable.load('nether_earth')
+S = T.site
+
+ROM_ORG = 0x386E                # not-address: free bytes of the 48K ROM, alt ROM image 1
+ALT_PAGE = 24                   # not-address: the alt ROM image's source page (bank 12)
+RAM = hwaddr.BANK_SIZE
+SETUP_ORG = 0xD000              # not-address: the loader stub's setup origin
+NR_USER = 0x7F                  # not-address: NextReg user register 0 (sprites made, hidden half)
+COLOURS = [0xFF, 0xFC, 0x1F, 0xEC]      # RRRGGGBB: 1 origin figure, 2 marked-cell figure, 3 robot parts, 4 shots
+CLASS_NAMES = {1: 'origin figure', 2: 'marked-cell figure', 3: 'robot part', 4: 'shot'}
+WIN = 160                       # not-address: the map window, 160 x 160 pixels
+WIN_X0 = WIN_Y0 = 8             # not-address: its screen position
+
+PLOT, WRITE = S('plotter.entry'), S('plotter.write')
+FIG_ORIGIN, FIG_CELL, FIG_ROBOT, FIG_SHOT = S('local.fig.origin'), S('local.fig.cell'), S('local.fig.robot'), S('local.fig.shot')
+COPYJUMP = S('local.view.copyjump')
+BUF = S('buffer.base')
+BUF_END = BUF + 20 * WIN
+TAIL_ADDR = S('start.tail')     # inside the map buffer, cleared at every redraw
+SITES = {   # addr: (hook symbol, opcode, class)
+    FIG_ORIGIN: ('e_fig1', 0xCD, 1), FIG_CELL: ('e_fig2', 0xCD, 2), FIG_ROBOT: ('e_fig3', 0xCD, 3),
+    FIG_SHOT: ('e_fig4', 0xCD, 4), COPYJUMP: ('e_commit', 0xC3, 0),
+}
+FIGS = (FIG_ORIGIN, FIG_CELL, FIG_ROBOT, FIG_SHOT)
+INTERIORS = tuple(a + k for a in SITES for k in (1, 2))
+# all but R (15), T, MEMPTR: the game's one LD A,R is the tape loader's border colour (games/nether_earth.md)
+CMP = [i for i in list(range(0, 24)) + [26, 27] if i != 15]
+
+
+def _profile_path():
+    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', 'nether_earth.json')
+
+
+def load_profile():
+    with open(_profile_path()) as f:
+        return json.load(f)
+
+
+def is_nether_earth(snap):
+    return T.accepts(snap)
+
+
+class Patch:
+    name = 'Nether Earth map figures -> hardware sprites (alt ROM hooks; the plotter keeps the scenery only)'
+
+    def __init__(self, prof=None, colours=None):
+        self.prof = prof or load_profile()
+        h = self.prof['hooks']
+        self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
+        self.rom_code = bytes.fromhex(h['rom'])
+        setup = bytearray(bytes.fromhex(h['setup']))
+        cols = colours or COLOURS
+        o = self.syms['setup_end'] - SETUP_ORG - 4
+        setup[o:o + 4] = bytes(cols)
+        self.colours = list(cols)
+        self.stub_extra = bytes(setup)
+        self.setup_call = SETUP_ORG
+        self.hook_page_data = b''
+        self.uses_printer_buffer = True
+        self.keep_printer_buffer = True       # 0x5B00 is the map buffer: NEXLOAD's bytes there put back
+        self.tail_addr = TAIL_ADDR
+        self.regblock = ROM_ORG + len(self.rom_code)
+        if self.regblock + 20 > 0x3D00:
+            raise ValueError('ROM hooks too long')
+        self.slot1 = (ALT_PAGE, self.regblock)
+        self.altrom = (ROM_ORG, self.regblock + 20)
+        from .build import rom48
+        rom = rom48()
+        if any(b != 0xFF for b in rom[ROM_ORG:self.regblock + 20]):
+            raise ValueError('alt ROM hook range is not free ($FF) in the 48K ROM')
+        altpage = bytearray(rom[0x2000:RAM])
+        altpage[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
+        self.page = bytes(altpage)
+        self.sites = [(a, None, bytes([op]) + self.syms[sym].to_bytes(2, 'little')) for a, (sym, op, _) in SITES.items()]
+        self.extra_banks = {}
+
+    def banks(self):
+        return {12: self.page + bytes(8192)}
+
+    def apply(self, snap):
+        if snap.is128:
+            raise ValueError('Nether Earth patch expects the 48K snapshot')
+        ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
+
+        class View:                 # the sites table reads a 64K memory and the machine type
+            machine = '48K'
+            memory = bytes(RAM) + bytes(ram)
+        bad = T.check(View)
+        if bad:
+            raise ValueError('not the Nether Earth dump: site %s holds %s, expected %s' % (bad[0][0], bad[0][2], bad[0][1]))
+        for a, old, new in self.sites:
+            ram[a - RAM:a - RAM + len(new)] = new
+        snap.banks[5] = bytes(ram[:RAM])
+        snap.banks[2] = bytes(ram[RAM:2 * RAM])
+        snap.banks[0] = bytes(ram[2 * RAM:])
+        self.extra_banks = self.banks()
+
+
+def build(z80, out, name, say=print, colours=None):
+    import hashlib
+    from . import z80tonex as zt
+    from .nextboot import check
+    md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
+    plain = os.path.join(out, name + '.nex')
+    conv = zt.convert(z80, plain, TAIL_ADDR, True, quiet=True, keep_printer_buffer=True)
+    bad = check(plain, z80, None, (conv[1], conv[1] + len(conv[2])))
+    bad += check(plain, z80, None, (conv[1], conv[1] + len(conv[2])), nexload=True)
+    say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
+    patch = Patch(colours=colours)
+    spr = os.path.join(out, name + '_sprites.nex')
+    conv = zt.convert(z80, spr, TAIL_ADDR, True, quiet=True, patch=patch, keep_printer_buffer=True)
+    bad2 = check(spr, z80, patch, (conv[1], conv[1] + len(conv[2])))
+    bad2 += check(spr, z80, patch, (conv[1], conv[1] + len(conv[2])), nexload=True)
+    say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
+    return not bad and not bad2, patch
+
+
+# ---------------------------------------------------------------------------------------------
+# machines: the original and the patched game (alt ROM image under 0x4000, the Next model)
+# ---------------------------------------------------------------------------------------------
+
+def _alt(patch):
+    from .build import rom48
+    alt = bytearray(rom48())
+    alt[0x2000:RAM] = patch.page
+    return bytes(alt)
+
+
+def _nm():
+    from .hooklib import NextModel
+    from skoolkit.simulator import Simulator
+    nm = NextModel(Simulator(bytearray(65536), {}), speed=0)
+    nm.nr[NR_USER] = 0
+    return nm
+
+
+def _bind(nm, sim):
+    from .z80n import install
+    from skoolkit.simutils import T as TREG
+    nm.real = nm.now()
+    nm.sim, nm.R = sim, sim.registers
+    nm.t_last = sim.registers[TREG]
+    install(sim, nm.nextreg)
+    sim.set_tracer(nm)
+
+
+def _run(sim, stop, sp=None, limit=2000000):
+    R, ops, mem = sim.registers, sim.opcodes, sim.memory
+    n = 0
+    while R[24] != stop or (sp is not None and R[12] != sp):
+        ops[mem[R[24]]]()
+        n += 1
+        if n > limit:
+            return False
+    return True
+
+
+STUB_SP = 0xFFF0                # not-address: the stack of the verifier's own machine for the setup run
+STUB_RET = 0xFFFE               # not-address: the setup run's return address (verifier machine)
+
+
+def setup_machine(patch):
+    """The Next model as the stub's setup call leaves it."""
+    from skoolkit.simulator import Simulator
+    nm = _nm()
+    mem = bytearray(65536)
+    mem[SETUP_ORG:SETUP_ORG + len(patch.stub_extra)] = patch.stub_extra
+    sim = Simulator(mem, {'SP': STUB_SP, 'PC': SETUP_ORG})
+    _bind(nm, sim)
+    mem[STUB_SP - 2], mem[STUB_SP - 1] = STUB_RET & 255, STUB_RET >> 8
+    sim.registers[12] = STUB_SP - 2
+    _run(sim, STUB_RET, None, 200000)
+    nm.set_speed(0)
+    return nm
+
+
+def _orig(mem, R, pc, stop, sp=None, buf=None):
+    """The original from this state to stop; buf: the buffer's bytes replaced first. -> (registers, memory)."""
+    from skoolkit.simulator import Simulator
+    from . import simpool
+    m = bytearray(mem)
+    if buf is not None:
+        m[BUF:BUF_END] = bytes([buf]) * (BUF_END - BUF)
+    r = list(R)
+    r[24] = pc
+    sim = simpool.machine(Simulator, m, r, slot='o', copy=True)
+    if not _run(sim, stop, sp):
+        return None, None
+    return list(sim.registers), bytes(sim.memory)
+
+
+def _patched(patch, alt, nm, mem, R, pc, stop, sp=None, speed=0):
+    from skoolkit.simulator import Simulator
+    from . import simpool
+    m = bytearray(mem)
+    m[0:hwaddr.SCREEN] = alt
+    for a, old, new in patch.sites:
+        m[a:a + len(new)] = new
+    r = list(R)
+    r[24] = pc
+    sim = simpool.machine(Simulator, m, r, slot='p', copy=True)
+    _bind(nm, sim)
+    nm.set_speed(speed)
+    if not _run(sim, stop, sp):
+        return None, None
+    return list(sim.registers), bytes(sim.memory)
+
+
+def _dead(a, sp):
+    return 0 < (sp - a) & 0xFFFF <= 64
+
+
+def figure_truth(mem, R, pc):
+    """What the original plotter makes of this figure, per window pixel: 1 ink (graphic 1), 2 black (mask 0, graphic
+    0), 0 see-through - from two runs of the original on an all-0 and an all-1 buffer."""
+    _, m0 = _orig(mem, R, pc, pc + 3, buf=0)
+    _, m1 = _orig(mem, R, pc, pc + 3, buf=255)
+    t = bytearray(WIN * WIN)
+    for i in range(BUF_END - BUF):
+        a, b = m0[BUF + i], m1[BUF + i]
+        if a == 0 and b == 255:
+            continue
+        y, x0 = divmod(i, 20)
+        for k in range(8):
+            bit = 0x80 >> k
+            t[y * WIN + x0 * 8 + k] = 1 if a & bit else (2 if not b & bit else 0)
+    return t
+
+
+def sprite_pixels(nm, sprites):
+    """The window pixels of these sprites (4-bit patterns, later sprite on top) -> (nibbles, palette offsets)."""
+    t, pal = bytearray(WIN * WIN), bytearray(WIN * WIN)
+    for s in sorted(sprites):
+        a = nm.attrs[s]
+        x = a[0] + ((a[2] & 1) << 8) - 32 - WIN_X0
+        y = a[1] + ((a[4] & 1) << 8 if a[3] & 0x40 else 0) - 32 - WIN_Y0
+        p = (a[3] & 63) * 2 + (a[4] >> 6 & 1)
+        for cy in range(16):
+            for cx in range(16):
+                v = nm.pattern[p * 128 + cy * 8 + cx // 2]
+                v = v >> 4 if not cx & 1 else v & 15
+                X, Y = x + cx, y + cy
+                if v and 0 <= X < WIN and 0 <= Y < WIN:
+                    t[Y * WIN + X], pal[Y * WIN + X] = v, a[2] >> 4
+    return t, pal
+
+
+def _mem_diff(mo, mp, sp, patch, buf_ok=None):
+    """Addresses where the patched memory differs from the original's, past the ROM, the patched sites, dead stack and
+    (buf_ok) the buffer bytes the hook leaves unwritten on purpose."""
+    skip = {a + k for a, old, new in patch.sites for k in range(len(new))}
+    out = []
+    for a in range(hwaddr.SCREEN, 65536):
+        if mo[a] != mp[a] and a not in skip and not _dead(a, sp):
+            if buf_ok is not None and BUF <= a < BUF_END and mp[a] == buf_ok[a]:
+                continue
+            out.append(a)
+    return out
+
+
+def event(patch, alt, nm, pc, mem, R, c, speed=0):
+    """One hook site from this state: the original and the patched code; -> failures."""
+    fl = []
+    if pc in FIGS:
+        n0 = nm.nr.get(NR_USER, 0)
+        ro, mo = _orig(mem, R, pc, pc + 3)
+        if ro is None:
+            return ['original plotter never returned']
+        rp, mp = _patched(patch, alt, nm, mem, R, pc, pc + 3, speed=speed)
+        if rp is None:
+            return ['patched figure never returned']
+        bad = [i for i in CMP if ro[i] != rp[i]]
+        if bad:
+            fl.append('figure registers differ: %s' % [(i, ro[i], rp[i]) for i in bad[:4]])
+        diff = _mem_diff(mo, mp, R[12], patch, buf_ok=mem)
+        if diff:
+            fl.append('figure memory differs at %s' % ['%04X' % a for a in diff[:6]])
+        if any(mp[a] != mem[a] for a in range(BUF, BUF_END)):
+            fl.append('figure pixels written to the buffer')
+        n1 = nm.nr.get(NR_USER, 0)
+        half = 64 if n1 & 0x80 else 0
+        made = range(half + (n0 & 0x7F), half + (n1 & 0x7F))
+        truth = figure_truth(mem, R, pc)
+        got, pal = sprite_pixels(nm, made)
+        want_pal = SITES[pc][2]
+        wrong = [i for i in range(WIN * WIN) if truth[i] != got[i] or (got[i] and pal[i] != want_pal)]
+        c['figures checked'] += 1
+        c['figure pixels compared'] += sum(1 for v in truth if v)
+        c['sprites made'] += len(made)
+        c['max sprites a frame'] = max(c['max sprites a frame'], n1 & 0x7F)
+        if (n1 & 0x7F) == 64:
+            c['half full'] += 1
+        if wrong:
+            i = wrong[0]
+            fl.append('figure pixels differ: %d, first at x %d y %d (original %d, sprite %d)' % (
+                len(wrong), i % WIN, i // WIN, truth[i], got[i]))
+    elif pc == COPYJUMP:
+        sp = R[12]
+        ret = mem[sp] | mem[(sp + 1) & 0xFFFF] << 8
+        n0 = nm.nr.get(NR_USER, 0)
+        ro, mo = _orig(mem, R, pc, ret, (sp + 2) & 0xFFFF)
+        if ro is None:
+            return ['original copier never returned']
+        rp, mp = _patched(patch, alt, nm, mem, R, pc, ret, (sp + 2) & 0xFFFF, speed=speed)
+        if rp is None:
+            return ['patched commit never returned']
+        bad = [i for i in CMP if ro[i] != rp[i]]
+        if bad:
+            fl.append('commit registers differ: %s' % [(i, ro[i], rp[i]) for i in bad[:4]])
+        diff = _mem_diff(mo, mp, sp, patch)
+        if diff:
+            fl.append('commit memory differs at %s' % ['%04X' % a for a in diff[:6]])
+        half = 64 if n0 & 0x80 else 0
+        want = set(range(half, half + (n0 & 0x7F)))
+        shown = {s for s, a in enumerate(nm.attrs) if a[3] & 0x80}
+        if shown != want:
+            fl.append('commit shows %d sprites, %d made (%d extra, %d missing)' % (
+                len(shown), len(want), len(shown - want), len(want - shown)))
+        if nm.nr.get(NR_USER, 0) != (0x80 if not half else 0):
+            fl.append('commit left the user register at %02X' % nm.nr.get(NR_USER, 0))
+        c['commits checked'] += 1
+    if nm.nr[7] & 3 != speed:
+        fl.append('exit speed %d, entered at %d' % (nm.nr[7] & 3, speed))
+    return fl
+
+
+def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+    """Replay the RZX (the original); at every hook site the original and the patched code from the same state.
+    -> (Counter, examples, states)."""
+    from . import rzx
+    c = collections.Counter()
+    ex = collections.defaultdict(list)
+    states = collections.defaultdict(list)
+    alt = _alt(patch)
+    nm = setup_machine(patch)
+    st = {'frame': 0}
+
+    def fail(k, info=()):
+        c[k + '!'] += 1
+        if len(ex[k]) < 5:
+            ex[k].append((st['frame'],) + tuple(info))
+
+    def on_frame_end(sim):
+        st['frame'] += 1
+        if progress and st['frame'] % 2000 == 0:
+            progress(st['frame'], c)
+
+    def on_pc(pc, sim):
+        m = sim.memory
+        mem = bytes(m[0:65536])
+        R = list(sim.registers)
+        if collect and len(states[pc]) < collect:
+            states[pc].append((R, mem, dict(nm.nr), [list(a) for a in nm.attrs], bytes(nm.pattern)))
+        for f in event(patch, alt, nm, pc, mem, R, c):
+            fail(f.split(':')[0][:60], ('%04X' % pc, f[:160]))
+
+    n, err = rzx.trace(rzx_path, set(SITES), on_pc, stop=stop, on_frame_end=on_frame_end)
+    c['frames'] = n
+    if err:
+        fail('replay desynchronised', (err[:80],))
+    return c, ex, states
+
+
+# ---------------------------------------------------------------------------------------------
+# unit cases and negative controls
+# ---------------------------------------------------------------------------------------------
+
+def _restore_nm(nm, nr, attrs, pattern):
+    nm.nr = dict(nr)
+    nm.attrs = [list(a) for a in attrs]
+    nm.pattern = bytearray(pattern)
+    nm._shown = None
+
+
+def unit_tests(patch, states):
+    """Every site at the four clocks from captured states (same sprites, exit speed = entry); a figure into a full
+    half (nothing past sprite 63 of the half)."""
+    from .hooklib import every_site
+    u = collections.Counter()
+    alt = _alt(patch)
+    nm = setup_machine(patch)
+    first = {pc: v[0] for pc, v in states.items() if v}
+
+    def run(pc, k):
+        R, mem, nr, attrs, pat = first[pc]
+        _restore_nm(nm, nr, attrs, pat)
+        cc = collections.Counter()
+        fl = event(patch, alt, nm, pc, mem, R, cc, speed=k)
+        return nm.nr[7] & 3, (tuple(fl), tuple(tuple(a) for a in nm.attrs), bytes(nm.pattern))
+    cm, rows = every_site(sorted(first), run)
+    for r in rows:
+        u['clock case ok' if r['ok'] else 'clock case FAIL!'] += 1
+    for k, v in cm.items():
+        if k.endswith('!'):
+            u['clock: ' + k[:-1] + ' FAIL!'] += v
+    for pc in sorted(first):
+        R, mem, nr, attrs, pat = first[pc]
+        _restore_nm(nm, nr, attrs, pat)
+        fl = event(patch, alt, nm, pc, mem, R, collections.Counter())
+        u['site %04X case %s' % (pc, 'FAIL!' if fl else 'ok')] += 1
+    for pc in [p for p in FIGS if p in first]:
+        R, mem, nr, attrs, pat = first[pc]
+        nr = dict(nr)
+        nr[NR_USER] = (nr.get(NR_USER, 0) & 0x80) | 63
+        _restore_nm(nm, nr, attrs, pat)
+        before = [list(a) for a in nm.attrs]
+        event(patch, alt, nm, pc, mem, R, collections.Counter())
+        half = 64 if nr[NR_USER] & 0x80 else 0
+        over = [s for s in range(128) if nm.attrs[s] != before[s] and not half <= s < half + 64]
+        ok = (nm.nr[NR_USER] & 0x7F) <= 64 and not over
+        u['full half case %s' % ('ok' if ok else 'FAIL!')] += 1
+    return u
+
+
+def _broken(patch, what):
+    import copy
+    prof = copy.deepcopy(patch.prof)
+    h = prof['hooks']
+    syms = {k: int(v, 16) for k, v in h['syms'].items()}
+
+    def put(addr, new):
+        b = bytearray(bytes.fromhex(h['rom']))
+        b[addr - ROM_ORG:addr - ROM_ORG + len(new)] = new
+        h['rom'] = b.hex().upper()
+    if what == 'figures not made':
+        put(syms['neg_fig'], b'\x00\x00\x00')
+    elif what == 'plotter store left on':
+        put(syms['neg_store'] + 1, b'\x12')
+    elif what == 'commit shows nothing':
+        put(syms['neg_commit'], b'\x00\x00\x00')
+    return Patch(prof=prof, colours=patch.colours)
+
+
+NEGATIVES = ('figures not made', 'plotter store left on', 'commit shows nothing')
+
+
+def negative_patches(patch):
+    return [(n, _broken(patch, n)) for n in NEGATIVES]
+
+
+# ---------------------------------------------------------------------------------------------
+# auto
+# ---------------------------------------------------------------------------------------------
+
+NEG_FRAMES = 1500               # not-address: frames a negative control replays (the first map redraws come early)
+
+
+def _verify_rec(patch, r, quick, say, first):
+    c, ex, states = verify(patch, r, stop=quick, collect=4)
+    fails = {k: v for k, v in c.items() if k.endswith('!')}
+    if not c['figures checked'] or not c['commits checked']:
+        fails['no figure or commit reached: nothing verified'] = 1
+    u = unit_tests(patch, states)
+    fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
+    if first:
+        outcomes = {}
+        for nname, q in negative_patches(patch):
+            cq = verify(q, r, stop=min(quick or NEG_FRAMES, NEG_FRAMES))[0]
+            uq = unit_tests(q, states)
+            reached = cq['figures checked'] and cq['commits checked']
+            caught = bool({k for k, v in cq.items() if k.endswith('!')} or any(k.endswith('FAIL!') for k in uq))
+            outcomes[nname] = caught if reached else None
+        runchecks.negatives(runchecks.RUN, outcomes)
+        missed = [k for k, v in outcomes.items() if v is not True]
+        if missed:
+            fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
+        say('Negative  : %d of %d caught' % (len(NEGATIVES) - len(missed), len(NEGATIVES)))
+    say('Unit      : %s' % ', '.join('%s %d' % (k, v) for k, v in sorted(u.items())))
+    say('Verify    : %s  %d frames, %d figures (%d pixels), %d sprites made, max %d a frame, %d commits, %d half full -> %s' % (
+        os.path.basename(r), c['frames'], c['figures checked'], c['figure pixels compared'], c['sprites made'],
+        c['max sprites a frame'], c['commits checked'], c['half full'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+    for k, v in ex.items():
+        say('            %s: %s' % (k, str(v)[:220]))
+    return not fails
+
+
+def auto(a, z80, name, out, say):
+    say('Game      : %s' % name)
+    say('Engine    : nether_earth (map figures as sprites made at each figure plot, shown at the copy)')
+    ok, patch = build(z80, out, name, say)
+    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': {}}
+    json.dump(outs, open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
+    for i, r in enumerate(list(a.rzx or [])):
+        ok = _verify_rec(patch, r, getattr(a, 'quick', None), say, i == 0) and ok
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok
