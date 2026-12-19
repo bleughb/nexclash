@@ -200,7 +200,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Tranz Am (tranz_am_ed762ef9): `tranz_am_ed762ef9.nex` 4cbbc2578b244e34af6d81983b92b9a2, `tranz_am_ed762ef9_sprites.nex` 5f34d52c0c38547c2849c6b9b4e85ad1, `tranz_am_ed762ef9_enhanced.nex` 61f2c45245a8c0c0752197ae706ad4be; verified never [edition of tranz_am]
 - R-Type (r_type): `r_type_sprites.nex` 39d465e4b07f6fabfb0883f85113134c, `r_type_sprites_loading.nex` c27d07021cd44d4db8e99120fb10ce0f, `r_type_tape_sprites.nex` 40dc062372212dabac037ed290e22d45, `r_type_tape_sprites_loading.nex` 299c60937714682b66302e47ba855f09, `r_type_tape_start.z80` e9642d1a06747f8398481b0b2dfffc1c; verified 2026-12-10
 - Winter Sports (winter_sports): `winter_sports.nex` 518144ff82bc534b5fa33a7df8d49176, `winter_sports_sprites.nex` dc0711f0a74c3e3025059010c99b0d5d; verified 2026-12-03 (machine-played)
-- Monty is Innocent (monty_is_innocent): `monty_is_innocent.nex` 673011349213f7feceff3f528bf9b4ea, `monty_is_innocent_sprites.nex` a776f3429f34364eb7263a1cde03b1c8; verified 2026-12-02
+- Monty is Innocent (monty_is_innocent): `monty_is_innocent.nex` 673011349213f7feceff3f528bf9b4ea, `monty_is_innocent_sprites.nex` a776f3429f34364eb7263a1cde03b1c8; verified 2026-12-19
 - Monty is Innocent (monty_is_innocent_edadfc6e): `monty_is_innocent_edadfc6e.nex` 01d9e232070a4ba9d9d6fed0859bd2db, `monty_is_innocent_edadfc6e_sprites.nex` c5282d423b8116772b2687f7338d97a7; verified never [edition of monty_is_innocent]
 - Finders Keepers (finders_keepers): `finders_keepers.nex` b434bc905a813514567d3cbd38dbe670, `finders_keepers_sprites.nex` ba99b0cb1058987d0ab4549eac9ce46e; verified 2026-12-01 (machine-played)
 - Finders Keepers (finders_keepers_ed312117): `finders_keepers_ed312117.nex` fe006e6033625f8a63e13a11a526f305, `finders_keepers_ed312117_sprites.nex` 6eca7769a61e5807df5dd998d280d8f8; verified never [edition of finders_keepers]
@@ -313,6 +313,14 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Jet Set Willy II (jet_set_willy_2): `jet_set_willy_2.nex` af25f2c8f7f8b20d68adf8ae042a29fe, `jet_set_willy_2_sprites.nex` edfacc7f51b8e0a721146e2067e9b941; verified 2026-12-14
 - The Sacred Armour of Antiriad (48K) (the_sacred_armour_of_antiriad): `the_sacred_armour_of_antiriad.nex` da6ff8f0b4bf648cb3ad9406e435c8b1, `the_sacred_armour_of_antiriad_sprites.nex` 0b30b6193bdea99adfdae837adf1bfa1; verified 2026-12-14
 <!-- end generated -->
+
+## Finish proof: a finished game checked without its recording - 2026-12-19
+Owner: recordings stay on the owner's PC. At B3, `python -m nexclash.finproof make <slug>` picks windows of the
+recording that reach every site the build changes, saves their start states (one .tar.xz for the reference repo)
+and keys as scripts; the record keeps scripts, state digests and the pass and counts. `--verify` replays the proof
+(units, negative controls as always; never a proof made for other outputs or short of a site), else a held
+recording, else WARN skip. Monty is Innocent: 5 states, 2,400 frames, 26,568-byte pack, 3 of 3 sites; passed with
+no RZX; a broken build failed.
 
 ## Evidence records + selective selftest - 2026-10-13
 Toolkit change: docs/records (one per game), nexclash/records.py, `auto --decisions` and a

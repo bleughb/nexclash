@@ -126,7 +126,7 @@
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "131ac1afb4a69d6b",
+   "nexclash/detectors.py": "eaa0280d4b346ff3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -135,8 +135,8 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "6b770bafdbee3e54",
-   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/engines.py": "bcaf7f91068828a3",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -144,9 +144,9 @@
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "cf24ab6bc28431b9",
    "nexclash/monty_is_innocent.py": "34138f9fec6710df",
-   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextboot.py": "912853249d98276f",
    "nexclash/nextmodel.py": "96328f36fca9df99",
-   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
@@ -166,37 +166,75 @@
    "nexclash/z80tonex.py": "c417501d34ed1673",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "1f09b20096bef064",
-   "proof": "4a0c0d5245148d71",
+   "recipe": "b9223883a766a465",
+   "proof": "5d83b41f99d63b19",
    "rom": "sinclair",
    "dispatch": "a2eb13f373b12fcd"
   },
-  "date": "2026-12-13",
-  "accepted": "monty_is_innocent"
+  "date": "2026-12-19",
+  "accepted": "monty_is_innocent",
+  "via": "row",
+  "replay": "finish proof"
  },
  "verified": {
   "deps": {
    "asm/monty_is_innocent_hooks.asm": "e7e8b79546cd31bc",
    "docs/profiles/monty_is_innocent.json": "eea9217409d62425",
-   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
-   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/enginekit.py": "bf7b283664f5d81c",
-   "nexclash/engines.py": "bbd51e9052744895",
-   "nexclash/monty_is_innocent.py": "cb28892a1869c344",
-   "nexclash/nextboot.py": "374781246571a84f",
-   "nexclash/rzx.py": "02f5605e865de001",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "eaa0280d4b346ff3",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "bcaf7f91068828a3",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/monty_is_innocent.py": "34138f9fec6710df",
+   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "b1466a71781976fa",
-   "skoolkit": "10.1",
-   "recipe": "1f09b20096bef064",
-   "rom": "sinclair"
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "b9223883a766a465",
+   "proof": "5d83b41f99d63b19",
+   "rom": "sinclair",
+   "dispatch": "a2eb13f373b12fcd"
   },
-  "date": "2026-12-02"
+  "date": "2026-12-19",
+  "accepted": "monty_is_innocent",
+  "via": "row",
+  "replay": "finish proof"
  },
  "results": [
   {
@@ -225,5 +263,208 @@
   },
   "decision": "Figures as sprites in the game's own colours over the kept XOR plotter, the guard painter off (the standing default).",
   "next_experiment": "A longer recording reaching Monty, the gun and a caught guard: replay IDENTICAL with every negative control caught."
+ },
+ "finish_proof": {
+  "made": "2026-12-19",
+  "from": [
+   {
+    "name": "montyinnocent.rzx",
+    "md5": "6aa90ef3bfe1c294c816ca83aa62d1ec"
+   }
+  ],
+  "build": {
+   "plain": "673011349213f7feceff3f528bf9b4ea",
+   "sprites": "a776f3429f34364eb7263a1cde03b1c8"
+  },
+  "limits": {
+   "states": 6,
+   "frames": 500,
+   "total": 2400
+  },
+  "sites": {
+   "recording": 3,
+   "proof": 3,
+   "of": 3
+  },
+  "pack": {
+   "name": "monty_is_innocent_finish_proof.tar.xz",
+   "md5": "b426c1d7d85cb62546b27af3db2893ff",
+   "path": "monty_is_innocent/monty_is_innocent_finish_proof.tar.xz",
+   "bytes": 26568
+  },
+  "states": [
+   {
+    "name": "monty_is_innocent_fp1.z80",
+    "md5": "6f168509f83bbdb6aa1ccdab8b5f2201",
+    "from": "montyinnocent.rzx",
+    "at": 3238,
+    "frames": 500,
+    "keys": "7 3, wait 9, 8 8, 6+8 28, 6 16, wait 8, 6 8, 6+8 3, 8 1, 6+8 13, 8 10, 7+8 3, 8 3, wait 1, 8 15, 6+8 13, 6 68, 6+8 3, wait 8, 6 86, 6+9 5, 9 19, wait 1, 9 8, 7+9 15, 7 9, 7+9 4, 9 14, wait 91, 7 17, wait 9, 7 1",
+    "hashes": [
+     "41b3c660a2ab",
+     "f97f061a6af2",
+     "bb5f067d112a",
+     "b5866222cd10",
+     "5d18155c2f55"
+    ]
+   },
+   {
+    "name": "monty_is_innocent_fp2.z80",
+    "md5": "bec811860d2e12d68261d7ce985c5593",
+    "from": "montyinnocent.rzx",
+    "at": 4190,
+    "frames": 500,
+    "keys": "7 4, wait 8, 7 1, wait 2, 7+9 12, wait 1, 7+9 24, wait 8, 7 9, wait 5, 7 41, 7+9 10, 9 43, wait 18, 6 2, 6+8 7, wait 1, 8 43, wait 9, 6+8 5, 6 4, wait 1, 6 6, wait 1, 7 16, 7+8 1, 8 22, 6+8 12, 6 35, wait 1, 6 9, wait 1, 6 28, wait 1, 6 54, 6+8 5, 8 32, wait 8, 8 7, wait 1, 8 2",
+    "hashes": [
+     "a2b3d343685a",
+     "a6f11f0139e9",
+     "620cb5b2ac5f",
+     "51c04842d0f6",
+     "3361368eaa90"
+    ]
+   },
+   {
+    "name": "monty_is_innocent_fp3.z80",
+    "md5": "a034ad861eb05f2e31c653442fd32aa6",
+    "from": "montyinnocent.rzx",
+    "at": 5157,
+    "frames": 500,
+    "keys": "6 5, wait 8, 6 124, wait 1, 6+9 7, 9 23, 7+9 7, wait 8, 7 33, wait 1, 7 9, wait 1, 7 54, 7+9 5, 9 9, wait 1, 7 67, wait 15, 7 1, wait 121",
+    "hashes": [
+     "6b13b84f2acd",
+     "66d5d9e3b569",
+     "153f530d3a9a",
+     "afc8ae493232",
+     "6934891ab223"
+    ]
+   },
+   {
+    "name": "monty_is_innocent_fp4.z80",
+    "md5": "af8df4a1b68ecb32e8ba93b651acbcf0",
+    "from": "montyinnocent.rzx",
+    "at": 1251,
+    "frames": 500,
+    "keys": "7 32, wait 1, 7 42, 7+8 8, 8 12, 7+8 8, 7 8, wait 8, 7 3, 6+7 2, 6 4, wait 1, 8 8, 7+8 32, 7 63, wait 8, 7 118, wait 9, 7 12, wait 3, 7 10, 7+9 7, 7 9, 7+9 11, 7 23, wait 17, 8 24, 7+8 6, 7 11",
+    "hashes": [
+     "3d5dbd3ee766",
+     "82d314615a8d",
+     "03aa31367ce7",
+     "45fd32acea5e",
+     "3d63513a900c"
+    ]
+   },
+   {
+    "name": "monty_is_innocent_fp5.z80",
+    "md5": "5806488450eaf3ff9a7cffef2dd24eae",
+    "from": "montyinnocent.rzx",
+    "at": 1,
+    "frames": 400,
+    "keys": "wait 153, 3 8, wait 33, 6 17, 6+9 7, 9 61, wait 12, 6 78, 6+9 6, 6 12, wait 8, 6 5",
+    "hashes": [
+     "6415c1e3bc04",
+     "545c4ad5fb1c",
+     "e75defdbb6f2",
+     "d67dcfb64efa"
+    ]
+   }
+  ],
+  "expect": {
+   "checks": {
+    "rom_paths": [
+     "pass",
+     null
+    ]
+   },
+   "report": {
+    "Units: clear screen hook ok #": [
+     35
+    ],
+    "Units: gun hook ok #": [
+     105
+    ],
+    "Units: plot hook ok #": [
+     1400
+    ],
+    "Units: negative controls: # of # caught": [
+     40,
+     40
+    ],
+    "Verify: finish_proof_1.rzx # frames": [
+     501
+    ],
+    "Verify: # segments": [
+     5
+    ],
+    "Verify: # plots": [
+     3457
+    ],
+    "Verify: # figure plots": [
+     3046
+    ],
+    "Verify: # screen clears": [
+     28
+    ],
+    "Verify: # painter calls": [
+     952
+    ],
+    "Verify: # figure checks": [
+     3044
+    ],
+    "Verify: # sprite pixels": [
+     393759
+    ],
+    "Verify: # attribute bytes not painted": [
+     1167
+    ],
+    "Verify: finish_proof_2.rzx # frames": [
+     501
+    ],
+    "Verify: finish_proof_3.rzx # frames": [
+     501
+    ],
+    "Verify: finish_proof_4.rzx # frames": [
+     501
+    ],
+    "Verify: finish_proof_5.rzx # frames": [
+     401
+    ],
+    "ROM paths: monty_is_innocent.nex: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "ROM paths: # ROM bytes used": [
+     3416
+    ],
+    "ROM paths: which the Next's ROM # never had: not compared": [
+     30
+    ],
+    "ROM paths: monty_is_innocent.nex: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "ROM paths: monty_is_innocent.nex: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "ROM paths: monty_is_innocent.nex: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "ROM paths: monty_is_innocent.nex: finish_proof_5.rzx # frames": [
+     400
+    ],
+    "ROM paths: monty_is_innocent_sprites.nex: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "ROM paths: monty_is_innocent_sprites.nex: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "ROM paths: monty_is_innocent_sprites.nex: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "ROM paths: monty_is_innocent_sprites.nex: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "ROM paths: monty_is_innocent_sprites.nex: finish_proof_5.rzx # frames": [
+     400
+    ]
+   }
+  }
  }
 }
