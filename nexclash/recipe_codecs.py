@@ -157,6 +157,17 @@ def l2_256x192_decode(entry, fill):
     return bytes(out)
 
 
+def l2_256x192_encode(pixels):
+    """49,152 palette numbers, row after row -> a pack entry: six u16 lengths, then the six 8K strips (32 lines each)
+    packed with the pinned zx0."""
+    from . import nxc, nxcout
+    if len(pixels) != 256 * 192:
+        raise ValueError('a 256 x 192 picture is 49,152 palette numbers')
+    nxc.ZX0_DIR = nxcout.zx0_dir()
+    packed = [nxc.zx0(bytes(pixels[k * 8192:(k + 1) * 8192])) for k in range(6)]
+    return b''.join(len(z).to_bytes(2, 'little') for z in packed) + b''.join(packed)
+
+
 def l2_256x192_export(pixels, palette):
     """(49,152 palette numbers, 512 palette bytes) -> PNG bytes: indexed 256 x 192 in that palette."""
     if len(pixels) != 256 * 192 or len(palette) != 512:
