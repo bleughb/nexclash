@@ -6,7 +6,7 @@ asm/kokotoni_wilf_1984_elite_systems_hooks.asm; sites: docs/sites/kokotoni_wilf_
 The object loop (local.objloop.entry) copies each 25-byte record of figure.table (Wilf first) to the workspace
 local.workspace, processes it (local.objloop.body: erase, appear or move, all XOR) and copies it back. The hook right
 after the processing (local.objloop.after) shows the record's committed image at its committed place on sprites
-(see-through, the figure's ink, a black 4-neighbour outline from four copies one pixel off) or hides them (state 0).
+(see-through, the figure's ink at normal brightness, no outline: the block's first four sprites hidden) or hides them (state 0).
 The other objects' painter sets the ink of every cell they cover and Wilf's collision test reads the cell he touches
 (inks 3/5/6 deadly, bright), so the colours are game logic: the painter's store (local.attr.store) and that read
 (local.attr.read) go to the shadow, a Next page mapped at slot 6 during the hook; the room draw (local.room.call_a/_b)
@@ -69,10 +69,10 @@ INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
 CMP = hooklib.CMP               # every register but R (the game never reads R: survey exec.game_reads_r false), T, MEMPTR
 DEAD = 40                       # not-address: stack bytes below SP the hooks use (calls and pushes)
 RSP, RPC, RT = 12, 24, 25       # not-address: simulator register indexes
-DEFINK = 15                     # not-address: palette offset for ink 0 (Wilf's record; he never paints): bright white
-COLOUR_NAMES = {'every figure': "its own ink (workspace figure.colour); ink 0 (Wilf, never paints) -> bright white, "
-                                "an agent-chosen default (the owner may change it)",
-                'outline': 'black, 1 pixel, 4-neighbour'}
+DEFINK = 7                      # not-address: palette offset for ink 0 (Wilf's record; he never paints): white, normal
+COLOUR_NAMES = {'every figure': "its own ink (workspace figure.colour) at normal brightness; ink 0 (Wilf, never paints) "
+                                "-> white (normal), the cell ink the original shows under him (owner 2026-12-19)",
+                'outline': 'none (owner 2026-12-19)'}
 
 
 def load_profile():
@@ -333,13 +333,17 @@ def sprite_check(ns, fig, exp):
             fl.append('a sprite shown for a figure that has none')
         return fl
     px, ink, nb = exp
-    col, outl = set(), [set() for _ in range(4)]
+    col = set()
     for b in range(NBLK):
         for j in range(5):
             i = first + 5 * b + j
             if b >= nb:
                 if ns.visible(i):
                     fl.append('an unused block sprite shown')
+                continue
+            if j < 4:                           # no outline: the block's first four sprites stay hidden
+                if ns.visible(i):
+                    fl.append('an outline sprite shown')
                 continue
             if not ns.visible(i):
                 fl.append('a block sprite hidden')
@@ -348,15 +352,11 @@ def sprite_check(ns, fig, exp):
             if p is None:
                 fl.append('not a 4-bit sprite')
                 continue
-            if pal != (ink if j == 4 else 0):
-                fl.append('palette offset %d, expected %d' % (pal, ink if j == 4 else 0))
-            (col if j == 4 else outl[j]).update(p)
+            if pal != ink:
+                fl.append('palette offset %d, expected %d' % (pal, ink))
+            col.update(p)
     if col != px:
         fl.append('sprite pixels differ from the figure image (%d extra, %d missing)' % (len(col - px), len(px - col)))
-    for j, (dx, dy) in enumerate(((-1, 0), (1, 0), (0, -1), (0, 1))):
-        want = {(a + dx, b + dy) for a, b in px if 0 <= b + dy < 192}
-        if outl[j] != want:
-            fl.append('outline copy %d differs from the image moved (%d, %d)' % (j, dx, dy))
     return fl
 
 

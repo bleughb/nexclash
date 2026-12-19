@@ -4,9 +4,9 @@
 ;
 ; The object loop copies each record to the workspace SITE_LOCAL_WS, processes it (erase / appear / move, XOR) and
 ; copies it back. e_obj runs right after the processing: state 0 hides the figure's sprites, any other state shows
-; the committed image at the committed place, see-through (ink pixels only) in the figure's ink (ink 0, Wilf: bright
-; white, an agent-chosen default), with a black
-; 4-neighbour outline (four copies of the silhouette one pixel off, behind the colour sprite).
+; the committed image at the committed place, see-through (ink pixels only) in the figure's ink at normal brightness
+; (ink 0, Wilf: white, the cell ink the original shows under him), no outline (owner 2026-12-19: sprites 1-4 of each
+; block stay hidden).
 ; Attribute shadow: Next page SHPAGE at slot 6 while a hook runs (shadow cell = attribute cell + 0x8000). The painter's
 ; store (e_paint) and Wilf's cell read (e_read) use it; the room draw (e_room) copies the new room's colours into it.
 ; Slot 6 is never touched by the ROM's IM 1 handler, so no DI is needed. All hooks: alt ROM image 1, no RAM of their
@@ -23,7 +23,7 @@ NBLK    EQU 4                   ; not-address: 16 x 16 blocks per figure at most
 SPF     EQU NBLK*5              ; not-address: sprites per figure (5 a block)
 PATP    EQU 0x5B                ; not-address: the sprite pattern upload port
 SCRBOT  EQU 175                 ; not-address: ROM PIXEL-ADD's bottom line
-DEFINK  EQU 15                  ; not-address: palette offset of the default figure colour (bright white), for ink 0
+DEFINK  EQU 7                   ; not-address: palette offset for ink 0 (Wilf): white, normal brightness, as the original shows him
 
         ORG 0x386E
 ; ---- local.objloop.after: LD BC,25 -> JP e_obj ------------------------------------------------------------
@@ -453,26 +453,20 @@ bl_spr: pop hl                  ; (by, bx)
         sub c
         add a,h
         ld h,a                  ; H = sprite y (top line 175 - y, + 32)
-        ; the outline: four black copies one pixel off; then the colour on top (a higher sprite is in front)
-        ld c,-1
-        xor a
-        call spr
-        ld c,1
-        xor a
-        call spr
-        ld c,0
-        dec h
-        xor a
-        call spr
-        inc h
-        inc h
-        xor a
-        call spr
-        dec h
+        ; no outline (owner 2026-12-19): the block's first four sprites stay hidden; the colour sprite is the fifth
+        push bc
+        ld b,4
+ol_h:   ld a,e
+        nextreg 0x34,a
+        nextreg 0x38,0          ; hidden
+        inc e
+        djnz ol_h
+        pop bc
+        ld c,0                  ; dx = 0
         ld a,(WS+SITE_FIGURE_COLOUR)
         and 7
         jr nz,ink_ok
-        ld a,DEFINK             ; ink 0 (Wilf's record; he never paints): the default colour, bright white
+        ld a,DEFINK             ; ink 0 (Wilf's record; he never paints): the original's cell ink under him, white
 ink_ok: add a,a
         add a,a
         add a,a
