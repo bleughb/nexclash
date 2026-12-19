@@ -4004,3 +4004,19 @@ def is_the_sacred_armour_of_antiriad(snap):
         return t.accepts(snap)
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False
+
+
+# ----------------------------------------------------------------------------
+# skool_daze  (is_skool_daze)
+# ----------------------------------------------------------------------------
+
+def skool_daze_load_profile():
+    return enginekit.load_profile('skool_daze')
+
+
+def is_skool_daze(snap):
+    """48K, and the signature of docs/profiles/skool_daze.json."""
+    try:
+        return enginekit.signature_matches(snap, skool_daze_load_profile(), '48K')
+    except FileNotFoundError:
+        return False

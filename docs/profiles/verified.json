@@ -6489,6 +6489,30 @@
     }
    ]
   },
+  "d0ab34e2b2f97921b9883853631bd6c0": {
+   "game": "Skool Daze",
+   "doc": "skool_daze.md",
+   "nex": {
+    "plain": "5a7e3a54ea31711f020c0733689f8b65",
+    "sprites": "07067083020aa8f42d9f1364a8062f6f"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "skool_daze",
+     "game": "Skool Daze",
+     "doc": "skool_daze.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "5a7e3a54ea31711f020c0733689f8b65",
+      "sprites": "07067083020aa8f42d9f1364a8062f6f"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "3b89344c6d7e6433bf044bef1880a2f1": {
    "game": "Smash TV",
    "doc": "smash_tv.md",
