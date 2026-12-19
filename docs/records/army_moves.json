@@ -78,7 +78,8 @@
   "asm/lib/hlib_iff.asm",
   "asm/lib/hlib_speed.asm",
   "asm/lib/hlib_r.asm",
-  "asm/lib/hlib_pace.asm"
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/nxb_reader.asm"
  ],
  "rebuild": {
   "args": [
@@ -104,20 +105,28 @@
  "outputs": {
   "sprites": {
    "file": "army_moves_sprites.nex",
-   "md5": "fd03197076dc02dd70516a8219e63c3d"
+   "md5": "339146b333d69d2cb4f67c531dd2f4df"
   },
   "loading": {
    "file": "army_moves_sprites_loading.nex",
-   "md5": "a2edd6afce2aadb34e6153895fc8080c"
+   "md5": "2c74cfb04153a1228fac583507f8d3e2"
+  },
+  "painted": {
+   "file": "army_moves_painted.nex",
+   "md5": "e5e277a8b0521da527272427ef2d396d"
+  },
+  "painted_loading": {
+   "file": "army_moves_painted_loading.nex",
+   "md5": "7344b10503d29f42fc116bbc5905296e"
   }
  },
  "repro": [],
  "status": {
   "title": "Army Moves",
   "engine_col": "army_moves (army_moves.md)",
-  "build": "v1.1; army_moves_sprites_loading.nex 1b60bd04 equals the published .nxc 1.1 bare build; with the Spec256 sets (rework enhanced) Enhanced c8cb9484 and Backdrop off 9825b827 equal --colours Enhanced [--toggle \"Backdrop off\"]; original bitmap and scenery attributes on the ULA, figures' ink on a double-buffered Layer 2, both parts; Enhanced on a full-screen Layer 2 with a backdrop, off by default",
+  "build": "v1.3 (2026-12-16, a release candidate): the parts' backdrops in the .nxb picture pack (army_moves.nxb), read once at start-up by the shared reader in bank 37; Painted scenery (was Backdrop off) is a toggle that needs Enhanced. army_moves_sprites_loading.nex 2c74cfb0; with the Spec256 sets (rework enhanced) Enhanced 0a764c8e and Enhanced with Painted scenery 9bd94a9c equal --colours Enhanced [--toggle \"Painted scenery\"] of the 1.3 candidate; original bitmap and scenery attributes on the ULA, figures' ink on a double-buffered Layer 2, both parts; Enhanced on a full-screen Layer 2, off by default",
   "software": "4 recordings, 40,613 frames, 51,818 hooks with R and 48K RAM against a model; 1,152 ABI cases, 10 of 10 broken builds; v1.1 review run: all three modes replayed (121,839 frames, 190,334 hooks with R), negatives 10/10 and 18/18, pace within 2% except Enhanced part 2 room changes (40 to 55% longer, paid back; whole runs -0.03 to -0.14%), soaks, flicker, real loader 5 of 5 equal to nxc.py",
-  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good",
+  "hardware": "KS3: 1.3 played by the owner 2026-12-16 (test build, the pack's path written in), good; KS3 (System/Next 26.11a): played by the owner 2026-11-26, good",
   "next": "hardware checklist; Enhanced part 2 room-change time; the rest of part 2 and natural completion"
  },
  "checks": [
@@ -271,7 +280,7 @@
  "rework": [
   {
    "name": "enhanced",
-   "version": "1.1",
+   "version": "1.3",
    "args": [],
    "env": {
     "NEXCLASH_ARMY_MOVES_ENHANCED": "1"
@@ -313,32 +322,40 @@
     ],
     "auto_record": false,
     "minutes": 60,
-    "note": "Enhanced with the backdrop: every register with R and all 48K RAM at each hook, the Enhanced picture against an independent model at every publication; ABI cases and 18 broken builds."
+    "note": "The default, Enhanced (no backdrop) and Enhanced with Painted scenery (the parts' backdrops as the set-up reads them from the pack): every register with R and all 48K RAM at each hook, the Enhanced picture against an independent model at every publication; ABI cases and 18 broken builds; the pack read at start-up through every path on a model card (17 cases, 5 faulty readers caught). Also writes army_moves.nxb, the picture pack."
    },
    "outputs": {
     "sprites": {
      "file": "army_moves_sprites.nex",
-     "md5": "fd03197076dc02dd70516a8219e63c3d"
+     "md5": "339146b333d69d2cb4f67c531dd2f4df"
     },
     "loading": {
      "file": "army_moves_sprites_loading.nex",
-     "md5": "a2edd6afce2aadb34e6153895fc8080c"
+     "md5": "2c74cfb04153a1228fac583507f8d3e2"
+    },
+    "painted": {
+     "file": "army_moves_painted.nex",
+     "md5": "e5e277a8b0521da527272427ef2d396d"
+    },
+    "painted_loading": {
+     "file": "army_moves_painted_loading.nex",
+     "md5": "7344b10503d29f42fc116bbc5905296e"
     },
     "enhanced": {
      "file": "army_moves_enhanced.nex",
-     "md5": "d4036a0470468377c53bca4081678ce6"
+     "md5": "d4d728269649f14d94fd10255d850825"
     },
     "enhanced_loading": {
      "file": "army_moves_enhanced_loading.nex",
-     "md5": "bda41aa5c62aff2f85d682f619d2976e"
+     "md5": "0a764c8efc01e60e2b0da5bb03c44f50"
     },
-    "enhanced_nobd": {
-     "file": "army_moves_enhanced_nobd.nex",
-     "md5": "0e37f4e69cd92db2e3fd78eb943bb158"
+    "enhanced_painted": {
+     "file": "army_moves_enhanced_painted.nex",
+     "md5": "0751cede9adfed8e8049d56422848b79"
     },
-    "enhanced_nobd_loading": {
-     "file": "army_moves_enhanced_nobd_loading.nex",
-     "md5": "f7a264a5f3933c6fcc855f245faf3861"
+    "enhanced_painted_loading": {
+     "file": "army_moves_enhanced_painted_loading.nex",
+     "md5": "9bd94a9cec4cf3425222e278d13cc53d"
     }
    },
    "proof": "Enhanced colours: Spec256 team (Spec256), matched to this release by content; original executable code unchanged.",

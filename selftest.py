@@ -51,6 +51,9 @@ Which games need which is plan() in nexclash/records.py: a verified stamp follow
 changed -> rebuild its dependants (the same MD5s keep the verified stamp; other MD5s FAIL the game: re-verify);
 a replay only for changed recordings / verify recipe, a declared verifier fault, --full, and the canary set when
 shared files changed. Exit 0 = all good; 1 = a failure; 2 = no failure but games skipped (reference files missing).
+A record marked "blocked" (records.py) is left out of every run but --game, with a WARN line each time; not run = no skip.
+A recording marked "local" (records.py) comes from the reference folder or $NEXCLASH_RECORDINGS/<game>/; absent, the
+step replaying it is skipped with a WARN, not stamped, and the run passes.
 
 WITHOUT PUSH ACCESS to the nexclash repo (contributors, other users; Dean 2026-10-21) only ONE game
 other than your own is ever run: --canary stage 1 (Chuckie Egg rebuilt, MD5s; stage 2 is a maintainer
@@ -96,16 +99,24 @@ def stage(rec, src, work, *, verify=False):
     -> (dir, None) or (None, why)."""
     d = os.path.join(work, rec['name'])
     os.makedirs(d, exist_ok=True)
-    rec['_gone'] = []
+    rec['_gone'], rec['_local'] = [], []
     for it in [rec['inputs']['snapshot']] + rec['inputs']['recordings']:
+        if it.get('local'):                     # held on the owner's machine only (records.py "local"): found or WARNed
+            p = R.local_recording(it, rec['name'], src)
+            if p:
+                shutil.copy(p, os.path.join(d, it['name']))
+            else:
+                rec['_local'].append(it['name'])
+            continue
         if it.get('missing') and not os.path.isfile(os.path.join(src, it.get('path', ''))):
             rec['_gone'].append(it['name'])     # the record says it is not in the references: the verify that
             continue                            # needs it is skipped (reverify), the rest runs
         why = _stage_one(it, src, d)
         if why:
             return None, why
-    for it in rec['inputs'].get('assets', []):   # other reference files the build reads (painted art): under assets/
-        os.makedirs(os.path.join(d, 'assets'), exist_ok=True)
+    for it in rec['inputs'].get('assets', []):   # other reference files the build reads (painted art): under assets/,
+        from nexclash.reference_pack import safe_relative     # in a folder of their own when the name has one
+        os.makedirs(os.path.dirname(os.path.join(d, 'assets', safe_relative(it['name']))), exist_ok=True)
         why = _stage_one(dict(it, name=os.path.join('assets', it['name'])), src, d)
         if why:
             return None, why
@@ -325,6 +336,8 @@ def rebuild(rec, d, lines):
         lines.append('SKIP %s rebuild: tape set %s (a file the record marks missing); its reworks run' % (rec['name'], ts0))
         rec.setdefault('_incomplete', []).append('primary tape set %s missing' % ts0)
         return bad + _rebuild_reworks(rec, d, lines, z80, env) + _audit_check(rec, alog, lines, 'rebuild')
+    if local_skip(rec, rb.get('rzx', []), lines, 'rebuild'):
+        return bad + _audit_check(rec, alog, lines, 'rebuild')
     cmd = [sys.executable, NEXCLASH, 'auto', '--no-nxc', z80, '--no-record'] + rb.get('args', []) + _tapes(rec, d)
     cmd = [c for i, c in enumerate(cmd) if c != '--no-record' or i == cmd.index('--no-record')]
     for r in rb.get('rzx', []):
@@ -557,6 +570,8 @@ def reverify(rec, d, lines, human=False):
         lines.append('SKIP %s verification: %s not in the reference folder (record: "missing"); its reworks run' % (
             rec['name'], ', '.join(gone)))
         return _reverify_reworks(rec, jobs, lines, name) + _audit_check(rec, alog, lines, 'verify')
+    if local_skip(rec, rz, lines, 'verification'):
+        return _reverify_reworks(rec, jobs, lines, name) + _audit_check(rec, alog, lines, 'verify')
     if rec['inputs'].get('tapes') and not _tapes(rec, d):         # the primary tape set missing (rebuild said so and
         lines.append('SKIP %s verification: tape set %s (a file the record marks missing); its reworks run' % (
             rec['name'], rec['inputs']['tapes'][0]['set']))         # marked the run incomplete): no base verification
@@ -636,6 +651,84 @@ def _reverify_reworks(rec, jobs, lines, name):
         bad += _checks_status(ro, xn, '%s rework %s' % (rec['name'], x['name']), lines,
                               bool((x.get('verify') or {}).get('rzx')), rec)
         bad += _audit_check(rec, xlog, lines, 'verify rework %s' % x['name'])
+    return bad
+
+
+def blocked_split(items):
+    """plan items -> (items to run, WARN lines). A record carrying `blocked` (its reference files are missing; records.py)
+    is never run by --affected / --full / a release run (plan gives it the action 'blocked'); `--game NAME` runs it with
+    the inputs there are (its action is the requested one). Either way its WARN line is printed, every time."""
+    return [x for x in items if x[1] != 'blocked'], [R.blocked_line(r) for r, _, _ in items if r.get('blocked')]
+
+
+def skip_kind(rec, why):
+    """A finished run_one: None (ran in full), 'blocked' (a blocked record not run or run in part: a WARN, not a skip
+    or a failure, exit 0) or 'skipped' (exit 2)."""
+    return None if not why else 'blocked' if rec.get('blocked') else 'skipped'
+
+
+def blocked_check():
+    """selftest's side of the blocked flag on a made-up record (no game data): --affected / release leave it out with a
+    WARN naming the reason and the missing files, --game runs it with the WARN, a blocked game not run is no skip.
+    -> failures"""
+    import copy
+    bad = []
+    r = copy.deepcopy(next(x for x in R.all_records() if x.get('rebuild') and not x.get('blocked')))
+    b = copy.deepcopy(r)
+    b['name'], b['blocked'] = 'planted_blocked', {'reason': 'reference files not available', 'since': '2026-12-19',
+                                                   'missing': ['planted/planted.z80']}
+    items, _ = R.plan([r, b])
+    run, warn = blocked_split(items)
+    if [x[0]['name'] for x in run] != [r['name']] or len(warn) != 1 or 'planted_blocked' not in warn[0] \
+            or 'reference files not available' not in warn[0] or 'planted/planted.z80' not in warn[0]:
+        bad.append('blocked: --affected ran %s, warned %s' % ([x[0]['name'] for x in run], warn))
+    run, warn = blocked_split([(b, 'rebuild', 'requested')])
+    if len(run) != 1 or len(warn) != 1:
+        bad.append('blocked: --game NAME did not run it with a WARN (%s, %s)' % (run, warn))
+    if (skip_kind(b, 'missing x'), skip_kind(r, 'missing x'), skip_kind(b, None)) != ('blocked', 'skipped', None):
+        bad.append('blocked: a blocked game not run counts as %s' % skip_kind(b, 'missing x'))
+    return bad
+
+
+def local_skip(rec, rzx, lines, step):
+    """A step that replays a recording held only on the owner's machine (records.py "local") that is not here: WARN,
+    skip the step, no stamp (rec['_nostamp']); the run still passes. -> True when skipped"""
+    absent = [r for r in rzx if r in rec.get('_local', [])]
+    if absent:
+        lines.append(R.local_line(rec['name'], absent, step))
+        rec['_nostamp'] = True
+    return bool(absent)
+
+
+def local_check():
+    """stage() and local_skip() on a made-up record (files made here): a local recording absent is a WARN and a
+    skipped, unstamped step, never a failure; present in $NEXCLASH_RECORDINGS/<game>/ it is staged. -> failures"""
+    bad, old = [], os.environ.get('NEXCLASH_RECORDINGS')
+    with tempfile.TemporaryDirectory() as t:
+        src, loc, work = (os.path.join(t, x) for x in ('ref', 'loc', 'work'))
+        for x in (os.path.join(src, 'p'), os.path.join(loc, 'planted_local'), work):
+            os.makedirs(x)
+        open(os.path.join(src, 'p', 'p.z80'), 'wb').write(b'snap')
+        open(os.path.join(loc, 'planted_local', 'p.rzx'), 'wb').write(b'rec')
+        rec = {'name': 'planted_local', 'inputs': {
+            'snapshot': {'name': 'p.z80', 'path': 'p/p.z80', 'md5': hashlib.md5(b'snap').hexdigest()},
+            'recordings': [{'name': 'p.rzx', 'path': 'p/p.rzx', 'md5': hashlib.md5(b'rec').hexdigest(), 'local': True}]}}
+        try:
+            os.environ.pop('NEXCLASH_RECORDINGS', None)
+            d, why = stage(rec, src, work)
+            lines = []
+            if why or rec['_local'] != ['p.rzx'] or not local_skip(rec, ['p.rzx'], lines, 'verification') \
+                    or not rec.get('_nostamp') or len(lines) != 1 or not lines[0].startswith('WARN planted_local verification skipped'):
+                bad.append('local: absent recording: %s %s %s' % (why, rec.get('_local'), lines))
+            rec.pop('_nostamp', None)
+            os.environ['NEXCLASH_RECORDINGS'] = loc
+            d, why = stage(rec, src, os.path.join(work, 'b'))
+            if why or rec['_local'] or not os.path.isfile(os.path.join(d, 'p.rzx')) or local_skip(rec, ['p.rzx'], [], 'rebuild'):
+                bad.append('local: a recording in $NEXCLASH_RECORDINGS not staged: %s %s' % (why, rec.get('_local')))
+        finally:
+            os.environ.pop('NEXCLASH_RECORDINGS', None)
+            if old is not None:
+                os.environ['NEXCLASH_RECORDINGS'] = old
     return bad
 
 
@@ -1249,6 +1342,9 @@ def dispatch_check(src):
     from nexclash import engines, detectors
     found, stamped, snaps, notes, missing = {}, {}, {}, [], []
     for r in R.all_records():
+        if r.get('blocked'):                    # its reference files are missing: skipped, said every time
+            notes.append(R.blocked_line(r))
+            continue
         c = r.get('checked') or {}
         got = accepted_via(r, src)
         if got is None:
@@ -1612,7 +1708,9 @@ def tools_check(src, ci=False):
     bad += [] if gs.returncode == 0 else ['gen_sites selfcheck: ' + gs.stdout.strip()[:300]]      # derived sites tables
     bad += [b for r in R.all_records() for b in R.evidence_problems(r)]
     bad += [b for r in R.all_records() for b in R.include_problems(r)]
-    print('%-4s tools: records plan() on synthetic stamps (stamps follow outputs, canaries, verifier faults), recipe digest and ROM identity mutations%s' % (
+    bad += [b for r in R.all_records() for b in R.blocked_problems(r)] + blocked_check()
+    bad += [b for r in R.all_records() for b in R.local_problems(r)] + local_check()
+    print('%-4s tools: records plan() on synthetic stamps (stamps follow outputs, canaries, verifier faults, the blocked flag, local recordings), recipe digest and ROM identity mutations%s' % (
         'OK' if not bad else 'FAIL', '' if not bad else ' (%s)' % bad[:3]))
     from nexclash import tapeset                # tape-set inputs: reader, set matching, the records' inputs.tapes
     tb = tapeset.selfcheck() + [b for r in R.all_records() for b in tapeset.check_record(r)]
@@ -1658,6 +1756,10 @@ def tools_check(src, ci=False):
         f_, w_ = doccheck.stale_stamps([vedit], manifest=set())
         if len(f_) != 1 or w_ or '--verify --stamp' not in f_[0]:
             st.append('a new record whose verify recipe changed does not FAIL with the full verification as the fix')
+        held = dict(copy.deepcopy(edited), blocked={'reason': 'reference files not available', 'since': '2026-12-19'})
+        f_, w_ = doccheck.stale_stamps([held], manifest=set())
+        if f_ or len(w_) != 1:
+            st.append('a new blocked record edited after its stamp does not WARN instead of FAIL')
         if doccheck.stale_stamps([prose], manifest=set()) != ([], []):
             st.append('a prose-only edit is reported')
         f_, w_ = doccheck.stale_stamps([bare], manifest=set())
@@ -1674,7 +1776,7 @@ def tools_check(src, ci=False):
     if _quick_soft(1, ['FAIL x'], 0) != 1:
         st.append('a full run softens a failure')
     QUICK = was
-    print('%-4s tools: stale stamps - a new record edited after its verified stamp FAILS doccheck, prose edits and '
+    print('%-4s tools: stale stamps - a new record edited after its verified stamp FAILS doccheck (a blocked one WARNs), prose edits and '
           'untouched records do not, no stamp warns; a --quick run notes output differences and a full run fails them%s' % (
               'OK' if not st else 'FAIL', '' if not st else ' (%s)' % st[:3]))
     bad = list(bad) + st
@@ -2783,6 +2885,8 @@ def canary2(src):
     lines = []
     if rec is None:
         return None, ['canary 2: no record marked "canary": 2']
+    if rec.get('blocked'):                      # records.blocked_problems refuses it; said all the same
+        lines.append(R.blocked_line(rec))
     work = tempfile.mkdtemp(prefix='nexclash_canary2_')
     d, why = stage(rec, src, work)
     if d is None:
@@ -2804,6 +2908,8 @@ def canary2(src):
 def canary(src):
     """--canary: stage 1 (seconds); stage 2 only when stage 1 fails."""
     rec = _canary_rec(1)
+    if rec.get('blocked'):                      # records.blocked_problems refuses it; said all the same
+        print(R.blocked_line(rec))
     work = tempfile.mkdtemp(prefix='nexclash_canary1_')
     d, why = stage(rec, src, work)
     if d is None:
@@ -2995,12 +3101,15 @@ def main():
         items = [x for x in items if x[1] not in ('skip',)]
     else:                                       # release: every game at least rebuilt
         items = [(r, 'rebuild' if act == 'skip' else act, why) for r, act, why in items]
+    items, warn = blocked_split(items)
     todo = [x for x in items if x[1] in ('rebuild', 'reverify')]
     for r, act, why in items:
         if act == 'none':
             print('--   %s: %s' % (r['name'], why))
+    for w in warn:
+        print(w, flush=True)
     work = tempfile.mkdtemp(prefix='nexclash_selftest_', dir=WORKDIR)
-    fails, skipped, passed, failed = 0, [], [], []
+    fails, skipped, passed, failed, local = 0, [], [], [], []
     human = '--human' in flags
     jobs = int(_arg('--jobs', '1'))
     print('plan: %s' % (', '.join('%s %s' % (act, r['name']) for r, act, _ in todo) or 'nothing to do'))
@@ -3008,10 +3117,15 @@ def main():
         futs = [ex.submit(run_one, r, act, src, work, human) for r, act, _ in todo]
         for f in concurrent.futures.as_completed(futs):
             rec, act, bad, lines, why = f.result()
+            if rec.get('_local'):
+                local.append('%s: %s' % (rec['name'], ', '.join(rec['_local'])))
             if lines:
                 print('\n'.join(lines), flush=True)
             if why:                             # not run, or run in part (a rework's inputs missing): no stamp
-                skipped.append('%s (%s)' % (rec['name'], why))
+                if skip_kind(rec, why) == 'blocked':
+                    print('%s: %s' % (R.blocked_line(rec), why), flush=True)
+                else:
+                    skipped.append('%s (%s)' % (rec['name'], why))
                 fails += bad
                 if bad:
                     failed.append(rec['name'])
@@ -3019,7 +3133,7 @@ def main():
             fails += bad
             if bad:
                 failed.append(rec['name'])
-            if not bad:
+            if not bad and not rec.get('_nostamp'):   # a step skipped for a local-only recording: passes, no stamp
                 passed.append((rec, act))
     if '--stamp' not in flags:                 # --stamp regenerates them below
         stale = R.views(check=True)
@@ -3042,6 +3156,12 @@ def main():
         diagnose(src, failed)
     if skipped:
         print('SKIPPED: %s' % '; '.join(skipped))
+    if local:
+        print('LOCAL RECORDINGS (WARN, not failed: held on the owner\'s machine, not here; those steps skipped, not '
+              'stamped): %s' % '; '.join(local))
+    if warn:
+        print('BLOCKED (WARN, not failed: reference files missing): %s' % ', '.join(
+            sorted({w.split()[1] for w in warn})))
     res = 'FAILED: %d problem(s)' % fails if fails else 'PASSED' if not skipped else \
         'PASSED for the games run (%d skipped)' % len(skipped)
     if QUICK:
