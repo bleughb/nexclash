@@ -41,6 +41,9 @@ Record fields (docs/records/<name>.json; copy the nearest record, then edit):
   inputs          snapshot + recordings: name (canonical name selftest copies to), md5, path (under
                   the reference folder; maintainers fill it); "missing": why = not in the references yet (the
                   verify that needs it is skipped, nothing stamped; the rebuild and the reworks run);
+                  a recording's "local": true = held on the owner's machine, never in the repositories (storage):
+                  looked for in the reference folder, then $NEXCLASH_RECORDINGS/<game>/<name>, MD5 checked; absent,
+                  the step that replays it is skipped with a WARN (no stamp) and the rest passes (local_recording());
                   a recording's played_by: human (absent) | machine | unconfirmed, machine_run its details (grade());
                   tapes (a game built from its tape files, nexclash/tapeset.py): [{set, files: [{name, md5, path}]}]
                   alternative releases, each its files in order; the rebuild and verify pass set 0 (`--tape`), every
@@ -874,6 +877,74 @@ def blocked_selfcheck():
     return bad
 
 
+def local_recording(it, game, src):
+    """A recording marked "local" (held on the owner's machine, never pushed): its path in the reference folder, else
+    $NEXCLASH_RECORDINGS/<game>/<name>, whichever has the record's MD5; None when neither has it."""
+    for p in (os.path.join(src or '', it.get('path') or '\0'),
+              os.path.join(os.environ.get('NEXCLASH_RECORDINGS') or '\0', game, it['name'])):
+        try:
+            if os.path.isfile(p) and (not it.get('md5') or hashlib.md5(open(p, 'rb').read()).hexdigest() == it['md5']):
+                return os.path.normpath(p)
+        except (OSError, ValueError):
+            pass
+    return None
+
+
+def local_line(game, names, step):
+    """The WARN a check prints when a local-only recording is absent here (CI, another machine)."""
+    return ('WARN %s %s skipped: recording(s) %s held locally (record "local"), not here; put them in '
+            '$NEXCLASH_RECORDINGS/%s/ to run it. Not stamped.' % (game, step, ', '.join(names), game))
+
+
+def local_problems(rec):
+    """"local" only on a recording, only true, and with an MD5 (how the local copy is proven). -> problems"""
+    ins = rec.get('inputs') or {}
+    bad = ['%s: "local" is for recordings only (%s)' % (rec['name'], it.get('name'))
+           for it in [ins.get('snapshot') or {}] + ins.get('assets', []) if 'local' in it]
+    for it in ins.get('recordings', []):
+        if 'local' in it and (it['local'] is not True or not it.get('md5')):
+            bad.append('%s: recording %s: "local" must be true and the recording needs its md5' % (rec['name'], it.get('name')))
+    return bad
+
+
+def local_selfcheck():
+    """local_recording() on files made here: the reference folder first, then $NEXCLASH_RECORDINGS/<game>/, the MD5
+    decides, absent is None; local_problems() refuses a bad flag. -> failures"""
+    bad, old = [], os.environ.get('NEXCLASH_RECORDINGS')
+    with tempfile.TemporaryDirectory() as t:
+        ref, loc = os.path.join(t, 'ref'), os.path.join(t, 'loc')
+        os.makedirs(os.path.join(ref, 'g'))
+        os.makedirs(os.path.join(loc, 'g'))
+        data = b'planted recording'
+        it = {'name': 'g.rzx', 'path': 'g/g.rzx', 'md5': hashlib.md5(data).hexdigest(), 'local': True}
+        try:
+            os.environ['NEXCLASH_RECORDINGS'] = loc
+            if local_recording(it, 'g', ref) is not None:
+                bad.append('local: an absent recording was found')
+            open(os.path.join(loc, 'g', 'g.rzx'), 'wb').write(data)
+            if local_recording(it, 'g', ref) != os.path.join(loc, 'g', 'g.rzx'):
+                bad.append('local: the copy in $NEXCLASH_RECORDINGS/<game>/ was not found')
+            open(os.path.join(ref, 'g', 'g.rzx'), 'wb').write(data)
+            if local_recording(it, 'g', ref) != os.path.join(ref, 'g', 'g.rzx'):
+                bad.append('local: the reference folder is not looked at first')
+            if local_recording(dict(it, md5='0' * 32), 'g', ref) is not None:
+                bad.append('local: a copy with another MD5 was used')
+            del os.environ['NEXCLASH_RECORDINGS']
+            os.remove(os.path.join(ref, 'g', 'g.rzx'))
+            if local_recording(it, 'g', ref) is not None:
+                bad.append('local: found with no reference copy and no $NEXCLASH_RECORDINGS')
+        finally:
+            os.environ.pop('NEXCLASH_RECORDINGS', None)
+            if old is not None:
+                os.environ['NEXCLASH_RECORDINGS'] = old
+    r = {'name': 'g', 'inputs': {'snapshot': {'name': 'g.z80', 'local': True},
+                                 'recordings': [{'name': 'a.rzx', 'local': 'yes', 'md5': 'x'}, {'name': 'b.rzx', 'local': True},
+                                                {'name': 'c.rzx', 'local': True, 'md5': 'x'}]}}
+    if len(local_problems(r)) != 3:
+        bad.append('local: local_problems gave %s' % local_problems(r))
+    return bad
+
+
 def plan(recs=None, full=False, faults=None):
     """-> list of (record, action, reason): action 'skip' | 'rebuild' | 'reverify' | 'none' (no
     automated rebuild for this game yet) | 'blocked' (its reference files are missing: never run, WARNed). The module docstring states the rule."""
@@ -1278,7 +1349,7 @@ def grade_selfcheck():
 
 
 def selfcheck():
-    return _selfcheck() + dispatch_selfcheck() + blocked_selfcheck()
+    return _selfcheck() + dispatch_selfcheck() + blocked_selfcheck() + local_selfcheck()
 
 
 def _selfcheck():

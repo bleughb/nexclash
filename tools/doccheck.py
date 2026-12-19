@@ -439,6 +439,9 @@ def main():
     bp = [b for r in _records.all_records() for b in _records.blocked_problems(r)]
     if bp:
         fail['blocked flag malformed (records.blocked_problems)'].extend(bp)
+    lp = [b for r in _records.all_records() for b in _records.local_problems(r)]
+    if lp:
+        fail['local recording flag malformed (records.local_problems)'].extend(lp)
     sf, sw = stale_stamps()
     if sf:
         fail['STALE STAMP: a new record edited after its verification (stale_stamps)'].extend(sf)
