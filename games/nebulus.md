@@ -45,7 +45,7 @@ Moving figures: likely (97% of frames redraw pixels). GATE: CHECK, 1 CALL site n
 - Default 3: met: sprites in the game's draw order (class 3..0 slot 4*(3-c), the last slot 16, Pogo 20-23; NR 0x15 = 1 puts the higher number on top); the verify fails a later plot behind an earlier one (4921 checks) and a negative control puts Pogo in group 0.
 - Default 4: met: one colour a figure type, each its most common on-screen colour (Colours line above), bright cyan.
 - Default 5: met: sprites_off at 0x9CF4 (the wait routine of the messages, tower-done and bonus screens) and the tower redraw hook turn every figure sprite off.
-- Not covered: Pogo's lift bar (drawn after 0xB6FB) stays the ULA's; the bonus (submarine) screen's figures are not drawn by the hooked plotters and stay the original's ULA drawing (standing answer d).
+- Not covered: Pogo's lift bar (drawn after 0xB6FB) stays the ULA's; whatever the screens behind the wait routine draw stays the original's ULA drawing, sprites off (standing answer d); Pogo's shots and flashing objects follow the plotters they use (effects as the original).
 
 ## Pace
 - Pace report (toolkit simulator, 1500 frames, start key 0, pass 0x82B0): no keys 331 / 327 passes, 0.99; held K:LEFT,K:FIRE 0.99; busy T a pass 228622 -> 234304. The IM 2 handler (0x83CA) only does EI / RETI: interrupts just wake the HALT, so a longer DI inside a plot cannot slow a game clock or music.
