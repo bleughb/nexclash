@@ -317,8 +317,9 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 Owner: recordings stay on the owner's PC. At B3, `python -m nexclash.finproof make <slug>` picks windows of the
 recording that reach every site the build changes, saves their start states (one .tar.xz for the reference repo)
 and keys as scripts; the record keeps scripts, state digests and the pass and counts. `--verify` replays the proof
-(units, negative controls as always), else a held recording, else WARN skip. Monty is Innocent: 5 states, 2,400
-frames, 26,568-byte pack, 3 of 3 sites; passed with no RZX; a broken build failed.
+(units, negative controls as always; never a proof made for other outputs or short of a site), else a held
+recording, else WARN skip. Monty is Innocent: 5 states, 2,400 frames, 26,568-byte pack, 3 of 3 sites; passed with
+no RZX; a broken build failed.
 
 ## Evidence records + selective selftest - 2026-10-13
 Toolkit change: docs/records (one per game), nexclash/records.py, `auto --decisions` and a

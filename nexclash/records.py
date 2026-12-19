@@ -379,15 +379,17 @@ VERSIONS = ('skoolkit', 'pillow')
 MIGRATING = PSEUDO + ('pillow',)
 # Fields that decide what a build makes and what its verification proves; prose (note, why, minutes) is left out.
 RECIPE_FIELDS = ('inputs', 'modules', 'own_modules', 'data', 'shared_data', 'rebuild', 'verify', 'outputs', 'repro',
-                 'pin', 'rom_paths_known', 'rework', 'checks')
+                 'pin', 'rom_paths_known', 'rework', 'checks', 'finish_proof')
 # Rule 2b. The RECIPE_FIELDS whose change makes a re-verification due, because the replay is evidence about them:
 #   inputs (the snapshot and the recordings replayed), verify (the verify recipe), outputs (the bytes that were
 #   proven: new expected MD5s are another build), repro and rework (builds verified with the record, each with its
-#   own inputs / verify / outputs), pin and rom_paths_known (what the ROM path check is told to accept).
+#   own inputs / verify / outputs), pin and rom_paths_known (what the ROM path check is told to accept),
+#   finish_proof (nexclash/finproof.py: the states, scripts and expectations a finished game replays instead of its
+#   recording; absent from a record, it changes no digest).
 # NOT here, a change only rebuilds (the MD5s show any effect): modules, own_modules, data, shared_data (the
 # dependency lists: a helper that moves changes them and no byte), rebuild (build arguments), checks (run with
 # every rebuild).
-VERIFY_FIELDS = ('inputs', 'verify', 'outputs', 'repro', 'pin', 'rom_paths_known', 'rework')
+VERIFY_FIELDS = ('inputs', 'verify', 'outputs', 'repro', 'pin', 'rom_paths_known', 'rework', 'finish_proof')
 PROSE = ('note', 'why', 'minutes')
 # Who made a recording (grade()): labels, not bytes. Left out of the digests like prose, so labelling a recording
 # later rebuilds and replays nothing.

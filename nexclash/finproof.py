@@ -9,7 +9,8 @@ Made once at B3 (hand-in), while the person's recording is still at hand:
     single-row keyboard read names its keys; a multi-row read's unexplained bit goes to the first row it selects;
     Kempston 0x1F) and room entries (more than a quarter of the play-area attributes changed, as recorder.py);
   3 windows (a start at a room entry or every half window) are chosen greedily by new sites reached, at most
-    LIMITS states, frames each, total frames; the window that reaches most goes first (an engine's negative controls
+    LIMITS states, frames each, total frames (up to CAP when LIMITS miss a site; a proof short of a site the
+    recording reaches is not made); the window that reaches most goes first (an engine's negative controls
     often replay only the first frames);
   4 each chosen state is saved (.z80), all of them in one solid pack <reference>/<game>_finish_proof.tar.xz (game-derived
     data for the reference repo, like New Zealand Story's start states; the states share most of their RAM, so the
@@ -27,6 +28,8 @@ Verification (selftest.py --game GAME --verify), in this order:
     finish proof whose pack is in the reference folder -> its states (each its MD5) -> the made-up recordings (a
       state digest that differs = the machine model changed: FAIL); the verify recipe runs on them (unit cases and negative controls run as
       always); every `expect` check must end pass and count at least as much (compare());
+    a proof is stale for other output MD5s or another recording than it was made from, and incomplete when it
+      reaches fewer sites than the recording (stale()): never replayed, the recordings are used instead;
     else the recordings, when held locally;  else SKIP with a WARN (the rebuild still runs, nothing is stamped).
 `--recording` makes selftest take the recordings even when a proof exists (development).
 
@@ -42,6 +45,7 @@ import sys
 import tempfile
 
 LIMITS = {'states': 6, 'frames': 500, 'total': 2400}
+CAP = {'states': 12, 'total': 4800}     # when LIMITS cannot reach every site the recording reaches: at most this
 EVERY = 100                     # frames between state digests
 PLAY = (0x1800 + 96, 0x1800 + 672)    # attribute rows 3-20 inside a 6912-byte screen (recorder.PLAY_ATTRS)
 ROOM = 0.25                     # more than this share of play-area cells changed: a room entry
@@ -339,16 +343,37 @@ def compare(expect, checks, report=None):
     return bad
 
 
-def choice(rec, proof_ready, recordings_held, use_recording=False):
-    """How a verification replays: 'proof' | 'recording' | 'skip' (+ why). The rule in the module docstring."""
+def stale(rec):
+    """Why the record's finish proof may not stand for this build -> reason or None. A proof is valid only for the
+    output MD5s and recordings it was made from, and only when it reaches every site the recording reaches."""
     fp = rec.get('finish_proof')
-    if fp and proof_ready and not use_recording:
+    if not fp:
+        return None
+    now = {k: o.get('md5') for k, o in (rec.get('outputs') or {}).items()}
+    if fp.get('build') != now:
+        return 'finish proof stale: made for other outputs (%s); remake with finproof make' % ', '.join(
+            sorted(k for k in set(now) | set(fp.get('build') or {}) if now.get(k) != (fp.get('build') or {}).get(k)))
+    held = {it.get('name'): it.get('md5') for it in (rec.get('inputs') or {}).get('recordings') or []}
+    if any(held.get(f['name']) != f['md5'] for f in fp.get('from') or []):
+        return 'finish proof stale: made from another recording; remake with finproof make'
+    st = fp.get('sites') or {}
+    if st.get('proof', 0) < st.get('recording', 0):
+        return 'finish proof incomplete: reaches %s of the %s site(s) the recording reaches; remake with finproof make' % (
+            st.get('proof'), st.get('recording'))
+    return None
+
+
+def choice(rec, proof_ready, recordings_held, use_recording=False):
+    """How a verification replays: 'proof' | 'recording' | 'skip' (+ why). The rule in the module docstring; a stale
+    or incomplete proof (stale()) is never replayed."""
+    fp = rec.get('finish_proof')
+    bad = stale(rec)
+    if fp and proof_ready and not use_recording and not bad:
         return 'proof', 'finish proof (%d states, %d frames)' % (len(fp['states']), sum(s['frames'] for s in fp['states']))
+    why = bad or ('finish proof states not in the reference folder' if fp else 'no finish proof')
     if recordings_held:
-        return 'recording', ('--recording' if fp and use_recording else
-                             'finish proof states not in the reference folder' if fp else 'no finish proof')
-    return 'skip', ('finish proof states not in the reference folder' if fp else 'no finish proof') + \
-        ' and the recording is not held locally'
+        return 'recording', '--recording' if fp and use_recording else why
+    return 'skip', why + ' and the recording is not held locally'
 
 
 def proof_files(rec):
@@ -382,6 +407,8 @@ def unpack(fp, folder):
     p = os.path.join(folder, pk.get('name', ''))
     if not pk or not os.path.isfile(p):
         return ['the finish proof pack %s is not staged' % pk.get('name')]
+    if hashlib.md5(open(p, 'rb').read()).hexdigest() != pk.get('md5'):
+        return ['pack MD5 mismatch: %s is not the pack the proof was made with' % pk['name']]
     with tarfile.open(fileobj=io.BytesIO(lzma.decompress(open(p, 'rb').read()))) as t:
         got = {m.name: t.extractfile(m).read() for m in t.getmembers() if m.isfile()}
     bad = []
@@ -416,8 +443,9 @@ def make(name, src, work, limits=None, log=print):
     d, why = ST.stage(rec, src, work, verify=True)
     if d is None:
         return None, [why]
-    if rec.get('_gone'):
-        return None, ['not in the reference folder: %s' % ', '.join(rec['_gone'])]
+    if rec.get('_gone') or rec.get('_notheld'):
+        return None, ['the recording must be held locally to make a finish proof; not in the reference folder: %s' %
+                      ', '.join(rec.get('_gone', []) + rec.get('_notheld', []))]
     lines = []
     if ST.rebuild(rec, d, lines):
         return None, ['rebuild failed: ' + '; '.join(lines[-5:])]
@@ -434,6 +462,12 @@ def make(name, src, work, limits=None, log=print):
         scans.append((r, fr))
     rec_reach = frozenset().union(*(f[0] for _, fr in scans for f in fr))
     chosen = choose(scans, lim)
+    win = lambda ch: frozenset().union(*(f[0] for r, s, n in ch for f in dict(scans)[r][s:s + n]))
+    if win(chosen) != rec_reach:
+        lim = dict(lim, **{k: max(lim[k], v) for k, v in CAP.items()})
+        chosen = choose(scans, lim)
+        log('finproof: the limits reach %d of %d site(s): up to %d states, %d frames' % (
+            len(win(choose(scans, dict(LIMITS, **(limits or {}))))), len(rec_reach), lim['states'], lim['total']))
     ref = rec.get('reference') or name
     states, proof_reach, tmp = [], set(), os.path.join(d, 'finish_proof')
     os.makedirs(tmp, exist_ok=True)
@@ -455,6 +489,10 @@ def make(name, src, work, limits=None, log=print):
                        'from': r, 'at': s, 'frames': n, 'keys': keys, 'hashes': digests})
         log('finproof: state %d: %s frame %d, %d frames, %d site(s) (recording window %d), %d bytes, script %d chars' % (
             k, r, s, n, len(got), len(frozenset().union(*(f[0] for f in fr[s:s + n]))), os.path.getsize(out), len(keys)))
+    if not rec_reach <= proof_reach:
+        return None, ['the proof reaches %d of the %d site(s) the recording reaches (%d states, %d frames): not made; '
+                      'a longer --total / --states, or a recording window the machine plays the same' % (
+                          len(proof_reach & rec_reach), len(rec_reach), len(states), sum(x['frames'] for x in states))]
     pname = '%s_finish_proof.tar.xz' % name
     pk_path = os.path.join(src, ref, pname)
     pack([os.path.join(tmp, st['name']) for st in states], pk_path)
@@ -610,6 +648,8 @@ def selfcheck():
             bad.append('unpack: the state does not come back')
         if not unpack({'pack': pk, 'states': [dict(st[0], md5=_md5(sp))]}, u):
             bad.append('negative: unpack takes a state that is not the MD5 the proof says')
+        if 'pack MD5 mismatch' not in ' '.join(unpack({'pack': dict(pk, md5='0' * 32), 'states': []}, u)):
+            bad.append('negative: a pack that is not the MD5 the proof says is unpacked')
         # compare(): pass stays pass, counts never fall; choice(): proof, recording, skip
         rep = ('Units     : plot hook ok 320; negative controls: 8 of 8 caught\nVerify    : finish_proof.rzx 2400 frames, 1,200 '
                'plots -> IDENTICAL\nPlain     : x.nex 6ba376a3ec32d7ed6991766e3c3c8233 7 frames\nROM paths : 655 ROM bytes used\n'
@@ -631,7 +671,20 @@ def selfcheck():
         ck['checks'][1]['status'] = 'incomplete'
         if len(compare(exp, ck, rep)) != 2 or len(compare(exp, {'checks': []}, rep)) != 3 or not compare(exp, None):
             bad.append('compare: lost coverage, an incomplete check or a missing one passes')
-        r = {'finish_proof': {'states': st}}
+        r = {'outputs': {'plain': {'md5': 'a'}}, 'inputs': {'recordings': [{'name': 'p.rzx', 'md5': 'b'}]},
+             'finish_proof': {'states': st, 'build': {'plain': 'a'}, 'from': [{'name': 'p.rzx', 'md5': 'b'}],
+                              'sites': {'recording': 2, 'proof': 2, 'of': 2}}}
+        # negative controls: a proof made for another build, from another recording, or short of a site is not replayed
+        fpv = r['finish_proof']
+        for what, r2 in (('build', dict(r, outputs={'plain': {'md5': 'c'}})),
+                         ('recording', dict(r, inputs={'recordings': [{'name': 'p.rzx', 'md5': 'c'}]})),
+                         ('partial', dict(r, finish_proof=dict(fpv, sites={'recording': 2, 'proof': 1, 'of': 2})))):
+            if [choice(r2, True, True)[0], choice(r2, True, False)[0]] != ['recording', 'skip'] or not stale(r2):
+                bad.append('negative: a proof for another %s is replayed' % what)
+        if stale(r) or 'stale' not in stale(dict(r, outputs={'plain': {'md5': 'c'}})):
+            bad.append('stale(): %s' % stale(r))
+        if len(choose([('person.rzx', sc)], dict({'frames': 200}, **CAP))) != 2:
+            bad.append('choose: the cap does not reach both sites')
         want = [((r, True, True, False), 'proof'), ((r, True, True, True), 'recording'), ((r, False, True, False), 'recording'),
                 ((r, False, False, False), 'skip'), (({}, False, True, False), 'recording'), (({}, False, False, False), 'skip')]
         got = [choice(*a)[0] for a, _ in want]
