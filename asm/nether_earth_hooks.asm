@@ -60,16 +60,20 @@ S_A     EQU FRAME + 13
 
         ORG 0x386E
 ; ---- CALL plotter -> CALL e_figN (N = class) ----
-e_fig1: push bc
+e_fig1: push af                 ; the speed and IFF word, filled at the end
+        push bc
         ld c,0x10
         jr fig
-e_fig2: push bc
+e_fig2: push af                 ; the speed and IFF word, filled at the end
+        push bc
         ld c,0x20
         jr fig
-e_fig3: push bc
+e_fig3: push af                 ; the speed and IFF word, filled at the end
+        push bc
         ld c,0x30
         jr fig
-e_fig4: push bc
+e_fig4: push af                 ; the speed and IFF word, filled at the end
+        push bc
         ld c,0x40
 fig:    push af
         push de
@@ -84,12 +88,13 @@ fig:    push af
         ld sp,ix
 neg_fig:
         call fig_make
-        ld hl,FRAME
+        ld a,(ix+FRAME+1)       ; the latched speed
+        ld (ix+FRAME+17),a
+        ld a,(ix+FRAME+2)       ; the IFF flags (P/V)
+        ld (ix+FRAME+16),a
+        ld hl,FRAME+4
         add hl,sp
         ld sp,hl
-        HLIB_SPEED_OUT_SP
-        pop af
-        HLIB_IFF_EI
         pop bc
         pop ix
         pop hl
@@ -101,11 +106,21 @@ neg_store:
         ld a,LD_A_DE
         ld (SITE_PLOTTER_WRITE),a
         pop af
-        call SITE_PLOTTER_ENTRY
+        call SITE_PLOTTER_ENTRY ; the plot (store off) at 28 MHz, interrupts still off
         push af
         ld a,LD_DE_A
         ld (SITE_PLOTTER_WRITE),a
         pop af
+        ex (sp),hl              ; HL = the speed and IFF word
+        push af
+        ld a,h
+        nextreg 0x07,a          ; the caller's speed
+        push hl
+        pop af
+        jp po,.di
+        ei
+.di:    pop af
+        pop hl
         ret
 
 ; ---- JP copier -> JP e_commit: the copy, then the hidden half shown and the shown half hidden ----
@@ -517,7 +532,7 @@ sub:    ld l,(ix+L_X)
         call do_pair
         ld a,(ix+L_J0)
         inc a
-        ld c,a                  ; (do_pair leaves the paper value in C)
+        ld c,a
         call do_pair
         pop hl
         pop de
@@ -563,40 +578,54 @@ do_pair: ld a,c
         ld a,(ix+L_PAL)
         and 7
         add a,2
-        ld c,a                  ; the paper pixels' pattern value
+        ld b,a                  ; B = the paper pixels' pattern value (low nibble)
+        rlca
+        rlca
+        rlca
+        rlca
+        ld c,a                  ; C = the same in the high nibble
         ld d,(hl)               ; mask
         inc hl
         ld e,(hl)               ; graphic
         inc hl
-        ld b,4
-.l:     xor a
-        sla e
-        jr nc,.a0
-        ld a,0x10
-        sla d
-        jr .a1
-.a0:    sla d
-        jr c,.a1
-        ld a,c
-        rlca
-        rlca
-        rlca
-        rlca
-.a1:    sla e
-        jr nc,.b0
-        or 1
-        sla d
-        jr .b1
-.b0:    sla d
-        jr c,.b1
-        or c
-.b1:    out (P_SPR),a
-        djnz .l
-        ret
+        ld a,e
+        or a
+        jr nz,.px
+        or d
+        jr z,.pap               ; mask 0, graphic 0: all paper
+        inc a
+        jr nz,.px               ; mask FF, graphic 0: nothing shows
 .z:     xor a
-        ld b,4
-.zl:    out (P_SPR),a
-        djnz .zl
+        REPT 4
+        out (P_SPR),a
+        ENDR
+        ret
+.pap:   ld a,c
+        or b
+        REPT 4
+        out (P_SPR),a
+        ENDR
+        ret
+.px:    REPT 4
+        xor a
+        sla e
+        jr c,1F
+        sla d
+        jr c,2F
+        ld a,c                  ; paper (high pixel)
+        jr 2F
+1:      sla d
+        ld a,0x10               ; ink (high pixel)
+2:      sla e
+        jr c,3F
+        sla d
+        jr c,4F
+        or b                    ; paper (low pixel)
+        jr 4F
+3:      sla d
+        inc a                   ; ink (low pixel)
+4:      out (P_SPR),a
+        ENDR
         ret
 rom_end:
 
