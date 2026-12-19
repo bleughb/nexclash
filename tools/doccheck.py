@@ -297,7 +297,8 @@ def stale_stamps(records=None, base=None, manifest=None):
     add-a-game runs delivered that way. Installed package versions are not compared (the tree, not the machine).
     NEW records (not at the merge base with origin/main, or not in
     the release MANIFEST.json) FAIL; existing records the branch touched only WARN: many are due on main already and
-    the maintainers' --affected run decides them. No base to compare with (no git, no manifest) -> nothing."""
+    the maintainers' --affected run decides them. A record marked "blocked" (its reference files are missing, so it cannot
+    be rebuilt to restamp) only WARNs, new or not. No base to compare with (no git, no manifest) -> nothing."""
     from nexclash import records as R
     recs = records if records is not None else R.all_records()
     man = os.path.join(ROOT, 'MANIFEST.json')
@@ -340,12 +341,12 @@ def stale_stamps(records=None, base=None, manifest=None):
         if R.proof_changed(r, now):
             msg = '%s: its recordings, verify recipe or expected outputs changed after its verified stamp (%s) - the ' \
                   'stamp proves another build; run %s again' % (rel, r['verified'].get('date'), again)
-            (fail if new else warn).append(msg)
+            (fail if new and not r.get('blocked') else warn).append(msg)
         elif ch:
             what = ', '.join('the record itself (recipe fields)' if x == 'recipe' else x for x in ch[:6])
             msg = '%s: changed after its checked stamp (%s): %s - run the rebuild check `python selftest.py --game %s ' \
                   '--stamp` (seconds; it fails if the outputs changed)' % (rel, (r.get('checked') or {}).get('date'), what, r['name'])
-            (fail if new else warn).append(msg)
+            (fail if new and not r.get('blocked') else warn).append(msg)
     return fail, warn
 
 
@@ -432,6 +433,12 @@ def main():
     gp = [b for r in _records.all_records() for b in _records.grade_problems(r)]
     if gp:
         fail['recording grade / defer flag (records.grade_problems)'].extend(gp)
+    bl = [_records.blocked_line(r) for r in _records.all_records() if r.get('blocked')]
+    if bl:                                # skipped by every check, said every run (records.py `blocked`)
+        warn['blocked records: reference files missing, skipped by the checks (records.py blocked)'].extend(bl)
+    bp = [b for r in _records.all_records() for b in _records.blocked_problems(r)]
+    if bp:
+        fail['blocked flag malformed (records.blocked_problems)'].extend(bp)
     sf, sw = stale_stamps()
     if sf:
         fail['STALE STAMP: a new record edited after its verification (stale_stamps)'].extend(sf)

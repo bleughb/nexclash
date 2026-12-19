@@ -1,0 +1,25 @@
+{
+ "id": "lesson.blocked-records-skip-checks-warn-builds",
+ "kind": "owner-rule",
+ "claim": "Missing reference files: mark the record \"blocked\" {reason, since, missing}. Every automatic check skips it with a WARN; every build of it WARNs and still runs. Never invent stamps or MD5s; clear the flag when the files arrive.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "Owner, 2026-12-19, about games whose reference files are missing: flag them so later checks skip them, allow them to pass, warn every time they are rebuilt. nexclash/records.py blocked_problems / blocked_selfcheck, selftest.py blocked_check.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "process",
+ "words": [
+  "blocked",
+  "missing reference files",
+  "selftest",
+  "affected",
+  "plan",
+  "stale stamp",
+  "warn"
+ ],
+ "review": "extracted",
+ "as_of": "1.2.0"
+}

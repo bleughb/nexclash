@@ -1,0 +1,26 @@
+{
+ "id": "lesson.compare-builds-on-the-same-recorded-inputs",
+ "kind": "method",
+ "claim": "To show before and after at the same moment, feed the same recorded key reads to the plain and the sprite build and capture each at the same room entry; tools that pick frames for each build on their own give different rooms.",
+ "limit": "A slower build drifts by a few frames, so figure positions can still differ slightly; trace the game's own key reads, not the ROM key scan.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "Kokotoni Wilf: with the person's key reads fed to both builds, both passed the same 123 room entries in the same order and each pair showed the same moment. A side-by-side tool picking frames per build matched only 0.65-0.75 and showed different rooms.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "before and after",
+  "same moment",
+  "recorded inputs",
+  "side by side",
+  "plain build",
+  "sprite build",
+  "pictures"
+ ],
+ "review": "extracted",
+ "as_of": "1.2.0"
+}

@@ -2,7 +2,7 @@
 
 When `auto` makes no .nxc (a tape, a multiload: BRIEFING C2 #46), or the owner wants build options on
 the loader's menu. Worked once, end to end: Cisco Heat 1.0, 2026-11-22 (jattree/nxc 7d9800a; the
-scripts nxcb.py and mkpatch.py in the owner's C:\1NEXT\cisco_heat\work\nxc). The format is the nxc
+scripts nxcb.py and mkpatch.py in the owner's local work folder). The format is the nxc
 repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
 
 ## 1. Build options as menu toggles
@@ -173,6 +173,8 @@ Each line is a check on what the player gets, not only on the toolkit's runs; a 
 - Trainers: the archive POKEs, each original byte checked in the game's code; a `.pok` beside the snapshot.
 - Languages: English is the default build, every other language (the original's too) a language set
   (`a.nxc_language_profile`, docs/formats/NXCR-EXPORT.md). Text assets carry `-en` / `-es` / `-ru` IDs.
+- Shared ingredients and game IDs (`PACK_GAME_ID`): `jattree/nxc-common`, private; its rules in
+  docs/formats/NXC_COMMON.md.
 - A monochrome game (no colour to clash): the hardware-sprite build alone, no Original graphics choice: leave
   `stock` out of the language profile and declare no colour set (owner, 2026-12-08).
 - Release tapes: each accepted through `nxc.add_target`, every build and trainer checked with each.

@@ -1,0 +1,26 @@
+{
+ "id": "lesson.census-room-colours-before-figure-colour",
+ "kind": "method",
+ "claim": "Before picking any figure colour, count the play area's paper and ink colours over the whole recording (every Nth frame), so the colour is chosen for the rooms the figure really crosses.",
+ "limit": "The census says what backgrounds occur; what the figure itself looks like still comes from the original's pixels.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "Kokotoni Wilf: every 25th frame of a 114,118-frame recording: paper black 60.5 %, blue 31.1 %, cyan 3.5 %, white 3.3 %, yellow 1.3 %; the cells under the player were mostly white without BRIGHT. Cheap, and it settled the colour question with numbers.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "census",
+  "paper",
+  "ink",
+  "room colours",
+  "whole recording",
+  "every Nth frame",
+  "figure colour"
+ ],
+ "review": "extracted",
+ "as_of": "1.2.0"
+}

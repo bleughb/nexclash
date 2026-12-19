@@ -4,7 +4,7 @@
 {
   "schema": 4,
   "id": "patch.inbetween-views",
-  "revision": 1,
+  "revision": 2,
   "kind": "patch",
   "title": "Keep the original pace and fill each update's spare time with in-between views",
   "question": "When a faster renderer leaves most of an update's time free, can it show smooth intermediate views without changing the game's speed?",
@@ -30,9 +30,10 @@ the original's time. Use with patch.native-renderer-own-pages when an update tak
 Not for a game that updates every frame.
 
 **Assumptions.** The camera is a few words that interpolate linearly; the original time of a block =
-K x its 28 MHz time + the handler's lines (K measured per game: 6.75 in JNext for Castle Master).
+K x its 28 MHz time + the handler's lines. K = 8 on core 3.03 (no read wait); 6.75 was
+JNext's (core 3.02).
 
-**Validation gap.** One game; K measured in JNext, pace on hardware by eye ("about the original").
+**Validation gap.** One game; the shipped K 6.75 fails the pace gate at 8x; K 8 passes, not run on a board.
 
 ## Recognise
 - detect.pacing-structure: updates of 5-30 frames, event driven, no frame wait.
