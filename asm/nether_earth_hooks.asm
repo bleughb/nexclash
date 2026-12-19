@@ -148,7 +148,7 @@ neg_cls:
         nextreg 0x15,0x40       ; sprites off (S over L over U kept), no register or flag changed
         xor a
         out (0xFE),a
-        jp SITE_SCREEN_CLS + 3
+        jp SITE_LOCAL_SCREEN_CLS + 3
 
 commit: ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,NR_USER

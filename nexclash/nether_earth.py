@@ -23,7 +23,7 @@ RAM = hwaddr.BANK_SIZE
 SETUP_ORG = 0xD000              # not-address: the loader stub's setup origin
 NR_USER = 0x7F                  # not-address: NextReg user register 0 (sprites made, hidden half)
 ZX = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]   # RRRGGGBB, bright * 8 + c
-ATTR = hwaddr.SCREEN + 0x1800
+ATTR = hwaddr.SCREEN + hwaddr.SCREEN_SIZE
 CLASS_NAMES = {1: 'origin figure', 2: 'marked-cell figure', 3: 'robot part', 4: 'shot'}
 WIN = 160                       # not-address: the map window, 160 x 160 pixels
 WIN_X0 = WIN_Y0 = 8             # not-address: its screen position
@@ -31,7 +31,7 @@ WIN_X0 = WIN_Y0 = 8             # not-address: its screen position
 PLOT, WRITE = S('plotter.entry'), S('plotter.write')
 FIG_ORIGIN, FIG_CELL, FIG_ROBOT, FIG_SHOT = S('local.fig.origin'), S('local.fig.cell'), S('local.fig.robot'), S('local.fig.shot')
 COPYJUMP = S('local.view.copyjump')
-CLS = S('screen.cls')
+CLS = S('local.screen_cls')
 BUF = S('buffer.base')
 BUF_END = BUF + 20 * WIN
 TAIL_ADDR = S('start.tail')     # inside the map buffer, cleared at every redraw
@@ -469,7 +469,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         if st['buf'] is not None and shown:
             m = sim.memory
             cover = any(bytes(m[a:a + 20]) != st['buf'][y * 20:y * 20 + 20]
-                        for y, a in ((y, 0x4000 | (y + 8 & 0xC0) << 5 | (y + 8 & 7) << 8 | (y + 8 & 0x38) << 2 | 1)
+                        for y, a in ((y, hwaddr.SCREEN | (y + 8 & 0xC0) << 5 | (y + 8 & 7) << 8 | (y + 8 & 0x38) << 2 | 1)
                                      for y in range(0, WIN, 8)))
             st['over'] = st['over'] + 1 if cover else 0
             if st['over'] == 3:                 # 1-2 frames: a copy in progress at the frame's end
