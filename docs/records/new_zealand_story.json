@@ -53,12 +53,14 @@
  "own_modules": [
   "new_zealand_story",
   "new_zealand_story_paint",
-  "new_zealand_story_backdrops"
+  "new_zealand_story_backdrops",
+  "new_zealand_story_verify"
  ],
  "data": [
   "asm/new_zealand_story_hooks.asm",
   "asm/new_zealand_story_setup.asm",
   "asm/new_zealand_story_backdrop.asm",
+  "asm/new_zealand_story_pack.asm",
   "asm/new_zealand_story_loader.asm",
   "docs/profiles/new_zealand_story.json",
   "assets/new_zealand_story/backdrops/w1.json",
@@ -71,7 +73,9 @@
  "shared_data": [
   "tools/sjasmplus/pin.json",
   "tools/sjasmplus/sjasm.py",
-  "asm/lib/hlib_pace.asm"
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/nxb_reader.asm",
+  "asm/lib/dzx0.inc"
  ],
  "rebuild": {
   "args": [],
@@ -80,29 +84,33 @@
  "outputs": {
   "sprites": {
    "file": "new_zealand_story_sprites.nex",
-   "md5": "cb7f13390021f02cde5a43072a5a8c6f"
+   "md5": "ebd9689c5da3434a40e8700f530a02da"
   },
   "smooth": {
    "file": "new_zealand_story_smooth.nex",
-   "md5": "dae4abeed3e940a5a5cbcce521803f77"
+   "md5": "6e3aa27c2c1f15eba3169c90d3ca27c1"
   },
   "backdrops": {
    "file": "new_zealand_story_backdrops.nex",
-   "md5": "552a91e910a5861706a6f0f27a5fdca0"
+   "md5": "1c3cbeb9c3dd7b674c8f806d4a023e00"
   },
   "smooth_backdrops": {
    "file": "new_zealand_story_smooth_backdrops.nex",
-   "md5": "f12cf5bb3d42457eeb0b6d70ac15a54a"
+   "md5": "0c82d07b9f594affed8b858b23dd233b"
+  },
+  "pack": {
+   "file": "new_zealand_story.nxb",
+   "md5": "5eb4383041fbd7d896278fe5739b53fa"
   }
  },
  "repro": [],
  "status": {
   "title": "The New Zealand Story",
   "engine_col": "new_zealand_story (new_zealand_story.md)",
-  "build": "Test build with no added white outline. All four combinations keep the painted figures and black ink.",
-  "software": "Both tape sets rebuild all four modes. Each mode passes 462 packed sprite program checks. Separate gameplay replays passed 70 runs (147,000 frames, 21,274 matching screen copies) and caught 15 deliberate faults, including the white outline.",
-  "hardware": "KS3 (System/Next 26.11a): 1.6 (no white outline) played by the owner 2026-11-29, good",
-  "next": "Port the replay proof as the engine's verifier",
+  "build": "1.7 (2026-12-16): Painted scenery (1.2 to 1.6 \"Backdrops\") read at start-up from the .nxb picture pack by page 80; the default and Smooth builds differ from 1.6 in the set-up and that page alone. No added white outline (1.6). All four combinations keep the painted figures and black ink.",
+  "software": "1.7, by this engine's own proof (new_zealand_story_verify.py): 104 runs, 198,000 frames, 28,232 screen copies IDENTICAL in six looks (default, Smooth, Painted scenery, both, the last two again with no pack), 28,780 Layer 2 checks, 15 of 15 faults; the start-up read 59 checks on each Painted build, 4 of 4 faults; 467 figure cases on each plain build; both tape sets rebuild all four builds and the pack.",
+  "hardware": "KS3: 1.7 played by the owner 2026-12-16 (test build, the pack's path written in), good; KS3 (System/Next 26.11a): 1.6 (no white outline) played by the owner 2026-11-29, good",
+  "next": "The owner plays the 1.7 test build (test/The New Zealand Story 1.7 nxb); stamp",
   "evidence": {
    "hardware": {
     "level": "played on hardware",
@@ -190,9 +198,101 @@
    "--no-record"
   ],
   "rzx": [],
+  "files": [
+   {
+    "name": "nzs_boss_lv11.sna",
+    "md5": "048051f561f7997b4ca07cc3bc91be50",
+    "path": "new_zealand_story/nzs_boss_lv11.sna"
+   },
+   {
+    "name": "nzs_boss_lv15.sna",
+    "md5": "3a88f62367044ed767fdb92da70d8dca",
+    "path": "new_zealand_story/nzs_boss_lv15.sna"
+   },
+   {
+    "name": "nzs_boss_lv16.sna",
+    "md5": "96d6a6cc2fca74ed0c11f4073caf2ed5",
+    "path": "new_zealand_story/nzs_boss_lv16.sna"
+   },
+   {
+    "name": "nzs_boss_lv20.sna",
+    "md5": "96137abaa382d24cd4db124b41eb491c",
+    "path": "new_zealand_story/nzs_boss_lv20.sna"
+   },
+   {
+    "name": "nzs_boss_lv3.sna",
+    "md5": "6827dd057cb46f05a712be7468e4e3fe",
+    "path": "new_zealand_story/nzs_boss_lv3.sna"
+   },
+   {
+    "name": "nzs_boss_lv7.sna",
+    "md5": "b49ca8247e2ccb2680915c5cbef4fe80",
+    "path": "new_zealand_story/nzs_boss_lv7.sna"
+   },
+   {
+    "name": "nzs_n1_s03000.sna",
+    "md5": "0cb314fa6bc57f77f6ae33d13d73a879",
+    "path": "new_zealand_story/nzs_n1_s03000.sna"
+   },
+   {
+    "name": "nzs_n1_s04200.sna",
+    "md5": "739c0390272c2834066c29bb50d20515",
+    "path": "new_zealand_story/nzs_n1_s04200.sna"
+   },
+   {
+    "name": "nzs_n1_s06000.sna",
+    "md5": "6356b34c39dcb75445b451b1fe9cb17e",
+    "path": "new_zealand_story/nzs_n1_s06000.sna"
+   },
+   {
+    "name": "nzs_n2_s02700.sna",
+    "md5": "1cce0827b3ab519e9935154bb8ba32e7",
+    "path": "new_zealand_story/nzs_n2_s02700.sna"
+   },
+   {
+    "name": "nzs_n2_s05400.sna",
+    "md5": "d0516a17b734a3c1309932d22b1107d4",
+    "path": "new_zealand_story/nzs_n2_s05400.sna"
+   },
+   {
+    "name": "nzs_n3_s03300.sna",
+    "md5": "6d514402fcd62125b805c261e532b162",
+    "path": "new_zealand_story/nzs_n3_s03300.sna"
+   },
+   {
+    "name": "nzs_n3_s06300.sna",
+    "md5": "df75e01f0adabdb1e4e6485d34b992a2",
+    "path": "new_zealand_story/nzs_n3_s06300.sna"
+   },
+   {
+    "name": "nzs_n4_s02700.sna",
+    "md5": "46e13cdf8db64fd97c8bd287be2aad5a",
+    "path": "new_zealand_story/nzs_n4_s02700.sna"
+   },
+   {
+    "name": "nzs_n4_s06000.sna",
+    "md5": "4e066eee49372f7fd4d76c5125f1b11a",
+    "path": "new_zealand_story/nzs_n4_s06000.sna"
+   },
+   {
+    "name": "nzs_n5_s02700.sna",
+    "md5": "6f8fcf0318d82e75bd898a328f643fdc",
+    "path": "new_zealand_story/nzs_n5_s02700.sna"
+   },
+   {
+    "name": "nzs_n5_s06000.sna",
+    "md5": "6c22648b992bc2139dce57cfc61ee613",
+    "path": "new_zealand_story/nzs_n5_s06000.sna"
+   }
+  ],
   "auto_record": false,
+  "minutes": 30,
   "differential": false,
-  "note": "All packed sprite programs including mirrored figures checked against the original graphics and paint rules in all four builds. Gameplay lockstep runs use the separate replay harness."
+  "note": "no recording: the original and each finished build side by side from 17 start states with the same made-up keys (new_zealand_story_verify.py): the state at every screen copy, every tile, figure and Layer 2 pixel; with Painted scenery the pack read by the build's own start-up code on a simulated card, and both looks again with no pack; 15 deliberate faults; 467 figure cases on each plain build",
+  "played_by": "machine",
+  "machine_run": {
+   "tool": "nexclash.new_zealand_story_verify.verify: made-up keys through the original and the build from 17 start states, no recording"
+  }
  },
  "verified": {
   "deps": {
