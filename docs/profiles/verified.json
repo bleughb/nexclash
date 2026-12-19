@@ -30,8 +30,17 @@
    "doc": "abadia_del_crimen.md",
    "nex": {
     "plain": "7b6635c9f0ea6724d032ecbcbfd3cf50",
-    "sprites": "cd5b5fd3cde06bd8c5a1a30441fc3475",
-    "sprites_es": "dcb4fc14b9c7fbe8e5299ca9ff97cf37"
+    "sprites": "8b412a912d6416d3ff1c30c5628ad66c",
+    "sprites_es": "a7b067963019d4978d369976b7e6f0c9",
+    "sprites_ru": "b843efee7f16dc80db7a39222b856e2b",
+    "enhanced": "5f30ddd4f56cc16b09769be969cefb76",
+    "enhanced_es": "06c305f8495cc057309528e483032e8f",
+    "enhanced_ru": "e05a3b5ea416b1fa021addf42c74e608",
+    "musicoff": "4dc32b496ce496ac5955f9a4d45a5993",
+    "enhanced_musicoff": "2a33312396eb0004c9086cde1233f9ae",
+    "scenery": "389a8720b410c7cd4f04f045698ffc89",
+    "enhanced_scenery": "1bd08ac7c5722a95eb17e4d2aa665c96",
+    "pack": "3ba0e583a876722eed4f81474bf84f25"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -44,8 +53,17 @@
      "proof": "differential",
      "nex": {
       "plain": "7b6635c9f0ea6724d032ecbcbfd3cf50",
-      "sprites": "cd5b5fd3cde06bd8c5a1a30441fc3475",
-      "sprites_es": "dcb4fc14b9c7fbe8e5299ca9ff97cf37"
+      "sprites": "8b412a912d6416d3ff1c30c5628ad66c",
+      "sprites_es": "a7b067963019d4978d369976b7e6f0c9",
+      "sprites_ru": "b843efee7f16dc80db7a39222b856e2b",
+      "enhanced": "5f30ddd4f56cc16b09769be969cefb76",
+      "enhanced_es": "06c305f8495cc057309528e483032e8f",
+      "enhanced_ru": "e05a3b5ea416b1fa021addf42c74e608",
+      "musicoff": "4dc32b496ce496ac5955f9a4d45a5993",
+      "enhanced_musicoff": "2a33312396eb0004c9086cde1233f9ae",
+      "scenery": "389a8720b410c7cd4f04f045698ffc89",
+      "enhanced_scenery": "1bd08ac7c5722a95eb17e4d2aa665c96",
+      "pack": "3ba0e583a876722eed4f81474bf84f25"
      },
      "grade": "human-played"
     }
