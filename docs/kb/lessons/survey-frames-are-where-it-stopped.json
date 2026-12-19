@@ -15,6 +15,12 @@
    "text": "The recording is 144,553 frames; the verify ran over all of them.",
    "quote": "Inputs: druid.z80, druid.rzx (144,553 frames, human)",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/b_c_bill.md",
+   "text": "The gate's 10 attribute-painter call sites 'not reached in 5,000 frames' were all reached in the 45,289-frame pass; the batch folder had no whole-recording survey, the analyst had to run it.",
+   "quote": "reached all 21 painter and all 40 queue call sites",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

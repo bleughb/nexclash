@@ -27,6 +27,12 @@
    "text": "Dingo: one reader of the attribute file (149 reads, value overwritten by every caller); an undo-the-stores digest compare over the whole recording shows nothing depends on the painted cells, so the paint is removable",
    "quote": "889,332 stores undone, 46,627 frames",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/b_c_bill.md",
+   "text": "Narrow form: the only reader of painted cells and figure bits is one entropy routine (0xD8FF), no map reader; the paint still cannot be dropped without changing the random sequence.",
+   "quote": "reads one byte at a walking address that falls anywhere in memory",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
