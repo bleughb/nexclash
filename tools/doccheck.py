@@ -195,7 +195,7 @@ NEG_LEGACY = {'abu_simbel', 'alien_8', 'alien_highway', 'altered_beast', 'arc_of
                'knight_tyme', 'kosmos', 'loderunner', 'loderunner_v2', 'loderunner_v3', 'lunar_jetman', 'mad_mix_2',
                'magicland128', 'manic_miner', 'martianoids', 'match_day_2', 'matchday', 'matchday_v2', 'matchday_v21',
                'matchday_v23', 'metabolis', 'midres', 'moley_christmas', 'monty_is_innocent', 'monty_on_the_run', 'movie',
-               'nemesis', 'new_zealand_story', 'nightshade', 'nodes_of_yesod', 'north_star', 'olli_and_lissa',
+               'nemesis', 'nightshade', 'nodes_of_yesod', 'north_star', 'olli_and_lissa',
                'olli_and_lissa_2', 'olli_and_lissa_3', 'pacmania', 'page_pharaoh', 'pentagram', 'phantis', 'platoon', 'pssst',
                'pyjamarama', 'quazatron', 'r_type', 'rainbow', 'rainbow_z80n', 'rainbow_z80n_sky', 'rambo', 'renegade',
                'renegade128', 'renegade_3', 'renegade_v12', 'rick_dangerous', 'rick_dangerous_2', 'road_runner',

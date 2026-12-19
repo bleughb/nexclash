@@ -41,6 +41,10 @@ Codecs only this toolkit reads and writes so far (pending in the recipe: the nxc
   nxc.tilemap-8bit@1              a tilemap, a byte a tile, columns a row: a CSV, a line a row of the map
   nxc.next-palette-8bit@1         Next colours, a byte each (RRRGGGBB, as NEXTREG 0x41 takes them): an RGB PNG as
                                   nxc.next-palette@1's, the blue's third bit as the Next makes it (the OR of the two)
+  nxc.nzs-backdrop-zx0@1          The New Zealand Story's picture pack entry (a world's backdrop): an indexed PNG, the
+                                  world's repeating picture in its first stage's colours (index 0-15) above four rows of
+                                  16 swatches, its four stages' colours (index 0-63), their own bytes in the text chunk
+                                  nxc-next-palette; the stages' shifts and the levels' floors as JSON in nxc-nzs-layout
   nxc.nodes-of-yesod-backdrop-zx0@1  Nodes of Yesod's picture pack entry (a plane): an indexed PNG 256 x 192, a pixel its
                                   Layer 2 palette number (params.first to params.first + 15), the PNG's palette the
                                   entry's 16 colours at those numbers, their own bytes in the text chunk nxc-next-palette
@@ -58,6 +62,7 @@ Codecs only this toolkit reads and writes so far (pending in the recipe: the nxc
 """
 import csv
 import io
+import json
 
 from PIL import Image, PngImagePlugin
 
@@ -660,6 +665,102 @@ def span_export(codec, data, p):
     raise ValueError('no exporter for %s' % codec)
 
 
+# ---- nxc.nzs-backdrop-zx0@1 ----
+# The entry: four stages of 16 colours (two bytes each, as NEXTREG 0x44 takes them); five levels of four bytes (number,
+# stage, floor as u16; an unused one 255, 0, 0, 0); the tile set's length (u16); the tile set, one ZX0 stream. The tile set
+# as the game's page holds it at its address: a 32-byte header (0 texture or 1 horizon; the unit's columns and rows in
+# tiles; its sky, band and ground rows; half its columns; 16 x sky; four stages' column shift, row shift and stagger; the
+# tiles' and the unit map's addresses, the band's and the sky's heights, u16 each; four zeros), the unit map (a tile number
+# a cell, row by row), the 16 x 16 tiles in order of first use (128 bytes each: by column, two rows a byte, the upper one
+# in the high nibble).
+NZS_BACKDROP, NZS_LAYOUT = 'nxc.nzs-backdrop-zx0@1', 'nxc-nzs-layout'
+NZS_LEVELS, NZS_STREAM = 5, 150
+
+
+def nzs_backdrop_set(address, picture, layout):
+    """A picture ([rows of 4-bit pixels], whole tiles) and its layout -> the tile set for that address."""
+    cx, cy = len(picture[0]) // 16, len(picture) // 16
+    sky, band, ground = layout['rows']
+    order, cells = {}, bytearray()
+    for r in range(cy):
+        for c in range(cx):
+            tile = bytes(picture[16 * r + y][16 * c + x] << 4 | picture[16 * r + y + 1][16 * c + x]
+                         for x in range(16) for y in range(0, 16, 2))
+            cells.append(order.setdefault(tile, len(order)) & 255)
+    if len(order) > 256 or not 0 < cx < 256 or not 0 < cy < 256 or (sky + band + ground != cy if sky else band or ground):
+        raise ValueError('a backdrop is whole tiles, at most 256 different ones, and its sky, band and ground rows add up')
+    shifts = layout['shifts']
+    head = bytes((1 if sky else 0, cx, cy, sky, band, ground, cx // 2, sky * 16 & 255))
+    head += bytes(s[k] for k in range(3) for s in shifts)
+    for v in (address + 32 + cx * cy, address + 32, band * 16, sky * 16):
+        head += v.to_bytes(2, 'little')
+    return head + bytes(4) + bytes(cells) + b''.join(order)
+
+
+def nzs_backdrop_parts(blob):
+    """A tile set -> (its address, the picture, the layout but its levels), or ValueError where it breaks the codec."""
+    if len(blob) < 32 + 1 + 128:
+        raise ValueError('a New Zealand Story tile set is too short')
+    cx, cy = blob[1], blob[2]
+    cells, tiles = blob[32:32 + cx * cy], blob[32 + cx * cy:]
+    address = (blob[22] | blob[23] << 8) - 32
+    if not cx or not cy or len(cells) != cx * cy or len(tiles) % 128 or 128 * max(cells) >= len(tiles):
+        raise ValueError('a New Zealand Story tile set whose map does not fit its tiles')
+    picture = [bytearray(16 * cx) for _ in range(16 * cy)]
+    for k, n in enumerate(cells):
+        y0, x0, t = k // cx * 16, k % cx * 16, tiles[128 * n:128 * n + 128]
+        for i, b in enumerate(t):
+            x, y = divmod(i, 8)
+            picture[y0 + 2 * y][x0 + x], picture[y0 + 2 * y + 1][x0 + x] = b >> 4, b & 15
+    layout = dict(address=address, rows=list(blob[3:6]), shifts=[[blob[8 + 4 * k + s] for k in range(3)] for s in range(4)])
+    if nzs_backdrop_set(address, picture, layout) != blob:
+        raise ValueError('a New Zealand Story tile set not in the order its picture gives')
+    return address, picture, layout
+
+
+def nzs_backdrop_decode(raw):
+    """The entry -> (its 128 palette bytes, its levels [(number, stage, floor)], its tile set), or ValueError."""
+    from .nxc import unzx0
+    if len(raw) <= NZS_STREAM:
+        raise ValueError('a New Zealand Story backdrop entry is too short')
+    rows = [raw[128 + 4 * k:132 + 4 * k] for k in range(NZS_LEVELS)]
+    levels = [(q[0], q[1], q[2] | q[3] << 8) for q in rows if q[0] != 255]
+    size = raw[148] | raw[149] << 8
+    blob = bytes(unzx0(bytes(raw[NZS_STREAM:]), 8192))
+    if len(blob) != size or any(lv > 20 or stage > 3 for lv, stage, _ in levels):
+        raise ValueError('a New Zealand Story backdrop entry whose levels or length are wrong')
+    nzs_backdrop_parts(blob)
+    return bytes(raw[:128]), levels, blob
+
+
+def nzs_backdrop_encode(palettes, levels, blob, pack):
+    """(palettes, levels, tile set) -> the entry. pack: bytes -> one ZX0 stream."""
+    nzs_backdrop_parts(blob)
+    if len(palettes) != 128 or not 0 < len(levels) <= NZS_LEVELS:
+        raise ValueError('a New Zealand Story backdrop has four stages of 16 colours and one to five levels')
+    rows = b''.join(bytes((lv, stage)) + floor.to_bytes(2, 'little') for lv, stage, floor in levels)
+    return (bytes(palettes) + rows + bytes((255, 0, 0, 0)) * (NZS_LEVELS - len(levels)) + len(blob).to_bytes(2, 'little')
+            + pack(bytes(blob)))
+
+
+def nzs_backdrop_export(palettes, levels, blob):
+    """-> PNG bytes."""
+    _, picture, layout = nzs_backdrop_parts(blob)
+    wide = max(64, len(picture[0]))
+    rows = [bytes(line).ljust(wide, b'\0') for line in picture]
+    rows += [bytes(16 * s + x // 4 for x in range(64)).ljust(wide, b'\0') for s in range(4) for _ in range(8)]
+    im = Image.frombytes('P', (wide, len(rows)), b''.join(rows))
+    im.putpalette([v for i in range(64) for v in _rgb(palettes[2 * i], palettes[2 * i + 1])])
+    layout['columns'] = len(picture[0]) // 16
+    layout['levels'] = [list(q) for q in levels]
+    info = PngImagePlugin.PngInfo()
+    info.add_text(L2_CHUNK, bytes(palettes).hex())
+    info.add_text(NZS_LAYOUT, json.dumps(layout, sort_keys=True))
+    out = io.BytesIO()
+    im.save(out, 'PNG', pnginfo=info)
+    return out.getvalue()
+
+
 # ---- nxc.nodes-of-yesod-backdrop-zx0@1 ----
 # The entry: its 16 colours (two bytes each, as NEXTREG 0x44 takes them), n = 6, n x (page, offset, length: u8, u16,
 # u16), the six ZX0 streams, each one 8K page of the 256 x 192 plane (a byte a pixel, row after row).
@@ -701,6 +802,32 @@ def ny_backdrop_png(palette, pixels, first):
     out = io.BytesIO()
     im.save(out, 'PNG', pnginfo=info)
     return out.getvalue()
+
+
+def nzs_backdrop_import(path, room):
+    """The PNG -> (palettes, levels, tile set). A colour whose RGB is the chunk's keeps the chunk's two bytes. room: the
+    most bytes the game's page holds for this world."""
+    with Image.open(path) as im:
+        if im.mode != 'P' or not hasattr(im, 'text') or NZS_LAYOUT not in im.text or len(im.text.get(L2_CHUNK, '')) != 256:
+            raise ValueError('%s: the exported indexed PNG, with its text chunks %s and %s' % (path, L2_CHUNK, NZS_LAYOUT))
+        layout, kept = json.loads(im.text[NZS_LAYOUT]), bytes.fromhex(im.text[L2_CHUNK])
+        (wide, high), px, rgb = im.size, im.tobytes(), (im.getpalette() or []) + [0] * 192
+    across = 16 * layout['columns']
+    if wide != max(64, across) or high <= 32 or high % 16:
+        raise ValueError('%s: keep the picture\'s size' % path)
+    picture = [px[wide * y:wide * y + across] for y in range(high - 32)]
+    if max(max(line) for line in picture) > 15:
+        raise ValueError('%s: the picture uses palette numbers 0 to 15' % path)
+    palettes = bytearray()
+    for i in range(64):
+        colour, two = tuple(rgb[3 * i:3 * i + 3]), kept[2 * i:2 * i + 2]
+        palettes += two if _rgb(*two) == colour else bytes(_nine(colour))
+    blob = nzs_backdrop_set(layout['address'], picture, layout)
+    if len(blob) > room:
+        raise ValueError('%s: %d different tiles are more than the game has room for (%d)' % (
+            path, (len(blob) - 32 - len(picture) // 16 * layout['columns']) // 128,
+            (room - 32 - len(picture) // 16 * layout['columns']) // 128))
+    return bytes(palettes), [tuple(q) for q in layout['levels']], blob
 
 
 # ---- nxc.ula-plus-palette@1 (the nxc tools export it) ----
@@ -1019,6 +1146,11 @@ def export_pending(doc, patch, game, packs, folder):
                 open(path, "w", encoding="utf-8", newline="").write(data)
             else:
                 open(path, "wb").write(data)
+        elif a["codec"] == NZS_BACKDROP:
+            raw = nxb.entry(packs[a["params"]["pack"]], int(a["params"]["key"], 16))
+            if raw is None:
+                raise ValueError("%s: entry %s is not in %s, or fails its CRC" % (key, a["params"]["key"], a["params"]["pack"]))
+            open(path, "wb").write(nzs_backdrop_export(*nzs_backdrop_decode(raw)))
         elif a["codec"] == "nxc.nodes-of-yesod-backdrop-zx0@1":
             raw = nxb.entry(packs[a["params"]["pack"]], int(a["params"]["key"], 16))
             if raw is None:
@@ -1086,6 +1218,8 @@ def import_file(a, path, original=None):
         return tilemap8_import(path, length, p["columns"], p["rows"])
     if codec == "nxc.next-palette-8bit@1":
         return palette8_import(path, length)
+    if codec == NZS_BACKDROP:
+        return nzs_backdrop_import(path, p["room"])
     if codec == "nxc.nodes-of-yesod-backdrop-zx0@1":
         return ny_backdrop_import(path, a["params"]["first"])
     if codec == "nxc.ula-plus-palette@1":
@@ -1220,6 +1354,21 @@ def selfcheck():
             a = dict(codec=codec, params=params, spans=[dict(bank=0, offset=0, length=len(data))])
             if import_file(a, f) != data:
                 bad.append('%s: not the same after export and import' % codec)
+        for address, rows, cx, cy in ((0x6000, [0, 0, 0], 4, 8), (0x7040, [8, 8, 1], 8, 17)):
+            cells = [bytes(rnd.randrange(16) for _ in range(256)) for _ in range(20)]
+            unit = [[rnd.choice(cells) for _ in range(cx)] for _ in range(cy)]
+            picture = [b''.join(t[16 * y:16 * y + 16] for t in line) for line in unit for y in range(16)]
+            shifts = [[rnd.randrange(cx), rnd.randrange(cy), k & 1] for k in range(4)]
+            blob = nzs_backdrop_set(address, picture, dict(rows=rows, shifts=shifts))
+            one = bytes(rnd.randrange(256) if k % 2 == 0 else rnd.randrange(2) for k in range(128)), [(12, 0, 256), (16, 3, 752)], blob
+            open(p + '.nzs.png', 'wb').write(nzs_backdrop_export(*one))
+            if nzs_backdrop_import(p + '.nzs.png', len(blob)) != one:
+                bad.append('nxc.nzs-backdrop-zx0@1: not the same after export and import')
+            try:
+                nzs_backdrop_import(p + '.nzs.png', len(blob) - 1)
+                bad.append('nxc.nzs-backdrop-zx0@1: more tiles than the game has room for are taken')
+            except ValueError:
+                pass
         for first in (0, 16):
             ny_pal = bytes(rnd.randrange(256) if k % 2 == 0 else rnd.randrange(2) for k in range(32))
             ny_pix = bytes(first + rnd.randrange(16) for _ in range(256 * 192))
