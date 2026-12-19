@@ -1,0 +1,26 @@
+{
+ "game": "navy_seals",
+ "machine": "128K",
+ "edition_of": null,
+ "sites": [
+  {"name": "local.loader.stub", "addr": "0xFC00", "bank": 0, "bytes": "2174db363e2336922336edcd8e021c28fa2174dbe52100fc1101fc0122003600c3c333", "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "note": "the snapshot's own loader stub (35 bytes): waits for a key through the ROM's KEY-SCAN with interrupts off, pushes the game start, clears itself with the ROM's LDIR/RET and returns into the game. The build starts after it (start.entry)"},
+  {"name": "start.entry", "addr": "0xDB74", "bank": 0, "bytes": "3e92ed47ed5e210090", "mask": "ffffffffffffffffff", "note": "the game start the stub returns to: LD A,0x92 / LD I,A / IM 2 / LD HL,0x9000 (interrupts still off, SP 0x8000)"},
+  {"name": "start.tail", "kind": "value", "value": "0x9000", "note": "the bit-reverse table start.entry builds first (written before any read): the start-up tail's place"},
+  {"name": "irq.handler", "addr": "0x5D5D", "bytes": "c3f76c13cd4d6cc3c95d", "mask": "ff0000ffffffffffffff", "note": "IM 2 handler: JP nn, the game rewrites the target (0x6CF7 in play, 0x6D0D in the pause)"},
+  {"name": "frame.wait", "addr": "0x954A", "bytes": "fb76f3cd2962", "mask": "ffffffffffff", "note": "the play loop's EI / HALT / DI: the only place the update runs with interrupts on"},
+  {"name": "plotter.entry", "addr": "0xB42A", "bytes": "2196b11106000617", "mask": "ffffffffffffffff", "note": "the figure drawer: LD HL,list / LD DE,6 / LD B,23 (23 list entries of 6 bytes, walked by SP). Patched: JP h_draw"},
+  {"name": "local.draw.list", "kind": "value", "value": "0xB196", "note": "the drawer's list: 23 entries of 6 bytes (flags, rows, graphic address, screen address), built and depth-sorted by 0xB220 before each update"},
+  {"name": "local.draw.next", "addr": "0xB432", "bytes": "f9f1da05b5d9e1d1", "mask": "ffffffffffffffff", "note": "the loop head per entry: LD SP,HL / POP AF / JP C,skip. Patched: JP h_next (the hook decides the passes, then does these three itself)"},
+  {"name": "local.draw.body", "addr": "0xB437", "bytes": "d9e1d1f9eb470e07", "mask": "ffffffffffffffff", "note": "where an active entry's drawing starts: EXX / POP HL / POP DE / LD SP,HL / EX DE,HL / LD B,A / LD C,7, then the width and mirror dispatch"},
+  {"name": "local.draw.done", "addr": "0xB502", "bytes": "d91803fa11b5", "mask": "ffffffffffff", "note": "every drawing path ends here: EXX / JR step. Patched: JP h_done (the end of a pass)"},
+  {"name": "local.draw.skip", "addr": "0xB505", "bytes": "fa11b51905c232b4", "mask": "ffffffffffffffff", "note": "an entry with carry: JP M to the unmasked copies, else on to the step"},
+  {"name": "local.draw.step", "addr": "0xB508", "bytes": "1905c232b4", "mask": "ffffffffff", "note": "ADD HL,DE / DEC B / JP NZ,next: the loop's step to the next entry"},
+  {"name": "plotter.exit", "addr": "0xB50D", "bytes": "31fe7fc9", "mask": "ffffffff", "note": "the drawer's end: LD SP,0x7FFE / RET. Patched: JP h_exit (the commit)"},
+  {"name": "local.mode", "addr": "0xB934", "kind": "data", "bytes": "00218091d9", "mask": "00ffffffff", "note": "the door-frame mode byte (non-zero while the play window opens or closes behind a door frame drawn over the figures), then the code after it"},
+  {"name": "local.still.entry", "addr": "0x6C4D", "bytes": "e5d5c521ff5a", "mask": "ffffffffffff", "note": "the still-picture routine (map, faces, briefing): PUSH HL / PUSH DE / PUSH BC, then clears the whole screen. Patched: JP h_still (sprites off, the three pushes)"},
+  {"name": "local.maproom.entry", "addr": "0xBD77", "bytes": "210840017010", "mask": "ffffffffffff", "note": "the map-room window over the play area (its own loop, frames at a time): LD HL,0x4008 / LD BC,0x1070. Patched: JP h_maproom (sprites off, LD HL)"},
+  {"name": "local.player.build", "addr": "0xB310", "bytes": "ed732eb311ff002100ff", "mask": "ffffffffffffffffffff", "note": "the player's figure builder (called from the sort, 0xB220, before the update's HALT): LD (0xB32E),SP / LD DE,0x00FF / LD HL,0xFF00; fills the buffer, copies 160 bytes from the frame pointer (state +9/+10), sets the pointer to the buffer, shifts by x & 7 (state +1) one way or the other by the direction (state +3 zero or not). Patched: JP h_bld (the frame's key kept)"},
+  {"name": "local.player.state", "kind": "value", "value": "0x9301", "note": "the player's 22-byte object (the builder's IX): +1 x, +3 direction, +9/+10 the frame's graphic pointer (written by 0xA6D6 each update from the table at 0xC000 in the paged bank)"},
+  {"name": "local.player.buffer", "kind": "value", "value": "0xB000", "note": "the work buffer the game builds the player's figure in; a list entry with this graphic address is the player"}
+ ]
+}
