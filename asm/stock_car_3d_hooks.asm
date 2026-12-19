@@ -19,8 +19,9 @@
 ; Sprites 0-3 = cars 0-3. A car's livery is picked by its ink (cyan, green, yellow, white = 0..3):
 ; pattern = 28 * livery + image (4 bits a pixel, 16 x 16, the game's 16 x 8 image in rows 4-11, so
 ; the sprite goes 4 lines above the image), palette offset = livery.
-; Layer 2 (320 x 256, banks 16-20) is the backdrop: each circuit's own picture, unpacked when its track
-; is drawn, on for the race, off at every screen clear; a circuit with no picture has none. Only black
+; Layer 2 (320 x 256, banks 16-20) is the backdrop: each circuit's own picture, read from the picture pack
+; (the .nxb beside the patch) and unpacked when its track is drawn, on for the race, off at every screen clear;
+; a circuit with no picture, or with Painted scenery off or no pack, has none. Only black
 ; PAPER is see-through (ULA palette 16 and 24 = the transparent colour); black ink stays solid. The
 ; game's own stands, trees and flags outside the track are covered: the picture's pixels over their
 ; cells use palette entries with the priority bit, which draw over the ULA. Screen memory is untouched.
@@ -31,7 +32,10 @@ CARS    EQU 0xD900
 NCARS   EQU 0xF994
 IMAGES  EQU 28
 L2BANK  EQU 16
-INDEX   EQU 42                  ; bank 21, first page: the index of backdrops
+PACK_PAGE EQU 26                ; bank 13's lower page: the picture pack's reader (nxb_run), its path and its state
+BUF     EQU 42                  ; banks 21 to 24 (pages 42 to 49): a picture as read from the pack, 64K at most
+MAXE    EQU 32                  ; entries a pack may hold
+MENU    EQU 1                   ; the menu picture's key in the hooks (no track's data is there)
 
         ORG 0x386E
 ; ---- 0xC90D: the end of "draw all cars": every car is on the screen and its move settled. ----
@@ -273,7 +277,7 @@ first:  db 0,IMAGES,2*IMAGES,3*IMAGES
 ; ---- 0xF9D0: clear the screen (A = attribute). No cars are on it afterwards. ----
 ; The game clears it here before drawing a track (called from 0xBEDE, so it returns to 0xBEE1), and from
 ; 0xF9CE for its text screens: the menu, the instructions, the final positions. A text screen gets the
-; menu's picture behind it, in a build that has the pictures (the track hook is in place at 0xD27B).
+; menu's picture behind it, in a build with Painted scenery on (the track hook is in place at 0xD27B).
 ; Every register is handed on as the game's own two instructions would leave it.
 e_cls:  push af
         push bc
@@ -326,149 +330,17 @@ e_track:
         exx
         jp 0xD27E
 
-; Show the picture listed under DE, if there is one: unpack it into Layer 2 and turn Layer 2 on.
-; Bank 21's first page holds the index: 35 bytes a picture, its key (a circuit's track data address as at
-; 0xD4B9, or MENU) then eleven places, each a page and an address in 0xA000-0xBFFF: the palette (512
-; bytes), then ten ZX0 streams, one for each 8K of Layer 2. The last two bytes of the index's 1K hold the
-; key of the picture Layer 2 holds now, so the same one is not unpacked twice.
-; Keeps IX, IY and whether interrupts were on; the game's memory in slots 4 to 7 is put back.
-MENU    equ 1
-HELD    equ 0x83FE
-show:   push ix
-        push iy
-        ld a,i
-        jp pe,.iff              ; on
-        ld a,i                  ; off, or an interrupt taken at the end of the first read (card patch.iff-safe-read)
-.iff:   push af                 ; P/V = interrupts were on
-        ld ix,0
-        add ix,sp               ; IX = the game's stack
-        di
-        ld sp,0x5C00            ; a stack of our own while the game's is paged out (the printer buffer)
-        ld bc,0x243B
-        ld a,0x07
-        out (c),a
-        inc b
-        in a,(c)
-        and 3
-        push af                 ; the speed the game runs at
-        nextreg 0x07,3          ; 28 MHz for the unpacking
-        nextreg 0x54,INDEX
-        ld hl,(HELD)
-        or a
-        sbc hl,de
-        jr z,.on                ; Layer 2 already holds it
-        nextreg 0x69,0
-        ld iy,0x8000
-.find:  ld a,(iy+0)
-        and (iy+1)
-        inc a
-        jr z,.none              ; 0xFFFF ends the index: no picture for this
-        ld a,(iy+0)
-        cp e
-        jr nz,.no
-        ld a,(iy+1)
-        cp d
-        jr z,.found
-.no:    ld bc,35
-        add iy,bc
-        jr .find
-.found: ld (HELD),de
-        inc iy
-        inc iy
-        call source             ; the palette: 256 colours, two bytes each
-        nextreg 0x43,0x10
-        nextreg 0x40,0
-        ld b,0
-.pa:    ld a,(hl)
-        inc hl
-        nextreg 0x44,a
-        djnz .pa
-.pb:    ld a,(hl)
-        inc hl
-        nextreg 0x44,a
-        djnz .pb
-        ld a,2*L2BANK           ; the ten pages of Layer 2
-.page:  push af
-        nextreg 0x57,a
-        call source
-        ld de,0xE000
-        call dzx0
-        pop af
-        inc a
-        cp 2*L2BANK+10
-        jr nz,.page
-.on:    nextreg 0x69,0x80       ; Layer 2 on
-.none:  nextreg 0x54,4          ; the game's memory back
-        nextreg 0x55,5
-        nextreg 0x56,0
+; Show the picture for DE (a circuit's track data address as at 0xD4B9, or MENU) from the picture pack: the
+; reader is in RAM, the pack page (nxb_run), as the card's calls need it. The game's stack may be in slot 7,
+; where the pack page goes, so the call is made on a stack of the pack page's own; the game's SP is kept there.
+; Keeps every register but AF; slot 7 back to the game's page.
+show:   nextreg 0x57,PACK_PAGE
+        ld (pk_gsp),sp
+        ld sp,pk_tstack
+        call nxb_run
+        ld sp,(pk_gsp)
         nextreg 0x57,1
-        pop af
-        nextreg 0x07,a
-        ld sp,ix
-        pop af
-        jp po,.was
-        ei
-.was:   pop iy
-        pop ix
         ret
-
-; IY -> page, address: that page and the next at 0xA000 and 0xC000, HL = the address, IY past them.
-source: ld a,(iy+0)
-        nextreg 0x55,a
-        inc a
-        nextreg 0x56,a
-        ld l,(iy+1)
-        ld h,(iy+2)
-        inc iy
-        inc iy
-        inc iy
-        ret
-
-; ZX0 "standard" decoder, v2 format, by Einar Saukas and Urusergi (BSD-3-Clause,
-; https://github.com/einar-saukas/ZX0). HL = packed data, DE = where to unpack it.
-dzx0:   ld bc,0xFFFF
-        push bc
-        inc bc
-        ld a,0x80
-.lit:   call .elias
-        ldir
-        add a,a
-        jr c,.new
-        call .elias
-.copy:  ex (sp),hl
-        push hl
-        add hl,de
-        ldir
-        pop hl
-        ex (sp),hl
-        add a,a
-        jr nc,.lit
-.new:   pop bc
-        ld c,0xFE
-        call .loop
-        inc c
-        ret z
-        ld b,c
-        ld c,(hl)
-        inc hl
-        rr b
-        rr c
-        push bc
-        ld bc,1
-        call nc,.back
-        inc bc
-        jr .copy
-.elias: inc c
-.loop:  add a,a
-        jr nz,.skip
-        ld a,(hl)
-        inc hl
-        rla
-.skip:  ret c
-.back:  add a,a
-        rl c
-        rl b
-        jr .loop
 rom_end:
 
 ; --- setup routine (stub bank, 0xD000). Bank 11 holds the patterns (112 x 128 bytes), then at
@@ -527,24 +399,10 @@ setup:  nextreg 0x57,22             ; bank 11, lower page at 0xE000
         in a,(c)
         or 0xE0
         nextreg 0x09,a
-        nextreg 0x57,23             ; the game starts on its menu, with no clear: its picture is already in
-        ld a,(0xF880)               ; Layer 2 if the build has one (flag), and its palette is at 0x3900
-        or a
-        jr z,.done
-        nextreg 0x43,0x10
-        nextreg 0x40,0
-        ld hl,0xF900
-        ld b,0
-.m1:    ld a,(hl)
-        inc hl
-        nextreg 0x44,a
-        djnz .m1
-.m2:    ld a,(hl)
-        inc hl
-        nextreg 0x44,a
-        djnz .m2
-        nextreg 0x69,0x80
-.done:  nextreg 0x57,21
+        nextreg 0x57,PACK_PAGE      ; the game starts on its menu, with no clear: its picture from the pack now,
+        ld de,MENU                  ; if Painted scenery is on and the loader found the pack (nxb_run keeps the
+        call nxb_run                ; stub's slot 6 and stack: it runs on its own)
+        nextreg 0x57,21
         ret
 upload: ld bc,0x005B
         otir
@@ -553,5 +411,93 @@ upload: ld bc,0x005B
         ret
 setup_end:
 
+
+; ---- The picture pack reader: the pack page (bank 13's lower page, PACK_PAGE), at slot 7 while it runs. ----
+; Painted scenery's pictures are not in the .nex: they are in the .nxb beside the patch, read by the shared reader
+; (lib/nxb_reader.asm, docs/formats/NXB.md), whose path the loader writes into nxb_path (INF1 nxb=... 13:1024) when
+; the option is on and the pack passed its menu check. An entry is one circuit's picture (kind 0, its number) or the
+; menu's (kind 1, number 0), in codec nxc.layer2-320x256-zx0@1 (lib/nxb_l2zx0.asm). Each picture is read whole into
+; the buffer (banks 21-24, memory every Next has), its CRC-32 checked the first time it is read this session, and
+; unpacked into Layer 2. Any failure: no picture for it (Layer 2 off, the game's own scenery), and the game plays on.
+        ORG 0xE000
+NXB_MAXE  EQU MAXE
+NXB_BUF   EQU BUF
+NXB_STACK EQU pk_stack
+NXB_L2BANK EQU L2BANK
+        INCLUDE "lib/nxb_reader.asm"
+        INCLUDE "lib/nxb_l2zx0.asm"
+pk_tracks: ds 2*MAXE            ; circuit n's track data address (as at 0xD4B9) at 2 * (n - 1), 0 after the last: the build
+pk_on:   db 0                   ; 1: Painted scenery on (the option's build sets it)
+pk_held: dw 0                   ; the picture Layer 2 holds (the hook's key: a track data address, or MENU); 0 none
+pk_gsp:  dw 0                   ; show: the game's SP
+pk_hkey: dw 0                   ; the hook's key being shown
+
+; nxb_job (the reader's nxb_run calls it): DE = the hook's key (a circuit's track data address, or MENU). Shows that
+; picture in Layer 2 and turns Layer 2 on when the pack has it and it reads and passes; otherwise Layer 2 off.
+nxb_job:
+        call pk_go
+        ld a,0x80               ; NC: Layer 2 holds the picture: on
+        jr nc,.l2
+        xor a                   ; no picture: off, the game's own scenery
+.l2:    nextreg 0x69,a
+        ret
+
+; pk_go: DE = the hook's key. NC: Layer 2 holds its picture; carry: no picture for it.
+pk_go:  ld a,(pk_on)
+        or a
+        scf
+        ret z                   ; Painted scenery off
+        call nxb_avail
+        ret c                   ; no pack, or it failed its checks this session
+        ld (pk_hkey),de
+        ld hl,(pk_held)
+        or a
+        sbc hl,de
+        ret z                   ; Layer 2 holds it already (NC)
+        ld hl,1                 ; MENU: kind 1, number 0
+        ld bc,0
+        ld a,d
+        or a
+        jr nz,.track
+        ld a,e
+        cp MENU
+        jr z,.key
+.track: ld hl,0                 ; a circuit: kind 0, its number
+        ld ix,pk_tracks
+        ld bc,1
+.t:     ld a,(ix+0)
+        or (ix+1)
+        scf
+        ret z                   ; a track this pack does not name: no picture
+        ld a,(ix+0)
+        cp e
+        jr nz,.tn
+        ld a,(ix+1)
+        cp d
+        jr z,.key
+.tn:    inc ix
+        inc ix
+        inc bc
+        jr .t
+.key:   call nxb_find           ; the pack opened and checked at first need, the entry looked up
+        ret c
+        ld de,NXB_L2HEAD
+        call nxb_load           ; read whole, its CRC checked once this session
+        ret c
+        call nxb_l2_check
+        jp c,nxb_fail           ; its streams do not fit the codec: never read again this session
+        ld hl,0
+        ld (pk_held),hl         ; Layer 2 holds no picture until this one is in
+        call nxb_l2_show
+        ld hl,(pk_hkey)
+        ld (pk_held),hl
+        or a
+        ret
+pk_code_end:
+        ASSERT pk_code_end <= pk_tstack - 16
+pk_tstack EQU 0xFF00            ; show's stack: below nxb_run's own, which runs from the top of the page
+pk_stack EQU 0x0000
+
         SAVEBIN "sc_rom.bin",0x386E,rom_end-0x386E
         SAVEBIN "sc_setup.bin",0xD000,setup_end-0xD000
+        SAVEBIN "sc_pack.bin",0xE000,pk_code_end-0xE000
