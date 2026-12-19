@@ -6,12 +6,12 @@ Read this for: a maintainer's game session at stage 3 or 5, merging a contributi
 - SkoolKit 10.2 only (requirements.txt): a stamp names it.
 - Clone bleughb/nexclash and bleughb/specnext side by side; a cloud session attaches both with push access first
   (LEARNINGS 2.6). specnext is large: sparse-checkout `reference/<game>`.
-- New game inputs: the attached .z80 + .rzx -> specnext/reference/<game>/; a Fuse RZX alone: its first snapshot is
-  the .z80 (`nexclash.py rzx extract`; LEARNINGS 2.4).
+- New game inputs: .z80 -> specnext/reference/<game>/, .rzx -> $NEXCLASH_RECORDINGS/<game>/ (local, never
+  pushed); a Fuse RZX alone: its first snapshot is the .z80 (`nexclash.py rzx extract`).
 
 ## Commit, PR and the reference files
 - Commit on a branch, push, open a PR (changes + verification). GitHub API: LEARNINGS 2.6.
-- A new game's files go in specnext/reference/<game>/ (snapshot, recordings, built <game>.nex + <game>_sprites.nex, both
+- A new game's files go in specnext/reference/<game>/ (snapshot, built <game>.nex + <game>_sprites.nex, both
   colour sheets + the painting sheet's _layout.json; painted colours json: the record's data list; a tape-set game: its
   start state and every tape in inputs.tapes), listed in reference/README.md. specnext is public.
 - Every PR runs .github/workflows/checks.yml (lint, learncheck, doccheck, DMA, workflow checks, `records views --check`;
@@ -42,8 +42,8 @@ new engine first in a sandbox. A changed baseline needs a PR; legacy replacement
    "Needs a maintainer decision" (as `runner.py ownfiles` does) and refused until you read each and name it:
    `--allow-shared PATH`. No flag takes compiled, executable or ignored files. Check against CLAUDE.md.
 2. `python tools/import_reference.py PACK_reference.zip --into <specnext>/reference --toolkit-zip FIRST.zip`, then `--apply`
-   (private second zip, checked against the record; never commits: commit it in specnext, which is public; other than
-   data types need `--allow-type .EXT`).
+   (private second zip, checked against the record; .rzx to $NEXCLASH_RECORDINGS; never commits; specnext is
+   public; other types: `--allow-type .EXT`).
 3. Per game: `selftest.py --game <game> --verify --stamp`, then `--affected --verify --stamp`; PR; merge. No pack,
    not verified. Failed logs: the path selftest prints.
 Two PRs that add records conflict in the generated views: take either side, run `python -m nexclash.records views`,
