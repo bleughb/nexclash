@@ -36,6 +36,7 @@ Moving figures: likely (97% of frames redraw pixels). GATE: CHECK, 1 CALL site n
 - Pace start: 0
 - Pace pass: 0x82B0
 - Approved by standing answers of 2026-12-19 (sha256 f129cded7385b0fcb5321e7527c78cff9994be034b385536cf19f647b23c563c): 2026-12-19, "your list is good"
+- Look owed: 2026-12-20, the runner's B2 check passed its picture checks on the B1 build it found in the run folder's out/ (white sprites); remade on the B2 build (bright cyan) they park on colour: frames 300, 600, 900 show #00FFFF, a colour tower 1 never shows. Question for the owner in the run folder's QUESTIONS.md (cyan everywhere, or each tower's colour); pace 0.99 on both builds. The owner's `- Look: YYYY-MM-DD, <their words>` line clears it
 
 ## Results
 - B2 (2026-12-20): verify over 6000 frames: 3493 object plots, 1428 Pogo plots, 1860 tower redraws, 4 wait screens, 4921 depth order checks, every sprite set against the game's own plot: IDENTICAL; units (object 96, Pogo 16, tower 8, wait 4) ok; 7 of 7 negative controls caught. `selftest --quick 2000` PASSED.
@@ -57,6 +58,7 @@ Moving figures: likely (97% of frames redraw pixels). GATE: CHECK, 1 CALL site n
 - [local: Nebulus draws objects by depth class] worked: group from the game's own draw order (IX+36 class 3..0 -> 4*(3-c), last slot 16, Pogo 20) needs no RAM in the stateless alt-ROM hooks; the verify checks each plot is in front of the earlier ones.
 - [local: wait screens keep stale sprites] worked: one CALL site in the wait-for-frames-or-key routine (0x9CF4, 6 callers) turns the sprites off on every message / tower-done / bonus screen; found by a replay probe listing stretches over 3 frames with sprites shown and no tower redraw (7 in 105745 frames, all in 0x9CF0-0x9CF7).
 - [tool] failed: the verify flagged `jump into a patched instruction` at 0xB7D0 from frame 4837: an interrupt taken between LD (nn),SP and DI returns into the displaced pair; quick 2000 never reached it, a 6000-frame run did (one run, ~4 min); fixed by accepting a RET of the IM 2 handler landing on the pair's second instruction (the hook keeps the same boundary); warning sign: a displaced pair that is not under DI.
+- [tool] failed: the B2 check's pace report and bulk look read FOLDER/out, which only B1's check builds: B2 passed on the stale B1 build (white sprites, no wait hide); remade on the B2 build the look parks on colour; cost one check and a manual remake; warning sign: run/out timestamps older than the last asm edit.
 - [tool] process: mkrecord.py rewrote games/nebulus.md with CRLF line endings while adding nothing (autocrlf checkout is LF); restored with git checkout; cost one diff read.
 - [local: Nebulus reads R for its random numbers] worked: hooks keep R with no RAM: LD A,R pushed at entry, LD R,A from it with a fixed delta at exit (both plots and the tower: -6); CMP_R verify passes, so the alt-ROM stateless model still fits a game that reads R.
 - [local: the plotters' stack walk fixes the hook site] worked: hooking the LD (sp.save),SP / DI pair before each stack plot gives image, screen address, width and rows in registers; the entry would have needed the plotters' whole set-up again.
