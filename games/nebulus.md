@@ -1,14 +1,14 @@
 # Nebulus (48K, Hewson tower-climbing platform game)
 
 ## Next session
-Stage: A1 design written (bulk); B1 next: hooks at 0xB636 and 0xB74D. Inputs: nebulus.z80 (md5 a9fdee5d), nebulus.rzx (md5 e3089810, 105745 frames, first 15000 surveyed). Start with: A1 (design questions), engine unknown (new engine at stage 1).
+Stage: B1 built (bulk): overlay hooks at the stack plots 0xB7CC (objects) and 0xB67E (Pogo), hide-all at the tower redraw 0xB0A2; B2 next. Inputs: nebulus.z80 (md5 a9fdee5d), nebulus.rzx (md5 e3089810, 105745 frames, first 15000 surveyed). Start with: A1 (design questions), engine unknown (new engine at stage 1).
 
 ## Snapshot and start (0b)
 48K, PC 0xA232 (RAM), IM 2 (vector 0xBBFF -> 0xBABA -> 0x83CA), DI, SP 0x5FFA, border 0. Plain .nex boot: no proven-safe tail location, converter default used, simulated boot OK. Printer buffer 0x5B00 is read before written (needs keep_printer_buffer).
 
 ## Suitability and coverage (stage 0)
 Moving figures: likely (97% of frames redraw pixels). GATE: CHECK, 1 CALL site never reached.
-- Open call 43325 -> 43717 (0xA93D -> 0xAAC5): none. the survey guesses plotter (read the code), 168200 pixel / 21025 attribute bytes; machine search: 1000474 frames explored from 5 start(s); nearest code run: 28 bytes away at 43353 (0xA959); prompts answered: 102. Disposition: not yet (stage B1)
+- Open call 43325 -> 43717 (0xA93D -> 0xAAC5): none. the survey guesses plotter (read the code), 168200 pixel / 21025 attribute bytes; machine search: 1000474 frames explored from 5 start(s); nearest code run: 28 bytes away at 43353 (0xA959); prompts answered: 102. Disposition: fallback: the text printer 0xAAC5 is not hooked (no site in docs/sites/nebulus.json patches it or its callers), so this call prints its 8 chars to the ULA exactly as the original; dis 0xA939 LD A,129 / 0xA93B LD B,8 / 0xA93D CALL 0xAAC5 / 0xA940 DJNZ: text only, no figure, nothing to convert
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
@@ -36,6 +36,10 @@ Moving figures: likely (97% of frames redraw pixels). GATE: CHECK, 1 CALL site n
 - Approved by standing answers of 2026-12-19 (sha256 f129cded7385b0fcb5321e7527c78cff9994be034b385536cf19f647b23c563c): 2026-12-19, "your list is good"
 
 ## Lessons
+- [local: Nebulus reads R for its random numbers] worked: hooks keep R with no RAM: LD A,R pushed at entry, LD R,A from it with a fixed delta at exit (both plots and the tower: -6); CMP_R verify passes, so the alt-ROM stateless model still fits a game that reads R.
+- [local: the plotters' stack walk fixes the hook site] worked: hooking the LD (sp.save),SP / DI pair before each stack plot gives image, screen address, width and rows in registers; the entry would have needed the plotters' whole set-up again.
+- [local: Pogo's plain form starts INC L] failed: first build put Pogo's sprite 8 pixels left (plain form also draws from byte 1); the verify's pixel compare caught it at once (1 run, ~2 min); warning sign: 0xB68C INC L before the loop.
+- [tool] failed: sitetable T.accepts(snap) refuses the converter's Z80Snapshot (no machine field), so apply() needs a 48K view object (as el_misterio_del_nilo); cost one run; the template engine.py implies T.accepts works everywhere.
 - [none: stage 0 ran the documented survey and aim] failed: nothing failed; the notes file was first written with template text left in Friction and had to be filled before check passed.
 - [none: machine aim found no route to the open call] worked: survey over the person's recording plus machine aim ran unattended; 1000474 frames explored without reaching 0xA93D.
 
@@ -54,6 +58,7 @@ Moving figures: likely (97% of frames redraw pixels). GATE: CHECK, 1 CALL site n
 - lesson.figure-colour-cells-read-back-as-map: noted; figures paint no attributes here, reads to measure in B1.
 
 ## Stage log
+- B1: sites table, overlay hooks, engine (verify, units, 5 negatives), 2026-12-20.
 - A0: survey + aim + notes, 2026-12-19.
 - A1: design from the code (plotters 0xB636, 0xB74D; tower 0xB0A2), bulk mode, 2026-12-19.
 - 2026-12-19 stage 0 (intake: survey, gate, notes).
