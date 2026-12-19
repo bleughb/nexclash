@@ -1,0 +1,274 @@
+{
+ "name": "way_of_the_tiger_1986_kixx",
+ "game": "Way of the Tiger",
+ "doc": "way_of_the_tiger_1986_kixx.md",
+ "engine": "way_of_the_tiger_1986_kixx",
+ "reference": "way_of_the_tiger_1986_kixx",
+ "inputs": {
+  "snapshot": {
+   "name": "way_of_the_tiger_1986_kixx.z80",
+   "md5": "a933d0af2c9fc8ff18bf087a4db9ad54",
+   "path": "way_of_the_tiger_1986_kixx/way_of_the_tiger_1986_kixx.z80",
+   "note": "the 48K game (Kixx), the user's snapshot"
+  },
+  "recordings": [
+   {
+    "name": "way_of_the_tiger_1986_kixx.rzx",
+    "md5": "3241f3dbd7d5d307d6f2956c6cf3f16a",
+    "path": "way_of_the_tiger_1986_kixx/way_of_the_tiger_1986_kixx.rzx",
+    "role": "machine-played: 6001 frames, a fight from about frame 253",
+    "played_by": "machine",
+    "machine_run": {
+     "tool": "python -m nexclash.discover record \"Way of the Tiger (1986)(Kixx).z80\" -o machine.rzx",
+     "seed": 1
+    }
+   }
+  ]
+ },
+ "modules": [
+  "way_of_the_tiger_1986_kixx"
+ ],
+ "own_modules": [
+  "way_of_the_tiger_1986_kixx"
+ ],
+ "data": [
+  "docs/profiles/way_of_the_tiger_1986_kixx.json",
+  "asm/way_of_the_tiger_1986_kixx_hooks.asm",
+  "docs/sites/way_of_the_tiger_1986_kixx.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_commit.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "way_of_the_tiger_1986_kixx.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 5,
+  "note": "auto replays the recording on the original with an event at every part plot (0xA0D6, 0xA0AC), copier call (0x9E03) and window (0x5EEB): the patched hook against the original from the same state (registers, memory, buffer algebra, the screen as ULA plus sprites), visible colour cells, unit cases and negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "way_of_the_tiger_1986_kixx.nex",
+   "md5": "4b00abdadcad716c489519c8447c3233"
+  },
+  "sprites": {
+   "file": "way_of_the_tiger_1986_kixx_sprites.nex",
+   "md5": "89e8f8cd6bf1b9d9d3f89cdedf1a9a1c"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Way of the Tiger",
+  "engine_col": "way_of_the_tiger_1986_kixx (way_of_the_tiger_1986_kixx.md)",
+  "build": "way_of_the_tiger_1986_kixx_sprites.nex (both fighters as 4-bit sprites, one colour a figure type; scenery, panel and text on the ULA)",
+  "software": "replay of 1 machine-played recording (see the verify)",
+  "hardware": "none",
+  "next": "B3 full replay; a person's recording; owner play of the build"
+ },
+ "checks": [
+  "asm2profile:way_of_the_tiger_1986_kixx"
+ ],
+ "techniques": [
+  {
+   "application": "way_of_the_tiger_1986_kixx.redirect",
+   "id": "patch.scratch-redirect",
+   "revision": 2,
+   "target": "the one part plotter run on two plane pages at MMU slot 1: ink and opacity; the buffer keeps the scenery",
+   "phases": []
+  },
+  {
+   "application": "way_of_the_tiger_1986_kixx.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "start-up tail at the printer buffer put back before the game starts",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/way_of_the_tiger_1986_kixx.md#pacing-measurement"
+   ],
+   "coverage": "the machine recording: 6001 frames, a fight from about frame 253",
+   "result": "main loop 0x9CDF, the copier once a pass; hook time measured by the verify (see the notes)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/way_of_the_tiger_1986_kixx.md#dependency-investigation"
+   ],
+   "coverage": "the first 2000 frames of the recording: plots, copier, window",
+   "result": "no logic reads figure pixels was not measured; the buffer is read only by the copier and plotter"
+  },
+  "decision": "two-plane redirect of the one part plotter; fighters as sprites from the copier; one colour a figure type",
+  "next_experiment": "a person's recording of a full fight: verify IDENTICAL over all frames"
+ },
+ "results": [
+  {
+   "application": "way_of_the_tiger_1986_kixx.redirect",
+   "check": "replay IDENTICAL",
+   "scope": "the machine-played recording",
+   "evidence": "games/way_of_the_tiger_1986_kixx.md",
+   "status": "pass",
+   "build": "89e8f8cd"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/way_of_the_tiger_1986_kixx_hooks.asm": "c50151267e596283",
+   "docs/profiles/way_of_the_tiger_1986_kixx.json": "e8698ec0848fa4d1",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "docs/sites/way_of_the_tiger_1986_kixx.json": "582b6486e70a31f9",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "e7f0b3f53e1564e9",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "f8c463eac691af31",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/way_of_the_tiger_1986_kixx.py": "fbf1102b1bf83640",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "73a97a6cdf170967",
+   "proof": "e183dbf4a5ae1e53",
+   "rom": "sinclair",
+   "dispatch": "58d38e3cc97cd062"
+  },
+  "date": "2026-12-19",
+  "accepted": "way_of_the_tiger_1986_kixx",
+  "via": "row",
+  "visible_colour": {
+   "method": "at every copier call the 8 x 8 cells of the play area that hold figure ink (plane 0 left after the scenery in front) are read in the patched machine's ULA bitmap and in the original's; the figure colour then comes from the sprite only",
+   "checked": 20971,
+   "figure": 0,
+   "original": 20971
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/way_of_the_tiger_1986_kixx_hooks.asm": "c50151267e596283",
+   "docs/profiles/way_of_the_tiger_1986_kixx.json": "e8698ec0848fa4d1",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "docs/sites/way_of_the_tiger_1986_kixx.json": "582b6486e70a31f9",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "e7f0b3f53e1564e9",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "f8c463eac691af31",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/way_of_the_tiger_1986_kixx.py": "fbf1102b1bf83640",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "73a97a6cdf170967",
+   "proof": "e183dbf4a5ae1e53",
+   "rom": "sinclair",
+   "dispatch": "58d38e3cc97cd062"
+  },
+  "date": "2026-12-19",
+  "accepted": "way_of_the_tiger_1986_kixx",
+  "via": "row",
+  "visible_colour": {
+   "method": "at every copier call the 8 x 8 cells of the play area that hold figure ink (plane 0 left after the scenery in front) are read in the patched machine's ULA bitmap and in the original's; the figure colour then comes from the sprite only",
+   "checked": 20971,
+   "figure": 0,
+   "original": 20971
+  }
+ },
+ "defer": {
+  "reason": "first round on a machine-played recording only; a person's playthrough is owed before this counts as fully verified",
+  "date": "2026-12-19"
+ }
+}

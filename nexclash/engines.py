@@ -208,6 +208,7 @@ ENGINES = [
     ('freddy_hardest', 'is_freddy_hardest', None),                         # Freddy Hardest (48K game on a 128K snapshot): the figures as hardware sprites
     ('jet_set_willy_2', 'is_jet_set_willy_2', None),                      # Jet Set Willy II (48K): guardians, arrows and Willy as sprites over the game's own back buffer
     ('the_sacred_armour_of_antiriad', 'is_the_sacred_armour_of_antiriad', None),   # The Sacred Armour of Antiriad (48K): colour map shadowed in a Next page
+    ('way_of_the_tiger_1986_kixx', 'is_way_of_the_tiger_1986_kixx', None),   # Way of the Tiger (1986)(Kixx) (48K): the two fighters as sprites over the game's own scenery
 ]
 
 
