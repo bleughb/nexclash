@@ -42,6 +42,7 @@ Moving figures: yes (likely by survey; the preview shows a ship, enemies, bullet
 - Default 5: sprites off while menus, pause or message windows are up.
 - Design asks: effects, see-through, outlines, unconvertible, colour none
 - Approved by standing answers of 2026-12-19 (sha256 f129cded7385b0fcb5321e7527c78cff9994be034b385536cf19f647b23c563c): 2026-12-19, "your list is good"
+- Look owed: 2026-12-19, B2 passed on the bulk picture checks (4 moments, pace 0.96 (emulator); pictures in the run folder's look/); the owner's `- Look: YYYY-MM-DD, <their words>` line clears it
 
 ## B1 build (hooks and a booting build)
 - Hooks: e_plot (JP at plotter.entry 0xB296) records x, y, width, height, mirror flag and graphic pointer (shift table entry, or the override word when 0xA1CC bit 7) in the state page, then runs the displaced PUSH DE / OR A / JP NZ; the plotter's two stores (0xB2F5, 0xB371) are NOP, so the back buffer keeps the scenery. e_commit (JP at copier.exit 0xA482, after the 168-row copy) turns each record into 16 x 16 4-bit sprites (window from x/8 - 1, mirror bytes through the game's table 0xAE52), hides the last commit's unused sprites, clips to the copier window (columns 1-30, lines 24-191).
