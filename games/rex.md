@@ -2,7 +2,7 @@
 <!-- Copy to games/<game>.md at stage 0, replace every <...>, keep the section names and line forms. -->
 
 ## Next session
-Stage: A0 done, engine unknown (stage 1 would be a new engine). Inputs: rex.z80 sha 1d4b9deafe5d, rex.rzx sha a4c6a1521282, 15706 frames analysed (person recording). A1 (bulk): design written, plotter 0xB296, card patch.scratch-redirect. Start with: stage B1.
+Stage: B1 done (engine nexclash/rex.py, hooks asm/rex_hooks.asm, sites docs/sites/rex.json "register": true). Inputs: rex.z80 sha 1d4b9deafe5d, rex.rzx sha a4c6a1521282. B1 auto --quick 2000: plain + sprites boot OK, verify IDENTICAL (1947 plots, 348 commits, 81940 sprite pixels), unit 24 cases PASS, 3 negatives caught. Start with: stage B2 (record, picture checks, pace).
 
 ## Snapshot and start (0b)
 128K, 7FFD 0x10 (ROM 1, bank 0 at C000, screen 5), PC 0xDB1A (RAM), IM 1, DI, SP 0x618E, border 0. Plain-.nex boot line: rex.nex tail at 0x5B00 (printer buffer unused); simulated boot not run (nextboot.check is 48K only).
@@ -41,9 +41,19 @@ Moving figures: yes (likely by survey; the preview shows a ship, enemies, bullet
 - Design asks: effects, see-through, outlines, unconvertible, colour none
 - Approved by standing answers of 2026-12-19 (sha256 f129cded7385b0fcb5321e7527c78cff9994be034b385536cf19f647b23c563c): 2026-12-19, "your list is good"
 
+## B1 build (hooks and a booting build)
+- Hooks: e_plot (JP at plotter.entry 0xB296) records x, y, width, height, mirror flag and graphic pointer (shift table entry, or the override word when 0xA1CC bit 7) in the state page, then runs the displaced PUSH DE / OR A / JP NZ; the plotter's two stores (0xB2F5, 0xB371) are NOP, so the back buffer keeps the scenery. e_commit (JP at copier.exit 0xA482, after the 168-row copy) turns each record into 16 x 16 4-bit sprites (window from x/8 - 1, mirror bytes through the game's table 0xAE52), hides the last commit's unused sprites, clips to the copier window (columns 1-30, lines 24-191).
+- Placement: buffer row y is screen line y + 8 (the copier's row table at 0xACCA, read: line 24 + i, column 0 for all 168 rows).
+- Machine facts (read, B1): no OUT to 0x7FFD in executed code (only 0xFE and the AY at 0xD4F4/0xD4F8), no ROM code executed, LD A,R at 0xB9A7, 0xBC30, 0xC3EE, 0xC409 (+1): R is handed back (HLIB_R_IN/OUT, DELTA 119 / 118 measured equal over 2000 frames).
+- Hooks: alt ROM image 1 at 0x2800 (816 bytes), state page 21 mapped at slot 0 inside a hook (NextReg 0x50), tail in the printer buffer 0x5B00 (ROM paths: never read before written).
+- Differential check (step 6), 2000 frames: registers incl. R, memory (the patched plot leaves the buffer unwritten), sprite pixels against the figures plotted since the last commit: no mismatch. Hook time at commits about 19,300 T (3.5 MHz equivalent) per commit, 348 commits in 2000 frames: about 5% of the run; pace not measured yet (B2).
+- Colour: the ink (and bright) of the screen cell under each tile's middle at commit time (standing answer item 4: what the screen shows); not yet compared with the original picture (B2 picture checks).
+- Not covered: sprites stay as last committed while a screen is drawn without the copier 0xA432 (0xA556 full-screen copy, menus: Default 5 not yet met); shots (0x9F9B) and effects stay on the ULA by the standing answer.
+
 ## Lessons
-- [none: stage 0 survey only, no approach failed] failed: none
-- [none: survey ran as documented, nothing new] worked: none
+- [local: first build matched; no approach failed in this stage] failed: none
+- [card patch.scratch-redirect] worked: NOP the plotter's buffer store (same flags and registers) plus a record hook at entry and a commit hook at the copier tail; the verifier compares sprite pixels with figures rebuilt in Python from the plot arguments, which caught all three planted faults.
+- [tool] process: the replay's 128K memory (skoolkit pagingtracer.Memory) cannot be sliced; join its 4 slot arrays (memory.memory[0..3]) for a 64K copy per event.
 
 ## Friction
 - reuse: [none: nothing to reuse yet]
@@ -51,9 +61,10 @@ Moving figures: yes (likely by survey; the preview shows a ship, enemies, bullet
 - environment: the batch checkout was the 1.2.0 release zip (no .git, no bulk mode); A1 re-cloned v1.3.0 and restored the A0 files by hand. scan --range on C000-FFFF of a 128K snapshot needs bankN: and fails with a traceback, not a usage line; the A1 page does not mention it.
 - hand-rolled: [none: no missing command]
 - scratch: [none: no scratch scripts]
+- B1: negative controls over the first 300 frames never reach this game's plotter (first plot after about 1000 frames): run them over the quick frames.
 
 ## Technique use
-- [none: no card or probe used this stage]
+- card patch.scratch-redirect: applied in B1 (stores NOP, record + commit hooks); verify IDENTICAL over 2000 frames.
 
 ## Lesson use
 - lesson.back-buffer-displayed-frame: read (survey list); applied in the B1 plan (sprites placed after 0xA432).
@@ -62,3 +73,4 @@ Moving figures: yes (likely by survey; the preview shows a ship, enemies, bullet
 - stage 0 (A0): survey of 15706 frames, GATE OK, 1 machine-played call.
 - 2026-12-19 stage 0 (intake: survey, gate, notes).
 - 2026-12-19 A1 (bulk, Claude Code Opus): back buffer writers scanned, plotter 0xB296 read, card patch.scratch-redirect.
+- 2026-12-20 B1 (bulk, Claude Code Opus): sites table, hooks, engine; auto --quick 2000 PASSED (boot OK both, verify IDENTICAL, unit PASS, 3 negatives caught).
