@@ -479,8 +479,10 @@ def cost(rig, c, kind, extra, n0):
         blk = rig.state[V_W] * rig.state[V_H] + 128 * n
     elif kind == 'figure':
         blk = 128 * n
-    else:
+    elif kind == 'commit':
         blk = 5 * rig.state[V_SHOWN]
+    else:
+        blk = 0
     st = rig.cost.setdefault(kind, {'calls': 0, 'T': 0.0, 'worst T': 0.0, 'bytes': 0, 'frames': collections.Counter()})
     st['calls'] += 1
     st['T'] += extra
@@ -861,9 +863,8 @@ def auto(a, z80, name, out, say):
     outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': {}}
     json.dump(outs, open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
     rz = list(a.rzx or [])
-    if not rz:
-        ok = False
-        say('Verify    : no recording: nothing verified')
+    if not rz:                                  # a rebuild (records, mkrecord): the build and its boot checks only
+        say('Verify    : no recording: build only, nothing verified')
     for i, r in enumerate(rz):
         ok = _verify_rec(patch, r, getattr(a, 'quick', None), say, i == 0) and ok
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))

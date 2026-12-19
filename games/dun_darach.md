@@ -1,5 +1,7 @@
 # dun_darach (48K, Dun Darach, Gargoyle Games isometric-style arcade adventure)
 
+Techniques: `patch.isr-deferral`
+
 ## Next session
 Stage: B2 full verifier (bulk), B3 next once the owner's Look line is in. Inputs: dun_darach.z80 md5 970d6a54, dun_darach.rzx md5 ac0bb878 (420366 frames). Start with: B3; step 0 of B2 (merge origin/main) was skipped (no network in the batch): B3 does it first.
 
@@ -39,7 +41,7 @@ Stage: B2 full verifier (bulk), B3 next once the owner's Look line is in. Inputs
 - Default 1: met: the hero (0x9F16 via 0x9FDD JP e_hero, every caller) and the street people (0xA992 A=0 from 0xA7E4 CALL e_fig) are sprites; A=1 street furniture stays scenery (plan); 20000-frame verify IDENTICAL
 - Default 2: met: the scroll, columns, furniture, status panel and attribute row are the game's own ULA drawing; the build only NOPs the four figure stores (verify: buffer and screen identical outside the figures)
 - Default 3: met: the sprites of each cycle are staged in the game's draw order (street people before or after the hero by (0xB160) bit 1) and shown in that order, later on top; verify compares the shown pixels at every window copy
-- Default 4: met: per window copy the verify reads the ink the original shows under each figure's set pixels (black on cyan 0x28 at every one of 89275 moments of the whole 420366-frame recording, tools/probes/dun_darach_colour.py; 214 hero moments all in ink = paper = black cells, ignored) and checks the sprite colour against it (3911 moments to frame 20000, negative 'wrong colour')
+- Default 4: met: per window copy the verify reads the ink the original shows under each figure's set pixels (black on cyan 0x28 at every one of 89275 moments of the whole 420366-frame recording, colour probe in the run folder; 214 hero moments all in ink = paper = black cells, ignored) and checks the sprite colour against it (3911 moments to frame 20000, negative 'wrong colour')
 - Default 5: not covered: the recording shows no menu, pause or message window over the play window after the start (420366 frames: the only other screens are area changes, redrawn by the 0x8117 JP copier, which now commits the sprites of that copy); the title menu at the start shows no sprites (setup hides all 128); a return to the title after game over is not in the recording
 - Approved by standing answers of 2026-12-19 (sha256 f129cded7385b0fcb5321e7527c78cff9994be034b385536cf19f647b23c563c): 2026-12-19, "your list is good"
 ## B1 build (hooks, sites, verify)
@@ -51,43 +53,42 @@ Stage: B2 full verifier (bulk), B3 next once the owner's Look line is in. Inputs
 - Not covered / risks: hooks run with interrupts off (a frame interrupt inside a hook is lost: FRAMES pacing at 0x7A2A; hooks run at 28 MHz); no hook hides sprites when the title, menus or other screens replace the window (not in the first 2000 frames); the no-hero path (0x9F2A JP Z) not reached; R not kept (CMP without R: the game reads no R); visiblecheck report not written yet (B2).
 
 ## B2 verify, colour, pace
-- Verify (20000 frames): VERIFY20K
+- Verify (20000 frames): 193 street figures, 3719 heroes, 104 no-hero (0x9F2A path now reached), 3868 window copies (45 after an area change), 1515023 figure pixels, max 19 sprites, 0 left out: IDENTICAL; units at 4 clocks incl. shifted figures and no-hero; negatives 9 of 9 (hero not made, figures not made, commit shows nothing, scratch not cleared, street stores left on, hero store left on, interrupt not deferred, wrong colour, area-change commit left out)
 - Second copier path: 0x8117 JP 0x795E (screen redraw after an area change, the hero drawn at 0x8114 / 0x810C) -> JP e_commit (site local.copier.jump); without it the previous street's sprites stayed up to 27 frames over the new area (713 such copies in the recording, probe of copy gaps).
 - Interrupts: the hooks keep the caller's interrupt state; an IM 1 interrupt while the state page is at slot 0 lands on isr (page 0x0038: noted, returns with interrupts off) and LEAVE runs the ROM handler (RST 0x38) at the caller's speed: no frame lost. Unit cases inject one inside the hero and figure hooks (instruction 1 and 40): registers, memory, FRAMES +1 as the original with it taken at the event's start; negative 'interrupt not deferred' caught.
-- Visible colour cells (visiblecheck): method: window cells under each figure draw, a cell holds a figure colour when the build's buffer (copied to the ULA) holds figure pixels there; VISIBLE20K.
-- Pace (simulator, 1500 frames, start 1 at 10 and 60, Z held, pass 0x7A3D): PACE1500.
-- Per hook (20000-frame replay, hook time = patched minus original, 3.5 MHz T): COST20K
-- Blitter evaluation: CPU: BLIT20K, below the crossover (lesson.blitter-tiny-copies-cpu: 128-byte pattern uploads and 5-byte attributes; the hook time is the 4-bit conversion through table T1, which the DMA cannot do); the game's window copy (0x790D LDI rows) and RLD scroll stay as they are: pace 0.99 needs no DDMA (core 3.03.00 not needed; no-blitter path is the build).
+- Visible colour cells (visiblecheck): method: window cells under each figure draw, a cell holds a figure colour when the build's buffer (copied to the ULA) holds figure pixels there; 86125 cells checked, 0 still holding a figure colour, 86125 in the original (the figures draw into the buffer the ULA shows, so every cell under them took its colour); colour per copy: 3911 moments, all black 0x00 as the original shows, 1 with no coloured cell.
+- Pace (simulator, 1500 frames, start 1 at 10 and 60, Z held, pass 0x7A3D): no keys 293 / 293 passes (1.00), Z held 293 / 291 (0.99); before the interrupt deferral the Z run was 0.95 (700 frames). Interrupts: none lost in the hooks (deferred).
+- Per hook (20000-frame replay, hook time = patched minus original, 3.5 MHz T): hero 0.19 calls a frame (worst 1), 11218 T a call (worst 12516), 1104 block bytes a call (224 scratch copy + 7 patterns of 128); street figure 0.01 a frame (worst 1), 17307 T (worst 25204), 899 bytes (7 patterns); window copy commit 0.19 a frame, 515 T (worst 721), 36 bytes (sprite attributes); no-hero 358 T, 0 bytes; worst frame 14517: 28335 T in hooks, 2272 block bytes; mean 2354 T and 221 bytes a frame
+- Blitter evaluation: CPU: 221 bytes a frame (worst frame 2272) in blocks of 128 (4-bit pattern uploads), 224 (hero scratch copy) and 5 (sprite attributes), below the crossover (lesson.blitter-tiny-copies-cpu: 128-byte pattern uploads and 5-byte attributes; the hook time is the 4-bit conversion through table T1, which the DMA cannot do); the game's window copy (0x790D LDI rows) and RLD scroll stay as they are: pace 0.99 needs no DDMA (core 3.03.00 not needed; no-blitter path is the build).
 - Not covered: Default 5 (above); the A=1 furniture copies (scenery by design); R not kept (the game reads no R).
 
 ## Lessons
 - [local: second copier entry found by gap probe] failed: B1 hooked only the main loop's CALL 0x795E; the area-change redraw reaches the copier by JP at 0x8117, so stale sprites stayed over the new area; found by listing gaps between commits over the whole recording (713). Warning sign: `refs` of the copier lists two callers.
-- [card patch.isr-deferral] worked: an isr stub at the state page's 0x0038 plus RST 0x38 in LEAVE keeps every frame interrupt with the hooks' interrupts on; pace with Z held went 0.95 -> 0.99 (simulator, 1500 frames).
+- [card patch.isr-deferral §Contract] worked: an isr stub at the state page's 0x0038 plus RST 0x38 in LEAVE keeps every frame interrupt with the hooks' interrupts on; pace with Z held went 0.95 -> 0.99 (simulator, 1500 frames).
 - [local: colour proof over the whole recording] process: a probe over all 420366 frames read the ink under every figure at every window copy (always black on cyan) before keeping one colour; the verify repeats it per copy and a 'wrong colour' negative proves it can fail.
 - [local: alternate registers equal by construction here] failed: negative control 'alternate AF not kept' was never caught (2 runs): the copy's last EX AF,AF' leaves the graphic's RLD value, not buffer data, so AF' matches the plotter's anyway; replaced by 'scratch not cleared'. Warning sign: trace what each EX AF,AF' leaves before choosing a control.
 - [local: shared plotter with shifts and clipping] worked: the game's own plotter copied into the hook page and run against a clean scratch buffer gives the figure's exact pixels; the sites table pins the whole routine's bytes.
 - [local: first 2000 frames take no shifted figure] process: unit cases from captured figure states with the record's x moved one nibble reach the plotter's shifted path (EXX, EX AF,AF', RRD/RLD) the recording's start never takes.
 - [none: survey ran clean on first check] failed: none this stage.
 - [none: nothing new beyond the template flow] worked: none this stage.
-- [local: survey writer ranking named the scroller first] process: the largest back buffer writer 0x7CD4 is the 4-pixel RLD/RRD scroll of the whole buffer, not a figure composer; the figures are 0x9F16 (hero, fixed position) and 0xA992 (street people), each with a save-under erase (0x9FE6, 0xAC2D). Read the writers' code before naming a plotter.
+- [tool nexclash.survey] process: the survey writer ranking named the scroller first: the largest back buffer writer 0x7CD4 is the 4-pixel RLD/RRD scroll of the whole buffer, not a figure composer; the figures are 0x9F16 (hero, fixed position) and 0xA992 (street people), each with a save-under erase (0x9FE6, 0xAC2D). Read the writers' code before naming a plotter.
 
 ## Friction
-- reuse (B1): [backlog] the patched-machine helpers (_Ov, _OvP, _alt, _nm, _bind, _run) were copied from el_misterio_del_nilo; a shared hooklib helper for an alt-ROM + state-page verifier would save the copy.
-- reuse: [none: nothing reused at stage 0]
-- retries: [toolkit: RLD not seen as a memory write] check refused `Evidence: 0x7D14 RLD` (the scroll's real store, RLD writes (HL)) as "touches no memory"; cited 0x7D40 LDIR of the same routine instead (notes test, no attempt spent).
+- reuse: [local: no shared alt-ROM state-page verifier helper yet] (B1) the patched-machine helpers (_Ov, _OvP, _alt, _nm, _bind, _run) were copied from el_misterio_del_nilo; a shared hooklib helper for an alt-ROM + state-page verifier would save the copy.
+- retries: [tool tools/runner.py] (A1) the notes test refused `Evidence: 0x7D14 RLD` (the scroll's real store, RLD writes (HL)) as "touches no memory"; cited 0x7D40 LDIR of the same routine instead (notes test, no attempt spent).
 - environment: [local: release zip has no .git] the 1.2.0 zip checkout was replaced by a v1.3.0 clone with the A0 files copied across before A1 (bulk driver step).
 - hand-rolled: [none: no missing command]
 - scratch: [none: no scratch scripts]
-- B2 retries: [toolkit: pacerun _name int(v, 0)] `python -m nexclash.pacerun --profile` crashed on hook syms without 0x (asm2profile keeps the profile's own format); this profile's syms now carry 0x.
-- B2 environment: [local: batch has no network] step 0 (git fetch / merge origin/main) skipped: the batch forbids network use.
+- hand-rolled: [tool nexclash/pacerun.py] (B2) `python -m nexclash.pacerun --profile` crashed in _name (int(v, 0)) on hook syms written without 0x (asm2profile keeps a profile's own format); this profile's syms now carry 0x, so the B2 pace report reads it.
+- environment: [local: the batch forbids network use] (B2) step 0 (git fetch / merge origin/main) skipped; B3 does it first.
 
 ## Technique use
-- [none: no card or probe used this stage]
+- patch.isr-deferral: used: (B2, rev 3) the hooks keep interrupts on, an IM 1 interrupt with the state page in is noted by a page isr and run at LEAVE (RST 0x38); a colour probe kept in the run folder (the ink under every figure over a whole recording; not in the repo: no probe smoke test).
 
 ## Lesson use
-- lesson.count-moving-figures-not-plotter-records: 0xA992 also copies unmasked street furniture (A=1, 3072 calls) beside the street people (A=0, 193 calls); only the masked callers become sprites.
-- lesson.back-buffer-displayed-frame: the copy 0x795E runs before the erase and redraw; sprites follow the displayed frame (B1).
-- lesson.figure-colour-cells-read-back-as-map: noted as a B1 check (buffer readers listed in Risk).
+- lesson.count-moving-figures-not-plotter-records: used: 0xA992 also copies unmasked street furniture (A=1, 3072 calls) beside the street people (A=0, 193 calls); only the masked callers become sprites.
+- lesson.back-buffer-displayed-frame: used: the copy 0x795E runs before the erase and redraw; sprites follow the displayed frame (B1).
+- lesson.figure-colour-cells-read-back-as-map: used: noted as a B1 check (buffer readers listed in Risk).
 
 ## Stage log
 - 2026-12-19 stage 0 (intake: survey, gate, notes).
