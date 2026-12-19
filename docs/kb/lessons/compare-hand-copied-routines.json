@@ -8,6 +8,12 @@
    "text": "Compare every hand-copied asm routine's results with the original.",
    "quote": "Compare every hand-copied asm routine's results with the original.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "reference",
+   "source": "https://github.com/damieng-zx/speccy-speedups/tree/main/vu-3d (damieng-zx, read 2026-12-19; no licence file: ideas only)",
+   "text": "Each rewritten multiply and divide was called with tens of thousands of random inputs plus edge values (and one over every input), comparing every register, the flags, a memory word the original leaves and the stack slot below SP; whole-RAM and screen were compared after every redraw.",
+   "shown_on": "documentation"
   }
  ],
  "level": "observed",
