@@ -1,5 +1,7 @@
-# nexclash - colour-clash-free ZX Spectrum games on the Spectrum Next
-
+# nexclash - not quite 100% colour-clash-free , but pretty close ZX Spectrum games on the Spectrum Next
+# note, no game has been 100% human tested, for that, we need YOU.
+# that means qantifiable and actionable feedback.
+# "not right" is useless, "bullets move wrong, should be curved" i can work with.
 **AI agent: open `AGENTS.md` and follow it.**
 **Person:** install once (below), run `python nexclash.py patch MyGame.z80` on your own snapshot, and share the `.nxc` it writes
 (or, for a game that is not supported yet, the stage runner below and CONTRIBUTING.md).
@@ -38,7 +40,7 @@ credit line and is saved for later builds (or set `NEXCLASH_PATCH_BY`). Optional
 "Ocean, 1986"`, `--pok cheats.pok` (default `MyGame.pok` beside the snapshot), `--target-file` (the
 name players have the game under; default the snapshot's own, best in TOSEC style), `--no-nxc`.
 Open the `.nxcr` with the patch and your original in NXC Workbench: options, verified layouts, mapped
-assets ([docs/formats/NXCR-EXPORT.md](docs/formats/NXCR-EXPORT.md)). `--no-nxc` skips the pair.
+assets ([docs/formats/NXCR-EXPORT.md](docs/formats/NXCR-EXPORT.md)).
 The `.nxc` carries the proof the report gives (`PRF1`), and says "not verified" when there is none.
 The last lines tell you how far it is proven:
 - **Recognised snapshot** - check whether the output matches the reference; see the game notes for its verification and hardware coverage.
@@ -57,7 +59,7 @@ verified MD5s).
 python tools/runner.py -d FOLDER init --snapshot MyGame.z80 --rzx MyGame.rzx
 ```
 (FOLDER outside the checkout; a maintainer with the analysis done adds `--path maintainer --start B1`), then `next` and `check`:
-the stage runner of AGENTS.md prints each stage's page and exit test for any AI assistant that can run code. When it works:
+the stage runner of AGENTS.md prints each stage's page and exit test for any AI assistant that can run code (bulk: docs/BULK.md). When it works:
 ```
 python nexclash.py contribute MyGame --report MyGame_session/MyGame_nexclash/MyGame_report.txt
 ```
@@ -105,8 +107,7 @@ STATUS.md lists every supported game, its engine, what the sprite build does and
 proven (generated from the evidence records, so it is always complete). Games whose engine is
 generic (the Codemasters TID engine: Fantasy World Dizzy, Magicland Dizzy and relocated copies;
 Dizzy V) are recognised automatically; anything else gets a plain `.nex` plus a report to guide
-the next step. New engines (2026-11): three_weeks, starquake, lunar_jetman, robin_of_the_wood, nightshade,
-knight_tyme, spellbound_magic_knight, rambo, ikari_warriors, renegade128 (Renegade).
+the next step.
 
 Existing games are frozen: each builds what it was validated against. Improvements come as opt-in
 reworks, each with its own proof and version (games/<game>.md "Rework"):
@@ -188,4 +189,4 @@ ULA). Snapshot at the title screen; Fuse autosave snapshots in the RZX are strip
 ### Rainbow Islands (128K)
     python nexclash.py auto rainbow.z80 --rzx my_play.rzx --no-record [--ink white] [--outline black|blue|transparent|#RRGGBB] [--class-colours map.json]
 Outputs rainbow.nex (plain) and rainbow_sprites.nex. Plain 128K conversion of other games:
-`python nexclash.py convert game.z80 --tail ADDR` (ADDR below 0xC000, proven unused). Autosave snapshots in the RZX are stripped automatically.
+`python nexclash.py convert game.z80 --tail ADDR` (ADDR below 0xC000, proven unused).

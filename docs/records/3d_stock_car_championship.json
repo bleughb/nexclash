@@ -303,7 +303,11 @@
   "docs/profiles/3d_stock_car_championship.json",
   "asm/stock_car_3d_hooks.asm"
  ],
- "shared_data": [],
+ "shared_data": [
+  "asm/lib/dzx0.inc",
+  "asm/lib/nxb_l2zx0.asm",
+  "asm/lib/nxb_reader.asm"
+ ],
  "rebuild": {
   "args": [
    "--no-record"
@@ -338,7 +342,7 @@
   "engine_col": "stock_car_3d (3d_stock_car_championship.md)",
   "build": "3d_stock_car_championship_sprites.nex 6edc58d5",
   "software": "RZX IDENTICAL, unit PASS",
-  "hardware": "plays fine on a real Next (owner, 2026-11-17)",
+  "hardware": "KS3: 1.2 played by the owner 2026-12-16 (test build, the pack's path written in), good; plays fine on a real Next (owner, 2026-11-17)",
   "next": "human recording; checklist with each option on"
  },
  "checks": [

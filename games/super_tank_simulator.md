@@ -3,17 +3,11 @@
 Techniques: `detect.pacing-structure`, `detect.gameplay-screen-readers`, `detect.routine-removal`, `patch.whole-altrom-image`, `patch.restore-speed`, `patch.iff-safe-read`, `patch.display-atomic-switch`, `patch.native-renderer-own-pages`, `patch.pace-limiter`
 
 ## Next session
-Stage: 4 (hardware)   State: 1.1 (Painted scenery) built, verified and stamped 2026-11-30; test copy in
-"/home/jon/nxc-test/Super Tank Simulator 1.1 test"; 1.0 published (jattree/nxc 0966bb4); neither on hardware.
-1.2: 1.1 + tape start, 2026-12-01
-Inputs: private, nexclash-upstream/reference-local/super_tank_simulator ("Inputs" below; the sprite sheets' MD5s in
-docs/profiles/super_tank_simulator_colours.json)
-Branch: super-tank-scenery (from origin/main 91da3d3b)   Commit: the maintainer's   Checks: selftest --game
-super_tank_simulator --verify --stamp, doccheck, OverSpec pace / flicker / soak (pilot run folder l2/scripts)
-Pending user answers: none
-Start with: the owner's look at the 1.1 test copy (Painted scenery), then the hardware notes
-Read: "Painted scenery (1.1)", "Verification", "Play checks", "Hardware checklist" below
-Open: "Open" below
+Stage: 4 (1.3)   State: 1.3 release candidate + test build in test/Super Tank Simulator 1.3 nxb, not stamped (outputs
+changed: bank 36 listed); 1.2 published   Inputs: reference-local/super_tank_simulator ("Inputs")
+Branch: nxb-super-tank-simulator   Checks: the owner plays the 1.3 test build; then selftest --game
+super_tank_simulator --verify --stamp, doccheck   Pending user answers: 1.3 on the Next
+Start with / Read: "1.3", "Hardware checklist"
 
 ## Inputs
 | Private reference file | Bytes | MD5 |
@@ -63,7 +57,7 @@ machine (0x9AFD probes bank 4): the 48K NEX locks 7FFD, so the game never asks f
   (title, LEVEL, GAME OVER) or the screen (the score strip, rows 21-22).
 
 ## Recording (machine-played; none exists in the RZX archive)
-A look-ahead beam over saved machine states (run folder scripts/beam.py, segC.py): segment A (4,336 frames, the
+A look-ahead beam over saved machine states: segment A (4,336 frames, the
 desert), B (6,200 frames from A's end with Infinite Lives and Immunity POKEd: the front view, level 3, the blue
 fortress), C (2,581 frames from A's end: three deaths, GAME OVER, the title, a new game). Not reached: levels 4-8,
 pickups, Kempston; the high-score entry: super_tank_simulator-hiscore.rzx.
@@ -92,15 +86,13 @@ the last of the start values 0xAB6D copies, 1 -> 2; s2/levelcheat.py). Rapid fir
 Depth: figures in plot order, the later on top.
 
 ## Feasibility
-- Pacing (detect.pacing-structure): unlocked, the update is its CPU time; the plotters keep running at 3.5 MHz and only
-  their stores change: `LD (HL),A` -> `CP (HL)` (same length, T and read cycle; flags dead), at 0xD99C `LD B,(HL)`.
-- Removal (detect.routine-removal; s2/removal.py): the eight figure stores replaced over the bot recording: game RAM
-  outside the buffer and the stack equal at 13,086 of 13,120 frame ends (34: 0x6F41 mid-update, the overrun the
-  original restores); the buffer differs only in draw-to-restore windows. Control (the tile-class writes 0x99BD /
-  0x9A55): desync at frame 800. The figures' pixels are display-only.
-- DMA (docs/DDMA.md): 1.0's show uses the CPU (zxnDMA would save under 0.1%). 1.1's Layer 2 work uses ordinary zxnDMA
-  (every core); the core 3.03 blitter's 2D copy would save about 144 short programs an update: left out, as OverSpec
-  froze The Great Escape on it (nexclash/great_escape.py).
+- Pacing (detect.pacing-structure): unlocked, the update is its CPU time; the plotters stay at 3.5 MHz, only their
+  stores change: `LD (HL),A` -> `CP (HL)` (same length, T and read cycle; flags dead), at 0xD99C `LD B,(HL)`.
+- Removal (detect.routine-removal; s2/removal.py): the eight stores replaced over the bot recording: game RAM outside
+  the buffer and the stack equal at 13,086 of 13,120 frame ends (34: 0x6F41 mid-update, the original's overrun);
+  control (the tile writes 0x99BD / 0x9A55) desyncs at frame 800. The figures' pixels are display-only.
+- DMA (docs/DDMA.md): 1.0's show uses the CPU (zxnDMA would save under 0.1%); 1.1's Layer 2 work ordinary zxnDMA; the
+  3.03 blitter's 2D copy left out (OverSpec froze The Great Escape on it).
 
 ## Build (asm/super_tank_simulator_hooks.asm, nexclash/super_tank_simulator.py, docs/profiles/super_tank_simulator.json)
 - Start: the tape's loader (PC 0x6000). Alt ROM image 1 = Sinclair's ROM with `JP t_feed` at LD-BYTES 0x0556 + the
@@ -115,7 +107,7 @@ Depth: figures in plot order, the later on top.
   pairs); pages 40-45. `python -m nexclash.super_tank_simulator colours SHEET_DIR` re-reads the sheets.
 - Military scenery: FLASH on the panel's cells and the level's tile colours (t_attr 0xAA56), ULA+ palettes 2 / 3 the
   military set (SCENERY in the module).
-- Memory: banks 5, 2, 0, 10 (stub), 12-13, 16-18 (tape), 20-22 (atlas); 1.1 adds runtime pages 48-71: a 1MB Next.
+- Memory: banks 5, 2, 0, 10 (stub), 12-13, 16-18 (tape), 20-22 (atlas); 1.1 adds runtime pages 48-71, 1.3 bank 36 (the reader) and pages 74-81: a 1MB Next.
 
 ## Painted scenery (1.1, option 'painted')
 - Layers: sprites over Layer 2 over the ULA (SLU). Layer 2 256 x 192 x 8 bits, two buffers (banks 24-26, 27-29) shown
@@ -131,16 +123,15 @@ Depth: figures in plot order, the later on top.
   Layer 2 (NR 0x12) in the sprite burst. A wipe's rows (0xA8D9) copy the same bytes shadow -> shown buffer. The strip:
   the screen printer's characters in the painted font, both buffers, one already shown not drawn again. A figure left
   in the buffer (never in the recordings) is a see-through hole.
-- Art: 20 pages (7 tile sections, the panel in both buffers, the font) ZX0-packed (14,638 bytes) in the start state's
-  RAM at 0x8900, unpacked by t_feed at the SCREEN$ before the main block's load writes over it (a toggle may not add
-  banks). The toggle changes banks 0, 2, 10 (the stub's register block follows the hooks), 12 and 13.
+- Art: 20 pages (7 tile sections, the panel in both buffers, the font); 1.1-1.2 carried them ZX0-packed in the start
+  state's RAM (t_feed unpacked them), 1.3 reads them from the pack. The toggle changed banks 0, 2, 10, 12 and 13.
 - Pace (patch.pace-limiter): the blit (0x946E-0x951D, 68,400 T contended: OverSpec's profile; BLIT16 4,880) runs at 28
   MHz inside a window that does the Layer 2 work and waits out the original's time; the outside hooks add a constant
   a call to the debt (TILE16 22, CHR16 26 + GLYPH16 30, SHIFT16 23, PLOT16 21, SHOT16 18 sixteenths of a line,
   calibrated in OverSpec's lockstep pace), repaid by the next window. The tile hook (about 40 an update) queues at the
   caller's speed with only page 27 mapped (slot 3: the handler never reads 0x6000-0x7FFF), so it never holds
   interrupts off; so do the strip's already-shown characters and the screen printer's bytes.
-- Default build: byte for byte 1.0 (8c0108dbc12e7e94855c4bc95867f67b). The painted build is its own assembly (profile
+- Default build: byte for byte 1.0 (8c0108dbc12e7e94855c4bc95867f67b) to 1.2; 1.3 also lists bank 36 (zeros). The painted build is its own assembly (profile
   section painted_hooks: the same source with PAINTED defined).
 
 ## Verification (selftest --game super_tank_simulator --verify --stamp)
@@ -177,34 +168,37 @@ Depth: figures in plot order, the later on top.
   49,152 pixels differ in each (l2/scripts/mockcheck.py).
 
 ## Play checks
-1.1 in OverSpec, headless and offscreen, through its MCP server (l2/scripts/osmcp.py); JNext was not needed.
+1.1 in OverSpec, headless, through its MCP server (l2/scripts/osmcp.py).
 - Pace (os_pace.py: the original against the build in lockstep, E set at the control reader's return 0x91B7 /
   0xDE13 from a seeded schedule, lives and immunity POKEd in both): level 1, 400 updates, state equal at each: +0.33% (quiet -0.66%, busy +0.90%, worst 20-update window +2.11%); with Enhanced +0.34%; the front
   view -0.27% (worst window +0.47%). 1.0 the same way: +1.48%.
 - Interrupts (os_irq.py, the 1,000th handler entry): level 1 driving 40.13 a second (original 37.91), standing 37.06
-  (34.25); the front view 43.40 (43.22) firing, 43.07 (42.84) standing. The original loses 14-32% (its notes and blit
-  hold interrupts off); the painted window is shorter by the hooks' time, so it loses fewer: the music up to 8%
-  quicker in level 1.
+  (34.25); front view 43.40 (43.22) firing, 43.07 (42.84) standing. The original loses 14-32% (notes and blit hold
+  interrupts off); the shorter painted window loses fewer: the music up to 8% quicker in level 1.
 - Flicker (os_flicker.py, 300 frames, keys held): level 1 78 changed frames, 21 two in a row, no one-frame transients
-  (original 82, 29, none); front view 60, 23, 4 transient frames (original 63, 26, 3): the hit flash (see-through,
-  the original's colours) and the gunsight.
+  (original 82, 29, none); front view 60, 23, 4 transients (original 63, 26, 3): the hit flash and the gunsight.
 - Soak (os_soak.py, 15 emulated minutes, seeded keys, a picture and the PC every 25 frames): no freeze or crash;
   1,206 distinct pictures of 1,800, longest still run 26 samples (the original 1,128, 29); PCs in game code, hooks
-  and ROM; the pictures show play, deaths, game over and new games.
+  and ROM.
 - Captures from the 1.1 menu (os_caps.py): the desert, the front view, the blue fortress (level 3 POKEd), each with
-  Enhanced too (the test copy's captures).
+  Enhanced too.
 - 1.0 (JNext, docs/CHECKS.md): pace +1.29% (hooks 0.65 ms an update), interrupts 49.82 a second in both; the
   longest interrupt gap 59.9 ms against the original's 39.9 (its notes and the blit, about 55,000 T, hold
   interrupts off; the hooks moved them and two met once in 200 updates); no flicker; soak clean.
 
 ## NXC and test copy
 - `python -m nexclash.super_tank_simulator nxc REFERENCE_DIR BUILD_DIR OUT.nxc`: the TOSEC .tap, --start tape_start,
-  --tape-bank 16..18; Enhanced the colours line; toggles Painted scenery (display), Infinite lives, Immunity,
-  Start at level 2 (logic); build_screen = .tap offset 191; version 1.2. All 31 combinations rebuild exactly. The Painted
-  scenery set: 28,765 bytes in 5 banks, 17,038 stored (the .nxc 48,105 bytes with its notes).
-- Notes (l2/scripts/nxc_finish.py): build, nex_md5 (the default's), nexclash, changes, tested, replay, display and
-  pace lines; the .nfo by the patch repo's make_nfo.
-- OverSpec attract preview (previews/9434): 1.0's reel kept.
+  --tape-bank 16..18; Enhanced the colours line; toggles Painted scenery (display), Infinite lives, Immunity, Start
+  at level 2 (logic); build_screen = .tap offset 191. 1.2: all 31 combinations rebuilt; the Painted scenery set 17,038
+  bytes stored. 1.3: the evidence folder's make_release.py (INF1 nxb last; 32 combinations).
+- Notes: build, nex_md5, nexclash, changes, tested and PRF1 lines; the .nfo by the patch repo's make_nfo. OverSpec
+  attract preview (previews/9434): 1.0's reel kept.
+
+## 1.3: Painted scenery read from the picture pack (branch nxb-super-tank-simulator, 2026-12-16)
+1.2's menu. The painting left the .nxc (its set now 5,375 bytes) for the one entry of the .nxb beside it, read once
+at start-up by the shared reader in bank 36: about 367 ms (18.3 frames), never in play. Without a good entry P_ON is
+0, the painted sites are cut, the game plays as the default build (verified: missing_view). The rest:
+evidence/2026-12-16-nxb-super-tank-simulator/README.md.
 
 ## Hardware checklist
 1.1 Painted scenery (option 3): the painted panel from the title on; the window see-through on the title, LEVEL,
@@ -213,9 +207,10 @@ the game (scenery and figures in step, no stale edge rows); the score strip in t
 flash in the game's colours; the wipes; with Enhanced; speed and music against 1.0.
 1.0: the menu and the loading picture; figures, shots and explosions in both views, nothing left behind; Enhanced;
 Military scenery (1.0 test copy); each cheat; the high-score entry; speed and sound; F8 speeds.
+1.3 (test build, key 3): the painting with the .nxb beside the patch; without it the game's own scenery.
 
 ## Open
-- Hardware: not tried (1.0, 1.1).
+- Hardware: 1.2 played by the owner on a KS3, 2026-12-02: good. 1.3 not yet.
 - 1.1: level 1 takes 6-8% more interrupts than the original in OverSpec (the music a little quicker).
 - 1.1: Military scenery has no menu line (4 toggles); rapid fire left out for the same reason.
 - Later levels (4-8) are in no recording: their tiles are painted and mirrored like the others.
@@ -241,8 +236,8 @@ Military scenery (1.0 test copy); each cheat; the high-score entry; speed and so
 - [local: the fortress reached by trial, not by a replayed path] Open-loop keys reached it 3 times in 8 (observed).
 - [tool nexclash.dma] An overlapping move upwards (the shadow's 0xCCFF / 0xCC8D) needs the zxnDMA's decrement mode;
   the model now takes WR1 0x04 / WR2 0x00 (observed: dma_check passes).
-- [local: a toggle cannot add banks] nxc.py refuses it; the art went ZX0-packed into the start state's own RAM and is
-  unpacked at the SCREEN$ (observed: all 31 combinations rebuilt).
+- [local: a toggle cannot add banks] nxc.py refuses it; 1.1-1.2 packed the art into the start state's own RAM,
+  unpacked at the SCREEN$ (observed: all 31 combinations rebuilt); 1.3 reads it from the .nxb.
 - [card patch.native-renderer-own-pages §Use] A back-buffer game needs no renderer: mirror its own buffer writes at 8
   bits a pixel; an independent model checked against the buffer's bits at every blit verifies it (observed: every
   window pixel explained, the mock-up frames equal; the card lists the game).
@@ -253,6 +248,10 @@ Military scenery (1.0 test copy); each cheat; the high-score entry; speed and so
   an empty shadow: 3 of 8 painted negative controls passed; now the patch's own code, a painted shadow (observed).
 - [local: OverSpec keeps a game's state in its data folder] A second load resumed the first session: a fresh
   --data-dir a run (observed).
+- [local: a simulated boot has no card: 1.3's loader and boot checks use missing_view] (1.3)
+
+## Lesson use
+- [none: 1.3 read no shared lesson; the reader's checks follow docs/formats/NXB.md]
 
 ## Technique use
 - detect.pacing-structure: helped (unlocked 3 to 8 frame updates; the stores kept, not skipped)
@@ -267,12 +266,12 @@ Military scenery (1.0 test copy); each cheat; the high-score entry; speed and so
 - patch.pace-limiter: used (1.1: the blit's window at 28 MHz, the outside hooks' constant debt)
 
 ## Friction
-- reuse: [tool nexclash.hooklib] NextModel (with its DMA model) under both verifiers; simpool; nextboot.boot for the
+- reuse: [tool nexclash.hooklib] NextModel (its DMA model too) under both verifiers; simpool; nextboot.boot for the
   loader and the unpacked pages; check_paint.py's own scene for the mock-up check
 - retries: [local: the installer's unit case first watched ports through a replaced method the simulator had bound at
   set_tracer; 1.1: shadow_in clobbered the wipe's destination, hlib_debt_open DE (both caught by the verifier)]
 - environment: [local: OverSpec's MCP server: pace with lockstep input (registers set at the control reader's return),
-  flicker, soak and captures headless; its keys tool lets go when the debugger stops]
+  flicker, soak and captures headless; its keys tool lets go when the debugger stops; 1.3's full verify ~3 h, loaded]
 - hand-rolled: [local: the tape .nxc chain is make_nxc (TAP1, tape banks, colours line, toggles)]
 - scratch: [local: pilot run folder runs/super_tank_simulator/to-test/s2 (1.0) and l2/scripts (1.1)]
 
@@ -282,3 +281,4 @@ Military scenery (1.0 test copy); each cheat; the high-score entry; speed and so
   controls, OverSpec pace / interrupts / flicker / soak / captures, mock-up check, .nxc, test copy), about 7 h,
   about 350 tool calls, 0 owner messages.
 - 2026-12-01: 1.2 (tape start), 1.5 h.
+- 2026-12-16: 1.3 (the .nxb picture pack).

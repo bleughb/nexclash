@@ -756,8 +756,19 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
         from skoolkit.simulator import R1
         mem[handle_address] = 0x7e
         position = len(retained_file)
+    def no_file():
+        # A set-up that opens a file of its own on the card (3D Stock Car's picture pack): the boot has no card, so the
+        # call fails as for a file that is not there (esxDOS: carry, A = 5), and the build must start all the same.
+        if mem[R[24]] != 0xcf or not st['nr'].get(10, 0) & 16 or mem[(R[24] + 1) & 65535] != 0x9a:
+            return False
+        from skoolkit.simulator import R1
+        R[0], R[1] = 5, R[1] | 1
+        R[15] = R1[R[15]]
+        R[24] = (R[24] + 2) & 65535
+        return True
     while after is not None and R[24] != after:
-        ops[mem[R[24]]]()
+        if not no_file():
+            ops[mem[R[24]]]()
         n += 1
         if n > limit:
             raise RuntimeError('boot did not reach the tail %d (at %d)' % (after, R[24]))
@@ -781,7 +792,7 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
             R[1] &= 254
             R[15] = R1[R[15]]
             R[24] = (R[24] + 2) & 65535
-        else:
+        elif not no_file():
             ops[opcode]()
         n += 1
         if n > limit:

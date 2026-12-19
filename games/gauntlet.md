@@ -1,13 +1,28 @@
 # Gauntlet (US Gold, 1986; 48K code, the 128K's AY)
 
 ## Next session
-Stage 3 produced the 1.4 private tape test copy on 2026-11-28. The title and selection pages use Layer 2. The four class score tables, live initials and six projectile families have new paint. The owner played 1.3. The 1.4 board test is pending.
-Inputs (private, pilot runs/gauntlet/reference_files/gauntlet): gauntlet_start.z80 + .rzx (the archive's Main Title
-recording cut at frame 72) and the US Gold tape's two sides; gauntlet_p1.z80 + .rzx; gauntlet_b1, b2, b10;
-gauntlet_colours.json (the painted map); 28 more block recordings in the run folder
-Branch: gauntlet-enhanced-front. Checks: selftest --game gauntlet / gauntlet_tape --verify --stamp, doccheck.
-Start with the owner's review of the tape test copy. See "Painted tape front end" and "Open".
-NXC 1.6 (2026-12-01): the fix off plays with no tape ("Fix off with no tape"); the owner's test is pending.
+NXC 1.7 (2026-12-16, "1.7"): a candidate and a test build in test/Gauntlet 1.7 nxb, not played on a Next; the
+stamp is owed. Inputs (private): specnext reference/gauntlet and the front sheets (see "1.7"). Checks: selftest
+--game gauntlet / gauntlet_tape, doccheck.
+
+## 1.7: the front end from the .nxb (2026-12-16)
+Jon, 2026-12-16: the five painted front-end pages go in a .nxb behind Painted scenery; without it, the game's own
+screens; playfield and panel stay in the base; paintings credited to Jon Attree. He asked for the line on by default;
+every toggle starts `[OFF]` in the format, so it starts off.
+- Banks 31-46 are zeros in every build. Bank 3's lower page (page 6; the game never pages bank 3) holds the shared
+  reader and the job. The set-up's `front_pack` calls `nxb_run` once, before the title: each entry (kind 1, 1-5)
+  read into pages 16-18 (24K at most), CRC and its six strip lengths checked, each zx0 strip unpacked to exactly 8K
+  in its picture's banks, the hero selection's centre and pointers built into pages 62-63. A failed entry leaves
+  its pages empty: that screen is the game's own. Nothing is read in play.
+- INF1 `nxb=gauntlet-1986 gauntlet.front.1 2 3:1024`; `NEXCLASH_PACK_PATH` makes a test build. Codec
+  nxc.layer2-256x192-zx0@1 (new). Pack: 26,234 bytes.
+- Menu: the standard main line Colour clash fix (1.6: "Painted graphics"); with two toggles the loader shows 7 of
+  the 8 cheats (No non-generated enemies has no line).
+- The owner's sheets, read back from 1.6's banks (evidence/2026-12-16-nxb-gauntlet/sheets16/), rebuild 1.6 byte
+  for byte; the reference has none, so the record's builds paint the front end without his edits.
+- Results (evidence/2026-12-16-nxb-gauntlet/README.md): the recording IDENTICAL on all four builds; 19 model-card
+  cases, 9 of 9 broken readers caught; the read 24.1 frames at 28 MHz, 26.4 in OverSpec, before the title; none in
+  play; the pages equal 1.6's; the round trip identical.
 
 ## Fix off with no tape (NXC 1.6, 2026-12-01)
 - The owner's three layers: TAP1 (applied with the fix on and off) holds the start, SIT1 (fix on only) the build.
@@ -161,13 +176,13 @@ Nothing of the game changes; the Next's tile layer shows a painted tile over eac
 Version 1.2 was played on a KS3. For 1.4, check the hero pointer and player prompt, two-player fire, a lobber, the initials cursor and both pace settings on a real board.
 
 ## Open
-1. The 1.4 test copy awaits owner review and a real Next test.
-2. Steady speed: 3 frames an update is the original's fastest; the owner has not tried it.
-3. The painted map holds the game's pictures: where it lives for a public patch (the .nxc carries the painted pages).
-4. The owner has not reviewed the painting (tiles, panel, the three later heroes) in play.
-5. Check the class tables and changing initials on the board.
-6. Kixx and Erbe tapes hold the same blocks (profile `tape_sets`); the .nxc accepts the US Gold set only so far.
-7. No 1.4 board result or recording across a hand-over or level change is available.
+1. 1.4 was played on a KS3 (good); 1.7 is not yet. Steady speed: the owner has not tried it.
+2. The painted map holds the game's pictures: the playfield's and panel's are still in the .nxc (1.7 moved the
+   front end's to the .nxb).
+3. The owner has not reviewed the painting (tiles, panel, the three later heroes) in play.
+4. Check the class tables and changing initials on the board.
+5. Kixx and Erbe tapes hold the same blocks (profile `tape_sets`); the .nxc accepts the US Gold set only so far.
+6. 1.7: the owner's front sheets belong in the reference.
 
 ## Decisions
 - 2026-11-23 (owner): show the game's original hero and monster shots as flat-colour hardware sprites, keeping the game screen intact.
@@ -202,6 +217,14 @@ Version 1.2 was played on a KS3. For 1.4, check the hero pointer and player prom
 - [local: this game's tape start] TAP1 fills a tape bank only where 16 or more bytes match the tape: bytes between
   a build's sites closer than that are missing with the fix off. A loader that hands over code from those pages
   restores those spans from its own table and is checked on the .nxc's real pages.
+- [local: this game's pack job] A model of slots keeps one copy a slot: a page mapped at two slots at once (the
+  reader's buffer at slot 4 and 6) lost the second entry's writes. Map each slot back before the next entry, and
+  have the model refuse a page at two slots.
+- [local: this game's negatives] A broken reader must be one the case can show: junk between two strips passed the
+  missing end check, as the next strip started there anyway; the case puts the stray byte at the entry's end.
+
+## Lesson use
+- [none: 1.7 read no shared lesson; the pack job follows docs/formats/NXB.md, Cobra 1.5 and Game Over 1.4]
 
 ## Friction
 - environment: [local: art inventory] The owner painting folder was unavailable. The private map, original tables and 31 level recordings supplied the inventory.
@@ -219,6 +242,7 @@ Version 1.2 was played on a KS3. For 1.4, check the hero pointer and player prom
 - patch.restore-speed: helped: the library in the wrappers.
 
 ## Stage log
+- 2026-12-16: NXC 1.7, the front end from the .nxb; a model card; OverSpec under NextZXOS.
 - 2026-12-01: NXC 1.6, fix off with no tape. Read e_main/e_load and the level loop (0xB381, 0x8503, 0x9175); one JNext run with a forced level exit.
 - 2026-11-28: 1.4 private test copy. Read both engine and hook implementations to trace front-end bank changes, live pointer updates, the projectile upload and panel lookup. The tape menu route and private editable sheets accompany the published-format patch in the test folder.
 - 2026-11-28: 1.3 test copy. Read the engine and its hooks to locate the pre-copy display pass, trace both projectile writers and extend their same-state verifier. Generated both records' builds and the private tape patch.

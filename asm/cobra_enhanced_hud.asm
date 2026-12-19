@@ -26,7 +26,7 @@ hud_update:
     jr z,.weapon_ok
     inc b
 .weapon_ok:
-    add a,60
+    add a,HUD_PAGE               ; the weapon's panel picture
     nextreg $57,a
     nextreg $55,14
     ld a,(hud_lives)

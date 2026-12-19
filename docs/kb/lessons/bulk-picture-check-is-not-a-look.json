@@ -1,0 +1,31 @@
+{
+ "id": "lesson.bulk-picture-check-is-not-a-look",
+ "kind": "method",
+ "claim": "In a bulk run, compare the plain and the sprite build at the same frames with the same keys in the simulator, and park on any after colour the original's frame does not show; a pass is only 'look owed', never a hand-in.",
+ "limit": "The toolkit's simulator: power-on ULA colours, anchor sprites only, start and held keys from the pace inputs (not the recording). It finds colour and room differences, not taste.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Sir Lancelot trial build, 2026-12-19: at frame 400 the sprite build drew the pickups green where the plain build showed them blue; the palette check flagged the colour, the open question a bulk run must park, not pass.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "bulk mode",
+  "standing answers",
+  "look owed",
+  "picture check",
+  "palette",
+  "park"
+ ],
+ "enforced_by": [
+  "tools.bulkmode.judge"
+ ],
+ "review": "extracted",
+ "as_of": "1.2.0",
+ "stage": [
+  "B2"
+ ]
+}

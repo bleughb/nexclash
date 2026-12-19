@@ -2,6 +2,7 @@
 
 Data: `docs/targets.csv`, one row per game of the target list (500 titles, ZXDB ids). Titles and ids are leads;
 a game counts as converted only when its bytes were proved equal to an existing record's inputs.
+The same 500 in rating order, with the published patches and the file to process for each: [TOP500.md](TOP500.md).
 
 | Column | Meaning |
 |---|---|

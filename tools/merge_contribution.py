@@ -11,7 +11,8 @@ reviewed code (compiled files lying in the checkout are never loaded). A game's 
 appended registry lines, the generated views and shared lesson cards are taken. Anything else (tools/, .github/, .claude/,
 requirements, shared engine code) is printed under "Needs a maintainer decision" and refused, unless you name that exact
 path with --allow-shared after reading the contributed file. Never allowed by any flag: compiled or executable files,
-anything not text, git-ignored paths, .git* names, case clashes, hostile names. Review the branch diff before running
+anything not text, git-ignored paths, .git* names, case clashes, hostile names, a game's notes whose look is owed (a bulk run's
+B2 with no `- Look:` line of the owner yet: docs/BULK.md). Review the branch diff before running
 any python from it; a new engine is arbitrary code by design: first run it in a sandbox.
 """
 import argparse
@@ -282,6 +283,13 @@ def scope_problem(relative, data, slug, has_record, runner):
     return 'shared file, not this game\'s own'
 
 
+def owed_problem(relative, data, runner):
+    """A game's notes that mark the look as owed (a bulk run's B2) and hold no `- Look:` answer of the owner: not merged."""
+    if fnmatch.fnmatch(relative, 'games/*.md') and runner.look_owed(data.decode('utf-8', 'replace')):
+        return 'look owed: a bulk run passed B2 on automatic picture checks; the owner\'s `- Look: YYYY-MM-DD, <words>` line is missing'
+    return None
+
+
 def decide(meta, files, allow):
     """Before anything is written: -> (refused outright {path: why}, needing a decision {path: why}, allowed by flag {path: why}).
     Only this checkout's own code runs here. `allow`: the paths the maintainer named with --allow-shared."""
@@ -302,6 +310,8 @@ def decide(meta, files, allow):
     hard, needs, allowed = {}, {}, {}
     for rel, data in sorted(new.items()):
         why = name_problem(rel) or type_problem(rel, data) or screen_problem(rel, data)
+        if not why:
+            why = owed_problem(rel, data, runner)                  # no flag publishes a look nobody has had
         if not why and rel in ignored:
             why = 'git-ignored path (it would never show in the branch diff)'
         if not why and (len(lowered[rel.lower()]) > 1 or tracked.get(rel.lower(), rel) != rel):

@@ -16,7 +16,9 @@
     python selftest.py --plan              what --affected would do, without running anything
     python selftest.py --tools             the analysis commands (inspect/scan/isr/cost) and the .nxc output
                                            on Chuckie Egg, records.plan() on synthetic stamps, and the shared
-                                           hook library's unit tests + negative controls (nexclash/hooklib.py)
+                                           hook library's unit tests + negative controls (nexclash/hooklib.py,
+                                           nexclash/nxbreader.py: the .nxb reader; nexclash/recipe_codecs.py:
+                                           recipe assets both ways)
     python selftest.py --rules             the dependency rule (records.py), no game data; CI runs it.
     python selftest.py --adopt-dispatch    give current checked stamps their dispatch digest and `via` (records.py), no
                                            rebuild; touches nothing else and no record that is due.
@@ -102,8 +104,9 @@ def stage(rec, src, work, *, verify=False):
         why = _stage_one(it, src, d)
         if why:
             return None, why
-    for it in rec['inputs'].get('assets', []):   # other reference files the build reads (painted art): under assets/
-        os.makedirs(os.path.join(d, 'assets'), exist_ok=True)
+    for it in rec['inputs'].get('assets', []):   # other reference files the build reads (painted art): under assets/,
+        from nexclash.reference_pack import safe_relative     # in a folder of their own when the name has one
+        os.makedirs(os.path.dirname(os.path.join(d, 'assets', safe_relative(it['name']))), exist_ok=True)
         why = _stage_one(dict(it, name=os.path.join('assets', it['name'])), src, d)
         if why:
             return None, why
@@ -1914,6 +1917,15 @@ def tools_check(src, ci=False):
             hbad = ci_known_open(hbad)
         print('%-4s tools: %s%s' % ('OK' if not hbad else 'FAIL', name, '' if not hbad else ' (%s)' % str(hbad)[:200]))
         cbad += len(hbad)
+    from nexclash import nxbreader              # the shared .nxb reader (asm/lib/nxb_reader.asm)
+    for name, xbad in nxbreader.selfcheck():
+        print('%-4s tools: %s%s' % ('OK' if not xbad else 'FAIL', name, '' if not xbad else ' (%s)' % str(xbad)[:200]))
+        cbad += len(xbad)
+    from nexclash import recipe_codecs          # recipe assets both ways (docs/formats/NXB.md "Recipes")
+    rbad = recipe_codecs.selfcheck()
+    print('%-4s tools: recipe codecs both ways (Layer 2 picture, 16-bit table, all 512 Next colours, an unchanged '
+          'loading screen)%s' % ('OK' if not rbad else 'FAIL', '' if not rbad else ' (%s)' % str(rbad)[:200]))
+    cbad += len(rbad)
     from nexclash import dma_check
     dbad = dma_check.selfcheck()
     print('%-4s tools: DMA policies, assembled hooks, functional model, negative controls and profiler%s' % (
@@ -2041,6 +2053,11 @@ def tools_check(src, ci=False):
            r['calls'] == 1402 and r['median'] == 19535, r)
         for name, cond, info in nxcout.chuckie_check(ez, work, NEXCLASH, sys.executable):
             ok(name, cond, info)                # default output GAME.nxc = the --nex sprite build when applied
+        from nexclash import nxb                # a picture pack's INF1 key on that .nxc (docs/formats/NXB.md)
+        cpa = os.path.join(work, 'nxc_default', os.path.splitext(os.path.basename(ez))[0] + '.nxc')
+        ib = nxb.inf1_check(open(cpa, 'rb').read(), open(ez, 'rb').read()) if os.path.exists(cpa) else ['no .nxc']
+        ok('nxb: INF1 nxb=<game_id> <fits> <choice> <bank>:<offset> after every menu key, read back, nothing the patch '
+           'gives changed, set again in place, past 252 bytes and malformed values refused', not ib, ib)
         for x in nxcout.multi_check(src, work, NEXCLASH, sys.executable, stage) + \
                 nxcout.proof_check(src, work, NEXCLASH, sys.executable, stage):
             if x[0] == 'SKIP':

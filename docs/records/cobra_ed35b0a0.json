@@ -628,12 +628,16 @@
   "asm/cobra_enhanced_display.asm",
   "asm/cobra_enhanced_hud.asm",
   "asm/cobra_enhanced_bridge.asm",
-  "asm/cobra_enhanced_clipped.asm"
+  "asm/cobra_enhanced_clipped.asm",
+  "asm/cobra_scenery_display.asm",
+  "asm/cobra_nxb.asm"
  ],
  "shared_data": [
   "asm/lib/hlib_iff.asm",
   "asm/lib/hlib_speed.asm",
-  "asm/lib/hlib_pace.asm"
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/nxb_reader.asm",
+  "asm/lib/dzx0.inc"
  ],
  "rebuild": {
   "args": [
