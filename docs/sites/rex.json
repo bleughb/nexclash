@@ -61,6 +61,34 @@
    "note": "copier tail: LD SP,(sp save) / RET. Patched: JP to e_commit (does the LD SP and RET itself; shows the frame's figures as sprites)"
   },
   {
+   "name": "window.entry",
+   "addr": "0xA2E6",
+   "bytes": "dde5c53e01",
+   "mask": "ffffffffff",
+   "note": "the message window / text box drawer (13 callers: phase start 0x9566/0x9572, game over 0x9DCC.., end 0x9ADB, menus 0xD267..): PUSH IX / PUSH BC / LD A,1. Patched: JP to e_hidew (every figure sprite off, then the displaced PUSH IX / PUSH BC)"
+  },
+  {
+   "name": "local.window.body",
+   "addr": "0xA2E9",
+   "bytes": "3e01322ea2",
+   "mask": "ffffffffff",
+   "note": "the window drawer after the two PUSHes: LD A,1 / LD (0xA22E),A. e_hidew continues here"
+  },
+  {
+   "name": "clear.entry",
+   "addr": "0xA556",
+   "bytes": "210040110140",
+   "mask": "ffffffffffff",
+   "note": "the whole-screen clear (one caller, 0x9551, the start of a phase): LD HL,screen / LD DE,screen + 1 / LDIR. Patched: JP to e_hidec (every figure sprite off, then the displaced LD HL)"
+  },
+  {
+   "name": "local.clear.body",
+   "addr": "0xA559",
+   "bytes": "11014001ff",
+   "mask": "ffffffffff",
+   "note": "the screen clear after its LD HL: LD DE,screen + 1 / LD BC. e_hidec continues here"
+  },
+  {
    "name": "local.copier.rows",
    "addr": "0xACCA",
    "kind": "data",

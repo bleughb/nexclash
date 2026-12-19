@@ -24,6 +24,8 @@ CMP = list(hooklib.CMP_R)               # R included: the game takes random numb
 PLOT, BODY, FLIP = S('plotter.entry'), S('local.plotter.body'), S('local.plotter.flip')
 STORE, STORE_F = S('plotter.write') + 2, S('local.plotter.write_flip') + 4
 COMMIT, SPSAVE = S('copier.exit'), S('local.copier.sp_save')
+WINDOW, CLEAR = S('window.entry'), S('clear.entry')   # hide hooks: every figure sprite off (Default 5)
+HIDES = {WINDOW: 'window', CLEAR: 'clear'}
 ARGS, OVR, MIRROR = S('local.plot.args'), S('local.plot.override'), S('mask.table')
 BUF = S('local.plotter.buffer_base')    # the LD DE,base instruction: the base is its operand
 TAIL = S('start.tail')
@@ -34,7 +36,7 @@ EXP, REC, REC_SIZE = 0x100, 0x20, 8     # not-address: state page offsets (asm E
 V_N, V_OLD, V_BAD = 4, 5, 7             # not-address: state page offsets (asm V_N, V_OLD, V_BAD)
 BANK_N = hwaddr.BANK_SIZE
 MAX_CLEARANCE = 64                      # not-address: stack bytes below SP a hook may leave different
-SITES_HOOK = {PLOT: 3, COMMIT: 3}       # not-address: bytes of game code each hook's JP covers
+SITES_HOOK = {PLOT: 3, COMMIT: 3, WINDOW: 3, CLEAR: 3}       # not-address: bytes of game code each hook's JP covers
 INTERIORS = {a + k: a for a, n in SITES_HOOK.items() for k in range(1, n)}
 PCS = set(SITES_HOOK) | set(INTERIORS)
 WIN_X, WIN_Y = (8, 248), (24, 192)      # not-address: the copier's screen window (columns 1-30, lines 24-191)
@@ -74,7 +76,7 @@ def exp_table():
 class Patch:
     name = 'Rex: plotter figures -> hardware sprites (alt ROM hooks, state page at slot 0, buffer stores NOP)'
 
-    def __init__(self, hooks=True, rom_code=None, keep_stores=False):
+    def __init__(self, hooks=True, rom_code=None, keep_stores=False, hide=True):
         self.hooks = hooks
         self.prof = load_profile() if hooks else None
         self.rom_code = (rom_code or bytes.fromhex(self.prof['hooks']['rom'])) if hooks else b''
@@ -86,6 +88,7 @@ class Patch:
         self.hook_page_data = bytes(page) if hooks else b''
         self.uses_printer_buffer = False
         self.keep_stores = keep_stores
+        self.hide = hide
         self.tail_addr = TAIL
         self.max_tail = 0x100                   # not-address: the printer buffer the tail may use
         self.regblock = ROM_ORG + len(self.rom_code)
@@ -106,6 +109,8 @@ class Patch:
         s = self.syms
         j = lambda t: b'\xC3' + t.to_bytes(2, 'little')
         want = [(PLOT, j(s['e_plot'])), (COMMIT, j(s['e_commit']))]
+        if self.hide:
+            want += [(WINDOW, j(s['e_hidew'])), (CLEAR, j(s['e_hidec']))]
         if not self.keep_stores:
             want += [(STORE, b'\x00'), (STORE_F, b'\x00')]          # LD (HL),A -> NOP
         return [(a, bytes(ram[a - BANK_N:a - BANK_N + len(n)]), n) for a, n in want]
@@ -214,7 +219,7 @@ def _run(sim, stop, limit=400000):   # not-address: instruction budget
 
 
 def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0):
-    """Run the original and the patched game from one state to the caller's return. kind 'p' plot, 'c' commit.
+    """Run the original and the patched game from one state to the caller's return. kind 'p' plot, 'c' commit, 'h' hide.
     -> (failures, original memory after, patched memory before/after, NextModel)."""
     from .simpool import machine
     f = []
@@ -356,6 +361,10 @@ def sprite_pixels(ns):
     return out
 
 
+def shown_sprites(ns):
+    return sum(1 for a in ns.attrs if a[3] & 0x80)
+
+
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     """Replay the original (C simulator); at every hook site run original and patched from the same state and compare
     registers (R included), memory and, at each commit, the sprite pixels against the figures plotted since the last one.
@@ -384,16 +393,23 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             return
         R = list(sim.registers)
         mem = flat64(sim.memory)
-        kind = 'p' if pc == PLOT else 'c'
+        kind = 'p' if pc == PLOT else 'c' if pc == COMMIT else 'h'
         if collect and c['collected ' + kind] < collect:
             c['collected ' + kind] += 1
             states.append((kind, R, bytes(mem), ns.copy(), list(recs)))
         if kind == 'p':
             recs.append(plot_record(mem, R))
             c['plots'] += 1
+        shown_before = shown_sprites(ns)
         fl, oa, pa, nm = hook_event(patch, kind, mem, R, ns, alt, Sim)
         if kind == 'p' and not fl:
             c['buffer bytes kept out'] += getattr(ns, 'c_kept', 0)
+        if kind == 'h':
+            c['hides (%s)' % HIDES[pc]] += 1
+            shown = shown_sprites(ns)
+            c['sprites on at a hide'] += shown_before
+            if not fl and shown:
+                fl.append(('sprites left on over a window or cleared screen', shown))
         if kind == 'c':
             c['commits'] += 1
             if not fl:
@@ -416,7 +432,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             c['jump into a patched instruction (%X)!' % a] += 1
     c['frames'] = fc
     c['hooks never run'] = sum(1 for a in SITES_HOOK if not hits[a])
-    for k in 'pc':
+    for k in 'pch':
         if ns.pace[k + '#']:
             c['hook T/call %s' % k] = int(ns.pace[k] / ns.pace[k + '#'])
     c['hook T total'] = int(sum(v for k, v in ns.pace.items() if not k.endswith('#')))
@@ -436,6 +452,8 @@ def unit_tests(patch, states, neg=None):
     for a, old, new in patch.sites:
         SITE_BYTES.update(range(a, a + len(new)))
     for kind, R, mem, ns0, recs in states:
+        if kind == 'h':
+            continue
         for speed in hooklib.CLOCKS:
             ns = ns0.copy()
             fl, oa, pa, nm = hook_event(patch, kind, bytearray(mem), R, ns, alt, Sim, speed=speed)
@@ -445,6 +463,33 @@ def unit_tests(patch, states, neg=None):
                     fl.append('sprite pixels differ from the figures')
             for k in fl:
                 c['%s at speed %d: %s!' % (kind, speed, k[0] if isinstance(k, tuple) else k)] += 1
+    c.update(hide_unit(patch, states))
+    return c
+
+
+MAXSPR = 64                             # not-address: the engine's sprite numbers 0-63 (asm MAXSPR)
+
+
+def hide_unit(patch, states):
+    """hooklib.hide_cases: each collected hide state again with sprites 0-63 shown first (the recording reaches its
+    windows with no figure on show), at the four speeds: every one must be off after the hook."""
+    alt = alt_of(patch)
+    Sim = _rw()
+    hs = [st for st in states if st[0] == 'h']
+
+    def run(pc, st, speed):
+        kind, R, mem, ns0, recs = st
+        ns = ns0.copy()
+        for i in range(MAXSPR):
+            ns.attrs[i][3] |= 0x80
+        R = list(R)
+        R[24] = pc
+        fl, oa, pa, nm = hook_event(patch, 'h', bytearray(mem), R, ns, alt, Sim, speed=speed)
+        return [k[0] if isinstance(k, tuple) else k for k in fl], [i for i, a in enumerate(ns.attrs) if a[3] & 0x80]
+    c = collections.Counter()
+    for pc, name in HIDES.items():                 # each hook from the states captured at its own entry
+        c.update(hooklib.hide_cases([st for st in hs if st[1][24] == pc], {pc: name}, run))
+    c['hide cases'] = sum(v for k, v in c.items() if k.endswith(' ok') or k.endswith(' FAIL!'))
     return c
 
 
@@ -457,7 +502,7 @@ def _rom_with(patch, old, new):
     return bytes(code)
 
 
-NEGATIVES = ('sprites never shown', 'figures left in the buffer', 'R not handed back')
+NEGATIVES = ('sprites never shown', 'figures left in the buffer', 'R not handed back', 'sprites left on over windows')
 
 
 def negative_patches(patch):
@@ -465,6 +510,8 @@ def negative_patches(patch):
     for n in NEGATIVES:
         if n == 'sprites never shown':
             p = Patch(rom_code=_rom_with(patch, b'\xF6\xC0', b'\xF6\x40'))
+        elif n == 'sprites left on over windows':
+            p = Patch(hide=False)
         elif n == 'figures left in the buffer':
             p = Patch(keep_stores=True)
         else:
@@ -540,11 +587,15 @@ def auto(a, z80, name, out, say):
         u = unit_tests(patch, states)
         uf = {k: v for k, v in u.items() if k.endswith('!')}
         ok = ok and not uf and u['cases'] > 0
-        say('Unit      : %d cases (collected states x 4 speeds) -> %s' % (u['cases'], 'PASS' if not uf else 'FAIL %s' % uf))
+        say('Unit      : %d cases (collected states x 4 speeds), %d hide cases (sprites 0-63 shown first) -> %s' % (
+            u['cases'], u['hide cases'], 'PASS' if not uf else 'FAIL %s' % uf))
+        ok = ok and u['hide cases'] > 0
         for n, p in negative_patches(patch):
             _applied(p, z80)
             nc, _ = verify(p, r, stop=min(quick or 2000, 2000))   # the first plots come after about 1000 frames
             k = sum(v for kk, v in nc.items() if kk.endswith('!'))
+            if n == 'sprites left on over windows':     # the recording opens its windows with no figure on show
+                k += sum(v for kk, v in hide_unit(p, states).items() if kk.endswith('!'))
             outcomes[n] = bool(k) if nc['commits'] or nc['plots'] else None
             say('Negative  : %s: %d failures -> %s' % (n, k, 'caught' if k else 'MISSED' if outcomes[n] is not None else 'never reached'))
     if a.rzx:

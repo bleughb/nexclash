@@ -35,6 +35,7 @@ MAXSPR    EQU 64                                ; not-address: sprites (4-bit pa
 EXP       EQU 0x0100                            ; not-address: 1024 bytes: byte -> 4 nibble-pair bytes (pixel 1 or 0)
 DELTA     EQU 119                               ; not-address: R correction (verifier: hooklib.r_check)
 DELTA_B   EQU 118                               ; not-address: ... the JP NZ not taken runs one more JP
+DELTA_H   EQU 118                               ; not-address: R correction of the two hide hooks (3 or 1 M1 displaced)
 
         INCLUDE "lib/hlib_speed.asm"
 
@@ -136,6 +137,48 @@ e_plot: nextreg 0x50,STATE
         or a
         jp nz,SITE_LOCAL_PLOTTER_FLIP
         jp SITE_LOCAL_PLOTTER_BODY
+
+; ---- window drawer and screen clear: every figure sprite off (Default 5; the next commit shows the figures again) --------
+e_hidew:
+        nextreg 0x50,STATE
+        HLIB_R_IN
+        push af
+        call hide
+        ld a,DELTA_H
+        call hlib_r_set
+        pop af
+        HLIB_R_OUT
+        nextreg 0x50,0xFF
+        push ix                                 ; the displaced instructions
+        push bc
+        jp SITE_LOCAL_WINDOW_BODY
+
+e_hidec:
+        nextreg 0x50,STATE
+        HLIB_R_IN
+        push af
+        call hide
+        ld a,DELTA_H
+        call hlib_r_set
+        pop af
+        HLIB_R_OUT
+        nextreg 0x50,0xFF
+        ld hl,HW_SCREEN                         ; the displaced LD HL,screen
+        jp SITE_LOCAL_CLEAR_BODY
+
+; every figure sprite (0 .. MAXSPR - 1) off, V_OLD = 0; BC kept, AF lost. Records since the last commit stay for the
+; next commit. All of them, not only the V_OLD the last commit showed: a rare event, about 3,600 T.
+hide:   push bc
+        ld b,MAXSPR
+        xor a
+.h:     nextreg 0x34,a
+        nextreg 0x38,0
+        inc a
+        djnz .h
+        xor a
+        ld (V_OLD),a
+        pop bc
+        ret
 
 ; ---- copier tail: the frame's figures become sprites ----------------------------------------------------------------
 e_commit:
