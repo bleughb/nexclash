@@ -4,15 +4,17 @@
 ; SP. Nothing the game does changes: the ULA keeps its own figure pixels. Two hooks sit on the instruction pair
 ; LD (sp.save),SP / DI just before each stack plot (HL = image words, DE = screen address) and put a sprite exactly
 ; over the figure's ink, from the same image words; the tower redraw hides them all (the frame is rebuilt after
-; HALT, lesson.incremental-draw-engines). Sprites: Pogo 0-3 (in front: sprite 0 is on top), slot n 4+4n..7+4n,
-; each figure up to 2 x 2 chunks of 16 x 16, 4-bit patterns made on every plot. Hooks live in alt ROM image 1,
+; HALT, lesson.incremental-draw-engines). Sprites in the game's draw order (NR 0x15 = 1: the higher number on top): the
+; slot of depth class c 4*(3-c), the last slot 16, Pogo 20-23 (drawn last, in front); each figure up to 2 x 2 chunks of 16 x 16, 4-bit patterns made on every plot. Hooks live in alt ROM image 1,
 ; 28 MHz inside, interrupts off (as the game's own DI).
 
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"
 
 NSLOT   EQU 5           ; not-address: object slots
-OBJ_BASE EQU 4          ; not-address: first sprite of slot 0
+CLASS   EQU 36          ; not-address: IX+36, the slot's depth class (0x9013 draws 3 first)
+LAST_GROUP EQU 16       ; not-address: the last slot's first sprite (drawn by 0x902B after the classes)
+POGO_GROUP EQU 20       ; not-address: Pogo's first sprite (drawn last)
 NSPR    EQU 24          ; not-address: sprites used (Pogo 4 + 5 slots x 4)
 POGO_ROWS EQU 20        ; not-address: Pogo's rows (10 row pairs, LD B,10)
 FRAME   EQU 11          ; not-address: the hooks' frame on the stack
@@ -61,10 +63,18 @@ h_obj:  ld (SITE_LOCAL_SP_SAVE),sp
         sub SITE_LOCAL_SLOT_FIRST & 255
         cp NSLOT
         jr nc,ob_end
+        cp NSLOT-1
+        ld a,LAST_GROUP
+        jr z,.g
+        ld a,(ix+CLASS)
+        cp 4
+        jr nc,ob_end            ; no class 0-3: the game never draws it (0x9013)
+        ld b,a
+        ld a,3
+        sub b
         add a,a
-        add a,a
-        add a,OBJ_BASE
-        ld (iy+5),a
+        add a,a                 ; 4 * (3 - class)
+.g:     ld (iy+5),a
         ld (iy+1),0x10          ; palette offset 1: the objects
         ld a,(iy+19)            ; C: width in bytes
         ld (iy+9),a
@@ -109,7 +119,7 @@ h_pogo: ld (SITE_LOCAL_SP_SAVE),sp
         ld iy,-FRAME
         add iy,sp
         ld sp,iy
-        ld (iy+5),0             ; Pogo: sprites 0-3
+neg_pd: ld (iy+5),POGO_GROUP    ; Pogo: sprites 20-23
         ld (iy+1),0x00          ; palette offset 0
         ld (iy+8),POGO_ROWS
         ld (iy+9),2

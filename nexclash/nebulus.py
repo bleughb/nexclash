@@ -12,7 +12,7 @@ import copy
 import hashlib
 import os
 
-from . import hooklib, hwaddr, runchecks, sitetable, tailplace
+from . import hooklib, hwaddr, runchecks, sitetable, tailplace, visiblecheck
 
 T = sitetable.load('nebulus')
 S = T.site
@@ -21,7 +21,8 @@ OBJ_END, POGO_END = S('local.object.plot_end'), S('local.pogo.plot_end')
 SLOT0 = S('local.slot.first')
 ROM_ORG = 0x386E                                     # not-address: the alt ROM image's free area
 ALT_PAGE = 24
-NSLOT, OBJ_BASE, NSPR = 5, 4, 24                     # not-address: object slots, slot 0's first sprite, sprites used
+NSLOT, NSPR = 5, 24                                  # not-address: object slots, sprites used
+CLASS, LAST_GROUP, POGO_GROUP = 36, 16, 20          # not-address: IX+36 depth class; groups of the last slot and Pogo
 POGO_ROWS = 20                                       # not-address: Pogo's rows
 SITES = {   # addr: (hook symbol, resume point, kind, bytes patched, truth stop)
     OBJ: ('h_obj', OBJ + 5, 'object', 5, OBJ_END),
@@ -32,6 +33,10 @@ INTERIORS = tuple(a + k for a, s in SITES.items() for k in range(1, s[3]))
 SEQUELS = {OBJ + 4: OBJ, POGO + 4: POGO, TOWER + 2: TOWER}     # the displaced pair's 2nd instruction: reached in flow
 CMP = hooklib.CMP_R                                  # every register, R included (the game reads R: 0xA4AF)
 DEAD = 64                                            # not-address: stack bytes below SP a hook may leave different
+VIS_METHOD = ('attribute writes of every plot event, original and hook build, over the cells each figure\'s pixels '
+              'show in (the replay)')
+VIS_ZERO = ('the plotters 0xB636 / 0xB74D store pixels only: a figure takes the tower cell\'s colour, so no cell ever holds '
+            'a figure colour, in the original either')
 PAL = {0: 'Pogo: white (provisional)', 1: 'objects: white (provisional)'}
 
 
@@ -116,6 +121,7 @@ class NextState:
         self.patp = 0
         self.ports = []
         self.sel = 0
+        self.vis = [0, 0, 0]                             # attribute cells a plot wrote: original, patched; cells checked
 
     def nextreg(self, reg, val):
         self.nr[reg] = val
@@ -173,12 +179,19 @@ def layer_pixels(layer):
     return out
 
 
-def group_of(pc, ix):
-    """The sprite group (first sprite) of a plot: Pogo 0, slot n 4 + 4n, None for a record that is no slot."""
+def group_of(pc, ix, get):
+    """The sprite group (first sprite) of a plot, in the game's draw order (NR 0x15 = 1: the higher number is on top):
+    the slot of depth class c (IX+36, drawn 3 first by 0x9013) 4 * (3 - c), the last slot (0x902B) 16, Pogo 20 (drawn
+    last, in front); None for a record that is no slot or a class above 3."""
     if pc == POGO:
-        return 0
+        return POGO_GROUP
     d = ix - SLOT0
-    return OBJ_BASE + 4 * d if 0 <= d < NSLOT else None
+    if d == NSLOT - 1:
+        return LAST_GROUP
+    if not 0 <= d < NSLOT - 1:
+        return None
+    c = get((ix + CLASS) & 0xFFFF)
+    return 4 * (3 - c) if c <= 3 else None
 
 
 # ---------------------------------------------------------------------------------------------
@@ -327,6 +340,9 @@ def event(patch, pc, get, R, ns, alt, psite):
     if ports != ns.ports[n0:]:
         fl.append('port writes differ %s %s' % (ports[:3], ns.ports[n0:][:3]))
     del ns.ports[n0:]
+    attr = lambda ov: sum(1 for a in ov if hwaddr.ATTR <= a <= hwaddr.ATTR_END)
+    ns.vis[0] += attr(o.ov)
+    ns.vis[1] += attr(p.ov)
     top = sp.registers[12]
     for a in set(o.ov) | set(p.ov):
         vo = o.ov.get(a, get(a))
@@ -369,7 +385,7 @@ def check_event(patch, pc, get, R, ns, alt, psite, truths):
         if any(ns.visible(i) for i in range(NSPR)):
             fl.append('sprites left shown after the tower redraw\'s hide')
         return fl, t
-    g = group_of(pc, R[8] << 8 | R[9])
+    g = group_of(pc, R[8] << 8 | R[9], get)
     if g is None:
         if ns.attr != before:
             fl.append('a plot of no slot changed the sprites')
@@ -378,6 +394,7 @@ def check_event(patch, pc, get, R, ns, alt, psite, truths):
     if want is None:
         return fl + ['truth run did not finish'], t
     truths[g] = want
+    ns.vis[2] += len({(x >> 3, y >> 3) for x, y in want})             # the visible colour cells this figure shows in
     got = set()
     for i in range(g, g + 4):
         ns.pixels(i, got)
@@ -459,6 +476,14 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 states.append((pc, list(h.R), bytes(h.get(a) for a in range(65536))))
             if kind == 'tower':
                 h.all()
+                h.last = -1
+            else:                                       # depth: each plot of a frame in front of the ones before it
+                g = group_of(pc, h.R[8] << 8 | h.R[9], h.get)
+                if g is not None:
+                    if g <= getattr(h, 'last', -1):
+                        h.fail('depth: a later plot behind an earlier one', (g, h.last))
+                    h.last = g
+                    c['depth order checks'] += 1
             fl, t = check_event(patch, pc, h.get, h.R, h.ns, alt, psite, h.truths)
             c['hook T (28 MHz, patched minus original)'] += t
             for k in fl:
@@ -487,6 +512,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
     h = H()
     c['frames'] = play_rzx(rzx_path, h, stop=stop)
+    c['visible colour cells checked'] = h.ns.vis[2]
+    c['visible colour cells a converted plot wrote (figure colour)'] = h.ns.vis[1]
+    c['visible colour cells the original plot wrote'] = h.ns.vis[0]
     for a in SITES:
         if not cnt[a]:
             c['site not reached by the recording (unit-tested): %04X' % a] += 1
@@ -553,6 +581,7 @@ def negative_patches(patch):
             ('Pogo shifted form one byte left', _broken(patch, 'neg_pg', b'\x3E\x00')),
             ('pattern lost in the upload', _broken(patch, 'neg_px', b'\xAF')),
             ('tower hook leaves sprites', _broken(patch, 'neg_hall', b'\x00\x00\x00')),
+            ('Pogo behind the objects (group 0)', _broken(patch, 'neg_pd', b'\xFD\x36\x05\x00')),
             ('object site not applied', no_obj)]
 
 
@@ -597,6 +626,13 @@ def auto(a, z80, name, out, say):
             fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
         say('Unit      : %s; negative controls: %d of %d caught' % (
             ', '.join('%s %d' % (k, v) for k, v in sorted(u.items()) if not k.startswith('  ')), len(negs) - len(missed), len(negs)))
+        vis = (c['visible colour cells checked'], c['visible colour cells a converted plot wrote (figure colour)'],
+               c['visible colour cells the original plot wrote'])
+        vc = visiblecheck.report(runchecks.RUN, VIS_METHOD, vis[0], vis[1], vis[2], '' if vis[2] else VIS_ZERO)
+        if vc.get('status') == 'fail':
+            fails['visible colour cells: %s' % vc.get('why')] = 1
+        say('Visible   : method %s; cells checked %d; still a figure colour %d; original %d (%s)' % (
+            VIS_METHOD, vis[0], vis[1], vis[2], VIS_ZERO if not vis[2] else 'figure-coloured cells'))
         ok = ok and not fails
         say('Verify    : %s  %d frames, %d segments, %d object plots, %d Pogo plots, %d tower redraws, %d sprite set checks, '
             '%d sprite pixels over no ULA ink (report), hook T %d -> %s' % (
