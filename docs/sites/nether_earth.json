@@ -17,6 +17,7 @@
   {"name": "local.view.draw", "addr": "0xCCBD", "bytes": "cdd7cfcdc6cc", "mask": "ffffffffffff", "note": "the map view redraw: clear the buffer, plot the cells, then local.view.copyjump"},
   {"name": "local.view.copyjump", "addr": "0xCCC3", "bytes": "c371d021", "mask": "ffffffff", "note": "JP copier.entry at the end of the map view redraw; patched JP e_commit (copy, then the new sprites shown)"},
   {"name": "copier.entry", "addr": "0xD071", "bytes": "21005b1121400e14", "mask": "ffffffffffffffff", "note": "copies the 20 x 160 buffer to the screen window at 0x4021 (LDI rows)"},
+  {"name": "screen.cls", "addr": "0xD0B9", "bytes": "afd3fe210040", "mask": "ffffffffffff", "note": "the whole-screen clear (XOR A / OUT (254),A / LD HL,0x4000 ... LDIR) before every other screen (factory menu 0xC865, 0xC100, 0xC34A) and before the map screen (0xD0CA); patched JP e_cls (sprites off)"},
   {"name": "screen.clear", "addr": "0xCFFE", "bytes": "ed7308fd3180", "mask": "ffffffffffff", "note": "the buffer clear (PUSH fill) at the start of each map view redraw"},
   {"name": "local.text.printer", "addr": "0xD42D", "bytes": "d9e17e23e5b7", "mask": "ffffffffffff", "note": "inline-string text printer; stays on the ULA"},
   {"name": "local.radar.copier", "addr": "0xD59E", "bytes": "c5061011c650", "mask": "ffffffffffff", "note": "radar copy from its 0xD800 buffer to the screen; stays on the ULA"},

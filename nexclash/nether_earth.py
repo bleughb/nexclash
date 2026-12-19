@@ -12,7 +12,7 @@ import collections
 import json
 import os
 
-from . import hwaddr, runchecks, sitetable
+from . import hwaddr, runchecks, sitetable, visiblecheck
 
 T = sitetable.load('nether_earth')
 S = T.site
@@ -22,7 +22,8 @@ ALT_PAGE = 24                   # not-address: the alt ROM image's source page (
 RAM = hwaddr.BANK_SIZE
 SETUP_ORG = 0xD000              # not-address: the loader stub's setup origin
 NR_USER = 0x7F                  # not-address: NextReg user register 0 (sprites made, hidden half)
-COLOURS = [0xFF, 0xFC, 0x1F, 0xEC]      # RRRGGGBB: 1 origin figure, 2 marked-cell figure, 3 robot parts, 4 shots
+ZX = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]   # RRRGGGBB, bright * 8 + c
+ATTR = hwaddr.SCREEN + 0x1800
 CLASS_NAMES = {1: 'origin figure', 2: 'marked-cell figure', 3: 'robot part', 4: 'shot'}
 WIN = 160                       # not-address: the map window, 160 x 160 pixels
 WIN_X0 = WIN_Y0 = 8             # not-address: its screen position
@@ -30,12 +31,13 @@ WIN_X0 = WIN_Y0 = 8             # not-address: its screen position
 PLOT, WRITE = S('plotter.entry'), S('plotter.write')
 FIG_ORIGIN, FIG_CELL, FIG_ROBOT, FIG_SHOT = S('local.fig.origin'), S('local.fig.cell'), S('local.fig.robot'), S('local.fig.shot')
 COPYJUMP = S('local.view.copyjump')
+CLS = S('screen.cls')
 BUF = S('buffer.base')
 BUF_END = BUF + 20 * WIN
 TAIL_ADDR = S('start.tail')     # inside the map buffer, cleared at every redraw
 SITES = {   # addr: (hook symbol, opcode, class)
     FIG_ORIGIN: ('e_fig1', 0xCD, 1), FIG_CELL: ('e_fig2', 0xCD, 2), FIG_ROBOT: ('e_fig3', 0xCD, 3),
-    FIG_SHOT: ('e_fig4', 0xCD, 4), COPYJUMP: ('e_commit', 0xC3, 0),
+    FIG_SHOT: ('e_fig4', 0xCD, 4), COPYJUMP: ('e_commit', 0xC3, 0), CLS: ('e_cls', 0xC3, 0),
 }
 FIGS = (FIG_ORIGIN, FIG_CELL, FIG_ROBOT, FIG_SHOT)
 INTERIORS = tuple(a + k for a in SITES for k in (1, 2))
@@ -59,17 +61,12 @@ def is_nether_earth(snap):
 class Patch:
     name = 'Nether Earth map figures -> hardware sprites (alt ROM hooks; the plotter keeps the scenery only)'
 
-    def __init__(self, prof=None, colours=None):
+    def __init__(self, prof=None):
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         self.rom_code = bytes.fromhex(h['rom'])
-        setup = bytearray(bytes.fromhex(h['setup']))
-        cols = colours or COLOURS
-        o = self.syms['setup_end'] - SETUP_ORG - 4
-        setup[o:o + 4] = bytes(cols)
-        self.colours = list(cols)
-        self.stub_extra = bytes(setup)
+        self.stub_extra = bytes.fromhex(h['setup'])
         self.setup_call = SETUP_ORG
         self.hook_page_data = b''
         self.uses_printer_buffer = True
@@ -112,7 +109,7 @@ class Patch:
         self.extra_banks = self.banks()
 
 
-def build(z80, out, name, say=print, colours=None):
+def build(z80, out, name, say=print):
     import hashlib
     from . import z80tonex as zt
     from .nextboot import check
@@ -122,7 +119,7 @@ def build(z80, out, name, say=print, colours=None):
     bad = check(plain, z80, None, (conv[1], conv[1] + len(conv[2])))
     bad += check(plain, z80, None, (conv[1], conv[1] + len(conv[2])), nexload=True)
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
-    patch = Patch(colours=colours)
+    patch = Patch()
     spr = os.path.join(out, name + '_sprites.nex')
     conv = zt.convert(z80, spr, TAIL_ADDR, True, quiet=True, patch=patch, keep_printer_buffer=True)
     bad2 = check(spr, z80, patch, (conv[1], conv[1] + len(conv[2])))
@@ -179,6 +176,17 @@ def setup_machine(patch):
     """The Next model as the stub's setup call leaves it."""
     from skoolkit.simulator import Simulator
     nm = _nm()
+    nm.palette = {}
+    inner, at = nm.nextreg, {'i': 0}
+
+    def nextreg(reg, v):            # the first sprite palette (0x43 = 0x20, auto-increment), for the colour checks
+        if reg == 0x40:
+            at['i'] = v
+        elif reg == 0x41 and nm.nr.get(0x43, 0) & 0x70 == 0x20:
+            nm.palette[at['i']] = v
+            at['i'] = (at['i'] + 1) & 255
+        inner(reg, v)
+    nm.nextreg = nextreg
     mem = bytearray(65536)
     mem[SETUP_ORG:SETUP_ORG + len(patch.stub_extra)] = patch.stub_extra
     sim = Simulator(mem, {'SP': STUB_SP, 'PC': SETUP_ORG})
@@ -200,8 +208,10 @@ def _orig(mem, R, pc, stop, sp=None, buf=None):
     r = list(R)
     r[24] = pc
     sim = simpool.machine(Simulator, m, r, slot='o', copy=True)
+    t0 = sim.registers[25]
     if not _run(sim, stop, sp):
         return None, None
+    _orig.cost = sim.registers[25] - t0         # T of the original over the same stretch
     return list(sim.registers), bytes(sim.memory)
 
 
@@ -217,8 +227,10 @@ def _patched(patch, alt, nm, mem, R, pc, stop, sp=None, speed=0):
     sim = simpool.machine(Simulator, m, r, slot='p', copy=True)
     _bind(nm, sim)
     nm.set_speed(speed)
+    t0, p0 = nm.now(), nm.c['pattern bytes']
     if not _run(sim, stop, sp):
         return None, None
+    nm.cost = (nm.now() - t0, nm.c['pattern bytes'] - p0)      # (T at 3.5 MHz, pattern bytes) of this hook run
     return list(sim.registers), bytes(sim.memory)
 
 
@@ -241,6 +253,43 @@ def figure_truth(mem, R, pc):
             bit = 0x80 >> k
             t[y * WIN + x0 * 8 + k] = 1 if a & bit else (2 if not b & bit else 0)
     return t
+
+
+def figure_colour(mem, truth):
+    """The hook's colour rule from the screen at this moment: the colour cells under the figure's visible bytes (window
+    bytes with any figure pixel; bottom row first, left to right, as the hook counts the data), black cells (ink = paper
+    = 0) left out, at most 3 kinds, the most common, the first seen on a tie; none -> 0. -> attribute (flash off)."""
+    kinds = []
+    for y in range(WIN - 1, -1, -1):
+        for j in range(20):
+            if not any(truth[y * WIN + j * 8:y * WIN + j * 8 + 8]):
+                continue
+            a = mem[ATTR + ((y + WIN_Y0) >> 3) * 32 + j + 1] & 0x7F
+            if not a & 0x3F:
+                continue
+            for k in kinds:
+                if k[0] == a:
+                    k[1] += 1
+                    break
+            else:
+                if len(kinds) < 3:
+                    kinds.append([a, 1])
+    best = [0, 0]
+    for k in kinds:
+        if k[1] > best[1]:
+            best = k
+    return best[0]
+
+
+def shown_colour(mem, i, v):
+    """The Spectrum colour (bright * 8 + c) the ORIGINAL shows at window pixel i for a figure pixel v (1 ink, 2 paper)."""
+    a = mem[ATTR + ((i // WIN + WIN_Y0) >> 3) * 32 + (i % WIN + WIN_X0) // 8]
+    return (a >> 3 & 8) | (a & 7 if v == 1 else a >> 3 & 7)
+
+
+def sprite_colour(nib, pal):
+    """A sprite pixel's Spectrum colour under the setup palette: offset = bright * 8 + ink; 1 the ink, 2 + p paper p."""
+    return pal if nib == 1 else (pal & 8) | (nib - 2)
 
 
 def sprite_pixels(nm, sprites):
@@ -280,6 +329,7 @@ def event(patch, alt, nm, pc, mem, R, c, speed=0):
     if pc in FIGS:
         n0 = nm.nr.get(NR_USER, 0)
         ro, mo = _orig(mem, R, pc, pc + 3)
+        nm.orig_cost = getattr(_orig, 'cost', 0)
         if ro is None:
             return ['original plotter never returned']
         rp, mp = _patched(patch, alt, nm, mem, R, pc, pc + 3, speed=speed)
@@ -298,8 +348,28 @@ def event(patch, alt, nm, pc, mem, R, c, speed=0):
         made = range(half + (n0 & 0x7F), half + (n1 & 0x7F))
         truth = figure_truth(mem, R, pc)
         got, pal = sprite_pixels(nm, made)
-        want_pal = SITES[pc][2]
-        wrong = [i for i in range(WIN * WIN) if truth[i] != got[i] or (got[i] and pal[i] != want_pal)]
+        kind = [0, 1] + [2] * 14                # pattern value -> 1 ink, 2 paper
+        wrong = [i for i in range(WIN * WIN) if truth[i] != kind[got[i]]]
+        wset = set(wrong)
+        at = figure_colour(mem, truth)
+        want = lambda v: (at >> 3 & 8) | (at & 7 if v == 1 else at >> 3 & 7)
+        cwrong = [i for i in range(WIN * WIN) if truth[i] and i not in wset and sprite_colour(got[i], pal[i]) != want(truth[i])]
+        if cwrong:
+            i = cwrong[0]
+            fl.append('figure colour differs: %d pixels, first at x %d y %d (rule %d, sprite %d)' % (
+                len(cwrong), i % WIN, i // WIN, want(truth[i]), sprite_colour(got[i], pal[i])))
+        cells = set()
+        for i in range(WIN * WIN):
+            if truth[i]:
+                cells.add((i // WIN + WIN_Y0) >> 3 << 5 | (i % WIN + WIN_X0) >> 3)
+                a = mem[ATTR + ((i // WIN + WIN_Y0) >> 3) * 32 + (i % WIN + WIN_X0) // 8]
+                if a & 0x3F:
+                    c['colour pixels (non-black cells)'] += 1
+                    if sprite_colour(got[i], pal[i]) != shown_colour(mem, i, truth[i]):
+                        c['colour pixels unlike their own cell (figure spans cells)'] += 1
+        c['visible colour cells checked'] += len(cells)
+        c['visible colour cells a converted plot wrote'] += sum(1 for k in cells if mp[ATTR + k] != mem[ATTR + k])
+        c['visible colour cells the original plot wrote'] += sum(1 for k in cells if mo[ATTR + k] != mem[ATTR + k])
         c['figures checked'] += 1
         c['figure pixels compared'] += sum(1 for v in truth if v)
         c['sprites made'] += len(made)
@@ -315,6 +385,7 @@ def event(patch, alt, nm, pc, mem, R, c, speed=0):
         ret = mem[sp] | mem[(sp + 1) & 0xFFFF] << 8
         n0 = nm.nr.get(NR_USER, 0)
         ro, mo = _orig(mem, R, pc, ret, (sp + 2) & 0xFFFF)
+        nm.orig_cost = getattr(_orig, 'cost', 0)
         if ro is None:
             return ['original copier never returned']
         rp, mp = _patched(patch, alt, nm, mem, R, pc, ret, (sp + 2) & 0xFFFF, speed=speed)
@@ -334,10 +405,40 @@ def event(patch, alt, nm, pc, mem, R, c, speed=0):
                 len(shown), len(want), len(shown - want), len(want - shown)))
         if nm.nr.get(NR_USER, 0) != (0x80 if not half else 0):
             fl.append('commit left the user register at %02X' % nm.nr.get(NR_USER, 0))
+        if not nm.nr.get(0x15, 0) & 1:
+            fl.append('commit left the sprite layer off')
         c['commits checked'] += 1
+    elif pc == CLS:
+        ro, mo = _orig(mem, R, pc, pc + 3)
+        nm.orig_cost = getattr(_orig, 'cost', 0)
+        rp, mp = _patched(patch, alt, nm, mem, R, pc, pc + 3, speed=speed)
+        if ro is None or rp is None:
+            return ['screen clear never reached its LD HL']
+        bad = [i for i in CMP if ro[i] != rp[i]]
+        if bad:
+            fl.append('clear registers differ: %s' % [(i, ro[i], rp[i]) for i in bad[:4]])
+        diff = _mem_diff(mo, mp, R[12], patch)
+        if diff:
+            fl.append('clear memory differs at %s' % ['%04X' % a for a in diff[:6]])
+        if nm.nr.get(0x15, 0) & 1:
+            fl.append('screen clear left the sprite layer on')
+        c['clears checked'] += 1
     if nm.nr[7] & 3 != speed:
         fl.append('exit speed %d, entered at %d' % (nm.nr[7] & 3, speed))
+    cost = getattr(nm, 'cost', None)
+    if cost:
+        n = HOOK_NAMES[pc]
+        c['cost %s calls' % n] += 1
+        c['cost %s T' % n] += int(cost[0])
+        c['cost %s orig T' % n] += int(getattr(nm, 'orig_cost', 0))
+        c['cost %s pattern bytes' % n] += cost[1]
+        c['cost %s worst T' % n] = max(c['cost %s worst T' % n], int(cost[0]))
+        c['frame T'] += int(cost[0])
+        nm.cost = None
     return fl
+
+
+HOOK_NAMES = {FIG_ORIGIN: 'figure', FIG_CELL: 'figure', FIG_ROBOT: 'figure', FIG_SHOT: 'figure', COPYJUMP: 'commit', CLS: 'clear'}
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):
@@ -349,7 +450,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     states = collections.defaultdict(list)
     alt = _alt(patch)
     nm = setup_machine(patch)
-    st = {'frame': 0}
+    st = {'frame': 0, 'buf': None, 'over': 0, 'calls': collections.Counter()}
 
     def fail(k, info=()):
         c[k + '!'] += 1
@@ -358,6 +459,23 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
     def on_frame_end(sim):
         st['frame'] += 1
+        c['worst frame hook T'] = max(c['worst frame hook T'], c['frame T'])
+        c['frame T'] = 0
+        for n, k in st['calls'].items():
+            c['cost %s worst calls a frame' % n] = max(c['cost %s worst calls a frame' % n], k)
+        st['calls'].clear()
+        # default 5: the sprites must not stay over the window while something else covers it (a menu, another screen)
+        shown = nm.nr.get(0x15, 0) & 1 and any(a[3] & 0x80 for a in nm.attrs)
+        if st['buf'] is not None and shown:
+            m = sim.memory
+            cover = any(bytes(m[a:a + 20]) != st['buf'][y * 20:y * 20 + 20]
+                        for y, a in ((y, 0x4000 | (y + 8 & 0xC0) << 5 | (y + 8 & 7) << 8 | (y + 8 & 0x38) << 2 | 1)
+                                     for y in range(0, WIN, 8)))
+            st['over'] = st['over'] + 1 if cover else 0
+            if st['over'] == 3:                 # 1-2 frames: a copy in progress at the frame's end
+                fail('sprites shown over a covered map window', ())
+        else:
+            st['over'] = 0
         if progress and st['frame'] % 2000 == 0:
             progress(st['frame'], c)
 
@@ -365,6 +483,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         m = sim.memory
         mem = bytes(m[0:65536])
         R = list(sim.registers)
+        st['calls'][HOOK_NAMES[pc]] += 1
+        if pc == COPYJUMP:
+            st['buf'] = mem[BUF:BUF_END]
         if collect and len(states[pc]) < collect:
             states[pc].append((R, mem, dict(nm.nr), [list(a) for a in nm.attrs], bytes(nm.pattern)))
         for f in event(patch, alt, nm, pc, mem, R, c):
@@ -396,6 +517,19 @@ def unit_tests(patch, states):
     alt = _alt(patch)
     nm = setup_machine(patch)
     first = {pc: v[0] for pc, v in states.items() if v}
+    want = {16 * b + 1: ZX[b] for b in range(16)}
+    want.update({16 * b + 2 + p: ZX[(b & 8) | p] for b in range(16) for p in range(8)})
+    u['palette case %s' % ('ok' if all(nm.palette.get(k) == v for k, v in want.items()) else 'FAIL!')] += 1
+    for pc in [p for p in FIGS if p in first]:         # the colour rule on made-up cells: mixed kinds, black, bright, flash
+        for pat in ((0x70, 0x41, 0x00, 0x71), (0x00, 0x00, 0x00, 0x00), (0x0E, 0xB9, 0x47, 0x0E)):
+            R, mem, nr, attrs, pc_pat = first[pc]
+            m = bytearray(mem)
+            for r in range(24):
+                for col in range(32):
+                    m[ATTR + r * 32 + col] = pat[(r + col) % 4]
+            _restore_nm(nm, nr, attrs, pc_pat)
+            fl = event(patch, alt, nm, pc, bytes(m), R, collections.Counter())
+            u['colour rule case %s' % ('FAIL!' if fl else 'ok')] += 1
 
     def run(pc, k):
         R, mem, nr, attrs, pat = first[pc]
@@ -444,10 +578,15 @@ def _broken(patch, what):
         put(syms['neg_store'] + 1, b'\x12')
     elif what == 'commit shows nothing':
         put(syms['neg_commit'], b'\x00\x00\x00')
-    return Patch(prof=prof, colours=patch.colours)
+    elif what == 'colour not from the screen':
+        put(syms['neg_col'], b'\x3E\x47\x00')         # LD A,0x47 / NOP: always bright white on black
+    elif what == 'screen clear leaves the sprites on':
+        put(syms['neg_cls'], b'\x00\x00\x00\x00')
+    return Patch(prof=prof)
 
 
-NEGATIVES = ('figures not made', 'plotter store left on', 'commit shows nothing')
+NEGATIVES = ('figures not made', 'plotter store left on', 'commit shows nothing', 'colour not from the screen',
+             'screen clear leaves the sprites on')
 
 
 def negative_patches(patch):
@@ -487,7 +626,30 @@ def _verify_rec(patch, r, quick, say, first):
         c['max sprites a frame'], c['commits checked'], c['half full'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
     for k, v in ex.items():
         say('            %s: %s' % (k, str(v)[:220]))
+    say('Colour    : %d figure pixels in non-black cells, %d unlike their own cell (a figure over cells of different colour '
+        'takes the most common); %d screen clears, sprites off at each' % (
+            c['colour pixels (non-black cells)'], c['colour pixels unlike their own cell (figure spans cells)'], c['clears checked']))
+    vis = (c['visible colour cells checked'], c['visible colour cells a converted plot wrote'], c['visible colour cells the original plot wrote'])
+    if first:
+        visiblecheck.report(runchecks.RUN, VIS_METHOD, vis[0], vis[1], vis[2], '' if vis[2] else VIS_ZERO)
+    say('Visible   : method: %s; %d visible colour cells checked; %d still hold a figure colour; the original wrote %d (%s)' % (
+        VIS_METHOD, vis[0], vis[1], vis[2], VIS_ZERO if not vis[2] else 'figure-coloured cells'))
+    fr = max(1, c['frames'])
+    for n in ('figure', 'commit', 'clear'):
+        k = c['cost %s calls' % n]
+        if k:
+            say('Cost      : %-6s %d calls (%.2f a frame, worst %d), %d T a call (worst %d; 3.5 MHz T; the original %d), '
+                '%d pattern bytes a call' % (
+                    n, k, k / fr, c['cost %s worst calls a frame' % n], c['cost %s T' % n] // k, c['cost %s worst T' % n],
+                    c['cost %s orig T' % n] // k, c['cost %s pattern bytes' % n] // k))
+    say('Cost      : worst frame, all hooks: %d T' % c['worst frame hook T'])
     return not fails
+
+
+VIS_METHOD = ('attribute bytes before and after every figure plot, original and hook build, over the colour cells '
+              'each figure\'s pixels cover')
+VIS_ZERO = ('the plotter 0xCF2D stores pixels only into the 0x5B00 buffer: a figure takes the map cell\'s colour, so no '
+            'cell ever holds a figure colour of its own in the original')
 
 
 def auto(a, z80, name, out, say):

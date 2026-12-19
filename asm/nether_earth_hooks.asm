@@ -3,10 +3,17 @@
 ; The game clears a 20 x 160 byte buffer, plots every map cell through one plotter (mask, graphic byte pairs,
 ; bottom row first) and copies the buffer to the screen window at 0x4021. The patch:
 ; - e_fig1..4 (the figure callers of the plotter: view origin, marked cell, robot part, shot): the plot's position
-;   is worked out as the plotter does, the figure becomes 16 x 16 sprites (4-bit: ink where graphic = 1, black where
+;   is worked out as the plotter does, the figure becomes 16 x 16 sprites (4-bit: ink where graphic = 1, paper where
 ;   mask = 0 and graphic = 0, see-through elsewhere) in the hidden half, then the plotter runs with its store turned
 ;   into LD A,(DE) (same timing, same registers): the buffer keeps the scenery only;
-; - e_commit (the JP to the copier at the end of the redraw): the copy, then the new half shown, the old half hidden.
+; - colour (standing answer 4): the colour cells the figure's visible bytes land in on the screen at that moment, black
+;   cells (ink = paper = black) left out, the most common one (counted in figure bytes, first seen wins a tie, at most
+;   3 kinds); palette offset = bright * 8 + ink (entry 1 the ink), pattern value 2 + paper (the paper);
+;   no extra stack: the count reuses the sub-sprite locals and stays inline (the game's shot table ends 0xFFA8);
+; - e_commit (the JP to the copier at the end of the redraw): the copy, then the new half shown, the old half hidden,
+;   the sprite layer on;
+; - e_cls (the JP over the whole-screen clear's first bytes): the sprite layer off (menus and other screens cover the
+;   map window; the next map copy turns it on again).
 ; State: NextReg 0x7F (user register): bits 6-0 sprites made in the hidden half, bit 7 which half is hidden.
 ; Hooks are stateless code in the alt ROM image at 0x386E and run with interrupts off: the game's IM 2 handler
 ; decrements C, C' and B' (music counters), so no interrupt may land inside a hook.
@@ -31,12 +38,18 @@ L_SX    EQU 8           ; sub-sprite x offset (0, 16)
 L_SY    EQU 9           ; sub-sprite y offset
 L_N     EQU 10          ; sprites made in the hidden half
 L_HALF  EQU 11          ; 0 or 64: the hidden half's first sprite
-L_PAL   EQU 12          ; palette offset (class << 4)
+L_PAL   EQU 12          ; bits 7-4 palette offset (bright * 8 + ink of the chosen colour), bits 2-0 its paper
 L_SPX   EQU 13
 L_SPY   EQU 14
 L_S     EQU 15          ; sprite = 4-bit pattern number
 L_VR    EQU 16          ; rows of graphic in this sub-sprite
 L_J0    EQU 17          ; first byte column of this sub-sprite
+; the colour count runs before the sub-sprites and the half are read, in their bytes (the stack has no room to spare:
+; the game keeps its shot table just below its stack)
+L_SYB   EQU 8           ; colour count: screen y of the row
+L_ROWS  EQU 9           ; colour count: rows left
+L_SC0   EQU 10          ; colour count: screen column of the figure's first byte (signed)
+L_T0    EQU 13          ; colour count: 3 x (attribute, count), 13-18; attribute 0xFF = free
 S_C     EQU FRAME + 4   ; the class (e_figN put it in C, pushed by fig)
 S_E     EQU FRAME + 10  ; the caller's E, D, A (saved)
 S_D     EQU FRAME + 11
@@ -46,7 +59,7 @@ S_A     EQU FRAME + 13
         INCLUDE "lib/hlib_speed.asm"
 
         ORG 0x386E
-; ---- CALL plotter -> CALL e_figN (N = class, palette offset N) ----
+; ---- CALL plotter -> CALL e_figN (N = class) ----
 e_fig1: push bc
         ld c,0x10
         jr fig
@@ -114,6 +127,14 @@ neg_commit:
         pop af
         ret
 
+; ---- JP over the screen clear's XOR A / OUT (254),A -> JP e_cls: the sprite layer off, then the clear ----
+e_cls:
+neg_cls:
+        nextreg 0x15,0x40       ; sprites off (S over L over U kept), no register or flag changed
+        xor a
+        out (0xFE),a
+        jp SITE_SCREEN_CLS + 3
+
 commit: ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,NR_USER
         out (c),a
@@ -157,12 +178,11 @@ commit: ld bc,HW_PORT_NEXT_REG_SELECT
         xor 64
         rlca                    ; the half just hidden takes the next plots; count 0
         nextreg NR_USER,a
+        nextreg 0x15,0x41       ; sprites on (a screen clear turned them off)
         ret
 
 ; ---- one figure: its sprites in the hidden half (IX = the frame) ----
 fig_make:
-        ld a,(ix+S_C)
-        ld (ix+L_PAL),a
         ld e,(ix+S_E)
         ld d,(ix+S_D)
         rlc e
@@ -228,6 +248,7 @@ fig_make:
         sbc hl,de
         ld (ix+L_Y),l
         ld (ix+L_Y+1),h
+        call colour
         ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,NR_USER
         out (c),a
@@ -263,6 +284,150 @@ fig_make:
         rlca
         or (ix+L_N)
         nextreg NR_USER,a
+        ret
+
+; the figure's colour: count the screen colour cells under its visible bytes (window only, black cells left out)
+colour: ld a,0xFF
+        ld (ix+L_T0),a
+        ld (ix+L_T0+2),a
+        ld (ix+L_T0+4),a
+        xor a
+        ld (ix+L_T0+1),a
+        ld (ix+L_T0+3),a
+        ld (ix+L_T0+5),a
+        ld l,(ix+L_X)
+        ld h,(ix+L_X+1)
+        sra h
+        rr l
+        sra h
+        rr l
+        sra h
+        rr l
+        ld (ix+L_SC0),l         ; screen column of byte 0
+        ld a,(ix+L_Y)
+        add a,(ix+L_H)
+        dec a
+        ld (ix+L_SYB),a         ; screen y of the bottom row (the data's first)
+        ld a,(ix+L_H)
+        ld (ix+L_ROWS),a
+        ld l,(ix+L_DAT)
+        ld h,(ix+L_DAT+1)
+.row:   ld a,(ix+L_SYB)
+        sub 8
+        cp 160
+        jr nc,.skip             ; the row is outside the window
+        push hl
+        ld a,(ix+L_SYB)
+        and 0xF8
+        ld e,a
+        ld d,0x16               ; 0x5800 / 4
+        ex de,hl
+        add hl,hl
+        add hl,hl               ; HL = the attribute row
+        ld a,(ix+L_SC0)
+        ld c,a
+        ld e,a
+        rla
+        sbc a,a
+        ld d,a
+        add hl,de
+        ex de,hl                ; DE = the attribute of byte 0
+        pop hl
+        push hl                 ; HL = the data row
+        ld b,(ix+L_W)
+.col:   ld a,c
+        dec a
+        cp 20
+        jr nc,.nc               ; the byte is outside the window
+        ld a,(hl)
+        cpl
+        inc hl
+        or (hl)
+        dec hl
+        jr z,.nc                ; nothing of the figure shows in this byte
+        ld a,(de)
+        and 0x3F
+        jr z,.nc                ; a black cell (ink = paper = 0) shows nothing of it
+        ld a,(de)
+        and 0x7F
+        cp (ix+L_T0)
+        jr z,.h0
+        cp (ix+L_T0+2)
+        jr z,.h1
+        cp (ix+L_T0+4)
+        jr z,.h2
+        bit 7,(ix+L_T0)
+        jr nz,.n0
+        bit 7,(ix+L_T0+2)
+        jr nz,.n1
+        bit 7,(ix+L_T0+4)
+        jr z,.nc                ; a fourth kind: left out
+        ld (ix+L_T0+4),a
+.h2:    inc (ix+L_T0+5)
+        jr .nc
+.n1:    ld (ix+L_T0+2),a
+.h1:    inc (ix+L_T0+3)
+        jr .nc
+.n0:    ld (ix+L_T0),a
+.h0:    inc (ix+L_T0+1)
+.nc:    inc hl
+        inc hl
+        inc de
+        inc c
+        djnz .col
+        pop hl
+.skip:  ld a,(ix+L_W)
+        add a,a
+        add a,l
+        ld l,a
+        adc a,h
+        sub l
+        ld h,a
+        dec (ix+L_SYB)
+        dec (ix+L_ROWS)
+        jp nz,.row
+        ld de,0                 ; E = the colour (none: black), D = its count
+        ld a,(ix+L_T0+1)
+        cp d
+        jr c,.p1
+        jr z,.p1
+        ld d,a
+        ld e,(ix+L_T0)
+.p1:    ld a,(ix+L_T0+3)
+        cp d
+        jr c,.p2
+        jr z,.p2
+        ld d,a
+        ld e,(ix+L_T0+2)
+.p2:    ld a,(ix+L_T0+5)
+        cp d
+        jr c,neg_col
+        jr z,neg_col
+        ld e,(ix+L_T0+4)
+neg_col:
+        ld a,e
+        and 0x7F
+        ld e,a
+        and 7
+        ld d,a
+        ld a,e
+        and 0x40
+        rrca
+        rrca
+        rrca
+        or d
+        rlca
+        rlca
+        rlca
+        rlca
+        ld d,a                  ; palette offset << 4: bright * 8 + ink
+        ld a,e
+        rrca
+        rrca
+        rrca
+        and 7
+        or d
+        ld (ix+L_PAL),a         ; + the paper in bits 2-0
         ret
 
 ; one 16 x 16 sub-sprite at (L_SX, L_SY) of the figure, if any of it is inside the window
@@ -350,7 +515,9 @@ sub:    ld l,(ix+L_X)
         ld d,0
         add hl,de
         call do_pair
-        inc c
+        ld a,(ix+L_J0)
+        inc a
+        ld c,a                  ; (do_pair leaves the paper value in C)
         call do_pair
         pop hl
         pop de
@@ -374,6 +541,7 @@ sub:    ld l,(ix+L_X)
         ld a,(ix+L_SPY)
         out (P_ATT),a
         ld a,(ix+L_PAL)
+        and 0xF0
         out (P_ATT),a
         ld a,(ix+L_S)
         srl a
@@ -388,10 +556,14 @@ sub:    ld l,(ix+L_X)
         inc (ix+L_N)
         ret
 
-; byte column C of the row at HL (C < width) -> 4 pattern bytes; HL moves 2 on
+; byte column C of the row at HL (C < width) -> 4 pattern bytes; HL moves 2 on; C = 2 + paper after it
 do_pair: ld a,c
         cp (ix+L_W)
         jr nc,.z
+        ld a,(ix+L_PAL)
+        and 7
+        add a,2
+        ld c,a                  ; the paper pixels' pattern value
         ld d,(hl)               ; mask
         inc hl
         ld e,(hl)               ; graphic
@@ -405,7 +577,11 @@ do_pair: ld a,c
         jr .a1
 .a0:    sla d
         jr c,.a1
-        ld a,0x20
+        ld a,c
+        rlca
+        rlca
+        rlca
+        rlca
 .a1:    sla e
         jr nc,.b0
         or 1
@@ -413,7 +589,7 @@ do_pair: ld a,c
         jr .b1
 .b0:    sla d
         jr c,.b1
-        or 2
+        or c
 .b1:    out (P_SPR),a
         djnz .l
         ret
@@ -427,24 +603,31 @@ rom_end:
 ; ---- start-up, called once by the stub ----
         ORG SETUP_ORG
 setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
-        ld hl,colours           ; class n: index 16 n + 1 = ink, + 2 = black
-        ld d,1
-.c:     ld a,d
+        ld d,0                  ; 16 blocks: block b = bright * 8 + ink
+.blk:   ld a,d
         add a,a
         add a,a
         add a,a
         add a,a
         inc a
-        nextreg 0x40,a
-        ld a,(hl)
+        nextreg 0x40,a          ; entry 16 b + 1: the ink
+        ld a,d
+        and 8
+        ld e,a                  ; bright: 0 or 8
+        ld a,d
+        call zx
         nextreg 0x41,a
-        xor a
+        ld b,8
+        ld c,e
+.pp:    ld a,c                  ; entries 16 b + 2 + p: paper p, same bright
+        call zx
         nextreg 0x41,a
-        inc hl
+        inc c
+        djnz .pp
         inc d
         ld a,d
-        cp 5
-        jr nz,.c
+        cp 16
+        jr nz,.blk
         nextreg 0x4B,0          ; 4-bit index 0 see-through
         xor a
 .h:     nextreg 0x34,a
@@ -460,8 +643,15 @@ setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
         nextreg NR_USER,0
         nextreg 0x15,0x41       ; sprites on, sprite 127 on top (later plot on top), S over L over U
         ret
-colours:                        ; RRRGGGBB: 1 origin figure, 2 marked-cell figure, 3 robot parts, 4 shots
-        db 0xFF,0xFC,0x1F,0xEC
+zx:     ld hl,zxcol             ; Spectrum colour A (bright * 8 + colour) -> RRRGGGBB
+        add a,l
+        ld l,a
+        adc a,h
+        sub l
+        ld h,a
+        ld a,(hl)
+        ret
+zxcol:  db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
 setup_end:
 
         SAVEBIN "ne_rom.bin",0x386E,rom_end-0x386E
