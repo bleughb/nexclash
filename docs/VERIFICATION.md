@@ -275,8 +275,10 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Bubble Bobble (bubble_bobble_eda5b862): `bubble_bobble_eda5b862.nex` 5cfb5cb0343b37d84c4c921a83feeacc, `bubble_bobble_eda5b862_sprites.nex` 054134ca25246b712c3ded59f4ddbff0, `bubble_bobble_eda5b862_sprites_loading.nex` 577f2b3227fa9053b22524f287e596f7, `bubble_bobble_eda5b862_enhanced.nex` 3d8937c61c86a7d055148a852b5d1ae1, `bubble_bobble_eda5b862_enhanced_loading.nex` 46787e41bda1215c3d49040d3d9333e2; verified never [edition of bubble_bobble]
 - Inferno (inferno_nxc_1_2): `english/Inferno_full_game.nex` c7ed3328f2caf49291329f82671f34a9, `czech/Inferno_full_game.nex` 9aec889372bf8133e430f21e608882f5; verified never
 - RoboCop (Ocean, 1988, 128K) (robocop): `robocop.nex` a7e85f6c3177e29c47ea365921253c72, `robocop_sprites.nex` 638ad966921402e30038cccbc6f5ad78; verified 2026-12-10
+- Skool Daze (skool_daze): `skool_daze.nex` 5a7e3a54ea31711f020c0733689f8b65, `skool_daze_sprites.nex` 07067083020aa8f42d9f1364a8062f6f; verified 2026-12-01
 - Stormlord (stormlord): `stormlord.nex` 79362f1033198b8d4b764ed703afb0b6, `stormlord_sprites.nex` b76b02c2b82192d7e8f005b4edd6fd9f, `stormlord_sprites_enhanced.nex` be037dac21c8034aaaf751d0630a1436; verified 2026-12-03
 - RoboCop (Ocean, 1988, 128K) (robocop_edca7328): `robocop_edca7328.nex` 176834ae2bcb87a1e2a6c3f19bef889f, `robocop_edca7328_sprites.nex` 743dbabbde312917dbfc01d9ce1ca914; verified never [edition of robocop]
+- Back to Skool (back_to_skool): `back_to_skool.nex` d157d4fd5cb5a212ee44a3086ad73618, `back_to_skool_sprites.nex` 928ab6bbe93426cc8f39dab8c4c3ef38; verified never
 - Dan Dare: Pilot of the Future (dan_dare): `dan_dare.nex` b37c4eb023570560cf85e4fbf3d9e55e, `dan_dare_sprites.nex` 36a63ad24db313e34ba1b65833ae609a, `dan_dare_sprites_loading.nex` 16bb82fb8d095e9006323b63f6fabfce; verified 2026-12-03
 - Uridium (uridium): `uridium.nex` 1727abb8be312d04f73b874f4a01630d, `uridium_sprites.nex` 30d1a0428a5b5a60cbe6f19054ce95e7; verified 2026-12-03
 - Fred (fred): `fred.nex` 0e313f674f8081b901f0d5c1b08895b6, `fred_sprites.nex` 3c811c56039ee09fefe74d10fa4d9f04; verified 2026-12-06 (player unconfirmed)

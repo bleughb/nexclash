@@ -715,6 +715,30 @@
     }
    ]
   },
+  "4d0b03ff6cbb862f47142b00e1bfef66": {
+   "game": "Back to Skool",
+   "doc": "back_to_skool.md",
+   "nex": {
+    "plain": "d157d4fd5cb5a212ee44a3086ad73618",
+    "sprites": "928ab6bbe93426cc8f39dab8c4c3ef38"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "back_to_skool",
+     "game": "Back to Skool",
+     "doc": "back_to_skool.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "d157d4fd5cb5a212ee44a3086ad73618",
+      "sprites": "928ab6bbe93426cc8f39dab8c4c3ef38"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "7958abbaea66f9e9622803929099d7f6": {
    "game": "Barbarian: The Ultimate Warrior",
    "doc": "barbarian_the_ultimate_warrior.md",
@@ -6484,6 +6508,30 @@
      "nex": {
       "plain": "2e1c43897bf61696291bc677c43a67d3",
       "sprites": "6e47f36e1c07055166fd5afd4ef7908b"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "d0ab34e2b2f97921b9883853631bd6c0": {
+   "game": "Skool Daze",
+   "doc": "skool_daze.md",
+   "nex": {
+    "plain": "5a7e3a54ea31711f020c0733689f8b65",
+    "sprites": "07067083020aa8f42d9f1364a8062f6f"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "skool_daze",
+     "game": "Skool Daze",
+     "doc": "skool_daze.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "5a7e3a54ea31711f020c0733689f8b65",
+      "sprites": "07067083020aa8f42d9f1364a8062f6f"
      },
      "grade": "human-played"
     }
