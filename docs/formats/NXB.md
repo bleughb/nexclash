@@ -42,6 +42,19 @@ The lengths add up to the entry, less 532. Each stream is 1 byte or more and end
 it starts in (a reader maps two pages to read it). `nxb.l2_layout()` and `nxb.l2_decode()` check both. A reader that
 adds them in 16 bits refuses a carry: ten lengths that each fit can wrap past 64K to the entry's length.
 
+### `nxc.layer2-256x160-zx0@1`
+
+A play window's picture on Layer 2, 256 x 160, palette numbers only (the patch holds the palette: a pack fits one
+palette layout, its `fits`), five strips of 32 lines (8,192 bytes, Layer 2 row after row):
+
+| Offset | Size | What |
+|---:|---:|---|
+| 0 | 10 | the five strips' stream lengths, u16 little-endian; 0: the strip is all one palette number, the game's |
+| 10 | the rest | the streams, ZX0 (v2, standard), one after another; each unpacks to exactly 8,192 bytes |
+
+The lengths add up to the entry, less 10. The recipe's export is an indexed PNG 256 x 160 shown in the patch's
+palette (`params.palette`, a bank span; `params.fill`, the number an empty strip holds); only the numbers are read back.
+
 ## The patch's side
 
 The build no longer carries the pictures. A pack is read through one shared reader, and a builder hands the packager
@@ -105,6 +118,15 @@ The reader's page is bank 13's lower page, its buffer banks 21 to 24, Layer 2 ba
 circuit n's picture (kind 0, number n) or the menu's (kind 1, number 0), in the codec above. A picture
 Layer 2 already holds is not read again.
 
+### La Abadia del Crimen
+
+The reader's page is page 74 (bank 37's lower half: the path area must be in a 16K bank's first 8K), the buffers
+pages 78 and 79; INF1 `nxb=la-abadia-del-crimen-1988 rooms.611814ed 2 37:1024` (Painted scenery is choice 2). An
+entry is room n's picture (kind 0, the game's own room number, 1 to 127), in the codec above: 92 rooms, at most
+16K each (what the two buffers hold). `fits` is `rooms.` and the CRC-32 of the set-up's painted palette (pal9): a pack
+painted for another palette layout is another pack. The game reads a room's entry as William walks in; a room the
+pack lacks, or one that fails its CRC, shows the game's own tiles.
+
 ## Recipes
 
 Everything a patch or its pack adds or changes is in its recipe (`.nxcr`), and every recipe asset works both ways:
@@ -123,3 +145,10 @@ export (`jattree/nxc/tools/nxcr_preview.py`, which NXC Workbench uses) and write
   the builder say which categories its assets cover completely.
 - A game reads a recipe's export back (3D Stock Car: `NEXCLASH_ASSETS_FROM=FOLDER`, the export with its
   `recipe.nxcr`) and builds every option and the pack from the files.
+- Read back as well (2026-12-16, La Abadia del Crimen): `nxcr.mono@1`, `nxcr.text@1` and `nxcr.text-slot@1` (the
+  same glyph map; a slot keeps its length), `nxc.next-pattern-bytes@1`, `nxc.indexed-blocks@1` (a layout that hides
+  no bytes; with `zx0_lengths`, the pages unpacked: the build packs and lays them out again). Pending, written and
+  read here: `nxc.layer2-256x160-zx0@1` (above) and `nxc.byte-lines@1` (records ended by a terminator byte: a text
+  line each, its bytes in hex).
+- What a build derives from its assets (a table made from the game's own graphics, the tiles' opacity, a night
+  palette) is not an asset: the recipe names it, where it is and what it is made from, in a feature.

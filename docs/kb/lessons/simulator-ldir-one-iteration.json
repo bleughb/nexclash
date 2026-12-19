@@ -7,6 +7,12 @@
    "game": "games/quazatron.md",
    "text": "The model first followed LDIR as one block per call; SkoolKit runs one iteration per execution.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/abadia_del_crimen.md",
+   "text": "A patched LDIR is met once per byte by the replay: the model takes its first hit only (fcont).",
+   "quote": "An LDIR at a patched site is met once per byte by the replay",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",
