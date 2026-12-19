@@ -221,7 +221,7 @@ def rgb9(c):
     r,g,b=(round(v*7/255) for v in c); return (r<<6)|(g<<3)|b
 def world_of(level): return WORLD[level]+1
 # ---------------- tiles
-def level_page(level,mode,bd=False):
+def level_page(level,mode):
     """mode 'under' (stage E: ULA lines on top) or 'own' (stage F: tiles over the ULA)."""
     mp=Map(level); cs=mp.cs; w=world_of(level)
     codes=sorted(set(x for row in mp.chargrid() for x in row))
@@ -231,12 +231,13 @@ def level_page(level,mode,bd=False):
         t=cs.type(code); gl=cs.glyph(code); px=paint_char(w,gl,t,mode); idx=[]
         for y in range(8):
             for x in range(8):
-                if bd and t==0 and not gl[y]&(0x80>>x):
-                    idx.append(0); continue     # v1.2 Backdrops: background paper is tile pixel 0, transparent ($4C=0)
                 c=px[y][x]
                 if c not in pal[t]: pal[t].append(c)
                 idx.append(pal[t].index(c))
         assert len(pal[t])<=16
+        if t==0 and mode=='own':     # Painted scenery's start-up code (asm/new_zealand_story_pack.asm) tells a background
+            ink=[bool(gl[i//8]&(0x80>>i%8)) for i in range(64)]     # char's paper (1, 3) from its ink (2) by the number
+            assert all(v==2 if k else v in (1,3) for v,k in zip(idx,ink)), (level,code)
         tiles[n]=bytes((idx[i]<<4)|idx[i+1] for i in range(0,64,2))
         slot[code]=n; attr[code]=(t<<4)|(1 if mode=='under' else 0)
     palette=[0]*256
@@ -248,6 +249,18 @@ def level_page(level,mode,bd=False):
     pg[0x300:0x400]=slot; pg[0x400:0x500]=attr
     for n,tb in tiles.items(): pg[0x500+32*(n-1):0x500+32*n]=tb
     return bytes(pg),{'codes':codes,'slot':bytes(slot),'attr':bytes(attr),'tiles':tiles,'palette':palette}
+def see_through(level,page,info):
+    """A level's (page, info) with the paper of its background chars (type 0) tile pixel 0, transparent (NR 0x4C = 0), as
+    Painted scenery shows it: worked out from the glyphs, not as the start-up code does it."""
+    cs=Map(level).cs; pg=bytearray(page); tiles=dict(info['tiles'])
+    for n,code in enumerate(info['codes'],1):
+        if cs.type(code): continue
+        gl=cs.glyph(code); tb=bytearray(tiles[n])
+        for y in range(8):
+            for x in range(8):
+                if not gl[y]&(0x80>>x): tb[4*y+x//2]&=0xF0 if x&1 else 0x0F
+        tiles[n]=bytes(tb); pg[0x500+32*(n-1):0x500+32*n]=tb
+    return bytes(pg),dict(info,tiles=tiles)
 # ---------------- figures
 GROUPS=[(a,z) for a,z,b,s,l in FIG_RULES]
 def group_of(n,setname):
@@ -490,13 +503,13 @@ def setof():
     for si,s in enumerate(SETS):
         d=desc(memory(s),20); assert t[d['h']]==0xFF; t[d['h']]=si
     return bytes(t)
-def build_all(out, mode='own', neg=None, bd=False):
+def build_all(out, mode='own', neg=None):
     """Write setof.bin, dir.bin, sprite palette; return {page: bytes} for every page of the build."""
     os.makedirs(out,exist_ok=True)
     pages={}
     lvinfo={}
     for lv in range(21):
-        pg,info=level_page(lv,mode,bd and neg!='NEG_OPAQUE')
+        pg,info=level_page(lv,mode)
         if neg=='NEG_TILEPAL' and lv==0: pass
         pages[LVBASE+lv]=pg; lvinfo[lv]=info
     progs,plist=figures(neg)
