@@ -183,6 +183,31 @@ ENGINES = [
     ('dragontorc', 'is_dragontorc', None),                                # Dragontorc (48K): figures on Layer 2 from the shared plotter
     ('cybernoid_ii_the_revenge', 'is_cybernoid_ii_the_revenge', None),    # Cybernoid II: The Revenge (128K): every figure as sprites
     ('switchblade', 'is_switchblade', None),                              # Switchblade (48K): figures as sprites over the ULA (owner plane)
+    ('uridium_plus', 'is_uridium_plus', None),                            # Uridium Plus (48K, Uridium with moved code): composed figures and shots as sprites
+    ('galaxians', 'is_galaxians', None),                                  # Galaxians clone (48K): every XOR figure a sprite over the ULA
+    ('match_point', 'is_match_point', None),                              # Match Point (48K): figures as sprites over the one masked plotter
+    ('h_e_r_o', 'is_h_e_r_o', None),                                      # H.E.R.O. (48K): figures as sprites over the XOR plots
+    ('el_misterio_del_nilo', 'is_el_misterio_del_nilo', None),            # El Misterio del Nilo (48K): composed figures as sprites
+    ('international_karate', 'is_international_karate', None),                                                # International Karate (48K): the two fighters as sprites over the game's own scenery
+    ('barbarian_the_ultimate_warrior', 'is_barbarian_the_ultimate_warrior', None),                  # Barbarian: The Ultimate Warrior (48K): every figure as sprites (two-plane scratch redirect)
+    ('krakout', 'is_krakout', None),                                      # Krakout (48K): the figure records as sprites over the ULA
+    ('who_dares_wins_ii', 'is_who_dares_wins_ii', None),                  # Who Dares Wins II (48K): OR plotter and XOR dot replaced by sprites, no clash
+    ('druid', 'is_druid', None),                                          # Druid (48K): figures and shots as sprites over the ULA plots
+    ('antiquity_jones', 'is_antiquity_jones', None),                                                  # Antiquity Jones (128K): the figures as sprites over the XOR plotter
+    ('majikazo', 'is_majikazo', None),                                    # Majikazo (48K): every draw-phase figure a sprite
+    ('kinetik', 'is_kinetik', None),                                           # Kinetik (48K game on a 128K snapshot): every figure as sprites over the game's own screen
+    ('eugene_lord_of_the_bathroom', 'is_eugene_lord_of_the_bathroom', None),                        # Eugene - Lord of the Bathroom (128K snapshot of a 48K Manic Miner hack): every figure as sprites
+    ('karnov', 'is_karnov', None),                                        # Karnov (48K): every plot-loop figure as sprites over the game's own buffer
+    ('thunderbirds', 'is_thunderbirds', None),                            # Thunderbirds (128K): figure plots caught as per-slot ink, hardware sprites over the ULA
+    ('sir_lancelot', 'is_sir_lancelot', None),                            # Sir Lancelot (48K): moving figures as sprites over the XOR plots
+    ('three_weeks_in_paradise', 'is_three_weeks_in_paradise', None),      # Three Weeks in Paradise (48K): figures as sprites over the back buffer's blit
+    ('la_espada_sagrada', 'is_la_espada_sagrada', None),                  # La Espada Sagrada (48K): every figure of the entity loop a sprite, tile pairs cached
+    ('automania', 'is_automania', None),                                  # Automania (48K game on a 128K snapshot): every XOR figure a sprite over the ULA
+    ('dingo', 'is_dingo', None),                                           # Dingo (48K): the monsters, Dingo and Ted as sprites over the game's own XOR plots
+    ('snare', 'is_snare', None),                                                          # Snare (128K): the moving figures as hardware sprites (record-driven plotter hook)
+    ('freddy_hardest', 'is_freddy_hardest', None),                         # Freddy Hardest (48K game on a 128K snapshot): the figures as hardware sprites
+    ('jet_set_willy_2', 'is_jet_set_willy_2', None),                      # Jet Set Willy II (48K): guardians, arrows and Willy as sprites over the game's own back buffer
+    ('the_sacred_armour_of_antiriad', 'is_the_sacred_armour_of_antiriad', None),   # The Sacred Armour of Antiriad (48K): colour map shadowed in a Next page
     ('navy_seals', 'is_navy_seals', None),                                # Navy SEALs (128K): every figure of the list drawer as sprites
 ]
 

@@ -1501,7 +1501,7 @@ def package_tape(a, z80, out, name, spr, rep, say, colours, toggles, checks, nee
     who = nxcout.patch_by(a)[0]
     if who:
         info['patch_by'] = who
-    packed, *_ = nxc.make(str(tape), str(spr), dict(file=TAPE, title='Fred'), info, start=str(src), proof=proof)
+    packed, *_ = nxcout.nxc_make(str(tape), str(spr), dict(file=TAPE, title='Fred'), info, start=str(src), proof=proof, say=say)
     packed = nxc.import_pok(packed, str(tape), POK, only=['Infinite energy'])
     game, default = tape.read_bytes(), Path(spr).read_bytes()
     if nxc.apply(packed, game=game, chosen=()) != default:

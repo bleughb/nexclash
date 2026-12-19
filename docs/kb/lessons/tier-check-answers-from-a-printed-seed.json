@@ -1,0 +1,26 @@
+{
+ "id": "lesson.tier-check-answers-from-a-printed-seed",
+ "kind": "method",
+ "claim": "SUCCESS (process): a check that qualifies an assistant must print a random seed with the task and recompute every right answer from it, so no answer sits in the repository to be found by a search.",
+ "limit": "Anyone can still read the checker source and copy a reference solution; the check predicts, it does not prove who did the work.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "tiercheck marks operator, analyst and builder answers from a seed: command results re-run, card eligibility recomputed, machine code run in the simulator, so each run differs and no answer file exists.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "qualification",
+  "seed",
+  "answer",
+  "tier",
+  "assistant",
+  "recompute",
+  "checker"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

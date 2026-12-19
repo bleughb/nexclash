@@ -1,0 +1,25 @@
+{
+ "id": "lesson.hook-verify-harness-128k-pitfalls",
+ "kind": "pitfall",
+ "claim": "A 128K hook verify trips on harness details: paged memory has no slices, the hook image needs its own code, text-mode writes change line endings, and unit-case corners can write past the attribute file.",
+ "evidence": [
+  {
+   "game": "games/snare.md",
+   "text": "Snare: five harness faults in the first runs (no hook code in the hook image, DE clobbered, sliced paged memory, LF/CRLF rewrite, register vector layout) and an out-of-play corner case.",
+   "quote": "cases keep to the play area",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "128K",
+  "paged memory",
+  "verify",
+  "line endings",
+  "registers",
+  "unit cases"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

@@ -1,0 +1,30 @@
+{
+ "id": "lesson.a-page-over-the-rom-hides-its-font",
+ "kind": "pitfall",
+ "claim": "A RAM page mapped at 0x0000-0x3FFF to hold hook code or work planes hides the ROM from the game. A game that prints with the ROM font then reads the page's bytes instead. Copy the ROM data it reads into the page.",
+ "limit": "Seen with the 48K ROM font (0x3D00-0x3FFF). Other ROM reads (tables, calculator, routines called) need the same care and are found only by the ROM-paths check.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Trial 2026-12-15: an engine with two pages at MMU slot 1 passed its differential check, then the ROM-paths check found 102 differing reads at 0x3E19-0x3FCF. Copying ROM 0x3D00-0x3FFF into both pages and moving the hook state below 0x3D00 cleared them.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "words": [
+  "mmu",
+  "slot 1",
+  "rom",
+  "font",
+  "rom paths",
+  "page",
+  "hook code"
+ ],
+ "enforced_by": [],
+ "review": "extracted",
+ "as_of": "1.0.11",
+ "stage": [
+  "B1"
+ ]
+}

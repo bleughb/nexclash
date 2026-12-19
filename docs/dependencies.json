@@ -1,0 +1,571 @@
+{
+ "_note": "Machine-readable dependency list. docs/DEPENDENCIES.md table is generated from it (python tools/depcheck.py --table); python tools/depcheck.py --selfcheck fails if they differ. Versions of pip packages come from requirements.txt, sjasmplus and ZX0 from their pin.json: never written twice.",
+ "deps": [
+  {
+   "id": "python",
+   "name": "Python",
+   "kind": "python",
+   "use": {
+    "convert": "required",
+    "build": "required",
+    "maintain": "required"
+   },
+   "buys": "runs everything",
+   "version": ">=3.10 (CI: 3.12)",
+   "min": "3.10",
+   "licence": "PSF-2.0 (Python Software Foundation licence)",
+   "author": "Python Software Foundation",
+   "source": "https://www.python.org/downloads/",
+   "verified": true,
+   "install": {
+    "windows": "download the installer from https://www.python.org/downloads/",
+    "macos": "download the installer from https://www.python.org/downloads/",
+    "linux": "your distribution package python3 with venv and pip"
+   },
+   "admin": false,
+   "manual": [
+    "windows",
+    "macos"
+   ],
+   "adminplat": [
+    "linux"
+   ]
+  },
+  {
+   "id": "skoolkit",
+   "name": "SkoolKit",
+   "kind": "pip",
+   "dist": "skoolkit",
+   "use": {
+    "convert": "required",
+    "build": "required",
+    "maintain": "required"
+   },
+   "buys": "snapshots, ROM, emulation (every command); 10.2 only",
+   "version": "requirements.txt",
+   "licence": "GPL-3.0-or-later",
+   "author": "Richard Dymond",
+   "source": "https://skoolkit.ca",
+   "verified": true,
+   "install": {
+    "all": "python -m pip install -r requirements.txt"
+   },
+   "admin": false
+  },
+  {
+   "id": "pillow",
+   "name": "Pillow",
+   "kind": "pip",
+   "dist": "Pillow",
+   "use": {
+    "convert": "required",
+    "build": "required",
+    "maintain": "required"
+   },
+   "buys": "colour sheets, recolour, previews",
+   "version": "requirements.txt",
+   "licence": "MIT-CMU",
+   "author": "Jeffrey 'Alex' Clark and contributors",
+   "source": "https://github.com/python-pillow/Pillow",
+   "verified": true,
+   "install": {
+    "all": "python -m pip install -r requirements.txt"
+   },
+   "admin": false
+  },
+  {
+   "id": "numpy",
+   "name": "NumPy",
+   "kind": "pip",
+   "dist": "NumPy",
+   "use": {
+    "convert": "required",
+    "build": "required",
+    "maintain": "required"
+   },
+   "buys": "a handful of engines' builds and checks",
+   "version": "requirements.txt",
+   "licence": "BSD-3-Clause (plus 0BSD, MIT, Zlib, CC0-1.0 parts)",
+   "author": "NumPy Developers",
+   "source": "https://github.com/numpy/numpy",
+   "verified": true,
+   "install": {
+    "all": "python -m pip install -r requirements.txt"
+   },
+   "admin": false
+  },
+  {
+   "id": "jsonschema",
+   "name": "jsonschema",
+   "kind": "pip",
+   "dist": "jsonschema",
+   "use": {
+    "convert": "required",
+    "build": "required",
+    "maintain": "required"
+   },
+   "buys": "validates the contributor recipe (.nxcr) every patch writes",
+   "version": "requirements.txt",
+   "licence": "MIT",
+   "author": "Julian Berman",
+   "source": "https://github.com/python-jsonschema/jsonschema",
+   "verified": true,
+   "install": {
+    "all": "python -m pip install -r requirements.txt"
+   },
+   "admin": false
+  },
+  {
+   "id": "filelock",
+   "name": "filelock",
+   "kind": "pip",
+   "dist": "filelock",
+   "use": {
+    "convert": "required",
+    "build": "required",
+    "maintain": "required"
+   },
+   "buys": "one writer at a time for the .nxcr/knowledge files",
+   "version": "requirements.txt",
+   "licence": "MIT",
+   "author": "Bernat Gabor (tox-dev)",
+   "source": "https://github.com/tox-dev/filelock",
+   "verified": true,
+   "install": {
+    "all": "python -m pip install -r requirements.txt"
+   },
+   "admin": false
+  },
+  {
+   "id": "git",
+   "name": "git",
+   "kind": "program",
+   "exes": [
+    "git"
+   ],
+   "vargs": [
+    "--version"
+   ],
+   "use": {
+    "convert": "-",
+    "build": "required",
+    "maintain": "required"
+   },
+   "buys": "checkout, contribution flow, doccheck/learncheck diffs",
+   "version": "any",
+   "want": "any",
+   "licence": "GPL-2.0-only",
+   "author": "The Git project",
+   "source": "https://git-scm.com/downloads",
+   "verified": true,
+   "install": {
+    "windows": "download the installer from https://git-scm.com/download/win",
+    "macos": "xcode-select --install (or https://git-scm.com/download/mac)",
+    "linux": "your distribution package git"
+   },
+   "admin": false,
+   "manual": [
+    "windows"
+   ],
+   "adminplat": [
+    "linux"
+   ]
+  },
+  {
+   "id": "gh",
+   "name": "GitHub CLI (gh)",
+   "kind": "program",
+   "exes": [
+    "gh"
+   ],
+   "vargs": [
+    "--version"
+   ],
+   "use": {
+    "convert": "-",
+    "build": "optional",
+    "maintain": "required"
+   },
+   "buys": "opening pull requests and watching their checks; not needed to contribute through `nexclash.py contribute`",
+   "version": "any",
+   "want": "any",
+   "licence": "MIT",
+   "author": "GitHub (cli/cli)",
+   "source": "https://cli.github.com/",
+   "verified": true,
+   "install": {
+    "all": "see https://github.com/cli/cli#installation (official installers and packages)"
+   },
+   "admin": false,
+   "manual": [
+    "windows",
+    "macos",
+    "linux"
+   ],
+   "adminplat": []
+  },
+  {
+   "id": "ruff",
+   "name": "ruff",
+   "kind": "pip",
+   "exes": [
+    "ruff"
+   ],
+   "vargs": [
+    "--version"
+   ],
+   "use": {
+    "convert": "-",
+    "build": "optional",
+    "maintain": "required"
+   },
+   "buys": "the lint step of CI (run it before you push)",
+   "version": "==0.16.8",
+   "want": "exact:0.16.8",
+   "licence": "MIT",
+   "author": "Astral Software Inc.",
+   "source": "https://github.com/astral-sh/ruff",
+   "verified": true,
+   "install": {
+    "all": "python -m pip install ruff==0.16.8"
+   },
+   "admin": false,
+   "manual": [],
+   "adminplat": [],
+   "dist": "ruff",
+   "pin": "0.16.8"
+  },
+  {
+   "id": "sjasmplus",
+   "name": "sjasmplus",
+   "kind": "program",
+   "exes": [
+    "sjasmplus"
+   ],
+   "vargs": [
+    "--version"
+   ],
+   "use": {
+    "convert": "-",
+    "build": "required",
+    "maintain": "required"
+   },
+   "buys": "assembling hook sources (asm/): every new game assembles its hooks with it (convert of an existing game does not)",
+   "version": "1.24.0 (tools/sjasmplus/pin.json)",
+   "want": "exact:1.24.0",
+   "licence": "BSD-3-Clause (tools/sjasmplus/LICENSE-sjasmplus.md)",
+   "author": "z00m128 (licence file names aprisobal)",
+   "source": "https://github.com/z00m128/sjasmplus",
+   "verified": true,
+   "install": {
+    "all": "ASK THE USER FIRST. Linux x86-64: bundled, nothing to install. A copy you already have counts when it reports exactly the pinned version (on PATH or named by NEXCLASH_SJASMPLUS). Otherwise, after a yes: Windows `python tools/sjasmplus/sjasm.py --fetch` (the project's own release zip, kept only if it matches pin.json's SHA-256); macOS, ARM: `--build` (git, make, C++). Neither runs by itself"
+   },
+   "admin": false,
+   "manual": [],
+   "adminplat": [],
+   "vendored": "bundled static Linux x86-64 binary in tools/sjasmplus/",
+   "pin_file": "tools/sjasmplus/pin.json",
+   "cache": "sjasmplus",
+   "env": "NEXCLASH_SJASMPLUS"
+  },
+  {
+   "id": "cc",
+   "name": "C compiler (cc, gcc or clang)",
+   "kind": "program",
+   "exes": [
+    "cc",
+    "gcc",
+    "clang"
+   ],
+   "vargs": [
+    "--version"
+   ],
+   "use": {
+    "convert": "optional",
+    "build": "optional",
+    "maintain": "optional"
+   },
+   "buys": "builds the bundled ZX0 once, which is what makes the .nxc patch file; also tools/probes/batman_replay.c (one game, maintainers). Without it a build keeps its .nex files",
+   "version": "any",
+   "want": "any",
+   "licence": "varies by compiler",
+   "author": "varies by compiler",
+   "source": "not verified (varies by compiler)",
+   "verified": false,
+   "install": {
+    "windows": "gcc or clang on PATH (or skip it: download zx0.exe, next row)",
+    "macos": "xcode-select --install",
+    "linux": "your distribution package build-essential (or gcc)"
+   },
+   "admin": false,
+   "manual": [
+    "windows"
+   ],
+   "adminplat": [
+    "linux"
+   ]
+  },
+  {
+   "id": "zx0",
+   "name": "ZX0 compressor",
+   "kind": "program",
+   "exes": [
+    "zx0"
+   ],
+   "vargs": null,
+   "use": {
+    "convert": "optional",
+    "build": "required",
+    "maintain": "optional"
+   },
+   "buys": "compresses blocks for the .nxc patch file; a hand-back holds it, so build needs it; applying or listing a .nxc never needs it. Counts as present when a `zx0` is in $NXC_ZX0_DIR or the cache, or a C compiler (cc, gcc, clang, $CC) can build it, or on Windows tools/zx0/zx0.exe exists; a copy on PATH is not used",
+   "version": "commit ecde3a2 (tools/zx0/pin.json)",
+   "want": "any",
+   "licence": "BSD-3-Clause (tools/zx0/LICENSE-zx0)",
+   "author": "Einar Saukas",
+   "source": "https://github.com/einar-saukas/ZX0",
+   "verified": true,
+   "install": {
+    "all": "sources are bundled in tools/zx0/ and built on first use by a C compiler (cc, gcc or clang; ask the user to install one if missing); Windows without a compiler: the user downloads upstream zx0.exe to tools/zx0/zx0.exe (tools/zx0/README.md, SHA-256 in pin.json)"
+   },
+   "admin": false,
+   "manual": [
+    "windows"
+   ],
+   "adminplat": [],
+   "vendored": "C sources in tools/zx0/",
+   "zx0": true
+  },
+  {
+   "id": "fuse",
+   "name": "Fuse",
+   "kind": "program",
+   "exes": [
+    "fuse"
+   ],
+   "vargs": [
+    "--version"
+   ],
+   "use": {
+    "convert": "optional",
+    "build": "optional",
+    "maintain": "optional"
+   },
+   "buys": "records .rzx replays (docs/RECORDING_CHECKLIST.md) for proof of a build",
+   "version": "any",
+   "want": "any",
+   "licence": "GPL-2.0-or-later",
+   "author": "Philip Kendall (project contact)",
+   "source": "https://fuse-emulator.sourceforge.net/",
+   "verified": true,
+   "install": {
+    "all": "see https://fuse-emulator.sourceforge.net/ (Windows installer, macOS port, Flathub or distribution packages)"
+   },
+   "admin": false,
+   "manual": [
+    "windows",
+    "macos",
+    "linux"
+   ],
+   "adminplat": []
+  },
+  {
+   "id": "overspec",
+   "name": "OverSpec",
+   "kind": "program",
+   "exes": [
+    "OverSpec",
+    "overspec"
+   ],
+   "vargs": null,
+   "use": {
+    "convert": "optional",
+    "build": "optional",
+    "maintain": "optional"
+   },
+   "buys": "emulating and trying a game or a .nex; it has an MCP tool an assistant can drive",
+   "version": "any",
+   "want": "any",
+   "licence": "not verified (its own terms)",
+   "author": "Jon Attree",
+   "source": "no public page recorded",
+   "verified": false,
+   "install": {
+    "all": "get it from its author yourself"
+   },
+   "admin": false,
+   "manual": [
+    "windows",
+    "macos",
+    "linux"
+   ],
+   "adminplat": []
+  },
+  {
+   "id": "cspect",
+   "name": "CSpect",
+   "kind": "program",
+   "exes": [
+    "CSpect",
+    "cspect"
+   ],
+   "vargs": null,
+   "use": {
+    "convert": "optional",
+    "build": "optional",
+    "maintain": "optional"
+   },
+   "buys": "trying a .nex before hardware (run_cspect.bat); it has an MCP tool an assistant can drive",
+   "version": "any",
+   "want": "any",
+   "licence": "proprietary freeware; its page says distribution is not permitted",
+   "author": "Mike Dailly",
+   "source": "https://mdf200.itch.io/cspect",
+   "verified": true,
+   "install": {
+    "all": "download from https://mdf200.itch.io/cspect yourself (do not redistribute)"
+   },
+   "admin": false,
+   "manual": [
+    "windows",
+    "macos",
+    "linux"
+   ],
+   "adminplat": []
+  },
+  {
+   "id": "mame",
+   "name": "MAME",
+   "kind": "program",
+   "exes": [
+    "mame"
+   ],
+   "vargs": [
+    "-version"
+   ],
+   "use": {
+    "convert": "optional",
+    "build": "optional",
+    "maintain": "optional"
+   },
+   "buys": "trying a .nex (tbblue)",
+   "version": "any",
+   "want": "any",
+   "licence": "GPL-2.0 (most files BSD-3-Clause)",
+   "author": "The MAME Development Team",
+   "source": "https://www.mamedev.org/release.html",
+   "verified": true,
+   "install": {
+    "all": "see https://www.mamedev.org/release.html"
+   },
+   "admin": false,
+   "manual": [
+    "windows",
+    "macos",
+    "linux"
+   ],
+   "adminplat": []
+  },
+  {
+   "id": "jnext",
+   "name": "JNext",
+   "kind": "program",
+   "exes": [
+    "jnext"
+   ],
+   "vargs": null,
+   "use": {
+    "convert": "-",
+    "build": "optional",
+    "maintain": "optional"
+   },
+   "buys": "headless play-through checks of a build (docs/CHECKS.md); also $NEXCLASH_JNEXT",
+   "version": "1.1.104+ (docs/CHECKS.md)",
+   "want": "any",
+   "licence": "GPL-3.0",
+   "author": "Jorge Gonzalez Villalonga (ZXjogv)",
+   "source": "https://github.com/jorgegv/jnext",
+   "verified": true,
+   "install": {
+    "all": "download a release from https://github.com/jorgegv/jnext (releases page)"
+   },
+   "admin": false,
+   "manual": [
+    "windows",
+    "macos",
+    "linux"
+   ],
+   "adminplat": [],
+   "env": "NEXCLASH_JNEXT"
+  },
+  {
+   "id": "ghostscript",
+   "name": "Ghostscript and GhostPCL",
+   "kind": "program",
+   "exes": [
+    "gswin64c",
+    "gs"
+   ],
+   "vargs": [
+    "--version"
+   ],
+   "use": {
+    "convert": "-",
+    "build": "optional",
+    "maintain": "optional"
+   },
+   "buys": "renders a printer job (PostScript/PCL) to a picture in the SD-save work (nexclash/sdsave.py)",
+   "version": "any",
+   "want": "any",
+   "licence": "GNU AGPLv3 or a commercial licence (Artifex: most of its products, Ghostscript among them; GhostPCL not named on that page)",
+   "author": "Artifex Software, Inc.",
+   "source": "https://ghostscript.com/licensing/index.html",
+   "verified": true,
+   "install": {
+    "all": "see https://ghostscript.com/ ; $NEXCLASH_GS and $NEXCLASH_GPCL name the programs"
+   },
+   "admin": false,
+   "manual": [
+    "windows",
+    "macos",
+    "linux"
+   ],
+   "adminplat": [],
+   "env": "NEXCLASH_GS"
+  },
+  {
+   "id": "pypy",
+   "name": "PyPy",
+   "kind": "program",
+   "exes": [
+    "pypy3",
+    "pypy"
+   ],
+   "vargs": [
+    "--version"
+   ],
+   "use": {
+    "convert": "-",
+    "build": "optional",
+    "maintain": "optional"
+   },
+   "buys": "faster runs of the survey and the gate, which run under PyPy as well (docs/PLAYBOOK.md); same output",
+   "version": "any",
+   "want": "any",
+   "licence": "MIT (bundled parts under their own licences)",
+   "author": "The PyPy Team",
+   "source": "https://www.pypy.org/download.html",
+   "verified": true,
+   "install": {
+    "all": "download from https://www.pypy.org/download.html (Windows zip, macOS and Linux tar.gz; Homebrew formula on macOS)"
+   },
+   "admin": false,
+   "manual": [
+    "windows",
+    "macos",
+    "linux"
+   ],
+   "adminplat": []
+  }
+ ]
+}

@@ -189,8 +189,8 @@ def table_for(engine, prof, kb, snap=None):
 
 def generate(root=ROOT, ref=None):
     """-> ({engine: table}, {engine: reason skipped}) for every engine of nexclash/engines.py."""
-    src = open(os.path.join(root, 'nexclash', 'engines.py'), encoding='utf-8').read()
-    engines = sorted(set(re.findall(r"^\s*\('(\w+)',\s*'is_", src, re.M)))
+    from nexclash import enginerows
+    engines = enginerows.names(root)
     gf = json.load(open(os.path.join(root, 'docs', 'sites', 'grandfathered.json'), encoding='utf-8'))['engines']
     if len(engines) < max(1, len(gf) * 9 // 10):
         raise SystemExit('gen_sites: only %d engines found in nexclash/engines.py (grandfather list: %d): the discovery '

@@ -1,0 +1,115 @@
+{
+ "game": "Match Point (Sinclair, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xedce",
+   "bytes": "dd5e04dd5605dd6e06dd6607",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "masked figure plotter, first instruction LD E,(IX+4); patched: JP to the hook (resume 0xEDD1 after the displaced LD)"
+  },
+  {
+   "name": "local.plotter.setup",
+   "addr": "0xedda",
+   "bytes": "1a134f1a4713d9ed5b4d9a3a2e9ab7dd7e022802d608cb3fcb3fcb3fdd6e",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "plotter: reads the new graphic header and the shift flag"
+  },
+  {
+   "name": "local.plotter.erase_loop",
+   "addr": "0xee2f",
+   "bytes": "c5e51a2fa6d511032319b6ed52d1772c1310efe1c1247ce607200a7dc6206f38",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "erase loop: screen AND NOT graphic OR background (+0x2303)"
+  },
+  {
+   "name": "local.plotter.draw_loop",
+   "addr": "0xee9f",
+   "bytes": "c5e51ab6772c1310f9e1c1247ce607200a7dc6206f38047cd608670d20e23a30",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "draw loop: OR the graphic onto the screen"
+  },
+  {
+   "name": "local.screen.build",
+   "addr": "0xd865",
+   "bytes": "3e04d3fe3e24cda8ed21036311004001001bedb0c9cd",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "whole-screen build: copies the background to the screen (LDIR 6912)"
+  },
+  {
+   "name": "local.screen.build_call",
+   "addr": "0xd060",
+   "bytes": "d7cd7ad8cd65d8cdf0f0cd3c",
+   "mask": "ffffffffffffffff00ffffff",
+   "note": "CALL of the screen build at 0xD064; patched: CALL the hide-all hook, which jumps on to the build"
+  },
+  {
+   "name": "local.record.player_near",
+   "kind": "value",
+   "value": "0x8f76",
+   "note": "figure record: near player"
+  },
+  {
+   "name": "local.record.player_far",
+   "kind": "value",
+   "value": "0x8f84",
+   "note": "figure record: far player"
+  },
+  {
+   "name": "local.record.shadow",
+   "kind": "value",
+   "value": "0x8f94",
+   "note": "figure record: ball shadow"
+  },
+  {
+   "name": "local.record.ball",
+   "kind": "value",
+   "value": "0x8fa3",
+   "note": "figure record: ball"
+  },
+  {
+   "name": "local.record.judge_a",
+   "kind": "value",
+   "value": "0x9134",
+   "note": "figure record: judge"
+  },
+  {
+   "name": "local.record.judge_b",
+   "kind": "value",
+   "value": "0x9143",
+   "note": "figure record: judge"
+  },
+  {
+   "name": "local.var.shift_adj",
+   "kind": "value",
+   "value": "0x9a2e",
+   "note": "plot variable: non-zero = x minus 8"
+  },
+  {
+   "name": "local.var.part2",
+   "kind": "value",
+   "value": "0x9a30",
+   "note": "plot variable: non-zero = a second graphic part follows"
+  },
+  {
+   "name": "local.var.hide",
+   "kind": "value",
+   "value": "0x9a31",
+   "note": "plot variable: non-zero = erase only"
+  },
+  {
+   "name": "local.var.gfx",
+   "kind": "value",
+   "value": "0x9a4d",
+   "note": "plot variable: new graphic pointer (rows, width, data)"
+  },
+  {
+   "name": "local.var.gfx2",
+   "kind": "value",
+   "value": "0x9a4f",
+   "note": "plot variable: second part graphic pointer"
+  }
+ ]
+}

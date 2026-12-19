@@ -1,0 +1,33 @@
+{
+ "id": "lesson.known-engine-silent-patch-wants-loader-snapshot",
+ "kind": "pitfall",
+ "claim": "One known engine's start search runs the snapshot up to 100000 frames, printing nothing, until the game's entry is reached; it expects a snapshot stopped before the game starts. Given another snapshot, its patch is silent for many minutes.",
+ "limit": "One engine read; other engines' start searches not checked. That the trial's 16-minute run had this cause is not shown: no run with a snapshot at the expected point is recorded. A long silent start: stop it and check the snapshot.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Trial 2026-12: a known-engine patch ran silently for about 16 minutes and was stopped; the A0 check had said `known engine` after a three-minute survey.",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "notes",
+   "text": "Source read (1.0.11): the engine's derive_start holds a key, then loops `for _ in range(100000)` frames waiting for PC to reach the entry; it prints nothing in the loop and only fails after it ends. Its docstring says the snapshot it expects stops in BASIC at PAUSE 0.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "known engine",
+  "patch",
+  "loader snapshot",
+  "silent",
+  "hang"
+ ],
+ "enforced_by": [],
+ "review": "extracted",
+ "as_of": "1.0.11",
+ "stage": [
+  "A0"
+ ]
+}

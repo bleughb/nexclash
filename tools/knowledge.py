@@ -713,6 +713,29 @@ def eligible(vals, cs, preds):
     return out
 
 
+def eligible_advice(rows, top=3):
+    """eligible()'s rows -> what to do when no card is eligible and some are deferred (deferred = a predicate is unknown for
+    this game, not that the card does not fit). [] otherwise."""
+    n = collections.Counter(s for _, s, _ in rows)
+    if n['eligible'] or not n['deferred']:
+        return []
+    waits = collections.Counter()
+    probe = {}
+    for _, s, why in rows:
+        if s == 'deferred':
+            for part in why.split('; '):
+                p, _, pr = part.partition(': ')
+                waits[p] += 1
+                probe[p] = pr
+    lines = ['0 eligible, %d deferred, %d excluded: a deferred card waits on a predicate nobody has settled for this game; it '
+             'is not ruled out. Do not stop, and do not choose a deferred card on trust:' % (n['deferred'], n['excluded'])]
+    lines += ['  - %s (%d cards wait on it): %s' % (p, c, probe[p] or 'no probe named') for p, c in waits.most_common(top)]
+    lines += ['  Settle these from the code (`runner.py dis`, `nexclash.py scan`), then name each card with the values and their '
+              'evidence: `- Chosen: <card id> (<predicate> true: 0xADDR <instruction>)`. If none fits once they are settled: '
+              '`- Chosen: none: <why>` (A1 accepts it). An unknown engine: feasibility first (docs/PLAYBOOK.md 3d).']
+    return lines
+
+
 def precedent(vals, pool, top=5):
     """vals {predicate: value}; pool {game: {predicate: value}} -> [(score, agree, differ, game)], best first.
     Only predicates known (true / false) on both sides count; unknown is never a match."""
@@ -932,6 +955,10 @@ def selfcheck():
     got = {c: s for c, s, _ in eligible({'p.x': 'true', 'p.y': 'false'}, cs, {})}
     if got != {'patch.a': 'eligible', 'patch.b': 'deferred'}:
         bad.append('selfcheck eligible: %s' % got)
+    adv = eligible_advice(eligible({}, cs, {'p.x': {'probe': 'read the plotter'}}))
+    if not adv or '0 eligible, 2 deferred' not in adv[0] or 'read the plotter' not in '\n'.join(adv) or 'Chosen: none' not in adv[-1] \
+            or eligible_advice(eligible({'p.x': 'true', 'p.y': 'false'}, cs, {})):
+        bad.append('selfcheck eligible advice (0 eligible, all deferred): %s' % adv)
     if {c: s for c, s, _ in eligible({'p.x': 'true', 'p.y': 'true', 'p.z': 'false'}, cs, {})} != {
             'patch.a': 'excluded', 'patch.b': 'excluded'}:
         bad.append('selfcheck excluded')
@@ -1255,8 +1282,11 @@ def main(argv):
             name, sum(v in ('true', 'false') for v in vals.values()),
             sum(k == 'stated' for k in kind.values()), sum(k == 'implied' for k in kind.values())))
         if cmd == 'eligible':
-            for cid, state, why in eligible(vals, cs, preds):
+            rows_ = eligible(vals, cs, preds)
+            for cid, state, why in rows_:
                 print('%-9s %-34s %s' % (state, cid, why))
+            for line in eligible_advice(rows_):
+                print(line)
         elif cmd == 'precedent':
             pool = {r['name']: {k: x[0] for k, x in values(r, cs).items()} for _, r in records() if r['name'] != name}
             used = {r['name']: sorted({a['id'] for a in r.get('techniques', []) if a.get('id')}) for _, r in records()}

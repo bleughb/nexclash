@@ -1,0 +1,187 @@
+{
+ "game": "Majikazo (48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "start.entry",
+   "addr": "0xFDFD",
+   "bytes": "c37098fdfdfd",
+   "mask": "ffffffffffff",
+   "note": "snapshot PC: the IM 2 vector target, JP to the interrupt handler; the game is already running (not a loader)"
+  },
+  {
+   "name": "irq.handler",
+   "addr": "0x9870",
+   "bytes": "f5e521d3f434cd5d8fe1f1fbed4dfb7e",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the interrupt handler (PUSH AF HL / INC (0xF4D3) / CALL 0x8F5D / EI RETI); the main loop runs with interrupts off, so it fires only in HALT waits (menus, title)"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0x869F",
+   "bytes": "cd5399cd9296cdf3adcd21aacd1fafcde2b5",
+   "mask": "ffffffffffffffffffffffffffffffffffff",
+   "note": "head of the per-pass loop: input, tile restore, then the draw phase (object, player, queue flush, two more figure routines), then the game update, then the floating-bus wait"
+  },
+  {
+   "name": "local.draw.begin",
+   "addr": "0x86A2",
+   "bytes": "cd9296cdf3ad",
+   "mask": "ffffffffffff",
+   "note": "CALL of the tile-restore list drawer, first call of the draw phase; patched: set the in-loop flag and start the figure list, then do the original call"
+  },
+  {
+   "name": "local.draw.commit",
+   "addr": "0x86B7",
+   "bytes": "cdf3b0cd49b8",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xB0F3 (queue reset) after the last draw-phase call; patched: CALL to the commit hook (sprite attributes from the figure list, in-loop flag cleared) which tail-jumps to the queue reset. The game itself rewrites the three bytes at 0x86B4 for a one-shot redraw, so the hook sits behind them"
+  },
+  {
+   "name": "frame.wait",
+   "addr": "0x86FF",
+   "bytes": "3effdbff3c28f906143effdbff3cc2068710",
+   "mask": "ffffffffffffffffffffffffffffffffffff",
+   "note": "end-of-pass wait on the floating bus (IN A,(0xFF): wait for a non-0xFF read, then 20 consecutive 0xFF reads): the pass is locked to the frame; not patched"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0x9326",
+   "bytes": "ed739194f9cb38cb38cb38782683",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "the 3-byte x 16-row OR plotter (HL = image, B = x pixel, C = y pixel; SP walks the image; row addresses from the tables at 0x83xx); not patched: the wrapper below is the sink for the figures; two other callers (spawn marker) keep the ULA draw"
+  },
+  {
+   "name": "local.figure.wrapper",
+   "addr": "0x9494",
+   "bytes": "f5c5cd2693c1f1c3b890",
+   "mask": "ffffffffffffffffffff",
+   "note": "PUSH AF BC / CALL plotter / POP BC AF / JP attribute paint: the one sink of every moving OR figure (A = ink, HL = pre-shifted image, B = x, C = y); callers AA40, A9E7, AE09, B618, BAA2, BAAD, BABB; patched: JP to the figure-note hook"
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0x90B8",
+   "bytes": "5f79e6f86f2616292978e6f80f0f0f85",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "ink paint entry (E = A; cell address from BC; clears the ink bits and ORs the ink over a 2x2 or 3x2 cell rectangle); not patched, the hooks never reach it for converted figures"
+  },
+  {
+   "name": "local.partial.plot",
+   "addr": "0x94DA",
+   "bytes": "ed730595f9cb38cb38cb3857087a",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "OR plotter of the first A rows of a 16-row image (A counts 16,14..2: the player shrinking); not patched"
+  },
+  {
+   "name": "local.partial.call",
+   "addr": "0xAA60",
+   "bytes": "cdda94ed4ba1f579e6f04f3e07c3b890",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "CALL of the partial plotter followed by LD BC,(0xF5A1) / the ink paint JP 0x90B8 with A = 7; patched: CALL to the partial-figure hook and the JP 0x90B8 (0xAA6D) turned into a RET"
+  },
+  {
+   "name": "local.flush.entry",
+   "addr": "0xAF1F",
+   "bytes": "3ad8f5b7c821dbf5e5ed73d8b0e1",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "flush of the figure queue (count at 0xF5D8, records from 0xF5DB: y, column, image, ink, x, y, attribute address), AND-mask/OR blit per record then ink paint through 0x90C9; patched: JP to the flush hook (in-loop: note every record as a figure, draw nothing; otherwise run the original)"
+  },
+  {
+   "name": "local.queue.add",
+   "addr": "0xB0FE",
+   "bytes": "d5eb2ad9f5c5cb38cb38cb387123",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "adds one record to the figure queue (HL = image, A = ink, B = x, C = y); not patched"
+  },
+  {
+   "name": "local.queue.reset",
+   "addr": "0xB0F3",
+   "bytes": "21dbf522d9f5af32d8f5c9d5",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "empties the figure queue (HL = 0xF5DB, count 0): the end of the draw phase; not patched"
+  },
+  {
+   "name": "local.spawn.plot",
+   "addr": "0x8A70",
+   "bytes": "cd2693ed4ba1f53e07210080",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "CALL of the plotter that draws the player at its start cell once per round (then an ink paint into the attribute buffer at 0x8000); not patched: stays on the ULA"
+  },
+  {
+   "name": "local.spawn.plot2",
+   "addr": "0xB28D",
+   "bytes": "cd2693c13e03210080c36691",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "second spawn-style CALL of the plotter (never reached in the recording); not patched: stays on the ULA"
+  },
+  {
+   "name": "gfx.table",
+   "addr": "0xC248",
+   "bytes": "01f80007e8000ff0001ff8000000007f",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "OR-plot images: 3 bytes x 16 rows each, 8 pre-shifted versions of every picture (shift = x and 7); pointers seen 0xC248-0xD7A8 in the recording",
+   "kind": "data"
+  },
+  {
+   "name": "local.gfx.masked",
+   "addr": "0xD844",
+   "bytes": "01ec803700ff13c0c80300ff02e0bc01",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "queue images: 6 bytes x 16 rows (data, mask) x 3 columns, 8 pre-shifted versions; pointers seen 0xD844-0xF2A8",
+   "kind": "data"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x5B00",
+   "note": "proposed start-up tail address: the printer buffer, write-first over all 150,709 recorded frames (the game clears 0x5B00-0x5FFF itself at 0x8ED3)"
+  },
+
+  {
+   "name": "local.tile.restore",
+   "addr": "0x9692",
+   "bytes": "3a24f6b7c8ed732c",
+   "mask": "ffffffffffffffff",
+   "note": "tile-restore list drawer, called first in the draw phase (the original CALL at local.draw.begin); the begin hook tail-jumps here"
+  },
+  {
+   "name": "local.flush.loop",
+   "addr": "0xAF24",
+   "bytes": "21dbf5e5ed73d8b0",
+   "mask": "ffffffffffffffff",
+   "note": "first instruction after the flush's count test (LD HL,queue records); the flush hook falls back here with A = count when a record cannot be a sprite"
+  },
+  {
+   "name": "local.irq.body",
+   "addr": "0x9875",
+   "bytes": "34cd5d8fe1f1fbed",
+   "mask": "ffffffffffffffff",
+   "note": "INC (HL) of the interrupt handler after its LD HL,tick; the ISR hook resumes here"
+  },
+  {
+   "name": "local.queue.count",
+   "kind": "value",
+   "value": "0xf5d8",
+   "note": "figure queue: record count byte"
+  },
+  {
+   "name": "local.queue.records",
+   "kind": "value",
+   "value": "0xf5db",
+   "note": "figure queue: first 10-byte record (y, column, image lo, hi, ink, -, y, x, attribute address)"
+  },
+  {
+   "name": "local.irq.tick",
+   "kind": "value",
+   "value": "0xf4d3",
+   "note": "frame tick counter the interrupt handler increments"
+  },
+  {
+   "name": "local.player.table",
+   "kind": "value",
+   "value": "0xce48",
+   "note": "the player's picture table: 8 rows of 8 pointers (one per x and 7), the table the player routine starts from; its shift-0 pointers get the partial (shrinking) variants"
+  }
+ ]
+}

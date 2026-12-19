@@ -161,7 +161,7 @@ def attach(primary_name, path, name=None, label=None, rzx=None, played_by=None, 
                 e['machine_run'] = {'tool': machine_tool}
             recordings.append(e)
     recs = R.all_records()
-    rec = new_record(primary, path, name, label, recordings, order=max(r.get('order', 0) for r in recs) + 1)
+    rec = new_record(primary, path, name, label, recordings, order=max(r.get('order') or 0 for r in recs) + 1)
     if os.path.exists(os.path.join(R.RECORDS, rec['name'] + '.json')):
         raise ValueError('record %s exists' % rec['name'])
     if any(r['inputs']['snapshot'].get('md5') == rec['inputs']['snapshot']['md5'] for r in recs):

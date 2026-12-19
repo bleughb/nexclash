@@ -7,6 +7,12 @@
    "game": "games/3d_stock_car_championship.md",
    "text": "The engine sets it in auto() for a build that adds banks above 47; the converter leaves it at 0.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/abadia_del_crimen.md",
+   "text": "Its pages run above 47 (the pack reader, the colours): the engine sets byte 8, as the packager compares extended_header.",
+   "quote": "z80tonex.write_nex writes header byte 8 = 0 whatever the banks",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",
@@ -19,5 +25,8 @@
   "auto"
  ],
  "review": "source-checked",
- "as_of": "0.1.7"
+ "as_of": "0.1.7",
+ "stage": [
+  "B1"
+ ]
 }

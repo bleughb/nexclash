@@ -1,13 +1,15 @@
 """mkrecord.py SPEC.json REFERENCE_DIR [--stamp] [--played-by machine|unconfirmed]: write a new game's evidence record in
-one go. --played-by labels every recording of the spec (absent = human; nexclash/records.py grade).
+one go. `mkrecord.py --example [SLUG]` prints a complete SPEC to copy and fill (EXAMPLE below). --played-by labels every recording of the spec (absent = human; nexclash/records.py grade).
+The generated views (STATUS.md, docs/VERIFICATION.md, docs/profiles/verified.json) are left alone, as a trial must not
+change them (stage B2): --views regenerates them (a maintainer).
 
 Stages the inputs into REFERENCE_DIR/<name>/ (copied, MD5s taken from the copies), writes docs/records/<name>.json with
 the outputs a real rebuild gives, adds the techniques / results / feasibility blocks doccheck asks for, gives
-games/<doc> its `Techniques:` line and a `## Friction` skeleton when it has none, regenerates the views; --stamp then
+games/<doc> its `Techniques:` line and a `## Friction` skeleton when it has none; --stamp then
 runs `selftest.py --game <name> --verify --stamp`. Fill the Friction lines and the feasibility evidence before the PR.
 
 SPEC (JSON):
-  name, order, game, doc, engine        record identity (order: the next free number, see docs/records)
+  name, game, doc, engine               record identity (order: optional, leave it out; a maintainer may set one)
   snapshot: [path, note]                the .z80 the record builds from
   recordings: [[path, staged name, role], ...]
   pok: [path, note]                     optional: the checked cheats
@@ -28,6 +30,33 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# A complete SPEC for a made-up game `zed`: every field mkrecord reads. Paths are the user's own files, outside the checkout.
+EXAMPLE = {
+    'name': 'zed', 'game': 'Zed (48K)', 'doc': 'zed.md', 'engine': 'zed',
+    'snapshot': ['YOUR_FOLDER/Zed.z80', 'the user\'s snapshot, as given to the runner (init --snapshot)'],
+    'recordings': [['YOUR_FOLDER/zed_play.rzx', 'zed.rzx', 'verify: one play through two rooms']],
+    'outputs': {'plain': 'zed.nex', 'sprites': 'zed_sprites.nex'},
+    'data': ['asm/zed_hooks.asm', 'docs/profiles/zed.json', 'docs/sites/zed.json'],
+    'shared_data': [],
+    'minutes': 4, 'verify_note': 'auto: the replay with registers and RAM at every hook run; the sprite layer against the plotter model',
+    'status': {'title': 'Zed (48K)', 'engine_col': 'zed (zed.md)',
+               'build': 'zed_sprites.nex (the figures as sprites in front of the unchanged screen)',
+               'software': 'Verified against the recording', 'hardware': 'Not tested.', 'next': 'A hardware round.'},
+    'techniques': [['zed.figures', 'patch.pixel-ownership', 1, 'the figure plotter: each figure a sprite, its pixels owned']],
+    'result': {'application': 'zed.figures', 'check': 'the sprite layer against the plotter model at every plot',
+               'scope': 'the recording', 'evidence': 'games/zed.md#results'},
+    'feasibility': {'pacing': {'evidence': ['games/zed.md#pacing-measurement'], 'coverage': 'the recording, every frame',
+                               'result': 'one update per frame, the hook adds under 3 percent'},
+                    'dependencies': {'evidence': ['games/zed.md#dependency-investigation'], 'coverage': 'every plotter caller',
+                                     'result': 'nothing reads the screen back'},
+                    'decision': 'sprites over the unchanged screen', 'next_experiment': 'hardware: the figures show, exit 0'},
+}
+
+
+def example(slug='zed'):
+    """EXAMPLE with the made-up name replaced by SLUG, as JSON text."""
+    return json.dumps(EXAMPLE, indent=1).replace('zed', slug).replace('Zed', slug.replace('_', ' ').title())
 
 
 def md5(p):
@@ -53,8 +82,8 @@ def stage(spec, ref):
 
 
 def record(spec, snap, recs):
-    return {'name': spec['name'], 'order': spec['order'], 'game': spec['game'], 'doc': spec['doc'],
-            'engine': spec['engine'], 'reference': spec['name'],
+    return {'name': spec['name'], **({'order': spec['order']} if spec.get('order') is not None else {}),
+            'game': spec['game'], 'doc': spec['doc'], 'engine': spec['engine'], 'reference': spec['name'],
             'inputs': {'snapshot': snap, 'recordings': recs},
             'modules': [spec['engine']], 'own_modules': [spec['engine']],
             'data': spec['data'], 'shared_data': spec.get('shared_data', []),
@@ -86,6 +115,9 @@ def notes(spec):
 
 
 def main(argv):
+    if argv[:1] == ['--example']:
+        print(example(argv[1] if len(argv) > 1 else 'zed'))
+        return 0
     spec = json.load(open(argv[0]))
     ref = os.path.abspath(argv[1])
     py = sys.executable
@@ -104,7 +136,8 @@ def main(argv):
     rec = record(spec, snap, recs)
     p = os.path.join(ROOT, 'docs', 'records', spec['name'] + '.json')
     json.dump(rec, open(p, 'w'), indent=1)
-    subprocess.run([py, '-m', 'nexclash.records', 'views'], cwd=ROOT, capture_output=True, text=True)
+    if '--views' in argv:
+        subprocess.run([py, '-m', 'nexclash.records', 'views'], cwd=ROOT, capture_output=True, text=True)
     out = subprocess.run([py, 'selftest.py', ref, '--game', spec['name']], cwd=ROOT, capture_output=True,
                          text=True).stdout       # the caller's environment: selftest's own access rules apply
     seeded = re.compile(r'FAIL %s rebuild (\S+) \(got ([0-9a-f]{32})\)' % re.escape(spec['name']))
@@ -121,8 +154,11 @@ def main(argv):
         rec['results'] = [dict(spec['result'], status='pass', build=sprites)]
     json.dump(rec, open(p, 'w'), indent=1)
     notes(spec)
-    subprocess.run([py, '-m', 'nexclash.records', 'views'], cwd=ROOT, capture_output=True, text=True)
+    if '--views' in argv:
+        subprocess.run([py, '-m', 'nexclash.records', 'views'], cwd=ROOT, capture_output=True, text=True)
     print('wrote %s; outputs %s' % (os.path.relpath(p, ROOT), {k: v['md5'][:8] for k, v in rec['outputs'].items()}))
+    if '--views' not in argv:
+        print('the generated views were not touched (a maintainer runs `python -m nexclash.records views`, or add --views)')
     if '--stamp' in argv:
         r = subprocess.run([py, 'selftest.py', ref, '--game', spec['name'], '--verify', '--stamp'], cwd=ROOT,
                            capture_output=True, text=True)
@@ -135,6 +171,6 @@ def main(argv):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) < 3:
+    if len(sys.argv) < 3 and sys.argv[1:2] != ['--example']:
         sys.exit(__doc__)
     sys.exit(main(sys.argv[1:]))

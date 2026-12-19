@@ -404,7 +404,8 @@ def package(start, tape, nex, out, proof=None, patch_by=None):
     with tempfile.TemporaryDirectory(prefix='impossamole-start-') as d:
         ts = Path(d) / 'impossamole_tape_start.z80'
         tape_start(start, ts)
-        f, _ = nxc.make(str(tape), str(nex), fields, info, start=str(ts), tape_banks=list(TAPE_BANKS),
+        from . import nxcout
+        f, _ = nxcout.nxc_make(str(tape), str(nex), fields, info, start=str(ts), tape_banks=list(TAPE_BANKS),
                         trainer_blocks=trainers, tape_summary=summary,
                         proof=proof or {'emulator': 'JNext and OverSpec', 'hardware': 'Awaiting a Spectrum Next test'})
         game = Path(tape).read_bytes()

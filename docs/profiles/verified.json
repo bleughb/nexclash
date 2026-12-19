@@ -30,8 +30,17 @@
    "doc": "abadia_del_crimen.md",
    "nex": {
     "plain": "7b6635c9f0ea6724d032ecbcbfd3cf50",
-    "sprites": "cd5b5fd3cde06bd8c5a1a30441fc3475",
-    "sprites_es": "dcb4fc14b9c7fbe8e5299ca9ff97cf37"
+    "sprites": "8b412a912d6416d3ff1c30c5628ad66c",
+    "sprites_es": "a7b067963019d4978d369976b7e6f0c9",
+    "sprites_ru": "b843efee7f16dc80db7a39222b856e2b",
+    "enhanced": "5f30ddd4f56cc16b09769be969cefb76",
+    "enhanced_es": "06c305f8495cc057309528e483032e8f",
+    "enhanced_ru": "e05a3b5ea416b1fa021addf42c74e608",
+    "musicoff": "4dc32b496ce496ac5955f9a4d45a5993",
+    "enhanced_musicoff": "2a33312396eb0004c9086cde1233f9ae",
+    "scenery": "389a8720b410c7cd4f04f045698ffc89",
+    "enhanced_scenery": "1bd08ac7c5722a95eb17e4d2aa665c96",
+    "pack": "3ba0e583a876722eed4f81474bf84f25"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -44,8 +53,17 @@
      "proof": "differential",
      "nex": {
       "plain": "7b6635c9f0ea6724d032ecbcbfd3cf50",
-      "sprites": "cd5b5fd3cde06bd8c5a1a30441fc3475",
-      "sprites_es": "dcb4fc14b9c7fbe8e5299ca9ff97cf37"
+      "sprites": "8b412a912d6416d3ff1c30c5628ad66c",
+      "sprites_es": "a7b067963019d4978d369976b7e6f0c9",
+      "sprites_ru": "b843efee7f16dc80db7a39222b856e2b",
+      "enhanced": "5f30ddd4f56cc16b09769be969cefb76",
+      "enhanced_es": "06c305f8495cc057309528e483032e8f",
+      "enhanced_ru": "e05a3b5ea416b1fa021addf42c74e608",
+      "musicoff": "4dc32b496ce496ac5955f9a4d45a5993",
+      "enhanced_musicoff": "2a33312396eb0004c9086cde1233f9ae",
+      "scenery": "389a8720b410c7cd4f04f045698ffc89",
+      "enhanced_scenery": "1bd08ac7c5722a95eb17e4d2aa665c96",
+      "pack": "3ba0e583a876722eed4f81474bf84f25"
      },
      "grade": "human-played"
     }
@@ -290,6 +308,30 @@
       "enhanced_smooth_loading": "77059c197f8882b8f40cec9933d3dd2b"
      },
      "grade": "machine-played"
+    }
+   ]
+  },
+  "1876f55c485e38990c6091d3c1a4a347": {
+   "game": "Antiquity Jones",
+   "doc": "antiquity_jones.md",
+   "nex": {
+    "plain": "c7a73415eb20460a8631814f65a9968a",
+    "sprites": "0847d2f46416f2b84f31322c1bf84b5a"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "antiquity_jones",
+     "game": "Antiquity Jones",
+     "doc": "antiquity_jones.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "c7a73415eb20460a8631814f65a9968a",
+      "sprites": "0847d2f46416f2b84f31322c1bf84b5a"
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -638,6 +680,54 @@
     }
    ],
    "edition_of": "auf_wiedersehen_monty"
+  },
+  "c35d3720f4cfde2d02ece37d6a0f539b": {
+   "game": "Automania (Mikro-Gen, 1985, 48K game on a 128K snapshot)",
+   "doc": "automania.md",
+   "nex": {
+    "plain": "dea816f7d62648a86f3cc55f982e7d8d",
+    "sprites": "5e4b246c3ad0dc519c2c55de4b0f8886"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "automania",
+     "game": "Automania (Mikro-Gen, 1985, 48K game on a 128K snapshot)",
+     "doc": "automania.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "dea816f7d62648a86f3cc55f982e7d8d",
+      "sprites": "5e4b246c3ad0dc519c2c55de4b0f8886"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "7958abbaea66f9e9622803929099d7f6": {
+   "game": "Barbarian: The Ultimate Warrior",
+   "doc": "barbarian_the_ultimate_warrior.md",
+   "nex": {
+    "plain": "e69a04003e65ea7aca5be9baee6a7eb2",
+    "sprites": "bec789df7542c322307f9f374da434d5"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "barbarian_the_ultimate_warrior",
+     "game": "Barbarian: The Ultimate Warrior",
+     "doc": "barbarian_the_ultimate_warrior.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e69a04003e65ea7aca5be9baee6a7eb2",
+      "sprites": "bec789df7542c322307f9f374da434d5"
+     },
+     "grade": "human-played"
+    }
+   ]
   },
   "af9f1a6fb79c47bdf9a3ac15a5fef9c7": {
    "game": "Batman",
@@ -1562,8 +1652,10 @@
    "doc": "cobra.md",
    "nex": {
     "plain": "bcc8a3e0a4829dba251d0aabbbb96ecb",
-    "sprites": "d5096a93c4052f2737bcc535af48209d",
-    "enhanced": "28e74b63f917f94cfbb5f949690397b2"
+    "sprites": "9b10ddf0b74a181265938e83437bc61d",
+    "enhanced": "7ba3548312f8530cc568739e098a6a65",
+    "scenery": "7de8ff39c016bdd5ba6ab42fef7bce85",
+    "both": "28a48ea18d404a49da117cafcf1843fd"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -1576,8 +1668,10 @@
      "proof": "differential",
      "nex": {
       "plain": "bcc8a3e0a4829dba251d0aabbbb96ecb",
-      "sprites": "d5096a93c4052f2737bcc535af48209d",
-      "enhanced": "28e74b63f917f94cfbb5f949690397b2"
+      "sprites": "9b10ddf0b74a181265938e83437bc61d",
+      "enhanced": "7ba3548312f8530cc568739e098a6a65",
+      "scenery": "7de8ff39c016bdd5ba6ab42fef7bce85",
+      "both": "28a48ea18d404a49da117cafcf1843fd"
      },
      "grade": "machine-played"
     }
@@ -2115,6 +2209,24 @@
     }
    ]
   },
+  "daea2cb7fbb43a54f4f495628023e04d": {
+   "game": "Dingo",
+   "doc": "dingo.md",
+   "nex": {},
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "dingo",
+     "game": "Dingo",
+     "doc": "dingo.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {},
+     "grade": "human-played"
+    }
+   ]
+  },
   "0659328fd54fd446e39d1740bafd02e7": {
    "game": "Dizzy: The Ultimate Cartoon Adventure",
    "doc": "dizzy_ultimate_cartoon_adventure.md",
@@ -2317,6 +2429,30 @@
     }
    ]
   },
+  "9670a5a8420b6df7aa660207b1167afd": {
+   "game": "Druid",
+   "doc": "druid.md",
+   "nex": {
+    "plain": "c7da92ac6454bf60a85c674877eec1fc",
+    "sprites": "c30dbe391fad5f3e0372738839a9f0ba"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "druid",
+     "game": "Druid",
+     "doc": "druid.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "c7da92ac6454bf60a85c674877eec1fc",
+      "sprites": "c30dbe391fad5f3e0372738839a9f0ba"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "3470d12b21edb24d6b665dfac5e8d84d": {
    "game": "Dynamite Dan",
    "doc": "dynamite_dan.md",
@@ -2485,6 +2621,30 @@
    ],
    "edition_of": "dynamite_dan_2"
   },
+  "bcb84cd5e5dccd65f394ae41c62d904e": {
+   "game": "El Misterio del Nilo (Zigurat, 48K)",
+   "doc": "el_misterio_del_nilo.md",
+   "nex": {
+    "plain": "af6e56ebe75d4c97fab8b7f9b061c796",
+    "sprites": "07363a9d4bed18372b8cf23becc84f5a"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "el_misterio_del_nilo",
+     "game": "El Misterio del Nilo (Zigurat, 48K)",
+     "doc": "el_misterio_del_nilo.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "af6e56ebe75d4c97fab8b7f9b061c796",
+      "sprites": "07363a9d4bed18372b8cf23becc84f5a"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "800d9e11bfd7d01d1478abfe3a7b2406": {
    "game": "Elite",
    "doc": "elite.md",
@@ -2528,6 +2688,30 @@
       "plain": "4b3cbe16f9839c4746e04f92f1ecbf7e"
      },
      "grade": "none"
+    }
+   ]
+  },
+  "be8f38faaafcb0717d7ea21fe5b43ccc": {
+   "game": "Eugene - Lord of the Bathroom",
+   "doc": "eugene_lord_of_the_bathroom.md",
+   "nex": {
+    "plain": "e978d57d4c6a2de7cafe84987bd56177",
+    "sprites": "41d9cef25d5ee150d0fee2957fdb488a"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "eugene_lord_of_the_bathroom",
+     "game": "Eugene - Lord of the Bathroom",
+     "doc": "eugene_lord_of_the_bathroom.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e978d57d4c6a2de7cafe84987bd56177",
+      "sprites": "41d9cef25d5ee150d0fee2957fdb488a"
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -2796,12 +2980,62 @@
     }
    ]
   },
+  "865bbea7dd54c334f5ae41c24a0f2096": {
+   "game": "Freddy Hardest",
+   "doc": "freddy_hardest.md",
+   "nex": {
+    "plain": "393df8048ec3caf9a27188fd808d9710",
+    "sprites": "10f3cabe1600abbfa75ea5bec4fcd99a"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "freddy_hardest",
+     "game": "Freddy Hardest",
+     "doc": "freddy_hardest.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "393df8048ec3caf9a27188fd808d9710",
+      "sprites": "10f3cabe1600abbfa75ea5bec4fcd99a"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "e52f2171c0559eb1afc4dc71250a9003": {
+   "game": "Galaxians clone (48K)",
+   "doc": "galaxians.md",
+   "nex": {
+    "plain": "8b1ba94f202af8ef8536f29347d9d27f",
+    "sprites": "9e3f2383f62a2d3e29df4417f38c3d47"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "galaxians",
+     "game": "Galaxians clone (48K)",
+     "doc": "galaxians.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "8b1ba94f202af8ef8536f29347d9d27f",
+      "sprites": "9e3f2383f62a2d3e29df4417f38c3d47"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "e1c2ff3cfbd4f6f5a84034d57b666acf": {
    "game": "Game Over",
    "doc": "game_over.md",
    "nex": {
-    "sprites": "c2879a731b23ff57e6f47064fb4769e1",
-    "loading": "df968f3774d4c577fd74ac1ae4f60d14"
+    "sprites": "15eb0de4ef223ad0d0b53ceef5b63f13",
+    "loading": "8eef81ec5549d5de1733d47e8f352de5",
+    "painted": "df59fcfb2ee904bf54a30cb9b9d1247e",
+    "painted_loading": "57dac832a7834f87c4303eefa779e7e7"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -2813,8 +3047,10 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "sprites": "c2879a731b23ff57e6f47064fb4769e1",
-      "loading": "df968f3774d4c577fd74ac1ae4f60d14"
+      "sprites": "15eb0de4ef223ad0d0b53ceef5b63f13",
+      "loading": "8eef81ec5549d5de1733d47e8f352de5",
+      "painted": "df59fcfb2ee904bf54a30cb9b9d1247e",
+      "painted_loading": "57dac832a7834f87c4303eefa779e7e7"
      },
      "grade": "machine-played"
     },
@@ -2825,12 +3061,14 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "sprites": "c2879a731b23ff57e6f47064fb4769e1",
-      "loading": "df968f3774d4c577fd74ac1ae4f60d14",
-      "enhanced": "48a0cf28221e56b0e64233e5a1abfbe6",
-      "enhanced_loading": "c8d9d6056825c85b278b0a678261ea98",
-      "enhanced_nobd": "07646f4a72cb9cd317fa3ddbdf9e2510",
-      "enhanced_nobd_loading": "a4701a450326649f9f2dfce97b40018a"
+      "sprites": "15eb0de4ef223ad0d0b53ceef5b63f13",
+      "loading": "8eef81ec5549d5de1733d47e8f352de5",
+      "painted": "df59fcfb2ee904bf54a30cb9b9d1247e",
+      "painted_loading": "57dac832a7834f87c4303eefa779e7e7",
+      "enhanced": "7977dc00c5531c303122cffa61616330",
+      "enhanced_loading": "e5fa1c9530ce5193c56ccdd840819c26",
+      "enhanced_painted": "a491fe822c9f6be1450e1dc87d6dd041",
+      "enhanced_painted_loading": "522dbce0df870abea9f5cd6383589603"
      },
      "rework": true,
      "grade": "machine-played",
@@ -2847,8 +3085,10 @@
    "game": "Game Over",
    "doc": "game_over.md",
    "nex": {
-    "sprites": "23e490d5bf2c5b6f7985357ac6186af9",
-    "loading": "875824e4e85f2cdea6ea22002a112185"
+    "sprites": "0911d9547e0b55d9b1f640ce6682a38b",
+    "loading": "e2f006f7c689bcdaebd823a5d0f341f3",
+    "painted": "8732e3d026a65955a1dcf2e7b372a91e",
+    "painted_loading": "294a9747b1df65dfc7c2d13a27c2a791"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -2860,8 +3100,10 @@
      "args": [],
      "proof": "rebuild only",
      "nex": {
-      "sprites": "23e490d5bf2c5b6f7985357ac6186af9",
-      "loading": "875824e4e85f2cdea6ea22002a112185"
+      "sprites": "0911d9547e0b55d9b1f640ce6682a38b",
+      "loading": "e2f006f7c689bcdaebd823a5d0f341f3",
+      "painted": "8732e3d026a65955a1dcf2e7b372a91e",
+      "painted_loading": "294a9747b1df65dfc7c2d13a27c2a791"
      },
      "grade": "none"
     }
@@ -3005,8 +3247,8 @@
     "sprites_loading": "3bc3373216912fff9f31b76aaf187167",
     "enhanced": "efb07e67b9148eb57f6e6289e037b5e2",
     "enhanced_loading": "75b25faf2d651d2177f7effd21496354",
-    "painted_loading": "8511454eed82a36bb73809a4a3c4dea3",
-    "enhanced_painted_loading": "5e619cbac96414636451ab19c2fb1087"
+    "painted_loading": "2511c29cd0f78268b287a53b0d6ab09c",
+    "enhanced_painted_loading": "2142aa2e1697d5abce36c527d8e17e6b"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -3023,8 +3265,8 @@
       "sprites_loading": "3bc3373216912fff9f31b76aaf187167",
       "enhanced": "efb07e67b9148eb57f6e6289e037b5e2",
       "enhanced_loading": "75b25faf2d651d2177f7effd21496354",
-      "painted_loading": "8511454eed82a36bb73809a4a3c4dea3",
-      "enhanced_painted_loading": "5e619cbac96414636451ab19c2fb1087"
+      "painted_loading": "2511c29cd0f78268b287a53b0d6ab09c",
+      "enhanced_painted_loading": "2142aa2e1697d5abce36c527d8e17e6b"
      },
      "grade": "machine-played"
     }
@@ -3042,8 +3284,8 @@
     "sprites_loading": "2899d17af74fd7b08430c4e6459a179b",
     "enhanced": "a8ba6b9846903f8180d2477c6b6b3022",
     "enhanced_loading": "b256967ba6ca8704e152d372b2b74ecf",
-    "painted_loading": "6c65d2fad1cb9f4fdac964bba33cdf7c",
-    "enhanced_painted_loading": "0d7886de3d85f0f94184722fad536f2c"
+    "painted_loading": "fc9c56575ae29059fc71025183481ed4",
+    "enhanced_painted_loading": "6a210fc1e3e8e4f7fe5bcbf426bfab22"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -3060,8 +3302,8 @@
       "sprites_loading": "2899d17af74fd7b08430c4e6459a179b",
       "enhanced": "a8ba6b9846903f8180d2477c6b6b3022",
       "enhanced_loading": "b256967ba6ca8704e152d372b2b74ecf",
-      "painted_loading": "6c65d2fad1cb9f4fdac964bba33cdf7c",
-      "enhanced_painted_loading": "0d7886de3d85f0f94184722fad536f2c"
+      "painted_loading": "fc9c56575ae29059fc71025183481ed4",
+      "enhanced_painted_loading": "6a210fc1e3e8e4f7fe5bcbf426bfab22"
      },
      "grade": "none"
     }
@@ -3227,6 +3469,30 @@
     }
    ],
    "edition_of": "gunrunner"
+  },
+  "2a562432b458a7fd413a1341c2d4f5ef": {
+   "game": "H.E.R.O.",
+   "doc": "h_e_r_o.md",
+   "nex": {
+    "plain": "a3029899c390fc2d329e0ca748db5522",
+    "sprites": "cc220287f475ee911ca9506f6eaf1851"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "h_e_r_o",
+     "game": "H.E.R.O.",
+     "doc": "h_e_r_o.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a3029899c390fc2d329e0ca748db5522",
+      "sprites": "cc220287f475ee911ca9506f6eaf1851"
+     },
+     "grade": "human-played"
+    }
+   ]
   },
   "18809405ae5fdacbf254c4ed5029b76c": {
    "game": "Hard Drivin'",
@@ -3686,6 +3952,30 @@
     }
    ]
   },
+  "0cb0df334d620ece5a5315a26cf75d77": {
+   "game": "International Karate (48K karate fighting)",
+   "doc": "international_karate.md",
+   "nex": {
+    "plain": "e66fe3f837023b53a440e596e065b17f",
+    "sprites": "fd3ae4b119434556bddee9489fe75745"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "international_karate",
+     "game": "International Karate (48K karate fighting)",
+     "doc": "international_karate.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e66fe3f837023b53a440e596e065b17f",
+      "sprites": "fd3ae4b119434556bddee9489fe75745"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "0566e3b37d49c6fa6f62e81eb883ad0c": {
    "game": "Into the Eagle's Nest",
    "doc": "into_the_eagles_nest.md",
@@ -3852,6 +4142,30 @@
     }
    ]
   },
+  "f7acb5c357c1d1dbb0be3a241c3571f5": {
+   "game": "Jet Set Willy II",
+   "doc": "jet_set_willy_2.md",
+   "nex": {
+    "plain": "af25f2c8f7f8b20d68adf8ae042a29fe",
+    "sprites": "edfacc7f51b8e0a721146e2067e9b941"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "jet_set_willy_2",
+     "game": "Jet Set Willy II",
+     "doc": "jet_set_willy_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "af25f2c8f7f8b20d68adf8ae042a29fe",
+      "sprites": "edfacc7f51b8e0a721146e2067e9b941"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "5875d535442974a0de82737652854f1f": {
    "game": "Jetpac",
    "doc": "jetpac.md",
@@ -3921,6 +4235,54 @@
     }
    ]
   },
+  "4417d345e7135a0ec71abebb3d7f6f11": {
+   "game": "Karnov",
+   "doc": "karnov.md",
+   "nex": {
+    "plain": "179986522d1dad0fec84155fcbf84c71",
+    "sprites": "925333b45cb8210eeedf50becb411334"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "karnov",
+     "game": "Karnov",
+     "doc": "karnov.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "179986522d1dad0fec84155fcbf84c71",
+      "sprites": "925333b45cb8210eeedf50becb411334"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "2d4973a614506a1770a4f54f561d75a2": {
+   "game": "Kinetik (Firebird, 1987, 48K game on a 128K snapshot)",
+   "doc": "kinetik.md",
+   "nex": {
+    "plain": "9b54dc4f7f773b07028e30b3d77fcd98",
+    "sprites": "34036e6a87d00d24a2bd34374d7c57eb"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "kinetik",
+     "game": "Kinetik (Firebird, 1987, 48K game on a 128K snapshot)",
+     "doc": "kinetik.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9b54dc4f7f773b07028e30b3d77fcd98",
+      "sprites": "34036e6a87d00d24a2bd34374d7c57eb"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "8e720b5cc11fe0d9445fe0af4825c8bf": {
    "game": "Knight Tyme (128K)",
    "doc": "knight_tyme.md",
@@ -3962,6 +4324,54 @@
      "proof": "differential",
      "nex": {
       "sprites": "7542545a4ea6bfe4c9b0ca9ea9bd0cfc"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "34bbbf0df47b6d92aba68443bfaeab4b": {
+   "game": "Krakout",
+   "doc": "krakout.md",
+   "nex": {
+    "plain": "9353fd3c33c734a307feeea69811310a",
+    "sprites": "81e70438353d96fb6b3ab34ad9de6096"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "krakout",
+     "game": "Krakout",
+     "doc": "krakout.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9353fd3c33c734a307feeea69811310a",
+      "sprites": "81e70438353d96fb6b3ab34ad9de6096"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "58d729d27af5f8600bec88525e901930": {
+   "game": "La Espada Sagrada",
+   "doc": "la_espada_sagrada.md",
+   "nex": {
+    "plain": "26f7e8393307efc0784118bd081489f3",
+    "sprites": "dd52fbef535cae2a15158132ddda2cc3"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "la_espada_sagrada",
+     "game": "La Espada Sagrada",
+     "doc": "la_espada_sagrada.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "26f7e8393307efc0784118bd081489f3",
+      "sprites": "dd52fbef535cae2a15158132ddda2cc3"
      },
      "grade": "human-played"
     }
@@ -4102,6 +4512,30 @@
       "sprites": "f0e32785990472fb01a8370e3a187e78"
      },
      "grade": "machine-played"
+    }
+   ]
+  },
+  "9352359fc4bdc49cc4cb4bd582627cba": {
+   "game": "Majikazo",
+   "doc": "majikazo.md",
+   "nex": {
+    "plain": "a93d8daee95fff11ca5bb209fcd9e289",
+    "sprites": "6ed402a2c3ec76a024a89938ab03c7e8"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "majikazo",
+     "game": "Majikazo",
+     "doc": "majikazo.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a93d8daee95fff11ca5bb209fcd9e289",
+      "sprites": "6ed402a2c3ec76a024a89938ab03c7e8"
+     },
+     "grade": "human-played"
     }
    ]
   },
@@ -4353,6 +4787,30 @@
     }
    ],
    "edition_of": "match_day_2"
+  },
+  "fb1384ea5153e2f521197e8df1589915": {
+   "game": "Match Point",
+   "doc": "match_point.md",
+   "nex": {
+    "plain": "7abaa4ed0ce7e9404cb6a8107e32141f",
+    "sprites": "0c3209d80bf309ff264a535629c4fdc5"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "match_point",
+     "game": "Match Point",
+     "doc": "match_point.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "7abaa4ed0ce7e9404cb6a8107e32141f",
+      "sprites": "0c3209d80bf309ff264a535629c4fdc5"
+     },
+     "grade": "human-played"
+    }
+   ]
   },
   "3ed7616a0f06647a0a97e0027291d897": {
    "game": "Metabolis",
@@ -6014,6 +6472,30 @@
     }
    ]
   },
+  "1432a6fb752b43ef1f22df8c3d0f17c3": {
+   "game": "Sir Lancelot",
+   "doc": "sir_lancelot.md",
+   "nex": {
+    "plain": "2e1c43897bf61696291bc677c43a67d3",
+    "sprites": "6e47f36e1c07055166fd5afd4ef7908b"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "sir_lancelot",
+     "game": "Sir Lancelot",
+     "doc": "sir_lancelot.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "2e1c43897bf61696291bc677c43a67d3",
+      "sprites": "6e47f36e1c07055166fd5afd4ef7908b"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "3b89344c6d7e6433bf044bef1880a2f1": {
    "game": "Smash TV",
    "doc": "smash_tv.md",
@@ -6033,6 +6515,30 @@
      "nex": {
       "plain": "68b2f357221f36338d7ec704b15560b4",
       "sprites": "af7a59f22315e03299bda91758fbe20e"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "96320f0872f7e700adb5b2a8f7311ac6": {
+   "game": "Snare (Holburn, 128K)",
+   "doc": "snare.md",
+   "nex": {
+    "plain": "746d0da5b800491ec2d6b19f396eb2e9",
+    "sprites": "081baed2a7592d46cd8460a6750d014b"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "snare",
+     "game": "Snare (Holburn, 128K)",
+     "doc": "snare.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "746d0da5b800491ec2d6b19f396eb2e9",
+      "sprites": "081baed2a7592d46cd8460a6750d014b"
      },
      "grade": "human-played"
     }
@@ -6400,6 +6906,30 @@
     }
    ]
   },
+  "d56dd787554fb27e4dc8d20bd8cced91": {
+   "game": "The Sacred Armour of Antiriad (48K)",
+   "doc": "games/the_sacred_armour_of_antiriad.md",
+   "nex": {
+    "plain": "da6ff8f0b4bf648cb3ad9406e435c8b1",
+    "sprites": "0b30b6193bdea99adfdae837adf1bfa1"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "the_sacred_armour_of_antiriad",
+     "game": "The Sacred Armour of Antiriad (48K)",
+     "doc": "games/the_sacred_armour_of_antiriad.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "da6ff8f0b4bf648cb3ad9406e435c8b1",
+      "sprites": "0b30b6193bdea99adfdae837adf1bfa1"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "72bcb108d7baec2ee10ede47594010dd": {
    "game": "Three Weeks in Paradise (128K)",
    "doc": "three_weeks.md",
@@ -6421,6 +6951,54 @@
       "plain": "40e4041f450f383f993cb1b230d403f2",
       "sprites": "0dad91d9e6355e5560811b7bb5ce3a28",
       "enhanced": "0c7ca78122a257696323d86e90170957"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "de1c4f383ec6a0b50dc2ffbda12eea66": {
+   "game": "Three Weeks in Paradise (48K)",
+   "doc": "three_weeks_in_paradise.md",
+   "nex": {
+    "plain": "2f9a03d42dca91bfb51f5e25a60b9eba",
+    "sprites": "c02b34683dfc3fb06e88ccd51bac793f"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "three_weeks_in_paradise",
+     "game": "Three Weeks in Paradise (48K)",
+     "doc": "three_weeks_in_paradise.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "2f9a03d42dca91bfb51f5e25a60b9eba",
+      "sprites": "c02b34683dfc3fb06e88ccd51bac793f"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "0252b9ae70c3612075065c446722fcc5": {
+   "game": "Thunderbirds",
+   "doc": "thunderbirds.md",
+   "nex": {
+    "plain": "f934a10ef89865f0764e13a4eaba07ec",
+    "sprites": "e20dcd9755589548125bbce665a16e00"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "thunderbirds",
+     "game": "Thunderbirds",
+     "doc": "thunderbirds.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f934a10ef89865f0764e13a4eaba07ec",
+      "sprites": "e20dcd9755589548125bbce665a16e00"
      },
      "grade": "human-played"
     }
@@ -6762,6 +7340,30 @@
     }
    ]
   },
+  "c170ba9008d1e64d5d267201c199f787": {
+   "game": "Uridium Plus",
+   "doc": "uridium_plus.md",
+   "nex": {
+    "plain": "f32f278aabbb8f372c8a39235472fa04",
+    "sprites": "83d8661268900d117b00e90ba371e97d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "uridium_plus",
+     "game": "Uridium Plus",
+     "doc": "uridium_plus.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f32f278aabbb8f372c8a39235472fa04",
+      "sprites": "83d8661268900d117b00e90ba371e97d"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "2435c5b4870ee326f7ebab0de5efa4c2": {
    "game": "Wanted! Monty Mole",
    "doc": "wanted_monty_mole.md",
@@ -6859,6 +7461,30 @@
      "nex": {
       "plain": "e8c5e50a32e8868c9740d742104da786",
       "sprites": "12c88f57c0798655fde5821f03f26ac1"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "267d194b9d36f01b1e19ce05da21e4fe": {
+   "game": "Who Dares Wins II",
+   "doc": "who_dares_wins_ii.md",
+   "nex": {
+    "plain": "757fe83fd05dc1c7320f2ce1bca8c9cf",
+    "sprites": "cb18a977235ec59107e84ca70534d036"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "who_dares_wins_ii",
+     "game": "Who Dares Wins II",
+     "doc": "who_dares_wins_ii.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "757fe83fd05dc1c7320f2ce1bca8c9cf",
+      "sprites": "cb18a977235ec59107e84ca70534d036"
      },
      "grade": "human-played"
     }

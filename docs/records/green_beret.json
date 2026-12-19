@@ -147,7 +147,8 @@
   "asm/green_beret_painted.asm"
  ],
  "shared_data": [
-  "asm/lib/hlib_iff.asm"
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/nxb_reader.asm"
  ],
  "rebuild": {
   "args": [
@@ -168,7 +169,7 @@
   ],
   "auto_record": false,
   "minutes": 15,
-  "note": "Pilot: scripted random-key recordings; cheats live in the RZX snapshots only. No human player. Painted scenery (toggle): green_beret_painted.verify runs the toggle's hooks on a model Next at every hook event of each recording and reads Layer 2 back against the painting after every update."
+  "note": "Pilot: scripted random-key recordings; cheats live in the RZX snapshots only. No human player. Painted scenery (toggle, 1.5): green_beret_painted.verify runs the toggle's hooks on a model Next at every hook event of each recording, with the picture pack green_beret.nxb on a model card (nexclash/esxsim.py: the reader's card calls served and checked), and reads Layer 2 back against the painting after every update; auto fails a build that reads the card while the game scrolls."
  },
  "outputs": {
   "plain": {
@@ -193,21 +194,21 @@
   },
   "painted_loading": {
    "file": "green_beret_painted_loading.nex",
-   "md5": "8511454eed82a36bb73809a4a3c4dea3"
+   "md5": "2511c29cd0f78268b287a53b0d6ab09c"
   },
   "enhanced_painted_loading": {
    "file": "green_beret_enhanced_painted_loading.nex",
-   "md5": "5e619cbac96414636451ab19c2fb1087"
+   "md5": "2142aa2e1697d5abce36c527d8e17e6b"
   }
  },
  "repro": [],
  "status": {
   "title": "Green Beret",
   "engine_col": "green_beret (green_beret.md)",
-  "build": "Spectrum sprites have a one-pixel dark grey ring. Enhanced has black lines, transparent rims, the owner’s arcade colours and the stage intro tilemap.",
+  "build": "Spectrum sprites have a one-pixel dark grey ring. Enhanced has black lines, transparent rims, the owner’s arcade colours and the stage intro tilemap. Painted scenery (1.5) reads the painted stages and intros from green_beret.nxb beside the patch.",
   "software": "Four scripted recordings per colour choice. Exact figure rasters, intro transitions and boot checks.",
-  "hardware": "KS3 (System/Next 26.11a): 1.2 played by the owner 2026-11-27, good; 1.3 (no white edge, menu on the loading screen) not yet",
-  "next": "Owner's KS3 test of both colour choices."
+  "hardware": "KS3: 1.5 played by the owner 2026-12-16 (test build, the pack's path written in), good; KS3 (System/Next 26.11a): 1.2 played by the owner 2026-11-27, good",
+  "next": "Owner's KS3 test of 1.5: Painted scenery from the .nxb (test/Green Beret nxb/)."
  },
  "checks": [
   "asm2profile:green_beret"
@@ -256,11 +257,11 @@
    "docs/profiles/green_beret_arcade_colours.json": "84d2cbea18bbfa9c",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "769ec8846b4f20bb",
+   "nexclash/detectors.py": "131ac1afb4a69d6b",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -269,7 +270,7 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "bbd535694913fe68",
+   "nexclash/engines.py": "6b770bafdbee3e54",
    "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/green_beret.py": "8d4751aed56a2f9b",
    "nexclash/green_beret_art.py": "6a7774b9599110e3",
@@ -281,16 +282,19 @@
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/manualskip.py": "de5c11a493d098e1",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/nxc.py": "43be8b1d79bd8b09",
-   "nexclash/nxcout.py": "4350442777bd53b6",
+   "nexclash/nxcout.py": "f61f48519197e661",
    "nexclash/nxcr.py": "1a1ce7a019d3357e",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
    "nexclash/runchecks.py": "2f09f0e926d842ab",
    "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/sdauto.py": "5cdb44952a9b465f",
+   "nexclash/sdsave.py": "1ccd8bb3a3128b84",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/sitetable.py": "74dd83f297536a21",
@@ -302,7 +306,7 @@
    "nexclash/tid_layer2.py": "bc9beda611be4d53",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
    "recipe": "b8d6ef14193d3cf0",
@@ -310,7 +314,7 @@
    "rom": "sinclair",
    "dispatch": "ff422c608d6ff00b"
   },
-  "date": "2026-12-10",
+  "date": "2026-12-13",
   "accepted": "green_beret"
  },
  "verified": {

@@ -1414,7 +1414,7 @@ def make_nxc(ref_dir, build_dir, out, published, patch_by=None):
         info['patch_by'] = patch_by
     target = dict(file=tap.name, title='Cisco Heat', zxdb_entry=ZXDB)
     summary = {}
-    f, _ = nxc.make(str(tap), str(nb['base']), target, info, proof=proof, trainer_blocks=trainers,
+    f, _ = nxcout.nxc_make(str(tap), str(nb['base']), target, info, proof=proof, trainer_blocks=trainers,
                     toggles={lb: (str(nb[o]), False) for lb, o, _ in NXC_TOGGLES}, rules=nxc.rules_from(
                         type('A', (), dict(excludes=[], needs=[], implies=[], no_cap=True))),
                     start=str(ts), tape_banks=list(TAPE_BANKS), tape_summary=summary)

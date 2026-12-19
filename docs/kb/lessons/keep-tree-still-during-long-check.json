@@ -1,0 +1,34 @@
+{
+ "id": "lesson.keep-tree-still-during-long-check",
+ "kind": "pitfall",
+ "claim": "Do not switch the checkout of a tree while a long check runs in it (the run fails with a missing file), and run no stamp while a rebase is stopped: check `git status` first.",
+ "limit": "Use a separate worktree for a long run (LEARNINGS 2.6).",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "A long check failed with a missing file after the checkout of its tree was switched.",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "notes",
+   "text": "`selftest.py --game batman --stamp` run while a rebase was stopped on an identity error stamped against a half-rebased tree; the deps were identical afterwards (PR 574).",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "checkout",
+  "worktree",
+  "long run",
+  "git status",
+  "rebase",
+  "stamp",
+  "missing file"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8",
+ "stage": [
+  "B3"
+ ]
+}

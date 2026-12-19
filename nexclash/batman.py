@@ -43,7 +43,7 @@ def tape_patch(tape_path, start, built, output, development=None):
     if development:
         sets['Enhanced'] = str(development)
         info.update(version='1.1', notes='Development test. Enhanced timing and pixel proof in progress.')
-    patch, _ = nxc.make(str(tape_path), str(built), target, info, start=str(start), rom=2, colours=sets)
+    patch, _ = nxcout.nxc_make(str(tape_path), str(built), target, info, start=str(start), rom=2, colours=sets)
     opened = nxc.check_key(patch, tape)
     st, blocks = opened[:2]
     extents = nxc.tape_blocks(tape, nxc.KIND_TAP)

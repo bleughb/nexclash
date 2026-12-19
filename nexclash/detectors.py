@@ -3610,6 +3610,402 @@ def is_switchblade(snap):
         return False
 
 
+# uridium_plus  (is_uridium_plus)
+# ----------------------------------------------------------------------------
+
+def uridium_plus_load_profile():
+    return enginekit.load_profile('uridium_plus')
+
+
+def is_uridium_plus(snap):
+    """48K, and every site of docs/sites/uridium_plus.json holds the unpatched game's bytes. A SkoolKit snapshot says
+    '48K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('uridium_plus')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# ----------------------------------------------------------------------------
+# galaxians  (is_galaxians)
+# ----------------------------------------------------------------------------
+
+def is_galaxians(snap):
+    """48K, and every site of docs/sites/galaxians.json holds the unpatched game's bytes. A SkoolKit snapshot says
+    '48K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('galaxians')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# match_point  (is_match_point)
+# ----------------------------------------------------------------------------
+
+def is_match_point(snap):
+    """48K, and every site of docs/sites/match_point.json holds the unpatched game's bytes. A SkoolKit snapshot says
+    '48K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('match_point')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# h_e_r_o  (is_h_e_r_o)
+# ----------------------------------------------------------------------------
+
+def is_h_e_r_o(snap):
+    """48K, and every site of docs/sites/h_e_r_o.json holds the unpatched game's bytes. A SkoolKit snapshot says '48K' in
+    .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('h_e_r_o')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# el_misterio_del_nilo  (is_el_misterio_del_nilo)
+# ----------------------------------------------------------------------------
+
+def el_misterio_del_nilo_load_profile():
+    return enginekit.load_profile('el_misterio_del_nilo')
+
+
+def is_el_misterio_del_nilo(snap):
+    """48K, and every site of docs/sites/el_misterio_del_nilo.json holds the unpatched game's bytes."""
+    from . import sitetable
+    try:
+        t = sitetable.load('el_misterio_del_nilo')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# international_karate  (is_ik)
+# ----------------------------------------------------------------------------
+
+def is_international_karate(snap):
+    """48K, and every site of docs/sites/international_karate.json holds the unpatched game's bytes. A SkoolKit snapshot says '48K' in
+    .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('international_karate')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# barbarian_the_ultimate_warrior  (is_barbarian_the_ultimate_warrior)
+# ----------------------------------------------------------------------------
+
+def is_barbarian_the_ultimate_warrior(snap):
+    """48K, and every site of docs/sites/barbarian_the_ultimate_warrior.json holds the unpatched game's bytes. A SkoolKit
+    snapshot says '48K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('barbarian_the_ultimate_warrior')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# krakout  (is_krakout)
+# ----------------------------------------------------------------------------
+
+def is_krakout(snap):
+    """48K, and every site of docs/sites/krakout.json holds the unpatched game's bytes. A SkoolKit snapshot says
+    '48K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('krakout')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# who_dares_wins_ii  (is_who_dares_wins_ii)
+# ----------------------------------------------------------------------------
+
+def is_who_dares_wins_ii(snap):
+    """48K, and every site of docs/sites/who_dares_wins_ii.json holds the unpatched game's bytes. A SkoolKit snapshot
+    says '48K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('who_dares_wins_ii')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# druid  (is_druid)
+# ----------------------------------------------------------------------------
+
+def is_druid(snap):
+    """48K, and every site of docs/sites/druid.json holds the unpatched game's bytes. A SkoolKit snapshot says '48K' in
+    .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('druid')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+def is_antiquity_jones(snap):
+    """128K, and every site of docs/sites/antiquity_jones.json holds the unpatched game's bytes. A SkoolKit snapshot says
+    '128K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('antiquity_jones')
+        if getattr(snap, 'machine', None) is None:
+            return bool(getattr(snap, 'is128', False)) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# majikazo  (is_majikazo)
+# ----------------------------------------------------------------------------
+
+def majikazo_load_profile():
+    return enginekit.load_profile('majikazo')
+
+
+def is_majikazo(snap):
+    """48K, and every site of docs/sites/majikazo.json holds the unpatched game's bytes."""
+    from . import sitetable
+    try:
+        t = sitetable.load('majikazo')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# kinetik  (is_kinetik)
+# ----------------------------------------------------------------------------
+
+def is_kinetik(snap):
+    """128K snapshot, and every site of docs/sites/kinetik.json holds the unpatched game's bytes. A SkoolKit snapshot
+    says '128K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('kinetik')
+        if getattr(snap, 'machine', None) is None:
+            return bool(getattr(snap, 'is128', False)) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# eugene_lord_of_the_bathroom  (is_eugene_lord_of_the_bathroom)
+# ----------------------------------------------------------------------------
+
+def is_eugene_lord_of_the_bathroom(snap):
+    """128K, and every site of docs/sites/eugene_lord_of_the_bathroom.json holds the unpatched game's bytes (48K Manic
+    Miner hack on a 128K snapshot). A SkoolKit snapshot says '128K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('eugene_lord_of_the_bathroom')
+        if getattr(snap, 'machine', None) is None:
+            return bool(getattr(snap, 'is128', False)) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# karnov  (is_karnov)
+# ----------------------------------------------------------------------------
+
+def is_karnov(snap):
+    """48K, and every site of docs/sites/karnov.json holds the unpatched game's bytes."""
+    from . import sitetable
+    try:
+        t = sitetable.load('karnov')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# thunderbirds  (is_thunderbirds)
+# ----------------------------------------------------------------------------
+
+def is_thunderbirds(snap):
+    """128K, and every site of docs/sites/thunderbirds.json holds the unpatched game's bytes."""
+    from . import sitetable
+    try:
+        return sitetable.load('thunderbirds').accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# sir_lancelot  (is_sir_lancelot)
+# ----------------------------------------------------------------------------
+
+def is_sir_lancelot(snap):
+    """48K, and every site of docs/sites/sir_lancelot.json holds the unpatched game's bytes. A SkoolKit snapshot says
+    '48K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('sir_lancelot')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# three_weeks_in_paradise  (is_three_weeks_in_paradise)
+# ----------------------------------------------------------------------------
+
+def is_three_weeks_in_paradise(snap):
+    """48K, and every site of docs/sites/three_weeks_in_paradise.json holds the unpatched game's bytes (the 128K release
+    is engine three_weeks)."""
+    from . import sitetable
+    try:
+        t = sitetable.load('three_weeks_in_paradise')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# la_espada_sagrada  (is_la_espada_sagrada)
+# ----------------------------------------------------------------------------
+
+def is_la_espada_sagrada(snap):
+    """48K, and every site of docs/sites/la_espada_sagrada.json holds the unpatched game's bytes."""
+    from . import sitetable
+    try:
+        t = sitetable.load('la_espada_sagrada')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# automania  (is_automania)
+# ----------------------------------------------------------------------------
+
+def is_automania(snap):
+    """128K snapshot, and every site of docs/sites/automania.json holds the unpatched game's bytes. A SkoolKit snapshot
+    says '128K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('automania')
+        if getattr(snap, 'machine', None) is None:
+            return bool(getattr(snap, 'is128', False)) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# dingo  (is_dingo)
+# ----------------------------------------------------------------------------
+
+def is_dingo(snap):
+    """48K, and every site of docs/sites/dingo.json holds the unpatched game's bytes."""
+    from . import sitetable
+    try:
+        t = sitetable.load('dingo')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# snare  (is_snare)
+# ----------------------------------------------------------------------------
+
+def is_snare(snap):
+    """128K, and every site of docs/sites/snare.json holds the unpatched game's bytes. The snapshot's header says '+2'
+    (SkoolKit '+2' or '128K'), so the machine string is not compared; the sites decide."""
+    from . import sitetable
+    try:
+        t = sitetable.load('snare')
+        if getattr(snap, 'machine', None) is None:
+            return getattr(snap, 'is128', False) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return snap.machine in ('128K', '+2') and not [m for m in t.check(snap) if m[0] != 'machine']
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# freddy_hardest  (is_freddy_hardest)
+# ----------------------------------------------------------------------------
+
+def is_freddy_hardest(snap):
+    """128K, and every site of docs/sites/freddy_hardest.json holds the unpatched game's bytes (48K game on a 128K snapshot)."""
+    from . import sitetable
+    try:
+        t = sitetable.load('freddy_hardest')
+        if getattr(snap, 'machine', None) is None:
+            return bool(getattr(snap, 'is128', False)) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# jet_set_willy_2  (is_jet_set_willy_2)
+# ----------------------------------------------------------------------------
+
+def is_jet_set_willy_2(snap):
+    """48K, and every site of docs/sites/jet_set_willy_2.json holds the unpatched game's bytes."""
+    from . import sitetable
+    try:
+        t = sitetable.load('jet_set_willy_2')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+def is_the_sacred_armour_of_antiriad(snap):
+    """48K, and every site of docs/sites/the_sacred_armour_of_antiriad.json holds the unpatched game's bytes. A
+    SkoolKit snapshot says '48K' in .machine; a z80tonex one has only .is128."""
+    from . import sitetable
+    try:
+        t = sitetable.load('the_sacred_armour_of_antiriad')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
 # ----------------------------------------------------------------------------
 # navy_seals  (is_navy_seals)
 # ----------------------------------------------------------------------------

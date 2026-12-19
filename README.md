@@ -1,45 +1,10 @@
-# nexclash - BASIC USE FOR AI Tools (tested with OPUS 5.5 and GPT-6 Astra)
-
-## Maintainers: put the below two line prompt into an AI Agent chat and hit enter
-(Contributors cannot clone the private bleughb/specnext: run `python nexclash.py new MyGame.z80`
-and use the prompt in the SESSION.md it writes - "Your game is not supported yet" below.)
-Recommended OPUS 5.5 on MEDIUM
-Tried with Sonnet 5.5 on MEDIUM and it actually uses MORE tokens / overly verbose and less accurate.
-Haven't yet tried with lower models on other AI's
-Please post your success stories
-
-Note, optional is to install a developer directory on your computer and give the AI app access.
-upon doing so, a suite of tools, including cspect, skoolkit, jnext, z88dk and dozens of python scripts can be
-installed locally to save significant token use.
-Nexclash can do this entirely within the context window, BUT complex games WILL eat multiple sesions of tokens.
-A significant amonut of work has gone into optimising the toolchain, internal agent learnings and prompts so you will find 
-that the more games you convert, the more local tools get developed and the less tokens you use.
-the system is designed to self improve, so do allow it to make contributions
-
-
-```
-Add GAME NAME to nexclash. Snapshot and my RZX are attached.
-Clone bleughb/nexclash and bleughb/specnext side by side and follow nexclash/CLAUDE.md
-```
-
-### Continue a game (handoff at meaningful boundaries)
-Preserve a handoff at each stage. When context is large or the environment changes, start a new chat with:
-```
-Continue GAME NAME in nexclash. Clone bleughb/nexclash and bleughb/specnext side by side,
-check out the working branch and commit from the previous handoff, then follow nexclash/CLAUDE.md
-and start from the "Next session" block in games/<game>.md.
-```
-The design question (stage 1) lists the defaults: reply "defaults", or the numbers to change.
-
-Hardware round (stage 4): test the whole game in one pass first, then send everything at once:
-```
-Continue GAME NAME in nexclash (as above). Hardware round: here is my whole list from one pass
-(painted sheet attached if any). Fix all of it, then ONE build to check - no confirmations in between.
-<list>
-```
-
-
-# nexclash - colour-clash-free ZX Spectrum games on the Spectrum Next
+# nexclash - not quite 100% colour-clash-free , but pretty close ZX Spectrum games on the Spectrum Next
+# note, no game has been 100% human tested, for that, we need YOU.
+# that means qantifiable and actionable feedback.
+# "not right" is useless, "bullets move wrong, should be curved" i can work with.
+**AI agent: open `AGENTS.md` and follow it.**
+**Person:** install once (below), run `python nexclash.py patch MyGame.z80` on your own snapshot, and share the `.nxc` it writes
+(or, for a game that is not supported yet, the stage runner below and CONTRIBUTING.md).
 
 Turns a ZX Spectrum `.z80` snapshot of a game into Spectrum Next `.nex` files: a plain conversion
 and a sprite build in which the game's figures are Next hardware sprites (no attribute clash).
@@ -54,7 +19,7 @@ service uploads it. GPL-3.0-or-later (LICENSE). Status of every game: STATUS.md.
 1. Download and unzip the latest release, or clone this repository, then enter its directory.
 2. With Python 3.10+, create a virtual environment (`python -m venv .venv`), activate it,
    then run `python -m pip install -r requirements.txt`.
-   `python tools/setup_check.py` then lists what is installed and where to get what is missing.
+   `python tools/depcheck.py` lists what is missing and where it comes from.
 3. For the `.nxc`: a C compiler (`cc`, `gcc` or `clang`) builds the bundled ZX0 compressor once; on Windows
    without one, download upstream's zx0.exe into tools/zx0/ (tools/zx0/README.md). Without either the build
    keeps its `.nex` files and the report says why.
@@ -75,7 +40,7 @@ credit line and is saved for later builds (or set `NEXCLASH_PATCH_BY`). Optional
 "Ocean, 1986"`, `--pok cheats.pok` (default `MyGame.pok` beside the snapshot), `--target-file` (the
 name players have the game under; default the snapshot's own, best in TOSEC style), `--no-nxc`.
 Open the `.nxcr` with the patch and your original in NXC Workbench: options, verified layouts, mapped
-assets ([docs/formats/NXCR-EXPORT.md](docs/formats/NXCR-EXPORT.md)). `--no-nxc` skips the pair.
+assets ([docs/formats/NXCR-EXPORT.md](docs/formats/NXCR-EXPORT.md)).
 The `.nxc` carries the proof the report gives (`PRF1`), and says "not verified" when there is none.
 The last lines tell you how far it is proven:
 - **Recognised snapshot** - check whether the output matches the reference; see the game notes for its verification and hardware coverage.
@@ -91,16 +56,15 @@ verified MD5s).
 
 ## Your game is not supported yet: add it with an AI assistant
 ```
-python nexclash.py new MyGame.z80
+python tools/runner.py -d FOLDER init --snapshot MyGame.z80 --rzx MyGame.rzx
 ```
-makes `MyGame_session/` with a plain `.nex`, what nexclash found, a recording checklist and
-`SESSION.md`: a ready-made prompt for any AI assistant that can run code; it follows this
-package's CLAUDE.md to add the game. When it works:
+(FOLDER outside the checkout; a maintainer with the analysis done adds `--path maintainer --start B1`), then `next` and `check`:
+the stage runner of AGENTS.md prints each stage's page and exit test for any AI assistant that can run code. When it works:
 ```
 python nexclash.py contribute MyGame --report MyGame_session/MyGame_nexclash/MyGame_report.txt
 ```
-builds `nexclash_contribution_MyGame.zip` - only the new code, profile, notes, results and the
-`MyGame.nxc` and `MyGame.nxcr` beside the report (game files and `.nex` files are refused). Upload it as CONTRIBUTING.md says (no GitHub account needed); after review it
+builds `nexclash_contribution_MyGame.zip` (path printed, outside the checkout) - only the new code, profile, notes, results and the
+`MyGame.nxc` and `MyGame.nxcr` beside the report (game files and `.nex` files are refused). You send it, as CONTRIBUTING.md says (no GitHub account needed); after review it
 ships in the next release, for everyone.
 
 ## When the report says something is missing
@@ -109,10 +73,10 @@ ships in the next release, for everyone.
 | `weak recording` / `start=none detected` | add `--start "SPACE"` (or the real start keys, e.g. `--start "4 5, wait 20, 0 5"`) |
 | `inputs=none responded` | add `--keys Z,X,SPACE` (Kempston: `--keys K:LEFT,K:RIGHT,K:FIRE`) or `--input kempston` |
 | `dead stack ... 54 needed` | record an RZX in Fuse (docs/RECORDING_CHECKLIST.md) and rerun with `--rzx MY.rzx` |
-| `unknown engine` / `needs a virtual read` / `FAILED` | `python nexclash.py new GAME.z80` (add it with an AI assistant, below) |
+| `unknown engine` / `needs a virtual read` / `FAILED` | start the runner (add it with an AI assistant, above) |
 
-Your own recordings are always welcome: `--rzx A.rzx --rzx B.rzx` analyses and
-verifies each one. A recording you supply is remembered as evidence for that game
+Your own recordings are always welcome (stage A0 starts without one):
+`--rzx A.rzx --rzx B.rzx` analyses and verifies each one. A recording you supply is remembered as evidence for that game
 (`nexclash/evidence.json`), so it only has to be proved once.
 
 ## Quick iterations
@@ -143,8 +107,7 @@ STATUS.md lists every supported game, its engine, what the sprite build does and
 proven (generated from the evidence records, so it is always complete). Games whose engine is
 generic (the Codemasters TID engine: Fantasy World Dizzy, Magicland Dizzy and relocated copies;
 Dizzy V) are recognised automatically; anything else gets a plain `.nex` plus a report to guide
-the next step. New engines (2026-11): three_weeks, starquake, lunar_jetman, robin_of_the_wood, nightshade,
-knight_tyme, spellbound_magic_knight, rambo, ikari_warriors, renegade128 (Renegade).
+the next step.
 
 Existing games are frozen: each builds what it was validated against. Improvements come as opt-in
 reworks, each with its own proof and version (games/<game>.md "Rework"):
@@ -172,6 +135,34 @@ record an RZX in Fuse (autosave OFF) showing it and send it with the report.
 `run_cspect.bat` (Windows) makes the plain `.nex` and launches CSpect, or launches a `.nex` you drop on it
 (edit the CSPECT path at the top).
 
+## Maintainers: prompts for an AI agent chat (contributors: AGENTS.md)
+Maintainers put this two line prompt into an AI agent chat (tested with OPUS 5.5 and GPT-6 Astra):
+```
+Add GAME NAME to nexclash. Snapshot and my RZX are attached.
+Clone bleughb/nexclash and bleughb/specnext side by side and follow nexclash/AGENTS.md
+```
+(No reference files (bleughb/specnext, currently public)? The runner above needs none.) Recommended OPUS 5.5 on MEDIUM; Sonnet 5.5 used MORE tokens, was verbose and less accurate; lower models untried.
+Please post your success stories. Optional: a developer directory the AI app can use saves tokens (`python tools/depcheck.py`
+lists tools with licence and source; install only what you agree to). It all works within the context window, BUT complex
+games WILL eat multiple sessions of tokens; the more games you convert, the more local tools exist and the fewer tokens you use.
+The system improves itself: the agent prepares contributions, you send them (CONTRIBUTING.md).
+
+### Continue a game (handoff at meaningful boundaries)
+Preserve a handoff at each stage. When context is large or the environment changes, start a new chat with:
+```
+Continue GAME NAME in nexclash. Clone bleughb/nexclash and bleughb/specnext side by side,
+check out the working branch and commit from the previous handoff, then follow nexclash/CLAUDE.md
+and start from the "Next session" block in games/<game>.md.
+```
+The design question (stage 1) lists the defaults: reply "defaults", or the numbers to change.
+
+Hardware round (stage 4): test the whole game in one pass first, then send everything at once:
+```
+Continue GAME NAME in nexclash (as above). Hardware round: here is my whole list from one pass
+(painted sheet attached if any). Fix all of it, then ONE build to check - no confirmations in between.
+<list>
+```
+
 ## Per-game options (maintainers rebuild with their recordings)
 Dedicated engines (below) never auto-record: they only use the recordings you pass with `--rzx`.
 `auto` writes GAME.nxc like `patch`; the .nex files named below need `--nex`.
@@ -198,4 +189,4 @@ ULA). Snapshot at the title screen; Fuse autosave snapshots in the RZX are strip
 ### Rainbow Islands (128K)
     python nexclash.py auto rainbow.z80 --rzx my_play.rzx --no-record [--ink white] [--outline black|blue|transparent|#RRGGBB] [--class-colours map.json]
 Outputs rainbow.nex (plain) and rainbow_sprites.nex. Plain 128K conversion of other games:
-`python nexclash.py convert game.z80 --tail ADDR` (ADDR below 0xC000, proven unused). Autosave snapshots in the RZX are stripped automatically.
+`python nexclash.py convert game.z80 --tail ADDR` (ADDR below 0xC000, proven unused).

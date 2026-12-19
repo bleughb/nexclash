@@ -1,0 +1,26 @@
+{
+ "id": "lesson.make-game-files-unaddable-before-saying-commit",
+ "kind": "method",
+ "claim": "SUCCESS (process): when rules say commit and push, make files that must never be pushed unaddable: git-ignore their types, write the zips outside the checkout, refuse while git tracks one.",
+ "limit": "Checked on made-up bytes in a temp repository; a person can still force-add a file, so the rule to add files by name stays.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "A third-party audit planted a snapshot and ran git add -n -A: it was listed. contribute wrote the zips into the checkout, and the second zip holds game files.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "git ignore",
+  "commit",
+  "push",
+  "game files",
+  "zip",
+  "checkout",
+  "hand-back"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

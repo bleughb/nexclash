@@ -5,6 +5,8 @@ Copyright (C) 2026 the nexclash contributors. GPL-3.0-or-later (see LICENSE).
   python nexclash.py patch GAME.z80                     YOUR game: GAME.nxc to share (--nex: the .nex files too)
   python nexclash.py new GAME.z80                       not supported yet: session folder to add it
   python nexclash.py contribute NAME [--report R]       zip what a session added, for upload
+  python nexclash.py contribute NAME --knowledge-only   text-only zip of what a stopped game taught
+  python nexclash.py contribute NAME --reference [--journal F]   also a second, private zip of the game files; the run journal
   python nexclash.py auto GAME.z80 [--rzx MY.rzx ...]   everything: GAME.nxc (+ .nex with --nex) + report
       --strategy altrom|printer|slot1   patch memory (default: altrom where proven; old builds: printer/slot1)
       --allow-60hz                      keep the Next's video rate (default: 50 Hz forced, as verified)
@@ -40,19 +42,29 @@ import argparse, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, 'nexclash'))
+if sys.argv[1:2] == ['deps']:                           # dependency check (tools/depcheck.py): before the SkoolKit import, it must run without it
+    sys.path.insert(0, os.path.join(HERE, 'tools'))
+    import depcheck
+    sys.exit(depcheck.main(sys.argv[2:]))
 try:
     import skoolkit  # noqa
 except ImportError:
     for p in (r'C:\skoolkit-10.2', os.path.expanduser('~/skoolkit')):
         if os.path.isdir(p):
             sys.path.insert(0, p)
-    import skoolkit  # noqa
+    try:
+        import skoolkit  # noqa
+    except ImportError:
+        sys.exit('SkoolKit is missing. `python nexclash.py deps` lists what this checkout needs and the exact command for each '
+                 '(docs/DEPENDENCIES.md); usually `python -m pip install -r requirements.txt` in a virtual environment.')
 
 # The launcher is a table and a loop: it holds no build or verify code, which is why it is not a dependency of any
 # game's evidence (nexclash/records.py ALWAYS names nexclash/buildcore.py). Commands in the order --help lists them;
 # DEV is what runs from nexclash/devcli.py (development only), every other command from nexclash/buildcore.py.
 ORDER = ('auto', 'patch', 'new', 'contribute', 'identify', 'record', 'convert', 'verify', 'recolour', 'rzx',
          'inspect', 'scan', 'isr', 'cost', 'preview')
+# Flags the launcher itself accepts (tools/doccheck.py reads this table, so docs may name them).
+LAUNCHER_FLAGS = {'contribute': ('--knowledge-only', '--reference', '--journal')}
 DEV = ('record', 'inspect', 'scan', 'isr', 'cost', 'preview')
 
 
@@ -64,8 +76,22 @@ def main():
     sub = ap.add_subparsers(dest='cmd', required=True)
     for cmd in ORDER:
         (devcli if cmd in DEV else buildcore).add_parser(sub, cmd)
-    a = ap.parse_args()
+    sub.choices['contribute'].epilog = ('flags the launcher reads: --knowledge-only (text-only zip of what a stopped game taught), '
+                                        '--reference (also a second, private zip of the game files), --journal FILE (add the run journal)')
+    a, rest = ap.parse_known_args()
+    if a.cmd == 'contribute' and rest:     # parsed here, not in buildcore.py (a change there makes every game due)
+        cp = argparse.ArgumentParser(prog='nexclash.py contribute', add_help=False)
+        cp.add_argument('--knowledge-only', action='store_true')
+        cp.add_argument('--reference', action='store_true')
+        cp.add_argument('--journal')
+        cf, rest = cp.parse_known_args(rest)
+        a.knowledge_only, a.reference, a.journal = cf.knowledge_only, cf.reference, cf.journal
+    if rest:
+        ap.error('unrecognized arguments: ' + ' '.join(rest))
     buildcore.configure(a)
+    if a.cmd == 'contribute':                 # its hand-back checks live in nexclash/handback.py (no record depends on it)
+        from nexclash import handback
+        return handback.run(a, buildcore.run)
     return (devcli if a.cmd in DEV else buildcore).run(a)
 
 

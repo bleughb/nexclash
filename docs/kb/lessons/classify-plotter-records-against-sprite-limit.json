@@ -1,0 +1,28 @@
+{
+ "id": "lesson.classify-plotter-records-against-sprite-limit",
+ "kind": "method",
+ "claim": "Before choosing which figures become sprites, classify each plotter record of the whole recording as static, animating in place or moving; only the movers need sprites, and cell-aligned in-place animation can stay on the screen.",
+ "evidence": [
+  {
+   "game": "games/snare.md",
+   "text": "Snare: 133 live figures against 128 slots became 88 movers (types 0, 2, 4); type 8 (130 live) is cell aligned with no shared cell and stays on the screen.",
+   "quote": "type 8 stays on the screen",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "plotter",
+  "record",
+  "classify",
+  "static",
+  "animating",
+  "moving",
+  "sprite limit",
+  "type"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8",
+ "limit": "Needs one plotter with a record list; a cell shared with other figures or scenery in another ink would still clash."
+}

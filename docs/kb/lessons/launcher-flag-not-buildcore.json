@@ -1,0 +1,31 @@
+{
+ "id": "lesson.launcher-flag-not-buildcore",
+ "kind": "failed-approach",
+ "claim": "Put a new command-line flag in the launcher nexclash.py (parse_known_args, listed in LAUNCHER_FLAGS for doccheck), not in buildcore.py: a dependency edit makes every game due.",
+ "limit": "userflow.py is listed in batman's record but a grep found no import of it; the entry may be needless (left unchanged). Run `records plan` before and after any userflow or buildcore edit.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "An argparse flag added in buildcore.py made 264 games due; the same flag in the launcher changed no stamp. doccheck reads LAUNCHER_FLAGS through a pure launcher_flags() parser with a self-check (PR 571).",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "notes",
+   "text": "Assumed userflow.py was not a build dependency; `records plan` showed batman lists it among its modules (PR 571).",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "flag",
+  "launcher",
+  "buildcore",
+  "argparse",
+  "parse_known_args",
+  "LAUNCHER_FLAGS",
+  "plan"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

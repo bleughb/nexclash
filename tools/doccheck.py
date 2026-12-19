@@ -42,11 +42,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUDGET = {'docs/ENGINE_CONTRACT.md': 6000, 'CLAUDE.md': 10700, 'docs/PLAYBOOK.md': 27750, 'docs/COLOURS.md': 9000, 'docs/MAINTAIN.md': 6000,
           'docs/BRIEFING.md': 56000, 'docs/LEARNINGS.md': 90000, 'docs/TECHNIQUES.md': 68000,
           'docs/VERIFICATION.md': 72000, 'README.md': 13000, 'docs/techniques/STANDARD.md': 32000,
-          'docs/LEARNING.md': 6000, 'tools/probes/README.md': 3000, 'docs/CHECKS.md': 8500}
+          'docs/LEARNING.md': 6000, 'docs/LEARNING_CAPTURE.md': 6000, 'tools/probes/README.md': 3000, 'docs/CHECKS.md': 8500,
+          'docs/stages/A0.md': 2250, 'docs/stages/A1.md': 2200, 'docs/stages/B1.md': 1850, 'docs/stages/B2.md': 2950, 'docs/stages/B3.md': 2100, 'docs/stages/MAINTAINER.md': 1100, 'docs/stages/README.md': 1250, 'docs/stages/RULES.md': 3600,
+          'docs/DEPENDENCIES.md': 8200}
 GAME_BUDGET = 25000          # games/<game>.md; older notes over it are listed and must not grow
 GAME_GRANDFATHERED = {'games/rainbow_islands.md': 72000}
 SIBLING = ('nexclash/CLAUDE.md', 'nexclash/requirements.txt', 'nexclash/nexclash.py')   # ../nexclash/... in specnext sessions
 SKIP_WORDS = {'the', 'and', 'is', 'with', 'or', 'in', 'to', 'only'}
+
+
+def launcher_flags(src):
+    """{command: {flag}} of the LAUNCHER_FLAGS table in nexclash.py source (flags the launcher parses itself)."""
+    m = re.search(r'^LAUNCHER_FLAGS = (\{.*\})\s*$', src, re.M)
+    return {k: set(v) for k, v in ast.literal_eval(m.group(1)).items()} if m else {}
 
 
 def cli_flags():
@@ -60,6 +68,8 @@ def cli_flags():
     for c in cmds:
         h = subprocess.run([sys.executable, 'nexclash.py', c, '--help'], cwd=ROOT, capture_output=True, text=True).stdout
         out[c] = set(re.findall(r'(?<![\w-])(--?[a-z][a-z0-9-]*)', h))
+    for c, flags in launcher_flags(src).items():
+        out.setdefault(c, set()).update(flags)
     return out
 
 
@@ -94,9 +104,9 @@ def _facts(path):
 @functools.lru_cache(maxsize=None)
 def _engines():
     """nexclash/engines.py's ENGINES table (read, not imported): ((module, detector), ...); the detectors are in detectors.py."""
-    t = ast.parse(open(os.path.join(ROOT, 'nexclash', 'engines.py'), encoding='utf-8').read())
-    table = next(n.value for n in t.body if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'ENGINES')
-    return tuple((e.elts[0].value, e.elts[1].value) for e in table.elts)    # 'is_<engine>': in nexclash/detectors.py
+    sys.path.insert(0, ROOT) if ROOT not in sys.path else None
+    from nexclash import enginerows
+    return tuple(enginerows.all_rows(ROOT))      # 'is_<engine>' in nexclash/detectors.py; None for a registered engine (no row)
 
 
 @functools.lru_cache(maxsize=None)
@@ -129,7 +139,7 @@ def engine_contract():
     defs = module_names()                                # once: it parses every module (was once per engine, 90 s)
     for mod, det in _engines():
         names = defs.get(mod, set())
-        miss = [x for x in (det,) + CONTRACT if x not in (names, defs.get('detectors', set()))[x == det]]
+        miss = [x for x in ((det,) if det else ()) + CONTRACT if x not in (names, defs.get('detectors', set()))[x == det]]
         if miss:
             out['engine contract: REQUIRED name missing (docs/ENGINE_CONTRACT.md; the detector is_<engine> goes in nexclash/detectors.py)'].append(
                 '%s  %s' % ('nexclash/detectors.py' if det in miss else 'nexclash/%s.py' % mod, ', '.join(miss)))

@@ -1,8 +1,10 @@
 """Stage 0 (PLAYBOOK): one command that does the mechanical part of a new game before any design work.
 
-    python -m nexclash.survey GAME.z80 [--rzx R ...] [--stop N] [--frames N --keys K] [--full] [--no-plain] [--no-preview] [-o DIR]
+    python -m nexclash.survey GAME.z80 [--rzx R ...] [--stop N] [--frames N --keys K] [--full] [--whole-recording] [--no-plain] [--no-preview] [-o DIR]
 
 Known engines return survey.md/json with recognition only; --full opts into all steps below.
+A recording above LONG frames without --stop is replayed for its first FIRST_LOOK frames only (one line says so, with the
+command for the whole recording: --whole-recording). An explicit --stop is never changed.
 Writes DIR (default <game>_survey/ next to the snapshot): survey.md (one page: read it first),
 survey.json (the raw numbers), preview.png (what each plot routine draws, per caller), <game>.nex
 (the plain conversion). Steps:
@@ -20,7 +22,7 @@ Per routine: screen bytes written, calls, callers seen, T-states per call (inter
 the routines that call it, block-copy writes (LDIR / LDI / PUSH: a back buffer copy).
 Coverage gate: every CALL to a top plot routine found in the 64K view (byte pattern CD/C4/.. nn,
 so some can be data) against the callers the recording reached. A site in code that ran but not
-reached = a path the recording missed; ask for a recording that reaches it before stage 1.
+reached = a path the recording missed: reported as an open call (tools/runner.py), not a stop.
 
 Game-independent. Reuses memscan.Scanner / isrinfo.IsrTracker and their report() unchanged; this
 module is no game's dependency (docs/records), so changing it re-verifies nothing.
@@ -32,7 +34,7 @@ import os
 import statistics
 import sys
 
-LONG, FIRST_LOOK = 20000, 15000        # frames: warn above LONG, suggest --stop FIRST_LOOK
+LONG, FIRST_LOOK = 20000, 15000        # frames: above LONG a recording without --stop gets the first FIRST_LOOK frames
 
 CALLS = {0xCD} | {0xC4, 0xCC, 0xD4, 0xDC, 0xE4, 0xEC, 0xF4, 0xFC}
 JPS = {0xC3} | {0xC2, 0xCA, 0xD2, 0xDA, 0xE2, 0xEA, 0xF2, 0xFA}
@@ -56,6 +58,7 @@ class PlotTracker:
         self.tcost = collections.defaultdict(list)                   # target -> T per call (sampled)
         self.frames_active = collections.defaultdict(set)
         self.src = collections.defaultdict(collections.Counter)      # screen-writing routine -> 64-byte granule -> data reads
+        self.ram = collections.defaultdict(collections.Counter)      # 64-byte RAM granule -> routine -> bytes written (back buffers)
         self.frame = 0
         self.pixframe = collections.Counter()  # frame -> pixel bytes written (figure_activity)
         self.rompix = 0                       # pixel bytes written by ROM code (PRINT, PLOT, DRAW)
@@ -124,6 +127,8 @@ class PlotTracker:
         elif a >= 0xC000 and o & 7 == 7 and a < 0xDB00:
             a -= 0x8000                                    # shadow screen (bank 7) seen at 0xC000
         else:
+            if a >= 0x5B00:                                # RAM: who writes what a copier later copies (back_buffer_writers)
+                self.ram[a >> 6][self.stack[-1][0] if self.stack else 'top'] += 1
             return
         r = self.stack[-1][0] if self.stack else 'top'
         (self.pix if a < 0x5800 else self.attr)[r] += 1
@@ -151,6 +156,17 @@ class Multi:
                 ns = {'f%d' % j: f for j, f in enumerate(fs)}
                 exec(src, ns)
                 setattr(self, name, ns['f'])
+
+
+class FrameLine:
+    """Progress only (no result reads it): `survey: frame N of M` every 1,000 frames of a replay of 3,000 or more, for tools/run_logged.py."""
+
+    def __init__(self, total, log):
+        self.total, self.log = total, log
+
+    def on_frame(self, n):
+        if self.total >= 3000 and n and n % 1000 == 0:
+            self.log('survey: frame %d of %d' % (n, self.total))
 
 
 def _code_ran_near(flags, addr, is128):
@@ -255,6 +271,7 @@ def findings(pt, it, n, routines):
                     out.append('  - %s reads its data from %s: the buffer / cell map / graphics it copies. Next: '
                                '`scan --range LO-HI --writers` on the largest (who composes it), not the preview below.'
                                % (_h(r), ', '.join('0x%04X-0x%04X (x%d)' % x for x in sp)))
+    out += back_buffer_writers(pt, routines, js)
     for r in ints:
         if 'role' not in r:
             r['role'] = 'attribute writer' if not r['pixel_bytes'] and r['attr_bytes'] else 'plotter'
@@ -430,7 +447,44 @@ def selfcheck():
     text, js = survey(path, None, os.path.join(t, 'cut'), log=lambda m: None, full=True)
     if js.get('mode') != 'unreadable-snapshot' or not js['outcome'].startswith('not supported: unreadable snapshot'):
         bad.append('cut: %s' % js.get('outcome'))
+    class FakePt:                                          # a copier at 0x9000 reads 0xC000-0xC03F; 0xB000 drew there
+        src = {0x9000: collections.Counter({0xC000 >> 6: 50})}
+        ram = {0xC000 >> 6: collections.Counter({0xB000: 64, 0x9000: 64}), 0x8000 >> 6: collections.Counter({0xA000: 99})}
+    js_ = {}
+    got = back_buffer_writers(FakePt, [{'routine': 0x9000, 'pixel_bytes': 100, 'block_copy_bytes': 90}], js_)
+    if [x['routine'] for x in js_['back_buffer_writers']] != [0xB000] or not got or '(0xB000) 64 bytes into 0xC000-0xC03F' not in got[0]:
+        bad.append('back buffer writers: %r %r' % (js_, got))
+    if back_buffer_writers(FakePt, [{'routine': 0x9000, 'pixel_bytes': 100, 'block_copy_bytes': 10}], {}):
+        bad.append('back buffer writers: a plotter (no block copy) was taken for a copier')
+    class TwoCopiers:                                      # field test: 3 spans x 2 writers filled the 6 shown, the 2nd copier was cut
+        src = {0x9000: collections.Counter({0xC000 >> 6: 9, 0xC100 >> 6: 9, 0xC200 >> 6: 9}), 0x9100: collections.Counter({0xC300 >> 6: 9})}
+        ram = {g >> 6: collections.Counter({0xB000: 64, 'top': 10}) for g in (0xC000, 0xC100, 0xC200, 0xC300)}
+    got = back_buffer_writers(TwoCopiers, [{'routine': r, 'pixel_bytes': 100, 'block_copy_bytes': 90} for r in (0x9000, 0x9100)], {})
+    if not got or got[0].count('copied by') != 2 or '(0xB000) 192 bytes into 0xC000-0xC23F' not in got[0] or 'outside any CALL' not in got[0]:
+        bad.append('back buffer writers: per copier %r' % got)
+    for args, want in (((LONG + 1, None, False), True), ((LONG + 1, 5000, False), False), ((LONG + 1, None, True), False),
+                       ((LONG, None, False), False)):
+        if first_look(*args) is not want:
+            bad.append('first_look%r is not %r' % (args, want))
+    fl = bytearray(0x10)
+    for a in (2, 3, 5, 12):
+        fl[a] = 4
+    if exec_ranges(fl, 4) != [[2, 5], [12, 12]] or exec_ranges(bytearray(4), 4) != []:
+        bad.append('exec_ranges: %r' % exec_ranges(fl, 4))
     return bad
+
+
+def exec_ranges(flags, bit, gap=3):
+    """[[lo, hi]] of the flat indexes whose flag has `bit` (memscan EXEC: an instruction started there), runs joined over
+    gaps of up to `gap` bytes (the operands of one instruction). survey.json `executed`: did a routine ever run."""
+    out = []
+    for i, f in enumerate(flags):
+        if f & bit:
+            if out and i - out[-1][1] <= gap + 1:
+                out[-1][1] = i
+            else:
+                out.append([i, i])
+    return out
 
 
 def _idle_frames(blocks, stop):
@@ -450,17 +504,51 @@ def rank_routines(pix, attr):
     return sorted(set(pix) | set(attr), key=lambda r: (-(pix[r] + attr[r]), not isinstance(r, int), r if isinstance(r, int) else str(r)))
 
 
+def first_look(nfr, stop, whole):
+    """True when a recording of nfr frames gets only the first look: long, no --stop given, whole recording not asked for."""
+    return nfr > LONG and not stop and not whole
+
+
+def back_buffer_writers(pt, routines, js, top=6):
+    """Routines that write the RAM a block copier reads: the figure and scenery drawers of a back-buffer game, which never
+    write the screen and so are missing from the screen-writer table. A copier: a screen writer whose pixel bytes are at least
+    half block copies (LDIR / LDI / PUSH). -> lines; js['back_buffer_writers'] = [{routine, bytes, copier, span}]."""
+    ram, got = getattr(pt, 'ram', {}), []
+    for r in routines:
+        if not isinstance(r['routine'], int) or not r['pixel_bytes'] or r['block_copy_bytes'] * 2 < r['pixel_bytes']:
+            continue
+        for lo, hi, _ in _spans(pt.src.get(r['routine'], {})):
+            who = collections.Counter()
+            for g in range(lo >> 6, (hi >> 6) + 1):
+                who.update(ram.get(g, {}))
+            who.pop(r['routine'], None)                    # the copier's own writes (a clear of its buffer) are not drawing
+            got += [{'routine': w, 'bytes': c, 'copier': r['routine'], 'span': [lo, hi]} for w, c in who.most_common(top)]
+    js['back_buffer_writers'] = got
+    if not got:
+        return []
+    by = collections.OrderedDict()                         # one clause per copier, its writers summed over its source spans
+    for x in got:
+        w = by.setdefault(x['copier'], collections.OrderedDict()).setdefault(x['routine'], [0, x['span'][0], x['span'][1]])
+        w[0], w[1], w[2] = w[0] + x['bytes'], min(w[1], x['span'][0]), max(w[2], x['span'][1])
+    name = lambda r: _h(r) if isinstance(r, int) else ('code outside any CALL' if r == 'top' else 'the interrupt handler')
+    return ['- Back buffer writers (they write the RAM a block copier shows, never the screen, so the screen-writer table '
+            'below cannot list them; guesses from counts: read each with `dis` before the design names it): %s.' % '; '.join(
+                'copied by %s: %s' % (_h(c), ', '.join('%s %d bytes into 0x%04X-0x%04X' % (name(r), b, lo, hi) for r, (b, lo, hi)
+                                                       in sorted(ws.items(), key=lambda kv: -kv[1][0])[:3]))
+                for c, ws in by.items())]
+
+
 def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, log=print, full=False, fresh=False,
-           plain=True, preview=True):
+           plain=True, preview=True, whole=False):
     from skoolkit.snapshot import Snapshot, SnapshotError
-    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred
+    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred, surveyclash
     from .simrun import run
     from .identify import identify
     from .engines import find
     name = os.path.splitext(os.path.basename(z80))[0]
     out = out or os.path.join(os.path.dirname(os.path.abspath(z80)), name + '_survey')
     os.makedirs(out, exist_ok=True)
-    inputs = {'z80': _md5(z80), 'rzx': [_md5(r) for r in rzx or []], 'coverage_revision': 4,
+    inputs = {'z80': _md5(z80), 'rzx': [_md5(r) for r in rzx or []], 'coverage_revision': 6,
               'args': [stop, frames, keys, top, bool(full)] + ([] if plain else ['no-plain']) + ([] if preview else ['no-preview'])}
     old_js, old_md = os.path.join(out, 'survey.json'), os.path.join(out, 'survey.md')
     if not fresh and os.path.exists(old_js) and os.path.exists(old_md):
@@ -527,11 +615,15 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
             nsnap = sum(1 for b in blocks if isinstance(b.obj, Snapshot))
             nfr = sum(int.from_bytes(b.data[5:9], 'little') for b in blocks if b.data[0] == 0x80)
             rec_frames.append(nfr)
-            if nfr > LONG and not stop:
-                msg = ('%s: %d frames (%d min of play; the checklist asks for 3-5): the survey replays it twice, '
-                       'about %d min. First look: --stop %d.' % (os.path.basename(r), nfr, nfr // 3000, nfr // 3000, FIRST_LOOK))
-                log('survey: WARNING ' + msg)
-                say('- WARNING ' + msg)
+            if first_look(nfr, stop, whole):
+                stop = FIRST_LOOK                           # the first look, never a 30-minute replay by default
+                inputs['args'][0] = stop
+                msg = ('%s: %d frames (%d min of play): running the FIRST LOOK only, the first %d frames (the survey\'s GATE line '
+                       'decides for these frames). The whole recording takes about %d min: python -m nexclash.survey %s --rzx %s '
+                       '--whole-recording' % (os.path.basename(r), nfr, nfr // 3000, FIRST_LOOK, nfr // 1500 + 1,
+                                              os.path.basename(z80), os.path.basename(r)))
+                log('survey: ' + msg)
+                say('- FIRST LOOK ' + msg)
             auto = RZ.autosave_snapshots(r)
             if auto:               # analyse() (the plain build's tail proof) desyncs on autosave snapshots
                 r2 = os.path.join(out, os.path.splitext(os.path.basename(r))[0] + '_stripped.rzx')
@@ -596,9 +688,16 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     screen = '0x4000-0x5AFF'
     watch = [(screen, set(memscan.parse_range(screen, is128)))]
     sc, it, pt, mt = memscan.Scanner(None, watch), isrinfo.IsrTracker(), PlotTracker(), surveypred.Tracker()
-    n = run(z80, rz or None, Multi(sc, it, pt, mt), frames=frames, keys=keys, stop=stop)
+    ct = surveyclash.Tracker(pt)                              # after pt: it reads pt's call stack
+    total = min(sum(rec_frames), stop or sum(rec_frames)) if rz else (frames or 500)
+    n = run(z80, rz or None, Multi(sc, it, pt, mt, ct, FrameLine(total, log)), frames=frames, keys=keys, stop=stop)
     mt.finish()
     js['frames'] = n
+    # what the stage runner reads later (tools/trialchecks.py): the (IM, I) of each accepted interrupt (an IM 2 vector must
+    # stay the game's), and the code the recording ran (the approved routines it never ran)
+    js['interrupt_modes'] = [{'im': m, 'i': i, 'count': c} for (m, i), c in sorted(it.modes.items(), key=str)]
+    js['executed'] = exec_ranges(sc.flags, memscan.EXEC)
+    js['clash'] =dict(ct.numbers(), word=surveyclash.word(ct.numbers()))
     js['measured'] = surveypred.counts(mt, it, n, len(rz), rz and all(f <= (stop or frames or f) for f in rec_frames))
     js['predicates'] = surveypred.measure(js['measured'])
     mem_txt = memscan.report(sc, n, rz or None, keys, None, None, is128, None)[0]
@@ -663,12 +762,13 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     say('- %d frames analysed%s.' % (n, ' (free run, keys: %s)' % (keys or 'none') if not rz else ''))
     say('- GATE: %s' % ('OK - every CALL site to the top plot routines in code that ran was reached'
                          if not gaps else 'CHECK - %d CALL site(s) to these routines, in code that ran, were never reached '
-                         '(table below). For a FIGURE plotter that is a path the recording missed: ask the user for a '
-                         'recording that reaches it (docs/RECORDING_CHECKLIST.md) before stage 1. For a text / score '
-                         'printer it usually is a message that did not come up: say so in games/<game>.md.' % gaps))
+                         '(table below). A report, not a stop: the stage runner lists them as open calls with their '
+                         'evidence level and stage B1 says what the converted game does at each (a FIGURE plotter needs '
+                         'the most care). A recording that reaches them (docs/RECORDING_CHECKLIST.md) is stronger evidence.' % gaps))
     say('')
     say('## Findings (derived from the counts - heuristics, each with its basis)')
     md.extend(f_lines)
+    say(surveyclash.line(js['clash']))
     say('- Predicates measured (STANDARD 5; `python tools/knowledge.py precedent --values %s`): %s.' % (
         os.path.basename(out) + '/survey.json',
         '; '.join('%s %s' % (x['predicate'], str(x['value']).lower()) for x in js['predicates'])))
@@ -732,6 +832,8 @@ def main(argv=None):
     ap.add_argument('--stop', type=int, help='RZX: stop after N frames')
     ap.add_argument('--frames', type=int, help='free run: frames (default 500)')
     ap.add_argument('--keys', help='free run: key schedule, e.g. "5-14:SPACE; 30-:N"')
+    ap.add_argument('--whole-recording', action='store_true', help='replay a recording above %d frames in full (about 1 min per 1,500 '
+                    'frames); without it and without --stop only the first %d frames run' % (LONG, FIRST_LOOK))
     ap.add_argument('--fresh', action='store_true', help='run again even when survey.json has the same inputs')
     ap.add_argument('--full', action='store_true', help='analyse even a recognised game (default: recognition only)')
     ap.add_argument('--no-plain', action='store_true', help='mass runs: skip the plain conversion and its replay (about 10%% of the time; '
@@ -741,7 +843,7 @@ def main(argv=None):
     ap.add_argument('-o', '--out', help='output folder (default <game>_survey next to the snapshot)')
     a = ap.parse_args(argv)
     text, js = survey(a.z80, a.rzx, a.out, a.stop, a.frames, a.keys, a.top, log=lambda m: print(m, file=sys.stderr), full=a.full,
-                      fresh=a.fresh, plain=not a.no_plain, preview=not a.no_preview)
+                      fresh=a.fresh, plain=not a.no_plain, preview=not a.no_preview, whole=a.whole_recording)
     print(text)
     return 2 if js.get('mode') in ('unsupported-hardware', 'unreadable-snapshot') else 0
 

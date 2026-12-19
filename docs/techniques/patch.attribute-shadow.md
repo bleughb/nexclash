@@ -34,13 +34,17 @@ colours while logic sees exactly the original's. Use when figures are sprites (o
 reads painted cells (otherwise simply drop the painting, patch.xor-overlay-keep-ula). Do not use
 when the attribute accesses cannot all be found and hooked (a generic copy loop over the whole
 screen that also reads attributes), or when no MMU slot is free while interrupts are on.
+48K form (Sir Lancelot): shadow in free RAM; hook the one routine that builds cell addresses.
 
 **Assumptions.** Every attribute access in scope comes from a finite set of routines; each writer's
 value is computable on the shadow (pure fills, copies, shifts, ROM PO-ATTR); the ISR never touches
 attributes or the shadow's slot.
 
-**Validation gap.** One game (Cauldron, 48K, compiled BASIC, IM 1): quick 9,000 frames + unit
-cases + hardware round 2; the full-recording stamp and a second game are missing.
+**Validation gap.** Cauldron (48K): quick 9,000 frames + unit cases + hardware round 2. Sir Lancelot
+(48K): full stamp, no hardware.
+
+## Did not work when
+Operand-patching the cell-address routine (Sir Lancelot): callers read A and flags; use a hook keeping A and F.
 
 ## Recognise
 - Clash halos round figures; `scan --writers` on 0x5800-0x5AFF lists the plotter among the writers

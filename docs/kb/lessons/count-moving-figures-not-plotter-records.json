@@ -1,0 +1,42 @@
+{
+ "id": "lesson.count-moving-figures-not-plotter-records",
+ "kind": "method",
+ "claim": "SUCCESS: Count moving figures, not plotter records: a shared plotter also draws static scenery. Classify types as moving, animating in place or static, then compare with the sprite limits and pattern memory.",
+ "limit": "Success: classify types (moving, animating, static) before sizing. Not needed when the plotter draws only figures. Worst case (a plotter full of static objects) not yet in main. Card optimise.pattern-cache.",
+ "evidence": [
+  {
+   "game": "games/krakout.md",
+   "text": "A probe over the recording gave at most 9 figures a frame from the object table; bricks are tiles, not sprites, so the sprite budget is the 9, not the plot calls.",
+   "quote": "at most 9 figures a frame",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/druid.md",
+   "text": "Seven figure slots at 4 sprites each; patterns are not resident: a figure's patterns are rebuilt from its graphic only when its graphic address changed (cache per slot), the cost being the upload on a change.",
+   "quote": "only when its graphic address changed since the last upload",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/dingo.md",
+   "text": "Dingo: 130,278 monster plot calls are four records; six figures (four monsters, Dingo, Ted) at most in one update",
+   "quote": "gave six figures at most",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "sprite limit",
+  "moving figures",
+  "static scenery",
+  "plotter records",
+  "pattern memory",
+  "pattern cache",
+  "per frame"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8",
+ "stage": [
+  "A1"
+ ]
+}

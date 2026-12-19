@@ -1,0 +1,116 @@
+{
+ "game": "uridium_plus",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "local.object.call",
+   "addr": "0xA01D",
+   "bytes": "cd429d3a1ddb3c321ddbc9",
+   "mask": "ff0000ffffffffffffffff",
+   "note": "in the object-draw routine: CALL the object composer, then count the figure (LD A,(n) / INC A / LD (n),A / RET). Patched: CALL the object hook (figure patterns and sprites from the pairs the composer is about to pop, then the composer itself with its return address replaced)"
+  },
+  {
+   "name": "local.object.composer",
+   "addr": "0x9D42",
+   "bytes": "ed73b69d325e9dfd21aa9d78060022649d08798781e6fe6f6019",
+   "mask": "ffff0000ff0000ffff0000ffffffff0000ffffffffffffffffff",
+   "note": "the masked composer: stores SP, the column count and the graphic pointer, then pops (mask, data) pairs per column into the dynamic tile (scenery AND mask XOR data). Called by the object hook, which runs it at 28 MHz"
+  },
+  {
+   "name": "local.manta.setup",
+   "addr": "0x9DC5",
+   "bytes": "325e9dd9ed5b58d7d9c5",
+   "mask": "ff0000ffffffffffffff",
+   "note": "the Manta composer, after its set-up: LD (n),A stores the column count into the masked composer. Patched: JP to the Manta hook, which does this store itself"
+  },
+  {
+   "name": "local.manta.call",
+   "addr": "0xA08E",
+   "bytes": "dd2150ffcdb99dc9",
+   "mask": "ffffffffff0000ff",
+   "note": "the Manta draw: LD IX with the Manta slot, CALL the Manta composer, RET. The CALL returns to the Manta hook continuation"
+  },
+  {
+   "name": "local.composer.rows",
+   "addr": "0x9D5D",
+   "bytes": "0600f9d9e1d5",
+   "mask": "ff00ffffffff",
+   "note": "LD B,n inside the masked composer: the operand is the self-modified row count (the Manta hook stores it before the composer runs)"
+  },
+  {
+   "name": "local.copier.row_step",
+   "addr": "0x96F8",
+   "bytes": "d909f9d9e17cdde1fde1ddf9",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the copier's row step: EXX / ADD HL,BC / LD SP,HL, then the next display-list entry is popped. Patched: JP to the row hook, which commits the queued sprites at the step into row 8"
+  },
+  {
+   "name": "local.shot.entry",
+   "addr": "0x96EE",
+   "bytes": "e1f9afe177e172e177c9",
+   "mask": "ffffffffffffffffffff",
+   "note": "the display-list routine of a Manta shot: three stores (0x00 / 0x7E / 0x00) of an 8-pixel dash through the popped screen addresses. The three stores become CP (HL)"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0x8FAB",
+   "bytes": "21005811015801ff023600edb0",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "the screen clear used by every text screen: LD HL,attributes / LD DE / LD BC / LD (HL),0 / LDIR. Patched: JP to the clear hook (sprites off), after the HALT and DI before it"
+  },
+  {
+   "name": "local.update.arm",
+   "addr": "0x97D8",
+   "bytes": "f3f5e5d5c531000021fbc922fdfdc9",
+   "mask": "ffffffffffff0000ffffffffffffff",
+   "note": "the update's interrupt entry: DI / PUSH x4 / LD SP,(saved SP) / the interrupt vector rearmed. The verifier counts updates here"
+  },
+  {
+   "name": "local.composer.object.lines",
+   "addr": "0x9D66",
+   "bytes": "7e2cc1a0a9121c7e2cc1a0a9121c7e2cc1a0a9121c7e2cc1a0a9121c7e2cc1a0a9121c7e2cc1a0a9121c7e2cc1a0a9121c7ec1a0a91213ed",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the masked composer's eight line bodies: LD A,(HL) / INC L / POP BC / AND B / XOR C / LD (DE),A / INC E. The AND B and XOR C of every line become NOP NOP (the dynamic tile then holds the scenery alone)"
+  },
+  {
+   "name": "local.composer.mirror.lines",
+   "addr": "0x9E0C",
+   "bytes": "1a1cd9c168a669ae121cd91a1cd9c168a669ae121cd91a1cd9c168a669ae121cd91a1cd9c168a669ae121cd91a1cd9c168a669ae121cd91a1cd9c168a669ae121cd91a1cd9c168a669ae121cd91ad9c168a669ae1213",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the mirror composer's line bodies (mask and data through the bit-reversal table): AND (HL) / LD L,C / XOR (HL). The two table reads of every line become CP (HL)"
+  },
+  {
+   "name": "local.reversal_table",
+   "kind": "data",
+   "addr": "0xD600",
+   "bytes": "008040c020a060e0109050d030b070f0",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the game's bit-reversal table (256 bytes): the Manta's second column is composed through it, and the hooks read it for the same column"
+  },
+  {
+   "name": "local.displaylist.base",
+   "kind": "value",
+   "value": "0xD700",
+   "note": "start of the display list the copier runs: 16 rows of 96 bytes (screen address, then per cell pair two tile pointers and a routine word; the row-end slot at +0x54 is the routine word the shot nodes chain from)"
+  },
+  {
+   "name": "local.dynamic_tiles",
+   "kind": "value",
+   "value": "0xD390",
+   "note": "first of the 8-byte dynamic tiles the composers write figures into (they end where the reversal table starts)"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x5B26",
+   "note": "the game's dead stack inside the printer buffer: zero, and written before it is read in the recording; the start-up tail sits here (the buffer's other bytes are the game's live stack and descriptors, kept)"
+  },
+  {
+   "name": "scratch.area",
+   "kind": "value",
+   "value": "0xFE10",
+   "note": "eight spare bytes of the verifier's own memory copy for its spliced-shot unit case (the game's free shot nodes live nearby); not read by the engine"
+  }
+ ]
+}

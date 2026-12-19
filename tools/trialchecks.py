@@ -1,0 +1,445 @@
+"""Checks the stage runner (tools/runner.py) runs for four faults found in real conversion trials (2026-12):
+
+1. IM 2 vector (B1, B2): with IM 2 the interrupt reads its jump address from I*256+0xFF and I*256+0x100. A hook block
+   assembled over those two bytes, holding other bytes than the game had there, sends the interrupt somewhere else on
+   the Next. The build report's ROM path check only LISTS such reads; this makes them a fail.
+2. Approved defaults (B2): each default the user approved at A1 is listed as met or not met, from evidence; an unmet
+   one must be named `- Default N: not covered: why` in the notes, or the stage fails.
+3. Negative controls (B1 report, B2 test): a planted fault counts as caught only when the unbroken build is clean over
+   the same frames. Otherwise every planted fault is "caught" for free.
+4. Recording coverage (A1, B1, B2 report): which inputs were used, the rooms reached and which approved routines
+   (the notes' `- Routine` lines) never ran in the survey's recording.
+
+Pure functions on data the runner reads; nothing here builds or edits a game. `selfcheck()` runs in
+`python tools/runner.py --selfcheck`: each check has a good case that passes and a bad case that fails.
+"""
+import os
+import re
+
+# --- 1. the IM 2 vector ---------------------------------------------------------------------------------------------
+
+
+def vector(i):
+    """The two bytes an IM 2 interrupt reads (data bus 0xFF, as on a Spectrum): I*256+0xFF and the byte after it."""
+    lo = ((i & 0xFF) << 8) | 0xFF
+    return lo, (lo + 1) & 0xFFFF
+
+
+def im2_registers(modes=None, snaps=()):
+    """-> {I value: where it was seen} for every state that runs in IM 2. modes: survey.json `interrupt_modes`
+    ([{im, i, count}], the interrupts its replay accepted); snaps: [(label, object with .im and .i)] (snapshot headers)."""
+    got = {}
+    for m in modes or []:
+        if m.get('im') == 2 and m.get('i') is not None:
+            got.setdefault(int(m['i']), 'the survey replay (%s interrupts in IM 2)' % m.get('count', '?'))
+    for label, s in snaps:
+        if getattr(s, 'im', None) == 2 and getattr(s, 'i', None) is not None:
+            got.setdefault(int(s.i), '%s (IM 2 in its header)' % label)
+    return got
+
+
+SAVEBIN = re.compile(r'(?im)^[ \t]*SAVEBIN[ \t]+"([^"]+)"[ \t]*,[ \t]*([^,;\n]+?)[ \t]*(?:,|$)')
+NUM = re.compile(r'(?i)0x[0-9a-f]+|\$[0-9a-f]+|#[0-9a-f]+|\b[0-9][0-9a-f]*h\b|\b\d+\b|[A-Za-z_][\w.]*|\$')
+
+
+def block_key(name):
+    """A SAVEBIN file name -> the profile's block key, as tools/asm2profile.py names it."""
+    base = os.path.splitext(os.path.basename(name))[0]
+    return base.split('_', 1)[1] if '_' in base else base
+
+
+def evaluate(expr, syms):
+    """A SAVEBIN start address: numbers (0x / $ / # / h / decimal) and symbols, added or taken away. None when it cannot be
+    read (`$`, an unknown symbol, any other operator)."""
+    def one(m):
+        t = m.group(0)
+        if t == '$':
+            raise KeyError(t)
+        low = t.lower()
+        if low.startswith('0x'):
+            return str(int(t[2:], 16))
+        if t[0] in '$#':
+            return str(int(t[1:], 16))
+        if re.fullmatch(r'[0-9][0-9a-f]*h', low):
+            return str(int(t[:-1], 16))
+        if t.isdigit():
+            return t
+        v = syms.get(t, syms.get(t.upper()))
+        if v is None:
+            raise KeyError(t)
+        return str(int(v, 16) if isinstance(v, str) else int(v))
+    try:
+        text = NUM.sub(one, expr)
+    except (KeyError, ValueError):
+        return None
+    parts = re.fullmatch(r'\s*(\d+)((?:\s*[+-]\s*\d+)*)\s*', text)       # terms added or taken away, left to right
+    if not parts:
+        return None
+    total = int(parts.group(1))
+    for sign, n in re.findall(r'([+-])\s*(\d+)', parts.group(2)):
+        total += int(n) if sign == '+' else -int(n)
+    return total & 0xFFFF
+
+
+def placed_blocks(asm_text, blocks, syms):
+    """-> [(key, start or None, bytes)]: each SAVEBIN block of the hook source at the address it is assembled for."""
+    out = []
+    for name, start in SAVEBIN.findall(asm_text):
+        key = block_key(name)
+        if key in blocks:
+            out.append((key, evaluate(start, syms), blocks[key]))
+    return out
+
+
+HELD = re.compile(r'held differently on the Next[^:]*:\s*(.*)$', re.M)
+
+
+def report_vector_reads(text, addrs):
+    """Addresses of `addrs` that a build report's ROM path check says the game reads as data while the build holds other
+    bytes there (nexclash/nextboot.py: `reads N ROM bytes held differently on the Next (data: the build's own ...): ...`)."""
+    got = set()
+    for m in HELD.finditer(text or ''):
+        got |= {int(x, 16) for x in re.findall(r'0x([0-9A-Fa-f]{4})', m.group(1))}
+    return sorted(got & set(addrs))
+
+
+def im2_problem(regs, placed, original, reports=()):
+    """regs: im2_registers(); placed: placed_blocks(); original(addr) -> the byte the game has there, or None (unknown);
+    reports: build report texts. -> the fail line, or None. A block byte equal to the original's is no fault."""
+    for i, where in sorted(regs.items()):
+        vec = vector(i)
+        hits = []
+        for key, start, data in placed:
+            if start is None:
+                continue
+            for a in vec:
+                off = (a - start) & 0xFFFF
+                if off < len(data) and data[off] != original(a):
+                    hits.append('block %s (0x%04X-0x%04X) holds %02X at 0x%04X%s' % (
+                        key, start, (start + len(data) - 1) & 0xFFFF, data[off], a,
+                        '' if original(a) is None else ', the game has %02X' % original(a)))
+        for text in reports:
+            for a in report_vector_reads(text, vec):
+                hits.append('the build report says the game reads 0x%04X and the build holds another byte there' % a)
+        if hits:
+            return ('IM 2 with I=0x%02X (%s): the interrupt reads its jump address from 0x%04X and 0x%04X, and the build\'s '
+                    'own bytes cover them: %s. On the Next the interrupt jumps to a wrong address. Move the hook code off '
+                    'those two bytes, or keep the game\'s bytes there (lesson.hook-bytes-off-the-im2-vector)'
+                    % (i, where, vec[0], vec[1], '; '.join(sorted(set(hits))[:3])))
+    return None
+
+
+# --- 2. the approved defaults ---------------------------------------------------------------------------------------
+DEFAULTS = {1: 'every figure a sprite, from every caller of each plotter', 2: 'scenery, HUD, score and text stay on the ULA',
+            3: 'depth follows the game\'s own rule', 4: 'colour: the figure\'s own, one per figure type',
+            5: 'sprites off while menus, pause or message windows are up'}
+# within one line: a bare `- Default 3: met` must not take the next line as its evidence
+DEFAULT_LINE = re.compile(r'(?mi)^[ \t]*[-*][ \t]*Default[ \t]+([1-5])[ \t]*:[ \t]*(met|not covered)\b[ \t:,-]*(.*)$')
+# Default 5 counts only a label that says it turns the SPRITES off (sprites_off, hide_sprites, spr_hide, disable_sprites),
+# or one whose own code writes NR 0x15 with bit 0 (sprites visible) clear. A bare window / menu / pause / message / hide
+# label proves nothing: a pace window or a hooked message printer has such a name and leaves the sprites on (T16 review).
+HIDE_NAME = re.compile(r'(?i)(?:^|[._])(?:hide|disable|off)_?(?:all_?)?(?:sprites?|spr)(?:$|[._])|'
+                       r'(?:^|[._])(?:sprites?|spr)_?(?:all_?)?(?:off|hide|hidden|disabled?)(?:$|[._])')
+NR15_OFF = re.compile(r'(?im)^[ \t]*(?:[A-Za-z_][\w.]*:?[ \t]+)?nextreg[ \t]+(?:0x15|\$15|15h|21)[ \t]*,[ \t]*'
+                      r'(?:0x([0-9A-F]{1,2})|\$([0-9A-F]{1,2})|([0-9A-F]{1,2})h|%([01]{1,8})|(\d{1,3}))[ \t]*(?:;|$)')
+# the constant must be the whole operand (then only a comment): `0x10+1` writes 0x11, sprites on, so it is no evidence
+STANDS_FOR = ('site or hook label that turns the sprites off: a name such as sprites_off or hide_sprites, or a label whose code '
+              'writes `nextreg 0x15,<value with bit 0 clear>` (a window, menu, pause or message name alone is not evidence; '
+              'the notes\' `met` is not either)')
+
+
+# a negation anywhere earlier in the same clause: "I don't want you to change 5", "do not ever change 5", "no need to change 5".
+# Read wide on purpose: an answer misread as "keep the default" fails the gate and is seen; the other way round passes unseen.
+NEGATED = re.compile(r"(?i)\b(?:\w+n['\u2019]t|(?:do|does|did|wo|ca|would|should|must|could)nt|not|no|never|cannot|nothing|none|"
+                     r"without|neither|nor|avoid|refuse)\b")
+CLAUSE_END = re.compile(r'(?i)[,;.:!?\n]|\bbut\b')
+
+
+def changed_defaults(approved):
+    """The defaults the user's `Approved:` answer changed: `change 3`, `change 2 and 4`, `changed default 5`. A negated
+    change word (`don't change 5`, `do not change default 5`, `never change 5`) is no change: the user insists on it."""
+    got = set()
+    for m in re.finditer(r'(?i)\bchange[sd]?\s+(?:defaults?\s+)?([1-5](?:\s*(?:,|and|&)\s*[1-5])*)', approved or ''):
+        if NEGATED.search(CLAUSE_END.split((approved or '')[:m.start()])[-1]):
+            continue
+        got |= {int(x) for x in re.findall(r'[1-5]', m.group(1))}
+    return got
+
+
+def noted_defaults(notes):
+    """{N: ('met' | 'not covered', the text after it)} from `- Default N: met: <evidence>` / `- Default N: not covered: <why>`."""
+    return {int(n): (w.lower(), t.strip()) for n, w, t in DEFAULT_LINE.findall((notes or '').replace('\r\n', '\n'))}
+
+
+def default1_evidence(routines, sites, opens, dispositions, call_sites):
+    """Default 1 from the build's files: routines [(addr, role)] (the notes' Routine lines); sites [(name, addr)] (the sites
+    table); opens [{site, target}] (open calls since A0); dispositions {site: word} (their B1 disposition); call_sites
+    {routine: [call site addr]} (the survey). -> (met, evidence)."""
+    plots = [a for a, role in routines if role.strip().lower() == 'figure plotter']
+    if not plots:
+        return False, 'no `- Routine 0xADDR: figure plotter` line names the routine that draws the figures'
+    addrs = {a for _, a in sites if a is not None}
+    for r in plots:
+        if not any(r <= a < r + 0x100 for a in addrs) and not addrs & set(call_sites.get(r, ())):
+            return False, 'figure plotter 0x%04X has no site in the sites table (at its entry, inside it or at a caller)' % r
+    for o in opens:
+        if o.get('target') in plots:
+            w = dispositions.get(o['site'])
+            if w not in ('entry', 'own-site'):
+                return False, 'caller 0x%04X of figure plotter 0x%04X: %s, so its figures are not sprites' % (
+                    o['site'], o['target'], 'fallback (the original look is drawn)' if w == 'fallback' else 'no disposition')
+    return True, 'figure plotter%s %s hooked; every open call to %s is entry or own-site' % (
+        '' if len(plots) == 1 else 's', ', '.join('0x%04X' % r for r in plots), 'it' if len(plots) == 1 else 'them')
+
+
+def _nr15_off_labels(source):
+    """The labels of hook source whose own code (up to the next label) writes NR 0x15 with bit 0 clear, as a constant."""
+    got, label = set(), None
+    for line in (source or '').replace('\r\n', '\n').split('\n'):
+        m = re.match(r'([A-Za-z_][\w.]*):?(?=\s|$)', line)
+        if m:
+            label = m.group(1)
+        w = NR15_OFF.match(line)
+        if w and label:
+            h1, h2, h3, b, d = w.groups()
+            v = int(h1 or h2 or h3, 16) if (h1 or h2 or h3) else int(b, 2) if b else int(d)
+            if v <= 0xFF and not v & 1:
+                got.add(label)
+    return got
+
+
+def default5_evidence(names, source=''):
+    """Default 5: at least one site or hook label that turns the sprites off. names: sites table names and hook source
+    labels; source: the hook source text. A label counts by a sprites-off name (HIDE_NAME) or by its own code writing
+    NR 0x15 with the sprites bit clear. The notes' `- Default 5: met:` text is not evidence (any label can be named)."""
+    hit = sorted({n for n in names if HIDE_NAME.search(n)} | (_nr15_off_labels(source) & set(names)))
+    if hit:
+        return True, 'sites or labels that turn the sprites off: %s' % ', '.join(hit[:4])
+    return False, 'no %s' % STANDS_FOR
+
+
+def defaults_check(notes, approved, evidence):
+    """-> (lines listing each default as met or not met, fail line or None). evidence: {N: (met, text)} where the runner
+    can read it (1 and 5); the others rest on the notes' `- Default N: met: <evidence>` line."""
+    changed, noted = changed_defaults(approved), noted_defaults(notes)
+    lines, bad = ['APPROVED DEFAULTS (A1 step 3; met or not met, from evidence):'], []
+    for n, what in sorted(DEFAULTS.items()):
+        head = '  %d %s: ' % (n, what)
+        if n in changed:
+            lines.append(head + 'changed by the user\'s answer (Approved line): check it by hand')
+            continue
+        word, text = noted.get(n, (None, ''))
+        if n in evidence:
+            met, why = evidence[n]
+            if met:
+                lines.append(head + 'MET: ' + why)
+            elif word == 'not covered' and len(text) >= 12:
+                lines.append(head + 'NOT MET, named in the notes as not covered: ' + text)
+            else:
+                lines.append(head + 'NOT MET: ' + why)
+                bad.append('Default %d (%s) is not met: %s. Fix it, or name it in games/<slug>.md as `- Default %d: not covered: '
+                           '<why>` (it goes into the hand-in; lesson.approved-defaults-are-requirements)%s' % (n, what, why, n, '; the notes\' `met` is not evidence'
+                                                                    if word == 'met' else ''))
+        elif word == 'met' and len(text) >= 12:
+            lines.append(head + 'MET (notes): ' + text)
+        elif word == 'not covered' and len(text) >= 12:
+            lines.append(head + 'NOT MET, named in the notes as not covered: ' + text)
+        else:
+            lines.append(head + 'not stated')
+            bad.append('Default %d (%s): the runner cannot measure it. Write `- Default %d: met: <the evidence: what the build '
+                       'does and where it shows>` or `- Default %d: not covered: <why>` in games/<slug>.md' % (n, what, n, n))
+    return lines, (bad[0] if bad else None)
+
+
+# --- 3. negative controls -------------------------------------------------------------------------------------------
+CLEAN = ('pass', 'waived', 'not run', 'not applicable')
+
+
+def _frames(x, out):
+    if isinstance(x, dict):
+        if isinstance(x.get('frames'), int):
+            out.append((x['frames'], x.get('of') if isinstance(x.get('of'), int) else x['frames'], x.get('how')))
+        for v in x.values():
+            _frames(v, out)
+    return out
+
+
+def negatives_credit(checks):
+    """checks: the run's check entries (nexclash/runchecks.py NAME_checks.json). -> (claimed caught, counted, why not):
+    the caught controls count only when every other required check is clean and no replay stopped short of the frames
+    the negatives ran over (coverage `frames` in the negatives entry, when the engine gives it)."""
+    neg = [c for c in checks if str(c.get('check', '')).startswith('negative')]
+    caught = sorted({k for c in neg for k in (c.get('coverage') or {}).get('caught') or []})
+    if not caught:
+        return [], [], ''
+    base = [c for c in checks if c not in neg]
+    dirty = ['%s %s%s' % (c['check'], c['status'], ' (%s)' % c['why'][:80] if c.get('why') else '')
+             for c in base if c.get('required', True) and c.get('status') not in CLEAN]
+    want = max([f for c in neg for f, _, _ in _frames(c.get('coverage'), [])] or [0])
+    for c in base:
+        for f, of, how in _frames(c.get('coverage'), []):
+            if how == 'partial' or (want and f < want):
+                dirty.append('%s covers frames 1-%d of %d%s' % (c['check'], f, max(of, want), ' (partial)' if how == 'partial' else ''))
+    if dirty:
+        return caught, [], 'the unbroken build is not clean over the same frames: ' + '; '.join(dirty[:3])
+    if not any(c.get('status') in ('pass', 'waived') for c in base):   # `not run` claims nothing (nexclash/runchecks.py)
+        return caught, [], 'no check of the unbroken build passed (none, or only `not run` / `not applicable`): nothing shows it clean'
+    return caught, caught, ''
+
+
+# --- 4. recording coverage ------------------------------------------------------------------------------------------
+
+
+def ran(addr, executed, is128):
+    """Did the survey's recording run the instruction at addr? executed: survey.json `executed` ([[lo, hi]] of the flat
+    index: 0-0xBFFF, then 8 banks of 16K for 0xC000-0xFFFF on 128K). None when the survey has no such list."""
+    if executed is None:
+        return None
+    idx = [addr] if addr < 0xC000 or not is128 else [0xC000 + b * 0x4000 + addr - 0xC000 for b in range(8)]
+    return any(lo <= i <= hi for i in idx for lo, hi in executed)
+
+
+def recording_lines(who, inputs, rooms, routines, executed, is128):
+    """After a recording: the inputs used, the rooms reached, and the approved routines (Routine lines) it never ran."""
+    out = ['RECORDING (%s): inputs used: %s; rooms reached: %s' % (who, inputs or 'not listed', 'not counted' if rooms is None else rooms)]
+    if routines:
+        if executed is None:
+            out.append('  approved routines run: unknown (survey.json has no `executed` list: a survey older than this report)')
+        else:
+            never = ['0x%04X (%s)' % (a, role.strip()) for a, role in routines if not ran(a, executed, is128)]
+            out.append('  approved routines never run in it: %s' % (', '.join(never) + '. Nothing the checks replay proves '
+                       'them: a recording that reaches them (docs/RECORDING_CHECKLIST.md), or say so in the notes'
+                       if never else 'none (each `- Routine` line ran)'))
+    keys = str(inputs or '').split('(')[0].split()
+    if (inputs is not None and len(keys) <= 1) or (rooms is not None and rooms <= 1):
+        out.append('  THIN: %s: the player may never have moved; every later check covers little' % (
+            'one input' if inputs is not None and len(keys) <= 1 else 'one room or none'))
+    return out
+
+
+def selfcheck():
+    """Both directions for each check: a good case passes, a bad case fails. -> failures"""
+    bad = []
+
+    def want(cond, what):
+        if not cond:
+            bad.append('trialchecks: ' + what)
+
+    class S:
+        def __init__(self, im, i):
+            self.im, self.i = im, i
+    # 1. IM 2 vector: I=0x39 reads 0x39FF / 0x3A00
+    want(vector(0x39) == (0x39FF, 0x3A00) and vector(0xFF) == (0xFFFF, 0x0000), 'vector bytes')
+    regs = im2_registers([{'im': 1, 'i': 0x3F, 'count': 9}], [('snapshot', S(2, 0x39))])
+    want(list(regs) == [0x39], 'IM 2 from a snapshot header: %r' % regs)
+    want(im2_registers([{'im': 2, 'i': 0xFE, 'count': 50}]).keys() == {0xFE}, 'IM 2 from the survey replay')
+    want(not im2_registers([{'im': 1, 'i': 0x39, 'count': 50}], [('snapshot', S(1, 0x39))]), 'IM 1 is no IM 2')
+    asm = ('        ORG 0x3800\n        SAVEBIN "g_page.bin",page,page_end-page\n        SAVEBIN "g_setup.bin", 0xD000 , $-0xD000\n'
+           '        SAVEBIN "g_low.bin",#3A10,4 ; the hook above the vector\n')
+    syms = {'page': 0x3800, 'page_end': 0x3A48}
+    blocks = {'page': bytes(range(256)) * 2 + bytes(0x48), 'setup': b'\x01' * 16, 'low': b'\xC9' * 4}
+    pl = placed_blocks(asm, blocks, syms)
+    want([(k, s) for k, s, _ in pl] == [('page', 0x3800), ('setup', 0xD000), ('low', 0x3A10)], 'SAVEBIN starts: %r' % [(k, s) for k, s, _ in pl])
+    want(evaluate('S7+O_PAT', {'S7': 0x3000, 'O_PAT': 0x10}) == 0x3010 and evaluate('$', {}) is None and evaluate('nope', {}) is None
+         and evaluate('3A10h', {}) == 0x3A10 and evaluate('__import__("os")', {}) is None, 'evaluate')
+    rom = lambda a: 0x55                                               # the game's byte at every address
+    want(im2_problem(regs, pl, rom) and '0x39FF' in im2_problem(regs, pl, rom), 'bad: a hook block over the IM 2 vector passed')
+    good = [x for x in pl if x[0] != 'page']
+    want(im2_problem(regs, good, rom) is None, 'good: hooks above the vector failed: %s' % im2_problem(regs, good, rom))
+    same = [('page', 0x3800, bytes([0x55]) * 0x248)]                   # the game's own bytes kept at the vector: no fault
+    want(im2_problem(regs, same, rom) is None, 'good: a block that keeps the game\'s vector bytes failed')
+    want(im2_problem({}, pl, rom) is None, 'good: IM 1 with a block there failed')
+    rep = ('x.nex: rec 2000 frames, 90 ROM bytes used; every byte the game runs is as recorded\n            reads 2 ROM bytes held '
+           'differently on the Next (data: the build\'s own, e.g. a vector, or a fault): 0x39FF, 0x3A00\n')
+    want(report_vector_reads(rep, vector(0x39)) == [0x39FF, 0x3A00], 'report vector reads')
+    want(im2_problem(regs, good, rom, [rep]) is not None, 'bad: the build report\'s vector reads passed')
+    want(im2_problem(regs, good, rom, [rep.replace('0x39FF, 0x3A00', '0x1234')]) is None, 'good: other ROM reads failed')
+    # 2. approved defaults
+    want(changed_defaults('2026-12-01, defaults but change 3 and 5: no outlines') == {3, 5} and not changed_defaults('2026-12-01, defaults'),
+         'changed defaults')
+    # review_1226_2: a negated change word is the user insisting on the default, not changing it
+    for said in ("2026-12-15, defaults; don't change 5", 'do not change default 5', 'never change 5', 'won\u2019t change 5',
+                 "2026-12-16, defaults; I don't want you to change 5", '2026-12-16, defaults, do not ever change 5',
+                 '2026-12-16, defaults; no need to change 5'):
+        want(not changed_defaults(said), 'bad: a negated change read as a change: ' + said)
+    want(changed_defaults('do not change 3, change 5') == {5}, 'a negated and a plain change in one answer')
+    want(changed_defaults('no outlines, but change 2 and 4') == {2, 4}, 'a negation in another clause hid a real change')
+    ev1 = default1_evidence([(0x9938, 'figure plotter'), (0x8000, 'screen copier')], [('plotter.entry', 0x9938)],
+                            [{'site': 0xA08C, 'target': 0x9938}], {0xA08C: 'entry'}, {})
+    want(ev1[0], 'good: default 1 with the plotter hooked and its caller at entry: %s' % ev1[1])
+    ev1b = default1_evidence([(0x9938, 'figure plotter')], [('plotter.entry', 0x9938)], [{'site': 0xA08C, 'target': 0x9938}],
+                             {0xA08C: 'fallback'}, {})
+    want(not ev1b[0] and 'fallback' in ev1b[1], 'bad: default 1 with a fallback caller is met')
+    want(not default1_evidence([(0x9938, 'figure plotter')], [('screen.clear', 0x8000)], [], {}, {})[0], 'bad: unhooked plotter is met')
+    want(not default1_evidence([], [], [], {}, {})[0], 'bad: no figure plotter line is met')
+    want(default5_evidence(['plotter.entry', 'local.sprites_off'])[0] and not default5_evidence(['plotter.entry', 'h_plot'])[0], 'default 5')
+    # T15: a room drawer is no hide hook
+    want(not default5_evidence(['plotter.entry', 'draw_room_tiles'])[0], 'bad: a room-drawing label met default 5')
+    # T16 review: window / menu / message / pause / hide names alone are no evidence; a sprites-off name or NR 0x15 code is
+    for n in ('pace_window_start', 'h_print_message', 'local.window_open', 'menu_hook', 'pause_loop', 'hide_cursor', 'spread_off'):
+        want(not default5_evidence(['plotter.entry', n])[0], 'bad: label %s met default 5 without turning the sprites off' % n)
+    for n in ('hide_sprites', 'spr_off', 'SpritesOff'.lower(), 'local.disable_sprites', 'sprites_hidden'):
+        want(default5_evidence(['plotter.entry', n])[0], 'good: sprites-off label refused: ' + n)
+    src5 = 'window_open:\n    push af\n    nextreg 0x15,0x00\n    ret\nwindow_close:\n    nextreg 0x15, %00000001\n    ret\n'
+    want(default5_evidence(['plotter.entry', 'window_open', 'window_close'], src5) ==
+         (True, 'sites or labels that turn the sprites off: window_open'), 'good: a label whose code clears NR 0x15 bit 0')
+    want(not default5_evidence(['plotter.entry', 'window_close'], 'window_close:\n    nextreg 0x15,1\n    ret\n')[0]
+         and not default5_evidence(['plotter.entry', 'w'], 'w:\n    nextreg 0x15,a\n')[0], 'bad: NR 0x15 sprites on / unknown met default 5')
+    # review_1226_2: only a whole constant operand counts; `0x10+1` writes 0x11 (sprites on)
+    for op in ('0x10+1', '0x10 | 1', '$10+1', '2*8+1', '0x10 +SPR_ON'):
+        want(not default5_evidence(['window_open'], 'window_open:\n    nextreg 0x15,%s\n    ret\n' % op)[0],
+             'bad: NR 0x15 operand %s met default 5' % op)
+    want(default5_evidence(['window_open'], 'window_open:\n    nextreg 0x15,0x10 ; sprites off\n    ret\n')[0], 'good: constant then a comment')
+    # T16 review: the notes naming a label is not evidence (the parameter is the hook source, not the notes)
+    for said in ('h_plot draws the figures', 'plotter.entry hides them'):
+        want(not default5_evidence(['plotter.entry', 'h_plot'], said)[0], 'bad: default 5 met by the notes naming a label: ' + said)
+    want(noted_defaults('- Default 3: met\n- Default 4: met: the build does this, see the look pictures\n') ==
+         {3: ('met', ''), 4: ('met', 'the build does this, see the look pictures')}, 'bad: a bare `met` took the next line as evidence')
+    full = ''.join('- Default %d: met: the build does this, see the look pictures\n' % n for n in (2, 3, 4))
+    lines, fail = defaults_check(full, '2026-12-01, defaults', {1: ev1, 5: (True, 'sites that turn the sprites off: local.sprites_off')})
+    want(fail is None and len(lines) == 6 and all(' MET' in l for l in lines[1:]), 'good: all defaults met: %s %s' % (fail, lines))
+    _, fail = defaults_check(full, '2026-12-01, defaults', {1: ev1, 5: (False, 'no hide site')})
+    want(fail and fail.startswith('Default 5'), 'bad: default 5 unmet and not named passed: %s' % fail)
+    for said in ("2026-12-15, defaults; don't change 5", 'do not change default 5', "defaults; I don't want you to change 5",
+                 'defaults, do not ever change 5', 'defaults; no need to change 5'):
+        _, fail = defaults_check(full, said, {1: ev1, 5: (False, 'no hide label')})
+        want(fail and fail.startswith('Default 5'), 'bad: %r skipped default 5: %s' % (said, fail))
+    lines, fail = defaults_check(full + '- Default 5: not covered: no hide hooks yet, owed to a later version\n', '2026-12-01, defaults',
+                                 {1: ev1, 5: (False, 'no hide site')})
+    want(fail is None and 'not covered' in lines[5], 'good: unmet default 5 named as not covered failed: %s' % fail)
+    _, fail = defaults_check(full + '- Default 5: met: we hide them somewhere\n', 'x', {1: ev1, 5: (False, 'no hide site')})
+    want(fail and 'not evidence' in fail, 'bad: notes say met against the evidence passed')
+    _, fail = defaults_check(full.replace('- Default 3: met: the build does this, see the look pictures\n', ''), 'x', {1: ev1, 5: (True, 'y')})
+    want(fail and fail.startswith('Default 3'), 'bad: default 3 not stated passed')
+    _, fail = defaults_check(full.replace('- Default 3: met: the build does this, see the look pictures\n', ''), 'x, change 3', {1: ev1, 5: (True, 'y')})
+    want(fail is None, 'good: a changed default needs no line: %s' % fail)
+    # 3. negative controls: counted only with a clean base over the same frames
+    negs = {'check': 'negative controls', 'status': 'pass', 'required': True, 'coverage': {'caught': ['a', 'b', 'c'], 'missed': []}}
+    rp = lambda f, of, how, st='pass': {'check': 'rom_paths', 'status': st, 'required': True,
+                                        'coverage': {'x.nex': {'r.rzx': {'frames': f, 'of': of, 'how': how}}}}
+    c, n, why = negatives_credit([rp(2000, 2000, 'as recorded'), negs])
+    want(n == ['a', 'b', 'c'] and not why, 'good: a clean base counts its negatives: %r' % why)
+    want(negatives_credit([rp(2000, 15000, 'as recorded'), negs])[1] == ['a', 'b', 'c'], 'good: a quick run (2000 of 15000 frames)')
+    want(negatives_credit([rp(2000, 2000, 'as recorded')]) == ([], [], ''), 'no negatives: nothing claimed')
+    want(negatives_credit([negs])[1] == [] and negatives_credit([dict(rp(2000, 2000, 'as recorded'), status='not run'), negs])[1] == [],
+         'bad: negatives counted with no passing check of the unbroken build (T15)')
+    c, n, why = negatives_credit([rp(2000, 2000, 'as recorded', 'fail'), negs])
+    want(c == ['a', 'b', 'c'] and n == [] and 'not clean' in why, 'bad: negatives counted over a failing base')
+    c, n, why = negatives_credit([rp(700, 2000, 'partial', 'incomplete'), negs])
+    want(n == [] and '1-700' in why, 'bad: negatives counted over a base that stopped at frame 700: %r' % why)
+    negs2 = dict(negs, coverage=dict(negs['coverage'], frames=2000))
+    c, n, why = negatives_credit([rp(1500, 1500, 'last frame'), negs2])
+    want(n == [] and '1-1500' in why, 'bad: negatives over 2000 frames, base clean over 1500 only: %r' % why)
+    want(negatives_credit([rp(2000, 2000, 'last frame'), negs2])[1] == ['a', 'b', 'c'], 'good: base over the same 2000 frames')
+    # 4. recording coverage
+    ex = [[0x8000, 0x8010], [0x9938, 0x9960]]
+    want(ran(0x9938, ex, False) and not ran(0xA000, ex, False) and ran(0xC100, [[0xC000 + 3 * 0x4000 + 0x100] * 2], True)
+         and ran(1, None, False) is None, 'ran')
+    rl = recording_lines('played_by machine', 'Q A O P SPACE', 5, [(0x9938, 'figure plotter'), (0xA000, 'attribute writer')], ex, False)
+    want('Q A O P SPACE' in rl[0] and 'rooms reached: 5' in rl[0] and '0xA000 (attribute writer)' in rl[1] and '0x9938' not in rl[1],
+         'bad: a routine that never ran is not named: %s' % rl)
+    rl = recording_lines('a person', None, None, [(0x9938, 'figure plotter')], ex, False)
+    want(len(rl) == 2 and 'none (each' in rl[1], 'good: every routine ran: %s' % rl)
+    rl = recording_lines('played_by machine', '0', 1, [], ex, False)
+    want(any('THIN' in l for l in rl), 'bad: one input, one room is not called thin')
+    return bad

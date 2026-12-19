@@ -230,7 +230,7 @@ def tape_bytes(tape, start, nex, patch, diagnostic=False):
             {'version': '1.0', 'fix_label': 'Colour clash fix',
              'notes': "Moving figures as hardware sprites over Ocean's own picture. Both tape sides load from memory."})
     summary = {}
-    result, _ = nxc.make(
+    result, _ = nxcout.nxc_make(
         tape, nex, {'file': tape.name, 'title': 'Darkman'},
         {'publisher': 'Ocean, 1991', 'build_screen': str(0x1F52), **meta},
         start=start, tape_banks=patch.tape_banks, trainer_blocks=patch.menu,

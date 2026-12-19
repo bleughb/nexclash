@@ -91,7 +91,8 @@ def gate(z80, rzx=None, stop=None, frames=None, keys=None):
     return {'game': name, 'mode': 'gate', 'frames': n, 'cut_short': cut, 'figures': fa,
             'ram_pixel_writes': ram, 'rom_pixel_writes': g.rom, 'ram_routine_writes_pixels': ram > 0,
             'top_writer_pcs': [[pc, c] for pc, c in top],
-            'gate': dict(signs, **{'pass': not any(signs.values())})}
+            'gate': dict(signs, **{'pass': not any(signs.values())}),
+            'note': 'gate only, first %d frames: run the survey next; its GATE line over more frames decides' % n}
 
 
 def summary(r):
@@ -103,7 +104,7 @@ def summary(r):
             '%d frames%s%s' % ('PASS' if s['pass'] else 'REJECT ' + ' + '.join(k for k in ('no_moving_figures', 'no_ram_plotter') if s[k]),
                                f['verdict'], 100 * f['live'], f['still'], f['seconds'], r['ram_pixel_writes'],
                                r['rom_pixel_writes'], top, r['frames'], ' (replay cut short)' if r['cut_short'] else '',
-                               ' [gate only: run the survey next]' if s['pass'] else ''))
+                               ' [%s]' % r['note'] if s['pass'] else ''))
 
 
 def _put(path, data):

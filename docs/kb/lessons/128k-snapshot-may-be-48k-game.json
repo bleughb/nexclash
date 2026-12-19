@@ -1,13 +1,31 @@
 {
  "id": "lesson.128k-snapshot-may-be-48k-game",
  "kind": "method",
- "claim": "A 128K snapshot may hold a 48K game: count 7FFD writes, AY use and ROM reads before choosing the build path.",
+ "claim": "SUCCESS (triage): a snapshot labelled 128K may hold a 48K game; decide by counting 7FFD writes, AY writes and ROM fetches over the recording. Generic verify refuses 128K: the engine brings its own verify.",
  "evidence": [
   {
    "game": "games/everyones_a_wally.md",
    "text": "128K snapshot (7FFD=0x10: ROM1, bank 0) of a 48K game: never writes 7FFD, beeper only, never reads the ROM.",
    "quote": "Never writes 7FFD, beeper only, never reads the ROM.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/kinetik.md",
+   "text": "Kinetik: 48K game in a 128K snapshot, no paging over all 34505 frames.",
+   "quote": "a 48K game in a 128K snapshot, so the engine brings its own verify",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/antiquity_jones.md",
+   "text": "Decided by measurement over the whole recording: 436 pairs of 7FFD writes (ROM 0/1 only, bank 0 at C000), AY writes 198,758 data writes, 128K ROM 1 code run: 128K by ROM paging and AY, never RAM banks.",
+   "quote": "7FFD writes after the start: 436 pairs",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/eugene_lord_of_the_bathroom.md",
+   "text": "128K snapshot of a 48K game with a non-zero printer buffer: tail requested at 0x5B00, snapshot buffer restored, bank 0 full but unused by the stub.",
+   "quote": "the buffer is not zero in this snapshot, so the automatic choice does not apply",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
@@ -25,5 +43,8 @@
   "classify"
  ],
  "review": "source-checked",
- "as_of": "0.1.7"
+ "as_of": "0.1.8",
+ "stage": [
+  "A0"
+ ]
 }

@@ -23,6 +23,8 @@ import sys
 import time
 import zipfile
 
+from nexclash import handback as HB
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VERIFIED = os.path.join(ROOT, 'docs', 'profiles', 'verified.json')
 CONTRIB = os.path.join(ROOT, 'docs', 'contribute.json')
@@ -162,29 +164,24 @@ nexclash could not patch it: {why}
 - This folder, and the nexclash package it came from (or `git clone` of the public repo).
 - A recording: open {z80} in Fuse, Options -> RZX: autosave OFF, "Record from snapshot", then play
   3-5 minutes covering what docs/RECORDING_CHECKLIST.md lists. Save it as {game}.rzx in this folder.
-- An AI assistant session that can run code and read files (any assistant; the instructions are CLAUDE.md,
-  also reached from AGENTS.md).
+- An AI assistant session that can run code and read files (any assistant; the instructions are AGENTS.md).
 
-## Start the session with (copy-paste, attach {z80} and {game}.rzx)
-> I want to add a game to nexclash (Spectrum Next colour-clash remover, GPL). The package is
-> attached / at <path or repo URL>: follow its CLAUDE.md. Game: {game}. Snapshot and my RZX are
-> attached. Show me the preview and the design defaults (PLAYBOOK 3c) and ask me before anything
-> that changes what I see.
-
-Work goes in stages (PLAYBOOK "Sessions"). Preserve a handoff at each stage; start a new chat at
-a meaningful boundary when context is large or the environment changes, e.g.
-> Continue {game} in nexclash (package attached / at <path>): follow its CLAUDE.md, start from the
-> "Next session" block in games/<game>.md.
-Reply to the design question with "defaults" or the numbers to change.
-Git: retain branch and commit; follow docs/LEARNING.md before final verification.
-Release zip: retain the whole modified package and MANIFEST.json; do not run Git refresh/commit.
+## The path (the same lines as AGENTS.md)
+Do not walk docs/PLAYBOOK.md by hand. Keep FOLDER outside the checkout, then, attaching {z80} and {game}.rzx:
+`python tools/runner.py -d FOLDER init {game} --snapshot {z80} --rzx {game}.rzx`
+`python tools/runner.py -d FOLDER next` prints the stage's page and exit test; `... check` runs that exit test.
+Stages: A0 survey, A1 design (the user answers the design question: "defaults" or the numbers to change), B1 hooks,
+B2 verifier, B3 prove and hand in. Details: docs/stages/README.md.
+Start the assistant with: "Add the game {game} to nexclash (GPL, Spectrum Next colour-clash remover): the package is
+attached / at <path or repo URL>; follow its AGENTS.md. Snapshot and RZX attached. Ask me before anything that changes
+what I see." A new chat per stage; each stage's RESUME.md is in FOLDER.
 
 ## When the session is done
 1. `python nexclash.py patch "{z80path}"` builds {game}.nxc and {game}.nxcr (add `--nex` for the .nex files to test on
    the Next with the session's checklist; the .nxc loader: github.com/jattree/nxc).
 2. `python nexclash.py contribute "{game}" --report "{report}"`
    makes nexclash_contribution_{game}.zip: code, profile, notes, results and the NXC/NXCR pair - no game data.
-3. Upload that zip: {upload}
+3. Upload that zip (sending is your own action, not the assistant's): {upload}
 '''
 
 
@@ -291,19 +288,24 @@ def changed_files(base_ref=None):
     sys.exit('No MANIFEST.json and not a git checkout: cannot tell what the session changed.')
 
 
-def screen(files):
-    """(kept, refused-with-reason)."""
+def screen(files, allow=()):
+    """(kept, refused-with-reason). A kept text file also passes the content screen (handback.content_problem) unless the
+    user named it in `allow`."""
     keep, refused = [], []
     for f in files:
         p = os.path.join(ROOT, f)
-        if f.lower().endswith(GAME_DATA):
+        if HB.is_game_data(f, GAME_DATA):
             refused.append((f, 'game data or binary (never uploaded)'))
         elif not any(fnmatch.fnmatch(f, g) for g in ALLOWED):
             refused.append((f, 'outside the toolkit folders'))
         elif os.path.isfile(p) and os.path.getsize(p) > MAX_FILE:
             refused.append((f, 'larger than %d KB' % (MAX_FILE // 1024)))
         elif os.path.isfile(p):
-            keep.append(f)
+            why = None if f in allow else HB.content_problem(f, Path(p).read_bytes())
+            if why:
+                refused.append((f, why))
+            else:
+                keep.append(f)
     return keep, refused
 
 
@@ -396,15 +398,53 @@ def contribution_pair(report):
     return list(read_report_artifacts(report, Path(report).read_bytes()))
 
 
+GENERATED_VIEWS = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json')
+
+
+def drop_generated_views(files):
+    """(files without the generated views, the views left out). A view the records regenerate exactly is not the contributor's
+    work and would conflict after another game lands; one that differs (hand-edited, or not regenerated) stays in."""
+    mine = [f for f in files if f in GENERATED_VIEWS]
+    if not mine:
+        return files, [], []
+    try:                                    # a subprocess: the build core never imports the development-only records module
+        r = subprocess.run([sys.executable, '-m', 'nexclash.records', 'views', '--check'], cwd=ROOT, capture_output=True, text=True,
+                           timeout=120)
+        if r.returncode not in (0, 1) or not r.stdout.startswith('out of date: '):
+            raise ValueError(r.stderr)
+        stale = {x.strip() for x in r.stdout[len('out of date: '):].split(',')}
+    except (OSError, ValueError, subprocess.SubprocessError):      # no records to compare with: leave the files as they are
+        return files, [], []
+    out = [f for f in mine if f not in stale]
+    return [f for f in files if f not in out], out, [f for f in mine if f in stale]
+
+
 def cmd_contribute(a):
+    from nexclash import knowledge_page as KP
+    knowledge_only = getattr(a, 'knowledge_only', False)
     files = changed_files(getattr(a, 'base', None))
     excluded = sorted(set(getattr(a, 'exclude', None) or []))
     if set(excluded) - set(files):
         sys.exit('--exclude does not name changed files: ' + ', '.join(sorted(set(excluded) - set(files))))
     files = [f for f in files if f not in excluded]
-    keep, refused = screen(files)
+    if knowledge_only:      # text only: game notes, research entry, cost file, lesson files; the rest stays out, game data is still refused
+        print('Knowledge-only: left out %d changed file(s) outside the knowledge folders.' % sum(not KP.in_knowledge_dirs(f) for f in files))
+        files = [f for f in files if KP.in_knowledge_dirs(f)]
+    files, views_out, views_kept = drop_generated_views(files)
+    if views_out:
+        print('Left out the generated view(s) %s (the maintainer regenerates them).' % ', '.join(views_out))
+    if views_kept:
+        print('Kept %s: it differs from what `python -m nexclash.records views` writes (hand-edited? run it, then contribute again).'
+              % ', '.join(views_kept))
+    allow = HB.allowed_content(a)
+    keep, refused = screen(files, allow)
+    for f in sorted(allow & set(keep)):
+        print('Content screen waived for %s (you allowed it).' % f)
+    if knowledge_only:
+        refused += [(f, 'not a text knowledge file (games/*.md, docs/kb/{games,cost,lessons}/*.json)') for f in keep if not KP.is_knowledge_path(f)]
+        keep = [f for f in keep if KP.is_knowledge_path(f)]
     # Player inputs outside toolkit paths are expected; unsupported source changes require a decision.
-    data = [f for f, _ in refused if f.lower().endswith(GAME_DATA) and not f.startswith('assets/')
+    data = [f for f, _ in refused if HB.is_game_data(f, GAME_DATA) and not f.startswith('assets/')
             and not any(fnmatch.fnmatch(f, g) for g in ALLOWED)]
     blocked = [(f, why) for f, why in refused if f not in data]
     if data:
@@ -417,16 +457,30 @@ def cmd_contribute(a):
         if len(blocked) > 10:
             print('... %d more unsupported changes' % (len(blocked) - 10))
         print('No archive written: move unrelated files out, explicitly --exclude them, or use a PR for required unsupported files.')
+        if any(why.startswith('content screen') for _, why in blocked):
+            print(HB.ALLOW_HINT)
         return 1
     if not keep:
         print('Nothing to contribute: no toolkit file was added or changed.')
         return 1
+    def read(rel):
+        p = os.path.join(ROOT, rel)
+        return open(p, encoding='utf-8', errors='replace').read() if os.path.isfile(p) else None
+    problem = KP.missing(a.name, keep, read, (a.note or '') if knowledge_only else None)
+    if problem:
+        print('No archive written. Knowledge missing: ' + problem)
+        return 1
     source, originals = contribution_base(keep, getattr(a, 'base', None))
-    zname = os.path.abspath(a.output or 'nexclash_contribution_%s.zip' % a.name)
-    meta = {'schema': 2, 'source': source, 'base_files': originals, 'excluded': excluded, 'game': a.name, 'date': time.strftime('%Y-%m-%d'), 'note': a.note or '',
+    zname = os.path.abspath(a.output or os.path.join(HB.default_dir(), 'nexclash_contribution_%s.zip' % a.name))
+    roots = HB.private_roots(ROOT, [os.path.dirname(os.path.abspath(r)) for r in a.report or []])
+    packed = {}                  # what each kept file is packed as: notes are scrubbed in the copy, never on disk
+    for f in keep:
+        packed[f] = HB.packed_copy(f, Path(os.path.join(ROOT, f)).read_bytes(), roots)
+    note, note_n = HB.scrub_text(a.note or '', roots)
+    meta = {'schema': 2, 'source': source, 'base_files': originals, 'excluded': excluded, 'game': a.name, 'date': time.strftime('%Y-%m-%d'), 'note': note,
             'package_version': open(os.path.join(ROOT, 'VERSION')).read().strip()
             if os.path.exists(os.path.join(ROOT, 'VERSION')) else 'git',
-            'files': {f: md5(os.path.join(ROOT, f)) for f in keep}, 'reports': [], 'patches': {}}
+            'files': {f: hashlib.md5(packed[f][0]).hexdigest() for f in keep}, 'reports': [], 'patches': {}}
     learned = new_lessons(keep, source)
     meta['lessons'] = [dict(file=f, text=x[:300]) for f, x in learned]
     # Validate and snapshot pairs before opening the output archive. A later rebuild
@@ -434,6 +488,8 @@ def cmd_contribute(a):
     artifacts = {}
     reports = {}
     try:
+        from nexclash import reference_pack as RP
+        journal, jstats = RP.journal_member(getattr(a, 'journal', None), a.name)
         for r in a.report or []:
             path = Path(r)
             if path.stat().st_size > MAX_FILE or path.name.lower().endswith(GAME_DATA):
@@ -450,10 +506,22 @@ def cmd_contribute(a):
     except (OSError, ValueError) as exc:
         print('Cannot package contribution: ' + str(exc))
         return 1
+    page = KP.build(a.name, keep, lambda rel: HB.scrub_text(read(rel), roots)[0] if read(rel) is not None else None,
+                    learned, note, sorted(artifacts), knowledge_only, jstats)
+    page = HB.scrub_text(page, roots)[0]          # the lessons come from the files as written
+    meta['knowledge_only'] = bool(knowledge_only)
+    meta['knowledge_md5'] = hashlib.md5(page.encode('utf-8')).hexdigest()
     with zipfile.ZipFile(zname, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr(KP.PAGE, page)
+        if journal:
+            z.writestr(KP.JOURNAL, journal)
         for f in keep:
-            z.write(os.path.join(ROOT, f), 'files/' + f)
+            z.writestr('files/' + f, packed[f][0])
+        scrubbed = {f: n for f, (_, n) in packed.items() if n}
         for filename, data in reports.items():
+            data, n = HB.packed_copy('reports/' + filename, data, roots)
+            if n:
+                scrubbed['reports/' + filename] = n
             z.writestr('reports/' + filename, data)
             meta['reports'].append(filename)
         for filename, data in artifacts.items():
@@ -466,13 +534,24 @@ def cmd_contribute(a):
                                                if meta['patches'] else ''))
     for f in keep:
         print('  ' + f)
+    print('Knowledge page: %s at the top of the zip (read it before you upload)' % KP.PAGE)
     print('Lessons added or changed: %d%s' % (len(learned), '' if learned else
                                               ' (none: say what this game taught in games/<game>.md "## Lessons")'))
     for f, x in learned[:8]:
         print('  %s  %s' % (os.path.basename(f), x[:110]))
     if len(learned) > 8:
         print('  ... %d more' % (len(learned) - 8))
+    for f, n in sorted(scrubbed.items()):
+        print('Scrubbed %d private path / address / token item(s) in the zip copy of %s (your file is unchanged).' % (n, f))
+    if note_n:
+        print('Scrubbed %d item(s) in --note.' % note_n)
+    if getattr(a, 'analysis_note', None):
+        print(a.analysis_note)
+        a.note_printed = True
     print('Upload it: %s' % (c.get('upload_url') or 'see CONTRIBUTING.md'))
     if c.get('pull_requests'):
-        print('(GitHub users can open a pull request instead: %s)' % c['pull_requests'])
-    return 0
+        print('(GitHub users can open a pull request instead, with the toolkit files only: %s)' % c['pull_requests'])
+    rc = RP.write_pack(a.name, zname, ROOT) if getattr(a, 'reference', False) and not knowledge_only else 0
+    for line in HB.where_it_goes(zname, RP.pack_name(zname) if getattr(a, 'reference', False) and not knowledge_only and rc == 0 else None):
+        print(line)
+    return rc

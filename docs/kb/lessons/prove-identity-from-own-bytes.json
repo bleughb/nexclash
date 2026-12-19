@@ -1,0 +1,36 @@
+{
+ "id": "lesson.prove-identity-from-own-bytes",
+ "kind": "method",
+ "claim": "FAILURE: Prove a game's identity (title, publisher, year) from its own bytes or screens before conversion; an archive or file name is only a lead and can name a different game or edition.",
+ "limit": "Failure: trusting an archive or file name; a dump filed under another title needed re-identifying. Warning: title or credit text in the snapshot. A game that never prints its title rests on publisher, year and play.",
+ "evidence": [
+  {
+   "game": "games/international_karate.md",
+   "text": "The snapshot's own credit text names System 3 and 1985; no 1987 or IK+ string exists and every bout has two fighters, so the dump filed under another title was this game.",
+   "quote": "Identity (proved by the snapshot's own bytes, 2026-12-13)",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/antiquity_jones.md",
+   "text": "The BASIC loader's REM lines and the title screen both read the name and year; the identity rests on those, and agrees with the inputs folder.",
+   "quote": "the title screen (frame 29672) shows ANTIQUITY JONES",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "identity",
+  "title text",
+  "credit text",
+  "publisher",
+  "year",
+  "archive name",
+  "lead"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8",
+ "stage": [
+  "A0"
+ ]
+}

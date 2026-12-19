@@ -1,0 +1,261 @@
+{
+ "name": "krakout",
+ "order": 418,
+ "game": "Krakout",
+ "doc": "krakout.md",
+ "engine": "krakout",
+ "reference": "krakout",
+ "inputs": {
+  "snapshot": {
+   "name": "krakout.z80",
+   "md5": "34bbbf0df47b6d92aba68443bfaeab4b",
+   "path": "krakout/krakout.z80",
+   "note": "the 48K game (Gremlin Graphics, 1987), a snapshot taken in the game, not a loader snapshot"
+  },
+  "recordings": [
+   {
+    "name": "krakout.rzx",
+    "md5": "29cd898c675171fc7b0ba02c81e39791",
+    "path": "krakout/krakout.rzx",
+    "role": "human-played: the first level, bat, ball, aliens, capsules and effects (5001 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "krakout"
+ ],
+ "own_modules": [
+  "krakout"
+ ],
+ "data": [
+  "docs/profiles/krakout.json",
+  "asm/krakout_hooks.asm",
+  "docs/sites/krakout.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "krakout.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 2,
+  "note": "auto replays the recording with an event at every composer call (0xB9FC), frame commit (0xB9CE) and screen clear (0x9829): the patched code against the original's from the same state (all registers incl. R, all RAM but dead stack, clock, MMU, ports, ROM writes); at every commit the sprite layer against the figure pixels read from the records and the game's image bytes, each figure pixel also ink on the original's screen; after every clear no sprite; a pace estimate; unit cases (every site at four CPU speeds, the clear with every sprite shown) and 7 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "krakout.nex",
+   "md5": "9353fd3c33c734a307feeea69811310a"
+  },
+  "sprites": {
+   "file": "krakout_sprites.nex",
+   "md5": "81e70438353d96fb6b3ab34ad9de6096"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Krakout",
+  "engine_col": "krakout (krakout.md)",
+  "build": "krakout_sprites.nex (the bat, ball, aliens and effects as 4-bit sprites over the game's own screen; bricks, HUD and text on the ULA)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; recordings of later levels, bosses, menus and pause"
+ },
+ "checks": [
+  "asm2profile:krakout"
+ ],
+ "techniques": [
+  {
+   "application": "krakout.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "game code and RAM untouched; sprites over the figures' own ink (composition is OR, not XOR: the overlay needs no XOR)",
+   "phases": []
+  },
+  {
+   "application": "krakout.records",
+   "id": "detect.graphics-record-layout",
+   "revision": 1,
+   "target": "the 9-byte figure records and 32-byte images read from the game",
+   "phases": []
+  },
+  {
+   "application": "krakout.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R set as the original leaves it (the game takes random numbers from R)",
+   "phases": []
+  },
+  {
+   "application": "krakout.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz in the hooks, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/krakout.md#pacing-measurement"
+   ],
+   "coverage": "the one recording: first level",
+   "result": "no frame wait in play; hooks add about 1.3 % real time per frame (verify model)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/krakout.md#dependency-investigation"
+   ],
+   "coverage": "every composer call of the recording",
+   "result": "nothing removed: the game keeps its buffer and screen; hooks only read the figure records"
+  },
+  "decision": "overlay: the game untouched, a sprite over each figure from its record",
+  "next_experiment": "JNext pace meter: penalty within 2 % in play"
+ },
+ "results": [
+  {
+   "application": "krakout.overlay",
+   "check": "selftest --verify",
+   "scope": "the one recording (first level)",
+   "evidence": "games/krakout.md",
+   "status": "pass",
+   "build": "81e70438"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/krakout_hooks.asm": "d112fe0f16aaf8ab",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/krakout.json": "c94b97eb4c063a28",
+   "docs/sites/krakout.json": "950b724c6dac1d99",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "3ab3e57510a7b674",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "34fc6b76b1cabf82",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/krakout.py": "653dd8777cebd85e",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "181bf2be209f7d9f",
+   "proof": "dd6e9e9a2c257786",
+   "rom": "sinclair",
+   "dispatch": "10eea9dca8f1c97e"
+  },
+  "date": "2026-12-13",
+  "accepted": "krakout"
+ },
+ "checked": {
+  "deps": {
+   "asm/krakout_hooks.asm": "d112fe0f16aaf8ab",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/krakout.json": "c94b97eb4c063a28",
+   "docs/sites/krakout.json": "950b724c6dac1d99",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "131ac1afb4a69d6b",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "6b770bafdbee3e54",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/krakout.py": "653dd8777cebd85e",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "181bf2be209f7d9f",
+   "proof": "dd6e9e9a2c257786",
+   "rom": "sinclair",
+   "dispatch": "0b02cdbeaaf8eb72"
+  },
+  "date": "2026-12-13",
+  "accepted": "krakout"
+ }
+}

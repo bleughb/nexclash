@@ -1,0 +1,32 @@
+{
+ "id": "lesson.analyst-builder-split-and-batch-integration",
+ "kind": "method",
+ "claim": "SUCCESS: Split a conversion into an analyst (to a decided design and site table) and a fresh-context builder; integrate several verified games in one branch with one rebuild check, avoiding repeated conflicts in shared files.",
+ "limit": "Success: analyst ends at a decided design and site table, a builder starts fresh, verified games merge in one branch with one rebuild check. A single small game needs no split. Docs are at budget, so it lives here.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "A batch of conversions run as analyst then builder, with the verified games merged in one branch, hit one conflict set in the shared registry, detector and view files instead of one per game.",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "notes",
+   "text": "Three verified games merged in one branch: conflicts only in the engine rows, the detector file and two generated views. Kept every row, regenerated the views, gave the records distinct orders; one affected-games run restamped all and cleared eight due canaries.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "inferred",
+ "area": "process",
+ "words": [
+  "analyst",
+  "builder",
+  "fresh context",
+  "batch",
+  "merge conflicts",
+  "registry",
+  "detector",
+  "rebuild check"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

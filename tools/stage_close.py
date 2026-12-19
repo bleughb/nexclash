@@ -1,13 +1,14 @@
 """Close a stage in one command (CLAUDE.md "End of every stage"): the Stage log line, then the checks.
 
     python tools/stage_close.py GAME --stage 2 --note "engine + quick verify" [--hours 1.5] [--calls 120]
-                                [--rounds 1] [--retries N --cause CAUSE ...] [--survey DIR] [--usage TEXT | --no-usage]
+                                [--rounds 1] [--retries N --cause CAUSE ...] (--survey DIR | --no-survey REASON) [--usage TEXT | --usage-from-claude]
     python tools/stage_close.py --dry-run GAME      the format checks of games/GAME.md alone (template: tools/templates/game_notes.md)
 
 Writes ONE line under "## Stage log" in games/GAME.md (date, stage, note, wall time, tool calls, user rounds,
 token usage), then runs, and prints one result line for each: `python -m nexclash.kb add DIR --game GAME` (with --survey),
 `python -m nexclash.records views`, `python tools/doccheck.py`. Exit 1 when any of them fails; the full output
-of a failing step is printed, a passing one only its last line. --dry-run writes and runs nothing else: it prints every format rule
+of a failing step is printed, a passing one only its last line. --survey is required (docs/kb/games/GAME.json must exist at the game's last stage); --no-survey REASON (at least 12 characters,
+not an empty phrase) closes without it and the reason goes to the Stage log line and the cost sidecar. --dry-run writes and runs nothing else: it prints every format rule
 games/GAME.md breaks (lessons and their tags, Friction, Technique use, Lesson use, size budget) with the expected form, exit 1
 when there is one; no Stage log line, cost data, views or other game's notes. It writes nothing else: facts, decisions,
 lessons and the Next session block stay the session's to write, before this command.
@@ -17,15 +18,18 @@ without a record works), one entry per stage: date, hours, calls, rounds, tokens
 --retries N (attempts lost to a toolkit / verifier mistake, the Friction "retries" key) needs one or more --cause CAUSE,
 from the vocabulary in docs/kb/cost-causes.json (an unknown cause is refused). `python tools/knowledge.py cost` reads it.
 
-Usage (the cost per game is how NexClash measures whether it gets cheaper as games are added): read from this
-session's Claude Code transcript (~/.claude/projects/<folder>/<session>.jsonl and its subagents), counted from the
-previous stage close of the same session (its "until" time in any games/*.md), tokens by model, plus cost units =
-input + 0.1 x cache read + 1.25 x cache write + 5 x output (in units of that model's input price). Other tools:
---usage "what your tool reports". Nothing found: the line says so; the stage still closes.
+Usage (the cost per game is how NexClash measures whether it gets cheaper as games are added): NOT recorded by default.
+`--usage-from-claude` reads this session's Claude Code transcript (~/.claude/projects/<folder>/<session>.jsonl and its subagents),
+counted from the previous stage close of the same session (its "until" time in any games/*.md), tokens by model, plus cost
+units = input + 0.1 x cache read + 1.25 x cache write + 5 x output (in units of that model's input price). Kept in the
+files you hand back: model names, token counts, the "until" time and a one-way 8-character tag of the session (to find the
+previous close); the session id itself is not written. Other tools: --usage "what your tool reports". The notes and the
+cost file ARE handed back by `contribute`: read them before sending.
 """
 import argparse
 import datetime
 import glob
+import hashlib
 import json
 import os
 import re
@@ -53,12 +57,28 @@ def cause_problem(retries, given, vocab):
     return None
 
 
+NO_SURVEY_MIN = 12
+
+
+def survey_problem(survey, why):
+    """Why this --survey / --no-survey pair is refused, or None."""
+    if survey and why:
+        return 'give --survey DIR or --no-survey REASON, not both'
+    if not survey and not (why or '').strip():
+        return ('--survey DIR is required (the research database entry docs/kb/games/GAME.json); '
+                'without a survey say why: --no-survey REASON (e.g. "stage 1 design, survey not run yet")')
+    if why is not None and (len(why.strip()) < NO_SURVEY_MIN or why.strip().lower().rstrip('.') in ('none', 'n/a', 'na', 'skip', 'later', 'no survey')):
+        return '--no-survey needs a reason of substance (>= %d characters)' % NO_SURVEY_MIN
+    return None
+
+
 def log_line(a, today=None):
     parts = [p for p in ('about %g h' % a.hours if a.hours is not None else '',
                          'about %d tool calls' % a.calls if a.calls is not None else '',
                          '%d user round%s' % (a.rounds, '' if a.rounds == 1 else 's') if a.rounds is not None else '',
                          '%d retr%s (%s)' % (a.retries, 'y' if a.retries == 1 else 'ies', ', '.join(sorted(set(a.cause))))
                          if getattr(a, 'retries', None) else '',
+                         'survey skipped: %s' % a.no_survey.strip() if getattr(a, 'no_survey', None) else '',
                          getattr(a, 'usage', None) or '') if p]
     return '- %s stage %s (%s)%s.' % (today or datetime.date.today().isoformat(), a.stage, a.note.strip().rstrip('.'),
                                       ': ' + ', '.join(parts) if parts else '')
@@ -101,11 +121,17 @@ def usage_of(lines, since=''):
     return tot, last
 
 
+def session_tag(sid):
+    """What the notes keep of a session id: a short one-way tag, enough to know where the previous close ended (the
+    id itself identifies the user's session and is not written to files that are handed back)."""
+    return hashlib.sha256(sid.encode('utf-8')).hexdigest()[:8]
+
+
 def usage_text(tot, sid, last):
     m = lambda n: '%.2fM' % (n / 1e6)
     parts = ['%s %s in + %s cache read + %s cache write + %s out = %s units' % (
         k, m(v[0]), m(v[1]), m(v[2]), m(v[3]), m(v[0] + 0.1 * v[1] + 1.25 * v[2] + 5 * v[3])) for k, v in sorted(tot.items())]
-    return 'usage %s (session %s until %s)' % ('; '.join(parts), sid[:8], last[:19] + 'Z')
+    return 'usage %s (session %s until %s)' % ('; '.join(parts), session_tag(sid), last[:19] + 'Z')
 
 
 def units_of(v):
@@ -118,7 +144,8 @@ def cost_entry(a, today, tot=None, until=None):
     return {'stage': str(a.stage), 'date': today, 'hours': a.hours, 'calls': a.calls, 'rounds': a.rounds,
             'retries': a.retries or 0, 'causes': sorted(set(a.cause)),
             'tokens': {k: v for k, v in sorted((tot or {}).items())} or None,
-            'units': units or None, 'units_total': round(sum(units.values()), 1) if units else None, 'until': until}
+            'units': units or None, 'units_total': round(sum(units.values()), 1) if units else None, 'until': until,
+            **({'survey_skipped': a.no_survey.strip()} if getattr(a, 'no_survey', None) else {})}
 
 
 def add_cost(data, game, entry):
@@ -137,7 +164,8 @@ def session_usage(folders):
     sid = os.path.splitext(os.path.basename(f))[0]
     since = ''
     for g in glob.glob(os.path.join(ROOT, 'games', '*.md')):
-        for t in re.findall(r'\(session %s until (\S+?)Z\)' % re.escape(sid[:8]), open(g, encoding='utf-8', errors='replace').read()):
+        for t in re.findall(r'\(session (?:%s|%s) until (\S+?)Z\)' % (re.escape(session_tag(sid)), re.escape(sid[:8])),
+                            open(g, encoding='utf-8', errors='replace').read()):         # the tag; older notes hold the id prefix
             since = max(since, t)
     files = [f] + glob.glob(os.path.join(os.path.splitext(f)[0], 'subagents', '*.jsonl'))
     tot, last = {}, ''
@@ -169,7 +197,13 @@ def notes_problems(game, text=None):
     rel = 'games/%s.md' % game
     if text is None:
         text = open(os.path.join(ROOT, rel), encoding='utf-8', newline='').read()
+    import notesfill
     bad = learncheck.notes_check(rel, text)
+    bad += [x for x in [notesfill.problem(rel, text)] if x]
+    rec = os.path.join(ROOT, 'docs', 'records', game + '.json')
+    if not os.path.isfile(rec) or learncheck.rules_apply(json.load(open(rec, encoding='utf-8'))):
+        cost = os.path.join(ROOT, COST_DIR, game + '.json')                  # a game still being built, or added after the cut-off
+        bad += learncheck.game_rules(rel, text, learncheck.cards(), json.load(open(cost, encoding='utf-8')) if os.path.isfile(cost) else None)[0]
     cap = doccheck.GAME_GRANDFATHERED.get(rel, doccheck.GAME_BUDGET)
     size = len(text.replace('\r\n', '\n').encode('utf-8'))
     return bad + (['%s: %d > %d bytes (size budget: consolidate, docs/MAINTAIN.md)' % (rel, size, cap)] if size > cap else [])
@@ -194,9 +228,9 @@ def selfcheck():
         bad.append('usage_of %r %r' % (tot, last))
     if usage_of(lines, '2026-01-02T10:30:00Z')[0] != {'opus': [0, 2000000, 0, 8000]}:
         bad.append('usage_of since')
-    want = 'usage opus 0.00M in + 3.00M cache read + 0.10M cache write + 0.01M out = 0.48M units (session abcdef12 until 2026-01-02T11:00:00Z)'
-    if usage_text(tot, 'abcdef12-3456', last) != want:
-        bad.append(usage_text(tot, 'abcdef12-3456', last))
+    want = 'usage opus 0.00M in + 3.00M cache read + 0.10M cache write + 0.01M out = 0.48M units (session %s until 2026-01-02T11:00:00Z)' % session_tag('abcdef12-3456')
+    if usage_text(tot, 'abcdef12-3456', last) != want or 'abcdef12' in usage_text(tot, 'abcdef12-3456', last):
+        bad.append('usage text must carry the one-way tag, not the session id: ' + usage_text(tot, 'abcdef12-3456', last))
     if not project_dirs(['C:/1NEXT/x.y'])[0].endswith('C--1NEXT-x-y') and os.name == 'nt':
         bad.append(project_dirs(['C:/1NEXT/x.y'])[0])
     vocab = {'none': '', 'pacing': '', 'toolkit-gap': ''}
@@ -220,13 +254,21 @@ def selfcheck():
     if cost_entry(a, '2026-01-02')['units'] is not None:
         bad.append('cost_entry without usage')
     tpl = open(os.path.join(ROOT, 'tools', 'templates', 'game_notes.md'), encoding='utf-8').read()
-    if notes_problems('g', tpl):
-        bad.append('notes template fails the format rules: %r' % notes_problems('g', tpl))
+    rest = [x for x in notes_problems('g', tpl) if 'fill-in prompts' not in x]       # the template: right format, prompts unfilled
+    if rest or len(rest) == len(notes_problems('g', tpl)):
+        bad.append('notes template: format problems %r, or its unfilled prompts pass' % rest)
     broken = tpl.replace('- retries: [none:', '- retries: [nope:').replace('## Technique use', '## Technique usage')
     if len(notes_problems('g', broken)) < 2:
         bad.append('--dry-run misses a broken retries line / Technique use heading: %r' % notes_problems('g', broken))
     if not notes_problems('g', '# g\n'):
         bad.append('--dry-run passes notes without ## Lessons')
+    for sv, ns, ok in ((None, None, False), ('d', None, True), (None, 'stage 1 design, survey not run', True), ('d', 'because', False),
+                       (None, 'later', False), (None, '', False)):
+        if (survey_problem(sv, ns) is None) != ok:
+            bad.append('survey_problem %r %r' % (sv, ns))
+    sk = argparse.Namespace(stage='1', note='n', hours=None, calls=None, rounds=None, retries=0, cause=[], no_survey='design only, no survey yet')
+    if 'survey skipped: design only, no survey yet' not in log_line(sk, '2026-01-02') or cost_entry(sk, '2026-01-02')['survey_skipped'] != 'design only, no survey yet':
+        bad.append('--no-survey reason not recorded')
     try:
         causes()
     except (OSError, ValueError, KeyError) as x:
@@ -249,8 +291,11 @@ def main(argv):
     ap.add_argument('--retries', type=int, help='attempts lost to a toolkit / verifier mistake (needs --cause)')
     ap.add_argument('--cause', action='append', default=[], metavar='CAUSE', help='why (repeatable): see docs/kb/cost-causes.json')
     ap.add_argument('--survey', help='the survey folder, for the research database')
-    ap.add_argument('--usage', help="token usage as another tool reports it (default: this Claude Code session's)")
-    ap.add_argument('--no-usage', action='store_true', help='leave usage out')
+    ap.add_argument('--no-survey', metavar='REASON', help='close without a survey; the reason is recorded')
+    ap.add_argument('--usage', help='token usage as another tool reports it (written to the notes as given)')
+    ap.add_argument('--usage-from-claude', action='store_true', help="read this Claude Code session's token usage from its local transcript "
+                    "(off by default: it opens your transcripts; writes model names, token counts and a one-way session tag into files you hand back)")
+    ap.add_argument('--no-usage', action='store_true', help='leave usage out (the default)')
     ap.add_argument('--dry-run', action='store_true', help='only check games/GAME.md against the format rules (no --stage / --note needed); write and run nothing else')
     a = ap.parse_args(argv)
     if a.dry_run:
@@ -264,16 +309,17 @@ def main(argv):
         return 1 if bad else 0
     if not (a.stage and a.note):
         ap.error('--stage and --note are required (except with --dry-run)')
-    why = cause_problem(a.retries, a.cause, causes())
+    why = survey_problem(a.survey, a.no_survey) or cause_problem(a.retries, a.cause, causes())
     if why:
         print(why)
         return 1
     tot = until = None
-    if not a.usage and not a.no_usage:
-        a.usage, tot, until = session_usage([os.getcwd(), ROOT, os.path.dirname(ROOT)])
-        a.usage = a.usage or 'usage not found (no Claude Code transcript for this folder: --usage TEXT)'
-    elif a.usage:
+    if a.usage:
         a.usage = 'usage ' + a.usage
+    elif a.usage_from_claude and not a.no_usage:
+        a.usage, tot, until = session_usage([os.getcwd(), ROOT, os.path.dirname(ROOT)])
+        if not a.usage:
+            print('usage: no Claude Code transcript found for this folder; nothing recorded (--usage TEXT to give your own)')
     path = os.path.join(ROOT, 'games', a.game + '.md')
     if not os.path.isfile(path):
         print('no games/%s.md: write the game notes first' % a.game)

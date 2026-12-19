@@ -1,0 +1,24 @@
+{
+ "id": "lesson.compute-the-review-list-before-publishing",
+ "kind": "pitfall",
+ "claim": "FAILED (method): a \"needs a decision\" list computed after the files are written compares each file with itself and is always empty; compute it against the base before writing, and refuse instead of only reporting.",
+ "limit": "One tool; the same order mistake can sit in any report built after the action it should gate.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "The shared-files list of the merge tool printed nothing for a zip that changed a tool, a dependency and a CI file, because it ran after publishing and the files on disk already matched.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "review list",
+  "before writing",
+  "report",
+  "gate",
+  "maintainer decision"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

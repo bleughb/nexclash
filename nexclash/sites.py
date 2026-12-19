@@ -212,8 +212,8 @@ def literal_problems(table, files, ex, used, markers=None):
 
 
 def engine_modules(root=ROOT):
-    src = open(os.path.join(root, 'nexclash', 'engines.py'), encoding='utf-8').read()
-    return sorted(set(re.findall(r"^\s*\('(\w+)',\s*'is_", src, re.M)))
+    from . import enginerows
+    return enginerows.names(root)
 
 
 def game_files(root, engine, table):
@@ -260,6 +260,20 @@ def base_grandfathered(root):
 def base_file(root, rel):
     """-> ('ok', text) of `rel` at the merge base with origin/main; ('intro', None) when the base lacks the file (the
     change that introduces it); ('unreadable', why) without git, a shallow clone, no ref."""
+    man = os.path.join(root, 'MANIFEST.json')
+    if not os.path.exists(os.path.join(root, '.git')) and os.path.exists(man):
+        # a release zip has no history: its base is the release itself, so the file must be the released one, unchanged
+        import hashlib
+        try:
+            want = json.load(open(man, encoding='utf-8'))['files'].get(rel)
+            data = open(os.path.join(root, rel), 'rb').read()
+        except (OSError, ValueError, KeyError) as e:
+            return 'unreadable', str(e)
+        if want is None:
+            return 'intro', None
+        if hashlib.md5(data).hexdigest() != want:
+            return 'unreadable', rel + ' differs from the release (MANIFEST.json): a release zip may not change it'
+        return 'ok', data.decode('utf-8')
     def git(*a):
         return subprocess.run(['git'] + list(a), cwd=root, capture_output=True, text=True, timeout=30)
     try:

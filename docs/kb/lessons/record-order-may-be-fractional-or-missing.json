@@ -1,0 +1,24 @@
+{
+ "id": "lesson.record-order-may-be-fractional-or-missing",
+ "kind": "pitfall",
+ "claim": "A record's `order` may be fractional (2.5, 3.5, 8.5) or absent; code that reads it must not assume an integer, and a missing order means the learning rules apply.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Three existing records carry a fractional order; `learncheck.rules_apply` and records.grouped were written for fractions and missing values (PR 573).",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "order",
+  "record",
+  "fractional",
+  "learncheck",
+  "rules_apply",
+  "grouped"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

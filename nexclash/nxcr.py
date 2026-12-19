@@ -103,8 +103,18 @@ def inventory(entries, declarations, descriptions):
     return features
 
 
-def create(name, patch, paths, *, declarations=None, descriptions=None):
-    """paths are the actual player input(s), in target order, never the private tape start snapshot."""
+def create(name, patch, paths, *, declarations=None, descriptions=None, packs=None, pending=None, coverage=None,
+           credits=None):
+    """paths are the actual player input(s), in target order, never the private tape start snapshot. packs: the
+    picture packs (.nxb) the patch reads beside it, each a record of what it is, how it is rebuilt and its SHA-256
+    (the pack's own header never holds that). pending: {id: asset}, assets the nxc tools do not read yet (a picture
+    pack's entries, a codec they lack): NXCR assets in every field, view included, kept as pending_assets until the
+    format and tools take them (nexclash/recipe_codecs.py); an editable one's spans are masked in every view its owner
+    (base, or a set's stream) reaches, as a mapped asset's are. coverage: (view's sets, its coverage) -> the coverage to
+    write, for a builder that knows which categories its assets cover completely. credits: more {who, role, assets}
+    than INF1's patch_by, colours_by and text_by (whose work an asset was made from). A declared feature may name
+    categories it covers completely (complete: [category]): every view it applies to then says complete for them. An
+    asset with an owner of its own (an owner object: a trainer table, for one) keeps it."""
     from jsonschema import Draft202012Validator
 
     media = [Path(p).read_bytes() for p in paths]
@@ -146,22 +156,25 @@ def create(name, patch, paths, *, declarations=None, descriptions=None):
                 details.setdefault(e["name"].decode("ascii"), text)
     features = inventory(entries, declarations or {}, details)
     views, assets = {}, {}
+    coverage_of = coverage
 
     def record(vid, base, selected, banks):
         sets = [binding(e) for e in selected]
         coverage = {"trainers": "unmapped" if trainers else "not-applicable"}
         mask = []
+        complete = []
         for f in features.values():
             owner = f["binding"]
             if base == "plain" or (owner != "base" and owner not in sets):
                 continue
+            complete += f.get("complete", [])
             f.setdefault("views", []).append(vid)
             for cat in f.get("categories", []):
                 coverage.setdefault(cat, "unmapped")
             for key, item in f.get("mapped", {}).items():
                 if key not in assets:
                     asset = dict(item, view=vid)
-                    if asset["access"] == "editable":
+                    if asset["access"] == "editable" and "owner" not in asset:
                         asset["owner"] = "base" if owner == "base" else owner["stream"]
                     assets[key] = asset
                 spans = item["spans"]
@@ -174,8 +187,22 @@ def create(name, patch, paths, *, declarations=None, descriptions=None):
                 if item["access"] == "editable":
                     mask.extend(s for s in spans if s not in mask)
                 coverage[item["kind"]] = "partial"
+        streams = [s["stream"] for s in sets]
+        for key, item in (pending or {}).items():   # a pending asset's footprint, as a mapped one's: masked in every
+            owner = item.get("owner")               # view its owner reaches (an editor refuses an unmasked edit)
+            if base == "plain" or item.get("access") != "editable" or not (owner == "base" or owner in streams):
+                continue
+            for s in item.get("spans", []):
+                if s["bank"] not in banks or not 0 <= s["offset"] < s["offset"] + s["length"] <= nxc.BANK:
+                    raise ValueError("Invalid NXCR asset span: " + key)
+                if s not in mask:
+                    mask.append(s)
         if entries and base != "plain":
             coverage["options"] = "unmapped"
+        for cat in complete:
+            coverage[cat] = "complete"
+        if coverage_of and base != "plain":
+            coverage = coverage_of(sets, coverage)
         views[vid] = dict(
             base=base,
             sets=sets,
@@ -209,6 +236,7 @@ def create(name, patch, paths, *, declarations=None, descriptions=None):
     for key, f in features.items():
         if "views" not in f:
             raise ValueError("No valid NXCR view for feature: " + key)
+        f.pop("complete", None)
         mapped = f.pop("mapped", {})
         if mapped:
             f["assets"] = list(mapped)
@@ -254,15 +282,24 @@ def create(name, patch, paths, *, declarations=None, descriptions=None):
                 ("text_by", "Translation"),
             ]
             if patch_info.get(k)
-        ],
+        ]
+        + list(credits or []),
     )
-    error = next(
-        Draft202012Validator(json.loads(SCHEMA.read_text())).iter_errors(doc), None
-    )
+    if packs:
+        doc["packs"] = list(packs)
+    schema = json.loads(SCHEMA.read_text())
+    error = next(Draft202012Validator(schema).iter_errors(doc), None)
     if error:
         raise ValueError(
             "Invalid build recipe at %s: %s" % (error.json_path, error.message)
         )
+    if pending:
+        check = Draft202012Validator({"$defs": schema["$defs"], "$ref": "#/$defs/asset"})
+        for key, item in pending.items():
+            error = next(check.iter_errors(item), None)
+            if error or key in assets or item["view"] not in views:
+                raise ValueError("Invalid pending NXCR asset %s: %s" % (key, error.message if error else "id or view"))
+        doc["pending_assets"] = dict(pending)
     return doc
 
 

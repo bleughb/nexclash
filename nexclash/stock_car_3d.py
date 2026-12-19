@@ -16,9 +16,9 @@ games/3d_stock_car_championship.md):
 Hooks (asm/stock_car_3d_hooks.asm, alt ROM image 1, stateless): the overlay of docs/techniques
 patch.xor-overlay-keep-ula - the game draws its cars as before; the six colour writes are removed
 (no clash) and one sprite per car, set when the draw routine has settled each car's move, covers the car's ink
-in the car's colour. Options, each its own build (auto): painted cars, engine sound, painted circuits (2MB).
+in the car's colour. Options, each its own build (auto): painted cars, engine sound, painted scenery, the circuits' and menu's pictures read from the .nxb picture pack beside the patch.
 """
-from . import enginekit, l2pal
+from . import enginekit, l2pal, nxb
 import collections
 import json
 import os
@@ -41,9 +41,13 @@ BODY, GLASS = 1, 2          # pattern colour indexes of the plain cars (the game
 LIVERIES = 4                # painted cars: cyan, green, yellow, white, picked in the hook by the car's ink
 L2_BANK, L2_BANKS = 16, 5   # the backdrop: Layer 2 at 320 x 256, within banks 8-31 (all a NextTang's Layer 2 reaches)
 PAL_AT = 0x3800             # in bank 11, after the patterns: the sprite palette
-DATA_BANK, SKIP_BANK = 21, 47   # packed backdrops from bank 21 up, stepping over the build's own bank 47; past bank 47 needs a 2MB Next
-MENU_KEY = 1                        # the menu picture's key in the index: no track's data is there
-INDEX_ROOM, ENTRY = 1024, 35        # the index: ENTRY bytes a circuit (track data address, eleven places), 0xFFFF ends it
+PACK_BANK, PACK_PAGE = 13, 26       # the picture pack's reader (nxb_run, lib/nxb_reader.asm), its path, its state: bank 13's lower page
+BUF_BANK, BUF_BANKS = 21, 4         # where a picture is read to from the pack: 64K, in memory every Next has
+MENU_KEY = 1                        # the menu picture's key in the hooks: no track's data is there
+PACK_GAME_ID = '3d-stock-car-championship-1988'
+PACK_FITS = 'stock-car-3d.circuits.1'   # what the patch accepts: these entries, this codec, Layer 2 320 x 256
+PACK_SYSTEM = 'spectrum-next'
+PACK_TOGGLE = 'Painted scenery'
 COVER_COLOURS = 64          # colours kept for the pixels that cover the game's own stands, trees and flags
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -110,6 +114,8 @@ def nine_bit(rgb):
 def painted_cars():
     """-> (patterns: LIVERIES * IMAGES x 128 bytes, palette: LIVERIES x 16 colours x 2 bytes). A cell of the
     sheet is 16 x 16 with the game's image in rows 4-11; the sheet's grey is see-through (index 0)."""
+    if 'cars-painted' in IMPORTED:
+        return IMPORTED['cars-painted'], IMPORTED['cars-painted-palette']
     from PIL import Image
     lay = json.load(open(_asset('cars_layout.json')))
     sheet = Image.open(_asset('cars.png')).convert('RGB')
@@ -140,6 +146,8 @@ PLAIN_INKS = ((0, 255, 255), (0, 255, 0), (255, 255, 0), (255, 255, 255))   # li
 def plain_cars(peek):
     """-> (patterns, palette) as painted_cars(): the game's own shapes, each car in the colour the game gives it,
     its windows black. The image sits in rows 4-11 of its cell, where the painted ones have it."""
+    if 'cars-plain' in IMPORTED:
+        return IMPORTED['cars-plain'], IMPORTED['cars-plain-palette']
     pats, pal = bytearray(), bytearray()
     for ink in PLAIN_INKS:
         pal += bytes(2) + nine_bit(ink) + nine_bit((0, 0, 0)) + bytes(2 * 13)
@@ -213,62 +221,211 @@ def circuit_picture(path, cover_path):
 _PACKED = []
 
 
-def backdrops():
-    """backdrops_(), packed once a run: every build with the pictures holds the same ones."""
+def circuit_tracks():
+    """[track data address of circuit 1, 2, ...] (circuits.json: one address a circuit, numbered from 1 in order)."""
+    listed = json.load(open(_asset('circuits.json')))
+    if [c['circuit'] for c in listed] != list(range(1, len(listed) + 1)) or any(len(c['track_data']) != 1 for c in listed):
+        raise ValueError('circuits.json: the circuits numbered 1, 2, ... in order, one track data address each')
+    return [int(c['track_data'][0], 16) for c in listed]
+
+
+def picture_pack():
+    """picture_pack_(), packed once a run: every build reads the same pack."""
     if not _PACKED:
-        _PACKED.append(backdrops_())
+        _PACKED.append(picture_pack_())
     return _PACKED[0]
 
 
-def backdrops_():
-    """-> ({bank: bytes}, [circuits with a picture]). Every circuit with a picture in assets, packed: the index,
-    then for each its palette and ten ZX0 streams (8K of Layer 2 each). A place is a page and an address in
-    0xA000-0xBFFF; the hook maps that page and the next, so a stream may run on into the following page."""
-    listed = json.load(open(_asset('circuits.json')))
-    pages, at = {}, [2 * DATA_BANK, INDEX_ROOM]              # at: the page and offset the next byte goes to
-    def after(page):
-        return page + 1 if (page + 1) // 2 != SKIP_BANK else 2 * SKIP_BANK + 2
-    def place(data):
-        if at[1] + len(data) > 8192 and after(at[0]) != at[0] + 1:
-            at[0], at[1] = after(at[0]), 0                   # it would run on into the bank that is not ours: start past it
-        where = bytes([at[0], at[1] & 0xFF, 0xA0 + (at[1] >> 8)])
-        for b in data:
-            pages.setdefault(at[0], bytearray(8192))[at[1]] = b
-            at[1] += 1
-            if at[1] == 8192:
-                at[0], at[1] = after(at[0]), 0
-        return where
-    index, have, shown, pictures = bytearray(), [], None, {}
-    for c in listed:
-        path = _asset('circuit_%02d.png' % c['circuit'])
-        if not os.path.exists(path):
-            continue
-        cover = _asset('circuit_%02d_cover.png' % c['circuit'])
-        data, pal = circuit_picture(path, cover if os.path.exists(cover) else None)
-        places = place(pal) + b''.join(place(_pack(data[i:i + 8192])) for i in range(0, len(data), 8192))
-        for track in c['track_data']:
-            index += int(track, 16).to_bytes(2, 'little') + places
-            pictures[int(track, 16)] = (data, pal)
-        have.append(c['circuit'])
+def picture_pack_():
+    """-> (the .nxb's bytes, {hook key: (Layer 2 bytes, palette)}, [what each entry is made from]). The pack beside the
+    patch (docs/formats/NXB.md): kind 0, number n = circuit n's picture; kind 1, number 0 = the menu's; each in codec
+    nxc.layer2-320x256-zx0@1 (palette, the ten streams' lengths, ten ZX0 streams, one for each 8K of Layer 2)."""
+    import hashlib
+    entries, pictures, made = {}, {}, []
+    sha = lambda p: hashlib.sha256(open(p, 'rb').read()).hexdigest()
+    shown = lambda p: 'assets/' + os.path.basename(p)
+    if 'pictures' in IMPORTED:                               # a rebuild from a recipe's export: the pictures as given
+        return _pack_from(IMPORTED['pictures'])
+    for n, track in enumerate(circuit_tracks(), 1):
+        path, cover = _asset('circuit_%02d.png' % n), _asset('circuit_%02d_cover.png' % n)
+        data, pal = circuit_picture(path, cover)
+        k = nxb.key(nxb.KIND_PLACE, n)
+        entries[k] = nxb.l2_encode(data, pal, _pack)
+        pictures[track] = (data, pal)
+        made.append(dict(key=k, kind=nxb.KIND_PLACE, number=n, what='circuit %d (track data 0x%04X)' % (n, track),
+                         **{'from': [dict(file=shown(path), sha256=sha(path)), dict(file=shown(cover), sha256=sha(cover))]}))
     menu = _asset('menu.png')
-    if os.path.exists(menu):                                 # the picture behind the menu and the other text screens
-        data, pal = circuit_picture(menu, None)
-        shown = (data, pal)
-        pictures[MENU_KEY] = shown
-        places = place(pal) + b''.join(place(_pack(data[i:i + 8192])) for i in range(0, len(data), 8192))
-        index += MENU_KEY.to_bytes(2, 'little') + places
-    index += b'\xFF\xFF'
-    if len(index) > INDEX_ROOM - 2:                          # its last two bytes: the picture Layer 2 holds (the hook's)
-        raise ValueError('the backdrop index is %d bytes: %d at most' % (len(index), INDEX_ROOM))
-    pages.setdefault(2 * DATA_BANK, bytearray(8192))[0:len(index)] = index
-    if shown:                                                # the game starts on its menu: Layer 2 holds that picture
-        pages[2 * DATA_BANK][INDEX_ROOM - 2:INDEX_ROOM] = MENU_KEY.to_bytes(2, 'little')
-    if max(pages) > 223:
-        raise ValueError('the backdrops need pages up to %d: a 2MB Next has 224' % max(pages))
-    banks = {}
-    for page, data in pages.items():
-        banks.setdefault(page // 2, bytearray(16384))[(page % 2) * 8192:(page % 2) * 8192 + 8192] = data
-    return {bank: bytes(data) for bank, data in banks.items()}, have, shown, pictures
+    data, pal = circuit_picture(menu, None)
+    k = nxb.key(nxb.KIND_SCREEN, 0)
+    entries[k] = nxb.l2_encode(data, pal, _pack)
+    pictures[MENU_KEY] = (data, pal)
+    made.append(dict(key=k, kind=nxb.KIND_SCREEN, number=0, what='the menu, the instructions and the final positions',
+                     **{'from': [dict(file=shown(menu), sha256=sha(menu))]}))
+    if max(map(len, entries.values())) > BUF_BANKS * 16384 - 1:
+        raise ValueError('a picture is more than the hooks\' buffer holds (%d bytes)' % (BUF_BANKS * 16384 - 1))
+    for e in entries.values():
+        nxb.l2_layout(e)                                     # every stream within the reader's two-page window
+    pack, made = nxb.build(PACK_SYSTEM, PACK_GAME_ID, PACK_FITS, nxb.L2_320, entries, made)
+    return pack, pictures, made
+
+
+def _pack_from(given):
+    """picture_pack_() from pictures given as {(kind, number): (pixels, palette, file, sha256)}: a rebuild from the
+    recipe's export (IMPORTED). The same checks and the same pack as from the painted sources."""
+    entries, pictures, made, tracks = {}, {}, [], circuit_tracks()
+    for (kind, number), (data, pal, file, sha) in sorted(given.items()):
+        k = nxb.key(kind, number)
+        entries[k] = nxb.l2_encode(data, pal, _pack)
+        if kind == nxb.KIND_PLACE:
+            pictures[tracks[number - 1]] = (data, pal)
+            what = 'circuit %d (track data 0x%04X)' % (number, tracks[number - 1])
+        else:
+            pictures[MENU_KEY] = (data, pal)
+            what = 'the menu, the instructions and the final positions'
+        made.append(dict(key=k, kind=kind, number=number, what=what, **{'from': [dict(file=file, sha256=sha)]}))
+    if sorted(entries) != sorted([nxb.key(nxb.KIND_PLACE, n) for n in range(1, len(tracks) + 1)] + [nxb.key(nxb.KIND_SCREEN, 0)]):
+        raise ValueError('the recipe\'s pictures are not one for each circuit and one for the menu')
+    for e in entries.values():
+        nxb.l2_layout(e)
+    pack, made = nxb.build(PACK_SYSTEM, PACK_GAME_ID, PACK_FITS, nxb.L2_320, entries, made)
+    return pack, pictures, made
+
+
+# ---------------------------------------------------------------------------------------------
+# The recipe (.nxcr): every asset the patch and its pack add, each both ways (nexclash/recipe_codecs.py)
+# ---------------------------------------------------------------------------------------------
+# A rebuild from a recipe's export: NEXCLASH_ASSETS_FROM names the folder the assets were exported into (each under
+# its recipe file name, the recipe beside them as recipe.nxcr); auto reads them back into IMPORTED, and every build
+# and the pack are made from them instead of from the painted sources. Exported and read back unchanged, they give the
+# same builds and pack byte for byte.
+IMPORTED = {}
+PAT_LEN, PAL_LEN, PITCH_LEN = LIVERIES * IMAGES * 128, LIVERIES * 32, 128
+
+
+def import_recipe(folder):
+    """IMPORTED from a recipe's export in folder -> how many assets were read back."""
+    from . import recipe_codecs
+    doc = json.load(open(os.path.join(folder, 'recipe.nxcr')))
+    got = recipe_codecs.import_folder(dict(doc, assets={k: a for k, a in doc['assets'].items()
+                                                        if a['codec'] not in ('nxc.trainers@1', 'nxc.spectrum-loading-screen@1')}),
+                                      folder)
+    IMPORTED.clear()
+    pictures = {}
+    for key, value in got.items():
+        a = dict(doc['assets'], **doc.get('pending_assets', {}))[key]
+        if a['codec'] == nxb.L2_320:
+            k = int(a['params']['key'], 16)
+            path = os.path.join(folder, a['file'])
+            data, pal = value
+            pictures[(k >> 16, k & 0xFFFF)] = (data, l2pal.fix(pal, 'pairs'), a['file'],
+                                               __import__('hashlib').sha256(open(path, 'rb').read()).hexdigest())
+        else:
+            IMPORTED[key] = value
+    if pictures:
+        IMPORTED['pictures'] = pictures
+    want = {'cars-plain': PAT_LEN, 'cars-plain-palette': PAL_LEN, 'cars-painted': PAT_LEN,
+            'cars-painted-palette': PAL_LEN, 'engine-pitch': PITCH_LEN}
+    for key, n in want.items():
+        if len(IMPORTED.get(key, b'')) != n:
+            raise ValueError('the recipe\'s export has no %s of %d bytes' % (key, n))
+    return len(got)
+
+
+def recipe(patch, syms, screen_sha, pack_name, pack_made):
+    """What the .nxcr says beyond what nxcr.create reads from the patch: -> dict(descriptions, declarations, pending,
+    coverage) for nxcr.create. patch: the finished .nxc (its options' stream numbers name the views); syms: the hooks';
+    screen_sha: the loading screen's SHA-256; pack_name: the .nxb's file name beside the patch; pack_made: what each of
+    its entries is made from (nxb.build)."""
+    from . import nxc
+    stream = {e['name'].decode('ascii'): e['stream'] for e in nxc.sets(patch)}
+    enh, eng, scen = stream['Enhanced colours'], stream['Engines'], stream[PACK_TOGGLE]
+    tid = 'target-0'
+    span = lambda bank, offset, length: dict(bank=bank, offset=offset, length=length)
+    cars = lambda what, owner: {
+        'cars-%s' % what: dict(label='The four cars, %s: 28 images each, 16 x 16, 4 bits a pixel' % (
+            'the game\'s own shapes in its own colours' if what == 'plain' else 'painted, each in its livery'),
+            kind='sprites', access='editable', file='cars-%s.png' % what, codec='nxc.next-patterns-4bpp@1',
+            params=dict(images=IMAGES, liveries=LIVERIES, image_rows='4-11 of each pattern'),
+            spans=[span(11, 0, PAT_LEN)]),
+        'cars-%s-palette' % what: dict(label='Their colours: 16 for each livery (cyan, green, yellow, white car)',
+            kind='palettes', access='editable', file='cars-%s-palette.png' % what, codec='nxc.next-palette@1',
+            params=dict(liveries=LIVERIES, colours=16, see_through=0), spans=[span(11, PAL_AT, PAL_LEN)])}
+    pitch_at = syms['pitch'] - 0x2000
+    descriptions = {
+        'Enhanced colours': 'The four cars painted, each in its own livery: the sprite patterns and colours in bank 11 '
+                            '(cars-painted, cars-painted-palette) in place of the game\'s own shapes in its own colours. '
+                            'No code changes. Off by default.',
+        'Engines': 'An engine note for every car on the Next\'s sound chips: cars 1 to 3 on chip 1\'s channels A to C, '
+                   'car 4 on chip 2\'s channel A, crash and skid noise on chip 2\'s channel B, each pitch from the car\'s '
+                   'speed (engine-pitch). Sets one byte of the hooks, engines (bank 12, the alternate ROM, 0x%04X), from 0 '
+                   'to 1. The game\'s own beeper sound stays. Off by default.' % syms['engines'],
+        PACK_TOGGLE: 'A painted picture for each of the 25 circuits and for the menu, 320 x 256 on Layer 2, read one at a '
+                     'time from the .nxb picture pack beside the patch (circuit-01 to circuit-25, menu-picture). Adds the '
+                     'hook at 0xD27B and sets pk_on in the pack page (bank 13, 0x%04X). Without the pack, or with another, '
+                     'the game draws its own scenery. Off by default.' % syms['pk_on'],
+    }
+    hook = lambda label, effect, binding, text, mapped=None: dict(
+        label=label, effect=effect, binding=binding, description=text,
+        verification='Replayed against the original game\'s recording at every hook (nexclash stock_car_3d.verify) and '
+                     'unit tests on the paths the recording does not reach.', **({'mapped': mapped} if mapped else {}))
+    declarations = {
+        'hook-draw': hook('Cars as sprites (0xC90D)', 'display', 'base',
+                          '0xC90D, the end of the game\'s "draw all cars" (JP e_done, was 3D C2 FD): the four cars are put '
+                          'on hardware sprites over the game\'s own, in each car\'s livery, the image picked from the '
+                          'game\'s own. The game\'s cars still decide every collision.'),
+        'hook-colour': hook('No car colour in the screen\'s cells', 'display', 'base',
+                            '0xC8AE, 0xC8B7, 0xC8BF, 0xC8CF, 0xC8D8, 0xC8E0 (LD (HL),B, now NOP): the car\'s colour is no '
+                            'longer written into the cells under it; the sprite carries it, so the scenery keeps its own.'),
+        'hook-cls': hook('Screen clear (0xF9D0)', 'display', 'base',
+                         '0xF9D0, the game\'s screen clear before a track or a text screen (JP e_cls, was 26 5B 06): '
+                         'takes the sprites away; with Painted scenery, the menu\'s picture goes behind a text screen.'),
+        'hook-track': hook('Circuit picture (0xD27B)', 'display', PACK_TOGGLE,
+                           '0xD27B, before the game draws a circuit (JP e_track, was 16 D6 D9): its picture is read from '
+                           'the pack and shown on Layer 2 (banks 16 to 20); a picture Layer 2 already holds is not read '
+                           'again. Only with Painted scenery.'),
+        'setup': hook('Set-up (0xD000, the start-up stub)', 'other', 'base',
+                      'Before the game starts: the sprite patterns and colours uploaded from bank 11, the sprites and '
+                      'Layer 2 set up, the second sound chip for Engines, and with Painted scenery the menu\'s picture '
+                      'read from the pack.'),
+        'cars': hook('The cars', 'display', 'base', 'The sprites the base draws: the game\'s own car shapes in its own '
+                     'colours, made from the game\'s images at build time.', cars('plain', 'base')),
+        'painted-cars': hook('The painted cars', 'display', 'Enhanced colours', 'The sprites Enhanced colours draws: Jon '
+                             'Attree\'s painted cars, one livery for each car colour the game gives.', cars('painted', enh)),
+        'loading-screen': hook('Loading screen', 'display', 'base', 'The game\'s own loading screen, shown while the '
+                               'patch applies.', {'loading-screen': dict(
+                                   label='Loading screen', kind='loading-screens', access='editable',
+                                   file='loading-screen.png', codec='nxc.spectrum-loading-screen@1',
+                                   params=dict(source='nex-ula', sha256={tid: screen_sha}), spans=[])}),
+        'cheats': hook('Cheats', 'logic', 'base', 'Written for this patch and tested against this exact release, all off '
+                       'by default (trainer-table): One minute qualifying, POKEs 0xC14F = 1 and 0xC154 = 60; Easy computer '
+                       'cars, POKEs 0xF99B, 0xF99F, 0xF9A3 = 6; Hard computer cars, the same three = 15.',
+                       {'trainer-table': dict(label='Cheats: each one\'s POKEs (bank, offset, value)', kind='trainers',
+                                              access='editable', file='trainer-table.csv', codec='nxc.trainers@1',
+                                              params={}, spans=[])}),
+    }
+    pending = {'engine-pitch': dict(
+        label='Engine note: the tone period for each speed, 0 to 252 in steps of 4 (110837 / (60 + 5.4 n))',
+        kind='sfx', view='base', access='editable', owner='base', file='engine-pitch.csv', codec='nxc.u16-table@1',
+        params=dict(values=PITCH_LEN // 2, unit='AY tone period'), spans=[span(12, pitch_at, PITCH_LEN)])}
+    for m in pack_made:
+        place = m['kind'] == nxb.KIND_PLACE
+        aid = 'circuit-%02d' % m['number'] if place else 'menu-picture'
+        pending[aid] = dict(
+            label=('Circuit %d\'s picture' % m['number']) if place else 'The menu\'s picture (menu, instructions, final positions)',
+            kind='playfields' if place else 'menus', view='set-%d' % scen, access='editable', owner=scen,
+            file=aid + '.png', codec=nxb.L2_320, requires=['nxcr.pack-entry@1'], spans=[],
+            params=dict(pack=pack_name, key='0x%08X' % m['key'], offset=m['offset'], length=m['length'],
+                        crc32=m['crc32'], sources=m['from'], fix='an opaque 0xE3 colour moves to 0xE7 (the game\'s '
+                        'Layer 2 transparency)'))
+
+    def coverage(sets, cov):
+        names = {s['name'] for s in sets}
+        cov = dict(cov, sprites='complete', palettes='complete', trainers='complete', options='complete',
+                   sfx='partial', **{'loading-screens': 'complete'})
+        if PACK_TOGGLE in names:
+            cov.update(playfields='partial', menus='partial', palettes='partial')
+        return cov
+    return dict(descriptions=descriptions, declarations=declarations, pending=pending, coverage=coverage)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -278,16 +435,22 @@ def backdrops_():
 class StockCar3dPatch:
     name = '3D Stock Car Championship cars -> hardware sprites over the game\'s own (altrom, stateless hooks)'
 
-    def __init__(self, prof=None, rom_code=None, sound=False, backdrops=False, painted=False):
+    def __init__(self, prof=None, rom_code=None, sound=False, backdrops=False, painted=False, pack_path=None):
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         code = bytearray(rom_code or bytes.fromhex(h['rom']))
+        if 'engine-pitch' in IMPORTED:
+            at = self.syms['pitch'] - ROM_ORG
+            code[at:at + len(IMPORTED['engine-pitch'])] = IMPORTED['engine-pitch']
         self.engine_sound = bool(sound)
         code[self.syms['engines'] - ROM_ORG] = int(self.engine_sound)      # the "engine sound for every car" option
         self.rom_code = bytes(code)
-        # The painted circuits need a 2MB Next. Without them the build is the game on a 1MB one: cars as sprites only.
+        # Painted scenery: each circuit's picture and the menu's, read from the picture pack beside the patch (.nxb) when
+        # they are needed. Off, the track is drawn as the game draws it, on black.
         self.with_backdrops = bool(backdrops)
+        # pack_path: the pack's path written into the build (a test build for a loader that does not write it yet)
+        self.pack_path = pack_path
         # The cars: painted ("Enhanced colours"), or the game's own shapes in the game's own four colours
         self.painted = bool(painted)
         self.stub_extra = bytes.fromhex(h['setup'])
@@ -330,9 +493,12 @@ class StockCar3dPatch:
         self.plain = patterns(lambda a: ram[a - 0x4000])      # the game's own shapes: what a sprite must cover
         self.plain_rows = [image_rows(lambda a: ram[a - 0x4000], n) for n in range(IMAGES)]
         self.pats, self.sprite_palette = painted_cars() if self.painted else plain_cars(lambda a: ram[a - 0x4000])
-        self.backdrop_banks, self.backdrop_circuits, menu, self.pictures = (
-            backdrops() if self.with_backdrops else ({}, [], None, {}))
-        self.menu_picture = menu
+        self.tracks = circuit_tracks()
+        self.menu_picture = None                               # Layer 2 starts empty: setup reads the menu's picture
+        if self.with_backdrops:
+            self.pack, self.pictures, self.pack_made = picture_pack()
+        else:
+            self.pack, self.pictures, self.pack_made = None, {}, []
         for a, old, new in self.sites:
             ram[a - 0x4000:a - 0x4000 + len(new)] = new
         snap.banks[5] = bytes(ram[0:16384])
@@ -341,14 +507,21 @@ class StockCar3dPatch:
         bank = bytearray(16384)
         bank[0:len(self.pats)] = self.pats
         bank[PAL_AT:PAL_AT + len(self.sprite_palette)] = self.sprite_palette
-        if menu:                                               # setup puts it up: flag, then its palette
-            bank[PAL_AT + 0x80] = 1
-            bank[PAL_AT + 0x100:PAL_AT + 0x300] = menu[1]
-        self.extra_banks = {11: bytes(bank), 12: self.page + bytes(8192)}
-        for i in range(L2_BANKS if self.with_backdrops else 0):   # Layer 2: the menu's picture, then whatever is unpacked
-            part = menu[0][i * 16384:(i + 1) * 16384] if menu else b''
-            self.extra_banks[L2_BANK + i] = part + bytes(16384 - len(part))       # Layer 2 itself: a circuit's picture is unpacked into it
-        self.extra_banks.update(self.backdrop_banks)
+        # Every build lists the same banks, so that Painted scenery is a toggle: its bytes are the track hook and pk_on.
+        self.extra_banks = {11: bytes(bank), 12: self.page + bytes(8192), PACK_BANK: self.pack_page() + bytes(8192)}
+        for b in list(range(L2_BANK, L2_BANK + L2_BANKS)) + list(range(BUF_BANK, BUF_BANK + BUF_BANKS)):
+            self.extra_banks[b] = bytes(16384)                 # Layer 2, then the buffer a picture is read to
+
+    def pack_page(self, on=None):
+        """The pack page: the reader, the CRC-32 tables, each circuit's track data address, pk_on, the path if the build
+        carries one."""
+        sym = lambda n: self.syms[n] - 0xE000
+        page = nxb.reader_page(bytes.fromhex(self.prof['hooks']['pack']), self.syms, 0xE000,
+                               (PACK_GAME_ID, PACK_FITS, nxb.L2_320), self.pack_path)
+        for i, t in enumerate(self.tracks):
+            page[sym('pk_tracks') + 2 * i:sym('pk_tracks') + 2 * i + 2] = t.to_bytes(2, 'little')
+        page[sym('pk_on')] = int(self.with_backdrops if on is None else on)
+        return bytes(page)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -401,8 +574,13 @@ def image_of(high, mid):
 class NextState:
     """The part of the Next the hooks drive: sprites, Layer 2 and its palette, the pages, the sound chips."""
 
-    def __init__(self, patch):
-        self.nr = {0x07: 0, 0x08: 0, 0x69: 0x80 if patch.menu_picture else 0}
+    TEST_PATH = 'c:/nxc/games/3D Stock Car Championship/3D Stock Car Championship.nxb'
+
+    def __init__(self, patch, card=None, path=None):
+        """card: {path: bytes}, the files the card's calls may open; path: what the loader wrote into nxb_path. By default
+        a build with Painted scenery has its pack on the card, and its path written as a loader writes it."""
+        self.nr = {0x07: 0, 0x08: 0, 0x69: 0x80 if patch.menu_picture else 0, 0x0A: 0x00, 0x8C: 0x80, 0x50: 0xFF,
+                   0x51: 0xFF, **GAME_PAGES}
         self.attr = [[0, 0, 0, 0, 0] for _ in range(128)]
         self.pages = {}
         for bank, data in patch.extra_banks.items():
@@ -410,12 +588,78 @@ class NextState:
             self.pages[2 * bank + 1] = bytearray(data[8192:])
         self.mmu = [None] * 4                     # slots 4-7: None = the game's own page
         self.l2pal = bytearray(patch.menu_picture[1] if patch.menu_picture else bytes(512))
+        written = patch.pack_path
+        if card is None and getattr(patch, 'pack', None):
+            path = path if path is not None else written or self.TEST_PATH
+            card = {path: patch.pack}
+        self.card, self.files, self.esx_log, self.esx_bad = dict(card or {}), {}, [], []
+        if path is not None and 2 * PACK_BANK in self.pages and not written:
+            at = patch.syms['nxb_path'] - 0xE000
+            self.pages[2 * PACK_BANK][at:at + nxb.PATH_AREA] = (path.encode() + bytes(nxb.PATH_AREA))[:nxb.PATH_AREA]
         self.pal_at = 0
         self.select = 0
         self.chip, self.reg = 0xFF, 0
         self.ay = {0xFF: {}, 0xFE: {}}
         self.uploaded = bytearray()
         self.events = []
+
+    def esx(self, sim):
+        """RST 8 with the DivMMC automap on: NextZXOS's esxDOS API, as far as the hooks use it, on self.card. Checks the
+        state the card test proved the calls in; the registers the API does not hand back are left scrambled."""
+        R, mem = sim.registers, sim.memory
+        sp = R[12]
+        ret = mem[sp] | mem[(sp + 1) & 0xFFFF] << 8
+        R[12] = (sp + 2) & 0xFFFF
+        fn = mem[ret]
+        R[24] = (ret + 1) & 0xFFFF
+        nr = self.nr
+        if nr.get(0x50) != 0xFF or nr.get(0x51) != 0xFF or nr.get(0x8C, 0) & 0x80 or R[26] or ret < 0x4000:
+            self.esx_bad.append(('card call with the ROM, the alternate ROM, interrupts or the caller wrong', fn,
+                                 nr.get(0x50), nr.get(0x51), nr.get(0x8C), R[26], ret))
+        ix = R[8] << 8 | R[9]
+        a, bc = R[0], R[2] << 8 | R[3]
+        carry, out_a, out_bc = False, a, bc
+        if fn == 0x9A:                                       # F_OPEN
+            name = bytearray()
+            while ix + len(name) < 0x10000 and mem[ix + len(name)] and len(name) < 256:
+                name.append(mem[ix + len(name)])
+            if a != 0x2A or R[2] != 1 or ix < 0x4000:
+                self.esx_bad.append(('F_OPEN not as the card test made it', a, R[2], ix))
+            data = self.card.get(name.decode('latin-1'))
+            if data is None:
+                carry, out_a = True, 5
+            else:
+                h = 1 + max(self.files, default=0)
+                self.files[h] = [data, 0]
+                out_a = h
+        elif fn == 0x9F:                                     # F_SEEK
+            if a not in self.files or R[9] != 0:
+                carry, out_a = True, 0x0B
+            else:
+                self.files[a][1] = R[2] << 24 | R[3] << 16 | R[4] << 8 | R[5]
+        elif fn == 0x9D:                                     # F_READ
+            if a not in self.files or ix < 0x4000 or ix + bc > 0x10000:
+                carry, out_a = True, 0x0B
+                self.esx_bad.append(('F_READ to a place a call cannot write', a, ix, bc))
+            else:
+                f = self.files[a]
+                part = f[0][f[1]:f[1] + bc]
+                for i, v in enumerate(part):
+                    mem[ix + i] = v
+                f[1] += len(part)
+                out_bc = len(part)
+                self.esx_log.append(('read', len(part)))
+        elif fn == 0x9B:                                     # F_CLOSE
+            if self.files.pop(a, None) is None:
+                carry, out_a = True, 0x0B
+        else:
+            self.esx_bad.append(('card call this test does not know', fn))
+            carry = True
+        self.esx_log.append((fn, carry))
+        R[0], R[2], R[3] = out_a & 255, out_bc >> 8, out_bc & 255
+        R[1] = (R[1] & 0xFE) | int(carry)
+        for i in (4, 5, 6, 7, 8, 9, 10, 11) + tuple(range(16, 24)):
+            R[i] = (R[i] * 7 + 0x5A + i) & 255            # what the API leaves there: nothing to rely on
 
     def nextreg(self, reg, val):
         self.nr[reg] = val
@@ -521,6 +765,7 @@ def _machine(Sim, mem, regs, ns, slot):
     from . import z80n
     from .simpool import machine
     sim = machine(Sim, mem, regs, slot)
+    sim.nxc_esx = ns.esx if getattr(ns, 'card', None) is not None else None
 
     class Tr:
         def read_port(s, registers, port):
@@ -537,8 +782,12 @@ def _run(sim, stop, limit=4000000):
     """Run to stop(R). The game's frame wait (the HALT at 0xC57C, and no other) is stepped over, in both runs
     alike: the handler is an empty IM 2 one."""
     R, ops, mem = sim.registers, sim.opcodes, sim.memory
+    esx = getattr(sim, 'nxc_esx', None)
     n = 0
     while not stop(R):
+        if R[24] == 0x0008 and esx is not None and esx.__self__.nr.get(0x0A, 0) & 0x10:
+            esx(sim)                                 # RST 8 with the automap on: the card's call
+            continue
         if mem[R[24]] == 0x76:
             if R[24] != WAIT:
                 return False                         # a HALT anywhere else would hang the machine
@@ -552,7 +801,39 @@ def _run(sim, stop, limit=4000000):
 
 
 AY_PORTS = (0x243B, 0x253B, 0xFFFD, 0xBFFD)
-PICTURE_REGS = set(range(0x34, 0x3A)) | {0x07, 0x40, 0x43, 0x44, 0x54, 0x55, 0x56, 0x57, 0x69}
+PICTURE_REGS = set(range(0x34, 0x3A)) | {0x07, 0x40, 0x43, 0x44, 0x54, 0x55, 0x56, 0x57, 0x69, 0x0A, 0x8C, 0x50, 0x51}
+
+
+def _held(patch, ns):
+    """The hook's key of the picture the pack page says Layer 2 holds (0: none), or None in a build without it."""
+    page = ns.pages.get(2 * PACK_BANK)
+    if page is None or 'pk_held' not in patch.syms:
+        return None
+    at = patch.syms['pk_held'] - 0xE000
+    return page[at] | page[at + 1] << 8
+
+
+def _readable(patch, ns, key):
+    """Can the picture for key come from the card as ns has it: the path written, the pack there, whole, its entry
+    for key passing its CRC and its streams the codec's (nxb.l2_layout)? (Otherwise no picture: Layer 2 off.)"""
+    page = ns.pages.get(2 * PACK_BANK)
+    if page is None:
+        return False
+    at = patch.syms['nxb_path'] - 0xE000
+    name = bytes(page[at:at + nxb.PATH_AREA]).split(b'\0', 1)[0].decode('latin-1')
+    data = ns.card.get(name) if name and page[patch.syms['pk_on'] - 0xE000] else None
+    if data is None or nxb.table_check(data) or nxb.crc(data[:508]) != nxb.header(data)['header_crc']:
+        return False
+    k = nxb.key(nxb.KIND_SCREEN, 0) if key == MENU_KEY else (
+        nxb.key(nxb.KIND_PLACE, patch.tracks.index(key) + 1) if key in patch.tracks else None)
+    e = nxb.entry(data, k) if k is not None else None
+    if e is None:
+        return False
+    try:
+        nxb.l2_layout(e)
+    except ValueError:
+        return False
+    return True
 
 
 def expected_sprites(peek):
@@ -593,7 +874,8 @@ def event(patch, kind, get, R, ns, alt, Sim, shadow, start=None):
     so = _machine(Sim, o, list(R), NextState.__new__(NextState), 'o')
     ns.events = []
     speed, was = ns.nr.get(0x07, 0), [list(a) for a in ns.attr]
-    held = bytes(ns.pages[2 * DATA_BANK][INDEX_ROOM - 2:INDEX_ROOM]) if 2 * DATA_BANK in ns.pages else None
+    held = _held(patch, ns)
+    calls = len(getattr(ns, 'esx_log', []))
     sp_ = _machine(Sim, p, list(R), ns, 'p')
     if not _run(so, stop):
         return [('original did not return',)], 0
@@ -612,6 +894,11 @@ def event(patch, kind, get, R, ns, alt, Sim, shadow, start=None):
         ns.mmu = [None] * 4
     if ns.nr.get(0x07, 0) != speed:
         f.append(('CPU speed not put back', ns.nr.get(0x07)))
+    if ns.nr.get(0x0A, 0) & 0x10 or ns.nr.get(0x8C) != 0x80 or ns.nr.get(0x50) != 0xFF or ns.nr.get(0x51) != 0xFF:
+        f.append(('the automap, the alternate ROM or slots 0 and 1 not put back',))
+    if getattr(ns, 'esx_bad', None):
+        f.append(('a card call not as the card test made it', ns.esx_bad[:2]))
+        ns.esx_bad = []
     dead = range(ro[12] - 32, ro[12])               # below the final SP: dead stack (the hooks push 22 bytes at most)
     keys = set(o.ov) | set(p.ov)
     own = set(KEPT) | set(range(*ATTRS))
@@ -681,13 +968,17 @@ def event(patch, kind, get, R, ns, alt, Sim, shadow, start=None):
                 key = w(0xD4B9)
             elif w(sp0) != BEFORE_TRACK:
                 key = MENU_KEY
+        if key is None and len(getattr(ns, 'esx_log', [])) != calls:
+            f.append(('the card read with no picture to show',))
         if key is None:
             if kind == 'cls' and ns.nr.get(0x69):
                 f.append(('Layer 2 on after the clear before a track',))
-        elif key in patch.pictures:
+        elif key in patch.pictures and _readable(patch, ns, key):
             data, pal = patch.pictures[key]
             loads = [i for i, e in enumerate(ns.events) if e[:2] == ('nr', 0x44)]
-            if held == key.to_bytes(2, 'little'):
+            if held == key:
+                if len(ns.esx_log) != calls:
+                    f.append(('the card read for a picture Layer 2 already held',))
                 if loads:
                     f.append(('a picture Layer 2 already held was unpacked again',))
             elif not loads or ('nr', 0x69, 0) not in ns.events[:loads[0]]:
@@ -698,7 +989,7 @@ def event(patch, kind, get, R, ns, alt, Sim, shadow, start=None):
                 f.append(('Layer 2 does not hold the picture', '%04X' % key))
             if bytes(ns.l2pal) != pal:
                 f.append(('Layer 2 palette is not the picture\'s', '%04X' % key))
-            if bytes(ns.pages[2 * DATA_BANK][INDEX_ROOM - 2:INDEX_ROOM]) != key.to_bytes(2, 'little'):
+            if _held(patch, ns) != key:
                 f.append(('the note of which picture Layer 2 holds is wrong',))
         elif ns.nr.get(0x69):
             f.append(('Layer 2 on with no picture for this',))
@@ -861,11 +1152,10 @@ def variant(patch, sound=None, backdrops=None):
         page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(code)] = code
         q.page = bytes(page)
     if backdrops is False:
-        q.with_backdrops, q.pictures, q.menu_picture = False, {}, None
+        q.with_backdrops, q.pictures, q.menu_picture, q.pack = False, {}, None, None
         q.sites = [x for x in q.sites if x[0] != TRACK]
-        bank = bytearray(q.extra_banks[11])
-        bank[PAL_AT + 0x80] = 0
-        q.extra_banks = {11: bytes(bank), 12: q.extra_banks[12]}
+        q.extra_banks = dict(q.extra_banks)
+        q.extra_banks[PACK_BANK] = q.pack_page(on=False) + bytes(8192)
     return q
 
 
@@ -881,7 +1171,7 @@ def negative_patches(patch):
 def setup_check(patch, R):
     """Run the setup stub as the loader does and look at what it leaves: the patterns, the palettes, Layer 2."""
     f, ns = [], NextState(patch)
-    ns.nr, ns.l2pal = {}, bytearray(512)
+    ns.nr, ns.l2pal = {0x0A: 0, 0x8C: 0, 0x50: 0xFF, 0x51: 0xFF, **GAME_PAGES}, bytearray(512)
     base = bytearray(65536)
     base[0xD000:0xD000 + len(patch.stub_extra)] = patch.stub_extra
     base[0xCFF0], base[0xCFF1] = 0xF0, 0xFF
@@ -911,13 +1201,20 @@ def setup_check(patch, R):
         f.append(('setup did not load the sprite palette',))
     if pal[0x00].get(32) != 0xE3 or pal[0x00].get(48) != 0xE3:
         f.append(('black paper is not the see-through colour',))
-    if patch.menu_picture:
-        if bytes(pal[0x10].get(i, 0) for i in range(512)) != patch.menu_picture[1]:
+    if ns.esx_bad:
+        f.append(('setup made a card call not as the card test made it', ns.esx_bad[:2]))
+    if ns.nr.get(0x0A, 0) & 0x10 or ns.nr.get(0x8C) != 0:
+        f.append(('setup left the automap on or the alternate ROM changed',))
+    menu = patch.pictures.get(MENU_KEY) if patch.with_backdrops and _readable(patch, ns, MENU_KEY) else None
+    if menu:
+        if bytes(pal[0x10].get(i, 0) for i in range(512)) != menu[1]:
             f.append(('setup did not load the menu picture\'s palette',))
         if ns.nr.get(0x69) != 0x80:
             f.append(('setup did not turn Layer 2 on for the menu',))
-        if ns.layer2() != patch.menu_picture[0]:
+        if ns.layer2() != menu[0]:
             f.append(('Layer 2 does not start with the menu picture',))
+        if _held(patch, ns) != MENU_KEY:
+            f.append(('the note of which picture Layer 2 holds is wrong after setup',))
     elif ns.nr.get(0x69):
         f.append(('setup turned Layer 2 on in a build without pictures',))
     if any(ns.sprite(i) for i in range(128)):
@@ -938,6 +1235,34 @@ def negative_patch(patch):
     page = bytearray(q.page)
     page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(code)] = code
     q.page = bytes(page)
+    return q
+
+
+def wrapped_pack(patch, n):
+    """patch's pack with circuit n's entry swapped for one nxb.build will not make (a hand-made pack or another tool's):
+    its ten stream lengths each within the reader's two-page window but adding up past 64K, the entry as long as that
+    sum is in 16 bits (so a 16-bit total agrees) and its CRC good."""
+    import struct
+    entries = {k: patch.pack[off:off + length] for k, off, length, _ in nxb.table(patch.pack)}
+    k = nxb.key(nxb.KIND_PLACE, n)
+    size = (nxb.L2_HEAD + 10 * 8000) % 65536                # 14,996: the ninth stream's end wraps
+    entry = entries[k][:512] + struct.pack('<10H', *[8000] * 10) + entries[k][nxb.L2_HEAD:]
+    entries[k] = entry[:size].ljust(size, b'\0')
+    return nxb.write(None, PACK_SYSTEM, PACK_GAME_ID, PACK_FITS, nxb.L2_320, entries)
+
+
+def wrap_negative(patch):
+    """Broken copy: the Layer 2 check lets lengths that add up past 64K through (its RET C a NOP; before 2026-12-16
+    it passed them at once, the rest unchecked)."""
+    import copy
+    q = copy.copy(patch)
+    page = bytearray(q.extra_banks[PACK_BANK])
+    fixed = bytes.fromhex('E119D8DD23DD2310')                # pop hl / add hl,de / ret c / inc ix / inc ix / djnz
+    if page.count(fixed) != 1:
+        raise ValueError('the Layer 2 check\'s RET C is not in the reader page once')
+    page[page.index(fixed) + 2] = 0x00
+    q.extra_banks = dict(q.extra_banks)
+    q.extra_banks[PACK_BANK] = bytes(page)
     return q
 
 
@@ -1034,6 +1359,25 @@ def unit_tests(patch, states, neg=None):
             fl = event(patch, 'track', m.__getitem__, R, ns, _alt(patch), Sim, {})[0]
             note('track picture', fl)
         note('track, no pictures', one(base, 'track', R, mem)[0])
+        # a circuit's entry whose stream lengths wrap past 64K (CRC good): refused, the game's own scenery; a reader
+        # that lets the wrap through must fail here
+        if patch.with_backdrops:
+            circuit = next(k for k in patch.pictures if k != MENU_KEY)
+            where = patch.pack_path or NextState.TEST_PATH
+            card = {where: wrapped_pack(patch, patch.tracks.index(circuit) + 1)}
+            m = bytearray(mem)
+            m[0xD4B9], m[0xD4BA] = circuit & 255, circuit >> 8
+            for pt in (patch, wrap_negative(patch)):
+                ns = NextState(pt, card=card, path=where)
+                ns.nr[0x69] = 0                          # the clear before a track has turned Layer 2 off
+                try:
+                    fl = event(pt, 'track', m.__getitem__, R, ns, _alt(pt), Sim, {})[0]
+                except Exception as e:                   # the broken reader may run the simulator off its rails
+                    fl = [('simulator stopped', repr(e)[:80])]
+                if pt is patch:
+                    note('track picture, stream lengths past 64K: refused', fl)
+                else:
+                    c['negative control detected' if fl else 'negative control NOT DETECTED!'] += 1
 
     # the clears: before a track, and a text screen (any other caller), interrupts on and off
     for R, mem in by['cls'][:1]:
@@ -1063,7 +1407,7 @@ def auto(a, z80, name, out, say):
     import hashlib
     from . import z80tonex as zt, rzx as RZ
     from .nextboot import check
-    for option, value in (('publisher', 'Firebird, 1988'), ('fix_label', 'Colour'), ('colours_label', 'Backgrounds')):
+    for option, value in (('publisher', 'Firebird, 1988'), ('fix_label', 'Colour')):
         if not getattr(a, option, None):               # only what is unset: an override on the command line stays
             setattr(a, option, value)
     say('Game      : %s' % name)
@@ -1075,10 +1419,17 @@ def auto(a, z80, name, out, say):
     say('Plain     : %s  %s  boot %s  (tail 0x%04X = printer buffer, never touched in the reference RZX)' % (
         os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200], TAIL_ADDR))
     ok = not bad
+    given = os.environ.get('NEXCLASH_ASSETS_FROM')
+    if given:
+        say('Assets    : %d read back from the recipe\'s export in %s: every build and the pack made from them' % (
+            import_recipe(given), given))
+    # A test build for a loader that does not write the pack's path yet: the path written into every build.
+    pack_path = getattr(a, 'pack_path', None) or os.environ.get('NEXCLASH_PACK_PATH') or None
+    a.pack_path = pack_path
 
     def build(suffix, label, sound, backdrops, painted):
         nonlocal ok
-        patch = StockCar3dPatch(sound=sound, backdrops=backdrops, painted=painted)
+        patch = StockCar3dPatch(sound=sound, backdrops=backdrops, painted=painted, pack_path=pack_path)
         path = os.path.join(out, name + suffix)
         conv = zt.convert(z80, path, None, True, quiet=True, patch=patch)
         wrong = check(path, z80, patch, (conv[1], conv[1] + len(conv[2])))
@@ -1091,26 +1442,37 @@ def auto(a, z80, name, out, say):
         ok = ok and not wrong
         return patch, path
 
-    # The base keeps the game's look: its own car shapes in its own colours, as sprites. Each option is one change.
+    # The base keeps the game's look: its own car shapes in its own colours, as sprites. Each option is one change,
+    # a toggle: Enhanced colours (the painted cars), Engines, Painted scenery (the circuits' and the menu's pictures, read
+    # from the picture pack beside the patch). Every build lists the same banks, all of them in a 1MB Next's memory.
     base, spr = build('_sprites.nex', 'Sprites', False, False, False)
     _, painted = build('_painted.nex', 'Painted', False, False, True)
     _, engines = build('_engines.nex', 'Engines', True, False, False)
-    _, back = build('_backgrounds.nex', 'Background', False, True, False)
-    _, painted_back = build('_painted_backgrounds.nex', 'Painted+bg', False, True, True)
-    _, engines_back = build('_engines_backgrounds.nex', 'Engines+bg', True, True, False)
+    scenery_patch, scenery = build('_scenery.nex', 'Scenery', False, True, False)
     patch, _ = build('_everything.nex', 'Everything', True, True, True)
-    # Backgrounds adds banks above a 1MB Next's: the packager makes it an option offered only on a 2MB one (SET3).
-    # The painted cars are a toggle so that they are offered on any Next.
+    pack_file = os.path.join(out, name + '.nxb')
+    with open(pack_file, 'wb') as f:
+        f.write(patch.pack)
+    say('Pack      : %s  %d bytes, %d pictures, SHA-256 %s  (%s, fits %s)' % (
+        os.path.basename(pack_file), len(patch.pack), len(patch.pack_made), hashlib.sha256(patch.pack).hexdigest(),
+        nxb.L2_320, PACK_FITS))
+    if getattr(a, 'pack_path', None):
+        say('            path written into every build: %s' % a.pack_path)
     name_of = os.path.basename
     json.dump({'default': name_of(spr), 'loading': None, 'plain': name_of(plain),
-               'colours': {'Backgrounds': {'default': name_of(back), 'loading': None}},
                'toggles': {'Enhanced colours': {'logic': False, 'default': name_of(painted), 'loading': None,
-                                                'what': 'The four cars painted, each in its own livery',
-                                                'colours': {'Backgrounds': {'default': name_of(painted_back), 'loading': None}}},
+                                                'what': 'The four cars painted, each in its own livery'},
                            'Engines': {'logic': False, 'default': name_of(engines), 'loading': None,
-                                       'what': 'An engine note for every car, crash and skid noise',
-                                       'colours': {'Backgrounds': {'default': name_of(engines_back), 'loading': None}}}}},
+                                       'what': 'An engine note for every car, crash and skid noise'},
+                           PACK_TOGGLE: {'logic': False, 'default': name_of(scenery), 'loading': None,
+                                         'what': 'A painted picture for each of the 25 circuits and the menu, read from '
+                                                 'the .nxb beside the patch'}},
+               'other': [name_of(pack_file)]},
               open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
+    a.nxc_no_cap = True                              # three toggles, any of them on together (OPR1 with no rule)
+    a.nxc_pack = nxb.declare(patch.pack, patch.pack_made, PACK_TOGGLE, PACK_BANK, path=pack_path,
+                             rebuild='python nexclash.py auto <game>.z80 --rzx <game>.rzx writes <game>.nxb beside the '
+                                     '.nxc (the toolkit\'s assets for this game, docs/records/3d_stock_car_championship.json)')
     states = []
     for r in list(a.rzx or []):
         from skoolkit.rzxplay import parse_rzx

@@ -99,12 +99,13 @@ def finish_outputs(paths, since=None, z80=None):
 
 
 def cmd_auto(a):
-    """auto, then every output starts with DivMMC automap off (finish_outputs)."""
+    """auto, then every output starts with DivMMC automap off (finish_outputs). Also when auto returns False (its
+    verification or a check failed, the builds written): the outputs are the builds' bytes, so a failed verification
+    is reported once, never also as every output's MD5 (Nodes of Yesod, 2026-12-13). The status stays False."""
     started = time.time() - 2                    # mtime resolution: a build written in this run is at or after this
     r = _cmd_auto(a)
-    if r is not False:
-        name = os.path.splitext(os.path.basename(a.z80))[0]
-        finish_outputs([a.out or os.path.join(os.path.dirname(os.path.abspath(a.z80)), name + '_nexclash')], started, a.z80)
+    name = os.path.splitext(os.path.basename(a.z80))[0]
+    finish_outputs([a.out or os.path.join(os.path.dirname(os.path.abspath(a.z80)), name + '_nexclash')], started, a.z80)
     return r
 
 
@@ -124,7 +125,8 @@ def _cmd_auto(a):
     pin = _record_pin(z80, a)
     frozen = pin is not None and not getattr(a, 'altrom_fill', None)
     _AUTO.update(rzx=[] if getattr(a, 'decisions', None) or frozen else list(a.rzx or []),
-                 quick=getattr(a, 'quick', None), z80=z80, frozen=frozen, unpacked_pc=None)
+                 quick=getattr(a, 'quick', None), z80=z80, frozen=frozen, unpacked_pc=None, sd_known=[],
+                 started=time.time() - 2)
     _CHECKS.clear()
     if frozen:
         runchecks.add(_CHECKS, 'rom_paths', 'waived', 'record %s pin: %s' % (pin['name'], pin['pin'].get('note', '')),
@@ -259,6 +261,9 @@ def _cmd_auto(a):
             say('RESULT    : sprite build FAILED verification - do not use; send this folder to the agent')
     else:
         say('Sprites   : not built - unknown engine. Add it with an AI assistant: python nexclash.py new %s' % os.path.basename(z80))
+    from nexclash import sdauto                    # SD save: detection decides (docs/SDSAVE_AUTO.md)
+    _AUTO['sd_known'] = sdauto.generic(a, z80, name, out, say, os.path.isfile(sprites) and
+                                       os.path.getmtime(sprites) >= _AUTO['started'])
     return _finish(out, name, rep)
 
 
@@ -396,7 +401,7 @@ def _rom_paths(out, rep):
         return
     t = time.time()
     try:
-        known = _rom_paths_known(_AUTO.get('z80'))
+        known = list(_rom_paths_known(_AUTO.get('z80'))) + list(_AUTO.get('sd_known') or [])   # + an SD build's hooks
         res = nextboot.rom_paths(nexes, rzxs, stop=quick, z80=_AUTO.get('z80'), known=known,
                                  unpacked_pc=_AUTO.get('unpacked_pc'))
     except Exception as e:                  # noqa: BLE001 - the check never ends auto (Knight Tyme, 2026-11-04)

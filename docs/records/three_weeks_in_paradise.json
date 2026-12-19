@@ -1,0 +1,206 @@
+{
+ "name": "three_weeks_in_paradise",
+ "order": 435,
+ "game": "Three Weeks in Paradise (48K)",
+ "doc": "three_weeks_in_paradise.md",
+ "engine": "three_weeks_in_paradise",
+ "reference": "three_weeks_in_paradise",
+ "inputs": {
+  "snapshot": {
+   "name": "three_weeks_in_paradise.z80",
+   "md5": "de1c4f383ec6a0b50dc2ffbda12eea66",
+   "path": "three_weeks_in_paradise/three_weeks_in_paradise.z80",
+   "note": "the 48K release, stopped on the game's own start (PC in RAM, DI, SP at the top of RAM), title screen"
+  },
+  "recordings": [
+   {
+    "name": "t48_play.rzx",
+    "md5": "44f0b24ce4518b9a0f8afa1a461cc91b",
+    "path": "three_weeks_in_paradise/t48_play.rzx",
+    "role": "human playthrough from the title: walks, creatures, items, the panel; 75,688 frames"
+   }
+  ]
+ },
+ "modules": [
+  "three_weeks_in_paradise"
+ ],
+ "own_modules": [
+  "three_weeks_in_paradise"
+ ],
+ "data": [
+  "docs/profiles/three_weeks_in_paradise.json",
+  "docs/profiles/three_weeks_in_paradise_figs.json",
+  "asm/three_weeks_in_paradise_hooks.asm"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "t48_play.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "auto: differential verify at every hook site (5 plotters, save-under restore, blit with the pace window, wipe, room build, clear, room 21 effect, front cells on and off, tile print): all registers, memory outside the screen and the dead stack, MMU and speed restored; sprite layer and Layer 2 front cells against an independent model; the whole recording; unit cases, the guard and effect negatives, and the negative patches on the recording (the room 21 effect from frame 37,208; the restore guard by its unit case alone: no restore in 17,619 has a plot pending)"
+ },
+ "outputs": {
+  "plain": {
+   "file": "three_weeks_in_paradise.nex",
+   "md5": "2f9a03d42dca91bfb51f5e25a60b9eba"
+  },
+  "sprites": {
+   "file": "three_weeks_in_paradise_sprites.nex",
+   "md5": "c02b34683dfc3fb06e88ccd51bac793f"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Three Weeks in Paradise (48K)",
+  "engine_col": "three_weeks_in_paradise (three_weeks_in_paradise.md)",
+  "build": "three_weeks_in_paradise_sprites.nex (every figure a sprite, fixed colours by graphics, fill; front cells on Layer 2; pace window ORIGINAL; the 128K engine's method on the 48K addresses)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; the floating-bus-free pace window measured"
+ },
+ "checks": [
+  "asm2profile:three_weeks_in_paradise"
+ ],
+ "techniques": [
+  {
+   "application": "three_weeks_in_paradise.figures.pattern-cache",
+   "id": "optimise.pattern-cache",
+   "revision": 2,
+   "target": "patterns built at run time from the game's bytes, cached by kind, graphics address, a rotating hash and inks (14 small, 12 large entries)",
+   "phases": []
+  },
+  {
+   "application": "three_weeks_in_paradise.pace",
+   "id": "patch.pace-limiter",
+   "revision": 1,
+   "target": "the blit's pace window on the shared limiter, lib/hlib_pace.asm, the caller's speed restored",
+   "phases": []
+  },
+  {
+   "application": "three_weeks_in_paradise.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail in the back buffer, write-first over the whole recording",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/three_weeks_in_paradise.md"
+   ],
+   "coverage": "the one recording: 75,688 frames",
+   "result": "DI loop with no frame sync; the hooks' time is repaid in the blit's pace window (lib/hlib_pace.asm) as the 128K engine does"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/three_weeks_in_paradise.md"
+   ],
+   "coverage": "the whole recording: readers of the attribute buffers and the back buffer by code address",
+   "result": "no code tests figure cells; the five plotters log, the blit restores the save-under list first"
+  },
+  "decision": "the 128K engine's method on the 48K addresses: figures logged, restored out of the buffer, shown as sprites; front cells on Layer 2",
+  "next_experiment": "a hardware check of the build; a recording through game over and the hut door"
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/three_weeks_in_paradise_hooks.asm": "374cea16104c2432",
+   "docs/profiles/three_weeks_in_paradise.json": "9723dac722b134e8",
+   "docs/profiles/three_weeks_in_paradise_figs.json": "b4a36492ed865dfd",
+   "docs/sites/three_weeks_in_paradise.json": "46308744bf4ad55d",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "755b3d290d6eaaeb",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/detectors.py": "534d60d8b2d041c2",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "07808aa72347ef26",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/three_weeks_in_paradise.py": "4235864fe93f1d4c",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "362013d4859800e7",
+   "proof": "f1a7bf6508d29d68",
+   "rom": "sinclair",
+   "dispatch": "aab7afbd5888af1d"
+  },
+  "date": "2026-12-13",
+  "accepted": "three_weeks_in_paradise"
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/three_weeks_in_paradise_hooks.asm": "374cea16104c2432",
+   "docs/profiles/three_weeks_in_paradise.json": "9723dac722b134e8",
+   "docs/profiles/three_weeks_in_paradise_figs.json": "b4a36492ed865dfd",
+   "docs/sites/three_weeks_in_paradise.json": "46308744bf4ad55d",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/detectors.py": "f86fe4f8b9f606bf",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "d80f58081f511574",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/three_weeks_in_paradise.py": "4235864fe93f1d4c",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "362013d4859800e7",
+   "proof": "f1a7bf6508d29d68",
+   "rom": "sinclair",
+   "dispatch": "60fade8a6cdc2fcb"
+  },
+  "date": "2026-12-13",
+  "accepted": "three_weeks_in_paradise"
+ }
+}

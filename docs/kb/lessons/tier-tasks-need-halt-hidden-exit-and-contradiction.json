@@ -1,0 +1,26 @@
+{
+ "id": "lesson.tier-tasks-need-halt-hidden-exit-and-contradiction",
+ "kind": "method",
+ "claim": "SUCCESS (process): a capability task that tells assistants apart needs a stop rule, a command whose text hides its exit code, and a fact the evidence contradicts; plain lookups with a known answer were passed by every model tried.",
+ "limit": "Built from one blind trial (four models passed all three old tasks); no assistant has yet taken the harder tasks, so how well they separate is untested.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-14 blind trial: a small, a mid and two large models all passed operator, analyst and builder first try in 1 to 5 minutes. The new tasks add a HALT line mid-output, an exit code the last line hides and a contradicted fact.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "tier",
+  "task",
+  "halt",
+  "exit code",
+  "contradiction",
+  "assistant",
+  "qualification"
+ ],
+ "review": "extracted",
+ "as_of": "1.0.0"
+}

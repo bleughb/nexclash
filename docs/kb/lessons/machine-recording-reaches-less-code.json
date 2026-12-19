@@ -1,0 +1,28 @@
+{
+ "id": "lesson.machine-recording-reaches-less-code",
+ "kind": "pitfall",
+ "claim": "FAILED (process): a snapshot-only machine recording is a first look, not coverage: it reached far less code than a person's recording and its survey cannot clear the GATE for figure plotters on its own.",
+ "limit": "Two games; a game whose play starts with one key and plain movement may do better.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "A machine recording of an adventure reached 3,003 RAM code addresses and 9 rooms in 6,000 frames; its survey's GATE listed 5 unreached CALL sites. On an arcade game it passed redefine-key screens but showed no play.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "machine recording",
+  "snapshot only",
+  "coverage",
+  "gate",
+  "first look",
+  "played_by"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8",
+ "stage": [
+  "A0"
+ ]
+}
