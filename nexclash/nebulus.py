@@ -1,0 +1,609 @@
+"""Nebulus (Hewson Consultants, 1987, 48K) - engine 'nebulus': the moving figures as hardware sprites over the game's
+own screen (overlay). Facts and decisions: games/nebulus.md; hooks: asm/nebulus_hooks.asm; places: docs/sites/nebulus.json.
+
+Each frame the game redraws the whole tower, then plots the objects (IX = slot) and Pogo straight to the screen with a
+masked plot that walks the image with SP. Every game byte and screen write stays the original's. Two hooks sit on
+LD (sp.save),SP / DI just before each stack plot and put sprites exactly over the figure's ink, made from the same
+image words; the tower-redraw hook hides them all. The verify runs the game's own plot on a copy whose screen reads 0
+and takes the pixels it stores as the truth of each call: the sprites after the hook must show exactly those pixels.
+"""
+import collections
+import copy
+import hashlib
+import os
+
+from . import hooklib, hwaddr, runchecks, sitetable, tailplace
+
+T = sitetable.load('nebulus')
+S = T.site
+OBJ, POGO, TOWER = S('local.object.stack_plot'), S('local.pogo.stack_plot'), S('local.tower.redraw')
+OBJ_END, POGO_END = S('local.object.plot_end'), S('local.pogo.plot_end')
+SLOT0 = S('local.slot.first')
+ROM_ORG = 0x386E                                     # not-address: the alt ROM image's free area
+ALT_PAGE = 24
+NSLOT, OBJ_BASE, NSPR = 5, 4, 24                     # not-address: object slots, slot 0's first sprite, sprites used
+POGO_ROWS = 20                                       # not-address: Pogo's rows
+SITES = {   # addr: (hook symbol, resume point, kind, bytes patched, truth stop)
+    OBJ: ('h_obj', OBJ + 5, 'object', 5, OBJ_END),
+    POGO: ('h_pogo', POGO + 5, 'pogo', 5, POGO_END),
+    TOWER: ('h_tower', TOWER + 5, 'tower', 5, None),
+}
+INTERIORS = tuple(a + k for a, s in SITES.items() for k in range(1, s[3]))
+SEQUELS = {OBJ + 4: OBJ, POGO + 4: POGO, TOWER + 2: TOWER}     # the displaced pair's 2nd instruction: reached in flow
+CMP = hooklib.CMP_R                                  # every register, R included (the game reads R: 0xA4AF)
+DEAD = 64                                            # not-address: stack bytes below SP a hook may leave different
+PAL = {0: 'Pogo: white (provisional)', 1: 'objects: white (provisional)'}
+
+
+def is_nebulus(snap):
+    """The detector: the unpatched game's bytes at every named site (machine included)."""
+    return T.accepts(snap)
+
+
+def load_profile():
+    from . import enginekit
+    return enginekit.load_profile('nebulus')
+
+
+class Patch:
+    name = 'Nebulus figures -> hardware sprites over the game\'s own pixels (altrom, stateless)'
+    hook_page_data = b''
+    uses_printer_buffer = True           # the printer buffer is read before it is written (A0): no tail there,
+    keep_printer_buffer = True           # and the stub puts the snapshot's bytes back after NEXLOAD
+
+    def __init__(self, prof=None, rom_code=None):
+        from .build import rom48
+        self.prof = prof or load_profile()
+        h = self.prof['hooks']
+        self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
+        self.rom_code = rom_code or bytes.fromhex(h['rom'])
+        self.stub_extra = bytes.fromhex(h['setup'])
+        self.setup_call = self.syms['setup']
+        self.tail_addr = None
+        self.regblock = ROM_ORG + len(self.rom_code)
+        if self.regblock + 20 + 100 > 0x3D00:        # not-address: the end of the ROM's free area
+            raise ValueError('ROM hooks too long')
+        self.slot1 = (ALT_PAGE, self.regblock)
+        self.altrom = (ROM_ORG, self.regblock + 20)
+        rom = rom48()
+        if any(b != 0xFF for b in rom[ROM_ORG:self.regblock + 120]):
+            raise ValueError('alt ROM hook range is not free ($FF) in the 48K ROM')
+        page = bytearray(rom[0x2000:hwaddr.BANK_SIZE])
+        page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
+        self.page = bytes(page)
+        self.sites = [(a, _old(a, s[3]),
+                       (b'\xc3' + self.syms[s[0]].to_bytes(2, 'little')).ljust(s[3], b'\0')) for a, s in SITES.items()]
+        self.extra_banks = {}
+
+    def apply(self, snap):
+        if snap.is128:
+            raise ValueError('Nebulus patch expects the 48K snapshot')
+        n = hwaddr.BANK_SIZE
+        ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
+
+        class View:                                  # the converter's snapshot has no machine field: a 48K view
+            machine = '48K'
+            memory = bytes(n) + bytes(ram)
+        bad = T.check(View)
+        if bad:
+            raise ValueError('not the Nebulus dump: site %s holds %s, expected %s' % (bad[0][0], bad[0][2], bad[0][1]))
+        for a, old, new in self.sites:
+            cur = bytes(ram[a - n:a - n + len(old)])
+            if cur != old:
+                raise ValueError('unexpected code at %04X (%s, expected %s)' % (a, cur.hex(), old.hex()))
+        for a, old, new in self.sites:
+            ram[a - n:a - n + len(new)] = new
+        snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:n]), bytes(ram[n:2 * n]), bytes(ram[2 * n:])
+        self.tail_place = None
+        tailplace.place(self, snap, keep_printer_buffer=True)
+        self.extra_banks = {ALT_PAGE // 2: self.page + bytes(8192)}
+
+
+def _old(addr, length):
+    name = {OBJ: 'local.object.stack_plot', POGO: 'local.pogo.stack_plot', TOWER: 'local.tower.redraw'}[addr]
+    return T.expected(name)[:length]
+
+
+# ---------------------------------------------------------------------------------------------
+# The Next's side
+# ---------------------------------------------------------------------------------------------
+
+class NextState:
+    def __init__(self):
+        self.nr = {}
+        self.attr = [[0, 0, 0, 0, 0] for _ in range(128)]
+        self.pat = bytearray(hwaddr.BANK_SIZE)           # the sprite pattern memory is 16K
+        self.patp = 0
+        self.ports = []
+        self.sel = 0
+
+    def nextreg(self, reg, val):
+        self.nr[reg] = val
+        if 0x35 <= reg <= 0x39:
+            self.attr[self.nr.get(0x34, 0) & 0x7F][reg - 0x35] = val
+
+    def port(self, port, val):
+        if port & 0xFF == 0x5B:                          # not-address: the sprite pattern port
+            self.pat[self.patp % hwaddr.BANK_SIZE] = val
+            self.patp += 1
+        elif port == hwaddr.PORT_SPRITE_SLOT:
+            self.patp = (val & 0x3F) * 256 + (128 if val & 0x80 else 0)
+        elif port == hwaddr.PORT_NEXT_REG_SELECT:
+            self.sel = val
+        else:
+            self.ports.append((port & 0xFF, val))
+
+    def visible(self, i):
+        return bool(self.attr[i][3] & 0x80)
+
+    def pixels(self, i, out=None):
+        """Ink pixels of a visible 4-bit sprite in ULA coordinates, inside the 256 x 192 screen."""
+        out = set() if out is None else out
+        a0, a1, a2, a3, a4 = self.attr[i]
+        if not a3 & 0x80:
+            return out
+        if not (a3 & 0x40 and a4 & 0x80):
+            out.add('not a 4-bit sprite')
+            return out
+        x = a0 + (a2 & 1) * 256 - 32
+        y = a1 + (a4 & 1) * 256 - 32
+        base = (a3 & 0x3F) * 256 + (128 if a4 & 0x40 else 0)
+        for j in range(16):
+            p = base + j * 8
+            for k in range(8):
+                b = self.pat[p + k]
+                if b:
+                    for xx, v in ((x + 2 * k, b >> 4), (x + 2 * k + 1, b & 15)):
+                        if v and 0 <= xx < 256 and 0 <= y + j < 192:
+                            out.add((xx, y + j))
+        return out
+
+
+def screen_xy(a):
+    return ((a & 31) * 8, ((a >> 5) & 0xC0) | ((a >> 8) & 7) | ((a >> 2) & 0x38))
+
+
+def layer_pixels(layer):
+    out = set()
+    for a, m in layer.items():
+        x, y = screen_xy(a)
+        for k in range(8):
+            if m >> (7 - k) & 1:
+                out.add((x + k, y))
+    return out
+
+
+def group_of(pc, ix):
+    """The sprite group (first sprite) of a plot: Pogo 0, slot n 4 + 4n, None for a record that is no slot."""
+    if pc == POGO:
+        return 0
+    d = ix - SLOT0
+    return OBJ_BASE + 4 * d if 0 <= d < NSLOT else None
+
+
+# ---------------------------------------------------------------------------------------------
+# One event: original and patched code from the same state to the common resume point
+# ---------------------------------------------------------------------------------------------
+
+class _Ov:
+    """64K view of the live memory; writes stay in ov."""
+
+    def __init__(self, get):
+        self.get = get
+        self.ov = {}
+
+    def __getitem__(self, a):
+        v = self.ov.get(a)
+        return self.get(a) if v is None else v
+
+    def __setitem__(self, a, v):
+        if a >= hwaddr.SCREEN:
+            self.ov[a] = v
+
+    def __len__(self):
+        return 65536
+
+
+class _Zero(_Ov):
+    """The game's memory with the screen reading 0 (the truth run)."""
+
+    def __getitem__(self, a):
+        v = self.ov.get(a)
+        if v is not None:
+            return v
+        if hwaddr.SCREEN <= a <= hwaddr.ATTR_END:
+            return 0
+        return self.get(a)
+
+
+class _OvP(_Ov):
+    """The patched machine: alt ROM below 0x4000, site bytes patched."""
+
+    def __init__(self, get, alt, psite):
+        _Ov.__init__(self, get)
+        self.alt, self.psite, self.romw = alt, psite, 0
+
+    def __getitem__(self, a):
+        if a < hwaddr.SCREEN:
+            return self.alt[a]
+        v = self.psite.get(a)
+        if v is not None:
+            return v
+        return _Ov.__getitem__(self, a)
+
+    def __setitem__(self, a, v):
+        if a < hwaddr.SCREEN:
+            self.romw += 1
+        else:
+            self.ov[a] = v
+
+
+class _Ports:
+    def __init__(self, ns=None, ports=None):
+        self.ns, self.ports = ns, ports
+
+    def read_port(self, regs, port):
+        if self.ns is not None and port == hwaddr.PORT_NEXT_REG_DATA:
+            return self.ns.nr.get(getattr(self.ns, 'sel', 0), 0)
+        return 0xFF
+
+    def write_port(self, regs, port, value, *x):
+        if self.ns is not None:
+            self.ns.port(port, value)
+        else:
+            self.ports.append((port & 0xFF, value))
+
+
+def _run(sim, stop, limit=300000, watch=None):
+    R, ops, mem = sim.registers, sim.opcodes, sim.memory
+    n = 0
+    while R[24] != stop:
+        ops[mem[R[24]]]()
+        if watch is not None:
+            watch(R)
+        n += 1
+        if n > limit:
+            return False
+    return True
+
+
+def _alt(patch):
+    from .build import rom48
+    alt = bytearray(rom48())
+    alt[0x2000:hwaddr.BANK_SIZE] = patch.page
+    return alt
+
+
+def _rw():
+    from .sk import _rw_simulator
+    return _rw_simulator()
+
+
+def _psite(patch):
+    return {a + k: v for a, _old_b, new in patch.sites for k, v in enumerate(new)}
+
+
+def event(patch, pc, get, R, ns, alt, psite):
+    """-> (failures, hook T (patched minus original)). The patched hook changes ns (the Next's state)."""
+    from .simpool import machine
+    from .z80n import install
+    Sim = _rw()
+    stop = SITES[pc][1]
+    fl = []
+    ports = []
+    o = _Ov(get)
+    so = machine(Sim, o, list(R), 'o')
+    so.set_tracer(_Ports(ports=ports))
+    if not _run(so, stop):
+        fl.append('original did not reach the resume point')
+    p = _OvP(get, alt, psite)
+    sp = machine(Sim, p, list(R), 'p')
+    install(sp, ns.nextreg)
+    sp.set_tracer(_Ports(ns=ns))
+    n0 = len(ns.ports)
+    speed = ns.nr.get(7, 0)
+    sp0 = R[12]
+    bad = []
+
+    def watch(Rg):
+        if Rg[12] < sp0 - DEAD:
+            bad.append('hook used more than %d bytes of stack' % DEAD)
+    try:
+        reached = _run(sp, stop, watch=watch)
+    except Exception as x:                               # a broken hook running away (a negative control)
+        fl.append('hook crashed: %s' % str(x)[:80])
+        return fl, 0
+    if not reached:
+        fl.append('hook did not reach the resume point')
+        return fl, 0
+    fl += sorted(set(bad))
+    for i in CMP:
+        if so.registers[i] != sp.registers[i]:
+            fl.append('register %d: original %02X, patched %02X' % (i, so.registers[i], sp.registers[i]))
+    if p.romw:
+        fl.append('hook wrote the ROM')
+    if ns.nr.get(7, 0) != speed:
+        fl.append('speed not restored: entered at %d, left at %d' % (speed, ns.nr.get(7, 0)))
+    if ports != ns.ports[n0:]:
+        fl.append('port writes differ %s %s' % (ports[:3], ns.ports[n0:][:3]))
+    del ns.ports[n0:]
+    top = sp.registers[12]
+    for a in set(o.ov) | set(p.ov):
+        vo = o.ov.get(a, get(a))
+        vp = p.ov.get(a, get(a))
+        if top - DEAD <= a < top and (a in p.ov or a in o.ov):          # dead stack below the live SP
+            continue
+        if vo != vp:
+            fl.append('memory %04X: original %02X, patched %02X' % (a, vo, vp))
+            break
+    return fl, sp.registers[25] - so.registers[25]
+
+
+def truth(get, R, pc):
+    """What the game's own plot stores for this call: run it from the site on a copy whose screen reads 0, up to the
+    plot's end, and take the pixels it leaves inside the figure's box. -> pixel set (None if the run did not finish)."""
+    from .simpool import machine
+    z = _Zero(get)
+    sim = machine(_rw(), z, list(R), 't')
+    sim.set_tracer(_Ports(ports=[]))
+    if not _run(sim, SITES[pc][4], limit=100000):        # not-address: instruction budget of one plot
+        return None
+    layer = {a: v for a, v in z.ov.items() if hwaddr.SCREEN <= a <= hwaddr.SCREEN_END and v}
+    scr = R[4] << 8 | R[5]
+    x0, y0 = screen_xy(scr)
+    if pc == POGO:
+        rows, w = POGO_ROWS, 4                           # both forms: ink in bytes 1-2 (the plain form starts INC L)
+    else:
+        rows, w = 2 * R[2], R[3]
+    return {p for p in layer_pixels(layer) if x0 <= p[0] < x0 + 8 * w and y0 <= p[1] < y0 + rows}
+
+
+def check_event(patch, pc, get, R, ns, alt, psite, truths):
+    """One site hit: the hook against the original's code, then the sprites against the truth. truths: first sprite
+    of a group -> pixel set its sprites must show (updated here). -> (failures, hook T)."""
+    kind = SITES[pc][2]
+    before = [list(a) for a in ns.attr]
+    fl, t = event(patch, pc, get, R, ns, alt, psite)
+    if kind == 'tower':
+        truths.clear()
+        if any(ns.visible(i) for i in range(NSPR)):
+            fl.append('sprites left shown after the tower redraw\'s hide')
+        return fl, t
+    g = group_of(pc, R[8] << 8 | R[9])
+    if g is None:
+        if ns.attr != before:
+            fl.append('a plot of no slot changed the sprites')
+        return fl, t
+    want = truth(get, R, pc)
+    if want is None:
+        return fl + ['truth run did not finish'], t
+    truths[g] = want
+    got = set()
+    for i in range(g, g + 4):
+        ns.pixels(i, got)
+    if got != want:
+        fl.append('sprites != plotter pixels (missing %s, extra %s)' % (sorted(want - got)[:3], sorted(got - want, key=str)[:3]))
+    pal = 0 if pc == POGO else 1
+    for i in range(g, g + 4):
+        if ns.visible(i) and ns.attr[i][2] >> 4 != pal:
+            fl.append('sprite %d palette offset %d, expected %d' % (i, ns.attr[i][2] >> 4, pal))
+    for i in range(128):
+        if not g <= i < g + 4 and ns.attr[i] != before[i]:
+            fl.append('a sprite of another group changed (%d)' % i)
+            break
+    return fl, t
+
+
+# ---------------------------------------------------------------------------------------------
+# The replay
+# ---------------------------------------------------------------------------------------------
+
+def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+    """Replay the RZX on the original; an event at every site: the patched hook against the original's code (registers,
+    memory, ports, speed) and the sprites against the plot's own pixels; before each tower redraw every group still
+    shows what its last plot drew. -> (Counter, examples[, states])."""
+    from .simrun import play_rzx
+    c = collections.Counter()
+    ex = collections.defaultdict(list)
+    alt = _alt(patch)
+    psite = _psite(patch)
+    INTER = set(INTERIORS)
+    states = []
+    cnt = collections.Counter()
+
+    class H:
+        def __init__(h):
+            h.R = h.mem = None
+            h.frame = 0
+            h.ns = NextState()
+            h.truths = {}
+
+        def on_sim(h, sim):
+            h.R, h.mem = sim.registers, sim.memory
+            c['segments'] += 1
+
+        def on_desync(h, *a):
+            h.fail('replay desynchronised', a[:2])
+
+        def on_frame(h, n):
+            h.frame = n
+            if progress and n % 1000 == 0:
+                progress(n, c)
+
+        def fail(h, k, info=()):
+            c[k + '!'] += 1
+            if len(ex[k]) < 5:
+                ex[k].append((h.frame,) + tuple(info))
+
+        def get(h, a):
+            m = h.mem
+            return m.m[a] if hasattr(m, 'm') else m[a]
+
+        def on_write(h, a, v, pc, mem):
+            if a in psite:
+                h.fail('game wrote a patch site', (a,))
+
+        def before(h, pc):
+            prev, h.prev = getattr(h, 'prev', None), pc
+            if pc in INTER:
+                cnt[pc] += 1
+                if SEQUELS.get(pc) != prev:
+                    h.fail('jump into a patched instruction', (pc,))
+                return
+            if pc not in SITES:
+                return
+            kind = SITES[pc][2]
+            c[kind] += 1
+            cnt[pc] += 1
+            if collect and sum(1 for s in states if s[0] == pc) < (4 if kind != 'tower' else 2) and c[kind] % 37 == 1:
+                states.append((pc, list(h.R), bytes(h.get(a) for a in range(65536))))
+            if kind == 'tower':
+                h.all()
+            fl, t = check_event(patch, pc, h.get, h.R, h.ns, alt, psite, h.truths)
+            c['hook T (28 MHz, patched minus original)'] += t
+            for k in fl:
+                h.fail('%s: %s' % (kind, k))
+            if kind != 'tower':
+                c['sprite pixels compared'] += sum(len(v) for v in h.truths.values()) and 1
+
+        def all(h):
+            c['sprite set checks'] += 1
+            for g in range(0, NSPR, 4):
+                got = set()
+                for i in range(g, g + 4):
+                    h.ns.pixels(i, got)
+                if got != h.truths.get(g, set()):
+                    h.fail('group %d changed or shown for no figure' % g)
+            for i in range(NSPR, 128):
+                if h.ns.visible(i):
+                    h.fail('sprite %d shown' % i)
+            scr = 0
+            for g in range(0, NSPR, 4):                  # a report: sprite ink the ULA no longer shows (a later plot's mask)
+                for x, y in h.truths.get(g, ()):
+                    a = hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x >> 3
+                    if not h.get(a) >> (7 - (x & 7)) & 1:
+                        scr += 1
+            c['sprite pixels over no ULA ink at the redraw (report)'] += scr
+
+    h = H()
+    c['frames'] = play_rzx(rzx_path, h, stop=stop)
+    for a in SITES:
+        if not cnt[a]:
+            c['site not reached by the recording (unit-tested): %04X' % a] += 1
+    return (c, dict(ex), states) if collect else (c, dict(ex))
+
+
+def unit_tests(patch, states, neg=True):
+    """Every site from states the recording reached, at all four speeds: the plots for every slot (and a record that
+    is no slot), every width and row count, edge positions, Pogo's two forms; the tower hook with every sprite shown."""
+    c = collections.Counter()
+    alt = _alt(patch)
+    psite = _psite(patch)
+    shown = [[9, 9, 0, 0xC0 | (k >> 1), 0x80 | (k & 1) << 6] for k in range(128)]
+
+    def one(pc, mem, R2, label, speed):
+        ns = NextState()
+        ns.nr[7] = speed
+        for k in range(128):
+            ns.attr[k] = list(shown[k])
+        fl, _t = check_event(patch, pc, mem.__getitem__, R2, ns, alt, psite, {})
+        c[label + (' FAIL!' if fl else ' ok')] += 1
+        if fl and c['  example'] < 4:
+            c['  example'] += 1
+            c['  %s: %s' % (label, fl[:2])] += 1
+
+    n = 0
+    for pc, R, mem in [s for s in states if s[0] == OBJ][:3]:
+        for ix in [SLOT0 + k for k in range(NSLOT)] + [SLOT0 + NSLOT]:
+            for w, b in ((1, 8), (2, 4), (2, 8), (3, 8)):
+                for scr in (hwaddr.SCREEN, hwaddr.SCREEN + 0x0E7, hwaddr.SCREEN + 0x101D, R[4] << 8 | R[5]):
+                    R2 = list(R)
+                    R2[8], R2[9] = ix >> 8, ix & 255
+                    R2[2], R2[3] = b, w
+                    R2[4], R2[5] = scr >> 8, scr & 255
+                    one(pc, bytearray(mem), R2, 'object hook', n % 4)
+                    n += 1
+    for pc, R, mem in [s for s in states if s[0] == POGO][:3]:
+        for cf in (0, 4, 0xFB, 0xFF):
+            for scr in (hwaddr.SCREEN, hwaddr.SCREEN + 0x0E7, hwaddr.SCREEN + 0x081D, R[4] << 8 | R[5]):
+                R2 = list(R)
+                R2[3] = cf
+                R2[4], R2[5] = scr >> 8, scr & 255
+                one(pc, bytearray(mem), R2, 'pogo hook', n % 4)
+                n += 1
+    for pc, R, mem in [s for s in states if s[0] == TOWER][:2]:
+        for speed in hooklib.CLOCKS:
+            one(pc, bytearray(mem), list(R), 'tower hook', speed)
+    return c
+
+
+def _broken(patch, sym, new):
+    q = copy.copy(patch)
+    a = patch.syms[sym] - 0x2000
+    page = bytearray(patch.page)
+    page[a:a + len(new)] = new
+    q.page = bytes(page)
+    return q
+
+
+def negative_patches(patch):
+    no_obj = copy.copy(patch)
+    no_obj.sites = [s for s in patch.sites if s[0] != OBJ]
+    return [('object hook loses IY', _broken(patch, 'neg_ob', b'\x00\x00')),
+            ('Pogo shifted form one byte left', _broken(patch, 'neg_pg', b'\x3E\x00')),
+            ('pattern lost in the upload', _broken(patch, 'neg_px', b'\xAF')),
+            ('tower hook leaves sprites', _broken(patch, 'neg_hall', b'\x00\x00\x00')),
+            ('object site not applied', no_obj)]
+
+
+def build(z80, out, name, say=print):
+    from . import z80tonex as zt
+    from .nextboot import check
+    md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
+    plain = os.path.join(str(out), name + '.nex')
+    conv = zt.convert(str(z80), plain, None, True, quiet=True, keep_printer_buffer=True)
+    bad = check(plain, str(z80), None, (conv[1], conv[1] + len(conv[2])))
+    say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
+    patch = Patch()
+    spr = os.path.join(str(out), name + '_sprites.nex')
+    conv = zt.convert(str(z80), spr, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
+    bad2 = tailplace.boot_check(spr, str(z80), patch)
+    say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
+    say(tailplace.line(patch.tail_place))
+    return not bad and not bad2, patch
+
+
+def auto(a, z80, name, out, say):
+    say('Game      : %s' % name)
+    say('Engine    : nebulus (masked stack plots overlaid by sprites, hidden at the tower redraw)')
+    ok, patch = build(z80, out, name, say)
+    say('Colours   : %s' % '; '.join('%d %s' % kv for kv in PAL.items()))
+    for r in list(a.rzx or []):
+        quick = getattr(a, 'quick', None)
+        c, ex, states = verify(patch, r, stop=quick, collect=1)
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        if not c['object'] or not c['pogo'] or not c['sprite pixels compared']:
+            fails['no figure sprite compared: nothing verified'] = 1
+        u = unit_tests(patch, states)
+        fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
+        negs = negative_patches(patch)
+        missed = []
+        for nm, q in negs:
+            nc = verify(q, r, stop=min(quick or 1500, 1500))[0]
+            if not any(k.endswith('!') for k in nc) and not any(k.endswith('FAIL!') for k in unit_tests(q, states, neg=False)):
+                missed.append(nm)
+        runchecks.negatives(runchecks.RUN, {nm: nm not in missed for nm, _q in negs})
+        if missed:
+            fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
+        say('Unit      : %s; negative controls: %d of %d caught' % (
+            ', '.join('%s %d' % (k, v) for k, v in sorted(u.items()) if not k.startswith('  ')), len(negs) - len(missed), len(negs)))
+        ok = ok and not fails
+        say('Verify    : %s  %d frames, %d segments, %d object plots, %d Pogo plots, %d tower redraws, %d sprite set checks, '
+            '%d sprite pixels over no ULA ink (report), hook T %d -> %s' % (
+                os.path.basename(str(r)), c['frames'], c['segments'], c['object'], c['pogo'], c['tower'],
+                c['sprite set checks'], c['sprite pixels over no ULA ink at the redraw (report)'],
+                c['hook T (28 MHz, patched minus original)'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        for k, v in ex.items():
+            say('            %s: %s' % (k, str(v)[:220]))
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok
