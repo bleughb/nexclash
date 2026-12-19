@@ -59,7 +59,7 @@ verified MD5s).
 python tools/runner.py -d FOLDER init --snapshot MyGame.z80 --rzx MyGame.rzx
 ```
 (FOLDER outside the checkout; a maintainer with the analysis done adds `--path maintainer --start B1`), then `next` and `check`:
-the stage runner of AGENTS.md prints each stage's page and exit test for any AI assistant that can run code. When it works:
+the stage runner of AGENTS.md prints each stage's page and exit test for any AI assistant that can run code (bulk: docs/BULK.md). When it works:
 ```
 python nexclash.py contribute MyGame --report MyGame_session/MyGame_nexclash/MyGame_report.txt
 ```
