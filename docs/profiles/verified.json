@@ -30,8 +30,17 @@
    "doc": "abadia_del_crimen.md",
    "nex": {
     "plain": "7b6635c9f0ea6724d032ecbcbfd3cf50",
-    "sprites": "cd5b5fd3cde06bd8c5a1a30441fc3475",
-    "sprites_es": "dcb4fc14b9c7fbe8e5299ca9ff97cf37"
+    "sprites": "8b412a912d6416d3ff1c30c5628ad66c",
+    "sprites_es": "a7b067963019d4978d369976b7e6f0c9",
+    "sprites_ru": "b843efee7f16dc80db7a39222b856e2b",
+    "enhanced": "5f30ddd4f56cc16b09769be969cefb76",
+    "enhanced_es": "06c305f8495cc057309528e483032e8f",
+    "enhanced_ru": "e05a3b5ea416b1fa021addf42c74e608",
+    "musicoff": "4dc32b496ce496ac5955f9a4d45a5993",
+    "enhanced_musicoff": "2a33312396eb0004c9086cde1233f9ae",
+    "scenery": "389a8720b410c7cd4f04f045698ffc89",
+    "enhanced_scenery": "1bd08ac7c5722a95eb17e4d2aa665c96",
+    "pack": "3ba0e583a876722eed4f81474bf84f25"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -44,8 +53,17 @@
      "proof": "differential",
      "nex": {
       "plain": "7b6635c9f0ea6724d032ecbcbfd3cf50",
-      "sprites": "cd5b5fd3cde06bd8c5a1a30441fc3475",
-      "sprites_es": "dcb4fc14b9c7fbe8e5299ca9ff97cf37"
+      "sprites": "8b412a912d6416d3ff1c30c5628ad66c",
+      "sprites_es": "a7b067963019d4978d369976b7e6f0c9",
+      "sprites_ru": "b843efee7f16dc80db7a39222b856e2b",
+      "enhanced": "5f30ddd4f56cc16b09769be969cefb76",
+      "enhanced_es": "06c305f8495cc057309528e483032e8f",
+      "enhanced_ru": "e05a3b5ea416b1fa021addf42c74e608",
+      "musicoff": "4dc32b496ce496ac5955f9a4d45a5993",
+      "enhanced_musicoff": "2a33312396eb0004c9086cde1233f9ae",
+      "scenery": "389a8720b410c7cd4f04f045698ffc89",
+      "enhanced_scenery": "1bd08ac7c5722a95eb17e4d2aa665c96",
+      "pack": "3ba0e583a876722eed4f81474bf84f25"
      },
      "grade": "human-played"
     }
@@ -1634,8 +1652,10 @@
    "doc": "cobra.md",
    "nex": {
     "plain": "bcc8a3e0a4829dba251d0aabbbb96ecb",
-    "sprites": "d5096a93c4052f2737bcc535af48209d",
-    "enhanced": "28e74b63f917f94cfbb5f949690397b2"
+    "sprites": "9b10ddf0b74a181265938e83437bc61d",
+    "enhanced": "7ba3548312f8530cc568739e098a6a65",
+    "scenery": "7de8ff39c016bdd5ba6ab42fef7bce85",
+    "both": "28a48ea18d404a49da117cafcf1843fd"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -1648,8 +1668,10 @@
      "proof": "differential",
      "nex": {
       "plain": "bcc8a3e0a4829dba251d0aabbbb96ecb",
-      "sprites": "d5096a93c4052f2737bcc535af48209d",
-      "enhanced": "28e74b63f917f94cfbb5f949690397b2"
+      "sprites": "9b10ddf0b74a181265938e83437bc61d",
+      "enhanced": "7ba3548312f8530cc568739e098a6a65",
+      "scenery": "7de8ff39c016bdd5ba6ab42fef7bce85",
+      "both": "28a48ea18d404a49da117cafcf1843fd"
      },
      "grade": "machine-played"
     }
@@ -3225,8 +3247,8 @@
     "sprites_loading": "3bc3373216912fff9f31b76aaf187167",
     "enhanced": "efb07e67b9148eb57f6e6289e037b5e2",
     "enhanced_loading": "75b25faf2d651d2177f7effd21496354",
-    "painted_loading": "8511454eed82a36bb73809a4a3c4dea3",
-    "enhanced_painted_loading": "5e619cbac96414636451ab19c2fb1087"
+    "painted_loading": "2511c29cd0f78268b287a53b0d6ab09c",
+    "enhanced_painted_loading": "2142aa2e1697d5abce36c527d8e17e6b"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -3243,8 +3265,8 @@
       "sprites_loading": "3bc3373216912fff9f31b76aaf187167",
       "enhanced": "efb07e67b9148eb57f6e6289e037b5e2",
       "enhanced_loading": "75b25faf2d651d2177f7effd21496354",
-      "painted_loading": "8511454eed82a36bb73809a4a3c4dea3",
-      "enhanced_painted_loading": "5e619cbac96414636451ab19c2fb1087"
+      "painted_loading": "2511c29cd0f78268b287a53b0d6ab09c",
+      "enhanced_painted_loading": "2142aa2e1697d5abce36c527d8e17e6b"
      },
      "grade": "machine-played"
     }
@@ -3262,8 +3284,8 @@
     "sprites_loading": "2899d17af74fd7b08430c4e6459a179b",
     "enhanced": "a8ba6b9846903f8180d2477c6b6b3022",
     "enhanced_loading": "b256967ba6ca8704e152d372b2b74ecf",
-    "painted_loading": "6c65d2fad1cb9f4fdac964bba33cdf7c",
-    "enhanced_painted_loading": "0d7886de3d85f0f94184722fad536f2c"
+    "painted_loading": "fc9c56575ae29059fc71025183481ed4",
+    "enhanced_painted_loading": "6a210fc1e3e8e4f7fe5bcbf426bfab22"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -3280,8 +3302,8 @@
       "sprites_loading": "2899d17af74fd7b08430c4e6459a179b",
       "enhanced": "a8ba6b9846903f8180d2477c6b6b3022",
       "enhanced_loading": "b256967ba6ca8704e152d372b2b74ecf",
-      "painted_loading": "6c65d2fad1cb9f4fdac964bba33cdf7c",
-      "enhanced_painted_loading": "0d7886de3d85f0f94184722fad536f2c"
+      "painted_loading": "fc9c56575ae29059fc71025183481ed4",
+      "enhanced_painted_loading": "6a210fc1e3e8e4f7fe5bcbf426bfab22"
      },
      "grade": "none"
     }
