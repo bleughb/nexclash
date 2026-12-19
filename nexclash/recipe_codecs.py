@@ -25,6 +25,9 @@ Codecs only this toolkit reads and writes so far (pending in the recipe: the nxc
   nxc.layer2-256x160-zx0@1        a picture pack entry: five u16 lengths, then five zx0 streams of 32 lines of 256 (a
                                   length of 0: the strip is all palette number params.fill); an indexed PNG 256 x 160,
                                   shown in the palette at params.palette (the patch's: the entry holds palette numbers only)
+  nxc.layer2-256x192-zx0@1        a picture pack entry: six u16 lengths, then six zx0 streams of 32 lines of 256 (a
+                                  length of 0: the strip is all palette number params.fill); an indexed PNG 256 x 192,
+                                  shown in the palette at params.palette (the patch's: the entry holds palette numbers only)
   nxc.u16-table@1                 a table of 16-bit values, least significant byte first: a CSV, index and value
   nxc.byte-lines@1                records each ended by params.terminator: a text file, a line a record, its bytes in
                                   hex (the terminator included), params.lines of them
@@ -127,6 +130,64 @@ def l2_256x128_import(path):
     with Image.open(path) as im:
         if im.mode != 'P' or im.size != (256, 128):
             raise ValueError('%s: a 256 x 128 picture is an indexed PNG 256 x 128' % path)
+        return im.tobytes()
+
+
+# ---- nxc.layer2-256x192-zx0@1 (a picture pack entry, palette numbers only: a whole screen) ----
+# Pending in the recipe (the nxc tools do not export it yet). The entry: six u16 lengths, then six zx0 streams, stream
+# k lines 32k to 32k + 31 of 256 (an 8K Layer 2 page; a length of 0: the strip is all palette number params.fill)
+# (Gauntlet's front-end pages). The file: an indexed PNG 256 x 192 shown in the palette at params.palette (the
+# patch's: the entry holds palette numbers only, so a repainted page keeps to that palette's numbers); the build packs
+# it again.
+
+L2_256X192 = 'nxc.layer2-256x192-zx0@1'
+
+
+def l2_256x192_decode(entry, fill):
+    """A pack entry -> its 49,152 palette numbers, row after row."""
+    from . import nxc
+    if len(entry) < 12:
+        raise ValueError('a 256 x 192 entry starts with its six strips\' lengths')
+    out, at = bytearray(), 12
+    for k in range(6):
+        n = entry[2 * k] | entry[2 * k + 1] << 8
+        strip = nxc.unzx0(entry[at:at + n], 8192) if n else bytes((fill,)) * 8192
+        if len(strip) != 8192:
+            raise ValueError('a 256 x 192 entry\'s strip %d unpacks to %d bytes, not 8,192' % (k, len(strip)))
+        out += strip
+        at += n
+    if at != len(entry):
+        raise ValueError('a 256 x 192 entry\'s lengths do not add up to it')
+    return bytes(out)
+
+
+def l2_256x192_encode(pixels):
+    """49,152 palette numbers, row after row -> a pack entry: six u16 lengths, then the six 8K strips (32 lines each)
+    packed with the pinned zx0."""
+    from . import nxc, nxcout
+    if len(pixels) != 256 * 192:
+        raise ValueError('a 256 x 192 picture is 49,152 palette numbers')
+    nxc.ZX0_DIR = nxcout.zx0_dir()
+    packed = [nxc.zx0(bytes(pixels[k * 8192:(k + 1) * 8192])) for k in range(6)]
+    return b''.join(len(z).to_bytes(2, 'little') for z in packed) + b''.join(packed)
+
+
+def l2_256x192_export(pixels, palette):
+    """(49,152 palette numbers, 512 palette bytes) -> PNG bytes: indexed 256 x 192 in that palette."""
+    if len(pixels) != 256 * 192 or len(palette) != 512:
+        raise ValueError('a 256 x 192 picture is 49,152 palette numbers, shown in 256 colours (512 bytes)')
+    im = Image.frombytes('P', (256, 192), bytes(pixels))
+    im.putpalette([v for i in range(256) for v in _rgb(palette[2 * i], palette[2 * i + 1])])
+    out = io.BytesIO()
+    im.save(out, 'PNG')
+    return out.getvalue()
+
+
+def l2_256x192_import(path):
+    """-> the 49,152 palette numbers of an indexed PNG 256 x 192."""
+    with Image.open(path) as im:
+        if im.mode != 'P' or im.size != (256, 192):
+            raise ValueError('%s: a 256 x 192 picture is an indexed PNG 256 x 192' % path)
         return im.tobytes()
 
 
@@ -738,6 +799,15 @@ def export_pending(doc, patch, game, packs, folder):
                 raise ValueError("%s: entry %s is not in %s, or fails its CRC" % (key, a["params"]["key"], a["params"]["pack"]))
             palette = span_bytes(view_banks(doc, a["view"], patch, game, cache), [a["params"]["palette"]])
             open(path, "wb").write(l2_256_export(l2_256_decode(raw, a["params"]["fill"]), palette))
+        elif a["codec"] == L2_256X192:
+            raw = nxb.entry(packs[a["params"]["pack"]], int(a["params"]["key"], 16))
+            if raw is None:
+                raise ValueError("%s: entry %s is not in %s, or fails its CRC" % (key, a["params"]["key"], a["params"]["pack"]))
+            palette = span_bytes(view_banks(doc, a["view"], patch, game, cache), [a["params"]["palette"]])
+            pixels = l2_256x192_decode(raw, a["params"]["fill"])
+            open(path, "wb").write(l2_256x192_export(pixels, palette))
+            out[key] = pixels
+            continue
         elif a["codec"] == "nxc.u16-table@1":
             raw = span_bytes(view_banks(doc, a["view"], patch, game, cache), a["spans"])
             open(path, "w", encoding="utf-8", newline="").write(u16_export(raw))
@@ -787,6 +857,8 @@ def import_file(a, path, original=None):
         return l2_import(path)
     if codec == "nxc.layer2-256x160-zx0@1":
         return l2_256_import(path)
+    if codec == L2_256X192:
+        return l2_256x192_import(path)
     if codec == "nxc.byte-lines@1":
         return byte_lines_import(a, path, length)
     if codec == "nxcr.mono@1":
@@ -871,6 +943,19 @@ def selfcheck():
         open(p + '.r.png', 'wb').write(l2_256_export(pix, bytes(pal)))
         if l2_256_import(p + '.r.png') != pix:
             bad.append('nxc.layer2-256x160-zx0@1: not the same after export and import')
+        pix = bytes(rnd.randrange(256) for _ in range(256 * 192))
+        open(p + '.s.png', 'wb').write(l2_256x192_export(pix, bytes(pal)))
+        if l2_256x192_import(p + '.s.png') != pix:
+            bad.append('nxc.layer2-256x192-zx0@1: not the same after export and import')
+        try:
+            from . import nxc, nxcout
+            nxc.ZX0_DIR = nxcout.zx0_dir()
+            strips = [nxc.zx0(pix[k * 8192:(k + 1) * 8192]) for k in (0, 1, 2, 3)]
+            entry = b''.join(len(z).to_bytes(2, 'little') for z in strips + [b'', b'']) + b''.join(strips)
+            if l2_256x192_decode(entry, 7) != pix[:4 * 8192] + bytes((7,)) * 16384:
+                bad.append('nxc.layer2-256x192-zx0@1: an entry does not unpack to its strips')
+        except RuntimeError:
+            pass                                    # no pinned zx0 here: the PNG both ways is checked above
         mono = bytes(rnd.randrange(256) for _ in range(4 * 40))
         Image.frombytes('1', (32, 40), mono).save(p + '.m.png')
         if mono_import(p + '.m.png', 32, 40) != mono:

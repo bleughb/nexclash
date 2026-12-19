@@ -1033,6 +1033,9 @@ setup_e:
         xor a
         call .fill
         nextreg 0x50,255
+        nextreg 0x57,PACK_PAGE      ; Painted scenery: both parts' backdrops from the pack, when its line is on and
+        call nxb_run                ; the loader found the pack (nxb_run keeps the stub's slot 6 and its stack)
+        nextreg 0x57,21
         ret
 .fill:  ld (.v+1),a
 .pg:    ld a,d
@@ -1052,4 +1055,84 @@ e_ula:  defs 16,0
 e_palette:
         defs 512,0
 setup_end:
+        ASSERT setup_end <= 0xE000
         SAVEBIN "armymoves_setup.bin",setup,setup_end-setup
+
+
+; ---- Painted scenery: the picture pack reader, page PACK_PAGE (bank 37's lower page) at slot 7 while it runs ----
+; The two parts' backdrops are not in the .nex: they are in the .nxb beside the patch (docs/formats/NXB.md), read by
+; the shared reader (lib/nxb_reader.asm), whose path the loader writes into nxb_path (INF1 nxb=... 37:1024) when
+; Painted scenery is on and the pack passed its menu check. An entry is a part's backdrop: kind 0, number 1 or 2, in
+; codec nxc.layer2-256x128@1 (256 x 128, a byte a pixel: Enhanced colours' Layer 2 palette numbers, row after row,
+; 32,768 bytes). Both are read once, at start-up, from the set-up (Enhanced only): part 2's into pages 52-55 (the
+; buffer) and copied to 56-59, then part 1's into 52-55, each CRC-checked. V_BDP1 / V_BDP2 (the hook page) name a
+; part's pages only once they hold its picture; 0 (the build's value) is no backdrop, as before with Backdrop off.
+; Nothing is read in play. Any failure: that part has no backdrop and the game plays on.
+PACK_PAGE EQU 74
+BD_W1 EQU 52                    ; part 1's backdrop: pages 52-55; part 2's: 56-59 (army_moves_art.BD_PAGE)
+BD_W2 EQU 56
+BD_LEN EQU 32768
+PK_HOOK EQU 0x8000 - 0x2000     ; the hook page (HOOK_PAGE, at 0x2000 in play) at slot 4 while the job runs
+        ORG 0xE000
+NXB_MAXE  EQU 8
+NXB_BUF   EQU BD_W1
+NXB_STACK EQU 0x0000
+        INCLUDE "lib/nxb_reader.asm"
+pk_on:  db 0                    ; 1: Painted scenery on (the option's build sets it)
+
+; nxb_job (nxb_run calls it from the set-up): both parts' backdrops, if Painted scenery is on and the pack is there.
+nxb_job:
+        ld a,(pk_on)
+        or a
+        ret z                   ; Painted scenery off
+        call nxb_avail
+        ret c                   ; no pack
+        ld bc,2
+        call pk_read            ; part 2's backdrop into pages 52-55
+        jr c,.w1
+        ld d,BD_W1
+        ld e,4
+.cp:    ld a,d                  ; 52-55 -> 56-59, 8K a page: slot 5 the source, slot 6 the destination
+        nextreg 0x55,a
+        add a,BD_W2-BD_W1
+        nextreg 0x56,a
+        push de
+        ld hl,0xA000
+        ld de,0xC000
+        ld bc,0x2000
+        ldir
+        pop de
+        inc d
+        dec e
+        jr nz,.cp
+        nextreg 0x54,HOOK_PAGE
+        ld a,BD_W2
+        ld (PK_HOOK+V_BDP2),a   ; part 2 has its backdrop
+.w1:    ld bc,1
+        call pk_read            ; part 1's into pages 52-55
+        ret c
+        nextreg 0x54,HOOK_PAGE
+        ld a,BD_W1
+        ld (PK_HOOK+V_BDP1),a   ; part 1 has its backdrop
+        ret
+
+; pk_read: BC = the part: its entry read whole into the buffer (pages 52-55), its CRC-32 checked. Carry: no picture
+; (not in the pack, not 32,768 bytes, the card's error or its CRC: marked failed, never read again this session).
+pk_read:
+        ld hl,0                 ; kind 0: a game place
+        call nxb_find
+        ret c
+        ld hl,(nxb_ent+10)
+        ld a,h
+        or l
+        jp nz,nxb_fail
+        ld hl,(nxb_ent+8)
+        ld de,BD_LEN
+        or a
+        sbc hl,de
+        jp nz,nxb_fail          ; not 256 x 128 bytes: not this codec's
+        ld de,BD_LEN
+        jp nxb_load
+pk_code_end:
+        ASSERT pk_code_end <= 0xFF00
+        SAVEBIN "armymoves_pack.bin",0xE000,pk_code_end-0xE000
