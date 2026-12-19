@@ -13,6 +13,10 @@
     python tools/runner.py [-d FOLDER] report [PATHS] [--models | --into FILE]
                                                  stage by model from journals or contribution zips (feeds docs/stage_models.json)
     python tools/runner.py [-d FOLDER] status    one line per RUN.json found under FOLDER
+    python tools/runner.py [-d FOLDER] mode bulk --answers FILE | mode single
+                                                 bulk: the owner's standing answers stand in for A1's and B2's stops (docs/BULK.md)
+    python tools/runner.py [-d FOLDER] batch-report [PATHS] [-o OUTDIR]
+                                                 one report and one before / after gallery for many runner folders (bulk runs)
     python tools/runner.py ownfiles --slug NAME [--base REF]   exit 1 and the list when the branch changes files that are not the game's
     python tools/runner.py --selfcheck           planted tests, no game data
 
@@ -20,7 +24,8 @@ Stages: A0 suitability and survey, A1 design (the user's answer, cards, branch),
 `init` starts at A0; a maintainer who already has the analysis starts at B1 (`init --start B1`).
 FOLDER (default: the current folder) holds RUN.json, journal.jsonl and RESUME.md (never put RESUME.md in the checkout). It must
 not be a tracked part of this repo: a folder inside it is refused unless git ignores it. Exit codes of check: 0 pass, 1 fail,
-2 a human decision is needed, 3 parked, 124 a long step is still running or was killed (run check again; no attempt is counted).
+2 a human decision is needed, 3 parked, 4 parked with a question for the owner (bulk mode: FOLDER/QUESTIONS.md), 124 a long
+step is still running or was killed (run check again; no attempt is counted).
 Stop rules: two failed attempts at one stage, or two fails with the same failing line, park the game; a stage is never
 re-entered after PASS. Only a failed COMMAND counts as an attempt: a missing file or a killed step does not. A step's command
 never trusts a log an assistant wrote: check starts it itself (run_logged.py). `check --timeout S` waits S seconds (default 90).
@@ -207,6 +212,10 @@ class Need(Exception):
     """A human decision or input is missing (exit 2)."""
 
 
+class Park(Exception):
+    """Bulk mode: a question the standing answers do not cover (exit 4; the run parks, FOLDER/QUESTIONS.md holds it)."""
+
+
 class Step:
     """show: the line `next` prints. argv: a command (counted as an attempt when it fails); fn: a file or text test (not counted).
     need: lines the log must hold; refuse: lines that make a zero exit a fail; env: extra environment; once: an expensive step
@@ -364,9 +373,9 @@ def _notes(ctx):
         return None
 
 
-def _notes_unfilled(ctx, sections=None):
+def _notes_unfilled(ctx, sections=None, text=None):
     """-> a fail line when games/<slug>.md is missing or still holds template placeholders (in `sections`), else None."""
-    text = _notes(ctx)
+    text = _notes(ctx) if text is None else text
     if text is None:
         return 'missing games/%s.md (A0 makes it from tools/templates/game_notes.md)' % ctx['slug']
     left = placeholder_lines(text, sections)
@@ -716,11 +725,11 @@ def _a0_closed(ctx):
     return bool(re.search(r'(?m)^- \d{4}-\d\d-\d\d stage 0 \(', notes)) and _exists(ctx, 'docs/kb/games/%s.json' % ctx['slug'])
 
 
-def _a1_plan(ctx):
-    why = _notes_unfilled(ctx, S1_SECTIONS)
+def _a1_plan(ctx, text=None):
+    why = _notes_unfilled(ctx, S1_SECTIONS, text)
     if why:
         return why
-    text = _notes(ctx)
+    text = _notes(ctx) if text is None else text
     chosen = _note_line(text, 'Chosen')
     if not chosen:
         return 'the Patch plan needs a `Chosen:` line (card ids from `python tools/knowledge.py eligible <slug>`, or `none` and why)'
@@ -925,6 +934,92 @@ def _a1_approved(ctx):
         raise Need('the ONE design question is the user\'s (docs/stages/A1.md step 3): send it, then write `- Approved: YYYY-MM-DD, <their words>` '
                    'in the Patch plan of games/%s.md. Never decide it yourself' % ctx['slug'])
     return None
+
+
+# --- bulk mode (tools/bulkmode.py, docs/BULK.md): the owner's standing answers stand in for A1's and B2's stops ---
+import bulkmode  # noqa: E402
+
+
+def _bulk(ctx):
+    """The run's standing answers in bulk mode (re-read and checked against the sha256 recorded by `mode`), None in single."""
+    run = ctx.get('run') or {}
+    if run.get('mode') != 'bulk':
+        return None
+    rec = run.get('answers') or {}
+    if ctx.get('preview'):
+        return rec
+    ans, why = bulkmode.read_answers(rec.get('path') or '', approved_ok)
+    if why:
+        raise Need('bulk mode: the standing answers: %s. The owner writes or fixes the file; then `python tools/runner.py -d %s mode '
+                   'bulk --answers FILE`' % (why, ctx['rundir']))
+    if ans['sha256'] != rec.get('sha256'):
+        raise Need('bulk mode: %s changed since `mode bulk` recorded it (sha256 %s, now %s): run `python tools/runner.py -d %s mode '
+                   'bulk --answers %s` again so the run records the words it used' % (rec['path'], rec.get('sha256', '')[:12],
+                                                                                     ans['sha256'][:12], ctx['rundir'], rec['path']))
+    return ans
+
+
+def _write_notes(ctx, text):
+    """games/<slug>.md rewritten by the runner (bulk records only), keeping the file's line endings."""
+    try:
+        crlf = b'\r\n' in open(_notes_file(ctx), 'rb').read()
+    except OSError:
+        crlf = False
+    with open(_notes_file(ctx), 'w', encoding='utf-8', newline='') as f:
+        f.write(text.replace('\r\n', '\n').replace('\n', '\r\n') if crlf else text)
+
+
+def _park_question(ctx, questions):
+    """Write the open questions to FOLDER/QUESTIONS.md and park (exit 4)."""
+    with open(os.path.join(ctx['rundir'], 'QUESTIONS.md'), 'a', encoding='utf-8') as f:
+        f.write('## %s %s (%s)\n%s\n\n' % (ctx['slug'], ctx['stage'], now(), '\n'.join('- ' + q for q in questions)))
+    raise Park('; '.join(questions))
+
+
+def _a1_bulk_plan(ctx):
+    """Bulk A1: the Patch plan test, with the template's `- Approved: <...>` line left for the runner to fill."""
+    text = re.sub(r'(?m)^\s*[-*]\s*Approved:\s*<.*$\n?', '', _notes(ctx) or '') if _notes(ctx) is not None else None
+    return _a1_plan(ctx, text)
+
+
+def _a1_standing(ctx):
+    """Bulk A1: the user's own `Approved:` line still wins; else the standing answers cover every question the design raises
+    (bulkmode.questions) and the runner records `- Approved by standing answers of DATE (sha256 ...)`, or the game parks."""
+    if ctx.get('preview'):
+        return None
+    notes = _notes(ctx) or ''
+    if approved_ok(_note_line(notes, 'Approved')):
+        return None
+    ans = _bulk(ctx)
+    qs, why = bulkmode.questions(notes, ans)
+    if why:
+        return why
+    if qs:
+        _park_question(ctx, qs)
+    _write_notes(ctx, bulkmode.put_record(notes, ans))
+    ctx['run']['approved_by'] = {'answers': ans['date'], 'sha256': ans['sha256'], 'time': now()}
+    save(ctx['rundir'], ctx['run'])
+    ctx.setdefault('report', []).append('BULK: approved by standing answers of %s (sha256 %s); recorded in games/%s.md'
+                                        % (ans['date'], ans['sha256'], ctx['slug']))
+    return None
+
+
+def look_owed(text):
+    """The notes mark the look as owed (bulk B2) and hold no dated `- Look:` answer of the owner: no hand-in, no merge."""
+    return bulkmode.look_owed(text, approved_ok)
+
+
+def _look_owed_gate(ctx):
+    if ctx.get('preview'):
+        return None
+    if look_owed(_notes(ctx) or ''):
+        raise Need('look owed: B2 passed on the automatic picture checks of a bulk run; nothing is handed in or stamped before the '
+                   'owner looks. Show them %s (or a `batch-report` gallery); write their answer as `- Look: YYYY-MM-DD, <their words>` '
+                   'in games/%s.md. Never answer for them' % (os.path.join(ctx['rundir'], 'look'), ctx['slug']))
+    return None
+
+
+LOOK_OWED_STEP = 'no look owed: a bulk game\'s B2 look needs the owner\'s `- Look:` line before the hand-in or stamp (exit 2 until then)'
 
 
 def _a1_branch(ctx):
@@ -1373,9 +1468,14 @@ def a0(ctx):
 
 def a1(ctx):
     s = ctx['slug']
-    return [Step('Patch plan in games/<slug>.md: `Chosen:` names real cards (or `none` and why), `Blitter evaluation:`, no template text', fn=_a1_plan),
+    bulk = _bulk(ctx) is not None
+    return [Step('Patch plan in games/<slug>.md: `Chosen:` names real cards (or `none` and why), `Blitter evaluation:`, no template text'
+                 + (', `Design asks:` (bulk)' if bulk else ''), fn=_a1_bulk_plan if bulk else _a1_plan),
             Step('each routine the design relies on has a `Routine ADDR: role. Evidence: ADDR instruction` line that matches the snapshot', fn=_a1_routines),
             Step(RECORDING_STEP, fn=_recording),
+            Step('bulk: the standing answers cover every question this design raises (`Design asks:`, `Question:` lines), recorded as '
+                 '`Approved by standing answers of DATE (sha256 ...)`; else the game parks with the question (exit 4, FOLDER/QUESTIONS.md)',
+                 fn=_a1_standing) if bulk else
             Step('the user\'s answer to the ONE design question is in the notes as `Approved:` (exit 2 until it is)', fn=_a1_approved),
             Step('on branch add-<slug> (`git switch -c add-<slug>`); a contributor commits locally and does not push. '
                  'Release zip (no .git folder): nothing to do, the step passes; B3\'s zip is the hand-back', fn=_a1_branch),
@@ -1422,6 +1522,8 @@ def b2(ctx):
              % NEGATIVES_NEEDED, fn=lambda c: _negatives(c, NEGATIVES_NEEDED)),
         Step('pace report (a report, never a fail): passes in the same frames, original against converted, CPU speed switches counted; '
              'with a deficit a correction plan (FOLDER/pace/PACE.txt)', fn=_b2_pace),
+        Step('bulk: automatic picture checks of the plain and sprite builds at the same moments (palette, outlines, rooms, pace); a pass '
+             'is "look owed" (pictures in FOLDER/look), a fail parks (exit 4)', fn=_b2_look_bulk) if _bulk(ctx) is not None else
         Step('the user has looked at the before / after pictures (FOLDER/look) and answered `Look: YYYY-MM-DD, <their words>` in the notes (exit 2 until then)',
              fn=_b2_look)]
 
@@ -1448,25 +1550,23 @@ def _b2_pace(ctx, report=None):
     if not nexes:
         print('Pace: not measured: no build in %s' % os.path.join(ctx['rundir'], 'out'))
         return None
-    text, found = _notes(ctx) or '', _discover(ctx)
-    start = _note_line(text, 'Pace start') or found.get('start', '')
-    keys = _note_line(text, 'Pace keys') or ','.join(str(found.get('inputs', '')).split()[:2]) or None
-    at = _note_line(text, 'Pace pass')
+    start, keys, at = _pace_inputs(ctx)
     head = '# pace inputs: build %s; start %s; keys %s; pass %s' % (os.path.basename(nexes[0]), start or '-', keys or '-', at or '-')
     if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(nexes[0]):
         kept = open(out, encoding='utf-8').read().rstrip().split('\n')
         if kept[0] == head:
             print('\n'.join(kept[1:]))
+            ctx['pace_worst'] = bulkmode._pace(ctx['rundir'])
             return None
     try:
         sys.path.insert(0, ROOT)                        # the runner runs as a script: tools/ is on the path, the toolkit is not
         from nexclash import pacerun
         report = report or pacerun.report
-        lines, _, _ = report(build_snapshot(ctx), nexes[0], os.path.join(ROOT, 'docs', 'sites', '%s.json' % ctx['slug']),
-                             int(at, 0) if at else None, pacerun.FRAMES, keys,
-                             os.path.join(ROOT, 'docs', 'profiles', '%s.json' % ctx['slug']), start)
+        lines, worst, _ = report(build_snapshot(ctx), nexes[0], os.path.join(ROOT, 'docs', 'sites', '%s.json' % ctx['slug']),
+                                 int(at, 0) if at else None, pacerun.FRAMES, keys,
+                                 os.path.join(ROOT, 'docs', 'profiles', '%s.json' % ctx['slug']), start)
     except Exception as e:      # noqa: BLE001 - a report, never a stop
-        lines = ['Pace: not measured: %s' % str(e)[:200]]
+        lines, worst = ['Pace: not measured: %s' % str(e)[:200]], None
     if any(l.startswith('Pace: not measured') for l in lines):
         lines = [l.replace('; give one with --at ADDR', '') for l in lines]          # the runner reads the notes line instead
         lines.append('  To measure: `- Pace pass: 0xADDR` in games/%s.md names code the game runs once a pass (its main loop or screen '
@@ -1474,6 +1574,9 @@ def _b2_pace(ctx, report=None):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, 'w', encoding='utf-8') as f:
         f.write('\n'.join([head] + lines) + '\n')
+    with open(os.path.join(os.path.dirname(out), 'pace.json'), 'w', encoding='utf-8') as f:
+        json.dump({'head': head, 'worst': worst}, f)                # the bulk look holds the ratio to the answers' threshold
+    ctx['pace_worst'] = worst
     print('\n'.join(lines))
     return None
 
@@ -1510,6 +1613,52 @@ def _b2_look(ctx, make=None):
                'compare it with that picture: "same scenery, figures and colours? what differs?" %s' % (
                    (glob.glob(os.path.join(out, '*_before.png')) or [out])[0], why or 'no emulator',
                    nexes[0] if nexes else 'FOLDER/out/*.nex', note))
+
+
+def _pace_inputs(ctx):
+    """(start keys, held keys or None, pass address text): the pace report's inputs, which the bulk look reuses."""
+    text, found = _notes(ctx) or '', _discover(ctx)
+    start = _note_line(text, 'Pace start') or found.get('start', '')
+    keys = _note_line(text, 'Pace keys') or ','.join(str(found.get('inputs', '')).split()[:2]) or None
+    return start, keys, _note_line(text, 'Pace pass')
+
+
+def _b2_look_bulk(ctx, capture=None):
+    """Bulk B2: the automatic picture checks (tools/bulkmode.py judge) in place of the stop for the user's look. The owner's own
+    `Look:` line still wins. Pass: the notes get `- Look owed: ...` (no hand-in or merge until their Look line); fail: parks."""
+    if ctx.get('preview'):
+        return None
+    notes = _notes(ctx) or ''
+    if approved_ok(_note_line(notes, 'Look')):
+        return None
+    ans = _bulk(ctx)
+    out = os.path.join(ctx['rundir'], 'look')
+    found = glob.glob(os.path.join(ctx['rundir'], 'out', '*.nex'))
+    sprites = sorted(f for f in found if f.endswith('_sprites.nex'))
+    plain = sorted(f for f in found if not f.endswith('_sprites.nex'))
+    if not sprites:
+        _park_question(ctx, ['look: no sprite build (*_sprites.nex) in %s to look at' % os.path.join(ctx['rundir'], 'out')])
+    start, keys, _ = _pace_inputs(ctx)
+    try:
+        shots = (capture or bulkmode.capture)(build_snapshot(ctx), plain[0] if plain else None, sprites[0], start,
+                                              keys.split(',') if keys else None)
+        bulkmode.write_pictures(shots, out)
+    except Exception as e:      # noqa: BLE001 - a picture that cannot be made is a question for the owner, not a pass
+        _park_question(ctx, ['look: the picture checks could not run: %s' % str(e)[:200]])
+    if 'pace_worst' not in ctx:
+        ctx['pace_worst'] = bulkmode._pace(ctx['rundir'])
+    reasons, lines = bulkmode.judge(shots, ctx['pace_worst'], ans)
+    with open(os.path.join(out, 'bulk_look.json'), 'w', encoding='utf-8') as f:
+        json.dump({'lines': lines, 'reasons': reasons, 'frames': [s['frame'] for s in shots], 'pace': ctx['pace_worst'],
+                   'plain': os.path.basename(plain[0]) if plain else None, 'sprites': os.path.basename(sprites[0])}, f, indent=1)
+    ctx.setdefault('report', []).extend(lines)
+    if reasons:
+        _park_question(ctx, ['look: ' + r for r in reasons])
+    _write_notes(ctx, bulkmode.put_owed(notes, bulkmode.owed_line(now()[:10], 'B2 passed on the bulk picture checks (%d moments, pace %.2f; '
+                                                                         'pictures in the run folder\'s look/)' % (len(shots), ctx['pace_worst']))))
+    ctx['run']['look_owed'] = now()
+    save(ctx['rundir'], ctx['run'])
+    return None
 
 
 # --- checks from real trials (tools/trialchecks.py): the IM 2 vector, the approved defaults, negative controls that count,
@@ -1682,7 +1831,10 @@ def _b2_defaults(ctx):
         pass
     ev = {1: trialchecks.default1_evidence(_routine_rows(notes), rows, opens, {s: v[1] for s, v in named.items()}, calls),
           5: trialchecks.default5_evidence([n for n, _ in rows] + labels, text)}
-    lines, fail = trialchecks.defaults_check(notes, _note_line(notes, 'Approved'), ev)
+    approved = _note_line(notes, 'Approved')
+    if not approved_ok(approved) and ctx['run'].get('mode') == 'bulk':
+        approved = (_bulk(ctx) or {}).get('words', '')          # the standing answers are the approved answer
+    lines, fail = trialchecks.defaults_check(notes, approved, ev)
     ctx.setdefault('report', []).extend(lines)
     return fail.replace('<slug>', ctx['slug']) if fail else None
 
@@ -1739,6 +1891,7 @@ def b3(ctx):
         _need_reference(ctx)
         return [Step('the open calls keep their B1 dispositions in the notes (the hand-in shows what was never seen running)', fn=_open_disposed),
                 Step(COVERAGE_STEP, fn=_coverage),
+                Step(LOOK_OWED_STEP, fn=_look_owed_gate),
                 Step('%s selftest.py --game <slug> --verify --stamp   (prints `stamped: <slug> (verified)` and SELFTEST PASSED)' % PY,
                      argv=['selftest.py', '--game', s, '--verify', '--stamp'],
                      need=['stamped: %s (verified)' % s, 'SELFTEST PASSED'])]
@@ -1759,6 +1912,7 @@ def b3(ctx):
                        '-o', os.path.join(ctx['rundir'], 'nxc')]),
             Step('the report names a .nxc that exists (else a C compiler or zx0 is missing)', fn=_nxc_made),
             Step(COVERAGE_STEP, fn=_coverage),
+            Step(LOOK_OWED_STEP, fn=_look_owed_gate),
             Step('%s nexclash.py contribute <slug> --report <FOLDER>/nxc/<snapshot>_report.txt --reference --journal <FOLDER>/journal.jsonl -o <FOLDER>/nexclash_contribution_<slug>.zip' % PY,
                  argv=['nexclash.py', 'contribute', s, '--report', _nxc_report(ctx), '--reference', '--journal',
                        os.path.join(ctx['rundir'], 'journal.jsonl'), '-o', _zip_path(ctx)], echo=40, env=_ref_env(ctx)),
@@ -2390,7 +2544,7 @@ def cmd_next(a, stages):
     code = 0
     if run['parked']:
         print('PARKED %s: %s\n%s' % (run['stage'], run['parked'], UNPARK_TEXT % a.dir))
-        code = 3
+        code = 4 if run.get('question') else 3
     elif run['stage'] == 'DONE':
         print('DONE: every stage has passed')
     else:
@@ -2410,6 +2564,11 @@ def cmd_next(a, stages):
             print('Session: %s, model %s (stated %s)' % (ses['assistant'], ses['model'], ses['since']))
         else:
             print('Session: not stated. State it once: ' + SESSION_HINT)
+        if run.get('mode') == 'bulk':
+            ans = run.get('answers') or {}
+            print('Mode: bulk (standing answers of %s, sha256 %s): A1 and B2 do not wait for the owner; anything the answers do not '
+                  'cover parks with its question (exit 4, QUESTIONS.md); a B2 pass is "look owed". docs/BULK.md' % (
+                      ans.get('date'), (ans.get('sha256') or '')[:12]))
         print(where_line(run, 'NEXT'))
         print('Runner folder: %s   (RESUME.md lives there, never in the checkout; no commit holds it)\n' % os.path.abspath(a.dir))
         print(page_text(st, run, run['path']).rstrip())
@@ -2480,16 +2639,23 @@ def cmd_check(a, stages):
             save(a.dir, run)
         return code
     if run['parked']:
-        return done(3, 'PARKED %s: %s\n%s' % (stage, run['parked'], UNPARK_TEXT % a.dir), result='PARKED')
+        return done(4 if run.get('question') else 3, 'PARKED %s: %s\n%s' % (stage, run['parked'], UNPARK_TEXT % a.dir), result='PARKED')
     if stage == 'DONE':
         return done(0, 'DONE: every stage has passed', result='DONE')
     ctx = context(a.dir, run, stages, stage)
     ctx['report'] = report
     where = ' (runner folder %s)' % a.dir
+    def parked(e):
+        run['parked'], run['question'], run['pending'] = 'question for the owner at %s: %s' % (stage, e), True, None
+        save(a.dir, run)
+        return done(4, 'PARKED %s (a question for the owner, bulk mode; not a fail): %s\nWritten to %s. %s' % (
+            stage, e, os.path.join(a.dir, 'QUESTIONS.md'), UNPARK_TEXT % a.dir), line=str(e)[:300], result='PARKED')
     try:
         steps = stages[stage].steps(ctx)
     except Need as e:
         return done(2, 'NEEDS HUMAN %s: %s%s' % (stage, e, where), result='NEEDS HUMAN')
+    except Park as e:
+        return parked(e)
     pend = run.get('pending')
     start = pend['step'] if pend and pend.get('stage') == stage and pend['step'] < len(steps) else 0
     once = set() if a.rerun else set(run.get('once', {}).get(stage, []))
@@ -2508,6 +2674,8 @@ def cmd_check(a, stages):
             res, line, tail = run_step(step, ctx, log, run, i, max(1.0, a.timeout - (time.time() - t0)))   # one deadline for the whole check
         except Need as e:
             return done(2, 'NEEDS HUMAN %s: %s%s' % (stage, e, where), result='NEEDS HUMAN')
+        except Park as e:
+            return parked(e)
         if res == 'running':
             save(a.dir, run)
             return done(124, 'RUNNING %s: step %d of %d still running (%s); no attempt is counted. %s'
@@ -2580,6 +2748,7 @@ def cmd_unpark(a, stages):
     stage = run['stage']
     run['unparked'].append({'time': now(), 'stage': stage, 'reason': a.reason, 'user_words': a.user_words})
     run['parked'], run['pending'] = None, None
+    run.pop('question', None)
     run['attempts'][stage], run['fails'][stage] = 0, []
     save(a.dir, run)
     print('unparked %s: attempts reset; reason and the user\'s words recorded' % stage)
@@ -2700,7 +2869,9 @@ def cmd_status(a, stages):
             if not run:
                 continue
             rel = os.path.relpath(d, top).replace(os.sep, '/')
-            state = 'parked' if run['parked'] else ('done' if run['stage'] == 'DONE' else 'ok')
+            state = ('question' if run.get('question') else 'parked') if run['parked'] else ('done' if run['stage'] == 'DONE' else 'ok')
+            if run.get('mode') == 'bulk':
+                state += ' bulk' 
             print('%-24s %-11s stage %-4s attempts %-14s %-7s started %s  %s' % (
                 run['game'], run['path'], run['stage'], ','.join('%s:%s' % kv for kv in run['attempts'].items()), state,
                 run['started'], rel))
@@ -2708,6 +2879,75 @@ def cmd_status(a, stages):
             n += 1
     if not n:
         print('status: no RUN.json found under this folder')
+    return 0
+
+
+def cmd_mode(a, stages):
+    """single (the default) or bulk with the owner's standing answers file: recorded in RUN.json with its sha256, journaled."""
+    t0 = time.time()
+    run = load(a.dir)
+    if not run:
+        print('mode: no RUN.json in %s' % a.dir)
+        return 2
+    if a.mode == 'single':
+        if a.answers:
+            print('mode: single takes no --answers (the user answers each game)')
+            return 2
+        run['mode'] = 'single'
+        run.pop('answers', None)
+        line = 'single: the user answers A1 (`Approved:`) and B2 (`Look:`) for this game'
+    else:
+        if not a.answers:
+            print('mode: bulk needs --answers FILE: the owner\'s standing answers (docs/BULK.md)')
+            return 2
+        ans, why = bulkmode.read_answers(a.answers, approved_ok)
+        if why:
+            print('mode: refused. ' + why)
+            return 2
+        bad = not_user(ans['words'])
+        if bad:
+            print('mode: refused. The standing answers say "%s": the owner writes them, in their words' % bad)
+            return 2
+        run['mode'] = 'bulk'
+        run['answers'] = {k: ans[k] for k in ('path', 'sha256', 'date', 'words', 'pace')}
+        line = 'bulk: standing answers of %s (sha256 %s), pace threshold %.2f' % (ans['date'], ans['sha256'], ans['pace'])
+    save(a.dir, run)
+    journal(a.dir, run, 'mode', 0, line=line, t0=t0, attempt=0, result='MODE')
+    print('mode ' + line)
+    if run['mode'] == 'bulk' and run['passed'].get('A1') and run['passed'].get('B2'):
+        print('mode: note: A1 and B2 have passed here, and they are the stages bulk mode changes')
+    return 0
+
+
+def cmd_batch_report(a, stages):
+    """One report (markdown) and one before / after gallery (HTML) over many runner folders: the owner looks once a batch."""
+    folders = bulkmode.runs_under(a.paths or [a.dir])
+    if not folders:
+        print('batch-report: no RUN.json under %s' % ', '.join(a.paths or [a.dir]))
+        return 1
+    out = os.path.abspath(a.out or a.dir)
+    prob = folder_problem(out)
+    if prob:
+        print('batch-report: -o ' + prob)
+        return 2
+    os.makedirs(out, exist_ok=True)
+    rows = []
+    for f in folders:
+        try:
+            rows.append(bulkmode.game_row(f, ROOT))
+        except (OSError, ValueError) as e:
+            print('batch-report: skipped %s: %s' % (f, e))
+    md, page = os.path.join(out, 'batch_report.md'), os.path.join(out, 'batch_gallery.html')
+    with open(md, 'w', encoding='utf-8') as f:
+        f.write(bulkmode.report_text(rows))
+    with open(page, 'w', encoding='utf-8') as f:
+        f.write(bulkmode.gallery_html(rows, out))
+    n = {}
+    for r in rows:
+        n[r['state']] = n.get(r['state'], 0) + 1
+    print('batch-report: %d game(s) (%s); look owed: %d' % (len(rows), ', '.join('%d %s' % kv[::-1] for kv in sorted(n.items())),
+                                                            sum(r['look_owed'] for r in rows)))
+    print('  report:  %s\n  gallery: %s' % (md, page))
     return 0
 
 
@@ -3073,7 +3313,140 @@ def selfcheck():
     bad += selfcheck_path()
     bad += selfcheck_user()
     bad += trialchecks.selfcheck() + selfcheck_trials()
+    bad += bulkmode.selfcheck() + selfcheck_bulk()
     return [b for b in bad if b]
+
+
+def selfcheck_bulk():
+    """The two modes: single unchanged, bulk accepts standing answers, parks on a question (exit 4), look owed refuses the
+    hand-in and the merge, the batch report runs on planted runner folders. No game data. -> failures"""
+    import shutil
+    import tempfile
+    bad = []
+
+    def want(cond, what):
+        if not cond:
+            bad.append('bulk: ' + what)
+
+    def need(fn, c):
+        try:
+            return fn(c) or None
+        except Need as e:
+            return 'NEED ' + str(e)
+        except Park as e:
+            return 'PARK ' + str(e)
+    saved_root = globals()['ROOT']
+    t = tempfile.mkdtemp(prefix='runner_bulk_')
+    rep_dir = tempfile.mkdtemp(prefix='runner_bulk_report_')     # outside the planted checkout
+    try:
+        os.makedirs(os.path.join(t, 'games'))
+        globals()['ROOT'] = t
+        rd = os.path.join(t, 'run')
+        os.makedirs(rd)
+        run = {'game': 'zed', 'path': 'contributor', 'stage': 'A1', 'attempts': {'A1': 0}, 'fails': {}, 'passed': {}, 'started': now(),
+               'parked': None, 'pending': None, 'unparked': [], 'snapshot': None, 'rzx': None}
+        save(rd, run)
+        ctx = {'slug': 'zed', 'run': run, 'rundir': rd, 'stage': 'A1'}
+        # single, the default: the user's Approved and Look lines, as before
+        want(_a1_approved in [s_.fn for s_ in a1(dict(ctx, preview=True))] and _a1_standing not in [s_.fn for s_ in a1(dict(ctx, preview=True))],
+             'single mode A1 lost the user\'s Approved step')
+        # mode: a template or undated answers file is refused; the owner's dated words are recorded with the file's sha256
+        ans = os.path.join(t, 'answers.md')
+        open(ans, 'w', encoding='utf-8').write('- Standing answers: YYYY-MM-DD, <their words>\n')
+
+        def go(*argv):
+            with contextlib.redirect_stdout(io.StringIO()) as so:
+                code = main(['-d', rd] + list(argv))
+            return code, so.getvalue()
+        want(go('mode', 'bulk', '--answers', ans)[0] == 2 and load(rd).get('mode') is None, 'mode: template answers accepted')
+        want(go('mode', 'bulk')[0] == 2, 'mode bulk with no answers file accepted')
+        open(ans, 'w', encoding='utf-8').write('# Standing answers\n- Standing answers: 2026-12-19, original, see-through, agreed\n'
+                                               '- See-through: yes, every figure\n- Pace threshold: 0.90\n')
+        code, out = go('mode', 'bulk', '--answers', ans)
+        run = load(rd)
+        want(code == 0 and run.get('mode') == 'bulk' and run['answers']['sha256'] == bulkmode.sha256_file(ans), 'mode bulk not recorded: ' + out)
+        ctx['run'] = run
+        steps = [s_.fn for s_ in a1(dict(ctx, preview=True))]
+        want(_a1_standing in steps and _a1_approved not in steps and _a1_bulk_plan in steps, 'bulk A1 still waits for the user')
+        # bulk A1 accepts the standing answers and records them, never as an Approved line of the user
+        notes = os.path.join(t, 'games', 'zed.md')
+        plan = ('# Zed\n\n## Observations\n- observed: one plotter\n\n## Patch plan (STANDARD 4-5)\n- Chosen: none: no card fits.\n'
+                '- Blitter evaluation: not used, 90 bytes a frame\n- Design asks: %s\n- Approved: <YYYY-MM-DD>, <the user\'s own words>\n')
+        open(notes, 'w', encoding='utf-8').write(plan % 'see-through')
+        want(_a1_bulk_plan(ctx) is None and _a1_plan(ctx) is not None, 'bulk A1 plan test: the template Approved line judged wrong')
+        want(need(_a1_standing, ctx) is None, 'bulk A1: covered standing answers did not pass')
+        text = open(notes, encoding='utf-8').read()
+        want('Approved by standing answers of 2026-12-19 (sha256 %s)' % run['answers']['sha256'] in text
+             and not _note_line(text, 'Approved'), 'bulk A1: the record line is wrong: ' + text[-300:])
+        # an ask with no standing answer parks with the question in QUESTIONS.md
+        open(notes, 'w', encoding='utf-8').write(plan % 'colour differs')
+        got = need(_a1_standing, ctx) or ''
+        want(got.startswith('PARK colour differs') and 'colour differs' in open(os.path.join(rd, 'QUESTIONS.md'), encoding='utf-8').read(),
+             'bulk A1: an out-of-scope question did not park: ' + got)
+        open(ans, 'a', encoding='utf-8').write('- Effects: on the ULA\n')
+        want('changed since' in (need(_a1_standing, ctx) or ''), 'bulk A1: a changed answers file was used unrecorded')
+        go('mode', 'bulk', '--answers', ans)
+        ctx['run'] = run = load(rd)
+        # check: a park is exit 4, journaled, held on the next check and `next`; unpark clears it
+        fake = {'A1': Stage('A1', lambda c: [Step('planted question', fn=lambda c2: _park_question(c2, ['is the boss a sprite?']))],
+                            text='Fake page\n')}
+        with contextlib.redirect_stdout(io.StringIO()):
+            c1 = main(['-d', rd, 'check'], stages=fake)
+            c2 = main(['-d', rd, 'check'], stages=fake)
+            c3 = main(['-d', rd, 'next'], stages=fake)
+        r = load(rd)
+        want((c1, c2, c3) == (4, 4, 4) and r.get('question') and r['attempts'].get('A1') == 0, 'park exits %r, run %r' % ((c1, c2, c3), r.get('parked')))
+        go('unpark', '--reason', 'the owner answered the boss question', '--user-words', 'yes the boss is a sprite too')
+        want(not load(rd).get('parked') and not load(rd).get('question'), 'unpark left the question park')
+        ctx['run'] = run = load(rd)
+        # bulk B2: the picture checks pass as look owed, a failing check parks
+        from nexclash import looksbs
+        scr = bytes(6144) + bytes([0x38]) * 700 + bytes([0x17]) * 68
+        red = {(x, y): (205, 0, 0) for x in range(10, 20) for y in range(10, 20)}
+        good = [{'frame': f, 'before_scr': scr, 'before_pic': looksbs.ula_picture(scr), 'after_scr': scr,
+                 'after_pic': looksbs.draw_layer(looksbs.ula_picture(scr), red), 'layer': red} for f in (300, 600)]
+        os.makedirs(os.path.join(rd, 'out'))
+        for n in ('zed.nex', 'zed_sprites.nex'):
+            open(os.path.join(rd, 'out', n), 'wb').write(b'x')
+        open(notes, 'w', encoding='utf-8').write(plan % 'none')
+        b = dict(ctx, stage='B2', pace_worst=0.95)
+        got = need(lambda c: _b2_look_bulk(c, lambda *x: good), b)
+        text = open(notes, encoding='utf-8').read()
+        want(got is None and bulkmode.OWED in text and look_owed(text) and os.path.exists(os.path.join(rd, 'look', 'bulk_m1_flip.gif')),
+             'bulk B2: good pictures did not pass as look owed: %r' % got)
+        got = need(lambda c: _b2_look_bulk(c, lambda *x: good), dict(b, pace_worst=0.5)) or ''
+        want(got.startswith('PARK look: pace ratio'), 'bulk B2: a slow build did not park: ' + got)
+        bad_pic = [dict(good[0], after_pic=looksbs.draw_layer(looksbs.ula_picture(scr), {(1, 1): (0, 255, 0)}), layer={(1, 1): (0, 255, 0)})]
+        want('original\'s palette' in (need(lambda c: _b2_look_bulk(c, lambda *x: bad_pic), b) or ''), 'bulk B2: a foreign colour did not park')
+        want(_b2_look in [s_.fn for s_ in b2(dict(ctx, run=dict(run, mode='single'), preview=True))], 'single mode B2 lost the user\'s look')
+        # look owed: no hand-in, no stamp, no merge until the owner's Look line
+        want('look owed' in (need(_look_owed_gate, ctx) or ''), 'the hand-in went ahead with the look owed')
+        want(LOOK_OWED_STEP in [s_.show for s_ in b3(dict(ctx, preview=True, run=dict(run, path='maintainer')))], 'the stamp is not gated')
+        import merge_contribution
+        want(merge_contribution.owed_problem('games/zed.md', text.encode(), sys.modules[__name__]) is not None,
+             'merge_contribution took a look-owed game')
+        open(notes, 'a', encoding='utf-8').write('- Look: 2026-12-20, same rooms, figures in their own colours\n')
+        text = open(notes, encoding='utf-8').read()
+        want(need(_look_owed_gate, ctx) is None and merge_contribution.owed_problem('games/zed.md', text.encode(), sys.modules[__name__]) is None,
+             'the owner\'s Look line did not clear the look owed')
+        # the batch report: planted runner folders, one report and one gallery
+        rd2 = os.path.join(t, 'batch', 'two')
+        os.makedirs(rd2)
+        save(rd2, dict(run, game='yak', stage='DONE', mode='single', parked=None))
+        with contextlib.redirect_stdout(io.StringIO()) as so:
+            code = main(['batch-report', rd, os.path.join(t, 'batch'), '-o', rep_dir])
+        rep_ = open(os.path.join(rep_dir, 'batch_report.md'), encoding='utf-8').read() if code == 0 else so.getvalue()
+        page = open(os.path.join(rep_dir, 'batch_gallery.html'), encoding='utf-8').read() if code == 0 else ''
+        want(code == 0 and '| zed | bulk |' in rep_ and '| yak | single | DONE | pass |' in rep_ and 'boss a sprite' in rep_
+             and 'look/bulk_m1_before.png' in page.replace('\\', '/'), 'batch report: ' + rep_[:300])
+    except Exception as e:      # noqa: BLE001
+        import traceback
+        bad.append('bulk: crashed: %r %s' % (e, traceback.format_exc()[-300:]))
+    finally:
+        globals()['ROOT'] = saved_root
+        shutil.rmtree(t, ignore_errors=True)
+        shutil.rmtree(rep_dir, ignore_errors=True)
+    return bad
 
 
 def selfcheck_trials():
@@ -3779,6 +4152,12 @@ def main(argv=None, stages=None):
     p.add_argument('--corrections', default='', help='earlier notes found wrong (default: none)')
     p.add_argument('--next-step', required=True, help='the exact next step (a command or a file and line)')
     sub.add_parser('status', parents=[common])
+    p = sub.add_parser('mode', parents=[common], help='single (default: the user answers each game) or bulk (the owner\'s standing answers; docs/BULK.md)')
+    p.add_argument('mode', choices=('single', 'bulk'))
+    p.add_argument('--answers', help='bulk: the owner\'s standing answers file (`- Standing answers: YYYY-MM-DD, <their words>`)')
+    p = sub.add_parser('batch-report', parents=[common], help='one report and one before / after gallery for many runner folders')
+    p.add_argument('paths', nargs='*', help='runner folders, or folders searched for them (default: -d FOLDER)')
+    p.add_argument('-o', '--out', help='folder for batch_report.md and batch_gallery.html (default: -d FOLDER)')
     p = sub.add_parser('watch', parents=[common], help='for the user, in a second terminal: progress of the running step, a dot every few seconds')
     p.add_argument('--every', type=float, default=5, help='seconds between looks (default 5)')
     p.add_argument('--minutes', type=float, default=0, help='stop after this long (default: until Ctrl+C)')
@@ -3813,7 +4192,7 @@ def main(argv=None, stages=None):
         return cmd_ownfiles(a)
     a.dir = os.path.abspath(a.dir or os.getcwd())
     return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name, 'dis': cmd_dis, 'refs': cmd_refs, 'stop': cmd_stop,
-            'session': cmd_session, 'report': cmd_report}[a.cmd](a, stages)
+            'session': cmd_session, 'report': cmd_report, 'mode': cmd_mode, 'batch-report': cmd_batch_report}[a.cmd](a, stages)
 
 
 if __name__ == '__main__':
