@@ -1,7 +1,7 @@
 # dun_darach (48K, Dun Darach, Gargoyle Games isometric-style arcade adventure)
 
 ## Next session
-Stage: A1 design written (bulk), B1 next. Inputs: dun_darach.z80 md5 970d6a54, dun_darach.rzx md5 ac0bb878 (420365 frames, first 15000 surveyed); hand-back file md5 60f66370. Start with: stage B1: hook the hero plotter 0x9F16 (store 0x9FCD) and the street-figure plotter 0xA992 mode 0 (caller 0xA7E4; stores 0xAB03, 0xAB61, 0xAB81); count the worst scene\'s sprites and patterns.
+Stage: B1 hooks and a booting build (bulk), B2 next. Inputs: dun_darach.z80 md5 970d6a54, dun_darach.rzx md5 ac0bb878. Start with: stage B2: the full-recording verify and the look; first the B1 risks below (no sprite hide for menus/other screens, interrupts off inside hooks).
 
 ## Snapshot and start (0b)
 48K, PC 0x0038 (ROM IM 1 handler), IM 1, DI, SP 0x5E1D, border 0; BASIC loader state (CLEAR 26887, USR 26888); plain .nex boot simulated OK, but no proven-safe tail location (converter default used).
@@ -34,12 +34,24 @@ Stage: A1 design written (bulk), B1 next. Inputs: dun_darach.z80 md5 970d6a54, d
 - Effects in this game: no shots or explosions were seen in the first 15000 frames; any flash or teleport effect stays as the original (standing answer). The masks are separate frames (table 0x9EFD for the hero) and may be wider than the graphic, which would give a black edge; the standing answer is no outlines and see-through figures, so B1 draws only the graphic's set pixels.
 - Risk: sprite and pattern budget: the hero is 32x56 pixels (2x4 sprites of 16x16) and the street people are of similar size, with many animation frames: patterns must be built at runtime per frame (sprite.patterns_built_at_runtime), B1 counts the worst scene. Gameplay may read the buffer back (readers 0x9900, 0x9D7F, 0x9DC1, 0x9E6A, 0x9EB5, 0xA347, 0xA3E8 in the scan): B1 checks lesson.figure-colour-cells-read-back-as-map before removing the figure stores. Place sprites by the displayed frame (copy at 0x795E happens before the erase, lesson.back-buffer-displayed-frame). The recording's snapshot header says 48K + Interface 1 (v2 header hardware byte 1, IF1 ROM not paged): the toolkit's "Unsupported hardware (IF1)" warning comes from that header, not from the game.
 - Approved by standing answers of 2026-12-19 (sha256 f129cded7385b0fcb5321e7527c78cff9994be034b385536cf19f647b23c563c): 2026-12-19, "your list is good"
+## B1 build (hooks, sites, verify)
+- Sites: docs/sites/dun_darach.json (17, `"register": true`). Patched: hero store 0x9FCD and the plotter stores 0xAB03, 0xAB61, 0xAB81 -> NOP (flags: every one is set again before it is read); 0x9FDD LD A,(0xB160) -> JP e_hero; 0xA7E4 CALL 0xA992 -> CALL e_fig; 0x7A3D CALL 0x795E -> CALL e_commit.
+- Figures: e_hero copies the hero graphic ((0xBB88), lines (0xBB8A), bytes (0xBB8B)) into a clean scratch buffer at 0x60DB (+1 when 2 bytes wide); e_fig runs the plotter (stores off), then the plotter's own bytes copied into the hook page (plotter_copy: its 6 jumps relocated, buffer base 0x5E69 and save list 0x7A48 moved to scratch) against the clean scratch buffer: exact pixels with nibble shifts and clipping, no decoder. Scratch rectangles -> 4-bit 16x16 patterns into one half of the pattern RAM; e_commit (after the window copy) shows them and flips the half.
+- Colour: black (attr 0x28, black on cyan, in 99% of window cells over frames 500-4000): both classes 0x00.
+- Buffer read-back (lesson.figure-colour-cells-read-back-as-map): replay with the four stores NOP and no hooks: game memory outside the buffer, screen and save areas identical to the original at every 250th frame to 4000 (probe, not kept): no gameplay reads the figure pixels.
+- Verify (2000 frames): 63 street figures, 325 heroes, 324 commits, 170526 figure pixels, max 17 sprites, 0 dropped, IDENTICAL; units at 4 clocks incl. the record moved one nibble (shifted path); negatives 6 of 6. Tail 53 bytes at 0x5DD8 (converter).
+- Not covered / risks: hooks run with interrupts off (a frame interrupt inside a hook is lost: FRAMES pacing at 0x7A2A; hooks run at 28 MHz); no hook hides sprites when the title, menus or other screens replace the window (not in the first 2000 frames); the no-hero path (0x9F2A JP Z) not reached; R not kept (CMP without R: the game reads no R); visiblecheck report not written yet (B2).
+
 ## Lessons
+- [local: alternate registers equal by construction here] failed: negative control 'alternate AF not kept' was never caught (2 runs): the copy's last EX AF,AF' leaves the graphic's RLD value, not buffer data, so AF' matches the plotter's anyway; replaced by 'scratch not cleared'. Warning sign: trace what each EX AF,AF' leaves before choosing a control.
+- [local: shared plotter with shifts and clipping] worked: the game's own plotter copied into the hook page and run against a clean scratch buffer gives the figure's exact pixels; the sites table pins the whole routine's bytes.
+- [local: first 2000 frames take no shifted figure] process: unit cases from captured figure states with the record's x moved one nibble reach the plotter's shifted path (EXX, EX AF,AF', RRD/RLD) the recording's start never takes.
 - [none: survey ran clean on first check] failed: none this stage.
 - [none: nothing new beyond the template flow] worked: none this stage.
 - [local: survey writer ranking named the scroller first] process: the largest back buffer writer 0x7CD4 is the 4-pixel RLD/RRD scroll of the whole buffer, not a figure composer; the figures are 0x9F16 (hero, fixed position) and 0xA992 (street people), each with a save-under erase (0x9FE6, 0xAC2D). Read the writers' code before naming a plotter.
 
 ## Friction
+- reuse (B1): [backlog] the patched-machine helpers (_Ov, _OvP, _alt, _nm, _bind, _run) were copied from el_misterio_del_nilo; a shared hooklib helper for an alt-ROM + state-page verifier would save the copy.
 - reuse: [none: nothing reused at stage 0]
 - retries: [toolkit: RLD not seen as a memory write] check refused `Evidence: 0x7D14 RLD` (the scroll's real store, RLD writes (HL)) as "touches no memory"; cited 0x7D40 LDIR of the same routine instead (notes test, no attempt spent).
 - environment: [local: release zip has no .git] the 1.2.0 zip checkout was replaced by a v1.3.0 clone with the A0 files copied across before A1 (bulk driver step).
@@ -57,3 +69,4 @@ Stage: A1 design written (bulk), B1 next. Inputs: dun_darach.z80 md5 970d6a54, d
 ## Stage log
 - 2026-12-19 stage 0 (intake: survey, gate, notes).
 - 2026-12-19 A1: design from the code (hero 0x9F16, street figures 0xA992, scroll 0x7CD4, copier 0x7908), bulk mode; checkout upgraded from the 1.2.0 zip to a v1.3.0 clone.
+- 2026-12-20 B1: sites, hooks, engine; both .nex boot; auto PASSED at 2000 frames (bulk).

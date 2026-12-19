@@ -28,7 +28,7 @@ V_SPD, V_DROP, V_N, V_SHOWN, V_HALF = 0x1F40, 0x1F41, 0x1F42, 0x1F43, 0x1F44   #
 PAGE_LEN = 0x1F60               # not-address: the state page's used part
 STRIDE, LINES = 34, 80          # not-address: back buffer bytes a line, window lines (screen y 48-127)
 TOP = 48                        # not-address: screen line of the buffer's line 0
-COLOURS = [0x00, 0xFF, 0xFF, 0x00]  # RRRGGGBB: 0 -, 1 the hero, 2 street people, 3 -
+COLOURS = [0x00, 0x00, 0x00, 0x00]  # RRRGGGBB: 1 the hero, 2 street people: black, the window ink (attr 0x28 in 99% of window cells)
 CLASS_NAMES = {1: 'hero', 2: 'street figure'}
 
 COP_CALL, COP_ENTRY = S('local.copier.call'), S('local.copier.entry')
@@ -319,6 +319,7 @@ class Rig:
         sim = self.RW(m, {})
         _bind(self.nm, sim)
         hl_call(sim, SETUP_ORG)
+        self.nm.events[:] = []                  # the start-up's sprite hiding is not a commit
 
     def run(self, get, regs, pc, stop, speed=None):
         p = _OvP(get, self.alt, self.psite, self.nm, self.state)
@@ -331,7 +332,7 @@ class Rig:
         return ok, p, sim
 
 
-def hl_call(sim, addr, sp=0xFFF0):
+def hl_call(sim, addr, sp=0xFFF0):     # not-address: the verifier's own stack for the start-up run
     R, m = sim.registers, sim.memory
     R[12] = sp
     m[sp], m[sp + 1] = 0x00, 0x00
@@ -449,7 +450,6 @@ def event(rig, pc, get, R, c, ex, pend, kind, speed=None):
             fl.append('sprite pixels not in the figure %d' % extra)
         c['figure pixels compared'] += drawn
         c[kind + 's checked'] += 1
-        c['T original ' + kind] += 0
         pend |= sp_px
         c['max staged'] = max(c['max staged'], n1)
     elif kind == 'commit':
@@ -464,8 +464,6 @@ def event(rig, pc, get, R, c, ex, pend, kind, speed=None):
         pend.clear()
     else:
         c[kind + ' checked'] += 1
-    if speed is None and rig.nm.nr.get(7, 0) & 3 != (R[0] if False else rig.nm.nr.get(7, 0)) & 3:
-        pass
     if rig.nm.c.get('upload into a shown pattern!'):
         fl.append('upload into a shown pattern')
         rig.nm.c['upload into a shown pattern!'] = 0
@@ -531,8 +529,19 @@ def unit_tests(patch, states, neg=None):
     """Every collected event again at the four incoming clocks, from a fresh hook state each: the same result,
     the caller's speed back."""
     u = collections.Counter()
+    cases = []
     for kind, lst in states.items():
         for pc, R, mem in lst:
+            cases.append((kind, pc, R, mem))
+            if kind == 'figure':                # the record's x one nibble on: the shifted path (EX AF,AF', EXX)
+                m = bytearray(mem)
+                ix = R[8] << 8 | R[9]
+                for o in (5, 7):
+                    w = (m[ix + o] | m[ix + o + 1] << 8) + 1
+                    m[ix + o], m[ix + o + 1] = w & 255, w >> 8 & 255
+                cases.append(('figure shifted', pc, R, bytes(m)))
+    for kind, pc, R, mem in cases:
+        if True:
             for speed in (0, 1, 2, 3):
                 rig = Rig(patch, mem)
                 c, ex = collections.Counter(), collections.defaultdict(list)
@@ -540,7 +549,7 @@ def unit_tests(patch, states, neg=None):
                 pend = set()
                 if kind == 'commit':
                     continue
-                ok = event(rig, pc, get, R, c, ex, pend, kind, speed)
+                ok = event(rig, pc, get, R, c, ex, pend, kind.split()[0], speed)
                 if rig.nm.nr.get(7, 0) & 3 != speed:
                     ok = False
                 u['%s speed %d %s' % (kind, speed, 'ok' if ok else 'FAIL!')] += 1
@@ -564,10 +573,10 @@ def _broken(patch, what):
         put(syms['neg_fig'], b'\x00\x00\x00')
     elif what == 'commit shows nothing':
         put(syms['neg_commit'], b'\x00\x00\x00')
-    elif what == 'alternate AF not kept':
+    elif what == 'scratch not cleared':
         q = bytearray(bytes.fromhex(h['page']))
-        i = q.find(bytes([0x08, 0xF1, 0x08]), syms['fig_make'])
-        q[i:i + 3] = b'\x00\xF1\x00'
+        i = q.find(bytes([0x7E, 0x36, 0x00]))           # tile: LD A,(HL) / LD (HL),0
+        q[i + 1:i + 3] = b'\x00\x00'
         page = q.hex()
     p = Patch(prof=prof, colours=patch.colours, page_override=page)
     if what == 'street stores left on':
@@ -577,7 +586,7 @@ def _broken(patch, what):
     return p
 
 
-NEGATIVES = ('hero not made', 'figures not made', 'commit shows nothing', 'alternate AF not kept',
+NEGATIVES = ('hero not made', 'figures not made', 'commit shows nothing', 'scratch not cleared',
              'street stores left on', 'hero store left on')
 
 

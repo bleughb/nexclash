@@ -480,7 +480,7 @@ setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
         nextreg 0x15,0x01       ; sprites on, S over L over U
         ret
 colours:                        ; RRRGGGBB: 0 -, 1 the hero, 2 street people, 3 -
-        db 0x00,0xFF,0xFF,0x00
+        db 0x00,0x00,0x00,0x00
 setup_end:
 
         SAVEBIN "dund_rom.bin",0x386E,rom_end-0x386E
