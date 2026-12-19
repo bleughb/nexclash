@@ -177,7 +177,7 @@
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/kokotoni_wilf_1984_elite_systems.py": "a92e77e2fa0170ce",
-   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextboot.py": "912853249d98276f",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
    "nexclash/runchecks.py": "2f09f0e926d842ab",
@@ -199,12 +199,6 @@
   },
   "date": "2026-12-19",
   "accepted": "kokotoni_wilf_1984_elite_systems",
-  "via": "registered",
-  "visible_colour": {
-   "method": "ULA cells compared before and after the figure attribute paint hook (0x7239)",
-   "checked": 541127,
-   "figure": 0,
-   "original": 271650
-  }
+  "via": "registered"
  }
 }
