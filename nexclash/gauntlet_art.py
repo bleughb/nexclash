@@ -183,15 +183,17 @@ def paint_front(name, scr):
     return out
 
 
-def front_banks(mem, palette, used, directory=None):
-    """Encode the paintings in the panel palette. Optional owner sheets use the same coordinates."""
+def front_rasters(mem, palette, used, directory=None):
+    """Encode the paintings in the panel palette. Optional owner sheets use the same coordinates. -> {view: 49,152
+    palette numbers} for every view in FRONT_NAMES, palette extended in place with the colours they add ('players'
+    with its live window see-through, 'heroes' whole: the medallion in the centre)."""
     from pathlib import Path
     from PIL import Image
     from .gauntlet import rgb9
     sources = front_sources(mem)
-    banks = {}
+    rasters = {}
     lookup = {palette[i]: i for i in range(1, used)}
-    for name, bank in zip(FRONT_NAMES, (32,35,38,41,41,44)):
+    for name in FRONT_NAMES:
         scr = sources['heroes' if name == 'players' else name]
         painting = paint_front(name, scr)
         def sheet_image(view):
@@ -238,24 +240,70 @@ def front_banks(mem, palette, used, directory=None):
                 palette[used] = colour
                 used += 1
             raster.append(lookup[colour])
-        if name == 'heroes':
-            # Only the 96 by 48 centre changes. Page 62 supplies its pixels
-            # when the original restores the medallion after the prompt.
-            centre = b''.join(raster[y*256+80:y*256+176] for y in range(64,112))
-            # Page 63 contains one opaque and one ULA-revealing copy of
-            # each pointer. Its native pixels flash only while selected.
-            patches = bytearray()
-            for reveal in (False, True):
-                for left, top in POINTERS:
-                    for y in range(top, top+16):
-                        for x in range(left, left+16):
-                            bits = scr[(y//64)*2048+(y%8)*256+(y//8%8)*32+x//8]
-                            patches.append(0 if reveal and bits & (128 >> (x%8)) else raster[y*256+x])
-            banks[31] = centre.ljust(8192, bytes(1)) + patches.ljust(8192, bytes(1))
+        rasters[name] = bytes(raster)
+    return rasters
+
+
+# The picture pack's entries (kind 1, numbers 1 to 5): the five pages a player sees, each whole (the hero selection
+# with its medallion), and the Layer 2 bank each is shown from.
+PACK_VIEWS = ('title', 'credits', 'instructions', 'heroes', 'controls')
+PACK_BANKS = (32, 35, 38, 41, 44)
+CENTRE = (80, 64, 96, 48)       # the hero selection's centre: x, y, width, height (the player count's prompt)
+
+
+def hero_extras(heroes, scr):
+    """What the hooks show of the hero selection besides its page: -> (the centre, 96 x 48 (page 62), the pointers'
+    opaque then ULA-revealing 16 x 16 copies (page 63)). heroes: its whole picture; scr: the game's hero screen."""
+    x0, y0, w, h = CENTRE
+    # Only the 96 by 48 centre changes. Page 62 supplies its pixels
+    # when the original restores the medallion after the prompt.
+    centre = b''.join(heroes[y*256+x0:y*256+x0+w] for y in range(y0, y0+h))
+    # Page 63 contains one opaque and one ULA-revealing copy of
+    # each pointer. Its native pixels flash only while selected.
+    patches = bytearray()
+    for reveal in (False, True):
+        for left, top in POINTERS:
+            for y in range(top, top+16):
+                for x in range(left, left+16):
+                    bits = scr[(y//64)*2048+(y%8)*256+(y//8%8)*32+x//8]
+                    patches.append(0 if reveal and bits & (128 >> (x%8)) else heroes[y*256+x])
+    return centre, bytes(patches)
+
+
+def see_through_centre(heroes):
+    """The hero selection's picture with its centre see-through: the player count's page (banks 41 to 43)."""
+    x0, y0, w, h = CENTRE
+    out = bytearray(heroes)
+    for y in range(y0, y0+h):
+        out[y*256+x0:y*256+x0+w] = bytes(w)
+    return bytes(out)
+
+
+def pack_pictures(rasters):
+    """The pack's five pictures from front_rasters: {number: 49,152 palette numbers}."""
+    return {n: rasters[v] for n, v in enumerate(PACK_VIEWS, 1)}
+
+
+def front_banks_of(pictures, mem):
+    """The Layer 2 banks 31 to 46 as the set-up's pack read leaves them from the pack's pictures {number: picture}
+    (a number missing: its pages empty, zeros): the model the hooks show from, and 1.6's banks byte for byte."""
+    banks = {b: bytes(16384) for b in range(31, 47)}
+    for n, bank in enumerate(PACK_BANKS, 1):
+        pic = pictures.get(n)
+        if pic is None:
             continue
+        if n == 4:
+            centre, patches = hero_extras(pic, front_sources(mem)['heroes'])
+            banks[31] = centre.ljust(8192, bytes(1)) + patches.ljust(8192, bytes(1))
+            pic = see_through_centre(pic)
         for k in range(3):
-            banks[bank + k] = bytes(raster[16384*k:16384*(k+1)])
+            banks[bank + k] = bytes(pic[16384*k:16384*(k+1)])
     return banks
+
+
+def front_banks(mem, palette, used, directory=None):
+    """Encode the paintings in the panel palette (front_rasters) -> the banks 31 to 46 1.6 carried in the build."""
+    return front_banks_of(pack_pictures(front_rasters(mem, palette, used, directory)), mem)
 
 
 def score_colours(cmap, font):

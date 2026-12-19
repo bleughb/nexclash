@@ -104,8 +104,9 @@ def stage(rec, src, work, *, verify=False):
         why = _stage_one(it, src, d)
         if why:
             return None, why
-    for it in rec['inputs'].get('assets', []):   # other reference files the build reads (painted art): under assets/
-        os.makedirs(os.path.join(d, 'assets'), exist_ok=True)
+    for it in rec['inputs'].get('assets', []):   # other reference files the build reads (painted art): under assets/,
+        from nexclash.reference_pack import safe_relative     # in a folder of their own when the name has one
+        os.makedirs(os.path.dirname(os.path.join(d, 'assets', safe_relative(it['name']))), exist_ok=True)
         why = _stage_one(dict(it, name=os.path.join('assets', it['name'])), src, d)
         if why:
             return None, why
