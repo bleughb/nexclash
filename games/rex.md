@@ -87,7 +87,7 @@ Moving figures: yes (likely by survey; the preview shows a ship, enemies, bullet
 - environment: [local: release zip checkout and scan usage] the batch checkout was the 1.2.0 release zip (no .git, no bulk mode); A1 re-cloned v1.3.0 and restored the A0 files by hand. scan --range on C000-FFFF of a 128K snapshot needs bankN: and fails with a traceback, not a usage line; the A1 page does not mention it.
 - hand-rolled: [none: no missing command]
 - scratch: [local: colour and gap probes kept out of the repo] B2 measured colours and hide points with two scratch replay probes (every committed figure pixel against the screen ink; commit gaps and window calls)
-- retries: [doc docs/BULK.md] B2: the check parked on "start keys needed" (no `- Pace start:` line); only docs/BULK.md names it, not the B2 page or the template, and an unpark needs the owner's words.
+- retries: [doc docs/BULK.md §The bulk look (B2)] B2: the check parked on "start keys needed" (no `- Pace start:` line); only docs/BULK.md names it, not the B2 page or the template, and an unpark needs the owner's words.
 - retries: [tool tools/mkrecord.py] B2: mkrecord stopped on "STATUS.md is out of date" (generated views) until `records views` ran, though the page says not to commit the views.
 - retries: [local: negatives reach the plotter late] B1: negative controls over the first 300 frames never reach this game's plotter (first plot after about 1000 frames): run them over the quick frames.
 
