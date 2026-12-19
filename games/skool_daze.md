@@ -7,9 +7,11 @@ Stage: 4 (owner's play test of 1.0 with his painting)   State: test copy built 2
 Inputs: reference-local/skool_daze: skooldaze-start.z80 (d0ab34e2...), skooldaze.rzx (133,033 frames), skool_daze_loading.scr, the owner's painting (record inputs); target TAP 4e86dd02...
 Branch: add-skool-daze    Commit: the branch head (record stamped 2026-12-01)    Checks: selftest --verify --stamp PASSED
 Pending user answers: the play test; characters behind speech bubbles (Open)
-Start with: the owner's notes from ~/nxc-test/Skool Daze 1.0 test/README.txt; edited paintings: its rebuild.sh
+Start with: the owner's notes from his 1.0 test copy; edited paintings: its rebuild script
 Read: this file, asm/skool_layer.inc, asm/skool_hooks.inc, nexclash/skool_daze.py, nexclash/skool_paint.py
 Open: bubbles in front of characters (copper plan, Open); Back to Skool on the same shared parts
+Blocked (2026-12-19): the reference files are in no reference folder, so the record is marked `blocked` and is not rebuilt
+or verified by the checks; clear the flag and run `selftest.py --game skool_daze --verify --stamp` once they are.
 
 ## Facts (basis: the intake, the survey, work/model.py over the whole recording, disassembly)
 - 48K, IM 1, interrupts on; the main loop waits for FRAMES to change (0x67C2): one update per frame at most.
@@ -41,7 +43,7 @@ Open: bubbles in front of characters (copper plan, Open); Back to Skool on the s
 ## Decisions
 - 2026-12-01 (brief): every character a sprite; scenery, bubbles, panel on the ULA; depth among characters the game's
   (character order); characters in front of speech bubbles (the rare overlap above); colours = the proposal in
-  ~/nxc-test/Skool Daze colours/ until the owner answers; mask edge black (the game's own edge, not an added outline).
+  the owner's colours folder until the owner answers; mask edge black (the game's own edge, not an added outline).
 - Hooks keep every register, R and memory but the screen (exact); one exception, the RNG (Equivalence below).
 - 2026-12-01 (owner: "go ahead" with his painting): one look. Colour clash fix on = his painted figures over his
   painted school; off = the original. No Enhanced line, no proposal colours left. Figures: each pose's pixels from
@@ -214,6 +216,9 @@ for byte; frame_key is canonical over mirroring, so one painting serves both.
   and its right neighbour until a refresh redraws them (dirty bit) shows chalk exactly when the game shows it.
 - [card patch.layer2-scenery-ring §Verification] Bugs the OverSpec picture showed (stripes, stale bubbles) were found in minutes by dumping
   Layer 2 and the ULA through scenario read_memory answers; the verifier then made each a check.
+
+## Lesson use
+- [none: no shared lesson was read; the lessons above were found in this game]
 
 ## Friction
 - reuse: [local: a run-folder script, now the verifier's screen_check] work/model.py (background + characters vs the

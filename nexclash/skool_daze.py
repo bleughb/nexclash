@@ -18,6 +18,7 @@ import json
 import os
 
 from . import enginekit
+from . import runchecks
 from .hooklib import CMP_R
 
 RECORD = 'skool_daze'
@@ -36,13 +37,6 @@ def load_profile():
 
 def _profile_path():
     return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
-def is_skool_daze(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 class Game:
@@ -512,7 +506,7 @@ _SIM = []
 
 def _sim():
     if not _SIM:
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator          # the shared pool
         _SIM.append(_rw_simulator())
     return _SIM[0]
 
@@ -1377,7 +1371,7 @@ def build(z80, out, name, say=print, colours=None):
         data = open(scr, 'rb').read()
         if hashlib.md5(data).hexdigest() != LOADING[1]:
             raise ValueError('%s is not the original tape\'s loading screen' % scr)
-        from .booty import loading_nex
+        from .enginekit import loading_nex     # the shared pool
         ld = os.path.join(out, name + '_sprites_loading.nex')
         open(ld, 'wb').write(loading_nex(open(spr, 'rb').read(), data))
         say('Loading   : %s  %s  (the tape\'s loading screen, 6912 bytes)' % (os.path.basename(ld), md5(ld)))
@@ -1409,6 +1403,8 @@ def auto(a, z80, name, out, say):
                 missed.append(nm)
         if missed:
             fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
+        runchecks.negatives(runchecks.RUN, {nm: nm not in missed for nm, _q in negative_patches(patch)},
+                            name='negative controls (%s)' % os.path.basename(r))
         say('Units     : %s; negative controls: %d of %d caught' % (
             ', '.join('%s %d' % (k, v) for k, v in sorted(u.items()) if not k.startswith('  ')),
             len(negative_patches(patch)) - len(missed), len(negative_patches(patch))))

@@ -6,6 +6,22 @@
  "engine": "skool_daze",
  "representative": true,
  "reference": "skool_daze",
+ "blocked": {
+  "reason": "reference files not available (snapshot, recording, owner paintings): not rebuilt or verified since",
+  "since": "2026-12-19",
+  "missing": [
+   "skool_daze/skool_daze.z80",
+   "skool_daze/skooldaze.rzx",
+   "skool_daze/skool_daze_PAINTING_SPRITES_painted.png",
+   "skool_daze/skool_daze_PAINTING_SPRITES_layout.json",
+   "skool_daze/back_to_skool_PAINTING_SPRITES_painted.png",
+   "skool_daze/back_to_skool_PAINTING_SPRITES_layout.json",
+   "skool_daze/skool_daze_SCHOOL_painted_next.png",
+   "skool_daze/skool_daze_SCHOOL.png",
+   "skool_daze/skool_daze_SCHOOL_layout.json",
+   "skool_daze/skool_daze.pok"
+  ]
+ },
  "inputs": {
   "snapshot": {
    "name": "skool_daze.z80",
