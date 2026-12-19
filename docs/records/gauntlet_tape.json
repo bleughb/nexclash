@@ -59,7 +59,9 @@
  "shared_data": [
   "asm/lib/hlib_speed.asm",
   "asm/lib/hlib_r.asm",
-  "asm/lib/hlib_pace.asm"
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/nxb_reader.asm",
+  "asm/lib/dzx0.inc"
  ],
  "rebuild": {
   "args": [],
@@ -72,26 +74,34 @@
   ],
   "auto_record": false,
   "minutes": 5,
-  "note": "The recording runs 2,153 frames of original front-end code. The hand-over unit checks both main-game blocks, permitted hook sites and other memory. A negative removes the copy. The separate OverSpec NXC route exercises the new display hooks and both selections. The gameplay recording and projectile checks belong to gauntlet."
+  "note": "The recording runs 2,153 frames of original front-end code. The hand-over unit checks both main-game blocks, permitted hook sites and other memory. A negative removes the copy. The separate OverSpec NXC route exercises the new display hooks and both selections. The gameplay recording and projectile checks belong to gauntlet. 1.7: the recording also runs on the Painted scenery builds, with the pages the pack read leaves; the read itself by gauntlet.setup_cases."
  },
  "outputs": {
   "sprites": {
    "file": "gauntlet_start_sprites.nex",
-   "md5": "1f85f1f5e90ebd88a0834c55083b7d32"
+   "md5": "9a2f2559f3ef7f238600272796818bd6"
   },
   "steady": {
    "file": "gauntlet_start_steady.nex",
-   "md5": "7d4764097c74bfcb342e54bf3cb5b9dc"
+   "md5": "2703cb61eab5d70eebfe1d8b692b579c"
+  },
+  "painted": {
+   "file": "gauntlet_start_painted.nex",
+   "md5": "699d9c57edbda959074164d23e22d33c"
+  },
+  "steady_painted": {
+   "file": "gauntlet_start_steady_painted.nex",
+   "md5": "5cfb1eb624f35ef6c591b45a16da02dc"
   }
  },
  "repro": [],
  "status": {
   "title": "Gauntlet (from the tape)",
   "engine_col": "gauntlet (gauntlet.md)",
-  "build": "1.4 test copy. Painted weapons, fireballs and rocks. Title, credits, instructions, player and control selections on Layer 2.",
-  "software": "2,153 front-end frames at both speeds. Two handover checks and one fault detected. All 512 trainer and pace combinations matched. The OverSpec cartridge run covered both player selections, all four score tables, live initials and level one.",
+  "build": "1.7 (2026-12-16): the base (sprites 9a2f2559, steady 2703cb61) keeps the painted playfield and panel; the front end's five painted pages are in gauntlet_start.nxb (5 entries, nxc.layer2-256x192-zx0@1), read once at the start behind Painted scenery (painted 699d9c57, steady_painted 5cfb1eb6). Here the front end is painted without the owner's sheets, which this reference does not hold.",
+  "software": "2,153 front-end frames on the base, Steady, Painted scenery and both: IDENTICAL. Two handover checks and one fault detected. The pack read on a model card: 19 cases, 9 broken readers caught. 1.7 (2026-12-16): OverSpec under NextZXOS with the pack, without it, damaged, another game's, the line off and the release candidate; round trip byte for byte; not stamped.",
   "hardware": "KS3 (System/Next 26.11a): 1.4 played by the owner 2026-11-29, good; 1.5 (owner-edited title and hero screens) checked by the owner in OverSpec, looks great",
-  "next": "Published as jattree/nxc Gauntlet 1.5 (owner edits to the title and hero screens live in the private gauntlet_front folder).",
+  "next": "The stamp (selftest --game gauntlet_tape --verify --stamp); the owner plays 1.7 with Painted scenery on a Next; the owner's gauntlet_front sheets beside gauntlet_start.z80 in the reference.",
   "evidence": {
    "hardware": {
     "level": "played on hardware",
