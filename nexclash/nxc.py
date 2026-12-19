@@ -56,7 +56,7 @@ BIG_TAG = b'SET3'; BIG_CARRIER_INDEX = 254; BIG_TABLE_INDEX = 253   # an option 
 BIG_KINDS = (KIND_COLOURS, KIND_LANGUAGE); NEXT_1MB = 47; NEXT_2MB = 111   # what a SET3 may be, in this version; the highest 16K bank of each Next
 NEEDS_HELP = 'Needs a 2MB Next'                     # the help a reader shows on the line of an option the machine has too little memory for
 TEXT_READ = 252; CREDIT_NAME = 32  # what a loader reads of INF1, and keeps of a name
-FIX_LABEL = 'Colour clash fix'; FIX_LABEL_MAX = 25; COLOURS_LABEL = 'Enhanced colours'; COLOURS_LABEL_MAX = 16; MENU_KEYS = ('publisher', 'patch_by', 'colours_by', 'fix_label', 'colours_label', 'version', 'game_language_name', 'build_screen', 'colours_on', 'stock_graphics')   # the main line's name without INF1's fix_label
+FIX_LABEL = 'Colour clash fix'; FIX_LABEL_MAX = 25; COLOURS_LABEL = 'Enhanced colours'; COLOURS_LABEL_MAX = 16; MENU_KEYS = ('publisher', 'patch_by', 'colours_by', 'fix_label', 'main_line', 'colours_label', 'version', 'game_language_name', 'build_screen', 'colours_on', 'stock_graphics', 'toggle_on_1', 'toggle_on_2', 'toggle_on_3', 'toggle_on_4')   # the main line's name without INF1's fix_label
 VERSION_MAX = 8; DESC_FIXED = 1; DESC_VERSION = 2; DESC_RULES = 4; DESC_LANG = 8   # INF1's version, shown as v and it; the description's flags
 LANGUAGE_NAME_MAX = 12   # INF1's game_language_name: the Language line's value with no language set chosen, as a set's name is cut
 RULES_TAG = b'OPR1'; RULES_MAX = 32; RULE_SIZE = 5; RULE_EXCLUDES = 1; RULE_NEEDS = 2; RULE_MENU_ONLY = 0x80   # OPR1: which options go together
@@ -850,6 +850,8 @@ def import_pok(f, game_path, pok_text, publisher=None, skipped=None, only=None, 
             body = b'publisher=%s\n' % publisher.encode() + text_
             label = next((l[10:] for l in body.split(b'\n') if l.startswith(b'fix_label=')), b'')
             if not fix_label_seen(body, label.decode()): raise Wrong('fix_label must end within the first %d bytes of INF1' % TEXT_READ)
+            main = next((l[10:] for l in body.split(b'\n') if l.startswith(b'main_line=')), b'')
+            if not fix_label_seen(body, main.decode(), b'main_line'): raise Wrong('main_line must end within the first %d bytes of INF1' % TEXT_READ)
             clabel = next((l[14:] for l in body.split(b'\n') if l.startswith(b'colours_label=')), b'')
             if not fix_label_seen(body, clabel.decode(), b'colours_label'): raise Wrong('colours_label must end within the first %d bytes of INF1' % TEXT_READ)
             ver = next((l[8:] for l in body.split(b'\n') if l.startswith(b'version=')), b'')
@@ -1136,12 +1138,14 @@ def make(z80, nex, target, info, nonce=None, level=None, rom=0, proof=None, colo
         if not fix_label_seen(text(info), stock, b'stock_graphics'):
             raise Wrong('stock_graphics must fit in the menu metadata window')
     if info.get('fix_label') not in (None, ''): check_fix_label(info['fix_label'])
+    if info.get('main_line') not in (None, ''): check_main_line(info['main_line'])
     if info.get('colours_label') not in (None, ''): check_fix_label(info['colours_label'], 'colours label', COLOURS_LABEL_MAX)
     if info.get('colours_on') not in (None, ''):
         check_fix_label(info['colours_on'], 'colours on', COLOURS_LABEL_MAX)
         if len(colours or {}) != 1: raise Wrong('colours_on is for a patch whose colours line offers one colour set, not a SET3')
     if info.get('version') not in (None, ''): check_version(info['version'])
     if not fix_label_seen(text(info), info.get('fix_label')): raise Wrong('fix_label must end within the first %d bytes of INF1' % TEXT_READ)
+    if not fix_label_seen(text(info), info.get('main_line'), b'main_line'): raise Wrong('main_line must end within the first %d bytes of INF1' % TEXT_READ)
     if not fix_label_seen(text(info), info.get('colours_label'), b'colours_label'): raise Wrong('colours_label must end within the first %d bytes of INF1' % TEXT_READ)
     if not fix_label_seen(text(info), info.get('colours_on'), b'colours_on'): raise Wrong('colours_on must end within the first %d bytes of INF1' % TEXT_READ)
     if not fix_label_seen(text(info), info.get('version'), b'version'): raise Wrong('version must end within the first %d bytes of INF1' % TEXT_READ)
@@ -2102,17 +2106,26 @@ def pak_refusal(header, m0, sp, pc):
     if pc < PAK_ENTRY: return 'its start address is not in its entry bank'
     return None
 
-def apply_enter(f, game, chosen=None, colours=None, language=None, toggles=(), ram_top=NEXT_2MB):
+def apply_enter(f, game, chosen=None, colours=None, language=None, toggles=(), ram_top=NEXT_2MB, pack_path=None):
     """What the dot command writes on ENTER with the clash fix on, on a Next whose highest 16K bank is ram_top, with an
-    8K page to spare: the packed .nex when the build can be packed, otherwise the bare .nex."""
-    return apply_packed(f, game, chosen, colours, language, toggles, ram_top) or \
+    8K page to spare: the packed .nex when the build can be packed, otherwise the bare .nex. pack_path: the pack's
+    absolute path, its check passed: with its toggle on, written at nxb's BANK:OFFSET (with_pack_path)."""
+    d = apply_packed(f, game, chosen, colours, language, toggles, ram_top) or \
         apply(f, game=game, colours=colours, chosen=chosen, language=language, toggles=toggles, ram_top=ram_top)
+    return with_pack_toggle(f, d, toggles, pack_path)
+
+def with_pack_toggle(f, nex, toggles, pack_path):
+    """A bare or packed .nex with the pack's path in, as the dot command writes it after the output's CRC: only with the
+    pack's toggle among toggles and a path, its check passed."""
+    p = pack_of(f)
+    return nex if pack_path is None or p is None or p['name'] not in (toggles or ()) else with_pack_path(f, nex, pack_path)
 
 def pak_trainer_banks(f, ram_top):
     """The banks any trainer the menu offers changes, chosen or not: a packed .nex writes them whole, so that a build kept
-    by the dot command's cache can take any of them later."""
+    by the dot command's cache can take any of them later; and the bank of a pack's path (pack_bank), so that the dot
+    command can write the path into the file."""
     shown = sum(1 for line in menu_lines(f, NEXT_2MB if ram_top is None else ram_top) if line[0] == 0)
-    return {b for b, _, _ in chosen_pokes(f, list(range(1, shown + 1)))}
+    return {b for b, _, _ in chosen_pokes(f, list(range(1, shown + 1)))} | ({pack_bank(f)} - {None})
 
 def pak_chunks(f, st, info, header, m0, ram_top, pokes, shadow_high=False):
     """({bank: its chunk's stream} for each bank the stub can apply a chosen set's chunk to, the three 8K pages it decodes
@@ -2303,21 +2316,22 @@ def wrap_help(text):
     if len(text) > HELP_MAX: raise Wrong('help does not fit two rows of %d: %r' % (MENU_ROW, text))
     return text
 
-def menu_lines(f, ram_top=None):
+def menu_lines(f, ram_top=None, on_labels=True):
     """The menu's lines as every reader shows them: [(kind, name, help key, payload)], kind 0 trainer, 1 the main line, 2 a
     kind of set (payload its SET2 entries, or its one SET3), 3 a toggle (payload its entry); trainers (payload their POKEs)
     fill what the main line, the kinds and the toggles leave of ten, at most TRAINERS_SHOWN. ram_top: a menu .nex for a
     machine whose highest 16K bank that is leaves out a SET3 option that needs more, as a reader before SET3 does; None
-    keeps it."""
+    keeps it. on_labels False: a toggle's line under its set's own name even with INF1's toggle_on_N (a menu .nex's stub
+    does not invert a line, so it shows what a reader before the key shows)."""
     kinds = [(KIND_NAMES_SET[k], (colours_on(f) or colours_label(f)) if k == KIND_COLOURS else 'Language', [e for e in offered(f, k, big=True) if fits(f, e, ram_top)])
              for k in (KIND_COLOURS, KIND_LANGUAGE)]
     kinds = [x for x in kinds if x[2]]
     tg = [e for e in sets(f) if e['kind'] in TOGGLE_KINDS and e['base'] == BASE_SPRITE][:TOGGLES_MAX]
     room = min(TRAINERS_SHOWN, MENU_LINES - 1 - len(kinds) - len(tg))
     out = [(0, t[1], 'trainer_%d' % (n + 1), t[2]) for n, t in enumerate(trainers(f)[:room])]
-    out.append((1, fix_label(f), 'fix', None))
+    if has_main_line(f): out.append((1, fix_label(f), 'fix', None))   # room keeps its place: every reader shows the same trainers
     out += [(2, label, key, es) for key, label, es in kinds]
-    out += [(3, e['name'].decode('ascii', 'replace'), 'toggle_%d' % (n + 1), e) for n, e in enumerate(tg)]
+    out += [(3, (on_labels and toggle_on(f, e)) or e['name'].decode('ascii', 'replace'), 'toggle_%d' % (n + 1), e) for n, e in enumerate(tg)]
     return out
 
 def set_help(f, game, texts):
@@ -2375,11 +2389,13 @@ def menu_presets(f, chosen=None, colours=None, language=None, toggles=(), ram_to
         if broken: raise Wrong('the menu cannot start like that: %s' % rule_text(f, broken[0]))
     return out
 
-def menu_description(f, st=None, presets=None, ram_top=None):
+def menu_description(f, st=None, presets=None, ram_top=None, pack_why=None):
     """(the description firmware/menu.asm draws, the data its lines point at) for a menu .nex, its lines starting in the
     states presets gives ({line: state}, off without). Without st (the patch's key), sets and toggles get no data. A SET3
-    option carries only its chunks for the banks the base lists: the menu .nex holds its own banks already."""
-    lines = menu_lines(f, ram_top); helps = help_texts(f)
+    option carries only its chunks for the banks the base lists: the menu .nex holds its own banks already. pack_why: the
+    pack's check failed, for that reason (PACK_HELP): its toggle's line says so as its help."""
+    lines = menu_lines(f, ram_top, on_labels=False); helps = help_texts(f)
+    pack = pack_of(f) if pack_why else None
     title = next((t['title'] for t in targets(f) if t.get('title')), b'') or b''
     pub = inf1_value(f, 'publisher') or b''
     colours = (inf1_value(f, 'colours_by') or b'') if any(k == 2 and key == 'colours' for k, _, key, _ in lines) else b''
@@ -2395,6 +2411,7 @@ def menu_description(f, st=None, presets=None, ram_top=None):
     for i, (kind, name, key, payload) in enumerate(lines):
         d += bytes((kind, 1 if kind == 1 else (presets or {}).get(i, 0), len(payload) if kind == 2 else 0))
         help_ = (inv and key == 'colours' and helps.get('colours_on')) or helps.get(key, '')
+        if pack and key == 'toggle_%d' % (pack['toggle'] + 1): help_ = PACK_HELP[pack_why]
         d += menu_text(name.encode(), 25) + b'\0' + menu_text(help_.encode(), HELP_MAX) + b'\0'
         if kind == 2:
             for e in payload: d += menu_text(e['name'], 25) + b'\0'
@@ -2435,18 +2452,20 @@ def set_or_poke_touches(f, st, bank, lo, hi, ram_top=None):
                 if b == bank and any(lo <= o < hi for o in chunk_offsets(chunk)): return True
     return False
 
-def apply_menu(f, game, chosen=None, colours=None, language=None, toggles=(), ram_top=None):
+def apply_menu(f, game, chosen=None, colours=None, language=None, toggles=(), ram_top=None, pack_path=None, pack_why=None):
     """The .nex that carries its menu (spec, "A .nex that carries its menu"): the bare .nex with nothing chosen, its header
     changed to start the stub, then the menu banks: the stub, its parameters and the description, then the data. The
     choices, as apply takes them, are where its menu starts. With a SET3 option the machine has the memory for (ram_top,
-    None for any), the bare part is its carrier, and the menu banks start above its need."""
+    None for any), the bare part is its carrier, and the menu banks start above its need. As the dot command writes it for
+    a patch with a pack: pack_path, its check passed, written at nxb's BANK:OFFSET whatever the toggle; pack_why, it failed, and
+    why (PACK_HELP), the toggle's help."""
     presets = menu_presets(f, chosen, colours, language, toggles, ram_top)
     big = [e for k, _, _, p in menu_lines(f, ram_top) if k == 2 for e in p if e.get('big')]
     bare = apply(f, game=game, carrier=bool(big), ram_top=ram_top)
     opened = check_key(f, game); st, bl = opened[:2]
     header = bytearray(bare[:512])
     m0 = option_top(f, big[0] if big else None) + 1
-    desc, data = menu_description(f, st, presets, ram_top)
+    desc, data = menu_description(f, st, presets, ram_top, pack_why)
     stub = bytearray(stub_binary(rules_of(f) is not None, bool(desc[0] & DESC_LANG)))
     if len(stub) + len(desc) > STUB_DESC_END: raise Wrong('the menu is too big for its bank')
     count = 1 + -(-len(data) // BANK); top = m0 + count - 1
@@ -2472,7 +2491,8 @@ def apply_menu(f, game, chosen=None, colours=None, language=None, toggles=(), ra
     if top > 47: header[8] = 1
     m0_bank[:len(stub) + len(desc)] = stub + desc
     banks = [bytes(m0_bank)] + [data[i:i + BANK].ljust(BANK, b'\0') for i in range(0, len(data), BANK)]
-    return bytes(header) + bare[512:] + b''.join(banks)
+    out = bytes(header) + bare[512:] + b''.join(banks)
+    return out if pack_path is None or pack_why else with_pack_path(f, out, pack_path)
 
 def inf1_value(f, key):
     """An INF1 line as a loader takes it: from the first TEXT_READ bytes, ended by a newline; otherwise None."""
@@ -2503,6 +2523,15 @@ def fix_label(f):
     if not v: return FIX_LABEL
     return ''.join(chr(c) if 32 <= c < 127 else '?' for c in v[:FIX_LABEL_MAX])
 
+def has_main_line(f):
+    """Whether the menu has its main line. INF1's main_line=none: the patch is always the rebuilt NexClash game (a game with
+    no colour to clash and no reason to play the original from the patch), so no line is shown and nothing turns it off;
+    absent, empty or cut off: the line, as always."""
+    return inf1_value(f, 'main_line') != b'none'
+
+def check_main_line(v):
+    if v != 'none': raise Wrong('main_line is none (the menu has no main line) or absent')
+
 def colours_label(f):
     """The menu's colours line as a loader names it: INF1's colours_label, read as fix_label is, or COLOURS_LABEL if the
     key is absent, empty or cut off. For a patch whose colour option is not colours: painted backgrounds, say."""
@@ -2517,6 +2546,18 @@ def colours_on(f):
     if len(offered(f, KIND_COLOURS, big=True)) != 1: return ''
     v = inf1_value(f, 'colours_on') or b''
     return ''.join(chr(c) if 32 <= c < 127 else '?' for c in v[:COLOURS_LABEL_MAX])
+
+def toggle_on(f, e):
+    """INF1's toggle_on_N for toggle e (N its choice; spec, "INF1"): the line's name, the line then reading [ ON] with
+    its set not chosen and [OFF] with it, the other way round; '' when absent, empty or cut off."""
+    if not 1 <= e['choice'] <= 4: return ''
+    v = inf1_value(f, 'toggle_on_%d' % e['choice']) or b''
+    return ''.join(chr(c) if 32 <= c < 127 else '?' for c in v[:COLOURS_LABEL_MAX])
+
+def check_toggle_on(f, n):
+    """Wrong unless the patch offers a toggle of choice n, as toggle_on_N needs."""
+    if not any(e['choice'] == n for e in sets(f) if e['kind'] in TOGGLE_KINDS and e['base'] == BASE_SPRITE):
+        raise Wrong('toggle_on_%d is for a patch with a toggle of choice %d' % (n, n))
 
 def check_colours_on(f):
     """Wrong unless the patch's colours line offers exactly one set, a SET2, as colours_on needs."""
@@ -2600,9 +2641,125 @@ def set_version(f, game, version):
         out.append([t, body])
     return seal(f[:CHECK_AT], out, st)
 
+# ---------------------------------------------------------------- a picture pack beside the patch (.nxb)
+
+PACK_KEY = 'nxb'        # INF1, right after the menu's lines: nxb=GAME_ID FITS CHOICE BANK:OFFSET
+PACK_READ = TEXT_READ   # a loader reads it in INF1's first 252 bytes, as the menu's lines; a line cut off there is absent
+PACK_AREA = 256         # the bytes at nxb's BANK:OFFSET: zero as built; the pack's absolute path, then zeros, once it passed
+PACK_EXT = '.nxb'
+NXB_MAGIC = b'NXBP'; NXB_HEADER = 512; NXB_ENTRY = 16; NXB_MACHINE = 'spectrum-next'
+NXB_FIELDS = (('target_system', 24, 64), ('game_id', 88, 128), ('fits', 216, 64))      # what the menu's check reads
+GAME_ID_RULE = r'[a-z0-9]+(-[a-z0-9]+)*-[0-9]{4}'; FITS_RULE = r'[a-z][a-z0-9._-]*'
+PACK_HELP = {'missing': 'Needs its .nxb beside the patch', 'damaged': 'Its .nxb pack is damaged',
+             'other': 'The .nxb is for another build', 'long': 'The path to its .nxb is too long'}   # the line's help when it is N/A
+
+def inf1_head(f, limit=PACK_READ):
+    """INF1's lines in its first limit bytes, as a loader reads them: {key: value}, the first of a key winning, a line not
+    ended by a newline within them absent."""
+    text = dict(blocks(f)[1]).get(b'INF1', b'')[:limit]
+    out = {}
+    for line in text.split(b'\n')[:-1]:
+        k, eq, v = line.partition(b'=')
+        if eq: out.setdefault(k.decode('latin-1'), v.decode('latin-1'))
+    return out
+
+PACK_SHAPE = r'([^ ]+) ([^ ]+) ([0-9]{1,3}) ([0-9]{1,3}):([0-9]{1,5})'   # as a loader reads nxb's value
+
+def parse_pack(v):
+    """nxb's value as a loader reads it: (game_id, fits, choice, bank, offset), or None if it is not GAME_ID FITS CHOICE
+    BANK:OFFSET, single spaces between, decimal numbers, with the 256 bytes within a 16K bank below 112."""
+    m = re.fullmatch(PACK_SHAPE, v or '')
+    if not m: return None
+    game_id, fits, choice, bank, off = m.group(1), m.group(2), int(m.group(3)), int(m.group(4)), int(m.group(5))
+    return (game_id, fits, choice, bank, off) if bank < 112 and off + PACK_AREA <= BANK else None
+
+def pack_toggles(f):
+    return [e for e in sets(f) if e['kind'] in TOGGLE_KINDS and e['base'] == BASE_SPRITE][:TOGGLES_MAX]
+
+def pack_of(f):
+    """INF1's nxb key as a loader takes it, or None for a patch without a pack: dict(game_id, fits, choice, toggle (its
+    index among the toggles the menu offers), name (its line's), bank, offset). A loader takes a pack only when the value
+    has its shape (parse_pack) and CHOICE is the choice of a toggle the menu offers whose kind is 3 (it changes only what
+    is shown). It does not check GAME_ID or FITS against their rules: a pack's header that is not the same fails."""
+    v = parse_pack(inf1_head(f).get(PACK_KEY))
+    if v is None: return None
+    game_id, fits, choice, bank, off = v
+    tg = pack_toggles(f)
+    at = next((n for n, e in enumerate(tg) if e['choice'] == choice), None)
+    if at is None or tg[at]['kind'] != KIND_TOGGLE: return None
+    return dict(game_id=game_id, fits=fits, choice=choice, toggle=at, name=tg[at]['name'].decode('ascii', 'replace'),
+                bank=bank, offset=off)
+
+def pack_bank(f):
+    """The bank of nxb's BANK:OFFSET, which a packed .nex writes whole, as a trainer's; None without a pack."""
+    p = pack_of(f)
+    return None if p is None else p['bank']
+
+def nxb_check(nxb, pack):
+    """The menu's check of a pack's first 512 bytes and its length against the patch's nxb key (pack, as pack_of gives):
+    None when it passes, or why the line is N/A: 'damaged' or 'other' (PACK_HELP). The codec is not checked here: the
+    patch's fits changes whenever it does, and the game's reader checks it at first use."""
+    h = nxb[:NXB_HEADER]
+    if len(h) < NXB_HEADER or h[:4] != NXB_MAGIC: return 'damaged'
+    hsize, length, _, esize = struct.unpack_from('<HIHH', h, 6)
+    if hsize != NXB_HEADER or esize != NXB_ENTRY or zlib.crc32(h[:508]) & 0xFFFFFFFF != struct.unpack_from('<I', h, 508)[0] or length != len(nxb):
+        return 'damaged'
+    if h[4] != 1: return 'other'
+    text = {}
+    for name, off, size in NXB_FIELDS:
+        raw = h[off:off + size]
+        if 0 not in raw: return 'other'
+        text[name] = raw[:raw.index(0)]
+    if NXB_MACHINE.encode() not in text['target_system'].split(b','): return 'other'
+    for name in ('game_id', 'fits'):
+        if text[name] != pack[name].encode('latin-1'): return 'other'
+    return None
+
+def pack_path_bytes(path):
+    """The 256 bytes for the pack's absolute path: the path, then zeros. Wrong if it is longer than 255."""
+    b = path.encode('latin-1')
+    if len(b) >= PACK_AREA or 0 in b: raise Wrong('the pack\'s path is 1 to %d characters' % (PACK_AREA - 1))
+    return b + bytes(PACK_AREA - len(b))
+
+def with_pack_path(f, nex, path):
+    """The .nex (bare, packed or carrying its menu) with the pack's path at nxb's BANK:OFFSET: where the dot command writes it,
+    after the header, the screen and the 16K of each bank the .nex's own header lists before it in .nex order. Unchanged
+    without a pack, or if the bank is not in it."""
+    p = pack_of(f)
+    if p is None or not nex[18 + p['bank']]: return nex
+    at = 512 + screen_size(nex[10]) + BANK * sum(1 for b in ORDER[:ORDER.index(p['bank'])] if nex[18 + b]) + p['offset']
+    out = bytearray(nex)
+    out[at:at + PACK_AREA] = pack_path_bytes(path)
+    return bytes(out)
+
+def check_pack_key(f, game, value):
+    """Wrong if INF1's nxb key cannot be value for this patch: GAME_ID FITS CHOICE BANK:OFFSET, single spaces between;
+    GAME_ID and FITS by their rules (spec/NXB-FORMAT.md, "Header"); CHOICE the choice of a toggle the menu offers that
+    changes only what is shown; BANK:OFFSET a place in a bank the .nex lists whose 256 bytes are zero as built and that
+    no trainer, set or toggle changes."""
+    words = value.split(' ')
+    if len(words) != 4: raise Wrong('nxb is GAME_ID FITS CHOICE BANK:OFFSET, with single spaces between, such as nxb=3d-stock-car-championship-1988 stock-car-3d.circuits.1 3 13:1024')
+    game_id, fits, choice, place = words
+    if not (re.fullmatch(GAME_ID_RULE, game_id) and len(game_id) <= 127):
+        raise Wrong('nxb\'s GAME_ID is lower-case words and digits joined by -, ending in the year, such as 3d-stock-car-championship-1988; at most 127 characters')
+    if not (re.fullmatch(FITS_RULE, fits) and len(fits) <= 63):
+        raise Wrong('nxb\'s FITS starts with a lower-case letter, then lower-case letters, digits, ., _ or -; at most 63 characters')
+    tg = pack_toggles(f)
+    e = next((e for e in tg if str(e['choice']) == choice), None)
+    if not re.fullmatch(r'[0-9]{1,3}', choice) or e is None: raise Wrong('nxb\'s CHOICE is the choice of a toggle the menu offers: %s' % (', '.join('%d (%s)' % (e['choice'], e['name'].decode('ascii', 'replace')) for e in tg) or 'this patch has none'))
+    if e['kind'] != KIND_TOGGLE: raise Wrong('nxb\'s CHOICE must be a toggle that changes only what is shown, not the game logic')
+    v = parse_pack(value)
+    if v is None: raise Wrong('nxb\'s BANK:OFFSET is in decimal, the bank below 112 and OFFSET + %d at most %d' % (PACK_AREA, BANK))
+    bank, off = v[3], v[4]
+    bare = apply(f, game=game)
+    if not bare[18 + bank]: raise Wrong('nxb\'s bank %d is not one the .nex lists' % bank)
+    at = 512 + screen_size(bare[10]) + BANK * sum(1 for b in ORDER[:ORDER.index(bank)] if bare[18 + b]) + off
+    if any(bare[at:at + PACK_AREA]): raise Wrong('nxb\'s %d bytes at %d:%d are not zero in the build' % (PACK_AREA, bank, off))
+    if set_or_poke_touches(f, check_key(f, game)[0], bank, off, off + PACK_AREA): raise Wrong('a trainer, set or toggle changes nxb\'s bytes at %d:%d' % (bank, off))
+
 NOTE_MAX = 1024     # INF1's notes, enhanced_N, changes and tested: one line each, for the .nfo
-INFO_KEYS = ('publisher', 'patch_by', 'colours_by', 'fix_label', 'colours_label', 'version', 'game_language_name', 'build_screen', 'colours_on', 'build', 'nex_md5', 'nexclash', 'credit',
-             'game_language', 'language_codes', 'text_by', 'trainers_played', 'cheats_source', 'notes', 'changes', 'tested', 'colours_default')   # and enhanced_N
+INFO_KEYS = ('publisher', 'patch_by', 'colours_by', 'fix_label', 'main_line', 'colours_label', 'version', 'game_language_name', 'build_screen', 'colours_on', 'toggle_on_1', 'toggle_on_2', 'toggle_on_3', 'toggle_on_4', 'build', 'nex_md5', 'nexclash', 'credit',
+             'game_language', 'language_codes', 'text_by', 'trainers_played', 'cheats_source', 'notes', 'changes', 'tested', 'colours_default', PACK_KEY)   # and enhanced_N
 NOTE_KEYS = ('notes', 'changes', 'tested')
 PACE_TARGETS = {'ORIGINAL': 'original', 'SLOWDOWN REMOVED': 'slowdown removed', 'TURBO': 'turbo'}
 CHANGE_SEP = ' | '; PACE_SEP = '; '
@@ -2648,7 +2805,9 @@ def check_field(key, value):
         return
     if '\n' in value or not value.isascii() or not value.isprintable(): raise Wrong('%s must be one line of printable ASCII' % key)
     if key == 'fix_label': check_fix_label(value)
+    elif key == 'main_line': check_main_line(value)
     elif key in ('colours_label', 'colours_on'): check_fix_label(value, key.replace('_', ' '), COLOURS_LABEL_MAX)
+    elif re.fullmatch(r'toggle_on_[1-4]', key): check_fix_label(value, 'toggle on', COLOURS_LABEL_MAX)
     elif key == 'version': check_version(value)
     elif key == 'build_screen' and value != 'nex' and not (value.isdigit() and len(value) <= 5 and int(value) < 65536): raise Wrong('build_screen is the offset in the game file of a 6912-byte screen, 0 to 65535, or nex (the patch holds a ULA loading screen)')
     elif key == 'game_language_name': check_language_name(value)
@@ -2675,12 +2834,15 @@ def check_ula_screen(bl):
 def set_field(f, game, key, value):
     """The patch with one field of INF1 or PRF1 set, or removed if value is '': the same nonce and encrypted blocks, with a
     new check value, as credit and version do. INF1 keeps the menu's lines (MENU_KEYS) first, and refuses a change that
-    would end them past the first TEXT_READ bytes, where a loader would not see them; another field goes after them."""
+    would end them past the first TEXT_READ bytes, where a loader would not see them; then the pack's key (PACK_KEY),
+    which must end within the first PACK_READ too; another field goes after them."""
     block_tag, key = field_place(f, key)
     check_field(key, value)
     if key == 'colours_on' and value: check_colours_on(f)
+    if key.startswith('toggle_on_') and value: check_toggle_on(f, int(key[-1]))
     st, bl = check_key(f, game)[:2]
     if key == 'build_screen' and value == 'nex': check_ula_screen(bl)
+    if key == PACK_KEY and value: check_pack_key(f, game, value)
     new = b'%s=%s\n' % (key.encode(), value.encode()) if value else b''
     out = [[t, d] for t, d in bl]
     if block_tag == b'PRF1' and not any(t == b'PRF1' for t, _ in out):
@@ -2697,8 +2859,10 @@ def set_field(f, game, key, value):
         elif new: lines.append(new)
         if block_tag == b'INF1':
             menu = [l for l in lines if name(l) in MENU_KEYS]
-            lines = menu + [l for l in lines if name(l) not in MENU_KEYS]
+            pack = [l for l in lines if name(l) == PACK_KEY]
+            lines = menu + pack + [l for l in lines if name(l) not in MENU_KEYS + (PACK_KEY,)]
             if len(b''.join(menu)) > TEXT_READ: raise Wrong('the menu lines must end within the first %d bytes of INF1' % TEXT_READ)
+            if len(b''.join(menu + pack)) > PACK_READ: raise Wrong('the nxb key must end within the first %d bytes of INF1, after the menu\'s lines (%d bytes here)' % (PACK_READ, len(b''.join(menu))))
         entry[1] = b''.join(lines)
         break
     out = [e for e in out if not (e[0] == b'PRF1' and not e[1])]
@@ -2994,6 +3158,7 @@ def run(argv):
         ap.add_argument('--source', help='where a player gets the file, for the .nfo only, such as "TOSEC, ZXDB"')
         ap.add_argument('--patch-by'); ap.add_argument('--colours-by'); ap.add_argument('--credit', help="INF1's credit; a patch from NexClash keeps the default")
         ap.add_argument('--fix-label', metavar='TEXT', help='the menu\'s name for the NexClash build\'s line, 1 to %d characters, for a game "%s" does not fit, such as Colour' % (FIX_LABEL_MAX, FIX_LABEL))
+        ap.add_argument('--no-main-line', action='store_true', help='no main line in the menu (INF1 main_line=none): the patch is always the NexClash build, for a game where playing the original from the patch makes no sense')
         ap.add_argument('--colours-label', metavar='TEXT', help='the menu\'s name for the colours line, 1 to %d characters, for a patch whose colour option is something else, such as Backgrounds; "%s" without it' % (COLOURS_LABEL_MAX, COLOURS_LABEL))
         ap.add_argument('--patch-version', metavar='V', help="the patch's own version, such as 1.0, up to %d characters; the menu shows v1.0" % VERSION_MAX)
         ap.add_argument('--build', help="what INF1 calls the build; the .nex's own name by default")
@@ -3033,7 +3198,7 @@ def run(argv):
         target = dict(file=a.file or os.path.basename(a.game), title=a.title, zxdb_entry=a.zxdb, source=a.source)
         if a.also: target['file'] = [target['file']] + [os.path.basename(x) for x in a.also]
         with open(a.nex, 'rb') as g: built = g.read()
-        info = dict(publisher=a.publisher, patch_by=a.patch_by, colours_by=a.colours_by, fix_label=a.fix_label, colours_label=a.colours_label, version=a.patch_version, game_language_name=a.game_language_name,
+        info = dict(publisher=a.publisher, patch_by=a.patch_by, colours_by=a.colours_by, fix_label=a.fix_label, main_line='none' if a.no_main_line else None, colours_label=a.colours_label, version=a.patch_version, game_language_name=a.game_language_name,
                     build=a.build or os.path.splitext(os.path.basename(a.nex))[0], nex_md5=hashlib.md5(built).hexdigest())
         if a.stock_graphics: info['stock_graphics'] = 'Original graphics'
         if a.credit: info['credit'] = a.credit
@@ -3062,6 +3227,22 @@ def run(argv):
             print('set %s: %d bytes decoded in %d banks, %d at most at once, %d stored' % (one['name'], one['decoded'], one['banks'], one['largest'], one['stored']))
             if 'top' in one: print('set %s adds banks %s: %s' % (one['name'], ','.join(map(str, one['added'])), memory_text(one['top'])))
         print('wrote', a.output, len(f), 'bytes')
+        return
+    if argv[:1] == ['nxb-check']:
+        ap = argparse.ArgumentParser(prog='nxc.py nxb-check', description="The menu's check of a patch's picture pack, as the dot command makes it: the pack's first 512 bytes and its length against INF1's nxb key.")
+        ap.add_argument('patch'); ap.add_argument('pack', nargs='?', help='the .nxb; by default the patch\'s own name with %s, beside it' % PACK_EXT)
+        a = ap.parse_args(argv[1:])
+        f = read_file(a.patch); p = pack_of(f)
+        if p is None: raise Wrong('this patch has no pack: INF1 has no nxb key, in its first %d bytes, whose CHOICE names a toggle of kind 3' % PACK_READ)
+        path = a.pack or os.path.splitext(a.patch)[0] + PACK_EXT
+        print('pack: %s for the %s line (toggle_%d); game_id %s, fits %s; its path at bank %d offset %d'
+              % (os.path.basename(path), p['name'], p['toggle'] + 1, p['game_id'], p['fits'], p['bank'], p['offset']))
+        try:
+            with open(path, 'rb') as g: why = nxb_check(g.read(), p)
+        except FileNotFoundError:
+            why = 'missing'
+        if why: raise SystemExit('Refused: %s: the %s line is N/A, its help "%s"' % (why, p['name'], PACK_HELP[why]))
+        print('passes: the %s line is offered' % p['name'])
         return
     if argv[:1] == ['tape-maps']:
         ap = argparse.ArgumentParser(prog='nxc.py tape-maps', description="Find a tape's data blocks that its loader decodes byte by byte into the start state, and the maps that do it, for make's --tape-map.")
@@ -3104,6 +3285,7 @@ def run(argv):
     ap.add_argument('--bare', action='store_true', help='a .nex without the menu, with the choices given here fixed in it; by default the .nex carries the menu, which starts with the choices given here')
     ap.add_argument('--packed', action='store_true', help='with --bare: the packed .nex the dot command writes on ENTER when it can (spec, "A packed .nex"): its BNK1 banks left out, their streams decoded by a stub as it starts; the bare .nex when it cannot be packed')
     ap.add_argument('--ram', choices=('1mb', '2mb'), help='the Next it is for: an option that needs more memory is refused, and a menu .nex leaves it out; by default nothing is checked and a menu .nex keeps every option')
+    ap.add_argument('--pack-path', metavar='PATH', help="for a patch with a picture pack: the pack's absolute path on the Next, as the dot command writes it once the pack's check passes, into a bare .nex with the pack's toggle on and into a .nex that carries its menu")
     a = ap.parse_args(argv); f = read_file(a.patch)
     ram_top = {None: None, '1mb': NEXT_1MB, '2mb': NEXT_2MB}[a.ram]
     if colours_on(f): print('colour sets: (default) %s, on; %s, with %s off' % (colours_on(f), colour_sets(f)[0], colours_on(f)))
@@ -3112,6 +3294,8 @@ def run(argv):
         print('%s: %s, its own banks %s' % (e['name'].decode('ascii', 'replace'), memory_text(option_top(f, e)), ','.join(map(str, e['added'])) or 'none'))
     if languages(f): print('languages:', ', '.join(['%s (default)' % game_language_name(f) if game_language_name(f) else '(default)'] + languages(f)))
     if toggles_of(f): print('toggles:', ', '.join(n + (' (changes the game logic)' if lg else '') for n, lg in toggles_of(f)))
+    pack = pack_of(f)
+    if pack: print('pack: %s beside it, for the %s line; game_id %s, fits %s; its path at bank %d offset %d' % (os.path.splitext(os.path.basename(a.patch))[0] + PACK_EXT, pack['name'], pack['game_id'], pack['fits'], pack['bank'], pack['offset']))
     print('trainers:', ', '.join(t[1] for t in trainers(f)) or '(none)')
     print_rules(f)
     print('version:', patch_version(f) or '(none)')
@@ -3134,8 +3318,12 @@ def run(argv):
             if d is None:
                 print('not packed: the bare .nex')
                 d = apply(f, game=game, colours=a.colours, chosen=a.trainer, language=a.language, toggles=a.toggle, ram_top=ram_top)
-        elif a.bare: d = apply(f, game=game, colours=a.colours, chosen=a.trainer, language=a.language, toggles=a.toggle, ram_top=ram_top)
-        else: d = apply_menu(f, game, chosen=a.trainer, colours=a.colours, language=a.language, toggles=a.toggle, ram_top=ram_top)
+            d = with_pack_toggle(f, d, a.toggle, a.pack_path)
+        elif a.bare: d = with_pack_toggle(f, apply(f, game=game, colours=a.colours, chosen=a.trainer, language=a.language, toggles=a.toggle, ram_top=ram_top), a.toggle, a.pack_path)
+        else: d = apply_menu(f, game, chosen=a.trainer, colours=a.colours, language=a.language, toggles=a.toggle, ram_top=ram_top, pack_path=a.pack_path)
+        if a.pack_path is not None:
+            if pack_of(f) is None: raise Wrong('--pack-path is for a patch with a picture pack')
+            pack_path_bytes(a.pack_path)
         with open(output, 'wb') as g: g.write(d)
         print('wrote', output, hashlib.md5(d).hexdigest())
 
