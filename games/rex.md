@@ -66,9 +66,10 @@ Moving figures: yes (likely by survey; the preview shows a ship, enemies, bullet
 - auto --quick 2000: plain + sprites boot OK; verify IDENTICAL (1947 plots, 348 commits, 81940 sprite pixels, 410 colour sets); unit 24 + 12 hide cases PASS; negatives 4 caught (sprites never shown, figures left in the buffer, R not handed back, sprites left on over windows).
 
 ## Pace
-- Pace start: 4 then 0
+- Pace start: 4 then Y then 0
 - Pace pass: 0xA432
-- Start keys (read, B2): the title menu reads 0xF7FE bits 3-0 (keys 4 Sinclair, 3 cursor, 2 Kempston, 1 define, 0xDAFC-0xDB24); 4 sets the Sinclair 1 row 0xEFFE (0xDF20), whose fire is key 0 ("press fire to begin"). Pace pass: the copier 0xA432 runs once a pass.
+- Pace keys (none: the default K:LEFT,K:FIRE): Sinclair mode does not read the Kempston port, so the held keys leave the figure still; tried 2026-12-20 in the look capture: held `6,0` (Sinclair 1) and the Kempston start `2 then Y then K:FIRE` both gave 0 passes of 0xA432 by frame 1200 (held fire keeps the game from starting), so no `- Pace keys:` line.
+- Start keys (read, B2): the title menu reads 0xF7FE bits 3-0 (keys 4 Sinclair, 3 cursor, 2 Kempston, 1 define, 0xDAFC-0xDB24); 4 sets the Sinclair 1 row 0xEFFE (0xDF20), whose fire is key 0 ("press fire to begin"); between them the game asks "CONFIRM SINCLAIR Y/N" (seen in the 2026-12-20 look pictures), so Y comes before 0: with `4 then 0` the original never ran 0xA432 (0 passes at frames 300-1200) and the look parked on "no sprite at any moment"; with Y, 38/115/192 passes and sprites at 600-1200. Pace pass: the copier 0xA432 runs once a pass.
 - From the replay (2000 frames, 3.5 MHz equivalent T, hooks at 28 MHz): e_plot 434 T more than the original a call (up to 7 calls a frame); e_commit 19,471 T a call (one a pass, about every 4.3 frames); hide 3,830 T a call (rare). Extra T a frame: mean 3,818, worst 29,987 of 70,908. The game runs DI with no frame sync, so this is slowdown: about 7% in play (21,900 T a pass of about 305,000). Pace floor 0.90 (standing answers).
 - Blitter evaluation: CPU: 255 pattern bytes a frame (worst 2,304) in blocks of 128 (one 4-bit 16x16 pattern), each byte expanded from the game's 1-bit graphic through a nibble table, which DMA cannot do (it moves bytes, no bitmap expansion: docs/DDMA.md 12-25), below the crossover; candidate: the game's own copier 0xA432 (5,040 bytes a pass in 168 rows of 30, LDI at 16 T: about 80,000 T a pass) as one 2D DDMA copy, estimated saving most of that; not built here (owed, core 3.03.00 gate and the CPU copier as fallback).
 
@@ -80,6 +81,7 @@ Moving figures: yes (likely by survey; the preview shows a ship, enemies, bullet
 - [tool nexclash/hooklib.py] worked: hide hooks at the window drawer and the screen clear proven by hooklib.hide_cases with sprites 0-63 shown first: the recording opens 4 of its 5 windows / clears with no figure on show, so a verify-only negative could not catch a missing hide.
 - [local: colour rule measured over the whole recording] failed: B1's ink under each tile's middle matched 78.3% of figure pixels; 40% of figures span more than one ink at a moment (white / bright white rooms); the box rule (one ink, else white) matches 78.9% and follows standing answer 4; cost one probe run; earlier sign: rooms mixing bright and plain cells.
 - [tool tools/mkrecord.py] process: mkrecord's rebuild runs the engine's auto without a recording: an auto that fails with no recording blocks the record ("the rebuild failed"); stale generated views fail it too until `python -m nexclash.records views` runs.
+- [local: start keys from the title menu code] failed: reading the menu code gave `4 then 0` and missed the Y/N confirm prompt; the look pictures (the title with "CONFIRM SINCLAIR Y/N" at every moment) showed it; earlier sign: identical before/after pictures at all four moments.
 
 ## Friction
 - reuse: [none: nothing to reuse yet]
@@ -89,6 +91,7 @@ Moving figures: yes (likely by survey; the preview shows a ship, enemies, bullet
 - scratch: [local: colour and gap probes kept out of the repo] B2 measured colours and hide points with two scratch replay probes (every committed figure pixel against the screen ink; commit gaps and window calls)
 - retries: [doc docs/BULK.md §The bulk look (B2)] B2: the check parked on "start keys needed" (no `- Pace start:` line); only docs/BULK.md names it, not the B2 page or the template, and an unpark needs the owner's words.
 - retries: [tool tools/mkrecord.py] B2: mkrecord stopped on "STATUS.md is out of date" (generated views) until `records views` ran, though the page says not to commit the views.
+- retries: [tool tools/bulkmode.py] B2: the look parked on "the sprite build showed no sprite at any moment" when the start keys never left the title (0 passes of `Pace pass` at every moment, all eight pictures the same title screen); the dry run did not catch it because a 128K snapshot is refused there (TOOLKIT_FAULTS.md).
 - retries: [local: negatives reach the plotter late] B1: negative controls over the first 300 frames never reach this game's plotter (first plot after about 1000 frames): run them over the quick frames.
 
 ## Technique use
