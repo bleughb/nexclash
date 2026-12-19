@@ -71,6 +71,11 @@ Record fields (docs/records/<name>.json; copy the nearest record, then edit):
   canary          1 = tool-chain canary stage 1, 2 = stage 2 (selftest --canary); canary_quick =
                   frames of the stage-2 quick verify
   grade           optional, only to state a LOWER grade than the recordings give (GRADES; grade()); a rework too
+  blocked         {reason, since, missing}: reference files the game needs are not available (owner, 2026-12-19). Every
+                  automatic check skips it with a WARN (plan's own count, selftest --affected / --full / release,
+                  dispatch check, a stale stamp warns); every build of it (`--game`, nexclash.py auto, the runner)
+                  WARNs and still runs with the inputs there are. reason, since (YYYY-MM-DD) required; missing: paths
+                  under specnext/reference/. Not a recipe field: setting or clearing it rebuilds nothing
   defer           {reason, date}: a conversion built on machine recordings hit complications - a person plays it
                   next (`defer` above); shown in the views until cleared
   edition         the name of the PRIMARY record whose engine builds this dump of the game: an edition is its own record
@@ -774,9 +779,104 @@ def verify_due(rec, now, faults=None):
     return None
 
 
+def blocked_why(rec):
+    """'blocked since DATE: REASON; missing: FILES' for a record carrying `blocked`, else None."""
+    b = rec.get('blocked')
+    if not b:
+        return None
+    b = b if isinstance(b, dict) else {'reason': str(b)}
+    miss = b.get('missing') or []
+    return 'blocked since %s: %s%s' % (b.get('since', '?'), b.get('reason', '?'),
+                                       '; missing: %s' % ', '.join(miss) if miss else '')
+
+
+def blocked_line(rec):
+    """The WARN line every check and every build of a blocked record prints (None when it is not blocked)."""
+    why = blocked_why(rec)
+    return 'WARN %s %s (skipped by the checks; a build runs with the inputs there are)' % (rec['name'], why) if why else None
+
+
+def blocked_problems(rec):
+    """`blocked` well formed: {reason: one line, since: YYYY-MM-DD, missing: [paths]} (missing optional); a canary is
+    never blocked (the tool-chain checks need it). -> problems"""
+    b = rec.get('blocked')
+    if b is None:
+        return []
+    n, bad = rec['name'], []
+    if not isinstance(b, dict):
+        return ['%s: blocked must be {reason, since, missing}' % n]
+    if not str(b.get('reason', '')).strip() or '\n' in str(b.get('reason')):
+        bad.append('%s: blocked needs a one-line reason' % n)
+    if not re.fullmatch(r'\d{4}-\d\d-\d\d', str(b.get('since', ''))):
+        bad.append('%s: blocked needs since YYYY-MM-DD' % n)
+    m = b.get('missing', [])
+    if not isinstance(m, list) or not all(isinstance(x, str) and x.strip() for x in m):
+        bad.append('%s: blocked missing must be a list of reference paths' % n)
+    extra = sorted(set(b) - {'reason', 'since', 'missing'})
+    if extra:
+        bad.append('%s: blocked has unknown field(s) %s' % (n, ', '.join(extra)))
+    if n in CANARIES or rec.get('canary'):
+        bad.append('%s: a canary cannot be blocked (the tool-chain checks run it)' % n)
+    return bad
+
+
+def blocked_for_input(path, recs=None):
+    """The blocked records whose snapshot or a tape file is this file (by MD5): what a build command warns about."""
+    try:
+        h = hashlib.md5(open(path, 'rb').read()).hexdigest()
+    except OSError:
+        return []
+    out = []
+    for r in recs if recs is not None else all_records():
+        if not r.get('blocked'):
+            continue
+        ins = r.get('inputs') or {}
+        md5s = {(ins.get('snapshot') or {}).get('md5')} | {f.get('md5') for t in ins.get('tapes', []) for f in t.get('files', [])}
+        if h in md5s:
+            out.append(r)
+    return out
+
+
+def blocked_selfcheck():
+    """The blocked flag on made-up records (no game data): a valid entry passes, a missing reason / date is refused, a
+    canary cannot carry it; plan() gives it its own action and count whatever changed, and the summary WARNs with the
+    reason and the missing files. -> failures"""
+    import copy
+    bad = []
+    base = next(r for r in all_records() if r.get('rebuild') and not r.get('excluded') and not r.get('blocked')
+                and r['name'] not in CANARIES and not r.get('canary'))
+    ok = dict(copy.deepcopy(base), blocked={'reason': 'reference files not available', 'since': '2026-12-19',
+                                            'missing': ['g/g.z80', 'g/g.rzx']})
+    if blocked_problems(ok):
+        bad.append('blocked: a valid entry refused: %s' % blocked_problems(ok))
+    for what, b in (('no reason', {'since': '2026-12-19'}), ('empty reason', {'reason': ' ', 'since': '2026-12-19'}),
+                    ('no since', {'reason': 'x'}), ('bad since', {'reason': 'x', 'since': '19/12/2026'}),
+                    ('missing not a list', {'reason': 'x', 'since': '2026-12-19', 'missing': 'g.z80'}),
+                    ('a string', 'x')):
+        if not blocked_problems(dict(copy.deepcopy(base), blocked=b)):
+            bad.append('blocked: %s accepted' % what)
+    can = dict(copy.deepcopy(load(next(iter(CANARIES)))), blocked=ok['blocked'])
+    if not blocked_problems(can):
+        bad.append('blocked: a canary accepted')
+    ok['checked'] = ok['verified'] = {'deps': {k: 'old' for k in state(ok)}}
+    for full in (False, True):
+        items, now_all = plan([ok], full=full)
+        if [a for _, a, _ in items] != ['blocked']:
+            bad.append('blocked: planned %s (full=%s), want blocked' % ([a for _, a, _ in items], full))
+        s = summary(items, now_all)
+        if s[0] != 'plan: 1 blocked' or not any(x.startswith('WARN %s blocked since 2026-12-19: reference files not '
+                                                             'available; missing: g/g.z80, g/g.rzx' % ok['name']) for x in s):
+            bad.append('blocked: summary %s' % s)
+    if blocked_line(base) is not None:
+        bad.append('blocked: a record without the flag warns')
+    if RECIPE_FIELDS.count('blocked') or recipe_digest(ok) != recipe_digest(base):
+        bad.append('blocked: the flag changes the recipe digest (setting it would rebuild the game)')
+    return bad
+
+
 def plan(recs=None, full=False, faults=None):
     """-> list of (record, action, reason): action 'skip' | 'rebuild' | 'reverify' | 'none' (no
-    automated rebuild for this game yet). The module docstring states the rule."""
+    automated rebuild for this game yet) | 'blocked' (its reference files are missing: never run, WARNed). The module docstring states the rule."""
     recs = recs if recs is not None else all_records()
     out = []
     now_all = {}
@@ -787,6 +887,8 @@ def plan(recs=None, full=False, faults=None):
         due = verify_due(r, now, faults) if r.get('verify') else None
         if r.get('excluded'):
             out.append((r, 'none', 'excluded: %s' % r['excluded']))
+        elif r.get('blocked'):
+            out.append((r, 'blocked', blocked_why(r)))
         elif not r.get('rebuild'):
             out.append((r, 'none', 'no automated rebuild recipe yet'))
         elif full and r.get('verify'):
@@ -812,7 +914,7 @@ def uncovered(items, now_all):
             held |= set(now_all[r['name']])
     out = {}
     for r, act, _ in items:
-        if act != 'none':
+        if act not in ('none', 'blocked'):
             for p in shared_changed(r, r.get('checked', {}).get('deps'), now_all[r['name']]):
                 if p not in held:
                     out[p] = out.get(p, 0) + 1
@@ -826,7 +928,8 @@ def summary(items, now_all):
         n[act] = n.get(act, 0) + 1
     rv = [r for r, act, _ in items if act == 'reverify']
     mins = sum((r.get('verify') or {}).get('minutes') or 0 for r in rv)
-    lines = ['plan: %s' % ', '.join('%d %s' % (n[a], a) for a in ('reverify', 'rebuild', 'skip', 'none') if a in n)]
+    lines = ['plan: %s' % ', '.join('%d %s' % (n[a], a) for a in ('reverify', 'rebuild', 'skip', 'none', 'blocked') if a in n)]
+    lines += [blocked_line(r) for r, act, _ in items if act == 'blocked']
     if rv:
         lines.append('replays: about %d min (%s)' % (mins, ', '.join(
             r['name'] + (' [canary]' if r['name'] in CANARIES else '') for r in rv[:12]) + (' ...' if len(rv) > 12 else '')))
@@ -1175,7 +1278,7 @@ def grade_selfcheck():
 
 
 def selfcheck():
-    return _selfcheck() + dispatch_selfcheck()
+    return _selfcheck() + dispatch_selfcheck() + blocked_selfcheck()
 
 
 def _selfcheck():
@@ -1185,7 +1288,7 @@ def _selfcheck():
     recording / verify recipe / expected output are due, a changed build argument or module list is not; an excluded
     record is never planned. -> failures"""
     import copy
-    recs = [r for r in all_records() if r.get('rebuild') and not r.get('excluded')]
+    recs = [r for r in all_records() if r.get('rebuild') and not r.get('excluded') and not r.get('blocked')]
     base = {r['name']: state(r) for r in recs}
     bad = []
     for n in CANARIES:                          # the canary set: real records that can be replayed

@@ -7,6 +7,7 @@ First time in a checkout: `python tools/depcheck.py --for build` lists what is m
    `python tools/runner.py -d FOLDER init SLUG --snapshot MyGame.z80 --rzx MyGame.rzx`, then `next` and `check` for each stage
    (a maintainer with analysis done adds `--path maintainer --start B1`). Do not walk docs/PLAYBOOK.md by hand.
    Per-stage briefs: `docs/stages/README.md` (a contributor ends at `contribute`, not a stamp).
+   Many games at once: bulk mode (`runner.py -d FOLDER mode bulk --answers FILE`, standing answers instead of per-game stops; docs/BULK.md).
    `python nexclash.py new MyGame.z80` only writes a first-look folder (plain `.nex`, what was found, a checklist); it is not the path.
    Only a tape (.tap / .tzx)? `python -m nexclash.tape2snap TAPE -o MyGame.z80` first: it writes a labelled snapshot and
    its sidecar (first-round input only: exit 0 means RUNNING with no tape left, 3 a WARNING; read the sidecar).

@@ -546,7 +546,7 @@ GDOS_TAKEN = {0x35, 0x37, 0x38, 0x3B, 0x3C, 0x3D, 0x40, 0x41, 0x47}
 def gdos_sites(ram):
     """The program's G+DOS file routines: [(at, what)] for each RST 8 / HOFLE or HGFLE with LD IX,nn within 32 bytes
     before it and its block hook (HSVBK, or LBYT / HLDBK) within 96 bytes after, every hook of that routine set
-    being one the module takes (the plan's rule, C:\\1NEXT\\sdsave_survey\\disks\\disks.py, less the variants no
+    being one the module takes (the plan's rule, the local disks.py, less the variants no
     program was found with)."""
     out = []
     for m in re.finditer(rb'\xCF[\x35\x3B]', ram[0x4000:]):

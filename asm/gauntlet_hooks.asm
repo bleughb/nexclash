@@ -1446,3 +1446,329 @@ pal2:   DS 512
 pbuf:   DS 256                  ; the snapshot's 0x5B00-0x5BFF (the build fills it in)
 SETUP_END:
         SAVEBIN "gauntlet_setup.bin",0xD000,SETUP_END-0xD000
+
+
+; ---- Painted scenery (a build from the title): the front end's five painted pages from the picture pack ----
+; The title, credits, instructions, hero selection and controls pages are not in the .nex: they are in the .nxb
+; beside the patch (docs/formats/NXB.md), read once at start-up by the shared reader (lib/nxb_reader.asm), whose path
+; the loader writes into nxb_path (INF1 nxb=... 3:1024) when Painted scenery is on and the pack passed its menu
+; check. Their Layer 2 pages (banks 31 to 46) are zero in the .nex: colour 0 is the transparent one, so without the
+; pictures the front end's hooks show the game's own screens through an empty Layer 2.
+;
+; A title build's set-up calls front_pack in place of front_setup's two NEXTREGs (gauntlet.py writes CALL front_pack
+; there): front_pack maps the pack page at slot 7, calls nxb_run, gives slot 7 back and turns Layer 2 on at the
+; title's bank, as front_setup did. Only a title build carries this block (tsetup) and the pack page.
+        ORG SETUP_END
+front_pack:
+        nextreg 0x57,PACK_PAGE
+        call nxb_run            ; (nxb_run keeps the stub's slot 6 and its stack)
+        nextreg 0x57,21         ; the stub's upper page
+        nextreg 0x12,FRONT_BANK
+        nextreg 0x69,0x80
+        ret
+TSETUP_END:
+        ASSERT TSETUP_END <= 0xDD00
+        SAVEBIN "gauntlet_tsetup.bin",SETUP_END,TSETUP_END-SETUP_END
+
+; The pack page: page 6 (bank 3's lower half: a 128K bank the 48K game never pages in, zero in the snapshot), at
+; slot 7 while the reader runs. An entry is a front-end page: kind 1, number 1 title, 2 credits, 3 instructions,
+; 4 hero selection, 5 controls; codec nxc.layer2-256x192-zx0@1: six u16 lengths, then six ZX0 streams, stream k the
+; picture's lines 32k to 32k+31 (an 8K Layer 2 page) in the patch's Layer 2 palette numbers (a length of 0: the strip
+; is all colour 0, see-through). The hero selection's
+; entry is the whole picture, medallion in; the job makes what the hooks show from it: its centre (96 x 48 from
+; 80,64) into page 62, the pointers' opaque and see-through copies into page 63 (front_pointer_copy), then the
+; centre see-through in the picture (the player count's prompt shows there). An entry is read whole into pages 16 to
+; 18 (banks 8 and 9: no build lists them; the main game clears bank 9 before it shows it), so the job refuses one of
+; more than 24K, and each stream is unpacked into its page at slot 3. Any failure: that page stays empty (the game's
+; own screen), and the rest are read.
+PACK_PAGE EQU 6
+FRONT_BANK EQU 32               ; the title's Layer 2 bank (gauntlet_art.FIRST_BANK)
+PK_HEAD   EQU 12                ; an entry's six stream lengths
+PK_MAX    EQU 3*8192            ; the most an entry may be: the buffer pages the job lets the reader fill
+PK_CENTRE EQU 62                ; the hero selection's centre, 96 x 48 (front_centre)
+PK_POINT  EQU 63                ; the pointers' copies, 16 x 16 each, the opaque four then the see-through four
+        ORG 0xE000
+NXB_MAXE  EQU 8
+NXB_BUF   EQU 16
+NXB_STACK EQU 0x0000
+        INCLUDE "lib/nxb_reader.asm"
+pk_on:  db 0                    ; 1: Painted scenery on (the option's build sets it)
+pk_dest: db 64,70,76,82,88      ; each entry's first Layer 2 page: banks 32, 35, 38, 41, 44
+pk_points: db 64,72, 64,104, 168,104, 176,72    ; the pointers' places (x, y; gauntlet_art.POINTERS)
+pk_s3:  db 0                    ; slot 3 as the job found it
+pk_num: db 0                    ; the entry being read
+pk_pg:  db 0                    ; its first page
+pk_end: dw 0                    ; where its stream must end
+pk_y:   db 0
+
+; nxb_job (nxb_run calls it from the set-up): every front-end page, if Painted scenery is on and the pack is there.
+nxb_job:
+        ld a,(pk_on)
+        or a
+        ret z                   ; Painted scenery off
+        call nxb_avail
+        ret c                   ; no pack
+        ld a,0x53
+        call nxb_nrd
+        ld (pk_s3),a
+        ld b,1
+.e:     push bc
+        call pk_entry
+        pop bc
+        inc b
+        ld a,b
+        cp 6
+        jr nz,.e
+        ld a,(pk_s3)
+        nextreg 0x53,a
+        ret
+
+; pk_entry: B = the entry's number. Its picture into its pages, or nothing (a failure marks it, never read again).
+; Slots 4 to 6 first back as nxb_run found them, so that no page is at two slots while the reader fills the buffer.
+pk_entry:
+        ld a,(nxb_m6)
+        nextreg 0x56,a
+        ld a,(nxb_m4)
+        nextreg 0x54,a
+        ld a,(nxb_m5)
+        nextreg 0x55,a
+        ld a,b
+        ld (pk_num),a
+        ld hl,pk_dest-1
+        ld e,b
+        ld d,0
+        add hl,de
+        ld a,(hl)
+        ld (pk_pg),a
+        ld c,b
+        ld b,0
+        ld hl,1                 ; kind 1: a painted screen of the patch's
+        call nxb_find
+        ret c
+        ld hl,(nxb_ent+10)
+        ld a,h
+        or l
+        jp nz,nxb_fail
+        ld hl,(nxb_ent+8)
+        ld de,PK_MAX+1
+        or a
+        sbc hl,de
+        jp nc,nxb_fail          ; more than the buffer the job allows
+        ld de,PK_HEAD           ; the least: the six lengths
+        call nxb_load
+        ret c
+        ld a,(nxb_m6)           ; slot 6 off the buffer first: no page at two slots
+        nextreg 0x56,a
+        nextreg 0x54,NXB_BUF    ; the entry at 0x8000
+        nextreg 0x55,NXB_BUF+1
+        nextreg 0x56,NXB_BUF+2
+        call pk_check
+        jp c,nxb_fail
+        call pk_unpack
+        jr c,.bad
+        ld a,(pk_num)
+        cp 4
+        call z,pk_heroes
+        or a
+        ret
+.bad:   call pk_clear           ; a stream that does not give its page: no picture
+        jp nxb_fail
+
+; pk_check: the six lengths adding up to the entry less PK_HEAD. Carry if not.
+pk_check:
+        ld ix,0x8000
+        ld hl,PK_HEAD
+        ld b,6
+.l:     ld e,(ix+0)
+        ld d,(ix+1)
+        add hl,de
+        ret c
+        inc ix
+        inc ix
+        djnz .l
+        ld de,(nxb_ent+8)
+        or a
+        sbc hl,de
+        ret z                   ; (NC)
+        scf
+        ret
+
+; pk_unpack: stream k into page pk_pg + k at slot 3; each must give exactly 8K and end where its length says (a
+; length of 0: the page all colour 0). Carry if one does not.
+pk_unpack:
+        ld hl,0x8000+PK_HEAD
+        ld ix,0x8000
+        ld a,(pk_pg)
+        ld b,6
+.s:     push bc
+        push af
+        nextreg 0x53,a
+        ld e,(ix+0)
+        ld d,(ix+1)
+        ld a,d
+        or e
+        jr nz,.z
+        push hl
+        ld hl,0x6000
+        ld de,0x6001
+        ld (hl),a
+        ld bc,0x1FFF
+        ldir
+        pop hl
+        jr .n
+.z:     push hl
+        add hl,de
+        ld (pk_end),hl
+        pop hl
+        ld de,0x6000
+        call dzx0
+        ld a,d
+        cp 0x80
+        jr nz,.no
+        ld a,e
+        or a
+        jr nz,.no
+        ld de,(pk_end)
+        or a
+        sbc hl,de
+        jr nz,.no
+        add hl,de
+.n:     pop af
+        inc a
+        pop bc
+        inc ix
+        inc ix
+        djnz .s
+        or a
+        ret
+.no:    pop af
+        pop bc
+        scf
+        ret
+
+; pk_clear: the entry's six pages back to zero (see-through).
+pk_clear:
+        ld a,(pk_pg)
+        ld b,6
+.p:     nextreg 0x53,a
+        ld hl,0x6000
+        ld de,0x6001
+        ld (hl),0
+        push bc
+        ld bc,0x1FFF
+        ldir
+        pop bc
+        inc a
+        djnz .p
+        ret
+
+; pk_heroes: from the hero selection's picture (pages 82 to 87; rows 64 to 127 are pages 84 and 85, at 0x8000 here):
+; its centre into page 62, the pointers' copies into page 63 (the see-through copy 0 wherever the game's own hero
+; screen at 0xA500, bank 2's upper page, here at slot 6, has an ink pixel), then the centre see-through.
+pk_heroes:
+        nextreg 0x53,PK_CENTRE
+        nextreg 0x54,84
+        nextreg 0x55,85
+        nextreg 0x56,5
+        ld hl,0x8000+80         ; row 64, column 80
+        ld de,0x6000
+        ld b,48
+.c:     push bc
+        push hl
+        ld bc,96
+        ldir
+        pop hl
+        inc h
+        pop bc
+        djnz .c
+        nextreg 0x53,PK_POINT
+        ld de,0x6000
+        ld c,0                  ; 0: the opaque copies; 1: the see-through ones
+.r:     ld iy,pk_points
+        ld b,4
+.p:     push bc
+        ld a,(iy+1)
+        ld (pk_y),a
+        ld b,16
+.row:   push bc
+        ld a,(pk_y)             ; the picture's row: 0x8000 + (y - 64) * 256 + x
+        add a,0x80-64
+        ld h,a
+        ld l,(iy+0)
+        push hl
+        ld a,(pk_y)             ; the screen's: 0xC500 + (y / 64) * 2048 + (y % 8) * 256 + (y / 8 % 8) * 32 + x / 8
+        and 7
+        ld h,a
+        ld a,(pk_y)
+        and 0xC0
+        rrca
+        rrca
+        rrca
+        add a,h
+        add a,0xC5
+        ld h,a
+        ld a,(pk_y)
+        and 0x38
+        add a,a
+        add a,a
+        ld l,a
+        ld a,(iy+0)
+        rrca
+        rrca
+        rrca
+        and 0x1F
+        add a,l
+        ld l,a
+        push hl
+        pop ix
+        pop hl
+        ld a,(ix+0)
+        call .eight
+        ld a,(ix+1)
+        call .eight
+        ld hl,pk_y
+        inc (hl)
+        pop bc
+        djnz .row
+        inc iy
+        inc iy
+        pop bc
+        djnz .p
+        inc c
+        ld a,c
+        cp 2
+        jr nz,.r
+        ld hl,0x8000+80         ; the centre see-through: the player count's prompt shows there
+        ld b,48
+.z:     push bc
+        push hl
+        ld (hl),0
+        ld d,h
+        ld e,l
+        inc de
+        ld bc,95
+        ldir
+        pop hl
+        inc h
+        pop bc
+        djnz .z
+        ret
+; .eight: A = the screen byte of 8 pixels, HL = the picture's first of them, DE = where the copy goes.
+.eight: ld b,8
+.px:    add a,a
+        push af
+        ld a,(hl)
+        jr nc,.keep             ; paper: the painting
+        bit 0,c
+        jr z,.keep              ; the opaque copy: the painting
+        xor a                   ; ink, the see-through copy: the game's own pixel shows
+.keep:  ld (de),a
+        inc de
+        inc hl
+        pop af
+        djnz .px
+        ret
+        INCLUDE "lib/dzx0.inc"
+pk_code_end:
+        ASSERT pk_code_end <= 0xFF00          ; the reader's stack above it
+        SAVEBIN "gauntlet_pack.bin",0xE000,pk_code_end-0xE000

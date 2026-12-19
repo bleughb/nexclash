@@ -10,15 +10,15 @@ Access: ask Jon (`jattree`). NexClash does not need it to build or verify a game
 
 ## The model
 
-- **Recipe** (`.nxcr`, per machine): that machine's map of its version of the game and how its patch is built
-  (docs/formats/NXCR-EXPORT.md).
-- **Ingredients** (shared): what is the same on every machine: the game ID, cheats by name, credits, art, palettes,
-  fonts, text, music.
+- **Recipe** (`.nxcr`): written for one machine; it says where that machine's release keeps each part of the game
+  and how the patch is put together (docs/formats/NXCR-EXPORT.md).
+- **Ingredients**: the machine-neutral parts, kept once for all machines: the game's ID, credits, cheats (named, not
+  placed), art, palettes, fonts, text and music.
 - **Entrée** (`.nxc`): the patch the player runs.
-- **Garnish** (`.nxb`): the picture pack beside the patch, made from the shared art (docs/formats/NXB.md).
+- **Garnish** (`.nxb`): the picture pack beside the patch, built from the shared art (docs/formats/NXB.md).
 
-A recipe works both ways: ingredients plus the player's own original make the `.nxc`/`.nxb`; the `.nxc`/`.nxb` plus
-the original give the ingredients back.
+The recipe runs in either direction: from ingredients and the player's original it builds the `.nxc`/`.nxb`, and
+from the `.nxc`/`.nxb` and the original it recovers the ingredients.
 
 ## Standards in force
 
@@ -31,14 +31,15 @@ A change to either is a new version, signed by both sides; the signed files are 
 
 ## Rules for NexClash
 
-- **A game ID is assigned once**, by the first machine to add the game, and never re-derived (not from a new title
-  or year). A game's `PACK_GAME_ID` is the ID in the Spectrum side's catalogue there; look it up, never make one.
-- **Each side writes only its own catalogue file.** Ingredient packs are shared: change one only by adding to it or
-  by agreement.
-- **No colour reduction without a painter**, on any machine.
-- **Ingredient files carry no CPU address, bank or offset**: those stay in the recipe.
-- **Nothing from it is published.** The Spectrum side's exporter and game-file check are in Jon's private
-  `jattree/nxc-export`, not here.
+- **Game IDs are fixed at first use.** Whichever machine brings a game in first gives it its ID; nobody derives it
+  again, even if the title or year later changes. A game's `PACK_GAME_ID` is the ID the Spectrum side's catalogue
+  there already holds: look it up, never make one.
+- **Catalogues are per machine.** NexClash's side edits the Spectrum catalogue file and no other. The shared packs
+  only grow, or change when both sides agree.
+- **Colours are reduced only by a painter**, never by a tool, whichever machine it is for.
+- **Ingredients name things, they do not locate them**: CPU addresses, banks and offsets belong in the recipe.
+- **It stays private.** Only our own work and metadata may be published. The Spectrum side's exporter and game-file
+  check sit in Jon's private `jattree/nxc-export`, not here.
 
 ## Exporting a game's ingredients
 
