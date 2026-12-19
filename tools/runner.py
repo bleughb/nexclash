@@ -2344,6 +2344,23 @@ def _fail_line(lines, default):
     return lines[-1].strip()[:200] if lines else default
 
 
+def blocked_warn(slug, argv, root=None):
+    """The WARN line a build step of a game whose record is marked "blocked" prints (nexclash/records.py: its reference
+    files are missing), every time it is started; None for any other step or game."""
+    if not argv or not any(os.path.basename(str(x)) in ('nexclash.py', 'selftest.py') for x in argv):
+        return None
+    p = os.path.join(root or ROOT, 'docs', 'records', '%s.json' % slug)
+    try:
+        rec = json.load(open(p, encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    if not rec.get('blocked'):
+        return None
+    sys.path.insert(0, root or ROOT)
+    from nexclash import records
+    return records.blocked_line(rec)
+
+
 def run_step(step, ctx, log, run, idx, timeout):
     """-> ('ok'|'fail'|'running', failing line, log tail). The command is started here, never read from an old log."""
     if step.fn:
@@ -2351,6 +2368,9 @@ def run_step(step, ctx, log, run, idx, timeout):
         return ('fail', line, []) if line else ('ok', None, [])
     pend = run.get('pending')
     if not (pend and pend.get('log') == log and pend.get('step') == idx):
+        w = blocked_warn(ctx.get('slug'), step.argv)
+        if w:
+            print(w, flush=True)
         _start(step.argv, log, step.env)
         run['pending'] = {'stage': ctx['stage'], 'step': idx, 'log': log, 'pid': PROCS[log].pid}
         save(ctx['rundir'], run)                 # at once: a killed `check` must find the step running, not start it again
@@ -3007,6 +3027,19 @@ def selfcheck():
     md5 = 'd41d8cd98f00b204e9800998ecf8427e'
     want(scrub('md5 ' + md5 + ' and ' + md5.upper()) == 'md5 ' + md5 + ' and ' + md5.upper(), 'scrub removed a 32-digit MD5')
     want('<hex>' in scrub('sha ' + md5 + 'ab12'), 'scrub kept a 34-digit hex run')
+    bt = tempfile.mkdtemp(prefix='runner_blocked_')                  # a build step of a blocked record WARNs; others do not
+    try:
+        os.makedirs(os.path.join(bt, 'docs', 'records'))
+        for n, extra in (('held', {'blocked': {'reason': 'reference files not available', 'since': '2026-12-19',
+                                               'missing': ['held/held.z80']}}), ('free', {})):
+            json.dump(dict({'name': n}, **extra), open(os.path.join(bt, 'docs', 'records', n + '.json'), 'w'))
+        w = blocked_warn('held', ['selftest.py', '--game', 'held'], bt)
+        want(bool(w) and w.startswith('WARN held blocked') and 'held/held.z80' in w, 'blocked: a build step did not WARN: %s' % w)
+        want(blocked_warn('held', ['nexclash.py', 'auto', 'x.z80'], bt) == w, 'blocked: nexclash.py auto did not WARN')
+        want(blocked_warn('held', ['-m', 'nexclash.survey', 'x.z80'], bt) is None, 'blocked: a non-build step WARNed')
+        want(blocked_warn('free', ['selftest.py', '--game', 'free'], bt) is None, 'blocked: a record without the flag WARNed')
+    finally:
+        shutil.rmtree(bt, ignore_errors=True)
     keep = 'PASS B1 -> next B2; docs/sites/x.json 0x3e 2000 frames, SELFTEST PASSED, md5 deadbeef'
     want(scrub(keep) == keep, 'scrub changed ordinary text: ' + scrub(keep))
     for name in STAGES:                                      # every stage names a tier; the wording is short and names no vendor or model
