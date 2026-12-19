@@ -318,8 +318,8 @@ What v2 adds:
   Rainbow tile budget (games/rainbow_islands.md Open 1). Stencil mode ($68 bit 0): pixel = ULA AND
   tilemap colour, transparent if either is. Tilemap transparency $4C is compared before the
   palette offset (soft reset $0F; our setups write 0).
-- Hardware ground truth: github.com/MrKWatkins/ZXSpectrumNextTests (Ped7g's Next test suite, .snx
-  per test with board photos + emulator screenshots, 2026-10-20). Run the matching test before
+- Hardware ground truth: a public Next hardware test suite (one test program per feature, with board
+  photos + emulator screenshots, 2026-10-20). Run the matching test before
   trusting an emulator for a feature. Results that bear on us:
   * Copper: CSpect 2.11.1 and ZEsarUX 8.0 BAD, MAME 0.282 OK, board core 3.01.05 OK. Copper WAIT
     compares the horizontal position as >= on the current line: a WAIT for an h already passed ON

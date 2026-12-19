@@ -1000,7 +1000,7 @@ Grouped by question; add a new lesson to its group.
 ## 2.7 Emulators: MAME [MAME]
 Every MAME fact carries the tag: `grep -n '\[MAME\]' docs/*.md`. MAME is not the reference:
 hardware is.
-- [MAME] MAME 0.282 passes Ped7g's Copper, NextReg-defaults and Layer2Port hardware tests where
+- [MAME] MAME 0.282 passes the public Copper, NextReg-defaults and Layer2Port hardware tests where
   CSpect 2.11.1 / 2.9.2 and ZEsarUX 8.0 fail Copper and NextReg defaults (TECHNIQUES 1 "Hardware
   ground truth"): prefer MAME over CSpect for a copper build. Record each MAME-only result as such (Trueno: MAME 0.289 only, hardware untested).
 - CSpect 3.3.1.0 gets Z80N details wrong that the board (core 3.02.00) gets right (tools/hwtests
