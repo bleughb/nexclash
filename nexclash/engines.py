@@ -209,6 +209,7 @@ ENGINES = [
     ('jet_set_willy_2', 'is_jet_set_willy_2', None),                      # Jet Set Willy II (48K): guardians, arrows and Willy as sprites over the game's own back buffer
     ('the_sacred_armour_of_antiriad', 'is_the_sacred_armour_of_antiriad', None),   # The Sacred Armour of Antiriad (48K): colour map shadowed in a Next page
     ('skool_daze', 'is_skool_daze', None),                                # Skool Daze (48K): the Skool engine, characters as sprites
+    ('back_to_skool', 'is_back_to_skool', None),                          # Back to Skool (48K): the Skool design, every object a sprite
 ]
 
 

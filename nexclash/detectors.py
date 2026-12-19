@@ -4020,3 +4020,19 @@ def is_skool_daze(snap):
         return enginekit.signature_matches(snap, skool_daze_load_profile(), '48K')
     except FileNotFoundError:
         return False
+
+
+# ----------------------------------------------------------------------------
+# back_to_skool  (is_back_to_skool)
+# ----------------------------------------------------------------------------
+
+def back_to_skool_load_profile():
+    return enginekit.load_profile('back_to_skool')
+
+
+def is_back_to_skool(snap):
+    """48K, and the signature of docs/profiles/back_to_skool.json."""
+    try:
+        return enginekit.signature_matches(snap, back_to_skool_load_profile(), '48K')
+    except FileNotFoundError:
+        return False

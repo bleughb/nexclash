@@ -3,6 +3,7 @@
  "literals": [],
  "engines": [
   {"engine": "lightforce", "files": ["nexclash/lightforce.py", "asm/lightforce_hooks.asm"], "why": "written on 2026-12-07 under the address-literal convention, one day before the sites rule and its grandfather list were made; treated as the engines of that list are"},
-  {"engine": "skool_daze", "files": ["nexclash/skool_daze.py", "asm/skool_daze_hooks.asm", "asm/skool_hooks.inc", "asm/skool_layer.inc"], "why": "written and verified on 2026-12-01 with every game address in its profile table, a week before the sites rule (2026-12-08); its reference files are missing (record blocked), so a sites table could not be checked against the game"}
+  {"engine": "skool_daze", "files": ["nexclash/skool_daze.py", "asm/skool_daze_hooks.asm", "asm/skool_hooks.inc", "asm/skool_layer.inc"], "why": "written and verified on 2026-12-01 with every game address in its profile table, a week before the sites rule (2026-12-08); its reference files are missing (record blocked), so a sites table could not be checked against the game"},
+  {"engine": "back_to_skool", "files": ["nexclash/back_to_skool.py", "asm/back_to_skool_hooks.asm", "asm/back_to_skool_layer.inc"], "why": "written on 2026-12-01 with every game address in its profile table, a week before the sites rule (2026-12-08); its reference files are missing (record blocked), so a sites table could not be checked against the game"}
  ]
 }
