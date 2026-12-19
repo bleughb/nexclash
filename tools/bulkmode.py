@@ -439,6 +439,7 @@ def booted(nex, pc):
 
 
 SLACK = 2.0                  # the sprite build may take this many times the frames to reach the original's game progress
+WINDOW = 20                  # ... then, within frames/WINDOW frames, its frame closest to the original's screen is taken
 
 
 def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None):
@@ -446,7 +447,8 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     start keys and held keys (the pace report's inputs, not the recording) in the toolkit's simulator. The before side is
     taken at four frames; with a pass address (at: the `Pace pass`) the sprite build is taken when it has run that address
     as often as the before side had (the same game progress: a slower build is not on another screen at the same frame),
-    within SLACK times the frames. Without passes by then, the frame itself. A moment the build never reaches has no
+    within SLACK times the frames; from there, within frames/WINDOW frames, the frame whose attributes are closest to the
+    before picture (a pass count is not a frame; the sprite layer and its colours are judged as they are). Without passes by then, the frame itself. A moment the build never reaches has no
     after picture ('after_scr' None)."""
     from nexclash import looksbs, pacerun
     from nexclash.simrun import parse_keys
@@ -457,15 +459,16 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     after = max([(b if b is not None else a) + 1 for a, b, _ in parse_keys(start)] or [0])
     sched = pacerun.schedule(start, pacerun.KEYS.split(',') if keys is None else keys, after)
     marks = [frames * (k + 1) // (moments + 1) for k in range(moments)]
+    window = max(1, frames // WINDOW)
     sides, want = [], None
     for nex in (plain, sprites):
         if nex:
             sim, st, tap = booted(nex, snap.pc)
         else:
             sim, st, tap = pacerun.original_sim(snapshot)[0], None, SpriteTap(None, None)
-        shots = []
+        shots, near = [], []                         # near: the best frame so far in the window after the pass count is met
 
-        def take(f, counts, sim=sim, tap=tap, shots=shots):
+        def take(f, counts, sim=sim, tap=tap, shots=shots, near=near):
             k = len(shots)
             if k >= len(marks):
                 return True
@@ -474,13 +477,25 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
                 due = f >= marks[k]                  # the before side, or no passes yet at this moment: by frame
             else:
                 due = n >= want[k]                   # the sprite build: by game progress
-            if due:
-                scr = bytes(sim.memory[a] for a in range(0x4000, 0x5B00))
+            if not due:
+                return False
+            scr = bytes(sim.memory[a] for a in range(0x4000, 0x5B00))
+            if want is not None and want[k]:         # a pass is not a frame: within WINDOW frames of the count, the frame
+                score = looksbs.attr_score(sides[0][k][1], scr)      # showing the original's screen (attributes only:
+                if not near or score > near[0][0]:                  # the sprite layer is judged as it is)
+                    near[:] = [(score, f, scr, tap.layer(), n)]
+                if f - near[0][1] < window and near[0][0] < 1.0 and f < limit[0]:
+                    return False
+                _, f, scr, layer, n = near.pop()
+            else:
                 layer = tap.layer()
-                shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n))
+            shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n))
             return len(shots) >= len(marks)
-        pacerun.run(sim, frames if want is None else int(frames * SLACK), [at] if at is not None else (), sched, st=st,
-                    phase=snap.tstates, on_frame=take)
+        limit = [frames if want is None else int(frames * SLACK)]
+        pacerun.run(sim, limit[0], [at] if at is not None else (), sched, st=st, phase=snap.tstates, on_frame=take)
+        if near and len(shots) < len(marks):         # the run ended inside a window: its best frame
+            _, f, scr, layer, n = near.pop()
+            shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n))
         if want is None:
             want = [s[4] for s in shots]
         sides.append(shots)

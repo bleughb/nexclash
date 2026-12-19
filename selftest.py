@@ -1490,7 +1490,7 @@ def order_optional_check():
 
 
 def mkrecord_check(mkrecord):
-    """mkrecord on planted rebuild output: a stale-views line is no failure, the views are made after the final record,
+    """mkrecord on planted rebuild output: a stale-views line is no failure, --views makes them after the final record,
     a failed rebuild puts the old record back (never zeroed checksums), notes keep CRLF and are not rewritten when
     nothing is added. -> failures"""
     bad = []
@@ -1518,7 +1518,7 @@ def mkrecord_check(mkrecord):
         mkrecord.ROOT = d
         try:
             with contextlib.redirect_stdout(io.StringIO()):
-                mkrecord.main([os.path.join(d, 'spec.json'), os.path.join(d, 'ref')], run=fake(ok))
+                mkrecord.main([os.path.join(d, 'spec.json'), os.path.join(d, 'ref'), '--views'], run=fake(ok))
             rec = json.load(open(rp))
             if rec['outputs']['plain']['md5'] != 'a' * 32 or calls[-1] != ['-m', 'nexclash.records']:
                 bad.append('mkrecord: a stale-views line failed the rebuild, or the views were not made after it: %s' % calls)

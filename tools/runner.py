@@ -4255,7 +4255,7 @@ def selfcheck_path():
         ex = json.loads(mkrecord.example('zed'))
         rx = mkrecord.record(ex, {'name': 'zed.z80'}, [])
         src13 = open(mkrecord.__file__, encoding='utf-8').read()          # T13: the generated views are rewritten only on --views
-        want(src13.count("'nexclash.records', 'views'") == 2 and src13.count("if '--views' in argv:") == 2 and '--views' in mkrecord.__doc__,
+        want(src13.count("'nexclash.records', 'views'") == 1 and src13.count("if '--views' in argv:") == 1 and '--views' in mkrecord.__doc__,
              'mkrecord: a views regeneration is not behind --views')
         want(rx['name'] == 'zed' and rx['verify']['rzx'] == ['zed.rzx'] and all(k in ex for k in re.findall(r'(?m)^  (\w+)[:,]', mkrecord.__doc__) if k != 'pok')
              and '--example' in (need(_need_record, dict(ctx, rundir=ctx['rundir'])) or ''), 'mkrecord --example: the example SPEC is incomplete')

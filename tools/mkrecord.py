@@ -1,8 +1,9 @@
-"""mkrecord.py SPEC.json REFERENCE_DIR [--stamp] [--no-views] [--played-by machine|unconfirmed]: write a new game's evidence record in
+"""mkrecord.py SPEC.json REFERENCE_DIR [--stamp] [--views] [--played-by machine|unconfirmed]: write a new game's evidence record in
 one go. `mkrecord.py --example [SLUG]` prints a complete SPEC to copy and fill (EXAMPLE below). --played-by labels every recording of the spec (absent = human; nexclash/records.py grade).
-After the record, the generated views (STATUS.md, docs/VERIFICATION.md, docs/profiles/verified.json) are made again so
-selftest's view check passes (--no-views: left alone); a trial commits its record, not the views (stage B2). A failed
-rebuild puts the previous record back (never a record with zeroed output checksums). Files keep their line endings.
+The generated views (STATUS.md, docs/VERIFICATION.md, docs/profiles/verified.json) are left alone, as a trial must not
+change them (stage B2): --views regenerates them after the final record. Stale views never stop the rebuild here; selftest
+fails on them until `python -m nexclash.records views` runs (after mkrecord). A failed rebuild puts the previous record back
+(never a record with zeroed output checksums). Files keep their line endings.
 
 Stages the inputs into REFERENCE_DIR/<name>/ (copied, MD5s taken from the copies), writes docs/records/<name>.json with
 the outputs a real rebuild gives, adds the techniques / results / feasibility blocks doccheck asks for, gives
@@ -182,12 +183,13 @@ def main(argv, run=subprocess.run):
     write_json(p, rec)
     notes(spec)
     print('wrote %s; outputs %s' % (os.path.relpath(p, ROOT), {k: v['md5'][:8] for k, v in rec['outputs'].items()}))
-    if '--no-views' in argv:
-        print('the generated views were not touched (--no-views): selftest fails until `python -m nexclash.records views` runs')
-    else:                                        # after the final record: selftest checks the views against the records
+    if '--views' in argv:                        # after the final record: selftest checks the views against the records
         r = run([py, '-m', 'nexclash.records', 'views'], cwd=ROOT, capture_output=True, text=True)
         print('the generated views were made again%s; commit your record, not the views (a maintainer makes them)' % (
             '' if not r.returncode else ' (FAILED: %s)' % (r.stdout + r.stderr).strip()[-300:]))
+    else:
+        print('the generated views were not touched: next `python -m nexclash.records views` (selftest fails until then; '
+              'commit your record, not the views)')
     if '--stamp' in argv:
         r = run([py, 'selftest.py', ref, '--game', spec['name'], '--verify', '--stamp'], cwd=ROOT,
                            capture_output=True, text=True)
