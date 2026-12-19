@@ -50,15 +50,19 @@ PST     EQU SITE_LOCAL_PLAYER_STATE
 PAL_PLAYER EQU 0x10             ; palette offset << 4 per figure type
 PAL_BULLET EQU 0x20
 PAL_OTHER  EQU 0x30
-COL_PLAYER EQU 0xFC             ; bright yellow (RRRGGGBB)
-COL_BULLET EQU 0xFF             ; bright white
-COL_OTHER  EQU 0xE0             ; bright red
+PAL_SHADOW EQU 0x40
+; the original's on-screen colours (owner 2026-12-19 "Original colours"): each type's most common ink under its pixels
+; in the recording (games/navy_seals.md, design answer 4), as the Next's standard ULA colours (RRRGGGBB)
+COL_PLAYER EQU 0x16             ; cyan
+COL_BULLET EQU 0x1F             ; bright cyan (the one-byte figures: bullets)
+COL_OTHER  EQU 0x16             ; cyan
+COL_SHADOW EQU 0x16             ; cyan (the bullets' two-line shadow)
 SETUP_ORG  EQU 0xD000           ; not-address: the stub bank's setup place (the converter's STUB_ORG + 0x1000)
 STACK_TOP  EQU 0x7FFE           ; not-address: the game's stack top, LD SP,0x7FFE at plotter.exit
 
 ; page HP, at 0x0000 while a hook runs
-SPREAD  EQU 0x0000              ; 8 tables of 256 (k = 0-3): at 2k, bits 7-2k, 6-2k of the ink byte -> nibbles 1/0;
-                                ; at 2k+1, the same bits of the byte over 0xFF clear (mask holes) -> nibbles 2/0
+SPREAD  EQU 0x0000              ; 4 tables of 256 (k = 0-3): at k, bits 7-2k, 6-2k of the ink byte -> nibbles 1/0
+                                ; (mask holes see-through, owner 2026-12-19: no table for them)
 LADDR   EQU 0x1400              ; the entry's line addresses (130 at most)
 BANDS   EQU 0x1600              ; NBAND x 5: first line, lines, x, y, width
 VARS    EQU 0x1700
@@ -114,6 +118,8 @@ v_px    EQU VARS+86             ; its x
 v_pb    EQU VARS+87             ; the page at 0xC000 then
 v_bt    EQU VARS+88             ; non-zero: a build since the last drawer call (its time comes off the drawer's target)
 v_kx    EQU VARS+89             ; the key's extra: 0, or for the player 0x80 | (x & 7) << 4 | direction << 3
+v_bpal  EQU VARS+90             ; the band's palette offset (a bullet's shadow band: PAL_SHADOW)
+v_n     EQU VARS+91             ; M1s of the entries stepped in h_next's run (mod 256; R is 7 bits, so the sum may wrap)
 HLIB_V_DB   EQU VARS+34
 HLIB_DB_HALF EQU 32
 HLIB_DB_SPR0 EQU 0
@@ -201,11 +207,6 @@ n = 0
         db ((n >> (7 - 2 * k)) & 1) << 4 | ((n >> (6 - 2 * k)) & 1)
 n = n + 1
         EDUP
-n = 0
-        DUP 256
-        db (((n >> (7 - 2 * k)) & 1) ^ 1) << 5 | (((n >> (6 - 2 * k)) & 1) ^ 1) << 1
-n = n + 1
-        EDUP
 k = k + 1
         EDUP
 
@@ -239,35 +240,20 @@ radd:   push bc
         pop bc
         ret
 
-; EMIT4 x, y: x = the byte over 0x00 (ink), y = the byte over 0xFF -> 4 pattern bytes (ink 1, mask hole 2). A, H, L lost.
-        MACRO EMIT4 xr, yr
+; EMIT1 x: x = the byte over 0x00 (ink) -> 4 pattern bytes (ink 1, the rest transparent). A, H, L lost.
+        MACRO EMIT1 xr
         ld h,high SPREAD
         ld l,xr
         ld a,(hl)
-        inc h
-        ld l,yr
-        or (hl)
         out (0x5B),a
         inc h
-        ld l,xr
         ld a,(hl)
-        inc h
-        ld l,yr
-        or (hl)
         out (0x5B),a
         inc h
-        ld l,xr
         ld a,(hl)
-        inc h
-        ld l,yr
-        or (hl)
         out (0x5B),a
         inc h
-        ld l,xr
         ld a,(hl)
-        inc h
-        ld l,yr
-        or (hl)
         out (0x5B),a
         ENDM
 
@@ -334,9 +320,33 @@ h_next: HIN
         and 0x81
         cp 0x01
         jr nz,nx_drawn
-        push bc                                 ; carry, not minus: not drawn (its time is in TGT_CALL)
+; carry, not minus: not drawn (its time is in TGT_CALL). The entries not drawn after it are stepped here, as the game
+; steps them (LD SP,HL / POP AF / JP C,draw.skip / JP M / ADD HL,DE / DEC B / JP NZ,next: 7 M1s each, no write), so
+; a run of them costs one return; the last of the run (or the list's last entry) goes back to the game's draw.skip.
+        xor a
+        ld (v_n),a                              ; M1s of the entries stepped, added to R once
+nx_ff:  ld a,b
+        cp 2
+        jr c,nx_sk                              ; the list's last entry: the game steps it to plotter.exit
+        push hl
+        add hl,de                               ; the next entry (DE = 6, the game's)
+        ld a,(hl)
+        and 0x81
+        cp 0x01
+        jr nz,nx_ffd                            ; drawn: the game steps to it
+        inc sp
+        inc sp                                  ; the old entry dropped
+        dec b
+        ld a,(v_n)
+neg_ff: add a,7                                 ; the original's 7 M1s an entry not drawn
+        ld (v_n),a
+        jr nx_ff
+nx_ffd: pop hl
+nx_sk:  push bc
+        ld a,(v_n)
+        add a,(3-6)&0xFF                        ; the original's 3 M1s; 6 M1s after LD R,A to draw.skip
+        ld c,a
         ld a,(v_rs)
-        ld c,(3-6)&0xFF                         ; the original's 3 M1s; 6 M1s after LD R,A to draw.skip
         call radd
         pop bc
         ld (v_rv),a
@@ -368,10 +378,11 @@ nx_drawn:
         or a
         ld a,JK
         ld b,2
-        jr z,.p
+        jr z,nx_p
         ld a,ZP
-        ld b,0
-.p:     nextreg 0x52,a                          ; the pass's scratch page in the screen's place
+        ld b,1                                  ; one pass over 0x00: the ink (mask holes see-through)
+nx_p:
+neg_zp: nextreg 0x52,a                          ; the pass's scratch page in the screen's place
         ld a,b
         ld (v_pass),a
 nx_exit:
@@ -413,42 +424,10 @@ h_done: HIN
         push ix
         push iy
         ld a,(v_pass)
-        or a
-        jr nz,dn_p1
-        nextreg 0x52,FP                         ; the pass over 0xFF next
-        ld a,1
-        ld (v_pass),a
-        ld a,(v_rtg)
-        ld c,(-8)&0xFF                          ; 8 M1s after LD R,A to the target
-        call radd
-        ld (v_rv),a
-        pop iy
-        pop ix
-        pop hl
-        pop de
-        pop bc
-        ld a,(v_tgt)
-        or a
-        ld a,(v_rv)
-        jr nz,dn_r5
-        ld r,a
-        exx
-        ld sp,(v_ent)
-        pop af
-        jp s_437
-dn_r5:  ld r,a
-        exx
-        ld sp,(v_ent)
-        pop af
-        jp s_505
 dn_p1:  cp 1
         jr nz,dn_j
-        nextreg 0x52,ZP                         ; ZP at slot 2, FP at slot 3: the patterns
-        nextreg 0x53,FP
-neg_conv:
-        call pl_fill
+        call pl_fill                            ; ZP still at slot 2 from the pass: the patterns
         call l_conv
-        nextreg 0x53,GP3
 dn_j:   nextreg 0x52,GP2
 neg_spr:
         call l_attr
@@ -1202,8 +1181,8 @@ c_old:  ld h,(CK0+0x200)>>8
         ccf
         ret
 
-; ---- l_conv: every sprite of the entry -> its pattern, from ZP (slot 2, over 0x00) and FP (slot 3, over 0xFF), the
-; scratch bytes put back as they are read; then the keys
+; ---- l_conv: every sprite of the entry -> its pattern, from ZP (slot 2, over 0x00: the ink), the scratch bytes put
+; back as they are read; then the keys
 l_conv: xor a
         ld (v_j),a
         ld a,(v_nband)
@@ -1245,17 +1224,11 @@ cv_col: ld a,(v_j)
 cv2:    pop hl                                  ; two bytes a line: HL = the first in ZP
         ld d,(hl)
 neg_rz: ld (hl),0
-        set 5,h                                 ; the same byte in FP
-        ld e,(hl)
-        ld (hl),0xFF
         inc l
-        ld b,(hl)
-        ld (hl),0xFF
-        res 5,h
         ld c,(hl)
         ld (hl),0
-        EMIT4 d,e
-        EMIT4 c,b
+        EMIT1 d
+        EMIT1 c
         dec ixl
         jp nz,cv2
         jr cv_pad
@@ -1265,10 +1238,7 @@ cv_1:   ld a,(v_k0)
 cv1a:   pop hl                                  ; one byte a line, the band's first column
         ld d,(hl)
         ld (hl),0
-        set 5,h
-        ld e,(hl)
-        ld (hl),0xFF
-        EMIT4 d,e
+        EMIT1 d
         xor a
         out (0x5B),a
         out (0x5B),a
@@ -1282,10 +1252,7 @@ cv1c:   pop hl                                  ; one byte a line, the band's th
         inc l
         ld d,(hl)
         ld (hl),0
-        set 5,h
-        ld e,(hl)
-        ld (hl),0xFF
-        EMIT4 d,e
+        EMIT1 d
         xor a
         out (0x5B),a
         out (0x5B),a
@@ -1355,6 +1322,14 @@ l_attr: xor a
         ld iy,BANDS
 at_band:
         push bc
+        ld a,(v_nb)
+        ld c,a
+        ld a,(iy+0)
+        cp c                                    ; NC: the band starts past the body's lines (a bullet's shadow)
+        ld a,(v_pal)
+        jr c,at_pb
+        ld a,PAL_SHADOW
+at_pb:  ld (v_bpal),a
         ld a,(iy+4)
         ld (v_cw),a
         xor a
@@ -1407,7 +1382,7 @@ at_col: ld a,(v_j)
 neg_y:  add a,32
         ld (de),a
         inc de
-        ld a,(v_pal)
+        ld a,(v_bpal)
         or h
         ld (de),a
         inc de
@@ -1469,7 +1444,7 @@ hcode_end:
         ORG SETUP_ORG
 setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increment
         ld hl,pal
-        ld b,6
+        ld b,4
 .p:     ld a,(hl)
         inc hl
         nextreg 0x40,a
@@ -1486,7 +1461,7 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increme
         jr nz,.h
         nextreg 0x15,SPR_OFF
         ret
-pal:    db 0x11,COL_PLAYER,0x12,0x00,0x21,COL_BULLET,0x22,0x00,0x31,COL_OTHER,0x32,0x00
+pal:    db 0x11,COL_PLAYER,0x21,COL_BULLET,0x31,COL_OTHER,0x41,COL_SHADOW
 setup_end:
 
         SAVEBIN "ns_rom.bin",ROM_ORG,rom_end-ROM_ORG

@@ -46,8 +46,8 @@ T_LINE, LINES = 228, 311            # not-address: 128K video timing (T a line a
 V_T128, V_PACE = 0x1700 + 11, 0x1700 + 40   # not-address: asm v_t128, HLIB_V_PACE (page HP)
 PUBLISHER = 'Ocean, 1989'
 TITLE = 'Navy SEALs'
-TYPES = {1: 'player', 2: 'one-byte figure', 3: 'figure'}     # palette offset -> figure type (asm PAL_*)
-COLOURS_RGB = {'player': 0xFC, 'one-byte figure': 0xFF, 'figure': 0xE0}   # asm COL_* (RRRGGGBB)
+TYPES = {1: 'player', 2: 'one-byte figure', 3: 'figure', 4: 'shadow'}    # palette offset -> figure type (asm PAL_*)
+COLOURS_RGB = {'player': 0x16, 'one-byte figure': 0x1F, 'figure': 0x16, 'shadow': 0x16}   # asm COL_* (RRRGGGBB): the original's
 # the sites: (name, hook symbol) - each JP into its alt ROM stub
 HOOKS = (('plotter.entry', 's_draw'), ('local.draw.next', 's_next'), ('local.draw.done', 's_done'),
          ('plotter.exit', 's_exit'), ('local.still.entry', 's_still'), ('local.maproom.entry', 's_map'),
@@ -60,8 +60,8 @@ INTERIORS = tuple(sorted({a + k for a in (DRAW, NEXT, DONE, EXIT, STILL, MAP) fo
 HALTS = {0x6A54: 'screen clear', 0xBE35: 'map room', 0xCD58: 'text screen', 0x715D: 'still', 0x7326: 'end sequence'}  # not-address: evidence, counted only
 DECISIONS = {'figures': 'every entry of the drawer\'s list as 4-bit sprites from the game\'s own drawing code',
              'depth': 'the list order (the game\'s own sort): later entries on higher sprite numbers',
-             'colours': 'player bright yellow, one-byte figures (bullets, shadows) bright white, other figures bright '
-                        'red; mask holes black',
+             'colours': 'the original\'s on-screen colours (owner 2026-12-19): player, figures and the bullets\' shadows '
+                        'cyan, bullets bright cyan; mask holes see-through, no outlines',
              'scenery': 'ULA: scenery, HUD, score and text unchanged',
              'off': 'door-frame mode, still pictures and the map room: sprites off',
              'pace': 'ORIGINAL: the drawer at 28 MHz in one pace window, its target the original\'s time from the list'}
@@ -557,21 +557,19 @@ def entry_pixels(R, get, e, fill):
 
 
 def truth(R, get, entries):
-    """The figures as the game draws them, per pixel, in list order: {(x, y): (type, 'ink' | 'black')}."""
+    """The figures as the game draws them, per pixel, in list order: {(x, y): (type, 'ink')}. Mask holes are
+    see-through (owner 2026-12-19), so only the ink over 0x00 counts; a later figure's ink covers an earlier one's."""
     out = {}
     for e, flags, rows, gfx, how, w, lines, hatch, kind in entries:
         if how != 'sprite':
             continue
-        p0, p1 = entry_pixels(R, get, e, 0x00), entry_pixels(R, get, e, 0xFF)
-        for a in set(p0) | set(p1):
-            v0, v1 = p0.get(a, 0), p1.get(a, 0xFF)
+        p0 = entry_pixels(R, get, e, 0x00)
+        hs = set(hatch)
+        for a, v0 in p0.items():
             x, y = _xy(a)
             for k in range(8):
-                m = 0x80 >> k
-                if v0 & m:
-                    out[(x + k, y)] = (kind, 'ink')
-                elif not v1 & m:
-                    out[(x + k, y)] = (kind, 'black')
+                if v0 & 0x80 >> k:
+                    out[(x + k, y)] = ('shadow' if a in hs else kind, 'ink')
     return out
 
 
@@ -908,7 +906,8 @@ def negative_patches(patch):
             ('sprites one line low', _broken(patch, 'neg_y', 0, b'\xC6\x21')),
             ('ink lost in the pattern', _broken(patch, 'SPREAD', 0x80, b'\0')),
             ('scratch page not put back', _broken(patch, 'neg_rz', 0, b'\0\0')),
-            ('the pass over 0xFF never mapped', _broken(patch, 'neg_conv', -4, b'\0\0\0\0')),
+            ('the scratch page never mapped for the pass', _broken(patch, 'neg_zp', 0, b'\0\0\0')),
+            ('a run of entries not drawn: R off by one', _broken(patch, 'neg_ff', 1, b'\x06')),
             ('a cached image used for another key', _broken(patch, 'neg_hit', 0, b'\x79')),
             ('the player\'s key without x & 7', _broken(patch, 'neg_kx', 1, b'\0')),
             ('build hook R off by one', _broken(patch, 'neg_br', 1, b'\xF8')),
