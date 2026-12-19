@@ -3150,8 +3150,10 @@
    "game": "Gauntlet",
    "doc": "gauntlet.md",
    "nex": {
-    "sprites": "1f85f1f5e90ebd88a0834c55083b7d32",
-    "steady": "7d4764097c74bfcb342e54bf3cb5b9dc"
+    "sprites": "9a2f2559f3ef7f238600272796818bd6",
+    "steady": "2703cb61eab5d70eebfe1d8b692b579c",
+    "painted": "699d9c57edbda959074164d23e22d33c",
+    "steady_painted": "5cfb1eb624f35ef6c591b45a16da02dc"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -3163,8 +3165,10 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "sprites": "1f85f1f5e90ebd88a0834c55083b7d32",
-      "steady": "7d4764097c74bfcb342e54bf3cb5b9dc"
+      "sprites": "9a2f2559f3ef7f238600272796818bd6",
+      "steady": "2703cb61eab5d70eebfe1d8b692b579c",
+      "painted": "699d9c57edbda959074164d23e22d33c",
+      "steady_painted": "5cfb1eb624f35ef6c591b45a16da02dc"
      },
      "grade": "human-played"
     }
@@ -3510,8 +3514,8 @@
    "nex": {
     "plain": "d74f75e6995eb0f54eaec2122a5164d0",
     "smooth": "e78f5999a362dcf7b3b3ef88bb05c3f4",
-    "steps": "9cc6f829055ca1f17c491609de22b016",
-    "loading": "9d1a130d7e723c9395cca8266181da4b",
+    "steps": "51cdf7660045acd366642db189cdc528",
+    "loading": "4fe6cbe2446f444946db35245b1e581b",
     "smooth_loading": "f1e39222cf7c0ed3921f2e5c813d8f62"
    },
    "proof": "differential",
@@ -3526,8 +3530,8 @@
      "nex": {
       "plain": "d74f75e6995eb0f54eaec2122a5164d0",
       "smooth": "e78f5999a362dcf7b3b3ef88bb05c3f4",
-      "steps": "9cc6f829055ca1f17c491609de22b016",
-      "loading": "9d1a130d7e723c9395cca8266181da4b",
+      "steps": "51cdf7660045acd366642db189cdc528",
+      "loading": "4fe6cbe2446f444946db35245b1e581b",
       "smooth_loading": "f1e39222cf7c0ed3921f2e5c813d8f62"
      },
      "grade": "player unconfirmed"
@@ -3544,8 +3548,8 @@
    "nex": {
     "plain": "16808458de05026f618eb6041fd5a3e6",
     "smooth": "5efd6d3dc23501d3fb31c158835f708a",
-    "steps": "e7efb31cdd3740190de17d5f2c24b00f",
-    "loading": "f537974727ff512678f0b5b11a8729f7",
+    "steps": "135ac7d8d06db3d0dfc1f176fc3f0a2b",
+    "loading": "906079586bd7982010bcfa65f3884149",
     "smooth_loading": "9e87cc4baff57e5f24be87d11611f3b3"
    },
    "proof": "rebuild only",
@@ -3560,8 +3564,8 @@
      "nex": {
       "plain": "16808458de05026f618eb6041fd5a3e6",
       "smooth": "5efd6d3dc23501d3fb31c158835f708a",
-      "steps": "e7efb31cdd3740190de17d5f2c24b00f",
-      "loading": "f537974727ff512678f0b5b11a8729f7",
+      "steps": "135ac7d8d06db3d0dfc1f176fc3f0a2b",
+      "loading": "906079586bd7982010bcfa65f3884149",
       "smooth_loading": "9e87cc4baff57e5f24be87d11611f3b3"
      },
      "grade": "none"
@@ -3575,8 +3579,8 @@
    "nex": {
     "plain": "19993cc673abc6f5ea6116c088a9b2a9",
     "smooth": "f26f476a466f7928b8c0377f6f6b98f9",
-    "steps": "f57bd94b2d0252872f9fe65a555773c6",
-    "loading": "4d542f53d4d56bae0242b9b61d7d78b4",
+    "steps": "f1378953f7b0628a3edebd6ba6b2f3e1",
+    "loading": "1c227451738ec9138f75efd5576097ed",
     "smooth_loading": "d17399f54f547e4732e52023c1500b8b"
    },
    "proof": "rebuild only",
@@ -3591,8 +3595,8 @@
      "nex": {
       "plain": "19993cc673abc6f5ea6116c088a9b2a9",
       "smooth": "f26f476a466f7928b8c0377f6f6b98f9",
-      "steps": "f57bd94b2d0252872f9fe65a555773c6",
-      "loading": "4d542f53d4d56bae0242b9b61d7d78b4",
+      "steps": "f1378953f7b0628a3edebd6ba6b2f3e1",
+      "loading": "1c227451738ec9138f75efd5576097ed",
       "smooth_loading": "d17399f54f547e4732e52023c1500b8b"
      },
      "grade": "none"
@@ -4725,18 +4729,19 @@
      "proof": "differential",
      "nex": {
       "plain": "d6d9e6252c3b69215b7b984bd49a776c",
-      "sprites": "c2af178d812ee50fdd5cafad7c60d964",
-      "sprites_loading": "a622ff6cac984cac27ac812c9eea3e5a",
-      "enhanced": "aeaaee9ca72e8e4624585fe9b1be3545",
-      "enhanced_loading": "d241f5e8c5c95a5309ae8715816c172f",
-      "sprites_scenery": "71f5d8e787b394178245e1e6aacc6ace",
-      "sprites_scenery_loading": "a4aace8024e946911b0f0c91b99b71f9",
-      "enhanced_scenery": "93352ce675d6ce295797be84c3f663f6",
-      "enhanced_scenery_loading": "699df3caf3a50bd5f5f15ea67a9c9aad",
-      "sprites_scenery_still": "7208b8ecabc7eb703b0246934b881c02",
-      "sprites_scenery_still_loading": "148a7f5c03ee4cf1f70e7df1770979a5",
-      "enhanced_scenery_still": "d3b982ee25666d4d1a3aed719443d162",
-      "enhanced_scenery_still_loading": "8ee356cb99e98d6ca6568978203e6bd1"
+      "sprites": "d6a87c450139413a05360f14f680a39f",
+      "sprites_loading": "a66d6fe108946ed83821dbdf9fca00b9",
+      "enhanced": "474b4a02a6a2b70eb5a2b3e425ab78e1",
+      "enhanced_loading": "0761b0c6af1fc8e8b553e19a89acd2ad",
+      "sprites_scenery": "6c916dd0aa648a9f10740df88c45e425",
+      "sprites_scenery_loading": "1f0c68f1cbba298e5bddb0aaf5e65c02",
+      "enhanced_scenery": "cca582f36a2720bf39cc8aa55234b2a1",
+      "enhanced_scenery_loading": "74a148718481a3fb907ee326ea928263",
+      "sprites_scenery_still": "27ba0d2c05c77781293e234bc882c223",
+      "sprites_scenery_still_loading": "760904a21d868252bdf556c6458e1192",
+      "enhanced_scenery_still": "03f86ea8d2b0643b08444a133034ae1d",
+      "enhanced_scenery_still_loading": "6ba1d89a12af58bbb87c779c31f56e04",
+      "pack": "9d21e38af818857319402c6d11f30ea0"
      },
      "rework": true,
      "grade": "human-played",
@@ -5141,14 +5146,15 @@
    "doc": "nodes_of_yesod.md",
    "nex": {
     "plain": "7f24d66a5c649eab0b9202287c62af8d",
-    "sprites": "5303d5e8866f4123cb9e30ec6cde91e4",
-    "enhanced": "8553f1e57019b63e348ec35b2e1dbf46",
-    "backdrops": "efbde4756feaa085f64837948c8a36a8",
-    "enhanced_backdrops": "b98f2a7213c566b3364ca1743ca07bc6",
-    "sprites_loading": "c129b0decc7c11971581ea57b7337857",
-    "enhanced_loading": "cee16a75581f01be8a7c3623cac610a4",
-    "backdrops_loading": "b325e2ea42bcadd1159486a53f75eda4",
-    "enhanced_backdrops_loading": "7d1e685a6dcc3d0b68159cb7e3e8f30f"
+    "sprites": "70915970232cf745aec00d6ba046eedb",
+    "enhanced": "4ebd1687d66408f61a58f80f6b5f3a5c",
+    "backdrops": "0761fb1eadf8d35e325a57c5b8d27448",
+    "enhanced_backdrops": "2a171a7c6ae768de37dd63e89644fdf3",
+    "sprites_loading": "f4c050769b8d2ad7636bdd8848660ad3",
+    "enhanced_loading": "c41f63b0eaa38e90aa384f793a250513",
+    "backdrops_loading": "d3727cf45ad73d0cb9a024f665866b15",
+    "enhanced_backdrops_loading": "6eddcc04d11bd01ab8ca6dd4be198256",
+    "pack": "7902d37b525ad362d1c06222c859ff44"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -5161,14 +5167,15 @@
      "proof": "differential",
      "nex": {
       "plain": "7f24d66a5c649eab0b9202287c62af8d",
-      "sprites": "5303d5e8866f4123cb9e30ec6cde91e4",
-      "enhanced": "8553f1e57019b63e348ec35b2e1dbf46",
-      "backdrops": "efbde4756feaa085f64837948c8a36a8",
-      "enhanced_backdrops": "b98f2a7213c566b3364ca1743ca07bc6",
-      "sprites_loading": "c129b0decc7c11971581ea57b7337857",
-      "enhanced_loading": "cee16a75581f01be8a7c3623cac610a4",
-      "backdrops_loading": "b325e2ea42bcadd1159486a53f75eda4",
-      "enhanced_backdrops_loading": "7d1e685a6dcc3d0b68159cb7e3e8f30f"
+      "sprites": "70915970232cf745aec00d6ba046eedb",
+      "enhanced": "4ebd1687d66408f61a58f80f6b5f3a5c",
+      "backdrops": "0761fb1eadf8d35e325a57c5b8d27448",
+      "enhanced_backdrops": "2a171a7c6ae768de37dd63e89644fdf3",
+      "sprites_loading": "f4c050769b8d2ad7636bdd8848660ad3",
+      "enhanced_loading": "c41f63b0eaa38e90aa384f793a250513",
+      "backdrops_loading": "d3727cf45ad73d0cb9a024f665866b15",
+      "enhanced_backdrops_loading": "6eddcc04d11bd01ab8ca6dd4be198256",
+      "pack": "7902d37b525ad362d1c06222c859ff44"
      },
      "grade": "human-played"
     }
@@ -6769,13 +6776,14 @@
    "doc": "super_tank_simulator.md",
    "nex": {
     "plain": "4a2b31422108212c9c0a6913d9dd9d27",
-    "sprites": "8c0108dbc12e7e94855c4bc95867f67b",
-    "option_enhanced": "403f83d1d80148b36e37606ccb7fbb1a",
-    "option_scenery": "ea4c0b36a2c6ccb4f6fc3a36c2a56de8",
-    "option_lives": "755243e54a4b8e056cd6b8c85971c0df",
-    "option_immunity": "2ee8c80bc8bec24e3c64f7111e721cc6",
-    "option_level2": "89325a0687863f61889a30f271d54065",
-    "option_painted": "82367ab1d641e8bd9922478e64898257"
+    "sprites": "c3ca92cde600fcd37c8ce18890eb1197",
+    "option_enhanced": "6fdf5a81453e36210286f3e1cbc42735",
+    "option_scenery": "1a928bd112af946bec289de7eb0bb40a",
+    "option_lives": "afb10ebdfc0b05425b0e4d9a606000bd",
+    "option_immunity": "a88a48059c5e70400df2794d9c89fe93",
+    "option_level2": "06e20e4e80719c8103da087a80f3fbfa",
+    "option_painted": "d3d7908b3a7851e557ce700631fe1429",
+    "pack": "26ccd445178e55b474754f27ba5ef690"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -6788,13 +6796,14 @@
      "proof": "differential",
      "nex": {
       "plain": "4a2b31422108212c9c0a6913d9dd9d27",
-      "sprites": "8c0108dbc12e7e94855c4bc95867f67b",
-      "option_enhanced": "403f83d1d80148b36e37606ccb7fbb1a",
-      "option_scenery": "ea4c0b36a2c6ccb4f6fc3a36c2a56de8",
-      "option_lives": "755243e54a4b8e056cd6b8c85971c0df",
-      "option_immunity": "2ee8c80bc8bec24e3c64f7111e721cc6",
-      "option_level2": "89325a0687863f61889a30f271d54065",
-      "option_painted": "82367ab1d641e8bd9922478e64898257"
+      "sprites": "c3ca92cde600fcd37c8ce18890eb1197",
+      "option_enhanced": "6fdf5a81453e36210286f3e1cbc42735",
+      "option_scenery": "1a928bd112af946bec289de7eb0bb40a",
+      "option_lives": "afb10ebdfc0b05425b0e4d9a606000bd",
+      "option_immunity": "a88a48059c5e70400df2794d9c89fe93",
+      "option_level2": "06e20e4e80719c8103da087a80f3fbfa",
+      "option_painted": "d3d7908b3a7851e557ce700631fe1429",
+      "pack": "26ccd445178e55b474754f27ba5ef690"
      },
      "grade": "machine-played"
     }
@@ -6868,10 +6877,14 @@
    "game": "That Sinking Feeling",
    "doc": "that_sinking_feeling.md",
    "nex": {
-    "sprites": "95585c91e3603dc68deaffde7fee7664",
-    "loading": "8c5de872254801323acd7c1fd2916cce",
-    "enhanced": "eb9baa5c0a847826b5d47daa72eff769",
-    "enhanced_loading": "c7d2a28d655190b7c7aae295641aa236"
+    "sprites": "2f55bcb650e97b1e0c82564abf326360",
+    "loading": "98cf0e0113fc6c627a24de26362c3fde",
+    "painted": "cfdb1b6f69e3b5a360b6f6a5698c8e03",
+    "painted_loading": "acbe73d93f616bd3f9bc06e9f8de809d",
+    "enhanced": "b75fd9a8aad1ea6c78b98941a74a59e7",
+    "enhanced_loading": "bff591ca3f3816c0f77b94c5199725d0",
+    "enhanced_painted": "fe912f97f2a122e04238c8aa932f006a",
+    "enhanced_painted_loading": "f65562d5b872fbf7e9f82c46b4ba0962"
    },
    "proof": "differential",
    "grade": "player unconfirmed",
@@ -6883,10 +6896,14 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "sprites": "95585c91e3603dc68deaffde7fee7664",
-      "loading": "8c5de872254801323acd7c1fd2916cce",
-      "enhanced": "eb9baa5c0a847826b5d47daa72eff769",
-      "enhanced_loading": "c7d2a28d655190b7c7aae295641aa236"
+      "sprites": "2f55bcb650e97b1e0c82564abf326360",
+      "loading": "98cf0e0113fc6c627a24de26362c3fde",
+      "painted": "cfdb1b6f69e3b5a360b6f6a5698c8e03",
+      "painted_loading": "acbe73d93f616bd3f9bc06e9f8de809d",
+      "enhanced": "b75fd9a8aad1ea6c78b98941a74a59e7",
+      "enhanced_loading": "bff591ca3f3816c0f77b94c5199725d0",
+      "enhanced_painted": "fe912f97f2a122e04238c8aa932f006a",
+      "enhanced_painted_loading": "f65562d5b872fbf7e9f82c46b4ba0962"
      },
      "grade": "player unconfirmed"
     }

@@ -1,0 +1,849 @@
+"""Bulk mode of the stage runner (tools/runner.py): many games, no stop for the owner at A1 or B2.
+
+Two modes, chosen per runner folder (RUN.json `mode`):
+- single (the default): A1 waits for the user's `- Approved:` line, B2 for their `- Look:` line. Unchanged.
+- bulk (`runner.py -d FOLDER mode bulk --answers FILE`): the owner's STANDING ANSWERS file stands in for the A1 answer, and
+  automatic picture checks stand in for the B2 look. Anything the answers do not cover PARKS the game (check exits 4) with
+  the open question in FOLDER/QUESTIONS.md; a B2 pass is "look owed": no hand-in or merge until the owner's `- Look:` line.
+
+The standing answers file is the owner's, in their words, dated (docs/BULK.md):
+    - Standing answers: YYYY-MM-DD, <their words, read as an A1 answer: "defaults", "change 3 ...">
+    - Effects: <words>    - See-through: <words>    - Outlines: no | yes ...    - Colour differs: <words>
+    - Colour none: <words>    - Unconvertible: <words>    - Pace threshold: 0.90
+A key that is absent has no standing answer: a game that needs it parks.
+
+Pure functions on text and pictures; the runner reads the files. capture() runs both builds in the toolkit's simulator.
+`selfcheck()` runs in `python tools/runner.py --selfcheck`.
+"""
+import hashlib
+import html
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:                 # run as a tool: the toolkit's own package (nexclash.looksbs, pacerun) is found
+    sys.path.append(ROOT)
+
+ANSWERS_KEY = 'Standing answers'
+# the A1 "always ask" items: the notes' `- Design asks:` word -> the answers file key that answers it
+ASKS = {'effects': 'Effects', 'see-through': 'See-through', 'outlines': 'Outlines', 'colour differs': 'Colour differs',
+        'colour none': 'Colour none', 'unconvertible': 'Unconvertible'}
+# words in the Observations or the Patch plan that mean an ask the plan did not declare (read wide: a park is seen)
+HINTS = {'effects': r'\b(?:bullets?|explosions?|particles?|beams?|missiles?|lasers?)\b',
+         'see-through': r'\b(?:see-through|transparen\w*)\b', 'outlines': r'\boutlin\w*\b'}
+PACE_DEFAULT = 0.90
+ROOM_MATCH = 0.75            # attribute cells that agree, before against after, for "the same room"
+ROOM_CHANGE = 0.5            # below this between two moments of one side: a new room
+COLOUR_TOL = 40              # largest channel difference to the nearest Spectrum colour
+RECORD = 'Approved by standing answers of'
+OWED = 'Look owed'
+
+
+def field(text, key):
+    """The text after `key:` on the last line that has it (bullet dashes allowed), '' when none (runner._note_line)."""
+    got = ''
+    for line in (text or '').replace('\r\n', '\n').splitlines():
+        m = re.match(r'\s*(?:[-*]\s*)?%s:\s*(.*)$' % re.escape(key), line, re.I)
+        if m:
+            got = m.group(1).strip()
+    return got
+
+
+def fields(text, key):
+    return [m.group(1).strip() for m in re.finditer(r'(?mi)^\s*(?:[-*]\s*)?%s:\s*(.*)$' % re.escape(key), (text or '').replace('\r\n', '\n'))]
+
+
+def section(text, name):
+    """The lines under the `## ` heading that starts with name, up to the next `## `."""
+    out, inside = [], False
+    for line in (text or '').replace('\r\n', '\n').splitlines():
+        if line.startswith('## '):
+            inside = line[3:].strip().startswith(name)
+            continue
+        if inside:
+            out.append(line)
+    return '\n'.join(out)
+
+
+def sha256_file(path):
+    with open(path, 'rb') as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def read_answers(path, answer_ok):
+    """-> (answers dict, None) or (None, why). answer_ok(words): the runner's test of a dated user answer (approved_ok)."""
+    try:
+        text = open(path, encoding='utf-8').read()
+    except (OSError, UnicodeError) as e:
+        return None, 'cannot read %s: %s' % (path, e)
+    words = field(text, ANSWERS_KEY)
+    if not answer_ok(words):
+        return None, ('%s has no `- %s: YYYY-MM-DD, <the owner\'s words>` line written by the owner (a date, then their words; '
+                      'no template text, no "keep going")' % (os.path.basename(path), ANSWERS_KEY))
+    pace = field(text, 'Pace threshold') or str(PACE_DEFAULT)
+    try:
+        pace = float(pace.split()[0].rstrip('%')) / (100 if pace.split()[0].endswith('%') else 1)
+    except (ValueError, IndexError):
+        return None, 'Pace threshold: "%s" is not a number such as 0.90' % pace
+    if not 0 < pace <= 2:
+        return None, 'Pace threshold %s: give a ratio such as 0.90' % pace
+    keys = {k: field(text, k) for k in ASKS.values() if field(text, k)}
+    return {'path': os.path.abspath(path), 'sha256': sha256_file(path), 'date': words[:10], 'words': words, 'keys': keys,
+            'pace': pace}, None
+
+
+def outlines_wanted(answers):
+    return bool(re.match(r'(?i)\s*yes\b', (answers or {}).get('keys', {}).get('Outlines', '')))
+
+
+def design_asks(notes):
+    """-> (set of ask words, [other: texts], problem). From the Patch plan's `- Design asks: none` or
+    `- Design asks: effects, see-through, other: <text>`."""
+    plan = section(notes, 'Patch plan')
+    got = field(plan, 'Design asks')
+    if not got:
+        return None, [], ('bulk mode: the Patch plan needs `- Design asks: none` or the A1 "always ask" items this game has, from '
+                          '%s, other: <text> (docs/BULK.md)' % ', '.join(ASKS))
+    if got.lower().startswith('none'):
+        return set(), [], None
+    asks, other = set(), []
+    head, _, rest = got.partition('other:')
+    for w in [x.strip().lower() for x in re.split(r'[,;]', head) if x.strip()]:
+        hit = [k for k in ASKS if w.startswith(k)]
+        if not hit:
+            return None, [], 'Design asks: "%s" is none of %s, other: <text>' % (w, ', '.join(ASKS))
+        asks.add(hit[0])
+    if rest.strip():
+        other.append(rest.strip())
+    return asks, other, None
+
+
+def questions(notes, answers):
+    """The open questions that park a bulk game at A1: asks with no standing answer, `other:` items, the notes' `- Question:`
+    lines, hint words the plan did not declare, and an approved default the plan already says it cannot meet."""
+    asks, other, problem = design_asks(notes)
+    if problem:
+        return None, problem
+    keys = answers.get('keys', {})
+    out = ['%s: this game has it and the standing answers say nothing about it (add `- %s: <words>` to them, or answer for '
+           'this game)' % (a, ASKS[a]) for a in sorted(asks) if ASKS[a] not in keys]
+    out += ['other: %s' % o for o in other]
+    out += ['question: %s' % q for q in fields(notes, 'Question') if q]
+    scan = section(notes, 'Observations') + '\n' + section(notes, 'Patch plan')
+    scan = '\n'.join(line for line in scan.splitlines() if not re.match(r'\s*[-*]\s*Design asks:', line))
+    for a, pat in sorted(HINTS.items()):
+        m = re.search(pat, scan, re.I)
+        if m and a not in asks:
+            out.append('%s: the notes say "%s" but `Design asks` does not list %s' % (a, m.group(0), a))
+    for n in sorted(set(int(x) for x in re.findall(r'(?mi)^\s*[-*]\s*Default\s+([1-5])\s*:\s*not covered', notes or ''))):
+        out.append('default %d: the plan says it is not covered; the standing answers approved it' % n)
+    return out, None
+
+
+def record_line(answers):
+    return '- %s %s (sha256 %s): %s' % (RECORD, answers['date'], answers['sha256'], answers['words'])
+
+
+def _put(notes, line, prefix, replace=None):
+    """notes with `line` in the Patch plan: in place of a line starting with prefix (or matching replace), else at its end."""
+    rows = (notes or '').replace('\r\n', '\n').split('\n')
+    for i, r in enumerate(rows):
+        if r.lstrip().startswith(prefix) or (replace and re.match(replace, r)):
+            rows[i] = line
+            return '\n'.join(rows)
+    at = None
+    for i, r in enumerate(rows):
+        if r.startswith('## '):
+            if at is not None:
+                break
+            if r[3:].strip().startswith('Patch plan'):
+                at = i + 1
+                continue
+        if at is not None and r.strip():
+            at = i + 1
+    if at is None:
+        return '\n'.join(rows).rstrip('\n') + '\n\n## Patch plan\n' + line + '\n'
+    rows.insert(at, line)
+    return '\n'.join(rows)
+
+
+def put_record(notes, answers):
+    """The A1 record of a bulk approval: in place of the template's `- Approved: <...>` line (never a user's)."""
+    return _put(notes, record_line(answers), '- ' + RECORD, r'\s*[-*]\s*Approved:\s*<')
+
+
+def owed_line(date, summary):
+    return '- %s: %s, %s; the owner\'s `- Look: YYYY-MM-DD, <their words>` line clears it' % (OWED, date, summary)
+
+
+def put_owed(notes, line):
+    return _put(notes, line, '- ' + OWED + ':')
+
+
+def look_owed(notes, answer_ok):
+    """True when the notes mark the look as owed and hold no dated `- Look:` answer of the owner."""
+    return bool(field(notes, OWED)) and not answer_ok(field(notes, 'Look'))
+
+
+# --- the automatic picture checks (B2, bulk) -------------------------------------------------------------------------
+def _std():
+    from nexclash import looksbs
+    return looksbs.STD
+
+
+def colour_class(rgb, std=None):
+    """The nearest Spectrum colour within COLOUR_TOL on every channel, else None."""
+    best = None
+    for c in std or _std():
+        d = max(abs(a - b) for a, b in zip(rgb, c))
+        if d <= COLOUR_TOL and (best is None or d < best[0]):
+            best = (d, c)
+    return best and best[1]
+
+
+def colours(pic):
+    return {bytes(pic[i:i + 3]) for i in range(0, len(pic), 3)}
+
+
+def palette_problem(before_pic, after_pic, std=None):
+    """Every colour of the after picture is a Spectrum colour the before picture of the same moment shows."""
+    std = std or _std()
+    have = {colour_class(tuple(c), std) for c in colours(before_pic)}
+    bad = []
+    for c in sorted(colours(after_pic)):
+        k = colour_class(tuple(c), std)
+        if k is None or k not in have:
+            bad.append('#%02X%02X%02X' % tuple(c))
+    return ('after colours not in the original\'s palette of that moment: %s' % ', '.join(bad[:4])) if bad else None
+
+
+def _parts(layer):
+    seen, out = set(), []
+    for p in layer:
+        if p in seen:
+            continue
+        todo, part = [p], []
+        seen.add(p)
+        while todo:
+            x, y = todo.pop()
+            part.append((x, y))
+            for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if q in layer and q not in seen:
+                    seen.add(q)
+                    todo.append(q)
+        out.append(part)
+    return out
+
+
+def outline_pixels(layer):
+    """Sprite pixels that form an outline: per figure (4-connected sprite pixels), edge pixels in a colour its inside never
+    has, when they are at least half its edge. Figures with fewer than 9 inside pixels are too thin to tell."""
+    n = 0
+    for part in _parts(layer):
+        edge = [p for p in part if any(q not in layer for q in ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)))]
+        inner = {layer[p] for p in part if p not in set(edge)}
+        if len(part) - len(edge) < 9:
+            continue
+        rim = [p for p in edge if layer[p] not in inner]
+        if len(rim) * 2 >= len(edge):
+            n += len(rim)
+    return n
+
+
+def room_problem(moments):
+    """moments: [(frame, before ULA, after ULA)]. The same room at each moment (attribute cells agree) and the same changes."""
+    from nexclash.looksbs import attr_score
+    bad = ['frame %d: %.0f %% of the attribute cells agree' % (f, attr_score(b, a) * 100) for f, b, a in moments
+           if attr_score(b, a) < ROOM_MATCH]
+    seq = lambda k: [i for i in range(1, len(moments)) if attr_score(moments[i - 1][k], moments[i][k]) < ROOM_CHANGE]
+    if seq(1) != seq(2):
+        bad.append('the room changes at different moments (before %s, after %s)' % (seq(1), seq(2)))
+    return ('not the same room sequence: ' + '; '.join(bad[:3])) if bad else None
+
+
+def judge(shots, pace, answers, pace_why=None):
+    """shots: [{frame, before_scr, before_pic, after_scr, after_pic, layer}]; pace: the worst pace ratio (the simulator's, else
+    the emulator meter's) or None; pace_why: why the emulator gave none. -> (reasons it parks, report lines)."""
+    lines, bad = [], []
+    if not shots:
+        return ['no moment was captured'], lines
+    if not any(s['layer'] for s in shots):
+        bad.append('the sprite build showed no sprite at any moment')
+    for s in shots:
+        p = palette_problem(s['before_pic'], s['after_pic'])
+        if p:
+            bad.append('frame %d: %s' % (s['frame'], p))
+        o = outline_pixels(s['layer'])
+        if o and not outlines_wanted(answers):
+            bad.append('frame %d: %d outline pixels and the standing answers ask for none' % (s['frame'], o))
+    r = room_problem([(s['frame'], s['before_scr'], s['after_scr']) for s in shots])
+    if r:
+        bad.append(r)
+    want = (answers or {}).get('pace', PACE_DEFAULT)
+    if pace is None:
+        bad.append('pace not measured: neither the simulator (48K, no DMA) nor the emulator meter gave a ratio (%s), so it '
+                   'cannot be held to %.2f' % (pace_why or 'FOLDER/pace', want))
+    elif pace < want:
+        bad.append('pace ratio %.2f below the threshold %.2f' % (pace, want))
+    lines.append('BULK LOOK: %d moments (frames %s), pace %s (threshold %.2f): %s' % (
+        len(shots), ', '.join(str(s['frame']) for s in shots), 'not measured' if pace is None else '%.2f' % pace, want,
+        'PASS, look owed' if not bad else 'parks: ' + bad[0]))
+    return bad, lines
+
+
+# --- capture: the plain and the sprite build, the same keys, the same frames, in the toolkit's simulator ---------------
+def _rgb9(v9):
+    r, g, b = v9 >> 6, (v9 >> 3) & 7, v9 & 7
+    return (r * 255 // 7, g * 255 // 7, b * 255 // 7)
+
+
+class SpriteTap:
+    """The sprite layer a build shows, from its writes: patterns (port 0x5B), attributes (port 0x57 after 0x303B, or NEXTREG
+    0x34-0x39 / 0x75-0x79), the first sprite palette (NEXTREG 0x43, 0x40, 0x41, 0x44) and the transparent index (0x4B).
+    NEXTREG writes come from the Next model's log (st['nrlog']), read in order before each port write and at each moment.
+    Anchor sprites only (no relative sprites, rotation or scaling); the ULA is drawn in the standard colours."""
+
+    def __init__(self, inner, st):
+        self.inner, self.st, self.seen = inner, st, 0
+        self.pat, self.attr = bytearray(16384), [[0] * 5 for _ in range(128)]
+        self.ptr = self.idx = self.pos = 0
+        self.sel34 = self.pal_i = self.pal_sel = 0
+        self.pal9, self.half = [((i << 1) | (1 if i & 3 else 0)) for i in range(256)], None
+        self.trans = 0xE3
+
+    def read_port(self, regs, port):
+        return self.inner.read_port(regs, port) if self.inner is not None else 0xFF
+
+    def _attr_byte(self, n, k, val):
+        a = self.attr[n & 0x7F]
+        a[k] = val
+        if k == 3 and not val & 0x40:
+            a[4] = 0
+
+    def sync(self):
+        log = (self.st or {}).get('nrlog') or []
+        for reg, val in log[self.seen:]:
+            if reg == 0x34:
+                self.sel34 = val & 0x7F
+            elif 0x35 <= reg <= 0x39:
+                self._attr_byte(self.sel34, reg - 0x35, val)
+            elif 0x75 <= reg <= 0x79:
+                self._attr_byte(self.sel34, reg - 0x75, val)
+                self.sel34 = (self.sel34 + 1) & 0x7F
+            elif reg == 0x43:
+                self.pal_sel, self.half = val, None
+            elif reg == 0x40:
+                self.pal_i, self.half = val, None
+            elif reg == 0x4B:
+                self.trans = val
+            elif reg in (0x41, 0x44) and (self.pal_sel >> 4) & 7 == 2:      # the first sprite palette
+                if reg == 0x41:
+                    self.pal9[self.pal_i] = (val << 1) | (1 if val & 3 else 0)
+                elif self.half is None:
+                    self.half = val
+                    continue
+                else:
+                    self.pal9[self.pal_i], self.half = (self.half << 1) | (val & 1), None
+                if not self.pal_sel & 0x80:
+                    self.pal_i = (self.pal_i + 1) & 0xFF
+        self.seen = len(log)
+
+    def write_port(self, regs, port, value, *x):
+        self.sync()
+        if port == 0x303B:
+            self.ptr, self.idx, self.pos = (value & 0x3F) * 256 + (128 if value & 0x80 else 0), value & 0x7F, 0
+        elif port & 0xFF == 0x57:
+            self._attr_byte(self.idx, self.pos, value)
+            self.pos += 1
+            if self.pos == 4 and not self.attr[self.idx][3] & 0x40:
+                self.pos = 5
+            if self.pos == 5:
+                self.idx, self.pos = (self.idx + 1) & 0x7F, 0
+        elif port & 0xFF == 0x5B:
+            self.pat[self.ptr & 0x3FFF] = value
+            self.ptr += 1
+        if self.inner is not None:
+            return self.inner.write_port(regs, port, value, *x)
+
+    def layer(self):
+        """{(x, y): rgb} over the 256 x 192 paper, later sprites on top; {} while NR 0x15 hides the sprites."""
+        if self.st is None:
+            return {}
+        self.sync()
+        if not self.st['nr'].get(0x15, 0) & 1:
+            return {}
+        out = {}
+        for a in self.attr:
+            if not a[3] & 0x80 or (a[3] & 0x40 and a[4] & 0xC0 == 0x40):
+                continue                                    # hidden, or a relative sprite
+            four = bool(a[3] & 0x40 and a[4] & 0x80)
+            x, y = a[0] | (a[2] & 1) << 8, a[1] | ((a[4] & 1) << 8 if a[3] & 0x40 else 0)
+            pat = ((a[3] & 63) << 8) | (128 if four and a[4] & 0x40 else 0)
+            off = a[2] & 0xF0
+            for j in range(16):
+                for i in range(16):
+                    jj, ii = (15 - j if a[2] & 4 else j), (15 - i if a[2] & 8 else i)
+                    if a[2] & 2:
+                        jj, ii = ii, jj
+                    if four:
+                        b = self.pat[(pat + jj * 8 + ii // 2) & 0x3FFF]
+                        v = b >> 4 if ii % 2 == 0 else b & 15
+                        if v == self.trans & 15:
+                            continue
+                        v = (off | v) & 0xFF
+                    else:
+                        v = self.pat[(pat + jj * 16 + ii) & 0x3FFF]
+                        if v == self.trans:
+                            continue
+                        v = (v + off) & 0xFF
+                    px, py = x + i - 32, y + j - 32
+                    if 0 <= px < 256 and 0 <= py < 192:
+                        out[(px, py)] = _rgb9(self.pal9[v])
+        return out
+
+
+def booted(nex, pc):
+    """pacerun.converted_sim with the sprite tap in the Next model's own port tracer from the first boot instruction on (the
+    start-up code uploads the patterns before the game runs). -> (sim, st, tap)"""
+    from nexclash import nextboot, pacerun
+    base, taps = nextboot.NextPorts, []
+
+    class Tapped(base):
+        def __init__(self, st, nextreg):
+            base.__init__(self, st, nextreg)
+            self.tap = SpriteTap(None, st)
+            taps.append(self.tap)
+
+        def write_port(self, regs, port, value, *x):
+            self.tap.write_port(regs, port, value)
+            return base.write_port(self, regs, port, value, *x)
+    nextboot.NextPorts = Tapped
+    try:
+        sim, st = pacerun.converted_sim(nex, pc)
+    finally:
+        nextboot.NextPorts = base
+    return sim, st, taps[-1]
+
+
+def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4):
+    """-> shots (judge()). The plain build (or, without one, the original snapshot) and the sprite build run the same frames
+    with the same start keys and held keys (the pace report's inputs, not the recording) in the toolkit's simulator."""
+    from nexclash import looksbs, pacerun
+    from nexclash.simrun import parse_keys
+    from skoolkit.snapshot import Snapshot
+    snap = Snapshot.get(str(snapshot))
+    frames = frames or pacerun.FRAMES
+    start = pacerun.start_keys(start)
+    after = max([(b if b is not None else a) + 1 for a, b, _ in parse_keys(start)] or [0])
+    sched = pacerun.schedule(start, pacerun.KEYS.split(',') if keys is None else keys, after)
+    at = [frames * (k + 1) // (moments + 1) for k in range(moments)]
+    sides = []
+    for nex in (plain, sprites):
+        if nex:
+            sim, st, tap = booted(nex, snap.pc)
+        else:
+            sim, st, tap = pacerun.original_sim(snapshot)[0], None, SpriteTap(None, None)
+        ports, done, shots = sim.tracer, 0, []
+        for f in at:
+            part = [(max(0, a - done), None if b is None else b - done, k) for a, b, k in sched if b is None or b >= done]
+            sim.set_tracer(ports)
+            pacerun.run(sim, f - done, (), part or [(0, None, [])], st=st, phase=snap.tstates if not done else 0)
+            done = f
+            scr = bytes(sim.memory[a] for a in range(0x4000, 0x5B00))
+            layer = tap.layer()
+            shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer)))
+        sides.append(shots)
+    return [{'frame': b[0], 'before_scr': b[1], 'before_pic': b[3], 'after_scr': a[1], 'after_pic': a[3], 'layer': a[2]}
+            for b, a in zip(*sides)]
+
+
+# --- pace in the emulator, when the simulator cannot measure (128K snapshots, a build that starts the DMA) ---------------
+EMU_JSON = os.path.join('pace', 'emulator.json')
+
+
+def emu_profile(start='', keys=None, at=''):
+    """The JNext input profile (nexclash/jnext.py) from the pace report's inputs: `Pace start` keys at their frames, `Pace keys`
+    as the directions of random play, `Pace pass` as the probe (none: the meter's main-loop detector)."""
+    from nexclash import pacerun
+    from nexclash.simrun import parse_keys
+    jn = lambda k: k if k.startswith(('K:', 'J:')) else {'CAPS': 'caps', 'SHIFT': 'caps', 'SYMBOL': 'sym', 'SYM': 'sym'}.get(k, k.lower())
+    prof, last = {'start': []}, 0
+    for a, b, ks in parse_keys(pacerun.start_keys(start)):
+        for k in sorted(ks):
+            prof['start'].append([a, jn(k), max(1, (b if b is not None else a) - a + 1)])
+        last = max(last, b if b is not None else a)
+    if prof['start']:
+        prof['play_from'] = last + 50
+    if keys:
+        prof['dirs'] = [jn(k.strip().upper()) for k in keys if k.strip()]
+    if at:
+        prof['probe'] = at
+    return prof
+
+
+def emu_ratio(result):
+    """nexclash.pace's result -> the worst of the whole run and its quiet and busy thirds as original time / build time over the
+    same game updates (the simulator's ratio: below 1 the build is slower), or None."""
+    ph = dict((n.split()[0], s) for n, s in ((result or {}).get('phases') or [])[:3])
+    got = [s['orig_s'] / s['build_s'] for s in ph.values() if s.get('build_s')]
+    return round(min(got), 4) if got else None
+
+
+def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
+    """Bulk B2, before the look: when the simulator gave no pace ratio (FOLDER/pace/pace.json `worst` null), measure the sprite
+    build against the original in the emulator meter (`python -m nexclash.pace`, headless JNext: $NEXCLASH_JNEXT or jnext on
+    PATH, $NEXCLASH_JNEXT_CARD; docs/CHECKS.md). Writes FOLDER/pace/emulator.json {ratio, why}; never fails (a report).
+    meter: the pace meter's main (tests pass a fake)."""
+    import shutil
+    path = os.path.join(rundir, EMU_JSON)
+
+    def put(ratio, why, **extra):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(dict(extra, ratio=ratio, why=why), f, indent=1)
+        print('Pace (emulator): %s' % ('ratio %.2f (original / build time, worst of the run and its thirds)' % ratio if ratio is not None
+                                       else 'not measured: ' + why))
+        return 0
+    if _pace(rundir) is not None:
+        if os.path.exists(path):
+            os.remove(path)
+        print('Pace (emulator): not needed: the simulator measured %.2f' % _pace(rundir))
+        return 0
+    sprites = sorted(f for f in os.listdir(os.path.join(rundir, 'out')) if f.endswith('_sprites.nex')) \
+        if os.path.isdir(os.path.join(rundir, 'out')) else []
+    if not sprites:
+        return put(None, 'no sprite build (*_sprites.nex) in FOLDER/out')
+    if meter is None:
+        if not (os.environ.get('NEXCLASH_JNEXT') or shutil.which('jnext')) or not os.path.isfile(os.environ.get('NEXCLASH_JNEXT_CARD') or ''):
+            return put(None, 'no emulator: set NEXCLASH_JNEXT (or put jnext on PATH) and NEXCLASH_JNEXT_CARD (a NextZXOS card image; '
+                             'docs/CHECKS.md), then run check again')
+        from nexclash import pace as meter_mod
+        meter = _one_at_a_time(meter_mod.main)
+    out = os.path.join(rundir, 'pace', 'emulator')
+    os.makedirs(out, exist_ok=True)
+    try:
+        prof = emu_profile(start, keys, at)
+    except ValueError as e:
+        return put(None, 'Pace start / Pace keys: %s' % e)
+    with open(os.path.join(out, 'profile.json'), 'w', encoding='utf-8') as f:
+        json.dump(prof, f, indent=1)
+    try:
+        meter([os.path.join(rundir, 'out', sprites[0]), '--original', str(snapshot), '--profile', os.path.join(out, 'profile.json'),
+               '-o', out])
+        res = json.load(open(os.path.join(out, 'pace.json'), encoding='utf-8')).get('result')
+    except (Exception, SystemExit) as e:        # noqa: BLE001 - a report, never a stop
+        return put(None, 'the emulator meter did not run: %s' % str(e)[:200])
+    ratio = emu_ratio(res)
+    if ratio is None:
+        try:
+            why = [l for l in open(os.path.join(out, 'RESULT.txt'), encoding='utf-8') if 'not measured' in l][-1].strip()
+        except (OSError, IndexError):
+            why = 'no result'
+        return put(None, 'the emulator meter: %s (FOLDER/pace/emulator)' % why[:200])
+    return put(ratio, None, build=sprites[0], original=os.path.basename(str(snapshot)))
+
+
+def _one_at_a_time(main):
+    """The meter with its two JNext runs one after the other: JNext 1.4 refuses an SD card image another jnext has open, even
+    read-only ("give each jnext its own card"), and nexclash.jnext.run_all starts both at once (the build run never ran)."""
+    from nexclash import jnext
+
+    def run_all(jobs, timeout=7200):
+        out = []
+        for j in jobs:
+            out += keep([j], timeout)
+        return out
+
+    def go(argv):
+        jnext.run_all = run_all
+        try:
+            return main(argv)
+        finally:
+            jnext.run_all = keep
+    keep = jnext.run_all
+    return go
+
+
+def emu_read(rundir):
+    """-> (ratio or None, why) from FOLDER/pace/emulator.json."""
+    try:
+        d = json.load(open(os.path.join(rundir, EMU_JSON), encoding='utf-8'))
+        return (None if d.get('ratio') is None else float(d['ratio'])), d.get('why')
+    except (OSError, ValueError, TypeError):
+        return None, 'the emulator pace step has not run'
+
+
+def write_pictures(shots, out):
+    """Before / after PNGs and a flip GIF per moment in out (bulk_mN_*), for the owner's later batch look."""
+    from nexclash import looksbs
+    os.makedirs(out, exist_ok=True)
+    return [looksbs.write_pair(out, 'bulk_m%d' % (k + 1), s['before_pic'], s['after_pic']) for k, s in enumerate(shots)]
+
+
+# --- the batch report and gallery ------------------------------------------------------------------------------------
+def runs_under(paths):
+    """Runner folders (holding RUN.json) at or under each path, at most four levels down."""
+    out = []
+    for top in paths:
+        top = os.path.abspath(top)
+        for d, dirs, files in os.walk(top):
+            dirs[:] = sorted(x for x in dirs if x not in ('.git', 'logs', 'out', 'look', 'survey', 'discover', 'reference', '__pycache__'))
+            if d[len(top):].count(os.sep) > 4:
+                dirs[:] = []
+            if 'RUN.json' in files and d not in out:
+                out.append(d)
+    return out
+
+
+def _journal(folder):
+    rows = []
+    try:
+        for line in open(os.path.join(folder, 'journal.jsonl'), encoding='utf-8'):
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                pass
+    except OSError:
+        pass
+    return rows
+
+
+def _pace(folder):
+    try:
+        w = json.load(open(os.path.join(folder, 'pace', 'pace.json'), encoding='utf-8')).get('worst')
+        return None if w is None else float(w)
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def game_row(folder, root, answer_ok=None):
+    """One game's line of the batch report, from its runner folder (and games/<slug>.md, docs/kb/cost in root).
+    answer_ok: the runner's test of a dated owner answer (approved_ok), so a template `Look:` line does not hide a look owed."""
+    answer_ok = answer_ok or (lambda w: bool(re.match(r'\d{4}-\d\d-\d\d\b\W+\S', w or '')) and '<' not in (w or ''))
+    run = json.load(open(os.path.join(folder, 'RUN.json'), encoding='utf-8'))
+    slug, rows = run.get('game'), _journal(folder)
+    last = next((r for r in reversed(rows) if r.get('command') == 'check'), {})
+    if run.get('stage') == 'DONE':
+        state, why = 'pass', 'every stage passed'
+    elif run.get('parked'):
+        state, why = 'parked', run['parked']
+    elif last.get('result') in ('FAIL', 'KILLED'):
+        state, why = 'fail', last.get('line') or ''
+    elif last.get('result') == 'NEEDS HUMAN':
+        state, why = 'needs owner', last.get('line') or ''
+    else:
+        state, why = 'in progress', last.get('result') or 'not checked yet'
+    try:
+        notes = open(os.path.join(root, 'games', '%s.md' % slug), encoding='utf-8').read()
+    except OSError:
+        notes = ''
+    cost = {'wall_min': round(sum(r.get('wall_s') or 0 for r in rows) / 60.0, 1),
+            'tokens': sum(r.get('tokens') or 0 for r in rows) or None}
+    try:
+        st = json.load(open(os.path.join(root, 'docs', 'kb', 'cost', '%s.json' % slug), encoding='utf-8')).get('stages') or []
+        cost.update(hours=round(sum(x.get('hours') or 0 for x in st), 1) or None, calls=sum(x.get('calls') or 0 for x in st) or None)
+    except (OSError, ValueError, AttributeError):
+        pass
+    try:
+        look = json.load(open(os.path.join(folder, 'look', 'bulk_look.json'), encoding='utf-8'))
+    except (OSError, ValueError):
+        look = {}
+    pairs = []
+    for b in sorted(f for f in os.listdir(os.path.join(folder, 'look')) if f.endswith('_before.png')) if os.path.isdir(os.path.join(folder, 'look')) else []:
+        a = b[:-len('_before.png')] + '_after.png'
+        pairs.append((os.path.join(folder, 'look', b), os.path.join(folder, 'look', a) if os.path.exists(os.path.join(folder, 'look', a)) else None))
+    qs = os.path.join(folder, 'QUESTIONS.md')
+    return {'game': slug, 'folder': folder, 'mode': run.get('mode') or 'single', 'stage': run.get('stage'), 'state': state,
+            'reason': (why or '').replace('\n', ' ')[:300], 'pace': _pace(folder) if _pace(folder) is not None else emu_read(folder)[0], 'cost': cost,
+            'look_owed': look_owed(notes, answer_ok), 'look': look, 'pairs': pairs,
+            'questions': open(qs, encoding='utf-8').read() if os.path.exists(qs) else ''}
+
+
+def _cost_text(c):
+    parts = ['%s min in checks' % c['wall_min']]
+    if c.get('hours'):
+        parts.append('%s h recorded' % c['hours'])
+    if c.get('calls'):
+        parts.append('%s tool calls' % c['calls'])
+    if c.get('tokens'):
+        parts.append('%s tokens (user\'s numbers)' % c['tokens'])
+    return ', '.join(parts)
+
+
+def report_text(rows):
+    n = {}
+    for r in rows:
+        n[r['state']] = n.get(r['state'], 0) + 1
+    out = ['# Batch report', '', '%d game(s): %s. Look owed: %d.' % (len(rows), ', '.join('%d %s' % (v, k) for k, v in sorted(n.items())),
+                                                                   sum(r['look_owed'] for r in rows)), '',
+           '| game | mode | stage | result | reason | pace | look owed | cost |', '|---|---|---|---|---|---|---|---|']
+    for r in rows:
+        out.append('| %s | %s | %s | %s | %s | %s | %s | %s |' % (
+            r['game'], r['mode'], r['stage'], r['state'], r['reason'].replace('|', '/'), '-' if r['pace'] is None else '%.2f' % r['pace'],
+            'yes' if r['look_owed'] else 'no', _cost_text(r['cost'])))
+    qs = [r for r in rows if r['questions'].strip()]
+    if qs:
+        out += ['', '## Open questions for the owner']
+        for r in qs:
+            out += ['', '### %s' % r['game'], r['questions'].strip()]
+    return '\n'.join(out) + '\n'
+
+
+def _src(path, base):
+    try:
+        return os.path.relpath(path, base).replace(os.sep, '/')
+    except ValueError:                              # another drive: an absolute file URL
+        return 'file:///' + os.path.abspath(path).replace(os.sep, '/')
+
+
+def gallery_html(rows, base):
+    out = ['<!DOCTYPE html><html><head><meta charset="utf-8"><title>Batch look</title><style>'
+           'body{font-family:sans-serif;margin:1em}section{margin:1.5em 0}img{image-rendering:pixelated;width:384px;margin:2px}'
+           '.parked{color:#a00}.pass{color:#060}</style></head><body><h1>Batch look</h1>'
+           '<p>Before (left: the plain build, or the original) and after (right: the sprite build), the same moments and keys. '
+           'Answer per game in its notes: <code>- Look: YYYY-MM-DD, &lt;your words&gt;</code>.</p>']
+    for r in rows:
+        out.append('<section><h2>%s</h2><p class="%s">%s at %s: %s%s</p>' % (
+            html.escape(r['game']), 'pass' if r['state'] == 'pass' else 'parked', html.escape(r['state']), html.escape(str(r['stage'])),
+            html.escape(r['reason']), ' (look owed)' if r['look_owed'] else ''))
+        for line in r['look'].get('lines') or []:
+            out.append('<p>%s</p>' % html.escape(line))
+        for b, a in r['pairs']:
+            out.append('<div><img src="%s" alt="before">%s</div>' % (html.escape(_src(b, base)), '<img src="%s" alt="after">' % html.escape(_src(a, base)) if a else ' (no after picture)'))
+        if not r['pairs']:
+            out.append('<p>no pictures</p>')
+        out.append('</section>')
+    return '\n'.join(out + ['</body></html>']) + '\n'
+
+
+# --- self check -----------------------------------------------------------------------------------------------------
+def selfcheck():
+    """Pure checks on planted text and pictures. -> failures."""
+    import tempfile
+    bad = []
+
+    def want(cond, what):
+        if not cond:
+            bad.append('bulkmode: ' + what)
+    ok = lambda w: bool(re.match(r'\d{4}-\d\d-\d\d\b\W+\S', w or '')) and '<' not in (w or '')
+    t = tempfile.mkdtemp(prefix='bulkmode_selfcheck_')
+    p = os.path.join(t, 'answers.md')
+    open(p, 'w', encoding='utf-8').write('# Standing answers\n- Standing answers: <date>, <words>\n')
+    want(read_answers(p, ok)[0] is None, 'a template answers line was accepted')
+    open(p, 'w', encoding='utf-8').write('- Standing answers: 2026-12-19, original, see-through, agreed\n- Effects: stay on the ULA\n'
+                                         '- Pace threshold: 0.85\n')
+    a, why = read_answers(p, ok)
+    want(a and a['date'] == '2026-12-19' and a['pace'] == 0.85 and a['keys'] == {'Effects': 'stay on the ULA'} and len(a['sha256']) == 64,
+         'answers read wrong: %r %r' % (a, why))
+    notes = '# Zed\n\n## Observations\n- observed: a plotter\n\n## Patch plan (STANDARD 4-5)\n- Chosen: none: x\n- Approved: <YYYY-MM-DD>, <the words>\n'
+    q, why = questions(notes, a)
+    want(q is None and 'Design asks' in (why or ''), 'no Design asks line passed')
+    q, why = questions(notes.replace('- Chosen', '- Design asks: none\n- Chosen'), a)
+    want(q == [], 'a game with nothing to ask parked: %r %r' % (q, why))
+    q, _ = questions(notes.replace('- Chosen', '- Design asks: effects, outlines\n- Chosen'), a)
+    want(q and len(q) == 1 and q[0].startswith('outlines'), 'an ask with no standing answer did not park: %r' % q)
+    q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter and the bullets').replace('- Chosen', '- Design asks: none\n- Chosen'), a)
+    want(q and 'bullets' in q[0], 'an undeclared effect in the notes did not park: %r' % q)
+    q, _ = questions(notes.replace('- Chosen', '- Design asks: none\n- Question: is the boss a sprite?\n- Chosen'), a)
+    want(q == ['question: is the boss a sprite?'], 'a Question line did not park: %r' % q)
+    rec = put_record(notes, a)
+    want(RECORD in rec and '- Approved: <' not in rec and not re.search(r'(?m)^\s*-\s*Approved:', rec), 'the record line is wrong: ' + rec)
+    want(put_record(rec, a).count(RECORD) == 1, 'the record line was written twice')
+    o = put_owed(rec, owed_line('2026-12-19', 'bulk picture checks passed'))
+    want(look_owed(o, ok) and not look_owed(o + '- Look: 2026-12-20, same scenery, fine\n', ok) and not look_owed(rec, ok)
+         and look_owed(o + '- Look: looks fine\n', ok), 'look owed judged wrong')
+    want(put_owed(o, owed_line('2026-12-20', 'again')).count(OWED) == 1, 'the owed line was written twice')
+    # pictures: a palette match, an outline, the room sequence, the pace
+    from nexclash import looksbs
+    blank = bytes(6144) + bytes([0x38]) * 768
+    pic = looksbs.ula_picture(blank)
+    red = {(x, y): (205, 0, 0) for x in range(10, 20) for y in range(10, 20)}
+    rim = dict(red)
+    rim.update({(x, y): (0, 0, 0) for x in range(9, 21) for y in range(9, 21) if x in (9, 20) or y in (9, 20)})
+    redscr = bytes(6144) + bytes([0x38]) * 700 + bytes([0x17]) * 68
+    before = looksbs.ula_picture(redscr)
+    want(palette_problem(before, looksbs.draw_layer(looksbs.ula_picture(blank), red)) is None, 'a red figure on a frame showing red failed')
+    want(palette_problem(pic, looksbs.draw_layer(looksbs.ula_picture(blank), red)) is not None, 'a colour the frame never showed passed')
+    want(palette_problem(before, looksbs.draw_layer(looksbs.ula_picture(blank), {(1, 1): (120, 60, 200)})) is not None, 'a non-Spectrum colour passed')
+    want(outline_pixels(red) == 0 and outline_pixels(rim) >= 40, 'outline count wrong: %d %d' % (outline_pixels(red), outline_pixels(rim)))
+    other = bytes(6144) + bytes([0x07]) * 768
+    want(room_problem([(1, blank, blank), (2, other, other)]) is None, 'the same rooms judged different')
+    want(room_problem([(1, blank, blank), (2, other, blank)]) is not None, 'a different room passed')
+    shot = {'frame': 300, 'before_scr': redscr, 'before_pic': before, 'after_scr': redscr,
+            'after_pic': looksbs.draw_layer(looksbs.ula_picture(redscr), red), 'layer': red}
+    want(judge([shot], 0.95, a)[0] == [], 'a good moment parked: %r' % (judge([shot], 0.95, a)[0],))
+    want(any('pace ratio' in x for x in judge([shot], 0.80, a)[0]), 'a slow build passed')
+    want(any('pace not measured' in x for x in judge([shot], None, a)[0]), 'an unmeasured pace passed')
+    want(any('outline' in x for x in judge([dict(shot, layer=rim, after_pic=looksbs.draw_layer(looksbs.ula_picture(redscr), rim))], 0.95, a)[0]),
+         'outlines passed with no standing answer for them')
+    # the sprite tap: a pattern and an attribute set by ports, a palette entry by NEXTREG, shown only with NR 0x15 bit 0
+    st = {'nr': {}, 'nrlog': [(0x43, 0x20), (0x40, 0x05), (0x41, 0xE0)]}
+    tap = SpriteTap(None, st)
+    tap.write_port(None, 0x303B, 0)
+    for k in range(256):
+        tap.write_port(None, 0x5B, 5 if k < 16 else 0xE3)
+    for v in (40, 40, 0, 0x80):
+        tap.write_port(None, 0x57, v)
+    want(tap.layer() == {}, 'sprites shown with NR 0x15 bit 0 clear')
+    st['nr'][0x15] = 1
+    got = tap.layer()
+    want(len(got) == 16 and set(got.values()) == {(255, 0, 0)} and (8, 8) in got, 'sprite tap layer wrong: %r' % sorted(got.items())[:3])
+    # pace in the emulator meter (128K, DMA): the profile from the pace inputs, the worst ratio, a fake meter, no emulator
+    pr = emu_profile('5-9:2; 40-44:K:FIRE', ['K:LEFT', 'K:RIGHT'], '0x8950')
+    want(pr['start'] == [[5, '2', 5], [40, 'K:FIRE', 5]] and pr['dirs'] == ['K:LEFT', 'K:RIGHT'] and pr['probe'] == '0x8950'
+         and pr['play_from'] == 94, 'emulator profile wrong: %r' % pr)
+    ph = lambda o, b: {'orig_s': o, 'build_s': b}
+    want(emu_ratio({'phases': [('all', ph(30, 27)), ('quiet (fastest third)', ph(9, 8)), ('busy (slowest third)', ph(10, 11)),
+                               ('worst window u1-20', ph(1, 5))]}) == round(10 / 11.0, 4) and emu_ratio(None) is None, 'emulator ratio wrong')
+    rd = os.path.join(t, 'run')
+    os.makedirs(os.path.join(rd, 'out'))
+    os.makedirs(os.path.join(rd, 'pace'))
+    open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'x')
+    json.dump({'worst': None}, open(os.path.join(rd, 'pace', 'pace.json'), 'w'))
+    calls = []
+
+    def fake(argv):
+        calls.append(argv)
+        out = argv[argv.index('-o') + 1]
+        json.dump({'result': {'phases': [('all', ph(30, 31)), ('quiet', ph(9, 9)), ('busy', ph(10, 10.5))]}}, open(os.path.join(out, 'pace.json'), 'w'))
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        emu_pace(rd, 'zed.z80', 'ENTER', None, '', meter=fake)
+    want(calls and calls[0][0].endswith('zed_sprites.nex') and emu_read(rd) == (round(10 / 10.5, 4), None), 'emulator pace: %r %r' % (calls, emu_read(rd)))
+    saved = {k: os.environ.pop(k, None) for k in ('NEXCLASH_JNEXT', 'NEXCLASH_JNEXT_CARD')}
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            emu_pace(rd, 'zed.z80', 'ENTER')
+        r_, why_ = emu_read(rd)
+        want(r_ is None and 'no emulator' in (why_ or '') or r_ is None and 'not run' in (why_ or ''), 'no emulator gave a figure: %r' % ((r_, why_),))
+    finally:
+        os.environ.update({k: v for k, v in saved.items() if v})
+    json.dump({'worst': 0.97}, open(os.path.join(rd, 'pace', 'pace.json'), 'w'))
+    with contextlib.redirect_stdout(io.StringIO()):
+        emu_pace(rd, 'zed.z80', 'ENTER', meter=fake)
+    want(len(calls) == 1 and not os.path.exists(os.path.join(rd, EMU_JSON)), 'the emulator ran although the simulator measured')
+    want(gallery_html([], t).startswith('<!DOCTYPE html>') and report_text([]).startswith('# Batch report'), 'empty report or gallery')
+    import shutil
+    shutil.rmtree(t, ignore_errors=True)
+    return bad
+
+
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(description='bulk mode helpers run as runner steps (docs/BULK.md)')
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    p = sub.add_parser('emupace', help='pace in the emulator meter when the simulator could not measure (FOLDER/pace/emulator.json)')
+    p.add_argument('rundir')
+    p.add_argument('snapshot')
+    p.add_argument('--start', default='', help='the notes\' `Pace start` keys')
+    p.add_argument('--keys', default='', help='the notes\' `Pace keys` (comma separated)')
+    p.add_argument('--pass', dest='at', default='', help='the notes\' `Pace pass` address (the meter\'s probe)')
+    a = ap.parse_args(argv)
+    return emu_pace(a.rundir, a.snapshot, a.start, [k for k in a.keys.split(',') if k.strip()] or None, a.at)
+
+
+if __name__ == '__main__':
+    sys.exit(main())
