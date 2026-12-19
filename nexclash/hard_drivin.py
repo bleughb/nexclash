@@ -816,7 +816,7 @@ from .enginekit import with_screen   # the shared pool
 
 
 # ================================================================== route 2a: steps (games/hard_drivin.md "Route 2")
-# Every original update (0x9E34 .. its RET) runs as N sub-steps (N = 1, 2, 4) at 28 MHz, paced to real time:
+# Every original update (0x9E34 .. its RET) runs as N sub-steps (N = 1, 2, 4, 5, 10) at 28 MHz, paced to real time:
 # asm/hard_drivin_steps.asm (profile hard_drivin_steps.json). Its reference is Spec below (the prototype's spec.py
 # Spec4, games/hard_drivin.md "Build 2a stage 1-3"); verify_steps runs the build in the host model (NextSteps) and
 # Spec from the same state over every recorded update and compares them byte for byte.
@@ -836,11 +836,22 @@ STEP_GATES = {                                  # one-byte data toggles the driv
     0xFDA8: (0x02, 0x00, 'last'),               # message timer 91CE (practice)
     0xFDCE: (0x02, 0x00, 'last'),               # message timer 91CF (practice)
     0xE92E: (0x3A, 0xC9, 'last')}               # obstacle-box crash test
-THROTTLE = {0xA6A4: 500, 0xA6A8: 8000, 0xA6B7: 500}     # step / limit / step words; per N: 500 >> s, 7500 + step
+THROTTLE = {0xA6A4: 500, 0xA6A8: 8000, 0xA6B7: 500}     # step / limit / step words; per N: 500 / N, 7500 + step
 FRACS = ('PX', 'PY', 'PZ', 'A0', 'A2', 'HD', 'SP', 'VX', 'VY', 'VZ', 'ST')
 W16 = {'PX', 'PY', 'PZ', 'HD', 'SP', 'VX', 'VY', 'VZ'}
-C_RELAX = {1: None, 2: 75, 4: 41}               # (1 - C / 256) ^ N ~ 1 / 2: the original's halving per update
-C4ST, C4UP, C2ST, C2UP = 660, 600, 1350, 1200   # the adaptive N's thresholds (busy lines a sub-step; the .asm's)
+NS = (1, 2, 4, 5, 10)                           # sub-step counts (the .asm's index k = NS.index(N))
+C_RELAX = {1: None, 2: 75, 4: 41, 5: 33, 10: 17}    # (1 - C / 256) ^ N ~ 1 / 2: the original's halving per update
+#   (per update 0.4999 / 0.4975 / 0.5016 / 0.5030 at N = 2 / 4 / 5 / 10)
+W_STEP = {N: [256 * (i + 1) // N - 256 * i // N for i in range(N)] for N in NS}   # sub-step i's share of 256:
+#   inc = rate x W[i]; the N shares sum to 256 (a constant rate moves exactly the original's whole step); N = 1 / 2 / 4:
+#   256 / 128 / 64 = the shifts (rate << 8) >> log2 N; N = 5: 51 51 51 51 52; N = 10: 25 26 25 26 26 25 26 25 26 26
+C10ST, C10UP, C5ST, C5UP = 286, 261, 572, 522   # the adaptive N's thresholds (busy lines a sub-step; the .asm's):
+C4ST, C4UP, C2ST, C2UP = 660, 600, 1350, 1200   # 92 % / 84 % of UPD_L / N (N = 2 / 4: less 56 lines a view's band wait)
+N10_ON = False                                  # the N = 10 rung (the .asm's N10_ON): off (owner 2026-11-24: JNext 17 / 860
+#   updates over 10.3 frames, worst 29.4, after cheap N = 10 picks; back on with a cheaper renderer). N = 10's Spec
+#   rules (C, shares, throttle) stay, proven by the verify's fixed N = 10 cases
+LADDER_ALL = ((10, C10ST, C10UP), (5, C5ST, C5UP), (4, C4ST, C4UP), (2, C2ST, C2UP))  # (N, stay or down, up)
+LADDER = tuple(r for r in LADDER_ALL if N10_ON or r[0] != 10)   # the rungs the adaptive rule picks from
 NL = 311
 STEPS_F28 = 1.0                                 # the model's 28 MHz instruction = f28 x its T. 1.0: core 3.03
 #   (the target; no read wait: docs/TECHNIQUES.md 1.0, KS1 3.03.00 nxsuite C01, LDIR 2048 B 8.00x). 1.2 was route 1's
@@ -857,8 +868,9 @@ VIEW_ONLY = ([(0x4000, 0x5000), (0x8000, 0x9000), (0x90DC, 0x90E0), (0x90EA, 0x9
 #   last render's A949 (9EE6), read only by the render (9FB9 / A313: bit 0, this render's own flag)
 COPY_REGS = {'A', 'F', 'B', 'C', 'D', 'E', 'IXh', 'IXl', 'IYh', 'IYl', "A'", "F'", "B'", "C'", "D'", "E'"}  # (DC45)
 BOUNCE_NOP = (0xA4A0, 0xA4B2)                   # NOPed: the collision push-out A4B2..A4DB at the first object
-PRESETS = [(300, 4), (660, 4), (661, 4), (1350, 4), (1351, 4), (600, 2), (601, 2), (1350, 2), (1351, 2), (600, 1),
-           (1200, 1), (1201, 1), (500, 2), (900, 1), (2000, 2), (1000, 2)]   # (c_sub, n_cur): every branch of the rule
+PRESETS = [(c, cur) for cur in (4, 2, 1, 5, 10) for c in sorted({t + d for _, st, up in LADDER_ALL for t in (st, up)
+                                                                     for d in (0, 1)} | {100, 2000})]
+#   ^ (c_sub, n_cur): every branch of the rule (each threshold and one past it, from every N)
 
 
 def _steps_profile_path():
@@ -879,7 +891,7 @@ def steps_syms():
 
 
 _TLEN = {0xC3: 3, 0xC9: 1, 0x3A: 3, 0x2A: 3, 0xE5: 1, 0x3E: 2, 0xED: 4, 0x0E: 2, 0x61: 1, 0xCB: 2,
-         0xDA: 3}                                    # the trampolines' instructions
+         0xDA: 3, 0xF5: 1, 0xC5: 1, 0xD5: 1, 0x7C: 1, 0xAA: 1}         # the trampolines' instructions
 
 
 def _check_slots(S, page, rom):
@@ -1046,18 +1058,20 @@ class _Game:
 
 
 class Spec:
-    """The steps build's exact integer rules (games/hard_drivin.md "Build 2a stage 1" / "stage 3"; s = log2 N).
+    """The steps build's exact integer rules (games/hard_drivin.md "Build 2a stage 1" / "stage 3"; N in NS; sub-step
+    i of N has the share w = W_STEP[N][i] of 256: the N shares sum to 256, so a constant rate moves exactly its whole
+    step in an update; N = 1 / 2 / 4: w = 256 / 128 / 64, the shifts << 8 >> log2 N).
     Fractions: one byte F per accumulated variable below the game's value V (true value V + (F - 0x80) / 256; 0x80 at
     boot); a shadow SH holds the V the hook last wrote: V != SH (other game code wrote it) -> F := 0x80.
-    pos   A834: [P:F] (24-bit) += (vel16 << 8) >> s per axis (exact for N | 256).
-    ang   A856: A98F / A991 [A:F] += (rate8 << 8) >> s; heading [A990:A9A5:F] += (A9A3:A9A6 << 8) >> s. Entered from
+    pos   A834: [P:F] (24-bit) += vel16 x w per axis.
+    ang   A856: A98F / A991 [A:F] += rate8 x w; heading [A990:A9A5:F] += (A9A3:A9A6) x w. Entered from
           A7BA (return A7BD): relaxation g = target (960D / 960E) - A, gap = g * 256 + 0x80 - F (16-bit signed
-          clamp), [A:F] += (gap * C + 128) >> 8, C = 75 / 41 at N = 2 / 4.
-    vel   (skid, 965D = 1) A71B saves V0; at A793 per axis [V0:F] += ((vel - V0) << 8) >> s.
-    speed (road, 965D = 0) A8BB: [965B:F] += ((HL - 965B) << 8) >> s when the previous sub-step rebuilt the velocity
+          clamp), [A:F] += (gap * C + 128) >> 8, C = C_RELAX[N] (75 / 41 / 33 / 17 at N = 2 / 4 / 5 / 10).
+    vel   (skid, 965D = 1) A71B saves V0; at A793 per axis [V0:F] += (vel - V0) x w.
+    speed (road, 965D = 0) A8BB: [965B:F] += (HL - 965B) x w when the previous sub-step rebuilt the velocity
           from the speed (A7F6 saved VR, VRF) and V0 = VR in x and z; else the whole change, F := 0x80.
-    steer A6D2 / A6DC: [96AC:F] (signed) -+= (30 << 8) >> s, clamped to +-120.0.
-    gates STEP_GATES (driver, per sub-step); throttle words 500 >> s; N = 1: every hook the original path.
+    steer A6D2 / A6DC: [96AC:F] (signed) -+= 30 x w, clamped to +-120.0.
+    gates STEP_GATES (driver, per sub-step); throttle words 500 / N; N = 1: every hook the original path.
     bounce A4DB JP A834 (push-out): one WHOLE step at s > 0 (fractions kept).
     guards (all N): CEB9 (910A) >= 12h -> RET (a clip vertex past 9E11); C7C0 a vertex y (9E01 + 2i) >= 80h -> RET
           (span fill past row 127); A0E7 / D758 B := B & 7Fh clamped to 1..6, A := 7, on at A0EB / D75C.
@@ -1065,7 +1079,7 @@ class Spec:
     blend (display only; all N in the driver, not plain): h_blend / h_brest."""
 
     def __init__(self):
-        self.N, self.s, self.I, self.C = 1, 0, 0, None
+        self.N, self.I, self.w, self.C = 1, 0, 256, None
         self.F = {k: 0x80 for k in FRACS}
         self.SH = {k: None for k in FRACS}       # None: not written by a hook yet -> F reset at the first use
         self.V0 = [0, 0, 0]
@@ -1145,18 +1159,18 @@ class Spec:
         self.F[k], self.SH[k] = t & 0xFF, t >> 8
 
     def h_pos(self, g, whole=False):
-        if self.s == 0:
+        if self.N == 1:
             return
         self.stats['bounce' if whole else 'pos'] += 1
         for p, v, k in ((0xA988, 0xA99C, 'PX'), (0xA98A, 0xA99E, 'PY'), (0xA98C, 0xA9A0, 'PZ')):
-            self.acc16w(g, p, k, (_s16(g.rw(v)) << 8) >> (0 if whole else self.s))
+            self.acc16w(g, p, k, _s16(g.rw(v)) * (256 if whole else self.w))
         g.ret()
 
     def h_bounce(self, g):
         self.h_pos(g, whole=True)               # s = 0: JP A834 runs (the original)
 
     def h_ang(self, g):
-        if self.s == 0:
+        if self.N == 1:
             return
         m, sp = g.mem, g.R[SP]
         relax = (m[sp] | m[(sp + 1) & 0xFFFF] << 8) == 0xA7BD
@@ -1167,11 +1181,11 @@ class Spec:
                 gap = max(-32768, min(32767, _s8(m[tgt] - m[a]) * 256 + 0x80 - self.F[k]))
                 inc = (gap * self.C + 128) >> 8
             else:
-                inc = (_s8(m[rate]) << 8) >> self.s
+                inc = _s8(m[rate]) * self.w
             self.acc8(g, a, k, inc)
         hd = m[0xA990] << 8 | m[0xA9A5]
         self.fcheck('HD', hd)
-        t = (((hd << 8) | self.F['HD']) + ((_s16(m[0xA9A3] << 8 | m[0xA9A6]) << 8) >> self.s)) & 0xFFFFFF
+        t = (((hd << 8) | self.F['HD']) + _s16(m[0xA9A3] << 8 | m[0xA9A6]) * self.w) & 0xFFFFFF
         m[0xA990], m[0xA9A5] = t >> 16, (t >> 8) & 0xFF
         self.F['HD'], self.SH['HD'] = t & 0xFF, t >> 8
         g.ret()
@@ -1181,13 +1195,13 @@ class Spec:
             self.V0 = [g.rw(a) for a in (0xA99C, 0xA99E, 0xA9A0)]
 
     def h_vpost(self, g):
-        if self.s == 0 or g.mem[0x965D] != 1:
+        if self.N == 1 or g.mem[0x965D] != 1:
             return
         self.stats['skid'] += 1
         for a, v0, k in zip((0xA99C, 0xA99E, 0xA9A0), self.V0, ('VX', 'VY', 'VZ')):
             d = _s16(g.rw(a) - v0)
             g.ww(a, v0)
-            self.acc16w(g, a, k, (d << 8) >> self.s)
+            self.acc16w(g, a, k, d * self.w)
         g.call(0xA88B, 0xA796)
 
     def h_vr(self, g):
@@ -1198,7 +1212,7 @@ class Spec:
     def h_speed(self, g):
         if self.plain:
             return
-        if self.s == 0 or g.mem[0x965D] != 0:
+        if self.N == 1 or g.mem[0x965D] != 0:
             self.VRF = False
             return
         vrf, self.VRF = self.VRF, False
@@ -1210,18 +1224,18 @@ class Spec:
         R = g.R
         old = g.rw(0x965B)                      # not written here: F568 erases the needle drawn for the old value
         self.fcheck('SP', old)
-        t = (((old << 8) | self.F['SP']) + ((_s16((R[6] << 8 | R[7]) - old) << 8) >> self.s)) & 0xFFFFFF
+        t = (((old << 8) | self.F['SP']) + _s16((R[6] << 8 | R[7]) - old) * self.w) & 0xFFFFFF
         self.F['SP'], self.SH['SP'] = t & 0xFF, t >> 8
         R[6], R[7] = t >> 16, (t >> 8) & 0xFF
         g.call(0xF568, 0xA8BE)
 
     def h_steer(self, g, step):
-        if self.s == 0:
+        if self.N == 1:
             return
         self.stats['steer'] += 1
         v = g.mem[0x96AC]
         self.fcheck('ST', v)
-        t = max(-120 * 256 + 0x80, min(120 * 256 + 0x80, _s8(v) * 256 + self.F['ST'] + ((step << 8) >> self.s)))
+        t = max(-120 * 256 + 0x80, min(120 * 256 + 0x80, _s8(v) * 256 + self.F['ST'] + step * self.w))
         g.wb(0x96AC, (t >> 8) & 0xFF)
         self.F['ST'], self.SH['ST'] = t & 0xFF, (t >> 8) & 0xFF
         g.ret()
@@ -1247,14 +1261,14 @@ class Spec:
         R[PC] += 4
 
     def set_n(self, g, N):
-        self.N, self.s, self.C = N, {1: 0, 2: 1, 4: 2}[N], C_RELAX[N]
-        step = 500 >> self.s
+        self.N, self.C, self.w = N, C_RELAX[N], W_STEP[N][0]
+        step = 500 // N
         g.ww(0xA6A4, step)
         g.ww(0xA6B7, step)
         g.ww(0xA6A8, 7500 + step)
 
     def set_gates(self, g, i):
-        self.I = i
+        self.I, self.w = i, W_STEP[self.N][i]
         for a, (op, cl, when) in STEP_GATES.items():
             g.wb(a, op if (i == 0 if when == 'first' else i == self.N - 1) else cl)
 
@@ -1618,17 +1632,20 @@ def _view_only():
 
 
 def rule(c, cur):
-    """the adaptive N from the last update's busy lines a sub-step c and the current N (the .asm's drv)"""
-    if cur == 4:
-        return 4 if c <= C4ST else 2 if c <= C2ST else 1
-    if c <= C4UP:
-        return 4
-    return 2 if c <= (C2ST if cur == 2 else C2UP) else 1
+    """the adaptive N from the last update's busy lines a sub-step c and the current N (the .asm's drv): the first
+    rung of LADDER (10 when N10_ON, 5, 4, 2) with c <= its 'stay' threshold if it is at or below the current N, else its 'up'
+    threshold; none: 1"""
+    for N, st, up in LADDER:
+        if c <= (st if N <= cur else up):
+            return N
+    return 1
 
 
 MODS = {                                        # synthetic states (cases the recording does not reach)
     'skid': lambda m: [(0x965D, 1)],                                    # skid mode in a road state
     'skidv': lambda m: [(0x965D, 1), (0xA99C, 0x00), (0xA99D, 0x04), (0xA9A0, 0x00), (0xA9A1, 0xFC)],  # + velocity
+    'skidc': lambda m: [(0x965D, 1), (0xA99C, 0x80), (0xA99D, 0x05), (0xA9A0, 0x80), (0xA9A1, 0xFA)],  # ... 580h:
+    #   5 x 51 = FFh: the share's middle byte carries (N = 5)
     'steerp': lambda m: [(0x96AC, 0x76)], 'steerm': lambda m: [(0x96AC, 0x8A)],     # steering past the clamps
     'steerpl': lambda m: [(0x96AC, 0x5C)], 'steerml': lambda m: [(0x96AC, 0xA4)],   # ... at the last sub-step
     'tilt': lambda m: [(0xA98F, (m[0xA98F] + 0x20) & 255), (0xA991, (m[0xA991] - 0x20) & 255)],   # relaxation gap
@@ -1701,7 +1718,7 @@ def steps_case(job):
         rz = ('error', str(e))
     nused = n.pb(n.S['hs_n'])
     try:
-        rs = whole_update(g, sp, nused if nused in (1, 2, 4) else 1, cont=n.S['T_CONT'])
+        rs = whole_update(g, sp, nused if nused in NS else 1, cont=n.S['T_CONT'])
     except (RuntimeError, AssertionError) as e:
         rs = ('error', repr(e))
     bad = _compare(n, g, sp, rz, rs, patch) if rz[0] != 'error' else ['model: %s' % rz[1]]
@@ -1791,7 +1808,7 @@ def steps_run(job):
             rz = ('error', str(e))
         nused = n.pb(n.S['hs_n'])
         try:
-            rs = whole_update(g, sp, nused if nused in (1, 2, 4) else 1, cont=n.S['T_CONT'])
+            rs = whole_update(g, sp, nused if nused in NS else 1, cont=n.S['T_CONT'])
         except (RuntimeError, AssertionError) as e:
             rs = ('error', repr(e))
         bad = _compare(n, g, sp, rz, rs, patch) if rz[0] != 'error' else ['model: %s' % rz[1]]
@@ -1931,6 +1948,207 @@ def copy_case(job):
     return {'bad': bad}
 
 
+PROJ_EDGE = [(a, h, l, x, y, z, k) for a in (0, 0x7F, 0x80, 0xFF) for h in (0, 0x80, 0xFF) for l in (0x7F, 0x80)
+             for x in (0, 0x7FFF, 0x8000) for y in (0x8000, 1) for z in (0, 1, 0x7FFF, 0x8000) for k in (0, 5)]
+
+
+def _proj_inputs(job):
+    """h_proj's cases: 'recorded' (every D6E3 entry of the original update from job['cur'], as Spec's N = 1 runs
+    it: A, H, L, camera A95C / A95E / A960, the stub's k, 968F), 'random' (1 / parts of 40,000) or 'edges' (1 / parts
+    of PROJ_EDGE: 1,152) -> [(A, H, L, x, y, z, k, slot)]"""
+    import random
+    kind, part, parts = job['kind'], job['part'], job['parts']
+    if kind == 'edges':
+        return [c + (0xFE,) for c in PROJ_EDGE[part::parts]]
+    if kind == 'random':
+        rnd = random.Random(0xD6E3 + part)
+        return [(rnd.randrange(256), rnd.randrange(256), rnd.randrange(256), rnd.randrange(65536),
+                 rnd.randrange(65536), rnd.choice((rnd.randrange(65536), rnd.randrange(0x2800))), rnd.randrange(6),
+                 rnd.randrange(256)) for _ in range(40000 // parts)]
+    g = _Game(job['cur'])
+    sp = Spec()
+    sp.install(g)
+    R, m, out = g.R, g.mem, []
+    g.patches[0xD6E3] = lambda g: out.append((R[0], R[6], R[7], g.rw(0xA95C), g.rw(0xA95E), g.rw(0xA960),
+                                              sum(1 for a in range(0x91BA, 0x91BF) if m[a] == 0x29), m[0x968F]))
+    whole_update(g, sp, 1)
+    return out
+
+
+def proj_case(job):
+    """the projection hook h_proj (D6E3, in the driver) against the original D6E3 (+ D743, D77D), from a CALL to its
+    return, on _proj_inputs(job): the other registers random (the same on both sides); per case every register but
+    R, the 9C page, 968F and the stack below SP (the residue words), then all 128K. job: cur, kind, part, parts,
+    edits -> {'bad', 'n'}"""
+    import random
+    patch = _steps_patch(job.get('edits'))
+    cases = _proj_inputs(job)                   # (first: its _Game shares the pooled simulator)
+    g = _Game(job['cur'])
+    n = NextSteps(job['cur'], patch)
+    n.nextreg(0x51, 36)
+    n.setpb(n.S['in_drv'], 1)
+    rnd = random.Random(job['part'] + len(job['kind']))
+    ret, bad, cnt = 0x6B80, [], 0
+    sp0 = g.R[SP]
+    for A, H, L, x, y, z, k, slot in cases:
+        regs = [rnd.randrange(256) for _ in range(24)]
+        regs[0], regs[6], regs[7], regs[12] = A, H, L, sp0
+        for i, v in enumerate(regs):
+            if i not in (13, 14, 15):           # (13: SkoolKit's ADD HL,SP reads it)
+                g.R[i] = n.R[i] = v
+        for a, v in ((0xA95C, x), (0xA95E, y), (0xA960, z)):
+            g.ww(a, v)
+            n.mem[a], n.mem[a + 1] = v & 255, v >> 8
+        for i in range(5):
+            g.mem[0x91BA + i] = n.mem[0x91BA + i] = 0x29 if i < k else 0
+        g.mem[0x968F] = n.mem[0x968F] = slot
+        n.setpb(n.S['kv'], k)
+        g.call(0xD6E3, ret)
+        n.mem[sp0 - 2], n.mem[sp0 - 1] = ret & 255, ret >> 8
+        n.R[SP], n.R[PC] = sp0 - 2, 0xD6E3
+        g.run_to({ret})
+        n.run({ret}, max_ins=10000)
+        cnt += 1
+        dr = ['%s %X/%X' % (NAMES[i], n.R[i], g.R[i]) for i in REGS_STEPS if n.R[i] != g.R[i]]
+        dm = [a for a in list(range(0x9C00, 0x9D00)) + [0x968F] + list(range(sp0 - 16, sp0)) if n.mem[a] != g.mem[a]]
+        if (dr or dm or n.R[PC] != ret) and len(bad) < 5:
+            bad.append('D6E3 %s A=%02X H=%02X L=%02X x=%04X y=%04X z=%04X k=%d: %s %s' % (
+                job['kind'], A, H, L, x, y, z, k, ' '.join(dr), ' '.join('%04X' % a for a in dm[:4])))
+    d = _mem_diff(n, g, patch)
+    if d or n.bad:
+        bad.append('D6E3: RAM %s / model %s' % (d[:4], n.bad[:2]))
+    return {'bad': bad, 'n': cnt}
+
+
+def _proj_jobs(states, edits=None, parts=8):
+    return [(proj_case, {'cur': q, 'kind': 'recorded', 'part': 0, 'parts': 1, 'edits': edits}) for q in states] +         [(proj_case, {'cur': states[0], 'kind': kd, 'part': i, 'parts': parts, 'edits': edits})
+         for kd in ('random', 'edges') for i in range(parts)]
+
+
+def _cull_inputs(part, parts, n=3000):
+    """h_cull's cases (1 / parts of n): a table at A9A7 (stride 10) or AA38 (stride 8) of 0-6 entries + the end
+    marker (80xxh), camera A988 / A98A / A98C; x / y / z = camera + d, d at the 19xxh test edges (+-18FF / 1900 /
+    1901, 0), near the 16-bit overflow (7Fxx / 80xx away) or random; the entry BC random (the original's BC when the
+    marker comes first or after a stage-2 reject) -> [(base, stride, camera, entries, marker, bc, start)]"""
+    import random
+    rnd = random.Random(0x9F0D + part)
+    E = (0, 1, 0x18FF, 0x1900, 0x1901, -0x18FF, -0x1900, -0x1901, 0x7F00, -0x7F00, 0x8000)
+    out = []
+    for _ in range(n // parts):
+        base, stride = rnd.choice(((0xA9A7, 10), (0xAA38, 8)))
+        cam = [rnd.randrange(65536) for _ in range(3)]
+        d = lambda: rnd.choice(E) + rnd.randrange(-2, 3) if rnd.random() < .7 else rnd.randrange(-0x2000, 0x2000)
+        ents = []
+        for _ in range(rnd.randrange(7)):
+            w = [(cam[0] + d()) & 0xFFFF, (cam[1] + d()) & 0xFFFF, (cam[2] + d()) & 0xFFFF]
+            w[0] = w[0] if w[0] >> 8 != 0x80 else w[0] ^ 0x100
+            ents.append(w + [rnd.randrange(65536) for _ in range(stride // 2 - 3)])
+        out.append((base, stride, cam, ents, 0x8000 | rnd.randrange(256), rnd.randrange(65536), rnd.randrange(2)))
+    return out
+
+
+def cull_case(job):
+    """the cull-scan hook h_cull (9F0D, in the driver) against the original 9F0D-9F6B, to its exits (9F6E accept /
+    9EFE end marker), on _cull_inputs: every register but R (the others random, the same on both), 968B / A94E /
+    A950-A95A, all 128K per case. job: cur, part, parts, edits -> {'bad', 'n'}"""
+    import random
+    patch = _steps_patch(job.get('edits'))
+    g = _Game(job['cur'])
+    n = NextSteps(job['cur'], patch)
+    n.nextreg(0x51, 36)
+    n.setpb(n.S['in_drv'], 1)
+    rnd = random.Random(job['part'])
+    bad, cnt = [], 0
+    for base, stride, cam, ents, mark, bc, start in _cull_inputs(job['part'], job['parts']):
+        a = base
+        pokes = {0x968B: base - stride, 0xA954: stride}
+        if start and ents:                      # entered after the first entry (968B = it)
+            pokes[0x968B] = base
+            base += stride
+        for w in ents:
+            for i, v in enumerate(w):
+                pokes[a + 2 * i] = v
+            a += stride
+        pokes[a] = mark
+        for k, v in zip((0xA988, 0xA98A, 0xA98C), cam):
+            pokes[k] = v
+        for k, v in pokes.items():
+            g.ww(k, v)
+            n.mem[k], n.mem[k + 1] = v & 255, v >> 8
+        regs = [rnd.randrange(256) for _ in range(24)]
+        regs[2], regs[3] = bc >> 8, bc & 255
+        for i, v in enumerate(regs):
+            if i not in (13, 14, 15):
+                g.R[i] = n.R[i] = v
+        g.R[PC] = n.R[PC] = 0x9F0D
+        g.run_to({0x9F6E, 0x9EFE})
+        n.run({0x9F6E, 0x9EFE}, max_ins=20000)
+        cnt += 1
+        dr = ['%s %X/%X' % (NAMES[i], n.R[i], g.R[i]) for i in REGS_STEPS if n.R[i] != g.R[i]]
+        if n.R[PC] != g.R[PC]:
+            dr.append('PC %04X/%04X' % (n.R[PC], g.R[PC]))
+        d = _mem_diff(n, g, patch)
+        if (dr or d or n.bad) and len(bad) < 5:
+            bad.append('9F0D %d entries stride %d: %s %s %s' % (len(ents), stride, ' '.join(dr), d[:3], n.bad[:1]))
+    return {'bad': bad, 'n': cnt}
+
+
+def _cull_jobs(cur, edits=None, parts=8):
+    return [(cull_case, {'cur': cur, 'part': i, 'parts': parts, 'edits': edits}) for i in range(parts)]
+
+
+CEF2_EDGE = (0, 1, 2, 0x7F, 0x80, 0xFF, 0x100, 0x101, 0x1FF, 0x7FFF, 0x8000, 0x8001, 0xFE00, 0xFF00, 0xFF01, 0xFF80,
+             0xFFFF)
+
+
+def _cef2_inputs(part, parts, n=40000):
+    """h_cef2's cases: every pair of CEF2_EDGE (289) + n random (each operand: 8-bit, negative 8-bit, 16-bit) ->
+    [(HL, DE)], 1 / parts"""
+    import random
+    rnd = random.Random(0xCEF2 + part)
+    op = lambda: rnd.choice((rnd.randrange(256), 0x10000 - rnd.randrange(1, 257), rnd.randrange(65536)))
+    return [(a, b) for a in CEF2_EDGE for b in CEF2_EDGE][part::parts] + [(op(), op()) for _ in range(n // parts)]
+
+
+def cef2_case(job):
+    """the clip-multiply hook h_cef2 (CEF2, in the driver) against the original CEF2 (CFCE, D030 / CFDF / CF06 paths,
+    sign at CFBE) from a CALL to its return, on _cef2_inputs: every register but R (the others random, the same on
+    both), the 16 bytes below SP (the CALL CFCE residue word) per case, all 128K at the end. job: cur, part, parts,
+    edits -> {'bad', 'n'}"""
+    import random
+    patch = _steps_patch(job.get('edits'))
+    g = _Game(job['cur'])
+    n = NextSteps(job['cur'], patch)
+    n.nextreg(0x51, 36)
+    n.setpb(n.S['in_drv'], 1)
+    rnd = random.Random(job['part'])
+    ret, bad, cnt, sp0 = 0x6B80, [], 0, g.R[SP]
+    for hl, de in _cef2_inputs(job['part'], job['parts']):
+        regs = [rnd.randrange(256) for _ in range(24)]
+        regs[4], regs[5], regs[6], regs[7], regs[12] = de >> 8, de & 255, hl >> 8, hl & 255, sp0
+        for i, v in enumerate(regs):
+            if i not in (13, 14, 15):
+                g.R[i] = n.R[i] = v
+        g.call(0xCEF2, ret)
+        n.mem[sp0 - 2], n.mem[sp0 - 1] = ret & 255, ret >> 8
+        n.R[SP], n.R[PC] = sp0 - 2, 0xCEF2
+        g.run_to({ret})
+        n.run({ret}, max_ins=5000)
+        cnt += 1
+        dr = ['%s %X/%X' % (NAMES[i], n.R[i], g.R[i]) for i in REGS_STEPS if n.R[i] != g.R[i]]
+        dm = [a for a in range(sp0 - 16, sp0) if n.mem[a] != g.mem[a]]
+        if (dr or dm or n.R[PC] != ret) and len(bad) < 5:
+            bad.append('CEF2 HL=%04X DE=%04X: %s %s' % (hl, de, ' '.join(dr), ' '.join('%04X' % a for a in dm[:4])))
+    d = _mem_diff(n, g, patch)
+    if d or n.bad:
+        bad.append('CEF2: RAM %s / model %s' % (d[:4], n.bad[:2]))
+    return {'bad': bad, 'n': cnt}
+
+
+def _cef2_jobs(cur, edits=None, parts=8):
+    return [(cef2_case, {'cur': cur, 'part': i, 'parts': parts, 'edits': edits}) for i in range(parts)]
+
+
 def _copy_jobs(states, edits=None):
     return [(copy_case, {'cur': q, 'fill': f, 'edits': edits}) for q in states for f in ('keep', 'random', 0, 0xFF)]
 
@@ -1998,7 +2216,7 @@ def capture_updates(rzx_path, on_update, stop=None):
     return len(ups), frames
 
 
-def verify_steps(patch, rzx_path, stop=None, collect=0, progress=None, workers=None, fixed=(1, 2, 4), trainers=()):
+def verify_steps(patch, rzx_path, stop=None, collect=0, progress=None, workers=None, fixed=NS, trainers=()):
     """Differential test of the steps build over a recording (module section "route 2a"): at every update-loop entry
     the build's update (the hooked sub-steps, the model's line clock) and Spec's from the same warm state, compared
     byte for byte (steps_case): adaptive N (the rule's input preset per update: every branch) on every update, fixed
@@ -2105,6 +2323,11 @@ def steps_negatives():
     return [
         ('h_pos: z axis not moved', _neg(S, 'h_pos.mz', [0] * 17), 'single'),
         ('relaxation constant + 1', _neg(S, 'c_tab', [0, 76, 42]), 'relax'),
+        ('relaxation constant at N = 5: 34, not 33', _neg(S, 'c_tab', [34], 3), 'relax5'),
+        ('relaxation constant at N = 10: 18, not 17', _neg(S, 'c_tab', [18], 4), 'relax10'),
+        ('N = 5 remainder lost: the last share 51, not 52 (sum 255)', _neg(S, 'w_tab', [51], 34), 'single5'),
+        ('N = 10: the shares 26 / 25 swapped at sub-steps 0 / 1', _neg(S, 'w_tab', [26, 25], 40), 'single10'),
+        ('last gates at sub-step N / 2 (N = 10: 5, not 9)', _neg(S, 'drv.gl', [0x87]), 'single10'),
         ('heading carry lost', _neg(S, 'h_ang.hc', [0x86]), 'ang'),
         ('h_vpre: V0 z not saved', _neg(S, 'h_vpre.z', [0] * 6), 'single'),
         ('h_vpost: velocity not reset to V0', _neg(S, 'vax.st', [0] * 3), 'skid'),
@@ -2118,20 +2341,31 @@ def steps_negatives():
         ('throttle words not restored', _neg(S, 'restore.tw', [0] * 15), 'single'),
         ('time-out predictor off', _neg(S, 'drv.tp', [0xC3] + w(S['drv.nt'])), 'timeout'),
         ('A991 relaxes toward 960D', _neg(S, 'h_ang.t2', [0x0D], 1), 'relax'),
-        ('mkinc: one shift only', _neg(S, 'mkinc.dj', [0, 0]), 'single'),
+        ('mkinc: the high byte carry lost (none at w = 64 / 128)', _neg(S, 'mkinc.ac', [0xC6]), 'carry5'),
         ('fill guard never skips', _neg(S, 'h_fill.t', [0, 0, 0]), 'fill'),
         ('shift guard: no clamp', _neg(S, 'h_shift.cl', [0x18, (S['h_shift.ok'] - S['h_shift.cl'] - 2) & 255]),
          'shift'),
         ('push-out scaled 1 / N', _neg(S, 'h_bounce.z', w(S['mkinc']), 1), 'bounce'),
         ('no pace wait', _neg(S, 'h_copy.pv', [0, 0, 0]), 'pace'),
         ('page not mapped again after 7FFD', _neg(S, 'h_rmap.j', w(S['T_RMEXIT']), 1), 'single'),
-        ('N rule: stay-at-4 threshold 661', _neg(S, 'drv.f4', w(C4ST + 2), 1), 'rule'),
+        ('N rule: stay-at-4 threshold 661', _neg(S, 'lad_tab', w(C4ST + 2), 11), 'rule'),
+        ('N rule picks 10 while disabled (its thresholds back)' if not N10_ON else 'N rule: up-to-10 threshold 262',
+         _neg(S, 'lad_tab', w(C10ST + 1) + w(C10UP + 1), 1) if not N10_ON else _neg(S, 'lad_tab', w(C10UP + 2), 3), 'rule10'),
         ('manual gears not gated', _neg(S, 'g_gear', [0xC8], 3), 'gear'),
         ('heading blend: the game matrix not put back', _neg(S, 'h_rpost.rs', [0, 0, 0]), 'single'),
         ('heading blend: M + q as M - q', _neg(S, 'h_blend.pa', [0x96]), 'single'),
         ('h_mul8: the middle byte carry lost', _neg(S, 'h_mul8.ac', [0xC6]), 'mul'),
         ('h_mul88: L not cleared', _neg(S, 'h_mul88.lh', [0]), 'mul'),
         ('view copy DMA: row 65 to screen row 64', _neg(S, 'dmatab', w(0x4800), 15 + 64 * 8 + 4), 'copy'),
+        ('h_proj: the short divide taken when HL >= DE', _neg(S, 'h_proj.dxt', [0, 0, 0]), 'proj'),
+        ('h_proj: x overflow store of C missing', _neg(S, 'h_proj.os', [0]), 'proj'),
+        ('h_proj: residue word S-6 not rebuilt (PUSH AF for PUSH HL)', _neg(S, 'h_proj.rs', [0xF5]), 'proj'),
+        ('h_cull: x threshold 18h, not 19h', _neg(S, 'h_cull.t1', [0x18], 1), 'cull'),
+        ('h_cull: the y test JP M for JP P', _neg(S, 'h_cull.cp', [0xFA]), 'cull'),
+        ('h_cull: 968B not stored at the end marker', _neg(S, 'h_cull.end', [0] * 4), 'cull'),
+        ('h_cef2: 8 x 16 carry lost', _neg(S, 'h_cef2.ac', [0xC6]), 'cef2'),
+        ('h_cef2: 8 x 8 L not cleared', _neg(S, 'h_cef2.lh', [0]), 'cef2'),
+        ('h_cef2: residue word CEF8, not CEFC', _neg(S, 'h_cef2', [0xF8], 5), 'cef2'),
     ]
 
 
@@ -2154,10 +2388,15 @@ def _hook_jobs(cur, kind, edits=None):
 
 
 def _kind_jobs(kind, kept, edits=None):
-    """the cases of one kind on the collected states: [(fn, job)]"""
+    """the cases of one kind on the collected states: [(fn, job)]; a kind ending in 5 / 10: at that N (else 4)"""
+    nk = 4
+    for suffix in ('10', '5'):
+        if kind.endswith(suffix) and kind[:-len(suffix)] in ('single', 'relax', 'rule', 'carry'):
+            kind, nk = kind[:-len(suffix)], int(suffix)
+            break
     spread = kept['spread'][:8]
     stat = lambda k: kept['stat'].get(k, [])
-    one = lambda pairs, **kw: [(steps_case, dict({'prev': p, 'cur': q, 'n': 4, 'edits': edits}, **kw))
+    one = lambda pairs, **kw: [(steps_case, dict({'prev': p, 'cur': q, 'n': nk, 'edits': edits}, **kw))
                                for p, q in pairs]
     if kind == 'single':
         return one(spread)
@@ -2178,19 +2417,27 @@ def _kind_jobs(kind, kept, edits=None):
         return one(pairs, mod='skid') + one(pairs, mod='skidv')
     if kind == 'bounce':
         return one(spread, mod=kind)
+    if kind == 'carry':
+        return one(spread[:4], mod='skidc')
     if kind == 'timeout':
         return one(spread[:3], mod='timeout') + one(stat('timeout_n1'))
     if kind in ('guard', 'fill', 'shift'):
         return [(hook_case, j) for j in _hook_jobs(spread[0][1], kind, edits)] + (one(stat('guard_drop'))
                                                                                 if kind == 'guard' else [])
     if kind == 'rule':
-        return one(spread[:3], n=0, preset=(661, 4))
+        return one(spread[:3], n=0, preset=(661, 4) if nk == 4 else (C10UP + 1, 5) if N10_ON else (C10UP, 5))
     if kind == 'gear':
         return one(spread[:3], mod='gearup') + one(spread[:3], mod='geardn')
     if kind == 'mul':
         return _mul_jobs(spread[0][1], edits)
     if kind == 'copy':
         return _copy_jobs([q for _, q in spread[:2]], edits)
+    if kind == 'cef2':
+        return _cef2_jobs(spread[0][1], edits)
+    if kind == 'cull':
+        return _cull_jobs(spread[0][1], edits)
+    if kind == 'proj':
+        return _proj_jobs([q for _, q in spread[:2]], edits)
     if kind == 'pace':
         r = kept['runs'][0]
         return [(steps_run, dict(r, n=0, edits=edits, ports=r['ports'][:8]))]
@@ -2223,17 +2470,20 @@ def unit_tests_steps(patch, kept, neg=None, workers=None):
         c['no states!'] += 1
         return c, {}
     tests = []                                  # (name, check, (fn, job))
-    for r in kept['runs']:
-        for n in (0, 4):
-            tests.append(('run of %d updates, %s' % (len(r['ports']), 'adaptive' if n == 0 else 'N=4'),
+    for k, r in enumerate(kept['runs']):
+        for n in (0, 2, 4, 5, 10) if k < 4 else (0, 4):
+            tests.append(('run of %d updates, %s' % (len(r['ports']), 'adaptive' if n == 0 else 'N=%d' % n),
                           'run0' if n == 0 else 'run', (steps_run, dict(r, n=n))))
-    for mod in ('skid', 'skidv', 'steerp', 'steerm', 'steerpl', 'steerml', 'tilt', 'hdcarry', 'hdborrow', 'bounce', 'cold'):
-        for p, q in kept['spread'][:6]:
-            tests.append(('synthetic %s, N=4' % mod, 'case', (steps_case, {'prev': p, 'cur': q, 'n': 4, 'mod': mod})))
-            tests.append(('synthetic %s, adaptive' % mod, 'case', (steps_case, {'prev': p, 'cur': q, 'n': 0,
-                                                                                'mod': mod, 'preset': (300, 4)})))
+    for mod in ('skid', 'skidv', 'skidc', 'steerp', 'steerm', 'steerpl', 'steerml', 'tilt', 'hdcarry', 'hdborrow', 'bounce', 'cold'):
+        for k, (p, q) in enumerate(kept['spread'][:6]):
+            for nf in (2, 4, 5, 10) if k < 3 else (4,):
+                tests.append(('synthetic %s, N=%d' % (mod, nf), 'case', (steps_case, {'prev': p, 'cur': q, 'n': nf,
+                                                                                      'mod': mod})))
+            for pre in ((300, 4), (200, 10)):
+                tests.append(('synthetic %s, adaptive' % mod, 'case', (steps_case, {'prev': p, 'cur': q, 'n': 0,
+                                                                                    'mod': mod, 'preset': pre})))
     for r in kept['runs']:
-        for nf in (1, 4):
+        for nf in (1, 4, 10):
             tests.append(('heading blend display only: %d updates, N=%d, logic state = no blend' % (len(r['ports']), nf),
                           'blend', (blend_logic_run, dict(r, n=nf))))
     for p, q in kept['spread'][:3]:
@@ -2241,17 +2491,24 @@ def unit_tests_steps(patch, kept, neg=None, workers=None):
                       (steps_case, {'prev': p, 'cur': q, 'n': 4, 'noblend': True})))
     for mod, want in (('gearup', 1), ('geardn', 2)):
         for p, q in kept['spread'][:3]:
-            for nf in (2, 4):
+            for nf in (2, 4, 5, 10):
                 tests.append(('synthetic %s held, N=%d: one shift an update' % (mod, nf), 'gear%d' % want,
                               (steps_case, {'prev': p, 'cur': q, 'n': nf, 'mod': mod})))
     for p, q in kept['spread'][:3]:
-        tests.append(('synthetic time-out (plain update, escape)', 'esc', (steps_case, {'prev': p, 'cur': q, 'n': 4,
-                                                                                        'mod': 'timeout'})))
+        for nf in (2, 4, 5, 10):
+            tests.append(('synthetic time-out (plain update, escape), N=%d' % nf, 'esc',
+                          (steps_case, {'prev': p, 'cur': q, 'n': nf, 'mod': 'timeout'})))
     for kind in ('guard', 'fill', 'shift'):
         for j in _hook_jobs(kept['spread'][0][1], kind):
             tests.append(('%s guard edges' % kind, 'case', (hook_case, j)))
     for fj in _copy_jobs([q for _, q in kept['spread'][:2]]):
         tests.append(('view copy by DMA vs the original (back buffer %s)' % fj[1]['fill'], 'case', fj))
+    for fj in _proj_jobs([q for _, q in kept['spread'][:4]]):
+        tests.append(('projection D6E3 rewrite vs the original (%s)' % fj[1]['kind'], 'proj', fj))
+    for fj in _cull_jobs(kept['spread'][0][1]):
+        tests.append(('cull scan 9F0D fast loop vs the original (synthetic tables)', 'proj', fj))
+    for fj in _cef2_jobs(kept['spread'][0][1]):
+        tests.append(('clip multiply CEF2 on MUL vs the original (edge pairs + random)', 'proj', fj))
     for fj in _mul_jobs(kept['spread'][0][1]):
         tests.append(('Z80N multiply %04X vs the original (%s)' % (fj[1]['site'], 'all 8 x 8' if fj[1]['site'] == 0xD030
                                                                     else 'A 0-80h x DE 0-8000h'), 'case', fj))
@@ -2268,6 +2525,8 @@ def unit_tests_steps(patch, kept, neg=None, workers=None):
                 pace['N'].update(r['pace']['N'])
         elif check == 'blend':
             bad = r['bad'] + ([] if r['blends'] else ['no blend in the run'])
+        elif check == 'proj':
+            bad = r['bad'] + ([] if r['n'] else ['no cases'])
         elif check.startswith('gear'):
             bad = r['bad'] + (['gear %d, expected %s' % (r['gear'], check[4:])] if r['gear'] != int(check[4:]) else [])
         else:
