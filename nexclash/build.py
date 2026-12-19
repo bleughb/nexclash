@@ -186,6 +186,24 @@ def choose_tid_strategy(snap, an, strategy=None):
     return None, 'no safe place for the patch (printer buffer used, ROM hook area read or no dead stack)', None
 
 
+TAIL_SPAN = 128          # bytes looked for: the start-up tail is shorter (about 90), the rest is margin
+
+
+def untouched_span(rd, wr, rbw=None, length=TAIL_SPAN, lo=0x5B00, hi=0xC000):
+    """The lowest address in lo..hi-length (the tail must end below 0xC000) of `length` bytes that the recording's access
+    scan saw neither read nor written (128K: nor read before written), or None. The start-up tail overwrites them before the
+    game starts, so only bytes the game never touched are safe: the same proof a hand-picked `--tail ADDR` needs."""
+    run = 0
+    for a in range(lo, hi):
+        if rd[a] or wr[a] or (rbw is not None and rbw[a]):
+            run = 0
+            continue
+        run += 1
+        if run == length:
+            return a - length + 1
+    return None
+
+
 def plain(z80, out, an=None, log=print):
     """Plain conversion with a tail location proven safe by the analysis (if given)."""
     from skoolkit.snapshot import Snapshot
@@ -203,12 +221,17 @@ def plain(z80, out, an=None, log=print):
     pb_zero = not any(mem[0x5B00:0x5B50])
     pb_free = not any(rd[a] or wr[a] for a in range(0x5B00, 0x5B50))
     default = 0x5B00 if pb_zero else sp - 96
-    if (default == 0x5B00 and pb_free) or (default != 0x5B00 and default >= an['stack_low_water'] and not live(default, default + 96)):
+    if (default == 0x5B00 and pb_free) or (default != 0x5B00 and default + 96 <= 0xC000 and default >= an['stack_low_water']
+                                            and not live(default, default + 96)):
         zt.convert(z80, out, None, True, quiet=True)
         return 'tail at 0x%04X (converter default, checked safe)' % default
     if pb_free:
         zt.convert(z80, out, 0x5B00, True, quiet=True)
         return 'tail at 0x5B00 (printer buffer never used by the game)'
+    at = untouched_span(rd, wr, rbw)
+    if at is not None:
+        zt.convert(z80, out, at, True, quiet=True)
+        return 'tail at 0x%04X (%d bytes no instruction read or wrote over the recording)' % (at, TAIL_SPAN)
     low = an['stack_low_water']
     if not an['rom_used'] and sp - low >= 54 and not live(low, sp):
         zt.convert(z80, out, None, True, quiet=True, patch=_PlainCompact(low, sp - low))

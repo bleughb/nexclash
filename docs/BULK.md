@@ -42,8 +42,8 @@ A key with no line has no standing answer: a game that needs it parks.
 The Patch plan names the "always ask" items of A1 step 3 this game has: `- Design asks: none`, or e.g.
 `- Design asks: effects, see-through, other: <text>`. A1 parks when an item has no standing answer, for any `other:` text, for any
 `- Question: <text>` line, when the Observations or the plan mention bullets, explosions, beams, outlines or see-through figures
-that `Design asks` leaves out, and for a `- Default N: not covered` line. A pass writes
-`- Approved by standing answers of DATE (sha256 ...): <words>` in place of the template's `Approved:` line; it is never an
+that `Design asks` leaves out (not a negated one: "no bullets", "outline-free"; nor a card id or a `Rejected:` part), and for a `- Default N: not covered` line. A pass writes
+`- Approved by standing answers of DATE (sha256 ...): <words>` at the end of the Patch plan (or in place of an `Approved: <...>` line); it is never an
 `Approved:` line of the user.
 
 ## The bulk look (B2)

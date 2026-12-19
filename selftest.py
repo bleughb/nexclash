@@ -856,10 +856,13 @@ def smoke_routine_skip(ez, er, ok):
 def smoke_pacing_census(ez, er, ok):
     import pacing_census                        # probe (tools/probes/README.md): pacing census
     r = pacing_census.census(er, 39241, stop=1000)
-    ok('probe pacing_census (1000 frames from loop 39241): 424 updates, frames per update 0/1/2 = 85/330/9, '
-       'no idle, ISR OUT 0x9CA6 x751',
-       r['updates'] == 424 and r['frames_per_update'] == {0: 85, 1: 330, 2: 9} and r['idle_T']['max'] == 0
+    ok('probe pacing_census (1000 frames from loop 39241): 424 updates, frames per update 0/1/2 = 85/329/10 (frame ends), '
+       'interrupts accepted 85/330/9, no idle, ISR OUT 0x9CA6 x751',
+       r['updates'] == 424 and r['frames_per_update'] == {0: 85, 1: 329, 2: 10} and r['interrupts_per_update'] == {0: 85, 1: 330, 2: 9}
+       and r['idle_T']['max'] == 0
        and r['outs'].get('0x9CA6', {}).get('count') == 751, r)
+    g = pacing_census.census(er, 0x0001, stop=1000, give_up=200)
+    ok('probe pacing_census on an address that never runs stops at --give-up (200 frames), not at the end', g.get('gave_up') == 200, g)
 
 
 def smoke_cell_writers(ez, er, ok):
@@ -1957,6 +1960,26 @@ def tools_check(src, ci=False):
           '"not supported" result in survey.md / survey.json, no traceback%s' % (
               'OK' if not hb else 'FAIL', '' if not hb else ' (%s)' % hb[:3]))
     bad = list(bad) + hb
+    from nexclash import codescan as _cs, pokecheck as _pk, memscan as _ms, build as _bd
+    cb = _cs.selfcheck() + _pk.selfcheck()
+    rd, wr = bytearray(65536), bytearray(65536)
+    rd[0x5B00:0x9000] = b'\x01' * (0x9000 - 0x5B00)
+    wr[0x9000 + 100] = 1
+    if _bd.untouched_span(rd, wr) != 0x9000 + 101 or _bd.untouched_span(rd, wr, length=0x40000) is not None:
+        cb.append('build.untouched_span: %r' % _bd.untouched_span(rd, wr))
+    try:
+        xr = _ms.expand_ranges(['0xBF00-0xC0FF', 'bank3:0xC000-0xC0FF'], True)
+        if xr[:2] != ['0xBF00-0xBFFF', 'bank0:0xC000-0xC0FF'] or len(xr) != 10 or _ms.expand_ranges(['0xBF00-0xC0FF'], False) != ['0xBF00-0xC0FF']:
+            cb.append('memscan.expand_ranges: %r' % xr)
+        _ms.expand_ranges(['0xC000'], True)
+        cb.append('memscan.expand_ranges took a range with no end')
+    except ValueError as e:
+        if 'LO-HI' not in str(e):
+            cb.append('memscan: unclear range message %s' % e)
+    print('%-4s tools: code signatures (routine roles, refs by kind, R use, stack unwinds, beam-chase delays, self-modifying '
+          'writes), the POKE check, a tail placed on bytes the recording never touched, plain 128K scan ranges%s' % (
+              'OK' if not cb else 'FAIL', '' if not cb else ' (%s)' % cb[:3]))
+    bad = list(bad) + cb
     from nexclash import surveyclash as _sc
     cl = _sc.selfcheck() + ['planted wrong tracker passed: %s' % x for x in _sc.planted()]
     print('%-4s tools: survey clash measure - a figure repainting scenery counts, whole-cell moves and monochrome read zero, '
