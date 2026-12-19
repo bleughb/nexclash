@@ -3150,8 +3150,10 @@
    "game": "Gauntlet",
    "doc": "gauntlet.md",
    "nex": {
-    "sprites": "1f85f1f5e90ebd88a0834c55083b7d32",
-    "steady": "7d4764097c74bfcb342e54bf3cb5b9dc"
+    "sprites": "9a2f2559f3ef7f238600272796818bd6",
+    "steady": "2703cb61eab5d70eebfe1d8b692b579c",
+    "painted": "699d9c57edbda959074164d23e22d33c",
+    "steady_painted": "5cfb1eb624f35ef6c591b45a16da02dc"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -3163,8 +3165,10 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "sprites": "1f85f1f5e90ebd88a0834c55083b7d32",
-      "steady": "7d4764097c74bfcb342e54bf3cb5b9dc"
+      "sprites": "9a2f2559f3ef7f238600272796818bd6",
+      "steady": "2703cb61eab5d70eebfe1d8b692b579c",
+      "painted": "699d9c57edbda959074164d23e22d33c",
+      "steady_painted": "5cfb1eb624f35ef6c591b45a16da02dc"
      },
      "grade": "human-played"
     }
