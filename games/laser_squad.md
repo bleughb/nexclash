@@ -22,10 +22,26 @@ Moving figures: yes (soldiers and shots move square by square on a scrolling til
 - unknown: whether figure cells carry a distinct tile/id range; figure colours (cells are multicoloured); the 7 open call sites; speed headroom with interrupts off.
 
 ## Patch plan (STANDARD 4-5)
-- Routine: not yet (stage 0)
-- Chosen: not yet (stage 0)
-- Blitter evaluation: not yet (stage 0)
-- Approved: not yet (stage 0)
+- Routine 0x60AF: other. Evidence: 0x60FB LD (HL),A
+  Map tile drawer: tile index A -> graphic at 0xE8DF+A*32 (16x16, four 0x6107 calls), then one attribute from 0x5D00 on all
+  four cells (0x60FB-0x6105). Soldiers and terrain are both whole tiles of this routine (0x616E: map byte -> table at
+  (0xB716) -> attribute + tile index; 0xA00D unit roster; 0x6446 cursor tile 175 attr 0x47).
+- Routine 0x6107: other. Evidence: 0x610B LD (HL),A
+  Cell copier: 8 bytes from DE to one screen cell. Writer scan of bank0:0xE8C0-0xFFFF over the recording (49652 frames):
+  0 writers, readers 0x610A/0x6177/0x617C only. The tile graphics are never composed or XORed: no figure layer exists.
+- Routine 0x844C: pixel plotter. Evidence: 0x8493 LD (HL),A
+  One pixel per call, modes set (0x8489), reset (0x848F), XOR (0x8492/0x8493); no attribute write. This is the line-of-fire
+  trace effect and the survey's only XOR writer (screen writer scan: 0x8493 x268099); not a figure.
+- Routine 0x64F7: character printer. Evidence: 0x652E LD (DE),A
+  8x8 font at 0xB139, rows doubled (8x16 text), attribute 0x6549.
+- Routine 0x6072: character printer. Evidence: 0x6098 LD (DE),A
+  8x8 font at 0xB139, single height.
+- Routine 0x602C: rectangle filler. Evidence: 0x6036 LD (HL),A
+  Clears the whole screen (LDDR fill of attributes then pixels).
+- Chosen: none: the soldiers are opaque 16x16 map tiles drawn by the same tile drawer as terrain, each with its own single attribute over its four cells, so a figure never shares a cell with another ink (no figure clash to remove); the tile graphics are static (0 writers), the floor is baked into each soldier tile, and the game keeps no terrain under a soldier to draw a sprite over. Rejected: patch.xor-overlay-keep-ula and patch.xor-shadow (the only XOR writer is the line-of-fire pixel plotter 0x844C, an effect); patch.ink-rectangle-sprites and patch.attribute-shadow (figures paint whole-tile attributes but have no clash: one attribute per tile); patch.scratch-redirect (no back buffer: 0x6107 copies static graphics straight to the screen).
+- Blitter evaluation: not used because no figure layer is built: the tile copier writes 8 bytes per cell straight from static graphics; a DMA copy of a 16x16 tile would only speed up the original look, and with interrupts off any speed change alters game pace. No-blitter fallback: the plain conversion.
+- Design asks: effects
+- Question: Laser Squad has no figure clash to fix: soldiers are whole 16x16 map tiles with their own colour, drawn by the same routine as the terrain, and the only XOR drawing is the line-of-fire trace (an effect kept as the original). Convert it anyway (only the plain .nex, no sprite layer), or drop it from the batch?
 
 ## Lessons
 - [none: survey ran as printed, nothing failed this stage] failed: none
