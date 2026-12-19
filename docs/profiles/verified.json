@@ -7408,6 +7408,38 @@
    ],
    "edition_of": "wanted_monty_mole"
   },
+  "a933d0af2c9fc8ff18bf087a4db9ad54": {
+   "game": "Way of the Tiger",
+   "doc": "way_of_the_tiger_1986_kixx.md",
+   "nex": {
+    "plain": "4b00abdadcad716c489519c8447c3233",
+    "sprites": "89e8f8cd6bf1b9d9d3f89cdedf1a9a1c"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "deferred": {
+    "reason": "first round on a machine-played recording only; a person's playthrough is owed before this counts as fully verified",
+    "date": "2026-12-19"
+   },
+   "variants": [
+    {
+     "record": "way_of_the_tiger_1986_kixx",
+     "game": "Way of the Tiger",
+     "doc": "way_of_the_tiger_1986_kixx.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "4b00abdadcad716c489519c8447c3233",
+      "sprites": "89e8f8cd6bf1b9d9d3f89cdedf1a9a1c"
+     },
+     "grade": "machine-played",
+     "deferred": {
+      "reason": "first round on a machine-played recording only; a person's playthrough is owed before this counts as fully verified",
+      "date": "2026-12-19"
+     }
+    }
+   ]
+  },
   "4afb5d737841e1f9c3eaf396b6af8c87": {
    "game": "Where Time Stood Still",
    "doc": "where_time_stood_still.md",

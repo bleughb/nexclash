@@ -4004,3 +4004,18 @@ def is_the_sacred_armour_of_antiriad(snap):
         return t.accepts(snap)
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
         return False
+
+
+# way_of_the_tiger_1986_kixx  (is_way_of_the_tiger_1986_kixx)
+# ----------------------------------------------------------------------------
+
+def is_way_of_the_tiger_1986_kixx(snap):
+    """48K, and every site of docs/sites/way_of_the_tiger_1986_kixx.json holds the unpatched game's bytes."""
+    from . import sitetable
+    try:
+        t = sitetable.load('way_of_the_tiger_1986_kixx')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
