@@ -1,0 +1,33 @@
+{
+ "game": "where_time_stood_still",
+ "stages": [
+  {
+   "calls": 160,
+   "causes": [
+    "toolkit-gap"
+   ],
+   "date": "2026-12-08",
+   "hours": 1.6,
+   "retries": 2,
+   "rounds": 0,
+   "stage": "2",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  },
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-08",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "3",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}

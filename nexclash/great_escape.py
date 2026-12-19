@@ -6,7 +6,8 @@ from pathlib import Path
 import hashlib,copy,json,os,collections
 from functools import lru_cache
 from skoolkit import CSimulator
-from . import z80tonex as Z,hooklib
+from . import enginekit, z80tonex as Z,hooklib
+from .detectors import great_escape_load_profile as load_profile
 SOURCE_MD5='ff5eae3b61188cb5095a6177c3c34a06'
 SHEET_GREY=(48,52,58)
 SEE_THROUGH=255  # Source-only marker. All ordinary bright paint uses indices 0..127.
@@ -30,16 +31,6 @@ TRAINERS={
     'Pass through doors':((0xB368,0xC0,0x00),),
 }
 
-def _profile_path():
-    return Path(__file__).resolve().parents[1]/'docs/profiles/great_escape.json'
-
-def is_great_escape(snap):
-    signature=load_profile()['signature'];at=signature['addr'];data=bytes.fromhex(signature['hex'])
-    if getattr(snap,'is128',False) or getattr(snap,'machine','48K')!='48K' or snap.pc!=0x5BC5:return False
-    banks=getattr(getattr(snap,'memory',None),'banks',None) or getattr(snap,'banks',None)
-    if banks is not None:actual=bytes(banks[0][at&16383:(at&16383)+len(data)])
-    else:actual=bytes(snap.ram(-1)[at-16384:at-16384+len(data)])
-    return actual==data
 
 def native(snap):
     regs={n.upper():getattr(snap,n) for n in ('a','f','bc','de','hl','ix','iy','sp','i','r','pc')}
@@ -135,11 +126,6 @@ def boot_problems(nex,source,patch):
         diffs=[i for i in range(16384) if state['mem'][i]!=image[i]]
         if diffs:bad.append(('hidden ROM',loader,len(diffs),diffs[:8]))
     return bad
-
-
-def load_profile():
-    import json
-    return json.loads(_profile_path().read_text())
 
 
 @lru_cache(maxsize=4)
@@ -401,7 +387,7 @@ class DrawingMemory:
 
 
 def state_trial(patch,memory,registers,clock=0,iff=0,core=0x33,policy=None,hwim2=0,reuse=None,display=None):
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     from . import simpool,z80n
     pc=registers[24];kind=next(i for i,x in enumerate(patch.entries) if x[0]==pc)
     end=(0xA9DF,0x6B68,0xBC7F)[kind] if kind<3 else 0xA035 if kind==13 else 0x6A27 if kind==15 else pc+len(bytes.fromhex(patch.entries[kind][1])) if kind<9 else memory[registers[12]]+256*memory[registers[12]+1]

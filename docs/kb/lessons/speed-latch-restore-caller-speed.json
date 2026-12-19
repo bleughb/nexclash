@@ -20,6 +20,12 @@
    "text": "e_nw reads NR 7 (bits 1:0) before switching to 28 MHz and keeps it on the stack: alt-ROM hooks have no RAM for a latch; the exit writes it back instead of a fixed NEXTREG 7,0.",
    "quote": "The exit writes it back instead of a fixed NEXTREG 7,0.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/eugene_lord_of_the_bathroom.md",
+   "text": "Hooks copied from a sibling with fixed NEXTREG 7 exits were refused by the speed audit; rewritten to the stack forms, verified at four clocks.",
+   "quote": "the speed audit refuses those, so every hook was rewritten",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
@@ -37,5 +43,8 @@
   "stack"
  ],
  "review": "source-checked",
- "as_of": "0.1.7"
+ "as_of": "0.1.7",
+ "stage": [
+  "B1"
+ ]
 }

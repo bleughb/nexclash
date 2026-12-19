@@ -1,0 +1,407 @@
+{
+ "game": "sir_lancelot",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "unknown",
+ "inputs": {
+  "z80": "1432a6fb752b43ef1f22df8c3d0f17c3",
+  "rzx": [
+   "2bb0015c83f0c5ea558dc676f429f07d"
+  ],
+  "coverage_revision": 4,
+  "args": [
+   5000,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 5001,
+ "model": "one routine draws most pixels (2 bytes per call): a copier, or the only plotter",
+ "pacing": "no interrupts",
+ "interrupts_accepted": 0,
+ "source_buffers": {
+  "24726": [
+   [
+    26944,
+    27007,
+    801743
+   ],
+   [
+    27072,
+    27391,
+    541405
+   ],
+   [
+    27520,
+    27583,
+    40470
+   ]
+  ]
+ },
+ "coverage_gaps": 2,
+ "plain": {
+  "file": "game.nex",
+  "tail": "WARNING: no proven-safe tail location; converter default used",
+  "boot": "OK (registers, RAM, ROM view, paging)"
+ },
+ "outcome": "converted: sprites over the game's XOR figures plus an attribute shadow (hidden colour map); the visible map holds scenery colours only, verified over the whole 48,188-frame recording; draft PR 522, not merged",
+ "routines": [
+  {
+   "routine": 24726,
+   "role": "screen copier",
+   "pixel_bytes": 1517050,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 758525,
+   "T_median": 88,
+   "fingerprint": {
+    "n": 23,
+    "full": "f5fb936969",
+    "win": [
+     "01a1ec7a51",
+     "1766c705c1",
+     "1826be4c21",
+     "21ff883f25",
+     "2aeca25459",
+     "2d073722d4",
+     "3c7b75dd2e",
+     "4557d6ddc2",
+     "4cb70f6639",
+     "5cab75c996",
+     "682f946a2b",
+     "6c8b528930",
+     "965e111c23",
+     "9c65df4efb",
+     "a70580d0ff",
+     "bda0a2361b",
+     "c3ce1741e8",
+     "f52e166f48"
+    ]
+   },
+   "callers": 3
+  },
+  {
+   "routine": 26110,
+   "role": "plotter",
+   "pixel_bytes": 86920,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 10865,
+   "T_median": 308,
+   "fingerprint": {
+    "n": 7,
+    "full": "ea3c51935b",
+    "win": [
+     "4a41d7f1e9",
+     "bec56a20ce"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 24925,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 43142,
+   "block_copy_bytes": 0,
+   "calls": 44999,
+   "T_median": 68,
+   "fingerprint": {
+    "n": 9,
+    "full": "d966387431",
+    "win": [
+     "6054a5248a",
+     "7d3c804064",
+     "948fd251a9",
+     "a32daa63ba"
+    ]
+   },
+   "callers": 5
+  },
+  {
+   "routine": 24685,
+   "role": "plotter",
+   "pixel_bytes": 18432,
+   "attr_bytes": 2307,
+   "block_copy_bytes": 20733,
+   "calls": 3,
+   "T_median": 145188,
+   "fingerprint": {
+    "n": 9,
+    "full": "45b6cea083",
+    "win": [
+     "af5bf5c67c",
+     "dfdff3f37e",
+     "f71c03eaeb",
+     "f9816b317a"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 26593,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 11979,
+   "block_copy_bytes": 11616,
+   "calls": 33,
+   "T_median": 8862,
+   "fingerprint": {
+    "n": 96,
+    "full": "1d23bb5ad7",
+    "win": [
+     "0a82d20103",
+     "0bd5b15b0d",
+     "12585aa4e7",
+     "16255d9b7d",
+     "17d98ad527",
+     "1927f660fc",
+     "20f3deed95",
+     "22d1fb205f",
+     "26380933ae",
+     "2b08d36886",
+     "2b294eb2a1",
+     "2c9370f9c5",
+     "2d366db590",
+     "383435e449",
+     "38f3fcb094",
+     "3984a55ecb",
+     "3c0a1b8f6b",
+     "3df788fd28",
+     "3eeef997f9",
+     "3f52d49b3b",
+     "430d498c51",
+     "447c59d533",
+     "46bea57903",
+     "4a5ed906b0",
+     "4b13d80457",
+     "4b22334b31",
+     "516b901562",
+     "518c2b176e",
+     "5b10a2d0f1",
+     "5b9ddc1ce6",
+     "60e2ce8ace",
+     "6aac24dd48",
+     "6b5ff38773",
+     "6be9614956",
+     "6dacbab817",
+     "70a11dce1f",
+     "7429a032d7",
+     "74b8792c20",
+     "769ba617a1",
+     "7ad55dfa5c",
+     "7ae3fff37a",
+     "7c364d6fa9",
+     "7e787818ac",
+     "80025d0c87",
+     "854a051c48",
+     "878ca347a4",
+     "89973a535f",
+     "8afc3ad90c",
+     "8d21e3a532",
+     "8ddede220c",
+     "8e3e89b5ba",
+     "8fe74f1119",
+     "93ead3215b",
+     "941fd7524a",
+     "95a7b0c6ed",
+     "95ac9541e2",
+     "976ed54e71",
+     "9ae067d076",
+     "9c40aec837",
+     "a02de023eb",
+     "a279f0a2e5",
+     "a2d4af5fb2",
+     "a398bdedb1",
+     "a694b66c90",
+     "a7e30f03ad",
+     "a8009951b7",
+     "ae86ac22e1",
+     "b143bc4518",
+     "b30753a8d9",
+     "b6d69e58c3",
+     "ba98382792",
+     "bd879ef470",
+     "bf3b9aacae",
+     "c461e894fc",
+     "cca9807b1e",
+     "cd9ff69d4b",
+     "ce947057a5",
+     "d20a40b17c",
+     "d2e4862d34",
+     "d3bcc65cc0",
+     "d437f500a4",
+     "dfd2c9bdfd",
+     "e309dd4d82",
+     "e7c5f45edc",
+     "ee47ab33df",
+     "f2f27fe59e",
+     "f32450be96",
+     "f4b2e0befb",
+     "f5b775098e",
+     "f5edfcac22",
+     "f75e090fcb"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 26129,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 11371,
+   "block_copy_bytes": 0,
+   "calls": 11371,
+   "T_median": 112,
+   "fingerprint": {
+    "n": 6,
+    "full": "e68a721948",
+    "win": [
+     "e68a721948"
+    ]
+   },
+   "callers": 2
+  }
+ ],
+ "measured": {
+  "frames": 5001,
+  "recordings": 1,
+  "whole": false,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   1,
+   1
+  ],
+  "ld_a_r_run": {
+   "23982": 5602
+  },
+  "interrupts_accepted": 0,
+  "isr_slots": {},
+  "attr_writes": 76346,
+  "pace": {},
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {},
+  "wait_gaps": {},
+  "tape": {
+   "ula_reads": 11272,
+   "edge_frames": 2,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 105352,
+   "xor": 1521474
+  },
+  "xor_pcs": {
+   "24728": 758525,
+   "24733": 758525,
+   "26123": 4424
+  },
+  "copies": {
+   "computed": 119332,
+   "fresh": 3961,
+   "scroll": 150881,
+   "static": 411299,
+   "zero": 941353
+  },
+  "fresh_pcs": {
+   "24728": 3147,
+   "24733": 814
+  },
+  "same_source": {
+   "unwritten": 229412,
+   "written": 42
+  },
+  "screen_reads": {
+   "attr copy": 2049,
+   "attr draw": 57526,
+   "attr logic": 3111,
+   "attr open": 8480,
+   "attr other": 4,
+   "pixel copy": 7,
+   "pixel draw": 1539906,
+   "pixel logic": 12802,
+   "pixel open": 322595
+  },
+  "screen_read_pcs": {
+   "pixel open 24852": 161583,
+   "pixel open 24858": 161012,
+   "pixel logic 24858": 6477,
+   "pixel logic 24852": 6325,
+   "attr open 24925": 1666,
+   "attr open 25633": 1581,
+   "attr open 25637": 1581,
+   "attr open 25641": 1581
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 5001 frames (cut short)",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     1,
+     1
+    ],
+    "ld_a_r_executed": 5602,
+    "ld_a_r_pcs": [
+     23982
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 5001 frames (cut short)",
+   "basis": {
+    "interrupts_accepted": 0,
+    "isr_slots_touched": [],
+    "free_of_2_to_5": [
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 5001 frames (cut short)",
+   "basis": {
+    "attribute_writes": 76346
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 5001 frames (cut short)",
+   "basis": {
+    "xor": 1521474,
+    "pixel_writes": 1626826,
+    "fresh": 0.0058,
+    "same": 0.0001
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 5001 frames (cut short)",
+   "basis": {
+    "copies": 685473,
+    "same": 0.0001,
+    "fresh": 0.0058
+   }
+  }
+ ],
+ "title": "Sir Lancelot"
+}

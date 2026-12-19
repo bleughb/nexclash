@@ -4,68 +4,11 @@ import collections
 import json
 import os
 from pathlib import Path
+from . import enginekit
 from .build import rom48
+from .detectors import metabolis_SITES as SITES
 
 PROFILE = Path(__file__).resolve().parents[1] / 'docs/profiles/metabolis.json'
-# Site, complete displaced instructions, hook entry and fixed rejoin (if any).
-SITES = {
-    0xecb2: ('00000000000000', 'irq_clock', None),
-    0xecf3: ('cd6dec', None, 0xecf6),
-    0xd3b5: ('227cffed4378ff', 'publish_walk', 0xd3bc),
-    0xdaeb: ('ed4378ff16053a7eff', 'publish_lift', 0xdaf4),
-    0xd01d: ('232304', 'row_clock_cf', 0xd020),
-    0xe339: ('232304', 'row_clock_e2', 0xe33c),
-    0xcfe6: ('cd76cf', 'entry_clock', 0xcfe9),
-    0xe2dc: ('cd76cf', 'entry_clock', 0xe2df),
-    0xcfbb: ('d92afcff', 'figure_begin', 0xcfbf),
-    0xd02c: ('c1e1d1', 'figure_end', 0xd02f),
-    0xe2b1: ('d92afcff', 'overlap_begin', 0xe2b5),
-    0xe303: ('c1e1d1', 'overlap_end', 0xe306),
-    0xcc11: ('21a05a36001120001936002b3600193600c9', 'hud_clear', None),
-    0xcff3: ('56235e', 'gfx_de', 0xcff6),
-    0xd030: ('7e2356', 'gfx_ad', 0xd033),
-    0xd0ab: ('c5790602e6072807041804', 'bright_x', None),
-    0xd0b6: ('c57818f3', 'bright_y', None),
-    0xd0ba: ('7ee64020031910f8', None, 0xd0c2),
-    0xd0c2: ('c1c9', None, None),
-    0xd6db: ('3ec332fbff', 'tile', 0xd6e0),
-    0xcb99: ('cd50e1', 'tile_text', 0xe150),
-    0xe794: ('cd50e1', 'tile_text', 0xe150),
-    0xde09: ('e1c110f4', 'tile_sequence', None),
-    0xd19f: ('aefe0a', 'random_xor', 0xd1a2),
-    0xd142: ('21426011080047', 'begin_room', 0xd149),
-    0xd1f6: ('772377', 'platform', 0xd1f9),
-    0xd4f5: ('7efe07', 'place', 0xd4f8),
-    0xd521: ('7ee603', 'random_direction', 0xd524),
-    0xd5d7: ('7eee42772310f9', 'heart', 0xd5de),
-    0xd9f4: ('7e3de6075f7ee6f8b377', 'cycle_down', 0xd9fe),
-    0xdd2c: ('7eee5577231b7ab320f6', 'flash', 0xdd36),
-    0xdd6c: ('360723', 'final_fill', 0xdd6f),
-    0xe00a: ('210058010003', 'start_fill', 0xe018),
-    0xe021: ('010018', None, 0xe024),
-    0xe032: ('c110e8', None, None),
-    0xe024: ('1ad557', 'wipe_de', 0xe027),
-    0xe099: ('210058', 'wheel_fill', 0xe0c8),
-    0xe002: ('cdade0', 'cycle_up', 0xe005),
-    0xe110: ('edb0c9', 'hud_copy', None),
-    0xe184: ('12d179', 'text', 0xe187),
-    0xe30f: ('56235e', 'row_de', 0xe312),
-    0xe345: ('7e2356', 'row_ad', 0xe348),
-    0xe351: ('cd9acf', 'paint', 0xe354),
-    0xe36b: ('c943fa', 'finish_paint', None),
-    0xe72b: ('cd9ad7', 'title_paint', 0xe72e),
-    0xe72e: ('76cdfed3', None, 0xe732),
-    0xe751: ('c13e01', None, 0xe754),
-    0xe8b9: ('c90000', None, None),
-    0xcfaa: ('c658', None, 0xcfac),
-    0xe88a: ('210058018002', 'title_fill', 0xe890),
-    0xe898: ('2100003e08', 'title_pass', 0xe89d),
-    0xeb89: ('722310fc', 'hud_left', 0xeb8d),
-    0xeb91: ('722310fc', 'hud_right', 0xeb95),
-    0xf1a2: ('3e2032eacf', 'rising_done', 0xf1a7),
-    0xf16a: ('7efe0a', 'random_rise', 0xf16d),
-    0xf20c: ('1ae647f6047723130b78b120f3', 'end_colour', 0xf219),
-}
 
 
 def rejoin(pc, memory, sp):
@@ -264,7 +207,7 @@ class AttributePatch:
         snap.iff1 = snap.iff2 = 0
 
     def sprite_banks(self, ram):
-        from .lunar_jetman import _shape, patterns
+        from .shapes import _shape, patterns
         pages = {}
         for start, count, page in ((0x9e2a, 128, 32), (0xbb76, 75, 34), (0xceea, 4, 36), (0xc4d7, 8, 48)):
             for index in range(count):
@@ -302,7 +245,7 @@ class AttributePatch:
 
     @staticmethod
     def effect_bank(ram):
-        from .lunar_jetman import _shape
+        from .shapes import _shape
         data = bytearray(16384)
         for address, count, first in ((0xb0aa, 40, 0), (0xba2f, 4, 40), (0xca8f, 4, 44)):
             for index in range(count):
@@ -321,7 +264,7 @@ class AttributePatch:
         A completed descent toggles the one-row delta at home. Its parity
         survives into the next ascent until the room is redrawn.
         """
-        from .lunar_jetman import _shape
+        from .shapes import _shape
         banks = {}
         for base, first_bank in ((0xc496, 20), (0xc476, 21)):
             data = bytearray(16384)
@@ -431,7 +374,8 @@ def package(game, screen_path, output):
             if banks[0][pc - 0xC000] != old:
                 raise ValueError(f'unexpected trainer byte at {pc:04X}')
             blocks.append(nxc.trn1(name, [(0, pc - 0xC000, new)]))
-        patch, _ = nxc.make(str(game), str(nex), dict(file=game.name, title='Metabolis'),
+        from . import nxcout
+        patch, _ = nxcout.nxc_make(str(game), str(nex), dict(file=game.name, title='Metabolis'),
                             dict(title='Metabolis', fix_label='Colour clash', build_screen='nex',
                                  notes='Figures as hardware sprites over the original scenery.'),
                             trainer_blocks=blocks, nonce=bytes(range(16)), master=bytes(range(nxc.MASTER_SIZE)))
@@ -449,7 +393,7 @@ def package(game, screen_path, output):
 def build(game, nex, screen=None):
     """The build as published: the patch, DivMMC automap off, then the loading screen (when given). -> (patch, tail)"""
     from . import z80tonex
-    from .hard_drivin import with_screen
+    from .enginekit import with_screen
     patch = AttributePatch()
     _, tail_addr, tail, _ = z80tonex.convert(str(game), str(nex), patch=patch, quiet=True)
     Path(nex).write_bytes(z80tonex.automap_off(Path(nex).read_bytes()))
@@ -471,13 +415,7 @@ def _profile_path():
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
-
-
-def is_metabolis(snap):
-    """The Gremlin Graphics 48K release: every patch site holds its original instructions."""
-    return snap.machine == '48K' and all(bytes(snap.memory[pc:pc + len(old) // 2]) == bytes.fromhex(old)
-                                         for pc, (old, _, _) in SITES.items())
+    return enginekit.load_profile('metabolis')
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):

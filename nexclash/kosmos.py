@@ -2,14 +2,13 @@
 the original shows them; the patch accepts the TOSEC dumps. See games/kosmos.md."""
 import argparse
 from hashlib import md5
-import json
 from pathlib import Path
 import re
 import zlib
 
-from . import nextboot, nxc, z80tonex
+from . import enginekit, nextboot, nxc, z80tonex
 from .build import rom48
-from .comando_quatro import loading_nex
+from .enginekit import loading_nex
 
 
 # Each guard covers the whole instruction replaced. Keep these Kosmos-specific,
@@ -62,8 +61,7 @@ UNPACK = bytes.fromhex('2124f111ffffe501b35fb7ed42e1c87efeb72804eda818ee2b46cb78
 
 
 def load_profile():
-    path = Path(__file__).resolve().parents[1] / 'docs/profiles/kosmos.json'
-    return json.loads(path.read_text())
+    return enginekit.load_profile('kosmos')
 
 
 class Patch:
@@ -213,12 +211,13 @@ def packed_table(tape, kind, start, runs_from=None):
         k, o, length = longest[value]
         source[a] = (k, o + (a - run_at) % length)
     copies, sites = [], []
-    index = nxc.tape_index(tape, blocks)
+    views = nxc.tape_views(tape, kind)
+    index = nxc.tape_index(views)
     for b in nxc.ORDER:
         if b not in origin:
             continue
         base, want, built = origin[b], snap.banks[b], bytearray(nxc.BANK)
-        for k, o, length, _, i in nxc.tape_copies(want, b, tape, blocks, index, bytearray(nxc.BANK)):
+        for k, o, length, _, i, _ in nxc.tape_copies(want, b, views, index, bytearray(nxc.BANK)):
             for d in range(length):
                 if source[base + i + d] is None:
                     source[base + i + d] = (k, o + d)
@@ -341,7 +340,8 @@ def make_package(snapshot, nex, reference, package):
         for k, (data, name) in enumerate(files[:1 + len(SNAPSHOTS)]):
             paths.append(Path(work) / f'{k}.z80')
             paths[-1].write_bytes(data)
-        patchdata, _ = nxc.make(str(paths[0]), str(nex), entry(*files[0]),
+        from . import nxcout
+        patchdata, _ = nxcout.nxc_make(str(paths[0]), str(nex), entry(*files[0]),
                                 dict(fix_label='Colour clash fix', publisher='Atlantis Software, 1989', version=VERSION),
                                 more_dumps=[(str(p), entry(*f)) for p, f in zip(paths[1:], snaps)])
     main = files[0][0]
@@ -385,17 +385,6 @@ def build(snapshot, out, reference=None, package=None, patch=None):
         out.write_bytes(loading_nex(out.read_bytes(), screen))
     if package:
         return make_package(snapshot, out, reference, package)
-
-
-def is_kosmos(snapshot):
-    if snapshot.machine != '48K':
-        return False
-    # Heartbroken has the same blitter. Check Kosmos-specific dispatcher,
-    # update-loop and star-plot callers before selecting this engine.
-    sites = ((0xa7f7, '210f00'), (0xbb33, '2100e7cdddf8'),
-             (0xb04d, 'cd59fa'), (0xce6c, 'cddf22'))
-    return all(bytes(snapshot.memory[pc:pc + len(code) // 2]) == bytes.fromhex(code)
-               for pc, code in sites)
 
 
 # The replay compares IFF1 and IM at each recorded interrupt boundary, with

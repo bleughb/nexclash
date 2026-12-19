@@ -13,9 +13,9 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 RECORD = 'stormbringer'
-SIG = (0xA8C4, bytes.fromhex('cd28a8'))
-SIG2 = (0x90A3, bytes.fromhex('fdcb41ce08327daf'))
 ROM_ORG = 0x386E
 ALT_PAGE, HPG, GP4, GP5, STORE, NSTORE = 24, 26, 4, 5, 28, 16
 KSLOT = 122
@@ -69,18 +69,8 @@ EXCL_B5 = [(0x0000, 0x1800), (0x5D05 - 0x4000, 0x5DC5 - 0x4000), (0x63DA - 0x400
 EXCL_B7 = [(0x2000, 0x3800)]      # 0xE000-0xF7FF: the room's clean copy
 
 
-def is_stormbringer(snap):
-    if snap.machine == '48K':
-        return False
-    return all(bytes(snap.memory[a:a + len(s)]) == s for a, s in (SIG, SIG2))
-
-
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('stormbringer')
 
 
 def load_colours(path=COLOURS):
@@ -1230,7 +1220,6 @@ def build(z80, out, name, say=print, outline=False):
     return (not bad and not bad2), (plain, spr), patch
 
 
-
 # Negatives that must fail for their own reason: a control that breaks something else proves nothing about it.
 NEG_EXPECT = {'speed not restored': 'MMU / speed not restored!', 'speed given back as 3.5 MHz': 'MMU / speed not restored!',
               'figures paint the scenery (1.2 build)': 'a figure paints its colour into the scenery!'}
@@ -1798,7 +1787,7 @@ def loading_check(base, nex, screen, frames_key=None):
     frames_key): it must show the screen, then reach page 20's 0xC000 with bank 5, every register, SP, the
     stack word, the MMU and port 0x243B as the base .nex would start. -> list of problems (empty = OK)."""
     from skoolkit.simulator import R2
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     bad = []
     hd = [i for i in range(512) if base[i] != nex[i]]
     if hd != [9, 18 + L_BANK, 139]:
@@ -1874,7 +1863,6 @@ def loading_check(base, nex, screen, frames_key=None):
         bad.append(('never polled the keyboard',))
     st['frames'] = st['n'] // 624
     return bad
-
 
 
 NEG_STOP = 1500             # frames each negative control replays (games/stormbringer.md "Results")

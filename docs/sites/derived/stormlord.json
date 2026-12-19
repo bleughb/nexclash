@@ -1,0 +1,56 @@
+{
+ "game": "Stormlord (Hewson Consultants, 1989)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/stormlord.json signature, docs/kb/games/stormlord.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.screen_copier_8d82",
+   "addr": "0x8D82",
+   "bytes": "e5ed73f88d2e001fcb1d1fcb1d1fcb1d6711000019f92100007db16fd1732c72",
+   "mask": "ffffff0000ff00ffffffffffffffffffffff0000ffffff0000ffffffffffffff",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_909e",
+   "addr": "0x909E",
+   "bytes": "c5e56f26002911499819eb2100007db16f1a772c7779011f00094f131a772c77",
+   "mask": "ffffffff00ffff0000ffffff0000ffffffffffffffffff0000ffffffffffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.sig_9795",
+   "addr": "0x9795",
+   "bytes": "2149ff34d1ddcb00c6c33c9790da68dbb0db",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_da90",
+   "addr": "0xDA90",
+   "bytes": "ed73f88dc67f677be6030f0f6ff97bfe40da11dbfeb4d201db7bd640e67c0f0f",
+   "mask": "ffff0000ff00ffffff00ffffffffffff00ff0000ff00ff0000ffff00ff00ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_db68",
+   "addr": "0xDB68",
+   "bytes": "ed73f88d87876f26002929444d290901edc909f97bd640e67c0f0f5f3e0808",
+   "mask": "ffff0000ffffffff00ffffffffffffff0000ffffffff00ff00ffffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_dbf3",
+   "addr": "0xDBF3",
+   "bytes": "f5c5d5e5ed73f88d0100007bfe40d209dc1e03c31cdcfeb4da13dc1e1fc31cdc",
+   "mask": "ffffffffffff0000ff0000ffff00ff0000ff00ff0000ff00ff0000ff00ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_dca7",
+   "addr": "0xDCA7",
+   "bytes": "f5c5d5e50e007bd640e67c0f0f5f0610265d6a7e2566b36f14712c712c7110f0",
+   "mask": "ffffffffff00ffff00ff00ffffffff00ff00ffffffffffffffffffffffffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

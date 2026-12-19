@@ -1,0 +1,291 @@
+{
+ "game": "fred",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "unknown",
+ "inputs": {
+  "z80": "87aff7396119b8b5ae6417c34e947b13",
+  "rzx": [
+   "a8c64f23c39926b16b6c0fdb8554cdf1"
+  ],
+  "coverage_revision": 2,
+  "args": [
+   null,
+   null,
+   null,
+   6,
+   false
+  ]
+ },
+ "frames": 129121,
+ "model": "cell map + full redraw composer: figures are stamped into the map as cell words (ink + tile) and un-stamped after each compose; no pixel or attribute clash, cell cut-outs only",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 119380,
+ "source_buffers": {
+  "25489": [
+   [
+    37888,
+    38847,
+    36887351
+   ],
+   [
+    60736,
+    62143,
+    9915616
+   ],
+   [
+    38912,
+    39167,
+    2449496
+   ]
+  ],
+  "44494": [
+   [
+    28032,
+    28095,
+    12046
+   ],
+   [
+    38336,
+    38847,
+    9088
+   ],
+   [
+    37888,
+    38079,
+    5128
+   ]
+  ],
+  "36354": [
+   [
+    35968,
+    36031,
+    147087
+   ],
+   [
+    28032,
+    28095,
+    8870
+   ]
+  ]
+ },
+ "coverage_gaps": 1,
+ "plain": {
+  "file": "fred.nex",
+  "tail": "tail at 0x5B00 (converter default, checked safe)",
+  "boot": "OK (registers, RAM, ROM view, paging)"
+ },
+ "outcome": "stage 3 (software): sprite build verified in simulation on one recording made with infinite energy (129,121 frames, IDENTICAL, R included); death, game over and the start hook by forced calls only; raster check on the sprite switch not built; no hardware. Engine fred: stamps into the cell map logged, sprite figures taken out of the map for the repaint only, Sinclair's ROM as the alt ROM image because the game reads the ROM as random data. Design lines are defaults taken on the owner's instruction to finish, not chosen line by line.",
+ "routines": [
+  {
+   "routine": 25489,
+   "role": "screen copier",
+   "pixel_bytes": 41237056,
+   "attr_bytes": 3805,
+   "block_copy_bytes": 0,
+   "calls": 9763,
+   "T_median": 488728,
+   "fingerprint": {
+    "n": 54,
+    "full": "dd4caba87f",
+    "win": [
+     "0088a3ee36",
+     "09c3960572",
+     "0d3ab2ebd1",
+     "185d91b7ed",
+     "1b5197ac89",
+     "1bc445303c",
+     "1da9d9cf52",
+     "25d56894b4",
+     "271e776332",
+     "2a941e362e",
+     "2d4b0c0fff",
+     "3175033007",
+     "3d7b2e3719",
+     "3f60ace29a",
+     "44f99dc40b",
+     "4c2a7872c9",
+     "55ee084bdb",
+     "56221d77c0",
+     "5f0030106b",
+     "5fce0bd68a",
+     "651b6d6083",
+     "7003ebd8be",
+     "721e7a4093",
+     "7539bab625",
+     "7e74fd5434",
+     "812667188e",
+     "83099bfb34",
+     "a01a2415c0",
+     "a68211bdff",
+     "aa09a8c534",
+     "aaf1e5ff8f",
+     "b709d973ea",
+     "b74e3d7116",
+     "b769e98a28",
+     "b78d1fa98f",
+     "b8881a0619",
+     "c2d0d4ebee",
+     "c4ff147fb0",
+     "cd7d52828f",
+     "d1fe465c58",
+     "d2f6f339fb",
+     "d8ec18d692",
+     "da2e0928f8",
+     "dadd7f0170",
+     "dbaea091e1",
+     "df6fa01bcd",
+     "f15b03d3f2",
+     "f31e0530b1",
+     "f681b05326"
+    ]
+   },
+   "callers": 3
+  },
+  {
+   "routine": 25666,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 5153465,
+   "block_copy_bytes": 0,
+   "calls": 5153465,
+   "T_median": 91,
+   "fingerprint": {
+    "n": 12,
+    "full": "71db535c2c",
+    "win": [
+     "121faed6a3",
+     "532fee2e99",
+     "64a068a060",
+     "84b906f9ed",
+     "b3c42fa12e",
+     "b9c3956eff",
+     "feabf10d5c"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 2852,
+   "role": "plotter",
+   "pixel_bytes": 1177400,
+   "attr_bytes": 57,
+   "block_copy_bytes": 0,
+   "calls": 147175,
+   "T_median": 1153,
+   "callers": 1
+  },
+  {
+   "routine": 24787,
+   "role": "plotter",
+   "pixel_bytes": 934368,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 9733,
+   "T_median": 13808,
+   "fingerprint": {
+    "n": 51,
+    "full": "536317f9fd",
+    "win": [
+     "06c728849d",
+     "07ac311833",
+     "11e1be9a7d",
+     "17c65ab2ad",
+     "1c39cf9346",
+     "1fa9c96f09",
+     "208bba8d5b",
+     "23854265fe",
+     "3030291206",
+     "344ca46b54",
+     "3cec53bb2e",
+     "454d57a082",
+     "4a313b3c57",
+     "4e49fc43b1",
+     "4e9bcd752e",
+     "59d3422a2c",
+     "5b059ca5fc",
+     "7059b749fb",
+     "769eb28362",
+     "769f4fd97d",
+     "7af4710a99",
+     "902ea95ed8",
+     "95447b82f9",
+     "96cdfdf429",
+     "999de4eefd",
+     "9b394a9b16",
+     "9c4941efc9",
+     "9caa9d5365",
+     "a3dd1f316e",
+     "a456e65336",
+     "a8bab5c299",
+     "b1f887b1fc",
+     "bd256f3666",
+     "c1cba47a67",
+     "e05e927ade",
+     "e84ad25a22",
+     "e850b104e9",
+     "e86ba335f5",
+     "ebf0d1b29d",
+     "efb5e86552",
+     "f3013b1ad6",
+     "f3a4561a7e",
+     "f882e6da23",
+     "f8caed7ca1",
+     "ff12526cee",
+     "ff754e9f07"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 3035,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 147162,
+   "block_copy_bytes": 0,
+   "calls": 147162,
+   "T_median": 154,
+   "callers": 1
+  },
+  {
+   "routine": 36354,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 145905,
+   "block_copy_bytes": 0,
+   "calls": 9726,
+   "T_median": 1448,
+   "fingerprint": {
+    "n": 23,
+    "full": "cdb5623283",
+    "win": [
+     "21a34aac72",
+     "29975eb803",
+     "2c096f74c2",
+     "2e5e6b8abd",
+     "2f151793dc",
+     "3f760f4646",
+     "56540f52e7",
+     "66aa8647b2",
+     "68da570dd8",
+     "72dcc443c9",
+     "761b7d07b6",
+     "80d49273cf",
+     "940bfd4a4e",
+     "9727750abc",
+     "bac84430ac",
+     "c63858d47c",
+     "e1f17d9538",
+     "f7470af744"
+    ]
+   },
+   "callers": 2
+  }
+ ],
+ "title": "Fred (Indescomp 1983; Quicksilva 1984)",
+ "notes": [
+  "cell map 0xECC0 32x30 words; tiles 8 bytes at 0x9400+8n; composer 0x6391 (22x24 cells, 479,462 T, spans 8.3 frames); stamp 0x6409 / un-stamp 0x64F1; maze generated at 0x61B4 from R and ROM bytes; game reads the whole ROM as random data; see games/fred.md",
+  "repaint timing (measured): composer 8.36 frames top to bottom, on the TV 9 frames; a sprite switched when the composer reaches the figure's rows, outside the raster, disagrees with them as long as the original shows those rows mixed (1.23 frames mean, 25,258 draws); all sprites at repaint start or end: up to 9 frames; games/fred.md Feasibility",
+  "A RAM hook page at slot 1 with interrupts on passed the whole differential test on Sinclair's ROM and crashed in OverSpec on NextZXOS's ROM3 (IM 1 handler calls 386E): fixed by the whole alt ROM image and a start hook that puts the ROM back at slot 1."
+ ]
+}

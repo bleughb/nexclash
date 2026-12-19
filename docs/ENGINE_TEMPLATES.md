@@ -19,15 +19,36 @@
 1. Speed: hooks keep the caller's NR 7. Alt-ROM hooks (no RAM) use `HLIB_SPEED_IN_SP` / `HLIB_SPEED_OUT_SP`
    (asm/lib/hlib_speed.asm); never write a constant to NR 7 on the way out. `hooklib.speed_audit` (selftest
    --tools) refuses one; the verifier enters unit cases at all four speeds, a negative control leaves 28 MHz.
+   Offenders that came in before CI ran the audits are listed in `docs/audit_open.json` (real defects, shrink-only:
+   `selftest.py --rules` fails a new file, a higher count or a stale pin; `--tools` still fails on all of them).
 2. auto(): runs `unit_tests` and the negative controls itself, fails a run with no coverage, and a replay that loses
-   sync fails (`on_desync`). doccheck checks the calls (AUTO_LEGACY lists the older engines).
+   sync fails (`on_desync`). doccheck checks the calls (AUTO_LEGACY lists the older engines). It counts the
+   negatives with `runchecks.negatives(runchecks.RUN, {control: caught True / missed False / None never reached})`:
+   a control whose data never reached the broken path leaves the run incomplete, not passed (doccheck; NEG_LEGACY
+   lists the older engines).
 3. Hide-type hooks (room set-up, clear screen, window): unit cases from captured states with every sprite shown,
    `hooklib.hide_cases`, so their negative controls never depend on a recording reaching them.
 4. A port re-derives every pin: MD5s of screens, snapshots and tables, addresses, sizes. doccheck refuses one MD5 in
    two engines (SHARED_MD5 for real sharing, with why).
 5. NEXLOAD: a snapshot with its stack, code or live data in 0x5B00-0x5BFF needs `keep_printer_buffer` (48K and 128K)
-   or the game's own set-up putting it back; boot with `nextboot.boot(..., nexload=True)` to see it.
+   or the game's own set-up putting it back; boot with `nextboot.boot(..., nexload=True)` to see it. The converter
+   finds no place for the start-up tail (alt ROM builds, 48K): `tailplace.place(patch, snap)` last in `apply()`
+   (card patch.tail-restore), then `tailplace.boot_check`.
 6. Review (Codex or a person) the first engine commit, before the record and the patch exist: fixes are cheaper then.
+7. Assembler traps (tools/sjasmplus/README.md "New engine convention"): a new label needs `asm2profile --add-sym`
+   once; a plain label ends the local-label scope; alt-ROM code ends below 0x3D00, so share code between hooks as
+   subroutines; a routine whose first instruction the game rewrites is hooked at its CALL sites.
+8. Working loop: `--quick N`, then `python selftest.py --game <record> --verify --quick N` (add `--work DIR` to read
+   the run folder and the failed commands' logs from the workspace; default: the system temp folder, named on the
+   last line). The full replay runs once, for the stamp (PLAYBOOK 6a); edits after it make the stamp stale.
+9. Named sites (2026-12-08, docs/SITES.md): a new engine writes `docs/sites/<engine>.json` first (name, address, bank,
+   expected bytes + mask of the unpatched game) and names every site from docs/sites/vocabulary.json (or `local.<x>`).
+   The module reads `sitetable.load('<engine>').site(...)`, the hook asm reads `SITE_*` / `HW_*` (profile `hooks.sites`),
+   the verify module reads the same table; hardware values come from nexclash/hwaddr.py. `selftest.py --rules` fails
+   a game-address literal; an exemption needs a written reason in docs/sites/exemptions.json. Share a routine hook
+   with another game only on byte proof (identical with addresses masked); a shared name is a role, not an interface.
+   Playbook and skeleton: docs/SITES_PLAYBOOK.md, tools/templates/named_sites/.
+   The new engine's detector accepts by `T.accepts(snap)` (old detectors keep their signature). Footprint of another dump: `python -m nexclash.sites check <engine> X.z80`.
 Record: `python tools/mkrecord.py SPEC.json REFERENCE_DIR --stamp` writes it whole (its docstring has the spec; PLAYBOOK 7).
 
 ## Colour map

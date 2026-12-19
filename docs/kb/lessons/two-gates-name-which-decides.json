@@ -1,0 +1,25 @@
+{
+ "id": "lesson.two-gates-name-which-decides",
+ "kind": "pitfall",
+ "claim": "Two checks that share a name and read different amounts of data will disagree: say in the output of the shorter one that the longer one decides (gate over 5000 frames passed, the survey GATE line over the whole recording said CHECK).",
+ "limit": "Applies when the cheap check is a filter, not the decision.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "The gate command passed on the first 5001 frames while the survey's GATE line on 15000 frames said CHECK; the rehearsing agent could not tell which to trust.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "gate",
+  "survey",
+  "frames",
+  "disagree",
+  "filter",
+  "decides"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

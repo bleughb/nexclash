@@ -17,6 +17,7 @@ import json
 import os
 
 from . import green_beret_art as art
+from .detectors import green_beret__HERE as _HERE, green_beret_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -58,27 +59,7 @@ CMP = list(range(0, 13)) + [14] + list(range(16, 25)) + [26, 27]   # all but R, 
 GAME_SP = 41276
 COLOUR_BANKS = tuple(range(14, 26))
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'green_beret_colours.json')
-
-
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'green_beret.json')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def is_green_beret(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bool(sig) and bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def class_table(a=1, b=2):
@@ -336,28 +317,7 @@ def colour_identity(peek, prof=None):
 # The patches
 # ---------------------------------------------------------------------------------------------
 
-def restore_tail(p, s):
-    """The start-up tail puts the snapshot's bytes back before the game starts. TAIL_ADDR is a scenery-buffer row that
-    the screen copier (0xA9C7) reads before the game writes it, at the start of play (nextboot.rom_paths: 0 to 26
-    frames of the tail's bytes on screen). As Alien 8's: the tail jumps to code in the alt ROM image's free span after
-    the register block, which copies the backup over the tail and runs the tail's register restore again, so no game
-    memory is assumed dead. Call before extra_banks takes p.page; idempotent (check() applies a copy again)."""
-    from . import z80tonex as zt
-    from .build import rom48
-    tail, _, restore, _ = zt.build_tail(s, p.tail_addr, p.slot1, True)
-    backup = p.slot1[1] + 20
-    entry = backup + len(tail)
-    code = (b'\xF3\x21' + zt.w16(backup) + b'\x11' + zt.w16(p.tail_addr) + b'\x01' + zt.w16(len(tail)) + b'\xED\xB0'
-            + tail[restore:])
-    end = entry + len(code)
-    if end > 0x3D00 or set(rom48()[backup:end]) != {0xFF}:
-        raise ValueError('tail restore 0x%04X-0x%04X is not in the 48K ROM\'s free span' % (backup, end))
-    page = bytearray(p.page)
-    page[backup - 0x2000:entry - 0x2000] = bytes(s.read(p.tail_addr + i) for i in range(len(tail)))
-    page[entry - 0x2000:end - 0x2000] = code
-    p.page = bytes(page)
-    p.altrom = (p.altrom[0], end)
-    p.original_pc, p.tail_restore_bytes, s.pc = s.pc, len(tail), entry
+from .enginekit import restore_tail   # the shared pool
 
 
 LOADING_SCREEN = 'green_beret-loading.scr'   # the tape's loading screen, beside the snapshot (6912 bytes)
@@ -1720,10 +1680,49 @@ def auto(a, z80, name, out, say):
                     target.write(head + screen + f.read())
             say('Loading   : %s  %s' % (os.path.basename(load), md5(load)))
     ok = not bad and not bad2 and not bad3
+    from . import green_beret_painted as gbp
+    paint_dir = os.path.dirname(os.path.abspath(z80))
+    painted = screen and gbp.present(paint_dir)
+    if painted:                 # the owner's painted stages beside the snapshot: the "Painted scenery" toggle's builds
+        art = gbp.build(out, paint_dir, out, name, say)
+        a.nxcr_features = {}
+        for picture in art['pictures']:
+            filename = picture['file']
+            key = filename.removeprefix('green_beret_').removesuffix('_painted.png').replace('_', '-')
+            intro = key.startswith('stage-intro')
+            a.nxcr_features[key] = dict(
+                label=key.replace('-', ' ').title(), binding='Painted scenery', effect='display',
+                categories=['stage-intros' if intro else 'playfields'], source=filename,
+                storage=dict(compression='zx0', chunks=picture['chunks']),
+                description='%s uses %d distinct blocks in a %d by %d block map.' %
+                            (filename, picture['blocks'], picture['columns'], picture['rows']),
+                verification='Enable Painted scenery and compare this stage%s with the named painting.' %
+                             (' intro' if intro else ''))
+
+        json.dump({'plain': name + '.nex', 'default': name + '_sprites.nex', 'loading': name + '_sprites_loading.nex',
+                   'colours': {'Enhanced': {'default': name + '_enhanced.nex', 'loading': name + '_enhanced_loading.nex'}},
+                   'toggles': {'Painted scenery': {
+                       'logic': False, 'what': "the owner's painted stages and stage intros on Layer 2",
+                       'loading': name + '_painted_loading.nex',
+                       'colours': {'Enhanced': {'loading': name + '_enhanced_painted_loading.nex'}}}}},
+                  open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
+    else:
+        say('Painted   : none (the painted stage pictures are not beside the snapshot)')
     for variant in (patch, enhanced):
         if a.rzx:
             say('Replay    : %s' % ('Enhanced' if variant.enhanced else 'Spectrum with grey ring'))
             ok = verify_recordings(variant, a, say) and ok
+    if painted and a.rzx:
+        for build in (name + '_painted_loading.nex', name + '_enhanced_painted_loading.nex'):
+            for r in a.rzx:
+                cnt, ex = gbp.verify(os.path.join(out, build), paint_dir, r, stop=getattr(a, 'quick', None) or None)
+                fails = sorted(k for k in cnt if k.endswith('!'))
+                say('Painted   : %s %s  %s  %d updates read back (%d pixels), %d AB60 plots, %d hook events' % (
+                    build, os.path.basename(r), 'FAILED %s' % fails if fails else 'IDENTICAL', cnt['pre checked'],
+                    cnt['pre read-back pixels'], cnt['shot end'], cnt['events']))
+                for k in fails:
+                    say('            %s %s' % (k, ex[k][:2]))
+                ok = ok and not fails
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
 

@@ -5,8 +5,9 @@ game's plot order. See asm/ruff_and_reddy_hooks.asm.
 """
 from collections import Counter, defaultdict
 from pathlib import Path
-import hashlib, json
-from . import hooklib, simpool, z80tonex as zt
+import hashlib
+from . import enginekit, hooklib, simpool, z80tonex as zt
+from .detectors import is_ruff_and_reddy as is_ruff_and_reddy
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/ruff_and_reddy.json'
@@ -23,7 +24,6 @@ COPY_IN, COPY_OUT, COPY_RET = 0xA506, 0xA5E6, 0xA5E9
 MSG_SITE = 0xD42B      # in bank 0: the window is cleared for a message, such as LEVEL COMPLETE
 RENDER, WAIT, HALT = 0x81B2, 0xA4F7, 0xA4F8
 V_SPEED, V_Q = 0x3E30, 0x3E42
-SIGNATURE = {0xA506: '31A49E', 0xA5E6: '31BF5D', 0xA468: 'CD6CA6', 0xA4BC: 'CD67A8', 0x818B: 'CDDDAA'}
 ROW_FIRST, X_LEFT = 32, 24
 WHITE = 15
 DECISIONS = {'figures': 'original bitmap on the ULA; figure ink in white on Layer 2, in plot order',
@@ -34,22 +34,7 @@ PUBLISHER = 'Hi-Tec, 1990'
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
-
-
-def is_ruff_and_reddy(snap):
-    """The 128K release: zt.Z80Snapshot (banks) or skoolkit's Snapshot (memory)."""
-    banks = getattr(snap, 'banks', None)
-    if banks is None:
-        if getattr(snap, 'machine', '48K') == '48K':
-            return False
-        return all(bytes(snap.memory[a:a + len(v) // 2]) == bytes.fromhex(v) for a, v in SIGNATURE.items())
-    if not getattr(snap, 'is128', False):
-        return False
-    try:
-        return all(bytes(banks[2][a - 0x8000:a - 0x8000 + len(v) // 2]) == bytes.fromhex(v) for a, v in SIGNATURE.items())
-    except (KeyError, TypeError, IndexError):
-        return False
+    return enginekit.load_profile('ruff_and_reddy')
 
 
 class Patch:
@@ -175,7 +160,7 @@ class Model(hooklib.NextModel):
 
 
 def _rw():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 

@@ -1,0 +1,34 @@
+{
+ "id": "lesson.no-cut-out-breaks-masked-figures",
+ "kind": "failed-approach",
+ "claim": "Dropping the buffer cut-out because the sprites lie over the scenery fails for masked figures: the mask's paper pixels must hide the scenery behind the figure, and without the cut the picture differs.",
+ "limit": "One game (masked figures, 4-bit sprites with index 0 transparent). A figure with no paper inside its outline would not need the cut; a cut over the figures' spans only is enough.",
+ "evidence": [
+  {
+   "game": "notes",
+   "shown_on": "simulator",
+   "text": "T14 2026-12-16: the pace plan suggested 'no cut-out of the buffer every pass'. With the AND by the mask plane removed (the trial's negative control 'buffer not cut'), verify over 700 frames: the picture (ULA + sprites) differs at 16 of 66 copies."
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "cut-out",
+  "mask",
+  "paper",
+  "sprites",
+  "scenery",
+  "do less",
+  "pace",
+  "buffer"
+ ],
+ "enforced_by": [
+  "nexclash.pacerun.techniques"
+ ],
+ "review": "extracted",
+ "as_of": "1.0.11",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

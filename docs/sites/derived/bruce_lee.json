@@ -1,0 +1,50 @@
+{
+ "game": "Bruce Lee",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/bruce_lee.json signature, docs/kb/games/bruce_lee.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_c16e",
+   "addr": "0xC16E",
+   "bytes": "f33a03fe876f26645e2356d5eb110060014000edb0d1e5210c003a04fefe01",
+   "mask": "ffff0000ffffff00ffffffffffff0000ff0000ffffffffff0000ff0000ff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_c29c",
+   "addr": "0xC29C",
+   "bytes": "3a0b60d3fe1100402100e001001bedb0af320bfefbc9",
+   "mask": "ff0000ff00ff0000ff0000ff0000ffffffff0000ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.screen_copier_c2ec",
+   "addr": "0xC2EC",
+   "bytes": "dd7e0aa72005dd7e02a7c8dd6e08dd7e09670f0f0f57ade6e0ad6f5fd57ce618",
+   "mask": "ffffffffff00ffffffffffffffffffffffffffffffffffff00ffffffffffff00",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_c6ec",
+   "addr": "0xC6EC",
+   "bytes": "cd06c711075819060836282310fbc9",
+   "mask": "ff0000ff0000ffff00ff00ffff00ff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_c706",
+   "addr": "0xC706",
+   "bytes": "e511075819061736382310fbe1c9",
+   "mask": "ffff0000ffff00ff00ffff00ffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_d626",
+   "addr": "0xD626",
+   "bytes": "cb0ccb0ccb0c7dace61fac6f7ce60367e511005d197e11000319775f3a036057",
+   "mask": "ffffffffffffffffff00ffffffff00ffffff0000ffffff0000ffffffff0000ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

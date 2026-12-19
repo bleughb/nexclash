@@ -1,6 +1,7 @@
 """Run the assembled Kosmos renderer at the original recording's interrupt boundaries.
 clock_table() regenerates the native plot clock the builder ships (docs/profiles/kosmos_clock.zlib)."""
 
+from . import sk as _sk
 import ctypes
 from collections import Counter
 from hashlib import sha256
@@ -446,7 +447,7 @@ def replay(path, work, archive, stop=None, hooks=None):
 
     ctx.total_frames = rzx.frame_count(str(path))
     with (
-        patch.object(rzxplay, "trace_exec", trace),
+        _sk.replay_hook(trace),
         patch.object(rzxplay.RZXTracer, "read_port", read),
         patch.object(rzxplay.RZXTracer, "next_frame", frame),
     ):

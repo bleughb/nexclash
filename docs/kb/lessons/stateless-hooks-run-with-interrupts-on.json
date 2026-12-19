@@ -12,6 +12,9 @@
  ],
  "level": "inferred",
  "area": "design",
+ "facts": {
+  "interrupts": "on"
+ },
  "when": [
   "exec.interrupts_on_at_sites"
  ],

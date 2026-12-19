@@ -1,0 +1,27 @@
+{
+ "id": "lesson.a-gate-must-reject-not-yet",
+ "kind": "pitfall",
+ "claim": "A test for the user's answer that checks only length and template marks passes a line saying no answer came yet. Test for the form of a real answer: the date it was given, then the words.",
+ "limit": "One trial. A dated line can still be invented; the rule that the assistant never writes the user's answer stays in the stage page.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Trial 2026-12-15: the design stage passed with `Approved: not yet (stage 1)` in the notes and moved the run to the building stage without the user's answer.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "approval gate",
+  "user answer",
+  "placeholder",
+  "not yet",
+  "dated answer"
+ ],
+ "enforced_by": [
+  "tools/runner.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.0.7"
+}

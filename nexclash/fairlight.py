@@ -19,7 +19,8 @@ import os
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from . import hooklib
+from . import enginekit, hooklib
+from .detectors import fairlight__read as _read, fairlight_load_profile as load_profile
 
 PUBLISHER = 'The Edge, 1985'
 CMP = tuple(hooklib.CMP_R)              # every register, R included
@@ -76,45 +77,6 @@ DECISIONS = {'figures': 'body (owned paper pixels) in a colour by room attribute
              'per-object colours': 'not yet (a follow-up: a hook at the per-object draw 0xEE8D)'}
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_CACHE = {}
-
-
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'fairlight.json'), os.path.join(_HERE, 'fairlight.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('fairlight.json profile not found')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def _sig():
-    if 'sig' not in _CACHE:
-        _CACHE['sig'] = {int(a, 16): bytes.fromhex(v) for a, v in load_profile()['signature'].items()}
-    return _CACHE['sig']
-
-
-def _read(banks, port7ffd, a):
-    bank = 5 if 0x4000 <= a < 0x8000 else 2 if 0x8000 <= a < 0xC000 else port7ffd & 7
-    return banks[bank][a & 0x3FFF]
-
-
-def is_fairlight(snap):
-    """The 128K release: the profile's signature bytes (composer row end, room clear, attribute fill, object pass)
-    with bank 0 at 0xC000. snap: zt.Z80Snapshot or skoolkit's Snapshot (engines.find)."""
-    banks = getattr(snap, 'banks', None)
-    try:
-        if banks is not None and hasattr(snap, 'is128'):
-            if not snap.is128:
-                return False
-            return all(bytes(_read(banks, snap.port7ffd, a + i) for i in range(len(v))) == v for a, v in _sig().items())
-        if getattr(snap, 'machine', '48K') == '48K':
-            return False
-        return all(bytes(snap.memory[a:a + len(v)]) == v for a, v in _sig().items())
-    except (KeyError, TypeError, IndexError, AttributeError):
-        return False
 
 
 def body(attr):
@@ -347,7 +309,7 @@ class Runner:
     """One persistent simulator each for the hooks (alt ROM, z80n) and for the original instructions."""
 
     def __init__(self, patch, l2=None):
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         from skoolkit.simulator import Simulator
         self.patch = patch
         self.l2 = l2 if l2 is not None else bytearray([TRANS]) * 49152
@@ -422,7 +384,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
       jump into a changed instruction;
     - every composer entry (0xE3E4 / 0xE3F3) comes from a mode site (no unhooked caller).
     -> (Counter, examples[, states]); failure keys end in '!'."""
-    from .martianoids import trace
+    from .replaytrace import trace
     c = Counter()
     examples = defaultdict(list)
     states = []

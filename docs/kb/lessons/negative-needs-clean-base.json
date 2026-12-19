@@ -1,0 +1,30 @@
+{
+ "id": "lesson.negative-needs-clean-base",
+ "kind": "pitfall",
+ "claim": "A negative control (a deliberately broken build) counts only when the unbroken build verifies clean over the same frames. If the base build already fails, every negative is caught for free and the count proves nothing.",
+ "limit": "Differential verifiers that count caught negatives. Run the base build first, over the same range, and report its result beside the count.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Trial 2026-12: a 128K run reported 8 of 8 negatives caught while its own base build failed the same check.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "negative control",
+  "broken build",
+  "base build",
+  "verify",
+  "differential"
+ ],
+ "enforced_by": [
+  "tools.trialchecks.negatives_credit"
+ ],
+ "review": "extracted",
+ "as_of": "1.0.11",
+ "stage": [
+  "B2"
+ ]
+}

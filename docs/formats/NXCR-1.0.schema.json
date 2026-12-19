@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NXC Contributor Recipe 1.0",
+  "type": "object",
+  "required": ["format", "format_version", "recipe_id", "revision", "game", "engine", "targets", "views", "assets", "credits", "checks"],
+  "properties": {
+    "format": {"const": "NXCR"},
+    "format_version": {"const": "1.0"},
+    "recipe_id": {"$ref": "#/$defs/id"},
+    "revision": {"type": "integer", "minimum": 1},
+    "requires": {"$ref": "#/$defs/features"},
+    "game": {
+      "type": "object", "required": ["id", "title"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "title": {"$ref": "#/$defs/label"},
+        "zxdb": {"type": "string", "pattern": "^[0-9]+$"}
+      }
+    },
+    "engine": {"$ref": "#/$defs/engine"},
+    "targets": {"$ref": "#/$defs/nonemptyMap", "additionalProperties": {"$ref": "#/$defs/target"}},
+    "views": {"$ref": "#/$defs/nonemptyMap", "additionalProperties": {"$ref": "#/$defs/view"}},
+    "features": {"$ref": "#/$defs/idMap", "additionalProperties": {"$ref": "#/$defs/patchFeature"}},
+    "assets": {"$ref": "#/$defs/idMap", "additionalProperties": {"$ref": "#/$defs/asset"}},
+    "credits": {"type": "array", "items": {"$ref": "#/$defs/credit"}},
+    "checks": {"type": "array", "items": {"$ref": "#/$defs/check"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9._-]*$"},
+    "label": {"type": "string", "minLength": 1},
+    "hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "feature": {"type": "string", "pattern": "^[a-z][a-z0-9._-]*@[1-9][0-9]*$"},
+    "features": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/feature"}},
+    "ids": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+    "idMap": {"type": "object", "propertyNames": {"$ref": "#/$defs/id"}},
+    "nonemptyMap": {"$ref": "#/$defs/idMap", "minProperties": 1},
+    "claim": {
+      "type": "object", "required": ["status"],
+      "properties": {
+        "status": {"enum": ["unknown", "suspected", "verified"]},
+        "id": {"$ref": "#/$defs/id"}, "name": {"$ref": "#/$defs/label"},
+        "variant": {"$ref": "#/$defs/label"}, "evidence": {"$ref": "#/$defs/label"}
+      },
+      "if": {"properties": {"status": {"const": "unknown"}}},
+      "then": {"not": {"anyOf": [{"required": ["id"]}, {"required": ["variant"]}, {"required": ["name"]}]}},
+      "else": {"required": ["id", "name", "evidence"]}
+    },
+    "engine": {
+      "type": "object", "required": ["family", "components"],
+      "properties": {
+        "family": {"$ref": "#/$defs/claim"},
+        "components": {"$ref": "#/$defs/idMap", "additionalProperties": {"$ref": "#/$defs/claim"}}
+      }
+    },
+    "file": {
+      "type": "object", "required": ["kind", "size", "sha256"],
+      "properties": {
+        "kind": {"$ref": "#/$defs/id"}, "name": {"$ref": "#/$defs/label"},
+        "size": {"type": "integer", "minimum": 1}, "sha256": {"$ref": "#/$defs/hash"},
+        "tosec": {"$ref": "#/$defs/label"}
+      }
+    },
+    "target": {
+      "type": "object", "required": ["release", "machine", "files"],
+      "properties": {
+        "release": {"$ref": "#/$defs/label"}, "machine": {"$ref": "#/$defs/id"},
+        "files": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/file"}},
+        "engine": {"$ref": "#/$defs/engine"}
+      }
+    },
+    "span": {
+      "type": "object", "required": ["bank", "offset", "length"],
+      "properties": {
+        "bank": {"type": "integer", "minimum": 0, "maximum": 111},
+        "offset": {"type": "integer", "minimum": 0, "maximum": 16383},
+        "length": {"type": "integer", "minimum": 1, "maximum": 16384}
+      }
+    },
+    "spans": {"type": "array", "items": {"$ref": "#/$defs/span"}},
+    "stream": {"type": "integer", "minimum": 0, "maximum": 255},
+    "set": {
+      "type": "object", "required": ["stream", "kind", "name"],
+      "properties": {
+        "stream": {"$ref": "#/$defs/stream"}, "kind": {"enum": ["colours", "language", "toggle", "toggle-logic"]},
+        "name": {"$ref": "#/$defs/label"}
+      }
+    },
+    "patchFeature": {
+      "type": "object", "required": ["label", "effect", "binding", "views", "description", "verification"],
+      "properties": {
+        "label": {"$ref": "#/$defs/label"},
+        "effect": {"enum": ["display", "audio", "timing", "logic", "input", "language", "other"]},
+        "binding": {"oneOf": [{"const": "base"}, {"$ref": "#/$defs/set"}]},
+        "views": {"$ref": "#/$defs/ids", "minItems": 1}, "assets": {"$ref": "#/$defs/ids"},
+        "description": {"$ref": "#/$defs/label"}, "source": {"$ref": "#/$defs/label"},
+        "verification": {"$ref": "#/$defs/label"}
+      }
+    },
+    "view": {
+      "type": "object", "required": ["targets", "base", "sets", "mask", "banks_sha256", "coverage"],
+      "properties": {
+        "targets": {"$ref": "#/$defs/ids", "minItems": 1},
+        "base": {"enum": ["plain", "enhanced"]},
+        "sets": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/set"}},
+        "mask": {"$ref": "#/$defs/spans"}, "banks_sha256": {"$ref": "#/$defs/hash"},
+        "coverage": {"$ref": "#/$defs/idMap", "additionalProperties": {"enum": ["unmapped", "partial", "complete", "not-applicable"]}},
+        "requires": {"$ref": "#/$defs/features"}
+      }
+    },
+    "textBox": {
+      "type": "object", "required": ["width_px", "lines", "align"],
+      "properties": {
+        "width_px": {"type": "integer", "minimum": 1},
+        "lines": {"type": "integer", "minimum": 1},
+        "align": {"enum": ["left", "centre", "right", "game-defined"]}
+      }
+    },
+    "asset": {
+      "type": "object", "required": ["label", "kind", "view", "access", "file", "codec", "params", "spans"],
+      "properties": {
+        "label": {"$ref": "#/$defs/label"}, "kind": {"$ref": "#/$defs/id"}, "view": {"$ref": "#/$defs/id"},
+        "access": {"enum": ["editable", "preview"]},
+        "owner": {"oneOf": [
+          {"const": "base"}, {"$ref": "#/$defs/stream"},
+          {"type": "object", "required": ["feature", "params"], "properties": {
+            "feature": {"$ref": "#/$defs/feature"}, "params": {"type": "object"}
+          }}
+        ]},
+        "file": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9_-]+)+$"},
+        "codec": {"$ref": "#/$defs/feature"}, "params": {"type": "object"},
+        "spans": {"$ref": "#/$defs/spans"}, "depends_on": {"$ref": "#/$defs/ids"},
+        "text_box": {"$ref": "#/$defs/textBox"},
+        "language": {"$ref": "#/$defs/label"}, "notes": {"$ref": "#/$defs/label"},
+        "requires": {"$ref": "#/$defs/features"}
+      },
+      "allOf": [
+        {"if": {"properties": {"access": {"const": "editable"}}}, "then": {"required": ["owner"]}, "else": {"not": {"required": ["owner"]}}},
+        {"if": {"properties": {"codec": {"const": "nxcr.mono@1"}}}, "then": {"properties": {
+          "spans": {"minItems": 1}, "file": {"pattern": "\\.png$"},
+          "params": {"required": ["width", "height"], "properties": {
+            "width": {"type": "integer", "minimum": 8, "multipleOf": 8},
+            "height": {"type": "integer", "minimum": 1}
+          }}
+        }}},
+        {"if": {"properties": {"codec": {"const": "nxcr.text-slot@1"}}}, "then": {"properties": {
+          "spans": {"minItems": 1}, "file": {"pattern": "\\.txt$"},
+          "params": {"required": ["glyphs", "first", "end"], "properties": {
+            "glyphs": {"type": "string", "minLength": 1, "maxLength": 256},
+            "first": {"type": "integer", "minimum": 0, "maximum": 255},
+            "end": {"enum": ["length-u8", "terminator"]},
+            "terminator": {"type": "integer", "minimum": 0, "maximum": 255}
+          }, "not": {"required": ["pad"]},
+          "if": {"properties": {"end": {"const": "terminator"}}}, "then": {"required": ["terminator"]},
+          "else": {"not": {"required": ["terminator"]}}}
+        }}},
+        {"if": {"properties": {"codec": {"const": "nxcr.text@1"}}}, "then": {"properties": {
+          "spans": {"minItems": 1}, "file": {"pattern": "\\.txt$"},
+          "params": {"required": ["glyphs", "first", "pad"], "properties": {
+            "glyphs": {"type": "string", "minLength": 1, "maxLength": 256},
+            "first": {"type": "integer", "minimum": 0, "maximum": 255},
+            "pad": {"type": "string", "minLength": 1, "maxLength": 1}
+          }}
+        }}}
+      ]
+    },
+    "credit": {
+      "type": "object", "required": ["who", "role"],
+      "properties": {"who": {"$ref": "#/$defs/label"}, "role": {"$ref": "#/$defs/label"}, "assets": {"$ref": "#/$defs/ids"}}
+    },
+    "check": {
+      "type": "object", "required": ["view", "target", "kind", "result", "who", "evidence"],
+      "properties": {
+        "view": {"$ref": "#/$defs/id"}, "target": {"$ref": "#/$defs/id"}, "assets": {"$ref": "#/$defs/ids"},
+        "kind": {"enum": ["export", "unchanged-import", "edited-rebuild", "in-game"]},
+        "result": {"enum": ["pass", "fail"]}, "who": {"$ref": "#/$defs/label"}, "evidence": {"$ref": "#/$defs/label"},
+        "patch_sha256": {"$ref": "#/$defs/hash"}
+      }
+    }
+  }
+}

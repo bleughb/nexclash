@@ -5,8 +5,9 @@ figures' ink goes on a double-buffered Layer 2 in plot order. See asm/army_moves
 """
 from collections import Counter, defaultdict
 from pathlib import Path
-import hashlib, json
-from . import hooklib, simpool, z80tonex as zt
+import hashlib
+from . import enginekit, hooklib, simpool, z80tonex as zt
+from .detectors import is_army_moves as is_army_moves
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/army_moves.json'
@@ -28,7 +29,6 @@ FILL = 0xBA84
 RESERVE_TOP_PAGE = 73
 A_FIRST = 60
 IMAGE_BANK = {W1: 4, W2: 6}
-SIGNATURE = {0xA26F: 'CDD4A3', 0x9EC7: 'CD62A4', 0x9EBB: '21F069', 0xBA63: '3A8F5C', 0xBA84: 'E5D113'}
 DECISIONS = {'figures': 'original bitmap on the ULA; figure ink in its own colour on Layer 2, in plot order',
              'scenery': 'keeps its own attributes', 'pace': 'original; hlib_pace K windows', 'outline': 'none',
              'enhanced': 'a colour set from the player\'s own Spec256 sets on a full-screen double-buffered Layer 2, backdrop on with it; menu option, off by default'}
@@ -66,22 +66,7 @@ def _profile_path():
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
-
-
-def is_army_moves(snap):
-    """The 128K re-release at its first part's code: zt.Z80Snapshot (banks) or skoolkit's Snapshot (memory, nexclash.py auto)."""
-    banks = getattr(snap, 'banks', None)
-    if banks is None:
-        if getattr(snap, 'machine', '48K') == '48K':
-            return False
-        return all(bytes(snap.memory[a:a + len(v) // 2]) == bytes.fromhex(v) for a, v in SIGNATURE.items())
-    if not getattr(snap, 'is128', False):
-        return False
-    try:
-        return all(bytes(banks[2][a - 0x8000:a - 0x8000 + len(v) // 2]) == bytes.fromhex(v) for a, v in SIGNATURE.items())
-    except (KeyError, TypeError, IndexError):
-        return False
+    return enginekit.load_profile('army_moves')
 
 
 class Patch:
@@ -260,7 +245,7 @@ class Model(hooklib.NextModel):
 
 
 def _rw():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 

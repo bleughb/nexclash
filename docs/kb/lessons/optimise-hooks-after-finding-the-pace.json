@@ -19,6 +19,9 @@
  ],
  "level": "observed",
  "area": "method",
+ "facts": {
+  "pace": "cpu"
+ },
  "words": [
   "pattern cache",
   "speed build",

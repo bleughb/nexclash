@@ -9,10 +9,25 @@
     python selftest.py                     release: rebuild EVERY game (MD5s) + run the due re-verifications
     python selftest.py --full              every game rebuilt AND re-verified against its recordings (~2.5 h)
     python selftest.py --game NAME [--verify]   one game
+    python selftest.py --game NAME --verify --quick N   the working loop while building a game: the same record-driven
+                                           run (inputs staged, rebuild MD5s, verify recipe, check status) over the first
+                                           N frames of each recording - minutes, not the full replay. Never stamps: the
+                                           full run (--verify --stamp) is for the finished build, once.
     python selftest.py --plan              what --affected would do, without running anything
     python selftest.py --tools             the analysis commands (inspect/scan/isr/cost) and the .nxc output
                                            on Chuckie Egg, records.plan() on synthetic stamps, and the shared
-                                           hook library's unit tests + negative controls (nexclash/hooklib.py)
+                                           hook library's unit tests + negative controls (nexclash/hooklib.py,
+                                           nexclash/nxbreader.py: the .nxb reader; nexclash/recipe_codecs.py:
+                                           recipe assets both ways)
+    python selftest.py --rules             the dependency rule (records.py), no game data; CI runs it.
+    python selftest.py --adopt-dispatch    give current checked stamps their dispatch digest and `via` (records.py), no
+                                           rebuild; touches nothing else and no record that is due.
+    python selftest.py --dispatch-check    maintainers, before a merge that adds an engine row or sites table: engines.find
+                                           and every detector over the reference snapshots (~16 s); the accepting engine and
+                                           `via` must be the stamps', no unlisted snapshot taken by two detectors.
+    python selftest.py --tools-ci          every --tools check that needs no game data (CI runs it); the rest is listed
+                                           as SKIPPED with a count, never as passed; the audits docs/audit_open.json pins
+                                           are reported as known open. Plain --tools (with the folder) stays strict.
     python selftest.py --canary            two-stage tool-chain check (Dean, 2026-10-13): stage 1 = the
                                            record marked "canary": 1 (Chuckie Egg) rebuilt, MD5s, seconds;
                                            if it fails, stage 2 = "canary": 2 (Midnight Resistance) rebuilt
@@ -21,7 +36,9 @@
                                            runs stage 2 too and says which it is.
   options: [FOLDER] (default $NEXCLASH_REFERENCE, else ../specnext/reference), --stamp (write the
   passed results into the records: 'checked' after a rebuild, 'verified' after a re-verification),
-  --jobs N (games in parallel), --human (also verify against the extra recordings a record lists).
+  --jobs N (games in parallel), --human (also verify against the extra recordings a record lists),
+  --work DIR (keep the run's folder and the failed commands' logs under DIR instead of the system temp folder, e.g.
+  for a session that can only read its workspace; DIR gets a .gitignore of its own: it holds copies of the game files).
 
 Rebuild = the record's recipe: snapshot (+ the recordings it names) + the stored build decisions, no
 analysis, no verification - seconds per game. Re-verify = the record's verify recipe: auto recording or
@@ -30,9 +47,10 @@ and a record's opt-in reworks ("rework": [{name, version, args, env, inputs, reb
 rebuilt and re-verified with the record: auto with those args, environment and recipes; only a record that lists one
 runs it - Jetpac's v1.1, 2026-11-04). A record input marked "missing" (not in the references) is not staged: the
 verification that needs it is skipped (reported, nothing stamped), the rebuild and the reworks still run.
-Which games need which is plan() in nexclash/records.py: own files changed -> re-verify that game;
-shared files changed -> rebuild everything that depends on them + re-verify one representative per
-engine. Exit 0 = all good; 1 = a failure; 2 = no failure but games skipped (reference files missing).
+Which games need which is plan() in nexclash/records.py: a verified stamp follows the OUTPUT BYTES. Any file
+changed -> rebuild its dependants (the same MD5s keep the verified stamp; other MD5s FAIL the game: re-verify);
+a replay only for changed recordings / verify recipe, a declared verifier fault, --full, and the canary set when
+shared files changed. Exit 0 = all good; 1 = a failure; 2 = no failure but games skipped (reference files missing).
 
 WITHOUT PUSH ACCESS to the nexclash repo (contributors, other users; Dean 2026-10-21) only ONE game
 other than your own is ever run: --canary stage 1 (Chuckie Egg rebuilt, MD5s; stage 2 is a maintainer
@@ -42,9 +60,11 @@ diagnosis and is skipped). Allowed: --canary, --smoke, --tools, --plan, and --ga
 Push access = `git push --dry-run` to origin succeeds (checked once, ~1-2 s; no git checkout, e.g.
 the release zip = no push access). Offline maintainers: NEXCLASH_MAINTAINER=1 skips the check.
 """
+import contextlib
 import concurrent.futures
 import threading
 import datetime
+import time
 import hashlib
 import io
 import json
@@ -82,6 +102,11 @@ def stage(rec, src, work, *, verify=False):
             rec['_gone'].append(it['name'])     # the record says it is not in the references: the verify that
             continue                            # needs it is skipped (reverify), the rest runs
         why = _stage_one(it, src, d)
+        if why:
+            return None, why
+    for it in rec['inputs'].get('assets', []):   # other reference files the build reads (painted art): under assets/
+        os.makedirs(os.path.join(d, 'assets'), exist_ok=True)
+        why = _stage_one(dict(it, name=os.path.join('assets', it['name'])), src, d)
         if why:
             return None, why
     if verify:
@@ -133,9 +158,24 @@ def _tapes(rec, d, k=0):
     return [a for it in sets[k]['files'] for a in ('--tape', os.path.join(d, it['name']))]
 
 
+QUICK = None        # --quick N: the verify recipes replay only the first N frames (no stamp)
+WORKDIR = None      # --work DIR: run folders and command logs go here instead of the system temp folder
+
+
+def _quick_soft(n, lines, start):
+    """A quick run derives its outputs and decisions from the first N frames only: a difference in them (lines from
+    `start`) is a NOTE, not a failure - the rebuild before it checked the build's MD5s, and the full run decides."""
+    if not QUICK:
+        return n
+    for i in range(start, len(lines)):
+        if lines[i].startswith('FAIL'):
+            lines[i] = 'NOTE' + lines[i][4:] + ' [quick: only %d frames analysed; the full run decides]' % QUICK
+    return 0
+
+
 def _run(cmd, env=None, lines=None):
     """Count subprocess failures even if it wrote expected outputs; retain its full diagnostic log."""
-    fd, log = tempfile.mkstemp(prefix='nexclash_command_', suffix='.log')
+    fd, log = tempfile.mkstemp(prefix='nexclash_command_', suffix='.log', dir=WORKDIR)
     with os.fdopen(fd, 'wb') as stream:
         try:
             result = subprocess.run(cmd, stdout=stream, stderr=subprocess.STDOUT, env=env)
@@ -159,7 +199,8 @@ def _audit_env(d, tag):
     log = os.path.join(d, 'input_audit_%s.log' % tag)
     if os.path.exists(log):
         os.remove(log)
-    return dict(os.environ, NEXCLASH_INPUT_AUDIT=log, NEXCLASH_INPUT_ROOT=d), log
+    # the rom_paths cache is off here: an audited run replays for itself (a cache hit is a read of an undeclared file)
+    return dict(os.environ, NEXCLASH_INPUT_AUDIT=log, NEXCLASH_INPUT_ROOT=d, NEXCLASH_ROM_PATHS_CACHE='off'), log
 
 
 def _audit_check(rec, log, lines, tag):
@@ -445,10 +486,37 @@ def _checks_status(out, name, label, lines, had_rzx, rec=None):
         if had_rzx:
             why += ['%s not run although recordings were given' % c['check'] for c in ck['checks']
                     if c['status'] == 'not run']
+        if QUICK and why and all(' not measured: ' in w for w in why):      # nothing to measure in the first N frames
+            lines.append('NOTE %s: %s [quick: only %d frames analysed; the full run decides]' % (label, '; '.join(why), QUICK))
+            why = []
     if why:
         lines.append('INCOMPLETE %s: %s' % (label, '; '.join(why)))
         if rec is not None:
             rec.setdefault('_incomplete', []).extend('%s: %s' % (label, w) for w in why)
+    return 0
+
+
+# What visiblecheck.report's four numbers count, for a game whose figures become sprites (said with every refusal; the
+# text lives here, not in visiblecheck.py, which every new game's build depends on).
+VISIBLE_CELL = ('a visible colour cell is one 8x8 attribute cell of the ULA screen as the player sees it, read after the frame '
+                'is drawn (never inside a hook). For a sprite game: run the original and the build from the same state; checked = '
+                'the cells a figure covers or its plotter changed in the original; figure = those cells whose attribute in the build '
+                'still holds the figure\'s colour instead of the scenery\'s; original = those cells holding the figure\'s colour in the '
+                'original (the clash the build removes; 0 only with a stated reason)')
+
+
+def _visible_gate(rec, out, name, lines):
+    """New games (nexclash/visiblecheck.py): no verified stamp without a passing visible-colour-cells report; the
+    method and counts go into the stamp (rec['_visible']). -> failures (0: a missing report is INCOMPLETE)."""
+    from nexclash import runchecks, visiblecheck
+    if QUICK:
+        return 0
+    why, st = visiblecheck.gate(rec, runchecks.read(out, name))
+    if why:
+        lines.append('INCOMPLETE %s: %s. What to count: %s' % (rec['name'], why, VISIBLE_CELL))
+        rec.setdefault('_incomplete', []).append(why)
+    elif st:
+        rec['_visible'] = st
     return 0
 
 
@@ -475,6 +543,8 @@ def reverify(rec, d, lines, human=False):
     z80 = os.path.join(d, rec['inputs']['snapshot']['name'])
     out = os.path.join(d, 'verify')
     cmd = [sys.executable, NEXCLASH, 'auto', '--no-nxc', z80] + v.get('args', []) + _tapes(rec, d)
+    if QUICK:
+        cmd += ['--quick', str(QUICK)]
     rz = list(v.get('rzx', [])) + (list(v.get('human_rzx', [])) if human else [])
     for r in rz:
         cmd += ['--rzx', os.path.join(d, r)]
@@ -496,15 +566,18 @@ def reverify(rec, d, lines, human=False):
         lines.append('SKIP %s verification: superseded by %s (record); its reworks run' % (rec['name'], v['superseded']))
         return _reverify_reworks(rec, jobs, lines, name) + _audit_check(rec, alog, lines, 'verify')
     bad = _run(cmd + ['-o', out], env, lines)
-    bad += _check_outputs(rec, out, lines, stage_='verify') + _verify_report(_report(out, name), rec['name'], lines, rec)
+    k = len(lines)
+    bad += _quick_soft(_check_outputs(rec, out, lines, stage_='verify'), lines, k)
+    bad += _verify_report(_report(out, name), rec['name'], lines, rec)
     bad += _checks_status(out, name, rec['name'], lines, bool(rz), rec)
+    bad += _visible_gate(rec, out, name, lines)
     dec_p = os.path.join(out, name + '_decisions.json')
     stored = (rec.get('rebuild') or {}).get('decisions')
     if stored is not None:
         got = json.load(open(dec_p)) if os.path.exists(dec_p) else None
         ok = got == stored
-        bad += not ok
         lines.append('%-4s %s build decisions = stored%s' % ('OK' if ok else 'FAIL', rec['name'], '' if ok else ' (got %s)' % got))
+        bad += _quick_soft(not ok, lines, len(lines) - 1)
     auto = os.path.join(out, name + '_auto.rzx')
     if v.get('auto_rzx_md5') and os.path.exists(auto) and md5(auto) != v['auto_rzx_md5']:
         lines.append('NOTE %s auto recording %s differs from the recorded one %s (recorder or explorer changed)'
@@ -512,10 +585,13 @@ def reverify(rec, d, lines, human=False):
     for x in rec.get('repro', []):
         ro = os.path.join(d, 'verify_' + x['strategy'])
         rcmd = [sys.executable, NEXCLASH, 'auto', '--no-nxc', z80, '--no-record', '--strategy', x['strategy'], '-o', ro]
+        if QUICK:
+            rcmd += ['--quick', str(QUICK)]
         for r in ([auto] if os.path.exists(auto) else []) + [os.path.join(d, r) for r in rz]:
             rcmd += ['--rzx', r]
         bad += _run(rcmd, env, lines)
-        bad += _check_outputs(rec, ro, lines, {'repro': x}, 'verify')
+        k = len(lines)
+        bad += _quick_soft(_check_outputs(rec, ro, lines, {'repro': x}, 'verify'), lines, k)
         bad += _verify_report(_report(ro, name), '%s --strategy %s' % (rec['name'], x['strategy']), lines)
         bad += _checks_status(ro, name, '%s --strategy %s' % (rec['name'], x['strategy']), lines, True, rec)
     return bad + _reverify_reworks(rec, jobs, lines, name) + _audit_check(rec, alog, lines, 'verify')
@@ -533,7 +609,7 @@ def _reworks_start(rec, d, z80):
             ro = os.path.join(d, 'verify_rework_' + x['name'])
             xenv, xlog = _audit_env(d, 'verify_rework_' + x['name'])
             xl = []
-            cmd = _rework_cmd(z80, x, 'verify', d) + ['-o', ro]
+            cmd = _rework_cmd(z80, x, 'verify', d) + (['--quick', str(QUICK)] if QUICK else []) + ['-o', ro]
             jobs[x['name']] = (ro, xl, xlog, ex.submit(_run, cmd, dict(xenv, **x.get('env', {})), xl))
         ex.shutdown(wait=False)
     return jobs
@@ -553,7 +629,8 @@ def _reverify_reworks(rec, jobs, lines, name):
         ro, xl, xlog, fut = jobs[x['name']]
         bad += fut.result()
         lines.extend(xl)
-        bad += _check_outputs(rec, ro, lines, x['outputs'], 'verify rework %s:' % x['name'])
+        k = len(lines)
+        bad += _quick_soft(_check_outputs(rec, ro, lines, x['outputs'], 'verify rework %s:' % x['name']), lines, k)
         xn = os.path.splitext(x['snapshot'])[0] if x.get('snapshot') else name
         bad += _verify_report(_report(ro, xn), '%s rework %s' % (rec['name'], x['name']), lines)
         bad += _checks_status(ro, xn, '%s rework %s' % (rec['name'], x['name']), lines,
@@ -569,6 +646,11 @@ def run_one(rec, action, src, work, human):
     if d is None:
         return rec, action, 0, lines, why
     bad = rebuild(rec, d, lines)
+    if any(x.startswith('FAIL') and ' rebuild' in x and '(got ' in x for x in lines):
+        # records.py rule 2a: other bytes than the verified ones - the verified stamp does not cover this build
+        lines.append('DUE  %s: the rebuilt outputs differ from the verified MD5s, so the verified stamp does not cover '
+                     'this build. Unintended -> undo the change. Intended -> put the new MD5s in the record\'s outputs '
+                     'and re-verify: `python selftest.py --game %s --verify --stamp`' % (rec['name'], rec['name']))
     if action == 'reverify' and rec.get('verify'):
         for item in rec['verify'].get('files', []):
             why = _stage_one(item, src, d)
@@ -673,12 +755,8 @@ def verification_selfcheck():
     A checker exception, an early partial replay, no coverage, a ROM select not modelled, recordings given but no check
     run -> INCOMPLETE (no stamp; PRF1 checks=INCOMPLETE, except the last, which only selftest knows); a fault -> FAIL; the record pin (waived) and a last-frame
     truncation -> complete. -> failures"""
-    import importlib.util
     from unittest import mock
-    from nexclash import nextboot, nxcout
-    spec = importlib.util.spec_from_file_location('nexclash_cli_selfcheck', NEXCLASH)
-    cli = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(cli)
+    from nexclash import buildcore as cli, nextboot, nxcout
     bad = []
     rep0 = ['Verify    : synthetic.rzx 100 frames -> IDENTICAL', 'Result    : PASSED']
 
@@ -744,6 +822,32 @@ def coverage_stamp_check():
             prf = nxcout.proof('Result    : PASSED', 'no-such-md5', 'no-such-md5', checks=runchecks.read(d, 'g'))
             if want and not nxcout.qualified(prf):
                 bad.append('%s: PRF1 not qualified' % status)
+    return bad
+
+
+def visible_gate_check():
+    """The visible-colour-cells gate at the stamp boundary (no game data): missing report, zero cells, figure cells,
+    an original with none and no reason -> no verified stamp; a valid report -> stamp; below the cut-off, unaffected.
+    -> failures"""
+    from nexclash import runchecks, visiblecheck
+    bad = visiblecheck.selfcheck()
+    with tempfile.TemporaryDirectory() as d:
+        for label, args, want in (('missing', None, True), ('zero cells', ('m', 0, 0, 4), True),
+                                  ('figure cells', ('m', 768, 2, 4), True), ('original 0, no reason', ('m', 768, 0, 0), True),
+                                  ('valid', ('m', 768, 0, 4), False)):
+            for order, gated in ((visiblecheck.CUTOFF, want), (visiblecheck.CUTOFF - 1, False)):
+                c = []
+                if args:
+                    visiblecheck.report(c, *args)
+                runchecks.write(d, 'g', c)
+                lines, rec = [], {'name': 'g', 'order': order}
+                _visible_gate(rec, d, 'g', lines)
+                if bool(rec.get('_incomplete')) != gated:
+                    bad.append('%s, order %d: stamp %s' % (label, order, 'allowed' if gated else 'blocked'))
+                if gated and 'For a sprite game' not in ' '.join(lines):
+                    bad.append('%s: the refusal does not say what a visible colour cell is for a sprite game' % label)
+                if order >= visiblecheck.CUTOFF and want == bool(rec.get('_visible')):
+                    bad.append('%s: stored counts %s' % (label, rec.get('_visible')))
     return bad
 
 
@@ -828,24 +932,769 @@ def tape_stage_check():
     return bad
 
 
-def tools_check(src):
+def _dispatch_run(find, snapshot, args, have, engine_mods):
+    """Runs `find(snapshot, args)` (engines.find) and traces it: -> (accepted module name or None, problems).
+    Problems: a nexclash module that runs (function or module-level code) or is imported while the detectors run and
+    is not in `have` (the stems of the record's dependencies), and any engine module (`engine_mods`: the table's
+    modules) imported while the detectors run. The one import engines.find makes after a detector accepted (it is
+    called from engines.py) is the engine's own module: it is not traced, and must itself be in `have`."""
+    import builtins
+    import importlib
+    pkg = R.PKG.replace(os.sep, '/') + '/'
+    seen, imported, state = set(), set(), {'on': True, 'accepted': None}
+    real_import, real_import_module = builtins.__import__, importlib.import_module
+
+    def note(name):
+        if state['on'] and name.startswith('nexclash.'):
+            imported.add(name.split('.')[1])
+
+    def hook(name, globals=None, locals=None, fromlist=(), level=0):
+        full = name
+        if level and globals:
+            base = (globals.get('__package__') or globals.get('__name__', '')).split('.')
+            base = '.'.join(base[:len(base) - level + 1])
+            full = base + ('.' + name if name else '')
+        note(full)
+        for f in fromlist or ():
+            note(full + '.' + f)
+        return real_import(name, globals, locals, fromlist, level)
+
+    def hook_module(name, package=None):
+        caller = sys._getframe(1).f_code.co_filename.replace(os.sep, '/')
+        if caller.endswith('nexclash/engines.py'):         # engines.find importing the accepted engine's module
+            state['on'] = False
+            state['accepted'] = name.split('.')[-1]
+        else:
+            note(name)
+        return real_import_module(name, package)
+
+    def prof(frame, event, arg):
+        if state['on'] and event == 'call':
+            f = frame.f_code.co_filename.replace(os.sep, '/')
+            if f.startswith(pkg):
+                seen.add(os.path.basename(f)[:-3])
+    builtins.__import__, importlib.import_module = hook, hook_module
+    sys.setprofile(prof)
+    try:
+        mod = find(snapshot, args)
+    finally:
+        sys.setprofile(None)
+        builtins.__import__, importlib.import_module = real_import, real_import_module
+    bad = []
+    run = (seen | imported)
+    miss = sorted(m for m in run if m not in have)
+    if miss:
+        bad.append('engines.find runs %s, not in the record dependencies (records.DISPATCH_MODULES, detectors.py imports)' % ', '.join(miss))
+    eng = sorted((run | seen) & engine_mods)
+    if eng:
+        bad.append('engines.find runs or imports engine module(s) %s before an engine accepted (detectors.py holds the detectors)' % ', '.join(eng))
+    if state['accepted'] and state['accepted'] not in have:
+        bad.append('the accepted engine module %s is not in the record dependencies' % state['accepted'])
+    return state['accepted'], bad
+
+
+def dispatch_trace_check(src):
+    """Engine dispatch (engines.find) runs every engine's detector ahead of the game's own (nexclash/detectors.py): the
+    code they run decides which engine builds a game, so it is a dependency of that game. Traces engines.find for every
+    record whose snapshot is in the reference folder and fails on ANY nexclash module it runs or imports that is not in
+    deps() (no exception: detectors.py and what it imports are in every record's dependencies, records.DISPATCH_MODULES),
+    on an engine module imported before one accepted, and on a detector copy that differs from its source.
+    -> (failures, number of games traced)"""
+    import argparse
+    from skoolkit.snapshot import Snapshot
+    from nexclash import engines, buildcore
+    ap = argparse.ArgumentParser()
+    buildcore.add_parser(ap.add_subparsers(dest='cmd'), 'auto')
+    engine_mods = {e[0] for e in engines.ENGINES}
+    bad, n = [], 0
+    for r in R.all_records():
+        it = r['inputs']['snapshot']
+        z80 = os.path.join(src, it.get('path', ''))
+        if not it.get('path') or not os.path.isfile(z80) or (it.get('md5') and md5(z80) != it['md5']):
+            continue
+        n += 1
+        rb = r.get('rebuild') or {}                 # a record may carry "rebuild": null
+        extra = rb.get('args', []) if rb.get('cmd') != 'convert' else []
+        a = ap.parse_known_args(['auto', z80, '--no-record'] + extra)[0]
+        have = {f[len('nexclash/'):-3] for f in R.deps(r) if f.startswith('nexclash/') and f.endswith('.py')}
+        _, b = _dispatch_run(engines.find, Snapshot.get(z80), a, have, engine_mods)
+        bad += ['%s: %s' % (r['name'], x) for x in b]
+    return bad + dispatch_planted_check(), n
+
+
+def accepted_via(rec, src):
+    """-> (the table module engines.find returns for the record's snapshot, how) or None. '' = none: the generic path.
+    how = 'row' (a detector row took it), 'footprint' (no row did, footprint.py named the engine), 'registered' (the
+    same, the engine has no row: its table says "register": true), 'none'. Run with the
+    record's own auto arguments and each rework's; they must agree, else ('', 'none') (records.dispatch_digest).
+    None = cannot tell here (the snapshot is not in the reference folder, or a build that is not `auto`): the stamp then
+    carries no dispatch digest and is judged by the file hashes."""
+    import argparse
+    from skoolkit.snapshot import Snapshot
+    from nexclash import engines, buildcore, footprint
+    it = rec['inputs']['snapshot']
+    z80 = os.path.join(src, it.get('path', ''))
+    rb = rec.get('rebuild') or {}
+    if rb.get('cmd') or not it.get('path') or not os.path.isfile(z80) or (it.get('md5') and md5(z80) != it['md5']):
+        return None
+    ap = argparse.ArgumentParser()
+    buildcore.add_parser(ap.add_subparsers(dest='cmd'), 'auto')
+    snap, got = Snapshot.get(z80), set()
+    real, asked = footprint.accepted, []
+
+    def spy(snapshot, rows):
+        asked.append(real(snapshot, rows))
+        return asked[-1]
+    footprint.accepted = spy
+    try:
+        for args in [rb.get('args', [])] + [(x.get('rebuild') or {}).get('args', x.get('args', [])) for x in rec.get('rework', [])]:
+            del asked[:]
+            m = engines.find(snap, ap.parse_known_args(['auto', z80, '--no-record'] + list(args))[0])
+            how = 'none' if not m else 'row' if not (asked and asked[-1]) else \
+                'registered' if asked[-1] in footprint.registered(engines.ENGINES) else 'footprint'
+            got.add((m.__name__.split('.')[-1] if m else '', how))
+    finally:
+        footprint.accepted = real
+    return got.pop() if len(got) == 1 else ('', 'none')
+
+
+def stamp_dispatch(rec, now, src):
+    """-> (now with the dispatch digest, the stamp's extra fields) for a stamp written with the reference folder."""
+    got = accepted_via(rec, src)
+    if got is None:
+        return {k: v for k, v in now.items() if k != 'dispatch'}, None
+    return dict(now, dispatch=R.dispatch_digest(rec, got[0], via=got[1])), {'accepted': got[0], 'via': got[1]}
+
+
+def adopt_dispatch(src):
+    """One-off, and after it for any stamp made before 2026-12-10 (the digest) or 2026-12-14 (`via`): give a CURRENT
+    checked stamp (its record `skip` in the plan, nothing else due) its dispatch digest and `via` without a rebuild.
+    Sound only because the stamp is current: its hashes of engines.py and detectors.py are the tree's, so what the
+    rebuild proved, it proved with exactly the dispatch read now. Rewrites the dispatch entry, `accepted`, `via` and
+    nothing else; a record due for any reason, or whose snapshot is taken by another engine than its stamp says, is
+    left as it is. A row-accepted primary needs no `via` (its digest does not change): not rewritten.
+    -> number adopted"""
+    n = 0
+    for r, act, _ in R.plan()[0]:
+        c = r.get('checked') or {}
+        if act != 'skip' or R.changed(c.get('deps'), R.state(r), build=True):
+            continue
+        got = accepted_via(r, src)
+        if got is None or ('accepted' in c and c['accepted'] != got[0]):
+            continue
+        digest = R.dispatch_digest(r, got[0], via=got[1])
+        if 'accepted' in c and c['deps'].get('dispatch') == digest and (c.get('via') == got[1] or (
+                'via' not in c and got[1] == 'row' and not r.get('edition'))):
+            continue
+        rec = R.load(r['name'])
+        rec['checked']['deps']['dispatch'] = digest
+        rec['checked'].update({'accepted': got[0], 'via': got[1]})
+        R.save(rec)
+        n += 1
+    return n
+
+
+# --dispatch-check: engines.find over every reference snapshot the records name. The digest of a footprint / generic-path
+# record (records.dispatch_digest) leaves the other rows and tables out; this check is what covers them.
+# A snapshot accepted by more than one detector row is a fault unless the pair is listed here, with the reason.
+# Pairs are (earlier row, later row) in table order; the earlier one wins in engines.find.
+DISPATCH_OVERLAPS = {
+    ('cauldron_v11', 'cauldron'): 'opt-in row (a condition on the auto arguments): the rework of the base game',
+    ('wally2', 'wally'): 'opt-in row: the rework of the base game',
+    ('jetpac_v11', 'jetpac'): 'opt-in row: the rework of the base game',
+    ('matchday_v2', 'matchday'): 'opt-in row: the rework of the base game',
+    ('rainbow_z80n', 'rainbow'): 'opt-in row: the Z80N rework of the base game',
+    ('incredible_shrinking_fireman_add_GPT6_ASTRA', 'incredible_shrinking_fireman_add_opus'):
+        'opt-in row (ASTRA edition) over the OPUS row on the same dump',
+    ('incredible_shrinking_fireman_add_GPT6_ASTRA', 'finders_keepers'):
+        'opt-in row over a real overlap: the Fireman dump is also a Finders Keepers dump to that detector',
+    ('incredible_shrinking_fireman_add_opus', 'finders_keepers'):
+        'real overlap: table order decides (the Fireman row is first)',
+    ('kosmos', 'heartbroken'): 'real overlap: table order decides (Kosmos is first)',
+}
+
+
+def dispatch_overlap_problems(accepting, allowed=None):
+    """accepting {snapshot: [detector rows that accept it, in table order]} -> problems: every pair of rows accepting
+    one snapshot must be in `allowed` (default DISPATCH_OVERLAPS), and every allowed pair must still occur (a stale
+    entry hides nothing today but would excuse a new overlap later)."""
+    allowed = DISPATCH_OVERLAPS if allowed is None else allowed
+    bad, used = [], set()
+    for snap, rows in sorted(accepting.items()):
+        for i, a in enumerate(rows):
+            for b in rows[i + 1:]:
+                if (a, b) in allowed:
+                    used.add((a, b))
+                else:
+                    bad.append('%s is accepted by two detector rows, %s and %s (%s decides): not in the allow-list '
+                               '(selftest.DISPATCH_OVERLAPS)' % (snap, a, b, a))
+    bad += ['allow-list entry %s -> %s matches no snapshot any more: remove it' % k for k in sorted(set(allowed) - used)]
+    return bad
+
+
+def dispatch_stamp_problems(found, stamped):
+    """found / stamped {record: (engine, via)} -> problems: the engine or `via` engines.find gives now is not the stamp's.
+    A stamp with no `via` (None) is judged on the engine alone, and listed by the caller."""
+    bad = []
+    for n in sorted(found):
+        want, got = stamped.get(n), found[n]
+        if want is None:
+            continue
+        if got[0] != want[0] or (want[1] is not None and got[1] != want[1]):
+            bad.append('%s: engine dispatch now takes its snapshot by %s via %s, the stamp says %s via %s' % (
+                n, got[0] or '(nothing)', got[1], want[0] or '(nothing)', want[1] or '(no via)'))
+    return bad
+
+
+def register_check():
+    """No game data: footprint.accepted over made-up tables and snapshots. A registered table (\"register\": true, no
+    row) is accepted when it is the only one that accepts; two registered tables accepting take nothing; a row's table
+    wins over a registered one; an unflagged table and a row's opt-in condition are never taken; machine '+2' reads as
+    128K and '48K' does not. Planted: each rule fails when its input is wrong. -> problems"""
+    import json
+    import tempfile
+    import types
+    from nexclash import footprint
+    bad = []
+    d = tempfile.mkdtemp(prefix='nexclash_register_')
+
+    def table(name, byte, machine='128K', register=True):
+        data = {'game': name, 'machine': machine, 'sites': [{'name': 'local.x', 'addr': '0x8000', 'bytes': byte * 16}]}
+        if register is not None:
+            data['register'] = register
+        with open(os.path.join(d, name + '.json'), 'w', encoding='utf-8') as f:
+            json.dump(data, f)
+
+    def snap(byte, machine='128K'):
+        mem = bytearray(65536)
+        mem[0x8000:0x8010] = bytes.fromhex(byte * 16)
+        return types.SimpleNamespace(machine=machine, memory=mem)
+    saved = (footprint.TABLES, dict(footprint._CACHE))
+    footprint.TABLES = d
+    footprint._CACHE.clear()
+    try:
+        table('reg_a', 'aa')
+        table('reg_b', 'bb')
+        table('reg_c', 'cc', register=None)             # a table without the flag is not registered
+        table('reg_d1', 'dd')
+        table('reg_d2', 'dd')                           # two registered tables with the same bytes
+        table('reg_e', 'ee', '48K')
+        table('row_a', 'aa', register=None)             # a row's table, same bytes as reg_a
+        table('row_opt', 'ab', register=None)
+        rows = [('row_a', 'is_row_a', None), ('row_opt', 'is_row_opt', lambda a: True)]
+        for what, rws, sn, want in (
+                ('a registered table, the only one', [], snap('bb'), 'reg_b'),
+                ('a table without "register"', [], snap('cc'), None),
+                ('two registered tables accepting', [], snap('dd'), None),
+                ('a row wins over a registered table', rows, snap('aa'), 'row_a'),
+                ('an opt-in row is never taken', rows, snap('ab'), None),
+                ('a registered table after rows, no row accepting', rows, snap('bb'), 'reg_b'),
+                ('a row naming the engine takes it out of the registered', [('reg_b', 'is_reg_b', lambda a: True)], snap('bb'), None),
+                ("machine '+2' is 128K", [], snap('bb', '+2'), 'reg_b'),
+                ("machine '48K' is not 128K", [], snap('bb', '48K'), None),
+                ("a 48K table, a '+2' snapshot", [], snap('ee', '+2'), None),
+                ('a 48K table, a 48K snapshot', [], snap('ee', '48K'), 'reg_e'),
+                ('another machine, the bytes right', [], snap('bb', '+3'), None)):
+            got = footprint.accepted(sn, rws)
+            if got != want:
+                bad.append('register: %s: got %r, want %r' % (what, got, want))
+        table('reg_b', '11')                    # planted: the answer must change when the table does
+        footprint._CACHE.clear()
+        if footprint.accepted(snap('bb'), []) is not None:
+            bad.append('register: a changed table still accepted the old bytes')
+        table('reg_b', 'bb')
+        table('reg_b2', 'bb')
+        footprint._CACHE.clear()
+        if footprint.accepted(snap('bb'), []) is not None:
+            bad.append('register: a second registered table with the same bytes did not make the snapshot ambiguous')
+    finally:
+        footprint.TABLES = saved[0]
+        footprint._CACHE.clear()
+        footprint._CACHE.update(saved[1])
+        shutil.rmtree(d, ignore_errors=True)
+    return bad
+
+
+def dispatch_check_logic():
+    """No game data: the two judgements above on made-up rows, planted faults included. -> problems"""
+    bad = []
+    ok = {('a', 'b'): 'x'}
+    if dispatch_overlap_problems({'s1': ['a', 'b'], 's2': ['c']}, ok):
+        bad.append('dispatch-check: an allowed overlap was reported')
+    if len(dispatch_overlap_problems({'s1': ['a', 'b'], 's2': ['c', 'd']}, ok)) != 1:
+        bad.append('dispatch-check: an overlap outside the allow-list was not reported once')
+    if len(dispatch_overlap_problems({'s1': ['b', 'a']}, ok)) != 2:      # the other order is another pair + a stale entry
+        bad.append('dispatch-check: a reversed pair was not refused')
+    if len(dispatch_overlap_problems({'s1': ['c']}, ok)) != 1:
+        bad.append('dispatch-check: a stale allow-list entry was not reported')
+    if dispatch_overlap_problems({'s1': ['a', 'b', 'c'], }, {('a', 'b'): 1, ('a', 'c'): 1, ('b', 'c'): 1}):
+        bad.append('dispatch-check: three rows on one snapshot, all pairs allowed, were reported')
+    st = {'g': ('eng', 'footprint'), 'h': ('eng2', None), 'i': ('', 'none')}
+    if dispatch_stamp_problems({'g': ('eng', 'footprint'), 'h': ('eng2', 'row'), 'i': ('', 'none')}, st):
+        bad.append('dispatch-check: a matching stamp was reported')
+    for name, found in (('a detector now takes a footprint snapshot', {'g': ('eng', 'row')}),
+                        ('another engine', {'g': ('eng9', 'footprint')}),
+                        ('a generic game taken by a table', {'i': ('eng', 'footprint')}),
+                        ('a via-less stamp, other engine', {'h': ('eng3', 'row')})):
+        if len(dispatch_stamp_problems(found, st)) != 1:
+            bad.append('dispatch-check: planted fault not reported: %s' % name)
+    return bad
+
+
+def dispatch_check(src):
+    """engines.find and every detector over every snapshot the records name (needs the reference folder): the engine and
+    `via` must be the stamp's, and no snapshot may be accepted by two detector rows outside DISPATCH_OVERLAPS.
+    -> (problems, note lines)"""
+    from skoolkit.snapshot import Snapshot
+    from nexclash import engines, detectors
+    found, stamped, snaps, notes, missing = {}, {}, {}, [], []
+    for r in R.all_records():
+        c = r.get('checked') or {}
+        got = accepted_via(r, src)
+        if got is None:
+            missing.append(r['name'])
+            continue
+        found[r['name']] = got
+        if 'accepted' in c:
+            via = c.get('via') or ('row' if c['accepted'] and not r.get('edition') else None)
+            stamped[r['name']] = (c['accepted'], via)
+        snaps.setdefault(os.path.join(src, r['inputs']['snapshot']['path']), []).append(r['name'])
+    accepting = {}
+    for z, names in snaps.items():
+        snap = Snapshot.get(z)
+        hit = [name for name, det, _ in engines.ENGINES if getattr(detectors, det)(snap)]
+        if len(hit) > 1:
+            accepting[names[0]] = hit
+    bad = dispatch_stamp_problems(found, stamped) + dispatch_overlap_problems(accepting)
+    noem = sorted(n for n in found if n in stamped and stamped[n][1] is None)
+    notes.append('dispatch-check: %d snapshot(s) of %d record(s) run through %d detector rows and the footprint fallback'
+                 % (len(snaps), len(found), len(engines.ENGINES)))
+    if noem:
+        notes.append('%d record(s) have no `via` stamped (engine checked; --adopt-dispatch stamps it, a record due for another '
+                     'reason gets it when it is next rebuilt): %s' % (len(noem), ', '.join(noem)))
+    if missing:
+        notes.append('%d record(s) not run (no auto rebuild, or the snapshot is not in the folder): %s'
+                     % (len(missing), ', '.join(missing)))
+    return bad, notes
+
+
+def dispatch_gate(flags, src, check=None):
+    """--affected / --full with the reference folder present: run the dispatch check first, print its result line (and
+    each problem). -> 1 when it reports a problem (the run ends, nothing is stamped), else 0; 0 without those flags or
+    without the folder (the run is then what it always was). check: the check to call (tests plant one)."""
+    if not flags & {'--affected', '--full'} or not os.path.isdir(src):
+        return 0
+    t0 = time.time()
+    bad, _ = (check or dispatch_check)(src)
+    for b in bad:
+        print('FAIL ' + b)
+    print('DISPATCH-CHECK %s (%.0f s)' % ('FAILED: %d problem(s)' % len(bad) if bad else 'PASSED', time.time() - t0))
+    return 1 if bad else 0
+
+
+def order_optional_check():
+    """A record without `order` (no game data): sorts after the numbered ones, by name; the learning rules cover it
+    (planted: a verified one without lessons FAILS learncheck and stage_close; an old numbered one is exempt);
+    mkrecord writes no order when the spec has none. -> failures"""
+    sys.path.insert(0, os.path.join(HERE, 'tools'))
+    import learncheck, mkrecord, stage_close
+    bad, cwd = [], os.getcwd()
+    recs = [{'name': 'zz'}, {'name': 'b', 'order': 5}, {'name': 'aa'}, {'name': 'a', 'order': 7.5},
+            {'name': 'e', 'edition': 'zz'}, {'name': 'e2', 'edition': 'b', 'order': 9}]
+    got = [r['name'] for r in R.grouped(recs)]
+    if got != ['b', 'e2', 'a', 'aa', 'zz', 'e']:
+        bad.append('views order: %s' % got)
+    if not learncheck.rules_apply({}) or learncheck.rules_apply({'order': learncheck.LEARN_RULES_FROM - 1}) \
+            or not learncheck.rules_apply({'order': learncheck.LEARN_RULES_FROM}):
+        bad.append('rules_apply: no order = rules apply, an old order = exempt')
+    notes = '# g\n\n## Lessons\n- [local: nothing yet here at all]\n'
+    with tempfile.TemporaryDirectory() as d:
+        os.makedirs(os.path.join(d, 'docs', 'records'))
+        os.makedirs(os.path.join(d, 'games'))
+        with open(os.path.join(d, 'games', 'g.md'), 'w') as f:
+            f.write(notes)
+        for name, extra, want in (('g', {}, True), ('old', {'order': 100}, False)):
+            with open(os.path.join(d, 'docs', 'records', name + '.json'), 'w') as f:
+                json.dump(dict({'name': name, 'doc': 'g.md', 'verified': {'deps': {}}}, **extra), f)
+        old = learncheck.ROOT, stage_close.ROOT
+        learncheck.ROOT = stage_close.ROOT = d
+        try:
+            shown = [n for n, _ in learncheck.new_game_records()]
+            lc = [b for b in learncheck.post_cutoff_problems(learncheck.cards())[0] if '"failed:" lesson' in b]
+            sc = [b for b in stage_close.notes_problems('g', notes) if '"failed:" lesson' in b]
+            sc_old = [b for b in stage_close.notes_problems('old', notes) if '"failed:" lesson' in b]
+        finally:
+            learncheck.ROOT, stage_close.ROOT = old
+            os.chdir(cwd)                 # the learncheck helpers chdir to their ROOT
+    if shown != ['g'] or not lc:
+        bad.append('learncheck: a verified record without order and lessons is not refused (%s)' % shown)
+    if not sc or sc_old:
+        bad.append('stage_close: no order must apply the rules, an old order not (%s / %s)' % (len(sc), len(sc_old)))
+    spec = {'name': 'g', 'game': 'G', 'doc': 'g.md', 'engine': 'g', 'data': [], 'minutes': 1, 'verify_note': 'n',
+            'outputs': {'plain': 'g.nex'}, 'status': {}, 'feasibility': {}}
+    snap = {'name': 'g.z80', 'md5': '0' * 32}
+    if 'order' in mkrecord.record(spec, snap, []) or mkrecord.record(dict(spec, order=441), snap, []).get('order') != 441:
+        bad.append('mkrecord: order is written when omitted, or lost when given')
+    return bad
+
+
+def dispatch_gate_check():
+    """dispatch_gate on planted results, and its place in main (before the plan, so before any stamp). -> failures"""
+    import inspect
+    bad = []
+    with tempfile.TemporaryDirectory() as d:
+        for flags, chk, want in (({'--affected', '--stamp'}, lambda s: (['planted: engine differs'], []), 1),
+                                 ({'--full', '--stamp'}, lambda s: (['planted'], []), 1),
+                                 ({'--affected'}, lambda s: ([], []), 0),
+                                 ({'--stamp'}, lambda s: (['planted'], []), 0)):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                got = dispatch_gate(flags, d, chk)
+            if got != want or (want and 'DISPATCH-CHECK FAILED' not in out.getvalue()):
+                bad.append('dispatch gate: %s with %s gave %r' % (sorted(flags), 'a problem' if chk(d)[0] else 'none', got))
+        if dispatch_gate({'--affected'}, os.path.join(d, 'absent'), lambda s: (['planted'], [])) != 0:
+            bad.append('dispatch gate: without the reference folder the run is not as before')
+    src = inspect.getsource(main)
+    if src.count('dispatch_gate(') != 1 or not 0 < src.index('dispatch_gate(') < src.rindex('R.plan(full='):
+        bad.append('dispatch gate: not called once, before the plan and any stamp')
+    return bad
+
+
+def yolk128_copy_problems(dizzy6_src, detectors_src):
+    """detectors.py's yolk128 copy of dizzy6.layout, _ABS_OPS and _w (it may not import an engine module) must equal
+    the original: bodies and values compared as ASTs (the names aside)."""
+    import ast
+
+    def get(src, name):
+        for n in ast.parse(src).body:
+            if isinstance(n, ast.FunctionDef) and n.name == name:
+                return ast.dump(ast.Module(n.body, []))
+            if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == name:
+                return ast.dump(n.value)
+        return None
+
+    def norm(d):
+        return d and d.replace("id='yolk128__ABS_OPS'", "id='_ABS_OPS'").replace("id='yolk128__w'", "id='_w'")
+
+    return ['detectors.%s differs from dizzy6.%s (a verbatim copy)' % (b, a)
+            for a, b in (('layout', 'yolk128_layout'), ('_ABS_OPS', 'yolk128__ABS_OPS'), ('_w', 'yolk128__w'))
+            if get(dizzy6_src, a) is None or get(dizzy6_src, a) != norm(get(detectors_src, b))]
+
+
+def dispatch_planted_check():
+    """The trace check itself, on planted faults (no game data): a detector that runs a module outside the record's
+    dependencies, one that imports an engine module, and one that only imports (never calls) an untracked module are
+    reported; the engine table's own detectors are clean for a record; the yolk128 layout copy equals dizzy6's."""
+    import ast
+    import types
+    from nexclash import engines
+    bad = []
+    rec = R.load('chuckie_egg')
+    have = {f[len('nexclash/'):-3] for f in R.deps(rec) if f.startswith('nexclash/') and f.endswith('.py')}
+    engine_mods = {e[0] for e in engines.ENGINES}
+    probe = types.ModuleType('nexclash.zz_untracked_probe')
+    probe.__file__ = os.path.join(R.PKG, 'zz_untracked_probe.py')
+    exec(compile('def poke():\n    return 0\n', probe.__file__, 'exec'), probe.__dict__)
+    sys.modules['nexclash.zz_untracked_probe'] = probe
+    mine = {'__name__': 'nexclash.detectors', '__package__': 'nexclash', '__file__': os.path.join(R.PKG, 'detectors.py')}
+
+    def plant(*lines):
+        ns = dict(mine)
+        exec(compile(chr(10).join(('def is_planted(snap):',) + lines), mine['__file__'], 'exec'), ns)
+        return lambda snapshot, args=None: (ns['is_planted'](snapshot), None)[1]    # a find() that runs the planted detector only
+    cases = ((('    from . import zz_untracked_probe', '    return zz_untracked_probe.poke() == 1'), 'zz_untracked_probe', 'a called untracked module'),
+             (('    from . import zz_untracked_probe', '    return False'), 'zz_untracked_probe', 'an imported untracked module'),
+             (('    import importlib', '    importlib.import_module("nexclash.zz_untracked_probe")', '    return False'),
+              'zz_untracked_probe', 'a by-name untracked import'),
+             (('    from . import chuckie', '    return False'), 'engine module', 'an engine module import'))
+    try:
+        for body, want, what in cases:
+            _, got = _dispatch_run(plant(*body), object(), None, have, engine_mods)
+            if not any(want in g for g in got):
+                bad.append('planted fault not reported (%s): %s' % (what, got))
+        _, got = _dispatch_run(plant('    return False'), object(), None, have, engine_mods)
+        if got:
+            bad.append('a clean planted detector reported: %s' % got)
+    finally:
+        sys.modules.pop('nexclash.zz_untracked_probe', None)
+    dz = open(os.path.join(R.PKG, 'dizzy6.py'), encoding='utf-8').read()
+    de = open(os.path.join(R.PKG, 'detectors.py'), encoding='utf-8').read()
+    for what, old, new_ in (('_ABS_OPS', '0x21}', '0x20}'), ('_w', 'def yolk128__w(m, a):', 'def yolk128__w(m, a):' + chr(10) + '    a ^= 1')):
+        if old not in de or yolk128_copy_problems(dz, de.replace(old, new_, 1)) == []:
+            bad.append('a planted change to the yolk128 copy of %s was not caught' % what)
+    if yolk128_copy_problems(dz, de):
+        bad.append('the yolk128 copy differs from dizzy6: %s' % yolk128_copy_problems(dz, de))
+    # engine table: every detector is a function of detectors.py, and detectors.py imports no engine module itself
+    for name, det, _ in engines.ENGINES:
+        f = getattr(engines.D, det, None)
+        if getattr(f, '__module__', '') != 'nexclash.detectors':
+            bad.append('engine table: %s detector %s is not a function of detectors.py' % (name, det))
+    direct = R._module_imports(os.path.join(R.PKG, 'detectors.py')) & engine_mods
+    if direct:
+        bad.append('detectors.py imports engine module(s) %s' % sorted(direct))
+    # the yolk128 detector's copy of dizzy6.layout, _ABS_OPS and _w is the same code
+    bad += yolk128_copy_problems(open(os.path.join(R.PKG, 'dizzy6.py'), encoding='utf-8').read(),
+                                 open(os.path.join(R.PKG, 'detectors.py'), encoding='utf-8').read())
+    return bad
+
+
+
+def dependency_rule_check():
+    """The dependency rule of records.py: no record depends on the launcher or on a development-only module (a change
+    to record / survey / scan / ... code never makes a game due); the build core and the engine table are dependencies
+    of every record; the launcher is a table and a loop (imports argparse / os / sys, defines main only), its command
+    table matches the two command modules in the order --help lists; a development import planted in a game module
+    is caught. -> failures"""
+    import ast
+    from nexclash import records as R, buildcore, devcli
+    from nexclash import editions
+    bad = list(R.dependency_problems()) + editions.problems()      # an edition record keeps its primary's engine, data, pin
+    src = open(os.path.join(HERE, 'nexclash.py'), encoding='utf-8').read()
+    tree = ast.parse(src)
+    top = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))]
+    if [n.name for n in top] != ['main']:
+        bad.append('launcher: defines %s (the build and verify code lives in buildcore.py)' % [n.name for n in top])
+    mods = {a.name for n in tree.body if isinstance(n, ast.Import) for a in n.names}
+    mods |= {n.module for n in tree.body if isinstance(n, ast.ImportFrom)}
+    if mods - {'argparse', 'os', 'sys', 'skoolkit'}:
+        bad.append('launcher: module-level imports %s' % sorted(mods))
+    ns = {}
+    exec(compile(ast.Module([n for n in tree.body if isinstance(n, ast.Assign) and n.targets[0].id in ('ORDER', 'DEV')], []), 'launcher', 'exec'), ns)
+    if sorted(ns['ORDER']) != sorted(buildcore.COMMANDS + devcli.COMMANDS) or             sorted(ns['DEV']) != sorted(devcli.COMMANDS) or len(set(ns['ORDER'])) != len(ns['ORDER']):
+        bad.append('launcher: ORDER / DEV differ from the command modules')
+    if set(buildcore.COMMANDS) & set(devcli.COMMANDS):
+        bad.append('a command is in both command modules')
+    # a planted fault: a game module importing a development module is reported
+    rec = R.load('chuckie_egg')
+    path = os.path.join(R.PKG, rec['modules'][0] + '.py')
+    old = R._IMPORTS.get(path)
+    try:
+        R._IMPORTS[path] = (R._module_imports(path) | {'search'}, False)
+        got = R.dependency_problems([rec])
+        if not any('development-only search' in g for g in got):
+            bad.append('a development module imported by a game module was not reported: %s' % got)
+    finally:
+        R._IMPORTS.pop(path, None)
+        if old is not None:
+            R._IMPORTS[path] = old
+    # a record that gained the launcher as a file dependency is reported; a clean one is not
+    r2 = json.loads(json.dumps(rec))
+    r2['shared_data'] = list(r2.get('shared_data', [])) + ['nexclash.py']
+    if not any('launcher' in g for g in R.dependency_problems([r2])):
+        bad.append('a launcher dependency was not reported')
+    if R.dependency_problems([rec]):
+        bad.append('a clean record reported: %s' % R.dependency_problems([rec]))
+    from nexclash import sites                  # sites tables (docs/SITES.md): the literal / name rules, planted faults
+    bad += sites.rules_problems() + sites.selfcheck()
+    line, ab = sites.audit_open_check()          # the audits' known offenders (docs/audit_open.json): shrink-only
+    print(line)
+    bad += ab + sites._t_audit_open_rules()
+    return bad
+
+
+def record_dispatch_check():
+    """`nexclash.py record` goes to nexclash.search unless --classic (then the first recorder, as before); stubs, no
+    game data. -> failures"""
+    import importlib.util
+    from nexclash import search, screentext
+    spec = importlib.util.spec_from_file_location('nexclash_cli', os.path.join(HERE, 'nexclash.py'))
+    cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli)
+    from nexclash import devcli
+    seen, bad = [], []
+    saved = (search.main, devcli.do_record, sys.argv, screentext.run_cli, search._main)
+    try:
+        search.main = lambda argv=None, prog=None: seen.append(('search', list(argv), prog))
+        devcli.do_record = lambda a, z80, out: seen.append(('classic', z80, out, a.seed, a.classic)) or 'rec'
+        for argv in (['record', 'g.z80', '-o', 'x.rzx', '--poke', '0x8000,1', '--seeds', '1,2'],
+                     ['record', 'g.z80'], ['record', '--classic', 'g.z80', '-o', 'y.rzx', '--seed', '3']):
+            sys.argv = ['nexclash.py'] + argv
+            cli.main()
+        want = [('search', ['g.z80', '-o', 'x.rzx', '--poke', '0x8000,1', '--seeds', '1,2'], 'nexclash.py record'),
+                ('search', ['g.z80'], 'nexclash.py record'), ('classic', 'g.z80', 'y.rzx', 3, True)]
+        if seen != want:
+            bad.append('dispatch: %s' % seen)
+        # the real search.main with prog: the tool line OUT.record.json carries names the command, base names only
+        got = []
+        search.main, search._main = saved[0], lambda a, tool=None: got.append(tool)
+        screentext.run_cli = lambda fn, z80: fn()
+        search.main(['/some/dir/g.z80', '-o', '/some/dir/x.rzx', '--seed', '2'], prog='nexclash.py record')
+        if got != ['nexclash.py record g.z80 -o x.rzx --seed 2']:
+            bad.append('tool line: %s' % got)
+        import subprocess
+        out = subprocess.run([sys.executable, os.path.join(HERE, 'nexclash.py'), 'record', '-h'], capture_output=True, text=True)
+        if out.returncode or 'usage: nexclash.py record' not in out.stdout or '--poke' not in out.stdout:
+            bad.append('record -h is not the search recorder help')
+        out = subprocess.run([sys.executable, os.path.join(HERE, 'nexclash.py'), 'auto', '-h'], capture_output=True, text=True)
+        if out.returncode or '--no-record' not in out.stdout or '--poke' in out.stdout:
+            bad.append('auto -h changed')
+    finally:
+        search.main, devcli.do_record, sys.argv, screentext.run_cli, search._main = saved
+    return bad
+
+
+ci_skipped = []                                 # --tools-ci: what was not run
+
+
+def ci_known_open(bad):
+    """--tools-ci: the audit offenders that docs/audit_open.json pins (shrink-only, checked by --rules) are known open, not
+    failures; only while the found offenders equal the list. Anything else in `bad` (a broken audit rule) still fails."""
+    from nexclash import sites
+    if sites.audit_open_check()[1]:
+        return bad
+    offenders = [b for b in bad if b.startswith(('IFF read once:', 'fixed speed written in a hook:'))]
+    if offenders:
+        print('KNOWN OPEN %d audit offender(s), tracked by docs/audit_open.json' % len(offenders))
+    return [b for b in bad if b not in offenders]
+
+
+def tools_ci(check=None):
+    """--tools-ci: run the checks that need no game data. A crash fails; skipped checks are counted, never passed.
+    -> exit status. `check` replaces tools_check (planted tests)."""
+    try:
+        bad = (check or (lambda: tools_check('', ci=True)))()
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        print('TOOLS-CI CRASHED: %r' % e)
+        return 1
+    for x in ci_skipped:
+        print('SKIPPED tools: %s' % x)
+    print('TOOLS-CI %s (%d part(s) SKIPPED: not verified here)' % ('PASSED' if not bad else 'FAILED', len(ci_skipped)))
+    return 1 if bad else 0
+
+
+def tools_ci_planted():
+    """A crashing check fails the run; a skipped part is counted as skipped. -> failures"""
+    def boom():
+        raise RuntimeError('planted')
+    def skips():
+        ci_skipped[:] = ['planted skip']
+        return 0
+    out, saved = io.StringIO(), sys.stdout
+    sys.stdout = out
+    try:
+        crash, skip, red = tools_ci(boom), tools_ci(skips), tools_ci(lambda: 1)
+    finally:
+        sys.stdout = saved
+    text = out.getvalue()
+    ci_skipped.clear()
+    return [m for m, bad in (('crash did not fail', crash != 1 or 'CRASHED' not in text),
+                             ('skip failed the run', skip != 0), ('failure passed', red != 1),
+                             ('skip not counted', 'SKIPPED tools: planted skip' not in text
+                              or '1 part(s) SKIPPED' not in text)) if bad]
+
+
+def tools_check(src, ci=False):
     """The shared analysis commands (inspect / scan / isr / cost / preview / survey) against known Chuckie Egg facts
     (~1 min). Returns the number of failures. A session that improves a command keeps these passing
     and adds a check for what it added (one easy game is enough: the commands are game-independent)."""
     from nexclash import snapinfo, memscan, isrinfo, drawcost
     workflow = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'workflow_check.py')])
     from nexclash import nextboot as _nb
-    from nexclash import l2pal as _l2, hooklib as _hl, enginekit as _ek
-    bad = R.selfcheck() + R.verified_selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
+    from nexclash import l2pal as _l2, hooklib as _hl, enginekit as _ek, sk as _sk
+    ci_skipped.clear()
+    bad = R.selfcheck() + R.verified_selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
+    sc = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stage_close.py'), '--selfcheck'])   # Stage log + token usage
+    bad += [] if sc.returncode == 0 else ['stage_close selfcheck']
+    for mode in ('--selfcheck', ''):                                      # docs/stages briefs: budget, no local path, EXIT line, commands exist
+        sg = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stagecheck.py')] + ([mode] if mode else []))
+        bad += [] if sg.returncode == 0 else ['stagecheck ' + (mode or 'pages')]
+    bad += [] if subprocess.run([sys.executable, '-W', 'ignore', os.path.join(HERE, 'tools', 'merge_safety_check.py')]).returncode == 0 else ['merge safety checks']   # a hostile zip is refused, nothing written or run
+    dp = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'depcheck.py'), '--selfcheck'])    # dependency list, table, pins, planted failures
+    bad += [] if dp.returncode == 0 else ['depcheck selfcheck']
+    rn = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'runner.py'), '--selfcheck'])    # stage runner: next / check / park / journal scrub
+    bad += [] if rn.returncode == 0 else ['runner selfcheck']
+    bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'tiercheck.py'), '--selfcheck']).returncode == 0 else ['tiercheck selfcheck']    # tier tasks: a right and a wrong answer each
+    hb = subprocess.run([sys.executable, '-m', 'nexclash.handback', '--selfcheck'], cwd=HERE)    # contribute's .nxc refusal and analysis-only note
+    bad += [] if hb.returncode == 0 else ['handback selfcheck']
+    bad += [] if 'NEXCLASH_REFERENCE' in no_reference_line('') and '\n' not in no_reference_line('') else ['no-reference line']
+    gs = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'gen_sites.py'), '--selfcheck'] + (['--reference', src] if src else []), capture_output=True, text=True)
+    bad += [] if gs.returncode == 0 else ['gen_sites selfcheck: ' + gs.stdout.strip()[:300]]      # derived sites tables
     bad += [b for r in R.all_records() for b in R.evidence_problems(r)]
     bad += [b for r in R.all_records() for b in R.include_problems(r)]
-    print('%-4s tools: records plan() on synthetic stamps, recipe digest and ROM identity mutations%s' % (
+    print('%-4s tools: records plan() on synthetic stamps (stamps follow outputs, canaries, verifier faults), recipe digest and ROM identity mutations%s' % (
         'OK' if not bad else 'FAIL', '' if not bad else ' (%s)' % bad[:3]))
     from nexclash import tapeset                # tape-set inputs: reader, set matching, the records' inputs.tapes
     tb = tapeset.selfcheck() + [b for r in R.all_records() for b in tapeset.check_record(r)]
     print('%-4s tools: tape sets - .tap / .tzx data blocks alike, damaged tapes refused, set matching (order, unknown file), '
           'records\' inputs.tapes well formed%s' % ('OK' if not tb else 'FAIL', '' if not tb else ' (%s)' % tb[:3]))
     bad = list(bad) + tb
+    gb = R.grade_selfcheck() + [b for r in R.all_records() for b in R.grade_problems(r)]   # made-up records, no game data
+    print('%-4s tools: recording grade - human / unconfirmed / machine-played / none from what each verification '
+          'replays (empty lists, auto recordings, reworks), never human by default; pokes and cheats apart, labels '
+          'outside the digests, defer flag and views%s' % (
+              'OK' if not gb else 'FAIL', '' if not gb else ' (%s)' % gb[:3]))
+    bad = list(bad) + gb
+    from nexclash import editions as _ed
+    eb = _ed.selfcheck() + _ed.problems()          # made-up records and snapshots, no game data
+    print('%-4s tools: editions - views group an edition under its primary, the edition rules, the record attach makes (machine '
+          'recordings labelled), footprint acceptance (never overrides a detector, one table only)%s' % (
+              'OK' if not eb else 'FAIL', '' if not eb else ' (%s)' % eb[:3]))
+    bad = list(bad) + eb
+    sys.path.insert(0, os.path.join(HERE, 'tools'))
+    import copy
+    import doccheck
+    st = []
+    srec = next((copy.deepcopy(x) for x in R.all_records() if x.get('verify') and x.get('verified') and not x.get('excluded')
+                 and not R.proof_changed(x, R.state(x))), None)
+    if srec is None:
+        st.append('no record with a verified stamp to test with')
+    else:
+        R.stamp(srec, 'checked', R.state(srec), 'tools')       # a rebuild check passed now, whatever the tree's state
+        rel = 'docs/records/%s.json' % srec['name']
+        edited = copy.deepcopy(srec)
+        edited['shared_data'] = list(edited.get('shared_data', [])) + ['nexclash.py']
+        prose = copy.deepcopy(srec)
+        prose['note'] = 'prose only'
+        bare = copy.deepcopy(srec)
+        del bare['verified']
+        vedit = copy.deepcopy(srec)
+        vedit['verify'] = dict(vedit['verify'], args=list(vedit['verify'].get('args', [])) + ['--allow-60hz'])
+        if doccheck.stale_stamps([srec], manifest=set()) != ([], []):
+            st.append('a current stamp is reported')
+        f_, w_ = doccheck.stale_stamps([edited], manifest=set())
+        if len(f_) != 1 or 'recipe' not in f_[0] or w_ or '--game %s --stamp' % srec['name'] not in f_[0]:
+            st.append('a new record edited after its stamp does not FAIL with the rebuild check as the fix')
+        f_, w_ = doccheck.stale_stamps([vedit], manifest=set())
+        if len(f_) != 1 or w_ or '--verify --stamp' not in f_[0]:
+            st.append('a new record whose verify recipe changed does not FAIL with the full verification as the fix')
+        if doccheck.stale_stamps([prose], manifest=set()) != ([], []):
+            st.append('a prose-only edit is reported')
+        f_, w_ = doccheck.stale_stamps([bare], manifest=set())
+        if f_ or len(w_) != 1:
+            st.append('a new record without a stamp does not WARN')
+        if doccheck.stale_stamps([edited], manifest={rel}) != ([], []):
+            st.append('an untouched existing record is reported')
+    global QUICK
+    was, QUICK = QUICK, 2000
+    ql = ['OK   a', 'FAIL g verify x.nex (got 1)']
+    if _quick_soft(1, ql, 1) != 0 or not ql[1].startswith('NOTE g verify') or ql[0] != 'OK   a':
+        st.append('--quick: an output difference is not a NOTE')
+    QUICK = None
+    if _quick_soft(1, ['FAIL x'], 0) != 1:
+        st.append('a full run softens a failure')
+    QUICK = was
+    print('%-4s tools: stale stamps - a new record edited after its verified stamp FAILS doccheck, prose edits and '
+          'untouched records do not, no stamp warns; a --quick run notes output differences and a full run fails them%s' % (
+              'OK' if not st else 'FAIL', '' if not st else ' (%s)' % st[:3]))
+    bad = list(bad) + st
+    nc = []                                    # doccheck.negatives_contract on made-up engine sources
+    srcs = {'good': 'from . import runchecks\ndef auto():\n    runchecks.negatives(runchecks.RUN, {"a": True})\n',
+            'named': 'from .runchecks import negatives\ndef auto():\n    negatives([], {"a": None})\n',
+            'via_own': 'from . import via_own_verify\n', 'via_own_verify': 'def v():\n    runchecks.negatives([], {})\n',
+            'bad': 'def auto():\n    run_negatives()\n    runchecks.measured([], "negative controls", 3)\n',
+            'old': 'def auto():\n    pass\n'}
+    recs = [{'engine': 'via_own', 'own_modules': ['via_own', 'via_own_verify']}]
+    f_, w_ = doccheck.negatives_contract(['good', 'named', 'via_own', 'bad', 'old'], {'old'}, recs, srcs.get)
+    if sorted(x for v in f_.values() for x in v) != ['nexclash/bad.py'] or len(w_) != 1:
+        nc.append('negatives contract: %s' % dict(f_))
+    f_, _ = doccheck.negatives_contract(['good'], {'good', 'gone'}, [], srcs.get)
+    if sorted(x for v in f_.values() for x in v) != ['gone', 'good']:
+        nc.append('negatives contract: a passing or missing NEG_LEGACY entry is not reported: %s' % dict(f_))
+    print('%-4s tools: negatives contract - a new engine must count its negative controls with runchecks.negatives '
+          '(in its module or an own module), NEG_LEGACY engines warn, stale NEG_LEGACY entries fail%s' % (
+              'OK' if not nc else 'FAIL', '' if not nc else ' (%s)' % nc[:3]))
+    bad = list(bad) + nc
     sb = tape_stage_check()
     print('%-4s tools: tape sets in selftest - every set staged MD5-checked, a shared file once, --tape per set in order, '
           'a wrong MD5 or a missing file refused, a "missing" file skips its set%s' % (
@@ -860,16 +1709,61 @@ def tools_check(src):
     print('%-4s tools: empty evidence (no rows, states or cases) = not measured: no stamp, qualified PRF1; not applicable '
           'stays distinct and does not block%s' % ('OK' if not cb else 'FAIL', '' if not cb else ' (%s)' % cb[:3]))
     bad = list(bad) + cb
+    vg = visible_gate_check()
+    print('%-4s tools: visible colour cells - a new game (order >= 440) gets no verified stamp without a passing report '
+          '(missing, zero cells, figure cells, original 0 without reason); older records unaffected%s' % (
+              'OK' if not vg else 'FAIL', '' if not vg else ' (%s)' % vg[:3]))
+    bad = list(bad) + vg
     from nexclash import rzx as _rzx
     rb = _rzx.selfcheck()
     print('%-4s tools: survey keeps the recorder\'s episode snapshots and strips only emulator autosaves%s' % (
         'OK' if not rb else 'FAIL', '' if not rb else ' (%s)' % rb[:3]))
     bad = list(bad) + rb
+    from nexclash import chunkverify as _cv
+    cvb = _cv.selfcheck()
+    print('%-4s tools: chunkverify plans every frame once (lead-ins at most WARM) and merges chunks: sums, high-water '
+          'marks, capped examples and states, the engine\'s own sums%s' % ('OK' if not cvb else 'FAIL', '' if not cvb else ' (%s)' % cvb[:3]))
+    bad = list(bad) + cvb
+    from nexclash import survey as _survey
+    hb = _survey.selfcheck()
+    print('%-4s tools: survey on a snapshot from hardware it cannot model (Pentagon, +3) or a cut-short one: a one-line '
+          '"not supported" result in survey.md / survey.json, no traceback%s' % (
+              'OK' if not hb else 'FAIL', '' if not hb else ' (%s)' % hb[:3]))
+    bad = list(bad) + hb
+    from nexclash import surveyclash as _sc
+    cl = _sc.selfcheck() + ['planted wrong tracker passed: %s' % x for x in _sc.planted()]
+    print('%-4s tools: survey clash measure - a figure repainting scenery counts, whole-cell moves and monochrome read zero, '
+          'wrong trackers fail%s' % ('OK' if not cl else 'FAIL', '' if not cl else ' (%s)' % cl[:3]))
+    bad = list(bad) + cl
     from nexclash import caseselect
     sb2 = caseselect.selfcheck()
     print('%-4s tools: case selection - failed cases, samples and the full set give each case the same phase and injections%s' % (
         'OK' if not sb2 else 'FAIL', '' if not sb2 else ' (%s)' % sb2[:3]))
     bad = list(bad) + sb2
+    from nexclash import sdsave as _sd
+    import tempfile as _tf
+    with _tf.TemporaryDirectory() as _d:
+        sdb = _sd.selfcheck(quiet=True) + _sd.hwtest(_d, quiet=True)
+    print('%-4s tools: SD save module - tape SAVE / LOAD to a .TAP on the card, printing to .TXT and COPY to .PBM, every disk call in the hardware-proven '
+          'layout, broken builds fail, the hardware test passes on the model (docs/SDSAVE.md)%s' % ('OK' if not sdb else 'FAIL', '' if not sdb else ' (%s)' % sdb[:3]))
+    bad = list(bad) + sdb
+    fo = _survey.fanout_check()
+    print('%-4s tools: survey fan-out calls every tracker hook with the same arguments in the same order%s' % (
+        'OK' if not fo else 'FAIL', '' if not fo else ' (%s)' % fo[:3]))
+    bad = list(bad) + fo
+    import collections as _co, itertools as _it
+    _tie = {a: 100 for a in (40000, 38000, 39000, 36000)}
+    _got = {tuple(_survey.rank_routines(_co.Counter({r: _tie[r] for r in o}), _co.Counter({'top': 100, 'ISR': 100})))
+            for o in _it.permutations(_tie)}
+    rk = [] if len(_got) == 1 and list(_got)[0] == (36000, 38000, 39000, 40000, 'ISR', 'top') else ['tied routines ranked by input order']
+    print('%-4s tools: survey ranks routines with equal screen bytes by address, whatever order they arrive in%s' % (
+        'OK' if not rk else 'FAIL', '' if not rk else ' (%s)' % rk[:3]))
+    bad = list(bad) + rk
+    from nexclash import gate as _gate
+    gb = _gate.selfcheck()
+    print('%-4s tools: gate on a made-up snapshot and recording - pixel writes from RAM pass, none rejects (no moving figures, no RAM '
+          'plotter), Pentagon header = the survey refusal%s' % ('OK' if not gb else 'FAIL', '' if not gb else ' (%s)' % gb[:3]))
+    bad = list(bad) + gb
     global _PUSH
     keep, _PUSH = _PUSH, False                  # the no-push-access gate (Dean 2026-10-21)
     try:
@@ -915,7 +1809,99 @@ def tools_check(src):
           'refuses 128K; an engine\'s own machine class is taken%s' % (
               'OK' if not m128 else 'FAIL', '' if not m128 else ' (%s)' % str(m128)[:200]))
     cbad += len(m128)
-    from nexclash import jnext                  # play checks: soak / pace / flicker / looksheet (docs/CHECKS.md)
+    slbad = mach.saveload_selfcheck()
+    if not mach.saveload_selfcheck(spoil=lambda m: m.sim.registers.__setitem__(mach.T, m.sim.registers[mach.T] + 1)):
+        slbad.append('negative control (one T-state more after each load) passed')
+    print('%-4s tools: Machine save -> load -> run = the uninterrupted run, 48K and 128K (a made-up program that halts, '
+          'pages all eight banks, writes the AY and re-runs every frame exactly): every register, bank, port state, '
+          'fetch count and port read; a halted save restores halted; control: one T-state off is caught%s' % (
+              'OK' if not slbad else 'FAIL', '' if not slbad else ' (%s)' % str(slbad)[:200]))
+    cbad += len(slbad)
+    rpbad = mach.replay_selfcheck()
+    if not mach.replay_selfcheck(spoil=lambda m: setattr(m, '_exact', (lambda f: lambda: (f()[0], m.sim.registers[mach.PC]))(m._exact))):
+        rpbad.append('negative control (the frame-end HALT test on the next instruction, not the last run) passed')
+    print('%-4s tools: Machine recording = its replay in rzxplay, 48K and 128K, frame for frame (registers, memory, '
+          'fetches, port reads; frames that end halted, cut mid-code and just before an unexecuted HALT); control: the '
+          'HALT test on the next instruction is caught%s' % ('OK' if not rpbad else 'FAIL', '' if not rpbad else ' (%s)' % str(rpbad)[:200]))
+    cbad += len(rpbad)
+    from nexclash import screentext             # `record` reads the screen text (made-up fonts and screens)
+    tbad = screentext.selfcheck()
+    print('%-4s tools: screen text - ROM / CHARS / RAM fonts, inverse and hidden cells, no text from graphics; prompt '
+          'rules and control hints (ROM menu, any key, quoted keys, FIRE, yes / no, other-language words, key choices '
+          'with no verb, tape wording with no key asked for and typed input stop, BASIC noted: each with a near miss); '
+          'the recorder starts on the screen\'s key, presses the key asked for next to tape wording, nothing on a tape '
+          'swap, ENTER / SPACE / 1 in order where no rule reads and no fixed key starts it, with no text records as '
+          'before; one-line refusals%s' % (
+              'OK' if not tbad else 'FAIL', '' if not tbad else ' (%s)' % str(tbad)[:300]))
+    cbad += len(tbad)
+    from nexclash import search                 # `python -m nexclash.search`: a made-up game, no game data
+    sbad = search.selfcheck()
+    print('%-4s tools: search recorder - weighted saved-state search to 4+ rooms as ONE replaying segment, '
+          'record.json valid for records (tool by base names, declared cheats), dropped states freed, desync / failed '
+          'check / unreached state are WARNINGs (exit 3), old side files cleared, pokes (wrong original or 128K bank '
+          'refused), attract, seeds, stuck files%s' % (
+              'OK' if not sbad else 'FAIL', '' if not sbad else ' (%s)' % str(sbad)[:300]))
+    cbad += len(sbad)
+    from nexclash import discover, screenread    # A0 discovery: made-up font, screens, prompts and game, no game data
+    dsb = screenread.selfcheck() + discover.selfcheck()
+    print('%-4s tools: discovery - own font found in memory (odd address, letters-only, inverse, bold, hidden rows), prompt rules with never-press words, a far room aimed at and reached (replay proves it), a dead address NOT REACHED%s' % ('OK' if not dsb else 'FAIL', '' if not dsb else ' (%s)' % str(dsb)[:300]))
+    cbad += len(dsb)
+    from nexclash import tape2snap              # `python -m nexclash.tape2snap`: made-up tapes, no game data
+    tsb = tape2snap.selfcheck()
+    print('%-4s tools: tape2snap - made-up tapes: loader + code = RUNNING (exit 0; tape left or cut = exit 3 unless --accept-tape-left), '
+          'a GO TO loop, DI + JR $, a frozen or undrawn screen are never RUNNING, a wrong checksum / BASIC only / junk / unsupported '
+          'first block / bad output name are a WARNING or a refusal, the format comes from the content, --time-cap stops the ladder%s' % (
+              'OK' if not tsb else 'FAIL', '' if not tsb else ' (%s)' % str(tsb)[:300]))
+    cbad += len(tsb)
+    from nexclash import tapeclass              # `python -m nexclash.tapeclass`: made-up tapes, no game data
+    tcb = tapeclass.selfcheck()
+    print('%-4s tools: tapeclass - made-up tapes: one load = single-load, a screen reloaded or a short stub overlapped is not an overlay, '
+          'CODE loads sharing one address range (3+) or data over RAM = level-overlay, 3+ BASIC programs over RAM = independent-parts, '
+          'headerless data and a TZX block it cannot step over are reported, markers are only a lead, TAP and TZX agree%s' % (
+              'OK' if not tcb else 'FAIL', '' if not tcb else ' (%s)' % str(tcb)[:300]))
+    cbad += len(tcb)
+    depbad = dependency_rule_check()
+    print('%-4s tools: dependency rule - no record depends on the launcher nexclash.py or a development-only module '
+          '(records.DEV_ONLY), the build core buildcore.py and the engine table are dependencies of every record, the '
+          'launcher holds only its command table, a planted development import is reported%s' % (
+              'OK' if not depbad else 'FAIL', '' if not depbad else ' (%s)' % str(depbad)[:300]))
+    cbad += len(depbad)
+    if ci:
+        trbad, trn = dispatch_planted_check(), 0
+        ci_skipped.append('engine dispatch trace over the records snapshots (planted faults ran)')
+    else:
+        trbad, trn = dispatch_trace_check(src)
+    print('%-4s tools: engine dispatch - engines.find traced for %d game(s) with a snapshot here: every module it runs or '
+          'imports is a dependency of the record (detectors.py, records.DISPATCH_MODULES), no engine module is imported '
+          'before one accepted; planted faults (an untracked module called / imported / imported by name, an engine module '
+          'imported) are reported, the yolk128 layout copy equals dizzy6.layout%s' % (
+              'OK' if not trbad else 'FAIL', trn, '' if not trbad else ' (%s)' % str(trbad)[:300]))
+    cbad += len(trbad)
+    dbad = record_dispatch_check()
+    print('%-4s tools: nexclash.py record - the search recorder by default (its options, tool line starting '
+          '"nexclash.py record"), --classic the first recorder, `auto` unchanged%s' % (
+              'OK' if not dbad else 'FAIL', '' if not dbad else ' (%s)' % str(dbad)[:300]))
+    cbad += len(dbad)
+    kbad = dispatch_check_logic()
+    print('%-4s tools: --dispatch-check judgements on made-up rows (an allowed overlap passes; an unlisted one, a reversed '
+          'pair, a stale allow-list entry, a changed engine or via fail)%s' % (
+              'OK' if not kbad else 'FAIL', '' if not kbad else ' (%s)' % str(kbad)[:300]))
+    cbad += len(kbad)
+    obad = order_optional_check()
+    print('%-4s tools: record `order` optional - a record without one sorts after the numbered ones, the learning rules cover it '
+          '(planted: no lessons fails learncheck and stage_close), mkrecord omits it%s' % (
+              'OK' if not obad else 'FAIL', '' if not obad else ' (%s)' % str(obad)[:300]))
+    cbad += len(obad)
+    rgbad = register_check()
+    print('%-4s tools: engines register by their sites table (docs/sites/<g>.json "register": true, no row): accepted when the only '
+          'one, two accept nothing, a row wins, an unflagged table is not taken, machine +2 reads as 128K%s' % (
+              'OK' if not rgbad else 'FAIL', '' if not rgbad else ' (%s)' % str(rgbad)[:300]))
+    cbad += len(rgbad)
+    gbad = dispatch_gate_check()
+    print('%-4s tools: --affected / --full run the dispatch check first (a planted problem ends the run before any stamp; '
+          'no reference folder: as before)%s' % ('OK' if not gbad else 'FAIL', '' if not gbad else ' (%s)' % str(gbad)[:300]))
+    cbad += len(gbad)
+    from nexclash import jnext                 # play checks: soak / pace / flicker / looksheet (docs/CHECKS.md)
     for name, jbad in jnext.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not jbad else 'FAIL', name, '' if not jbad else ' (%s)' % str(jbad)[:200]))
         cbad += len(jbad)
@@ -926,13 +1912,37 @@ def tools_check(src):
     cbad += len(nbad)
     from nexclash import hooklib                # shared hook library for new engines (asm/lib; refactor plan 26)
     for name, hbad in hooklib.selfcheck():
+        if ci:
+            hbad = ci_known_open(hbad)
         print('%-4s tools: %s%s' % ('OK' if not hbad else 'FAIL', name, '' if not hbad else ' (%s)' % str(hbad)[:200]))
         cbad += len(hbad)
+    from nexclash import nxbreader              # the shared .nxb reader (asm/lib/nxb_reader.asm)
+    for name, xbad in nxbreader.selfcheck():
+        print('%-4s tools: %s%s' % ('OK' if not xbad else 'FAIL', name, '' if not xbad else ' (%s)' % str(xbad)[:200]))
+        cbad += len(xbad)
+    from nexclash import recipe_codecs          # recipe assets both ways (docs/formats/NXB.md "Recipes")
+    rbad = recipe_codecs.selfcheck()
+    print('%-4s tools: recipe codecs both ways (Layer 2 picture, 16-bit table, all 512 Next colours, an unchanged '
+          'loading screen)%s' % ('OK' if not rbad else 'FAIL', '' if not rbad else ' (%s)' % str(rbad)[:200]))
+    cbad += len(rbad)
     from nexclash import dma_check
     dbad = dma_check.selfcheck()
     print('%-4s tools: DMA policies, assembled hooks, functional model, negative controls and profiler%s' % (
         'OK' if not dbad else 'FAIL', '' if not dbad else ' (%s)' % str(dbad)[:300]))
     cbad += len(dbad)
+    from nexclash import tailplace, survey as _sv, z80tonex as _zt   # tail restore fallback (patch.tail-restore)
+    tpw = tempfile.mkdtemp(prefix='nexclash_tail_')
+    tbad = tailplace.selfcheck(tpw)
+    try:
+        _zt.convert(os.path.join(tpw, 'tp_hard1.z80'), os.path.join(tpw, 'plain.nex'), quiet=True)
+        tbad.append('the plain conversion placed a tail for SP 0xFFF0')
+    except ValueError as e:
+        tbad += [] if 'patch.tail-restore' in _sv.tail_hint(e, False) and not _sv.tail_hint(e, True) else ['survey hint']
+    shutil.rmtree(tpw, ignore_errors=True)
+    print('%-4s tools: tail restore - converter refuses SP 0xFFF0, place() restores 0x5B00 (boot = snapshot, IFF on/off), '
+          'broken backup caught, converter\'s place byte-identical, no alt ROM refused, survey names the card%s' % (
+              'OK' if not tbad else 'FAIL', '' if not tbad else ' (%s)' % str(tbad)[:300]))
+    cbad += len(tbad)
     import importlib.util
     from nexclash import master_palette         # the palette standard (docs/COLOURS.md); off-standard games only warn
     mbad = master_palette.selfcheck()
@@ -951,6 +1961,9 @@ def tools_check(src):
     cbad += len(mbad)
     rec = R.load('chuckie_egg')
     work = tempfile.mkdtemp(prefix='nexclash_tools_')
+    if ci:                                      # the rest of this function replays Chuckie Egg from the reference folder
+        ci_skipped.append('the reference block (Chuckie Egg replays, survey, rom paths ...), run plain --tools with the reference folder')
+        return cbad + len(bad)
     d, why = stage(rec, src, work)
     if d is None:
         print('tools: Chuckie Egg reference not found (%s), nothing checked' % why)
@@ -1039,6 +2052,11 @@ def tools_check(src):
            r['calls'] == 1402 and r['median'] == 19535, r)
         for name, cond, info in nxcout.chuckie_check(ez, work, NEXCLASH, sys.executable):
             ok(name, cond, info)                # default output GAME.nxc = the --nex sprite build when applied
+        from nexclash import nxb                # a picture pack's INF1 key on that .nxc (docs/formats/NXB.md)
+        cpa = os.path.join(work, 'nxc_default', os.path.splitext(os.path.basename(ez))[0] + '.nxc')
+        ib = nxb.inf1_check(open(cpa, 'rb').read(), open(ez, 'rb').read()) if os.path.exists(cpa) else ['no .nxc']
+        ok('nxb: INF1 nxb=<game_id> <fits> <choice> <bank>:<offset> after every menu key, read back, nothing the patch '
+           'gives changed, set again in place, past 252 bytes and malformed values refused', not ib, ib)
         for x in nxcout.multi_check(src, work, NEXCLASH, sys.executable, stage) + \
                 nxcout.proof_check(src, work, NEXCLASH, sys.executable, stage):
             if x[0] == 'SKIP':
@@ -1074,6 +2092,29 @@ def tools_check(src):
            tracker.calls[0x8200][0x8100] == 1 and tracker.parents[0x8200][0x8100] == 1 and
            tracker.pix[0x8200] == 1 and tracker.pix[0x8100] == 1,
            (dict(tracker.calls[0x8200]), dict(tracker.pix)))
+        # a 128K game that shows the shadow screen from the start keeps its own code and data in bank 5 from 0x4000
+        # (La Abadia del Crimen): writes there are not screen writes until the normal screen has been shown
+        class _Paged(list):
+            o7ffd = 0x1F                                            # bank 7 paged at 0xC000 and shown
+        pm = _Paged([0] * 65536)
+        st = survey.PlotTracker()
+        st.on_sim(SimpleNamespace(memory=pm, registers=[0] * 29))
+        st.on_write(0x4000, 1, 0x8000, pm)                          # the game's own data: not a pixel
+        st.on_write(0xC000, 1, 0x8000, pm)                          # the shown screen, bank 7
+        pix_shadow = sum(st.pix.values())
+        pm.o7ffd = 0x17                                             # the normal screen shown
+        st.on_write(0x4001, 1, 0x8000, pm)
+        gt = _gate.Gate()
+        pm.o7ffd = 0x1F
+        gt.on_write(0x4000, 1, 0x8000, pm)
+        gt.on_write(0xC000, 1, 0x8000, pm)
+        g_shadow = sum(gt.pixframe.values())
+        pm.o7ffd = 0x17
+        gt.on_write(0x4001, 1, 0x8000, pm)
+        ok('survey and gate: with the shadow screen shown from the start, 0x4000 writes are the game\'s data, bank 7\'s '
+           'are the screen; once the normal screen is shown 0x4000 counts again',
+           pix_shadow == 1 and sum(st.pix.values()) == 2 and g_shadow == 1 and sum(gt.pixframe.values()) == 2,
+           (pix_shadow, dict(st.pix), g_shadow, dict(gt.pixframe)))
         smd, r = survey.survey(ez, [er], os.path.join(work, 'survey'), stop=600, log=lambda m: None, full=True)
         rt = {x['routine']: x for x in r['routines']}
         ok('survey.md lists the shared lessons that fit the measured facts (docs/kb/lessons)',
@@ -1083,6 +2124,40 @@ def tools_check(src):
            r['engine'] == 'chuckie' and r['plain']['boot'].startswith('OK') and r['routines'][0]['routine'] == 43899 and
            rt[43899]['calls'] == 1059 and rt.get(40000, {}).get('calls') == 814 and
            len(rt[40000]['callers_seen']) == 6 and rt[40000]['T_median'] == 665, r['routines'][:2])
+        from nexclash import surveypred, kb as _kb  # measured predicates (STANDARD 5): conservative, cut-short replay
+        pv = {x['predicate']: x['value'] for x in r.get('predicates', [])}
+        m = r.get('measured', {})
+        ok('survey predicates (600 frames): LD A,R in RAM 3 / 3 and run at 45394 -> R unknown; ISR slots 3-7, '
+           'not whole -> slot unknown; 3043 attribute writes -> unknown; kb entry keeps them',
+           pv == dict.fromkeys(surveypred.MEASURED, 'unknown') and m.get('ld_a_r_in_ram') == [3, 3] and
+           m.get('ld_a_r_run') == {'45394': 1} and sorted(m.get('isr_slots', {})) == ['3', '4', '5', '6', '7'] and
+           m.get('attr_writes') == 3043 and m.get('whole') is False and not surveypred.selfcheck() and
+           _kb.from_survey(r).get('predicates') == r.get('predicates'), (m, pv, surveypred.selfcheck()))
+        # survey: the suitability warning, the printer buffer line (blind build test, 2026-12)
+        fa = survey.figure_activity
+        moving = {f: 40 for f in range(0, 3000, 2)}                  # a figure redrawn every other frame
+        bursts = {f: 2000 for f in range(0, 3000, 500)}              # a picture every 10 s ...
+        bursts.update({f: 8 for f in range(3, 3000, 7)})             # ... and typed letters between
+        ok('survey: moving figures - redrawn through most seconds = likely; pictures in bursts + typed letters = none '
+           'seen (a WARNING to look, in a recording only); short or half-idle = unclear; Chuckie Egg = likely',
+           fa(moving, 3000)['verdict'] == 'likely' and fa(bursts, 3000)['verdict'] == 'none seen' and
+           fa(bursts, 600)['verdict'] == 'unclear' and fa({f: 40 for f in range(0, 900, 2)}, 3000)['verdict'] == 'unclear' and
+           'WARNING' in survey.figure_line(fa(bursts, 3000), 0.6, True) and
+           'WARNING' not in survey.figure_line(fa(bursts, 3000), 0.6, False) and
+           r['findings']['figures']['verdict'] == 'likely' and '- Moving figures: likely' in smd,
+           (fa(moving, 3000), fa(bursts, 3000), r['findings'].get('figures')))
+        from nexclash import memscan as _ms
+        pbs = _ms.Scanner()
+        pbs.on_read(0x5B10, 30000, None)                             # read first: the snapshot's byte is relied on
+        pbs.on_write(0x5B20, 0, 30000, None)
+        pbs.on_read(0x5B20, 30003, None)                             # written first: the game's own value
+        pj = {}
+        pl = survey.memory_notes(pbs, 100, 100, True, pj)
+        ok('survey: printer buffer line - a byte read before it is written warns (NEXLOAD, keep_printer_buffer, no tail '
+           'at 0x5B00), --stop is named as the limit of "untouched"; Chuckie Egg does not touch it',
+           pj['printer_buffer'] == {'read': 2, 'written': 1, 'executed': 0, 'read_before_write': 1, 'first': 0x5B10} and
+           'keep_printer_buffer' in pl[1] and '--stop 100' in pl[0] and
+           r['printer_buffer']['read'] == 0 and '- Printer buffer 0x5B00-0x5BFF: not touched' in smd, (pj, r.get('printer_buffer')))
 
         # survey findings, routine fingerprints, the research database (nexclash/kb.py) and result reuse
         from nexclash import kb
@@ -1221,6 +2296,36 @@ def automap_off_check(src, work, ok):
     except ValueError:
         refused = True
     ok('automap off: a window that is not zero is refused', refused)
+    automap_failed_verify_check(old, work, ok)
+
+
+def automap_failed_verify_check(old, work, ok):
+    """buildcore.cmd_auto finishes the outputs (automap off) also when auto returns False (a failed verification):
+    a stand-in auto writes an unfinished build and fails; the build must come out finished and the status stay False.
+    Negative control: the same run with finish_outputs disabled leaves the build unfinished, and the check sees it."""
+    from unittest.mock import patch
+    from nexclash import buildcore as bc, z80tonex as zt
+    out = os.path.join(work, 'automap_failed_verify')
+    os.makedirs(out, exist_ok=True)
+    nex = os.path.join(out, 'game.nex')
+
+    def failing_auto(a):
+        open(nex, 'wb').write(old)
+        return False
+
+    def run(finish):
+        a = type('A', (), {'z80': os.path.join(work, 'game.z80'), 'out': out})()
+        with patch.object(bc, '_cmd_auto', failing_auto), patch.object(bc, 'finish_outputs', finish), \
+                patch('sys.stdout', io.StringIO()):
+            r = bc.cmd_auto(a)
+        got = open(nex, 'rb').read()
+        return r, got == zt.automap_off(old) and got != old
+
+    real = bc.finish_outputs
+    r, done = run(lambda paths, since=None, z80=None: real(paths, since))   # no .z80: NEXLOAD's check needs one
+    r0, done0 = run(lambda *x, **k: None)
+    ok('automap off: applied when verification fails (status stays failed); negative: without it the build is '
+       'unfinished and seen', r is False and done and r0 is False and not done0, (r, done, r0, done0))
 
 
 def rom3_v210_check(src, work, ok):
@@ -1780,7 +2885,7 @@ def record_is_new(name):
 
 def contributor_gate(flags, game):
     """None when the run is allowed, else the reason it is not (no push access)."""
-    if flags & {'--plan', '--canary', '--smoke', '--tools'} and not flags & {'--affected', '--full'}:
+    if flags & {'--plan', '--canary', '--smoke', '--tools', '--dispatch-check'} and not flags & {'--affected', '--full'}:
         return None
     if game and record_is_new(game) and not flags & {'--affected', '--full'}:
         return None
@@ -1799,28 +2904,63 @@ def _arg(name, default=None):
     return sys.argv[sys.argv.index(name) + 1] if name in sys.argv[:-1] else default
 
 
+def no_reference_line(src):
+    """The one line printed when there is no reference folder (instead of the docstring)."""
+    return ('selftest: no reference folder%s: the game files these runs need are missing. Set NEXCLASH_REFERENCE to that folder or pass it '
+            'as FOLDER (without game data: --rules, --tools-ci, --help).' % (' (%s)' % src if src else ''))
+
+
 def main():
-    vals = {_arg(x) for x in ('--game', '--jobs')}
+    global QUICK, WORKDIR
+    vals = {_arg(x) for x in ('--game', '--jobs', '--quick', '--work')}
     pos = [x for x in sys.argv[1:] if not x.startswith('--') and x not in vals]
     src = reference_dir(pos)
     flags = set(x for x in sys.argv[1:] if x.startswith('--'))
     known = {'--plan', '--full', '--smoke', '--canary', '--tools', '--game', '--affected', '--verify',
-             '--stamp', '--jobs', '--human'}
+             '--stamp', '--jobs', '--human', '--quick', '--work', '--rules', '--tools-ci', '--adopt-dispatch',
+             '--dispatch-check'}
     if '-h' in sys.argv[1:] or flags - known:   # an unknown flag used to start a release run
         print(__doc__)
         bad = sorted(flags - known - {'--help'})
         return 2 if bad else 0
+    if '--rules' in flags:                      # no game data: the dependency rule (CI runs it on every pull request)
+        bad = dependency_rule_check()
+        print(chr(10).join(bad) or 'dependency rule: OK')
+        return 1 if bad else 0
+    if '--tools-ci' in flags:                   # no game data, whatever folder is given
+        pl = tools_ci_planted()
+        print(chr(10).join(pl) or 'tools-ci planted tests: OK')
+        return 1 if pl else tools_ci()
     if '--plan' in flags:
-        items, _ = R.plan(full='--full' in flags)
+        items, now_all = R.plan(full='--full' in flags)
         for r, act, why in items:
             print('%-9s %-24s %s' % (act, r['name'], why))
+        print('\n'.join(R.summary(items, now_all)))
         return 0
+    if '--quick' in flags:
+        q = _arg('--quick') or ''
+        if not q.isdigit() or not int(q) or not {'--game', '--verify'} <= flags or flags & {'--stamp', '--affected', '--full'}:
+            print('selftest: --quick N is the working loop for one game: `python selftest.py --game NAME --verify --quick 2000`.\n'
+                  'It replays only the first N frames, so it proves nothing and never stamps: --stamp needs the full run\n'
+                  '(`python selftest.py --game NAME --verify --stamp`, once, on the finished build).')
+            return 2
+        QUICK = int(q)
+    if '--work' in flags:
+        WORKDIR = os.path.abspath(_arg('--work') or '')
+        os.makedirs(WORKDIR, exist_ok=True)
+        ig = os.path.join(WORKDIR, '.gitignore')
+        if not os.path.exists(ig):              # the run folder holds copies of the game files: never committed
+            open(ig, 'w').write('*\n')
     gate = contributor_gate(flags, _arg('--game'))
     if gate:
         print(gate)
         return 3
+    if '--dispatch-check' in flags and not os.path.isdir(src):
+        print('selftest: --dispatch-check needs the reference folder (the snapshots the records name): set NEXCLASH_REFERENCE '
+              'or pass FOLDER. It is a maintainer check; without game data `--tools-ci` tests its logic on made-up rows.')
+        return 1
     if not os.path.isdir(src):
-        sys.exit(__doc__)
+        sys.exit(no_reference_line(src))
     if '--smoke' in flags:
         smoke(src)
     if '--canary' in flags:
@@ -1829,6 +2969,17 @@ def main():
         bad = tools_check(src)
         print('TOOLS %s' % ('PASSED' if not bad else 'FAILED'))
         return 1 if bad else 0
+    if '--dispatch-check' in flags:
+        t0 = time.time()
+        bad, notes = dispatch_check(src)
+        print('\n'.join(notes + ['FAIL ' + b for b in bad]))
+        print('DISPATCH-CHECK %s (%.0f s)' % ('FAILED: %d problem(s)' % len(bad) if bad else 'PASSED', time.time() - t0))
+        return 1 if bad else 0
+    if '--adopt-dispatch' in flags:
+        print('adopted: %d current checked stamp(s) now carry their dispatch digest' % adopt_dispatch(src))
+        return 0
+    if dispatch_gate(flags, src):          # --affected / --full: the dispatch check first; a problem ends the run, nothing stamped
+        return 1
     items, now_all = R.plan(full='--full' in flags)
     game = _arg('--game')
     if game:
@@ -1848,7 +2999,7 @@ def main():
     for r, act, why in items:
         if act == 'none':
             print('--   %s: %s' % (r['name'], why))
-    work = tempfile.mkdtemp(prefix='nexclash_selftest_')
+    work = tempfile.mkdtemp(prefix='nexclash_selftest_', dir=WORKDIR)
     fails, skipped, passed, failed = 0, [], [], []
     human = '--human' in flags
     jobs = int(_arg('--jobs', '1'))
@@ -1879,7 +3030,10 @@ def main():
         today = datetime.date.today().isoformat()
         for rec, act in passed:
             r = R.load(rec['name'])
-            R.stamp(r, 'verified' if act == 'reverify' else 'checked', now_all[rec['name']], today)
+            now, extra = stamp_dispatch(r, now_all[rec['name']], src)
+            if act == 'reverify' and rec.get('_visible'):
+                extra = dict(extra or {}, visible_colour=rec['_visible'])
+            R.stamp(r, 'verified' if act == 'reverify' else 'checked', now, today, extra)
             R.save(r)
         print('stamped: %s' % ', '.join('%s (%s)' % (r['name'], 'verified' if a == 'reverify' else 'checked')
                                         for r, a in passed) or 'nothing')
@@ -1890,7 +3044,10 @@ def main():
         print('SKIPPED: %s' % '; '.join(skipped))
     res = 'FAILED: %d problem(s)' % fails if fails else 'PASSED' if not skipped else \
         'PASSED for the games run (%d skipped)' % len(skipped)
-    print('SELFTEST %s (%s)' % (res, work))
+    if QUICK:
+        print('QUICK run: first %d frames of each recording. Not a verification, nothing stamped; the finished build '
+              'needs the full run once: python selftest.py --game %s --verify --stamp' % (QUICK, game))
+    print('SELFTEST %s (run folder, reports and logs: %s)' % (res, work))
     return 1 if fails else 2 if skipped else 0
 
 

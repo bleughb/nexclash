@@ -1,0 +1,18 @@
+{
+ "game": "lightforce",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-07",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "3",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}

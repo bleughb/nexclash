@@ -37,27 +37,15 @@ from . import tid_layer2 as TL
 from .identify import identify
 from .sprites import patterns_for
 from .verify import REGS as CMP        # registers compared (verify.py's: all but R, T, MEMPTR)
+from .detectors import fwd128__flat as _flat
 
 SOUND_TICK = 0x6176         # CALL 24950 at 0xF8ED in the game ISR: pages bank 3, CALL 0xC003 (the AY player)
 PRINTER = (0x5B00, 0x5C00)  # 128K ROM 0's paging routines: the tail at 0x5B00, the latch at 0x5BFF; game access fails
 LATCH = 0x5BFF
-FWD = {'plotter': 56705, 'plot_site': 63940, 'eraser': 57020, 'wipe': 61865, 'box': 62343, 'isr_hide_call': 63725,
-       'frame_table': 57183, 'undo_buffer': 57083}
 DECISIONS = {'engine': 'fwd128', 'base': "Dean's generic TID build (build.TidPatch, templates.json slot1 hooks, identify's "
              "profile)", 'input': 'the 128K release (AY music from bank 3 in the game ISR)',
              'strategy': 'altrom: hooks at 0x386E in alt ROM image 1 (Sinclair\'s ROM + the hook bytes); tail at 0x5B00 '
                          'and the speed latch at 0x5BFF in the printer buffer the game never touches; plot hook at 28 MHz'}
-
-
-def _flat(banks):
-    return [0] * 0x4000 + list(banks[5]) + list(banks[2]) + list(banks[0])
-
-
-def is_fwd128(snap):
-    if snap.machine != '128K':
-        return False
-    prof = identify(_flat(snap.memory.banks))
-    return bool(prof.get('ok')) and prof.get('engine') == 'tid' and all(prof.get(k) == v for k, v in FWD.items())
 
 
 def load_profile(snap):

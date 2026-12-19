@@ -1,0 +1,247 @@
+{
+ "name": "karnov",
+ "order": 432,
+ "game": "Karnov",
+ "doc": "karnov.md",
+ "engine": "karnov",
+ "reference": "karnov",
+ "inputs": {
+  "snapshot": {
+   "name": "karnov.z80",
+   "md5": "4417d345e7135a0ec71abebb3d7f6f11",
+   "path": "karnov/karnov.z80",
+   "note": "the 48K game, a snapshot taken in play (forest stage)"
+  },
+  "recordings": [
+   {
+    "name": "karnov.rzx",
+    "md5": "4d5191dcd2896d95c683aed728a121ef",
+    "path": "karnov/karnov.rzx",
+    "role": "human-played: 10,287 frames of the first stretch (forest, house, castle wall)"
+   }
+  ]
+ },
+ "modules": [
+  "karnov"
+ ],
+ "own_modules": [
+  "karnov"
+ ],
+ "data": [
+  "docs/profiles/karnov.json",
+  "asm/karnov_hooks.asm",
+  "docs/sites/karnov.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_pcache.asm",
+  "asm/lib/hlib_dma.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "karnov.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto replays the recording with an event at the start of the plot loop, every figure plot (the note hook inside the plotter), the frame wait and the commit: the patched hook against the original's code from the same state (registers but R and T, all RAM but the back buffer, attribute map and the plotter's scratch words, ports), each noted figure's chunk pixels against the pixels the game's own plotter stores on a copy whose buffer and attribute map read 0, the committed sprites (pattern through the content cache, colour, place) against the list; unit cases (every figure stream at the window's edges, fall-backs, the commit from random lists, the wait hook, setup, page tables) and negative controls."
+ },
+ "outputs": {
+  "plain": {
+   "file": "karnov.nex",
+   "md5": "179986522d1dad0fec84155fcbf84c71"
+  },
+  "sprites": {
+   "file": "karnov_sprites.nex",
+   "md5": "925333b45cb8210eeedf50becb411334"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Karnov",
+  "engine_col": "karnov (karnov.md)",
+  "build": "karnov_sprites.nex (every figure of the plot loop as 16 x 16 4-bit sprites, one colour per figure type; scenery, HUD and text from the game's own buffer copy)",
+  "software": "replay of 1 recording (see the verify)",
+  "hardware": "none",
+  "next": "owner play of the build; the first stretch only: later levels, bosses, death and menus not covered"
+ },
+ "checks": [
+  "asm2profile:karnov"
+ ],
+ "techniques": [
+  {
+   "application": "karnov.figures",
+   "id": "patch.ink-rectangle-sprites",
+   "revision": 2,
+   "target": "every plot-loop figure as 16 x 16 chunk sprites (the compiled stream decoded at build), one colour per figure type; the buffer plot skipped",
+   "phases": []
+  },
+  {
+   "application": "karnov.patterns",
+   "id": "optimise.pattern-cache",
+   "revision": 4,
+   "target": "255 distinct chunks over 69 streams, at most 22 distinct per pass: rows of two chunks through the shared content cache, the source page mapped over MMU slot 5 inside the commit only",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/karnov.md"
+   ],
+   "coverage": "the one recording: 10,287 frames",
+   "result": "frame-wait with a game tick every 3-6 frames; the hooks plus commit cost is measured by the verify"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/karnov.md"
+   ],
+   "coverage": "the whole recording: reads of the buffer and attribute map by code address",
+   "result": "only the copier and the whole-buffer scroll copies read figure pixels; the attribute map is read by the hit-flash routine only (dropped)"
+  },
+  "decision": "sprites over the game's own buffer copy: figure plots noted as 16 x 16 chunks, the stream plot skipped, patterns through the content cache, sprites shown after the copier",
+  "next_experiment": "an owner play of the build; the hit flash and the colour-clash cutout are dropped on purpose"
+ },
+ "results": [
+  {
+   "application": "karnov.figures",
+   "check": "verify replay of the recording against the original code and the plotter's own pixels",
+   "scope": "this recording: the first stretch (forest, house, castle wall); not later levels, bosses past those met, death, menus",
+   "evidence": "games/karnov.md",
+   "status": "pass",
+   "build": "cfcaabcb"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/karnov_hooks.asm": "5bc4d80741c54397",
+   "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
+   "asm/lib/hlib_pcache.asm": "e312737f71ce583c",
+   "docs/profiles/karnov.json": "91dbf297ebcafeaf",
+   "docs/sites/karnov.json": "bd55a8a099446573",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "755b3d290d6eaaeb",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "854150fcbbb287f0",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "3e9110eab139a7d8",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/karnov.py": "5e8c141063aadd26",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "0305665698ff7325",
+   "proof": "e13afce3c677e517",
+   "rom": "sinclair",
+   "dispatch": "578a1091ac2c8435"
+  },
+  "date": "2026-12-13",
+  "accepted": "karnov"
+ },
+ "checked": {
+  "deps": {
+   "asm/karnov_hooks.asm": "5bc4d80741c54397",
+   "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
+   "asm/lib/hlib_pcache.asm": "e312737f71ce583c",
+   "docs/profiles/karnov.json": "91dbf297ebcafeaf",
+   "docs/sites/karnov.json": "bd55a8a099446573",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "131ac1afb4a69d6b",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "6b770bafdbee3e54",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/karnov.py": "5e8c141063aadd26",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "0305665698ff7325",
+   "proof": "e13afce3c677e517",
+   "rom": "sinclair",
+   "dispatch": "ae953c614fb4a90e"
+  },
+  "date": "2026-12-13",
+  "accepted": "karnov"
+ }
+}

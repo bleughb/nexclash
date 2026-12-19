@@ -1,0 +1,54 @@
+{
+ "game": "Bubble Bobble",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/bubble_bobble.json signature, docs/kb/games/bubble_bobble.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_8d72",
+   "addr": "0x8D72",
+   "bytes": "f3f5c5d5e5dde5d908",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_a2d5",
+   "addr": "0xA2D5",
+   "bytes": "fd7e06cd5c9f8716005fdd2100fddd19fd5e00fd5601fd7e05cd5c9f3204a3",
+   "mask": "ffffffff0000ffff00ffffff0000ffffffffffffffffffffffff0000ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a2fb",
+   "addr": "0xA2FB",
+   "bytes": "0608dd6601dd7e00c62a6f1ab6772c131ab677132d2410f3c9",
+   "mask": "ff00ffffffffffffff00ffffffffffffffffffffffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.sig_a461",
+   "addr": "0xA461",
+   "bytes": "fd7e02fec0d2d9a5",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.sig_a600",
+   "addr": "0xA600",
+   "bytes": "fd7e05fd77036f1f1f1fe61f4f7dd9e606c2f3a6",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_a8c1",
+   "addr": "0xA8C1",
+   "bytes": "11005b3a39a8874f0600dd2100fddd093e0408dd6e00dd6601010000093e08eb",
+   "mask": "ff0000ff0000ffffff00ffff0000ffffff00ffffffffffffffff0000ffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a929",
+   "addr": "0xA929",
+   "bytes": "876f26001100fd195e23562adba819eb2100a0193e08e5d5eda0eda0eda0eda0",
+   "mask": "ffffff00ff0000ffffffffff0000ffffff0000ffff00ffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

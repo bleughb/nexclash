@@ -1,0 +1,352 @@
+{
+ "game": "Eugene - Lord of the Bathroom (Miner Tech, a Manic Miner hack; 128K snapshot, 48K game with bank 0 as extra RAM)",
+ "machine": "128K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0x8FF4",
+   "bytes": "0610cb411a2804a6c01ab6772c13cb41",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the 16x16 figure plotter: HL buffer or screen address, DE graphic (2 bytes a row), C bit 0 = AND collision test then OR; B rows. Not patched: its CALL sites are"
+  },
+  {
+   "name": "plotter.exit",
+   "addr": "0x9026",
+   "bytes": "afc93a0784",
+   "mask": "ffffffffff",
+   "note": "the plotter's normal return: XOR A / RET (a collision returns NZ earlier); the next routine starts here"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0x873F",
+   "bytes": "21005e11005c010002edb0",
+   "mask": "ffffffffffffffffffffff",
+   "note": "top of the per-pass loop (about 4 frames, no frame sync, interrupts off): LDIR 0x5E00 to 0x5C00 (clean to dirty attributes), then 0x7000 to 0x6000 (clean to dirty pixels)"
+  },
+  {
+   "name": "local.cavern.load",
+   "addr": "0x8A75",
+   "bytes": "dd21005e3e70329c8a",
+   "mask": "ffffffffffffffffff",
+   "note": "draws the cavern from its cell map into 0x7000 (clean pixels) and 0x5E00; its tail (0x8AA9-0x8AAF) runs the room-specific extras: room 6 picture, Willy graphic copy, per-room patches"
+  },
+  {
+   "name": "local.call.cavern_load",
+   "addr": "0x86AD",
+   "bytes": "cd758a210050110150",
+   "mask": "ffffffffffffffffff",
+   "note": "CALL of the cavern load; patched: CALL e_cav, which runs the load FIRST and then builds the sprite patterns and palette (the load copies the Willy graphic)"
+  },
+  {
+   "name": "local.call.plot.guardian_h",
+   "addr": "0x8DEB",
+   "bytes": "cdf48fc2068d1107",
+   "mask": "ffffffffffffffff",
+   "note": "horizontal guardian plot (E = frame * 32, bit 7 set in rooms 7 and up except 9 and 15), (IY+0) the paint; patched: CALL to the hook"
+  },
+  {
+   "name": "local.call.plot.eugene",
+   "addr": "0x8E39",
+   "bytes": "cdf48fc2068d3adc",
+   "mask": "ffffffffffffffff",
+   "note": "Eugene plot (room 4 only in this game); patched"
+  },
+  {
+   "name": "local.call.plot.skylab",
+   "addr": "0x8EC9",
+   "bytes": "cdf48fc2078dfd7e",
+   "mask": "ffffffffffffffff",
+   "note": "Skylab plot (room 13); patched"
+  },
+  {
+   "name": "local.call.plot.guardian_v",
+   "addr": "0x8F3B",
+   "bytes": "cdf48fc2068dfd7e",
+   "mask": "ffffffffffffffff",
+   "note": "vertical guardian plot (seen in rooms 8, 10, 11, 12, 14); patched"
+  },
+  {
+   "name": "local.call.plot.kong_fall",
+   "addr": "0x91D7",
+   "bytes": "cdf48f212c84cdfe",
+   "mask": "ffffffffffffffff",
+   "note": "falling Kong plot, solid (never reached in the recording); patched as in Manic Miner"
+  },
+  {
+   "name": "local.call.plot.item",
+   "addr": "0x8FAB",
+   "bytes": "cdd592fd23fd23fd",
+   "mask": "ffffffffffffffff",
+   "note": "item plot: CALL 0x92D5 (8 rows, overwrites), DE the screen address, (IY+0) the paint; patched"
+  },
+  {
+   "name": "local.load.portal",
+   "addr": "0x8FEF",
+   "bytes": "2ab2800e000610cb41",
+   "mask": "ffffffffffffffffff",
+   "note": "LD HL,(portal address) before the portal plot (C = 0, overwrites); patched: CALL to the hook, which shows the portal sprite"
+  },
+  {
+   "name": "local.load.willy",
+   "addr": "0x927F",
+   "bytes": "3a6880dd2683dd6f",
+   "mask": "ffffffffffffffff",
+   "note": "first instruction of the Willy OR-plot loop (LD A,(Willy position)); patched: the hook shows Willy and replays the load"
+  },
+  {
+   "name": "local.blit.pixels",
+   "addr": "0x87A2",
+   "bytes": "210060110040010010edb0",
+   "mask": "ffffffffffffffffffffff",
+   "note": "pixel copy 0x6000 to the screen (4096 bytes); patched: HL = 0x7000 and the unused sprites are hidden"
+  },
+  {
+   "name": "local.blit.attrs",
+   "addr": "0x87C8",
+   "bytes": "21005c110058010002edb0",
+   "mask": "ffffffffffffffffffffff",
+   "note": "attribute copy 0x5C00 to the screen (512 bytes) after the extra-life fill (0x87B0-0x87C6); patched: source 0x5E00 (the animated room 15 and the extra-life fill are the exceptions)"
+  },
+  {
+   "name": "local.hide.title",
+   "addr": "0x85E6",
+   "bytes": "21004011014001ff17",
+   "mask": "ffffffffffffffffff",
+   "note": "title screen clear: LD HL,screen; patched: hides all sprites"
+  },
+  {
+   "name": "local.hide.gameover",
+   "addr": "0x8963",
+   "bytes": "21004011014001ff0f",
+   "mask": "ffffffffffffffffff",
+   "note": "game-over screen clear: LD HL,screen; patched: hides all sprites"
+  },
+  {
+   "name": "local.hide.ending",
+   "addr": "0x9040",
+   "bytes": "116082210e4ccdf48f",
+   "mask": "ffffffffffffffffff",
+   "note": "end sequence figures (direct to the screen, room 15): LD DE,graphic; patched: hides all sprites (the end figures stay on the ULA)"
+  },
+  {
+   "name": "local.plot.portal",
+   "addr": "0x8FC5",
+   "bytes": "2ab0803a6c80bd20",
+   "mask": "ffffffffffffffff",
+   "note": "portal check and paint (0x8FDF), then the portal plot (0x8FEF); called once a pass AFTER the room-15 animation LDIR"
+  },
+  {
+   "name": "local.hack.room_anim",
+   "addr": "0x8D73",
+   "bytes": "3a1892fe01cc239c3a1892",
+   "mask": "ffffffffffffffffffffff",
+   "note": "Eugene-hack routine, room 15 only: every pass copies one of four 512-byte attribute sets into the dirty attribute buffer 0x5C00 (all 512 cells, after the figures are painted, before the portal paint)"
+  },
+  {
+   "name": "local.hack.willy_gfx_load",
+   "addr": "0x9BDD",
+   "bytes": "21dc93110082010001ed",
+   "mask": "ffffffffffffffffffff",
+   "note": "Eugene-hack: copies 256 bytes (the Willy frames) from bank-0 data to 0x8200 at the end of every cavern load; room 8 loads another set (0x9BE9) from 0x859E"
+  },
+  {
+   "name": "local.hack.room6_clean",
+   "addr": "0x858C",
+   "bytes": "3a0784fe06c02100f0110070010010ed",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "Eugene-hack: room 6 only, LDIR 4096 bytes from 0xF000 (bank 0 data) into the clean pixel layer 0x7000 at the end of the cavern load"
+  },
+  {
+   "name": "local.hack.anim_step",
+   "addr": "0x9C2F",
+   "bytes": "3a18923cfe05cca08d321892",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "Eugene-hack: advances the room-15 animation phase 1..4 (0x9218) every fifth pass (counter 0x9219)"
+  },
+  {
+   "name": "local.var.cavern",
+   "kind": "value",
+   "value": "0x8407",
+   "note": "the current cavern number 0-15 in this game (all 16 played in the recording)"
+  },
+  {
+   "name": "local.var.bg_attr",
+   "kind": "value",
+   "value": "0x8020",
+   "note": "the cavern background attribute (paper, BRIGHT bit)"
+  },
+  {
+   "name": "local.var.items_left",
+   "kind": "value",
+   "value": "0x8074",
+   "note": "items still to collect (0 = portal open; Eugene turns white while any are left)"
+  },
+  {
+   "name": "local.var.item_paper",
+   "kind": "value",
+   "value": "0x8075",
+   "note": "the item paper attribute of the cavern (first item)"
+  },
+  {
+   "name": "local.var.frame_ctr",
+   "kind": "value",
+   "value": "0x80BD",
+   "note": "air counter: down 4 a pass; bits 2-4 drive colour cycling and the portal flash"
+  },
+  {
+   "name": "local.var.portal_attr",
+   "kind": "value",
+   "value": "0x808F",
+   "note": "the portal attribute (bit 7 FLASH when all items are taken)"
+  },
+  {
+   "name": "local.var.portal_pos",
+   "kind": "value",
+   "value": "0x80B2",
+   "note": "the portal buffer address (word)"
+  },
+  {
+   "name": "local.willy.record",
+   "kind": "value",
+   "value": "0x8068",
+   "note": "Willy record: +0 position byte (x*2 + bit), +1 frame (low 2 bits), +2 direction (bit 0), +4 cell address low byte (column in bits 0-4)"
+  },
+  {
+   "name": "local.gfx.portal",
+   "kind": "value",
+   "value": "0x8090",
+   "note": "portal graphic, 32 bytes"
+  },
+  {
+   "name": "local.gfx.item",
+   "kind": "value",
+   "value": "0x80B4",
+   "note": "item graphic, 8 bytes"
+  },
+  {
+   "name": "local.gfx.eugene",
+   "kind": "value",
+   "value": "0x80E0",
+   "note": "Eugene graphic, 32 bytes"
+  },
+  {
+   "name": "local.gfx.guardian",
+   "kind": "value",
+   "value": "0x8100",
+   "note": "guardian frames, 8 x 32 bytes, in the cavern record loaded to 0x8000-0x81FF"
+  },
+  {
+   "name": "local.gfx.kong",
+   "kind": "value",
+   "value": "0x8140",
+   "note": "Kong falling frames (two, 32 bytes), inside the guardian block"
+  },
+  {
+   "name": "local.gfx.willy",
+   "kind": "value",
+   "value": "0x8200",
+   "note": "Willy frames, 8 x 32 bytes; REWRITTEN at the end of every cavern load by the Eugene hack (0x9BDD, and 0x9BE9 for room 8)"
+  },
+  {
+   "name": "local.buf.attr_dirty",
+   "kind": "value",
+   "value": "0x5C00",
+   "note": "the attribute buffer the figures are painted into and the game reads (512 cells)"
+  },
+  {
+   "name": "local.buf.attr_clean",
+   "kind": "value",
+   "value": "0x5E00",
+   "note": "the clean attribute layer behind it (512 cells): the cavern as loaded"
+  },
+  {
+   "name": "local.buf.pix_dirty",
+   "kind": "value",
+   "value": "0x6000",
+   "note": "the pixel buffer the plotters draw into and read for collision (top two thirds, 4096 bytes)"
+  },
+  {
+   "name": "local.buf.pix_clean",
+   "kind": "value",
+   "value": "0x7000",
+   "note": "the clean pixel layer behind it: the cavern as loaded, with conveyors and crumbling floors applied"
+  },
+  {
+   "name": "local.var.anim_phase",
+   "kind": "value",
+   "value": "0x9218",
+   "note": "room 15 animation phase 1..4: which attribute set the next pass copies"
+  },
+  {
+   "name": "local.var.anim_count",
+   "kind": "value",
+   "value": "0x9219",
+   "note": "room 15 pass counter 1..4; the phase advances when it would reach 5 and the counter restarts at 1"
+  },
+  {
+   "name": "local.anim.set_a",
+   "kind": "value",
+   "value": "0x95DC",
+   "note": "room 15 attribute set for phase 1 (512 bytes)"
+  },
+  {
+   "name": "local.anim.set_b",
+   "kind": "value",
+   "value": "0x97DC",
+   "note": "room 15 attribute set for phases 2 and 4"
+  },
+  {
+   "name": "local.anim.set_c",
+   "kind": "value",
+   "value": "0x99DC",
+   "note": "room 15 attribute set for phase 3"
+  },
+  {
+   "name": "local.hook.counter",
+   "kind": "value",
+   "value": "0x5BFE",
+   "note": "hook state byte: sprites used this pass. NOT 0x5BFF: the game reads that byte (a Willy cell test at the top left corner), and the printer buffer is untouched elsewhere"
+  },
+  {
+   "name": "local.plot.item_rows",
+   "addr": "0x92D5",
+   "bytes": "7e12231410fac950",
+   "mask": "ffffffffffffffff",
+   "note": "the item plotter: 8 rows, DE = graphic... HL = screen/buffer address; the hook jumps into it after setting the sprite"
+  },
+  {
+   "name": "local.loop.copied",
+   "addr": "0x8755",
+   "bytes": "cd0f8d3a5a84b7cc",
+   "mask": "ffffffffffffffff",
+   "note": "first instruction after the two clean-to-dirty LDIRs of the pass: the verifier snapshots the clean pixels here"
+  },
+  {
+   "name": "local.stop.pixels",
+   "addr": "0x87B1",
+   "bytes": "28153d3258840707",
+   "mask": "ffffffffffffffff",
+   "note": "where the pixel blit routine run ends for the per-site comparison (past the pixel LDIR and the extra-life test)"
+  },
+  {
+   "name": "local.stop.attrs",
+   "addr": "0x92D1",
+   "bytes": "292906087e122314",
+   "mask": "ffffffffffffffff",
+   "note": "where the attribute blit run ends for the per-site comparison (the HUD print after the attribute LDIR)"
+  },
+  {
+   "name": "local.setup_call",
+   "kind": "value",
+   "value": "0xD000",
+   "note": "where the stub bank holds the setup routine (stub bank + 0x1000, mapped at slot 6)"
+  },
+  {
+   "name": "local.ending.graphic",
+   "kind": "value",
+   "value": "0x8260",
+   "note": "the graphic address the end-sequence hook site loads into DE (the replaced LD DE,nn operand): the first end figure"
+  }
+ ]
+}

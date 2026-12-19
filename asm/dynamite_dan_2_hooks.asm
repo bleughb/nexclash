@@ -40,6 +40,12 @@ RING    EQU 27170       ; the game's "attribute = D -> 0" cell routine
         IFNDEF PAD
 PAD     EQU 0           ; e_ring's pad: PAD x DJNZ at 28 MHz
         ENDIF
+; Enhanced colours (DEFINE ENHANCED, asm/dynamite_dan_2_enhanced.asm): the same entry points; the hook page adds
+NS      EQU 0x048A      ; the number of composed states (the build's)
+OLD7    EQU 0x048B      ; MMU slot 7 at entry
+PLN     EQU 0x048C      ; 2 bytes: the window's pen plane (at 0xE000)
+HT      EQU 0x0800      ; window sums: HT + 32 (9 c + k) + 2 s = s1, s2 of state s, copy c, row offset k (0-8)
+PT      EQU 0x0D00      ; planes: PT + 16 s + 4 c = page, address (lo, hi) at 0xE000
 ; R: read at entry, set to entry + D before the exit (bits 6:0; measured on the verifier, hooklib.r_check)
 D_SITE  EQU 0x7F & -6   ; e_dan, e_room, e_bg, e_rst: entry read after JP + PUSH AF + LD A,R; POP AF, the displaced
                         ; instruction and JP after LD R,A
@@ -176,7 +182,12 @@ dn_next:  ld hl,RR
         add a,a
         ld bc,0x303B
         out (c),a
+        IFDEF ENHANCED
+        jp ex_pat               ; the painted pose, or back to dn_emit (same length as LD DE,MIMG)
+        ELSE
         ld de,MIMG
+        ENDIF
+dn_emit:
         call two                ; TL: columns 0, 1, rows 0-15
         ld e,(MIMG+64) & 255
         call one                ; TR: column 2, rows 0-15
@@ -184,6 +195,7 @@ dn_next:  ld hl,RR
         call two                ; BL: rows 16-31
         ld e,(MIMG+80) & 255
         call one                ; BR
+dn_attr:
 ; the attributes: X = 8 L + 32, Y = 8 H + 32 (9 bits each; a row of 255 is one cell above the screen)
         ld a,(CUR)
         add a,a
@@ -390,6 +402,229 @@ hideall:
         cp 8
         jr nz,.h
         ret
+
+        IFDEF ENHANCED
+; ---- Enhanced colours: Dan's painted pose (games/dynamite_dan_2.md "Version 1.1") ---------------------------------
+; The window (the 96 bytes the plot drew from, in copy c of the composed buffer 0x6500, row offset k) is found by its
+; Fletcher sum among the composer's states for that c and k. Found: each nonzero byte of the masked image takes its
+; four pattern bytes from the pose's pen plane (mapped at 0xE000 for the upload, MMU slot 7 put back after); a byte
+; the plot left out stays clear. Not found: the 1.0 upload (bright cyan).
+ex_pat: push ix
+        ld hl,(SRC)
+        ld de,-96
+        add hl,de               ; HL = the window
+        push hl
+        ld bc,0                 ; C = s1, B = s2 (mod 256)
+        ld e,12
+.h:     REPT 8
+        ld a,(hl)
+        add a,c
+        ld c,a
+        add a,b
+        ld b,a
+        inc hl
+        ENDR
+        dec e
+        jr nz,.h
+        pop hl
+        push bc
+        ld de,0x10000-0x6500
+        add hl,de
+        jp nc,ex_miss1          ; below the buffer
+        ld de,104
+        ld ixl,0
+.c:     and a
+        sbc hl,de
+        jr c,.k
+        inc ixl
+        ld a,ixl
+        cp 4
+        jr c,.c
+        jp ex_miss1             ; past the fourth copy
+.k:     add hl,de               ; HL = k, IXL = c
+        ld a,h
+        or a
+        jp nz,ex_miss1
+        ld a,l
+        cp 9
+        jp nc,ex_miss1          ; the window would reach the next copy
+        ld ixh,a                ; k
+        ld a,ixl
+        add a,a
+        add a,a
+        add a,a
+        add a,ixl
+        add a,ixh
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,HT
+        add hl,de               ; HL = HT + 32 (9 c + k)
+        pop bc
+        ld a,(NS)
+        ld e,a
+        ld d,0
+.s:     ld a,(hl)
+        inc l
+        cp c
+        jr nz,.n
+        ld a,(hl)
+        cp b
+        jr z,.f
+.n:     inc l
+        inc d
+        dec e
+        jr nz,.s
+        jp ex_miss
+.f:     ld a,d
+        add a,a
+        add a,a
+        add a,ixl
+        add a,a
+        add a,a
+        ld l,a
+        ld h,PT >> 8            ; HL = PT + 16 s + 4 c
+        ld e,(hl)               ; the plane's page
+        inc l
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a
+        ld a,ixh
+        add a,a
+        add a,a
+        add hl,a                ; + 4 k
+        ld (PLN),hl
+        ld bc,0x243B
+        ld a,0x57
+        out (c),a
+        inc b
+        in a,(c)
+        ld (OLD7),a
+        ld a,e
+neg_pl: nextreg 0x57,a
+        exx
+        push bc
+        push de
+        push hl
+        exx
+        ld de,MIMG
+        ld hl,(PLN)
+        call etwo               ; TL
+        ld e,(MIMG+64) & 255
+        ld hl,(PLN)
+        inc h
+        call eone               ; TR
+        ld e,(MIMG+16) & 255
+        ld hl,(PLN)
+        ld a,64
+        add hl,a
+        call etwo               ; BL
+        ld e,(MIMG+80) & 255
+        ld hl,(PLN)
+        inc h
+        ld a,64
+        add hl,a
+        call eone               ; BR
+        exx
+        pop hl
+        pop de
+        pop bc
+        exx
+        ld a,(OLD7)
+neg_mmu:
+        nextreg 0x57,a
+        pop ix
+        jp dn_attr
+ex_miss1:
+        pop bc
+ex_miss:
+        pop ix
+        ld de,MIMG
+        jp dn_emit
+
+; 16 rows of masked-image columns E and E + 32; HL = column E's pens (4 bytes a source byte, the next column + 128)
+etwo:   push hl
+        push de
+        exx
+        pop de
+        ld a,e
+        add a,32
+        ld e,a
+        pop hl
+        ld a,128
+        add hl,a
+        ld c,0x5B
+        exx
+        ld c,0x5B
+        ld ixl,16
+.r:     ld a,(de)
+        or a
+        jr z,.z0
+        outi
+        outi
+        outi
+        outi
+        jr .c1
+.z0:    out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        ld a,4
+        add hl,a
+.c1:    inc e
+        exx
+        ld a,(de)
+        or a
+        jr z,.z1
+        outi
+        outi
+        outi
+        outi
+        jr .c2
+.z1:    out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        ld a,4
+        add hl,a
+.c2:    inc e
+        exx
+        dec ixl
+        jr nz,.r
+        ret
+; 16 rows of column E and 8 clear pixels; HL = its pens
+eone:   ld c,0x5B
+        ld ixl,16
+.r:     ld a,(de)
+        or a
+        jr z,.z
+        outi
+        outi
+        outi
+        outi
+        xor a
+        jr .n
+.z:     out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        ld a,4
+        add hl,a
+        xor a
+.n:     out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        inc e
+        dec ixl
+        jr nz,.r
+        ret
+        ENDIF
 rom_end:
         ASSERT rom_end <= 0x3D00
 
@@ -398,7 +633,13 @@ rom_end:
         ORG 0xD000
 setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
         nextreg 0x40,1
+        IFDEF ENHANCED
+pal:    REPT 15                 ; pens 1-15 (1 = bright cyan, then the painting's colours): the build's values
+        nextreg 0x41,0
+        ENDR
+        ELSE
         nextreg 0x41,0x1F       ; index 1 = bright cyan (the owner's colour for Dan)
+        ENDIF
         nextreg 0x4B,0          ; 4-bit pixel 0 = transparent
         xor a
 .h:     nextreg 0x34,a
@@ -410,5 +651,7 @@ setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
         ret
 setup_end:
 
+        IFNDEF ENHANCED
         SAVEBIN "dd2_rom.bin",0x386E,rom_end-0x386E
         SAVEBIN "dd2_setup.bin",0xD000,setup_end-0xD000
+        ENDIF

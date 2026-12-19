@@ -1,29 +1,20 @@
 """Bruce Lee exact-entry sprites and optional externally supplied Enhanced scenery.
 The original plotter can retain its calculations while omitting its four display writes.
 """
+from . import sk as _sk
 import os,tempfile,hashlib,json
 from pathlib import Path
 from collections import Counter
-from . import z80tonex as zt,hooklib
+from . import enginekit, z80tonex as zt,hooklib
+from .detectors import bruce_lee_SITES as SITES, is_bruce_lee as is_bruce_lee
 CMP=hooklib.CMP_R
 SOURCE_MD5='6e088cc665d1cdbcd32effa061ad6e8e'
 COLOUR_MD5='eba01279d6c7bf307a28b25782aa2083'
 LOADING_MD5='fd3cce1f2481373716de0fed62335674'
 ENTRY=0xE200
 TAIL_ADDR=0x5B00
-SITES={0xC7D2:(bytes.fromhex('dd211ccb'),'h_commit',0xC7D6),
-       0xCAC0:(bytes.fromhex('21ddfc'),'h_gameover',0xCAC3),
-       0xC1F8:(bytes.fromhex('214060'),'h_roomdraw',0xC216),
-       0xC2EC:(bytes.fromhex('dd7e0a'),'h_copy',None),
-       0xC2AC:(bytes.fromhex('af320bfe'),'h_full',0xC2B0),
-       0xC3CB:(bytes.fromhex('dde5e1'),'h_plot',0xC3CE),
-       0xC2B8:(bytes.fromhex('2aa8fe'),'h_tile',0xC2BB),
-       0xD636:(bytes.fromhex('e511005d'),'h_lantern',0xD63A),
-       0xC16E:(bytes.fromhex('f33a03fe'),'h_room',0xC172),
-       0xC4BD:(bytes.fromhex('3e07320b60'),'h_title',0xC4C2)}
 INTERIORS={a+i for a,(old,_,_) in SITES.items()for i in range(1,len(old))}
 DRAW_WRITES={0xC45A:b'\x02',0xC47F:b'\x02',0xC49E:b'\x02',0xC4B6:b'\x77'}
-IRQ_ENTRY=bytes.fromhex('f5c5d5')
 COPY_SHA256='2bbf8d2e4e3e1d7a2aab48ef56c631e1c0d958d255a306fb3cbd5a252ef0151c'
 ROOM_SHA256='377fc674da5f2b383e2c46e7690a66aa317a0975dd1c9a038a795aec8e5a66d6'
 TRAINERS={
@@ -93,13 +84,8 @@ def import_painting(folder,memory,raw,scenery,palette,palette_source):
     return pages,bytes(tiles),palette,dict(changes)
 
 def load_profile():
-    return json.loads((Path(__file__).resolve().parents[1]/'docs/profiles/bruce_lee.json').read_text())
+    return enginekit.load_profile('bruce_lee')
 
-def is_bruce_lee(snap):
-    if getattr(snap,'is128',False)or getattr(snap,'machine','48K')!='48K':return False
-    peek=snap.read if hasattr(snap,'read')else lambda a:snap.memory[a]
-    return (bytes(peek(0xC003+i)for i in range(3))==IRQ_ENTRY and
-            all(bytes(peek(a+i)for i in range(len(old)))==old for a,(old,_,_)in SITES.items()))
 
 def entry_snapshot(source):
     """Run the original BASIC/USR prefix, stopping before the first E200 instruction."""
@@ -120,7 +106,7 @@ def entry_snapshot(source):
     for frame in range(100):
         machine.held = parse_inputs('ENTER' if 10 <= frame < 16 else '')
         try:
-            machine.sim.exec_frame(65535, None, trace)
+            _sk.exec_frame(machine.sim, 65535, None, trace)
         except Reached:
             return machine.z80_bytes()
         except FrameEnd:
@@ -409,7 +395,7 @@ class HookModel(hooklib.NextModel):
 def compare_hook(memory,registers,patch,page=None,speed=0,colours=None):
     from skoolkit.simulator import Simulator
     from . import simpool
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     ref = simpool.machine(Simulator,list(memory),list(registers),'bruce-original',copy=True)
     # Isolated scopes do not deliver interrupts. SkoolKit otherwise clears P/V
     # on both LD A,I reads during its raw-T /INT window without running an ISR.
@@ -490,7 +476,6 @@ def verify(patch,rzx_path,stop=None,collect=0,progress=None):
     return (count,errors,states)if collect else(count,errors)
 
 
-
 def verify_composition(patch,recording,stop=None):
     """Replay native display writes versus their omission, then compose real sprites.
 
@@ -500,7 +485,7 @@ def verify_composition(patch,recording,stop=None):
     """
     import pickle,zlib
     from . import rzx,simpool
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     counts=Counter();errors=[];watch=set(SITES);page=None;model=None
     def overwritten_first(memory,registers,address):
         class Access(Exception):pass

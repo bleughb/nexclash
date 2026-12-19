@@ -19,8 +19,8 @@ import json
 import os
 
 from . import enginekit
+from .detectors import seymour_START_PC as START_PC, seymour_load_profile as load_profile
 
-RECORD = 'seymour'
 _HERE = os.path.dirname(os.path.abspath(__file__))
 ROM_ORG = 0x386E
 ALT_PAGE = 24                   # 16K bank 12: page 24 = alt ROM image of 0x2000-0x3FFF, page 25 = the hook page
@@ -35,7 +35,6 @@ PLACED = 0xA9B0                 # the entry code after its copy into place (t_in
 FEED = 0x5E00                   # the tape start's feeder (feed_code): the spent BASIC, which the copy into place overwrites
 INST2 = (0xA9AB, 'eeff32')      # t_inst's site in the entry code
 OBJ_DONE = 0xB434               # after an object's plot (an interrupt before it finds the plot unfinished)
-START_PC = 0x80A4
 NSLOT = 9
 PSPR, PPAT = 122, 108
 TZX = 'Seymour at the Movies (1991)(Codemasters)[128K].tzx'
@@ -76,26 +75,8 @@ DECISIONS = {'engine': 'seymour', 'start': 'seymour-start.z80 (the loader entry 
              'packaging': 'tape blocks 1-5 as Next pages 32-40; feeder at 0x8000, installer at the final jump'}
 
 
-def load_profile():
-    return enginekit.load_profile(RECORD)
-
-
 def _md5(b):
     return hashlib.md5(b).hexdigest()
-
-
-def is_seymour(snap):
-    """The start state (PC 0x80A4, the loader copied to 0x8000) or the unpacked game (the plot entry)."""
-    if getattr(snap, 'machine', '') != '128K':
-        return False
-    m = snap.memory
-    try:
-        if snap.pc == START_PC and bytes(m[0x8000:0x8003]) == bytes.fromhex('e5dde1') \
-                and bytes(m[0x816F:0x8172]) == bytes.fromhex('2180a9'):
-            return True
-        return enginekit.signature_matches(snap, load_profile(), '128K')
-    except (IndexError, KeyError, FileNotFoundError):
-        return False
 
 
 # ---------------------------------------------------------------------------------------------
@@ -754,16 +735,7 @@ def delivery_tests(start, tapes, neg=True):
     return c
 
 
-def st_page(st, n):
-    """A page of nextboot.boot's machine (its Mem reads through the MMU; pages kept in a closure): map it at
-    slot 2 through the machine's own MMU list for the read."""
-    mem, mmu = st['mem'], st['mmu']
-    old = mmu[2]
-    mmu[2] = n
-    try:
-        return bytes(mem[0x4000 + i] for i in range(8192))
-    finally:
-        mmu[2] = old
+from .nextmodel import st_page   # the shared pool
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1344,6 +1316,16 @@ PATCH_VERSION = '1.1'           # 1.1: the feeder in the start (the fix off runs
 TOGGLES = (('Original graphics', 'orig', False), ('Infinite lives', 'lives', True), ('Infinite energy', 'energy', True))
 
 
+def _fix_off_z80(got):
+    """What original_with_pokes returns for the fix off, as the start's .z80: it is that file, or, for a 128K start with
+    banks above 7 and room for the tail, the plain .nex, whose banks 0-7 and header (in the stub's bank) make the .z80 again."""
+    if got[:8] != b'NextV1.2':
+        return got
+    from . import nxc
+    banks = nxc.nex_banks(got)
+    return nxc.start_snapshot(bytes(banks[got[139]][nxc.PLAIN_STUB_HEAD:][:nxc.START_SIZE]), banks)
+
+
 def make_nxc(ref_dir, build_dir, name, out, proof=None, patch_by=None):
     """GAME.nxc from the auto outputs (the loading build and its option variants) and the player's TZX: TAP1 from the
     tape start (tape_start: the loader entry with the feeder; the fix off runs from it alone, delivery_tests on what
@@ -1374,13 +1356,13 @@ def make_nxc(ref_dir, build_dir, name, out, proof=None, patch_by=None):
             argv += ['--proof', 'toggle_%d=%s' % (n, CHEATS[o][4] + '; checked in play on the original')]
     for k, v in (proof or {}).items():
         argv += ['--proof', '%s=%s' % (k, v)]
-    lines = nxcout._run(nxc, argv)
+    lines = nxcout.run_make(nxc, argv)
     f = nxc.set_field(open(out, 'rb').read(), game, 'build_screen', 'nex')
     open(out, 'wb').write(f)
     if nxc.apply(f, game=game) != open(base, 'rb').read():
         raise ValueError('the .nxc does not rebuild the default build')
     checked = []
-    off = nxc.original_with_pokes(f, game, [])                    # the clash fix off: TAP1 alone
+    off = _fix_off_z80(nxc.original_with_pokes(f, game, []))                    # the clash fix off: TAP1 alone
     have = nxc.game_snapshot(nxc.check_key(f, game), game).banks
     if off != open(tstart, 'rb').read() or any(bytes(have[b]) != v for b, v in tape_banks(tape_blocks(game)).items()):
         raise ValueError('the .nxc with the fix off is not the tape start and the five blocks')

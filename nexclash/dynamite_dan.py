@@ -10,10 +10,14 @@ Overlay: the ULA is left exactly as the original draws it and two sprites cover 
 Enhanced also overlays the four E96B enemy tables, keeping the ULA plot and collision reads intact.
 Airship (room 43): fixed scenery, so its hull and cables are static sprites above Dan, copies of the ULA.
 """
+from . import sk as _sk
 import collections
 import hashlib
 import json
 import os
+
+from . import enginekit
+from .detectors import dynamite_dan_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -47,21 +51,6 @@ def _profile_path():
     return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
 
 
-def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def is_dynamite_dan(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
-
-
 def derive_start(z80, out):
     """The snapshot stops in BASIC at PAUSE 0 (a .nex runs on ROM3): run it on the toolkit's machine,
     a key held, to the game's entry RANDOMIZE USR 51200 -> a snapshot with PC = 0xC800."""
@@ -81,7 +70,7 @@ def derive_start(z80, out):
             raise Done()
     try:
         for _ in range(100000):
-            m.sim.exec_frame(100000, None, tr)
+            _sk.exec_frame(m.sim, 100000, None, tr)
             regs[T] = 0
     except Done:
         pass
@@ -137,7 +126,7 @@ def fg_capture(start):
         m.held, m.ins = h, []
         try:
             while True:
-                m.sim.exec_frame(65000, None, tr)
+                _sk.exec_frame(m.sim, 65000, None, tr)
         except Stop:
             pass
         regs[T] = 0
@@ -647,7 +636,7 @@ _SIM = []
 
 def _rw():
     if not _SIM:
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         _SIM.append(_rw_simulator())
     return _SIM[0]
 
@@ -1050,7 +1039,6 @@ def sheets(z80, out_dir, prefix=RECORD, colours=None, say=print, enhanced=None):
     n2 = cs.write(comps, pre + '_REFERENCE_ALL_SPRITES.png', pre + '_REFERENCE_ALL_SPRITES_layout.json',
                   rgb, colours=cmap, paint_clear=True, identity=ident, all_swatches=True, width=384 if enhanced else 160)
     say('Sheets    : painting %d figures, reference %d' % (n1, n2))
-
 
 
 # ---------------------------------------------------------------------------------------------

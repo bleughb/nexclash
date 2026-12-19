@@ -1,0 +1,50 @@
+{
+ "game": "Metabolis",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/metabolis.json signature, docs/kb/games/metabolis.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_cfbb",
+   "addr": "0xCFBB",
+   "bytes": "d92afcffed4bfaffcd76cfd97a32cfcf1d7bd518061f1f1f1f1f1f1fe603",
+   "mask": "ffff0000ffff0000ff0000ffffff0000ffffffff00ffffffffffffffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_d10e",
+   "addr": "0xD10E",
+   "bytes": "e5d52af8ff732322f8ff1176f7260069292929000019eb2af6ffe52322f6ffe1",
+   "mask": "ffffff0000ffffff0000ff0000ff00ffffffffffffffffff0000ffffff0000ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_d79a",
+   "addr": "0xD79A",
+   "bytes": "c34ee3cd3ac8ffb7c03ab7fffe01c02184ff7e470e002335200b342335202034",
+   "mask": "ff0000ff0000ffffffff0000ff00ffff0000ffffff00ffffff00ffffffff00ff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.main_loop_attribution_blurred__e086",
+   "addr": "0xE086",
+   "bytes": "1620210040010018cb06230b78b120f81520ef210058018002160072237a3c",
+   "mask": "ff00ff0000ff0000ffffffffffffff00ffff00ff0000ff0000ff00ffffffff",
+   "note": "kb routine (main loop (attribution blurred)), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_e290",
+   "addr": "0xE290",
+   "bytes": "3afbff90cabbcf30022f3cfe0fd2bbcf3c32e0e232fae23dd611ed4432eae2",
+   "mask": "ff0000ffff0000ff00ffffff00ff0000ffff0000ff0000ffff00ffffff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_e307",
+   "addr": "0xE307",
+   "bytes": "f5e5d579e607283656235eeb87d602321be3af1800298f298f298f298f298f29",
+   "mask": "ffffffffff00ff00ffffffffffff00ff0000ffff00ffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

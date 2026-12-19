@@ -1,0 +1,19 @@
+{
+ "game": "Barbarian: The Ultimate Warrior",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {"name": "main.loop", "addr": "0x8A00", "bytes": "fb76f3cd8195cd7f", "mask": "ffffffffffffffff", "note": "top of the per-frame loop: EI / HALT (frame wait) / DI / CALL copier / CALL 0x8A7F"},
+  {"name": "copier.entry", "addr": "0x9581", "bytes": "ed7374b531085c21825e", "mask": "ffffffffffffffffffff", "note": "first instruction of the back-buffer copier (buffer 0x5E00, 32 bytes a row, to the screen by SP-table LDI blocks); the hook commits the figure sprites here, then runs the displaced LD (0x..B574),SP"},
+  {"name": "local.buffer.restore", "addr": "0x9608", "bytes": "2a7bb511f0031911025e", "mask": "ffff00ffffffffffffff", "note": "restores the clean scenery (the page at the scenery pointer + 0x3F0) into the buffer, 94 rows of 28 bytes, once a frame before the figures are drawn"},
+  {"name": "local.actor.draw", "addr": "0x91F5", "bytes": "f5fd7e00b72829fd", "mask": "ffffffffffffffff", "note": "draws one fighter or the third actor (IY = record) as 4 x 3 pieces into the buffer through the plotter"},
+  {"name": "plotter.entry", "addr": "0x8FB5", "bytes": "1a1ccb7fc2e9904f", "mask": "ffffffffffffffff", "note": "the one piece plotter: DE = graphics, HL = buffer address; reached by CALL from 0x91E2 (actor pieces) and by JP from 0x946B and 0x9480 (the object and floor pieces); patched: JP to the hook"},
+  {"name": "local.actor.plot_call", "addr": "0x91E2", "bytes": "cdb58fe1c1", "mask": "ffffffffff", "note": "the CALL of the plotter for every piece of an actor (IY = the record); its return address 0x91E5 tells the hook the figure is an actor, so the owner type comes from IY"},
+  {"name": "local.actor.records", "kind": "value", "value": "0xB559", "note": "the first actor record (player); the records follow every local.actor.record_size bytes: opponent, third actor"},
+  {"name": "local.actor.record_size", "kind": "value", "value": 9, "note": "bytes between the actor records"},
+  {"name": "buffer.base", "kind": "value", "value": "0x5E00", "note": "the back buffer: rows 32 bytes apart, the figures' rows at 0x5E02 on"},
+  {"name": "local.copier.row_table", "addr": "0x5C08", "kind": "data", "bytes": "82488249824a824b", "mask": "ffffffffffffffff", "note": "the copier's table of screen row addresses (it pops one a row into DE; row 4 of the buffer first): the sprite rows follow it"},
+  {"name": "local.copier.sp_save", "kind": "value", "value": "0xB574", "note": "the word the copier's first instruction LD (nn),SP stores the game's SP in; the hook replays that instruction"},
+  {"name": "local.plot.scratch", "kind": "value", "value": "0xB995", "note": "three scratch bytes the plotter writes before it reads them (the AND-darken mode); the verify leaves them out of the memory compare"}
+ ]
+}

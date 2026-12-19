@@ -8,8 +8,10 @@ The build uses the state page at slot 2, which the handler never touches, patter
 """
 import collections
 import hashlib
-import json
 import os
+
+from . import enginekit
+from .detectors import renegade128_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -46,29 +48,6 @@ LEVEL_OF = {'L0': 0, 'L1': 1, 'L2': 2, 'L3': 3}
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'renegade128_colours.json')
-
-
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'renegade128.json'),
-              os.path.join(_HERE, 'renegade128.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('renegade128.json profile not found')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def is_renegade128(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '128K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bool(sig) and bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def load_colours(path=None):
@@ -641,7 +620,7 @@ _SIM = []
 
 def _rw():
     if not _SIM:
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         _SIM.append(_rw_simulator())
     return _SIM[0]
 

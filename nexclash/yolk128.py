@@ -46,10 +46,9 @@ from . import sprites as S
 from . import tid_layer2 as TL
 from . import dizzy6 as D6
 from .verify import REGS as CMP        # registers compared (verify.py's: all but R, T, MEMPTR)
+from .detectors import yolk128_load_profile as load_profile
 
-PROFILE_FILE = os.path.join(os.path.dirname(__file__), '..', 'docs', 'profiles', 'dizzy6_prince_of_the_yolkfolk.json')
 TAIL, TAIL_MAX = 0x5C00, 88    # Dean's 48K decision: the player's undo buffer (written by every plot before a read)
-AY_CALL = (0xF046, bytes.fromhex('cdda78'))          # the ISR's CALL 0x78DA: bank 3 paged, the AY player, bank 0 back
 STACK = (0x9B00, 0x9D00)        # the stack area (SP 0x9C8F-0x9C97 in play; the plotter's SP points at data elsewhere)
 CODE_END = 0x9C33               # the game's code ends at 0x9C32; 0x9C33-0x9C68 is the never-written stack filler
 P24 = B.T['slot1']['page']      # RAM page 24: the alt ROM image's copy source, mapped at slot 1 by the trampoline
@@ -60,36 +59,6 @@ DECISIONS = {'engine': 'yolk128', 'base': "Dean's tid_mirror build (dizzy6.py: b
                          'map of RAM page 24; tail in the undo buffer 0x5C00; printer buffer put back; plot hook at 28 MHz',
              'tail': TAIL}
 HEAD_LEN, TAILW_LEN = 27, 11
-
-
-def load_profile():
-    """Dean's profile (docs/profiles/dizzy6_prince_of_the_yolkfolk.json) as his _auto_dizzy6 uses it."""
-    p = json.load(open(PROFILE_FILE))
-    return dict(p, engine='tid')
-
-
-def _flat(banks):
-    return bytes(banks[5]) + bytes(banks[2]) + bytes(banks[0])
-
-
-def is_yolk128(snap):
-    if snap.machine != '128K':
-        return False
-    b = snap.memory.banks
-    if any(x is None for x in (b[0], b[2], b[5])):
-        return False
-    ram = _flat(b)
-    prof = load_profile()
-    if ram[AY_CALL[0] - 0x4000:AY_CALL[0] - 0x4000 + 3] != AY_CALL[1]:
-        return False
-    if not all(ram[a - 0x4000:a - 0x4000 + len(old)] == old for a, old, new in B.tid_sites(prof, B.T['slot1']['syms'])):
-        return False
-    m = [0] * 0x4000 + list(ram)
-    try:
-        D6.layout(prof, m)
-    except AssertionError:
-        return False
-    return True
 
 
 def head(t_plot):
@@ -339,6 +308,7 @@ def verify(patch, rzx_path, stop=None, collect=0):
     st = {'P': None, 'applied': 0, 'nr15': 0, 'attrs': {}, 'synced': False, 'sp0': None, 'drawn': False,
           'p24': list(patch.page), 'minsp': 0x10000}
     stats = collections.Counter()
+    dep = collections.Counter()          # (address, pc) of each pixel test that depends on the player
     log = []
     states = []
     pt = prof['pixel_test']
@@ -508,6 +478,7 @@ def verify(patch, rzx_path, stop=None, collect=0):
                                 stats['pixel tests'] += 1
                                 if bool(MG(s, a) & m) != bool(st['P'][a - 0x4000] & m):
                                     stats['PIXEL TESTS THAT DEPEND ON THE PLAYER'] += 1
+                                    dep[(a, pc)] += 1
                                     if len(log) < 6:
                                         log.append(('pixel test', hex(a), 'pc', hex(pc), 'screen %02X model %02X' % (
                                             MG(s, a), st['P'][a - 0x4000]), 'last writers %s' % (LASTW.get(a),)))
@@ -574,7 +545,7 @@ def verify(patch, rzx_path, stop=None, collect=0):
         stats['TAIL BYTES READ BEFORE WRITTEN'] += 1
         log.append(('tail read first', [hex(x) for x in rd[:6]]))
     failed = any(_bad(k) for k in stats)
-    return {'passed': not failed and stats['plot ok'] > 0, 'stats': dict(stats), 'examples': log, 'states': states}
+    return {'passed': not failed and stats['plot ok'] > 0, 'stats': dict(stats), 'examples': log, 'states': states, 'pixel_dep': dict(dep)}
 
 
 def _b_dead(O, b, ret_pc, ret_sp, n=20000):
@@ -591,6 +562,41 @@ def _b_dead(O, b, ret_pc, ret_sp, n=20000):
             ops[m.mem[m.R[24]]]()
         out.append((list(m.R[0:2]) + list(m.R[3:13]) + [m.R[24]], list(m.mem[0x4000:0x10000])))
     return out[0] == out[1]
+
+
+def accepted_pixel_tests(z80):
+    """The record's accepted pixel tests for this snapshot's rework: [{rzx, address, pc, count, why}] (hex strings), or [].
+    Declared in the record, never here: the player-dependent tests the original's own eraser causes (a hole or a ghost
+    pixel under an object drawn over Dizzy) and the proof says so."""
+    from . import recstore
+    h = hashlib.md5(open(z80, 'rb').read()).hexdigest()
+    for r in recstore.all_records():
+        for x in r.get('rework', []):
+            if x.get('accepted_pixel_tests') and any(i.get('md5') == h for i in x.get('inputs', [])):
+                return x['accepted_pixel_tests']
+    return []
+
+
+def apply_accepted(v, rzx_path, accepted, quick=False):
+    """v (verify's dict) with the record's accepted player-dependent pixel tests for this recording applied, exactly:
+    the observed (address, pc) cells and counts must equal the listed ones (a full run), any extra cell, another count
+    or a listed cell that no longer fails stays a failure; nothing else is excused. -> (v, n accepted, problem or '')."""
+    name = os.path.basename(rzx_path)
+    want = {(int(e['address'], 16), int(e['pc'], 16)): int(e['count']) for e in accepted if e['rzx'] == name}
+    got = v.get('pixel_dep', {})
+    if not want or v['passed']:
+        return v, 0, ('listed but did not fail: %s' % name) if want and v['passed'] and not quick else ''
+    if quick:
+        ok = all(k in want and n <= want[k] for k, n in got.items())
+    else:
+        ok = got == want
+    other = [k for k in v['stats'] if _bad(k) and 'DEPEND' not in k]
+    if not ok or other or not v['stats']['plot ok']:
+        return v, 0, 'pixel tests differ from the accepted list in %s: found %s, accepted %s' % (
+            name, sorted((hex(a), hex(p), n) for (a, p), n in got.items()), sorted((hex(a), hex(p), n) for (a, p), n in want.items()))
+    w = dict(v)
+    w['passed'] = True
+    return w, sum(got.values()), ''
 
 
 def _bad(k):
@@ -748,14 +754,18 @@ def auto(a, z80, name, out, say):
         return ok
     states = []
     total = collections.Counter()
+    accepted, n_accepted = (accepted_pixel_tests(z80) if a.rzx else []), 0
     for r in a.rzx or []:
         v = verify(patch, r, stop=getattr(a, 'quick', None), collect=2)
         states += v['states']
         s_ = {k: x for k, x in v['stats'].items() if not k.startswith('collected')}
         total.update(s_)
-        ok = ok and v['passed']
+        v, nacc, why = apply_accepted(v, r, accepted, bool(getattr(a, 'quick', None)))
+        n_accepted += nacc
+        ok = ok and v['passed'] and not why
         say('Verify    : %s  %s -> %s %s' % (os.path.basename(r), ', '.join('%s %d' % kv for kv in sorted(s_.items())),
-                                            'IDENTICAL' if v['passed'] else 'FAILED', str(v['examples'])[:300]))
+                                            ('IDENTICAL, %d accepted by the record' % nacc if nacc else 'IDENTICAL') if v['passed'] else 'FAILED',
+                                            why or str(v['examples'])[:300]))
     if a.rzx:
         miss = [k for k in ('plot ok', 'erase ok', 'wipe ok', 'isr ok', 'box ok', 'mplot ok', 'merase ok', 'pixel tests')
                 if not total[k]]
@@ -790,7 +800,7 @@ def auto(a, z80, name, out, say):
                                                        'DETECTED' if c2 else 'NOT DETECTED!'))
     if patch.l2 and a.rzx:                                         # the Layer 2 colour surface (tid_layer2)
         ok = TL.check(say, patch, a.rzx, getattr(a, 'quick', None)) and ok
-    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    say('Result    : %s' % (('PASSED with %d accepted pixel tests (the record lists them: a partial proof)' % n_accepted if n_accepted else 'PASSED') if ok else 'FAILED'))
     return ok
 
 

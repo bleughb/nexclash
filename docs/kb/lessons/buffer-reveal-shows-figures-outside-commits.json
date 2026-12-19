@@ -1,0 +1,29 @@
+{
+ "id": "lesson.buffer-reveal-shows-figures-outside-commits",
+ "kind": "pitfall",
+ "claim": "A routine that copies the back buffer to the screen outside the blit (a level-start reveal) shows the figures the game plotted; a hook that only hides sprites there leaves them missing, and a verifier that compares at commits never sees it.",
+ "limit": "Found on one back-buffer game; the fix (figures shown, the clip window following the copied lines) is checked in the simulator only.",
+ "evidence": [
+  {
+   "game": "games/robocop.md",
+   "text": "At every level start the reveal (0x62E7) took 186 frames before the first commit; RoboCop and the enemies were missing for 3.7 s. Found by an OverSpec pair, fix on and off at the same moment.",
+   "quote": "186 frames (3.7 s) before the first commit",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "facts": {
+  "draw": "back-buffer"
+ },
+ "words": [
+  "reveal",
+  "back buffer",
+  "hide hook",
+  "missing figures",
+  "clip window",
+  "verifier"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

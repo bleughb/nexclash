@@ -1,0 +1,56 @@
+{
+ "game": "Abu Simbel Profanation (Dinamic, 1985, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/abu_simbel.json signature, docs/kb/games/abu_simbel.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_dd78",
+   "addr": "0xDD78",
+   "bytes": "f3fd2153dcdd210097cd6cdccda9dccd9adecdefdcfd7e00cde3dcfd7e01b7280bf5",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.attribute_writer_de9a",
+   "addr": "0xDE9A",
+   "bytes": "fd7e01b7c8fd7e00cb3fcb3fcb3f6f26001100582929292929191600fd5e0219",
+   "mask": "ffffffffffffffffffffffffffffffff00ff0000ffffffffffffff00ffffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_dee0",
+   "addr": "0xDEE0",
+   "bytes": "dd5e00dd5601dd23dd23fd7e02835f215ddc0600fd4e03edb0c9",
+   "mask": "ffffffffffffffffffffffffffffffff0000ff00ffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_e164",
+   "addr": "0xE164",
+   "bytes": "3e0032004021004011014001ff0fedb0c9",
+   "mask": "ff00ff0000ff0000ff0000ff0000ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_e175",
+   "addr": "0xE175",
+   "bytes": "3e0032005821005811015801ff01edb0c9",
+   "mask": "ff00ff0000ff0000ff0000ff0000ffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_e1f7",
+   "addr": "0xE1F7",
+   "bytes": "f3dd21045bed4b045b780f0f0fe6e06f78e618f640670600095d7c0f0f0fe603",
+   "mask": "ffffff0000ffff0000ffffffffff00ffffff00ff00ffff00ffffffffffffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_e30a",
+   "addr": "0xE30A",
+   "bytes": "21d679110058010002edb0c9",
+   "mask": "ff0000ff0000ff0000ffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

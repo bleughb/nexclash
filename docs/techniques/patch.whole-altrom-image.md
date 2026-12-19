@@ -9,7 +9,7 @@
   "title": "Write the whole alt ROM image, never only the hook bytes",
   "question": "Does any ROM byte the game can reach come from the Next's own ROM instead of the build?",
   "tags": ["alt-rom", "rom", "boot", "stub", "nextzxos"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": [],
   "rejects": [],
@@ -75,3 +75,4 @@ Sinclair's in thousands of bytes, the new one in the hook bytes only.
 - runs/altrom_audit/AUDIT.md (Jon's local evidence, 2026-11-04; observed in JNext).
 - games/cauldron.md (the first whole image, 2026-10-27). Chuckie Egg rebuilt `--altrom-fill whole`:
   bfad6be1 -> df3e97f0, image = Sinclair's ROM + the 333 hook bytes over NextZXOS's ROM3 (6,437 before).
+Active: records/batman.json#batman.rom

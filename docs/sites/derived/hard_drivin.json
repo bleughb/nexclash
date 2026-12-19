@@ -1,0 +1,14 @@
+{
+ "game": "Hard Drivin'",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/hard_drivin.json signature, docs/kb/games/hard_drivin.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_9e2f",
+   "addr": "0x9E2F",
+   "bytes": "cd349e18fb3a8b95a728093d328b95fef7dcd5f53eff321e95212cf0228e91cd",
+   "note": "profile signature"
+  }
+ ]
+}

@@ -1,8 +1,10 @@
 """Herbert's Dummy Run, Mikro-Gen 48K engine 'herbert' (nxc 1.5): figures as sprites, optional Enhanced painting."""
 import collections,json,os,re,subprocess
 from pathlib import Path
+from . import enginekit
 from .build import rom48,altrom_image
 from .z80tonex import Z80Snapshot
+from .detectors import herbert_load_profile as load_profile
 ROOT=Path(__file__).resolve().parents[1]
 SITES={0x8ca3:'or',0x93ba:'m16',0x9336:'hero',0x931c:'a32',0x9330:'b32',0x96bc:'reset',0xa298:'room',0x943c:'clear',0x97c0:'copy',0x97d7:'copytest',0x9261:'paint',0x92dd:'unpaint'}
 SITES.update({0xc136:'effect',0x9c7e:'attrs',0x9c88:'bgclean',0x9c23:'bgdisplay',0xa324:'bgobject',0x9cb7:'bgfinish',0x9c5e:'bgdisplayfinish'})
@@ -13,7 +15,7 @@ def assemble(mem,work):
  (work/'paint.bin').write_bytes(bytes(mem[0x9261:0x92bd]));(work/'unpaint.bin').write_bytes(bytes(mem[0x92dd:0x931b]))
  src=(ROOT/'asm/herbert_hooks.asm').read_text().replace('"paint.bin"','"'+str(work/'paint.bin')+'"').replace('"unpaint.bin"','"'+str(work/'unpaint.bin')+'"')
  (work/'hooks.asm').write_text(src)
- exe=ROOT/'tools/sjasmplus/sjasmplus-1.24.0-linux-x86_64'
+ import sys;sys.path.insert(0,str(ROOT/'tools/sjasmplus'));import sjasm;exe=sjasm.find()
  r=subprocess.run([str(exe),'--zxnext','--sym=hooks.sym','hooks.asm'],cwd=work,capture_output=True,text=True)
  (work/'assembly.log').write_text(r.stdout+r.stderr)
  if r.returncode:raise RuntimeError(r.stdout+r.stderr)
@@ -83,7 +85,6 @@ class HerbertPatch:
    d[off:off+len(new)]=new;snap.banks[b]=bytes(d)
 
 
-
 # --- the engine contract (docs/ENGINE_CONTRACT.md): nexclash.py auto builds the published nxc 1.5 ------------------
 # The differential proof (replay, negatives, clock/R matrix) is the pilot's and not ported (games/herbert.md): verify
 # reports that as a failure, so a run with recordings never passes. The unit tests and negative controls below cover
@@ -92,21 +93,6 @@ LOAD_SCREEN = 'herbert_loading.scr'     # the tape's 6,912-byte screen, beside t
 LOAD_MD5 = '9cf7ce8c786899f9aff11745d6c4a3fe'
 ENHANCED_FLAG = (13, 56)                # bank, offset: the one byte that selects the Enhanced painting at start-up
 CMP = list(range(0, 24)) + [26, 27]     # every register, R included (the pilot's replay compares R), not T / MEMPTR
-
-
-def _profile_path():
-    return ROOT / 'docs/profiles/herbert.json'
-
-
-def load_profile():
-    return json.loads(_profile_path().read_text())
-
-
-def is_herbert(snap):
-    """The Mikro-Gen 48K release: the OR plotter at 8CA3 (the profile's signature)."""
-    sg = load_profile()['signature']
-    sig = bytes.fromhex(sg['bytes'])
-    return snap.machine == '48K' and bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def build(snapshot, out, work, screen=None, enhanced=False):

@@ -11,6 +11,9 @@
  ],
  "level": "inferred",
  "area": "platform",
+ "facts": {
+  "interrupts": "on"
+ },
  "words": [
   "60 Hz",
   "frame rate",

@@ -78,16 +78,6 @@ def rom128_1():
     return bytes(r48[a] if a < KEYPAD_CODE else r1[a] for a in range(16384))
 
 
-def _peek128(banks):
-    def peek(a):
-        if a < 0x8000:
-            return banks[5][a - 0x4000]
-        if a < 0xC000:
-            return banks[2][a - 0x8000]
-        return banks[0][a - 0xC000]
-    return peek
-
-
 def _wrapper(target, latch):
     """Latch NR 7's programmed speed (port 0x243B / 0x253B, bits 1:0), 28 MHz, CALL target (Dean's hook), the
     latched speed back. Keeps every register and flag the hook returns; 6 bytes of stack. 35 bytes."""
@@ -95,8 +85,6 @@ def _wrapper(target, latch):
                   0x32, latch & 0xFF, latch >> 8, 0xED, 0x91, 0x07, 0x03, 0xC1, 0xF1,
                   0xCD, target & 0xFF, target >> 8,
                   0xF5, 0x3A, latch & 0xFF, latch >> 8, 0xED, 0x92, 0x07, 0xF1, 0xC9])
-
-
 
 
 def hook_page(table):
@@ -110,14 +98,6 @@ def hook_page(table):
         raise ValueError("Dean's hook page entry table is not JP 0x0006 / JP 0x0076")
     h[0:6] = bytes([0xC3, wp & 0xFF, wp >> 8, 0xC3, wb & 0xFF, wb >> 8])
     return bytes(h) + table + _wrapper(0x0006, lp) + _wrapper(0x0076, lb)
-
-
-def is_tid128(snap):
-    if snap.machine != '128K':
-        return False
-    b = snap.memory.banks
-    peek = _peek128(b)
-    return all(bytes(peek(a + k) for k in range(len(old))) == old for a, old, new in DP.site_patches())
 
 
 class TidPatch128(DP.DizzyPatch):

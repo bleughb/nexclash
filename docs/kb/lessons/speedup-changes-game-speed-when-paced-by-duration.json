@@ -24,6 +24,9 @@
  ],
  "level": "observed",
  "area": "design",
+ "facts": {
+  "pace": "cpu"
+ },
  "words": [
   "speed-up",
   "game too fast",

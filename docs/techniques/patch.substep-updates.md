@@ -9,7 +9,7 @@
   "title": "Run each original update as N sub-steps of 1 / N game time at 28 MHz, paced to real time",
   "question": "Can a game that reads the controls and moves once a slow update respond N times as often at the same game speed?",
   "tags": ["pace", "update", "physics", "fractions", "28MHz", "response", "3d"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": [],
   "rejects": [],
@@ -74,3 +74,4 @@ R, hook state; adaptive and fixed N; runs; synthetic states; negative controls. 
 ## Evidence
 - games/hard_drivin.md "Route 2" (observed: model, JNext; hardware by the user).
 - `grep -n '^def \|^class ' nexclash/hard_drivin.py` (Spec, whole_update, verify_steps).
+Active: records/hard_drivin.json#hard_drivin.steps

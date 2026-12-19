@@ -12,7 +12,8 @@ import hashlib
 import json
 import os
 
-from . import hooklib
+from . import enginekit, hooklib
+from .detectors import heartland_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE, WORK = 24, 26               # ALT_PAGE: also the RAM copy the hooks map at slot 1 (the bodies from 0x2000)
@@ -183,30 +184,6 @@ def colour_tables(mem, cmap):
         hpl += bytes(key + (sh, fn))
         hpl[0] += 1
     return bytes(lpl), bytes(spl), bytes(epl), bytes(hpl), pages, [c for ln in pal for c in ln]
-
-
-
-
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'heartland.json'), os.path.join(_HERE, 'heartland.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('heartland.json profile not found')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def is_heartland(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bool(sig) and bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def _whole_rom_page(stubs=b'', code=b''):
@@ -424,7 +401,7 @@ class Model(hooklib.NextModel):
 
 
 def _rw():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 

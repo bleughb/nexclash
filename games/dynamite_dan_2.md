@@ -3,24 +3,13 @@
 Techniques: `detect.pacing-structure`, `detect.gameplay-screen-readers`, `patch.xor-overlay-keep-ula`, `patch.display-atomic-switch`, `patch.whole-altrom-image`, `patch.restore-speed`, `patch.preserve-r`, `verify.update-locked-pace`, `verify.frame-layer-capture`
 
 ## Next session
-Stage: 4, then 1.1   State: 1.0 published (jattree/nxc); 1.1 Enhanced colours NOT STARTED (branch renegade3-dd2-enhanced,
-2026-11-30: Renegade III's 1.1 took the session)
-Inputs (private, nexclash-upstream/reference-local/dynamite_dan_2): as below; the approved painting: the owner's clean-up
-`~/nxc-test/Dynamite Dan II Enhanced painting/Dynamite_Dan_II_PAINTING_SPRITES_painted.png` (383 pixels changed from the
-delivered sheet: hair and boot to skin and jeans blue) with `Dynamite_Dan_II_PAINTING_SPRITES_layout.json` (identity:
-keys dd2-composed-and-source-v1, inputs snapshot_md5 f2e0362a, geometry None; paint_clear true). Use it as it is.
-Rules: (375,101) is a hole (grey) on the delivered sheet and painted skin in his file: the read-back keeps it see-through
-("if it was meant to be see-through leave it as so"); Dan as in Dynamite Dan 1's Enhanced set (its profile was the donor).
-Scope: 480 figures: Dan 48 (composed bitmaps keyed by bitmap hash), enemies 256, Blitzen 5, the ray 8, bombs 26, items 36,
-dissolve details 101 (the painting kit's REPORT, pilot/runs/dynamite_dan_2/enhanced).
-Plan: (1) Dan: at e_dan, find the pose (the 96-byte composed graphic at 0x6500, shift, mirror) in a 48-pose atlas, then
-painted pens per pixel through the plot's own cell rules (clip row, behind cells), at most 15 colours. (2) Enemies,
-Blitzen, the ray, bombs, items stay on the ULA (collision reads them): an Enhanced sprite layer that follows each cell
-print and erase, as Dynamite Dan 1 v1.4's enemy layer; patterns, palettes, depth against Dan, hide timing, pace.
-(3) Recolour (colour_identity = the layout's), the menu line (off by default, 1.0 byte for byte), proof in both modes,
-NXC 1.1, test copy `~/nxc-test/Dynamite Dan II 1.1 test`. Model: Renegade III 1.1 and Cabal 1.1 (games/*.md "Version 1.1").
-Start with: the painting read-back (coloursheet.read with the delivered layout; the hole), then Dan's atlas.
-Open: hardware; no ZXDB id in the .nxc; two working archive cheats left out (the menu shows 8)
+Stage: 4   State: 1.0 published (jattree/nxc); 1.1 test copy with the owner (`~/nxc-test/Dynamite Dan II 1.1 test/`): Enhanced
+colours paints Dan only (branch dynamite-dan-2-enhanced, not merged, no PR).
+Inputs (private, nexclash-upstream/reference-local/dynamite_dan_2): as below, plus the approved painting and its layout.
+Next: the owner plays 1.1 with Enhanced on; then publish 1.1 (nxc repo), or first the enemy layer ("Version 1.1": what is
+left). The painting's six figures mostly black inside (below) go to the owner before that layer is built.
+Start with: "Version 1.1" here, then nexclash/dynamite_dan_2_paint.py.
+Open: hardware; no ZXDB id in the .nxc; two working archive cheats left out (the menu shows 8); the enemy layer
 
 ## Inputs
 | Private reference file | Bytes | MD5 |
@@ -165,13 +154,54 @@ Build 970de29c against the plain build bd2f61c4 (JNext 1.2 headless, card cspect
   _sprites.nex, the TZX with --start dynamite_dan_2.z80 (40,071 bytes from the tape, 1,070 carried); build_screen = 652
   (the SCREEN$ in the TZX); the 8 cheats from dynamite_dan_2_nxc.pok as trainers. Checked on writing: the .nxc rebuilds the
   base byte for byte (nxc.apply) and each trainer changes exactly its POKEs' bytes. No ZXDB id given (unknown here).
-- 1.0 test copy (2026-11-30): the .nxc 24,511 bytes, MD5 8b65c7b24979cb81edee196acb9a6fb0 (fields: the session's
-  nxc_fields.json: PRF1 replay / emulator / coverage / timing / pace, INF1 notes / changes / tested / trainers_played /
-  cheats_source; patch by Jon Attree), the TZX beside it, the .nfo (the nxc repo's make_nfo.py), README.txt and captures
-  (OverSpec from the .nxc menu; original / build pairs from the recording). OverSpec opened the final .nxc: menu, loading
-  picture while patching, title, play.
+- 1.0 test copy (2026-11-30): MD5 8b65c7b2 (published ff657206), the TZX, the .nfo (the nxc repo's make_nfo.py), README,
+  OverSpec captures from the menu.
+- 1.1 (2026-12-01): FIELDS.json adds version 1.1, enhanced true, tool = the nxc repo's nxc tool: colour set
+  Enhanced = _enhanced.nex (banks 13, 14 added), INF1 enhanced_1; 29,260 bytes, MD5 5c038eea339dd916665bbe7fcb7ceb88;
+  every cheat rebuilt exactly with and without Enhanced. Test copy `~/nxc-test/Dynamite Dan II 1.1 test/`.
+
+## Version 1.1. Enhanced colours (Dan)
+The owner approved the painting 2026-11-30 ("dynamite dan 2 is good"): `Dynamite_Dan_II_PAINTING_SPRITES_painted.png` and
+its layout (reference files), read back (clear) into docs/profiles/dynamite_dan_2_enhanced_colours.json (12,690 graphics
+bytes; `read_painting`); his one painted hole (375,101, D32) stays see-through as he asked. A colour set, a menu line that
+starts off; the default is 1.0 byte for byte (970de29c). Only banks 10, 12 and the new 13-14 differ. Dan only (48 poses);
+the rest of the painting waits for the enemy layer (below).
+- Poses: the composer 34158 fills 0x6500-0x669F (four 104-byte copies, the walk frames; 32519 picks copy B, row offset
+  8 - C) from five flag bits ((IX+0) b0, (IX+1) b4 b6 b7, (IX+19) b2); the mirror 32485 maps state to state.
+  `dynamite_dan_2_paint.compose_states` runs all 32 combinations: 12 states, 48 poses = every pose on the sheet (the
+  recording's 10 buffers among them). Key as the layout: 'D' + sha256 of the trimmed picture; ink in copy rows 8-31.
+- Hooks (asm/dynamite_dan_2_enhanced.asm, the same entry points; e_dan's LD DE,MIMG becomes JP ex_pat): ex_pat (alt ROM
+  0x3B07-0x3C97) takes the window's Fletcher sum, copy c and offset k (0-8) from DE, finds the state among 12 sums (hook
+  page 0x0800 + 32 (9c + k)), maps its plane page (table 0x0D00) at 0xE000 (MMU slot 7, read via NR 0x57 and put back)
+  and sends each nonzero masked byte's 4 pen bytes (OUTI), a zero byte clear; not found: 1.0's upload (pen 1, cyan). The
+  register block moves with the hook length: recolour rewrites the stub's three words (LD DE, LD BC, LD SP; one copy each).
+- Data: 48 planes x 416 bytes in pages 26-28. Pens 1 = 0x1F (cyan: unpainted, unknown window), 2-7 = 0x02, 0x03, 0xA0,
+  0xB4, 0xE0, 0xF5: six of the first game's seven Enhanced Dan colours, same values (its green eye has no pixel here).
+- Recolour: identity keys dd2-composed-and-source-v1, inputs the start snapshot (by the 12 buffers' MD5); the painting on
+  1.0 = Enhanced, Enhanced with no map = 1.0, byte for byte (auto checks it).
+- Painting (`sheet_checks`, 480 figures): nothing outside a figure but the hole; no white edge; black inside the outline
+  Dan 0%; over half: enemies 3.6a, 3.6c, 6.3a, 6.3d, 8.1d (52%), item 101 (64%): for the owner before the enemy layer.
+
+Verification (selftest --verify --stamp, 2026-12-01, both sets): 1.0 as 2026-11-30; Enhanced (84bdbe4d) IDENTICAL, 37,640
+plots, each of 3,569,751 pixels in the painting's colour (`painted`), hook time +0.244% of the frames (1.0 +0.008%);
+unit: 432 pose cases (12 states x 4 copies x offsets 0-8), 3 unknown windows, the palette, the identity, the painting
+read back = the map; 15 of 15 negatives (1.0's ten, blank planes, blank sums, offset left out, MMU 7 left, 1.0 palette);
+ROM paths (ROM3) as recorded.
+
+JNext (profile dd2-play.json, seed 1, plain build as control): pace over 300 updates in lockstep, Enhanced 84bdbe4d
++0.35% (quiet +0.42%, busy +0.11%, worst 20 updates +2.08%; hook 1.16 ms an update), 1.0 -0.11% as published; flicker
+1400-1699 Enhanced: none (1.48 changes an update, the original 1.47); soak 15 min: no freeze, loop or crash. OverSpec
+(offscreen) from the 1.1 menu, 0 for Enhanced: menu, loading picture, title, Dan painted on the airship deck, down the
+ladder into room BE (the mock-up's) with enemies, the ray and items.
+
+Left for the enemy layer: enemies (64 x 4), Blitzen (5), ray (8), bombs (26), items (36), dissolve (101) come from the
+cell printer 26930 (3 x 3 cells through the clip and scenery tests; the ray inverted, 33711) and are read back for
+collisions: on the ULA. Their paint needs a sprite layer following every print and erase (record, phase, mirror, the
+cells drawn; dissolve bits at 0x6230; Blitzen's mirror; the ray; pickup, fuse, blast), slots per room, depth, hides,
+pace and a verifier per path: an engine round of its own (Dynamite Dan 1.4's simpler enemies took one).
 
 ## Hardware checklist
+1.1: Enhanced colours on (0 on the menu): Dan in the painting's colours in every pose, never cyan; off: 1.0 exactly.
 Open the .nxc with the TOSEC TZX beside it on a Next (1MB). Check: the loading picture while patching; the title; a key
 starts in the airship room; Dan bright cyan and solid everywhere: over ladders and cables (cyan / green cells in the
 original), in front of enemies and Blitzen, partly hidden behind white pipes and coloured pillars as in the original, cut
@@ -183,11 +213,16 @@ title, then a second game; speed and sound as the original; F8 speed choices kep
 - Hardware: not tried.
 - No ZXDB id passed to the .nxc (spectrumcomputing refused the automated lookup); the OverSpec attract preview needs no
   new reel (no new recording was made).
-- An Enhanced (painted) Dan needs the source image behind the run-time composed graphic (0x6500: shifted and mirrored
-  pieces): a colour plane composed alongside, or matching each upload against a painted atlas. Not built.
+- Enhanced colours for the enemies, Blitzen, the ray, bombs and items (Version 1.1: the enemy layer).
 
 ## Lessons
-- [none: 1.1 Enhanced colours not started (2026-11-30); its plan is in Next session]
+- [local: a composer of a few flag bits is enumerable] Running the composer for every flag combination at build time gives
+  every pose it can make (12 states, the painting's 48 poses), so the hook looks the drawn window up by a sum instead of
+  hooking the composer and the mirror's five callers (observed: 0 unknown windows over 37,640 plots).
+- [backlog C2 #20] recolour.guard raises KeyError when the painted build has banks the blank lacks (13-14 here):
+  RECOLOUR guards the 1.0 output only; auto proves recolour both ways each build instead.
+- [local: the register block follows the hook length] A longer Enhanced hook moves the alt ROM register block, so the
+  stub's LD DE / LD BC / LD SP differ between colour sets: recolour rewrites them (found once each, else refused).
 - [local: the overlay's truth is the plotter on a blank canvas] Running the original plot on a zeroed screen and a zeroed
   background buffer (attributes kept) gives exactly Dan's visible ink, so the verifier never models the per-cell rules it
   checks (observed: 3.57 M pixels, the negative "hidden cells shown" caught).
@@ -209,6 +244,7 @@ title, then a second game; speed and sound as the original; F8 speed choices kep
 - patch.preserve-r: used (every hook; R compared at every event, a one-off negative caught)
 - verify.update-locked-pace: used (JNext pace, lockstep to 300 updates)
 - verify.frame-layer-capture: used (JNext flicker, 300 frames)
+- patch.runtime-colour-map: used (1.1: one composed buffer, the composer run on every combination, as the card says)
 
 ## Friction
 - reuse: [tool nexclash.hooklib] hide_cases and every_site for the hides and the clock matrix; nextboot boot / NEXLOAD /
@@ -218,7 +254,12 @@ title, then a second game; speed and sound as the original; F8 speed choices kep
   26.11 card; the ZXDB site refuses automated fetches]
 - hand-rolled: [local: cheat runs (free runs and recorded-input runs from replay states) in the session scratch]
 - scratch: [none: scratch scripts stay in the session scratch, none added to the repo]
+- retries: [local: 1.1: a unit case at an odd row offset failed (even offsets tabled only; now 0-8); the first stamp read
+  the painting outside the staged inputs; the second the rom_paths cache (kb lesson stamp-reads-rom-paths-cache)]
+- reuse: [tool nexclash.coloursheet] 1.1: read / save / set_state; `_rebank` copied from renegade_3 (C2 #20)
 
 ## Stage log
 - 2026-11-30: stages 1-3 (design from the first game's choices, census, engine, verifier, cheats, record, .nxc, JNext pace /
   flicker / soak, test copy), about 4 h, about 150 tool calls, 0 owner rounds.
+- 2026-12-01: 1.1 Enhanced colours for Dan (painting read-back, composer states, hooks, verifier, recolour, stamp, JNext,
+  .nxc 1.1, OverSpec, test copy), about 3 h, about 150 tool calls, 0 owner rounds.

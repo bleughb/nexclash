@@ -13,6 +13,7 @@
 
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"     ; macros only
+        INCLUDE "lib/hlib_iff.asm"       ; macros only
 
 HPG     EQU 26                  ; hook page, MMU slot 7 while a hook runs
 
@@ -160,8 +161,7 @@ e_chain: ENTER
         ret
 
 e_cwipe: push af
-        ld a,i
-        di
+        HLIB_IFF_DI                 ; read twice (card patch.iff-safe-read); was LD A,I / DI
         push af                     ; P/V = IFF
         nextreg 0x57,HPG
         ld (V_SP),sp

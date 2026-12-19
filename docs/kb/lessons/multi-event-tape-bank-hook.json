@@ -12,6 +12,9 @@
  ],
  "level": "demonstrated",
  "area": "design",
+ "facts": {
+  "tape": "loads"
+ },
  "words": [
   "multi-load",
   "tape events",

@@ -20,6 +20,9 @@
  ],
  "level": "inferred",
  "area": "platform",
+ "facts": {
+  "interrupts": "on"
+ },
  "words": [
   "IM2",
   "interrupt",

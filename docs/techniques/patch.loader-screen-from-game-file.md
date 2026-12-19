@@ -9,7 +9,7 @@
   "title": "Show the game's own loading screen while the .nxc loader patches",
   "question": "Can the player see the game's loading screen from the moment they press ENTER, without the patch carrying a copy of it?",
   "tags": ["nxc", "loader", "loading-screen", "delivery", "tape", "toggle", "trainer"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": [],
   "rejects": [],
@@ -77,3 +77,4 @@ a wrong offset shows the wrong bytes.
 ## Evidence
 - games/castle_master.md M3e (observed on hardware by the owner; cheats unplayed).
 - `grep -n 'scr_first\|scr_bank\|key_build_screen' firmware/nexclash.asm` (jattree/nxc, branch build-screen).
+Active: records/batman.json#batman.screen

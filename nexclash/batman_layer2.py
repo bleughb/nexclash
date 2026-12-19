@@ -5,7 +5,8 @@ from pathlib import Path
 from skoolkit.snapshot import get_snapshot
 
 from . import batman, batman_art, z80tonex as Z
-from .green_beret import PlainPatch, restore_tail
+from .enginekit import restore_tail
+from .green_beret import PlainPatch
 
 
 SITES = (

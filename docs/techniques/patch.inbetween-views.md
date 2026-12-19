@@ -9,7 +9,7 @@
   "title": "Keep the original pace and fill each update's spare time with in-between views",
   "question": "When a faster renderer leaves most of an update's time free, can it show smooth intermediate views without changing the game's speed?",
   "tags": ["pace", "interpolation", "tween", "renderer", "clock", "raster", "smooth"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": ["hook.faster_than_original"],
   "rejects": [],
@@ -75,3 +75,4 @@ Negative controls: K changed, a wait not counted, a flip in the view: each must 
 ## Evidence
 - games/castle_master.md M3a / M3c (observed: simulator, JNext, hardware by eye).
 - `grep -n '^h_show\|^flipchk\|^r_enter' cm12_glue.asm` (specnext).
+Active: records/elite_std.json#elite_std.title-inbetween

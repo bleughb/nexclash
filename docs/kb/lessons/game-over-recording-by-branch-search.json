@@ -1,0 +1,27 @@
+{
+ "id": "lesson.game-over-recording-by-branch-search",
+ "kind": "method",
+ "claim": "A machine-played recording that must reach a game over: from save states, try several short branches of random input and keep the one that lowers the lives counter, until the game-over path runs.",
+ "limit": "Needs the lives address and the game-over entry; a game that ends only by a timer needs that instead.",
+ "evidence": [
+  {
+   "game": "games/stormlord.md",
+   "text": "Stormlord: eight branches of 150 frames per step from the tape start; eight lives lost at frames 4,549-6,095 and GAME OVER at 6,220 (stormlord_gameover.rzx, replays in step).",
+   "quote": "random moves, keeping the one that lowers the lives counter, reached GAME OVER in 6,220 frames",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "recording",
+  "game over",
+  "recorder",
+  "lives",
+  "save state",
+  "branch",
+  "machine-played"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

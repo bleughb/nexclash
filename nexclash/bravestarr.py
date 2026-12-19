@@ -8,10 +8,11 @@ from skoolkit import CSimulator
 from skoolkit.simutils import from_snapshot
 from skoolkit.snapshot import Snapshot
 
-from . import bravestarr_atlas, nxc, z80tonex
+from . import enginekit, bravestarr_atlas, nxc, z80tonex
 from .bravestarr_colours import colour_identity, nex_peek, recolour, sheets
 from .hooklib import CMP_R as CMP
 from tools.prototypes.bravestarr_packed import packed_nex, TARGET_MD5, TRAINERS
+from .detectors import bravestarr_load_profile as load_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 COLOURS = ROOT/'docs/profiles/bravestarr_colours.json'
@@ -30,19 +31,6 @@ SITES = {
     0xca0a: 'cdd8f7', 0xceff: 'cdd8f7', 0xc99e: 'cdd8f7',
     0xe147: '210048', 0xc806: '210048', 0xcd43: '2174cd', 0xe914: 'cdf8ea',
 }
-
-
-def load_profile():
-    return json.loads((ROOT/'docs/profiles/bravestarr_render.json').read_text())
-
-
-def is_bravestarr(snap):
-    if getattr(snap, 'machine', '') != '128K' or snap.pc != 0x5bad:
-        return False
-    signature = load_profile()['signature']
-    start = int(signature['address'], 16)
-    expected = bytes.fromhex(signature['hex'])
-    return bytes(snap.memory[start:start+len(expected)]) == expected
 
 
 def unpack(target):
@@ -114,7 +102,8 @@ def build(target, figures=True):
 def package(target, nex, destination):
     data = target.read_bytes()
     trainers = [nxc.trn1(name, sites) for name,sites in TRAINERS.items()]
-    patch, _ = nxc.make(str(target), nex, {'file':target.name,'title':'BraveStarr'},
+    from . import nxcout
+    patch, _ = nxcout.nxc_make(str(target), nex, {'file':target.name,'title':'BraveStarr'},
                         {'version':'1.0','build_screen':'nex','fix_label':'Colour clash fix','publisher':'Go!, 1987'},
                         trainer_blocks=trainers, rules=[])
     if nxc.apply(patch,game=data) != nex.read_bytes():

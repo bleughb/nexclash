@@ -211,5 +211,162 @@
  "title": "Road Runner and Wile E. Coyote",
  "notes": [
   "These measurements describe the named 48K TOSEC snapshot. The 128K RZX is the eight-scene release on the [48-128K] tape. See games/road_runner.md before selecting a target."
+ ],
+ "measured": {
+  "frames": 37414,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   7,
+   6
+  ],
+  "ld_a_r_run": {
+   "59657": 1572864,
+   "59710": 219
+  },
+  "interrupts_accepted": 12440,
+  "isr_slots": {
+   "2": "rw",
+   "4": "x",
+   "6": "rwx",
+   "7": "rx"
+  },
+  "attr_writes": 57753,
+  "pace": {
+   "busy": 680,
+   "halt": 11760
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 58236": 10328,
+   "halt 54999": 316,
+   "halt 55000": 316,
+   "halt 55001": 316,
+   "halt 54388": 312,
+   "busy 60028": 210
+  },
+  "wait_gaps": {
+   "1": 1425,
+   "3": 10318,
+   "4": 2,
+   "43": 5,
+   "50": 9
+  },
+  "tape": {
+   "ula_reads": 1212576,
+   "edge_frames": 1,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 1605659,
+   "over": 38398061
+  },
+  "xor_pcs": {},
+  "copies": {
+   "computed": 687400,
+   "fresh": 19921355,
+   "scroll": 29176,
+   "static": 626223,
+   "zero": 18739566
+  },
+  "fresh_pcs": {
+   "58377": 463369,
+   "58425": 458508,
+   "58401": 450284,
+   "58379": 441993,
+   "58427": 439953,
+   "58353": 434939,
+   "58403": 434408,
+   "58355": 425597
+  },
+  "same_source": {
+   "unwritten": 158549,
+   "written": 18627000
+  },
+  "screen_reads": {
+   "attr draw": 49119,
+   "attr logic": 1,
+   "pixel draw": 1605659,
+   "pixel logic": 18,
+   "pixel open": 3
+  },
+  "screen_read_pcs": {
+   "pixel logic 59661": 18,
+   "pixel open 59661": 3,
+   "attr logic 59637": 1
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 37414 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     7,
+     6
+    ],
+    "ld_a_r_executed": 1573083,
+    "ld_a_r_pcs": [
+     59657,
+     59710
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 37414 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 12440,
+    "isr_slots_touched": [
+     2,
+     4,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 37414 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 57753
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 37414 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 40003720,
+    "fresh": 0.9369,
+    "same": 0.876
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 37414 frames, every recording whole",
+   "basis": {
+    "copies": 21264154,
+    "same": 0.876,
+    "fresh": 0.9369
+   }
+  }
  ]
 }

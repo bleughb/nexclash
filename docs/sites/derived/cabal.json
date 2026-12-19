@@ -1,0 +1,49 @@
+{
+ "game": "Cabal (Ocean, 1988, 128K)",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/cabal.json signature, docs/kb/games/cabal.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_8df8",
+   "addr": "0x8DF8",
+   "bytes": "7ac608577bb7c8cd9999e5cd8299d101ff10181f7bb7c8cd9999e5cd8299d1",
+   "mask": "ffff00ffffffffff0000ffff0000ffff0000ff00ffffffff0000ffff0000ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_8e1c",
+   "addr": "0x8E1C",
+   "bytes": "f37bb7c8cd9999e5cd8299d101ff14eda0eda0eda0eda01d147dc61f6f8c9567",
+   "mask": "ffffffffff0000ffff0000ffff0000ffffffffffffffffffffffff00ffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.sig_8ed2",
+   "addr": "0x8ED2",
+   "bytes": "e5cd9b99ebe1ed73228ff9eb0614",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_98a5",
+   "addr": "0x98A5",
+   "bytes": "f32101e511e140cdd698110148cdd698112148cdd698114148cdd698116148",
+   "mask": "ffff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_98d6",
+   "addr": "0x98D6",
+   "bytes": "3e084ceda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0",
+   "mask": "ff00ffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_9b6e",
+   "addr": "0x9B6E",
+   "bytes": "e5d5c5ee80f2409b6f26072929297ae6070f0f0fb35f7ae618f64057d506087e",
+   "mask": "ffffffff00ff0000ffff00ffffffffff00ffffffffffffff00ff00ffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

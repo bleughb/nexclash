@@ -13,9 +13,9 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 RECORD = 'spellbound_magic_knight'
-SIG = (0xA63B, bytes.fromhex('cd9fa5'))
-SIG2 = (0x90BD, bytes.fromhex('fdcb41ce0832b1ac'))
 ROM_ORG = 0x386E
 ALT_PAGE, HPG, GP4, GP5, STORE, NSTORE = 24, 26, 4, 5, 28, 16
 KSLOT = 122
@@ -75,18 +75,8 @@ ATTR = (0x1800, 0x1B00)           # bank 5 offsets: compared against what the NO
 EXCL_B7 = [(0x2000, 0x3800)]      # 0xE000-0xF7FF: the room's clean copy
 
 
-def is_spellbound_magic_knight(snap):
-    if snap.machine == '48K':
-        return False
-    return all(bytes(snap.memory[a:a + len(s)]) == s for a, s in (SIG, SIG2))
-
-
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('spellbound_magic_knight')
 
 
 def load_colours(path=COLOURS):
@@ -1025,7 +1015,7 @@ def _boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None):
     checks expect; check() and rom_paths() pass system_rom3(), NextZXOS's when given; pass a different
     ROM to prove an image does not depend on it, BRIEFING C2 #5)."""
     from .nextboot import load_nex, NEXLOAD_PRINTER, system_roms
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     from .build import rom48
     banks, sp, pc = load_nex(nex)
     pages = {}
@@ -1181,7 +1171,6 @@ def build(z80, out, name, say=print, outline=False):
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:300]))
     say('Colours   : %s' % ('%d colour-map entries' % len(patch.colours) if patch.colours else "no colour map: the game's own colours"))
     return (not bad and not bad2), (plain, spr), patch
-
 
 
 # Negatives that must fail for their own reason: a control that breaks something else proves nothing about it.

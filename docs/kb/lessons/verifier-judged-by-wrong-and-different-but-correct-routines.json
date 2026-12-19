@@ -1,0 +1,26 @@
+{
+ "id": "lesson.verifier-judged-by-wrong-and-different-but-correct-routines",
+ "kind": "method",
+ "claim": "SUCCESS (process): judge a verifier on hidden routines that are wrong in different ways AND on correct ones written differently; accepting only the reference shape, or rejecting only the obvious bug, passes a weak oracle.",
+ "limit": "The hidden set is generated from a few bug kinds (last element, carry, input class, stray write); a bug kind outside them is not tested.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "tiercheck builder part 2 runs the solver's oracle on 11 hidden routines (3 correct, one using a scratch byte and one using Z80N ADD HL,A; 8 wrong) and fails an oracle that accepts any wrong one or rejects any correct one.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "oracle",
+  "verifier",
+  "negative control",
+  "variant",
+  "two-way",
+  "scratch",
+  "assistant"
+ ],
+ "review": "extracted",
+ "as_of": "1.0.0"
+}

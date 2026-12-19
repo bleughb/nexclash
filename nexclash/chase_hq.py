@@ -21,14 +21,14 @@ published bytes do; the default never reads the art pages (Enhanced off).
 soak and real-loader proofs are the pilot run's (games/chase_hq.md "Evidence"); there is no RZX verifier here yet.
 """
 import hashlib
-import json
 import os
 import sys
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import hooklib
+from . import enginekit, hooklib
 from . import z80tonex as zt
+from .detectors import chase_hq_load_profile as load_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILES = ROOT / 'docs/profiles'
@@ -44,30 +44,6 @@ LOAD_MD5 = 'aed0ca7e0dc3b00f1a0a55c12f5359f6'
 ALT_SOURCES = (45, 44)        # z80tonex ROM48_BANK, ROM128_0_BANK: below the default's top bank 45 (1MB Next)
 BASE_TOP = 45
 PUBLISHER = 'Ocean, 1989'
-
-
-def _profile_path(name='chase_hq'):
-    return PROFILES / (name + '.json')
-
-
-def load_profile(name='chase_hq'):
-    return json.loads(_profile_path(name).read_text())
-
-
-def is_chase_hq(snap):
-    """The 128K release at its main loop (profile signature in bank 2): zt.Z80Snapshot (banks) or skoolkit's Snapshot."""
-    sig = {int(a, 16): bytes.fromhex(v) for a, v in load_profile()['signature'].items()}
-    banks = getattr(snap, 'banks', None)
-    if banks is None:
-        if getattr(snap, 'machine', '48K') == '48K':
-            return False
-        return all(bytes(snap.memory[a:a + len(v)]) == v for a, v in sig.items())
-    if not getattr(snap, 'is128', False):
-        return False
-    try:
-        return all(bytes(banks[2][a - 0x8000:a - 0x8000 + len(v)]) == v for a, v in sig.items())
-    except (KeyError, TypeError, IndexError):
-        return False
 
 
 def _lut():

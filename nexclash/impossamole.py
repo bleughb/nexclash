@@ -8,7 +8,8 @@ import hashlib
 import json
 from pathlib import Path
 
-from . import tapeset, z80tonex as zt
+from . import enginekit, tapeset, z80tonex as zt
+from .detectors import impossamole_SITES as SITES
 
 PROFILE = Path(__file__).resolve().parents[1] / 'docs/profiles/impossamole.json'
 TAPE_MD5 = '66208dd233f9b994ef743f50f97428d7'
@@ -21,24 +22,6 @@ LEVEL_LEN = 0x51DF
 LEVEL_BANK = 16                         # level n in banks 16 + 2n and 17 + 2n
 TAIL_ADDR = 0x5D88                      # BASIC's dead stack below SP $5DE8 (games/impossamole.md)
 W_PAGE = 25
-# (address, original bytes, symbol or literal bytes). All sites are in bank 0 at $C000-$FFFF.
-SITES = (
-    (0xC044, 'DD21B4BE', ('CD', 'h_pass', '00')),
-    (0xC060, 'DD21B4BE', ('CD', 'h_pass', '00')),
-    (0xC20D, 'CD7AE4', ('CD', 'h_kern0')),
-    (0xC27E, 'CD7AE4', ('CD', 'h_kern1')),
-    (0xC34C, 'CD7AE4', ('CD', 'h_kern2')),
-    (0xC3F2, 'CD7AE4', ('CD', 'h_kern3')),
-    (0xC869, '210040', ('CD', 'h_cls')),
-    (0xCCCE, 'CD21FF', ('CD', 'h_sync')),
-    (0xCD65, '210017', ('CD', 'h_pause')),
-    (0xCD90, '212865', ('CD', 'h_resume')),
-    (0xCDC3, 'CD21FF', ('CD', 'h_syncs')),
-    (0xCDD5, 'CD21FF', ('CD', 'h_sync10')),
-    (0xCDE7, 'CD21FF', ('CD', 'h_sync12')),
-    (0xCE1A, 'CD61C5', ('CD', 'h_pub2')),
-    (0xD638, 'CD69C8', ('C3', 'h_load')),
-)
 # Trainers (bank 0): (address, original byte, enabled byte). Infinite energy is the archive POKE 53432,0 (touch
 # damage, $D0B4 subtracts this operand). The other two are new: the shot hit at $F635 subtracts the actor's damage
 # with SUB B ($F638); the death at $CCFF continues while $FE20 (a pickup's extra life) is set: JR Z,$CD10 removed.
@@ -52,23 +35,7 @@ TAPE_BANKS = tuple(range(LEVEL_BANK, LEVEL_BANK + 10))
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
-
-
-def is_impossamole(snap):
-    """The 128K tape entry with bank 0 at $C000 (zt.Z80Snapshot or skoolkit's Snapshot): the first three sites."""
-    try:
-        if hasattr(snap, 'is128') and hasattr(snap, 'banks'):
-            if not snap.is128 or snap.port7ffd & 7:
-                return False
-            read = lambda a, n: bytes(snap.banks[0][a - 0xC000:a - 0xC000 + n])
-        else:
-            if not getattr(snap, 'machine', '48K').startswith('128'):
-                return False
-            read = lambda a, n: bytes(snap.memory[a:a + n])
-        return all(read(a, len(old) // 2) == bytes.fromhex(old) for a, old, _ in SITES[:3])
-    except (KeyError, TypeError, IndexError, AttributeError):
-        return False
+    return enginekit.load_profile('impossamole')
 
 
 def tape_levels(raw):
@@ -408,6 +375,16 @@ def delivery_tests(start, tapes, neg=True, build=None):
 PATCH_VERSION = '1.1'           # 1.1: the level loader in the start (the fix off plays with no tape); 1.0: h_load in SIT1
 
 
+def _fix_off_z80(got):
+    """What original_with_pokes returns for the clash fix off, as the start's .z80: it is that file, or, for a 128K start with
+    banks above 7 and room for the tail, the plain .nex, whose banks 0-7 and header (in the stub's bank) make the .z80 again."""
+    if got[:8] != b'NextV1.2':
+        return got
+    from . import nxc
+    banks = nxc.nex_banks(got)
+    return nxc.start_snapshot(bytes(banks[got[139]][nxc.PLAIN_STUB_HEAD:][:nxc.START_SIZE]), banks)
+
+
 def package(start, tape, nex, out, proof=None, patch_by=None):
     """The .nxc: the player's TZX, the tape start (tape_start: the tape entry with our level loader) as the start, the
     five levels from the tape into banks 16-25, the loading picture while patching, three trainers off by default.
@@ -427,11 +404,12 @@ def package(start, tape, nex, out, proof=None, patch_by=None):
     with tempfile.TemporaryDirectory(prefix='impossamole-start-') as d:
         ts = Path(d) / 'impossamole_tape_start.z80'
         tape_start(start, ts)
-        f, _ = nxc.make(str(tape), str(nex), fields, info, start=str(ts), tape_banks=list(TAPE_BANKS),
+        from . import nxcout
+        f, _ = nxcout.nxc_make(str(tape), str(nex), fields, info, start=str(ts), tape_banks=list(TAPE_BANKS),
                         trainer_blocks=trainers, tape_summary=summary,
                         proof=proof or {'emulator': 'JNext and OverSpec', 'hardware': 'Awaiting a Spectrum Next test'})
         game = Path(tape).read_bytes()
-        off = nxc.original_with_pokes(f, game, [])          # the clash fix off: TAP1 alone
+        off = _fix_off_z80(nxc.original_with_pokes(f, game, []))          # the clash fix off: TAP1 alone
         have = nxc.game_snapshot(nxc.check_key(f, game), game).banks
         if off != ts.read_bytes() or any(bytes(have[b]) != v for b, v in level_banks(tape_levels(game)).items()):
             raise ValueError('the .nxc with the fix off is not the tape start and the five levels')

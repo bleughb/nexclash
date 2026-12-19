@@ -30,8 +30,10 @@ import hashlib
 import json
 import os
 
+from . import enginekit
 from .hooklib import CMP as _CMP
-from .dizzy6 import _rw_simulator
+from .sk import _rw_simulator
+from .detectors import rick_dangerous_2_load_profile as load_profile
 
 RECORD = 'rick_dangerous_2'
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -143,27 +145,6 @@ def bank_of(level, gfx):
     """The palette bank of a figure (asm `bank`)."""
     s = (gfx - GFX0) // 128 if gfx >= GFX0 else NSLOT
     return COLTAB.get((level, s), DEFBANK)
-
-
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
-def load_profile():
-    with open(_profile_path()) as f:
-        return json.load(f)
-
-
-def is_rick_dangerous_2(snap):
-    """True only for Rick Dangerous 2's 128K run: the copier, the figure walk and the aligned draw's entry."""
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine == '48K':
-        return False
-    return all(bytes(snap.memory[int(a, 16):int(a, 16) + len(bytes.fromhex(v))]) == bytes.fromhex(v)
-               for a, v in sg.items())
 
 
 def tables():
@@ -1228,7 +1209,7 @@ def _pool(fn, jobs):
     if workers <= 1:
         return [fn(j) for j in jobs]
     import multiprocessing
-    with concurrent.futures.ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context('fork')) as pool:
+    with concurrent.futures.ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context('fork' if 'fork' in multiprocessing.get_all_start_methods() else 'spawn')) as pool:
         return list(pool.map(fn, jobs))
 
 

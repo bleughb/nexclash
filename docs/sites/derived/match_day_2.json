@@ -1,0 +1,56 @@
+{
+ "game": "Match Day II (Ocean, 1987)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/match_day_2.json signature, docs/kb/games/match_day_2.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_b342",
+   "addr": "0xB342",
+   "bytes": "ddcb0186281bdd5e15dd5616dd6e17dd6618dd4619dd4e1a3a6ba7323bb3cdf3",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_b493",
+   "addr": "0xB493",
+   "bytes": "1aae7713257dd6206f3f9fe60884671aae7713251aae7713251aae7713251aae",
+   "mask": "ffffffffffffff00ffffffff00ffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_b4a2",
+   "addr": "0xB4A2",
+   "bytes": "1aae7713251aae7713251aae7713251aae7713251aae7713251aae7713251aae",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_b4a7",
+   "addr": "0xB4A7",
+   "bytes": "1aae7713251aae7713251aae7713251aae7713251aae7713251aae7713251aae",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_b4ac",
+   "addr": "0xB4AC",
+   "bytes": "1aae7713251aae7713251aae7713251aae7713251aae7713251aae7713257d",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_b4b6",
+   "addr": "0xB4B6",
+   "bytes": "1aae7713251aae7713251aae7713251aae7713257dd6206f3f9fe60884671aae",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffff00ffffffff00ffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_b7da",
+   "addr": "0xB7DA",
+   "bytes": "5e2356237ed947d9234e237e234623e5606f0600d5ed5bf1adafed523828cb2c",
+   "mask": "ffffffffffffffffffffffffffffffffffffff00ffffff0000ffffffff00ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

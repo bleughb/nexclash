@@ -3,8 +3,8 @@
 resolves, technique use is recorded, kept probes are complete, new cards carry their evidence.
 
     python tools/learncheck.py            exit 0 = PASS, 1 = FAIL (doccheck runs check() too)
-    python tools/learncheck.py --usage    per card / probe: in how many distinct games, how often it
-                                          was used, helped, did not help, was corrected
+    python tools/learncheck.py --usage    per card / probe / shared lesson: in how many distinct games, how often
+                                          it was used, helped, did not help, was corrected
     python tools/learncheck.py --selfcheck  the parser and counting rules on synthetic notes (CI)
 
 Checks STRUCTURE, never technical truth. Scope (docs/LEARNING.md 6): games/<game>.md files with a
@@ -49,6 +49,124 @@ def rediscovered(item, shared_rows):
     best = max(((knowledge.covered(item, x), x['id']) for x in shared_rows), default=(0, ''))
     return (best[1], best[0]) if best[0] >= ALIKE else None
 
+# docs/LEARNING_CAPTURE.md: rules for games added after this cut-off (record "order" >= LEARN_RULES_FROM; older games are
+# grandfathered). Measured 2026-12-13: the eleven games merged 2026-12-11..13 (orders 403-428) are all below it.
+LEARN_RULES_FROM = 429
+LEAD = re.compile(r'^(?:\[[^\]]*\]\s*)+(failed|worked|process)\b\s*:?', re.I)
+EMPTY_LOCAL = {'this game only', 'only this game', 'game specific', 'specific to this game', 'this game', 'na', 'n a',
+               'none', 'nothing', 'local', 'only here', 'specific', 'not reusable', 'not general'}
+LOCAL_MIN = 25      # characters of reason a [local: ...] needs after the cut-off
+EDITION = re.compile(r'_ed[0-9a-f]{8}$')
+
+
+def lesson_kind(item):
+    """'failed' | 'worked' | 'process' when the bullet has that marker right after its tags, else None."""
+    m = LEAD.match(item)
+    return m.group(1).lower() if m else None
+
+
+def local_reason_problem(arg):
+    r = re.sub(r'[^a-z0-9 ]+', ' ', arg.lower()).strip()
+    r = ' '.join(r.split())
+    if len(arg.lstrip(': ')) < LOCAL_MIN or r in EMPTY_LOCAL:
+        return '[local%s] is not a reason of substance (>= %d characters saying what is true of this game only)' % (
+            arg[:40], LOCAL_MIN)
+    return None
+
+
+def game_rules(rel, t, cs, cost=None, kb=None, check_kb=False, verified=True):
+    """docs/LEARNING_CAPTURE.md rules of one game added after the cut-off -> (problems, warnings).
+    t: the notes text; cost: docs/kb/cost/<game>.json as a dict or None; kb: docs/kb/games/<game>.json as a dict
+    or None (checked only with check_kb)."""
+    bad, warn = [], []
+    lessons = _section(t, 'Lessons') or []
+    kinds = [lesson_kind(x) for x in lessons]
+    for i, (x, k) in enumerate(zip(lessons, kinds), 1):
+        if k is None:
+            bad.append('%s: lesson %d has no marker "failed:", "worked:" or "process:" after its tag: %s' % (rel, i, x[:60]))
+    for want, what in (('failed', 'an approach, design, probe or estimate that did not work'),
+                       ('worked', 'a technique, probe or shortcut that worked')):
+        if want not in kinds:
+            bad.append('%s: no "%s:" lesson (%s; nothing this stage: "- [none: <why>] %s: -")' % (rel, want, what, want))
+    stages = (cost or {}).get('stages', [])
+    retries = sum(e.get('retries') or 0 for e in stages)
+    causes = sorted({c for e in stages for c in e.get('causes', []) if c != 'none'})
+    if retries and not any(k == 'failed' and not x.startswith('[none') for x, k in zip(lessons, kinds)):
+        bad.append('%s: the cost log records %d retries (%s) but no "failed:" lesson says what failed' % (rel, retries, ', '.join(causes)))
+    fr = {m.group(1): m.group(2) for m in (re.match(r'([\w-]+):\s*(.*)', x) for x in _section(t, 'Friction') or []) if m}
+    if retries:
+        if fr.get('retries', '[none').startswith('[none'):
+            bad.append('%s: the cost log records %d retries but Friction "retries" is [none]' % (rel, retries))
+        pool = ' '.join([fr.get('retries', '')] + [x for x, k in zip(lessons, kinds) if k == 'failed'])
+        for c in causes:
+            if c not in pool:
+                bad.append('%s: cost cause "%s" appears in no Friction "retries" line or "failed:" lesson' % (rel, c))
+    if {'design-change', 'wrong-hook-site'} & set(causes) and not _section(t, 'Design changes'):
+        bad.append('%s: the cost log records %s: add "## Design changes" (what changed, why, the earlier warning sign)'
+                   % (rel, ' / '.join(sorted({'design-change', 'wrong-hook-site'} & set(causes)))))
+    for x in lessons:
+        for kind, arg in TAG.findall(x[:400]):
+            p = local_reason_problem(arg) if kind == 'local' else None
+            if p:
+                bad.append('%s: lesson "%s": %s' % (rel, x[:40], p))
+    if lessons and all(k in ('local', 'none') for x in lessons for k, _ in TAG.findall(x[:400])[:1]):
+        warn.append('%s: every lesson is [local] or [none]: a reviewer should look (is nothing reusable?)' % rel)
+    failed_cards = {m.group(1) for x, k in zip(lessons, kinds) if k == 'failed' for m in re.finditer(r'\[card ([\w.-]+)\s', x)}
+    for item in _section(t, 'Technique use') or []:
+        m = re.match(r'([\w./-]+):\s*(no help|corrected)\b', item)
+        if m and m.group(1) in cs and m.group(1) not in failed_cards:
+            bad.append('%s: technique use "%s: %s" needs a "failed:" lesson tagged [card %s §Did not work when] '
+                       '(the card shows the failure to the next game)' % (rel, m.group(1), m.group(2), m.group(1)))
+    if check_kb:
+        if kb is None:
+            bad.append('%s: no docs/kb/games/<game>.json (stage_close --survey DIR, or python -m nexclash.kb add DIR --game G)' % rel)
+        elif verified and str(kb.get('outcome', '')).lower().startswith('analysed'):
+            bad.append('%s: docs/kb/games entry still says outcome "analysed" on a verified record: update it (kb add --game G)' % rel)
+    return bad, warn
+
+
+def rules_apply(rec):
+    """True when the learning rules cover this record: order >= LEARN_RULES_FROM, or no `order` at all (a contributor
+    leaves it out; a record without one is a new game, never an exempt one)."""
+    o = rec.get('order')
+    return o is None or o >= LEARN_RULES_FROM
+
+
+def new_game_records():
+    """-> [(name, record)] of records added after the cut-off (editions of a base game excluded)."""
+    out = []
+    for p in sorted(glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json'))):
+        r = json.load(open(p, encoding='utf-8'))
+        n = os.path.basename(p)[:-5]
+        if rules_apply(r) and not EDITION.search(n):
+            out.append((n, r))
+    return out
+
+
+def _json(path):
+    return json.load(open(path, encoding='utf-8')) if os.path.isfile(path) else None
+
+
+def post_cutoff_problems(cs, cut=None):
+    """The game_rules of every record after the cut-off -> (problems, warnings). cut: another order (measuring)."""
+    global LEARN_RULES_FROM
+    old, bad, warn = LEARN_RULES_FROM, [], []
+    LEARN_RULES_FROM = old if cut is None else cut
+    try:
+        recs = new_game_records()
+    finally:
+        LEARN_RULES_FROM = old
+    for n, r in recs:
+        g = os.path.join(ROOT, 'games', r.get('doc', n + '.md'))
+        if not os.path.isfile(g):
+            continue
+        b, w = game_rules('games/' + os.path.basename(g), open(g, encoding='utf-8').read(), cs,
+                          _json(os.path.join(ROOT, 'docs', 'kb', 'cost', n + '.json')),
+                          _json(os.path.join(ROOT, 'docs', 'kb', 'games', n + '.json')), True, bool(r.get('verified')))
+        bad += b
+        warn += w
+    return bad, warn
+
 
 def cards():
     """-> {id: (meta dict, [headings], text)}"""
@@ -56,7 +174,7 @@ def cards():
     for p in sorted(glob.glob(os.path.join(TDIR, '*.md'))):
         if os.path.basename(p) in NOT_CARDS:
             continue
-        t = open(p).read()
+        t = open(p, encoding='utf-8').read()
         m = re.search(r'```json\s*(\{.*?\})\s*```', t, re.S)
         meta = json.loads(m.group(1)) if m else {}
         heads = [h.strip('# ').strip() for h in re.findall(r'^#{1,4} .+$', t, re.M)]
@@ -66,11 +184,11 @@ def cards():
 
 def probes():
     """-> {file name: (docstring fields present, listed in README)}"""
-    readme = open(os.path.join(PDIR, 'README.md')).read() if os.path.exists(os.path.join(PDIR, 'README.md')) else ''
+    readme = open(os.path.join(PDIR, 'README.md'), encoding='utf-8').read() if os.path.exists(os.path.join(PDIR, 'README.md')) else ''
     out = {}
     for p in sorted(glob.glob(os.path.join(PDIR, '*.py'))):
         n = os.path.basename(p)
-        t = open(p).read()
+        t = open(p, encoding='utf-8').read()
         out[n] = ([f for f in PROBE_FIELDS if f not in t], ('| %s |' % n) in readme)
     return out
 
@@ -144,7 +262,7 @@ def _check_tag(kind, arg, game_text, cs, ps, ctx):
         p, sec = m.groups()
         if not os.path.exists(os.path.join(ROOT, p)):
             return 'no file %s' % p
-        hs = [h.strip('# ').strip().lower() for h in open(os.path.join(ROOT, p)) if h.startswith('#')]
+        hs = [h.strip('# ').strip().lower() for h in open(os.path.join(ROOT, p), encoding='utf-8') if h.startswith('#')]
         if not any(h.startswith(sec.strip().lower()) for h in hs):
             return '%s has no section "%s"' % (p, sec)
     elif kind == 'tool':
@@ -169,7 +287,7 @@ def _check_tag(kind, arg, game_text, cs, ps, ctx):
             return 'no shared lesson "%s" in docs/kb/lessons/ (add the file in the same change)' % arg
     elif kind == 'none':
         if not re.match(r':\s*\S.{6,}', arg):
-            return 'none tag needs a reason "[none: <why there is no new finding>]"'
+            return 'none tag needs a reason of 7+ characters in your own words, written as in the template: "[none: <why no approach failed this stage>]" (replace the angle-bracket text; "n/a" or an empty reason is refused)'
     elif kind == 'local':
         if not re.match(r':\s*\S.{6,}', arg):
             return 'local tag needs a reason "[local: <reason>]"'
@@ -205,19 +323,43 @@ def check_friction(rel, t, cs, ps, ctx, required):
             seen.add(m.group(1))
             tags = TAG.findall(m.group(2)[:400])
             if not tags:
-                bad.append('%s: friction %s: no disposition tag' % (rel, m.group(1)))
+                bad.append('%s: friction %s: no disposition tag (want "- %s: [none: why]", or card / doc / tool / local ...)' % (rel, m.group(1), m.group(1)))
             for kind, arg in tags:
                 p = _check_tag(kind, arg, t, cs, ps, ctx)
                 if p:
                     bad.append('%s: friction %s: %s' % (rel, m.group(1), p))
         for k in FRICTION_KEYS:
             if k not in seen:
-                bad.append('%s: "## Friction" has no "%s:" line' % (rel, k))
+                bad.append('%s: "## Friction" has no "- %s: [tag: reason]" line' % (rel, k))
     if required:
         for i, item in enumerate(_section(t, 'Lessons') or [], 1):
             if item.startswith('[local') and SHARED.search(item):
                 bad.append('%s: lesson %d is [local] but names shared code (%s): tag it tool / doc / backlog / kb '
                            '(docs/LEARNING.md 2b)' % (rel, i, SHARED.search(item).group(1)))
+    return bad
+
+
+def check_lesson_use(rel, t, required, ids):
+    """docs/LEARNING.md 5: "## Lesson use" - `- lesson.<id>: used | helped | no help: why | corrected: what` per shared
+    lesson read, or `- [none: <why>]`. Required only in notes changed since it was introduced (old notes are left
+    as they are); validated wherever it is. ids: the shared lesson ids. -> problems."""
+    stray, bad = [], []
+    use = _section(t, 'Lesson use', stray)
+    if use is None:
+        return ['%s: changed but no "## Lesson use" (docs/LEARNING.md 5; none read: "- [none: <why>]")' % rel] if required else []
+    bad += ['%s: "## Lesson use": not a "- " bullet: %s' % (rel, line[:70]) for line in stray]
+    if not use:
+        bad.append('%s: "## Lesson use" is empty (none read: "- [none: <why>]")' % rel)
+    for item in use:
+        m = re.match(r'(lesson\.[a-z0-9-]+):\s*(used|helped|no help|corrected)\b(.*)', item)
+        if item.startswith('[none'):
+            p = _check_tag('none', item[5:].split(']')[0], t, {}, {}, {})
+            bad += ['%s: lesson use: %s' % (rel, p)] if p else []
+        elif not m or (m.group(2) in ('no help', 'corrected') and not re.match(r':\s*\S', m.group(3))):
+            bad.append('%s: lesson use line "%s" (want "lesson.<id>: used | helped | no help: why | corrected: what")'
+                       % (rel, item[:60]))
+        elif m.group(1) not in ids:
+            bad.append('%s: lesson use names no shared lesson: %s' % (rel, m.group(1)))
     return bad
 
 
@@ -230,11 +372,28 @@ def merge_base():
         return None
 
 
+def manifest_games(root=None):
+    """A release zip has no git: the games' notes that are new or differ from the zip's MANIFEST.json (MD5s). None: no manifest."""
+    import hashlib
+    root = root or ROOT
+    try:
+        man = json.load(open(os.path.join(root, 'MANIFEST.json'), encoding='utf-8'))['files']
+    except (OSError, ValueError, KeyError):
+        return None
+    out = set()
+    for g in glob.glob(os.path.join(root, 'games', '*.md')):
+        rel = os.path.relpath(g, root).replace(os.sep, '/')
+        if man.get(rel) != hashlib.md5(open(g, 'rb').read()).hexdigest():
+            out.add(rel)
+    return out
+
+
 def changed_games(base=None):
-    """Game files changed against origin/main (merge base, incl. the working tree); None: no git."""
+    """Game files changed against origin/main (merge base, incl. the working tree); a release zip (no git): against its
+    MANIFEST.json; None: neither."""
     base = base or merge_base()
     if not base:
-        return None
+        return manifest_games() if not os.path.isdir(os.path.join(ROOT, '.git')) else None
     try:                                # NUL-delimited (a path with a space is one path), and untracked new notes too:
         out = subprocess.run(['git', 'diff', '--name-only', '-z', base], cwd=ROOT, capture_output=True,     # a new
                              text=True, check=True).stdout.split('\0')                                     # game's
@@ -253,13 +412,13 @@ def _at_base(base, rel):
 
 def record_docs():
     """games/<doc> of every evidence record."""
-    return {'games/' + json.load(open(p)).get('doc', '') for p in glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json'))}
+    return {'games/' + json.load(open(p, encoding='utf-8')).get('doc', '') for p in glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json'))}
 
 
 def probe_registry():
     """selftest.py's PROBE_SMOKE (read, not imported) -> ({probe file: smoke function}, module-level
     function names, True when tools_check runs the registry)."""
-    tree = ast.parse(open(os.path.join(ROOT, 'selftest.py')).read())
+    tree = ast.parse(open(os.path.join(ROOT, 'selftest.py'), encoding='utf-8').read())
     reg, funcs, runs = {}, set(), False
     for node in tree.body:
         if isinstance(node, ast.FunctionDef):
@@ -272,6 +431,56 @@ def probe_registry():
                     if isinstance(k, ast.Constant) and isinstance(v, ast.Name):
                         reg[k.value] = v.id
     return reg, funcs, runs
+
+
+def notes_problems(rel, t, lessons, stray, required, cs, ps, ctx, lesson_ids):
+    """The format rules of one game's notes (docs/LEARNING.md): lessons with tags, Friction, Lesson use, Technique use.
+    required: the file counts as changed (Friction and Lesson use must be there). -> problems."""
+    bad = []
+    for line in stray:
+        bad.append('%s: "## Lessons": not a "- " bullet (or an indented continuation): %s' % (rel, line[:70]))
+    if not lessons:
+        bad.append('%s: "## Lessons" is empty (nothing new: "- [none: <why>]")' % rel)
+    for i, item in enumerate(lessons, 1):
+        tags = TAG.findall(item[:400])
+        if not tags or not item.startswith('['):
+            bad.append('%s: lesson %d has no disposition tag at its start: %s' % (rel, i, item[:70]))
+            continue
+        for kind, arg in tags:
+            p = _check_tag(kind, arg, t, cs, ps, ctx)
+            if p:
+                bad.append('%s: lesson %d: %s' % (rel, i, p))
+    bad += check_friction(rel, t, cs, ps, ctx, required)
+    bad += check_lesson_use(rel, t, required, lesson_ids)
+    ustray = []
+    use = _section(t, 'Technique use', ustray)
+    for line in ustray:
+        bad.append('%s: "## Technique use": not a "- " bullet: %s' % (rel, line[:70]))
+    if use is None:
+        bad.append('%s: "## Lessons" needs "## Technique use" (docs/LEARNING.md 5)' % rel)
+    else:
+        for item in use:
+            if re.match(r'\[none:\s*[^\]]{7,}\]\s*$', item):       # no card or probe used this stage, said in the writer's words
+                continue
+            m = re.match(r'([\w./-]+):\s*(used|helped|no help|corrected)\b', item)
+            if not m:
+                bad.append('%s: technique use line "%s" (want "<card id | probe>: used | helped | '
+                           'no help: why | corrected: what", or "[none: why]" when none was used)' % (rel, item[:60]))
+            elif m.group(1) not in cs and os.path.basename(m.group(1)) not in ps:
+                bad.append('%s: technique use names no card or probe: %s' % (rel, m.group(1)))
+    return bad
+
+
+def notes_check(rel, t, ctx=None):
+    """One game's notes as stage_close --dry-run checks them (the rules of a changed record game; no git, no writes,
+    no other file read): the format problems of text t, each with the expected form. -> problems."""
+    ctx = ctx or _ctx()
+    stray = []
+    lessons = _section(t, 'Lessons', stray)
+    if lessons is None:
+        return ['%s: no "## Lessons" section (docs/LEARNING.md 2; nothing new: "- [none: <why>]")' % rel]
+    ids = {'lesson.' + os.path.basename(p)[:-5] for p in glob.glob(os.path.join(KB, '*.json'))}
+    return notes_problems(rel, t, lessons, stray, True, cards(), probes(), ctx, ids)
 
 
 def check(ctx=None):
@@ -301,10 +510,13 @@ def check(ctx=None):
         bad.append('no merge base with origin/main (CI checkout needs fetch-depth: 0): changed game files not checked')
     elif changed is None:
         print('learncheck: no Git merge base with origin/main; changed-game checks skipped')
+    elif not base:
+        print('learncheck: no git (release zip): changed games found against MANIFEST.json: %d' % len(changed))
     rdocs = record_docs()
+    lesson_ids = {'lesson.' + os.path.basename(p)[:-5] for p in glob.glob(os.path.join(KB, '*.json'))}
     for g in sorted(glob.glob(os.path.join(ROOT, 'games', '*.md'))):
         rel = os.path.relpath(g, ROOT).replace(os.sep, '/')    # git's and the records' paths use '/' (Windows)
-        t = open(g).read()
+        t = open(g, encoding='utf-8').read()
         stray = []
         lessons = _section(t, 'Lessons', stray)
         revisited = changed is not None and rel in changed and rel in rdocs
@@ -318,10 +530,10 @@ def check(ctx=None):
             continue
         if re.search(r'^## Lesson candidates', t, re.M):
             bad.append('%s: both "## Lessons" and "## Lesson candidates"' % rel)
-        for line in stray:
-            bad.append('%s: "## Lessons": not a "- " bullet (or an indented continuation): %s' % (rel, line[:70]))
-        if not lessons:
-            bad.append('%s: "## Lessons" is empty (nothing new: "- [none: <why>]")' % rel)
+        bad += notes_problems(rel, t, lessons, stray, revisited, cs, ps, ctx, lesson_ids)
+        if changed is not None and rel in changed:
+            import notesfill
+            bad += [x for x in [notesfill.problem(rel, t)] if x]
         if revisited and base:
             old = set(_section(_at_base(base, rel), 'Lessons') or [])
             import knowledge
@@ -336,30 +548,6 @@ def check(ctx=None):
             if not [x for x in lessons if x not in old]:
                 bad.append('%s: changed since %s but no lesson added or changed (nothing new: add '
                            '"- [none: <why>]", docs/LEARNING.md 2)' % (rel, base[:7]))
-        for i, item in enumerate(lessons, 1):
-            tags = TAG.findall(item[:400])
-            if not tags or not item.startswith('['):
-                bad.append('%s: lesson %d has no disposition tag at its start: %s' % (rel, i, item[:70]))
-                continue
-            for kind, arg in tags:
-                p = _check_tag(kind, arg, t, cs, ps, ctx)
-                if p:
-                    bad.append('%s: lesson %d: %s' % (rel, i, p))
-        bad += check_friction(rel, t, cs, ps, ctx, revisited)
-        ustray = []
-        use = _section(t, 'Technique use', ustray)
-        for line in ustray:
-            bad.append('%s: "## Technique use": not a "- " bullet: %s' % (rel, line[:70]))
-        if use is None:
-            bad.append('%s: "## Lessons" needs "## Technique use" (docs/LEARNING.md 5)' % rel)
-        else:
-            for item in use:
-                m = re.match(r'([\w./-]+):\s*(used|helped|no help|corrected)\b', item)
-                if not m:
-                    bad.append('%s: technique use line "%s" (want "<card id | probe>: used | helped | '
-                               'no help: why | corrected: what")' % (rel, item[:60]))
-                elif m.group(1) not in cs and os.path.basename(m.group(1)) not in ps:
-                    bad.append('%s: technique use names no card or probe: %s' % (rel, m.group(1)))
     for cid, (meta, heads, text) in cs.items():
         if meta.get('schema', 3) < 4:
             continue                          # migrated when next revised (docs/LEARNING.md 4)
@@ -371,12 +559,22 @@ def check(ctx=None):
                 bad.append('card %s (schema 4 candidate): no source (examples or sources)' % cid)
         elif meta.get('lifecycle') == 'active' and not _active_evidence(cid):
             bad.append('card %s (active): no record with a "pass" result for an application of it' % cid)
+    pb, pw = post_cutoff_problems(cs)
+    bad += pb
+    sys.path.insert(0, ROOT)
+    from nexclash import visiblecheck
+    for p in sorted(glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json'))):
+        w = visiblecheck.stored_problem(json.load(open(p, encoding='utf-8')))
+        if w:
+            bad.append('%s: %s' % (os.path.basename(p), w))
+    for w in pw:
+        print('learncheck: WARNING ' + w)
     return bad
 
 
 def _active_evidence(cid):
     for p in glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json')):
-        r = json.load(open(p))
+        r = json.load(open(p, encoding='utf-8'))
         apps = {t.get('application') for t in r.get('techniques', []) if t.get('id') == cid}
         if any(x.get('application') in apps and x.get('status') == 'pass' for x in r.get('results', [])):
             return True
@@ -384,14 +582,14 @@ def _active_evidence(cid):
 
 
 def usage_counts(texts=None):
-    """-> {card or probe: Counter(uses, used, helped, ...)}, {card or probe: set of games}. A game with
-    several lines for one card counts once in the games (cross-game evidence is distinct games).
-    texts: {game file name: text} instead of games/*.md."""
+    """-> {card, probe or shared lesson: Counter(uses, used, helped, ...)}, {the same: set of games}. A game with
+    several lines for one card counts once in the games (cross-game evidence is distinct games). Reads
+    "## Technique use" and "## Lesson use". texts: {game file name: text} instead of games/*.md."""
     cnt, games = collections.defaultdict(collections.Counter), collections.defaultdict(set)
     if texts is None:
-        texts = {os.path.basename(g): open(g).read() for g in glob.glob(os.path.join(ROOT, 'games', '*.md'))}
+        texts = {os.path.basename(g): open(g, encoding='utf-8').read() for g in glob.glob(os.path.join(ROOT, 'games', '*.md'))}
     for g, text in texts.items():
-        for item in _section(text, 'Technique use') or []:
+        for item in (_section(text, 'Technique use') or []) + (_section(text, 'Lesson use') or []):
             m = re.match(r'([\w./-]+):\s*(used|helped|no help|corrected)\b', item)
             if m:
                 cnt[m.group(1)][m.group(2)] += 1
@@ -410,6 +608,16 @@ def usage():
 def selfcheck():
     """The parser and counting rules on synthetic notes (no git, no game files) -> list of failures."""
     bad = []
+    import hashlib
+    import tempfile
+    with tempfile.TemporaryDirectory() as z:              # a release zip: the changed notes come from MANIFEST.json
+        os.makedirs(os.path.join(z, 'games'))
+        for n, body in (('same', b'a'), ('edited', b'b'), ('new', b'c')):
+            open(os.path.join(z, 'games', n + '.md'), 'wb').write(body)
+        json.dump({'files': {'games/same.md': hashlib.md5(b'a').hexdigest(), 'games/edited.md': hashlib.md5(b'x').hexdigest()}},
+                  open(os.path.join(z, 'MANIFEST.json'), 'w'))
+        if manifest_games(z) != {'games/edited.md', 'games/new.md'} or manifest_games(os.path.join(z, 'games')) is not None:
+            bad.append('release zip: changed games against MANIFEST.json: %r' % manifest_games(z))
     stray = []
     t = '## Lessons\n- [local: one line\n  continued here]\n* starred\nplain paragraph\n\n## Open\n- x\n'
     items = _section(t, 'Lessons', stray)
@@ -431,6 +639,16 @@ def selfcheck():
     cnt, games = usage_counts({'g1.md': use, 'g2.md': '## Technique use\n- patch.b: no help: why\n'})
     if (len(games['patch.a']), cnt['patch.a']['uses'], len(games['patch.b']), cnt['patch.b']['uses']) != (1, 2, 2, 2):
         bad.append('usage: distinct games vs uses %r %r' % (dict(cnt), dict(games)))
+    lu = '## Lesson use\n- lesson.a: helped\n- lesson.a: no help: too general\n- lesson.a: corrected: the address\n'
+    cnt, games = usage_counts({'g1.md': use + '\n' + lu})
+    if (len(games['lesson.a']), cnt['lesson.a']['uses'], cnt['lesson.a']['no help']) != (1, 3, 1):
+        bad.append('usage: lesson use not counted %r' % dict(cnt))
+    for text, req, n in ((lu, True, 0), ('## Lesson use\n- [none: no shared lesson read]\n', True, 0), ('', False, 0),
+                         ('', True, 1), ('## Lesson use\n', False, 1), ('## Lesson use\n- lesson.b: used\n', False, 1),
+                         ('## Lesson use\n- lesson.a: no help\n', False, 1), ('## Lesson use\n- lesson.a helped\n', False, 1),
+                         ('## Lesson use\nlesson.a: used\n', False, 2),('## Lesson use\n- [none: ]\n', False, 1)):
+        if len(check_lesson_use('g.md', text, req, {'lesson.a'})) != n:
+            bad.append('lesson use %r (required %s): %r' % (text, req, check_lesson_use('g.md', text, req, {'lesson.a'})))
     good = ('## Lessons\n- [none: x]\n\n## Friction\n' +
             ''.join('- %s: [none: nothing]\n' % k for k in FRICTION_KEYS))
     if check_friction('g.md', good, {}, {}, {}, True):
@@ -443,6 +661,64 @@ def selfcheck():
         bad.append('friction: an untouched old file fails')
     if not check_friction('g.md', good.replace('[none: x]', '[local: a simpool slot clash]'), {}, {}, {}, True):
         bad.append('friction: a [local] lesson naming shared code passes')
+    import notesfill
+    tpl = open(notesfill.TEMPLATE, encoding='utf-8').read()
+    if not notesfill.problem('g.md', tpl):
+        bad.append('template prompts: the untouched template passes')
+    if not notesfill.problem('g.md', '# G\n- Decision: <suitable | not suitable: why | needs a recording: what>\n'):
+        bad.append('template prompts: a planted prompt passes')
+    if notesfill.problem('g.md', '# G\nscreens <8x8 cells> and a <name> in `<why no approach failed this stage>`\n'):
+        bad.append('template prompts: ordinary angle brackets or a code span flagged')
+    bad += capture_selfcheck()
+    return bad
+
+
+def capture_selfcheck():
+    """One failing and one passing case per rule of game_rules (docs/LEARNING_CAPTURE.md)."""
+    bad = []
+    F, W = '- [none: nothing failed here] failed: -\n', '- [none: nothing new worked] worked: -\n'
+    cs = {'c.one': ({}, [], '')}
+    lesson = lambda body: '## Lessons\n' + body + '\n'
+    cases = [   # (name, notes, cost, kb, should pass)
+        ('both kinds', lesson(F + W), None, None, True),
+        ('no marker', lesson('- [none: nothing found at all]\n'), None, None, False),
+        ('only failed', lesson(F), None, None, False),
+        ('only worked', lesson(W), None, None, False),
+        ('local reason empty', lesson(F + W + '- [local: this game only] worked: x\n'), None, None, False),
+        ('local reason short', lesson(F + W + '- [local: tiny] worked: x\n'), None, None, False),
+        ('local reason ok', lesson(F + W + '- [local: the hit box is 3 px wide in this game only] worked: x\n'), None, None, True),
+        ('retries, no failed lesson', lesson(F + W + '\n## Friction\n- retries: [local: the verifier was too weak to see it]\n'),
+         {'stages': [{'retries': 2, 'causes': ['verifier-mistake']}]}, None, False),
+        ('retries none-line', lesson('- [local: the verifier missed a dead path] failed: x\n' + W) + '\n## Friction\n- retries: [none: nothing]\n',
+         {'stages': [{'retries': 2, 'causes': ['verifier-mistake']}]}, None, False),
+        ('retries cause missing', lesson('- [local: the verifier missed a dead path] failed: x\n' + W) + '\n## Friction\n- retries: [local: two reruns of the replay]\n',
+         {'stages': [{'retries': 2, 'causes': ['verifier-mistake']}]}, None, False),
+        ('retries linked', lesson('- [local: the verifier missed a dead path] failed: x\n' + W) + '\n## Friction\n- retries: [local: two reruns, verifier-mistake]\n',
+         {'stages': [{'retries': 2, 'causes': ['verifier-mistake']}]}, None, True),
+        ('design change, no section', lesson(F + W) + '\n## Friction\n- retries: [local: reruns, design-change found late]\n',
+         {'stages': [{'retries': 1, 'causes': ['design-change']}]}, None, False),
+        ('technique corrected, no failed card lesson', lesson(F + W) + '\n## Technique use\n- c.one: corrected: the offset\n', None, None, False),
+        ('technique corrected, card lesson', lesson('- [card c.one \u00a7Did not work when] failed: offset was wrong\n' + W) + '\n## Technique use\n- c.one: corrected: the offset\n', None, None, True),
+    ]
+    for name, text, cost, kb, ok in cases:
+        probs = game_rules('g.md', text, cs, cost)[0]
+        if name == 'design change, no section':
+            probs = [x for x in probs if 'Design changes' in x]
+        if name.startswith('retries linked') or name.startswith('retries'):
+            probs = [x for x in probs if 'retries' in x or 'cost cause' in x or 'failed:' in x and 'cost log' in x]
+        if bool(probs) == ok:
+            bad.append('capture rule "%s": %s' % (name, probs or 'passed but should fail'))
+    if game_rules('g.md', lesson(F + W) + '\n## Design changes\n- moved the hook\n', cs, {'stages': [{'retries': 1, 'causes': ['design-change']}]})[0] \
+            and not [x for x in game_rules('g.md', lesson(F + W) + '\n## Design changes\n- moved the hook\n', cs, {'stages': [{'retries': 1, 'causes': ['design-change']}]})[0] if 'Design changes' not in x]:
+        bad.append('design changes section not accepted')
+    if not game_rules('g.md', lesson(F + W), cs)[1]:
+        bad.append('all-none lessons give no warning')
+    if game_rules('g.md', lesson('- [card c.one \u00a7x] failed: a\n- [card c.one \u00a7x] worked: b\n'), cs)[1]:
+        bad.append('card lessons warn')
+    for kb, verified, ok in ((None, True, False), ({'outcome': 'analysed (x)'}, True, False), ({'outcome': 'analysed (x)'}, False, True),
+                             ({'outcome': 'converted (docs/records/g.json)'}, True, True)):
+        if bool(game_rules('g.md', lesson(F + W), cs, None, kb, True, verified)[0]) == ok:
+            bad.append('kb rule %r verified=%s' % (kb, verified))
     return bad
 
 

@@ -88,7 +88,7 @@ present_figures:
     ld hl,(full_sp+1)
     ld a,(hl)                ; distinct return addresses CA0D, CF02, C9A1
     ld (copy_caller),a
-    ld a,i
+    ld a,i                  ; I as a value (saved, restored later): not an IFF read
     ld (original_i+1),a
     HLIB_SPEED_IN_ABC caller_speed
     ld a,$3e

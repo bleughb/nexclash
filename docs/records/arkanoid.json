@@ -16,32 +16,58 @@
    {
     "name": "ark_play.rzx",
     "md5": "4c610277d707d4cfb9c05a794cd33abf",
-    "path": "arkanoid/ark_play.rzx"
+    "path": "arkanoid/ark_play.rzx",
+    "played_by": "machine"
    },
    {
     "name": "ark_r9.rzx",
     "md5": "c0daeb93d809f1ab1bc146f6794da5b0",
-    "path": "arkanoid/ark_r9.rzx"
+    "path": "arkanoid/ark_r9.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the game's continue flag and round counter poked at the title, before the RZX snapshot"
+     ]
+    }
    },
    {
     "name": "ark_r17.rzx",
     "md5": "c997392952e94f2868165f454afce5ce",
-    "path": "arkanoid/ark_r17.rzx"
+    "path": "arkanoid/ark_r17.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the game's continue flag and round counter poked at the title, before the RZX snapshot"
+     ]
+    }
    },
    {
     "name": "ark_r25.rzx",
     "md5": "f708f9983888ef93d09233e0ae450071",
-    "path": "arkanoid/ark_r25.rzx"
+    "path": "arkanoid/ark_r25.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "the game's continue flag and round counter poked at the title, before the RZX snapshot"
+     ]
+    }
    },
    {
     "name": "ark_doh.rzx",
     "md5": "8f7d1ae2e48fb0b975182ae3bb1f9818",
-    "path": "arkanoid/ark_doh.rzx"
+    "path": "arkanoid/ark_doh.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "round 33; pokes 0x8259 (AND $3F) and the saved SP 0x94CA"
+     ]
+    }
    },
    {
     "name": "ark_demo.rzx",
     "md5": "5ba0bf290c272fd55e57032e7467c50c",
-    "path": "arkanoid/ark_demo.rzx"
+    "path": "arkanoid/ark_demo.rzx",
+    "played_by": "machine"
    }
   ]
  },
@@ -122,39 +148,77 @@
  ],
  "checked": {
   "deps": {
-   "asm/arkanoid_hooks.asm": "699716e335b001d2",
+   "asm/arkanoid_hooks.asm": "4eb397df27d9e49d",
    "docs/profiles/arkanoid.json": "7a3d75d1999c27fa",
-   "nexclash.py": "d9b430cef7478a38",
-   "nexclash/arkanoid.py": "07c66dd54b57cd0a",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "c94090e21d49bd22",
-   "nexclash/nextboot.py": "a48f70d32f869201",
-   "nexclash/rzx.py": "e018e000440e0274",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/arkanoid.py": "3a9c11222701f35d",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "131ac1afb4a69d6b",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "6b770bafdbee3e54",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "b1466a71781976fa",
-   "skoolkit": "10.1",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
    "recipe": "3683054074ddc336",
-   "rom": "sinclair"
+   "proof": "68f3d0e53b1a1423",
+   "rom": "sinclair",
+   "dispatch": "e88305c5dbca7aff"
   },
-  "date": "2026-11-22"
+  "date": "2026-12-13",
+  "accepted": "arkanoid"
  },
  "verified": {
   "deps": {
-   "asm/arkanoid_hooks.asm": "699716e335b001d2",
+   "asm/arkanoid_hooks.asm": "4eb397df27d9e49d",
    "docs/profiles/arkanoid.json": "7a3d75d1999c27fa",
-   "nexclash.py": "d9b430cef7478a38",
-   "nexclash/arkanoid.py": "07c66dd54b57cd0a",
-   "nexclash/build.py": "7a7bb03de0547247",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/arkanoid.py": "6272abbdee48830c",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "c94090e21d49bd22",
-   "nexclash/nextboot.py": "a48f70d32f869201",
-   "nexclash/rzx.py": "e018e000440e0274",
+   "nexclash/enginekit.py": "bf7b283664f5d81c",
+   "nexclash/engines.py": "bbd51e9052744895",
+   "nexclash/nextboot.py": "374781246571a84f",
+   "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
@@ -162,7 +226,7 @@
    "recipe": "3683054074ddc336",
    "rom": "sinclair"
   },
-  "date": "2026-11-22"
+  "date": "2026-12-01"
  },
  "feasibility": {
   "pacing": {

@@ -1,0 +1,247 @@
+{
+ "game": "cybernoid_ii_the_revenge",
+ "machine": "128K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0x7C6C",
+   "bytes": "f5c5d5e5878787876f260029294a7be6",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "small figure plotter: A frame, D y, E x; 8 rows of 2 bytes XORed. Patched: JP to the hook (the three stolen pushes are replayed)"
+  },
+  {
+   "name": "local.plot_big",
+   "addr": "0xA070",
+   "bytes": "f5c5d5e5c56f7bfeaad2daa179feaad2",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "big figure plotter: A frame, DE new y/x, BC old y/x, HL old graphic; 16 rows of 3 bytes. Patched: JP to the hook"
+  },
+  {
+   "name": "local.plot_tile",
+   "addr": "0xA38A",
+   "bytes": "f5c5d5e5c56f2600292929292901cbcd",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "tile figure plotter: same arguments as the big one, 16 rows of 2 bytes. Figure callers get their CALL operand pointed at the hook"
+  },
+  {
+   "name": "local.plot_shot",
+   "addr": "0x74DB",
+   "bytes": "f5c5e5cdfd643ebdae777c0f0f0fe603",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "shot: XORs 0xBD on one line of one byte column. Patched: JP to the hook"
+  },
+  {
+   "name": "local.clear1",
+   "addr": "0x6479",
+   "bytes": "0e0021ff5a11fe5a71010003",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "full screen clear (attributes, map, pixels). Patched: JP to the hook (LD C,0 / LD HL,nn replayed)"
+  },
+  {
+   "name": "local.clear2",
+   "addr": "0x648F",
+   "bytes": "0e0021805871118158017f02",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "play-area clear. Patched: JP to the hook"
+  },
+  {
+   "name": "local.tick",
+   "addr": "0x6353",
+   "bytes": "af32766e21cf6334",
+   "mask": "ffffffffffffffff",
+   "note": "game tick start: XOR A / LD (frame counter),A. Patched: JP to the hook"
+  },
+  {
+   "name": "irq.handler",
+   "addr": "0x6E51",
+   "bytes": "c5d5e5dde5",
+   "mask": "ffffffffff",
+   "note": "interrupt handler after its PUSH AF: pushes BC DE HL. Patched: JP to the hook (the three pushes replayed; the game snapshot starts here)"
+  },
+  {
+   "name": "local.irq_exit",
+   "addr": "0x6E73",
+   "bytes": "fbed4d08",
+   "mask": "ffffffff",
+   "note": "EI / RETI at the end of the handler. Patched: JP to the hook"
+  },
+  {
+   "name": "local.frame_counter",
+   "kind": "value",
+   "value": "0x6E76",
+   "note": "the byte the handler counts frames in and the tick clears"
+  },
+  {
+   "name": "local.gfx_small",
+   "kind": "value",
+   "value": "0xED93",
+   "note": "small figure graphics: 64 images of 16 bytes (16 frames x 4 preshifts)"
+  },
+  {
+   "name": "local.gfx_big",
+   "kind": "value",
+   "value": "0xC04B",
+   "note": "big figure graphics: 72 images of 48 bytes (18 frames x 4 preshifts)"
+  },
+  {
+   "name": "local.gfx_tile",
+   "kind": "value",
+   "value": "0xCDCB",
+   "note": "tile figure graphics: 254 images of 32 bytes"
+  },
+  {
+   "name": "local.paint_a1_c1",
+   "addr": "0xA377",
+   "bytes": "712c1c1ab720",
+   "mask": "ffffffffffff",
+   "note": "figure colour painter store (LD (HL),C or B into an attribute cell where the room map is empty). Patched: NOP"
+  },
+  {
+   "name": "local.paint_a1_c2",
+   "addr": "0xA37E",
+   "bytes": "71111f001910",
+   "mask": "ffffffffffff",
+   "note": "figure colour painter store (LD (HL),C or B into an attribute cell where the room map is empty). Patched: NOP"
+  },
+  {
+   "name": "local.paint_a2x_c1",
+   "addr": "0xA2D4",
+   "bytes": "7123131ab720",
+   "mask": "ffffffffffff",
+   "note": "figure colour painter store (LD (HL),C or B into an attribute cell where the room map is empty). Patched: NOP"
+  },
+  {
+   "name": "local.paint_a2x_c2",
+   "addr": "0xA2DB",
+   "bytes": "7123131ab720",
+   "mask": "ffffffffffff",
+   "note": "figure colour painter store (LD (HL),C or B into an attribute cell where the room map is empty). Patched: NOP"
+  },
+  {
+   "name": "local.paint_a2x_c3",
+   "addr": "0xA2E2",
+   "bytes": "71111e001910",
+   "mask": "ffffffffffff",
+   "note": "figure colour painter store (LD (HL),C or B into an attribute cell where the room map is empty). Patched: NOP"
+  },
+  {
+   "name": "local.paint_a2y_c1",
+   "addr": "0xA309",
+   "bytes": "7123131ab720",
+   "mask": "ffffffffffff",
+   "note": "figure colour painter store (LD (HL),C or B into an attribute cell where the room map is empty). Patched: NOP"
+  },
+  {
+   "name": "local.paint_a2y_c2",
+   "addr": "0xA310",
+   "bytes": "7123131ab720",
+   "mask": "ffffffffffff",
+   "note": "figure colour painter store (LD (HL),C or B into an attribute cell where the room map is empty). Patched: NOP"
+  },
+  {
+   "name": "local.paint_a2y_c3",
+   "addr": "0xA317",
+   "bytes": "7123131ab720",
+   "mask": "ffffffffffff",
+   "note": "figure colour painter store (LD (HL),C or B into an attribute cell where the room map is empty). Patched: NOP"
+  },
+  {
+   "name": "local.paint_a2y_c4",
+   "addr": "0xA31E",
+   "bytes": "71111d001910",
+   "mask": "ffffffffffff",
+   "note": "figure colour painter store (LD (HL),C or B into an attribute cell where the room map is empty). Patched: NOP"
+  },
+  {
+   "name": "local.paint_a3_left",
+   "addr": "0xA346",
+   "bytes": "7123131ab720",
+   "mask": "ffffffffffff",
+   "note": "figure colour painter store (LD (HL),C or B into an attribute cell where the room map is empty). Patched: NOP"
+  },
+  {
+   "name": "local.paint_a3_right",
+   "addr": "0xA34D",
+   "bytes": "70111f001908",
+   "mask": "ffffffffffff",
+   "note": "figure colour painter store (LD (HL),C or B into an attribute cell where the room map is empty). Patched: NOP"
+  },
+  {
+   "name": "local.paint_shot",
+   "addr": "0x74F8",
+   "bytes": "3647e1c1f1c9",
+   "mask": "ffffffffffff",
+   "note": "the shot paints its cell bright white: LD (HL),71. Patched: two NOPs"
+  },
+  {
+   "name": "local.tile_fig_1",
+   "addr": "0x8201",
+   "bytes": "cd8aa3dd7503",
+   "mask": "ffffffffffff",
+   "note": "CALL of the tile plotter that draws a figure. Patched: operand points at the hook"
+  },
+  {
+   "name": "local.tile_fig_2",
+   "addr": "0x8241",
+   "bytes": "cd8aa3dd7508",
+   "mask": "ffffffffffff",
+   "note": "CALL of the tile plotter that draws a figure. Patched: operand points at the hook"
+  },
+  {
+   "name": "local.tile_fig_3",
+   "addr": "0x828A",
+   "bytes": "cd8aa3dd7508",
+   "mask": "ffffffffffff",
+   "note": "CALL of the tile plotter that draws a figure. Patched: operand points at the hook"
+  },
+  {
+   "name": "local.tile_fig_4",
+   "addr": "0x82CA",
+   "bytes": "cd8aa3dd7503",
+   "mask": "ffffffffffff",
+   "note": "CALL of the tile plotter that draws a figure. Patched: operand points at the hook"
+  },
+  {
+   "name": "local.tile_fig_5",
+   "addr": "0x8344",
+   "bytes": "cd8aa31d1d1d",
+   "mask": "ffffffffffff",
+   "note": "CALL of the tile plotter that draws a figure. Patched: operand points at the hook"
+  },
+  {
+   "name": "local.tile_fig_6",
+   "addr": "0x959C",
+   "bytes": "cd8aa3d57bc6",
+   "mask": "ffffffffffff",
+   "note": "CALL of the tile plotter that draws a figure. Patched: operand points at the hook"
+  },
+  {
+   "name": "local.tile_fig_7",
+   "addr": "0x95C4",
+   "bytes": "cd8aa31d1d7a",
+   "mask": "ffffffffffff",
+   "note": "CALL of the tile plotter that draws a figure. Patched: operand points at the hook"
+  },
+  {
+   "name": "local.tile_fig_8",
+   "addr": "0x9E91",
+   "bytes": "cd8aa3dde1dd",
+   "mask": "ffffffffffff",
+   "note": "CALL of the tile plotter that draws a figure. Patched: operand points at the hook"
+  },
+  {
+   "name": "local.tile_fig_9",
+   "addr": "0x9F25",
+   "bytes": "cd8aa3010600",
+   "mask": "ffffffffffff",
+   "note": "CALL of the tile plotter that draws a figure. Patched: operand points at the hook"
+  },
+  {
+   "name": "local.setup_call",
+   "kind": "value",
+   "value": "0xD000",
+   "note": "where the stub bank holds the setup routine (stub bank + 0x1000, mapped at slot 6)"
+  }
+ ]
+}

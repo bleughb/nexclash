@@ -11,15 +11,15 @@ original loading screen is added to the .nex, as in the published release.
 
 `nexclash.py auto` (nexclash/engines.py: is_alien_8) builds GAME.nex (default) and GAME_enhanced.nex and boots both.
 """
-from . import l2pal
+from . import enginekit, l2pal
 import hashlib, json, sys
 from collections import deque, Counter
 from pathlib import Path
-from PIL import Image, ImageDraw
 from .build import rom48
 from .machine import Machine
 from . import z80tonex as Z
 from .hooklib import CMP_R as CMP     # the pilot's replay compared every register, R included
+from .detectors import alien_8_load_profile as load_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 COLOURS = ROOT / 'docs/profiles/alien_8_colours.json'
@@ -44,23 +44,10 @@ BACKUP = 0x3900     # self-erasing start-up tail: its backup and an exact regist
 ENTRY = 0x3940
 
 
-def load_profile():
-    return json.loads((ROOT / 'docs/profiles/alien_8.json').read_text())
-
-
-def is_alien_8(snap):
-    """48K snapshot with Alien 8's actor-update entry at the profile's signature address."""
-    ram = bytes(snap.ram(-1))
-    if len(ram) != 49152:
-        return False
-    s = load_profile()['signature']
-    want = bytes.fromhex(s['hex'])
-    return ram[s['addr'] - 16384:s['addr'] - 16384 + len(want)] == want
-
-
 def original_graphics(mem):
     """The game's masked graphic table -> (records, {id: RGBA image}): ink (232,232,232), mask-only black, clear.
     Rows run as the source stores them, bottom row first; the header's flip bits are applied at run time."""
+    from PIL import Image                 # imported here: detection runs without Pillow
     table = int(load_profile()['graphics_table'], 16)
     records, images = [], {}
     end = 65536                           # the table ends where the first graphic begins: words past it are not
@@ -84,6 +71,7 @@ def original_graphics(mem):
 
 def load_colours():
     """docs/profiles/alien_8_colours.json -> ({id: RGBA image}, floor RGBA image)."""
+    from PIL import Image
     c = json.loads(COLOURS.read_text())
     pal = [tuple(p) for p in c['palette']]
     def image(rows):
@@ -132,6 +120,7 @@ def hud_top(originals):
 
 def compile_assets(game, enhanced=True):
     """The renderer's pages from the game snapshot and the colour profile: {page: 8192 bytes}, report."""
+    from PIL import Image, ImageDraw
     mem = Machine(str(game)).sim.memory
     records, originals = original_graphics(mem)
     if enhanced:

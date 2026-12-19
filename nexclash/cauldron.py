@@ -30,6 +30,9 @@ import os
 import struct
 import zlib
 
+from . import enginekit
+from .detectors import cauldron_load_profile as load_profile
+
 _HERE = os.path.dirname(os.path.abspath(__file__))
 RECORD = 'cauldron'
 RZX_Z80_MD5 = '2f0ef98e5c59552663b15d5eb1175236'   # the RZX's embedded snapshot (build input, Q0)
@@ -103,25 +106,6 @@ DECISIONS = {'engine': 'cauldron',
              'interrupts': 'left on (the ROM IM 1 handler touches slots 0 and 2 only)',
              'tail': '0x5E00 (0x5D52-0x5FB9 free in the whole RZX); printer buffer put back (the game reads '
                      '0x5B00 / 0x5B01)'}
-
-
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def is_cauldron(snap):
-    try:
-        sg = load_profile()['signature']
-    except (FileNotFoundError, KeyError):
-        return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def rzx_snapshot(rzx_path):
@@ -829,7 +813,7 @@ _SIM = []
 
 def _rw():
     if not _SIM:
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         _SIM.append(_rw_simulator())
     return _SIM[0]
 

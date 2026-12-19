@@ -44,9 +44,19 @@ def repository():
         yield root, git
 
 
-def archive(path, files=None, originals=None, legacy=False, corrupt=False, extras=None):
-    files = files or {'nexclash/shared.py': b'contributor'}
-    originals = originals if originals is not None else {'nexclash/shared.py': md5(b'original')}
+NOTES = b'# Example\n\n## Lessons\n- [none: fixture] failed: -\n- [none: fixture] worked: -\n'
+
+
+def add_notes(root):
+    """Game notes with Lessons bullets: a contribution without them is refused (nexclash/knowledge_page.py)."""
+    (root/'games').mkdir(exist_ok=True); (root/'games/example.md').write_bytes(NOTES)
+
+
+def archive(path, files=None, originals=None, legacy=False, corrupt=False, extras=None, knowledge=True):
+    files = dict(files or {'nexclash/shared.py': b'contributor'})
+    originals = dict(originals if originals is not None else {'nexclash/shared.py': md5(b'original')})
+    if knowledge and not any(f.startswith('games/') for f in files):
+        files['games/example.md'] = NOTES; originals['games/example.md'] = None
     extras = extras or {}
     meta = {'game': 'example', 'files': {p: md5(data) for p, data in files.items()},
             'reports': [p.split('/', 1)[1] for p in extras if p.startswith('reports/')],
@@ -64,6 +74,23 @@ def archive(path, files=None, originals=None, legacy=False, corrupt=False, extra
 
 
 class FailureChecks(unittest.TestCase):
+    def test_engine_refusal_retires_previous_publication_report(self):
+        from nexclash import userflow
+        entry = load('nexclash/buildcore.py')
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            report = root/'game_report.txt'
+            report.write_text('NXCR      : game.nxcr\n')
+            for name in ('game.nxc', 'game.nxcr'):
+                (root/name).write_bytes(b'prior work')
+            a = types.SimpleNamespace(z80=str(root/'game.z80'), out=d)
+            with patch.object(entry, '_record_pin', side_effect=ValueError('refused input')):
+                with self.assertRaisesRegex(ValueError, 'refused input'):
+                    entry.cmd_auto(a)
+            self.assertEqual(userflow.contribution_pair(report), [])
+            for name in ('game.nxc', 'game.nxcr'):
+                self.assertEqual((root/name).read_bytes(), b'prior work')
+
     def test_cli_failure_and_success_exit_status(self):
         from skoolkit.snapshot import write_snapshot
         script = """import runpy, sys, types
@@ -87,7 +114,7 @@ runpy.run_path(entry, run_name='__main__')
                         self.assertEqual('PACKAGED' in result.stdout, success and command == 'auto')
 
     def test_finish_and_engine_failure_are_not_overridden(self):
-        entry = load('nexclash.py')
+        entry = load('nexclash/buildcore.py')
         with tempfile.TemporaryDirectory() as d, patch.object(entry, '_rom_paths'), redirect_stdout(io.StringIO()):
             for report, checks, wanted in [(['Result : PASSED'], [], True), (['Boot : MISMATCH'], [], False),
                     (['Result : FAILED'], [], False), ([], [{'check': 'test', 'status': 'fail', 'why': '', 'required': True}], False)]:
@@ -182,7 +209,7 @@ runpy.run_path(entry, run_name='__main__')
                     kwargs.update(files={'nexclash/../escaped.py': b'escape'}, originals={'nexclash/../escaped.py': None})
                 archive(path, **kwargs)
                 before = (root/'nexclash/shared.py').read_bytes(); branch = git('branch', '--show-current')
-                with patch.object(module, 'ROOT', str(root)), patch.object(sys, 'argv', ['merge', str(path)]):
+                with patch.object(module, 'ROOT', str(root)), patch.object(sys, 'argv', ['merge', str(path), '--allow-shared', 'nexclash/shared.py']):
                     with self.assertRaises(ValueError): module.main()
                 self.assertEqual((root/'nexclash/shared.py').read_bytes(), before)
                 self.assertEqual(git('branch', '--show-current'), branch)
@@ -202,7 +229,7 @@ runpy.run_path(entry, run_name='__main__')
                     calls.append(destination)
                     if fail and len(calls) == 2: raise OSError('injected write failure')
                     return original(source, destination)
-                with patch.object(module, 'ROOT', str(root)), patch.object(sys, 'argv', ['merge', str(path)]), \
+                with patch.object(module, 'ROOT', str(root)), patch.object(sys, 'argv', ['merge', str(path), '--allow-shared', 'nexclash/shared.py', '--allow-shared', 'docs/new.md']), \
                      patch.object(module.os, 'replace', side_effect=replace), redirect_stdout(io.StringIO()):
                     if fail:
                         with self.assertRaises(OSError): module.main()
@@ -223,7 +250,7 @@ runpy.run_path(entry, run_name='__main__')
         with repository() as (root, git):
             path = root.parent/'legacy.zip'
             archive(path, files={'nexclash/new.py': b'new module'}, legacy=True)
-            with patch.object(module, 'ROOT', str(root)), patch.object(sys, 'argv', ['merge', str(path)]), redirect_stdout(io.StringIO()):
+            with patch.object(module, 'ROOT', str(root)), patch.object(sys, 'argv', ['merge', str(path), '--allow-shared', 'nexclash/new.py']), redirect_stdout(io.StringIO()):
                 module.main()
             self.assertEqual((root/'nexclash/new.py').read_bytes(), b'new module')
             self.assertEqual((root/'nexclash/shared.py').read_bytes(), b'original')
@@ -233,7 +260,7 @@ runpy.run_path(entry, run_name='__main__')
         module = load('tools/merge_contribution.py')
         with repository() as (root, git):
             worktree = root.parent/'receiving'; git('worktree', 'add', '--detach', worktree, 'HEAD')
-            (root/'nexclash/shared.py').write_bytes(b'contributor'); git('commit', '-am', 'contribution')
+            (root/'nexclash/shared.py').write_bytes(b'contributor'); add_notes(root); git('add', '.'); git('commit', '-am', 'contribution')
             path = root.parent/'contribution.zip'
             a = types.SimpleNamespace(base=None, output=str(path), name='example', note='', report=[])
             with patch.object(u, 'ROOT', str(root)), patch.object(u, 'MANIFEST', str(root/'MANIFEST.json')), \
@@ -241,9 +268,9 @@ runpy.run_path(entry, run_name='__main__')
                 self.assertEqual(u.cmd_contribute(a), 0)
             with zipfile.ZipFile(path) as z:
                 meta = json.loads(z.read('CONTRIBUTION.json'))
-                self.assertEqual(meta['base_files'], {'nexclash/shared.py': md5(b'original')})
+                self.assertEqual(meta['base_files'], {'nexclash/shared.py': md5(b'original'), 'games/example.md': None})
                 self.assertEqual(meta['source']['kind'], 'git')
-            with patch.object(module, 'ROOT', str(worktree)), patch.object(sys, 'argv', ['merge', str(path)]), redirect_stdout(io.StringIO()):
+            with patch.object(module, 'ROOT', str(worktree)), patch.object(sys, 'argv', ['merge', str(path), '--allow-shared', 'nexclash/shared.py']), redirect_stdout(io.StringIO()):
                 module.main()
             self.assertEqual((worktree/'nexclash/shared.py').read_bytes(), b'contributor')
 
@@ -282,7 +309,7 @@ runpy.run_path(entry, run_name='__main__')
                     zt.convert(str(z80), str(out), quiet=True, patch=self._patch(**lost))
 
     def test_evidence_file_is_rewritten_only_when_something_is_learned(self):
-        entry = load('nexclash.py')
+        entry = load('nexclash/buildcore.py')
         with tempfile.TemporaryDirectory() as d:
             evidence = Path(d)/'evidence.json'
             text = '{"fp": {"game": "G", "stack_low_water": 40000, "source": "first"}}'   # not json.dump's layout

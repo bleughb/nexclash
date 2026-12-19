@@ -14,8 +14,10 @@ and compare it with the bytes the original shows (0x6000), bit for bit.
 import collections
 import copy
 import hashlib
-import json
 import os
+
+from . import enginekit
+from .detectors import manic_miner_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -53,29 +55,6 @@ HL_DEAD = {0x87A2}          # HL = 0x8000 vs 0x7000; both paths from 0x87B1 relo
 FIGS = ('wil', 'hg', 'eug', 'sky', 'vg', 'kfl', 'kst', 'item', 'port')
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'manic_miner.json'),
-              os.path.join(_HERE, 'manic_miner.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('manic_miner.json profile not found')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def is_manic_miner(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 # ---------------------------------------------------------------------------------------------
@@ -407,7 +386,7 @@ _SIM = []
 
 def _rw():
     if not _SIM:
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         _SIM.append(_rw_simulator())
     return _SIM[0]
 

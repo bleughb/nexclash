@@ -40,6 +40,9 @@ CLI:
 import collections
 import os
 
+from . import enginekit
+from .detectors import matchday_v2_load_profile as load_profile
+
 PLOT, BUILD, BALL, BALL_ROWS = 0x8B45, 0x8DEC, 0x9FCF, 0xA044
 FIG_XOR = (0x8EF0, 0x9168)          # player XOR loops (screen writes)
 BALL_XOR = (0xA046, 0xA06D)
@@ -444,11 +447,9 @@ def _main(argv=None):
         print('-> %s' % a.output)
 
 
-
 # =============================================================================================
 # The build (phase B): screen writes -> NOP, hooks in alt ROM image 1 (asm/matchday_hooks.asm)
 # =============================================================================================
-import json as _json
 
 ROM_ORG = 0x2300                     # alt ROM: 0x22CB-0x3BFE never read (scan, both recordings);
 VECTOR = 0x3BFF                      # 0x3BFF/0x3C00 = the IM 2 vector: FF FF (0xFFFF) -> isr_w
@@ -473,25 +474,6 @@ SCREEN_NOPS = [0x8EF9, 0x8F02, 0x8F0B, 0x8F3F, 0x8F44, 0x8F49, 0x8F61, 0x8F66, 0
                0x90A0, 0x90A5, 0x90BD, 0x90C2, 0x90DF, 0x90E4, 0x90FC, 0x9119, 0x9131, 0x914E,
                0x9356, 0x935D, 0x9364, 0x9371, 0x9378, 0x9385, 0xA048, 0xA04D, 0xA05A, 0xA05F]
 NOP_ORIG = {a: (0x77 if 0x934E <= a < 0x938A else 0x12) for a in SCREEN_NOPS}
-
-
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'match_day.json')
-
-
-def load_profile():
-    return _json.load(open(_profile_path()))
-
-
-def is_matchday(snap):
-    try:
-        sg = load_profile()['signature']
-    except (FileNotFoundError, KeyError):
-        return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def load_colours(path=None):
@@ -870,7 +852,7 @@ _SIM = []
 
 def _rw():
     if not _SIM:
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         _SIM.append(_rw_simulator())
     return _SIM[0]
 

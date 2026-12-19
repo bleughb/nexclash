@@ -1,0 +1,21 @@
+{
+ "game": "krakout",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [
+    "design-change",
+    "verifier-mistake"
+   ],
+   "date": "2026-12-13",
+   "hours": null,
+   "retries": 4,
+   "rounds": null,
+   "stage": "2",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}

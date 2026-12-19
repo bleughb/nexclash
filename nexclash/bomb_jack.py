@@ -2,8 +2,10 @@
 is_bomb_jack(). Facts and design: games/bomb_jack.md; hooks: asm/bomb_jack_hooks.asm.
 Interrupts on at the game's main loop, off at every site: the game draws in its IM2 handler (0xC38C)."""
 import collections
-import json
 import os
+
+from . import enginekit
+from .detectors import bomb_jack_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -52,25 +54,6 @@ NOTE = ('Bomb Jack colours, read back from a painted bomb_jack_PAINTING_SPRITES.
         '(0 = default), bit mask = painted transparent.')
 _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'bomb_jack_colours.json')
-
-
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'bomb_jack.json')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def is_bomb_jack(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def block_rows(peek, src):
@@ -626,7 +609,7 @@ def known_block(get):
 
 
 def _rw():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     if not hasattr(_rw, 'c'):
         _rw.c = _rw_simulator()
     return _rw.c

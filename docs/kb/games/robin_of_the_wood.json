@@ -265,5 +265,183 @@
   }
  ],
  "title": "Robin of the Wood (128K)",
- "doc": "robin_of_the_wood.md"
+ "doc": "robin_of_the_wood.md",
+ "measured": {
+  "frames": 45740,
+  "recordings": 3,
+  "whole": true,
+  "episodes": 3,
+  "ld_a_r_in_ram": [
+   22,
+   22,
+   22,
+   22,
+   22,
+   22
+  ],
+  "ld_a_r_run": {
+   "43369": 12067,
+   "43572": 700,
+   "47080": 4,
+   "48209": 590,
+   "49187": 9,
+   "50043": 544,
+   "53090": 197,
+   "53324": 4,
+   "53343": 4,
+   "53359": 4,
+   "54495": 5,
+   "54502": 5,
+   "54532": 74,
+   "54539": 74,
+   "54606": 95,
+   "56620": 792
+  },
+  "interrupts_accepted": 41954,
+  "isr_slots": {
+   "0": "r",
+   "2": "rwx",
+   "5": "r",
+   "6": "rwx",
+   "7": "rwx"
+  },
+  "attr_writes": 921818,
+  "pace": {
+   "busy": 31681,
+   "poll": 30,
+   "spin": 10243
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "spin 51555": 4008,
+   "spin 51552": 2183,
+   "spin 51551": 2137,
+   "spin 51554": 1213,
+   "busy 51622": 1172,
+   "busy 51228": 839
+  },
+  "wait_gaps": {
+   "17": 1,
+   "50": 27
+  },
+  "tape": {
+   "ula_reads": 652745,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 7002831,
+   "rmw": 262073
+  },
+  "xor_pcs": {},
+  "copies": {
+   "fresh": 3617787,
+   "scroll": 46343,
+   "static": 154539,
+   "zero": 3446235
+  },
+  "fresh_pcs": {
+   "51617": 3403037,
+   "51535": 10636,
+   "51481": 10416,
+   "51513": 9511,
+   "51503": 9361,
+   "51511": 9355,
+   "51505": 9337,
+   "51533": 8920
+  },
+  "same_source": {
+   "written": 3766376
+  },
+  "screen_reads": {
+   "attr draw": 56321,
+   "attr other": 6,
+   "pixel draw": 267040,
+   "pixel other": 33
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "3 recording(s), 45740 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     22,
+     22,
+     22,
+     22,
+     22,
+     22
+    ],
+    "ld_a_r_executed": 15168,
+    "ld_a_r_pcs": [
+     43369,
+     43572,
+     47080,
+     48209,
+     49187,
+     50043,
+     53090,
+     53324
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "3 recording(s), 45740 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 41954,
+    "isr_slots_touched": [
+     0,
+     2,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "3 recording(s), 45740 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 921818
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "3 recording(s), 45740 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 7264904,
+    "fresh": 0.9474,
+    "same": 0.9863
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "3 recording(s), 45740 frames, every recording whole",
+   "basis": {
+    "copies": 3818669,
+    "same": 0.9863,
+    "fresh": 0.9474
+   }
+  }
+ ]
 }

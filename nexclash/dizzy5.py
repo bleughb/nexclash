@@ -585,3 +585,109 @@ def default_map_for_nex(nex):
 
 def check_sheet(nex, layout):
     DSH.Tid(nex, TID_SPEC).check_sheet(layout)
+
+
+# The generic build path of the engine, called by buildcore (BC) when identify() names it; kept here so the build core
+# imports no game module.
+def auto_generic(BC, a, s, z80, name, out, rzxs, say, rep, dec=None):
+    """Dizzy V engine: optional loader pre-run, one analysis pass per RZX, plain + sprite build,
+    differential verify."""
+    import json, os, time
+    from skoolkit.snapshot import Snapshot
+    from nexclash import z80tonex as zt
+    from nexclash import dizzy5 as D5
+    from nexclash.loader import prerun
+    if not rzxs:
+        say('Plain     : %s  %s' % (name + '.nex', B.plain(z80, os.path.join(out, name + '.nex'),
+                                                     BC._an_from_decisions(dec) if dec else None)))
+        say('Sprites   : not built - needs a recording (%s)' % (
+            'the loader start state is replayed from it' if dec else 'to prove the patch is safe'))
+        return BC._finish(out, name, rep)
+    src = z80
+    prof = D5.identify5(s.memory[0:65536])
+    if not (prof and prof.get('engine') == 'dizzy5'):
+        pre = os.path.join(out, name + '_start.z80')
+        ok = lambda mem: (D5.identify5(mem) or {}).get('engine') == 'dizzy5'
+        path, frame, pc = prerun(rzxs[0], ok, pre)
+        if path is None:
+            say('Start     : engine never appears in %s - send this folder to the agent' % os.path.basename(rzxs[0]))
+            return BC._finish(out, name, rep)
+        src = path
+        prof = D5.identify5(Snapshot.get(path).memory[0:65536])
+        say('Start     : loader snapshot; game relocated by frame %d of %s -> start state PC=%d (%s)'
+            % (frame, os.path.basename(rzxs[0]), pc, os.path.basename(path)))
+    json.dump({k: v for k, v in prof.items()}, open(os.path.join(out, name + '_profile.json'), 'w'), indent=1)
+    if not prof.get('ok'):
+        say('Sprites   : not built - profile incomplete: ' + '; '.join(prof.get('notes', [])))
+        return BC._finish(out, name, rep)
+    smem = Snapshot.get(src).memory[0:65536]
+    if dec is not None:                        # rebuild: start state from the recording, facts stored
+        plain = os.path.join(out, name + '.nex')
+        say('Plain     : %s  %s' % (os.path.basename(plain), B.plain(z80, plain, BC._an_from_decisions(dec))))
+        patch = D5.D5Patch(prof, prof['undo_buffer'], prof['undo_size'], strategy=a.strategy or 'altrom')
+        sprites = os.path.join(out, name + '_sprites.nex')
+        conv = zt.convert(src, sprites, None, True, quiet=True, patch=patch)
+        BC._boot(say, src, sprites, patch, conv)
+        say('Sprites   : %s  (%s; rebuilt, not re-verified)' % (os.path.basename(sprites), patch.strategy))
+        return BC._finish(out, name, rep)
+    ans = []
+    for r in rzxs:
+        t = time.time()
+        x = D5.analyse5(prof, r, s.sp, stop=a.quick)
+        ans.append((r, x))
+        ev = x['events']
+        say('Analysis  : %s (%.0fs) plots %d, erases %d, frames %s, overwrites while drawn %d (visual only)' % (
+            os.path.basename(r), time.time() - t, ev.get('plot (not drawn)', 0) + ev.get('plot (DRAWN)', 0),
+            ev.get('erase (drawn)', 0) + ev.get('erase (NOT DRAWN)', 0), len(x['frames']),
+            sum(n for (pc, cls, when), n in x['diff_writes'] if when == 'drawn' and cls != 'xor')))
+    an = BC._combine([x for _, x in ans])
+    an['fa'] = bytes(min(v for v in col if v) if any(col) else 0 for col in zip(*[x['fa'] for _, x in ans])) \
+        if len(ans) > 1 else ans[0][1]['fa']
+    BC._write_decisions(out, name, an)
+    plain = os.path.join(out, name + '.nex')
+    say('Plain     : %s  %s' % (os.path.basename(plain), B.plain(z80, plain, an)))
+    why = [w for _, x in ans for w in D5.refusals(prof, x, smem)]
+    # hook page = ROM copy; the game must never read the ROM bytes the hooks replace
+    patch = D5.D5Patch(prof, prof['undo_buffer'], prof['undo_size'], strategy=a.strategy or 'altrom')
+    lo, hi = D5.ORG, D5.ORG + len(patch.code) + 8 * prof['num_frames'] + 20
+    if any(x['rd_game'][q] for _, x in ans for q in range(lo, hi)):
+        why.append('the game reads ROM 0x%04X-0x%04X (hook page area)' % (lo, hi))
+    # start-up tail goes in the undo buffer: written by every plot before the eraser reads it
+    U = prof['undo_buffer']
+    if any(x['fa_game'][q] == 1 for _, x in ans for q in range(U, U + prof['undo_size'])):
+        why.append('undo buffer is read before it is written (tail location not proven)')
+    if why:
+        say('Sprites   : not built - ' + why[0])
+        for w_ in why[1:4]:
+            say('            ' + w_)
+        return BC._finish(out, name, rep)
+    sprites = os.path.join(out, name + '_sprites.nex')
+    conv = zt.convert(src, sprites, None, True, quiet=True, patch=patch)
+    BC._boot(say, src, sprites, patch, conv)
+    # every ROM byte the game reads in 0x2000-0x3FFF must read the same from the slot-1 page
+    from skoolkit import ROM48, read_bin_file
+    rom = read_bin_file(ROM48, 16384)
+    wrong = [q for q in range(0x2000, 0x4000) if any(x['rd_game'][q] for _, x in ans)
+             and patch.page[q - 0x2000] != rom[q]]
+    if wrong:
+        os.remove(sprites)
+        say('Sprites   : not built - slot-1 page differs from ROM at %d byte(s) the game reads (first 0x%04X)'
+            % (len(wrong), wrong[0]))
+        return BC._finish(out, name, rep)
+    say('ROM page  : matches the ROM at all %d ROM bytes the recordings read in 0x2000-0x3FFF' % sum(
+        1 for q in range(0x2000, 0x4000) if any(x['rd_game'][q] for _, x in ans)))
+    say('Sprites   : %s  (%s: hooks in a ROM copy at 0x%04X, tail in the undo buffer 0x%04X; %d patterns)'
+        % (os.path.basename(sprites), patch.strategy, D5.ORG, U, patch.num_patterns))
+    ok = True
+    from nexclash.dizzy5 import verify5
+    for r, _ in ans:
+        t = time.time()
+        v = verify5(prof, patch, r, stop=a.quick)
+        ok &= v['passed']
+        say('Verify    : %s %s (%.0fs)' % (os.path.basename(r), 'PASSED' if v['passed'] else 'FAILED', time.time() - t))
+        say('            ' + ', '.join('%s %d' % kv for kv in sorted(v['stats'].items())))
+        for e in v['examples']:
+            say('            example: %s' % (e,))
+    if not ok:
+        say('RESULT    : sprite build FAILED verification - do not use; send this folder to the agent')
+    return BC._finish(out, name, rep)

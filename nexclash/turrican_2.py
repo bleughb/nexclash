@@ -6,7 +6,8 @@ import re
 import struct
 from pathlib import Path
 
-from . import tapeset
+from . import enginekit, tapeset
+from .detectors import turrican_2_load_profile as load_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 TZX = 'fa0fc0af32703563f3038e9698d89bae'
@@ -342,7 +343,6 @@ def layouts(raw):
 # The build: block service, installer, the clash fix's hooks in the FIX_ON levels
 # ---------------------------------------------------------------------------------------------------------------
 import hashlib
-import json
 
 START = 'turrican_2_start.z80'      # tap2sna's 128K load of the TZX up to the main block's unpacker (make_start)
 TAIL_ADDR = 0xA000                  # unpacked over by the main block before anything reads it
@@ -365,20 +365,6 @@ KINDS = {'m16': 0, 'm16_left': 0, 'm16_right': 0, 'n24': 1, 'n24_wide': 2, 'm24'
 PLAYER_SITE = '3A ?? ?? FE FF CA ?? ?? 3E 20 08 E1 01 ?? 00'   # the player plotter's mirror test (graphic in DE)
 HIDE_SITES = ('wipe_in', 'wipe_out')
 NEW_GAME = '3E 02 32 00 40'         # the main block's new game and continue: LD A,2 (the first level's flag); LD (4000),A
-
-
-def _profile_path():
-    return ROOT / 'docs/profiles/turrican_2.json'
-
-
-def load_profile():
-    return json.loads(_profile_path().read_text())
-
-
-def is_turrican_2(snap):
-    sig = load_profile()['signature']
-    addr, code = int(sig['addr'], 16), bytes.fromhex(sig['bytes'])
-    return snap.machine.startswith('128K') and bytes(snap.memory[addr:addr + len(code)]) == code
 
 
 def make_start(tzx, out):
@@ -1202,6 +1188,16 @@ NXC_COLOURS = 'Enhanced'                    # the colour set (1.2): the menu's E
 NXC_MUSIC = 'Atari ST music'                # the toggle (1.4): the Atari ST score (turrican_2_music)
 
 
+def _fix_off_z80(got):
+    """What original_with_pokes returns for the clash fix off, as the start's .z80: it is that file, or, for a 128K start with
+    banks above 7 and room for the tail, the plain .nex, whose banks 0-7 and header (in the stub's bank) make the .z80 again."""
+    if got[:8] != b'NextV1.2':
+        return got
+    from . import nxc
+    banks = nxc.nex_banks(got)
+    return nxc.start_snapshot(bytes(banks[got[139]][nxc.PLAIN_STUB_HEAD:][:nxc.START_SIZE]), banks)
+
+
 def package(start, tzx, out_dir, info, proof=None, helps=None, name='Turrican II.nxc', start_flag=2, notape=True,
             steady=True, enhanced=None, music=None):
     """The .nxc: banks from the player's TZX (the blocks' banks too), the clash fix build as the base, the trainer as
@@ -1244,7 +1240,7 @@ def package(start, tzx, out_dir, info, proof=None, helps=None, name='Turrican II
     if music:
         toggles[NXC_MUSIC] = (str(nexes[0, False, False, True]), False)
     colours = {NXC_COLOURS: str(nexes[0, False, True, False])} if enhanced else None
-    f, _ = nxc.make(str(tzx), str(nexes[0, False, False, False]), {'file': Path(tzx).name, 'title': NXC_TITLE}, info,
+    f, _ = nxcout.nxc_make(str(tzx), str(nexes[0, False, False, False]), {'file': Path(tzx).name, 'title': NXC_TITLE}, info,
                     proof=proof, start=str(off), tape_banks=banks, tape_summary=summary, trainer_blocks=[trainer],
                     toggles=toggles or None, colours=colours, rules=[] if music else None)
     if helps:
@@ -1264,7 +1260,7 @@ def package(start, tzx, out_dir, info, proof=None, helps=None, name='Turrican II
     want = nxc.snapshot_of(first, nxc.KIND_Z80)
     bank1 = patch.plain_bank1()
     for chosen in ([], [1]):
-        z80 = nxc.original_with_pokes(f, raw, chosen)
+        z80 = _fix_off_z80(nxc.original_with_pokes(f, raw, chosen))
         got = nxc.snapshot_of(z80, nxc.KIND_Z80)
         expect = {b: bytearray(want.banks[b]) for b in range(8)}
         expect[1] = bytearray(bank1)
@@ -1308,8 +1304,8 @@ def unpack_writes(data, lo, hi, rom=None):
 
 def rom_known():
     """The record's rom_paths_known as nextboot.rom_paths takes them: [(image, lo, hi, why)]."""
-    from . import records
-    rec = next(r for r in records.all_records() if r['name'] == 'turrican_2')
+    from . import recstore
+    rec = next(r for r in recstore.all_records() if r['name'] == 'turrican_2')
     return [(k['image'], int(k['from'], 16), int(k['to'], 16), k['why']) for k in rec.get('rom_paths_known', [])]
 
 
@@ -1439,7 +1435,7 @@ def auto(a, z80, name, out, say):
         if sel['fix on, trainer off'] != hashlib.md5(default.read_bytes()).hexdigest():
             errors.append('nxc base')
         f, raw = Path(path).read_bytes(), Path(tzx).read_bytes()
-        off, orig = nxc.original_with_pokes(f, raw, [1]), nxc.original_with_pokes(f, raw, [])
+        off, orig = (_fix_off_z80(nxc.original_with_pokes(f, raw, c)) for c in ([1], []))
     say('NXC       : %d selections rebuilt (clash fix on x trainer off/on x Steady speed off/on x Enhanced colours '
         'off/on x ST music off/on; clash fix off x trainer off/on), %d trainer POKEs, %d bytes carried' % (len(sel),
                                                                                          len(patch.trainer_pokes()),

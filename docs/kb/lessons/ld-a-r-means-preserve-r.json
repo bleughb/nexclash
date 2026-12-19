@@ -1,0 +1,29 @@
+{
+ "id": "lesson.ld-a-r-means-preserve-r",
+ "kind": "pitfall",
+ "claim": "If LD A,R (ED 5F) runs in the recording, treat the game as reading R even when the survey says unknown: unknown is not false. Check the build for R then. Count executed instructions, not byte patterns in data.",
+ "limit": "Executed hits only; a pattern inside graphics or tables is not a read.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Trial 2026-12: a 128K survey left game_reads_r unknown while the recording executed LD A,R 224 times.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "words": [
+  "ld a,r",
+  "refresh register",
+  "preserve r",
+  "game_reads_r",
+  "random"
+ ],
+ "enforced_by": [],
+ "review": "extracted",
+ "as_of": "1.0.11",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}

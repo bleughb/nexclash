@@ -1,0 +1,29 @@
+{
+ "id": "lesson.say-where-each-zip-goes-and-who-sends-it",
+ "kind": "method",
+ "claim": "FAILED (process): one upload link plus 'send privately' leaves the agent to pick where the game-files zip goes. Say per zip what it holds, where it may go, what becomes of it, and that the user sends it.",
+ "limit": "No private address exists in the repository: the contributor asks the maintainer; the owner decides the channel.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "The audit found zip 2 (game files) described as private while the reference repository is public, GitHub users told to open a pull request with the same files, and no rule that uploading is the user's action.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "destination",
+  "upload",
+  "public",
+  "private",
+  "user action",
+  "reference repository",
+  "disclosure"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8",
+ "stage": [
+  "B3"
+ ]
+}

@@ -5,8 +5,9 @@ figures' ink goes on a double-buffered Layer 2 in plot order. See asm/game_over_
 """
 from collections import Counter, defaultdict
 from pathlib import Path
-import hashlib, json
-from . import hooklib, simpool, z80tonex as zt
+import hashlib
+from . import enginekit, hooklib, simpool, z80tonex as zt
+from .detectors import is_game_over as is_game_over
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/game_over.json'
@@ -27,7 +28,6 @@ ENH_COMMON = [(0xBDC8, bytes.fromhex('6F2600'), 'h_print', 0xBDCB), (0xBA84, byt
 ENH_WORLD = {1: [(0xA33F, bytes.fromhex('21C05D'), 'h_cap1', 0xA342), (0x9973, bytes.fromhex('3E0012'), 'h_z1', 0x9976)],
              2: [(0xA4AA, bytes.fromhex('21C05D'), 'h_cap2', 0xA4AD), (0x97AE, bytes.fromhex('3E0012'), 'h_z2', 0x97B1)]}
 IMAGE_BANK = {W1: 4, W2: 6}
-SIGNATURE = {0xB381: 'CDEFB4', 0x966C: 'CD4BAF', 0x964D: '21C079', 0xBA63: '3A8F5C'}
 DECISIONS = {'figures': 'original bitmap on the ULA; figure ink in its own colour on Layer 2, in plot order',
              'scenery': 'keeps its own attributes', 'pace': 'original; hlib_pace K windows', 'outline': 'none',
              'enhanced': 'a colour set from the player\'s own Spec256 sets on a full-screen double-buffered Layer 2, backdrop on with it; menu option, off by default'}
@@ -51,22 +51,7 @@ def _profile_path():
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
-
-
-def is_game_over(snap):
-    """The 128K re-release at its first world's code: zt.Z80Snapshot (banks) or skoolkit's Snapshot (memory, nexclash.py auto)."""
-    banks = getattr(snap, 'banks', None)
-    if banks is None:
-        if getattr(snap, 'machine', '48K') == '48K':
-            return False
-        return all(bytes(snap.memory[a:a + len(v) // 2]) == bytes.fromhex(v) for a, v in SIGNATURE.items())
-    if not getattr(snap, 'is128', False):
-        return False
-    try:
-        return all(bytes(banks[2][a - 0x8000:a - 0x8000 + len(v) // 2]) == bytes.fromhex(v) for a, v in SIGNATURE.items())
-    except (KeyError, TypeError, IndexError):
-        return False
+    return enginekit.load_profile('game_over')
 
 
 class Patch:
@@ -246,7 +231,7 @@ class Model(hooklib.NextModel):
 
 
 def _rw():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 

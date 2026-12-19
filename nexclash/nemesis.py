@@ -16,6 +16,9 @@ import collections
 import json
 import os
 
+from . import enginekit
+from .detectors import nemesis_load_profile as load_profile
+
 PAGE = 24                   # 8K page at MMU slot 1 (bank 12, first half)
 TAIL_ADDR = 0x5E00          # back buffer: written before it is read (scan 2026-11-02)
 BUFBASE = 23798
@@ -45,21 +48,6 @@ def _profile_path():
         if os.path.exists(p):
             return p
     raise FileNotFoundError('nemesis_the_warlock.json profile not found')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def is_nemesis(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 class NemesisPatch:
@@ -279,7 +267,7 @@ _SIM = []
 
 def _rw():
     if not _SIM:
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         _SIM.append(_rw_simulator())
     return _SIM[0]
 

@@ -6,18 +6,13 @@ plane (plots, boss 2 stamps, foreground copies, restores) at each strip copy, an
 pickup, shots, explosions, helicopters: drawn, XOR-cancelled, restored over, copied over). At every wait the
 native sprite slots and their pattern bytes must equal the model's; at sampled waits every visible texel of
 a masked figure must agree with the ULA bit under it. Failure keys end in '!'."""
-import types
+from . import sk as _sk
 from collections import Counter
-
-import skoolkit.simulator as _ss
 
 from . import hooklib, rzx, z80tonex
 
 # The sandbox maps private pages into slots 0 and 1: SkoolKit's simulator without its ROM write guard.
-_src = open(_ss.__file__).read().replace('> 0x3FFF', '>= 0')
-_mod = types.ModuleType('cabal_sandbox_simulator')
-exec(compile(_src, 'cabal_sandbox_simulator', 'exec'), _mod.__dict__)
-Simulator = _mod.Simulator
+Simulator = _sk.rw_simulator()
 
 FIXED = {0x8ed8: 'ret', 0x8e96: 0x8e9a, 0x9c9b: 0x9c9e, 0x9cbb: 0x9cbe, 0x87aa: 'ret', 0xa735: 'ret',
          0x98a5: 'ret', 0x9899: 'ret', 0x82e9: 0x82ec, 0x8fdd: 0x8fe1, 0x8e5f: 0x8e62, 0x8e20: 'ret',

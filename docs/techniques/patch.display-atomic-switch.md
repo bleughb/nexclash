@@ -9,7 +9,7 @@
   "title": "Switch a figure's replacement image atomically (no hide/show)",
   "question": "When does the new image become visible relative to the original's drawing, and can the viewer see a gap or a half-done state?",
   "tags": ["flicker", "display", "sprites", "timing", "hook-library"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": ["hook.updates_visible_image"],
   "rejects": [],
@@ -32,11 +32,11 @@
 
 ## Use / do not use
 Keep the old image visible, build the new one in other pattern memory, then rewrite the sprite
-attributes in one go, whenever a hook changes a figure that is on screen. Not needed when images
+attributes in one go, when a hook changes a figure that is on screen. Not needed when images
 change only while hidden (a cleared screen, a room change). NEW engines that redraw every figure per
 frame use the library (ENGINE_CONTRACT "Hook library"): the frame's images into the back half
 (`hlib_db_back`, through the content cache), the attributes into a table, then `hlib_commit` right
-after the game's blit - one burst, unused sprites off, the halves flipped.
+after the game's blit - one burst, unused sprites off, halves flipped.
 
 **Assumptions.** Half of the pattern memory holds a frame's images; the ULA change the sprites go with is
 one routine the hook can follow (the blit).
@@ -87,5 +87,6 @@ Spare pattern slots or a back half per frame, in the record's `owns`; HLIB_V_DB 
 ## Evidence
 - LEARNINGS 2.1e; games/incredible_shrinking_fireman-add-OPUS.md "Hardware round 1".
 - `grep -n 'def cover_of\|def _entry_case' nexclash/incredible_shrinking_fireman_add_opus.py`
-- asm labels `pend`, `hidep`, `show`: asm/atic_atac_hooks.asm; `e_ent`: asm/commando_hooks.asm;
+- labels `pend`, `hidep`, `show`: asm/atic_atac_hooks.asm; `e_ent`: asm/commando_hooks.asm;
   `hlib_commit`, `hlib_db_back`: asm/lib/hlib_commit.asm.
+Active: records/cauldron.json#cauldron.figures.atomic-switch

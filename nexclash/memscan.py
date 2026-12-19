@@ -51,7 +51,7 @@ class Scanner:
                 self.active = True
             else:
                 return
-        i = self._idx(a, mem)
+        i = a if a < 0xC000 else self._idx(a, mem)
         k = EXEC if a == pc else READ
         if self.watch and k == READ and not pc < a <= pc + 3:
             self._who(i, pc, self.rd)
@@ -109,7 +109,10 @@ def parse_range(r, is128):
     if ':' in r:
         b, r = r.split(':', 1)
         bank = int(b.lower().replace('bank', ''))
-    lo, hi = (int(x, 0) for x in r.split('-'))
+    try:
+        lo, hi = (int(x, 0) for x in r.split('-'))
+    except ValueError:
+        raise ValueError('bad range %r: use 0x-prefixed hex, LO-HI (e.g. 0x5C00-0x61FF) or bankN:0xC000-0xFFFF' % r) from None
     if bank is None:
         if hi >= 0xC000 and is128:
             raise ValueError('128K: name the bank for C000-FFFF (bankN:0xC000-0xFFFF)')

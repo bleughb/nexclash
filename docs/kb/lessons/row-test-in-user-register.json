@@ -1,0 +1,28 @@
+{
+ "id": "lesson.row-test-in-user-register",
+ "kind": "method",
+ "claim": "A hook called many times an update, usually with nothing to do, can test a byte kept in NextReg 0x7F with port 0x243B left on it: LD A,0x25 / IN A,(0x3B) / CP reg, 39 T, no stack, mapping or speed change.",
+ "limit": "Every hook that selects another NextReg must select 0x7F again before it returns; anything else that changes the selection (an NMI menu) misleads the test until the next hook, so the guarded work must be safe to delay.",
+ "evidence": [
+  {
+   "game": "games/stormlord.md",
+   "text": "Stormlord 1.1: the ten row hooks a redraw hide the last redraw's sprites when the game clears their row; NextReg 0x7F holds the next one's y less 1, so a row with nothing to hide costs 39 T; full wrappers there had cost +12.63% and +13.28% pace on levels 2 and 4.",
+   "quote": "tests a byte kept in NextReg 0x7F with port 0x243B left on it: LD A,0x25 / IN A,(0x3B) / CP D is 39 T, with no",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "NextReg 0x7F",
+  "user register",
+  "port 0x243B",
+  "selection",
+  "row hook",
+  "fast path",
+  "pace",
+  "hook cost"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8"
+}

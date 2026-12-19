@@ -13,6 +13,8 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+
 RECORD = 'altered_beast'
 P_NORM, P_MIR, P_OP, P_BLIT = 0xD036, 0xCEEB, 0xD1D8, 0xAE40
 P_FXA, P_FXB = 0xAFED, 0xB046    # end of the level: routines that write attributes into the buffer
@@ -80,14 +82,6 @@ CBLACK = 8
 _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'altered_beast_colours.json')
 ENHANCED = os.path.join(_HERE, '..', 'docs', 'profiles', 'altered_beast_enhanced.json')   # the Enhanced set's map
-SIG = (0xCF0B, bytes.fromhex('0608c50669'))
-SIG2 = (0xAE3F, bytes.fromhex('76cdeb60cde46d'))
-
-
-def is_altered_beast(snap):
-    if snap.machine == '48K':
-        return False
-    return all(bytes(snap.memory[a:a + len(s)]) == s for a, s in (SIG, SIG2))
 
 
 def cidx(c, bright):
@@ -104,12 +98,8 @@ def rgb(i):
     return cs.palette_rgb(PALETTE)[i]
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'altered_beast.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('altered_beast')
 
 
 def pixel_tables():
@@ -883,12 +873,12 @@ class _PatchedView(_OrigView):
 
 
 def _sim_class():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 
 def _machine(Sim, mem, regs, ns, slot=None):
-    from .rainbow import _machine as m
+    from .nextmodel import _machine as m
     sim = m(Sim, mem, regs, ns, slot)
     if isinstance(ns, _SmoothVideo):
         ns.mem = mem
@@ -1637,7 +1627,7 @@ def scroll_outputs(a, z80, out, name, builds, say):
         return Path(out) / (name + suffix)
     manifest = dict(default=name + '_sprites.nex', plain=name + '.nex', colours={})
     toggle = dict(logic=True, what='Smooth scroll, changes the game logic pace to 5/6/6 frames', colours={})
-    from .hard_drivin import with_screen
+    from .enginekit import with_screen
     tapes = getattr(a, 'tape', None) or []
     if len(tapes) > 1:
         raise ValueError('Altered Beast takes one loading-screen tape')

@@ -286,7 +286,8 @@ Grouped by question; add a new lesson to its group.
 - Menus and windows the game draws in the ULA over the play area are covered by Layer 2 and the
   sprites: find them all (PLAYBOOK 0) and wrap each one (PLAYBOOK 4).
 - A hook on the plotter's entry does not see code that enters it further in: list every CALL/JP
-  to the plotter's addresses (Trueno: 0x82DF hooked, the dragon's bar called 0x82E4).
+  to the plotter's addresses (Trueno: 0x82DF hooked, the dragon's bar called 0x82E4), and JRs too
+  (La Abadia 0x5533).
 - The game may rewrite instructions INSIDE or NEXT TO a hook site to switch modes (Dizzy 1: 58079
   XOR C / OR C / LD A,C and 58709 XOR (HL) / NOP for the room tiles - the old site at 58707 would
   have had its JP target overwritten). Before choosing a site, list every writer into the routine's
@@ -950,10 +951,8 @@ Grouped by question; add a new lesson to its group.
   Read the job PID from `ps -eo pid,sid,args`, or wait for the log's final result.
 - Start the job separately: `a && b && setsid nohup job &` backgrounds the WHOLE chain;
   a failed `a` silently skips the job and loses its output.
-- A tool call is capped at 10 minutes: poll a background job ONCE per ~9 minutes, `sleep 540; tail -3
-  LOG` with the call's timeout raised to 10 minutes (default 2 kills it mid-sleep; lower caps: sleep just
-  under). Every call resends the whole conversation: ten 1-minute polls cost ten times one 9-minute
-  poll and tell nothing more (Chuckie Egg release run ~15 min). Never `cat` a log; `tail -3` or `grep -c '!'`.
+- Waiting for a background job: ONE blocking `python tools/run_logged.py --wait LOG` (again only when it says STILL
+  RUNNING); never sleep-and-tail, each poll resends the whole conversation. Never `cat` a log; `tail -3` or `grep -c '!'`.
 - Run a stamping selftest, or any long run rebuilding from files, in a separate git worktree
   (`git worktree add ../nexclash-verify BRANCH`), apart from edits (R-Type: half-edited input read as
   a slowdown); commit from there.
@@ -981,7 +980,8 @@ Grouped by question; add a new lesson to its group.
   --quick 300`). 2026-10-20: two thirds of Lode Runner's and Jetpac's verify time was BUILDING
   SkoolKit simulators (~3 ms each), and Target Renegade compiled the patched simulator module twice
   per call (`_rw_simulator()`). Fixes: the class built once per process, per-event simulators from
-  nexclash/simpool.py (3-4x faster), deterministic helper runs memoised (Jetpac: 4,008 runs -> a few
+  nexclash/simpool.py (3-4x faster; a flat 64K buffer needs copy=True or each call builds one: La
+  Abadia 10x), deterministic helper runs memoised (Jetpac: 4,008 runs -> a few
   dozen). Check a speed-up with one quick run before and after: reports equal bar elapsed times.
 - Keep per-instruction work in an analysis hook O(1) (a dict SCAN per opcode turned a 2-minute pass
   into a 10-minute timeout); simple per-instruction hooks are fine (simrun: 1,500 frames ~15 s).

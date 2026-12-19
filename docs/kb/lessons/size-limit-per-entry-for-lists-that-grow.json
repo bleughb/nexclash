@@ -1,0 +1,28 @@
+{
+ "id": "lesson.size-limit-per-entry-for-lists-that-grow",
+ "kind": "pitfall",
+ "claim": "A generated list that grows by one row per item needs a size limit per row, not per page. A page limit is met by trimming other rows each time, which does not scale; split the rows nobody must read onto their own page.",
+ "limit": "One case: the dependency list. Pages an assistant must read whole keep their page limit.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12: adding one optional emulator put the dependency page 200 characters over its limit; the first fix reworded five unrelated rows. The page was then split: required rows keep the page limit, optional rows get 700 characters each.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "size budget",
+  "dependency list",
+  "generated table",
+  "optional tools",
+  "row limit",
+  "split"
+ ],
+ "enforced_by": [
+  "tools/depcheck.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.0.6"
+}

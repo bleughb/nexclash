@@ -1,0 +1,39 @@
+# Dependencies
+
+Everything outside this repository that nexclash uses, with maker, licence and source. Game files are not dependencies:
+the toolkit never downloads them (your game: README.md; reference files: docs/MAINTAIN.md).
+Check what is installed: `python tools/depcheck.py --for convert|build|maintain [--all]` (`--json` for scripts and agents; also
+`nexclash.py deps`). It only looks; it never downloads, builds or installs anything.
+convert = patch a game with an existing engine; build = a new game through the stages and `contribute`; maintain = CI,
+releases, pull requests. Cells: required, optional or `-` (not used).
+
+## First run in a checkout
+The rules are in one place: AGENTS.md, "First run in a checkout". `python tools/depcheck.py --for build` shows required rows; `--all` adds the rest.
+
+## Table
+Generated from `docs/dependencies.json` (`python tools/depcheck.py --table`); `python selftest.py --tools-ci` fails when
+they differ. Python packages take their version from `requirements.txt` (SkoolKit 10.2 only), sjasmplus and ZX0 from their
+pin.json. Bundled = in this repository, not a download. "not verified" = licence, author or source could not be checked.
+Optional tools (emulators, faster runs, extras) are in `docs/DEPENDENCIES_OPTIONAL.md`.
+
+<!-- deps:begin -->
+| Name | For | convert / build / maintain | Version | Licence | Author | Source | Install |
+|---|---|---|---|---|---|---|---|
+| Python | runs everything. | required / required / required | >=3.10 (CI: 3.12) | PSF-2.0 (Python Software Foundation licence) | Python Software Foundation | https://www.python.org/downloads/ | Windows: download the installer from https://www.python.org/downloads/; Macos: download the installer from https://www.python.org/downloads/; Linux: your distribution package python3 with venv and pip |
+| SkoolKit | snapshots, ROM, emulation (every command); 10.2 only. | required / required / required | >=10.2,<10.3 | GPL-3.0-or-later | Richard Dymond | https://skoolkit.ca | python -m pip install -r requirements.txt |
+| Pillow | colour sheets, recolour, previews. | required / required / required | >=9 | MIT-CMU | Jeffrey 'Alex' Clark and contributors | https://github.com/python-pillow/Pillow | python -m pip install -r requirements.txt |
+| NumPy | a handful of engines' builds and checks. | required / required / required | >=1.26 | BSD-3-Clause (plus 0BSD, MIT, Zlib, CC0-1.0 parts) | NumPy Developers | https://github.com/numpy/numpy | python -m pip install -r requirements.txt |
+| jsonschema | validates the contributor recipe (.nxcr) every patch writes. | required / required / required | >=4.18 | MIT | Julian Berman | https://github.com/python-jsonschema/jsonschema | python -m pip install -r requirements.txt |
+| filelock | one writer at a time for the .nxcr/knowledge files. | required / required / required | >=3.12 | MIT | Bernat Gabor (tox-dev) | https://github.com/tox-dev/filelock | python -m pip install -r requirements.txt |
+| git | checkout, contribution flow, doccheck/learncheck diffs. | - / required / required | any | GPL-2.0-only | The Git project | https://git-scm.com/downloads | Windows: download the installer from https://git-scm.com/download/win; Macos: xcode-select --install (or https://git-scm.com/download/mac); Linux: your distribution package git |
+| GitHub CLI (gh) | opening pull requests and watching their checks; not needed to contribute through `nexclash.py contribute`. | - / optional / required | any | MIT | GitHub (cli/cli) | https://cli.github.com/ | see https://github.com/cli/cli#installation (official installers and packages) |
+| ruff | the lint step of CI (run it before you push). | - / optional / required | ==0.16.8 | MIT | Astral Software Inc. | https://github.com/astral-sh/ruff | python -m pip install ruff==0.16.8 |
+| sjasmplus | assembling hook sources (asm/): every new game assembles its hooks with it (convert of an existing game does not). Bundled: bundled static Linux x86-64 binary in tools/sjasmplus/. | - / required / required | 1.24.0 (tools/sjasmplus/pin.json) | BSD-3-Clause (tools/sjasmplus/LICENSE-sjasmplus.md) | z00m128 (licence file names aprisobal) | https://github.com/z00m128/sjasmplus | ASK THE USER FIRST. Linux x86-64: bundled, nothing to install. A copy you already have counts when it reports exactly the pinned version (on PATH or named by NEXCLASH_SJASMPLUS). Otherwise, after a yes: Windows `python tools/sjasmplus/sjasm.py --fetch` (the project's own release zip, kept only if it matches pin.json's SHA-256); macOS, ARM: `--build` (git, make, C++). Neither runs by itself |
+| ZX0 compressor | compresses blocks for the .nxc patch file; a hand-back holds it, so build needs it; applying or listing a .nxc never needs it. Counts as present when a `zx0` is in $NXC_ZX0_DIR or the cache, or a C compiler (cc, gcc, clang, $CC) can build it, or on Windows tools/zx0/zx0.exe exists; a copy on PATH is not used. Bundled: C sources in tools/zx0/. | optional / required / optional | commit ecde3a2 (tools/zx0/pin.json) | BSD-3-Clause (tools/zx0/LICENSE-zx0) | Einar Saukas | https://github.com/einar-saukas/ZX0 | sources are bundled in tools/zx0/ and built on first use by a C compiler (cc, gcc or clang; ask the user to install one if missing); Windows without a compiler: the user downloads upstream zx0.exe to tools/zx0/zx0.exe (tools/zx0/README.md, SHA-256 in pin.json) |
+<!-- deps:end -->
+
+## Attribution
+nexclash is GPL-3.0-or-later (LICENSE) and bundles only the items in THIRD-PARTY-NOTICES. Every other row is the work of
+its authors under its own licence, installed from its official source by the user (or by the agent at the user's yes); nexclash
+does not redistribute them. Licences and authors were read from the installed package metadata or licence files where the
+item was installed, otherwise from the project's official page.

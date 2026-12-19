@@ -22,8 +22,8 @@ from pathlib import Path
 
 from . import z80tonex as zt
 from . import z80n
+from .detectors import hard_drivin__HERE as _HERE, hard_drivin_load_profile as load_profile
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
 ALT_BANK = 12                   # 16K bank: page 24 = the alt ROM image's low half (unused), 25 = its 0x2000-0x3FFF
 CODE_BANK = 18                  # pages 36 (the hook page) / 37
 TAIL_ADDR = 0x6C00              # 0x6B53-0x6D5F untouched over all 22,116 recorded frames (games/hard_drivin.md)
@@ -58,24 +58,6 @@ _ORIG_AT = {pc: bytes.fromhex(h) for pc, h in ((0xA3D7, 'd601'), (0xA5ED, '3e02'
                                                (0xA8D1, '352a'), (0xE901, '352a'), (0xE97B, '352a'))}   # paged in
 
 
-# ----------------------------------------------------------------------------------------------------- profile
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'hard_drivin.json'),
-              os.path.join(_HERE, 'hard_drivin.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('hard_drivin.json profile not found')
-
-
-_PROF = []
-
-
-def load_profile():
-    if not _PROF:
-        _PROF.append(json.load(open(_profile_path())))
-    return _PROF[0]
-
-
 def syms():
     return {k: int(v, 16) for k, v in load_profile()['hooks']['syms'].items()}
 
@@ -83,21 +65,6 @@ def syms():
 def sites():
     """[(address, original bytes, hook symbol)]"""
     return [(int(a, 16), bytes.fromhex(o), t) for a, o, t, _ in load_profile()['sites']]
-
-
-def is_hard_drivin(snap):
-    try:
-        if snap.machine == '48K':
-            return False
-        sg = load_profile()['signature']
-        a, b = sg['addr'], bytes.fromhex(sg['bytes'])
-        if not 0x8000 <= a < 0xC000 - len(b):
-            return False
-        ram = snap.ram(-1)
-        o = 2 * 0x4000 + a - 0x8000                # bank 2 at 0x8000
-        return bytes(ram[o:o + len(b)]) == b
-    except (FileNotFoundError, AttributeError, KeyError, ValueError, IndexError):
-        return False
 
 
 # ------------------------------------------------------------------------------------------------------- build
@@ -219,7 +186,7 @@ boot_check = boot_problems
 
 # ------------------------------------------------------------------------------------------------ host model
 def _sim_class():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 
@@ -845,13 +812,7 @@ def find_screen(z80):
     return data
 
 
-def with_screen(src, dst, screen):
-    """dst = the .nex src with the loading screen in the file (header byte 10 = 2: a ULA screen after the header)."""
-    raw = bytearray(Path(src).read_bytes())
-    if raw[10] != 0 or len(screen) != 6912:
-        raise ValueError("Hard Drivin': expected a .nex without a screen and a 6,912-byte loading screen")
-    raw[10] = 2
-    Path(dst).write_bytes(bytes(raw[:512]) + screen + bytes(raw[512:]))
+from .enginekit import with_screen   # the shared pool
 
 
 # ================================================================== route 2a: steps (games/hard_drivin.md "Route 2")

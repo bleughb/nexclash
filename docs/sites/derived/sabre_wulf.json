@@ -1,0 +1,56 @@
+{
+ "game": "Sabre Wulf (Ultimate Play The Game, 1984, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/sabre_wulf.json signature, docs/kb/games/sabre_wulf.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.attribute_writer_b52d",
+   "addr": "0xB52D",
+   "bytes": "e5cdadb83aa89608d9e1cdddb8c349b5e5cdadb81a0813d9e1cdddb8d91acb7f",
+   "mask": "ffff0000ff0000ffffffff0000ff0000ffff0000ffffffffffff0000ffffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_b589",
+   "addr": "0xB589",
+   "bytes": "c5d5e56f2600292929ed5b365c19ebe106081a77132410fad1c17cd608672cc9",
+   "mask": "ffffffffff00ffffffffff0000ffffffff00ffffffffff00ffffffff00ffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.sig_b9a9",
+   "addr": "0xB9A9",
+   "bytes": "cd69b9d9cd39b93aa196dd9604caf4b9facbb94f3aa396b9daf4b99132a396c3dab9d9ed444f3aa4",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_ba0d",
+   "addr": "0xBA0D",
+   "bytes": "79081a4fe518fe1a4f0aae772c040aae7705131a4f0aae772c040aae7705131a",
+   "mask": "ffffffffffff00ffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_ba8c",
+   "addr": "0xBA8C",
+   "bytes": "79081a4fe518fe1a4f0aae772c040aae7705131a4f0aae772c040aae7705131a",
+   "mask": "ffffffffffff00ffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_bb5c",
+   "addr": "0xBB5C",
+   "bytes": "214040110800010620c5e5c5722c10fcc10d20f7e124c11d20ef210048c384bb",
+   "mask": "ff0000ff0000ff0000ffffffffffff00ffffff00ffffffffff00ff0000ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_bc0b",
+   "addr": "0xBC0B",
+   "bytes": "e5cdadb81a4f131a4713c51a2f772c1310f9c17d906fcdccb80d20eee1cdddb8",
+   "mask": "ffff0000ffffffffffffffffffffffffff00ffffffffff0000ffff00ffff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

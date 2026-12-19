@@ -7,10 +7,16 @@
     python -m nexclash.kb list                      one line per game
     python -m nexclash.kb seed [--reference DIR] [--stop N] [--only REC]   maintainers: entries for the
                                                     recorded games whose reference files are present
+    python -m nexclash.kb predicates [--reference DIR] [--only G] [-j N] [--counts]  maintainers: the measured
+                                                    predicates (nexclash.surveypred) of existing entries, from the
+                                                    record's snapshot and every recording, replayed whole
+                                                    (--counts: judge the stored counts again, no replay)
 
 Entries: docs/kb/games/<game>.json (facts only: addresses, counts, routine fingerprints - never game
 bytes). `add` reads survey.json (python -m nexclash.survey) and keeps the hand-written fields of an
-existing entry (title, model, outcome, design, notes). Analysed-but-not-converted games belong here
+existing entry (title, model, outcome, design, notes), the controls of a new entry (nexclash/controls.py: the machine
+player's report in the folder beside SURVEY_DIR, and the notes' `Controls:` lines), and the survey's measured predicates (`predicates`,
+source survey: tools/knowledge.py reads them as stated values; STANDARD 5). Analysed-but-not-converted games belong here
 too (outcome "skipped: why"): the finding is the value.
 
 Fingerprint of a routine: its first instructions with every number replaced by N (so the same
@@ -34,7 +40,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KB = os.path.join(ROOT, 'docs', 'kb')
 GAMES = os.path.join(KB, 'games')
 WINDOW, MAX_INS = 6, 96
-KEEP = ('title', 'publisher', 'author', 'year', 'model', 'outcome', 'design', 'cards', 'notes', 'family')
+KEEP = ('title', 'publisher', 'author', 'year', 'model', 'outcome', 'design', 'cards', 'notes', 'family', 'controls')
 
 
 def _disassembler(mem):
@@ -114,6 +120,9 @@ def from_survey(js, old=None):
         e['routines'].append({k: r.get(k) for k in ('routine', 'role', 'pixel_bytes', 'attr_bytes', 'block_copy_bytes',
                                                     'calls', 'T_median', 'fingerprint') if r.get(k) is not None}
                              | {'callers': len(r.get('callers_seen', {}))})
+    for k in ('measured', 'predicates'):
+        if js.get(k) is not None or old and old.get(k) is not None:   # an older survey.json has none: keep the last
+            e[k] = js[k] if js.get(k) is not None else old[k]
     for k in KEEP:
         if old and old.get(k) not in (None, '', []):
             e[k] = old[k]
@@ -160,6 +169,62 @@ def seed(reference, stop=3000, only=None, log=print):
     return done, skipped
 
 
+def measure_one(name, reference):
+    """-> (name, `measured` block or None, why): the entry's record (docs/records/<name>.json), its snapshot and
+    every .rzx of it replayed whole with the survey's trackers (surveypred, isrinfo)."""
+    from . import surveypred, isrinfo
+    from .simrun import run
+    from .survey import Multi
+    p = os.path.join(ROOT, 'docs', 'records', name + '.json')
+    if not os.path.exists(p):
+        return name, None, 'no record'
+    inp = json.load(open(p)).get('inputs', {})
+    z = os.path.join(reference, (inp.get('snapshot') or {}).get('path', '?'))
+    rz = [os.path.join(reference, r['path']) for r in inp.get('recordings', []) if r.get('path', '').lower().endswith('.rzx')]
+    if not os.path.exists(z) or not rz or not all(os.path.exists(r) for r in rz):
+        return name, None, 'reference snapshot or a recording missing'
+    tr, it = surveypred.Tracker(), isrinfo.IsrTracker()
+    try:
+        n = run(z, rz, Multi(tr, it))
+    except Exception as e:                              # noqa: BLE001 - one game must not stop the rest
+        return name, None, 'replay failed: %s' % str(e)[:80]
+    tr.finish()
+    return name, surveypred.counts(tr, it, n, len(rz), True), 'ok'
+
+
+def backfill(reference, only=None, jobs=1, log=print, counts=False):
+    """Measured predicates for existing entries (maintainers; the replays take minutes per game), each entry written
+    as its replay ends. counts: no replay - judge the entries' stored `measured` counts again (after a rule change).
+    -> {name: why}."""
+    from . import surveypred
+    names = [n for n in entries() if not only or n in only]
+    out = {}
+
+    def keep(name, m, why):
+        out[name] = why
+        if m is None:
+            log('%-34s skipped: %s' % (name, why))
+            return
+        dest = os.path.join(GAMES, name + '.json')
+        e = json.load(open(dest))
+        e['measured'], e['predicates'] = m, surveypred.measure(m)
+        json.dump(e, open(dest, 'w', newline='\n'), indent=1)
+        log('%-34s %s' % (name, ', '.join('%s %s' % (x['predicate'], x['value']) for x in e['predicates'])))
+    if counts:
+        have = entries()
+        for n in names:
+            keep(n, have[n].get('measured'), 'ok' if have[n].get('measured') else 'no stored counts')
+    elif jobs > 1:
+        from concurrent.futures import ProcessPoolExecutor, as_completed
+        with ProcessPoolExecutor(jobs) as ex:
+            for f in as_completed([ex.submit(measure_one, n, reference) for n in names]):
+                keep(*f.result())
+    else:
+        for n in names:
+            keep(*measure_one(n, reference))
+    return out
+
+
 def _line(g, e):
     return '%-34s %-5s model=%s; pacing=%s; engine=%s; outcome=%s' % (
         g, e.get('machine') or '?', e.get('model') or '?', e.get('pacing') or '?', e.get('engine') or '-', e.get('outcome') or '?')
@@ -177,6 +242,20 @@ def hw(words):
             if all(w in text for w in ws):
                 out.append('%-8s %s' % (sect, '  '.join('%s' % v for v in it.values())))
     return out
+
+
+def controls_for(survey_dir, game, old):
+    """nexclash/controls.py from the machine player's report beside the survey (FOLDER/discover next to FOLDER/survey) and
+    games/<game>.md's `Controls:` lines -> the entry's `controls`, or None. Only a new entry, or one that already has
+    `controls`, gets them: the entries written before the machine player reported controls stay as they are."""
+    from . import controls
+    if old is not None and 'controls' not in old:
+        return None
+    rep = controls.discover_report(os.path.dirname(os.path.abspath(survey_dir)))
+    if rep is None:
+        return None
+    notes = os.path.join(ROOT, 'games', game + '.md')
+    return controls.from_discover(rep, open(notes, encoding='utf-8').read() if os.path.isfile(notes) else None)
 
 
 def main(argv=None):
@@ -199,6 +278,11 @@ def main(argv=None):
     s_.add_argument('--reference', default=None)    # None: nexclash/common.reference_dir()
     s_.add_argument('--stop', type=int, default=3000)
     s_.add_argument('--only', action='append')
+    p_ = sub.add_parser('predicates')
+    p_.add_argument('--reference', default=None)
+    p_.add_argument('--only', action='append')
+    p_.add_argument('-j', type=int, default=1)
+    p_.add_argument('--counts', action='store_true', help='no replay: judge the stored counts again')
     a = ap.parse_args(argv)
     if a.cmd == 'add':
         if not re.fullmatch(r'[a-z0-9_]+', a.game):
@@ -208,8 +292,12 @@ def main(argv=None):
             sys.exit('kb: recognition-only survey has no facts - run the survey with --full')
         os.makedirs(GAMES, exist_ok=True)
         p = os.path.join(GAMES, a.game + '.json')
-        e = from_survey(js, json.load(open(p)) if os.path.exists(p) else None)
+        old = json.load(open(p)) if os.path.exists(p) else None
+        e = from_survey(js, old)
         e['game'] = a.game
+        c = controls_for(a.survey_dir, a.game, old)
+        if c:
+            e['controls'] = c
         for k in ('title', 'model', 'outcome', 'family'):
             if getattr(a, k):
                 e[k] = getattr(a, k)
@@ -238,6 +326,11 @@ def main(argv=None):
         for k, v in skipped.items():
             print('skipped %s: %s' % (k, v))
         print('kb: seeded %d, skipped %d' % (len(done), len(skipped)))
+    elif a.cmd == 'predicates':
+        from . import common
+        got = backfill(None if a.counts else a.reference or common.reference_dir(), a.only, a.j,
+                       log=lambda m: print(m, flush=True), counts=a.counts)
+        print('kb: measured %d, skipped %d' % (sum(v == 'ok' for v in got.values()), sum(v != 'ok' for v in got.values())))
     else:
         for g, e in entries().items():
             print(_line(g, e))

@@ -14,6 +14,9 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+from .detectors import abu_simbel_load_profile as load_profile
+
 ROM_ORG = 0x386E
 ALT_PAGE = 24
 MAPPAGE, STPAGE, GAMEPAGE7, GAMEPAGE5, SCRPAGE = 28, 31, 1, 5, 10
@@ -45,25 +48,6 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'abu_simbel_colours.json')
 ENHANCED = os.path.join(_HERE, '..', 'docs', 'profiles', 'abu_simbel_enhanced.json')   # the .nxc's Enhanced set
 ENGLISH = os.path.join(_HERE, '..', 'docs', 'profiles', 'abu_simbel_english.json')     # the .nxc's English set
-
-
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'abu_simbel.json')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def is_abu_simbel(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def load_colours(path=None):
@@ -541,7 +525,7 @@ def _alt(patch):
 
 
 def _rw():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 

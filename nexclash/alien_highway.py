@@ -1,13 +1,13 @@
 """Alien Highway renderer. Keep the game's mask/OR buffers and publish its visible figures on sprites."""
 import hashlib
-import json
 import os
 import tempfile
 from collections import Counter
 from pathlib import Path
-from . import hooklib, jnext, nextboot, runchecks, rzx
+from . import enginekit, hooklib, jnext, nextboot, runchecks, rzx
 from . import z80tonex as zt
 from .machine import Machine
+from .detectors import alien_highway_load_profile as load_profile
 
 CMP = tuple(hooklib.CMP_R)
 
@@ -28,10 +28,6 @@ SITES = {
     0x913D: ('210087', 'copy_open'),
     0x919A: ('3a0b88', 'publish'),
 }
-
-
-def load_profile():
-    return json.loads((ROOT / 'docs/profiles/alien_highway.json').read_text())
 
 
 def mask_pages(memory):
@@ -153,17 +149,6 @@ def build_plain(source, destination):
     path = Path(destination)
     path.write_bytes(zt.automap_off(path.read_bytes()))
     return plain, conv
-
-
-def is_alien_highway(snap):
-    if getattr(snap, 'is128', False) or getattr(snap, 'machine', '48K') != '48K':
-        return False
-    signature = load_profile()['signature']
-    address = int(signature['address'], 16)
-    expected = bytes.fromhex(signature['hex'])
-    if hasattr(snap, 'memory'):
-        return bytes(snap.memory[address:address + len(expected)]) == expected
-    return snap.banks[2][address - 0x8000:address - 0x8000 + len(expected)] == expected
 
 
 def pixel_errors(frame):
@@ -362,7 +347,7 @@ TAPE = 'Alien Highway (1986)(Vortex)[aka Encounter 2].tap'
 POK = 'Alien Highway - Encounter 2 (1986)(Vortex Software).pok'
 
 
-def package_tape(a, z80, out, name, spr, rep, say, colours, toggles, checks):
+def package_tape(a, z80, out, name, spr, rep, say, colours, toggles, checks, needs=()):
     """Use the player's tape and the two verified POK entries on both menu paths."""
     from itertools import combinations
     from . import nxc, nxcout
@@ -388,7 +373,7 @@ def package_tape(a, z80, out, name, spr, rep, say, colours, toggles, checks):
     info = dict(version='1.0', publisher='Vortex, 1986', build='Alien Highway 1.0',
                 fix_label='Hardware sprites', build_screen='1989',
                 trainers_played='Timer and damage checked in play. Both trainers start off.')
-    packed, *_ = nxc.make(str(tape), str(spr), dict(file=TAPE, title='Alien Highway'), info,
+    packed, *_ = nxcout.nxc_make(str(tape), str(spr), dict(file=TAPE, title='Alien Highway'), info, say=say,
                           start=str(src), proof=proof)
     packed = nxc.import_pok(packed, str(tape), pok.read_text(), only=['Infinite Time', 'Infinite Energy'])
     game, default = tape.read_bytes(), Path(spr).read_bytes()
@@ -409,6 +394,7 @@ def package_tape(a, z80, out, name, spr, rep, say, colours, toggles, checks):
                     bank[offset] = new
                 if {**before, 2: bytes(bank)} != after:
                     raise ValueError(f'Trainer reconstruction differed: {chosen}')
+    a.nxcr_media = [tape]
     destination = Path(out)/(name+'.nxc')
     destination.write_bytes(packed)
     say(f'NXC       : {destination.name}, four trainer combinations on both menu paths')

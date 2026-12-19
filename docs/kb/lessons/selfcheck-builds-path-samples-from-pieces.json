@@ -1,0 +1,24 @@
+{
+ "id": "lesson.selfcheck-builds-path-samples-from-pieces",
+ "kind": "pitfall",
+ "claim": "A self-check that tests for local-path patterns must build its samples from pieces, or the repo's own path scan flags the check itself.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "stagecheck's local-path rule needed samples assembled at run time so the diff scan for local paths printed nothing (PR 569).",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "selfcheck",
+  "local path",
+  "scan",
+  "samples",
+  "stagecheck",
+  "pattern"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

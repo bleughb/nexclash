@@ -1,0 +1,50 @@
+{
+ "game": "Comando Quatro",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/comando_quatro.json signature, docs/kb/games/comando_quatro.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_b177",
+   "addr": "0xB177",
+   "bytes": "af545d13770bedb0c9",
+   "mask": "ffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_eb0a",
+   "addr": "0xEB0A",
+   "bytes": "dd21d1ebcd4beb2128fd11e258d92170f211e240060ac50608c5d5cd8bebd114",
+   "mask": "ffff0000ff0000ff0000ff0000ffff0000ff0000ff00ffff00ffffff0000ffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_eb4b",
+   "addr": "0xEB4B",
+   "bytes": "cd4eebdd7e00cdc4ebd9dd23dd23dd23dd23cdc4ebdd23dd23dd23dd23dd23",
+   "mask": "ff0000ffffffff0000ffffffffffffffffffff0000ffffffffffffffffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_eb4e",
+   "addr": "0xEB4E",
+   "bytes": "dd7e00cdc4ebd9dd23dd23dd23dd23cdc4ebdd23dd23dd23dd23dd230608c5d5",
+   "mask": "ffffffff0000ffffffffffffffffffff0000ffffffffffffffffffffff00ffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_eb84",
+   "addr": "0xEB84",
+   "bytes": "a7c28febc393ebeda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0",
+   "mask": "ffff0000ff0000ffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.screen_copier_eb8b",
+   "addr": "0xEB8B",
+   "bytes": "eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

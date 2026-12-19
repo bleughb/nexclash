@@ -1,6 +1,6 @@
 """Pentagram hook differential model. Functional proof; native pace measured separately."""
 from . import z80n,rzx,nextboot
-from .dizzy6 import _rw_simulator
+from .sk import _rw_simulator
 from .hooklib import CMP_R
 import collections
 Sim=_rw_simulator()

@@ -28,6 +28,8 @@ This module: game facts, the colour-sheet capture (PLAYBOOK 3b), the preview. CL
 import collections
 import os
 
+from . import enginekit
+
 P2_ENTRY, DZ_ENTRY = 57983, 58113
 P2_WRITE, DZ_WRITE = 58080, 58184          # the screen write instructions
 P2_ATTR = 58710                            # attribute XOR write (in 58702)
@@ -474,8 +476,7 @@ R_CONT = {57988, 58081, 58116, 58185, 58711, 58669, 55938, 57098}
 
 
 def load_profile():
-    import json
-    return json.load(open(PROFILE))
+    return enginekit.load_profile('dizzy1_ultimate_cartoon_adventure')
 
 
 def colour_entry(cmap, peek, dizzy, ga, bit):

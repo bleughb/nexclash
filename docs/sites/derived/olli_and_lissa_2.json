@@ -1,0 +1,43 @@
+{
+ "game": "olli_and_lissa_2",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/olli_and_lissa_2.json signature, docs/kb/games/olli_and_lissa_2.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_882b",
+   "addr": "0x882B",
+   "bytes": "fdcb0f7ec0fdcb0f762811fd350e2004fdcb0fb6fdcb0f66c0c3a08afdcb047e",
+   "mask": "ffffffffffffffffffff00ffffffff00ffffffffffffffffffff0000ffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_8b4e",
+   "addr": "0x8B4E",
+   "bytes": "23e680200823dd75fedd74ffc9",
+   "mask": "ffff00ff00ffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_9758",
+   "addr": "0x9758",
+   "bytes": "0e067e2387478780119097835f8a9357e521000023226a9706061a77cbfc77",
+   "mask": "ff00ffffffffffffff0000ffffffffffffff0000ffff0000ff00ffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_9ae9",
+   "addr": "0x9AE9",
+   "bytes": "0608c52100581100d801c0021ad55fe607577ee607ba28023c577be6385f7e",
+   "mask": "ff00ffff0000ff0000ff0000ffffffff00ffffff00ffff00ffffffff00ffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_9bcf",
+   "addr": "0x9BCF",
+   "bytes": "e51100da6f260029292919eb06082137482c200378846722de9b1a00772413",
+   "mask": "ffff0000ffff00ffffffffffff00ff0000ffff00ffffffff0000ffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

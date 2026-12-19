@@ -1,0 +1,42 @@
+{
+ "game": "Booty",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/booty.json signature, docs/kb/games/booty.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_a817",
+   "addr": "0xA817",
+   "bytes": "d95f1600cb23cb12cb23cb12cb23cb122a365c19ed5b845c13ed53845c1b0608",
+   "mask": "ffffff00ffffffffffffffffffffffffff0000ffffff0000ffffff0000ffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_d0ac",
+   "addr": "0xD0AC",
+   "bytes": "2100401178691afe0520107efe00cdd4d8fe8030037718033e007723137cfe58",
+   "mask": "ff0000ff0000ffff00ff00ffff00ff0000ff00ff00ffff00ff00ffffffffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.screen_copier_e6dc",
+   "addr": "0xE6DC",
+   "bytes": "d95f1600cb23cb12cb23cb12cb23cb122a365c19ed5b845c13ed53845c1b0608",
+   "mask": "ffffff00ffffffffffffffffffffffffff0000ffffff0000ffffff0000ffff00",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_e787",
+   "addr": "0xE787",
+   "bytes": "2a365ce521788322365c7b3235f33a35f35fc5d5cd62e7cdd90dd1c1d52a30f3",
+   "mask": "ff0000ffff0000ff0000ffff0000ff0000ffffffff0000ff0000ffffffff0000",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.sig_e9d9",
+   "addr": "0xE9D9",
+   "bytes": "01d0070b78b120fbc9",
+   "note": "profile signature"
+  }
+ ]
+}

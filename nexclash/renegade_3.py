@@ -8,11 +8,11 @@ Facts, design and results: games/renegade_3.md.
 """
 import argparse
 import hashlib
-import json
 from collections import Counter
 from pathlib import Path
 
-from . import z80tonex as zt
+from . import enginekit, z80tonex as zt
+from .detectors import renegade_3_SITES as SITES
 
 RECORD = 'renegade_3'
 PROFILE = Path(__file__).resolve().parents[1] / 'docs/profiles/renegade_3.json'
@@ -27,14 +27,6 @@ TAP_NAME = 'Renegade III - The Final Chapter (1989)(Imagine Software)[48-128K].t
 TAP_MD5 = '2266bfd0c2f99c6e7c7d233b3ca1dadd'
 LOAD_SCREEN = 'renegade3_loading.scr'                # the TAP's own loading picture, as its loader unpacks it
 LOAD_MD5 = '24a517d90a8d3db3d2518973bd530d35'
-# (address, original bytes, new: symbol or bytes). All in bank 2.
-SITES = (
-    (0x876D, 'CD8798', ('CD', 'e_top')),
-    (0x87AD, 'CD119C', ('CD', 'e_copy')),
-    (0x9849, 'CD55A1', ('CD', 'e_draw')),
-    (0xA043, '21FF5A', ('CD', 'e_cls')),
-    (0x65EB, '2135A0', ('CD', 'e_new')),
-)
 INTERIORS = tuple(a + k for a, _, _ in SITES for k in (1, 2))
 # Trainers (bank 2): (address, original byte, trainer byte). No .pok exists for this game; all are read from its code.
 TRAINERS = {
@@ -82,27 +74,11 @@ RANGES = {
 
 
 def load_profile(enhanced=False):
-    return json.loads((ENHANCED_PROFILE if enhanced else PROFILE).read_text())
+    return enginekit.load_profile('renegade_3_enhanced' if enhanced else 'renegade_3')
 
 
 def _profile_path():
     return str(PROFILE)
-
-
-def is_renegade_3(snap):
-    """The 128K game with bank 0 at $C000 and every site's original bytes (zt.Z80Snapshot or skoolkit Snapshot)."""
-    try:
-        if hasattr(snap, 'is128') and hasattr(snap, 'banks'):
-            if not snap.is128:
-                return False
-            read = lambda a, n: bytes(snap.banks[5 if a < 0x8000 else 2][(a & 0x3FFF):(a & 0x3FFF) + n])
-        else:
-            if not getattr(snap, 'machine', '48K').startswith('128'):
-                return False
-            read = lambda a, n: bytes(snap.memory[a:a + n])
-        return all(read(a, len(old) // 2) == bytes.fromhex(old) for a, old, _ in SITES)
-    except (KeyError, TypeError, IndexError, AttributeError):
-        return False
 
 
 def spectrum9(idx):
@@ -348,7 +324,8 @@ def package(start, tap, nex, out, proof=None, notes=None, colours=None):
     if notes:
         info.update(notes)
     summary = {}
-    f, _ = nxc.make(str(tap), str(nex), fields, info, start=str(start), trainer_blocks=trainer_blocks(),
+    from . import nxcout
+    f, _ = nxcout.nxc_make(str(tap), str(nex), fields, info, start=str(start), trainer_blocks=trainer_blocks(),
                     tape_summary=summary, colours={k: str(v) for k, v in (colours or {}).items()} or None,
                     proof=proof or {'emulator': 'JNext and OverSpec', 'hardware': 'Awaiting a Spectrum Next test'})
     game = Path(tap).read_bytes()

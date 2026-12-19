@@ -1,0 +1,43 @@
+{
+ "game": "Renegade (128K)",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/renegade.json signature, docs/kb/games/renegade.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_93d7",
+   "addr": "0x93D7",
+   "bytes": "ddcb05fedd7e06bd2017dd7e01ba2011dd7e07bc200bdd7e00bb2005fdcb0556",
+   "mask": "ffffffffffffffffff00ffffffffff00ffffffffff00ffffffffff00ffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_97b1",
+   "addr": "0x97B1",
+   "bytes": "dd2af6a41100580e20d50611c5d5dd6e00cbfd26f37e127ae603070707c64057",
+   "mask": "ffff0000ff0000ff00ffff00ffffffffffffffff00ffffffff00ffffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_9c04",
+   "addr": "0x9C04",
+   "bytes": "21004011014001001875edb001ff0277edb021062822c4702100751100fd",
+   "mask": "ff0000ff0000ff0000ffffffff0000ffffffff0000ff0000ff0000ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_9da3",
+   "addr": "0x9DA3",
+   "bytes": "e5d5c5f587878787c6e06f3e79ce0067ed5bfb9d1ded53fb9d06087e12142c",
+   "mask": "ffffffffffffffffff00ffff00ff00ffffff0000ffffff0000ff00ffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_9dd5",
+   "addr": "0x9DD5",
+   "bytes": "e5d5c5f56f260029292911007719ed5bfb9d1ced53fb9d06087e2c12cdfd9d",
+   "mask": "ffffffffffff00ffffffff0000ffffff0000ffffff0000ff00ffffffff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

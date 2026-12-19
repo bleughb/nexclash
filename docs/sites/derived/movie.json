@@ -1,0 +1,35 @@
+{
+ "game": "Movie",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/movie.json signature, docs/kb/games/movie.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_eecd",
+   "addr": "0xEECD",
+   "bytes": "011f0ce5d9e506051a18060f0f0f0f0f0f0fe6804f1c1a18060f0f0f0f0f0f0f",
+   "mask": "ff0000ffffffff00ffff00ffffffffffffffff00ffffffff00ffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.sig_f29b",
+   "addr": "0xF29B",
+   "bytes": "ed7324f5c57ee6073209f4",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_f7b4",
+   "addr": "0xF7B4",
+   "bytes": "c349fec324fec3cbff820c0582080282c7c8cdbbd8bcddb7deb8dcb6d6ba",
+   "mask": "ff0000ff0000ff0000ffffffffffffffffffff0000ffffffff00ff0000ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_fc85",
+   "addr": "0xFC85",
+   "bytes": "2289f022cff62b2201f121405a3e03060736052c10fb0e19093d20f3c9",
+   "mask": "ff0000ff0000ffff0000ff0000ff00ff00ff00ffff00ff00ffffff00ff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

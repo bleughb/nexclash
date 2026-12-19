@@ -1,13 +1,13 @@
 """Double Dragon (Mastertronic Plus). Tape-backed overlays and masked hardware sprites."""
 
 import hashlib
-import json
 import struct
 import zlib
 from pathlib import Path
 
-from . import nxc, tapeset, z80tonex
+from . import enginekit, nxc, tapeset, z80tonex
 from .hooklib import CMP_R as CMP
+from .detectors import double_dragon_load_profile as load_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 TAPE = '11bdbca5dedd65688699b1a646ccd36c'
@@ -28,20 +28,6 @@ OPERANDS = (
     'row_return',
 )
 CONFIG = OPERANDS + ('lives_site', 'credit_site', 'timer_site')
-
-
-def _profile_path():
-    return ROOT / 'docs/profiles/double_dragon.json'
-
-
-def load_profile():
-    return json.loads(_profile_path().read_text())
-
-
-def is_double_dragon(snap):
-    sig = load_profile()['signature']
-    addr, code = int(sig['addr']), bytes.fromhex(sig['bytes'])
-    return snap.machine.startswith('128K') and bytes(snap.memory[addr : addr + len(code)]) == code
 
 
 def _unique(data, pattern):
@@ -305,7 +291,8 @@ class DragonPatch:
         # nxc.make derives both its bank sources and changed sites from the
         # table. Its standard matcher is allowed to choose short literals.
         # Replace those origins with the exact table and rebuild its SIT1.
-        f, _ = nxc.make(
+        from . import nxcout
+        f, _ = nxcout.nxc_make(
             str(self.tape),
             str(bare),
             fields,
@@ -345,10 +332,20 @@ class DragonPatch:
                 data = st.block(tag)(nxc.zx0(sites))
             blocks.append((tag, data))
         f = nxc.seal(f[: nxc.CHECK_AT], blocks, st)
-        if nxc.apply(f, game=self.raw) != native or nxc.original_with_pokes(f, self.raw, []) != plain_start:
+        if nxc.apply(f, game=self.raw) != native or _fix_off_z80(nxc.original_with_pokes(f, self.raw, [])) != plain_start:
             raise ValueError('packaged NEX or original differs')
         Path(dest).write_bytes(f)
         return f
+
+
+def _fix_off_z80(got):
+    """What original_with_pokes returns for the clash fix off, as the start's .z80: it is that file, or, for a 128K start with
+    banks above 7 and room for the tail, the plain .nex, whose banks 0-7 and header (in the stub's bank) make the .z80 again."""
+    if got[:8] != b'NextV1.2':
+        return got
+    from . import nxc
+    banks = nxc.nex_banks(got)
+    return nxc.start_snapshot(bytes(banks[got[139]][nxc.PLAIN_STUB_HEAD:][:nxc.START_SIZE]), banks)
 
 
 def build(src, tape, bare):
@@ -411,7 +408,7 @@ def unit_tests(patch, src, dest):
                 expected[0x1B5B : 0x1B5B + len(arm)] = arm
             if banks[bank] != expected:
                 checks['trainer banks!'] += 1
-        off = nxc.original_with_pokes(blob, tape, selected)
+        off = _fix_off_z80(nxc.original_with_pokes(blob, tape, selected))
         base = nxc.snapshot_of(original, nxc.KIND_Z80)
         result = nxc.snapshot_of(off, nxc.KIND_Z80)
         base.banks[2] = bytearray(base.banks[2])

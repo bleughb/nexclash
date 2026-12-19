@@ -1,0 +1,28 @@
+{
+ "id": "lesson.rules-selftest-and-stage-close-before-full-verify",
+ "kind": "method",
+ "claim": "Run the game's `selftest.py --rules` and the stage-close dry run before the first full verify-and-stamp run; a fault they find after it costs a second full run.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Three games each paid for a second full verify run because the rules check and the stage-close dry run were run after the first one.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "selftest",
+  "rules",
+  "stage close",
+  "dry run",
+  "verify",
+  "stamp",
+  "second run"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8",
+ "stage": [
+  "B3"
+ ]
+}

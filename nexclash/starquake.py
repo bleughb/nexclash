@@ -17,6 +17,9 @@ import collections
 import json
 import os
 
+from . import enginekit
+from .detectors import starquake_load_profile as load_profile
+
 ROM_ORG = 0x386E
 ALT_PAGE = 24
 TAIL_ADDR = 0x5D20          # BASIC area, never touched in play (scan); printer buffer holds the game's list
@@ -43,25 +46,6 @@ CANVAS, ORGX, ORGY = 32, 4, 8
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'starquake_colours.json')
-
-
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'starquake.json')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def is_starquake(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def load_colours(path=None):
@@ -420,8 +404,6 @@ class _Ports:
     def write_port(self, registers, port, value, offset=0):
         if self.ns is not None:
             self.ns.out(port, value)
-
-
 
 
 def _machine(snap, patch=None, ns=None):
@@ -945,8 +927,8 @@ def fixtures(rzxs):
     """The recordings given, by the record's name for their MD5 ({'m1': path, ...}): a negative's fixture is the
     record's recording, whatever the file is called; another file called m1.rzx is not it."""
     import hashlib
-    from . import records
-    names = {r['md5']: os.path.splitext(r['name'])[0] for r in records.load('starquake')['inputs']['recordings']}
+    from . import recstore
+    names = {r['md5']: os.path.splitext(r['name'])[0] for r in recstore.load('starquake')['inputs']['recordings']}
     out = {}
     for p in rzxs:
         k = names.get(hashlib.md5(open(p, 'rb').read()).hexdigest())

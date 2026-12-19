@@ -6,8 +6,8 @@ game and its BASIC loader run the same on any NextZXOS. No hook, no site, not on
 games/scooby_doo.md.
 """
 from pathlib import Path
-import json
-from . import z80tonex as zt
+from . import enginekit, z80tonex as zt
+from .detectors import is_scooby_doo as is_scooby_doo
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/scooby_doo.json'
@@ -15,7 +15,6 @@ SOURCE_MD5 = '8a82e06f6829a2a1c30781491cfbc42e'
 REGBLOCK = 0x3C00                  # in Sinclair's unused 0x386E-0x3CFF: the stub writes the start-up registers here
 REGS_LEN = 20
 PAGE = 25
-SIGNATURE = {0x73AB: '21B961', 0x75B1: '21C06C35C0', 0x7320: 'ED73DD703AB861'}
 DECISIONS = {'figures': 'unchanged: monochrome play area, figures have their own masks', 'scenery': 'unchanged',
              'pace': 'original: no hook', 'outline': 'none', 'enhanced': 'waiting for the mock-up'}
 CMP = ()                           # no hook: nothing runs instead of the game's code
@@ -26,15 +25,7 @@ def _profile_path():
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
-
-
-def is_scooby_doo(snap):
-    try:
-        mem = snap.memory if hasattr(snap, 'memory') else (bytes(16384) + snap.banks[5] + snap.banks[2] + snap.banks[0])
-        return all(bytes(mem[a:a + len(bytes.fromhex(v))]) == bytes.fromhex(v) for a, v in SIGNATURE.items())
-    except (AttributeError, KeyError, TypeError, IndexError):
-        return False
+    return enginekit.load_profile('scooby_doo')
 
 
 class Patch:
@@ -357,7 +348,7 @@ class State:
 
 
 def _rw():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 

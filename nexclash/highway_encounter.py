@@ -2,6 +2,7 @@
 
 Original ordered mask/OR drawing, optional approved colours, original-pace windows.
 """
+from . import sk as _sk
 from pathlib import Path
 from functools import lru_cache
 import hashlib
@@ -9,7 +10,8 @@ import json
 import os
 import tempfile
 from collections import Counter
-from . import hooklib, z80tonex as zt
+from . import enginekit, hooklib, z80tonex as zt
+from .detectors import is_highway_encounter as is_highway_encounter
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_MD5 = 'ecfe7da10ba9aa395ae54c44301be1af'
@@ -86,18 +88,8 @@ COLOUR_SITES = {0x9933:(bytes.fromhex('69603e18'),'c_9933',0x9937),
 INTERIORS = tuple(a+k for a,(old,_,_) in SITES.items() for k in range(1,len(old)))
 
 def load_profile():
-    return json.loads((ROOT/'docs/profiles/highway_encounter.json').read_text())
+    return enginekit.load_profile('highway_encounter')
 
-def is_highway_encounter(snap):
-    if getattr(snap, 'is128', False) or getattr(snap, 'machine', '48K') != '48K':
-        return False
-    memory = getattr(snap, 'memory', None)
-    if memory is not None:              # SkoolKit: by address. Its bank for 0xC000 is 0 for a version 1 .z80 and 1 for
-        entry = memory[0xF260:0xF276]   # versions 2 and 3, so banks[0] is None there (Atic Atac, Starquake)
-    else:                               # z80tonex.Z80Snapshot: the 48K's top 16K is its bank 0
-        bank = (getattr(snap, 'banks', None) or {}).get(0)
-        entry = bank[0x3260:0x3276] if bank else b''
-    return bytes(entry) == bytes.fromhex('f33100002160f111005b010001edb03ef9ed4fc3e0b0')
 
 @lru_cache(maxsize=2)
 def entry_snapshot(source):
@@ -119,7 +111,7 @@ def entry_snapshot(source):
     for frame in range(100):
         machine.held = parse_inputs('ENTER' if 10 <= frame < 16 else '')
         try:
-            machine.sim.exec_frame(65535, None, trace)
+            _sk.exec_frame(machine.sim, 65535, None, trace)
         except Reached:
             return machine.z80_bytes()
         except FrameEnd:
@@ -468,7 +460,7 @@ class ColourMemory(HookMemory):
 def compare_hook(memory,registers,patch,page=None,speed=0,colours=None):
     from skoolkit.simulator import Simulator
     from . import simpool
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     ref = simpool.machine(Simulator,list(memory),list(registers),'highway-original',copy=True)
     target = patch.site_map[registers[24]][2]
     if target is None:
@@ -728,7 +720,7 @@ def unit_colour_pixels(p):
     import random
     from types import SimpleNamespace
     from . import simpool
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     snap=prepared(p.source);mem=bytes(16384)+snap.banks[5]+snap.banks[2]+snap.banks[0]
     view=ColourMemory(mem,p,colours={n:bytearray(v)for n,v in p.colours.items()});sim=simpool.machine(_rw_simulator(),view,[0]*29,'highway-colour-plot')
     model=HookModel(sim,3);view.model=model;model.nr[0x51]=HOOK_PAGE

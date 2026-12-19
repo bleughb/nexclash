@@ -4,20 +4,21 @@ The owned pilot evidence contains continuous differential replay, renderer
 fixtures, interrupt-injection and JNext checks. The standalone build entry
 requires the exact archive MD5. No game graphics are stored in this module.
 """
+from . import sk as _sk
 from pathlib import Path
 from collections import Counter
 from functools import lru_cache
 import hashlib, json, struct
 from .build import rom48
 from .z80tonex import convert
-from . import robin_enhanced as _enh
+from . import enginekit, robin_enhanced as _enh
 
 PROFILE=Path(__file__).resolve().parents[1]/'docs/profiles/robin_of_the_wood.json'
 INPUT_MD5='d2fa7f2eeb8ccb75c30edbacb432a8b5'
 CMP=tuple(i for i in range(30) if i not in (15,25,29))
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('robin_of_the_wood')
 
 # Original ink indexes remain unchanged. Unused palette entries hold body
 # shades of the same hue; no new costume colours and no optional colour set.
@@ -701,12 +702,12 @@ def verify(path, z80, mode='normal', enh=False, limit=None, progress=None):
             if (pc>=0xc000 and mo.o7ffd&7) or pc not in WATCH:return
             # Save exact original plot event state, not the patched descriptor.
             events.append((pc,list(so.registers),[bytes(b) for b in mo.banks] if pc in (0xc7dd,0xd702,0xc090) else None))
-           so.exec_frame(fc,None,ot)
+           _sk.exec_frame(so, fc, None, ot)
            ei=0;left=fc
            def pt(rem,pc):
             if pc in WATCH and not (pc>=0xc000 and mp.o7ffd&7):raise Event(rem,pc)
            while left>0:
-            try:sp.exec_frame(left,None,pt);left=0
+            try:_sk.exec_frame(sp, left, None, pt);left=0
             except Event as e:
              left,pc=e.args
              if ei>=len(events) or events[ei][0]!=pc:
@@ -794,19 +795,6 @@ def verify(path, z80, mode='normal', enh=False, limit=None, progress=None):
 
 LOADING = 'robin_of_the_wood.scr'     # the tape's loading screen (block 4), beside the snapshot (record input)
 LOAD_BANK = 34
-SITES_ORIG = {0xC7DD: 'CD7EC6', 0xC08D: 'CD55C9', 0xC16B: '21027C', 0xC05F: 'CD73CE', 0xBBB5: 'CDECBB',
-              0xBBCB: 'CDECBB', 0xD702: '32C2D8', 0xD6F1: 'AF321DD8'}
-
-
-def is_robin_of_the_wood(snap):
-    """The 128K release: every patch site holds RobinPatch's original bytes (bank 0 at 0xC000, as the game runs)."""
-    if getattr(snap, 'machine', '48K') == '48K':
-        return False
-    banks = getattr(getattr(snap, 'memory', None), 'banks', None)
-    if not banks:
-        return False
-    peek = lambda a: banks[{1: 5, 2: 2, 3: 0}[a >> 14]][a & 0x3FFF]
-    return all(bytes(peek(a + k) for k in range(len(o) // 2)) == bytes.fromhex(o) for a, o in SITES_ORIG.items())
 
 
 def loading_nex(nex, scr):

@@ -1,0 +1,35 @@
+{
+ "game": "thunderbirds",
+ "stages": [
+  {
+   "calls": 90,
+   "causes": [],
+   "date": "2026-12-13",
+   "hours": 2.0,
+   "retries": 0,
+   "rounds": 1,
+   "stage": "2",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  },
+  {
+   "calls": 400,
+   "causes": [
+    "design-change",
+    "environment",
+    "verifier-mistake"
+   ],
+   "date": "2026-12-13",
+   "hours": 6.0,
+   "retries": 4,
+   "rounds": null,
+   "stage": "3",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}

@@ -28,6 +28,10 @@ import tempfile
 from pathlib import Path
 
 from . import enginekit, z80tonex as zt, hooklib
+from .detectors import (
+    cisco_heat__read as _read,
+    is_cisco_heat as is_cisco_heat,
+    cisco_heat_load_profile as load_profile)
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILES = ROOT / 'docs' / 'profiles'
@@ -58,34 +62,6 @@ SCREENS = ((5, 0x0000, 0x1B00), (7, 0x0000, 0x1B00), (5, 0x2000, 0x3B00))   # (b
 DISPLAY = (0x5B8B, 0x5B8C)
 HANDLER_SCRATCH = (0x9E47, 0x9E69)            # the handler's saved SP and own stack: dead after it returns
 SP_SCRATCH = (0xA62D, 0xA62F)                 # a draw routine's saved SP (LD (0xA62D),SP .. LD SP,(0xA62D)): one call level deeper
-
-
-def load_profile(name='cisco_heat'):
-    return enginekit.load_profile(name)
-
-
-def _sig():
-    return {int(a, 16): bytes.fromhex(v) for a, v in load_profile()['signature'].items()}
-
-
-def _read(banks, port7ffd, a):
-    bank = 5 if 0x4000 <= a < 0x8000 else 2 if 0x8000 <= a < 0xC000 else port7ffd & 7
-    return banks[bank][a & 0x3FFF]
-
-
-def is_cisco_heat(snap):
-    """128K and the profile's signature bytes (zt.Z80Snapshot or skoolkit's Snapshot)."""
-    banks = getattr(snap, 'banks', None)
-    try:
-        if banks is not None and hasattr(snap, 'is128'):
-            if not snap.is128:
-                return False
-            return all(bytes(_read(banks, snap.port7ffd, a + i) for i in range(len(v))) == v for a, v in _sig().items())
-        if getattr(snap, 'machine', '48K') == '48K':
-            return False
-        return all(bytes(snap.memory[a:a + len(v)]) == v for a, v in _sig().items())
-    except (KeyError, TypeError, IndexError, AttributeError):
-        return False
 
 
 # ----------------------------------------------------------------------------------------------- stages
@@ -340,7 +316,7 @@ def boot_check(nex, z80, patch):
 # ----------------------------------------------------------------------------------------------- simulation
 
 def _sim_class():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 
@@ -1398,6 +1374,16 @@ def nxc_builds(ref_dir, build_dir):
     return out
 
 
+def _fix_off_z80(got):
+    """What original_with_pokes returns for the fix off, as the start's .z80: it is that file, or, for a 128K start with
+    banks above 7 and room for the tail, the plain .nex, whose banks 0-7 and header (in the stub's bank) make the .z80 again."""
+    if got[:8] != b'NextV1.2':
+        return got
+    from . import nxc
+    banks = nxc.nex_banks(got)
+    return nxc.start_snapshot(bytes(banks[got[139]][nxc.PLAIN_STUB_HEAD:][:nxc.START_SIZE]), banks)
+
+
 def make_nxc(ref_dir, build_dir, out, published, patch_by=None):
     """GAME.nxc 1.3 from the player's tape: the start is tape_start (our stage loader; TAP1, applied with the fix on and
     off), the stage pages from the tape into banks 8, 9, 11, the three display toggles, the published patch's trainer,
@@ -1428,7 +1414,7 @@ def make_nxc(ref_dir, build_dir, out, published, patch_by=None):
         info['patch_by'] = patch_by
     target = dict(file=tap.name, title='Cisco Heat', zxdb_entry=ZXDB)
     summary = {}
-    f, _ = nxc.make(str(tap), str(nb['base']), target, info, proof=proof, trainer_blocks=trainers,
+    f, _ = nxcout.nxc_make(str(tap), str(nb['base']), target, info, proof=proof, trainer_blocks=trainers,
                     toggles={lb: (str(nb[o]), False) for lb, o, _ in NXC_TOGGLES}, rules=nxc.rules_from(
                         type('A', (), dict(excludes=[], needs=[], implies=[], no_cap=True))),
                     start=str(ts), tape_banks=list(TAPE_BANKS), tape_summary=summary)
@@ -1451,7 +1437,7 @@ def make_nxc(ref_dir, build_dir, out, published, patch_by=None):
     checks.append('rebuilds base and %d toggles exactly' % len(NXC_TOGGLES))
     if nxc.chosen_pokes(f, [1]) != nxc.chosen_pokes(pub, [1]):
         raise ValueError('the trainer POKEs differ')
-    off = nxc.original_with_pokes(f, game, [])                    # the colour fix off: TAP1 alone
+    off = _fix_off_z80(nxc.original_with_pokes(f, game, []))                    # the colour fix off: TAP1 alone
     have = nxc.game_snapshot(nxc.check_key(f, game), game).banks
     stages = find_stages(ref_dir)
     if off != ts.read_bytes() or any(bytes(have[b]) != v for b, v in tape_banks(game, stages).items()):

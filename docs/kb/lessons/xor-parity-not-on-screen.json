@@ -8,10 +8,19 @@
    "text": "Other writers on figure bits: ROM PO-CHAR 0x0BBC 15,777; tile writer 0xB378 1,204; ROM CLS 0x0E59 6; clear 0xB2A6 1; bottom-third scroll 0xDED2/0xDEEA. XOR overlay with figures in front chosen.",
    "quote": "other writers on figure bits | ROM PO-CHAR 0x0BBC 15,777; tile writer 0xB378 1,204; ROM CLS 0x0E59 6; clear 0xB2A6 1.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/automania.md",
+   "text": "The play-area clear fires once in 183,013 frames; the room is repainted without erase plots every ~1,000 frames, so a toggle model grew to 548 live keys; a second wipe at the room draw kept it at 17.",
+   "quote": "the clear fires once in the recording (frame 261)",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
  "area": "design",
+ "facts": {
+  "xor": "yes"
+ },
  "words": [
   "XOR",
   "parity",

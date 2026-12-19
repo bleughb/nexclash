@@ -10,19 +10,25 @@ FAIL (in CLAUDE.md, README.md, CONTRIBUTING.md, docs/*.md, .claude/skills/*):
 - a section reference that resolves to no heading: PLAYBOOK 3c / stage 2, LEARNINGS 2.6,
   BRIEFING C4 / A1, TECHNIQUES 2.6, and BRIEFING C2 #N with no item N (C2 renumbers: check it);
 - an engine in nexclash/engines.py without the REQUIRED names of docs/ENGINE_CONTRACT.md;
+- a new engine (not NEG_LEGACY) that does not count its negative controls with runchecks.negatives, and a play
+  profile in docs/profiles without `reach` bytes in its `state` (jnext.profile_problems);
 - technique cards, predicates.json, records' recipes and the generated index (tools/techindex.py);
 - the learning loop (tools/learncheck.py, docs/LEARNING.md): lesson dispositions, technique use,
   kept probes, schema-4 cards;
+- a NEW game's record (not on origin/main / in the release MANIFEST) whose own files - engine modules, data, the
+  record's recipe fields - changed after its `checked` stamp: the rebuild check is due again (stale_stamps);
 - a file over its size budget (BUDGET below). Why budgets: every session reads these files, and
   without a limit they only grow (LEARNINGS tripled in two weeks). Over budget -> consolidate
   (docs/MAINTAIN.md "Lesson consolidation"), do not raise the number.
-WARN only: paths that do not exist (other projects' files and planned files are named on purpose)
+WARN only: a new record with no `verified` stamp yet, an existing record this branch touched whose stamp is stale
+(the maintainers' --affected run decides those), paths that do not exist (other projects' files and planned files are named on purpose)
 and anything in games/*.md (game notes are history; a stale command there misleads one game only).
 """
 import ast
 import collections
 import functools
 import glob
+import json
 import os
 import re
 import subprocess
@@ -31,19 +37,29 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # bytes, hand-written ones (lf_size); set 2026-10-26 a little above that day's size: hold the line, lower them as files are condensed
-BUDGET = {'docs/ENGINE_CONTRACT.md': 6000, 'CLAUDE.md': 10500, 'docs/PLAYBOOK.md': 27000, 'docs/COLOURS.md': 9000, 'docs/MAINTAIN.md': 6000,
+# 2026-12-02: CLAUDE.md +200 and PLAYBOOK +750 for the build test's instructions (done = the verified stamp, quick runs as
+# the working loop, stale stamps, the survey's suitability warning), after condensing what could go
+BUDGET = {'docs/ENGINE_CONTRACT.md': 6000, 'CLAUDE.md': 10700, 'docs/PLAYBOOK.md': 27750, 'docs/COLOURS.md': 9000, 'docs/MAINTAIN.md': 6000,
           'docs/BRIEFING.md': 56000, 'docs/LEARNINGS.md': 90000, 'docs/TECHNIQUES.md': 68000,
           'docs/VERIFICATION.md': 72000, 'README.md': 13000, 'docs/techniques/STANDARD.md': 32000,
-          'docs/LEARNING.md': 6000, 'tools/probes/README.md': 3000, 'docs/CHECKS.md': 8500}
+          'docs/LEARNING.md': 6000, 'docs/LEARNING_CAPTURE.md': 6000, 'tools/probes/README.md': 3000, 'docs/CHECKS.md': 8500,
+          'docs/stages/A0.md': 2250, 'docs/stages/A1.md': 2200, 'docs/stages/B1.md': 1850, 'docs/stages/B2.md': 2950, 'docs/stages/B3.md': 2100, 'docs/stages/MAINTAINER.md': 1100, 'docs/stages/README.md': 1250, 'docs/stages/RULES.md': 3600,
+          'docs/DEPENDENCIES.md': 8200}
 GAME_BUDGET = 25000          # games/<game>.md; older notes over it are listed and must not grow
 GAME_GRANDFATHERED = {'games/rainbow_islands.md': 72000}
 SIBLING = ('nexclash/CLAUDE.md', 'nexclash/requirements.txt', 'nexclash/nexclash.py')   # ../nexclash/... in specnext sessions
 SKIP_WORDS = {'the', 'and', 'is', 'with', 'or', 'in', 'to', 'only'}
 
 
+def launcher_flags(src):
+    """{command: {flag}} of the LAUNCHER_FLAGS table in nexclash.py source (flags the launcher parses itself)."""
+    m = re.search(r'^LAUNCHER_FLAGS = (\{.*\})\s*$', src, re.M)
+    return {k: set(v) for k, v in ast.literal_eval(m.group(1)).items()} if m else {}
+
+
 def cli_flags():
     out = {}
-    src = open(os.path.join(ROOT, 'nexclash.py')).read()
+    src = open(os.path.join(ROOT, 'nexclash.py'), encoding='utf-8').read()
     help_run = subprocess.run([sys.executable, 'nexclash.py', '--help'], cwd=ROOT, capture_output=True, text=True)
     if help_run.returncode:
         sys.exit('doccheck: cannot inspect nexclash CLI; install requirements.txt with this Python.\n' + help_run.stderr)
@@ -52,11 +68,13 @@ def cli_flags():
     for c in cmds:
         h = subprocess.run([sys.executable, 'nexclash.py', c, '--help'], cwd=ROOT, capture_output=True, text=True).stdout
         out[c] = set(re.findall(r'(?<![\w-])(--?[a-z][a-z0-9-]*)', h))
+    for c, flags in launcher_flags(src).items():
+        out.setdefault(c, set()).update(flags)
     return out
 
 
 def selftest_flags():
-    s = open(os.path.join(ROOT, 'selftest.py')).read()
+    s = open(os.path.join(ROOT, 'selftest.py'), encoding='utf-8').read()
     m = re.search(r'known = \{([^}]*)\}', s)
     return set(re.findall(r"'(--[a-z-]+)'", m.group(1))) | {'--help'}
 
@@ -85,10 +103,10 @@ def _facts(path):
 
 @functools.lru_cache(maxsize=None)
 def _engines():
-    """nexclash/engines.py's ENGINES table (read, not imported): ((module, detector), ...)."""
-    t = ast.parse(open(os.path.join(ROOT, 'nexclash', 'engines.py'), encoding='utf-8').read())
-    table = next(n.value for n in t.body if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'ENGINES')
-    return tuple((e.elts[0].value, e.elts[1].value) for e in table.elts)
+    """nexclash/engines.py's ENGINES table (read, not imported): ((module, detector), ...); the detectors are in detectors.py."""
+    sys.path.insert(0, ROOT) if ROOT not in sys.path else None
+    from nexclash import enginerows
+    return tuple(enginerows.all_rows(ROOT))      # 'is_<engine>' in nexclash/detectors.py; None for a registered engine (no row)
 
 
 @functools.lru_cache(maxsize=None)
@@ -105,8 +123,8 @@ def module_names():
 def headings():
     h = {}
     for d in ('PLAYBOOK', 'LEARNINGS', 'BRIEFING', 'TECHNIQUES'):
-        h[d] = [l.strip() for l in open(os.path.join(ROOT, 'docs', d + '.md')) if l.startswith('#')]
-    b = open(os.path.join(ROOT, 'docs', 'BRIEFING.md')).read()
+        h[d] = [l.strip() for l in open(os.path.join(ROOT, 'docs', d + '.md'), encoding='utf-8') if l.startswith('#')]
+    b = open(os.path.join(ROOT, 'docs', 'BRIEFING.md'), encoding='utf-8').read()
     c2 = b[b.index('### C2.'):]
     c2 = c2[:c2.index('\n### ', 5)]
     return h, {int(x) for x in re.findall(r'^(\d+)\. ', c2, re.M)}
@@ -121,9 +139,10 @@ def engine_contract():
     defs = module_names()                                # once: it parses every module (was once per engine, 90 s)
     for mod, det in _engines():
         names = defs.get(mod, set())
-        miss = [x for x in (det,) + CONTRACT if x not in names]
+        miss = [x for x in ((det,) if det else ()) + CONTRACT if x not in (names, defs.get('detectors', set()))[x == det]]
         if miss:
-            out['engine contract: REQUIRED name missing (docs/ENGINE_CONTRACT.md)'].append('nexclash/%s.py  %s' % (mod, ', '.join(miss)))
+            out['engine contract: REQUIRED name missing (docs/ENGINE_CONTRACT.md; the detector is_<engine> goes in nexclash/detectors.py)'].append(
+                '%s  %s' % ('nexclash/detectors.py' if det in miss else 'nexclash/%s.py' % mod, ', '.join(miss)))
         if ('RECOLOUR' in names) != ('recolour' in names):
             out['engine contract: RECOLOUR and recolour() go together'].append('nexclash/%s.py' % mod)
     return out
@@ -158,6 +177,78 @@ def auto_contract():
             out['engine contract: replays through simrun.play_rzx without on_desync (a lost sync would pass)'].append(
                 'nexclash/%s.py' % mod)
     return out
+
+
+# Engines from before negatives_contract (2026-12-06), whose controls report another way (unit-test Counter keys, a
+# measured() count with no expected): grandfathered as AUTO_LEGACY is; a new engine is never added here.
+NEG_LEGACY = {'abu_simbel', 'alien_8', 'alien_highway', 'altered_beast', 'arc_of_yesod', 'arkanoid', 'army_moves',
+               'atic_atac', 'atic_atac_v13', 'atic_atac_v14', 'atom_ant', 'auf_wiedersehen_monty', 'batman', 'bomb_jack',
+               'booty', 'bravestarr', 'bruce_lee', 'bubble_bobble', 'bubbler', 'cabal', 'cauldron', 'cauldron_2',
+               'cauldron_v11', 'chase_hq', 'chuckie', 'cisco_heat', 'cobra', 'comando_quatro', 'comando_tracer', 'commando',
+               'cookie', 'crystal_kingdom_dizzy_sprites', 'cybernoid', 'cyclone', 'dan_dare', 'darkman', 'double_dragon',
+               'dynamite_dan', 'dynamite_dan_2', 'elite', 'elite_std', 'exolon', 'fairlight', 'father_christmas',
+               'finders_keepers', 'flying_shark', 'fwd128', 'game_over', 'gauntlet', 'gng', 'great_escape', 'green_beret',
+               'gryzor', 'gunfright', 'gunrunner', 'hard_drivin', 'head_over_heels', 'heartbroken', 'heartland', 'herbert',
+               'highway_encounter', 'hysteria', 'ice_palace', 'ikari_warriors', 'impossamole',
+               'incredible_shrinking_fireman_add_GPT6_ASTRA', 'incredible_shrinking_fireman_add_opus', 'into_the_eagles_nest',
+               'jack_the_nipper', 'jack_the_nipper_2', 'jetpac', 'jetpac_v11', 'jillys_farm', 'jsw', 'knight_lore',
+               'knight_tyme', 'kosmos', 'loderunner', 'loderunner_v2', 'loderunner_v3', 'lunar_jetman', 'mad_mix_2',
+               'magicland128', 'manic_miner', 'martianoids', 'match_day_2', 'matchday', 'matchday_v2', 'matchday_v21',
+               'matchday_v23', 'metabolis', 'midres', 'moley_christmas', 'monty_is_innocent', 'monty_on_the_run', 'movie',
+               'nemesis', 'new_zealand_story', 'nightshade', 'nodes_of_yesod', 'north_star', 'olli_and_lissa',
+               'olli_and_lissa_2', 'olli_and_lissa_3', 'pacmania', 'page_pharaoh', 'pentagram', 'phantis', 'platoon', 'pssst',
+               'pyjamarama', 'quazatron', 'r_type', 'rainbow', 'rainbow_z80n', 'rainbow_z80n_sky', 'rambo', 'renegade',
+               'renegade128', 'renegade_3', 'renegade_v12', 'rick_dangerous', 'rick_dangerous_2', 'road_runner',
+               'robin_of_the_wood', 'robocop', 'ruff_and_reddy', 'sabre_wulf', 'scooby_doo', 'seymour', 'silkworm',
+               'simpsons', 'smashtv', 'solomons_key', 'spellbound_magic_knight', 'starquake', 'stock_car_3d', 'stormbringer',
+               'stormlord', 'super_tank_simulator', 'that_sinking_feeling', 'three_weeks', 'tid128', 'tid128_v11', 'trantor',
+               'tranz_am', 'turrican_2', 'underwurlde', 'uridium', 'wally', 'wally2', 'wanted_monty_mole', 'winter_sports',
+               'yie_ar_kung_fu', 'yolk128'}
+
+
+def calls_negatives(src):
+    """Does this module source call runchecks.negatives (as runchecks.negatives(..) or an imported negatives(..))?"""
+    t = ast.parse(src)
+    named = any(isinstance(n, ast.ImportFrom) and (n.module or '').endswith('runchecks') and
+                any(a.name == 'negatives' and not a.asname for a in n.names) for n in ast.walk(t))
+    for c in ast.walk(t):
+        if isinstance(c, ast.Call):
+            f = c.func
+            if isinstance(f, ast.Attribute) and f.attr == 'negatives' and getattr(f.value, 'id', None) == 'runchecks':
+                return True
+            if named and isinstance(f, ast.Name) and f.id == 'negatives':
+                return True
+    return False
+
+
+def negatives_contract(engines=None, legacy=None, records=None, read=None):
+    """Lesson negative-control-must-reach-path: an engine counts its negative controls through runchecks.negatives
+    (a control its data never reached leaves the run incomplete, not passed), in its module or one of its record's
+    own_modules. -> (fail {title: lines}, warn {title: lines}); NEG_LEGACY engines are counted in a warning."""
+    from nexclash import records as R
+    engines = sorted({m for m, _ in _engines()}) if engines is None else engines
+    legacy = NEG_LEGACY if legacy is None else legacy
+    recs = R.all_records() if records is None else records
+    if read is None:
+        def read(m):
+            p = os.path.join(ROOT, 'nexclash', m + '.py')
+            return open(p, encoding='utf-8').read() if os.path.exists(p) else ''
+    fail, warn = collections.defaultdict(list), collections.defaultdict(list)
+    for mod in engines:
+        own = {mod} | {x for r in recs if r.get('engine') == mod for x in r.get('own_modules', [])}
+        ok = any(calls_negatives(read(m) or '') for m in sorted(own))
+        if not ok and mod not in legacy:
+            fail['engine contract: count the negative controls with runchecks.negatives (an unreached one is not a '
+                 'pass; docs/ENGINE_TEMPLATES.md)'].append('nexclash/%s.py' % mod)
+        if ok and mod in legacy:
+            fail['engine contract: NEG_LEGACY entry now passes, take it off (tools/doccheck.py)'].append(mod)
+    old = sorted(set(engines) & set(legacy))
+    if old:
+        warn['engine contract: negative controls not counted by runchecks.negatives'].append(
+            '%d old engines (NEG_LEGACY) not checked; new engines must (lesson negative-control-must-reach-path)' % len(old))
+    for m in sorted(set(legacy) - set(engines)):
+        fail['engine contract: NEG_LEGACY entry is no engine, take it off (tools/doccheck.py)'].append(m)
+    return fail, warn
 
 
 # MD5 literals two engines may share, with why. Any other value in two engine modules is refused: a port
@@ -196,6 +287,68 @@ def has_section(heads, doc, sec):
 GENERATED = re.compile(rb'<!-- generated from docs/records .*?<!-- end generated -->', re.S)   # records.GEN_BEGIN .. GEN_END
 
 
+def stale_stamps(records=None, base=None, manifest=None):
+    """Stamps this session left behind the files they prove -> (fail lines, warn lines).
+    A record's `checked` stamp holds the hashes of every file its build reads and a digest of its recipe fields
+    (nexclash/records.py). Editing any of them afterwards - the record itself included - leaves the build unproven
+    until the rebuild check runs again: `python selftest.py --game NAME --stamp` (seconds; the same MD5s keep the
+    verified stamp, other MD5s fail). Only a changed recording, verify recipe or expected output (records.py
+    VERIFY_FIELDS) needs the full replay again. Until 2026-12 only `selftest.py --plan` said so, and two blind
+    add-a-game runs delivered that way. Installed package versions are not compared (the tree, not the machine).
+    NEW records (not at the merge base with origin/main, or not in
+    the release MANIFEST.json) FAIL; existing records the branch touched only WARN: many are due on main already and
+    the maintainers' --affected run decides them. No base to compare with (no git, no manifest) -> nothing."""
+    from nexclash import records as R
+    recs = records if records is not None else R.all_records()
+    man = os.path.join(ROOT, 'MANIFEST.json')
+    touched = set()
+    if manifest is None and base is None:
+        if os.path.exists(man):
+            import json
+            manifest = set(json.load(open(man, encoding='utf-8')).get('files', {}))
+        else:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import learncheck
+            base = learncheck.merge_base()
+            if not base:
+                return [], []
+    if manifest is not None:
+        def is_new(rel):
+            return rel not in manifest
+    else:
+        def is_new(rel):
+            return subprocess.run(['git', 'cat-file', '-e', '%s:%s' % (base, rel)], cwd=ROOT, capture_output=True).returncode != 0
+        d = subprocess.run(['git', 'diff', '--name-only', '-z', base, '--', 'docs/records'], cwd=ROOT, capture_output=True, text=True)
+        touched = set(filter(None, d.stdout.split('\0')))
+    fail, warn = [], []
+    for r in recs:
+        rel = 'docs/records/%s.json' % r['name']
+        new = is_new(rel)
+        if not new and rel not in touched:
+            continue
+        if not r.get('verify') or r.get('excluded'):
+            continue
+        again = '`python selftest.py --game %s --verify --stamp`' % r['name']
+        if not r.get('verified'):
+            if new:
+                warn.append('%s: no verified stamp yet - the game is not done until %s prints "stamped: %s (verified)"'
+                            % (rel, again, r['name']))
+            continue
+        now = R.state(r)
+        ch = [x for x in R.changed((r.get('checked') or {}).get('deps'), now, build=True)
+              if x not in R.VERSIONS and x != 'proof']
+        if R.proof_changed(r, now):
+            msg = '%s: its recordings, verify recipe or expected outputs changed after its verified stamp (%s) - the ' \
+                  'stamp proves another build; run %s again' % (rel, r['verified'].get('date'), again)
+            (fail if new else warn).append(msg)
+        elif ch:
+            what = ', '.join('the record itself (recipe fields)' if x == 'recipe' else x for x in ch[:6])
+            msg = '%s: changed after its checked stamp (%s): %s - run the rebuild check `python selftest.py --game %s ' \
+                  '--stamp` (seconds; it fails if the outputs changed)' % (rel, (r.get('checked') or {}).get('date'), what, r['name'])
+            (fail if new else warn).append(msg)
+    return fail, warn
+
+
 def lf_size(f):
     """Bytes as committed (LF): an autocrlf checkout on Windows adds one per line and failed 18 budgets.
     Hand-written bytes only: a list `records views` writes grows a line with every game, and no one can condense it."""
@@ -214,7 +367,7 @@ def main():
     fail, warn = collections.defaultdict(list), collections.defaultdict(list)
     for d in docs:
         sink = warn if d.startswith('games/') else fail
-        for i, line in enumerate(open(d), 1):
+        for i, line in enumerate(open(d, encoding='utf-8'), 1):
             loc = '%s:%d' % (d, i)
             for m in re.finditer(r'python3? nexclash\.py\s+([a-z]+)((?:\s+[^`|;)]*)?)', line):
                 cmd, rest = m.group(1), m.group(2) or ''
@@ -259,9 +412,34 @@ def main():
         fail[k].extend(v)
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     from nexclash import records as _records   # assembly a record's sources INCLUDE must be in its data / shared_data
+    nf, nw = negatives_contract()
+    for k, v in nf.items():
+        fail[k].extend(v)
+    for k, v in nw.items():
+        warn[k].extend(v)
+    from nexclash import jnext as _jnext       # play profiles kept here name the bytes the input must change
+    for f in sorted(glob.glob('docs/profiles/*.json')):
+        try:
+            prof = json.load(open(f, encoding='utf-8'))
+        except ValueError:
+            continue
+        for x in _jnext.profile_problems(prof):
+            fail['play profile: keys not checked to reach play (jnext.profile_problems)'].append(
+                '%s  %s' % (f.replace(os.sep, '/'), x))
     inc = [b for r in _records.all_records() for b in _records.include_problems(r)]
     if inc:
         fail['record dependencies: assembly INCLUDEs not listed (records.include_problems)'].extend(inc)
+    gp = [b for r in _records.all_records() for b in _records.grade_problems(r)]
+    if gp:
+        fail['recording grade / defer flag (records.grade_problems)'].extend(gp)
+    sf, sw = stale_stamps()
+    if sf:
+        fail['STALE STAMP: a new record edited after its verification (stale_stamps)'].extend(sf)
+    if sw:
+        warn['stamp missing or stale (stale_stamps)'].extend(sw)
+    views = _records.views(check=True)    # CI runs this as its own step; a local run must say so too (#500 merged red)
+    if views:
+        fail['generated views out of date: run `python -m nexclash.records views`'].extend(v.replace(os.sep, '/') for v in views)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import techindex                      # technique cards, predicates, recipes (docs/techniques/STANDARD.md)
     fail['technique cards / recipes (python tools/techindex.py)'].extend(techindex.check())

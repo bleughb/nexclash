@@ -1,0 +1,49 @@
+{
+ "game": "Manic Miner (Bug-Byte, 1983, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/manic_miner.json signature, docs/kb/games/manic_miner.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_87a2",
+   "addr": "0x87A2",
+   "bytes": "210060110040010010edb03a5884b7",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_8a3c",
+   "addr": "0x8A3C",
+   "bytes": "3abd80d60432bd80fefc200d3abc80fe24c83d32bc803abd80e6e00707071e00",
+   "mask": "ff0000ff00ff0000ff00ff00ff0000ff00ffffff0000ff0000ff00ffffffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_8daa",
+   "addr": "0x8DAA",
+   "bytes": "fd21be80fd7e00feffc8b7283a111f00fd6e01fd6602e67f77237719772377",
+   "mask": "ffff0000ffffffff00ffffff00ff0000ffffffffffffff00ffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_8ff4",
+   "addr": "0x8FF4",
+   "bytes": "0610cb411a2804a6c01ab6772c13cb411a2804a6c01ab6772d24137ce6072010",
+   "mask": "ff00ffffffff00ffffffffffffffffffffff00ffffffffffffffffffff00ff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_923a",
+   "addr": "0x923A",
+   "bytes": "2a6c80111f000e0fcd5f9223cd5f9219cd5f9223cd5f923a68804f19cd5f9223",
+   "mask": "ff0000ff0000ff00ff0000ffff0000ffff0000ffff0000ff0000ffffff0000ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_92cb",
+   "addr": "0x92CB",
+   "bytes": "26076fcbfd29292906087e12231410fac9",
+   "mask": "ff00ffffffffffffff00ffffffffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

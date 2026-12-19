@@ -9,7 +9,7 @@
   "title": "Leave R as the original code would, so the game's randomness is unchanged",
   "question": "Does the game take random numbers from R, so that a hook's different instruction count changes the game?",
   "tags": ["refresh-register", "random", "state", "hook-library"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": ["exec.game_reads_r"],
   "rejects": [],
@@ -29,11 +29,11 @@
 Default for every NEW engine (owner decision 2026-11-04): with it the same inputs give the original's
 game, enemies and deaths included, so recordings stay in step and the pace meter compares like with like.
 Needed whenever the game reads R (Atic Atac: 9 sites; Nightshade). Existing games: an opt-in rework with a
-version bump. No R readers need no preservation. Equivalence is extremely close, not 1:1 (owner,
+version bump. No R readers need no preservation. Equivalence is close, not 1:1 (owner,
 2026-11-10): keep this card where it is cheap (the library); where exact R needs costly machinery (timed
 windows, lost-IRQ accounting), a replay feeds the recorded `LD A,R` values instead (detect.routine-removal;
 Inferno: R is only a random source). Record consumer evidence and validation limits for that exception;
-supplied-R replay proves behaviour under those values, so also validate natural gameplay.
+supplied-R replay proves only those values: also validate natural gameplay.
 An interrupt routine that loads R (`ED 4F`; Cabal $9A15) makes R a count of M1s since the interrupt: no
 hook constant restores that once hooks change time. Take the exception.
 
@@ -44,6 +44,9 @@ inputs (Nightshade's colour box: 11 + 7B).
 **Validation gap.** Library unit tests on the simulator (SkoolKit counts R as the Z80); Nightshade's engine in
 its pilot verifier. Interrupts landing inside a hook add their own M1s in both builds alike only if they land
 at the same instruction count: not modelled.
+
+## Did not work when
+Hooks skip long plots and the RNG reads R (Majikazo): take the exception.
 
 ## Recognise
 `ED 5F` in game code; a build whose encounters differ from the original's with the same keys (Atic
@@ -78,3 +81,4 @@ a delta one off (`hooklib.NEGATIVES` "wrong R on exit") must give 'R differs!'.
 ## Evidence
 - `grep -n 'MACRO HLIB_R\|^hlib_r_' asm/lib/hlib_r.asm`; `grep -n 'def r_\|def _t_r' nexclash/hooklib.py`.
 - Nightshade: `grep -n 'ld r,a\|mkT' nightshade_hooks.asm` (pilot copy), observed in its verifier.
+Active: records/bubbler.json#bubbler.preserve-r

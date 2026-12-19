@@ -1,0 +1,12 @@
+{
+ "causes": {
+  "verifier-mistake": "a verifier or test of the game was wrong or too weak and had to be redone",
+  "wrong-hook-site": "a hook or patch site was chosen wrongly and moved",
+  "pacing": "frame pacing or timing needed more than one attempt",
+  "environment": "git, harness, network or machine problems cost attempts",
+  "missing-recording": "a recording was missing or did not reach the code",
+  "toolkit-gap": "a shared command was missing or fell short and was worked around",
+  "design-change": "the design changed after work began",
+  "none": "no failure cause (use with no retries)"
+ }
+}

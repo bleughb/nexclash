@@ -372,6 +372,104 @@ nib:    ; nibble n (4 pixels, left first) -> 2 pattern bytes
         DUP 16, n
         db ((n >> 3) & 1) * 0x10 | ((n >> 2) & 1), ((n >> 1) & 1) * 0x10 | (n & 1)
         EDUP
+; The title screen normally reads controls only after a whole beeper note.
+; Sample during long notes and the end-of-tune rest. The RAM bytes for the
+; direction latch and pending event replace the original rest delay loop.
+menu_last_dir EQU 0xAA91
+menu_pending  EQU 0xAA92
+
+menu_read:
+        call 0xAE3E             ; original keyboard / joystick reader
+        ld hl,menu_last_dir
+        ld a,(0xAFDD)           ; vertical direction, zero when released
+        cp (hl)
+        ld (hl),a
+        jr nz,.changed
+        xor a                   ; holding the same direction is one move
+        ld (0xAFDD),a
+.changed:
+        ld hl,0xAEF0            ; fire
+        or (hl)
+        ret
+
+menu_dispatch:
+        ld a,(menu_pending)
+        or a
+        jp z,menu_read
+        xor a                   ; game already has this event in AFDD / AEF0
+        ld (menu_pending),a
+        ret
+
+menu_sample:
+        push bc
+        push de
+        push hl
+        call menu_read
+        pop hl
+        pop de
+        pop bc
+        ret z
+        ld a,1
+        ld (menu_pending),a
+        ret
+
+menu_edge:
+        out (0xFE),a            ; original beeper edge and duration counter
+        ex af,af'
+        dec hl
+        ld a,l
+        and 3
+        jr nz,.resume
+        call menu_sample
+        jp nz,0xAAC9            ; finish this note and dispatch the input
+.resume:
+        jp 0xAAC3
+
+menu_rest:
+        ld de,64                ; same scale as the original 16K delay loop
+.chunk: ld b,0
+.delay: nop
+        nop
+        djnz .delay
+        call menu_sample
+        ret nz
+        dec e
+        jr nz,.chunk
+        ret
+; The Freedom Kit has 21 choices. Read each interrupt, with immediate
+; movement on a new direction and a delayed repeat when held.
+kit_last_dir  EQU 0xAA93
+kit_repeat    EQU 0xAA94
+kit_last_fire EQU 0xAA95
+kit_read:
+        call 0xAE3E
+        ld hl,kit_last_fire
+        ld a,(0xAEF0)
+        ld b,(hl)
+        ld (hl),a
+        or a
+        jr z,.direction
+        xor b
+        ld (0xAEF0),a
+.direction:
+        ld hl,kit_last_dir
+        ld a,(0xAFDC)
+        cp (hl)
+        ld (hl),a
+        inc hl                  ; kit_repeat
+        jr z,.held
+        ld (hl),12
+        ret
+.held:  or a
+        ret z
+        dec (hl)
+        jr z,.repeat
+        xor a
+        ld (0xAFDC),a
+        ret
+.repeat:
+        ld (hl),4
+        ret
 rom_end:
 
 ; ---- start-up, called once by the stub -------------------------------------------------------------------------

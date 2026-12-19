@@ -1,0 +1,31 @@
+{
+ "id": "lesson.verify-allow-list-against-data",
+ "kind": "failed-approach",
+ "claim": "Verify an allow-list against the data, not the study that proposed it: the study's 7 overlaps were 8 snapshots and 9 pairs (a rainbow row was missing).",
+ "limit": "Diff `records plan` before and after any digest edit: dropping rows[:at+1] for via-less stamps made 165 primaries due and only the plan diff caught it.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "The first digest edit dropped the truncation for via-less stamps and made 165 primaries due; the before/after plan diff caught it (PR 570).",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "notes",
+   "text": "`--dispatch-check` over all 275 snapshots found 9 overlapping detector pairs where the study listed 7 (PR 570).",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "allow-list",
+  "overlap",
+  "dispatch",
+  "plan diff",
+  "digest",
+  "study",
+  "verify"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

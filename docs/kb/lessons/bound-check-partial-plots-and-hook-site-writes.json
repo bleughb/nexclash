@@ -1,0 +1,37 @@
+{
+ "id": "lesson.bound-check-partial-plots-and-hook-site-writes",
+ "kind": "pitfall",
+ "claim": "FAILURE: A game may rewrite the bytes of a planned hook (self-modifying NOP gap) or plot part of a figure outside the play area: check writes to the hook site over the whole recording and bound-check partial plots.",
+ "limit": "Failure: planning a hook on bytes the game rewrites, or trusting the visible area only. Warning: writes to the site in the whole recording; plots with x near the edges. No rewritten site in main yet.",
+ "evidence": [
+  {
+   "game": "games/druid.md",
+   "text": "When E < 8 or E >= 241 the plotter wraps part of the figure to the other screen edge: 502 of 14,712 plots in the first 20,000 frames; the sprite is clipped and the sliver is left on the ULA.",
+   "quote": "Measured in the recording: 502 of 14,712 plots in the first 20,000 frames",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/antiquity_jones.md",
+   "text": "The plotter wraps its third column at X >= 240; the recording's largest X is 232, so that case is untested and listed as open.",
+   "quote": "the plotter wraps its third column there, sprites do not",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "hook site",
+  "self-modifying",
+  "NOP gap",
+  "partial plot",
+  "wrap",
+  "clipped",
+  "play area",
+  "bound check"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8",
+ "stage": [
+  "B1"
+ ]
+}

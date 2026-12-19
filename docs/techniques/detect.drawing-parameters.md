@@ -15,7 +15,7 @@
     "coordinates",
     "object-identity"
   ],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": [],
   "rejects": [],
@@ -88,5 +88,6 @@ transform, not the safety or completeness of replacement hooks.
   the incorrect-coordinate control is checked against the same original events and tile data.
 - External source (metadata), source-reviewed only: Elite's `OnDrawLine` captures B/C/D/E/H/L at
   hard-coded 0xEE9D; the viewer transforms endpoints. It assumes the routine is already known.
-- Local motivation, not an application of this card: games/atic_atac.md records the static-height
+- Motivation only, not an application: games/atic_atac.md records the static-height
   mistake and live one-row effect; games/chuckie_egg.md documents caller-dependent parameters.
+Active: records/batman.json#batman.plots

@@ -38,6 +38,22 @@ def measured(checks, name, count, failures=0, expected=None, why='', required=Tr
     return add(checks, name, status, why, required, dict(coverage or {}, count=count, failures=failures))
 
 
+def negatives(checks, outcomes, name='negative controls', why='', required=True):
+    """The negative controls, counted (lesson negative-control-must-reach-path): outcomes {control: 'caught' | True,
+    'missed' | False, anything else (None, 'n/a') = the data never reached its broken path}. A missed control fails;
+    an unreached one leaves the check incomplete, never a silent pass. No controls: not applicable, with why.
+    New engines report their negatives here (tools/doccheck.py negatives_contract). -> the entry."""
+    if not outcomes:
+        return add(checks, name, 'not applicable', why, required)
+    caught = sorted(k for k, v in outcomes.items() if v is True or v == 'caught')
+    missed = sorted(k for k, v in outcomes.items() if v is False or v == 'missed')
+    unreached = sorted(k for k in outcomes if k not in caught and k not in missed)
+    return measured(checks, name, len(caught) + len(missed), len(missed), expected=len(outcomes),
+                    why=why or '; '.join(x for x in ('missed: ' + ', '.join(missed) if missed else '',
+                                                     'never reached: ' + ', '.join(unreached) if unreached else '') if x),
+                    required=required, coverage=dict(caught=caught, missed=missed, unreached=unreached))
+
+
 def rom_paths(res, rzxs, nexes):
     """nextboot.rom_paths' result -> (status, why, coverage) for the check over every build and recording."""
     fails, probs, cov = [], [], {}
@@ -117,6 +133,22 @@ def selfcheck():
     measured(c, 'x', 0, required=False)
     if not complete(c):
         bad.append('an optional empty check blocks')
+    for label, outcomes, status in (('all caught', {'a': True, 'b': 'caught'}, 'pass'),
+                                    ('one missed', {'a': True, 'b': False}, 'fail'),
+                                    ('one never reached', {'a': True, 'b': None}, 'incomplete'),
+                                    ('n/a and missed', {'a': 'n/a', 'b': 'missed'}, 'fail'),
+                                    ('none reached', {'a': 'n/a'}, 'not measured')):
+        e = negatives([], outcomes)
+        if e['status'] != status:
+            bad.append('negatives %s: %s, not %s' % (label, e['status'], status))
+    e = negatives([], {'a': True, 'b': None})
+    if 'never reached: b' not in e['why'] or e['coverage']['unreached'] != ['b']:
+        bad.append('negatives: an unreached control is not named')
+    try:
+        negatives([], {})
+        bad.append('negatives: none, without a reason')
+    except ValueError:
+        pass
     return bad
 
 

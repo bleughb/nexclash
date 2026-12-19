@@ -18,25 +18,43 @@
     "name": "fk_s1.rzx",
     "md5": "25f65d59dbc2da108f436471ae8a4651",
     "path": "finders_keepers/fk_s1.rzx",
-    "role": "machine-played, exploring, seed 1"
+    "role": "machine-played, exploring, seed 1",
+    "played_by": "machine",
+    "machine_run": {
+     "seed": 1
+    }
    },
    {
     "name": "fk_s2.rzx",
     "md5": "eee69339117239f63d25eed54cdc8b31",
     "path": "finders_keepers/fk_s2.rzx",
-    "role": "machine-played, exploring, seed 2"
+    "role": "machine-played, exploring, seed 2",
+    "played_by": "machine",
+    "machine_run": {
+     "seed": 2
+    }
    },
    {
     "name": "fk_s3.rzx",
     "md5": "221cac9f20119f7f401b8fee6e911599",
     "path": "finders_keepers/fk_s3.rzx",
-    "role": "machine-played, exploring, seed 3"
+    "role": "machine-played, exploring, seed 3",
+    "played_by": "machine",
+    "machine_run": {
+     "seed": 3
+    }
    },
    {
     "name": "fk_rooms.rzx",
     "md5": "77b308d34cd1027d4f95f825abd3caba",
     "path": "finders_keepers/fk_rooms.rzx",
-    "role": "rooms 0-22, 600 frames each, room poked in the RZX snapshots only"
+    "role": "rooms 0-22, 600 frames each, room poked in the RZX snapshots only",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "room poked in the RZX snapshots"
+     ]
+    }
    },
    {
     "name": "finders_keepers.pok",
@@ -134,45 +152,83 @@
   "deps": {
    "asm/finders_keepers_hooks.asm": "2cc43a6f19898b5b",
    "docs/profiles/finders_keepers.json": "f4affc9d43555817",
-   "nexclash.py": "04157df11540c17d",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "18c5fddd8de1135d",
-   "nexclash/finders_keepers.py": "a256e356c7d1c109",
-   "nexclash/nextboot.py": "9272cb3a8c980c98",
-   "nexclash/rzx.py": "e018e000440e0274",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "131ac1afb4a69d6b",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "6b770bafdbee3e54",
+   "nexclash/finders_keepers.py": "a3426cd7a282ce15",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "50684436558662bd",
-   "skoolkit": "10.1",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
    "recipe": "d82b065101587789",
-   "rom": "sinclair"
+   "proof": "1d6e5ac9be7364fc",
+   "rom": "sinclair",
+   "dispatch": "d3359e29e0727ca0"
   },
-  "date": "2026-11-22"
+  "date": "2026-12-13",
+  "accepted": "finders_keepers"
  },
  "verified": {
   "deps": {
    "asm/finders_keepers_hooks.asm": "2cc43a6f19898b5b",
    "docs/profiles/finders_keepers.json": "f4affc9d43555817",
-   "nexclash.py": "04157df11540c17d",
-   "nexclash/build.py": "7a7bb03de0547247",
+   "nexclash.py": "b5ed11853a17cab6",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "18c5fddd8de1135d",
-   "nexclash/finders_keepers.py": "a256e356c7d1c109",
-   "nexclash/nextboot.py": "9272cb3a8c980c98",
-   "nexclash/rzx.py": "e018e000440e0274",
+   "nexclash/enginekit.py": "bf7b283664f5d81c",
+   "nexclash/engines.py": "bbd51e9052744895",
+   "nexclash/finders_keepers.py": "3ab6a1eba454b754",
+   "nexclash/nextboot.py": "374781246571a84f",
+   "nexclash/rzx.py": "02f5605e865de001",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "2778169fe43fd5de",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "50684436558662bd",
+   "nexclash/z80tonex.py": "b1466a71781976fa",
    "skoolkit": "10.1",
    "recipe": "d82b065101587789",
    "rom": "sinclair"
   },
-  "date": "2026-11-22"
+  "date": "2026-12-01"
  },
  "results": [
   {

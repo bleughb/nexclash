@@ -262,7 +262,8 @@ def cell_probe(snapshot, output):
 
     from . import z80tonex
     from .build import rom48
-    from .green_beret import PlainPatch, ROM_ORG, ALT_PAGE, restore_tail
+    from .enginekit import restore_tail
+    from .green_beret import PlainPatch, ROM_ORG, ALT_PAGE
 
     profile = Path(__file__).resolve().parents[1] / 'docs/profiles/cyberun.json'
     hooks = json.loads(profile.read_text())['hooks']

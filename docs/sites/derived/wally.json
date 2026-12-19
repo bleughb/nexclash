@@ -1,0 +1,52 @@
+{
+ "game": "Everyone's a Wally",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/wally.json signature, docs/kb/games/wally.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_b715",
+   "addr": "0xB715",
+   "bytes": "f5dde5e5c5d5ebe516585d6c260029292929291971d511200019d171e16c1600",
+   "mask": "ffffffffffffffffff00ffffff00ffffffffffffffffff0000ffffffffffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_b7ba",
+   "addr": "0xB7BA",
+   "bytes": "f5e5c5d5ebe516585d6c260029292929291971e16c160062d52929292911f881",
+   "mask": "ffffffffffffff00ffffff00ffffffffffffffffffff00ffffffffffffff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_b902",
+   "addr": "0xB902",
+   "bytes": "e5c5d5dd2148820e98dd6e00dd6601062036002310fbdd23dd230d20ec21a058",
+   "mask": "ffffffffff0000ff00ffffffffffffff00ff00ffff00ffffffffffff00ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.screen_copier_ba25",
+   "addr": "0xBA25",
+   "bytes": "eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_e3fd",
+   "addr": "0xE3FD",
+   "bytes": "cd31b9213f7e111000cd4bb8267cfd6edd0e45111b00cd4bb8cd6de3cd20e4c9",
+   "mask": "ff0000ff0000ff0000ff0000ff00ffffffff00ff0000ff0000ff0000ff0000ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot",
+   "bank": 0
+  },
+  {
+   "name": "local.plotter_e41d",
+   "addr": "0xE41D",
+   "bytes": "cd7ae7fd7e50875f16002128e7195e2356fd7e55874f06002128e7094e2346c5",
+   "mask": "ff0000ffffffffffff00ff0000ffffffffffffffffffff00ff0000ffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot",
+   "bank": 0
+  }
+ ]
+}

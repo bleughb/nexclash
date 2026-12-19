@@ -12,7 +12,7 @@ from skoolkit.snapshot import Snapshot
 from skoolkit.tape import parse_tzx
 
 from . import darkman, nextboot, nxc, z80n, z80tonex
-from .dizzy6 import _rw_simulator
+from .sk import _rw_simulator
 
 
 def tape_points(sim, tape, side):

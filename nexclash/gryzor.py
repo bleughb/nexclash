@@ -21,6 +21,9 @@ import os
 from pathlib import Path
 import zlib
 
+from . import enginekit
+from .detectors import gryzor_load_profile as load_profile
+
 PAGE = 24                   # hook page, mapped at MMU slot 1 inside a hook (bank 12, first half)
 STATE_PAGES = (10, 11)      # slots 2 + 3, the screen and low RAM
 PLANE = 26                  # first colour plane page (bank 13)
@@ -64,21 +67,6 @@ OUTLINE = os.path.join(_HERE, '..', 'docs', 'profiles', 'gryzor_outline.json')
 
 def _profile_path():
     return os.path.join(_HERE, '..', 'docs', 'profiles', 'gryzor.json')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def is_gryzor(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 def load_colours(path=None):
@@ -460,7 +448,7 @@ _SIM = []
 
 def _rw():
     if not _SIM:
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         _SIM.append(_rw_simulator())
     return _SIM[0]
 
@@ -1567,7 +1555,7 @@ def loading_screen(tape):
 
 
 def loading_output(src, screen):
-    from .hard_drivin import with_screen
+    from .enginekit import with_screen
     from .nextboot import load_nex
     dst = src.with_stem(src.stem + '_loading')
     with_screen(src, dst, screen)

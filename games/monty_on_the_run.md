@@ -3,6 +3,14 @@
 Techniques: `detect.gameplay-screen-readers`, `patch.xor-overlay-keep-ula`, `patch.whole-altrom-image`, `patch.restore-speed`
 
 ## Next session
+1.2 (published in jattree/nxc 2026-12-02; played by the owner on a ZX Spectrum Next (KS3), 2026-12-02: passed;
+fixes jattree/nxc#39 and #40): the record's TOSEC snapshot has a one-bit slip from $FEDE to the end of RAM, which
+turned Monty's $AFDE drawing buffer into $5FBD beside the live stack; the engine repairs it (SHA-256 checked first)
+when the clash fix applies, so the game starts on any Next. The title menu takes taps (its rest loop at $AA8E and
+the key edge at $AABF go to menu_rest / menu_edge in the ROM image; $A982 to menu_dispatch), the Freedom Kit read
+moves after its frame wait ($92E2 -> kit_read), and Monty's pixels show through all eight rows of the thin
+checkerboard platform's mask (tile $BA, $BE20). Sprite build bce409a3 = the published 1.2 default less its loading
+screen (52c35091 with header byte 10 = 0 and the 6,912-byte picture removed).
 Stage 3 (prove + deliver) done 2026-11-22; Stage 4 (hardware + colour rounds) next. First release = clash fix
 (figures as sprites, the attribute painter skipped for them) + checked cheats. Inputs (local, not in the repo):
 rzxarchive montyontherun.rzx (61,198 frames, 20 min); the record's snapshot is TOSEC "Monty on the Run
@@ -53,6 +61,8 @@ the speed fix) after the owner's quick test; owner play.
 - Tang board (hov2-p1r2, automap on, leftover sprites): loads, reaches the menu.
 
 ## Lessons
+- [local: a snapshot check] a TOSEC snapshot can be damaged where the original game still runs (Monty's top of RAM
+  shifted one bit); compare its live areas with the tape release before blaming the engine.
 - [local: the card already covers it] every hook left NR 7 at 3.5 MHz; HK_IN keeps the caller's speed on the stack
   (card patch.restore-speed), the verifier fails an event that leaves another speed.
 - [local: negative controls] auto now runs the unit cases and every negative control, and fails a desynchronised

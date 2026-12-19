@@ -11,6 +11,9 @@
  ],
  "level": "observed",
  "area": "toolkit",
+ "facts": {
+  "interrupts": "on"
+ },
  "words": [
   "RZX",
   "Fuse",

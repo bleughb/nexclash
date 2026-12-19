@@ -21,6 +21,7 @@ import collections
 import os
 
 from . import enginekit
+from .detectors import chuckie_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -45,17 +46,6 @@ INTERIORS = (39501, 39502, 37728, 37729, 39828, 37708, 43935, 43936, 44701, 4470
 SPECCY = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6]
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def load_profile():
-    return enginekit.load_profile('chuckie_egg')
-
-
-def is_chuckie(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 # ---------------------------------------------------------------------------------------------
@@ -485,7 +475,7 @@ _SIM = []
 
 def _rw():
     if not _SIM:
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         _SIM.append(_rw_simulator())
     return _SIM[0]
 
@@ -608,7 +598,29 @@ def negative_patch(patch):
     return q
 
 
+def contributor_features():
+    # Printable uppercase tiles are eight mono rows each in the Spectrum's fixed $8000 bank.
+    # Keep the sheet in alphabet order, one letter below the next.
+    font = dict(label='Uppercase tile glyphs A-Z', kind='fonts', access='editable',
+                file='uppercase.png', codec='nxcr.mono@1', params=dict(width=8, height=26 * 8),
+                spans=[dict(bank=2, offset=TILES[0] - 0x8000 + 8 * ord('A'), length=26 * 8)])
+    return {
+        'uppercase-font': dict(label='Uppercase tile glyphs', binding='base', effect='display',
+                               description='The 26 uppercase glyphs in the original 8 by 8 tile alphabet.',
+                               source='nexclash/chuckie.py: TILES', categories=['fonts'],
+                               verification='Export the sheet and read A through Z from top to bottom.',
+                               mapped={'uppercase': font}),
+        'figure-patterns': dict(label='Player, duck and hen patterns', binding='base', effect='display',
+                                description=f'{NPAT} Next sprite patterns packed by the Chuckie engine.',
+                                source='nexclash/chuckie.py: patterns', categories=['sprites'],
+                                storage=dict(format='next-sprite-4bpp', count=NPAT, width=16, height=16,
+                                             spans=[dict(bank=11, offset=0, length=NPAT * 128)]),
+                                verification='Compare player, duck and hen poses during play.')
+    }
+
+
 def auto(a, z80, name, out, say):
+    a.nxcr_features = contributor_features()
     import hashlib
     from . import z80tonex as zt, rzx as RZ
     from .nextboot import check

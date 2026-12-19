@@ -13,11 +13,14 @@ With the original tape beside the snapshot the original loading screen is added,
 `nexclash.py auto` (nexclash/engines.py: is_gunfright) builds GAME.nex (default) and GAME_enhanced.nex and boots
 both. games/gunfright.md has the design and results.
 """
+from . import sk as _sk
 import json
 import os
 import collections
 from pathlib import Path
+from . import enginekit
 from .hooklib import CMP_R
+from .detectors import gunfright_load_profile as load_profile
 
 CMP = CMP_R
 RECORD = 'gunfright'
@@ -150,22 +153,6 @@ def sheets(cap, prefix, colours=None):
     return outputs
 
 
-def _profile_path():
-    return HERE.parent/'docs/profiles/gunfright.json'
-
-
-def load_profile():
-    return json.loads(_profile_path().read_text())
-
-
-def is_gunfright(snap):
-    if getattr(snap, 'machine', '48K') != '48K':
-        return False
-    sig = load_profile()['signature']
-    a = sig['addr']; b = bytes.fromhex(sig['bytes'])
-    return bytes(snap.memory[a:a+len(b)]) == b
-
-
 def derive_start(z80, out, stop=0x5E00):
     """Execute the original PAUSE/USR path; stop before or after its relocation."""
     from .machine import Machine
@@ -183,7 +170,7 @@ def derive_start(z80, out, stop=0x5E00):
     m.held = frozenset({'SPACE'})
     try:
         for _ in range(60):
-            try: m.sim.exec_frame(65535, None, trace)
+            try: _sk.exec_frame(m.sim, 65535, None, trace)
             except FrameDone: pass
             r[T] = 0
             if r[IFF]:
@@ -255,7 +242,7 @@ class Model:
     hardware_im2 = 0
     def __init__(self, patch, ram, regs, speed=0):
         from . import nextboot, z80n, simpool
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         self.patch=patch; self.pages={}
         for b,raw in patch.extra_banks.items():
             self.pages[b*2]=bytearray(raw[:8192]); self.pages[b*2+1]=bytearray(raw[8192:])
@@ -419,7 +406,6 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     c['frames']=n
     if error:fail('recording desync',error)
     return (c,examples,states) if collect else (c,examples)
-
 
 
 def negative_patches(patch):

@@ -13,6 +13,9 @@
  ],
  "level": "inferred",
  "area": "platform",
+ "facts": {
+  "interrupts": "on"
+ },
  "words": [
   "interrupt",
   "pulse",

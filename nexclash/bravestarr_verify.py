@@ -5,6 +5,7 @@ writes. OverSpec runs the packed installer and the two isolated display routines
 The Next sprite cache persists between copies so a missing retirement is visible.
 """
 
+from . import sk as _sk
 import gzip
 import hashlib
 import struct
@@ -191,7 +192,7 @@ def run(target, recording, stop=None):
             def frame(tracer):
                 model.field(tracer)
                 return advance(tracer)
-            with (patch.object(rzxplay,'trace_exec',model.step), patch.object(rzxplay.RZXTracer,'read_port',read),
+            with (_sk.replay_hook(model.step), patch.object(rzxplay.RZXTracer,'read_port',read),
                   patch.object(rzxplay.RZXTracer,'next_frame',frame)):
                 for block in rzx.parse_rzx(str(recording)):
                     rzxplay.process_block(block.obj,opts,0,ctx)

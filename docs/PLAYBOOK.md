@@ -2,35 +2,33 @@
 
 | Stage | Who | Ends with (the gate) |
 |---|---|---|
-| 0 Intake | tools: `python -m nexclash.survey` | the recording reaches every plotter's callers, or the user records more (before any design work) |
+| 0 Intake | tools: `python -m nexclash.survey` | the recording reaches every plotter's callers, or the user records more |
 | 1 Design | design | recorded user answers and approved design in games/<game>.md |
 | 2 Build | build | early integrated diagnostic; then intended functionality integrated, quick checks PASS, evidence record written, committed |
 | 3 Prove + deliver | proof boundary | the one full verification stamped; sprite build + colour sheets to the user |
 | 4 Hardware + colour | one collected round | the user's checklist and painted sheet handled (recolour: seconds, no rebuild) |
 | 5 Close | the session that finishes | status, lessons as candidates, contribution / PR |
 
-Tools do mechanical work; the agent handles judgement. Cheap checks precede expensive ones.
-Collect recording, design and hardware/painting feedback in batches; recolour follows the build.
-Read this intro, Sessions and your stage; look up other sections as needed.
+Tools do mechanical work; the agent judges. Cheap checks first. Collect recording, design and hardware/painting feedback in batches.
+Read: this intro, Sessions, then ONLY your stage; survey.md before any other doc (it lists the lessons that fit). Stage 2 adds ENGINE_CONTRACT, the ENGINE_TEMPLATES checklist, at most 3 cards. Grep the rest.
 
-Known games (`auto` PASS): a few tool runs and a short report.
-Only disassemble routines the tools flag as unclassified.
+Known games (`auto` PASS): a few tool runs and a short report; disassemble only what the tools flag.
+An unknown engine is hours: survey (minutes), design + question, build (most of it: hooks, verifier,
+unit tests, quick runs), one full replay (10-40 min). Done = stage 3 prints `stamped: <game> (verified)`.
+Stop earlier only for what only the user has (design answer, recording) or an unsuitable game - never because
+it "will not fit the session": save the Next session block.
 
 Write decisions and open questions to games/<game>.md as they happen, so a new session can pick up
-any stage - and in stage 2 the build's DESIGN too (sites, memory used, how each figure becomes a
+any stage - in stage 2 the build's DESIGN too (sites, memory used, how each figure becomes a
 sprite, what the verify checks), before the first quick run.
-Rounds on a long game (stage 4): offer to collect the user's whole list in one pass through the
-game, fix all of it, then check everything in ONE new pass; never restart the emulator unasked.
-Why: each restart costs the user the walk back (El Capitan Trueno, 2026-10-13).
+Rounds on a long game (stage 4): collect the user's whole list, fix all of it, check in ONE new pass; never restart the emulator unasked (Trueno).
 
-("The user" below = whoever runs the session: Dean in maintainer sessions, the contributor in an
-add-a-game session.)
+("The user" = whoever runs the session: Dean, or the contributor.)
 
 ## Sessions
 One current handover per game: older continuation notes say so and point to it.
 Use a new session at a meaningful boundary when context is large or the environment must change;
-preserve the handoff either way. Stages do not force new chats.
-- A session may cover one or more stages or hardware rounds. A game the tools already convert
+preserve the handoff. - A session may cover one or more stages or hardware rounds. A game the tools already convert
   (`auto` PASS) may need only one session.
 - A stage ends with the "Next session" block right under the title line of games/<game>.md; in
   Git, commit it (and push if the next session needs remote access):
@@ -42,40 +40,35 @@ preserve the handoff either way. Stages do not force new chats.
   Start with: <the first command>       Read: PLAYBOOK stage 2, nexclash/<template>.py <functions>
   Open: <anything not settled>
   ```
-  and the reply gives the user the prompt for it. In a fresh Git checkout, check out the recorded
-  branch and commit before reading its handoff. Zip users preserve and reopen the modified package.
-- Stage log: one line per finished session under "## Stage log" in games/<game>.md: date, stage,
-  wall time, tool calls (roughly), user rounds. It shows which stage costs the most.
-- Mid-stage: a completed design, passing quick run or delivered build is a handoff boundary.
-  When context is large, save the block and work (commit in Git; retain the package otherwise),
-  then provide the continuation prompt. Tool-call counts alone do not force a restart.
-- The block replaces any older one; the facts it points to (decisions, design, open items) stay in
-  their sections of games/<game>.md, written as they happen (above).
+  and the reply gives the user the prompt for it. In a fresh checkout, check out the recorded branch and commit first.
+- Stage log: one line per finished session under "## Stage log" in games/<game>.md (date, stage, wall time, tool calls, user rounds).
+- Mid-stage: a completed design, passing quick run or delivered build is a handoff boundary; when context is large, save the block and give the continuation prompt.
+- The block replaces any older one; its facts stay in their sections of games/<game>.md.
 - Git source refresh and proof freeze: docs/LEARNING.md 1; end: the learning
   loop (dispositioned "## Lessons", "## Technique use", probes kept).
 
 # Stage 0 - Intake (tools, before any design work)
 
 ## Survey (one command)
-`python -m nexclash.survey GAME.z80 --rzx R [--rzx R2]` (~1 min per 3,000 frames, silent; long
-recording: `--stop 15000` first; same inputs: reused) runs
-the snapshot check (0b), the plain conversion with its boot check (1; 48K only), engine identification (2) and one analysis pass (3: screen writers by routine, callers, T per call,
-ISR, free memory), a preview pass; writes `<game>_survey/`: survey.md (one page + shared lessons that fit, ~3K
-tokens), survey.json, preview.png (what each top plot routine draws, per caller), the plain .nex.
-A KNOWN engine returns a recognition-only report before replay/conversion; use `auto`, no stage 1-2.
-`survey --full` explicitly analyses a known game; recognition is not verification. Read survey.md first; run the single commands below
+`python -m nexclash.survey GAME.z80 --rzx R [--rzx R2]` (~1 min per 3,000 frames; over 20,000 frames: the first 15,000, all with `--whole-recording`; mass: `--no-plain --no-preview`) runs
+the snapshot check (0b), the plain conversion with its boot check (1; 48K only), engine identification (2) and one analysis pass (3: screen writers, callers, T per call,
+ISR, free memory), a preview pass; also under PyPy; writes `<game>_survey/`: survey.md (one page + lessons, ~3K tokens), survey.json, preview.png, the plain .nex.
+A KNOWN engine: recognition-only report; use `auto`, no stage 1-2.
+`survey --full` analyses a known game; recognition is not verification. Read survey.md first; single commands below
 only for what it leaves open. Its routine attribution is a shadow call stack (BRIEFING C4): a game
-that drops return addresses or blits with SP can blur it - check a surprising row with `cost --at`.
+that drops return addresses or blits with SP can blur it: check a surprising row with `cost --at`.
 Coverage gate (survey.md GATE line): CALL sites near executed code; JP sites are listed but not
-tracked, and unseen code can contain further callers. An unreached CALL to a FIGURE plotter in code that ran -> ask the user
-for a recording that reaches it (RECORDING_CHECKLIST.md) BEFORE stage 1 (Cyclone needed a second
-recording halfway through its build); to a text / score printer it is usually a message that did
-not come up - note it in games/<game>.md.
+tracked; unseen code can have further callers. An unreached CALL is REPORTED (an `Open call` line in the notes;
+B1 gives its disposition), not a stop; a recording that reaches it is stronger evidence.
+Suitability: survey.md "Moving figures" WARNING / unclear -> look at the preview and the game; no figure moves
+in play (text adventure, stills) -> stop here, record "not suitable", tell the user.
+survey.md "Clash:" NONE is a warning only: ask the user before dropping a game.
+First filter, seconds: `python -m nexclash.gate GAME.z80 --rzx R` (first 5000 frames: the survey's GATE line decides).
+Exit check: GATE line, open calls named, `python tools/stage_close.py GAME --stage 0 --note ".." --survey DIR` PASS (`--dry-run GAME` first).
 
 ## 0. Inputs (ask once, up front)
-- `.z80` snapshot, 48K or 128K, at the title or in game, keyboard controls (not
-  joystick mode - e.g. Fantasy World Dizzy byte 62569=255 enables Kempston and caused phantom
-  input). A loader snapshot needs extra steps (0b).
+- `.z80` snapshot, 48K or 128K, at the title or in game, keyboard controls (not joystick mode:
+  Fantasy World Dizzy's Kempston byte caused phantom input). A loader snapshot needs extra steps (0b).
 - RZX recording made per RECORDING_CHECKLIST.md, from that same snapshot.
 - A tape multiload: the start state after loading + every tape file (`auto --tape`).
 - Menus and windows: ask whether the game opens a pause, menus or message windows over the play
@@ -83,20 +76,18 @@ not come up - note it in games/<game>.md.
   and the sprites cover them (step 4). Else offer to find them in the code:
   PC and stack while one is up, the key poll leading there (Trueno's pause menu).
 - A test cheat: offer to find one now (immortality: the store of the reduced energy -> NOP),
-  marked TEMPORARY in games/<game>.md; remove it before delivery and check the game over.
-  Why: rounds reach far into the game only with it (Trueno).
+  marked TEMPORARY in games/<game>.md; remove it before delivery and check the game over (rounds reach far into the game only with it).
 
 ## 0b. Snapshot check (before anything else, ~10 min)
 `python nexclash.py inspect GAME.z80` answers most of it (and lists a loader's BASIC + USR targets).
-Is it in-game, the title screen, or a LOADER (BASIC program running, PC in ROM)? 48K or 128K?
+In-game, the title screen, or a LOADER (BASIC program running, PC in ROM)? 48K or 128K?
 Which ROM is selected, which interrupt mode, where is the stack? A 128K BASIC loader pages
 ROM 0, which the Next does not have (Commando's first builds crashed on the first key). Record
 the answers in games/<game>.md.
 
 ## 1. Plain conversion
-`python nexclash.py convert GAME.z80 [--rzx R]` (survey does it). The user tests it on the Next
-together with the design question (stage 1), not in a round of its own.
-(128K recordings work too since 2026-11-26: below 0xC000, where the tail must end, banks 5 and 2 never move.)
+`python nexclash.py convert GAME.z80 [--rzx R]` (survey does it). The user tests it with the design question.
+(128K recordings work too.)
 Check where the tail went (the converter prints it). It must be in memory the
 game never touches (step 3 proves this: `scan`); override with `--tail ADDR`.
 
@@ -105,12 +96,12 @@ game never touches (step 3 proves this: `scan`); override with `--tail ADDR`.
 ## 2. Identify the engine (fast path) or the patch plan
 `python nexclash.py identify GAME.z80` covers the TID and Dizzy 1 engines (docs/profiles/
 signatures.json); the dedicated engines are recognised by their own checks in `auto`
-(is_<engine>, profile `signature`; the table is nexclash/engines.py), so `identify` says unknown
-for them (BRIEFING C2 #18). Search the snapshot for their byte signatures. A new engine adds one
-line to nexclash/engines.py.
+(is_<engine> in detectors.py, profile `signature`; table: engines.py), so `identify` says unknown
+for them (BRIEFING C2 #18). Search the snapshot for their byte signatures. A new engine adds a
+table line + is_<engine>.
 A known engine matches: align and locate by pattern (games/tid_engine.md "Locating sites"); verify every site's original bytes.
 
-Unknown engine: survey.md Findings name the model, the copier's source, the pacing and
+Unknown engine: survey.md Findings name the model, copier source, pacing and
 known code (docs/kb: `python -m nexclash.kb find WORD`; `kb hw WORD` = ports, ROM, system
 variables), then `scan --range BUF --writers`, `preview --plot ENTRY`; classify the
 inner loop (masked AND/XOR/OR, pure XOR, LDIR/stack blit, attribute-cell), continue from step 3.
@@ -119,8 +110,7 @@ undo buffer, back-buffer composer, full redraw / tilemap, differential OR, cell 
 (games/trap_door.md: no pixel clash - ask first).
 Patch plan (docs/techniques/STANDARD.md 4-5): per routine / figure class, write the observations
 (each with basis observed / inferred / unknown, and scope) in games/<game>.md, then pick cards from
-docs/techniques/index.json: eligible = every `requires` true and every `rejects` false; unknown ->
-run the card's probe, never assume. Record the chosen applications (target, phases) and rejected
+`python tools/knowledge.py eligible --values GAME_survey/survey.json` (eligible: all `requires` true, all `rejects` false; deferred = unknown: run the probe it prints). Record the chosen applications (target, phases) and rejected
 cards with reasons, then the design question (3c). No card fits: say so, design from table 4; a
 reusable new method is a Lesson candidate for a card.
 
@@ -141,7 +131,7 @@ Then, per engine, track "player drawn" from the plotter's/eraser's own screen wr
 - memory never read or written, ROM use, stack low-water mark
 - writes to any intended patch site (self-modifying code) - and to the bytes AROUND it that a hook
   would emulate or jump back into: list every LD (nn),A / LD (nn),HL into the routine's code first
-  (Dizzy 1 rewrites 58079 and 58709 next to its write sites; the first site at 58707 covered 58709)
+  (Dizzy 1: 58079, 58709)
 
 ## 3b. Colour sheets and recolour: docs/COLOURS.md
 
@@ -154,17 +144,17 @@ Then, per engine, track "player drawn" from the plotter's/eraser's own screen wr
   recording does not reach them, from later levels: figures against every kind of scenery they
   overlap. Use the frames to settle with the user in ONE round: which figures, colours, solid or
   see-through, and the overlap (depth) rule - the game's own rule, always in front, or another.
-- Design defaults (the stage-1 question is these + this game's exceptions; Dean 2026-10-26).
+- Design defaults (the stage-1 question is these + this game's exceptions).
   Ask in ONE message, numbered, each line the default and what this game shows, so the user can
   answer "defaults" or "change 3":
-  1. Every figure a sprite (Dean 2026-10-13), from every caller of each plotter.
+  1. Every figure a sprite, from every caller of each plotter.
   2. Scenery, HUD, score and text stay on the ULA.
   3. Depth: the game's own rule (behind what the original draws in front).
   4. Colours: the figure's own; one with none (it shows each cell's ink) never copies the cell:
      ask the owner (one colour, one per type, or a sheet for recolour; 2026-11-29).
   5. Menus, pause and message windows over the play area: Layer 2 and sprites off while up (step 4).
-  ALWAYS ASK, no default yet (list what the preview shows): bullets, explosions and other effects;
-  solid or see-through figures; outlines; anything the hooks cannot convert.
+  ALWAYS ASK, no default yet (list what the preview shows): bullets, explosions, particles, beams and other
+  effects (the PR lists what was done with each); solid or see-through figures; outlines; anything the hooks cannot convert.
   A new standing answer from the user -> add it here with the date.
   Attach the preview frames and the plain .nex (for its hardware test) to the same message.
 - List every caller of each plotter from the code, not only those the RZX shows, and convert them all.
@@ -174,7 +164,8 @@ Then, per engine, track "player drawn" from the plotter's/eraser's own screen wr
   owner names it). `cost GAME.z80 --rzx R --at PLOTTER --group IX`: the original's T
   per draw, draws per frame and per object; design the hooks to it (content cache, fewer uploads:
   Commando's first hooks cost ~18x the draw). Evaluate DMA/DDMA and compatibility for each new
-  design using docs/DDMA.md; include setup, stalls and fallback, not just transfer rate. Default
+  design using docs/DDMA.md; include setup, stalls and fallback, not just transfer rate. Patch plan needs
+  `Blitter evaluation: used / not used because ...` before the design closes. Default
   preference is blitter with capability gating; expose no-blitter and record both routes
   (docs/DDMA_IMPLEMENTATION.md). Code at NEXTREG
   $07=3 runs about 6x faster, not 8x (LEARNINGS 2.1f). New engines use the hook library (ENGINE_CONTRACT
@@ -195,6 +186,7 @@ Before building, record decision-changing evidence in games/<game>.md "## Feasib
 - Reassess: two attempts (hypothesis + measured result; not bug fixes) fail one constraint, or evidence invalidates
   the approach -> pause, recheck assumptions, get independent review of compact evidence; record it in the handover.
 Link measurements, coverage, decision and next experiment from the record (docs/LEARNING.md 6).
+Before analysis and hook code: docs/LEARNING_CAPTURE.md 7 (gate, whole-recording checks, prior art).
 
 ## 4. Decide the design (decision table)
 | Finding | Action |
@@ -222,7 +214,7 @@ Link measurements, coverage, decision and next experiment from the record (docs/
 | Back-buffer composer, plotters share an address helper | replace the CALL target; plot into a scratch copy of the buffer; patch loop exits to map back (LEARNINGS 2.1) |
 | Pure XOR to the screen, many figure kinds / partial draws / thin pieces (Dizzy 1) | 1-bit shadow screen: converted writes XOR the shadow, ULA ^ shadow = original; figures on Layer 2; non-XOR writers put the change into shadow or ULA; effects fold the shadow back (LEARNINGS 2.1) |
 | Game has no frame sync (no HALT, FRAMES unread) | hook time = slowdown: run whole plots at 28 MHz (entry hook + return-address trampoline), measure the Speed line |
-| The game rewrites bytes in or next to a site | move the site off them; read the rewritten instruction at run time in the hook |
+| The game rewrites bytes in or next to a site | move the site off them; read the rewritten instruction at run time in the hook; a routine whose first instruction is rewritten: hook its CALL sites |
 
 Stage 1 ends after the user answers and decisions are recorded. If the answer is pending, the
 next session must resume the design question; do not start stage 2.
@@ -233,12 +225,12 @@ next session must resume the design question; do not start stage 2.
 Hooks: asm/<engine>_hooks.asm (+ asm/lib, ENGINE_CONTRACT) with `SAVEBIN "<prefix>_<key>.bin"` per block and
 `"hooks": {"source": "asm/<engine>_hooks.asm", ...}` in the profile; after every edit
 `python tools/asm2profile.py <engine>` (pinned sjasmplus -> profile hex + symbols).
-What the module must provide: docs/ENGINE_CONTRACT.md (doccheck-checked). The cards' example
-functions first; then copy the nearest engine (docs/ENGINE_TEMPLATES.md, with its New engine checklist), one function at a time.
-Change the profile block + site list, rebuild the asm; every site keeps its original-byte check.
-Sessions build with `--nex`: tests, recolour and play checks use the .nex.
+Contract: docs/ENGINE_CONTRACT.md (doccheck-checked). Cards' example functions first; then the nearest engine
+(docs/ENGINE_TEMPLATES.md), one function at a time. Every site keeps its original-byte check.
+New engines: every address a named site (docs/SITES.md; exemptions there).
+Stage briefs: docs/stages/README.md (builds use `--nex`).
 Colour map (every game): build it and its verify as docs/ENGINE_TEMPLATES.md "Colour map".
-Also build the colour-sheet capture and `recolour` now (docs/COLOURS.md): stage 3 sends the sheets.
+Also build the sheet capture and `recolour` now (docs/COLOURS.md): stage 3 sends the sheets.
 
 ## 6. Verify (differential test)
 At every patched routine in the real recording: copy the machine state, run the
@@ -249,22 +241,24 @@ returns into the game's own loop must leave it identical), the patched screen ag
 the buffer it copies from (Knight Lore), and the sprite pixels against the original plot (masked figures: run the plot
 on a 0x00 and a 0xFF buffer for ink / paper / transparent, midres.truth). With interrupts on at the hooks,
 also check interrupt safety after every hook instruction (IX, IY, I, IFF, stack room; Commando,
-midres) with a negative control. Every mismatch must be explained or fixed.
+midres) with a negative control. Every mismatch must be explained or fixed. A sprite-pixel-only verify does not prove clash removal: state in the
+notes how the visible colour cells were checked.
 Equivalence (owner, 2026-11-10): extremely close gameplay, not 1:1. Exact where cheap; document exceptions with consumer
 evidence, replay treatment and limits. Recorded R may replace costly restoration when only randomness depends on it
 (patch.preserve-r). This proves supplied-R behaviour; validate natural gameplay too.
 Also simulate the start-up tail: registers restored, no game memory touched.
 
-Iterate fast (the two levels: BRIEFING C3b): while developing use `--quick N` and the unit tests on 1-2
-captured states (minutes). N must reach the first call of every hook the unit tests capture
-states from, or the run FAILS for lack of a state (Lode Runner at 300 frames; Commando): start at 2000. A verifier at
-~10K frames/min ends stage 2 with a 20000-frame run (Nemesis: 2000 missed two rare cases). One quick run per change; read
-its counters before changing anything else.
+Iterate fast (BRIEFING C3b, two levels): the working loop is `auto --quick N` and the unit tests on 1-2
+captured states (minutes) - the full replay is for 6a only. N must reach the first call of every hook the unit
+tests capture states from, or the run FAILS for lack of a state (Lode Runner at 300 frames; Commando): start at 2000. A
+verifier at ~10K frames/min ends stage 2 with a 20000-frame run (Nemesis: 2000 missed two rare cases), and a late cut
+(`rzxplay.py --stop N IN OUT`: La Abadia). One quick run per change; read its counters before any other change. Record written: `selftest.py --game <record> --verify
+--quick N` rehearses the stamping run in minutes (all but the stamp); `--work DIR`
+keeps its run folder and logs.
 Unreached paths: unit cases run the game's own routine (fields poked); index values from its
 writers, not its name (Jetpac rocket, fuel).
 Unit cases: cross only the inputs that interact. Every graphic x every position edge is one
-product; colours, slots and similar independent inputs need each value once, on a few graphics -
-not every combination (Jetpac: 117 graphics x 8 positions, inks and slots once each).
+product; independent inputs (colours, slots) need each value once, on a few graphics (Jetpac).
 Failed cases first, then a sample, then the full gate once per change set: `nexclash/caseselect.py` (stable ids; a case's
 phases and injections do not depend on the selection). Empty evidence is not success: `runchecks.measured` (no rows,
 states or cases = not measured: no claim, no stamp; not applicable needs a reason).
@@ -275,7 +269,7 @@ headless JNext checks (nexclash/jnext.py, set up at intake); waiting blocks noth
 (dropped updates) needs the user's agreement once demonstrated.
 Report status.evidence: functional / integration / timing / display at host, assembled, integrated or
 hardware; hardware (the play test) at not played, played in emulator or played on hardware; with artifact, inputs and
-environment; absent reads not assessed (legacy unchanged).
+environment; absent = not assessed.
 Stage 2 ends: intended functionality integrated, quick runs PASS (counters in games/<game>.md), the evidence record written
 (step 7), committed; the Next session block (stage 3). Component tests alone do not end it for an unknown engine.
 
@@ -285,10 +279,13 @@ Stage 2 ends: intended functionality integrated, quick runs PASS (counters in ga
 The full verification runs ONCE, on the build that goes to the user, and it is the stamping run:
 refresh source before this boundary (docs/LEARNING.md 1), write the record (step 7), commit, then
 `python selftest.py --game <record> --verify --stamp`. Preserve this source/dependency state through
-delivery; record the source commit and output hashes. A later relevant change supersedes this proof
-and requires verification again; unchanged stamps can be reused by --affected. Never a separate full `auto`
-as well (Commando ran the ~55 min full check five or six times).
-Long runs: use the environment's supported background execution and retain logs and exit status; write the record and the notes meanwhile.
+delivery; record the source commit and output hashes. The stamp follows the OUTPUT bytes: after any later
+change `python selftest.py --game <record> --stamp` (rebuild, seconds); the same MD5s keep it. Never a separate full `auto`
+as well; the quick rehearsal (6) passes first.
+Other MD5s, or a changed recording / verify recipe / expected output need
+the full run again. doccheck fails a new game's record whose rebuild check is stale.
+Long runs (survey, verify): `python tools/run_logged.py --log L -- CMD` in the background, then ONE blocking
+`python tools/run_logged.py --wait L`; never sleep-and-tail (a poll costs a turn).
 
 ## 6b. Hardware risk review (before every build the user tests)
 Go through BRIEFING A1 "Simulator blind spots" item by item for what changed since the last
@@ -302,12 +299,12 @@ Ask the user to try CSpect first if a build changes memory layout or start-up.
 `<game>.nxc` + the `--nex` builds, builder, asm; a short results
 table; a hardware checklist. Add the new profile (and signature if a new
 engine) to docs/profiles/, games/<game>.md, and the evidence record docs/records/<game>.json
-(`tools/mkrecord.py` writes it, spec in its docstring; fields: `modules` = the modules your build imports, `own_modules` /
-`data` = your engine's files, `rebuild.decisions` = the run's <name>_decisions.json, `status` =
-the STATUS row, `techniques` + `results` = the recipe and checks, docs/techniques/STANDARD.md 3), then
-`python -m nexclash.records views` (regenerates STATUS / VERIFICATION
-checksums / verified.json). Check it: `python -m nexclash.records deps <game>` lists what your
-game's evidence depends on; the one full verification (6a) stamps it. Canary: CLAUDE.md (docs do not trigger it).
+(`tools/mkrecord.py` writes it; spec and fields: its docstring; docs/techniques/STANDARD.md 3), then
+`python -m nexclash.records views`. `python -m nexclash.records deps <game>` lists its dependencies;
+the one full verification (6a) stamps it. Canary: CLAUDE.md (docs do not trigger it).
+A recording's `"played_by"`: machine / unconfirmed (absent = a person; records.py grade). Machine-played is
+first-round evidence; on complications `python -m nexclash.records defer <game> --reason ..`. Pokes: memory
+changed from outside (trainer, lives byte); cheats: the game's own, used in play.
 No .nxc from `auto`, or options on the loader's menu: docs/NXC_PATCHES.md.
 Send with the sprite build: the colour sheets (docs/COLOURS.md "What to send") and the hardware
 checklist, so the user tests and paints in the same pass.

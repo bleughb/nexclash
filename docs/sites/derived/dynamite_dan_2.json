@@ -1,0 +1,56 @@
+{
+ "game": "Dynamite Dan II - Dr. Blitzen and the Islands of Arcanum (Mirrorsoft, 1986, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/dynamite_dan_2.json signature, docs/kb/games/dynamite_dan_2.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_673d",
+   "addr": "0x673D",
+   "bytes": "21ff5b7ee6f8d3fe77c526006829292929294d440b210058541e0175edb06960",
+   "mask": "ff0000ffff00ff00ffffff00ffffffffffffffffffff0000ffff00ffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.screen_copier_6932",
+   "addr": "0x6932",
+   "bytes": "e5c54f3e1fbd38063afe5bbc3007060710fe60181d447ccb2fcb2fcb2fc65867",
+   "mask": "ffffffff00ffff00ff0000ffff00ff00ff00ffff00ffffffffffffffffff00ff",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_6a22",
+   "addr": "0x6A22",
+   "bytes": "e57dfe20300f3afe5bbc3809cd10677eba20023600e1c9",
+   "mask": "ffffff00ff00ff0000ffff00ff0000ffffff00ff00ffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_6c0f",
+   "addr": "0x6C0F",
+   "bytes": "3ad95bfe403e12302f062021405a364f2c10fb3ad85b1fe6034f878781214b6c",
+   "mask": "ff0000ff00ff00ff00ff00ff0000ff00ffff00ff0000ffff00ffffffffff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_70d1",
+   "addr": "0x70D1",
+   "bytes": "21d85b347efe7f20053e01cdc5700e037e1f30212adb5b7cb5281a0d2b22db5b",
+   "mask": "ff0000ffffff00ff00ff00ff0000ff00ffffff00ff0000ffffff00ffffff0000",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_78ed",
+   "addr": "0x78ED",
+   "bytes": "dd21e75bdd5601cb6a280dcd6e85ed4beb5b2ae95bc32e7ccd867dddcb1656",
+   "mask": "ffff0000ffffffffffff00ff0000ffff0000ff0000ff0000ff0000ffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.sig_7c24",
+   "addr": "0x7C24",
+   "bytes": "22e95bed43eb5bdd7300e5cd077febe101a066e5d9e1cd106711200006030e04",
+   "note": "profile signature"
+  }
+ ]
+}

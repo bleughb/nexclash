@@ -1048,7 +1048,7 @@ class FetchRun:
     def __init__(self, kind, patch, regs, ram_banks=None, machine=None, ref=None):
         self.kind, self.patch, self.m, self.ref = kind, patch, machine, ref
         if kind == 'next':
-            from .dizzy6 import _rw_simulator
+            from .sk import _rw_simulator
             self.sim = _rw_simulator()(machine.memory(), {}, config={'int_active': 0})
             self.ports = FeedPorts(machine)
             z80n.install(self.sim, machine.nextreg, strict=False)
@@ -2159,7 +2159,7 @@ def plain_main(argv):
         path, sel, _ = T.package(start, tzx, d, info)
         f, raw = Path(path).read_bytes(), Path(tzx).read_bytes()
         patch = T.TurricanPatch(tzx, ())
-        off, plain = nxc.original_with_pokes(f, raw, [1]), nxc.original_with_pokes(f, raw, [])
+        off, plain = (T._fix_off_z80(nxc.original_with_pokes(f, raw, c)) for c in ([1], []))
     if kind == 'new':
         res = plain_new_game(patch, off, plain, int(argv[4]), int(argv[5]), argv[6])
     else:

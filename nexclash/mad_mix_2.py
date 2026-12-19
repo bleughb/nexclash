@@ -4,10 +4,12 @@ The play area is one attribute per stage, so there is no clash to remove. The co
 0xFF: nothing on a 128K, Timex hi-colour in a Next .nex (the picture is garbage; NextZXOS's snapshot loader shows it fine). Both writes become IN A,(0xFF): same bytes,
 same T states, same R; A is reloaded before anything reads it. No hooks, no Layer 2, no sprites.
 """
+from . import sk as _sk
 from collections import Counter, defaultdict
 from pathlib import Path
 import json
-from . import hooklib, simpool, z80tonex as zt
+from . import enginekit, hooklib, simpool, z80tonex as zt
+from .detectors import is_mad_mix_2 as is_mad_mix_2
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / 'docs/profiles/mad_mix_2.json'
@@ -16,7 +18,6 @@ CMP = tuple(hooklib.CMP_R)
 SITES = ((0xABEF, b'\xd3\xff', b'\xdb\xff'), (0xAC43, b'\xd3\xff', b'\xdb\xff'))
 A_RELOAD = {0xABEF: 0xABF4, 0xAC43: 0xAA62}     # where each site's A dies: LD A,$90 and the handler's next LD A,(6001)
 REGBLOCK = 0x3900                               # Sinclair's unused 0xFF fill; the game reads ROM only at 0000-015F
-SIGNATURE = {0xABEF: 'D3FF', 0xAC43: 'D3FF', 0x6001: '01', 0x8818: 'CD76A7'}
 DECISIONS = {'figures': 'the original look: no clash to remove, one attribute per stage', 'outline': 'none: figures have their own black edge and white fill',
              'pace': 'unchanged code at the game clock', 'enhanced': 'the Spec256 colours for stage group 1, a menu option, off by default'}
 PUBLISHER = 'Topo Soft, 1990'
@@ -27,22 +28,7 @@ def _profile_path():
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
-
-
-def is_mad_mix_2(snap):
-    banks = getattr(snap, 'banks', None)
-    if banks is None:
-        if getattr(snap, 'machine', '48K') == '48K':
-            return False
-        return all(bytes(snap.memory[a:a + len(v) // 2]) == bytes.fromhex(v) for a, v in SIGNATURE.items())
-    if not getattr(snap, 'is128', False):
-        return False
-    bank = {0x4000: 5, 0x8000: 2}
-    try:
-        return all(bytes(banks[bank[a & 0xC000]][a & 0x3FFF:(a & 0x3FFF) + len(v) // 2]) == bytes.fromhex(v) for a, v in SIGNATURE.items())
-    except (KeyError, TypeError, IndexError):
-        return False
+    return enginekit.load_profile('mad_mix_2')
 
 
 class Patch:
@@ -194,7 +180,7 @@ class _Machine:
             if watch is not None and at in watch:
                 watch[at](self)
         try:
-            self.sim.exec_frame(65535, None, tr)
+            _sk.exec_frame(self.sim, 65535, None, tr)
         except End:
             pass
         else:
@@ -225,11 +211,13 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     states = []
     for snap, rec, _ in read_segments(rzx_path):
         break
-    from tempfile import NamedTemporaryFile
+    import os
+    from tempfile import TemporaryDirectory
     from .rzx import extract
-    with NamedTemporaryFile(suffix='.z80') as t:
-        extract(rzx_path, t.name)
-        orig, new = _Machine(t.name), _Machine(t.name, patch.sites)
+    with TemporaryDirectory() as td:
+        snap_path = os.path.join(td, 'start.z80')
+        extract(rzx_path, snap_path)
+        orig, new = _Machine(snap_path), _Machine(snap_path, patch.sites)
     live_a = [False]
     passes = Counter()
 
@@ -578,7 +566,7 @@ class _EState:
 
 
 def _run_hook(patch, st, mem, regs, stop_pc, stop_sp=None, limit=8000000, speed=0, inject=None):
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     v = _EView(mem, patch, st)
     s = simpool.machine(_rw_simulator(), v, list(regs), 'mm2-hook')
     s.low_writes = True
@@ -771,7 +759,8 @@ def verify_enhanced(patch, rzx_path, stop=None, collect=0):
     """Replay the original; at every changed site run the hook on a copy of the state and the original beside it: every register with R,
     all RAM but the changed bytes and the stack below SP, the clock, the MMU, the write map. At every flip the picture against the model."""
     from .rzx import read_segments, extract
-    from tempfile import NamedTemporaryFile
+    import os
+    from tempfile import TemporaryDirectory
     c, examples = Counter(), defaultdict(list)
     states = []
 
@@ -781,9 +770,10 @@ def verify_enhanced(patch, rzx_path, stop=None, collect=0):
             examples[key].append(detail)
     for snap, rec, _ in read_segments(rzx_path):
         break
-    with NamedTemporaryFile(suffix='.z80') as t:
-        extract(rzx_path, t.name)
-        orig = _Machine(t.name)
+    with TemporaryDirectory() as td:
+        snap_path = os.path.join(td, 'start.z80')
+        extract(rzx_path, snap_path)
+        orig = _Machine(snap_path)
     st = _EState(patch)
     pic = EPicture(patch.colours)
     panel = _l2_window.__name__ and None

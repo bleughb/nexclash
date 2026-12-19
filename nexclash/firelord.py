@@ -1,18 +1,13 @@
 """Firelord prototype. Build the atlas from the player's copy of the game."""
 
-import json
 from pathlib import Path
 import struct
 
-from . import nextboot, z80tonex
+from . import enginekit, nextboot, z80tonex
 
 
 def load_profile():
-    return json.loads(
-        (
-            Path(__file__).resolve().parents[1] / "docs/profiles/firelord.json"
-        ).read_text()
-    )
+    return enginekit.load_profile('firelord')
 
 
 def packed(rows):

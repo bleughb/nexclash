@@ -307,5 +307,196 @@
  "notes": [
   "The 0x9DE0 caller paints the redefine-keys screen. The R key reaches it in the supplemental recording.",
   "Native graphics jobs replace source art during a stage. Invalidate cached poses at 0xA991 and stage setup at 0xA268."
+ ],
+ "measured": {
+  "frames": 60171,
+  "recordings": 2,
+  "whole": true,
+  "episodes": 2,
+  "ld_a_r_in_ram": [
+   7,
+   8,
+   7,
+   8
+  ],
+  "ld_a_r_run": {
+   "38598": 27239,
+   "38656": 99450,
+   "38676": 1132187,
+   "38774": 44952,
+   "39065": 51046,
+   "39272": 46532,
+   "39558": 57533,
+   "41527": 2
+  },
+  "interrupts_accepted": 27868,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw",
+   "3": "x",
+   "4": "rx",
+   "5": "rwx",
+   "6": "rw",
+   "7": "rwx"
+  },
+  "attr_writes": 839047,
+  "pace": {
+   "busy": 1204,
+   "halt": 24955,
+   "poll": 10,
+   "spin": 1697
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 47508": 24955,
+   "spin 36192": 784,
+   "spin 40165": 450,
+   "spin 36191": 234,
+   "busy 36192": 136,
+   "spin 40164": 82
+  },
+  "wait_gaps": {
+   "2": 20684,
+   "3": 2798,
+   "4": 337,
+   "5": 612,
+   "6": 131,
+   "7": 182,
+   "8": 62,
+   "9": 52,
+   "10": 31,
+   "11": 22,
+   "12": 1,
+   "13": 10,
+   "14": 6,
+   "15": 6,
+   "17": 1,
+   "18": 1,
+   "19": 1,
+   "20": 1,
+   "22": 2,
+   "25": 1,
+   "31": 1,
+   "32": 1,
+   "37": 1,
+   "40": 1,
+   "46": 1,
+   "50": 18
+  },
+  "tape": {
+   "ula_reads": 198209,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 10096280,
+   "over": 124599277
+  },
+  "xor_pcs": {},
+  "copies": {
+   "computed": 14998247,
+   "fresh": 1815064,
+   "scroll": 1865597,
+   "static": 35571313,
+   "zero": 80445336
+  },
+  "fresh_pcs": {
+   "38407": 59947,
+   "38377": 59700,
+   "38404": 59690,
+   "38397": 59648,
+   "38409": 59638,
+   "38429": 59591,
+   "38402": 59579,
+   "38399": 59573
+  },
+  "same_source": {
+   "unwritten": 11327842,
+   "written": 4371453
+  },
+  "screen_reads": {
+   "pixel draw": 10096280
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 60171 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     7,
+     8,
+     7,
+     8
+    ],
+    "ld_a_r_executed": 1458941,
+    "ld_a_r_pcs": [
+     38598,
+     38656,
+     38676,
+     38774,
+     39065,
+     39272,
+     39558,
+     41527
+    ]
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "2 recording(s), 60171 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 27868,
+    "isr_slots_touched": [
+     0,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 60171 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 839047
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": false,
+   "source": "survey",
+   "scope": "2 recording(s), 60171 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 134695557,
+    "fresh": 0.0335,
+    "same": 0.0806
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "2 recording(s), 60171 frames, every recording whole",
+   "basis": {
+    "copies": 54250221,
+    "same": 0.0806,
+    "fresh": 0.0335
+   }
+  }
  ]
 }

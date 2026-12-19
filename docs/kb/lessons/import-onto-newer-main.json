@@ -31,6 +31,9 @@
  ],
  "level": "observed",
  "area": "process",
+ "enforced_by": [
+  "tools.doccheck.stale_stamps"
+ ],
  "words": [
   "import",
   "main",

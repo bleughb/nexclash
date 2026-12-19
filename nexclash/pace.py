@@ -334,6 +334,13 @@ def selfcheck():
         lines, _ = table(prog, prog, 0x8000, 'given', moved, dupb, [], [], 2, 10, 2.0, 1, reach=[1])
         if not any('build: the probe fired twice' in ln for ln in lines):
             bad.append(('duplicate not reported', lines[1:3]))
+        # a routine made faster and not padded back (lesson fast-draw-must-pad-to-original-time): the build doing the
+        # same updates in 10% less time warns as faster than the original; the same time does not warn
+        fast = [dict(r, C=int(r['C'] * 0.9)) for r in moved]
+        for label, b, want in (('faster', fast, True), ('same pace', moved, False)):
+            lines, res = table(prog, prog, 0x8000, 'given', moved, b, [], [], 2, 10, 2.0, 1, reach=[1])
+            if res is None or ('plays faster than the original' in lines[-1]) != want:
+                bad.append(('fast build %s' % label, lines[-1]))
     finally:
         shutil.rmtree(t, ignore_errors=True)
     return bad

@@ -16,47 +16,139 @@
    {
     "name": "gb_nocheat.rzx",
     "md5": "611ba6de6e0153c602c902b6364e4939",
-    "path": "green_beret/gb_nocheat.rzx"
+    "path": "green_beret/gb_nocheat.rzx",
+    "played_by": "machine"
    },
    {
     "name": "gb_cheat.rzx",
     "md5": "0bcc05b3d80db4bceadc34612b213f59",
-    "path": "green_beret/gb_cheat.rzx"
+    "path": "green_beret/gb_cheat.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "lives",
+      "immunity"
+     ]
+    }
    },
    {
     "name": "gb_weap.rzx",
     "md5": "1c17398d4693cd650925a084aa085215",
-    "path": "green_beret/gb_weap.rzx"
+    "path": "green_beret/gb_weap.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "lives",
+      "immunity",
+      "weapon",
+      "ammo"
+     ]
+    }
    },
    {
     "name": "gb_stage4.rzx",
     "md5": "215f89d38964f24b0d34881ad1b6469d",
-    "path": "green_beret/gb_stage4.rzx"
+    "path": "green_beret/gb_stage4.rzx",
+    "played_by": "machine",
+    "machine_run": {
+     "pokes": [
+      "lives",
+      "immunity",
+      "weapon",
+      "ammo",
+      "stage poke 3"
+     ]
+    }
    },
    {
     "name": "green_beret-loading.scr",
     "md5": "3338d3e48b286e44d151d0bbee1b9391",
     "path": "green_beret/green_beret-loading.scr",
     "role": "The tape's loading screen (Green Beret (1986)(Imagine Software).tzx, as its loader leaves it): the start screen and the _loading build; not a recording."
+   },
+   {
+    "name": "green_beret_stage1_missile_base_painted.png",
+    "md5": "95450e8894f71bf9b2bf762c08418f6c",
+    "path": "green_beret/green_beret_stage1_missile_base_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage2_harbour_painted.png",
+    "md5": "e9a8585aefb06c88c7f78dab19d3416e",
+    "path": "green_beret/green_beret_stage2_harbour_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage3_bridge_painted.png",
+    "md5": "08137c3ecd058d06f1a5fa3014d17ca9",
+    "path": "green_beret/green_beret_stage3_bridge_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage4_prison_camp_painted.png",
+    "md5": "914be6044420cb626270916918b9ff86",
+    "path": "green_beret/green_beret_stage4_prison_camp_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage_intro_1_missile_base_painted.png",
+    "md5": "6dac95a111d38efc135f0f4ee3e094c0",
+    "path": "green_beret/green_beret_stage_intro_1_missile_base_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage_intro_2_harbour_painted.png",
+    "md5": "1b3018e4b79586883f5e1d4b3327658b",
+    "path": "green_beret/green_beret_stage_intro_2_harbour_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage_intro_3_bridge_painted.png",
+    "md5": "ac4359758067cbb871b30f4c0035d2dc",
+    "path": "green_beret/green_beret_stage_intro_3_bridge_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage_intro_4_prison_camp_painted.png",
+    "md5": "2160a1f66fe241c1b6a393ab2247a683",
+    "path": "green_beret/green_beret_stage_intro_4_prison_camp_painted.png",
+    "role": "The owner's painted stage or stage intro (Gamefield painting/Green Beret, 2026-12-01): the Painted scenery toggle's picture; not a recording."
+   },
+   {
+    "name": "green_beret_stage1_missile_base.png",
+    "md5": "873677580c35f59ec47e10b230caf19a",
+    "path": "green_beret/green_beret_stage1_missile_base.png",
+    "role": "Stage 1 as the game draws it, with its layout (Gamefield painting/Green Beret): the rocket noses' shape and the stage-end ground under the parked truck; not a recording."
+   },
+   {
+    "name": "green_beret_stage1_missile_base_layout.json",
+    "md5": "3f7d84923d5618969da0e07042d70e99",
+    "path": "green_beret/green_beret_stage1_missile_base_layout.json",
+    "role": "Stage 1 as the game draws it, with its layout (Gamefield painting/Green Beret): the rocket noses' shape and the stage-end ground under the parked truck; not a recording."
    }
   ]
  },
  "modules": [
   "green_beret",
   "green_beret_intro",
-  "green_beret_art"
+  "green_beret_art",
+  "green_beret_painted"
  ],
  "own_modules": [
   "green_beret",
   "green_beret_intro",
-  "green_beret_art"
+  "green_beret_art",
+  "green_beret_painted"
  ],
  "data": [
   "docs/profiles/green_beret.json",
   "asm/green_beret_hooks.asm",
-  "docs/profiles/green_beret_arcade_colours.json"
+  "docs/profiles/green_beret_arcade_colours.json",
+  "asm/green_beret_painted.asm"
  ],
- "shared_data": [],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm"
+ ],
  "rebuild": {
   "args": [
    "--no-record"
@@ -76,7 +168,7 @@
   ],
   "auto_record": false,
   "minutes": 15,
-  "note": "Pilot: scripted random-key recordings; cheats live in the RZX snapshots only. No human player."
+  "note": "Pilot: scripted random-key recordings; cheats live in the RZX snapshots only. No human player. Painted scenery (toggle): green_beret_painted.verify runs the toggle's hooks on a model Next at every hook event of each recording and reads Layer 2 back against the painting after every update."
  },
  "outputs": {
   "plain": {
@@ -98,13 +190,21 @@
   "enhanced_loading": {
    "file": "green_beret_enhanced_loading.nex",
    "md5": "75b25faf2d651d2177f7effd21496354"
+  },
+  "painted_loading": {
+   "file": "green_beret_painted_loading.nex",
+   "md5": "8511454eed82a36bb73809a4a3c4dea3"
+  },
+  "enhanced_painted_loading": {
+   "file": "green_beret_enhanced_painted_loading.nex",
+   "md5": "5e619cbac96414636451ab19c2fb1087"
   }
  },
  "repro": [],
  "status": {
   "title": "Green Beret",
   "engine_col": "green_beret (green_beret.md)",
-  "build": "Spectrum sprites have a one-pixel dark grey ring. Enhanced has black lines, transparent rims, the owner\u2019s arcade colours and the stage intro tilemap.",
+  "build": "Spectrum sprites have a one-pixel dark grey ring. Enhanced has black lines, transparent rims, the owner’s arcade colours and the stage intro tilemap.",
   "software": "Four scripted recordings per colour choice. Exact figure rasters, intro transitions and boot checks.",
   "hardware": "KS3 (System/Next 26.11a): 1.2 played by the owner 2026-11-27, good; 1.3 (no white edge, menu on the loading screen) not yet",
   "next": "Owner's KS3 test of both colour choices."
@@ -150,77 +250,135 @@
  "checked": {
   "deps": {
    "asm/green_beret_hooks.asm": "bcfe7194ccd5b9e5",
+   "asm/green_beret_painted.asm": "949ea777a14165d1",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
    "docs/profiles/green_beret.json": "b60c368bded6f07c",
    "docs/profiles/green_beret_arcade_colours.json": "84d2cbea18bbfa9c",
-   "nexclash.py": "4a87a4de972a122f",
-   "nexclash/analyse.py": "9068c7834f1f1923",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "cd9ec5c429805b01",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
-   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "9666a7f032696532",
-   "nexclash/green_beret.py": "7d1936866d526092",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "131ac1afb4a69d6b",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "6b770bafdbee3e54",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/green_beret.py": "8d4751aed56a2f9b",
    "nexclash/green_beret_art.py": "6a7774b9599110e3",
    "nexclash/green_beret_intro.py": "4a5d02b1aa610b85",
+   "nexclash/green_beret_painted.py": "db9fb6e4fe8ad3a3",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/machine.py": "9c057372f6e27d70",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
-   "nexclash/nxc.py": "d4c135babd8cd53e",
-   "nexclash/nxcout.py": "f1bf468312cb5367",
-   "nexclash/recolour.py": "f4283c653b459c57",
-   "nexclash/recorder.py": "e5b5892fa1da208b",
-   "nexclash/records.py": "6401367eddcf12a0",
-   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
-   "nexclash/rzx.py": "90008c9ca09c51bc",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/manualskip.py": "de5c11a493d098e1",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxcout.py": "f61f48519197e661",
+   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/sdauto.py": "5cdb44952a9b465f",
+   "nexclash/sdsave.py": "1ccd8bb3a3128b84",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "b1466a71781976fa",
-   "skoolkit": "10.1",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "9d561c3c421b717c",
-   "rom": "8c34d957fb2cbbd0"
+   "recipe": "b8d6ef14193d3cf0",
+   "proof": "cfb7ce7f33fcdbcc",
+   "rom": "sinclair",
+   "dispatch": "ff422c608d6ff00b"
   },
-  "date": "2026-11-27"
+  "date": "2026-12-13",
+  "accepted": "green_beret"
  },
  "verified": {
   "deps": {
    "asm/green_beret_hooks.asm": "bcfe7194ccd5b9e5",
+   "asm/green_beret_painted.asm": "949ea777a14165d1",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
    "docs/profiles/green_beret.json": "b60c368bded6f07c",
    "docs/profiles/green_beret_arcade_colours.json": "84d2cbea18bbfa9c",
-   "nexclash.py": "4a87a4de972a122f",
-   "nexclash/analyse.py": "9068c7834f1f1923",
-   "nexclash/build.py": "7a7bb03de0547247",
-   "nexclash/coloursheet.py": "cd9ec5c429805b01",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
-   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/engines.py": "9666a7f032696532",
-   "nexclash/green_beret.py": "7d1936866d526092",
+   "nexclash/analyse.py": "6f5b53f1eef456ac",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "769ec8846b4f20bb",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "094565b39393ce69",
+   "nexclash/green_beret.py": "8d4751aed56a2f9b",
    "nexclash/green_beret_art.py": "6a7774b9599110e3",
    "nexclash/green_beret_intro.py": "4a5d02b1aa610b85",
+   "nexclash/green_beret_painted.py": "db9fb6e4fe8ad3a3",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/machine.py": "9c057372f6e27d70",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
-   "nexclash/nxc.py": "d4c135babd8cd53e",
-   "nexclash/nxcout.py": "f1bf468312cb5367",
-   "nexclash/recolour.py": "f4283c653b459c57",
-   "nexclash/recorder.py": "e5b5892fa1da208b",
-   "nexclash/records.py": "6401367eddcf12a0",
-   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
-   "nexclash/rzx.py": "90008c9ca09c51bc",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxcout.py": "4350442777bd53b6",
+   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/userflow.py": "6779aabcf5d969cf",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
-   "skoolkit": "10.1",
+   "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "9d561c3c421b717c",
-   "rom": "8c34d957fb2cbbd0"
+   "recipe": "b8d6ef14193d3cf0",
+   "proof": "cfb7ce7f33fcdbcc",
+   "rom": "sinclair",
+   "dispatch": "cc39aca7c21f23f2"
   },
-  "date": "2026-11-27"
+  "date": "2026-12-10",
+  "accepted": "green_beret"
  }
 }

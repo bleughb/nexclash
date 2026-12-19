@@ -13,8 +13,10 @@ read-modify-write, the background copy). A hook after the loop shows sprite i fo
 clear-screen routine and the room draw hide them.
 """
 import collections
-import json
 import os
+
+from . import enginekit
+from .detectors import auf_wiedersehen_monty_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -52,31 +54,6 @@ CALL_SITES = {FIG_CALL, 42878}                 # CALL hook: the original CALL's 
 HOOKS = {a: s for a, s in SITES.items() if s[2] is not None}
 INTERIORS = (41524, 41525, 34895, 34896, 42879, 42880)
 CMP = list(range(0, 13)) + [14] + list(range(16, 25)) + [26, 27]   # all registers but R, T, MEMPTR
-
-
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def is_auf_wiedersehen_monty(snap):
-    """The 128K release at its figure loop: zt.Z80Snapshot (banks) or skoolkit's Snapshot (memory)."""
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    sig, a = bytes.fromhex(sg['bytes']), sg['addr']
-    banks = getattr(snap, 'banks', None)
-    if banks is None:
-        if getattr(snap, 'machine', '48K') == '48K':
-            return False
-        return bytes(snap.memory[a:a + len(sig)]) == sig
-    if not getattr(snap, 'is128', False):
-        return False
-    return bytes(banks[2][a - 0x8000:a - 0x8000 + len(sig)]) == sig
 
 
 class AufWiedersehenMontyPatch:
@@ -273,7 +250,7 @@ def _alt(patch):
 
 
 def _rw():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 

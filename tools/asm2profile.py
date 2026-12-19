@@ -2,7 +2,9 @@
 
     python tools/asm2profile.py commando              reassemble, update docs/profiles/commando.json
     python tools/asm2profile.py --check --all         reassemble every engine, compare, write nothing
-    python tools/asm2profile.py commando --add-sym show.lk   also export that symbol
+    python tools/asm2profile.py commando --add-sym show.lk   also export that symbol (needed ONCE per new
+                                                              label the engine reads: hooks.syms keeps its own
+                                                              key set, a new label is not exported by itself)
 
 Works for every profile with a "hooks" section that names its source ("source": asm/<x>.asm):
 - the pinned sjasmplus (tools/sjasmplus/pin.json) assembles it with --zxnext in a temp dir;
@@ -10,7 +12,8 @@ Works for every profile with a "hooks" section that names its source ("source": 
   already uses; new blocks upper-case);
 - hooks["syms"] keeps its own key set (plus --add-sym) and is refreshed from the symbol file,
   in the profile's existing format ("0x3600" or "3600");
-- hooks["assembled_with"] records the assembler version.
+- hooks["assembled_with"] records the assembler version;
+- hooks["sites"] = "<game>" passes the sites table of docs/sites/<game>.json as -D SITE_* / HW_* names (docs/SITES.md).
 Nothing else in the profile is touched. --check exits 1 on any difference (bytes, sizes,
 symbols, a missing/extra block) - the test for an assembler upgrade and for a stale profile.
 """
@@ -25,7 +28,9 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'sjasmplus'))
+sys.path.insert(0, ROOT)
 import sjasm  # noqa: E402
+from nexclash import sitetable  # noqa: E402
 
 PROFILES = os.path.join(ROOT, 'docs', 'profiles')
 SAVEBIN = re.compile(r'^\s*SAVEBIN\s+"([^"]+)"', re.M | re.I)
@@ -92,7 +97,9 @@ def run(name, exe, check, add_syms=()):
 
 def update_blocks(name, h, exe, check, add_syms):
     src = os.path.join(ROOT, h['source'])
-    blocks, syms = assemble(src, exe, h.get('defines', ()))
+    # "sites": "<game>" in the hooks section: the game's sites table (docs/sites) is passed as SITE_* / HW_* -D names
+    defs = list(h.get('defines', ())) + (sitetable.load(h['sites']).defines() if h.get('sites') else [])
+    blocks, syms = assemble(src, exe, defs)
     problems = []
     for key, data in blocks.items():
         old = h.get(key)
@@ -119,6 +126,9 @@ def update_blocks(name, h, exe, check, add_syms):
         elif k not in old_syms:
             problems.append('new symbol %s = %s' % (k, new_syms[k]))
     h['syms'] = new_syms
+    if not check and not new_syms and syms:     # a new engine: the profile reads no label yet (blind build test, 2026-12)
+        print('%-22s NOTE no symbol exported: hooks.syms keeps its own key set. Export each label the engine reads '
+              'once with --add-sym NAME (repeatable); it is refreshed by itself afterwards.' % name)
     ver = 'sjasmplus ' + sjasm.PIN['version']
     if h.get('assembled_with') != ver:
         if not check:
@@ -143,7 +153,11 @@ def main(argv=None):
     names = hook_profiles() if a.all else a.names
     if not names:
         ap.error('name a profile or use --all (profiles with hooks: %s)' % ', '.join(hook_profiles()))
-    exe = sjasm.find()
+    try:
+        exe = sjasm.find()
+    except sjasm.Missing as e:
+        print(e)
+        return 3
     ok = all([run(n, exe, a.check, a.add_sym) for n in names])
     return 0 if ok else 1
 

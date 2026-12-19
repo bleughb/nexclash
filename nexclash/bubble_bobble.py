@@ -18,7 +18,8 @@ import json
 import os
 
 from .hooklib import CMP_R
-from . import bubble_bobble_art as ART
+from . import enginekit, bubble_bobble_art as ART
+from .detectors import bubble_bobble_load_profile as load_profile
 
 RECORD = 'bubble_bobble'
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -107,51 +108,6 @@ RECOLOUR = {'game': RECORD, 'output': 'enhanced', 'colours': COLOURS, 'clear': T
 DEAD = 12
 UNKNOWN = 0xFF                  # bank 0, index 2: a graphic no kind lists (white; the verify counts them)
 MUTABLE = ((0xD380, 0xD500), (0xFF50, 0xFFB0))    # copies the game rewrites (games/bubble_bobble.md "Patterns")
-
-
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def is_bubble_bobble(snap):
-    """128K and the profile's signature bytes (z80tonex.Z80Snapshot or SkoolKit's Snapshot)."""
-    try:
-        sig = load_profile()['signature']
-    except (OSError, ValueError, KeyError):
-        return False
-    if not getattr(snap, 'is128', getattr(snap, 'machine', '') == '128K'):
-        return False
-    mem = _addr_reader(snap)
-    for a, hx in sig.items():
-        a = int(a, 16)
-        want = bytes.fromhex(hx)
-        if bytes(mem(a + k) for k in range(len(want))) != want:
-            return False
-    return True
-
-
-def _addr_reader(snap):
-    if hasattr(snap, 'banks') and isinstance(snap.banks, (list, dict)) and not hasattr(snap, 'ram'):
-        o7 = getattr(snap, 'port7ffd', None)
-        if o7 is None:
-            o7 = getattr(snap, 'out7ffd', 0)
-        banks = snap.banks
-        top = o7 & 7
-
-        def get(a):
-            if a < 0x8000:
-                return banks[5][a - 0x4000]
-            if a < 0xC000:
-                return banks[2][a - 0x8000]
-            return banks[top][a - 0xC000]
-        return get
-    from .simrun import addr_view
-    m = addr_view(snap)
-    return lambda a: m[a]
 
 
 def bank_of(graphic, figure=0, path='A'):
@@ -709,7 +665,7 @@ def _machines(snap, patch, tail=None):
     ns.pat[ART.RES_SLOT * 256:] = patch.look.resident       # the set-up's upload (boot_check checks the stub runs it)
     regs = list(base.registers)
     pmem = PMem(banks, base.memory.o7ffd, patch.rom_image(), patch.hpage, ns, None, site_bytes, tail, patch.pages())
-    from .dizzy6 import _rw_simulator          # writes below 0x4000 reach PMem (the hook page at slot 0)
+    from .sk import _rw_simulator          # writes below 0x4000 reach PMem (the hook page at slot 0)
     psim = _rw_simulator()(pmem, None, None, {'int_active': 0})
     psim.registers[:] = regs
     pmem.R = psim.registers
@@ -1317,7 +1273,7 @@ def verify_parallel(patch, rzx_path, stop=None, collect=0, workers=None, chunk=N
     chunk = chunk or max(500, -(-total // (workers * 2)))
     jobs = [(patch, rzx_path, s, min(chunk, total - s), collect) for s in range(0, total, chunk)]
     c, ex, states = collections.Counter(), collections.defaultdict(list), collections.defaultdict(list)
-    with mp.get_context('fork').Pool(workers) as pool:
+    with mp.get_context('fork' if 'fork' in mp.get_all_start_methods() else 'spawn').Pool(workers) as pool:
         for res in pool.imap(_chunk, jobs):
             c.update({k: v for k, v in res[0].items() if not k.startswith('hook T')})
             for k, v in res[0].items():
@@ -1388,7 +1344,7 @@ def boot_check(nex, z80, patch=None):
 def _hook_machine(patch, regs, banks, o7ffd, ns=None, hpage=None):
     """The patched machine from a captured state (the original's registers and banks): (sim, memory, NextState)."""
     from . import z80n
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     if ns is None:
         ns = NextState()
         ns.pat[ART.RES_SLOT * 256:] = patch.look.resident

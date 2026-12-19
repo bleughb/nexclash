@@ -27,6 +27,9 @@ rotor pixels (bits not in the body byte).
 """
 import os
 
+from . import enginekit
+from .detectors import cyclone_load_profile as load_profile
+
 PALETTE = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]
 BLACK = 8                                   # index 0 is transparent: black figures use 8
 HELI_BODY, SHADOW, AIRCRAFT, HELI_BUF = 0xE8E8, 0xED68, 0xDDB8, 0x6950
@@ -222,25 +225,6 @@ STOP = {0x7F72: 0x7F75, 0x7F7A: 0x7F7D, 0x5B4E: 0x5B51, 0x9281: 0x9284, 0x84D6: 
 INTERIORS = (0x7F73, 0x7F74, 0x762D, 0x762E, 0x84D7, 0x84D8, 0x8D0F, 0x8D10)   # 0x7F7B/C: NOPs
 SEQUEL = {0x762E: 0x762C}      # reached straight after its site's own instruction: counts must match
 PALETTE_ON = {1: 0x00, 2: 0xFF}                 # sprite palette 0: 1 = ink (black), 2 = mask (white)
-
-
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'cyclone.json')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def is_cyclone(snap):
-    try:
-        sg = load_profile()['signature']
-    except (FileNotFoundError, KeyError):
-        return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 class CyclonePatch:
@@ -694,7 +678,7 @@ _SIM = []
 
 def _rw():
     if not _SIM:
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         _SIM.append(_rw_simulator())
     return _SIM[0]
 

@@ -29,12 +29,24 @@ jobs:
           --per-file-ignores "nexclash/rainbow.py:F811,nexclash/rainbow_z80n.py:F811,nexclash/rainbow_z80n_sky.py:F811" .
       - name: learncheck self-check (parser, tags, distinct-game counts)
         run: python tools/learncheck.py --selfcheck
+      - name: stage_close self-check (the Stage log line)
+        run: python tools/stage_close.py --selfcheck
+      - name: poolcheck (no game imports another game's module; shared code lives in the pool)
+        run: python tools/poolcheck.py
+      - name: rulecheck (no forced fork, direct assembler binary or by-name temp file; imports and calls fit; nxc.py signatures pinned)
+        run: python tools/rulecheck.py --selfcheck && python tools/rulecheck.py
+      - name: Dependency rule (no record depends on the launcher or a development-only module; no game data)
+        run: python selftest.py --rules
+      - name: Tool checks that need no game data (the reference-dependent ones are listed as SKIPPED; audits in docs/audit_open.json are known open)
+        run: python selftest.py --tools-ci
       - name: doccheck (references, budgets, technique cards, learncheck)
         run: python tools/doccheck.py
       - name: DMA functional checks (no game data; includes no-blitter and CPU fallback)
         run: python -m nexclash.dma_check
       - name: Rainbow game tcommit DMA checks (mapped RAM, policies, stalls and negative controls)
         run: python -m nexclash.rainbow_dma_check
+      - name: Assemble the optional Next pause UI
+        run: python tools/check_pause_runtime.py
       - name: Workflow regression checks
         run: python tools/workflow_check.py
       - name: Generated views are current (STATUS.md, VERIFICATION.md checksums, verified.json)

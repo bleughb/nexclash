@@ -28,6 +28,8 @@ import collections
 import json
 import os
 
+from . import enginekit
+
 ROM_ORG = 0x386E
 ALT_PAGE = 24
 TAIL_ADDR = 0x5B00              # printer buffer: zero, never touched (scan)
@@ -66,31 +68,13 @@ SITE_KIND = {NW: 'nw', E1: 'er', E2: 'er', E3: 'er', CLS: 'cls'}
 SITE_KIND.update({a: 'at' for a in list(AT_SITES) + list(AT_LEFT)})
 SPECCY = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6,
           0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]
-SIGNATURE = (0x75D0, '79a728270dc5e51a2fa677132c10f8e1cd8575c1d979a7280f0dc5e51ab677132c10f9e1cd8575c1d918d5')
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.join(_HERE, '..')
 
 
-def _profile_path():
-    for p in (os.path.join(_ROOT, 'docs', 'profiles', 'pssst.json'), os.path.join(_HERE, 'pssst.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('pssst.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def is_pssst(snap):
-    if getattr(snap, 'machine', '48K') != '48K':
-        return False
-    sig = bytes.fromhex(SIGNATURE[1])
-    try:
-        return bytes(snap.memory[SIGNATURE[0]:SIGNATURE[0] + len(sig)]) == sig
-    except Exception:
-        return False
+    return enginekit.load_profile('pssst')
 
 
 # ---------------------------------------------------------------------------------------------
@@ -821,7 +805,7 @@ _SIM = []
 
 def _rw():
     if not _SIM:
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         _SIM.append(_rw_simulator())
     return _SIM[0]
 

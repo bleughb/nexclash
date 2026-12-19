@@ -19,12 +19,12 @@ Game facts (analysis of the reference snapshot and Dean's RZX):
   extras of 59404).
 """
 import collections
-import json
 import os
 
-ENTRY = 40576                    # USR target of the loader
+from . import enginekit
+from .detectors import renegade_PLOT as PLOT, renegade_PLOT_M as PLOT_M
+
 LOADER_PC = 7997                 # ROM PAUSE in the loader snapshot
-PLOT, PLOT_M = 55276, 55722
 PLOT_RET = {55721: PLOT, 56220: PLOT_M}
 COMMIT = 62565                   # buffer -> screen copy (game frame end)
 RESTORE = 56332                  # restore the buffer from the undo stack (right after the copy)
@@ -43,13 +43,6 @@ RGB16 = None
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'target_renegade_colours.json')
-SIG = (PLOT, bytes.fromhex('e5d52b2b7a962387577b96235fe5'))
-
-
-def is_renegade(snap):
-    a, sig = SIG
-    return snap.machine != '48K' and bytes(snap.memory[a:a + len(sig)]) == sig and \
-        bytes(snap.memory[ENTRY:ENTRY + 4]) == bytes.fromhex('f311085b')
 
 
 def cidx(c, bright):
@@ -402,16 +395,8 @@ RUNTIME = (0x000, 0xC80)         # the run-time part of H (vars, log, cache, fre
 CLIP = (0, 255, 8, 135)          # sprite clip window (ULA coordinates): screen rows 1-16
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'target_renegade.json'),
-              os.path.join(_HERE, 'target_renegade.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('target_renegade.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
+    return enginekit.load_profile('target_renegade')
 
 
 def nib_tables():
@@ -915,12 +900,12 @@ class _PatchedView(_OrigView):
 
 
 def _sim_class():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 
 def _machine(Sim, mem, regs, ns, slot=None):
-    from .rainbow import _machine as m
+    from .nextmodel import _machine as m
     return m(Sim, mem, regs, ns, slot)
 
 

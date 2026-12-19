@@ -8,6 +8,7 @@ from . import coloursheet as cs, enginekit, recolour as rc
 from . import hooklib, nextboot, rzx, simpool, z80n, z80tonex as zt
 from . import auf_wiedersehen_monty as monty
 from .build import rom48
+from .detectors import moley_christmas_load_profile as load_profile
 
 PROFILE = Path(__file__).resolve().parents[1] / 'docs/profiles/moley_christmas.json'
 CMP = hooklib.CMP_R
@@ -24,14 +25,6 @@ ROM_ORG = 0x386e
 
 def _profile_path():
     return PROFILE
-
-
-def load_profile():
-    return enginekit.load_profile('moley_christmas')
-
-
-def is_moley_christmas(snap):
-    return enginekit.signature_matches(snap, load_profile(), '48K')
 
 
 class Patch:
@@ -186,7 +179,7 @@ def build(z80, out, name, say):
     say('Patterns  : %d preloaded patterns match, 128 dirty slots hidden' % len(patch.patterns))
     screen = Path(z80).with_name('moley_loading.scr')
     if screen.exists():
-        from .booty import loading_nex
+        from .enginekit import loading_nex
         scr = screen.read_bytes()
         if hashlib.md5(scr).hexdigest() != 'b4b6127c7c6a9bdf8a57ad81ff5d686d':
             raise ValueError('Unexpected tape loading screen')
@@ -222,7 +215,7 @@ def expected_sprite(pc, get, regs, patch):
 
 def event(patch, pc, get, regs, ns, speed=0):
     """Compare up to the first untouched instruction. Both sides then run identical game code."""
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     simclass = _rw_simulator()
     orig = monty._Ov(get)
     mod = monty._OvP(get, patch.alt, patch.sitebytes)

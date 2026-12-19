@@ -1,0 +1,353 @@
+{
+ "game": "army_moves",
+ "schema": 1,
+ "machine": "128K",
+ "engine": "army_moves",
+ "inputs": {
+  "z80": "9c14e2564e3f9956ff6ff973dac77537",
+  "rzx": [
+   "e14dea10cd36b6653bbcbcdcaf505774"
+  ],
+  "coverage_revision": 2,
+  "args": [
+   3000,
+   null,
+   null,
+   6,
+   true
+  ]
+ },
+ "frames": 3001,
+ "model": "back buffer, block copy to the screen",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 2998,
+ "source_buffers": {
+  "42225": [
+   [
+    24000,
+    31103,
+    3768525
+   ]
+  ],
+  "42191": [
+   [
+    44672,
+    44927,
+    104038
+   ],
+   [
+    45120,
+    45375,
+    100972
+   ]
+  ],
+  "42082": [
+   [
+    46848,
+    46975,
+    7736
+   ]
+  ]
+ },
+ "coverage_gaps": 1,
+ "plain": {
+  "file": "army_moves.nex",
+  "tail": "tail at 0x5B00 (printer buffer never used by the game)",
+  "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
+ },
+ "outcome": "converted (docs/records/army_moves.json)",
+ "routines": [
+  {
+   "routine": 42225,
+   "role": "screen copier",
+   "pixel_bytes": 1628160,
+   "attr_bytes": 217056,
+   "block_copy_bytes": 1845216,
+   "calls": 125161,
+   "T_median": 490,
+   "fingerprint": {
+    "n": 34,
+    "full": "549c5b62f0",
+    "win": [
+     "4e6f8b860b",
+     "ac51fc0330"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 47715,
+   "role": "plotter",
+   "pixel_bytes": 73728,
+   "attr_bytes": 0,
+   "block_copy_bytes": 73716,
+   "calls": 12,
+   "T_median": 150933,
+   "fingerprint": {
+    "n": 18,
+    "full": "09076e0127",
+    "win": [
+     "14b68f126c",
+     "4fa2e2ef8c",
+     "54df7ed98e",
+     "566de43c33",
+     "6c575b7f9f",
+     "74353f31b8",
+     "77cd884b50",
+     "7f6eb89b22",
+     "9d347c4c41",
+     "a357d45777",
+     "da145b56be",
+     "dbf098b67d",
+     "f3cc4a727a"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 5676,
+   "role": "plotter",
+   "pixel_bytes": 16792,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 2099,
+   "T_median": 759,
+   "callers": 1
+  },
+  {
+   "routine": 47538,
+   "role": "plotter",
+   "pixel_bytes": 14357,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 13884,
+   "T_median": 65,
+   "fingerprint": {
+    "n": 9,
+    "full": "3485abc51d",
+    "win": [
+     "03f62ff7b0",
+     "087d181a44",
+     "3b5192871d",
+     "98d1179d1a"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 47746,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 13056,
+   "block_copy_bytes": 13039,
+   "calls": 213,
+   "T_median": 699,
+   "fingerprint": {
+    "n": 7,
+    "full": "f521ee48b7",
+    "win": [
+     "566de43c33",
+     "dbf098b67d"
+    ]
+   },
+   "callers": 12
+  },
+  {
+   "routine": 48542,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 2099,
+   "block_copy_bytes": 0,
+   "calls": 2099,
+   "T_median": 93,
+   "fingerprint": {
+    "n": 10,
+    "full": "b3db9d1ad1",
+    "win": [
+     "07f2ab0c5d",
+     "399bfc86fe",
+     "ebfe0d226f",
+     "f4ad11925b",
+     "f9f7a44c6d"
+    ]
+   },
+   "callers": 1
+  }
+ ],
+ "title": "Army Moves",
+ "doc": "army_moves.md",
+ "measured": {
+  "frames": 40623,
+  "recordings": 4,
+  "whole": true,
+  "episodes": 10,
+  "ld_a_r_in_ram": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 40579,
+  "isr_slots": {
+   "2": "rw",
+   "3": "rwx",
+   "4": "rx",
+   "5": "rwx",
+   "6": "r",
+   "7": "rw"
+  },
+  "attr_writes": 3328886,
+  "pace": {
+   "busy": 31444,
+   "spin": 9134
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "spin 48336": 2076,
+   "spin 48335": 1809,
+   "spin 48333": 1720,
+   "spin 48334": 1671,
+   "busy 42071": 857,
+   "busy 42010": 805
+  },
+  "wait_gaps": {},
+  "tape": {
+   "ula_reads": 360144,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 24863808
+  },
+  "xor_pcs": {},
+  "copies": {
+   "fresh": 8858865,
+   "static": 163482,
+   "zero": 15841461
+  },
+  "fresh_pcs": {
+   "42249": 439289,
+   "42239": 407687,
+   "42269": 385200,
+   "42259": 350296,
+   "42247": 345428,
+   "42279": 339971,
+   "42229": 334380,
+   "42267": 333169
+  },
+  "same_source": {
+   "unwritten": 81155,
+   "written": 8848092
+  },
+  "screen_reads": {
+   "attr copy": 9152,
+   "attr draw": 65195,
+   "pixel copy": 68640,
+   "pixel draw": 337865
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "4 recording(s), 40623 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "4 recording(s), 40623 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 40579,
+    "isr_slots_touched": [
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 40623 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 3328886
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "4 recording(s), 40623 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 24863808,
+    "fresh": 0.9819,
+    "same": 0.9807
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "4 recording(s), 40623 frames, every recording whole",
+   "basis": {
+    "copies": 9022347,
+    "same": 0.9807,
+    "fresh": 0.9819
+   }
+  }
+ ]
+}

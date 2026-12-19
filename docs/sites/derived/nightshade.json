@@ -1,0 +1,50 @@
+{
+ "game": "Nightshade (Ultimate Play The Game, 1985, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/nightshade.json signature, docs/kb/games/nightshade.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_c1fd",
+   "addr": "0xC1FD",
+   "bytes": "fd215ebd11ef570604c5d5788787c65c019e6ecd89d5eb1ae640c5e5c4d6e3e1",
+   "mask": "ffff0000ff0000ff00ffffffffffff00ff0000ff0000ffffff00ffffff0000ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_cb5b",
+   "addr": "0xCB5B",
+   "bytes": "cd19cbd5e57c0f0f0fe6036711005819087708e1d1c9",
+   "mask": "ff0000ffffffffffffff00ffff0000ffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_e1ad",
+   "addr": "0xE1AD",
+   "bytes": "ed73aebb31fd59060e215bf0562b5e2bd5562b5e2bd5562b5e2bd5562b5e2bd5",
+   "mask": "ffff0000ff0000ff00ff0000ffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.screen_copier_e200",
+   "addr": "0xE200",
+   "bytes": "cd48e1cdade12194f13afbbbf6475f57060ecd1de22144f01100000670",
+   "mask": "ff0000ff0000ff0000ff0000ff00ffffff00ff0000ff0000ff0000ff00",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_e59d",
+   "addr": "0xE59D",
+   "bytes": "cda8e5cdb0e53e00d3fec9",
+   "mask": "ff0000ff0000ff00ff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_e5b0",
+   "addr": "0xE5B0",
+   "bytes": "2100580100031e4718021e0073230b78b120f9c9",
+   "mask": "ff0000ff0000ff00ff00ff00ffffffffffff00ff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

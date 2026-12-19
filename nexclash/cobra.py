@@ -19,6 +19,7 @@ import json
 import os
 
 from . import enginekit
+from .detectors import cobra_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -56,17 +57,6 @@ PIDX, PENT = 0x1800, 0x1240 # the prepared-pattern store's index and entries, of
 PBASE, PIDXN = 46544, 1812  # asm PBASE / PIDXN: (address - PBASE) / 8 indexes PIDX
 SPG, NSP = 36, 6            # store pages 36-41 (banks 18-20), mapped at slot 6 only for its OTIR
 STORE_BANKS = (18, 19, 20)
-
-
-def load_profile():
-    return enginekit.load_profile('cobra')
-
-
-def is_cobra(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 def class_table(a=1, b=2):
@@ -1509,6 +1499,17 @@ def auto(a, z80, name, out, say):
     bad2 = check(spr, z80, patch, (conv[1], conv[1] + len(conv[2])))
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr),
                                           'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
+    from . import cobra_enhanced as ce
+    paint = os.path.dirname(os.path.abspath(z80))
+    if ce.present(paint):               # the painted set beside the snapshot: Enhanced colours (1.4) over the sprite build
+        enh = os.path.join(out, name + '_enhanced.nex')
+        data, info = ce.build(open(spr, 'rb').read(), paint)
+        open(enh, 'wb').write(data)
+        say('Enhanced  : %s  %s  (%d painted sprite planes; tiles city %d, country %d, factory %d; banks %s)' % (
+            os.path.basename(enh), md5(enh), info['images with colours'], info['city tiles'], info['country tiles'],
+            info['factory tiles'], info['banks added']))
+    else:
+        say('Enhanced  : none (the painted set is not beside the snapshot: nexclash/cobra_enhanced.py)')
     ok = not bad and not bad2
     states = []
     for r in list(a.rzx or []):

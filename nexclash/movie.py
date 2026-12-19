@@ -7,12 +7,13 @@ See games/movie.md for the exact source, proof scope and coverage limits.
 import copy
 from collections import Counter
 from skoolkit import CSimulator
-from . import rzx
+from . import enginekit, rzx
 import hashlib
 import json
 import os
 from pathlib import Path
 from . import hooklib, z80tonex as Z
+from .detectors import movie_load_profile as load_profile
 
 SOURCE_MD5 = 'facf9b90032759b7012abd91602b4b45'
 LOADING_SHA256 = '7fffacad76b83ba6bb939ee850c0ede6688993e00cb084712f9b955359732acd'
@@ -27,18 +28,6 @@ TRAINERS = {
     'Skip final film check': ((0x78C2,0xCD,0xAF),(0x78C3,0xF9,0),(0x78C4,0x78,0)),
     'Start with film reel': ((0xFC2E,0,11),(0xFC0A,0x22,0),(0xFC0B,0x2E,0),(0xFC0C,0xFC,0)),
 }
-
-
-def load_profile():
-    return json.loads((ROOT / 'docs/profiles/movie.json').read_text())
-
-
-def is_movie(snap):
-    sig = load_profile()['signature']
-    if getattr(snap, 'machine', '') not in ('48K', '48K/128K'):
-        return False
-    memory = snap.memory() if callable(getattr(snap, 'memory', None)) else snap.memory
-    return bytes(memory[sig['addr']:sig['addr'] + len(bytes.fromhex(sig['hex']))]) == bytes.fromhex(sig['hex'])
 
 
 def word(m, a):
@@ -248,7 +237,7 @@ def kernel_trial(memory, descriptor, live=False, shift=0):
     This validates the pixel primitive, not the not-yet-integrated game hooks.
     The cache is constructed from native source bytes and independent masks.
     """
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     from . import simpool, z80n
     data = list(memory)
     pages = {}
@@ -446,7 +435,7 @@ class DrawingMemory:
 
 def chunk_trial(memory, case, clock=0, iff=None):
     """Native original versus the complete assembled entry/body/exit hook."""
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     from . import simpool, z80n
     pc, expected, label, _ = next(c for c in CHUNKS if c[3] == case['pc'])
     kind = [c[0] for c in CHUNKS].index(pc)
@@ -1034,7 +1023,7 @@ def backend_check(recording, out, stop):
 
 def screen_check(recording, out, stop):
     """Native dirty-screen commit versus the assembled Layer 2 companion copy."""
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     from . import simpool, z80n
     cases, failures, counts = {}, [], Counter()
     syms = {k: int(v, 16) for k, v in load_profile()['hooks']['syms'].items()}
@@ -1091,7 +1080,7 @@ def screen_check(recording, out, stop):
 
 def verify_renderer(recording, assets, out=None, stop=None, patch=None, collect=0, progress=None):
     """Replay-fed complete native plot calls, preserving companion state between calls."""
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     from . import simpool, z80n
     if out is not None:
         out = Path(out); out.mkdir(parents=True, exist_ok=True)
@@ -1274,7 +1263,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
 def state_trial(patch, state, clock=0, iff=0, core=0x33, hardware_im2=0, dma=True, raw=False):
     """Replay a captured complete hook with the supplied build's own code/tables."""
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     from . import simpool, z80n
     mem = copy.deepcopy(state['memory'])
     # Restore run-time data first, then the tested build, never the good tables.

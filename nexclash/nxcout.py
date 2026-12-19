@@ -1,6 +1,6 @@
 """The .nxc output of the user-facing builds: `patch`, `new` and `auto` (refactor plan 23). GPL-3.0-or-later.
 
-A build writes GAME.nxc beside its report: the file to share. It holds the sprite build as a patch that needs the
+A packaged build writes GAME.nxc and its data-only GAME.nxcr beside its report. GAME.nxc is the playable patch. It holds the sprite build as a patch that needs the
 player's own copy of the game; the loader and the card setup are at github.com/jattree/nxc. The packager is that
 repository's tools/nxc.py, vendored unmodified as nexclash/nxc.py (THIRD-PARTY-NOTICES); this module only feeds its
 `make` path, which proves the .nxc rebuilds the .nex byte for byte before it writes anything, and checks that again.
@@ -38,8 +38,8 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ZX0_SRC = os.path.join(ROOT, 'tools', 'zx0')
 NXC_PIN = {'repo': 'https://github.com/jattree/nxc', 'path': 'tools/nxc.py',
-           'commit': 'dc3c04146a57ca4ad6290b8afc07333d07326405',
-           'sha256': '085c53b25bb6b406a589a8765eff50c46534adfceffa147f07ec2ccf0895a8de'}
+           'commit': '01dd5fd92429efda74b0b6c4dc67c578e3a9f0d3',
+           'sha256': '43be8b1d79bd8b09dce61da1c942eb0c2ad4aeab3e88f5dbc03a4c91dc67c3e3'}
 VERSION = '1.0'
 SHARE = 'github.com/jattree/nxc'
 NAME_MAX = 32                   # what a loader keeps of a credit name (nxc.CREDIT_NAME)
@@ -53,8 +53,8 @@ def md5(p):
 
 def add_args(p):
     g = p.add_argument_group('.nxc output (nexclash/nxcout.py)')
-    g.add_argument('--nex', action='store_true', help='keep the .nex files too (default: GAME.nxc and the report)')
-    g.add_argument('--no-nxc', action='store_true', help='no .nxc: the .nex files only, as before')
+    g.add_argument('--nex', action='store_true', help='keep the .nex files too (default: GAME.nxc, GAME.nxcr and the report)')
+    g.add_argument('--no-nxc', action='store_true', help='skip both .nxc and .nxcr, keeping the .nex builds')
     g.add_argument('--patch-by', help='your name for the menu credit; saved once for later builds ($NEXCLASH_PATCH_BY also works)')
     g.add_argument('--title', help='the game\'s title in the .nxc (default: the game nexclash knows the snapshot as)')
     g.add_argument('--publisher', help='the menu\'s publisher line, such as "Ocean, 1986"')
@@ -179,8 +179,8 @@ def _verified():
 
 
 def _records():
-    from nexclash import records
-    return records.all_records()
+    from nexclash import recstore
+    return recstore.all_records()
 
 
 def title(a, z80, h):
@@ -412,6 +412,52 @@ def _run(nxc, argv):
     return log.getvalue().splitlines()
 
 
+def language_options(profile, colours):
+    """The native build is English. Require a reference for each translated graphics route. `stock` (the English
+    original-graphics build) is optional: a game with no colour to clash (a monochrome one) offers no Original graphics."""
+    if not profile:
+        return [], colours
+    stock = 'Original graphics'
+    if stock in colours:
+        raise ValueError('Declare Original graphics through the language profile only')
+    if not profile.get('translations'):
+        raise ValueError('The language profile needs translated reference builds')
+    argv = ['--game-language', 'en', '--game-language-name', 'English']
+    if profile.get('stock'):
+        colours = {**colours, stock: profile['stock']}
+        argv.append('--stock-graphics')
+    for language, item in profile['translations'].items():
+        if language.casefold() == 'english' or not item.get('code'):
+            raise ValueError('Each alternate language needs a distinct name and a language code')
+        if set(item.get('builds', {})) != {None, *colours}:
+            raise ValueError('Supply a reference build for every graphics choice for ' + language)
+        argv += ['--language', '%s=%s' % (language, item['builds'][None]),
+                 '--language-code', '%s=%s' % (language, item['code'])]
+    return argv, colours
+
+
+def verify_languages(profile, data, game, colours):
+    from pathlib import Path
+    from . import nxc
+    stock = 'Original graphics'
+    if profile.get('stock') and nxc.stock_graphics(data) != stock:
+        raise ValueError('Missing original-graphics profile on the packaged patch')
+    if not profile.get('stock') and nxc.stock_graphics(data):
+        raise ValueError('An original-graphics profile the language profile does not declare')
+    if (nxc.inf1_value(data, 'game_language_name') != b'English'
+            or nxc.inf1_value(data, 'game_language') != b'en'
+            or {e['name'].decode('ascii') for e in nxc.offered(data, nxc.KIND_LANGUAGE)} != set(profile['translations'])):
+        raise ValueError('Packaged language choices differ from the language profile')
+    if profile.get('stock') and nxc.apply(data, game=game, colours=stock) != Path(profile['stock']).read_bytes():
+        raise ValueError('Original graphics differs from its English reference')
+    for language, item in profile['translations'].items():
+        for colour in (None, *colours):
+            rebuilt = nxc.apply(data, game=game, colours=colour, language=language)
+            if rebuilt != Path(item['builds'][colour]).read_bytes():
+                raise ValueError('Translation differs from its reference: %s / %s' %
+                                 (language, colour or 'base graphics'))
+
+
 def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=None, needs=()):
     """GAME.nxc from the sprite build, its colour sets {SET: .nex path}, its toggles {NAME: (.nex path, logic, what,
     {SET: .nex path})} and the .z80, through nxc.py make (+ import-pok); checks = the run's structured status (PRF1);
@@ -420,6 +466,7 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
     from nexclash import nxc
     nxc.ZX0_DIR = zx0_dir()
     colours, toggles = colours or {}, toggles or {}
+    toggles, skip_sites = _skip_in_make(a, z80, out, spr, colours, toggles, say)
     h, spr_md5 = md5(z80), md5(spr)
     t = title(a, z80, h)
     who, where = patch_by(a)
@@ -434,6 +481,8 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
     ver = version_of(h, spr_md5)
     dst = os.path.join(out, name + '.nxc')
     argv = ['make', spr, z80, '-o', dst, '--file', tfile, '--patch-version', ver]
+    lang_args, colours = language_options(getattr(a, 'nxc_language_profile', None), colours)
+    argv += lang_args
     if getattr(a, 'nxc_rom', None):
         argv += ['--rom', str(a.nxc_rom)]
     for k, f in colours.items():
@@ -442,6 +491,8 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
         argv += ['--toggle-logic' if logic else '--toggle', '%s=%s' % (k, f)]
     for x, y in needs:
         argv += ['--needs', '%s=%s' % (x, y)]
+    if getattr(a, 'nxc_no_cap', False):        # the builder's options may all be on together (OPR1 with no rule)
+        argv += ['--no-cap']
     argv += ['--title', t] if t else []
     argv += ['--publisher', a.publisher] if getattr(a, 'publisher', None) else []
     argv += ['--patch-by', who] if who else []
@@ -471,6 +522,17 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
         screen = 'its loading screen while patching (build_screen=nex)'
     except nxc.Wrong:
         screen = None
+    pack = getattr(a, 'nxc_pack', None)
+    if pack:                                    # a picture pack beside the patch (nexclash/nxb.py declare): INF1 nxb,
+        from . import nxb                       # after every menu key: build_screen above is the last one set here
+        pack['inf1'] = nxb.inf1_value(pack['game_id'], pack['fits'], nxb.pack_toggle(f, pack['toggle']), pack['bank'],
+                                      pack['offset'])
+        g = nxb.set_inf1(f, game, pack['inf1'])
+        if nxc.apply(g, game=game) != nxc.apply(f, game=game):
+            os.remove(dst)
+            raise ValueError('INF1 nxb changed what the patch gives')
+        f = g
+        open(dst, 'wb').write(f)
     if nxc.apply(f, game=game) != open(spr, 'rb').read():
         os.remove(dst)
         raise ValueError('applied to %s it does not give %s' % (os.path.basename(z80), os.path.basename(spr)))
@@ -516,8 +578,20 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
         say('            cheats: %s' % cheats)
     if screen:
         say('            shows ' + screen)
+    if pack:
+        say('            picture pack: %s reads the .nxb beside the patch (%s, %s); INF1 nxb=%s' % (
+            pack['toggle'], pack['fits'], pack['codec'], pack['inf1']))
+        if pack.get('path'):
+            say('            NOT FOR RELEASE: the pack path is written into the builds (%s)' % pack['path'])
     if tnote:
         say('            note: ' + tnote)
+    if skip_sites:                              # added for a tape_packager (_skip_in_make): off / on / only the sites
+        from nexclash import manualskip
+        tf, _lg, _w, cs = toggles[manualskip.MENU]
+        probs = check_skip_toggle(dst, z80, spr, colours, {manualskip.MENU: (tf, cs)}, skip_sites, say)
+        if probs:
+            os.remove(dst)
+            raise ValueError('; '.join(probs))
     return dst
 
 
@@ -526,7 +600,14 @@ def package(a):
     manifest (manifest(), selection()): the default or its loading variant and every colour set, each checked on
     read-back. Without --nex only the .nex files the .nxc holds are removed; every other output is kept and named.
     -> the .nxc path or None."""
+    from .machine import Refused
     if getattr(a, 'no_nxc', False):
+        stem = os.path.splitext(os.path.basename(a.z80))[0]
+        folder = a.out or os.path.join(os.path.dirname(os.path.abspath(a.z80)), stem + '_nexclash')
+        report = os.path.join(folder, stem + '_report.txt')
+        if os.path.isfile(report):
+            with open(report, 'a') as f:
+                f.write('NXC       : disabled for this build\n')
         return None
     maker = getattr(a, 'tape_packager', make)
     if getattr(a, 'tape', None) and maker is make:  # a tape-set build: the .nxc's targets are the tapes, not the start state
@@ -555,11 +636,78 @@ def package(a):
     elif 'FAILED' in rep or 'MISMATCH' in rep or any(c['status'] == 'fail' for c in (ck or {}).get('checks', [])):
         lines.append('NXC       : not made - the build failed its checks (its .nex files are kept)')
     else:
+        sites = None
         try:
-            dst = maker(a, z80, out, name, os.path.join(out, main), rep, lines.append,
-                       {k: os.path.join(out, f) for k, f in sets.items()},
-                       {k: (os.path.join(out, f), lg, w, {c: os.path.join(out, g) for c, g in cs.items()})
-                        for k, (f, lg, w, cs) in tgl.items()}, ck, m.get('needs', ()))
+            if maker is make:                   # a .z80 target: the manual-check skip as a toggle (add_manual_skip)
+                sites = add_manual_skip(z80, out, name, m, lines.append)
+                if sites:
+                    tgl, tskip = toggle_selection(m, sets)
+                    skip += tskip
+        except (ValueError, OSError) as e:
+            lines.append('NXC       : %s not offered - %s' % (_skip_menu(), e))
+        try:
+            from . import nxcr
+            from pathlib import Path
+            with tempfile.TemporaryDirectory(dir=out) as staging:
+                produced = maker(a, z80, staging, name, os.path.join(out, main), rep, lines.append,
+                                 {k: os.path.join(out, f) for k, f in sets.items()},
+                                 {k: (os.path.join(out, f), lg, w, {c: os.path.join(out, g) for c, g in cs.items()})
+                                  for k, (f, lg, w, cs) in tgl.items()}, ck, m.get('needs', ()))
+                if maker is make:
+                    for x in check_main_off(produced, z80) + check_skip_toggle(
+                            produced, z80, os.path.join(out, main), {k: os.path.join(out, f) for k, f in sets.items()},
+                            {k: (os.path.join(out, f), {c: os.path.join(out, g) for c, g in cs.items()})
+                             for k, (f, _lg, _w, cs) in tgl.items()}, sites, lines.append):
+                        raise ValueError(x)
+                destination = Path(out) / Path(produced).name
+                try:
+                    patch_bytes = Path(produced).read_bytes()
+                    languages = getattr(a, 'nxc_language_profile', None)
+                    if languages:
+                        _, routes = language_options(languages, sets)
+                        media = getattr(a, 'nxcr_media', [z80])
+                        raw = [Path(p).read_bytes() for p in media]
+                        from . import nxc
+                        game = raw[0] if len(raw) == 1 else nxc.FileSet(raw, [nxc.kind_of_name(p) for p in media])
+                        verify_languages(languages, patch_bytes, game, routes)
+                    pack = getattr(a, 'nxc_pack', None)
+                    packs = pack_name = None
+                    if pack:                    # the .nxb ships beside the .nxc, with its stem
+                        from . import nxb
+                        pack_name = destination.stem + '.nxb'
+                        (Path(out) / pack_name).write_bytes(pack['data'])
+                        packs = [nxb.nxcr_record(pack, pack_name)]
+                    # a.nxcr_pending: the recipe's pending assets (those the nxc tools do not export yet, such as a
+                    # picture pack's entries), or a callable (the patch's bytes, the .nxb's file name or None) -> them,
+                    # for games whose views are named by stream number, known once the patch is made;
+                    # a.nxcr_coverage: nxcr.create's coverage hook
+                    pending = getattr(a, 'nxcr_pending', None)
+                    recipe = nxcr.publish(destination, patch_bytes,
+                                          getattr(a, 'nxcr_media', [z80]),
+                                          declarations=getattr(a, 'nxcr_features', {}),
+                                          descriptions={k: v[2] for k, v in tgl.items()}, packs=packs,
+                                          pending=pending(patch_bytes, pack_name) if callable(pending) else pending,
+                                          coverage=getattr(a, 'nxcr_coverage', None))
+                except (ImportError, OSError, ValueError) as e:
+                    reason = str(e)
+                    if isinstance(e, ImportError):
+                        reason += '; install the export dependencies with python -m pip install -r requirements.txt'
+                    message = 'NXC pair not published: %s (the .nex inputs are kept)' % reason
+                    if os.path.exists(rp):
+                        with open(rp, 'a') as report:
+                            report.write(message + '\n')
+                    raise Refused(message) from e
+                dst = str(destination)
+                lines.append('NXCR      : ' + recipe.name)
+                if packs:
+                    lines.append('NXB       : %s  %d bytes, %d entries, SHA-256 %s: ship it beside the .nxc' % (
+                        packs[0]['file'], packs[0]['size'], len(packs[0]['entries']), packs[0]['sha256']))
+                lines.append('NXC SHA256: ' + nxcr.digest(patch_bytes))
+                doc = json.loads(recipe.read_bytes())
+                lines.append('            verified layouts %d, mapped assets %d, features without mapped assets %d' % (
+                    len(doc['views']), len(doc['assets']), sum(not f.get('assets') for f in doc['features'].values())))
+        except Refused:
+            raise
         except (ValueError, OSError, RuntimeError, subprocess.SubprocessError, SystemExit) as e:
             lines.append('NXC       : not made - %s (the .nex files are kept)' % e)
     if dst:
@@ -573,6 +721,16 @@ def package(a):
                 os.remove(os.path.join(out, f))
             lines.append('            removed %s: the .nxc holds them (--nex keeps the .nex files)' % ', '.join(held))
         why = dict(skip)
+        profile = getattr(a, 'nxc_language_profile', None)
+        if profile:
+            from pathlib import Path
+            references = {Path(profile['stock']).resolve()} if profile.get('stock') else set()
+            for translation in profile['translations'].values():
+                references.update(Path(p).resolve() for p in translation['builds'].values())
+            checked_refs = [f for f in kept if (Path(out) / f).resolve() in references]
+            if checked_refs:
+                lines.append('            verified language references kept: ' + ', '.join(checked_refs))
+                kept = [f for f in kept if f not in checked_refs]
         if kept:
             lines.append('            kept %s: not in the .nxc' % ', '.join(
                 '%s (%s)' % (f, why.get(f) or ('the plain conversion' if f == m['plain'] else
@@ -582,6 +740,328 @@ def package(a):
     if os.path.exists(rp):
         open(rp, 'a').write('\n'.join(lines) + '\n')
     return dst
+
+
+# ------------------------------------------------------------------------- "Skip manual check" on every build
+
+SKIP_SUFFIX = '_skipmanual'     # NAME_sprites.nex -> NAME_sprites_skipmanual.nex (the SD path names its own: sdauto)
+
+
+def _skip_menu():
+    from nexclash import manualskip
+    return manualskip.MENU
+
+
+def nex_offsets(d):
+    """{16K bank: file offset of its first byte} of a .nex (nxc.ORDER, after the header and any screen)."""
+    from nexclash import nxc
+    nxc.check_nex(d)
+    off, out = 512 + nxc.screen_size(d[10]), {}
+    for b in nxc.ORDER:
+        if d[18 + b]:
+            out[b] = off
+            off += nxc.BANK
+    if off > len(d):
+        raise ValueError('the .nex is shorter than the banks it lists')
+    return out
+
+
+def skip_nex(d, sites):
+    """A finished build d (.nex bytes) with the manual-check skip written at the snapshot's sites (manualskip.find on
+    the .z80) -> (bytes, [file offsets of the bytes changed]); ValueError when the build does not hold them. Engines
+    move and patch code, so each site must be found again in the build itself, by manualskip.find on its own banks:
+    the same kind, bank, offset and original bytes, the routine's whole shape around it unchanged. Nothing else is
+    written, and nothing is moved: the .nex only, never the player's game."""
+    from nexclash import manualskip
+    at = nex_offsets(d)
+    banks = {b: bytes(d[o:o + 0x4000]) for b, o in at.items()}
+    have = set(manualskip.find(manualskip._Snap(banks)))
+    miss = [s for s in sites if s not in have]
+    if miss:
+        raise ValueError('the build does not hold the check as the snapshot has it (%s)' % ', '.join(
+            '%s bank %d 0x%04X' % (k, b, o) for k, b, o, _x, _y in miss))
+    out, pos = bytearray(d), []
+    for _k, b, o, orig, new in sites:
+        p = at[b] + o
+        if bytes(out[p:p + len(orig)]) != orig:         # two sites over one another: never in manualskip's kinds
+            raise ValueError('bank %d 0x%04X: not the original bytes' % (b, o))
+        out[p:p + len(new)] = new
+        pos += [p + i for i in range(len(new)) if orig[i] != new[i]]
+    return bytes(out), sorted(pos)
+
+
+def _snapshot_sites(z80):
+    """manualskip's sites in the .z80 the build was made from -> [] for anything else (a tape set, a .sna)."""
+    from nexclash import manualskip
+    if not str(z80).lower().endswith('.z80'):
+        return []
+    try:
+        from nexclash import z80tonex
+        return manualskip.find(z80tonex.Z80Snapshot(str(z80)))
+    except (ValueError, IndexError, OSError):
+        return []
+
+
+def add_manual_skip(z80, out, name, m, say):
+    """The owner's decision (2026-12-12): every build of a snapshot with a manual check manualskip finds offers
+    "Skip manual check", a logic toggle off by default, whatever made it (a dedicated engine, a generic sprite build,
+    the SD build). The SD build declares its own (sdauto, built from the patched snapshot): nothing is added then.
+    Otherwise each build the .nxc carries (the main one, default or loading, and each colour set) gets a twin
+    NAME_..._skipmanual.nex, written by skip_nex from the finished file, added to the manifest m as the toggle. The
+    base builds are not touched. Every build carried must hold the sites as the snapshot has them, the engine's own
+    toggles too (else their changes and the skip could overlap): if any does not, no toggle, a report line says why.
+    -> the sites, or None when nothing is added."""
+    from nexclash import manualskip, nxc
+    if manualskip.MENU in m['toggles']:
+        return None
+    sites = _snapshot_sites(z80)
+    if not sites:
+        return None
+    v = 'loading' if m['loading'] is not None else 'default'
+    main = m[v]
+    if main is None:
+        return None
+    where = '%s at %s' % (', '.join(sorted({s[0] for s in sites})),
+                          ', '.join('bank %d 0x%04X' % (s[1], s[2]) for s in sites))
+    if len(m['toggles']) >= nxc.TOGGLES_MAX:
+        say('NXC       : %s not offered (%s): the build already has %d toggles, the most a .nxc offers' % (
+            manualskip.MENU, where, nxc.TOGGLES_MAX))
+        return None
+    carried = {None: main}
+    carried.update({k: c[v] for k, c in m['colours'].items() if c[v]})
+    others = [f for t in m['toggles'].values() for f in [t[v]] + [c[v] for c in t['colours'].values()] if f]
+    made = {}
+    try:
+        for f in others:
+            skip_nex(open(os.path.join(out, f), 'rb').read(), sites)
+        for k, f in carried.items():
+            data, _pos = skip_nex(open(os.path.join(out, f), 'rb').read(), sites)
+            made[k] = f[:-4] + SKIP_SUFFIX + '.nex'
+            with open(os.path.join(out, made[k]), 'wb') as g:
+                g.write(data)
+    except ValueError as e:
+        for f in made.values():
+            os.remove(os.path.join(out, f))
+        say('NXC       : %s not offered (%s in the snapshot): %s' % (manualskip.MENU, where, e))
+        return None
+    t = {'logic': True, 'what': manualskip.WHAT, 'default': None, 'loading': None,
+         'colours': {k: {'default': None, 'loading': None} for k in made if k}}
+    t[v] = made[None]
+    for k in made:
+        if k:
+            t['colours'][k][v] = made[k]
+    m['toggles'][manualskip.MENU] = t
+    say('NXC       : %s: %s (%s), the toggle off by default; each build carried holds the check as the '
+        'snapshot has it' % (manualskip.MENU, made[None], where))
+    return sites
+
+
+def check_skip_toggle(f, z80, main, colours, toggles, sites, say):
+    """After make: the .nxc's "Skip manual check" toggle, if it has one, gives the base build with the option off and
+    exactly skip_nex(base) with it on, for the main build and each colour set: the two differ only in the sites'
+    bytes. Holds for the SD path's toggle (sdauto builds it from the patched snapshot) as for add_manual_skip's.
+    toggles: {NAME: (file, {SET: file})} as make had them. -> problems."""
+    from nexclash import manualskip, nxc
+    if manualskip.MENU not in toggles:
+        return []
+    sites = sites or _snapshot_sites(z80)
+    if not sites:
+        return ['%s offered, but the snapshot has no manual check' % manualskip.MENU]
+    data, game = open(f, 'rb').read(), open(z80, 'rb').read()
+    tf, tcs = toggles[manualskip.MENU]
+    probs = []
+    for c, base_f, skip_f in [(None, main, tf)] + [(c, colours[c], g) for c, g in sorted(tcs.items())]:
+        base = open(base_f, 'rb').read()
+        off = nxc.apply(data, game=game, colours=c)
+        on = nxc.apply(data, game=game, colours=c, toggles=[manualskip.MENU])
+        want, pos = skip_nex(base, sites)
+        diff = [i for i in range(min(len(off), len(on))) if off[i] != on[i]]
+        what = ' with colour set %s' % c if c else ''
+        if off != base:
+            probs.append('%s off%s: not %s' % (manualskip.MENU, what, os.path.basename(base_f)))
+        if on != want or on != open(skip_f, 'rb').read():
+            probs.append('%s on%s: not %s written at the sites' % (manualskip.MENU, what, os.path.basename(base_f)))
+        if len(off) != len(on) or diff != pos:
+            probs.append('%s%s: off and on differ at %d bytes, the sites at %d' % (manualskip.MENU, what, len(diff), len(pos)))
+        if not probs:
+            say('            %s%s: off gives %s, on gives it with only the %d site bytes changed (%s)' % (
+                manualskip.MENU, what, os.path.basename(base_f), len(pos),
+                ', '.join('%s bank %d 0x%04X' % (k, b, o) for k, b, o, _x, _y in sites)))
+    return probs
+
+
+def check_main_off(f, z80):
+    """An SD-only patch (main line "SD Card Support", sdauto.FIX_LABEL): the main line starts on (the format: every
+    menu's main line starts [ ON]), and off it gives the player's own game file exactly, which the Next then loads as
+    the plain conversion. -> problems."""
+    from nexclash import nxc, sdauto
+    data = open(f, 'rb').read()
+    if nxc.fix_label(data) != sdauto.FIX_LABEL:
+        return []
+    game = open(z80, 'rb').read()
+    if nxc.original_with_pokes(data, game, []) != game:
+        return ['%s off does not give %s itself' % (sdauto.FIX_LABEL, os.path.basename(z80))]
+    return []
+
+
+# ------------------------------------------- "Skip manual check" for tape packagers and engines' release commands
+# The owner's decision (2026-12-13): builds whose .nxc an engine makes itself (a tape_packager, a release command such
+# as `python -m nexclash.cauldron_2 nxc`) offer the toggle as every other build does, wherever manualskip finds a
+# check in the state the build starts from (the snapshot, or a tape target's --start). No site: nothing changes.
+
+def skip_twins(state, builds, folder, say, others=()):
+    """manualskip's sites in state (the .z80 the build starts from) and a twin of each build in builds {key: .nex
+    path} with them written (skip_nex), in folder; every build in others (ones the .nxc also holds) must hold the sites
+    too. -> (sites, {key: twin path}); (None, {}) with no site, or with a line said when a build does not hold them."""
+    from nexclash import manualskip
+    sites = _snapshot_sites(state)
+    if not sites:
+        return None, {}
+    where = '%s at %s' % (', '.join(sorted({s[0] for s in sites})),
+                          ', '.join('bank %d 0x%04X' % (s[1], s[2]) for s in sites))
+    made = {}
+    try:
+        for f in others:
+            skip_nex(open(f, 'rb').read(), sites)
+        for k, f in builds.items():
+            data, _pos = skip_nex(open(f, 'rb').read(), sites)
+            made[k] = os.path.join(folder, os.path.basename(f)[:-4] + SKIP_SUFFIX + '.nex')
+            with open(made[k], 'wb') as g:
+                g.write(data)
+    except ValueError as e:
+        for f in made.values():
+            os.remove(f)
+        say('NXC       : %s not offered (%s in the start state): %s' % (manualskip.MENU, where, e))
+        return None, {}
+    say('NXC       : %s: %s (%s), the toggle off by default; each build carried holds the check as the start '
+        'state has it' % (manualskip.MENU, os.path.basename(made[None]), where))
+    return sites, made
+
+
+def _skip_in_make(a, z80, out, spr, colours, toggles, say):
+    """nxcout.make called by an engine's tape_packager (nxcout.package's own make path adds the toggle before make,
+    add_manual_skip): the toggle added here the same way, twins in out. -> (toggles, sites or None)."""
+    from nexclash import manualskip
+    if not getattr(a, 'tape_packager', None) or manualskip.MENU in toggles:
+        return toggles, None
+    if len(toggles) >= _toggles_max():
+        if _snapshot_sites(z80):
+            say('NXC       : %s not offered: the build already has %d toggles, the most a .nxc offers' % (
+                manualskip.MENU, len(toggles)))
+        return toggles, None
+    others = [x for f, _lg, _w, cs in toggles.values() for x in [f] + list(cs.values())]
+    sites, made = skip_twins(z80, dict({None: spr}, **colours), out, say, others)
+    if not sites:
+        return toggles, None
+    toggles = dict(toggles)
+    toggles[manualskip.MENU] = (made[None], True, manualskip.WHAT, {k: f for k, f in made.items() if k})
+    return toggles, sites
+
+
+def _toggles_max():
+    from nexclash import nxc
+    return nxc.TOGGLES_MAX
+
+
+def nxc_make(z80, nex, target, info, say=None, **kw):
+    """nxc.make for an engine's own packager or release command, with "Skip manual check" added when manualskip finds
+    a check in the start state (kw's start for a tape target, else the .z80 itself) and every build the .nxc holds
+    (nex, its colour and language sets, its toggles) holds it unchanged: a twin of nex with the sites written goes in
+    as a logic toggle with its PRF1 toggle_N line. Afterwards the .nxc must give nex with the option off and the twin
+    with it on, differing only in the sites' bytes, for each colour set too. With no site (or one a build does not
+    hold: a line says why) the call is nxc.make's own, unchanged. -> nxc.make's (patch, stats)."""
+    from nexclash import manualskip, nxc
+    paths = list(z80) if isinstance(z80, (list, tuple)) else [z80]
+    toggles = dict(kw.get('toggles') or {})
+    state = kw.get('start') or paths[0]
+    if manualskip.MENU in toggles or not _snapshot_sites(state):
+        return nxc.make(z80, nex, target, info, **kw)
+    say = say or print
+    if len(toggles) >= nxc.TOGGLES_MAX:
+        say('NXC       : %s not offered: the build already has %d toggles, the most a .nxc offers' % (
+            manualskip.MENU, len(toggles)))
+        return nxc.make(z80, nex, target, info, **kw)
+    path_of = lambda v: v[0] if isinstance(v, tuple) else v
+    colours = {k: path_of(v) for k, v in (kw.get('colours') or {}).items()}
+    others = list(colours.values()) + [path_of(v) for v in (kw.get('languages') or {}).values()] + \
+        [p for p, _lg in toggles.values()]
+    with tempfile.TemporaryDirectory() as d:
+        sites, made = skip_twins(state, {None: str(nex)}, d, say, [str(x) for x in others])
+        if not sites:
+            return nxc.make(z80, nex, target, info, **kw)
+        n = sum(1 for _p, lg in toggles.values() if lg) + 1        # nxc.make numbers logic toggles in order
+        proof = dict(kw.get('proof') or {})
+        proof['toggle_%d' % n] = _ascii('%s; the build with only the check\'s site bytes changed, checked on read-back'
+                                        % manualskip.WHAT)
+        toggles[manualskip.MENU] = (made[None], True)
+        f, stats = nxc.make(z80, nex, target, info, **dict(kw, toggles=toggles, proof=proof))
+        _check_skip_nxc(f, paths, str(nex), colours, sites, say)
+        return f, stats
+
+
+def _check_skip_nxc(f, paths, nex, colours, sites, say):
+    """The .nxc f (bytes) made with "Skip manual check": applied to the game (paths: its file, or a set of tapes) it
+    gives nex with the option off and skip_nex(nex) with it on, the two differing only in the sites' bytes; each
+    colour set {NAME: .nex path} the same way. ValueError otherwise."""
+    from nexclash import manualskip, nxc
+    datas = [nxc.read_file(p) for p in paths]
+    game = datas[0] if len(paths) == 1 else nxc.FileSet(datas, [nxc.kind_of_name(p) for p in paths])
+    probs, count = [], None
+    for c, base_f in [(None, nex)] + sorted(colours.items()):
+        base = open(base_f, 'rb').read()
+        want, pos = skip_nex(base, sites)
+        count = len(pos) if count is None else count
+        off = nxc.apply(f, game=game, colours=c)
+        on = nxc.apply(f, game=game, colours=c, toggles=[manualskip.MENU])
+        diff = [i for i in range(min(len(off), len(on))) if off[i] != on[i]]
+        if off != base or on != want or len(off) != len(on) or diff != pos:
+            probs.append('%s%s: off is %s, on is %s, they differ at %d bytes, the sites at %d' % (
+                manualskip.MENU, ' with colour set %s' % c if c else '', 'the build' if off == base else 'not the build',
+                'the build with the sites written' if on == want else 'not that', len(diff), len(pos)))
+    if probs:
+        raise ValueError('; '.join(probs))
+    say('            %s: off gives %s, on gives it with only the %d site bytes changed%s' % (
+        manualskip.MENU, os.path.basename(nex), count, ' (each colour set too)' if colours else ''))
+
+
+def run_make(nxc, argv, say=None):
+    """_run(nxc, argv) for an engine's `nxc.py make NEX GAME ... -o OUT` (tape targets with --start), with "Skip
+    manual check" added as nxc_make adds it: when manualskip finds a check in the start state (--start, else GAME) and
+    every build the command names holds it, --toggle-logic with a twin of NEX and its PRF1 toggle_N line are added,
+    and the written .nxc is checked off / on. With no site argv runs unchanged. -> _run's lines."""
+    import argparse
+    from nexclash import manualskip
+    if argv[:1] != ['make']:
+        return _run(nxc, argv)
+    ap = argparse.ArgumentParser(add_help=False)
+    ap.add_argument('nex'); ap.add_argument('game'); ap.add_argument('-o', '--output')
+    ap.add_argument('--start'); ap.add_argument('--also', action='append', default=[])
+    for x in ('--colours', '--language', '--toggle', '--toggle-logic'):
+        ap.add_argument(x, action='append', default=[])
+    a, _rest = ap.parse_known_args(argv[1:])
+    named = lambda items: dict(x.split('=', 1) for x in items)
+    toggles = dict(named(a.toggle), **named(a.toggle_logic))
+    state = a.start or a.game
+    if manualskip.MENU in toggles or not _snapshot_sites(state):
+        return _run(nxc, argv)
+    say = say or print
+    if len(toggles) >= nxc.TOGGLES_MAX:
+        say('NXC       : %s not offered: the build already has %d toggles, the most a .nxc offers' % (
+            manualskip.MENU, len(toggles)))
+        return _run(nxc, argv)
+    colours = named(a.colours)
+    with tempfile.TemporaryDirectory() as d:
+        sites, made = skip_twins(state, {None: a.nex}, d, say,
+                                 list(colours.values()) + list(named(a.language).values()) + list(toggles.values()))
+        if not sites:
+            return _run(nxc, argv)
+        n = len(a.toggle_logic) + 1                 # nxc.make numbers logic toggles in order
+        lines = _run(nxc, list(argv) + [
+            '--toggle-logic', '%s=%s' % (manualskip.MENU, made[None]),
+            '--proof', 'toggle_%d=%s' % (n, _ascii('%s; the build with only the check\'s site bytes changed, checked on '
+                                                   'read-back' % manualskip.WHAT))])
+        _check_skip_nxc(open(a.output, 'rb').read(), [a.game] + a.also, a.nex, colours, sites, say)
+        return lines
 
 
 # ------------------------------------------------------------------------------------------- checks
@@ -676,7 +1156,7 @@ def proof_selfcheck():
 
 
 def chuckie_check(z80, work, nexclash_py, python):
-    """selftest --tools with the reference: `patch` on Chuckie Egg writes the .nxc only, nxc.py lists it, and
+    """selftest --tools with the reference: `patch` on Chuckie Egg writes the NXC/NXCR pair, nxc.py lists the patch, and
     applied to the game it gives exactly the sprite .nex `patch --nex` writes (the record's MD5).
     -> [(name, ok, info)]."""
     env = dict(os.environ, NEXCLASH_CONFIG=os.path.join(work, 'config.json'), NEXCLASH_PATCH_BY='selftest')
@@ -685,12 +1165,12 @@ def chuckie_check(z80, work, nexclash_py, python):
         subprocess.run([python, nexclash_py, 'patch', z80, '-o', o] + extra, env=env, capture_output=True)
     name = os.path.splitext(os.path.basename(z80))[0]
     pa, spr = os.path.join(a, name + '.nxc'), os.path.join(b, name + '_sprites.nex')
-    left = sorted(f for f in os.listdir(a) if f.endswith(('.nex', '.nxc'))) if os.path.isdir(a) else []
-    res = [('nxc: `patch` Chuckie Egg writes chuckie_egg.nxc and keeps only the plain chuckie_egg.nex (not in the .nxc)',
-            left == [name + '.nex', name + '.nxc'], left)]
+    left = sorted(f for f in os.listdir(a) if f.endswith(('.nex', '.nxc', '.nxcr'))) if os.path.isdir(a) else []
+    res = [('nxc: `patch` Chuckie Egg writes the NXC/NXCR pair and keeps only the plain chuckie_egg.nex (not in the .nxc)',
+            left == [name + '.nex', name + '.nxc', name + '.nxcr'], left)]
     ls = subprocess.run([python, os.path.join(ROOT, 'nexclash', 'nxc.py'), pa], capture_output=True, text=True).stdout
-    from nexclash import records
-    rec_md5 = records.load('chuckie_egg')['outputs']['sprites']['md5']     # the record's, not a copy of it here
+    from nexclash import recstore
+    rec_md5 = recstore.load('chuckie_egg')['outputs']['sprites']['md5']     # the record's, not a copy of it here
     want = ['accepts %s, z80, 19515 bytes' % os.path.basename(z80), 'version=1.0', 'patch_by=selftest',
             'credit=Built with NexClash by Dean Woodyatt (Bleugh.biz, bleughb/nexclash, GPL-3.0-or-later)',
             'replay=RZX IDENTICAL, unit PASS (NexClash record chuckie_egg', 'nex_md5=' + rec_md5]
@@ -733,10 +1213,10 @@ def multi_check(src, work, nexclash_py, python, stage):
     with Enhanced) packages every variant, keeps the outputs the .nxc does not hold, and each variant read back from
     the .nxc is its record's MD5. stage = selftest.stage. -> [(name, ok, info)], or [('SKIP', why)] per record whose
     reference files are missing."""
-    from nexclash import nxc, records
+    from nexclash import nxc, recstore
     res = []
     for game, rw, want, keep in MULTI:
-        rec = records.load(game)
+        rec = recstore.load(game)
         d, why = stage(rec, src, os.path.join(work, 'multi'))
         x = next((r for r in rec.get('rework', []) if r['name'] == rw), None) if rw else None
         if d is None or (x or {}).get('_missing'):
@@ -790,8 +1270,8 @@ def proof_check(src, work, nexclash_py, python, stage):
     -> [(name, ok, info)] or [('SKIP', why)]."""
     from unittest import mock
     from types import SimpleNamespace
-    from nexclash import nxc, records, runchecks
-    rec = records.load('nightshade')
+    from nexclash import nxc, recstore, runchecks
+    rec = recstore.load('nightshade')
     d, why = stage(rec, src, os.path.join(work, 'proof'))
     if d is None:
         return [('SKIP', 'nxc PRF1 status regressions: %s' % why)]
@@ -830,7 +1310,7 @@ def proof_check(src, work, nexclash_py, python, stage):
             open(os.path.join(o, name + '_report.txt'), 'w').write('\n'.join(rep) + '\n')
             a = SimpleNamespace(z80=z80, out=o, nex=False, no_nxc=False)
             with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(
-                    sys.modules[__name__], '_records', side_effect=lambda: [] if not rec_on else records.all_records()):
+                    sys.modules[__name__], '_records', side_effect=lambda: [] if not rec_on else recstore.all_records()):
                 dst = package(a)
             p = _prf1(open(dst, 'rb').read()) if dst else {}
             same = bool(dst) and hashlib.md5(nxc.apply(open(dst, 'rb').read(), game=open(z80, 'rb').read())).hexdigest() \

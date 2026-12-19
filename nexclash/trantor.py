@@ -1,6 +1,8 @@
 """Trantor playfield ownership. Addresses use the game's linear back-buffer layout."""
 
+from . import enginekit
 from .pixel_ownership import BITS, EMPTY_ROW, OwnerPlane, sprite_tiles
+from .detectors import trantor_load_profile as load_profile
 
 PIXELS = 0x6400
 END = 0x7400
@@ -290,20 +292,6 @@ build_diagnostic = build_sprites  # Compatibility with the earlier diagnostic en
 # recorded inputs. Free-running JNext separately checks the natural seed.
 from .hooklib import CMP
 
-def load_profile():
-    import json
-    from pathlib import Path
-    return json.loads((Path(__file__).resolve().parents[1] / 'docs/profiles/trantor.json').read_text())
-
-
-def is_trantor(snap):
-    if getattr(snap, 'machine', None) != '48K':
-        return False
-    signature = load_profile()['signature']
-    addr = signature['addr']
-    expected = bytes.fromhex(signature['bytes'])
-    return bytes(snap.memory[addr:addr+len(expected)]) == expected
-
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     from .trantor_verify import replay
@@ -339,7 +327,7 @@ def auto(a, z80, name, out, say):
     from hashlib import md5
     from pathlib import Path
     from . import nextboot, runchecks, z80tonex as zt
-    from .hard_drivin import with_screen
+    from .enginekit import with_screen
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     plain, sprites, loading = [out/(name+suffix+'.nex') for suffix in ('','_sprites','_sprites_loading')]

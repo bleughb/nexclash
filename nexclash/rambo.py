@@ -12,6 +12,7 @@ differ only by the interrupt wait before the blit, whose IN at 0x8119 is discard
 at every blit: RAM outside what the patch owns, the live registers, the attribute list, and
 original buffer == patched buffer | sprite pixels, bit for bit.
 """
+from . import sk as _sk
 import collections
 import hashlib
 import json
@@ -19,6 +20,7 @@ import os
 
 from . import enginekit
 from .recolour import build_colours_path
+from .detectors import rambo_load_profile as load_profile
 
 RECORD = 'rambo'
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -64,17 +66,6 @@ IN_SITES = (0x6D06, 0x8B37, 0x8B57, 0x8F7E, 0x8F86, 0x8F8D, 0x8F99, 0x7224, 0x72
             0x7256, 0x8FA1)
 CMP = [2, 3, 8, 9, 10, 11, 12, 14, 18, 19, 20, 21, 22, 23, 26, 27]   # live at the blit: BC, IX, IY, SP, I, BC', DE', HL', IFF, IM
 # Dead at the blit, left out: AF, DE, HL (reloaded before use), AF' (only the wait loop uses it).
-
-
-def load_profile():
-    return enginekit.load_profile('rambo')
-
-
-def is_rambo(snap):
-    try:
-        return enginekit.signature_matches(snap, load_profile(), '48K')
-    except FileNotFoundError:
-        return False
 
 
 def load_colours(path=None):
@@ -434,7 +425,7 @@ class Patched:
     def __init__(self, patch, snap, frames=None):
         from skoolkit.simutils import from_snapshot
         from .build import rom48
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         from . import z80n
         self.patch = patch
         self.sim = from_snapshot(_rw_simulator(), snap, config={'int_active': 0})
@@ -889,8 +880,7 @@ def _trace(path, pcs, on_pc, stop=None):
     def hook(tf, context, fc, pc):
         if pc in pcs:
             on_pc(pc, context.simulator, context.simulator.tracer.frame_index, fc)
-    old = rp.trace_exec
-    rp.trace_exec = hook
+    _hk = _sk.replay_hook(hook).__enter__()
     err = None
     try:
         opts = SimpleNamespace(cmio=False, python=False, quiet=True, stop=stop or 0, force=False)
@@ -901,7 +891,7 @@ def _trace(path, pcs, on_pc, stop=None):
     except SkoolKitError as e:
         err = str(e)
     finally:
-        rp.trace_exec = old
+        _hk.__exit__()
     return ctx.frame_count, err
 
 

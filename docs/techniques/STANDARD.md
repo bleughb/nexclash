@@ -19,7 +19,7 @@ Document a technique as a reusable decision procedure:
 **question -> observations -> probe -> conclusion -> permitted action -> verification.**
 A card must let the next agent decide without rereading another game's module.
 
-- Exact-game detection (engines.py `is_<engine>`) stays as the fast path for supported builds.
+- Exact-game detection (detectors.py `is_<engine>`) stays as the fast path for supported builds.
 - An unknown game is investigated per routine and per figure class, never per game: one game
   can mix drawing systems (Match Day: an overwriting plotter beside its normal ones).
 - No engine name is needed before investigating behaviour.
@@ -142,8 +142,13 @@ snapshots record the phase (an inert relocated copy matches signatures too: BRIE
 tools emit today), `manual` (an agent judges from tool output and disassembly) or `proposed` (a
 field that does not exist yet). Today: survey reports writers, callers, T per call, ISR, free memory
 and block-copy counts; `scan --writers` lists writing PCs and ranks them, but does **not** classify
-XOR vs overwrite; the survey emits no composition field. So `render.composition.*` starts manual.
-An agent never treats a writer listing as evidence of a composition it does not report.
+XOR vs overwrite per routine. An agent never treats a writer listing as evidence of a composition.
+The survey measures five (`auto`, nexclash.surveypred): exec.game_reads_r (only false: no LD A,R in RAM
+or run), mem.hook_page_slot_free, render.paints_figure_attributes (only false: no attribute write),
+render.composition.xor (only false: no XOR display write, no buffer copies) and
+render.target.back_buffer (display bytes copied from a stable buffer the game writes, or not).
+It states them in survey.json and docs/kb/games/<game>.json `predicates` (source survey, basis = the
+counts; `python -m nexclash.kb predicates` backfills); the rest stay manual.
 
 Rules:
 - **Matching is conservative.** The matcher sets a predicate only from a structured survey.json
@@ -164,7 +169,7 @@ Rules:
 - **Settled values go in the record** (optional `predicates` list; tools/templates/predicates.json):
   predicate, value, scope (routine or figure class), basis, source (survey / scan / disassembly /
   verify / hardware / design). It is no recipe field: stamps stay valid. `python tools/knowledge.py
-  eligible | precedent | risks GAME` apply the rules above to them; a value only implied by an
+  eligible | precedent | risks GAME` apply the rules above to them and to the survey's; a value only implied by an
   applied card is labelled so and is never evidence.
 
 ## 6. Card template

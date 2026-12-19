@@ -1,11 +1,11 @@
 """Comando Tracer (Dinamic, 1989). Hardware sprites and the original trainer diagnostic."""
 import argparse
 import hashlib
-import json
 from pathlib import Path
 import tempfile
 
-from . import nextboot, nxc, z80tonex
+from . import enginekit, nextboot, nxc, z80tonex
+from .detectors import comando_tracer_load_profile as load_profile
 
 PROFILE = Path(__file__).resolve().parents[1] / 'docs/profiles/comando_tracer.json'
 # Address, original byte, enabled byte. The store at D788 has an FD prefix.
@@ -17,21 +17,6 @@ TRAINERS = {
     'Use any colour': [(0xD77E, 0xDD, 0xFD)],
     'Hold to fire': [(0xB586, 0xCA, 0xC3)],
 }
-
-
-def load_profile():
-    return json.loads(PROFILE.read_text())
-
-
-def is_comando_tracer(snap):
-    if getattr(snap, 'is128', False) or getattr(snap, 'machine', '48K') != '48K':
-        return False
-    sig = load_profile()['signature']
-    address, test = int(sig['address'], 16), bytes.fromhex(sig['bytes'])
-    if hasattr(snap, 'memory'):
-        return bytes(snap.memory[address:address+len(test)]) == test
-    offset = address % 16384
-    return snap.banks[2][offset:offset+len(test)] == test
 
 
 class BootSetup:
@@ -145,7 +130,7 @@ def negative_control(patch, archive, image):
 def auto(a, z80, name, out, say):
     from . import runchecks
     from .comando_tracer_stream import run as uninterrupted
-    from .comando_quatro import loading_nex
+    from .enginekit import loading_nex
     from .comando_tracer_sprites import SpritePatch, build
     profile = load_profile()
     snapshot, dest = Path(z80), Path(out)

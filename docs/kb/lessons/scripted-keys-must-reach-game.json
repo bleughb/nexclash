@@ -36,6 +36,10 @@
  ],
  "level": "observed",
  "area": "method",
+ "enforced_by": [
+  "nexclash.pace.reached",
+  "nexclash.jnext.profile_problems"
+ ],
  "words": [
   "keys",
   "script",
@@ -48,5 +52,8 @@
  ],
  "review": "source-checked",
  "as_of": "0.1.7",
- "next_check": "After the start keys require a state byte the profile names (position, score) to change, and report \"keys did not reach play\" otherwise."
+ "next_check": "After the start keys require a state byte the profile names (position, score) to change, and report \"keys did not reach play\" otherwise.",
+ "stage": [
+  "A0"
+ ]
 }

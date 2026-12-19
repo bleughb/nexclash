@@ -1,0 +1,50 @@
+{
+ "game": "Gauntlet",
+ "machine": "128K",
+ "edition_of": null,
+ "derived": "from docs/profiles/gauntlet.json signature, docs/kb/games/gauntlet.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.screen_copier_9d3b",
+   "addr": "0x9D3B",
+   "bytes": "ed73898408f911108019c1d1d9c1d1e1dde1fde1f1d9f9cbfcd9f5fde5dde5e5",
+   "mask": "ffff0000ffffff0000ffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (screen copier), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_9da3",
+   "addr": "0x9DA3",
+   "bytes": "ed73898408f911108019c1d1d9c1d1e1dde1fde1f1d9f9cbfcd9f5fde5dde5e5",
+   "mask": "ffff0000ffffff0000ffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_a2ef",
+   "addr": "0xA2EF",
+   "bytes": "b720120e033e44060d772c10fc7dc6136f0d20f1c9",
+   "mask": "ffff00ff00ff00ff00ffffff00ffff00ffffff00ff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_b6ae",
+   "addr": "0xB6AE",
+   "bytes": "e60fc630cb41200acbc1fe3020043e20cb81d9d620876f2600292901b077094a",
+   "mask": "ff00ff00ffffff00ffffff00ff00ff00ffffffff00ffffff00ffffff0000ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_b6da",
+   "addr": "0xB6DA",
+   "bytes": "3a9784e6c0fdbe20202ac640329f84fd34391601fdcbac76200a212384cd52b8",
+   "mask": "ff0000ff00ffffffff00ff00ff0000ffffffff00ffffffffff00ff0000ff0000",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_b7b8",
+   "addr": "0xB7B8",
+   "bytes": "d983c6165fd978d921000a1977d9c9",
+   "mask": "ffffff00ffffffffff0000ffffffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

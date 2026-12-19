@@ -9,7 +9,7 @@
   "title": "Capture every video frame's sprite layer and ULA to find in-between pictures",
   "question": "Does any video frame show the new sprites over the old screen, a figure missing, or a cell colour for one frame only?",
   "tags": ["verification", "flicker", "display", "sprites", "jnext"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": [],
   "rejects": [],
@@ -72,3 +72,4 @@ update against the original's 1.12); 1cf6b276 (fixed) must not (0, 0, 1.00). Syn
 ## Evidence
 - docs/CHECKS.md "flicker" (both runs' result blocks).
 - `grep -n 'def analyse\|def seen' nexclash/flicker.py`.
+Active: records/batman.json#batman.flicker

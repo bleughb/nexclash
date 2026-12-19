@@ -1,0 +1,48 @@
+{
+ "id": "lesson.figure-colour-cells-read-back-as-map",
+ "kind": "pitfall",
+ "claim": "FAILURE: A game may read back the cells (or pixels) its own figure drawing writes, as a collision or object map, so removing the paint changes logic: measure reads of figure-painted cells before design.",
+ "limit": "Failure: designing as if the figure paint were dead. Warning sign: the survey's reader list shows reads in the attribute area. Cost: late redesign. Card patch.xor-overlay-keep-ula (attribute readers).",
+ "evidence": [
+  {
+   "game": "games/sir_lancelot.md",
+   "text": "Held: the compare readers (0x5F93, 0x6411, 0x5F54) read the cells the painter 0x615D writes; a virtual attribute plane without the painter's writes differed in 226 cells within 1,500 frames, so only the overlay with the painter kept was built and the clash stays.",
+   "quote": "changed 226 cells in 1,500 frames",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/the_sacred_armour_of_antiriad.md",
+   "text": "Held, then designed: readers hit painted cells (0xC624 5,452 of 15,131 reads). Census: one builder (0xCACA, 11 sites), but all of 0x5B00-0xFFFF is read so no rebase; page-swapped shadow, about 23 hook sites, scenery model SC3 (strict SC goes stale).",
+   "quote": "S = a 768-byte plane in a Next RAM page",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/antiquity_jones.md",
+   "text": "Counter-case: the whole recording shows the figure plotter writes pixels only and no instruction reads the attribute area for logic, so the paint can stay off.",
+   "quote": "attribute area read only by the ROM CLS",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/dingo.md",
+   "text": "Dingo: one reader of the attribute file (149 reads, value overwritten by every caller); an undo-the-stores digest compare over the whole recording shows nothing depends on the painted cells, so the paint is removable",
+   "quote": "889,332 stores undone, 46,627 frames",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "attribute",
+  "colour cell",
+  "collision map",
+  "readback",
+  "figure painter",
+  "reads",
+  "removed paint"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8",
+ "stage": [
+  "A1"
+ ]
+}

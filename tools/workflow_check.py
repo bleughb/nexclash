@@ -184,16 +184,18 @@ class WorkflowChecks(unittest.TestCase):
                 self.assertEqual(hashlib.md5((root/name).read_bytes()).hexdigest(), expected, name)
             module = load(root/'nexclash/userflow.py')
             p = root/'README.md'; p.write_text(p.read_text()+'\nWorkflow smoke change.\n')
-            self.assertEqual(module.changed_files(), ['README.md'])
+            (root/'games').mkdir(exist_ok=True)
+            (root/'games/smoke.md').write_text('# Smoke\n\n## Lessons\n- [none: smoke] failed: -\n- [none: smoke] worked: -\n')
+            self.assertEqual(module.changed_files(), ['README.md', 'games/smoke.md'])
             output = Path(d)/'contribution.zip'
             args = types.SimpleNamespace(base=None, output=str(output), name='smoke', note='', report=[])
             module.cmd_contribute(args)
             with zipfile.ZipFile(output) as contribution:
                 meta = json.loads(contribution.read('CONTRIBUTION.json'))
-                self.assertEqual(set(meta['files']), {'README.md'})
+                self.assertEqual(set(meta['files']), {'README.md', 'games/smoke.md'})
                 self.assertEqual(meta['package_version'], manifest['version'])
                 self.assertEqual(meta['source']['kind'], 'package')
-                self.assertEqual(meta['base_files'], {'README.md': manifest['files']['README.md']})
+                self.assertEqual(meta['base_files'], {'README.md': manifest['files']['README.md'], 'games/smoke.md': None})
                 self.assertEqual(contribution.read('files/README.md'), p.read_bytes())
 
 
@@ -206,6 +208,9 @@ def main():
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(WorkflowChecks)
     suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(load(ROOT/'tools/failure_checks.py')))
     suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(load(ROOT/'tools/export_checks.py')))
+    suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(load(ROOT/'tools/nxcr_checks.py')))
+    suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(load(ROOT/'tools/knowledge_checks.py')))
+    suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(load(ROOT/'tools/reference_checks.py')))
     return 0 if unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful() else 1
 
 

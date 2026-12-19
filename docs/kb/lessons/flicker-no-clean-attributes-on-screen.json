@@ -11,6 +11,9 @@
  ],
  "level": "observed",
  "area": "design",
+ "facts": {
+  "draw": "back-buffer"
+ },
  "when": [
   "render.paints_figure_attributes"
  ],

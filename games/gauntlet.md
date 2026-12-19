@@ -7,6 +7,26 @@ recording cut at frame 72) and the US Gold tape's two sides; gauntlet_p1.z80 + .
 gauntlet_colours.json (the painted map); 28 more block recordings in the run folder
 Branch: gauntlet-enhanced-front. Checks: selftest --game gauntlet / gauntlet_tape --verify --stamp, doccheck.
 Start with the owner's review of the tape test copy. See "Painted tape front end" and "Open".
+NXC 1.6 (2026-12-01): the fix off plays with no tape ("Fix off with no tape"); the owner's test is pending.
+
+## Fix off with no tape (NXC 1.6, 2026-12-01)
+- The owner's three layers: TAP1 (applied with the fix on and off) holds the start, SIT1 (fix on only) the build.
+  `tape_start()` gives gauntlet_start.z80 our own code at 0x5D00 (432 bytes; BASIC's spare memory, no recording
+  touches 0x5CFC-0x5EFF) and JP 0x5D00 at 0xFF12. HAND copies block 0x81 and the main game from pages 52-56 through
+  MMU slot 0, writes FTAB, and jumps to 0x8400, as e_main does. T_LOAD (CALL at 0x9247) is e_load on slots 0-1 with
+  its own stack: block 0 for flag 0x80, then the next, back to 1 after the last. 0x9206 JP 0x9221 skips "start the
+  tape" (as e_ld0) and 0xB494 RET the rewind prompt (as REWIND).
+- TAP1 copies a tape bank only in runs of 16 matching bytes, so with the fix off 52 bytes around the build's sites in
+  pages 53-56 are missing. FTAB writes the tape's bytes over each span `site_spans()` names (sites joined when under
+  16 bytes apart) with our three sites in them.
+- `delivery_tests()`: the hand-over and 35 level loads (all 31 blocks, the wrap, 0x80 again) on start + tape pages
+  alone, equal to the build's own e_main and e_load (registers but R, RAM, MMU); 5 negatives. Run in auto (the
+  front-end start with both sides) and in `make_nxc()`, which also checks the .nxc's real fix-off pages.
+- JNext, fix off (plain .nex from `nxc.py --original`): front end, hand-over at frame 1351, level 1 from block 0;
+  then a forced level exit (0x847D = 0x80, level 8 at 0x8403) and block 1 from memory at frame 2607, played. No
+  ROM loader, no tape. Levels 1-7 are in block 0; from level 8 each level is a load.
+- NXC 1.6 is built from 1.5's own builds (rebuilt from it): both builds byte for byte 1.5's; the reader's .nex differs
+  only in its menu's version text. No new hardware claim.
 
 ## Painted tape front end (1.4 test copy, 2026-11-28)
 
@@ -179,6 +199,9 @@ Version 1.2 was played on a KS3. For 1.4, check the hero pointer and player prom
   the design stage, not after the painting.
 - [local: this game's start] A front end's snapshot can open on a tape prompt: cut the recording past it and the build
   opens on the title, with the cut's recording still proving the rest.
+- [local: this game's tape start] TAP1 fills a tape bank only where 16 or more bytes match the tape: bytes between
+  a build's sites closer than that are missing with the fix off. A loader that hands over code from those pages
+  restores those spans from its own table and is checked on the .nxc's real pages.
 
 ## Friction
 - environment: [local: art inventory] The owner painting folder was unavailable. The private map, original tables and 31 level recordings supplied the inventory.
@@ -196,6 +219,7 @@ Version 1.2 was played on a KS3. For 1.4, check the hero pointer and player prom
 - patch.restore-speed: helped: the library in the wrappers.
 
 ## Stage log
+- 2026-12-01: NXC 1.6, fix off with no tape. Read e_main/e_load and the level loop (0xB381, 0x8503, 0x9175); one JNext run with a forced level exit.
 - 2026-11-28: 1.4 private test copy. Read both engine and hook implementations to trace front-end bank changes, live pointer updates, the projectile upload and panel lookup. The tape menu route and private editable sheets accompany the published-format patch in the test folder.
 - 2026-11-28: 1.3 test copy. Read the engine and its hooks to locate the pre-copy display pass, trace both projectile writers and extend their same-state verifier. Generated both records' builds and the private tape patch.
 - 2026-11-18/19: stages 0-2 in one session (32 recordings replayed, the art set counted, a Codex painting pass, hooks,

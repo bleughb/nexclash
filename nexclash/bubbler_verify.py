@@ -3,7 +3,7 @@ from collections import Counter
 from PIL import Image,ImageChops
 from skoolkit.simulator import Simulator
 from . import hooklib,simpool,rzx,bubbler_art as art
-from .dizzy6 import _rw_simulator
+from .sk import _rw_simulator
 
 MAPS=(94,255,10,11,4,5,0,1)
 SCENERY=(0xC5F2,0xC741)

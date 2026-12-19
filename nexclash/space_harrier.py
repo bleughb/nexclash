@@ -8,7 +8,7 @@ from pathlib import Path
 from struct import pack
 
 from . import nxc, z80tonex
-from .hard_drivin import with_screen
+from .enginekit import with_screen
 from .machine import Machine
 from .space_harrier_atlas import WORK, build
 
@@ -146,7 +146,8 @@ def package_diagnostic(game, screen_path, output, *, cached=False, release=False
                     [(2, address - 0x8000, value) for address, _, value in changes],
                 )
             )
-        patch, _ = nxc.make(
+        from . import nxcout
+        patch, _ = nxcout.nxc_make(
             str(game),
             str(nex),
             dict(file=game.name, title="Space Harrier"),

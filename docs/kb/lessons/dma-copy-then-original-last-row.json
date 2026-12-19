@@ -13,6 +13,9 @@
  ],
  "level": "demonstrated",
  "area": "method",
+ "facts": {
+  "draw": "back-buffer"
+ },
  "next_check": "A test can perturb each register at the chosen entry and compare the end state (only pointers may matter).",
  "words": [
   "dma",

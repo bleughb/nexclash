@@ -1,0 +1,56 @@
+{
+ "game": "Comando Tracer",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/comando_tracer.json signature, docs/kb/games/comando_tracer.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_ac33",
+   "addr": "0xAC33",
+   "bytes": "f3cd55b7",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.masked_actor_dispatcher_b7a7",
+   "addr": "0xB7A7",
+   "bytes": "dd7e05a7c8dd7e083cc8dd7e0fa7fa3db9fe04daa2b8fe07daf4b8fe0dda28b8",
+   "mask": "ffffffffffffffffffffffffffffff0000ff00ff0000ff00ff0000ff00ff0000",
+   "note": "kb routine (masked actor dispatcher), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.hud_image_copy_c416",
+   "addr": "0xC416",
+   "bytes": "0e030608c5eda0eda0eda01d1d1d14c110f27ad608577bc6205f0dc218c4c9",
+   "mask": "ff00ff00ffffffffffffffffffffffffff00ffff00ffffff00ffffff0000ff",
+   "note": "kb routine (HUD image copy), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.lower_scenery_fill_c7cd",
+   "addr": "0xC7CD",
+   "bytes": "1130fcd9214baded73f6c70628d91a6f1c1a671cf9d9565a23d5d5d5d5d5d5d5",
+   "mask": "ff0000ffff0000ffff0000ff00ffffffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (lower scenery fill), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.upper_scenery_blit_c7f9",
+   "addr": "0xC7F9",
+   "bytes": "2180fced7346c8f92100f00110042c2c2c2cd1eda0eda0eda0eda0eda0eda0",
+   "mask": "ff0000ffff0000ffff0000ff0000ffffffffffffffffffffffffffffffffff",
+   "note": "kb routine (upper scenery blit), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.scenery_attribute_copy_c849",
+   "addr": "0xC849",
+   "bytes": "2100fded7346c8f92100f5018200c307c821fef40628cb162dcb162dcb162d",
+   "mask": "ff0000ffff0000ffff0000ff0000ff0000ff0000ff00ffffffffffffffffff",
+   "note": "kb routine (scenery attribute copy), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.late_foreground_band_ca51",
+   "addr": "0xCA51",
+   "bytes": "3a53cc0f0f57e6c05f7ae60157fd2100f6fd19d9fde5e1d93a53cccb3fcb3f",
+   "mask": "ff0000ffffffff00ffffff00ffffff0000ffffffffffffffff0000ffffffff",
+   "note": "kb routine (late foreground band), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

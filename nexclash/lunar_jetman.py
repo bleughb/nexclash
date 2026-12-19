@@ -6,7 +6,15 @@ shown as hardware sprites from images precomputed at build time (ink, black fill
 paper, one-pixel outline). Hooks in alt ROM image 1 (0x386E-); state and images in Next pages
 mapped at slot 4 only while a hook runs. See games/lunar_jetman.md.
 """
-import os, json
+import os
+
+from . import enginekit
+from .detectors import (
+    lunar_jetman_CRYPT_LO as CRYPT_LO,
+    lunar_jetman_CRYPT_N as CRYPT_N,
+    lunar_jetman_DECRYPTER as DECRYPTER,
+    lunar_jetman_SITES as SITES,
+    lunar_jetman_decrypt as decrypt)
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24
@@ -31,18 +39,6 @@ SPECCY = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7
 WHITE_INKS = (7, 15)
 OUTLINE_BLACK, OUTLINE_WHITE = 0x00, 0xFF
 
-# (address, original, new, hook symbol or None)
-SITES = [
-    (34558, '0ec9', None, 'h_new'),        # LD C,0 / RET (end of the plotter's new-image setup) -> JP
-    (34431, 'afdd7709', None, 'h_clr'),    # XOR A / LD (IX+9),A (object outside the window: its state cleared)
-    (34368, 'af32595e', None, 'h_eo'),     # XOR A / LD (24153),A (erase-only entry)
-    (34383, 'af32595e', None, 'h_teo'),    # XOR A / LD (24153),A (truck erase-only entry)
-    (34958, '0ec9', None, 'h_tnew'),       # LD C,0 / RET (end of the truck plotter's setup)
-    (34011, 'cdad84', None, 'h_cls'),      # CALL 33965 (pixel clear of the whole screen, 34008)
-    (35749, '21bf57', None, 'h_msg'),      # LD HL,22463 (entry of the play-area clear: missile warning, new screens)
-]
-SITES[0] = (34558, '0e00c9', None, 'h_new')
-SITES[4] = (34958, '0e00c9', None, 'h_tnew')
 SITE_OP = {'h_cls': 0xCD}
 STORE_NOPS = [34245, 34249, 34282, 34286, 34290, 34314, 34318, 34755, 34793]   # LD (HL),A figure XOR
 XOR_NOPS = [34244, 34248, 34281, 34285, 34289, 34313, 34317, 34754, 34792]     # XOR (HL) before each: its A only fed the
@@ -55,51 +51,12 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.join(_HERE, '..')
 
 
-def _profile_path():
-    return os.path.join(_ROOT, 'docs', 'profiles', 'lunar_jetman.json')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def is_lunar_jetman(snap):
-    try:
-        ram = snap.ram()
-    except Exception:
-        return False
-    if len(ram) != 49152:
-        return False
-    m = bytes(16384) + bytes(ram)
-    ok = lambda m: all(m[a:a + len(bytes.fromhex(o))] == bytes.fromhex(o) for a, o, _, _ in SITES)
-    if ok(m):
-        return True
-    # the file's own state at the decrypter (the build input, rzx/s_pre.z80): the sites after decryption
-    return m[0x5B80:0x5B80 + len(DECRYPTER)] == DECRYPTER and ok(decrypt(m)[0])
+    return enginekit.load_profile('lunar_jetman')
 
 
 def w16(m, a):
     return m[a] | m[a + 1] << 8
-
-
-# The tape's code is stored nibble-rotated: the printer-buffer decrypter at 0x5B80 (XOR A; RRD from 0x7FFF up,
-# 0x7C00 bytes; JP 0x8000) restores it at the start. A build from the archive file (stopped at 0x5B80) keeps it so:
-# the patched bytes are written in the same rotation, so the decrypter yields the patched game, and the file and
-# the .nex differ only where the patch does.
-CRYPT_LO, CRYPT_N = 0x7FFF, 0x7C00
-DECRYPTER = bytes.fromhex('21ff7f017c00afed67231 0fb0d20f8c30080'.replace(' ', ''))
-
-
-def decrypt(m):
-    """m: 64K image (encrypted) -> decrypted copy (and A's low nibble left over)."""
-    d = bytearray(m)
-    a = 0
-    for i in range(CRYPT_N):
-        x = CRYPT_LO + i
-        old = m[x]
-        d[x] = (a << 4 | old >> 4) & 0xFF
-        a = old & 15
-    return d, a
 
 
 def encrypt(d, last_lo):
@@ -121,28 +78,7 @@ def graphic_lists(m):
     return figs, trucks
 
 
-def _shape(ink, Wd, Hd, outline=True):
-    """ink: set of (x, y) in a Wd x Hd box -> {(x, y): code} 1 ink, 2 enclosed paper, 3 outline."""
-    out = {p: 1 for p in ink}
-    ext = set()
-    todo = [(x, y) for x in range(Wd) for y in (0, Hd - 1)] + [(x, y) for y in range(Hd) for x in (0, Wd - 1)]
-    while todo:
-        p = todo.pop()
-        if p in ext or p in ink or not (0 <= p[0] < Wd and 0 <= p[1] < Hd):
-            continue
-        ext.add(p)
-        x, y = p
-        todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
-    for x in range(Wd):
-        for y in range(Hd):
-            if (x, y) not in ink and (x, y) not in ext:
-                out[(x, y)] = 2
-    if outline and len(ink) >= 12:
-        solid = set(out)
-        for (x, y) in list(ext):
-            if any((x + dx, y + dy) in solid for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
-                out[(x, y)] = 3
-    return out
+from .shapes import _shape, patterns   # the shared pool
 
 
 def fig_image(m, p, outline=True):
@@ -175,19 +111,6 @@ def truck_image(m, p, outline=True):
     for q, c in sh.items():
         out[q] = ink[q] if c == 1 else (8 if c == 2 else 8)     # fill black; outline black (white figure)
     return out, W, H
-
-
-def patterns(img, cols, rows):
-    """{(x, y): nibble} -> 4-bit patterns, row-major tiles."""
-    out = bytearray()
-    for tr in range(rows):
-        for tc in range(cols):
-            for y in range(16):
-                for x in range(0, 16, 2):
-                    a = img.get((16 * tc + x, 16 * tr + y), 0)
-                    b = img.get((16 * tc + x + 1, 16 * tr + y), 0)
-                    out.append(a << 4 | b)
-    return bytes(out)
 
 
 def build_data(m, outline=True):
@@ -703,6 +626,12 @@ def auto(a, z80, name, out, say):
         for enh, negs in ((False, NEGATIVES), (True, NEGATIVES_ENH if enh_ok else ())):
             for neg in negs:
                 tot += 1
+                from .nextboot import system_rom3
+                if neg == 'rom3left' and 'NOT modelled' in system_rom3()[1]:   # undetectable on Sinclair's ROM (rom3())
+                    say('Negative  : %-10s%s NOT RUN: it needs the system ROM of the Next (set NEXCLASH_NEXT_ROM or --next-rom to '
+                        'enNextZX.rom, e.g. <reference>/_common/enNextZX.rom); counted as not detected' % (
+                            neg, ' Enhanced' if enh else ''))
+                    continue
                 c, ex, fr, err, f, dt = one(r, 700, neg, enh)
                 det += bool(f)
                 say('Negative  : %-10s%s %s' % (neg, ' Enhanced' if enh else '', 'DETECTED on %s (700 frames) %s' % (
@@ -1180,9 +1109,8 @@ def verify(rzx, s0, stop=None, neg=None, enh=False, j256=None):
                 continue
             for t in range(0, 8192, 128):
                 e, d = bytes(data[t:t + 128]), bytes(_pd[pg][t:t + 128])
-                if TILEMAP.get(e, d) != d:
-                    raise ValueError('two default tiles share one Enhanced tile')
-                TILEMAP[e] = d
+                if d not in TILEMAP.setdefault(e, []):      # without the outline two default tiles can make one
+                    TILEMAP[e].append(d)                    # Enhanced tile: all are kept, and must read alike when drawn
     SITEB = {a + i for a, (old, new) in SITE.items() for i in range(len(new))}
     store = {}            # page -> bytes (hook pages, persistent model)
     for pg, data in patch.pages.items():
@@ -1339,10 +1267,14 @@ def verify(rzx, s0, stop=None, neg=None, enh=False, j256=None):
             if ENH:
                 if tile not in TILEMAP:
                     fail('unknown Enhanced tile!', pn); continue
-                d_ = TILEMAP[tile]
-                if any(bool((tile[i] >> q) & 15) != bool((d_[i] >> q) & 15) for i in range(128) for q in (4, 0)):
-                    fail('Enhanced tile silhouette!', pn)
-                tile = d_
+                ds_ = TILEMAP[tile]
+                for d_ in ds_:
+                    if any(bool((tile[i] >> q) & 15) != bool((d_[i] >> q) & 15) for i in range(128) for q in (4, 0)):
+                        fail('Enhanced tile silhouette!', pn)
+                _isink = lambda v: (pal == 0 and v in (13, 15)) or (pal and v == 1)
+                if len({tuple(bool(_isink((d_[i] >> q) & 15)) for i in range(128) for q in (4, 0)) for d_ in ds_}) > 1:
+                    fail('Enhanced tile with two default readings in this palette!', pn)
+                tile = ds_[0]
             for r in range(16):
                 for c in range(16):
                     byte = tile[r * 8 + c // 2]

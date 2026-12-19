@@ -31,6 +31,9 @@ CLI:
 import collections
 import os
 
+from . import enginekit
+from .detectors import matchday_load_profile as load_profile
+
 PLOT, BUILD, BALL, BALL_ROWS = 0x8B45, 0x8DEC, 0x9FCF, 0xA044
 FIG_XOR = (0x8EF0, 0x9168)          # player XOR loops (screen writes)
 BALL_XOR = (0xA046, 0xA06D)
@@ -435,11 +438,9 @@ def _main(argv=None):
         print('-> %s' % a.output)
 
 
-
 # =============================================================================================
 # The build (phase B): screen writes -> NOP, hooks in alt ROM image 1 (asm/matchday_hooks.asm)
 # =============================================================================================
-import json as _json
 
 ROM_ORG = 0x2300                     # alt ROM: 0x22CB-0x3BFE never read (scan, both recordings);
 VECTOR = 0x3BFF                      # 0x3BFF/0x3C00 = the IM 2 vector: FF FF (0xFFFF) -> isr_w
@@ -466,55 +467,13 @@ SCREEN_NOPS = [0x8EF9, 0x8F02, 0x8F0B, 0x8F3F, 0x8F44, 0x8F49, 0x8F61, 0x8F66, 0
 NOP_ORIG = {a: (0x77 if 0x934E <= a < 0x938A else 0x12) for a in SCREEN_NOPS}
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'match_day.json')
-
-
-def load_profile():
-    return _json.load(open(_profile_path()))
-
-
-def is_matchday(snap):
-    try:
-        sg = load_profile()['signature']
-    except (FileNotFoundError, KeyError):
-        return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
-
-
 def load_colours(path=None):
     from . import coloursheet as cs
     from .recolour import build_colours_path
     return cs.load(path or build_colours_path(COLOURS))
 
 
-def enclosed_mask(rows, w=16):
-    """rows (ints, w bits, bit w-1 = leftmost) -> per row the bits of paper enclosed by ink
-    (not reachable from outside the box through paper, 4-connected)."""
-    h = len(rows)
-    ink = lambda x, y: rows[y] >> (w - 1 - x) & 1
-    seen = set()
-    st = [(x, y) for x in range(-1, w + 1) for y in (-1, h)] + [(x, y) for y in range(h) for x in (-1, w)]
-    seen.update(st)
-    while st:
-        x, y = st.pop()
-        for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-            if -1 <= q[0] <= w and -1 <= q[1] <= h and q not in seen:
-                if 0 <= q[0] < w and 0 <= q[1] < h and ink(*q):
-                    continue
-                seen.add(q)
-                st.append(q)
-    out = []
-    for y in range(h):
-        m = 0
-        for x in range(w):
-            if not ink(x, y) and (x, y) not in seen:
-                m |= 1 << (w - 1 - x)
-        out.append(m)
-    return out
+from .shapes import enclosed_mask   # the shared pool
 
 
 def row_nibbles(peek, cmap):
@@ -798,7 +757,7 @@ _SIM = []
 
 def _rw():
     if not _SIM:
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         _SIM.append(_rw_simulator())
     return _SIM[0]
 

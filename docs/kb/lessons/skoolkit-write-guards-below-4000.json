@@ -26,5 +26,8 @@
   "simulator"
  ],
  "review": "source-checked",
- "as_of": "0.1.7"
+ "as_of": "0.1.7",
+ "stage": [
+  "B1"
+ ]
 }

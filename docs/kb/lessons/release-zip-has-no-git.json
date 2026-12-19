@@ -1,0 +1,30 @@
+{
+ "id": "lesson.release-zip-has-no-git",
+ "kind": "pitfall",
+ "claim": "A check that compares with git history cannot pass in a release zip. Each such check needs a MANIFEST.json path, or a contributor is stopped at a stage exit with correct work.",
+ "limit": "One trial; found in the B1 own-files test and the audit list of the rules check. Later steps may hold more.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Trial 2026-12: an assistant built hooks, engine and both builds from a release zip; B1 then B3 could not pass because one exit step each asked git for a merge base. No counted attempt was lost only because it did not run the check.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "release zip",
+  "git",
+  "merge base",
+  "MANIFEST",
+  "own files",
+  "rules check",
+  "slug"
+ ],
+ "enforced_by": [
+  "tools/runner.py",
+  "nexclash/sites.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.0.4"
+}

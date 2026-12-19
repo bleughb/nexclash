@@ -21,10 +21,9 @@ import hashlib
 import json
 import os
 
-from . import renegade as R
+from . import enginekit, renegade as R
 from . import z80tonex
 
-REWORK = 'target_renegade_v12'          # NEXCLASH_REWORK value that opts in
 LOAD_BANK = 20                          # the loading screen's entry bank (pages 40, 41), as v1.0
 LOAD_SCREEN = 'target_renegade_loading.scr'    # the tape's 6,912-byte screen (MD5 18681406), beside the snapshot
 DESIGN = 'target_renegade_enhanced.json'       # the Enhanced paint (words, sigs, palette), beside the snapshot
@@ -42,13 +41,8 @@ def load_profile():
     return profile('target_renegade_speed')
 
 
-def is_renegade_v12(snap):
-    """Target Renegade (renegade.is_renegade) and the opt-in asked for: NEXCLASH_REWORK=target_renegade_v12."""
-    return os.environ.get('NEXCLASH_REWORK') == REWORK and R.is_renegade(snap)
-
-
 def profile(name):
-    return json.load(open(os.path.join(_PROF, name + '.json')))
+    return enginekit.load_profile(name)
 
 
 def load_design(path):

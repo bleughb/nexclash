@@ -1,0 +1,55 @@
+{
+ "id": "lesson.unseen-caller-outcome-depends-on-hook",
+ "kind": "pitfall",
+ "claim": "An unhooked caller of a converted drawing routine shows the original look only if the patch keeps that caller's screen writes; a NOPed store or redirected blit loses the figure, an unpaired erase leaves a sprite.",
+ "limit": "Read from shipped hook designs, not from running an unhooked caller; the outcome is per engine, fixed where B1 places the hooks.",
+ "evidence": [
+  {
+   "game": "games/spellbound_magic_knight.md",
+   "text": "The ball plotter's two XOR stores are NOPs for every caller and only the three hooked sites show a sprite: a further caller would draw nothing at all, not the clashing original.",
+   "quote": "attribute stores and the ball's two stores are NOPs, one instruction for one",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/manic_miner.md",
+   "text": "The blit copies from the clean layer 0x7000 and each plot call site is hooked: a plot from an unhooked caller lands in the buffer that is no longer shown, so the figure is lost.",
+   "quote": "0x7000 is the clean layer behind the screen copy",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/jet_set_willy_2.md",
+   "text": "Keep-ULA overlay: the plotters still XOR the buffer, so an unhooked draw shows the original pixels; but the hide is paired with each erase call site, so an erase from an unhooked path would leave the sprite behind.",
+   "quote": "the plotters keep XORing the buffer, the copier keeps copying",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/freddy_hardest.md",
+   "text": "Entry hook with a table of known callers: every other caller takes the original helper call, the safe fallback, and the verifier counts those calls.",
+   "quote": "1,239 other callers passed",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/antiquity_jones.md",
+   "text": "The unreached spawn call 0x8F96 got its own site patch and a unit test instead of being left to chance.",
+   "quote": "the spawn routine 0x8F5F (0x8F96, unreached)",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "inferred",
+ "area": "design",
+ "words": [
+  "unreached caller",
+  "open call",
+  "call site",
+  "routine entry",
+  "fallback",
+  "stale sprite",
+  "nop store",
+  "coverage"
+ ],
+ "enforced_by": [
+  "tools/runner.py"
+ ],
+ "review": "source-checked",
+ "as_of": "1.0.1"
+}

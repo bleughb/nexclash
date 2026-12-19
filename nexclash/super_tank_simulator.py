@@ -22,6 +22,11 @@ import hashlib
 import json
 import os
 
+from . import enginekit
+from .detectors import (
+    super_tank_simulator_START_PC as START_PC,
+    super_tank_simulator_load_profile as load_profile)
+
 RECORD = 'super_tank_simulator'
 _HERE = os.path.dirname(os.path.abspath(__file__))
 ROM_ORG = 0x386E
@@ -31,7 +36,6 @@ HP_BASE = 0x4000
 TAPE_P0 = 32                    # the SCREEN$ at page 32, the main block from page 33 (banks 16-18)
 TAPE_BANKS = (16, 17, 18)
 ATLAS_P0 = 40                   # atlas patterns from page 40 (bank 20) on, 16 entries a page
-START_PC = 0x6000               # the tape's 62-byte loader
 ENTRY = 0x9045                  # the game entry (the loader's JP)
 LDBYTES = 0x0556
 TAIL_ADDR = 0x8840              # in the main block (the load writes it first); no recording reads or writes 0x883F-0x8912
@@ -95,33 +99,8 @@ DECISIONS = {'engine': RECORD, 'start': START + ' (the tape loader entry 0x6000)
                           'block\'s load'}
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
-
-
 def _md5(b):
     return hashlib.md5(b).hexdigest()
-
-
-def is_super_tank_simulator(snap):
-    """The start state (PC 0x6000, the 62-byte loader: two CALL 0x0556 through 0x6034) or the loaded game (the
-    plotter entry, the profile's signature)."""
-    if getattr(snap, 'machine', '48K') not in ('48K', None) and getattr(snap, 'is128', False):
-        return False
-    m = snap.memory
-    try:
-        if snap.pc == START_PC and bytes(m[0x6034:0x6037]) == b'\xcd\x56\x05' \
-                and bytes(m[0x6031:0x6034]) == b'\xc3\x45\x90':
-            return True
-        sg = load_profile()['signature']
-        return bytes(m[sg['addr']:sg['addr'] + len(bytes.fromhex(sg['bytes']))]) == bytes.fromhex(sg['bytes']) \
-            and bytes(m[0x946E:0x9471]) == b'\xf3\xed\x73'
-    except (IndexError, KeyError, FileNotFoundError):
-        return False
 
 
 # ---------------------------------------------------------------------------------------------
@@ -968,7 +947,7 @@ def _machine(mem, regs, speed=0, slot='o', line=0, rw=False):
     from .hooklib import NextModel
     from . import simpool
     if rw:
-        from .dizzy6 import _rw_simulator
+        from .sk import _rw_simulator
         Simulator, slot = _rw_simulator(), slot + 'w'
     sim = simpool.machine(Simulator, mem, list(regs), slot)
     sim.int_active = 0      # an event runs without interrupts: no NMOS LD A,I window either (SkoolKit reads IFF as off
@@ -2397,7 +2376,7 @@ def make_nxc(ref_dir, build_dir, name, out, proof=None, patch_by=None):
             argv += ['--proof', 'toggle_%d=%s' % (n, CHEATS[o][2] + '; checked in play on the original')]
     for k, v in (proof or {}).items():
         argv += ['--proof', '%s=%s' % (k, v)]
-    lines = nxcout._run(nxc, argv)
+    lines = nxcout.run_make(nxc, argv)
     f = nxc.set_field(open(out, 'rb').read(), game, 'build_screen', str(SCREEN_OFFSET))
     open(out, 'wb').write(f)
     if nxc.apply(f, game=game) != open(base, 'rb').read():

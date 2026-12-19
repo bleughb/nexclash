@@ -9,7 +9,7 @@
   "title": "Overlay: keep every ULA write, cover XOR figures with sprites",
   "question": "Can figures become sprites without changing a single screen byte the game reads?",
   "tags": ["xor", "overlay", "sprites", "screen-reads"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": ["render.composition.xor", "design.figures_in_front"],
   "rejects": [],
@@ -33,8 +33,7 @@ sprite covering the whole mask opaque. Not when figures go behind scenery (the h
 
 **Assumptions.** Figure pixels change only by their own plots, or every other writer is hooked.
 
-**Validation gap.** Fireman OPUS, Cauldron (XOR), Yie Ar Kung-Fu (masked); no partial XOR images yet.
-Darkman: masked rows racing the beam.
+**Validation gap.** Fireman OPUS, Cauldron, Dingo (XOR); Yie Ar Kung-Fu, Darkman (masked).
 
 ## Recognise
 - XOR figures logic may read, wanted in front (Fireman).
@@ -57,7 +56,8 @@ Stop when the requirements are settled and no attribute write to be removed has 
 - Time: hooks at plot entry and exit add time: check patch.isr-deferral's predicates.
 - Display: sprite pixels = the figure's ink (+ an approved outline / mask); covered from entry to
   exit. Approved changes recorded per game (Fireman: a black 4-neighbour mask, Dean's request).
-- Display: software = entry-to-exit coverage (incredible_shrinking_fireman_add_opus.verify); hardware = checklist item "figures solid over scenery; no cell-colour flashes"
+
+- Display: software = entry-to-exit coverage (verify); hardware = checklist item "figures solid over scenery; no cell-colour flashes"
 
 ## Resources owned
 Sprites per figure (+ pending set for the switch), pattern store pages and the slot they map to
@@ -68,9 +68,12 @@ during hooks, alt ROM hook ranges.
 |---|---|---|---|---|
 | Cell-colour flashes beside figures (Fireman round 1) | sprite moved only at exit; half-done plot visible | `cost --at` | patch.display-atomic-switch | - |
 | Extra figures / garbage in one room (Fireman round 2) | added hook time let the ISR nest a plot | patch.isr-deferral probes | patch.isr-deferral | save/restore globals |
-| Item or diamond at the wrong x | coordinate unit assumed (column vs pixel) | read the address helper | take the unit from the helper | - |
 | Sprite left where the figure was wiped or moved (Cauldron) | clears, scrolls, text overwrite XOR figures without an erase | byte trace of the figure's rows between plots | hook every other writer: it ends the sprite | XOR parity alone |
-| Figures frozen through a scroll (Cauldron r3) | a deferred hide waits for a draw that never comes | verify shots | the scroll hides all pending | - |
+
+## Did not work when
+- Commit placed at a call read from a listing (Dingo 0x93CD, a per-level init): count executions first.
+- Patterns built from a snapshot whose shifted images are zero: convert lazily from live RAM.
+- Old place equal to new taken as "XOR cancels, hide": decide hiding from a layer model.
 
 ## Verification
 Registers and memory at every hook; plot screen change = old ^ new image of the model; sprite layer
@@ -81,4 +84,5 @@ painter; negative controls.
 - games/incredible_shrinking_fireman-add-OPUS.md "Build", "Hardware round 1-2"; PLAYBOOK 4 (overlay row);
   LEARNINGS 2.1a (coordinate unit from the address helper).
 - `grep -n 'class Model\|def event\|def cover_of\|def verify' nexclash/incredible_shrinking_fireman_add_opus.py`;
-  asm labels `e_ent`, `e_plot`, `e_item`: asm/incredible_shrinking_fireman-add-OPUS_hooks.asm.
+  labels `e_ent`, `e_plot`, `e_item`: asm/incredible_shrinking_fireman-add-OPUS_hooks.asm.
+Active: records/auf_wiedersehen_monty.json#auf_wiedersehen_monty.overlay

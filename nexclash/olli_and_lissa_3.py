@@ -13,7 +13,12 @@ import hashlib
 import json
 import os
 
-from . import hooklib
+from . import enginekit, hooklib
+from .detectors import (
+    olli_and_lissa_3_ADDER as ADDER,
+    olli_and_lissa_3_PLAYER as PLAYER,
+    olli_and_lissa_3_SIGNATURE as SIGNATURE,
+    olli_and_lissa_3_play_view as play_view)
 
 ROM_ORG = 0x2800
 ALT_PAGE, WORK, CPAGE = 24, 26, 28
@@ -21,12 +26,10 @@ TC0, NTC = 40, 8                        # the tile cache's pages (asm TC0, NTC):
 A_, F_, SP_, R_, PC_, T_, IFF_ = 0, 1, 12, 15, 24, 25, 26
 CMP = list(hooklib.CMP_R)
 T_LINE, LINES = 224, 312                # the 48K's frame
-ADDER, PLAYER = 0x86B8, 0x8863
 # every CALL or JP of the adder: (the hook, a JP?)
 SITES = {0x866C: ('e_g', False), 0x8672: ('e_m', False), 0x86A6: ('e_o', True), 0xA2A4: ('e_o', True), 0xA50C: ('e_o', True)}
 KIND = {'e_o': 0, 'e_g': 1, 'e_m': 2}
 PLAYS = (0x8042, 0x8054, 0x8082, 0x8A93, 0x8ACD, 0x8AEF, 0x8AFF, 0x8BA2, 0x8C92, 0x8CB0, 0x9C9E, 0xA0C3)    # CALL player
-SIGNATURE = (ADDER, bytes.fromhex('dde5dd2a0888d511f6ffdd19d17ad6b0380e0528e8c5'))
 NSTG, PER_SET = 12, 64                  # figures staged at a time, patterns a set
 MAXROWS = 50
 PATHS = (2, 3, 4)                       # bytes a row the adder shifts
@@ -39,30 +42,8 @@ WHITE, BLACK = 0x1FF, 0x000
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'olli_and_lissa_3.json'), os.path.join(_HERE, 'olli_and_lissa_3.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('olli_and_lissa_3.json profile not found')
-
-
 def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def play_view(snap):
-    """64K of a SkoolKit 48K snapshot (ROM zeros)."""
-    return bytes(16384) + bytes(snap.ram(-1))
-
-
-def is_olli_and_lissa_3(snap):
-    if getattr(snap, 'machine', '48K') != '48K':
-        return False
-    try:
-        m = play_view(snap)
-        return m[SIGNATURE[0]:SIGNATURE[0] + len(SIGNATURE[1])] == SIGNATURE[1]
-    except Exception:
-        return False
+    return enginekit.load_profile('olli_and_lissa_3')
 
 
 def load_colours(z80=None, path=None):
@@ -361,7 +342,7 @@ class Model(hooklib.NextModel):
 
 
 def _rw():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 

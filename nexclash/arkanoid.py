@@ -14,6 +14,9 @@ import copy
 import json
 import os
 
+from . import enginekit
+from .detectors import arkanoid_load_profile as load_profile
+
 ROM_ORG = 0x386E
 ALT_PAGE = 24
 TAIL_ADDR = 0x5B00          # printer buffer: zero in the snapshot, never touched in the recordings
@@ -72,28 +75,6 @@ WIPE = 0x96AF               # first write of the play area clear: figures not er
 NSPR = 18
 SPR_BAT, SPR_BTL, SPR_CAP, SPR_ALN, SPR_LAS, SPR_BAL = 0, 3, 6, 7, 13, 15   # as asm/arkanoid_hooks.asm
 CMP = list(range(0, 13)) + [14] + list(range(16, 25)) + [26, 27]   # all but R, T, MEMPTR
-
-
-def _profile_path():
-    for p in (os.path.join(_HERE, '..', 'docs', 'profiles', 'arkanoid.json'), os.path.join(_HERE, 'arkanoid.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('arkanoid.json profile not found')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
-
-
-def is_arkanoid(snap):
-    try:
-        sg = load_profile()['signature']
-    except FileNotFoundError:
-        return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 class ArkanoidPatch:
@@ -351,7 +332,7 @@ def _alt(patch):
 
 
 def _rw():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 

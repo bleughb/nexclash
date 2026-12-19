@@ -1,0 +1,31 @@
+{
+ "id": "lesson.painted-image-colour-field-and-mask",
+ "kind": "method",
+ "claim": "Store a painted image as a colour field over the graphic's whole box and AND it with the game's own opaque bits at run time: no shape in the patch, and far faster than merging paint per pixel.",
+ "limit": "Measured on one 4-bit engine with a 3-frame update; the lookup memo was a separate part of the gain.",
+ "evidence": [
+  {
+   "game": "games/robocop.md",
+   "text": "Per-pixel merge +5.86% title pace; masked copy +3.00%; image pointer once a row +2.43%; lookup memo +1.75% (JNext). Pattern builds were no more than unpainted: 3.64 a commit against 3.87.",
+   "quote": "a colour field ANDed with the game's own opaque bits and a 256-entry lookup memo took the title pace from +5.86%",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "facts": {
+  "machine": "128K",
+  "draw": "back-buffer"
+ },
+ "words": [
+  "colour map",
+  "painting",
+  "mask",
+  "AND table",
+  "pace",
+  "shape",
+  "memo"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

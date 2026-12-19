@@ -459,7 +459,7 @@ def _sd_machine(nex):
     """A Next as the build leaves it in the game (48K mapping, alt ROM image 1 in slots 0 / 1, automap off), from the
     built .nex's banks: (memory, state, simulator class, nextreg handlers)."""
     from . import nextboot
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     banks, _, _ = nextboot.load_nex(str(nex))
     pages = {}
     for b, data in banks.items():

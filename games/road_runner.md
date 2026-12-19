@@ -8,6 +8,20 @@ Branch `add-road-runner`. Reference files are under `road_runner/`. The private 
 
 Techniques: `detect.buffer-layout-producer`, `detect.pacing-structure`, `patch.display-atomic-switch`, `patch.preserve-r`, `patch.restore-speed`.
 
+## Version 1.1 test
+
+The patch menu opens with Colour clash fix on and Enhanced colours off. Press 6 to select the painted set. The default NEX is the published 1.0 image, MD5 `41946de3d125e1ebc1f817383a1a1565`. The Enhanced NEX is `f95a28a825ccabc9ce5894781f7c1065`. The full [48-128K] tape still supplies the game and loading picture.
+
+The layout keys each pose by mask address, byte width and height. The colour reader validates the source words and geometry against the layout. Its wide swatch indices resolve to eight 4bpp palettes. Pen zero is transparent and pen one is opaque black. Each tile stores one nibble per opaque paper pixel in tape decode order. At startup the original mask and ink determine where the decoder consumes those nibbles. The 137 poses expand into 62,208 bytes. The same lookup supplies the palette for normal, mirrored and film draws. A miss in the fast directory retries the full pose list for the live decoder. An unlisted geometry uses black ink and white paper.
+
+Only private banks 12 and 13 change between the two NEX files. Those banks hold the hook overlay, directory, palettes and packed paper colours. The player can repaint paper with the toolkit command below. Run it from the checkout with the painting layout beside the PNG.
+
+```
+python nexclash.py recolour rzx-start-128_sprites.nex Road_Runner_PAINTING_SPRITES_painted.png --game road_runner
+```
+
+The menu-rebuilt Enhanced atlas matched every sheet pixel and all tile padding. The full eight-scene replay passed at 10,644 presentations, with 16,519,478 opaque pixels and a longest commit of 49 video lines. All 48 menu outputs rebuilt. OverSpec also booted all 32 sprite-menu combinations. Both modes shared with 1.0, with all 16 trainer combinations each, matched the published patch byte for byte. In JNext, Enhanced matched the original game state over 120 updates and measured -0.05% elapsed time. A 160-frame gameplay sample had no single-frame disappearance or separation between sprites and scenery. The 15-minute soak reached play and found no freeze, loop or crash. OverSpec captures from the menu include both facings, trucks, Acme equipment and the end-of-scene film. The owner's physical Next check applies to version 1.0.
+
 ## Stage 0. Identify the release
 
 | Player file | MD5 | Observation |
@@ -69,6 +83,9 @@ The real OverSpec menu showed four trainers off and the colour fix on. The origi
 
 ## Lessons
 
+- [local: this engine's colour path] 1.1 was written before the engine-kit change and called a profile-path helper
+  that change removed; carried onto main, auto stopped at the Enhanced build until the colour file's path was named
+  directly. Rebuild a carried-over commit before stamping it.
 - [local: the Road Runner media have two distinct endings] Identical title and loading art occur on both releases. The scene-limit instruction and ending distinguish them.
 - [local: the capture branch uses this game's sound flags] Replacing the second decrement with NOP leaves the zero flag from the sound routine live at JR Z.
 

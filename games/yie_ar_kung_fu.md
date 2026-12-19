@@ -90,6 +90,7 @@ Default replay of t1, t2 and t3 matched for 33,008 frames, 75,083 hook returns a
   sprites, ink only, shown at the flip that shows the screen it was drawn on.
 - [tool nexclash/yie_ar_kung_fu.py] Hide cases must restore only page H's run-time ranges from a captured state: copying
   the whole page put the good code back over a negative control's broken code.
+- [local: single LD A,I in the wipe stub] e_cwipe read the interrupt state with one LD A,I and pushed it for the exit; an interrupt accepted at the end of that read leaves P/V clear, so the stub would have returned with interrupts off. It now uses HLIB_IFF_DI (card patch.iff-safe-read; +5 bytes in the alt ROM stubs, rom_end 0x3BE6 -> 0x3BEB, well under 0x4000). The four hooked builds change (new MD5s in the record); the plain build has no hooks and is unchanged. The .nxc patch built from the earlier bytes needs a rebuild before its next publication; nothing was published here.
 
 ## Technique use
 - patch.xor-overlay-keep-ula: used: every pixel store kept, sprites over the figures.
@@ -97,6 +98,10 @@ Default replay of t1, t2 and t3 matched for 33,008 frames, 75,083 hook returns a
 - patch.scenery-edge-masks: used: Feedle's caves on Layer 2 over the sprites.
 - patch.restore-speed: used: hlib_speed in every stub.
 - optimise.pattern-cache: used (pilot): converted frames cached per graphics address.
+- patch.iff-safe-read: helped: HLIB_IFF_DI in e_cwipe, the stub's rom_end checked against 0x4000 and the profile regenerated.
+
+## Lesson use
+- [none: no shared lesson read for this one-site fix; the card was enough]
 
 ## Friction
 - reuse: [none: the shared machine model refuses 128K] the survey could not run on this 128K game; toolkit gap, own PR.
@@ -114,3 +119,4 @@ the caves until they step out, thrown stars hitting, the chain, the spark, a wip
 - 2026-11-26: overlay rework, no outline, ground-colour bodies, Feedle caves on Layer 2, hlib_speed, units and
   negatives to the engine template; whole run PASSED on three recordings.
 - 2026-11-28: corrected RNG sampling, recorded fetch accounting and cave clearing. Added Enhanced painting, trainers, the loading screen and an OverSpec owner test copy.
+- 2026-12-09: e_cwipe made interrupt-safe (second LD A,I after an off reading); four hooked outputs have new MD5s, replay re-run on the three recordings; audit entry removed from docs/audit_open.json.

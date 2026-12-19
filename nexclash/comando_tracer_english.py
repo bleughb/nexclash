@@ -12,12 +12,11 @@ at build time. The .nxc stores the result as a language set, which is a change o
 """
 import argparse
 import hashlib
-import json
 from pathlib import Path
 import sys
 import tempfile
 
-from . import nxc, z80tonex
+from . import enginekit, nxc, z80tonex
 
 PROFILE = Path(__file__).resolve().parents[1] / 'docs/profiles/comando_tracer_english.json'
 TARGET_MD5 = '61c124653c2c389fe483992517441933'
@@ -25,7 +24,7 @@ BANK_OF = {0x4000: 5, 0x8000: 2, 0xC000: 0}
 
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('comando_tracer_english')
 
 
 def md5(data):
@@ -155,7 +154,8 @@ def package(snapshot, spanish_tape, english_tape, base_nex, fields=None, version
     with tempfile.TemporaryDirectory() as d:
         eng = Path(d) / 'english.nex'
         eng.write_bytes(english)
-        f, stats = nxc.make(snapshot, base, {'file': snapshot.name, 'title': 'Comando Tracer'}, meta,
+        from . import nxcout
+        f, stats = nxcout.nxc_make(snapshot, base, {'file': snapshot.name, 'title': 'Comando Tracer'}, meta,
                             trainer_blocks=trainers, rom=2, languages={prof['language']: str(eng)})
     f = nxc.set_field(f, game, 'build_screen', 'nex')
     for key, value in (fields or {}).items():

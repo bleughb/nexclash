@@ -1,0 +1,49 @@
+{
+ "game": "Cyclone (Vortex Software, 1985, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/cyclone.json signature, docs/kb/games/cyclone.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_762c",
+   "addr": "0x762C",
+   "bytes": "1e00dd214ef70e080617c5dd6e0026fe16587e12cb7d2013164026002929293efa846706087e12231410fac1dd231c10d93e0983",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_84d6",
+   "addr": "0x84D6",
+   "bytes": "2100400ec0062036002310fb0d20f60e18062036072310fb0d20f6c9",
+   "mask": "ff0000ff00ff00ff00ffff00ffff00ff00ff00ff00ffff00ffff00ff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_8d0e",
+   "addr": "0x8D0E",
+   "bytes": "2100580e161109000617363f2310fb190d20f52100400e160617c5e506083600",
+   "mask": "ff0000ff00ff0000ff00ff00ffff00ffffff00ff0000ff00ff00ffffff00ff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_8d5d",
+   "addr": "0x8D5D",
+   "bytes": "dd2130f2dd6e0cdd660d223c75223e75dd6e0add660b242323dd560fdd5e0ee5",
+   "mask": "ffff0000ffffffffffffff0000ff0000ffffffffffffffffffffffffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_9034",
+   "addr": "0x9034",
+   "bytes": "af324d752a0075cb3ccb1dcb3ccb1dcb3ccb1dcb3ccb1dcb3ccb1d7cfe00280f",
+   "mask": "ffff0000ff0000ffffffffffffffffffffffffffffffffffffffffffff00ff00",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_91b4",
+   "addr": "0x91B4",
+   "bytes": "211c59af7723772377215c597723772377213c59772323772beb3a2775fe00",
+   "mask": "ff0000ffffffffffffff0000ffffffffffff0000ffffffffffffff0000ff00",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

@@ -5,6 +5,7 @@ executes that loader to its first game instruction; no alternate release is used
 Enhanced is optional and uses the approved MatGubbins colour map. The NEX keeps
 the archive's complemented payload; its unchanged decoder restores it at boot.
 """
+from . import sk as _sk
 from pathlib import Path
 from collections import Counter
 from functools import lru_cache
@@ -12,7 +13,8 @@ import hashlib
 import json
 import os
 import tempfile
-from . import hooklib, simpool, z80tonex as zt
+from . import enginekit, hooklib, simpool, z80tonex as zt
+from .detectors import bubbler__peek as _peek, is_bubbler as is_bubbler
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT/'docs/profiles/bubbler.json'
@@ -25,24 +27,8 @@ DECISIONS = {'figures': 'original ordered mask/ink pixels', 'scenery': 'original
              'enhanced': 'optional approved MatGubbins colours; default off'}
 
 def load_profile():
-    return json.loads(PROFILE.read_text())
+    return enginekit.load_profile('bubbler')
 
-def _peek(snap):
-    banks = getattr(getattr(snap, 'memory', None), 'banks', None) or getattr(snap, 'banks', None)
-    if banks is not None:
-        return lambda a: banks[{1: 5, 2: 2, 3: 0}[a >> 14]][a & 16383]
-    ram = snap.ram(-1)
-    return lambda a: ram[a-16384]
-
-def is_bubbler(snap):
-    if getattr(snap, 'machine', '48K') != '48K' or getattr(snap, 'is128', False):
-        return False
-    try:
-        peek = _peek(snap)
-        expected = bytes.fromhex('21005e01b4917e2f77230b78b120f7c3005e')
-        return bytes(peek(0xF000+i) for i in range(len(expected))) == expected
-    except (AttributeError, KeyError, TypeError, IndexError):
-        return False
 
 @lru_cache(maxsize=2)
 def entry_snapshot(source):
@@ -64,7 +50,7 @@ def entry_snapshot(source):
     for frame in range(100):
         machine.held = parse_inputs('SPACE' if 5 <= frame <= 12 else '')
         try:
-            machine.sim.exec_frame(65535, None, trace)
+            _sk.exec_frame(machine.sim, 65535, None, trace)
         except Reached:
             return machine.z80_bytes()
         except FrameEnd:
@@ -287,7 +273,7 @@ class HookModel(hooklib.NextModel):
         self.game_io.append((port,value))
 
 def run_hook(memory, registers, patch, page=None, speed=0):
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     view = HookMemory(memory,patch,page)
     sim = simpool.machine(_rw_simulator(),view,list(registers),'bubbler-hook')
     model = HookModel(sim,speed)

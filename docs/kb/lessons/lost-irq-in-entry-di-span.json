@@ -17,6 +17,9 @@
  ],
  "level": "observed",
  "area": "method",
+ "facts": {
+  "interrupts": "on"
+ },
  "words": [
   "lost interrupt",
   "DI span",

@@ -297,7 +297,7 @@ def loader_check(nex, loaded_z80, limit=80_000_000):
         for b in range(8):
             if b == FBANK:
                 continue
-            from .seymour import st_page
+            from .nextmodel import st_page
             cur = bytes(st_page(st, 2 * b)) + bytes(st_page(st, 2 * b + 1))
             base = {5: 0x4000, 2: 0x8000}.get(b, 0xC000)
             d = [i for i in range(16384) if cur[i] != exp[b][i]
@@ -568,7 +568,7 @@ def make_nxc(ref_dir, build_dir, out, patch_by='Jon Attree', say=print):
         argv += ['--proof', '%s=%s' % (k, v)]
     if not checks(ref_dir, build_dir, say):
         raise ValueError('the tape route\'s checks failed')
-    lines = nxcout._run(nxc, argv)
+    lines = nxcout.run_make(nxc, argv, say)
     flags = cheat_flags()
     pok = os.path.join(build_dir, 'bubble_bobble_cheats.pok')
     with open(pok, 'w') as g:                         # the trainers: each sets its flag in the feeder page (bank 4)

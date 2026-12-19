@@ -29,10 +29,10 @@ snapshot is laid out. Private inputs beside the snapshot, game data, never in th
 the tape's loading screen (loading_nex, bank 29); ENH_COLOURS + ENH_PALETTE build the Enhanced set (the
 same canvas code with that colour map, and that Layer 2 palette) as <name>_sprites_enhanced.nex.
 """
-from . import l2pal
+from . import enginekit, l2pal
 import collections
-import json
 import os
+from .detectors import wally2_identify as identify, wally2_load_profile as load_profile
 
 A_PLOT, B_PLOT, C_PLOT, PAINT, COPY, COMMIT, MIRROR = 45286, 43168, 43069, 61329, 47611, 47637, 61511
 RESTORE, CLEAR = 61090, 47362
@@ -81,14 +81,6 @@ NOTE = ("Everyone's a Wally (updated) figure colours (python -m nexclash.wally2 
         "(masked graphics byte, plotters A/B), 'O:addr' (OR graphics byte, plotter C), 'RM:/RO:base.n' "
         "(the outline ring around a graphic, 8 pixels per key) -> [check, kind, 8 nibbles (0 = default)"
         "(, transparent mask)]")
-
-
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', 'everyones_a_wally_updated.json')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
 
 
 def cidx(c, bright):
@@ -270,26 +262,6 @@ def _mem_of(z80):
     from skoolkit.snapshot import Snapshot
     s = Snapshot.get(z80)
     return bytearray(bytes(16384) + bytes(s.memory[16384:65536]))
-
-
-def mem64(snap):
-    b = snap.memory.banks
-    return bytes(16384) + bytes(b[5]) + bytes(b[2]) + bytes(b[0])
-
-
-def identify(mem):
-    sg = load_profile()['signature']
-    a, sig = sg['addr'], bytes.fromhex(sg['bytes'])
-    return bytes(mem[a:a + len(sig)]) == sig
-
-
-def is_wally2(snap):
-    try:
-        if snap.machine == '48K':
-            return identify(bytes(snap.memory[0:65536]))      # the clean release: auto wraps it (to128)
-        return identify(mem64(snap))
-    except FileNotFoundError:
-        return False
 
 
 def to128(z80, out_z80):
@@ -621,7 +593,7 @@ class Model:
 # ------------------------------------------------------------------------ Next state + memory
 
 def _next_state(patch):
-    from .rainbow import NextState
+    from .nextmodel import NextState
 
     class NS(NextState):
         def video_line(self):           # moves on with every reading, so a pace wait ends after a few polls
@@ -646,7 +618,7 @@ def shown(ns):
 
 
 def _sim_class():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 
@@ -658,7 +630,7 @@ def _pair(patch, get, regs, ns, stops, alt, speed=0):
     """Run original and patched code from one state (memory read through get(a)) until PC in stops.
     ns = the patched Next state (mutated); the patched run must end at CPU speed `speed` (the caller's 0, or 3 inside the
     pixel copy's window). Returns (so, o, sp, p, err)."""
-    from .rainbow import _machine, _run
+    from .nextmodel import _machine, _run
     Sim = _sim_class()
     psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
     err = []
@@ -713,7 +685,7 @@ def _pair(patch, get, regs, ns, stops, alt, speed=0):
                 s.ov[a] = v
     o, p = O(), P()
     ns.events = []
-    from .rainbow import NextState
+    from .nextmodel import NextState
     so = _machine(Sim, o, list(regs), NextState(patch), 'o')
     sp_ = _machine(Sim, p, list(regs), ns, 'p')
     if not (_run(so, stops, 400000) and _run(sp_, stops, 4000000)):
@@ -978,7 +950,7 @@ def unit_tests(patch, states, mem, neg=None):
     mirrored in place, plus a changed byte = passthrough), the plot list full, a joined pair, a
     commit of the pair; a broken patch must FAIL (negative control)."""
     from .build import rom48
-    from .rainbow import _BankMem
+    from .nextmodel import _BankMem
     rom = rom48()
     alt = _alt(patch)
     c = collections.Counter()

@@ -140,13 +140,13 @@ $08 bit 7 semantics, 48K timing vs 7FFD decoding (see A1, LEARNINGS 1.2-1.4).
   $8C=0, restores slots 6/7, jumps back, restores slots 4/5. No stack use in between.
 - nextboot.py simulates that boot on a Next model (every sprite build prints a `Boot` line; NR 0x1F steps
   a line per read). New builds add `ROM paths` (nextboot.rom_paths, docstring: what recordings it copes
-  with; $NEXCLASH_NEXT_ROM = your card's enNextZX.rom (_common/); a record's `rom_paths_known` = accepted).
+  with; $NEXCLASH_NEXT_ROM = your card's enNextZX.rom (_common/); an engine's own ROM writes, e.g. IM 1 jumps: the record's `rom_paths_known`).
 - 48K and 128K: the tail must end below 0xC000. The stub runs with its own bank 10 at C000-FFFF and
   the tail's OUT 0x7FFD maps bank 0 back under the PC (El Capitan Trueno: a 48K tail at 0xFF97
   never reached the game); z80tonex refuses it, nextboot.check catches it too.
-- The tail's location must be memory the game never uses (proved by access scan):
-  printer buffer 0x5B00, or dead stack below SP (between SP and the stack low-water
-  mark). The converter prints where it went; the toolkit checks it.
+- The tail's place is memory the game never uses (access scan): printer buffer 0x5B00 or
+  dead stack below SP (to the low-water mark); the converter prints it, the toolkit checks it.
+  Else (alt ROM, 48K): card patch.tail-restore.
 - Verified: NEX RAM byte-identical to the snapshot; tail simulated -> every register
   restored, no game memory touched.
 
@@ -210,10 +210,11 @@ sprite .nex -> verify (each RZX) -> report. Refuses instead of guessing.
 
 | Module | Key entry points | Notes |
 |---|---|---|
-| nexclash.py | cmd_auto, main | CLI; evidence.json handling (_fingerprint = MD5 of plotter+512 bytes) |
+| buildcore.py | cmd_auto, run | build core (nexclash.py: launcher); evidence.json (_fingerprint = MD5 of plotter+512 bytes) |
 | identify.py | identify(mem) | KNOWN dict -> dedicated builders; TID profile by byte patterns; frame table validated by parsing 39 frames; entry at signature-116 accepted (PUSH IX variant); two plot callers with one `LD L,(IX+3) / CALL` -> engine 'tid_mirror' (plot_site2); `undo_ptr` when the eraser uses LD SP,(nn) |
 | machine.py | Machine(snap).frame(held) -> (fetches, ins) | C simulator, config int_active=0 (as rzxplay); fetches = R deltas in 100-fetch chunks; frames that run LD R,A are re-run exactly via the trace callback; pure-Python fallback |
-| recorder.py | record(...) | auto_start (coverage gain); learn_inputs classifies keys by 40-frame effect: movement (no attribute change), action (<=58 attr cells, e.g. inventory; used 6%), menu (>58 cells: map/pause; used 1%); explore: room = play-area attributes (rows 3-20), SAME room if <=25% of cells differ (--room-threshold), up to 4 start states per room, 30% of actions hold one direction 50-150 frames, no identical press twice in a row, all episodes kept; script format in docstring |
+| recorder.py | record(...) | auto_start (coverage gain); learn_inputs by 40-frame effect: movement (attrs same), action (<=58 attr cells; used 6%), menu (>58: map/pause; used 1%); explore: room = attributes rows 3-20, same if <=25% differ (--room-threshold), <=4 start states a room, 30% hold a direction 50-150 frames, no repeat press, all episodes kept; script: docstring |
+| screentext.py, search.py | -m | record + screen text -> start keys; search: new code from saved states -> 1 RZX |
 | rzx.py | write_rzx, read_segments, merge, info | segments = own snapshot + input block; frames defined by fetch counts -> replay identical in rzxplay/Fuse |
 | analyse.py | analyse(prof or None, rzx, sp) | one Python-sim pass; classify()/apply_write() screen model; syncs at first wipe per segment |
 | build.py | TidPatch(prof, strategy, low_water), plain(), choose_tid_strategy() | templates.json = assembled templates + relocation offsets (8 symbols) |
@@ -342,15 +343,15 @@ Toolkit structure
 17. Generic builder = TID engine only. Next: an XOR template (generalise dizzy1.py: 1-bit shadow screen
    + Layer 2), then non-Codemasters engines; virtual read is in dedicated builders only (the generic
    tool refuses and hands over).
-18. Engine registry: auto dispatches through nexclash/engines.py; identify / patch do not yet, and
+18. Engine registry: auto dispatches via engines.py/detectors.py; identify / patch do not yet, and
    `identify` says unknown for every dedicated engine (add signatures.json / identify entries). Any
-   other edit to nexclash.py (records ALWAYS) still makes every engine's representative due.
+   edit to buildcore.py (records ALWAYS) makes every game due; nexclash.py, devcli.py do not.
 19. Dependency smell: nextboot.py imports dizzy6._rw_simulator, so every game depends on dizzy6.py and
    a Dizzy 6 change counts as shared. Move _rw_simulator into a shared module.
-20. Colour sheets / recolour on older engines: games converted before Midnight Resistance have no
-   sheet; Midnight Resistance has a sheet but no recolour; sheets written before 2026-10-19 use
-   unique=True and join pieces by touching boxes. Bring each to docs/COLOURS.md at its next rework. Not
-   done: a `nexclash.py sheet` command (today `python -m nexclash.<engine> sheet`).
+20. Colour sheets / recolour on older engines: engines before Midnight Resistance have no sheet, Midnight
+   Resistance no recolour; sheets before 2026-10-19 use unique=True and join pieces by touching boxes: bring
+   each to docs/COLOURS.md at its next rework. Not done: a `nexclash.py sheet` command (today `python -m
+   nexclash.<engine> sheet`). recolour.guard: KeyError when the painted build adds banks (Dynamite Dan II).
 21. [MAME] A scripted MAME run (put the .nex in the SD image, load, snapshot) next to run_cspect.bat
    (LEARNINGS 2.7).
 22. nexpatch (contributor: an HTML page rebuilding the .nex from the user's .z80): the .nxc (C4) does it; decision pending.
@@ -471,8 +472,8 @@ Logic must be exact at both levels; visuals "good enough" where Dean agreed (gam
 ### C4. Shared analysis commands (any game; Dean 2026-10-12: harness stays per engine)
 `nexclash.py inspect | scan | isr | cost | preview` (modules snapinfo, memscan, isrinfo, drawcost, preview on the
 runner simrun.py) and `python -m nexclash.survey` (stage 0: all of them in one pass + plain build,
-boot, engine, plot routines, coverage; a module, not a subcommand: every game's evidence depends on
-nexclash.py, so a change there puts them all up for a rebuild). Game-independent: game facts come in
+boot, engine, plot routines, coverage; a module, not a subcommand; records.DEV_ONLY: never a
+dependency). Game-independent: game facts come in
 as arguments (addresses, ranges, keys).
 - survey: inspect + engine detectors + the plain conversion as `convert` does it (autosave snapshots
   stripped first: analyse() desyncs on them) + the 48K boot check, then ONE pass with memscan.Scanner,

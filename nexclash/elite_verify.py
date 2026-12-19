@@ -71,7 +71,7 @@ _CACHE = {}
 
 
 def _sim_class():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 

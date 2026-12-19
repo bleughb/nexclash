@@ -6,29 +6,17 @@ So the default is the game itself, with no hooks. Enhanced mirrors the tiles on 
 (128K) dump stops in 128K BASIC, whose statements page ROM 0.
 """
 from pathlib import Path
-from . import l2pal
-import json
+from . import enginekit, l2pal
 from . import z80tonex as zt
+from .detectors import is_into_the_eagles_nest as is_into_the_eagles_nest
 ROOT = Path(__file__).resolve().parents[1]
 
 SOURCE_MD5 = '0566e3b37d49c6fa6f62e81eb883ad0c'
-SIGNATURE = {0x8500: '4F3A50BF477B90FE18', 0x8152: 'CD22A6', 0x83AB: 'F53A4CBF', 0x8729: '28F8'}
 TAIL_ADDR = 0xB980                 # zero bytes the game never reads or writes (floors 0-4, 6, 7)
 TAIL_MAX = 0x80
 PRINTER = 0x5B00                   # zero and unused in play; put back after NEXLOAD so the start is exact
 DECISIONS = {'figures': 'the original tiles and attributes', 'scenery': 'the original tiles and attributes',
              'outline': 'none', 'enhanced': "the Spec256 set's colours as they are, on Layer 2, off by default"}
-
-
-def is_into_the_eagles_nest(snap):
-    """The 128K [a][a] dump at its menu: zt.Z80Snapshot (banks) or skoolkit's Snapshot (memory)."""
-    if getattr(snap, 'banks', None) is None:
-        if getattr(snap, 'machine', '48K') == '48K':
-            return False
-        return all(bytes(snap.memory[a:a + len(v) // 2]) == bytes.fromhex(v) for a, v in SIGNATURE.items())
-    if not getattr(snap, 'is128', False):
-        return False
-    return all(bytes(snap.read(a + i) for i in range(len(v) // 2)) == bytes.fromhex(v) for a, v in SIGNATURE.items())
 
 
 class Patch:
@@ -63,7 +51,7 @@ PALETTE, BLOB_TILES, BLOB_FONT, BLOB_SPR, BLOB_L2 = 128, 128 + 32768, 128 + 3276
 
 
 def load_profile():
-    return json.loads((ROOT / 'docs/profiles/into_the_eagles_nest.json').read_text())
+    return enginekit.load_profile('into_the_eagles_nest')
 
 
 class Enhanced(Patch):
@@ -147,7 +135,7 @@ FAST = {'h_fast', 'h_right', 'h_left', 'h_up', 'h_down', 'h_step_r', 'h_step_l',
 
 
 def _rw():
-    from .dizzy6 import _rw_simulator
+    from .sk import _rw_simulator
     return _rw_simulator()
 
 

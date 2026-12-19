@@ -10,8 +10,10 @@ The collision code reads screen pixels (0xD6A2, 0xD753) and, through 0xDFEE, att
 0xE1D0): every pixel write stays; 0xDFEE returns the screen's attribute XOR the delta, i.e. the original's.
 """
 import collections
-import json
 import os
+
+from . import enginekit
+from .detectors import cauldron_2_load_profile as load_profile
 
 ROM_ORG = 0x386E
 ALT_PAGE = 24                   # alt ROM image (bank 12)
@@ -84,14 +86,6 @@ KINDS = [
 ]
 
 
-def _profile_path():
-    return os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '.json')
-
-
-def load_profile():
-    return json.load(open(_profile_path()))
-
-
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', RECORD + '_colours.json')
 
 
@@ -103,17 +97,6 @@ def load_colours(path=None):
     if not p or not os.path.exists(p):
         return {}
     return load(p)
-
-
-def is_cauldron_2(snap):
-    try:
-        sg = load_profile()['signature']
-    except (FileNotFoundError, KeyError):
-        return False
-    if snap.machine != '48K':
-        return False
-    sig = bytes.fromhex(sg['bytes'])
-    return bytes(snap.memory[sg['addr']:sg['addr'] + len(sig)]) == sig
 
 
 # ---------------------------------------------------------------------------------------------
@@ -363,7 +346,7 @@ def package(start, tape, nex, out, proof=None, patch_by=None):
     if patch_by:
         info['patch_by'] = patch_by
     summary = {}
-    f, _ = nxc.make(str(tape), str(nex), fields, info, start=str(start), trainer_blocks=trainers, tape_summary=summary,
+    f, _ = nxcout.nxc_make(str(tape), str(nex), fields, info, start=str(start), trainer_blocks=trainers, tape_summary=summary,
                     proof=proof or {'emulator': 'JNext 1.1.104 headless', 'hardware': 'Awaiting a Spectrum Next test'})
     Path(out).write_bytes(f)
     return f, summary

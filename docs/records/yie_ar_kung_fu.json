@@ -18,19 +18,22 @@
     "name": "t1.rzx",
     "md5": "31cbfb60cdc2de6598f6e568b58db19a",
     "path": "yie_ar_kung_fu/t1.rzx",
-    "role": "machine-played, 6,002 frames"
+    "role": "machine-played, 6,002 frames",
+    "played_by": "machine"
    },
    {
     "name": "t2.rzx",
     "md5": "9b486fa3ebffc7effccb602d5eb63bf4",
     "path": "yie_ar_kung_fu/t2.rzx",
-    "role": "machine-played, 12,002 frames"
+    "role": "machine-played, 12,002 frames",
+    "played_by": "machine"
    },
    {
     "name": "t3.rzx",
     "md5": "7fd960fd3c8da26737ed5f5a4f136a72",
     "path": "yie_ar_kung_fu/t3.rzx",
-    "role": "machine-played, 15,004 frames: Feedle's caves and the courtyard level"
+    "role": "machine-played, 15,004 frames: Feedle's caves and the courtyard level",
+    "played_by": "machine"
    },
    {
     "name": "yie_ar_kung_fu.pok",
@@ -52,6 +55,7 @@
   "docs/profiles/yie_ar_kung_fu_enhanced_colours.json"
  ],
  "shared_data": [
+  "asm/lib/hlib_iff.asm",
   "asm/lib/hlib_speed.asm"
  ],
  "rebuild": {
@@ -81,19 +85,19 @@
   },
   "sprites": {
    "file": "yie_ar_kung_fu_sprites.nex",
-   "md5": "8e1c14c4ba53051e47157d93d235a753"
+   "md5": "83c9e01092307ed7343308eb6739f77e"
   },
   "enhanced": {
    "file": "yie_ar_kung_fu_enhanced.nex",
-   "md5": "08202f53b44b02d0ea78fc34c67191d2"
+   "md5": "212af048fafff2f22a2fd7e575e60b0a"
   },
   "loading": {
    "file": "yie_ar_kung_fu_sprites_loading.nex",
-   "md5": "eb58ab251db00cd1ea508b41dc08a2b2"
+   "md5": "caf9dbe04f6d33f956f0e2746bd00d71"
   },
   "enhanced_loading": {
    "file": "yie_ar_kung_fu_enhanced_loading.nex",
-   "md5": "82ff5e89b13f10a27864405403765741"
+   "md5": "de25e935b3c41fa284847996a6773563"
   }
  },
  "repro": [],
@@ -163,7 +167,7 @@
    "scope": "3 recordings, 33,008 frames",
    "evidence": "games/yie_ar_kung_fu.md#owner-test-copy",
    "status": "pass",
-   "build": "8e1c14c4"
+   "build": "83c9e010"
   }
  ],
  "rom_paths_known": [
@@ -188,86 +192,89 @@
  ],
  "checked": {
   "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/yie_ar_kung_fu_hooks.asm": "03cd1a4bab368f9f",
-   "docs/profiles/yie_ar_kung_fu.json": "38542eb610f84d90",
+   "asm/yie_ar_kung_fu_hooks.asm": "96db600763bf30cc",
+   "docs/profiles/yie_ar_kung_fu.json": "f77ff6a7503b66a0",
    "docs/profiles/yie_ar_kung_fu_enhanced_colours.json": "52b9c14456202e4b",
-   "nexclash.py": "2ac99cf4fa2917e5",
-   "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/coloursheet.py": "485b2bb1d7e30784",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
-   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/dma.py": "b2bdb6ac2a1d5981",
-   "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "c802098db4c48b9d",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/detectors.py": "131ac1afb4a69d6b",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "6b770bafdbee3e54",
+   "nexclash/footprint.py": "2ccdf193f21fc940",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
-   "nexclash/hookprofile.py": "cac1335153f15daa",
+   "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
-   "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
-   "nexclash/nxc.py": "085c53b25bb6b406",
-   "nexclash/nxcout.py": "30fce34750b0313b",
-   "nexclash/recolour.py": "9c26165e33697acc",
-   "nexclash/recorder.py": "beda3d9e2cc08ed3",
-   "nexclash/records.py": "6401367eddcf12a0",
-   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
-   "nexclash/rzx.py": "90008c9ca09c51bc",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/userflow.py": "6779aabcf5d969cf",
-   "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/yie_ar_kung_fu.py": "8d6398164687f83d",
+   "nexclash/yie_ar_kung_fu.py": "35d8af44a91913da",
    "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "b1466a71781976fa",
-   "skoolkit": "10.1",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "4071e669df738628",
-   "rom": "e50ee485fb4a21d2"
+   "recipe": "88aeb8aab90bd21a",
+   "proof": "848e2d54481d67c7",
+   "rom": "sinclair",
+   "dispatch": "da209f05b151e329"
   },
-  "date": "2026-11-28"
+  "date": "2026-12-13",
+  "accepted": "yie_ar_kung_fu"
  },
  "verified": {
   "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/yie_ar_kung_fu_hooks.asm": "03cd1a4bab368f9f",
-   "docs/profiles/yie_ar_kung_fu.json": "38542eb610f84d90",
+   "asm/yie_ar_kung_fu_hooks.asm": "96db600763bf30cc",
+   "docs/profiles/yie_ar_kung_fu.json": "f77ff6a7503b66a0",
    "docs/profiles/yie_ar_kung_fu_enhanced_colours.json": "52b9c14456202e4b",
-   "nexclash.py": "2ac99cf4fa2917e5",
-   "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/coloursheet.py": "485b2bb1d7e30784",
-   "nexclash/dizzy5.py": "1123c301b84e7cbc",
-   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/dma.py": "b2bdb6ac2a1d5981",
-   "nexclash/dma_check.py": "00d9acf9992a2488",
-   "nexclash/engines.py": "c802098db4c48b9d",
+   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/detectors.py": "9bb92ee9eb21096b",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "b72d0e8c3d25e74f",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
-   "nexclash/hookprofile.py": "cac1335153f15daa",
    "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/ikari_warriors.py": "23a8a92c15cb3d77",
-   "nexclash/machine.py": "f681f6d4710f2169",
-   "nexclash/nextboot.py": "f67deed5c0603d2a",
-   "nexclash/nxc.py": "085c53b25bb6b406",
-   "nexclash/nxcout.py": "30fce34750b0313b",
-   "nexclash/recolour.py": "9c26165e33697acc",
-   "nexclash/recorder.py": "beda3d9e2cc08ed3",
-   "nexclash/records.py": "6401367eddcf12a0",
-   "nexclash/runchecks.py": "e3e9a15aa22d3fb7",
-   "nexclash/rzx.py": "90008c9ca09c51bc",
-   "nexclash/simrun.py": "17926b1a6f6a26e0",
+   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/userflow.py": "6779aabcf5d969cf",
-   "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/yie_ar_kung_fu.py": "8d6398164687f83d",
+   "nexclash/yie_ar_kung_fu.py": "35d8af44a91913da",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "b1466a71781976fa",
-   "skoolkit": "10.1",
+   "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "4071e669df738628",
-   "rom": "e50ee485fb4a21d2"
+   "recipe": "88aeb8aab90bd21a",
+   "proof": "848e2d54481d67c7",
+   "rom": "sinclair"
   },
-  "date": "2026-11-28"
+  "date": "2026-12-09"
  }
 }

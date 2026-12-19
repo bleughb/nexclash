@@ -4,12 +4,12 @@
 {
   "schema": 4,
   "id": "detect.pacing-structure",
-  "revision": 3,
+  "revision": 4,
   "kind": "detect",
   "title": "Pacing structure: what sets the game's speed, where is the slack, who makes the sound?",
   "question": "Where does the original wait, how much usable time is left per update, and does the code hooks would touch also play sound?",
   "tags": ["analysis", "pace", "timing", "budget", "sound", "feasibility"],
-  "lifecycle": "candidate",
+  "lifecycle": "active",
   "superseded_by": null,
   "requires": [],
   "rejects": [],
@@ -17,7 +17,7 @@
   "phases": [],
   "order": {},
   "owns": {},
-  "examples": ["inferno", "rainbow_islands", "impossamole"],
+  "examples": ["inferno", "rainbow_islands", "impossamole", "pyjamarama"],
   "sources": ["specnext reference/inferno/build/copier_window.md section 1-2 (pacing census, 449,659 frames)",
               "specnext reference/inferno/build/copier_window/probe_inferno.py, probe_copier_out.py",
               "games/impossamole.md 'Pace' (missed interrupts set the pace)"]
@@ -43,6 +43,8 @@ on L1 (2,500 frames); Chuckie Egg's loop is not frame-locked (43-109k T, 0-2 fra
 - OUT 254 inside a drawing loop (the copier is also the beeper player).
 - Timing gates fail repeatedly while each component gets faster.
 - More frames than accepted interrupts per update: DI windows swallow interrupts (Impossamole).
+- A second update loop with its own delay (Pyjamarama's video games room, 62635 / 62893): every
+  drawing loop must reach the commit.
 
 ## Probe and stop
 1. `python tools/probes/pacing_census.py GAME.rzx --update LOOP [--limiter WAIT]` over every
@@ -78,3 +80,5 @@ the slack table predicts.
 - copier_window.md section 1 table (observed, six levels); games/inferno.md "Copier window".
 - LEARNINGS 2.1 Rainbow limiter lines; games/rainbow_islands.md.
 - r3: games/impossamole.md "Pace".
+- games/pyjamarama.md 1.3.
+Active: records/cyberun.json#update

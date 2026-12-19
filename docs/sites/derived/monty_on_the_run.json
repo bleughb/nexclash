@@ -1,0 +1,49 @@
+{
+ "game": "Monty on the Run (Gremlin Graphics, 1985, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/monty_on_the_run.json signature, docs/kb/games/monty_on_the_run.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.sig_b4f5",
+   "addr": "0xB4F5",
+   "bytes": "cd9bb59028533045ed44fe10304b6ff5d9e5cdb3b71aae772c131aae772c131a",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_b566",
+   "addr": "0xB566",
+   "bytes": "f5c5e5d9e5d906031aae772c13d91aae772c13d910f2d9e104257ce607ee07",
+   "mask": "ffffffffffffff00ffffffffffffffffffffffffff00ffffffffffff00ff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_b59b",
+   "addr": "0xB59B",
+   "bytes": "f5c5d53ebf90e6f80f0f0f47cb2fcb2fcb2fc6585778e6070f0f0f815f21c087",
+   "mask": "ffffffff00ffff00ffffffffffffffffffffff00ffffff00ffffffffffff0000",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_e319",
+   "addr": "0xE319",
+   "bytes": "114058ed53bce37eb7c8fe01282847e6074f3230e3dd7e0432bee379c608",
+   "mask": "ff0000ffff0000ffffffff00ff00ffff00ffff0000ffffffff0000ffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_e38e",
+   "addr": "0xE38E",
+   "bytes": "c5d52abce37ce603070707f6406706081a77132410fa2abce33abfe37723",
+   "mask": "ffffff0000ffff00ffffffff00ffff00ffffffffff00ff0000ff0000ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_f6f1",
+   "addr": "0xF6F1",
+   "bytes": "f5c5e5d9e5d906031aae772c13d91aae772c13d910f2d9e104257ce607ee07",
+   "mask": "ffffffffffffff00ffffffffffffffffffffffffff00ffffffffffff00ff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

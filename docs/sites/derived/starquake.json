@@ -1,0 +1,42 @@
+{
+ "game": "Starquake (Bubble Bus Software, 1985, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "derived": "from docs/profiles/starquake.json signature, docs/kb/games/starquake.json and the reference snapshot; reference only, no build dependency",
+ "sites": [
+  {
+   "name": "local.plotter_5fd0",
+   "addr": "0x5FD0",
+   "bytes": "afcde25f2100405f161977231bba20fa3e0721005816030600772310fc1520f7",
+   "mask": "ffff0000ff0000ffff00ffffffffff00ff00ff0000ff00ff00ffffff00ffff00",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.plotter_a647",
+   "addr": "0xA647",
+   "bytes": "211ede06905e235623e5eb0e203600230d20fae110ef21c0581140023647231b",
+   "mask": "ff0000ff00ffffffffffffff00ff00ffffff00ffff00ff0000ff0000ff00ffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.attribute_writer_d8b1",
+   "addr": "0xD8B1",
+   "bytes": "0606211dddc5e54e23462323235e78b1fe10386f3ebf9007076fe603f658677d",
+   "mask": "ff00ff0000ffffffffffffffffffffffff00ff00ff00ffffffffff00ff00ffff",
+   "note": "kb routine (attribute writer), fingerprint reproduced in the reference snapshot"
+  },
+  {
+   "name": "local.sig_df71",
+   "addr": "0xDF71",
+   "bytes": "aff50f0f0fc6186f26dde54e2c462c5e2c562c7e2ce5ed7371e06069f90604",
+   "note": "profile signature"
+  },
+  {
+   "name": "local.plotter_eab9",
+   "addr": "0xEAB9",
+   "bytes": "c5d508780f0f0fe6e0814f78e618f6404716087e0223041520f905780f0f0f",
+   "mask": "ffffffffffffffff00ffffffff00ff00ffff00ffffffffffff00ffffffffff",
+   "note": "kb routine (plotter), fingerprint reproduced in the reference snapshot"
+  }
+ ]
+}

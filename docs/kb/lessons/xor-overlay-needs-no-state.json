@@ -25,7 +25,8 @@
  "level": "observed",
  "area": "design",
  "facts": {
-  "draw": "direct"
+  "draw": "direct",
+  "xor": "yes"
  },
  "when": [
   "render.composition.xor"
