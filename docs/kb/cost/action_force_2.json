@@ -1,0 +1,20 @@
+{
+ "game": "action_force_2",
+ "stages": [
+  {
+   "calls": 140,
+   "causes": [
+    "verifier-mistake"
+   ],
+   "date": "2026-12-14",
+   "hours": 2.5,
+   "retries": 1,
+   "rounds": null,
+   "stage": "2 analysis (no build)",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}

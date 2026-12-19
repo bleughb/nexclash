@@ -1,0 +1,66 @@
+{
+ "game": "action_force_2",
+ "machine": "48K",
+ "edition_of": null,
+ "sites": [
+  {
+   "name": "local.figure.stores",
+   "addr": "0xCFC7",
+   "bytes": "a6771ab6771c2310f3ebe17dc6046f7b",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "inner loop of the figure overlay 0xCF34 (loop 0xCFC3): AND (HL) at 0xCFC7, LD (HL),A at 0xCFC8 (store 1), LD A,(DE), OR (HL) at 0xCFCA, LD (HL),A at 0xCFCB (store 2). Patched: both stores LD (HL),A (0x77) become CP (HL) (0xBE), same 7 T; A is reloaded at 0xCFC9 and dead after 0xCFCB. The whole-recording differential undid these stores (80,571,678) and game state did not change; the builder re-runs it with the real replacement"
+  },
+  {
+   "name": "local.commit.point",
+   "addr": "0xCE27",
+   "bytes": "dd2100610605c5dd7e00",
+   "mask": "ffffffffffffffffffff",
+   "note": "first instruction after the second CALL 0xCE57 of one update (LD IX,0x6100; LD B,5): the screen is final for this update. Patched: hook reads the five records and writes the sprite attributes once per update, then replays the LD IX"
+  },
+  {
+   "name": "local.figure.overlay.call",
+   "addr": "0xCEF4",
+   "bytes": "cd34cfe1dd7e06dd",
+   "mask": "ffffffffffffffff",
+   "note": "the only call of the figure overlay 0xCF34 (per record, from 0xCEB3); not patched, listed as timing and call-count reference (475,812 calls). 0xCF34 also holds the foreground pass CALL 0xD0A8 and variable 0xEFD1, so it must NOT be skipped"
+  },
+  {
+   "name": "local.window.copy",
+   "addr": "0xCE57",
+   "bytes": "dd210061c5fd6e00fd66017cb52840fd",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "buffer to screen copy of the five windows (median 12,580 T, called twice per update, 345,832 calls); not patched, timing reference"
+  },
+  {
+   "name": "local.update.entry",
+   "addr": "0xCDE6",
+   "bytes": "dd210061fd217ff6213ff00605c5e5cd",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "one update (compose five windows, HALT 0xCE0A, copy, refresh): 7 callers; candidate hide point for leaving play"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0x6100",
+   "note": "five figure records of 32 bytes: idx0 x byte column (0xFF inactive), idx1 y pixel row, idx4/5 image address (128 bytes data, mask at +0x80), idx21/22 descriptor"
+  },
+  {
+   "name": "figure.size",
+   "kind": "value",
+   "value": "32",
+   "note": "bytes of one figure record"
+  },
+  {
+   "name": "local.figure.count",
+   "kind": "value",
+   "value": "5",
+   "note": "records in the table; sprite slot = record index x 4 + quadrant"
+  },
+  {
+   "name": "local.tilemap",
+   "kind": "value",
+   "value": "0x5B00",
+   "note": "scenery tile map 32 x 20 (not an attribute buffer); flag map (bit 6 = foreground) 0x5E00; tile graphics 0x6300 and 0x6C00; tile attributes 0x6B00 and 0x7400"
+  }
+ ]
+}
