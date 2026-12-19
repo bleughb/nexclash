@@ -1,0 +1,29 @@
+{
+ "id": "lesson.tape-timeout-may-be-a-title-screen",
+ "kind": "pitfall",
+ "claim": "A tape load that hits its time cap may already be at a title screen (music with interrupts off, waiting for a held key), not still loading: check whether the PC is in the ROM loader before calling it a load problem.",
+ "limit": "A custom loader in RAM also keeps the PC out of the ROM; look at the screen and try holding keys before deciding.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "Last Ninja Remix: the simulated load timed out with the PC in a beeper tone loop in RAM with interrupts off, the credits on screen. Holding a number key for 100 frames started the game; SPACE and ENTER did nothing. The load had finished.",
+   "shown_on": "simulator"
+  }
+ ],
+ "enforced_by": [
+  "nexclash.tape2snap.classify"
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "tape2snap",
+  "time cap",
+  "STILL_LOADING",
+  "title screen",
+  "held key",
+  "ROM loader",
+  "interrupts off"
+ ],
+ "review": "extracted",
+ "as_of": "1.2.0"
+}

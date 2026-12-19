@@ -495,7 +495,9 @@ def classify(p1, p2, lines, scr):
     alive = _alive(p2)
     w = p1['watch']
     if w.timeout or 'timed out' in (p1.get('stop') or ''):
-        return 'STILL_LOADING', '%s; PC in ROM loader %.0f%%, DI %.0f%%' % (w.reason, in_loader * 100, di * 100)
+        hint = '' if in_loader > 0.5 else ('; the PC is not in the ROM loader: perhaps a title or menu (music with '
+                                            'interrupts off, waiting for a held key), not a load: look at the screen')
+        return 'STILL_LOADING', '%s; PC in ROM loader %.0f%%, DI %.0f%%%s' % (w.reason, in_loader * 100, di * 100, hint)
     if 'TAPE LOADING ERROR' in up:
         return 'LOAD_ERROR', 'screen: Tape loading error'
     if in_loader > 0.5:
@@ -834,7 +836,14 @@ def selfcheck():
     hardware block only; --time-cap stops the ladder. -> failures."""
     import io
     import tempfile
+    import types
     bad = []
+    p2 = dict(iffs=[0] * 100, hashes=[1, 1], ram_changed=False, key_reads_pf=0, key_hi=set(), ins_per_frame=0)
+    for pc, want in ((0x9000, True), (0x05E0, False)):          # a time cap: the hint only when the PC is out of the loader
+        st, det = classify(dict(watch=types.SimpleNamespace(timeout=True, reason='timed out')), dict(p2, pcs=[pc] * 100),
+                           [], bytes(6912))
+        if st != 'STILL_LOADING' or ('not in the ROM loader' in det) != want:
+            bad.append('time cap at PC %04X: %s %s' % (pc, st, det))
     good = _tape(CODE)
     flip = bytearray(good)
     flip[-3] ^= 0x55                                            # a byte inside the code block: its checksum fails
