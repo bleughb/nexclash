@@ -189,7 +189,7 @@ def fed_machine(start, extra):
     """A .z80 (bytes) on the Next model: Sinclair's ROM at 0000-3FFF, extra = the tape banks. -> (sim, mem)."""
     from . import z80tonex as zt
     from .build import rom48
-    from .seymour import NextMem, _machine, _regs_of
+    from .next128mem import NextMem, _machine, _regs_of
     fd, path = tempfile.mkstemp(suffix='.z80')
     with os.fdopen(fd, 'wb') as f:
         f.write(bytes(start))
@@ -251,7 +251,7 @@ def fed_start(start, patch):
 def start_registers(raw):
     """A .z80 (bytes)'s registers in the Simulator's order, T-states aside. -> list"""
     from . import z80tonex as zt
-    from .seymour import _regs_of
+    from .next128mem import _regs_of
     fd, path = tempfile.mkstemp(suffix='.z80')
     with os.fdopen(fd, 'wb') as f:
         f.write(bytes(raw))
