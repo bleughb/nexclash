@@ -3100,6 +3100,8 @@ def no_reference_line(src):
 
 def main():
     global QUICK, WORKDIR, RECORDING
+    if hasattr(sys.stdout, 'reconfigure') and not sys.stdout.isatty():   # logged to a file: line by line, so the log shows progress
+        sys.stdout.reconfigure(line_buffering=True)
     vals = {_arg(x) for x in ('--game', '--jobs', '--quick', '--work')}
     pos = [x for x in sys.argv[1:] if not x.startswith('--') and x not in vals]
     src = reference_dir(pos)

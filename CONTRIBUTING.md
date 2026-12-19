@@ -61,18 +61,12 @@ First time in a checkout: `python tools/depcheck.py --for build` lists what is m
   view: take either side, run `python -m nexclash.records views`, commit.
 
 ## What happens next (maintainers)
-`python tools/merge_knowledge.py BUNDLE.zip` shows the page, the form problems and, for each new lesson, the closest existing
-lessons ("extend <id>?"); `--apply` writes only the knowledge files (never over a newer maintainer file), runs `doccheck` and
-`records views --check`, and leaves the commit to the maintainer. `merge_contribution.py` prints the same page and refuses a
-bundle without lessons.
-`python tools/merge_contribution.py nexclash_contribution_MyGame.zip` puts the files on a new
-branch after checking a clean checkout, archive hashes and original-file hashes (the report and
-the patch and recipe go to contrib_reports/, outside git). Conflicts with newer files are refused before writes;
-use a PR to merge them. Legacy zips without original hashes can add files, but cannot replace files. The maintainers review against CLAUDE.md's rules, put their own copy of
-the game in the private reference repo (the game's record, docs/records/<game>.json, names it),
-re-verify it (`selftest.py --game <game> --verify --stamp`), run `selftest.py --affected --verify
---stamp` (every other game the change reaches; nothing else) and merge. The game is in the next
-release.
+Maintainers follow one checklist, docs/MAINTAIN.md "A contribution arrived". In short: `tools/merge_contribution.py` checks
+the zip (clean checkout, archive and original-file hashes; conflicts with newer files are refused, use a PR for them; legacy
+zips without original hashes can add files but not replace them) and writes the files on a branch; the maintainers review
+against CLAUDE.md's rules, keep your game files with their reference files (the record, docs/records/<game>.json, names
+them), re-verify the game and merge. The game is in the next release. A stopped game's knowledge-only zip goes through
+`tools/merge_knowledge.py`.
 
 By contributing you agree your contribution is licensed GPL-3.0-or-later.
 
