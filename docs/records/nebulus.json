@@ -56,11 +56,11 @@
  "outputs": {
   "plain": {
    "file": "nebulus.nex",
-   "md5": "00000000000000000000000000000000"
+   "md5": "7b4464d1e42aa0106d044e4333da7952"
   },
   "sprites": {
    "file": "nebulus_sprites.nex",
-   "md5": "00000000000000000000000000000000"
+   "md5": "e12302bba235e176d02a4eefe26b1da9"
   }
  },
  "repro": [],
@@ -93,5 +93,15 @@
   },
   "decision": "sprites over the unchanged screen (overlay)",
   "next_experiment": "hardware: the figures show in front of the tower, exit 0"
- }
+ },
+ "results": [
+  {
+   "application": "nebulus.figures",
+   "check": "the sprite layer against the game's own plot at every plot, hidden at every tower redraw",
+   "scope": "the recording",
+   "evidence": "games/nebulus.md#results",
+   "status": "pass",
+   "build": "e12302bb"
+  }
+ ]
 }
