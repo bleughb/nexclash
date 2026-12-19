@@ -14,7 +14,7 @@ import collections
 import hashlib
 import os
 
-from . import enginekit, hooklib, hwaddr, sitetable
+from . import enginekit, hooklib, hwaddr, runchecks, sitetable, visiblecheck
 
 ENGINE = 'rex'
 T = sitetable.load(ENGINE)
@@ -340,6 +340,30 @@ def figure_pixels(recs):
     return out
 
 
+MULTI_INK = 7                           # not-address: white, the figures' most common on-screen ink (asm MULTI_INK)
+
+
+def ink_of(a):
+    return (a & 7) | (8 if a & 64 else 0)
+
+
+def fig_colour(mem, rec):
+    """The hook's colour rule (asm fcol): the one ink + 8 * bright of every screen cell in the figure's box, or MULTI_INK
+    when the box shows more than one (standing answer 4). -> (ink, cells of the box)."""
+    x, y, w, h, flip = rec[:5]
+    top, bot = max(y, 16), min(y + h - 1, 183)
+    if top >= 184 or bot < 16 or bot < top:
+        return MULTI_INK, []
+    wlo, whi = (max(4 - w, 0), 3) if flip else (1, w)
+    base = (x >> 3) - 1
+    c0, c1 = max(base + wlo, 1), min(base + whi, 30)
+    if c1 < c0:
+        return MULTI_INK, []
+    cells = [r * 32 + q for r in range((top + 8) >> 3, ((bot + 8) >> 3) + 1) for q in range(c0, c1 + 1)]
+    inks = set(ink_of(mem[hwaddr.ATTR + k]) for k in cells)
+    return (inks.pop() if len(inks) == 1 else MULTI_INK), cells
+
+
 def sprite_pixels(ns):
     out = set()
     for a in ns.attrs:
@@ -379,6 +403,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     for a, old, new in patch.sites:
         SITE_BYTES.update(range(a, a + len(new)))
     states, recs = [], []
+    vis_cells = collections.Counter()
     hits = collections.Counter()
     st = {'frame': 0}
 
@@ -402,6 +427,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             c['plots'] += 1
         shown_before = shown_sprites(ns)
         fl, oa, pa, nm = hook_event(patch, kind, mem, R, ns, alt, Sim)
+        if oa is not None and kind in 'pc':
+            A = hwaddr.ATTR
+            c['visible colour cells the original plot wrote'] += sum(1 for k in range(768) if oa[A + k] != mem[A + k]) if kind == 'p' else 0
+            c['visible colour cells a converted hook wrote (figure colour)'] += sum(1 for k in range(768) if pa[A + k] != mem[A + k])
         if kind == 'p' and not fl:
             c['buffer bytes kept out'] += getattr(ns, 'c_kept', 0)
         if kind == 'h':
@@ -418,6 +447,16 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 c['most sprites'] = max(c['most sprites'], sum(1 for a in ns.attrs if a[3] & 0x80))
                 if want != got:
                     fl.append(('sprite pixels differ from the figures', len(want - got), len(got - want)))
+                cw = set(fig_colour(mem, r)[0] for r in recs if figure_pixels([r]))
+                cg = set(a[2] >> 4 for a in ns.attrs if a[3] & 0x80)
+                c['figure colours checked'] += len(cw)
+                if cw != cg:
+                    fl.append(('sprite colours differ from the screen cells', sorted(cw), sorted(cg)))
+                for r in recs:
+                    ink, cells = fig_colour(mem, r)
+                    c['figures single ink' if ink != MULTI_INK or len(set(ink_of(mem[hwaddr.ATTR + k]) for k in cells)) == 1
+                      else 'figures over more than one ink (white)'] += 1
+                    vis_cells.update(set(((L >> 3) * 32 + (X >> 3)) for X, L in figure_pixels([r])))
             del recs[:]
         for k in fl:
             fail('%s: %s' % (kind, k[0] if isinstance(k, tuple) else k), k[1:] if isinstance(k, tuple) else ())
@@ -431,6 +470,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         if hits[a] > hits[b] + 1:
             c['jump into a patched instruction (%X)!' % a] += 1
     c['frames'] = fc
+    c['visible colour cells checked'] = sum(vis_cells.values())
     c['hooks never run'] = sum(1 for a in SITES_HOOK if not hits[a])
     for k in 'pch':
         if ns.pace[k + '#']:
@@ -555,6 +595,12 @@ def boot_check(nex, z80, patch=None):
     return bad
 
 
+VIS_METHOD = ('attribute bytes each plot and commit event writes, original and hook build, at every event of the replay; '
+              'cells checked = the screen cells each committed figure\'s pixels show in')
+VIS_ZERO = ('the plotter 0xB296 ORs pixels into the back buffer only and no figure routine writes an attribute: a figure '
+            'takes the ink of the room cell it is in, so no cell ever holds a figure colour')
+
+
 def auto(a, z80, name, out, say):
     from . import runchecks, z80tonex as zt
     say('Game      : %s' % name)
@@ -584,6 +630,16 @@ def auto(a, z80, name, out, say):
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:200]))
         say('            hook T per call: %s' % {k[-1]: v for k, v in cc.items() if k.startswith('hook T/call')})
+        say('            colours: %d figure colour sets checked; figures over one ink %d, over more than one ink (white) %d; '
+            'hides %d window, %d clear (sprites on at a hide %d)' % (
+                cc['figure colours checked'], cc['figures single ink'], cc['figures over more than one ink (white)'],
+                cc['hides (window)'], cc['hides (clear)'], cc['sprites on at a hide']))
+        vis = (cc['visible colour cells checked'], cc['visible colour cells a converted hook wrote (figure colour)'],
+               cc['visible colour cells the original plot wrote'])
+        vc = visiblecheck.report(runchecks.RUN, VIS_METHOD, vis[0], vis[1], vis[2], '' if vis[2] else VIS_ZERO)
+        ok = ok and vc.get('status') != 'fail'
+        say('Visible   : method %s; cells checked %d; still a figure colour %d; original %d (%s)' % (
+            VIS_METHOD, vis[0], vis[1], vis[2], VIS_ZERO if not vis[2] else 'figure-coloured cells'))
         u = unit_tests(patch, states)
         uf = {k: v for k, v in u.items() if k.endswith('!')}
         ok = ok and not uf and u['cases'] > 0

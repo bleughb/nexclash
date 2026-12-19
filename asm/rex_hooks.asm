@@ -28,6 +28,7 @@ V_FLIP    EQU 0x000C                            ; not-address: mirror flag
 V_TC      EQU 0x000D                            ; not-address: tile column
 V_TR      EQU 0x000E                            ; not-address: tile row
 V_TCHI    EQU 0x000F                            ; not-address: last tile column
+V_COL     EQU 0x0010                            ; not-address: the figure's palette offset (fcol)
 REC       EQU 0x0020                            ; not-address: records, REC_SIZE bytes each
 REC_SIZE  EQU 8                                 ; not-address: x, y, w, h, flip, graphic (2), spare
 NREC      EQU 16                                ; not-address: records per frame (7 seen)
@@ -35,6 +36,7 @@ MAXSPR    EQU 64                                ; not-address: sprites (4-bit pa
 EXP       EQU 0x0100                            ; not-address: 1024 bytes: byte -> 4 nibble-pair bytes (pixel 1 or 0)
 DELTA     EQU 119                               ; not-address: R correction (verifier: hooklib.r_check)
 DELTA_B   EQU 118                               ; not-address: ... the JP NZ not taken runs one more JP
+MULTI_INK EQU 7                                 ; not-address: white, both figure types' most common on-screen ink (games/rex.md Colours)
 DELTA_H   EQU 118                               ; not-address: R correction of the two hide hooks (3 or 1 M1 displaced)
 
         INCLUDE "lib/hlib_speed.asm"
@@ -233,7 +235,8 @@ e_commit:
         ret
 
 ; IX = record: its tiles. Mirror: graphic byte k lands at window byte 3 - k, else at 1 + k (window byte 0 = x/8 - 1).
-figure: ld a,(ix+2)
+figure: call fcol
+        ld a,(ix+2)
         ld (V_W),a
         ld c,a
         ld a,(ix+4)
@@ -396,52 +399,7 @@ tile:   ld a,(V_NEW)
         ld a,h
         and 1
         ld b,a                                  ; Y8
-        push bc
-        ld a,(V_TR)                             ; colour: the ink of the screen cell under the tile's middle
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        add a,16                                ; line y + 8 + 16 * row + 8
-        add a,(ix+1)
-        jr nc,.yok
-        ld a,191
-.yok:   cp 192
-        jr c,.y2
-        ld a,191
-.y2:    and 0xF8
-        ld l,a
-        ld h,0
-        add hl,hl
-        add hl,hl                               ; HL = (line / 8) * 32
-        ld a,(ix+0)
-        rrca
-        rrca
-        rrca
-        and 31
-        ld e,a
-        ld a,(V_TC)
-        add a,a
-        add a,e                                 ; column x/8 - 1 + 2 * tc + 1
-        cp 32
-        jr c,.c2
-        ld a,31
-.c2:    ld e,a
-        ld d,0
-        add hl,de
-        ld de,HW_ATTR
-        add hl,de
-        ld a,(hl)
-        ld e,a
-        and 7
-        bit 6,e
-        jr z,.nb
-        or 8
-.nb:    rlca
-        rlca
-        rlca
-        rlca                                    ; palette offset = ink + 8 * bright
-        pop bc
+        ld a,(V_COL)                            ; colour: the figure's (fcol)
         or c
         nextreg 0x37,a
         ld a,(V_NEW)
@@ -457,6 +415,135 @@ tile:   ld a,(V_NEW)
         nextreg 0x39,a
         ld hl,V_NEW
         inc (hl)
+        ret
+
+; IX = record -> V_COL = palette offset (ink + 8 * bright, high nibble): the one ink of every screen cell in the
+; figure's box (columns of its window bytes, lines y + 8 .. y + 8 + h - 1, clipped to the copier window), or MULTI_INK
+; when the box shows more than one ink (standing answer 4: a figure whose colour changes with the cell takes its most
+; common on-screen colour).
+fcol:   ld a,(ix+1)                             ; y (buffer row)
+        cp 16
+        jr nc,.t1
+        ld a,16
+.t1:    cp 184
+        jp nc,.multi                            ; below the window: no pixel shown
+        add a,8
+        rrca
+        rrca
+        rrca
+        and 31
+        ld d,a                                  ; first cell row
+        ld a,(ix+1)
+        add a,(ix+3)
+        jr c,.bc
+        dec a                                   ; last buffer row y + h - 1
+        cp 184
+        jr c,.b1
+.bc:    ld a,183
+.b1:    cp 16
+        jp c,.multi                             ; above the window
+        add a,8
+        rrca
+        rrca
+        rrca
+        and 31
+        sub d
+        jr c,.multi
+        inc a
+        ld b,a                                  ; cell rows
+        ld a,(ix+4)
+        or a
+        ld a,(ix+2)
+        jr z,.cn
+        ld c,a
+        ld a,4
+        sub c
+        jr nc,.m1
+        xor a
+.m1:    ld c,a                                  ; mirror: window bytes max(4 - w, 0) .. 3
+        ld a,3
+        jr .cc
+.cn:    ld c,1                                  ; normal: window bytes 1 .. w
+.cc:    ld e,a
+        ld a,(ix+0)
+        rrca
+        rrca
+        rrca
+        and 31
+        dec a                                   ; window byte 0 = x/8 - 1
+        ld h,a
+        add a,e
+        cp 31
+        jr c,.c1
+        ld a,30
+.c1:    ld l,a                                  ; last column (at most 30)
+        ld a,h
+        add a,c
+        inc a
+        cp 2
+        jr nc,.c0
+        ld a,2
+.c0:    dec a
+        ld e,a                                  ; first column (at least 1)
+        ld a,l
+        sub e
+        jr c,.multi
+        inc a
+        ld c,a                                  ; cell columns
+        ld l,d
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,e
+        add a,l
+        ld l,a
+        adc a,h
+        sub l
+        ld h,a
+        ld de,HW_ATTR
+        add hl,de
+        ld a,(hl)
+        call inkof
+        ld d,a                                  ; the first cell's ink
+.rw:    push hl
+        push bc
+.cl:    ld a,(hl)
+        call inkof
+        cp d
+        jr nz,.diff
+        inc hl
+        dec c
+        jr nz,.cl
+        pop bc
+        pop hl
+        ld a,l
+        add a,32
+        ld l,a
+        adc a,h
+        sub l
+        ld h,a
+        djnz .rw
+        ld a,d
+        jr .set
+.diff:  pop bc
+        pop hl
+.multi: ld a,MULTI_INK
+.set:   rlca
+        rlca
+        rlca
+        rlca
+        ld (V_COL),a
+        ret
+
+; A = attribute -> A = ink + 8 * bright; E lost
+inkof:  ld e,a
+        and 7
+        bit 6,e
+        ret z
+        or 8
         ret
 
 ; A = graphic byte index k -> A = k, or 0xFF when outside 0 .. width - 1
