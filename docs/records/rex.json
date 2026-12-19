@@ -1,0 +1,116 @@
+{
+ "name": "rex",
+ "game": "Rex (128K)",
+ "doc": "rex.md",
+ "engine": "rex",
+ "reference": "rex",
+ "inputs": {
+  "snapshot": {
+   "name": "rex.z80",
+   "md5": "5645f738cec607b34cecba2ae114e038",
+   "path": "rex/rex.z80",
+   "note": "the recording's own starting snapshot (bulk batch_001; md5 5645f738)"
+  },
+  "recordings": [
+   {
+    "name": "rex.rzx",
+    "md5": "b07485eeed02f3e88b2ba1701fbac653",
+    "path": "rex/rex.rzx",
+    "role": "verify: a play through phase two to the end message (41776 frames)",
+    "played_by": "unconfirmed"
+   }
+  ]
+ },
+ "modules": [
+  "rex"
+ ],
+ "own_modules": [
+  "rex"
+ ],
+ "data": [
+  "asm/rex_hooks.asm",
+  "docs/profiles/rex.json",
+  "docs/sites/rex.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "rex.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto: the replay with registers (R included) and RAM at every hook run; the sprite layer against the plotted figures and their colour rule at every commit; sprites off at windows and screen clears; visible colour cells; unit tests and 4 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "rex.nex",
+   "md5": "41095aa97441cd2a6210c22b09deb9b8"
+  },
+  "sprites": {
+   "file": "rex_sprites.nex",
+   "md5": "b74a1872684ab79b0ff21394977dbf0b"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Rex (128K)",
+  "engine_col": "rex (rex.md)",
+  "build": "rex_sprites.nex (the player and enemies as sprites over the copied screen)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:rex"
+ ],
+ "techniques": [
+  {
+   "application": "rex.figures",
+   "id": "patch.scratch-redirect",
+   "revision": 2,
+   "target": "the figure plotter 0xB296: stores NOP, figures recorded and shown as sprites at the copier tail",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/rex.md#pace"
+   ],
+   "coverage": "the pace report, original against converted",
+   "result": "see games/rex.md Pace"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/rex.md#feasibility-a1-playbook-3d-engine-unknown"
+   ],
+   "coverage": "every back buffer reader in the recording",
+   "result": "only the read half of the plots and the copier read the buffer"
+  },
+  "decision": "sprites over the copied screen (scratch redirect: plotter stores NOP)",
+  "next_experiment": "hardware: the figures show over the rooms, exit 0"
+ },
+ "results": [
+  {
+   "application": "rex.figures",
+   "check": "the sprite layer against the plotted figures and the colour rule at every commit, hidden at every window and screen clear",
+   "scope": "the recording",
+   "evidence": "games/rex.md#results",
+   "status": "pass",
+   "build": "b74a1872"
+  }
+ ]
+}

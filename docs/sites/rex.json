@@ -61,7 +61,7 @@
    "note": "copier tail: LD SP,(sp save) / RET. Patched: JP to e_commit (does the LD SP and RET itself; shows the frame's figures as sprites)"
   },
   {
-   "name": "window.entry",
+   "name": "local.window.entry",
    "addr": "0xA2E6",
    "bytes": "dde5c53e01",
    "mask": "ffffffffff",
@@ -75,7 +75,7 @@
    "note": "the window drawer after the two PUSHes: LD A,1 / LD (0xA22E),A. e_hidew continues here"
   },
   {
-   "name": "clear.entry",
+   "name": "screen.clear",
    "addr": "0xA556",
    "bytes": "210040110140",
    "mask": "ffffffffffff",

@@ -1,8 +1,10 @@
 # rex (128K, underwater scrolling-room shooter, Rex/Zenith, Martech 1988)
 <!-- Copy to games/<game>.md at stage 0, replace every <...>, keep the section names and line forms. -->
 
+Techniques: `patch.scratch-redirect`
+
 ## Next session
-Stage: B1 done (engine nexclash/rex.py, hooks asm/rex_hooks.asm, sites docs/sites/rex.json "register": true). Inputs: rex.z80 sha 1d4b9deafe5d, rex.rzx sha a4c6a1521282. B1 auto --quick 2000: plain + sprites boot OK, verify IDENTICAL (1947 plots, 348 commits, 81940 sprite pixels), unit 24 cases PASS, 3 negatives caught. Start with: stage B2 (record, picture checks, pace).
+Stage: B2 (bulk): sprites off at the window drawer 0xA2E6 and the screen clear 0xA556; figure colour by standing answer 4 (the one ink of the figure's cells, white when more than one); visible-colour report, pace and blitter numbers; record docs/records/rex.json. Inputs: rex.z80 md5 5645f738, rex.rzx md5 b07485ee (41776 frames). Start with: B3 (full replay).
 
 ## Snapshot and start (0b)
 128K, 7FFD 0x10 (ROM 1, bank 0 at C000, screen 5), PC 0xDB1A (RAM), IM 1, DI, SP 0x618E, border 0. Plain-.nex boot line: rex.nex tail at 0x5B00 (printer buffer unused); simulated boot not run (nextboot.check is 48K only).
@@ -48,29 +50,52 @@ Moving figures: yes (likely by survey; the preview shows a ship, enemies, bullet
 - Hooks: alt ROM image 1 at 0x2800 (816 bytes), state page 21 mapped at slot 0 inside a hook (NextReg 0x50), tail in the printer buffer 0x5B00 (ROM paths: never read before written).
 - Differential check (step 6), 2000 frames: registers incl. R, memory (the patched plot leaves the buffer unwritten), sprite pixels against the figures plotted since the last commit: no mismatch. Hook time at commits about 19,300 T (3.5 MHz equivalent) per commit, 348 commits in 2000 frames: about 5% of the run; pace not measured yet (B2).
 - Colour: the ink (and bright) of the screen cell under each tile's middle at commit time (standing answer item 4: what the screen shows); not yet compared with the original picture (B2 picture checks).
-- Not covered: sprites stay as last committed while a screen is drawn without the copier 0xA432 (0xA556 full-screen copy, menus: Default 5 not yet met); shots (0x9F9B) and effects stay on the ULA by the standing answer.
+- Not covered: shots (0x9F9B) and effects stay on the ULA by the standing answer (B1's open item, sprites left over windows and the screen clear, is closed in B2).
+
+## B2 (verify, colours, pace)
+- Hide hooks (Default 5): JP at window.entry 0xA2E6 (the message / text box drawer, 13 callers: phase start, game over, the end message 0x9AD5, menus) and clear.entry 0xA556 (the whole-screen clear at 0x9551, the start of a phase) to e_hidew / e_hidec: sprites 0-63 off, then the displaced PUSH IX / PUSH BC or LD HL,screen; R handed back (DELTA_H 118, verify IDENTICAL). Recording: the windows at frames 262, 330, 507, 40871 and the clear at 326; only the end message (40871) comes with figures on show (the last commit 40869), so unit cases show sprites 0-63 first (hooklib.hide_cases, 12 cases).
+- Colours (standing answer 4, measured over all 41776 frames, scratch probe of every committed figure pixel against the screen ink at that moment): figures paint no attribute and take the ink of the room cell, and 40% of figures (21914 of 54112) span cells of more than one ink at one moment (mostly white / bright white). Rule: the one ink (+ bright) of every cell in the figure's box at the commit, else the figure's most common on-screen colour: white for both figure types (player 72.0% white, 12.0% bright white, 7.2% green; enemies 73.6% white, 18.5% bright white). Pixels whose sprite colour equals the original's ink: 78.9% (the B1 tile-middle rule: 78.3%). Sprite palette: ink + 8 * bright, offset per sprite.
+- Default 1: met: every plot of 0xB296 becomes sprites (hook at its entry); callers run in the recording 0x96CD, 0x972D, 0xBD0E; 0x9BF0 never runs in it (covered by the entry hook, unproven by the recording).
+- Default 2: met: scenery, HUD, score, text and shots stay on the ULA (the copier and every other writer run unchanged).
+- Default 3: met: sprites are numbered in plot order (player, then enemies), so later plots are in front as the original's later OR.
+- Default 4: met: Colours line above (on-screen ink at that moment, white when the figure spans more than one ink).
+- Default 5: met: the hide hooks above; the next commit shows the figures again.
+- Visible colour cells (visiblecheck.report in auto): method: attribute bytes each plot and commit event writes, original and hook build; cells checked 7441 (2000 frames); still a figure colour 0; original 0, because the plotter 0xB296 ORs pixels into the back buffer only: a figure takes the room cell's ink, no cell ever holds a figure colour.
+
+## Results
+- auto --quick 2000: plain + sprites boot OK; verify IDENTICAL (1947 plots, 348 commits, 81940 sprite pixels, 410 colour sets); unit 24 + 12 hide cases PASS; negatives 4 caught (sprites never shown, figures left in the buffer, R not handed back, sprites left on over windows).
+
+## Pace
+- From the replay (2000 frames, 3.5 MHz equivalent T, hooks at 28 MHz): e_plot 434 T more than the original a call (up to 7 calls a frame); e_commit 19,471 T a call (one a pass, about every 4.3 frames); hide 3,830 T a call (rare). Extra T a frame: mean 3,818, worst 29,987 of 70,908. The game runs DI with no frame sync, so this is slowdown: about 7% in play (21,900 T a pass of about 305,000). Pace floor 0.90 (standing answers).
+- Blitter evaluation: CPU: 255 pattern bytes a frame (worst 2,304) in blocks of 128 (one 4-bit 16x16 pattern), each byte expanded from the game's 1-bit graphic through a nibble table, which DMA cannot do (it moves bytes, no bitmap expansion: docs/DDMA.md 12-25), below the crossover; candidate: the game's own copier 0xA432 (5,040 bytes a pass in 168 rows of 30, LDI at 16 T: about 80,000 T a pass) as one 2D DDMA copy, estimated saving most of that; not built here (owed, core 3.03.00 gate and the CPU copier as fallback).
 
 ## Lessons
 - [local: first build matched; no approach failed in this stage] failed: none
-- [card patch.scratch-redirect] worked: NOP the plotter's buffer store (same flags and registers) plus a record hook at entry and a commit hook at the copier tail; the verifier compares sprite pixels with figures rebuilt in Python from the plot arguments, which caught all three planted faults.
-- [tool] process: the replay's 128K memory (skoolkit pagingtracer.Memory) cannot be sliced; join its 4 slot arrays (memory.memory[0..3]) for a 64K copy per event.
+- [card patch.scratch-redirect §Contract] worked: NOP the plotter's buffer store (same flags and registers) plus a record hook at entry and a commit hook at the copier tail; the verifier compares sprite pixels with figures rebuilt in Python from the plot arguments, which caught all three planted faults.
+- [tool nexclash/rzx.py] process: the replay's 128K memory (skoolkit pagingtracer.Memory) cannot be sliced; join its 4 slot arrays (memory.memory[0..3]) for a 64K copy per event.
+
+- [tool nexclash/hooklib.py] worked: hide hooks at the window drawer and the screen clear proven by hooklib.hide_cases with sprites 0-63 shown first: the recording opens 4 of its 5 windows / clears with no figure on show, so a verify-only negative could not catch a missing hide.
+- [local: colour rule measured over the whole recording] failed: B1's ink under each tile's middle matched 78.3% of figure pixels; 40% of figures span more than one ink at a moment (white / bright white rooms); the box rule (one ink, else white) matches 78.9% and follows standing answer 4; cost one probe run; earlier sign: rooms mixing bright and plain cells.
+- [tool tools/mkrecord.py] process: mkrecord's rebuild runs the engine's auto without a recording: an auto that fails with no recording blocks the record ("the rebuild failed"); stale generated views fail it too until `python -m nexclash.records views` runs.
 
 ## Friction
 - reuse: [none: nothing to reuse yet]
 - retries: [none: no attempts lost to a toolkit mistake]
-- environment: the batch checkout was the 1.2.0 release zip (no .git, no bulk mode); A1 re-cloned v1.3.0 and restored the A0 files by hand. scan --range on C000-FFFF of a 128K snapshot needs bankN: and fails with a traceback, not a usage line; the A1 page does not mention it.
+- environment: [local: release zip checkout and scan usage] the batch checkout was the 1.2.0 release zip (no .git, no bulk mode); A1 re-cloned v1.3.0 and restored the A0 files by hand. scan --range on C000-FFFF of a 128K snapshot needs bankN: and fails with a traceback, not a usage line; the A1 page does not mention it.
 - hand-rolled: [none: no missing command]
-- scratch: [none: no scratch scripts]
-- B1: negative controls over the first 300 frames never reach this game's plotter (first plot after about 1000 frames): run them over the quick frames.
+- scratch: [local: colour and gap probes kept out of the repo] B2 measured colours and hide points with two scratch replay probes (every committed figure pixel against the screen ink; commit gaps and window calls)
+- retries: [tool tools/mkrecord.py] B2: mkrecord stopped on "STATUS.md is out of date" (generated views) until `records views` ran, though the page says not to commit the views.
+- retries: [local: negatives reach the plotter late] B1: negative controls over the first 300 frames never reach this game's plotter (first plot after about 1000 frames): run them over the quick frames.
 
 ## Technique use
-- card patch.scratch-redirect: applied in B1 (stores NOP, record + commit hooks); verify IDENTICAL over 2000 frames.
+- patch.scratch-redirect: used: applied in B1 (stores NOP, record + commit hooks); verify IDENTICAL over 2000 frames.
 
 ## Lesson use
-- lesson.back-buffer-displayed-frame: read (survey list); applied in the B1 plan (sprites placed after 0xA432).
+- lesson.back-buffer-displayed-frame: used: read (survey list), applied in the B1 plan (sprites placed after 0xA432).
 
 ## Stage log
 - stage 0 (A0): survey of 15706 frames, GATE OK, 1 machine-played call.
 - 2026-12-19 stage 0 (intake: survey, gate, notes).
 - 2026-12-19 A1 (bulk, Claude Code Opus): back buffer writers scanned, plotter 0xB296 read, card patch.scratch-redirect.
 - 2026-12-20 B1 (bulk, Claude Code Opus): sites table, hooks, engine; auto --quick 2000 PASSED (boot OK both, verify IDENTICAL, unit PASS, 3 negatives caught).
+- 2026-12-20 B2 (bulk, Claude Code Opus): hide hooks (Default 5), colour rule (standing answer 4, measured), visible-colour report, pace and blitter numbers, record.

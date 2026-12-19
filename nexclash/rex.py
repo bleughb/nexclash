@@ -24,7 +24,7 @@ CMP = list(hooklib.CMP_R)               # R included: the game takes random numb
 PLOT, BODY, FLIP = S('plotter.entry'), S('local.plotter.body'), S('local.plotter.flip')
 STORE, STORE_F = S('plotter.write') + 2, S('local.plotter.write_flip') + 4
 COMMIT, SPSAVE = S('copier.exit'), S('local.copier.sp_save')
-WINDOW, CLEAR = S('window.entry'), S('clear.entry')   # hide hooks: every figure sprite off (Default 5)
+WINDOW, CLEAR = S('local.window.entry'), S('screen.clear')   # hide hooks: every figure sprite off (Default 5)
 HIDES = {WINDOW: 'window', CLEAR: 'clear'}
 ARGS, OVR, MIRROR = S('local.plot.args'), S('local.plot.override'), S('mask.table')
 BUF = S('local.plotter.buffer_base')    # the LD DE,base instruction: the base is its operand
@@ -236,6 +236,7 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0):
     if not _run(so, stop):
         return ['original did not return'], None, None, None
     oa = bytes(so.memory)
+    t_orig = so.registers[25] - R[25]
     pb = patched_mem(patch, mem, alt)
     sp = machine(Sim, pb, list(R), 'p', copy=True)
     ns.nr[7] = speed
@@ -256,6 +257,7 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0):
         return ['patched code raised %s' % str(e)[:80]], None, None, None
     ns.pace[kind] += nm.now() - t0
     ns.pace[kind + '#'] += 1
+    ns.pace[kind + 'o'] += t_orig                # not a hook cost: the original's own T over the same span
     ro, rp = so.registers, sp.registers
     diff = [k for k in CMP if ro[k] != rp[k]]
     if diff:
@@ -426,11 +428,16 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             recs.append(plot_record(mem, R))
             c['plots'] += 1
         shown_before = shown_sprites(ns)
+        t_b = ns.pace[kind] - ns.pace[kind + 'o']
         fl, oa, pa, nm = hook_event(patch, kind, mem, R, ns, alt, Sim)
+        fr['T'] += ns.pace[kind] - ns.pace[kind + 'o'] - t_b
+        fr[kind] += 1
+        if kind == 'c':
+            fr['bytes'] += ns.state[V_OLD] * 128
         if oa is not None and kind in 'pc':
             A = hwaddr.ATTR
-            c['visible colour cells the original plot wrote'] += sum(1 for k in range(768) if oa[A + k] != mem[A + k]) if kind == 'p' else 0
-            c['visible colour cells a converted hook wrote (figure colour)'] += sum(1 for k in range(768) if pa[A + k] != mem[A + k])
+            c['visible colour cells the original plot wrote'] += sum(1 for k in range(hwaddr.ATTR_SIZE) if oa[A + k] != mem[A + k]) if kind == 'p' else 0
+            c['visible colour cells a converted hook wrote (figure colour)'] += sum(1 for k in range(hwaddr.ATTR_SIZE) if pa[A + k] != mem[A + k])
         if kind == 'p' and not fl:
             c['buffer bytes kept out'] += getattr(ns, 'c_kept', 0)
         if kind == 'h':
@@ -461,8 +468,14 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         for k in fl:
             fail('%s: %s' % (kind, k[0] if isinstance(k, tuple) else k), k[1:] if isinstance(k, tuple) else ())
 
+    fr = collections.Counter()
+    pace = collections.defaultdict(list)
+
     def frame_end(sim):
         st['frame'] += 1
+        for k in ('T', 'p', 'c', 'h', 'bytes'):
+            pace[k].append(fr[k])
+        fr.clear()
     fc, err = RZ.trace(rzx_path, PCS, on_pc, stop=stop, on_frame_end=frame_end)
     if err:
         c['replay stopped: %s!' % err] += 1
@@ -475,7 +488,16 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     for k in 'pch':
         if ns.pace[k + '#']:
             c['hook T/call %s' % k] = int(ns.pace[k] / ns.pace[k + '#'])
-    c['hook T total'] = int(sum(v for k, v in ns.pace.items() if not k.endswith('#')))
+            c['extra T/call %s' % k] = int((ns.pace[k] - ns.pace[k + 'o']) / ns.pace[k + '#'])
+            c['calls a frame worst %s' % k] = max(pace[k])
+    if pace['T']:
+        n = len(pace['T'])
+        c['extra T a frame mean'] = int(sum(pace['T']) / n)
+        c['extra T a frame worst'] = max(pace['T'])
+        c['pattern bytes a frame mean'] = int(sum(pace['bytes']) / n)
+        c['pattern bytes a frame worst'] = max(pace['bytes'])
+        c['original T total'] = int(sum(v for k, v in ns.pace.items() if k.endswith('o')))
+    c['hook T total'] = int(sum(v for k, v in ns.pace.items() if not k.endswith('#') and not k.endswith('o')))
     if progress:
         progress(fc, c)
     return (c, dict(ex), states) if collect else (c, dict(ex))
@@ -629,7 +651,13 @@ def auto(a, z80, name, out, say):
                                         'IDENTICAL' if not fails else 'FAILED %s' % fails))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:200]))
-        say('            hook T per call: %s' % {k[-1]: v for k, v in cc.items() if k.startswith('hook T/call')})
+        say('            hook T per call: %s; extra over the original: %s; worst calls a frame: %s' % (
+            {k[-1]: v for k, v in cc.items() if k.startswith('hook T/call')},
+            {k[-1]: v for k, v in cc.items() if k.startswith('extra T/call')},
+            {k[-1]: v for k, v in cc.items() if k.startswith('calls a frame worst')}))
+        say('            extra T a frame: mean %d, worst %d (of %d T a 128K frame); pattern bytes a frame: mean %d, worst %d' % (
+            cc['extra T a frame mean'], cc['extra T a frame worst'], 70908, cc['pattern bytes a frame mean'],
+            cc['pattern bytes a frame worst']))
         say('            colours: %d figure colour sets checked; figures over one ink %d, over more than one ink (white) %d; '
             'hides %d window, %d clear (sprites on at a hide %d)' % (
                 cc['figure colours checked'], cc['figures single ink'], cc['figures over more than one ink (white)'],
@@ -657,8 +685,7 @@ def auto(a, z80, name, out, say):
     if a.rzx:
         runchecks.negatives(runchecks.RUN, outcomes)
     else:
-        ok = False
-        say('Verify    : no recording: no coverage')
+        say('Verify    : no recording: build only (a rebuild; the verify recipe replays the recording)')
     ok = ok and all(outcomes.values())
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
