@@ -66,6 +66,9 @@ Moving figures: yes (likely by survey; the preview shows a ship, enemies, bullet
 - auto --quick 2000: plain + sprites boot OK; verify IDENTICAL (1947 plots, 348 commits, 81940 sprite pixels, 410 colour sets); unit 24 + 12 hide cases PASS; negatives 4 caught (sprites never shown, figures left in the buffer, R not handed back, sprites left on over windows).
 
 ## Pace
+- Pace start: 4 then 0
+- Pace pass: 0xA432
+- Start keys (read, B2): the title menu reads 0xF7FE bits 3-0 (keys 4 Sinclair, 3 cursor, 2 Kempston, 1 define, 0xDAFC-0xDB24); 4 sets the Sinclair 1 row 0xEFFE (0xDF20), whose fire is key 0 ("press fire to begin"). Pace pass: the copier 0xA432 runs once a pass.
 - From the replay (2000 frames, 3.5 MHz equivalent T, hooks at 28 MHz): e_plot 434 T more than the original a call (up to 7 calls a frame); e_commit 19,471 T a call (one a pass, about every 4.3 frames); hide 3,830 T a call (rare). Extra T a frame: mean 3,818, worst 29,987 of 70,908. The game runs DI with no frame sync, so this is slowdown: about 7% in play (21,900 T a pass of about 305,000). Pace floor 0.90 (standing answers).
 - Blitter evaluation: CPU: 255 pattern bytes a frame (worst 2,304) in blocks of 128 (one 4-bit 16x16 pattern), each byte expanded from the game's 1-bit graphic through a nibble table, which DMA cannot do (it moves bytes, no bitmap expansion: docs/DDMA.md 12-25), below the crossover; candidate: the game's own copier 0xA432 (5,040 bytes a pass in 168 rows of 30, LDI at 16 T: about 80,000 T a pass) as one 2D DDMA copy, estimated saving most of that; not built here (owed, core 3.03.00 gate and the CPU copier as fallback).
 
@@ -84,6 +87,7 @@ Moving figures: yes (likely by survey; the preview shows a ship, enemies, bullet
 - environment: [local: release zip checkout and scan usage] the batch checkout was the 1.2.0 release zip (no .git, no bulk mode); A1 re-cloned v1.3.0 and restored the A0 files by hand. scan --range on C000-FFFF of a 128K snapshot needs bankN: and fails with a traceback, not a usage line; the A1 page does not mention it.
 - hand-rolled: [none: no missing command]
 - scratch: [local: colour and gap probes kept out of the repo] B2 measured colours and hide points with two scratch replay probes (every committed figure pixel against the screen ink; commit gaps and window calls)
+- retries: [doc docs/BULK.md] B2: the check parked on "start keys needed" (no `- Pace start:` line); only docs/BULK.md names it, not the B2 page or the template, and an unpark needs the owner's words.
 - retries: [tool tools/mkrecord.py] B2: mkrecord stopped on "STATUS.md is out of date" (generated views) until `records views` ran, though the page says not to commit the views.
 - retries: [local: negatives reach the plotter late] B1: negative controls over the first 300 frames never reach this game's plotter (first plot after about 1000 frames): run them over the quick frames.
 
