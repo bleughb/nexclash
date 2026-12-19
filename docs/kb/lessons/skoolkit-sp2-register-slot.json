@@ -1,0 +1,18 @@
+{
+ "id": "lesson.skoolkit-sp2-register-slot",
+ "kind": "pitfall",
+ "claim": "SkoolKit's simulator reads SP as registers[12] + 256 x registers[13] (SP2) in ADD HL,SP, SBC HL,SP, LD (nn),SP and the like: a test that sets or randomises registers by index must leave slot 13 at 0.",
+ "evidence": [
+  {
+   "game": "games/hard_drivin.md",
+   "text": "projection unit test with random registers by index: ADD HL,SP in the original went wrong until slot 13 was left out (SkoolKit 10.1)",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "next_check": "simpool.machine could refuse a register list whose slot 13 is not 0.",
+ "words": ["skoolkit", "simulator", "SP2", "register", "random", "ADD HL,SP", "unit test"],
+ "review": "extracted",
+ "as_of": "0.1.7"
+}
