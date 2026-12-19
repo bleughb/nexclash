@@ -313,6 +313,13 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - The Sacred Armour of Antiriad (48K) (the_sacred_armour_of_antiriad): `the_sacred_armour_of_antiriad.nex` da6ff8f0b4bf648cb3ad9406e435c8b1, `the_sacred_armour_of_antiriad_sprites.nex` 0b30b6193bdea99adfdae837adf1bfa1; verified 2026-12-14
 <!-- end generated -->
 
+## Finish proof: a finished game checked without its recording - 2026-12-19
+Owner: recordings stay on the owner's PC. At B3, `python -m nexclash.finproof make <slug>` picks windows of the
+recording that reach every site the build changes, saves their start states (one .tar.xz for the reference repo)
+and keys as scripts; the record keeps scripts, state digests and the pass and counts. `--verify` replays the proof
+(units, negative controls as always), else a held recording, else WARN skip. Monty is Innocent: 5 states, 2,400
+frames, 26,568-byte pack, 3 of 3 sites; passed with no RZX; a broken build failed.
+
 ## Evidence records + selective selftest - 2026-10-13
 Toolkit change: docs/records (one per game), nexclash/records.py, `auto --decisions` and a
 records-driven selftest. No game output changed.

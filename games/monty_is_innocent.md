@@ -40,6 +40,9 @@ gun, a guard caught), a board run of this build.
 - Full recording, 6,241 frames: IDENTICAL. 7,846 plots (7,531 figure plots), 38 screen clears, 1,989 painter
   calls, 1,015,749 sprite pixels compared, 3,806 attribute bytes not painted. 328 unit cases ok; 6 broken builds
   caught (wrong row, ink lost, hook silent, clear leaves sprites, resume late, painter on).
+- Finish proof (2026-12-19, nexclash/finproof.py): 5 start states from the recording (frames 1, 1251, 3238, 4190,
+  5157; 2,400 frames, keys as scripts), pack 26,568 bytes (213,984 as .z80). Verified with no RZX present: each
+  window IDENTICAL, 8 of 8 negative controls caught per window; a build with the sprite row broken FAILED.
 - Board (Tang, hov2-p1r2, dirty sprites + automap on): the build before the speed-up loads and runs its menu; the
   board's key input did not get past the menu (as Monty on the Run).
 
@@ -52,6 +55,11 @@ collision test, 54804) -> RET.
   a patched entry hit once means an interrupt between its first instructions; accept sequence and interrupt returns.
 - [local: negative controls] a broken hook can run away in the event simulator: event() reports it as a failure.
 - [local: this game's player is not Monty] check who a figure is (render its images) before naming it in player-facing notes.
+- [kb lesson.finish-proof-replaces-recording: the finish proof] a finished game is checked from its start states and
+  scripts, not the recording.
+
+## Lesson use
+- [none: the finish proof is new here; no shared lesson was read for it]
 
 ## Friction
 - reuse: [local: the evidence record staged from the scratchpad (TOSEC snapshot, rzxarchive recording, archive .pok)]

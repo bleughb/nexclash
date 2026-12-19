@@ -1914,6 +1914,14 @@ IM2_STEP = 'IM 2: the build\'s own bytes leave the two vector bytes the interrup
 COVERAGE_STEP = 'the hand-in states its coverage (who played, frames and rooms seen, what was never seen) in the run journal'
 
 
+def _finish_proof_step(ctx):
+    """B3, new games: the finish proof (nexclash/finproof.py), made while the recording is at hand; later checks need no recording."""
+    s = ctx['slug']
+    return Step('%s -m nexclash.finproof make <slug>   (start states + keys + expected checks: the finished game is checked without '
+                'its recording; prints `finish proof: written`)' % PY, argv=['-m', 'nexclash.finproof', 'make', s],
+                need=['finish proof: written (%s)' % s], env=_ref_env(ctx), once=True)
+
+
 def b3(ctx):
     s = ctx['slug']
     if ctx['run']['path'] == 'maintainer':
@@ -1923,7 +1931,7 @@ def b3(ctx):
                 Step(LOOK_OWED_STEP, fn=_look_owed_gate),
                 Step('%s selftest.py --game <slug> --verify --stamp   (prints `stamped: <slug> (verified)` and SELFTEST PASSED)' % PY,
                      argv=['selftest.py', '--game', s, '--verify', '--stamp'],
-                     need=['stamped: %s (verified)' % s, 'SELFTEST PASSED'])]
+                     need=['stamped: %s (verified)' % s, 'SELFTEST PASSED']), _finish_proof_step(ctx)]
     _need_inputs(ctx)
     _need_record(ctx)
     checks = [('doccheck', ['tools/doccheck.py']), ('learncheck', ['tools/learncheck.py']), ('rules', ['selftest.py', '--rules']),
@@ -1933,7 +1941,8 @@ def b3(ctx):
             Step('the open calls keep their B1 dispositions in the notes (the hand-in shows what was never seen running)', fn=_open_disposed),
             Step('%s tools/stage_close.py --dry-run <slug>   (PASS)' % PY, argv=['tools/stage_close.py', '--dry-run', s], need=['PASS']),
             Step('%s selftest.py --game <slug> --verify   (ONE full run against your reference folder; SELFTEST PASSED; not repeated by a later attempt)' % PY,
-                 argv=['selftest.py', '--game', s, '--verify'], need=['SELFTEST PASSED'], refuse=['no verify recipe'], env=_ref_env(ctx), once=True)] + [
+                 argv=['selftest.py', '--game', s, '--verify'], need=['SELFTEST PASSED'], refuse=['no verify recipe'], env=_ref_env(ctx), once=True),
+            _finish_proof_step(ctx)] + [
         Step('%s %s' % (PY, ' '.join(a)), argv=a) for _, a in checks] + [
             Step('(removes an older zip, so the zip below is this run\'s)', fn=_drop_zip),
             Step('%s nexclash.py patch <SNAPSHOT> --rzx <RECORDING> -o <FOLDER>/nxc   (the .nxc and its report)' % PY,
