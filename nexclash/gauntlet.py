@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-from . import hooklib
+from . import hooklib, nxb
 from .detectors import (
     gauntlet_SIGNATURE as SIGNATURE,
     gauntlet_TITLE_SIG as TITLE_SIG,
@@ -82,6 +82,22 @@ FAST = 8.0                              # 28 MHz against 3.5
 TAIL_ADDR = 0x5D00                      # BASIC's spare memory: no recording reads or writes 0x5CFC-0x5EFF
 STEADY = 3                              # frames an update with the steady-speed option: the original's fastest
 _HERE = os.path.dirname(os.path.abspath(__file__))
+# Painted scenery: the front end's five painted pages (title, credits, instructions, hero selection, controls) in the
+# .nxb picture pack beside the patch (docs/formats/NXB.md), read once by the set-up (asm/gauntlet_hooks.asm "Painted
+# scenery") into the Layer 2 banks the front end's hooks show (31 to 46: empty in the .nex, so without the pictures the
+# game's own screens show). Entry kind 1, number 1 to 5 (gauntlet_art.PACK_VIEWS), codec PACK_CODEC: 256 x 192 in the
+# Layer 2 palette's numbers (the palette stays in the set-up).
+PACK_PAGE = 6                               # bank 3's lower page: the reader, the pack's path (INF1 nxb=... 3:1024)
+PACK_BANK = PACK_PAGE // 2
+PACK_GAME_ID = 'gauntlet-1986'              # nxc-common catalogue/zx-spectrum.json
+PACK_FITS = 'gauntlet.front.1'              # what the patch accepts: these five entries in this codec
+PACK_CODEC = 'nxc.layer2-256x192-zx0@1'
+PACK_SYSTEM = 'spectrum-next'
+PACK_TOGGLE = 'Painted scenery'
+PACK_KIND = 1                               # the patch's own painted screens
+FRONT_BANKS = range(31, 47)                 # 31: the hero selection's centre and pointers; 32 to 46: the five pages
+SETUP_PALETTES = {'layer2-palette': ('pal2', 512), 'tile-palette': ('pal9', 512), 'shot-palette': ('shotpal', 96)}
+IMPORTED = {}                               # a recipe's export read back (import_recipe): the builds and the pack take it
 
 
 def load_profile():
@@ -232,11 +248,17 @@ class Patch:
     setup_call = 0xD000
     tail_addr = TAIL_ADDR
 
-    def __init__(self, z80=None, mem=None, colours=None, rom=None, steady=0, times=None, blocks=None, main=None):
+    def __init__(self, z80=None, mem=None, colours=None, rom=None, steady=0, times=None, blocks=None, main=None,
+                 painted=False, pack_path=None):
+        """painted: Painted scenery's line on (pk_on in the pack page: the set-up reads the front end's pages from the
+        pack). pack_path: a test build's pack path, written into the reader's page (a release build leaves it to the
+        loader). Both only for a build from the title."""
         self.prof = load_profile()
         h = self.prof['hooks']
         self.syms = sy = {k: int(v, 16) for k, v in h['syms'].items()}
         self.z80, self.colours, self.steady, self.blocks = z80, colours, steady, blocks
+        self.painted, self.pack_path = painted, pack_path
+        self.pictures = {}
         if mem is None and z80 is not None:
             from skoolkit.snapshot import Snapshot
             mem = play_view(Snapshot.get(str(z80)))
@@ -297,15 +319,18 @@ class Patch:
         for i, c in enumerate(pal):
             st[o + 2 * i], st[o + 2 * i + 1] = c >> 1, c & 1
         front = {}
-        if self.title and colours:
+        if self.title and colours:      # the front end's painted pages: in the pack (Painted scenery), their banks empty
             folder = os.path.join(os.path.dirname(str(z80)), 'gauntlet_front') if z80 else None
-            front = art.front_banks(mem, pal2, len(colours['colours'])+1, folder)
-            start = sy['front_setup'] - 0xD000
-            st[start+3], st[start+7] = art.FIRST_BANK, 0x80
+            self.pictures = art.pack_pictures(art.front_rasters(mem, pal2, len(colours['colours'])+1, folder))
+            if 'pictures' in IMPORTED:
+                self.pictures = dict(IMPORTED['pictures'])
+            front = {b: bytes(16384) for b in FRONT_BANKS}
+            start = sy['front_setup'] - 0xD000          # its two NEXTREGs -> CALL front_pack (the pack read, Layer 2 on)
+            st[start:start + 8] = b'\xCD' + sy['front_pack'].to_bytes(2, 'little') + bytes(5)
+            st += bytes.fromhex(h['tsetup'])
         o = sy['pal2'] - 0xD000
         for i, c in enumerate(pal2):
             st[o + 2 * i], st[o + 2 * i + 1] = c >> 1, c & 1
-        self.palette2 = pal2
         o = sy['shotpal'] - 0xD000
         for line in art.SHOT_COLOURS:
             for colour in line:
@@ -316,6 +341,14 @@ class Patch:
         st[o:o + 256] = mem[0x5B00:0x5C00]
         if steady:
             st[sy['speed'] - 0xD000 + 3] = 3
+        if self.title and colours:      # a recipe's palettes read back (IMPORTED): the build takes them as they are
+            for key, (sym, n) in SETUP_PALETTES.items():
+                if key in IMPORTED:
+                    if len(IMPORTED[key]) != n:
+                        raise ValueError('%s: %d bytes, the palette %d' % (key, len(IMPORTED[key]), n))
+                    st[sy[sym] - 0xD000:sy[sym] - 0xD000 + n] = IMPORTED[key]
+        o = sy['pal2'] - 0xD000
+        self.palette2 = [st[o + 2 * i] << 1 | (st[o + 2 * i + 1] & 1) for i in range(256)]
         self.stub_extra = bytes(st)
         self.sites = [(a, bytes.fromhex(old), b'\xCD' + sy[sym].to_bytes(2, 'little')) for a, (old, sym) in SITES_ORIG.items()
                       if not (steady and a == CL)]
@@ -365,6 +398,22 @@ class Patch:
             cur = self.extra_banks.get(pg // 2, bytes(16384))
             o = (pg & 1) * 8192
             self.extra_banks[pg // 2] = cur[:o] + data + cur[o + 8192:]
+        if front:                       # the pack page in bank 3's lower half, the snapshot's upper half kept
+            b3 = bytes(16384)
+            if z80 is not None:
+                from .z80tonex import Z80Snapshot
+                b3 = bytes(Z80Snapshot(str(z80)).banks[PACK_BANK])
+            if any(b3[:8192]):
+                raise ValueError('bank %d\'s lower page is not empty in the snapshot: the pack page goes there' % PACK_BANK)
+            self.extra_banks[PACK_BANK] = bytes(self.pack_page()) + b3[8192:]
+
+    def pack_page(self):
+        """The reader's page (PACK_PAGE): the shared reader with this build's pack IDs, pk_on = Painted scenery's line,
+        a test build's pack path."""
+        page = nxb.reader_page(bytes.fromhex(self.prof['hooks']['pack']), self.syms, 0xE000,
+                               (PACK_GAME_ID, PACK_FITS, PACK_CODEC), self.pack_path)
+        page[self.syms['pk_on'] - 0xE000] = 1 if self.painted else 0
+        return page
 
     def apply(self, snap):
         if not snap.is128:
@@ -1103,6 +1152,399 @@ def title_state(z80):
     return TITLE_SITE[0], bytes(mem), tuple(regs), b''
 
 
+# ----------------------------------------------------------------------------------------------- Painted scenery
+# The picture pack (.nxb), its read at start-up on a model card, and the recipe's assets both ways. A rebuild from a
+# recipe's export: NEXCLASH_ASSETS_FROM names the folder the assets were exported into (the recipe beside them as
+# recipe.nxcr); auto reads them back into IMPORTED, and the builds and the pack are made from them. Exported and read
+# back unchanged, they give the same builds and pack byte for byte.
+
+PACK_WHAT = ('the title page', 'the credits page', 'the instructions page',
+             'the hero selection (its centre the player count\'s medallion; the pointers\' copies are made from it)',
+             'the controls page')
+
+
+def pack_entry(picture):
+    """A picture (49,152 palette numbers, row after row) -> its entry in PACK_CODEC: six u16 lengths, then the six
+    8K strips (32 lines each) packed with the pinned zx0."""
+    from . import nxc, nxcout
+    if len(picture) != 256 * 192:
+        raise ValueError('a front-end page is 256 x 192, 49,152 bytes')
+    nxc.ZX0_DIR = nxcout.zx0_dir()
+    packed = [nxc.zx0(bytes(picture[k * 8192:(k + 1) * 8192])) for k in range(6)]
+    return b''.join(len(z).to_bytes(2, 'little') for z in packed) + b''.join(packed)
+
+
+def picture_sources(z80, number):
+    """What entry number is made from: the owner's sheet(s) beside the snapshot, else the snapshot (paint_front)."""
+    if 'files' in IMPORTED:
+        f, sha = IMPORTED['files'][number]
+        return [dict(file=f, sha256=sha)]
+    view = art.PACK_VIEWS[number - 1]
+    folder = os.path.join(os.path.dirname(str(z80)), 'gauntlet_front')
+    names = [view + '_painting.png'] + (['players_painting.png'] if view == 'heroes' else [])
+    got = [dict(file='gauntlet_front/' + n, sha256=hashlib.sha256(open(os.path.join(folder, n), 'rb').read()).hexdigest())
+           for n in names if os.path.isfile(os.path.join(folder, n))]
+    return got or [dict(file=os.path.basename(str(z80)), sha256=hashlib.sha256(open(str(z80), 'rb').read()).hexdigest(),
+                        made='gauntlet_art.paint_front from the game\'s own screen')]
+
+
+def picture_pack(z80, patch):
+    """-> (the .nxb's bytes, [what each entry is made from], {number: picture}). Kind 1, numbers 1 to 5: the front
+    end's pages (PACK_VIEWS), each 256 x 192 of the Layer 2 palette's numbers (PACK_CODEC)."""
+    pics = patch.pictures
+    if sorted(pics) != [1, 2, 3, 4, 5] or any(len(v) != 256 * 192 for v in pics.values()):
+        raise ValueError('five front-end pages, 49,152 bytes each')
+    made = [dict(key=nxb.key(PACK_KIND, n), kind=PACK_KIND, number=n, what=PACK_WHAT[n - 1],
+                 **{'from': picture_sources(z80, n)}) for n in range(1, 6)]
+    entries = {nxb.key(PACK_KIND, n): pack_entry(pics[n]) for n in range(1, 6)}
+    data, made = nxb.build(PACK_SYSTEM, PACK_GAME_ID, PACK_FITS, PACK_CODEC, entries, made)
+    return data, made, pics
+
+
+def import_recipe(folder):
+    """IMPORTED from a recipe's export in folder -> how many assets were read back."""
+    from . import recipe_codecs
+    doc = json.load(open(os.path.join(folder, 'recipe.nxcr')))
+    every = dict(doc['assets'], **doc.get('pending_assets', {}))
+    IMPORTED.clear()
+    got = recipe_codecs.import_folder(dict(doc, assets={k: a for k, a in doc['assets'].items()
+                                                        if a['codec'] != 'nxc.trainers@1'}), folder)
+    pics, files = {}, {}
+    for key, value in got.items():
+        a = every[key]
+        if a['codec'] == PACK_CODEC:
+            n = int(a['params']['key'], 16) & 0xFFFF
+            pics[n] = bytes(value)
+            files[n] = (a['file'], hashlib.sha256(open(os.path.join(folder, a['file']), 'rb').read()).hexdigest())
+        else:
+            IMPORTED[key] = bytes(value)
+    if pics:
+        IMPORTED['pictures'], IMPORTED['files'] = pics, files
+    return len(got)
+
+
+def recipe(f, patch, pack_name, pack_made):
+    """What the .nxcr says beyond what nxcr.create reads from the patch: -> dict(descriptions, declarations, pending,
+    coverage). f: the finished .nxc (its options' stream numbers name the views); patch: a build's Patch from the title
+    (its symbols and set-up); pack_name: the .nxb's file name beside the patch; pack_made: what each of its entries is
+    made from (nxb.build)."""
+    from . import nxc
+    syms = patch.syms
+    stream = {e['name'].decode('ascii'): e['stream'] for e in nxc.sets(f)}
+    scen = stream[PACK_TOGGLE]
+    span = lambda bank, offset, length: dict(bank=bank, offset=offset, length=length)
+    at = lambda sym: 0x1000 + syms[sym] - patch.setup_call             # bank 10: the stub at 0x0000, the set-up at 0x1000
+    pal2 = span(10, at('pal2'), 512)
+    palettes = {
+        'layer2-palette': dict(
+            label='Layer 2 palette: 256 colours (0 see-through; the panel\'s painted colours, then the front end\'s)',
+            kind='palettes', access='editable', file='layer2-palette.png', codec='nxc.next-palette@1',
+            params=dict(colours=256), spans=[pal2]),
+        'tile-palette': dict(
+            label='Tile layer palette: 16 lines of 16 colours (the painted play window\'s)', kind='palettes',
+            access='editable', file='tile-palette.png', codec='nxc.next-palette@1', params=dict(colours=256),
+            spans=[span(10, at('pal9'), 512)]),
+        'shot-palette': dict(
+            label='Shot sprites\' palette: six lines of eight colours (sprite palette lines 0 to 5, indices 1 to 8)',
+            kind='palettes', access='editable', file='shot-palette.png', codec='nxc.next-palette@1',
+            params=dict(colours=48), spans=[span(10, at('shotpal'), 96)])}
+    descriptions = {
+        'Steady speed': 'The game runs at 28 MHz and waits for three frames per update. Tested in simulation.',
+        PACK_TOGGLE: 'The front end\'s five painted pages (the title, credits, instructions, hero selection and '
+                     'controls), read once at start-up from the .nxb picture pack beside the patch (front-title, '
+                     'front-credits, front-instructions, front-heroes, front-controls) into Layer 2 banks 32 to 46, '
+                     'the hero selection\'s centre and pointers into bank 31. Sets pk_on in the pack page (bank %d, '
+                     '0x%04X) from 0 to 1. Without the pack, or with another, the front end shows the game\'s own '
+                     'screens. The playfield and the panel are the base build\'s, painted either way.'
+                     % (PACK_BANK, syms['pk_on'])}
+    hook = lambda label, effect, binding, text, mapped=None: dict(
+        label=label, effect=effect, binding=binding, description=text,
+        verification='Replayed against the original game\'s recordings at every hook (nexclash gauntlet.verify): '
+                     'every register with R and all game memory, the tile layer against the painted map; the pack '
+                     'read on a model card through every path (gauntlet.setup_cases).', **({'mapped': mapped} if mapped else {}))
+    declarations = {
+        'setup': hook('Set-up (0xD000, the start-up stub)', 'display', 'base',
+                      'Before the game starts: the tile layer\'s, Layer 2\'s and the shot sprites\' palettes '
+                      '(tile-palette, layer2-palette, shot-palette), the tile layer\'s window, the printer buffer put '
+                      'back; then front_pack: with Painted scenery the pack read (below), and Layer 2 on at the '
+                      'title\'s bank.', palettes),
+        'pack-reader': hook('Painted scenery: the pack reader', 'display', PACK_TOGGLE,
+                            'The shared .nxb reader (asm/lib/nxb_reader.asm) in the pack page (bank %d\'s lower page, '
+                            'at 0xE000 while it runs), called once from the set-up: each of the five entries read into '
+                            'pages 16 to 18 (an entry over 24K refused), checked (CRC-32, its six strips\' lengths), '
+                            'and its six zx0 strips unpacked into its Layer 2 pages, each exactly 8K; from the hero '
+                            'selection its centre into page 62 and the pointers\' copies into page 63. An entry that '
+                            'fails leaves its pages empty: that screen is the game\'s own. Nothing is read in play.'
+                            % PACK_BANK),
+        'front-hooks': hook('The front end\'s screen switches', 'display', 'base',
+                            'Nine calls in the front end (0xCE3E, 0xC83C, 0xC859, 0xC2FB, 0xC41E, 0xC4DA, 0xC79C, '
+                            '0xC7BB, 0xC44F) switch Layer 2 between the pages, cut and restore the hero selection\'s '
+                            'centre and its pointers; the game\'s own screens draw underneath through colour 0.'),
+        'cheats': hook('Cheats', 'logic', 'base', 'From the archive\'s POKEs for this release, eight lines, all off by '
+                       'default (trainer-table).',
+                       {'trainer-table': dict(label='Cheats: each one\'s POKEs (bank, offset, value)', kind='trainers',
+                                              access='editable', file='trainer-table.csv', codec='nxc.trainers@1',
+                                              params={}, spans=[])}),
+    }
+    pending = {}
+    for m in pack_made:
+        n = m['number']
+        view = art.PACK_VIEWS[n - 1]
+        pending['front-' + view] = dict(
+            label='Front end, %s: 256 x 192, the Layer 2 palette\'s numbers' % PACK_WHAT[n - 1],
+            kind='title' if n == 1 else 'menus', view='set-%d' % scen, access='editable', owner=scen,
+            file='front-%s.png' % view, codec=PACK_CODEC, requires=['nxcr.pack-entry@1'], spans=[],
+            params=dict(pack=pack_name, key='0x%08X' % m['key'], offset=m['offset'], length=m['length'],
+                        crc32=m['crc32'], sources=m['from'], width=256, height=192, fill=0, palette=pal2,
+                        shown='Layer 2 banks %d to %d' % (art.PACK_BANKS[n - 1], art.PACK_BANKS[n - 1] + 2)))
+
+    def coverage(sets, cov):
+        names = {s['name'] for s in sets}
+        cov = dict(cov, trainers='complete', options='complete')
+        if PACK_TOGGLE in names:
+            cov.update(title='complete', menus='complete')
+        return cov
+    return dict(descriptions=descriptions, declarations=declarations, pending=pending, coverage=coverage)
+
+
+class SetupRun(object):
+    """The stub's set-up (0xD000 to its RET) on a SkoolKit Simulator: the stub page at slot 6, its upper page at slot 7
+    until front_pack maps the pack page there; slots 3 to 7 paged (8K pages: the snapshot's, the buffer, the Layer 2
+    pages 62 to 93 empty as the .nex lists them, the pack page); NextReg; the esxDOS calls on a card, as
+    nexclash.nxbreader.Machine models them."""
+    SLOTS = {0x53: 0x6000, 0x54: 0x8000, 0x55: 0xA000, 0x56: 0xC000, 0x57: 0xE000}
+
+    def __init__(self, patch, card, pack_page=None, mem=None):
+        from skoolkit.simulator import Simulator
+        from . import nxbreader, z80n
+        from . import z80tonex as zt
+        self._esx = nxbreader.Machine.esx
+        m = [0] * 65536
+        if mem is not None:
+            m[0x4000:0x10000] = mem[0x4000:0x10000]
+        stub = bytearray(8192)
+        stub[0x1000:0x1000 + len(patch.stub_extra)] = patch.stub_extra
+        m[0xC000:0xE000] = stub
+        self.sim = Simulator(m, {'SP': zt.STUB_SP})
+        self.m, self.R = m, self.sim.registers
+        self.nr = {0x07: 0, 0x0A: 0x01, 0x8C: 0x80, 0x50: 0xFF, 0x51: 0xFF, 0x52: 10, 0x53: 11, 0x54: 4, 0x55: 5,
+                   0x56: zt.STUB_PAGE_LO, 0x57: zt.STUB_PAGE_HI}
+        self.pages = {PACK_PAGE: bytes(pack_page if pack_page is not None else patch.pack_page()),
+                      10: bytes(m[0x4000:0x6000]), 11: bytes(m[0x6000:0x8000]), 4: bytes(m[0x8000:0xA000]),
+                      5: bytes(m[0xA000:0xC000]), zt.STUB_PAGE_HI: bytes(8192)}
+        self.pages.update({p: b'\xA5' * 8192 for p in (16, 17, 18, 19)})       # the buffer: anything
+        self.pages.update({p: bytes(8192) for b in FRONT_BANKS for p in (2 * b, 2 * b + 1)})
+        self.sel, self.card, self.files, self.calls, self.bad = 0, card, {}, [], []
+        self.steady = patch.steady
+        z80n.install(self.sim, self.nextreg)
+        self.sim.set_tracer(self)
+
+    def nextreg(self, reg, val):
+        if reg in self.SLOTS:
+            base, old = self.SLOTS[reg], self.nr[reg]
+            self.pages[old] = bytes(self.m[base:base + 8192])
+            if val not in self.pages:
+                self.bad.append('page %d mapped: not one the build lists' % val)
+            if any(self.nr[r] == val for r in self.SLOTS if r != reg):
+                self.bad.append('page %d at two slots at once (the model keeps one copy a slot)' % val)
+            self.m[base:base + 8192] = self.pages.get(val, bytes(8192))
+        self.nr[reg] = val
+
+    def page(self, p):
+        for reg, base in self.SLOTS.items():
+            if self.nr[reg] == p:
+                return bytes(self.m[base:base + 8192])
+        return self.pages.get(p, bytes(8192))
+
+    def front(self):
+        """Banks 31 to 46 as the set-up left them."""
+        return {b: self.page(2 * b) + self.page(2 * b + 1) for b in FRONT_BANKS}
+
+    def read_port(self, registers, port):
+        return self.nr.get(self.sel, 0) if port == 0x253B else 0xFF
+
+    def write_port(self, registers, port, value, *x):
+        if port == 0x243B:
+            self.sel = value
+        elif port == 0x253B:
+            self.nextreg(self.sel, value)
+
+    def esx(self):
+        return self._esx(self)
+
+    def run(self, limit=80000000):
+        """The set-up to its RET. -> T-states it took (its own; the card calls cost none here)."""
+        R, m = self.R, self.m
+        stop = 0x0005
+        sp = (R[12] - 2) & 0xFFFF
+        m[sp], m[sp + 1] = stop, 0
+        R[12], R[24] = sp, Patch.setup_call
+        R[26] = 0
+        before = {k: self.nr[k] for k in (0x53, 0x54, 0x55, 0x56, 0x57)}
+        t0, n, ops = R[25], 0, self.sim.opcodes
+        while R[24] != stop:
+            if R[24] == 0x0008 and self.nr[0x0A] & 0x10:
+                self.esx()
+                continue
+            ops[m[R[24]]]()
+            n += 1
+            if n > limit:
+                raise RuntimeError('the set-up did not return (PC %04X)' % R[24])
+        if R[12] != (sp + 2) & 0xFFFF:
+            self.bad.append('the set-up\'s stack not given back')
+        after = {k: self.nr[k] for k in before}
+        if after != before:
+            self.bad.append('slots not given back: %s' % {k: (before[k], v) for k, v in after.items() if v != before[k]})
+        if self.nr[0x0A] & 0x10:
+            self.bad.append('the DivMMC automap left on')
+        if (self.nr.get(0x12), self.nr.get(0x69)) != (art.FIRST_BANK, 0x80):
+            self.bad.append('Layer 2 not on at the title\'s bank: NR 0x12 %s, NR 0x69 %s' % (self.nr.get(0x12), self.nr.get(0x69)))
+        if self.nr[0x07] != (3 if self.steady else 0):
+            self.bad.append('the speed after the set-up is %d' % self.nr[0x07])
+        self.instructions = n
+        return R[25] - t0
+
+
+def noise_entry(seed=1986):
+    """An entry of six strips that do not pack (zx0 of noise): over 24K, more than the job lets the reader fill."""
+    import random
+    rnd = random.Random(seed)
+    return pack_entry(bytes(rnd.randrange(1, 256) for _ in range(256 * 192)))
+
+
+def setup_cases(patch, pics, pack_data, mem, mutate=None):
+    """The set-up's pack read through every path, on the shared reader's own code and the job's: -> (Counter (failures
+    end in '!'), {case: (T-states, instructions, card calls)}). patch: a build from the title with Painted scenery on
+    and a test path; pics: {number: picture}; pack_data: the pack; mem: the title snapshot's 64K."""
+    import copy
+    c = collections.Counter()
+    path = patch.pack_path
+    page = patch.pack_page()
+    if mutate:
+        mutate(page, patch.syms)
+    timing = {}
+    card_with = lambda data: {path: data} if data is not None else {}
+
+    def run(name, pt, card, want, pg=None, pictures=None):
+        mc = SetupRun(pt, card, page if pg is None else pg, mem)
+        try:
+            t = mc.run()
+        except Exception as e:                 # a reader that runs wild
+            c['%s: %s!' % (name, str(e)[:80])] += 1
+            timing[name] = (0, 0, 0)
+            return mc
+        shown = {**pics, **(pictures or {})}
+        model = art.front_banks_of({n: shown[n] for n in want}, mem)
+        got = mc.front()
+        ok = not mc.bad and got == model
+        c[name + (' ok' if ok else '!')] += 1
+        if not ok:
+            wrong = sorted(b for b in FRONT_BANKS if got[b] != model[b])
+            c['%s: %s, banks %s' % (name, mc.bad[:2], wrong[:6]) + '!'] += 1
+        timing[name] = (t, mc.instructions, len(mc.calls))
+        return mc
+    hdr = nxb.header(pack_data)
+    every = {k: nxb.entry(pack_data, k) for k, *_ in nxb.table(pack_data)}
+    key = lambda n: nxb.key(PACK_KIND, n)
+    write = lambda es, game_id=PACK_GAME_ID, fits=PACK_FITS, codec=PACK_CODEC: nxb.write(
+        None, hdr['target_system'], game_id, fits, codec, es)
+    with_entry = lambda n, data: write({**every, key(n): data})
+    all5 = [1, 2, 3, 4, 5]
+
+    def spoilt(n):
+        at, size, _ = nxb.find(pack_data, key(n))
+        bad = bytearray(pack_data)
+        bad[at + size // 2] ^= 0x20
+        return bytes(bad)
+
+    def lengths(e):
+        return [e[2 * k] | e[2 * k + 1] << 8 for k in range(6)]
+
+    def strips_of(e):
+        ls, out, at = lengths(e), [], 12
+        for n in ls:
+            out.append(e[at:at + n])
+            at += n
+        return out
+
+    def entry_of(parts, ls=None):
+        ls = ls or [len(p) for p in parts]
+        return b''.join(n.to_bytes(2, 'little') for n in ls) + b''.join(parts)
+    run('the pack: all five pages', patch, card_with(pack_data), all5)
+    run('the title\'s entry spoilt: the other four', patch, card_with(spoilt(1)), [2, 3, 4, 5])
+    run('the hero selection\'s entry spoilt: the other four', patch, card_with(spoilt(4)), [1, 2, 3, 5])
+    run('no pack at the path', patch, {}, [])
+    run('another game\'s pack (game_id)', patch, card_with(write(every, game_id='another-game-1986')), [])
+    run('another fit', patch, card_with(write(every, fits='gauntlet.front.2')), [])
+    run('another codec', patch, card_with(write(every, codec='nxc.layer2-256x160-zx0@1')), [])
+    run('the title alone in the pack', patch, card_with(write({key(1): every[key(1)]})), [1])
+    run('a damaged header', patch, card_with(pack_data[:100] + bytes([pack_data[100] ^ 1]) + pack_data[101:]), [])
+    e3 = every[key(3)]
+    run('the instructions\' lengths one short of the entry: the other four', patch,
+        card_with(with_entry(3, e3 + b'\0')), [1, 2, 4, 5])
+    p2 = strips_of(every[key(2)])
+    run('a stream one byte shorter than its length (the byte over at the entry\'s end): the other four', patch,
+        card_with(with_entry(2, entry_of(p2 + [b'\x55'], [len(p2[0]) + 1] + [len(x) for x in p2[1:]]))), [1, 3, 4, 5])
+    from . import nxc, nxcout
+    nxc.ZX0_DIR = nxcout.zx0_dir()
+    short = nxc.zx0(bytes(pics[5][2 * 8192:3 * 8192 - 1]))
+    p5 = strips_of(every[key(5)])
+    run('a strip that unpacks one byte short: the other four, the controls\' pages empty', patch,
+        card_with(with_entry(5, entry_of(p5[:2] + [short] + p5[3:]))), [1, 2, 3, 4])
+    p1 = strips_of(every[key(1)])
+    blank = bytearray(pics[1])
+    blank[5 * 8192:] = bytes(8192)
+    run('a strip of length 0 (all colour 0): the title with its last strip empty', patch,
+        card_with(with_entry(1, entry_of(p1[:5] + [b''], [len(x) for x in p1[:5]] + [0]))), all5,
+        pictures={1: bytes(blank)})
+    run('an entry over 24K (strips that do not pack): the other four', patch,
+        card_with(with_entry(3, noise_entry())), [1, 2, 4, 5])
+    run('an entry of 11 bytes (less than its lengths): the other four', patch,
+        card_with(with_entry(2, bytes(11))), [1, 3, 4, 5])
+    off = copy.copy(patch)
+    off.painted = False
+    pg = bytearray(page)
+    pg[patch.syms['pk_on'] - 0xE000] = 0
+    mc = run('Painted scenery off, the pack there', off, card_with(pack_data), [], pg)
+    c['no card call with Painted scenery off' + (' ok' if not mc.calls else '!')] += 1
+    nopath = bytearray(page)
+    nopath[nxb.READER_PATH:nxb.READER_PATH + nxb.PATH_AREA] = bytes(nxb.PATH_AREA)
+    mc = run('no path (a loader that knows no packs)', patch, card_with(pack_data), [], nopath)
+    c['no card call without a path' + (' ok' if not mc.calls else '!')] += 1
+    return c, timing
+
+
+def setup_negatives(patch, pics, pack_data, mem):
+    """Readers with one fault in Gauntlet's own job: each must fail setup_cases. -> {name: caught}."""
+    def at(label, old, new, reach=512):
+        def mutate(page, syms):
+            i = syms[label] - 0xE000
+            j = bytes(page).find(old, i, i + reach)
+            if j < 0:
+                raise ValueError('negative at %s: pattern %s not found' % (label, old.hex()))
+            page[j:j + len(new)] = new
+        return mutate
+    cases = {
+        'pk_on not read': at('nxb_job', bytes.fromhex('B7C8'), bytes(2)),                     # OR A / RET Z
+        'slot 3 not given back': at('nxb_job', bytes.fromhex('ED9253C9'), bytes.fromhex('000000C9')),
+        'the 24K limit not checked': at('pk_entry', bytes.fromhex('ED52D2'), bytes.fromhex('ED52000000')),
+        'the lengths\' sum not checked': at('pk_check', bytes.fromhex('ED52C8'), bytes.fromhex('ED52B7C9')),
+        'a stream\'s end not checked': at('pk_unpack', bytes.fromhex('B7ED5220'), bytes.fromhex('B7ED520000')),
+        'a strip\'s size not checked': at('pk_unpack', bytes.fromhex('7AFE8020'), bytes(9)),     # both of DE's bytes
+        'a failed entry\'s pages kept': at('pk_entry', b'\xCD' + patch.syms['pk_clear'].to_bytes(2, 'little'), bytes(3)),
+        'the centre not cut out': at('pk_heroes', bytes.fromhex('3600'), bytes(2), 1024),
+        'the see-through copies opaque': at('pk_heroes', bytes.fromhex('CB4128'), bytes.fromhex('CB4118'), 1024),
+    }
+    out = {}
+    for name, mutate in cases.items():
+        try:
+            c, _ = setup_cases(patch, pics, pack_data, mem, mutate)
+            out[name] = any(k.endswith('!') for k in c)
+        except Exception as e:                    # a reader that crashes is caught too
+            out[name] = 'crashed: %s' % str(e)[:80]
+    return out
+
+
 # ----------------------------------------------------------------------------------------------- the tape start
 # The owner's three layers (2026-12-01; docs/NXC_PATCHES.md 2): TAP1 is applied with the fix on and off, SIT1 only with
 # it on. The start (gauntlet_start.z80: the front end loaded, the main game not yet) gets our own hand-over and level
@@ -1549,9 +1991,17 @@ def auto(a, z80, name, out, say):
             '; the main game (%d + %d bytes) handed over from memory after the front end' % (len(main[0]), len(main[1])) if main else ''))
     else:
         say('Tape      : none given: the build asks for the tape when its levels run out (--tape SIDE_B.tzx puts them in)')
+    given = os.environ.get('NEXCLASH_ASSETS_FROM')
+    if given:
+        say('Assets    : %d read back from the recipe\'s export in %s: the builds and the pack made from them' % (
+            import_recipe(given), given))
+    pack_path = getattr(a, 'pack_path', None) or os.environ.get('NEXCLASH_PACK_PATH') or None
+    if pack_path:
+        say('Pack path : %s, written into every build (a test build)' % pack_path)
+    mk = lambda **k: Patch(z80=z80, colours=cmap, blocks=blocks, main=main, pack_path=pack_path, **k)
     try:
-        patch = Patch(z80=z80, colours=cmap, blocks=blocks, main=main)
-        steady = Patch(z80=z80, colours=cmap, steady=STEADY, blocks=blocks, main=main)
+        patch = mk()
+        steady = mk(steady=STEADY)
     except ValueError as e:
         say('Engine    : gauntlet: %s' % e)
         say('Result    : FAILED')
@@ -1565,14 +2015,49 @@ def auto(a, z80, name, out, say):
     bad = boot_check(plain, z80, None)
     ok = ok and not bad
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
-    for label, suffix, pt, mk in (('Sprites', '_sprites', patch, lambda: Patch(z80=z80, colours=cmap, blocks=blocks, main=main)),
-                                  ('Steady', '_steady', steady, lambda: Patch(z80=z80, colours=cmap, steady=STEADY, blocks=blocks, main=main))):
+    builds = [('Sprites', '_sprites', patch, {}), ('Steady', '_steady', steady, dict(steady=STEADY))]
+    if patch.title:                     # Painted scenery's line on: the set-up reads the front end's pages from the pack
+        builds += [('Painted', '_painted', mk(painted=True), dict(painted=True)),
+                   ('Steady+P', '_steady_painted', mk(steady=STEADY, painted=True), dict(steady=STEADY, painted=True))]
+    for label, suffix, pt, kw in builds:
         nex = os.path.join(out, name + suffix + '.nex')
         zt.convert(str(z80), nex, patch=pt, quiet=True)
-        bad = boot_check(nex, z80, mk())
+        bad = boot_check(nex, z80, mk(**kw))
         ok = ok and not bad
         say('%-10s: %s  %s  boot %s%s' % (label, os.path.basename(nex), md5(nex), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200],
-                                         '' if label == 'Sprites' else '  (the game at 28 MHz, every update %d frames after the last)' % STEADY))
+                                         {'Sprites': '', 'Steady': '  (the game at 28 MHz, every update %d frames after the last)' % STEADY,
+                                          'Painted': '  (Painted scenery: pk_on 1 in the pack page)',
+                                          'Steady+P': '  (both)'}[label]))
+    if patch.title:
+        from skoolkit.snapshot import Snapshot
+        pack, made, pics = picture_pack(z80, patch)
+        with open(os.path.join(out, name + '.nxb'), 'wb') as f:
+            f.write(pack)
+        with open(os.path.join(out, name + '_pack.json'), 'w', newline='\n') as f:
+            f.write(json.dumps(dict(file=name + '.nxb', game_id=PACK_GAME_ID, fits=PACK_FITS, codec=PACK_CODEC,
+                                    sha256=hashlib.sha256(pack).hexdigest(), size=len(pack),
+                                    entries=[dict(m, key='0x%08X' % m['key']) for m in made]), indent=1) + '\n')
+        say('Pack      : %s  %d bytes, %d pictures, SHA-256 %s  (%s, fits %s)' % (
+            name + '.nxb', len(pack), len(made), hashlib.sha256(pack).hexdigest(), PACK_CODEC, PACK_FITS))
+        mem = play_view(Snapshot.get(str(z80)))
+        pt = mk(painted=True) if pack_path else Patch(z80=z80, colours=cmap, blocks=blocks, main=main, painted=True,
+                                                      pack_path='c:/nxc/Gauntlet/Gauntlet (1986)(US Gold).nxb')
+        c, timing = setup_cases(pt, pics, pack, mem)
+        fail = {k: v for k, v in c.items() if k.endswith('!')}
+        ok = ok and not fail
+        say('Pack read : %d set-up cases on a model card, the shared reader\'s own code and the job\'s: %s' % (
+            sum(c.values()), 'PASS' if not fail else 'FAIL %s' % fail))
+        t, n, calls = timing['the pack: all five pages']
+        t0 = timing['Painted scenery off, the pack there'][0]
+        say('            the read at start-up, before the title: %d instructions, %d T-states more than with the line off '
+            '(%.1f frames at 28 MHz, card time apart), %d card calls; nothing is read in play' % (
+                n, t - t0, (t - t0) / (69888 * 8.0), calls))
+        if not getattr(a, 'quick', None):
+            neg = setup_negatives(pt, pics, pack, mem)
+            missed = [k for k, v in neg.items() if v is not True]
+            ok = ok and not missed
+            say('            negative controls: %d of %d readers with a fault caught%s' % (
+                len(neg) - len(missed), len(neg), '; MISSED %s' % missed if missed else ''))
     if patch.title and hashlib.md5(open(z80, 'rb').read()).hexdigest() == START_MD5:
         ts = os.path.join(out, name + '_tape_start.z80')        # the NXC's start (TAP1): our hand-over and level loader
         tape_start(z80, list(a.tape), ts)
@@ -1611,6 +2096,14 @@ def auto(a, z80, name, out, say):
         ok = ok and not fs
         say('Steady    : %s  %d frames, %d updates: the hooks and the tile layer as the other build -> %s' % (
             os.path.basename(r), cs['frames'], cs['updates'], 'IDENTICAL' if not fs else 'FAILED %s' % fs))
+        if patch.title:                 # Painted scenery's builds: the same hooks, the pack page's pk_on 1
+            for label, kw, lim in (('Painted', dict(painted=True), quick), ('Painted+st', dict(painted=True, steady=STEADY),
+                                                                             min(quick or 3000, 3000))):
+                cp, exp, _ = verify(mk(**kw), r, stop=lim)
+                fp = {k: v for k, v in cp.items() if k.endswith('!')}
+                ok = ok and not fp
+                say('%-10s: %s  %d frames, %d updates -> %s' % (label, os.path.basename(r), cp['frames'], cp['updates'],
+                                                               'IDENTICAL' if not fp else 'FAILED %s' % fp))
         for k, v in list(ex.items()) + list(exs.items()):
             if not k.startswith('copy T') and not k.startswith('clear T') and not k.startswith('update T'):
                 say('            %s: %s' % (k, str(v)[:300]))
@@ -1642,11 +2135,15 @@ def auto(a, z80, name, out, say):
     return ok
 
 
-PATCH_VERSION = '1.6'
+PATCH_VERSION = '1.7'
 TAPE_NAMES = ('Gauntlet (1986)(US Gold)(Side A).tzx', 'Gauntlet (1986)(US Gold)(Side B).tzx')
-NXC_CHANGE = ('1.6: with the painted graphics off the game still plays with no tape: the start holds our own hand-over and '
-              'level loader, which take the main game and every level from memory and skip the "start the tape" and '
-              '"rewind" prompts, as the painted build does')
+NXC_CHANGE = ('1.7: the front end\'s five painted pages (title, credits, instructions, hero selection, controls) move '
+              'out of the patch into the .nxb picture pack beside it, read once at the start; their line is Painted '
+              'scenery, off to begin with; without it, or without the pack, the front end shows the game\'s own '
+              'screens. The playfield and the panel stay painted. The main line is the standard Colour clash fix | '
+              '1.7: needs a .NEXCLASH loader that knows picture packs for Painted scenery')
+TOGGLE_BUILDS = (('base', ()), ('steady', ('Steady speed',)), ('painted', (PACK_TOGGLE,)),
+                 ('steady_painted', ('Steady speed', PACK_TOGGLE)))
 
 
 def _fix_off_z80(got):
@@ -1659,62 +2156,70 @@ def _fix_off_z80(got):
     return nxc.start_snapshot(bytes(banks[got[139]][nxc.PLAIN_STUB_HEAD:][:nxc.START_SIZE]), banks)
 
 
-def make_nxc(ref_dir, build_dir, out, published, patch_by=None):
-    """GAME.nxc 1.6 from the two tape sides: the start is tape_start (our hand-over and level loader; TAP1, applied with
-    the fix on and off), the level and main blocks in banks 20-28 as before, the published patch's own builds (its base
-    and its "Steady speed" toggle, rebuilt from it) as the builds, its trainers, ROM1 and INF1/PRF1 text carried
-    (version, nex_md5 and the new changes line apart). Checked: both builds rebuild exactly; the fix off writes the tape
-    start, and delivery_tests passes on the pages it puts in the tape banks against the base build's own hooks; the
-    trainers' POKEs miss every span the hand-over writes. -> (path, checks)."""
+def make_nxc(ref_dir, builds, out, published, info=None, proof=None, trainers=None, key=None, name='gauntlet_start'):
+    """GAME.nxc 1.7 from the two tape sides: the start is tape_start (our hand-over and level loader; TAP1, applied with
+    the fix on and off), the level and main blocks in banks 20-28, nexclash's own builds from auto's folder builds
+    (NAME_sprites.nex the base, NAME_steady.nex "Steady speed", NAME_painted.nex "Painted scenery", both in
+    NAME_steady_painted.nex; NAME_tape_start.z80), the published 1.6's trainers (or trainers: [(name, [(bank, offset,
+    value)])]), ROM1 and INF1/PRF1 text carried, info and proof the fields to set over them; key: (nonce, master) for
+    the same file again. INF1's nxb key last, then PAK1. Checked: every build rebuilds exactly, each toggle alone and
+    both; the fix off writes the tape start, and delivery_tests passes on the pages it puts in the tape banks against
+    the base build's own hooks; the trainers' POKEs miss every span the hand-over writes. -> (path, checks)."""
     from . import nxc, nxcout
     nxc.ZX0_DIR = nxcout.zx0_dir()
     tapes = [os.path.join(ref_dir, n) for n in TAPE_NAMES]
     datas = [open(t, 'rb').read() for t in tapes]
     game = nxc.FileSet(datas, [nxc.kind_of_name(t) for t in tapes])
     pub = open(published, 'rb').read()
-    os.makedirs(build_dir, exist_ok=True)
-    nb = {'base': os.path.join(build_dir, 'gauntlet_nxc_base.nex'), 'steady': os.path.join(build_dir, 'gauntlet_nxc_steady.nex')}
-    for o, tg in (('base', []), ('steady', ['Steady speed'])):
-        with open(nb[o], 'wb') as f:
-            f.write(nxc.apply(pub, game=game, toggles=tg))
+    nb = {o: os.path.join(builds, '%s_%s.nex' % (name, {'base': 'sprites'}.get(o, o))) for o, _ in TOGGLE_BUILDS}
+    ts = os.path.join(builds, name + '_tape_start.z80')
     inf = nxc.text_fields(pub, b'INF1')
-    checks = ['builds: the published %s\'s own' % inf.get('version')]
-    ts = os.path.join(build_dir, 'gauntlet_tape_start.z80')
-    tape_start(os.path.join(ref_dir, 'gauntlet_start.z80'), tapes, ts)
-    proof = dict(nxc.text_fields(pub, b'PRF1'))
-    trainers = [nxc.trn1(name, pokes) for _, name, pokes in nxc.trainers(pub)]
-    info = {k: v for k, v in inf.items() if k not in ('version', 'nex_md5', 'changes')}
+    checks = ['builds: nexclash\'s own (%s)' % ', '.join(os.path.basename(v) for v in nb.values())]
+    want_proof = dict(nxc.text_fields(pub, b'PRF1'), **(proof or {}))
+    if trainers is None:
+        trainers = [(n, p) for _, n, p in nxc.trainers(pub)]
+    blocks_t = [nxc.trn1(n, p) for n, p in trainers]
     base_md5 = hashlib.md5(open(nb['base'], 'rb').read()).hexdigest()
-    info.update(version=PATCH_VERSION, nex_md5=base_md5, changes=NXC_CHANGE + nxc.CHANGE_SEP + inf.get('changes', ''))
-    if patch_by:
-        info['patch_by'] = patch_by
+    want = {k: v for k, v in inf.items() if k not in ('fix_label',)}
+    want.update(version=PATCH_VERSION, nex_md5=base_md5, changes=NXC_CHANGE + nxc.CHANGE_SEP + inf.get('changes', ''))
+    want.update(info or {})
+    made_info = {k: v for k, v in want.items() if k in nxc.INFO_KEYS}
     summary = {}
     rom = dict(nxc.blocks(pub)[1])[b'ROM1'][0]
-    f, _ = nxcout.nxc_make(tapes, nb['base'], dict(file=list(TAPE_NAMES), title='Gauntlet'), info, rom=rom, proof=proof,
-                    trainer_blocks=trainers, toggles={'Steady speed': (nb['steady'], False)}, rules=None,
-                    start=ts, tape_banks=list(TAPE_BANKS), tape_summary=summary)
-    for k, v in inf.items():                             # INF1 fields make does not take, in the published order
-        if k not in ('version', 'nex_md5', 'changes') and nxc.text_fields(f, b'INF1').get(k) != info.get(k, v):
-            f = nxc.set_field(f, game, k, info.get(k, v))
-    if nxc.text_fields(f, b'INF1').get('changes') != info['changes']:
-        f = nxc.set_field(f, game, 'changes', info['changes'])
-    for k in ('version', 'nex_md5', 'changes'):
-        if nxc.text_fields(f, b'INF1').get(k) != info[k]:
-            raise ValueError('INF1 %s not as made' % k)
-    if nxc.help_texts(f) != nxc.help_texts(pub) or nxc.trainers(f) != nxc.trainers(pub):
-        raise ValueError('help or trainers differ from the published patch')
-    if nxc.text_fields(f, b'PRF1') != nxc.text_fields(pub, b'PRF1'):
-        raise ValueError('PRF1 differs from the published patch')
-    for o, tg in (('base', []), ('steady', ['Steady speed'])):
-        if nxc.apply(f, game=game, toggles=tg) != open(nb[o], 'rb').read():
+    f, _ = nxcout.nxc_make(tapes, nb['base'], dict(file=list(TAPE_NAMES), title='Gauntlet'), made_info, rom=rom,
+                           proof=want_proof, trainer_blocks=blocks_t,
+                           toggles={'Steady speed': (nb['steady'], False), PACK_TOGGLE: (nb['painted'], False)},
+                           rules=None, start=ts, tape_banks=list(TAPE_BANKS), tape_summary=summary,
+                           **(dict(nonce=key[0], master=key[1]) if key else {}))
+    for k, v in want.items():                           # INF1 fields make does not take, in the published order
+        if nxc.text_fields(f, b'INF1').get(k) != v:
+            f = nxc.set_field(f, game, k, v)
+    got = nxc.text_fields(f, b'INF1')
+    if any(got.get(k) != v for k, v in want.items()) or 'fix_label' in got:
+        raise ValueError('INF1 not as made: %s' % sorted(k for k, v in want.items() if got.get(k) != v))
+    if nxc.text_fields(f, b'PRF1') != want_proof:
+        raise ValueError('PRF1 not as made')
+    if [(n, [tuple(x) for x in p]) for _, n, p in nxc.trainers(f)] != [(n, [tuple(x) for x in p]) for n, p in trainers]:
+        raise ValueError('the trainers are not as given')
+    pack = os.path.join(builds, name + '.nxb')
+    h = nxb.header(open(pack, 'rb').read())
+    if (h['game_id'], h['fits'], h['codec']) != (PACK_GAME_ID, PACK_FITS, PACK_CODEC):
+        raise ValueError('%s is not this patch\'s pack' % pack)
+    inf1 = nxb.inf1_value(h['game_id'], h['fits'], nxb.pack_toggle(f, PACK_TOGGLE), PACK_BANK)
+    f = nxb.set_inf1(f, game, inf1)
+    f = nxc.with_pak(f, game)
+    if nxb.inf1_of(f) != nxb.parse_inf1(inf1):
+        raise ValueError('INF1 nxb is not where a loader reads it')
+    for o, tg in TOGGLE_BUILDS:
+        if nxc.apply(f, game=game, toggles=list(tg)) != open(nb[o], 'rb').read():
             raise ValueError('the .nxc does not rebuild the %s build' % o)
-    checks.append('rebuilds the base and "Steady speed" exactly')
-    if nxc.chosen_pokes(f, list(range(1, 9))) != nxc.chosen_pokes(pub, list(range(1, 9))):
-        raise ValueError('the trainer POKEs differ')
+    checks.append('rebuilds the base, "Steady speed", "%s" and both exactly' % PACK_TOGGLE)
+    checks.append('INF1 nxb=%s' % inf1)
+    n_tr = len(trainers)
     main, blocks = _tape(tapes)
     code, labels = start_code(main, blocks)
     spans = site_spans((a, len(new)) for a, new in our_sites(labels['T_LOAD']))
-    for b, o, _ in nxc.chosen_pokes(f, list(range(1, 9))):
+    for b, o, _ in nxc.chosen_pokes(f, list(range(1, n_tr + 1))):
         if MPAGE // 2 <= b <= MPAGE // 2 + 2:
             a = MAIN_AT + (2 * b + o // 8192 - MPAGE - 1) * 8192 + o % 8192
             if 2 * b + o // 8192 > MPAGE and any(s <= a < s + n for s, n in spans):
@@ -1743,11 +2248,11 @@ def make_nxc(ref_dir, build_dir, out, published, patch_by=None):
 
 if __name__ == '__main__':
     import sys
-    if len(sys.argv) >= 6 and sys.argv[1] == 'nxc':
-        path, checks = make_nxc(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5],
-                                patch_by=sys.argv[6] if len(sys.argv) > 6 else None)
+    if len(sys.argv) == 6 and sys.argv[1] == 'nxc':
+        path, checks = make_nxc(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5])
         data = open(path, 'rb').read()
         print('wrote %s %d bytes MD5 %s' % (path, len(data), hashlib.md5(data).hexdigest()))
         print('\n'.join(checks))
     else:
-        print('python -m nexclash.gauntlet nxc REFERENCE_DIR BUILD_DIR OUT.nxc PUBLISHED.nxc [PATCH_BY]')
+        print('python -m nexclash.gauntlet nxc REFERENCE_DIR BUILDS OUT.nxc PUBLISHED.nxc   (BUILDS: auto\'s output from '
+              'gauntlet_start.z80 and both tape sides)')
