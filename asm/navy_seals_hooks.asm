@@ -36,6 +36,10 @@ GP3     EQU 11                  ; the game's slot 3 page (bank 5 upper half)
 ROM_ORG EQU 0x386E              ; not-address: the 48K ROM's free 0xFF bytes, the stubs' place in the alt ROM
 SPR_ON  EQU 0x01                ; NR 0x15: sprites visible, SLU
 SPR_OFF EQU 0x00
+CLIP_X1 EQU 16                  ; the play area: columns 2-29 (0, 1, 30, 31 are black on black over the play rows)
+CLIP_X2 EQU 239
+CLIP_Y1 EQU 0
+CLIP_Y2 EQU 191
 MAXR    EQU 64                  ; most rows (2 lines each) a sprite entry may have
 NSPR    EQU 63                  ; sprites a call: two calls' slots (shown + new) always leave a free one of 128
 NBAND   EQU 24
@@ -64,7 +68,7 @@ STACK_TOP  EQU 0x7FFE           ; not-address: the game's stack top, LD SP,0x7FF
 SPREAD  EQU 0x0000              ; 8 tables of 256 (k = 0-3): at 2k, bits 7-2k, 6-2k of the ink byte -> nibbles 1/0;
                                 ; at 2k+1, the same bits of the byte over 0xFF clear (mask holes) -> nibbles 2/0
                                 ; (mask holes black as the original shows them, owner 2026-12-19 "do A for navy seals")
-LADDR   EQU 0x14A0              ; the entry's line addresses (130 at most; stepped 16-bit, so no page alignment)
+LADDR   EQU 0x14FC              ; the entry's line addresses (130 at most; stepped 16-bit, so no page alignment)
 BANDS   EQU 0x1600              ; NBAND x 5: first line, lines, x, y, width
 VARS    EQU 0x1700
 STK     EQU 0x1900
@@ -526,6 +530,12 @@ h_exit: HIN
         ld hl,ATTR
         ld a,(v_nspr)
         call hlib_commit
+neg_clip:
+        nextreg 0x1C,2                          ; sprite clip window = the play area (CLIP_*): figures entering at the
+        nextreg 0x19,CLIP_X1                    ; edges stay hidden over the black margins, as the original's
+        nextreg 0x19,CLIP_X2                    ; black-on-black attributes hide them (here each update: the replay
+        nextreg 0x19,CLIP_Y1                    ; checks it)
+        nextreg 0x19,CLIP_Y2
 neg_on: nextreg 0x15,SPR_ON
 ex_w:   ld hl,(v_t128)
         srl h

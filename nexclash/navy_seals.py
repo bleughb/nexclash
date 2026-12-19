@@ -46,6 +46,7 @@ T_LINE, LINES = 228, 311            # not-address: 128K video timing (T a line a
 V_T128, V_PACE = 0x1700 + 11, 0x1700 + 40   # not-address: asm v_t128, HLIB_V_PACE (page HP)
 PUBLISHER = 'Ocean, 1989'
 TITLE = 'Navy SEALs'
+CLIP = (16, 239, 0, 191)    # asm CLIP_*: the sprite clip window, the play area (columns 0, 1, 30, 31 black on black)
 TYPES = {1: 'player', 2: 'one-byte figure', 3: 'figure', 4: 'shadow'}    # palette offset -> figure type (asm PAL_*)
 COLOURS_RGB = {'player': 0x16, 'one-byte figure': 0x1F, 'figure': 0x16, 'shadow': 0x16}   # asm COL_* (RRRGGGBB): the original's
 # the sites: (name, hook symbol) - each JP into its alt ROM stub
@@ -152,7 +153,7 @@ class Patch:
         self.syms = s = {k: int(v, 16) for k, v in h['syms'].items()}
         self.code = bytes.fromhex(h['rom'])
         self.hcode = bytes.fromhex(h['hpage'])
-        if s['s_draw'] != ROM_ORG or s['rom_end'] != ROM_ORG + len(self.code) or len(self.hcode) > 0x14A0:   # not-address: asm LADDR
+        if s['s_draw'] != ROM_ORG or s['rom_end'] != ROM_ORG + len(self.code) or len(self.hcode) > 0x14FC:   # not-address: asm LADDR
             raise ValueError('Navy SEALs: the profile\'s blocks do not match its symbols')
         self.regblock = (ROM_ORG + len(self.code) + 15) & ~15
         rom = z80tonex.rom48()
@@ -283,6 +284,7 @@ class NextState:
         self.t_last = 0
         self.protect = set()
         self.overwritten = 0
+        self.clip, self.ci = [0, 255, 0, 191], 0
 
     def clock(self, R, line):
         """Time from now on follows R's T count at the NR 7 clock (28 MHz: 8x); the video line starts at `line`."""
@@ -308,6 +310,11 @@ class NextState:
         if reg == 7:
             self._sync()
         self.nr[reg] = val
+        if reg == 0x1C and val & 2:
+            self.ci = 0
+        elif reg == 0x19:
+            self.clip[self.ci] = val
+            self.ci = (self.ci + 1) & 3
         if reg == 0x34:
             self.slot, self.ai = val & 0x7F, 0
         elif 0x35 <= reg <= 0x39:
@@ -348,6 +355,7 @@ class NextState:
         out = {}
         if not self.nr.get(0x15, 0) & 1:
             return out
+        cx1, cx2, cy1, cy2 = self.clip
         for a0, a1, a2, a3, a4 in self.attr:
             if not a3 & 0x80:
                 continue
@@ -362,7 +370,7 @@ class NextState:
                 for k in range(8):
                     b = self.pat[base + j * 8 + k]
                     for h, v in ((0, b >> 4), (1, b & 15)):
-                        if v and 0 <= x + 2 * k + h < 256 and 0 <= y + j < 192:
+                        if v and cx1 <= x + 2 * k + h <= cx2 and cy1 <= y + j <= min(cy2, 191):
                             out[(x + 2 * k + h, y + j)] = (kind, {1: 'ink', 2: 'black'}.get(v, '?%d' % v))
         return out
 
@@ -571,6 +579,8 @@ def truth(R, get, entries):
             t = 'shadow' if a in hs else kind
             for k in range(8):
                 m = 0x80 >> k
+                if not CLIP[0] <= x + k <= CLIP[1] or not CLIP[2] <= y <= CLIP[3]:
+                    continue                    # the black margins: hidden in the original, clipped in the build
                 if v0 & m:
                     out[(x + k, y)] = (t, 'ink')
                 elif not v1 & m:
@@ -912,6 +922,7 @@ def negative_patches(patch):
             ('ink lost in the pattern', _broken(patch, 'SPREAD', 0x80, b'\0')),
             ('scratch page not put back', _broken(patch, 'neg_rz', 0, b'\0\0')),
             ('the scratch page never mapped for the pass', _broken(patch, 'neg_zp', 0, b'\0\0\0')),
+            ('sprites not clipped to the play area', _broken(patch, 'neg_clip', 0, bytes(20))),
             ('the pass over 0xFF never mapped', _broken(patch, 'neg_conv', -4, b'\0\0\0\0')),
             ('a run of entries not drawn: R off by one', _broken(patch, 'neg_ff', 1, b'\x06')),
             ('a cached image used for another key', _broken(patch, 'neg_hit', 0, b'\x79')),
