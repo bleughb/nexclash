@@ -969,10 +969,22 @@ def _write_notes(ctx, text):
         f.write(text.replace('\r\n', '\n').replace('\n', '\r\n') if crlf else text)
 
 
+def _add_questions(rundir, slug, stage, questions):
+    """Append the open questions to FOLDER/QUESTIONS.md; the same questions as the last entry are not written twice."""
+    path, body = os.path.join(rundir, 'QUESTIONS.md'), '\n'.join('- ' + q for q in questions)
+    try:
+        last = ('\n' + open(path, encoding='utf-8').read()).rstrip().rsplit('\n## ', 1)[-1]
+    except OSError:
+        last = ''
+    if last.startswith('%s %s (' % (slug, stage)) and last.split('\n', 1)[-1].strip() == body.strip():
+        return
+    with open(path, 'a', encoding='utf-8') as f:
+        f.write('## %s %s (%s)\n%s\n\n' % (slug, stage, now(), body))
+
+
 def _park_question(ctx, questions):
     """Write the open questions to FOLDER/QUESTIONS.md and park (exit 4)."""
-    with open(os.path.join(ctx['rundir'], 'QUESTIONS.md'), 'a', encoding='utf-8') as f:
-        f.write('## %s %s (%s)\n%s\n\n' % (ctx['slug'], ctx['stage'], now(), '\n'.join('- ' + q for q in questions)))
+    _add_questions(ctx['rundir'], ctx['slug'], ctx['stage'], questions)
     raise Park('; '.join(questions))
 
 
@@ -1522,6 +1534,9 @@ def b2(ctx):
              % NEGATIVES_NEEDED, fn=lambda c: _negatives(c, NEGATIVES_NEEDED)),
         Step('pace report (a report, never a fail): passes in the same frames, original against converted, CPU speed switches counted; '
              'with a deficit a correction plan (FOLDER/pace/PACE.txt)', fn=_b2_pace),
+    ] + ([Step('bulk: pace in the emulator meter when the simulator could not measure (128K, DMA): `python -m nexclash.pace` on '
+                'the sprite build, $NEXCLASH_JNEXT and $NEXCLASH_JNEXT_CARD (a report, never a fail; FOLDER/pace/emulator.json)',
+                argv=_emu_pace_argv(ctx), once=True)] if _bulk(ctx) is not None else []) + [
         Step('bulk: automatic picture checks of the plain and sprite builds at the same moments (palette, outlines, rooms, pace); a pass '
              'is "look owed" (pictures in FOLDER/look), a fail parks (exit 4)', fn=_b2_look_bulk) if _bulk(ctx) is not None else
         Step('the user has looked at the before / after pictures (FOLDER/look) and answered `Look: YYYY-MM-DD, <their words>` in the notes (exit 2 until then)',
@@ -1623,6 +1638,12 @@ def _pace_inputs(ctx):
     return start, keys, _note_line(text, 'Pace pass')
 
 
+def _emu_pace_argv(ctx):
+    start, keys, at = _pace_inputs(ctx)
+    return ['tools/bulkmode.py', 'emupace', ctx['rundir'], build_snapshot(ctx), '--start', start or '', '--keys', keys or '',
+            '--pass', at or '']
+
+
 def _b2_look_bulk(ctx, capture=None):
     """Bulk B2: the automatic picture checks (tools/bulkmode.py judge) in place of the stop for the user's look. The owner's own
     `Look:` line still wins. Pass: the notes get `- Look owed: ...` (no hand-in or merge until their Look line); fail: parks."""
@@ -1638,6 +1659,9 @@ def _b2_look_bulk(ctx, capture=None):
     plain = sorted(f for f in found if not f.endswith('_sprites.nex'))
     if not sprites:
         _park_question(ctx, ['look: no sprite build (*_sprites.nex) in %s to look at' % os.path.join(ctx['rundir'], 'out')])
+    if not _note_line(notes, 'Pace start'):          # both builds must leave the title the same way: the notes name the keys
+        _park_question(ctx, ['look: start keys needed: the notes need a `- Pace start: <keys>` line (the keys that start a game '
+                             'from the title) before the picture checks can run'])
     start, keys, _ = _pace_inputs(ctx)
     try:
         shots = (capture or bulkmode.capture)(build_snapshot(ctx), plain[0] if plain else None, sprites[0], start,
@@ -1647,15 +1671,20 @@ def _b2_look_bulk(ctx, capture=None):
         _park_question(ctx, ['look: the picture checks could not run: %s' % str(e)[:200]])
     if 'pace_worst' not in ctx:
         ctx['pace_worst'] = bulkmode._pace(ctx['rundir'])
-    reasons, lines = bulkmode.judge(shots, ctx['pace_worst'], ans)
+    pace_why, source = None, 'simulator'
+    if ctx['pace_worst'] is None:                    # 128K or DMA: the emulator meter's figure (the step before), else it parks
+        ctx['pace_worst'], pace_why = bulkmode.emu_read(ctx['rundir'])
+        source = 'emulator'
+    reasons, lines = bulkmode.judge(shots, ctx['pace_worst'], ans, pace_why)
     with open(os.path.join(out, 'bulk_look.json'), 'w', encoding='utf-8') as f:
-        json.dump({'lines': lines, 'reasons': reasons, 'frames': [s['frame'] for s in shots], 'pace': ctx['pace_worst'],
+        json.dump({'lines': lines, 'reasons': reasons, 'frames': [s['frame'] for s in shots], 'pace': ctx['pace_worst'], 'pace_source': source,
                    'plain': os.path.basename(plain[0]) if plain else None, 'sprites': os.path.basename(sprites[0])}, f, indent=1)
     ctx.setdefault('report', []).extend(lines)
     if reasons:
         _park_question(ctx, ['look: ' + r for r in reasons])
-    _write_notes(ctx, bulkmode.put_owed(notes, bulkmode.owed_line(now()[:10], 'B2 passed on the bulk picture checks (%d moments, pace %.2f; '
-                                                                         'pictures in the run folder\'s look/)' % (len(shots), ctx['pace_worst']))))
+    pace = 'pace %.2f (%s)' % (ctx['pace_worst'], source)
+    _write_notes(ctx, bulkmode.put_owed(notes, bulkmode.owed_line(now()[:10], 'B2 passed on the bulk picture checks (%d moments, %s; '
+                                                                         'pictures in the run folder\'s look/)' % (len(shots), pace))))
     ctx['run']['look_owed'] = now()
     save(ctx['rundir'], ctx['run'])
     return None
@@ -2650,10 +2679,15 @@ def cmd_check(a, stages):
         save(a.dir, run)
         return done(4, 'PARKED %s (a question for the owner, bulk mode; not a fail): %s\nWritten to %s. %s' % (
             stage, e, os.path.join(a.dir, 'QUESTIONS.md'), UNPARK_TEXT % a.dir), line=str(e)[:300], result='PARKED')
+
+    def needs(e):
+        if run.get('mode') == 'bulk':                # every owner stop of a bulk run is in QUESTIONS.md too (exit code unchanged)
+            _add_questions(a.dir, run['game'], stage, ['needs the owner: %s' % e])
+        return done(2, 'NEEDS HUMAN %s: %s%s' % (stage, e, where), result='NEEDS HUMAN')
     try:
         steps = stages[stage].steps(ctx)
     except Need as e:
-        return done(2, 'NEEDS HUMAN %s: %s%s' % (stage, e, where), result='NEEDS HUMAN')
+        return needs(e)
     except Park as e:
         return parked(e)
     pend = run.get('pending')
@@ -2673,7 +2707,7 @@ def cmd_check(a, stages):
         try:
             res, line, tail = run_step(step, ctx, log, run, i, max(1.0, a.timeout - (time.time() - t0)))   # one deadline for the whole check
         except Need as e:
-            return done(2, 'NEEDS HUMAN %s: %s%s' % (stage, e, where), result='NEEDS HUMAN')
+            return needs(e)
         except Park as e:
             return parked(e)
         if res == 'running':
@@ -2934,7 +2968,7 @@ def cmd_batch_report(a, stages):
     rows = []
     for f in folders:
         try:
-            rows.append(bulkmode.game_row(f, ROOT))
+            rows.append(bulkmode.game_row(f, ROOT, approved_ok))
         except (OSError, ValueError) as e:
             print('batch-report: skipped %s: %s' % (f, e))
     md, page = os.path.join(out, 'batch_report.md'), os.path.join(out, 'batch_gallery.html')
@@ -3398,6 +3432,20 @@ def selfcheck_bulk():
         want((c1, c2, c3) == (4, 4, 4) and r.get('question') and r['attempts'].get('A1') == 0, 'park exits %r, run %r' % ((c1, c2, c3), r.get('parked')))
         go('unpark', '--reason', 'the owner answered the boss question', '--user-words', 'yes the boss is a sprite too')
         want(not load(rd).get('parked') and not load(rd).get('question'), 'unpark left the question park')
+        asker = {'A1': Stage('A1', lambda c: [Step('planted need', fn=lambda c2: (_ for _ in ()).throw(Need('which keys start the game?')))],
+                             text='Fake page\n')}
+        qf = os.path.join(rd, 'QUESTIONS.md')
+        with contextlib.redirect_stdout(io.StringIO()):
+            n1, n2 = main(['-d', rd, 'check'], stages=asker), main(['-d', rd, 'check'], stages=asker)
+        qtext = open(qf, encoding='utf-8').read()
+        want((n1, n2) == (2, 2) and qtext.count('which keys start the game?') == 1 and not load(rd).get('parked'),
+             'bulk: a NEEDS HUMAN stop was not written once to QUESTIONS.md, or its exit changed: %r' % ((n1, n2),))
+        save(rd, dict(load(rd), mode='single'))
+        with contextlib.redirect_stdout(io.StringIO()):
+            n3 = main(['-d', rd, 'check'], stages={'A1': Stage('A1', lambda c: [Step('planted need', fn=lambda c2: (_ for _ in ()).throw(
+                Need('single mode question')))], text='Fake page\n')})
+        want(n3 == 2 and 'single mode question' not in open(qf, encoding='utf-8').read(), 'single mode wrote a NEEDS HUMAN stop to QUESTIONS.md')
+        save(rd, dict(load(rd), mode='bulk'))
         ctx['run'] = run = load(rd)
         # bulk B2: the picture checks pass as look owed, a failing check parks
         from nexclash import looksbs
@@ -3410,6 +3458,29 @@ def selfcheck_bulk():
             open(os.path.join(rd, 'out', n), 'wb').write(b'x')
         open(notes, 'w', encoding='utf-8').write(plan % 'none')
         b = dict(ctx, stage='B2', pace_worst=0.95)
+        got = need(lambda c: _b2_look_bulk(c, lambda *x: good), b) or ''
+        want(got.startswith('PARK look: start keys needed') and 'start keys needed' in open(os.path.join(rd, 'QUESTIONS.md'), encoding='utf-8').read(),
+             'bulk B2: no `Pace start:` line did not park on "start keys needed": ' + got)
+        open(notes, 'w', encoding='utf-8').write((plan % 'none') + '- Pace start: ENTER\n')
+        # 128K / DMA: no simulator ratio. No emulator figure parks; the emulator meter's figure is held to the threshold
+        got = need(lambda c: _b2_look_bulk(c, lambda *x: good), dict(b, pace_worst=None)) or ''
+        want(got.startswith('PARK look: pace not measured') and not look_owed(open(notes, encoding='utf-8').read()),
+             'bulk B2: no pace from the simulator or the emulator did not park: ' + got)
+        emu = os.path.join(rd, 'pace', 'emulator.json')
+        os.makedirs(os.path.dirname(emu), exist_ok=True)
+        json.dump({'ratio': 0.5, 'why': None}, open(emu, 'w'))
+        got = need(lambda c: _b2_look_bulk(c, lambda *x: good), dict(b, pace_worst=None)) or ''
+        want(got.startswith('PARK look: pace ratio 0.50'), 'bulk B2: a slow emulator-measured build did not park: ' + got)
+        json.dump({'ratio': 0.97, 'why': None}, open(emu, 'w'))
+        got = need(lambda c: _b2_look_bulk(c, lambda *x: good), dict(b, pace_worst=None))
+        text = open(notes, encoding='utf-8').read()
+        want(got is None and look_owed(text) and 'pace 0.97 (emulator)' in _note_line(text, bulkmode.OWED),
+             'bulk B2: an emulator-measured pace did not give look owed: %r %s' % (got, text[-200:]))
+        os.remove(emu)
+        want(any('emupace' in (s_.argv or []) for s_ in b2(dict(b, preview=True)))
+             and not any('emupace' in (s_.argv or []) for s_ in b2(dict(b, preview=True, run=dict(run, mode='single')))),
+             'bulk B2 has no emulator pace step, or single mode has one')
+        open(notes, 'w', encoding='utf-8').write((plan % 'none') + '- Pace start: ENTER\n')
         got = need(lambda c: _b2_look_bulk(c, lambda *x: good), b)
         text = open(notes, encoding='utf-8').read()
         want(got is None and bulkmode.OWED in text and look_owed(text) and os.path.exists(os.path.join(rd, 'look', 'bulk_m1_flip.gif')),

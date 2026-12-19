@@ -263,9 +263,9 @@ def room_problem(moments):
     return ('not the same room sequence: ' + '; '.join(bad[:3])) if bad else None
 
 
-def judge(shots, pace, answers):
-    """shots: [{frame, before_scr, before_pic, after_scr, after_pic, layer}]; pace: the worst pace ratio or None.
-    -> (reasons it parks, report lines)."""
+def judge(shots, pace, answers, pace_why=None):
+    """shots: [{frame, before_scr, before_pic, after_scr, after_pic, layer}]; pace: the worst pace ratio (the simulator's, else
+    the emulator meter's) or None; pace_why: why the emulator gave none. -> (reasons it parks, report lines)."""
     lines, bad = [], []
     if not shots:
         return ['no moment was captured'], lines
@@ -283,7 +283,8 @@ def judge(shots, pace, answers):
         bad.append(r)
     want = (answers or {}).get('pace', PACE_DEFAULT)
     if pace is None:
-        bad.append('pace not measured (the pace step names why), so the ratio cannot be held to %.2f' % want)
+        bad.append('pace not measured: neither the simulator (48K, no DMA) nor the emulator meter gave a ratio (%s), so it '
+                   'cannot be held to %.2f' % (pace_why or 'FOLDER/pace', want))
     elif pace < want:
         bad.append('pace ratio %.2f below the threshold %.2f' % (pace, want))
     lines.append('BULK LOOK: %d moments (frames %s), pace %s (threshold %.2f): %s' % (
@@ -458,6 +459,122 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
             for b, a in zip(*sides)]
 
 
+# --- pace in the emulator, when the simulator cannot measure (128K snapshots, a build that starts the DMA) ---------------
+EMU_JSON = os.path.join('pace', 'emulator.json')
+
+
+def emu_profile(start='', keys=None, at=''):
+    """The JNext input profile (nexclash/jnext.py) from the pace report's inputs: `Pace start` keys at their frames, `Pace keys`
+    as the directions of random play, `Pace pass` as the probe (none: the meter's main-loop detector)."""
+    from nexclash import pacerun
+    from nexclash.simrun import parse_keys
+    jn = lambda k: k if k.startswith(('K:', 'J:')) else {'CAPS': 'caps', 'SHIFT': 'caps', 'SYMBOL': 'sym', 'SYM': 'sym'}.get(k, k.lower())
+    prof, last = {'start': []}, 0
+    for a, b, ks in parse_keys(pacerun.start_keys(start)):
+        for k in sorted(ks):
+            prof['start'].append([a, jn(k), max(1, (b if b is not None else a) - a + 1)])
+        last = max(last, b if b is not None else a)
+    if prof['start']:
+        prof['play_from'] = last + 50
+    if keys:
+        prof['dirs'] = [jn(k.strip().upper()) for k in keys if k.strip()]
+    if at:
+        prof['probe'] = at
+    return prof
+
+
+def emu_ratio(result):
+    """nexclash.pace's result -> the worst of the whole run and its quiet and busy thirds as original time / build time over the
+    same game updates (the simulator's ratio: below 1 the build is slower), or None."""
+    ph = dict((n.split()[0], s) for n, s in ((result or {}).get('phases') or [])[:3])
+    got = [s['orig_s'] / s['build_s'] for s in ph.values() if s.get('build_s')]
+    return round(min(got), 4) if got else None
+
+
+def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
+    """Bulk B2, before the look: when the simulator gave no pace ratio (FOLDER/pace/pace.json `worst` null), measure the sprite
+    build against the original in the emulator meter (`python -m nexclash.pace`, headless JNext: $NEXCLASH_JNEXT or jnext on
+    PATH, $NEXCLASH_JNEXT_CARD; docs/CHECKS.md). Writes FOLDER/pace/emulator.json {ratio, why}; never fails (a report).
+    meter: the pace meter's main (tests pass a fake)."""
+    import shutil
+    path = os.path.join(rundir, EMU_JSON)
+
+    def put(ratio, why, **extra):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(dict(extra, ratio=ratio, why=why), f, indent=1)
+        print('Pace (emulator): %s' % ('ratio %.2f (original / build time, worst of the run and its thirds)' % ratio if ratio is not None
+                                       else 'not measured: ' + why))
+        return 0
+    if _pace(rundir) is not None:
+        if os.path.exists(path):
+            os.remove(path)
+        print('Pace (emulator): not needed: the simulator measured %.2f' % _pace(rundir))
+        return 0
+    sprites = sorted(f for f in os.listdir(os.path.join(rundir, 'out')) if f.endswith('_sprites.nex')) \
+        if os.path.isdir(os.path.join(rundir, 'out')) else []
+    if not sprites:
+        return put(None, 'no sprite build (*_sprites.nex) in FOLDER/out')
+    if meter is None:
+        if not (os.environ.get('NEXCLASH_JNEXT') or shutil.which('jnext')) or not os.path.isfile(os.environ.get('NEXCLASH_JNEXT_CARD') or ''):
+            return put(None, 'no emulator: set NEXCLASH_JNEXT (or put jnext on PATH) and NEXCLASH_JNEXT_CARD (a NextZXOS card image; '
+                             'docs/CHECKS.md), then run check again')
+        from nexclash import pace as meter_mod
+        meter = _one_at_a_time(meter_mod.main)
+    out = os.path.join(rundir, 'pace', 'emulator')
+    os.makedirs(out, exist_ok=True)
+    try:
+        prof = emu_profile(start, keys, at)
+    except ValueError as e:
+        return put(None, 'Pace start / Pace keys: %s' % e)
+    with open(os.path.join(out, 'profile.json'), 'w', encoding='utf-8') as f:
+        json.dump(prof, f, indent=1)
+    try:
+        meter([os.path.join(rundir, 'out', sprites[0]), '--original', str(snapshot), '--profile', os.path.join(out, 'profile.json'),
+               '-o', out])
+        res = json.load(open(os.path.join(out, 'pace.json'), encoding='utf-8')).get('result')
+    except (Exception, SystemExit) as e:        # noqa: BLE001 - a report, never a stop
+        return put(None, 'the emulator meter did not run: %s' % str(e)[:200])
+    ratio = emu_ratio(res)
+    if ratio is None:
+        try:
+            why = [l for l in open(os.path.join(out, 'RESULT.txt'), encoding='utf-8') if 'not measured' in l][-1].strip()
+        except (OSError, IndexError):
+            why = 'no result'
+        return put(None, 'the emulator meter: %s (FOLDER/pace/emulator)' % why[:200])
+    return put(ratio, None, build=sprites[0], original=os.path.basename(str(snapshot)))
+
+
+def _one_at_a_time(main):
+    """The meter with its two JNext runs one after the other: JNext 1.4 refuses an SD card image another jnext has open, even
+    read-only ("give each jnext its own card"), and nexclash.jnext.run_all starts both at once (the build run never ran)."""
+    from nexclash import jnext
+
+    def run_all(jobs, timeout=7200):
+        out = []
+        for j in jobs:
+            out += keep([j], timeout)
+        return out
+
+    def go(argv):
+        jnext.run_all = run_all
+        try:
+            return main(argv)
+        finally:
+            jnext.run_all = keep
+    keep = jnext.run_all
+    return go
+
+
+def emu_read(rundir):
+    """-> (ratio or None, why) from FOLDER/pace/emulator.json."""
+    try:
+        d = json.load(open(os.path.join(rundir, EMU_JSON), encoding='utf-8'))
+        return (None if d.get('ratio') is None else float(d['ratio'])), d.get('why')
+    except (OSError, ValueError, TypeError):
+        return None, 'the emulator pace step has not run'
+
+
 def write_pictures(shots, out):
     """Before / after PNGs and a flip GIF per moment in out (bulk_mN_*), for the owner's later batch look."""
     from nexclash import looksbs
@@ -501,8 +618,10 @@ def _pace(folder):
         return None
 
 
-def game_row(folder, root):
-    """One game's line of the batch report, from its runner folder (and games/<slug>.md, docs/kb/cost in root)."""
+def game_row(folder, root, answer_ok=None):
+    """One game's line of the batch report, from its runner folder (and games/<slug>.md, docs/kb/cost in root).
+    answer_ok: the runner's test of a dated owner answer (approved_ok), so a template `Look:` line does not hide a look owed."""
+    answer_ok = answer_ok or (lambda w: bool(re.match(r'\d{4}-\d\d-\d\d\b\W+\S', w or '')) and '<' not in (w or ''))
     run = json.load(open(os.path.join(folder, 'RUN.json'), encoding='utf-8'))
     slug, rows = run.get('game'), _journal(folder)
     last = next((r for r in reversed(rows) if r.get('command') == 'check'), {})
@@ -537,8 +656,8 @@ def game_row(folder, root):
         pairs.append((os.path.join(folder, 'look', b), os.path.join(folder, 'look', a) if os.path.exists(os.path.join(folder, 'look', a)) else None))
     qs = os.path.join(folder, 'QUESTIONS.md')
     return {'game': slug, 'folder': folder, 'mode': run.get('mode') or 'single', 'stage': run.get('stage'), 'state': state,
-            'reason': (why or '').replace('\n', ' ')[:300], 'pace': _pace(folder), 'cost': cost,
-            'look_owed': bool(field(notes, OWED)) and not field(notes, 'Look'), 'look': look, 'pairs': pairs,
+            'reason': (why or '').replace('\n', ' ')[:300], 'pace': _pace(folder) if _pace(folder) is not None else emu_read(folder)[0], 'cost': cost,
+            'look_owed': look_owed(notes, answer_ok), 'look': look, 'pairs': pairs,
             'questions': open(qs, encoding='utf-8').read() if os.path.exists(qs) else ''}
 
 
@@ -656,7 +775,7 @@ def selfcheck():
             'after_pic': looksbs.draw_layer(looksbs.ula_picture(redscr), red), 'layer': red}
     want(judge([shot], 0.95, a)[0] == [], 'a good moment parked: %r' % (judge([shot], 0.95, a)[0],))
     want(any('pace ratio' in x for x in judge([shot], 0.80, a)[0]), 'a slow build passed')
-    want(any('not measured' in x for x in judge([shot], None, a)[0]), 'an unmeasured pace passed')
+    want(any('pace not measured' in x for x in judge([shot], None, a)[0]), 'an unmeasured pace passed')
     want(any('outline' in x for x in judge([dict(shot, layer=rim, after_pic=looksbs.draw_layer(looksbs.ula_picture(redscr), rim))], 0.95, a)[0]),
          'outlines passed with no standing answer for them')
     # the sprite tap: a pattern and an attribute set by ports, a palette entry by NEXTREG, shown only with NR 0x15 bit 0
@@ -671,7 +790,60 @@ def selfcheck():
     st['nr'][0x15] = 1
     got = tap.layer()
     want(len(got) == 16 and set(got.values()) == {(255, 0, 0)} and (8, 8) in got, 'sprite tap layer wrong: %r' % sorted(got.items())[:3])
+    # pace in the emulator meter (128K, DMA): the profile from the pace inputs, the worst ratio, a fake meter, no emulator
+    pr = emu_profile('5-9:2; 40-44:K:FIRE', ['K:LEFT', 'K:RIGHT'], '0x8950')
+    want(pr['start'] == [[5, '2', 5], [40, 'K:FIRE', 5]] and pr['dirs'] == ['K:LEFT', 'K:RIGHT'] and pr['probe'] == '0x8950'
+         and pr['play_from'] == 94, 'emulator profile wrong: %r' % pr)
+    ph = lambda o, b: {'orig_s': o, 'build_s': b}
+    want(emu_ratio({'phases': [('all', ph(30, 27)), ('quiet (fastest third)', ph(9, 8)), ('busy (slowest third)', ph(10, 11)),
+                               ('worst window u1-20', ph(1, 5))]}) == round(10 / 11.0, 4) and emu_ratio(None) is None, 'emulator ratio wrong')
+    rd = os.path.join(t, 'run')
+    os.makedirs(os.path.join(rd, 'out'))
+    os.makedirs(os.path.join(rd, 'pace'))
+    open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'x')
+    json.dump({'worst': None}, open(os.path.join(rd, 'pace', 'pace.json'), 'w'))
+    calls = []
+
+    def fake(argv):
+        calls.append(argv)
+        out = argv[argv.index('-o') + 1]
+        json.dump({'result': {'phases': [('all', ph(30, 31)), ('quiet', ph(9, 9)), ('busy', ph(10, 10.5))]}}, open(os.path.join(out, 'pace.json'), 'w'))
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        emu_pace(rd, 'zed.z80', 'ENTER', None, '', meter=fake)
+    want(calls and calls[0][0].endswith('zed_sprites.nex') and emu_read(rd) == (round(10 / 10.5, 4), None), 'emulator pace: %r %r' % (calls, emu_read(rd)))
+    saved = {k: os.environ.pop(k, None) for k in ('NEXCLASH_JNEXT', 'NEXCLASH_JNEXT_CARD')}
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            emu_pace(rd, 'zed.z80', 'ENTER')
+        r_, why_ = emu_read(rd)
+        want(r_ is None and 'no emulator' in (why_ or '') or r_ is None and 'not run' in (why_ or ''), 'no emulator gave a figure: %r' % ((r_, why_),))
+    finally:
+        os.environ.update({k: v for k, v in saved.items() if v})
+    json.dump({'worst': 0.97}, open(os.path.join(rd, 'pace', 'pace.json'), 'w'))
+    with contextlib.redirect_stdout(io.StringIO()):
+        emu_pace(rd, 'zed.z80', 'ENTER', meter=fake)
+    want(len(calls) == 1 and not os.path.exists(os.path.join(rd, EMU_JSON)), 'the emulator ran although the simulator measured')
     want(gallery_html([], t).startswith('<!DOCTYPE html>') and report_text([]).startswith('# Batch report'), 'empty report or gallery')
     import shutil
     shutil.rmtree(t, ignore_errors=True)
     return bad
+
+
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(description='bulk mode helpers run as runner steps (docs/BULK.md)')
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    p = sub.add_parser('emupace', help='pace in the emulator meter when the simulator could not measure (FOLDER/pace/emulator.json)')
+    p.add_argument('rundir')
+    p.add_argument('snapshot')
+    p.add_argument('--start', default='', help='the notes\' `Pace start` keys')
+    p.add_argument('--keys', default='', help='the notes\' `Pace keys` (comma separated)')
+    p.add_argument('--pass', dest='at', default='', help='the notes\' `Pace pass` address (the meter\'s probe)')
+    a = ap.parse_args(argv)
+    return emu_pace(a.rundir, a.snapshot, a.start, [k for k in a.keys.split(',') if k.strip()] or None, a.at)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

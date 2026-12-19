@@ -46,10 +46,25 @@ that `Design asks` leaves out, and for a `- Default N: not covered` line. A pass
 
 ## The bulk look (B2)
 
-The plain build (or the original snapshot) and the sprite build run the same frames with the same keys (the pace report's
-start and held keys, not the recording) in the toolkit's simulator; four moments are compared. It parks when: an after colour
-is not a Spectrum colour the before picture of that moment shows; a figure has outline pixels the answers did not ask for; the
-rooms differ or change at other moments; the pace ratio is below the threshold or was not measured; no sprite was ever shown.
-A pass adds `- Look owed: DATE, ...` to the notes. The pictures (FOLDER/look/bulk_m*_before.png, _after.png, _flip.gif) wait
-for the owner's batch look; `batch-report` writes `batch_report.md` (stage, result, reason, pace, cost from the journal and
-docs/kb/cost) and `batch_gallery.html` (every pair). No budget caps; the runner launches no agents.
+The notes need `- Pace start: <keys>` (the keys that start a game); without it B2 parks with "start keys needed". The plain
+build (or the original snapshot) and the sprite build run the same frames with the same keys (the pace start and held keys, not
+the recording) in the toolkit's simulator; four moments are compared. The pace ratio is the simulator's; where it cannot measure
+(128K snapshots, a build that starts the DMA) the step before the look runs the emulator meter (`python -m nexclash.pace`,
+headless JNext: `$NEXCLASH_JNEXT` or jnext on PATH, `$NEXCLASH_JNEXT_CARD`; docs/CHECKS.md) on the sprite build against the
+original, keyed to the `Pace pass` probe (none: its detector), and takes the worst of the whole run and its quiet and busy
+thirds (FOLDER/pace/emulator.json). It parks when: an after colour is not a Spectrum colour the before picture of that moment
+shows; a figure has outline pixels the answers did not ask for; the rooms differ or change at other moments; the pace ratio is
+below the threshold, or neither the simulator nor the emulator gave one; no sprite was ever shown. A pass adds
+`- Look owed: DATE, ...` to the notes. The pictures (FOLDER/look/bulk_m*_before.png, _after.png, _flip.gif) wait for the owner's
+batch look; `batch-report` writes `batch_report.md` (stage, result, reason, pace, cost from the journal and docs/kb/cost) and
+`batch_gallery.html` (every pair).
+
+In bulk mode every NEEDS HUMAN stop (exit 2, e.g. A0 asking for keys) is also written to FOLDER/QUESTIONS.md; the exit code is
+unchanged.
+
+## Limits, as built
+
+- Keys: the pictures use the pace start and held keys, not the recording; a game that needs a route to show its figures parks or passes on what those keys reach.
+- Sprites: the picture check draws anchor sprites only (no relative sprites, rotation or scaling) over the ULA in the standard colours.
+- Moments: four moments over the pace frames; a figure that appears only between them is not checked (the owner's batch look is).
+- No budget caps: the runner launches no agents and spends nothing; whoever drives it keeps its own limits.
