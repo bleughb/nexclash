@@ -34,8 +34,9 @@
                                            + quick differential verify (~2 min) to tell a broken tool chain
                                            from a game-specific fault. Every selftest run that FAILS a game
                                            runs stage 2 too and says which it is.
-  options: [FOLDER] (default $NEXCLASH_REFERENCE, else ../specnext/reference; a recording not there is read from
-  $NEXCLASH_RECORDINGS/<folder>/<file>, the owner's local recordings, never in a repository), --stamp (write the
+  options: [FOLDER] (default $NEXCLASH_REFERENCE, else ../specnext/reference; a FOLDER given becomes $NEXCLASH_REFERENCE
+  for the whole run, so the checks that read reference files in this process use it too; a recording not there is
+  read from $NEXCLASH_RECORDINGS/<folder>/<file>, the owner's local recordings, never in a repository), --stamp (write the
   passed results into the records: 'checked' after a rebuild, 'verified' after a re-verification),
   --jobs N (games in parallel), --human (also verify against the extra recordings a record lists), --recording (replay
   the recordings even when the record has a finish proof: nexclash/finproof.py; else the proof, the recordings, a WARN),
@@ -309,8 +310,8 @@ def dizzy5_asm():
         import sjasm
         from nexclash import dizzy5
         with tempfile.TemporaryDirectory() as tmp:
-            r = subprocess.run([sjasm.find(), '--zxnext', '--msg=war', os.path.join(HERE, 'asm', 'dizzy5_hooks.asm')],
-                               cwd=tmp, capture_output=True, text=True)
+            r = sjasm.run(['--zxnext', '--msg=war', os.path.join(HERE, 'asm', 'dizzy5_hooks.asm')],
+                          cwd=tmp, capture_output=True, text=True)
             got = open(os.path.join(tmp, 'dizzy5_hooks.bin'), 'rb').read() if not r.returncode else b''
         prof = json.load(open(os.path.join(HERE, 'docs', 'profiles', 'dizzy5_spellbound_dizzy.json')))
         code = dizzy5.hook_code(prof)
@@ -771,8 +772,23 @@ def blocked_check():
 
 
 def run_one(rec, action, src, work, human):
-    """-> (record, action, failures, lines, skipped-why)"""
+    """-> (record, action, failures, lines, skipped-why). A reference file the game's own checks look up (not one
+    the record stages) that is missing skips this game with the reason; any other error fails this game. Neither
+    stops the run."""
     lines = []
+    try:
+        return _run_one(rec, action, src, work, human, lines)
+    except FileNotFoundError as e:
+        return rec, action, 0, lines, 'a reference file is missing: %s (reference folder: %s)' % (e, src)
+    except Exception as e:                      # noqa: BLE001 - one game's fault, reported as its FAIL
+        import traceback
+        tb = traceback.extract_tb(e.__traceback__)[-1]
+        lines.append('FAIL %s: %s: %s (%s line %d)' % (rec['name'], type(e).__name__, e, os.path.basename(tb.filename),
+                                                     tb.lineno))
+        return rec, action, 1, lines, None
+
+
+def _run_one(rec, action, src, work, human, lines):
     d, why = stage(rec, src, work, verify=action == 'reverify')
     if d is None:
         return rec, action, 0, lines, why
@@ -1712,10 +1728,25 @@ def tools_ci_planted():
         sys.stdout = saved
     text = out.getvalue()
     ci_skipped.clear()
+    global _run_one                             # one game's missing reference file or error never stops the run
+    keep, got = _run_one, {}
+    try:
+        for kind, exc in (('missing', FileNotFoundError('planted.json')), ('error', RuntimeError('planted'))):
+            def fake(*a, exc=exc):
+                raise exc
+            _run_one = fake
+            got[kind] = run_one({'name': 'planted'}, 'rebuild', 'REF', 'WORK', False)
+    finally:
+        _run_one = keep
+    miss, err = got['missing'], got['error']
     return [m for m, bad in (('crash did not fail', crash != 1 or 'CRASHED' not in text),
                              ('skip failed the run', skip != 0), ('failure passed', red != 1),
                              ('skip not counted', 'SKIPPED tools: planted skip' not in text
-                              or '1 part(s) SKIPPED' not in text)) if bad]
+                              or '1 part(s) SKIPPED' not in text),
+                             ('a missing reference file did not skip the game', miss[2] != 0
+                              or 'reference file is missing: planted.json' not in (miss[4] or '')),
+                             ('an error in one game did not fail only that game', err[2] != 1 or err[4]
+                              or not err[3] or not err[3][0].startswith('FAIL planted: RuntimeError'))) if bad]
 
 
 def tools_check(src, ci=False):
@@ -3072,6 +3103,8 @@ def main():
     vals = {_arg(x) for x in ('--game', '--jobs', '--quick', '--work')}
     pos = [x for x in sys.argv[1:] if not x.startswith('--') and x not in vals]
     src = reference_dir(pos)
+    if pos and os.path.isdir(src):              # one reference folder for the whole run: the checks that look a file
+        os.environ['NEXCLASH_REFERENCE'] = os.path.abspath(src)     # up here (common.reference_dir) and the builds
     flags = set(x for x in sys.argv[1:] if x.startswith('--'))
     known = {'--plan', '--full', '--smoke', '--canary', '--tools', '--game', '--affected', '--verify',
              '--stamp', '--jobs', '--human', '--quick', '--work', '--rules', '--tools-ci', '--adopt-dispatch',

@@ -320,8 +320,8 @@ def assemble(src=HARNESS, defines=()):
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'sjasmplus'))
     import sjasm
     with tempfile.TemporaryDirectory() as tmp:
-        r = subprocess.run([sjasm.find(), '--zxnext', '--msg=war', '--sym=h.sym'] + ['-D%s' % d for d in defines]
-                           + [src.replace('\\', '/')], cwd=tmp, capture_output=True, text=True)
+        r = sjasm.run(['--zxnext', '--msg=war', '--sym=h.sym'] + ['-D%s' % d for d in defines]
+                      + [src], cwd=tmp, capture_output=True, text=True)
         msg = r.stdout + r.stderr
         if r.returncode or 'error' in msg.lower() or 'warning' in msg.lower():
             raise RuntimeError('sjasmplus %s:\n%s' % (src, msg.strip()))
