@@ -32,10 +32,24 @@
    "until": null
   },
   {
-   "calls": 30,
+   "calls": 40,
    "causes": [],
    "date": "2026-12-19",
    "hours": 1.0,
+   "retries": 0,
+   "rounds": null,
+   "stage": "3",
+   "survey_skipped": "stage 3 rework, survey unchanged",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  },
+  {
+   "calls": 5,
+   "causes": [],
+   "date": "2026-12-20",
+   "hours": 0.2,
    "retries": 0,
    "rounds": null,
    "stage": "3",

@@ -36,10 +36,14 @@ SKIP = T.site('local.draw.skip')
 EXIT = T.site('plotter.exit')
 STILL = T.site('local.still.entry')
 MAP = T.site('local.maproom.entry')
+WIPE = T.site('local.wipe.entry')
+IRQ = T.site('irq.handler')                      # the event: every interrupt, entered through s_vec when patched
+VECTOR = T.site('irq.vector') + 2                # the word the Next reads (I = 0x92, the bus 0xFF)
 LIST = T.site('local.draw.list')
 MODE = T.site('local.mode')
 PLAYER = T.site('local.player.buffer')
 BUILD = T.site('local.player.build')
+NAMES = {STILL: 'still', MAP: 'map room', BUILD: 'player build', IRQ: 'interrupt'}
 NENTRY, ESIZE = 23, 6               # not-address: the list's entries (the drawer's LD B,23) and their size
 MAXR, NSPR, NBAND = 64, 63, 24      # asm MAXR, NSPR, NBAND
 T_LINE, LINES = 228, 311            # not-address: 128K video timing (T a line at 3.5 MHz, lines a frame)
@@ -177,6 +181,7 @@ class Patch:
         for name, sym in HOOKS:
             old = T.expected(name)[:3]
             self.sites.append((T.site(name), old, bytes((0xC3, s[sym] & 255, s[sym] >> 8))))
+        self.sites.append((VECTOR, T.expected('irq.vector')[2:], bytes((s['s_vec'] & 255, s['s_vec'] >> 8))))
 
     def apply(self, snap):
         if not is_navy_seals(snap):
@@ -696,18 +701,23 @@ def ev_draw(patch, get, R, ns, hp, pages, alt, psite, check_pixels=True):
 
 
 def ev_hide(patch, pc, get, R, ns, hp, pages, alt, psite):
-    """local.still.entry / local.maproom.entry / local.player.build: original and patched to the instruction after the
-    displaced ones (the build hook keeps the frame's key in the hook page; its sprites setting is not checked)."""
+    """local.still.entry / local.maproom.entry / local.player.build / irq.play: original and patched to the instruction
+    after the displaced ones (the build hook keeps the frame's key in the hook page; its sprites setting is not checked;
+    the interrupt hook switches sprites off only when it came from the box wipe's HALTs)."""
     from .simpool import machine
     from .z80n import install
     Sim = _rw()
-    stop = pc + {STILL: 3, MAP: 7, BUILD: 4}[pc]   # the map room: after the XOR A that follows the displaced LD BC
+    stop = pc + {STILL: 3, MAP: 7, BUILD: 4, IRQ: 0}[pc]   # the map room: after the XOR A that follows the displaced LD BC
     o = _Ov(get)
     so = machine(Sim, o, list(R), 'o')
     so.set_tracer(_Ports(ports=[]))
     _run(so, stop, 100)
+    on = ns.nr.get(0x15, 0)
     p = _OvP(get, alt, psite, ns, hp, pages)
-    sp = machine(Sim, p, list(R), 'p')
+    R2 = list(R)
+    if pc == IRQ:                                # entered through the vector: the stub first
+        R2[24] = patch.syms['s_vec']
+    sp = machine(Sim, p, R2, 'p')
     install(sp, ns.nextreg)
     sp.set_tracer(_Ports(ns=ns))
     try:
@@ -717,11 +727,19 @@ def ev_hide(patch, pc, get, R, ns, hp, pages, alt, psite):
         return ['hide hook crashed: %s' % str(x)[:80]]
     fl = ['register %d: original %02X, patched %02X' % (i, so.registers[i], sp.registers[i])
           for i in CMP if so.registers[i] != sp.registers[i]]
+    free = {(R[12] - k) & 0xFFFF for k in (1, 2, 3, 4)} if pc == IRQ else ()   # the stub's AF / HL, below the return
     for a in set(o.ov) | set(p.ov):
-        if o.ov.get(a, get(a)) != p.ov.get(a, get(a)):
+        if a not in free and o.ov.get(a, get(a)) != p.ov.get(a, get(a)):
             fl.append('memory %04X differs' % a)
             break
-    if pc != BUILD and ns.nr.get(0x15, 0) & 1:
+    if pc == IRQ:                                # sprites off exactly when the interrupt came from the wipe's HALTs
+        ret = get(R[12]) | get((R[12] + 1) & 0xFFFF) << 8
+        if ret in (WIPE + 15, WIPE + 16) and get(WIPE + 14) == 0x76:
+            if ns.nr.get(0x15, 0) & 1:
+                fl.append('sprites left on')
+        elif ns.nr.get(0x15, 0) != on:
+            fl.append('sprites changed')
+    elif pc != BUILD and ns.nr.get(0x15, 0) & 1:
         fl.append('sprites left on')
     if pc == BUILD and ns.nr.get(0x50) != 0xFF:
         fl.append('slot 0 not given back')
@@ -739,7 +757,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pixels_every=1)
     ex = collections.defaultdict(list)
     alt = alt_rom(patch)
     psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
-    hooks = {a for a, old, new in patch.sites}
+    hooks = {a for a, old, new in patch.sites if a != VECTOR} | {IRQ}
     states = []
     cnt = collections.Counter()
     ratios = []
@@ -787,7 +805,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pixels_every=1)
                 if hasattr(h.mem, 'o7ffd') and not h.mem.o7ffd & 0x10:
                     h.fail('a hook reached with ROM 0 paged', (pc,))
                 for a, old, new in patch.sites:
-                    if pc == a and bytes(h.mem[a + k] for k in range(len(old))) != old:
+                    if (pc == a or (a == VECTOR and pc == IRQ)) and bytes(h.mem[a + k] for k in range(len(old))) != old:
                         h.fail('the game changed a site', (a,))
                 if pc == DRAW:
                     c['drawer calls'] += 1
@@ -808,10 +826,12 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pixels_every=1)
                         pace.append((cn['T real'], cn['T original'], cn['T target']))
                     for k in fl:
                         h.fail('drawer: %s' % k.split(':')[0], (k[:200],))
-                elif pc in (STILL, MAP, BUILD):
-                    c[{STILL: 'still pictures', MAP: 'map rooms', BUILD: 'player builds'}[pc]] += 1
+                elif pc in (STILL, MAP, BUILD, IRQ):
+                    if pc == IRQ and h.get(h.R[12]) | h.get((h.R[12] + 1) & 0xFFFF) << 8 in (WIPE + 15, WIPE + 16):
+                        c['interrupts in the box wipe'] += 1
+                    c[{STILL: 'still pictures', MAP: 'map rooms', BUILD: 'player builds', IRQ: 'interrupts'}[pc]] += 1
                     for k in ev_hide(patch, pc, h.get, h.R, h.ns, h.hp, h.pages, alt, psite):
-                        h.fail('%s: %s' % ({STILL: 'still', MAP: 'map room', BUILD: 'player build'}[pc], k.split(':')[0]), (k[:200],))
+                        h.fail('%s: %s' % (NAMES[pc], k.split(':')[0]), (k[:200],))
             elif pc in SEQUELS or pc in INTERIORS:
                 cnt[pc] += 1
             elif pc in HALTS and h.ns.shown() and h.halted != (pc, h.frame):
@@ -883,14 +903,14 @@ def unit_tests(patch, states, neg=True):
             if fl and c['  example'] < 3:
                 c['  example'] += 1
                 c['  %s: %s' % (name, fl[:2])] += 1
-        for pc in (STILL, MAP, BUILD):
+        for pc in (STILL, MAP, BUILD, IRQ):
             R2 = list(R)
             R2[24] = pc
             R2[26] = 1
             ns = NextState()
             ns.nr[0x15] = 1
             fl = ev_hide(patch, pc, mem.__getitem__, R2, ns, bytearray(patch.hpage), new_pages(), alt, psite)
-            k = '%s hook' % {STILL: 'still', MAP: 'map room', BUILD: 'player build'}[pc]
+            k = '%s hook' % NAMES[pc]
             c['%s %s' % (k, 'FAIL!' if fl else 'ok')] += 1
             if fl and c['  example'] < 3:
                 c['  example'] += 1
@@ -922,6 +942,8 @@ def negative_patches(patch):
             ('ink lost in the pattern', _broken(patch, 'SPREAD', 0x80, b'\0')),
             ('scratch page not put back', _broken(patch, 'neg_rz', 0, b'\0\0')),
             ('the scratch page never mapped for the pass', _broken(patch, 'neg_zp', 0, b'\0\0\0')),
+            ('a box wipe with sprites left on', _broken(patch, 'neg_irq', 0, bytes(4))),
+            ('interrupt hook R off by one', _broken(patch, 'neg_ia', 1, b'\xC0')),
             ('sprites not clipped to the play area', _broken(patch, 'neg_clip', 0, bytes(20))),
             ('the pass over 0xFF never mapped', _broken(patch, 'neg_conv', -4, b'\0\0\0\0')),
             ('a run of entries not drawn: R off by one', _broken(patch, 'neg_ff', 1, b'\x06')),

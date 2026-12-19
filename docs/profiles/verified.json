@@ -5051,7 +5051,7 @@
    "doc": "navy_seals.md",
    "nex": {
     "plain": "12a19c61cc52822454a82fb2c168f144",
-    "sprites": "8364163d55f48e7ece711f19d721fc5e"
+    "sprites": "e487fe9e7aa21a67cd78d25155141573"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -5064,7 +5064,7 @@
      "proof": "differential",
      "nex": {
       "plain": "12a19c61cc52822454a82fb2c168f144",
-      "sprites": "8364163d55f48e7ece711f19d721fc5e"
+      "sprites": "e487fe9e7aa21a67cd78d25155141573"
      },
      "grade": "human-played"
     }

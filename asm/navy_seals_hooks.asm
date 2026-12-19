@@ -196,6 +196,53 @@ neg_still:
         push bc
         jp SITE_LOCAL_STILL_ENTRY+3
 
+; irq.vector (the IM 2 vector word): every interrupt comes here first. Sprites off when it came from
+; local.wipe.entry's HALTs (return address +15 or +16, a HALT at +14: bank 0 is paged), so the box wipe never shows
+; sprites whichever of its four callers (two in bank 0, not hook places) started it; the drawer's next call switches
+; them on again. AF and HL are pushed and popped: 4 bytes below the interrupt's own return address, free stack
+; (the play routine 0x6CF7 pushes over them at every interrupt; AF' is the game's and not touched). Every path is 13
+; M1s from the first test to the tail (the NOP run pads the early outs), so one R fix serves all: 23 M1s after
+; LD R,A to irq.handler, which the original reaches with no M1 of its own -> load read - 26.
+s_vec:  push af
+        ld a,r
+        rlca
+neg_ia: add a,(-52)&0xFF
+        rrca
+        ld r,a
+        push hl
+        ld hl,4
+        add hl,sp
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld a,h
+        cp (SITE_LOCAL_WIPE_ENTRY+15)>>8
+        jr nz,irq_a
+        ld a,l
+        sub (SITE_LOCAL_WIPE_ENTRY+15)&0xFF
+        cp 2
+        jr nc,irq_b
+        ld a,(SITE_LOCAL_WIPE_ENTRY+14)
+        cp 0x76
+        jr nz,irq_c
+neg_irq:
+        nextreg 0x15,SPR_OFF
+        jr irq_t
+irq_a:  nop
+        nop
+        nop
+        nop
+irq_b:  nop
+        nop
+        nop
+irq_c:  nop
+        nop
+        nop
+irq_t:  pop hl
+        pop af
+        jp SITE_IRQ_HANDLER
+
 ; local.maproom.entry (LD HL,0x4008 / LD BC,0x1070, then XOR A): sprites off. A, F, B, C free (set next).
 ; R: read = site + 3, 5 M1s after LD R,A, the original's 2 -> load read - 6.
 s_map:  ld a,r
