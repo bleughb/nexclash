@@ -1,0 +1,28 @@
+{
+ "id": "lesson.ld-a-i-quirk-same-clock",
+ "kind": "pitfall",
+ "claim": "A simulator's LD A,I / LD A,R IFF2 quirk must use the clock that delivers interrupts. On separate clocks a game that waits with LD A,I sees the quirk on wrong frames and the measured pace collapses.",
+ "limit": "Seen in the toolkit's pace simulator; an emulator has one clock.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Batch run 2026-12-19: Dun Darach measured pace 0.03 from this mismatch; the quirk now uses the interrupt clock, with a test.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "ld a,i",
+  "iff2",
+  "interrupt",
+  "pace",
+  "simulator",
+  "clock"
+ ],
+ "enforced_by": [
+  "nexclash/pacerun.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}

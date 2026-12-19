@@ -1485,6 +1485,61 @@ def order_optional_check():
     snap = {'name': 'g.z80', 'md5': '0' * 32}
     if 'order' in mkrecord.record(spec, snap, []) or mkrecord.record(dict(spec, order=441), snap, []).get('order') != 441:
         bad.append('mkrecord: order is written when omitted, or lost when given')
+    bad += mkrecord_check(mkrecord)
+    return bad
+
+
+def mkrecord_check(mkrecord):
+    """mkrecord on planted rebuild output: a stale-views line is no failure, the views are made after the final record,
+    a failed rebuild puts the old record back (never zeroed checksums), notes keep CRLF and are not rewritten when
+    nothing is added. -> failures"""
+    bad = []
+    with tempfile.TemporaryDirectory() as d:
+        for sub in ('docs/records', 'games', 'ref'):
+            os.makedirs(os.path.join(d, sub))
+        open(os.path.join(d, 'g.z80'), 'wb').write(b'z')
+        done = '# g\r\n\r\nTechniques: `t.x`\r\n\r\n## Friction\r\n- reuse: x\r\n\r\n## Lesson use\r\n- none\r\n'
+        gp, rp = os.path.join(d, 'games', 'g.md'), os.path.join(d, 'docs', 'records', 'g.json')
+        open(gp, 'w', newline='').write(done)
+        os.utime(gp, (1, 1))
+        spec = {'name': 'g', 'game': 'G', 'doc': 'g.md', 'engine': 'g', 'data': [], 'minutes': 1, 'verify_note': 'n',
+                'snapshot': [os.path.join(d, 'g.z80'), 'n'], 'outputs': {'plain': 'g.nex'}, 'status': {}, 'feasibility': {},
+                'techniques': [['a', 't.x', 1, 't']]}
+        json.dump(spec, open(os.path.join(d, 'spec.json'), 'w'))
+        calls = []
+
+        def fake(out):
+            def run(argv, **k):
+                calls.append(argv[1:3])
+                return subprocess.CompletedProcess(argv, 0, out, '')
+            return run
+        ok = 'FAIL g rebuild g.nex (got %s)\nFAIL docs\\VERIFICATION.md is out of date: run `python -m nexclash.records views`\n' % ('a' * 32)
+        keep = mkrecord.ROOT
+        mkrecord.ROOT = d
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                mkrecord.main([os.path.join(d, 'spec.json'), os.path.join(d, 'ref')], run=fake(ok))
+            rec = json.load(open(rp))
+            if rec['outputs']['plain']['md5'] != 'a' * 32 or calls[-1] != ['-m', 'nexclash.records']:
+                bad.append('mkrecord: a stale-views line failed the rebuild, or the views were not made after it: %s' % calls)
+            if b'\r\n' in open(rp, 'rb').read() or os.path.getmtime(gp) != 1:
+                bad.append('mkrecord: the record was written with CRLF, or the notes were rewritten with nothing to add')
+            first = open(rp, 'rb').read()
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    mkrecord.main([os.path.join(d, 'spec.json'), os.path.join(d, 'ref')], run=fake('FAIL g boot: planted\n'))
+                bad.append('mkrecord: a failed rebuild did not stop')
+            except SystemExit:
+                pass
+            if open(rp, 'rb').read() != first:
+                bad.append('mkrecord: a failed rebuild left a changed record (zeroed checksums)')
+            open(gp, 'w', newline='').write(done.replace('## Lesson use\r\n- none\r\n', ''))
+            mkrecord.notes(spec)
+            t = open(gp, newline='').read()
+            if '## Lesson use' not in t or t.replace('\r\n', '') .count('\n'):
+                bad.append('mkrecord: notes lost their CRLF endings when a section was added')
+        finally:
+            mkrecord.ROOT = keep
     return bad
 
 

@@ -36,10 +36,12 @@ import argparse
 import contextlib
 import fnmatch
 import glob
+import hashlib
 import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -829,6 +831,9 @@ TOOLS_TEXT = """## Tools you already have (free: they count no attempt). Do not 
 - `python tools/runner.py -d FOLDER refs ADDR [--to FILE]`: every CALL, JP and 16-bit load of ADDR in the snapshot (its callers).
 - `python nexclash.py scan SNAPSHOT --rzx RECORDING --range 0xLO-0xHI --writers`: which code writes a memory range in the
   recording (a figure routine that draws to a back buffer is found this way; the survey lists screen writers only).
+- `python tools/runner.py -d FOLDER dryrun [--start KEYS] [--keys K,K] [--pass ADDR]`: the pace inputs in the simulator (B2's
+  first step): the pass must run often after the start keys, on the original and FOLDER/out's build.
+- `python tools/runner.py -d FOLDER back --to STAGE --reason WHY`: a stage passed wrongly (e.g. on a stale build): run it again.
 - In your own Python: `from nexclash import simrun; from skoolkit.snapshot import Snapshot; mem = simrun.addr_view(Snapshot.get(PATH))`
   is the 64K memory as a list; `simrun.disasm(mem, addr)` -> (text, length)."""
 REF_OPS = dict([(0xCD, 'CALL'), (0xC3, 'JP')] + [(0xC4 + 8 * i, 'CALL %s,' % c) for i, c in enumerate('NZ Z NC C PO PE P M'.split())]
@@ -1515,11 +1520,16 @@ def b1(ctx):
                  fn=_negatives)]
 
 
+DRY_STEP = ('dry run of the pace inputs (the notes\' `- Pace start:`, `- Pace keys:`, `- Pace pass:`): after the start keys the '
+            'pass address runs often in the simulator (bulk: a fail is a notes fix, no attempt; try keys with `runner.py dryrun`)')
+
+
 def b2(ctx):
     _need_reference(ctx)
     _need_record(ctx)
     s = ctx['slug']
-    return [Step('games/<slug>.md has a `Blitter evaluation:` line with numbers', fn=_b2_notes),
+    return [Step(DRY_STEP + ', on the original snapshot', fn=_b2_dry),
+            Step('games/<slug>.md has a `Blitter evaluation:` line with numbers', fn=_b2_notes),
             Step('`python selftest.py --rules` names no line of your own files', fn=_own_rules),
             Step('docs/records/<slug>.json exists and has a `verify` recipe (a record without one only rebuilds)', fn=_b2_record),
             Step(RECORDING_STEP, fn=_recording),
@@ -1532,6 +1542,9 @@ def b2(ctx):
         Step(IM2_STEP + ' (the verify run\'s build report too)', fn=_im2_vector),
         Step('at least %d negative controls count: caught, with the unbroken build clean over the same frames (the verify run\'s check status)'
              % NEGATIVES_NEEDED, fn=lambda c: _negatives(c, NEGATIVES_NEEDED)),
+        Step('FOLDER/out gets the verify run\'s build (this checkout\'s, its MD5s the record\'s): the steps below never use an older '
+             'build (B1\'s)', fn=_b2_out),
+        Step(DRY_STEP + ', on that build', fn=lambda c: _b2_dry(c, build=True)),
         Step('pace report (a report, never a fail): passes in the same frames, original against converted, CPU speed switches counted; '
              'with a deficit a correction plan (FOLDER/pace/PACE.txt)', fn=_b2_pace),
     ] + ([Step('bulk: pace in the emulator meter when the simulator could not measure (128K, DMA): `python -m nexclash.pace` on '
@@ -1566,6 +1579,13 @@ def _b2_pace(ctx, report=None):
         print('Pace: not measured: no build in %s' % os.path.join(ctx['rundir'], 'out'))
         return None
     start, keys, at = _pace_inputs(ctx)
+    try:
+        sys.path.insert(0, ROOT)
+        from nexclash import pacerun
+        at = '0x%04X' % pacerun.addr(at) if at else at
+    except ValueError as e:
+        print('Pace: not measured: `Pace pass`: %s' % e)
+        return None
     head = '# pace inputs: build %s; start %s; keys %s; pass %s' % (os.path.basename(nexes[0]), start or '-', keys or '-', at or '-')
     if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(nexes[0]):
         kept = open(out, encoding='utf-8').read().rstrip().split('\n')
@@ -1577,11 +1597,12 @@ def _b2_pace(ctx, report=None):
         sys.path.insert(0, ROOT)                        # the runner runs as a script: tools/ is on the path, the toolkit is not
         from nexclash import pacerun
         report = report or pacerun.report
-        lines, worst, _ = report(build_snapshot(ctx), nexes[0], os.path.join(ROOT, 'docs', 'sites', '%s.json' % ctx['slug']),
-                                 int(at, 0) if at else None, pacerun.FRAMES, keys,
-                                 os.path.join(ROOT, 'docs', 'profiles', '%s.json' % ctx['slug']), start)
+        lines, worst, res = report(build_snapshot(ctx), nexes[0], os.path.join(ROOT, 'docs', 'sites', '%s.json' % ctx['slug']),
+                                   int(at, 0) if at else None, pacerun.FRAMES, keys,
+                                   os.path.join(ROOT, 'docs', 'profiles', '%s.json' % ctx['slug']), start)
+        used = res.get('pass') if isinstance(res, dict) else None
     except Exception as e:      # noqa: BLE001 - a report, never a stop
-        lines, worst = ['Pace: not measured: %s' % str(e)[:200]], None
+        lines, worst, used = ['Pace: not measured: %s' % str(e)[:200]], None, None
     if any(l.startswith('Pace: not measured') for l in lines):
         lines = [l.replace('; give one with --at ADDR', '') for l in lines]          # the runner reads the notes line instead
         lines.append('  To measure: `- Pace pass: 0xADDR` in games/%s.md names code the game runs once a pass (its main loop or screen '
@@ -1590,7 +1611,7 @@ def _b2_pace(ctx, report=None):
     with open(out, 'w', encoding='utf-8') as f:
         f.write('\n'.join([head] + lines) + '\n')
     with open(os.path.join(os.path.dirname(out), 'pace.json'), 'w', encoding='utf-8') as f:
-        json.dump({'head': head, 'worst': worst}, f)                # the bulk look holds the ratio to the answers' threshold
+        json.dump({'head': head, 'worst': worst, 'pass': used}, f)  # the bulk look: the ratio, and the pass its moments align on
     ctx['pace_worst'] = worst
     print('\n'.join(lines))
     return None
@@ -1598,13 +1619,19 @@ def _b2_pace(ctx, report=None):
 
 def _b2_look(ctx, make=None):
     """The user looks at a before / after picture of one recording frame (nexclash/looksbs.py) and answers in the notes as
-    `Look: YYYY-MM-DD, <their words>`. The files are made once (delete FOLDER/look to make them again)."""
+    `Look: YYYY-MM-DD, <their words>`. The files are made once per build (delete FOLDER/look to make them again); pictures
+    older than the build in FOLDER/out are made again."""
     if ctx.get('preview'):
         return None
     if approved_ok(_note_line(_notes(ctx) or '', 'Look')):
         return None
     run, out = ctx['run'], os.path.join(ctx['rundir'], 'look')
     nexes = sorted(glob.glob(os.path.join(ctx['rundir'], 'out', '*_sprites.nex')) + glob.glob(os.path.join(ctx['rundir'], 'out', '*.nex')))
+    pics = glob.glob(os.path.join(out, '*_flip.gif')) + glob.glob(os.path.join(out, '*_before.png'))
+    if pics and nexes and min(os.path.getmtime(p) for p in pics) < os.path.getmtime(nexes[0]):
+        for p in glob.glob(os.path.join(out, '*_flip.gif')) + glob.glob(os.path.join(out, '*_before.png')) + \
+                glob.glob(os.path.join(out, '*_after.png')):
+            os.remove(p)                             # an older build's pictures: the user would look at the wrong build
     pairs = sorted(glob.glob(os.path.join(out, '*_flip.gif')))
     if not pairs and not glob.glob(os.path.join(out, '*_before.png')):
         try:
@@ -1638,6 +1665,92 @@ def _pace_inputs(ctx):
     return start, keys, _note_line(text, 'Pace pass')
 
 
+def _out_nexes(rundir):
+    """FOLDER/out's builds: (sprite builds, plain builds)."""
+    found = glob.glob(os.path.join(rundir, 'out', '*.nex'))
+    return sorted(f for f in found if f.endswith('_sprites.nex')), sorted(f for f in found if not f.endswith('_sprites.nex'))
+
+
+def dry_run(ctx, nex=None, start=None, keys=None, at=None, frames=None, dry=None):
+    """The pace inputs tried in the simulator (nexclash/pacerun.py dry_run): the notes' lines unless given. -> (problems,
+    lines). A 128K snapshot is not run here (the emulator meter step measures it): no problem, a line says so."""
+    sys.path.insert(0, ROOT)
+    from nexclash import pacerun
+    s0, k0, a0 = _pace_inputs(ctx)
+    start, keys, at = s0 if start is None else start, k0 if keys is None else keys, a0 if at is None else at
+    try:
+        at = pacerun.addr(at) if at else None
+    except ValueError as e:
+        return ['`Pace pass`: %s' % e], []
+    try:
+        sites = json.load(open(os.path.join(ROOT, 'docs', 'sites', '%s.json' % ctx['slug']), encoding='utf-8')).get('sites') or []
+    except (OSError, ValueError, AttributeError):
+        sites = []
+    try:
+        return (dry or pacerun.dry_run)(build_snapshot(ctx), nex, start, keys.split(',') if keys else None, at,
+                                        pacerun.site_addrs(sites), frames or pacerun.DRY_FRAMES)
+    except pacerun.Refused as e:
+        return [], ['Dry run: not run in the simulator: %s (the emulator meter step measures the pace)' % e]
+
+
+def _b2_dry(ctx, build=False, dry=None):
+    """B2's first step (the original) and the step after the build reaches FOLDER/out (build=True): the pace inputs reach
+    play and the pass address runs often. Bulk: a problem is a FAIL with its reason (a notes fix: no attempt, no park); a
+    missing `Pace start:` line too. Single: a report."""
+    if ctx.get('preview'):
+        return None
+    bulk = _bulk(ctx) is not None
+    if bulk and not _note_line(_notes(ctx) or '', 'Pace start'):
+        return ('dry run: the notes need `- Pace start: <keys>` (the keys that start a game from the title and leave any screen '
+                'after it, e.g. `SPACE then ENTER`, `K:FIRE then 0` or `5-9:ENTER; 40-47:ENTER`) and `- Pace pass: 0xADDR`; try '
+                'them with `python tools/runner.py -d FOLDER dryrun --start KEYS --pass ADDR`')
+    nex = None
+    if build:
+        sprites, plain = _out_nexes(ctx['rundir'])
+        nex = (sprites + plain or [None])[0]
+        if nex is None:
+            return 'dry run: no build in %s' % os.path.join(ctx['rundir'], 'out') if bulk else None
+    probs, lines = dry_run(ctx, nex, dry=dry)
+    ctx.setdefault('report', []).extend(lines + ['  dry run: ' + p for p in probs])
+    if probs and bulk:
+        return 'dry run: %s. Try keys with `python tools/runner.py -d FOLDER dryrun --start KEYS --pass ADDR`' % probs[0]
+    return None
+
+
+def _b2_out(ctx):
+    """FOLDER/out gets the newest verify run's .nex files: the build of this checkout, which selftest has just compared with
+    the record's MD5s. A B1 build left there was what the pace and the look steps measured (a pass on a stale build)."""
+    if ctx.get('preview'):
+        return None
+    got = []
+    for d in _verify_folders(ctx)[:1]:
+        got = sorted(glob.glob(os.path.join(d, '**', 'verify', '*.nex'), recursive=True))
+    if not any(f.endswith('_sprites.nex') for f in got):
+        return ('no *_sprites.nex in the verify run\'s folder (%s): the pace and look steps need this checkout\'s sprite build'
+                % (_verify_folders(ctx)[:1] or ['none found']))
+    try:
+        rec = json.load(open(os.path.join(ROOT, 'docs', 'records', '%s.json' % ctx['slug']), encoding='utf-8'))
+        want = {o.get('file'): o.get('md5') for o in (rec.get('outputs') or {}).values()}
+    except (OSError, ValueError, AttributeError):
+        want = {}
+    md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
+    out = os.path.join(ctx['rundir'], 'out')
+    os.makedirs(out, exist_ok=True)
+    for old in glob.glob(os.path.join(out, '*.nex')):
+        if os.path.basename(old) not in {os.path.basename(f) for f in got}:
+            os.remove(old)                           # an older build under another name
+    for f in got:
+        name = os.path.basename(f)
+        if want.get(name) and md5(f) != want[name]:
+            return '%s of the verify run (MD5 %s) is not the record\'s (%s): run mkrecord.py again' % (name, md5(f)[:8], want[name][:8])
+        dst = os.path.join(out, name)
+        if not (os.path.exists(dst) and md5(dst) == md5(f)):
+            shutil.copyfile(f, dst)                  # a new file time: the pace report and the pictures are made again
+    ctx.setdefault('report', []).append('FOLDER/out: %s (the verify run\'s build)' % ', '.join(
+        '%s %s' % (os.path.basename(f), md5(f)[:8]) for f in got))
+    return None
+
+
 def _emu_pace_argv(ctx):
     start, keys, at = _pace_inputs(ctx)
     return ['tools/bulkmode.py', 'emupace', ctx['rundir'], build_snapshot(ctx), '--start', start or '', '--keys', keys or '',
@@ -1654,18 +1767,22 @@ def _b2_look_bulk(ctx, capture=None):
         return None
     ans = _bulk(ctx)
     out = os.path.join(ctx['rundir'], 'look')
-    found = glob.glob(os.path.join(ctx['rundir'], 'out', '*.nex'))
-    sprites = sorted(f for f in found if f.endswith('_sprites.nex'))
-    plain = sorted(f for f in found if not f.endswith('_sprites.nex'))
-    if not sprites:
-        _park_question(ctx, ['look: no sprite build (*_sprites.nex) in %s to look at' % os.path.join(ctx['rundir'], 'out')])
+    sprites, plain = _out_nexes(ctx['rundir'])
+    if not sprites:                                  # a notes or build fix, not a question for the owner
+        return 'look: no sprite build (*_sprites.nex) in %s to look at' % os.path.join(ctx['rundir'], 'out')
     if not _note_line(notes, 'Pace start'):          # both builds must leave the title the same way: the notes name the keys
-        _park_question(ctx, ['look: start keys needed: the notes need a `- Pace start: <keys>` line (the keys that start a game '
-                             'from the title) before the picture checks can run'])
-    start, keys, _ = _pace_inputs(ctx)
+        return ('look: start keys needed: the notes need a `- Pace start: <keys>` line (the keys that start a game from the title) '
+                'before the picture checks can run; try them with `python tools/runner.py -d FOLDER dryrun --start KEYS`')
+    start, keys, at = _pace_inputs(ctx)
+    try:
+        sys.path.insert(0, ROOT)
+        from nexclash import pacerun
+        at = pacerun.addr(at) if at else bulkmode.pace_pass(ctx['rundir'])
+    except ValueError as e:
+        return 'look: `Pace pass`: %s' % e
     try:
         shots = (capture or bulkmode.capture)(build_snapshot(ctx), plain[0] if plain else None, sprites[0], start,
-                                              keys.split(',') if keys else None)
+                                              keys.split(',') if keys else None, at=at)
         bulkmode.write_pictures(shots, out)
     except Exception as e:      # noqa: BLE001 - a picture that cannot be made is a question for the owner, not a pass
         _park_question(ctx, ['look: the picture checks could not run: %s' % str(e)[:200]])
@@ -2819,6 +2936,83 @@ def cmd_unpark(a, stages):
     return 0
 
 
+def cmd_back(a, stages):
+    """Go back to an earlier stage after a wrong pass (its pass was on stale evidence, or the work changed): that stage and
+    every later one lose their pass, attempts, fails and once-steps; journaled with the reason. Not while parked (the
+    owner unparks), never forward."""
+    t0 = time.time()
+    run = load(a.dir)
+    if not run:
+        print('back: no RUN.json here')
+        return 2
+    order = _order(stages)
+    to = (a.to or '').upper()
+    if to not in stages:
+        print('back: --to is one of %s' % ', '.join(stages))
+        return 2
+    if order.index(to) >= order.index(run['stage']):
+        print('back: refused. %s is not before the current stage %s (back only goes to an earlier stage)' % (to, run['stage']))
+        return 2
+    if run['parked']:
+        print('back: refused. The run is parked (%s): the owner unparks it first' % run['parked'])
+        return 2
+    if throwaway(a.reason):
+        print('back: refused. --reason must say why the pass was wrong (at least 3 words, 12 characters), e.g. '
+              '"B2 passed on the stale B1 build in out/"')
+        return 2
+    gone = order[order.index(to):-1]
+    was = run['stage']
+    for st in gone:
+        run['passed'].pop(st, None)
+        run['attempts'][st] = 0
+        run['fails'].pop(st, None)
+        run.get('once', {}).pop(st, None)
+    if 'B2' in order and order.index(to) <= order.index('B2'):
+        run.pop('look_owed', None)                   # B2 runs again: its look is owed again only if it passes again
+    if 'A1' in order and order.index(to) <= order.index('A1'):
+        run.pop('approved_by', None)
+    if (run.get('handover') or {}).get('stage') in gone:
+        run.pop('handover', None)
+    run['stage'], run['pending'] = to, None
+    run.pop('session', None)
+    run.setdefault('back', []).append({'time': now(), 'from': was, 'to': to, 'reason': a.reason.strip()})
+    save(a.dir, run)
+    journal(a.dir, run, 'back', 0, line='from %s to %s: %s' % (was, to, a.reason.strip()), t0=t0, stage=to, attempt=0, result='BACK')
+    print('back: %s -> %s; the pass of %s cleared, attempts reset; reason journaled. A fresh session runs `next`, then `check`.'
+          % (was, to, ', '.join(gone)))
+    return 0
+
+
+def cmd_dryrun(a, stages):
+    """Try the pace inputs in the simulator (free: no attempt, no stage change): the notes' `Pace start`, `Pace keys` and
+    `Pace pass`, or --start / --keys / --pass, on the original and on FOLDER/out's build."""
+    t0 = time.time()
+    run = load(a.dir)
+    if not run:
+        print('dryrun: no RUN.json here')
+        return 2
+    ctx = context(a.dir, run, stages, run['stage'])
+    nex = None
+    if not a.no_build:
+        sprites, plain = _out_nexes(a.dir)
+        nex = (sprites + plain or [None])[0]
+    try:
+        probs, lines = dry_run(ctx, nex, a.start, a.keys, getattr(a, 'pass'), a.frames)
+    except Exception as e:      # noqa: BLE001 - a tool: say why it could not run
+        print('dryrun: could not run: %s' % str(e)[:300])
+        return 2
+    if nex:
+        lines.append('  build: %s, made %s (B2\'s check puts this checkout\'s build there)' % (
+            os.path.basename(nex), time.strftime('%Y-%m-%d %H:%M', time.localtime(os.path.getmtime(nex)))))
+    print('\n'.join(lines + ['DRY RUN FAIL: ' + p for p in probs] + ([] if probs else ['DRY RUN PASS'])))
+    if not probs and (a.start or a.keys or getattr(a, 'pass')):
+        print('Write what passed into games/%s.md: %s' % (run['game'], '; '.join(
+            '`- %s: %s`' % (k, v) for k, v in (('Pace start', a.start), ('Pace keys', a.keys), ('Pace pass', getattr(a, 'pass'))) if v)))
+    journal(a.dir, run, 'dryrun', 1 if probs else 0, line=(probs or ['pass'])[0][:300], t0=t0, attempt=0,
+            result='DRY FAIL' if probs else 'DRY PASS')
+    return 1 if probs else 0
+
+
 def cmd_stop(a, stages):
     """An early stop: no attempt spent, a journal line, and the fixed hand-over section in RESUME.md (runner folder)."""
     t0 = time.time()
@@ -3305,6 +3499,17 @@ def selfcheck():
         code, text = go('check')
         want(code == 0 and text.startswith('DONE') and load(tmp)['stage'] == 'DONE', 'DONE re-entered a stage: ' + text)
         want(len(load(tmp)['passed']) == 2 and 'F1' in load(tmp)['passed'], 'passed stages lost')
+        # back: a wrong pass is undone by a command with a reason, journaled (a helper hand-edited RUN.json before)
+        want(go('back', '--to', 'F1', '--reason', 'redo')[0] == 2, 'back with a throwaway reason accepted')
+        want(go('back', '--to', 'F9', '--reason', 'the pass used a stale build')[0] == 2, 'back to an unknown stage accepted')
+        code, text = go('back', '--to', 'F2', '--reason', 'F2 passed on the stale build in out/')
+        r = load(tmp)
+        want(code == 0 and r['stage'] == 'F2' and 'F2' not in r['passed'] and 'F1' in r['passed'] and r['back'][-1]['from'] == 'DONE'
+             and json.loads(open(os.path.join(tmp, 'journal.jsonl'), encoding='utf-8').read().splitlines()[-1])['result'] == 'BACK',
+             'back to F2: %s %s' % (code, r))
+        want(go('back', '--to', 'F2', '--reason', 'F2 passed on the stale build in out/')[0] == 2, 'back to the current stage accepted')
+        code, text = go('check', '--timeout', '30')
+        want(code == 0 and load(tmp)['stage'] == 'DONE', 'after back, the stage did not pass again: ' + text)
         # needs-human: a step builder that raises Need
         # journal: one line per command, scrubbed
         lines = [json.loads(l) for l in open(os.path.join(tmp, 'journal.jsonl'), encoding='utf-8')]
@@ -3500,21 +3705,60 @@ def selfcheck_bulk():
             open(os.path.join(rd, 'out', n), 'wb').write(b'x')
         open(notes, 'w', encoding='utf-8').write(plan % 'none')
         b = dict(ctx, stage='B2', pace_worst=0.95)
-        got = need(lambda c: _b2_look_bulk(c, lambda *x: good), b) or ''
-        want(got.startswith('PARK look: start keys needed') and 'start keys needed' in open(os.path.join(rd, 'QUESTIONS.md'), encoding='utf-8').read(),
-             'bulk B2: no `Pace start:` line did not park on "start keys needed": ' + got)
+        got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), b) or ''
+        want(got.startswith('look: start keys needed') and 'start keys needed' not in open(os.path.join(rd, 'QUESTIONS.md'), encoding='utf-8').read(),
+             'bulk B2: no `Pace start:` line was not a FAIL to fix in the notes (a park needs the owner): ' + got)
+        # the dry run (B2's first step): no Pace start, or keys that never reach play, is a FAIL with its reason, never a park
+        got = need(_b2_dry, b) or ''
+        want(got.startswith('dry run: the notes need `- Pace start:'), 'bulk B2 dry run: no Pace start line: ' + got)
+        open(notes, 'w', encoding='utf-8').write((plan % 'none') + '- Pace start: ENTER\n- Pace pass: 8123\n')
+        seen = []
+        fake_dry = lambda z80, nex, start, keys, at, cands, frames: (seen.append((nex, start, at)) or
+                                                                     (['original: 0x8123 never ran'] if start == 'ENTER' else [], ['Dry run: ...']))
+        save(rd, dict(load(rd), snapshot=os.path.join(t, 'zed.z80')))
+        open(os.path.join(t, 'zed.z80'), 'wb').write(b'x')
+        bd = dict(b, run=load(rd))
+        got = need(lambda c: _b2_dry(c, dry=fake_dry), bd) or ''
+        want(got.startswith('dry run: original: 0x8123 never ran') and seen[-1][2] == 0x8123 and not load(rd).get('parked'),
+             'bulk B2 dry run: keys that never reach play did not FAIL with the reason: %r %r' % (got, seen))
+        want(need(lambda c: _b2_dry(c, dry=fake_dry), dict(bd, run=dict(run, mode='single'))) is None,
+             'single mode: the dry run is a report, never a fail')
+        open(notes, 'w', encoding='utf-8').write((plan % 'none') + '- Pace start: ENTER then SPACE\n- Pace pass: 0x8123\n')
+        want(need(lambda c: _b2_dry(c, build=True, dry=fake_dry), bd) is None and seen[-1][0].endswith('zed_sprites.nex'),
+             'bulk B2 dry run on the build: %r' % (seen[-1:],))
+        # FOLDER/out gets the verify run's build (B1's stale one was what the pace and the look measured)
+        vd = os.path.join(t, 'selftest_run')
+        os.makedirs(os.path.join(vd, 'zed', 'verify'))
+        os.makedirs(os.path.join(rd, 'logs'), exist_ok=True)
+        open(os.path.join(rd, 'logs', 'B2-a1-s12.log'), 'w').write('SELFTEST PASSED (run folder, reports and logs: %s)\n' % vd)
+        for n, body in (('zed.nex', b'plain2'), ('zed_sprites.nex', b'sprites2')):
+            open(os.path.join(vd, 'zed', 'verify', n), 'wb').write(body)
+        open(os.path.join(rd, 'out', 'zed_old.nex'), 'wb').write(b'stale')
+        os.makedirs(os.path.join(t, 'docs', 'records'), exist_ok=True)
+        import hashlib as _h
+        rec_out = {'sprites': {'file': 'zed_sprites.nex', 'md5': _h.md5(b'sprites2').hexdigest()}}
+        json.dump({'name': 'zed', 'outputs': rec_out}, open(os.path.join(t, 'docs', 'records', 'zed.json'), 'w'))
+        got = need(_b2_out, b)
+        outs = sorted(os.listdir(os.path.join(rd, 'out')))
+        want(got is None and outs == ['zed.nex', 'zed_sprites.nex'] and open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'rb').read() == b'sprites2',
+             'B2: FOLDER/out did not get the verify run\'s build: %r %r' % (got, outs))
+        rec_out['sprites']['md5'] = '0' * 32
+        json.dump({'name': 'zed', 'outputs': rec_out}, open(os.path.join(t, 'docs', 'records', 'zed.json'), 'w'))
+        want('not the record' in (need(_b2_out, b) or ''), 'B2: a verify build that is not the record\'s was put in FOLDER/out')
+        for n, body in (('zed.nex', b'x'), ('zed_sprites.nex', b'x')):
+            open(os.path.join(rd, 'out', n), 'wb').write(body)
         open(notes, 'w', encoding='utf-8').write((plan % 'none') + '- Pace start: ENTER\n')
         # 128K / DMA: no simulator ratio. No emulator figure parks; the emulator meter's figure is held to the threshold
-        got = need(lambda c: _b2_look_bulk(c, lambda *x: good), dict(b, pace_worst=None)) or ''
+        got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=None)) or ''
         want(got.startswith('PARK look: pace not measured') and not look_owed(open(notes, encoding='utf-8').read()),
              'bulk B2: no pace from the simulator or the emulator did not park: ' + got)
         emu = os.path.join(rd, 'pace', 'emulator.json')
         os.makedirs(os.path.dirname(emu), exist_ok=True)
         json.dump({'ratio': 0.5, 'why': None}, open(emu, 'w'))
-        got = need(lambda c: _b2_look_bulk(c, lambda *x: good), dict(b, pace_worst=None)) or ''
+        got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=None)) or ''
         want(got.startswith('PARK look: pace ratio 0.50'), 'bulk B2: a slow emulator-measured build did not park: ' + got)
         json.dump({'ratio': 0.97, 'why': None}, open(emu, 'w'))
-        got = need(lambda c: _b2_look_bulk(c, lambda *x: good), dict(b, pace_worst=None))
+        got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=None))
         text = open(notes, encoding='utf-8').read()
         want(got is None and look_owed(text) and 'pace 0.97 (emulator)' in _note_line(text, bulkmode.OWED),
              'bulk B2: an emulator-measured pace did not give look owed: %r %s' % (got, text[-200:]))
@@ -3523,14 +3767,14 @@ def selfcheck_bulk():
              and not any('emupace' in (s_.argv or []) for s_ in b2(dict(b, preview=True, run=dict(run, mode='single')))),
              'bulk B2 has no emulator pace step, or single mode has one')
         open(notes, 'w', encoding='utf-8').write((plan % 'none') + '- Pace start: ENTER\n')
-        got = need(lambda c: _b2_look_bulk(c, lambda *x: good), b)
+        got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), b)
         text = open(notes, encoding='utf-8').read()
         want(got is None and bulkmode.OWED in text and look_owed(text) and os.path.exists(os.path.join(rd, 'look', 'bulk_m1_flip.gif')),
              'bulk B2: good pictures did not pass as look owed: %r' % got)
-        got = need(lambda c: _b2_look_bulk(c, lambda *x: good), dict(b, pace_worst=0.5)) or ''
+        got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=0.5)) or ''
         want(got.startswith('PARK look: pace ratio'), 'bulk B2: a slow build did not park: ' + got)
         bad_pic = [dict(good[0], after_pic=looksbs.draw_layer(looksbs.ula_picture(scr), {(1, 1): (0, 255, 0)}), layer={(1, 1): (0, 255, 0)})]
-        want('original\'s palette' in (need(lambda c: _b2_look_bulk(c, lambda *x: bad_pic), b) or ''), 'bulk B2: a foreign colour did not park')
+        want('original\'s palette' in (need(lambda c: _b2_look_bulk(c, lambda *x, **k: bad_pic), b) or ''), 'bulk B2: a foreign colour did not park')
         want(_b2_look in [s_.fn for s_ in b2(dict(ctx, run=dict(run, mode='single'), preview=True))], 'single mode B2 lost the user\'s look')
         # look owed: no hand-in, no stamp, no merge until the owner's Look line
         want('look owed' in (need(_look_owed_gate, ctx) or ''), 'the hand-in went ahead with the look owed')
@@ -4258,6 +4502,16 @@ def main(argv=None, stages=None):
     p = sub.add_parser('unpark', parents=[common])
     p.add_argument('--reason', required=True, help='what will be different this time (the user decides; not a throwaway line)')
     p.add_argument('--user-words', required=True, help="the user's own reply, quoted")
+    p = sub.add_parser('back', parents=[common], help='go back to an earlier stage after a wrong pass (journaled with the reason; not while parked)')
+    p.add_argument('--to', required=True, help='the stage to run again, e.g. B2')
+    p.add_argument('--reason', required=True, help='why the pass was wrong (not a throwaway line)')
+    p = sub.add_parser('dryrun', parents=[common], help='try the pace inputs in the simulator: the pass runs often after the start keys '
+                       '(free; no attempt; the notes\' lines unless given)')
+    p.add_argument('--start', help='start keys, e.g. "SPACE then ENTER", "K:FIRE then 0" or "5-9:ENTER; 40-47:ENTER"')
+    p.add_argument('--keys', help='held keys, comma separated (default: the notes\' `Pace keys`, else K:LEFT,K:FIRE)')
+    p.add_argument('--pass', help='the pass address, 0xA432 or A432')
+    p.add_argument('--frames', type=int, help='frames after the start keys (default 600)')
+    p.add_argument('--no-build', action='store_true', help='the original only (not FOLDER/out\'s build)')
     p = sub.add_parser('stop', parents=[common], help='stop this stage early: no attempt spent, journaled, hand-over section in RESUME.md')
     p.add_argument('--reason', required=True, help='why this session stops (not a throwaway line)')
     p.add_argument('--done', required=True, help='what is done and proven by a run')
@@ -4305,7 +4559,8 @@ def main(argv=None, stages=None):
         return cmd_ownfiles(a)
     a.dir = os.path.abspath(a.dir or os.getcwd())
     return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name, 'dis': cmd_dis, 'refs': cmd_refs, 'stop': cmd_stop,
-            'session': cmd_session, 'report': cmd_report, 'mode': cmd_mode, 'batch-report': cmd_batch_report}[a.cmd](a, stages)
+            'session': cmd_session, 'report': cmd_report, 'mode': cmd_mode, 'batch-report': cmd_batch_report, 'back': cmd_back,
+            'dryrun': cmd_dryrun}[a.cmd](a, stages)
 
 
 if __name__ == '__main__':

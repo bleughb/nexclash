@@ -19,6 +19,8 @@ A game's own `Approved:` or `Look:` line always wins, in either mode.
 
 `check` exits 4 when a bulk game parks on a question (not a fail, no attempt spent); the question is in FOLDER/QUESTIONS.md.
 The owner answers it; then `unpark --reason ... --user-words "..."`, or a dated `Approved:` / `Look:` line in the notes.
+A stage that passed wrongly (e.g. on a stale build) runs again after `back --to STAGE --reason "..."` (journaled; never
+by editing RUN.json). B2 step 0 (merge origin/main) cannot run offline: skip it, say so in RESUME.md; B3 does it.
 
 ## The standing answers file
 
@@ -46,15 +48,21 @@ that `Design asks` leaves out, and for a `- Default N: not covered` line. A pass
 
 ## The bulk look (B2)
 
-The notes need `- Pace start: <keys>` (the keys that start a game); without it B2 parks with "start keys needed". The plain
-build (or the original snapshot) and the sprite build run the same frames with the same keys (the pace start and held keys, not
-the recording) in the toolkit's simulator; four moments are compared. The pace ratio is the simulator's; where it cannot measure
+B2 runs these steps in order. A dry run (`python tools/runner.py -d FOLDER dryrun`, free) first: after the notes' `- Pace start:`
+keys (`SPACE then ENTER`, `K:FIRE then 0` for Kempston fire, or `5-9:ENTER; 40-47:ENTER`) the `- Pace pass:` address (0xA432
+or A432) must run often on the original, and later on the build. A missing line or a failed dry run is a FAIL with its reason
+(fix the notes; no attempt, no park); `--start`, `--keys`, `--pass` try other values. After the verify runs, FOLDER/out gets
+their build (this checkout's, checked against the record's MD5s; a build made with `--nex` gives `*_sprites.nex`): the pace and
+the look never use an older build. The plain build (or the original snapshot) and the sprite build run with the same keys
+(the pace start and held keys, not the recording) in the toolkit's simulator; four moments are compared, the sprite build's taken when it has run the pass
+address as often as the original had (game progress, not the frame: a slower build is not on another screen). The pace ratio is the simulator's; where it cannot measure
 (128K snapshots, a build that starts the DMA) the step before the look runs the emulator meter (`python -m nexclash.pace`,
 headless JNext: `$NEXCLASH_JNEXT` or jnext on PATH, `$NEXCLASH_JNEXT_CARD`; docs/CHECKS.md) on the sprite build against the
 original, keyed to the `Pace pass` probe (none: its detector), and takes the worst of the whole run and its quiet and busy
 thirds (FOLDER/pace/emulator.json). It parks when: an after colour is not a Spectrum colour the before picture of that moment
-shows; a figure has outline pixels the answers did not ask for; the rooms differ or change at other moments; the pace ratio is
-below the threshold, or neither the simulator nor the emulator gave one; no sprite was ever shown. A pass adds
+shows; a figure has outline pixels the answers did not ask for; the rooms differ or change at other moments; the sprite build
+never reaches a moment's game progress (twice the frames); the pace ratio is below the threshold, or neither the simulator nor
+the emulator gave one; no sprite was ever shown. A pass adds
 `- Look owed: DATE, ...` to the notes. The pictures (FOLDER/look/bulk_m*_before.png, _after.png, _flip.gif) wait for the owner's
 batch look; `batch-report` writes `batch_report.md` (stage, result, reason, pace, cost from the journal and docs/kb/cost) and
 `batch_gallery.html` (every pair).
@@ -66,5 +74,5 @@ unchanged.
 
 - Keys: the pictures use the pace start and held keys, not the recording; a game that needs a route to show its figures parks or passes on what those keys reach.
 - Sprites: the picture check draws anchor sprites only (no relative sprites, rotation or scaling) over the ULA in the standard colours.
-- Moments: four moments over the pace frames; a figure that appears only between them is not checked (the owner's batch look is).
+- Moments: four moments over the pace frames (aligned by the `Pace pass` count; without one, by frame); a figure that appears only between them is not checked (the owner's batch look is).
 - No budget caps: the runner launches no agents and spends nothing; whoever drives it keeps its own limits.

@@ -1,0 +1,31 @@
+{
+ "id": "lesson.compare-moments-by-progress",
+ "kind": "pitfall",
+ "claim": "A slower build compared at the same frame shows another screen, so colour checks fail on drift. Take the build's picture when it has run the pass address as often as the original had; flag a moment it never reaches.",
+ "limit": "Needs a pass address that counts game progress (once per main loop); without one the moments stay by frame.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Batch run 2026-12-19: on a 0.91-pace build of Zynaps the last fixed moment (frame 1200) showed another screen and failed the colour check; the colours themselves were right.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "bulk look",
+  "drift",
+  "moments",
+  "pace pass",
+  "false fail",
+  "colour check"
+ ],
+ "enforced_by": [
+  "tools/bulkmode.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}
