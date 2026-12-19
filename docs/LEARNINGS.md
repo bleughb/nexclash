@@ -27,8 +27,8 @@ BRIEFING - with its reason.
 - R changes with every M1 (prefixed opcodes +2, an accepted interrupt +1, bit 7 kept), so hook
   code always changes R. A game that reads R (LD A,R) for randomness diverges from the recording
   after the first hook: `isr` flags LD A,R; the engine simulators advance R for NEXTREG.
-- Beam-racing ("multicolour" / rainbow) code - reference: Dominic Robinson's 1987 Rainbow
-  Processor, decompiled and cycle-annotated at github.com/mcphail/rainbow_processor_decompilation:
+- Beam-racing ("multicolour" / rainbow) code - from a cycle count of a 1987 per-line colour
+  routine:
   an IM 2 handler burns a fixed delay to the first visible line (48K: 224 T/line, 312 lines, 64
   lines = 14336 T before the picture; 128K: 228 T, 311 lines, 63 lines = 14364 T), then each
   224 T loop PUSHes a row of new attributes (SP pointed at the row's end) just after the beam has
