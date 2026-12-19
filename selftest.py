@@ -1643,6 +1643,8 @@ def tools_check(src, ci=False):
     bad += [] if subprocess.run([sys.executable, '-W', 'ignore', os.path.join(HERE, 'tools', 'merge_safety_check.py')]).returncode == 0 else ['merge safety checks']   # a hostile zip is refused, nothing written or run
     dp = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'depcheck.py'), '--selfcheck'])    # dependency list, table, pins, planted failures
     bad += [] if dp.returncode == 0 else ['depcheck selfcheck']
+    ei = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'export_ingredients.py'), '--selfcheck'])    # ingredients pack writer, made-up game
+    bad += [] if ei.returncode == 0 else ['export_ingredients selfcheck']
     rn = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'runner.py'), '--selfcheck'])    # stage runner: next / check / park / journal scrub
     bad += [] if rn.returncode == 0 else ['runner selfcheck']
     bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'tiercheck.py'), '--selfcheck']).returncode == 0 else ['tiercheck selfcheck']    # tier tasks: a right and a wrong answer each
