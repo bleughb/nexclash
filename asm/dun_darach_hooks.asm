@@ -11,7 +11,7 @@
 ; - e_commit (the CALL of the window copier): the copy, then the sprites made since the last copy are shown and the
 ;   rest hidden; patterns alternate between two halves of the pattern RAM so no shown pattern is overwritten.
 ; Hooks are in the alt ROM image at ROM_ORG; the work is in the state page, mapped at slot 0 inside the hooks with
-; interrupts off (the game runs IM 1 with interrupts on).
+; interrupts as the caller had them (the game runs IM 1 with interrupts on; one taken there is deferred: isr, LEAVE).
 
         DEVICE ZXSPECTRUMNEXT
 
@@ -42,6 +42,11 @@ V_ANY   EQU 0x1F4E
 V_LINES EQU 0x1F4F
 V_M2    EQU 0x1F50
 
+V_PEND  EQU 0x1F51      ; an interrupt came while the state page was in (isr below): the handler is owed
+
+; Interrupts stay as the caller had them inside the hooks (card patch.isr-deferral): one accepted while the state
+; page is at slot 0 lands on isr (page 0x0038), which notes it and returns with interrupts off; LEAVE then runs the
+; ROM's IM 1 handler (RST 0x38, it ends with EI) at the caller's speed, so no frame interrupt is lost.
         MACRO ENTER
         push af
         push bc
@@ -51,12 +56,25 @@ V_M2    EQU 0x1F50
         push af
         nextreg HW_NR_MMU0,STATE
         HLIB_SPEED_IN V_SPD
+        xor a
+        ld (V_PEND),a
+        pop af
+        push af
+        HLIB_IFF_EI
         ENDM
         MACRO LEAVE
+        di
         HLIB_SPEED_OUT_A V_SPD
+        ld a,(V_PEND)
+        ld l,a
         nextreg HW_NR_MMU0,ROMPG
         pop af
-        HLIB_IFF_EI
+        jp po,$+10              ; interrupts were off: stay off
+        dec l
+        jr nz,$+5               ; none owed: EI
+        rst 0x38                ; the owed handler (ends with EI)
+        jr $+3
+        ei
         pop hl
         pop de
         pop bc
@@ -93,6 +111,14 @@ rom_end:
 
 ; ---- the state page ----
         ORG 0
+        ds 0x38
+; isr: an IM 1 interrupt while the state page is in: noted for LEAVE; interrupts stay off until then
+isr:    push af
+        ld a,1
+neg_isr:
+        ld (V_PEND),a
+        pop af
+        ret
 ; hero_make: the hero's graphic into the scratch buffer at its place, then sprites. Keeps nothing.
 hero_make:
         ld a,(SITE_LOCAL_HERO_FRAME)

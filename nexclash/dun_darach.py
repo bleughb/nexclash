@@ -30,6 +30,12 @@ STRIDE, LINES = 34, 80          # not-address: back buffer bytes a line, window 
 TOP = 48                        # not-address: screen line of the buffer's line 0
 COLOURS = [0x00, 0x00, 0x00, 0x00]  # RRRGGGBB: 1 the hero, 2 street people: black, the window ink (attr 0x28 in 99% of window cells)
 CLASS_NAMES = {1: 'hero', 2: 'street figure'}
+ZXCOL = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]   # ink + 8 bright
+ATTR, FRAMES_SV = hwaddr.ATTR, hwaddr.FRAMES
+VISIBLE_METHOD = ('per figure draw, the window colour cells under its pixels: a cell holds a figure colour when the '
+                  'build\'s back buffer (copied to the ULA) holds figure pixels there; per window copy, each figure\'s '
+                  'sprite colour against the ink the original shows under its pixels (most common ink when it spans '
+                  'cells of different ink; ink = paper = black cells ignored)')
 
 COP_CALL, COP_ENTRY = S('local.copier.call'), S('local.copier.entry')
 HERO_DRAW, HERO_DONE, HERO_NEXT = S('local.hero.draw'), S('local.hero.done'), S('local.hero.next')
@@ -256,10 +262,22 @@ def _alt(patch):
 
 
 def _nm(speed=0):
+    """The Next model, with the first sprite palette's writes kept in nm.pal (index -> RRRGGGBB)."""
     from .hooklib import NextModel
     from skoolkit.simulator import Simulator
     nm = NextModel(Simulator(bytearray(65536), {}), speed=speed)
     nm.nr[0x50] = 0xFF
+    nm.pal, inner, at = {}, nm.nextreg, [0]
+
+    def nextreg(reg, v):
+        if reg == 0x40:
+            at[0] = v
+        elif reg == 0x41 and nm.nr.get(0x43, 0) & 0x70 == 0x20:
+            nm.pal[at[0]] = v
+            if not nm.nr[0x43] & 0x80:
+                at[0] = (at[0] + 1) & 255
+        inner(reg, v)
+    nm.nextreg = nextreg
     return nm
 
 
@@ -311,6 +329,7 @@ class Rig:
             for k, b in enumerate(new):
                 self.psite[a + k] = b
         self.nm = _nm()
+        self.figs = []                          # (first staged, end, pixels) of each figure since the last copy
         self._setup(mem)
 
     def _setup(self, mem):
@@ -396,6 +415,57 @@ class _Abort(Exception):
     pass
 
 
+def visible_cells(o, p, get, c):
+    """Visible colour cells of one figure draw: the window cells (8 x 8 on the screen) where the original's buffer
+    gained figure pixels; 'figure' when the build's buffer holds figure pixels there too (they would take the cell's
+    colour on the ULA), 'original' for the original's."""
+    cells = collections.defaultdict(lambda: [0, 0])
+    for a in range(BUF, BUF_END):
+        b0 = get(a)
+        col = (a - BUF) % STRIDE
+        if col >= 32:
+            continue
+        key = ((TOP + (a - BUF) // STRIDE) >> 3, col)
+        if o[a] & ~b0 & 255:
+            cells[key][0] = 1
+        if p[a] & ~b0 & 255:
+            cells[key][1] = 1
+    for orig, built in cells.values():
+        if orig or built:
+            c['visible cells checked'] += 1
+            c['visible cells original'] += orig
+            c['visible cells figure'] += built
+
+
+def colour_check(rig, o, c):
+    """Per window copy: each figure's sprites carry the colour the original shows its pixels in at that moment (the
+    attribute cells after the original's copy): the ink of the cells under its set pixels, the most common one when
+    they differ; cells with ink = paper = black are left out."""
+    fl = []
+    for n0, n1, px in rig.figs:
+        cnt = collections.Counter()
+        for x, y in px:
+            if 0 <= x < 256 and 0 <= y < 192:
+                a = o[ATTR + (y >> 3) * 32 + (x >> 3)]
+                if a & 0x3F:
+                    cnt[(a & 7) | (a >> 3 & 8)] += 1
+        if not cnt or n1 <= n0:
+            c['colour moments with no coloured cell'] += 1
+            continue
+        top = cnt.most_common(2)
+        if len(top) > 1:
+            c['colour moments spanning inks'] += 1
+            if top[0][1] == top[1][1]:
+                c['colour moments tied'] += 1
+        want = ZXCOL[top[0][0]]
+        got = {rig.nm.pal.get((rig.state[STAGE + 5 * i + 2] >> 4) * 16 + 1) for i in range(n0, n1)}
+        c['colour moments checked'] += 1
+        c['colour %02X moments' % want] += 1
+        if got != {want}:
+            fl.append('sprite colour %s, the original shows %02X' % (sorted('%02X' % g if g is not None else '-' for g in got), want))
+    return fl
+
+
 def event(rig, pc, get, R, c, ex, pend, kind, speed=None):
     """One hook event from the live state: original and patched to the meeting point, compared."""
     stop = {FIG_CALL: FIG_CALL + 3, HERO_DRAW: HERO_NEXT, HERO_DONE: HERO_NEXT, COP_CALL: COP_CALL + 3}[pc]
@@ -448,14 +518,18 @@ def event(rig, pc, get, R, c, ex, pend, kind, speed=None):
             fl.append('figure pixels missing %d of %d' % (missing, drawn))
         if extra:
             fl.append('sprite pixels not in the figure %d' % extra)
+        visible_cells(o, p, get, c)
         c['figure pixels compared'] += drawn
         c[kind + 's checked'] += 1
         pend |= sp_px
+        rig.figs.append((n0, n1, sp_px))
         c['max staged'] = max(c['max staged'], n1)
     elif kind == 'commit':
         vis = shown_pixels(rig.nm)
         if vis != pend:
             fl.append('shown sprites differ: %d shown, %d expected' % (len(vis), len(pend)))
+        fl += colour_check(rig, o, c)
+        rig.figs = []
         if not rig.nm.burst_ok():
             fl.append('attributes not in one burst')
         rig.nm.events[:] = []
@@ -556,6 +630,77 @@ def unit_tests(patch, states, neg=None):
     return u
 
 
+def _steps(sim, stop, inject=None, limit=2000000):
+    """_run, with one IM 1 interrupt accepted before the first instruction inject(sim) is true for (IFF on):
+    PC pushed, PC = 0x0038, interrupts off. -> (returned, interrupt taken)."""
+    from skoolkit.simutils import IFF, PC, SP
+    R, ops, mem = sim.registers, sim.opcodes, sim.memory
+    n, took = 0, False
+    while R[PC] != stop:
+        if inject and not took and R[IFF] and inject(sim):
+            sp = (R[SP] - 2) & 0xFFFF
+            mem[sp], mem[(sp + 1) & 0xFFFF] = R[PC] & 255, R[PC] >> 8
+            R[SP], R[PC], R[IFF], took = sp, 0x0038, 0, True
+        ops[mem[R[PC]]]()
+        n += 1
+        if n > limit:
+            return False, took
+    return True, took
+
+
+def irq_tests(patch, states):
+    """A frame interrupt arriving inside a hook (state page in, interrupts on): the build defers it (isr at the page's
+    0x0038, the ROM handler at LEAVE) and must end where the original ends with the same interrupt taken at the
+    event's start: registers, memory (FRAMES and the keyboard state included), interrupts on again."""
+    from skoolkit.simulator import Simulator
+    from skoolkit.simutils import IFF
+    u = collections.Counter()
+    for kind, lst in states.items():
+        for pc, R, mem in lst[:2]:
+            if kind not in ('figure', 'hero') or not R[IFF]:
+                continue
+            stop = {FIG_CALL: FIG_CALL + 3, HERO_DRAW: HERO_NEXT}[pc]
+            get = mem.__getitem__
+            o = _Ov(get)
+            from . import simpool
+            so = simpool.machine(Simulator, o, list(R), slot='o')
+            so.set_tracer(_NoPorts())
+            so.registers[24] = pc
+            ok1, t1 = _steps(so, stop, lambda s: True)
+            for nth in (1, 40):
+                rig = Rig(patch, mem)
+                p = _OvP(get, rig.alt, rig.psite, rig.nm, rig.state)
+                sp = rig.simpool.machine(rig.RW, p, list(R), slot='p')
+                _bind(rig.nm, sp)
+                sp.registers[24] = pc
+                seen = [0]
+
+                def inside(s, nth=nth, seen=seen, nm=rig.nm):
+                    if s.registers[24] < 0x2000 and nm.nr.get(hwaddr.NR_MMU0) == STATE and s.registers[24] >= 0x40:
+                        seen[0] += 1
+                        return seen[0] >= nth
+                    return False
+                ok2, t2 = _steps(sp, stop, inside)
+                fl = []
+                if not (ok1 and ok2 and t1 and t2):
+                    fl.append('no return or no interrupt (%s %s %s %s)' % (ok1, ok2, t1, t2))
+                for i in CMP:
+                    if so.registers[i] != sp.registers[i]:
+                        fl.append('register %d' % i)
+                top = so.registers[12]
+                for a in set(o.ov) | set(p.ov):
+                    if o[a] != p[a] and not _dead(a, top) and not (BUF <= a < BUF_END):
+                        fl.append('memory %04X' % a)
+                        break
+                f0 = mem[FRAMES_SV] | mem[FRAMES_SV + 1] << 8
+                if (p[FRAMES_SV] | p[FRAMES_SV + 1] << 8) != (f0 + 1) & 0xFFFF:
+                    fl.append('FRAMES not counted')
+                u['interrupt in %s (instruction %d) %s' % (kind, nth, 'ok' if not fl else 'FAIL!')] += 1
+                if fl:
+                    u['interrupt detail: %s' % '; '.join(fl[:3])] += 1
+    return u
+
+
 def _broken(patch, what):
     import copy
     prof = copy.deepcopy(patch.prof)
@@ -578,7 +723,14 @@ def _broken(patch, what):
         i = q.find(bytes([0x7E, 0x36, 0x00]))           # tile: LD A,(HL) / LD (HL),0
         q[i + 1:i + 3] = b'\x00\x00'
         page = q.hex()
-    p = Patch(prof=prof, colours=patch.colours, page_override=page)
+    elif what == 'interrupt not deferred':
+        q = bytearray(bytes.fromhex(h['page']))
+        q[syms['neg_isr']:syms['neg_isr'] + 3] = b'\x00\x00\x00'        # isr: LD (V_PEND),A -> NOPs
+        page = q.hex()
+    cols = patch.colours
+    if what == 'wrong colour':
+        cols = [c ^ 0x02 for c in cols]                                 # every class one blue step off
+    p = Patch(prof=prof, colours=cols, page_override=page)
     if what == 'street stores left on':
         p.sites = [s for s in p.sites if s[0] not in (S('local.street.store0'), S('local.street.store1'), S('local.street.store2'))]
     if what == 'hero store left on':
@@ -587,7 +739,7 @@ def _broken(patch, what):
 
 
 NEGATIVES = ('hero not made', 'figures not made', 'commit shows nothing', 'scratch not cleared',
-             'street stores left on', 'hero store left on')
+             'street stores left on', 'hero store left on', 'interrupt not deferred', 'wrong colour')
 
 
 def negative_patches(patch):
@@ -604,14 +756,21 @@ def _verify_rec(patch, r, quick, say, first):
     if not c['figures checked'] or not c['heros checked'] or not c['commits checked']:
         fails['a figure, hero or commit never reached: nothing verified'] = 1
     u = unit_tests(patch, states)
+    u.update(irq_tests(patch, states))
     fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
+    if not any(k.startswith('interrupt in') for k in u):
+        fails['no deferred-interrupt case ran'] = 1
+    if not c['colour moments checked']:
+        fails['no figure colour checked'] = 1
     missed, outcome = [], {}
     if first:
         for nname, q in negative_patches(patch):
-            cq = verify(q, r, stop=quick, abort=True)[0]
             uq = unit_tests(q, states)
-            caught = bool({k for k, v in cq.items() if k.endswith('!') and 'desync' not in k} or
-                          any(k.endswith('FAIL!') for k in uq))
+            uq.update(irq_tests(q, states))
+            caught = any(k.endswith('FAIL!') for k in uq)
+            if not caught:                      # the replay only when the unit cases do not catch it
+                cq = verify(q, r, stop=quick, abort=True)[0]
+                caught = bool({k for k, v in cq.items() if k.endswith('!') and 'desync' not in k})
             outcome[nname] = caught
             if not caught:
                 missed.append(nname)
@@ -619,12 +778,21 @@ def _verify_rec(patch, r, quick, say, first):
         if missed:
             fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
         say('Negative  : %d of %d caught' % (len(NEGATIVES) - len(missed), len(NEGATIVES)))
+        from . import visiblecheck
+        e = visiblecheck.report(runchecks.RUN, VISIBLE_METHOD, c['visible cells checked'], c['visible cells figure'],
+                                c['visible cells original'])
+        say('Visible   : %s; %d cells checked, %d still holding a figure colour, %d in the original -> %s' % (
+            VISIBLE_METHOD[:60] + '...', c['visible cells checked'], c['visible cells figure'], c['visible cells original'],
+            (e or {}).get('status', '?') if isinstance(e, dict) else e))
+        if c['visible cells figure'] or not c['visible cells checked'] or not c['visible cells original']:
+            fails['visible colour cells'] = 1
     say('Unit      : %s' % ', '.join('%s %d' % (k, v) for k, v in sorted(u.items())))
     say('Verify    : %s  %d frames, %d street figures, %d heroes, %d no-hero, %d figure pixels (%d mask), %d commits, '
         'max %d sprites, %d left out -> %s' % (
             os.path.basename(r), c['frames'], c['figures checked'], c['heros checked'], c['no-hero checked'],
             c['figure pixels compared'], c['mask pixels'], c['commits checked'], c['max sprites shown'], c['drops'],
             'IDENTICAL' if not fails else 'FAILED %s' % fails))
+    say('Colour    : %s' % ', '.join('%s %d' % (k, v) for k, v in sorted(c.items()) if k.startswith('colour')))
     for k, v in ex.items():
         say('            %s: %s' % (k, str(v)[:300]))
     return not fails
