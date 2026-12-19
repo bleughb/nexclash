@@ -6,7 +6,7 @@ figures' ink goes on a double-buffered Layer 2 in plot order. See asm/army_moves
 from collections import Counter, defaultdict
 from pathlib import Path
 import hashlib
-from . import enginekit, hooklib, simpool, z80tonex as zt
+from . import enginekit, hooklib, nxb, simpool, z80tonex as zt
 from .detectors import is_army_moves as is_army_moves
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,7 +31,8 @@ A_FIRST = 60
 IMAGE_BANK = {W1: 4, W2: 6}
 DECISIONS = {'figures': 'original bitmap on the ULA; figure ink in its own colour on Layer 2, in plot order',
              'scenery': 'keeps its own attributes', 'pace': 'original; hlib_pace K windows', 'outline': 'none',
-             'enhanced': 'a colour set from the player\'s own Spec256 sets on a full-screen double-buffered Layer 2, backdrop on with it; menu option, off by default'}
+             'enhanced': 'a colour set from the player\'s own Spec256 sets on a full-screen double-buffered Layer 2; menu option, off by default',
+             'painted scenery': 'both parts\' backdrops behind Enhanced colours\' play area, from the .nxb picture pack beside the patch, read once at start-up; a toggle that needs Enhanced, off by default'}
 
 
 LOAD_SCREEN = 'army_moves_loading.scr'    # the tape's 6,912-byte screen, beside the snapshot: game data, never in this repo
@@ -44,6 +45,21 @@ ENH_ENV = 'NEXCLASH_ARMY_MOVES_ENHANCED'
 SET_MD5 = {1: 'cff317d26df3749cc3916b3fc22ac671', 2: 'b8f4aa91ed6d84333e56dcc94c43a758'}
 NEG_STOP = 900                            # frames of the first recording each deliberately broken build replays
 NEG_CAPTURE_STOP = 5000                    # 'capture not repaired' needs the game's next screen capture
+
+# Painted scenery: the two parts' backdrops in the .nxb picture pack beside the patch (docs/formats/NXB.md), read once
+# at start-up by the shared reader in the pack page (asm/army_moves_hooks.asm "Painted scenery"), into the pages the
+# Enhanced code shows them from. Entry kind 0, number 1 or 2 (the part), codec PACK_CODEC: 256 x 128, a byte a pixel,
+# Enhanced colours' Layer 2 palette numbers.
+PACK_BANK, PACK_PAGE = 37, 74             # the reader's page: its code, the pack's path (INF1 nxb=... 37:1024), its state
+PACK_GAME_ID = 'army-moves-1987'          # nxc-common catalogue/zx-spectrum.json
+PACK_FITS = 'army-moves.backdrops.1'      # what the patch accepts: these two entries in this codec
+PACK_CODEC = 'nxc.layer2-256x128@1'
+PACK_SYSTEM = 'spectrum-next'
+PACK_TOGGLE = 'Painted scenery'
+BD_PAGE = {W1: 52, W2: 56}                # where each part's backdrop is shown from (army_moves_art.BD_PAGE)
+BD_LEN = 32768
+BD_PAGES = set(range(52, 60))
+BD_WHAT = {W1: 'the sky and its clouds', W2: 'the jungle'}
 # Each tested alone in the simulator (games/army_moves.md): part 1's code in bank 2 and its stored copy in bank 4.
 TRAINERS = '''NInfinite lives
 M 8 33067 0 0
@@ -75,13 +91,19 @@ class Patch:
     hook_page_data = b''
     setup_call = 0xD000
 
-    def __init__(self, source=None, enabled=True, enhanced=False, backdrop=False, art=None, reserve=False, nobd=False):
+    def __init__(self, source=None, enabled=True, enhanced=False, painted=False, art=None, reserve=False, shown=None,
+                 pack_path=None):
+        """painted: Painted scenery's line on (pk_on in the pack page). shown: {part: its 32,768 bytes}, the backdrops
+        the set-up has read from the pack (the model's: the replay starts from what the reader leaves). pack_path: a test
+        build's pack path, written into the reader's page (a release build leaves it to the loader)."""
         self.source = str(source) if source else None
         self.enabled = enabled
         self.enhanced = enhanced
-        self.backdrop = backdrop
+        self.painted = painted
+        self.shown = dict(shown or {}) if (enhanced and painted) else {}
+        self.pack_path = pack_path
         self.art = art
-        self.reserve = reserve or enhanced or backdrop or nobd
+        self.reserve = reserve or enhanced or painted
         h = load_profile()['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         self.code = bytes.fromhex(h['rom'])
@@ -98,16 +120,14 @@ class Patch:
         self.ram[0x700:0x800] = bytes(256)
         self.ram[0x1C00:0x1D00] = bytes(256)
         self.ram[self.syms['V_K2'] - 0x2000] = 121 if enhanced else 119
-        # The picture is on with Enhanced unless the "Backdrop off" line takes this byte to 0; only Enhanced's code reads it.
-        if (backdrop or not enhanced) and not nobd:
-            self.ram[self.syms['V_BDT'] - 0x2000] = 1
+        # The backdrop is on wherever a part has one: V_BDP1 / V_BDP2 stay 0 (none) until the set-up has read that
+        # part's picture from the pack. Only Enhanced's code reads them.
+        self.ram[self.syms['V_BDT'] - 0x2000] = 1
         if enhanced:
             self.ram[self.syms['V_ENH'] - 0x2000] = 1
             self.ram[0:len(art['tables'][1])] = art['tables'][1]
             self.ram[0x300:0x300 + len(art['tables'][2])] = art['tables'][2]
             self.ram[0x600:0x610] = art['zxtab'][:16]
-            self.ram[self.syms['V_BDP1'] - 0x2000] = 52
-            self.ram[self.syms['V_BDP2'] - 0x2000] = 56
             st = bytearray(self.stub_extra)
             st[self.syms['setup_enh'] - self.setup_call + 1] = 1
             at = self.syms['e_ula'] - self.setup_call
@@ -154,9 +174,22 @@ class Patch:
         if self.reserve:
             art = self.art
             top = (art['top_page'] if art else RESERVE_TOP_PAGE) // 2
-            pages = (art['pages'] if (art and self.enhanced) else {})
+            if art and min(art['pages']) < 52:
+                raise ValueError('asset pages below the listed banks')
+            if top >= PACK_BANK:
+                raise ValueError('the Enhanced set reaches the pack page\'s bank')
+            pages = {p: b for p, b in (art['pages'] if (art and self.enhanced) else {}).items() if p not in BD_PAGES}
             for bank in range(26, top + 1):
                 self.extra_banks[bank] = pages.get(2 * bank, bytes(8192)) + pages.get(2 * bank + 1, bytes(8192))
+            self.extra_banks[PACK_BANK] = bytes(self.pack_page()) + bytes(8192)
+
+    def pack_page(self):
+        """The reader's page (PACK_PAGE): the shared reader with this build's pack IDs, pk_on = the Painted scenery
+        line, and a test build's path."""
+        code = bytes.fromhex(load_profile()['hooks']['pack'])
+        page = nxb.reader_page(code, self.syms, 0xE000, (PACK_GAME_ID, PACK_FITS, PACK_CODEC), self.pack_path)
+        page[self.syms['pk_on'] - 0xE000] = 1 if self.painted else 0
+        return page
 
     def apply(self, snap):
         if not is_army_moves(snap):
@@ -256,7 +289,12 @@ class State:
         self.pages = {p: bytearray(b'\xff' * 8192) for p in list(range(32, 48))}
         self.pages.update({p: bytearray(8192) for p in range(48, 52)})
         if patch.enhanced:
-            self.pages.update({p: bytearray(b) for p, b in patch.art['pages'].items()})
+            self.pages.update({p: bytearray(b) for p, b in patch.art['pages'].items() if p not in BD_PAGES})
+            self.pages.update({p: bytearray(8192) for p in BD_PAGES})     # the .nex's: the pack fills them
+        for w, pic in patch.shown.items():                                # what the set-up read from the pack
+            for i in range(4):
+                self.pages[BD_PAGE[w] + i] = bytearray(pic[i * 8192:(i + 1) * 8192])
+            self.page[patch.syms['V_BDP1' if w == W1 else 'V_BDP2'] - 0x2000] = BD_PAGE[w]
         self.nr = {0x12: 16, 0x69: 0, 0x17: 0}
         self.line = 0
 
@@ -772,12 +810,30 @@ def boot_check(nex, z80, patch):
     return bad
 
 
+_ART = {}
+
+
 def find_art(z80):
     """The colour tables from the two Spec256 sets and the Spec256 palette beside the snapshot (army_moves_art), or None
-    without them. A set or palette that is not the expected file is refused."""
+    without them. A set or palette that is not the expected file is refused. A rebuild from a recipe's export
+    (IMPORTED) puts its plots, tiles and colours in place of the sets'."""
+    key = str(Path(z80).resolve())
+    if key not in _ART:
+        _ART[key] = _find_art(z80)
+    art = _ART[key]
+    return _imported_art(art) if (art and IMPORTED) else art
+
+
+def set_paths(z80):
     from . import army_moves_art as A
     d = Path(z80).resolve().parent
-    paths = {pt: d / A.SETS[pt] for pt in A.SETS}
+    return {pt: d / A.SETS[pt] for pt in A.SETS}
+
+
+def _find_art(z80):
+    from . import army_moves_art as A
+    d = Path(z80).resolve().parent
+    paths = set_paths(z80)
     if not all(p.is_file() for p in paths.values()) or not (d / A.PAL_NAME).is_file():
         return None
     for pt, p in paths.items():
@@ -786,12 +842,410 @@ def find_art(z80):
     return A.compile_assets(str(z80), str(d), str(ROOT / 'docs/profiles/army_moves_records.json'))
 
 
-def _patch(z80, mode):
-    """mode 'default' (the published default: banks reserved to Enhanced's top), 'enhanced' (with the backdrop) or
-    'enhanced_nobd' (the "Backdrop off" line)."""
-    if mode == 'default':
-        return Patch(z80, reserve=True)
-    return Patch(z80, art=find_art(z80), enhanced=True, backdrop=mode == 'enhanced')
+# ---------------------------------------------------------------------------------------------
+# The picture pack (.nxb) and the recipe's assets both ways
+# ---------------------------------------------------------------------------------------------
+# A rebuild from a recipe's export: NEXCLASH_ASSETS_FROM names the folder the assets were exported into (each under its
+# recipe file name, the recipe beside them as recipe.nxcr); auto reads them back into IMPORTED, and the builds and the
+# pack are made from them instead of from the Spec256 sets. Exported and read back unchanged, they give the same builds
+# and pack byte for byte.
+IMPORTED = {}
+
+
+def record_id(w, p, kind):
+    return 'part-%d-%s-%04x' % (w, 'plot' if kind == 'plot' else 'tile', p)
+
+
+def _imported_art(art):
+    """art with the recipe export's plots, tiles and colours in place (IMPORTED)."""
+    art = dict(art)
+    pages = dict(art['pages'])
+    built = {w: {p: dict(r) for p, r in b.items()} for w, b in art['built'].items()}
+    for w in (W1, W2):
+        for p, r in built[w].items():
+            data = IMPORTED.get(record_id(w, p, r['kind']))
+            if data is None:
+                continue
+            if len(data) != len(r['stream']):
+                raise ValueError('%s: %d bytes, the record %d' % (record_id(w, p, r['kind']), len(data), len(r['stream'])))
+            r['stream'] = bytes(data)
+            pg = bytearray(pages[r['page']])
+            pg[r['off']:r['off'] + len(data)] = data
+            pages[r['page']] = bytes(pg)
+    if 'enhanced-palette' in IMPORTED:
+        art['l2pal'] = bytes(IMPORTED['enhanced-palette'])
+    if 'ula-colours' in IMPORTED:
+        art['ula'] = bytes(IMPORTED['ula-colours'])
+    art.update(pages=pages, built=built)
+    return art
+
+
+def backdrops(art):
+    """{part: its 32,768 bytes}: the recipe export's (IMPORTED) in a rebuild, else the Spec256 sets'."""
+    if 'backdrops' in IMPORTED:
+        return {w: bytes(v[0]) for w, v in IMPORTED['backdrops'].items()}
+    return {w: b''.join(art['pages'][BD_PAGE[w] + i] for i in range(4)) for w in (W1, W2)}
+
+
+def picture_pack(z80, art):
+    """-> (the .nxb's bytes, [what each entry is made from], {part: its picture}). Kind 0, number 1 and 2: part 1's
+    and part 2's backdrops, each 256 x 128 bytes of Enhanced colours' Layer 2 palette numbers (PACK_CODEC)."""
+    from . import army_moves_art as A
+    pics = backdrops(art)
+    if sorted(pics) != [W1, W2] or any(len(v) != BD_LEN for v in pics.values()):
+        raise ValueError('a backdrop for each part, 32,768 bytes each')
+    made = []
+    for w in (W1, W2):
+        if 'backdrops' in IMPORTED:
+            src = [dict(file=IMPORTED['backdrops'][w][1], sha256=IMPORTED['backdrops'][w][2])]
+        else:
+            pal = Path(z80).resolve().parent / A.PAL_NAME
+            src = [dict(file=p.name, sha256=hashlib.sha256(p.read_bytes()).hexdigest()) for p in (set_paths(z80)[w], pal)]
+        made.append(dict(key=nxb.key(nxb.KIND_PLACE, w), kind=nxb.KIND_PLACE, number=w,
+                         what='part %d\'s backdrop (%s), behind Enhanced colours\' play area' % (w, BD_WHAT[w]),
+                         **{'from': src}))
+    entries = {nxb.key(nxb.KIND_PLACE, w): pics[w] for w in (W1, W2)}
+    data, made = nxb.build(PACK_SYSTEM, PACK_GAME_ID, PACK_FITS, PACK_CODEC, entries, made)
+    return data, made, pics
+
+
+def import_recipe(folder):
+    """IMPORTED from a recipe's export in folder -> how many assets were read back."""
+    import json
+    import os
+    from . import recipe_codecs
+    doc = json.load(open(os.path.join(folder, 'recipe.nxcr')))
+    every = dict(doc['assets'], **doc.get('pending_assets', {}))
+    IMPORTED.clear()
+    keep = lambda d: {k: a for k, a in d.items() if a['codec'] not in ('nxc.trainers@1', 'nxc.spectrum-loading-screen@1')}
+    got = recipe_codecs.import_folder(dict(doc, assets=keep(doc['assets'])), folder)
+    pics = {}
+    for key, value in got.items():
+        a = every[key]
+        if a['codec'] == PACK_CODEC:
+            path = os.path.join(folder, a['file'])
+            w = int(a['params']['key'], 16) & 0xFFFF
+            pics[w] = (value, a['file'], hashlib.sha256(open(path, 'rb').read()).hexdigest())
+        else:
+            IMPORTED[key] = value
+    if pics:
+        IMPORTED['backdrops'] = pics
+    _ART.clear()
+    return len(got)
+
+
+def recipe(f, patch, art, screen_sha, pack_name, pack_made):
+    """What the .nxcr says beyond what nxcr.create reads from the patch: -> dict(descriptions, declarations, pending,
+    coverage). f: the finished .nxc (its options' stream numbers name the views); patch: an Enhanced build's Patch (its
+    symbols and stub); art: the art it was built from; screen_sha: the loading screen's SHA-256; pack_name: the .nxb's
+    file name beside the patch; pack_made: what each of its entries is made from (nxb.build)."""
+    from . import nxc
+    syms = patch.syms
+    stream = {e['name'].decode('ascii'): e['stream'] for e in nxc.sets(f)}
+    enh, scen = stream['Enhanced'], stream[PACK_TOGGLE]
+    span = lambda bank, offset, length: dict(bank=bank, offset=offset, length=length)
+    pal_at = 0x1000 + syms['e_palette'] - patch.setup_call         # bank 10: the stub at 0xC000, the set-up at 0xD000
+    ula_at = 0x1000 + syms['e_ula'] - patch.setup_call
+    pal = [dict(span=span(10, pal_at, 512), first=0)]
+    shown = lambda page, off, length: span(page // 2, (page & 1) * 8192 + off, length)
+    art_assets = {'enhanced-palette': dict(
+        label='Enhanced colours\' Layer 2 palette: 256 colours (the Spec256 palette at 9 bits, 0 see-through, 254 and '
+              '255 the plot\'s opaque black and its ink, unused entries the 16 Spectrum colours)', kind='palettes',
+        access='editable', file='enhanced-palette.png', codec='nxc.next-palette@1', params=dict(colours=256),
+        spans=[span(10, pal_at, 512)])}
+    for w in (W1, W2):
+        for p, r in sorted(art['built'][w].items()):
+            n = len(r['stream'])
+            plot = r['kind'] == 'plot'
+            width = r['nb'] * 8 if plot else 8
+            art_assets[record_id(w, p, r['kind'])] = dict(
+                label='Part %d %s at $%04X' % (w, 'plot' if plot else 'tile', p), kind='sprites' if plot else 'tiles',
+                access='editable', file=record_id(w, p, r['kind']) + '.png', codec='nxc.indexed-blocks@1',
+                params=dict(width=width, height=n // width, runs=[dict(w=width, h=n // width, rows=1, cols=1)],
+                            palettes=pal, transparent=0, ink_markers=True),
+                spans=[shown(r['page'], r['off'], n)],
+                notes='Stored colour indices. Index 0 skips a pixel, 254 is opaque black and 255 requests the current '
+                      'game ink, shown in white. Tile bytes are shown eight pixels across in source order.')
+    descriptions = {
+        'Enhanced': 'The Spec256 conversion\'s colours on every figure and all the scenery: the jeep, the red bridge, '
+                    'helicopters and jets, the soldier, parrots and palms, on a full-screen double-buffered Layer 2 '
+                    'over the unchanged ULA. The panel in greens (the ULA\'s palette), its digits brighter than the '
+                    'conversion\'s. Figures keep a black mask edge against the scenery. The colour of every plot '
+                    '(part-N-plot-*) and scenery tile (part-N-tile-*), the palette (enhanced-palette) and the ULA\'s '
+                    'colours (ula-colours) are assets here; the record tables in the hook page (bank 12, TAB1 / TAB2) '
+                    'and the Spectrum colours\' places (ZXTAB) are made from them. The backdrops are Painted '
+                    'scenery\'s. Off by default.',
+        PACK_TOGGLE: 'The parts\' backdrops behind Enhanced colours\' play area (part 1\'s sky gradient and clouds, '
+                     'part 2\'s dark jungle behind the palms, as the Spec256 sets give them), read once at start-up '
+                     'from the .nxb picture pack beside the patch (part-1-backdrop, part-2-backdrop) into pages 52 to '
+                     '59. Sets pk_on in the pack page (bank %d, 0x%04X) from 0 to 1. Needs Enhanced colours, whose '
+                     'full-screen Layer 2 is what shows them. Without the pack, or with another, Enhanced plays on '
+                     'black as before. Off by default.' % (PACK_BANK, syms['pk_on']),
+    }
+    hook = lambda label, effect, binding, text, mapped=None: dict(
+        label=label, effect=effect, binding=binding, description=text,
+        verification='Replayed against the original game\'s recordings at every hook (nexclash army_moves.verify): '
+                     'every register with R and all 48K RAM, and the Layer 2 picture against an independent model; '
+                     'unit tests on the hooks\' ABI and the pack reader.', **({'mapped': mapped} if mapped else {}))
+    sites = lambda w: ', '.join('0x%04X' % a for a in sorted(CALLS[w]))
+    enh_sites = ', '.join('0x%04X (%s)' % (a, sym) for a, _, sym, _, _ in ENH_SITES)
+    declarations = {
+        'hook-overlay': hook('Figures\' ink on Layer 2', 'display', 'base',
+                             'The plot, restore, copy and show calls (part 1 %s; part 2 %s) go through the hooks in '
+                             'the hook page (bank 12, mapped at 0x2000 while they run; entry veneers in page 25, the '
+                             'hidden ROM): each figure\'s ink is drawn on a double-buffered Layer 2 (banks 16 to 21) '
+                             'in the game\'s own plot order, over the unchanged bitmap. The copy\'s attribute operand '
+                             '(0x%04X, 0x%04X: F0 69 -> C0 77) shows the clean buffer\'s attributes, so the scenery '
+                             'keeps its own colours; the screen clear (0x%04X) and the fill (0x%04X) are followed.'
+                             % (sites(W1), sites(W2), ATTR_OPERAND[W1], ATTR_OPERAND[W2], CLS, FILL)),
+        'hook-enhanced': hook('Enhanced colours\' hooks', 'display', 'Enhanced',
+                              'The scenery tiles, the clear, the strip, the flip and both scrolls (%s) go to the '
+                              'Enhanced code, which draws every plot and tile in the Spec256 colours from the tables '
+                              '(the Enhanced set turns V_ENH on and writes the tables, the palette and the ULA\'s '
+                              'colours).' % enh_sites, art_assets),
+        'setup': hook('Set-up (0xD000, the start-up stub)', 'other', 'base',
+                      'Before the game starts: Layer 2 set up (the overlay\'s 16 Spectrum colours, both buffers '
+                      'see-through); with Enhanced its palette (enhanced-palette), the ULA\'s colours (ula-colours) '
+                      'and clean pages; then, with Painted scenery, the pack read (below).'),
+        'pack-reader': hook('Painted scenery: the pack reader', 'display', PACK_TOGGLE,
+                            'The shared .nxb reader (asm/lib/nxb_reader.asm) in the pack page (bank %d\'s lower page), '
+                            'called once from the set-up: part 2\'s entry read into pages 52-55 and copied to 56-59, '
+                            'then part 1\'s into 52-55, each checked (CRC-32, 32,768 bytes); V_BDP1 / V_BDP2 in the '
+                            'hook page name a part\'s pages only once they hold its picture. Nothing is read in play.'
+                            % PACK_BANK),
+        'loading-screen': hook('Loading screen', 'display', 'base', 'The release\'s own loading screen, shown while '
+                               'the patch applies.', {'loading-screen': dict(
+                                   label='Loading screen', kind='loading-screens', access='editable',
+                                   file='loading-screen.png', codec='nxc.spectrum-loading-screen@1',
+                                   params=dict(source='nex-ula', sha256={'target-0': screen_sha}), spans=[])}),
+        'cheats': hook('Cheats', 'logic', 'base', 'From the archive .pok for this 128K release, part 1, each tested '
+                       'alone in the simulator: Infinite lives (33067 = 0, and in the stored part 1), Immunity '
+                       '(35741-35744, and in the stored part 1). All off by default (trainer-table).',
+                       {'trainer-table': dict(label='Cheats: each one\'s POKEs (bank, offset, value)', kind='trainers',
+                                              access='editable', file='trainer-table.csv', codec='nxc.trainers@1',
+                                              params={}, spans=[])}),
+    }
+    pending = {'ula-colours': dict(
+        label='Enhanced colours\' ULA palette: the 16 colours under the panel and on the menus (the Spec256 panel\'s '
+              'greens, its digits brighter), a byte each as NextReg 0x41 takes them', kind='palettes',
+        view='set-%d' % enh, access='editable', owner=enh, file='ula-colours.png', codec='nxc.next-palette-8@1',
+        params=dict(colours=16), spans=[span(10, ula_at, 16)])}
+    for m in pack_made:
+        w = m['number']
+        pending['part-%d-backdrop' % w] = dict(
+            label='Part %d backdrop (%s): 256 x 128, Enhanced colours\' palette numbers' % (w, BD_WHAT[w]),
+            kind='playfields', view='set-%d-%d' % (min(enh, scen), max(enh, scen)), access='editable', owner=scen,
+            file='part-%d-backdrop.png' % w, codec=PACK_CODEC, requires=['nxcr.pack-entry@1'], spans=[],
+            params=dict(pack=pack_name, key='0x%08X' % m['key'], offset=m['offset'], length=m['length'],
+                        crc32=m['crc32'], sources=m['from'], width=256, height=128, palette=span(10, pal_at, 512),
+                        shown='rows 16 to 119 of the screen, columns 8 to 247, behind the scenery'))
+
+    def coverage(sets, cov):
+        names = {s['name'] for s in sets}
+        cov = dict(cov, trainers='complete', options='complete', **{'loading-screens': 'complete'})
+        if 'Enhanced' in names:
+            cov.update(sprites='complete', tiles='complete', palettes='complete')
+        if PACK_TOGGLE in names:
+            cov.update(playfields='complete')
+        return cov
+    return dict(descriptions=descriptions, declarations=declarations, pending=pending, coverage=coverage)
+
+
+# ---------------------------------------------------------------------------------------------
+# The set-up's pack read on a model Next with a card (the shared reader's own code)
+# ---------------------------------------------------------------------------------------------
+
+class SetupRun(object):
+    """The stub's set-up (0xD000 to its RET) on a SkoolKit Simulator: the stub page at slot 6, slot 7 the stub's upper
+    page until the set-up maps the pack page; slots 4 to 7 paged (8K pages: the hook page, pages 52-59, the pack page
+    as the build lists them); NextReg; the esxDOS calls on a card, as nexclash.nxbreader.Machine models them (F_OPEN,
+    F_SEEK, F_READ, F_CLOSE, and the ROM, the alternate ROM and the interrupts each call must find)."""
+    SLOTS = {0x54: 0x8000, 0x55: 0xA000, 0x56: 0xC000, 0x57: 0xE000}
+
+    def __init__(self, patch, card, pack_page=None):
+        from skoolkit.simulator import Simulator
+        from . import nxbreader, z80n
+        self._esx = nxbreader.Machine.esx
+        m = [0] * 65536
+        stub = bytearray(8192)
+        stub[0x1000:0x1000 + len(patch.stub_extra)] = patch.stub_extra
+        m[0xC000:0xE000] = stub
+        self.sim = Simulator(m, {'SP': zt.STUB_SP})
+        self.m, self.R = m, self.sim.registers
+        self.nr = {0x07: 0, 0x0A: 0x01, 0x8C: 0x80, 0x50: 0xFF, 0x51: 0xFF, 0x54: 4, 0x55: 5, 0x56: zt.STUB_PAGE_LO,
+                   0x57: zt.STUB_PAGE_HI}
+        self.pages = {24: bytes(patch.ram), PACK_PAGE: bytes(pack_page if pack_page is not None else patch.pack_page())}
+        self.pages.update({p: bytes(8192) for p in BD_PAGES})
+        self.sel, self.card, self.files, self.calls, self.bad = 0, card, {}, [], []
+        z80n.install(self.sim, self.nextreg)
+        self.sim.set_tracer(self)
+
+    def nextreg(self, reg, val):
+        if reg in self.SLOTS:
+            base, old = self.SLOTS[reg], self.nr[reg]
+            self.pages[old] = bytes(self.m[base:base + 8192])
+            self.m[base:base + 8192] = self.pages.get(val, bytes(8192))
+        self.nr[reg] = val
+
+    def page(self, p):
+        for reg, base in self.SLOTS.items():
+            if self.nr[reg] == p:
+                return bytes(self.m[base:base + 8192])
+        return self.pages.get(p, bytes(8192))
+
+    def read_port(self, registers, port):
+        return self.nr.get(self.sel, 0) if port == 0x253B else 0xFF
+
+    def write_port(self, registers, port, value, *x):
+        if port == 0x243B:
+            self.sel = value
+        elif port == 0x253B:
+            self.nextreg(self.sel, value)
+
+    def esx(self):
+        return self._esx(self)
+
+    def run(self, limit=60000000):
+        """The set-up to its RET. -> T-states it took (its own; the card calls cost none here)."""
+        R, m = self.R, self.m
+        stop = 0x0005
+        sp = (R[12] - 2) & 0xFFFF
+        m[sp], m[sp + 1] = stop, 0
+        R[12], R[24] = sp, Patch.setup_call
+        R[26] = 0
+        before = {k: self.nr[k] for k in (0x07, 0x54, 0x55, 0x56, 0x57)}
+        t0, n, ops = R[25], 0, self.sim.opcodes
+        while R[24] != stop:
+            if R[24] == 0x0008 and self.nr[0x0A] & 0x10:
+                self.esx()
+                continue
+            ops[m[R[24]]]()
+            n += 1
+            if n > limit:
+                raise RuntimeError('the set-up did not return (PC %04X)' % R[24])
+        if R[12] != (sp + 2) & 0xFFFF:
+            self.bad.append('the set-up\'s stack not given back')
+        after = {k: self.nr[k] for k in before}
+        if after != before:
+            self.bad.append('slots or the speed not given back: %s' % {k: (before[k], v) for k, v in after.items() if v != before[k]})
+        if self.nr[0x0A] & 0x10:
+            self.bad.append('the DivMMC automap left on')
+        self.instructions = n
+        return R[25] - t0
+
+
+def setup_cases(patch, pics, pack_data, mutate=None):
+    """The set-up's pack read through every path, on the shared reader's own code: -> (Counter (failures end in '!'),
+    {case: (T-states, instructions, card calls)}). patch: an Enhanced build with Painted scenery on and a test path;
+    pics: {part: picture}; pack_data: the pack."""
+    import copy
+    c = Counter()
+    path = patch.pack_path
+    page = patch.pack_page()
+    if mutate:
+        mutate(page, patch.syms)
+    timing = {}
+
+    def card_with(data):
+        return {path: data} if data is not None else {}
+
+    def entries_of(data):
+        return {k: nxb.entry(data, k) for k, *_ in nxb.table(data)}
+
+    def run(name, pt, card, want, pg=None):
+        mc = SetupRun(pt, card, page if pg is None else pg)
+        t = mc.run()
+        got = {}
+        hook = mc.page(24)
+        for w in (W1, W2):
+            v = hook[pt.syms['V_BDP1' if w == W1 else 'V_BDP2'] - 0x2000]
+            if v:
+                got[w] = (v, b''.join(mc.page(v + i) for i in range(4)))
+        ok = not mc.bad and sorted(got) == sorted(want) and all(got[w] == (BD_PAGE[w], pics[w]) for w in want)
+        c[name + (' ok' if ok else '!')] += 1
+        if not ok:
+            c['%s: %s, parts %s' % (name, mc.bad[:2], sorted(got)) + '!'] += 1
+        timing[name] = (t, mc.instructions, len(mc.calls))
+        return mc
+    hdr = nxb.header(pack_data)
+    every = entries_of(pack_data)
+    k1, k2 = nxb.key(0, W1), nxb.key(0, W2)
+
+    def spoilt(k):
+        at, n, _ = nxb.find(pack_data, k)
+        bad = bytearray(pack_data)
+        bad[at + n // 2] ^= 0x20
+        return bytes(bad)
+    write = lambda es, game_id=PACK_GAME_ID, fits=PACK_FITS, codec=PACK_CODEC: nxb.write(
+        None, hdr['target_system'], game_id, fits, codec, es)
+    run('the pack: both parts', patch, card_with(pack_data), [W1, W2])
+    run('part 1\'s entry spoilt: part 2 only', patch, card_with(spoilt(k1)), [W2])
+    run('part 2\'s entry spoilt: part 1 only', patch, card_with(spoilt(k2)), [W1])
+    run('no pack at the path', patch, {}, [])
+    run('another game\'s pack (game_id)', patch, card_with(write(every, game_id='another-game-1986')), [])
+    run('another fit', patch, card_with(write(every, fits='army-moves.backdrops.2')), [])
+    run('another codec', patch, card_with(write(every, codec='nxc.layer2-320x256-zx0@1')), [])
+    run('part 1 alone in the pack', patch, card_with(write({k1: every[k1]})), [W1])
+    run('part 2\'s entry one byte short: part 1 only', patch, card_with(write({k1: every[k1], k2: every[k2][:-1]})), [W1])
+    run('part 1\'s entry one byte long: part 2 only', patch, card_with(write({k1: every[k1] + b'\0', k2: every[k2]})), [W2])
+    run('a damaged header', patch, card_with(pack_data[:100] + bytes([pack_data[100] ^ 1]) + pack_data[101:]), [])
+    off = copy.copy(patch)
+    off.painted = False
+    pg = bytearray(page)
+    pg[patch.syms['pk_on'] - 0xE000] = 0
+    mc = run('Painted scenery off, the pack there', off, card_with(pack_data), [], pg)
+    c['no card call with Painted scenery off' + (' ok' if not mc.calls else '!')] += 1
+    nopath = bytearray(page)
+    nopath[nxb.READER_PATH:nxb.READER_PATH + nxb.PATH_AREA] = bytes(nxb.PATH_AREA)
+    mc = run('no path (a loader that knows no packs)', patch, card_with(pack_data), [], nopath)
+    c['no card call without a path' + (' ok' if not mc.calls else '!')] += 1
+    plain = copy.copy(patch)
+    plain.enhanced = False
+    plain.stub_extra = bytes(Patch(patch.source, reserve=True, painted=True).stub_extra)
+    mc = run('Painted scenery on without Enhanced', plain, card_with(pack_data), [])
+    c['no card call without Enhanced' + (' ok' if not mc.calls else '!')] += 1
+    return c, timing
+
+
+def setup_negatives(patch, pics, pack_data):
+    """Readers with one fault in Army Moves' own job: each must fail setup_cases. -> {name: caught}."""
+    s = patch.syms
+    out = {}
+
+    def at(label, old, new, offset=0):
+        def mutate(page, syms):
+            i = syms[label] - 0xE000 + offset
+            j = bytes(page).find(old, i, i + 96)
+            if j < 0:
+                raise ValueError('negative at %s: pattern not found' % label)
+            page[j:j + len(new)] = new
+        return mutate
+    cases = {
+        'pk_on not read': at('nxb_job', bytes.fromhex('B7C8'), bytes(2)),                         # OR A / RET Z
+        'part 2 not copied to its pages': at('nxb_job', bytes.fromhex('EDB0'), bytes(2)),           # LDIR
+        'V_BDP2 set though part 2 failed': at('nxb_job', bytes.fromhex('3827'), bytes(2)),          # JR C,.w1
+        'part 1 not read, V_BDP1 set': at('nxb_job', b'\xCD' + s['pk_read'].to_bytes(2, 'little') + b'\xD8', bytes(4), 40),
+        'the length not checked': at('pk_read', bytes.fromhex('ED52C2'), bytes.fromhex('ED52000000')),     # SBC / JP NZ
+    }
+    for name, mutate in cases.items():
+        try:
+            c, _ = setup_cases(patch, pics, pack_data, mutate)
+            out[name] = any(k.endswith('!') for k in c)
+        except Exception as e:                    # a reader that crashes is caught too
+            out[name] = 'crashed: %s' % str(e)[:80]
+    return out
+
+
+def _patch(z80, mode, pack_path=None):
+    """mode 'default' (the published default: banks reserved to Enhanced's top, the pack page), 'painted' (the default
+    with Painted scenery's line on: what its toggle changes), 'enhanced' (no backdrop: Painted scenery off, or no pack)
+    or 'enhanced_painted' (both lines on, the model's pack read whole at start-up)."""
+    if mode in ('default', 'painted'):
+        return Patch(z80, reserve=True, painted=mode == 'painted', pack_path=pack_path)
+    art = find_art(z80)
+    painted = mode == 'enhanced_painted'
+    return Patch(z80, art=art, enhanced=True, painted=painted, shown=backdrops(art) if painted else None,
+                 pack_path=pack_path)
 
 
 def _negative(z80, name, rzx, stop, mode='default'):
@@ -799,13 +1253,24 @@ def _negative(z80, name, rzx, stop, mode='default'):
     return name, sorted(run_negative(negative_patches(_patch(z80, mode))[name], rzx, stop))
 
 
+def _verify(z80, mode, path, quick, whole=None):
+    """One replay in a process of its own: -> (mode, path, Counter, examples, states). whole: the recording with its
+    separate starts, replayed from each one's own snapshot when the first start's replay desyncs."""
+    c, ex, *got = verify(_patch(z80, mode), path, stop=quick, collect=1 if mode == 'enhanced_painted' else 0)
+    if whole and [k for k in c if k.endswith('!')] == ['recording desynced!']:
+        c, ex, *got = verify(_patch(z80, mode), whole, stop=quick, collect=1 if mode == 'enhanced_painted' else 0)
+        c['replayed from each start\'s own snapshot'] += 1
+    return mode, path, c, dict(ex), got[0] if got else []
+
+
 def auto(a, z80, name, out, say):
     """nexclash.py auto: the sprite build (the overlay), with the loading screen when it is beside the snapshot, each
     boot-checked; with --rzx the replay proof, the ABI cases and the broken builds. With NEXCLASH_ARMY_MOVES_ENHANCED=1
-    and the Spec256 sets and palette beside the snapshot it also writes Enhanced (backdrop on) and Enhanced with "Backdrop off",
-    and the replay, ABI cases and broken builds run on Enhanced. The pace, soak, flicker and real loader proofs are the
-    review run's (games/army_moves.md "Evidence")."""
-    import concurrent.futures, os, tempfile
+    and the Spec256 sets and palette beside the snapshot it also writes Enhanced, the default and Enhanced with Painted
+    scenery's line on, and the picture pack (<name>.nxb) with the parts' backdrops; the replay runs on the default, on
+    Enhanced (no backdrop) and on Enhanced with the pack read, and the pack reader's cases run on a model card. The
+    pace, soak, flicker and real loader proofs are the review run's (games/army_moves.md "Evidence")."""
+    import concurrent.futures, json, os, tempfile
     from skoolkit.rzxplay import parse_rzx
     from skoolkit.snapshot import Snapshot
     from . import rzx as RZ
@@ -820,57 +1285,95 @@ def auto(a, z80, name, out, say):
     say('Game      : Army Moves (Imagine / Dinamic, 1987, 128K, both parts)')
     say('Engine    : army_moves; original bitmap and scenery attributes on the ULA, figures\' ink on a double-buffered Layer 2; original pace')
     ok = True
-    modes = [('default', ('Sprites', 'Loading'), '_sprites')]
-    vmode = 'default'
+    given = os.environ.get('NEXCLASH_ASSETS_FROM')
+    if given:
+        say('Assets    : %d read back from the recipe\'s export in %s: the builds and the pack made from them' % (
+            import_recipe(given), given))
+    pack_path = getattr(a, 'pack_path', None) or os.environ.get('NEXCLASH_PACK_PATH') or None
+    modes = [('default', ('Sprites', 'Loading'), '_sprites'), ('painted', ('Painted', 'Painted ld'), '_painted')]
+    vmodes = ['default']
     if os.environ.get(ENH_ENV):
         if find_art(z80) is None:
             from . import army_moves_art as A
             say('Enhanced  : %s=1 but the Spec256 sets and palette (%s) are not beside the snapshot' % (ENH_ENV, ', '.join(list(A.SETS.values()) + [A.PAL_NAME])))
             say('Result    : FAILED')
             return False
-        modes += [('enhanced', ('Enhanced', 'Enh load'), '_enhanced'), ('enhanced_nobd', ('No bd', 'No bd load'), '_enhanced_nobd')]
-        vmode = 'enhanced'
+        modes += [('enhanced', ('Enhanced', 'Enh load'), '_enhanced'),
+                  ('enhanced_painted', ('Enh+paint', 'Enh+p load'), '_enhanced_painted')]
+        vmodes = ['default', 'enhanced', 'enhanced_painted']
+    if pack_path:
+        say('Pack path : %s, written into every build (a test build)' % pack_path)
     screen = find_screen(z80)
     if screen is None:
         say('Loading   : no %s beside the snapshot: builds without the loading screen' % LOAD_SCREEN)
     nexes = []
     for mode, (label, llabel), suffix in modes:
         nex = out / (name + suffix + '.nex')
-        zt.convert(str(z80), str(nex), patch=_patch(z80, mode), quiet=True)
+        zt.convert(str(z80), str(nex), patch=_patch(z80, mode, pack_path), quiet=True)
         nexes.append((label, nex, mode))
         if screen is not None:
             loading = out / (name + suffix + '_loading.nex')
             loading.write_bytes(loading_nex(nex.read_bytes(), screen))
             nexes.append((llabel, loading, mode))
     for label, nex, mode in nexes:
-        bad = boot_check(nex, z80, _patch(z80, mode))
+        bad = boot_check(nex, z80, _patch(z80, mode, pack_path))
         ok = ok and not bad
         say('%-10s: %s  %s' % (label, nex.name, hashlib.md5(nex.read_bytes()).hexdigest()))
         say('Boot      : %s' % ('simulated, OK (registers with R, all 48K RAM; converter loader and NEXLOAD)' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
+    if os.environ.get(ENH_ENV):
+        art = find_art(z80)
+        pack, made, pics = picture_pack(z80, art)
+        (out / (name + '.nxb')).write_bytes(pack)
+        json.dump(dict(file=name + '.nxb', game_id=PACK_GAME_ID, fits=PACK_FITS, codec=PACK_CODEC,
+                       sha256=hashlib.sha256(pack).hexdigest(), size=len(pack),
+                       entries=[dict(m, key='0x%08X' % m['key']) for m in made]),
+                  open(out / (name + '_pack.json'), 'w'), indent=1)
+        say('Pack      : %s  %d bytes, %d pictures, SHA-256 %s  (%s, fits %s)' % (
+            name + '.nxb', len(pack), len(made), hashlib.sha256(pack).hexdigest(), PACK_CODEC, PACK_FITS))
+        pt = _patch(z80, 'enhanced_painted', pack_path or 'c:/nxc/Army Moves/Army Moves.nxb')
+        c, timing = setup_cases(pt, pics, pack)
+        fail = {k: v for k, v in c.items() if k.endswith('!')}
+        ok = ok and not fail
+        say('Pack read : %d set-up cases on a model card, the shared reader\'s own code: %s' % (
+            sum(c.values()), 'PASS' if not fail else 'FAIL %s' % fail))
+        t, n, calls = timing['the pack: both parts']
+        t0 = timing['Painted scenery off, the pack there'][0]
+        say('            the read at start-up: %d instructions, %d T-states more than with the line off (%.1f ms at 28 MHz, '
+            'card time apart), %d card calls; nothing is read in play' % (n, t - t0, (t - t0) / 28e3, calls))
+        neg = setup_negatives(pt, pics, pack)
+        missed = [k for k, v in neg.items() if v is not True]
+        ok = ok and not missed
+        say('            negative controls: %d of %d readers with a fault caught%s' % (
+            len(neg) - len(missed), len(neg), '; MISSED %s' % missed if missed else ''))
     states, replayed = [], []
     with tempfile.TemporaryDirectory(prefix='army_moves_') as temp:
+        wholes = {}
         for path in list(getattr(a, 'rzx', None) or []):
-            many = sum(isinstance(b.obj, Snapshot) for b in parse_rzx(path)) > 1
             first = path
-            if many:
+            if sum(isinstance(b.obj, Snapshot) for b in parse_rzx(path)) > 1:
+                # autosaves, or separate starts (p1cheat: test pokes between them): the first start replayed whole; if
+                # it desyncs at the next start, each segment from its own snapshot, as the ROM path check replays it
                 first = str(Path(temp) / Path(path).name)
                 RZ.strip(path, first)
+                wholes[first] = path
             replayed.append(first)
-            c, ex, got = verify(_patch(z80, vmode), first, stop=getattr(a, 'quick', None), collect=1)
-            if many and [k for k in c if k.endswith('!')] == ['recording desynced!']:
-                # Not autosaves but separate starts (p1cheat: test pokes between them): each segment from its own
-                # snapshot, as the ROM path check replays it. A desync there still fails.
-                say('Verify    : %s has separate starts: replaying each from its own snapshot' % Path(path).name)
-                c, ex, got = verify(_patch(z80, vmode), path, stop=getattr(a, 'quick', None), collect=1)
-            states += got
-            fail = {k: v for k, v in c.items() if k.endswith('!')}
-            ok = ok and not fail
-            say('Verify    : %s%s %d frames, %d hooks, %d R comparisons, %d Layer 2 pictures, %d pixels: %s' % (
-                Path(path).name, ' (Enhanced)' if vmode != 'default' else '', c['frames'], c['hooks'], c['R comparisons'],
-                c['publications'], c.get('overlay pixels compared', 0) + c.get('Enhanced pixels compared', 0),
-                'IDENTICAL' if not fail else str(fail)))
-            for k, v in ex.items():
-                say('            %s: %s' % (k, v))
+        jobs = [(m, p) for p in replayed for m in vmodes]
+        if jobs:
+            with concurrent.futures.ProcessPoolExecutor(min(len(jobs), os.cpu_count() or 1)) as pool:
+                done = list(pool.map(_verify, [z80] * len(jobs), [m for m, _ in jobs], [p for _, p in jobs],
+                                     [getattr(a, 'quick', None)] * len(jobs), [wholes.get(p) for _, p in jobs]))
+            for mode, path, c, ex, got in done:
+                states += got
+                fail = {k: v for k, v in c.items() if k.endswith('!')}
+                ok = ok and not fail
+                say('Verify    : %s (%s%s) %d frames, %d hooks, %d R comparisons, %d Layer 2 pictures, %d pixels: %s' % (
+                    Path(path).name, mode, ', each start from its own snapshot' if c.get('replayed from each start\'s own snapshot') else '',
+                    c['frames'], c['hooks'], c['R comparisons'], c['publications'],
+                    c.get('overlay pixels compared', 0) + c.get('Enhanced pixels compared', 0),
+                    'IDENTICAL' if not fail else str(fail)))
+                for k, v in ex.items():
+                    say('            %s: %s' % (k, v))
+        vmode = vmodes[-1]
         if states:
             counts = unit_tests(_patch(z80, vmode), states)
             fail = {k: v for k, v in counts.items() if k.endswith('!')}
@@ -883,7 +1386,7 @@ def auto(a, z80, name, out, say):
             missed = [n for n, keys in done if not keys]
             ok = ok and not missed
             say('Negatives : %d of %d broken builds caught%s' % (len(done) - len(missed), len(done), '; MISSED %s' % missed if missed else ''))
-        else:
+        elif not replayed:
             say('Verify    : not requested; boot evidence only')
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return bool(ok)
@@ -909,16 +1412,14 @@ class EnhModel:
         self.src, self.flip = 0, 0
         self.fresh = True
         self.l2on = False
-        self.bd = patch.backdrop
-        self.bdp = 52
+        self.bd = patch.shown
         self.back_after_publish = None
         self.part = W1
         self.zx = self.art['zxtab']
 
     def bdpixel(self, y, x):
-        if not self.bd or not self.bdp:
-            return 0
-        return self.art['pages'][self.bdp + (y >> 5)][(y & 31) * 256 + x]
+        pic = self.bd.get(self.part)
+        return pic[y * 256 + x] if pic else 0
 
     def begin(self):
         if self.zdirty:
@@ -997,7 +1498,6 @@ class EnhModel:
 
     def part_of(self, mem):
         self.part = W1 if mem[0x9EC8:0x9ECA] == b'\x62\xa4' else W2
-        self.bdp = 52 if self.part == W1 else 56
 
     def event(self, sym, mem, w):
         if sym == 'h_tile':
