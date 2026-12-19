@@ -27,6 +27,23 @@ def reference_dir():
     return os.path.abspath(os.environ.get('NEXCLASH_REFERENCE') or os.path.join(ROOT, '..', 'specnext', 'reference'))
 
 
+def recordings_dir():
+    """The owner's local recordings folder ($NEXCLASH_RECORDINGS), or None. Recordings never go in a repository (storage,
+    owner 2026-12-19): it mirrors the reference layout, <folder>/<file> as the record's path names it."""
+    d = os.environ.get('NEXCLASH_RECORDINGS')
+    return os.path.abspath(d) if d else None
+
+
+def input_file(path, src):
+    """A record input's file: the reference folder src first; a recording (.rzx) not there, then recordings_dir()."""
+    p = os.path.join(src or '', path or '')
+    if path and not os.path.isfile(p) and path.lower().endswith('.rzx') and recordings_dir():
+        q = os.path.join(recordings_dir(), *path.split('/'))
+        if os.path.isfile(q):
+            return q
+    return p
+
+
 def reference_dirs():
     """Every folder a reference file may live in, in search order: reference_dir(), then (older layouts) <repo>/reference
     and ../specnext/reference beside the repo; duplicates dropped."""

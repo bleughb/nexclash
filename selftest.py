@@ -34,7 +34,8 @@
                                            + quick differential verify (~2 min) to tell a broken tool chain
                                            from a game-specific fault. Every selftest run that FAILS a game
                                            runs stage 2 too and says which it is.
-  options: [FOLDER] (default $NEXCLASH_REFERENCE, else ../specnext/reference), --stamp (write the
+  options: [FOLDER] (default $NEXCLASH_REFERENCE, else ../specnext/reference; a recording not there is read from
+  $NEXCLASH_RECORDINGS/<folder>/<file>, the owner's local recordings, never in a repository), --stamp (write the
   passed results into the records: 'checked' after a rebuild, 'verified' after a re-verification),
   --jobs N (games in parallel), --human (also verify against the extra recordings a record lists), --recording (replay
   the recordings even when the record has a finish proof: nexclash/finproof.py; else the proof, the recordings, a WARN),
@@ -96,16 +97,17 @@ def reference_dir(pos):
 def stage(rec, src, work, *, verify=False):
     """Copy the record's inputs from the reference folder under their canonical names; MD5-checked.
     -> (dir, None) or (None, why)."""
+    from nexclash import common
     d = os.path.join(work, rec['name'])
     os.makedirs(d, exist_ok=True)
     rec['_gone'], rec['_notheld'] = [], []
     built_from = set((rec.get('rebuild') or {}).get('rzx', []))
     for it in [rec['inputs']['snapshot']] + rec['inputs']['recordings']:
-        if it.get('missing') and not os.path.isfile(os.path.join(src, it.get('path', ''))):
+        if it.get('missing') and not os.path.isfile(common.input_file(it.get('path', ''), src)):
             rec['_gone'].append(it['name'])     # the record says it is not in the references: the verify that
             continue                            # needs it is skipped (reverify), the rest runs
         if it['name'].lower().endswith('.rzx') and it['name'] not in built_from and \
-                not os.path.isfile(os.path.join(src, it.get('path', ''))):
+                not os.path.isfile(common.input_file(it.get('path', ''), src)):     # reference folder, else $NEXCLASH_RECORDINGS
             rec['_notheld'].append(it['name'])  # recordings stay on the owner's PC: reverify takes the finish proof
             continue                            # (nexclash/finproof.py) or skips the replay with a WARN
         why = _stage_one(it, src, d)
@@ -145,7 +147,7 @@ def stage(rec, src, work, *, verify=False):
 
 def _stage_one(it, src, d):
     from nexclash import common
-    p = os.path.join(src, it.get('path', ''))
+    p = common.input_file(it.get('path', ''), src)          # a recording: the reference folder, else $NEXCLASH_RECORDINGS
     if it['name'] in common.FILES and not (it.get('path') and os.path.isfile(p)):
         p = os.path.join(src, '_common', it['name'])     # a common file (enNextZX.rom) lives once, in _common/
         if not os.path.isfile(p) or (it.get('md5') and md5(p) != it['md5']):
@@ -686,6 +688,50 @@ def _reverify_reworks(rec, jobs, lines, name):
                               bool((x.get('verify') or {}).get('rzx')), rec)
         bad += _audit_check(rec, xlog, lines, 'verify rework %s' % x['name'])
     return bad
+
+
+def recordings_check():
+    """stage() on a made-up record whose recording is only in $NEXCLASH_RECORDINGS (files made here). -> failures"""
+    import tempfile
+    bad, old = [], os.environ.get('NEXCLASH_RECORDINGS')
+    with tempfile.TemporaryDirectory() as t:
+        src, loc, work = (os.path.join(t, x) for x in ('ref', 'loc', 'work'))
+        for x in (os.path.join(src, 'p'), os.path.join(loc, 'p'), work):
+            os.makedirs(x)
+        open(os.path.join(src, 'p', 'p.z80'), 'wb').write(b'snap')
+        open(os.path.join(loc, 'p', 'p.rzx'), 'wb').write(b'rec')
+        rec = {'name': 'planted', 'inputs': {
+            'snapshot': {'name': 'p.z80', 'path': 'p/p.z80', 'md5': md5_bytes(b'snap')},
+            'recordings': [{'name': 'p.rzx', 'path': 'p/p.rzx', 'md5': md5_bytes(b'rec')}]}}
+        try:
+            for n, (env, want) in enumerate(((None, 'notheld'), (loc, 'staged'))):
+                if env:
+                    os.environ['NEXCLASH_RECORDINGS'] = env
+                else:
+                    os.environ.pop('NEXCLASH_RECORDINGS', None)
+                d, why = stage(rec, src, os.path.join(work, str(n)))
+                got = 'notheld' if rec.get('_notheld') == ['p.rzx'] else 'staged' if d and \
+                    os.path.isfile(os.path.join(d, 'p.rzx')) and not rec.get('_notheld') else 'other'
+                if why or got != want:
+                    bad.append('NEXCLASH_RECORDINGS=%s: %s (%s), want %s' % (env and 'set', got, why, want))
+            open(os.path.join(src, 'p', 'p.rzx'), 'wb').write(b'rec')
+            open(os.path.join(loc, 'p', 'p.rzx'), 'wb').write(b'other')
+            d, why = stage(rec, src, os.path.join(work, 'r'))
+            if why or not d or open(os.path.join(d, 'p.rzx'), 'rb').read() != b'rec':
+                bad.append('the reference folder not taken first (%s)' % why)
+            os.remove(os.path.join(src, 'p', 'p.rzx'))
+            d, why = stage(rec, src, os.path.join(work, 'w'))
+            if not why or 'md5' not in why:
+                bad.append('a recording with another MD5 in $NEXCLASH_RECORDINGS was taken (%s)' % why)
+        finally:
+            os.environ.pop('NEXCLASH_RECORDINGS', None)
+            if old is not None:
+                os.environ['NEXCLASH_RECORDINGS'] = old
+    return bad
+
+
+def md5_bytes(b):
+    return hashlib.md5(b).hexdigest()
 
 
 def blocked_split(items):
@@ -1911,6 +1957,11 @@ def tools_check(src, ci=False):
           'digest list, a fallen counter, a lost check are caught; proof / recording / skip choice%s' % (
               'OK' if not fpbad else 'FAIL', '' if not fpbad else ' (%s)' % str(fpbad)[:200]))
     cbad += len(fpbad)
+    rcbad = recordings_check()
+    print('%-4s tools: recordings from $NEXCLASH_RECORDINGS (made-up game): staged from there when not in the reference '
+          'folder, the reference folder first, a wrong MD5 refused, absent = not held (finish proof or a WARN skip)%s' % (
+              'OK' if not rcbad else 'FAIL', '' if not rcbad else ' (%s)' % rcbad))
+    cbad += len(rcbad)
     slbad = mach.saveload_selfcheck()
     if not mach.saveload_selfcheck(spoil=lambda m: m.sim.registers.__setitem__(mach.T, m.sim.registers[mach.T] + 1)):
         slbad.append('negative control (one T-state more after each load) passed')

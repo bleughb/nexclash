@@ -96,8 +96,9 @@ An unpacked release has no Git history: preserve the entire modified package bet
 its manifest identifies changed files and their originals. Do not run Git refresh or commit commands in it.
 Contribution metadata records the source baseline and original hashes; retain them for safe import.
 
-For your new game, place the snapshot and recordings in a local reference directory outside the
-checkout, using the paths in the record's `inputs.snapshot.path` and `inputs.recordings[].path`.
+For your new game, place the snapshot in a local reference directory outside the checkout, at the
+record's `inputs.snapshot.path`, and the recordings in a local recordings directory at each
+`inputs.recordings[].path` (`NEXCLASH_RECORDINGS`; recordings never go in a repository).
 Run `python selftest.py /path/to/reference --game <record> --verify --stamp` (or set
 `NEXCLASH_REFERENCE` to that directory). Missing files are not verification passes.
 
