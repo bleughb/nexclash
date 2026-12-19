@@ -173,6 +173,8 @@ Each line is a check on what the player gets, not only on the toolkit's runs; a 
 - Trainers: the archive POKEs, each original byte checked in the game's code; a `.pok` beside the snapshot.
 - Languages: English is the default build, every other language (the original's too) a language set
   (`a.nxc_language_profile`, docs/formats/NXCR-EXPORT.md). Text assets carry `-en` / `-es` / `-ru` IDs.
+- Shared ingredients and game IDs (`PACK_GAME_ID`): `jattree/nxc-common`, private; its rules in
+  docs/formats/NXC_COMMON.md.
 - A monochrome game (no colour to clash): the hardware-sprite build alone, no Original graphics choice: leave
   `stock` out of the language profile and declare no colour set (owner, 2026-12-08).
 - Release tapes: each accepted through `nxc.add_target`, every build and trainer checked with each.
