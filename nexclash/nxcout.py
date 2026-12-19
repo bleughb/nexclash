@@ -38,8 +38,8 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ZX0_SRC = os.path.join(ROOT, 'tools', 'zx0')
 NXC_PIN = {'repo': 'https://github.com/jattree/nxc', 'path': 'tools/nxc.py',
-           'commit': '01dd5fd92429efda74b0b6c4dc67c578e3a9f0d3',
-           'sha256': '43be8b1d79bd8b09dce61da1c942eb0c2ad4aeab3e88f5dbc03a4c91dc67c3e3'}
+           'commit': 'b2476f1db33888d169cd2ee365f3499232b1b031',
+           'sha256': '93c11233f8be4f6f0d60b83f2ed3facd2d4ca183e9acc542d135fd6a1998346e'}
 VERSION = '1.0'
 SHARE = 'github.com/jattree/nxc'
 NAME_MAX = 32                   # what a loader keeps of a credit name (nxc.CREDIT_NAME)
@@ -444,8 +444,8 @@ def verify_languages(profile, data, game, colours):
         raise ValueError('Missing original-graphics profile on the packaged patch')
     if not profile.get('stock') and nxc.stock_graphics(data):
         raise ValueError('An original-graphics profile the language profile does not declare')
-    if (nxc.inf1_value(data, 'game_language_name') != b'English'
-            or nxc.inf1_value(data, 'game_language') != b'en'
+    if (nxc.inf1_value(data, 'game_language_name') != b'English'   # a menu line: within what a loader reads
+            or nxc.text_fields(data, b'INF1').get('game_language') != 'en'  # no loader reads it: anywhere in INF1
             or {e['name'].decode('ascii') for e in nxc.offered(data, nxc.KIND_LANGUAGE)} != set(profile['translations'])):
         raise ValueError('Packaged language choices differ from the language profile')
     if profile.get('stock') and nxc.apply(data, game=game, colours=stock) != Path(profile['stock']).read_bytes():
@@ -687,7 +687,8 @@ def package(a):
                                           declarations=getattr(a, 'nxcr_features', {}),
                                           descriptions={k: v[2] for k, v in tgl.items()}, packs=packs,
                                           pending=pending(patch_bytes, pack_name) if callable(pending) else pending,
-                                          coverage=getattr(a, 'nxcr_coverage', None))
+                                          coverage=getattr(a, 'nxcr_coverage', None),
+                                          credits=getattr(a, 'nxcr_credits', None))
                 except (ImportError, OSError, ValueError) as e:
                     reason = str(e)
                     if isinstance(e, ImportError):

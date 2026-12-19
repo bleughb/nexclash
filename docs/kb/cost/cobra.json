@@ -1,0 +1,19 @@
+{
+ "game": "cobra",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-16",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "4",
+   "survey_skipped": "maintenance of a converted game; no new intake",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}
