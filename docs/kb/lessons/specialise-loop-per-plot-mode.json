@@ -1,0 +1,36 @@
+{
+ "id": "lesson.specialise-loop-per-plot-mode",
+ "kind": "method",
+ "claim": "When a draw or copy loop picks its operation per pixel or per byte (a plot vector call, a mode test), build one loop per operation with the op written into it, chosen once per call; any mode not covered runs the original.",
+ "limit": "Exact only if each variant leaves the registers, flags and memory the original's last step leaves. No Next game has measured it yet. Variants cost hook-page bytes: generate them, do not hand-copy (lesson.compare-hand-copied-routines).",
+ "evidence": [
+  {
+   "game": "reference",
+   "source": "https://github.com/damieng-zx/speccy-speedups/tree/main/vu-3d (damieng-zx, read 2026-12-19; no licence file: ideas only)",
+   "text": "VU-3D line drawer: two calls per pixel through a plot-mode vector (about 700 T a pixel). Replaced by Bresenham loops, one per direction class, with the OR / XOR / erase op patched into the loop; other vectors still go to the original. Redraws 2-3.5x faster, same pixels and RAM.",
+   "shown_on": "documentation"
+  },
+  {
+   "game": "reference",
+   "source": "the same folder: tools/gen_line.py and src/line.inc (a script writes the loop variants)",
+   "text": "A script emits the four loops (x- or y-major, up or down) with the screen-row step inlined and the error term biased so the carry gives the step decision; the erase variant keeps an inverted mask and flips one branch. Same decisions as the original's error test.",
+   "shown_on": "documentation"
+  }
+ ],
+ "level": "inferred",
+ "area": "design",
+ "next_check": "Apply to a copier that tests its mode per byte (Way of the Tiger's cut loop) and compare calls' T and the differential before and after.",
+ "words": [
+  "plot mode",
+  "mode test",
+  "loop variant",
+  "specialise",
+  "per pixel",
+  "line draw",
+  "copier",
+  "hoist",
+  "speed"
+ ],
+ "review": "extracted",
+ "as_of": "1.2.0"
+}

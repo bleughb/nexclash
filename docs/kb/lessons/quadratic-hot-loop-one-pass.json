@@ -1,0 +1,30 @@
+{
+ "id": "lesson.quadratic-hot-loop-one-pass",
+ "kind": "method",
+ "claim": "Look in a slow routine for work that grows with the square of its input, such as a block shift per deleted item or an index found by repeated subtraction; a one-pass or divide version can be exact if it leaves the same leftovers.",
+ "limit": "Leftovers: freed slots may hold copies, remainders may sit in memory. Keep the ones the game later reads; others may go (lesson.equivalence-extremely-close) once a whole-recording differential shows nothing reads them.",
+ "evidence": [
+  {
+   "game": "reference",
+   "source": "https://github.com/damieng-zx/speccy-speedups/tree/main/vu-3d (damieng-zx, read 2026-12-19; no licence file: ideas only)",
+   "text": "VU-3D compacted its point array by moving the whole tail down one record per deleted point; the new code packs kept points in one pass and fills freed slots with copies of the last record, as the moves did. An index found by subtracting the record size in a loop became a divide.",
+   "shown_on": "documentation"
+  }
+ ],
+ "level": "inferred",
+ "area": "design",
+ "next_check": "In a profile, flag block moves or subtract loops inside loops whose count grows with object count, then compare cost at low and high object counts.",
+ "words": [
+  "quadratic",
+  "compaction",
+  "block move",
+  "LDIR",
+  "one pass",
+  "repeated subtraction",
+  "divide",
+  "profile",
+  "speed"
+ ],
+ "review": "extracted",
+ "as_of": "1.2.0"
+}

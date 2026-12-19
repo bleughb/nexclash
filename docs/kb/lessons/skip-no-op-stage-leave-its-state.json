@@ -1,0 +1,36 @@
+{
+ "id": "lesson.skip-no-op-stage-leave-its-state",
+ "kind": "method",
+ "claim": "When the original's own tests show a stage will change nothing (every point inside the clip planes, nothing behind the eye), skip its passes but write what it would leave behind (work copies, pointers, loop variables); else run it.",
+ "limit": "Use the original's exact tests and widths (8- or 16-bit) for the guard. Measure how often the no-op case occurs over a whole recording first; a rare case does not pay for the test. Related: lesson.restoring-divide-short-path.",
+ "evidence": [
+  {
+   "game": "reference",
+   "source": "https://github.com/damieng-zx/speccy-speedups/tree/main/vu-3d (damieng-zx, read 2026-12-19; no licence file: ideas only)",
+   "text": "VU-3D clip stages: four plane passes and an eye-plane rebuild walk every polygon even when nothing is clipped. A guard over all points (same ranges as the passes) does one block copy, then sets the work copy, end pointers, flags and an identity index map as the passes would.",
+   "shown_on": "documentation"
+  },
+  {
+   "game": "reference",
+   "source": "the same folder: README.md table of results (T-states per redraw in an emulator)",
+   "text": "Clipping is one of several changes behind the redraw gains; the clipped-at-the-edge and eye-inside scenes, where the guard fails and the original runs, gain least (2.5x and 2.0x against 3.5x).",
+   "shown_on": "documentation"
+  }
+ ],
+ "level": "inferred",
+ "area": "design",
+ "next_check": "For a 3D or vector game, count per update how often each clip or cull stage changes nothing, then time the guarded hook against the original.",
+ "words": [
+  "clip",
+  "cull",
+  "no-op",
+  "fast path",
+  "guard",
+  "3D",
+  "vector",
+  "residual state",
+  "speed"
+ ],
+ "review": "extracted",
+ "as_of": "1.2.0"
+}
