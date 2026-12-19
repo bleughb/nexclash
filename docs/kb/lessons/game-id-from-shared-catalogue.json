@@ -1,8 +1,8 @@
 {
  "id": "lesson.game-id-from-shared-catalogue",
  "kind": "owner-rule",
- "claim": "A game's PACK_GAME_ID is the ID the shared NXC catalogue already gives it (jattree/nxc-common, private). Look it up; never derive a new one from the title or year, even when they change.",
- "limit": "Only for games already in the catalogue; a game no machine has added yet gets its ID once, from whichever machine adds it first.",
+ "claim": "A game's PACK_GAME_ID is the ID the shared NXC catalogue already holds for it (jattree/nxc-common, private). Look it up; never work out a new one from the title or year, even after either changes.",
+ "limit": "For a game not yet in the catalogue, the first machine to bring it in gives the ID, once.",
  "evidence": [
   {
    "game": "games/game_over.md",
