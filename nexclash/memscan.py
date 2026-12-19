@@ -120,9 +120,69 @@ def parse_range(r, is128):
     return [0xC000 + bank * 0x4000 + (a - 0xC000) for a in range(max(lo, 0xC000), hi + 1)]
 
 
+def access_scan(sc, is128, z80_sp):
+    """analyse(None, ...)'s access scan from a Scanner that ran over the same recordings (the survey's combined
+    pass), with no second replay. Its flags are per CPU address below 0xC000 and per bank above (128K); folded here by
+    physical place as analyse() does. Read-before-write (128K) is taken per view and OR-ed: a byte that one view read
+    first counts as read first (as safe as analyse()'s, or stricter). Several recordings in one pass fold together
+    (merge_scans' OR; the stack low-water mark read once over all their writes)."""
+    from .analyse import access_result
+    f = sc.flags
+    rd = bytes(1 if x & (READ | EXEC) else 0 for x in f)
+    wr = bytes(1 if x & WRITE else 0 for x in f)
+    if not is128:
+        return access_result(bytearray(rd[:0x10000]), bytearray(wr[:0x10000]), None, None, None, z80_sp)
+    first = sc.first
+    rb = bytearray(len(f))
+    for i, (k, _) in first.items():
+        if k != WRITE:
+            rb[i] = 1
+
+    def phys(m):                      # scanner layout (CPU 0-BFFF, then bank n at 0xC000 + n * 0x4000) -> analyse's 128K layout
+        v = bytearray(0x24000)
+        v[0:0x4000] = m[0:0x4000]
+        for b in range(8):
+            v[0x4000 + b * 0x4000:0x8000 + b * 0x4000] = m[0xC000 + b * 0x4000:0x10000 + b * 0x4000]
+        for b, cpu in ((5, 0x4000), (2, 0x8000)):
+            lo = 0x4000 + b * 0x4000
+            v[lo:lo + 0x4000] = bytes(x | y for x, y in zip(v[lo:lo + 0x4000], m[cpu:cpu + 0x4000]))
+        return v
+    return access_result(None, None, phys(rd), phys(wr), phys(rb), z80_sp)
+
+
+def expand_ranges(ranges, is128):
+    """128K: a plain range that reaches 0xC000-0xFFFF becomes its part below 0xC000 plus one bankN: range per RAM bank
+    (the top 16K holds whichever bank is paged, so every bank is scanned); 48K and bankN: ranges are unchanged. A bad
+    range raises ValueError with the accepted forms."""
+    out = []
+    for r in ranges or []:
+        if not is128 or ':' in r:
+            parse_range(r, is128)
+            out.append(r)
+            continue
+        lo, hi = (int(x, 0) for x in parse_range_bounds(r))
+        if hi < 0xC000:
+            out.append(r)
+            continue
+        if lo < 0xC000:
+            out.append('0x%04X-0xBFFF' % lo)
+        out += ['bank%d:0x%04X-0x%04X' % (b, max(lo, 0xC000), hi) for b in range(8)]
+    return out
+
+
+def parse_range_bounds(r):
+    try:
+        lo, hi = r.split('-')
+        int(lo, 0), int(hi, 0)
+    except ValueError:
+        raise ValueError('bad range %r: use 0x-prefixed hex, LO-HI (e.g. 0x5C00-0x61FF) or bankN:0xC000-0xFFFF' % r) from None
+    return lo, hi
+
+
 def scan(z80, rzx=None, frames=None, keys=None, ranges=None, stop=None, after=None, writers=False):
     from skoolkit.snapshot import Snapshot
     is128 = len(Snapshot.get(z80).ram(-1)) == 0x20000
+    ranges = expand_ranges(ranges, is128) or ranges
     watch = [(r, set(parse_range(r, is128))) for r in ranges] if writers and ranges else None
     sc = Scanner(after, watch)
     n = run(z80, rzx, sc, frames=frames, keys=keys, stop=stop)

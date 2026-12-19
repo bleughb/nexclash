@@ -382,8 +382,59 @@ def _notes_unfilled(ctx, sections=None, text=None):
         return 'missing games/%s.md (A0 makes it from tools/templates/game_notes.md)' % ctx['slug']
     left = placeholder_lines(text, sections)
     if left:
-        return 'games/%s.md still holds template text (%d line%s), e.g. %s' % (ctx['slug'], len(left), '' if len(left) == 1 else 's', left[0])
+        rows = text.replace('\r\n', '\n').split('\n')
+        where = []
+        for x in left[:6]:
+            n = next((i + 1 for i, r in enumerate(rows) if r.strip()[:90] == x), None)
+            where.append('line %s: %s' % (n or '?', x))
+        return ('games/%s.md still holds template text (%d line%s): %s%s. Replace each `<...>` with what you know, or with '
+                '`not yet (stage N)`; the angle brackets go too' % (ctx['slug'], len(left), '' if len(left) == 1 else 's',
+                                                                    ' | '.join(where), ' | ...' if len(left) > 6 else ''))
     return None
+
+
+def _a0_fill(ctx):
+    """A0: what the runner knows goes into games/<slug>.md in place of the template's own lines, so the agent fills only what
+    needs judgement: the title's machine, the Snapshot and start line (the survey's snapshot facts and plain .nex line), the
+    `- Open call` lines the check prints and the `- Machine-played calls` line, each template line deleted when there is
+    nothing for it. Only untouched template lines change; never anything the agent wrote."""
+    p, text = _notes_file(ctx), _notes(ctx)
+    if text is None:
+        return
+    crlf = '\r\n' in text
+    text = text.replace('\r\n', '\n')
+    try:
+        md = open(os.path.join(_survey_dir(ctx), 'survey.md'), encoding='utf-8').read()
+    except OSError:
+        md = ''
+    items = _open_list(ctx)
+    low = [s for s in items if s['level'] != 'machine-played']
+    calls = ['- Open call %d -> %d (0x%04X -> 0x%04X): %s. %s; %s. Disposition: not yet (stage B1)' % (
+        s['site'], s['target'], s['site'], s['target'], s['level'], s['what'], s.get('tried', '')) for s in low]
+    machine = [_machine_count_line(ctx, items)] if len(low) < len(items) or _machine_used(ctx) else []
+    out = []
+    for line in text.split('\n'):
+        if re.match(r'- Open call <site> -> <target>:', line):
+            out += calls
+            continue
+        if re.match(r'- Machine-played calls: <', line):
+            out += machine
+            continue
+        if md and line.strip() == '<machine, PC, IM, SP, border; plain-.nex boot line from the survey>':
+            f = dict(re.findall(r'(?m)^(Machine|PC|Interrupts|Stack|Border)\s*:\s*(.+)$', md))
+            plain = re.search(r'(?ms)^## Plain conversion\n- (.+?)$', md)
+            if f:
+                line = '%s; PC %s; %s; %s; border %s.%s' % (
+                    f.get('Machine', '?'), f.get('PC', '?').split(' - ')[0], f.get('Interrupts', '?'),
+                    f.get('Stack', '?').split(';')[0], f.get('Border', '?'), ' Plain: %s' % plain.group(1) if plain else '')
+        m = re.match(r'(# .*)\(<48K\|128K>,(.*)$', line)
+        mach = re.search(r'(?m)^Machine\s*:\s*(\S+)', md)
+        if m and mach:
+            line = '%s(%s,%s' % (m.group(1), mach.group(1), m.group(2))
+        out.append(line)
+    new = '\n'.join(out)
+    if new != text:
+        open(p, 'w', encoding='utf-8', newline='').write(new.replace('\n', '\r\n') if crlf else new)
 
 
 def _note_line(text, key):
@@ -460,7 +511,8 @@ def _call_sites(js):
     for r in js.get('routines') or []:
         pix, att = r.get('pixel_bytes') or 0, r.get('attr_bytes') or 0
         kind = ('attribute-only: draws no pixels' if att and not pix else
-                '%s, %d pixel / %d attribute bytes' % ('the survey guesses %s (read the code)' % r['role'] if r.get('role') else 'role unknown', pix, att))
+                '%s, %d pixel / %d attribute bytes' % ('the survey reads %s from a code signature (read the code)' % r['role']
+                                                       if r.get('role') and r['role'] != 'unknown' else 'role unknown (read the code)', pix, att))
         out += [(int(a), r['routine'], kind, 'unreached') for a in r.get('not_reached') or []]
         out += [(int(c['at']), r['routine'], kind, 'reached') for c in r.get('call_sites') or [] if c.get('kind') == 'CALL' and c.get('reached')]
     return sorted(set(out))
@@ -691,6 +743,7 @@ def _a0_verdict(ctx):
 
 
 def _a0_notes(ctx):
+    _a0_fill(ctx)
     why = _notes_unfilled(ctx, S0_SECTIONS)
     if why:
         return why
@@ -738,8 +791,11 @@ def _a1_plan(ctx, text=None):
     picked = chosen.split('Rejected:')[0]
     if picked.strip().lower().startswith('none'):
         return None                                      # `none: why`: the reason is free text, not card ids
-    ids = set(re.findall(r'[a-z]+\.[a-z0-9-]+', picked))
     known = {c['id'] for c in json.load(open(os.path.join(ROOT, 'docs', 'techniques', 'index.json'), encoding='utf-8'))}
+    # card ids only: a dotted predicate id in the facts (`exec.game_reads_r true: ...`, the form `knowledge.py eligible`
+    # prints) is evidence, not a card; a card id has a card kind's prefix (patch., detect., ...)
+    kinds = {k.split('.')[0] for k in known}
+    ids = {i for i in re.findall(r'(?<![\w.])[a-z]+\.[a-z0-9_-]+', picked) if i.split('.')[0] in kinds}
     bad = sorted(i for i in ids if i not in known)
     if bad:
         return 'Chosen: names no technique card: ' + ', '.join(bad)
@@ -779,7 +835,7 @@ def routine_problems(text, dis):
     if not rows:
         return ('the Patch plan needs a line per routine the design relies on: `- Routine 0xADDR: <%s>. Evidence: 0xADDR <the '
                 'instruction there that writes the screen or attributes>` (read the code: `python tools/runner.py -d FOLDER dis ADDR`; '
-                'the survey\'s roles are guesses from counts)' % ' | '.join(ROLES))
+                'the survey\'s roles are leads from code signatures; "unknown" there means none matched)' % ' | '.join(ROLES))
     for addr, role, at, cited in rows:
         if role.strip().lower() not in ROLES:
             return ('Routine %s: role "%s" is not one of: %s (rectangle filler: fills a block with one value, such as a clear; '
@@ -789,7 +845,7 @@ def routine_problems(text, dis):
         if not _same_op(cited, real):
             return ('Routine %s: the evidence says `%s` at %s, the snapshot holds `%s` there (the line ends with the instruction: '
                     'no words after it)' % (addr, cited.strip('` '), at, real))
-        if not re.search(r'\((HL|DE|BC|I[XY][^)]*|0X[0-9A-F]+|\d+)\)|LDIR|LDDR|LDI|LDD', _norm_op(real)):
+        if not re.search(r'\((HL|DE|BC|I[XY][^)]*|0X[0-9A-F]+|\d+)\)|LDIR|LDDR|LDI|LDD|^RLD|^RRD|^PUSH', _norm_op(real)):
             return 'Routine %s: `%s` at %s touches no memory; cite the instruction that writes the screen or attributes' % (addr, real, at)
     return None
 
@@ -828,7 +884,8 @@ def cmd_dis(a, stages):
 
 TOOLS_TEXT = """## Tools you already have (free: they count no attempt). Do not write a disassembler, a snapshot reader or a caller search.
 - `python tools/runner.py -d FOLDER dis ADDR [COUNT]` or `dis LO-HI [--to FILE]`: the snapshot's instructions.
-- `python tools/runner.py -d FOLDER refs ADDR [--to FILE]`: every CALL, JP and 16-bit load of ADDR in the snapshot (its callers).
+- `python tools/runner.py -d FOLDER refs ADDR [--to FILE]`: every CALL, JP and 16-bit load or store of ADDR in the snapshot, each
+  marked code ref / data read / data write / immediate / stack load / self-modifying operand (its callers, readers, writers).
 - `python nexclash.py scan SNAPSHOT --rzx RECORDING --range 0xLO-0xHI --writers`: which code writes a memory range in the
   recording (a figure routine that draws to a back buffer is found this way; the survey lists screen writers only).
 - `python tools/runner.py -d FOLDER dryrun [--start KEYS] [--keys K,K] [--pass ADDR]`: the pace inputs in the simulator (B2's
@@ -836,9 +893,6 @@ TOOLS_TEXT = """## Tools you already have (free: they count no attempt). Do not 
 - `python tools/runner.py -d FOLDER back --to STAGE --reason WHY`: a stage passed wrongly (e.g. on a stale build): run it again.
 - In your own Python: `from nexclash import simrun; from skoolkit.snapshot import Snapshot; mem = simrun.addr_view(Snapshot.get(PATH))`
   is the 64K memory as a list; `simrun.disasm(mem, addr)` -> (text, length)."""
-REF_OPS = dict([(0xCD, 'CALL'), (0xC3, 'JP')] + [(0xC4 + 8 * i, 'CALL %s,' % c) for i, c in enumerate('NZ Z NC C PO PE P M'.split())]
-               + [(0xC2 + 8 * i, 'JP %s,' % c) for i, c in enumerate('NZ Z NC C PO PE P M'.split())]
-               + [(0x01, 'LD BC,'), (0x11, 'LD DE,'), (0x21, 'LD HL,')])
 
 
 def stage_lessons(stage, facts, rows, top=6):
@@ -878,14 +932,19 @@ def hex_operands(op):
     return re.sub(r'(?<![0-9A-Za-z])(\d{3,5})(?![0-9A-Za-z])', lambda m: '0x%04X' % int(m.group(1)) if int(m.group(1)) > 255 else m.group(1), op)
 
 
-def refs(mem, target, lo=0x4000):
-    """[(address, text)] of every byte pattern in RAM that is an instruction naming `target`. A pattern inside data is listed
-    too: check a line with `dis` before relying on it."""
-    tl, th, out = target & 0xFF, target >> 8, []
-    for a in range(lo, 0xFFFE):
-        if mem[a + 1] == tl and mem[a + 2] == th and mem[a] in REF_OPS:
-            out.append((a, '%s 0x%04X' % (REF_OPS[mem[a]], target)))
-    return out
+def refs(mem, target, lo=0x4000, smc=()):
+    """[(address, kind, text)] of every byte pattern in RAM that is an instruction naming `target` (nexclash.codescan.refs:
+    CALL / JP, LD A,(nn) / LD (nn),A, LD HL / BC / DE / SP / IX / IY with (nn), LD SP,nn ...). smc: the survey's self-modifying
+    census [[instruction, byte offset, writer, 'opcode' | 'operand'], ...]: a written target byte is listed with its writer. A
+    pattern inside data is listed too: check a line with `dis` before relying on it."""
+    from nexclash import codescan
+    out = codescan.refs(mem, target, lo)
+    for ins, off, by, *part in smc:
+        if ins + off == target:
+            part = part[0] if part else 'operand'
+            out.append((ins, 'self-modifying ' + part, '%s byte %d of the instruction at 0x%04X, written in play by 0x%04X' % (
+                part, off, ins, by)))
+    return sorted(set(out))
 
 
 def _emit(a, lines):
@@ -903,8 +962,13 @@ def cmd_refs(a, stages):
         print('refs: no RUN.json with a snapshot in %s' % a.dir)
         return 2
     _, mem = snapshot_view({'run': run})
-    got = refs(mem, int(a.addr, 0))
-    return _emit(a, ['0x%04X  %s' % x for x in got] or ['no CALL, JP or 16-bit load of 0x%04X (it may be reached by a table or a computed jump)' % int(a.addr, 0)])
+    try:
+        smc = (json.load(open(os.path.join(a.dir, 'survey', 'survey.json'), encoding='utf-8')).get('code') or {}).get('self_modifying') or ()
+    except (OSError, ValueError):
+        smc = ()
+    got = refs(mem, int(a.addr, 0), smc=smc)
+    return _emit(a, ['0x%04X  %-22s %s' % x for x in got] or
+                 ['no CALL, JP or 16-bit load or store of 0x%04X (it may be reached by a table, a computed jump or (HL))' % int(a.addr, 0)])
 
 
 # Words that say the answer did not come from the user: chosen by the assistant, a standing instruction, silence (trials 2026-12).
@@ -4158,6 +4222,21 @@ def selfcheck_path():
         with open(os.path.join(t, 'games', 'zed.md'), 'a') as f:
             f.write('- Open call 41000 -> 50000: code-only, none seen. Read: prints the table. Disposition: not yet (stage B1)\n')
         want(_a0_notes(ctx) is None, 'A0: every open call named with its level, still not a pass: %r' % (_a0_notes(ctx) or '')[:120])
+        # the runner fills what it knows in place of the template's own lines (open calls, machine count, snapshot facts)
+        saved = [(q, open(q, encoding='utf-8').read()) for q in (os.path.join(t, 'games', 'zed.md'), os.path.join(ctx['rundir'], 'survey', 'survey.md'))]
+        open(os.path.join(t, 'games', 'zed.md'), 'w', encoding='utf-8').write(template)
+        with open(os.path.join(ctx['rundir'], 'survey', 'survey.md'), 'w') as f:
+            f.write('# Survey\nMachine   : 48K\nPC        : 32955 (0x80BB) - RAM\nInterrupts: IM 1, DI, I = 0x3F\n'
+                    'Stack     : SP 65360 (0xFF50); top words\nBorder    : 0\n## Plain conversion\n- zed.nex: tail at 0x5B00; boot: OK\n')
+        msg = _a0_notes(ctx) or ''
+        got = open(os.path.join(t, 'games', 'zed.md'), encoding='utf-8').read()
+        want('- Open call 41000 -> 50000 (0xA028 -> 0xC350): none.' in got and '<site>' not in got and '- Machine-played calls: 1' in got
+             and '48K; PC 32955 (0x80BB); IM 1' in got and 'Plain: zed.nex: tail at 0x5B00' in got and '# <game> (48K,' in got,
+             'A0: the runner did not fill the template lines it knows: ' + got[:900])
+        want(re.search(r'line \d+: ', msg) and 'not yet (stage N)' in msg, 'A0: the template message names no line: ' + msg)
+        want('- Approved:' not in template, 'the notes template still has an Approved line for A0 to fill (A1 writes it)')
+        for q, body in saved:
+            open(q, 'w', encoding='utf-8').write(body)
         # B1: every open call below machine-played needs a disposition; `not safe` stops for the user; entry needs disassembly
         want('Disposition:` must start' in (need(_open_disposed) or ''), 'B1: an open call without a disposition passed')
         for disp, ok in (('not safe: the hook NOPs the plotter stores for every caller', 'NEED'),
@@ -4185,6 +4264,10 @@ def selfcheck_path():
                     '- Approved: 2026-12-14, defaults, but change 3 to one colour per type\n')
         want(need(_a1_approved) is None, 'A1: a written answer still needs the user')
         want('no technique card' in (_a1_plan(ctx) or ''), 'A1: an unknown card id was accepted')
+        real = json.load(open(os.path.join(ROOT, 'docs', 'techniques', 'index.json'), encoding='utf-8'))[0]['id']
+        for chosen in ('%s (exec.game_reads_r true: 0x8000 LD A,R). Rejected: patch.other-card (no)' % real,):
+            pl = '# Zed\n\n## Patch plan (STANDARD 4-5)\n- Chosen: %s.\n- Blitter evaluation: not used\n' % chosen
+            want(_a1_plan(ctx, pl) is None, 'A1: the Chosen form knowledge.py eligible prints was refused: %s' % _a1_plan(ctx, pl))
         # B2 notes and record
         notes = os.path.join(t, 'games', 'zed.md')
         for line, ok in (('- Blitter evaluation: <used | not used because ...>', False), ('- Blitter evaluation: not evaluated', False),
@@ -4346,15 +4429,23 @@ def selfcheck_path():
         want('snapshot holds' in routine_problems('- Routine 0x9938: figure plotter. Evidence: 0x9938 LD (HL),A\n', fake), 'evidence that is not in the snapshot passed')
         want('not one of' in routine_problems('- Routine 0x9938: sprite thing. Evidence: 0x9938 XOR (HL)\n', fake), 'an unknown role passed')
         want('touches no memory' in routine_problems('- Routine 0x9000: other. Evidence: 0x9000 INC H\n', fake), 'evidence that touches no memory passed')
-        want('guesses plotter (read the code)' in _call_sites({'routines': [{'routine': 9, 'pixel_bytes': 5, 'role': 'plotter', 'not_reached': [7]}]})[0][2],
-             'an open call states the survey\'s role as a fact')
+        fake2 = {0x7D14: 'RLD', 0x7D20: 'PUSH DE'}.get           # RLD writes (HL); a PUSH run fills or copies the screen
+        want(routine_problems('- Routine 0x7D14: screen copier. Evidence: 0x7D14 RLD\n- Routine 0x7D20: rectangle filler. Evidence: 0x7D20 PUSH DE\n',
+                              fake2) is None, 'RLD / PUSH evidence refused as touching no memory')
+        want('reads figure plotter from a code signature (read the code)' in _call_sites({'routines': [{'routine': 9, 'pixel_bytes': 5, 'role': 'figure plotter', 'not_reached': [7]}]})[0][2]
+             and 'role unknown' in _call_sites({'routines': [{'routine': 9, 'pixel_bytes': 5, 'role': 'unknown', 'not_reached': [7]}]})[0][2],
+             'an open call states the survey\'s role as a fact, or names "unknown" as a role')
         want(_same_op('LD (23695),A', 'LD (0x5C8F),A') and not _same_op('LD (23695),A', 'LD (0x5C8E),A'), 'number spelling in evidence')
         want(controls_question({'inputs': 'none responded'}, None) and not controls_question({'inputs': 'none responded'}, 'Q A')
              and not controls_question({'inputs': 'Q A O P'}, None) and not controls_question({'inputs': 'none responded'}, 'unknown'),
              'the controls question: asked only when no key responded and the user gave none')
         m = [0] * 0x10000
         m[0x8000:0x8003], m[0x8010:0x8013], m[0x8020:0x8023] = [0xCD, 0x38, 0x99], [0xCA, 0x38, 0x99], [0x21, 0x38, 0x99]
-        want([x[1] for x in refs(m, 0x9938)] == ['CALL 0x9938', 'JP Z, 0x9938', 'LD HL, 0x9938'], 'refs: %s' % refs(m, 0x9938))
+        m[0x8030:0x8033], m[0x8040:0x8044], m[0x8050:0x8054] = [0x32, 0x38, 0x99], [0xED, 0x5B, 0x38, 0x99], [0xFD, 0x22, 0x38, 0x99]
+        want([x[1:] for x in refs(m, 0x9938)] == [('code ref', 'CALL 0x9938'), ('code ref', 'JP Z, 0x9938'), ('immediate', 'LD HL,0x9938'),
+                                                 ('data write', 'LD (0x9938),A'), ('data read', 'LD DE,(0x9938)'), ('data write', 'LD (0x9938),IY')],
+             'refs: %s' % refs(m, 0x9938))
+        want(refs(m, 0x8031, smc=[[0x8030, 1, 0x7000]])[-1][1] == 'self-modifying operand', 'refs: a written operand byte')
         want(hex_operands('LD (24343),A') == 'LD (0x5F17),A' and hex_operands('LD A,255') == 'LD A,255' and hex_operands('JR 39224') == 'JR 0x9938',
              'dis prints addresses in hex')
         want('refs ADDR' in TOOLS_TEXT and 'dis LO-HI' in TOOLS_TEXT, 'the tools block names dis and refs')

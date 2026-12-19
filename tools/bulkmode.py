@@ -120,6 +120,25 @@ def design_asks(notes):
     return asks, other, None
 
 
+NEGATED = re.compile(r'(?i)\b(?:no|none|without|not|never|nor|free of|lacks?|zero)\b.*?(?=[,.;:()]|\bbut\b|$)'
+                     r'|\b\w+[ -](?:free|less)\b')
+
+
+def hint_text(text):
+    """The notes text the hint words are looked for in: without the `Design asks` and `Rejected:` parts (they name asks and
+    cards on purpose), dotted card ids (patch.outline-x), code spans, and negated mentions ("no outlines", "without bullets",
+    "outline-free"): only a word that says the game HAS the thing parks it."""
+    out = []
+    for line in (text or '').splitlines():
+        if re.match(r'\s*[-*]\s*Design asks:', line):
+            continue
+        line = line.split('Rejected:')[0]
+        line = re.sub(r'`[^`]*`', ' ', line)
+        line = re.sub(r'\b[a-z0-9]+(?:\.[a-z0-9-]+)+\b', ' ', line)
+        out.append(NEGATED.sub(' ', line))
+    return '\n'.join(out)
+
+
 def questions(notes, answers):
     """The open questions that park a bulk game at A1: asks with no standing answer, `other:` items, the notes' `- Question:`
     lines, hint words the plan did not declare, and an approved default the plan already says it cannot meet."""
@@ -131,12 +150,14 @@ def questions(notes, answers):
            'this game)' % (a, ASKS[a]) for a in sorted(asks) if ASKS[a] not in keys]
     out += ['other: %s' % o for o in other]
     out += ['question: %s' % q for q in fields(notes, 'Question') if q]
-    scan = section(notes, 'Observations') + '\n' + section(notes, 'Patch plan')
-    scan = '\n'.join(line for line in scan.splitlines() if not re.match(r'\s*[-*]\s*Design asks:', line))
+    scan = hint_text(section(notes, 'Observations') + '\n' + section(notes, 'Patch plan'))
     for a, pat in sorted(HINTS.items()):
         m = re.search(pat, scan, re.I)
         if m and a not in asks:
-            out.append('%s: the notes say "%s" but `Design asks` does not list %s' % (a, m.group(0), a))
+            line = next(x for x in scan.splitlines() if re.search(pat, x, re.I)).strip()
+            out.append('%s: the notes say "%s" (in: %s) but `Design asks` does not list %s. If the game has it, add %s to `- Design '
+                       'asks:`; if it does not, say so in words the check skips ("no %s", "without %s") or drop the word'
+                       % (a, m.group(0), line[:120], a, a, m.group(0).lower(), m.group(0).lower()))
     for n in sorted(set(int(x) for x in re.findall(r'(?mi)^\s*[-*]\s*Default\s+([1-5])\s*:\s*not covered', notes or ''))):
         out.append('default %d: the plan says it is not covered; the standing answers approved it' % n)
     return out, None
@@ -814,6 +835,13 @@ def selfcheck():
     want(q and len(q) == 1 and q[0].startswith('outlines'), 'an ask with no standing answer did not park: %r' % q)
     q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter and the bullets').replace('- Chosen', '- Design asks: none\n- Chosen'), a)
     want(q and 'bullets' in q[0], 'an undeclared effect in the notes did not park: %r' % q)
+    for said in ('the game has no bullets', 'outline-free figures', 'without outlines or particles', 'card patch.outline-sprites',
+                 '`outline`', 'a plotter. Rejected: patch.beam-chase (bullets drawn by the ULA)'):
+        q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter; ' + said).replace('- Chosen', '- Design asks: none\n- Chosen'), a)
+        want(q == [], 'a negated or quoted mention parked: %r -> %r' % (said, q))
+    q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter; no score but outlines round each figure').replace(
+        '- Chosen', '- Design asks: none\n- Chosen'), a)
+    want(q and 'outlines' in q[0] and 'Design asks' in q[0], 'a real outline mention did not park: %r' % q)
     q, _ = questions(notes.replace('- Chosen', '- Design asks: none\n- Question: is the boss a sprite?\n- Chosen'), a)
     want(q == ['question: is the boss a sprite?'], 'a Question line did not park: %r' % q)
     rec = put_record(notes, a)
