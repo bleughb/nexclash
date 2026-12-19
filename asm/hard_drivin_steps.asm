@@ -1,11 +1,12 @@
-; Hard Drivin' (128K), route 2a "steps" (prototype hd4): every original update runs as N sub-steps (N = 1, 2, 4;
-; s = log2 N) at 28 MHz, each advancing game time by 1 / N, so the controls are read and the view drawn N times an
+; Hard Drivin' (128K), route 2a "steps" (prototype hd4): every original update runs as N sub-steps (N = 1, 2, 4, 5,
+; 10; k = its index) at 28 MHz, each advancing game time by 1 / N, so the controls are read and the view drawn N times an
 ; update at the original's game speed, paced to real time. games/hard_drivin.md "Route 2" has the design; the
 ; reference rules are nexclash/hard_drivin.py (Spec, the "steps" section), which verify_steps checks this code against.
 ;
 ; - Sub-steps: the driver (CALL t_drv replaces CALL 0x9E34 at 0x9E2F and 0xFC4C) runs N x (PUSH CONT; JP 0x9E34). The
 ;   car physics' accumulations are divided by N (8-bit fractions kept here, not in game RAM: positions, angles,
-;   heading, speed, skid velocity, steering; relaxation toward the road with C = 75 / 41 at N = 2 / 4); counters,
+;   heading, speed, skid velocity, steering; sub-step i adds rate x w_tab[k][i], the N shares of 256 summing to 256;
+;   relaxation toward the road with C = 75 / 41 / 33 / 17 at N = 2 / 4 / 5 / 10); counters,
 ;   traffic, timers, gravity, the clock flash and manual gear shifts run once per update through one-byte gates the driver writes
 ;   (g_first / g_last); N = 1 = the original game byte for byte.
 ; - Pace (real time): each original update = UPD_L = 10 frames x 311 lines (5 updates = one lap-clock second). A
@@ -13,9 +14,9 @@
 ;   render's tick site D6FE. Sub-step i's view is copied no earlier than sbase + (i + 1) x UPD_L / N (off_tab), then
 ;   only while the beam is below the view (lines 128..262: no tear); late: no wait (the debt carried by the absolute
 ;   schedule), capped at DEBTCAP at the driver entry; resync (x_live = 0) at boot, on a plain update and at 9E12.
-; - N (adaptive): from c_sub = the last update's busy lines per sub-step (waits excluded) with hysteresis: from N = 4
-;   stay at 4 while c <= C4ST, else 2 while c <= C2ST, else 1; from 1 / 2 up to 4 only when c <= C4UP, to 2 when
-;   c <= C2UP (from 1) / C2ST (staying at 2). n_force (0 = none) fixes N (the verify's fixed-N cases).
+; - N (adaptive): from c_sub = the last update's busy lines / N (waits excluded) with hysteresis: the first rung of
+;   lad_tab (10 (off: N10_ON), 5, 4, 2) with c_sub <= its 'stay' threshold (CxST) when the rung is at or below the current N, else
+;   <= its 'up' threshold (CxUP); none: 1. n_force (0 = none) fixes N (the verify's fixed-N cases).
 ; - Time-out update (950B = 4, 91DC = 950C = 950D = 0): PLAIN pass-through (page unmapped, JP 9E34 with the loop's
 ;   return address): the original update exactly, so its escape (A3ED POP / POP) leaves nothing of the driver behind.
 ; - 9E12 (CALL F487 -> CALL T_ESC): x_live := 0; inside the driver every data patch back, the incoming speed.
@@ -28,7 +29,11 @@
 ; - Exact speedups (in the driver; outside it the ROM side runs the original): Z80N MUL for the object multiply's
 ;   shift-add (C541 -> C588) and the clip multiply's 8 x 8 path (D030 -> CFBE), every register / flag as the
 ;   original; the view copy by zxnDMA (128 rows of 32 bytes, 28 MHz), then the original's last row from DE07 (its
-;   registers, DE49 / DE4F and its inner CALL's stack word as the original).
+;   registers, DE49 / DE4F and its inner CALL's stack word as the original). Phase 2: the projection D6E3 (h_proj:
+;   kv / zv kept in the page by kvset / h_shift; the divide's 8-iteration path when the dividend < the divisor, the
+;   stack residue rebuilt as the original leaves it), the cull scan 9F0D (h_cull: IY walk, the original's stage 2
+;   verbatim) and the clip multiply CEF2 on MUL on every path (h_cef2; |b| = 8000h on 16 x 16 runs the original).
+; - N ladder: N10_ON = 0 (owner 2026-11-24): the rung 10 is off (its thresholds kept, x 0); the Spec keeps N = 10.
 ; - Heading blend (display only; bl_on, default 1): the render's camera matrix interpolated toward the next heading
 ;   unit by the heading's fraction A9A5 (h_blend at 9EE3), the game's matrix back after the render (h_rpost).
 ; Memory: the hook page PG_CODE in MMU slot 1 (0x2000-0x3FFF) for the whole driver. Each site calls / jumps to a
@@ -57,6 +62,12 @@ C4ST    EQU 660                         ; lines a sub-step: 4 x 660 + 4 band wai
 C4UP    EQU 600                         ; 4 x 600 + 224 = 2624 = 84 %
 C2ST    EQU 1350                        ; 2 x 1350 + 112 = 2812 = 90 %
 C2UP    EQU 1200                        ; 2 x 1200 + 112 = 2512 = 81 %
+C5ST    EQU 572                         ; N = 5 / 10 (views 2 / 1 frames apart, every target at the same beam line:
+C5UP    EQU 522                         ; the band wait a constant lag, not a cost a view): 92 % / 84 % of UPD_L / N
+C10ST   EQU 286
+C10UP   EQU 261
+N10_ON  EQU 0                           ; the N = 10 rung: off (owner 2026-11-24: JNext 17 / 860 updates over 10.3 frames,
+                                        ; worst 29.4, after cheap N = 10 picks); 1 = on. Its thresholds then 0: never picked
 C_INIT  EQU 1000                        ; c_sub before any measurement: N = 2
 
 ; trampoline slots (8 bytes each; the same addresses on both sides)
@@ -91,7 +102,10 @@ T_RMEXIT EQU SH+32*8
 T_MUL8  EQU SH+33*8
 T_MUL88 EQU SH+34*8
 T_BLEND EQU SH+35*8
-T_END   EQU SH+36*8
+T_PROJ  EQU SH+36*8
+T_CULL  EQU SH+37*8
+T_CEF2  EQU SH+38*8
+T_END   EQU SH+39*8
 
         ORG 0x2000
 
@@ -132,9 +146,9 @@ drv:    ld (d_sp),sp                    ; S: (S) = the loop's return address (9E
         ld (x_live),a                   ; the pace resyncs at the next entry
         ld (in_drv),a
         inc a
-        ld (hs_n),a                     ; (spec: N = 1, s = 0)
+        ld (hs_n),a                     ; (spec: N = 1, k = 0)
         dec a
-        ld (hs_s),a
+        ld (hs_k),a
         ld hl,(d_sp)                    ; (S) = the loop's return address, as CALL 9E34 left it
         ld de,(hs_ret)
         ld (hl),e
@@ -150,6 +164,7 @@ drv:    ld (d_sp),sp                    ; S: (S) = the loop's return address (9E
         ld a,3
         nextreg 0x07,3                  ; the logic at 28 MHz
         ld (g_spd),a
+        call kvset                      ; h_proj's k from the shift stub
         ; ---- pace: the line clock, this update's schedule base
         call clk
         ld (busy0),hl
@@ -182,70 +197,56 @@ drv:    ld (d_sp),sp                    ; S: (S) = the loop's return address (9E
         ld a,(n_force)                  ; (a test override; 0 = none)
         or a
         jr nz,.tn
-        ld hl,(c_sub)                   ; adaptive, with hysteresis
-        ld a,(n_cur)
-        cp 4
-        jr z,.f4
-        ld de,C4UP+1                    ; from 1 / 2: up to 4?
+        ld a,(n_cur)                    ; adaptive: the first rung of lad_tab (10, 5, 4, 2) whose threshold c_sub
+        ld c,a                          ; meets: 'stay' for a rung at or below the current N, else 'up'; none: 1
+        ld hl,lad_tab
+.lad:   ld a,(hl)                       ; the rung's N (0: the end)
         or a
-        sbc hl,de
-        add hl,de
-        ld a,4
-        jr c,.got
-        ld a,(n_cur)
-        cp 2
-        ld de,C2ST+1                    ; staying at 2
-        jr z,.f2
-        ld de,C2UP+1                    ; from 1 up to 2
-.f2:    or a
-        sbc hl,de
-        add hl,de
-        ld a,2
-        jr c,.got
-        ld a,1
-        jr .got
-.f4:    ld de,C4ST+1
+        jr z,.n1
+        push hl
+        inc hl                          ; -> stay + 1
+        cp c
+        jr c,.st
+        jr z,.st
+        inc hl
+        inc hl                          ; -> up + 1
+.st:    ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld hl,(c_sub)
         or a
-        sbc hl,de
-        add hl,de
-        ld a,4
+        sbc hl,de                       ; c_sub < threshold + 1: this N
+        pop hl
         jr c,.got
-        ld de,C2ST+1
-        or a
-        sbc hl,de
+        ld de,5
         add hl,de
-        ld a,2
-        jr c,.got
-        ld a,1
+        jr .lad
+.n1:    ld a,1
 .got:   ld (n_cur),a
 .tn:    ld (hs_n),a
-        push af
-        ld hl,n_cnt-1                   ; statistics: updates at N = 1 / 2 / 4 (n_cnt + N - 1, bytes x 2)
-        ld e,a
+        ld hl,k_tab                     ; k = the index of N in 1, 2, 4, 5, 10
+        ld b,0
+.k:     cp (hl)
+        jr z,.s0
+        inc hl
+        inc b
+        jr .k
+.s0:    ld a,b
+        ld (hs_k),a
+        ld e,b
         ld d,0
+        ld hl,n_cnt                     ; statistics: updates at N = 1 / 2 / 4 / 5 / 10 (words, by k)
         add hl,de
         add hl,de
-        dec hl                          ; n_cnt + 2 (N - 1)
         inc (hl)
         jr nz,.sc
         inc hl
         inc (hl)
-.sc:    pop af
-        ld b,0                          ; s
-        srl a
-        jr z,.s0
-.s1:    inc b
-        srl a
-        jr nz,.s1
-.s0:    ld a,b
-        ld (hs_s),a
-        ld e,b
-        ld d,0
-        ld hl,c_tab
+.sc:    ld hl,c_tab
         add hl,de
         ld a,(hl)
         ld (hs_c),a
-        ld hl,st_tab                    ; throttle words: step = 500 >> s, limit = 7500 + step
+        ld hl,st_tab                    ; throttle words: step = 500 / N, limit = 7500 + step
         add hl,de
         add hl,de
         ld e,(hl)
@@ -259,14 +260,28 @@ drv:    ld (d_sp),sp                    ; S: (S) = the loop's return address (9E
         xor a
         ld (hs_i),a
         ; ---- a sub-step: the gates for hs_i, (S) = CONT, the game's registers, JP 9E34
-.sub:   ld a,(hs_i)                     ; 'first' gates: open on sub-step 0
+.sub:   ld a,(hs_k)                     ; this sub-step's share of 256: hs_w = w_tab[10 k + i]
+        ld e,a
+        add a,a
+        add a,a
+        add a,e
+        add a,a
+        ld hl,hs_i
+        add a,(hl)
+        ld e,a
+        ld d,0
+        ld hl,w_tab
+        add hl,de
+        ld a,(hl)
+        ld (hs_w),a
+        ld a,(hs_i)                     ; 'first' gates: open on sub-step 0
         ld hl,g_first
         ld b,G_FIRSTN
         call setg
         ld a,(hs_n)                     ; 'last' gates: open on sub-step N-1
         ld b,a
         ld a,(hs_i)
-        inc a
+.gl:    inc a
         sub b                           ; 0 on the last
         ld hl,g_last
         ld b,G_LASTN
@@ -315,13 +330,8 @@ cont:   ld (d_sp),sp
         jr nc,.cp
         ld hl,0
 .cp:    ld (cost),hl
-        ld a,(hs_s)
-        or a
-        jr z,.cs
-.cr:    srl h
-        rr l
-        dec a
-        jr nz,.cr
+        ld a,(hs_n)
+        call div8                       ; c_sub = cost / N
 .cs:    ld (c_sub),hl
         ld hl,(lclk)
         ld (t_exit),hl
@@ -360,6 +370,19 @@ restore:
         ld (0xA6A8),hl
         ret
 
+; div8: HL = HL / A (unsigned, 1 <= A <= 127). AF, BC lost
+div8:   ld c,a
+        xor a
+        ld b,16
+.l:     add hl,hl
+        rla
+        cp c
+        jr c,.n
+        sub c
+        inc l
+.n:     djnz .l
+        ret
+
 ; clk: the line clock. HL = lclk advanced by the lines since the last reading (one unseen wrap at most: callers are
 ; under a frame apart while the clock is live); (lprev) = this reading (0 = the first pixel row .. 310). AF, BC, DE lost
 clk:    ld bc,0x243B
@@ -396,15 +419,18 @@ clk:    ld bc,0x243B
         ld (lclk),hl
         ret
 
-; pace_view: before sub-step hs_i's copy: wait until lclk >= sbase + off_tab[s][i], then until the beam is in
+; pace_view: before sub-step hs_i's copy: wait until lclk >= sbase + off_tab[k][i], then until the beam is in
 ; BAND0..BAND1; the waited lines go to wsum. Gives up after 65536 polls (no line counter). AF, BC, DE, HL lost
 pace_view:
         call clk
         ld (w0),hl
-        ld a,(hs_s)
+        ld a,(hs_k)
+        ld e,a
         add a,a
         add a,a
-        add a,a                         ; s x 8
+        add a,e
+        add a,a
+        add a,a                         ; k x 20
         ld e,a
         ld a,(hs_i)
         add a,a
@@ -460,10 +486,13 @@ poll:   call clk
         or l
         ret
 
-off_tab:
-        dw UPD_L, 0, 0, 0                                       ; s = 0
-        dw UPD_L/2, UPD_L, 0, 0                                 ; s = 1
-        dw UPD_L/4, UPD_L/2, (3*UPD_L)/4, UPD_L                 ; s = 2
+off_tab:                                ; sub-step i's view: (i + 1) x UPD_L / N lines after sbase (10 words a k)
+        dw UPD_L, 0, 0, 0, 0, 0, 0, 0, 0, 0                     ; N = 1
+        dw UPD_L/2, UPD_L, 0, 0, 0, 0, 0, 0, 0, 0               ; N = 2
+        dw UPD_L/4, UPD_L/2, (3*UPD_L)/4, UPD_L, 0, 0, 0, 0, 0, 0       ; N = 4
+        dw UPD_L/5, (2*UPD_L)/5, (3*UPD_L)/5, (4*UPD_L)/5, UPD_L, 0, 0, 0, 0, 0     ; N = 5 (2 frames apart)
+        dw UPD_L/10, (2*UPD_L)/10, (3*UPD_L)/10, (4*UPD_L)/10, (5*UPD_L)/10        ; N = 10 (1 frame apart)
+        dw (6*UPD_L)/10, (7*UPD_L)/10, (8*UPD_L)/10, (9*UPD_L)/10, UPD_L
 
 ; ---- tick: the render's site D6FE (CALL D77D -> CALL T_TICK; page side here, inside the driver) ----------------
 tick:   ld (t_sp),sp
@@ -512,7 +541,7 @@ h_bounce:
         ld (g_sp),sp
         ld sp,STK
         push af
-        ld a,(hs_s)
+        ld a,(hs_k)
         or a
         jr z,.orig
         push bc
@@ -543,7 +572,7 @@ h_bounce:
         ret
 .orig:  pop af
         ld sp,(g_sp)
-        jp 0xA834                       ; the pos site: s = 0 there too (the original)
+        jp 0xA834                       ; the pos site: N = 1 there too (the original)
 
 ; ---- h_rmap: 9E88 CALL E92E (CALL T_RMAP), everywhere: the update's OUTs to 7FFD (9E7C / 9E86, the sound bank
 ; around EA60) set MMU slot 1 back to ROM on the Next; inside the driver the page is mapped again here (the hooks
@@ -603,23 +632,64 @@ g_last:
 G_LASTN EQU ($-g_last)/4
 
 sw_tab: db 4,2,4,1                      ; (unused: the prototype's switching variant; kept, the bytes = hd4's)
-c_tab:  db 0,75,41                      ; relaxation constant by s (x/256)
-st_tab: dw 500,250,125                  ; throttle step by s
+k_tab:  db 1,2,4,5,10                   ; N by k
+c_tab:  db 0,75,41,33,17                ; relaxation constant by k (x/256): (1 - C/256)^N ~ 1/2
+st_tab: dw 500,250,125,100,50           ; throttle step by k: 500 / N
+lad_tab:                                ; the adaptive ladder: N, stay (or down) threshold + 1, up threshold + 1
+        db 10 : dw N10_ON*(C10ST+1),N10_ON*(C10UP+1)     ; (N10_ON 0: c_sub < 0 never: the rung is skipped)
+        db 5 : dw C5ST+1,C5UP+1
+        db 4 : dw C4ST+1,C4UP+1
+        db 2 : dw C2ST+1,C2UP+1
+        db 0
+w_tab:                                  ; sub-step i's share of 256 by k (10 bytes a k): floor(256 (i + 1) / N)
+        db 0,0,0,0,0,0,0,0,0,0          ; - floor(256 i / N); a row sums to 256 (N = 1: unused, the original runs)
+        db 128,128,0,0,0,0,0,0,0,0
+        db 64,64,64,64,0,0,0,0,0,0
+        db 51,51,51,51,52,0,0,0,0,0
+        db 25,26,25,26,26,25,26,25,26,26
 
 ; ---- common entry / exit of the physics hooks (JP / CALL from the site; game SP saved, own stack) -----------------
-; mkinc: inc24 = (DE << 8) >> s (arithmetic). AF, BC lost
-mkinc:  ld c,0
-        ld a,(hs_s)
-        or a
+; mkinc: inc24 = DE (signed) x hs_w (this sub-step's share of 256, <= 128), 24-bit signed. AF, BC, DE lost
+mkinc:  ld a,(hs_w)
+        ld c,a                          ; C = w
+        ld b,d                          ; B: the sign
+        bit 7,d
+        jr z,.p
+        xor a                           ; |DE| (8000h stays 8000h, unsigned)
+        sub e
+        ld e,a
+        ld a,0
+        sbc a,d
+        ld d,a
+.p:     push hl
+        ld h,d                          ; H = |DE| hi
+        ld d,c
+        mul d,e                         ; DE = lo x w
+        ld a,e
+        ld (inc24),a                    ; P0
+        ld l,d
+        ld d,h
+        ld e,c
+        mul d,e                         ; DE = hi x w
+        ld a,l
+        add a,e
+        ld e,a                          ; P1
+        ld a,d
+.ac:    adc a,0
+        ld d,a                          ; P2
+        pop hl
+        bit 7,b
         jr z,.st
-        ld b,a
-.l:     sra d
-        rr e
-        rr c
-.dj:    djnz .l
-.st:    ld a,c
+        ld a,(inc24)                    ; P = -P (24-bit)
+        neg
         ld (inc24),a
-        ld (inc24+1),de
+        ld a,0
+        sbc a,e
+        ld e,a
+        ld a,0
+        sbc a,d
+        ld d,a
+.st:    ld (inc24+1),de
         ret
 
 ; fcheck16: DE = the game's value V; IX = fraction record (F, SH lo, SH hi, valid): V != SH or not valid -> F = 0x80
@@ -693,7 +763,7 @@ acc8:   ld e,(hl)
 h_pos:  ld (g_sp),sp
         ld sp,STK
         push af
-        ld a,(hs_s)
+        ld a,(hs_k)
         or a
         jr z,.orig
         push bc
@@ -731,7 +801,7 @@ h_pos:  ld (g_sp),sp
 h_ang:  ld (g_sp),sp
         ld sp,STK
         push af
-        ld a,(hs_s)
+        ld a,(hs_k)
         or a
         jp z,.orig
         push bc
@@ -760,7 +830,7 @@ h_ang:  ld (g_sp),sp
 .t2:    ld bc,0x960E
         ld de,0xA9A4
         call ang1
-        ; heading [A990:A9A5:F_HD] += (A9A3:A9A6 << 8) >> s
+        ; heading [A990:A9A5:F_HD] += (A9A3:A9A6) x w
         ld a,(0xA9A6)
         ld e,a
         ld a,(0xA9A3)
@@ -807,7 +877,7 @@ h_ang:  ld (g_sp),sp
 ang1:   ld a,(relax)
         or a
         jr nz,.rx
-        ld a,(de)                       ; inc = (s8(rate) << 8) >> s
+        ld a,(de)                       ; inc = s8(rate) x w
         ld e,a
         rla
         sbc a,a
@@ -897,7 +967,7 @@ h_vpost:
         ld (g_sp),sp
         ld sp,STK
         push af
-        ld a,(hs_s)
+        ld a,(hs_k)
         or a
         jr z,.x
         ld a,(0x965D)
@@ -927,7 +997,7 @@ h_vpost:
         ld sp,(g_sp)
         jp 0xA88B                       ; (the site's CALL pushed A796, as CALL A88B)
 
-; vax: HL = velocity word, DE = its V0, IX = record: d = vel - V0; vel := V0; [vel:F] += (d << 8) >> s
+; vax: HL = velocity word, DE = its V0, IX = record: d = vel - V0; vel := V0; [vel:F] += d x w
 vax:    push hl
         ld a,(de)
         ld c,a
@@ -970,7 +1040,7 @@ h_speed:
         push hl
         push ix
         ld (sp_new),hl
-        ld a,(hs_s)
+        ld a,(hs_k)
         or a
         jr z,.clr
         ld a,(0x965D)
@@ -1040,7 +1110,7 @@ h_speed:
 h_stm:  ld (g_sp),sp
         ld sp,STK
         push af
-        ld a,(hs_s)
+        ld a,(hs_k)
         or a
         jr z,.orig
         push de
@@ -1054,7 +1124,7 @@ h_stm:  ld (g_sp),sp
 h_stp:  ld (g_sp),sp
         ld sp,STK
         push af
-        ld a,(hs_s)
+        ld a,(hs_k)
         or a
         jr z,.orig
         push de
@@ -1069,7 +1139,7 @@ h_steer:                                ; AF, DE pushed; DE = the step
         push bc
         push hl
         push ix
-        call mkinc                      ; inc24 = (step << 8) >> s (|inc| <= 7680: 16 bits)
+        call mkinc                      ; inc24 = step x w (|inc| <= 3840: 16 bits)
         ld a,(0x96AC)
         ld e,a
         ld ix,fr_st
@@ -1230,7 +1300,10 @@ h_shift:
         inc a
         jr z,.ok
         ld (n_clamp),a
-.ok:    ld a,(sh_which)
+.ok:    ld a,b                          ; kv := the stub's ADD HL,HL count (h_proj)
+        dec a
+        ld (kv),a
+        ld a,(sh_which)
         or a
         jr nz,.two
         ld a,(in_drv)
@@ -1374,6 +1447,684 @@ h_mul88:
         mul d,e
 .lh:    ld l,h
         jp 0xCFBE
+
+; ---- h_proj: D6E3 PUSH AF; PUSH BC; PUSH DE (JP), in the driver: the projection rewritten (D6E3-D7F5 + the D743
+; glue + the D77D divides): offset sext(A / H / L) << k by BSLA (k = kv: the shift stub's ADD HL,HL count, set by
+; h_shift / h_shift2 / the driver entry), x / y / z sums with the original's flags; the divide inline: HL < DE
+; (q < 256: the top 8 quotient bits provably 0) runs only the original's low 8 iterations, else D77D verbatim. The
+; 9C slot (968F) as the original: x, y words or C, 80h, E, D (z < 0 / overflow); the 3 stack-residue words the
+; original leaves below the frame rebuilt per path (D6ED / DE / D701 / D71B / D71F / D751 / z). A'F' as the
+; original. The line-clock tick of D6FE (T_TICK) first (once a projection; the original ticks when z >= 0).
+h_proj: ld (t_sp),sp
+        ld sp,STK
+        push af
+        push bc
+        push de
+        push hl
+        call clk
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ld sp,(t_sp)
+        push af                         ; D6E3-D6E6
+        push bc
+        push de
+        push hl
+        ld c,a
+        ld a,(kv)
+        ld b,a                          ; B = k
+        ld a,c
+        add a,a
+        sbc a,a
+        ld d,a
+        ld e,c
+        bsla de,b
+        ld hl,(0xA960)
+        add hl,de                       ; z
+        bit 7,h
+        jp nz,.zneg
+        ld (zv),hl
+        pop hl
+        push hl                         ; H = x offset, L = y offset
+        ld c,l
+        ld a,h
+        add a,a
+        sbc a,a
+        ld e,h
+        ld d,a
+        bsla de,b
+        ld hl,(0xA95C)
+        and a
+        adc hl,de                       ; x, flags as D743's ADC
+        push af                         ; S-2 = AF_x (as D6FA)
+        jp p,.xp
+        xor a
+        sub l
+        ld l,a
+        sbc a,a
+        sub h
+        ld h,a
+.xp:    ld de,(zv)
+        and a
+        sbc hl,de
+        add hl,de
+.dxt:  jp nc,.dxbig                   ; HL >= DE: q >= 256, the original's 16 iterations
+        ex af,af'                       ; q < 256: D7CB on (its EX AF,AF': the low 8 iterations on the caller's A')
+        add hl,hl
+        sbc hl,de
+        jr nc,.dxf0
+        add hl,de
+.dxf0: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dxf1
+        add hl,de
+.dxf1: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dxf2
+        add hl,de
+.dxf2: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dxf3
+        add hl,de
+.dxf3: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dxf4
+        add hl,de
+.dxf4: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dxf5
+        add hl,de
+.dxf5: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dxf6
+        add hl,de
+.dxf6: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dxf7
+        add hl,de
+.dxf7: rla
+        cpl
+        ld l,a
+        ex af,af'                       ; (D7F8 EX AF,AF': A'F' = the low byte, flags as the original)
+        ld h,0
+        jp .dxdone
+.dxbig: ld a,l                         ; D77D verbatim (overflow exits -> .ovx)
+        ld l,h
+        ld h,0
+        and a
+        sbc hl,de
+        jp nc,.ovx
+        add hl,de
+        rla
+        adc hl,hl
+        and a
+        sbc hl,de
+        jp nc,.ovx
+        add hl,de
+        rla
+        adc hl,hl
+        sbc hl,de
+        jr nc,.dxa0
+        add hl,de
+.dxa0: rla
+        adc hl,hl
+        sbc hl,de
+        jr nc,.dxa1
+        add hl,de
+.dxa1: rla
+        adc hl,hl
+        sbc hl,de
+        jr nc,.dxa2
+        add hl,de
+.dxa2: rla
+        adc hl,hl
+        sbc hl,de
+        jr nc,.dxa3
+        add hl,de
+.dxa3: rla
+        adc hl,hl
+        sbc hl,de
+        jr nc,.dxa4
+        add hl,de
+.dxa4: rla
+        adc hl,hl
+        sbc hl,de
+        jr nc,.dxa5
+        add hl,de
+.dxa5: rla
+        adc hl,hl
+        sbc hl,de
+        jr nc,.dxa6
+        add hl,de
+.dxa6: rla
+        ex af,af'
+        add hl,hl
+        sbc hl,de
+        jr nc,.dxb0
+        add hl,de
+.dxb0: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dxb1
+        add hl,de
+.dxb1: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dxb2
+        add hl,de
+.dxb2: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dxb3
+        add hl,de
+.dxb3: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dxb4
+        add hl,de
+.dxb4: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dxb5
+        add hl,de
+.dxb5: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dxb6
+        add hl,de
+.dxb6: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dxb7
+        add hl,de
+.dxb7: rla
+        cpl
+        ld l,a
+        ex af,af'
+        cpl
+        ld h,a
+.dxdone:
+
+        pop af
+        jp p,.xq
+        ld a,0x80
+        sub l
+        ld l,a
+        ld a,0
+        sbc a,h
+        ld h,a
+        jp .xs
+.xq:    ld de,0x80
+        add hl,de
+.xs:    ex de,hl                        ; DE = x result
+        ld a,(0x968F)
+        ld l,a
+        ld h,0x9C
+        ld (hl),e
+        inc l
+        ld (hl),d
+        inc l
+        push hl                         ; (S-2 rewritten below)
+        ld a,c
+        add a,a
+        sbc a,a
+        ld d,a
+        ld e,c
+        bsla de,b
+        ld hl,(0xA95E)
+        and a
+        adc hl,de                       ; y
+        pop bc                          ; BC = slot + 2
+        push af                         ; S-2 = AF_y (as D714)
+        jp p,.yp
+        xor a
+        sub l
+        ld l,a
+        sbc a,a
+        sub h
+        ld h,a
+.yp:    ld de,(zv)
+        and a
+        sbc hl,de
+        add hl,de
+.dyt:  jp nc,.dybig                   ; HL >= DE: q >= 256, the original's 16 iterations
+        ex af,af'                       ; q < 256: D7CB on (its EX AF,AF': the low 8 iterations on the caller's A')
+        add hl,hl
+        sbc hl,de
+        jr nc,.dyf0
+        add hl,de
+.dyf0: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dyf1
+        add hl,de
+.dyf1: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dyf2
+        add hl,de
+.dyf2: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dyf3
+        add hl,de
+.dyf3: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dyf4
+        add hl,de
+.dyf4: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dyf5
+        add hl,de
+.dyf5: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dyf6
+        add hl,de
+.dyf6: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dyf7
+        add hl,de
+.dyf7: rla
+        cpl
+        ld l,a
+        ex af,af'                       ; (D7F8 EX AF,AF': A'F' = the low byte, flags as the original)
+        ld h,0
+        jp .dydone
+.dybig: ld a,l                         ; D77D verbatim (overflow exits -> .ovy)
+        ld l,h
+        ld h,0
+        and a
+        sbc hl,de
+        jp nc,.ovy
+        add hl,de
+        rla
+        adc hl,hl
+        and a
+        sbc hl,de
+        jp nc,.ovy
+        add hl,de
+        rla
+        adc hl,hl
+        sbc hl,de
+        jr nc,.dya0
+        add hl,de
+.dya0: rla
+        adc hl,hl
+        sbc hl,de
+        jr nc,.dya1
+        add hl,de
+.dya1: rla
+        adc hl,hl
+        sbc hl,de
+        jr nc,.dya2
+        add hl,de
+.dya2: rla
+        adc hl,hl
+        sbc hl,de
+        jr nc,.dya3
+        add hl,de
+.dya3: rla
+        adc hl,hl
+        sbc hl,de
+        jr nc,.dya4
+        add hl,de
+.dya4: rla
+        adc hl,hl
+        sbc hl,de
+        jr nc,.dya5
+        add hl,de
+.dya5: rla
+        adc hl,hl
+        sbc hl,de
+        jr nc,.dya6
+        add hl,de
+.dya6: rla
+        ex af,af'
+        add hl,hl
+        sbc hl,de
+        jr nc,.dyb0
+        add hl,de
+.dyb0: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dyb1
+        add hl,de
+.dyb1: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dyb2
+        add hl,de
+.dyb2: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dyb3
+        add hl,de
+.dyb3: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dyb4
+        add hl,de
+.dyb4: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dyb5
+        add hl,de
+.dyb5: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dyb6
+        add hl,de
+.dyb6: rla
+        add hl,hl
+        sbc hl,de
+        jr nc,.dyb7
+        add hl,de
+.dyb7: rla
+        cpl
+        ld l,a
+        ex af,af'
+        cpl
+        ld h,a
+.dydone:
+
+        pop af
+        jp p,.yq
+        ld a,0x40
+        sub l
+        ld l,a
+        ld a,0
+        sbc a,h
+        ld h,a
+        ld a,l
+        ld (bc),a
+        inc c
+        ld a,h
+        ld (bc),a
+        ld bc,0xD71F                    ; residue, y < 0: S-2 = D71F, S-4 = z, S-6 = z
+        ld de,(zv)
+        ld h,d
+        ld l,e
+.rn:    push bc
+        push de
+        push hl
+        ld hl,6
+        add hl,sp
+        ld sp,hl
+        jp .fin
+.yq:    ld de,0x40
+        add hl,de
+        ld a,l
+        ld (bc),a
+        inc c
+        ld a,h
+        ld (bc),a
+        ld de,0xD71B                    ; y >= 0: S-4 = D71B, S-6 = D751
+        ld hl,0xD751
+.res:   dec sp
+        dec sp
+        push de
+.rs:    push hl
+        ld hl,6
+        add hl,sp
+        ld sp,hl
+.fin:   ld a,(0x968F)
+        add a,5
+        ld (0x968F),a
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ret
+.zneg:  pop hl                          ; z < 0: C0, 80h, E0, D0; residue D6ED, DE0, D751
+        pop de
+        pop bc
+        push bc
+        push de
+        push hl
+        ld a,(0x968F)
+        ld l,a
+        ld h,0x9C
+        ld (hl),c
+        inc l
+        ld (hl),0x80
+        inc l
+        ld (hl),e
+        inc l
+        ld (hl),d
+        ld hl,0xD6ED
+        push hl
+        push de
+        ld hl,0xD751
+        push hl
+        ld hl,6
+        add hl,sp
+        ld sp,hl
+        jp .fin
+.ovx:   ld hl,6                         ; x overflow: [AF_x, HL0, DE0, BC0, AF0]: C0 at SP+6; DE = z
+        add hl,sp
+        ld c,(hl)
+        ld a,(0x968F)
+        ld l,a
+        ld h,0x9C
+.os:    ld (hl),c
+        inc l
+        ld (hl),0x80
+        inc l
+        ld (hl),e
+        inc l
+        ld (hl),d
+        ld hl,0xD751
+        pop af                          ; S = x sign (S-2 keeps AF_x)
+        jp p,.ox0
+        ld hl,(zv)                      ; x < 0: S-6 = z
+.ox0:   ld de,0xD701
+        jp .res
+.ovy:   dec c                           ; y overflow: BC = slot + 2 (slot + 0 = x low already), DE = z
+        ld a,0x80
+        ld (bc),a
+        inc c
+        ld a,e
+        ld (bc),a
+        inc c
+        ld a,d
+        ld (bc),a
+        ld hl,0xD751
+        pop af                          ; S = y sign
+        jp p,.oy0
+        ld hl,(zv)
+.oy0:   ld de,0xD71B
+        jp .res
+
+; ---- h_cull: 9F0D LD HL,(968B) (JP), in the driver: the cull scan 9F0D-9F6B (the object table walk: SP = the entry,
+; POP x; end marker H = 80h; |x - A988|, then |z - A98C|, |y - A98A| within 19h00h by the SBC-with-CP-carry tests)
+; with the table pointer in IY (saved / restored), the stride in DE and A988 in BC across entries (BC reloaded
+; after a stage-2 reject only after the end test, as the original's 9F24): the same tests, stores and flags.
+; 968B written at the exits: accept -> 9F6E (SP = the entry + 6), end marker -> 9EFE (SP = the entry + 2).
+h_cull: ld (cu_iy),iy
+        ld iy,(0x968B)
+        ld de,(0xA954)
+.nxb:   add iy,de                       ; (after a stage-2 reject / at entry: BC loaded after the end test)
+        ld sp,iy
+        pop hl
+        ld a,h
+        cp 0x80
+        jr z,.end
+        ld (0xA94E),hl
+        ld bc,(0xA988)
+        jr .t1
+.nx:    add iy,de
+        ld sp,iy
+        pop hl
+        ld a,h
+        cp 0x80
+        jr z,.end
+        ld (0xA94E),hl
+.t1:    ld a,0x19
+        sbc hl,bc
+        jp pe,.nx
+        cp h
+        jp m,.nx
+        neg
+        cp h
+        jp p,.nx
+        ld (0xA956),hl                  ; 9F37-9F68 verbatim, rejects -> .r2
+        pop de
+        pop hl
+        ld (0xA952),hl
+        ld bc,(0xA98C)
+        sbc hl,bc
+        jp pe,.r2
+        cp h
+        jp p,.r2
+        neg
+        cp h
+        jp m,.r2
+        ld (0xA95A),hl
+        ld hl,(0xA98A)
+        ex de,hl
+        ld (0xA950),hl
+        sbc hl,de
+        jp pe,.r2
+        cp h
+        jp m,.r2
+        neg
+        cp h
+.cp:    jp p,.r2
+        ld (0xA958),hl
+        ld (0x968B),iy                  ; accept: 968B; SP = the entry + 6 already, BC = A98C
+.ax:    ld iy,(cu_iy)
+        jp 0x9F6E
+.r2:    ld de,(0xA954)
+        jp .nxb
+.end:   ld (0x968B),iy                  ; the end marker: 968B (A94E: the last entry's x, stored in the loop)
+        ld iy,(cu_iy)
+        jp 0x9EFE
+
+; ---- h_cef2: CEF2 LD A,H; XOR D; PUSH AF (JP), in the driver: the clip multiply CEF2 (signed HL x DE -> HL:DE) on
+; Z80N MUL in every path: the sign word pushed, |HL| / |DE| as CFCE (BC = the last negative operand), the CALL CFCE
+; return word (CEFC) left below it, then the product P = |a| x |b| with the original's path registers: 8 x 8 (D030):
+; HL = 0; 8 x 16 (CFDF): C = 0, HL = P >> 16; 16 x 16 (CF06): BC = 0, IX = DE = P low; then CFBE (POP AF, sign).
+h_cef2: ld a,h
+        xor d
+        push af
+        push hl                         ; the residue word below: CEFC
+        ld hl,0xCEFC
+        ex (sp),hl
+        inc sp
+        inc sp
+        bit 7,h                         ; CFCE
+        jr z,.p1
+        ld b,h
+        ld c,l
+        ld hl,0
+        and a
+        sbc hl,bc
+.p1:    ex de,hl
+        bit 7,h
+        jr z,.p2
+        ld b,h
+        ld c,l
+        ld hl,0
+        and a
+        sbc hl,bc
+.p2:    ld a,d                          ; DE = |a|, HL = |b|
+        or a
+        jr nz,.dh
+        ld a,h
+        or a
+        jr nz,.s16
+        ld d,l                          ; 8 x 8
+        mul d,e
+.lh:    ld l,h
+        jp 0xCFBE
+.dh:    ld a,h
+        or a
+        jr nz,.w16
+        ld a,l                          ; |b| < 256: big = DE
+        ld l,e
+        ld h,d
+        ld e,a
+.s16:   ld c,0                          ; 8 x 16: s = E, big = HL
+        ld a,e
+        ld d,h
+        mul d,e                         ; s x H
+        ex de,hl                        ; HL = s x H; E = L
+        ld d,a
+        mul d,e                         ; s x L
+        ld a,d
+        add a,l
+        ld d,a
+        ld a,h
+.ac:    adc a,0
+        ld l,a
+        ld h,0
+        jp 0xCFBE
+.w16:   bit 7,h                         ; |b| = 8000h: the original's loop drops b's bit 15 (CF0D): itself
+        jp nz,0xCF06
+        ld b,h                          ; 16 x 16: BC = b, DE = a
+        ld c,l
+        ld (mtmp),de
+        ld d,l
+        mul d,e                         ; bl x al
+        ld (cm_lo),de
+        ld de,(mtmp)
+        ld d,b
+        mul d,e                         ; bh x al
+        ex de,hl
+        ld de,(mtmp)
+        ld e,c
+        mul d,e                         ; ah x bl
+        add hl,de                       ; mid (17 bits)
+        ld a,0
+        adc a,a
+        ld (cm_c),a
+        ld de,(mtmp)
+        ld e,b
+        mul d,e                         ; ah x bh
+        ld (cm_hi),de
+        ld de,(cm_lo)
+        ld a,d
+        add a,l
+        ld d,a                          ; DE = P low
+        ld a,h
+        adc a,0
+        ld l,a
+        ld a,(cm_c)
+        adc a,0
+        ld h,a
+        ld bc,(cm_hi)
+        add hl,bc                       ; HL = P high
+        ld bc,0
+        ld ixh,d
+        ld ixl,e
+        jp 0xCFBE
+
+; kvset: kv := the stub 91BA's ADD HL,HL count (driver entry). AF, B, HL lost
+kvset:  ld hl,0x91BA
+        ld b,0
+.l:     ld a,(hl)
+        cp 0x29
+        jr nz,.e
+        inc b
+        inc hl
+        ld a,b
+        cp 5
+        jr c,.l
+.e:     ld a,b
+        ld (kv),a
+        ret
 
 ;  ---- heading blend (display only), all N in the driver: 9EE3 LD A,(A949) (JP), right after the render built its
 ; camera matrix A96B-A973 (D1A5 from the byte angles A94B-A94D, copied from A962-A96A). d = A9A5 - 80h (the heading's
@@ -1520,9 +2271,10 @@ mtmp:   dw 0
 ; ---- hook state (Spec's names) -----------------------------------------------------------------------------------
 hstate:
 hs_n:   db 1
-hs_s:   db 0
+hs_k:   db 0                            ; the index of N in 1, 2, 4, 5, 10 (0: N = 1, the original path)
 hs_i:   db 0
 hs_c:   db 0
+hs_w:   db 0                            ; sub-step hs_i's share of 256 (w_tab)
 hs_ret: dw 0
 ; fraction records: F, SH lo, SH hi, valid (spec: SH None = not valid)
 fr_px:  db 0x80,0,0,0
@@ -1568,15 +2320,21 @@ busy0:  dw 0                            ; lclk at this driver entry
 t_exit: dw 0                            ; lclk at the last driver exit
 wsum:   dw 0                            ; lines waited in this update
 cost:   dw 0                            ; the last update's busy lines
-c_sub:  dw C_INIT                       ; ... per sub-step (cost >> s)
+c_sub:  dw C_INIT                       ; ... per sub-step (cost / N)
 n_cur:  db 2                            ; the adaptive N (hysteresis state)
 w0:     dw 0
 tgt:    dw 0
 pcnt:   dw 0
-n_cnt:  ds 8                            ; updates at N = 1, 2, (3), 4 (words)
+n_cnt:  ds 10                           ; updates at N = 1, 2, 4, 5, 10 (words)
 n_cap:  dw 0                            ; entries over the debt cap
 n_esc:  dw 0                            ; 9E12 reached inside the driver
 t_sp:   dw 0
+kv:     db 0                            ; the shift stub 91BA's ADD HL,HL count (h_proj's k)
+zv:     dw 0                            ; h_proj: z
+cu_iy:  dw 0                            ; h_cull: the game's IY
+cm_lo:  dw 0                            ; h_cef2: 16 x 16 partial products
+cm_hi:  dw 0
+cm_c:   db 0
 e_sp:   dw 0
 m_sp:   dw 0
 code_end:
@@ -1665,6 +2423,12 @@ code_end:
         jp h_mul88
         ORG T_BLEND
         jp h_blend
+        ORG T_PROJ
+        jp h_proj
+        ORG T_CULL
+        jp h_cull
+        ORG T_CEF2
+        jp h_cef2
         ORG T_END
         ORG 0x3D00
         ds 0x3FFE-0x3D00
@@ -1769,6 +2533,19 @@ r_drv:  nextreg 0x51,PG_CODE            ; -> the page's t_drv+4: jp drv
         ds T_BLEND-$
         ld a,(0xA949)                   ; 9EE3's instruction
         jp 0x9EE6
+        ds T_PROJ-$
+        push af                         ; D6E3's instructions
+        push bc
+        push de
+        jp 0xD6E6
+        ds T_CULL-$
+        ld hl,(0x968B)                  ; 9F0D's instruction
+        jp 0x9F10
+        ds T_CEF2-$
+        ld a,h                          ; CEF2's instructions
+        xor d
+        push af
+        jp 0xCEF5
         ds T_END-$
 r_end:
         ENT

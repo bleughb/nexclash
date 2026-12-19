@@ -1,0 +1,18 @@
+{
+ "id": "lesson.restoring-divide-short-path",
+ "kind": "method",
+ "claim": "A 16-iteration restoring divide whose dividend is below its divisor has a quotient under 256: its first 8 iterations only shift, so a hook may run just the low 8 (the original's own loop tail) and stay exact.",
+ "limit": "Exact only with every register the original's loop leaves set as it would (A, flags, A'F' if the loop uses EX AF,AF'); otherwise run the original.",
+ "evidence": [
+  {
+   "game": "games/hard_drivin.md",
+   "text": "Projection D6E3 rewritten with the divide D77D's 8-iteration path when HL < DE: all 161,554 recorded projections + 40k random + 1,152 edges equal (all registers but R, A'F' too); with the glue, 96k T an update saved",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": ["divide", "restoring", "quotient", "iterations", "fast path", "projection", "Z80"],
+ "review": "extracted",
+ "as_of": "0.1.7"
+}

@@ -47,7 +47,8 @@
   "asm/matchday_v23_hooks.asm"
  ],
  "shared_data": [
-  "asm/lib/dzx0.inc"
+  "asm/lib/dzx0.inc",
+  "asm/lib/nxb_reader.asm"
  ],
  "rebuild": {
   "args": [
@@ -185,7 +186,7 @@
   },
   {
    "name": "v23",
-   "version": "2.3",
+   "version": "2.4",
    "args": [
     "--altrom-fill",
     "whole"
@@ -250,55 +251,59 @@
     },
     "sprites": {
      "file": "match_day_sprites.nex",
-     "md5": "c2af178d812ee50fdd5cafad7c60d964"
+     "md5": "d6a87c450139413a05360f14f680a39f"
     },
     "sprites_loading": {
      "file": "match_day_sprites_loading.nex",
-     "md5": "a622ff6cac984cac27ac812c9eea3e5a"
+     "md5": "a66d6fe108946ed83821dbdf9fca00b9"
     },
     "enhanced": {
      "file": "match_day_enhanced.nex",
-     "md5": "aeaaee9ca72e8e4624585fe9b1be3545"
+     "md5": "474b4a02a6a2b70eb5a2b3e425ab78e1"
     },
     "enhanced_loading": {
      "file": "match_day_enhanced_loading.nex",
-     "md5": "d241f5e8c5c95a5309ae8715816c172f"
+     "md5": "0761b0c6af1fc8e8b553e19a89acd2ad"
     },
     "sprites_scenery": {
      "file": "match_day_sprites_scenery.nex",
-     "md5": "71f5d8e787b394178245e1e6aacc6ace"
+     "md5": "6c916dd0aa648a9f10740df88c45e425"
     },
     "sprites_scenery_loading": {
      "file": "match_day_sprites_scenery_loading.nex",
-     "md5": "a4aace8024e946911b0f0c91b99b71f9"
+     "md5": "1f0c68f1cbba298e5bddb0aaf5e65c02"
     },
     "enhanced_scenery": {
      "file": "match_day_enhanced_scenery.nex",
-     "md5": "93352ce675d6ce295797be84c3f663f6"
+     "md5": "cca582f36a2720bf39cc8aa55234b2a1"
     },
     "enhanced_scenery_loading": {
      "file": "match_day_enhanced_scenery_loading.nex",
-     "md5": "699df3caf3a50bd5f5f15ea67a9c9aad"
+     "md5": "74a148718481a3fb907ee326ea928263"
     },
     "sprites_scenery_still": {
      "file": "match_day_sprites_scenery_still.nex",
-     "md5": "7208b8ecabc7eb703b0246934b881c02"
+     "md5": "27ba0d2c05c77781293e234bc882c223"
     },
     "sprites_scenery_still_loading": {
      "file": "match_day_sprites_scenery_still_loading.nex",
-     "md5": "148a7f5c03ee4cf1f70e7df1770979a5"
+     "md5": "760904a21d868252bdf556c6458e1192"
     },
     "enhanced_scenery_still": {
      "file": "match_day_enhanced_scenery_still.nex",
-     "md5": "d3b982ee25666d4d1a3aed719443d162"
+     "md5": "03f86ea8d2b0643b08444a133034ae1d"
     },
     "enhanced_scenery_still_loading": {
      "file": "match_day_enhanced_scenery_still_loading.nex",
-     "md5": "8ee356cb99e98d6ca6568978203e6bd1"
+     "md5": "6ba1d89a12af58bbb87c779c31f56e04"
+    },
+    "pack": {
+     "file": "match_day.nxb",
+     "md5": "9d21e38af818857319402c6d11f30ea0"
     }
    },
    "proof": "each look (Enhanced colours, Painted scenery, both) on both recordings IDENTICAL as 2.1's verifier proves it (registers with R, game memory, screen writes, sprite pixels, the pace targets, IM 1 handler), with Layer 2's write window and the painted pages modelled; after every match-loop pass the shown Layer 2 equals the painting at the game's camera row for row, the crowd rows the painted tiles where the copier put the game's (its placement checked against the ULA), every palette bank its kit shades and the painted colours; unit tests + controls; negatives (X scroll, crowd skipped, kit colours replaced by their shadows) detected; both options off = 2.2 (c2af178d, with the picture a622ff6c)",
-   "note": "Match Day 2.3 (owner's painted look, 2026-12-01): engine matchday_v23, NEXCLASH_REWORK=matchday_v23 with --altrom-fill whole. Both options off = matchday_v21's build (2.2) byte for byte; Enhanced colours (the painted players: row tables, a 16-entry palette bank per team pair with the kit shades) and Painted scenery (the painted pitch and crowd on Layer 2 at the game's camera) are byte changes in banks 2.2 already lists, disjoint. Inputs: the owner's paintings (approved pitch 2026-12-01 14:18, figures 14:27, crowd tiles 14:21) and the published patch's loading picture. games/match_day.md \"2.3\".",
+   "note": "Match Day 2.4 (2026-12-16; 2.3, the owner's painted look, 2026-12-01): engine matchday_v23, NEXCLASH_REWORK=matchday_v23 with --altrom-fill whole. Both options off = matchday_v21's build (2.2) with bank 11 listed, all zeros. Enhanced colours (the painted players: row tables, a 16-entry palette bank per team pair with the kit shades) and Painted scenery (the painted pitch and crowd on Layer 2 at the game's camera) are byte changes in banks every build lists, disjoint. 2.4: the painting is not in the build: it is the one entry of the picture pack match_day.nxb (codec nxc.match-day-pitch-zx0@1), read at start-up through the shared reader in bank 11's lower page; without it the game plays as with the option off. Inputs: the owner's paintings (approved pitch 2026-12-01 14:18, figures 14:27, crowd tiles 14:21) and the published patch's loading picture. games/match_day.md \"2.3\", \"2.4\".",
    "env": {
     "NEXCLASH_REWORK": "matchday_v23"
    }
@@ -309,7 +314,7 @@
   "engine_col": "matchday (match_day.md)",
   "build": "rework v23 (`--altrom-fill whole` + NEXCLASH_REWORK=matchday_v23; 2.3 test copy: both options off = 2.2): sprites c2af178d. Superseded, rebuilt only: match_day_sprites.nex f7a8e6ad (1.0), rework v2 fc855f72 (2.0); rework v21 = the published 2.2",
   "software": "RZX IDENTICAL (2 recordings), unit PASS",
-  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; round 1 (6188bacd): printer buffer overwritten by NEXLOAD (both builds), slowdown, dark fill - fixed in round 2, untested",
+  "hardware": "KS3: 2.4 played by the owner 2026-12-16 (test build, the pack's path written in), good; KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; round 1 (6188bacd): printer buffer overwritten by NEXLOAD (both builds), slowdown, dark fill - fixed in round 2, untested",
   "next": "the owner's look at 2.3 (painted players, painted pitch), then hardware"
  },
  "checks": [

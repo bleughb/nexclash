@@ -884,6 +884,9 @@ setup_enh:
         call .pal
         nextreg 0x43,0
         nextreg 0x69,0x80
+        nextreg 0x57,PACK_PAGE  ; Painted scenery: the seven backdrops from the pack, when its line is on and the loader
+        call nxb_run            ; found the pack (nxb_run keeps the stub's slot 6 and its stack)
+        nextreg 0x57,21         ; the stub's upper page
         ret
 .pal:   ld a,b
         nextreg 0x43,a
@@ -904,3 +907,198 @@ pb_copy:
         defs 256,0
 setup_end:
         SAVEBIN "tsf_setup.bin",setup,setup_end-setup
+
+
+; ---- Painted scenery: the picture pack reader, page PACK_PAGE (bank 42's lower page) at slot 7 while it runs ----
+; The seven backdrops are not in the .nex: their pages (38 to 79) are zero there, and they are in the .nxb beside the patch
+; (docs/formats/NXB.md), read by the shared reader (lib/nxb_reader.asm), whose path the loader writes into nxb_path (INF1
+; nxb=... 42:1024) when Painted scenery is on and the pack passed its menu check. An entry is a backdrop: kind 0 (a game
+; place), number 0 to 6 (the set's B00 to B06), codec nxc.layer2-256x192-zx0@1: six u16 lengths, then six ZX0 streams,
+; stream k the picture's lines 32k to 32k+31 (an 8K page) in Enhanced colours' Layer 2 palette numbers (a length of 0: the
+; strip all colour 0). All seven are read once, at start-up, from the set-up (Enhanced only), never in play. An entry is
+; read whole into pages 16 to 19 (banks 8 and 9: no build lists them) at slots 3 to 6, so the job refuses one over 32K,
+; and each stream is unpacked into its backdrop page at slot 2. Any failure: that backdrop's pages stay zero (as with no
+; pack: the blocks on black), and the rest are read.
+PACK_PAGE EQU 84
+PK_HEAD   EQU 12                ; an entry's six stream lengths
+PK_MAX    EQU 4*8192            ; the most an entry may be: the buffer pages the job lets the reader fill
+N_BG      EQU 7
+        ORG 0xE000
+NXB_MAXE  EQU 8
+NXB_BUF   EQU 16
+NXB_STACK EQU 0x0000
+        INCLUDE "lib/nxb_reader.asm"
+pk_on:  db 0                    ; 1: Painted scenery on (the option's build sets it)
+pk_s2:  db 0                    ; slots 2 and 3 as the job found them
+pk_s3:  db 0
+pk_num: db 0                    ; the entry being read
+pk_pg:  db 0                    ; its first page
+pk_end: dw 0                    ; where its stream must end
+
+; nxb_job (nxb_run calls it from the set-up): every backdrop, if Painted scenery is on and the pack is there.
+nxb_job:
+        ld a,(pk_on)
+        or a
+        ret z                   ; Painted scenery off
+        call nxb_avail
+        ret c                   ; no pack
+        ld a,0x52
+        call nxb_nrd
+        ld (pk_s2),a
+        ld a,0x53
+        call nxb_nrd
+        ld (pk_s3),a
+        ld b,0
+.e:     push bc
+        call pk_entry
+        pop bc
+        inc b
+        ld a,b
+        cp N_BG
+        jr nz,.e
+        ld a,(pk_s3)
+        nextreg 0x53,a
+        ld a,(pk_s2)
+        nextreg 0x52,a
+        ret
+
+; pk_entry: B = the entry's number. Its picture into its pages, or nothing (a failure marks it, never read again).
+; Slots 3 to 6 first back as the job found them, so that no page is at two slots while the reader fills the buffer.
+pk_entry:
+        ld a,(pk_s3)
+        nextreg 0x53,a
+        ld a,(nxb_m6)
+        nextreg 0x56,a
+        ld a,(nxb_m4)
+        nextreg 0x54,a
+        ld a,(nxb_m5)
+        nextreg 0x55,a
+        ld a,b
+        ld (pk_num),a
+        add a,a
+        ld c,a
+        add a,a
+        add a,c                 ; 6 pages a backdrop
+        add a,BG_PAGE
+        ld (pk_pg),a
+        ld c,b
+        ld b,0
+        ld hl,0                 ; kind 0: a game place
+        call nxb_find
+        ret c
+        ld hl,(nxb_ent+10)
+        ld a,h
+        or l
+        jp nz,nxb_fail
+        ld hl,(nxb_ent+8)
+        ld de,PK_MAX+1
+        or a
+        sbc hl,de
+        jp nc,nxb_fail          ; more than the buffer the job allows
+        ld de,PK_HEAD           ; the least: the six lengths
+        call nxb_load
+        ret c
+        ld a,(nxb_m6)           ; slot 6 off the buffer first: no page at two slots
+        nextreg 0x56,a
+        nextreg 0x53,NXB_BUF    ; the entry at 0x6000
+        nextreg 0x54,NXB_BUF+1
+        nextreg 0x55,NXB_BUF+2
+        nextreg 0x56,NXB_BUF+3
+        call pk_check
+        jp c,nxb_fail
+        call pk_unpack
+        ret nc
+        call pk_clear           ; a stream that does not give its page: no picture
+        jp nxb_fail
+
+; pk_check: the six lengths adding up to the entry less PK_HEAD. Carry if not.
+pk_check:
+        ld ix,0x6000
+        ld hl,PK_HEAD
+        ld b,6
+.l:     ld e,(ix+0)
+        ld d,(ix+1)
+        add hl,de
+        ret c
+        inc ix
+        inc ix
+        djnz .l
+        ld de,(nxb_ent+8)
+        or a
+        sbc hl,de
+        ret z                   ; (NC)
+        scf
+        ret
+
+; pk_unpack: stream k into page pk_pg + k at slot 2; each must give exactly 8K and end where its length says (a length
+; of 0: the page all colour 0). Carry if one does not.
+pk_unpack:
+        ld hl,0x6000+PK_HEAD
+        ld ix,0x6000
+        ld a,(pk_pg)
+        ld b,6
+.s:     push bc
+        push af
+        nextreg 0x52,a
+        ld e,(ix+0)
+        ld d,(ix+1)
+        ld a,d
+        or e
+        jr nz,.z
+        push hl
+        ld hl,0x4000
+        ld de,0x4001
+        ld (hl),a
+        ld bc,0x1FFF
+        ldir
+        pop hl
+        jr .n
+.z:     push hl
+        add hl,de
+        ld (pk_end),hl
+        pop hl
+        ld de,0x4000
+        call dzx0
+        ld a,d
+        cp 0x60
+        jr nz,.no
+        ld a,e
+        or a
+        jr nz,.no
+        ld de,(pk_end)
+        or a
+        sbc hl,de
+        jr nz,.no
+        add hl,de
+.n:     pop af
+        inc a
+        pop bc
+        inc ix
+        inc ix
+        djnz .s
+        or a
+        ret
+.no:    pop af
+        pop bc
+        scf
+        ret
+
+; pk_clear: the entry's six pages back to zero.
+pk_clear:
+        ld a,(pk_pg)
+        ld b,6
+.p:     nextreg 0x52,a
+        ld hl,0x4000
+        ld de,0x4001
+        ld (hl),0
+        push bc
+        ld bc,0x1FFF
+        ldir
+        pop bc
+        inc a
+        djnz .p
+        ret
+        INCLUDE "lib/dzx0.inc"
+pk_code_end:
+        ASSERT pk_code_end <= 0xFF00          ; the reader's stack above it
+        SAVEBIN "tsf_pack.bin",0xE000,pk_code_end-0xE000
