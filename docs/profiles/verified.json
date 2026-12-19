@@ -473,8 +473,10 @@
    "game": "Army Moves",
    "doc": "army_moves.md",
    "nex": {
-    "sprites": "fd03197076dc02dd70516a8219e63c3d",
-    "loading": "a2edd6afce2aadb34e6153895fc8080c"
+    "sprites": "339146b333d69d2cb4f67c531dd2f4df",
+    "loading": "2c74cfb04153a1228fac583507f8d3e2",
+    "painted": "e5e277a8b0521da527272427ef2d396d",
+    "painted_loading": "7344b10503d29f42fc116bbc5905296e"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -486,8 +488,10 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "sprites": "fd03197076dc02dd70516a8219e63c3d",
-      "loading": "a2edd6afce2aadb34e6153895fc8080c"
+      "sprites": "339146b333d69d2cb4f67c531dd2f4df",
+      "loading": "2c74cfb04153a1228fac583507f8d3e2",
+      "painted": "e5e277a8b0521da527272427ef2d396d",
+      "painted_loading": "7344b10503d29f42fc116bbc5905296e"
      },
      "grade": "machine-played"
     },
@@ -498,12 +502,14 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "sprites": "fd03197076dc02dd70516a8219e63c3d",
-      "loading": "a2edd6afce2aadb34e6153895fc8080c",
-      "enhanced": "d4036a0470468377c53bca4081678ce6",
-      "enhanced_loading": "bda41aa5c62aff2f85d682f619d2976e",
-      "enhanced_nobd": "0e37f4e69cd92db2e3fd78eb943bb158",
-      "enhanced_nobd_loading": "f7a264a5f3933c6fcc855f245faf3861"
+      "sprites": "339146b333d69d2cb4f67c531dd2f4df",
+      "loading": "2c74cfb04153a1228fac583507f8d3e2",
+      "painted": "e5e277a8b0521da527272427ef2d396d",
+      "painted_loading": "7344b10503d29f42fc116bbc5905296e",
+      "enhanced": "d4d728269649f14d94fd10255d850825",
+      "enhanced_loading": "0a764c8efc01e60e2b0da5bb03c44f50",
+      "enhanced_painted": "0751cede9adfed8e8049d56422848b79",
+      "enhanced_painted_loading": "9bd94a9cec4cf3425222e278d13cc53d"
      },
      "rework": true,
      "grade": "machine-played",
@@ -520,8 +526,10 @@
    "game": "Army Moves",
    "doc": "army_moves.md",
    "nex": {
-    "sprites": "9cae1a74081d383abf61eb5a632ab598",
-    "loading": "dbc50e3871a40e9f063e48b6c278c64d"
+    "sprites": "7126c65c77882a21a717f5af72e4566a",
+    "loading": "5cd987dac52e279811205acda75e3bff",
+    "painted": "748d1937e0494f52f4193c92c9d6a1eb",
+    "painted_loading": "3c7c7262896ac3f3f8230e65f4e0ef3f"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -533,8 +541,10 @@
      "args": [],
      "proof": "rebuild only",
      "nex": {
-      "sprites": "9cae1a74081d383abf61eb5a632ab598",
-      "loading": "dbc50e3871a40e9f063e48b6c278c64d"
+      "sprites": "7126c65c77882a21a717f5af72e4566a",
+      "loading": "5cd987dac52e279811205acda75e3bff",
+      "painted": "748d1937e0494f52f4193c92c9d6a1eb",
+      "painted_loading": "3c7c7262896ac3f3f8230e65f4e0ef3f"
      },
      "grade": "none"
     }
