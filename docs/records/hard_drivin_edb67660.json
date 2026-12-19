@@ -59,11 +59,11 @@
   },
   "steps": {
    "file": "hard_drivin_edb67660_steps.nex",
-   "md5": "f57bd94b2d0252872f9fe65a555773c6"
+   "md5": "f1378953f7b0628a3edebd6ba6b2f3e1"
   },
   "loading": {
    "file": "hard_drivin_edb67660_steps_loading.nex",
-   "md5": "4d542f53d4d56bae0242b9b61d7d78b4"
+   "md5": "1c227451738ec9138f75efd5576097ed"
   },
   "smooth_loading": {
    "file": "hard_drivin_edb67660_smooth_loading.nex",
@@ -87,19 +87,19 @@
  "checked": {
   "deps": {
    "asm/hard_drivin_hooks.asm": "123a3bf37d9f2413",
-   "asm/hard_drivin_steps.asm": "80fd66689a4160fc",
+   "asm/hard_drivin_steps.asm": "ec6a2248a15f4331",
    "asm/hard_drivin_wset.inc": "c5acb659ce276388",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "docs/profiles/hard_drivin.json": "76934a495fa91e6a",
-   "docs/profiles/hard_drivin_steps.json": "09c5daea3d1df913",
+   "docs/profiles/hard_drivin_steps.json": "489af3d6db2935d4",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/buildcore.py": "f3592850f826ca7c",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "f9a0c983d7d91920",
+   "nexclash/detectors.py": "eaa0280d4b346ff3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -109,16 +109,16 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "5e829662888c1281",
-   "nexclash/footprint.py": "2ccdf193f21fc940",
-   "nexclash/hard_drivin.py": "baf046dafae345ec",
+   "nexclash/engines.py": "bcaf7f91068828a3",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hard_drivin.py": "d38f792db28b89c1",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextboot.py": "912853249d98276f",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/nxc.py": "43be8b1d79bd8b09",
    "nexclash/recolour.py": "868e8f96699d6e9a",
@@ -140,12 +140,12 @@
    "nexclash/z80tonex.py": "c417501d34ed1673",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "3e199c06d4d7ab12",
-   "proof": "9ced6d6af85a7186",
+   "recipe": "e25f9a46ab99f994",
+   "proof": "65e0e48c6802150c",
    "rom": "sinclair",
    "dispatch": "2b95b0e72122b6e4"
   },
-  "date": "2026-12-13",
+  "date": "2026-12-19",
   "accepted": "hard_drivin",
   "via": "row"
  }

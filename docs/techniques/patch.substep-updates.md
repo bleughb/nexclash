@@ -23,12 +23,12 @@
 ```
 
 ## Use / do not use
-Use when the game integrates per update (position += velocity, angle += rate) and the update is slow
-because of its render, so 28 MHz has room for N whole updates in one update's real time. Not when the
-state does not split into accumulations (rates stay per update) and once-an-update events.
+Use when the game integrates per update (position += velocity) and the update is slow because of its
+render, so 28 MHz has room for N whole updates in one update's real time. Not when the state does not
+split into accumulations and once-an-update events.
 
-**Assumptions.** Every accumulation can be found (1 original update vs N patched sub-updates from
-captured states: the bytes that still differ). Thresholds compare rates. Interrupts are off in play.
+**Assumptions.** Every accumulation can be found (1 update vs N sub-updates from captured states: the
+bytes that still differ). Interrupts are off in play.
 
 **Validation gap.** One game (Hard Drivin'); on hardware "plays much better" (user).
 
@@ -38,19 +38,18 @@ captured states: the bytes that still differ). Thresholds compare rates. Interru
 
 ## Probe and stop
 1. Capture the state at every update entry + its port reads; N = 1 replay = the recording.
-2. Scale one accumulation at a time in Python (8-bit fraction a variable, a shadow of the value the hook
-   wrote); stop when only step-size error and earlier reactions differ at N = 2 / 4.
-3. Once-an-update events: one-byte gates the driver writes per sub-step (open on the first or last), key-stepped
-   states too (gears: hold the key synthetically).
+2. Scale one accumulation at a time in Python (8-bit fraction + a shadow of the hook's value); stop when
+   only step-size error and earlier reactions differ.
+3. Once-an-update events and key-stepped states (gears): one-byte gates open on the first or last sub-step.
 4. Exact integer rules (a Spec) first; then the hooks = the Spec byte for byte.
 
 ## Contract
-- State: N = 1 = the original; N > 1 = the Spec (fractions in the hook page). Discrete escapes (a push-out
-  from an object) stay WHOLE steps: scaled, the reversed velocity reverses back inside the object.
-- Time: the driver wraps the loop's CALL (the loop code runs once an update); N from the last update's
-  busy lines a sub-step with hysteresis; each view copied no earlier than its share of the update's real
-  time, in the no-tear band, debt carried and capped. A path that may leave the update runs plain. A 7FFD
-  write maps the ROM into slots 0-1 on the Next: map the hook page again after the game's own.
+- State: N = 1 = the original; N > 1 = the Spec (fractions in the hook page; sub-step i adds rate x
+  (floor(256 (i + 1) / N) - floor(256 i / N)): shares summing to 256, any N; relaxation C per N with
+  (1 - C / 256)^N ~ 1 / 2). Push-outs stay WHOLE steps.
+- Time: the driver wraps the loop's CALL; N from the last update's busy lines a sub-step with
+  hysteresis; each view no earlier than its share of the update's real time, in the no-tear band, debt
+  carried and capped. A path that may leave the update runs plain. Map the hook page again after a 7FFD write.
   hook stack: about 16 bytes on the page's own stack; interrupt headroom: interrupts off: n/a.
 - Display: software = return/boundary only; hardware = checklist item "tearing".
 
@@ -66,6 +65,7 @@ MMU slot 1 for the whole driver; the alt ROM's trampolines; NR 0x07.
 | a mutant passes | a later clamp resets its effect | the hook alone | a case where it acts last | - |
 | a held key acts N x faster | read every sub-step | held key | gate (first) | - |
 | view turns in byte steps | render ignores the fraction | - | blend its matrix, restore after | - |
+| views 2 / 3 frames apart | 4 does not divide 10 frames | view spacing | N = 5 / 10 by shares | - |
 
 ## Verification
 Per recorded update the build (host model) vs the Spec from the same warm state: all RAM, registers but
