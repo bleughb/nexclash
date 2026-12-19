@@ -37,7 +37,8 @@
   "asm/lib/hlib_iff.asm",
   "asm/lib/hlib_speed.asm",
   "asm/lib/hlib_r.asm",
-  "asm/lib/hlib_pace.asm"
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/nxb_reader.asm"
  ],
  "rebuild": {
   "args": [
@@ -48,11 +49,19 @@
  "outputs": {
   "sprites": {
    "file": "army_moves_edcf1548_sprites.nex",
-   "md5": "9cae1a74081d383abf61eb5a632ab598"
+   "md5": "7126c65c77882a21a717f5af72e4566a"
   },
   "loading": {
    "file": "army_moves_edcf1548_sprites_loading.nex",
-   "md5": "dbc50e3871a40e9f063e48b6c278c64d"
+   "md5": "5cd987dac52e279811205acda75e3bff"
+  },
+  "painted": {
+   "file": "army_moves_edcf1548_painted.nex",
+   "md5": "748d1937e0494f52f4193c92c9d6a1eb"
+  },
+  "painted_loading": {
+   "file": "army_moves_edcf1548_painted_loading.nex",
+   "md5": "3c7c7262896ac3f3f8230e65f4e0ef3f"
   }
  },
  "repro": [],
