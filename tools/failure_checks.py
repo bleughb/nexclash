@@ -255,6 +255,22 @@ runpy.run_path(entry, run_name='__main__')
             self.assertEqual((root/'nexclash/new.py').read_bytes(), b'new module')
             self.assertEqual((root/'nexclash/shared.py').read_bytes(), b'original')
 
+    def test_import_branch_name_and_next_steps(self):
+        module = load('tools/merge_contribution.py')
+        with repository() as (root, git):
+            path = root.parent/'named.zip'
+            archive(path, files={'nexclash/new.py': b'new module'}, legacy=True)
+            for bad in ('_x', 'a..b', 'a/b', 'x.lock'):
+                with patch.object(module, 'ROOT', str(root)), patch.object(sys, 'argv', ['merge', str(path), '--branch', bad]):
+                    with self.assertRaises(ValueError): module.main()
+            out = io.StringIO()
+            with patch.object(module, 'ROOT', str(root)), patch.object(sys, 'argv', ['merge', str(path), '--allow-shared', 'nexclash/new.py',
+                                                                                    '--branch', 'intake-example']), redirect_stdout(out):
+                module.main()
+            self.assertEqual(git('branch', '--show-current'), 'intake-example')
+            self.assertIn('NOT committed', out.getvalue())
+            self.assertIn('records views', out.getvalue())
+
     def test_export_import_roundtrip_on_another_worktree(self):
         from nexclash import userflow as u
         module = load('tools/merge_contribution.py')

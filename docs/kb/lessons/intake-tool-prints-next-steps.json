@@ -1,0 +1,24 @@
+{
+ "id": "lesson.intake-tool-prints-next-steps",
+ "kind": "pitfall",
+ "claim": "SUCCESS (process): a tool that leaves work for the person (uncommitted files, stale generated views, a step in another tool) prints that next step itself; the steps live as one checklist in one doc.",
+ "limit": "One newcomer role-play of a zip intake; the printed list is a reminder, CI (views --check) still decides.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "A test maintainer took a contribution zip: merge_contribution stopped after listing files (left uncommitted, views stale, CI would fail); CONTRIBUTING.md and MAINTAIN.md each held half the steps. The tool now prints the ordered next steps and MAINTAIN.md holds the one checklist.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "intake",
+  "next steps",
+  "checklist",
+  "maintainer",
+  "generated views"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}
