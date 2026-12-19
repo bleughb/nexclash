@@ -59,7 +59,7 @@ Moving figures: yes (likely by survey; the preview shows a ship, enemies, bullet
 - Default 2: met: scenery, HUD, score, text and shots stay on the ULA (the copier and every other writer run unchanged).
 - Default 3: met: sprites are numbered in plot order (player, then enemies), so later plots are in front as the original's later OR.
 - Default 4: met: Colours line above (on-screen ink at that moment, white when the figure spans more than one ink).
-- Default 5: met: the hide hooks above; the next commit shows the figures again.
+- Default 5: met: hide_sprites (asm) from the hide hooks above; the next commit shows the figures again.
 - Visible colour cells (visiblecheck.report in auto): method: attribute bytes each plot and commit event writes, original and hook build; cells checked 7441 (2000 frames); still a figure colour 0; original 0, because the plotter 0xB296 ORs pixels into the back buffer only: a figure takes the room cell's ink, no cell ever holds a figure colour.
 
 ## Results

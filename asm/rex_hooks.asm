@@ -145,7 +145,7 @@ e_hidew:
         nextreg 0x50,STATE
         HLIB_R_IN
         push af
-        call hide
+        call hide_sprites
         ld a,DELTA_H
         call hlib_r_set
         pop af
@@ -159,7 +159,7 @@ e_hidec:
         nextreg 0x50,STATE
         HLIB_R_IN
         push af
-        call hide
+        call hide_sprites
         ld a,DELTA_H
         call hlib_r_set
         pop af
@@ -170,7 +170,8 @@ e_hidec:
 
 ; every figure sprite (0 .. MAXSPR - 1) off, V_OLD = 0; BC kept, AF lost. Records since the last commit stay for the
 ; next commit. All of them, not only the V_OLD the last commit showed: a rare event, about 3,600 T.
-hide:   push bc
+hide_sprites:
+        push bc
         ld b,MAXSPR
         xor a
 .h:     nextreg 0x34,a
