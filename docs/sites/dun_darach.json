@@ -11,6 +11,12 @@
    "note": "main loop: CALL the window copier (buffer to screen, rows 48-127, attribute row), then CALL the hero erase. Patched: CALL the commit hook, which runs the copier and then shows the sprites of the figures that frame holds"
   },
   {
+   "name": "local.copier.jump",
+   "addr": "0x8117",
+   "bytes": "c35e790407",
+   "note": "the screen redraw after an area change (hero drawn at 0x8114 or 0x810C): JP the window copier (no figures since the last copy but the hero). Patched: JP the commit hook, so the sprites shown match that copy (B2: stale street figures otherwise stay over the new area)"
+  },
+  {
    "name": "local.copier.entry",
    "addr": "0x795E",
    "bytes": "f31100482189",

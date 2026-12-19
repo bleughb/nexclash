@@ -25,6 +25,7 @@ RAM = hwaddr.BANK_SIZE
 SETUP_ORG = 0xD000              # not-address: the loader stub's setup origin
 COPY, T1, SCR, SLIST, STAGE = 0x0800, 0x0C00, 0x1000, 0x1BB0, 0x1E00     # not-address: state page offsets
 V_SPD, V_DROP, V_N, V_SHOWN, V_HALF = 0x1F40, 0x1F41, 0x1F42, 0x1F43, 0x1F44   # not-address: state page offsets
+V_W, V_H = 0x1F48, 0x1F49     # not-address: state page offsets (the last rectangle's bytes and lines)
 PAGE_LEN = 0x1F60               # not-address: the state page's used part
 STRIDE, LINES = 34, 80          # not-address: back buffer bytes a line, window lines (screen y 48-127)
 TOP = 48                        # not-address: screen line of the buffer's line 0
@@ -37,7 +38,7 @@ VISIBLE_METHOD = ('per figure draw, the window colour cells under its pixels: a 
                   'sprite colour against the ink the original shows under its pixels (most common ink when it spans '
                   'cells of different ink; ink = paper = black cells ignored)')
 
-COP_CALL, COP_ENTRY = S('local.copier.call'), S('local.copier.entry')
+COP_CALL, COP_ENTRY, COP_JUMP = S('local.copier.call'), S('local.copier.entry'), S('local.copier.jump')
 HERO_DRAW, HERO_DONE, HERO_NEXT = S('local.hero.draw'), S('local.hero.done'), S('local.hero.next')
 FIG_CALL, PLOT = S('local.street.call'), S('local.street.plotter')
 PLOT_END = PLOT + len(T.expected('local.street.plotter'))
@@ -45,7 +46,7 @@ BUF, SLIST_GAME = S('local.window.buffer'), S('local.save.list')
 BUF_END = BUF + STRIDE * LINES
 STORES = {S('local.hero.store'): 0x77, S('local.street.store0'): 0x77, S('local.street.store1'): 0x12,
           S('local.street.store2'): 0x12}
-SITES = {COP_CALL: ('e_commit', 0xCD), HERO_DONE: ('e_hero', 0xC3), FIG_CALL: ('e_fig', 0xCD)}
+SITES = {COP_CALL: ('e_commit', 0xCD), HERO_DONE: ('e_hero', 0xC3), FIG_CALL: ('e_fig', 0xCD), COP_JUMP: ('e_commit', 0xC3)}
 INTERIORS = tuple(a + k for a in SITES for k in (1, 2))
 from .hooklib import CMP        # noqa: E402  all but R (the game reads no R: A1 notes), T, MEMPTR
 
@@ -330,6 +331,7 @@ class Rig:
                 self.psite[a + k] = b
         self.nm = _nm()
         self.figs = []                          # (first staged, end, pixels) of each figure since the last copy
+        self.cost, self.frame_t, self.frame_b = {}, collections.Counter(), collections.Counter()
         self._setup(mem)
 
     def _setup(self, mem):
@@ -347,7 +349,9 @@ class Rig:
             self.nm.nr[7] = speed
         _bind(self.nm, sim)
         sim.registers[24] = pc
+        t0 = self.nm.now()
         ok = _run(sim, stop)
+        self.last_t = self.nm.now() - t0
         return ok, p, sim
 
 
@@ -466,13 +470,37 @@ def colour_check(rig, o, c):
     return fl
 
 
+def cost(rig, c, kind, extra, n0):
+    """Pace and blitter numbers: the hook's own time a call (patched minus original, 3.5 MHz T), its block bytes
+    (scratch copy, 128-byte 4-bit pattern uploads, sprite attributes), per frame."""
+    f = c['frames']
+    n = rig.state[V_N] - n0 if kind != 'commit' else 0
+    if kind == 'hero':
+        blk = rig.state[V_W] * rig.state[V_H] + 128 * n
+    elif kind == 'figure':
+        blk = 128 * n
+    else:
+        blk = 5 * rig.state[V_SHOWN]
+    st = rig.cost.setdefault(kind, {'calls': 0, 'T': 0.0, 'worst T': 0.0, 'bytes': 0, 'frames': collections.Counter()})
+    st['calls'] += 1
+    st['T'] += extra
+    st['worst T'] = max(st['worst T'], extra)
+    st['bytes'] += blk
+    st['frames'][f] += 1
+    rig.frame_t[f] += extra
+    rig.frame_b[f] += blk
+
+
 def event(rig, pc, get, R, c, ex, pend, kind, speed=None):
     """One hook event from the live state: original and patched to the meeting point, compared."""
-    stop = {FIG_CALL: FIG_CALL + 3, HERO_DRAW: HERO_NEXT, HERO_DONE: HERO_NEXT, COP_CALL: COP_CALL + 3}[pc]
+    stop = {FIG_CALL: FIG_CALL + 3, HERO_DRAW: HERO_NEXT, HERO_DONE: HERO_NEXT, COP_CALL: COP_CALL + 3}.get(pc)
+    if pc == COP_JUMP:                          # a tail jump: the meeting point is the return address on the stack
+        stop = get(R[12]) | get((R[12] + 1) & 0xFFFF) << 8
     n0 = rig.state[V_N]
     shown0 = rig.state[V_SHOWN]
     ok1, o, so = _orig(get, R, pc, stop)
     ok2, p, sp = rig.run(get, R, pc, stop, speed)
+    cost(rig, c, kind, rig.last_t - (so.registers[25] - R[25]), n0)
     fl = []
     if not ok1 or not ok2:
         fl.append('no return (%s %s)' % (ok1, ok2))
@@ -534,6 +562,8 @@ def event(rig, pc, get, R, c, ex, pend, kind, speed=None):
             fl.append('attributes not in one burst')
         rig.nm.events[:] = []
         c['commits checked'] += 1
+        if pc == COP_JUMP:
+            c['area-change commits checked'] += 1
         c['max sprites shown'] = max(c['max sprites shown'], rig.state[V_SHOWN])
         pend.clear()
     else:
@@ -555,7 +585,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, abort=False):
     states = collections.defaultdict(list)
     st = {'sim': None, 'rig': None, 'span': False}
     pend = set()
-    kinds = {FIG_CALL: 'figure', HERO_DRAW: 'hero', HERO_DONE: 'no-hero', COP_CALL: 'commit'}
+    kinds = {FIG_CALL: 'figure', HERO_DRAW: 'hero', HERO_DONE: 'no-hero', COP_CALL: 'commit', COP_JUMP: 'commit'}
 
     class H:
         def on_sim(self, sim):
@@ -596,7 +626,23 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, abort=False):
         c['aborted at first failure'] += 1
     if st['rig'] is not None:
         c['drops'] = st['rig'].state[V_DROP]
+        verify.cost = pace_lines(st['rig'], c['frames'])
     return c, ex, states
+
+
+def pace_lines(rig, frames):
+    """The B2 pace and blitter numbers from the replay's hook events."""
+    out = []
+    for kind, st in sorted(rig.cost.items()):
+        n = st['calls']
+        out.append('%s: %.2f calls a frame (worst %d), %.0f T a call (worst %.0f), %.0f block bytes a call' % (
+            kind, n / max(frames, 1), max(st['frames'].values()), st['T'] / n, st['worst T'], st['bytes'] / n))
+    if rig.frame_t:
+        wf = max(rig.frame_t, key=rig.frame_t.get)
+        out.append('worst frame %d: %.0f T in hooks, %d block bytes; mean %.0f T, %.0f bytes a frame' % (
+            wf, rig.frame_t[wf], rig.frame_b[wf], sum(rig.frame_t.values()) / max(frames, 1),
+            sum(rig.frame_b.values()) / max(frames, 1)))
+    return out
 
 
 def unit_tests(patch, states, neg=None):
@@ -733,13 +779,16 @@ def _broken(patch, what):
     p = Patch(prof=prof, colours=cols, page_override=page)
     if what == 'street stores left on':
         p.sites = [s for s in p.sites if s[0] not in (S('local.street.store0'), S('local.street.store1'), S('local.street.store2'))]
+    if what == 'area-change commit left out':
+        p.sites = [s for s in p.sites if s[0] != COP_JUMP]
     if what == 'hero store left on':
         p.sites = [s for s in p.sites if s[0] != S('local.hero.store')]
     return p
 
 
 NEGATIVES = ('hero not made', 'figures not made', 'commit shows nothing', 'scratch not cleared',
-             'street stores left on', 'hero store left on', 'interrupt not deferred', 'wrong colour')
+             'street stores left on', 'hero store left on', 'interrupt not deferred', 'wrong colour',
+             'area-change commit left out')
 
 
 def negative_patches(patch):
@@ -752,6 +801,7 @@ def negative_patches(patch):
 
 def _verify_rec(patch, r, quick, say, first):
     c, ex, states = verify(patch, r, stop=quick, collect=4)
+    pace = list(getattr(verify, 'cost', []))         # before the negative controls' replays replace it
     fails = {k: v for k, v in c.items() if k.endswith('!')}
     if not c['figures checked'] or not c['heros checked'] or not c['commits checked']:
         fails['a figure, hero or commit never reached: nothing verified'] = 1
@@ -760,6 +810,9 @@ def _verify_rec(patch, r, quick, say, first):
     fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
     if not any(k.startswith('interrupt in') for k in u):
         fails['no deferred-interrupt case ran'] = 1
+    if quick is None or quick > 3000:
+        if not c['area-change commits checked']:
+            fails['no area-change commit reached'] = 1
     if not c['colour moments checked']:
         fails['no figure colour checked'] = 1
     missed, outcome = [], {}
@@ -788,11 +841,14 @@ def _verify_rec(patch, r, quick, say, first):
             fails['visible colour cells'] = 1
     say('Unit      : %s' % ', '.join('%s %d' % (k, v) for k, v in sorted(u.items())))
     say('Verify    : %s  %d frames, %d street figures, %d heroes, %d no-hero, %d figure pixels (%d mask), %d commits, '
-        'max %d sprites, %d left out -> %s' % (
+        '%d after an area change, max %d sprites, %d left out -> %s' % (
             os.path.basename(r), c['frames'], c['figures checked'], c['heros checked'], c['no-hero checked'],
-            c['figure pixels compared'], c['mask pixels'], c['commits checked'], c['max sprites shown'], c['drops'],
+            c['figure pixels compared'], c['mask pixels'], c['commits checked'], c['area-change commits checked'],
+            c['max sprites shown'], c['drops'],
             'IDENTICAL' if not fails else 'FAILED %s' % fails))
     say('Colour    : %s' % ', '.join('%s %d' % (k, v) for k, v in sorted(c.items()) if k.startswith('colour')))
+    for line in pace:
+        say('Pace      : %s' % line)
     for k, v in ex.items():
         say('            %s: %s' % (k, str(v)[:300]))
     return not fails
