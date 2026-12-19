@@ -1,0 +1,210 @@
+{
+ "name": "kokotoni_wilf_1984_elite_systems",
+ "game": "Kokotoni Wilf 1984 Elite Systems (48K)",
+ "doc": "kokotoni_wilf_1984_elite_systems.md",
+ "engine": "kokotoni_wilf_1984_elite_systems",
+ "reference": "kokotoni_wilf_1984_elite_systems",
+ "inputs": {
+  "snapshot": {
+   "name": "kokotoni_wilf_1984_elite_systems.z80",
+   "md5": "87961dc4ef3ddad3df3851796ef34fa2",
+   "path": "kokotoni_wilf_1984_elite_systems/kokotoni_wilf_1984_elite_systems.z80",
+   "note": "the user's snapshot, as given to the runner (init --snapshot)"
+  },
+  "recordings": [
+   {
+    "name": "kokotoni_wilf_1984_elite_systems.rzx",
+    "md5": "0ca676d5a3dc55470055ede8fdbaa92e",
+    "path": "kokotoni_wilf_1984_elite_systems/kokotoni_wilf_1984_elite_systems.rzx",
+    "role": "verify: one person's recording of play, 114120 frames"
+   }
+  ]
+ },
+ "modules": [
+  "kokotoni_wilf_1984_elite_systems"
+ ],
+ "own_modules": [
+  "kokotoni_wilf_1984_elite_systems"
+ ],
+ "data": [
+  "asm/kokotoni_wilf_1984_elite_systems_hooks.asm",
+  "docs/profiles/kokotoni_wilf_1984_elite_systems.json",
+  "docs/sites/kokotoni_wilf_1984_elite_systems.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "kokotoni_wilf_1984_elite_systems.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 4,
+  "note": "auto: the replay with registers and RAM at every hook run; the sprite layer against the plotter model"
+ },
+ "outputs": {
+  "plain": {
+   "file": "kokotoni_wilf_1984_elite_systems.nex",
+   "md5": "b448131f56208aa0f61fe880bde95c02"
+  },
+  "sprites": {
+   "file": "kokotoni_wilf_1984_elite_systems_sprites.nex",
+   "md5": "2936cabc1f9a4a9e652dd45ab8a83553"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Kokotoni Wilf 1984 Elite Systems (48K)",
+  "engine_col": "kokotoni_wilf_1984_elite_systems (kokotoni_wilf_1984_elite_systems.md)",
+  "build": "kokotoni_wilf_1984_elite_systems_sprites.nex (the figures as sprites in front of the unchanged screen)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:kokotoni_wilf_1984_elite_systems"
+ ],
+ "techniques": [
+  {
+   "application": "kokotoni_wilf_1984_elite_systems.figures",
+   "id": "patch.pixel-ownership",
+   "revision": 1,
+   "target": "the figure plotter: each figure a sprite, its pixels owned",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/kokotoni_wilf_1984_elite_systems.md#pacing-measurement"
+   ],
+   "coverage": "the recording, every frame",
+   "result": "one update per frame, the hook adds under 3 percent"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/kokotoni_wilf_1984_elite_systems.md#dependency-investigation"
+   ],
+   "coverage": "every plotter caller",
+   "result": "nothing reads the screen back"
+  },
+  "decision": "sprites over the unchanged screen",
+  "next_experiment": "hardware: the figures show, exit 0"
+ },
+ "verified": {
+  "deps": {
+   "asm/kokotoni_wilf_1984_elite_systems_hooks.asm": "a1ba3ac21ce0b1cb",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/kokotoni_wilf_1984_elite_systems.json": "4b7a1bf028addfdc",
+   "docs/sites/kokotoni_wilf_1984_elite_systems.json": "cd379352ddc268f3",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/detectors.py": "eaa0280d4b346ff3",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "bcaf7f91068828a3",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/kokotoni_wilf_1984_elite_systems.py": "a92e77e2fa0170ce",
+   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "43209b78ad3c6253",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "832888615243d519",
+   "proof": "a49d469ddf8fc52c",
+   "rom": "sinclair",
+   "dispatch": "a495296b732d3fe2"
+  },
+  "date": "2026-12-19",
+  "accepted": "kokotoni_wilf_1984_elite_systems",
+  "via": "registered",
+  "visible_colour": {
+   "method": "ULA cells compared before and after the figure attribute paint hook (0x7239)",
+   "checked": 541127,
+   "figure": 0,
+   "original": 271650
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/kokotoni_wilf_1984_elite_systems_hooks.asm": "a1ba3ac21ce0b1cb",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/kokotoni_wilf_1984_elite_systems.json": "4b7a1bf028addfdc",
+   "docs/sites/kokotoni_wilf_1984_elite_systems.json": "cd379352ddc268f3",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/detectors.py": "eaa0280d4b346ff3",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "bcaf7f91068828a3",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/kokotoni_wilf_1984_elite_systems.py": "a92e77e2fa0170ce",
+   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "43209b78ad3c6253",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "832888615243d519",
+   "proof": "a49d469ddf8fc52c",
+   "rom": "sinclair",
+   "dispatch": "a495296b732d3fe2"
+  },
+  "date": "2026-12-19",
+  "accepted": "kokotoni_wilf_1984_elite_systems",
+  "via": "registered",
+  "visible_colour": {
+   "method": "ULA cells compared before and after the figure attribute paint hook (0x7239)",
+   "checked": 541127,
+   "figure": 0,
+   "original": 271650
+  }
+ }
+}
