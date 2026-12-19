@@ -52,7 +52,7 @@
   ],
   "auto_record": false,
   "minutes": 12,
-  "note": "auto: the replay with registers (R included) and RAM at every hook run; the sprite layer against the plotted figures and their colour rule at every commit; sprites off at windows and screen clears; visible colour cells; unit tests and 4 negative controls"
+  "note": "auto: the replay with registers (R included) and RAM at every hook run; the sprite layer against the plotted figures and their colour rule at every commit; sprites off at windows and screen clears; visible colour cells; unit tests and 5 negative controls (one a stale pattern cache)"
  },
  "outputs": {
   "plain": {
@@ -61,7 +61,7 @@
   },
   "sprites": {
    "file": "rex_sprites.nex",
-   "md5": "b74a1872684ab79b0ff21394977dbf0b"
+   "md5": "36830e0af73034efad7444c3eb497a8d"
   }
  },
  "repro": [],
@@ -110,7 +110,7 @@
    "scope": "the recording",
    "evidence": "games/rex.md#results",
    "status": "pass",
-   "build": "b74a1872"
+   "build": "36830e0a"
   }
  ]
 }

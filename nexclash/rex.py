@@ -33,6 +33,8 @@ ROM_ORG = 0x2800                        # not-address: the alt ROM image's hook 
 ALT_PAGE, ALT_BANK = 24, 12             # not-address: alt ROM image 1's 8K pages, their 16K bank
 STATE = 21                              # not-address: z80tonex.STUB_PAGE_HI, the hooks' state page (asm STATE)
 EXP, REC, REC_SIZE = 0x100, 0x20, 8     # not-address: state page offsets (asm EXP, REC, REC_SIZE)
+KEYS, STAMP, NENT = 0x800, 0xC00, 128    # not-address: pattern cache in the state page (asm KEYS, STAMP; 4-bit slots)
+V_FORCE = 0x13                          # not-address: state page offset (asm V_FORCE): misses into a slot on show
 V_N, V_OLD, V_BAD = 4, 5, 7             # not-address: state page offsets (asm V_N, V_OLD, V_BAD)
 BANK_N = hwaddr.BANK_SIZE
 MAX_CLEARANCE = 64                      # not-address: stack bytes below SP a hook may leave different
@@ -83,8 +85,9 @@ class Patch:
         self.syms = {k: int(v, 16) for k, v in self.prof['hooks']['syms'].items()} if hooks else {}
         self.stub_extra = bytes.fromhex(self.prof['hooks']['setup']) if hooks else b''
         self.setup_call = self.syms['setup'] if hooks else None
-        page = bytearray(EXP + 1024)
+        page = bytearray(STAMP + NENT)
         page[EXP:EXP + 1024] = exp_table()
+        page[STAMP:STAMP + NENT] = b'\x80' * NENT  # every entry old (unshown); keys 0 match no graphic address
         self.hook_page_data = bytes(page) if hooks else b''
         self.uses_printer_buffer = False
         self.keep_stores = keep_stores
@@ -564,7 +567,8 @@ def _rom_with(patch, old, new):
     return bytes(code)
 
 
-NEGATIVES = ('sprites never shown', 'figures left in the buffer', 'R not handed back', 'sprites left on over windows')
+NEGATIVES = ('sprites never shown', 'figures left in the buffer', 'R not handed back', 'sprites left on over windows',
+             'stale pattern cache')
 
 
 def negative_patches(patch):
@@ -576,6 +580,8 @@ def negative_patches(patch):
             p = Patch(hide=False)
         elif n == 'figures left in the buffer':
             p = Patch(keep_stores=True)
+        elif n == 'stale pattern cache':      # the hit test compares the graphic address only (LD B,4 -> 1): a tile of
+            p = Patch(rom_code=_rom_with(patch, b'\x06\x04\x2C\x1A\xBE', b'\x06\x01\x2C\x1A\xBE'))  # the same graphic reused
         else:
             p = Patch(rom_code=_rom_with(patch, b'\x3E\x77', b'\x3E\x70'))
         out.append((n, p))

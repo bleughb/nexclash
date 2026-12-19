@@ -9,6 +9,10 @@
 ;   e_commit (copier tail, after the displayed frame is complete): every record becomes 16 x 16 4-bit sprites at the
 ;            figure's screen place, coloured with the ink of the screen cell under the tile; the sprites of the last
 ;            commit that are not reused are hidden. Then the displaced LD SP,(nn) / RET.
+; Pattern cache (card optimise.pattern-cache): a tile's image is fixed by its key (graphic address, mirror, tile column,
+; tile row, height, width; the graphics at 0x8198-0x9240 never changed over the whole recording), so each of the 128
+; 4-bit pattern slots keeps the key of the image it holds; a hit only places the sprite, a miss expands into the set's
+; slot unused longest, never one the last commit or this one shows.
 ; Hooks run at 28 MHz and give the caller's speed back; R is handed back as the original leaves it (the game takes
 ; random numbers from R). The game runs DI throughout. Code: alt ROM image 1; state: page STATE at slot 0 in a hook.
         DEVICE ZXSPECTRUMNEXT
@@ -29,6 +33,13 @@ V_TC      EQU 0x000D                            ; not-address: tile column
 V_TR      EQU 0x000E                            ; not-address: tile row
 V_TCHI    EQU 0x000F                            ; not-address: last tile column
 V_COL     EQU 0x0010                            ; not-address: the figure's palette offset (fcol)
+V_E       EQU 0x0011                            ; not-address: this tile's cache entry = 4-bit pattern slot 0-127
+V_CUR     EQU 0x0012                            ; not-address: commit counter (cache stamps)
+V_FORCE   EQU 0x0013                            ; not-address: misses that took a slot on show (all 16 of the set shown)
+V_KEY     EQU 0x0018                            ; not-address: 5 bytes: graphic low, high, flip | col << 1 | row << 3, height, width
+KEYS      EQU 0x0800                            ; not-address: pattern cache: 128 entries of 8 bytes (the 5-byte key)
+STAMP     EQU 0x0C00                            ; not-address: pattern cache: V_CUR at each entry's last use (start 0x80)
+WAYS      EQU 16                                ; not-address: entries a set (8 sets of 16)
 REC       EQU 0x0020                            ; not-address: records, REC_SIZE bytes each
 REC_SIZE  EQU 8                                 ; not-address: x, y, w, h, flip, graphic (2), spare
 NREC      EQU 16                                ; not-address: records per frame (7 seen)
@@ -196,6 +207,8 @@ e_commit:
         HLIB_SPEED_IN_SP
         xor a
         ld (V_NEW),a
+        ld hl,V_CUR
+        inc (hl)
         ld a,(V_N)
         or a
         jr z,.hide
@@ -283,7 +296,30 @@ tile:   ld a,(V_NEW)
         ld hl,V_BAD
         inc (hl)
         ret
-.ok:    ; the graphic bytes of the tile's two halves
+.ok:    ; the cache key: graphic, mirror | tile column << 1 | tile row << 3, height, width
+        ld a,(ix+5)
+        ld (V_KEY),a
+        ld a,(ix+6)
+        ld (V_KEY+1),a
+        ld a,(V_TR)
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld a,(V_TC)
+        add a,a
+        or c
+        ld c,a
+        ld a,(V_FLIP)
+        or c
+        ld (V_KEY+2),a
+        ld a,(ix+3)
+        ld (V_KEY+3),a
+        ld a,(V_W)
+        ld (V_KEY+4),a
+        call lookup
+        jp c,.attr                              ; hit: the slot holds this image
+        ; miss: the graphic bytes of the tile's two halves
         ld a,(V_TC)
         add a,a                                 ; window byte j0
         ld c,a
@@ -307,8 +343,8 @@ tile:   ld a,(V_NEW)
         ld a,(V_K1)
         call kvalid
         ld (V_K1),a
-        ; pattern slot
-        ld a,(V_NEW)
+        ; pattern slot = the cache entry
+        ld a,(V_E)
         ld e,a
         srl a
         bit 0,e
@@ -403,11 +439,11 @@ tile:   ld a,(V_NEW)
         ld a,(V_COL)                            ; colour: the figure's (fcol)
         or c
         nextreg 0x37,a
-        ld a,(V_NEW)
+        ld a,(V_E)
         srl a
         or 0xC0                                 ; visible, attribute 4 follows
         nextreg 0x38,a
-        ld a,(V_NEW)
+        ld a,(V_E)
         and 1
         rrca
         rrca                                    ; N6 in bit 6
@@ -416,6 +452,147 @@ tile:   ld a,(V_NEW)
         nextreg 0x39,a
         ld hl,V_NEW
         inc (hl)
+        ret
+
+; V_KEY -> V_E = the tile's cache entry (0-127), carry set when it already holds the key (a hit). Set = ((graphic low >> 4)
+; xor (graphic high >> 1)) + 5 * (mirror + 2 * column + 4 * row), and 7 (measured over the recording: 3.8% misses).
+; A miss takes the set's entry with the oldest stamp, of age 2 or more (never shown by the last commit or this one), and
+; writes the key there. The entry's stamp becomes V_CUR. AF, BC, DE, HL lost.
+lookup: ld a,(V_KEY)
+        rrca
+        rrca
+        rrca
+        rrca
+        and 15
+        ld c,a
+        ld a,(V_KEY+1)
+        srl a
+        xor c
+        ld c,a
+        ld a,(V_TR)
+        add a,a
+        ld b,a
+        ld a,(V_TC)
+        add a,b
+        add a,a
+        ld b,a
+        ld a,(V_FLIP)
+        add a,b
+        ld b,a
+        add a,a
+        add a,a
+        add a,b
+        add a,c
+        and 7                                   ; the set
+        ld b,a
+        and 1
+        rrca
+        ld l,a
+        ld a,b
+        srl a
+        add a,high KEYS
+        ld h,a                                  ; HL = KEYS + 128 * set
+        ld a,(V_KEY)
+        ld c,a
+        ld b,WAYS
+.lp:    ld a,c
+        cp (hl)
+        jr z,.cand
+.nx:    ld a,l
+        add a,8
+        ld l,a
+        djnz .lp
+        jr .miss
+.cand:  push hl
+        push bc
+        ld de,V_KEY+1
+        ld b,4
+.cb:    inc l
+        ld a,(de)
+        cp (hl)
+        jr nz,.no
+        inc de
+        djnz .cb
+        pop bc
+        pop hl
+        call entry_of
+        call stamp
+        scf
+        ret
+.no:    pop bc
+        pop hl
+        jr .nx
+.miss:  ld a,l
+        xor 0x80                                ; back to the set's first entry (16 x 8 bytes on)
+        ld l,a
+        call entry_of
+        ld l,a
+        ld h,high STAMP
+        ld d,a                                  ; D = the chosen entry, C = its age
+        ld c,0
+        ld b,WAYS
+.ag:    ld a,(V_CUR)
+        sub (hl)
+        cp c
+        jr c,.ag2
+        jr z,.ag2
+        ld c,a
+        ld d,l
+.ag2:   inc l
+        djnz .ag
+        ld a,c
+        cp 2
+        jr nc,.free
+        ld hl,V_FORCE
+        inc (hl)
+.free:  ld a,d
+        ld (V_E),a
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,h
+        add a,high KEYS
+        ld h,a                                  ; HL = KEYS + 8 * entry
+        ld de,V_KEY
+        ld b,5
+.wk:    ld a,(de)
+        ld (hl),a
+        inc de
+        inc l
+        djnz .wk
+        ld a,(V_E)
+        call stamp
+        or a                                    ; carry clear: a miss
+        ret
+
+; HL = an entry's key -> A = V_E = the entry (0-127)
+entry_of:
+        ld a,h
+        sub high KEYS
+        rrca
+        rrca
+        rrca                                    ; * 32
+        ld e,a
+        ld a,l
+        rrca
+        rrca
+        rrca
+        and 31
+        or e
+        ld (V_E),a
+        ret
+
+; A = entry -> its stamp = V_CUR; A kept
+stamp:  push hl
+        ld l,a
+        ld h,high STAMP
+        push af
+        ld a,(V_CUR)
+        ld (hl),a
+        pop af
+        pop hl
         ret
 
 ; IX = record -> V_COL = palette offset (ink + 8 * bright, high nibble): the one ink of every screen cell in the
