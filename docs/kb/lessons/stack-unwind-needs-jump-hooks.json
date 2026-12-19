@@ -1,0 +1,33 @@
+{
+ "id": "lesson.stack-unwind-needs-jump-hooks",
+ "kind": "pitfall",
+ "claim": "A routine that drops return addresses until one compares right never returns to the routines it leaves. A hook inside them must jump in and jump out, with no CALL frame of its own, and a caller found by return address may be wrong there.",
+ "limit": "Found by the survey's loop pattern (POP, compare, leave, POP, jump back); an unwind done another way (LD SP,nn) is not detected.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-20: the survey's unwind detector finds one such loop in the Chuckie Egg reference snapshot (0x9BCE: POP HL, compare, RET NC, POP HL, back) and none in snapshots without one.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "stack unwind",
+  "return address",
+  "pop",
+  "jump in",
+  "jump out",
+  "hook",
+  "call frame"
+ ],
+ "enforced_by": [
+  "nexclash/survey.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}

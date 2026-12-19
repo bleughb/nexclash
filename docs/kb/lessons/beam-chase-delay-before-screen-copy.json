@@ -1,0 +1,34 @@
+{
+ "id": "lesson.beam-chase-delay-before-screen-copy",
+ "kind": "pitfall",
+ "claim": "A fixed delay loop just before a PUSH fill or a block copy to the screen times the drawing against the beam. Hook time added before it moves the picture (tearing, flicker): keep the wait at its length and measure the pace.",
+ "limit": "Found by pattern: LD B,n / DJNZ $ or a counted BC loop, then a PUSH run or LDIR / LDI run there or in the routine called next. A wait on a frame flag is not found.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-20: the survey's delay detector finds a counted BC wait called just before a 28-LDI copy in the Green Beret reference snapshot, and no delay in snapshots without one.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "beam",
+  "delay loop",
+  "timing",
+  "push",
+  "ldir",
+  "ldi",
+  "tearing"
+ ],
+ "enforced_by": [
+  "nexclash/survey.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1",
+  "B2"
+ ]
+}
