@@ -108,10 +108,21 @@ def bundle_foreign(slug, files, root):
     return foreign_files(slug, rows, added)
 
 
+def base_refs():
+    """Where a branch may have started: origin/main, main, then the release tag of this checkout's VERSION (a clone of a release
+    tag, made for a batch without network, has no origin/main; seen in bulk runs)."""
+    refs = ['origin/main', 'main']
+    try:
+        refs.append('v' + open(os.path.join(ROOT, 'VERSION'), encoding='utf-8').read().strip())
+    except OSError:
+        pass
+    return refs
+
+
 def branch_diff(base=None):
     """-> (base, rows, added) of this branch against its merge base with origin/main (or with BASE); (None, ...) if none."""
-    base = None
-    for ref in (base,) if base else ('origin/main', 'main'):
+    want, base = base, None
+    for ref in (want,) if want else base_refs():
         r = _git('merge-base', 'HEAD', ref)
         if r.returncode == 0 and r.stdout.strip():
             base = r.stdout.strip()
@@ -221,10 +232,11 @@ class Park(Exception):
 class Step:
     """show: the line `next` prints. argv: a command (counted as an attempt when it fails); fn: a file or text test (not counted).
     need: lines the log must hold; refuse: lines that make a zero exit a fail; env: extra environment; once: an expensive step
-    that is not repeated in a later attempt of the same stage (`check --rerun` forces it); echo: print the last N log lines on PASS."""
-    def __init__(self, show, argv=None, fn=None, need=(), refuse=(), env=None, once=False, echo=0):
+    that is not repeated in a later attempt of the same stage (`check --rerun` forces it); echo: print the last N log lines on PASS;
+    codes: exit statuses that may pass (need and refuse still apply; a step after it judges what the other codes mean)."""
+    def __init__(self, show, argv=None, fn=None, need=(), refuse=(), env=None, once=False, echo=0, codes=(0,)):
         self.show, self.argv, self.fn, self.need = show, argv, fn, tuple(need)
-        self.refuse, self.env, self.once, self.echo = tuple(refuse), env, once, echo
+        self.refuse, self.env, self.once, self.echo, self.codes = tuple(refuse), env, once, echo, tuple(codes)
 
 
 # What each stage asks of the AI system that runs it, so a third party can pick one that suits (no model or vendor names here).
@@ -678,6 +690,67 @@ def machine_play_lines(ctx, passed=False):
                    'user; a recording of their own play (`check --rzx FILE`) or the keys (`check --keys "Q A O P SPACE"`) help.'
                    % ('one input' if len(keys) <= 1 else 'one room or none'))
     return out
+
+
+RZX_CODE_STEP = ('a snapshot that is the recording\'s own start state, with a clean dump given (`check --clean FILE`): the code the '
+                 'recording runs is compared with the dump; differing bytes need a `- Snapshot code:` notes line')
+RZX_CODE_MAX = 256           # more differing code bytes than this: another edition or packed code, not a patch
+
+
+def rzx_code_diff(snapshot, rzx, clean, executed):
+    """-> None when there is nothing to compare (no clean dump, or the snapshot is not the recording's embedded start state),
+    else [(addr, snapshot byte, clean byte)] over the executed ranges. A snapshot taken from a recording carries whatever the
+    recording's author had in memory, a trainer or POKE included (seen: a 3-byte code edit in one game's embedded snapshot)."""
+    import tempfile
+    sys.path.insert(0, ROOT)
+    from nexclash import rzx as rzxmod
+    from skoolkit.snapshot import Snapshot
+    if not (clean and rzx and os.path.isfile(clean) and os.path.isfile(rzx)):
+        return None
+    with tempfile.TemporaryDirectory() as td:
+        try:
+            path, ext = rzxmod.extract(rzx, os.path.join(td, 'start'), 0)
+            os.rename(path, path + '.' + ext)
+            emb = Snapshot.get(path + '.' + ext).memory[0x4000:0x10000]
+        except (ValueError, OSError, IndexError):
+            return None
+    mem = Snapshot.get(snapshot).memory
+    if bytes(mem[0x4000:0x10000]) != bytes(emb):
+        return None
+    ref = Snapshot.get(clean).memory
+    return [(a, mem[a], ref[a]) for lo, hi in executed for a in range(max(lo, 0x4000), min(hi, 0xFFFF) + 1) if mem[a] != ref[a]]
+
+
+def _a0_rzx_code(ctx, executed=None):
+    run = ctx['run']
+    if ctx.get('preview') or not run.get('clean'):
+        return None
+    if executed is None:
+        try:
+            executed = json.load(open(os.path.join(_survey_dir(ctx), 'survey.json'), encoding='utf-8')).get('executed') or []
+        except (OSError, ValueError):
+            return 'no survey.json to say which bytes are code: the survey step first'
+    diff = rzx_code_diff(run['snapshot'], run.get('rzx'), run['clean'], executed)
+    if not diff:
+        return None
+    if len(diff) > RZX_CODE_MAX:
+        print('Snapshot code: %d code bytes differ from the clean dump: another edition or packed code, not compared' % len(diff))
+        return None
+    runs = []
+    for a, s, c in diff:
+        if runs and a == runs[-1][0] + len(runs[-1][1]):
+            runs[-1][1].append(s)
+            runs[-1][2].append(c)
+        else:
+            runs.append((a, [s], [c]))
+    text = '; '.join('0x%04X: %s here, %s in the clean dump' % (a, bytes(s).hex(' ').upper(), bytes(c).hex(' ').upper())
+                     for a, s, c in runs[:8])
+    print('Snapshot code: %d code bytes differ from the clean dump: %s' % (len(diff), text))
+    if _note_line(_notes(ctx) or '', 'Snapshot code'):
+        return None
+    return ('the snapshot is the recording\'s own start state and %d code bytes the recording runs differ from the clean dump (%s): '
+            'the recording\'s author may have patched it (a trainer or POKE). Say what they do and whether the build keeps them in '
+            'games/<slug>.md: `- Snapshot code: <what, keep or restore>`' % (len(diff), text))
 
 
 def _a0_verdict(ctx):
@@ -1206,7 +1279,7 @@ def _b1_own(ctx):
         return ('files outside the game differ from the release (MANIFEST.json): ' + '; '.join(bad[:5])) if bad else None
     base, rows, added = branch_diff()
     if base is None:
-        return 'no merge base with origin/main (git fetch first)'
+        return 'no merge base with %s (git fetch first)' % ' or '.join(base_refs())
     bad = foreign_files(ctx['slug'], rows, added)
     return ('branch touches files outside the game: ' + '; '.join(bad[:5])) if bad else None
 
@@ -1535,6 +1608,7 @@ def a0(ctx):
                    '(GATE OK: nothing to do; else the machine searches for the unreached CALL sites and surveys again)' % PY,
                    argv=['-m', 'nexclash.discover', 'aim', snap, '--survey', _survey_dir(ctx), '--rzx', rzx, '-o', _aim_rzx(ctx), '--minutes', '10'],
                    once=True),
+              Step(RZX_CODE_STEP, fn=_a0_rzx_code),
               Step('survey.md has a GATE line; a known engine or an unsuitable game stops here for the user; a GATE that is not OK is reported '
                    '(survey/open_calls.json: each open CALL site with its evidence level), not a stop', fn=_a0_verdict),
               Step('notes: Snapshot and start, Suitability and coverage, Observations hold no template text; Suitability has `Decision: suitable`, '
@@ -1576,12 +1650,42 @@ def b1(ctx):
             Step('your engine accepts the runner\'s snapshot, as `auto` will pick it (a file test: a refusal here counts no attempt)', fn=_b1_accepts),
             Step(IM2_STEP + ' (the hook source, before the build)', fn=lambda c: _im2_vector(c, reports=False)),
             Step(RECORDING_STEP, fn=_recording),
-            Step('%s nexclash.py auto <SNAPSHOT> --rzx <RECORDING> --quick 2000 --nex -o <SCRATCH>/out' % PY,
+            Step('%s nexclash.py auto <SNAPSHOT> --rzx <RECORDING> --quick 2000 --nex -o <SCRATCH>/out   (both builds and their boot '
+                 'checks; a verify FAILED is the next step\'s)' % PY,
                  argv=['nexclash.py', 'auto', ctx['run']['snapshot'], '--rzx', ctx['run']['rzx'], '--quick', '2000', '--nex',
-                       '-o', os.path.join(ctx['rundir'], 'out')], need=['Automap   :'], refuse=['MISMATCH', 'boot simulation error']),
+                       '-o', os.path.join(ctx['rundir'], 'out')], need=['Automap   :'], refuse=['MISMATCH', 'boot simulation error'],
+                 codes=(0, 1)),
+            Step(B1_MISMATCH_STEP, fn=_b1_mismatches),
             Step(IM2_STEP + ' (the build report\'s ROM path check too)', fn=_im2_vector),
             Step('negative controls in the build\'s check status: caught, and counted only over a clean unbroken build (a report here)',
                  fn=_negatives)]
+
+
+B1_MISMATCH_STEP = ('the first differential check (B1 step 6) runs; a FAILED verify is not a B1 fail when RESUME.md (runner folder) '
+                    'names each mismatch left with its cause (B2 fixes them); a failed ROM path check still fails')
+
+
+def _b1_mismatches(ctx):
+    """B1's EXIT: step 6 runs and each mismatch left is in RESUME.md with its cause (seen: B1 failed on any verify FAILED, so
+    a first build with known mismatches counted attempts and parked). The build report in FOLDER/out says what failed."""
+    lines = []
+    for p in sorted(glob.glob(os.path.join(ctx['rundir'], 'out', '*_report.txt'))):
+        lines += open(p, encoding='utf-8', errors='replace').read().splitlines()
+    checks = [l for l in lines if l.startswith('Checks    :')]
+    if any('rom_paths fail' in l for l in checks):
+        return 'the build report\'s ROM path check failed (%s): a boot path fault, not a verify mismatch' % checks[0][:200]
+    failed = [l.strip() for l in lines if 'FAILED' in l and not l.startswith('Checks    :')]
+    if not failed:
+        return None
+    try:
+        resume = open(os.path.join(ctx['rundir'], 'RESUME.md'), encoding='utf-8').read()
+    except OSError:
+        resume = ''
+    if not re.search(r'(?i)\bmismatch', resume):
+        return ('the verify FAILED (%s): write each mismatch left and its cause in RESUME.md (runner folder, a line with the word '
+                '"mismatch"), then check again; B2 fixes them' % failed[0][:160])
+    print('B1: verify FAILED, mismatches named in RESUME.md (B2 fixes them): %s' % failed[0][:160])
+    return None
 
 
 DRY_STEP = ('dry run of the pace inputs (the notes\' `- Pace start:`, `- Pace keys:`, `- Pace pass:`): after the start keys the '
@@ -1612,8 +1716,9 @@ def b2(ctx):
         Step('pace report (a report, never a fail): passes in the same frames, original against converted, CPU speed switches counted; '
              'with a deficit a correction plan (FOLDER/pace/PACE.txt)', fn=_b2_pace),
     ] + ([Step('bulk: pace in the emulator meter when the simulator could not measure (128K, DMA): `python -m nexclash.pace` on '
-                'the sprite build, $NEXCLASH_JNEXT and $NEXCLASH_JNEXT_CARD (a report, never a fail; FOLDER/pace/emulator.json)',
-                argv=_emu_pace_argv(ctx), once=True)] if _bulk(ctx) is not None else []) + [
+                'the sprite build, $NEXCLASH_JNEXT and $NEXCLASH_JNEXT_CARD (a report, never a fail; FOLDER/pace/emulator.json, '
+                'measured again only for another build: a run without the emulator is not kept)',
+                argv=_emu_pace_argv(ctx))] if _bulk(ctx) is not None else []) + [
         Step('bulk: automatic picture checks of the plain and sprite builds at the same moments (palette, outlines, rooms, pace); a pass '
              'is "look owed" (pictures in FOLDER/look), a fail parks (exit 4)', fn=_b2_look_bulk) if _bulk(ctx) is not None else
         Step('the user has looked at the before / after pictures (FOLDER/look) and answered `Look: YYYY-MM-DD, <their words>` in the notes (exit 2 until then)',
@@ -1628,6 +1733,25 @@ def _discover(ctx):
         except (OSError, ValueError):
             pass
     return {}
+
+
+def _speed_flag(ctx, pace, source):
+    """A build measured below 1.00 of the original's pace (it may pass at the 0.95 minimum): the notes get `- Speed revisit:`
+    and RUN.json `speed_revisit` (runner `status` lists it), so the hooks are made faster later; 1.00 or more clears both."""
+    if pace is None or ctx.get('preview'):
+        return
+    for key, field, flag, line in ((bulkmode.REVISIT, 'speed_revisit', bulkmode.speed_revisit(pace), bulkmode.revisit_line),
+                                   (bulkmode.FAST_KEY, 'runs_fast', bulkmode.runs_fast(pace), bulkmode.fast_line)):
+        notes = _notes(ctx)
+        if notes is not None:
+            new = bulkmode.put_flag(notes, key, line(now()[:10], pace, source) if flag else None)
+            if new.replace('\r\n', '\n') != notes.replace('\r\n', '\n'):
+                _write_notes(ctx, new)
+        run = ctx.get('run')
+        was = (run or {}).get(field) or {}
+        if run is not None and (bool(was) != flag or flag and was.get('pace') != pace):
+            run[field] = {'pace': pace, 'source': source, 'time': now()} if flag else None
+            save(ctx['rundir'], run)
 
 
 def _b2_pace(ctx, report=None):
@@ -1656,6 +1780,7 @@ def _b2_pace(ctx, report=None):
         if kept[0] == head:
             print('\n'.join(kept[1:]))
             ctx['pace_worst'] = bulkmode._pace(ctx['rundir'])
+            _speed_flag(ctx, ctx['pace_worst'], 'simulator')
             return None
     try:
         sys.path.insert(0, ROOT)                        # the runner runs as a script: tools/ is on the path, the toolkit is not
@@ -1678,6 +1803,7 @@ def _b2_pace(ctx, report=None):
         json.dump({'head': head, 'worst': worst, 'pass': used}, f)  # the bulk look: the ratio, and the pass its moments align on
     ctx['pace_worst'] = worst
     print('\n'.join(lines))
+    _speed_flag(ctx, worst, 'simulator')
     return None
 
 
@@ -1856,6 +1982,7 @@ def _b2_look_bulk(ctx, capture=None):
     if ctx['pace_worst'] is None:                    # 128K or DMA: the emulator meter's figure (the step before), else it parks
         ctx['pace_worst'], pace_why = bulkmode.emu_read(ctx['rundir'])
         source = 'emulator'
+    _speed_flag(ctx, ctx['pace_worst'], source)
     reasons, lines = bulkmode.judge(shots, ctx['pace_worst'], ans, pace_why)
     with open(os.path.join(out, 'bulk_look.json'), 'w', encoding='utf-8') as f:
         json.dump({'lines': lines, 'reasons': reasons, 'frames': [s['frame'] for s in shots], 'pace': ctx['pace_worst'], 'pace_source': source,
@@ -1864,6 +1991,7 @@ def _b2_look_bulk(ctx, capture=None):
     if reasons:
         _park_question(ctx, ['look: ' + r for r in reasons])
     pace = 'pace %.2f (%s)' % (ctx['pace_worst'], source)
+    notes = _notes(ctx) or notes                    # the speed revisit line may have been written above
     _write_notes(ctx, bulkmode.put_owed(notes, bulkmode.owed_line(now()[:10], 'B2 passed on the bulk picture checks (%d moments, %s; '
                                                                          'pictures in the run folder\'s look/)' % (len(shots), pace))))
     ctx['run']['look_owed'] = now()
@@ -2579,7 +2707,7 @@ def run_step(step, ctx, log, run, idx, timeout):
         return 'fail', 'could not run the step (no status file)', lines
     if code in KILLED:
         return 'killed', 'the step was killed (exit status %s), not by a failure of its own' % code, lines
-    if code != 0:
+    if code not in step.codes:
         return 'fail', _fail_line(lines, 'exit status %s' % code), lines
     text = '\n'.join(lines)
     for pat in step.need:
@@ -2718,8 +2846,8 @@ def cmd_init(a, stages):
     if start not in stages:
         print('init: --start takes one of: ' + ', '.join(stages))
         return 2
-    for key, what in (('snapshot', 'snapshot'), ('rzx', 'recording')):
-        if getattr(a, key) and not os.path.isfile(getattr(a, key)):
+    for key, what in (('snapshot', 'snapshot'), ('rzx', 'recording'), ('clean', 'clean dump')):
+        if getattr(a, key, None) and not os.path.isfile(getattr(a, key)):
             print('init: the %s %s is not a file' % (what, getattr(a, key)))
             return 2
     known = _converted_game(a.snapshot) if a.snapshot and a.path != 'maintainer' else None
@@ -2736,6 +2864,8 @@ def cmd_init(a, stages):
     run = {'game': a.slug, 'path': a.path, 'stage': start, 'attempts': {k: 0 for k in stages}, 'fails': {},
            'passed': {}, 'started': now(), 'parked': None, 'pending': None, 'unparked': [],
            'snapshot': os.path.abspath(a.snapshot) if a.snapshot else None, 'rzx': os.path.abspath(a.rzx) if a.rzx else None}
+    if getattr(a, 'clean', None):
+        run['clean'] = os.path.abspath(a.clean)
     if a.name:
         run['name'] = a.name
     if getattr(a, 'assistant', None) or getattr(a, 'model', None):
@@ -2856,12 +2986,12 @@ def cmd_check(a, stages):
                 run.get('once', {}).pop('A0', None)
                 run['pending'] = None
             save(a.dir, run)
-    for key in ('snapshot', 'rzx'):
+    for key in ('snapshot', 'rzx', 'clean'):
         if getattr(a, key, None):
             if not os.path.isfile(getattr(a, key)):
                 print('check: --%s %s: no such file' % (key, getattr(a, key)))
                 return 2
-            if run.get(key) != os.path.abspath(getattr(a, key)) and run['stage'] == 'A0':
+            if run.get(key) != os.path.abspath(getattr(a, key)) and run['stage'] == 'A0' and key != 'clean':
                 run.get('once', {}).pop('A0', None)          # new evidence: the survey (a once step) runs again
                 run['pending'] = None
             run[key] = os.path.abspath(getattr(a, key))
@@ -3197,6 +3327,13 @@ def cmd_status(a, stages):
                 run['game'], run['path'], run['stage'], ','.join('%s:%s' % kv for kv in run['attempts'].items()), state,
                 run['started'], rel))
             print('  ' + where_line(run, 'STATUS'))
+            sr, rf = run.get('speed_revisit'), run.get('runs_fast')
+            if sr:
+                print('  speed revisit: pace %.2f (%s, %s) below 1.00 of the original: make the hooks faster' % (
+                    sr['pace'], sr.get('source') or '?', (sr.get('time') or '')[:10]))
+            if rf:
+                print('  runs fast: ratio %.2f (%s, %s) above 1.02 of the original: the overall timing rule; hold it to time' % (
+                    rf['pace'], rf.get('source') or '?', (rf.get('time') or '')[:10]))
             n += 1
     if not n:
         print('status: no RUN.json found under this folder')
@@ -3231,7 +3368,9 @@ def cmd_mode(a, stages):
             return 2
         run['mode'] = 'bulk'
         run['answers'] = {k: ans[k] for k in ('path', 'sha256', 'date', 'words', 'pace')}
-        line = 'bulk: standing answers of %s (sha256 %s), pace threshold %.2f' % (ans['date'], ans['sha256'], ans['pace'])
+        line = 'bulk: standing answers of %s (sha256 %s), pace threshold %.2f%s' % (
+            ans['date'], ans['sha256'], ans['pace'], ' (the answers say %.2f: raised to the owner\'s minimum)' % ans['pace_raised_from']
+            if ans.get('pace_raised_from') else '')
     save(a.dir, run)
     journal(a.dir, run, 'mode', 0, line=line, t0=t0, attempt=0, result='MODE')
     print('mode ' + line)
@@ -3837,6 +3976,30 @@ def selfcheck_bulk():
              'bulk B2: good pictures did not pass as look owed: %r' % got)
         got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=0.5)) or ''
         want(got.startswith('PARK look: pace ratio'), 'bulk B2: a slow build did not park: ' + got)
+        # the owner's minimum 0.95 (the answers say 0.90): 0.94 parks; 0.96 passes with a speed revisit flag in the notes, the
+        # run state and `status`; 1.00 passes and clears it
+        r94 = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=0.94, run=load(rd))) or ''
+        r96 = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=0.96, run=load(rd)))
+        t96, s96 = open(notes, encoding='utf-8').read(), (load(rd).get('speed_revisit') or {})
+        with contextlib.redirect_stdout(io.StringIO()) as so:
+            main(['-d', rd, 'status'])
+        r100 = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=1.0, run=load(rd)))
+        t100 = open(notes, encoding='utf-8').read()
+        want(r94.startswith('PARK look: pace ratio 0.94') and r96 is None and _note_line(t96, bulkmode.REVISIT).startswith(now()[:10])
+             and s96.get('pace') == 0.96 and 'speed revisit: pace 0.96' in so.getvalue() and r100 is None
+             and not _note_line(t100, bulkmode.REVISIT) and not load(rd).get('speed_revisit') and look_owed(t100),
+             'bulk B2 pace minimum / speed revisit: %r %r %r %r %r' % (r94, r96, s96, r100, so.getvalue()[-200:]))
+        save(rd, dict(load(rd), parked=None, question=None))
+        # faster than the original: passes, flagged `- Runs fast:` in the notes, RUN.json and `status`; 1.00 clears it
+        r110 = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=1.10, run=load(rd)))
+        t110, s110 = open(notes, encoding='utf-8').read(), (load(rd).get('runs_fast') or {})
+        with contextlib.redirect_stdout(io.StringIO()) as so:
+            main(['-d', rd, 'status'])
+        need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=1.0, run=load(rd)))
+        want(r110 is None and _note_line(t110, bulkmode.FAST_KEY).startswith(now()[:10]) and s110.get('pace') == 1.10
+             and 'runs fast: ratio 1.10' in so.getvalue() and not _note_line(open(notes, encoding='utf-8').read(), bulkmode.FAST_KEY)
+             and not load(rd).get('runs_fast'), 'bulk B2: a faster build is flagged, not parked: %r %r %r' % (r110, s110, so.getvalue()[-200:]))
+        save(rd, dict(load(rd), parked=None, question=None))
         bad_pic = [dict(good[0], after_pic=looksbs.draw_layer(looksbs.ula_picture(scr), {(1, 1): (0, 255, 0)}), layer={(1, 1): (0, 255, 0)})]
         want('original\'s palette' in (need(lambda c: _b2_look_bulk(c, lambda *x, **k: bad_pic), b) or ''), 'bulk B2: a foreign colour did not park')
         want(_b2_look in [s_.fn for s_ in b2(dict(ctx, run=dict(run, mode='single'), preview=True))], 'single mode B2 lost the user\'s look')
@@ -3927,6 +4090,42 @@ def selfcheck_trials():
         want((_b2_defaults(ctx) or '').startswith('Default 5'), 'B2: default 5 met by a label the build does not have')
         put('games/zed.md', notes + '- Default 5: not covered: the game has no menu, pause or message window\n')
         want(_b2_defaults(ctx) is None, 'B2: an unmet default named as not covered failed')
+        # A0: a snapshot that is the recording's start state, with a clean dump given: differing code bytes need a notes line
+        from skoolkit.snapshot import write_snapshot
+        sys.path.insert(0, ROOT)
+        from nexclash import rzx as rzxmod
+
+        def z80(name, edits):
+            ram = bytearray(0xC000)
+            ram[0x8000 - 0x4000:0x8010 - 0x4000] = bytes(range(1, 17))
+            for a_, v_ in edits.items():
+                ram[a_ - 0x4000] = v_
+            write_snapshot(os.path.join(t, name), list(ram), ['PC=32768', 'SP=65000'], [])
+            return os.path.join(t, name)
+        zc, zp = z80('clean.z80', {}), z80('patched.z80', {0x8004: 0, 0x8005: 0, 0x8006: 0, 0x9000: 7})
+        rzxmod.write_rzx(os.path.join(t, 'rec.rzx'), [(open(zp, 'rb').read(), [(100, [])])])
+        cx = dict(ctx, stage='A0', run={'snapshot': zp, 'rzx': os.path.join(t, 'rec.rzx'), 'clean': zc})
+        with contextlib.redirect_stdout(io.StringIO()):
+            d1 = _a0_rzx_code(cx, [[0x8000, 0x800F]])
+            d2 = _a0_rzx_code(dict(cx, run=dict(cx['run'], snapshot=zc)), [[0x8000, 0x800F]])     # not the recording's start state
+            d3 = _a0_rzx_code(dict(cx, run=dict(cx['run'], clean=None)), [[0x8000, 0x800F]])
+        want(d1 and '3 code bytes' in d1 and '0x8004: 00 00 00 here, 05 06 07' in d1 and '0x9000' not in d1 and d2 is None and d3 is None,
+             'A0 snapshot from a recording, code against the clean dump: %r %r %r' % (d1, d2, d3))
+        # B1 step 6: a verify FAILED passes B1 once RESUME.md names the mismatches; a failed ROM path check never does
+        os.makedirs(os.path.join(t, 'run', 'out'), exist_ok=True)
+        put('run/out/zed_report.txt', 'Plain     : zed.nex  boot OK\nVerify    : zed.rzx 2000 frames -> FAILED {}\nResult    : FAILED\n'
+                                      'Checks    : COMPLETE: negative controls pass, rom_paths pass\n')
+        m1 = _b1_mismatches(ctx)
+        put('run/RESUME.md', '# zed\n- mismatch: register 16 at the figure hook, cause: the hook keeps DE (fix in B2)\n')
+        with contextlib.redirect_stdout(io.StringIO()):
+            m2 = _b1_mismatches(ctx)
+        put('run/out/zed_report.txt', 'Result    : FAILED\nChecks    : FAILED: negative controls pass, rom_paths fail (tail read)\n')
+        m3 = _b1_mismatches(ctx)
+        os.remove(os.path.join(t, 'run', 'out', 'zed_report.txt'))
+        os.remove(os.path.join(t, 'run', 'RESUME.md'))
+        auto = [s_ for s_ in b1(dict(ctx, run={'snapshot': 'zed.z80', 'rzx': 'zed.rzx'}, preview=True)) if s_.argv and 'auto' in s_.argv]
+        want(m1 and 'RESUME.md' in m1 and m2 is None and m3 and 'ROM path' in m3 and auto and auto[0].codes == (0, 1),
+             'B1 verify FAILED with mismatches in RESUME.md: %r %r %r %r' % (m1, m2, m3, [a_.codes for a_ in auto]))
         # (c) negatives: counted only over a clean unbroken build
         negs = {'check': 'negative controls', 'status': 'pass', 'required': True, 'coverage': {'caught': ['a', 'b', 'c']}}
         rp = lambda st: {'check': 'rom_paths', 'status': st, 'required': True, 'coverage': {}}
@@ -4457,6 +4656,12 @@ def selfcheck_path():
                  and 'generic path' in (engine_accepts('zed', sp, lambda s: None) or ''), 'B1: the engine-accepts test is wrong')
             want(any(s_.fn is _b1_accepts for s_ in b1({'slug': 'zed', 'rundir': 'F', 'preview': True, 'run': {'snapshot': sp, 'rzx': 'g.rzx'}})),
                  'B1 does not test that the engine accepts the snapshot before the counted build')
+        want(base_refs()[:2] == ['origin/main', 'main'] and base_refs()[2:] == ['v' + open(os.path.join(ROOT, 'VERSION')).read().strip()],
+             'a clone of a release tag has no own-files base: %r' % base_refs())
+        sys.path.insert(0, ROOT)
+        from nexclash import sitetable
+        want([sitetable.machine_of(type('S', (), d)()) for d in ({'is128': False}, {'is128': True}, {'machine': '48K'}, {})]
+             == ['48K', '128K', '48K', None], 'site table check: the converter\'s snapshot (is128) gave no machine')
         want(site_name_clash(['local.figure.player', 'local.figure.player.gfx', 'main.loop']) and not site_name_clash(['a.b', 'a.bc', 'main.loop']),
              'site name prefix clash')
         want(own_rule_lines('WARNING zed shallow\nnexclash/zed.py:12: literal 0x4000\nnexclash/other.py:3: x\n', 'zed') == ['nexclash/zed.py:12: literal 0x4000'],
@@ -4570,6 +4775,8 @@ def main(argv=None, stages=None):
                    'and a branch starts at B1')
     p.add_argument('--snapshot')
     p.add_argument('--rzx')
+    p.add_argument('--clean', help='a clean dump of the game (not from a recording): A0 compares the code with a snapshot taken from '
+                   'the recording')
     p.add_argument('--assistant', help='the session statement, as `session` takes it (optional here)')
     p.add_argument('--model')
     p = sub.add_parser('session', parents=[common], help='state this session\'s assistant and model once; every journal line carries them')
@@ -4587,6 +4794,7 @@ def main(argv=None, stages=None):
     p = sub.add_parser('check', parents=[common])
     p.add_argument('--snapshot')
     p.add_argument('--rzx')
+    p.add_argument('--clean', help='A0: a clean dump of the game, to compare with a snapshot taken from the recording')
     p.add_argument('--keys', help='A0, when asked: the game\'s controls in the user\'s words, e.g. "Q A O P SPACE", "kempston" or "unknown"')
     p.add_argument('--timeout', type=float, default=90, help='seconds to wait for the steps, all together (default 90; at least %d when a step would start; a step keeps running, check again)' % CHECK_MIN_START)
     p.add_argument('--rerun', action='store_true', help='also repeat the expensive steps an earlier attempt of this stage passed')
