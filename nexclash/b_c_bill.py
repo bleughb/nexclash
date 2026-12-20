@@ -22,6 +22,7 @@ T = sitetable.load(GAME)
 S = T.site
 PAINT, VREAD, FIG = S('local.paint.cell'), S('local.rand.read'), S('local.fig.call')
 RLE_A, RLE_B, FILL, CLS = S('local.rle.store_a'), S('local.rle.store_b'), S('local.fill.loop'), S('local.screen.draw')
+PAINTER, ATTRS, ISR = S('attr.writer'), S('local.rle.attrs'), S('local.isr')
 DISPATCH, VRAM, TAIL = S('plotter.entry'), S('local.hook.vread_ram'), S('local.tail.space')
 PLOTS = {'local.plot.e16x8': 2, 'local.plot.e16x16': 2, 'local.plot.e16x24': 2, 'local.plot.e16x32': 2,
          'local.plot.e24x28': 3, 'local.plot.e24x16': 3, 'local.plot.e24x40': 3, 'local.plot.e32x16': 4}   # bytes a row
@@ -32,28 +33,42 @@ ROM_FREE_END = 0x3D00           # not-address: the 48K ROM's 0xFF block ends her
 ALT_PAGE = 24                   # not-address: Next page of alt ROM image 1 (0x2000-0x3FFF)
 SHPAGE = 25                     # not-address: Next page of the hidden copy + figure table (the asm's)
 NR_MMU0 = 0x50                  # not-address: the MMU slot a hook maps SHPAGE into
-FTAB = 0                        # not-address: the figure table's offset in SHPAGE (asm FT)
+FTAB = 0x0200                   # not-address: the figure table's offset in SHPAGE (asm FT)
+V_LRN = 0x0036                  # not-address: SHPAGE: 1 = the hand-over band learned (asm V_LRN)
+V_PLO = 0x0034                  # not-address: SHPAGE: first line of the windows' hand-over band (asm V_PLO)
+L_NEAR = 4                      # not-address: lines of that band (asm L_NEAR)
 SHOFF = hwaddr.ATTR - hwaddr.SCREEN     # hidden cell offset in SHPAGE = attribute address - 0x4000
 NBIG, NSMALL, SPS = 6, 26, 6    # not-address: big slots (6 sprites), small slots (2 sprites), the asm's
 NSLOT = NBIG + NSMALL           # not-address: figure slots (the recording's peak: 24 open, 3 big, 41 sprites)
 NSPR = NBIG * SPS + NSMALL * 2  # not-address: figure sprites, ids 1..NSPR
 FT_STEP = 8                     # not-address: figure table bytes a slot
-RES = {CLS: CLS + 5, PAINT: PAINT + 8, VREAD: VREAD + 3, FIG: FIG + 3, RLE_A: RLE_A + 5, RLE_B: RLE_B + 5, FILL: FILL + 4}
-HK = {CLS: ('e_cls', 5, 0xC3, 'clear'), PAINT: ('e_paint', 4, 0xC3, 'paint'), VREAD: ('e_vread', 3, 0xC3, 'vread'), FIG: ('e_fig', 3, 0xCD, 'figure'),
-      RLE_A: ('e_rle_a', 5, 0xC3, 'mirror'), RLE_B: ('e_rle_b', 5, 0xC3, 'mirror'), FILL: ('e_fill', 4, 0xC3, 'mirror')}
+NOSTOP = -1                     # not-address: the resume point of a window site: it ends at its routine's return (UNWIND)
+RES = {CLS: NOSTOP, PAINT: PAINT + 8, VREAD: VREAD + 3, FIG: FIG + 3, RLE_A: RLE_A + 5, RLE_B: RLE_B + 5, FILL: FILL + 4,
+       PAINTER: NOSTOP, ATTRS: NOSTOP, ISR: ISR + 3}
+HK = {CLS: ('e_cls', 5, 0xC3, 'clear'), PAINT: ('e_paint', 4, 0xC3, 'paint cell'), VREAD: ('e_vread', 3, 0xC3, 'vread'),
+      FIG: ('e_fig', 3, 0xCD, 'figure'), RLE_A: ('e_rle_a', 5, 0xC3, 'mirror'), RLE_B: ('e_rle_b', 5, 0xC3, 'mirror'),
+      FILL: ('e_fill', 4, 0xC3, 'mirror'), PAINTER: ('w_paint', 3, 0xC3, 'paint'), ATTRS: ('w_rleat', 4, 0xC3, 'decode'),
+      ISR: ('isr_in', 3, 0xC3, 'isr')}
 SITE_NAMES = {CLS: 'local.screen.draw', PAINT: 'local.paint.cell', VREAD: 'local.rand.read', FIG: 'local.fig.call', RLE_A: 'local.rle.store_a',
-              RLE_B: 'local.rle.store_b', FILL: 'local.fill.loop'}
-FAST = ('paint', 'vread', 'figure', 'mirror')   # hooks whose work runs at 28 MHz (a mirror: only an attribute store)
-UNWIND = (RLE_A, RLE_B)         # sites whose original may return past the resume point (local.rle.wrap's POP AF / RET)
+              RLE_B: 'local.rle.store_b', FILL: 'local.fill.loop', PAINTER: 'attr.writer', ATTRS: 'local.rle.attrs',
+              ISR: 'local.isr'}
+FAST = ('paint', 'vread', 'figure', 'mirror', 'clear', 'decode', 'paint cell')   # hooks whose work runs at 28 MHz (a mirror:
+                                # only an attribute store); paint / clear / decode: the whole routine in its pace window
+MIRRORS = ('mirror', 'clear', 'decode')
+WINDOWS = (PAINTER, CLS, ATTRS)  # the pace windows: their routine's own patched sites run inside them   # kinds that store the game's colours to the ULA and mirror them
+UNWIND = (RLE_A, RLE_B, PAINTER, CLS, ATTRS)    # sites whose original returns past the resume point (local.rle.wrap's POP
+                                # AF / RET; the windows end at their routine's return)
 INTERIORS = tuple(a + k for a, h in HK.items() for k in range(1, h[1]))
 INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
 CMP = hooklib.CMP               # every register but R (the game never reads R: survey exec.game_reads_r false), T, MEMPTR
 VHI = 0xE000                    # not-address: e_vread returns the live byte at or above this (the asm's VHI)
 DEAD = 40                       # not-address: stack bytes below SP the hooks use
 RSP, RPC, RT, RA, RIFF = 12, 24, 25, 0, 26      # not-address: simulator register indexes
-COLOUR_NAMES = {'every figure': 'the ink (and bright) of the cell under its top-left pixel in the hidden copy, '
-                                'when it appears (agent choice, provisional)',
-                'outline': 'none'}
+COLOUR_NAMES = {'every figure': 'ink (and bright) and paper of the colour most cells under its box hold in the hidden '
+                                'copy, when it appears (agent choice, provisional)',
+                'mask': 'opaque inside the outline: in each graphic row the paper between its first and last ink pixel '
+                        '(owner 2026-12-21: sprites not see-through by default)',
+                'depth': 'the figure whose bottom is lower on the screen in front'}
 
 
 def load_profile():
@@ -214,6 +229,7 @@ class NextState:
         self.patp = 0
         self.patn = 0                   # pattern bytes uploaded (the pace report's block bytes)
         self.sel = 0
+        self.ai, self.ab = 0, 0         # the attribute port's sprite and byte (port 0x303B selects, 0x57 writes)
         self.ports = []
 
     def nextreg(self, reg, val):
@@ -226,8 +242,15 @@ class NextState:
             self.pat[self.patp % hwaddr.BANK_SIZE] = val
             self.patp += 1
             self.patn += 1
+        elif port & 0xFF == 0x57:
+            a = self.attr[self.ai & 0x7F]
+            a[self.ab] = val
+            self.ab += 1
+            if self.ab == 5 or self.ab == 4 and not a[3] & 0x40:
+                self.ai, self.ab = (self.ai + 1) & 0x7F, 0
         elif port == hwaddr.PORT_SPRITE_SLOT:
             self.patp = (val & 0x3F) * 256 + (128 if val & 0x80 else 0)
+            self.ai, self.ab = val & 0x7F, 0
         elif port == hwaddr.PORT_NEXT_REG_SELECT:
             self.sel = val
         else:
@@ -236,10 +259,18 @@ class NextState:
     def visible(self, i):
         return bool(self.attr[i][3] & 0x80)
 
+    def pattern(self, i):
+        """4-bit pattern number of sprite i, None when it is no 4-bit sprite."""
+        a3, a4 = self.attr[i][3], self.attr[i][4]
+        if not (a3 & 0x40 and a4 & 0x80):
+            return None
+        return (a3 & 0x3F) * 2 + (1 if a4 & 0x40 else 0)
+
     def pixels(self, i):
-        """Ink pixels of 4-bit sprite i in ULA coordinates (rows inside the screen) and its palette offset."""
+        """{(x, y): nibble} of 4-bit sprite i's opaque pixels in ULA coordinates (rows inside the screen) and its
+        palette offset."""
         a0, a1, a2, a3, a4 = self.attr[i]
-        out = set()
+        out = {}
         if not (a3 & 0x40 and a4 & 0x80):
             return None, None
         x = a0 + (a2 & 1) * 256 - 32
@@ -251,18 +282,41 @@ class NextState:
             for k in range(8):
                 b = self.pat[base + j * 8 + k]
                 if b >> 4:
-                    out.add((x + 2 * k, y + j))
+                    out[(x + 2 * k, y + j)] = b >> 4
                 if b & 15:
-                    out.add((x + 2 * k + 1, y + j))
+                    out[(x + 2 * k + 1, y + j)] = b & 15
         return out, a2 >> 4
 
 
 class _Ports:
-    def __init__(self, ns=None, ports=None):
-        self.ns, self.ports = ns, ports
+    """The event's ports. The build's: the Next registers, the video line (NR 0x1E / 0x1F) from the event's own clock
+    (instruction T at the NR 7 speed in force), never inside the windows' hand-over band before the frame interrupt
+    (no interrupt comes in an event: a window must not wait for one)."""
+    LINE = 1792                 # not-address: master cycles a line (224 T at 3.5 MHz)
+
+    def __init__(self, ns=None, ports=None, plo=None):
+        self.ns, self.ports, self.plo = ns, ports, plo
+        self.cyc, self.t0 = 100 * self.LINE, None
+
+    def line(self, regs):
+        t = regs[RT]
+        if self.t0 is not None:
+            self.cyc += (t - self.t0) * (8, 4, 2, 1)[self.ns.nr.get(hwaddr.NR_TURBO, 0) & 3]
+        self.t0 = t
+        ln = self.cyc // self.LINE % 312
+        if self.plo is not None:
+            lo = self.plo()
+            d = (ln - lo) % 312
+            if d <= L_NEAR:                     # on past the band (time only goes forward)
+                self.cyc += (L_NEAR + 1 - d) * self.LINE - self.cyc % self.LINE
+                ln = self.cyc // self.LINE % 312
+        return ln
 
     def read_port(self, regs, port):
         if self.ns is not None and port == hwaddr.PORT_NEXT_REG_DATA:
+            if self.ns.sel in (0x1E, 0x1F):
+                ln = self.line(regs)
+                return ln >> 8 if self.ns.sel == 0x1E else ln & 0xFF
             return self.ns.nr.get(self.ns.sel, 0)
         return 0xFF
 
@@ -338,7 +392,14 @@ def _rw():
     return _rw_simulator()
 
 
-def _run(sim, stop, unwind=False, limit=3000000):
+def learned(page):
+    """The page as after the first hand-over: the band learned (V_LRN = 1, V_PLO a line), so no event waits for an
+    interrupt the events never give (the learning wait itself runs in the pace runs and on the machine)."""
+    page[V_LRN] = 1
+    page[V_PLO], page[V_PLO + 1] = 0, 0
+
+
+def _run(sim, stop, unwind=False, limit=3000000, check=None):
     """Run to the resume point, or until the stack is above its entry level (local.rle.wrap drops its return
     address at the end of the attribute file and returns to the decoder's caller: both machines end there; unwind
     = the local.rle.* sites only)."""
@@ -347,6 +408,8 @@ def _run(sim, stop, unwind=False, limit=3000000):
     n = 0
     while R[RPC] != stop and R[RSP] <= sp0:
         ops[mem[R[RPC]]]()
+        if check is not None:
+            check()
         n += 1
         if n > limit:
             return False
@@ -361,27 +424,88 @@ def fig_key(get, R):
     return ent, get(gp) | get((gp + 1) & 0xFFFF) << 8, R[7], R[6]
 
 
-def fig_expected(get, key, cell):
-    """(ink pixel set in ULA rows 0-191, palette offset) of a shown key; cell = the hidden copy's cell under it."""
+def fig_colour(page, key):
+    """The figure's colour cell, as the asm's fcolour: of the hidden copy's cells under its box (rows and columns
+    clipped to the screen), the attribute (flash off) most of them hold, the first to reach that count in row order."""
     ent, gfx, y, x = key
     w, rows = ENT[ent]
-    px = set()
+    r0 = min(23, y >> 3)
+    yl = y + rows - 1
+    r1 = 23 if yl > 255 else min(23, yl >> 3)
+    c0 = x >> 3
+    xl = x + 8 * w - 1
+    c1 = 31 if xl > 255 else xl >> 3
+    cnt, best, val = collections.Counter(), 0, 0
+    for r in range(r0, r1 + 1):
+        for c in range(c0, c1 + 1):
+            v = page[SHOFF + r * 32 + c] & 0x7F
+            cnt[v] += 1
+            if cnt[v] > best:
+                best, val = cnt[v], v
+    return val
+
+
+def row_mask(row):
+    """A graphic row's mask bytes: the span from its first to its last ink pixel, less the ink."""
+    lf = lambda b: b | b >> 1 | b >> 2 | b >> 3 | b >> 4 | b >> 5 | b >> 6 | b >> 7
+    rf = lambda b: (b | b << 1 | b << 2 | b << 3 | b << 4 | b << 5 | b << 6 | b << 7) & 255
+    ink = [i for i, b in enumerate(row) if b]
+    out = []
+    for i, b in enumerate(row):
+        if not ink or i < ink[0] or i > ink[-1]:
+            m = 0
+        elif i == ink[0] == ink[-1]:
+            m = lf(b) & rf(b)
+        elif i == ink[0]:
+            m = lf(b)
+        elif i == ink[-1]:
+            m = rf(b)
+        else:
+            m = 0xFF
+        out.append(m & ~b & 0xFF)
+    return out
+
+
+def fig_expected(get, key, page):
+    """({(x, y): nibble} of a shown key's sprite pixels in ULA rows 0-191: 1 the ink, 2 + paper the mask; palette
+    offset); page = the hidden copy as the hook sees it."""
+    ent, gfx, y, x = key
+    w, rows = ENT[ent]
+    cell = fig_colour(page, key)
+    px = {}
     for r in range(rows):
         if y + r >= 192:
             break
-        for c in range(w):
-            b = get((gfx + r * w + c) & 0xFFFF)
+        row = [get((gfx + r * w + c) & 0xFFFF) for c in range(w)]
+        for c, (b, m) in enumerate(zip(row, row_mask(row))):
             for k in range(8):
                 if b & (0x80 >> k):
-                    px.add((x + 8 * c + k, y + r))
+                    px[(x + 8 * c + k, y + r)] = 1
+                elif m & (0x80 >> k):
+                    px[(x + 8 * c + k, y + r)] = 2 + (cell >> 3 & 7)
     return px, (cell & 7) | (8 if cell & 0x40 else 0)
 
 
+def table_check(page, model):
+    """The hook's figure table (SHPAGE FT: used flag, key, depth key) against the model's slots."""
+    for sl in range(NSLOT):
+        b = page[FTAB + FT_STEP * sl:FTAB + FT_STEP * sl + FT_STEP]
+        k = model.slots[sl]
+        if (b[0] != 0) != (k is not None):
+            return ['figure table: slot %d %s, the model %s' % (sl, 'used' if b[0] else 'free', 'used' if k else 'free')]
+        if k is not None and (b[1] | b[2] << 8, b[3] | b[4] << 8, b[5], b[6]) != k:
+            return ['figure table: slot %d holds another key than the model' % sl]
+    return []
+
+
 def slot_sprites(slot):
-    """(first sprite id, sprites) of a figure slot, as the asm's sprbase."""
+    """(first pattern + 1, sprites) of a figure slot, as the asm's sprbase."""
     if slot < NBIG:
         return 1 + SPS * slot, SPS
     return 1 + NBIG * SPS + 2 * (slot - NBIG), 2
+
+
+PAT_SLOT = {f - 1 + k: s for s in range(NSLOT) for f, n in [slot_sprites(s)] for k in range(n)}   # pattern -> slot
 
 
 def sprites_needed(ent):
@@ -391,48 +515,98 @@ def sprites_needed(ent):
 
 
 def slot_check(ns, slot, exp):
-    """Failures of slot's sprites against exp (None: all hidden)."""
-    first, n = slot_sprites(slot)
+    """Failures of slot's shown sprites (found by their patterns: the depth order moves them between ids) against exp
+    (None: all hidden)."""
+    own = [i for i in range(1, 128) if ns.visible(i) and PAT_SLOT.get(ns.pattern(i)) == slot]
     if exp is None:
-        return ['a sprite left shown after the erase'] if any(ns.visible(first + k) for k in range(n)) else []
+        return ['a sprite left shown after the erase'] if own else []
     px, pal = exp
-    fl, col = [], set()
-    for k in range(n):
-        if not ns.visible(first + k):
-            continue
-        p, pp = ns.pixels(first + k)
-        if p is None:
-            fl.append('not a 4-bit sprite')
-            continue
+    fl, col = [], {}
+    for i in own:
+        p, pp = ns.pixels(i)
         if pp != pal:
             fl.append('palette offset %d, expected %d' % (pp, pal))
         col.update(p)
-    if col != px:
-        fl.append('sprite pixels differ from the figure image (%d extra, %d missing)' % (len(col - px), len(px - col)))
+    ink = {k for k, v in px.items() if v == 1}
+    if {k for k, v in col.items() if v == 1} != ink:
+        fl.append('sprite ink differs from the figure image (broken up: %d extra, %d missing)' % (
+            len({k for k, v in col.items() if v == 1} - ink), len(ink - {k for k, v in col.items() if v == 1})))
+    elif col != px:
+        fl.append('sprite mask differs: %d pixels inside the outline see-through or wrong colour, %d opaque outside' % (
+            len([k for k, v in px.items() if col.get(k) != v]), len(set(col) - set(px))))
     return fl
 
 
+def order_check(ns, model):
+    """Every shown figure sprite belongs to an open slot, and in sprite id order (later ids in front) the slots' depth
+    keys never fall: a figure lower on the screen is never behind one above it."""
+    fl, last = [], -1
+    for i in range(1, 128):
+        if not ns.visible(i):
+            continue
+        s = PAT_SLOT.get(ns.pattern(i))
+        if s is None:
+            continue
+        if model.slots[s] is None:
+            return ['a sprite of a freed figure slot still shown']
+        d = model.depth[s]
+        if d < last:
+            return ['depth order: a figure lower on the screen drawn behind one above it']
+        last = d
+    return fl
+
+
+def cache_key(key, page):
+    """The pattern cache's key of a shown figure, as the asm's CK: (plotter entry's low byte, graphic, the mask nibble
+    pair (2 + paper) x 0x11)."""
+    return key[0] & 0xFF, key[1], (2 + (fig_colour(page, key) >> 3 & 7)) * 0x11
+
+
+def cache_whole(key):
+    """True when the show uploads every block of the figure (no block starts past line 223 on the sprite grid): only
+    then does the slot's cache keep the key."""
+    nb = (ENT[key[0]][1] + 15) // 16
+    return key[2] + 16 * (nb - 1) + 32 <= 255
+
+
 class FigModel:
-    """The figure table as the hook keeps it: slot -> key; a new key takes the first free small slot when it needs
-    at most 2 sprites, else (or when none is free) the first free big slot."""
+    """The figure table as the hook keeps it: slot -> key; a new key takes, in the first class with a free slot (small
+    slots, then big, when it needs at most 2 sprites; else big), the free slot whose patterns already hold its cache key
+    (its graphic in its paper), else the first free one. depth: slot -> its bottom line (y + rows, at most 255).
+    cache: slot -> the cache key its patterns hold (kept over a clear: the patterns stay)."""
 
     def __init__(self):
         self.slots = [None] * NSLOT
+        self.depth = [0] * NSLOT
+        self.cache = [None] * NSLOT
+        self.hit = False
 
-    def toggle(self, key):
-        """-> (slot, shown?) or (None, None) when no sprite changes."""
+    def clear(self):
+        self.slots = [None] * NSLOT
+
+    def toggle(self, key, ck=None):
+        """-> (slot, shown?) or (None, None) when no sprite changes. ck: the new key's cache key (cache_key)."""
+        self.hit = False
         if key in self.slots:
             s = self.slots.index(key)
             self.slots[s] = None
             return s, False
         if key[0] not in ENT:
             return None, None
-        order = (list(range(NBIG, NSLOT)) if sprites_needed(key[0]) <= 2 else []) + list(range(NBIG))
-        free = [s for s in order if self.slots[s] is None]
-        if not free:
+        classes = ([range(NBIG, NSLOT)] if sprites_needed(key[0]) <= 2 else []) + [range(NBIG)]
+        for cls in classes:
+            free = [s for s in cls if self.slots[s] is None]
+            if free:
+                break
+        else:
             return None, None
-        self.slots[free[0]] = key
-        return free[0], True
+        hits = [s for s in free if ck is not None and self.cache[s] == ck]
+        s = hits[0] if hits else free[0]
+        self.hit = bool(hits)
+        self.slots[s] = key
+        self.depth[s] = min(255, key[2] + ENT[key[0]][1])
+        self.cache[s] = ck if cache_whole(key) else None
+        return s, True
 
 
 def event(patch, pc, get, R, ns, alt, psite, vis, page, bg=None):
@@ -460,11 +634,17 @@ def event(patch, pc, get, R, ns, alt, psite, vis, page, bg=None):
             turbo.append(val)
         ns.nextreg(reg, val)
     install(sp, nreg)
-    sp.set_tracer(_Ports(ns=ns))
+    sp.set_tracer(_Ports(ns=ns, plo=lambda: p.pw.get(V_PLO, page[V_PLO]) |
+                         p.pw.get(V_PLO + 1, page[V_PLO + 1]) << 8))
     speed = ns.nr.get(hwaddr.NR_TURBO, 0)
     patn0 = ns.patn
+    hot = []
+
+    def iff28():                                # the game's interrupt must never be able to start at a speed the
+        if speed != 3 and sp.registers[RIFF] and ns.nr.get(hwaddr.NR_TURBO, 0) & 3 == 3 and not hot:   # hook set
+            hot.append(sp.registers[RPC])
     try:
-        reached = _run(sp, stop, pc in UNWIND)
+        reached = _run(sp, stop, pc in UNWIND, check=iff28)
     except Exception as x:                     # a broken hook running away (a negative control)
         return fl + ['hook crashed: %s' % str(x)[:80]], kind, 0
     if not reached:
@@ -476,6 +656,8 @@ def event(patch, pc, get, R, ns, alt, psite, vis, page, bg=None):
         fl.append('interrupt state differs')
     if p.romw:
         fl.append('hook wrote the ROM')
+    if hot:
+        fl.append('interrupts on at 28 MHz (PC %04X)' % hot[0])
     if ns.nr.get(hwaddr.NR_TURBO, 0) != speed:
         fl.append('speed not restored: entered at %d, left at %d' % (speed, ns.nr.get(hwaddr.NR_TURBO, 0)))
     if ns.nr.get(NR_MMU0) != 0xFF:
@@ -493,7 +675,7 @@ def event(patch, pc, get, R, ns, alt, psite, vis, page, bg=None):
             fl.append('the painter wrote the ULA colours')
         if sw != ao:
             fl.append('hidden-copy writes differ from the original colour writes')
-    elif kind == 'mirror':
+    elif kind in MIRRORS:
         if ap != ao:
             fl.append('ULA colour writes differ')
         if sw != ao:
@@ -523,7 +705,7 @@ def event(patch, pc, get, R, ns, alt, psite, vis, page, bg=None):
             bg[k] = v
     for k, v in p.pw.items():
         page[k] = v
-    event.bytes = ns.patn - patn0 + (len(ap) if kind == 'mirror' else 0)   # pattern bytes uploaded / colour cells stored
+    event.bytes = ns.patn - patn0 + (len(ap) if kind in MIRRORS else 0)   # pattern bytes uploaded / colour cells stored
     return fl, kind, sp.registers[RT] - so.registers[RT]
 
 
@@ -559,6 +741,8 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, first_fail=Fals
             h.fk = collections.Counter()
             h.worst = (0, 0, 0)
             h.nested_end = None
+            h.prev = None
+            h.irq_pcs = set()                   # PCs the original's accepted interrupts came before (cleared each frame)
 
         def get(h, a):
             m = h.sim.memory
@@ -571,6 +755,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, first_fail=Fals
             h.vis = bytearray(h.get(ATTR0 + i) for i in range(NCELL))
             h.bg = bytearray(h.vis)
             h.page = bytearray(patch.shpage)
+            learned(h.page)
             h.page[SHOFF:SHOFF + NCELL] = h.vis     # the stub's setup copies the colours into the hidden copy
             h.model = FigModel()
 
@@ -631,14 +816,20 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, first_fail=Fals
             if h.get(a) != h.vis[a - ATTR0]:
                 h.fail('colour read outside the hooks sees the build\'s ULA byte, not the original\'s', (pc, a))
 
+        def on_interrupt(h, sim, prev_pc):
+            if sim.registers[RIFF]:
+                h.irq_pcs = {sim.registers[RPC]}
+
         def before(h, pc):
+            prev, h.prev = h.prev, pc
             if h.nested_end and pc == RES[h.nested_end[0]]:   # back from a figure toggle inside another hook's span
                 h.in_site, h.in_sp = h.nested_end[1:]
                 h.nested_end = None
             if h.in_site is not None and (pc == RES[h.in_site] or h.in_site in UNWIND and h.sim.registers[RSP] > h.in_sp):
                 h.in_site = None
-            if pc in INTER_SITE and INTER_SITE[pc] != h.in_site:
-                h.fail('jump into a patched instruction', (pc,))
+            if pc in INTER_SITE and INTER_SITE[pc] != h.in_site and not (prev is not None and INTER_SITE[pc] <= prev < pc) \
+                    and pc not in h.irq_pcs:    # the original's own next instruction, or an interrupt's return to the
+                h.fail('jump into a patched instruction', (pc,))   # instruction it came before (inside a window's span)
             if pc not in HK:
                 return
             nested = h.in_site is not None
@@ -652,9 +843,10 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, first_fail=Fals
             h.in_sp = R[RSP]
             kind = HK[pc][3]
             c[kind] += 1
-            if kind == 'figure':
-                key = fig_key(h.get, R)         # the hook's colour source: the hidden cell (equal to the original's
-                cell = h.page[SHOFF + (key[2] >> 3) * 32 + (key[3] >> 3)]   # but inside a painter span, checked a frame)
+            if kind == 'figure':                # the hook's colour source: the hidden copy as it is now
+                key = fig_key(h.get, R)
+                exp = fig_expected(h.get, key, h.page) if key[0] in ENT else None
+                ck = cache_key(key, h.page) if key[0] in ENT else None
             fl, kind, t = event(patch, pc, h.get, R, h.ns, alt, psite, h.vis, h.page, h.bg)
             c['hook T ' + kind] += t
             pk = h.pace.setdefault(kind, dict(calls=0, t=0, worst=0, bytes=0, worst_bytes=0))
@@ -679,9 +871,11 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, first_fail=Fals
                     if 'first walker read of a patched byte' not in c:
                         c['first walker read of a patched byte'] = h.frame
             if kind == 'clear':
-                h.model = FigModel()
+                h.model.clear()
             if kind == 'figure':
-                slot, shown = h.model.toggle(key)
+                slot, shown = h.model.toggle(key, ck)
+                if h.model.hit:
+                    c['figures shown from the pattern cache'] += 1
                 c['figure toggles'] += 1
                 if ENT.get(key[0], (0,))[0] == 4 and 'first 32 px figure' not in c:
                     c['first 32 px figure'] = h.frame
@@ -689,11 +883,14 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, first_fail=Fals
                     c['figure toggles with no sprite (unknown plotter or no free slot)'] += 1
                     fl.append('a figure toggle with no sprite (unknown plotter or no free slot)')
                 else:
-                    exp = fig_expected(h.get, key, cell) if shown else None
+                    exp = exp if shown else None
                     c['figures shown' if shown else 'figures hidden'] += 1
                     if exp:
                         c['sprite pixels compared'] += len(exp[0])
+                    fl += table_check(h.page, h.model)
                     fl += slot_check(h.ns, slot, exp)
+                    fl += order_check(h.ns, h.model)
+                    c['depth orders checked'] += 1
             for k in fl:
                 h.fail('%s: %s' % (kind, k))
             if collect and sum(1 for s in states if s[0] == kind) < collect:
@@ -727,21 +924,23 @@ def unit_tests(patch, states, neg=False):
             get = m.__getitem__
             ns = NextState(speed)
             page = bytearray(patch.shpage)
+            learned(page)
             page[SHOFF:SHOFF + NCELL] = m[ATTR0:ATTR0 + NCELL]
             vis = bytearray(x ^ 0x3F for x in m[ATTR0:ATTR0 + NCELL])  # every ULA cell differs from the copy
             if kind in ('figure', 'clear'):
-                for i in range(128):
-                    ns.attr[i] = [40, 40, 0, 0xC0, 0x80]       # every sprite shown first: the hook sets or hides its six
+                for i in range(128):        # every sprite shown first (a pattern no figure uses): the hook's own must
+                    ns.attr[i] = [40, 40, 0, 0xC0 | 0x3F, 0xC0]     # be right, the clear must hide every figure id
             if kind == 'clear':
                 page[FTAB:FTAB + NSLOT * FT_STEP] = bytes([1]) * (NSLOT * FT_STEP)   # a full table: the hook empties it
             if kind == 'figure':                # the plot's key before the hook runs (B1 read it for 'clear')
                 key = fig_key(get, R)
-                cell = m[ATTR0 + (key[2] >> 3) * 32 + (key[3] >> 3)]
+                exp = fig_expected(get, key, bytes(page)) if key[0] in ENT else None
             fl, _k, _t = event(patch, pc, get, R, ns, alt, psite, vis, page)
             if kind == 'figure':
-                slot, shown = FigModel().toggle(key)
+                model = FigModel()
+                slot, shown = model.toggle(key)
                 if slot is not None:
-                    fl += slot_check(ns, slot, fig_expected(get, key, cell))
+                    fl += slot_check(ns, slot, exp) + order_check(ns, model)
             c['%s cases' % kind] += 1
             if fl:
                 c['%s: %s FAIL!' % (kind, fl[0])] += 1
@@ -811,11 +1010,14 @@ NEGATIVES = (   # (name, hook label, replacement bytes or None for the computed 
     ('attribute writer not mirrored into the hidden copy', 'neg_mirror', b'\0'),
     ('erase leaves the sprites shown', 'neg_erase', b'\xc9\0\0'),
     ('pattern table indexed by 2 A, not 4 A (wrong pixels)', 'neg_pix', b'\0'),
-    ('whole-screen draw leaves the sprites', 'neg_cls', b'\x18\x0d'),   # JR to cl_n: no sprite hidden
+    ('whole-screen draw leaves the sprites', 'neg_cls', b'\xc9'),   # RET: no sprite hidden
     ('small figure slots never used (6 big slots only)', 'neg_small', b'\xf6\x01\x00'),   # OR 1 / NOP: none free
     ('32 px figures lose their fourth graphic byte', 'neg_w32', b'\xfe\xff'),   # CP 255: never the 32 px width
     ('virtual read removed (the live byte, as LD A,(HL))', 'neg_vread', None),
     ('pattern cache always a hit (stale patterns)', 'neg_cache', b'\x0e\x01'),   # LD C,1
+    ('mask removed (figures show through each other)', 'neg_mask', b'\xaf'),   # XOR A: no mask nibble
+    ('front and back figures swapped (depth order reversed)', 'neg_depth', b'\x30'),   # JR NC: the higher one in front
+    ('figure broken up (stripes and holes in the ink)', 'neg_brk', b'\xe6\xaa'),   # AND 0xAA: every other ink pixel
     ('speed switch dropped (every NR 7 = 3 removed: hooks at the caller\'s speed)', 'neg_speed', SPEED_OFF),
 )
 

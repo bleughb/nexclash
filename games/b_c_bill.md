@@ -3,7 +3,7 @@
 Techniques: `patch.xor-overlay-keep-ula`, `patch.virtual-read`
 
 ## Next session
-Stage: B2 full verifier (whole recording, 45,289 frames, IDENTICAL after the 28 MHz hook rewrite; 11 negative controls caught; visible colour cells pass). Pace 0.84 (simulator) is below the 0.95 minimum: owed, fewer hook calls (see B2 hook speed rewrite). Start with: the B2 stage check's look result and the owner's answer on it.
+Stage: B2, unparked a second time (the owner said "Unpark, pad it"); the stage check NOT run: the pace (simulator) is 0.86 / 0.85, below the 0.95 minimum, and the check would park the game on its last attempt. Correctness after the rework: quick verify 1,500 frames clean, units pass. Start with: the owner's choice on the figure-cost options in "B2 pace window and opaque figures".
 
 ## Snapshot and start (0b)
 48K; PC 53307 (0xD03B); IM 1, DI, I = 0x3F; up to 32 bytes below the interrupted SP; border 0. Plain: game.nex: tail restore at 0x5B00 since B2 (B1 had it at 0x5EE4, which the walking read reads at frame 16,278); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -67,6 +67,14 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - Speed-switch negative in the pace report (simulator): 0.63 no keys, 0.62 with keys (the build: 0.84 / 0.86), so the pace check sees a dropped switch as well as the verifier.
 - New negative controls: speed switch dropped (every NR 7 = 3 removed; the verifier now fails a painter, walker, figure or attribute-mirror hook that never sets NR 7 = 3), pattern cache always a hit. The "left pixel lost" control became "pattern table indexed by 2 A" (the bit loop is gone); "virtual read removed" now jumps to the live-byte exit after the speed switch.
 
+## B2 pace window and opaque figures (2026-12-21, Claude claude-opus-5-5)
+- Pace window: the painter 0xD91A (attr.writer JP w_paint), the RLE decoder's colour draw (local.rle.attrs JP w_rleat) and the whole-screen draw (local.screen.draw JP e_cls) each run whole at 28 MHz with interrupts off in one window; the window's target is the original routine's 3.5 MHz time (painter: 466 + clips + rows x (57 + 62 x columns) T; decoder: elapsed x K_DEC); the pad (wpad) waits at 28 MHz until the target less the pace debt, then the game's speed and IFF come back; the per-call switches in e_paint / e_rle_b are gone. An interrupt due inside a window is taken at a poll (every 8 painter cells) by a HALT at the game's speed (int_take); isr_in holds the window's time while the game's handler runs, so no frame is lost and the handler never runs at 28 MHz (verifier event iff28).
+- Look failure (owner, 2026-12-21, on bulk_m2_flip): "the dinosaur seems to xor or somethign with a character. it doesn't look correct in the bulk_m2_flip gif . Here, the man is behind the dinosaur, the dinosaur should have the mask surrounding it". Then "same issue here" (a lone dinosaur, one crop solid, one broken), then "the bulk_m1_flip seems to be the most correct - the issue i think may be that the sprites are efaulting to see through, default shouldn't be see through". Fix: every figure sprite is opaque inside the figure's outline (each graphic row's span from its first to its last ink pixel): ink pixels nibble 1, the rest of the span nibble 2 + paper (the figure's majority colour cell), only pixels outside the span transparent; the front figure (the lower one on the screen) gets the higher sprite ids, so it hides the one behind; a cache hit only when the slot's patterns hold the same entry, graphic AND paper. m1 is the reference.
+- New verifier checks: the sprite's pixels against the figure graphic plus its mask (ink broken up, mask missing or wrong paper), depth order by sprite id, the hook's figure table against the model (slot choice including the cache preference), interrupts on at 28 MHz. New negative controls: mask removed, front and back figures swapped, figure broken up (every other ink pixel).
+- Figure placement: a toggle no longer rewrites every sprite; a slot keeps its sprite ids, a new slot is placed into the depth order and only the slots after it move (compaction past id 127). A new figure takes, within its class, the free slot whose patterns already hold it (27 % of shows over 1,500 frames).
+- Pace (simulator, no keys / K:LEFT,K:FIRE): 0.79 / 0.80 at the start of this stage; 0.85 / 0.84 with the window, cheaper interrupt hold and ISR learning; 0.86 / 0.85 with the placement, cache preference, mask buffer. The pace debt sits at its cap (about 3,000 lines): the windows never wait, so the deficit is raw hook time. Window wall T (painter) 1,112 a call against the original's 1,518, of which about 800 is the window's own bookkeeping. The interrupt handler: 24,792 T a call against 18,821 (+3,774 a pass): the figure hook. A figure costs (raw 28 MHz T) hide 4,300, a cache hit 16,900, a miss 64,600 (about 2 patterns built, 128 bytes each, about 37 k of the 64 k in the mask and the 4-bit expansion).
+- Not reached: 0.95 needs the figure work to be close to free (figure off measured 0.96). Options, for the owner: (1) patterns without the paper (palette offset per ink / paper / bright, assigned on demand) and a pattern pool, so most shows are hits; (2) a RAM cache of built patterns copied by OTIR (the pace report cannot measure a DMA build); (3) a figure-effect option in NXC (solid figures off = the plain build's speed).
+
 ## Patch plan (STANDARD 4-5)
 - Routine 0xD9B7: figure plotter. Evidence: 0xDA19 LD (HL),A
 - Routine 0xD91A: attribute writer. Evidence: 0xD95E LD (HL),A
@@ -89,6 +97,11 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - [kb lesson.pattern-upload-cost: table plus per-slot cache] worked: a byte-to-pattern table and a per-slot cache cut the figure hook from 1,665 to 1,242 T a pass
 - [kb lesson.alt-rom-space-finite: the virtual read's table room] failed: the virtual read table needed 398 bytes in its 208-byte reserve (19 ranges from one 0xFF source); moving the figure code to the page mapped only inside the hook cut it to 11 ranges
 - [lesson.survey-frames-are-where-it-stopped] worked: the survey's 5 'unreached' painter sites are all reached over the whole recording (771, 810, 728, 104, 104 calls); a whole-recording replay with a read/write hook (about 8 min) answers the gate and the reader question together
+- [kb lesson.pace-debt-capacity: the debt at its cap] failed: with every hook adding to the pace debt, the debt reached its cap and the windows never waited; the pace stayed at the raw cost (0.85); read the debt at the window's end before tuning pads
+- [kb lesson.pace-window-overhead: a short routine's window] failed: the painter window's beam reads, target and pad cost about 800 of its 1,112 T a call at 28 MHz; the window pays only when the routine is long
+- [lesson.im1-return-inside-a-span] worked: an IM 1 handler returns into a window's span: the verifier's jump-into-patch check now exempts recorded interrupt return addresses and the original's next instruction
+- [lesson.handler-line-learned-from-isr] worked: the pace simulator's line 0 is the interrupt, so the hand-over band is learned from the handler's first start (V_PLO), not a fixed line
+- [lesson.sjasmplus-local-labels-in-low-room] worked: the figure helpers moved into the free room before the scratch key (0x003B-0x00FF) with a DS guard; the assembler warns, not fails, when a block runs backwards
 
 ## Friction
 - B2 unpark (2026-12-21): the per-call 28 MHz switch gave little (0.81 -> 0.82): the pace report's plan names "28 MHz throughout" first for hooks whose cost is the switch itself
@@ -102,6 +115,9 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - B2 retries: the first whole-recording verify failed on 2 walker reads below SP and 6 isolated events in the interrupt-accept window; both fixed, second run IDENTICAL
 - hand-rolled: the whole-recording reader/painter-site census (no shared command classifies a walker's hits against painted cells and counts CALL sites over the whole recording): about 60 lines on simrun hooks, kept in the run folder only
 - scratch: [local: the census script in the run folder, run twice (the first had the wrong SP register index)]
+- B2 second unpark (2026-12-21): the unpark reset the counter text to "attempt 1 of 2" although one attempt was left
+- B2 second unpark: a verify of an event that HALTs for the learning wait never ends (13 min); the unit pages now start learned
+- B2 second unpark: 0x0100-0x0300 block ran backwards (warning only) when the helpers grew; moved to the low room
 
 ## Technique use
 - patch.xor-overlay-keep-ula: chosen (render.composition.xor read at 0xDA18/0xDA19)
@@ -116,3 +132,4 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - 2026-12-20 stage A1 (design: whole-recording census, cards chosen, standing answers).
 - 2026-12-20 stage B1 (build: sites, hooks, engine, both .nex boot, quick verify IDENTICAL, 7 negative controls caught).
 - 2026-12-20 stage B2 (full verifier: whole recording IDENTICAL, slot pool, 32 px entry, stack-safe virtual read, 9 negative controls).
+- 2026-12-21 stage B2 rework (pace window, opaque masked figures with depth, look failure recorded; pace 0.85, check not run).

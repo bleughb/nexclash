@@ -9,14 +9,14 @@
    "addr": "0xD91A",
    "bytes": "f5c5d5e54b3259d9",
    "mask": "ffffffffffffffff",
-   "note": "the attribute painter (A = the ink byte, HL / DE = cell box): 21 CALL sites and the JP at 0xBDAB (0xB73A / 0xBCC8 / 0xBEEF return through it); sets 0xD959 (its LD A,n operand) and 0xD957 (row width). Not patched: its cell store is local.paint.cell"
+   "note": "the attribute painter (A = the ink byte, HL / DE = cell box): 21 CALL sites and the JP at 0xBDAB (0xB73A / 0xBCC8 / 0xBEEF return through it); sets 0xD959 (its LD A,n operand) and 0xD957 (row width). Patched: JP w_paint over its PUSH AF / BC / DE: the whole painter at 28 MHz with interrupts off in one pace window, padded to its exact 3.5 MHz time from its arguments; its cell store is local.paint.cell; ends at its RET"
   },
   {
    "name": "local.paint.cell",
    "addr": "0xD95A",
    "bytes": "087ee6f87708b677",
    "mask": "ffffffffffffffff",
-   "note": "EX AF,AF' / LD A,(HL) / AND 248 / LD (HL),A / EX AF,AF' / OR (HL) / LD (HL),A: the painter's read-modify-write of one cell. Patched: JP e_paint over the first 4 bytes (the cell goes to the hidden attribute copy, the ULA keeps its colour); resume 0xD962"
+   "note": "EX AF,AF' / LD A,(HL) / AND 248 / LD (HL),A / EX AF,AF' / OR (HL) / LD (HL),A: the painter's read-modify-write of one cell. Patched: JP e_paint over the first 4 bytes, reached only inside the painter window (attr.writer) (the cell goes to the hidden attribute copy, the ULA keeps its colour); resume 0xD962"
   },
   {
    "name": "local.rand.entry",
@@ -51,28 +51,35 @@
    "addr": "0xB797",
    "bytes": "f3f5e5c5d5d908f5",
    "mask": "ffffffffffffffff",
-   "note": "the IM 2 handler body (DI / PUSH AF HL BC DE / EXX / EX AF,AF' / PUSH AF): drains the figure queue. Not patched"
+   "note": "the IM 2 handler body (DI / PUSH AF HL BC DE / EXX / EX AF,AF' / PUSH AF): drains the figure queue. Patched: JP isr_in over DI / PUSH AF / PUSH HL (a handler started in a pace window's hand-over: the pace hold starts, the window's time leaves the handler out; any other start goes straight on); resume 0xB79A"
   },
   {
    "name": "local.rle.store_a",
    "addr": "0xC9D5",
    "bytes": "1213cd09ca",
    "mask": "ffffffffff",
-   "note": "LD (DE),A / INC DE / CALL local.rle.wrap: the screen decoder's single-byte store (any address, attributes included). Patched: JP e_rle_a (store, mirror an attribute cell into the hidden copy, INC DE, CALL); resume 0xC9DA"
+   "note": "LD (DE),A / INC DE / CALL local.rle.wrap: the screen decoder's single-byte store (any address, attributes included). Patched: JP e_rle_a (store, mirror an attribute cell into the hidden copy, INC DE, CALL); resume 0xC9DA; reached only inside a decoder window (local.screen.draw, local.rle.attrs)"
   },
   {
    "name": "local.rle.store_b",
    "addr": "0xC9EF",
    "bytes": "1213cd09ca10f9",
    "mask": "ffffffffffffff",
-   "note": "LD (DE),A / INC DE / CALL local.rle.wrap / DJNZ: the screen decoder's run store. Patched: JP e_rle_b over 5 bytes; resume 0xC9F4 (the DJNZ comes back to the hooked store)"
+   "note": "LD (DE),A / INC DE / CALL local.rle.wrap / DJNZ: the screen decoder's run store. Patched: JP e_rle_b over 5 bytes; resume 0xC9F4 (the DJNZ comes back to the hooked store); reached only inside a decoder window (local.screen.draw, local.rle.attrs)"
   },
   {
    "name": "local.screen.draw",
    "addr": "0xC9BC",
    "bytes": "3eff3213ca110040",
    "mask": "ffffffffffffffff",
-   "note": "LD A,255 / LD (0xCA13),A / LD DE,0x4000: the decoder's whole-screen draw (from 0x6506, 0x678B, 0x7837, 0xE016), drawn over every figure. Patched: JP e_cls over 5 bytes (every figure slot freed, its sprites hidden), then the displaced code; resume 0xC9C1"
+   "note": "LD A,255 / LD (0xCA13),A / LD DE,0x4000: the decoder's whole-screen draw (from 0x6506, 0x678B, 0x7837, 0xE016), drawn over every figure. Patched: JP e_cls over 5 bytes (every figure slot freed, its sprites hidden), then the whole decoder at 28 MHz in one pace window (its 28 MHz time x K); ends at the decoder's return"
+  },
+  {
+   "name": "local.rle.attrs",
+   "addr": "0xCA14",
+   "bytes": "af3213ca110058cdc4c9c9",
+   "mask": "ffffffffffffffffffffff",
+   "note": "XOR A / LD (0xCA13),A / LD DE,0x5800 / CALL 0xC9C4 / RET: the decoder's colour-only draw (from 0xB829, 0xB8D6, 0xB922). Patched: JP w_rleat over XOR A / LD (0xCA13),A: the whole decoder at 28 MHz in one pace window (its 28 MHz time x K); ends at its RET"
   },
   {
    "name": "local.rle.wrap",
