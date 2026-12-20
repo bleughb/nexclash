@@ -42,6 +42,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -4654,6 +4655,19 @@ def selfcheck_path():
              'mkrecord: a views regeneration is not behind --views')
         want(rx['name'] == 'zed' and rx['verify']['rzx'] == ['zed.rzx'] and all(k in ex for k in re.findall(r'(?m)^  (\w+)[:,]', mkrecord.__doc__) if k != 'pok')
              and '--example' in (need(_need_record, dict(ctx, rundir=ctx['rundir'])) or ''), 'mkrecord --example: the example SPEC is incomplete')
+        ro = os.path.join(t, 'ro_snap.z80')                     # a read-only source: staged twice, the copy stays writable
+        open(ro, 'wb').write(b'made-up bytes')
+        os.chmod(ro, stat.S_IREAD)
+        sp = {'name': 'zed', 'snapshot': [ro, 'n'], 'recordings': [[ro, 'zed.rzx', 'r']]}
+        try:
+            mkrecord.stage(sp, os.path.join(t, 'ref'))
+            mkrecord.stage(sp, os.path.join(t, 'ref'))
+            staged = os.stat(os.path.join(t, 'ref', 'zed', 'zed.z80')).st_mode & stat.S_IWRITE
+        except OSError as e:
+            staged = e
+        finally:
+            os.chmod(ro, stat.S_IREAD | stat.S_IWRITE)
+        want(staged is not None and not isinstance(staged, OSError) and staged, 'mkrecord: a read-only snapshot staged twice: %r' % staged)
         open(os.path.join(t, 'RESUME.md'), 'w').close()
         want('RESUME.md' in (_no_stray(ctx) or ''), 'RESUME.md in the checkout passed')
     finally:
