@@ -53,6 +53,7 @@ Moving figures: likely (86%). GATE: CHECK, two CALL sites to the screen routines
 - Hook cost (replay, 6000 frames, T-states as counted): bike hook 17,362 T per call (0.131 calls a frame, worst 2); pass end 29 T per call (3.48 a frame, worst 8; the JP NZ back to the loop, the hides on the last column); clear 714 T; mean 2,384 T a frame, worst frame 47,059 T. h_bpost runs at 28 MHz (HLIB_SPEED_IN_SP / OUT_SP), so its real time is about an eighth of its T count; the drawer and the pass keep the caller's speed.
 - Look: 2026-12-20, "no action, please submit game"
 - Known difference (not a fault): in the crash flash (0x6781 rewrites the attributes) the original's bike cells turn with the flash colour (blue in the m2 picture), while the bike sprite keeps the colour it was shown in (magenta in m2) until the next draw or the clear hides it. The owner kept it (Look line); it can be changed later in the sprite colour code of h_bpost (hide the bikes at 0x6781, or recolour them from the flash attributes).
+- Emulator pace: owed. No emulator was set up for this run; the simulator ratios (0.99 with no keys, 1.00 with keys 9,0) stand until a JNext or hardware pace run.
 - Pace start: 1
 - Pace keys: 9,0
 - Pace pass: 0x663D
