@@ -2291,9 +2291,11 @@ def b3(ctx):
         return [Step('the open calls keep their B1 dispositions in the notes (the hand-in shows what was never seen running)', fn=_open_disposed),
                 Step(COVERAGE_STEP, fn=_coverage),
                 Step(LOOK_OWED_STEP, fn=_look_owed_gate),
-                Step('%s selftest.py --game <slug> --verify --stamp   (prints `stamped: <slug> (verified)` and SELFTEST PASSED)' % PY,
-                     argv=['selftest.py', '--game', s, '--verify', '--stamp'],
-                     need=['stamped: %s (verified)' % s, 'SELFTEST PASSED']), _finish_proof_step(ctx)]
+                _finish_proof_step(ctx),         # the proof is a verify field of the record: made first, so ONE stamp covers it
+                Step('%s selftest.py --game <slug> --verify --stamp --recording   (the full replay of the recording, not the proof; '
+                     'prints `stamped: <slug> (verified)` and SELFTEST PASSED)' % PY,
+                     argv=['selftest.py', '--game', s, '--verify', '--stamp', '--recording'],
+                     need=['stamped: %s (verified)' % s, 'SELFTEST PASSED'])]
     _need_inputs(ctx)
     _need_record(ctx)
     checks = [('doccheck', ['tools/doccheck.py']), ('learncheck', ['tools/learncheck.py']), ('rules', ['selftest.py', '--rules']),
@@ -4645,6 +4647,11 @@ def selfcheck_path():
     want(any(s_.fn is _open_disposed for s_ in b1(dict(c3, stage='B1'))) and any(s_.fn is _open_disposed for s_ in b3(c3)) and
          any(s_.fn is _open_disposed for s_ in b3(dict(c3, run=dict(c3['run'], path='maintainer')))),
          'B1 / B3 do not test the open calls\' dispositions')
+    m3 = [s_.argv for s_ in b3(dict(c3, run=dict(c3['run'], path='maintainer'))) if s_.argv]     # the proof changes a verify
+    fp3 = [i for i, a_ in enumerate(m3) if a_[:2] == ['-m', 'nexclash.finproof']]                # field: made before the stamp
+    st3 = [i for i, a_ in enumerate(m3) if '--stamp' in a_]
+    want(fp3 and st3 and fp3[0] < st3[0] and '--recording' in m3[st3[0]], 'B3 maintainer: the finish proof after the stamp, or the stamp '
+         'replays the proof: %r' % m3)
     want([s_.argv[:3] for s_ in a0(dict(c3, stage='A0')) if s_.argv][1] == ['-m', 'nexclash.discover', 'aim'],
          'A0 with a recording does not aim the machine at unreached sites after the survey')
     # fail lines: the exception line after a traceback, never a docstring line; usage text is said so
