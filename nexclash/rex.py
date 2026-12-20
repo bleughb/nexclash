@@ -390,6 +390,12 @@ def sprite_pixels(ns):
     return out
 
 
+def _one_sprite_pixels(ns, a):
+    q = Ns.__new__(Ns)
+    q.attrs, q.pattern = [a], ns.pattern
+    return sprite_pixels(q)
+
+
 def shown_sprites(ns):
     return sum(1 for a in ns.attrs if a[3] & 0x80)
 
@@ -458,7 +464,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 if want != got:
                     fl.append(('sprite pixels differ from the figures', len(want - got), len(got - want)))
                 cw = set(fig_colour(mem, r)[0] for r in recs if figure_pixels([r]))
-                cg = set(a[2] >> 4 for a in ns.attrs if a[3] & 0x80)
+                cg = set(a[2] >> 4 for a in ns.attrs if a[3] & 0x80 and _one_sprite_pixels(ns, a))   # shown in the window
                 c['figure colours checked'] += len(cw)
                 if cw != cg:
                     fl.append(('sprite colours differ from the screen cells', sorted(cw), sorted(cg)))
@@ -580,8 +586,9 @@ def negative_patches(patch):
             p = Patch(hide=False)
         elif n == 'figures left in the buffer':
             p = Patch(keep_stores=True)
-        elif n == 'stale pattern cache':      # the hit test compares the graphic address only (LD B,4 -> 1): a tile of
-            p = Patch(rom_code=_rom_with(patch, b'\x06\x04\x2C\x1A\xBE', b'\x06\x01\x2C\x1A\xBE'))  # the same graphic reused
+        elif n == 'stale pattern cache':      # a key without the tile: set and hit test from the graphic address only, so
+            code = _rom_with(patch, b'\x06\x04\x2C\x1A\xBE', b'\x06\x01\x2C\x1A\xBE')   # another tile of the same graphic
+            p = Patch(rom_code=_rom_with(Patch(rom_code=code), b'\x80\x81\xE6\x07', b'\x00\x79\xE6\x07'))  # is reused
         else:
             p = Patch(rom_code=_rom_with(patch, b'\x3E\x77', b'\x3E\x70'))
         out.append((n, p))
@@ -647,6 +654,7 @@ def auto(a, z80, name, out, say):
     ok = not bad and not bad2
     outcomes = {}
     quick = getattr(a, 'quick', None)
+    hide_cases = 0
     for r in list(a.rzx or []):
         cc, ex, states = verify(patch, r, stop=quick, collect=3)
         fails = {k: v for k, v in cc.items() if k.endswith('!')}
@@ -679,16 +687,18 @@ def auto(a, z80, name, out, say):
         ok = ok and not uf and u['cases'] > 0
         say('Unit      : %d cases (collected states x 4 speeds), %d hide cases (sprites 0-63 shown first) -> %s' % (
             u['cases'], u['hide cases'], 'PASS' if not uf else 'FAIL %s' % uf))
-        ok = ok and u['hide cases'] > 0
+        hide_cases += u['hide cases']           # over all the recordings (a finish-proof window may open no window)
         for n, p in negative_patches(patch):
             _applied(p, z80)
             nc, _ = verify(p, r, stop=min(quick or 2000, 2000))   # the first plots come after about 1000 frames
             k = sum(v for kk, v in nc.items() if kk.endswith('!'))
             if n == 'sprites left on over windows':     # the recording opens its windows with no figure on show
                 k += sum(v for kk, v in hide_unit(p, states).items() if kk.endswith('!'))
-            outcomes[n] = bool(k) if nc['commits'] or nc['plots'] else None
+            got = bool(k) if nc['commits'] or nc['plots'] else None
+            outcomes[n] = True if outcomes.get(n) or got else got if outcomes.get(n) is None else outcomes[n]   # caught by any recording
             say('Negative  : %s: %d failures -> %s' % (n, k, 'caught' if k else 'MISSED' if outcomes[n] is not None else 'never reached'))
     if a.rzx:
+        ok = ok and hide_cases > 0
         runchecks.negatives(runchecks.RUN, outcomes)
     else:
         say('Verify    : no recording: build only (a rebuild; the verify recipe replays the recording)')
