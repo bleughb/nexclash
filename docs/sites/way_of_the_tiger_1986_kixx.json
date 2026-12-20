@@ -1,0 +1,142 @@
+{
+ "game": "Way of the Tiger (1986)(Kixx)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.game.start",
+   "addr": "0x9C40",
+   "bytes": "f3ed73749d313ebb32dcb0cdaa9f2121",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the game's start/restart code at 40000 (DI / LD (0x9D74),SP / LD SP,0xBB3E ...): the five 'JP 40000' returns of the menu code end here; no patch yet"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x9E1B",
+   "bytes": "ed73c4a131b99dc92100e81100400100",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the stack-threaded back-buffer copier: LD (0xA1C4),SP / LD SP,0x9DB9 / RET into a chain of 30-LDI row blocks (one 4-character-row band a call); reached from local.copier.band (twice, then falls into itself for the third band) and from 0x9E51; not patched"
+  },
+  {
+   "name": "local.copier.band",
+   "addr": "0x9E03",
+   "bytes": "26e016403e81083e81cd1b9e",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "PATCHED (JP h_copy over LD H,0xE0 / LD D,..): the frame's show: copies buffer rows y 32-127, bytes 1-30 to the screen in three bands (0xE081, 0xE801, 0xE881); called once a game frame from the main loop at 0x9CF5; the hook makes the figures' sprites, takes their paper out of the buffer, then replays LD H,0xE0 / LD D,0x40 and goes on at +4"
+  },
+  {
+   "name": "local.copier.top",
+   "addr": "0x9E23",
+   "bytes": "2100e8110040010008edb0c9",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "copies the 2048 bytes at 0xE800 to the screen's top third with one LDIR (the title/HUD strip, screen y 0-63 in the survey)"
+  },
+  {
+   "name": "local.window.draw",
+   "addr": "0x5EEB",
+   "bytes": "212140110007cdf95e210148",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "PATCHED (JP h_window over LD HL,0x4021): draws a message/menu window (pixel rows 0, attributes 71); every caller passes nothing (the routine's first lines set HL, DE); the hook hides every sprite (design default 5) and replays LD HL,0x4021"
+  },
+  {
+   "name": "local.hud.plot",
+   "addr": "0x9F03",
+   "bytes": "fe40d0d5f5cb3fcb3f26006f29115a9f",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "text/HUD glyph plotter, 5 callers, 1 byte a call at screen y 164-187 (survey group 6); stays on the ULA"
+  },
+  {
+   "name": "local.figure.part",
+   "addr": "0xA0D6",
+   "bytes": "fde5210000225da13aaba0f52190d7cd",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "PATCHED (JP h_part over PUSH IY / LD HL,..): draws ONE part through the shifted-column plotter; a figure when entered through local.figure.player (the player) or from any caller but local.objects.part_call (the opponent: 0xA498 / 0xA4BA JP here, returning to 0xA362 or 0xAC0C); scenery objects (return 0xA3A6) keep the original path"
+  },
+  {
+   "name": "local.figure.column",
+   "addr": "0xA295",
+   "bytes": "ed73c4a131c6a1d9dd7e00dd23b72810",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "one column of a part: saves SP, builds the 16-byte mask/graphics cell in an SP-threaded buffer at 0xA1C6, then JP (IY) into the self-modified shift code at 0xA159-0xA1FF whose store is 0xA192 LD (BC),A (two bytes wide: AND E OR H / AND D OR L)"
+  },
+  {
+   "name": "local.figure.shift",
+   "addr": "0xA18F",
+   "bytes": "0aa3b4020c0aa2b5020d0478e607c005",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the masked store of the shift code: LD A,(BC) / AND E / OR H / LD (BC),A / INC C / ... (BC = buffer address in screen layout); NOT an entry point, the code around it is written at run time (survey: 0xA159-0xA1FF rwx)"
+  },
+  {
+   "name": "local.figure.player",
+   "addr": "0xA0AC",
+   "bytes": "2190d722e3a0",
+   "mask": "ffffffffffff",
+   "note": "PATCHED (JP h_player over LD HL,0xD790): the player's draw entry (sets the graphics table and frame, falls into local.figure.part); 7 callers 0xAB86-0xB095"
+  },
+  {
+   "name": "local.player.gfx",
+   "kind": "value",
+   "value": "0xD790",
+   "note": "the operand of local.figure.player's LD HL: the player's part table; h_player replays it"
+  },
+  {
+   "name": "local.figure.vars",
+   "kind": "value",
+   "value": "0xA0A9",
+   "note": "the part's x (0xA0A9), y (0xA0AA) and frame (0xA0AB, bit 7 = mirrored), set by every caller"
+  },
+  {
+   "name": "local.figure.gfx_operand",
+   "kind": "value",
+   "value": "0xA0E3",
+   "note": "the self-modified operand of local.figure.part's LD HL,nn at 0xA0E2 (the callers write it): the part table"
+  },
+  {
+   "name": "local.figure.flip_operand",
+   "kind": "value",
+   "value": "0xA15D",
+   "note": "two bytes of the shift code that local.figure.part sets: 0x0000 (NOP NOP) or 0x7E6F (mirror lookup)"
+  },
+  {
+   "name": "local.figure.index",
+   "addr": "0xA237",
+   "bytes": "e67fe56f260029e5",
+   "mask": "ffffffffffffffff",
+   "note": "IX = the part table HL + frame x 30 (A = frame)"
+  },
+  {
+   "name": "local.figure.position",
+   "addr": "0xA250",
+   "bytes": "7ce607477ce6c00f",
+   "mask": "ffffffffffffffff",
+   "note": "HL = (x, y) -> BC = buffer address (B = y bits OR 0xE0, 0xA25B), IY = the shift code entry"
+  },
+  {
+   "name": "local.figure.tail",
+   "addr": "0xA14E",
+   "bytes": "3aadb0b7c8110200c37a9f",
+   "mask": "ffffffffffffffffffffff",
+   "note": "local.figure.part's end: LD A,(0xB0AD) / OR A / RET Z / LD DE,2 / JP 0x9F7A (a click); h_part ends here once"
+  },
+  {
+   "name": "local.objects.part_call",
+   "addr": "0xA3A3",
+   "bytes": "cdd6a0e1110500fd19",
+   "mask": "ffffffffffffffffff",
+   "note": "the scenery objects' CALL local.figure.part (return 0xA3A6): pillars, rocks, trees stay on the ULA"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0xE000",
+   "note": "the back buffer in screen layout: 0xE000-0xEFFF = screen y 0-127; rows 0-31 keep the clean far scenery, rows 32-127 are the play area"
+  },
+  {
+   "name": "local.figure.sp_save",
+   "kind": "value",
+   "value": "0xA1C4",
+   "note": "the word local.figure.column (and copier.entry) keep SP in while SP walks their threaded tables; written and read back inside one call: a hook that calls the column routine from a deeper stack leaves a different value (the verify leaves it out)"
+  }
+ ]
+}

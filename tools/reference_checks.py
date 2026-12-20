@@ -145,6 +145,7 @@ class ReferenceChecks(unittest.TestCase):
         with repository() as (root, git):
             setup(root, root.parent/'ref')
             into = root.parent/'into'; into.mkdir()
+            recs = root.parent/'recs'; recs.mkdir()               # recordings: never under the reference folder
             good = pack(root.parent/'good.zip')
             with zipfile.ZipFile(good) as z:                            # dry run writes nothing
                 _, out = IR.plan(z, str(root), str(into))
@@ -159,10 +160,19 @@ class ReferenceChecks(unittest.TestCase):
                 with redirect_stdout(io.StringIO()) as shown:
                     self.assertEqual(IR.main([str(good), '--into', str(into), '--toolkit-zip', toolkit_zip(root.parent/'other.zip', 'other')]), 1)
                 self.assertIn('not the toolkit zip this pack belongs to', shown.getvalue())   # a different first zip: its MD5 differs
-                self.assertEqual(IR.main([str(good), '--into', str(into), '--toolkit-zip', tk, '--apply']), 0)
+                with patch.dict(os.environ):
+                    os.environ.pop('NEXCLASH_RECORDINGS', None)
+                    with redirect_stdout(io.StringIO()) as shown:
+                        self.assertEqual(IR.main([str(good), '--into', str(into), '--toolkit-zip', tk]), 0)
+                    self.assertIn('held  example/play.rzx', shown.getvalue())   # no recordings folder: held back
+                    with self.assertRaises(SystemExit), redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                        IR.main([str(good), '--into', str(into), '--toolkit-zip', tk, '--recordings', str(into/'example')])
+                rargs = ['--recordings', str(recs)]
+                self.assertEqual(IR.main([str(good), '--into', str(into), '--toolkit-zip', tk, '--apply'] + rargs), 0)
                 for p, d in BYTES.items():
-                    self.assertEqual((into/p).read_bytes(), d)
-                self.assertEqual(IR.main([str(good), '--into', str(into), '--toolkit-zip', tk, '--apply']), 0)    # again: identical files stay
+                    self.assertEqual(((recs if p.endswith('.rzx') else into)/p).read_bytes(), d)
+                self.assertFalse(list(into.rglob('*.rzx')))                     # no recording in the reference folder
+                self.assertEqual(IR.main([str(good), '--into', str(into), '--toolkit-zip', tk, '--apply'] + rargs), 0)    # again: identical files stay
             self.assertFalse(list(into.rglob('*.part')))
             self.assertFalse((into/'.git').exists())
 
@@ -195,12 +205,14 @@ class ReferenceChecks(unittest.TestCase):
                 refuse(self, good, root, root.parent/'empty', max_total=40)
             with self.subTest('different existing file'):
                 other = root.parent/'other'; (other/'example').mkdir(parents=True)
-                (other/'example/play.rzx').write_bytes(b'someone else\'s file')
-                refuse(self, good, root, other)
+                orec = root.parent/'other_recs'; (orec/'example').mkdir(parents=True)
+                (orec/'example/play.rzx').write_bytes(b'someone else\'s file')
+                refuse(self, good, root, other, recordings=str(orec))
                 with patch.object(IR, 'ROOT', str(root)), redirect_stdout(io.StringIO()):
-                    self.assertEqual(IR.main([str(good), '--into', str(other), '--toolkit-zip', tk, '--apply']), 1)
+                    self.assertEqual(IR.main([str(good), '--into', str(other), '--toolkit-zip', tk, '--apply',
+                                              '--recordings', str(orec)]), 1)
                 self.assertFalse((other/'example/example.z80').exists())              # all or nothing
-                self.assertEqual((other/'example/play.rzx').read_bytes(), b'someone else\'s file')
+                self.assertEqual((orec/'example/play.rzx').read_bytes(), b'someone else\'s file')
             with self.subTest('record not in the checkout'):
                 (root/'docs/records/example.json').unlink()
                 with zipfile.ZipFile(good) as zf:

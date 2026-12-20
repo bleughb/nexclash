@@ -328,7 +328,6 @@ def ENH_EXT_LEN(p):
 def arcade_code(org, y, data):
     sys.path.insert(0, os.path.join(_ROOT, 'tools', 'sjasmplus'))
     import sjasm
-    import subprocess
     import tempfile
     with tempfile.TemporaryDirectory() as wd:
         src = open(os.path.join(_ROOT, 'asm', 'ikari_warriors_arcade.asm')).read()
@@ -342,8 +341,8 @@ def arcade_code(org, y, data):
         g = os.path.join(wd, 'a.asm')
         open(g, 'w').write(src)
         defs = dict(A_RK=data['n_rock'], A_ORG=org, A_OPEN=y['hlib_pace_open'], A_H1=y['e_h1'], A_H2=y['e_h2'], A_H3=y['e_h3'], A_H4=y['e_h4'])
-        r = subprocess.run([sjasm.find(), '--nologo', '--zxnext', '--msg=war', '--sym=a.sym', '-I', os.path.join(_ROOT, 'asm')] +
-                           ['-D%s=%d' % kv for kv in defs.items()] + [g], cwd=wd, capture_output=True, text=True)
+        r = sjasm.run(['--nologo', '--zxnext', '--msg=war', '--sym=a.sym', '-I', os.path.join(_ROOT, 'asm')] +
+                      ['-D%s=%d' % kv for kv in defs.items()] + [g], cwd=wd, capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError('sjasmplus arcade:\n%s' % (r.stdout + r.stderr))
         sym = {}

@@ -1,0 +1,30 @@
+{
+ "id": "lesson.look-rooms-differ-interrupt-phase",
+ "kind": "method",
+ "claim": "When a bulk look's rooms differ for the same keys, the start may depend on interrupt timing: run the original again at other interrupt phases and compare the build with the best match before parking.",
+ "limit": "Four fixed phases are tried; a game seeded from a longer timer may still differ and park.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-20: a bulk look parked on rooms that differed at every moment; the original at another interrupt phase showed the build's room.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "rooms differ",
+  "interrupt phase",
+  "random seed",
+  "timing",
+  "bulk look"
+ ],
+ "enforced_by": [
+  "tools/bulkmode.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

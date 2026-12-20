@@ -1,0 +1,28 @@
+{
+ "id": "lesson.composer-last-loop-registers",
+ "kind": "method",
+ "claim": "To keep figures out of a cell composer's output, hook the copy to the screen, not the overlay's store: the copy loop leaves its last byte in A (and other registers) for the caller.",
+ "evidence": [
+  {
+   "game": "games/skool_daze.md",
+   "text": "NOPping the composer's overlay store changed A after the refresh in 5 events of 700 frames; hooking the last loop (scratch to screen) kept the scratch and every register, and a unit case caught C.",
+   "quote": "hooking the copy loop kept\n  the scratch and every register",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "facts": {
+  "machine": "48K"
+ },
+ "words": [
+  "composer",
+  "cell",
+  "overlay",
+  "registers",
+  "NOP",
+  "copy loop"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.7"
+}

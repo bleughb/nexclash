@@ -1,0 +1,19 @@
+{
+ "id": "lesson.paged-memory-copy-per-event",
+ "kind": "pitfall",
+ "claim": "A recording made in 128K mode replays on SkoolKit's paged Memory, where bytes(sim.memory) at every verifier event is 65,536 Python calls; join the four 16K slots instead.",
+ "limit": "48K recordings replay on a flat list and copy fast already.",
+ "evidence": [
+  {
+   "game": "games/back_to_skool.md",
+   "text": "41 M paging-tracer calls, 5.6 s of 41 s in 2,500 frames of verify; back_to_skool.mem64 joins the slots, the same bytes checked at 38 events.",
+   "quote": "bytes(sim.memory) on a 128K-mode replay cost a sixth",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": ["verify", "speed", "memory", "128K", "paging", "replay", "copy"],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
