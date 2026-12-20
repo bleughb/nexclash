@@ -15,6 +15,12 @@
    "text": "The plotter wraps its third column at X >= 240; the recording's largest X is 232, so that case is untested and listed as open.",
    "quote": "the plotter wraps its third column there, sprites do not",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/jet_set_willy_2.md",
+   "text": "capture y and column of every plot over the whole recording: 372 draws at y 113-120 wrap inside the row table (rows 128-135 land on screen rows 0-7) and 174 at column 31 wrap into the next cell row; both need the clip window set to the play area, the wrapped rows stay on the ULA (keep-ula).",
+   "quote": "capture y and column of every plot over the whole recording: 372 draws at y 113-120 wrap inside the row table",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",

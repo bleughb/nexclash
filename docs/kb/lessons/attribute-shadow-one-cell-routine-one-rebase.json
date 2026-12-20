@@ -1,0 +1,24 @@
+{
+ "id": "lesson.attribute-shadow-one-cell-routine-one-rebase",
+ "kind": "method",
+ "claim": "If every logic reader and the painter take their cell from one routine, one rebase covers them; only the scenery writers need a dual store. Prove it by an access census plus a static scan.",
+ "evidence": [
+  {
+   "game": "games/sir_lancelot.md",
+   "text": "the full-recording access census by PC (python simulator, read and write hooks on the colour map, about 6 min) plus a static scan for CALL, LD rr,58xx and OR $58 showed all 11 logic readers and the painter take their cell from one routine (60B1), so one rebase covers them and only 7 scenery writers",
+   "quote": "the full-recording access census by PC (python simulator, read and write hooks on the colour map, about 6",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "attribute shadow",
+  "rebase",
+  "census",
+  "readers",
+  "dual store"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}

@@ -7,6 +7,12 @@
    "game": "sessions",
    "text": "On Chuckie Egg skipping the attribute refresh left 133 of 133 updates identical and skipping the hens differed every update (negative control). Without recorded R values Inferno level 6 diverges.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/majikazo.md",
+   "text": "replaying with each whole draw CALL skipped (0x86A8, 0x86AB, 0x86A5, 0x86B1) and comparing game RAM outside the screen answered \"does the game read what its figures draw\" in minutes (2,952 updates;",
+   "quote": "replaying with each whole draw CALL skipped (0x86A8, 0x86AB, 0x86A5, 0x86B1) and comparing game RAM outside",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

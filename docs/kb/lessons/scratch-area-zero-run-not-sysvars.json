@@ -7,6 +7,12 @@
    "game": "games/kinetik.md",
    "text": "The proposed 0x5C00 scratch was nonzero sysvars; a 243-byte zero run at 0x5DAE was used instead.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/automania.md",
+   "text": "a non-zero fill replay (0x5F00-0x2100 bytes poisoned, whole recording, no desync, no change) proved 0x5F00-0x7FFF free in the 48K game: scratch at 0x6000, start tail at 0x6400. Applies to a 48K game whose snapshot has RAM never read; a plain zero check cannot show a read.",
+   "quote": "a non-zero fill replay (0x5F00-0x2100 bytes poisoned, whole recording, no desync, no change) proved",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
