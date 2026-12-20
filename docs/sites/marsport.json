@@ -130,7 +130,7 @@
   {
    "name": "scratch.area",
    "kind": "value",
-   "value": "0x5CBB",
+   "value": "0x5CC0",
    "note": "the hook stubs (RAM, never read, written or run by the game or the ROM over the whole recording: see games/marsport.md)"
   }
  ]
