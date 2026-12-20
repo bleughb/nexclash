@@ -23,11 +23,6 @@
    "text": "the render walks object lists and ROM bytes by POP, so an interrupt push during a 3.5 MHz calibration render overwrites its data; the handler puts the 2 bytes back from genuine memory",
    "quote": "It POPs ROM bytes as data (SP pages 0x00-0x16)",
    "shown_on": "simulator"
-  },
-  {
-   "game": "games/mikie.md",
-   "text": "the survey's screen-writer table credits the stores of a plotter that loads SP with its graphic (0xAA92, LD SP,(0xAE8A) at 0xABC0) to 'top (outside any CALL)', so the plotter is missing from the table and the preview; it was found from the LD SP sites and the unrolled stores 0xA813-0xA862",
-   "shown_on": "analysis"
   }
  ],
  "level": "observed",
