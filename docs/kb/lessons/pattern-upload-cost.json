@@ -22,6 +22,11 @@
    "shown_on": "unknown"
   },
   {
+   "game": "games/rex.md",
+   "text": "Expanding every 1-bit tile each commit cost 19,471 T (pace 0.887); a set-associative cache over the 128 4-bit slots keyed by graphic address and tile (3.8% misses) cut it to about 4,700 T (pace 0.961).",
+   "shown_on": "jnext"
+  },
+  {
    "game": "games/spellbound_48k.md",
    "text": "A fixed 32-frame table uploaded once at start-up as slot = frame; the plot only selects the slot: plot hook 23321 -> 876 T at 28 MHz, pace 0.88 -> 0.99.",
    "quote": "the plot hook only selects the slot. Plot hook 23321 -> 876 T at 28 MHz, pace 0.88 -> 0.99 standing",
