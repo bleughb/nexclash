@@ -61,7 +61,7 @@ Changes at B2 (2026-12-20): (1) the figure-cell colour fills are dropped: the OR
 - Default 2: met: scenery, HUD, score and text stay on the ULA: no pixel write of the game is changed, and the text printer's cells cover the figures as in the original (text cut).
 - Default 3: met: the original draws figures after their tile row with XOR, on top of the scenery; the sprites are in front of the ULA; text printed later covers them as in the original.
 - Default 4: met: each figure's sprites take the ink + bright of its list entry's colour byte (0xCC7C), the colour its fill gave the cells in the original (0x45 / 0x44 in the recording).
-- Default 5: met: the scene entry and the screen clear hide every figure sprite; no menu, pause or message window with figures shown was seen except the message text, which cuts the figure pixels it covers.
+- Default 5: not covered: no menu, pause or message window with figures shown was reached in the machine recording (one room), so no hook turns the sprites off for one; the scene entry and screen clear hide every figure sprite, and the in-play message text covers figure pixels by the text cut (as the original), not by turning sprites off.
 
 ## Lessons
 - [card patch.xor-overlay-keep-ula §Probe and stop] process: count plots per scenery pass before choosing when a sprite ends: one dispatch per pass (0xCA22 1,589 times, 0xD431 1,568 times in 6,000 frames) means the next pass ends it, two means an XOR erase pass.
