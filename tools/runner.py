@@ -1361,6 +1361,18 @@ def _b2_record(ctx):
     return None
 
 
+CARD_BUDGET_STEP = 'technique cards keep their 600-word budget (a card edit of this stage is caught here, not at B3)'
+
+
+def _card_budget(ctx, cards=None):
+    """B1 / B2: a lesson row added to a card can push it over its size budget unseen until B3's doccheck."""
+    import techindex
+    over = techindex.over_budget(cards)
+    if over:
+        return '%s; shorten the card or put the lesson in a kb entry (docs/kb/lessons), never raise the budget' % '; '.join(over[:3])
+    return None
+
+
 def _no_stray(ctx):
     """RESUME.md in the checkout fails the own-files scan and stops `contribute`: it lives in the runner folder."""
     if _exists(ctx, 'RESUME.md'):
@@ -1674,6 +1686,7 @@ def b1(ctx):
             Step('every open call (A0, level below machine-played) has `Disposition: entry | own-site | fallback` and its evidence; '
                  '`not safe` stops for the user', fn=_open_disposed),
             Step('`python selftest.py --rules` names no line of your own files (hardware addresses come from nexclash/hwaddr.py)', fn=_own_rules),
+            Step(CARD_BUDGET_STEP, fn=_card_budget),
             Step('your engine accepts the runner\'s snapshot, as `auto` will pick it (a file test: a refusal here counts no attempt)', fn=_b1_accepts),
             Step(IM2_STEP + ' (the hook source, before the build)', fn=lambda c: _im2_vector(c, reports=False)),
             Step(RECORDING_STEP, fn=_recording),
@@ -1726,6 +1739,7 @@ def b2(ctx):
     return [Step(DRY_STEP + ', on the original snapshot', fn=_b2_dry),
             Step('games/<slug>.md has a `Blitter evaluation:` line with numbers', fn=_b2_notes),
             Step('`python selftest.py --rules` names no line of your own files', fn=_own_rules),
+            Step(CARD_BUDGET_STEP, fn=_card_budget),
             Step('docs/records/<slug>.json exists and has a `verify` recipe (a record without one only rebuilds)', fn=_b2_record),
             Step(RECORDING_STEP, fn=_recording),
             Step('each approved default (A1 step 3) is met, from evidence, or named `- Default N: not covered: <why>` in the notes',
@@ -4647,6 +4661,10 @@ def selfcheck_path():
     want(any(s_.fn is _open_disposed for s_ in b1(dict(c3, stage='B1'))) and any(s_.fn is _open_disposed for s_ in b3(c3)) and
          any(s_.fn is _open_disposed for s_ in b3(dict(c3, run=dict(c3['run'], path='maintainer')))),
          'B1 / B3 do not test the open calls\' dispositions')
+    big = '```json\n{}\n```\n' + 'word ' * 601
+    want(any(s_.fn is _card_budget for s_ in b1(dict(c3, stage='B1'))) and _card_budget(c3, {'patch.big.md': big})
+         and '601 words' in _card_budget(c3, {'patch.big.md': big}) and _card_budget(c3, {'patch.ok.md': big[:-10]}) is None
+         and _card_budget(c3) is None, 'B1 / B2: a card over its 600 words is not caught: %r' % _card_budget(c3, {'patch.big.md': big}))
     m3 = [s_.argv for s_ in b3(dict(c3, run=dict(c3['run'], path='maintainer'))) if s_.argv]     # the proof changes a verify
     fp3 = [i for i, a_ in enumerate(m3) if a_[:2] == ['-m', 'nexclash.finproof']]                # field: made before the stamp
     st3 = [i for i, a_ in enumerate(m3) if '--stamp' in a_]
