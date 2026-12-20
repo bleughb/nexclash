@@ -2,7 +2,7 @@
 """Check the stage briefs in docs/stages/ (no game data): `python tools/stagecheck.py [--selfcheck]`.
 
 Each docs/stages/*.md must: be within its doccheck BUDGET entry (and have one), contain no local path (drive letter or
-user-profile path), name an EXIT line (README and MAINTAINER excepted), and every `python FILE ...` it shows must name
+user-profile path), name an EXIT line (README, MAINTAINER, RULES, LESSONS excepted), and every `python FILE ...` it shows must name
 a file that exists in the repo. --selfcheck plants one failing sample per rule and requires each to be caught.
 """
 import glob
@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 LOCAL_PATH = re.compile(r'\b[A-Za-z]:[\\/]|\\Users\\|/Users/|/home/\w|~[\\/]|%USERPROFILE%|ws' + '-learn', re.I)
 PY_CMD = re.compile(r'\bpython3?\s+(?!-)([\w./\\<>-]+\.py)\b')
-NO_EXIT = ('README.md', 'MAINTAINER.md', 'RULES.md')
+NO_EXIT = ('README.md', 'MAINTAINER.md', 'RULES.md', 'LESSONS.md')     # LESSONS: the stage pages' shared lesson page
 
 
 def problems(name, text, budget, size, exists):

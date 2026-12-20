@@ -6,8 +6,9 @@ design stops.
 | | single (the default) | bulk |
 |---|---|---|
 | A1 design | the user's `- Approved: YYYY-MM-DD, <words>` line for this game | the owner's standing answers file; anything it does not cover parks the game |
-| B2 look | the user's `- Look: YYYY-MM-DD, <words>` line | automatic picture checks; a pass is "look owed", a fail parks |
-| hand-in (B3), merge | as before | refused while the look is owed |
+| B2 pace | a report | below the 0.95 minimum: the run makes the hooks faster itself (pace fix step), never a question |
+| B2 look | the user's `- Look: YYYY-MM-DD, <words>` line | judged by the agent (checklist a-g); a failing item is a counted fault the run fixes, never a park; a pass is `- Look: agent-judged ...` and "look owed" |
+| B3 (hand-in or stamp), merge | as before | B3 waits (exit 5) for the owner's own `- Look:` line; a failing one sends the run back to B2 |
 
 A game's own `Approved:` or `Look:` line always wins, in either mode.
 
@@ -28,7 +29,7 @@ Written by the owner, in their words, dated. The runner never writes or changes 
 
     - Standing answers: 2026-12-19, <words, read as an A1 answer: "defaults", or "defaults, change 4 to ...">
     - Effects: <bullets, explosions, beams: what to do>
-    - See-through: <solid or see-through>
+    - See-through: <not read per game since 2026-12-21: solid is the default, see-through a per-game A1 setting, below>
     - Outlines: <no | yes, ...>              (no line: no outline pixels allowed)
     - Colour differs: <a figure whose data colour differs from its on-screen colour>
     - Colour none: <a figure with no colour of its own>
@@ -43,7 +44,7 @@ A key with no line has no standing answer: a game that needs it parks.
 
 The Patch plan names the "always ask" items of A1 step 3 this game has: `- Design asks: none`, or e.g.
 `- Design asks: effects, see-through, other: <text>`. A1 parks when an item has no standing answer, for any `other:` text, for any
-`- Question: <text>` line, when the Observations or the plan mention bullets, explosions, beams, outlines or see-through figures
+`- Question: <text>` line, when the Observations or the plan mention bullets, explosions, beams or outlines
 that `Design asks` leaves out (not a negated one: "no bullets", "outline-free"; nor a card id or a `Rejected:` part), and for a `- Default N: not covered` line. A pass writes
 `- Approved by standing answers of DATE (sha256 ...): <words>` at the end of the Patch plan (or in place of an `Approved: <...>` line); it is never an
 `Approved:` line of the user.
@@ -63,14 +64,34 @@ frame nearest the original's screen within frames/20 (attributes only; the sprit
 headless JNext: `$NEXCLASH_JNEXT` or jnext on PATH, `$NEXCLASH_JNEXT_CARD`; docs/CHECKS.md) on the sprite build against the
 original, keyed to the `Pace pass` probe (none: its detector), and takes the worst of the whole run and its quiet and busy
 thirds (FOLDER/pace/emulator.json). The look and pace use the same start (`Pace start`, else the run's `--start-key`); the four
-moments come after the start schedule ends (`20-700:1` holds 1 to frame 700: no moment falls on the menu). It parks when: an after colour is not a Spectrum colour the before picture of that moment
-shows; a figure has outline pixels the answers did not ask for; the rooms differ or change at other moments; the sprite build
-never reaches a moment's game progress (twice the frames); the pace ratio is below the threshold, or neither the simulator nor
-the emulator gave one; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
+moments come after the start schedule ends (`20-700:1` holds 1 to frame 700: no moment falls on the menu).
+
+Pace fix (before the look): a pace below the 0.95 minimum FAILs with the FOLDER/pace/PACE.txt correction plan (the hooks at
+28 MHz, routine-level pace windows padded to the original's time, caches; the overall frame timing kept); not counted, no
+question. The verify rebuilds and the pace is measured again. After two builds still short, `- Speed revisit:` records the
+pace and the run goes on to the look. Above 1.02 stays a `Runs fast` flag only.
+
+The look's checklist (`bulkmode.LOOK_ITEMS`), measured at every moment; a failing item is a counted fault (the stage's attempts):
+a it reached play; b the same room or area (figure cells left out); c every figure a sprite, solid inside its mask (no
+transparent pixel enclosed by a figure; its edge the mask surround in the paper colour, `bulkmode.missing_surround`:
+the game's own mask, or with none a 1-pixel outline from the shape, `nexclash/figoutline.outline`; a game set `- See-through: yes: <evidence>` in its Patch plan instead has the pixels
+through its figures show what the original shows), no other outline the answers did not ask for; d the front figure hides the back
+one in the original's order (where two sprites overlap, the original's pixel says which is in front); e no sprite where the
+original shows no ink; f sprite colours stand out from the paper behind them and are colours the original shows; g the HUD
+and scenery unchanged (cells away from the figures). Item a also fails when: the sprite build
+never reaches a moment's game progress (twice the frames); neither the simulator nor
+the emulator gave a pace; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
 is needed; no sprite or room fault is reported then); no sprite was ever shown (when the before side never ran the `Pace pass`, the reason names the start keys:
-a notes fix). When the rooms differ, the original runs again at other interrupt phases (timing-random games) before it parks.
-The emulator meter runs again for another build; a run without the emulator is not kept. A pass adds
-`- Look owed: DATE, ...` to the notes. A pace below 1.00 (a pass at 0.95 included) also writes `- Speed revisit: DATE, pace ...`
+a notes fix). When the rooms differ, the original runs again at other interrupt phases (timing-random games) first.
+The emulator meter runs again for another build; a run without the emulator is not kept. When the checklist passes, the
+agent looks at each moment's pictures and writes `- Look moment K: <what it sees>` (K = 1..4; "fault: ..." is a fault; the
+lines of an earlier build do not count). A pass adds `- Look: agent-judged DATE, checklist a-g passed ...; defer-to-owner`
+(below an owner's look, as a machine recording is below a human one; the owner may overturn it) and `- Look owed: DATE, ...`.
+
+B3 (not the default next step: a beta release follows B2; B3 is the optional upgrade to the full-recording proof) waits for
+the owner: `next` and `check` at B3 exit 5 ("waiting for the owner's look: <pictures>"; no park, no fail, no
+attempt: move on to another game) until the notes hold the owner's `- Look: YYYY-MM-DD, <their words>`. Words that start with
+"fail", "no", "wrong", "not ok" or "redo" send the run back to B2 with their words as the reason. A pace below 1.00 (a pass at 0.95 included) also writes `- Speed revisit: DATE, pace ...`
 to the notes and `speed_revisit` to RUN.json (listed by `status`): the hooks are to be made faster; 1.00 clears it. A ratio
 above 1.02 (faster than the original) breaks the overall timing rule but is not a fail: `- Runs fast: DATE, ratio ...` and
 `runs_fast` are written the same way. The pictures (FOLDER/look/bulk_m*_before.png, _after.png, _flip.gif) wait for the owner's
@@ -107,4 +128,10 @@ bulk. `python tools/marks.py labels [--apply]` puts each game's mark label on it
 - Keys: the pictures use the pace start and held keys, not the recording; a game that needs a route to show its figures parks or passes on what those keys reach.
 - Sprites: the picture check draws anchor sprites only (no relative sprites, rotation or scaling) over the ULA in the standard colours.
 - Moments: four moments over the pace frames (aligned by the `Pace pass` count; without one, by frame); a figure that appears only between them is not checked (the owner's batch look is).
+- Depth (item d) needs two sprites over the same pixels at a moment, and the moments aligned closely enough that the original's figures are at the same place; holes (item c) are enclosed pixels per 4-connected figure, so a hole open to the figure's edge is not seen.
 - No budget caps: the runner launches no agents and spends nothing; whoever drives it keeps its own limits.
+
+The figure outline is an NXC option (`nexclash/figoutline`): where a game draws the paper-colour surround it is ON by default
+(the default build carries it) and the menu line `No figure outlines`, a display toggle that starts off, gives the build
+without it. An engine adds `figoutline.toggle(<build without>)` to its NAME_outputs.json "toggles" and says the kind in the
+A1 notes: `- Figure outline: mask|shape: <evidence>`.

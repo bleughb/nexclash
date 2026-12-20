@@ -130,8 +130,10 @@ def im2_problem(regs, placed, original, reports=()):
 
 
 # --- 2. the approved defaults ---------------------------------------------------------------------------------------
-DEFAULTS = {1: 'every figure a sprite, from every caller of each plotter', 2: 'scenery, HUD, score and text stay on the ULA',
-            3: 'depth follows the game\'s own rule', 4: 'colour: the figure\'s own, one per figure type',
+# 1 and 3 since 2026-12-21: solid inside the figure's mask (see-through only where the original shows it, a per-game
+# `- See-through: yes: <evidence>`), later-drawn figures in front; the bulk look measures both (bulkmode items c, d)
+DEFAULTS = {1: 'every figure a sprite, solid inside its mask, from every caller of each plotter', 2: 'scenery, HUD, score and text stay on the ULA',
+            3: 'depth: the original\'s draw order, later-drawn figures in front', 4: 'colour: the figure\'s own, one per figure type',
             5: 'sprites off while menus, pause or message windows are up'}
 # within one line: a bare `- Default 3: met` must not take the next line as its evidence
 DEFAULT_LINE = re.compile(r'(?mi)^[ \t]*[-*][ \t]*Defaults?[ \t]+([1-5](?:[ \t]*(?:,|-|and|&|to)[ \t]*[1-5])*)[ \t]*:[ \t]*'
