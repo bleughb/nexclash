@@ -9,6 +9,12 @@
    "text": "84 of 6,031 pair plots in the first 3,000 frames failed the cover check: the game swaps whole 15-byte records in its depth sort, so a figure changes record; the swap hook moves the map entries, 0 failures after.",
    "quote": "the game depth-sorts the 12 records by swapping whole 15-byte records",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/jet_set_willy_2.md",
+   "text": "capturing IY at the draw call over the whole recording found a ninth record address 0x706C (809 draws, 0.4%) that a table of eight 17-byte records at 0x7001 would have missed; slot = (IY - 0x7001) / 17 would have given 6.29.",
+   "quote": "capturing IY at the draw call over the whole recording found a ninth record address 0x706C (809 draws, 0.4%)",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",

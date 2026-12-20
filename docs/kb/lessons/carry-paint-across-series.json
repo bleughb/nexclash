@@ -27,6 +27,18 @@
    "text": "Dizzy 1: all 39 frames carried by alignment (no outer outline), 196 of 6,776 pixels at the default; it replaced the game's own yellow Enhanced Dizzy.",
    "quote": "Dizzy 1's Dizzy is Treasure Island's drawing without the outer outline",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/magicland_dizzy.md",
+   "text": "by bitmap about a quarter of each game's object images match Treasure Island's (53-59 of 196-242: the fonts, water, branches and a few items; no Yolkfolk), so most of the painting is still to do",
+   "quote": "by bitmap about a quarter of each game's object images match Treasure Island's (53-59 of 196-242: the fonts,",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/prince_of_the_yolkfolk.md",
+   "text": "by bitmap about a quarter of each game's object images match Treasure Island's (53-59 of 196-242: the fonts, water, branches and a few items; no Yolkfolk), so most of the painting is still to do",
+   "quote": "by bitmap about a quarter of each game's object images match Treasure Island's (53-59 of 196-242: the fonts,",
+   "shown_on": "unknown"
   }
  ],
  "level": "demonstrated",

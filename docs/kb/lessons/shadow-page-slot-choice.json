@@ -1,0 +1,24 @@
+{
+ "id": "lesson.shadow-page-slot-choice",
+ "kind": "pitfall",
+ "claim": "When a paged shadow holds hook code, pick the slot so the game buffers and flag arrays stay out of it; mapping the whole painter at slot 2 failed because its flag buffer lay inside.",
+ "evidence": [
+  {
+   "game": "games/the_sacred_armour_of_antiriad.md",
+   "text": "putting the sprite code, owner table and byte-to-pattern table in the unused first 6K of the shadow page (mapped at slot 4 while a figure hook runs) solved the 678-byte ROM space limit and the 'writes below 0x4000 are dropped' limit of the verifier;",
+   "quote": "putting the sprite code, owner table and byte-to-pattern table in the unused first 6K of the shadow page",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "shadow page",
+  "slot",
+  "paging",
+  "attribute shadow",
+  "buffers"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}

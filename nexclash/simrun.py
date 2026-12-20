@@ -18,8 +18,11 @@ Hooks object (any attribute may be missing):
 Memory hooks slow the run down ~2x; only installed when on_read / on_write exist.
 """
 import os
+import sys
 import tempfile
+import time
 
+PROGRESS_SECONDS = 60          # a replay longer than this prints a progress line to stderr each minute
 FRAME_T = {'48K': 69888, '128K': 70908}
 
 # keyboard half-rows: port high byte -> keys for bits 0..4
@@ -190,10 +193,19 @@ def play_rzx(path, hooks, stop=None, keep_snapshots=False):
             hooks.on_sim(sim)
         return sim
 
+    total = [None, time.time(), time.time()]       # frames in the recording, start, last progress line
+
     def next_frame(self):
         n[0] += 1
         if hasattr(hooks, 'on_frame'):
             hooks.on_frame(n[0])
+        if not n[0] % 500 and time.time() - total[2] >= PROGRESS_SECONDS:     # a long replay is never silent (A167)
+            total[2] = time.time()
+            if total[0] is None:
+                total[0] = min(stop or 1 << 40, rzx_frames(path)[0]) or 1
+            done, el = n[0] / total[0], total[2] - total[1]
+            print('progress  : %s frame %d of %d (%.0f%%), about %.0f min left' % (
+                name, n[0], total[0], 100 * done, el * (1 - done) / max(done, 1e-6) / 60), file=sys.stderr, flush=True)
         return nf(self)
     rz.Simulator, rz.CSimulator, rz.RZXTracer.next_frame = _sim_class(hooks), frame_sim if fast else None, next_frame
     try:
@@ -205,7 +217,6 @@ def play_rzx(path, hooks, stop=None, keep_snapshots=False):
         if 'port reading' not in str(e).lower():    # "Port readings exhausted" too (Knight Tyme, Jetpac)
             raise
         import re
-        import sys
         m = re.search(r'for frame (\d+)', str(e))
         f = int(m.group(1)) + 1 if m else n[0]      # SkoolKit counts frames from 0: its frame F is frame F + 1 here
         if hasattr(hooks, 'on_desync'):

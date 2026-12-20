@@ -70,7 +70,7 @@
   "build": "deathchase_1983_micromega_16k_sprites.nex (the enemy bikes as sprites over the unchanged forest, tree pixels kept in their own colour)",
   "software": "Verified against the recording",
   "hardware": "Not tested.",
-  "next": "A hardware round."
+  "next": "A hardware round. Emulator pace measured 2026-12-21 (JNext, 3 runs): 0.996-0.997 of the original; speed revisit open."
  },
  "checks": [
   "asm2profile:deathchase_1983_micromega_16k"

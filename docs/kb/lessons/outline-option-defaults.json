@@ -14,6 +14,12 @@
    "text": "Owner: outline off with painted sprites; on with the standard ones, with a way to turn it off or black; outline on per the owner's standing preference.",
    "quote": "the owner: off with painted sprites; on, built in, with the standard ones, with a way to turn it off or black",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/marsport.md",
+   "text": "B2 2026-12-21: the paper outline round each figure ON in the base build; the toggle 'Outline off' is the same build with the option byte cleared.",
+   "quote": "the toggle \"Outline off\" the same build with one byte changed",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
