@@ -1,0 +1,122 @@
+{
+ "name": "soldier_of_fortune_1988_firebird",
+ "game": "Soldier of Fortune (1988, 48K)",
+ "doc": "soldier_of_fortune_1988_firebird.md",
+ "engine": "soldier_of_fortune_1988_firebird",
+ "reference": "soldier_of_fortune_1988_firebird",
+ "inputs": {
+  "snapshot": {
+   "name": "soldier_of_fortune_1988_firebird.z80",
+   "md5": "f9290117141d491255eda522d313a6ef",
+   "path": "soldier_of_fortune_1988_firebird/soldier_of_fortune_1988_firebird.z80",
+   "note": "the user's snapshot, as given to the runner (a cracked copy, approved by the owner on 2026-12-20)"
+  },
+  "recordings": [
+   {
+    "name": "soldier_of_fortune_1988_firebird.rzx",
+    "md5": "ab8b4927b6c7092493431f9396197103",
+    "path": "soldier_of_fortune_1988_firebird/soldier_of_fortune_1988_firebird.rzx",
+    "role": "verify: machine-played, 6,001 frames, one room set",
+    "played_by": "machine"
+   }
+  ]
+ },
+ "modules": [
+  "soldier_of_fortune_1988_firebird"
+ ],
+ "own_modules": [
+  "soldier_of_fortune_1988_firebird"
+ ],
+ "data": [
+  "asm/soldier_of_fortune_1988_firebird_hooks.asm",
+  "docs/profiles/soldier_of_fortune_1988_firebird.json",
+  "docs/sites/soldier_of_fortune_1988_firebird.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "soldier_of_fortune_1988_firebird.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto: at every hook site the original and the patched code from the same replay state (registers but R, memory, page map, speed); after every plot and at every frame end the shown sprite pixels against the pixels the plots toggled, less the bytes the text printer overwrote; every plot run whole with the colour operands (memory and registers, D' in lockstep); the visible colour cells under the figures; the game's colour-cell reads; unit cases for edges, speeds, the cap, the text cut and the hides; nine negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "soldier_of_fortune_1988_firebird.nex",
+   "md5": "8c46594f7479d9051a00cd229b9306f2"
+  },
+  "sprites": {
+   "file": "soldier_of_fortune_1988_firebird_sprites.nex",
+   "md5": "08fa34fa35dd072a8a79c38124931e48"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Soldier of Fortune (1988, 48K)",
+  "engine_col": "soldier_of_fortune_1988_firebird (soldier_of_fortune_1988_firebird.md)",
+  "build": "soldier_of_fortune_1988_firebird_sprites.nex (the XOR figures as sprites over the unchanged screen; the figure-cell colour fills dropped, so no colour clash)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round (the colour fills are sent to ROM addresses: check the writes are dropped under the alt ROM)."
+ },
+ "checks": [
+  "asm2profile:soldier_of_fortune_1988_firebird"
+ ],
+ "techniques": [
+  {
+   "application": "soldier_of_fortune_1988_firebird.figures",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "the XOR figure plotters: each plot's toggled pixels as 4-bit sprites over the unchanged ULA pixels",
+   "phases": []
+  },
+  {
+   "application": "soldier_of_fortune_1988_firebird.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail put back from the alt ROM (SP in the paged top 16K)",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/soldier_of_fortune_1988_firebird.md#verify-b2"
+   ],
+   "coverage": "the pace report: original against converted, same recording",
+   "result": "see games/soldier_of_fortune_1988_firebird.md Verify (B2)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/soldier_of_fortune_1988_firebird.md#b1-probes-predicates-settled-scope-machinerzx-6001--aimrzx-870-frames"
+   ],
+   "coverage": "every screen and colour-cell reader in the recording",
+   "result": "gameplay reads no figure pixel; no colour cell the build changes is read"
+  },
+  "decision": "figures as sprites over the unchanged ULA pixels, the figure-cell colour fills dropped",
+  "next_experiment": "hardware: the figures show in their colour, the cells keep the scenery colour, pace at least 0.95"
+ },
+ "results": [
+  {
+   "application": "soldier_of_fortune_1988_firebird.figures",
+   "check": "the sprite layer against the pixels every plot toggled, at every plot and frame end",
+   "scope": "the recording (machine-played, one room set)",
+   "evidence": "games/soldier_of_fortune_1988_firebird.md#verify-b2",
+   "status": "pass",
+   "build": "08fa34fa"
+  }
+ ]
+}

@@ -17,7 +17,7 @@ import collections
 import copy
 import os
 
-from . import enginekit, hooklib, hwaddr, sitetable, tailplace
+from . import enginekit, hooklib, hwaddr, sitetable, tailplace, visiblecheck
 
 NAME = 'soldier_of_fortune_1988_firebird'
 T = sitetable.load(NAME)
@@ -34,6 +34,8 @@ V_OVF = 0x08                    # not-address: figures past the cap (hook page o
 V_N, V_USED = 0x03, 0x04        # not-address: figures and sprites in use (hook page offsets)
 SPR_N, MAXFIG = 6, 21           # not-address: sprites a figure, figures a pass (as the hook source)
 FRAME_T = 69888                 # not-address: T-states of a 48K frame
+VIS_METHOD = ('at every frame end, the colour cells under the shown figure sprite pixels, read in the modelled '
+              'colour map of the build (fill stores sent to ROM dropped; every plot run whole to prove it) against the map with no figure fills; same count on the original')
 SPEED_T = 300                   # not-address: T at the game clock of one speed switch in and out
 
 # site name: (hook symbol, resume: offsets from the site, or 'ix' = the entry's plotter (JP (IX)), kind)
@@ -42,10 +44,18 @@ HOOKS = {
     'local.list.next': ('e_next', (3,), 'end'),
     'local.scene.entry': ('e_scene', (4,), 'hide'),
     'local.clear.pixels': ('e_clear', (3,), 'hide'),
+    'local.text.cell': ('e_text', (4,), 'cut'),
 }
 HK = {S(n): dict(name=n, sym=h[0], resume=h[1], kind=h[2], orig=T.expected(n)[:3]) for n, h in HOOKS.items()}
 INTERIORS = tuple(a + k for a in HK for k in (1, 2))
-DISPATCH, LISTNEXT, SCENE, CLEAR = (S(n) for n in HOOKS)
+DISPATCH, LISTNEXT, SCENE, CLEAR, TEXT = (S(n) for n in HOOKS)
+TEXT_STORE = TEXT + 7                       # not-address: the printer's LD (DE),A, 7 bytes into local.text.cell
+# The figure-cell colour fills: the OR operand that makes D an attribute row (last byte of attr.writer and of
+# local.attr.writer4) becomes 0x18, so the fill stores land in ROM (dropped) and the cells keep the scenery's colour.
+COLOUR = tuple((S(n) + 7, 0x58, 0x18) for n in ('attr.writer', 'local.attr.writer4'))   # not-address: operand values
+# fill store PC -> the operand site that makes its address (local.attr.fill: LD (DE),A at +3; fill4: +2 +4 +6 +8)
+FILLS = dict([(S('local.attr.fill') + 3, COLOUR[0][0])] + [(S('local.attr.fill4') + k, COLOUR[1][0]) for k in (2, 4, 6, 8)])
+ATTR_N = 768                                # not-address: attribute cells
 
 
 def load_profile():
@@ -56,7 +66,8 @@ def _operands_ok(snap):
     """The variables the hooks name are the operands the game's own code uses (proof by bytes, not by a listing)."""
     w = lambda a: sitetable.read(snap, a, 1)[0] | sitetable.read(snap, a + 1, 1)[0] << 8
     return (w(LISTNEXT + 1) == S('local.var.list_ptr') and w(DISPATCH + 2) == S('local.var.list_ptr')
-            and w(SCENE + 2) == S('local.var.scene_sp')
+            and w(SCENE + 2) == S('local.var.scene_sp') and w(TEXT + 2) == S('local.var.text_pos')
+            and all(sitetable.read(snap, a, 1)[0] == old for a, old, _new in COLOUR)
             and w(S('plotter.entry') + 0x1E) == S('local.var.fig_attr')          # not-address: the clipped plotter's LD A,(nn)
             and w(S('local.plot4.entry') + 0x10) == S('local.var.fig_attr'))     # not-address: the 4-wide plotter's LD A,(nn)
 
@@ -112,6 +123,7 @@ class Patch:
         self.hkpage = hook_page()
         self.sites = [(a, h['orig'], b'\xC3' + self.syms[h['sym']].to_bytes(2, 'little'))
                       for a, h in HK.items() if h['name'] not in drop]
+        self.colour_sites = [] if 'colour' in drop else [(a, bytes([o]), bytes([n])) for a, o, n in COLOUR]
         self.extra_banks = {}
 
     def apply(self, snap):
@@ -119,10 +131,10 @@ class Patch:
             raise ValueError('Not the supported Soldier of Fortune snapshot')
         ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
         n = hwaddr.BANK_SIZE
-        for a, old, new in self.sites:
+        for a, old, new in self.sites + self.colour_sites:
             if bytes(ram[a - n:a - n + len(old)]) != old:
                 raise ValueError('unexpected code at 0x%04X' % a)
-        for a, old, new in self.sites:
+        for a, old, new in self.sites + self.colour_sites:
             ram[a - n:a - n + len(new)] = new
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:n]), bytes(ram[n:2 * n]), bytes(ram[2 * n:])
         self.info = tailplace.place(self, snap, keep_printer_buffer=True)    # card patch.tail-restore: no free place
@@ -292,7 +304,7 @@ def event(patch, addr, mem, regs, hwst, alt):
         return ['original did not reach the resume point!'], {}
     pm = list(mem)
     pm[0:hwaddr.SCREEN] = alt
-    for a, _old, new in patch.sites:
+    for a, _old, new in patch.sites + patch.colour_sites:
         pm[a:a + len(new)] = new
     p = simpool.machine(Simulator, pm, list(regs), slot='sf_p', copy=True)
     hw = hwst['hw']
@@ -318,12 +330,63 @@ def event(patch, addr, mem, regs, hwst, alt):
     om, pmm = o.memory, p.memory
     if list(pmm[0:hwaddr.SCREEN]) != alt:
         fails.append('hook wrote the ROM!')
-    skip = {a + k for a, _o, new in patch.sites for k in range(len(new))}
+    skip = {a + k for a, _o, new in patch.sites + patch.colour_sites for k in range(len(new))}
     for a in range(hwaddr.SCREEN, 0x10000):
         if om[a] != pmm[a] and a not in skip:
             fails.append('memory 0x%04X!' % a)
             break
     return fails, {'t_o': o.registers[RT] - regs[RT], 't_p': p.registers[RT] - regs[RT]}
+
+
+def plot_diff(patch, mem, regs, c):
+    """The colour sites' proof, one whole plot (dispatch -> list loop head) on the original code and with the colour
+    operands, from the same state (no hooks: the hook events are compared apart). The pixels and all other memory must
+    be equal, the cell differences only cells the original's fill changed. The clipped plotter leaves the fill's row
+    byte in D' (bit 6 clear): both machines then run in lockstep until D'/D agree again; nothing else may differ.
+    -> failures"""
+    from skoolkit.simulator import Simulator
+    from . import simpool
+    if not patch.colour_sites:
+        return []
+    o = simpool.machine(Simulator, list(mem), list(regs), slot='sf_do', copy=True)
+    pm = list(mem)
+    for a, _old, new in patch.colour_sites:
+        pm[a] = new[0]
+    p = simpool.machine(Simulator, pm, list(regs), slot='sf_dp', copy=True)
+    o.set_tracer(_Quiet())
+    p.set_tracer(_Quiet())
+    if not (_run(o, {LISTNEXT}) and _run(p, {LISTNEXT})):
+        return ['plot did not reach the list loop head!']
+    c['plot differentials (colour sites)'] += 1
+    skip = {a for a, _o, _n in patch.colour_sites}
+    fails = []
+    om, pmm = o.memory, p.memory
+    diff = [a for a in range(hwaddr.SCREEN, 0x10000) if om[a] != pmm[a] and a not in skip]
+    attr = range(hwaddr.ATTR, hwaddr.ATTR + ATTR_N)
+    if any(a not in attr for a in diff):
+        fails.append('plot with the colour sites changed memory other than cells!')
+    if any(om[a] == mem[a] for a in diff):
+        fails.append('a cell differs that the original fill did not change!')
+    c['cells the build leaves unpainted (plot differentials)'] += len(diff)
+    R1, R2 = o.registers, p.registers
+    d = [i for i in CMP if R1[i] != R2[i]]
+    if d:
+        if d != [20]:                       # not-address: register index of D'
+            return fails + ['registers %s differ after the plot!' % d]
+        c['plots leaving D\' differing (lockstep)'] += 1
+        for _n in range(200000):
+            o.opcodes[om[R1[RPC]]]()
+            p.opcodes[pmm[R2[RPC]]]()
+            d = [i for i in CMP if R1[i] != R2[i]]
+            if not d:
+                break
+            if not set(d) <= {4, 20}:       # not-address: D and D' register indexes
+                return fails + ['D\' difference reached registers %s!' % d]
+        else:
+            return fails + ['D\' difference never settled!']
+        if any(om[a] != pmm[a] for a in range(hwaddr.SCREEN, 0x10000) if a not in skip and a not in attr):
+            fails.append('D\' difference reached memory!')
+    return fails
 
 
 def _pixels(before, after):
@@ -348,19 +411,42 @@ def _ink(attr_byte):
 # verify
 # ---------------------------------------------------------------------------------------------
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, plotdiff=True):
+    """plotdiff: run every plot whole on the original and with the colour sites (plot_diff); the negative controls
+    leave it off (time)."""
     from . import simrun
     c = collections.Counter()
     ex = collections.defaultdict(list)
     alt = _alt(patch)
     sites = {a for a, _o, _n in patch.sites}
-    psite = {a + k for a, _o, new in patch.sites for k in range(len(new))}
+    psite = {a + k for a, _o, new in patch.sites + patch.colour_sites for k in range(len(new))}
     inter = set(INTERIORS)
     st = {'sim': None, 'frame': 0, 'last': None, 'figs': [], 'before': None, 'fx': 0, 'ready': False,
-          'ink': set(), 'colours': set()}
+          'ink': set(), 'colours': set(), 'raw': None, 'vattr': None, 'nattr': None}
     hwst = {'hw': HW(), 'page': list(patch.hkpage)}
     states = []
     SCR = (hwaddr.SCREEN, hwaddr.SCREEN + hwaddr.SCREEN_SIZE)
+    ATT = (hwaddr.ATTR, hwaddr.ATTR + ATTR_N)
+    # the build's operand per fill store: 0x18 with the colour sites (stores land in ROM), 0x58 without
+    op_of = {a: o for a, o, _n in COLOUR}
+    op_of.update({a: new[0] for a, _o, new in patch.colour_sites})
+    fill_shift = {pc: (op_of[site] - 0x58) << 8 for pc, site in FILLS.items()}     # not-address: the original operand
+
+    def visible_cells(raw):
+        """At a frame end: the colour cells under the shown figure pixels; how many differ from the colour map with no
+        figure fills, in the original (raw) and in the build (vattr)."""
+        cells = {(y >> 3) * 32 + (x >> 3) for x, y in st['ink'] if 0 <= x < 256 and 0 <= y < 192}
+        va, na = st['vattr'], st['nattr']
+        c['visible colour cells checked'] += len(cells)
+        orig = [i for i in cells if raw[ATT[0] + i] != na[i]]
+        c['visible colour cells holding a figure colour, original'] += len(orig)
+        if orig and len(ex['original figure-colour cells (frame, cell, original, no fills)']) < 5:
+            ex['original figure-colour cells (frame, cell, original, no fills)'].append(
+                (st['frame'], orig[0], raw[ATT[0] + orig[0]], na[orig[0]]))
+        bad = sum(va[i] != na[i] for i in cells)
+        c['visible colour cells holding a figure colour, build'] += bad
+        if bad:
+            fail('visible colour cells hold a figure colour!', (bad,))
 
     def raw_of(mem):
         return mem.m if hasattr(mem, 'm') else mem
@@ -383,13 +469,18 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             fail('%s: a sprite colour is not a shown figure\'s ink!' % where)
 
     class H:
-        read_filter = (0, sites | inter | set(HK))
+        read_filter = (0, sites | inter | set(HK) | set(range(*ATT)))
 
         def on_sim(self, sim):
             st['sim'] = sim
             c['segments'] += 1
 
         def on_read(self, a, pc, mem):
+            if ATT[0] <= a < ATT[1]:
+                va = st['vattr']
+                if va is not None and a != pc and va[a - ATT[0]] != raw_of(mem)[a]:
+                    fail('game read a cell colour the build has different at 0x%04X!' % pc, (hex(a),))
+                return
             if a != pc:
                 return
             sim = st['sim']
@@ -402,8 +493,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             st['last'] = key
             raw = raw_of(mem)
             regs0 = list(sim.registers)
+            st['raw'] = raw
             if not st['ready']:
                 st['ready'] = True
+                st['vattr'] = list(raw[ATT[0]:ATT[1]])
+                st['nattr'] = list(raw[ATT[0]:ATT[1]])
                 if not run_setup(patch, raw, regs0, hwst['hw']):
                     fail('setup did not return!')
             h = HK[a]
@@ -414,6 +508,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 st['attr'] = raw[S('local.var.fig_attr')]
                 st['de'] = regs0[4] << 8 | regs0[5]
                 c['plots'] += 1
+                if plotdiff:
+                    for k in plot_diff(patch, list(raw), regs0, c):
+                        fail('plot differential: ' + k)
             elif kind == 'end' and st['before'] is not None:
                 fig = _pixels(st['before'], bytes(raw[SCR[0]:SCR[1]]))
                 st['before'] = None
@@ -450,7 +547,34 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         def on_write(self, a, v, pc, mem):
             if a in psite:
                 fail('game wrote a patch site!', (hex(a), hex(pc)))
-            elif st['ink'] and st['before'] is None and SCR[0] <= a < SCR[1]:
+                return
+            if st['vattr'] is not None and (ATT[0] <= a < ATT[1] or pc in FILLS):
+                if pc in FILLS:                     # the build's store address for this fill
+                    t = a + fill_shift[pc]
+                    c['figure colour fill stores'] += 1
+                    if a >= ATT[1]:
+                        fail('a fill store past the colour cells (0x%04X)!' % a)
+                    if ATT[0] <= t < ATT[1]:
+                        st['vattr'][t - ATT[0]] = v
+                    elif t >= hwaddr.SCREEN:
+                        fail('a fill store the build sends into RAM (0x%04X)!' % t)
+                    else:
+                        c['figure colour fill stores sent into ROM (dropped)'] += 1
+                else:
+                    st['vattr'][a - ATT[0]] = v
+                    st['nattr'][a - ATT[0]] = v
+                return
+            if pc == TEXT_STORE and st['figs'] and st['before'] is None and SCR[0] <= a < SCR[1]:
+                i = a - SCR[0]          # the printer replaces the byte: its figure pixels leave the picture
+                y = (i >> 5 & 0xC0) | (i >> 8 & 7) | (i >> 2 & 0x38)
+                x = (i & 31) * 8
+                gone = {(x + k, y) for k in range(8)}
+                if gone & st['ink']:
+                    c['text printer bytes over shown figure pixels (cut from the sprites)'] += 1
+                    st['figs'] = [f - gone for f in st['figs']]
+                    st['ink'] = set().union(*st['figs'])
+                return
+            if st['ink'] and st['before'] is None and SCR[0] <= a < SCR[1]:
                 i = a - SCR[0]
                 y = (i >> 5 & 0xC0) | (i >> 8 & 7) | (i >> 2 & 0x38)
                 x = (i & 31) * 8
@@ -469,6 +593,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             if st['ready']:
                 c['frame-end sprite checks'] += 1
                 sprites_check('frame end')
+                if st['raw'] is not None:
+                    visible_cells(st['raw'])
                 c['extra T frame max'] = max(c['extra T frame max'], int(st['fx']))
                 c['extra T sum'] += int(st['fx'])
                 st['fx'] = 0
@@ -559,6 +685,37 @@ def unit_tests(patch, states, neg=None):
     if hw['hw'].shown()[0] != (w1 | w2):
         f2 = f2 + ['two figures: sprites differ']
     note('two figures in one pass', f + f2)
+    # the text cut: a printed cell over shown figures takes their pixels in its 8 bytes away (and nothing else)
+    def byte_pixels(b):
+        i = b - hwaddr.SCREEN
+        y = (i >> 5 & 0xC0) | (i >> 8 & 7) | (i >> 2 & 0x38)
+        return {((i & 31) * 8 + k, y) for k in range(8)}
+
+    def text_at(hw, cell, speed):
+        m, r = list(st0[1]), list(st0[2])
+        r[RPC] = TEXT
+        m[S('local.var.text_pos')], m[S('local.var.text_pos') + 1] = cell & 0xFF, cell >> 8
+        hw['hw'].nr[7] = speed
+        return event(patch, TEXT, m, r, hw, alt)[0]
+    for speed in range(4):
+        for (cx, cy, two) in ((5, 7, False), (6, 8, False), (7, 9, True), (20, 2, False), (6, 10, True), (21, 13, True)):
+            f, w1, hw = _plot_case(patch, alt, st0, en0, _scr_addr(40, 60), shape, speed, 0x45)
+            want = set(w1)
+            if two:
+                f2, w2, hw = _plot_case(patch, alt, st0, en0, _scr_addr(52, 70), shape, speed, 0x46, hwst=hw)
+                f, want = f + f2, want | w2
+            cell = _scr_addr(cx * 8, cy * 8)
+            f3 = text_at(hw, cell, speed)
+            for rr in range(8):
+                want -= byte_pixels(cell + rr * 256)
+            got, bad = hw['hw'].shown()
+            if bad or got != want:
+                f3 = f3 + ['text cut: %d wanted, %d shown' % (len(want), len(got))]
+            note('text cell over shown figures', f + f3)
+        hw = {'hw': HW(), 'page': list(patch.hkpage)}
+        run_setup(patch, st0[1], st0[2], hw['hw'])
+        f = text_at(hw, _scr_addr(48, 64), speed)
+        note('text cell with no figure shown (fast path)', f + (['sprite shown'] if hw['hw'].shown()[0] else []))
     # the cap: a pass already holding MAXFIG figures leaves the next to the ULA (counted)
     hw0 = {'hw': HW(), 'page': list(patch.hkpage)}
     run_setup(patch, st0[1], st0[2], hw0['hw'])
@@ -608,10 +765,15 @@ def negative_patches(patch):
     """Broken builds the controls run: each must be DETECTED (verify or unit tests fail)."""
     out = []
     for nm, site in (('dispatch not hooked (no sprites)', 'local.list.dispatch'),
-                     ('scene entry not hooked (old sprites stay)', 'local.scene.entry')):
+                     ('scene entry not hooked (old sprites stay)', 'local.scene.entry'),
+                     ('text printer not hooked (figures stay over the text)', 'local.text.cell')):
         q = copy.copy(patch)
         q.sites = [s for s in patch.sites if s[0] != S(site)]
         out.append((nm, q))
+    q = copy.copy(patch)
+    q.colour_sites = []
+    out.append(('figure-cell colour fills left in (colour clash)', q))
+    out.append(('text cut skipped (figures stay over the text)', _broken(patch, 'neg_text', b'\xCD', b'\0\0\0')))
     out.append(('sprites one row low', _broken(patch, 'neg_y', b'\xC6\x20', b'\xC6\x21')))
     out.append(('list loop hook leaves the CPU at 28 MHz', _broken(patch, 'neg_spd', b'\xED\x92\x07', b'\0\0\0')))
     out.append(('clear leaves the sprites', _broken(patch, 'neg_clear', b'\xCD', b'\0\0\0')))
@@ -648,8 +810,7 @@ def auto(a, z80, name, out, say):
     ok, patch = build(z80, out, name, say)
     rzx = list(a.rzx or [])
     if not rzx:
-        say('Verify    : no recording: nothing verified')
-        ok = False
+        say('Verify    : no recording: build only, nothing verified')
     for r in rzx:
         quick = getattr(a, 'quick', None)
         c, ex, states = verify(patch, r, stop=quick, collect=16)
@@ -659,12 +820,16 @@ def auto(a, z80, name, out, say):
         negs = negative_patches(patch)
         missed = []
         for nm, q in negs:
-            nc = verify(q, r, stop=min(quick or 600, 600))[0]
+            nc = verify(q, r, stop=min(quick or 600, 600), plotdiff=False)[0]
             if not any(k.endswith('!') for k in nc) and not any(k.endswith('FAIL!') for k in unit_tests(q, states)):
                 missed.append(nm)
         runchecks.negatives(runchecks.RUN, {nm: nm not in missed for nm, _q in negs})
         runchecks.measured(runchecks.RUN, 'hook events compared with the original code and the plotted figures',
                            sum(v for k, v in c.items() if k.startswith('hook ')), sum(v for k, v in c.items() if k.endswith('!')))
+        vis = (c['visible colour cells checked'], c['visible colour cells holding a figure colour, build'],
+               c['visible colour cells holding a figure colour, original'])
+        visiblecheck.report(runchecks.RUN, VIS_METHOD, vis[0], vis[1], vis[2])
+        say('Visible   : %s: %d cells checked, %d hold a figure colour, the original %d' % ((VIS_METHOD,) + vis))
         if missed:
             fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
         if not c['plots shown as sprites'] or not c['sprite pixels compared']:
@@ -683,7 +848,8 @@ def auto(a, z80, name, out, say):
             os.path.basename(str(r)), c['frames'], c['plots'], c['plots shown as sprites'], c['sprite pixels compared'],
             c['frame-end sprite checks'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         for k, v in sorted(c.items()):
-            if k.startswith('other writes') or k.startswith('figures past') or k.startswith('plots left'):
+            if k.startswith(('other writes', 'figures past', 'plots left', 'text printer', 'figure colour', 'plot differ',
+                             'cells the build', 'plots leaving')):
                 say('            %s: %d' % (k, v))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:220]))

@@ -1,7 +1,9 @@
 # soldier_of_fortune_1988_firebird (48K, side-scrolling platform action, elemental quest)
 
+Techniques: `patch.xor-overlay-keep-ula`, `patch.tail-restore`
+
 ## Next session
-Stage: B1 built (2026-12-20): hooks, engine, both .nex builds and `auto --quick 2000` pass on machine.rzx; the B1 check decides the stage. Inputs: Soldier of Fortune (1988)(Firebird)[a].z80 (md5 f9290117, a cracked snapshot; the owner approved using it on 2026-12-20 because the original is no longer on the owner's games database), machine.rzx + aim.rzx (machine played, 6,871 frames). Next: B2 (visible-colour gate, design.no_figure_clash) after the B1 check passes.
+Stage: B2 (2026-12-20): colour fills dropped (OR operand into ROM), text cut hook, visible-colour proof, record written; the B2 check decides the stage. Earlier: B1 built (2026-12-20): hooks, engine, both .nex builds and `auto --quick 2000` pass on machine.rzx; the B1 check decides the stage. Inputs: Soldier of Fortune (1988)(Firebird)[a].z80 (md5 f9290117, a cracked snapshot; the owner approved using it on 2026-12-20 because the original is no longer on the owner's games database), machine.rzx + aim.rzx (machine played, 6,871 frames). Next: B2 (visible-colour gate, design.no_figure_clash) after the B1 check passes.
 
 ## Snapshot and start (0b)
 48K, PC 0x0298 (ROM), IM 2 with interrupts off, I = 0x3F, SP 0xFFF8, border 0. The snapshot is taken before the game starts. The plain-.nex build fails: SP is in the paged top 16K, so no place for the start-up tail (survey asks for --tail on memory the game never reads before writing).
@@ -26,8 +28,10 @@ Stage: B1 built (2026-12-20): hooks, engine, both .nex builds and `auto --quick 
 - Routine 0xC2F3: character printer. Evidence: 0xC304 LD (DE),A
 - Routine 0xEAEC: other. Evidence: 0xEAF8 LDIR
 - Chosen: none: 0 eligible, 20 deferred; design.no_figure_clash, routine.display_only_effects and screen.gameplay_reads_figure_pixels are not settled (the XOR plotter reads the screen it draws on, so patch.xor-overlay-keep-ula and patch.xor-shadow wait on a B1-style probe). Rejected: none ruled out.
-- Blitter evaluation: not used because no figure copier exists to speed up (figures XOR straight onto the screen, the background is drawn by stack writes) and the design is not yet chosen (docs/DDMA.md).
+- Blitter evaluation: CPU: 338 pattern bytes a frame on average (0.44 figures a frame, 768 bytes each in one block of 6 x 128 through the byte -> nibble table, worst frame 6,450 T for one figure end), 85 window bytes a frame saved and XORed in rows of 6, and 253 text cuts in 2,000 frames that send one figure's 768 bytes again (worst 6,629 T a call): below the crossover. The upload is a table expansion of each screen byte into four pattern bytes, not a copy, so neither DMA nor the blitter can do it, and the 6-byte window rows are tiny copies with an XOR (lesson.blitter-tiny-copies-cpu); scene-entry hides are NextReg writes (354 T a call). Measured by the B2 replay, machine.rzx 2,000 frames.
 - Design asks: effects, see-through, outlines, colour differs
+- Pace start: Y then ENTER then SPACE
+- Pace pass: 0xA146
 - Approved by standing answers of 2026-12-19 (sha256 0fdb1ef8e4a3320b4e92fe04cd83fa6c8f5aada9cea8b7fa62a7cc40a7c2ce03): 2026-12-19, "your list is good"
 
 ## B1 probes (predicates settled; scope: machine.rzx 6,001 + aim.rzx 870 frames)
@@ -46,15 +50,32 @@ Stage: B1 built (2026-12-20): hooks, engine, both .nex builds and `auto --quick 
 - Verify: registers and memory equal to the original at every hook event; per plot the toggled pixel set since the last hide equals the shown sprite pixels (end/hide hooks and frame ends); other writes over a shown figure's pixels counted (0xC304 text printer: 235 in 2,000 frames, a B2 look item).
 - Printer buffer: the game reads 169 bytes of 0x5B00-0x5BFF before writing them, so both builds keep it (keep_printer_buffer, boot checked with NEXLOAD); the start-up tail is put back from the alt ROM (card patch.tail-restore).
 
+## Verify (B2)
+Changes at B2 (2026-12-20): (1) the figure-cell colour fills are dropped: the OR operand 0x58 at 0xCAF6 (attr.writer + 7) and 0xCD49 (local.attr.writer4 + 7) is 0x18 in the sprite build, so every fill store (0xCB02, 0xCD4D/4F/51/53) lands at 0x18xx-0x1Bxx in ROM and is dropped; the cells keep the scenery's colour and the sprites carry the figure colour. (2) local.text.cell (0xC2FD, LD DE,(0xC32B)) is hooked: the printer writes all 8 rows of a cell (LD (DE),A at 0xC304), so in the original any figure pixels there are covered by the text; the hook zeroes those bytes in every shown figure's kept window and sends that figure's patterns again (the B1 "235 writes over shown figure pixels" item: real and visible, a message printed over the figures at frames 297-371, cells 14-16 of rows 5 and 7).
+- Visible colour: method: at every frame end, the colour cells under the shown figure sprite pixels, read in the modelled colour map of the build (fill stores sent to ROM dropped; every plot run whole with the colour operands to prove it) against the map with no figure fills. machine.rzx 2,000 frames: cells checked 11,076; cells still holding a figure colour 0; the original had 11,034 (most of the play area is colour 0x00, so the figures show only through the fill's 0x45).
+- Colour-operand proof: all 882 plots run whole (dispatch to loop head) on the original and with the operands: pixels and all memory equal but 117 cells the original's fill changed; the clipped plotter leaves bit 6 of D' clear (6 plots), run in lockstep until D'/D agree again (about 300 instructions), nothing else differs. No game read of a colour cell the build has different (all colour-cell reads compared). No fill store past the colour cells.
+- Text cut: 253 printer bytes over shown figure pixels cut from the sprites in 2,000 frames; verify truth removes the 8 pixels of every byte the printer writes from the figures shown, the sprites compared at every plot and frame end.
+- Pace, per hook (machine.rzx 2,000 frames, extra T at the game clock, 28 MHz inside the hooks): dispatch 0.44 a frame, 1,603 T a call; figure end 3.88 a frame, 1,003 T a call, worst 6,450; scene entry 0.43 a frame, 354 T; clear 2 calls, 312 T; text cell 3.12 a frame, 499 T a call, worst 6,629. Mean 6,315 T a frame, worst frame 95,095 T (a frame printing many cells over shown figures; each cut sends one figure's 768 pattern bytes again).
+- Emulator pace: owed. No emulator was set up for this run; the simulator pace report stands until a JNext or hardware pace run.
+- Default 1: met: every figure the list dispatcher plots is a sprite, from all four plotter entries seen (0xCD15 854, 0xCCA3 20, 0xCA2F 6, 0xCB6F 2 of 882 plots); figures past the cap of 21 a pass stay on the ULA and are counted (0 in the recording).
+- Default 2: met: scenery, HUD, score and text stay on the ULA: no pixel write of the game is changed, and the text printer's cells cover the figures as in the original (text cut).
+- Default 3: met: the original draws figures after their tile row with XOR, on top of the scenery; the sprites are in front of the ULA; text printed later covers them as in the original.
+- Default 4: met: each figure's sprites take the ink + bright of its list entry's colour byte (0xCC7C), the colour its fill gave the cells in the original (0x45 / 0x44 in the recording).
+- Default 5: met: the scene entry and the screen clear hide every figure sprite; no menu, pause or message window with figures shown was seen except the message text, which cuts the figure pixels it covers.
+
 ## Lessons
 - [card patch.xor-overlay-keep-ula §Probe and stop] process: count plots per scenery pass before choosing when a sprite ends: one dispatch per pass (0xCA22 1,589 times, 0xD431 1,568 times in 6,000 frames) means the next pass ends it, two means an XOR erase pass.
-- [deferred Open: reconsider when a hardware round tests ROM writes under the alt ROM mapping] process: a figure-cell colour fill whose high byte comes from OR 0x58 can be sent into ROM (OR 0x38) instead of hooked; untested, left out of the B1 build.
+- [deferred Open: reconsider when a hardware round tests ROM writes under the alt ROM mapping] process: a figure-cell colour fill whose high byte comes from OR 0x58 can be sent into ROM (OR 0x18, slot 0: 0x38 would land on the hooks' own alt ROM span) instead of hooked; built at B2, proven by a whole-plot differential in the simulator, hardware untested.
+- [local: the clipped plotter keeps the fill's row byte in D'] failed then fixed: changing the OR operand also changes D' after the clipped plotter (EXX after the fill); a whole-plot differential showed it, and a lockstep run showed it is overwritten after about 300 instructions without reaching anything else; verify now runs every plot whole and the lockstep on each such plot.
+- [deferred Open: reconsider when another overlay game prints text over figures] process: an overlay that keeps the ULA must also take figure pixels away when a later opaque writer (here the text printer) covers them; count "other writes over shown figure pixels" by writer and hook any opaque one (here: keep each figure's window, zero the covered bytes, send its patterns again).
 - [deferred Open: reconsider when the vocabulary is next revised] process: design.figures_in_front reads "false when figures keep the game's own depth rule", but an XOR game's own depth already puts figures in front (standing answer 3); the definition should say which.
 - [doc docs/ENGINE_TEMPLATES.md §New engine checklist] failed: the detector by `T.accepts(snap)` refused the game inside the converter (a z80tonex snapshot has no .machine); the is128 + T.check form works.
 - [local: the renderer and plotters use SP as a data pointer] worked: hooks that never push on the game's stack: map the hook page at slot 4 by NEXTREG 0x54, save SP into it, run on an own stack there, put page 4 back before returning.
 
 ## Open
-- 0xCAF6 / 0xCD49 OR 0x58 to 0x38 (figure-cell colour into ROM): reconsider when a hardware round tests ROM writes under the alt ROM mapping.
+- 0xCAF6 / 0xCD49 OR 0x58 to 0x18 (figure-cell colour into ROM, built at B2): a hardware round must confirm the stores are dropped with the alt ROM on for reads (NEXTREG 0x8C = 0x80).
+- Worst frame 95,095 extra T (text printed over shown figures, each cut sends 768 pattern bytes): sending only the cut patterns (128 bytes each) would cut it; open if the pace report asks.
+- Recording machine-played, one room set: other levels, other plotters' paths and the fill past the colour cells are not reached.
 - design.figures_in_front definition for XOR games: reconsider when the vocabulary is next revised.
 
 ## Friction
@@ -75,3 +96,4 @@ Stage: B1 built (2026-12-20): hooks, engine, both .nex builds and `auto --quick 
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-20 B1 started (Claude Opus 5.5): probes, predicates, design, sites table; stopped early before the hooks.
 - 2026-12-20 B1 build (Claude Opus 5.5): hooks, engine, both .nex builds, auto --quick 2000 passed on machine.rzx.
+- 2026-12-20 B2 (Claude Opus 5.5): main merged (local origin/main, no fetch), colour sites, text cut hook, plot differential, visible-colour report, record.

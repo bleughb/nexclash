@@ -1,6 +1,8 @@
 ; Soldier of Fortune (1988, 48K) - figures as hardware sprites OVER the game's own XOR figures
-; (card patch.xor-overlay-keep-ula). Every ULA write stays as the original: the plotters XOR onto the screen and
-; paint the figure cells as before (no colour change in this build).
+; (card patch.xor-overlay-keep-ula). Every ULA pixel write stays as the original: the plotters XOR onto the screen.
+; The plotters' figure-cell colour fills are sent into ROM by their OR operand (engine colour sites, not in this file),
+; so the cells keep the scenery's colour and the sprites carry the figure colour. The text printer's cell writes cut
+; the figure pixels they overwrite from the sprites (local.text.cell), as the original's text covers the figures.
 ; The renderer (local.scene.entry) draws the scenery a tile row at a time and runs the figure list between rows; the
 ; list loop (local.list.next) dispatches one entry at local.list.dispatch (JP (IX) to the entry's plotter) and every
 ; plotter ends with a JP back to the list loop. So one figure's plot runs from the dispatch to the next list loop
@@ -30,10 +32,17 @@ V_PAL   EQU SLOT4+0x0A          ; not-address: palette offset << 4 of the figure
 V_Y     EQU SLOT4+0x0B          ; not-address: the figure's top sprite row, sprite coordinates
 V_X     EQU SLOT4+0x0C          ; not-address: the figure's left sprite column, sprite coordinates (9 bits)
 V_K     EQU SLOT4+0x0E          ; not-address: the figure's first sprite and pattern number
-SAVE    EQU SLOT4+0x100         ; not-address: the saved window, WIN_W x WIN_H bytes
-DIFF    EQU SLOT4+0x200         ; not-address: the window's toggled bits (same low byte as SAVE + 0x100)
+V_TD    EQU SLOT4+0x10          ; not-address: the text cell's first byte address (text cut)
+V_TK    EQU SLOT4+0x12          ; not-address: the figure the text cut is at
+V_TC    EQU SLOT4+0x13          ; not-address: 1 = the text cut zeroed a byte of that figure
+V_TY    EQU SLOT4+0x14          ; not-address: the text cell's pixel row + 7
+V_TX    EQU SLOT4+0x15          ; not-address: the text cell's column
+FIGDE   EQU SLOT4+0x20          ; not-address: each shown figure's screen address (2 bytes x MAXFIG)
+FIGYX   EQU SLOT4+0x60          ; not-address: each shown figure's pixel row and column (2 bytes x MAXFIG)
 TABLE   EQU SLOT4+0x400         ; not-address: a byte -> four 4-bit pattern bytes (ink = index 1), built by the engine
-STACK   EQU SLOT4+0x1000        ; not-address: top of the hooks' own stack
+STACK   EQU SLOT4+0xA00         ; not-address: top of the hooks' own stack (0x800-0x9FF)
+FIGBUF  EQU SLOT4+0xA00         ; not-address: figure n's window, 256 bytes each: saved at the dispatch, XORed in place
+                                ; with the screen at the loop head = its toggled bits, kept while its sprites show
 WIN_W   EQU 6                   ; not-address: window width in bytes (plots measured up to 4)
 WIN_H   EQU 32                  ; not-address: window height in rows (plots measured up to 24)
 SPR_W   EQU 3                   ; not-address: sprites across a window (48 pixels)
@@ -101,6 +110,141 @@ neg_clear:
         ld hl,HW_SCREEN
         jp SITE_LOCAL_CLEAR_PIXELS+3
 
+; ---- local.text.cell: LD DE,(text_pos) displaced; the printer then writes the 8 rows of one cell over whatever is
+; there (LD (DE),A), so in the original any figure pixels in those 8 bytes are gone: cut them from the shown sprites.
+; Fast path when no figure is shown. F is kept (the printer returns the carry of its ADD HL,DE).
+e_text: nextreg MMU4,HKPAGE
+        ld (V_SP),sp
+        ld sp,STACK
+        push af
+        ld a,(V_N)
+        or a
+        jr nz,.cut
+        pop af
+        ld sp,(V_SP)
+        nextreg MMU4,LOPAGE
+        ld de,(SITE_LOCAL_VAR_TEXT_POS)
+        jp SITE_LOCAL_TEXT_CELL+4
+.cut:   push bc
+        push de
+        push hl
+        HLIB_SPEED_IN_SP
+neg_text:
+        call text_cut
+        LEAVE
+        ld de,(SITE_LOCAL_VAR_TEXT_POS)
+        jp SITE_LOCAL_TEXT_CELL+4
+
+; The cell's 8 bytes are (D+r, E), r = 0..7 (the printer's INC D). Zero them in every shown figure's window and upload
+; that figure's patterns again.
+text_cut:
+        ld de,(SITE_LOCAL_VAR_TEXT_POS)
+        ld (V_TD),de
+        call rowcol                     ; A = pixel row, C = column of DE
+        add a,7
+        ld (V_TY),a
+        ld a,c
+        ld (V_TX),a
+        xor a
+.fig:   ld (V_TK),a
+        ld hl,V_N
+        cp (hl)
+        ret nc
+        add a,a                         ; overlap test first: rows y0..y0+31, columns x0..x0+5 (a window that reaches
+        add a,LOW FIGYX                 ; past column 31 wraps its low byte: always walked)
+        ld l,a
+        ld h,HIGH FIGYX
+        inc l
+        ld a,(hl)
+        dec l
+        cp 32-WIN_W+1
+        jr nc,.walk
+        ld b,a
+        ld a,(V_TX)
+        sub b
+        cp WIN_W
+        jr nc,.skip
+        ld a,(V_TY)
+        sub (hl)                        ; (cell row + 7) - y0
+        jr c,.skip
+        cp 39
+        jr nc,.skip
+.walk:  ld a,(V_TK)
+        add a,a
+        add a,LOW FIGDE
+        ld l,a
+        ld h,HIGH FIGDE
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a                          ; HL = the figure's screen address
+        ld a,(V_TK)
+        add a,HIGH FIGBUF
+        ld d,a
+        ld e,0                          ; DE = its window
+        xor a
+        ld (V_TC),a
+        ld b,WIN_H
+.row:   ld a,(V_TD+1)
+        ld c,a
+        ld a,h
+        sub c
+        cp 8
+        jr nc,.next                     ; this row's H is not one of the cell's
+        ld a,(V_TD)
+        ld c,a
+        push bc
+        push hl
+        push de
+        ld b,WIN_W
+.col:   ld a,l
+        cp c
+        jr nz,.keep
+        xor a
+        ld (de),a
+        inc a
+        ld (V_TC),a
+.keep:  inc e
+        inc l
+        djnz .col
+        pop de
+        pop hl
+        pop bc
+.next:  ld a,e
+        add a,WIN_W
+        ld e,a
+        call down
+        jr c,.done
+        djnz .row
+.done:  ld a,(V_TC)
+        or a
+        ld a,(V_TK)
+        call nz,upload
+.skip:  ld a,(V_TK)
+        inc a
+        jp .fig
+
+; DE = a screen address -> A = its pixel row, C = its column (B kept)
+rowcol: ld a,e
+        and 31
+        ld c,a
+        ld a,d
+        and 0x18
+        rlca
+        rlca
+        rlca
+        ld l,a
+        ld a,e
+        and 0xE0
+        rrca
+        rrca
+        or l
+        ld l,a
+        ld a,d
+        and 7
+        or l
+        ret
+
 ; DE = the figure's screen address. Save the window, or mark nothing pending (off the pixel area, or too many figures).
 fig_start:
         ld a,d
@@ -111,10 +255,21 @@ fig_start:
         cp MAXFIG
         jr nc,.full
         ld (V_DE),de
+        ld a,(V_N)
+        add a,a
+        add a,LOW FIGDE
+        ld l,a
+        ld h,HIGH FIGDE
+        ld (hl),e
+        inc l
+        ld (hl),d                       ; FIGDE[n] = DE (the text cut walks this window)
         ld a,1
         ld (V_PEND),a
         ex de,hl
-        ld de,SAVE
+        ld a,(V_N)
+        add a,HIGH FIGBUF
+        ld d,a
+        ld e,0                          ; DE = FIGBUF + 256 x n
         ld b,WIN_H
 .row:   push hl
         ld c,WIN_W
@@ -173,37 +328,34 @@ fig_end:
         xor a
         ld (V_PEND),a
         ld hl,(V_DE)
-        ld de,SAVE
+        ld a,(V_N)
+        add a,HIGH FIGBUF
+        ld d,a
+        ld e,0
         ld b,WIN_H
 .row:   push hl
         ld c,WIN_W
-.col:   ld a,(de)
+.col:   ld a,(de)               ; in place: saved XOR now = the toggled bits (rows past the bottom stay 0)
         xor (hl)
-        inc d
         ld (de),a
-        dec d
         inc e
         inc l
         dec c
         jr nz,.col
         pop hl
         call down
-        jr c,.zero
+        jr c,.pat
         djnz .row
-        jr .pat
-.zero:  dec b
-        jr z,.pat
-.z1:    ld c,WIN_W
-.z2:    xor a
-        inc d
-        ld (de),a
-        dec d
-        inc e
-        dec c
-        jr nz,.z2
-        djnz .z1
-.pat:   ld a,(V_N)              ; first sprite / pattern: 6 x n (even: the 4-bit pattern starts a 256-byte slot)
-        ld b,a
+.pat:   ld a,(V_N)
+        call upload
+        jr fig_attrs
+
+; A = figure n: its window FIGBUF + 256 x n as patterns 6n .. 6n+5 (even: a 4-bit pattern starts a 256-byte slot).
+upload: ld b,a
+        add a,HIGH FIGBUF
+        ld d,a
+        ld e,0
+        ld a,b
         add a,a
         add a,b
         add a,a
@@ -212,7 +364,6 @@ fig_end:
         and 0x7F
         ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
-        ld de,DIFF
         ld a,SPR_H
 .sj:    push af
         push de
@@ -245,6 +396,21 @@ fig_end:
         pop af
         dec a
         jr nz,.sj
+        ret
+
+; The shown figure's 6 sprites: position and the entry's ink (V_K from upload).
+fig_attrs:
+        ld de,(V_DE)                    ; FIGYX[n] = its pixel row and column (the text cut's overlap test)
+        call rowcol
+        ld b,a
+        ld a,(V_N)
+        add a,a
+        add a,LOW FIGYX
+        ld l,a
+        ld h,HIGH FIGYX
+        ld (hl),b
+        inc l
+        ld (hl),c
         ld a,(SITE_LOCAL_VAR_FIG_ATTR)  ; palette offset = ink + 8 x BRIGHT
         ld b,a
         and 7
