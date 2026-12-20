@@ -57,7 +57,7 @@
   },
   "sprites": {
    "file": "marsport_sprites.nex",
-   "md5": "5809392e90bc8ee7795a41e2266ca173"
+   "md5": "ea59c3d041d0db1c4be9f5127d3a65ee"
   }
  },
  "repro": [],
@@ -106,7 +106,7 @@
    "scope": "the recording",
    "evidence": "games/marsport.md#results",
    "status": "pass",
-   "build": "5809392e"
+   "build": "ea59c3d0"
   }
  ]
 }

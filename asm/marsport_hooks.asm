@@ -6,21 +6,29 @@
 ; shifted half a cell (local.object.half); the erase (local.object.erase) puts the saved bytes back. The player is
 ; drawn masked by its own loop (local.player.draw) and its block is restored from a copy (local.player.restore).
 ; Hooks (every buffer and screen byte stays the original's):
-;   record  the three masked loops: the figure's buffer address, data pointer, size, stride and clip flags are kept
-;           (objects only in mode 0, the mode whose figures sit in the save list)
+;   record  the three masked loops: the figure's buffer address, data and mask pointers, size, stride, clip flags and
+;           its sequence number (the draw order) are kept (objects only in mode 0, the mode whose figures sit in the
+;           save list)
 ;   drop    the erase drops the recorded objects, the player restore the recorded player
-;   commit  after the copier's second call (local.copy.commit): every recorded figure shown as 16x16 4-bit sprites,
-;           the data pixels only (the mask's holes stay the ULA's), each pixel in the ink (with BRIGHT) of the screen
-;           cell it is on, so the colour is what the original shows there
+;   commit  after the copier's second call (local.copy.commit): every recorded figure shown as 16x16 4-bit sprites in
+;           draw order (later draws get higher sprite numbers, in front). Solid inside the outline (owner rule
+;           2026-12-21): every pixel inside the mask (mask 0 or data 1) that the buffer still holds as the figure drew it
+;           is shown, ink pixels in the cell's ink, paper pixels in the cell's paper (with BRIGHT; black is pixel 8),
+;           so the colour is what the original shows there; only pixels outside the mask are transparent. Each tile is
+;           written into its sprite's entry of a pattern cache; an unchanged entry keeps its pattern (no upload)
 ;   show    the show routine on its wipe path (flag bit 4): every sprite hidden
 ; Each site jumps (or calls) to a 3-byte entry in the stub block (scratch.area, RAM the game never uses); the common
 ; stub keeps the registers, the incoming IFF, then DI, maps HPAGE at slot 0, runs the body at 28 MHz and maps the ROM
 ; back (lesson mmu-slot-0-with-interrupts: the IM 1 vector is under slot 0, so interrupts stay off while it is mapped).
         DEVICE ZXSPECTRUMNEXT
 HPAGE   EQU 24                  ; not-address: the hook page (8K page 24, bank 12's first half)
+CPAGE   EQU 25                  ; not-address: the second hook page (tables, pattern cache), slot 1 in the commit
 NFIG    EQU 20                  ; not-address: most figures recorded at one time
-ESIZE   EQU 8                   ; not-address: bytes an entry
-MAXSPR  EQU 96                  ; not-address: most sprites a commit
+ESIZE   EQU 16                  ; not-address: bytes an entry
+E_SEQ   EQU 10                  ; not-address: an entry's sequence number
+MAXSPR  EQU 64                  ; not-address: most sprites a commit
+WLINES  EQU 210                 ; not-address: video lines of the original from the show routine to its copy's end
+NLINES  EQU 312                 ; not-address: video lines a 48K frame
 LINEB   EQU 34                  ; not-address: buffer bytes a pixel line
 LINES   EQU 80                  ; not-address: pixel lines in the buffer (the play area)
 SPRPORT EQU 0x57                ; not-address: sprite attribute port (low byte)
@@ -66,14 +74,18 @@ stubs_end:
 
 ; ---------------------------------------------------------------- the hook page (slot 0 while a hook runs)
 ; Frame at the body's entry: SP+0 return, +2 IFF, +4 IX, +6 DE, +8 BC, +10 AF (+11 A), +12 HL, +14 the game's stack.
+F_IFF   EQU 2
 F_IX    EQU 4
+F_DE    EQU 6
 F_BC    EQU 8
 F_A     EQU 11
 F_HL    EQU 12
 F_TOP   EQU 14
         ORG 0x0000
 page:
-        ds 0x100,0              ; not-address: page start kept clear (the RST and IM 1 places under slot 0)
+        ds 0x38,0               ; not-address: page start kept clear (the RST places under slot 0)
+        jp im1tr                ; IM 1 while the commit runs with interrupts on (slot 1 is page CPAGE then)
+        ds 0x100-0x3B,0         ; not-address: the rest of the page start kept clear
 body:   HLIB_SPEED_IN v_spd
         ld ix,0
         add ix,sp               ; IX = the frame
@@ -102,12 +114,17 @@ out:    HLIB_SPEED_OUT v_spd
 FX      EQU 0
 
 ; ---- record an object: aligned (kind 0) and half-cell (kind 1); the displaced LD BC,(size)
+; Every record call (any mode, table full or not) takes the next sequence number: the draw order, so a figure drawn
+; later gets a higher sprite number and stays in front.
 do_oa:  xor a
         ld hl,SITE_LOCAL_OBJECT_ALIGNED+4
         jr obj
 do_oh:  ld a,1
         ld hl,SITE_LOCAL_OBJECT_HALF+4
 obj:    ld (v_res),hl
+        ld hl,(v_seq)
+        inc hl
+        ld (v_seq),hl
         ld bc,(SITE_LOCAL_VAR_SIZE)
         ld (ix+FX+F_BC),c
         ld (ix+FX+F_BC+1),b
@@ -123,7 +140,14 @@ obj:    ld (v_res),hl
         dec a
         ld hl,v_obj
         call slot               ; HL = entry A of the table at HL
-        ld (hl),c               ; +0 kind
+        ld a,(SITE_LOCAL_VAR_CLIP)
+        and 3
+        rlca
+        rlca
+        rlca
+        rlca
+        or c
+        ld (hl),a               ; +0 kind | clip flags << 4
         inc hl
         ld a,(ix+FX+F_HL)
         ld (hl),a               ; +1 buffer address
@@ -143,27 +167,28 @@ obj:    ld (v_res),hl
         ld (hl),b               ; +6 bytes a row
         inc hl
         ld a,(SITE_LOCAL_VAR_STRIDE)
-        ld (hl),a               ; +7 source stride
-        ld hl,v_obj
-        ld a,(v_nobj)
-        dec a
-        call slot
-        ld a,(SITE_LOCAL_VAR_CLIP)
-        and 3
-        rlca
-        rlca
-        rlca
-        rlca
-        or (hl)
-        ld (hl),a               ; kind | clip flags << 4
+        ld (hl),a               ; +7 source stride (data and mask)
+        inc hl
+        ld de,(SITE_LOCAL_VAR_DATA)
+        ld (hl),e               ; +8 mask pointer (the drawers' mask pointer word)
+        inc hl
+        ld (hl),d
+        inc hl
+        ld de,(v_seq)
+        ld (hl),e               ; +10 sequence number
+        inc hl
+        ld (hl),d
         jp out
 .full:  ld hl,v_lost
         inc (hl)
         jp out
 
-; ---- record the player (kind 2: contiguous rows); the displaced LD IX,(data)
+; ---- record the player (kind 2: contiguous rows); the displaced LD IX,(data); DE = its mask
 do_pl:  ld hl,SITE_LOCAL_PLAYER_DRAW+4
         ld (v_res),hl
+        ld hl,(v_seq)
+        inc hl
+        ld (v_seq),hl
         ld hl,(SITE_LOCAL_VAR_DATA)
         ld (ix+FX+F_IX),l
         ld (ix+FX+F_IX+1),h
@@ -194,6 +219,17 @@ do_pl:  ld hl,SITE_LOCAL_PLAYER_DRAW+4
         ld (hl),b
         inc hl
         ld (hl),b               ; stride = bytes a row
+        inc hl
+        ld a,(ix+FX+F_DE)
+        ld (hl),a               ; +8 mask pointer (DE)
+        inc hl
+        ld a,(ix+FX+F_DE+1)
+        ld (hl),a
+        inc hl
+        ld de,(v_seq)
+        ld (hl),e
+        inc hl
+        ld (hl),d
         jp out
 .full:  ld hl,v_lost
         inc (hl)
@@ -223,43 +259,168 @@ do_sh:  ld hl,SITE_LOCAL_SHOW+3
         ld (ix+FX+F_HL),l
         ld (ix+FX+F_HL+1),h
         bit 4,(hl)
-        jp z,out
+        jr nz,.neg
+        ld a,(v_win)            ; the full copy: a pace window from here to the commit's end (lesson window)
+        or a
+        jp nz,out               ; already open
+        ld a,(v_spd)
+        ld (v_wspd),a
+        call line
+        ld (v_wl0),hl
+        ld a,1
+        ld (v_win),a
+        ld a,3
+        ld (v_spd),a            ; the stub leaves the CPU at 28 MHz: the game's own copy runs fast in the window
+        jp out
 .neg:   xor a
         ld (v_nspr),a
         call hide
         jp out
 
-; ---- the commit: every recorded figure out as sprites, the rest hidden
+; ---- the commit: every recorded figure out as sprites in draw order (the player and object tables merged by
+; sequence number: later draws get higher sprite numbers, in front), the rest hidden. Page CPAGE (tables, pattern
+; cache) at slot 1 while it runs.
 do_cm:  ld hl,e_cm+3
         ld (v_res),hl
-        xor a
+        nextreg HW_NR_MMU0+1,CPAGE
+        ld a,(ix+FX+F_IFF)      ; the caller's IFF (P/V): interrupts on while the commit runs, through the slot 1
+        and 4                   ; not-address: the P/V flag; trampoline (im1tr) that maps the ROM for the IM 1 handler
+        ld (v_ie),a
+        jr z,.di
+        ei
+.di:        xor a
         ld (v_nspr),a
         ld a,(v_npl)
-        ld b,a
-        ld hl,v_pl
-        call figs
+        ld (v_pi),a
         ld a,(v_nobj)
-        ld b,a
+        ld (v_oi),a
+        ld hl,v_pl
+        ld (v_pp),hl
         ld hl,v_obj
-        call figs
-        call hide
-        jp out
-
-; HL = table, B = entries: each figure's tiles out
-figs:   ld a,b
+        ld (v_op),hl
+.m:     ld a,(v_pi)
         or a
-        ret z
-.f:     push bc
+        jr z,.obj               ; no player entry left: the next object
+        ld a,(v_oi)
+        or a
+        jr z,.ply
+        ld hl,(v_pp)            ; both: the lower sequence number first
+        ld de,E_SEQ
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld hl,(v_op)
+        ld bc,E_SEQ
+        add hl,bc
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        or a
+        sbc hl,de               ; object - player
+.neg_o: jp m,.obj               ; the object was drawn first
+.ply:   ld hl,(v_pp)
         push hl
-        call fig
-        pop hl
         ld de,ESIZE
         add hl,de
-        pop bc
-        djnz .f
+        ld (v_pp),hl
+        ld hl,v_pi
+        dec (hl)
+        pop hl
+        call fig
+        jr .m
+.obj:   ld a,(v_oi)
+        or a
+        jr z,.done
+        ld hl,(v_op)
+        push hl
+        ld de,ESIZE
+        add hl,de
+        ld (v_op),hl
+        ld hl,v_oi
+        dec (hl)
+        pop hl
+        call fig
+        jr .m
+.done:  call hide
+        ld a,(v_win)
+        or a
+        call nz,wait
+        di
+        nextreg HW_NR_MMU0+1,255
+        jp out
+
+; the window's end: wait until the original's time from the show routine to the end of its copy has passed since the
+; window opened (WLINES video lines at 3.5 MHz, shorter at a faster incoming clock), then the game's speed back
+wait:   xor a
+        ld (v_win),a
+        ld a,(v_wspd)
+        ld (v_spd),a            ; the stub's exit sets the game's own speed again
+        ld b,a
+.neg:   ld hl,WLINES
+        inc b
+        jr .s1
+.sh:    srl h
+        rr l
+.s1:    djnz .sh
+        ld (v_wt),hl
+        ld hl,0
+        ld (v_wn),hl
+.w:     call line_i
+        ld de,(v_wl0)
+        or a
+        sbc hl,de
+        jr nc,.p
+        ld de,NLINES
+        add hl,de
+.p:     ld de,(v_wt)
+        or a
+        sbc hl,de
+        ret nc                  ; the time has passed (or more: the work took longer, no wait)
+        ld hl,(v_wn)
+        dec hl
+        ld (v_wn),hl
+        ld a,h
+        or l
+        ret z                   ; 65536 polls: no line counter (an emulator without NR 0x1E), give up
+        jr .w
+
+; HL = the video line with interrupts off for the reading only, then on again when the commit runs with them on
+line_i: di
+        call line
+        ld a,(v_ie)
+        or a
+        ret z
+        ei
         ret
 
-; HL = one entry: canvas (v_cv, 1-bit, screen-aligned) and its colours (v_cc), then the tiles
+; HL = the video line (NR 0x1E / 0x1F, read until the MSB holds still). AF, BC lost
+line:   ld bc,HW_PORT_NEXT_REG_SELECT
+.r:     ld a,0x1E
+        out (c),a
+        inc b
+        in h,(c)
+        dec b
+        ld a,0x1F
+        out (c),a
+        inc b
+        in l,(c)
+        dec b
+        ld a,0x1E
+        out (c),a
+        inc b
+        in a,(c)
+        dec b
+        xor h
+        and 1
+        jr nz,.r
+        ld a,h
+        and 1
+        ld h,a
+        ret
+
+; HL = one entry: its fields, its place on the screen, then its tiles
 fig:    ld a,(hl)
         ld (v_kind),a
         inc hl
@@ -281,6 +442,16 @@ fig:    ld a,(hl)
         inc hl
         ld a,(hl)
         ld (v_str),a
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld (v_msk),de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld (v_tag),de
         ; line and column of the buffer address: off = dst - buffer.base (signed), y = floor(off / 34), c = off mod 34
         ld hl,(v_dst)
         ld de,SITE_BUFFER_BASE
@@ -321,202 +492,26 @@ fig:    ld a,(hl)
         or a
         ret z
         cp 9
-        ret nc                  ; wider than the canvas: not shown (counted)
+        ret nc                  ; wider than 8 bytes: not shown
         ld (v_cw),a
         ld a,(v_rows)
         or a
         ret z
         cp 65
-        jr c,.rk
+        jr c,tiles
         ld hl,v_lost
         inc (hl)
         ret
-.rk:    call canvas
-        call tiles
-        ret
 
-; build v_cv (rows x v_cw bytes, row stride 8) and v_cc (the 4-bit colour of each byte, 0 = not shown)
-canvas: ld hl,(v_src)
-        ld (v_rp),hl
-        ld a,(v_y0)
-        ld (v_ly),a
-        ld de,v_cv
-        ld a,(v_rows)
-        ld b,a
-.row:   push bc
-        push de
-        ld b,0                  ; byte k
-.byte:  push bc
-        call cbyte              ; A = canvas byte k of this row
-        pop bc
-        ld c,a
-        call bufb
-        and c                   ; only the pixels the buffer still shows as ink: what is drawn later stays in front
-        push af
-        call colour             ; A' : the colour of byte k on line v_ly (0 when not shown)
-        ld c,a
-        pop af
-        push hl
-        ld l,b
-        ld h,0
-        add hl,de
-        ld (hl),a
-        push de
-        ld de,v_cc-v_cv
-        add hl,de
-        pop de
-        ld (hl),c
-        pop hl
-        inc b
-        ld a,(v_cw)
-        cp b
-        jr nz,.byte
-        pop de
-        ld hl,8
-        add hl,de
-        ex de,hl
-        ld hl,(v_rp)
-        ld a,(v_str)
-        add a,l
-        ld l,a
-        jr nc,.nc
-        inc h
-.nc:    ld (v_rp),hl
-        ld hl,v_ly
-        inc (hl)
-        pop bc
-        djnz .row
-        ret
-
-; A = canvas byte B of the row at v_rp (B, DE kept)
-cbyte:  ld hl,(v_rp)
-        ld a,(v_kind)
-        and 3
-        cp 1
-        jr z,.half
-        ld a,l
-        add a,b
-        ld l,a
-        jr nc,.a
-        inc h
-.a:     ld a,(hl)
-        ret
-.half:  ld a,l                  ; byte k = (low nibble of d[k-1]) << 4 | high nibble of d[k]
-        add a,b
-        ld l,a
-        jr nc,.b
-        inc h
-.b:     ld c,0
-        ld a,(v_w)
-        cp b
-        jr z,.last              ; k = W: no d[k]
-        ld a,(hl)
-        rrca
-        rrca
-        rrca
-        rrca
-        and 0x0F
-        ld c,a
-.last:  ld a,b
-        or a
-        jr nz,.prev
-        ld a,(v_kind)
-        bit 4,a                 ; clip bit 0: the nibble of the byte before
-        jr z,.done
-        jr .pv
-.prev:  ld a,(v_w)
-        cp b
-        jr nz,.pv
-        ld a,(v_kind)
-        bit 5,a                 ; clip bit 1: no last nibble
-        jr nz,.done
-.pv:    dec hl
-        ld a,(hl)
-        rlca
-        rlca
-        rlca
-        rlca
-        and 0xF0
-        or c
-        ret
-.done:  ld a,c
-        ret
-
-; A = the buffer byte under canvas byte B on line v_ly (0 off screen); BC, DE, HL kept
-bufb:   ld a,(v_ly)
-        cp LINES
-        jr nc,.off
-        ld a,(v_c0)
-        add a,b
-        cp 32
-        jr nc,.off
-        push bc
-        push de
-        push hl
-        ld c,a
-        ld a,(v_ly)
-        ld l,a
-        ld h,0
-        add hl,hl
-        ld d,h
-        ld e,l                  ; 2 x line
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl               ; 32 x line
-        add hl,de
-        ld e,c
-        ld d,0
-        add hl,de
-        ld de,SITE_BUFFER_BASE
-        add hl,de
-        ld a,(hl)
-        pop hl
-        pop de
-        pop bc
-        ret
-.off:   xor a
-        ret
-
-; A = the 4-bit colour of canvas byte B on line v_ly: ink + 8 x BRIGHT of its screen cell (black: 8), 0 off screen
-colour: ld a,(v_ly)
-        cp LINES
-        jr nc,.off              ; also negative lines
-        ld a,(v_c0)
-        add a,b
-        cp 32
-        jr nc,.off              ; also negative columns
-        ld c,a
-        push hl
-        ld a,(v_ly)
-        and 0xF8
-        ld l,a
-        ld h,0
-        add hl,hl
-        add hl,hl               ; (line / 8) x 32
-        ld a,l
-        or c
-        ld l,a
-        ld a,h
-        add a,high HW_ATTR
-        ld h,a
-        ld a,(hl)
-        pop hl
-        ld c,a
-        and 7
-        bit 6,c
-        jr z,.nb
-        or 8
-.nb:    or a
-        ret nz
-        ld a,8
-        ret
-.off:   xor a
-        ret
-
-; the canvas out as 16x16 tiles: each tile with a shown pixel becomes the next sprite
+; the figure as 16x16 tiles: each tile with an owned pixel becomes the next sprite
 tiles:  ld a,0
         ld (v_ty),a
+        ld hl,(v_src)           ; the row pointers at row v_ty
+        ld (v_trd),hl
+        ld hl,(v_msk)
+        ld (v_trm),hl
+        ld hl,(v_dst)
+        ld (v_trb),hl
 .ty:    xor a
         ld (v_tx),a
 .tx:    call tile
@@ -526,6 +521,24 @@ tiles:  ld a,0
         ld hl,v_cw
         cp (hl)
         jr c,.tx
+        ld a,(v_str)            ; the row pointers 16 rows on
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ex de,hl
+        ld hl,(v_trd)
+        add hl,de
+        ld (v_trd),hl
+        ld hl,(v_trm)
+        add hl,de
+        ld (v_trm),hl
+        ld hl,(v_trb)
+        ld de,16*LINEB
+        add hl,de
+        ld (v_trb),hl
         ld a,(v_ty)
         add a,16
         ld (v_ty),a
@@ -534,112 +547,303 @@ tiles:  ld a,0
         jr c,.ty
         ret
 
-; one tile at canvas byte v_tx, row v_ty -> v_pat (128 bytes); out when any pixel is set
+; one tile (canvas bytes v_tx, v_tx+1; rows v_ty to v_ty+15), written straight into the pattern cache entry of sprite
+; v_nspr: per pixel byte its owned pixels, its owned ink pixels and its colour pair. A pixel is owned when it is inside
+; the figure (mask 0 or data 1) and the buffer still holds the figure's bit there at the commit (later draws in front).
+; Unchanged entry: the pattern already in the sprite RAM is kept (no upload).
 tile:   ld a,(v_nspr)
         cp MAXSPR
         jr c,.room
         ld hl,v_lost
         inc (hl)
         ret
-.room:  xor a
+.room:  ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl               ; 32 n
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,de               ; 96 n
+        ld de,CACHE
+        add hl,de
+        ld (v_cp),hl
+        xor a
         ld (v_any),a
-        ld hl,v_pat
-        ld b,0                  ; row j
-.r:     push bc
-        ld a,(v_ty)
-        add a,b
-        ld e,a                  ; canvas row
-        ld a,(v_rows)
-        dec a
-        cp e
-        jr c,.blank             ; past the figure: 8 transparent bytes
-        ld d,0
-        ex de,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl               ; row x 8
-        ld a,(v_tx)
-        ld c,a
-        ld b,0
-        add hl,bc
-        push hl                 ; canvas offset
-        ld bc,v_cv
-        add hl,bc
-        ld a,(hl)               ; byte k
-        ld bc,v_cc-v_cv
-        add hl,bc
-        ld b,(hl)               ; its colour
-        ex de,hl
-        call px4                ; 4 pattern bytes from A in colour B
-        pop de
-        inc de                  ; byte k+1
+        ld (v_chg),a
+        ld a,(v_tx)             ; the two columns: in the figure and on the shown columns?
+        call colok
+        ld (v_k0ok),a
         ld a,(v_tx)
         inc a
+        call colok
+        ld (v_k1ok),a
+        ld a,(v_tx)             ; the row pointers at row v_ty, byte v_tx
+        ld c,a
+        ld b,0
+        ld hl,(v_trd)
+        add hl,bc
+        ex de,hl
+        ld hl,(v_trm)
+        add hl,bc
         push hl
-        ld hl,v_cw
+        ld hl,(v_trb)
+        add hl,bc
+        ld b,h
+        ld c,l
+        pop hl
+        ex de,hl                ; HL = data, DE = mask, BC = buffer
+.p0:    ld (v_rd),hl
+        ld (v_rm),de
+        ld (v_rb),bc
+        ld a,(v_ty)
+        ld (v_r),a
+        ld hl,v_y0
+        add a,(hl)
+        ld (v_ly),a
+        ld a,16
+.row:   ld (v_cnt),a
+        ld a,(v_r)
+        ld hl,v_rows
         cp (hl)
-        pop hl
-        jr nc,.one
-        push hl
-        ld hl,v_cv
-        add hl,de
-        ld a,(hl)
-        ld de,v_cc-v_cv
-        add hl,de
-        ld b,(hl)
-        pop hl
-        call px4
-        jr .nx
-.one:   xor a
-        ld b,a
-        call px4
-        jr .nx
-.blank: xor a
-        ld b,8
-.bl:    ld (hl),a
-        inc hl
-        djnz .bl
-.nx:    pop bc
-        inc b
-        ld a,b
+        jr nc,.zr               ; past the figure's last row
+        ld a,(v_ly)
+        cp LINES
+        jr nc,.zr               ; off the play area (also negative lines)
+        and 7
+        jr z,.ipr               ; a new colour cell row
+        ld a,(v_cnt)
         cp 16
-        jr nz,.r
+        jr nz,.ipk
+.ipr:   call pairs
+.ipk:   ld a,(v_k0ok)
+        or a
+        jr z,.z0
+        ld a,(v_ip0)
+        ld (v_ipc),a
+        ld a,(v_tx)
+        ld hl,(v_rd)
+        ld de,(v_rm)
+        ld bc,(v_rb)
+        call pos
+        jr .b1
+.z0:    call zero
+.b1:    ld a,(v_k1ok)
+        or a
+        jr z,.z1
+        ld a,(v_ip1)
+        ld (v_ipc),a
+        ld a,(v_tx)
+        inc a
+        ld hl,(v_rd)
+        inc hl
+        ld de,(v_rm)
+        inc de
+        ld bc,(v_rb)
+        inc bc
+        call pos
+        jr .nx
+.zr:    call zero
+.z1:    call zero
+.nx:    ld hl,(v_rd)
+        ld a,(v_str)
+        add a,l
+        ld l,a
+        adc a,h
+        sub l
+        ld h,a
+        ld (v_rd),hl
+        ld hl,(v_rm)
+        ld a,(v_str)
+        add a,l
+        ld l,a
+        adc a,h
+        sub l
+        ld h,a
+        ld (v_rm),hl
+        ld hl,(v_rb)
+        ld de,LINEB
+        add hl,de
+        ld (v_rb),hl
+        ld hl,v_ly
+        inc (hl)
+        ld hl,v_r
+        inc (hl)
+        ld a,(v_cnt)
+        dec a
+        jp nz,.row
         ld a,(v_any)
         or a
-        ret z
+        ret z                   ; no owned pixel: no sprite (the entry now reads empty, so its next use uploads)
+        ld a,(v_chg)
+        or a
+        call nz,upload
         jp spr
 
-; A = 8 pixels, B = their colour: 4 bytes of two 4-bit pixels at HL (HL moves on); v_any set when a pixel shows
-px4:    ld e,a
-        ld a,b
-        or a
-        jr nz,.c
-        ld e,0
-.c:     ld a,e
-        or a
-        jr z,.z
+; A = canvas byte k -> A = 1 when it is in the figure (k < v_cw) and on a shown column (0 <= c0 + k < 32), else 0
+colok:  ld c,a
+        ld hl,v_cw
+        cp (hl)
+        jr nc,.no
+        ld a,(v_c0)
+        add a,c
+        cp 32
+        jr nc,.no               ; also negative columns
         ld a,1
-        ld (v_any),a
-.z:     ld d,4
-.p:     xor a
-        sla e
-        jr nc,.h0
-        ld a,b
-        rlca
-        rlca
-        rlca
-        rlca
-.h0:    sla e
-        jr nc,.l0
-        or b
-.l0:    ld (hl),a
-        inc hl
-        dec d
-        jr nz,.p
+        ret
+.no:    xor a
         ret
 
-; the tile out as sprite v_nspr: its pattern (4-bit, pattern n = sprite n), then its attributes
-spr:    ld a,(v_nspr)
+; the colour pairs of the tile's two columns on line v_ly (v_ip0, v_ip1): attributes + (line / 8) x 32 + column
+pairs:  ld a,(v_ly)
+        and 0xF8
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld a,(v_c0)
+        ld c,a
+        ld a,(v_tx)
+        add a,c                 ; the column (31 at most when used: colok)
+        and 31
+        or l
+        ld l,a
+        ld a,h
+        add a,high HW_ATTR
+        ld h,a
+        ld d,high v_ipt
+        ld e,(hl)
+        ld a,(de)
+        ld (v_ip0),a
+        ld a,l
+        inc a
+        and 31
+        ld c,a
+        ld a,l
+        and 0xE0
+        or c
+        ld l,a
+        ld e,(hl)
+        ld a,(de)
+        ld (v_ip1),a
+        ret
+
+; three zero bytes for this pixel byte
+zero:   ld bc,0
+        ld e,b
+        jr st3
+
+; A = canvas byte k, HL = its data byte (row pointer), DE = its mask byte, BC = its buffer byte, v_ipc its colour pair
+pos:    ld (v_k),a
+        ld a,(v_kind)
+        and 3
+        cp 1
+        jr z,.half
+        ld a,(de)
+        ld e,a
+        ld d,(hl)
+        jr .bb
+.half:  push bc                 ; half-cell: byte k = low nibble of byte k-1, high nibble of byte k
+        ld a,(v_k)
+        ld c,a
+        ld a,(v_w)
+        cp c
+        jr nz,.h1
+        ld a,(v_kind)
+        bit 5,a                 ; clip bit 1: no last nibble, so byte W is not drawn
+        jr z,.h1
+        pop bc
+        jr zero
+.h1:    push de
+        ld b,0
+        call hb
+        ld d,a
+        pop hl
+        ld b,0x0F
+        call hb
+        ld e,a
+        pop bc
+.bb:    ld a,(bc)               ; the buffer byte
+        xor d
+        cpl
+        ld b,a                  ; the pixels where the buffer holds the figure's bit
+.ins:   ld a,d
+        cpl
+        and e
+        cpl                     ; inside: mask 0 or data 1
+        and b
+        jr z,zero               ; no owned pixel in this byte
+        ld b,a                  ; owned
+        and d
+        ld c,a                  ; owned ink
+        ld a,(v_ipc)
+.ipn:   ld e,a                  ; the pair: ink << 4 | paper (4-bit pixels, black 8)
+        ld a,1
+        ld (v_any),a
+st3:    ld hl,(v_cp)            ; B, C, E into the cache entry (v_chg set when one differs)
+        ld a,(hl)
+        cp b
+        jr nz,.d1
+        inc hl
+        ld a,(hl)
+        cp c
+        jr nz,.d2
+        inc hl
+        ld a,(hl)
+        cp e
+        jr nz,.d3
+        inc hl
+        ld (v_cp),hl
+        ret
+.d1:    ld (hl),b
+        inc hl
+.d2:    ld (hl),c
+        inc hl
+.d3:    ld (hl),e
+        inc hl
+        ld (v_cp),hl
+        ld a,1
+        ld (v_chg),a
+        ret
+
+; HL = &row[k], C = k, B = the fill nibble (data 0, mask 0x0F) -> A = (low nibble of row[k-1]) << 4 | high nibble of
+; row[k]; k = W: the low half is the fill; k = 0: the high half is the fill, or with clip bit 0 row[-1]'s low nibble.
+; D, C kept
+hb:     ld a,(v_w)
+        cp c
+        ld a,b
+        jr z,.lo
+        ld a,(hl)
+        rrca
+        rrca
+        rrca
+        rrca
+        and 0x0F
+.lo:    ld e,a
+        ld a,c
+        or a
+        jr nz,.pv
+        ld a,(v_kind)
+        bit 4,a
+        ld a,b
+        jr z,.hi
+.pv:    dec hl
+        ld a,(hl)
+.hi:    rlca
+        rlca
+        rlca
+        rlca
+        and 0xF0
+        or e
+        ret
+
+; the cache entry just written (v_cp - 96) out as pattern v_nspr: each 2-pixel byte is
+; (E_ink & (paper ^ ink) ^ paper) & E_owned, E the nibble masks of the pixel byte (tables ETAB), the pair's two
+; colours from PTAB / XTAB
+upload: ld a,(v_nspr)
         ld e,a
         srl a
         bit 0,e
@@ -647,9 +851,52 @@ spr:    ld a,(v_nspr)
         or 0x80
 .h:     ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
-        ld hl,v_pat
-        ld bc,128*256+PATPORT
-        otir
+        ld hl,(v_cp)
+        ld de,-96
+        add hl,de
+        ld a,32
+.p:     ld (v_cnt2),a
+        ld d,(hl)               ; owned
+        inc hl
+        ld e,(hl)               ; owned ink
+        inc hl
+        ld a,(hl)               ; colour pair
+        inc hl
+        push hl
+        ld l,a
+        ld h,high PTAB
+        ld c,(hl)               ; paper x 0x11
+        inc h
+        ld b,(hl)               ; (ink ^ paper) x 0x11
+        ld h,high ETAB
+        DUP 4
+        ld l,e
+        ld a,(hl)
+        and b
+        xor c
+        ld l,d
+        and (hl)
+        out (PATPORT),a
+        inc h
+        EDUP
+        pop hl
+        ld a,(v_cnt2)
+        dec a
+        jr nz,.p
+        ret
+
+; the tile's sprite v_nspr: position, visible, 4-bit, pattern n (= sprite n); its figure's sequence number kept
+spr:    ld a,(v_nspr)
+        ld e,a
+        ld l,a
+        ld h,0
+        add hl,hl
+        ld bc,v_sfig
+        add hl,bc
+        ld bc,(v_tag)
+        ld (hl),c
+        inc hl
+        ld (hl),b
         ld a,e
         nextreg 0x34,a
         ld a,(v_c0)             ; x = (c0 + tx) x 8 + 32 (9 bits)
@@ -704,11 +951,13 @@ hide:   ld a,(v_shown)
 
 ; HL = entry A of a table of ESIZE-byte entries (A < 32)
 slot:   push de
-        add a,a
-        add a,a
-        add a,a
         ld e,a
         ld d,0
+        ex de,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl               ; 16 A
         add hl,de
         pop de
         ret
@@ -725,7 +974,17 @@ v_lost: db 0
 v_kind: db 0
 v_dst:  dw 0
 v_src:  dw 0
-v_rp:   dw 0
+v_msk:  dw 0
+v_tag:  dw 0
+v_seq:  dw 0
+v_rd:   dw 0
+v_rm:   dw 0
+v_rb:   dw 0
+v_cp:   dw 0
+v_pp:   dw 0
+v_op:   dw 0
+v_pi:   db 0
+v_oi:   db 0
 v_rows: db 0
 v_w:    db 0
 v_cw:   db 0
@@ -735,15 +994,76 @@ v_y0:   db 0
 v_ly:   db 0
 v_tx:   db 0
 v_ty:   db 0
+v_r:    db 0
+v_k:    db 0
+v_col:  db 0
 v_any:  db 0
+v_chg:  db 0
+v_cnt:  db 0
+v_cnt2: db 0
+v_win:  db 0
+v_wspd: db 0
+v_ie:   db 0
+v_wl0:  dw 0
+v_wt:   dw 0
+v_wn:   dw 0
+v_trd:  dw 0
+v_trm:  dw 0
+v_trb:  dw 0
+v_k0ok: db 0
+v_k1ok: db 0
+v_ip0:  db 0
+v_ip1:  db 0
+v_ipc:  db 0
 v_pl:   ds 2*ESIZE,0
+        ASSERT $ <= 0x1100
+        ORG 0x1100              ; not-address: the colour pair of each attribute byte (page aligned)
+v_ipt:
+t_x = 0
+        DUP 256
+t_i = (t_x & 7) | ((t_x >> 3) & 8)
+t_p = ((t_x >> 3) & 7) | ((t_x >> 3) & 8)
+        db ((t_i + 8 * (1 - ((t_i + 15) >> 4))) << 4) | (t_p + 8 * (1 - ((t_p + 15) >> 4)))
+t_x = t_x + 1
+        EDUP
+v_sfig: ds 2*128,0              ; not-address: each shown sprite's figure sequence number
 v_obj:  ds NFIG*ESIZE,0
-v_pat:  ds 128,0
-        ORG 0x1400              ; not-address: hook page canvas, 64 rows x 8 bytes, and its colours
-v_cv:   ds 512,0
-v_cc:   ds 512,0
 vars_end:
         ASSERT vars_end <= 0x2000
+
+; ---------------------------------------------------------------- page CPAGE (slot 1 while the commit runs)
+        ORG 0x2000              ; not-address: the second hook page at slot 1
+page2:
+ETAB:                           ; 4 x 256: the nibble masks of pixel pair q of a byte
+t_q = 0
+        DUP 4
+t_x = 0
+        DUP 256
+        db ((((t_x >> (7 - 2 * t_q)) & 1) * 0xF0) | (((t_x >> (6 - 2 * t_q)) & 1) * 0x0F))
+t_x = t_x + 1
+        EDUP
+t_q = t_q + 1
+        EDUP
+PTAB:                           ; the colour pair's paper twice
+t_x = 0
+        DUP 256
+        db (t_x & 15) * 0x11
+t_x = t_x + 1
+        EDUP
+XTAB:                           ; the colour pair's ink XOR paper twice
+t_x = 0
+        DUP 256
+        db (((t_x >> 4) ^ (t_x & 15)) & 15) * 0x11
+t_x = t_x + 1
+        EDUP
+; the IM 1 trampoline (slot 1): the ROM at slot 0 for the game's own handler, then the hook page again
+im1tr:  nextreg HW_NR_MMU0,255
+        call 0x0038             ; not-address: the IM 1 handler in the ROM
+        nextreg HW_NR_MMU0,HPAGE
+        ret
+page2_end:
+CACHE   EQU page2_end           ; MAXSPR entries of 96 bytes: the pattern cache (zero at start)
+        ASSERT CACHE + MAXSPR * 96 <= 0x4000    ; not-address: the end of slot 1
 
 ; ---- setup (stub bank): the sprite palette (colour k at index k, black also at 8), every sprite hidden, sprites on
         ORG 0xD000              ; not-address: the loader stub's own setup origin
@@ -772,5 +1092,6 @@ pal:    db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6     ; the Spectrum's eight co
 setup_end:
 
         SAVEBIN "marsport_stubs.bin",stubs,stubs_end-stubs
-        SAVEBIN "marsport_page.bin",page,code_end-page
+        SAVEBIN "marsport_page.bin",page,vars_end-page
+        SAVEBIN "marsport_page2.bin",page2,page2_end-page2
         SAVEBIN "marsport_setup.bin",setup,setup_end-setup
