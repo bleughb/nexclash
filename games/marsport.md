@@ -60,6 +60,7 @@ Moving figures: yes (preview shows a walking astronaut and a second creature). G
 - Owed (listed): the open call 0x9725 -> 0x86A1 stays as the original (attribute-only writer).
 - Design asks: effects, see-through, outlines, colour differs, colour none, unconvertible
 - Approved by standing answers of 2026-12-19 (sha256 0fdb1ef8e4a3320b4e92fe04cd83fa6c8f5aada9cea8b7fa62a7cc40a7c2ce03): 2026-12-19, "your list is good"
+- Look owed: 2026-12-20, B2 passed on the bulk picture checks (4 moments, pace 1.00 (simulator); pictures in the run folder's look/); the owner's `- Look: YYYY-MM-DD, <their words>` line clears it
 
 ## Lessons
 - [local: Marsport's sprite X8 bit came from HL after HL was reused for the y sum in its own spr routine] failed: objects at x 248 and up showed at the left edge; the 2000-frame quick run had no object draw at all (the first comes after frame 10,000), a 40,000-frame scratch verify caught it (figure pixels with no sprite pixel, frame 10,387); cost one rebuild
