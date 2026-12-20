@@ -79,7 +79,7 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - Design asks: effects, see-through, outlines, colour none
 - Pending to B1/B2 (unproven here): the hidden copy's address (never written by the game); the painter's callers' colour per figure type; 0xB73A, 0xBCC8, 0xBEEF also appear as return sites of 0xD91A (a call through another routine), to read at B1; no bullets or explosions were identified at A1.
 - Approved by standing answers of 2026-12-19 (sha256 0fdb1ef8e4a3320b4e92fe04cd83fa6c8f5aada9cea8b7fa62a7cc40a7c2ce03): 2026-12-19, "your list is good"
-- Speed revisit: 2026-12-21, pace 0.84 (simulator) is below the 0.95 minimum after the 28 MHz hook rewrite: the painter and RLE hooks are too many small calls; owed: one switch around the painter routine and the RLE decoder with a pace window
+- Speed revisit: 2026-12-20, pace 0.84 (simulator) is below the 0.95 minimum: it does not pass; the hooks must be made faster
 
 ## Lessons
 - [none: the first design measure (reader census over the whole recording) worked; nothing was tried that failed] failed: none
