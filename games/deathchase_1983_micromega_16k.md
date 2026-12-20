@@ -53,6 +53,7 @@ Moving figures: likely (86%). GATE: CHECK, two CALL sites to the screen routines
 - reuse: [none: no earlier game's notes fit]
 - retries: [none: no attempts lost to a toolkit mistake]
 - missing input: run13\RESUME.md named as the start did not exist; started from OUT\DC1b.md.
+- shared lessons held back: the B1 own-files check refuses docs/kb/lessons/* on the branch, while the brief asks for lessons in the same diff; the two lesson edits (new lesson.screen-readers-beyond-the-recording, evidence for lesson.alt-rom-spare-area-read) wait in the run folder (pending_lessons) for B3's toolkit zip.
 - no standing answer covers design.no_figure_clash directly; settled by the B2 visible-colour gate (figure-colour cells must be 0).
 - environment: [none: no workaround]
 - hand-rolled: [none: the runner dis command was enough]
