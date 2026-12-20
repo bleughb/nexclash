@@ -56,15 +56,15 @@ Stage: B2 done (2026-12-21, pattern pool and palette offsets); default release B
 - B2 hand-rolled: parity probe (non-XOR writes inside open figures, peak open keys and sprites), a trace of 0xD6B8, a key-read trace for the pace start keys; all in the run folder
 - B2 stage check: attempt 1 failed in rom_paths (the start-up tail read at frame 16,278; fixed); the next check stopped with a crash in the pace dry run on the build: a hook still running when the warm-up ends finds its counter cleared (KeyError); not counted
 - B2 retries: the first whole-recording verify failed on 2 walker reads below SP and 6 isolated events in the interrupt-accept window; both fixed, second run IDENTICAL
-- hand-rolled: [census: no shared command] the whole-recording reader/painter-site census (no shared command classifies a walker's hits against painted cells and counts CALL sites over the whole recording): about 60 lines on simrun hooks, kept in the run folder only
+- hand-rolled: [local: no shared command] the whole-recording reader/painter-site census (no shared command classifies a walker's hits against painted cells and counts CALL sites over the whole recording): about 60 lines on simrun hooks, kept in the run folder only
 - scratch: [local: the census script in the run folder, run twice (the first had the wrong SP register index)]
 - B2 second unpark (2026-12-21): the unpark reset the counter text to "attempt 1 of 2" although one attempt was left
 - B2 second unpark: a verify of an event that HALTs for the learning wait never ends (13 min); the unit pages now start learned
 - B2 second unpark: 0x0100-0x0300 block ran backwards (warning only) when the helpers grew; moved to the low room
 
-- retries: [B2 pool: assembly overflow] the first assembly overflowed the code area (a 256-byte mask table): the mask is now the ink table x 2 and the table moved up
-- hand-rolled: [pool-size replay: no shared tool replays a show / hide order against pool sizes] pool sizes picked with a replay of the recorded show / hide order (a small script in the run folder)
-- environment: [outline module not on main] the figure outline option waits for the shared outline module, still in an open pull request
+- retries: [none: one assembly fix, not a stage retry] the first assembly overflowed the code area (a 256-byte mask table): the mask is now the ink table x 2 and the table moved up
+- hand-rolled: [local: no shared tool replays a show / hide order against pool sizes] pool sizes picked with a replay of the recorded show / hide order (a small script in the run folder)
+- environment: [none: no workaround; the outline module is not on main yet] the figure outline option waits for the shared outline module, still in an open pull request
 
 ## Technique use
 - patch.xor-overlay-keep-ula: used (render.composition.xor read at 0xDA18/0xDA19)
