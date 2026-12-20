@@ -26,26 +26,36 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - observed: self-modifying code: 87 bytes of run instructions written during play (51 opcode, 36 operand), including 0xD956+1 and 0xD958+1 in the painter (set by 0xD94C, 0xD91F) and 0xD9F4+1, 0xD9F7+1/2 in the plotter path.
 - observed: clash measure 26.2% of frames show a cell repainted over another ink's pixels (worst 179 cells in a frame).
 - inferred: 0xD8FF is the random routine's read (a lead from earlier analysis, not re-measured here): if it reads figure pixels or painted cells, dropping the paint changes the random numbers and so the play.
-- unknown: what the 5 unreached painter sites draw; whether the walking read sees figure-changed bytes; the figure peak; whole-recording counts (the survey stopped at 15,000 frames).
+- measured at A1 over the whole recording: the 5 open painter sites are reached (771, 810, 728, 104, 104 calls); the walking read sees painted attributes (20 of 57 attribute reads) and plotter-changed pixels (336 of 499 pixel reads).
+- unknown: what the 5 formerly unreached painter sites draw; the figure peak.
 
 ## Patch plan (STANDARD 4-5)
-- Routine 0xD9B7: figure plotter. Evidence: not yet (stage 1)
-- Chosen: not yet (stage 1). Rejected: not yet (stage 1).
-- Blitter evaluation: not yet (stage 1).
+- Routine 0xD9B7: figure plotter. Evidence: 0xDA19 LD (HL),A
+- Routine 0xD91A: attribute writer. Evidence: 0xD95E LD (HL),A
+- Routine 0xD8E1: other. Evidence: 0xD8FC LD (0xD903),HL
+- Routine 0xDC59: other. Evidence: 0xDC60 LD (0xDC70),DE
+- Routine notes: 0xD9B7 and the entries 0xD99B, 0xD9A1, 0xD9B2 set the width and share the path via 0xDA7B (XOR read-modify-write at 0xDA18). 0xD91A clears the ink bits of each cell at 0xD95E and sets the new ink at 0xD961. 0xD8E1 is the random routine: its read at 0xD8FF walks an address through all memory (callers 0xBD7D, 0xC0BE, 0xC3A9). 0xDC59 is the figure dispatcher: it sets the operand of the CALL at 0xDC6F and is the only caller of the four plotters.
+- Measured over the WHOLE recording (45,289 frames, replay, not the survey's first 15,000): all 21 CALL sites to 0xD91A and the JP at 0xBDAB are reached, including the five the survey left open (0xC47C x771, 0xC6BD x810, 0xC6D6 x728, 0xC6EF x104, 0xC706 x104). 0xD8FF reads 556 screen bytes: 499 in the pixel file (336 on bytes a plotter changed: no effect, the ULA bitmap stays the original under the chosen card) and 57 in the attribute file, 20 of them on cells the painter has repainted (first at frame 19,836). So the walker DOES read figure-changed bytes: the painted attributes must reach it as the original's value.
+- Chosen: patch.xor-overlay-keep-ula (render.composition.xor true: 0xDA18 XOR then 0xDA19 LD (HL),A, the four plotters all via 0xDC59; design.figures_in_front true by the default answer; the ULA bitmap is kept, so the 336 plotter-changed pixel reads see the original value). Chosen: patch.virtual-read (mem.reader_walks_changed_bytes true: 0xD8FF reads ROM, screen and RAM in one recording and 20 of its 57 attribute reads hit painted cells). The painter 0xD91A writes a hidden attribute copy instead of the screen; the virtual read at 0xD8FF returns it for painted cells, the original byte for patched bytes and the live byte elsewhere; keep_printer_buffer, no tail at 0x5B00. Rejected: patch.xor-shadow (conflicts with the overlay; the ULA bitmap read by the walker would differ). Rejected: patch.attribute-shadow (the walker is the only reader of painted cells besides the painter's own read-modify-write, and patch.virtual-read covers it). Rejected: patch.preserve-r (excluded: the game never reads R).
+- Blitter evaluation: not used because the figures are drawn by CPU XOR into the ULA and become sprites: there is no block copy to move, and the walker's single byte read cannot use a DMA (docs/DDMA.md).
+- Design asks: effects, see-through, outlines, colour none
+- Pending to B1/B2 (unproven here): the hidden copy's address (never written by the game); the painter's callers' colour per figure type; 0xB73A, 0xBCC8, 0xBEEF also appear as return sites of 0xD91A (a call through another routine), to read at B1; no bullets or explosions were identified at A1.
+- Approved by standing answers of 2026-12-19 (sha256 0fdb1ef8e4a3320b4e92fe04cd83fa6c8f5aada9cea8b7fa62a7cc40a7c2ce03): 2026-12-19, "your list is good"
 
 ## Lessons
-- [none: A0 ran the runner's survey and aim steps; no approach was tried that could fail] failed: none
-- [none: nothing beyond the survey's own report was found this stage] worked: none
+- [none: the first design measure (reader census over the whole recording) worked; nothing was tried that failed] failed: none
+- [lesson.survey-frames-are-where-it-stopped] worked: the survey's 5 'unreached' painter sites are all reached over the whole recording (771, 810, 728, 104, 104 calls); a whole-recording replay with a read/write hook (about 8 min) answers the gate and the reader question together
 
 ## Friction
-- reuse: [none: nothing reused at the survey]
-- retries: [none: one template-text fail, not counted]
+- reuse: [none: no other game's notes read]
+- retries: [none: two A1 notes-format fails, not counted (role words limited to the list; evidence line must end with the instruction)]
 - environment: [none: no workaround]
-- hand-rolled: [none: the runner did every step]
-- scratch: [none: no scratch scripts]
+- hand-rolled: the whole-recording reader/painter-site census (no shared command classifies a walker's hits against painted cells and counts CALL sites over the whole recording): about 60 lines on simrun hooks, kept in the run folder only
+- scratch: [local: the census script in the run folder, run twice (the first had the wrong SP register index)]
 
 ## Technique use
-- [none: no card or probe used at the survey stage]
+- patch.xor-overlay-keep-ula: chosen (render.composition.xor read at 0xDA18/0xDA19)
+- patch.virtual-read: chosen (the 0xD8FF walker read painted attributes 20 times)
 
 ## Lesson use
 - lesson.figure-colour-cells-read-back-as-map: used (named the reader check A1 must run before design)
@@ -53,3 +63,4 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 
 ## Stage log
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
+- 2026-12-20 stage A1 (design: whole-recording census, cards chosen, standing answers).
