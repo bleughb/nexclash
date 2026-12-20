@@ -2,7 +2,7 @@
 
 When `auto` makes no .nxc (a tape, a multiload: BRIEFING C2 #46), or the owner wants build options on
 the loader's menu. Worked once, end to end: Cisco Heat 1.0, 2026-11-22 (jattree/nxc 7d9800a; the
-scripts nxcb.py and mkpatch.py in the owner's C:\1NEXT\cisco_heat\work\nxc). The format is the nxc
+scripts nxcb.py and mkpatch.py in the owner's local work folder). The format is the nxc
 repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
 
 ## 1. Build options as menu toggles
@@ -96,11 +96,15 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   boot_frames 0; the bare .nex keeps 4 s or a key).
 - A snapshot target (what `auto` packages) or a tape without a SCREEN$ block has no screen in the
   player's file: stage the screen file beside the snapshot as a record input and build the `_loading`
-  variant; the .nxc carries it as SCR1 (Chase H.Q.; Hard Drivin', the user's .scr).
+  variant; the .nxc carries it as SCR1 (Chase H.Q.; Hard Drivin', the user's .scr; Skool Daze: the TAP has none,
+  the TZX's turbo block holds it in the clear), with `build_screen nex`.
 
 ## 4. Cheats
 - The archive .pok: spectrumcomputing.co.uk/zxdb/sinclair/pokes/<letter>/<Title (Year)(Publisher)>.pok,
   linked from the game's entry page (the entry id is its ZXDB number).
+- `python -m nexclash.pokecheck SNAPSHOT --rzx PLAY.rzx --pok FILE.pok` first: it reports each POKE that patches no code that
+  ran and no value the play code writes, or lands in a table or a pointer, or stores NOP / RET / JR on an operand
+  byte rather than an instruction's first byte (suspicious, never passed silently).
 - Read each POKE's code, then run it: the simulator from captured states against the plain build (for
   Cisco Heat, `Machine.run(0x8BE1)` returns at once when already there, so step one instruction between
   updates). Leave out a POKE that does not help the player and say why in `trainers_played` (Cisco Heat:
@@ -173,6 +177,8 @@ Each line is a check on what the player gets, not only on the toolkit's runs; a 
 - Trainers: the archive POKEs, each original byte checked in the game's code; a `.pok` beside the snapshot.
 - Languages: English is the default build, every other language (the original's too) a language set
   (`a.nxc_language_profile`, docs/formats/NXCR-EXPORT.md). Text assets carry `-en` / `-es` / `-ru` IDs.
+- Shared ingredients and game IDs (`PACK_GAME_ID`): `jattree/nxc-common`, private; its rules in
+  docs/formats/NXC_COMMON.md.
 - A monochrome game (no colour to clash): the hardware-sprite build alone, no Original graphics choice: leave
   `stock` out of the language profile and declare no colour set (owner, 2026-12-08).
 - Release tapes: each accepted through `nxc.add_target`, every build and trainer checked with each.

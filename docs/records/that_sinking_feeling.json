@@ -294,7 +294,9 @@
   "asm/lib/hlib_iff.asm",
   "asm/lib/hlib_pace.asm",
   "asm/lib/hlib_r.asm",
-  "asm/lib/hlib_speed.asm"
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/nxb_reader.asm",
+  "asm/lib/dzx0.inc"
  ],
  "rebuild": {
   "args": [
@@ -339,25 +341,41 @@
    "room25.rzx"
   ],
   "auto_record": false,
-  "minutes": 60,
-  "note": "Default on a1, over and tour; Enhanced on all 29 recordings: at every hook every register with R and all 48K RAM but the dead stack below SP against the original; the sprites against the game's own figure and object records after every plot; Enhanced's Layer 2 against an independent picture from the set's planes and backdrops every 64 hooks and at every room and CLS. ABI cases on a1's states; the start-up's sprite upload against the art; each broken build on a1 then tour to its first failure, and one no recording reaches (the upload, an object going off) must fail a unit case. Pace, soak, flicker and the real loader are in games/that_sinking_feeling.md \"Evidence\"."
+  "minutes": 30,
+  "note": "Default on a1, over and tour; Enhanced on all 29 recordings: at every hook every register with R and all 48K RAM but the dead stack below SP against the original; the sprites against the game's own figure and object records after every plot; Enhanced's Layer 2 against an independent picture from the set's planes and backdrops every 64 hooks and at every room and CLS. ABI cases on a1's states; the start-up's sprite upload against the art; each broken build on a1 then tour to its first failure, and one no recording reaches (the upload, an object going off) must fail a unit case. Pace, soak, flicker and the real loader are in games/that_sinking_feeling.md \"Evidence\". 1.3: Enhanced also replays all 29 recordings with Painted scenery's seven backdrops in the pages the pack read leaves (Enh+paint), and the broken builds run on that build; the read itself by that_sinking_feeling.setup_cases on a model card (22 cases, 10 broken readers)."
  },
  "outputs": {
   "sprites": {
    "file": "that_sinking_feeling_sprites.nex",
-   "md5": "95585c91e3603dc68deaffde7fee7664"
+   "md5": "2f55bcb650e97b1e0c82564abf326360"
   },
   "loading": {
    "file": "that_sinking_feeling_sprites_loading.nex",
-   "md5": "8c5de872254801323acd7c1fd2916cce"
+   "md5": "98cf0e0113fc6c627a24de26362c3fde"
+  },
+  "painted": {
+   "file": "that_sinking_feeling_painted.nex",
+   "md5": "cfdb1b6f69e3b5a360b6f6a5698c8e03"
+  },
+  "painted_loading": {
+   "file": "that_sinking_feeling_painted_loading.nex",
+   "md5": "acbe73d93f616bd3f9bc06e9f8de809d"
   },
   "enhanced": {
    "file": "that_sinking_feeling_enhanced.nex",
-   "md5": "eb9baa5c0a847826b5d47daa72eff769"
+   "md5": "b75fd9a8aad1ea6c78b98941a74a59e7"
   },
   "enhanced_loading": {
    "file": "that_sinking_feeling_enhanced_loading.nex",
-   "md5": "c7d2a28d655190b7c7aae295641aa236"
+   "md5": "bff591ca3f3816c0f77b94c5199725d0"
+  },
+  "enhanced_painted": {
+   "file": "that_sinking_feeling_enhanced_painted.nex",
+   "md5": "fe912f97f2a122e04238c8aa932f006a"
+  },
+  "enhanced_painted_loading": {
+   "file": "that_sinking_feeling_enhanced_painted_loading.nex",
+   "md5": "f65562d5b872fbf7e9f82c46b4ba0962"
   }
  },
  "rom_paths_known": [
@@ -372,10 +390,10 @@
  "status": {
   "title": "That Sinking Feeling",
   "engine_col": "that_sinking_feeling (that_sinking_feeling.md)",
-  "build": "v1.0; that_sinking_feeling_sprites_loading.nex 7a34cae8 and that_sinking_feeling_enhanced_loading.nex 8c9469e3 equal the published .nxc 1.0 bare builds, default and Enhanced (without the screen 07fea8b4, f6838dd3); the tape's 128K form with its AY music; default: the ULA as the original, figures and objects as hardware sprites in their open-water colour; Enhanced, off by default: the Spec256 set's colours (Ynicky) on the sprites and a Layer 2 backdrop chosen by the set's own rules, ULA+ off; top bank 47, both fit a 1MB Next; homebrew by Sunteam (2017); the default needs no set, Enhanced needs the set and its seven backdrops",
-  "software": "default: 3 recordings, 14,717 frames, 67,555 hooks with R and 48K RAM, sprites against the game's records after every plot, 704 ABI cases, 17 of 17 broken builds; Enhanced: 29 recordings, 43,655 frames, 296,629 hooks, Layer 2 against an independent picture from the set, 832 ABI cases, 24 of 24 broken builds; the sprite upload against the art; ROM paths pass bar 0x3882 (rom_paths_known); review run: soaks, flicker, real loader 4 of 4. Pace in JNext: whole runs -0.90% to +0.69%, slowest 20 updates up to +1.99%",
-  "hardware": "untested",
-  "next": "hardware checklist (slot 1 after the ISR's 7FFD, ULA+); owner's play; natural play past the first room"
+  "build": "1.3 (2026-12-16): the default (sprites 2f55bcb6, loading 98cf0e01), Enhanced (b75fd9a8, loading bff591ca) and Enhanced with Painted scenery (fe912f97, loading f65562d5); the set's seven backdrops in that_sinking_feeling.nxb (7 entries, nxc.layer2-256x192-zx0@1, 141,363 bytes), read once at the start behind Painted scenery, which needs Enhanced; every build lists Enhanced's banks (zeros in the default); the tape's 128K form with its AY music; default: the ULA as the original, figures and objects as hardware sprites in their open-water colour; Enhanced, off by default: the Spec256 set's colours (Ynicky) on the sprites and Layer 2, ULA+ off; top bank 42, fits a 1MB Next; homebrew by Sunteam (2017); the default needs no set, Enhanced needs the set and its seven backdrops",
+  "software": "default: 3 recordings, 14,717 frames, 67,555 hooks with R and 48K RAM, sprites against the game's records after every plot, 704 ABI cases, 17 of 17 broken builds; Enhanced, and Enhanced with Painted scenery's backdrops: 29 recordings each, 43,655 frames, 296,629 hooks, Layer 2 against an independent picture from the set (1,740 each), 832 ABI cases, 24 of 24 broken builds; the sprite upload against the art; the pack read on a model card: 22 cases, 10 of 10 broken readers, 82.1 frames at 28 MHz before the title, none in play; ROM paths pass bar 0x3882 (rom_paths_known). 1.3 (2026-12-16): OverSpec under NextZXOS with the pack (the read 91 frames), without it, one entry spoilt, another game's, Enhanced alone, no option and the release candidate; round trip byte for byte; not stamped. Review run (1.0): soaks, flicker, real loader 4 of 4; pace in JNext whole runs -0.90% to +0.69%, slowest 20 updates up to +1.99%",
+  "hardware": "KS3: 1.3 played by the owner 2026-12-16 (test build, the pack's path written in), good",
+  "next": "The stamp (selftest --game that_sinking_feeling --verify --stamp); the owner plays 1.3 with Painted scenery on a Next; hardware checklist (slot 1 after the ISR's 7FFD, ULA+); natural play past the first room"
  },
  "checks": [
   "asm2profile:that_sinking_feeling"

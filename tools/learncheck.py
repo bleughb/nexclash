@@ -19,6 +19,7 @@ Not a game dependency (docs/records): changing it re-verifies nothing.
 """
 import ast
 import collections
+import fnmatch
 import glob
 import json
 import os
@@ -239,10 +240,12 @@ def _tool_ok(ref, ctx):
 def _check_tag(kind, arg, game_text, cs, ps, ctx):
     """-> problem text or None"""
     arg = arg.strip()
+    if kind == 'card' and re.match(r'lesson\.[\w-]+(\s*:|$)', arg):
+        return _check_tag('kb', arg, game_text, cs, ps, ctx)       # a shared lesson named as a card (seen in bulk notes)
     if kind == 'card':
         m = re.match(r'([\w.-]+)\s+§\s*(.+)$', arg)
         if not m:
-            return 'card tag needs "[card <id> §<section>]"'
+            return 'card tag needs "[card <id> §<section>]" (a shared lesson is "[kb lesson.<id>]")'
         cid, sec = m.groups()
         if cid not in cs:
             return 'no card %s' % cid
@@ -266,7 +269,9 @@ def _check_tag(kind, arg, game_text, cs, ps, ctx):
         if not any(h.startswith(sec.strip().lower()) for h in hs):
             return '%s has no section "%s"' % (p, sec)
     elif kind == 'tool':
-        if not arg or not _tool_ok(arg, ctx):
+        if not arg:
+            return 'tool tag needs a name: "[tool <runner command or tools/x.py>]" (a request not built yet is [backlog C2 #N])'
+        if not _tool_ok(arg, ctx):
             return 'tool "%s" does not resolve (a request not built yet is [backlog C2 #N])' % arg
     elif kind == 'backlog':
         m = re.match(r'C2 #(\d+)$', arg)
@@ -410,6 +415,73 @@ def _at_base(base, rel):
     return r.stdout if r.returncode == 0 else ''
 
 
+SHARED_KINDS = ('card', 'tool', 'kb', 'doc')
+PAGING = re.compile(r'7FFD|\bbanks?\b|shadow screen|\b128K\b', re.I)
+
+
+def tag_targets(kind, arg):
+    """The repo files a [card]/[tool]/[kb]/[doc] tag names (one of them must change with the lesson). -> list of paths."""
+    arg = arg.strip()
+    if kind == 'kb' or (kind == 'card' and arg.startswith('lesson.')):
+        return ['docs/kb/lessons/%s.json' % arg.split(':')[0].strip()[7:]]
+    if kind == 'card':
+        return ['docs/techniques/%s.md' % arg.split()[0]] if arg else []
+    if kind == 'doc':
+        m = re.match(r'(PLAYBOOK|LEARNINGS|BRIEFING|TECHNIQUES)\b', arg)
+        return ['docs/%s.md' % m.group(1)] if m else [arg.split()[0]] if arg else []
+    ref = re.sub(r'^python3? (-m )?', '', arg.strip('`').split()[0] if arg else '')
+    if ref == 'nexclash.py':
+        return ['nexclash.py', 'nexclash/', 'tools/']                      # a runner command: its code
+    m = re.match(r'nexclash\.([a-z_0-9]+)$', ref) or re.match(r'([a-z_0-9]+)\.[A-Za-z_]\w*(\(\))?$', ref)
+    if m and not ref.endswith('.py'):
+        return ['nexclash/%s.py' % m.group(1), 'tools/%s.py' % m.group(1)]
+    return [ref] if ref else []
+
+
+def unreached(rel, old, new, changed):
+    """docs/LEARNING.md 3: a lesson added or changed in game notes and tagged [card]/[tool]/[kb]/[doc] must change the
+    shared target it names in the same diff; else it stays buried in one game's notes. changed: repo paths ('/').
+    -> problems."""
+    bad, before = [], set(_section(old, 'Lessons') or [])
+    for i, item in enumerate(_section(new, 'Lessons') or [], 1):
+        if item in before:
+            continue
+        for kind, arg in TAG.findall(item[:400]):
+            if kind not in SHARED_KINDS:
+                continue
+            ts = tag_targets(kind, arg)
+            if ts and not any(c == t or (t.endswith('/') and c.startswith(t)) for t in ts for c in changed):
+                bad.append('%s: lesson %d is tagged [%s%s] but %s is not changed in this diff: add the lesson there '
+                           '(or tag it [local: why] / [deferred ...]): %s' % (rel, i, kind, arg, ' or '.join(ts), item[:60]))
+    return bad
+
+
+def machine_problem(rel, data):
+    """A new shared lesson must decide its machine: 128K paging (7FFD, banks, shadow screen) -> "machine": "128K",
+    48K-only -> "48K", neither -> no field (all machines). -> problem or None."""
+    try:
+        e = json.loads(data)
+    except ValueError:
+        return None
+    text = ' '.join([e.get('claim', ''), e.get('limit', '')] + list(e.get('words', [])))
+    if 'machine' not in e and 'machine' not in (e.get('facts') or {}) and PAGING.search(text) and '48K' not in text:
+        return ('%s: names 128K paging (7FFD / banks / shadow screen) but has no "machine": set "machine": "128K", or '
+                'say in the claim that it holds on 48K too (no field = all machines)' % rel)
+    return None
+
+
+def changed_files(base):
+    """Every repo path changed against base, the working tree and untracked files included. -> set, or None."""
+    try:
+        out = subprocess.run(['git', 'diff', '--name-only', '-z', base], cwd=ROOT, capture_output=True,
+                             text=True, check=True).stdout.split('\0')
+        out += subprocess.run(['git', 'ls-files', '-z', '--others', '--exclude-standard'], cwd=ROOT,
+                              capture_output=True, text=True, check=True).stdout.split('\0')
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return {f for f in out if f}
+
+
 def record_docs():
     """games/<doc> of every evidence record."""
     return {'games/' + json.load(open(p, encoding='utf-8')).get('doc', '') for p in glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json'))}
@@ -548,6 +620,13 @@ def check(ctx=None):
             if not [x for x in lessons if x not in old]:
                 bad.append('%s: changed since %s but no lesson added or changed (nothing new: add '
                            '"- [none: <why>]", docs/LEARNING.md 2)' % (rel, base[:7]))
+    paths = changed_files(base) if base and changed else set()
+    for rel in sorted(changed or ()):
+        if base and os.path.exists(os.path.join(ROOT, rel)):
+            bad += unreached(rel, _at_base(base, rel), open(os.path.join(ROOT, rel), encoding='utf-8').read(), paths)
+    for rel in sorted(p for p in paths if fnmatch.fnmatch(p, 'docs/kb/lessons/*.json') and not _at_base(base, p)):
+        if os.path.exists(os.path.join(ROOT, rel)):
+            bad += [x for x in [machine_problem(rel, open(os.path.join(ROOT, rel), encoding='utf-8').read())] if x]
     for cid, (meta, heads, text) in cs.items():
         if meta.get('schema', 3) < 4:
             continue                          # migrated when next revised (docs/LEARNING.md 4)
@@ -632,6 +711,11 @@ def selfcheck():
     if rediscovered('[local: here] NEXLOAD overwrites our printer buffer at boot', row) != ('lesson.a', 1.0) or \
             rediscovered('[local: here] the tune restarts', row) or rediscovered('[kb lesson.a] NEXLOAD printer buffer boot', row):
         bad.append('rediscovered')
+    for kind, arg, ok in (('card', 'lesson.a', True), ('card', 'lesson.a: here too', True), ('card', 'lesson.b', False)):
+        if (_check_tag(kind, arg, '', {}, {}, {'kb': {'lesson.a'}}) is None) != ok:
+            bad.append('a shared lesson tagged as a card: %r' % arg)
+    if 'needs a name' not in (_check_tag('tool', ' ', '', {}, {}, {}) or ''):
+        bad.append('a bare [tool] tag: no plain message')
     for arg, ok in (('lesson.a', True), (' lesson.a: seen here too', True), ('lesson.b', False), ('', False)):
         if (_check_tag('kb', arg, '', {}, {}, {'kb': {'lesson.a'}}) is None) != ok:
             bad.append('kb tag %r' % arg)
@@ -669,6 +753,25 @@ def selfcheck():
         bad.append('template prompts: a planted prompt passes')
     if notesfill.problem('g.md', '# G\nscreens <8x8 cells> and a <name> in `<why no approach failed this stage>`\n'):
         bad.append('template prompts: ordinary angle brackets or a code span flagged')
+    g0 = '## Lessons\n- [local: old one here]\n'
+    g1 = g0 + '- [kb lesson.x-y] worked: a general trick\n'
+    if not unreached('games/g.md', g0, g1, {'games/g.md'}):
+        bad.append('reach: a [kb] lesson without its shared entry in the diff passes')
+    if unreached('games/g.md', g0, g1, {'games/g.md', 'docs/kb/lessons/x-y.json'}):
+        bad.append('reach: a [kb] lesson with its entry in the diff fails')
+    if unreached('games/g.md', g0, g0 + '- [local: this room only] worked: -\n', {'games/g.md'}):
+        bad.append('reach: a [local] lesson fails')
+    if unreached('games/g.md', g1, g1, set()):
+        bad.append('reach: an untouched old lesson is judged')
+    for tag, path in (('[card patch.a §Contract]', 'docs/techniques/patch.a.md'), ('[tool nexclash/rzx.py]', 'nexclash/rzx.py'),
+                      ('[doc LEARNINGS 2.6]', 'docs/LEARNINGS.md'), ('[tool nexclash.py patch]', 'nexclash/x.py')):
+        if bool(unreached('g.md', '', '## Lessons\n- %s x\n' % tag, {path})) or \
+                not unreached('g.md', '', '## Lessons\n- %s x\n' % tag, set()):
+            bad.append('reach: target of %s' % tag)
+    for e, ok in (({'claim': 'a 7FFD write maps the ROM'}, False), ({'claim': 'a 7FFD write', 'machine': '128K'}, True),
+                  ({'claim': 'the cache costs fewer T'}, True)):
+        if (machine_problem('l.json', json.dumps(e)) is None) != ok:
+            bad.append('machine decision %r' % e)
     bad += capture_selfcheck()
     return bad
 

@@ -1,0 +1,425 @@
+{
+ "name": "zynaps",
+ "game": "Zynaps (48K)",
+ "doc": "zynaps.md",
+ "engine": "zynaps",
+ "reference": "zynaps",
+ "inputs": {
+  "snapshot": {
+   "name": "zynaps.z80",
+   "md5": "de929eb17798c9bbcd5987e24b39dc3b",
+   "path": "zynaps/zynaps.z80",
+   "note": "the recording's own starting snapshot (bulk batch_001; md5 de929eb1)"
+  },
+  "recordings": [
+   {
+    "name": "zynaps.rzx",
+    "md5": "9949727f03c3e8662af916e587450509",
+    "path": "zynaps/zynaps.rzx",
+    "role": "verify: a play of the shoot-em-up (18523 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "zynaps"
+ ],
+ "own_modules": [
+  "zynaps"
+ ],
+ "data": [
+  "asm/zynaps_hooks.asm",
+  "docs/profiles/zynaps.json",
+  "docs/sites/zynaps.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_commit.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "zynaps.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 7,
+  "note": "auto: the original, the model (empty-cell stores removed) and the patched hooks from the same state at every render and wipe; registers and RAM; the original screen against the model's ULA with the sprites over it at every render; the sprite colours against the original's cell colours per frame; visible colour cells; sprites off at every wipe; unit tests and 7 negative controls; pairs past the sprite limit stored on the ULA as the original stores them"
+ },
+ "outputs": {
+  "plain": {
+   "file": "zynaps.nex",
+   "md5": "3883e4d7a62715f5f123ab13dfd66b29"
+  },
+  "sprites": {
+   "file": "zynaps_sprites.nex",
+   "md5": "6efd028e608bfcf4abfc02f2adb2ee3e"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Zynaps (48K)",
+  "engine_col": "zynaps (zynaps.md)",
+  "build": "zynaps_sprites.nex (the figures' empty-cell strips as sprites after the beam-raced row render)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round (emulator pace 0.95; owed: a speed revisit toward 1.00)."
+ },
+ "checks": [
+  "asm2profile:zynaps"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/zynaps.md#verify-b2"
+   ],
+   "coverage": "the pace report: 1500 frames, same keys, original against converted",
+   "result": "0.95 in the emulator meter, 1.00 in the simulator (see games/zynaps.md Verify (B2))"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/zynaps.md#b1-build-2026-12-20"
+   ],
+   "coverage": "every caller of the renderer and the wipe",
+   "result": "the drawer reads only the attribute it is drawing; R and AF' differences are set again before use"
+  },
+  "decision": "figure cells as sprites, the ULA keeps the scenery, starfield and HUD",
+  "next_experiment": "hardware: the figures show over the scrolling map, pace at least 0.95"
+ },
+ "finish_proof": {
+  "made": "2026-12-20",
+  "from": [
+   {
+    "name": "zynaps.rzx",
+    "md5": "9949727f03c3e8662af916e587450509"
+   }
+  ],
+  "build": {
+   "plain": "3883e4d7a62715f5f123ab13dfd66b29",
+   "sprites": "6efd028e608bfcf4abfc02f2adb2ee3e"
+  },
+  "limits": {
+   "states": 6,
+   "frames": 500,
+   "total": 2400
+  },
+  "sites": {
+   "recording": 2,
+   "proof": 2,
+   "of": 4
+  },
+  "pack": {
+   "name": "zynaps_finish_proof.tar.xz",
+   "md5": "409485e27e21f093d372d655f45b19da",
+   "path": "zynaps/zynaps_finish_proof.tar.xz",
+   "bytes": 50408
+  },
+  "states": [
+   {
+    "name": "zynaps_fp1.z80",
+    "md5": "1ea97aa9ac44c0e76830e4ae1b983bce",
+    "from": "zynaps.rzx",
+    "at": 33751,
+    "frames": 500,
+    "keys": "wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, O 1, wait 1, O 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O 1, wait 1, O 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, Q 1, wait 1, Q 1, wait 1, Q 1, wait 1, Q+SPACE 1, wait 7, SPACE 1, wait 3, SPACE 1, wait 1, SPACE 1, wait 5, P+SPACE 1, wait 1, P 1, wait 1, P 1, wait 1, P 1, wait 1, P 1, wait 1, O 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O+Q+SPACE 1, wait 1, Q 1, wait 3, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, Q+SPACE 1, wait 1, Q 1, wait 1, Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 17, Q 1, wait 1, Q 1, wait 1, Q 1, wait 1, Q 1, wait 1, Q 1, wait 23, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, O 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 7, SPACE 1, wait 1, SPACE 1, wait 7, SPACE 1, wait 1, SPACE 1, wait 3, O 1, wait 1, O 1, wait 3, SPACE 1, wait 1, SPACE 1, wait 1, A 1, wait 1, A+O+SPACE 1, wait 1, A+SPACE 1, wait 1, A 1, wait 3, O 1, wait 3, O+SPACE 1, wait 1, Q+SPACE 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, O+P+Q+SPACE 1, wait 1, O+P+Q+SPACE 1, wait 1, O+P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P 1, wait 1, O+P 1, wait 1, O 1, wait 1, O 1, wait 1, O 1, wait 1, O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O+SPACE 1, wait 1, A+O+SPACE 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O 1, wait 1, O 1, wait 1, O 1, wait 1, O+SPACE 1, wait 1, O 1, wait 1, O 1, wait 3, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 3, O 1, wait 1, O 1, wait 1, O+SPACE 1, wait 1, SPACE 1, wait 57, Q+SPACE 1, wait 1, Q+SPACE 1, wait 1, Q 1, wait 1, Q+SPACE 1, wait 1, Q+SPACE 1, wait 1, O 1, wait 1, O 1, wait 1, O 1, wait 1, O 1, wait 1, O 1, wait 1, O 1, wait 1, O 1, wait 1, A+O 1, wait 1, A+O+SPACE 1, wait 1, A+O+SPACE 1, wait 1, A+O+SPACE 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O+SPACE 1, wait 1, A+O+SPACE 1, wait 1, A+SPACE 1, wait 1, A 1, wait 1, O 1, wait 1, O+SPACE 1, wait 1, P 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, Q 1, wait 1, Q 1, wait 1, Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1",
+    "hashes": [
+     "7baf56e263d0",
+     "c49a3e665f30",
+     "1e9c1032fca0",
+     "5db2e508f6de",
+     "beeb01f2de62"
+    ]
+   },
+   {
+    "name": "zynaps_fp2.z80",
+    "md5": "99c37b187e456a429e2699078cd51b47",
+    "from": "zynaps.rzx",
+    "at": 34589,
+    "frames": 500,
+    "keys": "wait 1, SPACE 1, wait 5, A 1, wait 1, A+SPACE 1, wait 1, A 1, wait 3, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 3, O+SPACE 1, wait 1, O 1, wait 1, O+Q 1, wait 1, O+Q+SPACE 1, wait 1, Q 1, wait 1, Q 1, wait 3, P+SPACE 1, wait 1, P+SPACE 1, wait 1, P+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, Q 1, wait 3, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, Q 1, wait 1, O+P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O 1, wait 1, O 1, wait 1, O 1, wait 1, O 1, wait 1, O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, O 1, wait 1, O 1, wait 1, O 1, wait 1, O 1, wait 1, O+P+Q 1, wait 1, O+P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, O+P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, Q 1, wait 1, Q 1, wait 7, O 1, wait 1, O 1, wait 1, O 1, wait 1, O 1, wait 1, O 1, wait 59, P 1, wait 1, P 1, wait 1, P 1, wait 1, P 1, wait 1, P 1, wait 3, A 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A 1, wait 1, A+SPACE 1, wait 1, SPACE 1, wait 7, SPACE 1, wait 1, A 1, wait 1, A 1, wait 1, A+SPACE 1, wait 3, A 1, wait 1, SPACE 1, wait 3, SPACE 1, wait 1, SPACE 1, wait 3, P+Q 1, wait 1, P+Q 1, wait 1, Q 1, wait 7, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A+SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, O 1, wait 1, O 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O 1, wait 1, O 1, wait 1, O+SPACE 1, wait 1, A+O 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O 1, wait 3, O 1, wait 1, O 1, wait 3, O+SPACE 1, wait 1, O+SPACE 1, wait 1, SPACE 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 3, O 1, wait 1, O+SPACE 1, wait 1, O 1, wait 1, O 1, wait 1, A+O+SPACE 1, wait 1, A+SPACE 1, wait 1, A 1, wait 1, A 1, wait 3, P+SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 3, SPACE 1, wait 1, SPACE 1, wait 1, Q 1, wait 1, Q+SPACE 1, wait 1, Q+SPACE 1, wait 1, Q 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 5, A+SPACE 1, wait 1, A+SPACE 1, wait 1, A 1, wait 1, A 1, wait 1, SPACE 1, wait 3, SPACE 1, wait 1, SPACE 1, wait 3, SPACE 1, wait 8",
+    "hashes": [
+     "3ebe88bbeee5",
+     "23b45962e231",
+     "7b6e7f474652",
+     "2c5c0b0e463a",
+     "afeeae17ce25"
+    ]
+   },
+   {
+    "name": "zynaps_fp3.z80",
+    "md5": "6a5fcd9b211a484b6895c99f20d0d6b3",
+    "from": "zynaps.rzx",
+    "at": 13443,
+    "frames": 500,
+    "keys": "wait 1, A 1, wait 9, SPACE 1, wait 1, Q+SPACE 1, wait 1, Q+SPACE 1, wait 1, Q 1, wait 1, Q 1, wait 1, Q 1, wait 1, Q 1, wait 1, Q+SPACE 1, wait 1, Q+SPACE 1, wait 1, Q 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 3, SPACE 1, wait 1, A+SPACE 1, wait 1, A 1, wait 1, A 1, wait 1, A+SPACE 1, wait 1, A 1, wait 1, A 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 3, O 1, wait 1, O 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 3, O 1, wait 1, O+SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 3, O+SPACE 1, wait 1, O 1, wait 1, O 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, A+O+SPACE 1, wait 1, A+SPACE 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A 1, wait 1, A 1, wait 1, A+P 1, wait 1, A+P 1, wait 1, A+P 1, wait 1, P 1, wait 1, A+P 1, wait 1, A+P 1, wait 1, A+P 1, wait 1, A+P 1, wait 1, P 1, wait 1, P 1, wait 1, P 1, wait 1, P 1, wait 1, P 1, wait 1, P 1, wait 1, P 1, wait 1, P 1, wait 1, P 1, wait 1, P 1, wait 1, P 1, wait 1, P 1, wait 1, P 1, wait 1, P 1, wait 3, O+SPACE 1, wait 1, O+SPACE 1, wait 5, Q 1, wait 1, Q+SPACE 1, wait 1, Q 1, wait 1, Q 1, wait 1, O 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 3, O+Q 1, wait 1, O+Q+SPACE 1, wait 1, O 1, wait 3, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O 1, wait 1, O 1, wait 1, O+Q 1, wait 1, O+SPACE 1, wait 6, SPACE 1, wait 2, SPACE 1, wait 3, SPACE 1, wait 1, SPACE 1, wait 3, SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 7, O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A 1, wait 1, A+SPACE 1, wait 1, A+SPACE 1, wait 7, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 3, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 1, A+SPACE 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, SPACE 1, wait 5, P 1, wait 1, P 1, wait 1, P 1, wait 1, P+SPACE 1, wait 1, P+SPACE 1, wait 1, Q 1, wait 1, Q 1, wait 1, Q 1, wait 1, Q 1, wait 1, Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+Q+SPACE 1, wait 1, O+Q+SPACE 1, wait 1, O+Q+SPACE 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 5, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 3, SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 1, Q+SPACE 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q 1, wait 1, P+Q+SPACE 1, wait 1, P+SPACE 1, wait 1, P 1, wait 3, SPACE 1, wait 1, SPACE 1, wait 11, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 7, O 1, wait 3, O+SPACE 1, wait 1, O 1, wait 3, SPACE 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O 1, wait 1, A+O 1, wait 1, A+O+SPACE 1, wait 1, O+SPACE 1, wait 5, O 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 5, A+O+SPACE 1, wait 1, A+O 1, wait 1, A 1, wait 1, A 1, wait 1, A+P 1, wait 1, P 1, wait 1, P+SPACE 1, wait 1, P+SPACE 1, wait 1, A 1, wait 1, A 1, wait 1, A+SPACE 1, wait 1, SPACE 1, wait 5, A+SPACE 1",
+    "hashes": [
+     "b02230190c5e",
+     "dc45fe80b4a7",
+     "ea1c1cb2da5c",
+     "6fb66a0142bb",
+     "d7580a397de9"
+    ]
+   },
+   {
+    "name": "zynaps_fp4.z80",
+    "md5": "f770721830ee0856a49f23e5c373b792",
+    "from": "zynaps.rzx",
+    "at": 2251,
+    "frames": 500,
+    "keys": "wait 1, Q 1, wait 1, Q+SPACE 1, wait 1, Q+SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 7, SPACE 1, wait 13, A 1, wait 1, A 1, wait 1, A+SPACE 1, wait 1, A+SPACE 1, wait 1, A 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 7, O 1, wait 1, O 1, wait 1, O 1, wait 9, A+SPACE 1, wait 1, A+SPACE 1, wait 1, A 1, wait 3, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 3, SPACE 1, wait 7, SPACE 1, wait 35, SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 11, Q 1, wait 1, Q 1, wait 1, P 1, wait 1, P 1, wait 7, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, A+O+SPACE 1, wait 1, A+O+SPACE 1, wait 1, A+O+SPACE 1, wait 1, A+O+SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, P+SPACE 1, wait 1, P+SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, P+SPACE 1, wait 1, P+SPACE 1, wait 1, P+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, Q+SPACE 1, wait 1, Q+SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 7, SPACE 1, wait 7, SPACE 1, wait 1, SPACE 1, wait 35, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 3, SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 3, SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 7, P 1, wait 1, P+SPACE 1, wait 1, P+SPACE 1, wait 1, P+SPACE 1, wait 1, P+SPACE 1, wait 1, P+SPACE 1, wait 1, P+SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 5, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 15, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 3, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 7, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, P+SPACE 1, wait 1, P+SPACE 1",
+    "hashes": [
+     "0be2490ba712",
+     "5ca2c9043573",
+     "65dfa74d454d",
+     "463c9b6c5bdc",
+     "7df34398e6a5"
+    ]
+   },
+   {
+    "name": "zynaps_fp5.z80",
+    "md5": "f48e16e0b4086901e90c1c312e92260f",
+    "from": "zynaps.rzx",
+    "at": 32589,
+    "frames": 400,
+    "keys": "wait 1, O 1, wait 1, O 1, wait 1, O 1, wait 1, O 1, wait 1, O+SPACE 1, wait 1, O 1, wait 1, O 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O 1, wait 1, O 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 3, O 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 3, O 1, wait 1, A+O+SPACE 1, wait 1, A+O+SPACE 1, wait 1, A 1, wait 1, O 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O 1, wait 1, O 1, wait 1, A+O+SPACE 1, wait 1, A+O+SPACE 1, wait 1, A+O+SPACE 1, wait 1, A 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O+SPACE 1, wait 1, A+O+SPACE 1, wait 1, A 1, wait 1, A+O 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O 1, wait 1, O 1, wait 1, O+SPACE 1, wait 1, SPACE 1, wait 5, SPACE 1, wait 1, SPACE 1, wait 1, A+SPACE 1, wait 1, A 1, wait 3, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 1, P+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+Q+SPACE 1, wait 1, P+SPACE 2, wait 1, P+SPACE 1, wait 1, P+SPACE 1, wait 2, P+SPACE 2, wait 1, P+SPACE 1, wait 1, P+SPACE 1, wait 2, P+SPACE 2, wait 1, P+SPACE 1, wait 1, P+SPACE 1, wait 2, P+SPACE 2, wait 1, P+SPACE 1, wait 4, O 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O 1, wait 1, O 1, wait 2, O+SPACE 2, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, A+O 1, wait 1, A+O+SPACE 1, wait 1, A+O+SPACE 1, wait 1, A+O 1, wait 1, O 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O+SPACE 1, wait 1, A+O+SPACE 1, wait 1, A+O 1, wait 1, O 1, wait 1, O+SPACE 1, wait 1, O+SPACE 1, wait 1, SPACE 1, O 2, wait 1, A+O+SPACE 1, wait 1, A+O+SPACE 1, wait 1, A+O 1, O 1, A+O 1, wait 2, A+O 1, SPACE 1, A+O 1, wait 1, O+SPACE 2, wait 1, O 1, wait 1, O+SPACE 1, wait 2, O+SPACE 1, A+O+SPACE 1, wait 1, A+O 1, wait 1, O 1, wait 2, O+SPACE 2, O 1, SPACE 1, A+O 1, A 1, O 1, wait 1, A+O 2, wait 2, A+O 1, wait 1, A+O+SPACE 1, wait 1, A+O+SPACE 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 1, A+O 1, wait 3, SPACE 1, wait 1, SPACE 1, wait 1, SPACE 1, wait 11, P 1, wait 1, P 1, wait 1, P 1, wait 1, P 1, wait 1, P 1, wait 1, Q 1, wait 1, Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, O+Q 1, wait 1, Q 1, wait 1, Q+SPACE 1, wait 1, Q+SPACE 1, wait 1, Q 1, wait 1, Q 1, wait 1, Q 1, wait 1, Q+SPACE 1, wait 1, Q+SPACE 1, wait 1, Q 1, wait 1, Q 1, wait 1, Q+SPACE 1, wait 1, O+Q+SPACE 1, wait 1, O+Q 1, wait 1, O+Q 1",
+    "hashes": [
+     "db32f425aff0",
+     "293470043314",
+     "029d83d61d77",
+     "c3f7f7edf805"
+    ]
+   }
+  ],
+  "expect": {
+   "checks": {
+    "visible colour cells": [
+     "pass",
+     null
+    ],
+    "negative controls": [
+     "pass",
+     7
+    ],
+    "rom_paths": [
+     "pass",
+     null
+    ]
+   },
+   "report": {
+    "Negative: # of # caught": [
+     7,
+     7
+    ],
+    "Unit: render hook at speed # ok #": [
+     30,
+     40
+    ],
+    "Unit: wipe with # sprites shown ok #": [
+     320,
+     5
+    ],
+    "Verify: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "Verify: # renders (# cells": [
+     1090,
+     41658
+    ],
+    "Verify: # pixels)": [
+     2666112
+    ],
+    "Verify: # wipes": [
+     2
+    ],
+    "Verify: max # sprites": [
+     194
+    ],
+    "Verify: # left out": [
+     0
+    ],
+    "Verify: # known star dots": [
+     2060
+    ],
+    "Colour: # visible colour cells checked": [
+     41658
+    ],
+    "Colour: # still hold a figure colour": [
+     0
+    ],
+    "Colour: the original painted #": [
+     41598
+    ],
+    "Colour: # sprite cells in the on-screen colour": [
+     41658
+    ],
+    "Verify: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "Verify: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "Verify: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "Verify: finish_proof_5.rzx # frames": [
+     400
+    ],
+    "ROM paths: zynaps.nex: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "ROM paths: # ROM bytes used": [
+     714
+    ],
+    "ROM paths: zynaps.nex: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "ROM paths: zynaps.nex: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "ROM paths: zynaps.nex: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "ROM paths: zynaps.nex: finish_proof_5.rzx # frames": [
+     400
+    ],
+    "ROM paths: zynaps_sprites.nex: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "ROM paths: zynaps_sprites.nex: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "ROM paths: zynaps_sprites.nex: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "ROM paths: zynaps_sprites.nex: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "ROM paths: zynaps_sprites.nex: finish_proof_5.rzx # frames": [
+     400
+    ]
+   }
+  }
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/zynaps_hooks.asm": "e98e81625a02069b",
+   "docs/profiles/zynaps.json": "a66fa255fec840c6",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "docs/sites/zynaps.json": "3613686a179a7e5a",
+   "nexclash/build.py": "590bdda8a160a46b",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "598a0bd40b27520c",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "776ea49f8c4c6a36",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "a7b53864b9ceff4b",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "2b31666f480f1b43",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "nexclash/zynaps.py": "cc9e3e9581c1383e",
+   "skoolkit": "10.2",
+   "recipe": "c7972d3f8a78397e",
+   "proof": "8da2ada80bb2864b",
+   "rom": "sinclair",
+   "dispatch": "a9ae5c16cef87d77"
+  },
+  "date": "2026-12-20",
+  "accepted": "zynaps",
+  "via": "registered",
+  "visible_colour": {
+   "method": "per render: the ULA attribute of every cell under a visible sprite pixel, build (model) against the original at the same moment",
+   "checked": 12441,
+   "figure": 0,
+   "original": 12441
+  },
+  "replay": "finish proof"
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/zynaps_hooks.asm": "e98e81625a02069b",
+   "docs/profiles/zynaps.json": "a66fa255fec840c6",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "docs/sites/zynaps.json": "3613686a179a7e5a",
+   "nexclash/build.py": "590bdda8a160a46b",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "598a0bd40b27520c",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "776ea49f8c4c6a36",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "a7b53864b9ceff4b",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "2b31666f480f1b43",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "nexclash/zynaps.py": "cc9e3e9581c1383e",
+   "skoolkit": "10.2",
+   "recipe": "c7972d3f8a78397e",
+   "proof": "8da2ada80bb2864b",
+   "rom": "sinclair",
+   "dispatch": "a9ae5c16cef87d77"
+  },
+  "date": "2026-12-20",
+  "accepted": "zynaps",
+  "via": "registered",
+  "visible_colour": {
+   "method": "per render: the ULA attribute of every cell under a visible sprite pixel, build (model) against the original at the same moment",
+   "checked": 12441,
+   "figure": 0,
+   "original": 12441
+  },
+  "replay": "finish proof"
+ }
+}

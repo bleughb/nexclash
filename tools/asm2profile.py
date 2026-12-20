@@ -91,7 +91,9 @@ def run(name, exe, check, add_syms=()):
     if not check:
         out = json.dumps(prof, indent=1)
         if out != text:
-            open(path, 'w').write(out)
+            # keep the file's own line ending: text mode on Windows wrote CRLF into LF profiles (2026-12-20)
+            crlf = b'\r\n' in open(path, 'rb').read()
+            open(path, 'w', newline='\r\n' if crlf else '\n').write(out)
     return all(results)
 
 

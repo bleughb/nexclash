@@ -1092,7 +1092,8 @@ aux_end:
         SAVEBIN "ny_aux.bin",0x1C50,aux_end-0x1C50
 
         ORG 0xD000
-setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
+setup:  call s_pack             ; Painted scenery: the two planes from the picture pack, or backdrop_enabled 0
+        nextreg 0x43,0x20       ; sprite palette 0, auto-increment
         nextreg 0x40,0
         ld hl,pal
         ld b,0
@@ -1177,13 +1178,211 @@ setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
         ld bc,256
         ldir                    ; NEXLOAD overwrites live game state in this buffer
         ret
+; ---- Painted scenery (1.8): the surface sky and the cavern walls are no longer in the .nex. They are the two entries
+; of the picture pack beside the patch (lib/nxb_reader.asm, docs/formats/NXB.md), read here once, before the game
+; runs: their colours into backdrop_pal, their planes into pages 36-47 (banks 18-23, no longer in the .nex).
+; No pack, a path the loader did not give, either entry damaged or refused: backdrop_enabled 0, the game as the
+; default build (Layer 2 never shown).
+s_pack: ld a,(backdrop_enabled)
+        or a
+        ret z                   ; the option off: no card call
+        ld bc,0x243B
+        ld a,0x57
+        out (c),a
+        inc b
+        in a,(c)
+        push af                 ; slot 7 as the stub found it (the stub's stack is at slot 6)
+        nextreg 0x57,PACK_PAGE
+        call nxb_run            ; both planes into their pages, both palettes into pk_pal
+        ld a,(pk_ok)
+        or a
+        jr z,.off
+        ld hl,pk_pal
+        ld de,backdrop_pal
+        ld bc,64
+        ldir
+        jr .back
+.off:   xor a
+        ld (backdrop_enabled),a
+.back:  pop af
+        nextreg 0x57,a
+        ret
 pal:    BLOCK 256,0             ; written by the build: 16 lines of 16 entries
-backdrop_enabled: db 0          ; independent NXC toggle, off by default
-backdrop_pal: BLOCK 64,0         ; 32 RGB333 colours, encoded as paired NR44 writes
+backdrop_enabled: db 0          ; NXC toggle Painted scenery, off by default; s_pack clears it if the pack is not read
+backdrop_pal: BLOCK 64,0         ; 32 RGB333 colours, encoded as paired NR44 writes: s_pack copies them from the pack
 hud_enabled: db 0               ; Enhanced owns the portrait; default is the original HUD
 hud_pal: BLOCK 32,0
 printer_saved: BLOCK 256,0
 setup_end:
+        ASSERT setup_end <= 0xDF00      ; slot 7 is the reader's while s_pack runs; the stub's stack is below 0xE000
+
+; =================================================================================================================
+; The picture pack's reader: bank 24's lower page (PACK_PAGE), at slot 7 while s_pack runs it; every build lists it.
+; The pack (codec nxc.nodes-of-yesod-backdrop-zx0@1) holds two entries, kind 0 (a place): number 1 the surface sky
+; (pages 36-41, bank 18-20), number 2 the cavern walls (pages 42-47, banks 21-23). An entry:
+;   +0     32 bytes: its 16 colours, RRRGGGBB then the blue's low bit (NR 0x44 twice), Layer 2 palette 0 from index
+;          0 for number 1 and from index 16 for number 2
+;   +32    n, the pages it fills: 6
+;   +33    n x 5: the page (its first page + k, in order), its ZX0 stream's offset in the entry and its length (2
+;          bytes each, least significant first)
+;   then the streams
+PACK_BANK EQU 24
+PACK_PAGE EQU 2*PACK_BANK
+PK_BUF  EQU 50                  ; pages 50-57 (banks 25-28): the reader's buffer, listed by no build
+        ORG 0xE000
+pk_page:
+NXB_MAXE  EQU 8
+NXB_BUF   EQU PK_BUF
+NXB_STACK EQU 0x0000
+        INCLUDE "lib/nxb_reader.asm"
+PK_DIR  EQU 33
+PK_LEAST EQU PK_DIR+5
+pk_ok:  db 0
+pk_pal: ds 64                   ; the two entries' colours, as backdrop_pal holds them
+pk_num: dw 0
+pk_lo:  db 0                    ; the entry's first page
+pk_s0:  dw 0                    ; the streams' least offset: past the list
+pk_dir: ds 5*6
+
+nxb_job:
+        xor a
+        ld (pk_ok),a
+        ld bc,1                 ; the surface sky
+        ld a,36
+        call pk_one
+        ret c
+        ld bc,2                 ; the cavern walls
+        ld a,42
+        call pk_one
+        ret c
+        ld a,1
+        ld (pk_ok),a
+        ret
+
+; BC = the entry's number, A = its first page -> NC: its planes in their pages, its colours in pk_pal. Carry: not
+; there, not loaded or refused (then marked failed).
+pk_one: ld (pk_lo),a
+        ld (pk_num),bc
+        ld hl,0
+        call nxb_find           ; kind 0 (a place), number BC
+        ret c
+        ld de,PK_LEAST
+        call nxb_load
+        ret c
+        call pk_check
+        jp c,nxb_fail           ; a list the codec refuses: the entry failed
+        call pk_show
+        or a
+        ret
+
+; the entry's list against its length -> carry: refused. The list copied to pk_dir.
+pk_check:
+        nextreg 0x55,PK_BUF
+        nextreg 0x56,PK_BUF+1   ; the entry's first 16K at 0xA000
+        ld a,(0xA000+32)
+        cp 6
+        scf
+        ret nz                  ; six pages, no more, no fewer
+        ld hl,0xA000+PK_DIR
+        ld de,pk_dir
+        ld bc,5*6
+        ldir
+        ld hl,PK_DIR+5*6
+        ld (pk_s0),hl
+        ld ix,pk_dir
+        ld a,(pk_lo)
+        ld c,a
+        ld b,6
+.e:     ld a,(ix+0)             ; the page: the entry's first + k
+        cp c
+        scf
+        ret nz
+        inc c
+        ld l,(ix+1)
+        ld h,(ix+2)             ; HL = the stream's offset
+        ld de,(pk_s0)
+        or a
+        sbc hl,de
+        ret c                   ; inside the list
+        add hl,de
+        ld e,(ix+3)
+        ld d,(ix+4)             ; DE = its length
+        ld a,d
+        or e
+        scf
+        ret z
+        push hl
+        add hl,de
+        jr c,.past              ; past 64K
+        ex de,hl
+        ld hl,(nxb_ent+8)
+        or a
+        sbc hl,de
+        jr c,.past              ; past the entry's end
+        pop hl
+        ld a,h
+        and 0x1F
+        ld h,a
+        ld e,(ix+3)
+        ld d,(ix+4)
+        add hl,de               ; its offset in its first page + its length
+        ld de,0x4001
+        or a
+        sbc hl,de
+        ccf
+        ret c                   ; past the page after its first: more than slots 5 and 6 hold
+        ld de,5
+        add ix,de
+        djnz .e
+        or a
+        ret
+.past:  pop hl
+        scf
+        ret
+
+; the colours into pk_pal, every stream into its page (slot 4; the stream at slots 5 and 6)
+pk_show:
+        nextreg 0x55,PK_BUF
+        ld hl,0xA000
+        ld de,pk_pal
+        ld a,(pk_num)
+        dec a
+        jr z,.p
+        ld de,pk_pal+32
+.p:     ld bc,32
+        ldir
+        ld ix,pk_dir
+        ld b,6
+.s:     push bc
+        ld a,(ix+0)
+        nextreg 0x54,a
+        ld l,(ix+1)
+        ld h,(ix+2)
+        ld a,h
+        rlca
+        rlca
+        rlca
+        and 7
+        add a,PK_BUF
+        nextreg 0x55,a
+        inc a
+        nextreg 0x56,a
+        ld a,h
+        and 0x1F
+        or 0xA0
+        ld h,a
+        ld de,0x8000
+        call dzx0
+        ld de,5
+        add ix,de
+        pop bc
+        djnz .s
+        ret
+
+        INCLUDE "lib/dzx0.inc"
+pk_end:
+        ASSERT pk_end <= 0xFF00
 
         SAVEBIN "ny_rom.bin",0x386E,rom_end-0x386E
         SAVEBIN "ny_setup.bin",0xD000,setup_end-0xD000
+        SAVEBIN "ny_pack.bin",0xE000,pk_end-0xE000

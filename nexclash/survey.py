@@ -262,7 +262,8 @@ def findings(pt, it, n, routines):
         out.append('- Rendering model: %s. Basis: %s writes %d%% of the pixel bytes, %d%% of them by block copy.'
                    % (js['model'], _h(lead['routine']), 100 * share, 100 * lead['block_copy_bytes'] / lead['pixel_bytes']))
         if share >= 0.6:
-            lead['role'] = 'screen copier'
+            if lead.get('role') in (None, 'unknown') and lead['block_copy_bytes'] >= 0.6 * lead['pixel_bytes']:
+                lead['role'], lead['role_basis'] = 'screen copier', 'most pixel bytes, by block copy'
             js['sources'] = {}
             for r in [lead['routine']] + [int(k) for k in lead['called_from_routines'] if k.isdigit()]:
                 sp = _spans(pt.src.get(r, {}))
@@ -273,12 +274,17 @@ def findings(pt, it, n, routines):
                                % (_h(r), ', '.join('0x%04X-0x%04X (x%d)' % x for x in sp)))
     out += back_buffer_writers(pt, routines, js)
     for r in ints:
-        if 'role' not in r:
-            r['role'] = 'attribute writer' if not r['pixel_bytes'] and r['attr_bytes'] else 'plotter'
+        if 'role' not in r:                           # no code signature was read (codescan.classify): never a guess
+            r['role'] = 'attribute writer' if not r['pixel_bytes'] and r['attr_bytes'] else 'unknown'
         if r['T_max'] and r['T_max'] > 20 * 69888:
-            r['role'] = 'main loop (attribution blurred)'
+            r['role'], r['role_basis'] = 'main loop (attribution blurred)', 'T max over 20 frames'
             out.append('- %s: T max %d is over 20 frames - the main loop or a wait inside it; its row is the '
                        'shadow call stack blurring (check with `cost --at`), not a plotter.' % (_h(r['routine']), r['T_max']))
+    named = [r for r in ints if r['routine'] >= 0x4000]
+    if named:
+        out.append('- Roles from code signatures (nexclash.codescan; leads for the A1 `Routine` lines, which cite the instruction '
+                   'that shows the role; "unknown" = no signature matched, read the code): %s.' % '; '.join(
+                       '%s %s (%s)' % (_h(r['routine']), r['role'], r.get('role_basis', 'from the counts')) for r in named))
     js['interrupts_accepted'] = it.count
     if it.count == 0:
         js['pacing'] = 'no interrupts'
@@ -290,6 +296,81 @@ def findings(pt, it, n, routines):
         out.append('- Pacing: %d interrupts accepted in %d frames (handler below). Whether the game waits for '
                    'them (HALT / flag) is card detect.pacing-structure.' % (it.count, n))
     return out, js
+
+
+def code_findings(mem, sc, smc, is128, js):
+    """Lines from the code the recording ran (nexclash.codescan): R register use, stack unwinding, beam-chase delays and
+    self-modifying writes. js gets 'code' with the same facts. Each line says what a hook must do about it."""
+    from . import codescan
+    from .memscan import EXEC
+    top = 0xC000 if is128 else 0x10000
+    ran = lambda a: 0x4000 <= a < top and bool(sc.flags[a] & EXEC)
+    code = [a for a in range(0x4000, top) if sc.flags[a] & EXEC]
+    out, c = [], {}
+    ldar = [a for a in code if mem[a] == 0xED and mem[(a + 1) & 0xFFFF] == 0x5F]
+    ldra = [a for a in code if mem[a] == 0xED and mem[(a + 1) & 0xFFFF] == 0x4F]
+    uses = {a: codescan.r_use(mem, a) for a in ldar}
+    c['r'] = {'reads': {str(a): k for a, k in uses.items()}, 'writes': ldra}
+    if ldar or ldra:
+        flags = [a for a, k in uses.items() if k == 'flag']
+        line = '- R register: LD A,R ran at %s; LD R,A at %s.' % (
+            ', '.join('%s %s' % (_h(a), k) for a, k in sorted(uses.items())[:8]) or 'no site', ', '.join(_h(a) for a in ldra[:6]) or 'no site')
+        if flags:
+            line += (' WARNING: a sign / bit-7 test follows LD A,R: R bit 7 is a flag the game (or its interrupt handler, by LD R,A) sets, '
+                     'so it decides when the game moves on: hooks must keep R exactly (card patch.preserve-r) and never run LD R,A.')
+        elif any(k == 'random' for k in uses.values()):
+            line += ' AND n follows LD A,R: a random number; keep R where the replay must match (card patch.preserve-r).'
+        elif uses and all(k == 'dead' for k in uses.values()) and not ldra:
+            line += ' A is replaced before anything reads it after each LD A,R (dead): R does not steer play.'
+        out.append(line)
+    uw = codescan.unwinds(mem, code)
+    c['unwinds'] = uw
+    if uw:
+        out.append('- Stack unwinding at %s: a loop drops return addresses until a compare passes, so the routines it leaves never '
+                   'return. A hook inside them must jump in and jump out (JP, no CALL frame of its own), and a caller found by return '
+                   'address can be wrong there (lesson stack-unwind-needs-jump-hooks).' % ', '.join(_h(a) for a in uw[:6]))
+    dl = codescan.delays(mem, code)
+    c['beam_delays'] = [[a, what, at] for a, what, at in dl]
+    if dl:
+        out.append('- Beam-chase delay: %s. A fixed wait placed before a screen fill or copy times the drawing against the beam: hook '
+                   'time added before it moves the picture (tearing, flicker); measure with the pace tools and keep the wait the '
+                   'original length (lesson beam-chase-delay-before-screen-copy).' % '; '.join(
+                       'wait at %s, then %s at %s' % (_h(a), what, _h(at)) for a, what, at in dl[:4]))
+    sm = smc.census(mem, ran) if smc is not None else []
+    if is128:
+        sm = [x for x in sm if x[0] < 0xC000]
+    c['self_modifying'] = [list(x) for x in sm]
+    if sm:
+        nop = sum(1 for x in sm if x[3] == 'opcode')
+        out.append('- Self-modifying code: %d byte(s) of instructions that ran were written during play, %d opcode (which '
+                   'instruction runs: a switch planted over code) and %d operand (instruction+byte, opcode or operand, last writer): '
+                   '%s. Callers that set a shared routine\'s operand (a graphic pointer, a height) before calling it '
+                   'are part of what that routine draws: list them with the callers; a patch site there is rewritten by the game '
+                   '(lesson check-patch-sites-for-self-modification).' % (len(sm), nop, len(sm) - nop, ', '.join(
+                       '0x%04X+%d %s by 0x%04X' % (x[0], x[1], x[3], x[2]) for x in sm[:10])))
+    js['code'] = c
+    return out
+
+
+def bank_findings(pg, sc, snap, mem, js):
+    """128K lines (nexclash.bank128): the screen banks (a 7FFD bit 3 double buffer, the shadow screen), 0xC000+ addresses
+    where code ran in more than one bank (name them bankN:0xADDR), a snapshot saved mid bank swap. js gets 'banks'."""
+    from . import bank128
+    from .memscan import EXEC
+    kind = bank128.screen_kind(pg)
+    banks = getattr(mem, 'banks', None) or [snap.ram(-1)[k:k + 0x4000] for k in range(0, 0x20000, 0x4000)]
+    multi = bank128.banked_code(sc.flags, banks, EXEC)
+    sw = bank128.swap_state(snap)
+    js['banks'] = {'screen': kind, 'banked_code': [[a, b] for a, b in multi[:200]], 'banked_code_count': len(multi),
+                   'swap': {k: v for k, v in (sw or {}).items() if k != 'stack'}}
+    out = [bank128.screen_line(kind)]
+    if multi:
+        out.append('- Banked code: %d address(es) at 0xC000+ ran different code in more than one bank (%s): a site, hook or '
+                   'pace pass there names its bank (bankN:0xADDR), never the address alone.' % (len(multi), ', '.join(
+                       '0x%04X in banks %s' % (a, '/'.join(map(str, b))) for a, b in multi[:4])))
+    if sw and sw['why']:
+        out.append('- Snapshot banks: %s (bank128.view(snap, BANK) is the normalised view).' % '; '.join(sw['why']))
+    return [x for x in out if x]
 
 
 def tail_hint(err, is128):
@@ -541,7 +622,7 @@ def back_buffer_writers(pt, routines, js, top=6):
 def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, log=print, full=False, fresh=False,
            plain=True, preview=True, whole=False):
     from skoolkit.snapshot import Snapshot, SnapshotError
-    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred, surveyclash
+    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred, surveyclash, codescan
     from .simrun import run
     from .identify import identify
     from .engines import find
@@ -639,18 +720,27 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
             rz.append(r2 if auto else r)
         say('')
 
+    # the combined pass
+    log('survey: analysis pass (memory, screen writers, interrupts, plot routines) ...')
+    screen = '0x4000-0x5AFF'
+    watch = [(screen, set(memscan.parse_range(screen, is128)))]
+    sc, it, pt, mt = memscan.Scanner(None, watch), isrinfo.IsrTracker(), PlotTracker(), surveypred.Tracker()
+    ct = surveyclash.Tracker(pt)                              # after pt: it reads pt's call stack
+    smc = codescan.SmcTracker()
+    from . import bank128
+    pg = bank128.PagingTracker()                              # 128K: 7FFD writes, the screen on show (inert on 48K)
+    total = min(sum(rec_frames), stop or sum(rec_frames)) if rz else (frames or 500)
+    n = run(z80, rz or None, Multi(sc, it, pt, mt, ct, smc, FrameLine(total, log), *([pg] if is128 else [])), frames=frames,
+            keys=keys, stop=stop)
+    mt.finish()
+    js['frames'] = n
+
     # plain conversion + boot
     log('survey: plain conversion ...')
     plain_nex = os.path.join(out, name + '.nex')
     an, note = None, ''
     if rz and plain:    # 128K too: below 0xC000 (where a tail must end) banks 5 and 2 never move, so 'rd'/'wr' are exact there
-        from .analyse import analyse, merge_scans
-        ans = [analyse(None, r, s.sp, stop=stop) for r in rz]
-        an = dict(ans[0])
-        for x in ans[1:]:
-            merge_scans(an, x)
-            an['rom_used'] |= x['rom_used']
-            an['stack_low_water'] = min(an['stack_low_water'], x['stack_low_water'])
+        an = memscan.access_scan(sc, is128, s.sp)    # the analysis pass's own access scan: analyse()'s result, no second replay
     elif is128:
         note = ' (128K, no recording: tail not proven - prove it with `scan --range`, PLAYBOOK 1)'
     cap, orig = {}, zt.convert
@@ -683,16 +773,6 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
         % (os.path.basename(plain_nex), where, note, boot))
     say('')
 
-    # the combined pass
-    log('survey: analysis pass (memory, screen writers, interrupts, plot routines) ...')
-    screen = '0x4000-0x5AFF'
-    watch = [(screen, set(memscan.parse_range(screen, is128)))]
-    sc, it, pt, mt = memscan.Scanner(None, watch), isrinfo.IsrTracker(), PlotTracker(), surveypred.Tracker()
-    ct = surveyclash.Tracker(pt)                              # after pt: it reads pt's call stack
-    total = min(sum(rec_frames), stop or sum(rec_frames)) if rz else (frames or 500)
-    n = run(z80, rz or None, Multi(sc, it, pt, mt, ct, FrameLine(total, log)), frames=frames, keys=keys, stop=stop)
-    mt.finish()
-    js['frames'] = n
     # what the stage runner reads later (tools/trialchecks.py): the (IM, I) of each accepted interrupt (an IM 2 vector must
     # stay the game's), and the code the recording ran (the approved routines it never ran)
     js['interrupt_modes'] = [{'im': m, 'i': i, 'count': c} for (m, i), c in sorted(it.modes.items(), key=str)]
@@ -752,7 +832,13 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
                 info['fingerprint'] = kb.fingerprint(mem, info['routine'], dis)
     except Exception as e:                                  # noqa: BLE001 - the survey stands without them
         log('survey: no fingerprints (%s)' % e)
+    for info in routines:
+        if isinstance(info['routine'], int) and info['routine'] >= 0x4000:
+            info['role'], info['role_basis'] = codescan.classify(mem, info['routine'], info)
     f_lines, js['findings'] = findings(pt, it, n, routines)
+    f_lines += code_findings(mem, sc, smc, is128, js)
+    if is128:
+        f_lines += bank_findings(pg, sc, s, getattr(pt.sim, 'memory', None), js)
     fa = figure_activity(pt.pixframe, n)
     fa['rom_pixel_share'] = round(pt.rompix / (sum(pt.pix.values()) or 1), 3)
     js['findings']['figures'] = fa
@@ -836,7 +922,7 @@ def main(argv=None):
                     'frames); without it and without --stop only the first %d frames run' % (LONG, FIRST_LOOK))
     ap.add_argument('--fresh', action='store_true', help='run again even when survey.json has the same inputs')
     ap.add_argument('--full', action='store_true', help='analyse even a recognised game (default: recognition only)')
-    ap.add_argument('--no-plain', action='store_true', help='mass runs: skip the plain conversion and its replay (about 10%% of the time; '
+    ap.add_argument('--no-plain', action='store_true', help='mass runs: skip the plain conversion (its access scan now comes from the analysis pass: little time; '
                     'no .nex, no tail proof, no boot check)')
     ap.add_argument('--no-preview', action='store_true', help='mass runs: skip the preview replay and preview.png (about 9%% of the time)')
     ap.add_argument('--top', type=int, default=6, help='plot routines to report (default 6)')

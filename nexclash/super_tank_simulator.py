@@ -10,7 +10,10 @@ pictures come from an atlas built ahead from the game's own descriptors (mask an
 them) and the owner's two painted sheets (Default: one colour per figure kind; Enhanced: per pixel, a menu option).
 Option 'painted' (Painted scenery, 1.1): its own hooks (painted_hooks in the profile) mirror the game's back buffer at 8
 bits a pixel from the owner's painted tiles and show it, the painted panel and score strip on Layer 2 (PaintModel is
-the verifier's model of it); the art comes packed in the start state's RAM (the painted masters beside the TAP).
+the verifier's model of it). 1.3: the art is not in the build: it is the one entry of the picture pack (.nxb) beside the
+patch, read at start-up by the shared reader (asm/lib/nxb_reader.asm) in bank 36's lower page; without it (no pack, a
+damaged entry, another game's pack) P_ON stays 0, the installer stops before the painted sites and every painted part
+of the hooks is skipped: the game runs as the default build.
 
     python nexclash.py auto super_tank_simulator-start.z80 --rzx super_tank_simulator-bot.rzx
         (the TAP, super_tank_simulator-loaded.z80 and the loading picture beside it)
@@ -366,8 +369,12 @@ PAINT = {'tiles': ('Super_Tank_Simulator_SCENERY_TILES_PAINTED.png', '790b00833a
          'tiles_layout': ('Super_Tank_Simulator_SCENERY_TILES_layout.json', 'cc27a4fc3633dab156346379a3896b14'),
          'hud_layout': ('Super_Tank_Simulator_HUD_layout.json', '21f3fae0746b0de3c08f118e8b37df6b')}
 L2A, L2B, SHPG, TPG0, FONTPG = 24, 27, 60, 64, 71     # Layer 2 banks, the shadow's and the art's pages
-PDIR = 0x8900                   # the packed art in the start state's RAM (the main block's load overwrites it)
-PDIR_END = 0xF9F4               # where the main block's load ends
+PACK_BANK, PACK_PAGE, PACK_BUF = 36, 72, 74     # the reader (bank 36's lower page, every build lists bank 36), its buffer
+PACK_SYSTEM, PACK_GAME_ID = 'spectrum-next', 'super-tank-simulator-1989'       # nxc-common catalogue/zx-spectrum.json
+PACK_FITS, PACK_CODEC = 'super-tank-simulator.scenery.1', 'nxc.super-tank-simulator-scenery-zx0@1'
+PACK_TOGGLE, PACK_KEY = 'Painted scenery', 1    # the entry: kind 0 (a place), number 1
+PK_TABLES, PK_TABLEN = 0x7200, 0x7990 - 0x7200  # page 27's painting tables (TIDX, LVSEC, L2PAL), in the entry
+PK_PAGES = tuple(range(48, 60)) + tuple(range(TPG0, FONTPG + 1))    # the pages an entry may fill
 # the hooks the painted build adds: (addr, original hex, opcode, hook symbol)
 PAINT_SITES = [(0x9AB0, 'eda0eb', 0xC3, 't_tile'), (0xCCFF, '21bb6c', 0xC3, 't_vsh'),
                (0xCC8D, '211a6d', 0xC3, 't_shr'), (0xCBEF, '21705f', 0xC3, 't_shl'),
@@ -469,9 +476,10 @@ def paint_pages(paint):
 
 
 def paint_tables(paint):
-    """-> (page 27's tables {address: bytes}, the packed block for PDIR): TIDX (a section's tile -> slot + 1), LVSEC
-    (level -> section), L2PAL (64 x 2: RRRGGGBB, then the blue's low bit); the directory (page, address) and the ZX0
-    streams of paint_pages (each Layer 2 page's stream listed for both buffers)."""
+    """-> (page 27's tables {address: bytes}, the pack's entry): TIDX (a section's tile -> slot + 1), LVSEC (level ->
+    section), L2PAL (64 x 2: RRRGGGBB, then the blue's low bit); the entry (codec nxc.super-tank-simulator-scenery-zx0@1,
+    asm/super_tank_simulator_hooks.asm "The picture pack's reader"): n, page 27's 0x7200-0x798F, n x (page, offset,
+    length) and the ZX0 streams of paint_pages (one stream for a page like another: the two Layer 2 buffers)."""
     tidx, lvsec = bytearray(7 * 256), bytearray(b'\xff' * 16)
     for s, sec in enumerate(paint['sections']):
         for k, t in enumerate(sorted(sec['tiles'])):
@@ -483,20 +491,248 @@ def paint_tables(paint):
     for i, c in enumerate(paint['palette'][1:], 1):
         r, g, b = c
         pal[2 * i], pal[2 * i + 1] = r << 5 | g << 2 | b >> 1, b & 1
-    order = sorted(paint_pages(paint).items())
-    at = PDIR + 3 * len(order) + 1
+    tables = {'TIDX': bytes(tidx), 'LVSEC': bytes(lvsec), 'L2PAL': bytes(pal)}
+    return tables, paint_entry(paint_pages(paint), tables)
+
+
+def paint_entry(pages, tables):
+    """{page: 8K} and page 27's tables -> the pack's entry (paint_tables)."""
+    order = sorted(pages.items())
+    if not 1 <= len(order) <= 32 or any(pg not in PK_PAGES for pg, _ in order):
+        raise ValueError('the painting fills pages %s: 1 to 32 of %s' % ([pg for pg, _ in order], PK_PAGES))
+    area = bytearray(PK_TABLEN)
+    for k, a in (('TIDX', 0x7200), ('LVSEC', 0x7900), ('L2PAL', 0x7910)):
+        area[a - PK_TABLES:a - PK_TABLES + len(tables[k])] = tables[k]
+    at = 1 + PK_TABLEN + 5 * len(order)
     place, body = {}, bytearray()
     for pg, data in order:              # a page like another (the two Layer 2 buffers) shares its stream
         if data not in place:
-            place[data] = at + len(body)
-            body += _pack(data)
-    head = bytearray()
+            z = _pack(data)
+            place[data] = (at + len(body), len(z))
+            body += z
+    head = bytearray([len(order)]) + area
     for pg, data in order:
-        head += bytes([pg]) + place[data].to_bytes(2, 'little')
-    block = bytes(head) + b'\0' + bytes(body)
-    if PDIR + len(block) > PDIR_END:
-        raise ValueError('packed art %d bytes: past 0x%04X' % (len(block), PDIR_END))
-    return {'TIDX': bytes(tidx), 'LVSEC': bytes(lvsec), 'L2PAL': bytes(pal)}, block
+        off, n = place[data]
+        if (off & 0x1FFF) + n > 0x4000:
+            raise ValueError('page %d\'s stream ends past the page after its first' % pg)
+        head += bytes([pg]) + off.to_bytes(2, 'little') + n.to_bytes(2, 'little')
+    entry = bytes(head) + bytes(body)
+    if len(entry) >= 65536:
+        raise ValueError('the entry is %d bytes: the reader loads below 64K' % len(entry))
+    return entry
+
+
+def entry_decode(entry):
+    """The pack's entry -> (page 27's 0x7200-0x798F, {page: 8K}) as the reader leaves them (ZX0 unpacked here)."""
+    from .nxc import unzx0
+    n = entry[0]
+    area = entry[1:1 + PK_TABLEN]
+    pages = {}
+    for k in range(n):
+        d = 1 + PK_TABLEN + 5 * k
+        pg, off, ln = entry[d], int.from_bytes(entry[d + 1:d + 3], 'little'), int.from_bytes(entry[d + 3:d + 5], 'little')
+        out = unzx0(entry[off:off + ln])
+        if len(out) != 8192:
+            raise ValueError('page %d: %d bytes unpacked' % (pg, len(out)))
+        pages[pg] = bytes(out)
+    return bytes(area), pages
+
+
+def picture_pack(paint):
+    """-> (the .nxb's bytes, [what its entry is made from]): one entry, kind 0 number 1, in codec
+    nxc.super-tank-simulator-scenery-zx0@1, checked at every stage of the check table (nexclash/nxb.py build)."""
+    from . import nxb
+    entry = paint_tables(paint)[1]
+    made = [dict(key=nxb.key(nxb.KIND_PLACE, PACK_KEY), kind=nxb.KIND_PLACE, number=PACK_KEY,
+                 what='the painted scenery tiles (7 sections), the panel and score strip, the font, with their colours',
+                 **{'from': paint.get('sources') or [dict(file=f, md5=m) for k, (f, m) in sorted(PAINT.items())]})]
+    if len(entry) > 8 * 8192 - 1:
+        raise ValueError('the painting is more than the reader\'s buffer holds')
+    return nxb.build(PACK_SYSTEM, PACK_GAME_ID, PACK_FITS, PACK_CODEC, {made[0]['key']: entry}, made)
+
+
+# ---------------------------------------------------------------------------------------------
+# The recipe both ways: what a recipe's export gives back (IMPORTED), the recipe itself
+# ---------------------------------------------------------------------------------------------
+
+IMPORTED = {}       # NEXCLASH_ASSETS_FROM=<a recipe's export>: the builds are made from these, not the sheets
+ASSET_LEN = {'figures': SHOT_E * 512, 'shot-patterns': 512, 'palette-default': 256, 'palette-enhanced': 256,
+             'scenery-palette': 64}
+SCENERY_ASSET = 'painted-scenery'
+
+
+def paint_from_entry(area, pages):
+    """The pack's entry, decoded (page 27's tables, {page: 8K}) -> the painting as read_painting gives it: what the
+    builds, the pack and the verifier's model are made from. Every font slot is kept (an unpainted one is zeros, as
+    the model draws a glyph it lacks)."""
+    tidx, lvsec, pal = area[:1792], area[1792:1808], area[1808:1936]
+    secs = sorted(p - TPG0 for p in pages if TPG0 <= p < FONTPG)
+    if secs != list(range(len(secs))) or any(pages[2 * L2A + i] != pages[2 * L2B + i] for i in range(6)):
+        raise ValueError('the entry\'s pages are not the painting\'s')
+    sections = []
+    for sct in secs:
+        tiles = {t: pages[TPG0 + sct][(tidx[sct * 256 + t] - 1) * 64:tidx[sct * 256 + t] * 64]
+                 for t in range(256) if tidx[sct * 256 + t]}
+        sections.append({'levels': [lv for lv in range(16) if lvsec[lv] == sct], 'tiles': tiles})
+    palette = [None] + [(pal[2 * i] >> 5, (pal[2 * i] >> 2) & 7, (pal[2 * i] & 3) << 1 | (pal[2 * i + 1] & 1))
+                        for i in range(1, 64)]
+    font = {c: pages[FONTPG][(c - 0x20) * 64:(c - 0x1F) * 64] for c in range(0x20, 0x80)}
+    return {'palette': palette, 'sections': sections, 'font': font,
+            'panel': b''.join(pages[2 * L2A + i] for i in range(6))}
+
+
+def art(ref_dir, blocks):
+    """-> (atlas, paint): from the owner's sheets and painting, or each asset a recipe's export gave back (IMPORTED)."""
+    atlas = build_atlas(game_memory(blocks), load_colours())
+    if 'figures' in IMPORTED:
+        if sorted(atlas['patterns']) != list(range(SHOT_E)):
+            raise ValueError('the atlas\'s figures are not entries 0-%d' % (SHOT_E - 1))
+        f = IMPORTED['figures']
+        atlas['patterns'] = {n: f[n * 512:(n + 1) * 512] for n in range(SHOT_E)}
+    for key, k in (('shot-patterns', 'shotpat'), ('palette-default', 'pal_def'), ('palette-enhanced', 'pal_enh')):
+        if key in IMPORTED:
+            atlas[k] = IMPORTED[key]
+    if SCENERY_ASSET in IMPORTED:
+        paint = paint_from_entry(*IMPORTED[SCENERY_ASSET])
+        paint['sources'] = IMPORTED.get('sources', [])
+    else:
+        paint = read_painting(ref_dir)
+    return atlas, paint
+
+
+def import_recipe(folder):
+    """IMPORTED from a recipe's export in folder (recipe.nxcr beside the files) -> how many assets were read back."""
+    from . import recipe_codecs
+    doc = json.load(open(os.path.join(folder, 'recipe.nxcr')))
+    every = dict(doc['assets'], **doc.get('pending_assets', {}))
+    IMPORTED.clear()
+    n = 0
+    for key, a in every.items():
+        if a['codec'] == 'nxc.spectrum-loading-screen@1':
+            continue                            # the player's own tape's SCREEN$: not in the patch
+        path = os.path.join(folder, a['file'])
+        IMPORTED[key] = recipe_codecs.import_file(a, path)
+        if key == SCENERY_ASSET:
+            IMPORTED['sources'] = [dict(file=a['file'], sha256=hashlib.sha256(open(path, 'rb').read()).hexdigest())]
+        n += 1
+    for key, length in ASSET_LEN.items():
+        if len(IMPORTED.get(key, b'')) != length:
+            raise ValueError('the recipe\'s export has no %s of %d bytes' % (key, length))
+    if SCENERY_ASSET not in IMPORTED:
+        raise ValueError('the recipe\'s export has no picture pack entry')
+    return n
+
+
+def recipe(patch, atlas, pack_name, pack_made, game):
+    """What the .nxcr says beyond what nxcr.create reads from the patch: -> dict(descriptions, declarations, pending,
+    coverage). patch: the finished .nxc; pack_name: the .nxb beside it; pack_made: what its entry is made from; game:
+    the player's .tap (its SCREEN$ block's digest for the loading screen's preview)."""
+    from . import nxc
+    y = {k: int(v, 16) for k, v in load_profile()['painted_hooks']['syms'].items()}
+    stream = {e['name'].decode('ascii'): e['stream'] for e in nxc.sets(patch)}
+    span = lambda bank, offset, length: dict(bank=bank, offset=offset, length=length)
+    pages = sorted({ATLAS_P0 + n // 16 for n in atlas['patterns']})
+    fig_spans = [span(p // 2, (p & 1) * 8192, 512 * sum(1 for n in atlas['patterns'] if ATLAS_P0 + n // 16 == p))
+                 for p in pages]
+    hp = lambda key, n: [span(HP // 2, HP_OFF[key], n)]
+    verification = ('Replayed against the original game\'s recordings at every hook (nexclash super_tank_simulator.'
+                    'verify: registers, memory, every figure\'s pixels, every shown sprite; with Painted scenery the '
+                    'shadow and both Layer 2 buffers against an independent model) and unit tests on the paths the '
+                    'recordings do not reach.')
+    hook = lambda label, effect, binding, text, mapped=None: dict(
+        label=label, effect=effect, binding=binding, description=text, verification=verification,
+        **({'mapped': mapped} if mapped else {}))
+    figures = {
+        'figures': dict(label='Every figure the game draws (85 atlas entries): four 16 x 16 sprite patterns each, at 4 '
+                              'bits, a palette row per figure kind (0 see-through, 1 black)', kind='sprites',
+                        access='editable', file='figures.png', codec='nxc.next-patterns-4bpp@1',
+                        params=dict(entries=SHOT_E, layout='entry n at page %d + n / 16, (n %% 16) * 512' % ATLAS_P0),
+                        spans=fig_spans),
+        'shot-patterns': dict(label='The four shots (player and enemy, two alignments): sprite patterns at 4 bits',
+                              kind='sprites', access='editable', file='shot-patterns.png',
+                              codec='nxc.next-patterns-4bpp@1', params=dict(entries=4), spans=hp('SHOTPAT', 512)),
+    }
+    pal8 = lambda key, label, at: {key: dict(label=label, kind='palettes', access='editable', file=key + '.png',
+                                             codec='nxc.next-palette-8bit@1', params=dict(colours=256),
+                                             spans=hp(at, 256))}
+    descriptions = {
+        'Enhanced': 'The owner\'s painted figures: olive tanks, camouflaged aircraft, soldiers and guns in military '
+                    'colours, shaded explosions (palette-enhanced, the sprite palette the hook page loads when the '
+                    'option byte OPT_ENH is 1). Off by default.',
+        PACK_TOGGLE: 'The owner\'s painting on Layer 2 behind the play, scrolling with the game, with the panel and '
+                     'the score strip painted too (painted-scenery, read at start-up from the .nxb picture pack beside '
+                     'the patch). Its own hooks (the painted build of asm/super_tank_simulator_hooks.asm) mirror the '
+                     'game\'s back buffer; without the pack, or with another, the game plays as the default build. '
+                     'Off by default.',
+    }
+    for o, (bs, label, text) in CHEATS.items():
+        descriptions[label] = '%s; checked in play on the original. Written by the installer over its original byte ' \
+                              '(the option byte at the hook page\'s 0x%02X).' % (text, HP_OFF['OPT'] + OPTIONS.index(o))
+    declarations = {
+        'hooks': hook('The figures as sprites', 'display', 'base',
+                      'The alt ROM feeder at 0x0556 copies the tape\'s blocks from the player\'s file and installs the '
+                      'game sites (the masked plotter 0xCA77, the shot plotter 0xD96E, the blit\'s end 0x951D, the '
+                      'menu copier 0x944A, the buffer clear 0xABAF, the wipe 0xA745, the tile colours 0xAA56): every '
+                      'figure is a hardware sprite from the atlas, in the default colours (palette-default).',
+                      dict(figures, **pal8('palette-default', 'The figures\' default colours: sprite palette 0, a row '
+                                                              'of 16 for each figure kind', 'PAL_DEF'))),
+        'enhanced-colours': hook('The painted figures', 'display', 'Enhanced',
+                                 'The sprite palette the installer loads with Enhanced colours.',
+                                 pal8('palette-enhanced', 'The figures\' Enhanced colours (the owner\'s painted sheet): '
+                                                          'sprite palette 0, a row of 16 for each figure kind',
+                                      'PAL_ENH')),
+        'military-scenery': hook('Military scenery (not on the menu)', 'display', 'base',
+                                 'The approved recolour of the scenery, the panel and the score strip as ULA+ palettes '
+                                 '(option byte 0x%02X; 1.0\'s menu line, which Painted scenery took the place of: the '
+                                 'menu holds four).' % (HP_OFF['OPT'] + 1),
+                                 {'scenery-palette': dict(label='Scenery and panel ULA+ ink and paper palettes',
+                                                          kind='palettes', access='editable',
+                                                          file='scenery-palette.png', codec='nxc.ula-plus-palette@1',
+                                                          params={}, spans=hp('ULAP', 64))}),
+        'painted-hooks': hook('Painted scenery\'s hooks', 'display', PACK_TOGGLE,
+                              'The painted build: t_tile, t_vsh, t_shr, t_shl, t_rld, t_txt, t_chr, t_bst and t_wcopy '
+                              'queue every tile draw, scroll, text byte and wipe for the shadow (pages 60-63), replayed '
+                              'into the hidden Layer 2 buffer at the blit; installed only when the painting was read '
+                              '(P_ON).'),
+        'setup': hook('Set-up (s_pack, the stub at 0x%04X)' % y['s_pack'], 'other', PACK_TOGGLE,
+                      'The painting read from the pack through the shared reader (bank 36, 0xE000 at slot 7; INF1 nxb): '
+                      'the tiles into pages 64-70, the panel into both Layer 2 buffers, the font into page 71, page '
+                      '27\'s tables; then P_ON 1, or P_ON 0 and the site table cut before the painted sites.'),
+        'loading-screen': hook('Loading screen', 'display', 'base', 'The tape\'s own SCREEN$ from the player\'s file, '
+                               'shown while the patch applies (build_screen 191): not carried in the patch.',
+                               {'loading-screen': dict(label='Loading screen shown during patching',
+                                                       kind='loading-screens', access='preview',
+                                                       file='loading-screen.png',
+                                                       codec='nxc.spectrum-loading-screen@1',
+                                                       params=dict(source='first-original', offset=SCREEN_OFFSET,
+                                                                   sha256={'target-0': hashlib.sha256(
+                                                                       game[SCREEN_OFFSET:SCREEN_OFFSET + 6912])
+                                                                       .hexdigest()}), spans=[])}),
+    }
+    pending = {}
+    for m in pack_made:
+        pending[SCENERY_ASSET] = dict(
+            label='The painted scenery: the panel and score strip (both Layer 2 buffers), the seven tile sections, the '
+                  'font, their colours and the tile and level tables', kind='playfields',
+            view='set-%d' % stream[PACK_TOGGLE], access='editable', owner=stream[PACK_TOGGLE],
+            file='painted-scenery.png', codec=PACK_CODEC, requires=['nxcr.pack-entry@1'], spans=[],
+            params=dict(pack=pack_name, key='0x%08X' % m['key'], offset=m['offset'], length=m['length'],
+                        crc32=m['crc32'], sources=m['from']))
+    enh = stream[COLOUR_SET[0]]
+    for key, view, owner in (('palette-default', 'base', 'base'),      # one-byte palettes: no nxc tools codec yet
+                             ('palette-enhanced', 'set-%d' % enh, enh)):
+        for f in declarations.values():
+            a = (f.get('mapped') or {}).pop(key, None)
+            if a:
+                pending[key] = dict(a, view=view, owner=owner)
+
+    def coverage(sets, cov):
+        names = {x['name'] for x in sets}
+        cov = dict(cov, sprites='complete', options='complete', palettes='complete')
+        if PACK_TOGGLE in names:
+            cov['playfields'] = 'complete'
+        return cov
+    return dict(descriptions=descriptions, declarations=declarations, pending=pending, coverage=coverage)
 
 
 def site_table(syms, sites=GAME_SITES):
@@ -517,7 +753,7 @@ class STSPatch:
     """plain=True: the same start and feeder, an empty site table (the game as it is, no sprites)."""
 
     def __init__(self, blocks, atlas, plain=False, prof=None, rom_code=None, hp_code=None, sites=None,
-                 options=(), paint=None):
+                 options=(), paint=None, pack_path=None):
         from .build import rom48
         self.prof = prof or load_profile()
         self.painted = 'painted' in options and not plain
@@ -553,21 +789,21 @@ class STSPatch:
                                              bytes([op]) + self.syms[s].to_bytes(2, 'little'))
                                             for a, o, op, s in sites]
         self.hp = bytes(self._hook_page(atlas, [] if plain else sites))
-        self.p27, self.pdata, self.paint = bytes(8192), None, paint
-        if self.painted:
+        self.p27, self.paint, self.pack_path = bytes(8192), paint, pack_path
+        self.pack = self.pack_made = None
+        if self.painted:                # page 27: the code; its painting tables come from the pack (p27_read)
             if paint is None:
                 raise ValueError('the painted build needs the painting (read_painting)')
-            tables, self.pdata = paint_tables(paint)
             p27 = bytearray(8192)
             code = bytes.fromhex(h['p27'])
+            if len(code) > PK_TABLES - 0x6000 or any(self.syms[k] - 0x6000 < len(code) for k in ('TIDX', 'LVSEC', 'L2PAL')):
+                raise ValueError('page 27\'s code runs into its painting tables')
             p27[:len(code)] = code
-            for k, data in tables.items():
-                a = self.syms[k] - 0x6000
-                if a < len(code):
-                    raise ValueError('page 27 table %s over the code' % k)
-                p27[a:a + len(data)] = data
             self.p27 = bytes(p27)
+            self.pack, self.pack_made = picture_pack(paint)
         self.extra_banks = {12: self.page + bytes(low), 13: self.hp + self.p27}
+        if not plain:                   # every build lists bank 36 (a toggle may change only banks all builds list)
+            self.extra_banks[PACK_BANK] = (self.pack_page() if self.painted else bytes(8192)) + bytes(8192)
         self.extra_banks.update(tape_banks(blocks))
         self.atlas_pages = {}
         for n, data in atlas['patterns'].items():
@@ -604,36 +840,69 @@ class STSPatch:
         hp[o['SHOTPAT']:o['SHOTPAT'] + 512] = atlas['shotpat']
         hp[o['PAL_DEF']:o['PAL_DEF'] + 256] = atlas['pal_def']
         hp[o['PAL_ENH']:o['PAL_ENH'] + 256] = atlas['pal_enh']
-        hp[o['ULAP']:o['ULAP'] + 64] = ula_plus()
+        hp[o['ULAP']:o['ULAP'] + 64] = IMPORTED.get('scenery-palette') or ula_plus()
         code0 = self.syms['hp_code'] - HP_BASE
         if code0 != o['CODE']:
             raise ValueError('hook page code at 0x%04X' % self.syms['hp_code'])
         hp[code0:code0 + len(self.hp_code)] = self.hp_code
         for opt in self.options:
             hp[o['OPT'] + OPTIONS.index(opt)] = 1
+        if self.painted:                # where s_pack cuts the table when there is no painting (P_ON 0)
+            game = [x for x in sites if x not in PAINT_SITES]
+            if [x for x in sites if x in PAINT_SITES] and sites[:len(game)] == game:
+                at = HP_BASE + o['SITES'] + len(site_table(self.syms, game)) - 2
+                hp[self.syms['P_SPLIT'] - HP_BASE:self.syms['P_SPLIT'] - HP_BASE + 2] = at.to_bytes(2, 'little')
         return hp
+
+    def pack_page(self):
+        """Bank 36's lower page with Painted scenery: the reader (asm/lib/nxb_reader.asm), its CRC-32 tables, the IDs
+        of the pack it reads (game_id, fits, codec) and, in a test build only, the pack's path."""
+        from . import nxb
+        return bytes(nxb.reader_page(bytes.fromhex(self.prof['painted_hooks']['pack']), self.syms, 0xE000,
+                                     (PACK_GAME_ID, PACK_FITS, PACK_CODEC), self.pack_path))
 
     def apply(self, snap):
         if snap.pc != START_PC or bytes(snap.read(a) for a in range(0x6034, 0x6037)) != b'\xcd\x56\x05':
             raise ValueError('expected the start state at the tape loader 0x%04X' % START_PC)
-        if self.pdata:                  # the packed art, read by t_feed at the SCREEN$ (before the main block)
-            for k, v in enumerate(self.pdata):
-                a = PDIR + k
-                bank = 2 if a < 0xC000 else 0
-                if snap.banks[bank][a & 0x3FFF]:
-                    raise ValueError('the packed art would overwrite the start state at 0x%04X' % a)
-                if not isinstance(snap.banks[bank], bytearray):
-                    snap.banks[bank] = bytearray(snap.banks[bank])
-                snap.banks[bank][a & 0x3FFF] = v
 
     def alt_image(self):
         """The alt ROM image 1 as the stub writes it: Sinclair's ROM with the feeder's jump + the hooks."""
         return self.altrom_low[1] + self.page
 
 
-def build(start_z80, out, blocks, atlas, plain=False, options=(), paint=None):
+def p27_read(patch):
+    """Page 27 as the reader leaves it with the painting: the build's code, the entry's tables (TIDX, LVSEC, L2PAL)."""
+    pg = bytearray(patch.p27)
+    area = entry_decode(paint_tables(patch.paint)[1])[0]
+    pg[PK_TABLES - 0x6000:PK_TABLES - 0x6000 + PK_TABLEN] = area
+    return pg
+
+
+def hp_read(patch, on):
+    """The hook page after s_pack: P_ON (on) and, with no painting, DW 0 over the first painted site."""
+    hp = bytearray(patch.hp)
+    y = patch.syms
+    hp[y['P_ON'] - HP_BASE] = int(on)
+    cut = int.from_bytes(hp[y['P_SPLIT'] - HP_BASE:y['P_SPLIT'] - HP_BASE + 2], 'little')
+    if not on and cut:
+        hp[cut - HP_BASE:cut - HP_BASE + 2] = b'\0\0'
+    return hp
+
+
+def missing_view(patch):
+    """The painted build as it runs with no painting (no pack, a damaged entry, another game's pack): its own alt ROM
+    and hook page, P_ON 0, the site table cut before the painted sites. Verified as the default build is (painted
+    False: no Layer 2 model, no page 27, the default build's checks at every hook event)."""
+    p = copy.copy(patch)
+    p.painted, p.missing = False, True
+    p.hp = bytes(hp_read(patch, False))
+    p.game_sites = [x for x in patch.game_sites if any(x[0] == a for a, _, _, _ in GAME_SITES)]
+    return p
+
+
+def build(start_z80, out, blocks, atlas, plain=False, options=(), paint=None, pack_path=None):
     from . import z80tonex as zt
-    patch = STSPatch(blocks, atlas, plain=plain, options=options, paint=paint)
+    patch = STSPatch(blocks, atlas, plain=plain, options=options, paint=paint, pack_path=pack_path)
     conv = zt.convert(start_z80, out, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
     data = open(out, 'rb').read()
     open(out, 'wb').write(zt.automap_off(data))
@@ -1010,8 +1279,9 @@ class Next:
         self.pattern = bytearray(16384)
         self.pattern[0:512] = patch.atlas['shotpat']        # the installer's shot patterns
         self.pages, self.model, self.nr12, self.undo, self.skip_explain = {}, None, None, {}, False
-        if getattr(patch, 'painted', False):
-            self.pages = {27: bytearray(patch.p27)}
+        if getattr(patch, 'painted', False):         # as s_pack leaves it with the painting read (P_ON 1)
+            self.hp = hp_read(patch, True)
+            self.pages = {27: p27_read(patch)}
             self.pages.update({pg: bytearray(d) for pg, d in paint_pages(patch.paint).items()})
             self.pages.update({SHPG + i: bytearray(8192) for i in range(4)})
             y = patch.syms
@@ -1761,25 +2031,257 @@ def painted_banks(a, b):
     return sorted(k for k in set(bx) | set(by) if bx.get(k) != by.get(k))
 
 
-def unpack_check(path, patch):
-    """Boot the painted build to the game entry: the pages t_feed unpacked at the SCREEN$ as paint_pages, the shadow
-    cleared, Layer 2 on showing buffer A, its palette as L2PAL. -> problems."""
+def painted_boot_check(path, patch):
+    """Boot the painted build to the game entry with no pack (a release build has no path until the loader writes one):
+    P_ON 0, the site table cut before the painted sites, only the game's sites written, Layer 2 never on, no painted
+    page written. -> problems."""
     from . import nextboot
     st = nextboot.boot(path, ENTRY, limit=80_000_000)
     mem, bad = st['mem'], []
-    want = paint_pages(patch.paint)
-    want.update({SHPG + i: bytes(8192) for i in range(4)})
-    for pg, data in sorted(want.items()):
-        st['mmu'][0] = pg
-        if bytes(mem[a] for a in range(8192)) != data:
-            bad.append(('page differs', pg))
+    st['mmu'][2] = HP
+    hp = bytes(mem[0x4000 + a] for a in range(8192))
+    if hp != bytes(hp_read(patch, False))[:8192] and \
+            (hp[patch.syms['P_ON'] - HP_BASE] != 0 or hp[HP_OFF['INSTALLED']] != 1):
+        bad.append(('hook page: P_ON / the cut / INSTALLED', hp[patch.syms['P_ON'] - HP_BASE], hp[HP_OFF['INSTALLED']]))
+    cut = int.from_bytes(hp[patch.syms['P_SPLIT'] - HP_BASE:patch.syms['P_SPLIT'] - HP_BASE + 2], 'little')
+    if not cut or hp[cut - HP_BASE:cut - HP_BASE + 2] != b'\0\0':
+        bad.append(('site table not cut', hex(cut)))
+    st['mmu'][2] = 10
+    for a, old, op, sym in PAINT_SITES:
+        if bytes(mem[a + k] for k in range(len(bytes.fromhex(old)))) != bytes.fromhex(old):
+            bad.append(('painted site written', hex(a)))
+    for a, old, new in missing_view(patch).game_sites:
+        if bytes(mem[a + k] for k in range(len(new))) != new:
+            bad.append(('game site not written', hex(a)))
     nr = st['nr']
-    if nr.get(0x12) != L2A or not nr.get(0x69, 0) & 0x80 or nr.get(0x70) != 0:
-        bad.append(('Layer 2 registers', nr.get(0x12), nr.get(0x69), nr.get(0x70)))
-    pal = bytes(v for r, v in st['nrlog'] if r == 0x44)
-    if pal != paint_tables(patch.paint)[0]['L2PAL']:
-        bad.append(('Layer 2 palette', len(pal)))
+    if nr.get(0x69, 0) & 0x80 or any(r in (0x12, 0x70, 0x44) for r, v in st['nrlog']):
+        bad.append(('Layer 2 touched', nr.get(0x69), nr.get(0x12)))
     return bad
+
+
+# ---------------------------------------------------------------------------------------------
+# The start-up read (s_pack in the stub's setup): simulated on a card, every path the pack can take
+# ---------------------------------------------------------------------------------------------
+
+TEST_PATH = 'c:/nxc/Tests/Super Tank Simulator 1.3 test/Super Tank Simulator (1989)(Codemasters).nxb'
+STUB_PAGES = (20, 21)                   # slots 6 and 7 as the stub runs setup (the stub bank: its stack at 0xDFFE)
+CARD_MS_PER_KB, CARD_OPEN_MS = 66 / 40, 11      # the card on Jon's Next (evidence/2026-12-15-nxb-loader)
+
+
+class SetupMachine(object):
+    """setup (0xD000) on SkoolKit's Simulator as the stub runs it: slots 4 to 7 paged (8K pages), NextReg, RST 8 with
+    the DivMMC automap on as NextZXOS's esxDOS API on a card (nexclash/nxbreader.py's model). -> what it leaves."""
+
+    SLOTS = {0x54: 0x8000, 0x55: 0xA000, 0x56: 0xC000, 0x57: 0xE000}
+
+    def __init__(self, patch, card, path):
+        from skoolkit.simulator import Simulator
+        from . import z80n, nxb, nxbreader
+        self.pages = {}
+        for bank, data in patch.extra_banks.items():
+            self.pages[2 * bank], self.pages[2 * bank + 1] = bytes(data[:8192]), bytes(data[8192:])
+        stub = bytearray(8192)
+        stub[0x1000:0x1000 + len(patch.stub_extra)] = patch.stub_extra
+        self.pages[STUB_PAGES[0]], self.pages[STUB_PAGES[1]] = bytes(stub), bytes(8192)
+        if path and not patch.pack_path:           # the loader writes the path, as INF1 nxb says
+            pg = bytearray(self.pages[PACK_PAGE])
+            pg[nxb.READER_PATH:nxb.READER_PATH + len(path) + 1] = path.encode() + b'\0'
+            self.pages[PACK_PAGE] = bytes(pg)
+        self.nr = {0x07: 0, 0x0A: 0x01, 0x8C: 0x80, 0x50: 0xFF, 0x51: 0xFF, 0x54: 4, 0x55: 5,
+                   0x56: STUB_PAGES[0], 0x57: STUB_PAGES[1]}
+        m = [0] * 65536
+        for reg, base in self.SLOTS.items():
+            m[base:base + 8192] = self.pages.get(self.nr[reg], bytes(8192))
+        self.sim = Simulator(m, {'SP': 0xDFF0})
+        self.m, self.R = m, self.sim.registers
+        self.sel, self.events = 0, []
+        self.card, self.files, self.calls, self.bad = dict(card), {}, [], []
+        self.esx = nxbreader.Machine.esx.__get__(self)      # the shared card model
+        z80n.install(self.sim, self.nextreg)
+        self.sim.set_tracer(self)
+
+    def nextreg(self, reg, val):
+        if reg in self.SLOTS:
+            base, old = self.SLOTS[reg], self.nr[reg]
+            self.pages[old] = bytes(self.m[base:base + 8192])
+            self.m[base:base + 8192] = self.pages.get(val, bytes(8192))
+        self.nr[reg] = val
+        self.events.append((reg, val))
+
+    def page(self, p):
+        for reg, base in self.SLOTS.items():
+            if self.nr[reg] == p:
+                return bytes(self.m[base:base + 8192])
+        return self.pages.get(p)
+
+    def read_port(self, registers, port):
+        return self.nr.get(self.sel, 0) if port == 0x253B else 0xFF
+
+    def write_port(self, registers, port, value, *x):
+        if port == 0x243B:
+            self.sel = value
+        elif port == 0x253B:
+            self.nextreg(self.sel, value)
+
+    def run(self, setup, limit=200000000):
+        """setup from its first byte to its RET. -> T-states."""
+        R, m = self.R, self.m
+        sp = 0xDFF0
+        m[sp], m[sp + 1] = 0xF0, 0xFF
+        R[12], R[24], R[26] = sp, setup, 0
+        t0, n, ops = R[25], 0, self.sim.opcodes
+        while R[24] != 0xFFF0:
+            if R[24] == 0x0008 and self.nr[0x0A] & 0x10:
+                self.esx()
+                continue
+            ops[m[R[24]]]()
+            n += 1
+            if n > limit:
+                raise RuntimeError('setup: no return (PC %04X)' % R[24])
+        if R[12] != sp + 2:
+            self.bad.append('setup did not give back its stack')
+        return R[25] - t0
+
+
+def setup_cases(patch):
+    """-> Counter: the start-up read of the painted build (patch) on every path the pack can take, each case's name
+    ending ' ok' or '!' (a failure); 'T read' and 'card bytes read' for the case with the pack."""
+    from . import nxb
+    y = patch.syms
+    good = patch.pack
+    path = patch.pack_path or TEST_PATH
+    tables, entry = paint_tables(patch.paint)
+    area, art = entry_decode(entry)
+    full_hp, cut_hp = bytes(hp_read(patch, True)), bytes(hp_read(patch, False))
+    c = collections.Counter()
+
+    def check(ok, name):
+        c[name + (' ok' if ok else '!')] += 1
+
+    key = nxb.key(nxb.KIND_PLACE, PACK_KEY)
+    other = lambda gid=PACK_GAME_ID, fits=PACK_FITS, codec=PACK_CODEC, e=entry: nxb.write(
+        None, PACK_SYSTEM, gid, fits, codec, {key: e})
+
+    def run(card, name, want_read, pt=path, p=patch):
+        mc = SetupMachine(p, card, pt)
+        t = mc.run(p.setup_call)
+        hp = mc.page(HP)
+        p27 = mc.page(27)
+        pages = {q: mc.page(q) for q in PK_PAGES}
+        back = all(mc.nr[r] == v for r, v in ((0x54, 4), (0x55, 5), (0x56, STUB_PAGES[0]), (0x57, STUB_PAGES[1]),
+                                               (0x07, 0), (0x0A, 0x01), (0x8C, 0x80), (0x50, 0xFF), (0x51, 0xFF)))
+        check(back and not mc.bad, '%s: slots 4 to 7, the speed, the automap and the ROMs given back; every card call '
+                                   'as the card test made it' % name)
+        check(mc.nr.get(0x15) == 0x01 and mc.nr.get(0x4B) == 0, '%s: the sprites set up as the default build' % name)
+        if want_read:
+            check(hp == full_hp, '%s: P_ON 1, the site table whole' % name)
+            check(all(pages[q] == art[q] for q in art) and set(q for q in pages if pages[q] and any(pages[q]))
+                  <= set(art), '%s: the tiles, the panel in both Layer 2 buffers and the font in their pages' % name)
+            check(p27[PK_TABLES - 0x6000:PK_TABLES - 0x6000 + PK_TABLEN] == area and
+                  p27[:PK_TABLES - 0x6000] == patch.p27[:PK_TABLES - 0x6000] and
+                  p27[PK_TABLES - 0x6000 + PK_TABLEN:] == patch.p27[PK_TABLES - 0x6000 + PK_TABLEN:],
+                  '%s: page 27\'s tables (TIDX, LVSEC, L2PAL) the entry\'s, its code untouched' % name)
+            check(not any(r in (0x12, 0x69, 0x70, 0x44) for r, _ in mc.events), '%s: Layer 2 left to the installer'
+                  % name)
+        else:
+            check(hp == cut_hp, '%s: P_ON 0, the table cut before the painted sites' % name)
+            check(not any(pg and any(pg) for pg in pages.values()) and p27 == patch.p27 and
+                  not any(r in (0x12, 0x69, 0x70, 0x44) for r, _ in mc.events),
+                  '%s: nothing painted, page 27 and Layer 2 untouched' % name)
+        return mc, t
+
+    mc, t = run({path: good}, 'pack beside the patch', True)
+    c['T read'] = t
+    c['card bytes read'] = len(entry) + 512 + 16          # the header, the one-entry table, the entry
+    if not patch.pack_path:
+        mc, _ = run({path: good}, 'no path (an older loader, or the option off)', False, pt=None)
+        check(mc.calls == [], 'no path: no card call')
+    mc, _ = run({}, 'no pack on the card', False)
+    check(mc.calls == [0x9A], 'no pack: one F_OPEN, nothing more')
+    off, length, _ = nxb.find(good, key)
+    hurt = bytearray(good)
+    hurt[off + length // 2] ^= 0x01
+    mc, _ = run({path: bytes(hurt)}, 'the entry damaged (one bit)', False)
+    check(mc.page(PACK_PAGE)[y['nxb_bad'] - 0xE000] & 1, 'the entry damaged: marked failed')
+    hurt = bytearray(good)
+    hurt[100] ^= 0x01
+    run({path: bytes(hurt)}, 'the header damaged', False)
+    run({path: other(gid='another-game-1986')}, 'another game\'s pack', False)
+    run({path: other(fits='super-tank-simulator.scenery.2')}, 'pictures made for another build (fits)', False)
+    run({path: other(codec='nxc.layer2-320x256-zx0@1')}, 'another codec', False)
+    d0 = 1 + PK_TABLEN
+    for label, at, val in (('a page outside the painting\'s (page 47)', d0, 47),
+                           ('a stream inside the list (offset 1)', d0 + 1, 1),
+                           ('a stream past the entry\'s end', d0 + 4, 0xF0),
+                           ('no pages (n = 0)', 0, 0),
+                           ('33 pages (n past 32)', 0, 33)):
+        bad = bytearray(entry)
+        if label.startswith('a stream inside'):
+            bad[at:at + 2] = b'\x01\x00'
+        else:
+            bad[at] = val
+        mc, _ = run({path: other(e=bytes(bad))}, 'an entry that breaks the codec, its CRC right: %s' % label, False)
+        if entry[0] and bad[0] and bad[0] <= 32:
+            check(mc.page(PACK_PAGE)[y['nxb_bad'] - 0xE000] & 1, '%s: marked failed' % label)
+    return c
+
+
+SETUP_NEGATIVES = {
+    'the codec\'s list never checked (pk_check: OR A / RET)': ('pk_check', b'\xB7\xC9'),
+    'the CRC-32 never compared (nxb_crc_cmp: OR A / RET)': ('nxb_crc_cmp', b'\xB7\xC9'),
+    'another game\'s pack accepted (nxb_idcmp: XOR A / RET)': ('nxb_idcmp', b'\xAF\xC9'),
+    'the tables never copied (pk_show: its LDIR -> NOP NOP)': ('pk_show', 'ldir'),
+    'P_ON 1 with no painting (s_pack: LD A,(pk_ok) -> LD A,1)': ('s_pack', 'one'),
+    'the site table not cut (s_pack: JR Z past the cut)': ('s_pack', 'nocut'),
+}
+
+
+def setup_negative(patch, label):
+    """A copy of patch with one fault (SETUP_NEGATIVES[label]) in the reader's page or s_pack."""
+    sym, how = SETUP_NEGATIVES[label]
+    q = copy.copy(patch)
+    q.extra_banks = dict(patch.extra_banks)
+    y = patch.syms
+    if sym == 's_pack':
+        stub = bytearray(q.stub_extra)
+        at = y['s_pack'] - 0xD000
+        if how == 'one':
+            j = stub.index(bytes([0x3A]) + y['pk_ok'].to_bytes(2, 'little'), at)     # LD A,(pk_ok) -> LD A,1 / NOP
+            stub[j:j + 3] = b'\x3E\x01\x00'
+            q.stub_extra = bytes(stub)
+            return q
+        j = stub.index(b'\x28', stub.index(b'\x7C\xB5', at))  # JR Z after LD A,H / OR L
+        stub[j] = 0x18                  # JR: never cut
+        q.stub_extra = bytes(stub)
+        return q
+    pg = bytearray(q.extra_banks[PACK_BANK][:8192])
+    at = y[sym] - 0xE000
+    if how == 'ldir':
+        k = pg.index(b'\xED\xB0', at)
+        pg[k:k + 2] = b'\x00\x00'
+    else:
+        pg[at:at + len(how)] = how
+    q.extra_banks[PACK_BANK] = bytes(pg) + q.extra_banks[PACK_BANK][8192:]
+    return q
+
+
+def setup_tests(patch):
+    """-> (cases Counter, {negative label: caught}). Each negative control must make a case fail."""
+    c = setup_cases(patch)
+    negs = {}
+    for label in SETUP_NEGATIVES:
+        try:
+            nc = setup_cases(setup_negative(patch, label))
+            negs[label] = any(k.endswith('!') for k in nc)
+        except (RuntimeError, ValueError):
+            negs[label] = True
+    return c, negs
+
+
+def read_time(c, entry_len):
+    """-> (ms, frames at 50 Hz): the start-up read, CPU (28 MHz) plus the card at the speed measured on Jon's Next."""
+    ms = c['T read'] / 28000.0 + CARD_OPEN_MS + CARD_MS_PER_KB * entry_len / 1024.0
+    return ms, ms / 20.0
 
 
 def _p27_find(patch, code, start=0):
@@ -2040,10 +2542,10 @@ def unpack_check_cases(patch):
     ram[MAIN - 0x4000:MAIN - 0x4000 + len(patch.main)] = patch.main
     for combo in itertools.chain.from_iterable(itertools.combinations(('enhanced', 'lives', 'immunity', 'level2'), n)
                                                for n in range(5)):
-        hp = bytearray(patch.hp)
+        hp = hp_read(patch, True)
         for o in combo + ('painted',):
             hp[HP_OFF['OPT'] + OPTIONS.index(o)] = 1
-        pages = {27: bytearray(patch.p27)}
+        pages = {27: p27_read(patch)}
         pages.update({SHPG + i: bytearray(b'\x55' * 8192) for i in range(4)})
         mem = NextMem(bytes(ram), patch.alt_image(), pages)
         mem.pages[HP] = hp
@@ -2177,6 +2679,38 @@ def negative_patches(patch):
     return out
 
 
+MISSING_NEGATIVES = (('t_bend', 'the blit\'s end ran the painted window with no painting (t_bend: its P_ON test removed)'),
+                     ('h_dplot', 'a plot\'s time went to the debt with no painting (h_dplot: its P_ON test removed)'),
+                     ('t_clr', 'a buffer clear queued for the shadow with no painting (t_clr: its P_ON test removed)'))
+
+
+def missing_negatives(patch, rzx_path, stop=None):
+    """The painted build with no painting, each P_ON test in turn removed (JR Z -> NOP NOP): the default build's checks
+    must catch the painted code running. -> [(name, what caught it)]."""
+    test = bytes([0x3A]) + patch.syms['P_ON'].to_bytes(2, 'little') + b'\xB7\x28'     # LD A,(P_ON) / OR A / JR Z
+    res = []
+    for sym, name in MISSING_NEGATIVES:
+        q = copy.copy(patch)
+        a = patch.syms[sym]
+        if a >= HP_BASE:
+            hp = bytearray(patch.hp)
+            k = hp.index(test, a - HP_BASE)
+            hp[k + 4:k + 6] = b'\0\0'
+            q.hp = bytes(hp)
+        else:
+            pg = bytearray(patch.page)
+            k = pg.index(test, a - 0x2000)
+            pg[k + 4:k + 6] = b'\0\0'
+            q.page = bytes(pg)
+        try:
+            c, ex = verify(missing_view(q), rzx_path, stop=stop or 1500)[:2]
+            by = sorted(k for k in c if k.endswith('!'))
+        except Exception as e:                  # the painted code run with no page 27: the run itself breaks
+            by = ['run: %s' % str(e)[:80]]
+        res.append((name, by))
+    return res
+
+
 def negatives(patch, states, rzx_path, stop=1500):
     """Each broken patch through a short replay (the recording with game over: sprites shown at a buffer clear) and the
     unit cases. -> [(name, what caught it)]."""
@@ -2200,11 +2734,15 @@ def auto(a, z80, name, out, say):
     if _md5(open(z80, 'rb').read()) != START_MD5:
         raise ValueError('start state: expected %s (MD5 %s)' % (START, START_MD5))
     d, blocks = inputs(z80)
-    cmap = load_colours()
-    atlas = build_atlas(game_memory(blocks), cmap)
+    src = os.environ.get('NEXCLASH_ASSETS_FROM')
+    if src:
+        say('Assets    : %d read back from the recipe\'s export in %s' % (import_recipe(src), src))
+    else:
+        IMPORTED.clear()
+    atlas, paint = art(d, blocks)
     say('Atlas     : %d entries (figures %d, shots 4), %d palette rows, %d pages; colour map %s' % (
         len(atlas['ents']), len(atlas['patterns']), len(atlas['rows']), (len(atlas['patterns']) + 15) // 16,
-        os.path.basename(COLOURS)))
+        'the recipe\'s export' if src else os.path.basename(COLOURS)))
     ok = True
     built = {}
     for label, plain, fn in (('Plain', True, name + '.nex'), ('Sprites', False, name + '_sprites.nex')):
@@ -2220,10 +2758,10 @@ def auto(a, z80, name, out, say):
                                                                'OK' if not bad else 'differs %s' % str(bad[:3])[:200],
                                                                conv[1], len(conv[2])))
     patch, spr = built['Sprites']
-    paint = read_painting(d)
+    pack_path = os.environ.get('NEXCLASH_PACK_PATH') or None    # a test build: the pack's path built in
     for o in OPTIONS:                            # the .nxc's options: one hook-page byte each; Painted scenery its own
-        vp = os.path.join(out, '%s_sprites_%s.nex' % (name, o))    # code, the art and its option byte
-        p, conv = build(z80, vp, blocks, atlas, options=(o,), paint=paint)
+        vp = os.path.join(out, '%s_sprites_%s.nex' % (name, o))    # code and its option byte; the art in the pack
+        p, conv = build(z80, vp, blocks, atlas, options=(o,), paint=paint, pack_path=pack_path)
         diff = sum(1 for x, y in zip(open(vp, 'rb').read(), open(spr, 'rb').read()) if x != y)
         if o != 'painted':
             say('Option    : %s  %s (%s; %d byte differs from the default)' % (
@@ -2235,11 +2773,17 @@ def auto(a, z80, name, out, say):
         for nl in (False, True):
             bad += nextboot.check(vp, z80, p, (conv[1], conv[1] + len(conv[2])), nexload=nl)
         banks = painted_banks(vp, spr)
-        ok = ok and not bad and set(banks) <= {0, 2, 10, 12, 13}     # 10: the stub's register block follows the hooks
+        ok = ok and not bad and set(banks) <= {10, 12, 13, PACK_BANK}   # 10: setup and the stub's register block
         built['Painted'] = (p, vp)
-        say('Option    : %s  %s (painted: banks %s differ from the default: the art in the start state, the hooks; '
-            'boot %s)' % (os.path.basename(vp), _md5(open(vp, 'rb').read()), banks,
-                          'OK' if not bad else 'differs %s' % str(bad[:3])[:200]))
+        say('Option    : %s  %s (painted: banks %s differ from the default: the hooks, s_pack, the reader; boot %s)' % (
+            os.path.basename(vp), _md5(open(vp, 'rb').read()), banks, 'OK' if not bad else 'differs %s' % str(bad[:3])[:200]))
+        from . import nxb
+        open(os.path.join(out, name + '.nxb'), 'wb').write(p.pack)
+        json.dump({'file': name + '.nxb', 'game_id': PACK_GAME_ID, 'fits': PACK_FITS, 'codec': PACK_CODEC,
+                   'entries': p.pack_made}, open(os.path.join(out, name + '_nxb.json'), 'w'), indent=1)
+        say('Pack      : %s.nxb  %d bytes, 1 entry (%d bytes), SHA-256 %s, fits %s, codec %s%s' % (
+            name, len(p.pack), p.pack_made[0]['length'], hashlib.sha256(p.pack).hexdigest(), PACK_FITS, PACK_CODEC,
+            '; test build: path %s' % pack_path if pack_path else ''))
     json.dump(DECISIONS, open(os.path.join(out, name + '_decisions.json'), 'w'))
     ts = os.path.join(out, name + '_tape_start.z80')     # the .nxc's start: the delivery in it (three layers)
     tape_start(z80, ts)
@@ -2256,16 +2800,28 @@ def auto(a, z80, name, out, say):
         return ok
     for label in ('Plain', 'Sprites', 'Painted'):
         p, path = built[label]
+        if label == 'Painted':          # the simulated boot has no card (a test build's path fails): the game's sites
+            p = missing_view(p)
         bad = loader_check(path, p, d) + loader_check(path, p, d, nexload=True)
         ok = ok and not bad
         say('Loader    : %s: boot -> tape loader -> fed SCREEN$ and main block -> sites -> 0x%04X: %s %s' % (
             label, ENTRY, 'RAM as tap2sna\'s load (FRAMES, dead stack apart), registers but F, HL, R'
             if not bad else 'DIFFERS', bad[:3] if bad else ''))
     p, path = built['Painted']
-    bad = unpack_check(path, p)
+    bad = painted_boot_check(path, p)
     ok = ok and not bad
-    say('Unpacked  : Painted: the art in the start state -> %d pages at the SCREEN$ (tiles, panel in both Layer 2 '
-        'buffers, font), Layer 2 on at the installer: %s' % (len(paint_pages(paint)), 'AS BUILT' if not bad else bad))
+    say('Boot      : Painted with no pack%s: P_ON 0, the site table cut, the game\'s sites only, Layer 2 never on: %s'
+        % (' (the simulated boot has no card)' if pack_path else '', 'AS BUILT' if not bad else bad))
+    c, negs = setup_tests(p)
+    cf = [k for k in c if k.endswith('!')]
+    ok = ok and not cf and all(negs.values())
+    say('Pack read : start-up read on a simulated card, %d cases -> %s' % (
+        sum(v for k, v in c.items() if k.endswith(' ok')) + len(cf), 'PASS' if not cf else 'FAILED %s' % cf))
+    for label, caught in negs.items():
+        say('Negative  : pack read: %s -> %s' % (label, 'DETECTED' if caught else 'NOT DETECTED'))
+    ms, frames = read_time(c, p.pack_made[0]['length'])
+    say('Pack time : once, at start-up, before the game runs: %d T at 28 MHz + %d bytes from the card = about %d ms '
+        '(%.1f frames); never during play' % (c['T read'], c['card bytes read'], round(ms), frames))
     states = []
     for r in a.rzx or []:
         c, ex, st = verify(patch, r, stop=getattr(a, 'quick', None), collect=4)
@@ -2298,6 +2854,18 @@ def auto(a, z80, name, out, say):
                                                  'IDENTICAL' if not fails else 'FAILED %s' % fails))
             for e in ex[:6]:
                 say('            %s' % str(e)[:200])
+        mp = missing_view(pp)               # the same build with no painting: the default build's checks
+        for r in a.rzx or []:
+            res = verify(mp, r, stop=getattr(a, 'quick', None))
+            c, ex = res[0], res[1]
+            c = collections.Counter({k: v for k, v in c.items() if not k.startswith(('collected ', 'seen '))})
+            fails = {k: v for k, v in c.items() if k.endswith('!')}
+            ok = ok and not fails
+            say('Verify    : %s (no pack)  %s  %s -> %s' % ('+'.join(opts), os.path.basename(r),
+                                                           ', '.join('%s %d' % kv for kv in sorted(c.items())),
+                                                           'IDENTICAL' if not fails else 'FAILED %s' % fails))
+            for e in ex[:6]:
+                say('            %s' % str(e)[:200])
         if len(opts) == 1:
             for f, data in sorted(shots.items()):
                 if data is not None:
@@ -2323,6 +2891,7 @@ def auto(a, z80, name, out, say):
         say('Unit      : painted: %s -> %s' % (', '.join('%s %d' % kv for kv in sorted(u.items())), 'PASS' if not uf
                                               else 'FAILED %s' % uf))
         neg += painted_negatives(pp, pstates, a.rzx[0])
+        neg += missing_negatives(pp, a.rzx[0], getattr(a, 'quick', None))
         caught = sum(1 for n, by in neg if by)
         ok = ok and caught == len(neg)
         for n, by in neg:
@@ -2341,15 +2910,16 @@ COLOUR_SET = ('Enhanced', 'enhanced')      # the menu's colours line (KIND_COLOU
 TOGGLES = (('Painted scenery', 'painted', False), ('Infinite lives', 'lives', True), ('Immunity', 'immunity', True),
            ('Start at level 2', 'level2', True))
 SCREEN_OFFSET = 191                         # the SCREEN$ data in the .tap (build_screen: shown while patching)
-PATCH_VERSION = '1.2'                       # 1.2: 1.1 (Painted scenery) + the tape start
+PATCH_VERSION = '1.3'                       # 1.2: 1.1 (Painted scenery) + the tape start; 1.3: the painting in the .nxb
 MOCKUP_FRAMES = (4581, 5504, 10005)         # the owner's painted mock-ups' frames of the bot recording
 
 
-def make_nxc(ref_dir, build_dir, name, out, proof=None, patch_by=None):
+def make_nxc(ref_dir, build_dir, name, out, proof=None, patch_by=None, pack_path=None):
     """GAME.nxc from the auto outputs and the player's TAP: TAP1 from the tape start (tape_start: the loader entry with
     the feeder; the fix off runs from it alone, delivery_tests on what the .nxc writes with the fix off) with the
     tape's blocks as banks 16-18, the loading picture from the player's own file while patching, Enhanced as the
-    colours line, the other options as toggles; every combination rebuilt and compared. -> (path, lines,
+    colours line, the other options as toggles; every combination rebuilt and compared (pack_path: a test build's,
+    as auto had it). INF1's nxb key is not written here (nxb.set_inf1, after every other field). -> (path, lines,
     combinations)."""
     import itertools
     from . import nxc, nxcout
@@ -2391,8 +2961,7 @@ def make_nxc(ref_dir, build_dir, name, out, proof=None, patch_by=None):
         raise ValueError('the .nxc with the fix off: %s' % dict(dl))
     checked.append('fix off: %s' % ', '.join('%s %d' % kv for kv in sorted(dl.items())))
     blocks = tape_blocks(game)
-    atlas = build_atlas(game_memory(blocks), load_colours())
-    paint = read_painting(ref_dir)
+    atlas, paint = art(ref_dir, blocks)
     for enh in (False, True):
         for r in range(0, len(TOGGLES) + 1):
             for combo in itertools.combinations(TOGGLES, r):
@@ -2400,7 +2969,7 @@ def make_nxc(ref_dir, build_dir, name, out, proof=None, patch_by=None):
                 if not opts:
                     continue
                 tmp = out + '.tmp.nex'
-                build(start, tmp, blocks, atlas, options=opts, paint=paint)
+                build(start, tmp, blocks, atlas, options=opts, paint=paint, pack_path=pack_path)
                 want = open(tmp, 'rb').read()
                 os.remove(tmp)
                 got = nxc.apply(f, game=game, colours=COLOUR_SET[0] if enh else None,

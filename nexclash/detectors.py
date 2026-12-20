@@ -530,7 +530,7 @@ head_over_heels_ENTRIES = (
     (0x9EF6, '3D87D9', 'h_shift'), (0x9F36, 'F13C08', 'h_shift_done'),
     (0xAECD, 'E5D5EB', 'h_mirror_three'), (0xAF09, 'E5D5EB', 'h_mirror_four'),
     (0x9ECE, 'D516B9', 'h_mirror_two'), (0xA339, '0E060602', 'h_xor'),
-    (0xA277, '1E0073', 'h_clear'), (0x81EE, 'EDB0E1', 'h_copy_forward'),
+    (0xA279, '73230B', 'h_clear'), (0x81EE, 'EDB0E1', 'h_copy_forward'),
     (0x76DB, 'EDB8C9', 'h_copy_backward'), (0x9D6D, '3E04EDA0', 'h_edge'),
     (0x820D, '0EFC1813', 'h_crop'), (0x9DF8, 'D947EB', 'h_clear_column_one'),
     (0x9E07, 'D947EB', 'h_clear_column_two'), (0x9EAE, '477E12', 'h_stored_column_one'),
@@ -4003,6 +4003,53 @@ def is_the_sacred_armour_of_antiriad(snap):
             return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
         return t.accepts(snap)
     except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# way_of_the_tiger_1986_kixx  (is_way_of_the_tiger_1986_kixx)
+# ----------------------------------------------------------------------------
+
+def is_way_of_the_tiger_1986_kixx(snap):
+    """48K, and every site of docs/sites/way_of_the_tiger_1986_kixx.json holds the unpatched game's bytes."""
+    from . import sitetable
+    try:
+        t = sitetable.load('way_of_the_tiger_1986_kixx')
+        if getattr(snap, 'machine', None) is None:
+            return not getattr(snap, 'is128', True) and not [m for m in t.check(snap) if m[0] != 'machine']
+        return t.accepts(snap)
+    except (FileNotFoundError, KeyError, ValueError, AttributeError, IndexError, TypeError):
+        return False
+
+
+# ----------------------------------------------------------------------------
+# skool_daze  (is_skool_daze)
+# ----------------------------------------------------------------------------
+
+def skool_daze_load_profile():
+    return enginekit.load_profile('skool_daze')
+
+
+def is_skool_daze(snap):
+    """48K, and the signature of docs/profiles/skool_daze.json."""
+    try:
+        return enginekit.signature_matches(snap, skool_daze_load_profile(), '48K')
+    except FileNotFoundError:
+        return False
+
+
+# ----------------------------------------------------------------------------
+# back_to_skool  (is_back_to_skool)
+# ----------------------------------------------------------------------------
+
+def back_to_skool_load_profile():
+    return enginekit.load_profile('back_to_skool')
+
+
+def is_back_to_skool(snap):
+    """48K, and the signature of docs/profiles/back_to_skool.json."""
+    try:
+        return enginekit.signature_matches(snap, back_to_skool_load_profile(), '48K')
+    except FileNotFoundError:
         return False
 
 

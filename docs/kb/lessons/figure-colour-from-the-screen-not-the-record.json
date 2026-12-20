@@ -1,0 +1,26 @@
+{
+ "id": "lesson.figure-colour-from-the-screen-not-the-record",
+ "kind": "pitfall",
+ "claim": "A figure's colour is what the original shows on screen, not a colour byte in its object record: sample the original's pixels at the same moments before choosing a sprite colour.",
+ "limit": "One game so far. A sprite has one colour, while a game that colours a figure cell by cell shows parts of it in other inks.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "Kokotoni Wilf: the player's record holds ink 0 in every sample, yet the game draws him in the screen cell's ink, white without BRIGHT (dark white). A bright-white default chosen from the record was rejected by the owner; pixels of the plain build at the same moments gave the right colour.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "figure colour",
+  "sprite colour",
+  "object record",
+  "ink",
+  "pixels",
+  "same moment",
+  "Kokotoni Wilf"
+ ],
+ "review": "extracted",
+ "as_of": "1.2.0"
+}

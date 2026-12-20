@@ -247,14 +247,17 @@ def launch(prog, script, d, frames, card_img, home=None, extra=()):
 
 
 def run_all(jobs, timeout=7200):
-    """jobs: [(prog, script, d, frames, card, home)] run in parallel -> [return codes]."""
-    ps = [launch(*j) for j in jobs]
+    """jobs: [(prog, script, d, frames, card, home)] run one after the other -> [return codes]. Never at once: every
+    run opens the SD card image, and JNext 1.4 refuses an image another jnext has open, even read-only, so a second
+    run started beside the first never ran (the pace meter's build run)."""
     out = []
-    for p in ps:
+    for j in jobs:
+        p = launch(*j)
         try:
             out.append(p.wait(timeout=timeout))
         except subprocess.TimeoutExpired:
             p.kill()                        # our own child, by PID
+            p.wait()
             out.append('timeout')
     return out
 
@@ -507,6 +510,24 @@ def selfcheck():
     rows = unwrap([dict(C=v) for v in (2 ** 31 - 10, -2 ** 31 + 5, -2 ** 31 + 50)])
     if [r['C'] for r in rows] != [2 ** 31 - 10, 2 ** 31 + 5, 2 ** 31 + 50]:
         bad.append(('unwrap', rows))
+    running, seen = [], []                     # run_all: one JNext at a time (they all open the one card image)
+
+    class Fake:
+        def __init__(self, *j):
+            seen.append(len(running))
+            running.append(self)
+
+        def wait(self, timeout=None):
+            running.remove(self)
+            return 0
+    keep = globals()['launch']
+    globals()['launch'] = Fake
+    try:
+        rcs = run_all([('a',), ('b',), ('c',)])
+    finally:
+        globals()['launch'] = keep
+    if rcs != [0, 0, 0] or seen != [0, 0, 0]:
+        bad.append(('run_all started a run while another was running', seen, rcs))
     s = schedule(GENERIC, 3000, 7)
     if s != schedule(GENERIC, 3000, 7) or not s or s[0][0] < GENERIC['play_from']:
         bad.append('schedule not repeatable')
