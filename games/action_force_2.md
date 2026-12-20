@@ -79,7 +79,7 @@ Stage: B2 passed (bulk picture checks, look owed); B3 (full verify --stamp over 
 ## Friction
 - reuse: [none: no earlier game's engine fitted (figure records over a composed back buffer); Deathchase's tail placement reused]
 - retries: [local: quick 20000 failed once on the address-keyed cache (fixed by the content compare); the A1 check took 5 tries on the plan's routine wording and card names]
-- environment: [local: the B1 own-files check refuses lesson files on the branch, so the kb edits wait for B3; mkrecord's reference copy kept read-only bits and needed making writable before the second record; the runner's `dis LO --to HI` form wrote two files named by addresses in the checkout (the range form `dis LO-HI` is the one)]
+- environment: [local: the B1 own-files check refuses lesson files on the branch, so the kb edits were added after the B2 check passed; mkrecord's reference copy kept read-only bits and needed making writable before the second record; the runner's `dis LO --to HI` form wrote two files named by addresses in the checkout (the range form `dis LO-HI` is the one)]
 - hand-rolled: [local: whole-recording differential replays (ROM range complemented; stores patched) with digests every 100th frame; per-frame screen pictures for the stale-sprite frames; no toolkit command does a whole-recording two-way differential]
 - scratch: [local: ROM and store differential scripts, a first-play key finder, a port reader, a foreground probe, a memory dump at one frame, picture dumps; kept outside the repo]
 
