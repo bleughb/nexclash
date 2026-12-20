@@ -34,6 +34,7 @@ Stage: B2 (2026-12-20): colour fills dropped (OR operand into ROM), text cut hoo
 - Pace pass: 0xA146
 - Approved by standing answers of 2026-12-19 (sha256 0fdb1ef8e4a3320b4e92fe04cd83fa6c8f5aada9cea8b7fa62a7cc40a7c2ce03): 2026-12-19, "your list is good"
 - Speed revisit: 2026-12-20, pace 0.97 (simulator) is below 1.00 of the original: it passes the 0.95 minimum, but the hooks are to be made faster when next open
+- Look owed: 2026-12-20, B2 passed on the bulk picture checks (4 moments, pace 0.97 (simulator); pictures in the run folder's look/); the owner's `- Look: YYYY-MM-DD, <their words>` line clears it
 
 ## B1 probes (predicates settled; scope: machine.rzx 6,001 + aim.rzx 870 frames)
 - render.composition.xor true for the figure pixels: 0xCB16 LD A,(DE) / XOR (HL) / LD (DE),A and 0xCD6D LD A,(DE) / XOR L / LD (DE),A; the same plotters overwrite attributes (render.paints_figure_attributes true: 0xCB02 and 0xCD4D..0xCD53 LD (DE),A with the entry's colour).
