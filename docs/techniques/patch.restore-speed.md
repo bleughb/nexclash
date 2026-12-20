@@ -28,8 +28,8 @@
 Every NEW engine's hooks: `INCLUDE "lib/hlib_speed.asm"`, `HLIB_SPEED_IN latch` at entry, `HLIB_SPEED_OUT
 latch` at every exit (ENGINE_CONTRACT "Hook library"). The old convention `NEXTREG $07,0` at exit is harmless
 while every caller runs at 3.5 MHz, but breaks any speed option, a "slowdown removed" mode, the F8 key (NR 6
-bit 7 is left on, C2 #26) and a hook called from another hook. Existing engines keep it until a rework. A hook
-with no RAM (alt ROM only: Jet Pac v1.1) keeps the read value on the stack instead of a latch. An exit with no stack or
+bit 7 is left on, C2 #26) and a hook called from another hook. Old engines keep it. A hook
+with no RAM (alt ROM only: Jet Pac v1.1) keeps the read value on the stack. An exit with no stack or
 flags to spare restores through its page before unmapping it: `ld (V_A),a / ld a,(latch) / nextreg 7,a / ld a,(V_A)`
 (Midnight Resistance's loop exits, Wally 2, Smash TV).
 
@@ -65,8 +65,7 @@ One latch byte per hook level, in hook RAM.
 | a speed option resets after the first draw | fixed 3.5 MHz exit | every_site, clock 1-3 | the latch | - |
 | outer hook finishes at 3.5 MHz | nested hook shares the latch | read the hooks | a latch per level | DI around |
 | no-frame-sync game 1-2% slower | 97 T latch at 3.5 MHz per call | pace; calls per update | stack-free NR 7 read first (51 T), latch at 28 MHz; hook whole small routines (Dizzy 1) | - |
-| a hook body at 3.5 MHz | no switch at all | calls per update | switch, skip idle calls (Lunar Jetman) | - |
-| a hook called many times a pass, idle in most, costs its stack switch and test at the game clock | the idle test sits after the page map, SP save and pushes, before the switch | pace by hook: calls a pass and the share at 3.5 MHz | pick the path by a vector in the hook page, `ld hl,(vec) / jp (hl)` (no flag changed; save HL first unless the displaced instruction loads it), set where the state changes; the idle path is the displaced instruction only, the busy path switches to 28 MHz before any test (Soldier of Fortune: simulator pace 0.94 to 0.97) | the idle test moved after the switch (the switch then costs every idle call) |
+| a hook body at 3.5 MHz | no switch at all | calls per update | switch, skip idle calls (Lunar Jetman); idle-heavy: `jp (hl)` vector, busy switches first (Soldier of Fortune) | - |
 
 ## Verification
 Every-site matrix (four clocks per site) in the engine's unit tests. Negative control: a forced 3.5 MHz

@@ -49,8 +49,7 @@ sprite covering the whole mask opaque. Not when figures go behind scenery (the h
 2. `design.figures_in_front` from the stage-1 answer.
 3. Attribute readers in scope before removing figure-cell painting.
 4. `cost GAME.z80 --rzx R --at PLOTTER`: long plots need patch.display-atomic-switch.
-5. Plots per scenery pass (`tools/probes/rzx_census.py R --pc DISPATCH,RENDERER`): one per pass means the redraw ends
-   the sprite (Soldier of Fortune: 1,589 to 1,568 in 6,000 frames); two means an XOR erase pass.
+5. Plots a pass (`tools/probes/rzx_census.py`): one = redraw ends sprites.
 Stop when the requirements are settled and no attribute write to be removed has a reader.
 
 ## Contract

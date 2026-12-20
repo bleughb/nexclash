@@ -3,7 +3,7 @@
 Techniques: `patch.xor-overlay-keep-ula`, `patch.tail-restore`
 
 ## Next session
-Stage: B2 (2026-12-20): colour fills dropped (OR operand into ROM), text cut hook, visible-colour proof, record written; the B2 check decides the stage. Earlier: B1 built (2026-12-20): hooks, engine, both .nex builds and `auto --quick 2000` pass on machine.rzx; the B1 check decides the stage. Inputs: Soldier of Fortune (1988)(Firebird)[a].z80 (md5 f9290117, a cracked snapshot; the owner approved using it on 2026-12-20 because the original is no longer on the owner's games database), machine.rzx + aim.rzx (machine played, 6,871 frames). Next: B2 (visible-colour gate, design.no_figure_clash) after the B1 check passes.
+Stage: B3 (2026-12-20): owner's look given ("Look passes"), lessons promoted to their shared targets, full verify with stamp, finish proof, hand-in. Owed after the hand-in: in-emulator pace, the hardware check that the colour-fill stores into ROM are dropped, and rooms past the one recorded. Earlier: B2 (2026-12-20): colour fills dropped (OR operand into ROM), text cut hook, visible-colour proof, record written; the B2 check decides the stage. Earlier: B1 built (2026-12-20): hooks, engine, both .nex builds and `auto --quick 2000` pass on machine.rzx; the B1 check decides the stage. Inputs: Soldier of Fortune (1988)(Firebird)[a].z80 (md5 f9290117, a cracked snapshot; the owner approved using it on 2026-12-20 because the original is no longer on the owner's games database), machine.rzx + aim.rzx (machine played, 6,871 frames). Next: maintainer intake (game pull request, reference files), then the owed items above.
 
 ## Snapshot and start (0b)
 48K, PC 0x0298 (ROM), IM 2 with interrupts off, I = 0x3F, SP 0xFFF8, border 0. The snapshot is taken before the game starts. The plain-.nex build fails: SP is in the paged top 16K, so no place for the start-up tail (survey asks for --tail on memory the game never reads before writing).
@@ -75,7 +75,7 @@ Changes at B2 (2026-12-20): (1) the figure-cell colour fills are dropped: the OR
 - [deferred Open: reconsider when the vocabulary is next revised] process: design.figures_in_front reads "false when figures keep the game's own depth rule", but an XOR game's own depth already puts figures in front (standing answer 3); the definition should say which.
 - [doc docs/ENGINE_TEMPLATES.md §New engine checklist] failed: the detector by `T.accepts(snap)` refused the game inside the converter (a z80tonex snapshot has no .machine); the is128 + T.check form works.
 - [card patch.restore-speed §Failure lookup] worked: a hook called many times a pass and idle in most (text cell 3.7 a pass, list loop 9 a pass) paid its stack switch and idle test at the game clock; a path vector in the hook page (LD HL,(vec) / JP (HL)), set where the state changes, made the idle path the displaced load only: simulator pace 0.94 to 0.97.
-- [local: the text cut's resend] worked: sending only the sprites that lost a pixel (and no cut for a byte already empty) took the text hook's worst call from 6,629 to 3,890 T.
+- [local: this game's text printer covers figures cell by cell] worked: sending only the sprites that lost a pixel (and no cut for a byte already empty) took the text hook's worst call from 6,629 to 3,890 T.
 - [local: the alt ROM span ends at 0x3D00 with the tail restore after the hooks] failed then fixed: the faster hooks grew the code past the tail restore's free span (the build refused); folding the plot's full upload into the masked one (mask 0x3F) saved the bytes.
 - [local: the renderer and plotters use SP as a data pointer] worked: hooks that never push on the game's stack: map the hook page at slot 4 by NEXTREG 0x54, save SP into it, run on an own stack there, put page 4 back before returning.
 
@@ -84,6 +84,7 @@ Changes at B2 (2026-12-20): (1) the figure-cell colour fills are dropped: the OR
 - Next speed saving (pace 0.97, simulator, keys 9,8): the next saving is the plot's upload in the list loop hook (91% of its time at 28 MHz: skip the table for empty bytes, or inline the byte -> pattern step), then the text hook's fast path page map.
 - Recording machine-played, one room set: other levels, other plotters' paths and the fill past the colour cells are not reached.
 - design.figures_in_front definition for XOR games: reconsider when the vocabulary is next revised.
+- Owed at the hand-in (B3, 2026-12-20): in-emulator pace (only the simulator's 0.97 so far), the hardware ROM-write drops above, and further rooms (a person's recording).
 
 ## Friction
 - reuse: [local: the overlay engine is this game's own; scaffolding from the template engines only] new engine, hooks and verifier written for this game.
@@ -105,3 +106,4 @@ Changes at B2 (2026-12-20): (1) the figure-cell colour fills are dropped: the OR
 - 2026-12-20 B1 build (Claude Opus 5.5): hooks, engine, both .nex builds, auto --quick 2000 passed on machine.rzx.
 - 2026-12-20 B2 (Claude Opus 5.5): main merged (local origin/main, no fetch), colour sites, text cut hook, plot differential, visible-colour report, record.
 - 2026-12-20 B2 unparked by the owner ("Unpark it", pace 0.94) (Claude Opus 5.5): path vectors in the text and list loop hooks, masked resend; pace 0.97.
+- 2026-12-20 stage B3 (B3: owner's look, lessons to shared cards, full verify stamped, finish proof (1 state, 500 frames), hand-in).

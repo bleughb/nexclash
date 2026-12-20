@@ -118,5 +118,307 @@
    "status": "pass",
    "build": "92db4480"
   }
- ]
+ ],
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/soldier_of_fortune_1988_firebird_hooks.asm": "542c7c90d5d3e5e8",
+   "docs/profiles/soldier_of_fortune_1988_firebird.json": "ed959432283904c3",
+   "docs/sites/soldier_of_fortune_1988_firebird.json": "8175bfbed36504cb",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/build.py": "590bdda8a160a46b",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "2b31666f480f1b43",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/soldier_of_fortune_1988_firebird.py": "a20aaec75f72fabb",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "43209b78ad3c6253",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "a2d35a6182d2aae2",
+   "proof": "a7dde3e7a24053a2",
+   "rom": "sinclair",
+   "dispatch": "fd16f502a9a1cc9f"
+  },
+  "date": "2026-12-20",
+  "accepted": "soldier_of_fortune_1988_firebird",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at every frame end, the colour cells under the shown figure sprite pixels, read in the modelled colour map of the build (fill stores sent to ROM dropped; every plot run whole to prove it) against the map with no figure fills; same count on the original",
+   "checked": 1226,
+   "figure": 0,
+   "original": 1193
+  },
+  "replay": "finish proof"
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/soldier_of_fortune_1988_firebird_hooks.asm": "542c7c90d5d3e5e8",
+   "docs/profiles/soldier_of_fortune_1988_firebird.json": "ed959432283904c3",
+   "docs/sites/soldier_of_fortune_1988_firebird.json": "8175bfbed36504cb",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/build.py": "590bdda8a160a46b",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "2b31666f480f1b43",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/soldier_of_fortune_1988_firebird.py": "a20aaec75f72fabb",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "43209b78ad3c6253",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "a2d35a6182d2aae2",
+   "proof": "a7dde3e7a24053a2",
+   "rom": "sinclair",
+   "dispatch": "fd16f502a9a1cc9f"
+  },
+  "date": "2026-12-20",
+  "accepted": "soldier_of_fortune_1988_firebird",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at every frame end, the colour cells under the shown figure sprite pixels, read in the modelled colour map of the build (fill stores sent to ROM dropped; every plot run whole to prove it) against the map with no figure fills; same count on the original",
+   "checked": 1226,
+   "figure": 0,
+   "original": 1193
+  },
+  "replay": "finish proof"
+ },
+ "finish_proof": {
+  "made": "2026-12-20",
+  "from": [
+   {
+    "name": "soldier_of_fortune_1988_firebird.rzx",
+    "md5": "ab8b4927b6c7092493431f9396197103"
+   }
+  ],
+  "build": {
+   "plain": "8c46594f7479d9051a00cd229b9306f2",
+   "sprites": "92db4480d48754f9019802a27fbfdeed"
+  },
+  "limits": {
+   "states": 6,
+   "frames": 500,
+   "total": 2400
+  },
+  "sites": {
+   "recording": 5,
+   "proof": 5,
+   "of": 7
+  },
+  "pack": {
+   "name": "soldier_of_fortune_1988_firebird_finish_proof.tar.xz",
+   "md5": "f54f785db94561bfbeab6502df884b21",
+   "path": "soldier_of_fortune_1988_firebird/soldier_of_fortune_1988_firebird_finish_proof.tar.xz",
+   "bytes": 31448
+  },
+  "states": [
+   {
+    "name": "soldier_of_fortune_1988_firebird_fp1.z80",
+    "md5": "051c83c500620cb9061097f11d86231c",
+    "from": "soldier_of_fortune_1988_firebird.rzx",
+    "at": 1,
+    "frames": 500,
+    "keys": "wait 19, Y 1, wait 3, V 1, wait 73, ENTER 14, wait 62, SPACE 1, wait 149, 0 1, wait 1, 0 1, wait 1, 7 1, wait 1, 7 1, wait 1, 7 1, wait 1, 7 1, wait 1, 9 1, wait 1, 9 1, wait 1, 9 1, wait 1, 9 1, wait 1, 9 1, wait 1, 9 1, wait 1, 9 1, wait 1, 9 1, wait 1, 9 1, wait 1, 9 1, wait 1, 9 1, wait 1, 9 1, wait 1, 9 1, wait 1, 9 1, wait 1, 9 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 8 1, wait 1, 6 1, wait 1, 6 1, wait 1, 6 1, wait 1, 6 1",
+    "hashes": [
+     "2d2d68b115fd",
+     "4cb5adbc1183",
+     "88a44d336339",
+     "c33973eb642e",
+     "a204c921e90b"
+    ]
+   }
+  ],
+  "expect": {
+   "checks": {
+    "negative controls": [
+     "pass",
+     9
+    ],
+    "hook events compared with the original code and the plotted figures": [
+     "pass",
+     4792
+    ],
+    "visible colour cells": [
+     "pass",
+     null
+    ],
+    "rom_paths": [
+     "pass",
+     null
+    ]
+   },
+   "report": {
+    "Visible: same count on the original: # cells checked": [
+     1226
+    ],
+    "Visible: # hold a figure colour": [
+     0
+    ],
+    "Visible: the original #": [
+     1193
+    ],
+    "Units: clear hides every figure sprite cases #": [
+     4
+    ],
+    "Units: figure address off the pixel area cases #": [
+     1
+    ],
+    "Units: figure past the cap left to the ULA cases #": [
+     1
+    ],
+    "Units: plot at the screen edges and bottom cases #": [
+     112
+    ],
+    "Units: scene entry hides every figure sprite cases #": [
+     4
+    ],
+    "Units: sprites hidden) cases #": [
+     1
+    ],
+    "Units: text cell over shown figures cases #": [
+     24
+    ],
+    "Units: text cell with no figure shown (fast path) cases #": [
+     4
+    ],
+    "Units: two figures in one pass cases #": [
+     1
+    ],
+    "Units: negative controls: # of # caught": [
+     9,
+     9
+    ],
+    "Pace: local.list.dispatch: # calls (0.25 a frame)": [
+     123
+    ],
+    "Pace: extra at the game clock # T a call": [
+     3774
+    ],
+    "Pace: worst # T": [
+     12744
+    ],
+    "Pace: local.list.next: # calls (2.03 a frame)": [
+     1018
+    ],
+    "Pace: local.scene.entry: # calls (0.22 a frame)": [
+     112
+    ],
+    "Pace: local.clear.pixels: # calls (0.00 a frame)": [
+     2
+    ],
+    "Pace: local.text.cell: # calls (7.06 a frame)": [
+     3537
+    ],
+    "Pace: extra T a frame: mean #": [
+     5678
+    ],
+    "Pace: worst # (frame # T)": [
+     47053,
+     69888
+    ],
+    "Verify: finish_proof_1.rzx # frames": [
+     501
+    ],
+    "Verify: # plots (# as sprites)": [
+     123,
+     123
+    ],
+    "Verify: # sprite pixels compared": [
+     84393
+    ],
+    "Verify: # frame-end checks": [
+     481
+    ],
+    "Verify: cells the build leaves unpainted (plot differentials): #": [
+     96
+    ],
+    "Verify: figure colour fill stores: #": [
+     1037
+    ],
+    "Verify: figure colour fill stores sent into ROM (dropped): #": [
+     1037
+    ],
+    "Verify: figures past the cap (hook counter): #": [
+     0
+    ],
+    "Verify: plot differentials (colour sites): #": [
+     123
+    ],
+    "Verify: plots leaving D' differing (lockstep): #": [
+     6
+    ],
+    "Verify: text printer bytes over shown figure pixels (cut from the sprites): #": [
+     253
+    ],
+    "Verify: no fills): [(#": [
+     281
+    ],
+    "Verify: #": [
+     831
+    ],
+    "Verify: #)": [
+     0
+    ],
+    "Verify: (#": [
+     1134
+    ],
+    "Verify: #)]": [
+     0
+    ],
+    "ROM paths: soldier_of_fortune_1988_firebird.nex: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "ROM paths: # ROM bytes used": [
+     144
+    ],
+    "ROM paths: soldier_of_fortune_1988_firebird_sprites.nex: finish_proof_1.rzx # frames": [
+     500
+    ]
+   }
+  }
+ }
 }
