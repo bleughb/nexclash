@@ -89,3 +89,4 @@ Moving figures: likely (86%). GATE: CHECK, two CALL sites to the screen routines
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-20 stage B1 (Claude, Claude Opus 5.5): sites, hooks, engine; auto --quick 2000 PASSED, Checks COMPLETE.
 - 2026-12-20 stage B2 (Claude, Claude Opus 5.5): merge of local origin/main, record, 28 MHz bike hook, pass hook moved to the pass exit, selftest --quick 2000 and 20000 PASSED; parked on the bulk look (room sequence).
+- 2026-12-20 stage B3 (full verify, finish proof, hand-in zips; owner's look answer).
