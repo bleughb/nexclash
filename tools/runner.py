@@ -4420,7 +4420,7 @@ def selfcheck_bulk():
         from nexclash import looksbs
         scr = bulkmode._inked(bytes(6144) + bytes([0x38]) * 700 + bytes([0x17]) * 68, 1, 1, 2, 2)    # the original's ink under red
         ml = '- Look moment 1: same room, the red figure solid\n- Look moment 2: same room, the red figure solid\n'
-        red = {(x, y): (205, 0, 0) for x in range(10, 20) for y in range(10, 20)}
+        red = {(x, y): ((205, 205, 205) if x in (10, 19) or y in (10, 19) else (205, 0, 0)) for x in range(10, 20) for y in range(10, 20)}
         good = [{'frame': f, 'before_scr': scr, 'before_pic': looksbs.ula_picture(scr), 'after_scr': scr,
                  'after_pic': looksbs.draw_layer(looksbs.ula_picture(scr), red), 'layer': red} for f in (300, 600)]
         os.makedirs(os.path.join(rd, 'out'))

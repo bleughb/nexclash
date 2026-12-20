@@ -331,16 +331,17 @@ def _parts(layer):
     return out
 
 
-def outline_pixels(layer):
+def outline_pixels(layer, paper=None):
     """Sprite pixels that form an outline: per figure (4-connected sprite pixels), edge pixels in a colour its inside never
-    has, when they are at least half its edge. Figures with fewer than 9 inside pixels are too thin to tell."""
+    has, when they are at least half its edge. Figures with fewer than 9 inside pixels are too thin to tell. paper: (x, y) ->
+    the paper colour behind; a rim in it is the figure's mask surround (the default), not an outline."""
     n = 0
     for part in _parts(layer):
         edge = [p for p in part if any(q not in layer for q in ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)))]
         inner = {layer[p] for p in part if p not in set(edge)}
         if len(part) - len(edge) < 9:
             continue
-        rim = [p for p in edge if layer[p] not in inner]
+        rim = [p for p in edge if layer[p] not in inner and not (paper and colour_class(tuple(layer[p])) == paper(p))]
         if len(rim) * 2 >= len(edge):
             n += len(rim)
     return n
@@ -445,6 +446,25 @@ def mask_holes(layer):
         for region in _parts(dict.fromkeys(shut)):
             if len(region) <= HOLE_BIG * len(part):
                 out |= {p for p in region if p not in layer}
+    return out
+
+
+SURROUND_MAX = 0.1           # most of a solid figure's edge pixels that may be ink (no paper-colour mask surround) before it fails
+
+
+def missing_surround(after_scr, layer, std=None):
+    """Figures (9 or more pixels) whose edge is ink, not the mask surround: solid means the game's own mask, the outline the
+    original clears round a figure, drawn in the paper colour (a game with no separate mask: a 1-pixel paper-colour outline
+    from the figure's shape). Edge pixels at the screen's edge are not counted. -> [(x, y) of each figure]."""
+    out = []
+    for part in _parts(layer):
+        on = [p for p in part if _on(p)]
+        if len(on) < 9:
+            continue
+        edge = [p for p in on if any(_on(q) and q not in layer for q in ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)))]
+        ink = [p for p in edge if colour_class(tuple(layer[p]), std) != _paper(after_scr, p[0], p[1], std)]
+        if edge and len(ink) > SURROUND_MAX * len(edge):
+            out.append(min(on))
     return out
 
 
@@ -571,7 +591,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False):
         p = palette_problem(s['before_pic'], s['after_pic'])
         if p:
             items['f'].append('frame %d%s: %s' % (s['frame'], at, p))
-        o = outline_pixels(s['layer'])
+        o = outline_pixels(s['layer'], (lambda p, scr=s['after_scr']: _paper(scr, p[0], p[1])) if s.get('after_scr') else None)
         if o and not outlines_wanted(answers):
             items['c'].append('frame %d%s: %d outline pixels and the standing answers ask for none' % (s['frame'], at, o))
         if not s['layer']:
@@ -580,7 +600,12 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False):
         if h and not see_through:
             items['c'].append('frame %d%s: %d see-through pixels inside a figure\'s mask (first at %s): sprites are solid inside '
                               'the mask unless the game is set see-through from the original\'s evidence' % (s['frame'], at, len(h), min(h)))
-        elif h and see_through_match(s, h) < SEE_MATCH:
+        m = missing_surround(s['after_scr'], s['layer']) if not see_through else ()
+        if m:
+            items['c'].append('frame %d%s: %d figure(s) with no mask surround (ink at the edge, first at %s): solid is the game\'s own '
+                              'mask with the outline it clears round the figure in the paper colour; no mask: a 1-pixel paper outline'
+                              % (s['frame'], at, len(m), m[0]))
+        if h and see_through and see_through_match(s, h) < SEE_MATCH:
             items['c'].append('frame %d%s: see-through, but only %.0f %% of the %d pixels through the figures show what the original '
                               'shows there' % (s['frame'], at, see_through_match(s, h) * 100, len(h)))
         d = depth_problem(s['before_scr'], s['layer'])
@@ -1381,15 +1406,31 @@ def selfcheck():
     from nexclash import looksbs
     blank = bytes(6144) + bytes([0x38]) * 768
     pic = looksbs.ula_picture(blank)
-    red = {(x, y): (205, 0, 0) for x in range(10, 20) for y in range(10, 20)}
-    rim = dict(red)
+    block = {(x, y): (205, 0, 0) for x in range(10, 20) for y in range(10, 20)}
+    red = {p_: ((205, 205, 205) if p_[0] in (10, 19) or p_[1] in (10, 19) else c_) for p_, c_ in block.items()}   # with its surround
+    rim = dict(block)
     rim.update({(x, y): (0, 0, 0) for x in range(9, 21) for y in range(9, 21) if x in (9, 20) or y in (9, 20)})
     redscr = _inked(bytes(6144) + bytes([0x38]) * 700 + bytes([0x17]) * 68, 1, 1, 2, 2)    # the original's figure ink under red
     before = looksbs.ula_picture(redscr)
     want(palette_problem(before, looksbs.draw_layer(looksbs.ula_picture(blank), red)) is None, 'a red figure on a frame showing red failed')
+    # the mask surround: a solid figure's edge is the paper-colour outline (its own mask, or 1 pixel from its shape); a paper
+    # surround is no outline
+    wpaper = lambda p_: (205, 205, 205)
+    want(missing_surround(redscr, red) == [] and missing_surround(redscr, block) == [(10, 10)] and outline_pixels(red, wpaper) == 0
+         and outline_pixels(red) > 0, 'mask surround judged wrong: %r %r' % (missing_surround(redscr, red), missing_surround(redscr, block)))
+    from nexclash import figoutline
+    bad += ['figoutline: ' + x for x in figoutline.selfcheck()]
+    want(missing_surround(redscr, {p_: (205, 0, 0) for p_ in set(block) | figoutline.outline(block)}) != []
+         and missing_surround(redscr, {**{p_: (205, 0, 0) for p_ in block}, **{p_: (205, 205, 205) for p_ in figoutline.outline(block)}}) == [],
+         'a shape outline in the paper colour judged wrong')
+    bare = {'frame': 300, 'before_scr': redscr, 'before_pic': before, 'after_scr': redscr,
+            'after_pic': looksbs.draw_layer(looksbs.ula_picture(redscr), block), 'layer': block}
+    want(any('no mask surround' in x for x in judge_items([bare], 1.0, {})[0]['c'])
+         and not any('no mask surround' in x for x in judge_items([bare], 1.0, {}, see_through=True)[0]['c']),
+         'the look passed a figure with no mask surround: %r' % judge_items([bare], 1.0, {})[0]['c'])
     want(palette_problem(pic, looksbs.draw_layer(looksbs.ula_picture(blank), red)) is not None, 'a colour the frame never showed passed')
     want(palette_problem(before, looksbs.draw_layer(looksbs.ula_picture(blank), {(1, 1): (120, 60, 200)})) is not None, 'a non-Spectrum colour passed')
-    want(outline_pixels(red) == 0 and outline_pixels(rim) >= 40, 'outline count wrong: %d %d' % (outline_pixels(red), outline_pixels(rim)))
+    want(outline_pixels(block) == 0 and outline_pixels(rim) >= 40, 'outline count wrong: %d %d' % (outline_pixels(block), outline_pixels(rim)))
     other = bytes(6144) + bytes([0x07]) * 768
     want(room_problem([(1, blank, blank), (2, other, other)]) is None, 'the same rooms judged different')
     want(room_problem([(1, blank, blank), (2, other, blank)]) is not None, 'a different room passed')

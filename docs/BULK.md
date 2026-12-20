@@ -73,8 +73,9 @@ pace and the run goes on to the look. Above 1.02 stays a `Runs fast` flag only.
 
 The look's checklist (`bulkmode.LOOK_ITEMS`), measured at every moment; a failing item is a counted fault (the stage's attempts):
 a it reached play; b the same room or area (figure cells left out); c every figure a sprite, solid inside its mask (no
-transparent pixel enclosed by a figure; a game set `- See-through: yes: <evidence>` in its Patch plan instead has the pixels
-through its figures show what the original shows), no outline the answers did not ask for; d the front figure hides the back
+transparent pixel enclosed by a figure; its edge the mask surround in the paper colour, `bulkmode.missing_surround`:
+the game's own mask, or with none a 1-pixel outline from the shape, `nexclash/figoutline.outline`; a game set `- See-through: yes: <evidence>` in its Patch plan instead has the pixels
+through its figures show what the original shows), no other outline the answers did not ask for; d the front figure hides the back
 one in the original's order (where two sprites overlap, the original's pixel says which is in front); e no sprite where the
 original shows no ink; f sprite colours stand out from the paper behind them and are colours the original shows; g the HUD
 and scenery unchanged (cells away from the figures). Item a also fails when: the sprite build
@@ -110,3 +111,8 @@ unchanged.
 - Moments: four moments over the pace frames (aligned by the `Pace pass` count; without one, by frame); a figure that appears only between them is not checked (the owner's batch look is).
 - Depth (item d) needs two sprites over the same pixels at a moment, and the moments aligned closely enough that the original's figures are at the same place; holes (item c) are enclosed pixels per 4-connected figure, so a hole open to the figure's edge is not seen.
 - No budget caps: the runner launches no agents and spends nothing; whoever drives it keeps its own limits.
+
+The figure outline is an NXC option (`nexclash/figoutline`): where a game draws the paper-colour surround it is ON by default
+(the default build carries it) and the menu line `No figure outlines`, a display toggle that starts off, gives the build
+without it. An engine adds `figoutline.toggle(<build without>)` to its NAME_outputs.json "toggles" and says the kind in the
+A1 notes: `- Figure outline: mask|shape: <evidence>`.
