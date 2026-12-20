@@ -276,8 +276,8 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 dc = (R[25] - t0) * MULT[sp]
                 cyc[0] += dc
                 busy += dc
-                if in_hook:
-                    h = hooks[inside[0]]
+                if in_hook:                                     # setdefault: a hook may span the warm-up's end,
+                    h = hooks.setdefault(inside[0], [0, 0, [0, 0, 0, 0]])   # which clears hooks mid-call
                     h[1] += dc
                     h[2][sp] += dc
             if cyc[0] >= next_int:
