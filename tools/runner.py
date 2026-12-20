@@ -63,6 +63,7 @@ OWN_FILES = ('nexclash/{s}.py', 'asm/{s}_hooks.asm', 'docs/profiles/{s}.json', '
              'tools/probes/*', 'nexclash/{s}_*.py', 'tools/{s}_checks.py')
 # the two shared files that may only GROW at the end: path -> (max added lines, a pattern every addition set must hit)
 REGISTRY = {'nexclash/engines.py': (3, r"['\"]{s}['\"]"), 'nexclash/detectors.py': (40, r'def is_{s}\(')}
+TARGETS_CSV = 'docs/targets.csv'                 # the target list: a game's branch may add or change its own one row
 # shared lesson files (kb lessons, technique cards, stage pages): a game adds its lessons there in its own PR, as
 # learncheck asks (docs/LEARNING.md 3); the one definition is learncheck.lesson_file / lesson_edit_problem
 import learncheck  # noqa: E402
@@ -87,6 +88,10 @@ def foreign_files(slug, rows, added, texts=None):
                 learncheck.lesson_edit_problem(path, old, new, slug)
             if why:
                 out.append('%s: a shared lesson file a game may only add its lessons to: %s' % (path, why))
+            continue
+        if path == TARGETS_CSV:              # A0 adds or updates this game's one row of the target list (A182)
+            if add > 1 or dele > 1:
+                out.append('%s: %d row(s) added, %d removed; a game changes only its own one row' % (path, add, dele))
             continue
         if path in REGISTRY:
             limit, need = REGISTRY[path]
@@ -1054,7 +1059,7 @@ def routine_problems(text, dis):
             return ('Routine %s: the evidence says `%s` at %s, the snapshot holds `%s` there (the line ends with the instruction: '
                     'no words after it)' % (addr, cited.strip('` '), at, real))
         if not re.search(r'\((HL|DE|BC|I[XY][^)]*|0X[0-9A-F]+|\d+)\)|LDIR|LDDR|LDI|LDD|^RLD|^RRD|^PUSH', _norm_op(real)):
-            return 'Routine %s: `%s` at %s touches no memory; cite the instruction that writes the screen or attributes' % (addr, real, at)
+            return 'Routine %s: `%s` at %s touches no memory; cite the instruction that writes the screen or attributes (a CALL is never evidence: `dis` the routine it calls and cite its write)' % (addr, real, at)
     return None
 
 
@@ -1091,8 +1096,8 @@ def cmd_dis(a, stages):
 
 
 TOOLS_TEXT = """## Tools you already have (free: they count no attempt). Do not write a disassembler, a snapshot reader or a caller search.
-- `python tools/runner.py -d FOLDER dis ADDR [COUNT]` or `dis LO-HI [--to FILE]`: the snapshot's instructions.
-- `python tools/runner.py -d FOLDER refs ADDR [--to FILE]`: every CALL, JP and 16-bit load or store of ADDR in the snapshot, each
+- `python tools/runner.py -d FOLDER dis ADDR [COUNT]` or `dis LO-HI [--out FILE]`: the snapshot's instructions.
+- `python tools/runner.py -d FOLDER refs ADDR [--out FILE]`: every CALL, JP and 16-bit load or store of ADDR in the snapshot, each
   marked code ref / data read / data write / immediate / stack load / self-modifying operand (its callers, readers, writers).
 - `python nexclash.py scan SNAPSHOT --rzx RECORDING --range 0xLO-0xHI --writers`: which code writes a memory range in the
   recording (a figure routine that draws to a back buffer is found this way; the survey lists screen writers only).
@@ -1156,6 +1161,10 @@ def refs(mem, target, lo=0x4000, smc=()):
 
 
 def _emit(a, lines):
+    if getattr(a, 'to', None) and re.fullmatch(r'(?i)0x[0-9a-f]{1,4}|\d[0-9a-f]{0,4}h?|\$[0-9a-f]{1,4}', a.to.strip()):   # A184
+        print('--out %s: that is an address, not a file. --out / --to name the FILE the lines go to; an end address goes in '
+              'ADDR as LO-HI (`dis 0x8000-0x8040`). Nothing written.' % a.to)
+        return 2
     if getattr(a, 'to', None):
         open(a.to, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
         print('%d lines -> %s' % (len(lines), a.to))
@@ -1229,6 +1238,12 @@ def _bulk(ctx):
     if why:
         raise Need('bulk mode: the standing answers: %s. The owner writes or fixes the file; then `python tools/runner.py -d %s mode '
                    'bulk --answers FILE`' % (why, ctx['rundir']))
+    if ans['sha256'] != rec.get('sha256') and not not_user(ans['words']):   # the owner's own file, changed: recorded again (A177)
+        run['answers'] = {k: ans[k] for k in ('path', 'sha256', 'date', 'words', 'pace')}
+        save(ctx['rundir'], run)
+        ctx.setdefault('report', []).append('BULK: %s changed (sha256 %s, now %s): the owner\'s new words of %s recorded for this run'
+                                            % (rec.get('path'), rec.get('sha256', '')[:12], ans['sha256'][:12], ans['date']))
+        return ans
     if ans['sha256'] != rec.get('sha256'):
         raise Need('bulk mode: %s changed since `mode bulk` recorded it (sha256 %s, now %s): run `python tools/runner.py -d %s mode '
                    'bulk --answers %s` again so the run records the words it used' % (rec['path'], rec.get('sha256', '')[:12],
@@ -1259,10 +1274,22 @@ def _add_questions(rundir, slug, stage, questions):
         f.write('## %s %s (%s)\n%s\n\n' % (slug, stage, now(), body))
 
 
-def _park_question(ctx, questions):
-    """Write the open questions to FOLDER/QUESTIONS.md and park (exit 4)."""
+def _park_question(ctx, questions, rescan=False):
+    """Write the open questions to FOLDER/QUESTIONS.md and park (exit 4). rescan: the park came from the notes' words
+    (bulkmode.questions), so `check` scans them again first: reworded notes clear it with no unpark (A176)."""
     _add_questions(ctx['rundir'], ctx['slug'], ctx['stage'], questions)
-    raise Park('; '.join(questions))
+    e = Park('; '.join(questions))
+    e.rescan = rescan
+    raise e
+
+
+def _rescan_clears(ctx):
+    """A bulk A1 question park from the notes' words: True when the notes, scanned again, raise no question now."""
+    try:
+        qs, why = bulkmode.questions(_notes(ctx) or '', _bulk(ctx))
+    except (Need, OSError, ValueError):
+        return False
+    return not why and not qs
 
 
 def _a1_bulk_plan(ctx):
@@ -1284,7 +1311,7 @@ def _a1_standing(ctx):
     if why:
         return why
     if qs:
-        _park_question(ctx, qs)
+        _park_question(ctx, qs, rescan=True)
     _write_notes(ctx, bulkmode.put_record(notes, ans))
     ctx['run']['approved_by'] = {'answers': ans['date'], 'sha256': ans['sha256'], 'time': now()}
     save(ctx['rundir'], ctx['run'])
@@ -2952,6 +2979,27 @@ def toolkit_crash(lines, slug, root=None):
     return '%s (%s:%s)' % (exc[-1].strip()[:160], mine[0], mine[1])
 
 
+OUTPUT_FAIL = re.compile(r'^FAIL \S+ .*\(got ([0-9a-f]{32}|None)\)$')   # selftest's output-MD5 line (selftest._check_outputs)
+
+
+def stale_record(lines, slug, root=None):
+    """-> the first output-MD5 FAIL line when every FAIL line of the log is one AND a build input of the game (its engine,
+    hooks, profile or sites table) is newer than its record: the record is stale after a build change, not a failed
+    attempt (A164). Else None."""
+    fails = [l.strip() for l in lines if l.strip().startswith('FAIL ')]
+    if not fails or not all(OUTPUT_FAIL.match(l) for l in fails):
+        return None
+    root = root or ROOT
+    rec = os.path.join(root, 'docs', 'records', '%s.json' % slug)
+    if not os.path.isfile(rec):
+        return None
+    ins = [os.path.join(root, p.format(s=slug)) for p in ('nexclash/{s}.py', 'asm/{s}_hooks.asm', 'docs/profiles/{s}.json',
+                                                          'docs/sites/{s}.json')]
+    newer = [p for p in ins if os.path.isfile(p) and os.path.getmtime(p) > os.path.getmtime(rec)]
+    return '%s (%s newer than the record)' % (fails[0], ', '.join(os.path.relpath(p, root).replace(os.sep, '/') for p in newer)) \
+        if newer else None
+
+
 def blocked_warn(slug, argv, root=None):
     """The WARN line a build step of a game whose record is marked "blocked" prints (nexclash/records.py: its reference
     files are missing), every time it is started; None for any other step or game."""
@@ -3340,6 +3388,10 @@ def cmd_check(a, stages):
         if result == 'PASS' and run.pop('session', None):          # the next stage is a fresh session: it states its own
             save(a.dir, run)
         return code
+    if run['parked'] and run.get('rescan') and _rescan_clears(context(a.dir, run, stages, stage)):
+        run['parked'] = run['question'] = run['rescan'] = None                     # reworded notes: the question is gone (A176)
+        save(a.dir, run)
+        print('UNPARKED %s: the notes, scanned again, raise no question now (no unpark needed)' % stage)
     if run['parked']:
         return done(4 if run.get('question') else 3, 'PARKED %s: %s\n%s' % (stage, run['parked'], UNPARK_TEXT % a.dir), result='PARKED')
     if stage == 'DONE':
@@ -3355,6 +3407,7 @@ def cmd_check(a, stages):
     where = ' (runner folder %s)' % a.dir
     def parked(e):
         run['parked'], run['question'], run['pending'] = 'question for the owner at %s: %s' % (stage, e), True, None
+        run['rescan'] = bool(getattr(e, 'rescan', False))
         save(a.dir, run)
         return done(4, 'PARKED %s (a question for the owner, bulk mode; not a fail): %s\nWritten to %s. %s' % (
             stage, e, os.path.join(a.dir, 'QUESTIONS.md'), UNPARK_TEXT % a.dir), line=str(e)[:300], result='PARKED')
@@ -3412,6 +3465,12 @@ def cmd_check(a, stages):
                             'on a toolkit bug]. Report it with the log; `check` runs the step again, so first change what it was given '
                             '(another snapshot or recording) or wait for a toolkit fix' % (stage, i + 1, len(steps), crash, where_log),
                             line=crash, tail=tail, result='TOOLKIT FAULT')
+            stale = stale_record(tail, run['game'])
+            if stale:                            # a build change the record has not caught up with: like a budget fail, no attempt
+                save(a.dir, run)
+                return done(1, 'STALE RECORD %s: step %d of %d: %s%s  [not counted: the build changed after the record was written; '
+                            'run `%s tools/mkrecord.py` for the game, then check again]' % (stage, i + 1, len(steps), stale, where_log, PY),
+                            line=stale, tail=tail, result='FAIL')
             run['attempts'][stage] = attempt
             fails = run['fails'].setdefault(stage, [])
             same = bool(fails) and fails[-1] == line
@@ -3475,15 +3534,23 @@ def throwaway(text):
     return len(t) < 12 or len(t.split()) < 3 or t in ('retry', 'try again', 'test', 'testing', 'just retry', 'unpark', 'continue', 'ok', 'yes')
 
 
+def throwaway_reply(text):
+    """The user's reply: owners answer short ("Yes, both", A181), so any reply of 2 words or more counts; one bare word
+    and the usual fillers do not."""
+    t = (text or '').strip().lower().rstrip('.!')
+    return len(re.findall(r'\w+', t)) < 2 or t in ('retry', 'try again', 'test', 'testing', 'just retry', 'unpark', 'continue', 'ok', 'yes',
+                                                   'go on', 'keep going')
+
+
 def cmd_unpark(a, stages):
     t0 = time.time()
     run = load(a.dir)
     if not run or not run['parked']:
         print('unpark: nothing is parked here')
         return 1
-    if throwaway(a.reason) or throwaway(a.user_words) or a.reason.strip().lower() == a.user_words.strip().lower():
+    if throwaway(a.reason) or throwaway_reply(a.user_words) or a.reason.strip().lower() == a.user_words.strip().lower():
         print('unpark: refused. This is the USER\'s decision: ask them what to change, then give --reason (what will be different: at least 3 words) '
-              'and --user-words (their reply, quoted: at least 3 words, not the same text). The journal records both.')
+              'and --user-words (their reply, quoted as they wrote it, short is fine: "Yes, both"; not the same text). The journal records both.')
         return 2
     stage = run['stage']
     run['unparked'].append({'time': now(), 'stage': stage, 'reason': a.reason, 'user_words': a.user_words})
@@ -3956,6 +4023,10 @@ def selfcheck():
     want(foreign_files('zed', [('nexclash/engines.py', 1, 0)], {'nexclash/engines.py': ["    ('other', is_other),"]}),
          'registry line for another game not caught')
     want(foreign_files('zed', [('nexclash/zedx.py', 1, 0)], {}), 'near-name file not caught')
+    want(not foreign_files('zed', [('docs/targets.csv', 1, 1)], {}) and foreign_files('zed', [('docs/targets.csv', 2, 0)], {}),
+         'A182: the game\'s own target-list row refused, or more rows than its own passed')
+    with contextlib.redirect_stdout(io.StringIO()):
+        want(_emit(argparse.Namespace(to='0x8040'), ['x']) == 2, 'A184: `dis --to 0x8040` (an address) was taken as a file name')
     want(not foreign_files('zed', [('nexclash/zed_art.py', 5, 0), ('tools/zed_checks.py', 5, 0)], {}), 'sibling module or own check refused')
     with tempfile.TemporaryDirectory() as t:                 # a full bundle against a checkout: the shared-file edit is listed
         os.makedirs(os.path.join(t, 'nexclash'))
@@ -4075,9 +4146,10 @@ def selfcheck():
         want(go('unpark', '--reason', ' ', '--user-words', 'go on then')[0] == 2, 'unpark without a reason accepted')
         want(go('unpark', '--reason', 'x', '--user-words', 'the user said try again with the corrected probe')[0] == 2, 'throwaway reason unparked')
         want(go('unpark', '--reason', 'probe corrected so it can pass', '--user-words', 'yes')[0] == 2, 'throwaway user words unparked')
-        want(go('unpark', '--reason', 'probe corrected so it can pass', '--user-words', 'yes, try it again now')[0] == 0 and not load(tmp)['parked'],
+        want(go('unpark', '--reason', 'probe corrected so it can pass', '--user-words', 'keep going')[0] == 2, 'filler user words unparked')
+        want(go('unpark', '--reason', 'probe corrected so it can pass', '--user-words', 'Yes, both')[0] == 0 and not load(tmp)['parked'],
              'unpark failed')
-        want(load(tmp)['unparked'][-1]['user_words'] == 'yes, try it again now', "the user's words were not recorded")
+        want(load(tmp)['unparked'][-1]['user_words'] == 'Yes, both', "the user's words were not recorded")
         # an early stop: needs a reason, spends no attempt, is journaled, writes the hand-over; `next` then calls the notes leads
         att0 = dict(load(tmp)['attempts'])
         want(go('session', '--assistant', 'Asst A', '--model', 'Model small', '--tokens', '1200')[0] == 0, 'session with tokens refused')
@@ -4277,9 +4349,24 @@ def selfcheck_bulk():
         want(got.startswith('PARK colour differs') and 'colour differs' in open(os.path.join(rd, 'QUESTIONS.md'), encoding='utf-8').read(),
              'bulk A1: an out-of-scope question did not park: ' + got)
         open(ans, 'a', encoding='utf-8').write('- Effects: on the ULA\n')
-        want('changed since' in (need(_a1_standing, ctx) or ''), 'bulk A1: a changed answers file was used unrecorded')
-        go('mode', 'bulk', '--answers', ans)
+        got = need(_a1_standing, ctx) or ''
+        want('changed since' not in got and load(rd)['answers']['sha256'] == bulkmode.sha256_file(ans),
+             'bulk A1 (A177): the owner\'s changed answers file was not recorded again by itself: ' + got)
         ctx['run'] = run = load(rd)
+        # a park from the notes' words is scanned again by `check`: reworded notes clear it (A176)
+        rescan = {'A1': Stage('A1', lambda c: [Step('planted words park', fn=lambda c2: _park_question(c2, ['planted'], rescan=True))],
+                              text='Fake page\n')}
+        b1_, b2_ = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(b1_):
+            main(['-d', rd, 'check'], stages=rescan)
+            main(['-d', rd, 'check'], stages=rescan)
+        open(notes, 'w', encoding='utf-8').write(plan % 'see-through')
+        with contextlib.redirect_stdout(b2_):
+            main(['-d', rd, 'check'], stages=rescan)
+        want('UNPARKED' not in b1_.getvalue() and 'UNPARKED A1' in b2_.getvalue(),
+             'A176: a words park did not hold while the words park, or held after they were reworded: %r' % b2_.getvalue()[:200])
+        save(rd, dict(load(rd), parked=None, question=None, rescan=None))
+        open(notes, 'w', encoding='utf-8').write(plan % 'colour differs')
         # check: a park is exit 4, journaled, held on the next check and `next`; unpark clears it
         fake = {'A1': Stage('A1', lambda c: [Step('planted question', fn=lambda c2: _park_question(c2, ['is the boss a sprite?']))],
                             text='Fake page\n')}
@@ -5305,6 +5392,17 @@ def selfcheck_path():
              and toolkit_crash(['  File "/elsewhere/x.py", line 1, in f', 'KeyError: 5'], 'zed', tmp) is None
              and toolkit_crash(['Traceback (most recent call last):', '  File "/elsewhere/x.py", line 1', 'KeyError: 5'], 'zed', tmp) is None,
              'toolkit_crash: a refusal, a crash outside the checkout or a log with no traceback read as a toolkit fault')
+        os.makedirs(os.path.join(tmp, 'docs', 'records'), exist_ok=True)
+        os.makedirs(os.path.join(tmp, 'asm'), exist_ok=True)
+        rp, hp = os.path.join(tmp, 'docs', 'records', 'zed.json'), os.path.join(tmp, 'asm', 'zed_hooks.asm')
+        open(rp, 'w').write('{}'); open(hp, 'w').write('x')
+        os.utime(rp, (1000, 1000)); os.utime(hp, (2000, 2000))
+        md5l = ['OK   zed rebuild a.nex', 'FAIL zed rebuild zed_sprites.nex (got %s)' % ('ab' * 16)]
+        st1 = stale_record(md5l, 'zed', tmp)
+        st2 = stale_record(md5l + ['FAIL zed boot: planted'], 'zed', tmp)
+        os.utime(hp, (500, 500))
+        want(st1 and 'asm/zed_hooks.asm' in st1 and st2 is None and stale_record(md5l, 'zed', tmp) is None,
+             'stale_record (A164): an output-MD5 fail after a build change counted, or another fail / an unchanged build not counted: %r %r' % (st1, st2))
     except Exception as e:
         bad.append('runner crashed: %r' % e)
     finally:
@@ -5373,10 +5471,10 @@ def main(argv=None, stages=None):
     p = sub.add_parser('dis', parents=[common], help='the instructions at an address of the run\'s snapshot (free; no attempt)')
     p.add_argument('addr', help='an address, or a range LO-HI')
     p.add_argument('count', nargs='?', type=int, default=24)
-    p.add_argument('--to', help='write the lines to this file')
+    p.add_argument('--out', '--to', dest='to', metavar='FILE', help='write the lines to this FILE (not an end address: give LO-HI)')
     p = sub.add_parser('refs', parents=[common], help='every CALL, JP and 16-bit load of an address in the run\'s snapshot (free)')
     p.add_argument('addr')
-    p.add_argument('--to', help='write the lines to this file')
+    p.add_argument('--out', '--to', dest='to', metavar='FILE', help='write the lines to this FILE')
     p = sub.add_parser('name', parents=[common])
     p.add_argument('name', help='the name of the files made for the player, such as the title as a games database shows it')
     p = sub.add_parser('init', parents=[common])
