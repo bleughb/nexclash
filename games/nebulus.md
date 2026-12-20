@@ -1,5 +1,7 @@
 # Nebulus (48K, Hewson tower-climbing platform game)
 
+Techniques: none (no card: a one-sprite-per-plot overlay of two masked plotters on a frame the game rebuilds after HALT)
+
 ## Next session
 Stage: B2 redo (bulk, 2026-12-21, current defaults): overlay hooks at the stack plots 0xB7CC (objects) and 0xB67E (Pogo), hide-all at the tower redraw 0xB0A2 and in the wait screens 0x9CF4; figures solid inside the game's own mask with the mask surround in the cell's paper (outline on by default; NXC option `No figure outlines` gives the build without it); depth in draw order; ink and paper of the cell each figure is in. Beta release next; B3 (full replay) is the optional upgrade. Inputs: nebulus.z80 (md5 a9fdee5d), nebulus.rzx (md5 e3089810, 105745 frames, first 15000 surveyed). Start with: A1 (design questions), engine unknown (new engine at stage 1).
 
@@ -42,9 +44,13 @@ Moving figures: likely (97% of frames redraw pixels). GATE: CHECK, 1 CALL site n
 - Look moment 4: same level at the tower-done transition; the build's picture is an earlier instant (the tower sinking, no figure shown), the original's Pogo in the sub at the base: no figure to compare, no sprite left behind
 - Pace pass: 0x82B0
 - Approved by standing answers of 2026-12-19 (sha256 f129cded7385b0fcb5321e7527c78cff9994be034b385536cf19f647b23c563c): 2026-12-19, "your list is good"
-- Speed revisit: 2026-12-20, pace 0.99 (simulator) is below 1.00 of the original: it passes the 0.95 minimum, but the hooks are to be made faster when next open
+- Speed revisit: 2026-12-20, pace 0.99 (simulator) is below 1.00 of the original: it passes the 0.95 minimum, but the hooks are to be made faster when next open; plan: the tower redraw (0xB0A2, after the HALT) at 28 MHz in a pace window padded to the original's time less the plots' hook time (the hooks have no RAM and the alt ROM ~40 bytes free: needs a RAM page for the window state)
+- Look: agent-judged 2026-12-20, checklist a-g passed (a, b, c, d, e, f, g); 4 moments, pace 0.99 (simulator); defer-to-owner (the owner may overturn it)
+- Look: 2026-12-20, "3 looks - just process with a look - we can test later. provides sprites are a single colour that can be differentiated from the bacikground, it's ok."
+- Look owed: 2026-12-20, B2 passed on the agent-judged look (4 moments, pace 0.99 (simulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, <their words>` line clears it
 
 ## Results
+- B2 redo (2026-12-21, solid figures): verify over 20000 frames: 9619 object plots, 5262 Pogo plots, 6348 tower redraws, 6359 sprite set checks, every sprite pixel against the game's own plot (ink on a screen of 0, mask without ink on a screen of 0xFF) and both palette entries against the cell: IDENTICAL; units (object 288, Pogo 48, tower 8, wait 4) ok; 11 of 11 negative controls caught (new: outline missing, surround colour not written, Pogo shifted form read as plain words). Visible colour cells checked 82567, still a figure colour 0, original 0. `selftest --quick 2000` and `--quick 20000` PASSED. Bulk look: checklist a-g passed (see-through set for the masks' own holes only).
 - B2 (2026-12-20): verify over 6000 frames: 3493 object plots, 1428 Pogo plots, 1860 tower redraws, 4 wait screens, 4921 depth order checks, every sprite set against the game's own plot: IDENTICAL; units (object 96, Pogo 16, tower 8, wait 4) ok; 7 of 7 negative controls caught. `selftest --quick 2000` PASSED.
 - Visible colour cells (visiblecheck.report in auto): method: attribute writes of every plot event, original and hook build, over the cells each figure's pixels show in (the replay); cells checked 27093 (6000 frames); still a figure colour 0; original 0, because the plotters 0xB636 / 0xB74D store pixels only: a figure takes the tower cell's colour, so no cell ever holds a figure colour.
 - Default 1: met: both figure plotters hooked at their stack plots (0xB7CC objects from callers 0x9013 / 0x902B, 0xB67E Pogo); the open call 0xA93D is the text printer.
@@ -56,6 +62,8 @@ Moving figures: likely (97% of frames redraw pixels). GATE: CHECK, 1 CALL site n
 - Not covered: Pogo's lift bar (drawn after 0xB6FB) stays the ULA's; whatever the screens behind the wait routine draw stays the original's ULA drawing, sprites off (standing answer d); Pogo's shots and flashing objects follow the plotters they use (effects as the original).
 
 ## Pace
+- B2 redo (2026-12-21): 331 / 327 passes, 0.99 (no keys and held K:LEFT,K:FIRE); busy T a pass 228622 -> 238954 (the mask plane costs more: 0.98 before the empty-byte skip). Per hook over 20000 frames (28 MHz T): object 9619 calls, 0.48 a frame (worst 5), 36181 T a call, 228 pattern bytes; Pogo 5262, 0.26 (worst 1), 55409 T, 477 bytes (the shifted form is 32 pixels wide: 4 patterns); tower 2747 T; wait 2741 T; worst frame 236448 T (29556 at 3.5 MHz), 1664 pattern bytes.
+- Blitter evaluation (B2 redo): CPU: about 230 pattern bytes a frame (worst 1664) in blocks of 128, each built from two image planes (mask, ink) by shifts: no byte copy DMA could do; below the crossover.
 - Pace report (toolkit simulator, 1500 frames, start key 0, pass 0x82B0): no keys 331 / 327 passes, 0.99; held K:LEFT,K:FIRE 0.99; busy T a pass 228622 -> 234304. The IM 2 handler (0x83CA) only does EI / RETI: interrupts just wake the HALT, so a longer DI inside a plot cannot slow a game clock or music.
 - Per hook over 6000 frames (T counted by the simulator; the hooks run at 28 MHz, so / 8 for 3.5 MHz time): object 3493 calls, 0.58 a frame (worst 5), 20109 T a call, 231 pattern bytes a call; Pogo 1428, 0.24 (worst 1), 20754 T, 256 bytes; tower 1860, 0.31 (worst 1), 2747 T, 0 bytes; wait 4, 2741 T, 0 bytes; worst frame 120113 T (15014 at 3.5 MHz), 1408 pattern bytes.
 - Blitter evaluation: CPU: 196 pattern bytes a frame (worst 1408) in blocks of 128 (one 4-bit 16x16 pattern), each byte expanded from the game's 1-bit image through a nibble table, which DMA cannot do (it moves bytes, no bitmap expansion: docs/DDMA.md 12-25); no copy or fill in the hooks; below the crossover.
@@ -97,3 +105,4 @@ Moving figures: likely (97% of frames redraw pixels). GATE: CHECK, 1 CALL site n
 - A0: survey + aim + notes, 2026-12-19.
 - A1: design from the code (plotters 0xB636, 0xB74D; tower 0xB0A2), bulk mode, 2026-12-19.
 - 2026-12-19 stage 0 (intake: survey, gate, notes).
+- 2026-12-21 stage B2 (B2 redo: solid figures inside the game's mask with the paper surround, outline NXC option, see-through only through the masks' own holes, 11 negatives): about 110 tool calls, 2 user rounds, survey skipped: B2 redo: the stage-0 survey stands.

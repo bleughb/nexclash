@@ -73,8 +73,7 @@
  },
  "checks": [
   "asm2profile:nebulus"
- ],
- "techniques": [],
+ ],
  "feasibility": {
   "pacing": {
    "evidence": [
@@ -94,13 +93,35 @@
   "next_experiment": "hardware: the figures show in front of the tower, exit 0"
  },
  "results": [
-  {
-   "application": "nebulus.figures",
+  {
    "check": "the sprite layer against the game's own plot at every plot, hidden at every tower redraw",
    "scope": "the recording",
    "evidence": "games/nebulus.md#results",
    "status": "pass",
    "build": "39cd9d98"
   }
- ]
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "39cd9d980d7e1542e790f38b4753a2f3",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
 }
