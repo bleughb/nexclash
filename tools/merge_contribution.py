@@ -15,7 +15,8 @@ appended registry lines, the generated views and shared lesson cards are taken. 
 requirements, shared engine code) is printed under "Needs a maintainer decision" and refused, unless you name that exact
 path with --allow-shared after reading the contributed file. Never allowed by any flag: compiled or executable files,
 anything not text, git-ignored paths, .git* names, case clashes, hostile names, a game's notes whose look is owed (a bulk run's
-B2 with no `- Look:` line of the owner yet: docs/BULK.md). Review the branch diff before running
+B2 with no `- Look:` line of the owner yet: docs/BULK.md), a new [card]/[tool]/[kb]/[doc] lesson whose target the zip
+leaves unchanged (docs/LEARNING.md 3). Review the branch diff before running
 any python from it; a new engine is arbitrary code by design: first run it in a sandbox (docs/MAINTAIN.md says what counts).
 """
 import argparse
@@ -334,6 +335,22 @@ def decide(meta, files, allow):
     return hard, needs, allowed
 
 
+def unreached_lessons(files):
+    """docs/LEARNING.md 3: a new [card]/[tool]/[kb]/[doc] lesson in the game's notes whose shared target the zip does not
+    change stays buried in one game: refused. -> problems."""
+    import learncheck
+    root = Path(ROOT).resolve()
+    new = {p.relative_to(root).as_posix(): d for p, d in files.items()}
+    bad = []
+    for rel, data in sorted(new.items()):
+        if fnmatch.fnmatch(rel, 'games/*.md'):
+            old = Path(ROOT, rel).read_text(encoding='utf-8') if Path(ROOT, rel).is_file() else ''
+            bad += learncheck.unreached(rel, old, data.decode('utf-8', 'replace'), set(new))
+        elif fnmatch.fnmatch(rel, 'docs/kb/lessons/*.json') and not Path(ROOT, rel).is_file():
+            bad += [x for x in [learncheck.machine_problem(rel, data.decode('utf-8', 'replace'))] if x]
+    return bad
+
+
 def print_decisions(hard, needs):
     if needs:
         print('Needs a maintainer decision (files that are not this game\'s own; read each contributed file, then name it with '
@@ -378,9 +395,12 @@ def main(argv=None):
     with zipfile.ZipFile(archive_path) as archive:
         meta, branch, files = validate(archive, a.branch)
         hard, needs, allowed = decide(meta, files, allow)
-        if hard or needs:
+        reach = unreached_lessons(files)
+        for why in reach:
+            print('Refused: ' + why)
+        if hard or needs or reach:
             print_decisions(hard, needs)
-            raise Refused('%d file(s) refused; nothing was written and nothing from the zip was run' % (len(hard) + len(needs)))
+            raise Refused('%d file(s) refused; nothing was written and nothing from the zip was run' % (len(hard) + len(needs) + len(reach)))
         import merge_knowledge        # the same check and page as `merge_knowledge.py BUNDLE`; refuses a bundle with no lessons
         merge_knowledge.check_full(archive, meta, ROOT)
     previous = git('branch', '--show-current') or git('rev-parse', 'HEAD')

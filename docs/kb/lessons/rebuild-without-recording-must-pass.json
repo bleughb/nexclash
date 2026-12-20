@@ -1,7 +1,7 @@
 {
  "id": "lesson.rebuild-without-recording-must-pass",
  "kind": "pitfall",
- "claim": "An engine's auto must return PASSED on a rebuild with no recording (the record's rebuild recipe): a FAILED auto skips the CLI's later steps such as automap_off, so rebuild and verify MD5s differ.",
+ "claim": "An engine's auto must PASS on a rebuild with no recording (the record's rebuild, as mkrecord runs it): a FAILED auto blocks the record and skips later steps such as automap_off; stale generated views fail it too until records views runs.",
  "evidence": [
   {
    "game": "games/hard_drivin.md",
@@ -20,6 +20,11 @@
    "text": "left builds without the automap-off start",
    "quote": "left builds without the automap-off start",
    "shown_on": "simulator"
+  },
+  {
+   "game": "notes",
+   "text": "mkrecord's rebuild ran auto with no recording: an auto that needs one stopped the record (\"the rebuild failed\"); stale generated views failed it until python -m nexclash.records views ran.",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",
@@ -32,7 +37,9 @@
   "automap",
   "md5",
   "selftest",
-  "passed"
+  "passed",
+  "mkrecord",
+  "generated views"
  ],
  "review": "extracted",
  "as_of": "0.1.7"
