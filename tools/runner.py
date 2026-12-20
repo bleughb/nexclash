@@ -2932,15 +2932,19 @@ def cmd_init(a, stages):
         if getattr(a, key, None) and not os.path.isfile(getattr(a, key)):
             print('init: the %s %s is not a file' % (what, getattr(a, key)))
             return 2
+    adopt = getattr(a, 'adopt', False)
+    if adopt and (a.path != 'maintainer' or start == next(iter(stages))):
+        print('init: --adopt is the maintainer path for a game already on the branch: give --path maintainer and --start B1 (or later)')
+        return 2
     known = _converted_game(a.snapshot) if a.snapshot and a.path != 'maintainer' else None
     if known:
         print('init: this snapshot is the game the toolkit already converts (%s). No survey is needed: python nexclash.py patch %s '
               'makes your .nxc (add --nex for the .nex files). Nothing was created here.' % (known, a.snapshot))
         return 2
     why = _slug_taken(a.slug)
-    if why:
+    if why and not adopt:
         print('init: the name %s %s. Give a longer one after `init`, such as %s_48k for a 48K edition (or `python nexclash.py auto` '
-              'if this IS that game)' % (a.slug, why, a.slug))
+              'if this IS that game; a maintainer resuming it on its branch: `--path maintainer --start B1 --adopt`)' % (a.slug, why, a.slug))
         return 2
     os.makedirs(folder, exist_ok=True)
     run = {'game': a.slug, 'path': a.path, 'stage': start, 'attempts': {k: 0 for k in stages}, 'fails': {},
@@ -2950,6 +2954,8 @@ def cmd_init(a, stages):
         run['clean'] = os.path.abspath(a.clean)
     if a.name:
         run['name'] = a.name
+    if adopt:
+        run['adopted'] = bool(why)                   # the record or engine was already there (resumed on its branch)
     if getattr(a, 'assistant', None) or getattr(a, 'model', None):
         ses, why = new_session(run, a.assistant, a.model)
         if why:
@@ -4395,6 +4401,15 @@ def selfcheck_user():
             with contextlib.redirect_stdout(io.StringIO()):
                 code13 = cmd_init(ns13, STAGES)
             want(code13 == 0 and os.path.exists(os.path.join(run13, 'RUN.json')), 'init: an unknown snapshot was refused')
+            got13 = []                                   # a game already on the branch: refused, unless a maintainer adopts it
+            for k13, (path13, start13, adopt13) in enumerate((('maintainer', 'B1', False), ('maintainer', 'B1', True),
+                                                             ('contributor', 'B1', True), ('maintainer', None, True))):
+                ns = argparse.Namespace(dir=os.path.join(run13, 'a%d' % k13), slug='zed', snapshot=None, rzx=None, name=None,
+                                        path=path13, start=start13, assistant=None, model=None, adopt=adopt13)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    got13.append(cmd_init(ns, STAGES))
+            want(got13 == [2, 0, 2, 2] and (load(os.path.join(run13, 'a1')) or {}).get('adopted') is True,
+                 'init --adopt: a taken game on the maintainer path: %r' % got13)
         finally:
             globals()['ROOT'] = saved13
             shutil.rmtree(t13, ignore_errors=True)
@@ -4928,6 +4943,8 @@ def main(argv=None, stages=None):
     p.add_argument('--path', choices=('contributor', 'maintainer'), default='contributor')
     p.add_argument('--start', help='first stage (default A0, the true beginning); a maintainer who already has games/<slug>.md, the sites '
                    'and a branch starts at B1')
+    p.add_argument('--adopt', action='store_true', help='maintainer path, --start B1 or later: resume a game whose record or engine '
+                   'already exists on this branch (init refuses a taken name otherwise)')
     p.add_argument('--snapshot')
     p.add_argument('--rzx')
     p.add_argument('--clean', help='a clean dump of the game (not from a recording): A0 compares the code with a snapshot taken from '
