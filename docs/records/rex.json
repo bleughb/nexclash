@@ -1,0 +1,392 @@
+{
+ "name": "rex",
+ "game": "Rex (128K)",
+ "doc": "rex.md",
+ "engine": "rex",
+ "reference": "rex",
+ "inputs": {
+  "snapshot": {
+   "name": "rex.z80",
+   "md5": "5645f738cec607b34cecba2ae114e038",
+   "path": "rex/rex.z80",
+   "note": "the recording's own starting snapshot (bulk batch_001; md5 5645f738)"
+  },
+  "recordings": [
+   {
+    "name": "rex.rzx",
+    "md5": "b07485eeed02f3e88b2ba1701fbac653",
+    "path": "rex/rex.rzx",
+    "role": "verify: a play through phase two to the end message (41776 frames)",
+    "played_by": "unconfirmed"
+   }
+  ]
+ },
+ "modules": [
+  "rex"
+ ],
+ "own_modules": [
+  "rex"
+ ],
+ "data": [
+  "asm/rex_hooks.asm",
+  "docs/profiles/rex.json",
+  "docs/sites/rex.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "rex.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto: the replay with registers (R included) and RAM at every hook run; the sprite layer against the plotted figures and their colour rule at every commit; sprites off at windows and screen clears; visible colour cells; unit tests and 5 negative controls (one a stale pattern cache)"
+ },
+ "outputs": {
+  "plain": {
+   "file": "rex.nex",
+   "md5": "41095aa97441cd2a6210c22b09deb9b8"
+  },
+  "sprites": {
+   "file": "rex_sprites.nex",
+   "md5": "36830e0af73034efad7444c3eb497a8d"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Rex (128K)",
+  "engine_col": "rex (rex.md)",
+  "build": "rex_sprites.nex (the player and enemies as sprites over the copied screen)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:rex"
+ ],
+ "techniques": [
+  {
+   "application": "rex.figures",
+   "id": "patch.scratch-redirect",
+   "revision": 2,
+   "target": "the figure plotter 0xB296: stores NOP, figures recorded and shown as sprites at the copier tail",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/rex.md#pace"
+   ],
+   "coverage": "the pace report, original against converted",
+   "result": "see games/rex.md Pace"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/rex.md#feasibility-a1-playbook-3d-engine-unknown"
+   ],
+   "coverage": "every back buffer reader in the recording",
+   "result": "only the read half of the plots and the copier read the buffer"
+  },
+  "decision": "sprites over the copied screen (scratch redirect: plotter stores NOP)",
+  "next_experiment": "hardware: the figures show over the rooms, exit 0"
+ },
+ "results": [
+  {
+   "application": "rex.figures",
+   "check": "the sprite layer against the plotted figures and the colour rule at every commit, hidden at every window and screen clear",
+   "scope": "the recording",
+   "evidence": "games/rex.md#results",
+   "status": "pass",
+   "build": "36830e0a"
+  }
+ ],
+ "finish_proof": {
+  "made": "2026-12-20",
+  "from": [
+   {
+    "name": "rex.rzx",
+    "md5": "b07485eeed02f3e88b2ba1701fbac653"
+   }
+  ],
+  "build": {
+   "plain": "41095aa97441cd2a6210c22b09deb9b8",
+   "sprites": "36830e0af73034efad7444c3eb497a8d"
+  },
+  "limits": {
+   "states": 6,
+   "frames": 500,
+   "total": 2400
+  },
+  "sites": {
+   "recording": 6,
+   "proof": 6,
+   "of": 6
+  },
+  "pack": {
+   "name": "rex_finish_proof.tar.xz",
+   "md5": "4a6403d04c305ef1f54e54d53e593125",
+   "path": "rex/rex_finish_proof.tar.xz",
+   "bytes": 40008
+  },
+  "states": [
+   {
+    "name": "rex_fp1.z80",
+    "md5": "8dfc53bc87dc80ba8f06c18374235396",
+    "from": "rex.rzx",
+    "at": 251,
+    "frames": 500,
+    "keys": "wait 11, 4 1, wait 63, Y 1, wait 176, 0 5, wait 36, 0 6, wait 65, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 2, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 2, 7 1, wait 3, 7 1, wait 3, 7 1, wait 2, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 22, 6 1, wait 24, 7 1, wait 3, 7 1, wait 4, 8 1, wait 1",
+    "hashes": [
+     "4ecd1730b1e2",
+     "4ecd1730b1e2",
+     "5a1f7d5e6caa",
+     "9f6218454c73",
+     "2c81be8c04f7"
+    ]
+   },
+   {
+    "name": "rex_fp2.z80",
+    "md5": "af41610e638c51551dc9cd2b31762ff6",
+    "from": "rex.rzx",
+    "at": 23751,
+    "frames": 500,
+    "keys": "wait 6, 9 1, wait 3, 9 1, wait 2, 9 1, wait 3, 9 1, wait 3, 9 1, wait 14, 0 1, wait 6, 0 1, wait 4, 0 1, wait 7, 0 1, wait 31, 6 1, wait 2, 6 1, wait 3, 6 1, wait 3, 6+9 1, wait 3, 6+9 1, wait 2, 6+9 1, wait 3, 6+9 1, wait 3, 6+9 1, wait 3, 9 1, wait 32, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7+9 1, wait 2, 7+9 1, wait 3, 7+9 1, wait 3, 7+9 1, wait 2, 7+9 1, wait 3, 7+9 1, wait 2, 7+9 1, wait 3, 7+9 1, wait 3, 7 1, wait 2, 7 1, wait 3, 7 1, wait 2, 7 1, wait 17, 6 1, wait 3, 6+9 1, wait 2, 6+9 1, wait 3, 6+9 1, wait 2, 6+9 1, wait 3, 6+9 1, wait 3, 6+9 1, wait 2, 6+9 1, wait 3, 6+9 1, wait 2, 6+9 1, wait 3, 6 1, wait 3, 6 1, wait 2, 6 1, wait 3, 6 1, wait 64, 7 1, wait 2, 7 2, wait 2, 7+9 1, wait 3, 7+9 1, wait 2, 7+9 1, wait 3, 7+9 1, wait 2, 7+9 1, wait 35, 9 1, wait 2, 9 1, wait 3, 9 1, wait 2, 9 1, wait 3, 9 1, wait 2, 9 1, wait 3, 9 1, wait 56, 9 1, wait 32",
+    "hashes": [
+     "2050e7bd2a9a",
+     "0a467fa6afdd",
+     "a3795042a274",
+     "907f881deea0",
+     "7fb543c7a86d"
+    ]
+   },
+   {
+    "name": "rex_fp3.z80",
+    "md5": "ecc8aeca59cade2f9e36da223b451be6",
+    "from": "rex.rzx",
+    "at": 6501,
+    "frames": 500,
+    "keys": "wait 49, 9 1, wait 3, 9 1, wait 3, 9 1, wait 7, 0 1, wait 8, 0 1, wait 8, 0 1, wait 9, 0 1, wait 3, 0 1, wait 4, 0 1, wait 17, 6 1, wait 4, 6 1, wait 3, 6 1, wait 4, 6 1, wait 3, 6 1, wait 3, 6 1, wait 4, 6 1, wait 3, 6 1, wait 16, 6 1, wait 37, 6 1, wait 4, 6 1, wait 3, 6 1, wait 3, 6 1, wait 7, 9 1, wait 3, 9 1, wait 3, 9 1, wait 3, 9 1, wait 3, 9 1, wait 3, 9 1, wait 3, 9 1, wait 16, 9 1, wait 3, 9 1, wait 3, 9 1, wait 3, 9 1, wait 3, 9 1, wait 3, 9 1, wait 28, 9 1, wait 4, 9 1, wait 68, 9 1, wait 60, 9 1, wait 3, 9 1, wait 3, 9 1, wait 3, 9 1, wait 3, 9 1, wait 31",
+    "hashes": [
+     "f32924715bf4",
+     "028515afd3a7",
+     "c4299830ba03",
+     "02f4ff526b12",
+     "c533a20a0b38"
+    ]
+   },
+   {
+    "name": "rex_fp4.z80",
+    "md5": "1a0f614fca7e6fb4d93be222e28a7d53",
+    "from": "rex.rzx",
+    "at": 13251,
+    "frames": 500,
+    "keys": "wait 1, 0 1, wait 12, 0 1, wait 35, 0 2, wait 25, 7 1, wait 3, 7 2, wait 3, 7+9 1, wait 3, 7+9 1, wait 3, 7+9 1, wait 3, 7+8 1, wait 3, 7+8 1, wait 4, 7 1, wait 3, 7 1, wait 3, 7 1, wait 4, 7 1, wait 4, 7 1, wait 3, 7 1, wait 3, 7 1, wait 4, 7 1, wait 4, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 4, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 4, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 4, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7+9 1, wait 3, 7+9 1, wait 3, 7+9 1, wait 3, 7+9 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 2, 7 2, wait 2, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 22, 7 2, wait 2, 7 1, wait 7, 8 1, wait 2, 8 1, wait 3, 8 1, wait 10, 0 1, wait 2, 0 1, wait 7, 0 1, wait 6, 0 1, wait 7, 0 1, wait 7, 0 1, wait 7, 0 1, wait 15, 0 1, wait 7, 0 1, wait 7, 0 1, wait 7, 0 1, wait 19, 0 1, wait 7, 0 1, wait 7",
+    "hashes": [
+     "1ef4800f2432",
+     "029473f931a2",
+     "ff2589effbd9",
+     "ebd670daf733",
+     "15a51397899a"
+    ]
+   },
+   {
+    "name": "rex_fp5.z80",
+    "md5": "2b089c2f37c3ccd564bddc1a7a48f065",
+    "from": "rex.rzx",
+    "at": 18251,
+    "frames": 400,
+    "keys": "wait 6, 0 2, wait 7, 0 2, wait 13, 0 1, wait 14, 0 1, wait 4, 0 1, wait 8, 0 1, wait 8, 0 2, wait 7, 0 2, wait 7, 0 2, wait 12, 0 1, wait 18, 7 1, wait 3, 7 1, wait 4, 7 1, wait 3, 7+9 1, wait 3, 7+9 1, wait 3, 7+9 1, wait 3, 7+9 1, wait 3, 7+9 1, wait 2, 7+9 1, wait 3, 7+9 1, wait 3, 7+9 1, wait 2, 7+9 1, wait 3, 7+9 1, wait 2, 7+9 1, wait 3, 7+9 1, wait 2, 7+9 1, wait 3, 7+9 1, wait 2, 7+9 1, wait 3, 7+9 1, wait 3, 7+9 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 2, 7 1, wait 3, 7 1, wait 3, 7 1, wait 3, 7 1, wait 58, 7+9 1, wait 3, 7+9 1, wait 3, 7+9 1, wait 3, 7+9 1, wait 2, 7+9 1, wait 3, 7+9 1, wait 3, 7+9 1, wait 2, 7 1, wait 18, 9 1, wait 2, 9 1, wait 3, 9 1, wait 3, 9 1, wait 2, 9 1, wait 3, 9 1, wait 17, 9 1, wait 3, 9 1, wait 3, 9 1, wait 2, 9 1, wait 3, 9 1, wait 3, 9 1, wait 2, 9 1, wait 19",
+    "hashes": [
+     "f1efefcca522",
+     "b2e40736d963",
+     "77b270eef667",
+     "00b79f48bd25"
+    ]
+   }
+  ],
+  "expect": {
+   "checks": {
+    "visible colour cells": [
+     "pass",
+     null
+    ],
+    "negative controls": [
+     "pass",
+     5
+    ],
+    "rom_paths": [
+     "pass",
+     null
+    ]
+   },
+   "report": {
+    "Verify: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "Verify: plots #": [
+     2633
+    ],
+    "Verify: commits #": [
+     537
+    ],
+    "Verify: # buffer bytes kept out": [
+     50746
+    ],
+    "Verify: # sprite pixels compared": [
+     124858
+    ],
+    "Verify: most sprites #": [
+     85
+    ],
+    "Verify: hook T total #": [
+     13930855
+    ],
+    "Verify: hook T per call: {'p': #": [
+     20949
+    ],
+    "Verify: 'c': #": [
+     5755
+    ],
+    "Verify: 'h': #}": [
+     109876
+    ],
+    "Verify: extra over the original: {'p': #": [
+     2188
+    ],
+    "Verify: worst calls a frame: {'p': #": [
+     32
+    ],
+    "Verify: extra T a frame: mean #": [
+     7824
+    ],
+    "Verify: worst # (of # T a 128K frame)": [
+     75358,
+     354540
+    ],
+    "Verify: pattern bytes a frame: mean #": [
+     1439
+    ],
+    "Verify: worst #": [
+     10880
+    ],
+    "Verify: colours: # figure colour sets checked": [
+     661
+    ],
+    "Verify: figures over one ink #": [
+     1752
+    ],
+    "Verify: over more than one ink (white) #": [
+     861
+    ],
+    "Verify: hides # window": [
+     3
+    ],
+    "Verify: # clear (sprites on at a hide #)": [
+     1,
+     0
+    ],
+    "Visible: cells checked #": [
+     9454
+    ],
+    "Visible: still a figure colour #": [
+     0
+    ],
+    "Unit: # cases (collected states x # speeds)": [
+     120,
+     20
+    ],
+    "Unit: # hide cases (sprites #-# shown first)": [
+     12,
+     0,
+     315
+    ],
+    "Negative: sprites never shown: # failures": [
+     1060
+    ],
+    "Negative: figures left in the buffer: # failures": [
+     2487
+    ],
+    "Negative: R not handed back: # failures": [
+     810
+    ],
+    "Negative: sprites left on over windows: # failures": [
+     12
+    ],
+    "Negative: stale pattern cache: # failures": [
+     532
+    ],
+    "Verify: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "Verify: 'c': #}": [
+     39860
+    ],
+    "Verify: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "Verify: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "Verify: finish_proof_5.rzx # frames": [
+     400
+    ],
+    "ROM paths: rex.nex: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "ROM paths: # ROM bytes used": [
+     0
+    ],
+    "ROM paths: rex.nex: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "ROM paths: WARNING: the game reads # printer buffer bytes before writing them": [
+     358
+    ],
+    "ROM paths: PC #": [
+     387268
+    ],
+    "ROM paths: frame #): keep_printer_buffer (BRIEFING C2 ##)": [
+     20,
+     288
+    ],
+    "ROM paths: rex.nex: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "ROM paths: rex.nex: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "ROM paths: rex.nex: finish_proof_5.rzx # frames": [
+     400
+    ],
+    "ROM paths: rex_sprites.nex: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "ROM paths: rex_sprites.nex: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "ROM paths: rex_sprites.nex: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "ROM paths: rex_sprites.nex: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "ROM paths: rex_sprites.nex: finish_proof_5.rzx # frames": [
+     400
+    ]
+   }
+  }
+ }
+}
