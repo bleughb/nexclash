@@ -29,7 +29,7 @@
   },
   {
    "game": "games/dun_darach.md",
-   "text": "Solid inside the mask from the game's own AND-OR draw: run over a 0x00 scratch buffer it gives the ink plane, over 0xFF it gives mask OR graphic whose 0 bits are the paper (body and surround); index 1 ink, 2 paper, 0 see-through reproduces the original, and the verifier replays the original with the buffer read as 0x00 and 0xFF for the expected planes.",
+   "text": "The game's own AND-OR draw run over a 0x00 scratch buffer gives the ink plane and over 0xFF mask OR graphic, whose 0 bits are the paper (body and surround); index 1 ink, 2 paper, 0 see-through; the verifier replays the original with the buffer read as 0x00 and 0xFF.",
    "quote": "over a scratch buffer of 0x00 gives the ink plane and over 0xFF gives mask OR graphic",
    "shown_on": "simulator"
   }

@@ -14,6 +14,12 @@
    "text": "A turbo limiter running the game frame with interrupts off loses the interrupts a long frame spans; recovered from raster wraps sampled by the hooks and credited to the limiter (verify + 9 unit cases + control; hardware not yet).",
    "shown_on": "simulator",
    "quote": "A turbo limiter running the game frame with interrupts off loses the"
+  },
+  {
+   "game": "games/dun_darach.md",
+   "text": "An isr stub at the state page's 0x0038 notes an interrupt taken inside a hook and LEAVE runs the ROM handler (RST 0x38): no interrupt lost, and pace with Z held went 0.95 to 0.99 (simulator).",
+   "quote": "keeps every frame interrupt with the hooks' interrupts on",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",
