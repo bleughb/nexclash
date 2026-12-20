@@ -1,0 +1,460 @@
+{
+ "name": "ranarama",
+ "game": "Ranarama (48K)",
+ "doc": "ranarama.md",
+ "engine": "ranarama",
+ "reference": "ranarama",
+ "inputs": {
+  "snapshot": {
+   "name": "ranarama.z80",
+   "md5": "45c83c357784e36c1ea8ced9b114364c",
+   "path": "ranarama/ranarama.z80",
+   "note": "the recording's own starting snapshot, as given to the runner (init --snapshot)"
+  },
+  "recordings": [
+   {
+    "name": "ranarama.rzx",
+    "md5": "797969bb86168e3e17accf33a9035887",
+    "path": "ranarama/ranarama.rzx",
+    "role": "verify: a person's play from the title through several rooms and the rune screens"
+   }
+  ]
+ },
+ "modules": [
+  "ranarama"
+ ],
+ "own_modules": [
+  "ranarama"
+ ],
+ "data": [
+  "asm/ranarama_hooks.asm",
+  "docs/profiles/ranarama.json",
+  "docs/sites/ranarama.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "ranarama.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 4,
+  "note": "auto: at every hook site the original and the patched code from the same replay state: every register (R and AF' included) and memory, figure sprite pixels and colours against the plotter's two-fill truth and the screen cell colours, the screen after each window copy, room hides; unit sweeps of random colour cells; six negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "ranarama.nex",
+   "md5": "ac70ac074091f76c6468fb868f2ee569"
+  },
+  "sprites": {
+   "file": "ranarama_sprites.nex",
+   "md5": "ddeef6e2d21f006f800d857df2a2b23b"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Ranarama (48K)",
+  "engine_col": "ranarama (ranarama.md)",
+  "build": "ranarama_sprites.nex (the figures as sprites in their screen cell's colours, over the unchanged scenery)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "B3: the full replay, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:ranarama"
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/ranarama.md#build-b1"
+   ],
+   "coverage": "the recording, first 20000 frames",
+   "result": "hooks 314.2M T against the original 321.8M over 20000 frames (0.98); figure hook 6383 T a call against 6795, copy hook 24987 against 24315"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/ranarama.md#build-b1"
+   ],
+   "coverage": "every plotter caller",
+   "result": "the work buffer stays the game's own, so any read-back is exact; the copier reads the clean copy"
+  },
+  "decision": "figures as sprites over the unchanged scenery",
+  "next_experiment": "hardware: the figures show in their cell colours, exit 0"
+ },
+ "finish_proof": {
+  "made": "2026-12-20",
+  "from": [
+   {
+    "name": "ranarama.rzx",
+    "md5": "797969bb86168e3e17accf33a9035887"
+   }
+  ],
+  "build": {
+   "plain": "ac70ac074091f76c6468fb868f2ee569",
+   "sprites": "ddeef6e2d21f006f800d857df2a2b23b"
+  },
+  "limits": {
+   "states": 6,
+   "frames": 500,
+   "total": 2400
+  },
+  "sites": {
+   "recording": 3,
+   "proof": 3,
+   "of": 6
+  },
+  "pack": {
+   "name": "ranarama_finish_proof.tar.xz",
+   "md5": "f9dfd9f4deb6db008706ebd812b54191",
+   "path": "ranarama/ranarama_finish_proof.tar.xz",
+   "bytes": 37744
+  },
+  "states": [
+   {
+    "name": "ranarama_fp1.z80",
+    "md5": "da407070cdcdb7b001e2df94e1329cae",
+    "from": "ranarama.rzx",
+    "at": 79808,
+    "frames": 500,
+    "keys": "wait 4, N 1, wait 28, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 22, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M+Z 1, wait 2, M+Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 21, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, M+Z 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M+Z 1, wait 1, M+Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, N+Z 1, wait 1, N+Z 1, wait 1, N+Z 1, wait 1, N+Z 1, wait 1, N+Z 1, wait 2, N 1, wait 1, N 1, wait 1, N 1, wait 1, N 1, wait 1, N 1, wait 1, N 1, wait 2, N 1, wait 1, N 1, wait 1, N+Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, N 1, wait 1, N 1, wait 1, N 1, wait 1, N 1, wait 1, N 1, wait 1, N 1, wait 1, N+Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, M+Z 1, wait 1, M+Z 1, wait 2, M+Z 1, wait 1, M+Z 1, wait 1, M+Z 1, wait 2, M+Z 1, wait 1, M+Z 1, wait 1, M+Z 1, wait 2, M+Z 1, wait 1, M+Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 21, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 2, Z 1, wait 2, Z 1, wait 1, Z 1, wait 5, L 1, wait 1, L 1, wait 2, L 1, wait 2, L 1, wait 1, L 1, wait 2, L 1, wait 1, L 1, wait 56, Z 1, wait 16, Z 1, wait 3, Z 1, wait 13",
+    "hashes": [
+     "eb16322d0152",
+     "6ef4d7d94abb",
+     "205014cca101",
+     "6fcf5affdefb",
+     "dc3e2b38b375"
+    ]
+   },
+   {
+    "name": "ranarama_fp2.z80",
+    "md5": "8e62ea2f01240f314b68942e14c748e8",
+    "from": "ranarama.rzx",
+    "at": 32251,
+    "frames": 500,
+    "keys": "wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 23, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, Z 1, wait 1, Z 1, wait 6, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 24, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 2, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M+Z 1, wait 1, M+Z 1, wait 2, M+Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, M+Z 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 22, M 1, wait 2, M 1, wait 15, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 8, L 1, wait 1, L 1, wait 1, L 1, wait 1, L 1, wait 1, L 1, wait 88, L 1, wait 26, L 1, wait 1, L 1, wait 10, L 1, wait 44",
+    "hashes": [
+     "a36376bc5b43",
+     "e41b827bec12",
+     "4876de6904f4",
+     "a6b4f8d98484",
+     "7e60fdc04287"
+    ]
+   },
+   {
+    "name": "ranarama_fp3.z80",
+    "md5": "70ffba63fdf69af59e8461bd687e30da",
+    "from": "ranarama.rzx",
+    "at": 220501,
+    "frames": 500,
+    "keys": "wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M+Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 22, Z 1, wait 2, L+Z 1, wait 1, L+Z 1, wait 2, L+Z 1, wait 2, L+Z 1, wait 1, L+Z 1, wait 2, L+Z 1, wait 2, L+Z 1, wait 1, L+Z 1, wait 2, L+Z 1, wait 2, L+Z 1, wait 2, Z 1, wait 2, Z 1, wait 2, Z 1, wait 2, Z 1, wait 2, Z 1, wait 2, Z 1, wait 2, Z 1, wait 2, Z 1, wait 2, Z 1, wait 2, Z 1, wait 2, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 22, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 2, wait 2, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, L+Z 1, wait 1, L+Z 1, wait 2, L+Z 1, wait 2, L+Z 1, wait 2, L+Z 1, wait 2, Z 1, wait 2, Z 1, wait 2, Z 1, wait 2, Z 1, wait 2, Z 1, wait 2, Z 1, wait 2, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 2, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, Z 1, wait 22, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, N 1, wait 2, N 1, wait 1, L+N 1, wait 2, L+N 1, wait 2, L+N 1, wait 1, L+N 1, wait 2, L+N 1, wait 2, L+N 1, wait 2, L+N 1, wait 1, L+N 1, wait 2, L+N 1, wait 2, L+N 1, wait 2, L+N 1, wait 2, L+N 1, wait 2, L+N 1, wait 2, L+N 1, wait 2, L+N 1, wait 2, N 1, wait 2, N 1, wait 2, N 1, wait 2, N 1, wait 2, N 1, wait 1, N 1, wait 2, N 1",
+    "hashes": [
+     "b609f83d669c",
+     "56858be2082c",
+     "cf79ae9c5fc1",
+     "27451f433843",
+     "cf3cf5b62b8f"
+    ]
+   },
+   {
+    "name": "ranarama_fp4.z80",
+    "md5": "9258e82761e6fde277a84a1fbd487d68",
+    "from": "ranarama.rzx",
+    "at": 272751,
+    "frames": 500,
+    "keys": "wait 2, N 1, wait 3, N 1, wait 2, N 1, wait 1, N 1, wait 2, N 1, wait 1, N+Z 1, wait 2, N+Z 1, wait 1, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 2, Z 1, wait 1, Z 1, wait 2, Z 1, wait 2, Z 1, wait 2, Z 1, wait 32, N 1, wait 1, N 1, wait 2, N 1, wait 2, N 1, wait 1, N 1, wait 23, N 1, wait 1, L+N 1, wait 1, L+N 1, wait 101, L 1, wait 15, L 1, wait 134, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 1, A 1, wait 2, A 1, wait 1, A 1, wait 1, A 1, wait 1, L 1, wait 1, L 1, wait 1, L 1, wait 1, L 1, wait 1, L 1, wait 1, L 1, wait 1, L 1, wait 1, L 1, wait 99",
+    "hashes": [
+     "83af21961939",
+     "29b1705b3095",
+     "12dc2df1a839",
+     "3ac25a33497f",
+     "cc20a38d61d5"
+    ]
+   },
+   {
+    "name": "ranarama_fp5.z80",
+    "md5": "d470899b741770c9b7398e56ba831d9d",
+    "from": "ranarama.rzx",
+    "at": 118251,
+    "frames": 400,
+    "keys": "wait 1, M+Z 1, wait 1, M+Z 1, wait 2, M+Z 1, wait 1, M+Z 1, wait 1, Z 1, wait 4, A 1, wait 1, A 1, wait 2, A 1, wait 1, A 1, wait 1, A 1, wait 2, A 1, wait 1, A 1, wait 1, A 1, wait 4, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 1, Z 1, wait 2, M+Z 1, wait 1, M+Z 1, wait 1, M+Z 1, wait 1, M+Z 1, wait 1, M+Z 1, wait 1, M+Z 1, wait 2, M+Z 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 10, L 1, wait 1, L 1, wait 1, L 1, wait 1, L 1, wait 169, L 1, wait 20, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 2, M 1, wait 1, M 1, wait 1, M 1, wait 1, M 1, wait 20",
+    "hashes": [
+     "20bea67badc4",
+     "9f9514b1ff4e",
+     "b6762eca0e20",
+     "3a0f4dff619e"
+    ]
+   }
+  ],
+  "expect": {
+   "checks": {
+    "visible colour cells": [
+     "pass",
+     null
+    ],
+    "negative controls": [
+     "pass",
+     6
+    ],
+    "rom_paths": [
+     "pass",
+     null
+    ]
+   },
+   "report": {
+    "Colour: # figure colours checked per frame (the cell under the figure at that moment)": [
+     2934
+    ],
+    "Colour: # over several colour cells (most common taken": [
+     311
+    ],
+    "Colour: # pixels outside their own cell colour)": [
+     7474
+    ],
+    "Colour: visible colour cells: # checked": [
+     5644
+    ],
+    "Colour: # holding a figure colour": [
+     0
+    ],
+    "Colour: original # (figures paint no colour cells)": [
+     0
+    ],
+    "Negative: # of # caught": [
+     6,
+     6
+    ],
+    "Unit: commit with # sprites shown ok #": [
+     320,
+     10
+    ],
+    "Unit: random cells ok #": [
+     234
+    ],
+    "Unit: several cells #": [
+     170
+    ],
+    "Unit: room with # sprites shown ok #": [
+     256,
+     7
+    ],
+    "Verify: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "Verify: # figures (# pixels)": [
+     2934,
+     148629
+    ],
+    "Verify: # sprites made": [
+     2975
+    ],
+    "Verify: # commits": [
+     896
+    ],
+    "Verify: # room clears": [
+     8
+    ],
+    "Verify: max # sprites": [
+     32
+    ],
+    "Verify: # left out": [
+     0
+    ],
+    "Verify: time patched/original figure #/# T": [
+     17046145,
+     14746340
+    ],
+    "Verify: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "Verify: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "Verify: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "Verify: finish_proof_5.rzx # frames": [
+     400
+    ],
+    "ROM paths: ranarama.nex: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "ROM paths: # ROM bytes used": [
+     5788
+    ],
+    "ROM paths: ranarama.nex: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "ROM paths: ranarama.nex: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "ROM paths: ranarama.nex: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "ROM paths: ranarama.nex: finish_proof_5.rzx # frames": [
+     400
+    ],
+    "ROM paths: ranarama_sprites.nex: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "ROM paths: ranarama_sprites.nex: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "ROM paths: ranarama_sprites.nex: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "ROM paths: ranarama_sprites.nex: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "ROM paths: ranarama_sprites.nex: finish_proof_5.rzx # frames": [
+     400
+    ]
+   }
+  }
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/ranarama_hooks.asm": "29db5336f4f81b3d",
+   "docs/profiles/ranarama.json": "58b9a5314249c945",
+   "docs/sites/ranarama.json": "59f531e0550e3c68",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/build.py": "590bdda8a160a46b",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "598a0bd40b27520c",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "776ea49f8c4c6a36",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "a7b53864b9ceff4b",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/ranarama.py": "a3f1f6475eedd20c",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "2b31666f480f1b43",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "9fe781925b1d0e2c",
+   "proof": "a972ad8523499108",
+   "rom": "sinclair",
+   "dispatch": "84847ca71affbc94"
+  },
+  "date": "2026-12-20",
+  "accepted": "ranarama",
+  "via": "registered",
+  "visible_colour": {
+   "method": "screen attribute bytes under every figure pixel after each window copy, build against original",
+   "checked": 1438,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "figures paint no colour cells in the original: the plotter 0xB0A8 writes the pixel buffer only and every cell keeps the room map colour (0xE700); a figure shows in the ink and paper of its cell"
+  },
+  "replay": "finish proof"
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/ranarama_hooks.asm": "29db5336f4f81b3d",
+   "docs/profiles/ranarama.json": "58b9a5314249c945",
+   "docs/sites/ranarama.json": "59f531e0550e3c68",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/build.py": "590bdda8a160a46b",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "598a0bd40b27520c",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "776ea49f8c4c6a36",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "a7b53864b9ceff4b",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/ranarama.py": "a3f1f6475eedd20c",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "2b31666f480f1b43",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "9fe781925b1d0e2c",
+   "proof": "a972ad8523499108",
+   "rom": "sinclair",
+   "dispatch": "84847ca71affbc94"
+  },
+  "date": "2026-12-20",
+  "accepted": "ranarama",
+  "via": "registered",
+  "visible_colour": {
+   "method": "screen attribute bytes under every figure pixel after each window copy, build against original",
+   "checked": 1438,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "figures paint no colour cells in the original: the plotter 0xB0A8 writes the pixel buffer only and every cell keeps the room map colour (0xE700); a figure shows in the ink and paper of its cell"
+  },
+  "replay": "finish proof"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "reason": "uncertain: a finish proof, but B3 is still open (status.next)"
+  },
+  "uncertain": "a finish proof, but B3 is still open (status.next)",
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-20",
+    "build": "ddeef6e2d21f006f800d857df2a2b23b",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "reason": "uncertain: a finish proof, but B3 is still open (status.next)"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,465 @@
+{
+ "name": "deathchase_1983_micromega_16k",
+ "game": "Deathchase (48K)",
+ "doc": "deathchase_1983_micromega_16k.md",
+ "engine": "deathchase_1983_micromega_16k",
+ "reference": "deathchase_1983_micromega_16k",
+ "inputs": {
+  "snapshot": {
+   "name": "deathchase_1983_micromega_16k.z80",
+   "md5": "6c9c1deb4c4d6bf80105c0cd905a1250",
+   "path": "deathchase_1983_micromega_16k/deathchase_1983_micromega_16k.z80",
+   "note": "the user's snapshot, as given to the runner (md5 6c9c1deb)"
+  },
+  "recordings": [
+   {
+    "name": "deathchase_1983_micromega_16k.rzx",
+    "md5": "790ff5cd4117c85019ac72047aa3e31c",
+    "path": "deathchase_1983_micromega_16k/deathchase_1983_micromega_16k.rzx",
+    "role": "verify: the runner's machine play of the forest chase (6001 frames)",
+    "played_by": "machine"
+   }
+  ]
+ },
+ "modules": [
+  "deathchase_1983_micromega_16k"
+ ],
+ "own_modules": [
+  "deathchase_1983_micromega_16k"
+ ],
+ "data": [
+  "asm/deathchase_1983_micromega_16k_hooks.asm",
+  "docs/profiles/deathchase_1983_micromega_16k.json",
+  "docs/sites/deathchase_1983_micromega_16k.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "deathchase_1983_micromega_16k.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 2,
+  "note": "auto: the original and the patched hooks from the same state at every bike draw, pass start, pass end and clear; registers and RAM; the sprite layer against a model built from the original's memory; visible colour cells of every drawn cell; unit tests and 6 negative controls (12 counted)"
+ },
+ "outputs": {
+  "plain": {
+   "file": "deathchase_1983_micromega_16k.nex",
+   "md5": "542a22e3b1dad2cb448729876a97b87d"
+  },
+  "sprites": {
+   "file": "deathchase_1983_micromega_16k_sprites.nex",
+   "md5": "8a8d25d8a3d40fca196a7e58b55d13d8"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Deathchase (48K)",
+  "engine_col": "deathchase_1983_micromega_16k (deathchase_1983_micromega_16k.md)",
+  "build": "deathchase_1983_micromega_16k_sprites.nex (the enemy bikes as sprites over the unchanged forest, tree pixels kept in their own colour)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:deathchase_1983_micromega_16k"
+ ],
+ "techniques": [
+  {
+   "application": "deathchase_1983_micromega_16k.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail placed with tailplace (keep_printer_buffer), its bytes put back before the game's first instruction",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/deathchase_1983_micromega_16k.md#verify-b2"
+   ],
+   "coverage": "the pace report, original against converted",
+   "result": "see games/deathchase_1983_micromega_16k.md Verify (B2)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/deathchase_1983_micromega_16k.md#observations-basis-scope-this-recording"
+   ],
+   "coverage": "every caller of the bike drawer, the forest pass and the clear",
+   "result": "the shot test reads the screen pixels and ink: the build keeps every screen byte"
+  },
+  "decision": "bikes as sprites over the unchanged screen",
+  "next_experiment": "hardware: the bikes show over the trees, pace at least 0.95"
+ },
+ "results": [
+  {
+   "application": "deathchase_1983_micromega_16k.tail",
+   "check": "the patched build's RAM against the original's at every bike draw, pass end and clear (the tail's bytes included)",
+   "scope": "the recording",
+   "evidence": "games/deathchase_1983_micromega_16k.md#verify-b2",
+   "status": "pass",
+   "build": "8a8d25d8"
+  }
+ ],
+ "finish_proof": {
+  "made": "2026-12-20",
+  "from": [
+   {
+    "name": "deathchase_1983_micromega_16k.rzx",
+    "md5": "790ff5cd4117c85019ac72047aa3e31c"
+   }
+  ],
+  "build": {
+   "plain": "542a22e3b1dad2cb448729876a97b87d",
+   "sprites": "8a8d25d8a3d40fca196a7e58b55d13d8"
+  },
+  "limits": {
+   "states": 6,
+   "frames": 500,
+   "total": 2400
+  },
+  "sites": {
+   "recording": 3,
+   "proof": 3,
+   "of": 3
+  },
+  "pack": {
+   "name": "deathchase_1983_micromega_16k_finish_proof.tar.xz",
+   "md5": "0f430dda4c3097358610da3a9b8bc420",
+   "path": "deathchase_1983_micromega_16k/deathchase_1983_micromega_16k_finish_proof.tar.xz",
+   "bytes": 8148
+  },
+  "states": [
+   {
+    "name": "deathchase_1983_micromega_16k_fp1.z80",
+    "md5": "d46232133f24e17d2f92ef3fea66c0e0",
+    "from": "deathchase_1983_micromega_16k.rzx",
+    "at": 1673,
+    "frames": 500,
+    "keys": "wait 38, 0 1, wait 10, 0 1, wait 10, 0 1, wait 10, 0 1, wait 9, 0 1, wait 10, 0 1, wait 10, 9 1, wait 7, 9 1, wait 5, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 44, 9 1, wait 8, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 26, 1+9 1, wait 5, 1+9 1, wait 4, 0 1, wait 4, 0 1, wait 98",
+    "hashes": [
+     "e5f448f86d9b",
+     "304d0b7d931b",
+     "6e7c8e446783",
+     "45c199295ba0",
+     "28abb79578a8"
+    ]
+   },
+   {
+    "name": "deathchase_1983_micromega_16k_fp2.z80",
+    "md5": "fae2fa5d8d3d8f0fef919b4b8bdcb0ea",
+    "from": "deathchase_1983_micromega_16k.rzx",
+    "at": 4978,
+    "frames": 500,
+    "keys": "wait 38, 0+1 1, wait 10, 0+1 1, wait 10, 1+9 1, wait 7, 1+9 1, wait 5, 0 1, wait 5, 0 1, wait 4, 0 1, wait 5, 0 1, wait 4, 0 1, wait 5, 0 1, wait 4, 0+9 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 4, 1 1, wait 4, 1 1, wait 5, 9 1, wait 4, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 0 1, wait 5, 0 1, wait 4, 0 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 0 1, wait 4, 0 1, wait 5, 0 1, wait 4, 0 1, wait 4, 0 1, wait 5, 0 1, wait 45, 0 1, wait 9, 0 1, wait 10, 0 1, wait 3",
+    "hashes": [
+     "55ed5e42fe6d",
+     "562c2b537721",
+     "93bdc44f3d7b",
+     "65edde04e27d",
+     "ba43d9120408"
+    ]
+   },
+   {
+    "name": "deathchase_1983_micromega_16k_fp3.z80",
+    "md5": "9eb5555f9605b87f8a78de555a37ffcc",
+    "from": "deathchase_1983_micromega_16k.rzx",
+    "at": 3133,
+    "frames": 500,
+    "keys": "wait 36, 9 1, wait 7, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 5, 1 1, wait 4, 1 1, wait 5, 0+9 1, wait 4, 0+9 1, wait 4, 0+9 1, wait 5, 0+9 1, wait 4, 0+9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 4, 9 1, wait 45, 9 1, wait 7, 1 1, wait 8, 1 1, wait 7, 1 1, wait 7, 1 1, wait 8, 1 1, wait 7, 1 1, wait 7, 1 1, wait 8, 1 1, wait 7, 1 1, wait 7, 1 1, wait 8",
+    "hashes": [
+     "5f1454ff15a0",
+     "1a7567221a20",
+     "619c2f8196df",
+     "5e5c051b81dc",
+     "39c33cc29c9e"
+    ]
+   },
+   {
+    "name": "deathchase_1983_micromega_16k_fp4.z80",
+    "md5": "bba0ce9df98aa30cc59964cba3e01301",
+    "from": "deathchase_1983_micromega_16k.rzx",
+    "at": 586,
+    "frames": 500,
+    "keys": "wait 38, 1 1, wait 10, 1 1, wait 10, 1 1, wait 10, 1 1, wait 9, 1 1, wait 10, 1 1, wait 10, 1 1, wait 10, 1 1, wait 10, 0 1, wait 10, 0 1, wait 9, 0 1, wait 10, 0 1, wait 10, 0 1, wait 10, 0 1, wait 10, 0 1, wait 9, 0 1, wait 10, 9 1, wait 8, 9 1, wait 4, 9 1, wait 5, 9 1, wait 5, 0 1, wait 4, 0 1, wait 5, 0 1, wait 4, 0 1, wait 5, 0 1, wait 4, 0 1, wait 5, 0 1, wait 5, 0 1, wait 4, 0 1, wait 5, 0 1, wait 4, 0 1, wait 5, 0 1, wait 4, 0 1, wait 5, 0 1, wait 190",
+    "hashes": [
+     "61e8ddd4903c",
+     "de9b964a4b7e",
+     "c6ff23d2d4c7",
+     "e58e25cbd24c",
+     "262decdf3962"
+    ]
+   }
+  ],
+  "expect": {
+   "checks": {
+    "visible colour cells": [
+     "pass",
+     null
+    ],
+    "negative controls": [
+     "pass",
+     12
+    ],
+    "rom_paths": [
+     "pass",
+     null
+    ]
+   },
+   "report": {
+    "Verify: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "Verify: pass ends # (# hiding a bike)": [
+     241,
+     120
+    ],
+    "Verify: column loops #": [
+     6974
+    ],
+    "Verify: bike calls # (small #": [
+     306,
+     279
+    ],
+    "Verify: large #)": [
+     27
+    ],
+    "Verify: clear calls #": [
+     11
+    ],
+    "Verify: # memory bytes and # sprite pixels compared": [
+     90018,
+     5021952
+    ],
+    "Verify: first hook frame #": [
+     4
+    ],
+    "Verify: frames with sprites shown #": [
+     1384
+    ],
+    "Verify: sprites shown at the end #": [
+     4
+    ],
+    "Verify: hook T over the original #": [
+     5253353
+    ],
+    "Verify: figure sprite never shown: # failures over # frames": [
+     15441,
+     1343
+    ],
+    "Verify: tree pixels not masked: # failures over # frames": [
+     7776,
+     1343
+    ],
+    "Verify: ink bit # dropped: # failures over # frames": [
+     8,
+     2717,
+     1343
+    ],
+    "Verify: second bike never hidden by the pass: # failures over # frames": [
+     3457,
+     1343
+    ],
+    "Verify: clear hides one sprite: # failures over # frames": [
+     350,
+     1343
+    ],
+    "Verify: drawer gets a wrong register: # failures over # frames": [
+     7658,
+     1343
+    ],
+    "Verify: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "Verify: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "Verify: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "Unit: # cases": [
+     98
+    ],
+    "Negative: # of # caught": [
+     12,
+     12
+    ],
+    "ROM paths: deathchase_1983_micromega_16k.nex: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "ROM paths: # ROM bytes used": [
+     2112
+    ],
+    "ROM paths: deathchase_1983_micromega_16k.nex: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "ROM paths: deathchase_1983_micromega_16k.nex: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "ROM paths: deathchase_1983_micromega_16k.nex: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "ROM paths: deathchase_1983_micromega_16k_sprites.nex: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "ROM paths: deathchase_1983_micromega_16k_sprites.nex: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "ROM paths: deathchase_1983_micromega_16k_sprites.nex: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "ROM paths: deathchase_1983_micromega_16k_sprites.nex: finish_proof_4.rzx # frames": [
+     500
+    ]
+   }
+  }
+ },
+ "verified": {
+  "deps": {
+   "asm/deathchase_1983_micromega_16k_hooks.asm": "cb1c42c88746494d",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/deathchase_1983_micromega_16k.json": "38f4f29a8fa93b76",
+   "docs/sites/deathchase_1983_micromega_16k.json": "7d03b16d1413a192",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/build.py": "590bdda8a160a46b",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/deathchase_1983_micromega_16k.py": "0c06103ab526bbf3",
+   "nexclash/detectors.py": "598a0bd40b27520c",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "776ea49f8c4c6a36",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "a7b53864b9ceff4b",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "2b31666f480f1b43",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "43209b78ad3c6253",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "a40d53817f1c5dbf",
+   "proof": "5234d5052b500c15",
+   "rom": "sinclair",
+   "dispatch": "0291e17a101dd52b"
+  },
+  "date": "2026-12-20",
+  "accepted": "deathchase_1983_micromega_16k",
+  "via": "registered",
+  "visible_colour": {
+   "method": "every set pixel of each cell the bike drawer drew: the top sprite pixel there (patched layer) or the ULA ink; a tree pixel in the bike colour where the original painted the cell counts",
+   "checked": 114,
+   "figure": 0,
+   "original": 3
+  },
+  "replay": "finish proof"
+ },
+ "checked": {
+  "deps": {
+   "asm/deathchase_1983_micromega_16k_hooks.asm": "cb1c42c88746494d",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/deathchase_1983_micromega_16k.json": "38f4f29a8fa93b76",
+   "docs/sites/deathchase_1983_micromega_16k.json": "7d03b16d1413a192",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/build.py": "590bdda8a160a46b",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/deathchase_1983_micromega_16k.py": "0c06103ab526bbf3",
+   "nexclash/detectors.py": "598a0bd40b27520c",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "776ea49f8c4c6a36",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "a7b53864b9ceff4b",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "2b31666f480f1b43",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "43209b78ad3c6253",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "a40d53817f1c5dbf",
+   "proof": "5234d5052b500c15",
+   "rom": "sinclair",
+   "dispatch": "0291e17a101dd52b"
+  },
+  "date": "2026-12-20",
+  "accepted": "deathchase_1983_micromega_16k",
+  "via": "registered",
+  "visible_colour": {
+   "method": "every set pixel of each cell the bike drawer drew: the top sprite pixel there (patched layer) or the ULA ink; a tree pixel in the bike colour where the original painted the cell counts",
+   "checked": 114,
+   "figure": 0,
+   "original": 3
+  },
+  "replay": "finish proof"
+ },
+ "mark": {
+  "mark": "silver",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "frames": null,
+   "reach": "verify: the runner's machine play of the forest chase (6001 frames)",
+   "replay": "finish proof",
+   "date": "2026-12-20"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-20",
+    "build": "8a8d25d8a3d40fca196a7e58b55d13d8",
+    "note": "the record's own build",
+    "mark": "silver",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "frames": null,
+     "reach": "verify: the runner's machine play of the forest chase (6001 frames)",
+     "replay": "finish proof",
+     "date": "2026-12-20"
+    }
+   }
+  ]
+ }
+}

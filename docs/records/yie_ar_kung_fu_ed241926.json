@@ -142,5 +142,28 @@
   "date": "2026-12-13",
   "accepted": "yie_ar_kung_fu",
   "via": "row"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "reason": "an edition: built from another dump, not verified"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-13",
+    "build": "ea477b03024c6bc688e5182883ade37e",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "reason": "an edition: built from another dump, not verified"
+    }
+   }
+  ]
  }
 }

@@ -253,15 +253,15 @@
    "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/turrican_2_hooks.asm": "8b48e0bbe2c61969",
-   "docs/profiles/turrican_2.json": "4ac0554c5b2be001",
+   "asm/turrican_2_hooks.asm": "3663d02f7d4327c6",
+   "docs/profiles/turrican_2.json": "55429c59c3356a8a",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/buildcore.py": "f3592850f826ca7c",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "131ac1afb4a69d6b",
+   "nexclash/detectors.py": "eaa0280d4b346ff3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -270,8 +270,8 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "6b770bafdbee3e54",
-   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/engines.py": "bcaf7f91068828a3",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -279,11 +279,12 @@
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "cf24ab6bc28431b9",
    "nexclash/manualskip.py": "de5c11a493d098e1",
-   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextboot.py": "912853249d98276f",
    "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxb.py": "a0b313fdba9ccedd",
    "nexclash/nxc.py": "43be8b1d79bd8b09",
-   "nexclash/nxcout.py": "f61f48519197e661",
-   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/nxcout.py": "f2b8be948a6d8788",
+   "nexclash/nxcr.py": "e4633bbdc831bd28",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
@@ -301,9 +302,9 @@
    "nexclash/tid128_colour.py": "a1b4857e9371e04e",
    "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
    "nexclash/tid_layer2.py": "bc9beda611be4d53",
-   "nexclash/turrican_2.py": "9e9c7393d8cc229a",
+   "nexclash/turrican_2.py": "e008cc8a97f88de7",
    "nexclash/turrican_2_music.py": "edc4edaf7f97f4b8",
-   "nexclash/turrican_2_verify.py": "d222542562213acf",
+   "nexclash/turrican_2_verify.py": "b31a9dcbe2fa0335",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "c417501d34ed1673",
@@ -314,8 +315,9 @@
    "rom": "sinclair",
    "dispatch": "74dd49a620d19103"
   },
-  "date": "2026-12-13",
-  "accepted": "turrican_2"
+  "date": "2026-12-19",
+  "accepted": "turrican_2",
+  "via": "row"
  },
  "verified": {
   "deps": {
@@ -380,5 +382,55 @@
    "rom": "sinclair"
   },
   "date": "2026-11-30"
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.1",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-30",
+   "machine": "OverSpec",
+   "text": "1.1 and 1.2 checked by the owner in OverSpec (2026-11-29, 2026-11-30), good"
+  },
+  "history": [
+   {
+    "version": "0.9",
+    "date": null,
+    "build": null,
+    "note": "named in the hardware notes",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-29",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): the 0.9 test (worlds 1-2) played by the owner 2026-11-29, good"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": "2026-11-30",
+    "build": "c23c413f66f145fe0716639534f5a04d",
+    "note": "the record's own build"
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": null,
+    "note": "named in the hardware notes",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-30",
+     "machine": "OverSpec",
+     "text": "1.1 and 1.2 checked by the owner in OverSpec (2026-11-29, 2026-11-30), good"
+    }
+   }
+  ]
  }
 }

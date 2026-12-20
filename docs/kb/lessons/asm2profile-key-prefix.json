@@ -8,6 +8,12 @@
    "text": "hard_drivin_page.bin gave the key drivin_page; renamed hdrivin_page.bin / hdrivin_rom.bin",
    "quote": "asm2profile takes the key from the SAVEBIN name",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/action_force_2.md",
+   "text": "action_force_2_page.bin gave the key force_2_page; renamed af2_page.bin / af2_ven.bin / af2_setup.bin.",
+   "quote": "action_force_2_page.bin gave the key force_2_page",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",

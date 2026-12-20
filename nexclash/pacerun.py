@@ -10,7 +10,8 @@ The .nex is booted by the Next model (nextboot.boot) to the snapshot's PC and th
 (z80n.install); time advances by the NR 7 CPU speed in force at each instruction (3.5 / 7 / 14 / 28 MHz: 8 / 4 / 2 / 1
 master cycles a T), so a hook that switches to 28 MHz costs an eighth. NR 0x1E / 0x1F read the modelled beam.
 Not modelled: memory contention (none in either run), the Next's 28 MHz wait states, DMA transfer time (a build that
-starts the DMA is reported unmeasured), 128K snapshots (refused).
+starts the DMA is reported unmeasured), 128K snapshots (refused: the emulator meter measures them; the dry run
+runs a 128K original for its pass counts only, original_sim allow128).
 
 Reported: passes in both runs and their ratio, with keys held and without; busy (not halted) time a pass; time
 in each hook (instructions run from slot 0/1 RAM, credited to the entry from game code they belong to; game
@@ -31,7 +32,8 @@ MULT = (8, 4, 2, 1)          # master (28 MHz) cycles a T at NR 7 speed 0, 1, 2,
 SPEEDS = ('3.5', '7', '14', '28')
 DEFICIT = 0.98               # converted / original passes below this: a deficit (2 %, the toolkit's pace tolerance)
 FAST = 1.02                  # above this: the build runs the game faster than the original (the same tolerance)
-HAND_ON = 0.90               # below this the plan says to hand it on with the plan
+SWITCH_T = 60               # 3.5 MHz T a hook spends to save NR 7, set 28 MHz and restore it (A165)
+HAND_ON = 0.95               # below this the plan says to hand it on with the plan (the owner's pace minimum, 2026-12-20)
 FRAMES = 1500
 KEYS = 'K:LEFT,K:FIRE'       # the keys-held run's default: a direction and fire on the Kempston port
 RETS = (0xC9, 0xC0, 0xC8, 0xD0, 0xD8, 0xE0, 0xE8, 0xF0, 0xF8)
@@ -108,13 +110,40 @@ class Ports:
             return self.inner.write_port(regs, port, value, *x)
 
 
-def original_sim(z80):
+def snapshot_of(z80):
+    from skoolkit.snapshot import Snapshot
+    return Snapshot.get(str(z80))
+
+
+class Paging128:
+    """The original 128K machine's 7FFD paging (bank at 0xC000, ROM select, the lock bit) for run()'s Ports."""
+
+    def __init__(self, mem, value):
+        self.mem, self.value = mem, value
+
+    def read_port(self, regs, port):
+        return 0xFF
+
+    def write_port(self, regs, port, value, *x):
+        if port & 0x8002 == 0 and not self.value & 0x20:
+            self.mem.out7ffd(value)
+            self.value = value
+
+
+def original_sim(z80, allow128=False):
+    """The original snapshot in SkoolKit's simulator. 128K: refused for a pace ratio (its 70,908 T frame and contention are
+    not modelled: the emulator meter measures it); allow128 runs it with its 7FFD paging on run()'s 48K frame, for game
+    progress only (the dry run's pass counts, the look's before pictures)."""
     from skoolkit.simulator import Simulator
     from skoolkit.simutils import from_snapshot
-    from skoolkit.snapshot import Snapshot
-    snap = Snapshot.get(str(z80))
+    snap = snapshot_of(z80)
     if len(snap.ram(-1)) > 49152:
-        raise Refused('%s: a 128K snapshot; the pace report models the 48K machine only' % os.path.basename(str(z80)))
+        if not allow128:
+            raise Refused('%s: a 128K snapshot; the pace ratio comes from the emulator meter (the 128K frame and contention '
+                          'are not modelled here)' % os.path.basename(str(z80)))
+        sim = from_snapshot(Simulator, snap)
+        sim.set_tracer(Paging128(sim.memory, snap.out7ffd))
+        return sim, snap
     return from_snapshot(Simulator, snap), snap
 
 
@@ -190,7 +219,8 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     schedule (schedule()) or a list held throughout. watch: addresses whose executions are counted. st: the Next model's state
     (NR 7 speed, MMU) or None (the original at 3.5 MHz). hook_code(pc, st) -> True for hook code (default: slot 0/1
     mapped to RAM, or the build's bytes in the alt ROM). on_frame(frame, counts) at each frame's end (before its interrupt);
-    True stops the run. -> dict(counts, busy, idle, hooks {entry: [calls, cycles, cycles by speed]}, dma, frames).
+    True stops the run; it may append rows to a schedule list, read from the next frame on (the bulk look presses the start
+    keys again). -> dict(counts, busy, idle, hooks {entry: [calls, cycles, cycles by speed]}, dma, frames).
     LD A,I / LD A,R read P/V = 0 (the IFF2 quirk) exactly when this loop takes an interrupt right after them, on this
     loop's clock: skoolkit's own test uses its T counter, which the Next model's speeds and the phase do not follow."""
     R, mem, ops = sim.registers, sim.memory, sim.opcodes
@@ -248,8 +278,8 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 dc = (R[25] - t0) * MULT[sp]
                 cyc[0] += dc
                 busy += dc
-                if in_hook:
-                    h = hooks[inside[0]]
+                if in_hook:                                     # setdefault: a hook may span the warm-up's end,
+                    h = hooks.setdefault(inside[0], [0, 0, [0, 0, 0, 0]])   # which clears hooks mid-call
                     h[1] += dc
                     h[2][sp] += dc
             if cyc[0] >= next_int:
@@ -348,8 +378,10 @@ def site_addrs(sites):
 def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FRAMES):
     """The pace inputs tried before any pace or picture check: the start keys, then the held keys (None: KEYS), on the
     original snapshot and, given one, on the build, in the simulator. The pass address (at, else the candidate the original
-    ran most while at most once a frame) must run at least once every DRY_EVERY frames after the start keys, and in the
-    last quarter. -> (problems, lines); problems are fixable (keys, address, a build that stalls). Refused: a 128K snapshot."""
+    ran most while at most once a frame) must run at least once every DRY_EVERY frames from its first pass on (a lead-in
+    after the start keys, a demo or a level intro, is not held against it), and in the last quarter. A 128K original runs
+    with its paging for the pass counts (original_sim allow128); refused there, the build alone is run.
+    -> (problems, lines); problems are fixable (keys, address, a build that stalls). Refused: a 128K snapshot without both."""
     from .simrun import parse_keys
     lines = []
     try:
@@ -365,7 +397,12 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
         return ['no pass address: write `- Pace pass: 0xADDR` (code the game runs once a pass: its main loop or screen '
                 'copy)'], lines
     sched = schedule(text, held, after)
-    osim, snap = original_sim(z80)
+    try:
+        osim, snap = original_sim(z80, allow128=True)
+    except Refused:
+        if not nex or at is None:                        # 128K: only the build can run, and it needs the pass address
+            raise
+        osim, snap = None, snapshot_of(z80)
     last = after + frames - max(1, frames // 4)
 
     def side(sim, st, phase):
@@ -379,37 +416,45 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
                 mark.update(counts)
         r = run(sim, frames, cands, sched, st=st, phase=phase, warm=after, on_frame=seen)
         return r['counts'], first, mark
-    oc, ofirst, omark = side(osim, None, snap.tstates)
-    p = at if at is not None else pick_pass(cands, oc, frames)
-    want = max(1, frames // DRY_EVERY)
-    lines.append('Dry run: start keys %s (held keys %s from frame %d), %d frames after them, pass %s' % (
-        text or 'none', ','.join(held) or 'none', after, frames, '0x%04X' % p if p is not None else 'none'))
     where = 'in %d frames after the start keys (frame %d on)' % (frames, after)
-    if p is None:
-        return ['no candidate site ran at most once a frame and at all in the original %s: write `- Pace pass: 0xADDR`, '
-                'and check `- Pace start:` reaches play' % where], lines
 
     def judge(who, counts, first, mark):
         n, late = counts.get(p, 0), counts.get(p, 0) - mark.get(p, 0)
-        lines.append('  %-9s %4d passes of 0x%04X (want %d or more), first at frame %s, %d in the last quarter' % (
+        want = max(1, (frames - max(0, first.get(p, after) - after)) // DRY_EVERY)
+        lines.append('  %-9s %4d passes of 0x%04X (want %d or more from the first), first at frame %s, %d in the last quarter' % (
             who + ':', n, p, want, first.get(p, '-'), late))
         if not n:
             return ['%s: 0x%04X never ran %s: the keys do not reach play, or it is not code the game runs once a pass. '
                     'Fix `- Pace start:` (keys that leave the title and any screens after it) or `- Pace pass:`' % (who, p, where)]
         if n < want:
-            return ['%s: 0x%04X ran only %d times %s (want %d: once every %d frames): it is not the main loop, or the game '
-                    'waits on a screen the keys do not leave' % (who, p, n, where, want, DRY_EVERY)]
+            return ['%s: 0x%04X ran only %d times %s (want %d: once every %d frames from its first pass): it is not the main '
+                    'loop, or the game waits on a screen the keys do not leave' % (who, p, n, where, want, DRY_EVERY)]
         if not late:
             return ['%s: 0x%04X stopped running before the last quarter: the game left play (game over, a screen waiting for '
                     'a key); change `- Pace start:` / `- Pace keys:`' % (who, p)]
         return []
-    probs = judge('original', oc, ofirst, omark)
+    probs = []
+    if osim is None:
+        p = at
+        lines.append('Dry run: start keys %s (held keys %s from frame %d), %d frames after them, pass 0x%04X; the original is '
+                     '128K (not modelled): the build alone' % (text or 'none', ','.join(held) or 'none', after, frames, p))
+    else:
+        oc, ofirst, omark = side(osim, None, snap.tstates)
+        p = at if at is not None else pick_pass(cands, oc, frames)
+        lines.append('Dry run: start keys %s (held keys %s from frame %d), %d frames after them, pass %s' % (
+            text or 'none', ','.join(held) or 'none', after, frames, '0x%04X' % p if p is not None else 'none'))
+        if p is None:
+            return ['no candidate site ran at most once a frame and at all in the original %s: write `- Pace pass: 0xADDR`, '
+                    'and check `- Pace start:` reaches play' % where], lines
+        probs = judge('original', oc, ofirst, omark)
     if nex and not probs:
         bsim, st = converted_sim(nex, snap.pc)
         bc, bfirst, bmark = side(bsim, st, snap.tstates)
         bad = judge('build', bc, bfirst, bmark)
-        if bad:
+        if bad and osim is not None:
             bad = [b + ' (the original runs it: the build stalls or differs; fix the build)' for b in bad]
+        elif bad:
+            bad = [b + ' (the original is 128K and not run: the keys or the build)' for b in bad]
         probs += bad
     return probs, lines
 
@@ -419,6 +464,13 @@ def _name(a, syms):
         if int(str(v), 0) == a:
             return '%s 0x%04X' % (k, a)
     return 'hook at 0x%04X' % a
+
+
+def switch_saves(calls, by):
+    """A hook running below 28 MHz gains from switching to 28 MHz only when the time it would save a call is more than the
+    switch itself (SWITCH_T: save NR 7, set, restore). by: its T at each speed in 28 MHz T (8 to a 3.5 MHz T)."""
+    saved = sum(by[i] / 8 * (1 - float(SPEEDS[i]) / 28) for i in range(3))
+    return saved > SWITCH_T * max(calls, 1)
 
 
 def techniques(hooks_t, slow=True):
@@ -483,7 +535,8 @@ def lines(res):
             '%s MHz %d%%' % (SPEEDS[i], 100 * by[i] // max(cy, 1)) for i in range(4) if by[i])))
     if len(shown) < len(ranked):
         out.append('     (%d more hook(s), each under 1 %% of the busiest)' % (len(ranked) - len(shown)))
-    slow = [a for a, (n, cy, by) in c['hooks'].items() if (by[0] + by[1] + by[2]) / 8 / nc > 0.05 * max(extra, 1)]
+    slow = [a for a, (n, cy, by) in c['hooks'].items() if (by[0] + by[1] + by[2]) / 8 / nc > 0.05 * max(extra, 1)
+            and switch_saves(n, by)]
     top = max(c['hooks'].items(), key=lambda kv: kv[1][1], default=None)
     say = []
     if slow:
@@ -494,7 +547,7 @@ def lines(res):
     if not c['hooks']:
         say.append('no hook time: the cost is in game code the build changed, or in waits')
     out.append('  2. techniques that apply%s' % (': ' + '; '.join(say) + '.' if say else ':'))
-    for t in techniques(c['hooks'], bool(slow) or not top or top[1][2][3] * 10 < top[1][1] * 9):
+    for t in techniques(c['hooks'], bool(slow) or not top or (top[1][2][3] * 10 < top[1][1] * 9 and switch_saves(top[1][0], top[1][2]))):
         out.append('     - ' + t)
     out.append('  3. hand on: %s' % (
         'yes (a deficit over %d %% is a hook rewrite): give this plan to a model docs/stage_models.json lists as passing B1. '
@@ -573,6 +626,10 @@ def selfcheck():
     txt2 = '\n'.join(lines(mk(orig0, tiny))[0])
     if '28 MHz throughout' not in txt or '(1 more hook(s), each under 1 %' not in txt2 or 'hook at 0x2100' in txt2:
         bad.append('pacerun: small hooks or the 28 MHz item: %s' % txt2[:400])
+    cheap = dict(slow, hooks={0x2000: (1000, 8 * 30 * 1000, [8 * 30 * 1000, 0, 0, 0])})   # 30 T a call at 3.5 MHz: less than a switch
+    if switch_saves(1000, cheap['hooks'][0x2000][2]) or not switch_saves(1, [8 * 400, 0, 0, 0]) or \
+            'FIRST:' in '\n'.join(lines(mk(orig0, cheap))[0]) or '28 MHz throughout' in '\n'.join(lines(mk(orig0, cheap))[0]):
+        bad.append('pacerun (A165): 28 MHz throughout planned for a hook cheaper than its own speed switch: %s' % lines(mk(orig0, cheap))[0])
     ln, w = lines(mk(orig0, go(200, 3)))                   # a big hook at 28 MHz: shrink its work, not its clock
     if not (w is not None and w < DEFICIT and 'already runs at 28 MHz' in '\n'.join(ln) and 'FIRST' not in '\n'.join(ln)
             and '28 MHz throughout' not in '\n'.join(ln)):
@@ -637,7 +694,7 @@ def selfcheck():
         bad.append('pacerun: Kempston start keys: %r' % start_keys('K:FIRE then 0'))
     # the dry run: a game that waits for SPACE, then passes once a frame (EI / wait: LD BC,0x7FFE / IN A,(C) / RRA /
     # JR C,wait / loop: EI / HALT / CALL 0x9000 / JR loop; 0x9000: RET)
-    def waiter(z80):
+    def waiter(z80, **_):
         m = [0] * 65536
         m[0x38], m[0x39] = 0xFB, 0xC9
         m[0x8000:0x8010] = [0xFB, 0x01, 0xFE, 0x7F, 0xED, 0x78, 0x1F, 0x38, 0xF8, 0xFB, 0x76, 0xCD, 0x00, 0x90, 0x18, 0xF9]
@@ -655,6 +712,47 @@ def selfcheck():
         globals()['original_sim'] = keep
     if ok or not none or 'never ran' not in none[0] or not wrong or picked or '0x9000' not in ln[0] or 'FOO' not in ''.join(badkey):
         bad.append('pacerun: dry run: %r %r %r %r %r' % (ok, none, wrong, picked, badkey))
+    # a 128K original (not modelled): the build alone is run when there is one and a pass address; the want counts from
+    # the first pass (a lead-in after the start keys is not held against it). Seen: the build was never dry-run, and the
+    # right keys still fell short by the game's 370-frame lead-in.
+    def lead(n):                                         # waits n frames (HALTs) after SPACE, then passes once a frame
+        def make(z80, *_, **__):
+            sim, hdr = waiter(z80)
+            sim.memory[0x8009:0x8013] = [0x06, n, 0xFB, 0x76, 0x10, 0xFC, 0xFB, 0x76, 0xCD, 0x00]
+            sim.memory[0x8013:0x8016] = [0x90, 0x18, 0xF9]
+            return sim, hdr
+        return make
+
+    def refused(z80, **_):
+        raise Refused('a 128K snapshot')
+    saved = {k: globals()[k] for k in ('original_sim', 'converted_sim', 'snapshot_of')}
+    try:
+        globals()['original_sim'] = lead(110)               # 9 passes in 120 frames: short of 120 / 8, enough from the first
+        late, late_ln = dry_run('x.z80', None, 'SPACE', [], 0x9000, frames=120)
+        globals().update(original_sim=refused, snapshot_of=lambda z80: waiter(z80)[1])
+        globals()['converted_sim'] = lambda nex, pc: (waiter(nex)[0], None)
+        k128, ln128 = dry_run('x.z80', 'x.nex', 'SPACE', [], 0x9000, frames=80)
+        k128_none, _ = dry_run('x.z80', 'x.nex', '', [], 0x9000, frames=80)
+        try:
+            dry_run('x.z80', None, 'SPACE', [], 0x9000, frames=80)
+            no_build = 'not refused'
+        except Refused:
+            no_build = None
+    finally:
+        globals().update(saved)
+    if late or k128 or 'the build alone' not in ln128[0] or not k128_none or 'build: 0x9000 never ran' not in k128_none[0] \
+            or no_build:
+        bad.append('pacerun: dry run, lead-in / 128K build side: %r %r %r %r %r' % (late or late_ln, k128, ln128[:1], k128_none, no_build))
+    # a 128K original's paging (the dry run and the look run it): a 7FFD write pages the bank at 0xC000 until the lock bit
+    from skoolkit.pagingtracer import Memory
+    m128 = Memory([[b] * 0x4000 for b in range(8)], 0x10)
+    pg = Paging128(m128, 0x10)
+    pg.write_port(None, 0x7FFD, 0x13)
+    paged = m128[0xC000]
+    pg.write_port(None, 0x7FFD, 0x34)
+    pg.write_port(None, 0x7FFD, 0x16)
+    if (paged, m128[0xC000], pg.read_port(None, 0x7FFD)) != (3, 4, 0xFF):
+        bad.append('pacerun: 128K paging: bank %d then %d after the lock' % (paged, m128[0xC000]))
     # the keyboard: a held key reads low only on its own half-row
     p = Ports(None, ['SPACE', 'K:FIRE'], lambda: 0)
     if p.read_port(None, 0x7FFE) != 0xFE or p.read_port(None, 0xFEFE) != 0xFF or p.read_port(None, 0x00FE) != 0xFE \

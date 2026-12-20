@@ -24,9 +24,7 @@
   "order": {},
   "owns": {},
   "examples": [],
-  "sources": [
-    "https://github.com/TheGoodDoktor/SpectrumAnalyserProjects/blob/2aeb826aea3ccb73ad7630288d0351fda4096e84/Elite/EliteViewer.lua"
-  ]
+  "sources": ["external reference, not named (owner 2026-12-20)"]
 }
 ```
 

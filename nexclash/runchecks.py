@@ -42,7 +42,8 @@ def negatives(checks, outcomes, name='negative controls', why='', required=True)
     """The negative controls, counted (lesson negative-control-must-reach-path): outcomes {control: 'caught' | True,
     'missed' | False, anything else (None, 'n/a') = the data never reached its broken path}. A missed control fails;
     an unreached one leaves the check incomplete, never a silent pass. No controls: not applicable, with why.
-    New engines report their negatives here (tools/doccheck.py negatives_contract). -> the entry."""
+    New engines report their negatives here (tools/doccheck.py negatives_contract); a run of several windows passes
+    over_windows(per-window outcomes), never one window's. -> the entry."""
     if not outcomes:
         return add(checks, name, 'not applicable', why, required)
     caught = sorted(k for k, v in outcomes.items() if v is True or v == 'caught')
@@ -52,6 +53,24 @@ def negatives(checks, outcomes, name='negative controls', why='', required=True)
                     why=why or '; '.join(x for x in ('missed: ' + ', '.join(missed) if missed else '',
                                                      'never reached: ' + ', '.join(unreached) if unreached else '') if x),
                     required=required, coverage=dict(caught=caught, missed=missed, unreached=unreached))
+
+
+def over_windows(per_window):
+    """Negative-control outcomes judged over ALL windows of a run (finish proof states, recording windows), not per
+    window: [{control: outcome}] -> {control: outcome}. Caught in any window = caught; else a window that reached the
+    code and missed = missed; else never reached. A window that never reaches a control's code says nothing about it.
+    Engines pass a window's outcome as None when its data never reached the broken path (A156)."""
+    out = {}
+    for w in per_window:
+        for k, v in (w or {}).items():
+            was = out.get(k)
+            if v is True or v == 'caught':
+                out[k] = 'caught'
+            elif (v is False or v == 'missed') and was != 'caught':
+                out[k] = 'missed'
+            elif was is None:
+                out[k] = None
+    return out
 
 
 def rom_paths(res, rzxs, nexes):
@@ -118,6 +137,9 @@ def selfcheck():
         c = []
         if measured(c, 'x', **kw)['status'] != status or exit_code(c) != code or complete(c) != (code == 0):
             bad.append('measured %s' % label)
+    ow = over_windows([{'a': None, 'b': 'missed', 'c': None}, {'a': 'caught', 'b': None, 'c': None}, {'a': False}])
+    if ow != {'a': 'caught', 'b': 'missed', 'c': None}:
+        bad.append('over_windows: %r (caught in any window wins, unreached says nothing)' % ow)
     c = []
     add(c, 'x', 'not applicable', 'no sound hook')
     if not complete(c) or exit_code(c) or 'not applicable' not in line(c):

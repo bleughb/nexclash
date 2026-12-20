@@ -1,0 +1,34 @@
+{
+ "id": "lesson.r-sign-test-is-a-flag",
+ "kind": "pitfall",
+ "claim": "LD A,R followed by a sign or bit-7 test reads R bit 7 as a flag the game sets with LD R,A: it decides when play moves on, so hooks must keep R exactly. LD A,R followed by AND n is a random number.",
+ "limit": "The survey reads the two instructions after each LD A,R that ran (AND A / OR A skipped); other uses read as other.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-20: in two reference snapshots the tests use, most LD A,R sites are followed by RET P / JP M or similar, and both games run LD R,A.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "words": [
+  "ld a,r",
+  "ld r,a",
+  "refresh register",
+  "bit 7",
+  "preserve r",
+  "flag",
+  "random"
+ ],
+ "enforced_by": [
+  "nexclash/surveypred.py",
+  "nexclash/survey.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}

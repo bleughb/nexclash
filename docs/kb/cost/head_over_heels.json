@@ -1,0 +1,21 @@
+{
+ "game": "head_over_heels",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [
+    "verifier-mistake"
+   ],
+   "date": "2026-12-20",
+   "hours": null,
+   "retries": 2,
+   "rounds": null,
+   "stage": "4",
+   "survey_skipped": "maintenance fix of an existing engine; no new intake",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}

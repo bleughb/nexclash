@@ -190,6 +190,15 @@ def apply(archive, out):
                 os.remove(tmp)
 
 
+def has_recording(pack):
+    """True when the pack holds an .rzx (or cannot be read: the import refuses it later with the reason)."""
+    try:
+        with zipfile.ZipFile(pack) as z:
+            return any(n.lower().endswith('.rzx') for n in z.namelist())
+    except (OSError, zipfile.BadZipFile):
+        return True
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('pack')
@@ -204,7 +213,9 @@ def main(argv=None):
     if not os.path.isdir(a.into):
         sys.exit('--into must be an existing folder')
     if a.recordings and not os.path.isdir(a.recordings):
-        sys.exit('--recordings must be an existing folder')
+        if has_recording(a.pack):
+            sys.exit('--recordings must be an existing folder')
+        a.recordings = None                     # the pack holds no recording: nothing goes there, so no folder is needed
     if a.recordings and os.path.realpath(a.recordings).startswith(os.path.realpath(a.into) + os.sep):
         sys.exit('--recordings must not be inside the reference folder (it may be public)')
     allow = tuple(x.lower() if x.startswith('.') else '.' + x.lower() for x in a.allow_type)

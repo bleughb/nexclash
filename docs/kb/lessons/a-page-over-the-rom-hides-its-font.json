@@ -8,6 +8,11 @@
    "game": "notes",
    "text": "Trial 2026-12-15: an engine with two pages at MMU slot 1 passed its differential check, then the ROM-paths check found 102 differing reads at 0x3E19-0x3FCF. Copying ROM 0x3D00-0x3FFF into both pages and moving the hook state below 0x3D00 cleared them.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/way_of_the_tiger_1986_kixx.md",
+   "text": "Two pages at MMU slot 1 hid the ROM font the game prints with: rom_paths found 102 differing data reads at 0x3E19-0x3FCF. Both pages now carry ROM 0x3D00-0x3FFF; hook state, tail restore and register block sit below 0x3D00.",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",

@@ -15,6 +15,11 @@
    "text": "The BASIC loader's REM lines and the title screen both read the name and year; the identity rests on those, and agrees with the inputs folder.",
    "quote": "the title screen (frame 29672) shows ANTIQUITY JONES",
    "shown_on": "analysis"
+  },
+  {
+   "game": "notes",
+   "text": "A class label taken from the file name (level overlays) was wrong: the tape's block list (screen, one game block, a short loader) and a recording that never reads tape showed a single load. Read the block list before trusting a load class.",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",

@@ -574,5 +574,55 @@
   "asm2profile:tid128_v11",
   "asm2profile:tid128_colour",
   "asm2profile:tid128_loading"
- ]
+ ],
+ "mark": {
+  "mark": "bronze",
+  "version": "1.5",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-30",
+   "machine": "OverSpec",
+   "text": "1.5 checked by the owner in OverSpec 2026-11-30, good"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "build": "7251663345f34cef7f3b1626a57a8c9c",
+    "note": "the record's own build, rework v128",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-27",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "900bd3c28e6ae408099c6ee1f1ead9d5",
+    "note": "rework v11_default, rework v11_enhanced"
+   },
+   {
+    "version": "1.5",
+    "date": null,
+    "build": "9c7a8c063cf4d5fbea08008bc225ac17",
+    "note": "rework v15_default",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-30",
+     "machine": "OverSpec",
+     "text": "1.5 checked by the owner in OverSpec 2026-11-30, good"
+    }
+   }
+  ]
+ }
 }

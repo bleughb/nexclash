@@ -8,11 +8,12 @@ Invocation: the RZX and the address the game executes once per update (its main 
   slack is then measured from its first entry in an update to the next interrupt (card
   detect.pacing-structure). Without it, slack = T idle (HALT, or a jump to itself such as `JR $`)
   before the interrupt that ends the wait.
-Output: updates; frames (interrupts) per update; T per update; idle T and slack T (min / p1 / p10 /
+Output: updates; frames per update (frame ends, counted with interrupts on or off) and interrupts accepted per update; T per update; idle T and slack T (min / p1 / p10 /
   median / max); share of updates whose slack is below +0.5 / 1 / 2 / 5 / 10 ms of added work (they
   would slip a frame); the limiter's callers (return address on the stack: Inferno's limiter is called
   from inside the copier, 97FE); idle PCs; every OUT to an even port (beeper / border) by PC with
   value changes and updates that change it.
+  --give-up N (default 2000): an --update address not run in the first N frames stops the census at once.
 Limits: uncontended T at 3.5 MHz (3,500 T per ms), no ULA contention; idle detection is HALT and
   self-jumps only (a polling loop on a flag needs --limiter); OUT (C),r is counted when C is even;
   48K and 128K replay (simrun). Python simulator: ~1 minute per 1,000 frames.
@@ -31,6 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 T_MS = 3500
 SLIP_MS = (0.5, 1, 2, 5, 10)
+GIVE_UP = 2000                             # frames: an --update address not run by then stops the census (0: never)
 
 
 def _q(v):
@@ -41,13 +43,13 @@ def _q(v):
 
 
 class _Probe:
-    def __init__(self, update, limiter):
-        self.update, self.limiter = update, limiter
+    def __init__(self, update, limiter, give_up=GIVE_UP):
+        self.update, self.limiter, self.give_up, self.gave_up = update, limiter, give_up, None
         self.sim = None
         self.active = False
         self.tabs = 0
-        self.u = None                      # current update: [start T, interrupts, idle T, limiter T or None, idle-run T]
-        self.rows = []                     # (T, interrupts, idle T, slack T or None)
+        self.u = None                      # current update: [start T, interrupts, idle T, limiter T or None, idle-run T, slack, frames]
+        self.rows = []                     # (T, frames, idle T, slack T or None, interrupts accepted)
         self.callers = collections.Counter()
         self.idle_pcs = collections.Counter()
         self.outs = {}                     # pc -> [count, changes, last value, updates changed]
@@ -55,6 +57,13 @@ class _Probe:
 
     def on_sim(self, sim):
         self.sim = sim
+
+    def on_frame(self, n):
+        if self.u is None and self.give_up and n >= self.give_up:
+            self.gave_up = n               # the update address never ran: stop now, not after the whole recording
+            raise SystemExit
+        if self.u is not None:             # a frame ended inside this update (counted whether or not an interrupt was accepted:
+            self.u[6] += 1                 # a game that runs with interrupts off still takes frames)
 
     def on_interrupt(self, sim, prev_pc):
         u = self.u
@@ -74,8 +83,8 @@ class _Probe:
         if pc == self.update:
             if self.u is not None:
                 u = self.u
-                self.rows.append((self.tabs - u[0], u[1], u[2], u[5]))
-            self.u = [self.tabs, 0, 0, None, 0, None]
+                self.rows.append((self.tabs - u[0], u[6], u[2], u[5], u[1]))
+            self.u = [self.tabs, 0, 0, None, 0, None, 0]
             self.out_seen = set()
         if self.u is None:
             return
@@ -115,15 +124,18 @@ class _Probe:
             self.idle_pcs['0x%04X' % pc] += dt
 
 
-def census(rzx_path, update, limiter=None, stop=None):
+def census(rzx_path, update, limiter=None, stop=None, give_up=GIVE_UP):
     from nexclash import simrun
-    p = _Probe(update, limiter)
+    p = _Probe(update, limiter, give_up)
     frames = simrun.play_rzx(rzx_path, p, stop=stop)
+    if p.gave_up:
+        return {'frames': frames, 'updates': 0, 'gave_up': p.gave_up}
     rows = p.rows
-    slack = [s for _, _, _, s in rows if s is not None]
+    slack = [r[3] for r in rows if r[3] is not None]
     out = {'frames': frames, 'updates': len(rows),
-           'frames_per_update': dict(sorted(collections.Counter(i for _, i, _, _ in rows).items())),
-           'T_per_update': _q([t for t, _, _, _ in rows]), 'idle_T': _q([i for _, _, i, _ in rows]),
+           'frames_per_update': dict(sorted(collections.Counter(r[1] for r in rows).items())),
+           'interrupts_per_update': dict(sorted(collections.Counter(r[4] for r in rows).items())),
+           'T_per_update': _q([r[0] for r in rows]), 'idle_T': _q([r[2] for r in rows]),
            'slack_T': _q(slack), 'slack_measured': len(slack),
            'slip_share': {'%gms' % ms: round(sum(1 for s in slack if s < ms * T_MS) / len(slack), 4) if slack else None
                           for ms in SLIP_MS},
@@ -140,13 +152,19 @@ def main(argv=None):
     ap.add_argument('--update', required=True, help='address executed once per game update')
     ap.add_argument('--limiter', help='entry of the frame-wait routine (slack from its entry to the next interrupt)')
     ap.add_argument('--stop', type=int, help='stop after N frames')
+    ap.add_argument('--give-up', type=int, default=GIVE_UP, help='stop when --update has not run after N frames (default %d; 0: never)' % GIVE_UP)
     ap.add_argument('--json', action='store_true')
     a = ap.parse_args(argv)
-    r = census(a.rzx, int(a.update, 0), int(a.limiter, 0) if a.limiter else None, a.stop)
+    r = census(a.rzx, int(a.update, 0), int(a.limiter, 0) if a.limiter else None, a.stop, a.give_up)
+    if r.get('gave_up'):
+        print('updates 0: --update %s never ran in the first %d frames (stopped there). Pick an address the game runs once per '
+              'update: a routine from survey.md, or `cost --at`; a game whose loop starts later: --give-up N' % (a.update, r['gave_up']))
+        return 1
     if a.json:
         print(json.dumps(r))
         return 0
-    print('frames %d  updates %d  frames per update %s' % (r['frames'], r['updates'], r['frames_per_update']))
+    print('frames %d  updates %d  frames per update %s  interrupts accepted per update %s' % (
+        r['frames'], r['updates'], r['frames_per_update'], r['interrupts_per_update']))
     for k in ('T_per_update', 'idle_T', 'slack_T'):
         print('%-13s %s' % (k, r[k]))
     print('slip share (slack below +x ms, %d updates): %s' % (r['slack_measured'], r['slip_share']))

@@ -62,7 +62,7 @@ tracked; unseen code can have further callers. An unreached CALL is REPORTED (an
 B1 gives its disposition), not a stop; a recording that reaches it is stronger evidence.
 Suitability: survey.md "Moving figures" WARNING / unclear -> look at the preview and the game; no figure moves
 in play (text adventure, stills) -> stop here, record "not suitable", tell the user.
-survey.md "Clash:" NONE is a warning only: ask the user before dropping a game.
+survey.md "Clash:" NONE never drops a game: name the smoothness route (original pace, smooth view).
 First filter, seconds: `python -m nexclash.gate GAME.z80 --rzx R` (first 5000 frames: the survey's GATE line decides).
 Exit check: GATE line, open calls named, `python tools/stage_close.py GAME --stage 0 --note ".." --survey DIR` PASS (`--dry-run GAME` first).
 

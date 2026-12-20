@@ -856,10 +856,13 @@ def smoke_routine_skip(ez, er, ok):
 def smoke_pacing_census(ez, er, ok):
     import pacing_census                        # probe (tools/probes/README.md): pacing census
     r = pacing_census.census(er, 39241, stop=1000)
-    ok('probe pacing_census (1000 frames from loop 39241): 424 updates, frames per update 0/1/2 = 85/330/9, '
-       'no idle, ISR OUT 0x9CA6 x751',
-       r['updates'] == 424 and r['frames_per_update'] == {0: 85, 1: 330, 2: 9} and r['idle_T']['max'] == 0
+    ok('probe pacing_census (1000 frames from loop 39241): 424 updates, frames per update 0/1/2 = 85/329/10 (frame ends), '
+       'interrupts accepted 85/330/9, no idle, ISR OUT 0x9CA6 x751',
+       r['updates'] == 424 and r['frames_per_update'] == {0: 85, 1: 329, 2: 10} and r['interrupts_per_update'] == {0: 85, 1: 330, 2: 9}
+       and r['idle_T']['max'] == 0
        and r['outs'].get('0x9CA6', {}).get('count') == 751, r)
+    g = pacing_census.census(er, 0x0001, stop=1000, give_up=200)
+    ok('probe pacing_census on an address that never runs stops at --give-up (200 frames), not at the end', g.get('gave_up') == 200, g)
 
 
 def smoke_cell_writers(ez, er, ok):
@@ -1826,6 +1829,8 @@ def tools_check(src, ci=False):
     bad += [] if ei.returncode == 0 else ['export_ingredients selfcheck']
     rn = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'runner.py'), '--selfcheck'])    # stage runner: next / check / park / journal scrub
     bad += [] if rn.returncode == 0 else ['runner selfcheck']
+    bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'marks.py'), '--selfcheck']).returncode == 0 else ['marks selfcheck']    # check marks: derive, stage hooks, demote, labels; synthetic records
+    bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'marks.py'), 'list', '--counts']).returncode == 0 else ['marks: a record\'s mark is malformed']
     bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'tiercheck.py'), '--selfcheck']).returncode == 0 else ['tiercheck selfcheck']    # tier tasks: a right and a wrong answer each
     hb = subprocess.run([sys.executable, '-m', 'nexclash.handback', '--selfcheck'], cwd=HERE)    # contribute's .nxc refusal and analysis-only note
     bad += [] if hb.returncode == 0 else ['handback selfcheck']
@@ -1951,12 +1956,40 @@ def tools_check(src, ci=False):
     print('%-4s tools: chunkverify plans every frame once (lead-ins at most WARM) and merges chunks: sums, high-water '
           'marks, capped examples and states, the engine\'s own sums%s' % ('OK' if not cvb else 'FAIL', '' if not cvb else ' (%s)' % cvb[:3]))
     bad = list(bad) + cvb
+    from nexclash import bank128 as _b128
+    bkb = _b128.selfcheck()
+    print('%-4s tools: bank128 reads bankN:0xADDR addresses, flags 0xC000+ entries without a bank on 128K, sees a snapshot saved '
+          'mid bank swap and a 7FFD bit 3 screen double buffer, reads the screen on show%s' % (
+              'OK' if not bkb else 'FAIL', '' if not bkb else ' (%s)' % bkb[:3]))
+    bad = list(bad) + bkb
     from nexclash import survey as _survey
     hb = _survey.selfcheck()
     print('%-4s tools: survey on a snapshot from hardware it cannot model (Pentagon, +3) or a cut-short one: a one-line '
           '"not supported" result in survey.md / survey.json, no traceback%s' % (
               'OK' if not hb else 'FAIL', '' if not hb else ' (%s)' % hb[:3]))
     bad = list(bad) + hb
+    from nexclash import codescan as _cs, pokecheck as _pk, memscan as _ms, build as _bd
+    cb = _cs.selfcheck() + _pk.selfcheck()
+    rd, wr = bytearray(65536), bytearray(65536)
+    rd[0x5B00:0x9000] = b'\x01' * (0x9000 - 0x5B00)
+    wr[0x9000 + 100] = 1
+    if _bd.untouched_span(rd, wr) != 0x9000 + 101 or _bd.untouched_span(rd, wr, length=0x40000) is not None:
+        cb.append('build.untouched_span: %r' % _bd.untouched_span(rd, wr))
+    cb += _plain_keeps_5b00(_bd)
+    try:
+        xr = _ms.expand_ranges(['0xBF00-0xC0FF', 'bank3:0xC000-0xC0FF'], True)
+        if xr[:2] != ['0xBF00-0xBFFF', 'bank0:0xC000-0xC0FF'] or len(xr) != 10 or _ms.expand_ranges(['0xBF00-0xC0FF'], False) != ['0xBF00-0xC0FF']:
+            cb.append('memscan.expand_ranges: %r' % xr)
+        _ms.expand_ranges(['0xC000'], True)
+        cb.append('memscan.expand_ranges took a range with no end')
+    except ValueError as e:
+        if 'LO-HI' not in str(e):
+            cb.append('memscan: unclear range message %s' % e)
+    print('%-4s tools: code signatures (routine roles, refs by kind, R use, stack unwinds, beam-chase delays, self-modifying '
+          'writes), the POKE check, a tail placed on bytes the recording never touched, bytes read in 0x5B00-0x5BFF kept after '
+          'NEXLOAD, plain 128K scan ranges%s' % (
+              'OK' if not cb else 'FAIL', '' if not cb else ' (%s)' % cb[:3]))
+    bad = list(bad) + cb
     from nexclash import surveyclash as _sc
     cl = _sc.selfcheck() + ['planted wrong tracker passed: %s' % x for x in _sc.planted()]
     print('%-4s tools: survey clash measure - a figure repainting scenery counts, whole-cell moves and monochrome read zero, '
@@ -3151,6 +3184,38 @@ def no_reference_line(src):
     """The one line printed when there is no reference folder (instead of the docstring)."""
     return ('selftest: no reference folder%s: the game files these runs need are missing. Set NEXCLASH_REFERENCE to that folder or pass it '
             'as FOLDER (without game data: --rules, --tools-ci, --help).' % (' (%s)' % src if src else ''))
+
+
+def _plain_keeps_5b00(bd):
+    """build.plain: code or data the game reads in 0x5B00-0x5BFF is put back after NEXLOAD (keep_printer_buffer) and the tail
+    goes at or above 0x5C00; an empty printer buffer keeps the old choice."""
+    import tempfile
+    from skoolkit.snapshot import write_snapshot
+    bad, calls, real = [], [], bd.zt.convert
+    with tempfile.TemporaryDirectory() as t:
+        for code in (True, False):
+            ram = [0] * 0xC000
+            if code:
+                ram[0x5B5B - 0x4000:0x5B5E - 0x4000] = [0xC3, 0x00, 0x80]      # JP 0x8000 at 0x5B5B
+            z = os.path.join(t, 'g.z80')
+            write_snapshot(z, ram, ['PC=32768', 'SP=65000'], [])
+            rd, wr = bytearray(65536), bytearray(65536)
+            rd[0x5B5B:0x5B5E] = b'\1\1\1'
+            rd[0x8000:0x8100] = b'\1' * 256
+            an = {'rd': rd, 'wr': wr, 'stack_low_water': 64990, 'rom_used': True}
+            calls.clear()
+            bd.zt.convert = lambda *a, **k: calls.append((a, k))
+            try:
+                why = bd.plain(z, os.path.join(t, 'g.nex'), an)
+            finally:
+                bd.zt.convert = real
+            (a, k) = calls[0]
+            tail = a[2] if len(a) > 2 else None
+            if code and not (k.get('keep_printer_buffer') and tail is not None and tail >= 0x5C00 and '0x5B5B' in why):
+                bad.append('build.plain: code at 0x5B5B not kept after NEXLOAD: %r %r %r' % (why, tail, k))
+            if not code and k.get('keep_printer_buffer'):
+                bad.append('build.plain: an empty printer buffer was kept: %r' % why)
+    return bad
 
 
 def main():

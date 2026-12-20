@@ -52,6 +52,15 @@ def asm_name(name):
     return 'SITE_' + name.upper().replace('.', '_')
 
 
+
+def machine_of(snap):
+    """'48K' / '128K' of a SkoolKit snapshot (.machine) or of the converter's own (.is128): a site check from a build step
+    reported "machine: None" for a good 48K dump (seen in bulk runs)."""
+    m = getattr(snap, 'machine', None)
+    if m is None and hasattr(snap, 'is128'):
+        m = '128K' if snap.is128 else '48K'
+    return m
+
 class Table:
     def __init__(self, data, directory=DIR):
         self.data = data
@@ -104,7 +113,7 @@ class Table:
         """-> mismatches [(name, expected, found)]; a table without machine, a snapshot without machine or of another
         type, a table too weak to identify anything: reported as 'machine' / 'table'."""
         out = []
-        sm = getattr(snap, 'machine', None)
+        sm = machine_of(snap)
         if self.machine not in ('48K', '128K'):
             out.append(('machine', 'table declares none', str(sm)))
         elif sm != self.machine:
@@ -201,8 +210,9 @@ class Table:
                     if len(mask) != len(b):
                         bad.append('%s: mask and bytes differ in length' % n)
                     elif sum(1 for m in mask if m) < MIN_SITE_BYTES:
-                        bad.append('%s: only %d compared bytes (mask), at least %d needed to identify a site' % (
-                            n, sum(1 for m in mask if m), MIN_SITE_BYTES))
+                        bad.append('%s: only %d compared bytes (mask), at least %d needed to identify a site%s' % (
+                            n, sum(1 for m in mask if m), MIN_SITE_BYTES, '' if kind == 'code' else
+                            ' (a variable whose bytes change: kind "value" with its address as the value, no bytes)'))
         if self.effective_total() < MIN_TABLE_BYTES:
             bad.append('the table compares %d bytes in all, at least %d needed' % (self.effective_total(), MIN_TABLE_BYTES))
         return bad

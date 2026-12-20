@@ -184,7 +184,7 @@
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "131ac1afb4a69d6b",
+   "nexclash/detectors.py": "eaa0280d4b346ff3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -193,8 +193,8 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "6b770bafdbee3e54",
-   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/engines.py": "bcaf7f91068828a3",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -202,11 +202,12 @@
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "cf24ab6bc28431b9",
    "nexclash/manualskip.py": "de5c11a493d098e1",
-   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextboot.py": "912853249d98276f",
    "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxb.py": "a0b313fdba9ccedd",
    "nexclash/nxc.py": "43be8b1d79bd8b09",
-   "nexclash/nxcout.py": "f61f48519197e661",
-   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/nxcout.py": "f2b8be948a6d8788",
+   "nexclash/nxcr.py": "e4633bbdc831bd28",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
@@ -216,7 +217,7 @@
    "nexclash/sdsave.py": "1ccd8bb3a3128b84",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simpsons.py": "d83d954e53ea2238",
-   "nexclash/simpsons_single.py": "fbeae2c6a5316742",
+   "nexclash/simpsons_single.py": "12c5dad979c49e7a",
    "nexclash/simpsons_single_verify.py": "5c03db21598738cc",
    "nexclash/simrun.py": "f7fb56605a7818e2",
    "nexclash/sitetable.py": "74dd83f297536a21",
@@ -236,8 +237,9 @@
    "rom": "sinclair",
    "dispatch": "ef34bbb4d25ba72b"
   },
-  "date": "2026-12-13",
-  "accepted": "simpsons"
+  "date": "2026-12-19",
+  "accepted": "simpsons",
+  "via": "row"
  },
  "verified": {
   "deps": {
@@ -302,5 +304,36 @@
    "rom": "sinclair"
   },
   "date": "2026-12-02"
+ },
+ "mark": {
+  "mark": "silver",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "frames": 19887,
+   "reach": "The painted map (237 pictures of the five levels), staged beside the snapshot; not a recording. It holds the figures' outlines, so it is not in the repository.",
+   "replay": "differential",
+   "date": "2026-12-02"
+  },
+  "note": "no finish proof",
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "build": "3479fe6f18c92c31ec8586c8493787f9",
+    "note": "the record's own build",
+    "mark": "silver",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "frames": 19887,
+     "reach": "The painted map (237 pictures of the five levels), staged beside the snapshot; not a recording. It holds the figures' outlines, so it is not in the repository.",
+     "replay": "differential",
+     "date": "2026-12-02"
+    },
+    "mark_note": "no finish proof"
+   }
+  ]
  }
 }
