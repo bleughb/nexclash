@@ -317,6 +317,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Action Force II (48K) (action_force_2): `action_force_2.nex` 14ad7a986c6f8eb93ad47b8c307848b6, `action_force_2_sprites.nex` 91d1721e78da0aa616483894422277f9; verified 2026-12-21
 - Deathchase (48K) (deathchase_1983_micromega_16k): `deathchase_1983_micromega_16k.nex` 542a22e3b1dad2cb448729876a97b87d, `deathchase_1983_micromega_16k_sprites.nex` 8a8d25d8a3d40fca196a7e58b55d13d8; verified 2026-12-20 (machine-played)
 - Kokotoni Wilf 1984 Elite Systems (48K) (kokotoni_wilf_1984_elite_systems): `kokotoni_wilf_1984_elite_systems.nex` b448131f56208aa0f61fe880bde95c02, `kokotoni_wilf_1984_elite_systems_sprites.nex` 2936cabc1f9a4a9e652dd45ab8a83553; verified 2026-12-19
+- Marsport (48K) (marsport): `marsport.nex` a710a170739ab6d81e75b6d40909547e, `marsport_sprites.nex` a4a0bca07281dbb194a950ff6e40ac49; verified never
 - Mikie (48K) (mikie): `mikie.nex` 6b3e4b8f38e00039800e50fbce5723e3, `mikie_sprites.nex` 8546398438fbbbeaf63e26bcebad33cc; verified 2026-12-21
 - Ranarama (48K) (ranarama): `ranarama.nex` ac70ac074091f76c6468fb868f2ee569, `ranarama_sprites.nex` ddeef6e2d21f006f800d857df2a2b23b; verified 2026-12-20
 - Rex (128K) (rex): `rex.nex` 41095aa97441cd2a6210c22b09deb9b8, `rex_sprites.nex` 36830e0af73034efad7444c3eb497a8d; verified never (player unconfirmed)

@@ -27,6 +27,12 @@
    "game": "games/spellbound_magic_knight.md",
    "text": "A pilot's change to the shared boot model goes into the engine on import.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/alien_8.md",
+   "text": "Moving the v27 sources onto a newer main: both rebuilt NEX files equal the published ones, shown by rebuilding, not assumed.",
+   "quote": "the v27 sources differ from v26 in ACTOR_K and the painting only",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

@@ -13,6 +13,12 @@
    "game": "sessions",
    "text": "Inferno: the first build crashed (green bars) because hook code at 0x3945-0x3960 sat under the stub's 20-byte register block written at the end of the ROM image; moving the hooks to 0x3960 fixed it.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/fairlight.md",
+   "text": "The boot check stopped in the stub at 0xC085; bisect the boot limit to the tail step and require more steps. Demonstrated.",
+   "quote": "The boot check stopped in the stub at 0xC085; bisect the boot limit to the tail step and require more steps.",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",

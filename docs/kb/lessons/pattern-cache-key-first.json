@@ -1,0 +1,36 @@
+{
+ "id": "lesson.pattern-cache-key-first",
+ "kind": "method",
+ "claim": "Compute a cheap key from the composed tile first and build and upload the pattern only on a miss; a set-associative cache over all slots keyed by graphic and tile cut commit cost and kept pace.",
+ "evidence": [
+  {
+   "game": "games/freddy_hardest.md",
+   "text": "key first, build on a miss. The key is a 24-bit hash (16-bit cache key + one check byte per slot) of the 64 composed (ink, black) bytes of a tile; the 4-bit pattern is built and uploaded only for a new key. Hook T over the first 2000 frames: 180 M (build and hash every tile) to 117 M;",
+   "quote": "key first, build on a miss. The key is a 24-bit hash (16-bit cache key + one check byte per slot) of the 64",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/jack_the_nipper_2.md",
+   "text": "images coloured per cell rebuilt each update under key 0; an exact signature (alignment, mirror, covered cells' colours) in reserved slots cuts the builds (71 to 15).",
+   "quote": "images coloured per cell rebuilt each update under key 0; an exact signature (alignment, mirror, covered",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/rex.md",
+   "text": "B1's commit expanded every tile from the 1-bit graphic each pass (19,471 T a commit, emulator pace 0.887); earlier sign: the replay's 7% estimate (the emulator showed 12.7%).",
+   "quote": "B1's commit expanded every tile from the 1-bit graphic each pass (19,471 T a commit, emulator pace 0.887);",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "pattern cache",
+  "key",
+  "miss",
+  "commit cost",
+  "slots"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}

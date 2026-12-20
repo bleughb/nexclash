@@ -8,6 +8,12 @@
    "text": "e_pl at 39500: caller return address at SP+8 after its pushes picks duck (41238/41361) or player; e_hd at 37635: caller DE (hen table entry) at SP+16 gives the hen index.",
    "quote": "caller return address at SP+8 after its pushes picks duck",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/majikazo.md",
+   "text": "three plotter families turned out to be one wrapper (0x9494) plus one queue flush (0xAF1F); hooking the shared sink covers every caller, and the return address at the wrapper told player, object and BA7D figures apart (180,056 plots). Read callers by return address, not by the plotter alone.",
+   "quote": "three plotter families turned out to be one wrapper (0x9494) plus one queue flush (0xAF1F); hooking the",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",

@@ -482,22 +482,35 @@ def release_steps(slug):
             'B3 is optional: the upgrade to silver, gated on the owner\'s look, run later in bulk']
 
 
-def cmd_release(a):
+# stage_close's log line is "- DATE stage B2 (note)..." (older notes: "- DATE stage 2" or "- DATE B2"; A189)
+B2_CLOSED = re.compile(r'^- \d{4}-\d{2}-\d{2} (?:stage (?:2|B2)|B2)\b', re.M)
+
+
+def _views():
+    """The record views (STATUS.md, VERIFICATION.md, verified.json) after a record changed: a game PR whose views are stale
+    fails doccheck (A190). -> the files rewritten."""
+    sys.path.insert(0, ROOT)
+    from nexclash import records
+    return records.views()
+
+
+def cmd_release(a, root=ROOT, views=_views):
     if not a.beta:
         print('release: only --beta is defined (silver comes from a B3 pass)')
         return 2
-    rec = load(a.game)
+    rec = load(a.game, root)
     if rec is None:
         print('release: no docs/records/%s.json' % a.game)
         return 1
     mk = json.loads(json.dumps(rec.get('mark') or {})) or versions(rec)
     earn(mk, current_version(rec), 'beta', {'reason': 'beta release after B2'}, 'stage B2', today(), build=build_of(rec.get('outputs')))
-    put(rec, mk)                                # a new release carries the game's highest mark forward
+    put(rec, mk, root)                          # a new release carries the game's highest mark forward
+    stale = views()
     m = level(rec)
-    notes = os.path.join(ROOT, 'games', rec['doc']) if rec.get('doc') else None
-    closed = bool(notes and os.path.exists(notes) and re.search(r'^- \d{4}-\d{2}-\d{2} (stage 2|B2)\b',
-                                                                  open(notes, encoding='utf-8').read(), re.M))
+    notes = os.path.join(root, 'games', rec['doc']) if rec.get('doc') else None
+    closed = bool(notes and os.path.exists(notes) and B2_CLOSED.search(open(notes, encoding='utf-8').read()))
     print('release (beta) of %s v%s, mark %s' % (a.game, current_version(rec), shown(rec)))
+    print('  record views: %s' % ('rewritten: ' + ', '.join(stale) if stale else 'up to date'))
     print('  B2 stage close in games/%s: %s' % (rec.get('doc'), 'found' if closed else 'NOT FOUND'))
     for s in release_steps(a.game):
         print('  ' + s)
@@ -628,6 +641,19 @@ def selfcheck():
     want([(p[0], p[2], p[3]) for p in plan] == [(7, 'mark: beta', ['mark: silver']), (9, 'mark: silver', [])],
          'label plan: %s' % plan)
     want(unclear == ['#6 add-cobra-jet-set-willy', '#4 add-someone-else'], 'unmatched branches listed: %s' % unclear)
+    # A189 / A190: release finds stage_close's own B2 line and regenerates the record views
+    import types
+    with tempfile.TemporaryDirectory() as t:
+        os.makedirs(os.path.join(t, 'docs', 'records'))
+        os.makedirs(os.path.join(t, 'games'))
+        save({'name': 'r', 'doc': 'r.md', 'version': '1.0'}, t)
+        open(os.path.join(t, 'games', 'r.md'), 'w').write('# R\n- 2026-12-21 stage B2 (hooks verified): 2 user rounds.\n')
+        calls = []
+        rc = cmd_release(types.SimpleNamespace(game='r', beta=True, pr=None, apply=False), t,
+                         views=lambda: calls.append(1) or ['STATUS.md'])
+        want(rc == 0 and calls == [1] and level(load('r', t)) == 'beta', 'release: B2 line found, views run: %r %r' % (rc, calls))
+    want(not B2_CLOSED.search('- 2026-12-21 stage B3 (x).') and B2_CLOSED.search('- 2026-12-01 stage 2 (old).'),
+         'B2 close pattern: B3 taken, or the old form missed')
     return bad
 
 

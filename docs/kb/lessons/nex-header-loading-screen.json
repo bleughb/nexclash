@@ -8,6 +8,12 @@
    "text": "The boot model read a .nex with a header loading screen (byte 10 = 2) as banks from offset 512 and failed to find the tail; it now skips the screen as NEXLOAD does (nex_screen_size). This is the first build with one.",
    "quote": "the boot model read a .nex with a header loading screen (byte 10 = 2) as banks from offset 512 and failed to find the tail; it now skips the screen as NEXLOAD does",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/r_type.md",
+   "text": "with a loading screen added, CSpect loaded every part of the program 512 bytes out of place and crashed, because sjasmplus does not mark a ULA screen as having no palette; the build's joining step now sets that flag in the header.",
+   "quote": "with a loading screen added, CSpect loaded every part of the program 512 bytes out of place and crashed,",
+   "shown_on": "cspect"
   }
  ],
  "level": "observed",

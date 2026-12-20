@@ -16,6 +16,18 @@
    "quote": "A turbo limiter running the game frame with interrupts off loses the"
   },
   {
+   "game": "games/rick_dangerous_2.md",
+   "text": "Its own draws lose 6 of 50 frame interrupts a second on the lightning screen, and the AY music runs from them. 1.0's commit after the wait and its records in the walk (about 30,000 28 MHz cycles before the walk's interrupts-off draws) moved which interrupts were lost: the owner heard the music lag",
+   "quote": "Its own draws lose 6 of 50 frame interrupts a second on the lightning screen, and the AY music runs from",
+   "shown_on": "jnext"
+  },
+  {
+   "game": "games/wanted_monty_mole.md",
+   "text": "At update 3 both machines had acknowledged every available frame. The accelerated foreground reached its next HALT earlier. Compare the interrupted PC and the frames elapsed since the previous game update before introducing pending interrupt credits.",
+   "quote": "At update 3 both machines had acknowledged every available frame. The accelerated foreground reached its next",
+   "shown_on": "unknown"
+  },
+  {
    "game": "games/mikie.md",
    "text": "Every interrupt was taken, yet pace fell to 0.90: about 2,200 T of hook time (wipe and reveal hooks, part at 3.5 MHz) in a 3-frame stretch with interrupts off made the game reach its HALT-count pause just after an interrupt instead of 388 T before it, so the game ran one frame behind; the fixed key schedule then met a different game and the hero was caught at frame 1,447. The plot rate was the original's until then.",
    "shown_on": "simulator"
