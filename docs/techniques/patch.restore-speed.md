@@ -66,6 +66,7 @@ One latch byte per hook level, in hook RAM.
 | outer hook finishes at 3.5 MHz | nested hook shares the latch | read the hooks | a latch per level | DI around |
 | no-frame-sync game 1-2% slower | 97 T latch at 3.5 MHz per call | pace; calls per update | stack-free NR 7 read first (51 T), latch at 28 MHz; hook whole small routines (Dizzy 1) | - |
 | a hook body at 3.5 MHz | no switch at all | calls per update | switch, skip idle calls (Lunar Jetman) | - |
+| a hook called many times a pass, idle in most, costs its stack switch and test at the game clock | the idle test sits after the page map, SP save and pushes, before the switch | pace by hook: calls a pass and the share at 3.5 MHz | pick the path by a vector in the hook page, `ld hl,(vec) / jp (hl)` (no flag changed; save HL first unless the displaced instruction loads it), set where the state changes; the idle path is the displaced instruction only, the busy path switches to 28 MHz before any test (Soldier of Fortune: simulator pace 0.94 to 0.97) | the idle test moved after the switch (the switch then costs every idle call) |
 
 ## Verification
 Every-site matrix (four clocks per site) in the engine's unit tests. Negative control: a forced 3.5 MHz

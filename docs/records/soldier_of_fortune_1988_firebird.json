@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "soldier_of_fortune_1988_firebird_sprites.nex",
-   "md5": "08fa34fa35dd072a8a79c38124931e48"
+   "md5": "92db4480d48754f9019802a27fbfdeed"
   }
  },
  "repro": [],
@@ -116,7 +116,7 @@
    "scope": "the recording (machine-played, one room set)",
    "evidence": "games/soldier_of_fortune_1988_firebird.md#verify-b2",
    "status": "pass",
-   "build": "08fa34fa"
+   "build": "92db4480"
   }
  ]
 }

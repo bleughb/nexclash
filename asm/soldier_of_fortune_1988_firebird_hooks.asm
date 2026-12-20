@@ -37,6 +37,10 @@ V_TK    EQU SLOT4+0x12          ; not-address: the figure the text cut is at
 V_TC    EQU SLOT4+0x13          ; not-address: 1 = the text cut zeroed a byte of that figure
 V_TY    EQU SLOT4+0x14          ; not-address: the text cell's pixel row + 7
 V_TX    EQU SLOT4+0x15          ; not-address: the text cell's column
+V_TJP   EQU SLOT4+0x16          ; not-address: the text hook's path: t_fast with no figure shown, else t_cut
+V_NJP   EQU SLOT4+0x18          ; not-address: the list loop hook's path: n_fast with no plot pending, else n_end
+V_HL    EQU SLOT4+0x1A          ; not-address: the caller's HL while the text hook picks its path
+V_TP    EQU SLOT4+0x1C          ; not-address: the pattern number the text cut's resend is at
 FIGDE   EQU SLOT4+0x20          ; not-address: each shown figure's screen address (2 bytes x MAXFIG)
 FIGYX   EQU SLOT4+0x60          ; not-address: each shown figure's pixel row and column (2 bytes x MAXFIG)
 TABLE   EQU SLOT4+0x400         ; not-address: a byte -> four 4-bit pattern bytes (ink = index 1), built by the engine
@@ -81,12 +85,24 @@ e_disp: ld (SITE_LOCAL_VAR_LIST_PTR),sp     ; as the game (SP = the next entry)
         jp (ix)
 
 ; ---- local.list.next: LD HL,(list_ptr) displaced; every plot ends here, so does the list's first entry --------------
-e_next: ENTER
+; The path is picked by a vector in the hook page (no test, no flag changed; HL is the displaced load's anyway): with no
+; plot pending (most calls) the hook is the displaced load and nothing else, at the game clock.
+e_next: nextreg MMU4,HKPAGE
+        ld hl,(V_NJP)
+        jp (hl)
+n_fast: nextreg MMU4,LOPAGE
+        ld hl,(SITE_LOCAL_VAR_LIST_PTR)
+        jp SITE_LOCAL_LIST_NEXT+3
+n_end:  ld (V_SP),sp
+        ld sp,STACK
+        push af
+        push bc
+        HLIB_SPEED_IN_SP                ; 28 MHz before any work
+        push de
         call fig_end
-        pop af                          ; LEAVE written out for the negative control's label
-neg_spd: nextreg 0x07,a
-        pop hl
         pop de
+        pop af                          ; HLIB_SPEED_OUT_SP written out for the negative control's label
+neg_spd: nextreg 0x07,a
         pop bc
         pop af
         ld sp,(V_SP)
@@ -112,31 +128,38 @@ neg_clear:
 
 ; ---- local.text.cell: LD DE,(text_pos) displaced; the printer then writes the 8 rows of one cell over whatever is
 ; there (LD (DE),A), so in the original any figure pixels in those 8 bytes are gone: cut them from the shown sprites.
-; Fast path when no figure is shown. F is kept (the printer returns the carry of its ADD HL,DE).
+; The path is picked by a vector in the hook page, with no test and no flag changed (F is kept: the printer returns the
+; carry of its ADD HL,DE): with no figure shown the hook is the displaced load; else 28 MHz before any test.
 e_text: nextreg MMU4,HKPAGE
+        ld (V_HL),hl
+        ld hl,(V_TJP)
+        jp (hl)
+t_fast: ld hl,(V_HL)
+        nextreg MMU4,LOPAGE
+        ld de,(SITE_LOCAL_VAR_TEXT_POS)
+        jp SITE_LOCAL_TEXT_CELL+4
+t_cut:  ld hl,(V_HL)
         ld (V_SP),sp
         ld sp,STACK
         push af
-        ld a,(V_N)
-        or a
-        jr nz,.cut
+        push bc
+        HLIB_SPEED_IN_SP
+        push de
+        push hl
+neg_text:
+        call text_cut
+        pop hl
+        pop de
+        HLIB_SPEED_OUT_SP
+        pop bc
         pop af
         ld sp,(V_SP)
         nextreg MMU4,LOPAGE
         ld de,(SITE_LOCAL_VAR_TEXT_POS)
         jp SITE_LOCAL_TEXT_CELL+4
-.cut:   push bc
-        push de
-        push hl
-        HLIB_SPEED_IN_SP
-neg_text:
-        call text_cut
-        LEAVE
-        ld de,(SITE_LOCAL_VAR_TEXT_POS)
-        jp SITE_LOCAL_TEXT_CELL+4
 
 ; The cell's 8 bytes are (D+r, E), r = 0..7 (the printer's INC D). Zero them in every shown figure's window and upload
-; that figure's patterns again.
+; again only the patterns of that figure's sprites that lost a pixel (V_TC: bit k = sprite k).
 text_cut:
         ld de,(SITE_LOCAL_VAR_TEXT_POS)
         ld (V_TD),de
@@ -200,10 +223,32 @@ text_cut:
 .col:   ld a,l
         cp c
         jr nz,.keep
+        ld a,(de)
+        or a
+        jr z,.keep                      ; no figure pixel in this byte: nothing to cut or send
         xor a
         ld (de),a
-        inc a
-        ld (V_TC),a
+        push hl
+        ld a,WIN_W
+        sub b                           ; the byte's column in the window, 0..5 (no borrow: carry clear)
+        rra                             ; its sprite column, 0..2
+        ld l,a
+        ld a,e
+        cp 16*WIN_W                     ; carry = the top row of sprites
+        ld a,l
+        jr c,.top
+        add a,SPR_W
+.top:   ld h,a                          ; sprite k = 0..5 -> bit k of V_TC
+        inc h
+        xor a
+        scf
+.bit:   rla
+        dec h
+        jr nz,.bit
+        ld hl,V_TC
+        or (hl)
+        ld (hl),a
+        pop hl
 .keep:  inc e
         inc l
         djnz .col
@@ -219,7 +264,7 @@ text_cut:
 .done:  ld a,(V_TC)
         or a
         ld a,(V_TK)
-        call nz,upload
+        call nz,upmask
 .skip:  ld a,(V_TK)
         inc a
         jp .fig
@@ -265,6 +310,8 @@ fig_start:
         ld (hl),d                       ; FIGDE[n] = DE (the text cut walks this window)
         ld a,1
         ld (V_PEND),a
+        ld hl,n_end
+        ld (V_NJP),hl                   ; the list loop hook ends this plot
         ex de,hl
         ld a,(V_N)
         add a,HIGH FIGBUF
@@ -299,6 +346,8 @@ fig_start:
         ld (V_OVF),hl
 .off:   xor a
         ld (V_PEND),a
+        ld hl,n_fast
+        ld (V_NJP),hl
         ret
 
 ; HL = the screen row below (screen address order); carry set when that is past the pixel area.
@@ -327,6 +376,8 @@ fig_end:
         ret z
         xor a
         ld (V_PEND),a
+        ld hl,n_fast
+        ld (V_NJP),hl
         ld hl,(V_DE)
         ld a,(V_N)
         add a,HIGH FIGBUF
@@ -346,59 +397,13 @@ fig_end:
         call down
         jr c,.pat
         djnz .row
-.pat:   ld a,(V_N)
-        call upload
+.pat:   ld a,0x3F                       ; every sprite of the figure
+        ld (V_TC),a
+        ld a,(V_N)
+        call upmask
         jr fig_attrs
 
-; A = figure n: its window FIGBUF + 256 x n as patterns 6n .. 6n+5 (even: a 4-bit pattern starts a 256-byte slot).
-upload: ld b,a
-        add a,HIGH FIGBUF
-        ld d,a
-        ld e,0
-        ld a,b
-        add a,a
-        add a,b
-        add a,a
-        ld (V_K),a
-        rrca
-        and 0x7F
-        ld bc,HW_PORT_SPRITE_SLOT
-        out (c),a
-        ld a,SPR_H
-.sj:    push af
-        push de
-        ld a,SPR_W
-.si:    push af
-        push de
-        ld a,16
-.sr:    push af
-        ld a,(de)
-        call emit
-        inc e
-        ld a,(de)
-        call emit
-        ld a,e
-        add a,WIN_W-1
-        ld e,a
-        pop af
-        dec a
-        jr nz,.sr
-        pop de
-        inc e
-        inc e
-        pop af
-        dec a
-        jr nz,.si
-        pop de
-        ld a,e
-        add a,16*WIN_W
-        ld e,a
-        pop af
-        dec a
-        jr nz,.sj
-        ret
-
-; The shown figure's 6 sprites: position and the entry's ink (V_K from upload).
+; The shown figure's 6 sprites: position and the entry's ink (V_K from upmask).
 fig_attrs:
         ld de,(V_DE)                    ; FIGYX[n] = its pixel row and column (the text cut's overlap test)
         call rowcol
@@ -492,7 +497,58 @@ neg_y:  add a,32
         ld (V_N),a
         ld a,e
         ld (V_USED),a
+        ld hl,t_cut
+        ld (V_TJP),hl                   ; a figure is shown: the text hook cuts
         ret
+
+; A = figure n, V_TC = which of its sprites to send (bit k = sprite k: 0x3F after a plot, the cut ones after a text
+; cut): those patterns from its window FIGBUF + 256 x n, as patterns 6n + k (V_K = 6n, the figure's first sprite).
+upmask: ld b,a
+        add a,a
+        add a,b
+        add a,a
+        ld (V_K),a
+        ld (V_TP),a                     ; pattern 6n = sprite 0
+        ld a,b
+        add a,HIGH FIGBUF
+        ld d,a
+        ld e,0
+.k:     ld hl,V_TC
+        srl (hl)
+        jr nc,.nx
+        push de
+        ld a,(V_TP)
+        srl a                           ; 4-bit pattern p: slot p >> 1, second half when p is odd
+        jr nc,.ev
+        or 0x80
+.ev:    ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
+        ld a,16
+.sr:    push af
+        ld a,(de)
+        call emit
+        inc e
+        ld a,(de)
+        call emit
+        ld a,e
+        add a,WIN_W-1
+        ld e,a
+        pop af
+        dec a
+        jr nz,.sr
+        pop de
+.nx:    ld a,(V_TC)
+        or a
+        ret z
+        ld hl,V_TP
+        inc (hl)
+        ld a,e
+        add a,2
+        cp WIN_W
+        jr nz,.st
+        ld a,16*WIN_W                   ; the next row of sprites
+.st:    ld e,a
+        jr .k
 
 ; A = 8 pixels -> four pattern bytes through TABLE
 emit:   ld l,a
@@ -523,6 +579,10 @@ hide_used:
         ld (V_USED),a
         ld (V_N),a
         ld (V_PEND),a
+        ld hl,t_fast
+        ld (V_TJP),hl
+        ld hl,n_fast
+        ld (V_NJP),hl
         ret
 rom_end:
 

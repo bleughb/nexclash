@@ -85,9 +85,15 @@ def is_soldier_of_fortune_1988_firebird(snap):
         return False
 
 
-def hook_page():
-    """The hooks' RAM page as the build holds it: state zero, the byte -> pattern bytes table."""
+V_TJP, V_NJP = 0x16, 0x18      # not-address: the text and list loop hooks' path vectors (hook page offsets)
+
+
+def hook_page(syms):
+    """The hooks' RAM page as the build holds it: state zero (no figure shown, no plot pending: both path vectors on
+    their fast paths), the byte -> pattern bytes table."""
     page = bytearray(0x2000)
+    page[V_TJP:V_TJP + 2] = syms['t_fast'].to_bytes(2, 'little')
+    page[V_NJP:V_NJP + 2] = syms['n_fast'].to_bytes(2, 'little')
     for b in range(256):
         for k in range(4):
             page[TABLE_OFF + 4 * b + k] = (b >> (7 - 2 * k) & 1) << 4 | (b >> (6 - 2 * k) & 1)
@@ -120,7 +126,7 @@ class Patch:
         page = bytearray(rom[0x2000:hwaddr.BANK_SIZE])
         page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
         self.page = bytes(page)
-        self.hkpage = hook_page()
+        self.hkpage = hook_page(self.syms)
         self.sites = [(a, h['orig'], b'\xC3' + self.syms[h['sym']].to_bytes(2, 'little'))
                       for a, h in HK.items() if h['name'] not in drop]
         self.colour_sites = [] if 'colour' in drop else [(a, bytes([o]), bytes([n])) for a, o, n in COLOUR]
