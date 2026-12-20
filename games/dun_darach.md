@@ -48,6 +48,7 @@ Stage: B2 redone 2026-12-21 on the owner's defaults (solid inside the mask, pape
 - Approved by standing answers of 2026-12-19 (sha256 f129cded7385b0fcb5321e7527c78cff9994be034b385536cf19f647b23c563c): 2026-12-19, "your list is good"
 - Look owed: 2026-12-19, B2 passed on the bulk picture checks (4 moments, pace 0.99 (simulator); pictures in the run folder's look/); the owner's `- Look: YYYY-MM-DD, <their words>` line clears it
 - Look: 2026-12-20, "3 looks - just process with a look - we can test later. provides sprites are a single colour that can be differentiated from the bacikground, it's ok."
+- Speed revisit: 2026-12-20, pace 0.99 (simulator) is below 1.00 of the original: it passes the 0.95 minimum, but the hooks are to be made faster when next open; B2 redo 2026-12-21: still 0.99, past its 5-frame wait; next: a pattern cache per hero frame
 ## B1 build (hooks, sites, verify)
 - Sites: docs/sites/dun_darach.json (17, `"register": true`). Patched: hero store 0x9FCD and the plotter stores 0xAB03, 0xAB61, 0xAB81 -> NOP (flags: every one is set again before it is read); 0x9FDD LD A,(0xB160) -> JP e_hero; 0xA7E4 CALL 0xA992 -> CALL e_fig; 0x7A3D CALL 0x795E -> CALL e_commit.
 - Figures (B1): e_hero takes the hero graphic ((0xBB88), lines (0xBB8A), bytes (0xBB8B)) at 0x60DB (+1 when 2 bytes wide); e_fig runs the plotter (stores off), then its own bytes copied into the hook page (6 jumps relocated, buffer base 0x5E69 and save list 0x7A48 moved to scratch) against a clean scratch buffer: exact pixels, nibble shifts and clipping, no decoder; 4-bit 16x16 patterns into one half of the pattern RAM; e_commit (after the window copy) shows them and flips the half.
@@ -57,7 +58,7 @@ Stage: B2 redone 2026-12-21 on the owner's defaults (solid inside the mask, pape
 - Not covered / risks (B1, closed in B2): interrupts inside hooks (deferred in B2), the no-hero path (reached in B2), visiblecheck report (B2); R not kept (the game reads no R).
 
 ## B2 verify, colour, pace
-- Verify (B2 of 2026-12-20, the see-through build): 20000 frames IDENTICAL, 104 no-hero (0x9F2A path reached), 9 of 9 negatives; superseded by the B2 redo below
+- Verify (B2, 2026-12-20, see-through build): IDENTICAL at 20000 frames, 9 of 9 negatives; superseded by the B2 redo
 - Second copier path: 0x8117 JP 0x795E (screen redraw after an area change, the hero drawn at 0x8114 / 0x810C) -> JP e_commit (site local.copier.jump); without it the previous street's sprites stayed up to 27 frames over the new area (713 such copies in the recording, probe of copy gaps).
 - Interrupts: the hooks keep the caller's interrupt state; an IM 1 interrupt while the state page is at slot 0 lands on isr (page 0x0038: noted, returns with interrupts off) and LEAVE runs the ROM handler (RST 0x38) at the caller's speed: no frame lost. Unit cases inject one inside the hero and figure hooks (instruction 1 and 40): registers, memory, FRAMES +1 as the original with it taken at the event's start; negative 'interrupt not deferred' caught.
 - Visible colour cells (visiblecheck): window cells under each figure draw hold a figure colour when the build's buffer holds figure pixels there: 86125 checked, 0 holding one, 86125 in the original (the figures draw into the buffer the ULA shows).
@@ -107,3 +108,4 @@ Stage: B2 redone 2026-12-21 on the owner's defaults (solid inside the mask, pape
 - 2026-12-19 A1: design from the code (hero 0x9F16, street figures 0xA992, scroll 0x7CD4, copier 0x7908), bulk mode; checkout upgraded from the 1.2.0 zip to a v1.3.0 clone.
 - 2026-12-20 B1: sites, hooks, engine; both .nex boot; auto PASSED at 2000 frames (bulk).
 - 2026-12-20 B2: deferred interrupts, second copier site, per-copy colour check, visible cells, 9 negatives; verify at 20000 frames; pace and blitter numbers (bulk).
+- 2026-12-21 stage B2 (B2 redo: solid figures inside the game's mask, outline in the street's paper colour set at each window copy (outline option #670 pending), draw-order depth; 15 of 15 negatives; verify 20000 frames IDENTICAL; pace 0.99 (Speed revisit)).
