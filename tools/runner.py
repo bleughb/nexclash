@@ -63,6 +63,7 @@ OWN_FILES = ('nexclash/{s}.py', 'asm/{s}_hooks.asm', 'docs/profiles/{s}.json', '
              'tools/probes/*', 'nexclash/{s}_*.py', 'tools/{s}_checks.py')
 # the two shared files that may only GROW at the end: path -> (max added lines, a pattern every addition set must hit)
 REGISTRY = {'nexclash/engines.py': (3, r"['\"]{s}['\"]"), 'nexclash/detectors.py': (40, r'def is_{s}\(')}
+TARGETS_CSV = 'docs/targets.csv'                 # the target list: a game's branch may add or change its own one row
 # shared lesson files (kb lessons, technique cards, stage pages): a game adds its lessons there in its own PR, as
 # learncheck asks (docs/LEARNING.md 3); the one definition is learncheck.lesson_file / lesson_edit_problem
 import learncheck  # noqa: E402
@@ -87,6 +88,10 @@ def foreign_files(slug, rows, added, texts=None):
                 learncheck.lesson_edit_problem(path, old, new, slug)
             if why:
                 out.append('%s: a shared lesson file a game may only add its lessons to: %s' % (path, why))
+            continue
+        if path == TARGETS_CSV:              # A0 adds or updates this game's one row of the target list (A182)
+            if add > 1 or dele > 1:
+                out.append('%s: %d row(s) added, %d removed; a game changes only its own one row' % (path, add, dele))
             continue
         if path in REGISTRY:
             limit, need = REGISTRY[path]
@@ -779,6 +784,11 @@ def machine_play_lines(ctx, passed=False):
     out = ['MACHINE PLAY (played_by machine): rooms seen %s; RAM code %s; search %s.' % (
         rooms if rooms is not None else 'not counted', rep.get('ram_code', '?'),
         'stalled (%s)' % rep.get('stuck', 'stuck.txt') if rep.get('stuck') else 'ran its budget')]
+    sweep = rep.get('start_sweep') or []
+    if rep.get('start_key') or sweep:
+        out.append('Start keys: %s (%s)%s. Another start key: `--start-key KEY` on next / check (a key that picks a mode, such as '
+                   'pictures off, hides code)' % (rep.get('start') or '?', rep.get('start_key_how') or 'the machine\'s first pick',
+                   '; sweep: ' + ', '.join('%s %d routines' % (x['key'], x['routines']) for x in sweep) if sweep else ''))
     gp = _note_line(_notes(ctx) or '', 'Gameplay reached')
     if passed and GAMEPLAY.match(gp):
         out.append('Gameplay reached (notes, from %s): %s' % (os.path.basename(look), gp))
@@ -881,11 +891,18 @@ def _a0_verdict(ctx):
     decision = _note_line(notes, 'Decision')
     if decision.lower().startswith('not suitable'):
         extra = ''
+        adds = ((_bulk(ctx) or {}).get('keys') or {}).get(bulkmode.A0_KEYS['conversion adds'])
+        if adds and (js.get('clash') or {}).get('word') == 'NONE':
+            return ('bulk: the standing answers say what a conversion adds when there is no clash (`%s: %s`), so "%s" is not a stop: '
+                    'rewrite the `- Decision:` line in games/%s.md as `- Decision: suitable: <the conversion: %s> (standing answers)`, '
+                    'then check again' % (bulkmode.A0_KEYS['conversion adds'], adds, decision[:80], ctx['slug'], adds))
         if (js.get('clash') or {}).get('word') == 'NONE':
             extra = (' No clash measured is not a reason by itself: first show the user what else the conversion could add (%s) '
                      'and write their answer in the notes' % '; '.join('%s, %s' % (e[0], e[1]) for e in EXTRAS))
         raise Need('Decision: not suitable. Stop here and tell the user: %s. Hand back the notes with `contribute <slug> --knowledge-only`.%s'
-                   % (decision, extra))
+                   ' If the user has since decided to convert it, this line is stale: rewrite the `- Decision:` line in games/%s.md '
+                   '(`Decision: suitable: <what the conversion does, their words>`), then check again'
+                   % (decision, extra, ctx['slug']))
     if decision.lower().startswith('needs a recording'):
         raise Need('the notes say the game needs a recording: ask the user for it (docs/RECORDING_CHECKLIST.md), then run the survey again')
     # GATE not OK is REPORTED, never a stop: the open calls go to <FOLDER>/survey/open_calls.json and into the notes; B1 decides
@@ -1042,7 +1059,7 @@ def routine_problems(text, dis):
             return ('Routine %s: the evidence says `%s` at %s, the snapshot holds `%s` there (the line ends with the instruction: '
                     'no words after it)' % (addr, cited.strip('` '), at, real))
         if not re.search(r'\((HL|DE|BC|I[XY][^)]*|0X[0-9A-F]+|\d+)\)|LDIR|LDDR|LDI|LDD|^RLD|^RRD|^PUSH', _norm_op(real)):
-            return 'Routine %s: `%s` at %s touches no memory; cite the instruction that writes the screen or attributes' % (addr, real, at)
+            return 'Routine %s: `%s` at %s touches no memory; cite the instruction that writes the screen or attributes (a CALL is never evidence: `dis` the routine it calls and cite its write)' % (addr, real, at)
     return None
 
 
@@ -1079,8 +1096,8 @@ def cmd_dis(a, stages):
 
 
 TOOLS_TEXT = """## Tools you already have (free: they count no attempt). Do not write a disassembler, a snapshot reader or a caller search.
-- `python tools/runner.py -d FOLDER dis ADDR [COUNT]` or `dis LO-HI [--to FILE]`: the snapshot's instructions.
-- `python tools/runner.py -d FOLDER refs ADDR [--to FILE]`: every CALL, JP and 16-bit load or store of ADDR in the snapshot, each
+- `python tools/runner.py -d FOLDER dis ADDR [COUNT]` or `dis LO-HI [--out FILE]`: the snapshot's instructions.
+- `python tools/runner.py -d FOLDER refs ADDR [--out FILE]`: every CALL, JP and 16-bit load or store of ADDR in the snapshot, each
   marked code ref / data read / data write / immediate / stack load / self-modifying operand (its callers, readers, writers).
 - `python nexclash.py scan SNAPSHOT --rzx RECORDING --range 0xLO-0xHI --writers`: which code writes a memory range in the
   recording (a figure routine that draws to a back buffer is found this way; the survey lists screen writers only).
@@ -1144,6 +1161,10 @@ def refs(mem, target, lo=0x4000, smc=()):
 
 
 def _emit(a, lines):
+    if getattr(a, 'to', None) and re.fullmatch(r'(?i)0x[0-9a-f]{1,4}|\d[0-9a-f]{0,4}h?|\$[0-9a-f]{1,4}', a.to.strip()):   # A184
+        print('--out %s: that is an address, not a file. --out / --to name the FILE the lines go to; an end address goes in '
+              'ADDR as LO-HI (`dis 0x8000-0x8040`). Nothing written.' % a.to)
+        return 2
     if getattr(a, 'to', None):
         open(a.to, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
         print('%d lines -> %s' % (len(lines), a.to))
@@ -1217,6 +1238,12 @@ def _bulk(ctx):
     if why:
         raise Need('bulk mode: the standing answers: %s. The owner writes or fixes the file; then `python tools/runner.py -d %s mode '
                    'bulk --answers FILE`' % (why, ctx['rundir']))
+    if ans['sha256'] != rec.get('sha256') and not not_user(ans['words']):   # the owner's own file, changed: recorded again (A177)
+        run['answers'] = {k: ans[k] for k in ('path', 'sha256', 'date', 'words', 'pace')}
+        save(ctx['rundir'], run)
+        ctx.setdefault('report', []).append('BULK: %s changed (sha256 %s, now %s): the owner\'s new words of %s recorded for this run'
+                                            % (rec.get('path'), rec.get('sha256', '')[:12], ans['sha256'][:12], ans['date']))
+        return ans
     if ans['sha256'] != rec.get('sha256'):
         raise Need('bulk mode: %s changed since `mode bulk` recorded it (sha256 %s, now %s): run `python tools/runner.py -d %s mode '
                    'bulk --answers %s` again so the run records the words it used' % (rec['path'], rec.get('sha256', '')[:12],
@@ -1247,10 +1274,22 @@ def _add_questions(rundir, slug, stage, questions):
         f.write('## %s %s (%s)\n%s\n\n' % (slug, stage, now(), body))
 
 
-def _park_question(ctx, questions):
-    """Write the open questions to FOLDER/QUESTIONS.md and park (exit 4)."""
+def _park_question(ctx, questions, rescan=False):
+    """Write the open questions to FOLDER/QUESTIONS.md and park (exit 4). rescan: the park came from the notes' words
+    (bulkmode.questions), so `check` scans them again first: reworded notes clear it with no unpark (A176)."""
     _add_questions(ctx['rundir'], ctx['slug'], ctx['stage'], questions)
-    raise Park('; '.join(questions))
+    e = Park('; '.join(questions))
+    e.rescan = rescan
+    raise e
+
+
+def _rescan_clears(ctx):
+    """A bulk A1 question park from the notes' words: True when the notes, scanned again, raise no question now."""
+    try:
+        qs, why = bulkmode.questions(_notes(ctx) or '', _bulk(ctx))
+    except (Need, OSError, ValueError):
+        return False
+    return not why and not qs
 
 
 def _a1_bulk_plan(ctx):
@@ -1272,7 +1311,7 @@ def _a1_standing(ctx):
     if why:
         return why
     if qs:
-        _park_question(ctx, qs)
+        _park_question(ctx, qs, rescan=True)
     _write_notes(ctx, bulkmode.put_record(notes, ans))
     ctx['run']['approved_by'] = {'answers': ans['date'], 'sha256': ans['sha256'], 'time': now()}
     save(ctx['rundir'], ctx['run'])
@@ -1729,14 +1768,55 @@ def _keys_arg(ctx):
     return ['--keys', k] if k and k != 'unknown' else []
 
 
+def _start_key_arg(ctx):
+    """The run's start keys (`--start-key` on init / next / check), pressed first by the machine player."""
+    k = ctx['run'].get('start_key')
+    return ['--start-key', k] if k else []
+
+
+START_KEY_HELP = ('the start keys the machine player presses first, e.g. "S", "S then ENTER", "CS+0" (a chord); "" clears. Kept in '
+                  'RUN.json; at A0 a change makes the machine play again. Without one the machine tries each start key that '
+                  'starts something and keeps the one that reaches more distinct routines')
+
+
+def start_key_value(text):
+    """--start-key text -> (the value RUN.json keeps: 'S then ENTER', '' to clear, None when not given; problem or None)."""
+    if text is None:
+        return None, None
+    sys.path.insert(0, ROOT)
+    from nexclash.discover import given_start
+    try:
+        keys = given_start(text)
+    except ValueError as e:
+        return None, '--start-key: %s' % e
+    return (' then '.join(keys) if keys else ''), None
+
+
+def set_start_key(run, value, command):
+    """Keep the start key in RUN.json (`start_key`, with its history in `start_keys`). At A0 a changed key makes the machine
+    play again (the once steps run again). -> True when it changed."""
+    if value is None or value == (run.get('start_key') or ''):
+        return False
+    if value:
+        run['start_key'] = value
+    else:
+        run.pop('start_key', None)
+    run.setdefault('start_keys', []).append({'time': now(), 'key': value or None, 'by': command})
+    if run.get('stage') == 'A0':
+        run.get('once', {}).pop('A0', None)
+        run['pending'] = None
+    return True
+
+
 def controls_question(report, keys):
     """-> the question for the user when the machine reached a screen but no key it tried moved anything, else None."""
     if keys or (report or {}).get('inputs') != 'none responded':
         return None
     return ('the machine started the game but no control key it tried did anything (discover/machine.stuck.png shows where it stopped). '
-            'Ask the user: "Which keys or joystick does the game use (left, right, up, down, fire)?" Then '
-            '`python tools/runner.py check --keys "Q A O P SPACE"` (Kempston joystick: `--keys kempston`; they do not know: look the instructions up with their yes, else `--keys unknown`). '
-            'A recording of their own play does as well: `check --rzx FILE`')
+            'Ask the user: "Which keys or joystick does the game use (left, right, up, down, fire; or is it played by typing words)?" Then '
+            '`python tools/runner.py check --keys "Q A O P SPACE"` (Kempston joystick: `--keys kempston`; typed words: `--keys typed`, '
+            'letters, SPACE and ENTER, no direction or fire key needed; a chord such as DELETE: `CS+0`; they do not know: look the '
+            'instructions up with their yes, else `--keys unknown`). A recording of their own play does as well: `check --rzx FILE`')
 
 
 def _a0_controls(ctx):
@@ -1746,6 +1826,11 @@ def _a0_controls(ctx):
         return None
     q = controls_question(rep, ctx['run'].get('keys'))
     if q:
+        said = ((_bulk(ctx) or {}).get('keys') or {}).get(bulkmode.A0_KEYS['controls'])
+        if said:                                     # bulk: the owner's standing answer stands in for the question
+            ctx.setdefault('report', []).append('BULK: controls by standing answers (`%s: %s`): the game\'s own keys, as the machine '
+                                                'found them; no question' % (bulkmode.A0_KEYS['controls'], said))
+            return None
         raise Need(q)
     return None
 
@@ -1758,8 +1843,8 @@ def a0(ctx):
         rzx = _machine_rzx(ctx)
         steps.append(Step('%s -m nexclash.discover record <SNAPSHOT> -o <FOLDER>/discover/machine.rzx --minutes 8 --budget 200000   '
                           '(no recording: the machine plays, reading prompts; up to 8 min)' % PY,
-                          argv=['-m', 'nexclash.discover', 'record', snap, '-o', rzx, '--minutes', '8', '--budget', '200000'] + _keys_arg(ctx),
-                          once=True))
+                          argv=['-m', 'nexclash.discover', 'record', snap, '-o', rzx, '--minutes', '8', '--budget', '200000'] + _keys_arg(ctx)
+                          + _start_key_arg(ctx), once=True))
         steps.append(Step('the machine found the game\'s controls, or the user gave them (exit 2 with the question when no key responded)',
                           fn=_a0_controls))
     extra = ['--rzx', _aim_rzx(ctx)] if os.path.isfile(_aim_rzx(ctx)) else []
@@ -1768,7 +1853,8 @@ def a0(ctx):
                    argv=['-m', 'nexclash.survey', snap, '--rzx', rzx] + extra + ['-o', _survey_dir(ctx)], once=True),
               Step('%s -m nexclash.discover aim <SNAPSHOT> --survey <FOLDER>/survey --rzx <RECORDING> -o <FOLDER>/discover/aim.rzx --minutes 10   '
                    '(GATE OK: nothing to do; else the machine searches for the unreached CALL sites and surveys again)' % PY,
-                   argv=['-m', 'nexclash.discover', 'aim', snap, '--survey', _survey_dir(ctx), '--rzx', rzx, '-o', _aim_rzx(ctx), '--minutes', '10'],
+                   argv=['-m', 'nexclash.discover', 'aim', snap, '--survey', _survey_dir(ctx), '--rzx', rzx, '-o', _aim_rzx(ctx), '--minutes', '10']
+                   + (_start_key_arg(ctx) or ([] if ctx['run'].get('rzx') else ['--start-from', os.path.splitext(_machine_rzx(ctx))[0] + '.discover.json'])),
                    once=True),
               Step(RZX_CODE_STEP, fn=_a0_rzx_code),
               Step('survey.md has a GATE line; a known engine or an unsuitable game stops here for the user; a GATE that is not OK is reported '
@@ -2040,9 +2126,14 @@ def _b2_look(ctx, make=None):
 def _pace_inputs(ctx):
     """(start keys, held keys or None, pass address text): the pace report's inputs, which the bulk look reuses."""
     text, found = _notes(ctx) or '', _discover(ctx)
-    start = _note_line(text, 'Pace start') or found.get('start', '')
+    start = _note_line(text, 'Pace start') or ctx['run'].get('start_key') or found.get('start', '')
     keys = _note_line(text, 'Pace keys') or ','.join(str(found.get('inputs', '')).split()[:2]) or None
     return start, keys, _note_line(text, 'Pace pass')
+
+
+def _start_given(ctx):
+    """The start schedule pace and the look use was given: the notes' `Pace start` line, else the run's `--start-key`."""
+    return bool(_note_line(_notes(ctx) or '', 'Pace start') or ctx['run'].get('start_key'))
 
 
 def _out_nexes(rundir):
@@ -2080,7 +2171,7 @@ def _b2_dry(ctx, build=False, dry=None):
     if ctx.get('preview'):
         return None
     bulk = _bulk(ctx) is not None
-    if bulk and not _note_line(_notes(ctx) or '', 'Pace start'):
+    if bulk and not _start_given(ctx):
         return ('dry run: the notes need `- Pace start: <keys>` (the keys that start a game from the title and leave any screen '
                 'after it, e.g. `SPACE then ENTER`, `K:FIRE then 0` or `5-9:ENTER; 40-47:ENTER`) and `- Pace pass: 0xADDR`; try '
                 'them with `python tools/runner.py -d FOLDER dryrun --start KEYS --pass ADDR`')
@@ -2150,7 +2241,7 @@ def _b2_look_bulk(ctx, capture=None):
     sprites, plain = _out_nexes(ctx['rundir'])
     if not sprites:                                  # a notes or build fix, not a question for the owner
         return 'look: no sprite build (*_sprites.nex) in %s to look at' % os.path.join(ctx['rundir'], 'out')
-    if not _note_line(notes, 'Pace start'):          # both builds must leave the title the same way: the notes name the keys
+    if not _start_given(ctx):                       # both builds must leave the title the same way: the notes name the keys
         return ('look: start keys needed: the notes need a `- Pace start: <keys>` line (the keys that start a game from the title) '
                 'before the picture checks can run; try them with `python tools/runner.py -d FOLDER dryrun --start KEYS`')
     start, keys, at = _pace_inputs(ctx)
@@ -2888,6 +2979,27 @@ def toolkit_crash(lines, slug, root=None):
     return '%s (%s:%s)' % (exc[-1].strip()[:160], mine[0], mine[1])
 
 
+OUTPUT_FAIL = re.compile(r'^FAIL \S+ .*\(got ([0-9a-f]{32}|None)\)$')   # selftest's output-MD5 line (selftest._check_outputs)
+
+
+def stale_record(lines, slug, root=None):
+    """-> the first output-MD5 FAIL line when every FAIL line of the log is one AND a build input of the game (its engine,
+    hooks, profile or sites table) is newer than its record: the record is stale after a build change, not a failed
+    attempt (A164). Else None."""
+    fails = [l.strip() for l in lines if l.strip().startswith('FAIL ')]
+    if not fails or not all(OUTPUT_FAIL.match(l) for l in fails):
+        return None
+    root = root or ROOT
+    rec = os.path.join(root, 'docs', 'records', '%s.json' % slug)
+    if not os.path.isfile(rec):
+        return None
+    ins = [os.path.join(root, p.format(s=slug)) for p in ('nexclash/{s}.py', 'asm/{s}_hooks.asm', 'docs/profiles/{s}.json',
+                                                          'docs/sites/{s}.json')]
+    newer = [p for p in ins if os.path.isfile(p) and os.path.getmtime(p) > os.path.getmtime(rec)]
+    return '%s (%s newer than the record)' % (fails[0], ', '.join(os.path.relpath(p, root).replace(os.sep, '/') for p in newer)) \
+        if newer else None
+
+
 def blocked_warn(slug, argv, root=None):
     """The WARN line a build step of a game whose record is marked "blocked" prints (nexclash/records.py: its reference
     files are missing), every time it is started; None for any other step or game."""
@@ -3089,6 +3201,10 @@ def cmd_init(a, stages):
     if tape:
         print('init: %s. Nothing was created here.' % tape)
         return 2
+    sk, why_sk = start_key_value(getattr(a, 'start_key', None))
+    if why_sk:
+        print('init: ' + why_sk)
+        return 2
     adopt = getattr(a, 'adopt', False)
     if adopt and (a.path != 'maintainer' or start == next(iter(stages))):
         print('init: --adopt is the maintainer path for a game already on the branch: give --path maintainer and --start B1 (or later)')
@@ -3111,6 +3227,7 @@ def cmd_init(a, stages):
         run['clean'] = os.path.abspath(a.clean)
     if a.name:
         run['name'] = a.name
+    set_start_key(run, sk, 'init')
     if adopt:
         run['adopted'] = bool(why)                   # the record or engine was already there (resumed on its branch)
     if getattr(a, 'assistant', None) or getattr(a, 'model', None):
@@ -3156,6 +3273,16 @@ def cmd_next(a, stages):
         print('next: no RUN.json here: python tools/runner.py init <slug>')
         return 2
     code = 0
+    sk, why_sk = start_key_value(getattr(a, 'start_key', None))
+    if why_sk:
+        print('next: ' + why_sk)
+        return 2
+    if set_start_key(run, sk, 'next'):
+        print('Start key: %s (RUN.json `start_key`: the machine player presses it first; pace and the look use it when the notes '
+              'have no `Pace start`)' % (run.get('start_key') or 'none (cleared)'))
+    if run.pop('await_next', None) is not None and not run['parked']:
+        print('Starting stage %s (the stage before it passed).' % run['stage'])
+    save(a.dir, run)
     if run['parked']:
         print('PARKED %s: %s\n%s' % (run['stage'], run['parked'], UNPARK_TEXT % a.dir))
         code = 4 if run.get('question') else 3
@@ -3231,6 +3358,12 @@ def cmd_check(a, stages):
                 run.get('once', {}).pop('A0', None)
                 run['pending'] = None
             save(a.dir, run)
+    sk, why_sk = start_key_value(getattr(a, 'start_key', None))
+    if why_sk:
+        print('check: ' + why_sk)
+        return 2
+    if set_start_key(run, sk, 'check'):
+        save(a.dir, run)
     for key in ('snapshot', 'rzx', 'clean'):
         if getattr(a, key, None):
             if not os.path.isfile(getattr(a, key)):
@@ -3255,15 +3388,26 @@ def cmd_check(a, stages):
         if result == 'PASS' and run.pop('session', None):          # the next stage is a fresh session: it states its own
             save(a.dir, run)
         return code
+    if run['parked'] and run.get('rescan') and _rescan_clears(context(a.dir, run, stages, stage)):
+        run['parked'] = run['question'] = run['rescan'] = None                     # reworded notes: the question is gone (A176)
+        save(a.dir, run)
+        print('UNPARKED %s: the notes, scanned again, raise no question now (no unpark needed)' % stage)
     if run['parked']:
         return done(4 if run.get('question') else 3, 'PARKED %s: %s\n%s' % (stage, run['parked'], UNPARK_TEXT % a.dir), result='PARKED')
     if stage == 'DONE':
         return done(0, 'DONE: every stage has passed', result='DONE')
+    wait = run.get('await_next')
+    if wait and wait.get('stage') == stage:          # a check after a pass never starts the next stage by itself
+        print('PASSED %s already (%s). Stage %s has not started: nothing was run or counted. `python tools/runner.py -d %s next` '
+              'starts it (its page and steps); then `check` runs its exit test. A brief that says stop after %s: stop here.'
+              % (wait.get('passed'), wait.get('time'), stage, a.dir, wait.get('passed')))
+        return 0
     ctx = context(a.dir, run, stages, stage)
     ctx['report'] = report
     where = ' (runner folder %s)' % a.dir
     def parked(e):
         run['parked'], run['question'], run['pending'] = 'question for the owner at %s: %s' % (stage, e), True, None
+        run['rescan'] = bool(getattr(e, 'rescan', False))
         save(a.dir, run)
         return done(4, 'PARKED %s (a question for the owner, bulk mode; not a fail): %s\nWritten to %s. %s' % (
             stage, e, os.path.join(a.dir, 'QUESTIONS.md'), UNPARK_TEXT % a.dir), line=str(e)[:300], result='PARKED')
@@ -3321,6 +3465,12 @@ def cmd_check(a, stages):
                             'on a toolkit bug]. Report it with the log; `check` runs the step again, so first change what it was given '
                             '(another snapshot or recording) or wait for a toolkit fix' % (stage, i + 1, len(steps), crash, where_log),
                             line=crash, tail=tail, result='TOOLKIT FAULT')
+            stale = stale_record(tail, run['game'])
+            if stale:                            # a build change the record has not caught up with: like a budget fail, no attempt
+                save(a.dir, run)
+                return done(1, 'STALE RECORD %s: step %d of %d: %s%s  [not counted: the build changed after the record was written; '
+                            'run `%s tools/mkrecord.py` for the game, then check again]' % (stage, i + 1, len(steps), stale, where_log, PY),
+                            line=stale, tail=tail, result='FAIL')
             run['attempts'][stage] = attempt
             fails = run['fails'].setdefault(stage, [])
             same = bool(fails) and fails[-1] == line
@@ -3343,8 +3493,11 @@ def cmd_check(a, stages):
     nxt = _order(stages)[_order(stages).index(stage) + 1]
     run['passed'][stage] = now()
     run['stage'], run['pending'] = nxt, None
+    if nxt != 'DONE':
+        run['await_next'] = {'stage': nxt, 'passed': stage, 'time': run['passed'][stage]}
     save(a.dir, run)
     out = 'PASS %s -> next %s' % (stage, nxt)
+    out += mark_lines(ctx, stage)                                    # the check mark: B2 beta, B3 silver (tools/marks.py)
     for i, step in enumerate(steps):                                 # what the agent must see (contribute's file list, upload line)
         if step.echo:
             shown = _log_lines(os.path.join(a.dir, 'logs', '%s-a%d-s%d.log' % (stage, attempt, i)))
@@ -3361,10 +3514,32 @@ def cmd_check(a, stages):
     return done(0, out, result='PASS')
 
 
+def mark_lines(ctx, stage):
+    """After a B2 or B3 pass: the game's check mark (B2 beta, B3 silver), and after B2 the beta release, the default since
+    2026-12-21 (owner): B3 is the optional upgrade to silver, run later in bulk. A preview writes nothing."""
+    if stage not in ('B2', 'B3') or ctx.get('preview'):
+        return ''
+    import marks
+    out = '\n' + marks.stage_passed(ROOT, ctx['slug'], stage)
+    if stage == 'B2':
+        out += ('\nRELEASE (beta), the default after B2: python tools/marks.py release %s --beta (stage close, lessons into the '
+                'shared files, the game PR and its specnext files, label `mark: beta`); B3 is optional, the upgrade to silver '
+                '(docs/BULK.md "Check marks")' % ctx['slug'])
+    return out
+
+
 def throwaway(text):
     """A reason or reply that says nothing: under 12 characters, under 3 words, or one of the usual fillers."""
     t = (text or '').strip().lower().rstrip('.!')
     return len(t) < 12 or len(t.split()) < 3 or t in ('retry', 'try again', 'test', 'testing', 'just retry', 'unpark', 'continue', 'ok', 'yes')
+
+
+def throwaway_reply(text):
+    """The user's reply: owners answer short ("Yes, both", A181), so any reply of 2 words or more counts; one bare word
+    and the usual fillers do not."""
+    t = (text or '').strip().lower().rstrip('.!')
+    return len(re.findall(r'\w+', t)) < 2 or t in ('retry', 'try again', 'test', 'testing', 'just retry', 'unpark', 'continue', 'ok', 'yes',
+                                                   'go on', 'keep going')
 
 
 def cmd_unpark(a, stages):
@@ -3373,9 +3548,9 @@ def cmd_unpark(a, stages):
     if not run or not run['parked']:
         print('unpark: nothing is parked here')
         return 1
-    if throwaway(a.reason) or throwaway(a.user_words) or a.reason.strip().lower() == a.user_words.strip().lower():
+    if throwaway(a.reason) or throwaway_reply(a.user_words) or a.reason.strip().lower() == a.user_words.strip().lower():
         print('unpark: refused. This is the USER\'s decision: ask them what to change, then give --reason (what will be different: at least 3 words) '
-              'and --user-words (their reply, quoted: at least 3 words, not the same text). The journal records both.')
+              'and --user-words (their reply, quoted as they wrote it, short is fine: "Yes, both"; not the same text). The journal records both.')
         return 2
     stage = run['stage']
     run['unparked'].append({'time': now(), 'stage': stage, 'reason': a.reason, 'user_words': a.user_words})
@@ -3427,6 +3602,7 @@ def cmd_back(a, stages):
         run.pop('handover', None)
     run['stage'], run['pending'] = to, None
     run.pop('session', None)
+    run.pop('await_next', None)
     run.setdefault('back', []).append({'time': now(), 'from': was, 'to': to, 'reason': a.reason.strip()})
     save(a.dir, run)
     journal(a.dir, run, 'back', 0, line='from %s to %s: %s' % (was, to, a.reason.strip()), t0=t0, stage=to, attempt=0, result='BACK')
@@ -3709,6 +3885,9 @@ def selfcheck():
     for name in STAGES:                                      # every stage names a tier; the wording is short and names no vendor or model
         want(name in STAGE_TIER and STAGE_TIER.get(name) in TIERS, 'stage %s has no capability tier' % name)
     want([STAGE_TIER[n] for n in ('A0', 'A1', 'B1', 'B2', 'B3')] == ['Operator', 'Analyst', 'Builder', 'Builder', 'Operator'], 'tier table changed')
+    ml = mark_lines({'slug': 'no_such_game_zz'}, 'B2')
+    want('MARK: none' in ml and 'RELEASE (beta)' in ml and not mark_lines({'slug': 'x'}, 'B1') and not mark_lines({'slug': 'x', 'preview': 1}, 'B3'),
+         'B2 pass: the mark line and the beta release line')
     for t, meaning in TIERS.items():
         want(6 <= len(meaning.split()) <= 10, 'tier %s: meaning is not 6 to 10 words: %s' % (t, meaning))
         want(not re.search(r'claude|opus|sonnet|haiku|gpt|gemini|openai|anthropic|llama|mistral|qwen', t + meaning, re.I), 'tier %s names a model or vendor' % t)
@@ -3844,6 +4023,10 @@ def selfcheck():
     want(foreign_files('zed', [('nexclash/engines.py', 1, 0)], {'nexclash/engines.py': ["    ('other', is_other),"]}),
          'registry line for another game not caught')
     want(foreign_files('zed', [('nexclash/zedx.py', 1, 0)], {}), 'near-name file not caught')
+    want(not foreign_files('zed', [('docs/targets.csv', 1, 1)], {}) and foreign_files('zed', [('docs/targets.csv', 2, 0)], {}),
+         'A182: the game\'s own target-list row refused, or more rows than its own passed')
+    with contextlib.redirect_stdout(io.StringIO()):
+        want(_emit(argparse.Namespace(to='0x8040'), ['x']) == 2, 'A184: `dis --to 0x8040` (an address) was taken as a file name')
     want(not foreign_files('zed', [('nexclash/zed_art.py', 5, 0), ('tools/zed_checks.py', 5, 0)], {}), 'sibling module or own check refused')
     with tempfile.TemporaryDirectory() as t:                 # a full bundle against a checkout: the shared-file edit is listed
         os.makedirs(os.path.join(t, 'nexclash'))
@@ -3943,7 +4126,15 @@ def selfcheck():
         want(jl[-1]['result'] == 'PASS' and (jl[-1]['assistant'], jl[-1]['model'], jl[-1]['tokens']) == ('Asst A', 'Model big', None)
              and jl[0]['model'] is None and 'tokens' in jl[0], 'journal lines do not carry the session: %s' % jl[-1])
         want('session' not in load(tmp), 'a PASS kept the session (the next stage is a fresh session)')
-        setctl('boom one')                                  # F2: first fail
+        setctl('boom one')                                  # a check after the pass never starts F2 by itself
+        code, text = go('check', '--timeout', '30')
+        want(code == 0 and text.startswith('PASSED F1 already') and '`python tools/runner.py -d' in text and 'has not started' in text
+             and load(tmp)['attempts']['F2'] == 0 and not load(tmp)['fails'], 'a check after a pass ran the next stage: %s %s' % (code, text))
+        want(go('next')[0] == 0 and 'await_next' not in load(tmp), 'next did not start the stage after the pass')
+        want(go('next', '--start-key', 'FOO')[0] == 2 and 'start_key' not in load(tmp), 'next took an unknown start key')
+        want(go('next', '--start-key', 'cs+0')[0] == 0 and load(tmp)['start_key'] == 'SHIFT+0' and load(tmp)['start_keys'][-1]['by'] == 'next',
+             'next --start-key not recorded in the run')
+        want(go('next', '--start-key', '')[0] == 0 and 'start_key' not in load(tmp), 'next --start-key "" did not clear it')
         code, text = go('check', '--timeout', '30')
         want(code == 1 and text.startswith('FAIL F2: boom one'), 'first fail: %s %s' % (code, text))
         run = load(tmp)
@@ -3955,9 +4146,10 @@ def selfcheck():
         want(go('unpark', '--reason', ' ', '--user-words', 'go on then')[0] == 2, 'unpark without a reason accepted')
         want(go('unpark', '--reason', 'x', '--user-words', 'the user said try again with the corrected probe')[0] == 2, 'throwaway reason unparked')
         want(go('unpark', '--reason', 'probe corrected so it can pass', '--user-words', 'yes')[0] == 2, 'throwaway user words unparked')
-        want(go('unpark', '--reason', 'probe corrected so it can pass', '--user-words', 'yes, try it again now')[0] == 0 and not load(tmp)['parked'],
+        want(go('unpark', '--reason', 'probe corrected so it can pass', '--user-words', 'keep going')[0] == 2, 'filler user words unparked')
+        want(go('unpark', '--reason', 'probe corrected so it can pass', '--user-words', 'Yes, both')[0] == 0 and not load(tmp)['parked'],
              'unpark failed')
-        want(load(tmp)['unparked'][-1]['user_words'] == 'yes, try it again now', "the user's words were not recorded")
+        want(load(tmp)['unparked'][-1]['user_words'] == 'Yes, both', "the user's words were not recorded")
         # an early stop: needs a reason, spends no attempt, is journaled, writes the hand-over; `next` then calls the notes leads
         att0 = dict(load(tmp)['attempts'])
         want(go('session', '--assistant', 'Asst A', '--model', 'Model small', '--tokens', '1200')[0] == 0, 'session with tokens refused')
@@ -4157,9 +4349,24 @@ def selfcheck_bulk():
         want(got.startswith('PARK colour differs') and 'colour differs' in open(os.path.join(rd, 'QUESTIONS.md'), encoding='utf-8').read(),
              'bulk A1: an out-of-scope question did not park: ' + got)
         open(ans, 'a', encoding='utf-8').write('- Effects: on the ULA\n')
-        want('changed since' in (need(_a1_standing, ctx) or ''), 'bulk A1: a changed answers file was used unrecorded')
-        go('mode', 'bulk', '--answers', ans)
+        got = need(_a1_standing, ctx) or ''
+        want('changed since' not in got and load(rd)['answers']['sha256'] == bulkmode.sha256_file(ans),
+             'bulk A1 (A177): the owner\'s changed answers file was not recorded again by itself: ' + got)
         ctx['run'] = run = load(rd)
+        # a park from the notes' words is scanned again by `check`: reworded notes clear it (A176)
+        rescan = {'A1': Stage('A1', lambda c: [Step('planted words park', fn=lambda c2: _park_question(c2, ['planted'], rescan=True))],
+                              text='Fake page\n')}
+        b1_, b2_ = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(b1_):
+            main(['-d', rd, 'check'], stages=rescan)
+            main(['-d', rd, 'check'], stages=rescan)
+        open(notes, 'w', encoding='utf-8').write(plan % 'see-through')
+        with contextlib.redirect_stdout(b2_):
+            main(['-d', rd, 'check'], stages=rescan)
+        want('UNPARKED' not in b1_.getvalue() and 'UNPARKED A1' in b2_.getvalue(),
+             'A176: a words park did not hold while the words park, or held after they were reworded: %r' % b2_.getvalue()[:200])
+        save(rd, dict(load(rd), parked=None, question=None, rescan=None))
+        open(notes, 'w', encoding='utf-8').write(plan % 'colour differs')
         # check: a park is exit 4, journaled, held on the next check and `next`; unpark clears it
         fake = {'A1': Stage('A1', lambda c: [Step('planted question', fn=lambda c2: _park_question(c2, ['is the boss a sprite?']))],
                             text='Fake page\n')}
@@ -4506,6 +4713,17 @@ def selfcheck_user():
             except Need as e:
                 why = str(e)
             want(why.startswith('Decision: not suitable') and ('not a reason by itself' in why) == has, 'A0 not suitable, clash %s: %s' % (word, why))
+            want('this line is stale: rewrite the `- Decision:` line in games/zed.md' in why, 'a stale not-suitable line: ' + why)
+            saved_bulk = globals()['_bulk']             # bulk, `Conversion adds` answers the no-clash question: a notes fix
+            globals()['_bulk'] = lambda ctx: {'keys': {'Conversion adds': 'SD save, pause menu, speed option'}}
+            try:
+                got = _a0_verdict({'slug': 'zed', 'rundir': tmp, 'run': {'rzx': 'x'}})
+            except Need as e:
+                got = 'NEED ' + str(e)
+            finally:
+                globals()['_bulk'] = saved_bulk
+            want(('rewrite the `- Decision:` line' in (got or '') and 'SD save, pause menu' in got and not got.startswith('NEED')) == has
+                 and (has or (got or '').startswith('NEED')), 'conversion adds, clash %s: %r' % (word, got))
         # (e) the hand-in's coverage: who played, frames, rooms, what was never seen; journaled once per change
         json.dump({'frames': 1234, 'clash': {'word': 'NONE'}}, open(os.path.join(tmp, 'survey', 'survey.json'), 'w'))
         json.dump({'sites': [{'site': 0xA08C, 'target': 0xAB3B, 'level': 'none'}, {'site': 0xA100, 'target': 0xAB3B, 'level': 'machine-played'}]},
@@ -4800,6 +5018,19 @@ def selfcheck_path():
         want(argv0[0][:3] == ['-m', 'nexclash.discover', 'record'] and argv0[1][:2] == ['-m', 'nexclash.survey'] and
              _machine_rzx(nor) in argv0[1] and argv0[2][:3] == ['-m', 'nexclash.discover', 'aim'] and _machine_used(nor),
              'A0 with no recording does not record, survey that, then aim')
+        want(argv0[2][-2:] == ['--start-from', os.path.splitext(_machine_rzx(nor))[0] + '.discover.json'] and '--start-key' not in argv0[0],
+             'A0: aim does not take the machine recording\'s start key: %r' % argv0[2][-2:])
+        sk = dict(nor, run=dict(nor['run'], start_key='S then ENTER'))
+        argv1 = [s_.argv for s_ in a0(sk) if s_.argv]
+        want(argv1[0][-2:] == ['--start-key', 'S then ENTER'] and argv1[2][-2:] == ['--start-key', 'S then ENTER']
+             and _pace_inputs(sk)[0] == 'S then ENTER' and _start_given(sk) and not _start_given(nor),
+             'the run\'s start key is not used by the machine, aim, pace and the look: %r' % argv1)
+        want(start_key_value('cs+0 then n') == ('SHIFT+0 then N', None) and start_key_value(None) == (None, None)
+             and start_key_value('') == ('', None) and start_key_value('FOO')[1], 'start key values: %r' % (start_key_value('cs+0 then n'),))
+        rr = {'stage': 'A0', 'once': {'A0': [0, 1]}, 'pending': {'step': 1}}
+        want(set_start_key(rr, 'N', 'check') and rr['start_key'] == 'N' and 'A0' not in rr['once'] and rr['pending'] is None
+             and not set_start_key(rr, 'N', 'check') and set_start_key(rr, '', 'next') and 'start_key' not in rr and len(rr['start_keys']) == 2,
+             'start key kept / cleared wrong: %r' % rr)
         open(os.path.join(t, 'games', 'zed.md'), 'w', encoding='utf-8').write(kept)
         # A1: the user's answer is needed; a made-up card id is refused
         want(bool(_a1_plan(ctx)) and 'NEED' in (need(_a1_approved) or ''), 'A1: an untouched plan or a missing Approved line passed')
@@ -5026,6 +5257,28 @@ def selfcheck_path():
         want(controls_question({'inputs': 'none responded'}, None) and not controls_question({'inputs': 'none responded'}, 'Q A')
              and not controls_question({'inputs': 'Q A O P'}, None) and not controls_question({'inputs': 'none responded'}, 'unknown'),
              'the controls question: asked only when no key responded and the user gave none')
+        want('--keys typed' in controls_question({'inputs': 'none responded'}, None) and 'CS+0' in controls_question({'inputs': 'none responded'}, None),
+             'the controls question does not offer typed words or chords')
+        cd = tempfile.mkdtemp(prefix='runner_selfcheck_')          # bulk `Controls` answers the controls question
+        try:
+            os.makedirs(os.path.join(cd, 'discover'))
+            json.dump({'inputs': 'none responded'}, open(os.path.join(cd, 'discover', 'machine.discover.json'), 'w'))
+            cc = {'slug': 'zed', 'rundir': cd, 'run': {}, 'report': []}
+            try:
+                _a0_controls(cc)
+                asked = False
+            except Need:
+                asked = True
+            saved_bulk = globals()['_bulk']
+            globals()['_bulk'] = lambda ctx: {'keys': {'Controls': "the game's own keys"}}
+            try:
+                got = _a0_controls(cc)
+            finally:
+                globals()['_bulk'] = saved_bulk
+            want(asked and got is None and any('controls by standing answers' in x for x in cc['report']),
+                 'bulk Controls standing answer: asked %s, %r %r' % (asked, got, cc['report']))
+        finally:
+            shutil.rmtree(cd, ignore_errors=True)
         m = [0] * 0x10000
         m[0x8000:0x8003], m[0x8010:0x8013], m[0x8020:0x8023] = [0xCD, 0x38, 0x99], [0xCA, 0x38, 0x99], [0x21, 0x38, 0x99]
         m[0x8030:0x8033], m[0x8040:0x8044], m[0x8050:0x8054] = [0x32, 0x38, 0x99], [0xED, 0x5B, 0x38, 0x99], [0xFD, 0x22, 0x38, 0x99]
@@ -5139,6 +5392,17 @@ def selfcheck_path():
              and toolkit_crash(['  File "/elsewhere/x.py", line 1, in f', 'KeyError: 5'], 'zed', tmp) is None
              and toolkit_crash(['Traceback (most recent call last):', '  File "/elsewhere/x.py", line 1', 'KeyError: 5'], 'zed', tmp) is None,
              'toolkit_crash: a refusal, a crash outside the checkout or a log with no traceback read as a toolkit fault')
+        os.makedirs(os.path.join(tmp, 'docs', 'records'), exist_ok=True)
+        os.makedirs(os.path.join(tmp, 'asm'), exist_ok=True)
+        rp, hp = os.path.join(tmp, 'docs', 'records', 'zed.json'), os.path.join(tmp, 'asm', 'zed_hooks.asm')
+        open(rp, 'w').write('{}'); open(hp, 'w').write('x')
+        os.utime(rp, (1000, 1000)); os.utime(hp, (2000, 2000))
+        md5l = ['OK   zed rebuild a.nex', 'FAIL zed rebuild zed_sprites.nex (got %s)' % ('ab' * 16)]
+        st1 = stale_record(md5l, 'zed', tmp)
+        st2 = stale_record(md5l + ['FAIL zed boot: planted'], 'zed', tmp)
+        os.utime(hp, (500, 500))
+        want(st1 and 'asm/zed_hooks.asm' in st1 and st2 is None and stale_record(md5l, 'zed', tmp) is None,
+             'stale_record (A164): an output-MD5 fail after a build change counted, or another fail / an unchanged build not counted: %r %r' % (st1, st2))
     except Exception as e:
         bad.append('runner crashed: %r' % e)
     finally:
@@ -5207,10 +5471,10 @@ def main(argv=None, stages=None):
     p = sub.add_parser('dis', parents=[common], help='the instructions at an address of the run\'s snapshot (free; no attempt)')
     p.add_argument('addr', help='an address, or a range LO-HI')
     p.add_argument('count', nargs='?', type=int, default=24)
-    p.add_argument('--to', help='write the lines to this file')
+    p.add_argument('--out', '--to', dest='to', metavar='FILE', help='write the lines to this FILE (not an end address: give LO-HI)')
     p = sub.add_parser('refs', parents=[common], help='every CALL, JP and 16-bit load of an address in the run\'s snapshot (free)')
     p.add_argument('addr')
-    p.add_argument('--to', help='write the lines to this file')
+    p.add_argument('--out', '--to', dest='to', metavar='FILE', help='write the lines to this FILE')
     p = sub.add_parser('name', parents=[common])
     p.add_argument('name', help='the name of the files made for the player, such as the title as a games database shows it')
     p = sub.add_parser('init', parents=[common])
@@ -5227,6 +5491,7 @@ def main(argv=None, stages=None):
                    'the recording')
     p.add_argument('--assistant', help='the session statement, as `session` takes it (optional here)')
     p.add_argument('--model')
+    p.add_argument('--start-key', help=START_KEY_HELP)
     p = sub.add_parser('session', parents=[common], help='state this session\'s assistant and model once; every journal line carries them')
     p.add_argument('--assistant', help='the assistant program, as it names itself')
     p.add_argument('--model', help='the model it runs, as the assistant names it')
@@ -5239,6 +5504,7 @@ def main(argv=None, stages=None):
                         'with no FILE, docs/stage_models.json, which `next` reads')
     p = sub.add_parser('next', parents=[common])
     p.add_argument('--lessons', action='store_true', help='list every lesson card that fits the stage, not the first six')
+    p.add_argument('--start-key', help=START_KEY_HELP)
     p = sub.add_parser('check', parents=[common])
     p.add_argument('--snapshot')
     p.add_argument('--rzx')
@@ -5246,6 +5512,7 @@ def main(argv=None, stages=None):
     p.add_argument('--keys', help='A0, when asked: the game\'s controls in the user\'s words, e.g. "Q A O P SPACE", "kempston" or "unknown"')
     p.add_argument('--timeout', type=float, default=90, help='seconds to wait for the steps, all together (default 90; at least %d when a step would start; a step keeps running, check again)' % CHECK_MIN_START)
     p.add_argument('--rerun', action='store_true', help='also repeat the expensive steps an earlier attempt of this stage passed')
+    p.add_argument('--start-key', help=START_KEY_HELP)
     p = sub.add_parser('unpark', parents=[common])
     p.add_argument('--reason', required=True, help='what will be different this time (the user decides; not a throwaway line)')
     p.add_argument('--user-words', required=True, help="the user's own reply, quoted")

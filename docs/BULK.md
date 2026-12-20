@@ -34,6 +34,8 @@ Written by the owner, in their words, dated. The runner never writes or changes 
     - Colour none: <a figure with no colour of its own>
     - Unconvertible: <what the hooks cannot convert>
     - Pace threshold: 0.95                  (the least converted / original pass ratio; 0.95 is the minimum and the default)
+    - Controls: <e.g. the game's own keys>   (A0: no key the machine tried did anything; no question, its keys stand)
+    - Conversion adds: <e.g. SD save, pause menu, speed option>   (A0: no clash measured; a "not suitable" Decision is rewritten as a conversion)
 
 A key with no line has no standing answer: a game that needs it parks.
 
@@ -60,10 +62,12 @@ frame nearest the original's screen within frames/20 (attributes only; the sprit
 (128K snapshots, a build that starts the DMA) the step before the look runs the emulator meter (`python -m nexclash.pace`,
 headless JNext: `$NEXCLASH_JNEXT` or jnext on PATH, `$NEXCLASH_JNEXT_CARD`; docs/CHECKS.md) on the sprite build against the
 original, keyed to the `Pace pass` probe (none: its detector), and takes the worst of the whole run and its quiet and busy
-thirds (FOLDER/pace/emulator.json). It parks when: an after colour is not a Spectrum colour the before picture of that moment
+thirds (FOLDER/pace/emulator.json). The look and pace use the same start (`Pace start`, else the run's `--start-key`); the four
+moments come after the start schedule ends (`20-700:1` holds 1 to frame 700: no moment falls on the menu). It parks when: an after colour is not a Spectrum colour the before picture of that moment
 shows; a figure has outline pixels the answers did not ask for; the rooms differ or change at other moments; the sprite build
 never reaches a moment's game progress (twice the frames); the pace ratio is below the threshold, or neither the simulator nor
-the emulator gave one; no sprite was ever shown (when the before side never ran the `Pace pass`, the reason names the start keys:
+the emulator gave one; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
+is needed; no sprite or room fault is reported then); no sprite was ever shown (when the before side never ran the `Pace pass`, the reason names the start keys:
 a notes fix). When the rooms differ, the original runs again at other interrupt phases (timing-random games) before it parks.
 The emulator meter runs again for another build; a run without the emulator is not kept. A pass adds
 `- Look owed: DATE, ...` to the notes. A pace below 1.00 (a pass at 0.95 included) also writes `- Speed revisit: DATE, pace ...`
@@ -75,6 +79,25 @@ batch look; `batch-report` writes `batch_report.md` (stage, result, reason, pace
 
 In bulk mode every NEEDS HUMAN stop (exit 2, e.g. A0 asking for keys) is also written to FOLDER/QUESTIONS.md; the exit code is
 unchanged.
+
+## Check marks and the beta release
+
+Each game shows one check mark (owner, 2026-12-21): **gold** a person played it 100% (who, date, machine); **silver** a
+whole-recording replay passed, B3 (frames, how far the recording reaches; "no finish proof" when the record has none);
+**bronze** a brief test by a person (who, date); **beta** passed up to B2, not B3. The record field `mark` keeps a version
+history (version, date, build checksum, what changed, the mark that version earned and its evidence); the game shows the
+highest mark any version earned, with that version ("bronze (earned on v1.0)"). A new release carries it forward and does
+not restart at beta. It drops only on a **proven regression**: a fault in a newer release than the marked one, shown by a
+failing check or a dated owner or player report (`demote --proof`); then beta, with the proof, until a release with the fix
+is rechecked (a B3 pass, or `set`). A human mark (bronze, gold) never drops; the fault is listed with it. The field is written by `tools/marks.py` (`set`, `derive`, `version`, `demote`,
+`history`, `list`, `labels`) and by the runner (a B2 pass: that version earns beta; a B3 pass: silver), never by hand; it
+changes no digest. STATUS.md (column Mark), `docs/profiles/verified.json`, the `mark:` labels and the INF1 `mark=` line of
+the `.nxc` that `patch` writes show the shown mark. Gold comes only from the owner's own words, through `set`.
+
+Since 2026-12-21 a game's default release is **beta**, after B2: the stage close with the lessons in the shared files,
+the game PR on nexclash with its specnext files, and the `mark: beta` label (`python tools/marks.py release SLUG --beta
+--pr N --apply`; a B2 pass prints the line). B3 is optional: the upgrade to silver, gated on the owner's look, run later in
+bulk. `python tools/marks.py labels [--apply]` puts each game's mark label on its merged PR (`add-SLUG` branches).
 
 ## Limits, as built
 

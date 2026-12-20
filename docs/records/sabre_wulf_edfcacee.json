@@ -111,5 +111,28 @@
   "date": "2026-12-13",
   "accepted": "sabre_wulf",
   "via": "row"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "reason": "an edition: built from another dump, not verified"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-13",
+    "build": "b850454a15f3d0ae08082bc1b77d31d9",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "reason": "an edition: built from another dump, not verified"
+    }
+   }
+  ]
  }
 }

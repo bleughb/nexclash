@@ -428,5 +428,34 @@
    "proof": "v1.1 review run (runs/lode_runner_enhanced/release-20261108): 7 runs per mode (3 bot RZX, paths1, lc1, lc2, a free run), 92,098 frames each, IDENTICAL with R compared at every hook in default, Enhanced and Backdrop; 6,055 / 7,112 unit cases; 24 unit faults and 4 / 9 replay faults caught; clock matrix 36 / 44 cases; the tile layer against the ULA on 66,361,344 cells, 0 wrong; real loader byte-exact in five configurations. Enhanced colours: rules over the game's own graphics (profile lode_runner_v3 \"enhanced\"); backdrop: Spec256 team (Spec256).",
    "note": "Jon Attree's Lode Runner 1.1 (2026-11-08): engine loderunner_v3 (NEXCLASH_REWORK=loderunner_v3; without it the 128K file still builds with loderunner_v2 = 1.0, as published). auto writes _sprites (default), _enhanced and, with the backdrop and palette beside the snapshot, _backdrop; with the tape beside it, each _loading equals nxc.py --bare of the published .nxc 1.1 (default, --colours Enhanced, --colours Enhanced --toggle Backdrop). The tape, backdrop and palette are inputs, never distributed with engine source."
   }
- ]
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "reason": "no whole-recording replay on record"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "build": "49a1719bdf70d5db3da4eaf4c0d66b34",
+    "note": "the record's own build, rework v2",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "reason": "no whole-recording replay on record"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "3cfe2f6b551ccbf12f65ca94bf713324",
+    "note": "rework v3"
+   }
+  ]
+ }
 }

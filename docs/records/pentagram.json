@@ -285,5 +285,28 @@
   },
   "decision": "Original presentation with clash removed; approved Enhanced set optional; loading screen kept.",
   "next_experiment": "A board run of 1.1: a full room sequence, no stray sprites."
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "reason": "no whole-recording replay on record"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "build": "8fa89e9acb35245bd0695ab067a059b7",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "reason": "no whole-recording replay on record"
+    }
+   }
+  ]
  }
 }

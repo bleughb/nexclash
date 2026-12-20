@@ -466,5 +466,34 @@
     ]
    }
   }
+ },
+ "mark": {
+  "mark": "silver",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "frames": 6241,
+   "reach": "rzxarchive recording, 6,241 frames on a 128K machine (the same code as the 48K snapshot from 0x8000 up)",
+   "replay": "finish proof",
+   "date": "2026-12-19"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-19",
+    "build": "a776f3429f34364eb7263a1cde03b1c8",
+    "note": "the record's own build",
+    "mark": "silver",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "frames": 6241,
+     "reach": "rzxarchive recording, 6,241 frames on a 128K machine (the same code as the 48K snapshot from 0x8000 up)",
+     "replay": "finish proof",
+     "date": "2026-12-19"
+    }
+   }
+  ]
  }
 }

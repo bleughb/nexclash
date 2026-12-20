@@ -482,5 +482,35 @@
   "date": "2026-12-14",
   "accepted": "darkman",
   "via": "row"
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-29",
+   "machine": "KS3",
+   "text": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good"
+  },
+  "uncertain": "chapter-only coverage",
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-14",
+    "build": "cce7b152dd3aeaabef9ec0ebc326ad5e",
+    "note": "the record's own build",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-29",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good"
+    }
+   }
+  ]
  }
 }

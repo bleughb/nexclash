@@ -388,5 +388,28 @@
     ]
    }
   }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "reason": "not verified"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "36830e0af73034efad7444c3eb497a8d",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "reason": "not verified"
+    }
+   }
+  ]
  }
 }
