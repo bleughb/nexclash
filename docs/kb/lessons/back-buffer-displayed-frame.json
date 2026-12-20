@@ -14,6 +14,18 @@
    "text": "A copy that misses a newly positioned figure retains the previous visible sprite instead of hiding it; the original ULA retains that image too.",
    "quote": "copy that misses a newly positioned figure retains the previous visible sprite instead of hiding",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/alien_8.md",
+   "text": "As Knight Lore: whole objects drawn into the buffer, only cleared rectangles copied; the canvas followed the buffer (16x16 dirty tiles are not the copy), so static objects behind showed whole over those in front. Clip draws to the copied rectangles.",
+   "quote": "As Knight Lore: whole objects drawn into the buffer, only cleared rectangles copied; the canvas followed the",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/knight_lore.md",
+   "text": "The original draws whole objects into its buffer and copies only the cleared rectangles; the canvas followed the buffer, so parts the original never copies showed (owner's KS3 test and jattree/nxc#6, 2026-11-26). Clip draws to the copied rectangles.",
+   "quote": "The original draws whole objects into its buffer and copies only the cleared rectangles; the canvas followed",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",

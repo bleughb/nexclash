@@ -26,6 +26,12 @@
    "text": "128K snapshot of a 48K game with a non-zero printer buffer: tail requested at 0x5B00, snapshot buffer restored, bank 0 full but unused by the stub.",
    "quote": "the buffer is not zero in this snapshot, so the automatic choice does not apply",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/automania.md",
+   "text": "7FFD/OUT/ROM-fetch census over all 183,013 frames (one pass, 0 ROM fetches, OUT 0xFE only) plus a static scan of OUT opcodes settled 48K in about 12 minutes; extends the kb lesson with Automania.",
+   "quote": "7FFD/OUT/ROM-fetch census over all 183,013 frames (one pass, 0 ROM fetches, OUT 0xFE only) plus a static scan",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",

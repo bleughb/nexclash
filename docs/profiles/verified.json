@@ -5041,6 +5041,32 @@
     }
    ]
   },
+  "deb0b6d9c8ef21965976821fbbdf2467": {
+   "game": "Marsport (48K)",
+   "doc": "marsport.md",
+   "nex": {
+    "plain": "a710a170739ab6d81e75b6d40909547e",
+    "sprites": "a4a0bca07281dbb194a950ff6e40ac49"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "marsport",
+     "game": "Marsport (48K)",
+     "doc": "marsport.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a710a170739ab6d81e75b6d40909547e",
+      "sprites": "a4a0bca07281dbb194a950ff6e40ac49"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "5df07fbd5dabdcb9a909b86cf690a4e8": {
    "game": "Martianoids",
    "doc": "martianoids.md",

@@ -21,6 +21,24 @@
    "text": "Dingo: 130,278 monster plot calls are four records; six figures (four monsters, Dingo, Ted) at most in one update",
    "quote": "gave six figures at most",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/automania.md",
+   "text": "stage-0 classed 0xBB84/0xBC09 as attribute painters, not figures; reading the code showed they are the player's draw and undraw with its own 0x46 colour. Sign: they call 0xB443 with the player's position. Disposition: the player has a colour of its own, so the colour proposal for Wally keeps yellow.",
+   "quote": "stage-0 classed 0xBB84/0xBC09 as attribute painters, not figures; reading the code showed they are the",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/jet_set_willy_2.md",
+   "text": "the plotter 0x7CBD has three callers and 522,888 calls in the recording, but only the 0x7CB2 caller (201,273 calls) is a figure appearing; 0x7C97 and 0x7950 erase old images.",
+   "quote": "the plotter 0x7CBD has three callers and 522,888 calls in the recording, but only the 0x7CB2 caller (201,273",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/la_espada_sagrada.md",
+   "text": "the stage-0 notes named 0xD540 and 0xD640 as the figure plotters and listed them without callers; both are addresses inside the body of one plotter (0xD495), found only by tracing the CALL return address at the plotter entry (all 43,755 calls return to 0xD2D5).",
+   "quote": "the stage-0 notes named 0xD540 and 0xD640 as the figure plotters and listed them without callers; both are",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",

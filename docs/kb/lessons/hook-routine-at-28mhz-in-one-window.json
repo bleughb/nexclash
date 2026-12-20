@@ -8,6 +8,11 @@
    "game": "notes",
    "shown_on": "simulator",
    "text": "T14 2026-12-16: the copier (50,540 T every call, 3,610 sixteenths of a line) at 28 MHz after the hook: pace 0.93 / 0.94 to 1.03 / 1.05; an hlib_pace window from the hook's entry to the copier's return: 1.01 / 1.02. The clock-matrix test then leaves out the window's state."
+  },
+  {
+   "game": "games/marsport.md",
+   "shown_on": "simulator",
+   "text": "B2 2026-12-21: the show routine's full copy (46,991 T) left at 28 MHz by its hook pays for the sprite commit; the commit waits on the video line until 210 lines from the window's start: build over original 0.99 to 1.011 at 6.5 x and 8 x."
   }
  ],
  "level": "observed",
