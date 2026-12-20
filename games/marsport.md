@@ -2,8 +2,10 @@
 <!-- Copy to games/<game>.md at stage 0, replace every <...>, keep the section names and line forms.
 `python tools/stage_close.py --dry-run <game>` lists what still breaks the format rules. Lessons: tag first, then failed: / worked: / process: (docs/LEARNING_CAPTURE.md); retries logged with design-change or wrong-hook-site need a "## Design changes" section. Delete this comment. -->
 
+Techniques: `patch.pixel-ownership`
+
 ## Next session
-Stage: B1 hooks and a booting build done (bulk, standing answers); B2 verifier is next. Inputs: Marsport (1985)(Gargoyle Games).z80 (md5 deb0b6d9c8ef), recording of 855120 frames (first 15000 surveyed). Start with: the runner folder's RESUME.md (mismatches left, owed items), then B2.
+Stage: B2 stopped early 2026-12-21 (no attempt spent): stubs moved to 0x5D60 (the build now boots to play), record written, X8 negative added; owed: the owner rule (solid figures inside the mask), pace (hooks add ~17%), whole-recording verify, the look. Inputs: Marsport (1985)(Gargoyle Games).z80 (md5 deb0b6d9c8ef), recording of 855120 frames from its own start snapshot. Start with: the runner folder's RESUME.md hand-over.
 
 ## Snapshot and start (0b)
 48K; PC 7997 (0x1F3D); IM 1, EI, I = 0x3F; up to 16 bytes below the interrupted SP; border 0. Plain: Marsport (1985)(Gargoyle Games).nex: tail at 0x5CBB (128 bytes no instruction read or wrote over the recording); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
