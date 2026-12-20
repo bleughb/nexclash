@@ -69,7 +69,6 @@ page; the hidden copy (game RAM never written, or covered by the table).
 |---|---|---|---|---|
 | Play drifts thousands of frames in; pictures all pass | walker read a patched or painted byte | whole-recording reader census | this card | dropping the painter (random sequence changes) |
 | 'patched byte reads the build's byte!' at ROM addresses | alt-ROM bytes left out | vread_changes with rom + image | add them | - |
-| 'virtual read table N bytes > M reserved' (B.C. Bill: 398 > 208) | the changed alt-ROM span is covered by many ranges from one unchanged source run | the build's `VRead : N table ranges` line | move cold hook code to a page mapped only inside the hook, so the changed alt-ROM span shrinks (B.C. Bill: 19 ranges to 11) | a bigger reserve inside the same alt ROM |
 
 ## Verification
 `hooklib.vread_verify(read, changes, peek, expect, ranges)`: every patched byte reads the original, the

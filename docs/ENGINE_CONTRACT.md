@@ -56,9 +56,6 @@ asm/lib/hlib_*.asm + nexclash/hooklib.py. Hooks: HLIB_SPEED_IN/_OUT (alt ROM: _S
 (default), HLIB_IFF_DI/_EI; pace: hlib_pace_wait; sprites: hlib_pc_upload +
 hlib_commit. unit_tests: `hooklib.every_site`, `hide_cases`. Record: `hooklib.FILES` in `shared_data`.
 See ENGINE_TEMPLATES.
-Displaced CALL to a game helper: if the helper can drop its caller's return (POP AF / RET to leave the caller),
-PUSH the original's return address and JP to the helper, never CALL it from the hook
-(`lesson.hook-must-keep-callers-return-for-popping-helper`); the verifier ends such an event when SP rises above its entry.
 
 ## Verify loop (the part every engine repeats; adapt chuckie.verify with tools/templates/verify_contract.py)
 At each RZX hook site, copy state, run original and patched code to return (`simpool.machine`),
