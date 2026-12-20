@@ -1,7 +1,7 @@
 # soldier_of_fortune_1988_firebird (48K, side-scrolling platform action, elemental quest)
 
 ## Next session
-Stage: B1 open (stopped early 2026-12-20, no attempt spent): predicates settled and the build design below; sites table docs/sites/soldier_of_fortune_1988_firebird.json written (17 sites, footprint matches). No hooks, engine or build yet. Inputs: Soldier of Fortune (1988)(Firebird)[a].z80 (md5 f9290117, a cracked snapshot; the owner approved using it on 2026-12-20 because the original is no longer on the owner's games database), machine.rzx + aim.rzx (machine played, 6,871 frames). Start with: B1 step 3, the three hooks in "B1 build design".
+Stage: B1 built (2026-12-20): hooks, engine, both .nex builds and `auto --quick 2000` pass on machine.rzx; the B1 check decides the stage. Inputs: Soldier of Fortune (1988)(Firebird)[a].z80 (md5 f9290117, a cracked snapshot; the owner approved using it on 2026-12-20 because the original is no longer on the owner's games database), machine.rzx + aim.rzx (machine played, 6,871 frames). Next: B2 (visible-colour gate, design.no_figure_clash) after the B1 check passes.
 
 ## Snapshot and start (0b)
 48K, PC 0x0298 (ROM), IM 2 with interrupts off, I = 0x3F, SP 0xFFF8, border 0. The snapshot is taken before the game starts. The plain-.nex build fails: SP is in the paged top 16K, so no place for the start-up tail (survey asks for --tail on memory the game never reads before writing).
@@ -40,25 +40,33 @@ Stage: B1 open (stopped early 2026-12-20, no attempt spent): predicates settled 
 
 ## B1 build design (patch.xor-overlay-keep-ula: ULA bitmap unchanged)
 - Chosen at B1: patch.xor-overlay-keep-ula (render.composition.xor true: 0xCB18 LD (DE),A; design.figures_in_front true: standing answer 3). Rejected: patch.xor-shadow (the renderer ORs onto the screen and packs it: every such writer would need a fold; overlay keeps them exact).
-- Figure-cell colour removed: OR operand 0x58 at 0xCAF6 and 0xCD49 to 0x38 sends the fill stores into ROM (ignored), so cells keep the scenery colour; nothing reads those cells in scope. CLAIM: check the Next ignores the writes with the build's alt ROM mapping (no Layer 2 write paging).
-- Hooks (alt ROM stubs, hook page mapped at slot 4 by NEXTREG only, own stack): 0xCA1E figure start (store SP to the list pointer as the game does, copy the screen window at DE: 6 bytes x 40 rows), 0xC9FA figure end (window XOR copy = the figure's ink; 4-bit patterns, sprite at the window, colour = the entry's attribute ink), 0xD431 frame start and 0xEAEC clear (hide all figure sprites).
-- Verify: registers and memory equal at each hook; attributes may differ only in cells the original fill painted (the patched value = the value before the fill); sprite layer = window diff in the entry colour.
+- Figure-cell colour kept as the original in this build (attributes untouched). The one-byte change (OR operand 0x58 at 0xCAF6 and 0xCD49 to 0x38, the fill stores go into ROM) stays a note: untested, needs a hardware round (Open below).
+- Hooks as built (alt ROM image at 0x386E, hook page 26 mapped at slot 4 by NEXTREG 0x54 only, own stack in that page, the game's SP saved there, no push on the game's stack): 0xCA1E figure start (stores SP to the list pointer as the game does, saves the 6 bytes x 32 rows window at DE, then JP (IX)), 0xC9FA list-loop head = figure end (window XOR save = the figure's toggled pixels; 6 sprites of 16x16, 4-bit patterns, palette offset = the entry's ink + bright from 0xCC7C; up to 21 figures, the rest left to the ULA and counted), 0xD431 scene entry and 0xEAEE clear pixels (hide every figure sprite). 0xEAEC is not hooked: 0xEAEE is called directly (0xA8B6, 0xAD9A, 0xAFB3).
+- Window measured (scratch measure, machine.rzx 2,000 frames): 861 passes, 882 plots (0xCD15 854, 0xCCA3 20, 0xCA2F 6, 0xCB6F 2), at most 2 figures a pass, writes within dy 0..23, dx 0..3 of DE; interrupts off at every dispatch.
+- Verify: registers and memory equal to the original at every hook event; per plot the toggled pixel set since the last hide equals the shown sprite pixels (end/hide hooks and frame ends); other writes over a shown figure's pixels counted (0xC304 text printer: 235 in 2,000 frames, a B2 look item).
+- Printer buffer: the game reads 169 bytes of 0x5B00-0x5BFF before writing them, so both builds keep it (keep_printer_buffer, boot checked with NEXLOAD); the start-up tail is put back from the alt ROM (card patch.tail-restore).
 
 ## Lessons
-- [card patch.xor-overlay-keep-ula] process: count plots per scenery pass before choosing when a sprite ends: one dispatch per pass (0xCA22 1,589 times, 0xD431 1,568 times in 6,000 frames) means the next pass ends it, two means an XOR erase pass.
-- [backlog] process: a figure-cell colour fill whose high byte comes from OR 0x58 can be sent into ROM (OR 0x38) instead of hooked, if the build leaves ROM writes ignored; untested claim, needs a hardware round (BACKLOG A123).
-- [backlog] process: design.figures_in_front reads "false when figures keep the game's own depth rule", but an XOR game's own depth already puts figures in front (standing answer 3); the definition should say which (BACKLOG A124).
-- [none: nothing new worked at stage 0] worked: none
+- [card patch.xor-overlay-keep-ula §Probe and stop] process: count plots per scenery pass before choosing when a sprite ends: one dispatch per pass (0xCA22 1,589 times, 0xD431 1,568 times in 6,000 frames) means the next pass ends it, two means an XOR erase pass.
+- [deferred Open: reconsider when a hardware round tests ROM writes under the alt ROM mapping] process: a figure-cell colour fill whose high byte comes from OR 0x58 can be sent into ROM (OR 0x38) instead of hooked; untested, left out of the B1 build.
+- [deferred Open: reconsider when the vocabulary is next revised] process: design.figures_in_front reads "false when figures keep the game's own depth rule", but an XOR game's own depth already puts figures in front (standing answer 3); the definition should say which.
+- [doc docs/ENGINE_TEMPLATES.md §New engine checklist] failed: the detector by `T.accepts(snap)` refused the game inside the converter (a z80tonex snapshot has no .machine); the is128 + T.check form works.
+- [local: the renderer and plotters use SP as a data pointer] worked: hooks that never push on the game's stack: map the hook page at slot 4 by NEXTREG 0x54, save SP into it, run on an own stack there, put page 4 back before returning.
+
+## Open
+- 0xCAF6 / 0xCD49 OR 0x58 to 0x38 (figure-cell colour into ROM): reconsider when a hardware round tests ROM writes under the alt ROM mapping.
+- design.figures_in_front definition for XOR games: reconsider when the vocabulary is next revised.
 
 ## Friction
-- reuse: [none: no known engine]
+- reuse: [local: the overlay engine is this game's own; scaffolding from the template engines only] new engine, hooks and verifier written for this game.
 - retries: [none: no attempt lost to a toolkit mistake]
 - environment: [none: no workaround]
 - hand-rolled: [none: no missing command]
-- scratch: [none: no scratch scripts kept]
+- scratch: [local: measure_plots.py measured this game's plot window only] kept in the run folder, not a probe.
 
 ## Technique use
-- [none: no card or probe used this stage]
+- patch.xor-overlay-keep-ula: used: the design (ULA bitmap unchanged, figures covered by sprites).
+- patch.tail-restore: used: start-up tail put back from the alt ROM (SP in the paged top 16K).
 
 ## Lesson use
 - [none: no shared lesson read]
@@ -66,3 +74,4 @@ Stage: B1 open (stopped early 2026-12-20, no attempt spent): predicates settled 
 ## Stage log
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-20 B1 started (Claude Opus 5.5): probes, predicates, design, sites table; stopped early before the hooks.
+- 2026-12-20 B1 build (Claude Opus 5.5): hooks, engine, both .nex builds, auto --quick 2000 passed on machine.rzx.
