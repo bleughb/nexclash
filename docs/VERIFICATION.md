@@ -317,6 +317,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Rex (128K) (rex): `rex.nex` 41095aa97441cd2a6210c22b09deb9b8, `rex_sprites.nex` 36830e0af73034efad7444c3eb497a8d; verified never (player unconfirmed)
 - Spellbound (48K) (spellbound_48k): `spellbound_48k.nex` 500b8f1e997fb38ba4715ca37e195d43, `spellbound_48k_sprites.nex` c0c4022446809afcf0f7b4713adc487d; verified 2026-12-20
 - Way of the Tiger (way_of_the_tiger_1986_kixx): `way_of_the_tiger_1986_kixx.nex` 4b00abdadcad716c489519c8447c3233, `way_of_the_tiger_1986_kixx_sprites.nex` 89e8f8cd6bf1b9d9d3f89cdedf1a9a1c; verified 2026-12-19 (machine-played; deferred to a person 2026-12-19: first round on a machine-played recording only; a person's playthrough is owed before this counts as fully verified)
+- Zynaps (48K) (zynaps): `zynaps.nex` 3883e4d7a62715f5f123ab13dfd66b29, `zynaps_sprites.nex` 6efd028e608bfcf4abfc02f2adb2ee3e; verified 2026-12-20
 <!-- end generated -->
 
 ## Finish proof: a finished game checked without its recording - 2026-12-19

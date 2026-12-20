@@ -1,0 +1,72 @@
+{
+ "game": "Zynaps (1987, Hewson Consultants, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.render.call",
+   "addr": "0xAA93",
+   "bytes": "cdca85cdd5ab",
+   "mask": "ffffffffffff",
+   "note": "main loop: CALL 0x85CA (the row renderer) / CALL 0xABD5; patched: CALL e_render (render, then the figure cells as sprites)"
+  },
+  {
+   "name": "local.render.entry",
+   "addr": "0x85CA",
+   "bytes": "ed73e185",
+   "mask": "ffffffff",
+   "note": "the beam-timed row renderer: LD (0x85E1),SP ... 18 rows from the row records"
+  },
+  {
+   "name": "local.figure.attr",
+   "addr": "0x8621",
+   "bytes": "083c0871",
+   "mask": "ffffffff",
+   "note": "empty-cell path of the figure drawer: EX AF,AF' / INC A / EX AF,AF' / LD (HL),C (the figure colour into the cell); patched: LD A,(HL) (7 T, A is dead)"
+  },
+  {
+   "name": "local.figure.stores",
+   "addr": "0x8629",
+   "bytes": "73247224d173247224d173247224d1732472",
+   "mask": "ffffffffffffffffffffffffffffffffffff",
+   "note": "the 8 pixel stores LD (HL),E / LD (HL),D of an empty cell (with INC H, POP DE); patched: each store LD A,(HL) (same length and time)"
+  },
+  {
+   "name": "local.figure.mask",
+   "addr": "0x8649",
+   "bytes": "d17ea37724",
+   "mask": "ffffffffff",
+   "note": "scenery-cell path: POP DE / LD A,(HL) / AND E / LD (HL),A - the figure masked into the scenery (kept)"
+  },
+  {
+   "name": "local.wipe.entry",
+   "addr": "0x858B",
+   "bytes": "cdad85210058",
+   "mask": "ffffffffffff",
+   "note": "screen wipe (title, menus, between screens): CALL 0x85AD (attribute fade); patched: CALL e_wipe (sprites hidden, then JP to the fade)"
+  },
+  {
+   "name": "local.wipe.fade",
+   "addr": "0x85AD",
+   "bytes": "1e040e07",
+   "mask": "ffffffff",
+   "note": "the attribute fade the wipe calls first: LD E,4 / LD C,7"
+  },
+  {
+   "name": "local.ld_a_r",
+   "addr": "0x853B",
+   "bytes": "ed5fae12",
+   "mask": "ffffffff",
+   "note": "LD A,R / XOR (HL) / LD (DE),A: the game takes random numbers from R (hooks keep R)"
+  },
+  {
+   "name": "local.rows",
+   "addr": "0xF12C",
+   "kind": "data",
+   "bytes": "0000000000000000000000000000000000000000000000000000000000000000",
+   "mask": "ffffffff00000000000000000000000000000000000000000000000000000000",
+   "note": "18 row records, stride 32: +0 map attribute source (column 31), +2 attribute row end - 1, +3 attribute high byte, +5 pixel high byte, +21 figure entries, +22 list head (entry: 0x8603, graphic, colour, cells, low byte, stride, next)"
+  }
+ ]
+}
