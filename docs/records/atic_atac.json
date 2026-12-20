@@ -501,12 +501,15 @@
   "date": "2026-12-09"
  },
  "mark": {
-  "mark": "beta",
-  "version": "1.7",
-  "date": "2026-12-20",
-  "by": "demote",
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
   "evidence": {
-   "reason": "a proven regression in v1.7: colour-coded keys change colour between rooms (fix: PR #660)"
+   "who": "owner",
+   "date": "2026-11-26",
+   "machine": "KS3",
+   "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good"
   },
   "uncertain": "PARTIAL or unstamped builds",
   "fault": {

@@ -624,7 +624,7 @@
    },
    "proof": "rebuild only (superseded by rework v14 (the published .nxc 1.7))",
    "grade": "none",
-   "mark": "beta",
+   "mark": "bronze",
    "variants": [
     {
      "record": "atic_atac",
@@ -637,7 +637,7 @@
       "sprites": "5ec3d88fb2a28ab604aa9f0bdf42d667"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "bronze"
     },
     {
      "record": "atic_atac rework v13",
@@ -3059,7 +3059,7 @@
    },
    "proof": "differential",
    "grade": "player unconfirmed",
-   "mark": "beta",
+   "mark": "bronze",
    "variants": [
     {
      "record": "exolon",
@@ -3077,7 +3077,7 @@
       "enhanced_loading": "728acef4bee079a65145ff37d8fccc27"
      },
      "grade": "player unconfirmed",
-     "mark": "beta"
+     "mark": "bronze"
     }
    ]
   },
@@ -4747,7 +4747,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "bronze",
    "variants": [
     {
      "record": "kosmos",
@@ -4759,7 +4759,7 @@
       "sprites": "7542545a4ea6bfe4c9b0ca9ea9bd0cfc"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "bronze"
     }
    ]
   },
@@ -6905,7 +6905,7 @@
    },
    "proof": "differential",
    "grade": "machine-played",
-   "mark": "beta",
+   "mark": "bronze",
    "variants": [
     {
      "record": "seymour",
@@ -6922,7 +6922,7 @@
       "option_energy": "d56d3e17c33b5823e7774b2e6696fd12"
      },
      "grade": "machine-played",
-     "mark": "beta"
+     "mark": "bronze"
     }
    ]
   },

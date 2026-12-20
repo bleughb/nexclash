@@ -22,7 +22,8 @@ version earned with its evidence. The game shows the highest mark any version ea
 (earned on v1.0)"); a new release carries it forward and does not restart at beta. It drops only on a proven
 regression: a fault in a newer release than the marked one, shown by a failing check or a dated owner or player report
 (`demote --proof`). Then beta, with the proof, until a recheck of a release with the fix (a B3 pass, or `set`). A
-fault in the marked build itself is not a regression. The field is written by this tool and the runner, never by hand,
+human mark (bronze, gold) never drops: the fault is listed with it (owner 2026-12-21). A fault in the marked build
+itself is not a regression. The field is written by this tool and the runner, never by hand,
 and is outside the recipe digests: setting it rebuilds and replays nothing.
 
 derive reads only what the records already say: verified.replay "finish proof" -> silver; a stamped record whose
@@ -43,6 +44,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MARKS = ('beta', 'bronze', 'silver', 'gold')                       # lowest first
+HUMAN = ('bronze', 'gold')                      # a person's play: never demoted, its faults are listed
 BY = ('derive', 'set', 'stage B2', 'stage B3', 'demote')
 LABEL = 'mark: %s'
 LABEL_COLOURS = {'beta': 'c5def5', 'bronze': 'cd7f32', 'silver': 'c0c0c0', 'gold': 'ffd700'}
@@ -179,15 +181,16 @@ def best(m):
 
 def refresh(m):
     """Set the shown fields of a mark dict from its history and its fault -> m. A fault (a proven regression) shows
-    beta until it is fixed and rechecked; every other release carries the highest mark forward."""
+    beta until it is fixed and rechecked, unless a person played the game (bronze or gold): that mark stays, the fault
+    listed; every other release carries the highest mark forward."""
     e = best(m)
     for k in ('mark', 'version', 'date', 'by', 'evidence', 'note'):
         m.pop(k, None)
-    if m.get('fault'):
+    if m.get('fault') and not (e and e['mark'] in HUMAN):
         f = m['fault']
         m.update(mark='beta', version=f['version'], date=f['date'], by='demote',
                  evidence={'reason': 'a proven regression in v%s: %s' % (f['version'], f['reason'])})
-    elif e:
+    if e and (not m.get('fault') or e['mark'] in HUMAN):     # a person's play is never undone: the fault stays listed
         m.update(mark=e['mark'], version=e['version'], date=e.get('earned'), by=e.get('by'), evidence=e.get('evidence'))
         if e.get('mark_note'):
             m['note'] = e['mark_note']
@@ -547,6 +550,11 @@ def selfcheck():
     want(got['ed'][0]['mark'] == 'beta' and 'edition' in got['ed'][0]['evidence']['reason'], 'an unverified edition is beta')
     want(not [x for n, (m, _) in got.items() for x in problems({'name': n, 'mark': m})], 'derived marks well formed: %s'
          % [x for n, (m, _) in got.items() for x in problems({'name': n, 'mark': m})])
+    hb = refresh({'history': [{'version': '1.0', 'mark': 'bronze', 'earned': '2026-11-27', 'by': 'derive', 'evidence': {'who': 'owner', 'date': '2026-11-27'}},
+                              {'version': '1.1', 'mark': None}],
+                  'fault': {'reason': 'r', 'proof': 'a player report', 'version': '1.1', 'date': '2026-12-20', 'over': 'bronze on v1.0'}})
+    want(hb['mark'] == 'bronze' and hb.get('fault') and cell({'mark': hb}) == 'bronze (earned on v1.0, fault open in v1.1)',
+         'a human mark is never demoted; the fault is listed: %s' % cell({'mark': hb}))
     g = refresh({'history': [{'version': '1.0', 'mark': 'gold', 'earned': '2026-12-21', 'by': 'derive', 'evidence': {}}]})
     want(problems({'name': 'x', 'mark': g}), 'a derived gold without who/date/machine was accepted')
     want(cell({'mark': got['wh'][0]}) == 'silver (earned on v1.0, no finish proof)' and cell({}) == '-'
