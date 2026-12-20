@@ -1,0 +1,20 @@
+{
+ "id": "lesson.screen-readers-beyond-the-recording",
+ "kind": "pitfall",
+ "claim": "A reader scan lists only screen reads the recording ran: a machine recording that never fires misses the shot test, so read every hit branch for LD A,(HL) on screen or attribute addresses before settling screen.gameplay_reads_figure_pixels.",
+ "limit": "Found by reading the code in one game; no shared command lists reads on unexecuted paths yet.",
+ "evidence": [
+  {
+   "game": "games/deathchase_1983_micromega_16k.md",
+   "text": "The scan of 0x4000-0x5AFF readers over 3000 machine frames listed only drawer read-modify-writes; the shot test 0x682C LD A,(HL) reads the bike's screen pixels and 0x6890 its painted ink, but the machine never fired.",
+   "quote": "The machine recording never fires, so the scan of 0x4000-0x5AFF readers",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "next_check": "A static pass over the code for LD r,(HL) / CP (HL) after an address computed into 0x40-0x5A high bytes, listing those the recording never ran.",
+ "words": ["screen readers", "shot test", "collision", "machine recording", "coverage", "gameplay reads pixels", "scan"],
+ "review": "source-checked",
+ "as_of": "1.3.0"
+}

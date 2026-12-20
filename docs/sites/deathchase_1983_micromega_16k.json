@@ -1,0 +1,65 @@
+{
+ "game": "deathchase_1983_micromega_16k",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0x6150",
+   "bytes": "3e602648816f3ad65d118471fe02fa6a61fe0411b471fa9f61c9eb3ac15d",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the enemy-bike drawer (callers 0x6030 and 0x6046 inside the forest pass, C = the column 1-30): LD A,96 / LD H,72 / ADD A,C / LD L,A / LD A,(size) / LD DE,(small graphics) ... LD DE,(large graphics) ... LD A,(frame). Size 0-1: ORs one 8x8 cell into character row 11 and paints its attribute when the cell above holds no tree top; size 2-3: ORs row 11, then stores row 12 and paints both attributes when row 13 is empty; size 4+: draws nothing. Its operands (+7 size, +10 small graphics base, +20 large graphics base, +28 frame; never patched) are read by the hooks. Patched: JP to the bike hook (3 bytes), which keeps the column on the stack, runs the two displaced loads and the whole drawer, then shows the bike's graphic as a sprite over the cell"
+  },
+  {
+   "name": "local.plotter.colour",
+   "addr": "0x6197",
+   "bytes": "26593ac05db677c9",
+   "mask": "ffffffffffffffff",
+   "note": "the small path's attribute paint: LD H,89 / LD A,(bike colour) / OR (HL) / LD (HL),A / RET. Its operand (+3, never patched) is the bike-colour variable the callers set (6 for the first bike, 1 for the second): the hooks pick sprite (and pattern) slot = colour AND 1"
+  },
+  {
+   "name": "local.pass.entry",
+   "addr": "0x5F89",
+   "bytes": "dd21736d11e0ff21817f",
+   "mask": "ffffffffffffffffffff",
+   "note": "the forest pass (main loop 0x6658, crash 0x6728, open call 0x62EB): LD IX,(column table) / LD DE,-32 / LD HL,(map row) ... redraws 30 tree columns of 18 cells from the map at 0x7C00-0x7F9F, calling the bike drawer and the patrol and shot drawers per column. Patched: JP to the pass hook (3 bytes), which runs the displaced LD IX and the whole pass, then hides the sprite of each bike the pass did not draw"
+  },
+  {
+   "name": "local.column.table",
+   "addr": "0x6D73",
+   "kind": "data",
+   "bytes": "004672004672008a",
+   "mask": "ffffffffffffffff",
+   "note": "the forest pass's column table (3 bytes per tree column: kind, graphics address), the operand of the pass's first LD IX. The pass hook loads IX from this name, because its JP covers that operand"
+  },
+  {
+   "name": "local.pass.bikes",
+   "addr": "0x601F",
+   "bytes": "3ac65db9200e3ac45d32c15d3e0632c05dcd5061c1c53ac75db9",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the pass's bike test: LD A,(first bike column) / CP C / JR NZ / ... LD A,6 / LD (bike colour),A / CALL bike drawer ... LD A,(second bike column) / CP C. Its operands (+1 first column, +23 second column; never patched) are read by the pass hook: a bike is drawn in a pass when its column is 1-30 and its size is below 4"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0x6530",
+   "bytes": "2100401101400100183600edb0",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "clears the screen (LD HL,0x4000 / LD DE,0x4001 / LD BC,0x1800 / LD (HL),0 / LDIR, then attributes 59) at a new game (0x65D9) and after a crash (0x674D). Patched: JP to the clear hook (3 bytes), which hides both bike sprites, runs the displaced LD HL and continues"
+  },
+  {
+   "name": "local.shot.test",
+   "addr": "0x682C",
+   "bytes": "7e3c3d2055",
+   "mask": "ffffffffff",
+   "note": "the shot's hit test reads the SCREEN: LD A,(HL) / INC A / DEC A / JR NZ: any pixel in the shot's cell is a hit, then 0x6890 LD A,(HL) reads the cell's attribute ink (6 first bike, 1 second bike, 7 patrol, other = tree). Gameplay reads figure pixels and attributes, so the build keeps every figure drawn on the ULA. Not patched"
+  },
+  {
+   "name": "local.crash.test",
+   "addr": "0x66FD",
+   "bytes": "060521df5d3e8e866f267f3e00be20",
+   "mask": "ffffffffffffffffffffffffffffff",
+   "note": "the player's crash test reads the tree map in RAM (0x7F8E + x, 5 cells: LD B,5 / LD HL,(x) / ... LD H,0x7F / CP (HL)), never the screen. Not patched"
+  }
+ ]
+}
