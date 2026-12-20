@@ -1,12 +1,12 @@
 # Turrican II - The Final Fight (Rainbow Arts, 1991, 48-128K)
 
 ## Next session
-Stage: 4 (release rounds: 1.4)   State: NXC 1.4 test (Atari ST music on the menu, off by default) in the owner's folder; 1.2 played on the KS3 (good)
+Stage: 4 (release rounds: 1.4)   State: NXC 1.4 test (Atari ST music on the menu, off by default) in the owner's folder; fix off with no tape (1.3, "Tape start", not on hardware); 1.2 played on the KS3 (good)
 Inputs: NEXCLASH_REFERENCE/turrican_2/ (TZX, painted sheet + layout, start, 13 RZX, Turrican_2.sndh, turrican_2_st_trace.bin)    Branch: turrican2-st-music    Commit: 33820f2a + uncommitted (round 9)
-Checks: "Round 9"
+Checks: "Round 9", "Tape start"
 Pending user answers: none (the owner's listen to 1.4)
 Start with: the owner's report on 1.4 (ST music)
-Read: "Round 9"; asm/turrican_2_hooks.asm (mu_* blocks); nexclash/turrican_2_music.py; turrican_2.music_pokes
+Read: "Round 9", "Tape start"; asm/turrican_2_hooks.asm (mu_* blocks); nexclash/turrican_2_music.py; turrican_2.music_pokes
 Open: "## Open" below
 
 Evidence and probes: `NextTang-evidence/2026-11-02-nexclash/pilot/runs/turrican_2/to-test/` (tmp/r3 to tmp/r9). Owner's folders: `/home/jon/nxc-test/Turrican II <version> test/`.
@@ -15,50 +15,51 @@ Evidence and probes: `NextTang-evidence/2026-11-02-nexclash/pilot/runs/turrican_
 
 | Input | MD5 | Finding |
 |---|---|---|
-| Turrican II - The Final Fight (1991)(Rainbow Arts)[48-128K].tzx | fa0fc0af32703563f3038e9698d89bae | The original release, the patch target, the recordings' tape. A 50-byte loader at 49152, then 12 headerless blocks: flag 1 the main block (15,414 bytes: title, ending, name entry), flags 2 to 12 the levels 1.1, 1.2, 2.1, 2.2, 3.1, 3.2, 3.3, 4.1, 4.2, 5.1, 5.2. The ending reloads flag 1. |
-| ...[48-128K].tap | c81f780a9db658084b40ea774199bf6e | A re-mastered tape (`tur2di` loader). Not the target. |
-| ...(48-128k).pok | 15161c77a16bc40c348002ff15441392 | 11 POKEs, one per level, all value 0 ("Cheats" below). |
-| ...[128K][end].z80 | 962e1684be13136d308b2ecd95351144 | The end of the game, not a start. |
-| ...[128K].slt | eb8d437210c865c7e6d9ba1e78ebff73 | Not used. |
+| Turrican II - The Final Fight (1991)(Rainbow Arts)[48-128K].tzx | fa0fc0af32703563f3038e9698d89bae | The patch target and the recordings' tape. A 50-byte loader, then 12 headerless blocks: flag 1 the main block (title, ending, name entry), flags 2 to 12 the levels 1.1 to 5.2. The ending reloads flag 1. |
+| ...[48-128K].tap | c81f780a9db658084b40ea774199bf6e | A re-mastered tape. Not the target. |
+| ...(48-128k).pok | 15161c77a16bc40c348002ff15441392 | 11 POKEs, one per level, all value 0 ("Cheats"). |
 | recordings/Intro, 1.1 to 5.2, Ending (.rzx) | the record | 13 recordings, 186,538 frames, 128K, no desync. |
 | turrican_2_start.z80 | 52d99942c924d1c88a61dd08037bee6e | The build's start: tap2sna's 128K `LOAD ""` of the TZX to the main block's unpacker (PC 0x5DC0; `make_start`). |
 
-Neither tape holds a SCREEN$ block: the loader clears the screen and the title is drawn by the game. There is no loading picture for build_screen.
+Neither tape holds a SCREEN$ block (no loading picture for build_screen).
 
 ## Tape and packaging
 
-Every block loads with ROM LD-BYTES to 0x5DC0 (DE 0xBFFF) through a stub at 0x4001 (the wanted flag at 0x4000), copies its 129-byte unpacker to 0x4000, which unpacks it, restores the 30 state bytes, sets the time to 600 and jumps to its start. The main block's decoder stops on the ROM's first byte (0xF3) past 0xFFFF (`unpack` maps the ROM). The stub retries on NZ (after an over-long load: the checksum byte stored as data, NC with Z).
+Every block loads with ROM LD-BYTES to 0x5DC0 through a stub at 0x4001 (the flag at 0x4000) and copies its unpacker to 0x4000, which unpacks it, restores the state bytes and jumps to its start. The main block's decoder stops on the ROM's first byte (0xF3) past 0xFFFF (`unpack` maps the ROM). The stub retries on NZ (after an over-long load: the checksum byte stored as data, NC with Z).
 
-Every level block is a separate assembly (the locator finds its routines), two copier forms. Constant in all 11: the back buffer (bank 0: pixels 0xC000-0xCFFF in screen layout, attributes 0xD000-0xD1FF), the state at 0x5DC0-0x5DDD; no level writes 7FFD.
+Every level block is a separate assembly (the locator finds its routines). Constant in all 11: the back buffer (bank 0: pixels 0xC000, attributes 0xD000), the state at 0x5DC0-0x5DDD; no level writes 7FFD.
 
 A continue asks for the level's block again (REWIND TO START OF LEVEL), a game over for flag 1 (REWIND TO START OF TAPE). Packaging: blocks served by flag from NEX pages filled from the TZX, hooks installed at each unpacker's handover, no game code in the patch.
 
+## Tape start
+Owner, 2026-12-01: the fix off no longer reads the tape (docs/NXC_PATCHES.md, three layers): start and delivery are TAP1, fix on and off; no game code in a patch; ROM LD-BYTES ($0556-$05E2) never runs.
+- Start (`tape_start`, `NAME_tape_start.z80`): `turrican_2_start.z80` plus bank 1 (never paged by the game): `f_tab` (each flag's page and length), `feed` ($C240, run at $0240) and `tape_init` ($C600, the PC), which arms the trainer choice and leaves through ROM tails to $5DC0 with the original registers (R less 85 fetches). Tape banks = the fix on's block pages.
+- Chain (1.0's fix-off trainer chain, always on): at each handover plain_t writes the gate (`plain_t2`, $5B14) and points the stub's CALL $0556 at it. The feeder copies the block to IX and returns as an over-long LD-BYTES load (Lessons), via the ROM's own EI at $054F.
+- Prompts (START TAPE, REWIND) are game code and stay with the fix off; nothing waits for a tape.
+- `delivery_tests` (selftest `delivery_check`): the real tape against the start with no tape: main handover, each level, the ending's reload of flag 1, then 1.1 (14 handovers); registers and banks 0, 2-7 equal but for our bytes; trainer on too. Negatives (`negative_controls`): no gate waits for the tape; flag 3 a page on differs; flag 1 skipped at the ending changes 2,544 screen bytes.
+- Artwork and text (only tape prompts may go): flags 2-12 (levels, start-screen text by level code) and flag 1 (title, ending text, name entry); no picture block. Every block is delivered whole. **Verdict: all kept, fix on and off.**
+- JNext, plain .nex, no tape: 1.1 and 1.2 forced, handed over and in play; LD-BYTES never ran.
+- The plain_* lockstep jobs are gone. Fix on byte-identical (sprites `c23c413f`, default `96724201`). `PATCH_VERSION` 1.4.
+
 ## Recordings and coverage
 
-Each level recording starts after its block arrived (1.1 inside the unpacker, the others at the level-start screen) and ends waiting in LD-BYTES for the next block. Intro: title to START TAPE; Ending: end text, name entry, title. Not recorded: a game over, CONTINUE YES NO, TIME OUT, a second game (the scripted route reaches them). Survey coverage gate passed in all 13.
+Each level recording starts after its block arrived and ends waiting in LD-BYTES for the next block. Intro: title to START TAPE; Ending: end text, name entry, title. Not recorded: a game over, CONTINUE YES NO, TIME OUT, a second game (the scripted route reaches them). Survey coverage gate passed in all 13.
 
 ## Engine (stage 1 observations, basis observed unless marked)
-- Update loop (1.1 0x601F): `EI; HALT; DI` at the limiter, a 360-loop delay, the copier; one interrupt an update (ROM IM 1, IY 0x5C3A).
-- Scenery: a tile pass redraws all 3,584 play-area bytes each update before any figure; an attribute pass rebuilds the attribute buffer.
-- Figures, into the buffer after the tile pass: masked plotters (`AND (HL); OR r; LD (HL),A`) for the player (24 x 32), the world 3 ship (32 x 16), 16 x 16 and 24-line figures, shots and small round shots; opaque 16 x 16 objects.
-- Own colour: 16 x 16, 24 x 24 and large plotters write one colour byte per cell into the attribute buffer as ink; the player, ship and shot plotters write none.
-- Readers: the buffer only by the plotters, the colour code's paper test and the copiers. No game logic reads figure pixels.
-- Copiers: 28 x 128 bytes and 28 x 16 attributes after the HALT; a block copier draws the wipes. Messages: the ROM font, a tail JP to the copier.
-- Game options: control method only; no colour setting.
+- Update loop (1.1 0x601F): `EI; HALT; DI`, a 360-loop delay, the copier; one interrupt an update (ROM IM 1, IY 0x5C3A).
+- A tile pass redraws all 3,584 play-area bytes each update before any figure; an attribute pass rebuilds the attributes.
+- Figures: masked plotters (`AND (HL); OR r; LD (HL),A`) for the player (24 x 32), the world 3 ship, 16 x 16 and 24-line
+  figures and shots; opaque 16 x 16 objects. 16 x 16, 24 x 24 and large plotters write a colour byte per cell as ink.
+- The buffer is read only by the plotters, the colour code's paper test and the copiers (after the HALT). Messages:
+  the ROM font, a tail JP to the copier.
 
 ## Figure colours (the 2026-11-29 rule)
-
-Census over the 11 level recordings (181,859 frames, 29,643 updates; `tmp/probes/figlayer.py`): masked or opaque buffer writes are figure bytes; attribute writes by the same draw call are its own colour.
-
-| Figure kind | Draws | Cells | Own colour |
-|---|---:|---:|---|
-| Enemies, objects, bosses (16 x 16, 24 x 24, large, opaque) | 86,483 | 552,581 | 509,768 cells (92.3%) get the game's own colour; the rest are colour-0 or white-paper cells |
-| Player (24 x 32, 8 levels), ship (world 3), player's shots, small round shots | 41,426 | 330,032 | none |
-
-The player has no colour of its own: it takes the ink of the scenery cell under it. 9 inks in 70 captures, often two or three at once (preview "Player colour in the original.png"). Hence Q1.
+Census over the 11 level recordings (181,859 frames): attribute writes by a figure's own draw call are its colour.
+Enemies, objects and bosses: 509,768 of 552,581 cells (92.3%) in their own colour; the player, world 3 ship and shots:
+none. The player has no colour of its own: it takes the ink of the scenery cell under it. 9 inks in 70 captures. Hence Q1.
 
 ## Design (standing decisions applied; Q1 answered)
-Every figure a sprite from every plotter's callers; scenery, HUD, score and messages on the ULA; the game's draw order; mask-cleared pixels opaque black, no outline; the figure's own colour per cell; sprites off for wipes; pace ORIGINAL, DivMMC automap off, the 128-sprite start. **Q1 answered 2026-11-29: option 2** (of one colour, a colour per type, a painted sheet): the player and the world 3 ship bright white with black detail, the player's shots and the small round shots bright yellow, enemies, bosses and objects their own colours. Previews `World 1.png` to `World 5.png` in the owner's folder.
+Every figure a sprite from every plotter's callers; scenery, HUD, score and messages on the ULA; the game's draw order; mask-cleared pixels opaque black, no outline; the figure's own colour per cell; sprites off for wipes; pace ORIGINAL, DivMMC automap off, the 128-sprite start. **Q1 answered 2026-11-29: option 2**: the player and the world 3 ship bright white with black detail, the player's shots and small round shots bright yellow, enemies, bosses and objects their own colours.
 
 ## Feasibility (stage 2 inputs)
 - Pacing (1.1, `tools/probes/pacing_census.py`): one interrupt an update, median 329,063 T; slack before it median 38,290 T, p10 6,810.
@@ -68,66 +69,54 @@ Every figure a sprite from every plotter's callers; scenery, HUD, score and mess
 Patch plan: patch.attribute-shadow, patch.display-atomic-switch, patch.pace-limiter, patch.preserve-r, patch.restore-speed, verify.frame-layer-capture. Rejected: patch.xor-overlay-keep-ula, patch.xor-shadow, patch.pixel-ownership, patch.ink-rectangle-sprites.
 
 ## Stage 2 and rounds 4 to 6: the clash fix to the release 1.0 (2026-11-29, BRIEF-2 to BRIEF-6)
-Full text: run folder REPORT-rounds4-6.md. Alt ROM = 128-1.rom with LD-BYTES sent to `ld_bytes` (any block by flag
-from NEX pages, banks 16-40); the handover goes to the `installer`, which applies the flag's poke list. Hook page 21
-in slot 1, mapped first by every hook. Plot stubs note each draw; the snapshot copies the attributes by zxnDMA; the
-present builds the patterns in the hidden half, waits for lines 128-296, runs the copier at 28 MHz and waits out the
-original copier's time (`cop_time`; the window repays the HALT's lateness and, in worlds 4-5 (`lv_nohalt`), the
-hooks' time). Every hook sets R as the original. Verifier: every frame, every present against `RefModel`; hook code
-counts no time. The fix-off cheat: every unpack writes 0x507E-0xFFFF, so the routine lives in bank 1 (`plain_bank1`
-in the fix-off start), armed by 24 TRN1 POKEs. Stamped 1.0: 180,710/180,710 frames equal, 34,886,213 sprite pixels
-0 wrong, route 9,800/9,800; fix-off trainer 57,200 frames in lockstep; JNext pace -0.12% to +0.06%.
+Full text: run folder REPORT-rounds4-6.md. Alt ROM = 128-1.rom, LD-BYTES sent to `ld_bytes` (blocks by flag from NEX
+banks 16-40); the handover to the `installer` (the flag's poke list). Hook page 21 in slot 1, mapped first by every
+hook. The present builds patterns in the hidden half, runs the copier at 28 MHz and waits out the original's time
+(`cop_time`; `lv_nohalt` in worlds 4-5). Every hook sets R as the original. Verifier: every frame, every present
+against `RefModel`; hook code counts no time. The fix-off cheat: every unpack writes 0x507E-0xFFFF, so the routine
+lives in bank 1 (`plain_bank1` in the fix-off start), armed by 24 TRN1 POKEs. Stamped 1.0: 180,710/180,710 frames
+equal, 34,886,213 sprite pixels 0 wrong, route 9,800/9,800; fix-off trainer 57,200 frames in lockstep; JNext pace
+-0.12% to +0.06%.
 
 ## Round 7: 1.1, no tape messages and Steady speed (2026-11-29, BRIEF-7)
-Report: run folder REPORT-round7.md. Builds: 1.0's c23c413f (`sprites`, its stamp stands), the default 96724201
-(`default`: 1.0's but 5,602 poke list and 6 hook page bytes), with Steady speed 571f9199 (`steady`).
-- **No tape messages** (`notape_sites`): a level's STOP TAPE head sets the timer its message routine sets (the
-  player's flashing) and returns; START TAPE and the REWINDs return after their sound-off; the main block's two
-  messages, waits and fades jumped; the unpack at 28 MHz. `notape_check`: 17 changes, 5,680 frames skipped, the state
-  after each equal to 1.0's (R and time state aligned), then lockstep; R differs after a change.
-- **Steady speed** (`steady_changes`, the st_* block in 1.0's free 0x312A-0x31FF): 28 MHz in levels, no HALT in play,
-  each present `STEADY_BEAT` lines after the last's target (the original's quiet third; whole frames in worlds 1-3),
-  line readings mid-update and per figure. `steady_check`: 6,600 updates equal; JNext busy thirds at the beat.
+
+Report: run folder REPORT-round7.md. `default` 96724201, `steady` 571f9199. No tape messages (`notape_sites`; the
+STOP TAPE head keeps the flash timer it sets): `notape_check` 17 changes, the state after each 1.0's, then lockstep. Steady speed (`steady_changes`, st_* at 0x312A): 28 MHz,
+no HALT in play, each present `STEADY_BEAT` lines after the last; `steady_check` 6,600 updates equal.
 
 ## Round 8: 1.2, Enhanced colours (2026-11-30, the owner's sheet)
-Report: run folder REPORT-round8.md. Builds: `enhanced` dec66944 (the default + Enhanced), `enhanced_check` 197c9a8b
-(1.0's + Enhanced: verified on the recordings). `enhanced_images`: 370 pictures from the sheet (`coloursheet.read`)
-and each source's graphic bytes: ink in its painted colour, mask-only black, the rest clear; 7 palette slices. The 25
-direct playfield graphics are not figures. Runtime (the en_* block, 507 bytes over colour index 0's unused tables,
-slot 0 in the build): en_fig looks the figure up in its level's hash index (EN_INDEX_PAGE), maps its picture page in
-slot 7; en_op / en_src / convI(m) copy the rows (mirrored at run time). Banks 41, 43-47 (a 1MB Next). `auto`: the
-checked build's changes = the product's; every sprite pixel against the pictures; the palette = the sheet's colours.
+Report: run folder REPORT-round8.md. `enhanced` dec66944, `enhanced_check` 197c9a8b (1.0's + Enhanced, verified on the
+recordings). `enhanced_images`: 370 pictures from the sheet (`coloursheet.read`), 7 palette slices; the 25 direct
+playfield graphics stay ULA. Runtime: the en_* block (507 bytes in colour index 0's unused tables) looks each figure up
+in its level's hash index and maps its picture page in slot 7. Banks 41, 43-47 (1MB Next).
 
 ## Round 9: 1.4, Atari ST music (2026-11-30)
-The ST map and its evidence: turrican_2_music.TUNES. The Spectrum game has one AY tune (the front end's, started at
-0x9ACE), none in levels. The toggle plays the ST score (`turrican_2_music`: the SNDH's
+The ST map: turrican_2_music.TUNES. The Spectrum game has one AY tune (the front end's, 0x9ACE). The toggle plays the ST score (`turrican_2_music`: the SNDH's
 psgplay trace, YM to the Next's AY at 1.75 MHz, 8 LZ streams a tune, 14 tunes, 71 KB; 20 drum samples) on AY 2, the
 effects on AY 1 (muted in the main block). The game runs DI, so the tick is the CTC (50 Hz) polled by trampolines in the tile and scroll passes' row loops and after the limiter's
 HALT, by the copier window's wait (`mu_wpoll`), Steady's wait (`mu_line`) and the main block's own tick (`mu_main`);
 the player (page 12) runs at 28 MHz, puts R and the mappings back, adds its time to `v_x` (`MU_POLL16`). Drums: the Copper writes NR 0x2D 121 times a frame. Data in banks 1, 3,
 4, 6 and the tape pages' tails (not compared); drum bytes = YM level x `DRUM_GAIN` (85), rest 0. Builds: `music`
-def9bb37 (the default + music), `music_check` 1bfe0222 (1.0's + music). Results: 11 recordings and the route in
-lockstep with it on; every music tick's AY 2 equal to the converted frames, every Copper list a drum sample; JNext
-pace (1,500 updates a level) -0.46% to +0.58%; NXC 1.4: music off = 1.3's bytes; OverSpec from
-the .nxc: title 3.8, level 1.1 5.0 band dB against psgplay; in levels 72% of ticks reach AY 2 in their own frame.
+def9bb37 (the default + music), `music_check` 1bfe0222 (1.0's + music). 11 recordings and the route in
+lockstep with it on; every tick's AY 2 the converted frames; JNext pace -0.46% to +0.58%; music off = 1.3's bytes;
+OverSpec: title 3.8, level 1.1 5.0 band dB against psgplay; 72% of level ticks reach AY 2 in their own frame.
 
 ## Cheats
 
-Each archive POKE writes 0 over the `DEC A` (0x3D) of that level's digit-decrement routine (11/11 levels; for example 1.1 0xA4B7, 5.2 0x88AC). Its three callers count down the time (0x5DC5-0x5DC7), the lives (0x5DC1-0x5DC2) and the specials (0x5DC3-0x5DC4, reset to 03 at each death). Checked from frame 5,000 of each level, 1,500 frames with P held: with it the time and lives held in 11/11 (without: the time fell in 11), extra lives still counted and the specials still reset at a death. Not the energy bar: the player still dies, but keeps the life. One trainer, applied to each level's code as it loads (a POKE for one level hits other code in the others): fix on by the installer's list, fix off by the bank 1 routine ("Rounds 4 to 6").
+Each archive POKE writes 0 over the `DEC A` (0x3D) of that level's digit-decrement routine (11/11 levels; for example 1.1 0xA4B7, 5.2 0x88AC). Its three callers count down the time (0x5DC5-0x5DC7), the lives (0x5DC1-0x5DC2) and the specials (0x5DC3-0x5DC4, reset to 03 at each death). Checked from frame 5,000 of each level, 1,500 frames with P held: with it the time and lives held in 11/11 (without: the time fell in 11), extra lives still counted and the specials still reset at a death. Not the energy bar: the player still dies, but keeps the life. One trainer, applied to each level's code as it loads (a POKE for one level hits other code in the others): fix on by the installer's list, fix off by the bank 1 routine ("Rounds 4 to 6"; since 1.3 in the tape start, "Tape start").
 
 ## Hardware checklist (NXC 1.4)
 "Turrican II.nxc" from the NextZXOS browser, the TZX beside it: ENTER; the title at once, a new game straight into
 1.1, each level end straight into the next (no tape messages), a continue and a game over; the player not flashing at
 a level's start; figures in their colours, the player and ship white, shots yellow, no outline; TIME OUT, GAME OVER,
 CONTINUE over the figures; AY and pace in a busy fight (2.2, 3.2, 5.2's boss); Steady speed: the quiet pace; the cheat
-with the fix on and off; Enhanced colours: every figure painted. Atari ST music on: the title tune, each level's tune from its start, the effects with it, drums on the beat, no stutter in busy scenes, the end
-screen's fanfare; with Steady speed and Enhanced colours too; its pitch (OverSpec plays it 1.3% sharp).
+with the fix on and off (fix off: no tape, no wait); Enhanced colours: every figure painted. Atari ST music on: the title and each level's tune, effects with it, drums on the beat, no stutter, the end
+fanfare; with Steady speed and Enhanced colours too; its pitch (OverSpec plays it 1.3% sharp).
 
 ## Open
-- ST music: the ST's boss and section tunes (2, 4, 5, 9, 10, 11, 18, 19, 25: turrican_2_music.TUNES) need Spectrum
-  markers (a boss's arrival, 2.1's cave): not searched yet; the title plays 29 (the ST's title music is sampled);
-  game over and the high score table have no ST tune (29 at the front end); drum level set by OverSpec's mix only;
-  28% of level ticks a frame late (polls: tile, scroll, limiter, window; add the plotters).
+- 1.3's fix off with no tape on a Spectrum Next (JNext to 1.2 and the model only); no level played to its end with it.
+- ST music: the ST's boss and section tunes (turrican_2_music.TUNES) need Spectrum markers, not searched yet; game
+  over and the high scores have no ST tune; drum level from OverSpec's mix only; 28% of level ticks a frame late.
 - The 25 direct playfield graphics on the sheet (weapon streaks, 1.2's beam, 5.2's boss body) are not painted: ULA.
 - Steady speed: 6 to 8 updates of 1,500 in 3.1 and 3.3 take a frame past the beat (an unread stretch over a frame).
 - The nxc repo's Z80 loader harness (no `z80` package here): selections rebuilt with nxc.py, run in OverSpec.
@@ -181,6 +170,9 @@ screen's fanfare; with Steady speed and Enhanced colours too; its pitch (OverSpe
 - [local: Turrican II music check] Match ticks through loops and the next tune, a range over equal frames (else 13 false fails).
 - [local: Turrican II trampolines] Displace one instruction: a frame ending between two left R one short (the R fix is ahead of the final JP).
 - [doc docs/NXC_PATCHES.md §1. Build options as menu toggles] A toggle adds no bank: ST music's 80 KB live in banks the base lists and the game never pages.
+- [local: Turrican II tape start] An over-long LD-BYTES load returns the same state every block (LoadTracer, no fast load): A 0, F 0x50, BC 0x007E, HL 1, AF' 0x7E6D, 8 stack bytes; a feeder can copy it exactly, R aside.
+- [local: Turrican II tape start] A feeder run from slot 0 must leave through the ROM's own EI (0x054F): an EI before its last NEXTREG would let an IM 1 interrupt find bank 1 at 0x0038.
+- [local: Turrican II JNext] A request forced with set PC needs a stack outside the block's range: with the game's SP mid-level, the block was copied over the feeder's return.
 
 ## Technique use
 - detect.pacing-structure: helped (one interrupt an update, the slack; 1.4: DI between HALTs, so the CTC).
@@ -195,6 +187,9 @@ screen's fanfare; with Steady speed and Enhanced colours too; its pitch (OverSpe
 - patch.attribute-shadow: used in a form (the scenery's attributes kept for the copy).
 - verify.frame-layer-capture: helped (nexclash.flicker clean in all 11).
 - patch.pace-limiter: used for Steady speed's SLOWDOWN REMOVED target (its card at its size budget: the method is here).
+
+## Lesson use
+- [none: 1.3's tape start read no shared lesson; docs/NXC_PATCHES.md three layers]
 
 ## Friction
 - reuse: [kb lesson.lockstep-count-hook-instructions-out: Next memory model, zero-cost hook code] The harness stays per engine; hlib_speed, hlib_pace, hlib_dma reused; the fix-off check reuses it with free routine code.
@@ -218,3 +213,4 @@ screen's fanfare; with Steady speed and Enhanced colours too; its pitch (OverSpe
 - 2026-11-29: BRIEF-7 (no tape messages, Steady speed, NXC 1.1; Enhanced colours planned), about 5 hours, 200 tool calls. Whole-module reads: none.
 - 2026-11-30: round 8 (Enhanced colours, NXC 1.2 test), about 3 hours, 100 tool calls. Whole-module reads: none.
 - 2026-11-30: round 9 (Atari ST music: the ST map from a longplay, converter, player, polls, drums, NXC 1.4 test), about 9 hours, 330 tool calls. Whole-module reads: none.
+- 2026-12-01: tape start (1.3, the feeder in TAP1): delivery 2/2 (trainer off and on, 14 handovers) and three negatives; fix-on MD5s unchanged; JNext to 1.2 with no tape. Ported onto 1.4 on 2026-12-19.
