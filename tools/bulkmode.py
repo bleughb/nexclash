@@ -219,6 +219,9 @@ def speed_revisit(pace):
 
 
 def revisit_line(date, pace, source):
+    if round(pace, 2) < PACE_MIN:                # never "passes" below the minimum (seen: 0.81 written as passing 0.95)
+        return ('- %s: %s, pace %.2f (%s) is below the %.2f minimum: it does not pass; the hooks must be made faster' % (
+            REVISIT, date, pace, source, PACE_MIN))
     return ('- %s: %s, pace %.2f (%s) is below %.2f of the original: it passes the %.2f minimum, but the hooks are to be made '
             'faster when next open' % (REVISIT, date, pace, source, SPEED_FULL, PACE_MIN))
 
@@ -1012,6 +1015,9 @@ def selfcheck():
     flagged = put_revisit('# Zed\n\n## Patch plan\n- Chosen: none\n', revisit_line('2026-12-20', 0.96, 'simulator'))
     want(field(flagged, REVISIT).startswith('2026-12-20, pace 0.96') and put_revisit(flagged, revisit_line('2026-12-21', 0.97, 'x')).count(REVISIT) == 1
          and REVISIT not in put_revisit(flagged, None), 'the speed revisit line: %r' % flagged)
+    slow = revisit_line('2026-12-20', 0.81, 'emulator')
+    want('passes' not in slow and 'does not pass' in slow and 'passes the 0.95' in revisit_line('2026-12-20', 0.95, 'x')
+         and 'passes' not in revisit_line('2026-12-20', 0.9449, 'x'), 'a pace under the minimum written as passing: %r' % slow)
     notes = '# Zed\n\n## Observations\n- observed: a plotter\n\n## Patch plan (STANDARD 4-5)\n- Chosen: none: x\n- Approved: <YYYY-MM-DD>, <the words>\n'
     q, why = questions(notes, a)
     want(q is None and 'Design asks' in (why or ''), 'no Design asks line passed')

@@ -340,11 +340,19 @@ def _need_inputs(ctx, rzx=True):
             raise Need('the runner needs your %s: `python tools/runner.py check --%s FILE`%s' % (what, 'snapshot' if key == 'snapshot' else 'rzx', more))
 
 
+def _run_reference(ctx):
+    """FOLDER/reference when it holds this game's folder (tools/mkrecord.py made it), else None."""
+    ref = os.path.join(ctx['rundir'], 'reference')
+    return ref if os.path.isdir(os.path.join(ref, ctx['slug'])) else None
+
+
 def _need_reference(ctx):
+    """Maintainer path: $NEXCLASH_REFERENCE, else the run folder's own reference answers it (no owner question)."""
     if ctx.get('preview'):
         return
-    if ctx['run']['path'] == 'maintainer' and not os.environ.get('NEXCLASH_REFERENCE'):
-        raise Need('maintainer path: set NEXCLASH_REFERENCE to the reference folder first')
+    if ctx['run']['path'] == 'maintainer' and not os.environ.get('NEXCLASH_REFERENCE') and not _run_reference(ctx):
+        raise Need('maintainer path: set NEXCLASH_REFERENCE to the reference folder first (or make %s with tools/mkrecord.py)'
+                   % os.path.join(ctx['rundir'], 'reference', ctx['slug']))
 
 
 def _ref_dir(ctx):
@@ -367,7 +375,11 @@ def _need_record(ctx):
 
 
 def _ref_env(ctx):
-    return {'NEXCLASH_REFERENCE': _ref_dir(ctx)} if ctx['run']['path'] == 'contributor' else None
+    if ctx['run']['path'] == 'contributor':
+        return {'NEXCLASH_REFERENCE': _ref_dir(ctx)}
+    if not os.environ.get('NEXCLASH_REFERENCE') and _run_reference(ctx):      # maintainer: the run folder's own reference
+        return {'NEXCLASH_REFERENCE': _run_reference(ctx)}
+    return None
 
 
 # --- the game's notes: games/<slug>.md from tools/templates/game_notes.md; nothing passes with a template line left ---
@@ -2309,7 +2321,7 @@ def b3(ctx):
                 Step('%s selftest.py --game <slug> --verify --stamp --recording   (the full replay of the recording, not the proof; '
                      'prints `stamped: <slug> (verified)` and SELFTEST PASSED)' % PY,
                      argv=['selftest.py', '--game', s, '--verify', '--stamp', '--recording'],
-                     need=['stamped: %s (verified)' % s, 'SELFTEST PASSED'])]
+                     need=['stamped: %s (verified)' % s, 'SELFTEST PASSED'], env=_ref_env(ctx))]
     _need_inputs(ctx)
     _need_record(ctx)
     checks = [('doccheck', ['tools/doccheck.py']), ('learncheck', ['tools/learncheck.py']), ('rules', ['selftest.py', '--rules']),
@@ -4661,6 +4673,25 @@ def selfcheck_path():
     want(any(s_.fn is _open_disposed for s_ in b1(dict(c3, stage='B1'))) and any(s_.fn is _open_disposed for s_ in b3(c3)) and
          any(s_.fn is _open_disposed for s_ in b3(dict(c3, run=dict(c3['run'], path='maintainer')))),
          'B1 / B3 do not test the open calls\' dispositions')
+    rt = tempfile.mkdtemp(prefix='runner_ref_')                       # maintainer: the run folder's reference answers it
+    saved_ref = os.environ.pop('NEXCLASH_REFERENCE', None)
+    try:
+        mc = {'slug': 'zed', 'rundir': rt, 'run': {'path': 'maintainer'}}
+        try:
+            _need_reference(mc)
+            asked = False
+        except Need:
+            asked = True
+        os.makedirs(os.path.join(rt, 'reference', 'zed'))
+        _need_reference(mc)
+        want(asked and _ref_env(mc) == {'NEXCLASH_REFERENCE': os.path.join(rt, 'reference')},
+             'maintainer: the run folder\'s reference does not answer NEXCLASH_REFERENCE: %r %r' % (asked, _ref_env(mc)))
+    except Need as e:
+        want(False, 'maintainer: asked for NEXCLASH_REFERENCE with the run folder\'s reference there: %s' % e)
+    finally:
+        if saved_ref is not None:
+            os.environ['NEXCLASH_REFERENCE'] = saved_ref
+        shutil.rmtree(rt, ignore_errors=True)
     big = '```json\n{}\n```\n' + 'word ' * 601
     want(any(s_.fn is _card_budget for s_ in b1(dict(c3, stage='B1'))) and _card_budget(c3, {'patch.big.md': big})
          and '601 words' in _card_budget(c3, {'patch.big.md': big}) and _card_budget(c3, {'patch.ok.md': big[:-10]}) is None
