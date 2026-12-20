@@ -7744,6 +7744,30 @@
     }
    ],
    "edition_of": "yie_ar_kung_fu"
+  },
+  "de929eb17798c9bbcd5987e24b39dc3b": {
+   "game": "Zynaps (48K)",
+   "doc": "zynaps.md",
+   "nex": {
+    "plain": "3883e4d7a62715f5f123ab13dfd66b29",
+    "sprites": "6efd028e608bfcf4abfc02f2adb2ee3e"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "zynaps",
+     "game": "Zynaps (48K)",
+     "doc": "zynaps.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "3883e4d7a62715f5f123ab13dfd66b29",
+      "sprites": "6efd028e608bfcf4abfc02f2adb2ee3e"
+     },
+     "grade": "human-played"
+    }
+   ]
   }
  }
 }
