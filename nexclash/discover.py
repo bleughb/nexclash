@@ -10,12 +10,18 @@ python -m nexclash.discover record GAME.z80 -o OUT.rzx [--minutes M] [--budget N
     ports_read, input_types, key_effects: how the screen ink moved while each responding key was held; read by
     nexclash/controls.py) and, when the
     search stalled, OUT.stuck.txt with the decoded screen text.
+    Start keys: --start-key "S" (or "S then ENTER", chords such as "CS+0") is pressed first, before the machine's own
+    start rounds. Without it the start-key sweep runs: each fixed start key that starts something is pressed first in a
+    short run, and a key that reaches routines the first pick did not, and more distinct routines in all, replaces it (a
+    start key may pick a mode: pictures off, a demo). The report says `start_key`, `start_key_how` and `start_sweep`.
+    --keys "typed" is letters, SPACE and ENTER (a game played by typing words).
 python -m nexclash.discover aim GAME.z80 --survey DIR [--rzx R ...] -o OUT.rzx [--minutes M]
     Reads DIR/survey.json: the CALL sites to plot routines that ran nowhere in the surveyed frames (not_reached).
     None: says so and stops (exit 0). Else searches for input that executes those addresses: the machine notes when
     a target PC runs; a kept state's pick weight grows with the new code it ran near an unreached target. Starts:
     the snapshot, and for each --rzx the states (frames of the surveyed part) where code near a target last ran, and
-    its last surveyed frame. Writes OUT.rzx (one segment per state that reached targets, each from its start state),
+    its last surveyed frame (--start-key, or --start-from REPORT: the record report's start key, pressed first from the
+    snapshot). Writes OUT.rzx (one segment per state that reached targets, each from its start state),
     OUT.record.json (played_by machine), OUT.json: per site REACHED (segment, frame, checked by replaying OUT.rzx)
     or NOT REACHED (frames explored, starts, nearest code run, prompts answered). When a site was reached the survey
     is run again into DIR with the --rzx recordings plus OUT.rzx; survey.md then ends with a Discovery section that
@@ -184,10 +190,25 @@ class DiscoverRecorder(SearchRecorder):
             self.m.cov = cov
         return out
 
+    forced = ()                                  # start keys given (--start-key, or the start-key sweep's pick): pressed first
+
+    def action(self, atoms, prev):
+        """Recorder.action with chord names (SHIFT+0) held as their keys."""
+        held, n = super().action(atoms, prev)
+        return (frozenset(x for k in held for x in parse_inputs(k)) if any('+' in k for k in held) else held), n
+
     def auto_start(self, rounds=3):
-        """PromptRecorder.auto_start, then what the screen still asks (a redefine-keys screen, a menu, a prompt in the
-        game's own font), up to START_PRESSES presses, each kept only when it changed the screen."""
+        """The forced start keys first (each held 5 frames, then 60 quiet), then PromptRecorder.auto_start, then what the
+        screen still asks (a redefine-keys screen, a menu, a prompt in the game's own font), up to START_PRESSES presses,
+        each kept only when it changed the screen."""
+        forced = list(self.forced)
+        for k in forced:
+            self.play([(parse_inputs(k), 5), (frozenset(), 60)])
         chosen = ST.PromptRecorder.auto_start(self, rounds)
+        if forced:
+            got = self.report.get('start', 'none detected')
+            self.report['start'] = ' then '.join(forced + ([got] if got != 'none detected' else []))
+            chosen = forced + chosen
         tried, text, more = [], None, []
         for _ in range(START_PRESSES):
             s = self.read_screen()
@@ -463,27 +484,131 @@ def reached_in(path, targets):
     return got
 
 
+TYPED = [chr(c) for c in range(ord('A'), ord('Z') + 1)] + ['SPACE', 'ENTER']     # `--keys typed`: a game played by typing words
+ALIASES = {'CS': 'SHIFT', 'CAPS': 'SHIFT', 'SS': 'SYM', 'SYMBOL': 'SYM'}
+
+
+def key_name(word):
+    """One key or chord as given ('cs+0', 'K:FIRE') -> its input name ('SHIFT+0'); ValueError names an unknown key."""
+    parts = [ALIASES.get(p.strip(), p.strip()) for p in word.upper().split('+')]
+    for p in parts:
+        parse_inputs(p)
+    return '+'.join(parts)
+
+
 def given_keys(text):
-    """'Q A O P SPACE' / 'q,a,o,p,space' / 'kempston' -> the list of input names; ValueError names an unknown key. None when empty."""
+    """'Q A O P SPACE' / 'q,a,o,p,space' / 'kempston' / 'typed' (letters, SPACE, ENTER: a game played by typing words) ->
+    the list of input names. A chord is one name joined by '+': 'CS+0' (CAPS SHIFT and 0 together, DELETE) -> 'SHIFT+0';
+    'CAPS SHIFT' and 'SYMBOL SHIFT' may be written out. ValueError names an unknown key. None when empty."""
     if not text or not text.strip():
         return None
-    if text.strip().lower() in ('kempston', 'joystick'):
+    t = text.strip().upper()
+    if t.lower() in ('kempston', 'joystick'):
         return list(KEMPSTON)
-    keys = [k for k in re.split(r'[\s,;]+', text.strip().upper()) if k]
-    for k in keys:
-        parse_inputs(k)
+    t = re.sub(r'\b(CAPS|SYMBOL)[ _]+SHIFT\b', lambda m: m.group(1)[0] + 'S', t)
+    t = re.sub(r'\s*\+\s*', '+', t)
+    keys = []
+    for w in [k for k in re.split(r'[\s,;]+', re.sub(r'\bTYPED(?:[ _]+WORDS)?\b', ' TYPED ', t)) if k]:
+        for k in (TYPED if w == 'TYPED' else [key_name(w)]):
+            if k not in keys:
+                keys.append(k)
     return keys
 
 
-def record(z80, out_rzx, frames=6000, budget=20000, seed=1, minutes=8.0, inputs='auto', tool=None, log=_say, keys=None):
-    """Snapshot only: a machine recording with prompts answered. -> report dict (also OUT.discover.json)."""
+def typed_keys(keys):
+    """The given keys hold every TYPED key: the game is played by typing words (no direction or fire keys needed)."""
+    return bool(keys) and set(TYPED) <= set(keys)
+
+
+def given_start(text):
+    """'N' / 'S then ENTER' / 'CS+0' -> the start keys pressed first, in order; ValueError names an unknown key. None when empty."""
+    if not text or not text.strip():
+        return None
+    return [key_name(k.strip()) for k in re.split(r'\s*(?:\bthen\b|,)\s*', text.strip(), flags=re.I) if k.strip()]
+
+
+CALLS = frozenset((0xCD, 0xC4, 0xCC, 0xD4, 0xDC, 0xE4, 0xEC, 0xF4, 0xFC))     # CALL nn and CALL cc,nn
+SWEEP_KEYS = 4                  # start keys tried by the start-key sweep besides the first pick
+SWEEP_FRAMES = 10000            # frames each sweep trial explores (at most; a tenth of the budget when that is less)
+
+
+def routines_run(mem, pcs):
+    """Distinct routines the code ran: targets of CALL instructions that ran and whose target ran too."""
+    out = set()
+    for p in pcs:
+        if p < 0xFFFE and mem[p] in CALLS:
+            t = mem[p + 1] | mem[p + 2] << 8
+            if t in pcs:
+                out.add(t)
+    return out
+
+
+def _trial(z80, seed, inputs, keys, forced, frames, deadline):
+    """One short machine run from the snapshot with these start keys pressed first -> (start text, routines it ran)."""
+    r = DiscoverRecorder(z80, seed, inputs, None, deadline=deadline)
+    r.forced = list(forced)
+    r.start_game(None)
+    start_cov = set(r.cov)
+    r.choose_inputs(keys)
+    r.search(frames, frames, start_cov)
+    return r.report.get('start'), routines_run(r.mem(), r.seen)
+
+
+def start_sweep(z80, seed=1, inputs='auto', keys=None, frames=SWEEP_FRAMES, seconds=120.0):
+    """A start key may choose a mode (a flag read later: pictures off, a demo, one player) and leave code unreached that
+    another start key reaches. The fixed start keys that start something (40+ new code addresses, as auto_start scores
+    them) are each pressed first in a short run, the machine's own pick too -> (forced start keys for the main run: []
+    keeps the machine's pick, [{key, routines, not_in_first}]). A key wins only when it reaches routines the machine's
+    pick did not and more distinct routines in all."""
+    p = DiscoverRecorder(z80, seed, inputs, None)
+    p.lead_in()
+    scores = sorted(p.start_scores(p.m.save()), reverse=True)
+    cands = [k for n, k in scores if n >= 40]
+    if len(cands) < 2:
+        return [], []
+    each = seconds / (min(len(cands), SWEEP_KEYS + 1))
+    start0, first = _trial(z80, seed, inputs, keys, [], frames, time.time() + each)
+    key0 = None
+    if start0 and start0 != 'none detected':
+        key0 = re.split(r'\s+then\s+', start0)[0].split(',')[-1].split()[0]
+    rows = [{'key': key0 or 'none detected', 'routines': len(first), 'not_in_first': 0, 'first': True}]
+    best, best_n = [], len(first)
+    for k in [c for c in cands if c != key0][:SWEEP_KEYS]:
+        _, got = _trial(z80, seed, inputs, keys, [k], frames, time.time() + each)
+        rows.append({'key': k, 'routines': len(got), 'not_in_first': len(got - first)})
+        if got - first and len(got) > best_n:
+            best, best_n = [k], len(got)
+    return best, rows
+
+
+def record(z80, out_rzx, frames=6000, budget=20000, seed=1, minutes=8.0, inputs='auto', tool=None, log=_say, keys=None,
+           start_key=None, sweep=True):
+    """Snapshot only: a machine recording with prompts answered. -> report dict (also OUT.discover.json).
+    start_key: start keys pressed first (`--start-key`); none given: the start-key sweep (start_sweep) may pick one."""
     t0 = time.time()
     clear_side_files(out_rzx)
+    forced, rows, how = list(start_key or []), [], 'given (--start-key)' if start_key else None
+    if not forced and sweep:
+        log('discover: start-key sweep (each start key that starts something, in a short run) ...')
+        forced, rows = start_sweep(z80, seed, inputs, keys, max(1000, min(SWEEP_FRAMES, budget // 10)), 60 * minutes / 4)
+        if forced:
+            win = next(x for x in rows if x['key'] == forced[0])
+            how = ('start-key sweep: %s ran %d distinct routines, %d of them not run after the first pick %s (%d)' % (
+                forced[0], win['routines'], win['not_in_first'], rows[0]['key'], rows[0]['routines']))
+            log('discover: ' + how)
     r = DiscoverRecorder(z80, seed, inputs, None, deadline=t0 + 60 * minutes)
+    r.forced = forced
     log('discover: starting the game (start keys, screen prompts) ...')
     r.start_game(None)
     start_cov = set(r.cov)
     r.choose_inputs(keys)
+    if keys and typed_keys(keys):
+        r.report['keys_kind'] = 'typed words'
+    if forced:
+        r.report['start_key'] = ' then '.join(forced)
+        r.report['start_key_how'] = how
+    if rows:
+        r.report['start_sweep'] = rows
     r.report['key_effects'] = r.key_effects(list(dict.fromkeys(list(r.atoms) + list(getattr(r, 'actions', [])) +
                                                                 list(getattr(r, 'menus', [])))))
     r.report_texts()
@@ -517,6 +642,15 @@ def record(z80, out_rzx, frames=6000, budget=20000, seed=1, minutes=8.0, inputs=
     log('discover: wrote %s: %d frames, RAM code %d, rooms %s, replay %s, %d s' % (
         out_rzx, rep['frames'], rep['ram_code'], rep.get('rooms_seen'), rep['replay'], rep['seconds']))
     return rep
+
+
+def start_from(report_path):
+    """The start keys a machine recording's report (OUT.discover.json) pressed first (`start_key`), [] when none or no report."""
+    try:
+        got = json.load(open(report_path, encoding='utf-8')).get('start_key')
+    except (OSError, ValueError, AttributeError):
+        return []
+    return given_start(got) or []
 
 
 def survey_targets(survey_dir):
@@ -591,12 +725,15 @@ def _h(a):
 
 
 def aim(z80, survey_dir, out_rzx, rzx=(), minutes=10.0, budget=1000000, seed=1, inputs='auto', tool=None, resurvey=True,
-        log=_say):
-    """Targeted discovery (module docstring). -> the OUT.json object."""
+        log=_say, start_key=None):
+    """Targeted discovery (module docstring). start_key: the start keys pressed first from the snapshot (the run's
+    `--start-key`, or the machine recording's sweep pick: start_from). -> the OUT.json object."""
     t0 = time.time()
     stem = os.path.splitext(out_rzx)[0]
     targets, stop = survey_targets(survey_dir)
     res = {'targets': {}, 'starts': [], 'rzx': None, 'played_by': 'machine', 'surveyed_frames': stop}
+    if start_key:
+        res['start_key'] = ' then '.join(start_key)
     if not targets:
         log('discover: GATE OK: every CALL site to the plot routines in code that ran was reached; nothing to aim at')
         json.dump(res, open(stem + '.json', 'w', encoding='utf-8'), indent=1)
@@ -623,6 +760,7 @@ def aim(z80, survey_dir, out_rzx, rzx=(), minutes=10.0, budget=1000000, seed=1, 
         r = DiscoverRecorder(z, seed, inputs, None, targets=left, deadline=time.time() + share)
         log('discover: start %d of %d: %s (%d s)' % (i + 1, len(starts), lab, share))
         if lab == 'the snapshot':
+            r.forced = list(start_key or [])
             r.start_game(None)
         r.choose_inputs(None)
         start_cov = set(r.cov)
@@ -684,6 +822,49 @@ def aim(z80, survey_dir, out_rzx, rzx=(), minutes=10.0, budget=1000000, seed=1, 
 
 
 # ------------------------------------------------------------------------------------------- self-check
+
+# A made-up start screen: N or Y starts the game; N clears the flag at 36880 that guards the drawer (Y sets it) and runs
+# a longer set-up, so the machine's first pick (most new code in 150 frames) is N. In play, P runs the drawer and its two
+# subroutines only while the flag is set: N leaves them unreached, Y reaches them.
+FLAG_GAME = '''
+        DI
+        LD SP,65000
+wait:   LD A,127
+        IN A,(254)
+        BIT 3,A
+        JR Z,keyn
+        LD A,223
+        IN A,(254)
+        BIT 4,A
+        JR Z,keyy
+        JR wait
+keyn:   XOR A
+        LD (36880),A
+        CALL setup
+        JR game
+keyy:   LD A,1
+        LD (36880),A
+game:   CALL tick
+        LD A,223
+        IN A,(254)
+        BIT 0,A
+        JR NZ,game
+        LD A,(36880)
+        OR A
+        JR Z,game
+        CALL drawer
+        JR game
+drawer: CALL dra
+        CALL drb
+        RET
+dra:    LD HL,16384
+        LD (HL),255
+        RET
+drb:    LD HL,16416
+        LD (HL),255
+        RET
+''' + ''.join('tick:   NOP\n' if i == 0 else '        NOP\n' for i in range(60)) + '        RET\n' + \
+    ''.join('setup:  NOP\n' if i == 0 else '        NOP\n' for i in range(120)) + '        RET\n'
 
 def selfcheck():
     """Made-up bytes only (search.GAME: walking right enters rooms, room N runs the RET at 0xA000 + 32 N + 31).
@@ -752,8 +933,54 @@ def selfcheck():
         node = DNode(None, [], r3.m.save(), _mask(None, set()), 0)
         if r3.prompt_steps(node):
             bad.append('prompt: a QUIT line was answered')
+        bad += _start_key_check(t)
     finally:
         shutil.rmtree(t, ignore_errors=True)
+    return bad
+
+
+def _start_key_check(t):
+    """FLAG_GAME: the machine's first pick is N; the sweep tries Y, which reaches the drawer N leaves unreached, and the
+    recording starts with Y; a given start key is pressed first and named; aim takes the report's start key; chords and
+    typed words in the key list."""
+    from skoolkit.snapshot import write_snapshot
+    from .search import _assemble
+    bad = []
+    mem = [0] * 49152
+    code = _assemble(FLAG_GAME, 0x8000)
+    mem[0x4000:0x4000 + len(code)] = list(code)
+    z = os.path.join(t, 'flag.z80')
+    write_snapshot(z, mem, ('pc=32768', 'sp=65000'), (), '48K')
+    forced, rows = start_sweep(z, keys=['P', 'O'], frames=1500, seconds=60)
+    keys0 = [x['key'] for x in rows]
+    if forced != ['Y'] or keys0[:1] != ['N'] or rows[0]['routines'] >= next((x['routines'] for x in rows if x['key'] == 'Y'), 0):
+        bad.append('start-key sweep: %r %r' % (forced, rows))
+    o = os.path.join(t, 'flag.rzx')
+    rep = record(z, o, frames=400, budget=1500, minutes=2, keys=['P', 'O'], log=lambda *a: None)
+    if rep.get('start_key') != 'Y' or not str(rep.get('start', '')).startswith('Y') or 'sweep' not in str(rep.get('start_key_how')):
+        bad.append('start-key sweep: the recording %r %r' % (rep.get('start'), rep.get('start_key_how')))
+    rep2 = record(z, o, frames=400, budget=1500, minutes=2, keys=['P', 'O'], start_key=['N'], log=lambda *a: None)
+    if rep2.get('start_key') != 'N' or 'start_sweep' in rep2 or rep2.get('start_key_how') != 'given (--start-key)':
+        bad.append('start key given: %r' % {k: rep2.get(k) for k in ('start', 'start_key', 'start_key_how')})
+    if start_from(os.path.splitext(o)[0] + '.discover.json') != ['N'] or start_from(os.path.join(t, 'none.json')):
+        bad.append('start key: aim does not read the report')
+    try:
+        ok = (given_keys('Q A cs+0, caps shift + 1 SS+P') == ['Q', 'A', 'SHIFT+0', 'SHIFT+1', 'SYM+P'] and
+              given_keys('typed words')[-2:] == ['SPACE', 'ENTER'] and len(given_keys('typed CS+0')) == 29 and
+              typed_keys(given_keys('typed')) and not typed_keys(['Q', 'A']) and given_start('s then enter') == ['S', 'ENTER'])
+    except ValueError as e:
+        ok = repr(e)
+    if ok is not True:
+        bad.append('key lists: chords / typed words %r' % ok)
+    try:
+        given_keys('Q FOO+0')
+        bad.append('key lists: an unknown chord part was accepted')
+    except ValueError:
+        pass
+    r = DiscoverRecorder(z, 1, log=None)
+    held = {r.action(['SHIFT+0'], None)[0] for _ in range(20)}
+    if not held <= {frozenset(), frozenset(['SHIFT', '0'])} or frozenset(['SHIFT', '0']) not in held:
+        bad.append('chord held as %r' % held)
     return bad
 
 
@@ -778,16 +1005,26 @@ def main(argv=None):
     a2.add_argument('--budget', type=int, default=1000000, help='frames explored over all starts (default 1,000,000: '
                     '--minutes usually ends it first)')
     a2.add_argument('--no-resurvey', action='store_true')
+    a2.add_argument('--start-from', help='a machine recording\'s OUT.discover.json: its `start_key` (given or the sweep\'s pick) is '
+                    'pressed first from the snapshot (--start-key wins)')
+    for p in (a1, a2):
+        p.add_argument('--start-key', help='start keys pressed first, before the machine\'s own start rounds: "S", "S then ENTER", '
+                       '"CS+0" (a chord); record: no start-key sweep then')
+    a1.add_argument('--no-sweep', action='store_true', help='record: no start-key sweep (the machine\'s first pick stands)')
     a = ap.parse_args(argv)
     os.makedirs(os.path.dirname(os.path.abspath(a.output)), exist_ok=True)
     tool = 'python -m nexclash.discover %s %s -o %s' % (a.cmd, os.path.basename(a.z80), os.path.basename(a.output))
     try:
+        sk = given_start(a.start_key)
+        tool += ' --start-key "%s"' % ' then '.join(sk) if sk else ''
         if a.cmd == 'record':
             keys = given_keys(a.keys)
             record(a.z80, a.output, a.frames, a.budget, a.seed, a.minutes, a.input, tool + (' --keys "%s"' % ' '.join(keys) if keys else ''),
-                   keys=keys)
+                   keys=keys, start_key=sk, sweep=not a.no_sweep)
         else:
-            aim(a.z80, a.survey, a.output, a.rzx, a.minutes, a.budget, a.seed, a.input, tool, not a.no_resurvey)
+            if not sk and a.start_from:
+                sk = start_from(a.start_from) or None
+            aim(a.z80, a.survey, a.output, a.rzx, a.minutes, a.budget, a.seed, a.input, tool, not a.no_resurvey, start_key=sk)
     except (ValueError, OSError) as e:
         print('discover: refused: %s' % e)
         return 1
