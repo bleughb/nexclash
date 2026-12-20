@@ -3,7 +3,7 @@
 Techniques: `optimise.pattern-cache`, `patch.tail-restore`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 passed (bulk picture checks, look owed); B3 (full verify --stamp over 741,314 frames, finish proof, hand-in) next, after the owner's look. Inputs: game.z80 (sha256 a3d3994db1c7), rec.rzx (sha256 42899ab30d18, 741,314 frames, human). Start with: `python tools/runner.py -d FOLDER next`.
+Stage: B3 done (full-recording verify stamped, finish proof written, hand-in). Inputs: game.z80 (sha256 a3d3994db1c7), rec.rzx (sha256 42899ab30d18, 741,314 frames, human). Owed: a hardware and emulator pace run (the simulator gives 0.98), the speed revisit of the commit hook.
 
 - Owner's look question (2026-12-20): "keep the see-through figures, or give them a solid body in the cell's background colour?" (the see-through body made figures faint on the cyan walls, moment 3). Answer: "Solid body". Done: the pattern build gives the body (mask 0, data 0) the paper of its own cell; B2 checked again.
 - Owed (listed): none of the figures stays on the ULA; a figure the game stops updating (level end, the weapon menu) stays as a sprite where the original's screen still shows it, until the next commit or clear (4 such stretches in 20,000 frames, each checked on the original's screen).
@@ -14,6 +14,7 @@ Stage: B2 passed (bulk picture checks, look owed); B3 (full verify --stamp over 
 ## Suitability and coverage (stage 0)
 - Moving figures: likely (pixel memory redrawn through 87 % of the 300 seconds analysed, longest still stretch 9 s); the preview shows soldiers, gunmen and the aiming cursor moving over a tile scene.
 - GATE: OK - every CALL site to the top plot routines in code that ran was reached (first look: the first 15,000 of 741,314 frames).
+- Machine-played calls: 0, rec.rzx (a person's recording; the A0 check printed no open calls).
 - Decision: suitable
 
 ## Observations (basis; scope: the survey's first 15,000 frames of rec.rzx)
@@ -60,12 +61,22 @@ Stage: B2 passed (bulk picture checks, look owed); B3 (full verify --stamp over 
 ## Verify (B2)
 - Replay (selftest --quick 20000, the first 20,000 of 741,314 frames): overlays 10,918 (original against the store-patched overlay: registers, time, all memory outside the window buffer), commits 4,018, clears 17, fills 5, redraws 77 (original against the patched hook to its resume point: registers with R, memory, ports, clock speed, MMU); 4,018 layer checks, 3,856,314 sprite pixels against the records' image bytes and the original's screen (1,462,093 outline pixels on the original's ink, 2,394,221 solid body pixels on the original's paper, in the paper of their cell); IDENTICAL. Unit cases 64 PASS; negative controls 8 of 8 caught (commit site removed, stores left, sprite x, colour, body see-through, foreground test, speed restore, clear).
 - Visible colour: method: the original's screen and the store-patched windows in every record box at every commit; a cell holds a figure colour when a figure pixel shows in it on the ULA. Cells checked 184,252; cells still holding a figure colour 0; the original had 83,572.
-- Hook cost (replay, 20,000 frames, 3.5 MHz time with the hooks at 28 MHz; solid body): commit 30,066 T per call (was 11,005 see-through), 0.201 a frame, at most 1, 822 pattern bytes a call; clear / fill / redraw 648-651 T; worst frame 78,895 T (frame 8,267, 2,560 pattern bytes); the hooks add 8.64 % of the recording's time, 13.95 % in the worst 500-frame window. Simulator pace 0.98 (no keys 1.00; K:LEFT, K:FIRE 0.98): above the 0.95 minimum, speed revisit listed.
-- Stale sprites: in 4 stretches (frames 3,065, 4,454, 10,006, 11,330) records stay shown with no commit for 50 frames or more; the original's screen still shows the figure there each time (a level end with the window left as drawn; the weapon menu's bazooka, record 0).
 - Whole-recording proofs (741,314 frames, digest every 100th frame): ROM 0x386E-0x3922 complemented: identical; stores patched: identical outside the screen pixels, the window buffer and the dead stack 0xFF80-0xFFF7.
 - Emulator pace: owed (no emulator run this stage); the simulator ratio stands.
 - Pace start: 170-180:C; 255-270:3; 360-375:K:FIRE
 - Pace pass: 0xCE27
+
+## Verify (B3)
+- Full run (selftest --verify --stamp, 741,314 frames of rec.rzx, run 2 of 2: run 1 passed too, the engine then changed how its negatives are judged): overlays 475,812 (475,227 changed by the stores), commits 172,915, clears 187, fills 47, redraws 3,206; layer checks 172,915, sprite pixels 168,162,023 (63,183,708 outline pixels on the original's ink, 104,978,315 body pixels on the original's paper), box pixels equal to the scenery 251,481,121, foreground cells cut 226,469, hides checked 3,440, most sprites on show 20, hook counts bad 0 -> IDENTICAL. Unit cases 64; negative controls 8 of 8 caught. `stamped: action_force_2 (verified)`, SELFTEST PASSED.
+- MD5s (docs/VERIFICATION.md, after automap off): action_force_2.nex 14ad7a986c6f8eb93ad47b8c307848b6, action_force_2_sprites.nex 91d1721e78da0aa616483894422277f9.
+- ROM paths: both builds replay all 741,314 frames as recorded (324 ROM bytes used, Sinclair's 48K ROM model; NextZXOS's ROM3 not modelled); the start-up tail 0x5B00-0x5B34 is put back before the game starts.
+- Visible colour (whole recording): method: the original's screen and the store-patched windows in every record box at every commit; cells checked 8,109,896; cells still holding a figure colour 0; the original had 3,701,365.
+- Colours: each record's outline in the most common ink (with bright) of the screen cells under its box, its body solid in the paper (with bright) of its own cell; the rest transparent.
+- Hook cost (whole recording, 3.5 MHz time with the hooks at 28 MHz): commit 30,157 T a call, 0.233 a frame, at most 1, 822 pattern bytes a call; clear / fill / redraw 648-651 T; worst frame 79,157 T (frame 618,657, 2,560 pattern bytes); the hooks add 10.06 % of the recording's time, 13.96 % in the worst 500-frame window.
+- Stale sprites: 3,928 frames show sprites with no commit for 50 frames or more (level ends, the weapon menu's bazooka); the 4 stretches in the first 20,000 frames (3,065, 4,454, 10,006, 11,330) were checked on the original's screen, which still shows the figure there; the rest are counted, not looked at.
+- Finish proof: 5 start states (frames 112, 15,251, 101,251, 114,053, 120,751; 2,400 frames), every changed site the recording reaches (5 of 5), pack 32,056 bytes; its verify passes with 8 of 8 negatives caught over the 5 windows (window 2 cuts no foreground cell).
+- Not covered: hardware and emulator pace (no Next or emulator run; simulator pace 0.98); NextZXOS's ROM3 is not modelled; stale-sprite stretches past frame 20,000 are counted, not looked at.
+- Hardware risks: an interrupt inside a hook is not ruled out on hardware (IM 2 game; the per-instruction check covers the replay only); real-machine speed at 28 MHz with wait states (simulator 0.98); the alt ROM hook area 0x386E-0x3922 holds no code at 0x3D00-0x3DFF (DivMMC automap); raster tearing of the sprite layer against the ULA window copies.
 
 ## Lessons
 - [none: no approach was tried at A0] failed: none
@@ -78,10 +89,11 @@ Stage: B2 passed (bulk picture checks, look owed); B3 (full verify --stamp over 
 - [kb lesson.mask-ink-composition] failed: B2 the see-through body (mask 0, data 0 left transparent, the standing answer) made the figures faint on the cyan walls (owner's look, moment 3); worked: the body solid in its own cell's paper, the 4-bit pixels holding the colours (palette offset 0, black as index 8), the pattern cache keyed by the colours and the cell grid too; cost one rebuild and the B2 checks again (commit 11,005 -> 30,066 T, pace 1.00 -> 0.98); warning sign: a masked figure shown as an outline only.
 - [local: action_force_2 figures as sprites over a scenery-only screen] worked: making the overlay's two stores `CP (HL)` (same length and T) leaves every window and the screen with scenery only while the overlay, its self-modifying stores and the foreground pass run unchanged; one commit hook after the second copy shows the five figure slots; the verify compares the original's overlay with the store-patched one at every call (10,918 in 20,000 frames) and the sprite layer pixel by pixel against the original's screen at every commit.
 - [local: action_force_2 depth from the game's cell flags] worked: figures 1-4 are cut per 8x8 cell by the game's own foreground rule (flag bit 6, tile below 247) while figure 0 is never cut, so one sprite layer gives both depths; the layer check sees the foreground cell in front exactly where the original redraws it.
+- [kb lesson.finish-proof-replaces-recording] failed: B3 the first finish proof did not pass: the engine judged its negative controls once per recording, and a 500-frame proof window with no figure over a foreground cell missed the control 'foreground cells not cut'; worked: the verify counts the foreground cells it cuts, and the negatives are judged once over all recordings given (caught in any; a window that never reaches the path counts as not reached); cost a second full run (2h27m); warning sign: an engine that reports negatives inside its per-recording loop.
 
 ## Friction
 - reuse: [none: no earlier game's engine fitted (figure records over a composed back buffer); Deathchase's tail placement reused]
-- retries: [local: quick 20000 failed once on the address-keyed cache (fixed by the content compare); the A1 check took 5 tries on the plan's routine wording and card names]
+- retries: [local: quick 20000 failed once on the address-keyed cache (fixed by the content compare); B3 the first finish proof failed on a per-recording negative, cause verifier-mistake (engine fixed, full run again); the A1 check took 5 tries on the plan's routine wording and card names]
 - environment: [local: the B1 own-files check refuses lesson files on the branch, so the kb edits were added after the B2 check passed; mkrecord's reference copy kept read-only bits and needed making writable before the second record; the runner's `dis LO --to HI` form wrote two files named by addresses in the checkout (the range form `dis LO-HI` is the one)]
 - hand-rolled: [local: whole-recording differential replays (ROM range complemented; stores patched) with digests every 100th frame; per-frame screen pictures for the stale-sprite frames; no toolkit command does a whole-recording two-way differential]
 - scratch: [local: ROM and store differential scripts, a first-play key finder, a port reader, a foreground probe, a memory dump at one frame, picture dumps; kept outside the repo]
@@ -104,3 +116,4 @@ Stage: B2 passed (bulk picture checks, look owed); B3 (full verify --stamp over 
 - 2026-12-20 stage B1 (Claude, Claude Opus 5.5): sites, hooks, engine; auto --quick 2000 PASSED.
 - 2026-12-20 stage B2 (Claude, Claude Opus 5.5): merge of origin/main, record, content-keyed pattern cache, selftest --quick 2000 and 20000.
 - 2026-12-20 stage B2 again (Claude, Claude Opus 5.5): the owner's look, "Solid body": the body in the cell paper, the cache keyed by colours and cell grid too, B2 checks again.
+- 2026-12-21 stage B3 (Claude, Claude Opus 5.5; full-recording verify --stamp (741,314 frames IDENTICAL, 8/8 negatives, visible 0 of 8,109,896), finish proof 5 states): 1 retry (verifier-mistake).

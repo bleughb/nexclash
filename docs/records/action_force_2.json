@@ -132,5 +132,435 @@
    "status": "pass",
    "build": "91d1721e"
   }
- ]
+ ],
+ "verified": {
+  "deps": {
+   "asm/action_force_2_hooks.asm": "58f084796c93adbc",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/action_force_2.json": "ecec4540afa45cb8",
+   "docs/sites/action_force_2.json": "3e39be92ddda2cac",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/action_force_2.py": "36a71ef2eda45194",
+   "nexclash/build.py": "590bdda8a160a46b",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "2b31666f480f1b43",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "43209b78ad3c6253",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "aa096a099c5027e5",
+   "proof": "29a8089f76e2040f",
+   "rom": "sinclair",
+   "dispatch": "6bec6339cfa25530"
+  },
+  "date": "2026-12-21",
+  "accepted": "action_force_2",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the original's screen and the store-patched windows read in every record box at every commit; a cell holds a figure colour when a figure pixel is in the ULA there",
+   "checked": 1228,
+   "figure": 0,
+   "original": 503
+  },
+  "replay": "finish proof"
+ },
+ "checked": {
+  "deps": {
+   "asm/action_force_2_hooks.asm": "58f084796c93adbc",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/action_force_2.json": "ecec4540afa45cb8",
+   "docs/sites/action_force_2.json": "3e39be92ddda2cac",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/action_force_2.py": "36a71ef2eda45194",
+   "nexclash/build.py": "590bdda8a160a46b",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/sitetable.py": "2b31666f480f1b43",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "43209b78ad3c6253",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "aa096a099c5027e5",
+   "proof": "29a8089f76e2040f",
+   "rom": "sinclair",
+   "dispatch": "6bec6339cfa25530"
+  },
+  "date": "2026-12-21",
+  "accepted": "action_force_2",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the original's screen and the store-patched windows read in every record box at every commit; a cell holds a figure colour when a figure pixel is in the ULA there",
+   "checked": 1228,
+   "figure": 0,
+   "original": 503
+  },
+  "replay": "finish proof"
+ },
+ "finish_proof": {
+  "made": "2026-12-21",
+  "from": [
+   {
+    "name": "action_force_2.rzx",
+    "md5": "558b1ca93b586ecb56bac2f206c535e0"
+   }
+  ],
+  "build": {
+   "plain": "14ad7a986c6f8eb93ad47b8c307848b6",
+   "sprites": "91d1721e78da0aa616483894422277f9"
+  },
+  "limits": {
+   "states": 6,
+   "frames": 500,
+   "total": 2400
+  },
+  "sites": {
+   "recording": 5,
+   "proof": 5,
+   "of": 5
+  },
+  "pack": {
+   "name": "action_force_2_finish_proof.tar.xz",
+   "md5": "7e97a0cd6d24eb1940dabcab2aad3b14",
+   "path": "action_force_2/action_force_2_finish_proof.tar.xz",
+   "bytes": 32056
+  },
+  "states": [
+   {
+    "name": "action_force_2_fp1.z80",
+    "md5": "ace7a358944194eda9967e8ac7747ac3",
+    "from": "action_force_2.rzx",
+    "at": 112,
+    "frames": 500,
+    "keys": "wait 63, C 1, wait 86, 3 1, wait 102, K:FIRE 1, wait 168, K:UP 1, wait 2, K:UP 1, wait 2, K:RIGHT+K:UP 1, wait 2, K:RIGHT+K:UP 1, wait 2, K:RIGHT+K:UP 1, wait 2, K:RIGHT+K:UP 1, wait 3, K:RIGHT+K:UP 1, wait 3, K:RIGHT 1, wait 15, K:LEFT 1, wait 3, K:LEFT 1, wait 3, K:UP 1, wait 3, K:FIRE 1, wait 4, K:FIRE 1, wait 4, K:FIRE 1, wait 3, K:FIRE 1, wait 3, K:FIRE 1, wait 3, K:FIRE 1, wait 4",
+    "hashes": [
+     "38002fb02a5f",
+     "83ff96e6453c",
+     "13a2ac3b628c",
+     "7ac9b4feb919",
+     "8f990efbb474"
+    ]
+   },
+   {
+    "name": "action_force_2_fp2.z80",
+    "md5": "fa0534c4e453a118116d4cc2735b33a5",
+    "from": "action_force_2.rzx",
+    "at": 15251,
+    "frames": 500,
+    "keys": "wait 64, K:FIRE 1, wait 193, K:FIRE 1, wait 48, K:FIRE 1, wait 5, K:FIRE 1, wait 31, K:FIRE 1, wait 3, K:FIRE 1, wait 150",
+    "hashes": [
+     "1b276f2d398c",
+     "2c1c5ff8d13a",
+     "eb8241e76903",
+     "eb8241e76903",
+     "eb8241e76903"
+    ]
+   },
+   {
+    "name": "action_force_2_fp3.z80",
+    "md5": "9427d94744b76acfea57838ffe3b77f8",
+    "from": "action_force_2.rzx",
+    "at": 101251,
+    "frames": 500,
+    "keys": "wait 27, K:UP 1, wait 3, K:UP 1, wait 3, K:RIGHT+K:UP 1, wait 3, K:FIRE+K:RIGHT 1, wait 9, K:FIRE 1, wait 11, K:LEFT 1, wait 3, K:LEFT 1, wait 3, K:DOWN+K:LEFT 1, wait 3, K:DOWN+K:LEFT 1, wait 3, K:DOWN+K:LEFT 1, wait 3, K:DOWN 1, wait 72, K:RIGHT 1, wait 3, K:RIGHT 1, wait 3, K:RIGHT 1, wait 3, K:FIRE 1, wait 8, K:FIRE 1, wait 3, K:FIRE 1, wait 3, K:RIGHT 1, wait 3, K:RIGHT 1, wait 3, K:DOWN+K:RIGHT 1, wait 3, K:DOWN+K:RIGHT 1, wait 3, K:DOWN+K:RIGHT 1, wait 14, K:UP 1, wait 2, K:UP 1, wait 2, K:UP 1, wait 2, K:UP 1, wait 44, K:DOWN+K:RIGHT 1, wait 2, K:DOWN+K:RIGHT 1, wait 2, K:DOWN+K:RIGHT 1, wait 3, K:DOWN+K:RIGHT 1, wait 3, K:DOWN 1, wait 3, K:DOWN 1, wait 3, K:DOWN 1, wait 3, K:DOWN 1, wait 3, K:DOWN 1, wait 3, K:DOWN 1, wait 3, K:DOWN 1, wait 7, K:FIRE 1, wait 28, K:UP 1, wait 3, K:UP 1, wait 3, K:UP 1, wait 3, K:RIGHT+K:UP 1, wait 3, K:RIGHT+K:UP 1, wait 2, K:RIGHT+K:UP 1, wait 2, K:RIGHT+K:UP 1, wait 2, K:RIGHT+K:UP 1, wait 2, K:RIGHT+K:UP 1, wait 2, K:RIGHT+K:UP 1, wait 2, K:RIGHT+K:UP 1, wait 2, K:RIGHT 1, wait 72, K:LEFT 1, wait 3, K:LEFT 1, wait 3, K:FIRE 1, wait 9, K:LEFT 1, wait 3, K:LEFT 1, wait 3, K:LEFT 1, wait 3, K:LEFT 1, wait 3, K:LEFT 1, wait 3, K:LEFT 1, wait 3, K:LEFT 1, wait 3, K:LEFT 1",
+    "hashes": [
+     "bc89d3cfb5b4",
+     "cb29c4442d94",
+     "094e3e579f22",
+     "638cc0993622",
+     "1472ff5a6be1"
+    ]
+   },
+   {
+    "name": "action_force_2_fp4.z80",
+    "md5": "74827fbabbd971a0f054eae4aee5ef53",
+    "from": "action_force_2.rzx",
+    "at": 114053,
+    "frames": 500,
+    "keys": "wait 87, K:LEFT 1, wait 3, K:LEFT 1, wait 3, K:LEFT 1, wait 4, K:LEFT 1, wait 4, K:LEFT 1, wait 39, K:DOWN 1, wait 4, K:DOWN 1, wait 4, K:DOWN 1, wait 34, K:DOWN 1, wait 29, K:FIRE 1, wait 13, K:LEFT+K:UP 1, wait 3, K:LEFT+K:UP 1, wait 3, K:LEFT+K:UP 1, wait 3, K:LEFT+K:UP 1, wait 3, K:LEFT+K:UP 1, wait 3, K:LEFT+K:UP 1, wait 3, K:UP 1, wait 3, K:UP 1, wait 3, K:UP 1, wait 3, K:UP 1, wait 3, K:FIRE+K:UP 1, wait 9, K:FIRE 1, wait 31, K:RIGHT 1, wait 3, K:RIGHT 1, wait 3, K:RIGHT 1, wait 2, K:RIGHT 1, wait 2, K:RIGHT 1, wait 2, K:RIGHT 1, wait 2, K:RIGHT 1, wait 2, K:RIGHT 1, wait 2, K:RIGHT 1, wait 2, K:RIGHT 1, wait 2, K:RIGHT 1, wait 145, K:FIRE 1, wait 1, K:FIRE 1, wait 3",
+    "hashes": [
+     "4c279b8514c8",
+     "83718a5797a8",
+     "d3880a055f1c",
+     "61d579ca35ab",
+     "925c5baa7c43"
+    ]
+   },
+   {
+    "name": "action_force_2_fp5.z80",
+    "md5": "07606fea32ed302a1a9579347ccac1b3",
+    "from": "action_force_2.rzx",
+    "at": 120751,
+    "frames": 400,
+    "keys": "wait 2, K:UP 1, wait 2, K:FIRE 1, wait 2, K:FIRE 1, wait 7, K:FIRE 1, wait 7, K:FIRE 1, wait 7, K:LEFT 1, wait 3, K:LEFT 1, wait 3, K:LEFT 1, wait 3, K:DOWN+K:LEFT 1, wait 3, K:DOWN+K:LEFT 1, wait 3, K:DOWN+K:LEFT 1, wait 3, K:DOWN+K:LEFT 1, wait 3, K:DOWN+K:LEFT 1, wait 3, K:DOWN+K:LEFT 1, wait 3, K:DOWN+K:LEFT 1, wait 3, K:LEFT 1, wait 19, K:RIGHT 1, wait 3, K:RIGHT 1, wait 3, K:RIGHT 1, wait 51, K:RIGHT 1, wait 2, K:RIGHT 1, wait 2, K:RIGHT 1, wait 3, K:RIGHT 1, wait 15, K:LEFT 1, wait 3, K:LEFT 1, wait 3, K:LEFT 1, wait 3, K:LEFT 1, wait 2, K:LEFT 1, wait 3, K:LEFT 1, wait 3, K:LEFT 1, wait 3, K:LEFT 1, wait 3, K:FIRE 1, wait 8, K:RIGHT 1, wait 3, K:RIGHT+K:UP 1, wait 3, K:RIGHT+K:UP 1, wait 3, K:RIGHT+K:UP 1, wait 2, K:RIGHT+K:UP 1, wait 84, K:RIGHT 1, wait 3, K:RIGHT 1, wait 7, K:DOWN 1, wait 3, K:DOWN 1, wait 3, K:DOWN 1, wait 3, K:DOWN+K:FIRE 1, wait 4, K:DOWN 1, wait 3, K:DOWN 1, wait 4, K:DOWN+K:FIRE 1, wait 8, K:FIRE 1, wait 7, K:UP 1, wait 3, K:UP 1, wait 4, K:UP 1, wait 4, K:UP 1, wait 3, K:UP 1, wait 3, K:RIGHT+K:UP 1, wait 3, K:RIGHT+K:UP 1",
+    "hashes": [
+     "dffe6ae7b496",
+     "30beeb9ee5d6",
+     "af365b70dee3",
+     "b581105ef30d"
+    ]
+   }
+  ],
+  "expect": {
+   "checks": {
+    "visible colour cells": [
+     "pass",
+     null
+    ],
+    "negative controls": [
+     "pass",
+     8
+    ],
+    "rom_paths": [
+     "pass",
+     null
+    ]
+   },
+   "report": {
+    "Colours: the outline (data #) in the most common ink (with BRIGHT) of the screen colour cells under its box": [
+     1
+    ],
+    "Colours: the body (mask #": [
+     0
+    ],
+    "Colours: data #) solid in its own cell's paper (with BRIGHT)": [
+     0
+    ],
+    "Units: # cases": [
+     300
+    ],
+    "Units: negative controls: # of # caught so far": [
+     40,
+     40
+    ],
+    "Units: # not reached by this recording": [
+     1
+    ],
+    "Visible: # colour cells checked": [
+     21236
+    ],
+    "Visible: # hold a figure colour (patched)": [
+     0
+    ],
+    "Visible: # in the original": [
+     9419
+    ],
+    "Verify: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "Verify: # overlays": [
+     1295
+    ],
+    "Verify: # commits": [
+     481
+    ],
+    "Verify: # clears": [
+     8
+    ],
+    "Verify: # fills": [
+     3
+    ],
+    "Verify: # redraws": [
+     14
+    ],
+    "Verify: # layer checks": [
+     481
+    ],
+    "Verify: # sprite pixels": [
+     450180
+    ],
+    "Verify: most sprites #": [
+     64
+    ],
+    "Verify: box pixels matching the scenery: #": [
+     766232
+    ],
+    "Verify: clear: #": [
+     88
+    ],
+    "Verify: commit: #": [
+     7215
+    ],
+    "Verify: fill: #": [
+     42
+    ],
+    "Verify: foreground cells cut: #": [
+     1292
+    ],
+    "Verify: hides checked: #": [
+     25
+    ],
+    "Verify: hook counts bad: #": [
+     0
+    ],
+    "Verify: layer checks: #": [
+     481
+    ],
+    "Verify: most sprites on show: #": [
+     64
+    ],
+    "Verify: redraw: #": [
+     154
+    ],
+    "Verify: overlay: #": [
+     1295
+    ],
+    "Verify: overlays the stores change: #": [
+     1293
+    ],
+    "Verify: sprite body pixels on original paper: #": [
+     287434
+    ],
+    "Verify: sprite pixels compared: #": [
+     450180
+    ],
+    "Verify: sprite pixels on original ink: #": [
+     162366
+    ],
+    "Verify: visible: cells checked: #": [
+     21236
+    ],
+    "Verify: visible: cells holding figure pixels (original): #": [
+     9419
+    ],
+    "Verify: visible: cells holding figure pixels (patched): #": [
+     0
+    ],
+    "Verify: % of a #-frame window (model at 6.5 x for # MHz): [{'whole recording': 2.19": [
+     500,
+     28
+    ],
+    "Verify: 'worst': #": [
+     15
+    ],
+    "Verify: 'real T per call (3.5 MHz)': #": [
+     139918
+    ],
+    "Verify: worst frame: [{'frame': #": [
+     1814
+    ],
+    "Verify: 'real T': #": [
+     236696
+    ],
+    "Verify: 'pattern bytes': #}]": [
+     7680
+    ],
+    "Verify: worst: [#]": [
+     7680
+    ],
+    "Verify: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "Verify: % of a #-frame window (model at 6.5 x for # MHz): [{'whole recording': 1.68": [
+     500,
+     28
+    ],
+    "Verify: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "Verify: % of a #-frame window (model at 6.5 x for # MHz): [{'whole recording': 10.68": [
+     500,
+     28
+    ],
+    "Verify: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "Verify: % of a #-frame window (model at 6.5 x for # MHz): [{'whole recording': 12.63": [
+     500,
+     28
+    ],
+    "Verify: finish_proof_5.rzx # frames": [
+     400
+    ],
+    "Verify: % of a #-frame window (model at 6.5 x for # MHz): [{'whole recording': 11.49": [
+     500,
+     28
+    ],
+    "Negatives: # of # caught over # recording(s)": [
+     8,
+     8,
+     5
+    ],
+    "ROM paths: action_force_2.nex: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "ROM paths: # ROM bytes used": [
+     32
+    ],
+    "ROM paths: action_force_2.nex: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "ROM paths: action_force_2.nex: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "ROM paths: action_force_2.nex: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "ROM paths: action_force_2.nex: finish_proof_5.rzx # frames": [
+     400
+    ],
+    "ROM paths: action_force_2_sprites.nex: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "ROM paths: action_force_2_sprites.nex: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "ROM paths: action_force_2_sprites.nex: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "ROM paths: action_force_2_sprites.nex: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "ROM paths: action_force_2_sprites.nex: finish_proof_5.rzx # frames": [
+     400
+    ]
+   }
+  }
+ }
 }
