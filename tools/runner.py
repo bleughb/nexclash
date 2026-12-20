@@ -1204,6 +1204,9 @@ def _b1_files(ctx):
             clash = site_name_clash([x.get('name', '') for x in table.get('sites', [])])
             if clash:
                 return 'site names %s and %s: one is the start of the other, which breaks the assembler defines; rename one' % clash
+            banks = _bank_problems(ctx, table)
+            if banks:
+                return banks
             if table.get('register') is True:
                 return None                     # registered by its sites table: no row, no detector (footprint.py)
     except (OSError, ValueError, AttributeError):
@@ -1214,6 +1217,30 @@ def _b1_files(ctx):
         return 'no registry row for %s in nexclash/engines.py (a new game: "register": true in its sites table instead)' % s
     if not re.search(r'def is_%s\(' % re.escape(s), det):
         return 'no is_%s in nexclash/detectors.py' % s
+    return None
+
+
+def _bank_problems(ctx, table):
+    """128K (A17): every 0xC000+ code or data site of the sites table names its bank (a fail); profile addresses there that
+    name none (signature, sites rows: write bankN:0xADDR) are a report line."""
+    sys.path.insert(0, ROOT)
+    from nexclash import bank128
+    if table.get('machine') != '128K':
+        return None
+    rows = [('site ' + x.get('name', '?'), x.get('addr'), x.get('bank')) for x in table.get('sites', [])
+            if x.get('kind', 'code') in ('code', 'data')]
+    rows = [(w, int(str(a), 0), b) for w, a, b in rows if a is not None]
+    bad = bank128.addr_problems(rows, '128K')
+    if bad:
+        return 'docs/sites/%s.json: %s' % (ctx['slug'], bad[0])
+    try:
+        prof = json.load(open(os.path.join(ROOT, 'docs', 'profiles', '%s.json' % ctx['slug']), encoding='utf-8'))
+    except (OSError, ValueError):
+        prof = {}
+    named = {(int(str(x['addr']), 0), int(x['bank'])) for x in table.get('sites', []) if x.get('bank') is not None and x.get('addr') is not None}
+    warn = bank128.addr_problems([(w, a, b) for w, a, b in bank128.profile_entries(prof if isinstance(prof, dict) else {})
+                                  if not any(n[0] == a for n in named)], '128K')
+    ctx.setdefault('report', []).extend('  banks: docs/profiles/%s.json %s' % (ctx['slug'], w) for w in warn[:6])
     return None
 
 
@@ -1715,10 +1742,12 @@ def b2(ctx):
         Step(DRY_STEP + ', on that build', fn=lambda c: _b2_dry(c, build=True)),
         Step('pace report (a report, never a fail): passes in the same frames, original against converted, CPU speed switches counted; '
              'with a deficit a correction plan (FOLDER/pace/PACE.txt)', fn=_b2_pace),
-    ] + ([Step('bulk: pace in the emulator meter when the simulator could not measure (128K, DMA): `python -m nexclash.pace` on '
-                'the sprite build, $NEXCLASH_JNEXT and $NEXCLASH_JNEXT_CARD (a report, never a fail; FOLDER/pace/emulator.json, '
-                'measured again only for another build: a run without the emulator is not kept)',
-                argv=_emu_pace_argv(ctx))] if _bulk(ctx) is not None else []) + [
+    ] + ([Step('pace in the emulator meter when the simulator could not measure (the default for 128K, a DMA build; bulk: those '
+                'too): `python -m nexclash.pace` on the sprite build, $NEXCLASH_JNEXT and $NEXCLASH_JNEXT_CARD (a report, never a '
+                'fail; FOLDER/pace/emulator.json, measured again only for another build: a run without the emulator is not kept)',
+                argv=_emu_pace_argv(ctx))] if _bulk(ctx) is not None or _is128(ctx) else []) + ([
+        Step('128K: the emulator meter\'s pace sets the speed flags (`- Speed revisit:` below 1.00, `- Runs fast:` above 1.02; a '
+             'report, never a fail)', fn=_b2_emu_flags)] if _bulk(ctx) is None and _is128(ctx) else []) + [
         Step('bulk: automatic picture checks of the plain and sprite builds at the same moments (palette, outlines, rooms, pace); a pass '
              'is "look owed" (pictures in FOLDER/look), a fail parks (exit 4)', fn=_b2_look_bulk) if _bulk(ctx) is not None else
         Step('the user has looked at the before / after pictures (FOLDER/look) and answered `Look: YYYY-MM-DD, <their words>` in the notes (exit 2 until then)',
@@ -1733,6 +1762,22 @@ def _discover(ctx):
         except (OSError, ValueError):
             pass
     return {}
+
+
+def _is128(ctx):
+    """The run's snapshot is a 128K one: the simulator gives no pace ratio, the emulator meter is the default."""
+    return snapshot_machine(ctx['run'].get('snapshot') or '') == '128k'
+
+
+def _b2_emu_flags(ctx):
+    """Single mode, 128K: the emulator meter's ratio (the step before) sets the speed flags as the simulator's would."""
+    if ctx.get('preview'):
+        return None
+    ratio, why = bulkmode.emu_read(ctx['rundir'])
+    ctx['pace_worst'] = ratio
+    ctx.setdefault('report', []).append('Pace (emulator, 128K): %s' % ('%.2f' % ratio if ratio is not None else 'not measured: %s' % why))
+    _speed_flag(ctx, ratio, 'emulator')
+    return None
 
 
 def _speed_flag(ctx, pace, source):
@@ -1773,6 +1818,14 @@ def _b2_pace(ctx, report=None):
         at = '0x%04X' % pacerun.addr(at) if at else at
     except ValueError as e:
         print('Pace: not measured: `Pace pass`: %s' % e)
+        return None
+    if _is128(ctx):                                  # the simulator models the 48K frame only: the emulator meter (next step)
+        line = 'Pace: 128K: measured by the emulator meter in the next step (the simulator models the 48K machine only)'
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with open(os.path.join(os.path.dirname(out), 'pace.json'), 'w', encoding='utf-8') as f:
+            json.dump({'head': line, 'worst': None, 'pass': int(at, 0) if at else None}, f)
+        ctx['pace_worst'] = None
+        print(line)
         return None
     head = '# pace inputs: build %s; start %s; keys %s; pass %s' % (os.path.basename(nexes[0]), start or '-', keys or '-', at or '-')
     if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(nexes[0]):
@@ -1863,7 +1916,7 @@ def _out_nexes(rundir):
 
 def dry_run(ctx, nex=None, start=None, keys=None, at=None, frames=None, dry=None):
     """The pace inputs tried in the simulator (nexclash/pacerun.py dry_run): the notes' lines unless given. -> (problems,
-    lines). A 128K snapshot is not run here (the emulator meter step measures it): no problem, a line says so."""
+    lines). A 128K original runs with its paging for the pass counts (the emulator meter step measures its pace)."""
     sys.path.insert(0, ROOT)
     from nexclash import pacerun
     s0, k0, a0 = _pace_inputs(ctx)
@@ -3608,6 +3661,20 @@ def selfcheck():
                 with open(os.path.join(t, 'docs/sites/zed.json'), 'w') as f:
                     json.dump({'game': 'zed'} if flag is None else {'game': 'zed', 'register': flag}, f)
                 want(bool(_b1_files({'slug': 'zed'})) == bad_, 'B1 registry step: register=%r judged wrong' % flag)
+            # 128K (A17): a 0xC000+ site without its bank fails B1; a profile address there without one is a report line
+            sys.path.insert(0, saved_root)
+            import nexclash.bank128  # noqa: F401 - the real module, not the temporary tree's
+            site = {'name': 'plotter.entry', 'addr': '0xF000', 'bytes': 'CDCDCDCD'}
+            for bank, bad_ in ((None, True), (3, False)):
+                with open(os.path.join(t, 'docs/sites/zed.json'), 'w') as f:
+                    json.dump({'game': 'zed', 'register': True, 'machine': '128K', 'sites': [dict(site, bank=bank)]}, f)
+                with open(os.path.join(t, 'docs/profiles/zed.json'), 'w') as f:
+                    json.dump({'signature': {'0xE000': 'CD', '0xF000': 'CD'}}, f)
+                c = {'slug': 'zed'}
+                got = _b1_files(c)
+                want(bool(got) == bad_ and (bad_ or c.get('report') == ['  banks: docs/profiles/zed.json signature 0xE000: 0xE000 is '
+                     'in 0xC000-0xFFFF of a 128K game and names no bank (write bankN:0xE000)']),
+                     'B1 bank step: bank=%r judged wrong: %r %r' % (bank, got, c.get('report')))
         finally:
             globals()['ROOT'] = saved_root
     # a fake stage driven through the real runner commands (its exit command passes or fails on demand)
@@ -3969,6 +4036,24 @@ def selfcheck_bulk():
         want(any('emupace' in (s_.argv or []) for s_ in b2(dict(b, preview=True)))
              and not any('emupace' in (s_.argv or []) for s_ in b2(dict(b, preview=True, run=dict(run, mode='single')))),
              'bulk B2 has no emulator pace step, or single mode has one')
+        # 128K: the emulator meter is the default in single mode too, its ratio sets the speed flags; the simulator's report
+        # says so instead of a refusal
+        s128 = os.path.join(rd, 'g128.z80')
+        open(s128, 'wb').write(bytes(30) + bytes([23, 0, 0, 0, 3]) + bytes(5))
+        c128 = dict(b, preview=True, run=dict(run, mode='single', snapshot=s128))
+        st128 = b2(c128)
+        want(any('emupace' in (s_.argv or []) for s_ in st128) and any(s_.fn is _b2_emu_flags for s_ in st128)
+             and not any(s_.fn is _b2_emu_flags for s_ in b2(dict(b, preview=True))), '128K single-mode B2 has no emulator pace step')
+        json.dump({'ratio': 0.97, 'why': None}, open(emu, 'w'))
+        c128 = dict(b, run=dict(load(rd), mode='single', snapshot=s128))
+        _b2_emu_flags(c128)
+        want(c128.get('pace_worst') == 0.97 and _note_line(open(notes, encoding='utf-8').read(), bulkmode.REVISIT),
+             '128K: the emulator pace set no speed revisit flag')
+        with contextlib.redirect_stdout(io.StringIO()):
+            _b2_pace(c128)
+        want(json.load(open(os.path.join(rd, 'pace', 'pace.json'))).get('worst') is None, '128K: the simulator pace report ran')
+        os.remove(emu)
+        os.remove(os.path.join(rd, 'pace', 'pace.json'))
         open(notes, 'w', encoding='utf-8').write((plan % 'none') + '- Pace start: ENTER\n')
         got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), b)
         text = open(notes, encoding='utf-8').read()

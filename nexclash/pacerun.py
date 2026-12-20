@@ -10,7 +10,8 @@ The .nex is booted by the Next model (nextboot.boot) to the snapshot's PC and th
 (z80n.install); time advances by the NR 7 CPU speed in force at each instruction (3.5 / 7 / 14 / 28 MHz: 8 / 4 / 2 / 1
 master cycles a T), so a hook that switches to 28 MHz costs an eighth. NR 0x1E / 0x1F read the modelled beam.
 Not modelled: memory contention (none in either run), the Next's 28 MHz wait states, DMA transfer time (a build that
-starts the DMA is reported unmeasured), 128K snapshots (refused).
+starts the DMA is reported unmeasured), 128K snapshots (refused: the emulator meter measures them; the dry run
+runs a 128K original for its pass counts only, original_sim allow128).
 
 Reported: passes in both runs and their ratio, with keys held and without; busy (not halted) time a pass; time
 in each hook (instructions run from slot 0/1 RAM, credited to the entry from game code they belong to; game
@@ -113,12 +114,35 @@ def snapshot_of(z80):
     return Snapshot.get(str(z80))
 
 
-def original_sim(z80):
+class Paging128:
+    """The original 128K machine's 7FFD paging (bank at 0xC000, ROM select, the lock bit) for run()'s Ports."""
+
+    def __init__(self, mem, value):
+        self.mem, self.value = mem, value
+
+    def read_port(self, regs, port):
+        return 0xFF
+
+    def write_port(self, regs, port, value, *x):
+        if port & 0x8002 == 0 and not self.value & 0x20:
+            self.mem.out7ffd(value)
+            self.value = value
+
+
+def original_sim(z80, allow128=False):
+    """The original snapshot in SkoolKit's simulator. 128K: refused for a pace ratio (its 70,908 T frame and contention are
+    not modelled: the emulator meter measures it); allow128 runs it with its 7FFD paging on run()'s 48K frame, for game
+    progress only (the dry run's pass counts, the look's before pictures)."""
     from skoolkit.simulator import Simulator
     from skoolkit.simutils import from_snapshot
     snap = snapshot_of(z80)
     if len(snap.ram(-1)) > 49152:
-        raise Refused('%s: a 128K snapshot; the pace report models the 48K machine only' % os.path.basename(str(z80)))
+        if not allow128:
+            raise Refused('%s: a 128K snapshot; the pace ratio comes from the emulator meter (the 128K frame and contention '
+                          'are not modelled here)' % os.path.basename(str(z80)))
+        sim = from_snapshot(Simulator, snap)
+        sim.set_tracer(Paging128(sim.memory, snap.out7ffd))
+        return sim, snap
     return from_snapshot(Simulator, snap), snap
 
 
@@ -353,8 +377,8 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
     """The pace inputs tried before any pace or picture check: the start keys, then the held keys (None: KEYS), on the
     original snapshot and, given one, on the build, in the simulator. The pass address (at, else the candidate the original
     ran most while at most once a frame) must run at least once every DRY_EVERY frames from its first pass on (a lead-in
-    after the start keys, a demo or a level intro, is not held against it), and in the last quarter. A 128K original is
-    not modelled: with a build and a pass address the build alone is run (the look runs it too).
+    after the start keys, a demo or a level intro, is not held against it), and in the last quarter. A 128K original runs
+    with its paging for the pass counts (original_sim allow128); refused there, the build alone is run.
     -> (problems, lines); problems are fixable (keys, address, a build that stalls). Refused: a 128K snapshot without both."""
     from .simrun import parse_keys
     lines = []
@@ -372,7 +396,7 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
                 'copy)'], lines
     sched = schedule(text, held, after)
     try:
-        osim, snap = original_sim(z80)
+        osim, snap = original_sim(z80, allow128=True)
     except Refused:
         if not nex or at is None:                        # 128K: only the build can run, and it needs the pass address
             raise
@@ -656,7 +680,7 @@ def selfcheck():
         bad.append('pacerun: Kempston start keys: %r' % start_keys('K:FIRE then 0'))
     # the dry run: a game that waits for SPACE, then passes once a frame (EI / wait: LD BC,0x7FFE / IN A,(C) / RRA /
     # JR C,wait / loop: EI / HALT / CALL 0x9000 / JR loop; 0x9000: RET)
-    def waiter(z80):
+    def waiter(z80, **_):
         m = [0] * 65536
         m[0x38], m[0x39] = 0xFB, 0xC9
         m[0x8000:0x8010] = [0xFB, 0x01, 0xFE, 0x7F, 0xED, 0x78, 0x1F, 0x38, 0xF8, 0xFB, 0x76, 0xCD, 0x00, 0x90, 0x18, 0xF9]
@@ -678,14 +702,14 @@ def selfcheck():
     # the first pass (a lead-in after the start keys is not held against it). Seen: the build was never dry-run, and the
     # right keys still fell short by the game's 370-frame lead-in.
     def lead(n):                                         # waits n frames (HALTs) after SPACE, then passes once a frame
-        def make(z80, *_):
+        def make(z80, *_, **__):
             sim, hdr = waiter(z80)
             sim.memory[0x8009:0x8013] = [0x06, n, 0xFB, 0x76, 0x10, 0xFC, 0xFB, 0x76, 0xCD, 0x00]
             sim.memory[0x8013:0x8016] = [0x90, 0x18, 0xF9]
             return sim, hdr
         return make
 
-    def refused(z80):
+    def refused(z80, **_):
         raise Refused('a 128K snapshot')
     saved = {k: globals()[k] for k in ('original_sim', 'converted_sim', 'snapshot_of')}
     try:
@@ -705,6 +729,16 @@ def selfcheck():
     if late or k128 or 'the build alone' not in ln128[0] or not k128_none or 'build: 0x9000 never ran' not in k128_none[0] \
             or no_build:
         bad.append('pacerun: dry run, lead-in / 128K build side: %r %r %r %r %r' % (late or late_ln, k128, ln128[:1], k128_none, no_build))
+    # a 128K original's paging (the dry run and the look run it): a 7FFD write pages the bank at 0xC000 until the lock bit
+    from skoolkit.pagingtracer import Memory
+    m128 = Memory([[b] * 0x4000 for b in range(8)], 0x10)
+    pg = Paging128(m128, 0x10)
+    pg.write_port(None, 0x7FFD, 0x13)
+    paged = m128[0xC000]
+    pg.write_port(None, 0x7FFD, 0x34)
+    pg.write_port(None, 0x7FFD, 0x16)
+    if (paged, m128[0xC000], pg.read_port(None, 0x7FFD)) != (3, 4, 0xFF):
+        bad.append('pacerun: 128K paging: bank %d then %d after the lock' % (paged, m128[0xC000]))
     # the keyboard: a held key reads low only on its own half-row
     p = Ports(None, ['SPACE', 'K:FIRE'], lambda: 0)
     if p.read_port(None, 0x7FFE) != 0xFE or p.read_port(None, 0xFEFE) != 0xFF or p.read_port(None, 0x00FE) != 0xFE \
