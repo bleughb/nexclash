@@ -2255,6 +2255,30 @@
     }
    ]
   },
+  "6c9c1deb4c4d6bf80105c0cd905a1250": {
+   "game": "Deathchase (48K)",
+   "doc": "deathchase_1983_micromega_16k.md",
+   "nex": {
+    "plain": "542a22e3b1dad2cb448729876a97b87d",
+    "sprites": "8a8d25d8a3d40fca196a7e58b55d13d8"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "variants": [
+    {
+     "record": "deathchase_1983_micromega_16k",
+     "game": "Deathchase (48K)",
+     "doc": "deathchase_1983_micromega_16k.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "542a22e3b1dad2cb448729876a97b87d",
+      "sprites": "8a8d25d8a3d40fca196a7e58b55d13d8"
+     },
+     "grade": "machine-played"
+    }
+   ]
+  },
   "daea2cb7fbb43a54f4f495628023e04d": {
    "game": "Dingo",
    "doc": "dingo.md",

@@ -40,7 +40,8 @@ sprite covering the whole mask opaque. Not when figures go behind scenery (the h
 - Every ULA pixel off the clean scenery is figure ink under its own sprite: picture = scenery +
   sprites; the sprite covers the XOR hole where a figure crosses scenery ink.
 - Figure-cell attribute painting usually causes the clash: remove it if no logic reads those
-  attributes (Fireman: 0xBCDF LD (IX+0),A NOPed, value dead), else patch.attribute-shadow.
+  attributes (Fireman: 0xBCDF LD (IX+0),A NOPed, value dead), else patch.attribute-shadow
+  (a memory-walking reader: patch.virtual-read).
 - No object table (compiled BASIC, Cauldron): key = (graphic, x, y, rows, width); a plot toggles it.
 
 ## Probe and stop
