@@ -1,0 +1,31 @@
+{
+ "id": "lesson.nexload-clears-printer-buffer-page",
+ "kind": "pitfall",
+ "claim": "NEXLOAD clears 0x5B00-0x5BFF. A game that keeps code or data there (a jump into the page, object lists) must have the page put back by the stub after loading, and the start-up tail must go elsewhere.",
+ "limit": "Decided from what the recording read in the page; a byte read only on a path the recording never took is not seen.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-20: a game with a JP into 0x5B5B crashed from a plain build; its tail had been placed at 0x5B00 because 0x5B00-0x5B4F was free.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "words": [
+  "nexload",
+  "printer buffer",
+  "0x5b00",
+  "tail",
+  "stub"
+ ],
+ "enforced_by": [
+  "nexclash/build.py",
+  "nexclash/z80tonex.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1"
+ ]
+}

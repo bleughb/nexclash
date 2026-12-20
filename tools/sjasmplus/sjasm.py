@@ -176,10 +176,25 @@ def find(allow_build=False):
     raise Missing(missing_message())
 
 
+def args(argv):
+    """sjasmplus arguments with every backslash turned into a forward slash. sjasmplus warns on a \\ in any file name
+    (warning[backslash]) and the builds treat a warning as an error, so Windows paths must reach it as C:/x/y.
+    Its options never need a real backslash."""
+    return [str(a).replace('\\', '/') for a in argv]
+
+
+def run(argv, allow_build=False, **kw):
+    """subprocess.run of the pinned sjasmplus on argv (paths made forward-slash by args()); keywords go to
+    subprocess.run. Every caller runs it through here, so no Windows path reaches it with a backslash."""
+    return subprocess.run([find(allow_build)] + args(argv), **kw)
+
+
 def selfcheck():
     """find() on made-up machines (nothing fetched, no real binary run) -> failures."""
     import tempfile
     bad = []
+    if args(['-IC:\\a\\b', 'C:\\a\\x.asm', '--sym=h.sym', 3]) != ['-IC:/a/b', 'C:/a/x.asm', '--sym=h.sym', '3']:
+        bad.append('args() left a backslash in a path')
     me = sys.modules[__name__]
     keep = (me._version, me.bundled, me.build, me.CACHE, me.shutil.which, dict(os.environ), me.platform.system, dict(PIN['windows']))
     built = []

@@ -715,6 +715,30 @@
     }
    ]
   },
+  "4d0b03ff6cbb862f47142b00e1bfef66": {
+   "game": "Back to Skool",
+   "doc": "back_to_skool.md",
+   "nex": {
+    "plain": "d157d4fd5cb5a212ee44a3086ad73618",
+    "sprites": "928ab6bbe93426cc8f39dab8c4c3ef38"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "back_to_skool",
+     "game": "Back to Skool",
+     "doc": "back_to_skool.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "d157d4fd5cb5a212ee44a3086ad73618",
+      "sprites": "928ab6bbe93426cc8f39dab8c4c3ef38"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "7958abbaea66f9e9622803929099d7f6": {
    "game": "Barbarian: The Ultimate Warrior",
    "doc": "barbarian_the_ultimate_warrior.md",
@@ -1697,8 +1721,10 @@
    "doc": "cobra.md",
    "nex": {
     "plain": "2fd2dd5c99cc70a18519c864d9615924",
-    "sprites": "be262d9067ab8ad316fd5f73ee992514",
-    "enhanced": "10ea29ee23e0c751de41ab738eedcfc5"
+    "sprites": "4b4805014160d306de5330beb7186af7",
+    "enhanced": "7b36e3a6bfed7c69547fd501554ac263",
+    "scenery": "7e9f3fa27c6e7ab0875ee4d231340890",
+    "both": "65e24d367b136687d940b33ab500014a"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1711,8 +1737,10 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "2fd2dd5c99cc70a18519c864d9615924",
-      "sprites": "be262d9067ab8ad316fd5f73ee992514",
-      "enhanced": "10ea29ee23e0c751de41ab738eedcfc5"
+      "sprites": "4b4805014160d306de5330beb7186af7",
+      "enhanced": "7b36e3a6bfed7c69547fd501554ac263",
+      "scenery": "7e9f3fa27c6e7ab0875ee4d231340890",
+      "both": "65e24d367b136687d940b33ab500014a"
      },
      "grade": "none"
     }
@@ -1724,8 +1752,10 @@
    "doc": "cobra.md",
    "nex": {
     "plain": "6cdefea89c689bee4456ed75b3609d10",
-    "sprites": "ce4790fbfe67db348f92bac3b25afa35",
-    "enhanced": "4b615d61f60b9dc5ce06638bb0ad559e"
+    "sprites": "036b8cba57156d5fd3f8635fa625c763",
+    "enhanced": "ee27c03fed673ac39e661ba616b51d3a",
+    "scenery": "99d3e846bee9fe6c77e98afb4e66e669",
+    "both": "ba2831805cc752be366802b66f2a6bc9"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1738,8 +1768,10 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "6cdefea89c689bee4456ed75b3609d10",
-      "sprites": "ce4790fbfe67db348f92bac3b25afa35",
-      "enhanced": "4b615d61f60b9dc5ce06638bb0ad559e"
+      "sprites": "036b8cba57156d5fd3f8635fa625c763",
+      "enhanced": "ee27c03fed673ac39e661ba616b51d3a",
+      "scenery": "99d3e846bee9fe6c77e98afb4e66e669",
+      "both": "ba2831805cc752be366802b66f2a6bc9"
      },
      "grade": "none"
     }
@@ -1751,8 +1783,10 @@
    "doc": "cobra.md",
    "nex": {
     "plain": "c9deee45a979e930272a0a95ea43770e",
-    "sprites": "104b5a0365c7e6173859db94f99ad9fe",
-    "enhanced": "ede3dc105c64522def548f7c2a35518b"
+    "sprites": "8684c3e5bcd7dcc691996f0a9b1de397",
+    "enhanced": "d6cfe792a067d80dab72214081cffaf1",
+    "scenery": "33205fc00ab0b09ceeffa817b481c36e",
+    "both": "3d58ad9df6de7ebc173f56a2fb803a2b"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -1765,8 +1799,10 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "c9deee45a979e930272a0a95ea43770e",
-      "sprites": "104b5a0365c7e6173859db94f99ad9fe",
-      "enhanced": "ede3dc105c64522def548f7c2a35518b"
+      "sprites": "8684c3e5bcd7dcc691996f0a9b1de397",
+      "enhanced": "d6cfe792a067d80dab72214081cffaf1",
+      "scenery": "33205fc00ab0b09ceeffa817b481c36e",
+      "both": "3d58ad9df6de7ebc173f56a2fb803a2b"
      },
      "grade": "none"
     }
@@ -4321,6 +4357,30 @@
     }
    ]
   },
+  "87961dc4ef3ddad3df3851796ef34fa2": {
+   "game": "Kokotoni Wilf 1984 Elite Systems (48K)",
+   "doc": "kokotoni_wilf_1984_elite_systems.md",
+   "nex": {
+    "plain": "b448131f56208aa0f61fe880bde95c02",
+    "sprites": "2936cabc1f9a4a9e652dd45ab8a83553"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "kokotoni_wilf_1984_elite_systems",
+     "game": "Kokotoni Wilf 1984 Elite Systems (48K)",
+     "doc": "kokotoni_wilf_1984_elite_systems.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b448131f56208aa0f61fe880bde95c02",
+      "sprites": "2936cabc1f9a4a9e652dd45ab8a83553"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "6a31ea3298d9bd29b14220e631e60811": {
    "game": "Kosmos",
    "doc": "kosmos.md",
@@ -5056,6 +5116,30 @@
       "enhanced": "85639bf0956d54bde4e764fadc1063a3",
       "loading": "efb645298dd12a25a6ba6f320e7ff902",
       "enhanced_loading": "58ba78940b60c9e23cda63dbbda136fb"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
+  "e2dc6d0ab472ea80442991a6d7165db4": {
+   "game": "Navy SEALs (128K)",
+   "doc": "navy_seals.md",
+   "nex": {
+    "plain": "12a19c61cc52822454a82fb2c168f144",
+    "sprites": "e487fe9e7aa21a67cd78d25155141573"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "navy_seals",
+     "game": "Navy SEALs (128K)",
+     "doc": "navy_seals.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "12a19c61cc52822454a82fb2c168f144",
+      "sprites": "e487fe9e7aa21a67cd78d25155141573"
      },
      "grade": "human-played"
     }
@@ -5933,6 +6017,30 @@
     }
    ]
   },
+  "45c83c357784e36c1ea8ced9b114364c": {
+   "game": "Ranarama (48K)",
+   "doc": "ranarama.md",
+   "nex": {
+    "plain": "ac70ac074091f76c6468fb868f2ee569",
+    "sprites": "ddeef6e2d21f006f800d857df2a2b23b"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "ranarama",
+     "game": "Ranarama (48K)",
+     "doc": "ranarama.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ac70ac074091f76c6468fb868f2ee569",
+      "sprites": "ddeef6e2d21f006f800d857df2a2b23b"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "1a931038f3d0152477b7d7e30390f997": {
    "game": "Renegade (128K)",
    "doc": "renegade.md",
@@ -5990,6 +6098,30 @@
       "enhanced_loading": "591b778e63962850ab6b014a0dbb4f4d"
      },
      "grade": "human-played"
+    }
+   ]
+  },
+  "5645f738cec607b34cecba2ae114e038": {
+   "game": "Rex (128K)",
+   "doc": "rex.md",
+   "nex": {
+    "plain": "41095aa97441cd2a6210c22b09deb9b8",
+    "sprites": "36830e0af73034efad7444c3eb497a8d"
+   },
+   "proof": "differential",
+   "grade": "player unconfirmed",
+   "variants": [
+    {
+     "record": "rex",
+     "game": "Rex (128K)",
+     "doc": "rex.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "41095aa97441cd2a6210c22b09deb9b8",
+      "sprites": "36830e0af73034efad7444c3eb497a8d"
+     },
+     "grade": "player unconfirmed"
     }
    ]
   },
@@ -6489,6 +6621,30 @@
     }
    ]
   },
+  "d0ab34e2b2f97921b9883853631bd6c0": {
+   "game": "Skool Daze",
+   "doc": "skool_daze.md",
+   "nex": {
+    "plain": "5a7e3a54ea31711f020c0733689f8b65",
+    "sprites": "07067083020aa8f42d9f1364a8062f6f"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "skool_daze",
+     "game": "Skool Daze",
+     "doc": "skool_daze.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "5a7e3a54ea31711f020c0733689f8b65",
+      "sprites": "07067083020aa8f42d9f1364a8062f6f"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "3b89344c6d7e6433bf044bef1880a2f1": {
    "game": "Smash TV",
    "doc": "smash_tv.md",
@@ -6640,6 +6796,30 @@
     }
    ],
    "edition_of": "solomons_key"
+  },
+  "fb01c612b5024474fc433c9f4c31652a": {
+   "game": "Spellbound (48K)",
+   "doc": "spellbound_48k.md",
+   "nex": {
+    "plain": "500b8f1e997fb38ba4715ca37e195d43",
+    "sprites": "c0c4022446809afcf0f7b4713adc487d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "spellbound_48k",
+     "game": "Spellbound (48K)",
+     "doc": "spellbound_48k.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "500b8f1e997fb38ba4715ca37e195d43",
+      "sprites": "c0c4022446809afcf0f7b4713adc487d"
+     },
+     "grade": "human-played"
+    }
+   ]
   },
   "3bca7e72f3c9c3abd104b8c92f35d5d4": {
    "game": "Spellbound (128K, Magic Knight 2)",
@@ -7445,6 +7625,38 @@
    ],
    "edition_of": "wanted_monty_mole"
   },
+  "a933d0af2c9fc8ff18bf087a4db9ad54": {
+   "game": "Way of the Tiger",
+   "doc": "way_of_the_tiger_1986_kixx.md",
+   "nex": {
+    "plain": "4b00abdadcad716c489519c8447c3233",
+    "sprites": "89e8f8cd6bf1b9d9d3f89cdedf1a9a1c"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "deferred": {
+    "reason": "first round on a machine-played recording only; a person's playthrough is owed before this counts as fully verified",
+    "date": "2026-12-19"
+   },
+   "variants": [
+    {
+     "record": "way_of_the_tiger_1986_kixx",
+     "game": "Way of the Tiger",
+     "doc": "way_of_the_tiger_1986_kixx.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "4b00abdadcad716c489519c8447c3233",
+      "sprites": "89e8f8cd6bf1b9d9d3f89cdedf1a9a1c"
+     },
+     "grade": "machine-played",
+     "deferred": {
+      "reason": "first round on a machine-played recording only; a person's playthrough is owed before this counts as fully verified",
+      "date": "2026-12-19"
+     }
+    }
+   ]
+  },
   "4afb5d737841e1f9c3eaf396b6af8c87": {
    "game": "Where Time Stood Still",
    "doc": "where_time_stood_still.md",
@@ -7580,6 +7792,30 @@
     }
    ],
    "edition_of": "yie_ar_kung_fu"
+  },
+  "de929eb17798c9bbcd5987e24b39dc3b": {
+   "game": "Zynaps (48K)",
+   "doc": "zynaps.md",
+   "nex": {
+    "plain": "3883e4d7a62715f5f123ab13dfd66b29",
+    "sprites": "6efd028e608bfcf4abfc02f2adb2ee3e"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "zynaps",
+     "game": "Zynaps (48K)",
+     "doc": "zynaps.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "3883e4d7a62715f5f123ab13dfd66b29",
+      "sprites": "6efd028e608bfcf4abfc02f2adb2ee3e"
+     },
+     "grade": "human-played"
+    }
+   ]
   }
  }
 }
