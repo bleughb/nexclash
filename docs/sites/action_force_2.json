@@ -1,0 +1,105 @@
+{
+ "game": "Action Force II (48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.write",
+   "addr": "0xCFC7",
+   "bytes": "a6771ab677",
+   "mask": "ffffffffff",
+   "note": "the figure overlay's inner step: AND (HL) (mask) / LD (HL),A / LD A,(DE) (data) / OR (HL) / LD (HL),A. Patched: both stores (+1, +4) become CP (HL), same length and 7 T, so every window holds scenery only"
+  },
+  {
+   "name": "local.commit",
+   "addr": "0xCE27",
+   "bytes": "dd2100610605",
+   "mask": "ffffffffffff",
+   "note": "the update loop after its second window copy: LD IX,figure table / LD B,5 (the old-position save). Patched: JP to the commit hook, which shows the five records as sprites, then does the displaced LD IX and goes on at +4"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0xD663",
+   "bytes": "11fe5a21ff5a01ff1a3600edb8c9",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "the whole-screen clear: LD DE / LD HL / LD BC / LD (HL),0 / LDDR / RET (pixels and attributes). Patched: JP to the hide hook (every sprite off), which then does the displaced LD DE and goes on at +3"
+  },
+  {
+   "name": "local.fill",
+   "addr": "0xB6A7",
+   "bytes": "3290ed211502",
+   "mask": "ffffffffffff",
+   "note": "the full-screen attribute fill of the cut scenes: LD (nn),A / LD HL,nn. Patched: JP to the hide hook, which then does the displaced LD (nn),A and goes on at +3"
+  },
+  {
+   "name": "local.map.redraw",
+   "addr": "0xC5C9",
+   "bytes": "21004011005b",
+   "mask": "ffffffffffff",
+   "note": "the full scene redraw from the tile map: LD HL,screen / LD DE,tile map. Patched: JP to the hide hook, which then does the displaced LD HL and goes on at +3"
+  },
+  {
+   "name": "local.figure.overlay",
+   "addr": "0xCF34",
+   "bytes": "dd4600dd4e01e5d9e1d9",
+   "mask": "ffffffffffffffffffff",
+   "note": "the overlay of every record whose box meets this window, in the order 4, 3, 2, 1, then the foreground pass, then record 0. Unpatched (it holds the foreground pass, self-modifying stores and a scratch word)"
+  },
+  {
+   "name": "local.foreground.pass",
+   "addr": "0xD0A8",
+   "bytes": "e5c50e05e521005b19eb",
+   "mask": "ffffffffffffffffffff",
+   "note": "redraws, opaque and whole, every window cell whose flag byte has bit 6 and whose tile id is below 247, over records 1-4. Unpatched; the commit applies the same cell rule to the sprites"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0x6100",
+   "note": "five figure records: +0 x byte column (0xFF = inactive), +1 y pixel row, +2/+3 tile map offset of the window, +4/+5 image address (4 bytes x 32 rows, the mask at +0x80)"
+  },
+  {
+   "name": "figure.size",
+   "kind": "value",
+   "value": "0x20",
+   "note": "bytes in a record"
+  },
+  {
+   "name": "figure.count",
+   "kind": "value",
+   "value": "0x05",
+   "note": "records in the table"
+  },
+  {
+   "name": "local.var.fill",
+   "kind": "value",
+   "value": "0xED90",
+   "note": "the variable the fill's first instruction stores A in (the hide hook does that displaced store)"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0xF03F",
+   "note": "the window buffer: per record 320 bytes, the new window (4 bytes x 40 rows) then the old"
+  },
+  {
+   "name": "buffer.size",
+   "kind": "value",
+   "value": "0x640",
+   "note": "five records' windows"
+  },
+  {
+   "name": "map.cells",
+   "kind": "value",
+   "value": "0x5B00",
+   "note": "the tile map, 32 tile ids a row (one a screen cell)"
+  },
+  {
+   "name": "local.flag.map",
+   "kind": "value",
+   "value": "0x5E00",
+   "note": "the flag map after the tile map, one byte a cell: bit 6 = drawn in front of records 1-4 (the foreground pass)"
+  }
+ ]
+}
