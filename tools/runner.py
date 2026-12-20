@@ -1317,7 +1317,8 @@ def owner_look_state(notes, run):
 
 
 def _owner_gate(folder, run, stages):
-    """Bulk B3 starts only after the owner's own look (2026-12-21): A0-B2 run on their own with the agent-judged look; B3 waits.
+    """Bulk B3 (the optional upgrade past a beta release) starts only after the owner's own look: A0-B2 run on their own with
+    the agent-judged look; B3 waits.
     -> None (go on), or (exit status, text). No look: WAITING (not a park, not a fail, no attempt; an orchestrator moves on).
     A failing look: back to B2 with the owner's words as the reason (journaled), then B2 runs again."""
     if run.get('mode') != 'bulk' or run.get('stage') != 'B3' or run.get('parked'):
@@ -1341,7 +1342,8 @@ def _owner_gate(folder, run, stages):
             look, so.getvalue().strip())
     pics = sorted(glob.glob(os.path.join(folder, 'look', '*_flip.gif'))) or [os.path.join(folder, 'look')]
     journal(folder, run, 'wait', WAITING, line='waiting for the owner\'s look', stage='B3', attempt=0, result='WAITING')
-    return WAITING, ('WAITING B3: waiting for the owner\'s look: %s. B2 passed on the agent-judged look; B3 starts when games/%s.md '
+    return WAITING, ('WAITING B3: waiting for the owner\'s look: %s. B2 passed on the agent-judged look (a beta release needs no '
+                     'more); B3, the optional upgrade to the full-recording proof, starts when games/%s.md '
                      'has their `- Look: YYYY-MM-DD, <their words>` line (words that start with "fail", "no" or "wrong" send the run back '
                      'to B2). Not a park, not a fail, no attempt: move on to another game.' % (', '.join(pics), run['game']))
 

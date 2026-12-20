@@ -87,7 +87,8 @@ agent looks at each moment's pictures and writes `- Look moment K: <what it sees
 lines of an earlier build do not count). A pass adds `- Look: agent-judged DATE, checklist a-g passed ...; defer-to-owner`
 (below an owner's look, as a machine recording is below a human one; the owner may overturn it) and `- Look owed: DATE, ...`.
 
-B3 waits for the owner: `next` and `check` at B3 exit 5 ("waiting for the owner's look: <pictures>"; no park, no fail, no
+B3 (not the default next step: a beta release follows B2; B3 is the optional upgrade to the full-recording proof) waits for
+the owner: `next` and `check` at B3 exit 5 ("waiting for the owner's look: <pictures>"; no park, no fail, no
 attempt: move on to another game) until the notes hold the owner's `- Look: YYYY-MM-DD, <their words>`. Words that start with
 "fail", "no", "wrong", "not ok" or "redo" send the run back to B2 with their words as the reason. A pace below 1.00 (a pass at 0.95 included) also writes `- Speed revisit: DATE, pace ...`
 to the notes and `speed_revisit` to RUN.json (listed by `status`): the hooks are to be made faster; 1.00 clears it. A ratio
