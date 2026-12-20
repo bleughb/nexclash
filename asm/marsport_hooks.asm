@@ -30,6 +30,10 @@ MAXSPR  EQU 64                  ; not-address: most sprites a commit
 WLINES  EQU 210                 ; not-address: video lines of the original from the show routine to its copy's end
 NLINES  EQU 312                 ; not-address: video lines a 48K frame
 LINEB   EQU 34                  ; not-address: buffer bytes a pixel line
+PW      EQU 12                  ; not-address: plane row bytes
+PLO     EQU 0x1480              ; not-address: the owned plane (hook page, past the variables)
+PLI     EQU PLO+0x400           ; not-address: the ink plane (a whole number of pages on)
+PLL     EQU PLI+0x400           ; not-address: the owned plane with the outline
 LINES   EQU 80                  ; not-address: pixel lines in the buffer (the play area)
 SPRPORT EQU 0x57                ; not-address: sprite attribute port (low byte)
 PATPORT EQU 0x5B                ; not-address: sprite pattern port (low byte)
@@ -503,15 +507,32 @@ fig:    ld a,(hl)
         inc (hl)
         ret
 
-; the figure as 16x16 tiles: each tile with an owned pixel becomes the next sprite
-tiles:  ld a,0
+; the figure's planes (lesson mask-not-ink): per pixel byte its owned pixels (PLO), owned ink (PLI) and, with the
+; outline option on, the outline (PLL): the pixels next to an owned one (4 neighbours) that are not owned, drawn in the
+; cell's paper so the figure stands clear of the scenery. Plane row p, byte q hold figure row p-2, canvas byte q-2 (two
+; zero rows and bytes round it). Then the tiles: the canvas grows by a byte and a row each side with the outline on.
+tiles:  call build
+        call outl
+        ld hl,PLO+2*PW+2        ; the canvas origin: the figure (outline off)
+        ld a,(v_outl)
+        or a
+        jr z,.o0
+        ld hl,PLO+PW+1          ; one byte and one row out (outline on)
+        ld a,(v_c0)
+        dec a
+        ld (v_c0),a
+        ld a,(v_y0)
+        dec a
+        ld (v_y0),a
+        ld a,(v_cw)
+        add a,2
+        ld (v_cw),a
+        ld a,(v_rows)
+        add a,2
+        ld (v_rows),a
+.o0:    ld (v_pb),hl
+        xor a
         ld (v_ty),a
-        ld hl,(v_src)           ; the row pointers at row v_ty
-        ld (v_trd),hl
-        ld hl,(v_msk)
-        ld (v_trm),hl
-        ld hl,(v_dst)
-        ld (v_trb),hl
 .ty:    xor a
         ld (v_tx),a
 .tx:    call tile
@@ -521,24 +542,6 @@ tiles:  ld a,0
         ld hl,v_cw
         cp (hl)
         jr c,.tx
-        ld a,(v_str)            ; the row pointers 16 rows on
-        ld l,a
-        ld h,0
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        ex de,hl
-        ld hl,(v_trd)
-        add hl,de
-        ld (v_trd),hl
-        ld hl,(v_trm)
-        add hl,de
-        ld (v_trm),hl
-        ld hl,(v_trb)
-        ld de,16*LINEB
-        add hl,de
-        ld (v_trb),hl
         ld a,(v_ty)
         add a,16
         ld (v_ty),a
@@ -547,10 +550,264 @@ tiles:  ld a,0
         jr c,.ty
         ret
 
-; one tile (canvas bytes v_tx, v_tx+1; rows v_ty to v_ty+15), written straight into the pattern cache entry of sprite
-; v_nspr: per pixel byte its owned pixels, its owned ink pixels and its colour pair. A pixel is owned when it is inside
-; the figure (mask 0 or data 1) and the buffer still holds the figure's bit there at the commit (later draws in front).
-; Unchanged entry: the pattern already in the sprite RAM is kept (no upload).
+; the owned and ink planes, rows 0 to rows+3, bytes 0 to cw+3 (the figure's shown bytes kmin to kmax-1 through pos,
+; the rest zero)
+build:  ld a,(v_c0)             ; kmin = max(0, -c0), kmax = min(cw, 32 - c0), kmax >= kmin
+        neg
+        bit 7,a
+        jr z,.km
+        xor a
+.km:    ld hl,v_cw
+        cp (hl)
+        jr c,.km1
+        ld a,(hl)
+.km1:   ld (v_kmin),a
+        ld a,(v_c0)
+        ld b,a
+        ld a,32                 ; not-address: shown columns
+        sub b
+        cp (hl)
+        jr c,.kx
+        ld a,(hl)
+.kx:    ld hl,v_kmin
+        cp (hl)
+        jr nc,.ko
+        ld a,(hl)
+.ko:    ld (v_kmax),a
+        ld hl,PLO
+        ld (v_bb),hl
+        ld hl,(v_src)
+        ld (v_trd),hl
+        ld hl,(v_msk)
+        ld (v_trm),hl
+        ld hl,(v_dst)
+        ld (v_trb),hl
+        ld a,(v_y0)
+        sub 2
+        ld (v_ly),a
+        xor a
+        ld (v_r),a
+.row:   ld hl,(v_bb)
+        ld (v_bo),hl
+        ld a,(v_r)
+        sub 2
+        jp c,.zrow              ; the two rows above
+        ld hl,v_rows
+        cp (hl)
+        jp nc,.zrow             ; the two rows below
+        ld a,(v_ly)
+        cp LINES
+        jp nc,.zr1              ; a figure row off the play area (also negative lines)
+        ld a,(v_kmin)
+        add a,2
+        call zfill
+        ld a,(v_kmin)
+        ld (v_k2),a
+        ld hl,v_kmax
+        cp (hl)
+        jp z,.ke                ; no shown byte
+        ld c,a
+        ld b,0
+        ld hl,(v_trm)
+        add hl,bc
+        ex de,hl
+        ld hl,(v_trb)
+        add hl,bc
+        push hl
+        ld hl,(v_trd)
+        add hl,bc
+        pop bc                  ; HL = data, DE = mask, BC = buffer
+        ld a,(v_kind)
+        and 3
+        cp 1
+        jr z,.k                 ; half-cell: through pos
+        push ix                 ; aligned and player: data and mask bytes as they are, in registers (alternate set: the
+        ld ix,(v_bo)            ; count, the ink plane pointer; the game's own kept on the stack)
+        exx
+        push bc
+        push de
+        push hl
+        ld hl,(v_bo)
+        ld a,h
+        add a,high (PLI-PLO)
+        ld h,a
+        ld a,(v_kmax)
+        ld b,a
+        ld a,(v_kmin)
+        neg
+        add a,b
+        ld b,a
+.f:     exx
+        ld a,(de)
+        cpl
+        or (hl)                 ; inside: mask 0 or data 1
+        exx
+        ld c,a
+        exx
+.fb:    ld a,(bc)
+        xor (hl)
+        cpl                     ; the buffer still holds the figure's bit
+        exx
+        and c                   ; owned
+        ld (ix+0),a
+        ld c,a
+        exx
+        ld a,(hl)
+        inc hl
+        inc de
+        inc bc
+        exx
+        and c                   ; owned ink
+        ld (hl),a
+        inc hl
+        inc ix
+        djnz .f
+        pop hl
+        pop de
+        pop bc
+        exx
+        ld (v_bo),ix
+        pop ix
+        jr .ke
+.k:     push hl
+        push de
+        push bc
+        ld a,(v_k2)
+        call pos                ; B owned, C ink
+        ld hl,(v_bo)
+        ld (hl),b
+        ld a,h
+        add a,high (PLI-PLO)
+        ld h,a
+        ld (hl),c
+        sub high (PLI-PLO)
+        ld h,a
+        inc hl
+        ld (v_bo),hl
+        pop bc
+        pop de
+        pop hl
+        inc hl
+        inc de
+        inc bc
+        ld a,(v_kmax)
+        push hl
+        ld hl,v_k2
+        inc (hl)
+        cp (hl)
+        pop hl
+        jr nz,.k
+.ke:    ld a,(v_cw)
+        ld hl,v_kmax
+        sub (hl)
+        add a,2
+        call zfill
+        jr .adv
+.zr1:   call zrw
+.adv:   ld hl,(v_trd)           ; the figure's row pointers one row on
+        ld a,(v_str)
+        ld e,a
+        ld d,0
+        add hl,de
+        ld (v_trd),hl
+        ld hl,(v_trm)
+        add hl,de
+        ld (v_trm),hl
+        ld hl,(v_trb)
+        ld de,LINEB
+        add hl,de
+        ld (v_trb),hl
+        jr .nx
+.zrow:  call zrw
+.nx:    ld hl,(v_bb)
+        ld de,PW
+        add hl,de
+        ld (v_bb),hl
+        ld hl,v_ly
+        inc (hl)
+        ld hl,v_r
+        inc (hl)
+        ld a,(v_rows)
+        add a,4
+        cp (hl)
+        jp nz,.row
+        ret
+
+; a zero plane row (cw+4 bytes) at v_bo
+zrw:    ld a,(v_cw)
+        add a,4
+; A zero bytes at v_bo in the owned and ink planes, v_bo on
+zfill:  or a
+        ret z
+        ld hl,(v_bo)
+        ld b,a
+.z:     ld (hl),0
+        ld a,h
+        add a,high (PLI-PLO)
+        ld h,a
+        ld (hl),0
+        sub high (PLI-PLO)
+        ld h,a
+        inc hl
+        djnz .z
+        ld (v_bo),hl
+        ret
+
+; the outline (option on), rows 1 to rows+2, bytes 1 to cw+2, into PLL: the owned pixels and their 4 neighbours
+outl:   ld a,(v_outl)
+        or a
+        ret z
+        push ix
+        ld ix,PLO+PW+1
+        ld a,(v_rows)
+        add a,2
+.r:     ld (v_cnt2),a
+        push ix
+        push ix
+        pop hl
+        ld a,h
+        add a,high (PLL-PLO)
+        ld h,a
+        ld a,(v_cw)
+        add a,2
+        ld e,a
+.q:     ld c,(ix+0)             ; o
+        ld a,(ix-1)             ; the byte on the left: its last pixel
+        rrca
+        and 0x80                ; not-address: a pixel mask
+        ld b,a
+        ld a,(ix+1)             ; the byte on the right: its first pixel
+        rlca
+        and 1
+        or b
+        ld b,a
+        ld a,c
+        add a,a
+        or b
+        ld b,a
+        ld a,c
+        srl a
+        or b
+        or (ix-PW)              ; the row above
+        or (ix+PW)              ; the row below
+        or c
+        ld (hl),a
+        inc hl
+        inc ix
+        dec e
+        jr nz,.q
+        pop ix
+        ld de,PW
+        add ix,de
+        ld a,(v_cnt2)
+        dec a
+        jr nz,.r
+        pop ix
+        ret
+
+; one tile (canvas bytes v_tx, v_tx+1; rows v_ty to v_ty+15) from the planes, written straight into the pattern cache
+; entry of sprite v_nspr: per pixel byte its owned pixels (with the outline), its ink and its colour pair. Unchanged
+; entry: the pattern already in the sprite RAM is kept (no upload).
 tile:   ld a,(v_nspr)
         cp MAXSPR
         jr c,.room
@@ -574,31 +831,29 @@ tile:   ld a,(v_nspr)
         xor a
         ld (v_any),a
         ld (v_chg),a
-        ld a,(v_tx)             ; the two columns: in the figure and on the shown columns?
+        ld a,(v_tx)             ; the two columns: in the canvas and on the shown columns?
         call colok
         ld (v_k0ok),a
         ld a,(v_tx)
         inc a
         call colok
         ld (v_k1ok),a
-        ld a,(v_tx)             ; the row pointers at row v_ty, byte v_tx
-        ld c,a
-        ld b,0
-        ld hl,(v_trd)
-        add hl,bc
-        ex de,hl
-        ld hl,(v_trm)
-        add hl,bc
-        push hl
-        ld hl,(v_trb)
-        add hl,bc
-        ld b,h
-        ld c,l
-        pop hl
-        ex de,hl                ; HL = data, DE = mask, BC = buffer
-.p0:    ld (v_rd),hl
-        ld (v_rm),de
-        ld (v_rb),bc
+        ld a,(v_ty)             ; the plane byte of the tile's top left: v_pb + ty x PW + tx
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,de               ; 12 ty
+        ld de,(v_pb)
+        add hl,de
+        ld a,(v_tx)
+        ld e,a
+        ld d,0
+        add hl,de
+        ld (v_tp),hl
         ld a,(v_ty)
         ld (v_r),a
         ld hl,v_y0
@@ -609,7 +864,7 @@ tile:   ld a,(v_nspr)
         ld a,(v_r)
         ld hl,v_rows
         cp (hl)
-        jr nc,.zr               ; past the figure's last row
+        jr nc,.zr               ; past the canvas's last row
         ld a,(v_ly)
         cp LINES
         jr nc,.zr               ; off the play area (also negative lines)
@@ -623,61 +878,34 @@ tile:   ld a,(v_nspr)
         or a
         jr z,.z0
         ld a,(v_ip0)
-        ld (v_ipc),a
-        ld a,(v_tx)
-        ld hl,(v_rd)
-        ld de,(v_rm)
-        ld bc,(v_rb)
-        call pos
+        ld hl,(v_tp)
+        call pix
         jr .b1
 .z0:    call zero
 .b1:    ld a,(v_k1ok)
         or a
         jr z,.z1
         ld a,(v_ip1)
-        ld (v_ipc),a
-        ld a,(v_tx)
-        inc a
-        ld hl,(v_rd)
+        ld hl,(v_tp)
         inc hl
-        ld de,(v_rm)
-        inc de
-        ld bc,(v_rb)
-        inc bc
-        call pos
+        call pix
         jr .nx
 .zr:    call zero
 .z1:    call zero
-.nx:    ld hl,(v_rd)
-        ld a,(v_str)
-        add a,l
-        ld l,a
-        adc a,h
-        sub l
-        ld h,a
-        ld (v_rd),hl
-        ld hl,(v_rm)
-        ld a,(v_str)
-        add a,l
-        ld l,a
-        adc a,h
-        sub l
-        ld h,a
-        ld (v_rm),hl
-        ld hl,(v_rb)
-        ld de,LINEB
+.nx:    ld hl,(v_tp)
+        ld de,PW
         add hl,de
-        ld (v_rb),hl
+        ld (v_tp),hl
         ld hl,v_ly
         inc (hl)
         ld hl,v_r
         inc (hl)
         ld a,(v_cnt)
         dec a
-        jp nz,.row
+        jr nz,.row
         ld a,(v_any)
         or a
-        ret z                   ; no owned pixel: no sprite (the entry now reads empty, so its next use uploads)
+        ret z                   ; no pixel: no sprite (the entry now reads empty, so its next use uploads)
         ld a,(v_chg)
         or a
         call nz,upload
@@ -736,7 +964,8 @@ zero:   ld bc,0
         ld e,b
         jr st3
 
-; A = canvas byte k, HL = its data byte (row pointer), DE = its mask byte, BC = its buffer byte, v_ipc its colour pair
+; A = canvas byte k, HL = its data byte (row pointer), DE = its mask byte, BC = its buffer byte -> B its owned pixels,
+; C its owned ink
 pos:    ld (v_k),a
         ld a,(v_kind)
         and 3
@@ -756,7 +985,7 @@ pos:    ld (v_k),a
         bit 5,a                 ; clip bit 1: no last nibble, so byte W is not drawn
         jr z,.h1
         pop bc
-        jr zero
+        jr .z
 .h1:    push de
         ld b,0
         call hb
@@ -775,10 +1004,31 @@ pos:    ld (v_k),a
         and e
         cpl                     ; inside: mask 0 or data 1
         and b
-        jr z,zero               ; no owned pixel in this byte
         ld b,a                  ; owned
         and d
         ld c,a                  ; owned ink
+        ret
+.z:     ld bc,0
+        ret
+
+; A = the colour pair, HL = the pixel byte in the owned plane -> its owned pixels (with the outline), ink and pair into
+; the cache (st3), or zeros
+pix:    ld (v_ipc),a
+        ld b,(hl)               ; owned
+        ld a,h
+        add a,high (PLI-PLO)
+        ld h,a
+        ld c,(hl)               ; ink
+        ld a,(v_outl)
+        or a
+        jr z,.no
+        ld a,h
+        add a,high (PLL-PLI)
+        ld h,a
+.neg:   ld b,(hl)               ; owned with the outline (paper: not ink)
+.no:    ld a,b
+        or a
+        jr z,zero
         ld a,(v_ipc)
 .ipn:   ld e,a                  ; the pair: ink << 4 | paper (4-bit pixels, black 8)
         ld a,1
@@ -1015,8 +1265,17 @@ v_k1ok: db 0
 v_ip0:  db 0
 v_ip1:  db 0
 v_ipc:  db 0
+v_outl: db 1                    ; the outline option (NXC toggle "Outline off" sets 0)
+v_pb:   dw 0
+v_tp:   dw 0
+v_bb:   dw 0
+v_bo:   dw 0
+v_k2:   db 0
+v_kmin: db 0
+v_kmax: db 0
 v_pl:   ds 2*ESIZE,0
         ASSERT $ <= 0x1100
+        ASSERT PW*68 <= 0x400 && PLL+PW*68 <= 0x2000      ; not-address: the planes inside the hook page
         ORG 0x1100              ; not-address: the colour pair of each attribute byte (page aligned)
 v_ipt:
 t_x = 0
@@ -1029,7 +1288,7 @@ t_x = t_x + 1
 v_sfig: ds 2*128,0              ; not-address: each shown sprite's figure sequence number
 v_obj:  ds NFIG*ESIZE,0
 vars_end:
-        ASSERT vars_end <= 0x2000
+        ASSERT vars_end <= PLO
 
 ; ---------------------------------------------------------------- page CPAGE (slot 1 while the commit runs)
         ORG 0x2000              ; not-address: the second hook page at slot 1

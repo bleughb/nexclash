@@ -42,6 +42,9 @@ SIZE_V = S('local.var.size')
 LINEB = 34                                       # not-address: buffer bytes a pixel line
 LINES = 80                                       # not-address: pixel lines in the play area
 RAM = hwaddr.BANK_SIZE
+OUTLINE_TOGGLE = 'Outline off'                           # the NXC menu name (at most 25 characters); ON = the outline gone
+OUTLINE_WHAT = ('the paper-colour outline round each figure removed: the figures solid inside their mask only, as '
+                'the original draws them')
 HPAGE = 24                                       # not-address: the hook page (asm HPAGE)
 CPAGE = 25                                       # not-address: the second hook page (asm CPAGE)
 CMP = list(hooklib.CMP)                          # every register but R: the game does not read R (A1, survey)
@@ -49,7 +52,11 @@ FAST = 6.5                                       # 28 MHz's real factor with the
 FRAME_T = 69888                                  # not-address: T a 48K frame
 T_LINE = 224                                     # not-address: T a video line (48K)
 NLINES = 312                                     # not-address: video lines a 48K frame
-WINDOW_TOL = (0.99, 1.02)                        # the window's time over the original's: padded, small overhead
+WINDOW_TOL = (0.99, 1.02)                        # the window's time over the original's with no figure: padded exactly
+WINDOW_MAX = 3.0                                 # with figures: never under 0.99; the outline commit may run past the
+#                                                  original's span (1.43 seen; 2.5 when every tile uploads, as after a
+#                                                  room change): the pass's own wait absorbs it (pacerun passes 1.00 /
+#                                                  1.01), so the upper bound only catches a commit left at 3.5 MHz (8.5)
 DEAD = 64                                        # stack bytes below SP a hook may leave different
 XWRAP_SPAN = 10500                               # not-address: frames the X8 control replays
 STALE = 50                                       # frames with sprites shown and no commit
@@ -99,7 +106,7 @@ class Patch:
     uses_printer_buffer = True          # the player block's copy lives in the printer buffer
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside game memory
 
-    def __init__(self, prof=None):
+    def __init__(self, prof=None, outline=True):
         h = (prof or load_profile())['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         self.stubs = bytes.fromhex(h['stubs'])
@@ -111,6 +118,8 @@ class Patch:
         self.page = bytearray(8192)
         code = bytes.fromhex(h['page'])
         self.page[:len(code)] = code
+        self.outline = outline          # the NXC option (ON by default; the toggle "Figure outlines off" clears it)
+        self.page[self.syms['v_outl']] = int(outline)
         self.page2 = bytearray(8192)
         code = bytes.fromhex(h['page2'])
         self.page2[:len(code)] = code
@@ -415,14 +424,16 @@ def attr_at(get, x, y):
     return get(hwaddr.ATTR + (y >> 3) * 32 + (x >> 3))
 
 
-def owned(get, live, counts=None):
+def owned(get, live, counts=None, outline=False):
     """The expected sprite layer: {(x, y): (4-bit pixel, the sequence number of the latest figure owning it)}. Each live
     figure in draw order owns the pixels inside its mask that the original's screen still shows as it drew them (ink
     where its data is 1, paper where 0): a later draw stays in front (Default 3); ink in the cell's ink, paper in its paper."""
     out, kind = {}, {}
     twice = mixed = 0
     figs = [(f[0], 'o', f) for f in live['obj']] + [(f[0], 'p', f) for f in live['pl']]
+    ring = 0
     for seq, k, (_, data, inside) in sorted(figs, key=lambda f: f[0]):
+        mine = set()
         for (x, y) in inside:
             bit = screen_bit(get, x, y)
             if bit == ((x, y) in data):
@@ -432,9 +443,18 @@ def owned(get, live, counts=None):
                     mixed += kind[(x, y)] != k
                 out[(x, y)] = (nib(a) if bit else nib_paper(a), seq)
                 kind[(x, y)] = k
+                mine.add((x, y))
+        if outline:                 # the option: the owned pixels' 4 neighbours that it does not own, in the cell's paper
+            for (x, y) in mine:
+                for p in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                    if p not in mine and 0 <= p[0] < 256 and 0 <= p[1] < LINES:
+                        ring += out.get(p, (0, -1))[1] != seq
+                        out[p] = (nib_paper(attr_at(get, *p)), seq)
+                        kind[p] = k
     if counts is not None:
         counts['pixels owned by two figures or more (draw order checked there)'] += twice
         counts['of those, a player figure and an object (the tables merged)'] += mixed
+        counts['outline pixels (paper, option on)'] += ring
     return out
 
 
@@ -445,7 +465,7 @@ def commit_check(get, st, live, c, fail, syms):
     lay = st.layer(probs, top)
     for p in probs[:1]:
         fail('commit: ' + p)
-    want = owned(get, live, c)
+    want = owned(get, live, c, outline=bool(st.code[syms['v_outl']]))
     c['layer checks'] += 1
     c['sprite pixels compared'] += len(set(want) | set(lay))
     c['most sprites on show'] = max(c['most sprites on show'], len(st.shown()))
@@ -678,20 +698,25 @@ def window_cases(patch, states):
             continue
         code = bytearray(code)
         code[:patch.syms['code_end']] = patch.page[:patch.syms['code_end']]
+        code[patch.syms['v_outl']] = patch.page[patch.syms['v_outl']]
         code[patch.syms['v_win']] = 0
         code2 = bytearray(code2)
         k = patch.syms['CACHE'] - patch.syms['page2']
         code2[:k] = patch.page2[:k]
-        for fast in (FAST, 8.0):
-            r = window_time(patch, R, mem, code, code2, fast)
-            if r is None:
-                c['window: the build did not reach the show routine\'s end FAIL!'] += 1
-                continue
-            q = r[1] / r[0]
-            c['window cases'] += 1
-            c['window: worst build time over the original\'s (x 1000)'] = max(c['window: worst build time over the original\'s (x 1000)'], round(1000 * q))
-            if not WINDOW_TOL[0] <= q <= WINDOW_TOL[1]:
-                c['window: build time %.3f of the original\'s (outside %s) FAIL!' % (q, WINDOW_TOL)] += 1
+        empty = bytearray(code)                     # the same moment with no live figure: the commit has nothing to do
+        empty[patch.syms['v_nobj']] = empty[patch.syms['v_npl']] = 0
+        for name, cd, lo, hi in (('figures', code, WINDOW_TOL[0], WINDOW_MAX), ('no figure', empty) + WINDOW_TOL):
+            for fast in (FAST, 8.0):
+                r = window_time(patch, R, mem, cd, code2, fast)
+                if r is None:
+                    c['window: the build did not reach the show routine\'s end FAIL!'] += 1
+                    continue
+                q = r[1] / r[0]
+                c['window cases'] += 1
+                key = 'window: worst build time over the original\'s, %s (x 1000)' % name
+                c[key] = max(c[key], round(1000 * q))
+                if not lo <= q <= hi:
+                    c['window: build time %.3f of the original\'s, %s (outside %s) FAIL!' % (q, name, (lo, hi))] += 1
     return c
 
 
@@ -711,8 +736,10 @@ def negative_patches(patch):
     out = patch.syms['out'].to_bytes(2, 'little')
     return [('sprites never committed', no_com),
             ('sprites one pixel right', _broken(patch, 'spr.neg_x', b'\x01\x21\x00')),
-            ('colour not the cell\'s', _broken(patch, 'pos.ipn', b'\x5A')),
-            ('holes inside a figure (see-through: data pixels only)', _broken(patch, 'pos.ins', b'\x7A\x00\x00\x00')),
+            ('colour not the cell\'s', _broken(patch, 'pix.ipn', b'\x58')),
+            # the outline option on, but the outline plane never ORed in: the figure merges with the scenery
+            ('outline missing', _broken(patch, 'pix.neg', b'\x00')),
+            ('holes inside a figure (see-through: data pixels only)', _broken(_broken(patch, 'pos.ins', b'\x7A\x00\x00\x00'), 'build.f', b'\x7E\x00\x00', skip=1)),
             ('erase leaves the objects', _broken(patch, 'do_er.neg', bytes(4))),
             ('hook leaves the CPU at 28 MHz', _broken(patch, 'out', b'\xC9')),
             ('wipe leaves the sprites', _broken(patch, 'do_sh.neg', b'\xC3' + out + b'\x00')),
@@ -721,7 +748,7 @@ def negative_patches(patch):
             ('objects drawn at x of 248 or more wrap to the left', _broken(patch, 'spr.neg_x', b'\xAF\x00\x00', skip=8),
              XWRAP_SPAN),
             # depth: every inside pixel owned, the buffer not asked (the back figure over the front one and the scenery)
-            ('depth ignored (back figure in front)', _broken(patch, 'pos.bb', b'\x3E\xFF', skip=1)),
+            ('depth ignored (back figure in front)', _broken(_broken(patch, 'pos.bb', b'\x3E\xFF', skip=1), 'build.fb', b'\x3E\xFF\x00')),
             # the pace controls (caught by window_cases): no wait, so the game runs fast; the hook work at 3.5 MHz, slow
             ('pace window never waits', _broken(patch, 'wait.neg', b'\x21\x00\x00')),
             ('hook work at 3.5 MHz (pace)', _broken(patch, 'body', b'\x00', skip=20))]
@@ -747,6 +774,22 @@ def auto(a, z80, name, out, say):
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
     ok = not bad and not bad2
     say('Colours   : %s' % COLOUR_NOTE)
+    # the NXC option (owner, 2026-12-21): the paper outline round each figure, ON by default; the toggle turns it off:
+    # the base build with the option byte cleared (docs/NXC_PATCHES.md 1)
+    offp = Patch(outline=False)
+    offf = os.path.join(str(out), name + '_nooutline.nex')
+    zt.convert(str(z80), offf, None, True, quiet=True, patch=offp, keep_printer_buffer=True)
+    b0, b1 = open(spr, 'rb').read(), open(offf, 'rb').read()
+    ndiff = sum(1 for x, y in zip(b0, b1) if x != y) if len(b0) == len(b1) else -1
+    say('Toggle    : "%s" %s  %s  %s' % (OUTLINE_TOGGLE, os.path.basename(offf), md5(offf),
+                                         'the base with 1 byte changed (the option byte)' if ndiff == 1 else
+                                         'NOT one byte from the base (%d)' % ndiff))
+    ok = ok and ndiff == 1
+    import json
+    with open(os.path.join(str(out), name + '_outputs.json'), 'w') as f:
+        json.dump(dict(default=os.path.basename(spr), plain=os.path.basename(plain), colours={},
+                       toggles={OUTLINE_TOGGLE: dict(logic=False, what=OUTLINE_WHAT, default=os.path.basename(offf),
+                                                     loading=None, colours={})}, other=[]), f, indent=1)
     neg_out = {}
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
@@ -761,6 +804,10 @@ def auto(a, z80, name, out, say):
                             'copies the buffer\'s attribute rows), so no cell holds a figure colour in the original')
         u = unit_tests(patch, states)
         fails.update({k: v for k, v in u.items() if k.endswith('!')})
+        oc = verify(offp, r, stop=min(quick or 2000, 2000))[0]     # the toggle's own state: outline off
+        fails.update({'outline off: ' + k: v for k, v in oc.items() if k.endswith('!')})
+        say('Toggle    : outline off verified over %d frames, %d commits, %d sprite pixels, outline pixels %d' % (
+            oc['frames'], oc['commit'], oc['sprite pixels compared'], oc['outline pixels (paper, option on)']))
         negs = negative_patches(patch)
         for neg in negs:
             nm, q = neg[:2]
