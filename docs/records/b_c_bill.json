@@ -57,11 +57,11 @@
  "outputs": {
   "plain": {
    "file": "b_c_bill.nex",
-   "md5": "95f24a92ceca23cb0a75dc9f25512776"
+   "md5": "caa254b7d7bdfc0606536efb6b51ff2f"
   },
   "sprites": {
    "file": "b_c_bill_sprites.nex",
-   "md5": "db14ae5520b596e80aceae619d2b39b3"
+   "md5": "03354763aa557ce9737bdfa0633cca38"
   }
  },
  "repro": [],
@@ -117,7 +117,7 @@
    "scope": "the recording",
    "evidence": "games/b_c_bill.md#b2-full-verifier",
    "status": "pass",
-   "build": "db14ae55"
+   "build": "03354763"
   }
  ]
 }

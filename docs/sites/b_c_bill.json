@@ -150,7 +150,7 @@
    "kind": "data",
    "bytes": "0000000000000000",
    "mask": "ffffffffffffffff",
-   "note": "the start-up tail's place (the survey's choice): 0x5E80-0x5FFF has no writer over the whole recording and only the walking read reads it (scan --writers), which the virtual read's table answers with these original bytes; the printer buffer stays the game's (keep_printer_buffer)"
+   "note": "bytes no instruction writes over the whole recording (scan --writers; 0x5E80-0x5FFF); only the walking read reads them (0x5EFE at frame 16,278), so the start-up tail is NOT here since B2 (both builds use the tail restore at 0x5B00); the engine's 32 px unit case puts its descriptor and graphic here in a copy of a captured state"
   },
   {
    "name": "local.hook.vread_ram",

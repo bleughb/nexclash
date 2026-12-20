@@ -99,7 +99,8 @@ class Patch:
             raise ValueError('figure code runs into the hidden copy')
         self.shpage = bytes(sh)
         self.stub_extra = bytes.fromhex(h['setup'])
-        self.tail_addr = TAIL
+        self.tail_addr = None           # tailplace: the converter refuses (stack in the top 16K, printer buffer kept),
+        self._keep = None               # so the tail restore (0x5B00, put back from the alt ROM before the game starts)
         self.regblock = ROM_ORG + len(self.rom_code)
         self.slot1 = (ALT_PAGE, self.regblock)
         self.altrom = (ROM_ORG, self.regblock + 20)
@@ -118,6 +119,9 @@ class Patch:
     def _page(self):
         page = bytearray(self.rom[0x2000:hwaddr.BANK_SIZE])
         page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
+        if self._keep:                          # the tail restore's backup and code after the register block
+            at, b = self._keep
+            page[at - 0x2000:at - 0x2000 + len(b)] = b
         self.page = bytes(page)
 
     def vread_table(self, tail_orig=None):
@@ -155,14 +159,26 @@ class Patch:
             ram[a - n:a - n + len(new)] = new
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:n]), bytes(ram[n:2 * n]), bytes(ram[2 * n:])
         self.info = tailplace.place(self, snap, keep_printer_buffer=True)
-        if self.info['mode'] == 'restore':
-            raise ValueError('tail restore would use the 0xFF block the virtual read reads as its source')
-        t = self.info['tail']
-        tail = (t, t + self.info['length']) if t >= n else None
-        if tail and tail[0] < VRAM + 4 and VRAM < tail[1]:
-            raise ValueError('start-up tail over HLIB_V_VREAD')
-        self.vread_table({a: orig[a - n] for a in range(*tail)} if tail else None)
+        if self.info['mode'] == 'restore':      # the tail's bytes are the snapshot's again when the game starts: no
+            b, e = self.info['restore']         # table entry (the game writes the printer buffer later); the virtual
+            self._keep = (b, bytes(self.page[b - 0x2000:e - 0x2000]))   # read's 0xFF source moves past the restore
+            self.vread_table(None)
+        else:
+            t = self.info['tail']
+            tail = (t, t + self.info['length']) if t >= n else None
+            if tail and tail[0] < VRAM + 4 and VRAM < tail[1]:
+                raise ValueError('start-up tail over HLIB_V_VREAD')
+            self.vread_table({a: orig[a - n] for a in range(*tail)} if tail else None)
         self.extra_banks = {ALT_PAGE // 2: self.page + self.shpage}    # page 25: figure code; table and copy by setup
+
+
+class PlainRestore(tailplace.PlainAltrom):
+    """The plain build with the tail restore: the walker reads every RAM byte, the tail's place too (0x5EFE at frame
+    16,278), so the tail's bytes must be the snapshot's when the game starts (B2; B1's tail at 0x5EE4 was read)."""
+
+    def apply(self, snap):
+        self.info = tailplace.place(self, snap, keep_printer_buffer=True)
+        self.extra_banks = {self.PAGE // 2: self.page + bytes(8192)}
 
 
 def build(z80, out, name, say=print):
@@ -170,10 +186,10 @@ def build(z80, out, name, say=print):
     from . import z80tonex as zt
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     plain = os.path.join(out, name + '.nex')
-    pp = tailplace.PlainAltrom(keep_printer_buffer=True)
-    pp.tail_addr = TAIL
+    pp = PlainRestore(keep_printer_buffer=True)
     zt.convert(z80, plain, None, True, quiet=True, patch=pp, keep_printer_buffer=True)
     bad = tailplace.boot_check(plain, z80, pp)
+    say(tailplace.line(pp.info))
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     patch = Patch()
     spr = os.path.join(out, name + '_sprites.nex')
