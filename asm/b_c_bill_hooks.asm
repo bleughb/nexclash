@@ -9,10 +9,10 @@
 ; for an attribute address and hlib_vread's answer elsewhere (the original byte of every patched byte, the
 ; alt-ROM hook area included). The figure table of the sprite toggles lives in the same page at offset 0.
 ; Figures: the interrupt handler's queue calls the dispatcher once per XOR plot, so a plot is a toggle of the
-; key (plotter entry, graphic, x, y): e_fig shows a new key on up to 6 sprites (16 x 16, 4-bit) or hides the
+; key (plotter entry, graphic, x, y): e_fig shows a new key on 2 or 6 sprites (16 x 16, 4-bit) or hides the
 ; key's sprites when the same plot comes again (the erase), then runs the dispatcher as the game.
 ; Hooks in alt ROM image 1 (no RAM of their own but HLIB_V_VREAD, covered by the virtual read's table); the
-; figure toggle and sprite code in SHPAGE at 0x0100, run while e_fig has the page at slot 0.
+; figure toggle and sprite code in SHPAGE at 0x0110, run while e_fig has the page at slot 0.
 
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_iff.asm"
@@ -21,19 +21,29 @@
 SHPAGE  EQU 25                  ; not-address: Next page of the hidden copy + figure table (bank 12's upper half)
 MMU0    EQU 0x50                ; not-address: NextReg of MMU slot 0, where a hook maps SHPAGE
 ROMPG   EQU 0xFF                ; not-address: MMU value that shows the ROM again
-NSLOT   EQU 20                  ; not-address: figure slots (6 sprites each, ids 1-120, patterns 0-119)
-SPS     EQU 6                   ; not-address: sprites a slot
+NBIG    EQU 6                   ; not-address: big figure slots, 6 sprites each (ids 1-36)
+NSMALL  EQU 26                  ; not-address: small figure slots, 2 sprites each (ids 37-88)
+NSLOT   EQU NBIG+NSMALL         ; not-address: figure slots (the recording's peak is 24 open, 3 of them big, 41 sprites)
+SPS     EQU 6                   ; not-address: sprites a big slot
+NSPR    EQU NBIG*SPS+NSMALL*2   ; not-address: figure sprites (ids 1-88, 4-bit patterns 0-87)
+NENT    EQU 8                   ; not-address: known plotter entries
 PATP    EQU 0x5B                ; not-address: the sprite pattern upload port
-FT      EQU 0x0000              ; not-address: the figure table, 8 bytes a slot, in SHPAGE at slot 0
-KEY     EQU 0x00C0              ; not-address: scratch key (ent 2, graphic 2, y, x) in SHPAGE
-V_S     EQU 0x00C8              ; not-address: scratch: slot
-V_W     EQU 0x00C9              ; not-address: scratch: bytes a graphic row (2 or 3)
-V_R     EQU 0x00CA              ; not-address: scratch: rows
-V_PAL   EQU 0x00CB              ; not-address: scratch: palette offset * 16
-V_K     EQU 0x00CC              ; not-address: scratch: sprite of the slot (0-5)
+FT      EQU 0x0000              ; not-address: the figure table, 8 bytes a slot (256 bytes), in SHPAGE at slot 0
+KEY     EQU 0x0100              ; not-address: scratch key (ent 2, graphic 2, y, x) in SHPAGE
+V_S     EQU 0x0106              ; not-address: scratch: slot
+V_W     EQU 0x0107              ; not-address: scratch: bytes a graphic row (2, 3 or 4)
+V_R     EQU 0x0108              ; not-address: scratch: rows
+V_PAL   EQU 0x0109              ; not-address: scratch: palette offset * 16
+V_K     EQU 0x010A              ; not-address: scratch: sprite of the slot
+V_Y     EQU 0x010B              ; not-address: scratch: sprite y
+V_C     EQU 0x010C              ; not-address: scratch: sprite columns of the figure (1 or 2)
+V_N     EQU 0x010D              ; not-address: scratch: sprites of the slot (2 or 6)
+V_COL   EQU 0x010E              ; not-address: scratch: column of sprite V_K (0 or 1)
+V_BR    EQU 0x010F              ; not-address: scratch: block row of sprite V_K (16 lines each)
 ATTRH   EQU HW_ATTR>>8          ; the attribute file's high byte
 HLIB_V_VREAD   EQU SITE_LOCAL_HOOK_VREAD_RAM
 HLIB_VREAD_TAB EQU vtab
+VHI     EQU 0xE000              ; not-address: no patched byte at or above this (the game's stack is up there)
 VTAB_SIZE EQU 208               ; not-address: room for the virtual read's table and original bytes (filled by the engine)
 
         ORG 0x386E              ; not-address: the 48K ROM's free block
@@ -67,8 +77,16 @@ neg_paint:
         jp SITE_LOCAL_PAINT_CELL+8
 
 ; ---- local.rand.read: LD A,(HL) / POP HL / POP DE (/ RET) -> JP e_vread. A = the original's byte at HL, F kept.
-e_vread: push af                ; the caller's F
+; The walker also reads the stack below SP (stale bytes): the live byte is read before the hook pushes anything,
+; and an address at or above VHI (no patched byte there; the engine checks it) returns that byte as it was.
+e_vread: ld a,(hl)              ; the live byte, before any push
+        push af                 ; A = the live byte, F = the caller's
         ld a,h
+        cp VHI>>8
+        jr c,ev_low
+        pop af
+        jr ev_end
+ev_low: ld a,h
         sub ATTRH
         cp 3                    ; not-address: three pages of attribute cells
         jr nc,ev_lib
@@ -128,14 +146,15 @@ e_cls:  push af
         ld e,1                  ; E bit 0 = the caller's IFF
         nextreg MMU0,SHPAGE
         ld hl,FT
-        ld b,NSLOT*8            ; not-address: the figure table's bytes
+        ld b,0                  ; not-address: the figure table's 256 bytes (NSLOT * 8)
 cl_l:   ld (hl),0
         inc hl
         djnz cl_l
         nextreg MMU0,ROMPG
         ld a,1                  ; not-address: the first figure sprite
-        ld b,NSLOT*SPS
+        ld b,NSPR
 neg_cls:
+hide_sprites:                   ; every figure sprite off while the decoder draws a whole screen (title, level screens)
 cl_h:   nextreg 0x34,a
         nextreg 0x38,0
         bit 0,e
@@ -228,7 +247,7 @@ vtab:   ds VTAB_SIZE,0xFF
 rom_end:
 
 ; ---- the figure toggle and the sprites: code in SHPAGE, run at slot 0 while e_fig has it mapped -----------------
-        ORG 0x0100              ; not-address: SHPAGE offset of this code (after the figure table and scratch)
+        ORG 0x0110              ; not-address: SHPAGE offset of this code (after the figure table and scratch)
 pcode:
 toggle: ld hl,FT
         ld bc,NSLOT*256         ; B = slots, C = slot number
@@ -260,16 +279,30 @@ tg_n:   ld de,8                 ; not-address: bytes a slot
         djnz tg_l
         call entinfo            ; a new key: its size, or no sprite
         ret nc
-        ld hl,FT
-        ld bc,NSLOT*256
-tf_l:   ld a,(hl)
-        or a
+        ld a,(V_R)              ; sprites needed = columns * blocks of 16 rows
+        add a,15                ; not-address: round up to a block
+        rrca
+        rrca
+        rrca
+        rrca
+        and 0x0F                ; not-address: blocks
+        ld b,a
+        ld a,(V_C)
+        cp 2                    ; not-address: two columns
+        ld a,b
+        jr nz,tg_1c
+        add a,a
+tg_1c:  cp 3                    ; not-address: more than a small slot holds
+        jr nc,tf_big
+        ld hl,FT+NBIG*8         ; a small figure: a small slot first
+        ld bc,NSMALL*256+NBIG
+neg_small:
+        call tf_find
         jr z,tf_got
-        ld de,8                 ; not-address: bytes a slot
-        add hl,de
-        inc c
-        djnz tf_l
-        ret                     ; every slot in use: no sprite
+tf_big: ld hl,FT
+        ld bc,NBIG*256
+        call tf_find
+        ret nz                  ; every slot in use: no sprite
 tf_got: ld (hl),1
         inc hl
         ex de,hl
@@ -280,9 +313,20 @@ tf_got: ld (hl),1
         ldir
         jp show
 
-; entinfo: KEY's plotter entry one of the seven known -> carry, (V_W) = bytes a row, (V_R) = rows; else no carry.
+; tf_find: HL = first slot, C = its number, B = slots -> Z and HL / C at a free slot, else NZ.
+tf_find: ld a,(hl)
+        or a
+        ret z
+        ld de,8                 ; not-address: bytes a slot
+        add hl,de
+        inc c
+        djnz tf_find
+        or 1                    ; not-address: NZ, none free
+        ret
+
+; entinfo: KEY's plotter entry one of the known -> carry, (V_W) bytes a row, (V_R) rows, (V_C) columns; else no carry.
 entinfo: ld hl,ents
-        ld b,7                  ; not-address: known entries
+        ld b,NENT
 ei_l:   ld e,(hl)
         inc hl
         ld d,(hl)
@@ -293,47 +337,67 @@ ei_l:   ld e,(hl)
         ld a,(KEY+1)
         cp d
         jr nz,ei_n
-        ex de,hl                ; HL = the entry: PUSH AF / LD A,rows / JR (2 bytes a row) or JP (3)
-        inc hl
+        ld a,(hl)
+        ld (V_W),a
         inc hl
         ld a,(hl)
         ld (V_R),a
-        inc hl
-        ld a,(hl)
-        cp 0xC3                 ; not-address: JP opcode
-        ld a,2                  ; not-address: bytes a row
-        jr nz,ei_w
+        ld a,(V_W)
+        cp 2                    ; not-address: 16 px: one sprite column
+        ld a,1
+        jr z,ei_c
         inc a
-ei_w:   ld (V_W),a
+ei_c:   ld (V_C),a
         scf
         ret
-ei_n:   djnz ei_l
+ei_n:   inc hl
+        inc hl
+        djnz ei_l
         or a
         ret
-ents:   dw SITE_LOCAL_PLOT_E16X8, SITE_LOCAL_PLOT_E16X16, SITE_LOCAL_PLOT_E16X24, SITE_LOCAL_PLOT_E16X32
-        dw SITE_LOCAL_PLOT_E24X28, SITE_LOCAL_PLOT_E24X16, SITE_LOCAL_PLOT_E24X40
+ents:   dw SITE_LOCAL_PLOT_E16X8
+        db 2,8                  ; not-address: bytes a row, rows
+        dw SITE_LOCAL_PLOT_E16X16
+        db 2,16                 ; not-address: bytes a row, rows
+        dw SITE_LOCAL_PLOT_E16X24
+        db 2,24                 ; not-address: bytes a row, rows
+        dw SITE_LOCAL_PLOT_E16X32
+        db 2,32                 ; not-address: bytes a row, rows
+        dw SITE_LOCAL_PLOT_E24X28
+        db 3,28                 ; not-address: bytes a row, rows
+        dw SITE_LOCAL_PLOT_E24X16
+        db 3,16                 ; not-address: bytes a row, rows
+        dw SITE_LOCAL_PLOT_E24X40
+        db 3,40                 ; not-address: bytes a row, rows
+        dw SITE_LOCAL_PLOT_E32X16
+        db 4,16                 ; not-address: bytes a row, rows
 
-; hideslot: A = slot -> its 6 sprites hidden. A, F, B lost.
+; hideslot: A = slot -> its sprites hidden. A, F, B lost.
 hideslot: call sprbase
-        ld b,SPS
 hs_l:   nextreg 0x34,a
         nextreg 0x38,0
         inc a
         djnz hs_l
         ret
 
-; sprbase: A = slot -> A = its first sprite id (1 + 6 slot). F lost.
-sprbase: push bc
-        ld c,a
+; sprbase: A = slot -> A = its first sprite id, B = its sprites (big: 1 + 6 slot, 6; small: 37 + 2 (slot - 6), 2).
+sprbase: cp NBIG
+        jr nc,sb_s
+        ld b,a
         add a,a
-        add a,c
+        add a,b
         add a,a
         inc a
-        pop bc
+        ld b,SPS
+        ret
+sb_s:   sub NBIG
+        add a,a
+        add a,NBIG*SPS+1        ; not-address: the first small slot's sprite id
+        ld b,2                  ; not-address: sprites a small slot
         ret
 
-; show: slot (V_S), size (V_W, V_R), KEY's graphic and place: colour from the hidden cell under the figure's
-; top-left pixel (ink, bright), then sprites 0-5 (column k AND 1, block row k / 2).
+; show: slot (V_S), size (V_W, V_R, V_C), KEY's graphic and place: colour from the hidden cell under the figure's
+; top-left pixel (ink, bright), then each sprite of the slot (column k mod columns, block row k / columns).
 show:   ld a,(KEY+4)            ; y
         and 0xF8                ; not-address: the cell row * 8
         ld l,a
@@ -360,13 +424,35 @@ sw_nb:  add a,a
         add a,a
         add a,a
         ld (V_PAL),a
+        ld a,(V_S)
+        call sprbase
+        ld a,b
+        ld (V_N),a
         xor a
 sw_k:   ld (V_K),a
         call one
         ld a,(V_K)
         inc a
-        cp SPS
+        ld hl,V_N
+        cp (hl)
         jr nz,sw_k
+        ret
+
+; kpos: sprite (V_K) -> (V_COL), (V_BR). A, F lost.
+kpos:   ld a,(V_C)
+        cp 2                    ; not-address: two columns
+        ld a,(V_K)
+        jr z,kp_2
+        ld (V_BR),a
+        xor a
+        ld (V_COL),a
+        ret
+kp_2:   push af
+        and 1
+        ld (V_COL),a
+        pop af
+        srl a
+        ld (V_BR),a
         ret
 
 ; one: sprite (V_K) of slot (V_S).
@@ -376,14 +462,8 @@ one:    ld a,(V_S)
         ld a,(V_K)
         add a,b
         ld e,a                  ; E = sprite id
-        ld a,(V_K)
-        and 1
-        jr z,on_c0
-        ld a,(V_W)
-        cp 3                    ; not-address: 24 px graphics have a second column
-        jr nz,on_hide
-on_c0:  ld a,(V_K)
-        srl a                   ; block row
+        call kpos
+        ld a,(V_BR)
         add a,a
         add a,a
         add a,a
@@ -402,8 +482,8 @@ on_c0:  ld a,(V_K)
         call upload
         ld a,e
         nextreg 0x34,a
-        ld a,(V_K)
-        and 1
+        ld a,(V_COL)
+        or a
         ld l,0
         jr z,on_x
         ld l,16                 ; not-address: second column
@@ -437,20 +517,20 @@ on_hide: ld a,e
         nextreg 0x34,a
         nextreg 0x38,0
         ret
-V_Y     EQU 0x00CD              ; not-address: scratch: sprite y
 
-; patno: A = pattern number of sprite (V_K) of slot (V_S) = 6 slot + k. F lost.
-patno:  ld a,(V_S)
+; patno: A = pattern number of sprite (V_K) of slot (V_S) = its sprite id - 1. F lost.
+patno:  push bc
+        ld a,(V_S)
         call sprbase
         dec a
-        push bc
         ld b,a
         ld a,(V_K)
         add a,b
         pop bc
         ret
 
-; upload: pattern of sprite (V_K): 16 lines of the graphic from block row (V_K) / 2, column (V_K) AND 1.
+; upload: pattern of sprite (V_K): 16 lines of the graphic from block row (V_BR), column (V_COL): column 0 is
+; graphic bytes 0-1, column 1 bytes 2 (24 px) or 2-3 (32 px).
 upload: push de
         call patno
         srl a
@@ -461,8 +541,7 @@ up_lo:  ld bc,HW_PORT_SPRITE_SLOT
         ld a,(V_W)
         ld e,a
         ld d,0                  ; DE = bytes a row
-        ld a,(V_K)
-        srl a
+        ld a,(V_BR)
         add a,a
         add a,a
         add a,a
@@ -474,8 +553,8 @@ up_lo:  ld bc,HW_PORT_SPRITE_SLOT
         ld b,a
 up_s0:  add hl,de
         djnz up_s0
-up_s:   ld a,(V_K)
-        and 1
+up_s:   ld a,(V_COL)
+        or a
         jr z,up_s1
         inc hl
         inc hl                  ; the third byte of each row
@@ -484,16 +563,20 @@ up_row: ld a,(V_R)
         dec a
         cp c
         jr c,up_zero            ; past the graphic's last row
-        ld a,(V_K)
-        and 1
         ld a,(hl)
         call pix4
-        jr nz,up_one
-        inc hl
+        ld a,(V_COL)
+        or a
+        jr z,up_two0
+        ld a,(V_W)
+neg_w32:
+        cp 4                    ; not-address: 32 px: column 1 has a second byte
+        jr z,up_two0
+        xor a
+        jr up_two
+up_two0: inc hl
         ld a,(hl)
         dec hl
-        jr up_two
-up_one: xor a
 up_two: call pix4
         add hl,de
         inc c

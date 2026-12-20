@@ -1,0 +1,123 @@
+{
+ "name": "b_c_bill",
+ "game": "B.C. Bill (48K)",
+ "doc": "b_c_bill.md",
+ "engine": "b_c_bill",
+ "reference": "b_c_bill",
+ "inputs": {
+  "snapshot": {
+   "name": "b_c_bill.z80",
+   "md5": "68d24f06b5700d3d87ae785529aacb8c",
+   "path": "b_c_bill/b_c_bill.z80",
+   "note": "the recording's own starting snapshot, as given to the runner (init --snapshot)"
+  },
+  "recordings": [
+   {
+    "name": "b_c_bill.rzx",
+    "md5": "07073776ce3a23675658847b04f961f3",
+    "path": "b_c_bill/b_c_bill.rzx",
+    "role": "verify: a person's play from the weapon choice through several screens (45,289 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "b_c_bill"
+ ],
+ "own_modules": [
+  "b_c_bill"
+ ],
+ "data": [
+  "asm/b_c_bill_hooks.asm",
+  "docs/profiles/b_c_bill.json",
+  "docs/sites/b_c_bill.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_vread.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "b_c_bill.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto: at every hook site the original and the patched code from the same replay state (registers, memory, ULA and hidden-copy colour writes, interrupt state, speed, slot 0); after each figure toggle the slot's sprites against the plot's image and the hidden cell's colour, plots inside another hook's span included; every frame the hidden copy against the original's colours; the virtual read's table; unit sweeps at four speeds; nine negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "b_c_bill.nex",
+   "md5": "95f24a92ceca23cb0a75dc9f25512776"
+  },
+  "sprites": {
+   "file": "b_c_bill_sprites.nex",
+   "md5": "db14ae5520b596e80aceae619d2b39b3"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "B.C. Bill (48K)",
+  "engine_col": "b_c_bill (b_c_bill.md)",
+  "build": "b_c_bill_sprites.nex (every XOR figure a sprite in the painter's colour over the unchanged screen; room colours kept)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "B3: the full replay, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:b_c_bill"
+ ],
+ "techniques": [
+  {
+   "application": "b_c_bill.figures",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 1,
+   "target": "the XOR figure plots from the interrupt queue: each figure 2 or 6 sprites over the unchanged ULA bitmap",
+   "phases": []
+  },
+  {
+   "application": "b_c_bill.walker",
+   "id": "patch.virtual-read",
+   "revision": 1,
+   "target": "the random routine's walking read sees the original's bytes (hidden colour copy, patched bytes, alt ROM)",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/b_c_bill.md#b2-full-verifier"
+   ],
+   "coverage": "the recording, every frame",
+   "result": "figure hook 3.67 calls a frame, 15,330 T a call at 28 MHz (worst 85,051); painter 31 a frame at 221 T; worst frame 235,300 T of hook time (simulator T); pace measured by the runner (games/b_c_bill.md)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/b_c_bill.md#b2-full-verifier"
+   ],
+   "coverage": "every reader of the colour file",
+   "result": "the walking read sees the original's colours through the hidden copy; no other reader sees a painted cell"
+  },
+  "decision": "figures as sprites over the unchanged screen, painter into a hidden copy, virtual read",
+  "next_experiment": "hardware: the figures show in the painter's colours, exit 0"
+ },
+ "results": [
+  {
+   "application": "b_c_bill.figures",
+   "check": "the sprite layer against the plot model at every toggle; the hidden copy against the original's colours every frame",
+   "scope": "the recording",
+   "evidence": "games/b_c_bill.md#b2-full-verifier",
+   "status": "pass",
+   "build": "db14ae55"
+  }
+ ]
+}
