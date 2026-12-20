@@ -63,6 +63,7 @@ OWN_FILES = ('nexclash/{s}.py', 'asm/{s}_hooks.asm', 'docs/profiles/{s}.json', '
              'tools/probes/*', 'nexclash/{s}_*.py', 'tools/{s}_checks.py')
 # the two shared files that may only GROW at the end: path -> (max added lines, a pattern every addition set must hit)
 REGISTRY = {'nexclash/engines.py': (3, r"['\"]{s}['\"]"), 'nexclash/detectors.py': (40, r'def is_{s}\(')}
+TARGETS_CSV = 'docs/targets.csv'                 # the target list: a game's branch may add or change its own one row
 # shared lesson files (kb lessons, technique cards, stage pages): a game adds its lessons there in its own PR, as
 # learncheck asks (docs/LEARNING.md 3); the one definition is learncheck.lesson_file / lesson_edit_problem
 import learncheck  # noqa: E402
@@ -87,6 +88,10 @@ def foreign_files(slug, rows, added, texts=None):
                 learncheck.lesson_edit_problem(path, old, new, slug)
             if why:
                 out.append('%s: a shared lesson file a game may only add its lessons to: %s' % (path, why))
+            continue
+        if path == TARGETS_CSV:              # A0 adds or updates this game's one row of the target list (A182)
+            if add > 1 or dele > 1:
+                out.append('%s: %d row(s) added, %d removed; a game changes only its own one row' % (path, add, dele))
             continue
         if path in REGISTRY:
             limit, need = REGISTRY[path]
@@ -1091,8 +1096,8 @@ def cmd_dis(a, stages):
 
 
 TOOLS_TEXT = """## Tools you already have (free: they count no attempt). Do not write a disassembler, a snapshot reader or a caller search.
-- `python tools/runner.py -d FOLDER dis ADDR [COUNT]` or `dis LO-HI [--to FILE]`: the snapshot's instructions.
-- `python tools/runner.py -d FOLDER refs ADDR [--to FILE]`: every CALL, JP and 16-bit load or store of ADDR in the snapshot, each
+- `python tools/runner.py -d FOLDER dis ADDR [COUNT]` or `dis LO-HI [--out FILE]`: the snapshot's instructions.
+- `python tools/runner.py -d FOLDER refs ADDR [--out FILE]`: every CALL, JP and 16-bit load or store of ADDR in the snapshot, each
   marked code ref / data read / data write / immediate / stack load / self-modifying operand (its callers, readers, writers).
 - `python nexclash.py scan SNAPSHOT --rzx RECORDING --range 0xLO-0xHI --writers`: which code writes a memory range in the
   recording (a figure routine that draws to a back buffer is found this way; the survey lists screen writers only).
@@ -1156,6 +1161,10 @@ def refs(mem, target, lo=0x4000, smc=()):
 
 
 def _emit(a, lines):
+    if getattr(a, 'to', None) and re.fullmatch(r'(?i)0x[0-9a-f]{1,4}|\d[0-9a-f]{0,4}h?|\$[0-9a-f]{1,4}', a.to.strip()):   # A184
+        print('--out %s: that is an address, not a file. --out / --to name the FILE the lines go to; an end address goes in '
+              'ADDR as LO-HI (`dis 0x8000-0x8040`). Nothing written.' % a.to)
+        return 2
     if getattr(a, 'to', None):
         open(a.to, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
         print('%d lines -> %s' % (len(lines), a.to))
@@ -4014,6 +4023,10 @@ def selfcheck():
     want(foreign_files('zed', [('nexclash/engines.py', 1, 0)], {'nexclash/engines.py': ["    ('other', is_other),"]}),
          'registry line for another game not caught')
     want(foreign_files('zed', [('nexclash/zedx.py', 1, 0)], {}), 'near-name file not caught')
+    want(not foreign_files('zed', [('docs/targets.csv', 1, 1)], {}) and foreign_files('zed', [('docs/targets.csv', 2, 0)], {}),
+         'A182: the game\'s own target-list row refused, or more rows than its own passed')
+    with contextlib.redirect_stdout(io.StringIO()):
+        want(_emit(argparse.Namespace(to='0x8040'), ['x']) == 2, 'A184: `dis --to 0x8040` (an address) was taken as a file name')
     want(not foreign_files('zed', [('nexclash/zed_art.py', 5, 0), ('tools/zed_checks.py', 5, 0)], {}), 'sibling module or own check refused')
     with tempfile.TemporaryDirectory() as t:                 # a full bundle against a checkout: the shared-file edit is listed
         os.makedirs(os.path.join(t, 'nexclash'))
@@ -5458,10 +5471,10 @@ def main(argv=None, stages=None):
     p = sub.add_parser('dis', parents=[common], help='the instructions at an address of the run\'s snapshot (free; no attempt)')
     p.add_argument('addr', help='an address, or a range LO-HI')
     p.add_argument('count', nargs='?', type=int, default=24)
-    p.add_argument('--to', help='write the lines to this file')
+    p.add_argument('--out', '--to', dest='to', metavar='FILE', help='write the lines to this FILE (not an end address: give LO-HI)')
     p = sub.add_parser('refs', parents=[common], help='every CALL, JP and 16-bit load of an address in the run\'s snapshot (free)')
     p.add_argument('addr')
-    p.add_argument('--to', help='write the lines to this file')
+    p.add_argument('--out', '--to', dest='to', metavar='FILE', help='write the lines to this FILE')
     p = sub.add_parser('name', parents=[common])
     p.add_argument('name', help='the name of the files made for the player, such as the title as a games database shows it')
     p = sub.add_parser('init', parents=[common])
