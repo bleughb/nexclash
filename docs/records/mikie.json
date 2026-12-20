@@ -1,0 +1,123 @@
+{
+ "name": "mikie",
+ "game": "Mikie (48K)",
+ "doc": "mikie.md",
+ "engine": "mikie",
+ "reference": "mikie",
+ "inputs": {
+  "snapshot": {
+   "name": "mikie.z80",
+   "md5": "feeee76dc3e5570480942c86a36c7202",
+   "path": "mikie/mikie.z80",
+   "note": "the user's snapshot, as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "mikie.rzx",
+    "md5": "5b249c8e310b201b30ab2c51c3464595",
+    "path": "mikie/mikie.rzx",
+    "role": "verify: title, menu and play through the school rooms (12308 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "mikie"
+ ],
+ "own_modules": [
+  "mikie"
+ ],
+ "data": [
+  "asm/mikie_hooks.asm",
+  "docs/profiles/mikie.json",
+  "docs/sites/mikie.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "mikie.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 4,
+  "note": "auto: the replay with registers and RAM at every hook run; the sprite layer against the plotter model, the wipe and the sweep"
+ },
+ "outputs": {
+  "plain": {
+   "file": "mikie.nex",
+   "md5": "6b3e4b8f38e00039800e50fbce5723e3"
+  },
+  "sprites": {
+   "file": "mikie_sprites.nex",
+   "md5": "6d4d9b2d1ba7451dc54aa8d6e8774ef0"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Mikie (48K)",
+  "engine_col": "mikie (mikie.md)",
+  "build": "mikie_sprites.nex (the figures as sprites in front of the unchanged screen)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:mikie"
+ ],
+ "techniques": [
+  {
+   "application": "mikie.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook keeps R as the original would (the column code tests R bit 7)",
+   "phases": []
+  },
+  {
+   "application": "mikie.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside every hook, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/mikie.md"
+   ],
+   "coverage": "the recording, every frame",
+   "result": "hooks at 28 MHz add about 5,100 T at 3.5 MHz a plot, about 18% of the CPU over the recording"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/mikie.md"
+   ],
+   "coverage": "every plotter caller",
+   "result": "the plotters read the screen, but the screen bytes stay the original's"
+  },
+  "decision": "sprites over the unchanged screen",
+  "next_experiment": "hardware: the figures show, the clears hide them"
+ },
+ "results": [
+  {
+   "application": "mikie.r",
+   "check": "the sprite layer against the plotter model at every plot, erase, reveal and wipe",
+   "scope": "the recording",
+   "evidence": "games/mikie.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "6d4d9b2d"
+  }
+ ]
+}

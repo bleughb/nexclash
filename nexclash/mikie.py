@@ -24,7 +24,10 @@ ENGINE = 'mikie'
 T = sitetable.load(ENGINE)
 S = T.site
 EXIT1, EXIT2 = S('plotter.exit'), S('local.plotter2.exit')
-ERASE, REVEAL = S('copier.entry'), S('screen.clear')
+ERASE, REVEAL, CLEAR = S('copier.entry'), S('screen.clear'), S('local.screen.wipe')
+TICK = S('local.frame.tick')
+STALE = 16                      # not-address: the hooks' STALE (ticks without a plot before a slot is hidden)
+LASTF, SHOWN = 0x1E10, 0x1E20   # not-address: the hook page's per-slot tables (asm LASTF, SHOWN)
 STUBS, COLUMN, SPSAVE = S('scratch.area'), S('local.plotter.column'), S('local.sp.save')
 TABLE1, TABLE2, SCENERY = S('figure.table'), S('local.figure2.table'), S('local.scenery.copy')
 RAM = hwaddr.BANK_SIZE
@@ -38,7 +41,7 @@ COLOURS = [0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1
 CMP = hooklib.CMP_R             # every register, R included (A1: exec.game_reads_r true), not T / MEMPTR
 # addr: (stub symbol, kind, displaced bytes, return point offset)
 SITES = {EXIT1: ('s_plot', 'plot', 4, 4), EXIT2: ('s_plot2', 'plot2', 4, 4), ERASE: ('s_erase', 'erase', 3, 3),
-         REVEAL: ('s_reveal', 'reveal', 4, 4)}
+         REVEAL: ('s_reveal', 'reveal', 4, 4), CLEAR: ('s_clear', 'clear', 3, 3)}
 INTERIORS = tuple(a + k for a, v in SITES.items() for k in range(1, v[2]))
 STACK_SLACK = 64                # not-address: stack bytes below the final SP a hook may leave different
 LIMIT = 2000000                 # not-address: instructions of one hooked call
@@ -102,7 +105,8 @@ class Patch:
 
 
 def _name(addr):
-    return {EXIT1: 'plotter.exit', EXIT2: 'local.plotter2.exit', ERASE: 'copier.entry', REVEAL: 'screen.clear'}[addr]
+    return {EXIT1: 'plotter.exit', EXIT2: 'local.plotter2.exit', ERASE: 'copier.entry', REVEAL: 'screen.clear',
+            CLEAR: 'local.screen.wipe'}[addr]
 
 
 def build(z80, out, name, say=print, patch=None):
@@ -300,8 +304,36 @@ def shown(nm, sprites):
 
 # ---- the differential check at one hook site --------------------------------------------------------------------------
 
-def event(patch, pc, get, R, nm, page, psite, c):
-    """-> failures. The Next model and the hook page carry on (the build's own state)."""
+def pixel_addr(x, y):
+    """Sprite coordinates of a screen pixel -> (screen byte address, bit mask)."""
+    x, y = x - 32, y - 32
+    return hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x >> 3, 0x80 >> (x & 7)
+
+
+def top_colours(nm, area):
+    """The colour index the sprite layer shows at each pixel of `area` (a set of (x, y)): the highest-numbered shown
+    sprite with a non-transparent pixel there wins (the Next's default sprite order: a higher number in front)."""
+    out = {}
+    for n in range(4 * NSLOT):
+        a = nm.attrs[n]
+        if not a[3] & 0x80:
+            continue
+        x = a[0] + (a[2] & 1) * 256
+        y = a[1] + (a[4] & 1) * 256
+        base = ((a[3] & 63) * 2 + (a[4] >> 6 & 1)) * 128
+        for (px, py) in area:
+            j, k = py - y, px - x
+            if 0 <= j < 16 and 0 <= k < 16:
+                v = nm.pattern[base + j * 8 + k // 2]
+                v = v >> 4 if k % 2 == 0 else v & 15
+                if v:
+                    out[(px, py)] = v
+    return out
+
+
+def event(patch, pc, get, R, nm, page, psite, c, info=None):
+    """-> failures. The Next model and the hook page carry on (the build's own state). info (a dict), if given, gets
+    the event's kind, slot and box origin (the verifier's frame checks: lingering sprites, depth)."""
     from .simpool import machine
     Sim = _rw()
     sym, kind, n, roff = SITES[pc]
@@ -312,6 +344,8 @@ def event(patch, pc, get, R, nm, page, psite, c):
     so.set_tracer(_NoPorts())
     if not _run(so, stop):
         return ['original did not reach the return point']
+    if info is not None:
+        info['kind'] = kind
     rec = slot = None
     if kind == 'plot':
         rec = _w(get, _w(get, SPSAVE))
@@ -324,6 +358,9 @@ def event(patch, pc, get, R, nm, page, psite, c):
     elif kind == 'erase':
         rec = R[8] << 8 | R[9]
         slot = _find(TABLE1, NREC1, STRIDE1, rec, 0)
+    before = {s: bool(shown(nm, range(4 * s, 4 * s + 4))) for s in range(NSLOT)}
+    ticks = nm.__dict__.setdefault('mikie_ticks', {})       # the model's tick at each slot's last shown plot
+    tick = get(TICK)
     p = _P(get, psite, nm, page)
     sp_ = machine(Sim, p, list(R), 'p')
     _bind(nm, sp_)
@@ -357,13 +394,18 @@ def event(patch, pc, get, R, nm, page, psite, c):
     c['events ' + kind] += 1
     c['T original ' + kind] += so.registers[25] - R[25]
     c['T patched ' + kind] += int(nm.now() - t0)
+    extra = int(nm.now() - t0) - (so.registers[25] - R[25])
+    c['T worst extra ' + kind] = max(c['T worst extra ' + kind], extra)
+    c['T extra this frame'] += extra       # the verifier's frame end keeps the worst frame and clears it
     if kind in ('plot', 'plot2'):
         if slot is None:
             c['%s records outside the tables (no sprite)' % kind] += 1
             return fl
-        want, col, _ = model(get, *box)
+        want, col, xy = model(get, *box)
         sprites = range(4 * slot, 4 * slot + 4)
         got = sprite_pixels(nm, sprites)
+        if info is not None:
+            info.update(slot=slot, xy=xy, pixels=len(want))
         c['figures checked'] += 1
         c['figure pixels compared'] += len(want)
         c['sprites made'] += 1 if want else 0
@@ -372,8 +414,49 @@ def event(patch, pc, get, R, nm, page, psite, c):
                 len(want), len(got), sorted(want - set(got))[:3], sorted(set(got) - want)[:3]))
         elif any(v != col for v in got.values()):
             fl.append('figure colour differs: model %d, sprite %s' % (col, sorted(set(got.values()))))
+        # visible colour cells: each cell of the box holding a figure pixel. The plot must leave its attribute byte the
+        # original's (the build changes no colour cell) and every figure pixel must show the figure's colour on top
+        # (a later slot's sprite over it, in another colour, counts as a cell still showing a foreign colour)
+        if want:
+            top = top_colours(nm, want)
+            cells = collections.defaultdict(list)
+            for q in want:
+                a, _ = pixel_addr(*q)
+                cells[hwaddr.ATTR + (a >> 3 & hwaddr.ATTR_SIZE) + (a & 0xFF)].append(q)
+            for at, ps in cells.items():
+                c['visible colour cells checked'] += 1
+                if p[at] != o[at] or any(q not in top for q in ps):
+                    c['visible colour cells holding a figure colour'] += 1      # the cell's ink shows a figure pixel
+                if any(top.get(q, col) != col for q in ps):
+                    c['visible cells with a figure pixel under another slot'] += 1
+        c['attribute bytes the original plot wrote'] += sum(1 for a in o.ov if hwaddr.ATTR <= a < hwaddr.ATTR + hwaddr.ATTR_SIZE)
+        # the sweep: every other slot shown before the plot and not plotted for STALE ticks is hidden, the rest kept
+        if want:
+            ticks[slot] = tick
+        for s in range(NSLOT):
+            if s == slot or not before[s]:
+                continue
+            stale = s in ticks and (tick - ticks[s]) & 255 >= STALE
+            now = bool(shown(nm, range(4 * s, 4 * s + 4)))
+            if stale:
+                c['stale slots hidden'] += 1
+            if now == stale:
+                fl.append('sweep: slot %d %s' % (s, 'stale and still shown' if stale else 'hidden while fresh'))
+    elif kind == 'clear':
+        c['wipes checked'] += 1
+        screen = R[6] == hwaddr.SCREEN >> 8
+        c['wipes of the pixel area' if screen else 'wipes of the attributes or the scenery copy'] += 1
+        after = {s: bool(shown(nm, range(4 * s, 4 * s + 4))) for s in range(NSLOT)}
+        if screen and any(after.values()):
+            fl.append('wipe: sprites left shown')
+        if not screen and after != before:
+            fl.append('wipe: sprites changed by a wipe off the pixel area')
+        if screen:
+            ticks.clear()
     elif kind == 'erase':
         c['erases checked'] += 1
+        if info is not None:
+            info['slot'] = slot
         if slot is not None and shown(nm, range(4 * slot, 4 * slot + 4)):
             fl.append('erase: the record\'s sprites still shown')
     else:
@@ -384,7 +467,7 @@ def event(patch, pc, get, R, nm, page, psite, c):
     return fl
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, watch=None):
     """Replay the RZX (the original); at every site the original and the patched code from the same state.
     -> (Counter, examples, states)."""
     from . import rzx
@@ -400,8 +483,41 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         if len(ex[k]) < 5:
             ex[k].append((st['frame'],) + tuple(info))
 
+    shown_px = {}               # slot -> the pixels its sprites show (after its last plot)
+    linger = collections.Counter()  # slot -> frames in a row its figure has been gone from the screen
+    plots = []                  # this frame's plots in order: (slot, box origin)
+
     def on_frame_end(sim):
         st['frame'] += 1
+        m = sim.memory
+        # a lingering sprite: a slot still shown whose figure is no longer on the screen (most of its pixels clear), as
+        # after a screen clear no hook sees (title, high-score table, game over)
+        for slot, px in shown_px.items():
+            if not px:
+                continue
+            on = sum(1 for p in px if m[pixel_addr(*p)[0]] & pixel_addr(*p)[1])
+            c['frame slot checks'] += 1
+            if 2 * on < len(px):
+                linger[slot] += 1
+                c['frames a slot shows a figure gone from the screen (the sweep hides it)'] += 1
+                if linger[slot] == STALE + 2:   # the sweep hides a slot after STALE ticks without a plot
+                    fail('a sprite shown with its figure gone from the screen', (slot, len(px), on))
+            else:
+                linger[slot] = 0
+        # depth: a later plot overlapping an earlier one is in front in the original (masked draw); the build puts the
+        # higher slot in front. Counted, and the visible colour check above catches a wrong colour on top.
+        for i in range(len(plots)):
+            for j in range(i + 1, len(plots)):
+                (si, (xi, yi)), (sj, (xj, yj)) = plots[i], plots[j]
+                if si != sj and abs(xi - xj) < 24 and abs(yi - yj) < 32:
+                    c['overlapping plot pairs'] += 1
+                    if sj < si:
+                        c['overlapping pairs: later plot in a lower slot (behind in the build)'] += 1
+        c['T extra worst frame'] = max(c['T extra worst frame'], c['T extra this frame'])
+        c['T extra this frame'] = 0
+        if watch:               # a probe's view of the frame (watch(frame, simulator, Next model, shown, plots))
+            watch(st['frame'], sim, nm, shown_px, plots)
+        del plots[:]
         if progress and st['frame'] % 500 == 0:
             progress(st['frame'], c)
 
@@ -410,8 +526,22 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         R = list(sim.registers)
         if collect and len(states[pc]) < collect:
             states[pc].append((list(R), bytes(m[0:65536])))
-        for f in event(patch, pc, m.__getitem__, R, nm, page, psite, c):
+        info = {}
+        for f in event(patch, pc, m.__getitem__, R, nm, page, psite, c, info):
             fail(f.split(':')[0][:60], (pc, f[:200]))
+        kind = info.get('kind')
+        for s in [s for s in shown_px if not shown(nm, range(4 * s, 4 * s + 4))]:
+            del shown_px[s]             # hidden by this hook (erase, wipe, the sweep)
+            linger[s] = 0
+        if kind in ('plot', 'plot2') and info.get('slot') is not None:
+            s = info['slot']
+            shown_px[s] = set(sprite_pixels(nm, range(4 * s, 4 * s + 4)))
+            if info.get('pixels'):
+                plots.append((s, info['xy']))
+        elif kind == 'erase' and info.get('slot') is not None:
+            shown_px.pop(info['slot'], None)
+        elif kind == 'reveal' or (kind == 'clear' and R[6] == hwaddr.SCREEN >> 8):
+            shown_px.clear()
 
     n, err = rzx.trace(rzx_path, set(SITES), on_pc, stop=stop, on_frame_end=on_frame_end)
     c['frames'] = n
@@ -427,8 +557,11 @@ def unit_tests(patch, states):
     a different colour (the colour rule), at all four CPU speeds."""
     u = collections.Counter()
     psite = psites(patch)
-    for pc in (ERASE, REVEAL):
-        for R, mem in states.get(pc, [])[:2]:
+    wipes = [(R[:2] + [0x17, 0xFF, 0x40, 0x01, 0x40, 0x00] + R[8:], mem) for R, mem in states.get(CLEAR, [])[:1]]
+    for pc in (ERASE, REVEAL, CLEAR):
+        # the wipe: its recorded calls and one of the pixel area (the wipe's own entry registers: HL 0x4000, DE 0x4001,
+        # BC 0x17FF), which the window may not reach
+        for R, mem in states.get(pc, [])[:2] + (wipes if pc == CLEAR else []):
             for speed in hooklib.CLOCKS:
                 nm, page = setup_machine(patch)
                 nm.set_speed(speed)
@@ -436,6 +569,20 @@ def unit_tests(patch, states):
                     nm.attrs[s] = [40, 40, 0, 0xC0, 0x80]
                 fl = event(patch, pc, mem.__getitem__, list(R), nm, page, psite, collections.Counter())
                 u['%s with every sprite shown, speed %d %s' % (SITES[pc][1], speed, 'ok' if not fl else 'FAIL!')] += 1
+    # the sweep: slot 15 shown, last plotted STALE + 4 ticks ago (hook page and model agree), then a plot: it must go
+    for R, mem in states.get(EXIT1, [])[:2]:
+        for speed in hooklib.CLOCKS:
+            nm, page = setup_machine(patch)
+            nm.set_speed(speed)
+            old = (mem[TICK] - STALE - 4) & 255
+            for s in range(4 * 15, 4 * 15 + 4):
+                nm.attrs[s] = [40, 40, 0, 0xC0, 0x80]
+            page[LASTF + 15], page[SHOWN + 15] = old, 1
+            nm.mikie_ticks = {15: old}
+            c = collections.Counter()
+            fl = event(patch, EXIT1, mem.__getitem__, list(R), nm, page, psite, c)
+            ok = not fl and c['stale slots hidden'] == 1 and not shown(nm, range(60, 64))
+            u['plot with a stale slot shown, speed %d %s' % (speed, 'ok' if ok else 'FAIL!')] += 1
     for pc in (EXIT1, EXIT2):
         for R, mem in states.get(pc, [])[:2]:
             for speed in hooklib.CLOCKS:
@@ -451,13 +598,16 @@ def unit_tests(patch, states):
 
 
 NEGATIVES = {'figure not made': 'neg_plot', 'second figure not made': 'neg_plot2', 'erase leaves the sprites': 'neg_erase',
-             'reveal leaves the sprites': 'neg_reveal', 'colour not chosen': 'neg_colour'}
+             'reveal leaves the sprites': 'neg_reveal', 'colour not chosen': 'neg_colour',
+             'stale sprites left shown': 'neg_sweep', 'wipe leaves the sprites': 'neg_clear'}
 
 
 REACH = {'figure not made': 'events plot', 'second figure not made': 'events plot2', 'erase leaves the sprites': 'erases checked',
-         'reveal leaves the sprites': 'reveals checked', 'colour not chosen': 'figures checked'}
+         'reveal leaves the sprites': 'reveals checked', 'colour not chosen': 'figures checked',
+         'stale sprites left shown': 'stale slots hidden', 'wipe leaves the sprites': 'wipes of the pixel area'}
 REACH_UNIT = {'figure not made': 'plot,', 'second figure not made': 'plot2,', 'erase leaves the sprites': 'erase ',
-              'reveal leaves the sprites': 'reveal ', 'colour not chosen': 'plot'}
+              'reveal leaves the sprites': 'reveal ', 'colour not chosen': 'plot',
+              'stale sprites left shown': 'stale slot', 'wipe leaves the sprites': 'clear '}
 
 
 def _broken(patch, what):
@@ -510,6 +660,15 @@ def _verify_rec(patch, r, quick, say, first):
     u = unit_tests(patch, states)
     fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
     if first:
+        from . import visiblecheck
+        visiblecheck.report(runchecks.RUN, 'at every plot, each colour cell of the box holding a figure pixel: the build\'s '
+                            'attribute byte against the original\'s, and the sprite layer over every figure pixel (a pixel '
+                            'with no sprite pixel shows the cell ink)', c['visible colour cells checked'],
+                            c['visible colour cells holding a figure colour'], c['attribute bytes the original plot wrote'],
+                            '' if c['attribute bytes the original plot wrote'] else
+                            'figures paint no colour cells in the original: both plotters write pixel bytes only (0 '
+                            'attribute writes over every plot); the only attribute writers are the item effects 0xA369 '
+                            'and 0xA3AE, so a figure shows in the ink of the cell it stands on')
         outcome = {}
         for nname, q in negative_patches(patch):
             cq = verify(q, r, stop=min(quick or 1500, 1500))[0]
@@ -534,7 +693,7 @@ def _verify_rec(patch, r, quick, say, first):
             c['figure pixels compared'], c['erases checked'], c['reveals checked'], c['sprites made'],
             c['max sprites shown'], c['T patched plot'], c['T original plot'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
     for k, v in sorted(c.items()):
-        if k.startswith('R add') or 'outside' in k:
+        if k.startswith('R add') or 'outside' in k or k.startswith(('wipes', 'stale', 'visible', 'overlapping', 'attribute')):
             say('            %s: %d' % (k, v))
     for k, v in ex.items():
         say('            %s: %s' % (k, str(v)[:220]))

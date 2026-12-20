@@ -5,7 +5,9 @@
 ; figure's own pixels; the plotters OR the scenery back in), and becomes 2 x 2 16 x 16 4-bit sprites in one colour:
 ; the ink most of those pixels show on screen at that moment (standing answer: colour differs / none). Each record
 ; has its own sprite slot (4 sprites, double-buffered patterns). The erase hides its record's sprites; the room
-; reveal hides every sprite.
+; reveal and the screen wipe of the pixel area (title, high-score, game-over and room changes) hide every sprite.
+; Some figures go without the erase (the screen text overwrites them), so each plot also sweeps: a slot not plotted
+; for STALE ticks of the game's frame tick is hidden.
 ; Stubs live in the printer buffer (never touched by the game); the work runs in the stub bank's upper page, mapped
 ; at slot 0 inside the hooks with interrupts off (the game's IM 2 handler can drop the interrupted return address,
 ; so no interrupt may land while slot 0 or the speed is the hooks'). R is kept (card patch.preserve-r: the column
@@ -24,6 +26,9 @@ COUNTS  EQU 0x1D00      ; not-address: 16 x 2 pixel counts by colour index (256-
 NIBS    EQU 0x1D40      ; not-address: 4 pattern bytes for the pixel pairs 00 01 10 11
 NIBS_LO EQU NIBS & 0xFF   ; not-address
 OBJBUF  EQU 0x1E00      ; not-address: per slot, the pattern buffer in use (0 / 1)
+LASTF   EQU 0x1E10      ; not-address: per slot, the game's frame tick at its last shown plot
+SHOWN   EQU 0x1E20      ; not-address: per slot, 1 while its sprites are shown
+STALE   EQU 16          ; not-address: ticks without a plot after which a slot's sprites are hidden (normal gaps <= 12)
 V_SPD   EQU 0x1F00      ; not-address: the caller's speed
 HLIB_V_R EQU 0x1F01     ; not-address: 3 bytes
 V_SLOT  EQU 0x1F04      ; not-address
@@ -51,6 +56,7 @@ D_PLOT  EQU 109         ; not-address: R deltas (mod 128), measured by the verif
 D_PLOT2 EQU 109         ; not-address
 D_ERASE EQU 109         ; not-address
 D_REVEAL EQU 109        ; not-address
+D_CLEAR EQU 109         ; not-address
 
         INCLUDE "lib/hlib_iff.asm"
         INCLUDE "lib/hlib_speed.asm"
@@ -76,6 +82,8 @@ b_plot: push bc
         ld bc,ROWS1*256+COLS1
 neg_plot:
         call make
+neg_sweep:
+        call sweep
         HLIB_SPEED_OUT V_SPD
         pop hl
         pop de
@@ -100,6 +108,7 @@ b_plot2:
         ld bc,ROWS2*256+COLS2
 neg_plot2:
         call make
+        call sweep
         HLIB_SPEED_OUT V_SPD
         pop hl
         pop de
@@ -134,11 +143,62 @@ b_reveal:
         push hl
         HLIB_SPEED_IN V_SPD
 neg_reveal:
-        call hide_all
+        call hide_all_sprites
         HLIB_SPEED_OUT V_SPD
         pop hl
         pop de
         pop bc
+        ret
+
+; b_clear: the screen wipe (LD (HL),L / LDIR, HL = its start): a wipe of the pixel area hides every sprite (the title,
+; the high-score table, game over and the room-change screens; a wipe of the attributes or of the scenery copy does not).
+b_clear:
+        push bc
+        push de
+        push hl
+        HLIB_SPEED_IN V_SPD
+        ld a,h
+        cp HW_SCREEN >> 8
+neg_clear:
+        call z,hide_all_sprites
+        HLIB_SPEED_OUT V_SPD
+        pop hl
+        pop de
+        pop bc
+        ret
+
+; sweep: every shown slot not plotted for STALE ticks of the game's frame counter is hidden (a figure the game stops
+; plotting without the erase, such as a thrown object or a teacher leaving: its pixels go, so its sprites must).
+sweep:  ld a,(SITE_LOCAL_FRAME_TICK)
+        ld e,a
+        ld hl,SHOWN
+        ld bc,NSLOT*256
+.s:     ld a,(hl)
+        or a
+        jr z,.n
+        ld a,l
+        sub SHOWN - LASTF
+        ld l,a
+        ld a,e
+        sub (hl)
+        ld d,a
+        ld a,l
+        add a,SHOWN - LASTF
+        ld l,a
+        ld a,d
+        cp STALE
+        jr c,.n
+        push hl
+        push bc
+        push de
+        ld a,c
+        call hide_slot
+        pop de
+        pop bc
+        pop hl
+.n:     inc l
+        inc c
+        djnz .s
         ret
 
 ; find: HL = table, DE = record, B = records, C = stride, A = first slot -> A = slot, or 0xFF. BC, HL lost.
@@ -162,10 +222,18 @@ find:
 .f:     pop af
         ret
 
-; hide_slot: A = slot (0xFF: none) -> its 4 sprites hidden. A, B lost.
+; hide_slot: A = slot (0xFF: none) -> its 4 sprites hidden. A, B, HL lost.
 hide_slot:
         cp 0xFF
         ret z
+        ld l,a
+        ld h,SHOWN >> 8
+        push af
+        ld a,l
+        add a,SHOWN & 0xFF
+        ld l,a
+        ld (hl),0
+        pop af
         add a,a
         add a,a
         ld b,4
@@ -175,9 +243,14 @@ hide_slot:
         djnz .h
         ret
 
-; hide_all: sprites 0-63 hidden. A, B lost.
-hide_all:
+; hide_all_sprites: sprites 0-63 hidden. A, B, HL lost.
+hide_all_sprites:
+        ld hl,SHOWN
+        ld b,NSLOT
         xor a
+.z:     ld (hl),a
+        inc l
+        djnz .z
         ld b,NSLOT*4
 .h:     nextreg 0x34,a
         nextreg 0x38,0
@@ -470,6 +543,15 @@ neg_colour:
         ld a,(V_MADE)
         inc a
         ld (V_MADE),a
+        ld a,(V_SLOT)           ; shown, at this tick
+        add a,SHOWN & 0xFF
+        ld l,a
+        ld h,SHOWN >> 8
+        ld (hl),1
+        sub SHOWN - LASTF
+        ld l,a
+        ld a,(SITE_LOCAL_FRAME_TICK)
+        ld (hl),a
         ret
 
 ; outb: A = 8 pixels -> 4 pattern bytes (two 4-bit pixels each) from NIBS. Keeps BC, DE, HL.
@@ -615,6 +697,29 @@ s_reveal:
         ld h,SITE_LOCAL_SCENERY_COPY >> 8
         ld d,SCN_END_HI
         jp SITE_SCREEN_CLEAR+4
+
+; ---- LD (HL),L / LDIR at the screen wipe -> JP s_clear ----
+s_clear:
+        ENTER
+        call b_clear
+        ld a,D_CLEAR
+        call hlib_r_set
+        pop af
+        jp pe,.on
+        pop af
+        HLIB_R_OUT
+        nextreg HW_NR_MMU0,ROMPG
+        nop
+        ld (hl),l
+        ldir
+        jp SITE_LOCAL_SCREEN_WIPE+3
+.on:    pop af
+        HLIB_R_OUT
+        nextreg HW_NR_MMU0,ROMPG
+        ei
+        ld (hl),l
+        ldir
+        jp SITE_LOCAL_SCREEN_WIPE+3
 stub_end:
 
 ; ---- start-up, called once by the stub ----

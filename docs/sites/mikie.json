@@ -12,6 +12,13 @@
    "note": "the main figure plotter (IX = an object record: +1 x, +2 y, +5 frame, +6/+7 graphic): PUSH IY / PUSH IX / LD L,(IX+6) / LD H,(IX+7). Not patched; it sets R bit 7 as a per-figure flag (LD R,A at +26 and +44) and runs the unrolled masked column code with SP as the graphic pointer"
   },
   {
+   "name": "local.plotter.code",
+   "addr": "0xA809",
+   "bytes": "c11a132fa6b1d9b6",
+   "mask": "ffffffffffffffff",
+   "note": "the masked column code of plotter.entry (0xA809-0xAA52), entered by JP (IX) / JP (IY) with SP as the graphic pointer: each byte becomes (screen AND NOT mask) OR graphic OR scenery copy. Never patched (SP holds data, no interrupt-safe stack); its figures become sprites at plotter.exit, where the box is read back"
+  },
+  {
    "name": "local.plotter.column",
    "addr": "0xAA3C",
    "bytes": "216d422c223daa7c",
@@ -67,6 +74,19 @@
    "note": "the room reveal: LD H,0x80 / LD D,0x98 / LD C,1 ... wipes the whole scenery copy onto the screen column by column with HALTs (reached by JP from the command table at 0x7337). Patched: JP to the reveal stub + NOP, which hides every sprite and runs the two loads"
   },
   {
+   "name": "local.screen.wipe",
+   "addr": "0x74F5",
+   "bytes": "75edb0d9c9",
+   "mask": "ffffffffff",
+   "note": "the screen wipe: LD (HL),L / LDIR / EXX / RET after LD H,0x40 (pixels, BC 0x17FF) or 0x58 (attributes, entry +0x18), or the scenery copy (H XOR 0xC0 when a flag is set); it starts the title, high-score, game-over and room-change screens. Patched: JP to the wipe stub, which hides every sprite when H is the pixel area, then runs the LD (HL),L / LDIR and jumps to the EXX"
+  },
+  {
+   "name": "local.frame.tick",
+   "kind": "value",
+   "note": "data: a byte the game advances once a frame (11876 of 12308 frames in the recording; read as a blink timer at 0xA146 and 0xB22B). The plot hooks hide a slot not plotted for 16 of its ticks",
+   "value": "0xFFA1"
+  },
+  {
    "name": "local.scenery.copy",
    "kind": "value",
    "note": "data: the clean scenery copy (0x8000-0x97FF, the screen layout at H XOR 0xC0); the plotters OR it back and the erase copies from it. The hooks read it for the figure's own pixels (screen AND NOT scenery)",
@@ -101,9 +121,9 @@
   {
    "name": "scratch.area",
    "addr": "0x5B00",
-   "note": "the hook stubs (0x5B00-0x5C7F of 0x5B00-0x5FC4, never read, written or run in the 12309-frame recording: run/stub_area_scan.txt; the snapshot holds BASIC system variables from 0x5C00 that the game never reads). Written by the build; the stack's low-water mark is 0x5FC5",
-   "bytes": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff000000ff00140d0d14030000000000010006000b000100010006001000000000000000000000000000000000000000000000000000003c4000ffcd00fc5f0000000a00ff0a00053800000b5d0000b65cbb5ccb5c0b5dca5c0c5d0f5d0a5d665d115d115d115d2d925c00020000000000000000b61a000040000058ff000021",
-   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the hook stubs (0x5B00-0x5CBF of 0x5B00-0x5FC4, never read, written or run in the 12309-frame recording: run/stub_area_scan.txt; the snapshot holds BASIC system variables from 0x5C00 that the game never reads). Written by the build; the stack's low-water mark is 0x5FC5",
+   "bytes": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff000000ff00140d0d14030000000000010006000b000100010006001000000000000000000000000000000000000000000000000000003c4000ffcd00fc5f0000000a00ff0a00053800000b5d0000b65cbb5ccb5c0b5dca5c0c5d0f5d0a5d665d115d115d115d2d925c00020000000000000000b61a000040000058ff000021005b21174040e050211621170338003800000000000000000000000000000000000000000000000000000000000000000000ff5ffffff409a8104b6f09c41553",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
    "kind": "data"
   }
  ]
