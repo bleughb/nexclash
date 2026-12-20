@@ -13,7 +13,7 @@ Works for every profile with a "hooks" section that names its source ("source": 
 - hooks["syms"] keeps its own key set (plus --add-sym) and is refreshed from the symbol file,
   in the profile's existing format ("0x3600" or "3600");
 - hooks["assembled_with"] records the assembler version;
-- hooks["sites"] = "<game>" passes the sites table of docs/sites/<game>.json as -D SITE_* / HW_* names (docs/SITES.md).
+- hooks["sites"] = "<game>" passes the sites table of docs/sites/<game>.json as SITE_* / HW_* EQU names (docs/SITES.md).
 Nothing else in the profile is touched. --check exits 1 on any difference (bytes, sizes,
 symbols, a missing/extra block) - the test for an assembler upgrade and for a stale profile.
 """
@@ -57,11 +57,20 @@ def assemble(src, exe, defines=()):
         raise RuntimeError('%s has no SAVEBIN' % src)
     with tempfile.TemporaryDirectory() as tmp:
         # forward slashes: sjasmplus warns on '\' in a file name (Windows paths; 2026-10-31)
-        # --syntax=s: a -D name must not replace an underscore-delimited part of a longer name
-        # (sjasmplus sub-word substitution: -DHW_SCREEN broke HW_SCREEN_SIZE; A151)
-        opts = ['-D' + d for d in defines] + (['--syntax=s'] if defines else [])
-        r = subprocess.run([exe, *opts, '--zxnext', '--msg=war', '--sym=hooks.sym', src.replace('\\', '/')], cwd=tmp,
-                           capture_output=True, text=True)
+        # A valued name (NAME=VALUE, every sites-table name) goes in as an EQU label, not a -D define: sjasmplus
+        # replaces an underscore-delimited part of a longer name with a define (-DHW_SCREEN broke HW_SCREEN_SIZE),
+        # and --syntax=s, which stops that, also stops macro arguments inside labels (name_0 in a MACRO). A151.
+        # Bare names (flags for IFDEF) stay -D.
+        flags = [d for d in defines if '=' not in str(d)]
+        equs = [str(d).partition('=') for d in defines if '=' in str(d)]
+        top = src.replace('\\', '/')
+        if equs:
+            top = 'nxc_top.asm'
+            with open(os.path.join(tmp, top), 'w') as f:
+                f.write(''.join('%s EQU %s\n' % (n, v) for n, _, v in equs))
+                f.write('\tINCLUDE "%s"\n' % src.replace('\\', '/'))
+        r = subprocess.run([exe, *['-D' + d for d in flags], '--zxnext', '--msg=war', '--sym=hooks.sym', top],
+                           cwd=tmp, capture_output=True, text=True)
         msg = r.stdout + r.stderr
         if r.returncode or 'error' in msg.lower() or 'warning' in msg.lower():
             raise RuntimeError('sjasmplus %s:\n%s' % (src, msg.strip()))
@@ -102,7 +111,7 @@ def run(name, exe, check, add_syms=()):
 
 def update_blocks(name, h, exe, check, add_syms):
     src = os.path.join(ROOT, h['source'])
-    # "sites": "<game>" in the hooks section: the game's sites table (docs/sites) is passed as SITE_* / HW_* -D names
+    # "sites": "<game>" in the hooks section: the game's sites table (docs/sites) is passed as SITE_* / HW_* names (EQU)
     defs = list(h.get('defines', ())) + (sitetable.load(h['sites']).defines() if h.get('sites') else [])
     blocks, syms = assemble(src, exe, defs)
     problems = []
@@ -148,7 +157,34 @@ def update_blocks(name, h, exe, check, add_syms):
     return True
 
 
+def selfcheck():
+    """A151: names where one is a prefix of a longer one, and a MACRO that builds labels from its argument
+    (name_0), both assembled with the pinned sjasmplus. Synthetic source; skipped (exit 0) with no sjasmplus."""
+    try:
+        exe = sjasm.find()
+    except sjasm.Missing:
+        print('asm2profile selfcheck: SKIP (no pinned sjasmplus)')
+        return 0
+    src_text = ('\tDEVICE ZXSPECTRUMNEXT\n\tORG 0x8000\n'
+                '\tMACRO two name,val\nname_0:\tdw val\nname_1:\tdw name_0\n\tENDM\n'
+                'start:\tdw HW_SCREEN\n\tdw HW_SCREEN_SIZE\n\tdw SITE_A\n\tdw SITE_A_B\n'
+                '\ttwo tbl,HW_SCREEN+1\n\tIFDEF FLAG\n\tdb 1\n\tENDIF\n'
+                '\tSAVEBIN "t_code.bin",start,$-start\n')
+    with tempfile.TemporaryDirectory() as tmp:
+        src = os.path.join(tmp, 't.asm')
+        with open(src, 'w') as f:
+            f.write(src_text)
+        blocks, syms = assemble(src, exe, ['FLAG', 'HW_SCREEN=0x4000', 'HW_SCREEN_SIZE=0x1B00',
+                                           'SITE_A=0x1234', 'SITE_A_B=0x5678'])
+    want = bytes.fromhex('0040001B34127856') + bytes.fromhex('0140') + bytes.fromhex('0880') + b'\x01'
+    ok = blocks.get('code') == want and syms.get('tbl_0') == 0x8008 and syms.get('HW_SCREEN_SIZE') == 0x1B00
+    print('asm2profile selfcheck: %s (%s)' % ('OK' if ok else 'FAIL', (blocks.get('code') or b'').hex()))
+    return 0 if ok else 1
+
+
 def main(argv=None):
+    if argv is None and sys.argv[1:] == ['--selfcheck']:
+        return selfcheck()
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('names', nargs='*', help='profile names (docs/profiles/<name>.json)')
     ap.add_argument('--all', action='store_true', help='every profile with hooks.source')
