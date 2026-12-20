@@ -637,7 +637,7 @@ VIS_ZERO = ('the plotter 0xB296 ORs pixels into the back buffer only and no figu
 
 
 def auto(a, z80, name, out, say):
-    from . import runchecks, z80tonex as zt
+    from . import z80tonex as zt
     say('Game      : %s' % name)
     say('Engine    : %s (plotter figures -> sprites over the copied screen; shots, effects, scenery, HUD and text stay on the ULA)' % ENGINE)
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
