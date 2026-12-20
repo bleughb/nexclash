@@ -42,6 +42,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -340,11 +341,19 @@ def _need_inputs(ctx, rzx=True):
             raise Need('the runner needs your %s: `python tools/runner.py check --%s FILE`%s' % (what, 'snapshot' if key == 'snapshot' else 'rzx', more))
 
 
+def _run_reference(ctx):
+    """FOLDER/reference when it holds this game's folder (tools/mkrecord.py made it), else None."""
+    ref = os.path.join(ctx['rundir'], 'reference')
+    return ref if os.path.isdir(os.path.join(ref, ctx['slug'])) else None
+
+
 def _need_reference(ctx):
+    """Maintainer path: $NEXCLASH_REFERENCE, else the run folder's own reference answers it (no owner question)."""
     if ctx.get('preview'):
         return
-    if ctx['run']['path'] == 'maintainer' and not os.environ.get('NEXCLASH_REFERENCE'):
-        raise Need('maintainer path: set NEXCLASH_REFERENCE to the reference folder first')
+    if ctx['run']['path'] == 'maintainer' and not os.environ.get('NEXCLASH_REFERENCE') and not _run_reference(ctx):
+        raise Need('maintainer path: set NEXCLASH_REFERENCE to the reference folder first (or make %s with tools/mkrecord.py)'
+                   % os.path.join(ctx['rundir'], 'reference', ctx['slug']))
 
 
 def _ref_dir(ctx):
@@ -367,7 +376,11 @@ def _need_record(ctx):
 
 
 def _ref_env(ctx):
-    return {'NEXCLASH_REFERENCE': _ref_dir(ctx)} if ctx['run']['path'] == 'contributor' else None
+    if ctx['run']['path'] == 'contributor':
+        return {'NEXCLASH_REFERENCE': _ref_dir(ctx)}
+    if not os.environ.get('NEXCLASH_REFERENCE') and _run_reference(ctx):      # maintainer: the run folder's own reference
+        return {'NEXCLASH_REFERENCE': _run_reference(ctx)}
+    return None
 
 
 # --- the game's notes: games/<slug>.md from tools/templates/game_notes.md; nothing passes with a template line left ---
@@ -387,8 +400,9 @@ def _notes(ctx):
         return None
 
 
-def _notes_unfilled(ctx, sections=None, text=None):
-    """-> a fail line when games/<slug>.md is missing or still holds template placeholders (in `sections`), else None."""
+def _notes_unfilled(ctx, sections=None, text=None, limit=6):
+    """-> a fail line when games/<slug>.md is missing or still holds template placeholders (in `sections`), else None.
+    Names the first `limit` lines with their line numbers."""
     text = _notes(ctx) if text is None else text
     if text is None:
         return 'missing games/%s.md (A0 makes it from tools/templates/game_notes.md)' % ctx['slug']
@@ -396,12 +410,12 @@ def _notes_unfilled(ctx, sections=None, text=None):
     if left:
         rows = text.replace('\r\n', '\n').split('\n')
         where = []
-        for x in left[:6]:
+        for x in left[:limit]:
             n = next((i + 1 for i, r in enumerate(rows) if r.strip()[:90] == x), None)
             where.append('line %s: %s' % (n or '?', x))
         return ('games/%s.md still holds template text (%d line%s): %s%s. Replace each `<...>` with what you know, or with '
                 '`not yet (stage N)`; the angle brackets go too' % (ctx['slug'], len(left), '' if len(left) == 1 else 's',
-                                                                    ' | '.join(where), ' | ...' if len(left) > 6 else ''))
+                                                                    ' | '.join(where), ' | ...' if len(left) > limit else ''))
     return None
 
 
@@ -419,6 +433,8 @@ def _a0_fill(ctx):
         md = open(os.path.join(_survey_dir(ctx), 'survey.md'), encoding='utf-8').read()
     except OSError:
         md = ''
+    stem = os.path.splitext(os.path.basename(ctx['run'].get('snapshot') or ''))[0]
+    title = re.sub(r'\s*[\(\[].*$', '', ctx['run'].get('name') or stem).strip()
     items = _open_list(ctx)
     low = [s for s in items if s['level'] != 'machine-played']
     calls = ['- Open call %d -> %d (0x%04X -> 0x%04X): %s. %s; %s. Disposition: not yet (stage B1)' % (
@@ -439,14 +455,74 @@ def _a0_fill(ctx):
                 line = '%s; PC %s; %s; %s; border %s.%s' % (
                     f.get('Machine', '?'), f.get('PC', '?').split(' - ')[0], f.get('Interrupts', '?'),
                     f.get('Stack', '?').split(';')[0], f.get('Border', '?'), ' Plain: %s' % plain.group(1) if plain else '')
-        m = re.match(r'(# .*)\(<48K\|128K>,(.*)$', line)
-        mach = re.search(r'(?m)^Machine\s*:\s*(\S+)', md)
-        if m and mach:
-            line = '%s(%s,%s' % (m.group(1), mach.group(1), m.group(2))
+                warns = start_warnings(md)
+                if warns:                        # the start state the build must reach: the agent says how
+                    out.append(line)
+                    line = START_LINE % ' | '.join(warns)
+        line = _fill_title(line, md, title)
+        if line.startswith('Stage: <stage done, what is open>. Inputs: <'):
+            line = 'Stage: A0 (survey and suitability) closes with this check; A1 (the design) is open. Inputs: %s. Start with: ' \
+                   '`python tools/runner.py -d FOLDER next` (stage A1).' % _inputs_line(ctx, md)
         out.append(line)
     new = '\n'.join(out)
     if new != text:
         open(p, 'w', encoding='utf-8', newline='').write(new.replace('\n', '\r\n') if crlf else new)
+
+
+START_LINE = '- Start-state warnings (survey): %s. Handled by: <how A1 and the build deal with each, or why it does not apply>'
+PACE_RISK = ('PACING RISK (a report, not a stop): %s. The A1 design names it; B2 measures pace per game pass, so the notes '
+             'will need `- Pace pass: 0xADDR` (code the game runs once a pass).')
+
+
+def start_warnings(md):
+    """The survey's snapshot WARNING lines (inspect), each cut at its first sentence; [] for `WARNING : none`."""
+    return [re.split(r'\. ', w.strip(), 1)[0].rstrip('.')
+            for w in re.findall(r'(?m)^WARNING\s*:\s*(.+)$', md or '') if w.strip() != 'none']
+
+
+def pace_risk(js):
+    """-> the A0 report line when the survey saw interrupts mostly or wholly off (nexclash/survey.py MOSTLY_ON), else None."""
+    f = js.get('findings') or {}
+    n, got = js.get('frames') or js.get('frames_analysed'), f.get('interrupts_accepted')
+    if f.get('pacing') == 'no interrupts':
+        what = 'no interrupt was accepted in the frames surveyed: the game runs with interrupts off'
+    elif f.get('interrupts_mostly_off'):
+        what = 'interrupts mostly off: %s accepted%s' % (got, ' in %s frames' % n if n else '')
+    else:
+        return None
+    return PACE_RISK % what
+
+
+TITLE = re.compile(r'# (<game>|.*?) \((<48K\|128K>|48K|128K), (.*)$')
+
+
+def _fill_title(line, md, title):
+    """The notes' title line with the survey's machine and the game's title in place of `<48K|128K>` and `<game>`, whether either
+    is still the template's or already written (48K or 128K); the description stays as it is. Any other line is returned unchanged."""
+    m = TITLE.match(line)
+    if not m:
+        return line
+    mach = re.search(r'(?m)^Machine\s*:\s*(48K|128K)\b', md or '')
+    name = title if m.group(1) == '<game>' and title else m.group(1)
+    return '# %s (%s, %s' % (name, mach.group(1) if mach and m.group(2).startswith('<') else m.group(2), m.group(3))
+
+
+def _inputs_line(ctx, md):
+    """`Inputs:` of the Next session line: each input's file name, sha256 first 12 and, for a recording, the frames the survey analysed."""
+    import hashlib
+    out = []
+    for key in ('snapshot', 'rzx'):
+        p = ctx['run'].get(key)
+        if not p or not os.path.isfile(p):
+            continue
+        h = hashlib.sha256(open(p, 'rb').read()).hexdigest()[:12]
+        out.append('%s sha256 %s' % (os.path.basename(p), h))
+    if not ctx['run'].get('rzx') and _machine_used(ctx):
+        out.append('no recording (the machine played)')
+    fr = re.search(r'(?m)^- (\d+) frames analysed', md or '')
+    if fr:
+        out.append('%s frames surveyed' % fr.group(1))
+    return ', '.join(out) or 'not yet (stage 0)'
 
 
 def _note_line(text, key):
@@ -762,7 +838,7 @@ def _a0_verdict(ctx):
     except (OSError, ValueError):
         return 'the survey wrote no survey.md / survey.json under %s (see its log)' % d
     mode = js.get('mode')
-    if mode in ('unsupported-hardware', 'unreadable-snapshot'):
+    if mode in ('unsupported-hardware', 'unreadable-snapshot', 'not-a-snapshot'):
         raise Need('the survey refused the snapshot: %s' % js.get('outcome', mode))
     if mode == 'recognition-only':
         raise Need('known engine `%s`: this is not a new game. `python nexclash.py auto <SNAPSHOT> --rzx <RECORDING>` builds it. '
@@ -811,15 +887,27 @@ def _a0_verdict(ctx):
                        'then `check --rzx FILE`.')
         done.append('OPEN CALLS (GATE %s): %d never seen running, each on its `- Open call` line in the notes (B1 gives each its '
                     'disposition); %d machine-played (survey/%s).' % (gate.group(1), len(low), len(items) - len(low), OPEN_FILE))
+    risk = pace_risk(js)
+    if risk:
+        rep.append(risk)
+        done.append(risk)
     ctx['pass_report'] = done
     return None
 
 
+A0_TODO = ('the survey is done; what is left is the A0 notes, yours to write. Open games/%s.md: %s. '
+           'Write the moving figures you saw in the preview, the GATE line, `Decision: suitable` (or not, and why) and the '
+           'survey\'s routines, pacing and leads under Observations; then `check` again (free: no step runs again)')
+
+
 def _a0_notes(ctx):
     _a0_fill(ctx)
-    why = _notes_unfilled(ctx, S0_SECTIONS)
+    why = _notes_unfilled(ctx, S0_SECTIONS, limit=12)
     if why:
-        return why
+        later = len(placeholder_lines(_notes(ctx) or '')) - len(placeholder_lines(_notes(ctx) or '', S0_SECTIONS))
+        return A0_TODO % (ctx['slug'], why[0].lower() + why[1:] + (
+            '; %d more template line%s in the title and later sections are checked at stage close: fill them in the same edit'
+            % (later, '' if later == 1 else 's') if later > 0 else ''))
     notes = _notes(ctx)
     if not _note_line(notes, 'Decision').lower().startswith('suitable'):
         return 'the Suitability section needs a line `Decision: suitable` (or `not suitable: why`, `needs a recording: what`)'
@@ -835,6 +923,9 @@ def _a0_notes(ctx):
                 'are checked too at stage close: write what you know, else `not yet (stage 0)`, in place of each `<...>` '
                 '(the angle brackets go too)' % rest)
     return _notes_form(ctx)
+
+
+_a0_notes.notes = True                  # `check` says NOTES TO FILL for it, not FAIL: the runs are done
 
 
 def _notes_form(ctx):
@@ -1361,6 +1452,18 @@ def _b2_record(ctx):
     return None
 
 
+CARD_BUDGET_STEP = 'technique cards keep their 600-word budget (a card edit of this stage is caught here, not at B3)'
+
+
+def _card_budget(ctx, cards=None):
+    """B1 / B2: a lesson row added to a card can push it over its size budget unseen until B3's doccheck."""
+    import techindex
+    over = techindex.over_budget(cards)
+    if over:
+        return '%s; shorten the card or put the lesson in a kb entry (docs/kb/lessons), never raise the budget' % '; '.join(over[:3])
+    return None
+
+
 def _no_stray(ctx):
     """RESUME.md in the checkout fails the own-files scan and stops `contribute`: it lives in the runner folder."""
     if _exists(ctx, 'RESUME.md'):
@@ -1674,6 +1777,7 @@ def b1(ctx):
             Step('every open call (A0, level below machine-played) has `Disposition: entry | own-site | fallback` and its evidence; '
                  '`not safe` stops for the user', fn=_open_disposed),
             Step('`python selftest.py --rules` names no line of your own files (hardware addresses come from nexclash/hwaddr.py)', fn=_own_rules),
+            Step(CARD_BUDGET_STEP, fn=_card_budget),
             Step('your engine accepts the runner\'s snapshot, as `auto` will pick it (a file test: a refusal here counts no attempt)', fn=_b1_accepts),
             Step(IM2_STEP + ' (the hook source, before the build)', fn=lambda c: _im2_vector(c, reports=False)),
             Step(RECORDING_STEP, fn=_recording),
@@ -1726,6 +1830,7 @@ def b2(ctx):
     return [Step(DRY_STEP + ', on the original snapshot', fn=_b2_dry),
             Step('games/<slug>.md has a `Blitter evaluation:` line with numbers', fn=_b2_notes),
             Step('`python selftest.py --rules` names no line of your own files', fn=_own_rules),
+            Step(CARD_BUDGET_STEP, fn=_card_budget),
             Step('docs/records/<slug>.json exists and has a `verify` recipe (a record without one only rebuilds)', fn=_b2_record),
             Step(RECORDING_STEP, fn=_recording),
             Step('each approved default (A1 step 3) is met, from evidence, or named `- Default N: not covered: <why>` in the notes',
@@ -2291,9 +2396,11 @@ def b3(ctx):
         return [Step('the open calls keep their B1 dispositions in the notes (the hand-in shows what was never seen running)', fn=_open_disposed),
                 Step(COVERAGE_STEP, fn=_coverage),
                 Step(LOOK_OWED_STEP, fn=_look_owed_gate),
-                Step('%s selftest.py --game <slug> --verify --stamp   (prints `stamped: <slug> (verified)` and SELFTEST PASSED)' % PY,
-                     argv=['selftest.py', '--game', s, '--verify', '--stamp'],
-                     need=['stamped: %s (verified)' % s, 'SELFTEST PASSED']), _finish_proof_step(ctx)]
+                _finish_proof_step(ctx),         # the proof is a verify field of the record: made first, so ONE stamp covers it
+                Step('%s selftest.py --game <slug> --verify --stamp --recording   (the full replay of the recording, not the proof; '
+                     'prints `stamped: <slug> (verified)` and SELFTEST PASSED)' % PY,
+                     argv=['selftest.py', '--game', s, '--verify', '--stamp', '--recording'],
+                     need=['stamped: %s (verified)' % s, 'SELFTEST PASSED'], env=_ref_env(ctx))]
     _need_inputs(ctx)
     _need_record(ctx)
     checks = [('doccheck', ['tools/doccheck.py']), ('learncheck', ['tools/learncheck.py']), ('rules', ['selftest.py', '--rules']),
@@ -2657,6 +2764,12 @@ def _progress(log):
     return run_logged.progress_text(Path(log), info['started']) if info else 'no status yet'
 
 
+def kept_line(i):
+    """The RUNNING line's word on resuming: a stage longer than one call goes on where it is, never from the start."""
+    return ('; the next `check` goes on with this step where it is%s' % (
+        ', and steps 1-%d stay done (none runs again)' % i if i > 1 else ', and step 1 stays done' if i == 1 else ''))
+
+
 def _wait_advice(folder, waited):
     """What to do while a long step runs. Each check an assistant makes re-reads its whole conversation, so one long wait is
     cheaper than several short ones; the user's own view of progress (`watch`) costs the assistant nothing."""
@@ -2713,6 +2826,34 @@ def _fail_line(lines, default):
         if re.search(r'FAIL|Error|MISMATCH|mismatch|Traceback', l):
             return l.strip()[:200]
     return lines[-1].strip()[:200] if lines else default
+
+
+CRASHES = ('AttributeError', 'TypeError', 'KeyError', 'IndexError', 'NameError', 'UnboundLocalError', 'ZeroDivisionError',
+           'RecursionError', 'ModuleNotFoundError', 'ImportError')   # a bug, never a check's own verdict (those print FAIL / raise ValueError)
+
+
+def toolkit_crash(lines, slug, root=None):
+    """-> 'Error: text (file:line)' when the log ends in a Python crash inside the toolkit's own code (not the game's own
+    files, OWN_FILES), else None. Such a fail is the toolkit's fault: `check` counts it as no attempt.
+    The deepest frame inside the checkout decides; frames in libraries or outside the checkout are skipped."""
+    root = os.path.normcase(os.path.abspath(root or ROOT))
+    tb = [i for i, l in enumerate(lines) if l.startswith('Traceback')]
+    if not tb:
+        return None
+    tail = lines[tb[-1] + 1:]
+    exc = [l for l in tail if l.strip() and not l.startswith((' ', '\t'))]
+    if not exc or exc[-1].split(':')[0].split('.')[-1] not in CRASHES:
+        return None
+    mine = None
+    for l in tail:
+        m = re.match(r'\s*File "(.+?)", line (\d+)', l)
+        if m and not m.group(1).startswith('<'):
+            f = os.path.normcase(os.path.abspath(m.group(1)))
+            if f.startswith(root + os.sep):
+                mine = (os.path.relpath(f, root).replace(os.sep, '/'), m.group(2))
+    if mine is None or own_file(mine[0], slug):
+        return None
+    return '%s (%s:%s)' % (exc[-1].strip()[:160], mine[0], mine[1])
 
 
 def blocked_warn(slug, argv, root=None):
@@ -2870,6 +3011,15 @@ def _converted_game(snapshot):
     return None
 
 
+def _tape_line(path):
+    """-> nexclash.survey's line for a tape given as the snapshot (init and check refuse it: the survey reads no tape), else None."""
+    if not path:
+        return None
+    sys.path.insert(0, ROOT)
+    from nexclash.survey import tape_advice
+    return tape_advice(path)
+
+
 def cmd_init(a, stages):
     t0 = time.time()
     folder = a.dir
@@ -2903,15 +3053,23 @@ def cmd_init(a, stages):
         if getattr(a, key, None) and not os.path.isfile(getattr(a, key)):
             print('init: the %s %s is not a file' % (what, getattr(a, key)))
             return 2
+    tape = _tape_line(a.snapshot)
+    if tape:
+        print('init: %s. Nothing was created here.' % tape)
+        return 2
+    adopt = getattr(a, 'adopt', False)
+    if adopt and (a.path != 'maintainer' or start == next(iter(stages))):
+        print('init: --adopt is the maintainer path for a game already on the branch: give --path maintainer and --start B1 (or later)')
+        return 2
     known = _converted_game(a.snapshot) if a.snapshot and a.path != 'maintainer' else None
     if known:
         print('init: this snapshot is the game the toolkit already converts (%s). No survey is needed: python nexclash.py patch %s '
               'makes your .nxc (add --nex for the .nex files). Nothing was created here.' % (known, a.snapshot))
         return 2
     why = _slug_taken(a.slug)
-    if why:
+    if why and not adopt:
         print('init: the name %s %s. Give a longer one after `init`, such as %s_48k for a 48K edition (or `python nexclash.py auto` '
-              'if this IS that game)' % (a.slug, why, a.slug))
+              'if this IS that game; a maintainer resuming it on its branch: `--path maintainer --start B1 --adopt`)' % (a.slug, why, a.slug))
         return 2
     os.makedirs(folder, exist_ok=True)
     run = {'game': a.slug, 'path': a.path, 'stage': start, 'attempts': {k: 0 for k in stages}, 'fails': {},
@@ -2921,6 +3079,8 @@ def cmd_init(a, stages):
         run['clean'] = os.path.abspath(a.clean)
     if a.name:
         run['name'] = a.name
+    if adopt:
+        run['adopted'] = bool(why)                   # the record or engine was already there (resumed on its branch)
     if getattr(a, 'assistant', None) or getattr(a, 'model', None):
         ses, why = new_session(run, a.assistant, a.model)
         if why:
@@ -3044,6 +3204,9 @@ def cmd_check(a, stages):
             if not os.path.isfile(getattr(a, key)):
                 print('check: --%s %s: no such file' % (key, getattr(a, key)))
                 return 2
+            if key == 'snapshot' and _tape_line(a.snapshot):
+                print('check: --snapshot %s. Nothing was changed or counted' % _tape_line(a.snapshot))
+                return 2
             if run.get(key) != os.path.abspath(getattr(a, key)) and run['stage'] == 'A0' and key != 'clean':
                 run.get('once', {}).pop('A0', None)          # new evidence: the survey (a once step) runs again
                 run['pending'] = None
@@ -3105,8 +3268,8 @@ def cmd_check(a, stages):
             return parked(e)
         if res == 'running':
             save(a.dir, run)
-            return done(124, 'RUNNING %s: step %d of %d still running (%s); no attempt is counted. %s'
-                        % (stage, i + 1, len(steps), _progress(log), _wait_advice(a.dir, a.timeout)), result='RUNNING')
+            return done(124, 'RUNNING %s: step %d of %d still running (%s); no attempt is counted%s. %s'
+                        % (stage, i + 1, len(steps), _progress(log), kept_line(i), _wait_advice(a.dir, a.timeout)), result='RUNNING')
         if res == 'killed':
             save(a.dir, run)
             return done(124, 'KILLED %s: step %d of %d: %s. Not counted as an attempt; run check again (it starts the step once more)'
@@ -3115,7 +3278,17 @@ def cmd_check(a, stages):
             where_log = ' (log: %s)' % log if step.argv else ''
             if not step.argv:                    # a file or text test: nothing was run, so nothing is counted or parked
                 save(a.dir, run)
+                if getattr(step.fn, 'notes', False):                   # the survey is done: what is left is the agent's to write
+                    return done(1, 'NOTES TO FILL %s (not a failure; the runs are done and kept): %s  [not counted]' % (stage, line),
+                                line=line, tail=tail, result='FAIL')
                 return done(1, 'FAIL %s: %s  [not counted: a notes or file test, not a run; steps that passed are kept]' % (stage, line), line=line, tail=tail, result='FAIL')
+            crash = toolkit_crash(tail, run['game'])
+            if crash:                            # the toolkit's own bug: never the game's attempt
+                save(a.dir, run)
+                return done(1, 'TOOLKIT FAULT %s: step %d of %d crashed inside the toolkit: %s%s  [not counted: no attempt is spent '
+                            'on a toolkit bug]. Report it with the log; `check` runs the step again, so first change what it was given '
+                            '(another snapshot or recording) or wait for a toolkit fix' % (stage, i + 1, len(steps), crash, where_log),
+                            line=crash, tail=tail, result='TOOLKIT FAULT')
             run['attempts'][stage] = attempt
             fails = run['fails'].setdefault(stage, [])
             same = bool(fails) and fails[-1] == line
@@ -4366,6 +4539,15 @@ def selfcheck_user():
             with contextlib.redirect_stdout(io.StringIO()):
                 code13 = cmd_init(ns13, STAGES)
             want(code13 == 0 and os.path.exists(os.path.join(run13, 'RUN.json')), 'init: an unknown snapshot was refused')
+            got13 = []                                   # a game already on the branch: refused, unless a maintainer adopts it
+            for k13, (path13, start13, adopt13) in enumerate((('maintainer', 'B1', False), ('maintainer', 'B1', True),
+                                                             ('contributor', 'B1', True), ('maintainer', None, True))):
+                ns = argparse.Namespace(dir=os.path.join(run13, 'a%d' % k13), slug='zed', snapshot=None, rzx=None, name=None,
+                                        path=path13, start=start13, assistant=None, model=None, adopt=adopt13)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    got13.append(cmd_init(ns, STAGES))
+            want(got13 == [2, 0, 2, 2] and (load(os.path.join(run13, 'a1')) or {}).get('adopted') is True,
+                 'init --adopt: a taken game on the maintainer path: %r' % got13)
         finally:
             globals()['ROOT'] = saved13
             shutil.rmtree(t13, ignore_errors=True)
@@ -4515,9 +4697,38 @@ def selfcheck_path():
         msg = _a0_notes(ctx) or ''
         got = open(os.path.join(t, 'games', 'zed.md'), encoding='utf-8').read()
         want('- Open call 41000 -> 50000 (0xA028 -> 0xC350): none.' in got and '<site>' not in got and '- Machine-played calls: 1' in got
-             and '48K; PC 32955 (0x80BB); IM 1' in got and 'Plain: zed.nex: tail at 0x5B00' in got and '# <game> (48K,' in got,
+             and '48K; PC 32955 (0x80BB); IM 1' in got and 'Plain: zed.nex: tail at 0x5B00' in got and '# g (48K,' in got
+             and 'Stage: A0 (survey and suitability) closes' in got and 'Start-state warnings' not in got,
              'A0: the runner did not fill the template lines it knows: ' + got[:900])
         want(re.search(r'line \d+: ', msg) and 'not yet (stage N)' in msg, 'A0: the template message names no line: ' + msg)
+        # the message after the survey says what to write, not that something failed; it counts the later lines too
+        want(msg.startswith('the survey is done') and 'more template line' in msg and 'Decision: suitable' in msg,
+             'A0: the notes message does not say plainly what to fill: ' + msg[:300])
+        # the title fill works on the template's line and on one already written for 48K or 128K, never on the agent's words
+        for line, md_, name, wanted in (('# <game> (<48K|128K>, <what>)', 'Machine   : 128K', 'Zed', '# Zed (128K, <what>)'),
+                                        ('# <game> (128K, <what>)', 'Machine   : 128K', 'Zed', '# Zed (128K, <what>)'),
+                                        ('# <game> (48K, a maze)', '', 'Zed', '# Zed (48K, a maze)'),
+                                        ('# Zed Two (48K, a maze)', 'Machine   : 128K', 'Q', '# Zed Two (48K, a maze)'),
+                                        ('# <game> (<48K|128K>, x)', '', '', '# <game> (<48K|128K>, x)'),
+                                        ('## Next session', 'Machine   : 48K', 'Q', '## Next session')):
+            want(_fill_title(line, md_, name) == wanted, 'A0 title fill: %r -> %r' % (line, _fill_title(line, md_, name)))
+        # the survey's snapshot warnings become one notes line the agent must answer (a placeholder in the A0 section)
+        open(os.path.join(t, 'games', 'zed.md'), 'w', encoding='utf-8').write(template)
+        with open(os.path.join(ctx['rundir'], 'survey', 'survey.md'), 'w') as f:
+            f.write('# Survey\nMachine   : 128K\nPC        : 7997 (0x1F3D) - ROM PAUSE (key wait)\nInterrupts: IM 1, EI, I = 0x3F\n'
+                    'Stack     : SP 25195 (0x626B); top words 1B76\nBorder    : 1\nWARNING   : loader snapshot: BASIC runs (PC in ROM). The '
+                    'game starts at a USR target\nWARNING   : snapshot may be taken mid bank swap: BANKM says 2. Name addresses by bank\n')
+        msg = _a0_notes(ctx) or ''
+        got = open(os.path.join(t, 'games', 'zed.md'), encoding='utf-8').read()
+        want('- Start-state warnings (survey): loader snapshot: BASIC runs (PC in ROM) | snapshot may be taken mid bank swap: BANKM '
+             'says 2. Handled by: <' in got and 'Start-state warnings' in msg and '# g (128K,' in got,
+             'A0: the start-state warnings are not a line to answer: %s | %s' % (got[400:900], msg[:200]))
+        want(start_warnings('WARNING   : none\n') == [] and pace_risk({'findings': {'pacing': 'interrupts on'}}) is None
+             and 'no interrupt was accepted' in (pace_risk({'findings': {'pacing': 'no interrupts'}}) or '')
+             and '110 accepted in 15591 frames' in (pace_risk({'frames': 15591, 'findings': {'pacing': 'interrupts on',
+                                                                                            'interrupts_accepted': 110,
+                                                                                            'interrupts_mostly_off': True}}) or ''),
+             'A0: the pacing risk line')
         want('- Approved:' not in template, 'the notes template still has an Approved line for A0 to fill (A1 writes it)')
         for q, body in saved:
             open(q, 'w', encoding='utf-8').write(body)
@@ -4626,6 +4837,19 @@ def selfcheck_path():
              'mkrecord: a views regeneration is not behind --views')
         want(rx['name'] == 'zed' and rx['verify']['rzx'] == ['zed.rzx'] and all(k in ex for k in re.findall(r'(?m)^  (\w+)[:,]', mkrecord.__doc__) if k != 'pok')
              and '--example' in (need(_need_record, dict(ctx, rundir=ctx['rundir'])) or ''), 'mkrecord --example: the example SPEC is incomplete')
+        ro = os.path.join(t, 'ro_snap.z80')                     # a read-only source: staged twice, the copy stays writable
+        open(ro, 'wb').write(b'made-up bytes')
+        os.chmod(ro, stat.S_IREAD)
+        sp = {'name': 'zed', 'snapshot': [ro, 'n'], 'recordings': [[ro, 'zed.rzx', 'r']]}
+        try:
+            mkrecord.stage(sp, os.path.join(t, 'ref'))
+            mkrecord.stage(sp, os.path.join(t, 'ref'))
+            staged = os.stat(os.path.join(t, 'ref', 'zed', 'zed.z80')).st_mode & stat.S_IWRITE
+        except OSError as e:
+            staged = e
+        finally:
+            os.chmod(ro, stat.S_IREAD | stat.S_IWRITE)
+        want(staged is not None and not isinstance(staged, OSError) and staged, 'mkrecord: a read-only snapshot staged twice: %r' % staged)
         open(os.path.join(t, 'RESUME.md'), 'w').close()
         want('RESUME.md' in (_no_stray(ctx) or ''), 'RESUME.md in the checkout passed')
     finally:
@@ -4645,6 +4869,34 @@ def selfcheck_path():
     want(any(s_.fn is _open_disposed for s_ in b1(dict(c3, stage='B1'))) and any(s_.fn is _open_disposed for s_ in b3(c3)) and
          any(s_.fn is _open_disposed for s_ in b3(dict(c3, run=dict(c3['run'], path='maintainer')))),
          'B1 / B3 do not test the open calls\' dispositions')
+    rt = tempfile.mkdtemp(prefix='runner_ref_')                       # maintainer: the run folder's reference answers it
+    saved_ref = os.environ.pop('NEXCLASH_REFERENCE', None)
+    try:
+        mc = {'slug': 'zed', 'rundir': rt, 'run': {'path': 'maintainer'}}
+        try:
+            _need_reference(mc)
+            asked = False
+        except Need:
+            asked = True
+        os.makedirs(os.path.join(rt, 'reference', 'zed'))
+        _need_reference(mc)
+        want(asked and _ref_env(mc) == {'NEXCLASH_REFERENCE': os.path.join(rt, 'reference')},
+             'maintainer: the run folder\'s reference does not answer NEXCLASH_REFERENCE: %r %r' % (asked, _ref_env(mc)))
+    except Need as e:
+        want(False, 'maintainer: asked for NEXCLASH_REFERENCE with the run folder\'s reference there: %s' % e)
+    finally:
+        if saved_ref is not None:
+            os.environ['NEXCLASH_REFERENCE'] = saved_ref
+        shutil.rmtree(rt, ignore_errors=True)
+    big = '```json\n{}\n```\n' + 'word ' * 601
+    want(any(s_.fn is _card_budget for s_ in b1(dict(c3, stage='B1'))) and _card_budget(c3, {'patch.big.md': big})
+         and '601 words' in _card_budget(c3, {'patch.big.md': big}) and _card_budget(c3, {'patch.ok.md': big[:-10]}) is None
+         and _card_budget(c3) is None, 'B1 / B2: a card over its 600 words is not caught: %r' % _card_budget(c3, {'patch.big.md': big}))
+    m3 = [s_.argv for s_ in b3(dict(c3, run=dict(c3['run'], path='maintainer'))) if s_.argv]     # the proof changes a verify
+    fp3 = [i for i, a_ in enumerate(m3) if a_[:2] == ['-m', 'nexclash.finproof']]                # field: made before the stamp
+    st3 = [i for i, a_ in enumerate(m3) if '--stamp' in a_]
+    want(fp3 and st3 and fp3[0] < st3[0] and '--recording' in m3[st3[0]], 'B3 maintainer: the finish proof after the stamp, or the stamp '
+         'replays the proof: %r' % m3)
     want([s_.argv[:3] for s_ in a0(dict(c3, stage='A0')) if s_.argv][1] == ['-m', 'nexclash.discover', 'aim'],
          'A0 with a recording does not aim the machine at unreached sites after the survey')
     # fail lines: the exception line after a traceback, never a docstring line; usage text is said so
@@ -4679,6 +4931,8 @@ def selfcheck_path():
         want(code == 124 and load(tmp)['pending'] and load(tmp)['pending'].get('pid'), 'a slow step did not leave `pending` saved: %s' % text)
         code, text = go('check', '--timeout', '1')
         want(code == 124 and 'elapsed' in text, 'the running line has no elapsed time: ' + text)
+        want('goes on with this step where it is, and step 1 stays done' in text and kept_line(0).endswith('where it is')
+             and 'steps 1-3 stay done' in kept_line(3), 'the running line does not say the stage resumes: ' + text)
         import hashlib
         with __import__('tempfile').TemporaryDirectory() as zroot:      # a release zip: the own-files test reads MANIFEST.json
             os.makedirs(os.path.join(zroot, 'nexclash'))
@@ -4801,6 +5055,62 @@ def selfcheck_path():
     finally:
         globals()['CHECK_MIN_START'] = 30
         shutil.rmtree(tmp, ignore_errors=True)
+    # a crash inside the toolkit's own code is no attempt, twice in a row too; the game's own module crashing is one
+    saved_root, tmp = globals()['ROOT'], tempfile.mkdtemp(prefix='runner_selfcheck_')
+    try:
+        for name in ('nexclash/shared', 'tools/probes/zed_probe'):               # shared code, and a file of the game's own
+            os.makedirs(os.path.dirname(os.path.join(tmp, name)), exist_ok=True)
+            open(os.path.join(tmp, name + '.py'), 'w').write('def go(x):\n    return x.ram\n\ngo(None)\n')
+        shutil.copyfile(os.path.join(saved_root, 'tools', 'run_logged.py'), os.path.join(tmp, 'tools', 'run_logged.py'))
+        which = {'mod': 'nexclash/shared'}
+        stages = {'F1': Stage('F1', lambda c: [Step('crash', argv=[os.path.join(tmp, which['mod'] + '.py')])], text='t\n## EXIT line\nx\n')}
+        globals()['ROOT'] = tmp
+        rd = tempfile.mkdtemp(prefix='runner_selfcheck_')        # the run folder outside the checkout, as init wants
+
+        def go(*argv):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = main(['-d', rd] + list(argv), stages=stages)
+            return code, buf.getvalue().strip()
+        go('init', 'zed')
+        for _ in range(2):
+            code, text = go('check', '--timeout', '30')
+        run = load(rd)
+        want(code == 1 and text.startswith('TOOLKIT FAULT F1') and 'nexclash/shared.py:2' in text and run['attempts']['F1'] == 0
+             and not run['parked'] and "'NoneType' object has no attribute 'ram'" in text,
+             'a toolkit crash counted as an attempt or parked: %s %s' % (code, text[:300]))
+        which['mod'] = 'tools/probes/zed_probe'
+        code, text = go('check', '--timeout', '30')
+        want(code == 1 and '[counted: failed attempt 1' in text, 'a crash in the game\'s own module was not counted: ' + text[:200])
+        tb = ['Traceback (most recent call last):', '  File "%s", line 9, in f' % os.path.join(tmp, 'nexclash', 'shared.py')]
+        want(toolkit_crash(tb + ['ValueError: original bytes differ'], 'zed', tmp) is None
+             and toolkit_crash(tb + ['KeyError: 5'], 'zed', tmp) == 'KeyError: 5 (nexclash/shared.py:9)'
+             and toolkit_crash(['  File "/elsewhere/x.py", line 1, in f', 'KeyError: 5'], 'zed', tmp) is None
+             and toolkit_crash(['Traceback (most recent call last):', '  File "/elsewhere/x.py", line 1', 'KeyError: 5'], 'zed', tmp) is None,
+             'toolkit_crash: a refusal, a crash outside the checkout or a log with no traceback read as a toolkit fault')
+    except Exception as e:
+        bad.append('runner crashed: %r' % e)
+    finally:
+        globals()['ROOT'] = saved_root
+        shutil.rmtree(tmp, ignore_errors=True)
+        shutil.rmtree(rd, ignore_errors=True)
+    # a tape where a snapshot belongs is refused at init (nothing made) and at check --snapshot, with what to give instead
+    t2 = tempfile.mkdtemp(prefix='runner_selfcheck_')
+    try:
+        tape, tzx = os.path.join(t2, 'Some Game.tap'), os.path.join(t2, 'other.z80')
+        open(tape, 'wb').write(bytes([19, 0, 0]) + bytes(19))
+        open(tzx, 'wb').write(b'ZXTape!\x1a\x01\x14')
+        with contextlib.redirect_stdout(io.StringIO()) as o:
+            c1 = main(['-d', os.path.join(t2, 'a'), 'init', '--snapshot', tape])
+            c2 = main(['-d', os.path.join(t2, 'b'), 'init', 'zed', '--snapshot', tzx])
+            main(['-d', os.path.join(t2, 'c'), 'init', 'zed'])
+            c3 = main(['-d', os.path.join(t2, 'c'), 'check', '--snapshot', tape])
+        out = o.getvalue()
+        want(c1 == c2 == c3 == 2 and not load(os.path.join(t2, 'a')) and not load(os.path.join(t2, 'b'))
+             and not (load(os.path.join(t2, 'c')) or {}).get('snapshot') and out.count('is a tape, not a snapshot') == 3
+             and 'nexclash.tape2snap' in out, 'a tape given as the snapshot was accepted: ' + out[:300])
+    finally:
+        shutil.rmtree(t2, ignore_errors=True)
     t2 = tempfile.mkdtemp(prefix='runner_selfcheck_')
     try:
         with contextlib.redirect_stdout(io.StringIO()) as o:
@@ -4858,6 +5168,8 @@ def main(argv=None, stages=None):
     p.add_argument('--path', choices=('contributor', 'maintainer'), default='contributor')
     p.add_argument('--start', help='first stage (default A0, the true beginning); a maintainer who already has games/<slug>.md, the sites '
                    'and a branch starts at B1')
+    p.add_argument('--adopt', action='store_true', help='maintainer path, --start B1 or later: resume a game whose record or engine '
+                   'already exists on this branch (init refuses a taken name otherwise)')
     p.add_argument('--snapshot')
     p.add_argument('--rzx')
     p.add_argument('--clean', help='a clean dump of the game (not from a recording): A0 compares the code with a snapshot taken from '

@@ -218,7 +218,8 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     schedule (schedule()) or a list held throughout. watch: addresses whose executions are counted. st: the Next model's state
     (NR 7 speed, MMU) or None (the original at 3.5 MHz). hook_code(pc, st) -> True for hook code (default: slot 0/1
     mapped to RAM, or the build's bytes in the alt ROM). on_frame(frame, counts) at each frame's end (before its interrupt);
-    True stops the run. -> dict(counts, busy, idle, hooks {entry: [calls, cycles, cycles by speed]}, dma, frames).
+    True stops the run; it may append rows to a schedule list, read from the next frame on (the bulk look presses the start
+    keys again). -> dict(counts, busy, idle, hooks {entry: [calls, cycles, cycles by speed]}, dma, frames).
     LD A,I / LD A,R read P/V = 0 (the IFF2 quirk) exactly when this loop takes an interrupt right after them, on this
     loop's clock: skoolkit's own test uses its T counter, which the Next model's speeds and the phase do not follow."""
     R, mem, ops = sim.registers, sim.memory, sim.opcodes
@@ -276,8 +277,8 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 dc = (R[25] - t0) * MULT[sp]
                 cyc[0] += dc
                 busy += dc
-                if in_hook:
-                    h = hooks[inside[0]]
+                if in_hook:                                     # setdefault: a hook may span the warm-up's end,
+                    h = hooks.setdefault(inside[0], [0, 0, [0, 0, 0, 0]])   # which clears hooks mid-call
                     h[1] += dc
                     h[2][sp] += dc
             if cyc[0] >= next_int:

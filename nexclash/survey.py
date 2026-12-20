@@ -53,6 +53,7 @@ class PlotTracker:
         self.pix = collections.Counter()      # routine -> pixel bytes written (bitmap 0x4000-0x57FF)
         self.attr = collections.Counter()     # routine -> attribute bytes written
         self.block = collections.Counter()    # routine -> screen bytes written by LDIR/LDI/PUSH...
+        self.blockpix = collections.Counter() # the same, pixel bytes only (the share of pixel_bytes: attributes never count)
         self.calls = collections.defaultdict(collections.Counter)    # target -> caller pc -> calls
         self.parents = collections.defaultdict(collections.Counter)  # target -> enclosing routine -> calls
         self.tcost = collections.defaultdict(list)                   # target -> T per call (sampled)
@@ -139,6 +140,8 @@ class PlotTracker:
         op = mem[pc]
         if op in PUSHES or (op == 0xED and (0xED, mem[(pc + 1) & 0xFFFF]) in BLOCK):
             self.block[r] += 1
+            if a < 0x5800:
+                self.blockpix[r] += 1
 
 
 class Multi:
@@ -224,12 +227,31 @@ def figure_activity(pixframe, n, window=50, busy=24, need=4):
     return {'verdict': verdict, 'live': round(share, 3), 'still': still, 'seconds': secs}
 
 
-def figure_line(fa, rom_share, recorded):
-    """The survey's "Moving figures" finding from figure_activity()'s result: a WARNING, never a decision."""
+COPIER_SHARE = 0.6       # one copier writes this share of the pixel bytes or more: the redraw rate is the copied view
+
+
+def lead_copier(routines):
+    """-> (routine, share of the pixel bytes) of the top pixel writer when it is a copier (its role) writing COPIER_SHARE or
+    more of them, else None."""
+    ints = [r for r in routines if isinstance(r['routine'], int)]
+    tot = sum(r['pixel_bytes'] for r in ints) or 1
+    lead = max(ints, key=lambda r: r['pixel_bytes'], default=None)
+    if lead and 'copier' in (lead.get('role') or '') and lead['pixel_bytes'] >= COPIER_SHARE * tot:
+        return lead['routine'], lead['pixel_bytes'] / tot
+    return None
+
+
+def figure_line(fa, rom_share, recorded, copier=None):
+    """The survey's "Moving figures" finding from figure_activity()'s result: a WARNING, never a decision. copier: lead_copier()'s
+    (routine, share): the redraw rate then counts the copied view, moving figures or not, so 'likely' says so."""
     basis = ('pixel memory was redrawn through %d%% of the %d seconds analysed (4+ frames a second with 24+ pixel '
              'bytes each), longest still stretch %d s' % (100 * fa['live'], fa['seconds'], fa['still']))
     if rom_share >= 0.25:
         basis += '; %d%% of the pixel bytes were written by ROM code (PRINT / PLOT)' % (100 * rom_share)
+    if copier and fa['verdict'] == 'likely':
+        basis += ('; the redraw rate alone: %s copies %d%% of the pixel bytes, so it counts the view being copied whether or '
+                  'not figures move in it (a wireframe or scrolling view reads the same): find the figures in preview.png' % (
+                      _h(copier[0]), 100 * copier[1]))
     look = ('Look at preview.png and at the game itself BEFORE any design work. No figure moves in play (a text '
             'adventure, still pictures): there is nothing to turn into sprites - stop at stage 0, write "not suitable: '
             'no moving figures" with this line in games/<game>.md and tell the user. The same numbers come from a '
@@ -242,6 +264,39 @@ def figure_line(fa, rom_share, recorded):
                                                              basis, look)
 
 
+MOSTLY_ON = 0.5          # interrupts accepted in fewer than half the frames: they are mostly off
+
+
+def interrupts_off_line(count, n):
+    """The survey's WARNING when interrupts were accepted in fewer than half the frames (none at all has its own Pacing line)."""
+    return ('- WARNING: interrupts mostly off: %d accepted in %d frames (%.1f%%). The frame interrupt does not pace this game, so '
+            'its speed is its own code\'s run time: hook time slows it directly, and no interrupt count can measure its pace. B2 '
+            'measures pace per game pass: `- Pace pass: 0xADDR` in the notes names code it runs once a pass (card '
+            'detect.pacing-structure); A1 names the risk.' % (count, n, 100.0 * count / max(1, n)))
+
+
+SIZE_CLASSES = ((8, 'one cell or glyph a call (a printer or a cell plotter?)'), (256, 'figure-sized writes (a plotter?)'),
+                (2048, 'a strip or panel a call (a scroller, a panel or a large figure?)'),
+                (1 << 30, 'screen-sized writes a call (a copier or a clear?)'))
+
+
+def unknown_lead(r, spans=()):
+    """The role basis of a pixel writer no code signature matched: still no role, but a lead from its own counts, the
+    pixel bytes it writes a call (sized as a cell, a figure, a strip or the screen) and the data it reads most."""
+    per = r['pixel_bytes'] / max(1, r.get('calls') or 0)
+    size = next(t for lim, t in SIZE_CLASSES if per <= lim)
+    lead = 'no role signature matched (read the code); lead from the counts: %d pixel bytes a call, %s' % (per, size)
+    if spans:
+        lead += ', reads most from 0x%04X-0x%04X' % spans[0][:2]
+    return lead
+
+
+def block_pixel_bytes(r):
+    """Pixel bytes a routine wrote by block copy (LDIR / LDI / PUSH): at most its pixel_bytes. Older survey.json files count
+    attribute bytes too (a copier of pixels and attributes read over 100%%), so their figure is capped."""
+    return min(r.get('block_copy_pixel_bytes', r.get('block_copy_bytes', 0)), r['pixel_bytes'])
+
+
 def findings(pt, it, n, routines):
     """Derived from the counts (no disassembly): rendering model, pacing, roles. -> (lines, dict).
     Heuristics: each line says what it rests on; check before relying on it (PLAYBOOK 2)."""
@@ -251,7 +306,8 @@ def findings(pt, it, n, routines):
     lead = max(ints, key=lambda r: r['pixel_bytes'], default=None)
     if lead and lead['pixel_bytes']:
         share, per = lead['pixel_bytes'] / tot, lead['pixel_bytes'] / max(1, lead['calls'])
-        if share >= 0.6 and lead['block_copy_bytes'] >= 0.6 * lead['pixel_bytes']:
+        blk = block_pixel_bytes(lead)
+        if share >= 0.6 and blk >= 0.6 * lead['pixel_bytes']:
             js['model'] = 'back buffer, block copy to the screen'
         elif share >= 0.6 and 7.5 <= per <= 8.5:
             js['model'] = 'cell copier (8 pixel bytes per call): figures are composed off screen, as cells or in a buffer'
@@ -260,9 +316,9 @@ def findings(pt, it, n, routines):
         else:
             js['model'] = 'several routines draw to the screen directly'
         out.append('- Rendering model: %s. Basis: %s writes %d%% of the pixel bytes, %d%% of them by block copy.'
-                   % (js['model'], _h(lead['routine']), 100 * share, 100 * lead['block_copy_bytes'] / lead['pixel_bytes']))
+                   % (js['model'], _h(lead['routine']), 100 * share, 100 * blk / lead['pixel_bytes']))
         if share >= 0.6:
-            if lead.get('role') in (None, 'unknown') and lead['block_copy_bytes'] >= 0.6 * lead['pixel_bytes']:
+            if lead.get('role') in (None, 'unknown') and blk >= 0.6 * lead['pixel_bytes']:
                 lead['role'], lead['role_basis'] = 'screen copier', 'most pixel bytes, by block copy'
             js['sources'] = {}
             for r in [lead['routine']] + [int(k) for k in lead['called_from_routines'] if k.isdigit()]:
@@ -276,6 +332,8 @@ def findings(pt, it, n, routines):
     for r in ints:
         if 'role' not in r:                           # no code signature was read (codescan.classify): never a guess
             r['role'] = 'attribute writer' if not r['pixel_bytes'] and r['attr_bytes'] else 'unknown'
+        if r['role'] == 'unknown' and r['pixel_bytes']:
+            r['role_basis'] = unknown_lead(r, _spans(pt.src.get(r['routine'], {}), top=1))
         if r['T_max'] and r['T_max'] > 20 * 69888:
             r['role'], r['role_basis'] = 'main loop (attribution blurred)', 'T max over 20 frames'
             out.append('- %s: T max %d is over 20 frames - the main loop or a wait inside it; its row is the '
@@ -286,6 +344,9 @@ def findings(pt, it, n, routines):
                    'that shows the role; "unknown" = no signature matched, read the code): %s.' % '; '.join(
                        '%s %s (%s)' % (_h(r['routine']), r['role'], r.get('role_basis', 'from the counts')) for r in named))
     js['interrupts_accepted'] = it.count
+    js['interrupts_mostly_off'] = it.count < MOSTLY_ON * n
+    if 0 < it.count < MOSTLY_ON * n:
+        out.append(interrupts_off_line(it.count, n))
     if it.count == 0:
         js['pacing'] = 'no interrupts'
         out.append('- Pacing: no interrupt was accepted in %d frames: the game runs with interrupts off, so nothing '
@@ -463,6 +524,23 @@ def hardware_name(snap):
     return 'unknown hardware (%s snapshot)' % getattr(snap, 'type', '?')
 
 
+TAPES = ('.tap', '.tzx', '.pzx')
+
+
+def tape_advice(path):
+    """-> the one line for a tape given where a snapshot belongs (by extension, or a TZX header), else None. Stage A0 and
+    tools/runner.py init both use it: a tape is never surveyed (SkoolKit reads no snapshot from it)."""
+    try:
+        head = open(path, 'rb').read(8)
+    except OSError:
+        head = b''
+    if not (path.lower().endswith(TAPES) or head.startswith(b'ZXTape!')):
+        return None
+    return ('%s is a tape, not a snapshot. Give a snapshot of the loaded game instead (.z80 / .sna / .szx): '
+            '`python -m nexclash.tape2snap TAPE -o GAME.z80` loads the tape and writes one; with a recording of the game, '
+            'its start state does as well (`python nexclash.py rzx extract R.rzx`)' % os.path.basename(path))
+
+
 def refusal(name, out, inputs, mode, message, log):
     """A snapshot the survey cannot analyse: write survey.md / survey.json with the one-line result and return them
     (main exits 2) instead of a traceback."""
@@ -533,7 +611,8 @@ def selfcheck():
         ram = {0xC000 >> 6: collections.Counter({0xB000: 64, 0x9000: 64}), 0x8000 >> 6: collections.Counter({0xA000: 99})}
     js_ = {}
     got = back_buffer_writers(FakePt, [{'routine': 0x9000, 'pixel_bytes': 100, 'block_copy_bytes': 90}], js_)
-    if [x['routine'] for x in js_['back_buffer_writers']] != [0xB000] or not got or '(0xB000) 64 bytes into 0xC000-0xC03F' not in got[0]:
+    if [x['routine'] for x in js_['back_buffer_writers']] != [0xB000] or not got or '(0xB000) 64 bytes into 0xC000-0xC03F' not in got[0] \
+            or 'plotter row may be a glyph' not in got[0]:
         bad.append('back buffer writers: %r %r' % (js_, got))
     if back_buffer_writers(FakePt, [{'routine': 0x9000, 'pixel_bytes': 100, 'block_copy_bytes': 10}], {}):
         bad.append('back buffer writers: a plotter (no block copy) was taken for a copier')
@@ -543,6 +622,7 @@ def selfcheck():
     got = back_buffer_writers(TwoCopiers, [{'routine': r, 'pixel_bytes': 100, 'block_copy_bytes': 90} for r in (0x9000, 0x9100)], {})
     if not got or got[0].count('copied by') != 2 or '(0xB000) 192 bytes into 0xC000-0xC23F' not in got[0] or 'outside any CALL' not in got[0]:
         bad.append('back buffer writers: per copier %r' % got)
+    bad += selfcheck_batch(t)
     for args, want in (((LONG + 1, None, False), True), ((LONG + 1, 5000, False), False), ((LONG + 1, None, True), False),
                        ((LONG, None, False), False)):
         if first_look(*args) is not want:
@@ -552,6 +632,81 @@ def selfcheck():
         fl[a] = 4
     if exec_ranges(fl, 4) != [[2, 5], [12, 12]] or exec_ranges(bytearray(4), 4) != []:
         bad.append('exec_ranges: %r' % exec_ranges(fl, 4))
+    return bad
+
+
+def selfcheck_batch(t):
+    """Made-up inputs for the bulk-batch faults -> failures: a tape is refused in one line; the block-copy share
+    never passes 100%; interrupts mostly off are flagged; a copier's redraw rate is named as such; an unknown writer gets a
+    lead from its counts; the snapshot inspection reads the ROM under an IM 2 table and warns the same for the same loader state."""
+    from types import SimpleNamespace
+    from skoolkit.snapshot import write_snapshot
+    from . import snapinfo
+    bad = []
+    for fn, data in (('Game.tzx', b'ZXTape!\x1a\x01\x14'), ('Game.tap', bytes(24)), ('tape.z80', b'ZXTape!\x1a\x01\x14')):
+        path = os.path.join(t, fn)
+        open(path, 'wb').write(data)
+        text, js = survey(path, None, os.path.join(t, 'tape_' + fn), log=lambda m: None, full=True)
+        if js.get('mode') != 'not-a-snapshot' or 'is a tape, not a snapshot' not in js['outcome'] or 'tape2snap' not in text:
+            bad.append('tape %s: %s' % (fn, js.get('outcome')))
+    if tape_advice(os.path.join(t, 'cut.z80')) is not None:
+        bad.append('tape_advice: a snapshot read as a tape')
+
+    class Pt:                                              # a copier of 6144 pixel and 768 attribute bytes, all by LDIR
+        pix, src, ram = collections.Counter({0x9000: 6144, 0x9100: 300}), {}, {}
+    rows = [{'routine': 0x9000, 'pixel_bytes': 6144, 'attr_bytes': 768, 'block_copy_bytes': 6912, 'block_copy_pixel_bytes': 6144,
+             'calls': 1, 'called_from_routines': {}, 'T_max': 0, 'role': 'unknown'},
+            {'routine': 0x9100, 'pixel_bytes': 300, 'attr_bytes': 0, 'block_copy_bytes': 0, 'calls': 10,
+             'called_from_routines': {}, 'T_max': 0, 'role': 'unknown'}]
+    old = [dict(rows[0]), rows[1]]
+    del old[0]['block_copy_pixel_bytes']                   # a survey.json from before the pixel-only count
+    for rs in (rows, old):
+        lines, js = findings(Pt, SimpleNamespace(count=110), 15591, [dict(r) for r in rs])
+        text = '\n'.join(lines)
+        if '100% of them by block copy' not in text or js.get('model') != 'back buffer, block copy to the screen':
+            bad.append('block copy share: %s' % text[:200])
+        if 'WARNING: interrupts mostly off: 110 accepted in 15591 frames (0.7%)' not in text or not js['interrupts_mostly_off']:
+            bad.append('interrupts mostly off not flagged: %s' % text[-400:])
+        if '30 pixel bytes a call, figure-sized writes' not in text:
+            bad.append('unknown writer without a lead: %s' % text[-600:])
+    for count, flag in ((15000, False), (0, True)):
+        lines, js = findings(Pt, SimpleNamespace(count=count), 15591, [dict(r) for r in rows])
+        if js['interrupts_mostly_off'] is not flag or any('mostly off' in l for l in lines):
+            bad.append('interrupts at %d: flagged %r' % (count, js['interrupts_mostly_off']))
+    rs = [dict(r) for r in rows]
+    findings(Pt, SimpleNamespace(count=15000), 15591, rs)
+    fa = {'verdict': 'likely', 'live': 0.9, 'still': 1, 'seconds': 300}
+    cp = lead_copier(rs)
+    line = figure_line(fa, 0.0, True, cp)
+    if not cp or cp[0] != 0x9000 or 'counts the view being copied' not in line or 'copies 95% of the pixel bytes' not in line:
+        bad.append('a copier\'s redraw rate not named: %r %s' % (cp, line))
+    if lead_copier([dict(rs[1], pixel_bytes=9000), rs[0]]) is not None or 'copied' in figure_line(fa, 0.0, True, None):
+        bad.append('a plotter-led survey called a copier view')
+    for per, word in ((8, 'one cell'), (100, 'figure-sized'), (900, 'a strip'), (6144, 'screen-sized')):
+        if word not in unknown_lead({'pixel_bytes': per * 3, 'calls': 3}):
+            bad.append('unknown_lead %d: %s' % (per, unknown_lead({'pixel_bytes': per * 3, 'calls': 3})))
+
+    def snap(fn, pc, sp, state, poke=()):
+        ram = [0] * 0xC000
+        for a, v in poke:
+            ram[a - 0x4000] = v
+        path = os.path.join(t, fn)
+        write_snapshot(path, ram, ['pc=%d' % pc, 'sp=%d' % sp] + [x for x in state if x.startswith('i=')],
+                       [x for x in state if not x.startswith('i=')])
+        return snapinfo.inspect(path)
+    # IM 2, I = 0x39: the table is the ROM's 0xFF bytes, so the vector is 0xFFFF; its JR takes the ROM's first byte (JR -13)
+    facts, warn = snap('im2.z80', 0x8000, 0x7000, ['i=57', 'im=2'], [(0xFFFF, 0x18), (0xFFF4, 0xC3), (0xFFF5, 0x00), (0xFFF6, 0x90)])
+    im2 = dict(facts).get('IM 2', '')
+    if '65535 (0xFFFF) -> 65524 (0xFFF4) -> 36864 (0x9000)' not in im2 or 'equal bytes' not in im2 or any('ROM' in w for w in warn):
+        bad.append('IM 2 table in ROM read as zeros: %s %s' % (im2, warn))
+    # the same ROM PAUSE with BASIC's statement returns on the stack warns whether or not the BASIC program is still there
+    ret = [(0x7000, 0x76), (0x7001, 0x1B), (0x7002, 0x03), (0x7003, 0x13)]
+    prog = [(23635, 23755 & 255), (23636, 23755 >> 8), (23627, 23761 & 255), (23628, 23761 >> 8), (23755, 0), (23756, 10),
+            (23757, 2), (23758, 0), (23759, 234), (23760, 13)]
+    for fn, pokes, want in (('wiped.z80', ret, True), ('kept.z80', ret + prog, True), ('call.z80', [(0x7000, 0x93), (0x7001, 0xA2)], False)):
+        _, warn = snap(fn, 0x1F3D, 0x7000, ['im=1'], pokes)
+        if any('loader snapshot' in w for w in warn) is not want:
+            bad.append('loader warning for %s: %s' % (fn, warn))
     return bad
 
 
@@ -613,7 +768,8 @@ def back_buffer_writers(pt, routines, js, top=6):
         w[0], w[1], w[2] = w[0] + x['bytes'], min(w[1], x['span'][0]), max(w[2], x['span'][1])
     name = lambda r: _h(r) if isinstance(r, int) else ('code outside any CALL' if r == 'top' else 'the interrupt handler')
     return ['- Back buffer writers (they write the RAM a block copier shows, never the screen, so the screen-writer table '
-            'below cannot list them; guesses from counts: read each with `dis` before the design names it): %s.' % '; '.join(
+            'below cannot list them, and its plotter row may be a glyph or score printer; guesses from counts: read each with `dis` '
+            'before the design names it): %s.' % '; '.join(
                 'copied by %s: %s' % (_h(c), ', '.join('%s %d bytes into 0x%04X-0x%04X' % (name(r), b, lo, hi) for r, (b, lo, hi)
                                                        in sorted(ws.items(), key=lambda kv: -kv[1][0])[:3]))
                 for c, ws in by.items())]
@@ -629,7 +785,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     name = os.path.splitext(os.path.basename(z80))[0]
     out = out or os.path.join(os.path.dirname(os.path.abspath(z80)), name + '_survey')
     os.makedirs(out, exist_ok=True)
-    inputs = {'z80': _md5(z80), 'rzx': [_md5(r) for r in rzx or []], 'coverage_revision': 6,
+    inputs = {'z80': _md5(z80), 'rzx': [_md5(r) for r in rzx or []], 'coverage_revision': 7,
               'args': [stop, frames, keys, top, bool(full)] + ([] if plain else ['no-plain']) + ([] if preview else ['no-preview'])}
     old_js, old_md = os.path.join(out, 'survey.json'), os.path.join(out, 'survey.md')
     if not fresh and os.path.exists(old_js) and os.path.exists(old_md):
@@ -642,6 +798,9 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
             return open(old_md).read(), js
     md, js = [], {'game': name, 'inputs': inputs}
     say = md.append
+    tape = tape_advice(z80)
+    if tape:
+        return refusal(name, out, inputs, 'not-a-snapshot', 'not supported: ' + tape, log)
     try:
         s = Snapshot.get(z80)
     except SnapshotError as e:
@@ -794,6 +953,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
         calls = sum(pt.calls[r].values()) if r not in ('top', 'ISR') else 0
         tc = pt.tcost.get(r, [])
         info = {'routine': r, 'pixel_bytes': pt.pix[r], 'attr_bytes': pt.attr[r], 'block_copy_bytes': pt.block[r],
+                'block_copy_pixel_bytes': pt.blockpix[r],
                 'calls': calls, 'frames_active': len(pt.frames_active[r]),
                 'callers_seen': {str(k): v for k, v in pt.calls[r].most_common()} if isinstance(r, int) else {},
                 'called_from_routines': {str(k): v for k, v in pt.parents[r].most_common(3)} if isinstance(r, int) else {},
@@ -842,7 +1002,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     fa = figure_activity(pt.pixframe, n)
     fa['rom_pixel_share'] = round(pt.rompix / (sum(pt.pix.values()) or 1), 3)
     js['findings']['figures'] = fa
-    f_lines.insert(0, figure_line(fa, fa['rom_pixel_share'], bool(rz)))
+    f_lines.insert(0, figure_line(fa, fa['rom_pixel_share'], bool(rz), lead_copier(routines)))
     known = kb.match(routines, z80=inputs['z80'])
     say('## Recording and coverage')
     say('- %d frames analysed%s.' % (n, ' (free run, keys: %s)' % (keys or 'none') if not rz else ''))
@@ -931,7 +1091,7 @@ def main(argv=None):
     text, js = survey(a.z80, a.rzx, a.out, a.stop, a.frames, a.keys, a.top, log=lambda m: print(m, file=sys.stderr), full=a.full,
                       fresh=a.fresh, plain=not a.no_plain, preview=not a.no_preview, whole=a.whole_recording)
     print(text)
-    return 2 if js.get('mode') in ('unsupported-hardware', 'unreadable-snapshot') else 0
+    return 2 if js.get('mode') in ('unsupported-hardware', 'unreadable-snapshot', 'not-a-snapshot') else 0
 
 
 if __name__ == '__main__':

@@ -442,6 +442,11 @@ def unreached(rel, old, new, changed):
     """docs/LEARNING.md 3: a lesson added or changed in game notes and tagged [card]/[tool]/[kb]/[doc] must change the
     shared target it names in the same diff; else it stays buried in one game's notes. changed: repo paths ('/').
     -> problems."""
+    return [why for why, _, _ in unreached_items(rel, old, new, changed)]
+
+
+def unreached_items(rel, old, new, changed):
+    """unreached() with each problem's tag kind and target paths. -> [(problem, kind, targets)]"""
     bad, before = [], set(_section(old, 'Lessons') or [])
     for i, item in enumerate(_section(new, 'Lessons') or [], 1):
         if item in before:
@@ -451,8 +456,9 @@ def unreached(rel, old, new, changed):
                 continue
             ts = tag_targets(kind, arg)
             if ts and not any(c == t or (t.endswith('/') and c.startswith(t)) for t in ts for c in changed):
-                bad.append('%s: lesson %d is tagged [%s%s] but %s is not changed in this diff: add the lesson there '
-                           '(or tag it [local: why] / [deferred ...]): %s' % (rel, i, kind, arg, ' or '.join(ts), item[:60]))
+                bad.append(('%s: lesson %d is tagged [%s%s] but %s is not changed in this diff: add the lesson there '
+                            '(or tag it [local: why] / [deferred ...]): %s' % (rel, i, kind, arg, ' or '.join(ts), item[:60]),
+                            kind, ts))
     return bad
 
 

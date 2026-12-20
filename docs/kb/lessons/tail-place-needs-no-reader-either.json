@@ -1,0 +1,27 @@
+{
+ "id": "lesson.tail-place-needs-no-reader-either",
+ "kind": "pitfall",
+ "claim": "FAILURE: A start-up tail put in bytes no instruction writes was read later by the game's own walking read (frame 16,278), which changed its random numbers; a 2,000-frame quick verify had passed.",
+ "limit": "Failure: placing the tail from a writer scan alone. Warning: rom_paths says the game reads the tail's bytes before writing them. Probe: the 20,000-frame stage check. Fix: card patch.tail-restore (snapshot bytes back before the game starts).",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "A bulk run: a walking read reached the tail's place at frame 16,278, so a tail left there changed the random numbers in both builds; the 2,000-frame quick verify had passed.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "start-up tail",
+  "tail place",
+  "rom_paths",
+  "walking read",
+  "tail restore"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}
