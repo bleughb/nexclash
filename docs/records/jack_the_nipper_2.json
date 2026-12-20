@@ -283,5 +283,29 @@
    "rom": "sinclair"
   },
   "date": "2026-12-02"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "reason": "uncertain: the whole-recording stamp is pending"
+  },
+  "uncertain": "the whole-recording stamp is pending",
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "build": "24d8b204ec3948616bd372dbc2e497f2",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "reason": "uncertain: the whole-recording stamp is pending"
+    }
+   }
+  ]
  }
 }

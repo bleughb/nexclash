@@ -225,5 +225,36 @@
   },
   "decision": "Figures as sprites in the game's own colours over the kept composite drawing, the attribute paint off (the standing default).",
   "next_experiment": "A board run of the 1.1 build with turbo chosen: speed kept in play, no stray sprites."
+ },
+ "mark": {
+  "mark": "silver",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "frames": 321820,
+   "reach": "rzxarchive recording, 321,820 frames, a whole playthrough",
+   "replay": "differential",
+   "date": "2026-12-02"
+  },
+  "note": "no finish proof",
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "build": "ad20fe1d69ccc920798b6c1dc5ba89d9",
+    "note": "the record's own build",
+    "mark": "silver",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "frames": 321820,
+     "reach": "rzxarchive recording, 321,820 frames, a whole playthrough",
+     "replay": "differential",
+     "date": "2026-12-02"
+    },
+    "mark_note": "no finish proof"
+   }
+  ]
  }
 }

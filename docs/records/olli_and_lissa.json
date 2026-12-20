@@ -303,5 +303,36 @@
    "rom": "sinclair"
   },
   "date": "2026-12-02"
+ },
+ "mark": {
+  "mark": "silver",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "frames": 147152,
+   "reach": "The painted map (68 figures, 4 palette lines), staged beside the snapshot; not a recording. It holds the figures, so it is not in the repository.",
+   "replay": "differential",
+   "date": "2026-12-02"
+  },
+  "note": "no finish proof",
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "build": "76d0bbf64039237d7270eb181f7c4919",
+    "note": "the record's own build",
+    "mark": "silver",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "frames": 147152,
+     "reach": "The painted map (68 figures, 4 palette lines), staged beside the snapshot; not a recording. It holds the figures, so it is not in the repository.",
+     "replay": "differential",
+     "date": "2026-12-02"
+    },
+    "mark_note": "no finish proof"
+   }
+  ]
  }
 }

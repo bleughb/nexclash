@@ -243,5 +243,36 @@
   },
   "date": "2026-12-13",
   "accepted": "cybernoid_ii_the_revenge"
+ },
+ "mark": {
+  "mark": "silver",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "frames": 51325,
+   "reach": "a human recording of the early game, 51325 frames",
+   "replay": "differential",
+   "date": "2026-12-11"
+  },
+  "note": "no finish proof",
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-11",
+    "build": "e65b634a945ea1abb71defc7175dca99",
+    "note": "the record's own build",
+    "mark": "silver",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "frames": 51325,
+     "reach": "a human recording of the early game, 51325 frames",
+     "replay": "differential",
+     "date": "2026-12-11"
+    },
+    "mark_note": "no finish proof"
+   }
+  ]
  }
 }

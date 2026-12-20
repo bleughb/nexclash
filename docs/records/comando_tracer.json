@@ -475,5 +475,40 @@
    "bytes": 26582,
    "note": "the test copy (English option and the game-over fix); a rebuild picks a fresh package key, so the NEX MD5s above are the reproducible ones"
   }
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.1",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-29",
+   "machine": "KS3",
+   "text": "KS3 (System/Next 26.11a): 1.1 (English option, game-over fix) played by the owner 2026-11-29, good"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-11-29",
+    "build": "a70ebf33d22b2f2d7708c130a0cea65b",
+    "note": "the record's own build"
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": null,
+    "note": "named in the hardware notes",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-29",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): 1.1 (English option, game-over fix) played by the owner 2026-11-29, good"
+    }
+   }
+  ]
  }
 }

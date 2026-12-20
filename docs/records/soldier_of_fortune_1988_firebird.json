@@ -420,5 +420,34 @@
     ]
    }
   }
+ },
+ "mark": {
+  "mark": "silver",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "frames": null,
+   "reach": "verify: machine-played, 6,001 frames, one room set",
+   "replay": "finish proof",
+   "date": "2026-12-20"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-20",
+    "build": "92db4480d48754f9019802a27fbfdeed",
+    "note": "the record's own build",
+    "mark": "silver",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "frames": null,
+     "reach": "verify: machine-played, 6,001 frames, one room set",
+     "replay": "finish proof",
+     "date": "2026-12-20"
+    }
+   }
+  ]
  }
 }
