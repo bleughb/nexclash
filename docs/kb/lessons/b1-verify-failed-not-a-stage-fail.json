@@ -1,0 +1,30 @@
+{
+ "id": "lesson.b1-verify-failed-not-a-stage-fail",
+ "kind": "method",
+ "claim": "B1's exit is both builds and the boot check, plus a first differential check that runs: a verify FAILED there is expected and is not a B1 fail when RESUME.md names each mismatch and its cause. A failed ROM path check is still a fail.",
+ "limit": "The 2000-frame check misses paths; B2 runs longer.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-20: B1 failed on any verify FAILED line, so first builds with known mismatches counted attempts and parked although both builds booted.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "b1",
+  "verify failed",
+  "mismatch",
+  "resume",
+  "exit line"
+ ],
+ "enforced_by": [
+  "tools/runner.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1"
+ ]
+}

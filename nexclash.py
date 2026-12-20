@@ -66,6 +66,8 @@ ORDER = ('auto', 'patch', 'new', 'contribute', 'identify', 'record', 'convert', 
 # Flags the launcher itself accepts (tools/doccheck.py reads this table, so docs may name them).
 LAUNCHER_FLAGS = {'contribute': ('--knowledge-only', '--reference', '--journal')}
 DEV = ('record', 'inspect', 'scan', 'isr', 'cost', 'preview')
+# Commands that build or verify a game: a snapshot of a record marked "blocked" prints its WARN line every time.
+BUILDS = ('auto', 'patch', 'new', 'convert', 'verify')
 
 
 def main():
@@ -89,6 +91,10 @@ def main():
     if rest:
         ap.error('unrecognized arguments: ' + ' '.join(rest))
     buildcore.configure(a)
+    if a.cmd in BUILDS and isinstance(getattr(a, 'z80', None), str):     # here, not in buildcore.py (no game depends on it)
+        from nexclash import records
+        for r in records.blocked_for_input(a.z80):  # a record marked "blocked": its reference files are missing
+            print(records.blocked_line(r), flush=True)
     if a.cmd == 'contribute':                 # its hand-back checks live in nexclash/handback.py (no record depends on it)
         from nexclash import handback
         return handback.run(a, buildcore.run)

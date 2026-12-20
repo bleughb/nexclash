@@ -1,9 +1,10 @@
 """The second zip of a contribution (GPL-3.0-or-later): the game files the maintainer verifies against.
 
 `contribute NAME --reference` writes `<first zip>_reference.zip` beside the toolkit zip: the files the game's record names as
-inputs (snapshot, recordings, tapes, assets) found in the contributor's reference folder, plus REFERENCE.json (game, each
-file's role, size and MD5, and the MD5 of the toolkit zip it belongs to). It holds game files: it goes to the maintainer
-privately and is never attached to a public pull request or issue. tools/import_reference.py is the maintainer's side.
+inputs (snapshot, recordings, tapes, assets; with a finish proof its state pack instead of the recordings) found in the
+contributor's reference folder, plus REFERENCE.json (game, each file's role, size and MD5, and the MD5 of the toolkit zip it
+belongs to). It holds game files: it goes to the maintainer privately and is never attached to a public pull request or
+issue. tools/import_reference.py is the maintainer's side.
 
 Also here: the run journal member of the first zip (scrubbed again with the runner's own function)."""
 import hashlib
@@ -48,8 +49,13 @@ def record_inputs(rec):
                         'path': path, 'md5': e['md5']})
     inp = rec.get('inputs') or {}
     add('snapshot', inp.get('snapshot'))
+    proof = ((rec.get('finish_proof') or {}).get('pack') or {}).get('md5')
     for e in inp.get('recordings') or []:
-        add('recording' if str(e.get('name', '')).lower().endswith('.rzx') else 'input file', e)
+        rzx = str(e.get('name', '')).lower().endswith('.rzx')
+        if not (rzx and proof):             # a finished game hands in its finish proof's state pack, not the recordings
+            add('recording' if rzx else 'input file', e)
+    if proof:
+        add('finish-proof state pack (nexclash/finproof.py)', rec['finish_proof']['pack'])
     for s in inp.get('tapes') or []:
         for e in s.get('files') or []:
             add('tape (set %s)' % s.get('set', '?'), e)

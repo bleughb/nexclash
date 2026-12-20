@@ -1,0 +1,34 @@
+{
+ "id": "lesson.survey-roles-from-code-signatures",
+ "kind": "method",
+ "claim": "Name a routine's role from its code, not from its write counts: a text loop, a masked or shifted plot, a block or PUSH copy and a fill each leave a byte pattern. Where none matches, say unknown and read the code.",
+ "limit": "Signatures read the routine's own body (jumps followed, calls not); a routine that hands its work to a helper reads unknown or as the helper's kind.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Bulk batches 1-2 (2026-12-20): of 41 routines whose A1 notes give a role, the survey's count rule named 17 right; the code signatures (nexclash/codescan.py) name 39 right and 2 unknown, none wrong.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "survey role",
+  "plotter",
+  "character printer",
+  "screen copier",
+  "rectangle filler",
+  "signature",
+  "unknown"
+ ],
+ "enforced_by": [
+  "nexclash/survey.py",
+  "nexclash/codescan.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A0",
+  "A1"
+ ]
+}

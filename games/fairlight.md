@@ -194,12 +194,16 @@ picture is left to the original; nothing reads Layer 2, NR 0x7F or the alt ROM h
   "the same character speed" means a fixed number of frames an update; the quiet rooms set it (2).
   Observed over the whole recording.
 - [kb lesson.rzx-own-start-snapshot: the RZX's embedded snapshot is the input] The user chose it; it starts in play, so the recording's first frame is the first verified frame.
+- [kb lesson.model-shares-the-hooks-source: found in the sprite-build work] A model that read the animate flag from the same register as the hook passed the replay while the emulator showed no sprites in play: take each fact from where the game decides it. Demonstrated.
 
 ## Technique use
 
 - patch.preserve-r: used (RENTRY / RLEAVE with per-hook k, checked by the ABI tests and a negative control).
 - patch.restore-speed: used (hlib_speed stack forms in h_row, h_clear, h_title).
 - patch.whole-altrom-image: used (the default fill; nothing executes in the hook area in the recording).
+
+## Lesson use
+- [none: notes edit only]
 
 ## Friction
 
@@ -212,7 +216,7 @@ picture is left to the original; nothing reads Layer 2, NR 0x7F or the alt ROM h
 - environment: [local: CSpect's IM 2 bus byte and stale breakpoints] Every build crashed in CSpect until B600 was
   patched in its memory; breakpoints set before load_nex sometimes survived at shifted addresses and needed
   clearing one by one.
-- scratch: [none: surveys and previews kept outside the repo in C:\1NEXT\fairlight_survey with their outputs] Not reusable by another game as they stand.
+- scratch: [none: surveys and previews kept outside the repo in a local work folder with their outputs] Not reusable by another game as they stand.
 
 ## Stage log
 

@@ -12,7 +12,6 @@ import hashlib
 import os
 import shutil
 import struct
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -239,7 +238,7 @@ ORIG_TEXT = ['CODE/R-9', 'CREW/1', 'WEIGHT/31.0t', 'LENGTH/16.2m', 'WIDTH/10.8m'
 def _sjasm():
     sys.path.insert(0, str(ROOT / 'tools' / 'sjasmplus'))
     import sjasm
-    return sjasm.find()
+    return sjasm
 
 
 def combine(game, files, load_screen=None):
@@ -291,9 +290,9 @@ def combine(game, files, load_screen=None):
                 '    db %s,$FF\n    endm\n    macro RT_SUMS\n    db %s\n    endm\n' % (
                     ofs, entry, NAME, ','.join(map(str, pages)), ','.join('%d,%d' % p for p in place),
                     '\n    db '.join(','.join(map(str, sums[i:i + 32])) for i in range(0, len(sums), 32))), newline='\n')
-            r = subprocess.run([_sjasm(), '--sym=rtype_spec.sym', '-DALLDIR', '-DGAME'] +
-                               (['-DLOADSCR'] if load_screen is not None else []) + ['specanim.asm'],
-                               cwd=work, capture_output=True, text=True)
+            r = _sjasm().run(['--sym=rtype_spec.sym', '-DALLDIR', '-DGAME'] +
+                             (['-DLOADSCR'] if load_screen is not None else []) + ['specanim.asm'],
+                             cwd=work, capture_output=True, text=True)
             tail = [l for l in (r.stdout + r.stderr).splitlines() if 'include data' not in l]
             if not tail or 'Errors: 0' not in tail[-1]:
                 raise RuntimeError('sjasmplus r_type_intro.asm:\n' + '\n'.join(tail[-12:]))
@@ -380,8 +379,8 @@ def ingame(game, snap, say=print, load_screen=None):
                 nl.join(','.join(map(str, sums[i:i + 32])) for i in range(0, len(sums), 32)),
                 nl.join(','.join(map(str, used[i:i + 32])) for i in range(0, len(used), 32)),
                 ','.join('$%02X' % v for v in stub)), newline='\n')
-        r = subprocess.run([_sjasm(), '--sym=intro.sym', '-DALLDIR', '-DGAME', '-DINGAME', 'specanim.asm'],
-                           cwd=work, capture_output=True, text=True)
+        r = _sjasm().run(['--sym=intro.sym', '-DALLDIR', '-DGAME', '-DINGAME', 'specanim.asm'],
+                         cwd=work, capture_output=True, text=True)
         tail = [l for l in (r.stdout + r.stderr).splitlines() if 'include data' not in l]
         if not tail or 'Errors: 0' not in tail[-1]:
             raise RuntimeError('sjasmplus r_type_intro.asm (INGAME):\n' + '\n'.join(tail[-12:]))
