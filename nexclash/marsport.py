@@ -45,6 +45,7 @@ CMP = list(hooklib.CMP)                          # every register but R: the gam
 FAST = 6.5                                       # 28 MHz's real factor with the read wait states (hooklib.NextModel)
 FRAME_T = 69888                                  # not-address: T a 48K frame
 DEAD = 64                                        # stack bytes below SP a hook may leave different
+XWRAP_SPAN = 10500                               # not-address: frames the X8 control replays
 STALE = 50                                       # frames with sprites shown and no commit
 SITE_ENTRY = {'local.object.aligned': 'e_oa', 'local.object.half': 'e_oh', 'local.player.draw': 'e_pl',
               'local.object.erase': 'e_er', 'local.player.restore': 'e_pr', 'local.show': 'e_sh'}
@@ -545,7 +546,11 @@ def negative_patches(patch):
             ('colour not the cell\'s', _broken(patch, 'colour', b'\x3E\x01\xC9')),
             ('erase leaves the objects', _broken(patch, 'do_er.neg', bytes(4))),
             ('hook leaves the CPU at 28 MHz', _broken(patch, 'out', b'\xC9')),
-            ('wipe leaves the sprites', _broken(patch, 'do_sh.neg', b'\xC3' + out + b'\x00'))]
+            ('wipe leaves the sprites', _broken(patch, 'do_sh.neg', b'\xC3' + out + b'\x00')),
+            # X8 cleared: an object at x 248 or more shows at the left edge; the recording's first such object is
+            # drawn at frame 10,387 (B1's 40,000-frame run), so this control runs to XWRAP_SPAN
+            ('objects drawn at x of 248 or more wrap to the left', _broken(patch, 'spr.neg_x', b'\xAF\x00\x00', skip=8),
+             XWRAP_SPAN)]
 
 
 def auto(a, z80, name, out, say):
@@ -583,8 +588,13 @@ def auto(a, z80, name, out, say):
         u = unit_tests(patch, states)
         fails.update({k: v for k, v in u.items() if k.endswith('!')})
         negs = negative_patches(patch)
-        span = min(quick or 2000, 2000)
-        for nm, q in negs:
+        for neg in negs:
+            nm, q = neg[:2]
+            span = neg[2] if len(neg) > 2 else min(quick or 2000, 2000)
+            if quick and quick < span:              # the unbroken build clean over the control's own frames too
+                oc = verify(patch, r, stop=span)[0]
+                if any(k.endswith('!') for k in oc):
+                    fails['unbroken build fails over the %d frames of control "%s"' % (span, nm)] = 1
             nc = verify(q, r, stop=span)[0]
             if any(k.endswith('!') for k in nc) or any(k.endswith('!') for k in unit_tests(q, states)):
                 neg_out[nm] = True

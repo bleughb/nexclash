@@ -130,8 +130,8 @@
   {
    "name": "scratch.area",
    "kind": "value",
-   "value": "0x5CC0",
-   "note": "the hook stubs (RAM, never read, written or run by the game or the ROM over the whole recording: see games/marsport.md)"
+   "value": "0x5D60",
+   "note": "the hook stubs (RAM: never read, written or run by the game or the ROM over the whole recording, and clear of the snapshot's BASIC line, workspace and calculator stack that the ROM uses before the USR: see games/marsport.md)"
   }
  ]
 }
