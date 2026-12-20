@@ -6725,6 +6725,30 @@
    ],
    "edition_of": "solomons_key"
   },
+  "fb01c612b5024474fc433c9f4c31652a": {
+   "game": "Spellbound (48K)",
+   "doc": "spellbound_48k.md",
+   "nex": {
+    "plain": "500b8f1e997fb38ba4715ca37e195d43",
+    "sprites": "c0c4022446809afcf0f7b4713adc487d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "spellbound_48k",
+     "game": "Spellbound (48K)",
+     "doc": "spellbound_48k.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "500b8f1e997fb38ba4715ca37e195d43",
+      "sprites": "c0c4022446809afcf0f7b4713adc487d"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "3bca7e72f3c9c3abd104b8c92f35d5d4": {
    "game": "Spellbound (128K, Magic Knight 2)",
    "doc": "spellbound_magic_knight.md",
