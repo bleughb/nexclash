@@ -1,7 +1,7 @@
 # deathchase_1983_micromega_16k (48K, first-person bike chase through a forest)
 
 ## Next session
-Stage: B2 in progress (record written, selftest --quick 2000 and 20000 pass); B3 (full run, hand-in) after it. Inputs: Deathchase (1983)(Micromega)(16K).z80 md5 6c9c1deb4c4d6bf80105c0cd905a1250, machine recording run13\discover\machine.rzx (6,001 frames). Start with: `runner next` at B2 (bulk mode, release 1.3.0); `python nexclash.py auto <z80> --rzx <rzx> --quick 2000 --nex -o <scratch>` passes with Checks COMPLETE.
+Stage: B2 PARKED (bulk look, a question for the owner): the automatic picture check says "not the same room sequence: frame 1200: 61 % of the attribute cells agree" (run folder QUESTIONS.md, pictures in look/). Everything else in B2 passed: selftest --quick 2000 and 20000 PASSED, 12 of 12 negatives, defaults 1-5 met, pace 0.99 (no keys) and 1.00 (keys 9,0) in the simulator. Diagnosis (not an answer): with the start key pressed only once (frames 5-9), each run stays in the menu after its first game over; the look's moments 900 and 1200 compare the original's menu with the build's game-over and crash-flash screens (build frames 629, 705), and the object at the left of the build's GAME OVER picture is in character row 10, not a bike-sprite row (11-12). Next: the owner's words, then `runner unpark` or new pace inputs; then B3.
 
 ## Snapshot and start (0b)
 48K, PC 0x62B9 (RAM), IM 1, DI, SP 0x5DA4, border 0. Snapshot is taken after the BASIC loader (USR 22504 / USR A), the engine is live. Plain .nex boot: no proven-safe tail location, converter default used, simulated boot OK.
@@ -43,6 +43,7 @@ Moving figures: likely (86%). GATE: CHECK, two CALL sites to the screen routines
 - Owed (listed): the patrol drawer 0x642E-0x6452 and the shot 0x6802/0x6813 stay on the ULA (the shot is an effect, standing answer: effects left as original); a bike that moves between columns can leave its old sprites until the pass draws or hides it (the pass end hides an undrawn bike).
 - Design asks: effects, see-through, outlines, colour differs
 - Approved by standing answers of 2026-12-19 (sha256 0fdb1ef8e4a3320b4e92fe04cd83fa6c8f5aada9cea8b7fa62a7cc40a7c2ce03): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-20, pace 0.99 (simulator) is below 1.00 of the original: it passes the 0.95 minimum, but the hooks are to be made faster when next open
 
 ## Verify (B2)
 - Replay (selftest --quick 20000 = the whole 6000-frame machine recording): passes 696 started, 696 ended (2 checked in full, 423 hiding a bike), bike calls 788 (small 622, large 166), clear calls 16; 157,831 memory bytes and 1,618,176 sprite pixels compared; IDENTICAL. Unit cases 90 PASS (sizes 0-4 and 0x85, row 13 empty or not, both colours, frames 0/2/255, pass-end columns 0/1/12/15/30/31/255 with every sprite shown, clear with every sprite shown, all four CPU speeds). Negative controls 12 of 12 caught (6 one-byte hook breaks, each on the recording and on the unit cases).
@@ -88,4 +89,4 @@ Moving figures: likely (86%). GATE: CHECK, two CALL sites to the screen routines
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-20 stage B1 (Claude, Claude Opus 5.5): sites, hooks, engine; auto --quick 2000 PASSED, Checks COMPLETE.
-- 2026-12-20 stage B2 (Claude, Claude Opus 5.5): merge of local origin/main, record, 28 MHz bike hook, selftest --quick 2000 and 20000 PASSED.
+- 2026-12-20 stage B2 (Claude, Claude Opus 5.5): merge of local origin/main, record, 28 MHz bike hook, pass hook moved to the pass exit, selftest --quick 2000 and 20000 PASSED; parked on the bulk look (room sequence).
