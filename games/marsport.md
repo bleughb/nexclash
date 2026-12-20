@@ -3,14 +3,14 @@
 `python tools/stage_close.py --dry-run <game>` lists what still breaks the format rules. Lessons: tag first, then failed: / worked: / process: (docs/LEARNING_CAPTURE.md); retries logged with design-change or wrong-hook-site need a "## Design changes" section. Delete this comment. -->
 
 ## Next session
-Stage: A1 design written (bulk, standing answers); B1 hooks is next. Inputs: Marsport (1985)(Gargoyle Games).z80 (md5 deb0b6d9c8ef), recording of 855120 frames (first 15000 surveyed). Start with: A1 design.
+Stage: B1 hooks and a booting build done (bulk, standing answers); B2 verifier is next. Inputs: Marsport (1985)(Gargoyle Games).z80 (md5 deb0b6d9c8ef), recording of 855120 frames (first 15000 surveyed). Start with: the runner folder's RESUME.md (mismatches left, owed items), then B2.
 
 ## Snapshot and start (0b)
 48K; PC 7997 (0x1F3D); IM 1, EI, I = 0x3F; up to 16 bytes below the interrupted SP; border 0. Plain: Marsport (1985)(Gargoyle Games).nex: tail at 0x5CBB (128 bytes no instruction read or wrote over the recording); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
 
 ## Suitability and coverage (stage 0)
 Moving figures: yes (preview shows a walking astronaut and a second creature). GATE: CHECK, 1 CALL site never reached by the recording (below). Machine-played calls: 0.
-- Open call 38693 -> 34465 (0x9725 -> 0x86A1): none. attribute-only: draws no pixels; machine search: 1000630 frames explored from 5 start(s) (the snapshot; marsport.rzx frame 13498; marsport.rzx frame 14698; marsport.rzx frame 14973; marsport.rzx frame 14999); nearest code run: 14 bytes away at 38707 (0x9733); prompts answered: 74. Disposition: not yet (stage B1)
+- Open call 38693 -> 34465 (0x9725 -> 0x86A1): none. attribute-only: draws no pixels; machine search: 1000630 frames explored from 5 start(s) (the snapshot; marsport.rzx frame 13498; marsport.rzx frame 14698; marsport.rzx frame 14973; marsport.rzx frame 14999); nearest code run: 14 bytes away at 38707 (0x9733); prompts answered: 74. Disposition: fallback (the original look is drawn: 0x86A1 `LD HL,0x5800` / `LD DE,0x5801` / `LD A,(0xBD67)` / `LD (HL),A` / `LD BC,0x013F` / `LDIR` fills the play area's 320 attribute bytes with one colour, then `LDDR` copies 32 bytes into the buffer's attribute row; it writes no pixel, the hooks neither NOP nor redirect it, and the sprites take each pixel's colour from the screen cells at the next commit, so the fill shows as in the original; a sprite already shown keeps its earlier cell colour until that commit, at most one show cycle)
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
@@ -31,6 +31,9 @@ Moving figures: yes (preview shows a walking astronaut and a second creature). G
   (caller 0x7E11: copies a 4-byte by 56-row block from 0x5B00 into the buffer at 0x60DB)
 - Routine 0x8138: back buffer writer. Evidence: 0x8170 RLD
   (the buffer scroller, caller 0x89DD: an RLD / DEC HL run from 0x8170 shifts buffer rows by half a cell (4 pixels) as the corridor scrolls)
+- Settled at B1: the hooks: 7 sites (docs/sites/marsport.json): the two object loops 0xB3F2 / 0xB424 and the player loop 0xB0C1 record (objects only when the mode byte 0xB287 is 0, the mode whose figures sit in the save list 0x7E90), the erase 0xB530 and the player restore 0xB0EA drop, 0x7CF3 hides on the wipe path (0xBD82 bit 4), and the copier's second CALL 0x7D23 becomes a CALL to a stub that runs the copier, then the commit (lesson back-buffer-copy-and-sprite-commit-timing). Stubs: 68 bytes at 0x5CBB (scratch.area); the start-up tail stays where the converter puts it (80 bytes at 0x5DBE below the stack, never read before written: ROM paths check). Hook page: 8K page 24 at slot 0, mapped by the stub with interrupts off (HLIB_IFF_DI / HLIB_IFF_EI give the caller's IFF back), body at 28 MHz (HLIB_SPEED_IN / _OUT).
+- Settled at B1: depth: each sprite pixel is a data pixel of a recorded figure that the buffer still shows as ink at the commit (the hook ANDs with the buffer byte), so whatever the game draws later stays in front, as in the original (the first 2000-frame run without it showed 24 commits with player pixels over paper: scenery drawn over the player's legs).
+- Settled at B1: screen.gameplay_reads_figure_pixels is not needed by this design: the drawers and every buffer and screen byte stay the original's (the verify compares all memory but the stub block at every hook).
 - Settled at A1: render.target.back_buffer true (0x7CA3 LDI copies the buffer to the screen; the plotters write the buffer, never the screen); render.composition.xor false (0xB402 AND (HL) / 0xB403 OR (IX+0) and 0xB0CC / 0xB0CD: masked OR, no XOR store); exec.game_reads_r false (survey). Left for B1: screen.gameplay_reads_figure_pixels (readers of the buffer under a figure), the open call 0x9725 -> 0x86A1 (attribute writer, never reached in the first 15000 frames).
 - Chosen: none: every eligible-looking card is excluded or waits on a predicate this round does not need: patch.attribute-shadow, patch.runtime-colour-map, patch.scratch-redirect, patch.xor-shadow are excluded (mem.hook_page_slot_free false); patch.preserve-r is excluded (exec.game_reads_r false); patch.xor-overlay-keep-ula needs XOR composition (0xB403 OR, no XOR). Own design: the drawers run unchanged (buffer and screen bytes identical to the original); a sprite per figure is set when the copier 0x7C9F shows the buffer (the figure's position and frame recorded at 0xB288 / 0xAFFD), and hidden at the erase 0xB530 and at every room change (lesson incremental-draw-engines, staged to the copy so a sprite never runs ahead of the screen). Rejected: patch.figure-glide and patch.inbetween-views for this round (clash NONE, 0.4%, makes smoothness the later route, "original pace, smooth view", but hook.faster_than_original is not measured yet).
 - Hook sites: 0xB288 and 0xAFFD entries (record object, frame, position), 0x7C9F (show the recorded figures with the copy), 0xB530 (hide), the room-change clear found at B1. Not on 0x82ED, 0x8309, 0xA418, 0xA49A, 0xA76F (self-modified by 0x8283-0x828C and 0xA7A4).
@@ -46,7 +49,10 @@ Moving figures: yes (preview shows a walking astronaut and a second creature). G
 - Approved by standing answers of 2026-12-19 (sha256 0fdb1ef8e4a3320b4e92fe04cd83fa6c8f5aada9cea8b7fa62a7cc40a7c2ce03): 2026-12-19, "your list is good"
 
 ## Lessons
-- [none: nothing tried at A1 failed; the design is read from the code only] failed: -
+- [local: Marsport's sprite X8 bit came from HL after HL was reused for the y sum in its own spr routine] failed: objects at x 248 and up showed at the left edge; the 2000-frame quick run had no object draw at all (the first comes after frame 10,000), a 40,000-frame scratch verify caught it (figure pixels with no sprite pixel, frame 10,387); cost one rebuild
+- [kb lesson.back-buffer-copy-and-sprite-commit-timing: the copier's last CALL wrapped by a stub] worked: the commit runs after the full copy because the site CALL now calls a stub that CALLs the copier, then the commit; 386 commits in 2000 frames, sprite layer equal to the live figures' visible pixels at every one
+- [kb lesson.incremental-draw-engines: overlay over a masked back buffer] worked: with the drawers unchanged, each sprite pixel is a recorded data pixel ANDed with the buffer byte at the commit, so later draws stay in front with no depth table; the verify's model (the original's loop run over a zeroed buffer, then the screen's ink) agrees at every commit
+- [doc docs/stages/B1.md §Steps] process: a B1 quick run of 2000 frames can reach only part of the hook paths (here the player, never an object); run a longer scratch verify before the check and list what the quick window reached
 - [local: Marsport saves the buffer under each figure in a list at 0x7E90 and puts it back at 0xB530] worked: a buffer-range writer scan over the first 6000 frames named the masked stores 0xB0D0 and 0xB406 that the screen-writer table cannot show for a back-buffer game; the routine heads came from refs on the entries
 
 ## Friction
@@ -65,3 +71,4 @@ Moving figures: yes (preview shows a walking astronaut and a second creature). G
 ## Stage log
 - 2026-12-21 stage 0 (intake: survey, gate, notes).
 - 2026-12-21 stage A1 (design: drawers 0xB288 and 0xAFFD read with dis, erase 0xB530, scroller 0x8138; own overlay design, no card).
+- 2026-12-21 stage B1 (hooks: 7 sites, RAM stubs at 0x5CBB, hook page at slot 0; auto --quick 2000 both builds boot OK, verify IDENTICAL, 6 of 6 negatives; longer scratch verifies in RESUME.md).
