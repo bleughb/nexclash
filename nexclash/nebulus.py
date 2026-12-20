@@ -13,9 +13,10 @@ must show exactly those pixels, in those two palette entries.
 import collections
 import copy
 import hashlib
+import json
 import os
 
-from . import hooklib, hwaddr, runchecks, sitetable, tailplace, visiblecheck
+from . import figoutline, hooklib, hwaddr, runchecks, sitetable, tailplace, visiblecheck
 
 T = sitetable.load('nebulus')
 S = T.site
@@ -47,6 +48,7 @@ VIS_ZERO = ('the plotters 0xB636 / 0xB74D store pixels only: a figure takes the 
 PAL = {'each figure': 'the colours the original shows it in at that plot: its cell\'s ink, and its cell\'s paper for the '
                      'mask surround (the box\'s first corner cell with an ink other than black, else the top-left), palette '
                      'offset = sprite group / 4, entry 1 ink, 2 paper'}
+NO_OUTLINE = b'\x1E\x00\x00\x00'                     # LD E,0 / NOP NOP at neg_ol: no paper pixel
 COLTAB = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF)
 
 
@@ -667,7 +669,7 @@ def negative_patches(patch):
     return [('object hook loses IY', _broken(patch, 'neg_ob', b'\x00\x00')),
             ('Pogo shifted form one byte right', _broken(patch, 'neg_pg', b'\x3E\x08')),
             ('pattern bytes lost in the upload', _broken(patch, 'neg_px', b'\x00\x00')),
-            ('outline missing (mask surround left see-through)', _broken(patch, 'neg_ol', b'\x1E\x00\x00\x00')),
+            ('outline missing (mask surround left see-through)', _broken(patch, 'neg_ol', NO_OUTLINE)),
             ('surround colour not written (paper entry left as before)', _broken(patch, 'neg_pp', b'\x00\x00\x00')),
             ('Pogo shifted form read as plain words (surround cut)', _broken(patch, 'SHF', bytes((0, 2, 4, 6, 1, 3, 5, 7)))),
             ('tower hook leaves sprites', _broken(patch, 'neg_hall', b'\x00\x00\x00')),
@@ -691,7 +693,22 @@ def build(z80, out, name, say=print):
     bad2 = tailplace.boot_check(spr, str(z80), patch)
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
     say(tailplace.line(patch.tail_place))
-    return not bad and not bad2, patch
+    # the NXC option 'No figure outlines' (nexclash/figoutline): the same hooks with the mask surround left transparent
+    # (paper = 0 in getb), the default build keeps it
+    nol = Patch()
+    page = bytearray(nol.page)
+    k = nol.syms['neg_ol'] - 0x2000
+    page[k:k + 4] = NO_OUTLINE
+    nol.page = bytes(page)
+    nofile = os.path.join(str(out), name + '_nooutline.nex')
+    zt.convert(str(z80), nofile, None, True, quiet=True, patch=nol, keep_printer_buffer=True)
+    bad3 = tailplace.boot_check(nofile, str(z80), nol)
+    say('No outline: %s  %s  boot %s (NXC option: %s)' % (os.path.basename(nofile), md5(nofile),
+                                                          'OK' if not bad3 else 'MISMATCH %s' % str(bad3[:3])[:200], figoutline.MENU))
+    with open(os.path.join(str(out), name + '_outputs.json'), 'w') as f:
+        json.dump({'default': os.path.basename(spr), 'plain': os.path.basename(plain),
+                   'toggles': figoutline.toggle(os.path.basename(nofile))}, f, indent=1)
+    return not bad and not bad2 and not bad3, patch
 
 
 def auto(a, z80, name, out, say):
