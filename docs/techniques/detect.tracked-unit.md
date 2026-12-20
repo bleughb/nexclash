@@ -18,7 +18,7 @@
   "order": {},
   "owns": {},
   "examples": ["atic_atac", "jetpac"],
-  "sources": ["https://github.com/TheGoodDoktor/SpectrumAnalyserProjects/blob/2aeb826aea3ccb73ad7630288d0351fda4096e84/Quazatron/DrawListViewer.lua"]
+  "sources": ["external reference, not named (owner 2026-12-20)"]
 }
 ```
 

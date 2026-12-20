@@ -363,7 +363,7 @@ class Preview:
    self.col[d]=bytes(a^b for a,b in zip(self.col[d],self.col[s]))
    self.mono[d]^=self.mono[s]
   elif pc==0xa279:
-   at=self.w(6);self.col[at]=bytes(8);self.mono[at]=0;self.fallback[at]=0
+   at=self.w(6);self.col[at]=bytes(8);self.mono[at]=r[5];self.fallback[at]=0
   elif pc in(0xaecd,0xaf09):
    width=3 if pc==0xaecd else 4
    self.flip(self.w(4),width,r[2]);self.count['mirror']+=1
@@ -388,16 +388,22 @@ def _verify(patch,rzx_path,stop=None,collect=0,progress=None):
         0xaecd,0xaf09,0x9ece,0x9ef6}
     oracle=None;counts=collections.Counter();pixels=0;checks=0;started=time.monotonic()
     a=b=None;failure=None;broken=getattr(patch,'proof_fault',None);last_player_line=None
+    # A279 (fill with E) is also its own loop head: the original's taken JR NZ at
+    # A27E re-enters it, the patched build never does (the trampoline runs the loop).
+    back_edge=False
     def run(m,end,sp):
         for i in range(1600000):
             if m.r[24]==end and m.r[12]==sp:return
             m.sim.opcodes[m.mem[m.r[24]]]()
         raise RuntimeError(('timeout',hex(m.r[24]),hex(end),m.r[12],sp))
     def event(pc,sim):
-        nonlocal a,b,pixels,checks,last_player_line,oracle
+        nonlocal a,b,pixels,checks,last_player_line,oracle,back_edge
         if oracle is None:oracle=Preview(sim,patch.colours)
         oracle.sim=sim;oracle.mem=sim.memory
-        if pc in ROWS:
+        if pc==0xa27e:back_edge=not sim.registers[1]&0x40;return
+        entry=not(pc==0xa279 and back_edge)
+        if pc==0xa279:back_edge=False
+        if pc in ROWS and entry:
             bank=getattr(sim.memory,'o7ffd',0)&7
             entry_map=MAP[:6]+[2*bank,2*bank+1]
             if collect and len(states.get(pc,[]))<collect:
@@ -466,7 +472,7 @@ def _verify(patch,rzx_path,stop=None,collect=0,progress=None):
             if pc in(0xaecd,0xaf09):sp-=4
             if pc==0x9ece:sp-=2
             if pc in(0x81ee,0x9f36):sp+=2
-            if pc in(0xa339,0xa277,0x76db,0x9d6d,0x9eae,0x9ebc):
+            if pc in(0xa339,0xa279,0x76db,0x9d6d,0x9eae,0x9ebc):
                 end=oracle.mem[sp]+256*oracle.mem[sp+1];sp+=2
             if pc==0x820d:end=0x8224
             if pc in(0x9ef6,0xa0b6):expected_clock=3
@@ -499,7 +505,7 @@ def _verify(patch,rzx_path,stop=None,collect=0,progress=None):
         if pc in MODEL or pc==0x9562:oracle.before(pc)
 
     try:
-        frames,desync=rzx.trace(str(rzx_path),set(ROWS)|MODEL,event,stop=stop)
+        frames,desync=rzx.trace(str(rzx_path),set(ROWS)|MODEL|{0xa27e},event,stop=stop)
         if desync:failure=desync
     except Exception as exc:
         frames=None;failure=repr(exc)
@@ -510,7 +516,7 @@ def _verify(patch,rzx_path,stop=None,collect=0,progress=None):
 
 
 def _unit_tests(patch,states,neg=None):
-    """Unreached reverse-copy caller, all clocks/IFFs and source/refresh controls."""
+    """Unreached reverse-copy and fill-with-E callers, all clocks/IFFs, source/refresh/old-site controls."""
     from types import SimpleNamespace
     import itertools
     counts=collections.Counter()
@@ -551,6 +557,41 @@ def _unit_tests(patch,states,neg=None):
         mismatch |= b.mem.mapping!=mapping or b.nr[7]!=clock or actual!=expected
         if fault:counts['negative_'+fault+(''if mismatch else'!')]+=1
         else:counts['backward'+('!'if mismatch else'')]+=1
+    # Zero fill A277 (LD E,0) falls into fill-with-E A279; key redefinition calls A279
+    # with E=FF at 762B, which no recording reaches. One hook at A279 serves both.
+    # Controls: the old A277 site (its JP's high byte became A279) and the old
+    # trampoline that set E=0 itself; each must fail the E=FF fill.
+    # The old trampoline: this one with its LD E,0 back ahead of the loop body.
+    loops=bytes.fromhex(p['loops']);start=syms['h_clear']-0x2f00
+    body=loops.index(bytes.fromhex('73230B78B120F900C9'),start)
+    old_trampoline=loops[start:body]+bytes.fromhex('1E00')+loops[body:body+9]
+    fills=[(clock,entry,e,n,None)for clock in range(4)for entry,e in((0xa279,0xff),(0xa277,0xff),(0xa279,0x5a))for n in(1,9,257)]
+    fills+=[(0,0xa279,0xff,9,'old_site'),(0,0xa279,0xff,9,'old_trampoline')]
+    for clock,entry,e,n,fault in fills:
+        hl=0xbf20 if n<256 else 0xbe00
+        r=list(regs);r[24]=entry;r[12]=0xff80;r[26]=1;r[15]=255;r[25]=0
+        r[2]=n>>8;r[3]=n&255;r[6]=hl>>8;r[7]=hl&255;r[5]=e
+        a=Machine(source,False,clock,r);a.nextreg(0x52,10)
+        b=Machine(source,True,clock,r)
+        for k,v in [(7,clock)]+[(0x50+i,v)for i,v in enumerate(mapping)]:b.nextreg(k,v)
+        for m in(a,b):m.mem[0xff80:0xff82]=[0x00,0x80];m.mem[hl:hl+n]=[0x33]*n
+        for page in range(28,76):b.pages[page]=[(page*11+i*7)&255 for i in range(8192)]
+        initial=bytes(v for page in range(28,76)for v in b.pages[page])
+        blob=bytes.fromhex(p['mutation']);b.pages[26][0x1000:0x1000+len(blob)]=blob
+        site=0xa277 if fault=='old_site' else 0xa279
+        if fault:   # the ROM-slot copy runs after the hook's NEXTREG 0x51,255; page 24 before it
+            for where,code in((0x2f00+start,b.mem.rom),(0x0f00+start,b.pages[24])):code[where:where+len(old_trampoline)]=list(old_trampoline)
+        at=syms['h_clear'];old=list(b.mem[site:site+3]);b.mem[site:site+3]=[0xc3,at&255,at>>8]
+        for m in(a,b):m.run(0x8000,0xff82)
+        b.mem[site:site+3]=old
+        want=0 if entry==0xa277 else e
+        expected=bytearray(initial);off=(hl-0x4000)*8;expected[off:off+8*n]=bytes(8*n)
+        actual=bytes(v for page in range(28,76)for v in b.pages[page])
+        mismatch=any(a.r[i]!=b.r[i]for i in hooklib.CMP_R)or any(a.pages[i]!=b.pages[i]for i in range(16))
+        mismatch|=list(b.mem[hl:hl+n])!=[want]*n or list(a.mem[hl:hl+n])!=[want]*n
+        mismatch|=b.mem.mapping!=mapping or b.nr[7]!=clock or actual!=expected
+        if fault:counts['negative_'+fault+(''if mismatch else'!')]+=1
+        else:counts['fill'+('!'if mismatch else'')]+=1
     return counts
 
 

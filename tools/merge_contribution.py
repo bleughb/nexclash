@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Validate a contribution and its original hashes before importing on a new branch.
 
-    python tools/merge_contribution.py nexclash_contribution_GAME.zip [--allow-shared PATH ...]
+    python tools/merge_contribution.py nexclash_contribution_GAME.zip [--allow-shared PATH ...] [--land-tool-lesson PATH ...]
+                                       [--branch NAME]
+
+Writes the files on a new branch (default contrib-<game>) and leaves them uncommitted; then prints the next steps
+(generated views, reference pack, verify, commit, PR: docs/MAINTAIN.md "A contribution arrived").
 
 Requires a clean checkout. Legacy archives can add files, but cannot replace existing files.
 Reports and .nxc patches stay outside git in contrib_reports/.
@@ -12,8 +16,10 @@ appended registry lines, the generated views and shared lesson cards are taken. 
 requirements, shared engine code) is printed under "Needs a maintainer decision" and refused, unless you name that exact
 path with --allow-shared after reading the contributed file. Never allowed by any flag: compiled or executable files,
 anything not text, git-ignored paths, .git* names, case clashes, hostile names, a game's notes whose look is owed (a bulk run's
-B2 with no `- Look:` line of the owner yet: docs/BULK.md). Review the branch diff before running
-any python from it; a new engine is arbitrary code by design: first run it in a sandbox.
+B2 with no `- Look:` line of the owner yet: docs/BULK.md), a new [card]/[tool]/[kb]/[doc] lesson whose target the zip
+leaves unchanged (docs/LEARNING.md 3), except a [tool] lesson whose tool the maintainer names with --land-tool-lesson PATH:
+the maintainer changes that tool on the branch before the commit (the branch's learncheck fails until then). Review the branch diff before running
+any python from it; a new engine is arbitrary code by design: first run it in a sandbox (docs/MAINTAIN.md says what counts).
 """
 import argparse
 import fnmatch
@@ -127,8 +133,11 @@ def destination(relative):
     return path
 
 
-def validate(archive):
-    """Read and validate the whole archive before creating a branch or writing files."""
+BRANCH = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,99}')
+
+
+def validate(archive, branch=None):
+    """Read and validate the whole archive before creating a branch or writing files. branch: --branch NAME or None."""
     infos = archive.infolist()
     if len(infos) != len({i.filename for i in infos}) or len(infos) != len({i.filename.lower() for i in infos}):
         raise ValueError('duplicate archive members')
@@ -142,9 +151,12 @@ def validate(archive):
         raise ValueError('original-file manifest differs from contributed files')
     if meta.get('schema', 1) >= 2 and (originals is None or not meta.get('source')):
         raise ValueError('missing contribution baseline')
-    branch = 'contrib-' + ''.join(c if c.isalnum() else '-' for c in meta['game'].lower())
-    if not branch.removeprefix('contrib-').strip('-'):
+    if not ''.join(c for c in meta['game'] if c.isalnum()):
         raise ValueError('empty game name')
+    if branch is None:
+        branch = 'contrib-' + ''.join(c if c.isalnum() else '-' for c in meta['game'].lower())
+    elif not BRANCH.fullmatch(branch) or branch.endswith(('.lock', '.')) or '..' in branch:
+        raise ValueError('--branch: letters, digits, ".", "_" and "-" only (got %r)' % branch)
     files, extras, seen, reports, patches = {}, {}, set(), set(), set()
     for info in infos:
         name = info.filename
@@ -267,6 +279,11 @@ def scope_problem(relative, data, slug, has_record, runner):
     """None when a contribution for `slug` may bring this file as it is; else why it needs a maintainer decision."""
     if relative in VIEWS or fnmatch.fnmatch(relative, 'docs/kb/lessons/*.json'):
         return None                                  # generated views and shared lesson cards: expected (reviewed as knowledge)
+    if runner.learncheck.lesson_file(relative):      # a technique card or stage page: the game's lesson rows only
+        p = os.path.join(ROOT, *relative.split('/'))
+        old = open(p, encoding='utf-8', errors='replace').read() if os.path.isfile(p) else ''
+        why = runner.learncheck.lesson_edit_problem(relative, old, data.decode('utf-8', 'replace'), slug)
+        return 'a shared lesson file: ' + why if why else None
     if relative in runner.REGISTRY:                  # two registry files: only the appended entry of this game
         problems = runner.bundle_foreign(slug, {relative: data}, ROOT)
         return problems[0].split(': ', 1)[-1] if problems else None
@@ -325,6 +342,32 @@ def decide(meta, files, allow):
     return hard, needs, allowed
 
 
+def unreached_lessons(files, land=()):
+    """docs/LEARNING.md 3: a new [card]/[tool]/[kb]/[doc] lesson in the game's notes whose shared target the zip does not
+    change stays buried in one game: refused. The maintainer path: a [tool] lesson whose target tool is named in `land`
+    (--land-tool-lesson; a tool file of this checkout) is owed on the branch instead (a contributor's zip may not change
+    tools/). -> (problems, owed: {tool path: [lesson problem]})."""
+    import learncheck
+    root = Path(ROOT).resolve()
+    new = {p.relative_to(root).as_posix(): d for p, d in files.items()}
+    bad, owed = [], {}
+    for rel, data in sorted(new.items()):
+        if fnmatch.fnmatch(rel, 'games/*.md'):
+            old = Path(ROOT, rel).read_text(encoding='utf-8') if Path(ROOT, rel).is_file() else ''
+            for why, kind, ts in learncheck.unreached_items(rel, old, data.decode('utf-8', 'replace'), set(new)):
+                hit = [t for t in ts if t in land] if kind == 'tool' else []
+                if hit:
+                    owed.setdefault(hit[0], []).append(why)
+                else:
+                    bad.append(why)
+        elif fnmatch.fnmatch(rel, 'docs/kb/lessons/*.json') and not Path(ROOT, rel).is_file():
+            bad += [x for x in [learncheck.machine_problem(rel, data.decode('utf-8', 'replace'))] if x]
+    unused = sorted(set(land) - set(owed))
+    if unused:
+        raise ValueError('--land-tool-lesson names a tool no new [tool] lesson of the zip names: ' + ', '.join(unused))
+    return bad, owed
+
+
 def print_decisions(hard, needs):
     if needs:
         print('Needs a maintainer decision (files that are not this game\'s own; read each contributed file, then name it with '
@@ -337,13 +380,38 @@ def print_decisions(hard, needs):
             print('  %s: %s' % (rel, why))
 
 
+def next_steps(meta, archive_path, owed=None):
+    """What the maintainer does after the files are written (docs/MAINTAIN.md "A contribution arrived" has the why)."""
+    from nexclash.reference_pack import stem
+    game = stem(meta['game'])
+    return '\n'.join([
+        'Next (docs/MAINTAIN.md "A contribution arrived"):'] + [
+        '  0. owed [tool] lesson: change %s on this branch so it acts on the lesson, before the commit (learncheck in '
+        'tools/doccheck.py fails until it is changed): %s' % (t, ws[0]) for t, ws in sorted((owed or {}).items())] + [
+        '  1. read `git status` and `git diff` before running any python from this branch; a new engine: sandbox first',
+        '  2. python -m nexclash.records views      (the zip leaves the generated views out; CI fails without them)',
+        '  3. second zip (reference pack), if one came: python tools/import_reference.py PACK_reference.zip '
+        '--into <reference checkout>/reference --toolkit-zip %s   (then --apply)' % archive_path.name,
+        '  4. python selftest.py --game %s --verify --stamp' % game,
+        '  5. python selftest.py --plan   (what --affected would run, with minutes, before you start it)',
+        '  6. commit, push, open a PR; CI runs the checks (`gh pr checks N --watch`)'])
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('archive')
     ap.add_argument('--allow-shared', action='append', default=[], metavar='PATH',
                     help='take this one shared file of the zip (repeat per file; read it first)')
+    ap.add_argument('--land-tool-lesson', action='append', default=[], metavar='PATH',
+                    help='maintainer path: a new [tool PATH] lesson of the zip that leaves PATH unchanged is taken, and PATH is '
+                         'owed on the branch: you change it before the commit (repeat per tool)')
+    ap.add_argument('--branch', metavar='NAME', help='name of the new branch (default contrib-<game>)')
     a = ap.parse_args(argv)
     allow = {x.replace('\\', '/') for x in a.allow_shared}
+    land = {x.replace('\\', '/') for x in a.land_tool_lesson}
+    missing = sorted(t for t in land if not Path(ROOT, t).is_file())
+    if missing:
+        raise ValueError('--land-tool-lesson names no tool file of this checkout: ' + ', '.join(missing))
     archive_path = Path(a.archive).resolve()
     status = git('status', '--porcelain=v1', '-z', '--untracked-files=all')
     dirty = [s for s in status.split('\0') if s and not (
@@ -351,11 +419,14 @@ def main(argv=None):
     if dirty:
         raise ValueError('checkout has local changes; commit/stash them or use a clean worktree')
     with zipfile.ZipFile(archive_path) as archive:
-        meta, branch, files = validate(archive)
+        meta, branch, files = validate(archive, a.branch)
         hard, needs, allowed = decide(meta, files, allow)
-        if hard or needs:
+        reach, owed = unreached_lessons(files, land)
+        for why in reach:
+            print('Refused: ' + why)
+        if hard or needs or reach:
             print_decisions(hard, needs)
-            raise Refused('%d file(s) refused; nothing was written and nothing from the zip was run' % (len(hard) + len(needs)))
+            raise Refused('%d file(s) refused; nothing was written and nothing from the zip was run' % (len(hard) + len(needs) + len(reach)))
         import merge_knowledge        # the same check and page as `merge_knowledge.py BUNDLE`; refuses a bundle with no lessons
         merge_knowledge.check_full(archive, meta, ROOT)
     previous = git('branch', '--show-current') or git('rev-parse', 'HEAD')
@@ -368,9 +439,10 @@ def main(argv=None):
             print('Shared files taken because you named them (review the diff before running ANY python on the branch):')
             for rel, why in allowed.items():
                 print('  %s: %s' % (rel, why))
-        print('branch %s; validated files:' % branch)
+        print('branch %s; validated files (written, NOT committed):' % branch)
         for path in files:
             print('  ' + str(path.relative_to(Path(ROOT).resolve())))
+        print(next_steps(meta, archive_path, owed))
     except BaseException:
         if undo:
             rollback(undo)

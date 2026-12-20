@@ -240,5 +240,36 @@
   },
   "date": "2026-12-13",
   "accepted": "kinetik"
+ },
+ "mark": {
+  "mark": "silver",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "frames": 34505,
+   "reach": "a human recording, 34505 frames: play, 80 room changes, the end message",
+   "replay": "differential",
+   "date": "2026-12-13"
+  },
+  "note": "no finish proof",
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-13",
+    "build": "34036e6a87d00d24a2bd34374d7c57eb",
+    "note": "the record's own build",
+    "mark": "silver",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "frames": 34505,
+     "reach": "a human recording, 34505 frames: play, 80 room changes, the end message",
+     "replay": "differential",
+     "date": "2026-12-13"
+    },
+    "mark_note": "no finish proof"
+   }
+  ]
  }
 }

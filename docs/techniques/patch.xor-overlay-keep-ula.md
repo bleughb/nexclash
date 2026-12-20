@@ -40,7 +40,8 @@ sprite covering the whole mask opaque. Not when figures go behind scenery (the h
 - Every ULA pixel off the clean scenery is figure ink under its own sprite: picture = scenery +
   sprites; the sprite covers the XOR hole where a figure crosses scenery ink.
 - Figure-cell attribute painting usually causes the clash: remove it if no logic reads those
-  attributes (Fireman: 0xBCDF LD (IX+0),A NOPed, value dead), else patch.attribute-shadow.
+  attributes (Fireman: 0xBCDF LD (IX+0),A NOPed, value dead), else patch.attribute-shadow
+  (a memory-walking reader: patch.virtual-read).
 - No object table (compiled BASIC, Cauldron): key = (graphic, x, y, rows, width); a plot toggles it.
 
 ## Probe and stop
@@ -48,6 +49,7 @@ sprite covering the whole mask opaque. Not when figures go behind scenery (the h
 2. `design.figures_in_front` from the stage-1 answer.
 3. Attribute readers in scope before removing figure-cell painting.
 4. `cost GAME.z80 --rzx R --at PLOTTER`: long plots need patch.display-atomic-switch.
+5. Plots a pass (`tools/probes/rzx_census.py`): one = redraw ends sprites.
 Stop when the requirements are settled and no attribute write to be removed has a reader.
 
 ## Contract

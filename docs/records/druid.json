@@ -252,5 +252,28 @@
   },
   "date": "2026-12-13",
   "accepted": "druid"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "reason": "no whole-recording replay on record"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-13",
+    "build": "c30dbe391fad5f3e0372738839a9f0ba",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "reason": "no whole-recording replay on record"
+    }
+   }
+  ]
  }
 }

@@ -1,0 +1,31 @@
+{
+ "id": "lesson.isr-stub-time-outside-pace-window",
+ "kind": "pitfall",
+ "claim": "A hook run at the game's clock on every interrupt (an IM 2 vector stub) adds time outside the pace limiter's window: take its T off the next target, or an update that ends near a frame edge slips a frame.",
+ "evidence": [
+  {
+   "game": "games/navy_seals.md",
+   "text": "The box-wipe vector stub (about 190 T an interrupt at 3.5 MHz) put the probe of update 375 72 T past a frame edge (without the stub 124 T before it, the original 396 T before): lockstep to update 374 of 600 with the stub, to 600 without it, same input.",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "facts": {
+  "interrupts": "on"
+ },
+ "words": [
+  "IM 2 vector stub",
+  "interrupt",
+  "pace limiter",
+  "window",
+  "target",
+  "frame edge",
+  "lockstep",
+  "slip a frame"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "next_check": "Count the stub's interrupts in the hook and take their T off the drawer's next target; the JNext run should keep lockstep to 600.",
+ "limit": "Seen in JNext lockstep runs; a frame slip moves the next keyed input by one update."
+}

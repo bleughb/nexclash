@@ -1,0 +1,33 @@
+{
+ "game": "action_force_2",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-20",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "0",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  },
+  {
+   "calls": null,
+   "causes": [
+    "verifier-mistake"
+   ],
+   "date": "2026-12-21",
+   "hours": null,
+   "retries": 1,
+   "rounds": null,
+   "stage": "B3",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}

@@ -137,9 +137,10 @@ def word(nums):
 def line(nums):
     """The survey.md line: numbers, the word, and what it is (a warning, not a verdict)."""
     return ('- Clash: %s - %.1f%% of %d frames show a cell repainted over pixels drawn in another ink (mean %.2f, worst %d '
-            'cells per frame; %d distinct cells). A WARNING for whoever decides, not a verdict: NONE suggests asking '
-            'whether the game needs converting at all; a compositor that recolours its own pixels reads low; check '
-            'the preview before dropping a game.' % (word(nums), nums['frames_pct'], nums['frames'], nums['mean_cells'],
+            'cells per frame; %d distinct cells). A measure, not a verdict: a compositor that recolours its own pixels '
+            'reads low. Low clash never drops a game: any game can be improved, and with little clash the route is '
+            '"original pace, smooth view" (games/hard_drivin.md, games/castle_master.md; cards patch.inbetween-views, '
+            'patch.substep-updates, patch.figure-glide): name it in the design.' % (word(nums), nums['frames_pct'], nums['frames'], nums['mean_cells'],
                                                     nums['worst_cells'], nums['distinct_cells']))
 
 

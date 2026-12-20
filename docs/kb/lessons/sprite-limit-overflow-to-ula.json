@@ -1,0 +1,29 @@
+{
+ "id": "lesson.sprite-limit-overflow-to-ula",
+ "kind": "method",
+ "claim": "SUCCESS: when a frame needs more sprites than the pattern halves hold, store the extra figure cells on the ULA as the original's drawer would; the picture is then the original's, never worse. Test it early by lowering the limit.",
+ "limit": "Needs each cell's final pixels and colour at hand; an XOR drawn over the cell before the store (a star) is covered, as a sprite covers it. Verify the whole recording: 20000 frames never reached the limit.",
+ "evidence": [
+  {
+   "game": "games/zynaps.md",
+   "text": "B3's full recording (75680 frames) hit the 64-sprite limit at frame 66642 (4 pairs left out, one picture fail). ula_pair stores those cells on the ULA; with the limit lowered to 4 the verify stays clean over 1500 frames (178 pairs on the ULA), and with the store dropped it fails.",
+   "quote": "the pairs past the 64-sprite limit are stored on the ULA",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "sprites",
+  "sprite limit",
+  "overflow",
+  "ULA",
+  "fallback",
+  "negative control"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B3"
+ ]
+}

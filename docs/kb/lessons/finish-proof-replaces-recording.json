@@ -9,14 +9,32 @@
    "text": "5 start states from the 6,241-frame recording, 2,400 frames, 26,568-byte pack; verified with no RZX present, every window IDENTICAL with its negative controls caught; a build with the sprite row broken failed.",
    "quote": "Verified with no RZX present: each",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/action_force_2.md",
+   "text": "The first finish proof failed: the engine judged negatives per recording and a 500-frame window with no figure over a foreground cell missed one; judged once over all windows it passed.",
+   "quote": "the negatives are judged once over all recordings given",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",
  "area": "method",
  "next_check": "selftest --tools-ci runs finproof selfcheck: a made-up game whose proof catches a changed state, script, digest list or fallen counter.",
- "enforced_by": ["nexclash.finproof.selfcheck"],
- "words": ["finish proof", "recording", "start state", "script", "verify", "negative control", "B3"],
+ "enforced_by": [
+  "nexclash.finproof.selfcheck"
+ ],
+ "words": [
+  "finish proof",
+  "recording",
+  "start state",
+  "script",
+  "verify",
+  "negative control",
+  "B3"
+ ],
  "review": "extracted",
  "as_of": "1.2.0",
- "stage": ["B3"]
+ "stage": [
+  "B3"
+ ]
 }

@@ -486,5 +486,40 @@
    "date": "2026-11-29",
    "evidence_manifest_sha256": "1c55fb8d2b63fb59b6a5dc6b49f1e9f186638f2bb0ec978d603958407f095e0d"
   }
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.1",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-29",
+   "machine": "KS3",
+   "text": "KS3 (System/Next 26.11a): 1.1 Enhanced (second painting pass) played by the owner 2026-11-29, looks good"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": null,
+    "note": "the record's own build"
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": null,
+    "note": "named in the hardware notes",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-29",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): 1.1 Enhanced (second painting pass) played by the owner 2026-11-29, looks good"
+    }
+   }
+  ]
  }
 }

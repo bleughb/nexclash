@@ -57,7 +57,10 @@ def assemble(src, exe, defines=()):
         raise RuntimeError('%s has no SAVEBIN' % src)
     with tempfile.TemporaryDirectory() as tmp:
         # forward slashes: sjasmplus warns on '\' in a file name (Windows paths; 2026-10-31)
-        r = subprocess.run([exe, *['-D' + d for d in defines], '--zxnext', '--msg=war', '--sym=hooks.sym', src.replace('\\', '/')], cwd=tmp,
+        # --syntax=s: a -D name must not replace an underscore-delimited part of a longer name
+        # (sjasmplus sub-word substitution: -DHW_SCREEN broke HW_SCREEN_SIZE; A151)
+        opts = ['-D' + d for d in defines] + (['--syntax=s'] if defines else [])
+        r = subprocess.run([exe, *opts, '--zxnext', '--msg=war', '--sym=hooks.sym', src.replace('\\', '/')], cwd=tmp,
                            capture_output=True, text=True)
         msg = r.stdout + r.stderr
         if r.returncode or 'error' in msg.lower() or 'warning' in msg.lower():
@@ -91,7 +94,9 @@ def run(name, exe, check, add_syms=()):
     if not check:
         out = json.dumps(prof, indent=1)
         if out != text:
-            open(path, 'w').write(out)
+            # keep the file's own line ending: text mode on Windows wrote CRLF into LF profiles (2026-12-20)
+            crlf = b'\r\n' in open(path, 'rb').read()
+            open(path, 'w', newline='\r\n' if crlf else '\n').write(out)
     return all(results)
 
 

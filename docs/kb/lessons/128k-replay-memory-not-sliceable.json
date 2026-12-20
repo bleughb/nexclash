@@ -1,0 +1,30 @@
+{
+ "id": "lesson.128k-replay-memory-not-sliceable",
+ "kind": "pitfall",
+ "claim": "A 128K replay's paging memory object cannot be sliced; for a 64K copy per event join its four slot arrays (memory.memory[0..3]).",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-20: a 128K engine's verifier needed a 64K copy at each hook event; slicing the replay memory failed, joining the four slot arrays worked.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "facts": {
+  "machine": "128K"
+ },
+ "words": [
+  "128K",
+  "replay",
+  "memory",
+  "slice",
+  "64K copy"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

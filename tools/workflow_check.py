@@ -53,7 +53,7 @@ class WorkflowChecks(unittest.TestCase):
              patch('nexclash.snapinfo.report', return_value='snapshot'), \
              patch('nexclash.engines.find', return_value=types.SimpleNamespace(__name__='nexclash.example')), \
              patch('nexclash.identify.identify', return_value={'engine': 'unknown'}), \
-             patch('nexclash.build.plain', side_effect=RuntimeError('full analysis reached')) as plain:
+             patch('nexclash.memscan.Scanner', side_effect=RuntimeError('full analysis reached')) as plain:
             _, report = survey.survey('example.z80', ['missing.rzx'], out=d)
             self.assertEqual(report['mode'], 'recognition-only')
             plain.assert_not_called()

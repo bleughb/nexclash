@@ -1,0 +1,32 @@
+{
+ "id": "lesson.poke-must-touch-play-value",
+ "kind": "method",
+ "claim": "Check a trainer POKE against a recording before keeping it: it must patch code that ran, or a value the play code writes and reads back. One in a table, half of a pointer, or touched by nothing is suspicious until proven.",
+ "limit": "One recording: a POKE for an event the recording does not reach (a death) reads untouched; record that event, then check again.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-20: nexclash/pokecheck.py on two reference games with archive .pok files: POKEs in code that ran pass; those for deaths the recordings never reach are reported as unproven, none passed silently.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "poke",
+  "trainer",
+  "pok",
+  "lives",
+  "table",
+  "pointer",
+  "suspicious"
+ ],
+ "enforced_by": [
+  "nexclash/pokecheck.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B3"
+ ]
+}

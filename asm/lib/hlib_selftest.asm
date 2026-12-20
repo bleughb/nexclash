@@ -23,6 +23,8 @@ HLIB_V_DB EQU 0xC020            ; 2
 HLIB_DB_HALF EQU 32
 HLIB_DB_SPR0 EQU 0
 HLIB_PCACHE EQU 0xC100          ; 128, 256-aligned
+HLIB_V_VREAD EQU 0xC060         ; 4
+HLIB_VREAD_TAB EQU 0xC400       ; the virtual-read table + original bytes, written by the test (hooklib.vread_build)
 ATAB    EQU 0xC200              ; the frame's attribute table, 5 x 64
 FRAME   EQU 0xB000              ; n, then n x (key 2, source 2, x, y), written by the test
 BLITN   EQU 2048                ; o_blit: 2048 bytes by LDIR
@@ -44,6 +46,7 @@ DPLOT   EQU 12                  ; h_plot's unmeasured time less o_plot's: HLIB_S
         INCLUDE "hlib_pace.asm"
         INCLUDE "hlib_pcache.asm"
         INCLUDE "hlib_commit.asm"
+        INCLUDE "hlib_vread.asm"
 
 ; ---- speed: work at 28 MHz, the caller's speed back ---------------------------------------------
 t_speed:
@@ -342,6 +345,13 @@ h_nest: call hlib_nest_open     ; the nested hook's own work (V_NB x 256 DJNZ)
 
 t_line_di:                      ; a video line read with the shortest DI window
         call hlib_line_di
+        ret
+
+; ---- virtual read: the original reads (HL); the hook asks the library for the original's byte -------
+o_vread: ld a,(hl)
+        ret
+
+h_vread: call hlib_vread
         ret
 
 code_end:
