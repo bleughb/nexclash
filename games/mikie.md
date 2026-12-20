@@ -3,7 +3,7 @@
 `python tools/stage_close.py --dry-run <game>` lists what still breaks the format rules. Lessons: tag first, then failed: / worked: / process: (docs/LEARNING_CAPTURE.md); retries logged with design-change or wrong-hook-site need a "## Design changes" section. Delete this comment. -->
 
 ## Next session
-Stage: A1 design written (bulk, standing answers); B1 hooks is next. Inputs: Mikie (1985)(Imagine).z80 (md5 of the batch input copy), recording mikie.rzx (12309 frames, all surveyed). Start with: A1 design.
+Stage: B1 hooks and build done (engine mikie: docs/sites/mikie.json registered, asm/mikie_hooks.asm, nexclash/mikie.py); B2 is next. Inputs: Mikie (1985)(Imagine).z80, recording mikie.rzx (12309 frames). Start with: the full-recording verify, then the B2 open items in the run's RESUME.md (hook cost about 4,300 T a plot, unhooked screen clears, depth by slot).
 
 ## Snapshot and start (0b)
 48K; PC 50252 (0xC44C); IM 2, EI, I = 0x39; up to 14 bytes below the interrupted SP; border 0. Plain: Mikie (1985)(Imagine).nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -44,24 +44,35 @@ Moving figures: yes (preview: Mikie, teachers and bullies moving through class r
 - Design asks: effects, see-through, outlines, colour differs, colour none, unconvertible
 - Approved by standing answers of 2026-12-19 (sha256 0fdb1ef8e4a3320b4e92fe04cd83fa6c8f5aada9cea8b7fa62a7cc40a7c2ce03): 2026-12-19, "your list is good"
 
+## Design changes
+- silhouette: A1 planned the original plotter run on an empty canvas; B1 reads the box back as screen AND NOT the clean scenery copy (0x8000-0x97FF), because both plotters OR the scenery copy in again at every store, so the screen holds no figure-only pixels to copy and a second plotter run per plot would cost more than the hook budget. Warning sign: the plotter's OR (HL) with H XOR 0xC0 seen at A1. Cost: figure pixels lying on scenery pixels are not in the sprite (the screen still shows them).
+- box: the second plotter's box is 3 bytes x 32 rows (16 zig-zag steps of two rows), not the 2 x 16 the survey suggested; the first verify showed it.
+- stubs: 330 bytes at 0x5B00-0x5C49 (printer buffer and the unused BASIC area after it), proven untouched over the whole recording (scan, 1221 of 1221 bytes).
+
 ## Lessons
 - [kb lesson.sp-as-data-pointer: the survey credits an SP-data plotter's stores to top] failed: the survey's screen-writer table and preview did not name the figure plotter 0xAA92: it loads SP with its graphic (0xABC0 LD SP,(0xAE8A)), so its 2.8 million stores (0xA813-0xA862) were counted under 'top (outside any CALL)'; reading the code from the top writers' addresses and the LD SP sites found it
 - [local: Mikie keeps a per-figure flag in R bit 7, set at 0xAAAC and tested at 0xA9BA] worked: reading the LD A,R / LD R,A sites with dis showed R bit 7 is a per-figure switch inside the plotter, not an interrupt flag, so patch.preserve-r applies to every hook
 
+- [kb lesson.exact-silhouette-from-plotter-run: a plotter that ORs a scenery copy back in] failed: the empty-canvas run gives the figure, but this plotter rebuilds each byte as (old AND NOT mask) OR graphic OR scenery copy, so a cheaper exact read-back exists: screen AND NOT scenery copy in the plot box; it loses only figure pixels over scenery pixels
+- [local: the plot box comes from the plotter's own self-modified operand] worked: the column code's LD HL,nn operand (0xAA3D) holds the box's top-left screen byte after every plot, so the exit hook needs no coordinate maths
+- [local: an IM 2 vector inside the 48K ROM's free block rules out the alt-ROM hook area] process: I = 0x39 reads the vector at 0x39FF, so the hooks page the stub bank into slot 0 with interrupts off and give the ROM back before EI
+- [local: a site the quick window never reaches] worked: the second plotter first runs near frame 7,900; the verify seeks its first 4 calls in the whole recording, checks them and gives them to the unit and negative cases
+
 ## Friction
-- reuse: [none: no earlier game in the kb resembles this one]
-- retries: [none: no attempt lost]
-- environment: [none: no workaround]
-- hand-rolled: [none: nothing done by hand]
-- scratch: [none: no scratch scripts]
+- reuse: [none: no earlier game in the kb has a scenery-copy OR plotter with SP data and a paged hook bank]
+- retries: [none: no attempt lost; three in-attempt fixes (R delta 117 -> 109 from the verifier, the second box size, zero-pixel plots hidden)]
+- environment: [tool tools/asm2profile.py] -D names substitute inside longer names: HW_SCREEN broke HW_SCREEN_SIZE; a local constant was used.
+- hand-rolled: [tool nexclash.survey] Four probe scripts found the plot box and the silhouette rule: no tool gives the box written per plot call.
+- scratch: [local: probe1-4.py outside the repo, findings kept in Design changes and Lessons]
 
 ## Technique use
-- patch.preserve-r: used (chosen at A1, exec.game_reads_r true, 0xA9BA LD A,R)
+- patch.preserve-r: used (B1: HLIB_R_IN/OUT in every stub, delta 109 measured by the verifier, CMP_R compares R at every hook)
 
 ## Lesson use
 - lesson.incremental-draw-engines: used (A1: the plan sets a sprite at each plot and hides it at the erase 0xAD40 and the clears)
-- lesson.exact-silhouette-from-plotter-run: used (A1: the silhouette comes from the original plotter on an empty canvas)
+- lesson.exact-silhouette-from-plotter-run: corrected: a plotter that ORs a scenery copy back in reads back exactly as screen AND NOT scenery (B1, Design changes)
 
 ## Stage log
 - 2026-12-21 stage 0 (intake: survey, gate, notes).
 - 2026-12-21 stage A1 (design: plotters 0xAA92 and 0xABED read with dis, preserve-r chosen, own overlay design).
+- 2026-12-21 stage B1 (hooks and build: both .nex boot OK, verify 2000 frames IDENTICAL, 5 of 5 negatives caught).
