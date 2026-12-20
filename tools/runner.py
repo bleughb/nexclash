@@ -847,6 +847,64 @@ def rzx_code_diff(snapshot, rzx, clean, executed):
     return [(a, mem[a], ref[a]) for lo, hi in executed for a in range(max(lo, 0x4000), min(hi, 0xFFFF) + 1) if mem[a] != ref[a]]
 
 
+def rzx_start_compare(snapshot, rzx):
+    """A172: -> None when the recording has no start snapshot of its own or it is the run's snapshot (same PC and RAM), else
+    {'pc_snap', 'pc_rzx', 'differ' (RAM bytes), 'runs' [(addr, length)] (first 8)}. A recording that starts from its own
+    snapshot does not replay the run snapshot's own start path (a BASIC line, a USR): a scan over the recording cannot cover it."""
+    import tempfile
+    sys.path.insert(0, ROOT)
+    from nexclash import rzx as rzxmod
+    from skoolkit.snapshot import Snapshot
+    if not (rzx and os.path.isfile(rzx) and snapshot and os.path.isfile(snapshot)):
+        return None
+    with tempfile.TemporaryDirectory() as td:
+        try:
+            path, ext = rzxmod.extract(rzx, os.path.join(td, 'start'), 0)
+            os.rename(path, path + '.' + ext)
+            e = Snapshot.get(path + '.' + ext)
+            emb, pc_rzx = bytes(e.memory[0x4000:0x10000]), e.pc
+        except (ValueError, OSError, IndexError):
+            return None
+    s = Snapshot.get(snapshot)
+    mem = bytes(s.memory[0x4000:0x10000])
+    diff = [a for a in range(len(mem)) if mem[a] != emb[a]]
+    if not diff and s.pc == pc_rzx:
+        return None
+    runs = []
+    for a in diff:
+        if runs and a == runs[-1][0] + runs[-1][1]:
+            runs[-1][1] += 1
+        else:
+            runs.append([a, 1])
+    return {'pc_snap': s.pc, 'pc_rzx': pc_rzx, 'differ': len(diff), 'runs': [(0x4000 + a, n) for a, n in runs[:8]]}
+
+
+START_SNAP_STEP = ('the recording\'s own start snapshot against the run\'s snapshot (PC and RAM): when they differ, a scan over the '
+                   'recording does not cover the snapshot\'s own start path, so B1\'s boot from the snapshot (the dry run) is the '
+                   'only check of it (a report, never a fail)')
+
+
+def _start_snapshot(ctx):
+    if ctx.get('preview'):
+        return None
+    try:
+        d = rzx_start_compare(ctx['run'].get('snapshot'), ctx['run'].get('rzx'))
+    except (OSError, ValueError, KeyError) as e:
+        d, why = None, str(e)
+    else:
+        why = None
+    if why or not d:
+        return None
+    line = ('Start snapshot: the recording starts from its own snapshot (PC 0x%04X), not the run\'s (PC 0x%04X): %d RAM bytes '
+            'differ%s. The run snapshot\'s start path (BASIC line, USR, loader) is never in the recording: any claim that a '
+            'stub or tail area is untouched must also hold on that path (boot the build from the snapshot past the game\'s '
+            'start)' % (d['pc_rzx'], d['pc_snap'], d['differ'],
+                        ' (' + ', '.join('0x%04X+%d' % r for r in d['runs']) + ')' if d['runs'] else ''))
+    print(line)
+    ctx.setdefault('report', []).append(line)
+    return None
+
+
 def _a0_rzx_code(ctx, executed=None):
     run = ctx['run']
     if ctx.get('preview') or not run.get('clean'):
@@ -1916,6 +1974,7 @@ def a0(ctx):
                    + (_start_key_arg(ctx) or ([] if ctx['run'].get('rzx') else ['--start-from', os.path.splitext(_machine_rzx(ctx))[0] + '.discover.json'])),
                    once=True),
               Step(RZX_CODE_STEP, fn=_a0_rzx_code),
+              Step(START_SNAP_STEP, fn=_start_snapshot),
               Step('survey.md has a GATE line; a known engine or an unsuitable game stops here for the user; a GATE that is not OK is reported '
                    '(survey/open_calls.json: each open CALL site with its evidence level), not a stop', fn=_a0_verdict),
               Step('notes: Snapshot and start, Suitability and coverage, Observations hold no template text; Suitability has `Decision: suitable`, '
@@ -1947,6 +2006,8 @@ def a1(ctx):
 
 def b1(ctx):
     _need_inputs(ctx)
+    auto_argv = ['nexclash.py', 'auto', ctx['run']['snapshot'], '--rzx', ctx['run']['rzx'], '--quick', str(QUICK_FLOOR), '--nex',
+                 '-o', os.path.join(ctx['rundir'], 'out')]
     return [Step('RESUME.md is not in the checkout (it lives in the runner folder)', fn=_no_stray),
             Step('files named in the page exist; sites table final and "register": true (or the engines.py row and is_<slug>)', fn=_b1_files),
             Step('branch diff against its merge base: only the game\'s own files and the two appended registry lines '
@@ -1958,11 +2019,11 @@ def b1(ctx):
             Step('your engine accepts the runner\'s snapshot, as `auto` will pick it (a file test: a refusal here counts no attempt)', fn=_b1_accepts),
             Step(IM2_STEP + ' (the hook source, before the build)', fn=lambda c: _im2_vector(c, reports=False)),
             Step(RECORDING_STEP, fn=_recording),
-            Step('%s nexclash.py auto <SNAPSHOT> --rzx <RECORDING> --quick 2000 --nex -o <SCRATCH>/out   (both builds and their boot '
-                 'checks; a verify FAILED is the next step\'s)' % PY,
-                 argv=['nexclash.py', 'auto', ctx['run']['snapshot'], '--rzx', ctx['run']['rzx'], '--quick', '2000', '--nex',
-                       '-o', os.path.join(ctx['rundir'], 'out')], need=['Automap   :'], refuse=['MISMATCH', 'boot simulation error'],
-                 codes=(0, 1)),
+            Step(START_SNAP_STEP, fn=_start_snapshot),
+            Step(QUICK_STEP, fn=lambda c: _quick_window(c, auto_argv)),
+            Step('%s nexclash.py auto <SNAPSHOT> --rzx <RECORDING> --quick <WINDOW> --nex -o <SCRATCH>/out   (WINDOW: the step above; '
+                 'both builds and their boot checks; a verify FAILED is the next step\'s)' % PY,
+                 argv=auto_argv, need=['Automap   :'], refuse=['MISMATCH', 'boot simulation error'], codes=(0, 1)),
             Step(B1_MISMATCH_STEP, fn=_b1_mismatches),
             Step(IM2_STEP + ' (the build report\'s ROM path check too)', fn=_im2_vector),
             Step('negative controls in the build\'s check status: caught, and counted only over a clean unbroken build (a report here)',
@@ -2618,10 +2679,60 @@ def _recording(ctx):
         return None
     js, person = _survey_js(ctx), _person_rzx(ctx)
     rep = None if person else _machine_report(ctx)
-    who = 'a person\'s recording; its keys are not decoded' if person else 'played_by machine'
+    who = 'played_by machine'
+    if person:                  # A175: the keys the game read in the first 3000 frames, as a start schedule
+        try:
+            sys.path.insert(0, ROOT)
+            from nexclash import rzx as rzxmod
+            sched = rzxmod.start_keys(ctx['run']['rzx'], 3000)[0]
+        except Exception as e:      # a desync or a 128K recording the reader can not replay: say so, never fail
+            sched = 'not read (%s)' % str(e)[:80]
+        who = ('a person\'s recording; start keys it pressed (frames 0-2999, the game\'s reads; `python -m nexclash.rzx keys '
+               'REC.rzx`): %s' % (sched or 'none read'))
     ctx.setdefault('report', []).extend(trialchecks.recording_lines(
         who, rep.get('inputs') if rep else None, rep.get('rooms_seen') if rep else None, _routine_rows(_notes(ctx)),
         js.get('executed'), js.get('machine') == '128K', (js.get('window_frames', js.get('frames')), js.get('recording_frames'))))
+    return None
+
+
+QUICK_FLOOR, QUICK_CAP, QUICK_MARGIN = 2000, 60000, 50     # frames: the B1 quick window (A168)
+QUICK_STEP = ('the quick window: %d frames, or up to the first call of every code site of docs/sites/<slug>.json (+%d, at most %d; '
+              'a report, never a fail)' % (QUICK_FLOOR, QUICK_MARGIN, QUICK_CAP))
+
+
+def quick_frames(firsts, floor=QUICK_FLOOR, cap=QUICK_CAP, margin=QUICK_MARGIN):
+    """{site: first frame or None} -> the --quick frames: the floor, stretched to the last first call (+margin), capped."""
+    seen = [f for f in firsts.values() if f is not None]
+    return min(cap, max([floor] + [f + margin for f in seen]))
+
+
+def _quick_window(ctx, argv):
+    """A168: a 2000-frame window can reach no figure draw at all (first call at frame 10,228): the window stretches to the
+    first call of every unbanked code site (C-simulator census, stops once all ran). Sets the auto step's --quick."""
+    if ctx.get('preview'):
+        return None
+    try:
+        with open(os.path.join(ROOT, 'docs', 'sites', '%s.json' % ctx['slug']), encoding='utf-8') as f:
+            table = json.load(f).get('sites') or []
+        pcs = {}
+        for x in table:
+            if x.get('kind', 'code') == 'code' and x.get('bank') is None and x.get('addr') is not None:
+                pcs.setdefault(int(str(x['addr']), 0), x.get('name', '?'))
+        if not pcs:
+            return None
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'probes'))
+        import rzx_census
+        r = rzx_census.census(ctx['run']['rzx'], sorted(pcs), stop=QUICK_CAP, until_all=True)
+    except (OSError, ValueError, KeyError, ImportError) as e:
+        ctx.setdefault('report', []).append('quick window: %d frames (no census: %s)' % (QUICK_FLOOR, e))
+        return None
+    firsts = {pcs[pc]: o['first'] for pc, o in r['pcs'].items()}
+    n = quick_frames(firsts)
+    argv[argv.index('--quick') + 1] = str(n)
+    never = sorted(k for k, v in firsts.items() if v is None)
+    ctx.setdefault('report', []).append('quick window: %d frames (last first call %s)%s' % (
+        n, max([v for v in firsts.values() if v is not None], default='none'),
+        '; never called within %d frames: %s' % (r['frames'], ', '.join(never)) if never else ''))
     return None
 
 
@@ -4862,6 +4973,10 @@ def selfcheck_trials():
         auto = [s_ for s_ in b1(dict(ctx, run={'snapshot': 'zed.z80', 'rzx': 'zed.rzx'}, preview=True)) if s_.argv and 'auto' in s_.argv]
         want(m1 and 'RESUME.md' in m1 and m2 is None and m3 and 'ROM path' in m3 and auto and auto[0].codes == (0, 1),
              'B1 verify FAILED with mismatches in RESUME.md: %r %r %r %r' % (m1, m2, m3, [a_.codes for a_ in auto]))
+        # A168: the quick window stretches to the last first call of a code site (+margin), capped; never below the floor
+        want(quick_frames({'a': 10228, 'b': 94}) == 10278 and quick_frames({'a': None}) == QUICK_FLOOR and
+             quick_frames({'a': 10 ** 6}) == QUICK_CAP and quick_frames({'a': 100}) == QUICK_FLOOR and
+             auto[0].argv[auto[0].argv.index('--quick') + 1] == str(QUICK_FLOOR), 'B1 quick window (A168)')
         # (c) negatives: counted only over a clean unbroken build
         negs = {'check': 'negative controls', 'status': 'pass', 'required': True, 'coverage': {'caught': ['a', 'b', 'c']}}
         rp = lambda st: {'check': 'rom_paths', 'status': st, 'required': True, 'coverage': {}}
