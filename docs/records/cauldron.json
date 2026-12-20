@@ -753,5 +753,48 @@
     "NEXCLASH_REWORK": "cauldron_v14"
    }
   }
- ]
+ ],
+ "mark": {
+  "mark": "silver",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "frames": 89596,
+   "reach": "full RZX IDENTICAL 2026-10-27 (89,596 frames: 84,638 plots, 188.6M sprite pixels incl. outline, attribute shadow + ULA model at every event, no unhooked attribute access), unit 87 + negatives 20/20; c",
+   "replay": "differential",
+   "date": "2026-12-03"
+  },
+  "note": "no finish proof",
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-03",
+    "build": "5e9065eff473ed7c7868b9ce6d12c389",
+    "note": "the record's own build",
+    "mark": "silver",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "frames": 89596,
+     "reach": "full RZX IDENTICAL 2026-10-27 (89,596 frames: 84,638 plots, 188.6M sprite pixels incl. outline, attribute shadow + ULA model at every event, no unhooked attribute access), unit 87 + negatives 20/20; c",
+     "replay": "differential",
+     "date": "2026-12-03"
+    },
+    "mark_note": "no finish proof"
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "0014aca21359219703964798d3147732",
+    "note": "rework v11"
+   },
+   {
+    "version": "1.4",
+    "date": null,
+    "build": "f9d2d1a55039937a1c06ff84e690fd4d",
+    "note": "rework v14"
+   }
+  ]
+ }
 }

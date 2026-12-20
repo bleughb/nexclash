@@ -352,5 +352,34 @@
    "rom": "sinclair"
   },
   "date": "2026-12-03"
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-12-01",
+   "machine": "OverSpec",
+   "text": "1.0 checked by the owner in OverSpec 2026-12-01, good"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-03",
+    "build": "b76b02c2b82192d7e8f005b4edd6fd9f",
+    "note": "the record's own build",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-01",
+     "machine": "OverSpec",
+     "text": "1.0 checked by the owner in OverSpec 2026-12-01, good"
+    }
+   }
+  ]
  }
 }

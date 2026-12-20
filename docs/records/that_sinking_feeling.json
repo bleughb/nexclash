@@ -532,5 +532,40 @@
    "rom": "sinclair"
   },
   "date": "2026-12-02"
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.3",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-12-16",
+   "machine": "KS3",
+   "text": "KS3: 1.3 played by the owner 2026-12-16 (test build, the pack's path written in), good"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "build": "2f55bcb650e97b1e0c82564abf326360",
+    "note": "the record's own build"
+   },
+   {
+    "version": "1.3",
+    "date": null,
+    "build": null,
+    "note": "named in the hardware notes",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-16",
+     "machine": "KS3",
+     "text": "KS3: 1.3 played by the owner 2026-12-16 (test build, the pack's path written in), good"
+    }
+   }
+  ]
  }
 }

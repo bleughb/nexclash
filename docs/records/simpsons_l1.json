@@ -304,5 +304,36 @@
    "rom": "sinclair"
   },
   "date": "2026-12-02"
+ },
+ "mark": {
+  "mark": "silver",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "frames": 14511,
+   "reach": "The painted map (237 pictures of the five levels), staged beside the snapshot; not a recording. It holds the figures' outlines, so it is not in the repository.",
+   "replay": "differential",
+   "date": "2026-12-02"
+  },
+  "note": "no finish proof",
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "build": "2ca0c918cccacc4de78ced515164f6ff",
+    "note": "the record's own build",
+    "mark": "silver",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "frames": 14511,
+     "reach": "The painted map (237 pictures of the five levels), staged beside the snapshot; not a recording. It holds the figures' outlines, so it is not in the repository.",
+     "replay": "differential",
+     "date": "2026-12-02"
+    },
+    "mark_note": "no finish proof"
+   }
+  ]
  }
 }

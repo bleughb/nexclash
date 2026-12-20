@@ -219,5 +219,28 @@
    "status": "pass",
    "build": "928ab6bb"
   }
- ]
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "reason": "not verified"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "928ab6bbe93426cc8f39dab8c4c3ef38",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "reason": "not verified"
+    }
+   }
+  ]
+ }
 }
