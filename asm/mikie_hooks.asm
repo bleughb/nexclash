@@ -47,7 +47,7 @@ D_PLOT  EQU 109         ; not-address: R deltas (mod 128), measured by the verif
 D_PLOT2 EQU 109         ; not-address
 D_ERASE EQU 109         ; not-address
 D_REVEAL EQU 109        ; not-address
-D_CLEAR EQU 109         ; not-address
+D_CLEAR EQU 110         ; not-address (the stub's tail is the LDIR alone: LD (HL),L runs in b_clear)
 
 ; work areas in the hook page (assembled with their start values at the end of the page)
 SHADOW  EQU 0x1A00      ; not-address: per slot, its 4 sprites' 5 attribute bytes (20 bytes a slot)
@@ -82,6 +82,11 @@ V_LEN   EQU 0x1F0F      ; not-address
 V_MADE  EQU 0x1F10      ; not-address: sprites made (a count, for the verifier)
 V_NEXTG EQU 0x1F12      ; not-address: the next free sprite group (all above it free)
 V_ALL   EQU 0x1F13      ; not-address: AND of VIS
+V_DEBT  EQU 0x1F15      ; not-address: wipe/reveal hook time not yet repaid, in wipe bytes (one byte at 28 MHz saves ~18 T)
+V_RN    EQU 0x1F16      ; not-address: wipe bytes run at 28 MHz in this call
+V_RD    EQU 0x1F17      ; not-address: the R delta the wipe stub sets (D_CLEAR + 2 per byte run here)
+V_LS    EQU 0x1F18      ; not-address: 2, the video line at the hook's start
+DOVER   EQU 15          ; not-address: wipe bytes for a stub call's 3.5 MHz part (entry, speed latch, exit: ~280 T)
 V_DE0   EQU 0x1F1C      ; not-address: 2, the depth cell of the box's first column
 V_REC   EQU 0x1F1E      ; not-address: 2, the record
 V_INK   EQU 0x1F20      ; not-address
@@ -174,8 +179,11 @@ b_reveal:
         push de
         push hl
         HLIB_SPEED_IN V_SPD
+        call lnow
+        ld (V_LS),hl
 neg_reveal:
         call hide_all_sprites
+        call debt_add
         HLIB_SPEED_OUT V_SPD
         pop hl
         pop de
@@ -184,19 +192,114 @@ neg_reveal:
 
 ; b_clear: the screen wipe (LD (HL),L / LDIR, HL = its start): a wipe of the pixel area hides every sprite (the title,
 ; the high-score table, game over and the room-change screens; a wipe of the attributes or of the scenery copy does not).
+; Pace repay (card patch.pace-limiter: the game's own work repays the hooks' debt): the reveal and wipe hooks run
+; with interrupts off between the game's frame waits, so their time delays the game's next HALT pause (0xAD8C) and
+; can push it past an interrupt: the whole game then runs one frame late. Their time (video lines, plus DOVER for
+; the 3.5 MHz part) is kept in V_DEBT and repaid here: the first V_DEBT bytes of a wipe of 256 bytes or more run at
+; 28 MHz, so the wipe ends when the original's would. The stub's R delta grows by 2 per byte taken from its LDIR.
 b_clear:
         push bc
         push de
         push hl
         HLIB_SPEED_IN V_SPD
+        ld (hl),l               ; the wipe's first byte (the stub's tail is the LDIR alone)
         ld a,h
+        push af
+        call lnow
+        ld (V_LS),hl
+        pop af
         cp HW_SCREEN >> 8
 neg_clear:
         call z,hide_all_sprites
-        HLIB_SPEED_OUT V_SPD
+        call debt_add
         pop hl
         pop de
         pop bc
+        ld a,D_CLEAR
+        ld (V_RD),a
+        ld a,(V_DEBT)
+        or a
+        jp z,bclr_x
+        inc b
+        dec b
+        jp z,bclr_x                 ; under 256 bytes: nothing repaid here
+        ld (V_RN),a
+        push bc
+        ld c,a
+        ld b,0
+neg_repay:
+        ldir                    ; the wipe's first V_RN bytes at 28 MHz
+        pop bc
+        push hl
+        ld hl,V_RN
+        ld a,c
+        sub (hl)
+        ld c,a
+        ld a,b
+        sbc a,0
+        ld b,a
+        ld a,(hl)
+        add a,a
+        add a,D_CLEAR
+        ld (V_RD),a
+        pop hl
+        xor a
+        ld (V_DEBT),a
+bclr_x: HLIB_SPEED_OUT V_SPD
+        ret
+
+; lnow: HL = the video line (NR 0x1E / 0x1F, read until the MSB holds still). AF, BC lost.
+lnow:   ld bc,HW_PORT_NEXT_REG_SELECT
+.r:     ld a,0x1E
+        out (c),a
+        inc b
+        in h,(c)
+        dec b
+        ld a,0x1F
+        out (c),a
+        inc b
+        in l,(c)
+        dec b
+        ld a,0x1E
+        out (c),a
+        inc b
+        in a,(c)
+        dec b
+        xor h
+        and 1
+        jr nz,.r
+        ld a,h
+        and 1
+        ld h,a
+        ret
+
+; debt_add: V_DEBT += the wipe bytes worth the lines since V_LS (12 a line) + DOVER, at most 255. AF, BC, DE, HL lost.
+debt_add:
+        call lnow
+        ld de,(V_LS)
+        or a
+        sbc hl,de
+        jr nc,.p
+        ld de,312
+        add hl,de
+.p:     ld a,h
+        or a
+        jr nz,.cap
+        ld a,l
+        cp 20
+        jr nc,.cap
+        ld e,a
+        add a,a
+        add a,e
+        add a,a
+        add a,a
+        add a,DOVER
+        ld e,a
+        ld a,(V_DEBT)
+        add a,e
+        jr nc,.s
+.cap:   ld a,255
+.s:     ld (V_DEBT),a
         ret
 
 ; sweep: every shown slot not plotted for STALE ticks of the game's frame counter is hidden (a figure the game stops
@@ -1643,7 +1746,7 @@ s_reveal:
 s_clear:
         ENTER
         call b_clear
-        ld a,D_CLEAR
+        ld a,(V_RD)
         call hlib_r_set
         pop af
         jp pe,.on
@@ -1651,14 +1754,12 @@ s_clear:
         HLIB_R_OUT
         nextreg HW_NR_MMU0,ROMPG
         nop
-        ld (hl),l
         ldir
         jp SITE_LOCAL_SCREEN_WIPE+3
 .on:    pop af
         HLIB_R_OUT
         nextreg HW_NR_MMU0,ROMPG
         ei
-        ld (hl),l
         ldir
         jp SITE_LOCAL_SCREEN_WIPE+3
 stub_end:

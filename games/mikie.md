@@ -2,7 +2,7 @@
 <!-- Copy to games/<game>.md at stage 0, replace every <...>, keep the section names and line forms.
 `python tools/stage_close.py --dry-run <game>` lists what still breaks the format rules. Lessons: tag first, then failed: / worked: / process: (docs/LEARNING_CAPTURE.md); retries logged with design-change or wrong-hook-site need a "## Design changes" section. Delete this comment. -->
 
-Techniques: `patch.preserve-r`, `patch.restore-speed`
+Techniques: `patch.preserve-r`, `patch.restore-speed`, `patch.pace-limiter`
 
 ## Next session
 Stage: B2 pace (engine mikie: docs/sites/mikie.json, asm/mikie_hooks.asm, nexclash/mikie.py). Inputs: Mikie (1985)(Imagine).z80, recording mikie.rzx (12308 frames). Pace 0.90 is held by a one-frame shift at the 100-frame HALT pause after a room change (Pace line): repay the hook time there, then run check and the look. Start with: the run's OUT/B2b.md.
@@ -47,8 +47,9 @@ Moving figures: yes (preview: Mikie, teachers and bullies moving through class r
 - Pace start: 20-700:1
 - Pace keys: K:LEFT,K:FIRE
 - Pace pass: 0xAA92
-- Pace: hooks at 28 MHz; B2b made the plot hook faster (b_plot 3,273 -> 2,927 T a pass at 28 MHz: a fast path for the visible test when the box and the 15 depth cells pass, the upload skipped when the graphic and the visible cells are unchanged, the colour vote skipped when all 15 cells share one attribute). Simulator pace still 0.90 (1095 against 987 passes of 0xAA92 in 1500 frames), below the 0.95 minimum. Cause, measured: the plot rate equals the original's (2 a frame, never more than 2 behind) until frame 1,445; there the converted game loses a life (0x9F8A) and pauses. It runs one frame behind from frame 873: at the room change the wipe and reveal hooks add about 2,200 T (about 830 T of it at 3.5 MHz in the stub entries and speed changes) in a 3-frame stretch with interrupts off, so the game reaches its 100-frame HALT pause (0xAD8C, called from 0x9E67) 911 T into the next frame where the original reached it 388 T before the interrupt; the fixed key schedule then meets a game one frame late. Every interrupt is taken (919 against 918 in the window). Owed: repay the hook time at the HALT pause (card patch.pace-limiter, the game's own delay repays the debt) or another way that keeps the original's frame; hook speed alone cannot close a 388 T margin.
+- Pace: hooks at 28 MHz; B2b made the plot hook faster (b_plot 3,273 -> 2,927 T a pass at 28 MHz: a fast path for the visible test, the upload skipped when nothing changed, the colour vote skipped when all 15 cells share one attribute). B2c added the repay (card patch.pace-limiter, the game's own work repays the debt): the reveal and wipe hooks keep their time (video lines, plus 15 wipe bytes for the 3.5 MHz part) and the next wipe of 256 bytes or more runs that many bytes at 28 MHz; the game now reaches its 100-frame HALT pause after a room change in the same frame as the original (67,242 T into frame 771 against 69,500; before the repay 911 T into frame 772). Simulator pace still 0.90 (1095 against 987 passes of 0xAA92 in 1500 frames): Mikie's random generator (0x7621) is called from the frame-wait loop (0xA12B, about 17 calls a frame), so any hook time changes the random sequence from the first plot (frame 916) and the fixed key schedule meets a different game; the converted run loses a life at frame 1,446. Hook speed cannot remove this short of no hook time; the ratio is one game outcome, not a slowdown (pass rate equal until the lost life).
 - Speed revisit: 2026-12-20, pace 0.90 (simulator) is below the 0.95 minimum: it does not pass; the hooks must be made faster
+- Speed revisit: 2026-12-21, pace 0.90 after two faster builds (B2b plot hook, B2c repay at the wipe): below 0.95; the remaining gap is the random generator stirred in the frame-wait loop (Pace line); carried on under the bulk rule
 - Design asks: effects, see-through, outlines, colour differs, colour none, unconvertible
 - Approved by standing answers of 2026-12-19 (sha256 0fdb1ef8e4a3320b4e92fe04cd83fa6c8f5aada9cea8b7fa62a7cc40a7c2ce03): 2026-12-19, "your list is good"
 - Speed revisit: 2026-12-20, pace 0.90 (simulator) is below the 0.95 minimum: it does not pass; the hooks must be made faster
@@ -63,6 +64,7 @@ Moving figures: yes (preview: Mikie, teachers and bullies moving through class r
 - depth (B2b): by plot order, not by slot: each show takes the next sprite group above the others; groups packed down when the top is reached.
 - overlay swap (B2b): the dump is in the title state; routine 0x6034 swaps 0x8D2 bytes between 0xC39B (title code in the dump) and 0x604B, and the graphics live there in the game. The build undoes the swap before making patterns; the hook compares each live graphic with the build's copy (pages 39+) once and shows no sprite for one that differs (the original's pixels still show). Warning sign: 669 figure differences in the first B2b verify.
 - second mode (B2b): entry 0xAA55 rewrites the shift-table operand (0xAAD6), the IY chain and SRL at 0xAB42/0xAB52, so the same exit draws another window of the graphic (record 0xAECB); the hook reads the operand and shows no sprite in that mode (1,694 plots in the recording). Warning sign: 432 'a drawn cell lacks the figure' all on one record.
+- repay (B2c, coordinator's design call): the room-change hooks (reveal, wipes) ran about 2,200 T with interrupts off before the game's 100-frame HALT pause and pushed it one frame late; their time is now repaid by running the first bytes of the next long wipe at 28 MHz (b_clear, V_DEBT); LD (HL),L moved from the stub tail into b_clear and the wipe's R delta is 110 + 2 per repaid byte. Warning sign: the converted game one frame behind from frame 873 (frame tick and RAM diff).
 - slot key (B2b): the key also holds the 15 depth bytes under the box (stride 24), so a changed depth table re-sends the patterns. Warning sign: 25 'figure pixels differ' on record 0xAE9F.
 - no sprite at the earlier look (B2b, brief step 5): the B1/B2 sprite was read back from the screen in the box taken from the column code's operand (0xAA3D) and coloured with the cells' ink, which was black in the look frames, so the sprites drew black on black and nothing showed; the verifier agreed because its model was built from the same read-back. Now patterns and model come from the graphic and its outline, ink and paper are the cells' majority, and the visible-colour check counts figure pixels.
 
@@ -80,6 +82,7 @@ Moving figures: yes (preview: Mikie, teachers and bullies moving through class r
 
 - [kb lesson.overlay-swap-before-making-sprites: a title-state dump holds a swapped-out overlay] failed: patterns made from the dump as it is gave 669 figure differences in game; undoing the game's own swap (0x6034) in the build and comparing each live graphic once with the build's copy fixed every one
 - [kb lesson.check-patch-sites-for-self-modification: a second plotter mode through rewritten operands] failed: one record's plots all lacked the figure because entry 0xAA55 rewrites the shift-table operand and two shift opcodes; reading the operand at the exit and showing no sprite in that mode fixed all 432
+- [kb lesson.rng-stirred-in-wait-loop-breaks-fixed-key-pace: the frame-wait loop calls the random generator] failed: after the repay put the HALT pause back in the original's frame, pace stayed 0.90; per-frame counts of calls to 0x7621 showed the wait loop calls it about 17 times a frame, so hook time changes the random numbers from the first plot
 - [kb lesson.interrupts-taken-is-a-pace: hook time before a HALT-count pause] failed: faster plot hooks left pace at 0.90; per-frame pass counts showed an equal plot rate until a lost life at frame 1,445, caused by about 2,200 T of wipe and reveal hook time pushing a 100-frame HALT pause past an interrupt (388 T margin); the fix owed is a repay at the pause, not more hook speed
 
 ## Friction
@@ -94,6 +97,7 @@ Moving figures: yes (preview: Mikie, teachers and bullies moving through class r
 
 ## Technique use
 - patch.preserve-r: used (B1: HLIB_R_IN/OUT in every stub, delta 109 measured by the verifier, CMP_R compares R at every hook)
+- patch.pace-limiter: used (B2c: the reveal and wipe hooks' time repaid by running the next long wipe's first bytes at 28 MHz)
 
 ## Lesson use
 - lesson.incremental-draw-engines: used (A1: the plan sets a sprite at each plot and hides it at the erase 0xAD40 and the clears)
@@ -101,6 +105,7 @@ Moving figures: yes (preview: Mikie, teachers and bullies moving through class r
 - lesson.exact-silhouette-from-plotter-run: corrected: a plotter that ORs a scenery copy back in reads back exactly as screen AND NOT scenery (B1, Design changes)
 - lesson.check-patch-sites-for-self-modification: helped: the second plotter mode found from one record's failures (B2b, Design changes, second mode)
 - lesson.interrupts-taken-is-a-pace: corrected: every interrupt taken, pace still lost by a one-frame shift at a HALT-count pause (B2b, Pace)
+- lesson.interrupts-taken-is-a-pace: helped: the frame shift at the HALT pause was repaid in the next wipe (B2c, Design changes, repay)
 
 ## Stage log
 - 2026-12-21 stage 0 (intake: survey, gate, notes).
@@ -108,3 +113,4 @@ Moving figures: yes (preview: Mikie, teachers and bullies moving through class r
 - 2026-12-21 stage B1 (hooks and build: both .nex boot OK, verify 2000 frames IDENTICAL, 5 of 5 negatives caught).
 - 2026-12-21 stage B2 (wipe hook and sweep added; verify, 7 of 7 negatives, defaults met; pace 0.90; bulk look PARKED: no sprite seen at any moment, room sequence differs, pace below 0.95).
 - 2026-12-21 stage B2b (unparked on "Unpark, speed it up"; solid masks from the graphics, depth by plot order, overlay swap, second mode, depth bytes in the key; whole-recording verify clean, negatives caught; pace 0.90 held: one-frame shift at the 100-frame pause, repay owed).
+- 2026-12-21 stage B2c (merged origin/main; repay of the reveal/wipe hook time in the next wipe: the 100-frame pause back in the original's frame; pace 0.90 held by the random generator stirred in the wait loop; Speed revisit line; beta release).
