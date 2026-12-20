@@ -801,7 +801,7 @@ def game_row(folder, root, answer_ok=None):
         state, why = 'pass', 'every stage passed'
     elif run.get('parked'):
         state, why = 'parked', run['parked']
-    elif last.get('result') in ('FAIL', 'KILLED'):
+    elif last.get('result') in ('FAIL', 'KILLED', 'TOOLKIT FAULT'):
         state, why = 'fail', last.get('line') or ''
     elif last.get('result') == 'NEEDS HUMAN':
         state, why = 'needs owner', last.get('line') or ''
