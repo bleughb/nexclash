@@ -10,6 +10,7 @@ The standing answers file is the owner's, in their words, dated (docs/BULK.md):
     - Standing answers: YYYY-MM-DD, <their words, read as an A1 answer: "defaults", "change 3 ...">
     - Effects: <words>    - See-through: <words>    - Outlines: no | yes ...    - Colour differs: <words>
     - Colour none: <words>    - Unconvertible: <words>    - Pace threshold: 0.95
+    - Controls: <words, e.g. the game's own keys>    - Conversion adds: <words, e.g. SD save, pause menu, speed option>  (A0)
 A key that is absent has no standing answer: a game that needs it parks. A pace threshold below PACE_MIN is raised to it
 (the owner's minimum); a build that passes below SPEED_FULL is flagged for a speed revisit (runner `status` lists it).
 
@@ -31,6 +32,10 @@ ANSWERS_KEY = 'Standing answers'
 # the A1 "always ask" items: the notes' `- Design asks:` word -> the answers file key that answers it
 ASKS = {'effects': 'Effects', 'see-through': 'See-through', 'outlines': 'Outlines', 'colour differs': 'Colour differs',
         'colour none': 'Colour none', 'unconvertible': 'Unconvertible'}
+# A0 questions a standing answer may cover: the controls question (no key the machine tried did anything: the game's own
+# keys as the machine found them, no question) and what a conversion adds when no clash was measured (a "not suitable"
+# decision for that reason is rewritten as a conversion)
+A0_KEYS = {'controls': 'Controls', 'conversion adds': 'Conversion adds'}
 # words in the Observations or the Patch plan that mean an ask the plan did not declare (read wide: a park is seen)
 HINTS = {'effects': r'\b(?:bullets?|explosions?|particles?|beams?|missiles?|lasers?)\b',
          'see-through': r'\b(?:see-through|transparen\w*)\b', 'outlines': r'\boutlin\w*\b'}
@@ -42,6 +47,8 @@ FAST_KEY = 'Runs fast'            # a build below this passes (at PACE_MIN or mo
 REVISIT = 'Speed revisit'
 ROOM_MATCH = 0.75            # attribute cells that agree, before against after, for "the same room"
 ROOM_CHANGE = 0.5            # below this between two moments of one side: a new room
+RESTART = 150                # frames with no `Pace pass` after play began: the game left play (game over, title), and
+#                              the look presses the start keys again (pressed once, the two sides sat in different screens)
 COLOUR_TOL = 40              # largest channel difference to the nearest Spectrum colour
 RECORD = 'Approved by standing answers of'
 OWED = 'Look owed'
@@ -97,7 +104,7 @@ def read_answers(path, answer_ok):
         return None, 'Pace threshold %s: give a ratio such as 0.95' % pace
     raised = pace if pace < PACE_MIN else None
     pace = max(pace, PACE_MIN)
-    keys = {k: field(text, k) for k in ASKS.values() if field(text, k)}
+    keys = {k: field(text, k) for k in list(ASKS.values()) + list(A0_KEYS.values()) if field(text, k)}
     return {'path': os.path.abspath(path), 'sha256': sha256_file(path), 'date': words[:10], 'words': words, 'keys': keys,
             'pace': pace, 'pace_raised_from': raised}, None
 
@@ -217,6 +224,9 @@ def speed_revisit(pace):
 
 
 def revisit_line(date, pace, source):
+    if round(pace, 2) < PACE_MIN:                # never "passes" below the minimum (seen: 0.81 written as passing 0.95)
+        return ('- %s: %s, pace %.2f (%s) is below the %.2f minimum: it does not pass; the hooks must be made faster' % (
+            REVISIT, date, pace, source, PACE_MIN))
     return ('- %s: %s, pace %.2f (%s) is below %.2f of the original: it passes the %.2f minimum, but the hooks are to be made '
             'faster when next open' % (REVISIT, date, pace, source, SPEED_FULL, PACE_MIN))
 
@@ -318,12 +328,26 @@ def outline_pixels(layer):
     return n
 
 
+def figure_cells(layer):
+    """Attribute cell indexes (0-767) under the sprite layer's pixels: {(x, y): rgb} -> set."""
+    return {(y >> 3) * 32 + (x >> 3) for x, y in layer if 0 <= x < 256 and 0 <= y < 192}
+
+
+def cells_agree(a, b, skip=()):
+    """Share of the attribute cells equal in two ULA screens, the cells in skip left out (0-1; all left out: 1)."""
+    keep = [i for i in range(768) if i not in skip]
+    return sum(1 for i in keep if a[6144 + i] == b[6144 + i]) / len(keep) if keep else 1.0
+
+
 def room_problem(moments):
-    """moments: [(frame, before ULA, after ULA)]. The same room at each moment (attribute cells agree) and the same changes."""
-    from nexclash.looksbs import attr_score
-    bad = ['frame %d: %.0f %% of the attribute cells agree' % (f, attr_score(b, a) * 100) for f, b, a in moments
-           if attr_score(b, a) < ROOM_MATCH]
-    seq = lambda k: [i for i in range(1, len(moments)) if attr_score(moments[i - 1][k], moments[i][k]) < ROOM_CHANGE]
+    """moments: [(frame, before ULA, after ULA[, figure cells])]. The same room at each moment (attribute cells agree) and the
+    same changes. The figure cells (figure_cells() of the build's sprite layer) are not counted: a sprite build that keeps
+    the ULA leaves them at the paper colour where the original shows the figure's ink."""
+    skip = lambda m: m[3] if len(m) > 3 else ()
+    bad = ['frame %d: %.0f %% of the attribute cells agree' % (m[0], cells_agree(m[1], m[2], skip(m)) * 100) for m in moments
+           if cells_agree(m[1], m[2], skip(m)) < ROOM_MATCH]
+    seq = lambda k: [i for i in range(1, len(moments)) if cells_agree(moments[i - 1][k], moments[i][k],
+                                                                     set(skip(moments[i - 1])) | set(skip(moments[i]))) < ROOM_CHANGE]
     if seq(1) != seq(2):
         bad.append('the room changes at different moments (before %s, after %s)' % (seq(1), seq(2)))
     return ('not the same room sequence: ' + '; '.join(bad[:3])) if bad else None
@@ -334,6 +358,21 @@ def _at(s):
     ' (original at interrupt phase +T)' when the moment was judged against a control run (capture())."""
     t = ' (build frame %d)' % s['after_frame'] if s.get('after_frame') not in (None, s['frame']) else ''
     return t + (' (original at interrupt phase +%d T)' % s['control_phase'] if s.get('control_phase') else '')
+
+
+NO_PLAY = ('the look never reached play: give a start schedule (`- Pace start:` keys, or frames and a held key such as '
+           '`20-700:1` for a menu that needs a key held; the run\'s `--start-key` counts when there is no `Pace start`)')
+STILL = 0.98                 # share of screen bytes equal between moments (and before against after) for "the same still screen"
+
+
+def still_screen(shots):
+    """Two or more moments, every one showing the same screen on both sides (bytes nearly all equal) and no sprite shown: the
+    look stayed on a menu or title and judged no play."""
+    if len(shots) < 2 or any(s.get('after_scr') is None or s.get('layer') for s in shots):
+        return False
+    same = lambda a, b: sum(1 for x, y in zip(a, b) if x == y) / max(1, len(a)) >= STILL
+    ref = shots[0]['before_scr']
+    return all(same(ref, s['before_scr']) and same(s['before_scr'], s['after_scr']) for s in shots)
 
 
 def judge(shots, pace, answers, pace_why=None):
@@ -348,11 +387,16 @@ def judge(shots, pace, answers, pace_why=None):
         bad.append('frame %d: the sprite build never reached the original\'s game progress there (%s passes of the `Pace pass`) '
                    'within %.0f times the frames: it stalls or runs far slower' % (s['frame'], s.get('passes'), SLACK))
     shots = [s for s in shots if not any(s is x for x in lost)]
+    still = still_screen(shots)                  # menu or title at every moment, both sides: not a sprite or room fault
     if shots and all(s.get('passes') == 0 for s in shots):      # a pass address given, never run: the game never left the title
         bad.append('the before side never ran the `Pace pass` at any moment (0 passes at frames %s): the start keys do not reach '
                    'play (the pictures show the title or a prompt); fix `- Pace start:` (a notes fix, not the build)'
                    % ', '.join(str(s['frame']) for s in shots))
-    elif not any(s['layer'] for s in shots):
+        shots = [] if still else shots
+    elif still:
+        bad.append(NO_PLAY + ' (the same still screen before and after at frames %s)' % ', '.join(str(s['frame']) for s in shots))
+        shots = []
+    elif shots and not any(s['layer'] for s in shots):
         bad.append('the sprite build showed no sprite at any moment')
     for s in shots:
         at = _at(s)
@@ -362,7 +406,7 @@ def judge(shots, pace, answers, pace_why=None):
         o = outline_pixels(s['layer'])
         if o and not outlines_wanted(answers):
             bad.append('frame %d%s: %d outline pixels and the standing answers ask for none' % (s['frame'], at, o))
-    r = room_problem([(s['frame'], s['before_scr'], s['after_scr']) for s in shots])
+    r = room_problem([(s['frame'], s['before_scr'], s['after_scr'], figure_cells(s['layer'])) for s in shots]) if shots else None
     if r:
         bad.append(r)
     want = max((answers or {}).get('pace', PACE_DEFAULT), PACE_MIN)     # an older recorded answer below the minimum
@@ -519,14 +563,15 @@ CONTROLS = (997, 4999, 19997, 39989)   # T: the before side again with the inter
                                        # a quarter-frame shift is re-synced by the game's first HALT and changes nothing)
 
 
-def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None):
+def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART):
     """-> shots (judge()). The plain build (or, without one, the original snapshot, 128K too) and the sprite build run with the same
     start keys and held keys (the pace report's inputs, not the recording) in the toolkit's simulator. The before side is
     taken at four frames; with a pass address (at: the `Pace pass`) the sprite build is taken when it has run that address
     as often as the before side had (the same game progress: a slower build is not on another screen at the same frame),
     within SLACK times the frames; from there, within frames/WINDOW frames, the frame whose attributes are closest to the
     before picture (a pass count is not a frame; the sprite layer and its colours are judged as they are). Without passes by then, the frame itself. A moment the build never reaches has no
-    after picture ('after_scr' None)."""
+    after picture ('after_scr' None). With a pass address, a side that ran it and then not for `restart` frames has left
+    play (game over, the title): its start keys are pressed again, so both sides keep playing (0: never)."""
     from nexclash import bank128, looksbs, pacerun
     from nexclash.simrun import parse_keys
     from skoolkit.snapshot import Snapshot
@@ -535,8 +580,10 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     start = pacerun.start_keys(start)
     after = max([(b if b is not None else a) + 1 for a, b, _ in parse_keys(start)] or [0])
     sched = pacerun.schedule(start, pacerun.KEYS.split(',') if keys is None else keys, after)
-    marks = [frames * (k + 1) // (moments + 1) for k in range(moments)]
+    again = [(a, b if b is not None else a, sorted(k)) for a, b, k in parse_keys(start)]
+    marks = [after + frames * (k + 1) // (moments + 1) for k in range(moments)]     # moments in play: after the start keys
     window = max(1, frames // WINDOW)
+    frames += after                              # the run: the start schedule, then the play frames the moments share
     controls = CONTROLS if controls is None else controls
     def side(nex, want, shift=0, ref=None):
         if nex:
@@ -544,8 +591,18 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
         else:
             sim, st, tap = pacerun.original_sim(snapshot, allow128=True)[0], None, SpriteTap(None, None)   # 128K: its paging
         shots, near = [], []                         # near: the best frame so far in the window after the pass count is met
+        keys_now, seen = list(sched), [0, 0, after]  # this side's schedule (pacerun.run reads it each frame); passes, when
+        #                                              they last rose, the frame the last start keys end
 
         def take(f, counts):
+            if at is not None and again and restart:
+                n = counts.get(at, 0)
+                if n != seen[0]:
+                    seen[0], seen[1] = n, f
+                elif n and f - seen[1] >= restart and f > seen[2]:       # played, then no pass: press the start keys again
+                    first = min(a for a, _, _ in again)
+                    keys_now.extend((a - first + f + 1, b - first + f + 1, ks) for a, b, ks in again)
+                    seen[1], seen[2] = f, max(b for _, b, _ in again) - first + f + 1
             k = len(shots)
             if k >= len(marks):
                 return True
@@ -569,7 +626,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
             shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n))
             return len(shots) >= len(marks)
         limit = frames if want is None else int(frames * SLACK)
-        pacerun.run(sim, limit, [at] if at is not None else (), sched, st=st, phase=snap.tstates + shift, on_frame=take)
+        pacerun.run(sim, limit, [at] if at is not None else (), keys_now, st=st, phase=snap.tstates + shift, on_frame=take)
         if near and len(shots) < len(marks):         # the run ended inside a window: its best frame
             _, f, scr, layer, n = near.pop()
             shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n))
@@ -581,14 +638,15 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     # interrupt at other phases (no build change: the game's own randomness); each moment is judged against the run
     # closest to the build's screen, and says so ('control_phase').
     alts = [(0, before)]
-    if controls and any(looksbs.attr_score(b[1], a[1]) < ROOM_MATCH for b, a in zip(before, after)):
+    if controls and any(cells_agree(b[1], a[1], figure_cells(a[2])) < ROOM_MATCH for b, a in zip(before, after)):
         alts += [(p, side(plain, None, p)) for p in controls]
     out = []
     for k, b in enumerate(before):
         a = after[k] if k < len(after) else None
         p = 0
         if a and len(alts) > 1:
-            p, b = max(((q, s[k]) for q, s in alts if k < len(s)), key=lambda qs: (looksbs.attr_score(qs[1][1], a[1]), -qs[0]))
+            p, b = max(((q, s[k]) for q, s in alts if k < len(s)),
+                       key=lambda qs: (cells_agree(qs[1][1], a[1], figure_cells(a[2])), -qs[0]))
         out.append({'frame': b[0], 'before_scr': b[1], 'before_pic': b[3], 'passes': b[4] if at is not None else None,
                     'after_frame': a[0] if a else None, 'after_scr': a[1] if a else None, 'after_pic': a[3] if a else None,
                     'layer': a[2] if a else {}, 'control_phase': p})
@@ -769,7 +827,7 @@ def game_row(folder, root, answer_ok=None):
         state, why = 'pass', 'every stage passed'
     elif run.get('parked'):
         state, why = 'parked', run['parked']
-    elif last.get('result') in ('FAIL', 'KILLED'):
+    elif last.get('result') in ('FAIL', 'KILLED', 'TOOLKIT FAULT'):
         state, why = 'fail', last.get('line') or ''
     elif last.get('result') == 'NEEDS HUMAN':
         state, why = 'needs owner', last.get('line') or ''
@@ -929,6 +987,65 @@ def timing_rooms(build_colour, controls=None, frames=200):
     return room_problem([(s['frame'], s['before_scr'], s['after_scr']) for s in shots]), [s['control_phase'] for s in shots]
 
 
+def title_again(restart=RESTART, frames=600):
+    """selfcheck: capture() of a made-up game that plays 60 passes after SPACE, then shows its title (another colour) and waits
+    for SPACE again. -> shots."""
+    from nexclash import pacerun
+    from skoolkit.simulator import Simulator
+    from skoolkit import snapshot as sk
+
+    def game():
+        m = [0] * 65536
+        m[0x38], m[0x39] = 0xFB, 0xC9
+        # 8000: EI / title: LD A,28 / CALL 9002 / wait: HALT / LD A,7F / IN A,(FE) / RRA / JR C,wait / LD B,60
+        # play: HALT / PUSH BC / CALL 9000 / POP BC / DJNZ play / JR title
+        m[0x8000:0x801A] = [0xFB, 0x3E, 0x28, 0xCD, 0x02, 0x90, 0x76, 0x3E, 0x7F, 0xDB, 0xFE, 0x1F, 0x38, 0xF8, 0x06, 60,
+                            0x76, 0xC5, 0xCD, 0x00, 0x90, 0xC1, 0x10, 0xF8, 0x18, 0xE7]
+        # 9000: LD A,30 / 9002: LD HL,5800 / LD DE,5801 / LD BC,02FF / LD (HL),A / LDIR / RET
+        m[0x9000:0x9010] = [0x3E, 0x30, 0x21, 0x00, 0x58, 0x11, 0x01, 0x58, 0x01, 0xFF, 0x02, 0x77, 0xED, 0xB0, 0xC9]
+        return Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0})
+    st = {'nr': {0x15: 1}, 'nrlog': [], 'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1], 'sel': 0}
+    keep = pacerun.original_sim, globals()['booted'], sk.Snapshot.__dict__['get']
+    pacerun.original_sim = lambda z, **_: (game(), None)
+    globals()['booted'] = lambda nex, pc: (game(), st, SpriteTap(None, st))
+    sk.Snapshot.get = staticmethod(lambda p: type('S', (), {'pc': 0x8000, 'tstates': 0})())
+    try:
+        return capture('game.z80', None, 'game_sprites.nex', 'SPACE', [], frames=frames, at=0x9000, controls=(), restart=restart)
+    finally:
+        pacerun.original_sim, globals()['booted'] = keep[0], keep[1]
+        sk.Snapshot.get = keep[2]
+
+
+def held_menu(start='20-300:1', frames=400):
+    """selfcheck: capture() of a made-up game whose menu needs 1 held for 100 frames in a row (a release starts the count
+    again); then each pass paints the attributes with its pass count. -> shots."""
+    from nexclash import pacerun
+    from skoolkit.simulator import Simulator
+    from skoolkit import snapshot as sk
+
+    def game():
+        m = [0] * 65536
+        m[0x38], m[0x39] = 0xFB, 0xC9
+        # 8000: EI / LD A,28 / CALL 9007 / LD C,100 / wait: HALT / LD A,F7 / IN A,(FE) / RRA / JR C,reset / DEC C / JR NZ,wait
+        # play: HALT / CALL 9000 / JR play / reset: LD C,100 / JR wait
+        m[0x8000:0x801D] = [0xFB, 0x3E, 0x28, 0xCD, 0x07, 0x90, 0x0E, 100, 0x76, 0x3E, 0xF7, 0xDB, 0xFE, 0x1F, 0x38, 0x09, 0x0D,
+                            0x20, 0xF5, 0x76, 0xCD, 0x00, 0x90, 0x18, 0xFA, 0x0E, 100, 0x18, 0xEB]
+        # 9000: LD A,(9100) / INC A / LD (9100),A / 9007: LD HL,5800 / LD DE,5801 / LD BC,02FF / LD (HL),A / LDIR / RET
+        m[0x9000:0x9014] = [0x3A, 0x00, 0x91, 0x3C, 0x32, 0x00, 0x91, 0x21, 0x00, 0x58, 0x11, 0x01, 0x58, 0x01, 0xFF, 0x02,
+                            0x77, 0xED, 0xB0, 0xC9]
+        return Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0})
+    st = {'nr': {0x15: 1}, 'nrlog': [], 'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1], 'sel': 0}
+    keep = pacerun.original_sim, globals()['booted'], sk.Snapshot.__dict__['get']
+    pacerun.original_sim = lambda z, **_: (game(), None)
+    globals()['booted'] = lambda nex, pc: (game(), st, SpriteTap(None, st))
+    sk.Snapshot.get = staticmethod(lambda p: type('S', (), {'pc': 0x8000, 'tstates': 0})())
+    try:
+        return capture('game.z80', None, 'game_sprites.nex', start, [], frames=frames, at=0x9000, controls=(), restart=0)
+    finally:
+        pacerun.original_sim, globals()['booted'] = keep[0], keep[1]
+        sk.Snapshot.get = keep[2]
+
+
 def selfcheck():
     """Pure checks on planted text and pictures. -> failures."""
     import tempfile
@@ -948,12 +1065,20 @@ def selfcheck():
     want(a and a['date'] == '2026-12-19' and a['pace'] == PACE_MIN and a['pace_raised_from'] == 0.85
          and a['keys'] == {'Effects': 'stay on the ULA'} and len(a['sha256']) == 64, 'answers read wrong (0.85 not raised to the '
          'minimum): %r %r' % (a, why))
+    with open(p, 'a', encoding='utf-8') as f:           # the A0 keys, the controls question and what a conversion adds
+        f.write("- Controls: the game's own keys\n- Conversion adds: SD save, pause menu, speed option\n")
+    a2 = read_answers(p, ok)[0]
+    want(a2['keys'].get('Controls') == "the game's own keys" and a2['keys'].get('Conversion adds') == 'SD save, pause menu, speed option'
+         and questions('## Patch plan\n- Design asks: none\n', a2) == ([], None), 'A0 standing-answer keys read wrong: %r' % a2['keys'])
     # the pace minimum and the speed revisit flag: 0.94 parks, 0.96 passes flagged, 1.00 passes unflagged
     want([speed_revisit(x) for x in (0.94, 0.96, 0.996, 1.0, 1.03, None)] == [True, True, False, False, False, False],
          'speed revisit judged wrong')
     flagged = put_revisit('# Zed\n\n## Patch plan\n- Chosen: none\n', revisit_line('2026-12-20', 0.96, 'simulator'))
     want(field(flagged, REVISIT).startswith('2026-12-20, pace 0.96') and put_revisit(flagged, revisit_line('2026-12-21', 0.97, 'x')).count(REVISIT) == 1
          and REVISIT not in put_revisit(flagged, None), 'the speed revisit line: %r' % flagged)
+    slow = revisit_line('2026-12-20', 0.81, 'emulator')
+    want('passes' not in slow and 'does not pass' in slow and 'passes the 0.95' in revisit_line('2026-12-20', 0.95, 'x')
+         and 'passes' not in revisit_line('2026-12-20', 0.9449, 'x'), 'a pace under the minimum written as passing: %r' % slow)
     notes = '# Zed\n\n## Observations\n- observed: a plotter\n\n## Patch plan (STANDARD 4-5)\n- Chosen: none: x\n- Approved: <YYYY-MM-DD>, <the words>\n'
     q, why = questions(notes, a)
     want(q is None and 'Design asks' in (why or ''), 'no Design asks line passed')
@@ -1020,6 +1145,17 @@ def selfcheck():
     want('(build frame 330)' in judge([dict(shot, after_frame=330)], 0.95, a)[1][0], 'the build frame of an aligned moment not shown')
     # moments by game progress: a build at half the pace shows the original's screen of N passes later in frames, not
     # another screen (seen on a 0.91-pace build: a different screen at the last frame, a false colour and room fail)
+    hm = held_menu()                             # a menu that needs a key held: the moments come after the start schedule
+    want(len(hm) == 4 and all(x['frame'] > 300 and x['passes'] for x in hm) and not still_screen(hm),
+         'held-key menu: the look moments are not in play: %r' % [(x['frame'], x['passes']) for x in hm])
+    menu = [{'frame': f, 'before_scr': redscr, 'before_pic': before, 'after_scr': redscr, 'after_pic': before, 'layer': {},
+             'passes': 3} for f in (300, 600, 900, 1200)]
+    got = judge(menu, 0.95, a)[0]
+    want(len(got) == 1 and got[0].startswith(NO_PLAY) and not judge([shot, dict(shot, frame=600, after_scr=other)], 0.95, a)[0][0]
+         .startswith(NO_PLAY), 'the same still screen at every moment: %r' % got)
+    early = judge(held_menu('20-90:1'), 0.95, a)[0]
+    want(still_screen(held_menu('20-90:1')) and early and 'start keys do not reach play' in early[0]
+         and not any('sprite' in x or 'room' in x for x in early), 'a held key let go too early (never in play): %r' % early)
     want(not drift_problems(0x9000) and drift_problems(None), 'moments not aligned by the pass count: %r / %r' % (
         drift_problems(0x9000), drift_problems(None)))
     # a timing-random game: the build's start room differs from the before side's at phase 0 only by timing. Plain capture
@@ -1030,6 +1166,18 @@ def selfcheck():
     r2, ph2 = timing_rooms(0x18)
     want(r0 and not r1 and set(ph1) == {19997} and r2 and set(ph2) == {0}, 'interrupt-phase controls: %r / %r %r / %r %r' % (
         r0, r1, ph1, r2, ph2))
+    # pressed once, the start keys leave a side on the title after its first game over (seen: the original's menu against
+    # the build's game-over screen, "not the same room"): after RESTART frames with no pass they are pressed again
+    once, again_ = title_again(restart=0), title_again()
+    want(once[-1]['passes'] == 60 and once[-1]['before_scr'][6144] == 0x28 and max(s['passes'] for s in again_) > 60
+         and again_[1]['before_scr'][6144] == 0x30, 'start keys again after the title: %r / %r' % (
+             [(s['passes'], s['before_scr'][6144]) for s in once], [(s['passes'], s['before_scr'][6144]) for s in again_]))
+    # a sprite build that keeps the ULA leaves the figure cells at the paper colour: those cells are not counted
+    figs = {(x, y): (205, 0, 0) for x in range(0, 256) for y in range(0, 64)}         # a third of the screen under figures
+    inked = bytes(6144) + bytes([0x3A]) * 256 + bytes([0x38]) * 512
+    want(room_problem([(1, inked, blank)]) is not None and room_problem([(1, inked, blank, figure_cells(figs))]) is None
+         and room_problem([(1, other, blank, figure_cells(figs))]) is not None and len(figure_cells(figs)) == 256,
+         'figure cells counted in the room match')
     want('(original at interrupt phase +19997 T)' in _at({'frame': 300, 'control_phase': 19997}) and _at({'frame': 300}) == '',
          'the control phase of a moment not shown')
     # the start keys never reach play: 0 passes at every moment is a notes fault (`Pace start`), not "no sprite"

@@ -1,0 +1,28 @@
+{
+ "id": "lesson.rom-claim-whole-recording",
+ "kind": "method",
+ "claim": "Prove that the game never reads the alt ROM bytes a build changes by replaying the whole recording with only those bytes complemented; a ROM read scan over part of a recording can miss a rare read.",
+ "limit": "Covers what the recording ran; a read on a path the recording never takes stays unproven.",
+ "evidence": [
+  {
+   "game": "games/action_force_2.md",
+   "text": "A ROM scan over the first 13,200 frames saw no reads near the hooks, but complementing ROM 0x1000-0x3FFF changed the replay from frame 18,400 (a map lookup reading ROM through a bad offset); complementing only 0x386E-0x3922 stayed identical over all 741,314 frames.",
+   "quote": "complement only the range the build changes (0x386E-0x3922)",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "next_check": "A toolkit command for a whole-recording differential replay with a ROM range complemented (the B3 ROM path check covers executed and read bytes).",
+ "words": [
+  "alt rom",
+  "rom read",
+  "differential",
+  "complement",
+  "whole recording",
+  "hook memory",
+  "proof"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0"
+}

@@ -99,6 +99,30 @@
     }
    ]
   },
+  "b470d299593deb5a917739c17de475a8": {
+   "game": "Action Force II (48K)",
+   "doc": "action_force_2.md",
+   "nex": {
+    "plain": "14ad7a986c6f8eb93ad47b8c307848b6",
+    "sprites": "91d1721e78da0aa616483894422277f9"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "action_force_2",
+     "game": "Action Force II (48K)",
+     "doc": "action_force_2.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "14ad7a986c6f8eb93ad47b8c307848b6",
+      "sprites": "91d1721e78da0aa616483894422277f9"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "105c167f95c7e0cc2d66c86092844814": {
    "game": "Alien 8",
    "doc": "alien_8.md",
@@ -6714,6 +6738,30 @@
       "sprites": "081baed2a7592d46cd8460a6750d014b"
      },
      "grade": "human-played"
+    }
+   ]
+  },
+  "f9290117141d491255eda522d313a6ef": {
+   "game": "Soldier of Fortune (1988, 48K)",
+   "doc": "soldier_of_fortune_1988_firebird.md",
+   "nex": {
+    "plain": "8c46594f7479d9051a00cd229b9306f2",
+    "sprites": "92db4480d48754f9019802a27fbfdeed"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "variants": [
+    {
+     "record": "soldier_of_fortune_1988_firebird",
+     "game": "Soldier of Fortune (1988, 48K)",
+     "doc": "soldier_of_fortune_1988_firebird.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "8c46594f7479d9051a00cd229b9306f2",
+      "sprites": "92db4480d48754f9019802a27fbfdeed"
+     },
+     "grade": "machine-played"
     }
    ]
   },

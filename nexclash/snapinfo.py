@@ -45,13 +45,34 @@ def _usr_targets(m):
 
 
 def _follow(m, a, n=4):
-    """Follow JP nn chains from a; returns the list of addresses."""
+    """Follow JP nn / JR e chains from a; returns the list of addresses. A JR at 0xFFFF takes its offset from 0x0000 (the ROM's
+    first byte, 0xF3 on every Spectrum ROM: JR -13 to 0xFFF4), the usual IM 2 entry of a table of 0xFF bytes."""
     chain = [a]
-    while n and m[a] == 0xC3:
-        a = _w(m, a + 1)
+    while n and m[a] in (0xC3, 0x18):
+        if m[a] == 0xC3:
+            a = _w(m, a + 1)
+        else:
+            e = m[(a + 1) & 0xFFFF]
+            a = (a + 2 + (e - 256 if e > 127 else e)) & 0xFFFF
         chain.append(a)
         n -= 1
     return chain
+
+
+BASIC_RETURNS = (0x1B76, 0x1303)        # STMT-RET and MAIN-4: on the stack while BASIC runs a statement (PAUSE, LOAD, USR)
+
+
+def rom_view(s, m):
+    """The 64K view m with the ROM the snapshot has paged at 0x0000-0x3FFF (snapshots hold no ROM: addr_view leaves zeros there).
+    The IM 2 table and its handler are read through it: a table at I = 0x39 lies in the ROM's 0xFF bytes, not in zeros."""
+    try:
+        from skoolkit import ROM48, ROM128, read_bin_file
+        rom = ROM48 if len(s.ram(-1)) != 0x20000 else ROM128[(s.out7ffd >> 4) & 1]
+        m = list(m)
+        m[:0x4000] = read_bin_file(rom, 0x4000)
+    except (ImportError, OSError, IndexError):
+        pass
+    return m
 
 
 def inspect(path):
@@ -107,15 +128,21 @@ def inspect(path):
             prog, vars_ - 1, len(lines), ', '.join('%d (0x%04X)' % (u, u) for u in usr) or 'none')))
         for ln in lines[:8]:
             facts.append(('', '  ' + ln[:110]))
-    if pc < 0x4000 and basic and s.im == 1 and not game_interrupt:
-        warn.append('loader snapshot: a BASIC program is running (PC in ROM). The game starts at a USR '
-                    'target; run the loader to it in the toolkit (keys with `scan --keys`), build from there')
+    # One rule for one state: PC in the ROM with BASIC running, shown by its program in memory or by its statement returns on the
+    # stack (a loader that wiped its own program still has them: the same ROM PAUSE warns either way).
+    basic_stack = s.sp >= 0x4000 and any(_w(m, (s.sp + 2 * k) & 0xFFFF) in BASIC_RETURNS for k in range(4))
+    if pc < 0x4000 and (basic or basic_stack) and s.im == 1 and not game_interrupt:
+        warn.append('loader snapshot: a BASIC program is running (PC in ROM; %s). The game starts at a USR '
+                    'target; run the loader to it in the toolkit (keys with `scan --keys`), build from there'
+                    % ('its program is in memory' if basic else 'its statement return 0x%04X is on the stack' % next(
+                        w for w in (_w(m, (s.sp + 2 * k) & 0xFFFF) for k in range(4)) if w in BASIC_RETURNS)))
         if is128:
             warn.append('128K BASIC: every statement pages ROM 0 - the Next build must not run it '
                         '(Commando: loader run in the toolkit + a front end, games/commando.md)')
     facts.append(('RAMTOP', '%d (0x%04X)' % (_w(m, 23730), _w(m, 23730))))
     facts.append(('Interrupts', 'IM %d, %s, I = 0x%02X' % (s.im, 'EI' if s.iff1 else 'DI', s.i)))
     if s.im == 2:
+        m = rom_view(s, m)
         va = s.i * 256 + 0xFF
         h = _w(m, va)
         uniform = all(m[(s.i * 256 + k) & 0xFFFF] == m[s.i * 256] for k in range(257))
