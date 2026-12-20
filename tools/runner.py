@@ -1054,7 +1054,7 @@ def routine_problems(text, dis):
             return ('Routine %s: the evidence says `%s` at %s, the snapshot holds `%s` there (the line ends with the instruction: '
                     'no words after it)' % (addr, cited.strip('` '), at, real))
         if not re.search(r'\((HL|DE|BC|I[XY][^)]*|0X[0-9A-F]+|\d+)\)|LDIR|LDDR|LDI|LDD|^RLD|^RRD|^PUSH', _norm_op(real)):
-            return 'Routine %s: `%s` at %s touches no memory; cite the instruction that writes the screen or attributes' % (addr, real, at)
+            return 'Routine %s: `%s` at %s touches no memory; cite the instruction that writes the screen or attributes (a CALL is never evidence: `dis` the routine it calls and cite its write)' % (addr, real, at)
     return None
 
 
