@@ -265,5 +265,40 @@
    "rom": "sinclair"
   },
   "date": "2026-12-02"
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.2",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-27",
+   "machine": "KS3",
+   "text": "KS3 (System/Next 26.11a): 1.2 played by the owner 2026-11-26 and 2026-11-27: Enhanced showed a 32-row band of noise (Layer 2 on page 14, block RAM to the CPU)"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "build": "d87bf6c4b7d2d5a7ab9c476c662975d5",
+    "note": "the record's own build"
+   },
+   {
+    "version": "1.2",
+    "date": null,
+    "build": null,
+    "note": "named in the hardware notes",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-27",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): 1.2 played by the owner 2026-11-26 and 2026-11-27: Enhanced showed a 32-row band of noise (Layer 2 on page 14, block RAM to the CPU)"
+    }
+   }
+  ]
  }
 }

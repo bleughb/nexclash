@@ -218,5 +218,35 @@
   },
   "decision": "Enemies in their own ink and Monty in white as sprites over the kept XOR plotters, the attribute painter off (the standing default).",
   "next_experiment": "A human recording reaching the later caverns and the escape: replay IDENTICAL with every negative control caught."
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-27",
+   "machine": "KS3",
+   "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, the text line under the play area is garbled (to be fixed)"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-03",
+    "build": "bce409a337fd87c156ea6be355f97e0f",
+    "note": "the record's own build",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-27",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, the text line under the play area is garbled (to be fixed)"
+    }
+   }
+  ],
+  "known_fault": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, the text line under the play area is garbled (to be fixed)"
  }
 }

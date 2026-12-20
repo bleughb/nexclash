@@ -248,5 +248,28 @@
    "rom": "8c34d957fb2cbbd0"
   },
   "date": "2026-11-29"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "reason": "no whole-recording replay on record"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-11-29",
+    "build": "a6033f392f2164eaa8219dc5b4208909",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "reason": "no whole-recording replay on record"
+    }
+   }
+  ]
  }
 }

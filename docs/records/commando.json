@@ -193,5 +193,34 @@
    "rom": "sinclair"
   },
   "date": "2026-12-08"
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-26",
+   "machine": "KS3",
+   "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-08",
+    "build": "04b29c6403638def8f74c3971f70bd81",
+    "note": "the record's own build",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-26",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good"
+    }
+   }
+  ]
  }
 }

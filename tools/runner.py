@@ -3566,6 +3566,7 @@ def cmd_check(a, stages):
         run['await_next'] = {'stage': nxt, 'passed': stage, 'time': run['passed'][stage]}
     save(a.dir, run)
     out = 'PASS %s -> next %s' % (stage, nxt)
+    out += mark_lines(ctx, stage)                                    # the check mark: B2 beta, B3 silver (tools/marks.py)
     for i, step in enumerate(steps):                                 # what the agent must see (contribute's file list, upload line)
         if step.echo:
             shown = _log_lines(os.path.join(a.dir, 'logs', '%s-a%d-s%d.log' % (stage, attempt, i)))
@@ -3580,6 +3581,20 @@ def cmd_check(a, stages):
     if tier_advice(stage, nxt):
         out += '\n' + tier_advice(stage, nxt)
     return done(0, out, result='PASS')
+
+
+def mark_lines(ctx, stage):
+    """After a B2 or B3 pass: the game's check mark (B2 beta, B3 silver), and after B2 the beta release, the default since
+    2026-12-21 (owner): B3 is the optional upgrade to silver, run later in bulk. A preview writes nothing."""
+    if stage not in ('B2', 'B3') or ctx.get('preview'):
+        return ''
+    import marks
+    out = '\n' + marks.stage_passed(ROOT, ctx['slug'], stage)
+    if stage == 'B2':
+        out += ('\nRELEASE (beta), the default after B2: python tools/marks.py release %s --beta (stage close, lessons into the '
+                'shared files, the game PR and its specnext files, label `mark: beta`); B3 is optional, the upgrade to silver '
+                '(docs/BULK.md "Check marks")' % ctx['slug'])
+    return out
 
 
 def throwaway(text):
@@ -3931,6 +3946,9 @@ def selfcheck():
     for name in STAGES:                                      # every stage names a tier; the wording is short and names no vendor or model
         want(name in STAGE_TIER and STAGE_TIER.get(name) in TIERS, 'stage %s has no capability tier' % name)
     want([STAGE_TIER[n] for n in ('A0', 'A1', 'B1', 'B2', 'B3')] == ['Operator', 'Analyst', 'Builder', 'Builder', 'Operator'], 'tier table changed')
+    ml = mark_lines({'slug': 'no_such_game_zz'}, 'B2')
+    want('MARK: none' in ml and 'RELEASE (beta)' in ml and not mark_lines({'slug': 'x'}, 'B1') and not mark_lines({'slug': 'x', 'preview': 1}, 'B3'),
+         'B2 pass: the mark line and the beta release line')
     for t, meaning in TIERS.items():
         want(6 <= len(meaning.split()) <= 10, 'tier %s: meaning is not 6 to 10 words: %s' % (t, meaning))
         want(not re.search(r'claude|opus|sonnet|haiku|gpt|gemini|openai|anthropic|llama|mistral|qwen', t + meaning, re.I), 'tier %s names a model or vendor' % t)

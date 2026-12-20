@@ -164,5 +164,34 @@
    }
   }
  },
- "checks": []
+ "checks": [],
+ "mark": {
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-27",
+   "machine": "Kickstarter 3 Next",
+   "text": "Played by the owner on a Kickstarter 3 Next (System/Next 26.11a) on 2026-11-27: good"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "c7ed3328f2caf49291329f82671f34a9",
+    "note": "the record's own build",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-27",
+     "machine": "Kickstarter 3 Next",
+     "text": "Played by the owner on a Kickstarter 3 Next (System/Next 26.11a) on 2026-11-27: good"
+    }
+   }
+  ]
+ }
 }

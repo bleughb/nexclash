@@ -1029,7 +1029,9 @@ GRADES = ('none', 'machine', 'unconfirmed', 'human')   # lowest first; 'none' = 
 SHOWN = {'none': 'none', 'machine': 'machine-played', 'unconfirmed': 'player unconfirmed', 'human': 'human-played'}
 LEGEND = ('Notes in brackets say who played the recordings a game was checked against. "machine-played": a script, '
           'not a person, which covers less of the game; such games are first-round and may be deferred to a person if '
-          'problems appear. "player unconfirmed": not yet recorded who played them.')
+          'problems appear. "player unconfirmed": not yet recorded who played them. Mark: how well the game was checked, '
+          'highest first: gold (a person played it 100%), silver (a whole-recording replay passed), bronze (a brief test by a '
+          'person), beta (passed up to B2, not B3); docs/BULK.md "Check marks".')
 
 
 def replayed(rec, x=None):
@@ -1577,14 +1579,32 @@ def grouped(recs):
     return sorted(recs, key=key)
 
 
+MARK_NOTES = (('uncertain', 'uncertain'), ('note', 'no finish proof'))
+
+
+def mark_cell(rec):
+    """The check mark a record's line shows (record field "mark", written by tools/marks.py): '-' without one. The mark
+    is the highest any version earned, with that version; a proven regression shows beta and the release with it."""
+    m = rec.get('mark') or {}
+    if m.get('mark') not in ('beta', 'bronze', 'silver', 'gold'):
+        return '-'
+    f = m.get('fault')
+    if f:
+        return 'beta (regression in v%s; %s before)' % (f.get('version'), f.get('over', 'none'))
+    extra = ['earned on v%s' % m['version']] if m.get('version') else []
+    extra += [w for k, w in MARK_NOTES if m.get(k) and (k != 'uncertain' or m['mark'] == 'beta')
+              and (k != 'note' or m[k] == 'no finish proof')]
+    return m['mark'] + (' (%s)' % ', '.join(extra) if extra else '')
+
+
 def view_status(recs):
-    rows = ['| Game | Engine (file) | Sprite build | Software | Hardware | Next |', '|---|---|---|---|---|---|']
+    rows = ['| Game | Mark | Engine (file) | Sprite build | Software | Hardware | Next |', '|---|---|---|---|---|---|---|']
     for r in grouped(recs):
         if not r.get('in_status', True):
             continue
         st, note = r.get('status', {}), grade_note(r)
-        rows.append('| %s | %s | %s | %s | %s | %s |' % (
-            st.get('title', r['game']), st.get('engine_col', '%s (%s)' % (r['engine'], r['doc'])), st.get('build', '-'),
+        rows.append('| %s | %s | %s | %s | %s | %s | %s |' % (
+            st.get('title', r['game']), mark_cell(r), st.get('engine_col', '%s (%s)' % (r['engine'], r['doc'])), st.get('build', '-'),
             note if note and st.get('software') == 'TBD' else st.get('software', '-') + (' (%s)' % note if note else ''),
             st.get('hardware', '-'), st.get('next', '-')))
     return GEN_BEGIN + '\n' + '\n'.join(rows) + '\n\n' + LEGEND + '\n' + GEN_END
@@ -1624,6 +1644,8 @@ def _releases(r):
     base = {'record': r['name'], 'game': game, 'doc': r['doc'],
             'args': [x for x in r['rebuild'].get('args', []) if x != '--no-record'], 'proof': _proof(r),
             'nex': {k: v['md5'] for k, v in r['outputs'].items()}, 'grade': SHOWN[grade(r)]}   # every release says
+    if mark_cell(r) != '-':                                                             # its check mark (tools/marks.py)
+        base['mark'] = r['mark']['mark']
     if r.get('defer'):                                                                  # its grade: never implied
         base['deferred'] = dict(r['defer'])
     yield snap, base
@@ -1655,7 +1677,7 @@ def view_verified(recs):
         variants = sorted(vs, key=lambda v: v['record'])
         d = min(variants, key=lambda v: (bool(v.get('rework')), bool(v.get('env')), '--engine' in v['args'],
                                          len(v['game']), v['record']))
-        snaps[m] = dict({k: d[k] for k in ('game', 'doc', 'nex', 'proof', 'grade', 'deferred') if k in d}, variants=variants)
+        snaps[m] = dict({k: d[k] for k in ('game', 'doc', 'nex', 'proof', 'grade', 'mark', 'deferred') if k in d}, variants=variants)
     names = {r['name']: r for r in recs}
     for r in recs:                                  # editions: grouped under their primary (nothing for a game without)
         p = names.get(r.get('edition'))
