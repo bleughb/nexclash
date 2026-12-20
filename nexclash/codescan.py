@@ -86,6 +86,19 @@ def walk(mem, entry, limit=400, span=0x1000):
 POPS, PUSHES = {0xC1, 0xD1, 0xE1}, {0xC5, 0xD5, 0xE5}
 ALU_MEM = {0xA6: 'AND (HL)', 0xB6: 'OR (HL)', 0xAE: 'XOR (HL)'}
 ST_HL = set(range(0x70, 0x78)) - {0x76}                # LD (HL),r
+HL_SET = {0x21, 0x2A, 0xE1, 0xEB, 0x23, 0x2B, 0x26, 0x2E} | set(range(0x60, 0x70))   # HL (or H / L) changed
+FILL_BACK = 6               # instructions before an LDIR / LDDR searched for the store that seeds a fill
+
+
+def _stored_at_hl(prev):
+    """A fill's seed: a store at (HL) among the instructions before the block move, HL unchanged since (LD (HL),L;
+    LD DE,nn; LD BC,nn; LDIR clears the screen with no LD (HL),A; seen read as a screen copier)."""
+    for p in reversed(prev):
+        if p[0] in ST_HL or p[0] == 0x36:
+            return True
+        if p[0] in HL_SET:
+            return False
+    return False
 ASCII_CP = set(range(0x20, 0x80))
 
 
@@ -100,8 +113,7 @@ def features(mem, entry):
     for i, b in enumerate(ops):
         op, o2 = b[0], (b[1] if len(b) > 1 else None)
         if op == 0xED and o2 in (0xB0, 0xB8):          # LDIR / LDDR: a fill when the byte before was just stored at (HL)
-            prev = ops[max(0, i - 2):i]
-            if any(p[0] in ST_HL or p[0] == 0x36 for p in prev):
+            if _stored_at_hl(ops[max(0, i - FILL_BACK):i]):
                 f['fill_block'] += 1
             else:
                 f['copy_block'] += 1
@@ -481,6 +493,10 @@ def selfcheck():
     want(r[0] == 'figure plotter' and 'XOR' in r[1], 'codescan: XOR plotter %r' % (r,))
     fill = bytes.fromhex('af 210040 110140 01ff17 77 edb0 c9')
     want(role(features(m(fill), 0x8000), {'pixel_bytes': 6144, 'block_copy_bytes': 6143, 'calls': 1})[0] == 'rectangle filler', 'codescan: fill')
+    for hexs, want_role in (('210040 75 110140 01ff17 edb0 c9', 'rectangle filler'),        # LD (HL),L, three loads before LDIR
+                            ('77 210080 110040 010018 edb0 c9', 'screen copier')):         # a store, then HL reloaded: a copy
+        got_role = role(features(m(bytes.fromhex(hexs.replace(' ', ''))), 0x8000), {'pixel_bytes': 6144, 'block_copy_bytes': 6143, 'calls': 1})
+        want(got_role[0] == want_role, 'codescan: fill seed %s: %r' % (hexs, got_role))
     cp = bytes.fromhex('210080 110040 010018 edb0 c9')
     want(role(features(m(cp), 0x8000), {'pixel_bytes': 6144, 'block_copy_bytes': 6144, 'calls': 1})[0] == 'screen copier', 'codescan: copier')
     unr = bytes.fromhex('1a772c1c' * 10 + 'c9')

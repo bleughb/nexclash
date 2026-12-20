@@ -42,6 +42,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -340,11 +341,19 @@ def _need_inputs(ctx, rzx=True):
             raise Need('the runner needs your %s: `python tools/runner.py check --%s FILE`%s' % (what, 'snapshot' if key == 'snapshot' else 'rzx', more))
 
 
+def _run_reference(ctx):
+    """FOLDER/reference when it holds this game's folder (tools/mkrecord.py made it), else None."""
+    ref = os.path.join(ctx['rundir'], 'reference')
+    return ref if os.path.isdir(os.path.join(ref, ctx['slug'])) else None
+
+
 def _need_reference(ctx):
+    """Maintainer path: $NEXCLASH_REFERENCE, else the run folder's own reference answers it (no owner question)."""
     if ctx.get('preview'):
         return
-    if ctx['run']['path'] == 'maintainer' and not os.environ.get('NEXCLASH_REFERENCE'):
-        raise Need('maintainer path: set NEXCLASH_REFERENCE to the reference folder first')
+    if ctx['run']['path'] == 'maintainer' and not os.environ.get('NEXCLASH_REFERENCE') and not _run_reference(ctx):
+        raise Need('maintainer path: set NEXCLASH_REFERENCE to the reference folder first (or make %s with tools/mkrecord.py)'
+                   % os.path.join(ctx['rundir'], 'reference', ctx['slug']))
 
 
 def _ref_dir(ctx):
@@ -367,7 +376,11 @@ def _need_record(ctx):
 
 
 def _ref_env(ctx):
-    return {'NEXCLASH_REFERENCE': _ref_dir(ctx)} if ctx['run']['path'] == 'contributor' else None
+    if ctx['run']['path'] == 'contributor':
+        return {'NEXCLASH_REFERENCE': _ref_dir(ctx)}
+    if not os.environ.get('NEXCLASH_REFERENCE') and _run_reference(ctx):      # maintainer: the run folder's own reference
+        return {'NEXCLASH_REFERENCE': _run_reference(ctx)}
+    return None
 
 
 # --- the game's notes: games/<slug>.md from tools/templates/game_notes.md; nothing passes with a template line left ---
@@ -1361,6 +1374,18 @@ def _b2_record(ctx):
     return None
 
 
+CARD_BUDGET_STEP = 'technique cards keep their 600-word budget (a card edit of this stage is caught here, not at B3)'
+
+
+def _card_budget(ctx, cards=None):
+    """B1 / B2: a lesson row added to a card can push it over its size budget unseen until B3's doccheck."""
+    import techindex
+    over = techindex.over_budget(cards)
+    if over:
+        return '%s; shorten the card or put the lesson in a kb entry (docs/kb/lessons), never raise the budget' % '; '.join(over[:3])
+    return None
+
+
 def _no_stray(ctx):
     """RESUME.md in the checkout fails the own-files scan and stops `contribute`: it lives in the runner folder."""
     if _exists(ctx, 'RESUME.md'):
@@ -1674,6 +1699,7 @@ def b1(ctx):
             Step('every open call (A0, level below machine-played) has `Disposition: entry | own-site | fallback` and its evidence; '
                  '`not safe` stops for the user', fn=_open_disposed),
             Step('`python selftest.py --rules` names no line of your own files (hardware addresses come from nexclash/hwaddr.py)', fn=_own_rules),
+            Step(CARD_BUDGET_STEP, fn=_card_budget),
             Step('your engine accepts the runner\'s snapshot, as `auto` will pick it (a file test: a refusal here counts no attempt)', fn=_b1_accepts),
             Step(IM2_STEP + ' (the hook source, before the build)', fn=lambda c: _im2_vector(c, reports=False)),
             Step(RECORDING_STEP, fn=_recording),
@@ -1726,6 +1752,7 @@ def b2(ctx):
     return [Step(DRY_STEP + ', on the original snapshot', fn=_b2_dry),
             Step('games/<slug>.md has a `Blitter evaluation:` line with numbers', fn=_b2_notes),
             Step('`python selftest.py --rules` names no line of your own files', fn=_own_rules),
+            Step(CARD_BUDGET_STEP, fn=_card_budget),
             Step('docs/records/<slug>.json exists and has a `verify` recipe (a record without one only rebuilds)', fn=_b2_record),
             Step(RECORDING_STEP, fn=_recording),
             Step('each approved default (A1 step 3) is met, from evidence, or named `- Default N: not covered: <why>` in the notes',
@@ -2291,9 +2318,11 @@ def b3(ctx):
         return [Step('the open calls keep their B1 dispositions in the notes (the hand-in shows what was never seen running)', fn=_open_disposed),
                 Step(COVERAGE_STEP, fn=_coverage),
                 Step(LOOK_OWED_STEP, fn=_look_owed_gate),
-                Step('%s selftest.py --game <slug> --verify --stamp   (prints `stamped: <slug> (verified)` and SELFTEST PASSED)' % PY,
-                     argv=['selftest.py', '--game', s, '--verify', '--stamp'],
-                     need=['stamped: %s (verified)' % s, 'SELFTEST PASSED']), _finish_proof_step(ctx)]
+                _finish_proof_step(ctx),         # the proof is a verify field of the record: made first, so ONE stamp covers it
+                Step('%s selftest.py --game <slug> --verify --stamp --recording   (the full replay of the recording, not the proof; '
+                     'prints `stamped: <slug> (verified)` and SELFTEST PASSED)' % PY,
+                     argv=['selftest.py', '--game', s, '--verify', '--stamp', '--recording'],
+                     need=['stamped: %s (verified)' % s, 'SELFTEST PASSED'], env=_ref_env(ctx))]
     _need_inputs(ctx)
     _need_record(ctx)
     checks = [('doccheck', ['tools/doccheck.py']), ('learncheck', ['tools/learncheck.py']), ('rules', ['selftest.py', '--rules']),
@@ -2903,15 +2932,19 @@ def cmd_init(a, stages):
         if getattr(a, key, None) and not os.path.isfile(getattr(a, key)):
             print('init: the %s %s is not a file' % (what, getattr(a, key)))
             return 2
+    adopt = getattr(a, 'adopt', False)
+    if adopt and (a.path != 'maintainer' or start == next(iter(stages))):
+        print('init: --adopt is the maintainer path for a game already on the branch: give --path maintainer and --start B1 (or later)')
+        return 2
     known = _converted_game(a.snapshot) if a.snapshot and a.path != 'maintainer' else None
     if known:
         print('init: this snapshot is the game the toolkit already converts (%s). No survey is needed: python nexclash.py patch %s '
               'makes your .nxc (add --nex for the .nex files). Nothing was created here.' % (known, a.snapshot))
         return 2
     why = _slug_taken(a.slug)
-    if why:
+    if why and not adopt:
         print('init: the name %s %s. Give a longer one after `init`, such as %s_48k for a 48K edition (or `python nexclash.py auto` '
-              'if this IS that game)' % (a.slug, why, a.slug))
+              'if this IS that game; a maintainer resuming it on its branch: `--path maintainer --start B1 --adopt`)' % (a.slug, why, a.slug))
         return 2
     os.makedirs(folder, exist_ok=True)
     run = {'game': a.slug, 'path': a.path, 'stage': start, 'attempts': {k: 0 for k in stages}, 'fails': {},
@@ -2921,6 +2954,8 @@ def cmd_init(a, stages):
         run['clean'] = os.path.abspath(a.clean)
     if a.name:
         run['name'] = a.name
+    if adopt:
+        run['adopted'] = bool(why)                   # the record or engine was already there (resumed on its branch)
     if getattr(a, 'assistant', None) or getattr(a, 'model', None):
         ses, why = new_session(run, a.assistant, a.model)
         if why:
@@ -4366,6 +4401,15 @@ def selfcheck_user():
             with contextlib.redirect_stdout(io.StringIO()):
                 code13 = cmd_init(ns13, STAGES)
             want(code13 == 0 and os.path.exists(os.path.join(run13, 'RUN.json')), 'init: an unknown snapshot was refused')
+            got13 = []                                   # a game already on the branch: refused, unless a maintainer adopts it
+            for k13, (path13, start13, adopt13) in enumerate((('maintainer', 'B1', False), ('maintainer', 'B1', True),
+                                                             ('contributor', 'B1', True), ('maintainer', None, True))):
+                ns = argparse.Namespace(dir=os.path.join(run13, 'a%d' % k13), slug='zed', snapshot=None, rzx=None, name=None,
+                                        path=path13, start=start13, assistant=None, model=None, adopt=adopt13)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    got13.append(cmd_init(ns, STAGES))
+            want(got13 == [2, 0, 2, 2] and (load(os.path.join(run13, 'a1')) or {}).get('adopted') is True,
+                 'init --adopt: a taken game on the maintainer path: %r' % got13)
         finally:
             globals()['ROOT'] = saved13
             shutil.rmtree(t13, ignore_errors=True)
@@ -4626,6 +4670,19 @@ def selfcheck_path():
              'mkrecord: a views regeneration is not behind --views')
         want(rx['name'] == 'zed' and rx['verify']['rzx'] == ['zed.rzx'] and all(k in ex for k in re.findall(r'(?m)^  (\w+)[:,]', mkrecord.__doc__) if k != 'pok')
              and '--example' in (need(_need_record, dict(ctx, rundir=ctx['rundir'])) or ''), 'mkrecord --example: the example SPEC is incomplete')
+        ro = os.path.join(t, 'ro_snap.z80')                     # a read-only source: staged twice, the copy stays writable
+        open(ro, 'wb').write(b'made-up bytes')
+        os.chmod(ro, stat.S_IREAD)
+        sp = {'name': 'zed', 'snapshot': [ro, 'n'], 'recordings': [[ro, 'zed.rzx', 'r']]}
+        try:
+            mkrecord.stage(sp, os.path.join(t, 'ref'))
+            mkrecord.stage(sp, os.path.join(t, 'ref'))
+            staged = os.stat(os.path.join(t, 'ref', 'zed', 'zed.z80')).st_mode & stat.S_IWRITE
+        except OSError as e:
+            staged = e
+        finally:
+            os.chmod(ro, stat.S_IREAD | stat.S_IWRITE)
+        want(staged is not None and not isinstance(staged, OSError) and staged, 'mkrecord: a read-only snapshot staged twice: %r' % staged)
         open(os.path.join(t, 'RESUME.md'), 'w').close()
         want('RESUME.md' in (_no_stray(ctx) or ''), 'RESUME.md in the checkout passed')
     finally:
@@ -4645,6 +4702,34 @@ def selfcheck_path():
     want(any(s_.fn is _open_disposed for s_ in b1(dict(c3, stage='B1'))) and any(s_.fn is _open_disposed for s_ in b3(c3)) and
          any(s_.fn is _open_disposed for s_ in b3(dict(c3, run=dict(c3['run'], path='maintainer')))),
          'B1 / B3 do not test the open calls\' dispositions')
+    rt = tempfile.mkdtemp(prefix='runner_ref_')                       # maintainer: the run folder's reference answers it
+    saved_ref = os.environ.pop('NEXCLASH_REFERENCE', None)
+    try:
+        mc = {'slug': 'zed', 'rundir': rt, 'run': {'path': 'maintainer'}}
+        try:
+            _need_reference(mc)
+            asked = False
+        except Need:
+            asked = True
+        os.makedirs(os.path.join(rt, 'reference', 'zed'))
+        _need_reference(mc)
+        want(asked and _ref_env(mc) == {'NEXCLASH_REFERENCE': os.path.join(rt, 'reference')},
+             'maintainer: the run folder\'s reference does not answer NEXCLASH_REFERENCE: %r %r' % (asked, _ref_env(mc)))
+    except Need as e:
+        want(False, 'maintainer: asked for NEXCLASH_REFERENCE with the run folder\'s reference there: %s' % e)
+    finally:
+        if saved_ref is not None:
+            os.environ['NEXCLASH_REFERENCE'] = saved_ref
+        shutil.rmtree(rt, ignore_errors=True)
+    big = '```json\n{}\n```\n' + 'word ' * 601
+    want(any(s_.fn is _card_budget for s_ in b1(dict(c3, stage='B1'))) and _card_budget(c3, {'patch.big.md': big})
+         and '601 words' in _card_budget(c3, {'patch.big.md': big}) and _card_budget(c3, {'patch.ok.md': big[:-10]}) is None
+         and _card_budget(c3) is None, 'B1 / B2: a card over its 600 words is not caught: %r' % _card_budget(c3, {'patch.big.md': big}))
+    m3 = [s_.argv for s_ in b3(dict(c3, run=dict(c3['run'], path='maintainer'))) if s_.argv]     # the proof changes a verify
+    fp3 = [i for i, a_ in enumerate(m3) if a_[:2] == ['-m', 'nexclash.finproof']]                # field: made before the stamp
+    st3 = [i for i, a_ in enumerate(m3) if '--stamp' in a_]
+    want(fp3 and st3 and fp3[0] < st3[0] and '--recording' in m3[st3[0]], 'B3 maintainer: the finish proof after the stamp, or the stamp '
+         'replays the proof: %r' % m3)
     want([s_.argv[:3] for s_ in a0(dict(c3, stage='A0')) if s_.argv][1] == ['-m', 'nexclash.discover', 'aim'],
          'A0 with a recording does not aim the machine at unreached sites after the survey')
     # fail lines: the exception line after a traceback, never a docstring line; usage text is said so
@@ -4858,6 +4943,8 @@ def main(argv=None, stages=None):
     p.add_argument('--path', choices=('contributor', 'maintainer'), default='contributor')
     p.add_argument('--start', help='first stage (default A0, the true beginning); a maintainer who already has games/<slug>.md, the sites '
                    'and a branch starts at B1')
+    p.add_argument('--adopt', action='store_true', help='maintainer path, --start B1 or later: resume a game whose record or engine '
+                   'already exists on this branch (init refuses a taken name otherwise)')
     p.add_argument('--snapshot')
     p.add_argument('--rzx')
     p.add_argument('--clean', help='a clean dump of the game (not from a recording): A0 compares the code with a snapshot taken from '

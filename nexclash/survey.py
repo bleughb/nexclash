@@ -533,7 +533,8 @@ def selfcheck():
         ram = {0xC000 >> 6: collections.Counter({0xB000: 64, 0x9000: 64}), 0x8000 >> 6: collections.Counter({0xA000: 99})}
     js_ = {}
     got = back_buffer_writers(FakePt, [{'routine': 0x9000, 'pixel_bytes': 100, 'block_copy_bytes': 90}], js_)
-    if [x['routine'] for x in js_['back_buffer_writers']] != [0xB000] or not got or '(0xB000) 64 bytes into 0xC000-0xC03F' not in got[0]:
+    if [x['routine'] for x in js_['back_buffer_writers']] != [0xB000] or not got or '(0xB000) 64 bytes into 0xC000-0xC03F' not in got[0] \
+            or 'plotter row may be a glyph' not in got[0]:
         bad.append('back buffer writers: %r %r' % (js_, got))
     if back_buffer_writers(FakePt, [{'routine': 0x9000, 'pixel_bytes': 100, 'block_copy_bytes': 10}], {}):
         bad.append('back buffer writers: a plotter (no block copy) was taken for a copier')
@@ -613,7 +614,8 @@ def back_buffer_writers(pt, routines, js, top=6):
         w[0], w[1], w[2] = w[0] + x['bytes'], min(w[1], x['span'][0]), max(w[2], x['span'][1])
     name = lambda r: _h(r) if isinstance(r, int) else ('code outside any CALL' if r == 'top' else 'the interrupt handler')
     return ['- Back buffer writers (they write the RAM a block copier shows, never the screen, so the screen-writer table '
-            'below cannot list them; guesses from counts: read each with `dis` before the design names it): %s.' % '; '.join(
+            'below cannot list them, and its plotter row may be a glyph or score printer; guesses from counts: read each with `dis` '
+            'before the design names it): %s.' % '; '.join(
                 'copied by %s: %s' % (_h(c), ', '.join('%s %d bytes into 0x%04X-0x%04X' % (name(r), b, lo, hi) for r, (b, lo, hi)
                                                        in sorted(ws.items(), key=lambda kv: -kv[1][0])[:3]))
                 for c, ws in by.items())]
