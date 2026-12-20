@@ -66,6 +66,7 @@ One latch byte per hook level, in hook RAM.
 | outer hook finishes at 3.5 MHz | nested hook shares the latch | read the hooks | a latch per level | DI around |
 | no-frame-sync game 1-2% slower | 97 T latch at 3.5 MHz per call | pace; calls per update | stack-free NR 7 read first (51 T), latch at 28 MHz; hook whole small routines (Dizzy 1) | - |
 | a hook body at 3.5 MHz | no switch at all | calls per update | switch, skip idle calls (Lunar Jetman); idle-heavy: `jp (hl)` vector, busy switches first (Soldier of Fortune) | - |
+| many tiny hooks barely faster after the switch | the switch (83 T) and the register restore after it run at the caller's speed: B.C. Bill's painter (13 calls a pass, about 40 T of game code each) still spent 91 % of its time at 3.5 MHz, pace 0.81 -> 0.82 | pace per hook, share at each speed | one switch around the routine that makes the calls; a cheap test before the switch where most calls do nothing (B.C. Bill's RLE stores: attribute cells only) | a switch per call |
 
 ## Verification
 Every-site matrix (four clocks per site) in the engine's unit tests. Negative control: a forced 3.5 MHz

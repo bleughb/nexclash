@@ -12,7 +12,7 @@
 ; key (plotter entry, graphic, x, y): e_fig shows a new key on 2 or 6 sprites (16 x 16, 4-bit) or hides the
 ; key's sprites when the same plot comes again (the erase), then runs the dispatcher as the game.
 ; Hooks in alt ROM image 1 (no RAM of their own but HLIB_V_VREAD, covered by the virtual read's table); the
-; figure toggle and sprite code in SHPAGE at 0x0110, run while e_fig has the page at slot 0.
+; figure toggle and sprite code in SHPAGE at 0x0120, run while e_fig has the page at slot 0.
 
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_iff.asm"
@@ -40,6 +40,9 @@ V_C     EQU 0x010C              ; not-address: scratch: sprite columns of the fi
 V_N     EQU 0x010D              ; not-address: scratch: sprites of the slot (2 or 6)
 V_COL   EQU 0x010E              ; not-address: scratch: column of sprite V_K (0 or 1)
 V_BR    EQU 0x010F              ; not-address: scratch: block row of sprite V_K (16 lines each)
+V_HIT   EQU 0x0110              ; not-address: scratch: 1 = the slot's patterns already hold this graphic
+P4TAB   EQU 0x0800              ; not-address: SHPAGE: 4 pattern bytes for each graphic byte (1 KB, aligned)
+PCACHE  EQU 0x0C00              ; not-address: SHPAGE: per slot the entry and graphic its patterns hold (4 bytes)
 ATTRH   EQU HW_ATTR>>8          ; the attribute file's high byte
 HLIB_V_VREAD   EQU SITE_LOCAL_HOOK_VREAD_RAM
 HLIB_VREAD_TAB EQU vtab
@@ -50,28 +53,38 @@ VTAB_SIZE EQU 208               ; not-address: room for the virtual read's table
 ; ---- local.paint.cell: EX AF,AF' / LD A,(HL) / AND 248 (/ LD (HL),A / EX AF,AF' / OR (HL) / LD (HL),A) -> JP e_paint
 ; In: A = ink byte, HL = cell. Out as the original: A = ink OR (cell AND 248) with OR's flags, A' = cell AND 248
 ; with AND's flags; the hidden cell holds the result, the ULA cell is not written.
+; 28 MHz from the speed switch to the exit (patch.restore-speed, stack form): the caller's speed is written back
+; while interrupts are still off, so the game's interrupt handler never starts at the hook's speed.
 e_paint: push hl
         push bc
-        ld b,a                  ; the ink byte
+        push de
+        ld d,a                  ; the ink byte
+neg_speed:
+        HLIB_SPEED_IN_SP        ; [hl] [bc] [de] [speed]
         HLIB_IFF_DI
-        push af                 ; the caller's IFF
+        ld e,0
+        jp po,$+5               ; JP 3 bytes + LD E,1 2 bytes
+        ld e,1                  ; E bit 0 = the caller's IFF
         nextreg MMU0,SHPAGE
         res 6,h                 ; the hidden cell
         ld a,(hl)
         and 0xF8                ; not-address: AND 248 as the game
         push af                 ; A', F' to be
-        or b
+        or d
 neg_paint:
         ld (hl),a
         nextreg MMU0,ROMPG
-        push af                 ; [iff] [and] [or]
+        push af
         pop bc                  ; B = result, C = OR's flags
         pop af
         ex af,af'               ; A' = cell AND 248, F' = AND's flags
-        pop af
-        HLIB_IFF_EI
-        push bc
+        HLIB_SPEED_OUT_SP       ; the caller's speed, interrupts still off
+        bit 0,e
+        jr z,ep_x
+        ei
+ep_x:   push bc
         pop af                  ; A, F = the OR
+        pop de
         pop bc
         pop hl
         jp SITE_LOCAL_PAINT_CELL+8
@@ -79,48 +92,78 @@ neg_paint:
 ; ---- local.rand.read: LD A,(HL) / POP HL / POP DE (/ RET) -> JP e_vread. A = the original's byte at HL, F kept.
 ; The walker also reads the stack below SP (stale bytes): the live byte is read before the hook pushes anything,
 ; and an address at or above VHI (no patched byte there; the engine checks it) returns that byte as it was.
+; 28 MHz from the speed switch to the exit; the attribute path gives the speed back before its EI.
 e_vread: ld a,(hl)              ; the live byte, before any push
         push af                 ; A = the live byte, F = the caller's
+        push bc
+        HLIB_SPEED_IN_SP        ; [af] [bc] [speed]
+neg_vread:
         ld a,h
         cp VHI>>8
-        jr c,ev_low
-        pop af
-        jr ev_end
-ev_low: ld a,h
+        jr nc,ev_live
         sub ATTRH
         cp 3                    ; not-address: three pages of attribute cells
         jr nc,ev_lib
-        push hl
         HLIB_IFF_DI
+        ld c,0
+        jp po,$+5               ; JP 3 bytes + LD C,1 2 bytes
+        ld c,1                  ; C bit 0 = the caller's IFF
         nextreg MMU0,SHPAGE
 neg_attr:
         res 6,h
-        ld l,(hl)               ; the hidden cell
+        ld b,(hl)               ; the hidden cell
+        set 6,h
         nextreg MMU0,ROMPG
-        HLIB_IFF_EI
-        ld a,l
-        pop hl
+        HLIB_SPEED_OUT_SP
+        bit 0,c
+        jr z,ev_put
+        ei
+ev_put: ld a,b                  ; B = the answer
+        pop bc
         ex (sp),hl              ; L = the caller's F
         ld h,a
         ex (sp),hl
-        pop af                  ; A = the cell, F = the caller's
+        pop af                  ; A = the answer, F = the caller's
         jr ev_end
-ev_lib: pop af
-        call hlib_vread
+ev_lib: call hlib_vread         ; F kept
+        ld b,a
+        HLIB_SPEED_OUT_SP
+        jr ev_put
+ev_live: HLIB_SPEED_OUT_SP
+        pop bc
+        pop af                  ; the live byte
 ev_end: pop hl
         pop de
         jp SITE_LOCAL_RAND_READ+3
 
-; ---- local.rle.store_a / _b: LD (DE),A / INC DE / CALL wrap -> JP e_rle_a / e_rle_b
+; ---- local.rle.store_a / _b: LD (DE),A / INC DE / CALL wrap -> JP e_rle_a / e_rle_b. The address test runs at the
+; caller's speed (most stores are pixel bytes: a speed switch would cost more than the test, lesson
+; hook-call-overhead-at-28mhz); an attribute store's mirror runs at 28 MHz (mirror_at).
 e_rle_a: ld (de),a
-        call mirror_de
+        push af
+        ld a,d
+        sub ATTRH
+        cp 3                    ; not-address: three pages of attribute cells
+        jr nc,era_r
+        pop af
+        call mirror_at
+        push af
+era_r:  pop af
         inc de
         push hl
         ld hl,SITE_LOCAL_RLE_STORE_A+5   ; the game's own return address: the wrap may pop it (POP AF) at the end
         ex (sp),hl
         jp SITE_LOCAL_RLE_WRAP
 e_rle_b: ld (de),a
-        call mirror_de
+        push af
+        ld a,d
+        sub ATTRH
+        cp 3                    ; not-address: three pages of attribute cells
+        jr nc,erb_r
+        pop af
+        call mirror_at
+        push af
+erb_r:  pop af
         inc de
         push hl
         ld hl,SITE_LOCAL_RLE_STORE_B+5   ; the game's own return address: the wrap may pop it (POP AF) at the end
@@ -187,33 +230,47 @@ mirror_de: push af
         sub ATTRH
         cp 3                    ; not-address: three pages of attribute cells
         jr nc,md_x
-        push hl
+        pop af
+        jr mirror_at
+md_x:   pop af
+        ret
+; mirror_at: DE = an attribute cell just stored -> the same byte in the hidden copy, at 28 MHz (speed given back
+; before the EI). All kept.
+mirror_at: push af
         push bc
+        HLIB_SPEED_IN_SP        ; [af] [bc] [speed]
+        push hl
         ld h,d
         ld l,e
         ld c,(hl)
         HLIB_IFF_DI
+        ld b,0
+        jp po,$+5               ; JP 3 bytes + LD B,1 2 bytes
+        ld b,1                  ; B bit 0 = the caller's IFF
         nextreg MMU0,SHPAGE
         res 6,h
 neg_mirror:
         ld (hl),c
         nextreg MMU0,ROMPG
-        HLIB_IFF_EI
-        pop bc
         pop hl
-md_x:   pop af
+        HLIB_SPEED_OUT_SP
+        bit 0,b
+        jr z,ma_x
+        ei
+ma_x:   pop bc
+        pop af
         ret
 
 ; ---- local.fig.call: CALL plotter.entry -> CALL e_fig (in the interrupt handler, interrupts off).
 ; A = frame, DE = descriptor, H = x, L = y: toggle the key's sprites, then the dispatcher as the game.
 e_fig:  push af
         push bc
+        HLIB_SPEED_IN_SP        ; 28 MHz from here to the exit (DE, HL saved after the switch)
         push de
         push hl
-        HLIB_SPEED_IN_SP
         nextreg MMU0,SHPAGE
         ld (KEY+4),hl           ; y, x
-        ld hl,9                 ; not-address: the saved A under the speed word, HL, DE, BC and F
+        ld hl,9                 ; not-address: the saved A under HL, DE, the speed word, BC and F
         add hl,sp
         ld a,(hl)
         and 7                   ; not-address: the frame as the dispatcher takes it
@@ -234,9 +291,9 @@ e_fig:  push af
         ld (KEY+2),hl           ; the graphic
         call toggle
         nextreg MMU0,ROMPG
-        HLIB_SPEED_OUT_SP
         pop hl
         pop de
+        HLIB_SPEED_OUT_SP
         pop bc
         pop af
         jp SITE_PLOTTER_ENTRY
@@ -247,7 +304,7 @@ vtab:   ds VTAB_SIZE,0xFF
 rom_end:
 
 ; ---- the figure toggle and the sprites: code in SHPAGE, run at slot 0 while e_fig has it mapped -----------------
-        ORG 0x0110              ; not-address: SHPAGE offset of this code (after the figure table and scratch)
+        ORG 0x0120              ; not-address: SHPAGE offset of this code (after the figure table and scratch)
 pcode:
 toggle: ld hl,FT
         ld bc,NSLOT*256         ; B = slots, C = slot number
@@ -424,6 +481,24 @@ sw_nb:  add a,a
         add a,a
         add a,a
         ld (V_PAL),a
+        ld a,(V_S)              ; the pattern cache: the slot's patterns still hold this entry and graphic?
+        add a,a
+        add a,a
+        ld l,a
+        ld h,PCACHE>>8
+        ld de,KEY
+        ld bc,4*256+1           ; not-address: B = key bytes compared, C = 1 a hit so far
+sw_c:   ld a,(de)
+        cp (hl)
+        jr z,sw_c1
+neg_cache:
+        ld c,0
+        ld (hl),a               ; the cache holds the new key once the patterns are uploaded below
+sw_c1:  inc hl
+        inc de
+        djnz sw_c
+        ld a,c
+        ld (V_HIT),a
         ld a,(V_S)
         call sprbase
         ld a,b
@@ -479,7 +554,9 @@ one:    ld a,(V_S)
         add a,32                ; not-address: sprite y offset
         jr c,on_hide            ; past line 223: not shown (the clip ends at line 191)
         ld (V_Y),a
-        call upload
+        ld a,(V_HIT)
+        or a
+        call z,upload           ; a cache hit: the patterns are already there
         ld a,e
         nextreg 0x34,a
         ld a,(V_COL)
@@ -594,25 +671,30 @@ up_z:   out (PATP),a
         pop de
         ret
 
-; pix4: A = 8 pixels -> 4 pattern bytes, nibble 1 for an ink pixel. A lost, flags kept.
-pix4:   push af
-        push bc
-        ld c,a
-        ld b,4                  ; not-address: byte pairs
-p4_l:   xor a
-        rl c
-        jr nc,p4_a
+; pix4: A = 8 pixels -> 4 pattern bytes, nibble 1 for an ink pixel, from the table P4TAB. A, F lost.
+pix4:   push bc
+        push hl
+        ld l,a
+        ld h,P4TAB>>10
 neg_pix:
-        ld a,0x10               ; not-address: left pixel nibble
-p4_a:   rl c
-        jr nc,p4_b
-        inc a
-p4_b:   out (PATP),a
-        djnz p4_l
+        add hl,hl
+        add hl,hl               ; HL = P4TAB + 4 * A
+        ld bc,4*256+PATP        ; not-address: B = bytes (OUTI's count), C = the pattern port
+        outi
+        outi
+        outi
+        outi
+        pop hl
         pop bc
-        pop af
         ret
 
+        ds P4TAB-$,0
+p4tab:                          ; byte k of entry v: left pixel (bit 7-2k) nibble 0x10, right pixel (bit 6-2k) 0x01
+p4v = 0
+        DUP 256
+        db (p4v>>7&1)*0x10|(p4v>>6&1),(p4v>>5&1)*0x10|(p4v>>4&1),(p4v>>3&1)*0x10|(p4v>>2&1),(p4v>>1&1)*0x10|(p4v&1)
+p4v = p4v + 1
+        EDUP
 pcode_end:
 
 ; ---- start-up, called once by the stub (its own bank, at the stub's setup origin) ------------------------------

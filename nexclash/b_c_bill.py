@@ -43,6 +43,7 @@ HK = {CLS: ('e_cls', 5, 0xC3, 'clear'), PAINT: ('e_paint', 4, 0xC3, 'paint'), VR
       RLE_A: ('e_rle_a', 5, 0xC3, 'mirror'), RLE_B: ('e_rle_b', 5, 0xC3, 'mirror'), FILL: ('e_fill', 4, 0xC3, 'mirror')}
 SITE_NAMES = {CLS: 'local.screen.draw', PAINT: 'local.paint.cell', VREAD: 'local.rand.read', FIG: 'local.fig.call', RLE_A: 'local.rle.store_a',
               RLE_B: 'local.rle.store_b', FILL: 'local.fill.loop'}
+FAST = ('paint', 'vread', 'figure', 'mirror')   # hooks whose work runs at 28 MHz (a mirror: only an attribute store)
 UNWIND = (RLE_A, RLE_B)         # sites whose original may return past the resume point (local.rle.wrap's POP AF / RET)
 INTERIORS = tuple(a + k for a, h in HK.items() for k in range(1, h[1]))
 INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
@@ -452,7 +453,13 @@ def event(patch, pc, get, R, ns, alt, psite, vis, page, bg=None):
     p = _OvP(get, alt, psite, ns, vis, page)
     sp = machine(Sim, p, list(R), 'p')
     sp.int_active = 0
-    install(sp, ns.nextreg)
+    turbo = []
+
+    def nreg(reg, val):
+        if reg == hwaddr.NR_TURBO:
+            turbo.append(val)
+        ns.nextreg(reg, val)
+    install(sp, nreg)
     sp.set_tracer(_Ports(ns=ns))
     speed = ns.nr.get(hwaddr.NR_TURBO, 0)
     patn0 = ns.patn
@@ -473,6 +480,8 @@ def event(patch, pc, get, R, ns, alt, psite, vis, page, bg=None):
         fl.append('speed not restored: entered at %d, left at %d' % (speed, ns.nr.get(hwaddr.NR_TURBO, 0)))
     if ns.nr.get(NR_MMU0) != 0xFF:
         fl.append('slot 0 left mapped to page %d' % ns.nr.get(NR_MMU0))
+    if kind in FAST and 3 not in turbo and (kind != 'mirror' or any(ATTR0 <= a < ATTR0 + NCELL for a in o.ov)):
+        fl.append('hook work not at 28 MHz (no NR 7 = 3 inside the hook)')
     if ports != ns.ports:
         fl.append('port writes differ %s %s' % (ports[:3], ns.ports[:3]))
     del ns.ports[:]
@@ -795,16 +804,19 @@ def vread_unit(patch):
     return hooklib.vread_verify(read, changes, live, None, patch.vtab_ranges, probes)
 
 
+SPEED_OFF = 'every NR 7 = 3'      # negative: every NEXTREG 7,3 (ED 91 07 03) of the alt ROM hooks NOPped
 NEGATIVES = (   # (name, hook label, replacement bytes or None for the computed one): each must be caught
     ('painter store skipped (hidden copy not painted)', 'neg_paint', b'\0'),
     ('walker reads the ULA cell instead of the hidden copy', 'neg_attr', b'\0\0'),
     ('attribute writer not mirrored into the hidden copy', 'neg_mirror', b'\0'),
     ('erase leaves the sprites shown', 'neg_erase', b'\xc9\0\0'),
-    ('left pixel of each pair lost', 'neg_pix', b'\x3e\x00'),
+    ('pattern table indexed by 2 A, not 4 A (wrong pixels)', 'neg_pix', b'\0'),
     ('whole-screen draw leaves the sprites', 'neg_cls', b'\x18\x0d'),   # JR to cl_n: no sprite hidden
     ('small figure slots never used (6 big slots only)', 'neg_small', b'\xf6\x01\x00'),   # OR 1 / NOP: none free
     ('32 px figures lose their fourth graphic byte', 'neg_w32', b'\xfe\xff'),   # CP 255: never the 32 px width
-    ('virtual read removed (LD A,(HL) as the original)', 'e_vread', None),
+    ('virtual read removed (the live byte, as LD A,(HL))', 'neg_vread', None),
+    ('pattern cache always a hit (stale patterns)', 'neg_cache', b'\x0e\x01'),   # LD C,1
+    ('speed switch dropped (every NR 7 = 3 removed: hooks at the caller\'s speed)', 'neg_speed', SPEED_OFF),
 )
 
 
@@ -812,8 +824,16 @@ def negative_patches(patch):
     out = []
     for name, sym, new in NEGATIVES:
         q = Patch(patch.prof)
-        if new is None:                         # LD A,(HL) / JR ev_end
-            new = bytes([0x7E, 0x18, (q.syms['ev_end'] - (q.syms['e_vread'] + 3)) & 255])
+        if new is SPEED_OFF:
+            code = bytes(q.rom_code).replace(b'\xed\x91\x07\x03', bytes(4))
+            if code == bytes(q.rom_code):
+                raise ValueError('no NEXTREG 7,3 in the hooks')
+            q = Patch(patch.prof, code)
+            q.vread_table(getattr(patch, 'tail_orig', None))
+            out.append((name, q))
+            continue
+        if new is None:                         # JR ev_live after the speed switch: the live byte, as LD A,(HL)
+            new = bytes([0x18, (q.syms['ev_live'] - (q.syms['neg_vread'] + 2)) & 255])
         if q.syms[sym] < 0x2000:                # figure code in SHPAGE
             off = q.syms[sym] - q.syms['pcode']
             code = bytearray(q.page_code)

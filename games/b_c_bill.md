@@ -58,6 +58,12 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - Default 3: met: the game's XOR figures have no depth order among themselves and draw over the scenery; the sprites sit over the ULA (NR 0x15 sprites over the ULA)
 - Default 4: met: each figure takes the painter's ink and bright for the cell under its top-left pixel (the game's own colour for that figure), read from the hidden copy when it appears
 
+## B2 hook speed rewrite (2026-12-21, Claude claude-opus-5-5; unparked: the owner said "Unpark, 28 MHz")
+- e_paint, e_vread and e_fig run at 28 MHz from the speed switch to the exit (HLIB_SPEED_IN_SP / OUT_SP, the caller's speed kept on the stack); the caller's speed is written back while interrupts are still off, so the game's interrupt handler never starts at the hook's speed. e_rle_a / e_rle_b test the address at the caller's speed (most stores are pixel bytes) and switch only for an attribute store's mirror (mirror_at, shared with e_fill). The game's own code stays at its speed.
+- e_fig: DE and HL are saved after the switch; each graphic byte becomes its 4 pattern bytes from a 1 KB table in SHPAGE (OUTI x4) instead of a bit loop; a per-slot pattern cache (entry and graphic) skips the upload when the slot's patterns already hold the figure.
+- Pace (simulator, no keys / K:LEFT,K:FIRE): before 0.81 / 0.82; after the speed switch alone 0.82 / 0.84; with the table and cache 0.84 / 0.86. Busy T a pass over the original: +7,062 -> +5,744 (e_paint 2,791 -> 2,564, e_rle_b 1,480 -> 1,359, e_fig 1,698 -> 1,242). e_paint still spends 91 % of its time at 3.5 MHz: the switch (83 T) and the restore after it cost more than its about 40 T of game code (lesson hook-call-overhead-at-28mhz). Reaching 0.95 needs fewer hook calls (one switch around the painter routine 0xD91A and the RLE decoder, with a pace window of their original time), not faster calls.
+- New negative controls: speed switch dropped (every NR 7 = 3 removed; the verifier now fails a painter, walker, figure or attribute-mirror hook that never sets NR 7 = 3), pattern cache always a hit. The "left pixel lost" control became "pattern table indexed by 2 A" (the bit loop is gone); "virtual read removed" now jumps to the live-byte exit after the speed switch.
+
 ## Patch plan (STANDARD 4-5)
 - Routine 0xD9B7: figure plotter. Evidence: 0xDA19 LD (HL),A
 - Routine 0xD91A: attribute writer. Evidence: 0xD95E LD (HL),A
@@ -70,15 +76,18 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - Design asks: effects, see-through, outlines, colour none
 - Pending to B1/B2 (unproven here): the hidden copy's address (never written by the game); the painter's callers' colour per figure type; 0xB73A, 0xBCC8, 0xBEEF also appear as return sites of 0xD91A (a call through another routine), to read at B1; no bullets or explosions were identified at A1.
 - Approved by standing answers of 2026-12-19 (sha256 0fdb1ef8e4a3320b4e92fe04cd83fa6c8f5aada9cea8b7fa62a7cc40a7c2ce03): 2026-12-19, "your list is good"
-- Speed revisit: 2026-12-20, pace 0.81 (simulator) is below the 0.95 minimum: the B2 check parked on it (bulk look); painter, RLE and figure hooks run mostly at 3.5 MHz and are owed a rewrite at 28 MHz throughout
+- Speed revisit: 2026-12-21, pace 0.84 (simulator) is below the 0.95 minimum after the 28 MHz hook rewrite: the painter and RLE hooks are too many small calls; owed: one switch around the painter routine and the RLE decoder with a pace window
 
 ## Lessons
 - [none: the first design measure (reader census over the whole recording) worked; nothing was tried that failed] failed: none
 - [lesson.xor-slot-leak-count-parity-first] failed: B1 blamed other pixel writers for a full XOR figure table; a parity count on the original found no wipe over the whole recording; the causes were plots from interrupts inside another hook's span that the verifier skipped, a table below the peak of 24 open figures, and an entry with no shape
 - [lesson.hook-must-keep-callers-return-for-popping-helper] failed: calling the game's address step 0xCA09 from a hook broke at the end of the colour file (its POP AF took the hook's return); pushing the game's own return address and jumping to the helper fixed it
+- [card patch.restore-speed §Failure lookup] failed: a 28 MHz switch per call on B.C. Bill's painter (13 calls a pass, about 40 T of game code each) left 91 % of its time at 3.5 MHz, pace 0.81 -> 0.82
+- [card optimise.pattern-cache §Measurements] worked: a byte-to-pattern table and a per-slot cache cut the figure hook from 1,665 to 1,242 T a pass
 - [lesson.survey-frames-are-where-it-stopped] worked: the survey's 5 'unreached' painter sites are all reached over the whole recording (771, 810, 728, 104, 104 calls); a whole-recording replay with a read/write hook (about 8 min) answers the gate and the reader question together
 
 ## Friction
+- B2 unpark (2026-12-21): the per-call 28 MHz switch gave little (0.81 -> 0.82): the pace report's plan names "28 MHz throughout" first for hooks whose cost is the switch itself
 - reuse: [none: no other game's notes read]
 - retries: [none: two A1 notes-format fails, not counted (role words limited to the list; evidence line must end with the instruction)]
 - environment: [none: no workaround]
