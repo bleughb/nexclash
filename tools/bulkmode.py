@@ -142,10 +142,10 @@ NEGATED = re.compile(r'(?i)\b(?:no|none|without|not|never|nor|free of|lacks?|zer
 def hint_text(text):
     """The notes text the hint words are looked for in: without the `Design asks` and `Rejected:` parts (they name asks and
     cards on purpose), dotted card ids (patch.outline-x), code spans, and negated mentions ("no outlines", "without bullets",
-    "outline-free"): only a word that says the game HAS the thing parks it."""
+    "outline-free"), and a `Sprite look:` line: only a word that says the game HAS the thing parks it."""
     out = []
     for line in (text or '').splitlines():
-        if re.match(r'\s*[-*]\s*Design asks:', line):
+        if re.match(r'\s*[-*]\s*(?:Design asks|Sprite look):', line):   # Sprite look: the owner's opaque rule in words (A176)
             continue
         line = line.split('Rejected:')[0]
         line = re.sub(r'`[^`]*`', ' ', line)
@@ -1092,6 +1092,9 @@ def selfcheck():
                  '`outline`', 'a plotter. Rejected: patch.beam-chase (bullets drawn by the ULA)'):
         q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter; ' + said).replace('- Chosen', '- Design asks: none\n- Chosen'), a)
         want(q == [], 'a negated or quoted mention parked: %r -> %r' % (said, q))
+    q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter\n- Sprite look: solid inside the outline, never '
+                                   'transparent').replace('- Chosen', '- Design asks: none\n- Chosen'), a)
+    want(q == [], 'a Sprite look line parked (A176): %r' % q)
     q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter; no score but outlines round each figure').replace(
         '- Chosen', '- Design asks: none\n- Chosen'), a)
     want(q and 'outlines' in q[0] and 'Design asks' in q[0], 'a real outline mention did not park: %r' % q)
