@@ -3,7 +3,9 @@
 ; and Pogo (local.pogo.entry) straight to the screen with a masked plot (AND mask / OR ink) that walks the image with
 ; SP. Nothing the game does changes: the ULA keeps its own figure pixels. Two hooks sit on the instruction pair
 ; LD (sp.save),SP / DI just before each stack plot (HL = image words, DE = screen address) and put a sprite exactly
-; over the figure's ink, from the same image words; the tower redraw hides them all (the frame is rebuilt after
+; over the figure, from the same image words: solid inside the game's own mask (ink pixels in the cell's ink, the mask
+; pixels without ink in the cell's paper: the paper-colour surround the original clears round each figure, the outline,
+; ON by default), transparent outside the mask; the tower redraw hides them all (the frame is rebuilt after
 ; HALT, lesson.incremental-draw-engines). Sprites in the game's draw order (NR 0x15 = 1: the higher number on top): the
 ; slot of depth class c 4*(3-c), the last slot 16, Pogo 20-23 (drawn last, in front); each figure up to 2 x 2 chunks of 16 x 16, 4-bit patterns made on every plot. Hooks live in alt ROM image 1,
 ; 28 MHz inside, interrupts off (as the game's own DI).
@@ -17,10 +19,12 @@ LAST_GROUP EQU 16       ; not-address: the last slot's first sprite (drawn by 0x
 POGO_GROUP EQU 20       ; not-address: Pogo's first sprite (drawn last)
 NSPR    EQU 24          ; not-address: sprites used (Pogo 4 + 5 slots x 4)
 POGO_ROWS EQU 20        ; not-address: Pogo's rows (10 row pairs, LD B,10)
-FRAME   EQU 11          ; not-address: the hooks' frame on the stack
+FRAME   EQU 13          ; not-address: the hooks' frame on the stack
 
-; frame (IY): 0 chunk k, 1 palette<<4, 2-3 x+32, 4 y+32, 5 first sprite, 6-7 first ink byte, 8 rows, 9 ink width,
-; 10 row stride (Pogo's ink is in screen bytes 1-2 in both forms: x + 8); above it: +11 speed, +13 IY, +15 HL, +17 DE, +19 C, +20 B, +22 R at entry, +23 F, +24 A (the caller's)
+; frame (IY): 0 chunk k, 1 palette<<4, 2-3 x+32, 4 y+32, 5 first sprite, 6-7 the image's first row, 8 rows, 9 width in
+; screen bytes, 10 row stride, 11-12 the byte table (UNI / SHF: per screen byte its mask and ink offsets in a row; Pogo's
+; plain form covers screen bytes 1-2 (x + 8), its shifted form bytes 0-3: the mask reaches bytes 0 and 3, the ink 1-2);
+; above it: +13 speed, +15 IY, +17 HL, +19 DE, +21 C, +22 B, +24 R at entry, +25 F, +26 A (the caller's)
 R_DELTA EQU 0x7A        ; not-address: -6 mod 128. The game reads R (LD A,R at 0xA4AF, random numbers): every hook
                         ; leaves R as its original would. Read R = R(site) + 7 for the plots (JP, 3 M1s, PUSH AF,
                         ; LD A,R), + 4 for the tower (JP, PUSH AF, LD A,R); the original ends at R(site) + 3 (objects, Pogo: LD (nn),SP 2, DI 1) or + 2
@@ -78,20 +82,21 @@ h_obj:  ld (SITE_LOCAL_SP_SAVE),sp
         add a,a
         add a,a
         ld (iy+1),a             ; palette offset = group / 4 (<< 4): each figure its own colour
-        ld a,(iy+19)            ; C: width in bytes
+        ld a,(iy+21)            ; C: width in bytes
         ld (iy+9),a
         add a,a
         ld (iy+10),a            ; a word (mask, ink) a byte
-        ld a,(iy+20)            ; B: row pairs
+        ld a,(iy+22)            ; B: row pairs
         add a,a
         ld (iy+8),a
-        ld l,(iy+15)
-        ld h,(iy+16)
-        inc hl                  ; the ink byte of the first word
+        ld l,(iy+17)
+        ld h,(iy+18)
         ld (iy+6),l
         ld (iy+7),h
-        ld e,(iy+17)
-        ld d,(iy+18)
+        ld (iy+11),UNI & 255
+        ld (iy+12),UNI >> 8
+        ld e,(iy+19)
+        ld d,(iy+20)
         xor a
         call place
         call paint
@@ -125,24 +130,26 @@ h_pogo: ld (SITE_LOCAL_SP_SAVE),sp
 neg_pd: ld (iy+5),POGO_GROUP    ; Pogo: sprites 20-23
         ld (iy+1),POGO_GROUP*4  ; palette offset = group / 4 (<< 4)
         ld (iy+8),POGO_ROWS
-        ld (iy+9),2
-        ld l,(iy+15)
-        ld h,(iy+16)
-        ld e,(iy+17)
-        ld d,(iy+18)
-        bit 2,(iy+19)
+        ld l,(iy+17)
+        ld h,(iy+18)
+        ld (iy+6),l
+        ld (iy+7),h
+        ld e,(iy+19)
+        ld d,(iy+20)
+        bit 2,(iy+21)
         jr nz,.sh
-        inc hl                  ; plain form: words (mask, ink), 2 a row, from byte 1 (INC L first)
+        ld (iy+9),2             ; plain form: words (mask, ink), 2 a row, screen bytes 1-2 (INC L first)
         ld (iy+10),4
+        ld (iy+11),UNI & 255
+        ld (iy+12),UNI >> 8
         ld a,8
         jr pg_go
-.sh:    inc hl                  ; shifted form: 3 words a row, ink = low byte of the 2nd and 3rd, one byte to the right
-        inc hl
-        ld (iy+10),6
-neg_pg: ld a,8
-pg_go:  ld (iy+6),l
-        ld (iy+7),h
-        call place
+.sh:    ld (iy+9),4             ; shifted form: 3 words a row over screen bytes 0-3 (0xB6BC): masks lo1 hi1 hi2 hi3,
+        ld (iy+10),6            ; ink lo2 lo3 in bytes 1-2
+        ld (iy+11),SHF & 255
+        ld (iy+12),SHF >> 8
+neg_pg: ld a,0
+pg_go:  call place
         call paint
         call figure
         ld iy,FRAME
@@ -230,9 +237,10 @@ place:  ld c,a
         ld (iy+4),a
         ret
 
-; the figure's colour = what the original shows it in now: the colour of the cell it is in (figures write no attribute).
+; the figure's colours = what the original shows it in now: the colours of the cell it is in (figures write no attribute).
 ; The first of the box's corner cells (top-left, top-right, bottom-left, bottom-right) with an ink other than black, else
-; the top-left's; written to palette entry offset * 16 + 1 (the sprite palette is selected for writes at setup).
+; the top-left's; its ink to palette entry offset * 16 + 1, its paper (the mask surround) to + 2 (the sprite palette is
+; selected for writes at setup).
 paint:  ld a,(iy+4)
         sub 32
         ld d,a                  ; top y
@@ -294,16 +302,33 @@ paint:  ld a,(iy+4)
         rrca
         rrca                    ; bright -> bit 3
         ld h,a
-        ld a,l
-        and 7
-        or h
-        ld hl,COLTAB
-        add hl,a
         ld a,(iy+1)
         inc a
         nextreg 0x40,a
-        ld a,(hl)
+        ld a,l
+        and 7
+        or h
+        call colour
 neg_cl: nextreg 0x41,a
+        ld a,(iy+1)
+        add a,2
+        nextreg 0x40,a
+        ld a,l
+        rrca
+        rrca
+        rrca
+        and 7
+        or h
+        call colour
+neg_pp: nextreg 0x41,a
+        ret
+
+; A = Spectrum colour 0-15 -> A = its Next colour. Keeps everything else
+colour: push hl
+        ld hl,COLTAB
+        add hl,a
+        ld a,(hl)
+        pop hl
         ret
 
 ; A = y (0-191), C = column -> A = the attribute of that cell. Keeps BC, DE
@@ -330,7 +355,7 @@ figure: ld (iy+0),0
         ld a,b
         and 1
         add a,a
-        ld c,a                  ; C = first ink byte of the chunk's column
+        ld c,a                  ; C = the chunk column's first screen byte
         ld a,(iy+9)
         cp c
         jr c,.hid
@@ -355,16 +380,7 @@ figure: ld (iy+0),0
         ld a,(iy+10)
         swapnib
         add hl,a                ; + 16 rows
-.nor:   ld a,c
-        add a,a
-        add hl,a                ; + a word per byte
-        ld a,(iy+9)
-        sub c
-        ld c,1
-        cp 2
-        jr c,.av1
-        ld c,3                  ; both bytes of the column are in the figure
-.av1:   ld e,(iy+10)
+.nor:   ld e,(iy+10)
         ld a,(iy+5)
         add a,(iy+0)
         call upload
@@ -439,8 +455,8 @@ patsel: ld b,a
         out (c),a
         ret
 
-; A = sprite, HL = the chunk's first ink byte, D = rows in it (0-16), E = row stride, C bit 0 / 1 = byte 0 / 1 of the
-; column is in the figure (byte 1's ink is the next word's, HL + 2). 4 bits a pixel, 1 = the sprite's colour.
+; A = sprite, HL = the chunk's first image row, D = rows in it (0-16), E = row stride, C = the column's first screen
+; byte (0 or 2). 4 bits a pixel: 1 = ink (the cell's ink), 2 = mask without ink (the cell's paper), 0 = transparent.
 upload: push de
         push hl
         push bc
@@ -453,20 +469,15 @@ upload: push de
         or a
         jr z,.blank
         dec d
-        push hl
-        ld a,0
-        bit 0,c
-        jr z,.n0
-        ld a,(hl)
-.n0:    call px8
-        ld a,0
-        bit 1,c
-        jr z,.n1
-        inc hl
-        inc hl
-        ld a,(hl)
-.n1:    call px8
-        pop hl
+        push de
+        ld a,c
+        call getb
+        call px8
+        ld a,c
+        inc a
+        call getb
+        call px8
+        pop de
         ld a,l
         add a,e
         ld l,a
@@ -474,46 +485,82 @@ upload: push de
         inc h
 .nx:    djnz .row
         ret
-.blank: xor a
+.blank: push de
+        ld de,0
         call px8
-        xor a
         call px8
+        pop de
         djnz .row
         ret
 
-; A = 8 image pixels -> 4 pattern bytes. Keeps everything but A
-px8:    push bc
+; A = screen byte j of the figure (0-3), HL = the image row -> D = its 8 ink pixels, E = its 8 paper pixels (inside the
+; mask, no ink). A byte outside the figure: both 0. Keeps BC, HL
+getb:   cp (iy+9)
+        jr nc,gb_none
+        push bc
+        push hl
+        ld e,(iy+11)
+        ld d,(iy+12)
+        add de,a
+        ld a,(de)               ; the mask's offset in the row
+        add hl,a
+        ld c,(hl)
+        pop hl
+        push hl
+        inc de
+        inc de
+        inc de
+        inc de
+        ld a,(de)               ; the ink's offset (0xFF: none in this byte)
+        ld d,0
+        inc a
+        jr z,.ni
+        dec a
+        add hl,a
+        ld d,(hl)
+.ni:
+neg_ol: ld a,c
+        or d
+        cpl
+        ld e,a                  ; paper = mask clear and no ink
+        pop hl
+        pop bc
+        ret
+gb_none: ld de,0
+        ret
+
+; D = 8 ink pixels, E = 8 paper pixels -> 4 pattern bytes, 2 pixels each: (paper, ink) bits of the left pixel in bits
+; 5-4, of the right in 1-0 (ink 1, paper 2). Keeps everything but A
+px8:    ld a,d
+        or e
+        jr z,px_0               ; no pixel: 4 transparent bytes (most bytes of a narrow figure's second column)
+        push bc
         push de
-        ld c,a
-        and 0xF0
-        rrca
-        rrca
-        rrca
-        add a,PIXTAB & 255
-        ld e,a
-        ld d,PIXTAB >> 8
-neg_px: ld a,(de)
-        out (0x5B),a
-        inc e
-        ld a,(de)
-        out (0x5B),a
-        ld a,c
-        and 15
-        add a,a
-        add a,PIXTAB & 255
-        ld e,a
-        ld a,(de)
-        out (0x5B),a
-        inc e
-        ld a,(de)
-        out (0x5B),a
+        ld b,4
+px_l:   xor a
+        sla e
+        rla
+        sla d
+        rla
+        rla
+        rla
+        sla e
+        rla
+        sla d
+        rla
+neg_px: out (0x5B),a
+        djnz px_l
         pop de
         pop bc
         ret
+px_0:   out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        ret
 
-        ALIGN 32
-PIXTAB: db 0x00,0x00, 0x00,0x01, 0x00,0x10, 0x00,0x11, 0x01,0x00, 0x01,0x01, 0x01,0x10, 0x01,0x11
-        db 0x10,0x00, 0x10,0x01, 0x10,0x10, 0x10,0x11, 0x11,0x00, 0x11,0x01, 0x11,0x10, 0x11,0x11
+UNI:    db 0,2,4,6, 1,3,5,7                     ; words (mask, ink) a screen byte: mask offsets, ink offsets
+SHF:    db 0,1,3,5, 0xFF,2,4,0xFF               ; Pogo shifted (0xB6BC): byte 0 mask only, 1-2 mask + ink, 3 mask only
 COLTAB: db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6      ; the Spectrum colours (ink, bright) in the Next's RRRGGGBB
         db 0x00,0x03,0xE0,0xE3,0x1C,0x1F,0xFC,0xFF
 rom_end:
@@ -556,8 +603,8 @@ setup:  ld bc,HW_PORT_SPRITE_SLOT           ; the 64 pattern slots (all 128 4-bi
         nextreg 0x15,0x01
         ret
 colours:
-        db 0x1F,0x1F            ; Pogo, objects: bright cyan, the colour the original shows them in most (B2 probe
-                                ; tools/probes/nebulus_colours.py over the whole recording: they take the tower cell's colour)
+        db 0x1F,0x1F            ; Pogo, objects: bright cyan at start, the colour the original shows them in most (a B2
+                                ; probe over the whole recording, not kept: the paint routine sets each plot from its cell)
 setup_end:
 
         SAVEBIN "nebulus_rom.bin",0x386E,rom_end-0x386E

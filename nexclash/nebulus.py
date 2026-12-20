@@ -3,9 +3,12 @@ own screen (overlay). Facts and decisions: games/nebulus.md; hooks: asm/nebulus_
 
 Each frame the game redraws the whole tower, then plots the objects (IX = slot) and Pogo straight to the screen with a
 masked plot that walks the image with SP. Every game byte and screen write stays the original's. Two hooks sit on
-LD (sp.save),SP / DI just before each stack plot and put sprites exactly over the figure's ink, made from the same
-image words; the tower-redraw hook hides them all. The verify runs the game's own plot on a copy whose screen reads 0
-and takes the pixels it stores as the truth of each call: the sprites after the hook must show exactly those pixels.
+LD (sp.save),SP / DI just before each stack plot and put sprites exactly over the figure, made from the same image
+words: solid inside the game's own mask (ink pixels in the cell's ink, mask pixels without ink in the cell's paper: the
+outline the original clears round each figure, on by default), transparent outside it; the tower-redraw hook hides them
+all. The verify runs the game's own plot on a copy whose screen reads 0 (the pixels it sets: ink) and on one whose
+screen reads 0xFF (the pixels it clears: the mask without ink) as the truth of each call: the sprites after the hook
+must show exactly those pixels, in those two palette entries.
 """
 import collections
 import copy
@@ -41,16 +44,17 @@ VIS_METHOD = ('attribute writes of every plot event, original and hook build, ov
               'show in (the replay)')
 VIS_ZERO = ('the plotters 0xB636 / 0xB74D store pixels only: a figure takes the tower cell\'s colour, so no cell ever holds '
             'a figure colour, in the original either')
-PAL = {'each figure': 'the colour the original shows it in at that plot: its cell\'s ink (the box\'s first corner cell '
-                     'with an ink other than black, else the top-left), palette offset = sprite group / 4'}
+PAL = {'each figure': 'the colours the original shows it in at that plot: its cell\'s ink, and its cell\'s paper for the '
+                     'mask surround (the box\'s first corner cell with an ink other than black, else the top-left), palette '
+                     'offset = sprite group / 4, entry 1 ink, 2 paper'}
 COLTAB = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF)
 
 
 def cell_colour(get, R, pc):
-    """The Next colour (RRRGGGBB) of the cell a plot's figure shows in, as the hooks pick it."""
+    """The Next colours (RRRGGGBB) (ink, paper) of the cell a plot's figure shows in, as the hooks pick it."""
     x0, y0 = screen_xy(R[4] << 8 | R[5])
     if pc == POGO:
-        x0, w, rows = x0 + 8, 2, POGO_ROWS
+        x0, w, rows = (x0, 4, POGO_ROWS) if R[3] & 4 else (x0 + 8, 2, POGO_ROWS)
     else:
         w, rows = R[3], 2 * R[2]
     y1 = min(((y0 + rows - 1) & 0xFF), 191) if (y0 + rows - 1) & 0xFF < 192 else 191
@@ -59,7 +63,7 @@ def cell_colour(get, R, pc):
     at = lambda y, c: get(hwaddr.ATTR + (y >> 3) * 32 + c)
     cells = [at(y0, c0), at(y0, c1), at(y1, c0), at(y1, c1)]
     a = next((v for v in cells if v & 7), cells[0])
-    return COLTAB[(a & 7) | (a >> 3 & 8)]
+    return COLTAB[(a & 7) | (a >> 3 & 8)], COLTAB[(a >> 3 & 7) | (a >> 3 & 8)]
 
 
 def is_nebulus(snap):
@@ -173,8 +177,9 @@ class NextState:
     def visible(self, i):
         return bool(self.attr[i][3] & 0x80)
 
-    def pixels(self, i, out=None):
-        """Ink pixels of a visible 4-bit sprite in ULA coordinates, inside the 256 x 192 screen."""
+    def pixels(self, i, out=None, val=1):
+        """Pixels of index val (1 ink, 2 paper) of a visible 4-bit sprite in ULA coordinates, inside the 256 x 192 screen;
+        any other non-zero index is reported as 'index N'."""
         out = set() if out is None else out
         a0, a1, a2, a3, a4 = self.attr[i]
         if not a3 & 0x80:
@@ -192,7 +197,10 @@ class NextState:
                 if b:
                     for xx, v in ((x + 2 * k, b >> 4), (x + 2 * k + 1, b & 15)):
                         if v and 0 <= xx < 256 and 0 <= y + j < 192:
-                            out.add((xx, y + j))
+                            if v == val:
+                                out.add((xx, y + j))
+                            elif v not in (1, 2):
+                                out.add('index %d' % v)
         return out
 
 
@@ -257,6 +265,18 @@ class _Zero(_Ov):
             return v
         if hwaddr.SCREEN <= a <= hwaddr.ATTR_END:
             return 0
+        return self.get(a)
+
+
+class _Full(_Zero):
+    """The game's memory with the screen's pixels reading 0xFF (the truth run of the mask)."""
+
+    def __getitem__(self, a):
+        v = self.ov.get(a)
+        if v is not None:
+            return v
+        if hwaddr.SCREEN <= a <= hwaddr.SCREEN_END:
+            return 0xFF
         return self.get(a)
 
 
@@ -387,22 +407,30 @@ def event(patch, pc, get, R, ns, alt, psite):
 
 
 def truth(get, R, pc):
-    """What the game's own plot stores for this call: run it from the site on a copy whose screen reads 0, up to the
-    plot's end, and take the pixels it leaves inside the figure's box. -> pixel set (None if the run did not finish)."""
+    """What the game's own plot stores for this call: run it from the site up to the plot's end on a copy whose screen
+    reads 0 (the pixels it sets: ink) and on one whose screen reads 0xFF (the pixels it clears: inside the mask, no ink),
+    inside the figure's box. -> (ink pixel set, paper pixel set) (None if a run did not finish)."""
     from .simpool import machine
-    z = _Zero(get)
-    sim = machine(_rw(), z, list(R), 't')
-    sim.set_tracer(_Ports(ports=[]))
-    if not _run(sim, SITES[pc][4], limit=100000):        # not-address: instruction budget of one plot
-        return None
-    layer = {a: v for a, v in z.ov.items() if hwaddr.SCREEN <= a <= hwaddr.SCREEN_END and v}
     scr = R[4] << 8 | R[5]
     x0, y0 = screen_xy(scr)
     if pc == POGO:
-        rows, w = POGO_ROWS, 4                           # both forms: ink in bytes 1-2 (the plain form starts INC L)
+        rows, w = POGO_ROWS, 4                           # bytes 0-3: the shifted form's mask reaches 0 and 3, its ink 1-2
     else:
         rows, w = 2 * R[2], R[3]
-    return {p for p in layer_pixels(layer) if x0 <= p[0] < x0 + 8 * w and y0 <= p[1] < y0 + rows}
+    box = lambda p: x0 <= p[0] < x0 + 8 * w and y0 <= p[1] < y0 + rows
+    out = []
+    for cls in (_Zero, _Full):
+        z = cls(get)
+        sim = machine(_rw(), z, list(R), 't')
+        sim.set_tracer(_Ports(ports=[]))
+        if not _run(sim, SITES[pc][4], limit=100000):    # not-address: instruction budget of one plot
+            return None
+        if cls is _Zero:
+            layer = {a: v for a, v in z.ov.items() if hwaddr.SCREEN <= a <= hwaddr.SCREEN_END and v}
+        else:
+            layer = {a: ~v & 0xFF for a, v in z.ov.items() if hwaddr.SCREEN <= a <= hwaddr.SCREEN_END and v != 0xFF}
+        out.append({p for p in layer_pixels(layer) if box(p)})
+    return out[0], out[1] - out[0]
 
 
 def check_event(patch, pc, get, R, ns, alt, psite, truths):
@@ -425,19 +453,21 @@ def check_event(patch, pc, get, R, ns, alt, psite, truths):
     if want is None:
         return fl + ['truth run did not finish'], t
     truths[g] = want
-    ns.vis[2] += len({(x >> 3, y >> 3) for x, y in want})             # the visible colour cells this figure shows in
-    got = set()
-    for i in range(g, g + 4):
-        ns.pixels(i, got)
-    if got != want:
-        fl.append('sprites != plotter pixels (missing %s, extra %s)' % (sorted(want - got)[:3], sorted(got - want, key=str)[:3]))
+    ns.vis[2] += len({(x >> 3, y >> 3) for x, y in want[0]})          # the visible colour cells this figure shows in
+    for v, part, what in ((1, want[0], 'ink'), (2, want[1], 'mask surround (paper)')):
+        got = set()
+        for i in range(g, g + 4):
+            ns.pixels(i, got, v)
+        if got != part:
+            fl.append('sprites != plotter %s pixels (missing %s, extra %s)' % (
+                what, sorted(part - got)[:3], sorted(got - part, key=str)[:3]))
     pal = g // 4
     for i in range(g, g + 4):
         if ns.visible(i) and ns.attr[i][2] >> 4 != pal:
             fl.append('sprite %d palette offset %d, expected %d' % (i, ns.attr[i][2] >> 4, pal))
-    want_c = cell_colour(get, R, pc)
-    if ns.pal.get(pal * 16 + 1) != want_c:
-        fl.append('figure colour %s, the original shows it in %02X' % (ns.pal.get(pal * 16 + 1), want_c))
+    for k, want_c, what in zip((1, 2), cell_colour(get, R, pc), ('figure colour', 'surround (paper) colour')):
+        if ns.pal.get(pal * 16 + k) != want_c:
+            fl.append('%s %s, the original shows it in %02X' % (what, ns.pal.get(pal * 16 + k), want_c))
     for i in range(128):
         if not g <= i < g + 4 and ns.attr[i] != before[i]:
             fl.append('a sprite of another group changed (%d)' % i)
@@ -545,17 +575,19 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         def all(h):
             c['sprite set checks'] += 1
             for g in range(0, NSPR, 4):
-                got = set()
-                for i in range(g, g + 4):
-                    h.ns.pixels(i, got)
-                if got != h.truths.get(g, set()):
-                    h.fail('group %d changed or shown for no figure' % g)
+                want = h.truths.get(g, (set(), set()))
+                for v in (1, 2):
+                    got = set()
+                    for i in range(g, g + 4):
+                        h.ns.pixels(i, got, v)
+                    if got != want[v - 1]:
+                        h.fail('group %d changed or shown for no figure' % g)
             for i in range(NSPR, 128):
                 if h.ns.visible(i):
                     h.fail('sprite %d shown' % i)
             scr = 0
             for g in range(0, NSPR, 4):                  # a report: sprite ink the ULA no longer shows (a later plot's mask)
-                for x, y in h.truths.get(g, ()):
+                for x, y in h.truths.get(g, ((),))[0]:
                     a = hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x >> 3
                     if not h.get(a) >> (7 - (x & 7)) & 1:
                         scr += 1
@@ -633,8 +665,11 @@ def negative_patches(patch):
     no_obj = copy.copy(patch)
     no_obj.sites = [s for s in patch.sites if s[0] != OBJ]
     return [('object hook loses IY', _broken(patch, 'neg_ob', b'\x00\x00')),
-            ('Pogo shifted form one byte left', _broken(patch, 'neg_pg', b'\x3E\x00')),
-            ('pattern lost in the upload', _broken(patch, 'neg_px', b'\xAF')),
+            ('Pogo shifted form one byte right', _broken(patch, 'neg_pg', b'\x3E\x08')),
+            ('pattern bytes lost in the upload', _broken(patch, 'neg_px', b'\x00\x00')),
+            ('outline missing (mask surround left see-through)', _broken(patch, 'neg_ol', b'\x1E\x00\x00\x00')),
+            ('surround colour not written (paper entry left as before)', _broken(patch, 'neg_pp', b'\x00\x00\x00')),
+            ('Pogo shifted form read as plain words (surround cut)', _broken(patch, 'SHF', bytes((0, 2, 4, 6, 1, 3, 5, 7)))),
             ('tower hook leaves sprites', _broken(patch, 'neg_hall', b'\x00\x00\x00')),
             ('wait hook leaves sprites', _broken(patch, 'neg_wo', b'\x00\x00\x00')),
             ('colour not written (palette entry left as before)', _broken(patch, 'neg_cl', b'\x00\x00\x00')),

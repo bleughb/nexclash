@@ -1,0 +1,29 @@
+{
+ "id": "lesson.solid-figure-from-two-plot-runs",
+ "kind": "technique",
+ "claim": "For an AND-mask / OR-ink plotter, the solid figure with its paper surround comes from the game's own plot run twice: on a screen of 0 (the pixels it sets: ink) and on a screen of 0xFF (the pixels it clears: the mask without ink); a 4-bit sprite with ink 1, mask 2, else transparent is the original's look.",
+ "evidence": [
+  {
+   "game": "games/nebulus.md",
+   "text": "B2 redo 2026-12-21: the verify takes both runs as the truth of every plot and the sprites match them (2000 and 20000 frames, 11 of 11 negative controls caught, outline missing among them); Pogo's shifted form has its mask one byte wider each side than its ink (0xB6BC), so the sprite box follows the mask.",
+   "shown_on": "unknown",
+   "quote": "run its own plot on a screen of 0 (set pixels: ink) and on a screen of 0xFF (cleared pixels: mask without ink)"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "card": "patch.xor-overlay-keep-ula",
+ "words": [
+  "solid",
+  "mask",
+  "outline",
+  "surround",
+  "paper",
+  "AND",
+  "OR",
+  "truth",
+  "0xFF"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0"
+}

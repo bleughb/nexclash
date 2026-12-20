@@ -16,8 +16,7 @@
     "name": "nebulus.rzx",
     "md5": "e3089810017f7af9388853748b877168",
     "path": "nebulus/nebulus.rzx",
-    "role": "verify: a play over the first towers (105745 frames)",
-    "played_by": "unconfirmed"
+    "role": "verify: a play over the first towers (105745 frames)"
    }
   ]
  },
@@ -51,7 +50,7 @@
   ],
   "auto_record": false,
   "minutes": 10,
-  "note": "auto: the replay with registers, RAM and ports at every hook run; the sprite layer against the game's own plot at every plot; depth in draw order; visible colour cells; unit tests and 6 negative controls"
+  "note": "auto: the replay with registers, RAM and ports at every hook run; the sprite layer against the game's own plot at every plot; depth in draw order; visible colour cells; unit tests and 11 negative controls; figures solid inside the game's mask with the paper-colour surround"
  },
  "outputs": {
   "plain": {
@@ -60,7 +59,7 @@
   },
   "sprites": {
    "file": "nebulus_sprites.nex",
-   "md5": "e12302bba235e176d02a4eefe26b1da9"
+   "md5": "39cd9d980d7e1542e790f38b4753a2f3"
   }
  },
  "repro": [],
@@ -101,7 +100,7 @@
    "scope": "the recording",
    "evidence": "games/nebulus.md#results",
    "status": "pass",
-   "build": "e12302bb"
+   "build": "39cd9d98"
   }
  ]
 }
