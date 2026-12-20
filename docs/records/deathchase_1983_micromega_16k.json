@@ -58,7 +58,7 @@
   },
   "sprites": {
    "file": "deathchase_1983_micromega_16k_sprites.nex",
-   "md5": "aa6251f51cd0970b94554d1d3f0355a2"
+   "md5": "8a8d25d8a3d40fca196a7e58b55d13d8"
   }
  },
  "repro": [],
@@ -99,7 +99,7 @@
    "scope": "the recording",
    "evidence": "games/deathchase_1983_micromega_16k.md#verify-b2",
    "status": "pass",
-   "build": "aa6251f5"
+   "build": "8a8d25d8"
   }
  ]
 }

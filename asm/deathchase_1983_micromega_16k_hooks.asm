@@ -12,8 +12,9 @@
 ;           original shows (figure sprite), and for each drawn cell the cell's other pixels (the tree) in the cell's ink
 ;           from before the paint (scenery sprites). The screen keeps every byte; on the display no tree pixel keeps the
 ;           bike's ink.
-;   h_pass  (pass entry)    runs the whole pass, then hides the sprites of a bike the pass did not draw (its column
-;           outside 1-30, or its size 4 or more), as the pass's own test decides.
+;   h_pend  (pass end)      the pass's JP NZ back to its column loop; on the last column it hides the sprites of a bike
+;           the pass did not draw (its column outside 1-30, or its size 4 or more), then runs the pass's RET. (A hook at
+;           the pass entry with a pushed return address would hold the hook open through the whole pass.)
 ;   hide_sprites (screen clear) hides the six bike sprites, then the game's clear runs.
 ; Sprites: bike k (k = bike colour AND 1) uses sprites and pattern slots 3k (figure), 3k+1 (row 11 tree), 3k+2 (row 12
 ; tree). Palette offset = ink + 8 * bright of the colour shown; sprite palette index 16 * offset + 1 is that ULA colour.
@@ -313,13 +314,7 @@ show:   push af
         out (P_ATTR),a                          ; 4-bit, first half of the slot
         ret
 
-h_pass: push hl
-        ld hl,h_ppost
-        ex (sp),hl                              ; the pass returns to h_ppost
-        ld ix,SITE_LOCAL_COLUMN_TABLE           ; the displaced LD IX
-        jp SITE_LOCAL_PASS_ENTRY + 4
-
-h_ppost:
+h_pend: jp nz,SITE_LOCAL_PASS_LOOP           ; the displaced JP NZ: the next column
         push af
         push bc
         push hl
@@ -332,7 +327,7 @@ h_ppost:
         pop hl
         pop bc
         pop af
-        ret
+        ret                                     ; the pass's own RET
 
 ; hideif: HL -> a bike's column, C = its first sprite: hide its three sprites unless the pass drew it.
 hideif: ld a,(hl)

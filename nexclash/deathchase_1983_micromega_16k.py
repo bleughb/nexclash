@@ -3,18 +3,18 @@ the game's own forest. Facts and design: games/deathchase_1983_micromega_16k.md;
 asm/deathchase_1983_micromega_16k_hooks.asm; sites: docs/sites/deathchase_1983_micromega_16k.json (no game address stands in
 this module: the variables are read from operands of instructions the sites table proves by bytes and the build never patches).
 
-The forest pass (local.pass.entry) redraws 30 tree columns; per column it calls the bike drawer (plotter.entry), which ORs the
+The forest pass (local.pass.entry, not patched) redraws 30 tree columns; per column it calls the bike drawer (plotter.entry), which ORs the
 bike's graphic into character row 11 (and stores row 12 for a near bike) and paints the cells' ink with the bike's colour.
 The game's shot reads those screen pixels and the painted ink to tell what it hit (local.shot.test), so the build keeps the
 screen memory exactly as the original's: the hooks only add sprites. Per drawn bike: a figure sprite (the graphic in the colour
 the original shows) and one tree sprite per drawn cell (the cell's other pixels in the cell's ink from before the paint), so
-no tree pixel shows the bike's ink. The pass hook hides a bike the pass did not draw; the clear hook hides all six sprites.
+no tree pixel shows the bike's ink. The pass-end hook (local.pass.end, the pass's only exit) hides a bike the pass did not
+draw; the clear hook hides all six sprites.
 Hooks live in the alt ROM image (the 48K ROM's free 0xFF block); the start-up tail goes where tailplace puts it.
 
 The verifier replays the recording on the ORIGINAL game (C simulator). At every drawer call it runs the original and the
 patched drawer from the same state to the caller's return and compares registers, memory and the sprite layer with a model
-built from the original's memory. The pass hook is checked in full for its first FULL_PASSES calls, then as prologue (the
-displaced LD IX, the return address pushed) and epilogue (h_ppost from the original's return state): the Nemesis shortcut.
+built from the original's memory; at every pass end both run to the column loop (JP NZ taken) or the pass caller's return.
 """
 import collections
 import copy
@@ -27,12 +27,13 @@ ENGINE = 'deathchase_1983_micromega_16k'
 T = sitetable.load(ENGINE)
 S = T.site
 PLOT = S('plotter.entry')
-PASS = S('local.pass.entry')
+PASS = S('local.pass.end')       # the pass's only exit (JP NZ,loop / RET): the pass-end hook
+LOOP = S('local.pass.loop')      # the pass's column loop head (the JP NZ target)
 CLEAR = S('screen.clear')
 _PL = T.expected('plotter.entry')
 _CO = T.expected('local.plotter.colour')
 _PB = T.expected('local.pass.bikes')
-_PA = T.expected('local.pass.entry')
+_PA = T.expected('local.pass.end')
 _CL = T.expected('screen.clear')
 _w = lambda b, k: int.from_bytes(b[k:k + 2], 'little')
 SIZEV = _w(_PL, 7)              # the drawer's LD A,(size) operand
@@ -41,7 +42,6 @@ GFXL = _w(_PL, 20)              # the drawer's LD DE,(large graphics) operand
 FRAMEV = _w(_PL, 28)            # the drawer's LD A,(frame) operand
 COLV = _w(_CO, 3)               # the drawer's LD A,(bike colour) operand
 COLS = (_w(_PB, 1), _w(_PB, 23))    # the pass's LD A,(bike column) operands: bike 0, bike 1
-TABLE = S('local.column.table')
 RAM = hwaddr.BANK_SIZE
 SCR1 = hwaddr.SCREEN + 0x800    # not-address: the screen's middle third (rows 8-15)
 ATT1 = hwaddr.ATTR + 0x100      # not-address: attributes of rows 8-15
@@ -53,12 +53,11 @@ PATT_HALF = 128                 # not-address: bytes of one 4-bit pattern
 NSPR = 6                        # not-address: sprites used: 3 per bike
 CMP = tuple(hooklib.CMP)        # all but R (the game never reads R: A1 exec.game_reads_r false), T, MEMPTR
 INTERIORS = {PLOT + 1: PLOT, PLOT + 2: PLOT, PASS + 1: PASS, PASS + 2: PASS, CLEAR + 1: CLEAR, CLEAR + 2: CLEAR}
-SITES_HOOK = {PLOT: 'bike', PASS: 'pass', CLEAR: 'clear'}
+SITES_HOOK = {PLOT: 'bike', PASS: 'pass end', CLEAR: 'clear'}
 COLOURS = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF]  # ULA colours
 STACK_SLACK = 96                # not-address: stack bytes below the final SP a hook may leave different
 LIMIT = 3000000                 # not-address: instruction budget of one hooked call
-FULL_PASSES = 2                 # not-address: passes checked in full before the prologue / epilogue shortcut
-CALLS = (0xCD, 0xC4, 0xCC, 0xD4, 0xDC, 0xE4, 0xEC, 0xF4, 0xFC)     # CALL nn and CALL cc,nn opcodes
+FZ = 0x40                       # not-address: the Z flag
 
 
 def load_profile():
@@ -105,7 +104,7 @@ class Patch:
         page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
         self.page = bytes(page)
         jp = lambda t: b'\xC3' + t.to_bytes(2, 'little')
-        self.sites = [(PLOT, _PL[:3], jp(self.syms['h_bike'])), (PASS, _PA[:3], jp(self.syms['h_pass'])),
+        self.sites = [(PLOT, _PL[:3], jp(self.syms['h_bike'])), (PASS, _PA[:3], jp(self.syms['h_pend'])),
                       (CLEAR, _CL[:3], jp(self.syms['hide_sprites']))]
         self.extra_banks = {}
 
@@ -200,11 +199,13 @@ def psites(patch):
 
 
 def _run(sim, ret, sp, on_pc=None):
-    """Run to PC == ret with SP == sp. on_pc(sim) before every instruction (the original's drawer calls)."""
+    """Run to PC == ret with SP == sp (or to any (pc, sp) of ret when ret is a set). on_pc(sim) before every instruction
+    (the original's drawer calls)."""
     from skoolkit.simutils import PC, SP
     R, ops, mem = sim.registers, sim.opcodes, sim.memory
+    stops = ret if isinstance(ret, set) else {(ret, sp)}
     n = 0
-    while not (R[PC] == ret and R[SP] == sp):
+    while (R[PC], R[SP]) not in stops:
         if on_pc:
             on_pc(sim)
         ops[mem[R[PC]]]()
@@ -355,89 +356,64 @@ def visible_cells(ns, mod, c):
         c['visible cells still figure-coloured'] += bad
 
 
-def event(patch, pc, get, R, ns, want, alt, Sim, c, mode='call'):
-    """Run the original and the patched code from this state; compare; update ns (patched) and want (the model).
-    mode 'call': to the caller's return (drawer, clear, full pass); 'prologue': the pass to its first own instruction;
-    'epilogue': h_ppost from the original's return state (R = that state, pc = the pass's return address)."""
-    from skoolkit.simutils import SP, PC, C as RC, T as TREG
+def event(patch, pc, get, R, ns, want, alt, Sim, c):
+    """Run the original and the patched code from this state to the same stop; compare; update ns (patched) and want (the
+    model). Drawer and clear: to the caller's return. Pass end: to the column loop (JP NZ taken) or the pass caller's return."""
+    from skoolkit.simutils import SP, PC, F, C as RC, T as TREG
     from .simpool import machine
     fl = []
     sp0 = R[SP]
     oo = _O(get)
     po = _P(get, alt, psites(patch))
     mods = []
-    if mode == 'epilogue':
-        ret, stop_sp = pc, sp0
-        Rp = list(R)
-        Rp[PC] = patch.syms['h_ppost']
-        Rp[SP] = (sp0 - 2) & 0xFFFF
-        sp = machine(Sim, po, Rp, 'p')
-        nm = hooklib.NextModel(sp, speed=ns.nr[7])
-        nm.attrs, nm.pattern, nm.nr = ns.attrs, ns.pattern, ns.nr
-        speed0 = ns.nr[7]
-        if not _run(sp, ret, stop_sp):
-            return [('patched never returned',)]
-        Ro = list(R)
-        c['pass ends'] += 1
-        hide = pass_end_model(oo.__getitem__)
-        apply_model(want, {i: None for i in hide})
-        c['pass ends hiding a bike'] += bool(hide)
-    elif mode == 'prologue':
-        so = machine(Sim, oo, list(R), 'o')
-        hooklib.NextModel(so)
-        if not _run(so, PASS + 4, sp0):
-            return [('original never reached its second instruction',)]
-        sp = machine(Sim, po, list(R), 'p')
-        nm = hooklib.NextModel(sp, speed=ns.nr[7])
-        nm.attrs, nm.pattern, nm.nr = ns.attrs, ns.pattern, ns.nr
-        speed0 = ns.nr[7]
-        if not _run(sp, PASS + 4, (sp0 - 2) & 0xFFFF):
-            return [('patched never reached the pass',)]
-        Ro = so.registers
-        if po[(sp0 - 2) & 0xFFFF] | po[(sp0 - 1) & 0xFFFF] << 8 != patch.syms['h_ppost']:
-            fl.append(('pass return not h_ppost',))
-        c['pass starts'] += 1
+    ret = get(sp0) | get((sp0 + 1) & 0xFFFF) << 8
+    if pc == PASS:
+        stops = {(LOOP, sp0), (ret, (sp0 + 2) & 0xFFFF)}
     else:
-        ret = get(sp0) | get((sp0 + 1) & 0xFFFF) << 8
-        stop_sp = (sp0 + 2) & 0xFFFF
-        pend = []
+        stops = {(ret, (sp0 + 2) & 0xFFFF)}
+    pend = []
 
-        def watch(sim):
-            r = sim.registers
-            if r[PC] == PLOT:
-                lo = (r[RC] + 0x60) & 255       # the column + 0x60
-                pend.append((sim.memory[r[SP]] | sim.memory[(r[SP] + 1) & 0xFFFF] << 8, (r[SP] + 2) & 0xFFFF, r[RC],
-                             (sim.memory[ATT1 + lo], sim.memory[ATT1 + ((lo + 0x20) & 255)])))
-            elif pend and r[PC] == pend[-1][0] and r[SP] == pend[-1][1]:
-                _, _, col, a0 = pend.pop()
-                m = bike_model(sim.memory.__getitem__, col, a0)
-                if m:
-                    mods.append(m)
-                    apply_model(want, m['sprites'])
-        so = machine(Sim, oo, list(R), 'o')
-        hooklib.NextModel(so)
-        if not _run(so, ret, stop_sp, watch if pc in (PLOT, PASS) else None):
-            return [('original never returned',)]
-        if pc == PLOT:
-            watch(so)                           # the drawer's own return: _run stops before it
-        if pc == PASS:
-            apply_model(want, {i: None for i in pass_end_model(oo.__getitem__)})
-        if pc == CLEAR:
-            apply_model(want, {i: None for i in range(NSPR)})
-            c['clear calls'] += 1
-        sp = machine(Sim, po, list(R), 'p')
-        nm = hooklib.NextModel(sp, speed=ns.nr[7])
-        nm.attrs, nm.pattern, nm.nr = ns.attrs, ns.pattern, ns.nr
-        speed0 = ns.nr[7]
-        if not _run(sp, ret, stop_sp):
-            return [('patched never returned',)]
-        Ro = so.registers
-    Rp = sp.registers
-    c['hook T'] += Rp[TREG] - (Ro[TREG] if mode != 'epilogue' else R[TREG])
+    def watch(sim):
+        r = sim.registers
+        if r[PC] == PLOT:
+            lo = (r[RC] + 0x60) & 255       # the column + 0x60
+            pend.append((sim.memory[r[SP]] | sim.memory[(r[SP] + 1) & 0xFFFF] << 8, (r[SP] + 2) & 0xFFFF, r[RC],
+                         (sim.memory[ATT1 + lo], sim.memory[ATT1 + ((lo + 0x20) & 255)])))
+        elif pend and r[PC] == pend[-1][0] and r[SP] == pend[-1][1]:
+            _, _, col, a0 = pend.pop()
+            m = bike_model(sim.memory.__getitem__, col, a0)
+            if m:
+                mods.append(m)
+                apply_model(want, m['sprites'])
+    so = machine(Sim, oo, list(R), 'o')
+    hooklib.NextModel(so)
+    if not _run(so, stops, None, watch if pc == PLOT else None):
+        return [('original never returned',)]
+    if pc == PLOT:
+        watch(so)                           # the drawer's own return: _run stops before it
+    if pc == PASS:
+        if so.registers[PC] == LOOP:
+            c['pass end loops'] += 1
+        else:
+            c['pass ends'] += 1
+            hide = pass_end_model(oo.__getitem__)
+            apply_model(want, {i: None for i in hide})
+            c['pass ends hiding a bike'] += bool(hide)
+    if pc == CLEAR:
+        apply_model(want, {i: None for i in range(NSPR)})
+        c['clear calls'] += 1
+    sp = machine(Sim, po, list(R), 'p')
+    nm = hooklib.NextModel(sp, speed=ns.nr[7])
+    nm.attrs, nm.pattern, nm.nr = ns.attrs, ns.pattern, ns.nr
+    speed0 = ns.nr[7]
+    if not _run(sp, stops, None):
+        return [('patched never returned',)]
+    Ro, Rp = so.registers, sp.registers
+    c['hook T'] += Rp[TREG] - Ro[TREG]
     c['events'] += 1
+    if Rp[PC] != Ro[PC]:
+        fl.append(('return PC', Ro[PC], Rp[PC]))
     for i in CMP:
-        if mode == 'prologue' and i == SP:
-            continue
         if Ro[i] != Rp[i]:
             fl.append(('register %d' % i, Ro[i], Rp[i]))
             break
@@ -445,10 +421,9 @@ def event(patch, pc, get, R, ns, want, alt, Sim, c, mode='call'):
         fl.append(('NR 7 changed', speed0, ns.nr[7]))
     if po.romw != oo.romw:
         fl.append(('ROM writes differ', oo.romw, po.romw))
-    top = sp0 if mode == 'prologue' else Rp[SP]  # the prologue's pushed return address sits below the caller's SP
-    lo = (top - STACK_SLACK) & 0xFFFF
+    lo = (Rp[SP] - STACK_SLACK) & 0xFFFF
     for a in set(oo.ov) | set(po.ov):
-        if lo <= a < top:
+        if lo <= a < Rp[SP]:
             continue
         e = oo[a]
         g = po.ov[a] if a in po.ov else get(a)
@@ -456,7 +431,7 @@ def event(patch, pc, get, R, ns, want, alt, Sim, c, mode='call'):
             fl.append(('memory', '%04X' % a, e, g))
             break
     c['memory bytes compared'] += len(set(oo.ov) | set(po.ov))
-    if pc == PLOT and mode == 'call':
+    if pc == PLOT:
         c['bike calls'] += 1
         for m in mods:
             c['bikes drawn, %s' % m['kind']] += 1
@@ -465,17 +440,10 @@ def event(patch, pc, get, R, ns, want, alt, Sim, c, mode='call'):
     return fl
 
 
-def pass_returns(snap_mem):
-    """Return addresses of every CALL to the pass in the snapshot's RAM (the epilogue's trace points)."""
-    t = PASS.to_bytes(2, 'little')
-    return {a + 3 for a in range(hwaddr.SCREEN, 65536 - 3) if snap_mem[a] in CALLS and bytes(snap_mem[a + 1:a + 3]) == t}
-
-
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     """Replay the original (C simulator); at every hook site run original and patched from the same state and compare.
     -> (Counter, examples[, states]); failures end in '!'."""
     from . import rzx as RZ
-    from .simrun import addr_view
     c = collections.Counter()
     ex = collections.defaultdict(list)
     alt = alt_of(patch)
@@ -484,8 +452,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     want = {}
     states = []
     hits = collections.Counter()
-    st = {'frame': 0, 'pend': [], 'full': 0}
-    rets = pass_returns(addr_view(_rzx_snapshot(rzx_path)))
+    st = {'frame': 0}
 
     def fail(k, info=()):
         c[k + '!'] += 1
@@ -493,15 +460,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             ex[k].append((st['frame'],) + tuple(info))
 
     def on_pc(pc, sim):
-        from skoolkit.simutils import SP
         R, M = sim.registers, sim.memory
-        if pc in rets:
-            if st['pend'] and st['pend'][-1] == (R[SP], pc):
-                st['pend'].pop()
-                for k in event(patch, pc, M.__getitem__, list(R), ns, want, alt, Sim, c, 'epilogue'):
-                    fail('pass end: %s' % k[0], k[1:])
-            if pc not in SITES_HOOK:
-                return
         hits[pc] += 1
         if pc in INTERIORS:
             return
@@ -512,51 +471,24 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             c['first hook frame'] = st['frame'] + 1
         if pc == CLEAR and c['first clear frame'] == 0:
             c['first clear frame'] = st['frame'] + 1
-        if pc == PASS:
-            if st['full'] < FULL_PASSES:
-                st['full'] += 1
-                for k in event(patch, pc, M.__getitem__, list(R), ns.copy(), dict(want), alt, Sim, c):
-                    fail('pass in full: %s' % k[0], k[1:])
-            for k in event(patch, pc, M.__getitem__, list(R), ns, want, alt, Sim, c, 'prologue'):
-                fail('pass start: %s' % k[0], k[1:])
-            ret = M[R[SP]] | M[(R[SP] + 1) & 0xFFFF] << 8
-            st['pend'].append(((R[SP] + 2) & 0xFFFF, ret))
-            return
         for k in event(patch, pc, M.__getitem__, list(R), ns, want, alt, Sim, c):
             fail('%s: %s' % (SITES_HOOK[pc], k[0]), k[1:])
 
     def frame_end(sim):
         st['frame'] += 1
         c['frames with sprites shown'] += bool(want)
-    fc, err = RZ.trace(rzx_path, set(SITES_HOOK) | set(INTERIORS) | rets, on_pc, stop=stop, on_frame_end=frame_end)
+    fc, err = RZ.trace(rzx_path, set(SITES_HOOK) | set(INTERIORS), on_pc, stop=stop, on_frame_end=frame_end)
     if err:
         c['replay lost sync: %s!' % err] += 1
     for a, b in INTERIORS.items():
         if hits[a] > hits[b]:
             c['jump into a patched instruction (%X)!' % a] += 1
     c['frames'] = fc
-    c['passes left open at the end'] = len(st['pend'])
     c['sprites shown at the end'] = sum(1 for i in range(128) if ns.attrs[i][3] & 0x80)
     c['hooks never run'] = sum(1 for a in SITES_HOOK if not hits[a])
     if progress:
         progress(fc, c)
     return (c, dict(ex), states) if collect else (c, dict(ex))
-
-
-def _rzx_snapshot(rzx_path):
-    """The recording's start snapshot (SkoolKit Snapshot), through a temporary file."""
-    import shutil
-    import tempfile
-    from skoolkit.snapshot import Snapshot
-    from . import rzx as RZ
-    d = tempfile.mkdtemp()
-    try:
-        p, ext = RZ.extract(rzx_path, os.path.join(d, 'start.tmp'))
-        q = os.path.join(d, 'start.' + ext)
-        os.replace(p, q)
-        return Snapshot.get(q)
-    finally:
-        shutil.rmtree(d, ignore_errors=True)
 
 
 # ---- unit cases and broken builds -----------------------------------------------------------------------------------------
@@ -609,24 +541,29 @@ def unit_tests(patch, states):
             note('bike, frame %d' % frame, _case(patch, st, {FRAMEV: frame})[0])
         for speed in hooklib.CLOCKS:
             note('bike at speed %d' % speed, _case(patch, st, speed=speed)[0])
-    # the pass end: h_ppost from a captured bike state, with the bike columns and size poked
-    for st in plots[:2]:
+    # the pass end: from captured pass-end states, the bike columns and size poked, the last column (Z) or not, every
+    # sprite shown
+    from skoolkit.simutils import F
+    ends = [s for s in states if s[0] == PASS]
+    if not ends:
+        c['no captured states for the pass-end hook!'] += 1
+    for st in ends[:2]:
         pc, R0, mem, ns, want = st
         for c1, c2, size in ((0, 0, 1), (1, 30, 2), (31, 15, 3), (30, 0, 4), (12, 31, 0x85), (255, 1, 0)):
-            m = bytearray(mem)
-            m[COLS[0]], m[COLS[1]], m[SIZEV] = c1, c2, size
-            ns2 = ns.copy()
-            w2 = {}
-            for i in range(NSPR):
-                ns2.attrs[i] = [i, 100, 0, 0xC0 | i, 0x80]       # not-address: a shown sprite's attributes
-                w2[i] = (list(ns2.attrs[i]), bytes(ns2.pattern[i * 256:i * 256 + PATT_HALF]))
-            R = list(R0)
-            ret = m[R0[SP]] | m[(R0[SP] + 1) & 0xFFFF] << 8     # the drawer's return: a return state for h_ppost
-            R[SP] = (R0[SP] + 2) & 0xFFFF
-            R[PC] = ret
-            cc = collections.Counter()
-            fl = event(patch, ret, m.__getitem__, R, ns2, w2, alt_of(patch), _rw(), cc, 'epilogue')
-            note('pass end, columns %d/%d, size %d, every sprite shown' % (c1, c2, size), fl)
+            for last in (True, False):
+                m = bytearray(mem)
+                m[COLS[0]], m[COLS[1]], m[SIZEV] = c1, c2, size
+                ns2 = ns.copy()
+                w2 = {}
+                for i in range(NSPR):
+                    ns2.attrs[i] = [i, 100, 0, 0xC0 | i, 0x80]       # not-address: a shown sprite's attributes
+                    w2[i] = (list(ns2.attrs[i]), bytes(ns2.pattern[i * 256:i * 256 + PATT_HALF]))
+                R = list(R0)
+                R[F] = R[F] | FZ if last else R[F] & ~FZ
+                cc = collections.Counter()
+                fl = event(patch, PASS, m.__getitem__, R, ns2, w2, alt_of(patch), _rw(), cc)
+                note('pass end, columns %d/%d, size %d, %s, every sprite shown' % (
+                    c1, c2, size, 'last column' if last else 'columns left'), fl)
 
     def run(pc, st, speed):
         fl, cc = _case(patch, st, None, all_shown=True, speed=speed)
@@ -710,13 +647,13 @@ def auto(a, z80, name, out, say):
     for r in rzx:
         cc, ex, states = verify(patch, r, stop=quick, collect=4)
         fails = {k: v for k, v in cc.items() if k.endswith('!')}
-        cover = cc['bike calls'] and cc['pass starts'] and cc['pass ends']
+        cover = cc['bike calls'] and cc['pass ends'] and cc['pass end loops']
         ok = ok and not fails and bool(cover)
-        say('Verify    : %s  %d frames; passes %d started, %d ended (%d in full, %d hiding a bike), bike calls %d (small %d, '
+        say('Verify    : %s  %d frames; pass ends %d (%d hiding a bike), column loops %d, bike calls %d (small %d, '
             'large %d), clear calls %d; %d memory bytes and %d sprite pixels compared; first hook frame %d; frames with '
             'sprites shown %d; sprites shown at the end %d; hook T over the original %d -> %s' % (
-                os.path.basename(r), cc['frames'], cc['pass starts'], cc['pass ends'], min(FULL_PASSES, cc['pass starts']),
-                cc['pass ends hiding a bike'], cc['bike calls'], cc['bikes drawn, small'], cc['bikes drawn, large'],
+                os.path.basename(r), cc['frames'], cc['pass ends'], cc['pass ends hiding a bike'], cc['pass end loops'],
+                cc['bike calls'], cc['bikes drawn, small'], cc['bikes drawn, large'],
                 cc['clear calls'], cc['memory bytes compared'], cc['sprite pixels compared'], cc['first hook frame'],
                 cc['frames with sprites shown'], cc['sprites shown at the end'], cc['hook T'],
                 'IDENTICAL' if not fails and cover else 'FAILED %s' % (fails or 'no pass or bike call reached')))
