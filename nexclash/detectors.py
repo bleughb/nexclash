@@ -530,7 +530,7 @@ head_over_heels_ENTRIES = (
     (0x9EF6, '3D87D9', 'h_shift'), (0x9F36, 'F13C08', 'h_shift_done'),
     (0xAECD, 'E5D5EB', 'h_mirror_three'), (0xAF09, 'E5D5EB', 'h_mirror_four'),
     (0x9ECE, 'D516B9', 'h_mirror_two'), (0xA339, '0E060602', 'h_xor'),
-    (0xA277, '1E0073', 'h_clear'), (0x81EE, 'EDB0E1', 'h_copy_forward'),
+    (0xA279, '73230B', 'h_clear'), (0x81EE, 'EDB0E1', 'h_copy_forward'),
     (0x76DB, 'EDB8C9', 'h_copy_backward'), (0x9D6D, '3E04EDA0', 'h_edge'),
     (0x820D, '0EFC1813', 'h_crop'), (0x9DF8, 'D947EB', 'h_clear_column_one'),
     (0x9E07, 'D947EB', 'h_clear_column_two'), (0x9EAE, '477E12', 'h_stored_column_one'),

@@ -4,9 +4,9 @@
 
 Stage: 4 (hardware). Hardware: untested. v1.0 published as .nxc 1.0 (2026-11-08, nxc repo 4a18183) at the owner's request, not yet played by him. Default is the original monochrome look; Enhanced colours are a menu option, off by default.
 Inputs (staged by the record, never in this repo): the 128K snapshot (MD5 757bbabf), three recordings, the tape's loading screen `head_over_heels.scr` (MD5 9ce8b2d5) and the colour data derived from Anthony Lycett's Spec256 set, `colours.bin` (MD5 eccfadb4) and `palette.bin` (MD5 d57f9dfb).
-Build: `nexclash.py auto` writes `NAME.nex` (733570c0) and, with the colour data, `NAME_enhanced.nex` (4e8ba81e), equal to `nxc.py PATCH GAME --bare [--colours Enhanced]` of the published patch byte for byte.
+Build: `nexclash.py auto` writes `NAME.nex` and, with the colour data, `NAME_enhanced.nex` (MD5s in the record). The 2026-12-20 fill-entry hook fix changed Enhanced only (aa5fb0b3); the published 1.0 Enhanced still has the fault (Lessons).
 Checks: `selftest.py --game head_over_heels --verify`: both rebuilds and boot checks, replay of the walk, death and game-over recordings with R, game banks and pixels, the broken builds. Native pace, soaks and real loader runs are the review run's (Evidence).
-Pending: hardware review; natural completion; channel C effect phase.
+Pending: nxc Enhanced patch update for the fill-entry fix; hardware review; natural completion; channel C effect phase.
 
 ## Inputs and presentation
 
@@ -70,6 +70,8 @@ Pending: hardware review; natural completion; channel C effect phase.
 - Full compositor checks cover eight captured rooms/rectangles through return:34 cases.
   Combined nested-render IRQ suite41 cases. Mutation108, columns142, final copy291, private
   vector28, shared pace50. The otherwise unreached76DB LDDR is covered by32 engine units.
+  Fill with E (A279; key redefinition at762B, E=FF, unreached) and zero fill (A277, falls in):
+  36 fill units (E=FF/5A, 1/9/257 bytes, four clocks); old site and old trampoline must fail.
   Recorded wrong-source, wrong-position and wrong-R builds fail; reverse-copy and pace units
   also contain negative controls. The source-only replay proof is nexclash/head_over_heels.py.
 - Per-event replay keeps colour state continuous but supplies original elapsed frame time to
@@ -117,6 +119,11 @@ and the full hidden-ROM startup on the actual target. No board result is recorde
 - patch.restore-speed: used: four clocks plus nested rendering and original AY clock.
 - patch.pace-limiter: used: shared minimum guard alongside the original four-IRQ cap.
 - patch.isr-deferral: no help: timely forwarding is required throughout long drawing spans.
+
+## Lesson use
+
+- lesson.displaced-loop-entries: helped: its loop-trampoline rule fixed the site choice; its scan
+  covered back edges only, so the A277/A279 label pair was missed (new lesson in Lessons).
 
 ## Lessons
 
@@ -185,12 +192,27 @@ and the full hidden-ROM startup on the actual target. No board result is recorde
   the original handler's resulting mapping, not require bank0. Registers/R, game banks
   and AY writes matched at the formerly rejected event; the corrected5000-frame check passes.
 
+- [kb lesson.hook-overwrites-neighbouring-entry: Head Over Heels fill-entry] failed: the Enhanced build
+  hooked A277 and its JP's high byte became the first opcode at A279 (fill with E; 0x2F, CPL), so key
+  redefinition (762B, E=FF) filled nothing. No recording reaches762B; found by byte proof of the call
+  graph (all23 sites: no other entry inside a displaced span). Fixed 2026-12-20: hook A279, A277 falls in.
+- [kb lesson.hook-overwrites-neighbouring-entry: R count] failed: two NOPs in place of the dropped
+  LD E,0 kept later labels in place but added two R increments; the first A279 replay check caught it.
+  Delete a replayed instruction, never pad it.
+- [local: Head Over Heels fill-entry verifier] worked: A279 is also its own loop head. The replay
+  compares only entries, not re-entries by the taken JR NZ at A27E; hook comparisons and pixels
+  stayed68,515 and2,669,808 over the three recordings.
+- [tool tools/asm2profile.py] failed: on Windows it rewrote this LF profile as CRLF (text-mode write),
+  so the whole file showed as changed. It now keeps the file's own line ending.
+
 - [local: Head Over Heels upstream] A stamp from a frozen branch does not carry over: main's shared boot code had changed since its base, and the stamp named another Next ROM, so it was verified and stamped again on main's tree with the ROM most games use.
 
 ## Friction
 
 - reuse: [local: Head Over Heels recorder] Private128K recorder preserves all banks and AY state.
 - retries: [local: Head Over Heels menus] Inspect title, menus and game-over as well as rooms.
+  2026-12-20, two verifier-mistake retries: NOP padding failed the R check; a reused name in the new
+  units patched the wrong colour offset and hid the old-trampoline control until renamed.
 - environment: [local: Head Over Heels cards] Real-loader writes use disposable card copies only.
 - hand-rolled: [local: Head Over Heels proof] Source-only per-event colour oracle is game-specific;
   native timing and IRQ injection cover its deliberate timing abstraction.
@@ -214,3 +236,4 @@ and the full hidden-ROM startup on the actual target. No board result is recorde
   NEX MD5s733570c090d77d8f8a8bc52cb7a6719b/4e8ba81e7131c86a9c785ae45f7e4137.
   Real .NEXCLASH default/Enhanced/all-trainer modes rebuild exactly and play on disposable
  26.11 card copies;20000-frame native soaks pass both modes. Source-only contribution prepared.
+- 2026-12-20 stage 4 (fill-entry hook fix A277->A279, units, re-verified): 2 retries (verifier-mistake), survey skipped: maintenance fix of an existing engine; no new intake.
