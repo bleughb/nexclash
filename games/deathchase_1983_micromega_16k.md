@@ -1,7 +1,7 @@
 # deathchase_1983_micromega_16k (48K, first-person bike chase through a forest)
 
 ## Next session
-Stage: B1 done (hooks, booting build, first differential check), B2 (full verify) is next. Inputs: Deathchase (1983)(Micromega)(16K).z80 md5 6c9c1deb4c4d6bf80105c0cd905a1250, machine recording run13\discover\machine.rzx (6,001 frames). Start with: `runner next` at B2 (bulk mode, release 1.3.0); `python nexclash.py auto <z80> --rzx <rzx> --quick 2000 --nex -o <scratch>` passes with Checks COMPLETE.
+Stage: B2 in progress (record written, selftest --quick 2000 and 20000 pass); B3 (full run, hand-in) after it. Inputs: Deathchase (1983)(Micromega)(16K).z80 md5 6c9c1deb4c4d6bf80105c0cd905a1250, machine recording run13\discover\machine.rzx (6,001 frames). Start with: `runner next` at B2 (bulk mode, release 1.3.0); `python nexclash.py auto <z80> --rzx <rzx> --quick 2000 --nex -o <scratch>` passes with Checks COMPLETE.
 
 ## Snapshot and start (0b)
 48K, PC 0x62B9 (RAM), IM 1, DI, SP 0x5DA4, border 0. Snapshot is taken after the BASIC loader (USR 22504 / USR A), the engine is live. Plain .nex boot: no proven-safe tail location, converter default used, simulated boot OK.
@@ -34,10 +34,18 @@ Moving figures: likely (86%). GATE: CHECK, two CALL sites to the screen routines
 - Routine 0x6781: attribute writer. Evidence: 0x67A2 LDIR
 - Settled at B1: screen.gameplay_reads_figure_pixels true (0x682C LD A,(HL): the shot test reads the bike's screen pixels; 0x6890 LD A,(HL) reads its painted ink); routine.display_only_effects true for 0x6781 (attribute LDIR 0x67A2 and OUT (254) only, A' the only register kept, the screen cleared by 0x6530 right after); design.no_figure_clash true (B2 visible-colour gate: no tree pixel may show a bike's ink; the standing answers keep no halo); render.composition.xor false (0x6182 / 0x61BC OR (HL), 0x61E6 store; no XOR store). 0x6190, 0x644C, 0x6737 are drawer read-modify-writes; 0x7F80 is a RAM map.
 - Chosen: none: every card that leaves the screen bytes alone needs XOR composition (patch.xor-overlay-keep-ula: render.composition.xor false, the drawer ORs), and the cards that change screen bytes (patch.hybrid-display-replacement, patch.scratch-redirect, patch.xor-shadow) are ruled out by screen.gameplay_reads_figure_pixels true (0x682C); patch.attribute-shadow would change the painted ink 0x6890 reads. Own design: the drawer runs unchanged (screen memory identical to the original), and per drawn bike the hooks show a figure sprite (the graphic in the colour the cell now shows) plus a tree sprite per drawn cell (the cell's other pixels in the ink from before the paint), so the clash is covered without a screen byte changed. Rejected: patch.preserve-r (exec.game_reads_r is false).
-- Blitter evaluation: not used because the cell printer writes eight bytes per cell with an OUT (254) between cells, so a block copy would remove the click timing, and the hooks upload at most 3 patterns of 128 bytes per bike draw (hook T over the original 6,148,716 over 2000 frames, about 3,100 T a frame); pace to be measured at B2 (docs/DDMA.md).
+- Blitter evaluation: CPU: the bike hook uploads 256-384 pattern bytes per draw (2 or 3 sprites of 128 bytes, each byte expanded from a packed 1-bit row and masked with the screen, which the blitter cannot do: it moves bytes, it does not expand packed ZX bitmaps) and 4-24 attribute bytes per hide; 0.131 draws a frame mean, 2 at worst, so at most 768 pattern bytes in the worst frame, in blocks of 4 bytes per pixel row: below the crossover (lesson.blitter-tiny-copies-cpu). No DMA job: none to gate by core.
 - Owed (listed): the patrol drawer 0x642E-0x6452 and the shot 0x6802/0x6813 stay on the ULA (the shot is an effect, standing answer: effects left as original); a bike that moves between columns can leave its old sprites until the pass draws or hides it (the pass end hides an undrawn bike).
 - Design asks: effects, see-through, outlines, colour differs
 - Approved by standing answers of 2026-12-19 (sha256 0fdb1ef8e4a3320b4e92fe04cd83fa6c8f5aada9cea8b7fa62a7cc40a7c2ce03): 2026-12-19, "your list is good"
+
+## Verify (B2)
+- Replay (selftest --quick 20000 = the whole 6000-frame machine recording): passes 696 started, 696 ended (2 checked in full, 423 hiding a bike), bike calls 788 (small 622, large 166), clear calls 16; 157,831 memory bytes and 1,618,176 sprite pixels compared; IDENTICAL. Unit cases 90 PASS (sizes 0-4 and 0x85, row 13 empty or not, both colours, frames 0/2/255, pass-end columns 0/1/12/15/30/31/255 with every sprite shown, clear with every sprite shown, all four CPU speeds). Negative controls 12 of 12 caught (6 one-byte hook breaks, each on the recording and on the unit cases).
+- Visible colour: method: every set pixel of each cell the bike drawer drew, the top sprite pixel there (patched layer) or the ULA ink; a tree pixel showing the bike's colour where the original painted the cell counts. Cells checked 942; cells still holding a figure colour 0; the original had 29.
+- Hook cost (replay, T-states as counted): bike hook 17,362 T per call (0.131 calls a frame, worst 2); pass start 60 T, pass end 520-969 T (0.116 a frame); clear 714 T; worst frame 47,009 T. h_bpost runs at 28 MHz (HLIB_SPEED_IN_SP / OUT_SP), so its real time is about an eighth of its T count; the drawer and the pass keep the caller's speed.
+- Pace start: 1
+- Pace keys: 9,0
+- Pace pass: 0x663D
 
 ## Lessons
 - [none: no approach was tried at A0] failed: none
@@ -47,6 +55,8 @@ Moving figures: likely (86%). GATE: CHECK, two CALL sites to the screen routines
 - [kb lesson.alt-rom-spare-area-read: ROM graphics read by the explosion bound the hook block] worked: the explosion reads ROM bytes from 0x3CDD, so the free 0xFF block is usable only below it; Patch refuses a hook image that would reach 0x3CDD.
 - [local: deathchase pass JP covers an operand] worked: the 3-byte JP at local.pass.entry covers the LD IX operand 0x6D73, so the hook's displaced instruction takes it from a data site (local.column.table) instead of a literal.
 - [local: deathchase memory-identical overlay for an OR drawer] worked: a drawer that ORs a figure into scenery and paints the cell's ink, with gameplay reading both, keeps its screen bytes when the hooks add a figure sprite plus a 'tree' sprite holding the cell's other pixels in the ink from before the paint; the verify shows 13 figure-coloured cells in the original, 0 in the build (2000 frames).
+- [local: deathchase hook pace at 3.5 MHz] failed: B2 the first build ran h_bpost at the caller's speed: 17,362 T per bike draw, two draws in a forest pass of about 350,000 T, about 10 percent of the pass; fixed by HLIB_SPEED_IN_SP / OUT_SP around h_bpost (alt ROM hooks have no RAM latch); cost one rebuild; warning sign: hook T per call above a few percent of the pass it sits in.
+- [local: deathchase rebuild without a recording] failed: B2 mkrecord's rebuild runs auto with no recording; the first auto ran its unit cases anyway and failed on 'no captured states'; auto now builds and boot-checks only when no recording is given.
 - [local: deathchase pass checked by prologue and epilogue] worked: the pass (about 350,000 T) is checked in full only for its first 2 calls, then as its first instruction plus h_ppost from the original's return state, with every drawer call inside checked on its own; 2000 frames verify in about 7 s.
 
 ## Friction
@@ -57,7 +67,9 @@ Moving figures: likely (86%). GATE: CHECK, two CALL sites to the screen routines
 - no standing answer covers design.no_figure_clash directly; settled by the B2 visible-colour gate (figure-colour cells must be 0).
 - environment: [none: no workaround]
 - hand-rolled: [none: the runner dis command was enough]
-- scratch: two scratch scripts (one verify call printing counters; one dump of a failing sprite pattern) to find the operand bug: no shared command prints one event's model against the build.
+- environment: mkrecord copies the read-only source snapshot with its read-only bit, so a second mkrecord cannot overwrite the staged copy (PermissionError); made the staged copy writable by hand.
+- environment: step 0's `git fetch origin` was not run (no network in this run); merged the clone's local origin/main (d3375e32) instead.
+- scratch: a per-frame hook-cost script (wraps event and the replay's frame end) for the Blitter numbers: no shared per-hook cost command; and two scratch scripts (one verify call printing counters; one dump of a failing sprite pattern) to find the operand bug: no shared command prints one event's model against the build.
 
 ## Technique use
 - [none: no card or probe used this stage]
@@ -71,3 +83,4 @@ Moving figures: likely (86%). GATE: CHECK, two CALL sites to the screen routines
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-20 stage B1 (Claude, Claude Opus 5.5): sites, hooks, engine; auto --quick 2000 PASSED, Checks COMPLETE.
+- 2026-12-20 stage B2 (Claude, Claude Opus 5.5): merge of local origin/main, record, 28 MHz bike hook, selftest --quick 2000 and 20000 PASSED.

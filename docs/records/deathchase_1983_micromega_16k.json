@@ -1,0 +1,105 @@
+{
+ "name": "deathchase_1983_micromega_16k",
+ "game": "Deathchase (48K)",
+ "doc": "deathchase_1983_micromega_16k.md",
+ "engine": "deathchase_1983_micromega_16k",
+ "reference": "deathchase_1983_micromega_16k",
+ "inputs": {
+  "snapshot": {
+   "name": "deathchase_1983_micromega_16k.z80",
+   "md5": "6c9c1deb4c4d6bf80105c0cd905a1250",
+   "path": "deathchase_1983_micromega_16k/deathchase_1983_micromega_16k.z80",
+   "note": "the user's snapshot, as given to the runner (md5 6c9c1deb)"
+  },
+  "recordings": [
+   {
+    "name": "deathchase_1983_micromega_16k.rzx",
+    "md5": "790ff5cd4117c85019ac72047aa3e31c",
+    "path": "deathchase_1983_micromega_16k/deathchase_1983_micromega_16k.rzx",
+    "role": "verify: the runner's machine play of the forest chase (6001 frames)",
+    "played_by": "machine"
+   }
+  ]
+ },
+ "modules": [
+  "deathchase_1983_micromega_16k"
+ ],
+ "own_modules": [
+  "deathchase_1983_micromega_16k"
+ ],
+ "data": [
+  "asm/deathchase_1983_micromega_16k_hooks.asm",
+  "docs/profiles/deathchase_1983_micromega_16k.json",
+  "docs/sites/deathchase_1983_micromega_16k.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "deathchase_1983_micromega_16k.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 2,
+  "note": "auto: the original and the patched hooks from the same state at every bike draw, pass start, pass end and clear; registers and RAM; the sprite layer against a model built from the original's memory; visible colour cells of every drawn cell; unit tests and 6 negative controls (12 counted)"
+ },
+ "outputs": {
+  "plain": {
+   "file": "deathchase_1983_micromega_16k.nex",
+   "md5": "542a22e3b1dad2cb448729876a97b87d"
+  },
+  "sprites": {
+   "file": "deathchase_1983_micromega_16k_sprites.nex",
+   "md5": "aa6251f51cd0970b94554d1d3f0355a2"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Deathchase (48K)",
+  "engine_col": "deathchase_1983_micromega_16k (deathchase_1983_micromega_16k.md)",
+  "build": "deathchase_1983_micromega_16k_sprites.nex (the enemy bikes as sprites over the unchanged forest, tree pixels kept in their own colour)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:deathchase_1983_micromega_16k"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/deathchase_1983_micromega_16k.md#verify-b2"
+   ],
+   "coverage": "the pace report, original against converted",
+   "result": "see games/deathchase_1983_micromega_16k.md Verify (B2)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/deathchase_1983_micromega_16k.md#observations-basis-scope-this-recording"
+   ],
+   "coverage": "every caller of the bike drawer, the forest pass and the clear",
+   "result": "the shot test reads the screen pixels and ink: the build keeps every screen byte"
+  },
+  "decision": "bikes as sprites over the unchanged screen",
+  "next_experiment": "hardware: the bikes show over the trees, pace at least 0.95"
+ },
+ "results": [
+  {
+   "application": "deathchase_1983_micromega_16k.bikes",
+   "check": "the sprite layer against the drawer model at every bike draw",
+   "scope": "the recording",
+   "evidence": "games/deathchase_1983_micromega_16k.md#verify-b2",
+   "status": "pass",
+   "build": "aa6251f5"
+  }
+ ]
+}

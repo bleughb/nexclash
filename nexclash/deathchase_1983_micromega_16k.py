@@ -733,6 +733,10 @@ def auto(a, z80, name, out, say):
             k = sum(v for kk, v in nc.items() if kk.endswith('!'))
             outcomes['real recording: %s' % n] = (k > 0) if reached else None
             say('            negative, %s: %d failures over %d frames' % (n, k, nc['frames']))
+    if not rzx:                                 # a rebuild: the builds and their boot checks only (unit cases need captured states)
+        say('Unit      : no recording given: unit cases and negatives need captured states, not run')
+        say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+        return ok
     u = unit_tests(patch, states)
     uf = {k: v for k, v in u.items() if k.endswith('!')}
     ok = ok and not uf

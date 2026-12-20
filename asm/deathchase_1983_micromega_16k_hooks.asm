@@ -17,9 +17,11 @@
 ;   h_clear (screen clear)  hides the six bike sprites, then the game's clear runs.
 ; Sprites: bike k (k = bike colour AND 1) uses sprites and pattern slots 3k (figure), 3k+1 (row 11 tree), 3k+2 (row 12
 ; tree). Palette offset = ink + 8 * bright of the colour shown; sprite palette index 16 * offset + 1 is that ULA colour.
-; Interrupts and NR 7 are never touched; IY and the alternate registers are not used.
+; h_bpost runs at 28 MHz (HLIB_SPEED_IN_SP / OUT_SP: the caller's speed kept on the stack, written back on exit); the
+; drawer and the pass keep the caller's speed. Interrupts are never touched; IY and the alternate registers are not used.
 
         DEVICE ZXSPECTRUMNEXT
+        INCLUDE "lib/hlib_speed.asm"
 
 ROM_ORG   EQU 0x386E                            ; not-address: free (0xFF) bytes of the 48K ROM in the alt ROM image
 P_ATTR    EQU 0x57                              ; not-address: sprite attribute port (low byte)
@@ -54,11 +56,12 @@ h_bike: ld a,c
 h_bpost:
         push af
         push bc
+        HLIB_SPEED_IN_SP                        ; the caller's speed on the stack, then 28 MHz
         push de
         push hl
         push ix
         ld ix,0
-        add ix,sp                               ; (ix+10) attribute row 11, (ix+11) row 12, (ix+12) the column
+        add ix,sp                               ; (ix+12) attribute row 11, (ix+13) row 12, (ix+14) the column
         ld hl,(SIZEV)
         ld a,(hl)
         cp 2
@@ -96,7 +99,7 @@ h_bpost:
         add hl,hl
         ld de,(GFXL)
         add hl,de
-        ld a,(ix+12)
+        ld a,(ix+14)
         add a,0xA0                              ; not-address: the drawer's row 13 test cell (L + 0x40)
         ld e,a
         ld d,SCR1 + 1                           ; pixel line 1 of that cell
@@ -149,7 +152,7 @@ h_bpost:
         ld l,(ix-2)
         ld h,(ix-1)
         call tree
-        ld a,(ix+10)                            ; row 11's ink before the paint
+        ld a,(ix+12)                            ; row 11's ink before the paint
         push af
         call ycell
         ld d,a
@@ -177,7 +180,7 @@ h_bpost:
         add a,0x20                              ; not-address: row 12's cell
         call ycella
         ld d,a
-        ld a,(ix+11)                            ; row 12's ink before the paint
+        ld a,(ix+13)                            ; row 12's ink before the paint
         ld e,(ix-4)
         inc e
         inc e
@@ -187,6 +190,7 @@ h_bpost:
 .out:   pop ix
         pop hl
         pop de
+        HLIB_SPEED_OUT_SP                       ; the caller's speed back
         pop bc
         pop af
         inc sp
@@ -203,7 +207,7 @@ frame1: ld hl,(FRAMEV)
         ret
 
 ; cell11: A = low byte of row 11's cell (column + 0x60, 8-bit).
-cell11: ld a,(ix+12)
+cell11: ld a,(ix+14)
         add a,0x60                              ; not-address: the drawer's LD A,96 / ADD A,C
         ret
 
