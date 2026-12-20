@@ -1954,6 +1954,12 @@ def tools_check(src, ci=False):
     print('%-4s tools: chunkverify plans every frame once (lead-ins at most WARM) and merges chunks: sums, high-water '
           'marks, capped examples and states, the engine\'s own sums%s' % ('OK' if not cvb else 'FAIL', '' if not cvb else ' (%s)' % cvb[:3]))
     bad = list(bad) + cvb
+    from nexclash import bank128 as _b128
+    bkb = _b128.selfcheck()
+    print('%-4s tools: bank128 reads bankN:0xADDR addresses, flags 0xC000+ entries without a bank on 128K, sees a snapshot saved '
+          'mid bank swap and a 7FFD bit 3 screen double buffer, reads the screen on show%s' % (
+              'OK' if not bkb else 'FAIL', '' if not bkb else ' (%s)' % bkb[:3]))
+    bad = list(bad) + bkb
     from nexclash import survey as _survey
     hb = _survey.selfcheck()
     print('%-4s tools: survey on a snapshot from hardware it cannot model (Pentagon, +3) or a cut-short one: a one-line '

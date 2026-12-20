@@ -352,6 +352,27 @@ def code_findings(mem, sc, smc, is128, js):
     return out
 
 
+def bank_findings(pg, sc, snap, mem, js):
+    """128K lines (nexclash.bank128): the screen banks (a 7FFD bit 3 double buffer, the shadow screen), 0xC000+ addresses
+    where code ran in more than one bank (name them bankN:0xADDR), a snapshot saved mid bank swap. js gets 'banks'."""
+    from . import bank128
+    from .memscan import EXEC
+    kind = bank128.screen_kind(pg)
+    banks = getattr(mem, 'banks', None) or [snap.ram(-1)[k:k + 0x4000] for k in range(0, 0x20000, 0x4000)]
+    multi = bank128.banked_code(sc.flags, banks, EXEC)
+    sw = bank128.swap_state(snap)
+    js['banks'] = {'screen': kind, 'banked_code': [[a, b] for a, b in multi[:200]], 'banked_code_count': len(multi),
+                   'swap': {k: v for k, v in (sw or {}).items() if k != 'stack'}}
+    out = [bank128.screen_line(kind)]
+    if multi:
+        out.append('- Banked code: %d address(es) at 0xC000+ ran different code in more than one bank (%s): a site, hook or '
+                   'pace pass there names its bank (bankN:0xADDR), never the address alone.' % (len(multi), ', '.join(
+                       '0x%04X in banks %s' % (a, '/'.join(map(str, b))) for a, b in multi[:4])))
+    if sw and sw['why']:
+        out.append('- Snapshot banks: %s (bank128.view(snap, BANK) is the normalised view).' % '; '.join(sw['why']))
+    return [x for x in out if x]
+
+
 def tail_hint(err, is128):
     """The plain step's addition when the converter found no place for the start-up tail: plain conversions stay
     without an alt ROM, a 48K engine build can use the tail restore. '' for any other failure."""
@@ -706,8 +727,11 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     sc, it, pt, mt = memscan.Scanner(None, watch), isrinfo.IsrTracker(), PlotTracker(), surveypred.Tracker()
     ct = surveyclash.Tracker(pt)                              # after pt: it reads pt's call stack
     smc = codescan.SmcTracker()
+    from . import bank128
+    pg = bank128.PagingTracker()                              # 128K: 7FFD writes, the screen on show (inert on 48K)
     total = min(sum(rec_frames), stop or sum(rec_frames)) if rz else (frames or 500)
-    n = run(z80, rz or None, Multi(sc, it, pt, mt, ct, smc, FrameLine(total, log)), frames=frames, keys=keys, stop=stop)
+    n = run(z80, rz or None, Multi(sc, it, pt, mt, ct, smc, FrameLine(total, log), *([pg] if is128 else [])), frames=frames,
+            keys=keys, stop=stop)
     mt.finish()
     js['frames'] = n
 
@@ -813,6 +837,8 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
             info['role'], info['role_basis'] = codescan.classify(mem, info['routine'], info)
     f_lines, js['findings'] = findings(pt, it, n, routines)
     f_lines += code_findings(mem, sc, smc, is128, js)
+    if is128:
+        f_lines += bank_findings(pg, sc, s, getattr(pt.sim, 'memory', None), js)
     fa = figure_activity(pt.pixframe, n)
     fa['rom_pixel_share'] = round(pt.rompix / (sum(pt.pix.values()) or 1), 3)
     js['findings']['figures'] = fa

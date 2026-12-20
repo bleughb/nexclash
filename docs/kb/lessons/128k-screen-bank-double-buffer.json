@@ -1,0 +1,38 @@
+{
+ "id": "lesson.128k-screen-bank-double-buffer",
+ "kind": "method",
+ "claim": "A 128K game flipping 7FFD bit 3 draws the screen not on show: the survey names the flipping OUT; commit sprites at that write, and picture tools read the bank on show (bank 7 while bit 3 is set).",
+ "limit": "A replay of a few hundred frames so far; 4 flips in different frames count as a double buffer.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-20: a 128K reference game replayed 400 frames: 373 flips at two OUT sites, 211 / 190 frames shown from bank 5 / 7; another showed bank 7 throughout (shadow); a third and rex never wrote bit 3 (normal). Before, the look read bank 5 only and would have judged the hidden screen.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "facts": {
+  "machine": "128K"
+ },
+ "words": [
+  "128K",
+  "7FFD",
+  "bit 3",
+  "shadow screen",
+  "double buffer",
+  "bank 7",
+  "displayed frame"
+ ],
+ "enforced_by": [
+  "nexclash/bank128.py",
+  "nexclash/survey.py",
+  "tools/bulkmode.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A0",
+  "B2"
+ ]
+}
