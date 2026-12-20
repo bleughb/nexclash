@@ -7,7 +7,8 @@ the window (mask AND, data OR; records 4..1, then the foreground pass over flagg
 windows to the screen. The build turns both overlay stores into CP (HL) (same length and time): the windows, and so the
 screen, keep the scenery. The commit hook after the second window copy shows each active record as four 16 x 16 4-bit
 sprites built from its live image bytes (records 1-4 lose the cells the foreground pass draws over them, the game's own
-cell rule), coloured with the most common ink of the screen cells under the box; the clear, fill and scene-redraw hooks
+cell rule): the outline in the most common ink of the screen cells under the box, the body (the pixels the original's
+mask clears) solid in the paper of its own cell (the owner's look of 2026-12-20, "Solid body"); the clear, fill and scene-redraw hooks
 hide every sprite. The verify replays the ORIGINAL: at every overlay the original against the store-patched overlay
 (registers, time, memory outside the window buffer), at every hook site the original against the patched code, and at
 every commit the sprite layer against the records' image bytes and, pixel by pixel, against the original's screen.
@@ -52,8 +53,8 @@ WINDOW = 500                                     # frames a pace window
 DEAD = 64                                        # stack bytes below SP a hook may leave different
 STALE = 50                                       # frames with sprites shown and no commit: a picture left behind
 PALETTE = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]
-COLOUR_NOTE = ('per record and commit, the most common ink (with BRIGHT) of the screen colour cells under its box; '
-               'a pixel is 1 = that colour, 0 = see-through')
+COLOUR_NOTE = ('per record and commit, the outline (data 1) in the most common ink (with BRIGHT) of the screen colour cells '
+               'under its box, the body (mask 0, data 0) solid in its own cell\'s paper (with BRIGHT); the rest transparent')
 
 
 def load_profile():
@@ -72,12 +73,19 @@ def _view(ram):
 
 
 def lut():
-    """nib's four 256-byte tables: byte -> the 4-bit pixel pair (bits 7-2k, 6-2k), 1 = ink, 0 = transparent."""
+    """byte2's four 256-byte tables: byte -> the 4-bit pixel pair (bits 7-2k, 6-2k) as 0xF nibbles (ANDed with a colour
+    pair in the hook)."""
     out = bytearray()
     for k in range(4):
         for b in range(256):
-            out.append((b >> (7 - 2 * k) & 1) << 4 | (b >> (6 - 2 * k) & 1))
+            out.append((b >> (7 - 2 * k) & 1) * 0xF0 | (b >> (6 - 2 * k) & 1) * 0x0F)
     return bytes(out)
+
+
+def nib(colour):
+    """A colour (0-7 + 8 x BRIGHT) -> its 4-bit pixel (palette offset 0): the colour itself, black is 8 (0 is
+    transparent)."""
+    return colour if colour & 7 else 8
 
 
 class Patch:
@@ -400,8 +408,14 @@ def colour_of(get, r, x, y, mo):
     return cnt.index(best) if best else 0
 
 
+def paper_of(get, px, py):
+    """The 4-bit pixel of the paper (with BRIGHT) of the screen cell holding (px, py)."""
+    at = get(hwaddr.ATTR + (py >> 3) * 32 + (px >> 3))
+    return nib((at >> 3 & 7) | (8 if at & 0x40 else 0))
+
+
 def figure(get, r, x, y, mo, img):
-    """-> (ink pixels, see-through pixels): the record's data-1 pixels and its mask-0 data-0 pixels, cells cut."""
+    """-> (ink pixels, body pixels): the record's data-1 pixels and its mask-0 data-0 pixels, cells cut."""
     ink, hole = set(), set()
     for j in range(32):
         cr = (y % 8 + j) // 8
@@ -434,11 +448,12 @@ def _prep(patch):
 
 
 def commit_check(get, st, wins, c, fail):
-    """The sprite layer against the records (each pixel the top record's ink in its colour), and the original's screen
-    pixel by pixel in every box: a sprite pixel is ink there (or a see-through hole of a record above), a pixel with no
-    sprite is the store-patched window's (the scenery), else a hole. Also the visible colour cell counts."""
+    """The sprite layer against the records (each pixel the top record's: its outline in its colour, its body in the
+    paper of the pixel's cell), and the original's screen pixel by pixel in every box: a sprite outline pixel is ink
+    there, a sprite body pixel is paper there (the original's mask cleared it), a pixel with no sprite is the
+    store-patched window's (the scenery). Also the visible colour cell counts."""
     recs = records(get)
-    want, holes, owner = {}, {}, {}
+    want, body, owner = {}, set(), {}
     for r, x, y, mo, img in sorted(recs, reverse=True):          # record 4 first: record 0 on top
         if mo != (y >> 3) * 32 + x:
             fail('record map offset is not its screen cell', (r, x, y, mo))
@@ -446,13 +461,15 @@ def commit_check(get, st, wins, c, fail):
             fail('record box past the screen', (r, x, y))
             continue
         ink, hole = figure(get, r, x, y, mo, img)
-        col = colour_of(get, r, x, y, mo) * 16 + 1
+        col = nib(colour_of(get, r, x, y, mo))
         for p in hole:
-            holes[p] = r                    # see-through: a lower record's ink stays shown (design)
+            want[p] = paper_of(get, *p)     # solid body: a lower record and the scenery are hidden, as the original
+            owner[p] = r
+            body.add(p)
         for p in ink:
             want[p] = col
             owner[p] = r
-            holes.pop(p, None)
+            body.discard(p)
     problems = []
     layer = st.layer(problems)
     bad = {q for q in set(layer) | set(want) if layer.get(q) != want.get(q)}
@@ -490,17 +507,17 @@ def commit_check(get, st, wins, c, fail):
         if o and not s:
             orig_cells.add((p[1] >> 3, p[0] >> 3))
         if p in layer:
-            if o:
+            if p in body:
+                if o:
+                    fail('sprite body pixel not paper on the original screen', (p, owner.get(p)))
+                else:
+                    c['sprite body pixels on original paper'] += 1
+            elif o:
                 c['sprite pixels on original ink'] += 1
-            elif p in holes:
-                c['see-through pixels (a hole of a record above)'] += 1
             else:
                 fail('sprite pixel not ink on the original screen', (p, owner.get(p)))
         elif o != s:
-            if p in holes and not o:
-                c['see-through pixels (scenery through a hole)'] += 1
-            else:
-                fail('screen pixel differs from the scenery with no sprite over it', (p, o, s))
+            fail('screen pixel differs from the scenery with no sprite over it', (p, o, s))
         else:
             c['box pixels matching the scenery'] += 1
     c['visible: cells holding figure pixels (original)'] += len(orig_cells)
@@ -678,7 +695,8 @@ def negative_patches(patch):
     return [('sprites never committed', no_com),
             ('overlay stores not patched (figures stay in the ULA)', no_store),
             ('sprites one pixel right', _broken(patch, 'attrs.neg_x', b'\x11\x21\x00')),
-            ('colour not the record\'s', _broken(patch, 'attrs.neg_col', b'\x3E\x01\x00')),
+            ('colour not the record\'s', _broken(patch, 'cells.neg_col', b'\x3E\x01\x00')),
+            ('body see-through, not the cell paper', _broken(patch, 'cells.neg_pap', b'\xAF\x00\x00')),
             ('foreground cells not cut', _broken(patch, 'cells.neg_fg', b'\xBF\x00')),
             ('hook leaves the CPU at 28 MHz', _broken(patch, 'com.neg_spd', bytes(3), 1)),
             ('clear leaves the sprites', _broken(patch, 'clr', b'\xC9'))]

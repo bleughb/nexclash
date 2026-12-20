@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "action_force_2_sprites.nex",
-   "md5": "a484beb416b9808fca538b1fb1b310e6"
+   "md5": "91d1721e78da0aa616483894422277f9"
   }
  },
  "repro": [],
@@ -80,7 +80,7 @@
    "application": "action_force_2.patterns",
    "id": "optimise.pattern-cache",
    "revision": 4,
-   "target": "the commit builds a record's four patterns only when its image address changed or a cell of it is cut",
+   "target": "the commit builds a record's four patterns only when its image bytes (data and mask), its colours or its place in the cell grid changed, or a cell of it is cut",
    "phases": []
   },
   {
@@ -130,7 +130,7 @@
    "scope": "the recording",
    "evidence": "games/action_force_2.md#verify-b2",
    "status": "pass",
-   "build": "a484beb4"
+   "build": "91d1721e"
   }
  ]
 }
