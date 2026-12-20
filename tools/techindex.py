@@ -108,6 +108,20 @@ def _resources(owns):
     return out
 
 
+def over_budget(cards=None):
+    """The cards whose body (after the metadata block) is over WORDS_MAX words; cards: {file name: text} (default: all).
+    -> ['docs/techniques/NAME: N words > 600']."""
+    out = []
+    for name, text in sorted((_cards() if cards is None else cards).items()):
+        try:
+            body = _meta(text)[1]
+        except ValueError:                   # a broken metadata block: check() says so; the whole text is counted
+            body = text
+        if len(body.split()) > WORDS_MAX:
+            out.append('docs/techniques/%s: %d words > %d (size budget)' % (name, len(body.split()), WORDS_MAX))
+    return out
+
+
 def check():
     """-> list of FAIL strings (empty = PASS)."""
     fail = []

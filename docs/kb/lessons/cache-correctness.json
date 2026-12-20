@@ -20,6 +20,12 @@
    "text": "A 16-bit key of graphics + pair + colour << 11 aliased two figures ($CF50/$43 and $C750/$44 both $E750); the hash now only probes and a hit compares the colour too.",
    "quote": "pair + colour << 11 aliased, $CF50/$43 and $C750/$44 both $E750",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/action_force_2.md",
+   "text": "A pattern cache keyed by the record's image address passed quick 2000 and failed quick 20000 at frame 5,944: the game rewrites figure images in place, so the address held new bytes; a 128-byte copy per record compared on every hit fixed it.",
+   "quote": "the game rewrites images in place (frame 5,944: same address, new bytes)",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",
