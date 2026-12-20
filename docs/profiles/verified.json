@@ -4357,6 +4357,30 @@
     }
    ]
   },
+  "87961dc4ef3ddad3df3851796ef34fa2": {
+   "game": "Kokotoni Wilf 1984 Elite Systems (48K)",
+   "doc": "kokotoni_wilf_1984_elite_systems.md",
+   "nex": {
+    "plain": "b448131f56208aa0f61fe880bde95c02",
+    "sprites": "2936cabc1f9a4a9e652dd45ab8a83553"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "kokotoni_wilf_1984_elite_systems",
+     "game": "Kokotoni Wilf 1984 Elite Systems (48K)",
+     "doc": "kokotoni_wilf_1984_elite_systems.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b448131f56208aa0f61fe880bde95c02",
+      "sprites": "2936cabc1f9a4a9e652dd45ab8a83553"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "6a31ea3298d9bd29b14220e631e60811": {
    "game": "Kosmos",
    "doc": "kosmos.md",
