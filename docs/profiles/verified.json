@@ -6521,7 +6521,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "silver",
    "variants": [
     {
      "record": "ranarama",
@@ -6534,7 +6534,7 @@
       "sprites": "ddeef6e2d21f006f800d857df2a2b23b"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "silver"
     }
    ]
   },
