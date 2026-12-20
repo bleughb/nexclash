@@ -240,5 +240,34 @@
   },
   "date": "2026-12-13",
   "accepted": "metabolis"
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-29",
+   "machine": "Spectrum Next",
+   "text": "1.0 played by the owner on a ZX Spectrum Next (KS3), 2026-11-29: good"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-13",
+    "build": "f120facd7d0b2f40f9a58765a0dba0e0",
+    "note": "the record's own build",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-29",
+     "machine": "Spectrum Next",
+     "text": "1.0 played by the owner on a ZX Spectrum Next (KS3), 2026-11-29: good"
+    }
+   }
+  ]
  }
 }

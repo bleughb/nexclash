@@ -327,5 +327,36 @@
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-30"
+ },
+ "mark": {
+  "mark": "silver",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "frames": 59867,
+   "reach": "RZX archive rick1.rzx: 59,869 frames (20 min), the whole game from its own start snapshot",
+   "replay": "differential",
+   "date": "2026-11-30"
+  },
+  "note": "no finish proof",
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-11-30",
+    "build": "cf99af97db20885a95922fa8c02570a6",
+    "note": "the record's own build",
+    "mark": "silver",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "frames": 59867,
+     "reach": "RZX archive rick1.rzx: 59,869 frames (20 min), the whole game from its own start snapshot",
+     "replay": "differential",
+     "date": "2026-11-30"
+    },
+    "mark_note": "no finish proof"
+   }
+  ]
  }
 }

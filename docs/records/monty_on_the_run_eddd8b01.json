@@ -118,5 +118,28 @@
   "date": "2026-12-13",
   "accepted": "monty_on_the_run",
   "via": "row"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "reason": "an edition: built from another dump, not verified"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-13",
+    "build": "0a504f5a2b8065fff513ea1f609338b6",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "reason": "an edition: built from another dump, not verified"
+    }
+   }
+  ]
  }
 }

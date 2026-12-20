@@ -141,5 +141,28 @@
   },
   "date": "2026-12-13",
   "accepted": "knight_lore"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "reason": "not verified"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-13",
+    "build": "3d886bf550b0de02cad356748288e315",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "reason": "not verified"
+    }
+   }
+  ]
  }
 }

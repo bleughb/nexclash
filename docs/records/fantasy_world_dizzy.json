@@ -491,5 +491,55 @@
     "NEXCLASH_DIZZY_OBJECTS": "1"
    }
   }
- ]
+ ],
+ "mark": {
+  "mark": "bronze",
+  "version": "1.3",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-30",
+   "machine": "OverSpec",
+   "text": "1.3 checked by the owner in OverSpec 2026-11-30, good"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-14",
+    "build": "7e972f511ceb19c707b1e0358b7d4231",
+    "note": "the record's own build, rework v128",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-27",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good"
+    }
+   },
+   {
+    "version": "1.3",
+    "date": null,
+    "build": "5b4b07c46539dd224eac27c60e7a7d16",
+    "note": "rework v13, rework v13_enhanced",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-30",
+     "machine": "OverSpec",
+     "text": "1.3 checked by the owner in OverSpec 2026-11-30, good"
+    }
+   },
+   {
+    "version": "1.4",
+    "date": null,
+    "build": "2f6e053f4e4ae12d4329553adbfdca28",
+    "note": "rework v14_enhanced"
+   }
+  ]
+ }
 }

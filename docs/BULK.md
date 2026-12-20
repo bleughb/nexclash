@@ -80,6 +80,25 @@ batch look; `batch-report` writes `batch_report.md` (stage, result, reason, pace
 In bulk mode every NEEDS HUMAN stop (exit 2, e.g. A0 asking for keys) is also written to FOLDER/QUESTIONS.md; the exit code is
 unchanged.
 
+## Check marks and the beta release
+
+Each game shows one check mark (owner, 2026-12-21): **gold** a person played it 100% (who, date, machine); **silver** a
+whole-recording replay passed, B3 (frames, how far the recording reaches; "no finish proof" when the record has none);
+**bronze** a brief test by a person (who, date); **beta** passed up to B2, not B3. The record field `mark` keeps a version
+history (version, date, build checksum, what changed, the mark that version earned and its evidence); the game shows the
+highest mark any version earned, with that version ("bronze (earned on v1.0)"). A new release carries it forward and does
+not restart at beta. It drops only on a **proven regression**: a fault in a newer release than the marked one, shown by a
+failing check or a dated owner or player report (`demote --proof`); then beta, with the proof, until a release with the fix
+is rechecked (a B3 pass, or `set`). The field is written by `tools/marks.py` (`set`, `derive`, `version`, `demote`,
+`history`, `list`, `labels`) and by the runner (a B2 pass: that version earns beta; a B3 pass: silver), never by hand; it
+changes no digest. STATUS.md (column Mark), `docs/profiles/verified.json`, the `mark:` labels and the INF1 `mark=` line of
+the `.nxc` that `patch` writes show the shown mark. Gold comes only from the owner's own words, through `set`.
+
+Since 2026-12-21 a game's default release is **beta**, after B2: the stage close with the lessons in the shared files,
+the game PR on nexclash with its specnext files, and the `mark: beta` label (`python tools/marks.py release SLUG --beta
+--pr N --apply`; a B2 pass prints the line). B3 is optional: the upgrade to silver, gated on the owner's look, run later in
+bulk. `python tools/marks.py labels [--apply]` puts each game's mark label on its merged PR (`add-SLUG` branches).
+
 ## Limits, as built
 
 - A snapshot that is the recording's own start state may carry its author's patch (a trainer or POKE): give a clean dump

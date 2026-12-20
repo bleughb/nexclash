@@ -360,5 +360,28 @@
   },
   "decision": "Default keeps the original monochrome (no clash to fix: one attribute per window); Enhanced is a Layer 2 companion of the native composed buffer, off by default, McQueen outfit needs Enhanced (OPR1).",
   "next_experiment": "Real Next (1MB, core 3.03): default and Enhanced start, play and keep pace within 2 % of the original at B5D4."
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "reason": "no whole-recording replay on record"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "build": "ee15439f43bc1cbbe2b87a3ca8856487",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "reason": "no whole-recording replay on record"
+    }
+   }
+  ]
  }
 }

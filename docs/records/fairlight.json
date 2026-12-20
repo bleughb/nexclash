@@ -243,5 +243,34 @@
    "rom": "sinclair"
   },
   "date": "2026-12-02"
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-12-01",
+   "machine": "KS3",
+   "text": "fairlight_colour.nex 07b0a4ad ran on a KS3 (user, 2026-12-01)"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "build": "53c1d2e831f9901cc057941cce989909",
+    "note": "the record's own build",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-01",
+     "machine": "KS3",
+     "text": "fairlight_colour.nex 07b0a4ad ran on a KS3 (user, 2026-12-01)"
+    }
+   }
+  ]
  }
 }

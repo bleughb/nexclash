@@ -245,5 +245,34 @@
   },
   "decision": "Bat and ball as sprites over the XOR pixels the game still reads; Arcade colours set.",
   "next_experiment": "A board run of 1.1 (automap off): play to round 3, no stray sprites."
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-26",
+   "machine": "KS3",
+   "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-01",
+    "build": "cf5589795b281d555be085094bd10f41",
+    "note": "the record's own build",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-26",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good"
+    }
+   }
+  ]
  }
 }
