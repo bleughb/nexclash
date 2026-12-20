@@ -214,7 +214,7 @@ w_open: HLIB_IFF_DI
         ld e,0
         jp po,$+5               ; JP 3 bytes + LD E,1 2 bytes
         ld e,1                  ; E = the caller's IFF
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,7                  ; not-address: NextReg 7, the speed
         out (c),a
         inc b
@@ -766,7 +766,7 @@ wp_end: xor a
 wp_st:  ld a,h
         cp 0xC0
         jr c,wp_w
-wp_cap: ld hl,0xBFFF
+wp_cap: ld hl,0xBFFF             ; not-address: the debt cap (as the pace library's)
 wp_w:   ld (HLIB_V_PACE+4),hl
         ret
 
