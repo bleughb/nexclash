@@ -239,10 +239,12 @@ def _tool_ok(ref, ctx):
 def _check_tag(kind, arg, game_text, cs, ps, ctx):
     """-> problem text or None"""
     arg = arg.strip()
+    if kind == 'card' and re.match(r'lesson\.[\w-]+(\s*:|$)', arg):
+        return _check_tag('kb', arg, game_text, cs, ps, ctx)       # a shared lesson named as a card (seen in bulk notes)
     if kind == 'card':
         m = re.match(r'([\w.-]+)\s+§\s*(.+)$', arg)
         if not m:
-            return 'card tag needs "[card <id> §<section>]"'
+            return 'card tag needs "[card <id> §<section>]" (a shared lesson is "[kb lesson.<id>]")'
         cid, sec = m.groups()
         if cid not in cs:
             return 'no card %s' % cid
@@ -266,7 +268,9 @@ def _check_tag(kind, arg, game_text, cs, ps, ctx):
         if not any(h.startswith(sec.strip().lower()) for h in hs):
             return '%s has no section "%s"' % (p, sec)
     elif kind == 'tool':
-        if not arg or not _tool_ok(arg, ctx):
+        if not arg:
+            return 'tool tag needs a name: "[tool <runner command or tools/x.py>]" (a request not built yet is [backlog C2 #N])'
+        if not _tool_ok(arg, ctx):
             return 'tool "%s" does not resolve (a request not built yet is [backlog C2 #N])' % arg
     elif kind == 'backlog':
         m = re.match(r'C2 #(\d+)$', arg)
@@ -632,6 +636,11 @@ def selfcheck():
     if rediscovered('[local: here] NEXLOAD overwrites our printer buffer at boot', row) != ('lesson.a', 1.0) or \
             rediscovered('[local: here] the tune restarts', row) or rediscovered('[kb lesson.a] NEXLOAD printer buffer boot', row):
         bad.append('rediscovered')
+    for kind, arg, ok in (('card', 'lesson.a', True), ('card', 'lesson.a: here too', True), ('card', 'lesson.b', False)):
+        if (_check_tag(kind, arg, '', {}, {}, {'kb': {'lesson.a'}}) is None) != ok:
+            bad.append('a shared lesson tagged as a card: %r' % arg)
+    if 'needs a name' not in (_check_tag('tool', ' ', '', {}, {}, {}) or ''):
+        bad.append('a bare [tool] tag: no plain message')
     for arg, ok in (('lesson.a', True), (' lesson.a: seen here too', True), ('lesson.b', False), ('', False)):
         if (_check_tag('kb', arg, '', {}, {}, {'kb': {'lesson.a'}}) is None) != ok:
             bad.append('kb tag %r' % arg)

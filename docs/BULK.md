@@ -33,7 +33,7 @@ Written by the owner, in their words, dated. The runner never writes or changes 
     - Colour differs: <a figure whose data colour differs from its on-screen colour>
     - Colour none: <a figure with no colour of its own>
     - Unconvertible: <what the hooks cannot convert>
-    - Pace threshold: 0.90                  (the least converted / original pass ratio; default 0.90)
+    - Pace threshold: 0.95                  (the least converted / original pass ratio; 0.95 is the minimum and the default)
 
 A key with no line has no standing answer: a game that needs it parks.
 
@@ -63,8 +63,13 @@ original, keyed to the `Pace pass` probe (none: its detector), and takes the wor
 thirds (FOLDER/pace/emulator.json). It parks when: an after colour is not a Spectrum colour the before picture of that moment
 shows; a figure has outline pixels the answers did not ask for; the rooms differ or change at other moments; the sprite build
 never reaches a moment's game progress (twice the frames); the pace ratio is below the threshold, or neither the simulator nor
-the emulator gave one; no sprite was ever shown. A pass adds
-`- Look owed: DATE, ...` to the notes. The pictures (FOLDER/look/bulk_m*_before.png, _after.png, _flip.gif) wait for the owner's
+the emulator gave one; no sprite was ever shown (when the before side never ran the `Pace pass`, the reason names the start keys:
+a notes fix). When the rooms differ, the original runs again at other interrupt phases (timing-random games) before it parks.
+The emulator meter runs again for another build; a run without the emulator is not kept. A pass adds
+`- Look owed: DATE, ...` to the notes. A pace below 1.00 (a pass at 0.95 included) also writes `- Speed revisit: DATE, pace ...`
+to the notes and `speed_revisit` to RUN.json (listed by `status`): the hooks are to be made faster; 1.00 clears it. A ratio
+above 1.02 (faster than the original) breaks the overall timing rule but is not a fail: `- Runs fast: DATE, ratio ...` and
+`runs_fast` are written the same way. The pictures (FOLDER/look/bulk_m*_before.png, _after.png, _flip.gif) wait for the owner's
 batch look; `batch-report` writes `batch_report.md` (stage, result, reason, pace, cost from the journal and docs/kb/cost) and
 `batch_gallery.html` (every pair).
 
@@ -72,6 +77,9 @@ In bulk mode every NEEDS HUMAN stop (exit 2, e.g. A0 asking for keys) is also wr
 unchanged.
 
 ## Limits, as built
+
+- A snapshot that is the recording's own start state may carry its author's patch (a trainer or POKE): give a clean dump
+  (`init`/`check --clean FILE`) and A0 lists the code bytes that differ; a `- Snapshot code:` notes line answers it.
 
 - Keys: the pictures use the pace start and held keys, not the recording; a game that needs a route to show its figures parks or passes on what those keys reach.
 - Sprites: the picture check draws anchor sprites only (no relative sprites, rotation or scaling) over the ULA in the standard colours.

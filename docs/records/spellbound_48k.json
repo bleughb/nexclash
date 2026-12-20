@@ -69,7 +69,7 @@
   "build": "spellbound_48k_sprites.nex (Magic Knight as two sprites in front of the unchanged screen; objects and characters as the original)",
   "software": "Verified over the whole recording (102132 frames, IDENTICAL, 20 negative controls); pattern cache build 2026-12-20: pace 0.99 standing and walking (owner's minimum 0.95), sprites pixel-identical to the looked-at build bcb7e954",
   "hardware": "Not tested.",
-  "next": "Objects and characters (default 1); a hardware round."
+  "next": "A hardware round."
  },
  "checks": [
   "asm2profile:spellbound_48k"
@@ -171,10 +171,10 @@
    "docs/profiles/spellbound_48k.json": "4d5606ee79a82479",
    "docs/sites/spellbound_48k.json": "490d521a13817660",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
-   "nexclash/build.py": "fb069d8febc0d2d8",
+   "nexclash/build.py": "590bdda8a160a46b",
    "nexclash/buildcore.py": "f3592850f826ca7c",
    "nexclash/common.py": "375e5de793040ba4",
-   "nexclash/detectors.py": "d0dca9b2a6af1dfe",
+   "nexclash/detectors.py": "5fefe4aed477d3eb",
    "nexclash/dizzy5.py": "77f5d59367478c11",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
@@ -183,7 +183,7 @@
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "2bad339274d1fd04",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "7682577898d86a9a",
+   "nexclash/hooklib.py": "a7b53864b9ceff4b",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/nextboot.py": "912853249d98276f",
@@ -193,7 +193,7 @@
    "nexclash/rzx.py": "162b17ecb58407dd",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "f7fb56605a7818e2",
-   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sitetable.py": "2b31666f480f1b43",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/spellbound_48k.py": "94ea2938c48718bf",
    "nexclash/sprites.py": "899f635303b25706",
@@ -209,12 +209,6 @@
   },
   "date": "2026-12-20",
   "accepted": "spellbound_48k",
-  "via": "registered",
-  "visible_colour": {
-   "method": "every painter call run on the original and the patched code from the same state; the colour cells each one stores are counted",
-   "checked": 60797,
-   "figure": 0,
-   "original": 60797
-  }
+  "via": "registered"
  }
 }

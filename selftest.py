@@ -1967,6 +1967,7 @@ def tools_check(src, ci=False):
     wr[0x9000 + 100] = 1
     if _bd.untouched_span(rd, wr) != 0x9000 + 101 or _bd.untouched_span(rd, wr, length=0x40000) is not None:
         cb.append('build.untouched_span: %r' % _bd.untouched_span(rd, wr))
+    cb += _plain_keeps_5b00(_bd)
     try:
         xr = _ms.expand_ranges(['0xBF00-0xC0FF', 'bank3:0xC000-0xC0FF'], True)
         if xr[:2] != ['0xBF00-0xBFFF', 'bank0:0xC000-0xC0FF'] or len(xr) != 10 or _ms.expand_ranges(['0xBF00-0xC0FF'], False) != ['0xBF00-0xC0FF']:
@@ -1977,7 +1978,8 @@ def tools_check(src, ci=False):
         if 'LO-HI' not in str(e):
             cb.append('memscan: unclear range message %s' % e)
     print('%-4s tools: code signatures (routine roles, refs by kind, R use, stack unwinds, beam-chase delays, self-modifying '
-          'writes), the POKE check, a tail placed on bytes the recording never touched, plain 128K scan ranges%s' % (
+          'writes), the POKE check, a tail placed on bytes the recording never touched, bytes read in 0x5B00-0x5BFF kept after '
+          'NEXLOAD, plain 128K scan ranges%s' % (
               'OK' if not cb else 'FAIL', '' if not cb else ' (%s)' % cb[:3]))
     bad = list(bad) + cb
     from nexclash import surveyclash as _sc
@@ -3174,6 +3176,38 @@ def no_reference_line(src):
     """The one line printed when there is no reference folder (instead of the docstring)."""
     return ('selftest: no reference folder%s: the game files these runs need are missing. Set NEXCLASH_REFERENCE to that folder or pass it '
             'as FOLDER (without game data: --rules, --tools-ci, --help).' % (' (%s)' % src if src else ''))
+
+
+def _plain_keeps_5b00(bd):
+    """build.plain: code or data the game reads in 0x5B00-0x5BFF is put back after NEXLOAD (keep_printer_buffer) and the tail
+    goes at or above 0x5C00; an empty printer buffer keeps the old choice."""
+    import tempfile
+    from skoolkit.snapshot import write_snapshot
+    bad, calls, real = [], [], bd.zt.convert
+    with tempfile.TemporaryDirectory() as t:
+        for code in (True, False):
+            ram = [0] * 0xC000
+            if code:
+                ram[0x5B5B - 0x4000:0x5B5E - 0x4000] = [0xC3, 0x00, 0x80]      # JP 0x8000 at 0x5B5B
+            z = os.path.join(t, 'g.z80')
+            write_snapshot(z, ram, ['PC=32768', 'SP=65000'], [])
+            rd, wr = bytearray(65536), bytearray(65536)
+            rd[0x5B5B:0x5B5E] = b'\1\1\1'
+            rd[0x8000:0x8100] = b'\1' * 256
+            an = {'rd': rd, 'wr': wr, 'stack_low_water': 64990, 'rom_used': True}
+            calls.clear()
+            bd.zt.convert = lambda *a, **k: calls.append((a, k))
+            try:
+                why = bd.plain(z, os.path.join(t, 'g.nex'), an)
+            finally:
+                bd.zt.convert = real
+            (a, k) = calls[0]
+            tail = a[2] if len(a) > 2 else None
+            if code and not (k.get('keep_printer_buffer') and tail is not None and tail >= 0x5C00 and '0x5B5B' in why):
+                bad.append('build.plain: code at 0x5B5B not kept after NEXLOAD: %r %r %r' % (why, tail, k))
+            if not code and k.get('keep_printer_buffer'):
+                bad.append('build.plain: an empty printer buffer was kept: %r' % why)
+    return bad
 
 
 def main():

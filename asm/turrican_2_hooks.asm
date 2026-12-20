@@ -2303,30 +2303,35 @@ setup_end:
         SAVEBIN "t2_setup.bin",setup,setup_end-setup
 
 ; ---------------------------------------------------------------------------------------------------------------
-; The trainer with the clash fix off. The original loads every block from the tape and each level's unpack writes
-; all of 0x507E-0xFFFF (the printer buffer too), so the routine lives in RAM bank 1, which the game never pages:
-; the .nxc's fix-off start carries it there (turrican_2.plain_start; with the trainer off nothing reaches it). The
-; trainer's TRN1 POKEs (turrican_2.trainer_pokes) put pl_p in the start's screen at PL_P_AT and point the main
-; block's handover (BLOCK_JP) at it. With the clash fix on the set-up undoes both.
+; The clash fix off (1.3: the tape start, the owner's three layers of 2026-12-01). Each level's unpack writes all of
+; 0x507E-0xFFFF (the printer buffer too), so the fix off's own code lives in RAM bank 1, which the game never pages:
+; the .nxc's fix-off start carries it there (turrican_2.tape_start), and its PC is tape_init (bank 1 at 0xC000),
+; which keeps the trainer choice (TRAINER_BYTE, a TRN1 POKE) in the handover table, puts pl_p in the screen at
+; PL_P_AT, points the main block's handover (BLOCK_JP) at it and enters the original start (0x5DC0) with its
+; registers. The trainer's TRN1 POKEs (turrican_2.trainer_pokes) write the same pl_p and BLOCK_JP and TRAINER_BYTE;
+; with the clash fix on the set-up undoes the first two.
 ; Each block's handover then reaches pl_p (screen memory the load and the unpack never write), which pages bank 1
-; and runs plain_t from the printer buffer: it puts plain_t2 there (the printer buffer is dead in play; the ROM's
-; interrupt reads only 0x5B66 and 0x5B88-0x5B8A, kept as the level leaves them), swaps the screen bytes pl_p took
-; back, pages bank 0, puts the handover target back in both copies (the unpacker's; the main block's own), writes
-; the archive POKE (the level's counter DEC A -> NOP) and points the block's stub (copied to 0x4001 before every
-; load) at plain_t2, then sets A, F, BC, DE and HL as the unpacker leaves them at every handover (0, 0x44, 0,
-; 0x5DDE, 0x481E) and jumps to the block's start. No stack: the unpacker's SP (0x4A00) is screen memory.
-; plain_t2 runs after a good load in the stub's place (A to HL are the prefix's and unpacker's to set): it notes
-; the block's table entry (by its flag at 0x4000) and handover target in bank 1, swaps pl_p into the screen and
-; points the block's own copy of the target at it; the prefix copies that with the unpacker.
+; and runs plain_t from the printer buffer: it puts the gate (plain_t2) there (the printer buffer is dead in play; the
+; ROM's interrupt reads only 0x5B66 and 0x5B88-0x5B8A, kept as the level leaves them), swaps the screen bytes pl_p
+; took back, pages bank 0, puts the handover target back in both copies (the unpacker's; the main block's own),
+; writes the archive POKE (the level's counter DEC A -> NOP; tc_dummy with the trainer off) and points the block's
+; stub's CALL 0x0556 (copied to 0x4001 before every load) at the gate, then sets A, F, BC, DE and HL as the unpacker
+; leaves them at every handover (0, 0x44, 0, 0x5DDE, 0x481E) and jumps to the block's start. No stack: the
+; unpacker's SP (0x4A00) is screen memory.
+; The gate maps bank 1's lower page at 0x0000 and enters feed: the block of the flag asked for from the tape banks
+; (TAP1), as LD-BYTES leaves an over-long load (the checksum byte stored as data, NC with Z); it notes the block's
+; table entry and handover target in bank 1, swaps pl_p into the screen and points the block's own copy of the
+; target at it; the prefix copies that with the unpacker.
 PL_P_AT EQU $4082               ; pl_p's place: a play area row (line 0 of row 4, columns 2-22), copied over at
 PL_P_LEN EQU 21                 ; the level's first update
 PL_7FFD EQU $10                 ; the game's 7FFD in every load and handover (bank 0, ROM 1)
 b1_tcore EQU $C000              ; bank 1 (at 0xC000 while paged): plain_t's image,
-b1_t2   EQU $C060               ; plain_t2's,
+b1_t2   EQU $C060               ; the gate's (plain_t2),
 b1_p    EQU $C0A0               ; pl_p's place in the screen swapped with pl_p,
 b1_orig EQU $C0C0               ; 2: the block's handover target (the main block's in the start)
 b1_ent  EQU $C0C2               ; 2: its table entry (flag 1's in the start)
-b1_tab  EQU $C100               ; + 8 x flag: the counter (the main block: tc_dummy), the stub's JP operand, the
+b1_tab  EQU $C100               ; + 8 x flag: the counter (the main block, or the trainer off: tc_dummy), the stub's
+                                ; CALL 0x0556 operand, the
                                 ; block's own copy of its target (the main block: BLOCK_JP; a level: tc_jp + 1)
 
         ORG PL_P_AT
@@ -2342,36 +2347,10 @@ pl_p:   ld bc,$7FFD
         SAVEBIN "t2_pl_p.bin",pl_p,PL_P_LEN
 
         ORG $5B14               ; 0x5B14-0x5B65 (the ROM's SWAP below, FLAGS3 above)
-plain_t2:
-        ld bc,$7FFD
-        ld a,PL_7FFD | 1
-        out (c),a               ; bank 1
-        ld a,($4000)            ; the block's flag (the prefix's copy of the unpacker overwrites it)
-        rlca
-        rlca
-        rlca
-        ld l,a
-        ld h,b1_tab >> 8
-        ld (b1_ent),hl
-        ld hl,(BLOCK_JP)
-        ld (b1_orig),hl
-        ld hl,b1_p
-        ld de,PL_P_AT
-        ld b,PL_P_LEN
-.sw:    ld c,(hl)               ; pl_p into the screen, the screen's bytes into bank 1
-        ld a,(de)
-        ld (hl),a
-        ld a,c
-        ld (de),a
-        inc hl
-        inc de
-        djnz .sw
-        ld hl,PL_P_AT
-        ld (BLOCK_JP),hl        ; the handover to pl_p, through the prefix's copy
-        ld bc,$7FFD
-        ld a,PL_7FFD
-        out (c),a               ; bank 0
-        jp $5DC0                ; the block's own prefix
+plain_t2:                       ; the gate (1.3, the tape start): every block's stub calls it in place of LD-BYTES
+        di                      ; as LD-BYTES at 0x0559: an IM 1 interrupt must not find the feeder at 0x0038
+        nextreg $50,F_PAGE      ; bank 1's lower page at 0x0000: the feeder
+        jp feed
 PL_T2_LEN EQU $ - plain_t2
         ASSERT $ <= $5B66
         SAVEBIN "t2_pl_t2.bin",plain_t2,PL_T2_LEN
@@ -2381,7 +2360,7 @@ plain_t:                        ; bank 1 paged, interrupts off
         ld hl,b1_t2
         ld de,plain_t2
         ld bc,PL_T2_LEN
-        ldir                    ; plain_t2 for this block's stub
+        ldir                    ; the gate for this block's stub
         ld hl,b1_p
         ld de,PL_P_AT
         ld b,PL_P_LEN
@@ -2413,7 +2392,7 @@ tc_rst: ld (0),hl               ; the main block's own copy (a level: tc_jp's op
         xor a
 tc_cnt: ld (0),a                ; the archive POKE (the main block: tc_dummy)
         ld hl,plain_t2
-tc_stb: ld (0),hl               ; the stub's JP 0x5DC0 -> JP plain_t2
+tc_stb: ld (0),hl               ; the stub's CALL 0x0556 -> CALL plain_t2 (the gate)
         ld bc,0
         ld de,$5DDE
         ld hl,$481E
@@ -3304,3 +3283,179 @@ mu_l2s   EQU mu_cbuf + 4 * MU_SLOTS + 2
 MU_END   EQU mu_l2s + 320
         ASSERT MU_END <= $2000
         SAVEBIN "t2_music.bin",mu_entry,mu_code_end-mu_entry
+
+; The fix off's tape delivery (1.3, the owner's three layers, 2026-12-01): no tape. The gate (plain_t2) maps bank 1's
+; lower page (F_PAGE) at 0x0000-0x1FFF and jumps here; the block's 8K pages from the tape banks (TAP1, the blocks'
+; pages of the fix on) are mapped at 0x2000-0x3FFF in turn. The feeder writes nothing below 0x4000 (bank 1's state
+; through slot 6) and uses the game's stack no deeper than LD-BYTES does. It returns as the ROM's LD-BYTES leaves
+; an over-long load (SkoolKit's LoadTracer, every block; games/turrican_2.md "Tape start"): the block's data and
+; checksum byte at IX, IX past them, DE less their count, A 0, F 0x50 (Z, NC), B 0, C 0x7E, HL 0x0001, AF' 0x7E6D,
+; the border from BORDCR, interrupts on (the ROM's own EI), and the stack below SP as the ROM leaves it (05E6, 05CD, AF).
+F_PAGE  EQU 2                   ; bank 1's lower page (0xC000-0xDFFF while 7FFD pages bank 1)
+f_tab   EQU $C180               ; 3 x flag: the block's first 8K page, its length (data and checksum)
+b1_dums EQU $C1C0               ; 2 x (flag - 1): tc_dummy (the trainer off)
+b1_cnts EQU $C1E0               ; 2 x (flag - 1): the counters (the trainer on; the main block: tc_dummy)
+b1_plp  EQU $C200               ; pl_p's image (tape_init puts it in the screen)
+        ASSERT b1_tab + 8 * 13 <= f_tab
+        ASSERT b1_cnts == b1_dums + $20
+        ORG $C240
+feed_at:
+        DISP feed_at - $C000
+feed:   push de                 ; [SP-4]: DE as asked (the stub's 0xBFFF)
+        ld l,a                  ; A = the flag asked for
+        ld h,0
+        ld c,l
+        ld b,h
+        add hl,hl
+        add hl,bc
+        ld bc,f_tab - $C000
+        add hl,bc               ; HL = its entry (through slot 0)
+        ld a,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)               ; A = its first page, BC = its length
+        push bc                 ; [SP-6]: the length
+        push ix
+        pop de                  ; DE = the destination
+.page:  nextreg $51,a
+        ld hl,$2000
+        inc a
+        ex af,af'               ; the next page
+        ld a,b
+        cp $20
+        jr c,.last
+        push bc                 ; [SP-8]
+        ld bc,$2000
+        ldir
+        pop bc
+        ld a,b
+        sub $20
+        ld b,a
+        ex af,af'
+        jr .page
+.last:  ld a,b
+        or c
+        jr z,.copied
+        ldir
+.copied:
+        nextreg $51,$ff
+        push de
+        pop ix                  ; IX past the checksum byte
+        nextreg $56,F_PAGE      ; bank 1 at 0xC000-0xDFFF (the block is in place): plain_t2's old work
+        ld a,($4000)            ; the block's flag
+        rlca
+        rlca
+        rlca
+        ld l,a
+        ld h,b1_tab >> 8
+        ld (b1_ent),hl
+        ld hl,(BLOCK_JP)
+        ld (b1_orig),hl
+        ld hl,b1_p
+        ld de,PL_P_AT
+        ld b,PL_P_LEN
+.sw:    ld c,(hl)               ; pl_p into the screen, the screen's bytes into bank 1
+        ld a,(de)
+        ld (hl),a
+        ld a,c
+        ld (de),a
+        inc hl
+        inc de
+        djnz .sw
+        ld hl,PL_P_AT
+        ld (BLOCK_JP),hl        ; the handover to pl_p, through the prefix's copy
+        nextreg $56,0           ; bank 0 back (PL_7FFD)
+        ld a,(BORDCR)           ; SA/LD-RET: the border from BORDCR
+        and $38
+        rrca
+        rrca
+        rrca
+        out ($fe),a
+        pop bc                  ; the length
+        pop hl                  ; DE as asked
+        or a
+        sbc hl,bc
+        ex de,hl                ; DE = DE - the length
+        ld hl,$7E6D
+        push hl
+        pop af
+        ex af,af'               ; AF' 0x7E6D
+        ld hl,$0050
+        push hl                 ; [SP-4]: AF as SA/LD-RET pushes it
+        ld hl,$05CD
+        push hl                 ; [SP-6]: LD-8-BITS's return
+        ld hl,$05E6
+        push hl                 ; [SP-8]: LD-EDGE-2's
+        pop hl
+        pop hl
+        ld bc,$007E
+        ld hl,$0001
+        scf
+        jp f_exit               ; then the ROM's own exit: EI, JR C, POP AF, RET (0x054F)
+feed_end:
+        ENT
+        ASSERT feed_end <= $054B
+        SAVEBIN "t2_feed.bin",feed_at,feed_end+$C000-feed_at
+        ORG $C54B
+        DISP $054B
+f_exit: nextreg $50,$ff         ; the next fetch is the ROM's EI at 0x054F (SA/LD-RET's end): an interrupt finds the
+        ASSERT $ == $054F       ; ROM at 0x0038, as after a real load
+        ENT
+        SAVEBIN "t2_fexit.bin",$C54B,4
+
+; The tape start's PC (7FFD $11: bank 1 at 0xC000). The trainer choice (TRAINER_BYTE, the start's zero or the TRN1
+; POKE's 1) picks the counters (b1_cnts) or tc_dummy (b1_dums) for the handover table, the same instructions either
+; way (R); TRAINER_BYTE back to the start's zero; pl_p into the screen and the main block's handover at it (as the
+; TRN1 POKEs do). Then the start state exactly: tape_start() fills the registers' operands from the start's header
+; and lowers its R by INIT_FETCHES; the ROM's OUT (C),A / RET, POP BC / RET and POP AF / RET put bank 0 back and
+; enter 0x5DC0.
+        ORG $C600
+tape_init:
+        ld a,(TRAINER_BYTE)
+        and 1
+        rrca
+        rrca
+        rrca                    ; 0x20 with the trainer, else 0
+        add a,b1_dums & $FF
+        ld l,a
+        ld h,b1_dums >> 8
+        ld de,b1_tab + 8
+        ld b,12
+.tab:   ld a,(hl)               ; the entry's counter
+        ld (de),a
+        inc hl
+        inc de
+        ld a,(hl)
+        ld (de),a
+        inc hl
+        ld a,e
+        add a,7
+        ld e,a
+        djnz .tab
+        xor a
+        ld (TRAINER_BYTE),a
+        ld hl,b1_plp
+        ld de,PL_P_AT
+        ld bc,PL_P_LEN
+        ldir
+        ld hl,PL_P_AT
+        ld (BLOCK_JP),hl
+        ld hl,$5DC0
+        push hl
+init_af: ld hl,0
+        push hl
+        ld hl,$0554
+        push hl
+init_bc: ld hl,0
+        push hl
+        ld hl,$0cf6
+        push hl
+init_hl: ld hl,0
+init_de: ld de,0
+        ld bc,$7ffd
+        ld a,PL_7FFD
+        jp $1e7d
+init_end:
+        ASSERT init_end <= $C700
+        SAVEBIN "t2_init.bin",tape_init,init_end-tape_init
