@@ -274,7 +274,7 @@ do_sh:  ld hl,SITE_LOCAL_SHOW+3
         jp out
 .neg:   xor a
         ld (v_nspr),a
-        call hide
+        call hide_sprites
         jp out
 
 ; ---- the commit: every recorded figure out as sprites in draw order (the player and object tables merged by
@@ -343,7 +343,7 @@ do_cm:  ld hl,e_cm+3
         pop hl
         call fig
         jr .m
-.done:  call hide
+.done:  call hide_sprites
         ld a,(v_win)
         or a
         call nz,wait
@@ -938,7 +938,7 @@ spr:    ld a,(v_nspr)
         ret
 
 ; every sprite from v_nspr to the last shown hidden; v_shown = v_nspr
-hide:   ld a,(v_shown)
+hide_sprites: ld a,(v_shown)
         ld b,a
         ld a,(v_nspr)
         ld (v_shown),a
