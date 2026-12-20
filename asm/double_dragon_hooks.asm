@@ -728,9 +728,9 @@ plain_page:
         ORG $c000
 plain_enter:
         ld a,r                   ; eight gate fetches and this two-fetch LD
-        ld b,0
-        ld c,10+9
-        jr plain_save
+        ld bc,10+9               ; B = 0, C = the fetches
+        jp feed_check            ; a tape load (the feeder) or the trainer
+        ASSERT $ == $c008
 plain_first:
         ld a,r                   ; seven instead of eight on the first IRQ
         ld b,1
@@ -949,3 +949,262 @@ plain_work_end:
         ENT
 plain_size EQU plain_work_end-plain_work
         SAVEBIN "dd_plain.bin",$c000,$-$c000
+
+; The fix off's tape delivery (the owner's three layers, 2026-12-01): the
+; start serves every later tape block from the tape banks TAP1 fills, so
+; the plain NEX plays through all seven missions with no tape. Every ROM
+; LD-BYTES call in a served overlay or stage stub, and the opening
+; loader's three calls to its own $F02A reader, become CALL plain_gate as
+; the block arrives (mission 1's in the start). The gate's return address
+; tells a load (f_armed) from a trainer callback. Bank 1's upper page runs
+; the copy at 0000-1FFF, the block's page at 2000-3FFF.
+        ORG $e310
+feed_at:
+feed_check:                     ; bank 1 at C000: A = R, BC = the trainer's counts
+        ld (f_r+$e000),a
+        ld (f_hl+$e000),hl
+        ld (f_de+$e000),de
+        ld hl,4
+        add hl,sp
+        ld e,(hl)
+        inc hl
+        ld d,(hl)               ; DE = the gate CALL's return address
+        ld hl,f_armed+$e000
+        ld b,8
+.look:  ld a,(hl)
+        inc hl
+        cp e
+        ld a,(hl)
+        inc hl
+        jr nz,.next
+        cp d
+        jr z,.feed
+.next:  djnz .look
+        ld hl,(f_hl+$e000)
+        ld de,(f_de+$e000)
+        ld a,(f_r+$e000)
+        ld bc,10+9
+        jp plain_save
+.feed:  di
+        nextreg $50,3           ; this page at 0000 as well
+        jp feed
+feed_image:
+        DISP feed_image-$e000
+feed:   nextreg $56,0           ; bank 0 back at C000 (7FFD stays $11 until the ROM tail)
+        nextreg $57,1
+        push iy                 ; the game's stack, as the ROM's LD-BYTES uses it
+        push ix                 ; IX = the destination throughout
+        ld de,(f_de)            ; the length asked for
+        ld a,(f_pos)
+        ld c,a
+        ld a,(f_count)
+        ld b,a
+.find:  ld a,c                  ; the next block on the tape of that length
+        add a,a
+        add a,a
+        add a,a
+        ld l,a
+        ld h,0
+        push de
+        ld de,f_blocks
+        add hl,de
+        pop de
+        push hl
+        pop iy
+        ld a,(iy+0)
+        cp e
+        jr nz,.no
+        ld a,(iy+1)
+        cp d
+        jr z,.found
+.no:    call .step
+        djnz .find
+        pop ix                  ; none: the ROM's failed load (NC), nothing written
+        pop iy
+        pop bc
+        pop af
+        or a
+        jp .back
+.step:  inc c
+        ld a,(f_count)
+        cp c
+        ret nz
+        ld c,0
+        ret
+.found: call .step
+        push bc                 ; C = the next f_pos, written at the end
+        ld l,(iy+2)             ; its chunks: page, offset in the page, length
+        ld h,0
+        ld e,l
+        ld d,h
+        add hl,hl
+        add hl,hl
+        add hl,de
+        ld de,f_chunks
+        add hl,de
+        ld b,(iy+3)
+        push ix
+        pop de
+.chunk: push bc
+        ld a,(hl)
+        inc hl
+        nextreg $51,a
+        ld c,(hl)
+        inc hl
+        ld a,(hl)
+        inc hl
+        or $20
+        ld b,a                  ; BC = the source at 2000-3FFF
+        push hl
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        push hl
+        ld l,c
+        ld h,b
+        pop bc
+        ldir
+        pop hl
+        inc hl
+        inc hl
+        pop bc
+        djnz .chunk
+        nextreg $51,$ff
+        ld a,(iy+5)             ; its tape calls: point them at the gate
+        or a
+        jr z,.sited
+        ld b,a
+        ld e,(iy+6)
+        ld d,(iy+7)
+.site:  push bc
+        ld a,(de)
+        inc de
+        ld c,a
+        ld a,(de)
+        inc de
+        ld b,a
+        push ix
+        pop hl
+        add hl,bc
+        ld (hl),LOW plain_gate
+        inc hl
+        ld (hl),HIGH plain_gate
+        pop bc
+        djnz .site
+.sited: nextreg $57,3           ; this page at E000 too: the feeder's state is written there
+        pop bc
+        ld a,c
+        ld (f_pos+$e000),a
+        ld a,(iy+5)             ; arm the calls' returns
+        or a
+        jr z,.done
+        ld b,a
+        ld hl,f_armed+$e000
+        ld a,(iy+4)
+        or a
+        jr z,.list
+        ld hl,f_armed+$e000+8
+.list:  push hl
+        ld c,8
+.clr:   ld (hl),0
+        inc hl
+        dec c
+        jr nz,.clr
+        pop hl
+        ld e,(iy+6)
+        ld d,(iy+7)
+.arm:   push bc
+        ld a,(de)
+        inc de
+        ld c,a
+        ld a,(de)
+        inc de
+        ld b,a
+        push hl
+        push ix
+        pop hl
+        add hl,bc
+        inc hl
+        inc hl
+        ld b,h
+        ld c,l
+        pop hl
+        ld (hl),c
+        inc hl
+        ld (hl),b
+        inc hl
+        pop bc
+        djnz .arm
+.done:  ld e,(iy+0)             ; IX past the block and DE 0, as the ROM leaves them
+        ld d,(iy+1)
+        add ix,de
+        pop hl
+        pop iy
+        pop bc                  ; the game's BC
+        pop af
+        xor a
+        scf                     ; A 0 and carry: loaded (as the native loader)
+.back:  push af                 ; the 7FFD write in the ROM tail puts bank 0 back at C000-FFFF
+        ld hl,$0554             ; the ROM's POP AF / RET
+        push hl
+        push bc
+        ld hl,$0cf6             ; POP BC / RET
+        push hl
+        ld hl,(f_hl)
+        ld de,0
+        ld bc,$7ffd
+        ld a,$10
+        jp f_tail
+f_r:    db 0
+f_hl:   dw 0
+f_de:   dw 0
+f_pos:  db 0                    ; the table index of the next block on the tape
+f_count: db 0
+f_armed: ds 16                  ; returns of armed calls: 4 in the overlay, 4 at the stub / loader
+f_header: ds 16                 ; tape block 3's first 16 bytes (TAP1), the rewind's header
+f_blocks: ds 20*8               ; length, first chunk, chunks, list, calls, call offsets
+f_chunks: ds 48*5
+f_sites: ds 64
+feed_end:
+        ENT
+        ASSERT feed_end < $1e00
+        SAVEBIN "dd_feed.bin",feed_at,feed_end+$e000-feed_at
+        ORG $fe79
+        DISP $1e79
+f_tail: nextreg $50,$ff         ; the next fetch is the ROM's OUT (C),A / RET at 1E7D
+        ASSERT $ == $1e7d
+        ENT
+        SAVEBIN "dd_tail.bin",$fe79,4
+
+; The tape start's PC (7FFD $11: bank 1 at C000). The plain .nex builds
+; its start-up tail in the 88 bytes at $5B00, so the start keeps them
+; zero and this writes the gate at $5B54 instead. Then the start state
+; exactly: tape_start() fills the registers' operands from the start's
+; header and lowers its R by INIT_FETCHES; the ROM's OUT (C),A / RET,
+; POP BC / RET and POP AF / RET put bank 0 back and enter $EA9C.
+        ORG $e700
+tape_init:
+        ld hl,init_gate
+        ld de,plain_gate
+        ld bc,7
+        ldir
+        ld hl,$ea9c
+        push hl
+init_af: ld hl,0
+        push hl
+        ld hl,$0554
+        push hl
+init_bc: ld hl,0
+        push hl
+        ld hl,$0cf6
+        push hl
+init_hl: ld hl,0
+init_de: ld de,0
+        ld bc,$7ffd
+        ld a,$10
+        jp $1e7d
+init_gate: ds 7                 ; the gate's bytes (tape_start)
+init_end:
+        ASSERT init_end <= $e800
+        SAVEBIN "dd_init.bin",tape_init,init_end-tape_init

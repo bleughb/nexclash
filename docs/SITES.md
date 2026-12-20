@@ -24,7 +24,7 @@ How to start a new engine: docs/SITES_PLAYBOOK.md (skeleton in tools/templates/n
 `value` (`value`); each standard name allows only the kinds listed in vocabulary.json. `bytes` = what the UNPATCHED game holds
 at `addr`; `mask` (hex, same length; `ff` compare, `00` may vary, e.g. an absolute operand). A site needs at least 4
 compared bytes, a table 16: otherwise it identifies nothing and `accepts` refuses it. `bank` (0-7): addr & 0x3FFF is read
-from that RAM bank; required for a 128K site at 0xC000+, not allowed in a 48K table.
+from that RAM bank; required for a 128K site at 0xC000+, not allowed in a 48K table. Elsewhere (profiles, notes, tools) such an address is written `bank3:0xF000` (nexclash/bank128.py; B1 checks both).
 
 ## Use
 ```

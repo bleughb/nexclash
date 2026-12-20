@@ -520,14 +520,14 @@ CONTROLS = (997, 4999, 19997, 39989)   # T: the before side again with the inter
 
 
 def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None):
-    """-> shots (judge()). The plain build (or, without one, the original snapshot) and the sprite build run with the same
+    """-> shots (judge()). The plain build (or, without one, the original snapshot, 128K too) and the sprite build run with the same
     start keys and held keys (the pace report's inputs, not the recording) in the toolkit's simulator. The before side is
     taken at four frames; with a pass address (at: the `Pace pass`) the sprite build is taken when it has run that address
     as often as the before side had (the same game progress: a slower build is not on another screen at the same frame),
     within SLACK times the frames; from there, within frames/WINDOW frames, the frame whose attributes are closest to the
     before picture (a pass count is not a frame; the sprite layer and its colours are judged as they are). Without passes by then, the frame itself. A moment the build never reaches has no
     after picture ('after_scr' None)."""
-    from nexclash import looksbs, pacerun
+    from nexclash import bank128, looksbs, pacerun
     from nexclash.simrun import parse_keys
     from skoolkit.snapshot import Snapshot
     snap = Snapshot.get(str(snapshot))
@@ -542,7 +542,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
         if nex:
             sim, st, tap = booted(nex, snap.pc)
         else:
-            sim, st, tap = pacerun.original_sim(snapshot)[0], None, SpriteTap(None, None)
+            sim, st, tap = pacerun.original_sim(snapshot, allow128=True)[0], None, SpriteTap(None, None)   # 128K: its paging
         shots, near = [], []                         # near: the best frame so far in the window after the pass count is met
 
         def take(f, counts):
@@ -556,7 +556,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
                 due = n >= want[k]                   # the sprite build: by game progress
             if not due:
                 return False
-            scr = bytes(sim.memory[a] for a in range(0x4000, 0x5B00))
+            scr = bank128.shown_screen(sim, st)       # the screen on show: bank 7 while 7FFD bit 3 is set (128K)
             if want is not None and want[k]:         # a pass is not a frame: within WINDOW frames of the count, the frame
                 score = looksbs.attr_score(ref[k][1], scr)           # showing the original's screen (attributes only:
                 if not near or score > near[0][0]:                  # the sprite layer is judged as it is)
@@ -878,7 +878,7 @@ def drift_problems(at, frames=250):
         return Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0})
     st = {'nr': {0x15: 1}, 'nrlog': [], 'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1], 'sel': 0}
     keep = pacerun.original_sim, globals()['booted'], sk.Snapshot.__dict__['get']
-    pacerun.original_sim = lambda z: (game(False), None)
+    pacerun.original_sim = lambda z, **_: (game(False), None)
     globals()['booted'] = lambda nex, pc: (game(True), st, SpriteTap(None, st))
     sk.Snapshot.get = staticmethod(lambda p: type('S', (), {'pc': 0x8000, 'tstates': 0})())
     try:
@@ -914,7 +914,7 @@ def timing_rooms(build_colour, controls=None, frames=200):
             sim.memory[0x9100] = 0x30 if k.get('phase') == 19997 else 0x28
         return real_run(sim, *a, **k)
 
-    def original(z):
+    def original(z, **_):
         sim = game(0x28)
         sim.timed = True
         return sim, None

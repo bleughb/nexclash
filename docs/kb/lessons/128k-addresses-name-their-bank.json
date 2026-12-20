@@ -1,0 +1,36 @@
+{
+ "id": "lesson.128k-addresses-name-their-bank",
+ "kind": "pitfall",
+ "claim": "On 128K, an address at 0xC000+ names its bank (bank3:0xF000): one CPU address runs code in two banks. The snapshot alone (stack, BANKM) does not prove a mid-swap save: confirm by replay.",
+ "limit": "swap_state is evidence, not proof; a game that keeps no BANKM copy gives a false lead.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-20: a 128K reference game ran different code at 45 addresses of 0xC000+ in banks 1 and 3 within 400 frames; its BANKM byte disagreed with 7FFD (the game keeps no BANKM); a snapshot known to hold parked code was not flagged by its stack.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "facts": {
+  "machine": "128K"
+ },
+ "words": [
+  "128K",
+  "bank",
+  "0xC000",
+  "mid swap",
+  "BANKM",
+  "sites table"
+ ],
+ "enforced_by": [
+  "nexclash/bank128.py",
+  "tools/runner.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A0",
+  "B1"
+ ]
+}
