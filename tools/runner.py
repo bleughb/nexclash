@@ -1292,6 +1292,15 @@ def _park_question(ctx, questions, rescan=False):
     raise e
 
 
+OLD_PACE_PARK = re.compile(r'pace ratio (\d+\.\d+) below the (?:threshold|minimum)')
+
+
+def old_pace_park(parked):
+    """A191: the pace of a park raised for a slow build (before bulk made it a fix), else None."""
+    m = OLD_PACE_PARK.search(parked or '')
+    return float(m.group(1)) if m else None
+
+
 def _rescan_clears(ctx):
     """A bulk A1 question park from the notes' words: True when the notes, scanned again, raise no question now."""
     try:
@@ -3512,6 +3521,13 @@ def cmd_check(a, stages):
         if result == 'PASS' and run.pop('session', None):          # the next stage is a fresh session: it states its own
             save(a.dir, run)
         return code
+    pace_park = old_pace_park(run['parked']) if run.get('mode') == 'bulk' else None
+    if pace_park is not None:                    # A191: a pace park from before the pace-fix rule; bulk clears it itself
+        _speed_flag(dict(context(a.dir, run, stages, stage), run=run), pace_park, 'the parked measurement')
+        run['parked'] = run['question'] = run['rescan'] = None
+        save(a.dir, run)
+        print('UNPARKED %s: pace %.2f below the minimum is a fix the run makes, never a question (bulk): `- Speed revisit:` '
+              'written, the run goes on' % (stage, pace_park))
     if run['parked'] and run.get('rescan') and _rescan_clears(context(a.dir, run, stages, stage)):
         run['parked'] = run['question'] = run['rescan'] = None                     # reworded notes: the question is gone (A176)
         save(a.dir, run)
@@ -4494,6 +4510,16 @@ def selfcheck_bulk():
         want('UNPARKED' not in b1_.getvalue() and 'UNPARKED A1' in b2_.getvalue(),
              'A176: a words park did not hold while the words park, or held after they were reworded: %r' % b2_.getvalue()[:200])
         save(rd, dict(load(rd), parked=None, question=None, rescan=None))
+        open(notes, 'w', encoding='utf-8').write(plan % 'colour differs')
+        # A191: a bulk pace park from before the pace-fix rule is cleared by `check` itself, with the speed revisit line
+        save(rd, dict(load(rd), parked='question for the owner at A1: look: pace ratio 0.90 below the threshold 0.95', question=True))
+        b3_ = io.StringIO()
+        with contextlib.redirect_stdout(b3_):
+            main(['-d', rd, 'check'], stages=rescan)
+        want('UNPARKED A1: pace 0.90' in b3_.getvalue() and (load(rd).get('speed_revisit') or {}).get('pace') == 0.9
+             and bulkmode.REVISIT in open(notes, encoding='utf-8').read() and old_pace_park('look: pace ratio 0.97 below the minimum 0.95') == 0.97
+             and old_pace_park('look: is the boss a sprite?') is None, 'A191: an old bulk pace park was not cleared: %r' % b3_.getvalue()[:300])
+        save(rd, dict(load(rd), parked=None, question=None, rescan=None, speed_revisit=None))
         open(notes, 'w', encoding='utf-8').write(plan % 'colour differs')
         # check: a park is exit 4, journaled, held on the next check and `next`; unpark clears it
         fake = {'A1': Stage('A1', lambda c: [Step('planted question', fn=lambda c2: _park_question(c2, ['is the boss a sprite?']))],
