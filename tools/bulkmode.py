@@ -258,7 +258,7 @@ def put_revisit(notes, line):
     return '\n'.join(r for r in rows if not r.lstrip().startswith('- ' + REVISIT + ':'))
 
 
-OWNER_FAIL = re.compile(r'(?i)^\W*(?:fail(?:s|ed)?|no\b|not (?:ok|right|correct|good)|wrong|redo|back to b2)')
+OWNER_FAIL = re.compile(r'(?i)^\W*(?:fail(?:s|ed)?|no\b(?!\s+(?:action|change|issue|problem|fault)s?\b)|not (?:ok|right|correct|good)|wrong|redo|back to b2)')
 
 
 def owner_look(notes, answer_ok):
@@ -1425,6 +1425,9 @@ def selfcheck():
          'a shape outline in the paper colour judged wrong')
     bare = {'frame': 300, 'before_scr': redscr, 'before_pic': before, 'after_scr': redscr,
             'after_pic': looksbs.draw_layer(looksbs.ula_picture(redscr), block), 'layer': block}
+    want(owner_look_failed('2026-12-21, no, the outline is missing') and owner_look_failed('2026-12-21, wrong colours')
+         and not owner_look_failed('2026-12-21, no action, please submit game') and not owner_look_failed('2026-12-21, Look passes'),
+         'owner look words: "no action" is a pass, "no, ..." a fail')
     want(any('no mask surround' in x for x in judge_items([bare], 1.0, {})[0]['c'])
          and not any('no mask surround' in x for x in judge_items([bare], 1.0, {}, see_through=True)[0]['c']),
          'the look passed a figure with no mask surround: %r' % judge_items([bare], 1.0, {})[0]['c'])
