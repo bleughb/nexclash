@@ -111,5 +111,218 @@
    "status": "pass",
    "build": "8a8d25d8"
   }
- ]
+ ],
+ "finish_proof": {
+  "made": "2026-12-20",
+  "from": [
+   {
+    "name": "deathchase_1983_micromega_16k.rzx",
+    "md5": "790ff5cd4117c85019ac72047aa3e31c"
+   }
+  ],
+  "build": {
+   "plain": "542a22e3b1dad2cb448729876a97b87d",
+   "sprites": "8a8d25d8a3d40fca196a7e58b55d13d8"
+  },
+  "limits": {
+   "states": 6,
+   "frames": 500,
+   "total": 2400
+  },
+  "sites": {
+   "recording": 3,
+   "proof": 3,
+   "of": 3
+  },
+  "pack": {
+   "name": "deathchase_1983_micromega_16k_finish_proof.tar.xz",
+   "md5": "0f430dda4c3097358610da3a9b8bc420",
+   "path": "deathchase_1983_micromega_16k/deathchase_1983_micromega_16k_finish_proof.tar.xz",
+   "bytes": 8148
+  },
+  "states": [
+   {
+    "name": "deathchase_1983_micromega_16k_fp1.z80",
+    "md5": "d46232133f24e17d2f92ef3fea66c0e0",
+    "from": "deathchase_1983_micromega_16k.rzx",
+    "at": 1673,
+    "frames": 500,
+    "keys": "wait 38, 0 1, wait 10, 0 1, wait 10, 0 1, wait 10, 0 1, wait 9, 0 1, wait 10, 0 1, wait 10, 9 1, wait 7, 9 1, wait 5, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 44, 9 1, wait 8, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 26, 1+9 1, wait 5, 1+9 1, wait 4, 0 1, wait 4, 0 1, wait 98",
+    "hashes": [
+     "e5f448f86d9b",
+     "304d0b7d931b",
+     "6e7c8e446783",
+     "45c199295ba0",
+     "28abb79578a8"
+    ]
+   },
+   {
+    "name": "deathchase_1983_micromega_16k_fp2.z80",
+    "md5": "fae2fa5d8d3d8f0fef919b4b8bdcb0ea",
+    "from": "deathchase_1983_micromega_16k.rzx",
+    "at": 4978,
+    "frames": 500,
+    "keys": "wait 38, 0+1 1, wait 10, 0+1 1, wait 10, 1+9 1, wait 7, 1+9 1, wait 5, 0 1, wait 5, 0 1, wait 4, 0 1, wait 5, 0 1, wait 4, 0 1, wait 5, 0 1, wait 4, 0+9 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 4, 1 1, wait 4, 1 1, wait 5, 9 1, wait 4, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 0 1, wait 5, 0 1, wait 4, 0 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 0 1, wait 4, 0 1, wait 5, 0 1, wait 4, 0 1, wait 4, 0 1, wait 5, 0 1, wait 45, 0 1, wait 9, 0 1, wait 10, 0 1, wait 3",
+    "hashes": [
+     "55ed5e42fe6d",
+     "562c2b537721",
+     "93bdc44f3d7b",
+     "65edde04e27d",
+     "ba43d9120408"
+    ]
+   },
+   {
+    "name": "deathchase_1983_micromega_16k_fp3.z80",
+    "md5": "9eb5555f9605b87f8a78de555a37ffcc",
+    "from": "deathchase_1983_micromega_16k.rzx",
+    "at": 3133,
+    "frames": 500,
+    "keys": "wait 36, 9 1, wait 7, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 5, 1 1, wait 4, 1 1, wait 5, 0+9 1, wait 4, 0+9 1, wait 4, 0+9 1, wait 5, 0+9 1, wait 4, 0+9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 1 1, wait 5, 1 1, wait 4, 9 1, wait 5, 9 1, wait 4, 9 1, wait 4, 9 1, wait 45, 9 1, wait 7, 1 1, wait 8, 1 1, wait 7, 1 1, wait 7, 1 1, wait 8, 1 1, wait 7, 1 1, wait 7, 1 1, wait 8, 1 1, wait 7, 1 1, wait 7, 1 1, wait 8",
+    "hashes": [
+     "5f1454ff15a0",
+     "1a7567221a20",
+     "619c2f8196df",
+     "5e5c051b81dc",
+     "39c33cc29c9e"
+    ]
+   },
+   {
+    "name": "deathchase_1983_micromega_16k_fp4.z80",
+    "md5": "bba0ce9df98aa30cc59964cba3e01301",
+    "from": "deathchase_1983_micromega_16k.rzx",
+    "at": 586,
+    "frames": 500,
+    "keys": "wait 38, 1 1, wait 10, 1 1, wait 10, 1 1, wait 10, 1 1, wait 9, 1 1, wait 10, 1 1, wait 10, 1 1, wait 10, 1 1, wait 10, 0 1, wait 10, 0 1, wait 9, 0 1, wait 10, 0 1, wait 10, 0 1, wait 10, 0 1, wait 10, 0 1, wait 9, 0 1, wait 10, 9 1, wait 8, 9 1, wait 4, 9 1, wait 5, 9 1, wait 5, 0 1, wait 4, 0 1, wait 5, 0 1, wait 4, 0 1, wait 5, 0 1, wait 4, 0 1, wait 5, 0 1, wait 5, 0 1, wait 4, 0 1, wait 5, 0 1, wait 4, 0 1, wait 5, 0 1, wait 4, 0 1, wait 5, 0 1, wait 190",
+    "hashes": [
+     "61e8ddd4903c",
+     "de9b964a4b7e",
+     "c6ff23d2d4c7",
+     "e58e25cbd24c",
+     "262decdf3962"
+    ]
+   }
+  ],
+  "expect": {
+   "checks": {
+    "visible colour cells": [
+     "pass",
+     null
+    ],
+    "negative controls": [
+     "pass",
+     12
+    ],
+    "rom_paths": [
+     "pass",
+     null
+    ]
+   },
+   "report": {
+    "Verify: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "Verify: pass ends # (# hiding a bike)": [
+     241,
+     120
+    ],
+    "Verify: column loops #": [
+     6974
+    ],
+    "Verify: bike calls # (small #": [
+     306,
+     279
+    ],
+    "Verify: large #)": [
+     27
+    ],
+    "Verify: clear calls #": [
+     11
+    ],
+    "Verify: # memory bytes and # sprite pixels compared": [
+     90018,
+     5021952
+    ],
+    "Verify: first hook frame #": [
+     4
+    ],
+    "Verify: frames with sprites shown #": [
+     1384
+    ],
+    "Verify: sprites shown at the end #": [
+     4
+    ],
+    "Verify: hook T over the original #": [
+     5253353
+    ],
+    "Verify: figure sprite never shown: # failures over # frames": [
+     15441,
+     1343
+    ],
+    "Verify: tree pixels not masked: # failures over # frames": [
+     7776,
+     1343
+    ],
+    "Verify: ink bit # dropped: # failures over # frames": [
+     8,
+     2717,
+     1343
+    ],
+    "Verify: second bike never hidden by the pass: # failures over # frames": [
+     3457,
+     1343
+    ],
+    "Verify: clear hides one sprite: # failures over # frames": [
+     350,
+     1343
+    ],
+    "Verify: drawer gets a wrong register: # failures over # frames": [
+     7658,
+     1343
+    ],
+    "Verify: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "Verify: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "Verify: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "Unit: # cases": [
+     98
+    ],
+    "Negative: # of # caught": [
+     12,
+     12
+    ],
+    "ROM paths: deathchase_1983_micromega_16k.nex: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "ROM paths: # ROM bytes used": [
+     2112
+    ],
+    "ROM paths: deathchase_1983_micromega_16k.nex: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "ROM paths: deathchase_1983_micromega_16k.nex: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "ROM paths: deathchase_1983_micromega_16k.nex: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "ROM paths: deathchase_1983_micromega_16k_sprites.nex: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "ROM paths: deathchase_1983_micromega_16k_sprites.nex: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "ROM paths: deathchase_1983_micromega_16k_sprites.nex: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "ROM paths: deathchase_1983_micromega_16k_sprites.nex: finish_proof_4.rzx # frames": [
+     500
+    ]
+   }
+  }
+ }
 }

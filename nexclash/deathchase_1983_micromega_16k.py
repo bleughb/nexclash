@@ -662,7 +662,10 @@ def auto(a, z80, name, out, say):
         visiblecheck.report(runchecks.RUN, 'every set pixel of each cell the bike drawer drew: the top sprite pixel there '
                             '(patched layer) or the ULA ink; a tree pixel in the bike colour where the original painted the '
                             'cell counts', cc['visible cells checked'], cc['visible cells still figure-coloured'],
-                            cc['visible cells figure-coloured in the original'])
+                            cc['visible cells figure-coloured in the original'],
+                            '' if cc['visible cells figure-coloured in the original'] else
+                            'no bike in this recording was drawn over tree pixels in a cell the drawer paints (short '
+                            'windows); the check still counts every patched cell, and the whole recording has such cells')
         nstop = max(cc['first hook frame'], cc['first clear frame']) + 300      # not-address: frames past both firsts
         for n, b in negative_patches(patch):
             nc, nex_ = verify(b, r, stop=nstop)
