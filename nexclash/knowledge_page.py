@@ -80,6 +80,10 @@ def missing(name, files, read, why=None):
     if left:
         return ('%s still holds %d template prompt(s), e.g. %s: write what happened in their place (nothing new: "[none: why]").'
                 % (rel, len(left), left[0]))
+    state = next((x for x in text.splitlines()[:60] if re.match(r'(Stage|State):', x) and 'RESUME.md' in x), None)
+    if state:
+        return ('%s: its Stage line points at RESUME.md, which stays in your runner folder and never reaches the maintainer: '
+                'write where the work stands (what passed, what is open) in that line instead.' % rel)
     if why is not None and not STOPPED.search(text) and not why.strip():
         return '%s needs one line saying why the work stopped: "Stopped: <why>" (or pass --note).' % rel
     return None

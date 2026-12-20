@@ -6,6 +6,8 @@ Each rule exists because the fault reached main once and was only found by runni
   fork      a process pool forced to 'fork' (get_context('fork') / set_start_method('fork')): it does not exist on
             Windows. Write `'fork' if 'fork' in multiprocessing.get_all_start_methods() else 'spawn'`, or 'spawn'.
   sjasm     sjasm.bundled() called directly: it is the Linux binary only. Use sjasm.find() (tools/sjasmplus/sjasm.py).
+  sjasmrun  [sjasm.find(), ...] built by hand: a Windows path reaches sjasmplus with backslashes, it warns, and builds
+            that treat a warning as an error fail on Windows only. Use sjasm.run([...]) (forward-slash paths).
   tempfile  NamedTemporaryFile without delete=False: Windows cannot reopen the file by name while it is open.
             Use tempfile.TemporaryDirectory, or delete=False and remove the file yourself.
   import    `from .module import name` / `module.name` where the nexclash module or the name does not exist.
@@ -63,9 +65,13 @@ def _const(node, value):
 
 
 def local_rules(rel, tree):
-    """fork, sjasm, tempfile -> [(rule, rel, line, message)]"""
+    """fork, sjasm, sjasmrun, tempfile -> [(rule, rel, line, message)]"""
     out = []
     for x in ast.walk(tree):
+        if isinstance(x, ast.List) and x.elts and isinstance(x.elts[0], ast.Call) and _called(x.elts[0]) == 'find' \
+                and isinstance(x.elts[0].func, ast.Attribute) and isinstance(x.elts[0].func.value, ast.Name) \
+                and x.elts[0].func.value.id == 'sjasm' and not rel.startswith(SJASM_OK):
+            out.append(('sjasmrun', rel, x.lineno, '[sjasm.find(), ...]: Windows paths keep backslashes, use sjasm.run([...])'))
         if not isinstance(x, ast.Call):
             continue
         name = _called(x)
@@ -255,6 +261,8 @@ def selfcheck():
         ('fork', "import multiprocessing\nmultiprocessing.set_start_method(method='fork')\n",
          "import multiprocessing\nmultiprocessing.set_start_method('spawn')\n"),
         ('sjasm', "from tools.sjasmplus import sjasm\nsjasm.bundled()\n", "from tools.sjasmplus import sjasm\nsjasm.find()\n"),
+        ('sjasmrun', "import subprocess\nimport sjasm\nsubprocess.run([sjasm.find(), 'a.asm'])\n",
+         "import sjasm\nsjasm.run(['a.asm'])\n"),
         ('tempfile', "import tempfile\ntempfile.NamedTemporaryFile(suffix='.z80')\n",
          "import tempfile\ntempfile.NamedTemporaryFile(suffix='.z80', delete=False)\n"),
         ('import', "from .nolib import f\n", "from .lib import f\n"),

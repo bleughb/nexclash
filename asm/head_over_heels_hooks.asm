@@ -1201,8 +1201,11 @@ h_xor:
         nop                     ; balances the ordinary continuation JP
         ret
 h_clear:
+        ; Site A279 (fill with E), not A277 (zero fill): A277's own LD E,0
+        ; falls into it, and key redefinition calls A279 directly with E=FF.
+        ; A JP at A277 put its high byte at A279. No LD E,0 here, and no NOP
+        ; in its place: every replayed instruction counts in R.
         COLUMN_ENTER 7
-        ld e,0
 .byte: ld (hl),e
         inc hl
         dec bc

@@ -1,0 +1,31 @@
+{
+ "id": "lesson.stream-4bit-patterns-no-buffer",
+ "kind": "method",
+ "claim": "CLAIM (to test): 4-bit sprites made from 1-bit graphics each frame: make each byte as II xor (NTAB[b] and (PP xor II)) and OUT it straight to port 0x5B; cheaper than a buffer plus OTIR when images are not reused.",
+ "limit": "One game so far (Zynaps, 16 x 8 pairs, about 19 a render); an image cache by graphic and colour hit only 40-51% there, so dismiss in favour of a cache where figures repeat unchanged.",
+ "evidence": [
+  {
+   "game": "games/zynaps.md",
+   "text": "Streaming with a colour cache, per-row stamps and code-held constants: 193.5k -> 79k T a render, JNext pace 0.8352 -> 0.9549, picture and colour checks identical over 20000 frames.",
+   "quote": "193.5k -> 79k T a render, JNext 0.8352 -> 0.9549",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "sprites",
+  "4-bit",
+  "pattern",
+  "streaming",
+  "OTIR",
+  "nibble table",
+  "speed"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

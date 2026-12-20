@@ -40,7 +40,6 @@ import hashlib
 import json
 import os
 import re
-import subprocess
 import sys
 import tempfile
 
@@ -115,7 +114,7 @@ def level_blocks(wb):
 def _sjasm():
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'sjasmplus'))
     import sjasm
-    return sjasm.find()
+    return sjasm
 
 
 def assemble(src, out, defs, wd, raw_defs=None):
@@ -126,7 +125,7 @@ def assemble(src, out, defs, wd, raw_defs=None):
         s = s.replace('%s = %d' % (k, 1 if k == 'STAGEF' else 0), '%s = %d' % (k, v), 1)
     g = os.path.join(wd, 'gen_' + out + '.asm')
     open(g, 'w').write(s)
-    r = subprocess.run([_sjasm(), '--nologo', '--msg=war', '--inc=' + ASM, '--sym=%s.sym' % out, g], cwd=wd, capture_output=True, text=True)
+    r = _sjasm().run(['--nologo', '--msg=war', '--inc=' + ASM, '--sym=%s.sym' % out, g], cwd=wd, capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError('sjasmplus %s:\n%s' % (src, r.stdout + r.stderr))
     syms = {m[1]: int(m[2], 16) for m in re.finditer(r'(?m)^([A-Za-z_]\w*):\s+EQU\s+0x([0-9A-Fa-f]+)',
@@ -137,8 +136,8 @@ def assemble(src, out, defs, wd, raw_defs=None):
 def loader_code(wd):
     """The stage 1 loader (asm/new_zealand_story_loader.asm), org 0x0100 of page 22."""
     out = os.path.join(wd, 'loader.bin')
-    r = subprocess.run([_sjasm(), '--nologo', '--zxnext', '--raw=' + out, '-DCV=0x%02X' % CV, '-DBCV=0x%04X' % BCV,
-                        os.path.join(ASM, 'new_zealand_story_loader.asm')], cwd=wd, capture_output=True, text=True)
+    r = _sjasm().run(['--nologo', '--zxnext', '--raw=' + out, '-DCV=0x%02X' % CV, '-DBCV=0x%04X' % BCV,
+                      os.path.join(ASM, 'new_zealand_story_loader.asm')], cwd=wd, capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError('sjasmplus loader:\n%s' % (r.stdout + r.stderr))
     return open(out, 'rb').read()

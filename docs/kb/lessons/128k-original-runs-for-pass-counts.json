@@ -1,0 +1,35 @@
+{
+ "id": "lesson.128k-original-runs-for-pass-counts",
+ "kind": "method",
+ "claim": "A 128K original runs in the simulator with its 7FFD paging for pass counts and look pictures; its pace stays the emulator meter's, the default for 128K. Refusing it hid wrong start keys until a build existed.",
+ "limit": "48K frame length, no contention: pass counts and pictures only, never a pace ratio.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-20 rex: original 58 passes of the pass address, build 56, with the right keys; with keys that stop at a confirm screen the original alone fails at once (0 passes), no build needed.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "facts": {
+  "machine": "128K"
+ },
+ "words": [
+  "128K",
+  "dry run",
+  "pace",
+  "emulator meter",
+  "7FFD",
+  "start keys"
+ ],
+ "enforced_by": [
+  "nexclash/pacerun.py",
+  "tools/runner.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

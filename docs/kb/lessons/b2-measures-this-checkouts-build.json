@@ -1,0 +1,32 @@
+{
+ "id": "lesson.b2-measures-this-checkouts-build",
+ "kind": "pitfall",
+ "claim": "Measure the build of the code being checked: B2 took pace and pictures from B1's out/ and passed a stale build. It now copies the verify run's build there first; undo a wrong pass with `runner.py back`, not by editing RUN.json.",
+ "limit": "The copy is the verify run's newest folder; a verify run made by hand elsewhere is not seen.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Batch run 2026-12-19, seven games: Nebulus passed B2 on the B1 build left in out/; a recheck after rebuilding out/ gave pace 0.99 and passed. The run state was moved back by hand, with no journal line.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "stale build",
+  "out folder",
+  "B2",
+  "pace",
+  "look",
+  "back",
+  "wrong pass"
+ ],
+ "enforced_by": [
+  "tools/runner.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

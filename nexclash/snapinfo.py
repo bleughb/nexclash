@@ -67,6 +67,14 @@ def inspect(path):
         facts.append(('7FFD', '0x%02X: ROM %d (%s), bank %d at C000, screen %s%s' % (
             p, (p >> 4) & 1, '48K BASIC' if p & 16 else '128K editor', p & 7, 'shadow (7)' if p & 8 else 'normal (5)',
             ', paging LOCKED' if p & 32 else '')))
+        from .bank128 import swap_state
+        sw = swap_state(s)
+        facts.append(('Banks', 'stack returns to 0xC000+ with a CALL before them, by bank: %s; BANKM %s' % (
+            ', '.join('%d: %d' % kv for kv in sorted(sw['stack'].items())) or 'none',
+            'agrees or unused' if sw['bankm'] is None else 'says bank %d' % sw['bankm'])))
+        if sw['mid_swap'] or sw['bankm'] is not None:
+            warn.append('snapshot may be taken mid bank swap: %s. Name 0xC000+ addresses by bank (bankN:0xADDR) and read '
+                        'them through bank128.view(snap, BANK)' % '; '.join(sw['why']))
         if not p & 16:
             warn.append('ROM 0 (128K editor) selected: the Next has no ROM 0 image for the patched build '
                         '(alt ROM image 0 is not filled) - run to a point where the game selects ROM 1')

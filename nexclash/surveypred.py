@@ -7,7 +7,10 @@ Conservative (STANDARD 5): a value is stated only when the counts prove it over 
 "unknown" with the counts, for the agent's probe.
   exec.game_reads_r                false: no ED 5F (LD A,R) byte pair in RAM at the start and end of every
                                    replayed episode, and none executed. Anything else: unknown (that R is
-                                   read is not that play depends on it: true stays manual).
+                                   read is not that play depends on it: true stays manual). The basis says
+                                   what follows each LD A,R that ran (r_flag_pcs: a sign / bit-7 test, so R
+                                   bit 7 is a flag and hooks must keep R; r_random_pcs: AND n) and the LD R,A
+                                   that ran (ld_r_a_pcs); survey.md's "R register" line states it.
   mem.hook_page_slot_free          true: a slot 2-5 the interrupt handler never read, wrote or ran, over
                                    every recording replayed whole; false: the handler touched all of 2-5.
   render.paints_figure_attributes  false: no attribute byte (0x5800-0x5AFF, bank 7 too) written in the
@@ -27,6 +30,8 @@ as leads, not a fact: a read followed by a branch is often a branch on another r
 Game-independent; no game's dependency (docs/records): changing it re-verifies nothing.
 """
 import collections
+
+from . import codescan
 
 MEASURED = ('exec.game_reads_r', 'mem.hook_page_slot_free', 'render.paints_figure_attributes',
             'render.composition.xor', 'render.target.back_buffer')
@@ -86,6 +91,8 @@ class Tracker:
     def __init__(self):
         self.sim, self.episodes, self.ram_ldar = None, 0, []
         self.ldar_run = collections.Counter()           # pc -> LD A,R executions
+        self.r_kind = {}                                # pc -> what follows LD A,R there (codescan.r_use: flag / random / other)
+        self.ldra_run = collections.Counter()           # pc -> LD R,A executions (the game writes R)
         self.attr = 0
         self.k, self.mk, self.frame, self.raw = 0, 0, 0, None     # instructions: all / outside the handler
         self.ring = [0] * RING                          # last PCs (spin test)
@@ -228,6 +235,10 @@ class Tracker:
             o2 = m[(pc + 1) & 0xFFFF]
             if o2 == 0x5F:
                 self.ldar_run[pc] += 1
+                if pc not in self.r_kind:
+                    self.r_kind[pc] = codescan.r_use(m, pc)
+            elif o2 == 0x4F:
+                self.ldra_run[pc] += 1
             elif o2 & 0xC7 == 0x40 and not R[3] & 1:
                 self.pin = INREG[(o2 >> 3) & 7]
             elif o2 & 0xC7 == 0x41 and not R[3] & 1:
@@ -338,6 +349,8 @@ def counts(tr, isr, frames, recordings, whole):
     """-> the survey.json `measured` block: tr a finished Tracker, isr an isrinfo.IsrTracker."""
     return {'frames': frames, 'recordings': recordings, 'whole': bool(whole), 'episodes': tr.episodes,
             'ld_a_r_in_ram': tr.ram_ldar, 'ld_a_r_run': {str(k): v for k, v in sorted(tr.ldar_run.items())},
+            'r_uses': {str(k): v for k, v in sorted(getattr(tr, 'r_kind', {}).items())},
+            'ld_r_a_run': {str(k): v for k, v in sorted(getattr(tr, 'ldra_run', {}).items())},
             'interrupts_accepted': isr.count, 'isr_slots': {str(k): ''.join(sorted(v)) for k, v in sorted(isr.slots.items())},
             'attr_writes': tr.attr,
             'pace': dict(sorted(tr.pace.items())), 'spin_at_poll_loops': _spin_polled(tr.loops),
@@ -386,8 +399,8 @@ def measure(m):
 
     ram, run = m.get('ld_a_r_in_ram') or [], m.get('ld_a_r_run') or {}
     say('exec.game_reads_r', False if rec and ram and not any(ram) and not run else 'unknown',
-        {'ld_a_r_in_ram_per_episode_start_end': ram, 'ld_a_r_executed': sum(run.values()),
-         'ld_a_r_pcs': sorted(int(k) for k in run)[:8]})
+        dict({'ld_a_r_in_ram_per_episode_start_end': ram, 'ld_a_r_executed': sum(run.values()),
+              'ld_a_r_pcs': sorted(int(k) for k in run)[:8]}, **r_basis(m)))
     used = sorted(int(k) for k in m.get('isr_slots', {}))
     free = [s for s in SLOTS if s not in used]
     say('mem.hook_page_slot_free', True if free and rec and m.get('whole') else False if not free else 'unknown',
@@ -405,6 +418,17 @@ def measure(m):
         bb = False
     say('render.target.back_buffer', bb, {k: d[k] for k in ('copies', 'same', 'fresh')} if d else {'counted': False})
     return out
+
+
+def r_basis(m):
+    """What the replay saw done with R (codescan.r_use at each LD A,R that ran; LD R,A that ran): a flag read (sign / bit 7)
+    makes R pace-critical, so hooks must keep it. {} for counts that predate these fields."""
+    uses, ldra = m.get('r_uses'), m.get('ld_r_a_run')
+    if uses is None and ldra is None:
+        return {}
+    pcs = lambda k: sorted(int(a) for a, v in (uses or {}).items() if v == k)[:8]
+    return {'r_flag_pcs': pcs('flag'), 'r_random_pcs': pcs('random'), 'r_other_pcs': pcs('other'), 'r_dead_pcs': pcs('dead'),
+            'ld_r_a_pcs': sorted(int(k) for k in (ldra or {}))[:8], 'r_pace_critical': bool(pcs('flag'))}
 
 
 HIGH, LOW, MIN_COPIES = 0.80, 0.25, 10000      # back buffer: share of copies from a stable written source
@@ -536,4 +560,12 @@ def selfcheck():
     t.finish()
     if dict(t.ldar_run) != {0x8000: 1} or t.attr != 1 or t.ram_ldar != [1]:
         bad.append('surveypred: tracker %s %d %s' % (dict(t.ldar_run), t.attr, t.ram_ldar))
+    t = Tracker()                                                       # LD A,R; RET M (a flag), LD R,A
+    t.sim = type('S', (), {'memory': [0] * 0x8000 + [0xED, 0x5F, 0xF8, 0xED, 0x4F] + [0] * 0x7FFB, 'registers': [0] * 28})()
+    t.before(0x8000)
+    t.before(0x8003)
+    c = counts(t, type('I', (), {'count': 0, 'slots': {}})(), 2, 1, True)
+    b = {x['predicate']: x['basis'] for x in measure(c)}['exec.game_reads_r']
+    if c['r_uses'] != {'32768': 'flag'} or c['ld_r_a_run'] != {'32771': 1} or not b.get('r_pace_critical') or b['ld_r_a_pcs'] != [0x8003]:
+        bad.append('surveypred: R use %s %s %s' % (c['r_uses'], c['ld_r_a_run'], b))
     return bad

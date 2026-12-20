@@ -52,6 +52,15 @@ def asm_name(name):
     return 'SITE_' + name.upper().replace('.', '_')
 
 
+
+def machine_of(snap):
+    """'48K' / '128K' of a SkoolKit snapshot (.machine) or of the converter's own (.is128): a site check from a build step
+    reported "machine: None" for a good 48K dump (seen in bulk runs)."""
+    m = getattr(snap, 'machine', None)
+    if m is None and hasattr(snap, 'is128'):
+        m = '128K' if snap.is128 else '48K'
+    return m
+
 class Table:
     def __init__(self, data, directory=DIR):
         self.data = data
@@ -104,7 +113,7 @@ class Table:
         """-> mismatches [(name, expected, found)]; a table without machine, a snapshot without machine or of another
         type, a table too weak to identify anything: reported as 'machine' / 'table'."""
         out = []
-        sm = getattr(snap, 'machine', None)
+        sm = machine_of(snap)
         if self.machine not in ('48K', '128K'):
             out.append(('machine', 'table declares none', str(sm)))
         elif sm != self.machine:

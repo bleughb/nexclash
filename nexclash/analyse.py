@@ -167,6 +167,20 @@ def analyse(prof, rzx_path, z80_sp, stop=None, progress=None):
     finally:
         rzxplay.Simulator, rzxplay.CSimulator = old
     REG[0] = None
+    out = access_result(RD, WR, RD128 if is128 else None, WR128 if is128 else None, RBW128 if is128 else None, z80_sp)
+    out.update({
+        'events': {'%s (%s)' % k if isinstance(k, tuple) else k: n for k, n in sorted(c.items(), key=str)},
+        'writes_where_screens_differ': [(pc, cls, n) for (pc, cls), n in diffw.most_common(8)],
+        'reads_where_screens_differ': diffr.most_common(6),
+        'virtual_read_needed': c['PIXEL TESTS THAT DEPEND ON THE PLAYER'] > 0,
+        'self_modified_sites': c['WRITES TO PATCH SITES']})
+    return out
+
+
+def access_result(RD, WR, RD128, WR128, RBW128, z80_sp):
+    """The access-scan part of analyse()'s result from its flags (RD / WR by CPU address; 128K: RD128 / WR128 / RBW128 by
+    physical place, else None): free memory, ROM use, the stack low-water mark, the printer buffer."""
+    is128 = RD128 is not None
     rbw = None
     if is128:
         # By place, not by address: a byte of bank 5 or 2 read or written through 0xC000 counts at its fixed address
@@ -192,12 +206,9 @@ def analyse(prof, rzx_path, z80_sp, stop=None, progress=None):
     rom_reads = sum(RD[1:0x4000])
     pb_touched = any(RD[x] or WR[x] for x in range(0x5B00, 0x5C00))
     return {
-        'events': {'%s (%s)' % k if isinstance(k, tuple) else k: n for k, n in sorted(c.items(), key=str)},
-        'writes_where_screens_differ': [(pc, cls, n) for (pc, cls), n in diffw.most_common(8)],
-        'reads_where_screens_differ': diffr.most_common(6),
-        'virtual_read_needed': c['PIXEL TESTS THAT DEPEND ON THE PLAYER'] > 0,
+        'events': {}, 'writes_where_screens_differ': [], 'reads_where_screens_differ': [], 'virtual_read_needed': False,
         'rom_used': rom_reads > 0, 'printer_buffer_touched': pb_touched,
-        'stack_low_water': low, 'self_modified_sites': c['WRITES TO PATCH SITES'],
+        'stack_low_water': low, 'self_modified_sites': 0,
         'rd': RD, 'wr': WR, 'machine': '128K' if is128 else '48K',
         'rd128': RD128 if is128 else None, 'wr128': WR128 if is128 else None, 'rbw': rbw,
     }
