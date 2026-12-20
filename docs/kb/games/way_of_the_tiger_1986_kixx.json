@@ -1,0 +1,390 @@
+{
+ "game": "way_of_the_tiger_1986_kixx",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "unknown",
+ "inputs": {
+  "z80": "a933d0af2c9fc8ff18bf087a4db9ad54",
+  "rzx": [
+   "3241f3dbd7d5d307d6f2956c6cf3f16a"
+  ],
+  "coverage_revision": 5,
+  "args": [
+   null,
+   null,
+   null,
+   6,
+   false
+  ]
+ },
+ "frames": 6001,
+ "model": "back buffer, block copy to the screen",
+ "pacing": "no interrupts",
+ "interrupts_accepted": 0,
+ "source_buffers": {
+  "40475": [
+   [
+    57344,
+    59519,
+    1648319
+   ],
+   [
+    59648,
+    59775,
+    96960
+   ],
+   [
+    59904,
+    60031,
+    96960
+   ]
+  ],
+  "40451": [
+   [
+    59776,
+    59903,
+    96960
+   ],
+   [
+    60032,
+    60159,
+    96960
+   ],
+   [
+    60288,
+    60415,
+    96960
+   ]
+  ]
+ },
+ "coverage_gaps": 4,
+ "plain": {
+  "file": "Way of the Tiger (1986)(Kixx).nex",
+  "tail": "WARNING: no proven-safe tail location; converter default used",
+  "boot": "MISMATCH [('register', 'BC', 8189, 0), ('register', 'DE', 24558, 18454), ('register', 'HL', 49318, 24286)]"
+ },
+ "outcome": "converted",
+ "routines": [
+  {
+   "routine": 40475,
+   "role": "screen copier",
+   "pixel_bytes": 1551360,
+   "attr_bytes": 0,
+   "block_copy_bytes": 1551360,
+   "calls": 2425,
+   "T_median": 16814,
+   "fingerprint": {
+    "n": 3,
+    "full": "f9e594fb90",
+    "win": [
+     "f9e594fb90"
+    ]
+   },
+   "callers": 3
+  },
+  {
+   "routine": 40451,
+   "role": "plotter",
+   "pixel_bytes": 775680,
+   "attr_bytes": 0,
+   "block_copy_bytes": 775680,
+   "calls": 808,
+   "T_median": 50540,
+   "fingerprint": {
+    "n": 15,
+    "full": "f83472e762",
+    "win": [
+     "0378024a5e",
+     "5d1fd27f9b",
+     "7e208eff3b",
+     "8cec68283b",
+     "c33cba9def",
+     "d93f0bdfd4",
+     "e7adcf73d2",
+     "f15274a751",
+     "fbc400ccaa"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 24299,
+   "role": "plotter",
+   "pixel_bytes": 3840,
+   "attr_bytes": 480,
+   "block_copy_bytes": 0,
+   "calls": 2,
+   "T_median": 105439,
+   "fingerprint": {
+    "n": 36,
+    "full": "dd8635fe1d",
+    "win": [
+     "03dc6efc23",
+     "1870abac22",
+     "20ab597e0c",
+     "22384a75e3",
+     "22b5919147",
+     "243e7597c7",
+     "2453440fc6",
+     "268f2a3ecd",
+     "2ccfb880fa",
+     "307eb2df27",
+     "314ac918f2",
+     "3173a06c75",
+     "4aec9f03b4",
+     "520b4b9309",
+     "56bf16ea7f",
+     "5cf3ebcf1d",
+     "61d495c35a",
+     "63c3bf13e8",
+     "67a45b8377",
+     "6c361342a9",
+     "734ec9dd3f",
+     "7af6d0edab",
+     "9b709e0055",
+     "a50b6dc6a4",
+     "ab5b96c21a",
+     "b0b288ef84",
+     "b0b3c36cb4",
+     "b42e17d4b7",
+     "c69e5ebb48",
+     "cfe0ea25cd",
+     "d9a11a5475"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 24313,
+   "role": "plotter",
+   "pixel_bytes": 3360,
+   "attr_bytes": 420,
+   "block_copy_bytes": 0,
+   "calls": 2,
+   "T_median": 49180,
+   "fingerprint": {
+    "n": 31,
+    "full": "8287d04e51",
+    "win": [
+     "1870abac22",
+     "20ab597e0c",
+     "22384a75e3",
+     "22b5919147",
+     "243e7597c7",
+     "268f2a3ecd",
+     "2ccfb880fa",
+     "307eb2df27",
+     "314ac918f2",
+     "3173a06c75",
+     "4aec9f03b4",
+     "520b4b9309",
+     "56bf16ea7f",
+     "5cf3ebcf1d",
+     "67a45b8377",
+     "6c361342a9",
+     "734ec9dd3f",
+     "9b709e0055",
+     "a50b6dc6a4",
+     "ab5b96c21a",
+     "b0b288ef84",
+     "b0b3c36cb4",
+     "b42e17d4b7",
+     "c69e5ebb48",
+     "cfe0ea25cd",
+     "d9a11a5475"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 40483,
+   "role": "plotter",
+   "pixel_bytes": 2048,
+   "attr_bytes": 0,
+   "block_copy_bytes": 2048,
+   "calls": 1,
+   "T_median": 43043,
+   "fingerprint": {
+    "n": 5,
+    "full": "0a87f2c10c",
+    "win": [
+     "0a87f2c10c"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 40707,
+   "role": "plotter",
+   "pixel_bytes": 825,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 825,
+   "T_median": 387,
+   "fingerprint": {
+    "n": 39,
+    "full": "a58c91c78a",
+    "win": [
+     "00428da4fc",
+     "16b2fd58a9",
+     "1fdbbb694e",
+     "33ed1593ba",
+     "3eb2212458",
+     "487d98ae3e",
+     "5080c2cafa",
+     "5853a3bcaf",
+     "66a88d8d35",
+     "6ba8f940c1",
+     "7080430ba2",
+     "75a597ca93",
+     "7f877d8c23",
+     "87edaf00d7",
+     "88514ce810",
+     "9292c0ed8e",
+     "9e906128bc",
+     "a0fb0d0016",
+     "a348072c13",
+     "a4b2d962d2",
+     "a8a243724e",
+     "af3b73b340",
+     "b7c87a19e5",
+     "cb2c99433c",
+     "d1fb4d622e",
+     "dd08147a17",
+     "e10f9bdd9d",
+     "e1c818bfd1",
+     "e3de0d9350",
+     "e5a98cdf4f",
+     "ee7afcafc1",
+     "ef06b88fcb",
+     "f55f05c654",
+     "f7a86d9ec5"
+    ]
+   },
+   "callers": 5
+  }
+ ],
+ "measured": {
+  "frames": 6001,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "interrupts_accepted": 0,
+  "isr_slots": {},
+  "attr_writes": 1350,
+  "pace": {},
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {},
+  "wait_gaps": {},
+  "tape": {
+   "ula_reads": 148062,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 2336624,
+   "xor": 825
+  },
+  "xor_pcs": {
+   "40760": 825
+  },
+  "copies": {
+   "computed": 561,
+   "fresh": 1092192,
+   "static": 1296,
+   "zero": 1243400
+  },
+  "fresh_pcs": {
+   "40346": 49409,
+   "40344": 47751,
+   "40334": 46494,
+   "40336": 44955,
+   "40342": 44480,
+   "40372": 43942,
+   "40368": 41794,
+   "40370": 41231
+  },
+  "same_source": {
+   "written": 1089377
+  },
+  "screen_reads": {
+   "attr draw": 435,
+   "attr open": 64,
+   "pixel draw": 825
+  },
+  "screen_read_pcs": {
+   "attr open 24486": 64
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": []
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 0,
+    "isr_slots_touched": [],
+    "free_of_2_to_5": [
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 1350
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "xor": 825,
+    "pixel_writes": 2337449,
+    "fresh": 0.9983,
+    "same": 0.9957
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "copies": 1094049,
+    "same": 0.9957,
+    "fresh": 0.9983
+   }
+  }
+ ]
+}
