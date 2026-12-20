@@ -63,18 +63,30 @@ OWN_FILES = ('nexclash/{s}.py', 'asm/{s}_hooks.asm', 'docs/profiles/{s}.json', '
              'tools/probes/*', 'nexclash/{s}_*.py', 'tools/{s}_checks.py')
 # the two shared files that may only GROW at the end: path -> (max added lines, a pattern every addition set must hit)
 REGISTRY = {'nexclash/engines.py': (3, r"['\"]{s}['\"]"), 'nexclash/detectors.py': (40, r'def is_{s}\(')}
+# shared lesson files (kb lessons, technique cards, stage pages): a game adds its lessons there in its own PR, as
+# learncheck asks (docs/LEARNING.md 3); the one definition is learncheck.lesson_file / lesson_edit_problem
+import learncheck  # noqa: E402
 
 
 def own_file(path, slug):
     return any(fnmatch.fnmatchcase(path, p.format(s=slug)) for p in OWN_FILES)
 
 
-def foreign_files(slug, rows, added):
-    """rows: [(path, added, deleted)] of the branch diff; added: {path: [added lines]} (for the two registry files).
-    -> list of problems; empty when only the game's own files and the appended registry lines changed."""
+def foreign_files(slug, rows, added, texts=None):
+    """rows: [(path, added, deleted)] of the branch diff; added: {path: [added lines]} (for the two registry files);
+    texts: {path: (old text, new text)} of the shared lesson files in rows (old '' = new file, None = not known).
+    -> list of problems; empty when only the game's own files, the appended registry lines and lessons added to the
+    shared lesson files changed."""
     out = []
     for path, add, dele in rows:
         if own_file(path, slug):
+            continue
+        if learncheck.lesson_file(path):
+            old, new = (texts or {}).get(path, (None, None))
+            why = 'deleted' if new is None and not add and dele else 'its text was not read' if new is None else \
+                learncheck.lesson_edit_problem(path, old, new, slug)
+            if why:
+                out.append('%s: a shared lesson file a game may only add its lessons to: %s' % (path, why))
             continue
         if path in REGISTRY:
             limit, need = REGISTRY[path]
@@ -95,7 +107,7 @@ def bundle_foreign(slug, files, root):
     """A full contribution bundle: files {path: bytes} against the checkout's own copies -> the foreign_files list.
     A file the checkout already holds counts only the lines that differ (the two registry files may only grow)."""
     import difflib
-    rows, added = [], {}
+    rows, added, texts = [], {}, {}
     for path, data in sorted(files.items()):
         new = data.decode('utf-8', 'replace').splitlines()
         p = os.path.join(root, *path.split('/'))
@@ -106,7 +118,9 @@ def bundle_foreign(slug, files, root):
         add = [l[2:] for l in diff if l.startswith('+ ')]
         rows.append((path, len(add), sum(l.startswith('- ') for l in diff)))
         added[path] = add
-    return foreign_files(slug, rows, added)
+        if learncheck.lesson_file(path):
+            texts[path] = ('\n'.join(old) + '\n' if old else '', '\n'.join(new) + '\n')
+    return foreign_files(slug, rows, added, texts)
 
 
 def base_refs():
@@ -141,6 +155,23 @@ def branch_diff(base=None):
         added[p] = [l[1:] for l in _git('diff', '-U0', '--no-renames', base, '--', p).stdout.splitlines()
                     if l.startswith('+') and not l.startswith('+++')]
     return base, rows, added
+
+
+def lesson_texts(rows, base=None, root=None):
+    """{path: (old, new)} of the shared lesson files in rows: old from the merge base ('' when new there; None without a
+    base: a release zip), new from the working tree (None when deleted)."""
+    out, root = {}, root or ROOT
+    for path, _, _ in rows:
+        if not learncheck.lesson_file(path):
+            continue
+        p = os.path.join(root, *path.split('/'))
+        new = open(p, encoding='utf-8', errors='replace').read() if os.path.isfile(p) else None
+        old = None
+        if base:
+            r = _git('show', '%s:%s' % (base, path))
+            old = r.stdout if r.returncode == 0 else ''
+        out[path] = (old, new)
+    return out
 
 
 # --- the scrub: nothing that looks like game data or a private path reaches the journal ---
@@ -969,7 +1000,7 @@ def _a1_plan(ctx, text=None):
 
 
 ROLES = ('figure plotter', 'character printer', 'screen copier', 'attribute writer', 'rectangle filler', 'pixel plotter',
-         'back buffer writer', 'other')
+         'back buffer writer', 'erase', 'scroller', 'other')       # listed on docs/stages/A1.md step 2 (the selfcheck holds them equal)
 ROUTINE_LINE = re.compile(r'^\s*[-*]\s*Routine\s+(0x[0-9A-Fa-f]{4}|\d{4,5})\s*:\s*([^.]+)\.\s*Evidence:\s*(0x[0-9A-Fa-f]{4}|\d{4,5})\s+(.+?)\s*$', re.M)
 
 
@@ -1004,7 +1035,8 @@ def routine_problems(text, dis):
         if role.strip().lower() not in ROLES:
             return ('Routine %s: role "%s" is not one of: %s (rectangle filler: fills a block with one value, such as a clear; '
                     'pixel plotter: sets single pixels, such as a line or a particle; back buffer writer: draws into an off-screen '
-                    'buffer that a screen copier shows later)' % (addr, role.strip(), ', '.join(ROLES)))
+                    'buffer that a screen copier shows later; erase: puts back what a figure covered; scroller: moves screen or '
+                    'buffer contents)' % (addr, role.strip(), ', '.join(ROLES)))
         real = dis(int(at, 0))
         if not _same_op(cited, real):
             return ('Routine %s: the evidence says `%s` at %s, the snapshot holds `%s` there (the line ends with the instruction: '
@@ -1393,12 +1425,12 @@ def _b1_own(ctx):
         got = manifest_diff()
         if got is None:
             return 'no git history and no MANIFEST.json: the own-files test needs one of them'
-        bad = foreign_files(ctx['slug'], *got)
+        bad = foreign_files(ctx['slug'], *got, lesson_texts(got[0]))
         return ('files outside the game differ from the release (MANIFEST.json): ' + '; '.join(bad[:5])) if bad else None
     base, rows, added = branch_diff()
     if base is None:
         return 'no merge base with %s (git fetch first)' % ' or '.join(base_refs())
-    bad = foreign_files(ctx['slug'], rows, added)
+    bad = foreign_files(ctx['slug'], rows, added, lesson_texts(rows, base))
     return ('branch touches files outside the game: ' + '; '.join(bad[:5])) if bad else None
 
 
@@ -2370,7 +2402,7 @@ def _recording(ctx):
     who = 'a person\'s recording; its keys are not decoded' if person else 'played_by machine'
     ctx.setdefault('report', []).extend(trialchecks.recording_lines(
         who, rep.get('inputs') if rep else None, rep.get('rooms_seen') if rep else None, _routine_rows(_notes(ctx)),
-        js.get('executed'), js.get('machine') == '128K'))
+        js.get('executed'), js.get('machine') == '128K', (js.get('window_frames', js.get('frames')), js.get('recording_frames'))))
     return None
 
 
@@ -3527,7 +3559,7 @@ def cmd_ownfiles(a, stages=None):
     if base is None:
         print('ownfiles: no merge base with %s' % (a.base or 'origin/main'))
         return 2
-    bad = foreign_files(a.slug, rows, added)
+    bad = foreign_files(a.slug, rows, added, lesson_texts(rows, base))
     for line in bad:
         print('needs a maintainer decision: ' + line)
     print('ownfiles %s: %s' % (a.slug, '%d shared file(s)' % len(bad) if bad else 'only its own files'))
@@ -3820,6 +3852,23 @@ def selfcheck():
         want(bundle_foreign('zed', {'nexclash/shared.py': b'a\nB\n', 'nexclash/zed_art.py': b'x\n'}, t) ==
              ['nexclash/shared.py: not a file of this game'], 'bundle: shared edit not listed alone')
         want(not bundle_foreign('zed', {'nexclash/shared.py': b'a\nb\n', 'nexclash/zed.py': b'x\n'}, t), 'bundle: unchanged file listed')
+        os.makedirs(os.path.join(t, 'docs', 'techniques'))   # a lesson row added to a card's Evidence: the game's to add
+        card = '# c\n## Evidence\n- games/a.md: x\n\n## Recognise\n- y\n'
+        with open(os.path.join(t, 'docs', 'techniques', 'patch.c.md'), 'w') as f:
+            f.write(card)
+        want(not bundle_foreign('zed', {'docs/techniques/patch.c.md': card.replace('x\n', 'x\n- games/zed.md: z\n').encode()}, t),
+             'bundle: a lesson row added to a card is refused')
+        want(bundle_foreign('zed', {'docs/techniques/patch.c.md': card.replace('- y', '- y changed').encode()}, t),
+             'bundle: a changed card rule passes as a lesson')
+    with tempfile.TemporaryDirectory() as t:                 # lesson_texts: old from nowhere (a release zip), new from the tree
+        os.makedirs(os.path.join(t, 'docs', 'kb', 'lessons'))
+        with open(os.path.join(t, 'docs', 'kb', 'lessons', 'q.json'), 'w') as f:
+            f.write('{"id": "lesson.q", "evidence": []}')
+        lt = lesson_texts([('docs/kb/lessons/q.json', 1, 1), ('docs/kb/lessons/gone.json', 0, 1), ('nexclash/zed.py', 1, 0)], None, t)
+        want(sorted(lt) == ['docs/kb/lessons/gone.json', 'docs/kb/lessons/q.json'] and lt['docs/kb/lessons/q.json'][0] is None
+             and lt['docs/kb/lessons/gone.json'][1] is None, 'lesson_texts: %r' % lt)
+        want(not foreign_files('zed', [('docs/kb/lessons/q.json', 1, 1)], {}, lt) and
+             foreign_files('zed', [('docs/kb/lessons/gone.json', 0, 1)], {}, lt), 'release zip: a changed lesson refused or a deleted one passed')
     # B1 registry step: a registered sites table needs no row and no detector; an unregistered one does
     saved_root = globals()['ROOT']
     with tempfile.TemporaryDirectory() as t:
@@ -5029,8 +5078,10 @@ def selfcheck_path():
         for words in ('keep going.', 'the user said "keep going"', 'Keep going!'):
             want(not approved_ok('2026-12-15, ' + words), 'an answer that is only "keep going" passed: ' + words)
         want(not approved_ok("2026-12-15, the assistant's choice: defaults"), 'an assistant\'s choice passed as the user\'s answer')
-        for role in ('rectangle filler', 'pixel plotter', 'back buffer writer'):
+        for role in ('rectangle filler', 'pixel plotter', 'back buffer writer', 'erase', 'scroller'):
             want(routine_problems('- Routine 0x9938: %s. Evidence: 0x9938 XOR (HL)\n' % role, fake) is None, 'role refused: ' + role)
+        a1page = ' '.join(open(os.path.join(ROOT, PAGES, 'A1.md'), encoding='utf-8').read().split())
+        want('role: %s' % ', '.join(ROLES) in a1page, 'docs/stages/A1.md does not list the Routine roles as ROLES has them')
         want('rectangle filler:' in routine_problems('- Routine 0x9938: blob. Evidence: 0x9938 XOR (HL)\n', fake), 'roles not explained')
         a1s = ' '.join(s_.show for s_ in a1({'slug': 'zed'})) + ' '.join(s_.show for s_ in b1({'slug': 'zed', 'rundir': 'F', 'preview': True, 'run': {
             'snapshot': 'g.z80', 'rzx': 'g.rzx'}}))
