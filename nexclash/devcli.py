@@ -63,7 +63,11 @@ def run(a):
         print(snapinfo.report(a.z80))
     elif a.cmd == 'scan':
         from nexclash import memscan
-        print(memscan.scan(a.z80, a.rzx, a.frames, a.keys, a.range, a.stop, a.after, a.writers)[0])
+        try:
+            print(memscan.scan(a.z80, a.rzx, a.frames, a.keys, a.range, a.stop, a.after, a.writers)[0])
+        except ValueError as e:                         # a bad --range: say which forms work, no traceback
+            print('scan: %s' % e)
+            return 2
     elif a.cmd == 'isr':
         from nexclash import isrinfo
         print(isrinfo.isr(a.z80, a.rzx, a.frames, a.keys, a.stop)[0])

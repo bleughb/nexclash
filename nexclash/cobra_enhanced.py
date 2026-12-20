@@ -346,9 +346,9 @@ def assemble(work, source, sym=None):
     import re
     sys.path.insert(0, os.path.join(_HERE, '..', 'tools', 'sjasmplus'))
     import sjasm
-    r = subprocess.run([sjasm.find(), '--nologo', '--zxnext', '--msg=war', '-I' + work, '-I' + os.path.abspath(ASM)]
-                       + (['--sym=' + sym] if sym else []) + [os.path.abspath(os.path.join(ASM, source))],
-                       cwd=work, capture_output=True, text=True)
+    r = sjasm.run(['--nologo', '--zxnext', '--msg=war', '-I' + work, '-I' + os.path.abspath(ASM)]
+                  + (['--sym=' + sym] if sym else []) + [os.path.abspath(os.path.join(ASM, source))],
+                  cwd=work, capture_output=True, text=True)
     msg = r.stdout + r.stderr
     if r.returncode or 'error' in msg.lower() or 'warning' in msg.lower():
         raise RuntimeError('sjasmplus %s: %s' % (source, msg[-600:]))

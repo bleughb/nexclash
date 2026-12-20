@@ -1,0 +1,87 @@
+# Two ways to run the stages: single and bulk
+
+The stage runner (`tools/runner.py`) runs each game in its own runner folder. The folder's mode decides who answers the two
+design stops.
+
+| | single (the default) | bulk |
+|---|---|---|
+| A1 design | the user's `- Approved: YYYY-MM-DD, <words>` line for this game | the owner's standing answers file; anything it does not cover parks the game |
+| B2 look | the user's `- Look: YYYY-MM-DD, <words>` line | automatic picture checks; a pass is "look owed", a fail parks |
+| hand-in (B3), merge | as before | refused while the look is owed |
+
+A game's own `Approved:` or `Look:` line always wins, in either mode.
+
+## Commands
+
+    python tools/runner.py -d FOLDER mode bulk --answers ANSWERS.md     (after init; journaled with the file's sha256)
+    python tools/runner.py -d FOLDER mode single                        (back to the default)
+    python tools/runner.py batch-report FOLDER1 FOLDER2 ... -o OUTDIR    (or a folder holding runner folders)
+
+`check` exits 4 when a bulk game parks on a question (not a fail, no attempt spent); the question is in FOLDER/QUESTIONS.md.
+The owner answers it; then `unpark --reason ... --user-words "..."`, or a dated `Approved:` / `Look:` line in the notes.
+A stage that passed wrongly (e.g. on a stale build) runs again after `back --to STAGE --reason "..."` (journaled; never
+by editing RUN.json). B2 step 0 (merge origin/main) cannot run offline: skip it, say so in RESUME.md; B3 does it.
+
+## The standing answers file
+
+Written by the owner, in their words, dated. The runner never writes or changes it; when it changes, run `mode bulk` again.
+
+    - Standing answers: 2026-12-19, <words, read as an A1 answer: "defaults", or "defaults, change 4 to ...">
+    - Effects: <bullets, explosions, beams: what to do>
+    - See-through: <solid or see-through>
+    - Outlines: <no | yes, ...>              (no line: no outline pixels allowed)
+    - Colour differs: <a figure whose data colour differs from its on-screen colour>
+    - Colour none: <a figure with no colour of its own>
+    - Unconvertible: <what the hooks cannot convert>
+    - Pace threshold: 0.95                  (the least converted / original pass ratio; 0.95 is the minimum and the default)
+
+A key with no line has no standing answer: a game that needs it parks.
+
+## What the game's notes need in bulk mode (A1)
+
+The Patch plan names the "always ask" items of A1 step 3 this game has: `- Design asks: none`, or e.g.
+`- Design asks: effects, see-through, other: <text>`. A1 parks when an item has no standing answer, for any `other:` text, for any
+`- Question: <text>` line, when the Observations or the plan mention bullets, explosions, beams, outlines or see-through figures
+that `Design asks` leaves out (not a negated one: "no bullets", "outline-free"; nor a card id or a `Rejected:` part), and for a `- Default N: not covered` line. A pass writes
+`- Approved by standing answers of DATE (sha256 ...): <words>` at the end of the Patch plan (or in place of an `Approved: <...>` line); it is never an
+`Approved:` line of the user.
+
+## The bulk look (B2)
+
+B2 runs these steps in order. A dry run (`python tools/runner.py -d FOLDER dryrun`, free) first: after the notes' `- Pace start:`
+keys (`SPACE then ENTER`, `K:FIRE then 0` for Kempston fire, or `5-9:ENTER; 40-47:ENTER`) the `- Pace pass:` address (0xA432
+or A432) must run often on the original, and later on the build. A missing line or a failed dry run is a FAIL with its reason
+(fix the notes; no attempt, no park); `--start`, `--keys`, `--pass` try other values. After the verify runs, FOLDER/out gets
+their build (this checkout's, checked against the record's MD5s; a build made with `--nex` gives `*_sprites.nex`): the pace and
+the look never use an older build. The plain build (or the original snapshot) and the sprite build run with the same keys
+(the pace start and held keys, not the recording) in the toolkit's simulator; four moments are compared, the sprite build's taken when it has run the pass
+address as often as the original had (game progress, not the frame: a slower build is not on another screen), then the
+frame nearest the original's screen within frames/20 (attributes only; the sprites are judged as they are). The pace ratio is the simulator's; where it cannot measure
+(128K snapshots, a build that starts the DMA) the step before the look runs the emulator meter (`python -m nexclash.pace`,
+headless JNext: `$NEXCLASH_JNEXT` or jnext on PATH, `$NEXCLASH_JNEXT_CARD`; docs/CHECKS.md) on the sprite build against the
+original, keyed to the `Pace pass` probe (none: its detector), and takes the worst of the whole run and its quiet and busy
+thirds (FOLDER/pace/emulator.json). It parks when: an after colour is not a Spectrum colour the before picture of that moment
+shows; a figure has outline pixels the answers did not ask for; the rooms differ or change at other moments; the sprite build
+never reaches a moment's game progress (twice the frames); the pace ratio is below the threshold, or neither the simulator nor
+the emulator gave one; no sprite was ever shown (when the before side never ran the `Pace pass`, the reason names the start keys:
+a notes fix). When the rooms differ, the original runs again at other interrupt phases (timing-random games) before it parks.
+The emulator meter runs again for another build; a run without the emulator is not kept. A pass adds
+`- Look owed: DATE, ...` to the notes. A pace below 1.00 (a pass at 0.95 included) also writes `- Speed revisit: DATE, pace ...`
+to the notes and `speed_revisit` to RUN.json (listed by `status`): the hooks are to be made faster; 1.00 clears it. A ratio
+above 1.02 (faster than the original) breaks the overall timing rule but is not a fail: `- Runs fast: DATE, ratio ...` and
+`runs_fast` are written the same way. The pictures (FOLDER/look/bulk_m*_before.png, _after.png, _flip.gif) wait for the owner's
+batch look; `batch-report` writes `batch_report.md` (stage, result, reason, pace, cost from the journal and docs/kb/cost) and
+`batch_gallery.html` (every pair).
+
+In bulk mode every NEEDS HUMAN stop (exit 2, e.g. A0 asking for keys) is also written to FOLDER/QUESTIONS.md; the exit code is
+unchanged.
+
+## Limits, as built
+
+- A snapshot that is the recording's own start state may carry its author's patch (a trainer or POKE): give a clean dump
+  (`init`/`check --clean FILE`) and A0 lists the code bytes that differ; a `- Snapshot code:` notes line answers it.
+
+- Keys: the pictures use the pace start and held keys, not the recording; a game that needs a route to show its figures parks or passes on what those keys reach.
+- Sprites: the picture check draws anchor sprites only (no relative sprites, rotation or scaling) over the ULA in the standard colours.
+- Moments: four moments over the pace frames (aligned by the `Pace pass` count; without one, by frame); a figure that appears only between them is not checked (the owner's batch look is).
+- No budget caps: the runner launches no agents and spends nothing; whoever drives it keeps its own limits.

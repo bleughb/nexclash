@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Validate a contribution and its original hashes before importing on a new branch.
 
-    python tools/merge_contribution.py nexclash_contribution_GAME.zip [--allow-shared PATH ...]
+    python tools/merge_contribution.py nexclash_contribution_GAME.zip [--allow-shared PATH ...] [--branch NAME]
+
+Writes the files on a new branch (default contrib-<game>) and leaves them uncommitted; then prints the next steps
+(generated views, reference pack, verify, commit, PR: docs/MAINTAIN.md "A contribution arrived").
 
 Requires a clean checkout. Legacy archives can add files, but cannot replace existing files.
 Reports and .nxc patches stay outside git in contrib_reports/.
@@ -11,8 +14,9 @@ reviewed code (compiled files lying in the checkout are never loaded). A game's 
 appended registry lines, the generated views and shared lesson cards are taken. Anything else (tools/, .github/, .claude/,
 requirements, shared engine code) is printed under "Needs a maintainer decision" and refused, unless you name that exact
 path with --allow-shared after reading the contributed file. Never allowed by any flag: compiled or executable files,
-anything not text, git-ignored paths, .git* names, case clashes, hostile names. Review the branch diff before running
-any python from it; a new engine is arbitrary code by design: first run it in a sandbox.
+anything not text, git-ignored paths, .git* names, case clashes, hostile names, a game's notes whose look is owed (a bulk run's
+B2 with no `- Look:` line of the owner yet: docs/BULK.md). Review the branch diff before running
+any python from it; a new engine is arbitrary code by design: first run it in a sandbox (docs/MAINTAIN.md says what counts).
 """
 import argparse
 import fnmatch
@@ -126,8 +130,11 @@ def destination(relative):
     return path
 
 
-def validate(archive):
-    """Read and validate the whole archive before creating a branch or writing files."""
+BRANCH = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,99}')
+
+
+def validate(archive, branch=None):
+    """Read and validate the whole archive before creating a branch or writing files. branch: --branch NAME or None."""
     infos = archive.infolist()
     if len(infos) != len({i.filename for i in infos}) or len(infos) != len({i.filename.lower() for i in infos}):
         raise ValueError('duplicate archive members')
@@ -141,9 +148,12 @@ def validate(archive):
         raise ValueError('original-file manifest differs from contributed files')
     if meta.get('schema', 1) >= 2 and (originals is None or not meta.get('source')):
         raise ValueError('missing contribution baseline')
-    branch = 'contrib-' + ''.join(c if c.isalnum() else '-' for c in meta['game'].lower())
-    if not branch.removeprefix('contrib-').strip('-'):
+    if not ''.join(c for c in meta['game'] if c.isalnum()):
         raise ValueError('empty game name')
+    if branch is None:
+        branch = 'contrib-' + ''.join(c if c.isalnum() else '-' for c in meta['game'].lower())
+    elif not BRANCH.fullmatch(branch) or branch.endswith(('.lock', '.')) or '..' in branch:
+        raise ValueError('--branch: letters, digits, ".", "_" and "-" only (got %r)' % branch)
     files, extras, seen, reports, patches = {}, {}, set(), set(), set()
     for info in infos:
         name = info.filename
@@ -282,6 +292,13 @@ def scope_problem(relative, data, slug, has_record, runner):
     return 'shared file, not this game\'s own'
 
 
+def owed_problem(relative, data, runner):
+    """A game's notes that mark the look as owed (a bulk run's B2) and hold no `- Look:` answer of the owner: not merged."""
+    if fnmatch.fnmatch(relative, 'games/*.md') and runner.look_owed(data.decode('utf-8', 'replace')):
+        return 'look owed: a bulk run passed B2 on automatic picture checks; the owner\'s `- Look: YYYY-MM-DD, <words>` line is missing'
+    return None
+
+
 def decide(meta, files, allow):
     """Before anything is written: -> (refused outright {path: why}, needing a decision {path: why}, allowed by flag {path: why}).
     Only this checkout's own code runs here. `allow`: the paths the maintainer named with --allow-shared."""
@@ -302,6 +319,8 @@ def decide(meta, files, allow):
     hard, needs, allowed = {}, {}, {}
     for rel, data in sorted(new.items()):
         why = name_problem(rel) or type_problem(rel, data) or screen_problem(rel, data)
+        if not why:
+            why = owed_problem(rel, data, runner)                  # no flag publishes a look nobody has had
         if not why and rel in ignored:
             why = 'git-ignored path (it would never show in the branch diff)'
         if not why and (len(lowered[rel.lower()]) > 1 or tracked.get(rel.lower(), rel) != rel):
@@ -327,11 +346,27 @@ def print_decisions(hard, needs):
             print('  %s: %s' % (rel, why))
 
 
+def next_steps(meta, archive_path):
+    """What the maintainer does after the files are written (docs/MAINTAIN.md "A contribution arrived" has the why)."""
+    from nexclash.reference_pack import stem
+    game = stem(meta['game'])
+    return '\n'.join([
+        'Next (docs/MAINTAIN.md "A contribution arrived"):',
+        '  1. read `git status` and `git diff` before running any python from this branch; a new engine: sandbox first',
+        '  2. python -m nexclash.records views      (the zip leaves the generated views out; CI fails without them)',
+        '  3. second zip (reference pack), if one came: python tools/import_reference.py PACK_reference.zip '
+        '--into <reference checkout>/reference --toolkit-zip %s   (then --apply)' % archive_path.name,
+        '  4. python selftest.py --game %s --verify --stamp' % game,
+        '  5. python selftest.py --plan   (what --affected would run, with minutes, before you start it)',
+        '  6. commit, push, open a PR; CI runs the checks (`gh pr checks N --watch`)'])
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('archive')
     ap.add_argument('--allow-shared', action='append', default=[], metavar='PATH',
                     help='take this one shared file of the zip (repeat per file; read it first)')
+    ap.add_argument('--branch', metavar='NAME', help='name of the new branch (default contrib-<game>)')
     a = ap.parse_args(argv)
     allow = {x.replace('\\', '/') for x in a.allow_shared}
     archive_path = Path(a.archive).resolve()
@@ -341,7 +376,7 @@ def main(argv=None):
     if dirty:
         raise ValueError('checkout has local changes; commit/stash them or use a clean worktree')
     with zipfile.ZipFile(archive_path) as archive:
-        meta, branch, files = validate(archive)
+        meta, branch, files = validate(archive, a.branch)
         hard, needs, allowed = decide(meta, files, allow)
         if hard or needs:
             print_decisions(hard, needs)
@@ -358,9 +393,10 @@ def main(argv=None):
             print('Shared files taken because you named them (review the diff before running ANY python on the branch):')
             for rel, why in allowed.items():
                 print('  %s: %s' % (rel, why))
-        print('branch %s; validated files:' % branch)
+        print('branch %s; validated files (written, NOT committed):' % branch)
         for path in files:
             print('  ' + str(path.relative_to(Path(ROOT).resolve())))
+        print(next_steps(meta, archive_path))
     except BaseException:
         if undo:
             rollback(undo)

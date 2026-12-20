@@ -477,7 +477,7 @@ def silhouettes_for(source=None):
             return json.loads(beside.read_text())
     p = cabal.silhouettes_path()
     if not p.is_file():
-        raise ValueError('Cabal needs boss-silhouettes.json (NEXCLASH_REFERENCE/cabal or beside the snapshot)')
+        raise FileNotFoundError('Cabal needs boss-silhouettes.json (NEXCLASH_REFERENCE/cabal or beside the snapshot)')
     return json.loads(p.read_text())
 
 

@@ -8,7 +8,7 @@ Stage: 2 (build)   State: M5 done 2026-11-23 (record docs/records/elite.json; CS
 Inputs: specnext/reference/elite/ (tape, 5 RZX, 5 extracted .z80)    Branch: add-elite    Commit: see git log
 Checks: full surveys of all five RZX (7.5k-68.6k frames); tape not run in an emulator
 Pending user answers: none (design closed 2026-11-23: C coloured ships, details 1-5, pacing (i) interpolate)
-Start with: `python -m nexclash.elite C:\1NEXT\elite_work\Witch.z80 m2.nex` in CSpect (m4 build), then CSpect / hardware check
+Start with: `python -m nexclash.elite <work folder>\Witch.z80 m2.nex` in CSpect (m4 build), then CSpect / hardware check
 Read: PLAYBOOK stage 1, 3d (unknown engine: feasibility first); ## Findings below
 Open: see Findings
 
@@ -55,7 +55,7 @@ So the names match SARD's notes. Frames: Docking 7501, Havoc 54517, PoliceAnarch
 - Not measured: T per frame in the line plotters (cost --at 32739 / 41450), the scanner and HUD writers, a safe tail place.
 
 ## Probe: erase method and ship identity (stage 1, 2026-11-22)
-Probes: C:\1NEXT\elite_work\probe (line_callers.py, ship_regs.py; partial replays of four recordings).
+Probes: the local work folder's probe folder (line_callers.py, ship_regs.py; partial replays of four recordings).
 - Erase [observed]: no XOR erase. 0x8080-0x80B3 clears the whole buffer every frame (LDDR, ~4000 bytes + the frame edge
   bytes 255 / 1 / 128), one clear per buffer copy (2,904,000 LDDR writes = 726 clears = 726 copies, Docking). Lines are then
   ORed in (0x9117 / 0x911C, 0xB1B7, 0xB233 / 0xB253). Consequence: a coloured renderer needs no pixel-owner model; each
@@ -212,6 +212,7 @@ None yet (no build).
   they take that ship's colour, and a capture of figures per IY must leave them out.
 - [local: CSpect latches INT] verify interrupt windows against a 32 T pulse: at 28 MHz renders with long DI left almost no interrupt in the EI window and the game ISR rarely ran; CSpect hid it.
 - [local: Elite verifier] assert a table's size from the table, not a copied expression (NIN 100 against a 103-byte intab drew every ship from a shifted slot); and an ISR must keep the interrupted code's MMU mapping, not assume ROM.
+- [none: local paths reworded only]
 
 ## Technique use
 - detect.routine-removal: no help: not run; the probe read call paths from the stack instead (2026-11-22)
@@ -221,6 +222,9 @@ None yet (no build).
 - patch.hybrid-display-replacement: helped: buffer writers mirrored to Layer 2, verified exact on five recordings (2026-11-23)
 - patch.inbetween-views: helped: renders between passes, full-weight render = buffer (2026-11-23)
 - patch.iff-safe-read: corrected: 5 single LD A,I reads -> HLIB_IFF_DI; phase to im2tab gap (2026-11-23)
+
+## Lesson use
+- [none: notes edit only]
 
 ## Friction
 - reuse: [probe tools/probes/cell_writers.py] the per-cell writer census (HUD clash question) was written from scratch; kept.

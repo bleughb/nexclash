@@ -9,7 +9,7 @@ Stage: <stage done, what is open>. Inputs: <file names, sha256 first 12, recordi
 <machine, PC, IM, SP, border; plain-.nex boot line from the survey>
 
 ## Suitability and coverage (stage 0)
-<moving figures yes / unclear / no; GATE line; copy the `- Open call` and `- Machine-played calls` lines the A0 check prints; delete a line below it does not print>
+<moving figures yes / unclear / no; GATE line; copy the `- Open call` and `- Machine-played calls` lines the A0 check prints; the A0 check fills them>
 - Open call <site> -> <target>: <level from the A0 check output>. <what it draws>. Disposition: <not yet (stage B1) | entry | own-site | fallback: evidence>
 - Machine-played calls: <count and recording, as the A0 check prints it>
 - Decision: <suitable | not suitable: why | needs a recording: what>
@@ -23,7 +23,6 @@ Stage: <stage done, what is open>. Inputs: <file names, sha256 first 12, recordi
 - Routine <0xADDR>: <figure plotter | character printer | screen copier | attribute writer | other>. Evidence: <0xADDR> <the instruction there that writes the screen; one line per routine the design relies on>
 - Chosen: <card id> (<predicate facts>). Rejected: <card id> (<reason>).
 - Blitter evaluation: <used | not used because ...> (docs/DDMA.md).
-- Approved: <YYYY-MM-DD>, <the user's own words answering the design question>
 
 ## Lessons
 - [none: <why no approach failed this stage>] failed: <or one line per failure: tried, how it failed, evidence, cost, earlier warning sign; tag card X §Did not work when>

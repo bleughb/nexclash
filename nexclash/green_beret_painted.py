@@ -21,7 +21,6 @@ painted rocket below and the inside in his rocket's light colour.
 import collections
 import json
 import os
-import subprocess
 import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -230,10 +229,9 @@ def assemble(work):
     """asm -> (rom bytes at ROM_FREE[0], page 39 code, symbols)."""
     sys.path.insert(0, os.path.join(_HERE, '..', 'tools', 'sjasmplus'))
     import sjasm
-    exe = sjasm.find()
     os.makedirs(work, exist_ok=True)
-    r = subprocess.run([exe, '--nologo', '--msg=war', '--sym=gbp.sym', os.path.abspath(ASM)], cwd=work,
-                       capture_output=True, text=True)
+    r = sjasm.run(['--nologo', '--msg=war', '--sym=gbp.sym', os.path.abspath(ASM)], cwd=work,
+                  capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError('sjasmplus: ' + r.stdout + r.stderr)
     syms = {}

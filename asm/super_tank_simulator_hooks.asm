@@ -68,6 +68,9 @@ ULAP    EQU 0x5100              ; ULA+ palette, 64 entries (GGGRRRBB)
 ; by its hook and replayed at the next blit start, where the window is copied into the hidden Layer 2 buffer; the
 ; show that puts up the sprites flips Layer 2 in the same burst. Sprites over Layer 2 over the ULA (NR 0x15 SLU).
 OPT_PAINT EQU 0x40F5
+P_ON    EQU 0x40F6              ; 1: the painting came from the pack at start-up (setup); 0: none, and every painted
+                                ; part of the hooks below is skipped, so the game runs as the default build
+P_SPLIT EQU 0x40F8              ; the site table's first painted site (written by the build): DW 0 there if P_ON is 0
 P_SP    EQU 0x5140              ; the game's SP while the private stack is in use
 P_FRONT EQU 0x5142              ; the 16K bank Layer 2 shows (24 or 27)
 P_FLIP  EQU 0x5143              ; the bank the next show puts up (0: none)
@@ -89,7 +92,8 @@ L2B     EQU 27
 SHPG    EQU 60                  ; the shadow: pages 60-63
 TPG0    EQU 64                  ; painted tiles: section s at page 64 + s, slot k at k * 64
 FONTPG  EQU 71                  ; the painted font: (code - 0x20) * 64
-PDIR    EQU 0x8900              ; the packed art in the start state's RAM (the main block's load overwrites it)
+PACK_PAGE EQU 72                ; the picture pack's reader: bank 36's lower page, at slot 7 while setup runs it
+PK_BUF  EQU 74                  ; its buffer: pages 74-81
 HLIB_PACE_NL EQU 312
         DEFINE HLIB_PACE_LEAN
         ENDIF
@@ -164,11 +168,6 @@ t_feed: di
         ldir
 .done:  nextreg 0x50,0xFF
         pop de                          ; DE = the length
-        IFDEF PAINTED
-        ld a,d
-        cp 0x1B
-        call z,unpack                   ; the SCREEN$: the art unpacked before the main block overwrites it
-        ENDIF
         ld a,d
         cp 0x8B
         call z,install                  ; the main block: the game sites
@@ -231,6 +230,9 @@ install:
         ld (INSTALLED),a
         call p_setup            ; patterns, palettes
         IFDEF PAINTED
+        ld a,(P_ON)
+        or a
+        jr z,.out               ; no painting: Layer 2 stays off
         nextreg 0x53,27
         call x_l2on             ; Layer 2: palette, panel shown, shadow cleared
         nextreg 0x53,11
@@ -323,13 +325,9 @@ panel:  ld hl,0x5800
 ; ---- 0xCA77, the masked plotter's entry (EX DE,HL / PUSH DE / LD E,(HL) displaced): DE = descriptor, HL = buffer
 t_plot: HK_IN
         IFDEF PAINTED
-        nextreg 0x53,27
-        call d_plot               ; its time to the debt (registers kept)
-        call p_plot
-        nextreg 0x53,11
-        ELSE
-        call p_plot
+        call h_dplot              ; with the painting: its time to the debt (every register kept)
         ENDIF
+        call p_plot
         HK_OUT
         ex de,hl
         push de
@@ -339,13 +337,9 @@ t_plot: HK_IN
 ; ---- 0xD96E in the shot plotter (LD B,A / LD A,(HL) / AND C displaced): HL = buffer, A = 0x60 / 0x06 (alignment)
 t_shot: HK_IN
         IFDEF PAINTED
-        nextreg 0x53,27
-        call d_shot               ; its time to the debt (registers kept)
-        call p_shot
-        nextreg 0x53,11
-        ELSE
-        call p_shot
+        call h_dshot              ; with the painting: its time to the debt (every register kept)
         ENDIF
+        call p_shot
         HK_OUT
         ld b,a
         ld a,(hl)
@@ -357,12 +351,16 @@ t_bend: ld sp,(0x8FA4)
         HK_IN
         call p_show
         IFDEF PAINTED
+        ld a,(P_ON)
+        or a
+        jr z,.off               ; no painting: the caller's speed back, as the default build
         nextreg 0x53,27
         call e_bend             ; the blit's window: wait out the original's time; A = the speed it was entered at
         nextreg 0x53,11
         ld hl,1
         add hl,sp
         ld (hl),a               ; HK_OUT gives that speed back, not the blit's 28 MHz
+.off:
         ENDIF
         HK_OUT
         ei
@@ -371,9 +369,13 @@ t_bend: ld sp,(0x8FA4)
 ; ---- 0x944A, the menu's pixel copier (LD IX,0x9523 displaced) ----------------------------------------------------
 t_b2:   HK_IN
         IFDEF PAINTED
+        ld a,(P_ON)
+        or a
+        jr z,.off
         nextreg 0x53,27
         call e_b2               ; the queue replayed, the window into the hidden Layer 2 buffer
         nextreg 0x53,11
+.off:
         ENDIF
         call p_show
         HK_OUT
@@ -385,9 +387,13 @@ t_clr:  HK_IN
 .neg:
         call p_hide
         IFDEF PAINTED
+        ld a,(P_ON)
+        or a
+        jr z,.off
         nextreg 0x53,27
         call e_clr              ; the shadow cleared too (queued)
         nextreg 0x53,11
+.off:
         ENDIF
         HK_OUT
         ld hl,0x5E00
@@ -397,9 +403,13 @@ t_clr:  HK_IN
 t_wipe: HK_IN
         call p_hide
         IFDEF PAINTED
+        ld a,(P_ON)
+        or a
+        jr z,.off
         nextreg 0x53,27
         call flush              ; the shadow brought up to date: the wipe's copies follow it
         nextreg 0x53,11
+.off:
         ENDIF
         HK_OUT
         ld hl,0xA9A3
@@ -481,10 +491,6 @@ t_wcopy: call gate              ; 0xA8D9, a wipe's 8 rows (HL = buffer, DE = scr
         push ix
         ld ix,0xA902
         jp 0xA8DF
-unpack: nextreg 0x53,27
-        call x_unpack
-        nextreg 0x53,11
-        ret
 
 ; every register kept, interrupts off, 28 MHz, the hook page at slot 2 and page 27 at slot 3; IX = the frame:
 ; +1 the caller's speed, +4 BC, +6 DE, +8 HL, +13 A. 28 MHz as early and the caller's speed as late as it can be
@@ -611,8 +617,11 @@ p_plot: call lookup
 .st:    ld a,b
         IFDEF PAINTED
         cp 0x77
-        call z,p_hole           ; drawn in the buffer: Layer 2 lets the ULA show it
-        ld a,b
+        jr nz,.nhole
+        ld a,(P_ON)
+        or a
+        call nz,p_hole          ; drawn in the buffer: Layer 2 lets the ULA show it (painted)
+.nhole: ld a,b
         ENDIF
         ld (0xCAA7),a
         ld (0xCB10),a
@@ -1001,6 +1010,25 @@ p_setup:
         ret
 
         IFDEF PAINTED
+; t_plot's and t_shot's painted part, only with the painting (P_ON): the hook's time to the debt (page 27 at slot 3).
+; Every register kept.
+h_dplot: push af
+        ld a,(P_ON)
+        or a
+        jr z,h_x
+        nextreg 0x53,27
+        call d_plot
+        jr h_d11
+h_dshot: push af
+        ld a,(P_ON)
+        or a
+        jr z,h_x
+        nextreg 0x53,27
+        call d_shot
+h_d11:  nextreg 0x53,11
+h_x:    pop af
+        ret
+
 ; a figure the masked plotter draws in the buffer (HL): its rows (A), bytes (B, one more when C bit 0 shifts it)
 ; listed, so the window is see-through there and the ULA shows it. Keeps every register.
 p_hole: push af
@@ -1064,8 +1092,220 @@ setup:  nextreg 0x4B,0          ; pixel value 0 transparent
         dec d
         jr nz,.h
         nextreg 0x15,0x01       ; sprites on, over the ULA
+        IFDEF PAINTED
+        call s_pack
+        ENDIF
         ret
+        IFDEF PAINTED
+; ---- Painted scenery: the painting from the picture pack beside the patch (lib/nxb_reader.asm, docs/formats/NXB.md),
+; once, here; then P_ON 1, or P_ON 0 and the site table cut before the painted sites (the game as the default build)
+s_pack: ld bc,0x243B
+        ld a,0x57
+        out (c),a
+        inc b
+        in a,(c)
+        push af                 ; slot 7 as the stub found it (the stub's stack is at slot 6)
+        nextreg 0x57,PACK_PAGE
+        call nxb_run            ; the tiles, the panel and the font into their pages, the tables into page 27
+        ld a,(pk_ok)
+        ld e,a
+        nextreg 0x57,HP         ; the hook page at slot 7 (+0xA000)
+        ld a,e
+        ld (P_ON+0xA000),a
+        or a
+        jr nz,.on
+        ld hl,(P_SPLIT+0xA000)
+        ld a,h
+        or l
+        jr z,.on
+        ld a,h
+        add a,0xA0
+        ld h,a
+        xor a
+        ld (hl),a               ; DW 0 over the first painted site: the installer stops there
+        inc hl
+        ld (hl),a
+.on:    pop af
+        nextreg 0x57,a
+        ret
+        ENDIF
 setup_end:
+
+        IFDEF PAINTED
+; =================================================================================================================
+; The picture pack's reader: bank 36's lower page (PACK_PAGE), at slot 7 while s_pack runs it. The painting is not
+; in the .nex: it is the one entry (kind 0, number 1) of the .nxb beside the patch, whose path the loader writes into
+; nxb_path (INF1 nxb=... 36:1024). The entry (codec nxc.super-tank-simulator-scenery-zx0@1):
+;   +0     n, the pages it fills (1 to 32)
+;   +1     1,936 bytes: page 27's 0x7200-0x798F (TIDX, LVSEC, L2PAL)
+;   +1937  n x 5: the page (48-59 the Layer 2 buffers, 64-71 the tiles and the font), its ZX0 stream's offset in the
+;          entry and its length (2 bytes each, least significant first)
+;   then the streams (a stream may serve more than one page: the two Layer 2 buffers share theirs)
+        ORG 0xE000
+pk_page:
+NXB_MAXE  EQU 8
+NXB_BUF   EQU PK_BUF
+NXB_STACK EQU 0x0000
+        INCLUDE "lib/nxb_reader.asm"
+PK_TABLES EQU 0x7200
+PK_TABLEN EQU 0x7990-0x7200
+PK_DIR  EQU 1+PK_TABLEN
+PK_LEAST EQU PK_DIR+5
+pk_ok:  db 0
+pk_n:   db 0
+pk_s0:  dw 0                    ; the streams' least offset: past the list
+pk_dir: ds 5*32
+
+nxb_job:
+        xor a
+        ld (pk_ok),a
+        ld bc,1
+        ld hl,0
+        call nxb_find           ; kind 0 (a place), number 1: the painting
+        ret c
+        ld de,PK_LEAST
+        call nxb_load
+        ret c
+        call pk_check
+        jp c,nxb_fail           ; a list the codec refuses: the entry failed, the game as the default build
+        call pk_show
+        ld a,1
+        ld (pk_ok),a
+        ret
+
+; the entry's list against its length -> carry: refused. The list copied to pk_dir.
+pk_check:
+        nextreg 0x55,PK_BUF
+        nextreg 0x56,PK_BUF+1   ; the entry's first 16K at 0xA000
+        ld a,(0xA000)
+        or a
+        scf
+        ret z
+        cp 33
+        ccf
+        ret c
+        ld (pk_n),a
+        ld l,a
+        ld h,0
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,hl
+        add hl,de               ; 5n
+        push hl
+        ld de,PK_DIR
+        add hl,de
+        ld (pk_s0),hl           ; the streams start past the list
+        ex de,hl
+        ld hl,(nxb_ent+8)
+        or a
+        sbc hl,de
+        pop bc
+        ret c                   ; the list past the entry's end
+        ld hl,0xA000+PK_DIR
+        ld de,pk_dir
+        ldir
+        ld ix,pk_dir
+        ld a,(pk_n)
+        ld b,a
+.e:     ld a,(ix+0)             ; the page
+        cp 48
+        ret c
+        cp 60
+        jr c,.pg
+        cp 64
+        ret c
+        cp 72
+        ccf
+        ret c
+.pg:    ld l,(ix+1)
+        ld h,(ix+2)             ; HL = the stream's offset
+        ld de,(pk_s0)
+        or a
+        sbc hl,de
+        ret c                   ; inside the list
+        add hl,de
+        ld e,(ix+3)
+        ld d,(ix+4)             ; DE = its length
+        ld a,d
+        or e
+        scf
+        ret z
+        push hl
+        add hl,de
+        jr c,.past              ; past 64K
+        ex de,hl
+        ld hl,(nxb_ent+8)
+        or a
+        sbc hl,de
+        jr c,.past              ; past the entry's end
+        pop hl
+        ld a,h
+        and 0x1F
+        ld h,a
+        ld e,(ix+3)
+        ld d,(ix+4)
+        add hl,de               ; its offset in its first page + its length
+        ld de,0x4001
+        or a
+        sbc hl,de
+        ccf
+        ret c                   ; past the page after its first: more than slots 5 and 6 hold
+        ld de,5
+        add ix,de
+        djnz .e
+        or a
+        ret
+.past:  pop hl
+        scf
+        ret
+
+; the tables into page 27, every stream into its page (slot 4; the stream at slots 5 and 6)
+pk_show:
+        nextreg 0x54,27
+        nextreg 0x55,PK_BUF
+        ld hl,0xA001
+        ld de,0x8000+PK_TABLES-0x6000
+        ld bc,PK_TABLEN
+        ldir
+        ld ix,pk_dir
+        ld a,(pk_n)
+        ld b,a
+.s:     push bc
+        ld a,(ix+0)
+        nextreg 0x54,a
+        ld l,(ix+1)
+        ld h,(ix+2)
+        ld a,h
+        rlca
+        rlca
+        rlca
+        and 7
+        add a,PK_BUF
+        nextreg 0x55,a
+        inc a
+        nextreg 0x56,a
+        ld a,h
+        and 0x1F
+        or 0xA0
+        ld h,a
+        ld de,0x8000
+        call dzx0
+        ld de,5
+        add ix,de
+        pop bc
+        djnz .s
+        ret
+
+        INCLUDE "lib/dzx0.inc"
+pk_end:
+        ASSERT pk_end <= 0xFF00
+        ELSE
+        ORG 0xE000              ; the default build reads no pack (asm2profile wants every SAVEBIN's file)
+pk_page:
+        db 0
+pk_end:
+        ENDIF
 
 ; =================================================================================================================
 ; Page 27 (slot 3 while a painted hook runs): the painted build's code, its queue and the build's tables
@@ -1960,32 +2200,6 @@ e_chr:  ld a,(0x9C51)
         srl e
         ret
 
-; ---- t_feed at the SCREEN$ (page 27 at slot 3, interrupts off): every packed stream (PDIR: page, address ... 0)
-; unpacked into its page at slot 0
-x_unpack:
-        push hl
-        push de
-        push bc
-        push ix
-        ld ix,PDIR
-.d:     ld a,(ix+0)
-        or a
-        jr z,.e
-        nextreg 0x50,a
-        ld l,(ix+1)
-        ld h,(ix+2)
-        ld de,0
-        call dzx0
-        ld bc,3
-        add ix,bc
-        jr .d
-.e:     nextreg 0x50,0xFF
-        pop ix
-        pop bc
-        pop de
-        pop hl
-        ret
-
 ; ---- the installer, after the sites: the Layer 2 palette, the shadow cleared, Layer 2 on showing the panel
 x_l2on: push hl
         push de
@@ -2040,51 +2254,6 @@ x_l2on: push hl
 
         INCLUDE "lib/hlib_pace.asm"
 
-; ZX0 "standard" decoder, v2 format, by Einar Saukas and Urusergi (BSD-3-Clause,
-; https://github.com/einar-saukas/ZX0). HL = packed data, DE = where to unpack it.
-dzx0:   ld bc,0xFFFF
-        push bc
-        inc bc
-        ld a,0x80
-.lit:   call .elias
-        ldir
-        add a,a
-        jr c,.new
-        call .elias
-.copy:  ex (sp),hl
-        push hl
-        add hl,de
-        ldir
-        pop hl
-        ex (sp),hl
-        add a,a
-        jr nc,.lit
-.new:   pop bc
-        ld c,0xFE
-        call .loop
-        inc c
-        ret z
-        ld b,c
-        ld c,(hl)
-        inc hl
-        rr b
-        rr c
-        push bc
-        ld bc,1
-        call nc,.back
-        inc bc
-        jr .copy
-.elias: inc c
-.loop:  add a,a
-        jr nz,.skip
-        ld a,(hl)
-        inc hl
-        rla
-.skip:  ret c
-.back:  add a,a
-        rl c
-        rl b
-        jr .loop
 p27_code_end:
         ASSERT p27_code_end <= QUEUE
         ELSE
@@ -2096,3 +2265,4 @@ p27_end:
         SAVEBIN "sts_rom.bin",0x386E,rom_end-0x386E
         SAVEBIN "sts_hp.bin",0x5800,hp_end-0x5800
         SAVEBIN "sts_setup.bin",0xD000,setup_end-0xD000
+        SAVEBIN "sts_pack.bin",0xE000,pk_end-0xE000

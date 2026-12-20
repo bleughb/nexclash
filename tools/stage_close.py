@@ -231,8 +231,8 @@ def selfcheck():
     want = 'usage opus 0.00M in + 3.00M cache read + 0.10M cache write + 0.01M out = 0.48M units (session %s until 2026-01-02T11:00:00Z)' % session_tag('abcdef12-3456')
     if usage_text(tot, 'abcdef12-3456', last) != want or 'abcdef12' in usage_text(tot, 'abcdef12-3456', last):
         bad.append('usage text must carry the one-way tag, not the session id: ' + usage_text(tot, 'abcdef12-3456', last))
-    if not project_dirs(['C:/1NEXT/x.y'])[0].endswith('C--1NEXT-x-y') and os.name == 'nt':
-        bad.append(project_dirs(['C:/1NEXT/x.y'])[0])
+    if not project_dirs(['C:/work/x.y'])[0].endswith('C--work-x-y') and os.name == 'nt':
+        bad.append(project_dirs(['C:/work/x.y'])[0])
     vocab = {'none': '', 'pacing': '', 'toolkit-gap': ''}
     a = argparse.Namespace(stage='2', note='n', hours=1.5, calls=120, rounds=1, retries=2, cause=['pacing', 'pacing'])
     if cause_problem(2, ['pacing'], vocab) or cause_problem(0, [], vocab) or cause_problem(None, ['none'], vocab):

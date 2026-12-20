@@ -1,0 +1,22 @@
+{
+ "id": "lesson.finish-proof-replaces-recording",
+ "kind": "method",
+ "claim": "SUCCESS: once a game is finished, check it with a finish proof, not its recording: start states at windows that reach every changed site, keys as a short script, expected digests and counts (nexclash/finproof.py).",
+ "limit": "The proof covers the sites and rooms its windows reach, not the whole recording; a machine-model change shows as a digest FAIL and the proof is made again from the recording.",
+ "evidence": [
+  {
+   "game": "games/monty_is_innocent.md",
+   "text": "5 start states from the 6,241-frame recording, 2,400 frames, 26,568-byte pack; verified with no RZX present, every window IDENTICAL with its negative controls caught; a build with the sprite row broken failed.",
+   "quote": "Verified with no RZX present: each",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "next_check": "selftest --tools-ci runs finproof selfcheck: a made-up game whose proof catches a changed state, script, digest list or fallen counter.",
+ "enforced_by": ["nexclash.finproof.selfcheck"],
+ "words": ["finish proof", "recording", "start state", "script", "verify", "negative control", "B3"],
+ "review": "extracted",
+ "as_of": "1.2.0",
+ "stage": ["B3"]
+}

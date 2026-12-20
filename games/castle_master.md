@@ -2,14 +2,14 @@
 
 ## Next session
 Stage: 2 (build)             State: M3e on hardware from its .nxc (user 2026-11-22)
-Inputs: C:\1NEXT\castle_master_work\castle_master.z80 (from the RZX); RZX + tape: nxc_out\
+Inputs: castle_master.z80 in the local work folder (from the RZX); RZX + tape: nxc_out\
 Branch: add-castle-master    Commit: (this file's commit)
 Checks (castle_master_work, local): m3_sim (all redraws), m3b_seq, m3b_diss, m3b_race, m3_mutants; survey_full/
 Decision (user 2026-11-19): route B (Next-native renderer) + option (i) (Layer 2 on top, dither kept, cursor =
 sprite, cycle = palette); colour switchable off by the player (original look). Later: palette 1-16, flat mode.
 Start with: the colour cycle as palette, the M3b block's "Open" list
 Read: PLAYBOOK stage 1 + 3d; cards patch.native-renderer-own-pages, patch.inbetween-views, verify.staged-port-gates
-Open: unreached CALL sites (Coverage); K on hardware (6.75 = JNext)
+Open: unreached CALL sites (Coverage); K on hardware (6.75 = JNext): ~10 % fast on 3.03; m3d_10 (K 8) unshipped
 
 ## Inputs
 - Snapshot: the RZX's embedded .z80 (`nexclash.py rzx extract`), in game: 48K, PC 0xFDFD (RAM), IM 2 I=0xFE, vector
@@ -119,7 +119,7 @@ No figures: the whole view is Freescape polygons, no clash to remove; the gain i
   castle_master_m3.nex): original pace + in-between views, synchronous. The game's block 0x855E .. 0x859C (its
   geometry, raster, copy: buffer and ULA stay whole) runs at 28 MHz in a pace window (hlib_pace's clock; state
   = 40 bytes of the IM 2 table at 0xFE40, never read by the CPU, zeroed in the image); original time = K x its
-  28 MHz time (K 6.75 in JNext) + the handler's lines a call (measured in the block) over the original's frames;
+  28 MHz time (K 6.75 in JNext; core 3.03: 8) + the handler's lines a call (measured in the block) over the original's frames;
   views and waits count real lines (handler incl.). Main-line speed in a variable written before each NR 7: the
   plain wrapper restores it (an interrupt in r_enter came before the window). h_show then draws in-between views (camera linear from the last view; yaw /
   pitch in 1/8 units: sin / cos between table entries, horizon 11 rows a unit, panorama by bytes) while they
@@ -190,12 +190,10 @@ pictures, no figure plotter; 5,356 view copies.
   host integration test at all redraws, 9 mutants. Whole-module read: z80tonex.py
   (stub, tail, alt ROM fill).
 - 2026-11-19, stage 2 M3a (pace + in-between views), ~7 h, ~200 tool calls, 6 user rounds:
-  block probe (sound, printer, waits), cm3_glue.asm.
-  Whole-module read: asm/lib/hlib_pace.asm.
+  block probe, cm3_glue.asm. Whole-module read: asm/lib/hlib_pace.asm.
 - 2026-11-20 / 21, stage 2 M3b (overlays; hardware runs 1-3), ~10 h, ~800 tool calls, ~12 user rounds:
   sprite grid, cursor / dissolve / portcullis sites, fixed sight + pointer, 18 mutants.
-- 2026-11-21 / 22, stage 2 M3c-e (profile, DDMA benchmark, speed pass, dissolve, screen, .nxc), ~9 h, ~600 tool
-  calls: +12 % views.
+- 2026-11-21 / 22, stage 2 M3c-e (profile, speed pass, dissolve, screen, .nxc), ~9 h, ~600 tool calls.
 
 ## Lessons
 - [doc docs/RECORDING_CHECKLIST.md §Making a recording (Fuse)] An RZX alone (no separate .z80) is a complete intake: `nexclash.py rzx extract R -o
@@ -214,14 +212,15 @@ pictures, no figure plotter; 5,356 view copies.
   frame when an interrupt delayed by DI lands, so a frame count runs ahead; weigh short frames by their T.
 - [card verify.staged-port-gates §Probe and stop] Port stage by stage against
   the game's own data at fixed PCs, each with a failing mutant, then gate end to end on every redraw: a missed
-  stage (sector cull 0x8D4F) showed as one cube in one frame of 5,233, which a sample run would have missed.
+  stage (sector cull 0x8D4F) showed as one cube in one frame of 5,233.
 - [card verify.staged-port-gates §Probe and stop] Random sweeps must stay in the inputs' domain (camera words
   <= ~16,000; pitch 0-71): beyond it failures are false. A mutant can be equivalent: replace it.
 - [card patch.native-renderer-own-pages §Failure lookup] Forcing an input the recording never has ((27391) = 0,
   lightning) found an original bug: at pitch 4 a 255-row bolt overwrites RAM incl. the face list. A renderer
   drawing into its own pages must not copy that: make it a model option (bolt clipped) and record it.
 - [doc docs/TECHNIQUES.md §1.0 Measured costs on a board (tools/hwtests/nextbench, core 3.02.00, 2026-10-22)] Simulator T is not 28 MHz time: JNext ran the renderer at 1.34-1.42x
-  (wait states), which moved the worst outdoor view from "in budget" to ~10 fps. Budget from T x 1.4.
+  (core 3.02's read wait; 3.03 has none: KS1, nxsuite C01): budget T x 1. K 6.75 (JNext's) fails
+  m3_sim's pace at 8x (median -1.25 of 12.6 frames); K 8 passes.
 - [card patch.native-renderer-own-pages §Contract] An interrupt-safe state switch the stock simulator can
   check: nothing written in slots 0-1; the vector jumps to one address whose code differs by page; every
   NEXTREG that changes a page is preceded by its variable's write.
@@ -241,7 +240,7 @@ pictures, no figure plotter; 5,356 view copies.
   clock call ran ~100 times a frame). Set int_active 0; clear P/V where the harness accepts an interrupt.
 - [card verify.staged-port-gates §Failure lookup] Per-state runs start from clean hardware: "sprites off"
   mutants passed until a previous view's sprites were planted; with the hooks modelled, two mutants passed.
-  Run the build's own code along the recording; sweep the game's routine for edges (cursor's bottom row).
+  Run the build's own code along the recording; sweep the game's routine for edges.
 - [card optimise.layer2-renderer-speed §Contract] Profile before tuning: no hot spot (largest routine 13 %).
   +12 % views came from the divide, row set-up, a DMA view copy and not idling before in-between flips. A
   classic DMA job hides the frame interrupt: chunks, LDIR near it.

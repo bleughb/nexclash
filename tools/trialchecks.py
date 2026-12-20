@@ -134,7 +134,9 @@ DEFAULTS = {1: 'every figure a sprite, from every caller of each plotter', 2: 's
             3: 'depth follows the game\'s own rule', 4: 'colour: the figure\'s own, one per figure type',
             5: 'sprites off while menus, pause or message windows are up'}
 # within one line: a bare `- Default 3: met` must not take the next line as its evidence
-DEFAULT_LINE = re.compile(r'(?mi)^[ \t]*[-*][ \t]*Default[ \t]+([1-5])[ \t]*:[ \t]*(met|not covered)\b[ \t:,-]*(.*)$')
+DEFAULT_LINE = re.compile(r'(?mi)^[ \t]*[-*][ \t]*Defaults?[ \t]+([1-5](?:[ \t]*(?:,|-|and|&|to)[ \t]*[1-5])*)[ \t]*:[ \t]*'
+                          r'(met|not covered)\b[ \t:,-]*(.*)$')
+# one line may cover several defaults: `- Default 2, 3, 4: met: ...`, `- Defaults 2-4: met: ...`, `- Default 2 and 5: ...`
 # Default 5 counts only a label that says it turns the SPRITES off (sprites_off, hide_sprites, spr_hide, disable_sprites),
 # or one whose own code writes NR 0x15 with bit 0 (sprites visible) clear. A bare window / menu / pause / message / hide
 # label proves nothing: a pace window or a hooked message printer has such a name and leaves the sprites on (T16 review).
@@ -168,7 +170,12 @@ def changed_defaults(approved):
 
 def noted_defaults(notes):
     """{N: ('met' | 'not covered', the text after it)} from `- Default N: met: <evidence>` / `- Default N: not covered: <why>`."""
-    return {int(n): (w.lower(), t.strip()) for n, w, t in DEFAULT_LINE.findall((notes or '').replace('\r\n', '\n'))}
+    out = {}
+    for ns, w, t in DEFAULT_LINE.findall((notes or '').replace('\r\n', '\n')):
+        for a, b in re.findall(r'([1-5])(?:[ \t]*(?:-|to)[ \t]*([1-5]))?', ns):
+            for n in range(int(a), int(b or a) + 1):
+                out[n] = (w.lower(), t.strip())
+    return out
 
 
 def default1_evidence(routines, sites, opens, dispositions, call_sites):
@@ -395,6 +402,10 @@ def selfcheck():
         want(not default5_evidence(['plotter.entry', 'h_plot'], said)[0], 'bad: default 5 met by the notes naming a label: ' + said)
     want(noted_defaults('- Default 3: met\n- Default 4: met: the build does this, see the look pictures\n') ==
          {3: ('met', ''), 4: ('met', 'the build does this, see the look pictures')}, 'bad: a bare `met` took the next line as evidence')
+    ev = ('met', 'the build does this, see the look pictures')
+    for line in ('- Default 2, 3, 4: met: the build does this, see the look pictures', '- Defaults 2-4: met: the build does this, see the look pictures',
+                 '- Default 2, 3 and 4: met: the build does this, see the look pictures'):
+        want(noted_defaults(line + '\n') == {2: ev, 3: ev, 4: ev}, 'bad: one line for several defaults not read: %r %r' % (line, noted_defaults(line)))
     full = ''.join('- Default %d: met: the build does this, see the look pictures\n' % n for n in (2, 3, 4))
     lines, fail = defaults_check(full, '2026-12-01, defaults', {1: ev1, 5: (True, 'sites that turn the sprites off: local.sprites_off')})
     want(fail is None and len(lines) == 6 and all(' MET' in l for l in lines[1:]), 'good: all defaults met: %s %s' % (fail, lines))

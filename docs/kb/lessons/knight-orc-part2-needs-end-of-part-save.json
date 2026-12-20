@@ -1,0 +1,27 @@
+{
+ "id": "lesson.knight-orc-part2-needs-end-of-part-save",
+ "kind": "fact",
+ "claim": "Knight Orc Part 2 refuses a position saved in the middle of Part 1: it asks for a save from its own part or an end-of-Part-1 save, so testing a part hand-over needs a save made at the end of the earlier part.",
+ "limit": "Playing Part 1 to its end was not done; Part 2 has no manual check that the skip option finds.",
+ "evidence": [
+  {
+   "game": "docs/SDSAVE.md",
+   "text": "A mid-Part-1 save written to the card (plain builds in OverSpec): Part 2 loaded it at start and kept printing that the game had started in the middle, asking for a save of this part or a start from Part 1. RESTORE only repeated the message.",
+   "quote": "Knight Orc Part 2 refuses a save made in the middle of Part 1",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "words": [
+  "Knight Orc",
+  "Level 9",
+  "multi-part",
+  "save",
+  "restore",
+  "SD save",
+  "part 2"
+ ],
+ "review": "extracted",
+ "as_of": "1.2.0"
+}

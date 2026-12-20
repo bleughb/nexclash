@@ -652,11 +652,19 @@
   },
   "sprites": {
    "file": "cobra_edb02fd2_sprites.nex",
-   "md5": "104b5a0365c7e6173859db94f99ad9fe"
+   "md5": "8684c3e5bcd7dcc691996f0a9b1de397"
   },
   "enhanced": {
    "file": "cobra_edb02fd2_enhanced.nex",
-   "md5": "ede3dc105c64522def548f7c2a35518b"
+   "md5": "d6cfe792a067d80dab72214081cffaf1"
+  },
+  "scenery": {
+   "file": "cobra_edb02fd2_scenery.nex",
+   "md5": "33205fc00ab0b09ceeffa817b481c36e"
+  },
+  "both": {
+   "file": "cobra_edb02fd2_both.nex",
+   "md5": "3d58ad9df6de7ebc173f56a2fb803a2b"
   }
  },
  "repro": [],

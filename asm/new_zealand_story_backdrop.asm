@@ -71,7 +71,7 @@ SC_RUNS EQU 0x7F34              ; 16 x (source of tile column 0: 2, py, length)
 BD_STK  EQU 0x8000
 
     MACRO SCROLL                ; Layer 2 scroll for view HL, DE: ((HL - 32) mod 320, (DE - 32) mod 256); no stack
-    ld bc,32
+    ld bc,32-NEG_SCROLL          ; (the same size either way: the code is full)
     or a
     sbc hl,bc
     jr nc,.x1
@@ -82,9 +82,6 @@ BD_STK  EQU 0x8000
     sbc hl,bc
     jr nc,.x2
     add hl,bc
-    IF NEG_SCROLL
-    inc hl
-    ENDIF
     ld a,l
     nextreg 0x16,a
     ld a,h
