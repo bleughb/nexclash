@@ -1,0 +1,24 @@
+{
+ "id": "lesson.af-alternate-is-compared",
+ "kind": "fact",
+ "claim": "The verifier compares AF' at a hook's exit: a hook may not leave the game's AF parked in AF' even where the game never reads it there; save it on the stack.",
+ "evidence": [
+  {
+   "game": "games/b_c_bill.md",
+   "text": "Keeping the game's AF in AF' across the painter cell's poll count failed the verifier at frame 715 (register 16, 17).",
+   "quote": "the verifier compares AF' and failed it at frame 715",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "AF'",
+  "EX AF,AF'",
+  "verifier",
+  "registers",
+  "hook exit"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.7"
+}

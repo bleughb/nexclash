@@ -57,7 +57,7 @@ V_CNT   EQU 0x001F              ; not-address: SHPAGE: decoder stores until the 
 V_MODE  EQU 0x0020              ; not-address: SHPAGE: 0 the painter's window, 1 the decoder's
 ORDN    EQU 0x0021              ; not-address: SHPAGE: figure slots in the depth list
 V_HIGH  EQU 0x0022              ; not-address: SHPAGE: the id above the highest figure sprite id written
-V_PP    EQU 0x0023              ; not-address: SHPAGE: mask nibble pair, (2 + paper) * 0x11
+V_NEED  EQU 0x0023              ; not-address: SHPAGE: sprites the new figure needs (columns x blocks)
 V_NK    EQU 0x0024              ; not-address: SHPAGE: the new figure's depth key
 V_BEST  EQU 0x0025              ; not-address: SHPAGE: the figure's colour cell (majority)
 V_BCNT  EQU 0x0026              ; not-address: SHPAGE: its count
@@ -65,9 +65,11 @@ V_R0    EQU 0x0027              ; not-address: SHPAGE: box: first cell row
 V_R1    EQU 0x0028              ; not-address: SHPAGE: box: last cell row
 V_C0    EQU 0x0029              ; not-address: SHPAGE: box: first cell column
 V_C1    EQU 0x002A              ; not-address: SHPAGE: box: last cell column
-V_PASS  EQU 0x002B              ; not-address: SHPAGE: 0 = the count pass clears, 1 = counts
+V_CW    EQU 0x002B              ; not-address: SHPAGE: cells a row of the figure's box
 V_M     EQU 0x002C              ; not-address: SHPAGE: free (was a graphic row's mask bytes, now MBUF)
-CK      EQU 0x0030              ; not-address: SHPAGE: the pattern cache key (entry, graphic, paper)
+V_PB    EQU 0x0030              ; not-address: SHPAGE: the new figure's first pattern (its pool entry's)
+V_CL    EQU 0x0031              ; not-address: SHPAGE: the pool class's first entry
+V_CN    EQU 0x0032              ; not-address: SHPAGE: the pool class's entries
 V_PLO   EQU 0x0034              ; not-address: SHPAGE: first line of the hand-over band (2 bytes)
 V_LRN   EQU 0x0036              ; not-address: SHPAGE: 1 = V_PLO learned from a handler start
 V_PCNT  EQU 0x0037              ; not-address: SHPAGE: painter cells until the next poll
@@ -82,19 +84,28 @@ V_C     EQU 0x010C              ; not-address: scratch: sprite columns of the fi
 V_N     EQU 0x010D              ; not-address: scratch: sprites of the slot (2 or 6)
 V_COL   EQU 0x010E              ; not-address: scratch: column of sprite V_K (0 or 1)
 V_BR    EQU 0x010F              ; not-address: scratch: block row of sprite V_K (16 lines each)
-V_HIT   EQU 0x0110              ; not-address: scratch: 1 = the slot's patterns already hold this graphic
 V_WT    EQU 0x0112              ; not-address: SHPAGE: the window's target at its wait (2 bytes, 1/16 lines)
 V_I     EQU 0x0114              ; not-address: scratch: the new slot's place in the depth list
-V_FF    EQU 0x0115              ; not-address: scratch: the first free slot tf_pick saw (0xFF none)
-V_FFH   EQU 0x0116              ; not-address: scratch: its figure table entry (2 bytes)
 ORD     EQU 0x0140              ; not-address: SHPAGE: the depth list (slots, back first)
+ORDX    EQU ORD+0x80            ; not-address: SHPAGE: per list place its slot's key x (the toggle's CPIR)
+ORDD    EQU ORD+0xA0            ; not-address: SHPAGE: per list place its slot's depth key
 SIDT    EQU 0x0160              ; not-address: SHPAGE: per slot the first sprite id it is shown on (32)
 FT      EQU 0x0200              ; not-address: SHPAGE: the figure table, 8 bytes a slot (byte 7 = depth key)
-P4TAB   EQU 0x0C00              ; not-address: SHPAGE: 4 pattern bytes for each graphic byte, ink nibble 1 (1 KB)
-P4M     EQU 0x1000              ; not-address: SHPAGE: the same with nibble 15 (the mask, ANDed with V_PP) (1 KB)
+P4TAB   EQU 0x1000              ; not-address: SHPAGE: 4 pattern bytes for each graphic byte, ink nibble 1 (1 KB)
 LFILL   EQU 0x1400              ; not-address: SHPAGE: a byte's bits from its first (left) ink pixel to the right edge
 RFILL   EQU 0x1500              ; not-address: SHPAGE: a byte's bits from the left edge to its last ink pixel
-PCACHE  EQU 0x1600              ; not-address: SHPAGE: per slot the entry, graphic and paper its patterns hold (4 bytes)
+SPOOL   EQU 0x0180              ; not-address: SHPAGE: per slot its pool entry (32)
+SPAL    EQU 0x01A0              ; not-address: SHPAGE: per slot its palette offset (32)
+NPB     EQU 6                   ; not-address: pool entries of 6 patterns (figures of 3 to 6 sprites): patterns 0-35
+NPS     EQU 42                  ; not-address: pool entries of 2 patterns: patterns 36-119 (120-127 unused)
+NPOOL   EQU NPB+NPS             ; not-address: pool entries (at least the slots of each class: always one free)
+PREF    EQU 0x1F00              ; not-address: SHPAGE: per pool entry the slots showing it (NPOOL, 48 at most)
+PALK    EQU 0x1F30              ; not-address: SHPAGE: per palette offset its colour + 0x80 (0 none) (16)
+PALR    EQU 0x1F40              ; not-address: SHPAGE: per palette offset the slots using it (16)
+PRR     EQU 0x1F50              ; not-address: SHPAGE: the pool classes' next-victim offsets (big, small)
+PKL     EQU 0x1F60              ; not-address: SHPAGE: per pool entry its graphic's low byte (NPOOL, CPIR)
+PKH     EQU 0x1F90              ; not-address: SHPAGE: its graphic's high byte (NPOOL)
+PKE     EQU 0x1FC0              ; not-address: SHPAGE: its plotter entry's low byte (0 empty) (NPOOL)
 MBUF    EQU 0x1700              ; not-address: SHPAGE: the shown figure's mask bytes, 4 a row (48 rows at most)
 CNT     EQU 0x1680              ; not-address: SHPAGE: colour counts (128)
 SATTR   EQU 0x1B00              ; not-address: SHPAGE: per slot its sprites' 5 attribute bytes (32 a slot)
@@ -118,11 +129,11 @@ neg_paint:
         or (hl)
         ld (hl),a
         set 6,h
-        push af                 ; the video line read every 8 cells (a cell is about 100 T at 28 MHz)
+        push af                 ; the video line read when the poll's count of cells runs out
         ld a,(V_PCNT)
         dec a
         ld (V_PCNT),a
-        call z,pollr
+        call z,poll
         pop af
         jp SITE_LOCAL_PAINT_CELL+8
 
@@ -401,12 +412,12 @@ neg_mirror:
         ld (hl),a
         set 6,h
         ex de,hl
-sm_t:   ld a,(V_CNT)
+sm_t:   ld a,(V_PCNT)
         dec a
-        ld (V_CNT),a
-        call z,d_tick
+        ld (V_PCNT),a
+        call z,d_poll
         pop af
-        jp poll
+        ret
 
 ; ---- local.fill.loop: LD (HL),A / INC HL / DJNZ (/ RET) -> JP e_fill: the whole loop, each cell mirrored
 e_fill: ld (hl),a
@@ -512,52 +523,15 @@ pcode:
         jp im1_t                ; an IM 1 interrupt while a window waits with SHPAGE at slot 0
 
 ; ---- figure helpers in the room before the scratch area (0x003B-0x00FF) ----
-; tf_pick: HL = first slot, C = its number, B = slots -> Z and HL / C at the free slot whose patterns hold CK (no
-; upload), else at the first free one; NZ when none is free. AF, DE lost.
-tf_pick: ld a,0xFF              ; not-address: no free slot seen yet
-        ld (V_FF),a
+; tf_pick: HL = first slot's table entry, C = its number, B = slots -> Z and HL / C at the first free slot; NZ when
+; none is free. AF, DE lost.
+tf_pick: ld de,8                ; not-address: bytes a slot
 tp_l:   ld a,(hl)
         or a
-        jr nz,tp_n
-        ld a,(V_FF)
-        inc a
-        jr nz,tp_m
-        ld a,c
-        ld (V_FF),a
-        ld (V_FFH),hl
-tp_m:   push hl
-        push bc
-        ld a,c
-        add a,a
-        add a,a
-        ld l,a
-        ld h,PCACHE>>8
-        ld de,CK
-        ld b,4                  ; not-address: cache key bytes
-tp_c:   ld a,(de)
-        cp (hl)
-        jr nz,tp_x
-        inc hl
-        inc de
-        djnz tp_c
-        pop bc
-        pop hl
-        xor a                   ; Z: a match
-        ret
-tp_x:   pop bc
-        pop hl
-tp_n:   ld de,8                 ; not-address: bytes a slot
+        ret z
         add hl,de
-        inc c
+        inc c                   ; NZ (C stays under 32)
         djnz tp_l
-        ld a,(V_FF)
-        cp 0xFF                 ; not-address: none free
-        jr z,tp_no
-        ld c,a
-        ld hl,(V_FFH)
-        xor a
-        ret
-tp_no:  or 1                    ; not-address: NZ, none free
         ret
 
 ; er_slot: A = slot: its sprites hidden where they are shown (5 bytes each through the attribute port; the gap stays
@@ -671,23 +645,20 @@ ih_p:   ld (V_PLO),hl
         ret
 
 ; poll: inside a window (interrupts off, 28 MHz, SHPAGE at slot 0): when the caller had interrupts on and the line is
-; in the band before the frame interrupt, hand it to the game (int_take). Keeps every register and flag.
-pollr:  ld a,8                  ; not-address: painter cells a poll
-        ld (V_PCNT),a
+; in the band before the frame interrupt, hand it to the game (int_take). Otherwise V_PCNT = the stores (cells) that
+; may run before the next poll: 6 a line to the band's start (a cell or store costs well under 298 T at 28 MHz, a
+; sixth of a line), 255 at most; 255 when the caller had interrupts off. Keeps every register and flag.
 poll:   push af
         ld a,(V_IFF)
         or a
-        jr z,pl_x
+        jr z,pl_off
         push bc
         push hl
+        push de
         ld a,(V_LRN)
         or a
-        jr nz,pl_l
-        push de                 ; the band not learned yet: wait for the handler once (it learns it)
-        call int_take
-        jr pl_d
-pl_l:   call hlib_line          ; HL = the line
-        push de
+        jr z,pl_t               ; the band not learned yet: wait for the handler once (it learns it)
+        call hlib_line          ; HL = the line
         ld de,(V_PLO)
         or a
         sbc hl,de
@@ -697,11 +668,40 @@ pl_l:   call hlib_line          ; HL = the line
 pl_p:   ld de,L_NEAR+1          ; not-address: lines of the band
         or a
         sbc hl,de
-        call c,int_take
-pl_d:   pop de
+        jr c,pl_t               ; in the band: hand over
+        ex de,hl
+        ld hl,HLIB_PACE_NL-L_NEAR-1
+        or a
+        sbc hl,de               ; HL = lines to the band's start (1 or more)
+        ld a,h
+        or a
+        jr nz,pl_mx
+        ld a,l
+        cp 42                   ; not-address: 6 x 42 = 252, the most the count holds
+        jr nc,pl_mx
+        add a,a
+        ld l,a
+        add a,a
+        add a,l                 ; 6 a line
+        jr pl_c
+pl_mx:  ld a,255                ; not-address: the most the count holds
+pl_c:   ld (V_PCNT),a
+        pop de
         pop hl
         pop bc
-pl_x:   pop af
+        pop af
+        ret
+pl_t:   call int_take
+        ld a,1                  ; not-address: the next cell polls again
+        ld (V_PCNT),a
+        pop de
+        pop hl
+        pop bc
+        pop af
+        ret
+pl_off: ld a,255                ; not-address: interrupts off at the caller: no hand-over
+        ld (V_PCNT),a
+        pop af
         ret
 
 ; w_endp: the window's debt for its 3.5 MHz entry and exit, then the wait at 28 MHz with interrupts off (wpad: the
@@ -831,22 +831,24 @@ po_r:   ld a,h
 po_c:   ld a,24                 ; not-address: both clips' 12 T
         call po_add
         push de
-        ld l,b
-        ld h,0
+        ld d,c
+        ld e,b
+        mul d,e                 ; DE = rows x columns
+        ex de,hl
         add hl,hl
         ld d,h
-        ld e,l                  ; DE = 2 x columns
+        ld e,l                  ; DE = 2 x rows x columns
         add hl,hl
         add hl,hl
         add hl,hl
         add hl,hl
-        add hl,hl               ; HL = 64 x columns
+        add hl,hl               ; HL = 64 x rows x columns
         or a
-        sbc hl,de
-        ld de,57                ; not-address: a row's T outside its cells
-        add hl,de
-        ld a,c
-        call hlib_mul8          ; HL = rows x (57 + 62 x columns)
+        sbc hl,de               ; 62 x rows x columns
+        ld d,c
+        ld e,57                 ; not-address: a row's T outside its cells
+        mul d,e
+        add hl,de               ; HL = rows x (57 + 62 x columns)
         pop de
         add hl,de
         jr po_t
@@ -858,23 +860,37 @@ po_e2:  ex de,hl
         sbc hl,de
 po_t:   call div14
         ld (V_TGT),hl
-        jp pollr
+        jp poll
 po_add: add a,e
         ld e,a
         ret nc
         inc d
         ret
 
-; div14: HL = HL / 14 (T to 1/16 lines: 224 T a line). AF, B lost.
-div14:  xor a
-        ld b,16                 ; not-address: quotient bits
-dv_l:   add hl,hl
-        rla
-        cp 14                   ; not-address: the divisor
-        jr c,dv_n
-        sub 14                  ; not-address: the divisor
-        inc l
-dv_n:   djnz dv_l
+; div14: HL = HL / 14 (T to 1/16 lines: 224 T a line), as HL x 0x124A / 65536 (MUL: no loop). AF, BC, DE lost.
+div14:  ld c,h                  ; C = the high byte
+        ld d,l
+        ld e,0x4A               ; not-address: the factor's low byte
+        mul d,e
+        ld a,d                  ; A = (low x 0x4A) / 256
+        ld d,l
+        ld e,0x12               ; not-address: the factor's high byte
+        mul d,e
+        ex de,hl                ; HL = low x 0x12
+        add a,l
+        ld l,a
+        jr nc,$+3               ; JR 2 bytes + INC H 1 byte
+        inc h
+        ld d,c
+        ld e,0x4A               ; not-address: the factor's low byte
+        mul d,e
+        add hl,de               ; the middle sum
+        ld l,h
+        ld h,0
+        ld d,c
+        ld e,0x12               ; not-address: the factor's high byte
+        mul d,e
+        add hl,de
         ret
 
 ; d_open: a decoder's window: open (x K_DEC at the wait), the first poll. AF, BC, DE, HL lost.
@@ -885,7 +901,10 @@ d_open: ld a,1
         call hlib_pace_open
         jp poll
 
-; d_tick: the decoder's window brought up to now (every 256 stores: well under a frame apart). All kept.
+; d_poll: the decoder's window brought up to now and the poll (at most 255 stores apart: well under a frame). All kept.
+d_poll: call d_tick
+        jp poll
+; d_tick: the decoder's window brought up to now. All kept.
 d_tick: push af
         push bc
         push de
@@ -903,6 +922,11 @@ p_clear: ld hl,FT
 cl_l:   ld (hl),0
         inc hl
         djnz cl_l
+        ld hl,PREF              ; no figure on any pool entry or palette offset (their keys and patterns stay)
+        ld b,PALR+16-PREF       ; not-address: PREF, PALK and PALR
+cl_r:   ld (hl),0
+        inc hl
+        djnz cl_r
         xor a
         ld (ORDN),a
         inc a                   ; the first figure sprite
@@ -918,38 +942,62 @@ cl_h:   nextreg 0x34,a
         INCLUDE "lib/hlib_pace.asm"
 
 ; ---- the figure toggle and the sprites ----
-toggle: ld hl,FT
-        ld bc,NSLOT*256         ; B = slots, C = slot number
-tg_l:   ld a,(hl)
+; toggle: KEY shown in a listed slot -> its sprites hidden and the slot freed (the erase); else a known plotter's key
+; -> a free slot (small first when the figure needs at most 2 sprites), its patterns from the pool (uploaded only on
+; a miss), a palette offset for its ink and paper, its sprites placed in the depth order. AF, BC, DE, HL lost.
+toggle: ld a,(ORDN)             ; the listed (used) slots only: their x bytes (ORDX) searched first
         or a
-        jr z,tg_n
-        push hl
+        jr z,tg_new
+        ld c,a
+        ld b,0
+        ld hl,ORDX
+tg_f:   ld a,(KEY+5)
+        cpir
+        jr nz,tg_new
         push bc
-        inc hl
+        push hl
+        dec hl
+        ld a,l
+        sub ORDX-ORD
+        ld l,a
+        ld a,(hl)               ; the listed slot
+        add a,a
+        add a,a
+        add a,a
+        ld l,a
+        ld h,FT>>8              ; HL = its figure table entry (FT 256-aligned, 8 bytes a slot)
+        push hl
+        inc l
         ld de,KEY
         ld b,6                  ; not-address: key bytes
 tg_c:   ld a,(de)
         cp (hl)
         jr nz,tg_ne
-        inc hl
-        inc de
+        inc l
+        inc e
         djnz tg_c
-        pop bc
         pop hl
+        pop de
+        pop de
         ld (hl),0               ; the erase: the slot is free again
-        ld a,c
+        ld a,l
+        rrca
+        rrca
+        rrca
+        and 0x1F                ; not-address: A = slot
+        call unref              ; its pool entry and palette offset released (A kept)
 neg_erase:
         call er_slot
         ret
-tg_ne:  pop bc
+tg_ne:  pop hl
         pop hl
-tg_n:   ld de,8                 ; not-address: bytes a slot
-        add hl,de
-        inc c
-        djnz tg_l
-        call entinfo            ; a new key: its size, or no sprite
+        pop bc
+        ld a,b
+        or c
+        jr nz,tg_f
+tg_new: call entinfo            ; a new key: its size, or no sprite
         ret nc
-        call fcol               ; its colours and its pattern cache key (CK): the slot choice prefers a match
+        call fcolour            ; V_BEST: its colour cell
         ld a,(V_R)              ; sprites needed = columns * blocks of 16 rows
         add a,15                ; not-address: round up to a block
         rrca
@@ -963,7 +1011,8 @@ tg_n:   ld de,8                 ; not-address: bytes a slot
         ld a,b
         jr nz,tg_1c
         add a,a
-tg_1c:  cp 3                    ; not-address: more than a small slot holds
+tg_1c:  ld (V_NEED),a
+        cp 3                    ; not-address: more than a small slot holds
         jr nc,tf_big
         ld hl,FT+NBIG*8         ; a small figure: a small slot first
         ld bc,NSMALL*256+NBIG
@@ -989,35 +1038,265 @@ tf_got: ld (hl),1
         ld a,0xFF               ; not-address: the lowest place
 tf_k:   ld (de),a               ; FT byte 7
         ld (V_NK),a
+        call pool               ; V_PB: its patterns (uploaded on a miss)
+        call palset             ; V_PAL: its palette offset
         call show
         ld a,(V_S)
         call ord_ins            ; A = its place in the depth list
         jp place
+
+; unref: A = slot: its pool entry's and palette offset's counts down. A kept; F, E, HL lost.
+unref:  push af
+        add a,SPOOL&0xFF
+        ld l,a
+        ld h,SPOOL>>8
+        ld e,(hl)               ; E = its pool entry
+        add a,SPAL-SPOOL
+        ld l,a
+        ld a,(hl)               ; its palette offset
+        add a,PALR&0xFF
+        ld l,a
+        ld h,PALR>>8
+        dec (hl)
+        ld a,e
+        add a,PREF&0xFF
+        ld l,a                  ; PREF and PALR share the high byte
+        dec (hl)
+        pop af
+        ret
+
+; pool: KEY's patterns -> V_PB (the pool entry's first pattern), SPOOL[V_S], the entry's count up. A hit: the entry
+; of the figure's class that holds its graphic and plotter entry (shown by another figure or not). A miss: the next
+; entry with no figure on it from the class's round-robin offset (PRR), the figure's patterns uploaded there (a
+; pattern depends only on the graphic: ink nibble 1, mask nibble 2, colours from the palette offset). AF, BC, DE, HL
+; lost.
+pool:   ld a,(V_NEED)
+        cp 3                    ; not-address: more than a small entry holds
+        ld hl,PKL+NPB           ; the small class: entries NPB ..
+        ld bc,NPS
+        ld d,NPB
+        jr c,po_s
+        ld hl,PKL               ; the big class: entries 0 ..
+        ld bc,NPB
+        ld d,0
+po_s:   ld a,d
+        ld (V_CL),a
+        ld a,c
+        ld (V_CN),a
+po_f:   ld a,(KEY+2)            ; the graphic's low byte
+        cpir
+        jr nz,po_miss
+        push hl
+        push bc
+        dec hl
+        ld a,l
+        add a,PKH-PKL
+        ld l,a
+        ld a,(KEY+3)
+        cp (hl)
+        jr nz,po_nx
+        ld a,l
+        add a,PKE-PKH
+        ld l,a
+        ld a,(KEY)
+        cp (hl)
+        jr z,po_hit
+po_nx:  pop bc
+        pop hl
+        ld a,b
+        or c
+        jr nz,po_f
+        jr po_miss
+po_hit: pop bc
+        pop hl
+        ld a,l
+        sub (PKL&0xFF)+1        ; not-address: A = the entry (CPIR stopped one past it)
+        call pbase
+        jr po_ref
+po_miss: ld hl,PRR              ; the class's next-victim offset
+        ld a,(V_CL)
+        or a
+        jr z,pm_b
+        inc hl
+pm_b:   push hl
+        ld c,(hl)               ; C = offset in the class
+        ld a,(V_CN)
+        ld b,a                  ; B = entries of the class
+        ld h,PREF>>8
+pm_l:   ld a,(V_CL)
+        add a,c
+        add a,PREF&0xFF
+        ld l,a
+        ld a,(hl)
+        or a
+        jr z,pm_t               ; no figure on it
+        inc c
+        ld a,c
+        cp b
+        jr c,pm_l
+        ld c,0
+        jr pm_l
+pm_t:   ld a,c
+        inc a
+        cp b
+        jr c,pm_w
+        xor a
+pm_w:   pop hl
+        ld (hl),a               ; the next victim after this one
+        ld a,(V_CL)
+        add a,c                 ; A = the entry
+        ld h,PKL>>8
+        add a,PKL&0xFF
+        ld l,a
+        ld a,(KEY+2)
+        ld (hl),a
+        ld a,l
+        add a,PKH-PKL
+        ld l,a
+        ld a,(KEY+3)
+        ld (hl),a
+        ld a,l
+        add a,PKE-PKH
+        ld l,a
+        ld a,(KEY)
+        ld (hl),a
+        ld a,l
+        sub PKE&0xFF            ; A = the entry
+        call pbase
+        push af
+neg_cache:
+        call upall              ; the figure's patterns into the entry
+        pop af
+po_ref: push af
+        add a,PREF&0xFF
+        ld l,a
+        ld h,PREF>>8
+        inc (hl)
+        ld a,(V_S)
+        add a,SPOOL&0xFF
+        ld l,a
+        ld h,SPOOL>>8
+        pop af
+        ld (hl),a
+        ret
+
+; pbase: A = pool entry -> V_PB = its first pattern (big: 6 A; small: 6 NPB + 2 (A - NPB)). A kept; F, B lost.
+pbase:  push af
+        cp NPB
+        jr nc,pb_s
+        ld b,a
+        add a,a
+        add a,b
+        add a,a
+        jr pb_w
+pb_s:   add a,a
+        add a,6*NPB-2*NPB       ; not-address: the small class's first pattern less 2 NPB
+pb_w:   ld (V_PB),a
+        pop af
+        ret
+
+; upall: every sprite the figure needs (V_NEED): its pattern uploaded (column k mod columns, block row k / columns).
+; AF, BC, DE, HL lost.
+upall:  call mkmask             ; every row's mask once
+        xor a
+ua_l:   ld (V_K),a
+        call kpos
+        call upload
+        ld a,(V_K)
+        inc a
+        ld hl,V_NEED
+        cp (hl)
+        jr nz,ua_l
+        ret
+
+; palset: the figure's colour (V_BEST: ink, paper, bright) -> the palette offset that holds it, else the first with no
+; figure on it (its index 1 = the ink and index 2 = the paper written, bright from the cell); V_PAL = offset x 16,
+; SPAL[V_S], the offset's count up. AF, BC, DE, HL lost.
+palset: ld a,(V_BEST)
+        or 0x80                 ; not-address: a used offset's mark
+        ld hl,PALK
+        ld bc,16                ; not-address: palette offsets
+        cpir
+        jr z,ps_f
+        ld hl,PALR
+        ld bc,16                ; not-address: palette offsets
+        xor a
+        cpir
+        jr z,ps_new
+        ld hl,PALR+1            ; every offset in use by another colour (not seen in the recording): offset 0
+ps_new: dec hl
+        ld a,l
+        sub PALR&0xFF
+        ld e,a                  ; E = the offset
+        add a,PALK&0xFF
+        ld l,a
+        ld a,(V_BEST)
+        or 0x80                 ; not-address: a used offset's mark
+        ld (hl),a
+        nextreg 0x43,0x20       ; not-address: the sprite palette, written with auto-increment (the setup's)
+        ld a,e
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        inc a
+        nextreg 0x40,a          ; index offset x 16 + 1: the ink, then the paper
+        ld a,(V_BEST)
+        ld b,a
+        and 7                   ; not-address: ink
+        call colb
+        nextreg 0x41,a
+        ld a,b
+        rrca
+        rrca
+        rrca
+        and 7                   ; not-address: paper
+        call colb
+        nextreg 0x41,a
+        jr ps_set
+ps_f:   dec hl
+        ld a,l
+        sub PALK&0xFF
+        ld e,a                  ; E = the offset
+ps_set: ld a,e
+        add a,PALR&0xFF
+        ld l,a
+        ld h,PALR>>8
+        inc (hl)
+        ld a,(V_S)
+        add a,SPAL&0xFF
+        ld l,a
+        ld h,SPAL>>8
+        ld (hl),e
+        ld a,e
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld (V_PAL),a
+        ret
+
+; colb: A = colour 0-7, B = the cell (bit 6 bright) -> A = its palette byte. HL lost.
+colb:   bit 6,b
+        jr z,cb_n
+        or 8                    ; not-address: the bright half
+cb_n:   ld hl,colt
+        add a,l
+        ld l,a
+        ld a,(hl)
+        ret
 
 ; ord_ins: A = slot (its key V_NK) into the depth list after every slot whose key is not greater (back first: a
 ; figure lower on the screen in front; of two at the same depth the newer in front). AF, BC, DE, HL lost.
 ord_ins: ld e,a
         ld a,(V_NK)
         ld d,a                  ; D = the new key
-        ld hl,ORD
+        ld hl,ORDD
         ld a,(ORDN)
         ld b,a
         or a
         jr z,oi_put
-oi_l:   push hl
-        ld l,(hl)               ; the listed slot's key: FT + 8 slot + 7
-        ld h,0
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        ld a,l
-        add a,7                 ; not-address: the key byte of a slot
-        ld l,a
-        ld a,h
-        add a,FT>>8
-        ld h,a
-        ld a,(hl)
-        pop hl
+oi_l:   ld a,(hl)               ; the listed slot's depth key
         cp d
 neg_depth:
         jr c,oi_n               ; listed key < new: further on
@@ -1026,25 +1305,59 @@ neg_depth:
 oi_n:   inc hl
         djnz oi_l
         jr oi_put
-oi_at:  push de                 ; ORD[i..n-1] up by one
+oi_at:  push de                 ; ORD, ORDX, ORDD [i..n-1] up by one
         ld c,b
         ld b,0
         add hl,bc
-        dec hl                  ; the last listed slot
+        dec hl                  ; the last listed place (ORDD)
         ld d,h
         ld e,l
         inc de
+        push bc
+        push de
+        push hl
         lddr
-        inc hl                  ; back to the insertion place
+        pop hl
         pop de
-oi_put: ld (hl),e
+        pop bc
         ld a,l
-        sub ORD&0xFF            ; A = the place (ORD is 256-aligned plus an offset under 0xE0)
+        sub ORDD-ORDX
+        ld l,a
+        ld e,a
+        inc e
+        push bc
+        push de
+        push hl
+        lddr
+        pop hl
+        pop de
+        pop bc
+        ld a,l
+        sub ORDX-ORD
+        ld l,a
+        ld e,a
+        inc e
+        lddr
+        ld a,l
+        add a,ORDD-ORD+1
+        ld l,a                  ; back to the insertion place (ORDD)
+        pop de
+oi_put: ld (hl),d               ; ORDD
+        ld a,l
+        sub ORDD-ORDX
+        ld l,a
+        ld a,(KEY+5)
+        ld (hl),a               ; ORDX
+        ld a,l
+        sub ORDX-ORD
+        ld l,a
+        ld (hl),e               ; ORD
+        sub ORD&0xFF            ; A = the place
         ld hl,ORDN
         inc (hl)
         ret
 
-; ord_del: A = slot out of the depth list. AF, BC, DE, HL lost.
+; ord_del: A = slot out of the depth list (ORD, ORDX, ORDD). AF, BC, DE, HL lost.
 ord_del: ld e,a
         ld hl,ORD
         ld a,(ORDN)
@@ -1064,6 +1377,30 @@ od_f:   dec b
         inc hl
         ld c,b
         ld b,0
+        push bc
+        push de
+        push hl
+        ldir
+        pop hl
+        pop de
+        pop bc
+        ld a,l
+        add a,ORDX-ORD
+        ld l,a
+        ld e,a
+        dec e
+        push bc
+        push de
+        push hl
+        ldir
+        pop hl
+        pop de
+        pop bc
+        ld a,l
+        add a,ORDD-ORDX
+        ld l,a
+        ld e,a
+        dec e
         ldir
 od_d:   ld hl,ORDN
         dec (hl)
@@ -1226,7 +1563,8 @@ sb_s:   sub NBIG
         ret
 
 ; fcolour: the figure's colour cell: the attribute (flash off) most cells under its box hold in the hidden copy, the
-; first to reach the count in row order on a tie. -> V_BEST. AF, BC, DE, HL lost.
+; first to reach the count in row order on a tie. -> V_BEST. One pass counts (CNT, zero between figures), a second
+; clears the counts it used. AF, BC, DE, HL lost.
 fcolour: ld a,(KEY+4)           ; y
         ld b,a
         rrca
@@ -1256,6 +1594,7 @@ fc_r1:  ld (V_R1),a
         rrca
         and 0x1F                ; not-address: cell column
         ld (V_C0),a
+        ld c,a
         ld a,(V_W)
         add a,a
         add a,a
@@ -1269,16 +1608,53 @@ fc_r1:  ld (V_R1),a
         and 0x1F                ; not-address: cell column
         jr fc_c1
 fc_cl:  ld a,31                 ; not-address: the last column
-fc_c1:  ld (V_C1),a
-        xor a
-        ld (V_PASS),a
-        ld (V_BCNT),a
-        call fc_pass
-        ld a,1
-        ld (V_PASS),a
-fc_pass: ld a,(V_R0)
+fc_c1:  sub c
+        inc a
+        ld (V_CW),a             ; cells a row
+        ld c,0                  ; C = the best count
+        ld a,(V_R0)
 fc_row: push af
-        ld l,a
+        call fc_at              ; HL = the row's first hidden cell, B = cells, D = CNT's page
+fc_cel: ld a,(hl)
+        and 0x7F                ; not-address: flash off
+        or CNT&0xFF             ; CNT + attribute (CNT's low byte 0x80, the attribute under 0x80)
+        ld e,a
+        ld a,(de)
+        inc a
+        ld (de),a
+        cp c
+        jr c,fc_nx
+        jr z,fc_nx
+        ld c,a                  ; a new best (strictly more: the first to reach it stays on a tie)
+        ld a,e
+        and 0x7F                ; not-address: the attribute
+        ld (V_BEST),a
+fc_nx:  inc hl
+        djnz fc_cel
+        pop af
+        ld hl,V_R1
+        cp (hl)
+        inc a
+        jr c,fc_row
+        ld a,(V_R0)             ; the counts back to zero
+fc_zr:  push af
+        call fc_at
+fc_z:   ld a,(hl)
+        and 0x7F                ; not-address: flash off
+        or CNT&0xFF
+        ld e,a
+        xor a
+        ld (de),a
+        inc hl
+        djnz fc_z
+        pop af
+        ld hl,V_R1
+        cp (hl)
+        inc a
+        jr c,fc_zr
+        ret
+; fc_at: A = cell row -> HL = its hidden cell at column V_C0, B = V_CW, D = CNT's high byte. AF lost.
+fc_at:  ld l,a
         ld h,0
         add hl,hl
         add hl,hl
@@ -1286,102 +1662,19 @@ fc_row: push af
         add hl,hl
         add hl,hl
         ld a,(V_C0)
-        ld e,a
-        ld d,0
-        add hl,de
-        ld a,(V_C1)
-        sub e
-        inc a
-        ld b,a                  ; B = cells in the row
-        ld de,HW_ATTR-HW_SCREEN
-        add hl,de               ; the hidden cell (slot 0)
-fc_cel: ld a,(hl)
-        and 0x7F                ; not-address: flash off
-        push hl
-        ld e,a
-        ld hl,CNT
-        ld d,0
-        add hl,de
-        ld a,(V_PASS)
-        or a
-        jr nz,fc_inc
-        ld (hl),a
-        jr fc_nx
-fc_inc: inc (hl)
-        ld a,(V_BCNT)
-        cp (hl)
-        jr nc,fc_nx
-        ld a,(hl)
-        ld (V_BCNT),a
-        ld a,e
-        ld (V_BEST),a
-fc_nx:  pop hl
-        inc hl
-        djnz fc_cel
-        pop af
-        ld hl,V_R1
-        cp (hl)
-        inc a
-        jr c,fc_row
+        or l
+        ld l,a                  ; 32 row + column
+        ld a,h
+        add a,(HW_ATTR-HW_SCREEN)>>8
+        ld h,a                  ; the hidden cell (slot 0)
+        ld a,(V_CW)
+        ld b,a
+        ld d,CNT>>8
         ret
 
-; show: slot (V_S), size (V_W, V_R, V_C), KEY's graphic and place: the colour (fcolour: ink and bright give the
-; palette offset, paper the mask's colour), then each sprite of the slot (column k mod columns, block row k /
-; columns) into SATTR, its pattern uploaded unless the cache holds it.
-fcol:   call fcolour
-        ld a,(V_BEST)
-        ld b,a
-        and 7                   ; not-address: ink
-        bit 6,b
-        jr z,sw_nb
-        or 8                    ; not-address: bright half of the palette
-sw_nb:  add a,a
-        add a,a
-        add a,a
-        add a,a
-        ld (V_PAL),a
-        ld a,b
-        rrca
-        rrca
-        rrca
-        and 7                   ; not-address: paper
-        add a,2                 ; not-address: palette index of paper 0
-        ld b,a
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        or b
-        ld (V_PP),a             ; (2 + paper) x 0x11
-        ld a,(KEY)              ; the pattern cache key: entry, graphic, paper
-        ld (CK),a
-        ld hl,(KEY+2)
-        ld (CK+1),hl
-        ld a,(V_PP)
-        ld (CK+3),a
-        ret
-
-show:   ld a,(V_S)              ; the pattern cache: the slot's patterns still hold this key?
-        add a,a
-        add a,a
-        ld l,a
-        ld h,PCACHE>>8
-        ld de,CK
-        ld bc,4*256+1           ; not-address: B = key bytes compared, C = 1 a hit so far
-sw_c:   ld a,(de)
-        cp (hl)
-        jr z,sw_c1
-neg_cache:
-        ld c,0
-        ld (hl),a               ; the cache holds the new key once the patterns are uploaded below
-sw_c1:  inc hl
-        inc de
-        djnz sw_c
-        ld a,c
-        ld (V_HIT),a
-        or a
-        call z,mkmask           ; patterns to upload: every row's mask once (not once a column)
-        ld a,(V_S)
+; show: slot (V_S), size (V_W, V_R, V_C), KEY's place: each sprite of the slot (column k mod columns, block row k /
+; columns) into SATTR with the pool entry's patterns (V_PB) and the palette offset (V_PAL).
+show:   ld a,(V_S)
         call sprbase
         ld a,b
         ld (V_N),a
@@ -1459,16 +1752,13 @@ one:    ld a,(V_S)
         ld a,(V_R)
         dec a
         cp c
-        jr c,oh_w               ; no row of this block (the cache still holds the whole figure)
+        jr c,oh_w               ; no row of this block
         ld a,(KEY+4)
         add a,c
         jr c,on_hide
         add a,32                ; not-address: sprite y offset
         jr c,on_hide            ; past line 223: not shown (the clip ends at line 191)
         ld (V_Y),a
-        ld a,(V_HIT)
-        or a
-        call z,upload           ; a cache hit: the patterns are already there
         ld a,(V_COL)
         or a
         ld l,0
@@ -1504,16 +1794,7 @@ on_x2:  ld (de),a               ; x
         or 0x80                 ; not-address: 4-bit pattern
         ld (de),a
         ret
-on_hide: ld a,(V_HIT)
-        or a
-        jr nz,oh_w
-        ld a,(V_S)              ; a block not uploaded: the slot's cache no longer holds the whole figure
-        add a,a
-        add a,a
-        add a,3                 ; not-address: the paper byte of its key (never 0 in a key)
-        ld l,a
-        ld h,PCACHE>>8
-        ld (hl),0
+on_hide:
 oh_w:   xor a
         ld (de),a
         inc de
@@ -1528,11 +1809,9 @@ oh_w:   xor a
         ld (de),a
         ret
 
-; patno: A = pattern number of sprite (V_K) of slot (V_S). F lost.
+; patno: A = pattern number of sprite (V_K): the pool entry's first (V_PB) + k. F lost.
 patno:  push bc
-        ld a,(V_S)
-        call sprbase
-        dec a
+        ld a,(V_PB)
         ld b,a
         ld a,(V_K)
         add a,b
@@ -1695,8 +1974,8 @@ rm_st:  or (hl)
         pop bc
         ret
 
-; pix4: A = 8 ink pixels, E = 8 mask pixels -> 4 pattern bytes: ink nibble 1, mask nibble 2 + paper (V_PP), else 0
-; (transparent). HL kept; A, F, BC, DE lost (both callers keep theirs).
+; pix4: A = 8 ink pixels, E = 8 mask pixels -> 4 pattern bytes: ink nibble 1, mask nibble 2 (the palette offset
+; gives both colours), else 0 (transparent). HL kept; A, F, DE lost (both callers keep theirs).
 pix4:   push hl
 neg_brk:
         or 0                    ; not-address: the ink as it is
@@ -1705,36 +1984,49 @@ neg_brk:
 neg_pix:
         add hl,hl
         add hl,hl               ; HL = P4TAB + 4 * ink
-        ld a,(V_PP)
-        ld c,a
-        ld d,P4M>>10
-        ex de,hl
-        add hl,hl
-        add hl,hl               ; P4M + 4 * mask
-        ex de,hl
-        ld b,4                  ; not-address: pattern bytes of 8 pixels
-p4_l:   ld a,(de)
 neg_mask:
-        and c
+        ld a,e                  ; the mask
+        ex de,hl
+        ld l,a
+        ld h,P4TAB>>10
+        add hl,hl
+        add hl,hl               ; P4TAB + 4 * mask (each nibble doubled: index 2, the paper)
+        ex de,hl
+        ld a,(de)
+        add a,a
         or (hl)
         out (PATP),a
-        inc hl
-        inc de
-        djnz p4_l
+        inc l
+        inc e
+        ld a,(de)
+        add a,a
+        or (hl)
+        out (PATP),a
+        inc l
+        inc e
+        ld a,(de)
+        add a,a
+        or (hl)
+        out (PATP),a
+        inc l
+        inc e
+        ld a,(de)
+        add a,a
+        or (hl)
+        out (PATP),a
         pop hl
         ret
+
+        ALIGN 16
+colt:                           ; Spectrum colours 0-15 as palette bytes (the setup's)
+        db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6
+        db 0x00,0x03,0xE0,0xE3,0x1C,0x1F,0xFC,0xFF
 
         ds P4TAB-$,0
 p4tab:                          ; byte k of entry v: left pixel (bit 7-2k) nibble 0x10, right pixel (bit 6-2k) 0x01
 p4v = 0
         DUP 256
         db (p4v>>7&1)*0x10|(p4v>>6&1),(p4v>>5&1)*0x10|(p4v>>4&1),(p4v>>3&1)*0x10|(p4v>>2&1),(p4v>>1&1)*0x10|(p4v&1)
-p4v = p4v + 1
-        EDUP
-p4m:                            ; the same with nibble 15: the mask, ANDed with (2 + paper) x 0x11
-p4v = 0
-        DUP 256
-        db (p4v>>7&1)*0xF0|(p4v>>6&1)*15,(p4v>>5&1)*0xF0|(p4v>>4&1)*15,(p4v>>3&1)*0xF0|(p4v>>2&1)*15,(p4v>>1&1)*0xF0|(p4v&1)*15
 p4v = p4v + 1
         EDUP
 lfill:                          ; bits from the highest set bit down to bit 0
