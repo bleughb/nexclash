@@ -3,7 +3,7 @@
 Techniques: `patch.xor-overlay-keep-ula`, `patch.virtual-read`
 
 ## Next session
-Stage: B2 full verifier (whole recording, 45,289 frames, IDENTICAL; 9 negative controls caught; visible colour cells pass). Start with: B3 (`runner next`) in a fresh session.
+Stage: B2 full verifier (whole recording, 45,289 frames, IDENTICAL; 9 negative controls caught; visible colour cells pass; quick 20,000 selftest passes). Start with: the B2 stage check (`runner check`): it stopped in the pace dry run on the build (a toolkit fault, not this game's), then the pace report and the look.
 
 ## Snapshot and start (0b)
 48K; PC 53307 (0xD03B); IM 1, DI, I = 0x3F; up to 32 bytes below the interrupted SP; border 0. Plain: game.nex: tail restore at 0x5B00 since B2 (B1 had it at 0x5EE4, which the walking read reads at frame 16,278); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -84,6 +84,7 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - B1 hand-rolled: a slot-leak probe (FigModel toggle log) in the run folder; the shared access scan answered the pixel writers
 - B1 retries: 4 build fixes (start-up tail place, table room twice, RLE return address); attempt 1 of 2
 - B2 hand-rolled: parity probe (non-XOR writes inside open figures, peak open keys and sprites), a trace of 0xD6B8, a key-read trace for the pace start keys; all in the run folder
+- B2 stage check: attempt 1 failed in rom_paths (the start-up tail read at frame 16,278; fixed); the next check stopped with a crash in the pace dry run on the build: a hook still running when the warm-up ends finds its counter cleared (KeyError); not counted
 - B2 retries: the first whole-recording verify failed on 2 walker reads below SP and 6 isolated events in the interrupt-accept window; both fixed, second run IDENTICAL
 - hand-rolled: the whole-recording reader/painter-site census (no shared command classifies a walker's hits against painted cells and counts CALL sites over the whole recording): about 60 lines on simrun hooks, kept in the run folder only
 - scratch: [local: the census script in the run folder, run twice (the first had the wrong SP register index)]
