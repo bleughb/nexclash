@@ -211,6 +211,7 @@ ENGINES = [
     ('way_of_the_tiger_1986_kixx', 'is_way_of_the_tiger_1986_kixx', None),   # Way of the Tiger (1986)(Kixx) (48K): the two fighters as sprites over the game's own scenery
     ('skool_daze', 'is_skool_daze', None),                                # Skool Daze (48K): the Skool engine, characters as sprites
     ('back_to_skool', 'is_back_to_skool', None),                          # Back to Skool (48K): the Skool design, every object a sprite
+    ('navy_seals', 'is_navy_seals', None),                                # Navy SEALs (128K): every figure of the list drawer as sprites
 ]
 
 
