@@ -19,7 +19,7 @@
   {
    "game": "games/marsport.md",
    "text": "Masked back-buffer overlay with the drawers unchanged: a sprite per recorded draw, dropped at the game's erase and block restore, each pixel ANDed with the buffer byte at the commit so later draws stay in front.",
-   "quote": "each sprite pixel is a data pixel of a recorded figure that the buffer still shows as ink at the commit",
+   "quote": "each sprite pixel was a data pixel of a recorded figure that the buffer still showed as ink at the commit",
    "shown_on": "simulator"
   }
  ],

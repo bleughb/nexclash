@@ -1,8 +1,8 @@
 {
  "id": "lesson.mask-not-ink-defines-solid",
  "kind": "pitfall",
- "claim": "The mask, not the figure's ink, defines solid; include the mask surround in the paper colour. Where the game's mask has no surround (mask edge = ink edge), add a 1-pixel outline from the figure's owned pixels in the cell's paper, or a figure over dark or busy scenery merges with it.",
- "limit": "One game (Marsport, 48K, masked back buffer); outline from the 4 neighbours; checked in the toolkit simulator and by the owner's look of the pictures, not yet on hardware.",
+ "claim": "The mask, not the figure's ink, defines solid; include the mask surround in the paper colour. Where the mask has no surround, add a 1-pixel outline of the owned pixels in the cell's paper.",
+ "limit": "One game (Marsport, masked back buffer); 4-neighbour outline; checked in the simulator and by the owner's look of pictures, not yet on hardware.",
  "evidence": [
   {
    "game": "games/marsport.md",

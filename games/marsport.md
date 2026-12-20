@@ -81,10 +81,10 @@ Moving figures: yes (preview shows a walking astronaut and a second creature). G
 
 ## Friction
 - reuse: [none: no earlier game in the kb resembles this one]
-- retries: B2 stopped once early at hand-over (no attempt spent): the owner rule came after B1's design
-- environment: the runner's out/ build was from before the stub move, so a dry run read 0 passes until a check rebuilt it
-- hand-rolled: the show routine's original time (46,991 T) measured with a simulator loop; a pixel-overlap count to see why a draw-order control was not caught
-- scratch: verify, profile and overlap scripts outside the repo (per-label time profile of the hook code drove the tile rewrite)
+- retries: [local: this game's build] B2 stopped once early at hand-over (no attempt spent): the owner rule came after B1's design
+- environment: [local: the run folder] the runner's out/ build was from before the stub move, so a dry run read 0 passes until a check rebuilt it
+- hand-rolled: [kb lesson.hook-routine-at-28mhz-in-one-window] the show routine's original time (46,991 T) measured with a simulator loop; a pixel-overlap count to see why a draw-order control was not caught
+- scratch: [local: measuring harnesses] verify, profile and overlap scripts outside the repo (per-label time profile of the hook code drove the tile rewrite)
 
 ## Technique use
 - [none: no card chosen at A1; own overlay design]
@@ -99,3 +99,4 @@ Moving figures: yes (preview shows a walking astronaut and a second creature). G
 - 2026-12-21 stage A1 (design: drawers 0xB288 and 0xAFFD read with dis, erase 0xB530, scroller 0x8138; own overlay design, no card).
 - 2026-12-21 stage B2 resumed (solid figures inside the mask, draw order, pattern cache, pace window; negatives holes, swap, pace).
 - 2026-12-21 stage B1 (hooks: 7 sites, RAM stubs at 0x5CC0 (moved from 0x5CBB by the whole-recording scan), hook page at slot 0; auto --quick 2000 both builds boot OK, verify IDENTICAL, 6 of 6 negatives; longer scratch verifies in RESUME.md).
+- 2026-12-21 stage B2 (solid figures inside the mask plus a paper outline round each (NXC option, on; toggle Outline off); pace 1.00/1.01; 12 of 12 controls).

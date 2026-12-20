@@ -31,7 +31,10 @@
   "docs/profiles/marsport.json",
   "docs/sites/marsport.json"
  ],
- "shared_data": [],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_iff.asm"
+ ],
  "rebuild": {
   "args": [
    "--no-record"
