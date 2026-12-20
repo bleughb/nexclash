@@ -1,0 +1,27 @@
+{
+ "id": "lesson.overlay-swap-before-making-sprites",
+ "kind": "pitfall",
+ "claim": "A snapshot taken at the title can hold a swapped-out overlay: graphics read from it differ from the in-game ones. Undo the game's own swap in the build before making sprite patterns, and compare each live graphic with the build's copy before showing it.",
+ "evidence": [
+  {
+   "game": "games/mikie.md",
+   "text": "Mikie swaps 0x8D2 bytes between a title-code region and a buffer when play starts; the dump is in the title state, so 669 figures differed until the build made its patterns from the swapped image, and a per-graphic compare (first use) hides a sprite whose live graphic is not the build's.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "overlay",
+  "swap",
+  "title state",
+  "snapshot",
+  "sprite patterns",
+  "graphic compare"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8",
+ "stage": [
+  "B2"
+ ]
+}

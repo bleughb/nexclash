@@ -14,6 +14,11 @@
    "text": "Object plotter self-modifies 36775 (NOP / XOR (HL)) and 36772 (JP 36795 = mirrored path via the 0x5B00 table); model the op in force.",
    "shown_on": "unknown",
    "quote": "The object plotter self-modifies: 36775 (NOP / XOR (HL)) and 36772 (JP 36795 = mirrored path via"
+  },
+  {
+   "game": "games/mikie.md",
+   "text": "Mikie's figure plotter has a second mode: an entry before it rewrites the shift-table operand, the IY chain and two shift opcodes, so the same exit plots another window of the graphic; the exit hook reads the operand and shows no sprite in that mode (1,694 plots in the whole recording).",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

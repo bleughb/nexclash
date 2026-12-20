@@ -14,6 +14,11 @@
    "text": "A turbo limiter running the game frame with interrupts off loses the interrupts a long frame spans; recovered from raster wraps sampled by the hooks and credited to the limiter (verify + 9 unit cases + control; hardware not yet).",
    "shown_on": "simulator",
    "quote": "A turbo limiter running the game frame with interrupts off loses the"
+  },
+  {
+   "game": "games/mikie.md",
+   "text": "Every interrupt was taken, yet pace fell to 0.90: about 2,200 T of hook time (wipe and reveal hooks, part at 3.5 MHz) in a 3-frame stretch with interrupts off made the game reach its HALT-count pause just after an interrupt instead of 388 T before it, so the game ran one frame behind; the fixed key schedule then met a different game and the hero was caught at frame 1,447. The plot rate was the original's until then.",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

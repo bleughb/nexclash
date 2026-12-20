@@ -4983,6 +4983,30 @@
     }
    ]
   },
+  "feeee76dc3e5570480942c86a36c7202": {
+   "game": "Mikie (48K)",
+   "doc": "mikie.md",
+   "nex": {
+    "plain": "6b3e4b8f38e00039800e50fbce5723e3",
+    "sprites": "307fbd32a9f97269e539080fef455314"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "mikie",
+     "game": "Mikie (48K)",
+     "doc": "mikie.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "6b3e4b8f38e00039800e50fbce5723e3",
+      "sprites": "307fbd32a9f97269e539080fef455314"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "3a40c5f27fb88a7f36553d75e059d732": {
    "game": "Moley Christmas",
    "doc": "moley_christmas.md",

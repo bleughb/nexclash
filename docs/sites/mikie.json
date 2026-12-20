@@ -119,6 +119,113 @@
    "note": "LD IX,(first record of the second table) / LD B,9 (the record count)"
   },
   {
+   "name": "local.frame.lookup",
+   "addr": "0xAAC4",
+   "bytes": "210eae85",
+   "mask": "ffffffff",
+   "note": "LD HL,(frame table) in plotter.entry: the word at table + 2 x (record +5) is the frame's graphic block; proves local.frame.table (operand +1)"
+  },
+  {
+   "name": "local.frame.table",
+   "kind": "value",
+   "value": "0xAE0E",
+   "note": "data: 40 words, the graphic block of each frame (record +5); the plotter adds local.shift.table's word for x AND 6. Read at build time for the sprite patterns and at each plot to prove the graphic"
+  },
+  {
+   "name": "local.shift.lookup",
+   "addr": "0xAAD5",
+   "bytes": "215eae85",
+   "mask": "ffffffff",
+   "note": "LD HL,(shift table) in plotter.entry, indexed by x AND 6; proves local.shift.table"
+  },
+  {
+   "name": "local.shift.table",
+   "kind": "value",
+   "value": "0xAE5E",
+   "note": "data: 4 words, the offset of the pre-shifted image for x AND 6 (0, 0x60, 0xC0, 0x120)"
+  },
+  {
+   "name": "local.graphic.store",
+   "addr": "0xAAE6",
+   "bytes": "2290aedd",
+   "mask": "ffffffff",
+   "note": "LD (graphic base),HL in plotter.entry: the figure's graphic before the box adjustments; proves local.graphic.base"
+  },
+  {
+   "name": "local.graphic.base",
+   "kind": "value",
+   "value": "0xAE90",
+   "note": "data: the plotted graphic (frame block + shift offset). The figure's byte column k (0-2) is at +32 x (k + 1), 32 rows, drawn at record x / 8 + k, record y + row"
+  },
+  {
+   "name": "local.box.store",
+   "addr": "0xAAA8",
+   "bytes": "228eaeaf",
+   "mask": "ffffffff",
+   "note": "LD (box x/y),HL in plotter.entry (then adjusted for the old place); proves local.box.xy"
+  },
+  {
+   "name": "local.box.xy",
+   "kind": "value",
+   "value": "0xAE8E",
+   "note": "data: the plot box's x (+0) and y (+1) after the adjustments: the column code covers 3 byte columns and 32 rows from there"
+  },
+  {
+   "name": "local.depth.ptr",
+   "addr": "0xABB8",
+   "bytes": "110b9cd9ed73",
+   "mask": "ff0000ffffff",
+   "note": "LD DE',(depth cell of the box's first column) in plotter.entry; the operand (+1) is written at every plot (LD (+1),HL at 0xAB97). The column code reads 5 bytes a column (stride 24) and draws a box cell only where the byte is >= the figure's level (local.depth.level)"
+  },
+  {
+   "name": "local.depth.level",
+   "addr": "0xABAF",
+   "bytes": "0e033e1591",
+   "mask": "ff00ffffff",
+   "note": "LD C,n in plotter.entry, the operand (+1) written at every plot (0xA7FD): the figure's level is 21 - n (C')"
+  },
+  {
+   "name": "local.figure2.shifts",
+   "kind": "value",
+   "value": "0xAE6E",
+   "note": "data: 4 words, the second plotter's graphic for x AND 6 (LD HL,0xAE6E at 0xAC0E, stored to record +5/+6)"
+  },
+  {
+   "name": "local.figure2.lookup",
+   "addr": "0xAC0E",
+   "bytes": "216eae08",
+   "mask": "ffffffff",
+   "note": "LD HL,(second plotter's graphic table) in local.plotter2.entry; proves local.figure2.shifts"
+  },
+  {
+   "name": "local.plotter.mode2",
+   "addr": "0xAA55",
+   "bytes": "2166ae22d6aa21d6a922eda921cb3f2242ab2252ab",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the main plotter's second mode (entry 0xAA55, CALL 0xAA92 at 0xAA6F, put back from 0xAA72): local.shift.lookup's operand becomes 0xAE66, the column chain 0xA9D6, and SRL A at 0xAB42/0xAB52 halves the box-move offsets, so the figure is drawn from another window of its graphic. The hooks show no sprite while the operand is not local.shift.table (the original's pixels show)"
+  },
+  {
+   "name": "local.overlay.swap",
+   "addr": "0x6034",
+   "bytes": "119bc3214b6001d208",
+   "mask": "ffffffffffffffffff",
+   "note": "LD DE,(overlay region) / LD HL,(overlay buffer) / LD BC,(length) in the title loop's swap routine (called from 0x600F): it swaps the bytes of the two areas, the title code and the figure graphics; proves local.overlay.region, local.overlay.buffer and the length 0x08D2"
+  },
+  {
+   "name": "local.overlay.region",
+   "addr": "0xC39B",
+   "bytes": "cd3dc7afcdabc3cd",
+   "mask": "ffffffffffffffff",
+   "kind": "data",
+   "note": "data: the overlay region (0x08D2 bytes; the plotters' graphics in the game). The snapshot is in the title state: the region holds the title code (these bytes) and local.overlay.buffer the graphics, so the build makes the sprites from the two areas swapped"
+  },
+  {
+   "name": "local.overlay.buffer",
+   "kind": "value",
+   "value": "0x604B",
+   "note": "data: the overlay buffer, the other side of the swap (the graphics while the title runs)"
+  },
+  {
    "name": "scratch.area",
    "addr": "0x5B00",
    "note": "the hook stubs (0x5B00-0x5CBF of 0x5B00-0x5FC4, never read, written or run in the 12309-frame recording: run/stub_area_scan.txt; the snapshot holds BASIC system variables from 0x5C00 that the game never reads). Written by the build; the stack's low-water mark is 0x5FC5",

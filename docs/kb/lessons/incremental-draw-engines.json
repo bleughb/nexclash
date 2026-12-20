@@ -15,6 +15,11 @@
    "text": "Stormlord 1.0 showed every sprite at the redraw's end: 34 and 18 out-of-step frames on levels 1 and 4 (JNext flicker); 1.1 shows each as it is plotted and hides the last redraw's at the game's row clear (0xFF4A's own rule): 0 and 0 in both looks.",
    "quote": "1.1 shows each as it is plotted and hides the last redraw's at the game's",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/mikie.md",
+   "text": "some figures leave without their erase (screen text overwrites them, a room wipe clears the pixels): a hook at the pixel-area wipe hides every sprite, and each plot sweeps away a slot not plotted for 16 ticks of the game's frame tick (normal gaps are 12 or less); the whole-recording linger check then fails only on a slot shown 18 frames after its figure left",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
