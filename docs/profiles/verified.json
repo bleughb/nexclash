@@ -6717,6 +6717,30 @@
     }
    ]
   },
+  "f9290117141d491255eda522d313a6ef": {
+   "game": "Soldier of Fortune (1988, 48K)",
+   "doc": "soldier_of_fortune_1988_firebird.md",
+   "nex": {
+    "plain": "8c46594f7479d9051a00cd229b9306f2",
+    "sprites": "92db4480d48754f9019802a27fbfdeed"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "variants": [
+    {
+     "record": "soldier_of_fortune_1988_firebird",
+     "game": "Soldier of Fortune (1988, 48K)",
+     "doc": "soldier_of_fortune_1988_firebird.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "8c46594f7479d9051a00cd229b9306f2",
+      "sprites": "92db4480d48754f9019802a27fbfdeed"
+     },
+     "grade": "machine-played"
+    }
+   ]
+  },
   "23ee5b2123dbc8a9a5daccbd51db4db0": {
    "game": "Solomon's Key",
    "doc": "solomons_key.md",
