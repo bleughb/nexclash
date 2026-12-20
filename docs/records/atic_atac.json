@@ -499,5 +499,60 @@
    "rom": "8c34d957fb2cbbd0"
   },
   "date": "2026-12-09"
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-26",
+   "machine": "KS3",
+   "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good"
+  },
+  "uncertain": "PARTIAL or unstamped builds",
+  "fault": {
+   "reason": "colour-coded keys change colour between rooms (fix: PR #660)",
+   "proof": "a player's report on the published 1.7, quoted in PR #660 (2026-12-20)",
+   "version": "1.7",
+   "date": "2026-12-20",
+   "over": "bronze on v1.0"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-09",
+    "build": "5ec3d88fb2a28ab604aa9f0bdf42d667",
+    "note": "the record's own build",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-26",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good"
+    }
+   },
+   {
+    "version": "1.3",
+    "date": null,
+    "build": "976d48b6d6849e2ae0a57248cbca422f",
+    "note": "rework v13"
+   },
+   {
+    "version": "1.6",
+    "date": null,
+    "build": "7acb0d3dab51ec6bae5050511b279ce3",
+    "note": "rework v14"
+   },
+   {
+    "version": "1.7",
+    "date": null,
+    "build": null,
+    "note": "the release with the fault"
+   }
+  ]
  }
 }

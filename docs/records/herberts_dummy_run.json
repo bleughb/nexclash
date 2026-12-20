@@ -161,5 +161,40 @@
   "date": "2026-12-14",
   "accepted": "herbert",
   "via": "row"
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.5",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-27",
+   "machine": "Spectrum Next",
+   "text": "1.5 played by the owner on a ZX Spectrum Next (KS3), 2026-11-27: good"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-14",
+    "build": "78f48913cb93258ef6289255f4e85bd9",
+    "note": "the record's own build"
+   },
+   {
+    "version": "1.5",
+    "date": null,
+    "build": null,
+    "note": "named in the hardware notes",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-27",
+     "machine": "Spectrum Next",
+     "text": "1.5 played by the owner on a ZX Spectrum Next (KS3), 2026-11-27: good"
+    }
+   }
+  ]
  }
 }

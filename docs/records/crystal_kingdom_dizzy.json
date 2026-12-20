@@ -319,5 +319,40 @@
    "proof": "5 machine-played walks (one with a game over) on rework v13_enhanced: every object draw against the game's own writes, every restore pass the sprites' pixels and palette colours against the draws (Dizzy's coloured buffers in their carried colours), the unit cases, the negative controls (a screen wipe that leaves the sprites, Dizzy never found in the colour table and Dizzy in the white palette among them); every coloured buffer's 4 patterns read back by its signature against the carried colours",
    "note": "Dizzy series colours (Jon Attree, 2026-11-30; nexclash/dizzy_series.py): an Enhanced set, Treasure Island Dizzy's Enhanced Dizzy (Jao Paulo's Spec256 colours) carried by bitmap: 13 of the 28 source frames in its frame tables carried (each composed by the game's own routine at every shift both ways: 104 buffers), the rest left white (to paint); hooks assembled with ENHANCED (profile enhanced_hooks). The colour source is a private input, never committed. games/crystal_kingdom_dizzy.md."
   }
- ]
+ ],
+ "mark": {
+  "mark": "bronze",
+  "version": "1.3",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-30",
+   "machine": "OverSpec",
+   "text": "1.3 checked by the owner in OverSpec 2026-11-30, fine"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "build": "7197d77cccb091e7c0095dde2f044cec",
+    "note": "the record's own build"
+   },
+   {
+    "version": "1.3",
+    "date": null,
+    "build": "4de08ec1864cfdc72009413b8e7be882",
+    "note": "rework v13_enhanced",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-30",
+     "machine": "OverSpec",
+     "text": "1.3 checked by the owner in OverSpec 2026-11-30, fine"
+    }
+   }
+  ]
+ }
 }

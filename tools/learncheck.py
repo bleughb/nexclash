@@ -436,6 +436,16 @@ LESSON_SECTIONS = {'docs/techniques/': ('Evidence', 'Did not work when', 'Failur
 LESSON_KEYS = ('evidence', 'level', 'as_of', 'words')     # what a game may change in an existing kb lesson
 
 
+STAGE_LESSONS = 'docs/stages/LESSONS.md'   # where a lesson for a stage page with no "## Lessons" section goes (in budget)
+
+
+def _has_lessons(rel):
+    try:
+        return _section(open(os.path.join(ROOT, rel), encoding='utf-8').read(), 'Lessons') is not None
+    except OSError:
+        return False
+
+
 def lesson_file(path):
     """A shared lesson file a game branch may add to: a kb lesson, a technique card, a stage page."""
     return path not in NOT_LESSON_FILES and any(fnmatch.fnmatchcase(path, p) for p in LESSON_FILES)
@@ -505,7 +515,10 @@ def tag_targets(kind, arg):
         return ['docs/techniques/%s.md' % arg.split()[0]] if arg else []
     if kind == 'doc':
         m = re.match(r'(PLAYBOOK|LEARNINGS|BRIEFING|TECHNIQUES)\b', arg)
-        return ['docs/%s.md' % m.group(1)] if m else [arg.split()[0]] if arg else []
+        if m:
+            return ['docs/%s.md' % m.group(1)]
+        t = arg.split()[0] if arg else ''
+        return [STAGE_LESSONS] if t.startswith('docs/stages/') and lesson_file(t) and not _has_lessons(t) else [t] if t else []
     ref = re.sub(r'^python3? (-m )?', '', arg.strip('`').split()[0] if arg else '')
     if ref == 'nexclash.py':
         return ['nexclash.py', 'nexclash/', 'tools/']                      # a runner command: its code
@@ -888,7 +901,8 @@ def lesson_files_selfcheck():
             ('[kb lesson.x-y]', 'docs/kb/lessons/x-y.json', '', J(dict(lesson, evidence=[{'game': 'games/zed.md'}]))),
             ('[card lesson.x-y]', 'docs/kb/lessons/x-y.json', J(lesson), J(grown)),
             ('[card patch.a §Evidence]', 'docs/techniques/patch.a.md', card, card2),
-            ('[doc docs/stages/B1.md]', 'docs/stages/B1.md', page, page2)]
+            ('[doc docs/stages/B1.md]', 'docs/stages/B1.md', page, page2) if _has_lessons('docs/stages/B1.md') else
+            ('[doc docs/stages/B1.md]', STAGE_LESSONS, page, page2)]        # a page with no Lessons section: the shared page
     for tag, path, old, new in good:
         notes = '## Lessons\n- %s worked: x\n' % tag
         ts = [t for _, k, ts in unreached_items('games/zed.md', '', notes, set()) for t in ts]

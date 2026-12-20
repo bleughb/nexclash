@@ -24,7 +24,8 @@ Stages: A0 suitability and survey, A1 design (the user's answer, cards, branch),
 `init` starts at A0; a maintainer who already has the analysis starts at B1 (`init --start B1`).
 FOLDER (default: the current folder) holds RUN.json, journal.jsonl and RESUME.md (never put RESUME.md in the checkout). It must
 not be a tracked part of this repo: a folder inside it is refused unless git ignores it. Exit codes of check: 0 pass, 1 fail,
-2 a human decision is needed, 3 parked, 4 parked with a question for the owner (bulk mode: FOLDER/QUESTIONS.md), 124 a long
+2 a human decision is needed, 3 parked, 4 parked with a question for the owner (bulk mode: FOLDER/QUESTIONS.md), 5 waiting
+for the owner's look before B3 (bulk mode: not a park, not a fail, no attempt; move on to another game), 124 a long
 step is still running or was killed (run check again; no attempt is counted).
 Stop rules: two failed attempts at one stage, or two fails with the same failing line, park the game; a stage is never
 re-entered after PASS. Only a failed COMMAND counts as an attempt: a missing file or a killed step does not. A step's command
@@ -63,6 +64,7 @@ OWN_FILES = ('nexclash/{s}.py', 'asm/{s}_hooks.asm', 'docs/profiles/{s}.json', '
              'tools/probes/*', 'nexclash/{s}_*.py', 'tools/{s}_checks.py')
 # the two shared files that may only GROW at the end: path -> (max added lines, a pattern every addition set must hit)
 REGISTRY = {'nexclash/engines.py': (3, r"['\"]{s}['\"]"), 'nexclash/detectors.py': (40, r'def is_{s}\(')}
+TARGETS_CSV = 'docs/targets.csv'                 # the target list: a game's branch may add or change its own one row
 # shared lesson files (kb lessons, technique cards, stage pages): a game adds its lessons there in its own PR, as
 # learncheck asks (docs/LEARNING.md 3); the one definition is learncheck.lesson_file / lesson_edit_problem
 import learncheck  # noqa: E402
@@ -87,6 +89,10 @@ def foreign_files(slug, rows, added, texts=None):
                 learncheck.lesson_edit_problem(path, old, new, slug)
             if why:
                 out.append('%s: a shared lesson file a game may only add its lessons to: %s' % (path, why))
+            continue
+        if path == TARGETS_CSV:              # A0 adds or updates this game's one row of the target list (A182)
+            if add > 1 or dele > 1:
+                out.append('%s: %d row(s) added, %d removed; a game changes only its own one row' % (path, add, dele))
             continue
         if path in REGISTRY:
             limit, need = REGISTRY[path]
@@ -259,6 +265,14 @@ class Need(Exception):
 
 class Park(Exception):
     """Bulk mode: a question the standing answers do not cover (exit 4; the run parks, FOLDER/QUESTIONS.md holds it)."""
+
+
+class Fault(str):
+    """A file or text test's failing line that counts as an attempt: a build fault the run fixes itself (the bulk look's
+    checklist), never a question for the owner."""
+
+
+WAITING = 5                                      # exit status: bulk B3 waits for the owner's look (no park, no fail, no attempt)
 
 
 class Step:
@@ -1054,7 +1068,7 @@ def routine_problems(text, dis):
             return ('Routine %s: the evidence says `%s` at %s, the snapshot holds `%s` there (the line ends with the instruction: '
                     'no words after it)' % (addr, cited.strip('` '), at, real))
         if not re.search(r'\((HL|DE|BC|I[XY][^)]*|0X[0-9A-F]+|\d+)\)|LDIR|LDDR|LDI|LDD|^RLD|^RRD|^PUSH', _norm_op(real)):
-            return 'Routine %s: `%s` at %s touches no memory; cite the instruction that writes the screen or attributes' % (addr, real, at)
+            return 'Routine %s: `%s` at %s touches no memory; cite the instruction that writes the screen or attributes (a CALL is never evidence: `dis` the routine it calls and cite its write)' % (addr, real, at)
     return None
 
 
@@ -1091,8 +1105,8 @@ def cmd_dis(a, stages):
 
 
 TOOLS_TEXT = """## Tools you already have (free: they count no attempt). Do not write a disassembler, a snapshot reader or a caller search.
-- `python tools/runner.py -d FOLDER dis ADDR [COUNT]` or `dis LO-HI [--to FILE]`: the snapshot's instructions.
-- `python tools/runner.py -d FOLDER refs ADDR [--to FILE]`: every CALL, JP and 16-bit load or store of ADDR in the snapshot, each
+- `python tools/runner.py -d FOLDER dis ADDR [COUNT]` or `dis LO-HI [--out FILE]`: the snapshot's instructions.
+- `python tools/runner.py -d FOLDER refs ADDR [--out FILE]`: every CALL, JP and 16-bit load or store of ADDR in the snapshot, each
   marked code ref / data read / data write / immediate / stack load / self-modifying operand (its callers, readers, writers).
 - `python nexclash.py scan SNAPSHOT --rzx RECORDING --range 0xLO-0xHI --writers`: which code writes a memory range in the
   recording (a figure routine that draws to a back buffer is found this way; the survey lists screen writers only).
@@ -1156,6 +1170,10 @@ def refs(mem, target, lo=0x4000, smc=()):
 
 
 def _emit(a, lines):
+    if getattr(a, 'to', None) and re.fullmatch(r'(?i)0x[0-9a-f]{1,4}|\d[0-9a-f]{0,4}h?|\$[0-9a-f]{1,4}', a.to.strip()):   # A184
+        print('--out %s: that is an address, not a file. --out / --to name the FILE the lines go to; an end address goes in '
+              'ADDR as LO-HI (`dis 0x8000-0x8040`). Nothing written.' % a.to)
+        return 2
     if getattr(a, 'to', None):
         open(a.to, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
         print('%d lines -> %s' % (len(lines), a.to))
@@ -1229,6 +1247,12 @@ def _bulk(ctx):
     if why:
         raise Need('bulk mode: the standing answers: %s. The owner writes or fixes the file; then `python tools/runner.py -d %s mode '
                    'bulk --answers FILE`' % (why, ctx['rundir']))
+    if ans['sha256'] != rec.get('sha256') and not not_user(ans['words']):   # the owner's own file, changed: recorded again (A177)
+        run['answers'] = {k: ans[k] for k in ('path', 'sha256', 'date', 'words', 'pace')}
+        save(ctx['rundir'], run)
+        ctx.setdefault('report', []).append('BULK: %s changed (sha256 %s, now %s): the owner\'s new words of %s recorded for this run'
+                                            % (rec.get('path'), rec.get('sha256', '')[:12], ans['sha256'][:12], ans['date']))
+        return ans
     if ans['sha256'] != rec.get('sha256'):
         raise Need('bulk mode: %s changed since `mode bulk` recorded it (sha256 %s, now %s): run `python tools/runner.py -d %s mode '
                    'bulk --answers %s` again so the run records the words it used' % (rec['path'], rec.get('sha256', '')[:12],
@@ -1259,10 +1283,22 @@ def _add_questions(rundir, slug, stage, questions):
         f.write('## %s %s (%s)\n%s\n\n' % (slug, stage, now(), body))
 
 
-def _park_question(ctx, questions):
-    """Write the open questions to FOLDER/QUESTIONS.md and park (exit 4)."""
+def _park_question(ctx, questions, rescan=False):
+    """Write the open questions to FOLDER/QUESTIONS.md and park (exit 4). rescan: the park came from the notes' words
+    (bulkmode.questions), so `check` scans them again first: reworded notes clear it with no unpark (A176)."""
     _add_questions(ctx['rundir'], ctx['slug'], ctx['stage'], questions)
-    raise Park('; '.join(questions))
+    e = Park('; '.join(questions))
+    e.rescan = rescan
+    raise e
+
+
+def _rescan_clears(ctx):
+    """A bulk A1 question park from the notes' words: True when the notes, scanned again, raise no question now."""
+    try:
+        qs, why = bulkmode.questions(_notes(ctx) or '', _bulk(ctx))
+    except (Need, OSError, ValueError):
+        return False
+    return not why and not qs
 
 
 def _a1_bulk_plan(ctx):
@@ -1284,7 +1320,7 @@ def _a1_standing(ctx):
     if why:
         return why
     if qs:
-        _park_question(ctx, qs)
+        _park_question(ctx, qs, rescan=True)
     _write_notes(ctx, bulkmode.put_record(notes, ans))
     ctx['run']['approved_by'] = {'answers': ans['date'], 'sha256': ans['sha256'], 'time': now()}
     save(ctx['rundir'], ctx['run'])
@@ -1296,6 +1332,47 @@ def _a1_standing(ctx):
 def look_owed(text):
     """The notes mark the look as owed (bulk B2) and hold no dated `- Look:` answer of the owner: no hand-in, no merge."""
     return bulkmode.look_owed(text, approved_ok)
+
+
+def owner_look_state(notes, run):
+    """-> ('none' | 'ok' | 'failed', the owner's Look text). A failing look already sent back to B2 (RUN.json
+    `owner_look_used`) is 'none': the owner looks again at the new build."""
+    look = bulkmode.owner_look(notes, approved_ok)
+    if not look or look in ((run or {}).get('owner_look_used') or []):
+        return 'none', look
+    return ('failed' if bulkmode.owner_look_failed(look) else 'ok'), look
+
+
+def _owner_gate(folder, run, stages):
+    """Bulk B3 (the optional upgrade past a beta release) starts only after the owner's own look: A0-B2 run on their own with
+    the agent-judged look; B3 waits.
+    -> None (go on), or (exit status, text). No look: WAITING (not a park, not a fail, no attempt; an orchestrator moves on).
+    A failing look: back to B2 with the owner's words as the reason (journaled), then B2 runs again."""
+    if run.get('mode') != 'bulk' or run.get('stage') != 'B3' or run.get('parked'):
+        return None
+    try:
+        notes = open(os.path.join(ROOT, 'games', run['game'] + '.md'), encoding='utf-8').read()
+    except OSError:
+        notes = ''
+    state, look = owner_look_state(notes, run)
+    if state == 'ok':
+        return None
+    if state == 'failed':
+        with contextlib.redirect_stdout(io.StringIO()) as so:
+            code = cmd_back(argparse.Namespace(dir=folder, to='B2', reason='the owner\'s look failed: %s' % look), stages)
+        if code == 0:
+            run.clear()
+            run.update(load(folder))
+            run.setdefault('owner_look_used', []).append(look)
+            save(folder, run)
+        return 1, 'BACK to B2: the owner\'s look failed ("%s"); B2 runs again with their words as the reason (no attempt counted). %s' % (
+            look, so.getvalue().strip())
+    pics = sorted(glob.glob(os.path.join(folder, 'look', '*_flip.gif'))) or [os.path.join(folder, 'look')]
+    journal(folder, run, 'wait', WAITING, line='waiting for the owner\'s look', stage='B3', attempt=0, result='WAITING')
+    return WAITING, ('WAITING B3: waiting for the owner\'s look: %s. B2 passed on the agent-judged look (a beta release needs no '
+                     'more); B3, the optional upgrade to the full-recording proof, starts when games/%s.md '
+                     'has their `- Look: YYYY-MM-DD, <their words>` line (words that start with "fail", "no" or "wrong" send the run back '
+                     'to B2). Not a park, not a fail, no attempt: move on to another game.' % (', '.join(pics), run['game']))
 
 
 def _look_owed_gate(ctx):
@@ -1943,9 +2020,9 @@ def b2(ctx):
                 'fail; FOLDER/pace/emulator.json, measured again only for another build: a run without the emulator is not kept)',
                 argv=_emu_pace_argv(ctx))] if _bulk(ctx) is not None or _is128(ctx) else []) + ([
         Step('128K: the emulator meter\'s pace sets the speed flags (`- Speed revisit:` below 1.00, `- Runs fast:` above 1.02; a '
-             'report, never a fail)', fn=_b2_emu_flags)] if _bulk(ctx) is None and _is128(ctx) else []) + [
-        Step('bulk: automatic picture checks of the plain and sprite builds at the same moments (palette, outlines, rooms, pace); a pass '
-             'is "look owed" (pictures in FOLDER/look), a fail parks (exit 4)', fn=_b2_look_bulk) if _bulk(ctx) is not None else
+             'report, never a fail)', fn=_b2_emu_flags)] if _bulk(ctx) is None and _is128(ctx) else []) + ([
+        Step(PACE_FIX_STEP, fn=_b2_pace_fix)] if _bulk(ctx) is not None else []) + [
+        Step(LOOK_BULK_STEP, fn=_b2_look_bulk) if _bulk(ctx) is not None else
         Step('the user has looked at the before / after pictures (FOLDER/look) and answered `Look: YYYY-MM-DD, <their words>` in the notes (exit 2 until then)',
              fn=_b2_look)]
 
@@ -2201,13 +2278,54 @@ def _emu_pace_argv(ctx):
             '--pass', at or '']
 
 
+PACE_FIX_STEP = ('bulk: a pace below the %.2f minimum is a fix this run makes, never a question: make the hooks faster from '
+                 'FOLDER/pace/PACE.txt (28 MHz hooks, routine-level pace windows padded to the original\'s time, caches; the overall '
+                 'frame timing kept) and check again; still short after %d builds: `- Speed revisit:` with the pace, on to the look'
+                 % (bulkmode.PACE_MIN, bulkmode.PACE_FIX_ROUNDS))
+LOOK_BULK_STEP = ('bulk: the look judged by the agent, never the owner: the checklist a-g (%s) measured on the plain and sprite '
+                  'builds at the same moments, then one `- Look moment K:` line per moment from the pictures; a failing item is a '
+                  'fault the run fixes (counted), a pass writes `- Look: agent-judged ...` (defer-to-owner) and the look owed for B3'
+                  % '; '.join('%s %s' % kv for kv in bulkmode.LOOK_ITEMS))
+
+
+def _b2_pace_fix(ctx):
+    """Bulk B2: a pace under the minimum never parks (owner, 2026-12-21). It FAILs (not counted) with the PACE.txt plan, the
+    verify rebuilds and the pace is measured again; after PACE_FIX_ROUNDS builds still short, the speed revisit is written and
+    the run goes on to the look. Single mode has no such step (the user's look)."""
+    if ctx.get('preview'):
+        return None
+    pace = ctx['pace_worst'] if 'pace_worst' in ctx else bulkmode._pace(ctx['rundir'])
+    source = 'simulator'
+    if pace is None:
+        pace, source = bulkmode.emu_read(ctx['rundir'])[0], 'emulator'
+    sprites, _ = _out_nexes(ctx['rundir'])
+    run = ctx['run']
+    state, verdict, n = bulkmode.pace_fix(run.get('pace_fix'), bulkmode._md5(sprites[0]) if sprites else None, pace)
+    if state != run.get('pace_fix'):
+        run['pace_fix'] = state
+        save(ctx['rundir'], run)
+    if verdict == 'ok':
+        return None
+    _speed_flag(ctx, pace, source)
+    if verdict == 'carry':
+        ctx.setdefault('report', []).append('PACE FIX: pace %.2f (%s) is still below the %.2f minimum after %d builds of faster hooks: '
+                                            '`- Speed revisit:` written; the run goes on to the look' % (pace, source, bulkmode.PACE_MIN, n))
+        return None
+    return ('pace fix, round %d of %d (a fix this run makes, not a question): pace %.2f (%s) is below the %.2f minimum. Make the '
+            'hooks faster from the correction plan in %s: the hooks at 28 MHz, routine-level pace windows padded to the original\'s '
+            'time, caches; keep the overall frame timing. Then check again: the verify rebuilds and the pace is measured again'
+            % (n, bulkmode.PACE_FIX_ROUNDS, pace, source, bulkmode.PACE_MIN, os.path.join(ctx['rundir'], 'pace', 'PACE.txt')))
+
+
 def _b2_look_bulk(ctx, capture=None):
-    """Bulk B2: the automatic picture checks (tools/bulkmode.py judge) in place of the stop for the user's look. The owner's own
-    `Look:` line still wins. Pass: the notes get `- Look owed: ...` (no hand-in or merge until their Look line); fail: parks."""
+    """Bulk B2: the look judged by the agent in place of the stop for the owner (2026-12-21). The checklist (bulkmode.LOOK_ITEMS)
+    is measured; a failing item is a Fault (counted: the run fixes it within its attempts). Then the agent's own line per
+    moment (`- Look moment K: ...`, from the pictures; "fault: ..." is a fault). A pass writes `- Look: agent-judged ...;
+    defer-to-owner` and `- Look owed:` (B3 waits for the owner's look). The owner's own passing Look line still wins."""
     if ctx.get('preview'):
         return None
     notes = _notes(ctx) or ''
-    if approved_ok(_note_line(notes, 'Look')):
+    if owner_look_state(notes, ctx['run'])[0] == 'ok':
         return None
     ans = _bulk(ctx)
     out = os.path.join(ctx['rundir'], 'look')
@@ -2228,26 +2346,54 @@ def _b2_look_bulk(ctx, capture=None):
         shots = (capture or bulkmode.capture)(build_snapshot(ctx), plain[0] if plain else None, sprites[0], start,
                                               keys.split(',') if keys else None, at=at)
         bulkmode.write_pictures(shots, out)
-    except Exception as e:      # noqa: BLE001 - a picture that cannot be made is a question for the owner, not a pass
-        _park_question(ctx, ['look: the picture checks could not run: %s' % str(e)[:200]])
+    except Exception as e:      # noqa: BLE001 - a picture that cannot be made is a fault for the run, not a question
+        return Fault('look fault (a: the picture checks could not run): %s' % str(e)[:200])
     if 'pace_worst' not in ctx:
         ctx['pace_worst'] = bulkmode._pace(ctx['rundir'])
     pace_why, source = None, 'simulator'
-    if ctx['pace_worst'] is None:                    # 128K or DMA: the emulator meter's figure (the step before), else it parks
+    if ctx['pace_worst'] is None:                    # 128K or DMA: the emulator meter's figure (the step before)
         ctx['pace_worst'], pace_why = bulkmode.emu_read(ctx['rundir'])
         source = 'emulator'
     _speed_flag(ctx, ctx['pace_worst'], source)
-    reasons, lines = bulkmode.judge(shots, ctx['pace_worst'], ans, pace_why)
-    with open(os.path.join(out, 'bulk_look.json'), 'w', encoding='utf-8') as f:
-        json.dump({'lines': lines, 'reasons': reasons, 'frames': [s['frame'] for s in shots], 'pace': ctx['pace_worst'], 'pace_source': source,
-                   'plain': os.path.basename(plain[0]) if plain else None, 'sprites': os.path.basename(sprites[0])}, f, indent=1)
+    see, why = bulkmode.see_through_setting(notes)  # per game, from the original's evidence (A1); the default is solid
+    items, lines = bulkmode.judge_items(shots, ctx['pace_worst'], ans, pace_why, see)
+    if why:
+        items['c'].insert(0, why)
+    faults = [(k, t) for k, _ in bulkmode.LOOK_ITEMS for t in items[k]]
+    md5 = bulkmode._md5(sprites[0])
+    jpath = os.path.join(out, 'bulk_look.json')
+    try:
+        was = json.load(open(jpath, encoding='utf-8'))
+    except (OSError, ValueError):
+        was = {}
+    got, missing = bulkmode.moment_lines(notes, len(shots))
+    with open(jpath, 'w', encoding='utf-8') as f:
+        json.dump({'lines': lines, 'faults': ['%s: %s' % kt for kt in faults], 'items': items, 'frames': [s['frame'] for s in shots],
+                   'pace': ctx['pace_worst'], 'pace_source': source, 'plain': os.path.basename(plain[0]) if plain else None,
+                   'sprites': os.path.basename(sprites[0]), 'md5': md5, 'moments': was.get('moments'),
+                   'moments_md5': was.get('moments_md5')}, f, indent=1)      # the agent's lines of the last build that passed
     ctx.setdefault('report', []).extend(lines)
-    if reasons:
-        _park_question(ctx, ['look: ' + r for r in reasons])
-    pace = 'pace %.2f (%s)' % (ctx['pace_worst'], source)
+    if faults:
+        return Fault('look fault, item %s (a fix for this run, not a question; pictures in %s): %s' % (faults[0][0], out, faults[0][1][:300]))
+    stale = was.get('moments') and was.get('moments_md5') not in (None, md5) and \
+        {str(k): v for k, v in got.items()} == was.get('moments')
+    if missing or stale:
+        return ('look: the measured checklist passed (%s); now look at the pictures yourself (%s, bulk_mK_flip.gif) and write one line '
+                'per moment in games/%s.md: `- Look moment K: <same room? every figure solid, the front one in front, colours clear, '
+                'nothing left behind>` for K = 1..%d (%s). A line that starts with "fault:" is a fault to fix. Then check again'
+                % (bulkmode.checklist_text(items, see), out, ctx['slug'], len(shots),
+                   'the lines are from the build before this one' if stale and not missing else 'missing: %s' % ', '.join(map(str, missing))))
+    bad = [k for k, t in sorted(got.items()) if t.lower().startswith('fault')]
+    if bad:
+        return Fault('look fault, the agent\'s line for moment %d (a fix for this run): %s' % (bad[0], got[bad[0]][:300]))
+    d = json.load(open(jpath, encoding='utf-8'))
+    d.update(moments={str(k): v for k, v in got.items()}, moments_md5=md5)
+    json.dump(d, open(jpath, 'w', encoding='utf-8'), indent=1)
+    pace = 'pace %s (%s)' % ('not measured' if ctx['pace_worst'] is None else '%.2f' % ctx['pace_worst'], source)
     notes = _notes(ctx) or notes                    # the speed revisit line may have been written above
-    _write_notes(ctx, bulkmode.put_owed(notes, bulkmode.owed_line(now()[:10], 'B2 passed on the bulk picture checks (%d moments, %s; '
-                                                                         'pictures in the run folder\'s look/)' % (len(shots), pace))))
+    notes = bulkmode.put_look(notes, bulkmode.agent_look_line(now()[:10], items, len(shots), pace))
+    _write_notes(ctx, bulkmode.put_owed(notes, bulkmode.owed_line(now()[:10], 'B2 passed on the agent-judged look (%d moments, %s; '
+                                                                   'pictures in the run folder\'s look/); B3 waits for the owner\'s look' % (len(shots), pace))))
     ctx['run']['look_owed'] = now()
     save(ctx['rundir'], ctx['run'])
     return None
@@ -2952,6 +3098,27 @@ def toolkit_crash(lines, slug, root=None):
     return '%s (%s:%s)' % (exc[-1].strip()[:160], mine[0], mine[1])
 
 
+OUTPUT_FAIL = re.compile(r'^FAIL \S+ .*\(got ([0-9a-f]{32}|None)\)$')   # selftest's output-MD5 line (selftest._check_outputs)
+
+
+def stale_record(lines, slug, root=None):
+    """-> the first output-MD5 FAIL line when every FAIL line of the log is one AND a build input of the game (its engine,
+    hooks, profile or sites table) is newer than its record: the record is stale after a build change, not a failed
+    attempt (A164). Else None."""
+    fails = [l.strip() for l in lines if l.strip().startswith('FAIL ')]
+    if not fails or not all(OUTPUT_FAIL.match(l) for l in fails):
+        return None
+    root = root or ROOT
+    rec = os.path.join(root, 'docs', 'records', '%s.json' % slug)
+    if not os.path.isfile(rec):
+        return None
+    ins = [os.path.join(root, p.format(s=slug)) for p in ('nexclash/{s}.py', 'asm/{s}_hooks.asm', 'docs/profiles/{s}.json',
+                                                          'docs/sites/{s}.json')]
+    newer = [p for p in ins if os.path.isfile(p) and os.path.getmtime(p) > os.path.getmtime(rec)]
+    return '%s (%s newer than the record)' % (fails[0], ', '.join(os.path.relpath(p, root).replace(os.sep, '/') for p in newer)) \
+        if newer else None
+
+
 def blocked_warn(slug, argv, root=None):
     """The WARN line a build step of a game whose record is marked "blocked" prints (nexclash/records.py: its reference
     files are missing), every time it is started; None for any other step or game."""
@@ -3235,6 +3402,11 @@ def cmd_next(a, stages):
     if run.pop('await_next', None) is not None and not run['parked']:
         print('Starting stage %s (the stage before it passed).' % run['stage'])
     save(a.dir, run)
+    gate = _owner_gate(a.dir, run, stages)
+    if gate:
+        print(gate[1])
+        if gate[0] == WAITING:
+            return WAITING
     if run['parked']:
         print('PARKED %s: %s\n%s' % (run['stage'], run['parked'], UNPARK_TEXT % a.dir))
         code = 4 if run.get('question') else 3
@@ -3340,8 +3512,16 @@ def cmd_check(a, stages):
         if result == 'PASS' and run.pop('session', None):          # the next stage is a fresh session: it states its own
             save(a.dir, run)
         return code
+    if run['parked'] and run.get('rescan') and _rescan_clears(context(a.dir, run, stages, stage)):
+        run['parked'] = run['question'] = run['rescan'] = None                     # reworded notes: the question is gone (A176)
+        save(a.dir, run)
+        print('UNPARKED %s: the notes, scanned again, raise no question now (no unpark needed)' % stage)
     if run['parked']:
         return done(4 if run.get('question') else 3, 'PARKED %s: %s\n%s' % (stage, run['parked'], UNPARK_TEXT % a.dir), result='PARKED')
+    gate = _owner_gate(a.dir, run, stages)
+    if gate:
+        print(gate[1])
+        return gate[0]
     if stage == 'DONE':
         return done(0, 'DONE: every stage has passed', result='DONE')
     wait = run.get('await_next')
@@ -3355,6 +3535,7 @@ def cmd_check(a, stages):
     where = ' (runner folder %s)' % a.dir
     def parked(e):
         run['parked'], run['question'], run['pending'] = 'question for the owner at %s: %s' % (stage, e), True, None
+        run['rescan'] = bool(getattr(e, 'rescan', False))
         save(a.dir, run)
         return done(4, 'PARKED %s (a question for the owner, bulk mode; not a fail): %s\nWritten to %s. %s' % (
             stage, e, os.path.join(a.dir, 'QUESTIONS.md'), UNPARK_TEXT % a.dir), line=str(e)[:300], result='PARKED')
@@ -3399,7 +3580,7 @@ def cmd_check(a, stages):
                         % (stage, i + 1, len(steps), line), line=line, tail=tail, result='KILLED')
         if res == 'fail':
             where_log = ' (log: %s)' % log if step.argv else ''
-            if not step.argv:                    # a file or text test: nothing was run, so nothing is counted or parked
+            if not step.argv and not isinstance(line, Fault):   # a file or text test: nothing was run, nothing counted or parked
                 save(a.dir, run)
                 if getattr(step.fn, 'notes', False):                   # the survey is done: what is left is the agent's to write
                     return done(1, 'NOTES TO FILL %s (not a failure; the runs are done and kept): %s  [not counted]' % (stage, line),
@@ -3412,6 +3593,12 @@ def cmd_check(a, stages):
                             'on a toolkit bug]. Report it with the log; `check` runs the step again, so first change what it was given '
                             '(another snapshot or recording) or wait for a toolkit fix' % (stage, i + 1, len(steps), crash, where_log),
                             line=crash, tail=tail, result='TOOLKIT FAULT')
+            stale = stale_record(tail, run['game'])
+            if stale:                            # a build change the record has not caught up with: like a budget fail, no attempt
+                save(a.dir, run)
+                return done(1, 'STALE RECORD %s: step %d of %d: %s%s  [not counted: the build changed after the record was written; '
+                            'run `%s tools/mkrecord.py` for the game, then check again]' % (stage, i + 1, len(steps), stale, where_log, PY),
+                            line=stale, tail=tail, result='FAIL')
             run['attempts'][stage] = attempt
             fails = run['fails'].setdefault(stage, [])
             same = bool(fails) and fails[-1] == line
@@ -3438,6 +3625,7 @@ def cmd_check(a, stages):
         run['await_next'] = {'stage': nxt, 'passed': stage, 'time': run['passed'][stage]}
     save(a.dir, run)
     out = 'PASS %s -> next %s' % (stage, nxt)
+    out += mark_lines(ctx, stage)                                    # the check mark: B2 beta, B3 silver (tools/marks.py)
     for i, step in enumerate(steps):                                 # what the agent must see (contribute's file list, upload line)
         if step.echo:
             shown = _log_lines(os.path.join(a.dir, 'logs', '%s-a%d-s%d.log' % (stage, attempt, i)))
@@ -3454,10 +3642,32 @@ def cmd_check(a, stages):
     return done(0, out, result='PASS')
 
 
+def mark_lines(ctx, stage):
+    """After a B2 or B3 pass: the game's check mark (B2 beta, B3 silver), and after B2 the beta release, the default since
+    2026-12-21 (owner): B3 is the optional upgrade to silver, run later in bulk. A preview writes nothing."""
+    if stage not in ('B2', 'B3') or ctx.get('preview'):
+        return ''
+    import marks
+    out = '\n' + marks.stage_passed(ROOT, ctx['slug'], stage)
+    if stage == 'B2':
+        out += ('\nRELEASE (beta), the default after B2: python tools/marks.py release %s --beta (stage close, lessons into the '
+                'shared files, the game PR and its specnext files, label `mark: beta`); B3 is optional, the upgrade to silver '
+                '(docs/BULK.md "Check marks")' % ctx['slug'])
+    return out
+
+
 def throwaway(text):
     """A reason or reply that says nothing: under 12 characters, under 3 words, or one of the usual fillers."""
     t = (text or '').strip().lower().rstrip('.!')
     return len(t) < 12 or len(t.split()) < 3 or t in ('retry', 'try again', 'test', 'testing', 'just retry', 'unpark', 'continue', 'ok', 'yes')
+
+
+def throwaway_reply(text):
+    """The user's reply: owners answer short ("Yes, both", A181), so any reply of 2 words or more counts; one bare word
+    and the usual fillers do not."""
+    t = (text or '').strip().lower().rstrip('.!')
+    return len(re.findall(r'\w+', t)) < 2 or t in ('retry', 'try again', 'test', 'testing', 'just retry', 'unpark', 'continue', 'ok', 'yes',
+                                                   'go on', 'keep going')
 
 
 def cmd_unpark(a, stages):
@@ -3466,9 +3676,9 @@ def cmd_unpark(a, stages):
     if not run or not run['parked']:
         print('unpark: nothing is parked here')
         return 1
-    if throwaway(a.reason) or throwaway(a.user_words) or a.reason.strip().lower() == a.user_words.strip().lower():
+    if throwaway(a.reason) or throwaway_reply(a.user_words) or a.reason.strip().lower() == a.user_words.strip().lower():
         print('unpark: refused. This is the USER\'s decision: ask them what to change, then give --reason (what will be different: at least 3 words) '
-              'and --user-words (their reply, quoted: at least 3 words, not the same text). The journal records both.')
+              'and --user-words (their reply, quoted as they wrote it, short is fine: "Yes, both"; not the same text). The journal records both.')
         return 2
     stage = run['stage']
     run['unparked'].append({'time': now(), 'stage': stage, 'reason': a.reason, 'user_words': a.user_words})
@@ -3803,6 +4013,9 @@ def selfcheck():
     for name in STAGES:                                      # every stage names a tier; the wording is short and names no vendor or model
         want(name in STAGE_TIER and STAGE_TIER.get(name) in TIERS, 'stage %s has no capability tier' % name)
     want([STAGE_TIER[n] for n in ('A0', 'A1', 'B1', 'B2', 'B3')] == ['Operator', 'Analyst', 'Builder', 'Builder', 'Operator'], 'tier table changed')
+    ml = mark_lines({'slug': 'no_such_game_zz'}, 'B2')
+    want('MARK: none' in ml and 'RELEASE (beta)' in ml and not mark_lines({'slug': 'x'}, 'B1') and not mark_lines({'slug': 'x', 'preview': 1}, 'B3'),
+         'B2 pass: the mark line and the beta release line')
     for t, meaning in TIERS.items():
         want(6 <= len(meaning.split()) <= 10, 'tier %s: meaning is not 6 to 10 words: %s' % (t, meaning))
         want(not re.search(r'claude|opus|sonnet|haiku|gpt|gemini|openai|anthropic|llama|mistral|qwen', t + meaning, re.I), 'tier %s names a model or vendor' % t)
@@ -3938,6 +4151,10 @@ def selfcheck():
     want(foreign_files('zed', [('nexclash/engines.py', 1, 0)], {'nexclash/engines.py': ["    ('other', is_other),"]}),
          'registry line for another game not caught')
     want(foreign_files('zed', [('nexclash/zedx.py', 1, 0)], {}), 'near-name file not caught')
+    want(not foreign_files('zed', [('docs/targets.csv', 1, 1)], {}) and foreign_files('zed', [('docs/targets.csv', 2, 0)], {}),
+         'A182: the game\'s own target-list row refused, or more rows than its own passed')
+    with contextlib.redirect_stdout(io.StringIO()):
+        want(_emit(argparse.Namespace(to='0x8040'), ['x']) == 2, 'A184: `dis --to 0x8040` (an address) was taken as a file name')
     want(not foreign_files('zed', [('nexclash/zed_art.py', 5, 0), ('tools/zed_checks.py', 5, 0)], {}), 'sibling module or own check refused')
     with tempfile.TemporaryDirectory() as t:                 # a full bundle against a checkout: the shared-file edit is listed
         os.makedirs(os.path.join(t, 'nexclash'))
@@ -4057,9 +4274,10 @@ def selfcheck():
         want(go('unpark', '--reason', ' ', '--user-words', 'go on then')[0] == 2, 'unpark without a reason accepted')
         want(go('unpark', '--reason', 'x', '--user-words', 'the user said try again with the corrected probe')[0] == 2, 'throwaway reason unparked')
         want(go('unpark', '--reason', 'probe corrected so it can pass', '--user-words', 'yes')[0] == 2, 'throwaway user words unparked')
-        want(go('unpark', '--reason', 'probe corrected so it can pass', '--user-words', 'yes, try it again now')[0] == 0 and not load(tmp)['parked'],
+        want(go('unpark', '--reason', 'probe corrected so it can pass', '--user-words', 'keep going')[0] == 2, 'filler user words unparked')
+        want(go('unpark', '--reason', 'probe corrected so it can pass', '--user-words', 'Yes, both')[0] == 0 and not load(tmp)['parked'],
              'unpark failed')
-        want(load(tmp)['unparked'][-1]['user_words'] == 'yes, try it again now', "the user's words were not recorded")
+        want(load(tmp)['unparked'][-1]['user_words'] == 'Yes, both', "the user's words were not recorded")
         # an early stop: needs a reason, spends no attempt, is journaled, writes the hand-over; `next` then calls the notes leads
         att0 = dict(load(tmp)['attempts'])
         want(go('session', '--assistant', 'Asst A', '--model', 'Model small', '--tokens', '1200')[0] == 0, 'session with tokens refused')
@@ -4259,9 +4477,24 @@ def selfcheck_bulk():
         want(got.startswith('PARK colour differs') and 'colour differs' in open(os.path.join(rd, 'QUESTIONS.md'), encoding='utf-8').read(),
              'bulk A1: an out-of-scope question did not park: ' + got)
         open(ans, 'a', encoding='utf-8').write('- Effects: on the ULA\n')
-        want('changed since' in (need(_a1_standing, ctx) or ''), 'bulk A1: a changed answers file was used unrecorded')
-        go('mode', 'bulk', '--answers', ans)
+        got = need(_a1_standing, ctx) or ''
+        want('changed since' not in got and load(rd)['answers']['sha256'] == bulkmode.sha256_file(ans),
+             'bulk A1 (A177): the owner\'s changed answers file was not recorded again by itself: ' + got)
         ctx['run'] = run = load(rd)
+        # a park from the notes' words is scanned again by `check`: reworded notes clear it (A176)
+        rescan = {'A1': Stage('A1', lambda c: [Step('planted words park', fn=lambda c2: _park_question(c2, ['planted'], rescan=True))],
+                              text='Fake page\n')}
+        b1_, b2_ = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(b1_):
+            main(['-d', rd, 'check'], stages=rescan)
+            main(['-d', rd, 'check'], stages=rescan)
+        open(notes, 'w', encoding='utf-8').write(plan % 'see-through')
+        with contextlib.redirect_stdout(b2_):
+            main(['-d', rd, 'check'], stages=rescan)
+        want('UNPARKED' not in b1_.getvalue() and 'UNPARKED A1' in b2_.getvalue(),
+             'A176: a words park did not hold while the words park, or held after they were reworded: %r' % b2_.getvalue()[:200])
+        save(rd, dict(load(rd), parked=None, question=None, rescan=None))
+        open(notes, 'w', encoding='utf-8').write(plan % 'colour differs')
         # check: a park is exit 4, journaled, held on the next check and `next`; unpark clears it
         fake = {'A1': Stage('A1', lambda c: [Step('planted question', fn=lambda c2: _park_question(c2, ['is the boss a sprite?']))],
                             text='Fake page\n')}
@@ -4288,10 +4521,11 @@ def selfcheck_bulk():
         want(n3 == 2 and 'single mode question' not in open(qf, encoding='utf-8').read(), 'single mode wrote a NEEDS HUMAN stop to QUESTIONS.md')
         save(rd, dict(load(rd), mode='bulk'))
         ctx['run'] = run = load(rd)
-        # bulk B2: the picture checks pass as look owed, a failing check parks
+        # bulk B2: the agent-judged look passes as look owed (B3 waits for the owner), a failing item is a counted fault
         from nexclash import looksbs
-        scr = bytes(6144) + bytes([0x38]) * 700 + bytes([0x17]) * 68
-        red = {(x, y): (205, 0, 0) for x in range(10, 20) for y in range(10, 20)}
+        scr = bulkmode._inked(bytes(6144) + bytes([0x38]) * 700 + bytes([0x17]) * 68, 1, 1, 2, 2)    # the original's ink under red
+        ml = '- Look moment 1: same room, the red figure solid\n- Look moment 2: same room, the red figure solid\n'
+        red = {(x, y): ((205, 205, 205) if x in (10, 19) or y in (10, 19) else (205, 0, 0)) for x in range(10, 20) for y in range(10, 20)}
         good = [{'frame': f, 'before_scr': scr, 'before_pic': looksbs.ula_picture(scr), 'after_scr': scr,
                  'after_pic': looksbs.draw_layer(looksbs.ula_picture(scr), red), 'layer': red} for f in (300, 600)]
         os.makedirs(os.path.join(rd, 'out'))
@@ -4342,20 +4576,31 @@ def selfcheck_bulk():
         for n, body in (('zed.nex', b'x'), ('zed_sprites.nex', b'x')):
             open(os.path.join(rd, 'out', n), 'wb').write(body)
         open(notes, 'w', encoding='utf-8').write((plan % 'none') + '- Pace start: ENTER\n')
-        # 128K / DMA: no simulator ratio. No emulator figure parks; the emulator meter's figure is held to the threshold
+        # 128K / DMA: no simulator ratio. No emulator figure is a counted fault (never a park); the emulator meter's figure counts
         got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=None)) or ''
-        want(got.startswith('PARK look: pace not measured') and not look_owed(open(notes, encoding='utf-8').read()),
-             'bulk B2: no pace from the simulator or the emulator did not park: ' + got)
+        want(isinstance(got, Fault) and 'pace not measured' in got and not look_owed(open(notes, encoding='utf-8').read())
+             and not load(rd).get('parked'), 'bulk B2: no pace from the simulator or the emulator was not a counted fault: ' + got)
         emu = os.path.join(rd, 'pace', 'emulator.json')
         os.makedirs(os.path.dirname(emu), exist_ok=True)
-        json.dump({'ratio': 0.5, 'why': None}, open(emu, 'w'))
-        got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=None)) or ''
-        want(got.startswith('PARK look: pace ratio 0.50'), 'bulk B2: a slow emulator-measured build did not park: ' + got)
         json.dump({'ratio': 0.97, 'why': None}, open(emu, 'w'))
+        got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=None)) or ''
+        want(got.startswith('look: the measured checklist passed') and 'missing: 1, 2' in got and not isinstance(got, Fault),
+             'bulk B2: no agent lines per moment was not asked for (uncounted): ' + got)
+        open(notes, 'a', encoding='utf-8').write(ml.replace('solid\n', 'solid\n', 1).replace('- Look moment 2: same room', '- Look moment 2: fault: the', 1))
+        got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=None)) or ''
+        want(isinstance(got, Fault) and 'moment 2' in got, 'bulk B2: the agent\'s "fault:" line did not fail as a fault: ' + got)
+        open(notes, 'w', encoding='utf-8').write((plan % 'none') + '- Pace start: ENTER\n' + ml)
         got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=None))
         text = open(notes, encoding='utf-8').read()
-        want(got is None and look_owed(text) and 'pace 0.97 (emulator)' in _note_line(text, bulkmode.OWED),
-             'bulk B2: an emulator-measured pace did not give look owed: %r %s' % (got, text[-200:]))
+        want(got is None and look_owed(text) and 'pace 0.97 (emulator)' in _note_line(text, bulkmode.OWED)
+             and bulkmode.agent_judged(_note_line(text, 'Look')) and bulkmode.DEFER in _note_line(text, 'Look')
+             and 'checklist a-g passed (a, b, c, d, e, f, g)' in _note_line(text, 'Look'),
+             'bulk B2: an emulator-measured pace did not give the agent-judged look: %r %s' % (got, text[-300:]))
+        # the same lines for a new build are not a look at it
+        open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'y')
+        got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=None)) or ''
+        want('from the build before this one' in got, 'bulk B2: the agent\'s lines of an older build were taken: ' + got)
+        open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'x')
         os.remove(emu)
         want(any('emupace' in (s_.argv or []) for s_ in b2(dict(b, preview=True)))
              and not any('emupace' in (s_.argv or []) for s_ in b2(dict(b, preview=True, run=dict(run, mode='single')))),
@@ -4378,15 +4623,32 @@ def selfcheck_bulk():
         want(json.load(open(os.path.join(rd, 'pace', 'pace.json'))).get('worst') is None, '128K: the simulator pace report ran')
         os.remove(emu)
         os.remove(os.path.join(rd, 'pace', 'pace.json'))
-        open(notes, 'w', encoding='utf-8').write((plan % 'none') + '- Pace start: ENTER\n')
+        open(notes, 'w', encoding='utf-8').write((plan % 'none') + '- Pace start: ENTER\n' + ml)
         got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), b)
         text = open(notes, encoding='utf-8').read()
         want(got is None and bulkmode.OWED in text and look_owed(text) and os.path.exists(os.path.join(rd, 'look', 'bulk_m1_flip.gif')),
              'bulk B2: good pictures did not pass as look owed: %r' % got)
         got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=0.5)) or ''
-        want(got.startswith('PARK look: pace ratio'), 'bulk B2: a slow build did not park: ' + got)
-        # the owner's minimum 0.95 (the answers say 0.90): 0.94 parks; 0.96 passes with a speed revisit flag in the notes, the
-        # run state and `status`; 1.00 passes and clears it
+        want(got == '' and not load(rd).get('parked'), 'bulk B2: a slow build parked the look (the pace fix step handles it): ' + got)
+        # the pace fix step: below the minimum it FAILs (not counted) with the plan, two builds; the third carries on, flagged
+        pf = lambda c: need(_b2_pace_fix, c) or ''
+        save(rd, dict(load(rd), pace_fix=None))
+        f1 = pf(dict(b, pace_worst=0.90, run=load(rd)))
+        f1b = pf(dict(b, pace_worst=0.90, run=load(rd)))
+        open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'faster')
+        f2 = pf(dict(b, pace_worst=0.92, run=load(rd)))
+        open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'faster still')
+        f3 = pf(dict(b, pace_worst=0.93, run=load(rd)))
+        t3 = open(notes, encoding='utf-8').read()
+        want(f1.startswith('pace fix, round 1 of 2') and '28 MHz' in f1 and 'PACE.txt' in f1 and not isinstance(f1, Fault)
+             and f1b.startswith('pace fix, round 1 of 2') and f2.startswith('pace fix, round 2 of 2') and f3 == ''
+             and 'pace 0.93' in _note_line(t3, bulkmode.REVISIT) and not load(rd).get('parked')
+             and pf(dict(b, pace_worst=0.97, run=load(rd))) == '' and PACE_FIX_STEP in [s_.show for s_ in b2(dict(b, preview=True))]
+             and PACE_FIX_STEP not in [s_.show for s_ in b2(dict(b, preview=True, run=dict(run, mode='single')))],
+             'bulk B2 pace fix: %r %r %r %r' % (f1[:80], f1b[:80], f2[:80], f3))
+        open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'x')
+        # the owner's minimum 0.95 (the answers say 0.90): 0.94 no longer parks the look; 0.96 passes with a speed revisit flag in
+        # the notes, the run state and `status`; 1.00 passes and clears it
         r94 = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=0.94, run=load(rd))) or ''
         r96 = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=0.96, run=load(rd)))
         t96, s96 = open(notes, encoding='utf-8').read(), (load(rd).get('speed_revisit') or {})
@@ -4394,7 +4656,7 @@ def selfcheck_bulk():
             main(['-d', rd, 'status'])
         r100 = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=1.0, run=load(rd)))
         t100 = open(notes, encoding='utf-8').read()
-        want(r94.startswith('PARK look: pace ratio 0.94') and r96 is None and _note_line(t96, bulkmode.REVISIT).startswith(now()[:10])
+        want(r94 == '' and r96 is None and _note_line(t96, bulkmode.REVISIT).startswith(now()[:10])
              and s96.get('pace') == 0.96 and 'speed revisit: pace 0.96' in so.getvalue() and r100 is None
              and not _note_line(t100, bulkmode.REVISIT) and not load(rd).get('speed_revisit') and look_owed(t100),
              'bulk B2 pace minimum / speed revisit: %r %r %r %r %r' % (r94, r96, s96, r100, so.getvalue()[-200:]))
@@ -4409,8 +4671,19 @@ def selfcheck_bulk():
              and 'runs fast: ratio 1.10' in so.getvalue() and not _note_line(open(notes, encoding='utf-8').read(), bulkmode.FAST_KEY)
              and not load(rd).get('runs_fast'), 'bulk B2: a faster build is flagged, not parked: %r %r %r' % (r110, s110, so.getvalue()[-200:]))
         save(rd, dict(load(rd), parked=None, question=None))
-        bad_pic = [dict(good[0], after_pic=looksbs.draw_layer(looksbs.ula_picture(scr), {(1, 1): (0, 255, 0)}), layer={(1, 1): (0, 255, 0)})]
-        want('original\'s palette' in (need(lambda c: _b2_look_bulk(c, lambda *x, **k: bad_pic), b) or ''), 'bulk B2: a foreign colour did not park')
+        bad_pic = [dict(good[0], after_pic=looksbs.draw_layer(looksbs.ula_picture(scr), {(12, 12): (0, 255, 0)}), layer={(12, 12): (0, 255, 0)})]
+        got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: bad_pic), b) or ''
+        want('original\'s palette' in got and isinstance(got, Fault), 'bulk B2: a foreign colour was not a counted fault: ' + got)
+        # a counted fault: `check` spends an attempt on it (a file test's plain FAIL spends none)
+        fk = {'B2': Stage('B2', lambda c: [Step('planted look fault', fn=lambda c2: Fault('look fault, item d: reversed'))], text='Fake page\n')}
+        save(rd, dict(load(rd), stage='B2', parked=None, question=None, await_next=None, pending=None))
+        with contextlib.redirect_stdout(io.StringIO()):
+            main(['-d', rd, 'check', '--timeout', '60'], stages=fk)
+        want(load(rd)['attempts'].get('B2') == 1 and not load(rd).get('question'), 'a look fault was not counted as an attempt')
+        save(rd, dict(load(rd), parked=None, question=None))
+        open(notes, 'w', encoding='utf-8').write((plan % 'none') + '- Pace start: ENTER\n' + ml)
+        need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, run=load(rd)))
+        text = open(notes, encoding='utf-8').read()
         want(_b2_look in [s_.fn for s_ in b2(dict(ctx, run=dict(run, mode='single'), preview=True))], 'single mode B2 lost the user\'s look')
         # look owed: no hand-in, no stamp, no merge until the owner's Look line
         want('look owed' in (need(_look_owed_gate, ctx) or ''), 'the hand-in went ahead with the look owed')
@@ -4422,6 +4695,34 @@ def selfcheck_bulk():
         text = open(notes, encoding='utf-8').read()
         want(need(_look_owed_gate, ctx) is None and merge_contribution.owed_problem('games/zed.md', text.encode(), sys.modules[__name__]) is None,
              'the owner\'s Look line did not clear the look owed')
+        # B3 waits for the owner's look (exit WAITING: no park, no fail, no attempt); a failing look sends the run back to B2
+        b3s = {k: Stage(k, lambda c: [Step('planted', fn=lambda c2: None)], text='Fake page\n') for k in ('B2', 'B3')}
+        open(notes, 'w', encoding='utf-8').write((plan % 'none') + ml)
+        need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, run=load(rd)))
+        save(rd, dict(load(rd), stage='B3', attempts={'B2': 0, 'B3': 0}, passed={'B2': now()}, parked=None, await_next=None))
+        with contextlib.redirect_stdout(io.StringIO()) as so:
+            w1, w2 = main(['-d', rd, 'next'], stages=b3s), main(['-d', rd, 'check', '--timeout', '60'], stages=b3s)
+        want((w1, w2) == (WAITING, WAITING) and 'waiting for the owner\'s look: ' in so.getvalue() and 'bulk_m1_flip.gif' in so.getvalue()
+             and load(rd)['stage'] == 'B3' and not load(rd)['attempts'].get('B3') and not load(rd).get('parked'),
+             'bulk B3 did not wait for the owner\'s look: %r %s' % ((w1, w2), so.getvalue()[-300:]))
+        open(notes, 'a', encoding='utf-8').write('- Look: 2026-12-21, fail: the front figure is see-through over the back one\n')
+        with contextlib.redirect_stdout(io.StringIO()) as so:
+            w3 = main(['-d', rd, 'next'], stages=b3s)
+        r3 = load(rd)
+        want(r3['stage'] == 'B2' and 'see-through over the back one' in r3['back'][-1]['reason'] and 'BACK to B2' in so.getvalue()
+             and owner_look_state(open(notes, encoding='utf-8').read(), r3)[0] == 'none', 'a failing owner look did not go back to B2: %r %r' % (w3, r3.get('back')))
+        save(rd, dict(load(rd), stage='B3'))
+        with contextlib.redirect_stdout(io.StringIO()):
+            w4 = main(['-d', rd, 'next'], stages=b3s)
+        open(notes, 'a', encoding='utf-8').write('- Look: 2026-12-22, same rooms, figures solid and in front\n')
+        with contextlib.redirect_stdout(io.StringIO()):
+            w5 = main(['-d', rd, 'next'], stages=b3s)
+        save(rd, dict(load(rd), mode='single', stage='B3'))
+        open(notes, 'w', encoding='utf-8').write((plan % 'none') + ml)
+        with contextlib.redirect_stdout(io.StringIO()):
+            w6 = main(['-d', rd, 'next'], stages=b3s)
+        save(rd, dict(load(rd), mode='bulk'))
+        want((w4, w5, w6) == (WAITING, 0, 0), 'B3 owner gate: the used look / a passing look / single mode: %r' % ((w4, w5, w6),))
         # the batch report: planted runner folders, one report and one gallery
         rd2 = os.path.join(t, 'batch', 'two')
         os.makedirs(rd2)
@@ -5287,6 +5588,17 @@ def selfcheck_path():
              and toolkit_crash(['  File "/elsewhere/x.py", line 1, in f', 'KeyError: 5'], 'zed', tmp) is None
              and toolkit_crash(['Traceback (most recent call last):', '  File "/elsewhere/x.py", line 1', 'KeyError: 5'], 'zed', tmp) is None,
              'toolkit_crash: a refusal, a crash outside the checkout or a log with no traceback read as a toolkit fault')
+        os.makedirs(os.path.join(tmp, 'docs', 'records'), exist_ok=True)
+        os.makedirs(os.path.join(tmp, 'asm'), exist_ok=True)
+        rp, hp = os.path.join(tmp, 'docs', 'records', 'zed.json'), os.path.join(tmp, 'asm', 'zed_hooks.asm')
+        open(rp, 'w').write('{}'); open(hp, 'w').write('x')
+        os.utime(rp, (1000, 1000)); os.utime(hp, (2000, 2000))
+        md5l = ['OK   zed rebuild a.nex', 'FAIL zed rebuild zed_sprites.nex (got %s)' % ('ab' * 16)]
+        st1 = stale_record(md5l, 'zed', tmp)
+        st2 = stale_record(md5l + ['FAIL zed boot: planted'], 'zed', tmp)
+        os.utime(hp, (500, 500))
+        want(st1 and 'asm/zed_hooks.asm' in st1 and st2 is None and stale_record(md5l, 'zed', tmp) is None,
+             'stale_record (A164): an output-MD5 fail after a build change counted, or another fail / an unchanged build not counted: %r %r' % (st1, st2))
     except Exception as e:
         bad.append('runner crashed: %r' % e)
     finally:
@@ -5355,10 +5667,10 @@ def main(argv=None, stages=None):
     p = sub.add_parser('dis', parents=[common], help='the instructions at an address of the run\'s snapshot (free; no attempt)')
     p.add_argument('addr', help='an address, or a range LO-HI')
     p.add_argument('count', nargs='?', type=int, default=24)
-    p.add_argument('--to', help='write the lines to this file')
+    p.add_argument('--out', '--to', dest='to', metavar='FILE', help='write the lines to this FILE (not an end address: give LO-HI)')
     p = sub.add_parser('refs', parents=[common], help='every CALL, JP and 16-bit load of an address in the run\'s snapshot (free)')
     p.add_argument('addr')
-    p.add_argument('--to', help='write the lines to this file')
+    p.add_argument('--out', '--to', dest='to', metavar='FILE', help='write the lines to this FILE')
     p = sub.add_parser('name', parents=[common])
     p.add_argument('name', help='the name of the files made for the player, such as the title as a games database shows it')
     p = sub.add_parser('init', parents=[common])
