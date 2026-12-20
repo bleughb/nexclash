@@ -18,7 +18,7 @@ Stage: B3 (2026-12-20): owner's look given ("Look passes"), lessons promoted to 
 ## Observations (basis; scope: this recording)
 - observed: IM 2, handler JP at 0xFDFD (vector table 0xFE00-0xFF00 filled 0xFD) entered 1,819 times in 6,871 frames; pacing frame-wait; xor yes. Writers: 0xD431 (1.1 MB pixel bytes, 77% block-style stack writes), 0xC2F3 and 0xC280 (cell printers, 8 rows per call, text and HUD), 0xEAEC / 0xEAEE (clear screen), sprite writers around 0xCB16 and 0xCD4D..0xCDA2 (read, XOR, write).
 - observed: machine controls: start Y, ENTER, SPACE; key 7 moves ink down; the code reads ports 0x7FFE, 0xDFFE, 0xEFFE; the machine found one room set only.
-- inferred: 0xD431 draws the tile background by stack writes, the sprite writers XOR over it on screen (no separate back buffer; see Source comparison in OUT/SF1.md).
+- inferred: 0xD431 draws the tile background by stack writes, the sprite writers XOR over it on screen (no separate back buffer).
 - inferred: 0xCB18 XORs the screen byte with sprite data (read, XOR, write back); 0xCD4D writes the 4-wide sprites; 0xD3D5 PUSH DE fills tiles; 0xC304 prints 8 font rows; 0xEAEC clears pixels and attributes.
 - unknown: which keys are left, right, jump, fire; the survey's "back buffer" guess at 0xC4C0-0xC4FF; the figure colour model.
 
