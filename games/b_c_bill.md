@@ -1,7 +1,7 @@
 # b_c_bill (48K, stone-age platform game with XOR figures drawn from an interrupt queue)
 
 ## Next session
-Stage: A0 survey done (suitable; GATE CHECK: 5 painter call sites not reached in the first 15,000 frames). Inputs: game.z80 (sha256 5ff413f47792), rec.rzx (sha256 f3be3d634e01, human, 45,288 frames). Start with: A1 design (`runner next`): measure the readers over the WHOLE recording first (the random routine 0xD8E1 / read at 0xD8FF reads a walking address in all memory, screen included).
+Stage: B1 build done (both .nex boot; quick verify of 2,000 frames IDENTICAL, 7 of 7 negative controls caught, visible colour cells pass). Start with: B2 (`runner next`): free figure slots when another writer wipes a figure (see Remaining mismatches), then the whole-recording verify.
 
 ## Snapshot and start (0b)
 48K; PC 53307 (0xD03B); IM 1, DI, I = 0x3F; up to 32 bytes below the interrupted SP; border 0. Plain: game.nex: tail at 0x5EE4 (128 bytes no instruction read or wrote over the recording); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -9,11 +9,11 @@ The snapshot stops in the weapon-choice key scan (PC 0xD03B, RAM). The game swit
 
 ## Suitability and coverage (stage 0)
 Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR plotters 0xD9B7, 0xD9B2, 0xD9A1, 0xD99B, all called from 0xDC59). GATE: CHECK - 5 CALL site(s) to 0xD91A (attribute painter), in code that ran, were never reached in the first 15,000 frames.
-- Open call 50300 -> 55578 (0xC47C -> 0xD91A): none. attribute-only: draws no pixels; machine search: 1001961 frames explored from 5 start(s) (the snapshot; rec.rzx frame 13499; rec.rzx frame 14699; rec.rzx frame 14974; rec.rzx frame 14999); nearest code run: 7 bytes away at 50293 (0xC475); prompts answered: 156. Disposition: not yet (stage B1)
-- Open call 50877 -> 55578 (0xC6BD -> 0xD91A): none. attribute-only: draws no pixels; machine search: 1001961 frames explored from 5 start(s) (the snapshot; rec.rzx frame 13499; rec.rzx frame 14699; rec.rzx frame 14974; rec.rzx frame 14999); nearest code run: 3 bytes away at 50880 (0xC6C0); prompts answered: 156. Disposition: not yet (stage B1)
-- Open call 50902 -> 55578 (0xC6D6 -> 0xD91A): none. attribute-only: draws no pixels; machine search: 1001961 frames explored from 5 start(s) (the snapshot; rec.rzx frame 13499; rec.rzx frame 14699; rec.rzx frame 14974; rec.rzx frame 14999); nearest code run: 3 bytes away at 50905 (0xC6D9); prompts answered: 156. Disposition: not yet (stage B1)
-- Open call 50927 -> 55578 (0xC6EF -> 0xD91A): none. attribute-only: draws no pixels; machine search: 1001961 frames explored from 5 start(s) (the snapshot; rec.rzx frame 13499; rec.rzx frame 14699; rec.rzx frame 14974; rec.rzx frame 14999); nearest code run: 3 bytes away at 50930 (0xC6F2); prompts answered: 156. Disposition: not yet (stage B1)
-- Open call 50950 -> 55578 (0xC706 -> 0xD91A): none. attribute-only: draws no pixels; machine search: 1001961 frames explored from 5 start(s) (the snapshot; rec.rzx frame 13499; rec.rzx frame 14699; rec.rzx frame 14974; rec.rzx frame 14999); nearest code run: 4 bytes away at 50954 (0xC70A); prompts answered: 156. Disposition: not yet (stage B1)
+- Open call 50300 -> 55578 (0xC47C -> 0xD91A): none. attribute-only: draws no pixels; machine search: 1001961 frames explored from 5 start(s) (the snapshot; rec.rzx frame 13499; rec.rzx frame 14699; rec.rzx frame 14974; rec.rzx frame 14999); nearest code run: 7 bytes away at 50293 (0xC475); prompts answered: 156. Disposition: entry: 0xC477 LD A,50 / 0xC479 LD DE,0x2010 / 0xC47C CALL 0xD91A, the same A = ink and DE = size arguments as the other painter calls; every cell store of 0xD91A goes through 0xD95A EX AF,AF' / LD A,(HL) / AND 248, which is hooked (local.paint.cell), so this call is covered; reached over the whole recording (A1 census)
+- Open call 50877 -> 55578 (0xC6BD -> 0xD91A): none. attribute-only: draws no pixels; machine search: 1001961 frames explored from 5 start(s) (the snapshot; rec.rzx frame 13499; rec.rzx frame 14699; rec.rzx frame 14974; rec.rzx frame 14999); nearest code run: 3 bytes away at 50880 (0xC6C0); prompts answered: 156. Disposition: entry: 0xC6B8 LD DE,0x1010 / 0xC6BB LD A,48 / 0xC6BD CALL 0xD91A, the same A = ink and DE = size arguments as the other painter calls; every cell store of 0xD91A goes through 0xD95A EX AF,AF' / LD A,(HL) / AND 248, which is hooked (local.paint.cell), so this call is covered; reached over the whole recording (A1 census)
+- Open call 50902 -> 55578 (0xC6D6 -> 0xD91A): none. attribute-only: draws no pixels; machine search: 1001961 frames explored from 5 start(s) (the snapshot; rec.rzx frame 13499; rec.rzx frame 14699; rec.rzx frame 14974; rec.rzx frame 14999); nearest code run: 3 bytes away at 50905 (0xC6D9); prompts answered: 156. Disposition: entry: 0xC6D1 LD DE,0x1010 / 0xC6D4 LD A,48 / 0xC6D6 CALL 0xD91A, the same A = ink and DE = size arguments as the other painter calls; every cell store of 0xD91A goes through 0xD95A EX AF,AF' / LD A,(HL) / AND 248, which is hooked (local.paint.cell), so this call is covered; reached over the whole recording (A1 census)
+- Open call 50927 -> 55578 (0xC6EF -> 0xD91A): none. attribute-only: draws no pixels; machine search: 1001961 frames explored from 5 start(s) (the snapshot; rec.rzx frame 13499; rec.rzx frame 14699; rec.rzx frame 14974; rec.rzx frame 14999); nearest code run: 3 bytes away at 50930 (0xC6F2); prompts answered: 156. Disposition: entry: 0xC6EA LD DE,0x1010 / 0xC6ED LD A,48 / 0xC6EF CALL 0xD91A, the same A = ink and DE = size arguments as the other painter calls; every cell store of 0xD91A goes through 0xD95A EX AF,AF' / LD A,(HL) / AND 248, which is hooked (local.paint.cell), so this call is covered; reached over the whole recording (A1 census)
+- Open call 50950 -> 55578 (0xC706 -> 0xD91A): none. attribute-only: draws no pixels; machine search: 1001961 frames explored from 5 start(s) (the snapshot; rec.rzx frame 13499; rec.rzx frame 14699; rec.rzx frame 14974; rec.rzx frame 14999); nearest code run: 4 bytes away at 50954 (0xC70A); prompts answered: 156. Disposition: entry: 0xC701 LD DE,0x1010 / 0xC704 LD A,48 / 0xC706 CALL 0xD91A, the same A = ink and DE = size arguments as the other painter calls; every cell store of 0xD91A goes through 0xD95A EX AF,AF' / LD A,(HL) / AND 248, which is hooked (local.paint.cell), so this call is covered; reached over the whole recording (A1 census)
 - Machine-played calls: 0
 - Decision: suitable
 
@@ -28,6 +28,14 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - inferred: 0xD8FF is the random routine's read (a lead from earlier analysis, not re-measured here): if it reads figure pixels or painted cells, dropping the paint changes the random numbers and so the play.
 - measured at A1 over the whole recording: the 5 open painter sites are reached (771, 810, 728, 104, 104 calls); the walking read sees painted attributes (20 of 57 attribute reads) and plotter-changed pixels (336 of 499 pixel reads).
 - unknown: what the 5 formerly unreached painter sites draw; the figure peak.
+
+## B1 build (2026-12-20, Claude claude-opus-5-5)
+- Hooks (docs/sites/b_c_bill.json, asm/b_c_bill_hooks.asm): painter cell store 0xD95A (into the hidden copy only), walker read 0xD8FF (hidden copy for colour cells, hooklib.vread for patched bytes), the other colour writers 0xC9D5, 0xC9EF, 0xD581 (ULA and hidden copy), the queue's figure call 0xB7B7 (toggle a sprite slot), the whole-screen draw 0xC9BC (free every slot).
+- Placement: hooks and the virtual read's table in alt ROM image 1 (0x386E-0x3CFF); hidden copy, figure table and the toggle code in Next page 25, mapped at slot 0 only inside a hook with interrupts off. Start-up tail at 0x5EE4 (no writer over the whole recording); printer buffer kept.
+- The A1 note "the first at frame 19,836" was a misreading: 19,836 (0x4D7C) is the ADDRESS of the first changed read at frame 826. Measured here: the first walker read of a painted colour cell is at frame 2,215, the first walker read of a patched byte at frame 755; the virtual-read-removed control fails at frame 755.
+- The decoder's address step 0xCA09 drops its caller's return (POP AF / RET) when DE reaches the end of the colour file and returns to the decoder's caller: the RLE hooks push the game's own return address and JP to it.
+- Remaining mismatches (not failures): figure toggles with no sprite, 919 of 1,695 in the first 1,200 frames. Cause: figures wiped by writers with no XOR erase (the decoder 0xC9D5/0xC9EF, a fill at 0xD58E, a second plotter 0xDB41-0xDB4D) leave their keys in the 20 slots, which then stay full; those figures keep the cell's background colour (their pixels are still the game's XOR pixels).
+- Not hooked (risk): 0xD6B8, a colour read in code the game writes at run time (2 reads over the whole recording).
 
 ## Patch plan (STANDARD 4-5)
 - Routine 0xD9B7: figure plotter. Evidence: 0xDA19 LD (HL),A
@@ -44,12 +52,16 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 
 ## Lessons
 - [none: the first design measure (reader census over the whole recording) worked; nothing was tried that failed] failed: none
+- [lesson.xor-figure-slots-leak-on-other-wipers] failed: a figure table keyed on XOR toggles filled up: 400 shown, 380 hidden, then every new figure found no free slot; other writers wipe figures without a second toggle
+- [lesson.hook-must-keep-callers-return-for-popping-helper] failed: calling the game's address step 0xCA09 from a hook broke at the end of the colour file (its POP AF took the hook's return); pushing the game's own return address and jumping to the helper fixed it
 - [lesson.survey-frames-are-where-it-stopped] worked: the survey's 5 'unreached' painter sites are all reached over the whole recording (771, 810, 728, 104, 104 calls); a whole-recording replay with a read/write hook (about 8 min) answers the gate and the reader question together
 
 ## Friction
 - reuse: [none: no other game's notes read]
 - retries: [none: two A1 notes-format fails, not counted (role words limited to the list; evidence line must end with the instruction)]
 - environment: [none: no workaround]
+- B1 hand-rolled: a slot-leak probe (FigModel toggle log) in the run folder; the shared access scan answered the pixel writers
+- B1 retries: 4 build fixes (start-up tail place, table room twice, RLE return address); attempt 1 of 2
 - hand-rolled: the whole-recording reader/painter-site census (no shared command classifies a walker's hits against painted cells and counts CALL sites over the whole recording): about 60 lines on simrun hooks, kept in the run folder only
 - scratch: [local: the census script in the run folder, run twice (the first had the wrong SP register index)]
 
@@ -64,3 +76,4 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 ## Stage log
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-20 stage A1 (design: whole-recording census, cards chosen, standing answers).
+- 2026-12-20 stage B1 (build: sites, hooks, engine, both .nex boot, quick verify IDENTICAL, 7 negative controls caught).

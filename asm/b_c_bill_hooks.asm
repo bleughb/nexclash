@@ -1,0 +1,583 @@
+; B.C. Bill (48K) - every XOR figure a hardware sprite over the game's own pixels (patch.xor-overlay-keep-ula),
+; the figure colours the painter sets kept in a hidden attribute copy that the walking random read sees
+; (patch.virtual-read). Facts: games/b_c_bill.md; sites: docs/sites/b_c_bill.json.
+;
+; Hidden copy: Next page SHPAGE, mapped at MMU slot 0 only while a hook runs (interrupts off), the cell of
+; attribute address A at A - 0x4000 (RES 6,H). It holds the original's attribute file at every moment: the
+; painter's cell store (e_paint) goes there only, the other attribute writers (e_rle_a / e_rle_b / e_fill)
+; store to the ULA as the game and mirror into it. The random routine's read (e_vread) returns the hidden cell
+; for an attribute address and hlib_vread's answer elsewhere (the original byte of every patched byte, the
+; alt-ROM hook area included). The figure table of the sprite toggles lives in the same page at offset 0.
+; Figures: the interrupt handler's queue calls the dispatcher once per XOR plot, so a plot is a toggle of the
+; key (plotter entry, graphic, x, y): e_fig shows a new key on up to 6 sprites (16 x 16, 4-bit) or hides the
+; key's sprites when the same plot comes again (the erase), then runs the dispatcher as the game.
+; Hooks in alt ROM image 1 (no RAM of their own but HLIB_V_VREAD, covered by the virtual read's table); the
+; figure toggle and sprite code in SHPAGE at 0x0100, run while e_fig has the page at slot 0.
+
+        DEVICE ZXSPECTRUMNEXT
+        INCLUDE "lib/hlib_iff.asm"
+        INCLUDE "lib/hlib_speed.asm"
+
+SHPAGE  EQU 25                  ; not-address: Next page of the hidden copy + figure table (bank 12's upper half)
+MMU0    EQU 0x50                ; not-address: NextReg of MMU slot 0, where a hook maps SHPAGE
+ROMPG   EQU 0xFF                ; not-address: MMU value that shows the ROM again
+NSLOT   EQU 20                  ; not-address: figure slots (6 sprites each, ids 1-120, patterns 0-119)
+SPS     EQU 6                   ; not-address: sprites a slot
+PATP    EQU 0x5B                ; not-address: the sprite pattern upload port
+FT      EQU 0x0000              ; not-address: the figure table, 8 bytes a slot, in SHPAGE at slot 0
+KEY     EQU 0x00C0              ; not-address: scratch key (ent 2, graphic 2, y, x) in SHPAGE
+V_S     EQU 0x00C8              ; not-address: scratch: slot
+V_W     EQU 0x00C9              ; not-address: scratch: bytes a graphic row (2 or 3)
+V_R     EQU 0x00CA              ; not-address: scratch: rows
+V_PAL   EQU 0x00CB              ; not-address: scratch: palette offset * 16
+V_K     EQU 0x00CC              ; not-address: scratch: sprite of the slot (0-5)
+ATTRH   EQU HW_ATTR>>8          ; the attribute file's high byte
+HLIB_V_VREAD   EQU SITE_LOCAL_HOOK_VREAD_RAM
+HLIB_VREAD_TAB EQU vtab
+VTAB_SIZE EQU 208               ; not-address: room for the virtual read's table and original bytes (filled by the engine)
+
+        ORG 0x386E              ; not-address: the 48K ROM's free block
+; ---- local.paint.cell: EX AF,AF' / LD A,(HL) / AND 248 (/ LD (HL),A / EX AF,AF' / OR (HL) / LD (HL),A) -> JP e_paint
+; In: A = ink byte, HL = cell. Out as the original: A = ink OR (cell AND 248) with OR's flags, A' = cell AND 248
+; with AND's flags; the hidden cell holds the result, the ULA cell is not written.
+e_paint: push hl
+        push bc
+        ld b,a                  ; the ink byte
+        HLIB_IFF_DI
+        push af                 ; the caller's IFF
+        nextreg MMU0,SHPAGE
+        res 6,h                 ; the hidden cell
+        ld a,(hl)
+        and 0xF8                ; not-address: AND 248 as the game
+        push af                 ; A', F' to be
+        or b
+neg_paint:
+        ld (hl),a
+        nextreg MMU0,ROMPG
+        push af                 ; [iff] [and] [or]
+        pop bc                  ; B = result, C = OR's flags
+        pop af
+        ex af,af'               ; A' = cell AND 248, F' = AND's flags
+        pop af
+        HLIB_IFF_EI
+        push bc
+        pop af                  ; A, F = the OR
+        pop bc
+        pop hl
+        jp SITE_LOCAL_PAINT_CELL+8
+
+; ---- local.rand.read: LD A,(HL) / POP HL / POP DE (/ RET) -> JP e_vread. A = the original's byte at HL, F kept.
+e_vread: push af                ; the caller's F
+        ld a,h
+        sub ATTRH
+        cp 3                    ; not-address: three pages of attribute cells
+        jr nc,ev_lib
+        push hl
+        HLIB_IFF_DI
+        nextreg MMU0,SHPAGE
+neg_attr:
+        res 6,h
+        ld l,(hl)               ; the hidden cell
+        nextreg MMU0,ROMPG
+        HLIB_IFF_EI
+        ld a,l
+        pop hl
+        ex (sp),hl              ; L = the caller's F
+        ld h,a
+        ex (sp),hl
+        pop af                  ; A = the cell, F = the caller's
+        jr ev_end
+ev_lib: pop af
+        call hlib_vread
+ev_end: pop hl
+        pop de
+        jp SITE_LOCAL_RAND_READ+3
+
+; ---- local.rle.store_a / _b: LD (DE),A / INC DE / CALL wrap -> JP e_rle_a / e_rle_b
+e_rle_a: ld (de),a
+        call mirror_de
+        inc de
+        push hl
+        ld hl,SITE_LOCAL_RLE_STORE_A+5   ; the game's own return address: the wrap may pop it (POP AF) at the end
+        ex (sp),hl
+        jp SITE_LOCAL_RLE_WRAP
+e_rle_b: ld (de),a
+        call mirror_de
+        inc de
+        push hl
+        ld hl,SITE_LOCAL_RLE_STORE_B+5   ; the game's own return address: the wrap may pop it (POP AF) at the end
+        ex (sp),hl
+        jp SITE_LOCAL_RLE_WRAP
+
+; ---- local.fill.loop: LD (HL),A / INC HL / DJNZ (/ RET) -> JP e_fill: the whole loop, each cell mirrored
+e_fill: ld (hl),a
+        call mirror_hl
+        inc hl
+        djnz e_fill
+        jp SITE_LOCAL_FILL_LOOP+4
+
+; ---- local.screen.draw: LD A,255 / LD (full-screen flag),A -> JP e_cls: the decoder redraws the whole screen over
+; the figures, so every figure slot is freed and its sprites hidden; then the displaced code.
+e_cls:  push af
+        push bc
+        push de
+        push hl
+        HLIB_IFF_DI
+        ld e,0
+        jp po,$+5               ; JP 3 bytes + LD E,1 2 bytes
+        ld e,1                  ; E bit 0 = the caller's IFF
+        nextreg MMU0,SHPAGE
+        ld hl,FT
+        ld b,NSLOT*8            ; not-address: the figure table's bytes
+cl_l:   ld (hl),0
+        inc hl
+        djnz cl_l
+        nextreg MMU0,ROMPG
+        ld a,1                  ; not-address: the first figure sprite
+        ld b,NSLOT*SPS
+neg_cls:
+cl_h:   nextreg 0x34,a
+        nextreg 0x38,0
+        bit 0,e
+        jr z,cl_n
+        ei                      ; an interrupt may come between two sprites, never inside a pair
+        nop
+        di
+cl_n:   inc a
+        djnz cl_h
+        bit 0,e
+        jr z,cl_x
+        ei
+cl_x:   pop hl
+        pop de
+        pop bc
+        pop af
+        ld a,0xFF               ; not-address: the displaced LD A,255
+        ld (SITE_LOCAL_RLE_WRAP+10),a   ; the decoder's whole-screen flag (0xCA13), as the game
+        jp SITE_LOCAL_SCREEN_DRAW+5
+
+; mirror_de: the byte just stored at DE goes to the hidden copy too when DE is an attribute cell. All kept.
+mirror_hl: push de
+        ld d,h
+        ld e,l
+        call mirror_de
+        pop de
+        ret
+mirror_de: push af
+        ld a,d
+        sub ATTRH
+        cp 3                    ; not-address: three pages of attribute cells
+        jr nc,md_x
+        push hl
+        push bc
+        ld h,d
+        ld l,e
+        ld c,(hl)
+        HLIB_IFF_DI
+        nextreg MMU0,SHPAGE
+        res 6,h
+neg_mirror:
+        ld (hl),c
+        nextreg MMU0,ROMPG
+        HLIB_IFF_EI
+        pop bc
+        pop hl
+md_x:   pop af
+        ret
+
+; ---- local.fig.call: CALL plotter.entry -> CALL e_fig (in the interrupt handler, interrupts off).
+; A = frame, DE = descriptor, H = x, L = y: toggle the key's sprites, then the dispatcher as the game.
+e_fig:  push af
+        push bc
+        push de
+        push hl
+        HLIB_SPEED_IN_SP
+        nextreg MMU0,SHPAGE
+        ld (KEY+4),hl           ; y, x
+        ld hl,9                 ; not-address: the saved A under the speed word, HL, DE, BC and F
+        add hl,sp
+        ld a,(hl)
+        and 7                   ; not-address: the frame as the dispatcher takes it
+        ex de,hl                ; HL = descriptor
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld (KEY),de             ; the plotter entry
+        add a,a
+        ld c,a
+        ld b,0
+        add hl,bc
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld (KEY+2),hl           ; the graphic
+        call toggle
+        nextreg MMU0,ROMPG
+        HLIB_SPEED_OUT_SP
+        pop hl
+        pop de
+        pop bc
+        pop af
+        jp SITE_PLOTTER_ENTRY
+
+        INCLUDE "lib/hlib_vread.asm"
+
+vtab:   ds VTAB_SIZE,0xFF
+rom_end:
+
+; ---- the figure toggle and the sprites: code in SHPAGE, run at slot 0 while e_fig has it mapped -----------------
+        ORG 0x0100              ; not-address: SHPAGE offset of this code (after the figure table and scratch)
+pcode:
+toggle: ld hl,FT
+        ld bc,NSLOT*256         ; B = slots, C = slot number
+tg_l:   ld a,(hl)
+        or a
+        jr z,tg_n
+        push hl
+        push bc
+        inc hl
+        ld de,KEY
+        ld b,6                  ; not-address: key bytes
+tg_c:   ld a,(de)
+        cp (hl)
+        jr nz,tg_ne
+        inc hl
+        inc de
+        djnz tg_c
+        pop bc
+        pop hl
+        ld (hl),0               ; the erase: the slot is free again
+        ld a,c
+neg_erase:
+        jp hideslot
+tg_ne:  pop bc
+        pop hl
+tg_n:   ld de,8                 ; not-address: bytes a slot
+        add hl,de
+        inc c
+        djnz tg_l
+        call entinfo            ; a new key: its size, or no sprite
+        ret nc
+        ld hl,FT
+        ld bc,NSLOT*256
+tf_l:   ld a,(hl)
+        or a
+        jr z,tf_got
+        ld de,8                 ; not-address: bytes a slot
+        add hl,de
+        inc c
+        djnz tf_l
+        ret                     ; every slot in use: no sprite
+tf_got: ld (hl),1
+        inc hl
+        ex de,hl
+        ld hl,KEY
+        ld a,c
+        ld (V_S),a
+        ld bc,6                 ; not-address: key bytes
+        ldir
+        jp show
+
+; entinfo: KEY's plotter entry one of the seven known -> carry, (V_W) = bytes a row, (V_R) = rows; else no carry.
+entinfo: ld hl,ents
+        ld b,7                  ; not-address: known entries
+ei_l:   ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,(KEY)
+        cp e
+        jr nz,ei_n
+        ld a,(KEY+1)
+        cp d
+        jr nz,ei_n
+        ex de,hl                ; HL = the entry: PUSH AF / LD A,rows / JR (2 bytes a row) or JP (3)
+        inc hl
+        inc hl
+        ld a,(hl)
+        ld (V_R),a
+        inc hl
+        ld a,(hl)
+        cp 0xC3                 ; not-address: JP opcode
+        ld a,2                  ; not-address: bytes a row
+        jr nz,ei_w
+        inc a
+ei_w:   ld (V_W),a
+        scf
+        ret
+ei_n:   djnz ei_l
+        or a
+        ret
+ents:   dw SITE_LOCAL_PLOT_E16X8, SITE_LOCAL_PLOT_E16X16, SITE_LOCAL_PLOT_E16X24, SITE_LOCAL_PLOT_E16X32
+        dw SITE_LOCAL_PLOT_E24X28, SITE_LOCAL_PLOT_E24X16, SITE_LOCAL_PLOT_E24X40
+
+; hideslot: A = slot -> its 6 sprites hidden. A, F, B lost.
+hideslot: call sprbase
+        ld b,SPS
+hs_l:   nextreg 0x34,a
+        nextreg 0x38,0
+        inc a
+        djnz hs_l
+        ret
+
+; sprbase: A = slot -> A = its first sprite id (1 + 6 slot). F lost.
+sprbase: push bc
+        ld c,a
+        add a,a
+        add a,c
+        add a,a
+        inc a
+        pop bc
+        ret
+
+; show: slot (V_S), size (V_W, V_R), KEY's graphic and place: colour from the hidden cell under the figure's
+; top-left pixel (ink, bright), then sprites 0-5 (column k AND 1, block row k / 2).
+show:   ld a,(KEY+4)            ; y
+        and 0xF8                ; not-address: the cell row * 8
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl               ; row * 32
+        ld a,(KEY+5)            ; x
+        rrca
+        rrca
+        rrca
+        and 0x1F                ; not-address: column
+        or l
+        ld l,a
+        ld de,HW_ATTR-HW_SCREEN
+        add hl,de               ; the hidden cell (slot 0)
+        ld a,(hl)
+        ld b,a
+        and 7                   ; not-address: ink
+        bit 6,b
+        jr z,sw_nb
+        or 8                    ; not-address: bright half of the palette
+sw_nb:  add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld (V_PAL),a
+        xor a
+sw_k:   ld (V_K),a
+        call one
+        ld a,(V_K)
+        inc a
+        cp SPS
+        jr nz,sw_k
+        ret
+
+; one: sprite (V_K) of slot (V_S).
+one:    ld a,(V_S)
+        call sprbase
+        ld b,a
+        ld a,(V_K)
+        add a,b
+        ld e,a                  ; E = sprite id
+        ld a,(V_K)
+        and 1
+        jr z,on_c0
+        ld a,(V_W)
+        cp 3                    ; not-address: 24 px graphics have a second column
+        jr nz,on_hide
+on_c0:  ld a,(V_K)
+        srl a                   ; block row
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld d,a                  ; D = 16 * block row
+        ld a,(V_R)
+        dec a
+        cp d
+        jr c,on_hide            ; no row of this block
+        ld a,(KEY+4)
+        add a,d
+        jr c,on_hide
+        add a,32                ; not-address: sprite y offset
+        jr c,on_hide            ; past line 223: not shown (the clip ends at line 191)
+        ld (V_Y),a
+        call upload
+        ld a,e
+        nextreg 0x34,a
+        ld a,(V_K)
+        and 1
+        ld l,0
+        jr z,on_x
+        ld l,16                 ; not-address: second column
+on_x:   ld a,(KEY+5)
+        ld h,0
+        add a,l
+        jr nc,on_x1
+        inc h
+on_x1:  add a,32                ; not-address: sprite x offset
+        jr nc,on_x2
+        inc h
+on_x2:  nextreg 0x35,a
+        ld a,(V_PAL)
+        or h
+        nextreg 0x37,a
+        ld a,(V_Y)
+        nextreg 0x36,a
+        call patno
+        ld b,a
+        srl a
+        or 0xC0                 ; not-address: visible, fifth byte on, slot p / 2
+        nextreg 0x38,a
+        ld a,b
+        and 1
+        rrca
+        rrca                    ; N6 = p AND 1
+        or 0x80                 ; not-address: 4-bit pattern
+        nextreg 0x39,a
+        ret
+on_hide: ld a,e
+        nextreg 0x34,a
+        nextreg 0x38,0
+        ret
+V_Y     EQU 0x00CD              ; not-address: scratch: sprite y
+
+; patno: A = pattern number of sprite (V_K) of slot (V_S) = 6 slot + k. F lost.
+patno:  ld a,(V_S)
+        call sprbase
+        dec a
+        push bc
+        ld b,a
+        ld a,(V_K)
+        add a,b
+        pop bc
+        ret
+
+; upload: pattern of sprite (V_K): 16 lines of the graphic from block row (V_K) / 2, column (V_K) AND 1.
+upload: push de
+        call patno
+        srl a
+        jr nc,up_lo
+        or 0x80                 ; not-address: second half of the 8-bit slot
+up_lo:  ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
+        ld a,(V_W)
+        ld e,a
+        ld d,0                  ; DE = bytes a row
+        ld a,(V_K)
+        srl a
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld c,a                  ; C = first line
+        ld hl,(KEY+2)
+        or a
+        jr z,up_s
+        ld b,a
+up_s0:  add hl,de
+        djnz up_s0
+up_s:   ld a,(V_K)
+        and 1
+        jr z,up_s1
+        inc hl
+        inc hl                  ; the third byte of each row
+up_s1:  ld b,16                 ; not-address: lines a pattern
+up_row: ld a,(V_R)
+        dec a
+        cp c
+        jr c,up_zero            ; past the graphic's last row
+        ld a,(V_K)
+        and 1
+        ld a,(hl)
+        call pix4
+        jr nz,up_one
+        inc hl
+        ld a,(hl)
+        dec hl
+        jr up_two
+up_one: xor a
+up_two: call pix4
+        add hl,de
+        inc c
+        djnz up_row
+        pop de
+        ret
+up_zero: push bc
+        ld b,8                  ; not-address: bytes of an empty line
+        xor a
+up_z:   out (PATP),a
+        djnz up_z
+        pop bc
+        inc c
+        djnz up_row
+        pop de
+        ret
+
+; pix4: A = 8 pixels -> 4 pattern bytes, nibble 1 for an ink pixel. A lost, flags kept.
+pix4:   push af
+        push bc
+        ld c,a
+        ld b,4                  ; not-address: byte pairs
+p4_l:   xor a
+        rl c
+        jr nc,p4_a
+neg_pix:
+        ld a,0x10               ; not-address: left pixel nibble
+p4_a:   rl c
+        jr nc,p4_b
+        inc a
+p4_b:   out (PATP),a
+        djnz p4_l
+        pop bc
+        pop af
+        ret
+
+pcode_end:
+
+; ---- start-up, called once by the stub (its own bank, at the stub's setup origin) ------------------------------
+        ORG 0xD000              ; not-address: the loader stub's setup origin, outside game memory
+setup:  nextreg 0x43,0x20       ; sprite palette 0, written with auto-increment
+        ld hl,colours           ; offset n, index 1 = Spectrum colour n (0-7 normal, 8-15 bright)
+        ld d,0
+st_c:   ld a,d
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        inc a
+        nextreg 0x40,a
+        ld a,(hl)
+        nextreg 0x41,a
+        inc hl
+        inc d
+        ld a,d
+        cp 16                   ; not-address: palette offsets
+        jr nz,st_c
+        nextreg 0x4B,0          ; index 0 transparent
+        xor a
+st_h:   nextreg 0x34,a
+        nextreg 0x38,0
+        inc a
+        cp 128                  ; not-address: sprites
+        jr nz,st_h
+        nextreg 0x15,0x01       ; sprites on, over the ULA, clipped to the paper
+        ld bc,HW_PORT_NEXT_REG_SELECT   ; the hidden copy starts as a copy of the attribute file
+        ld a,0x55               ; not-address: slot 5 (the stub's code and stack are elsewhere)
+        out (c),a
+        inc b
+        in a,(c)
+        push af
+        nextreg 0x55,SHPAGE
+        ld hl,HW_ATTR
+        ld de,0xA000+HW_ATTR-HW_SCREEN  ; not-address: SHPAGE seen at slot 5, at the cell's own offset
+        ld bc,0x300             ; not-address: the attribute file's size
+        ldir
+        pop af
+        nextreg 0x55,a
+        ret
+colours:
+        db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6
+        db 0x00,0x03,0xE0,0xE3,0x1C,0x1F,0xFC,0xFF
+setup_end:
+
+        SAVEBIN "bcb_rom.bin",e_paint,rom_end-e_paint
+        SAVEBIN "bcb_setup.bin",setup,setup_end-setup
+        SAVEBIN "bcb_page.bin",pcode,pcode_end-pcode

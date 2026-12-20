@@ -1,0 +1,30 @@
+{
+ "id": "lesson.xor-figure-slots-leak-on-other-wipers",
+ "kind": "pitfall",
+ "claim": "FAILURE: A sprite table keyed on XOR plot toggles (draw = first toggle, erase = second) fills up when other writers wipe figures without the second toggle; later figures then get no sprite.",
+ "limit": "Failure: counting only XOR toggles. Warning: shown minus hidden grows to the table size. Probe: access scan with writers over the pixel range; hook each other pixel writer (decoder, fill, other plotters) to free the slots it overlaps.",
+ "evidence": [
+  {
+   "game": "games/b_c_bill.md",
+   "text": "In the first 1,200 frames 919 of 1,695 toggles found no slot: figures wiped by the decoder, a fill and a second plotter left their keys in the 20 slots.",
+   "quote": "leave their keys in the 20 slots, which then stay full",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "sprites",
+ "words": [
+  "xor",
+  "figure table",
+  "slot",
+  "toggle",
+  "erase",
+  "wipe",
+  "sprite leak"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8",
+ "stage": [
+  "B1"
+ ]
+}
