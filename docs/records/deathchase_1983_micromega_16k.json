@@ -32,7 +32,9 @@
   "docs/profiles/deathchase_1983_micromega_16k.json",
   "docs/sites/deathchase_1983_micromega_16k.json"
  ],
- "shared_data": [],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
  "rebuild": {
   "args": [
    "--no-record"
@@ -73,7 +75,15 @@
  "checks": [
   "asm2profile:deathchase_1983_micromega_16k"
  ],
- "techniques": [],
+ "techniques": [
+  {
+   "application": "deathchase_1983_micromega_16k.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail placed with tailplace (keep_printer_buffer), its bytes put back before the game's first instruction",
+   "phases": []
+  }
+ ],
  "feasibility": {
   "pacing": {
    "evidence": [
@@ -94,8 +104,8 @@
  },
  "results": [
   {
-   "application": "deathchase_1983_micromega_16k.bikes",
-   "check": "the sprite layer against the drawer model at every bike draw",
+   "application": "deathchase_1983_micromega_16k.tail",
+   "check": "the patched build's RAM against the original's at every bike draw, pass end and clear (the tail's bytes included)",
    "scope": "the recording",
    "evidence": "games/deathchase_1983_micromega_16k.md#verify-b2",
    "status": "pass",

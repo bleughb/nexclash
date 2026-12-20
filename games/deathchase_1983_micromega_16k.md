@@ -1,7 +1,9 @@
 # deathchase_1983_micromega_16k (48K, first-person bike chase through a forest)
 
+Techniques: `patch.tail-restore`
+
 ## Next session
-Stage: B2 PARKED (bulk look, a question for the owner): the automatic picture check says "not the same room sequence: frame 1200: 61 % of the attribute cells agree" (run folder QUESTIONS.md, pictures in look/). Everything else in B2 passed: selftest --quick 2000 and 20000 PASSED, 12 of 12 negatives, defaults 1-5 met, pace 0.99 (no keys) and 1.00 (keys 9,0) in the simulator. Diagnosis (not an answer): with the start key pressed only once (frames 5-9), each run stays in the menu after its first game over; the look's moments 900 and 1200 compare the original's menu with the build's game-over and crash-flash screens (build frames 629, 705), and the object at the left of the build's GAME OVER picture is in character row 10, not a bike-sprite row (11-12). Next: the owner's words, then `runner unpark` or new pace inputs; then B3.
+Stage: B2 unparked with the owner's words (Look line, 2026-12-20); B3 (full verify, finish proof, hand-in) next.
 
 ## Snapshot and start (0b)
 48K, PC 0x62B9 (RAM), IM 1, DI, SP 0x5DA4, border 0. Snapshot is taken after the BASIC loader (USR 22504 / USR A), the engine is live. Plain .nex boot: no proven-safe tail location, converter default used, simulated boot OK.
@@ -49,6 +51,8 @@ Moving figures: likely (86%). GATE: CHECK, two CALL sites to the screen routines
 - Replay (selftest --quick 20000 = the whole 6000-frame machine recording): passes 696 started, 696 ended (2 checked in full, 423 hiding a bike), bike calls 788 (small 622, large 166), clear calls 16; 157,831 memory bytes and 1,618,176 sprite pixels compared; IDENTICAL. Unit cases 90 PASS (sizes 0-4 and 0x85, row 13 empty or not, both colours, frames 0/2/255, pass-end columns 0/1/12/15/30/31/255 with every sprite shown, clear with every sprite shown, all four CPU speeds). Negative controls 12 of 12 caught (6 one-byte hook breaks, each on the recording and on the unit cases).
 - Visible colour: method: every set pixel of each cell the bike drawer drew, the top sprite pixel there (patched layer) or the ULA ink; a tree pixel showing the bike's colour where the original painted the cell counts. Cells checked 942; cells still holding a figure colour 0; the original had 29.
 - Hook cost (replay, 6000 frames, T-states as counted): bike hook 17,362 T per call (0.131 calls a frame, worst 2); pass end 29 T per call (3.48 a frame, worst 8; the JP NZ back to the loop, the hides on the last column); clear 714 T; mean 2,384 T a frame, worst frame 47,059 T. h_bpost runs at 28 MHz (HLIB_SPEED_IN_SP / OUT_SP), so its real time is about an eighth of its T count; the drawer and the pass keep the caller's speed.
+- Look: 2026-12-20, "no action, please submit game"
+- Known difference (not a fault): in the crash flash (0x6781 rewrites the attributes) the original's bike cells turn with the flash colour (blue in the m2 picture), while the bike sprite keeps the colour it was shown in (magenta in m2) until the next draw or the clear hides it. The owner kept it (Look line); it can be changed later in the sprite colour code of h_bpost (hide the bikes at 0x6781, or recolour them from the flash attributes).
 - Pace start: 1
 - Pace keys: 9,0
 - Pace pass: 0x663D
@@ -67,26 +71,20 @@ Moving figures: likely (86%). GATE: CHECK, two CALL sites to the screen routines
 
 ## Friction
 - reuse: [none: no earlier game's notes fit]
-- retries: [none: no attempts lost to a toolkit mistake]
-- missing input: run13\RESUME.md named as the start did not exist; started from OUT\DC1b.md.
-- shared lessons held back: the B1 own-files check refuses docs/kb/lessons/* on the branch, while the brief asks for lessons in the same diff; the two lesson edits (new lesson.screen-readers-beyond-the-recording, evidence for lesson.alt-rom-spare-area-read) wait in the run folder (pending_lessons) for B3's toolkit zip.
-- no standing answer covers design.no_figure_clash directly; settled by the B2 visible-colour gate (figure-colour cells must be 0).
-- environment: [none: no workaround]
+- retries: [local: the B2 pace run stopped because the pass hook at the pass entry was held open through the whole pass; moved the hook to the pass exit 0x606F]
+- environment: [local: the B1 own-files check refuses lesson files on the branch, so the two lesson edits waited for B3; mkrecord's staged copy kept the source's read-only bit and needed making writable before a second record; the run started from the previous stage report because the named resume note did not exist]
 - hand-rolled: [none: the runner dis command was enough]
-- environment: mkrecord copies the read-only source snapshot with its read-only bit, so a second mkrecord cannot overwrite the staged copy (PermissionError); made the staged copy writable by hand.
-- environment: step 0's `git fetch origin` was not run (no network in this run); merged the clone's local origin/main (d3375e32) instead.
-- scratch: a per-frame hook-cost script (wraps event and the replay's frame end) for the Blitter numbers: no shared per-hook cost command; and two scratch scripts (one verify call printing counters; one dump of a failing sprite pattern) to find the operand bug: no shared command prints one event's model against the build.
+- scratch: [local: a per-frame hook-cost script for the Blitter numbers and two one-off scripts (one verify call printing counters, one sprite pattern dump) to find an operand bug; kept outside the repo]
 
 ## Technique use
-- [none: no card or probe used this stage]
-- B1: tailplace (card patch.tail-restore helper) with keep_printer_buffer for the start-up tail; detect.gameplay-screen-readers (scan readers, then reading each hit branch); hooklib.NextModel / hide_cases / CLOCKS in the verifier; visiblecheck.report for the clash count.
+- patch.tail-restore: used: tailplace with keep_printer_buffer for the start-up tail
+- detect.gameplay-screen-readers: helped: scanning readers, then reading each hit branch, found the shot and crash tests that read the screen
 
 ## Lesson use
-- [none: no shared lesson read]
-- B1: lesson.alt-rom-spare-area-read (checked which ROM bytes the game reads before placing hooks: 0x3CDD bound); lesson.display-only-scope (0x6781's unexercised branches read in the disassembly, not only skipped).
+- lesson.alt-rom-spare-area-read: helped: checked which ROM bytes the game reads before placing hooks (0x3CDD bound)
+- lesson.display-only-scope: used: 0x6781's unexercised branches read in the disassembly, not only skipped
 
 ## Stage log
-- 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-20 stage B1 (Claude, Claude Opus 5.5): sites, hooks, engine; auto --quick 2000 PASSED, Checks COMPLETE.
 - 2026-12-20 stage B2 (Claude, Claude Opus 5.5): merge of local origin/main, record, 28 MHz bike hook, pass hook moved to the pass exit, selftest --quick 2000 and 20000 PASSED; parked on the bulk look (room sequence).
