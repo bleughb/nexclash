@@ -183,7 +183,7 @@ class NextModel(object):
             self.dma.feed(value)
         elif port & 255 == 0x5B:
             slot = self.pidx >> 8
-            if slot in self.shown():
+            if self.pidx >> 7 in self.shown_halves():
                 self.c['upload into a shown pattern!'] += 1
             if not self.events or self.events[-1] != ('p', slot):
                 self.events.append(('p', slot))
@@ -211,6 +211,20 @@ class NextModel(object):
         if self._shown is None:
             self._shown = {a[3] & 63 for a in self.attrs if a[3] & 0x80}
         return self._shown
+
+    def shown_halves(self):
+        """128-byte pattern halves a visible sprite uses (slot * 2 + half). A 4-bit anchor (attribute 4 bit 7) shows only half N6
+        (bit 6) of its slot; an 8-bit or relative sprite counts the whole slot. (Seen: an upload into the free half of a shown 4-bit
+        slot counted as an upload into a shown pattern.)"""
+        out = set()
+        for a in self.attrs:
+            if a[3] & 0x80:
+                s = (a[3] & 63) * 2
+                if a[3] & 0x40 and a[4] & 0x80:
+                    out.add(s + (a[4] >> 6 & 1))
+                else:
+                    out.update((s, s + 1))
+        return out
 
     def visible(self):
         return [(n, a[0], a[1], a[3] & 63) for n, a in enumerate(self.attrs) if a[3] & 0x80]
@@ -346,6 +360,24 @@ def _build(neg=None):
         a = syms[label] + off - 0x8000
         code[a:a + len(new)] = new
     return bytes(code), syms
+
+
+def _t_halves():
+    """Sprite 0 visible in slot 3: 4-bit (half 1), 8-bit, relative. Upload 1 byte at half 0 and half 1 of slot 3."""
+    bad = []
+    for a4, hit in ((0xC0, (False, True)), (0x00, (True, True)), (0x40, (True, True)), (0x80, (True, False))):
+        got = []
+        for half in (0, 1):
+            sim, nm = _machine(b'\xC9')
+            nm.write_port(nm.R, 0x303B, 0)                  # sprite 0: X, Y, flags, visible + attribute 4 + slot 3, attribute 4
+            for v in (0, 0, 0, 0x80 | 0x40 | 3, a4):
+                nm.write_port(nm.R, 0x57, v)
+            nm.write_port(nm.R, 0x303B, 3 | (0x80 if half else 0))
+            nm.write_port(nm.R, 0x5B, 0xAA)
+            got.append(bool(nm.c['upload into a shown pattern!']))
+        if tuple(got) != hit:
+            bad.append('attribute 4 0x%02X: shown-pattern upload at halves 0 / 1 %r, want %r!' % (a4, got, hit))
+    return bad
 
 
 def _machine(code, speed=0, fast=8.0, data=None):
@@ -1139,6 +1171,8 @@ def selfcheck():
                     [k for k in rp if k.endswith('!')]))
     nc = _t_nolines(code, syms)
     out.append(('hooklib pace limiter: no line counter -> gives up, no hang', [k for k in nc if k.endswith('!')]))
+    out.append(('hooklib NextModel: a 4-bit sprite shows half its slot; an upload into the other half is no shown-pattern upload',
+                _t_halves()))
     wc = _t_wrap(code, syms)
     out.append(('hooklib pace limiter across frame wraps: %d waits of 700 lines (16 start phases, 4 clocks, 48K / 128K / '
                 '60 Hz timing, plain and interrupted), frame length kept' % wc['waits'], [k for k in wc if k.endswith('!')]))

@@ -9,8 +9,9 @@ Two modes, chosen per runner folder (RUN.json `mode`):
 The standing answers file is the owner's, in their words, dated (docs/BULK.md):
     - Standing answers: YYYY-MM-DD, <their words, read as an A1 answer: "defaults", "change 3 ...">
     - Effects: <words>    - See-through: <words>    - Outlines: no | yes ...    - Colour differs: <words>
-    - Colour none: <words>    - Unconvertible: <words>    - Pace threshold: 0.90
-A key that is absent has no standing answer: a game that needs it parks.
+    - Colour none: <words>    - Unconvertible: <words>    - Pace threshold: 0.95
+A key that is absent has no standing answer: a game that needs it parks. A pace threshold below PACE_MIN is raised to it
+(the owner's minimum); a build that passes below SPEED_FULL is flagged for a speed revisit (runner `status` lists it).
 
 Pure functions on text and pictures; the runner reads the files. capture() runs both builds in the toolkit's simulator.
 `selfcheck()` runs in `python tools/runner.py --selfcheck`.
@@ -33,7 +34,12 @@ ASKS = {'effects': 'Effects', 'see-through': 'See-through', 'outlines': 'Outline
 # words in the Observations or the Patch plan that mean an ask the plan did not declare (read wide: a park is seen)
 HINTS = {'effects': r'\b(?:bullets?|explosions?|particles?|beams?|missiles?|lasers?)\b',
          'see-through': r'\b(?:see-through|transparen\w*)\b', 'outlines': r'\boutlin\w*\b'}
-PACE_DEFAULT = 0.90
+PACE_MIN = 0.95              # the owner's pace minimum (2026-12-20): a lower standing answer is raised to it
+PACE_DEFAULT = PACE_MIN
+SPEED_FULL = 1.00
+PACE_FAST = 1.02            # above this the game runs faster than the original (pacerun.FAST): flagged, not a fail
+FAST_KEY = 'Runs fast'            # a build below this passes (at PACE_MIN or more) with a speed revisit flag
+REVISIT = 'Speed revisit'
 ROOM_MATCH = 0.75            # attribute cells that agree, before against after, for "the same room"
 ROOM_CHANGE = 0.5            # below this between two moments of one side: a new room
 COLOUR_TOL = 40              # largest channel difference to the nearest Spectrum colour
@@ -86,12 +92,14 @@ def read_answers(path, answer_ok):
     try:
         pace = float(pace.split()[0].rstrip('%')) / (100 if pace.split()[0].endswith('%') else 1)
     except (ValueError, IndexError):
-        return None, 'Pace threshold: "%s" is not a number such as 0.90' % pace
+        return None, 'Pace threshold: "%s" is not a number such as 0.95' % pace
     if not 0 < pace <= 2:
-        return None, 'Pace threshold %s: give a ratio such as 0.90' % pace
+        return None, 'Pace threshold %s: give a ratio such as 0.95' % pace
+    raised = pace if pace < PACE_MIN else None
+    pace = max(pace, PACE_MIN)
     keys = {k: field(text, k) for k in ASKS.values() if field(text, k)}
     return {'path': os.path.abspath(path), 'sha256': sha256_file(path), 'date': words[:10], 'words': words, 'keys': keys,
-            'pace': pace}, None
+            'pace': pace, 'pace_raised_from': raised}, None
 
 
 def outlines_wanted(answers):
@@ -203,6 +211,43 @@ def put_owed(notes, line):
     return _put(notes, line, '- ' + OWED + ':')
 
 
+def speed_revisit(pace):
+    """True when a measured pace ratio (2 places, as printed) passes below SPEED_FULL: the build is slower than the original."""
+    return pace is not None and round(pace, 2) < SPEED_FULL
+
+
+def revisit_line(date, pace, source):
+    return ('- %s: %s, pace %.2f (%s) is below %.2f of the original: it passes the %.2f minimum, but the hooks are to be made '
+            'faster when next open' % (REVISIT, date, pace, source, SPEED_FULL, PACE_MIN))
+
+
+def runs_fast(pace):
+    """True for a build that runs the game faster than the original: it breaks the overall-timing rule, so it is flagged; not
+    a fail (owner, 2026-12-20: a few percent is hardly seen in 3D games, more in platformers and shoot-em-ups)."""
+    return pace is not None and round(pace, 2) > PACE_FAST
+
+
+def fast_line(date, pace, source):
+    return ('- %s: %s, ratio %.2f (%s) is above %.2f: the game runs faster than the original (the overall timing rule); hold it '
+            'to the original\'s time with a pace window round the code that got faster' % (FAST_KEY, date, pace, source, PACE_FAST))
+
+
+def put_flag(notes, key, line):
+    """notes with the `- key:` line set (line None: removed)."""
+    if line:
+        return _put(notes, line, '- ' + key + ':')
+    rows = (notes or '').replace('\r\n', '\n').split('\n')
+    return '\n'.join(r for r in rows if not r.lstrip().startswith('- ' + key + ':'))
+
+
+def put_revisit(notes, line):
+    """notes with the speed revisit line (line None: without it)."""
+    if line:
+        return _put(notes, line, '- ' + REVISIT + ':')
+    rows = (notes or '').replace('\r\n', '\n').split('\n')
+    return '\n'.join(r for r in rows if not r.lstrip().startswith('- ' + REVISIT + ':'))
+
+
 def look_owed(notes, answer_ok):
     """True when the notes mark the look as owed and hold no dated `- Look:` answer of the owner."""
     return bool(field(notes, OWED)) and not answer_ok(field(notes, 'Look'))
@@ -285,13 +330,16 @@ def room_problem(moments):
 
 
 def _at(s):
-    """' (build frame N)' when the sprite build's picture of a moment is from another frame (aligned by game progress)."""
-    return ' (build frame %d)' % s['after_frame'] if s.get('after_frame') not in (None, s['frame']) else ''
+    """' (build frame N)' when the sprite build's picture of a moment is from another frame (aligned by game progress);
+    ' (original at interrupt phase +T)' when the moment was judged against a control run (capture())."""
+    t = ' (build frame %d)' % s['after_frame'] if s.get('after_frame') not in (None, s['frame']) else ''
+    return t + (' (original at interrupt phase +%d T)' % s['control_phase'] if s.get('control_phase') else '')
 
 
 def judge(shots, pace, answers, pace_why=None):
     """shots: [{frame, before_scr, before_pic, after_scr, after_pic, layer}]; pace: the worst pace ratio (the simulator's, else
-    the emulator meter's) or None; pace_why: why the emulator gave none. -> (reasons it parks, report lines)."""
+    the emulator meter's) or None; pace_why: why the emulator gave none. -> (reasons it parks, report lines). Faster than the
+    original (above PACE_FAST) is not a fail: it is flagged (runs_fast; owner, 2026-12-20)."""
     lines, bad = [], []
     if not shots:
         return ['no moment was captured'], lines
@@ -300,7 +348,11 @@ def judge(shots, pace, answers, pace_why=None):
         bad.append('frame %d: the sprite build never reached the original\'s game progress there (%s passes of the `Pace pass`) '
                    'within %.0f times the frames: it stalls or runs far slower' % (s['frame'], s.get('passes'), SLACK))
     shots = [s for s in shots if not any(s is x for x in lost)]
-    if not any(s['layer'] for s in shots):
+    if shots and all(s.get('passes') == 0 for s in shots):      # a pass address given, never run: the game never left the title
+        bad.append('the before side never ran the `Pace pass` at any moment (0 passes at frames %s): the start keys do not reach '
+                   'play (the pictures show the title or a prompt); fix `- Pace start:` (a notes fix, not the build)'
+                   % ', '.join(str(s['frame']) for s in shots))
+    elif not any(s['layer'] for s in shots):
         bad.append('the sprite build showed no sprite at any moment')
     for s in shots:
         at = _at(s)
@@ -313,15 +365,17 @@ def judge(shots, pace, answers, pace_why=None):
     r = room_problem([(s['frame'], s['before_scr'], s['after_scr']) for s in shots])
     if r:
         bad.append(r)
-    want = (answers or {}).get('pace', PACE_DEFAULT)
+    want = max((answers or {}).get('pace', PACE_DEFAULT), PACE_MIN)     # an older recorded answer below the minimum
     if pace is None:
         bad.append('pace not measured: neither the simulator (48K, no DMA) nor the emulator meter gave a ratio (%s), so it '
                    'cannot be held to %.2f' % (pace_why or 'FOLDER/pace', want))
     elif pace < want:
         bad.append('pace ratio %.2f below the threshold %.2f' % (pace, want))
+
     lines.append('BULK LOOK: %d moments (frames %s), pace %s (threshold %.2f): %s' % (
         len(shots), ', '.join(str(s['frame']) + _at(s) for s in shots), 'not measured' if pace is None else '%.2f' % pace, want,
-        'PASS, look owed' if not bad else 'parks: ' + bad[0]))
+        ('PASS, look owed' + ('; speed revisit (below %.2f)' % SPEED_FULL if speed_revisit(pace) else '')
+         + ('; runs fast (above %.2f)' % PACE_FAST if runs_fast(pace) else '')) if not bad else 'parks: ' + bad[0]))
     return bad, lines
 
 
@@ -461,9 +515,11 @@ def booted(nex, pc):
 
 SLACK = 2.0                  # the sprite build may take this many times the frames to reach the original's game progress
 WINDOW = 20                  # ... then, within frames/WINDOW frames, its frame closest to the original's screen is taken
+CONTROLS = (997, 4999, 19997, 39989)   # T: the before side again with the interrupt this much later (odd, not frame fractions:
+                                       # a quarter-frame shift is re-synced by the game's first HALT and changes nothing)
 
 
-def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None):
+def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None):
     """-> shots (judge()). The plain build (or, without one, the original snapshot) and the sprite build run with the same
     start keys and held keys (the pace report's inputs, not the recording) in the toolkit's simulator. The before side is
     taken at four frames; with a pass address (at: the `Pace pass`) the sprite build is taken when it has run that address
@@ -481,15 +537,15 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     sched = pacerun.schedule(start, pacerun.KEYS.split(',') if keys is None else keys, after)
     marks = [frames * (k + 1) // (moments + 1) for k in range(moments)]
     window = max(1, frames // WINDOW)
-    sides, want = [], None
-    for nex in (plain, sprites):
+    controls = CONTROLS if controls is None else controls
+    def side(nex, want, shift=0, ref=None):
         if nex:
             sim, st, tap = booted(nex, snap.pc)
         else:
             sim, st, tap = pacerun.original_sim(snapshot)[0], None, SpriteTap(None, None)
         shots, near = [], []                         # near: the best frame so far in the window after the pass count is met
 
-        def take(f, counts, sim=sim, tap=tap, shots=shots, near=near):
+        def take(f, counts):
             k = len(shots)
             if k >= len(marks):
                 return True
@@ -502,30 +558,40 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
                 return False
             scr = bytes(sim.memory[a] for a in range(0x4000, 0x5B00))
             if want is not None and want[k]:         # a pass is not a frame: within WINDOW frames of the count, the frame
-                score = looksbs.attr_score(sides[0][k][1], scr)      # showing the original's screen (attributes only:
+                score = looksbs.attr_score(ref[k][1], scr)           # showing the original's screen (attributes only:
                 if not near or score > near[0][0]:                  # the sprite layer is judged as it is)
                     near[:] = [(score, f, scr, tap.layer(), n)]
-                if f - near[0][1] < window and near[0][0] < 1.0 and f < limit[0]:
+                if f - near[0][1] < window and near[0][0] < 1.0 and f < limit:
                     return False
                 _, f, scr, layer, n = near.pop()
             else:
                 layer = tap.layer()
             shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n))
             return len(shots) >= len(marks)
-        limit = [frames if want is None else int(frames * SLACK)]
-        pacerun.run(sim, limit[0], [at] if at is not None else (), sched, st=st, phase=snap.tstates, on_frame=take)
+        limit = frames if want is None else int(frames * SLACK)
+        pacerun.run(sim, limit, [at] if at is not None else (), sched, st=st, phase=snap.tstates + shift, on_frame=take)
         if near and len(shots) < len(marks):         # the run ended inside a window: its best frame
             _, f, scr, layer, n = near.pop()
             shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n))
-        if want is None:
-            want = [s[4] for s in shots]
-        sides.append(shots)
+        return shots
+    before = side(plain, None)
+    after = side(sprites, [s[4] for s in before], ref=before)
+    # Timing-random games (random numbers from R or the frame phase, e.g. the start room): the build's other instruction
+    # timing alone puts it in another room. When a moment's rooms differ, the same before side runs again with the
+    # interrupt at other phases (no build change: the game's own randomness); each moment is judged against the run
+    # closest to the build's screen, and says so ('control_phase').
+    alts = [(0, before)]
+    if controls and any(looksbs.attr_score(b[1], a[1]) < ROOM_MATCH for b, a in zip(before, after)):
+        alts += [(p, side(plain, None, p)) for p in controls]
     out = []
-    for k, b in enumerate(sides[0]):
-        a = sides[1][k] if k < len(sides[1]) else None
+    for k, b in enumerate(before):
+        a = after[k] if k < len(after) else None
+        p = 0
+        if a and len(alts) > 1:
+            p, b = max(((q, s[k]) for q, s in alts if k < len(s)), key=lambda qs: (looksbs.attr_score(qs[1][1], a[1]), -qs[0]))
         out.append({'frame': b[0], 'before_scr': b[1], 'before_pic': b[3], 'passes': b[4] if at is not None else None,
                     'after_frame': a[0] if a else None, 'after_scr': a[1] if a else None, 'after_pic': a[3] if a else None,
-                    'layer': a[2] if a else {}})
+                    'layer': a[2] if a else {}, 'control_phase': p})
     return out
 
 
@@ -585,6 +651,14 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
         if os.path.isdir(os.path.join(rundir, 'out')) else []
     if not sprites:
         return put(None, 'no sprite build (*_sprites.nex) in FOLDER/out')
+    md5s = {'build_md5': _md5(os.path.join(rundir, 'out', sprites[0])), 'original_md5': _md5(str(snapshot))}
+    try:                                         # this build measured before: kept (a run that gave no ratio never is)
+        old = json.load(open(path, encoding='utf-8'))
+        if old.get('ratio') is not None and all(old.get(k) == v for k, v in md5s.items()):
+            print('Pace (emulator): ratio %.2f, measured before on this build (FOLDER/pace/emulator.json)' % old['ratio'])
+            return 0
+    except (OSError, ValueError, AttributeError):
+        pass
     if meter is None:
         if not (os.environ.get('NEXCLASH_JNEXT') or shutil.which('jnext')) or not os.path.isfile(os.environ.get('NEXCLASH_JNEXT_CARD') or ''):
             return put(None, 'no emulator: set NEXCLASH_JNEXT (or put jnext on PATH) and NEXCLASH_JNEXT_CARD (a NextZXOS card image; '
@@ -612,7 +686,14 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
         except (OSError, IndexError):
             why = 'no result'
         return put(None, 'the emulator meter: %s (FOLDER/pace/emulator)' % why[:200])
-    return put(ratio, None, build=sprites[0], original=os.path.basename(str(snapshot)))
+    return put(ratio, None, build=sprites[0], original=os.path.basename(str(snapshot)), **md5s)
+
+
+def _md5(path):
+    try:
+        return hashlib.md5(open(path, 'rb').read()).hexdigest()
+    except OSError:
+        return None
 
 
 def emu_read(rundir):
@@ -808,6 +889,46 @@ def drift_problems(at, frames=250):
     return [s['frame'] for s in shots if s['after_scr'] != s['before_scr']]
 
 
+def timing_rooms(build_colour, controls=None, frames=200):
+    """selfcheck: capture() of a made-up timing-random game: each pass paints every attribute with a colour the game took
+    from its timing (here: from the interrupt phase the run starts at: 0x30 at +19997 T, else 0x28); the sprite build paints
+    build_colour. -> (room_problem of the shots, the control phase of each moment)."""
+    from nexclash import pacerun
+    from skoolkit.simulator import Simulator
+    from skoolkit import snapshot as sk
+
+    def game(colour):
+        m = [0] * 65536
+        m[0x38], m[0x39] = 0xFB, 0xC9
+        m[0x8000:0x8007] = [0xFB, 0x76, 0xCD, 0x00, 0x90, 0x18, 0xF9]
+        # 9000: LD A,(9100) / LD HL,5800 / LD DE,5801 / LD BC,02FF / LD (HL),A / LDIR / RET
+        m[0x9000:0x9010] = [0x3A, 0x00, 0x91, 0x21, 0x00, 0x58, 0x11, 0x01, 0x58, 0x01, 0xFF, 0x02, 0x77, 0xED, 0xB0, 0xC9]
+        m[0x9100] = colour
+        return Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0})
+    st = {'nr': {0x15: 1}, 'nrlog': [], 'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1], 'sel': 0}
+    keep = pacerun.original_sim, pacerun.run, globals()['booted'], sk.Snapshot.__dict__['get']
+    real_run = pacerun.run
+
+    def run(sim, *a, **k):                       # the original's colour follows the phase it starts at
+        if getattr(sim, 'timed', False):
+            sim.memory[0x9100] = 0x30 if k.get('phase') == 19997 else 0x28
+        return real_run(sim, *a, **k)
+
+    def original(z):
+        sim = game(0x28)
+        sim.timed = True
+        return sim, None
+    pacerun.original_sim, pacerun.run = original, run
+    globals()['booted'] = lambda nex, pc: (game(build_colour), st, SpriteTap(None, st))
+    sk.Snapshot.get = staticmethod(lambda p: type('S', (), {'pc': 0x8000, 'tstates': 0})())
+    try:
+        shots = capture('game.z80', None, 'game_sprites.nex', '', [], frames=frames, at=0x9000, controls=controls)
+    finally:
+        pacerun.original_sim, pacerun.run, globals()['booted'] = keep[0], keep[1], keep[2]
+        sk.Snapshot.get = keep[3]
+    return room_problem([(s['frame'], s['before_scr'], s['after_scr']) for s in shots]), [s['control_phase'] for s in shots]
+
+
 def selfcheck():
     """Pure checks on planted text and pictures. -> failures."""
     import tempfile
@@ -824,8 +945,15 @@ def selfcheck():
     open(p, 'w', encoding='utf-8').write('- Standing answers: 2026-12-19, original, see-through, agreed\n- Effects: stay on the ULA\n'
                                          '- Pace threshold: 0.85\n')
     a, why = read_answers(p, ok)
-    want(a and a['date'] == '2026-12-19' and a['pace'] == 0.85 and a['keys'] == {'Effects': 'stay on the ULA'} and len(a['sha256']) == 64,
-         'answers read wrong: %r %r' % (a, why))
+    want(a and a['date'] == '2026-12-19' and a['pace'] == PACE_MIN and a['pace_raised_from'] == 0.85
+         and a['keys'] == {'Effects': 'stay on the ULA'} and len(a['sha256']) == 64, 'answers read wrong (0.85 not raised to the '
+         'minimum): %r %r' % (a, why))
+    # the pace minimum and the speed revisit flag: 0.94 parks, 0.96 passes flagged, 1.00 passes unflagged
+    want([speed_revisit(x) for x in (0.94, 0.96, 0.996, 1.0, 1.03, None)] == [True, True, False, False, False, False],
+         'speed revisit judged wrong')
+    flagged = put_revisit('# Zed\n\n## Patch plan\n- Chosen: none\n', revisit_line('2026-12-20', 0.96, 'simulator'))
+    want(field(flagged, REVISIT).startswith('2026-12-20, pace 0.96') and put_revisit(flagged, revisit_line('2026-12-21', 0.97, 'x')).count(REVISIT) == 1
+         and REVISIT not in put_revisit(flagged, None), 'the speed revisit line: %r' % flagged)
     notes = '# Zed\n\n## Observations\n- observed: a plotter\n\n## Patch plan (STANDARD 4-5)\n- Chosen: none: x\n- Approved: <YYYY-MM-DD>, <the words>\n'
     q, why = questions(notes, a)
     want(q is None and 'Design asks' in (why or ''), 'no Design asks line passed')
@@ -871,6 +999,17 @@ def selfcheck():
             'after_pic': looksbs.draw_layer(looksbs.ula_picture(redscr), red), 'layer': red}
     want(judge([shot], 0.95, a)[0] == [], 'a good moment parked: %r' % (judge([shot], 0.95, a)[0],))
     want(any('pace ratio' in x for x in judge([shot], 0.80, a)[0]), 'a slow build passed')
+    want(any('pace ratio 0.94' in x for x in judge([shot], 0.94, a)[0]) and judge([shot], 0.96, a)[0] == []
+         and judge([shot], 1.0, a)[0] == [], 'the 0.95 minimum: 0.94 / 0.96 / 1.00 judged %r' % ([judge([shot], x, a)[0] for x in (0.94, 0.96, 1.0)],))
+    want('speed revisit' in judge([shot], 0.96, a)[1][0] and 'speed revisit' not in judge([shot], 1.0, a)[1][0],
+         'the look line does not name the speed revisit: %r' % judge([shot], 0.96, a)[1])
+    # faster than the original breaks the timing rule: flagged, not a fail
+    fast = judge([shot], 1.10, a)
+    want(fast[0] == [] and 'runs fast' in fast[1][0] and 'runs fast' not in judge([shot], 1.02, a)[1][0]
+         and [runs_fast(x) for x in (1.02, 1.024, 1.03, None)] == [False, False, True, False]
+         and field(put_flag('# Z\n', FAST_KEY, fast_line('2026-12-20', 1.1, 'simulator')), FAST_KEY).startswith('2026-12-20, ratio 1.10')
+         and FAST_KEY not in put_flag(put_flag('# Z\n', FAST_KEY, 'x'), FAST_KEY, None),
+         'a faster build: %r' % (fast,))
     want(any('pace not measured' in x for x in judge([shot], None, a)[0]), 'an unmeasured pace passed')
     want(any('outline' in x for x in judge([dict(shot, layer=rim, after_pic=looksbs.draw_layer(looksbs.ula_picture(redscr), rim))], 0.95, a)[0]),
          'outlines passed with no standing answer for them')
@@ -883,6 +1022,22 @@ def selfcheck():
     # another screen (seen on a 0.91-pace build: a different screen at the last frame, a false colour and room fail)
     want(not drift_problems(0x9000) and drift_problems(None), 'moments not aligned by the pass count: %r / %r' % (
         drift_problems(0x9000), drift_problems(None)))
+    # a timing-random game: the build's start room differs from the before side's at phase 0 only by timing. Plain capture
+    # parks on the room; with the control phases the unmodified before side shows the build's room (and says which phase);
+    # a build colour no control run shows still parks (seen: a start room picked from the frame phase parked a good build)
+    r0, _ = timing_rooms(0x30, controls=())
+    r1, ph1 = timing_rooms(0x30)
+    r2, ph2 = timing_rooms(0x18)
+    want(r0 and not r1 and set(ph1) == {19997} and r2 and set(ph2) == {0}, 'interrupt-phase controls: %r / %r %r / %r %r' % (
+        r0, r1, ph1, r2, ph2))
+    want('(original at interrupt phase +19997 T)' in _at({'frame': 300, 'control_phase': 19997}) and _at({'frame': 300}) == '',
+         'the control phase of a moment not shown')
+    # the start keys never reach play: 0 passes at every moment is a notes fault (`Pace start`), not "no sprite"
+    title = [dict(shot, layer={}, passes=0, frame=f) for f in (300, 600)]
+    r, _ = judge(title, 0.97, a)
+    want(any('start keys do not reach play' in x for x in r) and not any('no sprite' in x for x in r),
+         'the before side never passed and the look blamed the build: %r' % r)
+    want(any('no sprite' in x for x in judge([dict(shot, layer={}, passes=5)], 0.97, a)[0]), 'a build with no sprite passed')
     # the sprite tap: a pattern and an attribute set by ports, a palette entry by NEXTREG, shown only with NR 0x15 bit 0
     st = {'nr': {}, 'nrlog': [(0x43, 0x20), (0x40, 0x05), (0x41, 0xE0)]}
     tap = SpriteTap(None, st)
@@ -919,6 +1074,7 @@ def selfcheck():
         emu_pace(rd, 'zed.z80', 'ENTER', None, '', meter=fake)
     want(calls and calls[0][0].endswith('zed_sprites.nex') and emu_read(rd) == (round(10 / 10.5, 4), None), 'emulator pace: %r %r' % (calls, emu_read(rd)))
     saved = {k: os.environ.pop(k, None) for k in ('NEXCLASH_JNEXT', 'NEXCLASH_JNEXT_CARD')}
+    os.remove(os.path.join(rd, EMU_JSON))         # the build measured above would be kept
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             emu_pace(rd, 'zed.z80', 'ENTER')
@@ -930,6 +1086,19 @@ def selfcheck():
     with contextlib.redirect_stdout(io.StringIO()):
         emu_pace(rd, 'zed.z80', 'ENTER', meter=fake)
     want(len(calls) == 1 and not os.path.exists(os.path.join(rd, EMU_JSON)), 'the emulator ran although the simulator measured')
+    # the step is not `once`: a run without the emulator is measured again when it is set; a measured build is kept
+    # (seen: "no emulator" stayed cached after the environment was set, until `check --rerun`)
+    json.dump({'worst': None}, open(os.path.join(rd, 'pace', 'pace.json'), 'w'))
+    with contextlib.redirect_stdout(io.StringIO()):
+        emu_pace(rd, os.path.join(rd, 'out', 'zed_sprites.nex'), 'ENTER', None, '', meter=lambda argv: (_ for _ in ()).throw(SystemExit('no jnext')))
+        no_emu = emu_read(rd)
+        emu_pace(rd, os.path.join(rd, 'out', 'zed_sprites.nex'), 'ENTER', None, '', meter=fake)
+        first = emu_read(rd)
+        emu_pace(rd, os.path.join(rd, 'out', 'zed_sprites.nex'), 'ENTER', None, '', meter=fake)
+        open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'another build')
+        emu_pace(rd, os.path.join(rd, 'out', 'zed_sprites.nex'), 'ENTER', None, '', meter=fake)
+    want(no_emu[0] is None and first[0] is not None and len(calls) == 3, 'emulator pace: a run without the emulator was kept, or a '
+         'measured build measured again, or another build not measured: %r %r %d calls' % (no_emu, first, len(calls)))
     want(gallery_html([], t).startswith('<!DOCTYPE html>') and report_text([]).startswith('# Batch report'), 'empty report or gallery')
     import shutil
     shutil.rmtree(t, ignore_errors=True)
