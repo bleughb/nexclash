@@ -89,7 +89,7 @@ history (version, date, build checksum, what changed, the mark that version earn
 highest mark any version earned, with that version ("bronze (earned on v1.0)"). A new release carries it forward and does
 not restart at beta. It drops only on a **proven regression**: a fault in a newer release than the marked one, shown by a
 failing check or a dated owner or player report (`demote --proof`); then beta, with the proof, until a release with the fix
-is rechecked (a B3 pass, or `set`). The field is written by `tools/marks.py` (`set`, `derive`, `version`, `demote`,
+is rechecked (a B3 pass, or `set`). A human mark (bronze, gold) never drops; the fault is listed with it. The field is written by `tools/marks.py` (`set`, `derive`, `version`, `demote`,
 `history`, `list`, `labels`) and by the runner (a B2 pass: that version earns beta; a B3 pass: silver), never by hand; it
 changes no digest. STATUS.md (column Mark), `docs/profiles/verified.json`, the `mark:` labels and the INF1 `mark=` line of
 the `.nxc` that `patch` writes show the shown mark. Gold comes only from the owner's own words, through `set`.
