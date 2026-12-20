@@ -16,6 +16,12 @@
 ;     screen attributes; t_objs (0xB1A5) keeps the room's scenery-only attribute buffer and t_acopy (0xB1A8) copies
 ;     that one to the screen (the game's own buffer, objects included, stays for its floor test); t_clear (0xA4A5,
 ;     the room clear's wipe) hides and frees every object.
+;   Boxes and text: the game freezes Seymour (34943 = 0) and draws its speech bubbles character by character over
+;     whatever is on the ULA, Seymour and the objects included (0x9D6F, then the text). t_char (the print routine
+;     0xA091) takes each character's cell out of the figures shown under it: their patterns again from the atlas into
+;     a shadow page, the pixels under the cell made transparent, uploaded over the pattern shown. A figure drawn
+;     again is whole again (fig_show), as the game's next plot draws it over the box; the box's close redraws the
+;     room (t_clear, the objects, the plot).
 ; Hook RAM: Next page HP at slot 3 (0x6000) while a hook runs (state, tables, the atlas index and the helpers at
 ; 0x7A00), the atlas page at slot 2 (0x4000) during an upload,
 ; both with interrupts off; slots 2 / 3 back to pages 10 / 11 after. 28 MHz inside, the caller's speed kept on the
@@ -55,6 +61,30 @@ ATLAS   EQU 0x6800              ; 8 bytes an entry: page, offset (0x0000-0x1FFF)
 OBJ_E   EQU 56                  ; first object entry (player: frame x 2 + mirror, 28 frames)
 PSPR    EQU 122                 ; player sprites 122-127; patterns 108 + 6 x half
 PPAT    EQU 108
+FIG     EQU 0x6620              ; 10 figures (objects 0-8 by slot, Seymour 9) x 16: shown, atlas entry (2), first
+                                ; pattern, x, y (screen, signed 16), cols, rows, shadows valid (bit k), number
+NFIG    EQU 10
+CH_X0   EQU 0x66C0              ; t_char: the cell the character covers, screen pixels (16 bit): x0, x1, y0, y1
+CH_X1   EQU 0x66C2
+CH_Y0   EQU 0x66C4
+CH_Y1   EQU 0x66C6
+C_CX    EQU 0x66C8              ;   the sprite cell's x, y; rows and columns left; pattern k; its pixels covered
+C_CY    EQU 0x66CA
+C_R     EQU 0x66CC
+C_C     EQU 0x66CD
+C_K     EQU 0x66CE
+C_LX0   EQU 0x66CF
+C_LX1   EQU 0x66D0
+C_LY0   EQU 0x66D1
+C_LY1   EQU 0x66D2
+BOUNCE  EQU 0x6700              ; 128 bytes: a pattern on its way from the atlas page to the shadow page
+SHP     EQU 26                  ; shadow page (bank 13): figure f pattern k at 0x4000 + 768 f + 128 k while mapped
+PRINTCOL EQU 34935              ; the print position: column (4-pixel units), row; double-size text; 48K mode
+PRINTROW EQU 34934
+DOUBLE  EQU 34940
+MODE48  EQU 35071
+CLIPX   EQU 0xA4FC              ; the plotter's clip window: x min, x max (4-pixel units + 32), y min, y max
+CLIPY   EQU 0xA4FE
 
 FRAME   EQU 34950               ; player frame, X (4-pixel units), Y (row below the figure), flags (bit 7)
 PX      EQU 34816
@@ -372,6 +402,26 @@ t_clear: HK_IN
         call hp_clear
         HK_OUT
         jp 0xB2BD
+
+; ---- 0xA091, the print routine (PUSH AF / PUSH BC / PUSH DE displaced), A = the character: the cell it is about
+; to cover taken out of the figures shown under it (the box and the text cover them on the ULA)
+t_char: push af
+        push bc
+        push de
+        push hl
+        push ix
+        ld e,a                  ; the character (DE kept above)
+        HLIB_IFF_DI
+        push af
+        HLIB_SPEED_IN_SP
+        nextreg 0x53,HP
+.neg:
+        call c_body
+        HK_OUT
+        push af
+        push bc
+        push de
+        jp 0xA094
 rom_end:
 
 ; ---- helpers in the hook page (run at 0x7A00 while it is mapped) -------------------------------------------
@@ -602,6 +652,7 @@ entry:  add hl,hl
 ; (+32 border), palette V_PAL; the slot's other sprites of its six hidden
 fig_show:
         ld ix,(V_ENT)
+        call f_rec
         ld a,(ix+0)
         nextreg 0x52,a          ; the atlas page at 0x4000
         ld a,(V_PAT)
@@ -719,6 +770,11 @@ hid5:   xor a
         ret
 ; the six sprites from C hidden
 fig_hide:
+        push bc
+        ld a,c
+        call figno
+        ld (hl),0               ; not shown
+        pop bc
         ld a,c
         ld bc,0x303B
         out (c),a
@@ -763,6 +819,347 @@ hp_clear:
         add ix,de
         pop bc
         djnz .o
+        ret
+
+; A = a figure's first sprite (Seymour 122, object slot n 6 n) -> A = figure number, HL = its FIG entry
+figno:  ld b,9
+        cp PSPR
+        jr z,.k
+        ld b,0
+.d:     sub 6
+        jr c,.k
+        inc b
+        jr .d
+.k:     ld a,b
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        add a,FIG & 255
+        ld l,a
+        ld h,FIG >> 8
+        ld a,b
+        ret
+; fig_show's figure (IX = its atlas entry) recorded: shown, entry, first pattern, first sprite's x / y, cols, rows;
+; no shadow valid (its patterns are the atlas's again)
+f_rec:  ld a,(V_SPR)
+        call figno
+        push hl
+        ld de,11
+        add hl,de
+        ld (hl),a               ; number
+        pop hl
+        ld (hl),1
+        inc hl
+        ld de,(V_ENT)
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld a,(V_PAT)
+        ld (hl),a
+        inc hl
+        push hl
+        ld hl,(V_X)
+        ld a,(ix+6)
+        call addsx
+        ex de,hl
+        pop hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        push hl
+        ld hl,(V_Y)
+        ld a,(ix+7)
+        call addsx
+        ex de,hl
+        pop hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld a,(ix+4)
+        ld (hl),a
+        inc hl
+        ld a,(ix+5)
+        ld (hl),a
+        inc hl
+        ld (hl),0
+        ret
+
+; t_char: E = the character. Its cell as the plotter draws it (8 x 8; 16 x 16 for double-size text in 128K mode),
+; clipped to the plotter's window, taken out of every figure shown under it
+c_body: ld a,e
+        cp 0x20
+        ret c                   ; a control code draws nothing
+        ld bc,0x0802            ; B = rows, C = columns (4-pixel units)
+        cp 0x80
+        jr nc,.sz               ; the box's own characters
+        ld a,(MODE48)
+        or a
+        jr nz,.sz
+        ld a,(DOUBLE)
+        or a
+        jr z,.sz
+        ld bc,0x1004
+.sz:    ld a,(PRINTCOL)         ; columns [ox, ox + C) within [x min, x max)
+        add a,32
+        ld l,a
+        add a,c
+        ld h,a
+        ld de,(CLIPX)
+        ld a,l
+        cp e
+        jr nc,.x0
+        ld l,e
+.x0:    ld a,h
+        cp d
+        jr c,.x1
+        ld h,d
+.x1:    ld a,l
+        cp h
+        ret nc
+        ld a,l
+        sub 32
+        ld l,a
+        ld a,h
+        sub 32
+        ld e,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld (CH_X0),hl
+        ex de,hl
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld (CH_X1),hl
+        ld a,(PRINTROW)         ; rows [y, y + B) within [y min, y max)
+        ld e,a
+        add a,b
+        jr nc,.y
+        ld a,255
+.y:     ld d,a
+        ld hl,(CLIPY)
+        ld a,e
+        cp l
+        jr nc,.y0
+        ld e,l
+.y0:    ld a,d
+        cp h
+        jr c,.y1
+        ld d,h
+.y1:    ld a,e
+        cp d
+        ret nc
+        ld l,e
+        ld h,0
+        ld (CH_Y0),hl
+        ld l,d
+        ld (CH_Y1),hl
+        ld ix,FIG
+        ld b,NFIG
+.f:     push bc
+        ld a,(ix+0)
+        or a
+        call nz,c_fig
+        ld de,16
+        add ix,de
+        pop bc
+        djnz .f
+        nextreg 0x52,10
+        ret
+; IX = a figure shown: each of its sprite cells
+c_fig:  ld l,(ix+6)
+        ld h,(ix+7)
+        ld (C_CY),hl
+        xor a
+        ld (C_K),a
+        ld a,(ix+9)
+        ld (C_R),a
+.r:     ld l,(ix+4)
+        ld h,(ix+5)
+        ld (C_CX),hl
+        ld a,(ix+8)
+        ld (C_C),a
+.c:     call c_cell
+        ld hl,C_K
+        inc (hl)
+        ld hl,(C_CX)
+        ld de,16
+        add hl,de
+        ld (C_CX),hl
+        ld hl,C_C
+        dec (hl)
+        jr nz,.c
+        ld hl,(C_CY)
+        ld de,16
+        add hl,de
+        ld (C_CY),hl
+        ld hl,C_R
+        dec (hl)
+        jr nz,.r
+        ret
+; the sprite cell at C_CX, C_CY (pattern C_K): the part under the character made transparent
+c_cell: ld de,(C_CX)
+        ld hl,(CH_X0)
+        or a
+        sbc hl,de
+        call clamp
+        ld (C_LX0),a
+        ld hl,(CH_X1)
+        or a
+        sbc hl,de
+        call clamp
+        ld (C_LX1),a
+        ld hl,C_LX0
+        cp (hl)
+        ret z
+        ret c
+        ld de,(C_CY)
+        ld hl,(CH_Y0)
+        or a
+        sbc hl,de
+        call clamp
+        ld (C_LY0),a
+        ld hl,(CH_Y1)
+        or a
+        sbc hl,de
+        call clamp
+        ld (C_LY1),a
+        ld hl,C_LY0
+        cp (hl)
+        ret z
+        ret c
+        call c_shadow
+        call c_mask
+        jp c_upload
+; HL (signed) -> A = HL limited to 0..16
+clamp:  bit 7,h
+        jr nz,.z
+        ld a,h
+        or a
+        jr nz,.m
+        ld a,l
+        cp 17
+        ret c
+.m:     ld a,16
+        ret
+.z:     xor a
+        ret
+; -> HL = the shadow of pattern C_K of figure IX, the shadow page at 0x4000; the atlas's pattern first if not valid
+c_shadow:
+        ld a,(ix+11)
+        ld b,a
+        add a,a
+        add a,b
+        add a,0x40
+        ld h,a                  ; 0x4000 + 768 f
+        ld a,(C_K)
+        ld c,a
+        srl a
+        add a,h
+        ld h,a
+        ld a,c
+        rrca
+        and 0x80
+        ld l,a                  ; + 128 k
+        ld b,c
+        ld a,1
+        inc b
+.sh:    dec b
+        jr z,.sv
+        add a,a
+        jr .sh
+.sv:    ld c,a                  ; bit k
+        and (ix+10)
+        jr nz,.have
+        ld a,(ix+10)
+        or c
+        ld (ix+10),a
+        push hl
+        ld l,(ix+1)
+        ld h,(ix+2)
+        ld a,(hl)
+        nextreg 0x52,a          ; the atlas page at 0x4000
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld a,(hl)
+        or 0x40
+        ld d,a
+        ex de,hl
+        ld a,(C_K)
+        ld b,a
+        ld c,0
+        srl b
+        rr c
+        add hl,bc
+        ld de,BOUNCE
+        ld bc,128
+        ldir
+        nextreg 0x52,SHP
+        pop de
+        push de
+        ld hl,BOUNCE
+        ld bc,128
+        ldir
+        pop hl
+        ret
+.have:  nextreg 0x52,SHP
+        ret
+; HL = a 4-bit pattern: the pixels C_LX0..C_LX1-1 of rows C_LY0..C_LY1-1 made 0 (transparent); HL kept
+c_mask: ld a,(C_LY0)
+        ld b,a
+.my:    push hl
+        ld a,b
+        add a,a
+        add a,a
+        add a,a
+        add a,l
+        ld l,a
+        jr nc,$+3
+        inc h
+        ld a,(C_LX0)
+        ld c,a
+.mx:    push hl
+        ld a,c
+        srl a
+        add a,l
+        ld l,a
+        jr nc,$+3
+        inc h
+        ld a,0x0F
+        bit 0,c
+        jr z,.e
+        ld a,0xF0
+.e:     and (hl)
+        ld (hl),a
+        pop hl
+        inc c
+        ld a,(C_LX1)
+        cp c
+        jr nz,.mx
+        pop hl
+        inc b
+        ld a,(C_LY1)
+        cp b
+        jr nz,.my
+        ret
+; HL = the shadow: uploaded over pattern (first pattern + C_K), the one shown
+c_upload:
+        ld a,(C_K)
+        add a,(ix+3)
+        ld c,a
+        srl a
+        bit 0,c
+        jr z,.e
+        or 0x80
+.e:     ld bc,0x303B
+        out (c),a
+        ld bc,0x805B
+        otir
         ret
 hp_end:
 
