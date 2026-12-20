@@ -70,9 +70,9 @@
   "title": "Navy SEALs (128K)",
   "engine_col": "navy_seals (navy_seals.md)",
   "build": "Every figure of the game's drawer as 4-bit hardware sprites drawn by the game's own code on scratch pages, with a pattern cache and the pace limiter. Scenery, HUD and text stay on the ULA.",
-  "software": "41,190 replay frames identical (11,688 drawer calls), unit cases at every CPU speed, 17 of 17 negative controls caught. JNext pace not yet in lockstep.",
+  "software": "41,190 replay frames identical (11,688 drawer calls, 22,698,652 sprite pixels), unit cases at every CPU speed, 23 of 23 negative controls caught. JNext pace -0.29%, lockstep to update 374 of 600 (cause known).",
   "hardware": "not tested",
-  "next": "Pace: the first gameplay updates slip a frame (JNext lockstep breaks at update 2)"
+  "next": "Pace: take the box-wipe stub's time off the drawer's target (JNext lockstep to update 374 of 600)"
  },
  "checks": [
   "asm2profile:navy_seals"
