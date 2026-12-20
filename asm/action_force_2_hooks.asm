@@ -83,7 +83,7 @@ clr:    HLIB_R_IN
         HLIB_SPEED_IN_SP
         push de
         push hl
-        call hideall
+        call hide_sprites
         ld a,DELTA_CLR
         call hlib_r_set
         pop hl
@@ -94,7 +94,7 @@ clr:    HLIB_R_IN
         HLIB_R_OUT
         ret
 
-hideall: xor a
+hide_sprites: xor a
         ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld b,NREC*16            ; 4 sprites a record, 4 bytes each (attribute 3 = 0: the 4-byte form)
@@ -209,50 +209,70 @@ cells:  ld hl,v_cnt
         ld (v_col),a
         ret
 
-; cached: NZ when the record's patterns must be built: its image address is not the one its sprites hold, or a cell
-; of it is cut (then the key is 0, so the next commit builds again). The key is set for the build that follows.
+; cached: NZ when the record's patterns must be built: a cell of it is cut (then it is marked not valid, so the next
+; commit builds again), it was not valid, or its image's 128 data bytes differ from the copy its sprites were built
+; from (images are rewritten in place: an address is not a key). The copy is renewed for the build that follows.
 cached: ld a,(v_rec)
-        add a,a
-        ld l,a
-        ld h,high v_key
-        ld a,low v_key
-        add a,l
-        ld l,a                  ; HL = the record's key (v_key stays in one 256-byte page)
-        ld e,(ix+4)
-        ld d,(ix+5)
+        ld e,a
+        ld d,0
+        ld hl,v_valid
+        add hl,de
         ld a,(v_any)
         or a
-        jr z,.whole
-        ld de,0                 ; cut: never cached
-.whole: ld a,(hl)
-        cp e
-        jr nz,.miss
+        jr z,.uncut
+        ld (hl),0               ; cut: not valid
+        or 1
+        ret
+.uncut: ld a,(hl)
+        ld (hl),1
+        push af
+        ld a,e
+        rrca
+        ld h,a
+        and 0x80
+        ld l,a
+        ld a,h
+        and 0x7F
+        add a,high v_copy
+        ld h,a                  ; HL = v_copy + 128 x record
+        ld e,(ix+4)
+        ld d,(ix+5)             ; DE = the image
+        pop af
+        or a
+        jr z,.renew             ; not valid before: copy, build
+        push hl
+        push de
+        ld b,128
+.cmp:   ld a,(de)
+        cp (hl)
+        jr nz,.diff
+        inc de
         inc hl
-        ld a,(hl)
-        dec hl
-        cp d
-        jr nz,.miss
-        ld a,d
-        or e
-        jr z,.build             ; key 0 (cut): build
+        djnz .cmp
+        pop de
+        pop hl
         xor a                   ; Z: the sprites hold this image already
         ret
-.build: or 1                    ; NZ
-        ret
-.miss:  ld (hl),e
-        inc hl
-        ld (hl),d
-        or 1                    ; NZ
+.diff:  pop de
+        pop hl
+.renew: ex de,hl
+        ld bc,128
+        ldir
+        or 1                    ; NZ (A is never 0 here: or 1)
         ret
 
 ; pats: the record's quadrants q = 0..3 (q and 1 = right, q and 2 = lower) as 4-bit patterns v_slot + q, from the live
-; image (4 bytes x 32 rows at IX+4/5), each data byte ANDed with its cell's cut byte
+; image (4 bytes x 32 rows at IX+4/5); a record with a cut cell is first copied with each byte ANDed with its cell's cut
+; byte (maskimg)
 pats:   ld l,(ix+4)
         ld h,(ix+5)
-        ld (v_img),hl
         ld a,(ix+1)
         and 7
         ld (v_y7),a
+        ld a,(v_any)
+        or a
+.neg_cut: call nz,maskimg
+        ld (v_img),hl
         xor a
         ld (v_q),a
 .q:     ld hl,v_slot
@@ -262,56 +282,25 @@ pats:   ld l,(ix+4)
         or 0x80                 ; the odd 4-bit pattern: the upper 128 bytes of the slot
 .ev:    ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
+        ld hl,(v_img)
         ld a,(v_q)
-        and 2
-        rlca
-        rlca
-        rlca
-        ld (v_ir),a             ; the first image row of the quadrant
-        ld b,16
-.r:     push bc
-        ld a,(v_ir)
-        ld l,a
-        ld h,0
-        add hl,hl
-        add hl,hl
-        ld a,(v_q)
-        and 1
-        add a,a
-        ld e,a
-        ld d,0
-        add hl,de
-        ld de,(v_img)
-        add hl,de               ; HL = the data byte of this row and half
-        ld a,(v_y7)
-        ld c,a
-        ld a,(v_ir)
-        add a,c
-        rrca
-        rrca
-        rrca
-        and 0x1F
-        add a,a
-        add a,a
-        ld c,a
-        ld a,(v_q)
-        and 1
-        add a,a
-        add a,c
-        ld de,v_cut
-        add a,e
-        ld e,a                  ; DE = the cut byte of its cell (v_cut stays in one 256-byte page)
-        ld a,(de)
-.neg_cut: and (hl)
+        bit 1,a
+        jr z,.top
+        ld bc,64
+        add hl,bc               ; the lower quadrants: image rows 16-31
+.top:   and 1
+        jr z,.left
+        inc hl
+        inc hl                  ; the right quadrants: bytes 2 and 3 of a row
+.left:  ld b,16
+.r:     ld e,(hl)
         call nib
         inc hl
-        inc de
-        ld a,(de)
-        and (hl)
+        ld e,(hl)
         call nib
-        ld hl,v_ir
-        inc (hl)
-        pop bc
+        inc hl
+        inc hl
+        inc hl
         djnz .r
         ld hl,v_q
         inc (hl)
@@ -320,10 +309,38 @@ pats:   ld l,(ix+4)
         jr c,.q
         ret
 
-; nib: A = 8 pixels -> four bytes, two 4-bit pixels each (1 = ink, 0 = transparent), to the pattern port
-nib:    push de
-        ld e,a
-        ld d,high LUT
+; maskimg: HL = the image -> HL = v_mask, the image with each byte ANDed with the cut byte of its cell
+maskimg: ld de,v_mask
+        ld a,(v_y7)
+        ld c,a                  ; C = the pixel row in the cell grid (y and 7 + image row)
+        ld b,32
+.m:     push bc
+        ld a,c
+        rrca
+        rrca
+        rrca
+        and 0x1F
+        add a,a
+        add a,a
+        add a,low v_cut
+        ld c,a
+        ld b,high v_cut         ; BC = the cut bytes of this row's cells (v_cut stays in one 256-byte page)
+        REPT 4
+        ld a,(bc)
+        and (hl)
+        ld (de),a
+        inc hl
+        inc de
+        inc c
+        ENDR
+        pop bc
+        inc c
+        djnz .m
+        ld hl,v_mask
+        ret
+
+; nib: E = 8 pixels -> four bytes, two 4-bit pixels each (1 = ink, 0 = transparent), to the pattern port. AF, D lost
+nib:    ld d,high LUT
         ld a,(de)
         out (0x5B),a
         inc d
@@ -335,7 +352,6 @@ nib:    push de
         inc d
         ld a,(de)
         out (0x5B),a
-        pop de
         ret
 
 ; attrs: the four sprites v_slot.. at the record's place: x = 32 + 8 column + 16 (right), y = 32 + row + 16 (lower)
@@ -396,7 +412,10 @@ attrs:  ld a,(v_slot)
 code_end:
         ASSERT code_end <= LUT
 
-        ORG 0x3600              ; not-address: code page variables
+        ORG 0x3400              ; not-address: code page, the image copies (128 bytes a record)
+v_copy: ds 128*NREC,0
+        ASSERT $ <= 0x3700
+        ORG 0x3700              ; not-address: code page variables
 v_cnt:  ds 16,0                 ; colour counts (256-aligned: cells adds the colour to the low byte)
 v_cut:  ds 20,0
 v_r:    ds 3,0
@@ -411,9 +430,11 @@ v_q:    db 0
 v_ir:   db 0
 v_bad:  db 0
 v_any:  db 0
-v_key:  ds 2*NREC,0             ; per record: the image address its sprites' patterns hold (0 = none)
+v_valid: ds NREC,0              ; per record: 1 = its sprites' patterns are built from v_copy, uncut
 vars_end:
-        ASSERT vars_end <= 0x3700
+        ASSERT vars_end <= 0x3780
+        ORG 0x3780              ; not-address: code page, the masked image of a cut record
+v_mask: ds 128,0
 
 ; ---- veneers: the same bytes in the alt ROM the game sees and in the code page
         ORG 0x386E

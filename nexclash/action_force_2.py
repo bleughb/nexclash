@@ -150,6 +150,7 @@ class State:
         self.sel = 0
         self.ports = []
         self.real = 0.0
+        self.pbytes = 0                           # pattern bytes uploaded (port 0x5B), for the blitter numbers
 
     def nextreg(self, reg, val):
         self.nr[reg] = val
@@ -171,6 +172,7 @@ class State:
         elif port & 0xFF == 0x5B:
             self.pat[self.pi & 0x3FFF] = val
             self.pi += 1
+            self.pbytes += 1
         elif port == hwaddr.PORT_SPRITE_SLOT:
             self.slot, self.bi = val & 0x7F, 0
             self.pi = (val & 0x3F) * 256 + (128 if val & 0x80 else 0)
@@ -517,6 +519,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     win = collections.Counter()
     cnt = collections.Counter()
     v = {'frame': 0, 'st': State(patch), 'wins': {}, 'last_commit': 0}
+    per = collections.defaultdict(lambda: collections.defaultdict(lambda: [0, 0.0, 0]))   # frame -> kind -> calls, T, bytes
 
     def fail(k, info=()):
         c[k + '!'] += 1
@@ -556,7 +559,12 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         st = v['st']
         if collect and sum(1 for x in states if x[0] == pc) < collect and c[kind] % 5 == 1:
             states.append((pc, R, bytes(m[0:65536]), bytes(st.code)))
+        pb = st.pbytes
         fl, t = event(patch, pc, get, R, st)
+        e = per[v['frame']][kind]
+        e[0] += 1
+        e[1] += st.real
+        e[2] += st.pbytes - pb
         c['real T the hooks add (3.5 MHz), ' + kind] += t
         c['original T, ' + kind] += getattr(st, 't_orig', 0)
         win[v['frame'] // WINDOW] += t
@@ -585,6 +593,22 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             {'whole recording': round(100.0 * sum(win.values()) / (FRAME_T * max(1, n)), 2),
              'worst window': round(100.0 * max(win.values()) / (FRAME_T * WINDOW), 2),
              'best window': round(100.0 * min(win.values()) / (FRAME_T * WINDOW), 2)}]
+    frames = max(1, n)
+    cost = {}
+    for kind in ('commit', 'clear', 'fill', 'redraw'):
+        calls = [per[f][kind][0] for f in per if kind in per[f]]
+        tot = sum(calls)
+        if tot:
+            cost[kind] = {'calls a frame mean': round(tot / frames, 3), 'worst': max(calls),
+                          'real T per call (3.5 MHz)': round(sum(per[f][kind][1] for f in per if kind in per[f]) / tot),
+                          'pattern bytes per call': round(sum(per[f][kind][2] for f in per if kind in per[f]) / tot, 1)}
+    worst = max(per.items(), key=lambda kv: sum(e[1] for e in kv[1].values()), default=None)
+    if worst:
+        cost['worst frame'] = {'frame': worst[0], 'real T': round(sum(e[1] for e in worst[1].values())),
+                               'pattern bytes': sum(e[2] for e in worst[1].values())}
+        cost['pattern bytes a frame, worst'] = max(sum(e[2] for e in d.values()) for d in per.values())
+    for k, val in cost.items():
+        ex['hook cost (replay), ' + k] = [val]
     for a in INTERIORS:
         if cnt[a]:
             c['jump into a patched instruction (%04X)!' % a] += 1

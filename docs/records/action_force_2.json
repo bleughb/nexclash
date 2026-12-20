@@ -1,0 +1,136 @@
+{
+ "name": "action_force_2",
+ "game": "Action Force II (48K)",
+ "doc": "action_force_2.md",
+ "engine": "action_force_2",
+ "reference": "action_force_2",
+ "inputs": {
+  "snapshot": {
+   "name": "action_force_2.z80",
+   "md5": "b470d299593deb5a917739c17de475a8",
+   "path": "action_force_2/action_force_2.z80",
+   "note": "the user's snapshot, as given to the runner (init --snapshot)"
+  },
+  "recordings": [
+   {
+    "name": "action_force_2.rzx",
+    "md5": "558b1ca93b586ecb56bac2f206c535e0",
+    "path": "action_force_2/action_force_2.rzx",
+    "role": "verify: a person's play of the shooting gallery (741,314 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "action_force_2"
+ ],
+ "own_modules": [
+  "action_force_2"
+ ],
+ "data": [
+  "asm/action_force_2_hooks.asm",
+  "docs/profiles/action_force_2.json",
+  "docs/sites/action_force_2.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "action_force_2.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 120,
+  "note": "auto: at every overlay the original against the store-patched overlay (registers, time, memory outside the window buffer); at every commit, clear, fill and redraw the original against the patched hook (registers incl. R, RAM, ports, clock, MMU); at every commit the sprite layer against the records' image bytes and the original's screen pixel by pixel in every box; visible colour cells; unit tests and 7 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "action_force_2.nex",
+   "md5": "14ad7a986c6f8eb93ad47b8c307848b6"
+  },
+  "sprites": {
+   "file": "action_force_2_sprites.nex",
+   "md5": "a484beb416b9808fca538b1fb1b310e6"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Action Force II (48K)",
+  "engine_col": "action_force_2 (action_force_2.md)",
+  "build": "action_force_2_sprites.nex (the five figure records as sprites over a scenery-only screen, foreground cells kept in front of records 1-4)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:action_force_2"
+ ],
+ "techniques": [
+  {
+   "application": "action_force_2.patterns",
+   "id": "optimise.pattern-cache",
+   "revision": 4,
+   "target": "the commit builds a record's four patterns only when its image address changed or a cell of it is cut",
+   "phases": []
+  },
+  {
+   "application": "action_force_2.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail placed with tailplace (SP 0xFFF8 in the top 16K), its bytes put back from the alt ROM before the game starts",
+   "phases": []
+  },
+  {
+   "application": "action_force_2.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the original's instructions leave it (the game reads R)",
+   "phases": []
+  },
+  {
+   "application": "action_force_2.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks run at 28 MHz and give the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/action_force_2.md#verify-b2"
+   ],
+   "coverage": "the pace report, original against converted",
+   "result": "see games/action_force_2.md Verify (B2)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/action_force_2.md#verify-b2"
+   ],
+   "coverage": "the whole recording, store-patched against the original",
+   "result": "see games/action_force_2.md Verify (B2)"
+  },
+  "decision": "records as sprites over a scenery-only screen",
+  "next_experiment": "hardware: the figures show over the scenery and behind the foreground cells"
+ },
+ "results": [
+  {
+   "application": "action_force_2.patterns",
+   "check": "the sprite layer against the records' image bytes and the original's screen at every commit",
+   "scope": "the recording",
+   "evidence": "games/action_force_2.md#verify-b2",
+   "status": "pass",
+   "build": "a484beb4"
+  }
+ ]
+}
