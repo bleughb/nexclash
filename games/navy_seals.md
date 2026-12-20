@@ -5,7 +5,7 @@ Techniques: `detect.tracked-unit`, `detect.pacing-structure`, `detect.gameplay-s
 ## Next session
 Stage: 3 (WIP, draft): the engine verifies exactly and the JNext run keeps lockstep over 600 updates (+0.59%); mask holes black again (owner 2026-12-19 "do A for navy seals"); JNext keeps lockstep over 600 updates (-0.06%); the owner's look is on file (Look line below).
 Inputs: navy_seals.z80 (md5 e2dc6d0a), navy_seals.rzx (md5 90c16d54, 41,190 frames, one human recording, no autosaves).
-Start with: the box-wipe stub's T off the drawer's target (the JNext lockstep to update 374 is explained, see Pace); the right-edge 3-byte figures are optional.
+Start with: ## Open (the lockstep to update 374 is explained in Pace).
 - Look: 2026-12-20, "YES" - the owner's answer in chat, relayed by the coordinating session, to the question "does 'Accept the look' cover Navy SEALs?"
 Open: the mask holes: owner's answer 2026-12-19: "do A for navy seals" (A: the holes black, as the original shows them; the figures keep the original's colours), so the pass over 0xFF is back.
    History: the see-through holes of the first "Original colours" build left the cyan figures nearly invisible on the cyan paper (2026-12-19 before/after from the recording). The build takes about 1% fewer interrupts in play (21.82 against 22.06 a second) and 10 fewer before play, so the game clock (interrupt-counted) lags a few seconds after two minutes. Box wipe: done 2026-12-19: the IM 2 vector (0x92FF) goes to a stub that switches sprites off when the interrupt came from the wipe's HALTs (return address 0xCD59 or 0xCD5A, a HALT at 0xCD58), then jumps to the game's handler, so all four callers are covered (frames halted in the wipe with sprites shown: 16 to 1 in 3,000; JNext: see Pace 2026-12-20); 3-byte figures at the right edge wrap their columns and stay on the ULA. Edges: done 2026-12-19: the sprite clip window is the play area (x 16-239: columns 0, 1, 30, 31 black on black over the play rows at all 11,539 drawer calls with sprites), set before sprites go on each update, so figures entering at either edge stay hidden over the black margins as in the original (recording frames 2611 left, 2749 and 4049 right).
@@ -56,17 +56,19 @@ The recording is human (games.csv), 5001 frames covering map, briefing and sever
 - DDMA: evaluate per docs/DDMA.md at stage 2 hook costing (blitter preferred, no-blitter option).
 
 ## Feasibility (3d, summary)
-Pacing: frame-wait, 2595 interrupts in 5001 frames (about every 2nd frame, so the game runs at a slowdown); ISR pages 7FFD, with slot 1 and slot 7 never touched but hooks in slot 1 vanish on a 7FFD write on the Next. Measured: drawer cost 0.8% of frame time over frames 1-1500. Not measured: where the street figures are drawn, R reads, removal experiments. Stage 2 must first locate every figure plotter (masked drawer variants, stack-fed data, self-modified code at 0xB524, 0xB54A, 0xB57A), start from the loader snapshot, and decide the hook memory (altrom). Difficulty 4: several plotters, 128K paging, loader start, stack-pointer data walking, heavy unknowns.
+Pacing: frame-wait, 2595 interrupts in 5001 frames (about every 2nd frame, so the game runs at a slowdown); ISR pages 7FFD, with slot 1 and slot 7 never touched but hooks in slot 1 vanish on a 7FFD write on the Next. Measured: drawer cost 0.8% of frame time over frames 1-1500. Difficulty 4: several plotters, 128K paging, loader start, stack-pointer data walking, heavy unknowns.
 
 ## Design question (stage 1; drafted, not sent)
 1. Every figure a sprite, from every caller of each plotter: the soldiers, the player, the motorbike and bullets in the street scenes (plotters still to locate); the map markers are optional.
 2. Scenery, HUD, score and text stay on the ULA: the HUD panel with face, NAVY SEALS name, score, ammo, time (0x62B5, 0x6599, 0xCE00), map, briefing text and stills (0x6C4D).
 3. Depth: the game's own rule: none known; the figures are masked in place over a redrawn backdrop.
 4. Colours: owner's answer 2026-12-19: "Original colours". Every sprite takes the original's on-screen colour (the most common ink under its pixels in the plain build's screens): player, figures and the bullets' shadows cyan, bullets bright cyan; no outlines. Mask holes: black, owner's answer 2026-12-19 "do A for navy seals" (see Open).
-   History: the earlier fixed colours (player bright yellow, bullets and shadows bright white, other figures bright red, mask holes black) are replaced by this answer.
 5. Menus, pause and message windows over the play area: Layer 2 and sprites off while up: the MAP ROOM window drawn over the street in the preview; others unknown.
 Always ask: bullets, explosions and the energy bar under the bike; solid or see-through figures; outlines; the stills with sprites on them.
 Attach: preview.png, game.nex (plain, hardware test).
+
+## Open
+- The runner's maintainer path refuses a game already on its branch (Lessons); the box-wipe stub's T off the drawer's target; the right-edge 3-byte figures (optional).
 
 ## Lessons
 - [local: loader snapshot with game code resident] the PC sits in ROM 1 at 0x02AE with IM 1 while the game's IM 2 handler at 0x5D5D already runs in the recording, so the start path must be found, not run.
@@ -80,6 +82,7 @@ Attach: preview.png, game.nex (plain, hardware test).
 - [local: stack-walking sprite list] the main drawer reads its sprite list and data by SP and rewrites its own LD DE operands, so a hook needs the SP-based list as input and the self-modified sites listed.
 - [kb lesson.isr-stub-time-outside-pace-window] failed: the box-wipe IM 2 vector stub (about 190 T an interrupt at the game's 3.5 MHz, outside the limiter's window) put the JNext probe of update 375 72 T past a frame edge (the build without the stub 124 T before it, the original 396 T before), so that update took 3 frames instead of 2 and the keyed direction change was read one update later: lockstep only to update 374 of 600. Proven 2026-12-20 with the same input, with the stub (e487fe9e) and without it (8364163d, lockstep to 600). Earlier warning sign: the stub's cost was measured but never taken off the drawer's target. Fix owed: count the stub's interrupts and take its T off the next target.
 - [local: holes black make the cyan-on-cyan figures visible] worked: the pass over 0xFF back (owner "do A for navy seals") shows the figures by their mask as the original does, at JNext pace -0.06% in lockstep over 600 updates.
+- [deferred Open: reconsider when the runner has a maintainer path for a game already on its branch] failed: 2026-12-20 `tools/runner.py init navy_seals --path maintainer` (--start B1, then --start B3) refuses (the record exists: the slug counts as taken); B3 done by its page's commands.
 
 ## Friction
 - reuse: [none: existing survey reused, nothing else to reuse]
@@ -116,3 +119,4 @@ Attach: preview.png, game.nex (plain, hardware test).
 - 2026-12-19 stage 3 (sprite clip window = play area (x 16-239), right/left entries hidden as in the original): about 1 h, about 30 tool calls, survey skipped: stage 3 rework, survey unchanged.
 - 2026-12-19 stage 3 (box wipe: IM 2 vector stub switches sprites off at the wipe's HALTs (all four callers)): about 1 h, about 40 tool calls, survey skipped: stage 3 rework, survey unchanged.
 - 2026-12-20 stage 3 (irq.vector site as data, 4 bytes (vocabulary)): about 0.2 h, about 5 tool calls, survey skipped: stage 3 rework, survey unchanged.
+- 2026-12-20 stage 3 (main merged in, re-stamped; owner's Look line; box-wipe lockstep explained (stub time outside the limiter's window); runner refuses an existing slug): about 1.5 h, about 75 tool calls, 1 retry (toolkit-gap), survey skipped: stage 3 rework, survey unchanged.
