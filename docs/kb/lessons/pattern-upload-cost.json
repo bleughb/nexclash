@@ -31,6 +31,12 @@
    "text": "A fixed 32-frame table uploaded once at start-up as slot = frame; the plot only selects the slot: plot hook 23321 -> 876 T at 28 MHz, pace 0.88 -> 0.99.",
    "quote": "the plot hook only selects the slot. Plot hook 23321 -> 876 T at 28 MHz, pace 0.88 -> 0.99 standing",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/b_c_bill.md",
+   "text": "A byte-to-4-pattern-bytes table (OUTI) and a per-slot cache keyed by entry and graphic cut the figure hook from 1,665 to 1,242 T a pass (pace 0.82 -> 0.84).",
+   "quote": "a byte-to-pattern table and a per-slot cache cut the figure hook from 1,665 to 1,242 T a pass",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

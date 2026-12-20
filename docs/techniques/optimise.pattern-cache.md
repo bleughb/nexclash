@@ -80,7 +80,6 @@ reused. Negative control: the invalidation removed (`hooklib.NEGATIVES`
 | Atic Atac v1.1 | 1,300 frames | 4-bit pairs | draw 2.98M -> 0.25M T | setup 20 ms | JNext |
 | Ghosts 'n Goblins | c8 | 32 groups | 3,073 / 747 | hooks -42% T | 28 MHz |
 | Inferno | gate | 128 slots, recency | 0 evictions | L1 | 28 MHz |
-| B.C. Bill | pace run, 1,500 frames | 4-bit, per slot the entry and graphic, plus a 1 KB byte-to-4-pattern-bytes table | not counted | figure hook 1,665 -> 1,242 T a pass (3.5 MHz T) | 28 MHz, simulator |
 
 ## Evidence
 - games/commando.md, midnight_resistance.md, cyclone.md, jack_the_nipper_2.md, rick_dangerous_2.md; LEARNINGS 2.1e.

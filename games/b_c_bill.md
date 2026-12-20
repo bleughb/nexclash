@@ -82,8 +82,9 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - [none: the first design measure (reader census over the whole recording) worked; nothing was tried that failed] failed: none
 - [lesson.xor-slot-leak-count-parity-first] failed: B1 blamed other pixel writers for a full XOR figure table; a parity count on the original found no wipe over the whole recording; the causes were plots from interrupts inside another hook's span that the verifier skipped, a table below the peak of 24 open figures, and an entry with no shape
 - [lesson.hook-must-keep-callers-return-for-popping-helper] failed: calling the game's address step 0xCA09 from a hook broke at the end of the colour file (its POP AF took the hook's return); pushing the game's own return address and jumping to the helper fixed it
-- [card patch.restore-speed §Failure lookup] failed: a 28 MHz switch per call on B.C. Bill's painter (13 calls a pass, about 40 T of game code each) left 91 % of its time at 3.5 MHz, pace 0.81 -> 0.82
-- [card optimise.pattern-cache §Measurements] worked: a byte-to-pattern table and a per-slot cache cut the figure hook from 1,665 to 1,242 T a pass
+- [kb lesson.hook-call-overhead-at-28mhz: a per-call switch on 40 T hooks] failed: a 28 MHz switch per call on B.C. Bill's painter (13 calls a pass, about 40 T of game code each) left 91 % of its time at 3.5 MHz, pace 0.81 -> 0.82
+- [kb lesson.pattern-upload-cost: table plus per-slot cache] worked: a byte-to-pattern table and a per-slot cache cut the figure hook from 1,665 to 1,242 T a pass
+- [kb lesson.alt-rom-space-finite: the virtual read's table room] failed: the virtual read table needed 398 bytes in its 208-byte reserve (19 ranges from one 0xFF source); moving the figure code to the page mapped only inside the hook cut it to 11 ranges
 - [lesson.survey-frames-are-where-it-stopped] worked: the survey's 5 'unreached' painter sites are all reached over the whole recording (771, 810, 728, 104, 104 calls); a whole-recording replay with a read/write hook (about 8 min) answers the gate and the reader question together
 
 ## Friction
