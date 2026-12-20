@@ -14,7 +14,7 @@
 ;           bike's ink.
 ;   h_pass  (pass entry)    runs the whole pass, then hides the sprites of a bike the pass did not draw (its column
 ;           outside 1-30, or its size 4 or more), as the pass's own test decides.
-;   h_clear (screen clear)  hides the six bike sprites, then the game's clear runs.
+;   hide_sprites (screen clear) hides the six bike sprites, then the game's clear runs.
 ; Sprites: bike k (k = bike colour AND 1) uses sprites and pattern slots 3k (figure), 3k+1 (row 11 tree), 3k+2 (row 12
 ; tree). Palette offset = ink + 8 * bright of the colour shown; sprite palette index 16 * offset + 1 is that ULA colour.
 ; h_bpost runs at 28 MHz (HLIB_SPEED_IN_SP / OUT_SP: the caller's speed kept on the stack, written back on exit); the
@@ -353,7 +353,7 @@ hideif: ld a,(hl)
         djnz .z
         ret
 
-h_clear:
+hide_sprites:                                   ; the screen-clear hook: all six bike sprites off, then the clear
         push af
         push bc
         xor a

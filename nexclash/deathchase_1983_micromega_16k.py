@@ -106,7 +106,7 @@ class Patch:
         self.page = bytes(page)
         jp = lambda t: b'\xC3' + t.to_bytes(2, 'little')
         self.sites = [(PLOT, _PL[:3], jp(self.syms['h_bike'])), (PASS, _PA[:3], jp(self.syms['h_pass'])),
-                      (CLEAR, _CL[:3], jp(self.syms['h_clear']))]
+                      (CLEAR, _CL[:3], jp(self.syms['hide_sprites']))]
         self.extra_banks = {}
 
     def apply(self, snap):

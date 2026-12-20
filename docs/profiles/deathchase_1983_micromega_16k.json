@@ -7,9 +7,9 @@
   "syms": {
    "h_bike": "0x386E",
    "h_bpost": "0x3886",
-   "h_clear": "0x3A7B",
    "h_pass": "0x3A3C",
    "h_ppost": "0x3A48",
+   "hide_sprites": "0x3A7B",
    "rom_end": "0x3A8F",
    "setup": "0xD000"
   },
