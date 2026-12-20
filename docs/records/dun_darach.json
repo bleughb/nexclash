@@ -60,14 +60,14 @@
   },
   "sprites": {
    "file": "dun_darach_sprites.nex",
-   "md5": "ec24d82b1048f29063e1cb9e8e6e59f9"
+   "md5": "d4a5917b599dee26ae5d9115a4ca1c48"
   }
  },
  "repro": [],
  "status": {
   "title": "Dun Darach (48K)",
   "engine_col": "dun_darach (dun_darach.md)",
-  "build": "dun_darach_sprites.nex (the hero and the street people as solid sprites, inside the game's own mask with a paper-colour outline, over the game's own scrolling window)",
+  "build": "dun_darach_sprites.nex (the hero and the street people as solid sprites, inside the game's own mask with an outline in the street's paper colour, over the game's own scrolling window)",
   "software": "Verified against the recording (20000 frames)",
   "hardware": "Not tested.",
   "next": "Beta release; B3 (full replay, silver) optional after the owner's look."
@@ -100,7 +100,7 @@
    "result": "no gameplay reads the figure pixels"
   },
   "decision": "sprites over the game's own scrolling window",
-  "next_experiment": "hardware: the hero and street people show black with a cyan outline over the street, later figures in front, exit 0"
+  "next_experiment": "hardware: the hero and street people show black with an outline in the street's colour, later figures in front, exit 0"
  },
  "results": [
   {
@@ -109,7 +109,7 @@
    "scope": "the recording, frames 1-20000",
    "evidence": "games/dun_darach.md#b2-verify-colour-pace",
    "status": "pass",
-   "build": "ec24d82b"
+   "build": "d4a5917b"
   }
  ]
 }

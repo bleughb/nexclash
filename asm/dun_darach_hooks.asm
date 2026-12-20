@@ -23,7 +23,7 @@ SETUP_ORG EQU 0xD000    ; not-address: the loader stub's setup origin, outside t
 STATE   EQU 21          ; not-address: state page (8K page), at slot 0 inside the hooks
 ROMPG   EQU 0xFF        ; not-address: MMU value for the ROM
 STRIDE  EQU 34          ; not-address: back buffer bytes a line
-GSAVE   EQU 0x0380      ; not-address: the ink plane of the figure being made, V_W bytes a line (at most 0x480)
+GSAVE   EQU 0x0400      ; not-address: the ink plane of the figure being made, V_W bytes a line (at most 0x400)
 COPY    EQU 0x0800      ; not-address: the plotter copy in the state page (the build puts it there)
 PATBUF  EQU 0x0B00      ; not-address: the pattern being made, 128 bytes
 T1H     EQU 0x0C        ; not-address: high byte of table 1 (4 x 256) in the state page
@@ -212,7 +212,7 @@ fig_make:
         jr z,fm_out
         ld (V_H),a
         ld a,(V_W)
-        cp 13                   ; the ink plane fits GSAVE (12 bytes x 88 lines)
+        cp 12                   ; the ink plane fits GSAVE (11 bytes x 88 lines)
         jr nc,fm_big
         ld de,GSAVE             ; the graphic (ink plane) saved compactly, the rectangle filled with 0xFF
         ld (V_GP),de
@@ -568,8 +568,26 @@ pat4_0: ex de,hl
         pop hl
         ret
 
-; commit: the staged sprites shown (sprite 0 up), the rest of the last ones hidden, the other pattern half next
-commit: ld bc,HW_PORT_SPRITE_SLOT
+; commit: the paper colour of the copied window (one paper a street: cyan, green, magenta, yellow...) into the
+; classes' paper entries, the staged sprites shown (sprite 0 up), the rest of the last ones hidden, the other
+; pattern half next
+commit: ld a,(HW_ATTR+12*32+16)    ; the window cell at the hero's middle (screen row 12, column 16)
+        rrca
+        rrca
+        rrca
+        and 15                  ; paper + bright * 8
+        ld l,a
+        ld h,0
+        ld de,paper_rgb
+        add hl,de
+        ld e,(hl)
+        nextreg 0x43,0x20       ; sprite palette 0, auto-increment
+        nextreg 0x40,18         ; class 1 (hero) paper: index 16 + 2
+        ld a,e
+        nextreg 0x41,a
+        nextreg 0x40,34         ; class 2 (street people) paper: index 32 + 2
+        nextreg 0x41,a
+        ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
         ld a,(V_N)
@@ -605,6 +623,8 @@ commit: ld bc,HW_PORT_SPRITE_SLOT
         xor 64
         ld (V_HALF),a
         ret
+paper_rgb:                      ; RRRGGGBB of the Spectrum colours 0-7, then bright 0-7
+        db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
 page_end:
 
 ; ---- start-up, called once by the stub ----

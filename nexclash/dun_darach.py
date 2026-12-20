@@ -28,14 +28,15 @@ STATE = 21                      # not-address: z80tonex.STUB_PAGE_HI, mapped at 
 RAM = hwaddr.BANK_SIZE
 SETUP_ORG = 0xD000              # not-address: the loader stub's setup origin
 COPY, T1, SCR, SLIST, STAGE = 0x0800, 0x0C00, 0x1000, 0x1BB0, 0x1E00     # not-address: state page offsets
-GSAVE = 0x0380                  # not-address: state page offset of the ink plane being made
+GSAVE = 0x0400                  # not-address: state page offset of the ink plane being made
 V_SPD, V_DROP, V_N, V_SHOWN, V_HALF = 0x1F40, 0x1F41, 0x1F42, 0x1F43, 0x1F44   # not-address: state page offsets
 V_W, V_H = 0x1F48, 0x1F49     # not-address: state page offsets (the last rectangle's bytes and lines)
 PAGE_LEN = 0x1F60               # not-address: the state page's used part
 STRIDE, LINES = 34, 80          # not-address: back buffer bytes a line, window lines (screen y 48-127)
 TOP = 48                        # not-address: screen line of the buffer's line 0
 COLOURS = [0x00, 0x00, 0x00, 0x00]  # RRRGGGBB: 1 the hero, 2 street people: black, the window ink (attr 0x28 in 99% of window cells)
-PAPERS = [0x16, 0x16, 0x16, 0x16]   # RRRGGGBB: the mask surround and body: cyan, the window paper (attr 0x28)
+PAPERS = [0x16, 0x16, 0x16, 0x16]   # RRRGGGBB: the mask surround and body before the first window copy (cyan); each copy then
+                                    # sets the hero's and street people's paper from the copied window (commit, paper_rgb)
 CLASS_NAMES = {1: 'hero', 2: 'street figure'}
 ZXCOL = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]   # ink + 8 bright
 ATTR, FRAMES_SV = hwaddr.ATTR, hwaddr.FRAMES
@@ -850,8 +851,11 @@ def _broken(patch, what):
     cols, paps, depth = patch.colours, patch.papers, None
     if what == 'wrong colour':
         cols = [c ^ 0x02 for c in cols]                                 # every class one blue step off
-    if what == 'wrong paper colour':
-        paps = [c ^ 0x02 for c in paps]
+    if what == 'wrong paper colour':                    # the window paper table one blue step off
+        q = bytearray(bytes.fromhex(page or h['page']))
+        i = syms['paper_rgb']
+        q[i:i + 16] = bytes(v ^ 0x02 for v in q[i:i + 16])
+        page = q.hex()
     if what == 'depth reversed':
         depth = 0x41                                                    # NEXTREG 0x15: sprite 0 on top
     p = Patch(prof=prof, colours=cols, page_override=page, papers=paps, depth_byte=depth)
