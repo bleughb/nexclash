@@ -20,6 +20,12 @@
    "text": "The RZX's embedded snapshot was a different build than the delivered .z80 (11,283 bytes of 0x6018-0xFFFF and 711 of sysvars/BASIC differ); everything measured is the RZX's copy.",
    "quote": "The RZX's embedded snapshot was a different build than the delivered .z80",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/fairlight.md",
+   "text": "The user chose it; it starts in play, so the recording's first frame is the first verified frame.",
+   "quote": "The user chose it; it starts in play, so the recording's first frame is the first verified frame.",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",

@@ -8,6 +8,12 @@
    "text": "Reading the game's own tables must come before mapping slot 5 over them: the first version read a width of 0.",
    "quote": "Reading the game's own tables must come before mapping slot 5 over them: the first version read a width of 0 from the table.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/abu_simbel.md",
+   "text": "Reads in the remapped slot can still decide the path (BIT 6 on attributes): R and time differed until the box's attributes were copied into the scratch page.",
+   "quote": "Reads in the remapped slot can still decide the path (BIT 6 on attributes): R and time differed until the",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",

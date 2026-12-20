@@ -1,0 +1,23 @@
+{
+ "id": "lesson.pattern-cache-not-needed-when-live-tiles-fit",
+ "kind": "fact",
+ "claim": "A pattern cache is not needed when live tiles fit the slots: the count that matters is live tiles (one sprite pattern each), and a draw rewrites its own tiles.",
+ "evidence": [
+  {
+   "game": "games/the_sacred_armour_of_antiriad.md",
+   "text": "the pattern cache was not needed: the limit that counts is live tiles (one sprite pattern each), and a draw rewrites its tiles; the figure hook verified 1,493 plots at 2,000 frames with pixels equal to g.",
+   "quote": "the pattern cache was not needed: the limit that counts is live tiles (one sprite pattern each), and a draw",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "pattern cache",
+  "live tiles",
+  "sprite pattern",
+  "slots"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}

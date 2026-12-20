@@ -8,6 +8,12 @@
    "text": "NOPping the composer's overlay store changed A after the refresh in 5 events of 700 frames; hooking the last loop (scratch to screen) kept the scratch and every register, and a unit case caught C.",
    "quote": "hooking the copy loop kept\n  the scratch and every register",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/back_to_skool.md",
+   "text": "The background fill, not the last loop, was the cheap place to keep the cell's background: one pass writes both copies at 28 MHz and costs less than the game's own loop.",
+   "quote": "The background fill, not the last loop, was the cheap place to keep the cell's background: one pass writes",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",
