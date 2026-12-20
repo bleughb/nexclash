@@ -57,6 +57,7 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - Default 2: met: only the XOR figure plots become sprites; the decoder, fill, tile copy and text stay on the ULA bitmap and colours (patch.xor-overlay-keep-ula)
 - Default 3: met: the game's XOR figures have no depth order among themselves and draw over the scenery; the sprites sit over the ULA (NR 0x15 sprites over the ULA)
 - Default 4: met: each figure takes the painter's ink and bright for the cell under its top-left pixel (the game's own colour for that figure), read from the hidden copy when it appears
+- Default 5: not covered: no separate sprites-off switch; a figure sprite exists only while the game's own XOR figure is drawn (the game's XOR erase hides it) and the whole-screen draw (local.screen.draw, e_cls) frees every slot, so menus and new screens start with no figure sprite; a message window drawn over a live figure was not looked for in the recording
 
 ## B2 hook speed rewrite
 - 2026-12-21, Claude claude-opus-5-5; B2 unparked: the owner said "Unpark, 28 MHz".
