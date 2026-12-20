@@ -51,7 +51,7 @@
   ],
   "auto_record": false,
   "minutes": 20,
-  "note": "auto: every hero, street figure and window copy (both copier entries) replayed against the original: registers, memory, figure pixels against sprite pixels, the sprite colour against the ink the original shows; deferred-interrupt unit cases; 9 negative controls"
+  "note": "auto: every hero, street figure and window copy (both copier entries) replayed against the original: registers, memory, the sprites' ink and mask-surround (paper) pixels against the original's figure drawn over 0x00 and 0xFF buffers, the shown sprites in draw order against the copied screen, ink and paper colours against the cells the original shows; deferred-interrupt unit cases; 15 negative controls"
  },
  "outputs": {
   "plain": {
@@ -60,17 +60,17 @@
   },
   "sprites": {
    "file": "dun_darach_sprites.nex",
-   "md5": "a7e7b2465b129a54fc990c26768ce343"
+   "md5": "ec24d82b1048f29063e1cb9e8e6e59f9"
   }
  },
  "repro": [],
  "status": {
   "title": "Dun Darach (48K)",
   "engine_col": "dun_darach (dun_darach.md)",
-  "build": "dun_darach_sprites.nex (the hero and the street people as sprites over the game's own scrolling window)",
+  "build": "dun_darach_sprites.nex (the hero and the street people as solid sprites, inside the game's own mask with a paper-colour outline, over the game's own scrolling window)",
   "software": "Verified against the recording (20000 frames)",
   "hardware": "Not tested.",
-  "next": "The owner's look, then B3 (full replay, hand-in)."
+  "next": "Beta release; B3 (full replay, silver) optional after the owner's look."
  },
  "checks": [
   "asm2profile:dun_darach"
@@ -100,16 +100,16 @@
    "result": "no gameplay reads the figure pixels"
   },
   "decision": "sprites over the game's own scrolling window",
-  "next_experiment": "hardware: the hero and street people show black over the street, exit 0"
+  "next_experiment": "hardware: the hero and street people show black with a cyan outline over the street, later figures in front, exit 0"
  },
  "results": [
   {
    "application": "dun_darach.figures",
-   "check": "the sprite layer against the original's figure pixels and colours at every draw and window copy",
+   "check": "the sprite layer against the original's figure pixels, mask surround, draw order and colours at every draw and window copy",
    "scope": "the recording, frames 1-20000",
    "evidence": "games/dun_darach.md#b2-verify-colour-pace",
    "status": "pass",
-   "build": "a7e7b246"
+   "build": "ec24d82b"
   }
  ]
 }

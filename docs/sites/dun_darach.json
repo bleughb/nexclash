@@ -95,6 +95,12 @@
    "note": "the plotter's graphic pointer (word), +2 lines, +3 bytes per line"
   },
   {
+   "name": "local.hero.mask",
+   "kind": "value",
+   "value": "0xB12D",
+   "note": "the frame pointer word 0xACDD leaves: from 0x9F99 to the end of the hero draw it holds the hero's mask frame (DE at 0x9FAF), the same bytes and lines as the graphic at (0xBB88)"
+  },
+  {
    "name": "local.window.buffer",
    "kind": "value",
    "value": "0x5E69",

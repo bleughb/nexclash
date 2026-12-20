@@ -2730,7 +2730,7 @@
    "doc": "dun_darach.md",
    "nex": {
     "plain": "b7f81b63c2c4597283186811c4b113ef",
-    "sprites": "a7e7b2465b129a54fc990c26768ce343"
+    "sprites": "ec24d82b1048f29063e1cb9e8e6e59f9"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -2743,7 +2743,7 @@
      "proof": "differential",
      "nex": {
       "plain": "b7f81b63c2c4597283186811c4b113ef",
-      "sprites": "a7e7b2465b129a54fc990c26768ce343"
+      "sprites": "ec24d82b1048f29063e1cb9e8e6e59f9"
      },
      "grade": "human-played"
     }

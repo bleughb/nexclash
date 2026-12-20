@@ -5,9 +5,13 @@ docs/sites/dun_darach.json (no game address stands in this module).
 The game composes a back buffer (34 bytes a line), copies it to the screen at the start of each cycle, erases the
 figures by save-under and draws them again: the hero at a fixed place (mask then graphic), the street people through
 a shared plotter (mode 0: masked, save-under, nibble positions, clipped). The build turns every figure store into NOP
-(the buffer keeps the scenery); the hero hook copies the hero's graphic into a clean scratch buffer, the figure hook
-runs the shared plotter's copy (in the hook page, its buffer base and save list moved) into the same scratch buffer;
-the scratch rectangle becomes 16 x 16 sprites, shown by the hook after the next window copy.
+(the buffer keeps the scenery); each figure becomes 16 x 16 sprites, solid inside the game's own mask (owner default
+2026-12-21): the graphic in the ink (index 1), every pixel the mask clears and the graphic leaves unset in the paper
+colour (index 2: the mask surround, the figure outline, on by default), the pixels the mask keeps see-through (index 0).
+The hero hook takes the graphic as the ink plane and writes mask OR graphic into a clean scratch buffer; the figure
+hook runs the shared plotter's copy (in the hook page, its buffer base and save list moved) into the clean scratch
+buffer (the ink plane, saved) and again over the same rectangle filled with 0xFF (mask OR graphic). The sprites are
+shown by the hook after the next window copy, later-drawn figures on higher sprite numbers (in front).
 """
 import collections
 import json
@@ -24,19 +28,21 @@ STATE = 21                      # not-address: z80tonex.STUB_PAGE_HI, mapped at 
 RAM = hwaddr.BANK_SIZE
 SETUP_ORG = 0xD000              # not-address: the loader stub's setup origin
 COPY, T1, SCR, SLIST, STAGE = 0x0800, 0x0C00, 0x1000, 0x1BB0, 0x1E00     # not-address: state page offsets
+GSAVE = 0x0380                  # not-address: state page offset of the ink plane being made
 V_SPD, V_DROP, V_N, V_SHOWN, V_HALF = 0x1F40, 0x1F41, 0x1F42, 0x1F43, 0x1F44   # not-address: state page offsets
 V_W, V_H = 0x1F48, 0x1F49     # not-address: state page offsets (the last rectangle's bytes and lines)
 PAGE_LEN = 0x1F60               # not-address: the state page's used part
 STRIDE, LINES = 34, 80          # not-address: back buffer bytes a line, window lines (screen y 48-127)
 TOP = 48                        # not-address: screen line of the buffer's line 0
 COLOURS = [0x00, 0x00, 0x00, 0x00]  # RRRGGGBB: 1 the hero, 2 street people: black, the window ink (attr 0x28 in 99% of window cells)
+PAPERS = [0x16, 0x16, 0x16, 0x16]   # RRRGGGBB: the mask surround and body: cyan, the window paper (attr 0x28)
 CLASS_NAMES = {1: 'hero', 2: 'street figure'}
 ZXCOL = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]   # ink + 8 bright
 ATTR, FRAMES_SV = hwaddr.ATTR, hwaddr.FRAMES
 VISIBLE_METHOD = ('per figure draw, the window colour cells under its pixels: a cell holds a figure colour when the '
                   'build\'s back buffer (copied to the ULA) holds figure pixels there; per window copy, each figure\'s '
                   'sprite colour against the ink the original shows under its pixels (most common ink when it spans '
-                  'cells of different ink; ink = paper = black cells ignored)')
+                  'cells of different ink; ink = paper = black cells ignored), its paper pixels against the paper there')
 
 COP_CALL, COP_ENTRY, COP_JUMP = S('local.copier.call'), S('local.copier.entry'), S('local.copier.jump')
 HERO_DRAW, HERO_DONE, HERO_NEXT = S('local.hero.draw'), S('local.hero.done'), S('local.hero.next')
@@ -125,19 +131,22 @@ def is_dun_darach(snap):
 class Patch:
     name = 'Dun Darach hero and street people -> hardware sprites (altrom + state page; figure stores off)'
 
-    def __init__(self, prof=None, colours=None, page_override=None):
+    def __init__(self, prof=None, colours=None, page_override=None, papers=None, depth_byte=None):
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         self.rom_code = bytes.fromhex(h['rom'])
         self.page_code = bytes.fromhex(page_override or h['page'])
-        if len(self.page_code) > COPY:
-            raise ValueError('state page code reaches the plotter copy')
+        if len(self.page_code) > GSAVE:
+            raise ValueError('state page code reaches the ink plane')
         setup = bytearray(bytes.fromhex(h['setup']))
         cols = colours or COLOURS
-        o = self.syms['setup_end'] - SETUP_ORG - 4
-        setup[o:o + 4] = bytes(cols)
-        self.colours = list(cols)
+        paps = papers or PAPERS
+        o = self.syms['setup_end'] - SETUP_ORG - 8
+        setup[o:o + 8] = bytes(v for pair in zip(cols, paps) for v in pair)
+        if depth_byte is not None:                      # NEXTREG 0x15,n: n at +3
+            setup[self.syms['neg_depth'] - SETUP_ORG + 3] = depth_byte
+        self.colours, self.papers = list(cols), list(paps)
         self.stub_extra = bytes(setup)
         self.setup_call = SETUP_ORG
         self.hook_page_data = b''
@@ -375,34 +384,66 @@ def _orig(get, regs, pc, stop):
 
 
 def staged(state, n0, n1, nm):
-    """Screen pixels (x, y) of staged sprites n0..n1-1 (their patterns from the Next's pattern RAM)."""
-    px = set()
+    """Screen pixels {(x, y): index} of staged sprites n0..n1-1 (their patterns from the Next's pattern RAM), later
+    ones over earlier ones."""
+    px = {}
     for i in range(n0, n1):
         e = state[STAGE + 5 * i:STAGE + 5 * i + 5]
-        px |= sprite_pixels(e, nm)
+        px.update(sprite_pixels(e, nm))
     return px
 
 
 def sprite_pixels(e, nm):
+    """{(x, y): 4-bit index} of one sprite's non-transparent pixels (index 0 see-through: NEXTREG 0x4B = 0)."""
     x = e[0] | (e[2] & 1) << 8
     y = e[1] | (e[4] & 1) << 8
     n = (e[3] & 63) << 1 | (e[4] >> 6 & 1)
     pat = nm.pattern[n * 128:n * 128 + 128]
-    out = set()
+    out = {}
     for r in range(16):
         for c in range(16):
             b = pat[r * 8 + c // 2]
             v = b >> 4 if c % 2 == 0 else b & 15
-            if v:
-                out.add((x - 32 + c, y - 32 + r))
+            if v != nm.nr.get(0x4B, 0xE3) & 15:
+                out[(x - 32 + c, y - 32 + r)] = v
     return out
 
 
 def shown_pixels(nm):
-    out = set()
-    for a in nm.attrs:
+    """The shown sprites composed as the Next does: sprite 127 on top unless NEXTREG 0x15 bit 6 puts sprite 0 on top."""
+    out = {}
+    order = list(nm.attrs)
+    if nm.nr.get(0x15, 0) & 0x40:
+        order.reverse()
+    for a in order:
         if a[3] & 0x80:
-            out |= sprite_pixels(a, nm)
+            out.update(sprite_pixels(a, nm))
+    return out
+
+
+def planes(get, R, pc, stop):
+    """The figure the original draws at this event, from its own code: the original run again with the buffer read as
+    0 (the graphic: the ink plane) and as 0xFF (mask OR graphic: 0 where the paper shows) -> {(x, y): 1 ink, 2 paper}
+    on the screen (x < 256)."""
+    out = {}
+    runs = []
+    for fill in (0, 0xFF):
+        g = (lambda a, fill=fill: fill if BUF <= a < BUF_END else get(a))
+        runs.append(_orig(g, R, pc, stop)[1])
+    o0, of = runs
+    for a in range(BUF, BUF_END):
+        col = (a - BUF) % STRIDE
+        if col >= 32:
+            continue
+        ink, keep = o0[a], of[a]
+        if ink == 0 and keep == 0xFF:
+            continue
+        y, x0 = TOP + (a - BUF) // STRIDE, col * 8
+        for k in range(8):
+            if ink >> (7 - k) & 1:
+                out[(x0 + k, y)] = 1
+            elif not keep >> (7 - k) & 1:
+                out[(x0 + k, y)] = 2
     return out
 
 
@@ -442,31 +483,39 @@ def visible_cells(o, p, get, c):
 
 
 def colour_check(rig, o, c):
-    """Per window copy: each figure's sprites carry the colour the original shows its pixels in at that moment (the
-    attribute cells after the original's copy): the ink of the cells under its set pixels, the most common one when
-    they differ; cells with ink = paper = black are left out."""
+    """Per window copy: each figure's sprites carry the colours the original shows its pixels in at that moment (the
+    attribute cells after the original's copy): the ink of the cells under its ink pixels and the paper of the cells
+    under its paper pixels (the mask surround and body), the most common one when they differ; cells with
+    ink = paper = black are left out (counted: there the original shows the figure not at all)."""
     fl = []
     for n0, n1, px in rig.figs:
-        cnt = collections.Counter()
-        for x, y in px:
-            if 0 <= x < 256 and 0 <= y < 192:
-                a = o[ATTR + (y >> 3) * 32 + (x >> 3)]
-                if a & 0x3F:
-                    cnt[(a & 7) | (a >> 3 & 8)] += 1
-        if not cnt or n1 <= n0:
-            c['colour moments with no coloured cell'] += 1
-            continue
-        top = cnt.most_common(2)
-        if len(top) > 1:
-            c['colour moments spanning inks'] += 1
-            if top[0][1] == top[1][1]:
-                c['colour moments tied'] += 1
-        want = ZXCOL[top[0][0]]
-        got = {rig.nm.pal.get((rig.state[STAGE + 5 * i + 2] >> 4) * 16 + 1) for i in range(n0, n1)}
-        c['colour moments checked'] += 1
-        c['colour %02X moments' % want] += 1
-        if got != {want}:
-            fl.append('sprite colour %s, the original shows %02X' % (sorted('%02X' % g if g is not None else '-' for g in got), want))
+        for idx, what, key in ((1, 'colour', lambda a: (a & 7) | (a >> 3 & 8)),
+                               (2, 'paper colour', lambda a: (a >> 3 & 7) | (a >> 3 & 8))):
+            cnt = collections.Counter()
+            black = 0
+            for (x, y), v in px.items():
+                if v == idx and 0 <= x < 256 and 0 <= y < 192:
+                    a = o[ATTR + (y >> 3) * 32 + (x >> 3)]
+                    if a & 0x3F:
+                        cnt[key(a)] += 1
+                    else:
+                        black += 1
+            if black:
+                c['%s moments with pixels in black cells' % what] += 1
+            if not cnt or n1 <= n0:
+                c['%s moments with no coloured cell' % what] += 1
+                continue
+            top = cnt.most_common(2)
+            if len(top) > 1:
+                c['%s moments spanning cells' % what] += 1
+                if top[0][1] == top[1][1]:
+                    c['%s moments tied' % what] += 1
+            want = ZXCOL[top[0][0]]
+            got = {rig.nm.pal.get((rig.state[STAGE + 5 * i + 2] >> 4) * 16 + idx) for i in range(n0, n1)}
+            c['%s moments checked' % what] += 1
+            c['%s %02X moments' % (what, want)] += 1
+            if got != {want}:
+                fl.append('sprite %s %s, the original shows %02X' % (what, sorted('%02X' % g if g is not None else '-' for g in got), want))
     return fl
 
 
@@ -524,40 +573,44 @@ def event(rig, pc, get, R, c, ex, pend, kind, speed=None):
     if kind in ('figure', 'hero'):
         n1 = rig.state[V_N]
         sp_px = staged(rig.state, n0, n1, rig.nm)
-        drawn, missing, extra = 0, 0, 0
         for a in range(BUF, BUF_END):
-            ob, pb, b0 = o[a], p[a], get(a)
-            if pb != b0:
+            if p[a] != get(a):
                 fl.append('buffer written %04X' % a)
                 break
-            if ob == b0:
-                continue
-            y, x0 = TOP + (a - BUF) // STRIDE, (a - BUF) % STRIDE * 8
-            for k in range(8):
-                ov_, bv = ob >> (7 - k) & 1, b0 >> (7 - k) & 1
-                if ov_ and not bv:
-                    drawn += 1
-                    if x0 + k < 256 and (x0 + k, y) not in sp_px:
-                        missing += 1
-                elif bv and not ov_:
-                    c['mask pixels'] += 1
-        for (x, y) in sp_px:
-            if not (TOP <= y < TOP + LINES and 0 <= x < STRIDE * 8) or not o[BUF + (y - TOP) * STRIDE + x // 8] >> (7 - x % 8) & 1:
-                extra += 1
+        want = planes(get, R, pc, stop)
+        got = {k: v for k, v in sp_px.items() if k[0] < 256}
+        ink = sum(1 for v in want.values() if v == 1)
+        missing = sum(1 for k, v in want.items() if v == 1 and got.get(k) != 1)
+        surround = sum(1 for k, v in want.items() if v == 2 and got.get(k) != 2)
+        extra = sum(1 for k in got if k not in want)
         if missing:
-            fl.append('figure pixels missing %d of %d' % (missing, drawn))
+            fl.append('figure pixels missing %d of %d' % (missing, ink))
+        if surround:
+            fl.append('mask surround (outline, solid body) pixels missing %d of %d' % (surround, len(want) - ink))
         if extra:
-            fl.append('sprite pixels not in the figure %d' % extra)
+            fl.append('sprite pixels not in the figure or its mask %d' % extra)
+        if want and not got:
+            c['figures with no sprite'] += 1
         visible_cells(o, p, get, c)
-        c['figure pixels compared'] += drawn
+        c['figure pixels compared'] += ink
+        c['mask pixels'] += len(want) - ink
         c[kind + 's checked'] += 1
-        pend |= sp_px
+        pend.update(sp_px)
         rig.figs.append((n0, n1, sp_px))
         c['max staged'] = max(c['max staged'], n1)
+        c['max figure bytes a line'] = max(c['max figure bytes a line'], rig.state[V_W])
     elif kind == 'commit':
         vis = shown_pixels(rig.nm)
         if vis != pend:
             fl.append('shown sprites differ: %d shown, %d expected' % (len(vis), len(pend)))
+        bad = 0
+        for (x, y), v in vis.items():
+            if 0 <= x < 256 and TOP <= y < TOP + LINES:
+                if (v == 1) != bool(_bit(get, x, y)):
+                    bad += 1
+                c['shown pixels compared'] += 1
+        if bad:
+            fl.append('shown sprite pixels differ from the copied screen %d (depth or colour plane)' % bad)
         fl += colour_check(rig, o, c)
         rig.figs = []
         if not rig.nm.burst_ok():
@@ -586,7 +639,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, abort=False):
     c, ex = collections.Counter(), collections.defaultdict(list)
     states = collections.defaultdict(list)
     st = {'sim': None, 'rig': None, 'span': False}
-    pend = set()
+    pend = {}
     kinds = {FIG_CALL: 'figure', HERO_DRAW: 'hero', HERO_DONE: 'no-hero', COP_CALL: 'commit', COP_JUMP: 'commit'}
 
     class H:
@@ -668,7 +721,7 @@ def unit_tests(patch, states, neg=None):
                 rig = Rig(patch, mem)
                 c, ex = collections.Counter(), collections.defaultdict(list)
                 get = mem.__getitem__
-                pend = set()
+                pend = {}
                 if kind == 'commit':
                     continue
                 ok = event(rig, pc, get, R, c, ex, pend, kind.split()[0], speed)
@@ -768,17 +821,45 @@ def _broken(patch, what):
         put(syms['neg_commit'], b'\x00\x00\x00')
     elif what == 'scratch not cleared':
         q = bytearray(bytes.fromhex(h['page']))
-        i = q.find(bytes([0x7E, 0x36, 0x00]))           # tile: LD A,(HL) / LD (HL),0
+        i = syms['neg_clear']                           # tile: LD A,(HL) / LD (HL),0
+        assert q[i:i + 3] == bytes([0x7E, 0x36, 0x00])
         q[i + 1:i + 3] = b'\x00\x00'
+        page = q.hex()
+    elif what == 'outline missing, body see-through':   # the paper plane dropped: graphic only (the old see-through build)
+        q = bytearray(bytes.fromhex(h['page']))
+        for k in ('neg_paper1', 'neg_paper2'):
+            assert q[syms[k]] == 0x2F                   # CPL -> XOR A
+            q[syms[k]] = 0xAF
+        page = q.hex()
+    elif what == 'hero mask ignored':                   # hero: mask OR graphic -> graphic only (a paper box)
+        q = bytearray(bytes.fromhex(h['page']))
+        i = syms['neg_mask']
+        assert q[i:i + 3] == bytes([0xDD, 0x7E, 0x00])  # LD A,(IX+0) -> XOR A / NOP / NOP
+        q[i:i + 3] = b'\xAF\x00\x00'
+        page = q.hex()
+    elif what == 'street figure mask not drawn':        # no 0xFF fill: the second run gives the graphic only
+        q = bytearray(bytes.fromhex(h['page']))
+        i = syms['neg_fill']
+        assert q[i:i + 2] == bytes([0x36, 0xFF])        # LD (HL),0xFF -> NOP / NOP
+        q[i:i + 2] = b'\x00\x00'
         page = q.hex()
     elif what == 'interrupt not deferred':
         q = bytearray(bytes.fromhex(h['page']))
         q[syms['neg_isr']:syms['neg_isr'] + 3] = b'\x00\x00\x00'        # isr: LD (V_PEND),A -> NOPs
         page = q.hex()
-    cols = patch.colours
+    cols, paps, depth = patch.colours, patch.papers, None
     if what == 'wrong colour':
         cols = [c ^ 0x02 for c in cols]                                 # every class one blue step off
-    p = Patch(prof=prof, colours=cols, page_override=page)
+    if what == 'wrong paper colour':
+        paps = [c ^ 0x02 for c in paps]
+    if what == 'depth reversed':
+        depth = 0x41                                                    # NEXTREG 0x15: sprite 0 on top
+    p = Patch(prof=prof, colours=cols, page_override=page, papers=paps, depth_byte=depth)
+    if what == 'paper index see-through':               # NEXTREG 0x4B,2: the paper pixels see-through, index 0 shown
+        st = bytearray(p.stub_extra)
+        i = st.find(bytes([0xED, 0x91, 0x4B, 0x00]))
+        st[i + 3] = 2
+        p.stub_extra = bytes(st)
     if what == 'street stores left on':
         p.sites = [s for s in p.sites if s[0] not in (S('local.street.store0'), S('local.street.store1'), S('local.street.store2'))]
     if what == 'area-change commit left out':
@@ -790,7 +871,8 @@ def _broken(patch, what):
 
 NEGATIVES = ('hero not made', 'figures not made', 'commit shows nothing', 'scratch not cleared',
              'street stores left on', 'hero store left on', 'interrupt not deferred', 'wrong colour',
-             'area-change commit left out')
+             'area-change commit left out', 'outline missing, body see-through', 'paper index see-through',
+             'hero mask ignored', 'street figure mask not drawn', 'wrong paper colour', 'depth reversed')
 
 
 def negative_patches(patch):
@@ -848,7 +930,7 @@ def _verify_rec(patch, r, quick, say, first):
             c['figure pixels compared'], c['mask pixels'], c['commits checked'], c['area-change commits checked'],
             c['max sprites shown'], c['drops'],
             'IDENTICAL' if not fails else 'FAILED %s' % fails))
-    say('Colour    : %s' % ', '.join('%s %d' % (k, v) for k, v in sorted(c.items()) if k.startswith('colour')))
+    say('Colour    : %s' % ', '.join('%s %d' % (k, v) for k, v in sorted(c.items()) if k.startswith(('colour', 'paper colour'))))
     for line in pace:
         say('Pace      : %s' % line)
     for k, v in ex.items():
