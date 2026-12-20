@@ -5993,6 +5993,30 @@
     }
    ]
   },
+  "45c83c357784e36c1ea8ced9b114364c": {
+   "game": "Ranarama (48K)",
+   "doc": "ranarama.md",
+   "nex": {
+    "plain": "ac70ac074091f76c6468fb868f2ee569",
+    "sprites": "ddeef6e2d21f006f800d857df2a2b23b"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "ranarama",
+     "game": "Ranarama (48K)",
+     "doc": "ranarama.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ac70ac074091f76c6468fb868f2ee569",
+      "sprites": "ddeef6e2d21f006f800d857df2a2b23b"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "1a931038f3d0152477b7d7e30390f997": {
    "game": "Renegade (128K)",
    "doc": "renegade.md",

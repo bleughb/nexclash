@@ -1,0 +1,135 @@
+{
+ "game": "ranarama",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xB0A8",
+   "bytes": "dd7e00dd2332",
+   "mask": "ffffffffffff",
+   "note": "the one graphic plotter: IX = record (strip count, then per strip x offset, y offset, flags+height, one byte a row); not patched, the figure hooks call it"
+  },
+  {
+   "name": "local.figure.call1",
+   "addr": "0xD7BB",
+   "bytes": "cda8b02124af",
+   "mask": "ffffffffffff",
+   "note": "the frog: CALL plotter after 0xBADC set the frog's frame; patched: CALL e_fig1 (class 1)"
+  },
+  {
+   "name": "local.figure.call2",
+   "addr": "0xDC1E",
+   "bytes": "cda8b0c9",
+   "mask": "ffffffff",
+   "note": "figures from the 0xED00 graphic table (0xB399), CALL plotter / RET; patched: CALL e_fig2 (class 2)"
+  },
+  {
+   "name": "local.figure.call3",
+   "addr": "0xE57E",
+   "bytes": "cda8b0c9",
+   "mask": "ffffffff",
+   "note": "figures from the 0xED00 graphic table (0xB399), second list, CALL plotter / RET; patched: CALL e_fig3 (class 3)"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xB32E",
+   "bytes": "ed5b17af2ab6af",
+   "mask": "ffffffffffffff",
+   "note": "window copier: LD DE,(screen address) / LD HL,(buffer): LDI rows into the screen; patched: JP e_copy, which runs the copier from the clean copy (HL given back as the original leaves it) and then shows the frame's sprites"
+  },
+  {
+   "name": "local.room.show",
+   "addr": "0xB020",
+   "bytes": "3ab9afe6384f",
+   "mask": "ffffffffffff",
+   "note": "whole-room show: LD A,(border) / AND 56 / LD C,A, then the 0x8000 buffer and the 0xE700 attributes to the screen; patched: JP e_room (all sprites hidden first)"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0xB4C6",
+   "bytes": "af210040110140",
+   "mask": "ffffffffffffff",
+   "note": "XOR A / LD HL,screen / LD DE,screen+1 ...: clears the whole screen; patched: JP e_cls (all sprites hidden first)"
+  },
+  {
+   "name": "local.figure.x",
+   "kind": "value",
+   "value": "0xAF0B",
+   "note": "the figure's x in buffer pixels (16-bit), set by the caller"
+  },
+  {
+   "name": "local.figure.y",
+   "kind": "value",
+   "value": "0xAF0D",
+   "note": "the figure's y in buffer rows (8-bit; plus the strip offset, read signed)"
+  },
+  {
+   "name": "local.figure.ylimit",
+   "kind": "value",
+   "value": "0xAF11",
+   "note": "the plotter's row limit: a strip row L = figure y + offset (8-bit) above it is negative (L - 256), at most it is L (0xB12F CP L)"
+  },
+  {
+   "name": "local.window.col",
+   "kind": "value",
+   "value": "0xAF0F",
+   "note": "the window's screen column (cells)"
+  },
+  {
+   "name": "local.window.row",
+   "kind": "value",
+   "value": "0xAF10",
+   "note": "the window's screen pixel row"
+  },
+  {
+   "name": "local.window.rows",
+   "kind": "value",
+   "value": "0xAF12",
+   "note": "the window height in pixel rows"
+  },
+  {
+   "name": "local.window.width",
+   "kind": "value",
+   "value": "0xAF13",
+   "note": "the window width in bytes (= the buffer row stride)"
+  },
+  {
+   "name": "local.window.screen",
+   "kind": "value",
+   "value": "0xAF17",
+   "note": "the window's screen address (word), the copier's first operand"
+  },
+  {
+   "name": "local.window.bufptr",
+   "kind": "value",
+   "value": "0xAFB6",
+   "note": "the work buffer address (word, 0x8C00 in play)"
+  },
+  {
+   "name": "local.window.size",
+   "kind": "value",
+   "value": "0xAF14",
+   "note": "the work buffer size in bytes (word)"
+  },
+  {
+   "name": "local.border.var",
+   "kind": "value",
+   "value": "0xAFB9",
+   "note": "the room colour byte (border in bits 5-3) read by the room show"
+  },
+  {
+   "name": "local.clean.copy",
+   "kind": "value",
+   "value": "0x8000",
+   "note": "the clean copy of the window (scenery only), same layout as the work buffer: the restore 0xB09B copies it (LD HL,0x8000 at 0xB09F); the build copies it to the screen instead of the work buffer"
+  },
+  {
+   "name": "local.work.buffer",
+   "kind": "value",
+   "value": "0x8C00",
+   "note": "the work buffer (LD DE,0x8C00 at 0xB0A2; (0xAFB6) in play): scenery plus figures, kept exactly as the original builds it"
+  }
+ ]
+}
