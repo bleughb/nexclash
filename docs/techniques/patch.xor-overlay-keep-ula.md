@@ -71,7 +71,6 @@ during hooks, alt ROM hook ranges.
 | Cell-colour flashes beside figures (Fireman round 1) | sprite moved only at exit; half-done plot visible | `cost --at` | patch.display-atomic-switch | - |
 | Extra figures / garbage in one room (Fireman round 2) | added hook time let the ISR nest a plot | patch.isr-deferral probes | patch.isr-deferral | save/restore globals |
 | Sprite left where the figure was wiped or moved (Cauldron) | clears, scrolls, text overwrite XOR figures without an erase | byte trace of the figure's rows between plots | hook every other writer: it ends the sprite | XOR parity alone |
-| Figures lose their sprite after a while; shown minus hidden reaches the table size (B.C. Bill) | the verifier skipped plots made by interrupts inside another hook's span, and the table was below the peak of open figures (24); no other writer wiped a figure (`lesson.xor-slot-leak-count-parity-first`) | replay the original with a key set toggled per plot: non-XOR writes inside open figures, peak open keys | check nested plots in the verify; size the table from the peak (big and small slots) | freeing slots in other writers' hooks (no wipe to free) |
 
 ## Did not work when
 - Commit placed at a call read from a listing (Dingo 0x93CD, a per-level init): count executions first.
