@@ -279,6 +279,11 @@ def scope_problem(relative, data, slug, has_record, runner):
     """None when a contribution for `slug` may bring this file as it is; else why it needs a maintainer decision."""
     if relative in VIEWS or fnmatch.fnmatch(relative, 'docs/kb/lessons/*.json'):
         return None                                  # generated views and shared lesson cards: expected (reviewed as knowledge)
+    if runner.learncheck.lesson_file(relative):      # a technique card or stage page: the game's lesson rows only
+        p = os.path.join(ROOT, *relative.split('/'))
+        old = open(p, encoding='utf-8', errors='replace').read() if os.path.isfile(p) else ''
+        why = runner.learncheck.lesson_edit_problem(relative, old, data.decode('utf-8', 'replace'), slug)
+        return 'a shared lesson file: ' + why if why else None
     if relative in runner.REGISTRY:                  # two registry files: only the appended entry of this game
         problems = runner.bundle_foreign(slug, {relative: data}, ROOT)
         return problems[0].split(': ', 1)[-1] if problems else None
