@@ -1,7 +1,7 @@
 {
  "id": "lesson.overlay-swap-before-making-sprites",
  "kind": "pitfall",
- "claim": "A snapshot taken at the title can hold a swapped-out overlay: graphics read from it differ from the in-game ones. Undo the game's own swap in the build before making sprite patterns, and compare each live graphic with the build's copy before showing it.",
+ "claim": "A title-state snapshot can hold a swapped-out overlay, so its graphics differ from the in-game ones: undo the game's own swap before making sprite patterns, and compare each live graphic with the build's copy.",
  "evidence": [
   {
    "game": "games/mikie.md",

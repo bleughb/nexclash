@@ -35,7 +35,7 @@
   },
   {
    "game": "games/mikie.md",
-   "text": "a plotter that rebuilds each byte as (old AND NOT mask) OR graphic OR a clean scenery copy reads back exactly as screen AND NOT scenery in the plot box, cheaper than a second plotter run; only figure pixels over scenery pixels are lost; Mikie later replaced the read-back with masks built from the graphic itself (all figure pixels, solid inside the outline)",
+   "text": "a plotter that rebuilds each byte as (old AND NOT mask) OR graphic OR a clean scenery copy reads back exactly as screen AND NOT scenery in the plot box, cheaper than a second plotter run; Mikie later replaced the read-back with masks built from the graphic itself (solid inside the outline)",
    "shown_on": "simulator"
   }
  ],

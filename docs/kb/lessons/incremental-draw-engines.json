@@ -24,7 +24,7 @@
   },
   {
    "game": "games/mikie.md",
-   "text": "some figures leave without their erase (screen text overwrites them, a room wipe clears the pixels): a hook at the pixel-area wipe hides every sprite, and each plot sweeps away a slot not plotted for 16 ticks of the game's frame tick (normal gaps are 12 or less); the whole-recording linger check then fails only on a slot shown 18 frames after its figure left",
+   "text": "some figures leave without their erase (screen text, a room wipe): a hook at the pixel-area wipe hides every sprite, and each plot sweeps away a slot not plotted for 16 ticks of the game's frame tick (normal gaps are 12 or less)",
    "shown_on": "simulator"
   }
  ],
