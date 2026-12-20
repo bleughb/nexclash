@@ -34,6 +34,8 @@ Written by the owner, in their words, dated. The runner never writes or changes 
     - Colour none: <a figure with no colour of its own>
     - Unconvertible: <what the hooks cannot convert>
     - Pace threshold: 0.95                  (the least converted / original pass ratio; 0.95 is the minimum and the default)
+    - Controls: <e.g. the game's own keys>   (A0: no key the machine tried did anything; no question, its keys stand)
+    - Conversion adds: <e.g. SD save, pause menu, speed option>   (A0: no clash measured; a "not suitable" Decision is rewritten as a conversion)
 
 A key with no line has no standing answer: a game that needs it parks.
 
@@ -60,10 +62,12 @@ frame nearest the original's screen within frames/20 (attributes only; the sprit
 (128K snapshots, a build that starts the DMA) the step before the look runs the emulator meter (`python -m nexclash.pace`,
 headless JNext: `$NEXCLASH_JNEXT` or jnext on PATH, `$NEXCLASH_JNEXT_CARD`; docs/CHECKS.md) on the sprite build against the
 original, keyed to the `Pace pass` probe (none: its detector), and takes the worst of the whole run and its quiet and busy
-thirds (FOLDER/pace/emulator.json). It parks when: an after colour is not a Spectrum colour the before picture of that moment
+thirds (FOLDER/pace/emulator.json). The look and pace use the same start (`Pace start`, else the run's `--start-key`); the four
+moments come after the start schedule ends (`20-700:1` holds 1 to frame 700: no moment falls on the menu). It parks when: an after colour is not a Spectrum colour the before picture of that moment
 shows; a figure has outline pixels the answers did not ask for; the rooms differ or change at other moments; the sprite build
 never reaches a moment's game progress (twice the frames); the pace ratio is below the threshold, or neither the simulator nor
-the emulator gave one; no sprite was ever shown (when the before side never ran the `Pace pass`, the reason names the start keys:
+the emulator gave one; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
+is needed; no sprite or room fault is reported then); no sprite was ever shown (when the before side never ran the `Pace pass`, the reason names the start keys:
 a notes fix). When the rooms differ, the original runs again at other interrupt phases (timing-random games) before it parks.
 The emulator meter runs again for another build; a run without the emulator is not kept. A pass adds
 `- Look owed: DATE, ...` to the notes. A pace below 1.00 (a pass at 0.95 included) also writes `- Speed revisit: DATE, pace ...`

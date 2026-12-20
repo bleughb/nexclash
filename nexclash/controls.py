@@ -96,21 +96,54 @@ def _keys_of(text):
     return keys, tail
 
 
+ALIASES = {'CS': 'SHIFT', 'CAPS': 'SHIFT', 'SS': 'SYM', 'SYMBOL': 'SYM', 'KR': 'K:RIGHT', 'KL': 'K:LEFT', 'KU': 'K:UP', 'KD': 'K:DOWN',
+           'KF': 'K:FIRE'}
+
+
+def key_word(word):
+    """A word of a notes line -> the key or chord it names ('cs+0' -> 'SHIFT+0', 'q' -> 'Q'), or None for a word that is not
+    a key (prose: 'letters', 'typed', 'and')."""
+    from .machine import KEYPOS, KEMPSTON
+    parts = [ALIASES.get(p, p) for p in word.strip().upper().split('+')]
+    return '+'.join(parts) if all(p in KEYPOS or p in KEMPSTON for p in parts) else None
+
+
+def _range(word):
+    """'A-Z' / '1-5' / '6-0' -> the keys from one to the other (letters, or digits in keyboard order 1..9 0), else None."""
+    m = re.match(r'^([A-Z0-9])-([A-Z0-9])$', word.upper())
+    if not m:
+        return None
+    a, b = m.groups()
+    row = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' if a.isalpha() and b.isalpha() else '1234567890' if a.isdigit() and b.isdigit() else ''
+    if not row or row.index(a) > row.index(b):
+        return None
+    return list(row[row.index(a):row.index(b) + 1])
+
+
 def person_lines(text):
-    """Notes text -> ({key: function}, [start keys]) from the last `Controls:` / `Controls start:` lines."""
+    """Notes text -> ({key: function}, [start keys]) from the last `Controls:` / `Controls start:` lines. Key names only:
+    each comma part counts when its first word is a key, a chord (CS+0) or a range (A-Z); words in brackets and parts that
+    start with prose ("letters", "typed words") give only their key ranges ("letters A-Z")."""
     got, start = {}, []
     for line in (text or '').replace('\r\n', '\n').splitlines():
         m = re.match(r'\s*(?:[-*]\s*)?Controls( start)?:\s*(.*)$', line)
         if not m:
             continue
+        body = re.sub(r'\([^)]*\)?', ' ', m.group(2))
         if m.group(1):
-            start = [k.strip().upper() for k in re.split(r'\s+then\s+', m.group(2).strip()) if k.strip()]
+            start = [k for k in (key_word(w) for w in re.split(r'\s+then\s+', body.strip()) if w.strip()) if k]
         else:
             got = {}
-            for part in m.group(2).split(','):
-                w = part.split(None, 1)
-                if w:
-                    got[w[0].upper()] = (w[1].strip() if len(w) > 1 else 'unknown') or 'unknown'
+            for part in re.split(r'[,;]', body):
+                w = re.sub(r'\s*\+\s*', '+', part).split(None, 1)
+                if not w:
+                    continue
+                keys = _range(w[0]) or ([key_word(w[0])] if key_word(w[0]) else [])
+                fn = (w[1].strip().rstrip('.') if len(w) > 1 else 'unknown') or 'unknown'
+                if not keys:                         # a part that starts with prose: only its key ranges count ("letters A-Z")
+                    keys, fn = [k for x in part.split() for k in (_range(x) or [])], 'unknown'
+                for k in keys:
+                    got[k] = fn
     return got, start
 
 
@@ -161,6 +194,9 @@ def from_discover(rep, notes=None):
         put(k, function=fn, effect=words)
         if e.get('ram_bytes') and keys[k]['how'] == 'read from the code':
             keys[k]['how'] = 'seen to respond'
+    if rep.get('keys_kind') == 'typed words':     # `--keys typed`: letters, SPACE, ENTER type the game's words; no direction
+        for k in responded:
+            put(k, function='typed', effect='typed words (given)')
     for k, fn in said.items():
         put(k, how='confirmed by a person', function=fn)
     out['keys'] = [keys[k] for k in order]
@@ -265,6 +301,17 @@ def selfcheck():
     c3 = from_discover({'inputs': 'Q A (given)'})
     if [(x['key'], x['how'], x['function']) for x in c3['keys']] != [('Q', 'confirmed by a person', 'unknown'), ('A', 'confirmed by a person', 'unknown')]:
         bad.append('controls: given keys %r' % c3['keys'])
+    c5 = from_discover({'inputs': 'A B ENTER (given)', 'keys_kind': 'typed words',
+                        'key_effects': [{'key': 'A', 'ram_bytes': 13, 'attr_cells': 0, 'shift': [2.9, -0.5]}]})
+    if [(x['key'], x['function']) for x in c5['keys']] != [('A', 'typed'), ('B', 'typed'), ('ENTER', 'typed')] or len(lines(c5)) != 3:
+        bad.append('controls: typed words %r' % c5['keys'])
+    said, st = person_lines('- Controls: letters A-C, SPACE, ENTER (typed words; delete is CAPS SHIFT + 0, not a key list), cs + 0 delete\n'
+                            '- Controls start: S then ENTER (any key)\n')
+    if said != {'A': 'unknown', 'B': 'unknown', 'C': 'unknown', 'SPACE': 'unknown', 'ENTER': 'unknown', 'SHIFT+0': 'delete'} or st != ['S', 'ENTER']:
+        bad.append('controls: a prose Controls line read as keys %r %r' % (said, st))
+    said, _ = person_lines('- Controls: A-Z, Sinclair keys 6-0 (0 jump), or Kempston when detected; P pauses, Q quits to the title.\n')
+    if len(said) != 31 or said['0'] != 'unknown' or said['P'] != 'pauses' or said['Q'] != 'quits to the title' or 'SINCLAIR' in said or 'OR' in said:
+        bad.append('controls: ranges and prose %r' % said)
     c4 = from_discover({'inputs': 'Q W (read by the code; no effect seen yet)', 'inputs_read': 'keyboard: Q W E R T'})
     if {x['how'] for x in c4['keys']} != {'read from the code'}:
         bad.append('controls: read-only keys %r' % c4['keys'])
