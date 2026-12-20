@@ -1832,6 +1832,7 @@ def tools_check(src, ci=False):
     bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'marks.py'), '--selfcheck']).returncode == 0 else ['marks selfcheck']    # check marks: derive, stage hooks, demote, labels; synthetic records
     bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'marks.py'), 'list', '--counts']).returncode == 0 else ['marks: a record\'s mark is malformed']
     bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'tiercheck.py'), '--selfcheck']).returncode == 0 else ['tiercheck selfcheck']    # tier tasks: a right and a wrong answer each
+    bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'asm2profile.py'), '--selfcheck']).returncode == 0 else ['asm2profile selfcheck']    # A151: prefix names, macro labels (pinned sjasmplus)
     hb = subprocess.run([sys.executable, '-m', 'nexclash.handback', '--selfcheck'], cwd=HERE)    # contribute's .nxc refusal and analysis-only note
     bad += [] if hb.returncode == 0 else ['handback selfcheck']
     bad += [] if 'NEXCLASH_REFERENCE' in no_reference_line('') and '\n' not in no_reference_line('') else ['no-reference line']
