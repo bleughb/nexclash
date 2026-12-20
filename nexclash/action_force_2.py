@@ -461,6 +461,8 @@ def commit_check(get, st, wins, c, fail):
             fail('record box past the screen', (r, x, y))
             continue
         ink, hole = figure(get, r, x, y, mo, img)
+        c['foreground cells cut'] += sum(1 for cr in range((y % 8 + 31) // 8 + 1) for b in range(4)
+                                         if _cell_cut(get, r, mo, cr, b))
         col = nib(colour_of(get, r, x, y, mo))
         for p in hole:
             want[p] = paper_of(get, *p)     # solid body: a lower record and the scenery are hidden, as the original
@@ -687,6 +689,9 @@ def _broken(patch, sym, new, skip=0):
     return q
 
 
+NEG_PATH = {'foreground cells not cut': 'foreground cells cut'}   # control -> the verify counter of its path
+
+
 def negative_patches(patch):
     no_store = copy.copy(patch)
     no_store.sites = [s for s in patch.sites if s[0] not in STORES]
@@ -727,6 +732,7 @@ def auto(a, z80, name, out, say):
     say(tailplace.line(patch.tail_place))
     ok = not bad and not bad2
     say('Colours   : %s' % COLOUR_NOTE)
+    neg_out = {}        # control -> True caught / False missed / None never reached, over every recording given
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
         c, ex, states = verify(patch, r, stop=quick, collect=3)
@@ -740,17 +746,20 @@ def auto(a, z80, name, out, say):
         u = unit_tests(patch, states)
         fails.update({k: v for k, v in u.items() if k.endswith('!')})
         negs = negative_patches(patch)
-        missed = []
+        span = min(quick or 3000, 3000)
+        reach = verify(patch, r, stop=span)[0] if span < c['frames'] else c
         for nm, q in negs:                      # every control runs the replay, then the unit cases on its own code
-            nc = verify(q, r, stop=min(quick or 3000, 3000))[0]
-            if not any(k.endswith('!') for k in nc) and not any(k.endswith('!') for k in unit_tests(q, states[:4])):
-                missed.append(nm)
-        runchecks.negatives(runchecks.RUN, {nm: nm not in missed for nm, _q in negs})
-        if missed:
-            fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
-        say('Units     : %d cases%s; negative controls: %d of %d caught' % (
+            nc = verify(q, r, stop=span)[0]
+            if any(k.endswith('!') for k in nc) or any(k.endswith('!') for k in unit_tests(q, states[:4])):
+                neg_out[nm] = True
+            elif nm in NEG_PATH and not reach[NEG_PATH[nm]]:
+                neg_out.setdefault(nm, None)    # this recording's span never reaches the broken path
+            elif neg_out.get(nm) is not True:
+                neg_out[nm] = False
+        say('Units     : %d cases%s; negative controls: %d of %d caught so far, %d not reached by this recording' % (
             sum(v for k, v in u.items() if not k.startswith('  ')), '' if not any(k.endswith('!') for k in u) else ' (failures)',
-            len(negs) - len(missed), len(negs)))
+            sum(1 for nm, _q in negs if neg_out.get(nm) is True), len(negs),
+            sum(1 for nm, _q in negs if nm in NEG_PATH and not reach[NEG_PATH[nm]])))
         say('Visible   : %d colour cells checked, %d hold a figure colour (patched), %d in the original' % (checked, figure, original))
         ok = ok and not fails
         say('Verify    : %s  %d frames, %d overlays, %d commits, %d clears, %d fills, %d redraws, %d layer checks, '
@@ -763,5 +772,12 @@ def auto(a, z80, name, out, say):
                 say('            %s: %s' % (k, c[k]))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:240]))
+    if neg_out:         # one entry over all recordings (a finish proof gives several short ones)
+        runchecks.negatives(runchecks.RUN, neg_out)
+        missed = sorted(nm for nm, v in neg_out.items() if v is not True)
+        say('Negatives : %d of %d caught over %d recording(s)%s' % (
+            len(neg_out) - len(missed), len(neg_out), len(list(a.rzx or [])),
+            '; not caught or never reached: %s' % ', '.join(missed) if missed else ''))
+        ok = ok and not missed
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
