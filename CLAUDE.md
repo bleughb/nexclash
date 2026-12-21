@@ -66,9 +66,9 @@ version; tools/sjasmplus/README.md). Maintainers: docs/MAINTAIN.md.
 - Speed: every simulator a verifier builds per event comes from `simpool.machine(Sim, mem, regs,
   slot)` (~3 ms each, more than the code it runs). Profile before guessing: `python -m cProfile -s
   tottime nexclash.py auto ... --quick 300 | head -30`.
-- Ask the user before decisions that change what they see (figures, colours, anything left on the
-  ULA): the stage-1 question; a new one later (a figure the first recording never showed) gets its
-  own question - never decide it.
+- Ask the user before decisions that change what they see (figures, colours, what stays on the
+  ULA): the stage-1 question; a later one (a figure the first recording missed) gets its own. In
+  bulk mode standing answers decide.
 - Existing builds stay byte-identical (docs/REFACTOR.md): a verified stamp follows the output MD5s,
   so a shared change costs rebuilds, not replays (records.py) - put helpers in shared modules, never
   copy or import them game-to-game. Shared changes need `python selftest.py --canary`; docs use

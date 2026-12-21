@@ -959,8 +959,8 @@ def _a0_verdict(ctx):
     if decision.lower().startswith('not suitable'):
         extra = ''
         adds = ((_bulk(ctx) or {}).get('keys') or {}).get(bulkmode.A0_KEYS['conversion adds'])
-        if adds and (js.get('clash') or {}).get('word') == 'NONE':
-            return ('bulk: the standing answers say what a conversion adds when there is no clash (`%s: %s`), so "%s" is not a stop: '
+        if adds:      # any game can be improved (owner, 2026-12-20): no clash or no moving figure is no drop in bulk mode
+            return ('bulk: the standing answers say what a conversion adds (`%s: %s`), so "%s" is not a stop: '
                     'rewrite the `- Decision:` line in games/%s.md as `- Decision: suitable: <the conversion: %s> (standing answers)`, '
                     'then check again' % (bulkmode.A0_KEYS['conversion adds'], adds, decision[:80], ctx['slug'], adds))
         if (js.get('clash') or {}).get('word') == 'NONE':
@@ -5372,8 +5372,16 @@ def selfcheck_user():
                 got = 'NEED ' + str(e)
             finally:
                 globals()['_bulk'] = saved_bulk
-            want(('rewrite the `- Decision:` line' in (got or '') and 'SD save, pause menu' in got and not got.startswith('NEED')) == has
-                 and (has or (got or '').startswith('NEED')), 'conversion adds, clash %s: %r' % (word, got))
+            want('rewrite the `- Decision:` line' in (got or '') and 'SD save, pause menu' in got and not got.startswith('NEED'),
+                 'conversion adds, clash %s (any game is improved): %r' % (word, got))
+            globals()['_bulk'] = lambda ctx: {'keys': {'Effects': 'left as the original'}}   # negative: no `Conversion adds` line
+            try:
+                got = _a0_verdict({'slug': 'zed', 'rundir': tmp, 'run': {'rzx': 'x'}})
+            except Need as e:
+                got = 'NEED ' + str(e)
+            finally:
+                globals()['_bulk'] = saved_bulk
+            want((got or '').startswith('NEED Decision: not suitable'), 'bulk without Conversion adds, clash %s, did not stop: %r' % (word, got))
         # (e) the hand-in's coverage: who played, frames, rooms, what was never seen; journaled once per change
         json.dump({'frames': 1234, 'clash': {'word': 'NONE'}}, open(os.path.join(tmp, 'survey', 'survey.json'), 'w'))
         json.dump({'sites': [{'site': 0xA08C, 'target': 0xAB3B, 'level': 'none'}, {'site': 0xA100, 'target': 0xAB3B, 'level': 'machine-played'}]},
