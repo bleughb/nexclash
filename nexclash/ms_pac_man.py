@@ -27,6 +27,14 @@ ALT, ALT_BODY = S('local.alt.frame'), S('local.alt.body')
 FIRST, TABLE = S('local.figure.first'), S('figure.table')
 FREEZES = {S('local.freeze.%s' % n): (n, S('local.freeze.%s.body' % n), k) for n, k in
            (('ghost', 'g'), ('death', 'd'), ('fruit', 'f'), ('flash', 'x'))}
+# The delay hooks: sprites off, then the displaced CALL done by hand; they stop at the callee's entry, one return
+# address deeper (END_SP).
+DELAY, FLASH_WAIT = S('local.delay.body'), S('local.delay.flash.wait')
+DELAYS = {S('local.delay.%s' % n): (n, b, k) for n, b, k in
+          (('text_a', DELAY, 'h'), ('text_b', DELAY, 'i'), ('maze4', DELAY, 'w'), ('pause', DELAY, 'p'),
+           ('flash0', FLASH_WAIT, 'y'))}
+FREEZES.update(DELAYS)
+END_SP = {v[2]: 2 for v in DELAYS.values()}   # not-address: bytes of the return address the hook pushed
 HIDES = {MAZE: 'maze', ALT: 'alt', **{a: v[0] for a, v in FREEZES.items()}}
 HIDE_KIND = {MAZE: 'm', ALT: 'a', **{a: v[2] for a, v in FREEZES.items()}}
 HIDE_ENDS = dict({'m': MAZE_BODY, 'a': ALT_BODY}, **{v[2]: v[1] for v in FREEZES.values()})
@@ -245,9 +253,10 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0):
     f = []
     sp0 = R[12]
     ends = _ends(kind)
+    spe = (sp0 - END_SP.get(kind, 0)) & 0xFFFF   # not-address: size, mask or offset
 
     def stop(r):
-        return r[24] in ends and r[12] == sp0
+        return r[24] in ends and r[12] == spe
     o = bytearray(mem)
     so = machine(Sim, o, list(R), 'o', copy=True)
     if not _run(so, stop):

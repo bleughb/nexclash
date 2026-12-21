@@ -28,6 +28,7 @@ REC_STEP  EQU 32                                ; not-address: figure record siz
 DELTA_L   EQU 5                                 ; not-address: R correction of the loop-back path
 DELTA_C   EQU 7                                 ; not-address: R correction of the commit path
 DELTA_H   EQU 17                                ; not-address: R correction of the two hide hooks
+DELTA_K   EQU 19                                ; not-address: R correction of the delay hooks
 HLIB_IFF_FIXED_R EQU 1
 
         INCLUDE "lib/hlib_speed.asm"
@@ -496,6 +497,122 @@ e_flash: push af
 .off:   pop af
         ld de,0x5800                            ; the displaced instruction
         jp SITE_LOCAL_FREEZE_FLASH_BODY
+
+; The delays with interrupts off and no handler after a screen draw (3 x 65535 loop at the delay routine, which is never
+; hooked: its DJNZ target lies inside a JP's bytes): every figure sprite off and bank 5 shown, then the CALL done by hand
+; (PUSH HL / LD HL,return / EX (SP),HL / JP) so the hook stops at the routine's entry with the original's stack.
+; M1 after LD R,A: POP BC, POP AF, JP PE, JR or EI, POP AF, PUSH HL, LD HL, EX (SP),HL, JP = 9 (+ LD B,3 in e_flash0);
+; the original reaches the entry with R0 + 1 (CALL; + LD B,3): delta 19.
+e_text_a: push af
+        HLIB_IFF_DI
+        push af
+        ld a,r
+        or a                                    ; R as a value: its P/V is never used
+        push bc
+        push af
+        call hide_all
+        pop af
+        RADJ DELTA_K
+        ld r,a
+        pop bc
+        pop af
+        jp pe,.on
+        jr .off
+.on:    ei
+.off:   pop af
+        push hl
+        ld hl,SITE_LOCAL_DELAY_TEXT_A + 3                     ; not-address: the caller's return address
+        ex (sp),hl
+        jp SITE_LOCAL_DELAY_BODY
+
+e_text_b: push af
+        HLIB_IFF_DI
+        push af
+        ld a,r
+        or a                                    ; R as a value: its P/V is never used
+        push bc
+        push af
+        call hide_all
+        pop af
+        RADJ DELTA_K
+        ld r,a
+        pop bc
+        pop af
+        jp pe,.on
+        jr .off
+.on:    ei
+.off:   pop af
+        push hl
+        ld hl,SITE_LOCAL_DELAY_TEXT_B + 3                     ; not-address: the caller's return address
+        ex (sp),hl
+        jp SITE_LOCAL_DELAY_BODY
+
+e_maze4: push af
+        HLIB_IFF_DI
+        push af
+        ld a,r
+        or a                                    ; R as a value: its P/V is never used
+        push bc
+        push af
+        call hide_all
+        pop af
+        RADJ DELTA_K
+        ld r,a
+        pop bc
+        pop af
+        jp pe,.on
+        jr .off
+.on:    ei
+.off:   pop af
+        push hl
+        ld hl,SITE_LOCAL_DELAY_MAZE4 + 3                     ; not-address: the caller's return address
+        ex (sp),hl
+        jp SITE_LOCAL_DELAY_BODY
+
+e_pause: push af
+        HLIB_IFF_DI
+        push af
+        ld a,r
+        or a                                    ; R as a value: its P/V is never used
+        push bc
+        push af
+        call hide_all
+        pop af
+        RADJ DELTA_K
+        ld r,a
+        pop bc
+        pop af
+        jp pe,.on
+        jr .off
+.on:    ei
+.off:   pop af
+        push hl
+        ld hl,SITE_LOCAL_DELAY_PAUSE + 3                     ; not-address: the caller's return address
+        ex (sp),hl
+        jp SITE_LOCAL_DELAY_BODY
+
+e_flash0: push af
+        HLIB_IFF_DI
+        push af
+        ld a,r
+        or a                                    ; R as a value: its P/V is never used
+        push bc
+        push af
+        call hide_all
+        pop af
+        RADJ DELTA_K
+        ld r,a
+        pop bc
+        pop af
+        jp pe,.on
+        jr .off
+.on:    ei
+.off:   pop af
+        ld b,3                                  ; the displaced LD B,3
+        push hl
+        ld hl,SITE_LOCAL_DELAY_FLASH0 + 5                     ; not-address: the caller's return address
+        ex (sp),hl
+        jp SITE_LOCAL_DELAY_FLASH_WAIT
 
 hide_all:
         nextreg 0x69,0                          ; ULA shows bank 5 again (the game's own screen)
