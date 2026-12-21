@@ -793,6 +793,18 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     return items, lines
 
 
+NOT_REACHED = ('the before side never ran the `Pace pass`', NO_PLAY, 'the sprite build showed no sprite at any moment')
+
+
+def not_reached(items):
+    """A230: the look's moments reached no figures (start keys that never leave the title or never bring a figure on screen):
+    every fault is one of NOT_REACHED, or the unmeasured pace beside one. -> the first such fault, else None. `check` counts
+    no attempt on it and asks for start keys (tools/runner.py)."""
+    faults = [t for k, _ in LOOK_ITEMS for t in items.get(k, ())]
+    hit = [t for t in faults if t.startswith(NOT_REACHED)]
+    return hit[0] if hit and all(t in hit or t.startswith('pace not measured') for t in faults) else None
+
+
 def checklist_text(items, see_through=False, na=()):
     """na: items not applicable (NO_SPRITE_NA for a no-sprite route); one that holds a fault still shows FAIL."""
     return 'LOOK CHECKLIST: ' + '; '.join('%s %s' % (k, 'FAIL' if items.get(k) else 'n/a' if k in na else 'pass')
@@ -1192,7 +1204,6 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
     build against the original in the emulator meter (`python -m nexclash.pace`, headless JNext: $NEXCLASH_JNEXT or jnext on
     PATH, $NEXCLASH_JNEXT_CARD; docs/CHECKS.md). Writes FOLDER/pace/emulator.json {ratio, why}; never fails (a report).
     meter: the pace meter's main (tests pass a fake)."""
-    import shutil
     path = os.path.join(rundir, EMU_JSON)
 
     def put(ratio, why, **extra):
@@ -1220,9 +1231,8 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
     except (OSError, ValueError, AttributeError):
         pass
     if meter is None:
-        if not (os.environ.get('NEXCLASH_JNEXT') or shutil.which('jnext')) or not os.path.isfile(os.environ.get('NEXCLASH_JNEXT_CARD') or ''):
-            return put(None, 'no emulator: set NEXCLASH_JNEXT (or put jnext on PATH) and NEXCLASH_JNEXT_CARD (a NextZXOS card image; '
-                             'docs/CHECKS.md), then run check again')
+        if emu_missing():
+            return put(None, emu_missing())
         from nexclash import pace as meter_mod
         meter = meter_mod.main
     out = os.path.join(rundir, 'pace', 'emulator')
@@ -1247,6 +1257,71 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
             why = 'no result'
         return put(None, 'the emulator meter: %s (FOLDER/pace/emulator)' % why[:200])
     return put(ratio, None, build=sprites[0], original=os.path.basename(str(snapshot)), **md5s)
+
+
+EMU_UNSET = 'no emulator: set'
+
+
+def emu_missing():
+    """None when the emulator meter can run (NEXCLASH_JNEXT or jnext on PATH, and NEXCLASH_JNEXT_CARD naming a file), else
+    the line that says which is unset (`check` refuses to count an attempt on it: tools/runner.py)."""
+    import shutil
+    miss = [n for n, ok in (('NEXCLASH_JNEXT (or jnext on PATH)', os.environ.get('NEXCLASH_JNEXT') or shutil.which('jnext')),
+                            ('NEXCLASH_JNEXT_CARD (a NextZXOS card image)', os.path.isfile(os.environ.get('NEXCLASH_JNEXT_CARD') or '')))
+            if not ok]
+    return ('%s %s (docs/CHECKS.md), then run again' % (EMU_UNSET, ' and '.join(miss))) if miss else None
+
+
+REACH_UPDATES = 150          # precheck: passes of the `Pace pass` the short emulator run asks for (it stops there)
+REACH_FRAMES = 3000          # ... at most this many frames after the start keys
+REACH_LEAST = 0.5            # the build's passes against the original's below this: it stalls in the emulator
+
+
+def jnext_reach(snapshot, nex, start='', keys=None, at='', out='.', updates=REACH_UPDATES, frames=REACH_FRAMES, meter=None):
+    """precheck: a short emulator meter run (headless JNext, nexclash.pace) of the original and one build with the notes'
+    `Pace start` / `Pace keys`, keyed to the `Pace pass`. Did play start, and how many passes went by on each side?
+    -> {'original': {passes, first, before_start}, 'build': {...}, 'ratio', 'problems': [...], 'warnings': [...]}.
+    first: the frame of the first pass (from the program's start); before_start: passes before the last start key ends
+    (a pass that runs on the title too). meter: the pace meter's main (tests pass a fake). Raises ValueError on bad keys."""
+    from nexclash import jnext as J, pace as P
+    prof = emu_profile(start, keys, at)
+    got = {'problems': [], 'warnings': [], 'ratio': None}
+    if not prof.get('probe'):
+        got['problems'].append('no `Pace pass`: the reach probe counts passes of it')
+        return got
+    last = max([f + d for f, _, d in prof['start']] or [0])
+    os.makedirs(out, exist_ok=True)
+    pj = os.path.join(out, 'profile.json')
+    with open(pj, 'w', encoding='utf-8') as f:
+        json.dump(prof, f, indent=1)
+    (meter or P.main)([str(nex), '--original', str(snapshot), '--profile', pj, '-o', out, '--updates', str(updates),
+                       '--max-frames', str(prof.get('play_from', last) + frames)])
+    for tag, prog in (('original', snapshot), ('build', nex)):
+        try:
+            us = P.load(os.path.join(out, tag))[0]
+        except OSError:
+            us = []
+        off = J.start_frame(str(prog))
+        got[tag] = {'passes': len(us), 'first': us[0]['F'] - off if us else None,
+                    'before_start': sum(1 for r in us if r['F'] - off < last)}
+    try:
+        got['ratio'] = emu_ratio(json.load(open(os.path.join(out, 'pace.json'), encoding='utf-8')).get('result'))
+    except (OSError, ValueError, AttributeError):
+        pass
+    o, b = got['original'], got['build']
+    if not o['passes']:
+        got['problems'].append('the original never ran 0x%04X in JNext (%d frames after the start keys): the start keys do not reach '
+                               'play there; fix `- Pace start:`' % (J.num(prof['probe']), frames))
+    if not b['passes']:
+        got['problems'].append('%s never ran 0x%04X in JNext: it does not reach play on the emulator' % (os.path.basename(str(nex)),
+                                                                                                       J.num(prof['probe'])))
+    elif o['passes'] and b['passes'] < REACH_LEAST * o['passes']:
+        got['problems'].append('%s ran 0x%04X %d times against the original\'s %d in JNext: it stalls on the emulator'
+                               % (os.path.basename(str(nex)), J.num(prof['probe']), b['passes'], o['passes']))
+    if o['before_start'] and last:
+        got['warnings'].append('0x%04X already runs before the last start key (%d passes before frame %d): the meter counts title '
+                               'passes too; a pass that runs only in play measures play' % (J.num(prof['probe']), o['before_start'], last))
+    return got
 
 
 def _md5(path):
@@ -1329,7 +1404,7 @@ def game_row(folder, root, answer_ok=None):
         state, why = 'pass', 'every stage passed'
     elif run.get('parked'):
         state, why = 'parked', run['parked']
-    elif last.get('result') in ('FAIL', 'KILLED', 'TOOLKIT FAULT'):
+    elif last.get('result') in ('FAIL', 'KILLED', 'TOOLKIT FAULT', 'NOT COUNTED'):
         state, why = 'fail', last.get('line') or ''
     elif last.get('result') == 'NEEDS HUMAN':
         state, why = 'needs owner', last.get('line') or ''

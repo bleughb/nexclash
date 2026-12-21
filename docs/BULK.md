@@ -51,6 +51,13 @@ that neither `Design asks` nor a standing answer covers (not a negated one: "no 
 
 ## The bulk look (B2)
 
+Before B2's counted `check`, run `python tools/runner.py -d FOLDER precheck` (free: no attempt, mark, flag or notes line;
+`--verify` first runs the 20000-frame quick verify, `--nex FILES` checks other files): one line per step for FOLDER/out's build: the
+dry runs, a short JNext reach probe of every .nex (passes of `Pace pass` after the notes' start keys; JNext unset: said, a fail
+for 128K), the pace and the look's checklist. Bulk `check` exits 6, NOT COUNTED, when no precheck passed on the record's .nex
+MD5s with the same `Pace start` / `Pace keys` / `Pace pass`, when a 128K game's JNext is unset, when the look's moments reached no
+figure (start keys needed), or on an exception in the toolkit or the engine with no FAIL verdict before it.
+
 B2 runs these steps in order. A dry run (`python tools/runner.py -d FOLDER dryrun`, free) first: after the notes' `- Pace start:`
 keys (`SPACE then ENTER`, `K:FIRE then 0` for Kempston fire, or `5-9:ENTER; 40-47:ENTER`) the `- Pace pass:` address (0xA432
 or A432) must run often on the original, and later on the build. A missing line or a failed dry run is a FAIL with its reason
