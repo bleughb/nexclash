@@ -1,0 +1,40 @@
+{
+ "id": "lesson.cell-sampled-colours-flicker",
+ "kind": "pitfall",
+ "claim": "A sprite coloured from the screen cell under it at run time changes colour as it moves across cells and looks like flicker on hardware; give each figure type one fixed colour (the player dark white) and an outline of one colour.",
+ "limit": "Where the game itself writes a figure's own colours (a colour byte per figure) the sprite may follow them: `- Figure colours: game: <evidence>`. Figures are matched by shape between the look moments, so an animation frame is checked only against itself.",
+ "evidence": [
+  {
+   "game": "docs/BULK.md",
+   "text": "Owner, 2026-12-22, after hardware tests of Sir Fred, Hudson Hawk, Mikie and Terramex: the main character changes colours; the rule that allowed it (Default 4 as the colour the original shows, 2026-12-19) is replaced by one fixed colour per figure type.",
+   "quote": "main character changes colours, fix the rule that allowed this please",
+   "shown_on": "hardware"
+  },
+  {
+   "game": "games/deathchase_1983_micromega_16k.md",
+   "text": "A Default 4 written under the old rule: the figure sprite's colour comes from the attribute byte at the hook, the cell's own ink where the drawer leaves it unpainted.",
+   "quote": "from the attribute byte at the hook",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "enforced_by": [
+  "tools/bulkmode.py colour_changes",
+  "tools/bulkmode.py outline_problems",
+  "tools/bulkmode.py attribute_squares",
+  "tools/bulkmode.py default4_problem"
+ ],
+ "words": [
+  "colour",
+  "flicker",
+  "cell",
+  "attribute",
+  "fixed colour",
+  "outline",
+  "Default 4",
+  "dark white"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0"
+}

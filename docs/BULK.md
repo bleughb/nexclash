@@ -30,7 +30,7 @@ Written by the owner, in their words, dated. The runner never writes or changes 
     - Standing answers: 2026-12-19, <words, read as an A1 answer: "defaults", or "defaults, change 4 to ...">
     - Effects: <bullets, explosions, beams: what to do>
     - See-through: <not read per game since 2026-12-21: solid is the default, see-through a per-game A1 setting, below>
-    - Outlines: <no | yes, ...>              (no line: no outline pixels allowed)
+    - Outlines: <no | yes, ...>              (no line: allowed, the rule below; `no`: no outline pixels)
     - Colour differs: <a figure whose data colour differs from its on-screen colour>
     - Colour none: <a figure with no colour of its own>
     - Unconvertible: <what the hooks cannot convert>
@@ -76,7 +76,7 @@ a it reached play; b the same room or area (figure cells left out); c every figu
 transparent pixel enclosed by one figure's own sprites, `bulkmode.mask_holes`, counted only where the original draws its figure there, `bulkmode.original_figure_holes`: a gap between two touching figures is none; a surround only where the figure would not stand out, `bulkmode.missing_surround`:
 a figure whose ink is the paper's own colour, or whose ink meets its own colour over more than a tenth of its edge (the
 paper, or scenery ink or a sprite where the original shows another colour: the original's mask kept them apart), needs the
-game's own mask surround in the paper colour, or with no mask a 1-pixel outline from the shape, `nexclash/figoutline.outline`;
+game's own mask surround, or with no mask a 1-pixel outline from the shape (every outline: the rule below, `bulkmode.outline_problems`);
 ink against a contrasting colour needs none, and touching the same colour where the original does too is the original's
 look; a game set `- See-through: yes: <evidence>` in its Patch plan instead has the pixels
 through its figures show what the original shows), no other outline the answers did not ask for; d the front figure hides the back
@@ -108,6 +108,39 @@ batch look; `batch-report` writes `batch_report.md` (stage, result, reason, pace
 
 In bulk mode every NEEDS HUMAN stop (exit 2, e.g. A0 asking for keys) is also written to FOLDER/QUESTIONS.md; the exit code is
 unchanged.
+
+## Figure colours, outlines and items (owner, 2026-12-22)
+
+The owner's words, after testing on hardware: "preliminary monty plays well. rebelstar plays well (all versions), Sir Fred ,
+main character changes colours, fix the rule that allowed this please AND the border is too thick."; "hudson hawk works,
+BUT, i dislike the sprites changing colours. sprite should stay 1 colour only, for the main player, this should be the dark
+white colour. for other items, a single colour only (unless the game provides varying colours)"; "Mikie - The outlines you
+have chosen are overly thick and go counter to previous ''up down left right'' pixels only, no diagonals. Outlines should
+always stay a single colour, lets try dark white here."; "and NO to outline rule....(outlines are tricky and aesthetic,
+generally YES, when sprites are single colour)"; about Pogo: "the original game has a clever transparency effect which
+should be maintained, for pogo, only an outline is really needed to improve play."; "Terramex Sprites has the same issue of
+character changing colours. Also for this one, (and every other game) - all the other items shouldn't have attribute squares
+....The colour can be contained within their outlines."
+
+It replaces Default 4's colour as "the colour the original shows" (2026-12-19), which builds read from the screen cell
+under each figure at run time, so figures flickered colour as they moved:
+
+- Colour: one fixed colour per figure, chosen once, never sampled from the screen at run time. The main player's body is
+  dark white (Spectrum white, not bright); each other figure type gets one colour. A figure follows varying colours only
+  where the game itself writes that figure's own colours: `- Figure colours: game: <evidence>` (`by type: <evidence>` where
+  two types share one shape in their own fixed colours).
+- Items (pickups, objects, enemies, anything drawn over the scenery) carry their colour inside their own shape and outline,
+  as sprites with a fixed colour, never as attribute squares. One the hooks cannot convert: `- Attribute squares: kept:
+  <reason and evidence>`.
+- Outlines: on by default when the sprites are single colour; 1 pixel, only the up / down / left / right neighbours of the
+  figure (no diagonals), one fixed colour. A game whose original has its own see-through effect keeps it, with an outline only.
+
+Enforced: A1 and B1 fail a `- Default 4:` line that reads the colour from the screen (`bulkmode.default4_problem`); the bulk
+look fails item c on an outline pixel that touches its figure only diagonally, a second ring or a second outline colour
+(`outline_problems`), item f on one figure shape in two body colours at one moment or between moments (`colour_changes`), and
+item g on a cell under a sprite whose attribute differs from its figure-free value at another moment of the same room, or a
+square left behind (`attribute_squares`). Limits: figures are matched by shape (an animation frame is its own shape); an item
+that never moves, or one drawn only on the ULA, is not seen by item g.
 
 ## Check marks and the beta release
 
