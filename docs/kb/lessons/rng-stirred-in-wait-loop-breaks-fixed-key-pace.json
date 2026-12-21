@@ -1,0 +1,27 @@
+{
+ "id": "lesson.rng-stirred-in-wait-loop-breaks-fixed-key-pace",
+ "kind": "pitfall",
+ "claim": "When a game calls its random generator from its frame-wait loop, any hook time changes the random sequence, so a fixed-key pace run meets a different game; compare the pass rate frame by frame before reading the ratio as a slowdown.",
+ "evidence": [
+  {
+   "game": "games/mikie.md",
+   "text": "Mikie calls its random generator 0x7621 from the frame-wait loop (0xA12B, about 17 calls a frame); with the hooks the count per frame drops from the first plot, the random bytes differ, and the converted run loses a life at frame 1,446: pace 0.90 with an equal plot rate until then.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "pace",
+  "random generator",
+  "wait loop",
+  "fixed keys",
+  "divergence",
+  "pass rate"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8",
+ "stage": [
+  "B2"
+ ]
+}

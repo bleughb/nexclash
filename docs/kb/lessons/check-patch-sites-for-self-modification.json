@@ -20,6 +20,11 @@
    "text": "the planned commit site, the three NOPs at 0x86B4, is rewritten by the game itself (it writes CALL 0x8D5D there for a one-shot redraw), so a hook placed there would be overwritten. The commit hook moved to the CALL of the queue reset (0x86B7).",
    "quote": "the planned commit site, the three NOPs at 0x86B4, is rewritten by the game itself (it writes CALL 0x8D5D",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/mikie.md",
+   "text": "Mikie's figure plotter has a second mode: an entry before it rewrites the shift-table operand, the IY chain and two shift opcodes, so the same exit plots another window of the graphic; the exit hook reads the operand and shows no sprite in that mode (1,694 plots in the whole recording).",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
