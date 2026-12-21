@@ -1,0 +1,180 @@
+{
+ "game": "Mercenary: Escape from Targ (Novagen, 1987, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.line.q1",
+   "addr": "0xBD80",
+   "bytes": "3a604395cdc8c37d",
+   "mask": "ffffffffffffffff",
+   "note": "line quadrant 1: y+1 each step, x-1 on the carry, stops left of x 0; entered by PUSH DE / RET from the dispatcher (E = x, L = y, E' = slope), its first instruction LD A,(end). Patched: JP to the line hook, which plots the same pixels on Layer 2 and does the displaced load"
+  },
+  {
+   "name": "local.line.q2",
+   "addr": "0xC201",
+   "bytes": "3a5f4393cdc8c309",
+   "mask": "ffffffffffffffff",
+   "note": "line quadrant 2: x+1, y+1 on the carry, stops below row 111; entered by PUSH DE / RET from the dispatcher (E = x, L = y, E' = slope), its first instruction LD A,(end). Patched: JP to the line hook, which plots the same pixels on Layer 2 and does the displaced load"
+  },
+  {
+   "name": "local.line.q3",
+   "addr": "0xC246",
+   "bytes": "3a604395cdc8c37d",
+   "mask": "ffffffffffffffff",
+   "note": "line quadrant 3: y+1, x+1 on the carry, stops right of x 207; entered by PUSH DE / RET from the dispatcher (E = x, L = y, E' = slope), its first instruction LD A,(end). Patched: JP to the line hook, which plots the same pixels on Layer 2 and does the displaced load"
+  },
+  {
+   "name": "local.line.q4",
+   "addr": "0xC287",
+   "bytes": "3a5f43577b92cdc8",
+   "mask": "ffffffffffffffff",
+   "note": "line quadrant 4: x-1, y+1 on the carry, stops below row 111; entered by PUSH DE / RET from the dispatcher (E = x, L = y, E' = slope), its first instruction LD A,(end). Patched: JP to the line hook, which plots the same pixels on Layer 2 and does the displaced load"
+  },
+  {
+   "name": "local.line.q5",
+   "addr": "0xC2CE",
+   "bytes": "3a5f43577b92cdc8",
+   "mask": "ffffffffffffffff",
+   "note": "line quadrant 5: x-1, y-1 on the carry, stops above row 0; entered by PUSH DE / RET from the dispatcher (E = x, L = y, E' = slope), its first instruction LD A,(end). Patched: JP to the line hook, which plots the same pixels on Layer 2 and does the displaced load"
+  },
+  {
+   "name": "local.line.q6",
+   "addr": "0xC30B",
+   "bytes": "3a6043577d92cdc8",
+   "mask": "ffffffffffffffff",
+   "note": "line quadrant 6: y-1, x-1 on the carry, stops left of x 0; entered by PUSH DE / RET from the dispatcher (E = x, L = y, E' = slope), its first instruction LD A,(end). Patched: JP to the line hook, which plots the same pixels on Layer 2 and does the displaced load"
+  },
+  {
+   "name": "local.line.q7",
+   "addr": "0xC34C",
+   "bytes": "3a6043577d92cdc8",
+   "mask": "ffffffffffffffff",
+   "note": "line quadrant 7: y-1, x+1 on the carry, stops right of x 207; entered by PUSH DE / RET from the dispatcher (E = x, L = y, E' = slope), its first instruction LD A,(end). Patched: JP to the line hook, which plots the same pixels on Layer 2 and does the displaced load"
+  },
+  {
+   "name": "local.line.q8",
+   "addr": "0xC38D",
+   "bytes": "3a5f4393cdc8c309",
+   "mask": "ffffffffffffffff",
+   "note": "line quadrant 8: x+1, y-1 on the carry, stops above row 0; entered by PUSH DE / RET from the dispatcher (E = x, L = y, E' = slope), its first instruction LD A,(end). Patched: JP to the line hook, which plots the same pixels on Layer 2 and does the displaced load"
+  },
+  {
+   "name": "local.line.setup",
+   "addr": "0xC3C8",
+   "bytes": "3cd9471680d926ffcb25",
+   "mask": "ffffffffffffffffffff",
+   "note": "every quadrant's address set-up: INC A / EXX / LD B,A / LD D,0x80 (count + 1, the fraction a half) / EXX, then the row table; unpatched"
+  },
+  {
+   "name": "local.line.dispatch",
+   "addr": "0xCF6D",
+   "bytes": "085fcb27cb2783c6806f26ba",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the line dispatcher: 5-byte entries at 0xBA80 + 5n (n, quadrant address, end x / end y clips); PUSH DE / RET enters the quadrant; unpatched"
+  },
+  {
+   "name": "local.copy",
+   "addr": "0xC455",
+   "bytes": "3e0e21e6b311434008d5eda0",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the copy of the back buffer to the screen: LD A,14 / LD HL,buffer top / LD DE,0x4043, 112 rows of 26 LDI, flipped. Patched: JP to the copy hook, which runs the copy at 28 MHz from +5 and swaps the Layer 2 buffers after it"
+  },
+  {
+   "name": "local.lift.copy",
+   "addr": "0xC437",
+   "bytes": "2a7bdd7cfe0dca5dcafe08d0",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the copy's lift path (taken while the lift flag is set): partial copies or none; unpatched (Layer 2 hidden)"
+  },
+  {
+   "name": "local.clear",
+   "addr": "0xCAD8",
+   "bytes": "3e023272cc3e90082100b422",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the view clear: LD A,2 / LD (0xCC72),A / LD A,0x90 ..., then the horizon or underground fill. Patched: JP to the clear hook (the back Layer 2 buffer's lines removed), which does the displaced 5 bytes"
+  },
+  {
+   "name": "local.horizon.fill",
+   "addr": "0xCC7E",
+   "bytes": "d5d5d5d5d5d5d5d5",
+   "mask": "ffffffffffffffff",
+   "note": "the fill: PUSH DE runs from 0xB400 down; unpatched"
+  },
+  {
+   "name": "local.main.loop",
+   "addr": "0xC4DE",
+   "bytes": "cd2af7cdf4ef3a5d43b7ca44",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the main loop: CALL 0xF72A / CALL 0xEFF4 / LD A,(underground) ... (underground 0xC4EB, outdoors 0xC544 / 0xC559). Patched: the first CALL goes to the main hook"
+  },
+  {
+   "name": "local.main.first",
+   "addr": "0xF72A",
+   "bytes": "3a9e42b7c02a",
+   "mask": "ffffffffffff",
+   "note": "the main loop's first routine (LD A,(0x429E) / OR A / RET NZ ...); the main hook jumps here"
+  },
+  {
+   "name": "local.buffer.top",
+   "kind": "value",
+   "value": "0xB3E6",
+   "note": "the back buffer: row y at this address - 26y, 112 rows"
+  },
+  {
+   "name": "local.var.clear.mode",
+   "kind": "value",
+   "value": "0xCC72",
+   "note": "the byte the clear's displaced LD (nn),A writes"
+  },
+  {
+   "name": "local.var.end.x",
+   "kind": "value",
+   "value": "0x435F",
+   "note": "the line stop on x (quadrants 2, 4, 5, 8)"
+  },
+  {
+   "name": "local.var.end.y",
+   "kind": "value",
+   "value": "0x4360",
+   "note": "the line stop on y (quadrants 1, 3, 6, 7)"
+  },
+  {
+   "name": "local.var.underground",
+   "kind": "value",
+   "value": "0x435D",
+   "note": "not 0: underground (the main loop takes 0xC4EB)"
+  },
+  {
+   "name": "local.var.room.colour",
+   "kind": "value",
+   "value": "0x462D",
+   "note": "the room's attribute; its PAPER is the colour the original's lines show underground"
+  },
+  {
+   "name": "local.var.lift",
+   "kind": "value",
+   "value": "0xDD7A",
+   "note": "not 0: a lift moves (the copy takes its lift path)"
+  },
+  {
+   "name": "local.var.effect",
+   "kind": "value",
+   "value": "0x40DF",
+   "note": "not 0: the effect count runs (the copy returns at once)"
+  },
+  {
+   "name": "local.var.draw.mode",
+   "kind": "value",
+   "value": "0xBDA4",
+   "note": "the draw mode byte the game rewrites: 0x10 solid, 0x05 dotted"
+  },
+  {
+   "name": "local.var.random",
+   "kind": "value",
+   "value": "0xC73E",
+   "note": "LD A,R: the game reads R for random numbers"
+  }
+ ]
+}
