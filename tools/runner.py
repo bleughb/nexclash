@@ -2642,10 +2642,10 @@ PACE_FIX_STEP = ('bulk: a pace below the %.2f minimum is a fix this run makes, n
                  'FOLDER/pace/PACE.txt (28 MHz hooks, routine-level pace windows padded to the original\'s time, caches; the overall '
                  'frame timing kept) and check again; still short after %d builds: `- Speed revisit:` with the pace, on to the look'
                  % (bulkmode.PACE_MIN, bulkmode.PACE_FIX_ROUNDS))
-LOOK_BULK_STEP = ('bulk: the look judged by the agent, never the owner: the checklist a-g (%s) measured on the plain and sprite '
+LOOK_BULK_STEP = ('bulk: the look judged by the agent, never the owner: the checklist a-%s (%s) measured on the plain and sprite '
                   'builds at the same moments, then one `- Look moment K:` line per moment from the pictures; a failing item is a '
                   'fault the run fixes (counted), a pass writes `- Look: agent-judged ...` (defer-to-owner) and the look owed for B3'
-                  % '; '.join('%s %s' % kv for kv in bulkmode.LOOK_ITEMS))
+                  % (bulkmode.LOOK_ITEMS[-1][0], '; '.join('%s %s' % kv for kv in bulkmode.LOOK_ITEMS)))
 
 
 def _b2_pace_fix(ctx):
@@ -5044,7 +5044,7 @@ def selfcheck_bulk():
         text = open(notes, encoding='utf-8').read()
         want(got is None and look_owed(text) and 'pace 0.97 (emulator)' in _note_line(text, bulkmode.OWED)
              and bulkmode.agent_judged(_note_line(text, 'Look')) and bulkmode.DEFER in _note_line(text, 'Look')
-             and 'checklist a-g passed (a, b, c, d, e, f, g)' in _note_line(text, 'Look'),
+             and 'checklist a-h passed (a, b, c, d, e, f, g, h)' in _note_line(text, 'Look'),
              'bulk B2: an emulator-measured pace did not give the agent-judged look: %r %s' % (got, text[-300:]))
         # the same lines for a new build are not a look at it
         open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'y')
