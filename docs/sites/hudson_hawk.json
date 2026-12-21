@@ -1,0 +1,84 @@
+{
+ "game": "hudson_hawk",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xA585",
+   "bytes": "f57e2330088787",
+   "mask": "ffffffffffffff",
+   "note": "the plot core every figure goes through (hero 0xA4A1, objects 0xA797 from 0xA6E7, item 0xA3C8): PUSH AF (carry = mirror) / LD A,(HL) ... builds the (mask, graphic) pair buffer. Not patched: the hook sits at local.plot.ready"
+  },
+  {
+   "name": "local.plot.ready",
+   "addr": "0xA62C",
+   "bytes": "f121005ed1da72a6",
+   "mask": "ffffffffffffffff",
+   "note": "the core after the pair buffer is built and bank 7 paged (CALL at 0xA629): POP AF / LD HL,pairs / POP DE / JP C,mirror path. Patched: the first 4 bytes (POP AF / LD HL,pairs) become JP e_plot (makes the figure's sprites, then runs the two and comes back at +4)"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0xA650",
+   "bytes": "12c355a6",
+   "mask": "ffffffff",
+   "note": "the normal store: LD (DE),A / JP 0xA655 ((screen AND mask) OR graphic, columns 4-27). Patched: the LD (DE),A becomes LD A,(DE) (7 T, a read of the same byte; A is reloaded at 0xA64C or 0xA65C before use)"
+  },
+  {
+   "name": "local.plotter.write_mirror",
+   "addr": "0xA6A0",
+   "bytes": "12c3a5a6",
+   "mask": "ffffffff",
+   "note": "the mirror path's store (bytes reversed through mask.table, columns E - k): LD (DE),A / JP 0xA6A5. Patched as plotter.write (A is reloaded at 0xA683 or 0xA6AC before use)"
+  },
+  {
+   "name": "local.flip.entry",
+   "addr": "0x9EBC",
+   "bytes": "3ad370ee0132d370",
+   "mask": "ffffffffffffffff",
+   "note": "the screen flip (11 CALLs, the main loop's at 0x8C31): LD A,(shown) / XOR 1 / LD (shown),A ... OUT (C),A to 7FFD at 0x9ED4. Patched: the LD A,(shown) becomes JP e_commit (shows the sprites made since the last flip, hides the last flip's, then runs the LD and comes back at +3)"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x9ED7",
+   "bytes": "3e07cda69e210060",
+   "mask": "ffffffffffffffff",
+   "note": "the clean play-area buffer 0x6000-0x6D7F to the screen not on show (LDI runs, columns 4-27, rows 0-127): the scenery the figures are masked into. Not patched"
+  },
+  {
+   "name": "mask.table",
+   "addr": "0x5D00",
+   "kind": "data",
+   "bytes": "008040c020a060e0",
+   "mask": "ffffffffffffffff",
+   "note": "byte-reverse table (256 bytes) the mirror path reads for mask and graphic"
+  },
+  {
+   "name": "local.plot.pairs",
+   "kind": "value",
+   "value": "0x5E00",
+   "note": "the core's pair buffer: width bytes, rows, then (width + 1) x rows pairs of (AND mask, graphic), the shift applied"
+  },
+  {
+   "name": "local.screen.shown",
+   "kind": "value",
+   "value": "0x70D3",
+   "note": "bit 0: the screen on show (1 = bank 7, so the hidden one is bank 5 at 0x4000; 0 = the hidden one is bank 7 at 0xC000, paged by the core at 0xA627)"
+  },
+  {
+   "name": "start.tail",
+   "addr": "0x5B01",
+   "kind": "data",
+   "bytes": "000000000000000000000000",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the printer buffer: 0x5B01-0x5B80 never read, written or run over the recording (survey; whole-recording scan in games/hudson_hawk.md); the start-up tail goes here"
+  },
+  {
+   "name": "local.hook.state",
+   "kind": "value",
+   "value": "0x5B70",
+   "note": "16 bytes of hook RAM at the end of the untouched printer-buffer run, above the tail's room (max 0x6F bytes): the build writes them zero"
+  }
+ ]
+}
