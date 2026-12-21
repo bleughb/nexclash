@@ -17,6 +17,7 @@ from .detectors import renegade_3_SITES as SITES
 RECORD = 'renegade_3'
 PROFILE = Path(__file__).resolve().parents[1] / 'docs/profiles/renegade_3.json'
 ENHANCED_PROFILE = PROFILE.with_name('renegade_3_enhanced.json')      # 1.1: the Enhanced colour set's hooks
+FIGURES = str(PROFILE.with_name('renegade_3_figures.json'))   # 1.2: the default figures' pens and palette
 START_MD5 = 'c74603710b5b034e7b1529249b37c2fe'      # the recording's start: the menu (SPIN 0.5, SpeedLock 4 tape)
 TAIL_ADDR = 0xBC00                                  # the undo store (write-first); boot_resume puts its bytes back
 TAIL_N = 64
@@ -150,9 +151,10 @@ class Patch:
     tail_addr = TAIL_ADDR
     hook_page_data = b''
 
-    def __init__(self, trainers=(), prof=None, paint=None):
+    def __init__(self, trainers=(), prof=None, paint=None, figures=True):
         self.paint = {k: v for k, v in (paint or {}).items() if k != 'palette'}     # a colour map: Enhanced colours
-        prof = (prof or load_profile(bool(self.paint)))['hooks']
+        self.figures = figures and not self.paint       # 1.2: the default figures (no map; False: the 1.0 build)
+        prof = (prof or load_profile(bool(self.paint or self.figures)))['hooks']
         self.syms = {k: int(v, 16) for k, v in prof['syms'].items()}
         code = bytes.fromhex(prof['hooks'])
         page = bytearray(8192)
@@ -197,7 +199,7 @@ class Patch:
             raise ValueError('expected the Renegade III 128K snapshot with bank 0 at $C000')
         if snap.pc != 0x6064:
             raise ValueError('expected the start snapshot (PC $6064, inside the interrupt routine)')
-        if self.paint:
+        if self.paint or self.figures:
             self.enhance({b: bytes(snap.banks[b]) for b in range(8)})
         for a, old, new in self.sites:
             bank = 5 if a < 0x8000 else 2 if a < 0xC000 else 0
@@ -216,10 +218,11 @@ class Patch:
         snap.pc = self.syms['boot_resume']
 
     def enhance(self, game_banks):
-        """The Enhanced set from the game's banks: palettes, the work page's masks, ranges, pen map and code, the
-        pen pages (nexclash/renegade_3_paint.py)."""
+        """The Enhanced set (a map) or the 1.2 figures (none) from the game's banks: palettes, the work page's masks,
+        ranges, pen map and code, the pen pages (nexclash/renegade_3_paint.py)."""
         from . import renegade_3_paint as rp
-        self.enhanced = rp.Enhanced(rp.Game(game_banks), self.paint)
+        game = rp.Game(game_banks)
+        self.enhanced = rp.Enhanced(game, self.paint) if self.paint else rp.Figures(game, rp.figure_map(FIGURES))
         setup = bytearray(self.stub_extra)
         pal = self.syms['palette'] - self.syms['setup']
         setup[pal:pal + 512] = self.enhanced.colours.palette_bytes()
@@ -229,7 +232,7 @@ class Patch:
 
 
 def build(start, out, trainers=(), sprites=True, paint=None):
-    """sprites=False: the plain control; paint: a colour map, the Enhanced colour set (empty: 1.0)."""
+    """sprites=False: the plain control; paint: a colour map, the Enhanced colour set (empty: the 1.2 figures)."""
     if hashlib.md5(Path(start).read_bytes()).hexdigest() != START_MD5:
         raise ValueError('expected the Renegade III start snapshot (MD5 %s)' % START_MD5)
     patch = Patch(trainers, paint=paint) if sprites else PlainPatch()
@@ -309,14 +312,14 @@ def trainer_blocks():
 
 def package(start, tap, nex, out, proof=None, notes=None, colours=None):
     """The .nxc: the player's TOSEC .tap, the recording's start state, the loading picture while patching, the
-    trainers off by default; colours: {name: .nex} colour sets (1.1: {'Enhanced': the Enhanced loading build}).
+    trainers off by default; colours: {name: .nex} colour sets ({'Enhanced': the Enhanced loading build}).
     -> (patch bytes, tape summary, trainer names)."""
     from . import nxc
     if hashlib.md5(Path(tap).read_bytes()).hexdigest() != TAP_MD5:
         raise ValueError('expected the TOSEC Imagine .tap (MD5 %s)' % TAP_MD5)
     names = list(TRAINERS) + list(ZONE_TRAINERS)
     fields = dict(file=Path(tap).name, title='Renegade III - The Final Chapter', zxdb_entry=ZXDB)
-    info = dict(version='1.0', fix_label='Colour clash fix', publisher='Imagine Software',
+    info = dict(version='1.2', fix_label='Colour clash fix', publisher='Imagine Software',
                 trainers_played='Each played from the menu on the original: energy, lives and the clock held; Q+T '
                                 'completes the zone; Start in Egypt begins a new game in the second zone.',
                 cheats_source='New: no POKEs for this game exist; all read from its code (Q+T is its own hidden '
@@ -336,32 +339,32 @@ def package(start, tap, nex, out, proof=None, notes=None, colours=None):
 
 
 # ---- Enhanced colours and recolour (docs/COLOURS.md RECOLOUR; nexclash/renegade_3_paint.py) ----
-# The 1.0 build reads no map (its colours are KINDS); the Enhanced set's map is renegade_3_enhanced_colours.json
-# (the owner's approved painting, 2026-11-30). An empty map is the 1.0 build: recolour turns the two into each other,
+# The default build reads no colour map: its colours are the 1.2 figures (renegade_3_figures.json, read back from the
+# published 1.2 build; the 1.0 colours were KINDS). The Enhanced set's map is renegade_3_enhanced_colours.json (the
+# owner's approved painting, 2026-11-30). An empty map is the default build: recolour turns the two into each other,
 # rewriting only the stub's palettes (bank 10), the hook and work pages (bank 12) and the pen pages (banks 13 up).
 COLOURS = str(PROFILE.with_name('renegade_3_colours.json'))
 ENHANCED_COLOURS = str(PROFILE.with_name('renegade_3_enhanced_colours.json'))
-# The selftest guard takes the 1.0 output; the Enhanced output adds banks, which the shared guard's report does not
-# expect: enhanced_unit_tests checks recolour 1.0 <-> Enhanced byte for byte instead.
+# The selftest guard takes the default output; enhanced_unit_tests checks recolour default <-> Enhanced byte for byte.
 RECOLOUR = {'game': RECORD, 'output': 'sprites', 'colours': 'docs/profiles/renegade_3_colours.json',
             'clear': False,
             'note': 'Renegade III colour map. Keys: shared:ADDR (the player, the time capsule) or zoneZ:ADDR, ADDR the '
                     '(mask, graphic) pair\'s mask byte, bit 0 the leftmost pixel; values index the sheet palette '
-                    '(nexclash/renegade_3_paint.py SHEET_MASTER). Empty: the 1.0 colours.',
+                    '(nexclash/renegade_3_paint.py SHEET_MASTER). Empty: the 1.2 figures (the default).',
             'default_hint': '(the Enhanced set\'s map is docs/profiles/renegade_3_enhanced_colours.json: copy the '
                             '_colours.json there, then rebuild, verify and stamp)'}
 COLOUR_BANK0 = 13                                   # the first pen bank (renegade_3_paint.PAGE0 // 2)
 
 
 def load_colours(path=None):
-    """The map of a 1.0 build: none (1.0 colours are KINDS); kept for the recolour contract."""
+    """The map of the default build: none (its colours are the 1.2 figures); kept for the recolour contract."""
     from . import coloursheet, recolour
     p = recolour.build_colours_path(path or COLOURS)
     return coloursheet.load(p) if Path(p).is_file() else {}
 
 
 def enhanced_colours(path=None):
-    """The Enhanced set's map, through build_colours_path (the selftest guard's empty map builds 1.0)."""
+    """The Enhanced set's map, through build_colours_path (the selftest guard's empty map builds the default)."""
     from . import coloursheet, recolour
     return coloursheet.load(path or recolour.build_colours_path(ENHANCED_COLOURS))
 
@@ -383,9 +386,12 @@ def colour_identity(peek):
 
 
 def default_map_for_nex(nex):
-    """The map a build holds: the Enhanced map for an Enhanced build (pen banks), else empty (1.0)."""
+    """The map a build holds: the Enhanced map for an Enhanced build (pen banks, body masks in the work page), else
+    empty (the 1.2 figures: masks $FF; or a 1.0 build: no pen banks)."""
     from . import coloursheet, recolour as rc
-    return coloursheet.load(ENHANCED_COLOURS) if COLOUR_BANK0 in rc.banks(nex) else {}
+    bk = rc.banks(nex)
+    return coloursheet.load(ENHANCED_COLOURS) if COLOUR_BANK0 in bk and bk[ALT_BANK][0x2000:0x2400] != b'\xFF' * 0x400 \
+        else {}
 
 
 def _rebank(nex, new):
@@ -407,7 +413,7 @@ def _rebank(nex, new):
 
 
 def recolour(nex, cmap):
-    """The build with colour map cmap: empty -> the 1.0 sprites, else the Enhanced colours. Refuses a .nex that is
+    """The build with colour map cmap: empty -> the default (1.2 figures), else the Enhanced colours. Refuses a .nex that is
     not a Renegade III build of the start snapshot (hook sites, hook code of either set, the figures' graphics).
     The game's banks are never changed; the trainer byte and the tail's saved bytes are kept."""
     from . import recolour as rc, renegade_3_paint as rp
@@ -415,7 +421,7 @@ def recolour(nex, cmap):
     bk = rc.banks(nex)
     if any(b not in bk for b in (0, 1, 2, 3, 4, 5, 6, 7, 10, ALT_BANK)):
         raise ValueError('not a Renegade III build (banks %s)' % sorted(bk))
-    p10 = Patch()
+    p10 = Patch(figures=False)
     for a, old, new in p10.sites:
         b = 5 if a < 0x8000 else 2
         if bk[b][a & 0x3FFF:(a & 0x3FFF) + len(new)] != new:
@@ -439,22 +445,19 @@ def recolour(nex, cmap):
     pal = 0x1000 + p10.syms['palette'] - p10.syms['setup']
     b10 = bytearray(bk[10])
     new = {b: None for b in bk if COLOUR_BANK0 <= b < zt.ROM128_0_BANK}        # the pen banks (46, 47: the ROMs)
-    if cmap:
-        enh = rp.Enhanced(game, cmap)
-        page = bytearray(page_e)
-        work = enh.work(work, bytes.fromhex(pe['wcode']), bytes(page_e[:tb]))
-        b10[pal:pal + 512] = enh.colours.palette_bytes()
-        new.update(enh.banks())
-    else:
-        page = bytearray(p10.page)
-        b10[pal:pal + 512] = palette_bytes()
+    enh = rp.Enhanced(game, cmap) if cmap else rp.Figures(game, rp.figure_map(FIGURES))
+    page = bytearray(page_e)
+    work = enh.work(work, bytes.fromhex(pe['wcode']), bytes(page_e[:tb]))
+    b10[pal:pal + 512] = enh.colours.palette_bytes()
+    new.update(enh.banks())
     page[tb:tb + TAIL_N] = hp[tb:tb + TAIL_N]
     page[end:0x1E00] = hp[end:0x1E00]                  # beyond the hooks: a trainer's helper (Start in Egypt), kept
     new[10], new[ALT_BANK] = bytes(b10), bytes(page) + bytes(work)
     out = _rebank(nex, new)
     nb = rc.banks(out)
     return out, {'banks changed': sorted(b for b in set(nb) | set(bk) if nb.get(b) != bk.get(b)),
-                 'colour set': 'Enhanced' if cmap else '1.0 (no paint)', 'palette banks': len(enh.colours.banks) if cmap else 8}
+                 'colour set': 'Enhanced' if cmap else '1.2 figures (no paint)',
+                 'palette banks': len(enh.colours.banks) if cmap else 16}
 
 
 CMP = 'all registers but T and MEMPTR, R included (renegade_3_verify.CMP)'
@@ -542,9 +545,9 @@ def unit_tests(patch, start, nex_banks, states=None):
         hard = {k for k in r.c if k.endswith('!')} - {'figures dropped!', 'sprite pixels!'}
         c['no free slot: dropped cleanly' if cut and not hard else 'no free slot!'] += 1
     # a frame interrupt inside the converter: the interrupt routine's 7FFD writes put the ROM back in slot 1 after any
-    # instruction that runs with interrupts on; the Enhanced copy must still show the model's colours (control: the
-    # pen copy's DI removed, so the paging lands between the mapping and the reads)
-    if getattr(patch, 'paint', None):
+    # instruction that runs with interrupts on; the pen copy (Enhanced and the 1.2 figures) must still show the model's
+    # colours (control: the pen copy's DI removed, so the paging lands between the mapping and the reads)
+    if getattr(patch, 'enhanced', None):
         sy = patch.syms
         lo, hi = sy['wcode'], sy['wcode_end']
         jz = sy['pe_val'] + 2 - sy['wcode']                 # JR Z,pe_ok after the check
@@ -631,7 +634,8 @@ def enhanced_unit_tests(start, sprites_nex, enhanced_nex):
     - the colour map refused: an unknown key, other graphics bytes, transparent paint, paint on ink or on a hole, an
       index off the sheet palette, 16 colours in one figure;
     - every body pixel's pen gives its colour in its bank, ink and holes pen 0 (the pen pages decoded);
-    - recolour turns 1.0 and Enhanced into each other byte for byte and refuses a damaged site, hook code or graphics;
+    - recolour turns the default (1.2 figures) and Enhanced into each other byte for byte and refuses a damaged site,
+      hook code or graphics;
     - the identity is the approved sheet's."""
     from . import renegade_3_paint as rp
     snap = zt.Z80Snapshot(str(start))
@@ -704,8 +708,8 @@ def enhanced_unit_tests(start, sprites_nex, enhanced_nex):
     # recolour both ways, and its refusals
     one, enhb = Path(sprites_nex).read_bytes(), Path(enhanced_nex).read_bytes()
     if recolour(one, cmap)[0] != enhb or recolour(enhb, {})[0] != one or recolour(enhb, cmap)[0] != enhb:
-        raise ValueError('recolour does not turn 1.0 and Enhanced into each other')
-    done.append('recolour: 1.0 <-> Enhanced byte for byte')
+        raise ValueError('recolour does not turn the default and Enhanced into each other')
+    done.append('recolour: default (1.2 figures) <-> Enhanced byte for byte')
     from . import recolour as rc
     for why, b, off in (('a damaged site', 2, 0x87AD - 0x8000 + 1), ('damaged hook code', ALT_BANK, 0x0300),
                         ('another graphics byte', 5, 0x7000 - 0x4000)):
@@ -732,7 +736,8 @@ def zt_banks(nex):
 
 def negative_patches(patch):
     """Broken builds the differential check must reject: {name: (function(banks) editing a copy of the .nex banks,
-    function(patch) editing a copy of the patch or None)}. 1.0: five; Enhanced: five of its colour route."""
+    function(patch) editing a copy of the patch or None)}. 1.0: five; Enhanced: four of its colour route; the 1.2
+    figures: those four and four of the hooks (the 1.0 converter's mirror is not theirs)."""
     sy = patch.syms
 
     def code(addr, data):
@@ -745,7 +750,15 @@ def negative_patches(patch):
         def f(b):
             b[ALT_BANK][0x2000 + off:0x2000 + off + len(data)] = data
         return f
-    if getattr(patch, 'paint', None):
+    r_op = bytes([(patch.page[sy['r_copy'] - 0x2000 + 1] + 1) & 0x7F])
+    hooks = {
+        'no early restore (figures stay in the buffer the copy shows)': (code(sy['e_rest'], b'\0\0\0'), None),
+        'body pixels left out (tables blank)': (work(0, bytes(1024)), None),
+        'mirror ignored': (code(sy['pr2_m'], b'\x18'), None),
+        'cache ignores the mirror': (code(sy['lookup.lk_mir'], b'\0\0'), None),
+        'R after the copy one off': (code(sy['r_copy'] + 1, r_op), None),
+    }
+    if getattr(patch, 'enhanced', None):
         from . import renegade_3_paint as rp
         enh = patch.enhanced
         wc = patch.wcode
@@ -762,20 +775,16 @@ def negative_patches(patch):
         blank = bytearray(enh.pmap(patch.page[:sy['tail_bytes'] - 0x2000]))
         for i in range(0, 256, 4):
             blank[i] = enh.zero_page
-        return {
+        out = {
             'blank pen pages (every 4K on the zero page)': (work(rp.PMAP_OFF, bytes(blank)), None),
             'mirrored pens not swapped': (nop, None),
             '1.0 body tables (nibble 2, not masks)': (work(0, tb10), None),
             '1.0 palettes': (lambda b: None, pal10),
         }
-    r_op = bytes([(patch.page[sy['r_copy'] - 0x2000 + 1] + 1) & 0x7F])
-    return {
-        'no early restore (figures stay in the buffer the copy shows)': (code(sy['e_rest'], b'\0\0\0'), None),
-        'body pixels left out (tables blank)': (work(0, bytes(1024)), None),
-        'mirror ignored': (code(sy['pr2_m'], b'\x18'), None),
-        'cache ignores the mirror': (code(sy['lookup.lk_mir'], b'\0\0'), None),
-        'R after the copy one off': (code(sy['r_copy'] + 1, r_op), None),
-    }
+        if isinstance(enh, rp.Figures):
+            out.update({k: v for k, v in hooks.items() if k != 'mirror ignored'})
+        return out
+    return hooks
 
 
 def negative_control(patch, rzx_path, nex, name, stop=1500):
@@ -819,7 +828,7 @@ def _verify_job(job):
 
 
 def auto(a, z80, name, out, say):
-    """Plain control, the 1.0 sprite build and the Enhanced set (+ the loading picture builds when the picture is
+    """Plain control, the default sprite build (the 1.2 figures) and the Enhanced set (+ the loading picture builds when the picture is
     beside the snapshot), boot checks, recolour both ways, every recording through the differential check with both
     colour sets, unit cases, negative controls of both sets (NEXCLASH_WORKERS processes)."""
     import os
@@ -841,10 +850,10 @@ def auto(a, z80, name, out, say):
         errors += bad
         say('%-10s: %s %s  boot %s' % (kind, file.name, hashlib.md5(file.read_bytes()).hexdigest(),
                                        'OK' if not bad else repr(bad[:3])))
-    say('Enhanced  : %d painted graphics pairs%s' % (len(cmap), '; = recolour of the 1.0 build' if cmap else
-                                                     ' (an empty map: the 1.0 build)'))
+    say('Enhanced  : %d painted graphics pairs%s' % (len(cmap), '; = recolour of the default build' if cmap else
+                                                     ' (an empty map: the default build)'))
     if recolour(sprites.read_bytes(), cmap)[0] != enhanced.read_bytes():
-        errors.append('recolour of the 1.0 build differs from the Enhanced build')
+        errors.append('recolour of the default build differs from the Enhanced build')
     screen = find_screen(start)
     if screen:
         for f in (sprites, enhanced):
@@ -852,7 +861,7 @@ def auto(a, z80, name, out, say):
         say('Loading   : %s_loading.nex, %s_loading.nex (the loading picture while patching)' % (sprites.stem, enhanced.stem))
     paths = list(getattr(a, 'rzx', None) or [])
     quick = getattr(a, 'quick', None)
-    modes = (('1.0', sprites), ('Enhanced', enhanced)) if cmap else (('1.0', sprites),)
+    modes = (('1.2', sprites), ('Enhanced', enhanced)) if cmap else (('1.2', sprites),)
     jobs = [('%s %s' % (mode, Path(path).name), mode, str(start), str(nex), str(path), quick, 2 if k == 0 else 0, None)
             for k, path in enumerate(paths) for mode, nex in modes]
     if paths and (not quick or quick >= 1500):
@@ -879,7 +888,7 @@ def auto(a, z80, name, out, say):
             'PASSED' if not wrong else 'FAILED %r' % ex[:4]))
         if wrong:
             errors.append(label)
-    for mode, nex, p in (('1.0', sprites, patch), ('Enhanced', enhanced, enh)):
+    for mode, nex, p in (('1.2', sprites, patch), ('Enhanced', enhanced, enh)):
         if mode == 'Enhanced' and not cmap:
             continue
         unit = unit_tests(p, start, nxc.nex_banks(nex.read_bytes()), states.get(mode))

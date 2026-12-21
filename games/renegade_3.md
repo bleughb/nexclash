@@ -4,19 +4,13 @@ Techniques: `detect.pacing-structure`, `patch.pace-limiter`, `patch.preserve-r`,
 
 ## Next session
 
-Stage 4, Renegade III 1.1 with the owner. 1.0 is published (jattree/nxc Renegade III 1.0, b924050; checked by the owner
-in OverSpec 2026-11-30, good). 1.1 adds the owner's approved painting as Enhanced colours, a menu line that starts off
-("Version 1.1" below); the default stays 1.0 byte for byte. Test copy: `~/nxc-test/Renegade III 1.1 test` (the .nxc,
-the TOSEC .tap, the .nfo, README.txt, OverSpec pictures from the menu with Enhanced on). Start with the owner's play
-notes on 1.1 (checklist below), then publish 1.1 (the test copy's .nxc and .nfo). A repaint: `python nexclash.py
-recolour` on the Enhanced build with the painted sheet (layout beside it), copy its `_colours.json` to
-`docs/profiles/renegade_3_enhanced_colours.json`, then `selftest.py --game renegade_3 --verify --stamp`, views, a new
-test copy. Maintainer: commit; the reference files into specnext (list in "Version 1.1"). Open: a Spectrum Next (1.0
-and 1.1); the JNext pace meter's spread for this game (both sets, -17% to +7% per seed: not shown within 2% of the
-original beyond 1.0's seed 1; Enhanced within 0.3% of 1.0 over the same play); 2 out-of-step frames at screen flips in
-1,600 (Enhanced; the figures are set at the commit, before the restore and the copy, as in 1.0); starting in the castle
-or the future (likely the same stream pointer as Start in Egypt); the recolour guard takes 1.0 only (its report expects one bank set). Re-stamping unchanged builds:
-NEXCLASH_ROM_PATHS_CACHE=off.
+Published: jattree/nxc Renegade III 1.3 (1.2 figures by default, painted scenery under Enhanced). The default here is
+1.2's byte for byte ("Version 1.2"); Enhanced here is still 1.1's figure painting (never published). Open: a Spectrum
+Next; an owner play of this default; the JNext pace spread (-17% to +7% per seed, not rerun for
+1.2); 2 out-of-step frames at screen flips in 1,600 (the pen converter's route, now also the default's); starting in the
+castle or the future. A repaint of Enhanced: `python nexclash.py recolour` on the Enhanced build with the painted
+sheet, its `_colours.json` to `docs/profiles/renegade_3_enhanced_colours.json`, then `selftest.py --game renegade_3
+--verify --stamp`, views. Re-stamping unchanged builds: NEXCLASH_ROM_PATHS_CACHE=off.
 
 ## Inputs
 
@@ -189,6 +183,18 @@ Reference files for specnext (renegade_3/): `Renegade_III_PAINTING_SPRITES.png` 
 `Renegade_III_PAINTING_SPRITES_layout.json` (`d0f441015246c7eac2f688256af53696`); still held from 1.0: renegade3-gameover.rzx,
 renegade3-timeup.rzx, renegade3_loading.scr, the TOSEC .tap.
 
+## Version 1.2. Figures (recovered from the published patch)
+
+Fault (jattree/nxc#47, fixed in nxc 1.2): figures looked inverted, outline coloured, body black (1.0: graphic bits
+black, the mask's other opaque bits coloured). Fix: both opaque parts take colours. The default runs Enhanced's
+converter with body masks $FF and ink table 0 (each pattern pixel is its pen), one 15-colour palette in all 16 banks.
+`docs/profiles/renegade_3_figures.json`: every figure pair's pens and the palette, read back from the published 1.2
+build (colours after the Amstrad CPC figures, kept); its ranges are the build's (one palette: no pixel changes).
+`Figures` in `renegade_3_paint.py`; an empty colour map builds it. The default loading build equals nxc 1.2's and
+1.3's default byte for byte (a4120c0d), also with all five trainers on. Not carried: 1.3's Enhanced scenery (256
+painted tiles, no source here). Verified 2026-12-21: both sets, three recordings, 31,493,353 sprite pixels each, 0 wrong;
+12 controls caught.
+
 ## Hardware checklist
 
 The loading picture while patching; menu, 1-4 control choices; each zone's figures in their colours over every kind
@@ -210,8 +216,8 @@ left, Start in Egypt with Enhanced on, music and speed against 1.0; then Enhance
   injects the 7FFD writes every 13th converter instruction (observed: 105 and 284 copies made again; control caught).
 - [local: Renegade III DI] A DI around the pen copy came with a 40.5 ms interrupt gap in JNext, but 1.0 and even the
   original show the same gap at other seeds: the meter's (observed). The check byte keeps interrupts on anyway.
-- [local: Renegade III guarded output] The Enhanced set adds pen banks, which the acceptance check's guard report does
-  not expect (it stopped after both checks passed): the guard takes 1.0; the Enhanced unit cases check both ways.
+- [local: Renegade III 1.2] A fix made only in a published patch (the 1.2 figures) was lost on every rebuild: read the
+  published build back into the engine's own data (pens, palette) and prove the rebuild byte for byte.
 - [local: Renegade III Enhanced] Pens per (mask, graphic) pair in pages by zone and 4K paint every figure the game can
   draw with no figure list at run time; the conversion costs about twice 1.0's, inside the copy's window (simulated
   copy time equal in both sets) once the debt is read every tile (a commit can now pass a frame: +7.5% to +3.6%, seed 1).
@@ -253,6 +259,9 @@ left, Start in Egypt with Enhanced on, music and speed against 1.0; then Enhance
 - patch.restore-speed: helped: the restore and the wait run at the latched speed.
 - detect.pacing-structure: helped: no frame sync, so the update is its work and the copy a constant.
 - verify.update-locked-pace: used: lockstep for about 40 updates only (Lessons), so the target came from probe timing.
+
+## Lesson use
+- [none: 1.2 read no shared lesson; a published build read back and matched byte for byte]
 
 ## Stage log
 
