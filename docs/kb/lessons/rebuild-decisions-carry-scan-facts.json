@@ -1,13 +1,13 @@
 {
  "id": "lesson.rebuild-decisions-carry-scan-facts",
  "kind": "pitfall",
- "claim": "A build step that reads the recording's access scan must store what it found in the build decisions. A rebuild from stored decisions has no access scan, only a stand-in, and a search over the stand-in's blank map finds 'untouched' bytes that the game actually uses.",
+ "claim": "A build step that reads the recording's access scan must store what it found in the build decisions; a rebuild has only a stand-in scan, and searching it finds 'untouched' bytes the game uses.",
  "limit": "Decisions stored before a fact existed hold none of it; the rebuild then skips that step and gives the bytes that were verified, and the next re-verify stores the fact.",
  "evidence": [
   {
-   "game": "magicland_dizzy",
-   "text": "2026-12-21: the 48K plain rebuild put its tail at 0x5B01, the first byte the game reads in the printer buffer page, because the stand-in marked only 0x5B00. The verify build kept the page and put the tail at 0x7A73. Dizzy V's plain rebuild went wrong the same way.",
-   "shown_on": "selftest"
+   "game": "notes",
+   "text": "2026-12-21 Magicland Dizzy: the 48K plain rebuild put its tail at 0x5B01, the first byte the game reads in the printer buffer page, because the stand-in marked only 0x5B00; the verify build kept the page and put the tail at 0x7A73. Dizzy V's plain rebuild went wrong the same way.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
