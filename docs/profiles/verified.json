@@ -8214,7 +8214,7 @@
    "doc": "wanted_monty_mole.md",
    "nex": {
     "plain": "0d8d704da79d5220664fa54ff19cc1b4",
-    "sprites": "1de678300cc8c7868bcf469af434dba8"
+    "sprites": "1a6a8825cf7827625656a70cbc68a521"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -8228,7 +8228,7 @@
      "proof": "differential",
      "nex": {
       "plain": "0d8d704da79d5220664fa54ff19cc1b4",
-      "sprites": "1de678300cc8c7868bcf469af434dba8"
+      "sprites": "1a6a8825cf7827625656a70cbc68a521"
      },
      "grade": "human-played",
      "mark": "bronze"
@@ -8244,7 +8244,7 @@
    "doc": "wanted_monty_mole.md",
    "nex": {
     "plain": "1809948e9e2f99159f4cf6f248f33599",
-    "sprites": "6d2727f2a9471fcbc352f51def938197"
+    "sprites": "ad1b52828bc68cdbeb7c622ebc80de7f"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -8258,7 +8258,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "1809948e9e2f99159f4cf6f248f33599",
-      "sprites": "6d2727f2a9471fcbc352f51def938197"
+      "sprites": "ad1b52828bc68cdbeb7c622ebc80de7f"
      },
      "grade": "none",
      "mark": "beta"
@@ -8271,7 +8271,7 @@
    "doc": "wanted_monty_mole.md",
    "nex": {
     "plain": "1658a91e8b3ef248fd405076c46adc16",
-    "sprites": "e13ee7bc53b97e8dc959a33b4b4b6672"
+    "sprites": "5e1410ca348cc999de03548af20ca7d2"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -8285,7 +8285,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "1658a91e8b3ef248fd405076c46adc16",
-      "sprites": "e13ee7bc53b97e8dc959a33b4b4b6672"
+      "sprites": "5e1410ca348cc999de03548af20ca7d2"
      },
      "grade": "none",
      "mark": "beta"
