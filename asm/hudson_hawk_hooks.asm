@@ -8,7 +8,9 @@
 ;   e_plot   (core, after the pair buffer is built): the pair buffer becomes 16 x 16 4-bit patterns in the half of
 ;            the sprites no one sees, each sprite placed at the figure's screen place but not shown; pixel 1 = ink
 ;            (graphic bit), 2 + paper = solid inside the mask, 0 = outside (transparent); the palette offset is ink +
-;            8 * bright of the hidden screen's cell at the figure's middle; the mirror path sets X mirror.
+;            8 * bright of the figure type's one fixed colour (fcol: Hawk dark white with black lines, the item and
+;            each object set one colour chosen from the whole recording; never the screen cell it stands in, owner
+;            2026-12-22); the mirror path sets X mirror.
 ;   e_commit (the screen flip): the sprites made since the last flip are shown, the half shown before is hidden.
 ; The two screen stores become LD A,(DE) (same length, same 7 T, a read of the same byte; A is reloaded before use).
 ; No state page: the hooks keep 24 bytes in game RAM no code touches (local.hook.state) and talk to the sprite
@@ -41,6 +43,9 @@ V_II      EQU STV + 20                          ; this pair's inside bits (~mask
 V_HM      EQU STV + 21                          ; one-pixel holes found so far
 V_V0      EQU STV + 22                          ; 1: the tile's left pair is in columns 4-27
 V_V1      EQU STV + 23                          ; 1: the tile's right pair is in the figure and columns 4-27
+FIG_HERO  EQU 0x38                            ; not-address: Hawk: paper 7 not bright (dark white body), ink 0 (black lines); owner 2026-12-22
+FIG_ITEM  EQU 0x38                            ; not-address: the item (the clock, 0xA3C8): its most common cell colour over the recording
+REC_SET   EQU 5                               ; not-address: an object record's set byte (the plotter's graphic = set * 8 + frame)
 HALF      EQU 64                                ; not-address: sprites a half
 DELTA_P   EQU 122                               ; not-address: R correction e_plot (O 2, E 4, N 4)
 DELTA_C   EQU 122                               ; not-address: R correction e_commit (O 1, E 4, N 3)
@@ -84,6 +89,10 @@ e_plot: HLIB_R_IN
         inc hl
         ld a,(hl)                               ; D: top row
         ld (V_Y),a
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)                               ; DE = the core's caller's return (fcol: the figure type)
         ld a,(SITE_LOCAL_PLOT_PAIRS)
         inc a
         ld (V_W),a                              ; pairs a row
@@ -134,53 +143,47 @@ e_plot: HLIB_R_IN
         ld hl,SITE_LOCAL_PLOT_PAIRS
         jp SITE_LOCAL_PLOT_READY + 4
 
-; fcol: V_A2 = (ink + 8 * bright) << 4 (+ X mirror), V_PAP = 2 + paper, from the hidden screen's cell at the figure's
-; middle: row (top + rows / 2) clamped to 0-127, column (x / 8 +- pairs / 2) clamped to 4-27. AF, BC, DE, HL lost.
-fcol:   ld a,(V_C)
-        srl a
-        ld b,a
-        ld a,(V_Y)
-        ld c,a
-        add a,b                                 ; signed top + rows / 2 (rows / 2 < 128)
-        jp pe,.ov                               ; overflow: below row 127
-        bit 7,a
-        jr z,.row
-        xor a                                   ; above the play area: row 0
-        jr .row
-.ov:    ld a,127
-.row:   and 0x78                                ; cell row * 8
-        ld l,a
-        ld h,0
-        add hl,hl
-        add hl,hl                               ; cell row * 32
-        ld a,(V_W)
-        srl a
-        ld b,a
-        ld a,(V_MIR)
+; fcol: V_A2 = (ink + 8 * bright) << 4 (+ X mirror), V_PAP = 2 + paper, from the figure type's one fixed colour (owner
+; 2026-12-22: a sprite stays one colour; the core writes no attributes, so no figure has colours of its own). DE = the
+; core's caller's return; the word before it is the CALL's target: the object plotter -> the record's set byte (record
+; + 5, 0-63) indexes figcol; the item plotter or the core itself (the item's 24-copy loop) -> FIG_ITEM; any other
+; caller (the hero plotter) -> FIG_HERO. AF, BC, DE, HL lost.
+fcol:   ex de,hl
+        dec hl
+        ld a,(hl)
+        dec hl
+        ld l,(hl)
+        ld h,a                                  ; HL = the CALL's target
+        ld de,SITE_LOCAL_PLOTTER_OBJECTS
         or a
-        ld a,(V_X)
-        jr z,.r
-        sub b
-        jr nc,.c
-        xor a
-        jr .c
-.r:     add a,b
-.c:     cp 4
-        jr nc,.c1
-        ld a,4
-.c1:    cp 28
-        jr c,.c2
-        ld a,27
-.c2:    add a,l
+        sbc hl,de
+        jr z,.obj
+        add hl,de
+        ld de,SITE_LOCAL_PLOTTER_ITEM
+        or a
+        sbc hl,de
+        jr z,.item
+        add hl,de
+        ld de,SITE_PLOTTER_ENTRY
+        or a
+        sbc hl,de
+        ld a,FIG_HERO
+        jr nz,.attr
+.item:  ld a,FIG_ITEM
+        jr .attr
+.obj:   ld a,(SITE_LOCAL_OBJECT_CURRENT)
+        add a,REC_SET
         ld l,a
-        ld a,(SITE_LOCAL_SCREEN_SHOWN)
-        and 1
-        ld a,HW_ATTR >> 8
-        jr nz,.b5
-        or 0x80                                 ; not-address: bank 7's screen at 0xC000 (paged by the core)
-.b5:    add a,h
+        ld h,SITE_LOCAL_OBJECT_RECORDS >> 8
+        ld a,(hl)                               ; the record's set byte
+        and 63                                  ; not-address: the sets the object plotter indexes (set * 8 + frame, 9 bits)
+        add a,figcol & 0xFF
+        ld l,a
+        adc a,figcol >> 8
+        sub l
         ld h,a
-        ld a,(hl)                               ; the cell's attribute
+        ld a,(hl)                               ; the set's colour
+.attr:  res 7,a                                 ; the colour as a Spectrum attribute (no flash)
         ld c,a
         and 0x47                                ; bright, ink
         bit 6,a
@@ -980,6 +983,20 @@ e_sk:   ld (K_MIR),a
 .s2:    dec c
         HLIB_R_OUT
         jp SITE_LOCAL_PLOT_DONE_MIRROR
+
+; figcol: each object set's one colour (a Spectrum attribute: paper = the solid body, ink = the graphic's lines, bright),
+; chosen once from the whole recording (99,414 frames): sets that follow each other in one object record are one figure
+; and share the colour of their most common cell; sets the recording never plots take 0x38 (the most common overall).
+; Change a colour here after a board test (the engine's FIG_OBJ must say the same; verify compares them).
+figcol:
+        DB 0x38,0x28,0x28,0x28,0x28,0x28,0x38,0x38   ; not-address: sets 0-7
+        DB 0x38,0x38,0x28,0x30,0x28,0x28,0x38,0x38   ; not-address: sets 8-15
+        DB 0x38,0x28,0x38,0x28,0x30,0x30,0x30,0x30   ; not-address: sets 16-23
+        DB 0x30,0x30,0x30,0x30,0x30,0x30,0x38,0x30   ; not-address: sets 24-31
+        DB 0x38,0x30,0x28,0x28,0x28,0x28,0x28,0x28   ; not-address: sets 32-39
+        DB 0x78,0x78,0x38,0x30,0x30,0x30,0x30,0x30   ; not-address: sets 40-47
+        DB 0x78,0x78,0x38,0x38,0x78,0x38,0x78,0x78   ; not-address: sets 48-55
+        DB 0x68,0x68,0x38,0x38,0x38,0x38,0x38,0x38   ; not-address: sets 56-63
 rom_end:
 
 ; ---- set-up (the loader stub calls it once) ---------------------------------------------------------------------------

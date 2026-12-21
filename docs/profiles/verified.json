@@ -4264,7 +4264,7 @@
    "doc": "hudson_hawk.md",
    "nex": {
     "plain": "9107db88da2c86f69805e1fa4ecd95aa",
-    "sprites": "c3f409efd4cbf327145624f4f6da2677"
+    "sprites": "f3bb19b1b9a8999d32a206e31225b91b"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -4278,7 +4278,7 @@
      "proof": "differential",
      "nex": {
       "plain": "9107db88da2c86f69805e1fa4ecd95aa",
-      "sprites": "c3f409efd4cbf327145624f4f6da2677"
+      "sprites": "f3bb19b1b9a8999d32a206e31225b91b"
      },
      "grade": "human-played",
      "mark": "beta"

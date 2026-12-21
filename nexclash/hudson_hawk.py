@@ -26,11 +26,14 @@ WIPE, BANKSEL = S('local.wipe.entry'), S('local.bank.select')
 STORE, STORE_M = S('plotter.write'), S('local.plotter.write_mirror')
 LOOP, LOOP_M = S('local.plot.loop'), S('local.plot.loop_mirror')
 PAIRS, SHOWN = S('local.plot.pairs'), S('local.screen.shown')
+OBJ_CUR, OBJ_RECS = S('local.object.current'), S('local.object.records')
+P_OBJ, P_ITEM, P_CORE = S('local.plotter.objects'), S('local.plotter.item'), S('plotter.entry')
 STV = S('local.hook.state')
 TAIL = S('start.tail')
 PBUF = hwaddr.PRINTER_BUFFER            # 0x5B00 only written (0x81D9), 0x5B01 up never touched (whole-recording scan)
 NSTATE = 24                             # not-address: hook RAM bytes at STV (asm V_* offsets)
 V_N, V_HALF, V_OLD, V_BAD = 3, 4, 5, 6  # not-address: offsets in the hook RAM (asm V_N, V_HALF, V_OLD, V_BAD)
+V_A2, V_PAP = 7, 8                      # not-address: offsets in the hook RAM (asm V_A2, V_PAP)
 ROM_ORG = 0x2800                        # not-address: the alt ROM image's hook origin (asm ROM_ORG)
 ALT_PAGE, ALT_BANK = 24, 12             # not-address: alt ROM image 1's 8K pages, their 16K bank
 BANK_N = hwaddr.BANK_SIZE
@@ -286,24 +289,40 @@ def _s8(v):
     return v - 256 if v & 0x80 else v
 
 
+# One fixed colour a figure type (owner 2026-12-22 after a hardware test: a sprite stays one colour; the main player
+# dark white). A Spectrum attribute: paper = the solid body, ink = the graphic's lines. Hawk: paper 7 not bright, ink 0.
+# The item (the clock) and each object set: the most common cell colour over the whole recording (99,414 frames), sets
+# that follow each other in one object record sharing one colour; sets never plotted 0x38. Set in the hooks' FIG_HERO /
+# FIG_ITEM / figcol (asm/hudson_hawk_hooks.asm): change both together after a board test (verify compares them).
+FIG_HERO = 0x38                         # not-address: attribute (paper 7, ink 0, not bright)
+FIG_ITEM = 0x38                         # not-address: attribute
+FIG_OBJ = bytes.fromhex('3828282828283838' '3838283028283838' '3828382830303030' '3030303030303830'   # not-address: sets 0-31
+                        '3830282828282828' '7878383030303030' '7878383878387878' '6868383838383838')  # not-address: sets 32-63
+REC_SET = 5                             # not-address: an object record's set byte (graphic = set * 8 + frame)
+
+
+def fig_type(mem, sp):
+    """The figure type the hook's fcol picks by the CALL before the core's caller's return: ('obj', set), 'item' or 'hero'."""
+    ret = mem[(sp + 4) & 0xFFFF] | mem[(sp + 5) & 0xFFFF] << 8
+    target = mem[(ret - 2) & 0xFFFF] | mem[(ret - 1) & 0xFFFF] << 8
+    if target == P_OBJ:
+        return ('obj', mem[OBJ_RECS + ((mem[OBJ_CUR] + REC_SET) & 0xFF)] & 63)   # not-address: the plotter's 64 sets
+    return 'item' if target in (P_ITEM, P_CORE) else 'hero'
+
+
+def fig_attr(kind):
+    return FIG_OBJ[kind[1]] if isinstance(kind, tuple) else FIG_ITEM if kind == 'item' else FIG_HERO
+
+
 def plot_record(mem, R):
-    """The original's figure at the hook site: (mirror, x pixel, top row, pairs a row, rows, pair bytes, attribute)."""
+    """The original's figure at the hook site: (mirror, x pixel, top row, pairs a row, rows, pair bytes, attribute, type)."""
     sp = R[12]
     mirror = mem[sp] & 1                        # the core's F (carry)
     x, y = mem[(sp + 2) & 0xFFFF], _s8(mem[(sp + 3) & 0xFFFF])
     w, rows = mem[PAIRS] + 1, mem[PAIRS + 1]
     pairs = bytes(mem[PAIRS + 2:PAIRS + 2 + 2 * w * rows])
-    return mirror, x, y, w, rows, pairs, fig_attr(mem, mirror, x, y, w, rows)
-
-
-def fig_attr(mem, mirror, x, y, w, rows):
-    """The hook's colour rule (asm fcol): the hidden screen's cell at the figure's middle, row top + rows / 2 clamped
-    to 0-127, column x / 8 +- pairs / 2 clamped to 4-27."""
-    r = max(0, min(127, y + (rows >> 1)))
-    c = (x >> 3) - (w >> 1) if mirror else (x >> 3) + (w >> 1)
-    c = max(4, min(27, c))
-    base = hwaddr.ATTR if mem[SHOWN] & 1 else 0xD800       # not-address: bank 7's attributes at 0xC000 + 0x1800
-    return mem[base + (r >> 3) * 32 + c]
+    kind = fig_type(mem, sp)
+    return mirror, x, y, w, rows, pairs, fig_attr(kind), kind
 
 
 def pal_of(a):
@@ -333,7 +352,7 @@ def figure_pixels(recs, wraps=None):
     """{(x, line): (palette offset, pixel value)} the figures put in the play area, later in front (the core's
     AND / OR in call order: graphic bit -> ink 1, inside the mask -> solid, outside -> what is behind)."""
     out = {}
-    for mirror, x, y, w, rows, pairs, attr in recs:
+    for mirror, x, y, w, rows, pairs, attr, _kind in recs:
         off, solid = pal_of(attr)
         pairs = closed_masks(w, rows, pairs)
         col0 = x >> 3
@@ -381,8 +400,8 @@ def shown_sprites(ns):
 
 
 def cell_colour_misses(mem, recs):
-    """Figure pixels whose own screen cell (hidden screen at the plot) has another ink or paper than the one the hook
-    took from the figure's middle: the cost of one colour a figure (a report, not a failure)."""
+    """Figure pixels whose own screen cell (hidden screen at the plot) has another ink or paper than the figure's fixed
+    colour: how often a figure stands on another colour (a report, not a failure; the owner wants one colour a figure)."""
     n = 0
     base = hwaddr.ATTR if mem[SHOWN] & 1 else 0xD800       # not-address: bank 7's attributes at 0xC000 + 0x1800
     for r in recs:
@@ -390,6 +409,11 @@ def cell_colour_misses(mem, recs):
             if pal_of(mem[base + (py >> 3) * 32 + (px >> 3)]) != pal_of(r[6]):
                 n += 1
     return n
+
+
+def hook_colour(ns):
+    """The colour the hook gave the figure it just plotted: (palette offset, solid pixel value) from its V_A2 / V_PAP."""
+    return ns.state[V_A2] >> 4, ns.state[V_PAP]
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):
@@ -409,6 +433,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     vis_cells = collections.Counter()
     hits = collections.Counter()
     st = {'frame': 0}
+    type_colour = {}                            # figure type -> the hook's (palette offset, solid value) at its first plot
 
     def fail(k, info=()):
         c[k + '!'] += 1
@@ -438,6 +463,13 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             c['visible colour cells a converted hook wrote (figure colour)'] += sum(1 for k in range(hwaddr.ATTR_SIZE) if pa[A + k] != mem[A + k])
         if kind == 'p' and not fl:
             c['screen bytes kept out'] += getattr(ns, 'c_kept', 0)
+            ft, got = recs[-1][7], hook_colour(ns)
+            want = type_colour.setdefault(ft, got)
+            c['figure colours checked (one colour a figure type)'] += 1
+            if got != want:
+                fl.append(('a figure type\'s colour changes between moments', str(ft), want, got))
+            elif got != pal_of(recs[-1][6]):
+                fl.append(('figure colour is not its type\'s fixed colour', str(ft), pal_of(recs[-1][6]), got))
         if kind == 'h':
             c['wipes'] += 1
             if not fl and shown_sprites(ns):
@@ -532,7 +564,7 @@ def _rom_with(patch, old, new, every=False):
 
 WIPE_NEG_FRAMES = 6400                  # not-address: frames: the recording's first wipe with sprites shown is at 6251
 NEGATIVES = ('sprites never shown', 'figures left on the screen', 'R not handed back', 'paper colour off by one',
-             'mirror ignored', 'sprites kept at a wipe')
+             'mirror ignored', 'sprites kept at a wipe', 'colour changes between moments')
 
 
 def negative_patches(patch):
@@ -546,6 +578,8 @@ def negative_patches(patch):
             p = Patch(rom_code=_rom_with(patch, b'\xC6\x02\x32', b'\xC6\x03\x32'))  # fcol: ADD A,2 -> ADD A,3
         elif n == 'sprites kept at a wipe':
             p = Patch(keep_shown=True)
+        elif n == 'colour changes between moments':
+            p = Patch(rom_code=_rom_with(patch, b'\xCB\xBF\x4F', b'\xED\x5F\x4F'))  # fcol: RES 7,A -> LD A,R (colour by R)
         elif n == 'mirror ignored':
             p = Patch(rom_code=_rom_with(patch, b'\xF6\x08', b'\xF6\x00'))          # fcol: OR 8 -> OR 0
         else:
@@ -630,8 +664,9 @@ def auto(a, z80, name, out, say):
             {k[-1]: v for k, v in cc.items() if k.startswith('calls a frame worst')}))
         say('            extra T a frame: mean %d, worst %d (of %d T a 128K frame)' % (
             cc['extra T a frame mean'], cc['extra T a frame worst'], 70908))
-        say('            colours: %d figure pixel colours checked; %d figure pixels over a cell of another colour (one colour '
-            'a figure); %d wrapped columns' % (cc['figure pixel colours checked'],
+        say('            colours: %d figure pixel colours checked; %d plots each its type\'s one fixed colour; %d figure pixels '
+            'over a cell of another colour (one colour a figure); %d wrapped columns' % (
+                cc['figure pixel colours checked'], cc['figure colours checked (one colour a figure type)'],
                                                cc['figure pixels over another cell colour (one colour a figure)'],
                                                cc['columns past the screen edge the core would wrap onto the next row']))
         vis = (cc['visible colour cells checked'], cc['visible colour cells a converted hook wrote (figure colour)'],

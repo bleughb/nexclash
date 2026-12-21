@@ -1,0 +1,36 @@
+{
+ "id": "lesson.sprite-one-fixed-colour-per-figure-type",
+ "kind": "owner-rule",
+ "claim": "A sprite keeps one colour: never take it from the screen cell the figure stands in at run time (it changes colour as it moves). The main player is dark white (Spectrum white, not bright) with the graphic's own black lines; every other figure type gets one fixed colour chosen once (e.g. its most common cell colour over the whole recording). Only where the game writes a figure's own colours does the sprite follow the game.",
+ "limit": "One hardware test so far (Hudson Hawk, a game whose plot core writes no attributes). Choosing 'one type' needs the game's own figure identity (caller, record set byte, graphic number); animation sets that follow each other in one record are one figure and share the colour.",
+ "evidence": [
+  {
+   "game": "games/hudson_hawk.md",
+   "text": "Hudson Hawk beta on a real Next: the build took each figure's ink and paper from the hidden screen's cell at the figure's middle at every plot, so the sprites changed colour as they crossed cells; the owner rejected it. The fixed build picks the colour by figure type (the CALL before the core's caller's return; object records' set byte) from a table, Hawk paper 7 not bright with ink 0; the verify fails a type whose colour changes between plots (negative: colour taken from R).",
+   "quote": "sprite should stay 1 colour only, for the main player, this should be the dark white colour",
+   "shown_on": "hardware"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "sprite colour",
+  "figure colour",
+  "one colour",
+  "fixed colour",
+  "dark white",
+  "main player",
+  "cell colour",
+  "changes colour"
+ ],
+ "enforced_by": [
+  "nexclash/hudson_hawk.py"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1",
+  "B2"
+ ]
+}
