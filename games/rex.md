@@ -21,14 +21,14 @@ Moving figures: yes (likely by survey; the preview shows a ship, enemies, bullet
 - unknown: engine unknown (no detector); game_reads_r, hook_page_slot_free, paints_figure_attributes, composition.xor not measured; figure colours not yet read.
 
 ## Feasibility (A1, PLAYBOOK 3d; engine unknown)
-- Frame structure (read, 0x9551-0x95D4): one main loop, interrupts off. Per pass: scenery/scroll build into the back buffer (0xB384 strip copier, 0xB243 PUSH clear), figures OR-drawn into it (0x9683 player, 0xBC48 enemy list at IX=0x5E66, 0x9F9B shot list at IY=0xA0AD), then 0xA432 copies the buffer to the screen, then attributes (0xB9E6 -> 0xB9F9, 0x996A).
+- Frame structure (read, 0x9551-0x95D4): one main loop, interrupts off. Per pass: scenery/scroll build into the back buffer (0xB384 strip copier, 0xB243 PUSH clear), figures OR-drawn into it (0x9683 player, 0xBC48 enemy list at IX=0x5E66, 0x9F9B effect list at IY=0xA0AD), then 0xA432 copies the buffer to the screen, then attributes (0xB9E6 -> 0xB9F9, 0x996A).
 - Back buffer: bank 0, 0xE8FF + 32*y (rows read by the copier from 0xEB00 via a screen-address table at SP=0xACCA, 0x13B0 bytes). scan bank0:0xEB00-0xFFFF --writers (rex.rzx, 41776 frames): writers 0xB396.. (strip copier), 0xB24F.. (clear), 0xB2F5 (figure OR plotter), 0x9F5F / 0x9B3F / 0xA6A0 / 0xA80F / 0xB371 / 0xB8F2.. (other draws), 0xC8F3.
 - Readers of the buffer: the copier 0xA442.. and only the read half of read-modify-write plots (0x9F5B AND (HL), 0xA69F OR (HL), 0xB2F4 OR (HL), 0xB370, 0xA80E, 0x9EA2): no collision test on buffer pixels seen in this recording (screen.gameplay_reads_figure_pixels: false, measured, this recording only).
 - Pacing: no frame sync (0 interrupts in 15706 frames): hook time is slowdown; B2's pace threshold 0.90 is the budget. Untested: cost of the hook per plot (B1 measures).
 - Next experiment (B1): hook 0xB296 at entry, take x (0xA248), y (0xA249), graphic (DE) per call, place sprites by the displayed frame (after 0xA432), success = all callers' figures shown and pace >= 0.90.
 
 ## Patch plan (STANDARD 4-5)
-- Roles: 0xB296 draws the player (CALL 0x96CD, 0x972D, 0x9BF0) and enemies (CALL 0xBD0E) by OR into the back buffer; 0xB384 builds the scenery strips; 0x9F9B draws the shot list (20 entries at 0xA0AD), kept as the original by the standing answer on effects.
+- Roles: 0xB296 draws the player (CALL 0x96CD, 0x972D, 0x9BF0) and enemies (CALL 0xBD0E) by OR into the back buffer; 0xB384 builds the scenery strips; 0x9F9B flushes a 20-entry effect list (3-byte entries at 0xA0AD) only while flag 0xA1F8 is set (a one-shot effect, probably the teleport; not proven as shots), kept as the original by the standing answer on effects. Also: 0xA51D random (seed 0xA23A, 20+ callers), 0xD448 AY driver (writes via 0xD4F1), 0x95DE keyboard reads.
 - Routine 0xB296: figure plotter. Evidence: 0xB2F5 LD (HL),A
 - Routine 0xA432: screen copier. Evidence: 0xA442 LDI
 - Routine 0xB384: back buffer writer. Evidence: 0xB396 LD (HL),A
@@ -52,7 +52,7 @@ Moving figures: yes (likely by survey; the preview shows a ship, enemies, bullet
 - Hooks: alt ROM image 1 at 0x2800 (816 bytes), state page 21 mapped at slot 0 inside a hook (NextReg 0x50), tail in the printer buffer 0x5B00 (ROM paths: never read before written).
 - Differential check (step 6), 2000 frames: registers incl. R, memory (the patched plot leaves the buffer unwritten), sprite pixels against the figures plotted since the last commit: no mismatch. Hook time at commits about 19,300 T (3.5 MHz equivalent) per commit, 348 commits in 2000 frames: about 5% of the run; pace not measured yet (B2).
 - Colour: the ink (and bright) of the screen cell under each tile's middle at commit time (standing answer item 4: what the screen shows); not yet compared with the original picture (B2 picture checks).
-- Not covered: shots (0x9F9B) and effects stay on the ULA by the standing answer (B1's open item, sprites left over windows and the screen clear, is closed in B2).
+- Not covered: the 0x9F9B effect list and other effects stay on the ULA by the standing answer (B1's open item, sprites left over windows and the screen clear, is closed in B2).
 
 ## B2 (verify, colours, pace)
 - Hide hooks (Default 5): JP at window.entry 0xA2E6 (the message / text box drawer, 13 callers: phase start, game over, the end message 0x9AD5, menus) and clear.entry 0xA556 (the whole-screen clear at 0x9551, the start of a phase) to e_hidew / e_hidec: sprites 0-63 off, then the displaced PUSH IX / PUSH BC or LD HL,screen; R handed back (DELTA_H 118, verify IDENTICAL). Recording: the windows at frames 262, 330, 507, 40871 and the clear at 326; only the end message (40871) comes with figures on show (the last commit 40869), so unit cases show sprites 0-63 first (hooklib.hide_cases, 12 cases).
@@ -92,6 +92,7 @@ Moving figures: yes (likely by survey; the preview shows a ship, enemies, bullet
 - [card optimise.pattern-cache §Contract] failed: B1's commit expanded every tile from the 1-bit graphic each pass (19,471 T a commit, emulator pace 0.887); earlier sign: the replay's 7% estimate (the emulator showed 12.7%). worked: a set-associative cache over all 128 4-bit slots keyed by graphic address and tile (3.8% misses, no slot on show overwritten), commit 4,700 T, pace 0.961; proven by old and new hooks from the same states over all 41776 frames (sprite pixels and palette offsets equal) and a stale-cache negative (a key without the tile).
 - [tool nexclash/finproof.py] failed: B3's first finish proof (5 windows of 400-500 frames) failed the engine's auto: the window-hide control needs a hide state, which only window 1 holds, and auto required one per recording; the colour check counted a sprite of a figure wholly outside the copier window (no pixel shown, MULTI_INK); the first stale-cache control (hit test on the address only) bit in 18 of 9671 commits, since the set hash already holds the tile. worked: hide cases and controls counted over all recordings, the colour check on sprites with a shown pixel, and a stale control whose key leaves out the tile (set and hit test from the address), caught in every window; cost one B3 attempt.
 - [local: start keys from the title menu code] failed: reading the menu code gave `4 then 0` and missed the Y/N confirm prompt; the look pictures (the title with "CONFIRM SINCLAIR Y/N" at every moment) showed it; earlier sign: identical before/after pictures at all four moments.
+- [local: 0x9F9B is gated by flag 0xA1F8, a one-shot flush] failed: the old note called it a per-shot list; name routines from their gate, not their data shape.
 
 ## Friction
 - reuse: [none: nothing to reuse yet]

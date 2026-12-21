@@ -463,5 +463,5 @@ generalise "mask" to one polarity across games.
 - nexclash repo: CLAUDE.md, docs/PLAYBOOK.md, BRIEFING.md (A3, B2b, C2), LEARNINGS.md (2.1),
   nexclash/records.py, games/*.md (Fireman OPUS, Atic Atac, Commando, Cyclone, Midnight
   Resistance, Dizzy 1, TID engine).
-- v2 sources kept as optional aids: Spectrum Analyser manual (colourclash.co.uk), 8BitAnalysers Lua
+- v2 sources kept as optional aids: Spectrum Analyser manual (a published analyser manual), 8BitAnalysers Lua
   wiki, SkoolKit control-file docs, Great Escape disassembly. Not run in either review.

@@ -722,7 +722,7 @@ drawn on top.
        NOT 1-byte map entries ($6B bit 5): they drop the per-tile palette offset Rainbow uses.
 1b. FIXED in rainbow_z80n (2026-10-21, games/rainbow_z80n.md; its verifier hit the crossing once
    NEXTREG was timed); open here (deprecated). rsafe reads the raster line ONCE ($1E then $1F): a board with core 3.01.00 at 3.5 MHz has read
-   wrong $1F values (Ped7g's ScanlineReadingAndInterrupt test), and a 255 -> 256 crossing between
+   wrong $1F values (a published Next reference's ScanlineReadingAndInterrupt test), and a 255 -> 256 crossing between
    the two reads is 256 lines off. Read the pair until two consecutive reads agree (TECHNIQUES 1
    "Hardware ground truth"); a wrong read here commits during the visible frame (tearing).
 2. Later islands: banks 3/4/6 never paged in either RZX; need a recording past island 1 (item
@@ -804,8 +804,12 @@ drawn on top.
   next to the bright sky (original behaviour). Red/yellow-paper tiles (0x16, 0x56) are scenery.
 - After a death (65076) routines at 23309 / 24678 / 23304 write the screen before the next render.
 
+## Lesson use
+- [none: documentation change only (a name replaced by a neutral phrase); no lesson read]
+
 ## Lessons
 - [none: 2026-12 removal of three early tools; their facts are in the profile `objects` _doc, this note and the kb lessons added with the Rainbow lessons PR]
+- [none: 2026-12-21 a source name replaced by a neutral phrase; nothing new learned]
 
 ## Friction
 - reuse: [none: only removed code, nothing written]

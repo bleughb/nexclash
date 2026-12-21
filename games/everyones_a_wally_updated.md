@@ -191,8 +191,8 @@ quiet +0.40..+3.99, busy +1.59..+2.45, slowest stretch of 20 updates +5.7.
   loop's own T (C ran at one rotation in those seeds; A at even x only, odd x interpolated). A plot that runs (pass through) is not credited.
 - 61329's hook still runs at 3.5 MHz: about 36 sixteenths against the original's 24; left, too small to see.
 - lib/hlib_pace.asm unchanged, LEAN (no interrupts, no K windows), in the hook page.
-- R: not compared at any hook (CMP as before), and it cannot be without new work: the game reads R for random numbers (LD A,R at 0xEDCC, 0xF29C, 0xF4BC, 0xF695, 0xFA93, 0xFB0B, 0xFB14,
-  0xFB1A) and the hooks replace whole plotters, so R after a hook is not the original's. This was so in 1.0 and 1.1. Same keys, different random events from the original; the pace
+- R: not compared at any hook (CMP as before), and it cannot be without new work: the game reads R for random numbers (LD A,R at 0xEE2D, 0xF29C, 0xF4BC, 0xF695, 0xFA93, 0xFB0B, 0xFB14,
+  0xFB1A; 0xEDCC is not one: the ED 5F pair there straddles LD A,(EDC5) and LD E,A; the 0xEE2D star loop reseeds R itself with LD R,A at 0xEE2B, so only the other seven depend on hook time) and the hooks replace whole plotters, so R after a hook is not the original's. This was so in 1.0 and 1.1. Same keys, different random events from the original; the pace
   runs fix R at the audit's four sites in both arms so the two games stay equal. Matching R would need hlib_r on loops of run-time length: for Jon / Dean to ask for.
 
 ## Published .nxc build from main (1.2, 2026-11-08)
@@ -223,11 +223,15 @@ quiet +0.40..+3.99, busy +1.59..+2.45, slowest stretch of 20 updates +5.7.
   differs can see a key one update off (Enhanced seed 3 parted at update 31). Keys given at the game's reads (profile inject) hold lockstep on every run.
 - [card patch.restore-speed §Use / do not use] Exits that hand back the plotter's A and flags restore the speed through
   a page byte (the card's A-saving form); the .pass exits restore before POP AF.
+- [local: ED 5F at 0xEDCC straddles two instructions] failed: list R reads only from a walk of real instructions, not a byte scan.
 
 ## Technique use
 - patch.restore-speed: helped: the macros at four entries, the A-saving form at the plotted exits (2026-11-07).
 - patch.pace-limiter: helped: LEAN, fixed window, debt, per-call target as Match Day's; second build -0.2% (2026-11-08).
 - verify.update-locked-pace: corrected: this game's reads follow the probe within a frame; keys at the reads.
+
+## Lesson use
+- [none: a note correction]
 
 ## Friction
 - reuse: [tool asm/lib/hlib_speed.asm] the shared latch macros
