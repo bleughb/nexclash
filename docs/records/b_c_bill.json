@@ -203,7 +203,7 @@
    "nexclash/hooklib.py": "798702101030f445",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/nextboot.py": "c8bf91b5a8e9add9",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
    "nexclash/runchecks.py": "9184ae00fe371f50",
@@ -225,13 +225,7 @@
   },
   "date": "2026-12-21",
   "accepted": "b_c_bill",
-  "via": "registered",
-  "visible_colour": {
-   "method": "every frame, each ULA colour cell against the background (the original's colours without the painter's writes)",
-   "checked": 30846720,
-   "figure": 0,
-   "original": 4777028
-  }
+  "via": "registered"
  },
  "mark": {
   "mark": "beta",
