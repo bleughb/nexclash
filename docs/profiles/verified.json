@@ -798,6 +798,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "b_c_bill",
@@ -809,7 +810,8 @@
       "plain": "caa254b7d7bdfc0606536efb6b51ff2f",
       "sprites": "cd6cf618cbadff76820e774907bf2a3d"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },

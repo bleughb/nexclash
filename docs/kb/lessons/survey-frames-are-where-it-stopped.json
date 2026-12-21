@@ -15,6 +15,12 @@
    "text": "The recording is 144,553 frames; the verify ran over all of them.",
    "quote": "Inputs: druid.z80, druid.rzx (144,553 frames, human)",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/b_c_bill.md",
+   "text": "The survey's 5 unreached painter sites are all reached over the whole recording (771, 810, 728, 104, 104 calls).",
+   "quote": "the survey's 5 'unreached' painter sites are all reached over the whole recording",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

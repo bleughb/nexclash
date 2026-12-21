@@ -28,7 +28,7 @@
   "tail": "tail at 0x5EE4 (128 bytes no instruction read or wrote over the recording)",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "analysed",
+ "outcome": "converted",
  "routines": [
   {
    "routine": 55735,

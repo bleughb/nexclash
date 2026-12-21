@@ -8,6 +8,12 @@
    "game": "sessions",
    "text": "A bulk run's decoder step drops its caller's return at the end of its data; the hooks that push the game's own return address and jump to the helper pass every event.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/b_c_bill.md",
+   "text": "Calling the game's address step 0xCA09 from a hook broke at the end of the colour file (its POP AF took the hook's return); pushing the game's own return address and jumping to the helper fixed it.",
+   "quote": "pushing the game's own return address and jumping to the helper fixed it",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

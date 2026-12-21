@@ -229,5 +229,28 @@
    "figure": 0,
    "original": 4777028
   }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "beta release after B2"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-21",
+    "build": "cd6cf618cbadff76820e774907bf2a3d",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "beta release after B2"
+    }
+   }
+  ]
  }
 }
