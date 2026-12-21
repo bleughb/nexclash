@@ -7819,6 +7819,30 @@
     }
    ]
   },
+  "8a87ff9640a4af9a666d53ab354f6747": {
+   "game": "The Sentinel (48K)",
+   "doc": "the_sentinel.md",
+   "nex": {
+    "plain": "f8aad438c88a943ad87bdcc47c4b0e32",
+    "sprites": "28d50c260053e08772b2cfbf71eebe92"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "the_sentinel",
+     "game": "The Sentinel (48K)",
+     "doc": "the_sentinel.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f8aad438c88a943ad87bdcc47c4b0e32",
+      "sprites": "28d50c260053e08772b2cfbf71eebe92"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "72bcb108d7baec2ee10ede47594010dd": {
    "game": "Three Weeks in Paradise (128K)",
    "doc": "three_weeks.md",
