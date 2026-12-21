@@ -1,4 +1,4 @@
-"""Renegade III Enhanced colours (games/renegade_3.md "Version 1.1").
+"""Renegade III Enhanced colours (games/renegade_3.md "Version 1.1") and the 1.2 default figures ("Version 1.2").
 
 A colour map read from the painting sheet (keys 'shared:ADDR' for the player and the time capsule, 'zoneZ:ADDR' for
 zone Z's figures; ADDR the (mask, graphic) pair's mask byte, bit 0 the leftmost pixel; values index the sheet
@@ -210,6 +210,10 @@ class Colours:
                 out[2 * i], out[2 * i + 1] = c, 1 if c & 3 else 0
         return bytes(out)
 
+    def palette_want(self):
+        """{palette index: 9-bit colour} the setup must write (the verifier)."""
+        return {16 * n + p: master9(c) for n, pens in enumerate(self.pens) for c, p in pens.items()}
+
     def ranges(self, z):
         """Zone row z's colour ranges [(first, last, bank)] by graphic address: runs of shapes in one bank."""
         mine = sorted((s['a'], s['a'] + 2 * s['w'] * s['h'] - 1, self.bank_of[i]) for i, s in enumerate(self.shapes)
@@ -253,9 +257,13 @@ class Colours:
 class Enhanced:
     """The Enhanced set's data for a game: {page: 8192 bytes} of pens, the work page changes, the palette."""
 
+    every_pixel = False             # the map paints bodies only: ink stays black
     def __init__(self, game, cmap):
+        self.cmap = cmap
         self.colours = Colours(game, cmap)
-        pp = self.colours.pen_pages()
+        self._pages(self.colours.pen_pages())
+
+    def _pages(self, pp):
         shared = sorted(q for zk, q in pp if zk == 'shared')
         order = [('shared', q) for q in shared] + sorted(k for k in pp if k[0] != 'shared')
         self.page_of = {k: PAGE0 + n for n, k in enumerate(order)}
@@ -265,6 +273,11 @@ class Enhanced:
         zq = {q for zk, q in pp if zk != 'shared'}
         if set(shared) & zq:
             raise ValueError('shared and zone graphics in one 4K')
+
+    def want9(self, zone, gfx, a, b, ink):
+        """The 9-bit colour the model expects of pair a's opaque bit b in G_ZONE zone: ink black, a body pixel its
+        painted colour or, unpainted, the figure's 1.0 colour (the verifier)."""
+        return 0 if ink else master9(expected_colours(self.cmap, zone, gfx, a, b))
 
     def check_byte(self, page, rom):
         """A byte of the pen page that tells it from the ROM in slot 1 (rom: the hook page the alt ROM images hold at
@@ -313,6 +326,103 @@ class Enhanced:
             b = out.setdefault(p >> 1, bytearray(16384))
             b[(p & 1) * 8192:(p & 1) * 8192 + 8192] = data
         return {b: bytes(v) for b, v in out.items()}
+
+
+class FigureColours:
+    """The 1.2 default set (games/renegade_3.md "Version 1.2"): every opaque pixel, ink and body, takes the pen the
+    figure map gives it; one palette of 15 colours in all 16 banks. fmap: renegade_3_figures.json as read."""
+
+    def __init__(self, game, fmap):
+        self.game, self.shapes = game, game.shapes()
+        self.palette = [int(c) for c in fmap['palette']]
+        if len(self.palette) != 15 or not all(0 <= c < 512 for c in self.palette):
+            raise ValueError('the figure palette needs 15 nine-bit colours')
+        self.zone_ranges = {int(z): [(int(lo, 16), int(hi, 16), int(n)) for lo, hi, n in rs]
+                            for z, rs in fmap['ranges'].items()}
+        if sorted(self.zone_ranges) != [0, 1, 2, 3]:
+            raise ValueError('the figure map needs the ranges of zone rows 0-3')
+        self.pen = {}
+        for s in self.shapes:
+            for a, b, code in game.pixels(s):
+                k = key(s['zk'], a)
+                e = fmap['entries'].get(k)
+                if e is None:
+                    raise ValueError('figure map: no pens for %s' % k)
+                m, g = game.pair(s['zk'], a)
+                if e[0] != (m << 8 | g) or e[1] != 'mask/gfx' or len(e[2]) != 8:
+                    raise ValueError('figure map %s holds %r, the game %04X/mask/gfx' % (k, e[:2], m << 8 | g))
+                p = int(e[2][b], 16)
+                if (p == 0) != (code == 0):
+                    raise ValueError('figure map %s bit %d: pen %d on %s' % (
+                        k, b, p, 'a transparent pixel' if code == 0 else 'an opaque pixel'))
+                self.pen[(k, b)] = p
+        self.pairs = {k for k, b in self.pen}
+        extra = set(fmap['entries']) - self.pairs
+        if extra:
+            raise ValueError('figure map: %d keys no figure draws (%s)' % (len(extra), sorted(extra)[0]))
+
+    def colour9(self, k, b):
+        """The 9-bit colour of an opaque pixel."""
+        return self.palette[self.pen[(k, b)] - 1]
+
+    def palette_bytes(self):
+        """256 sprite palette entries as NR $44 pairs: every bank pen 0 unused, pens 1-15 the figure palette."""
+        out = bytearray(512)
+        for n in range(16):
+            for p, c in enumerate(self.palette, 1):
+                i = 16 * n + p
+                out[2 * i], out[2 * i + 1] = c >> 1, c & 1
+        return bytes(out)
+
+    def palette_want(self):
+        """{palette index: 9-bit colour} the setup must write (the verifier)."""
+        return {16 * n + p: c for n in range(16) for p, c in enumerate(self.palette, 1)}
+
+    def ranges(self, z):
+        return self.zone_ranges[z]
+
+    def pen_pages(self):
+        pages = {}
+        for s in self.shapes:
+            for n in range(s['w'] * s['h']):
+                a = s['a'] + 2 * n
+                k = key(s['zk'], a)
+                page = pages.setdefault((s['zk'], a >> 12), bytearray(8192))
+                at = (a << 1) & 0x1FFF
+                for b in range(8):
+                    p = self.pen[(k, b)]
+                    sh = 0 if b & 1 else 4
+                    old = page[at + (b >> 1)] >> sh & 15
+                    if old not in (0, p):
+                        raise ValueError('%s bit %d: two pens' % (k, b))
+                    page[at + (b >> 1)] |= p << sh
+        return pages
+
+
+class Figures(Enhanced):
+    """The 1.2 default set's data: Enhanced's pen pages, map and converter, with the work page's body masks $FF and
+    its ink table 0, so a pattern pixel is its pen (ink and body alike)."""
+
+    every_pixel = True
+    def __init__(self, game, fmap):
+        self.colours = FigureColours(game, fmap)
+        self._pages(self.colours.pen_pages())
+
+    def work(self, work, wcode, rom):
+        w = bytearray(super().work(work, wcode, rom))
+        w[0:0x400] = b'\xFF' * 0x400
+        w[0x400:0x800] = bytes(0x400)
+        return bytes(w)
+
+    def want9(self, zone, gfx, a, b, ink):
+        z = zone_row(zone)
+        return self.colours.colour9(key('shared' if a < 0x8000 else 'zone%d' % z, a), b)
+
+
+def figure_map(path):
+    import json
+    with open(path) as f:
+        return json.load(f)
 
 
 def identity(game):

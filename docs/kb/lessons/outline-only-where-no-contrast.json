@@ -8,6 +8,12 @@
    "game": "notes",
    "text": "2026-12-21: the look failed black figures on red and yellow paper for lacking an outline; the owner: black on coloured paper already has contrast. The rule passes that build and still fails black on black paper and a lost mask surround.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/mikie.md",
+   "text": "Mikie: no outline by default (black figures on red/yellow/blue paper); the 1-pixel paper outline (figoutline, from the shape) is the off option Figure outlines. B2 look passed a to g on the no-outline build.",
+   "quote": "Figure outline: none",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
