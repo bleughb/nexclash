@@ -5635,6 +5635,32 @@
     }
    ]
   },
+  "c4856e4542e124db2b251e2ed7c35f1c": {
+   "game": "Nether Earth (48K)",
+   "doc": "nether_earth.md",
+   "nex": {
+    "plain": "bc601e5995fd3cea2c94bede237f6b22",
+    "sprites": "16fa32a29174bae48d080ed3276120a8"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "nether_earth",
+     "game": "Nether Earth (48K)",
+     "doc": "nether_earth.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "bc601e5995fd3cea2c94bede237f6b22",
+      "sprites": "16fa32a29174bae48d080ed3276120a8"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "7b4e8280896d7ff34b93e83ddba9d01c": {
    "game": "Nightshade",
    "doc": "nightshade.md",
