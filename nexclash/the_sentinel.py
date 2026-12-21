@@ -541,6 +541,8 @@ def auto(a, z80, name, out, say):
     say('Engine    : %s (view renderer at 28 MHz, pan steps held to their time, interrupt routine at the game\'s speed)'
         % GAME)
     z80 = as_z80(z80, out)
+    from nexclash import buildcore
+    buildcore._AUTO['z80'] = z80        # the ROM path check boots from the snapshot it reads as a .z80, not the .szx
     ok, patch = build(z80, out, name, say)
     say('Colours   : none changed: every pixel and attribute is the game\'s own (no figure converted)')
     for r in list(a.rzx or []):
