@@ -5,7 +5,7 @@
 Techniques: `patch.preserve-r`, `patch.pace-limiter`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 (full verifier) passed in bulk: units as sprites over the unchanged tiles, char hook made faster, verify on the machine recording, divergence PASS (pass 0x8714). Beta release next (game PR + specnext snapshot PR); B3 waits for the owner's look. Inputs: Rebelstar - 1 Player (1986)(Firebird).z80 (record rebelstar.z80, md5 e50757c7), the machine recording (6001 frames). Start with: `python tools/runner.py -d FOLDER next` (stage B3).
+Stage: B2 (full verifier) parked after 2 attempts on the bulk look (item c: the pace start keys never bring a unit into view, in the original too); verify on the machine recording, 9 of 9 negatives and the divergence check (pass 0x8714) passed. Next: the owner's answer, then start keys that show units and `check` again; then the beta release. Inputs: Rebelstar - 1 Player (1986)(Firebird).z80 (record rebelstar.z80, md5 e50757c7), the machine recording (6001 frames). Start with: `python tools/runner.py -d FOLDER next` (stage B3).
 
 ## Snapshot and start (0b)
 48K; PC 7997 (0x1F3D); IM 1, EI, I = 0x3F; up to 16 bytes below the interrupted SP; border 0. Plain: Rebelstar - 1 Player (1986)(Firebird).nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -55,6 +55,7 @@ Moving figures: likely (survey: pixel memory redrawn in 73% of the seconds analy
 - Blitter evaluation: CPU: no block copy, fill or upload in any hook; per hook over the machine recording (6001 frames): char hook 0x82F2 17.2 calls a frame (worst 97, frame 4850), 0 bytes moved in blocks, 115-130 T a call outside the view (948,246 T over 7,304 calls in the first 2000 frames) and up to about 230 T into the view; tile hook 0x779C 3.3 a frame (worst 23), one 5-byte sprite attribute write a call; clear hook 0x7596 1 call in 6001 frames, 121 one-byte attribute writes; redraws 0x843C / 0x847A 0.03 a frame (163 calls), at 28 MHz, no block move of their own; worst frame about 22,000 T of hook time at 3.5 MHz (97 prints), at 28 MHz inside a redraw. The 49 unit patterns (6,272 bytes) are uploaded once at start by the setup, not per frame. Below the crossover (lesson.blitter-tiny-copies-cpu): every per-call write is 1-5 bytes; no DMA job, so no core 3.03.00 DDMA gate; the CPU path is the only path.
 - Design asks: effects, outlines, see-through, colour differs, unconvertible
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-21, pace 0.99 (simulator) is below 1.00 of the original: it passes the 0.95 minimum, but the hooks are to be made faster when next open
 
 ## Lessons
 - [kb lesson.hook-dead-registers-compare-at-return] worked: B2 char hook: AF, DE and HL are reloaded by the printer right after its three PUSHes, so the hook saves nothing; it runs the printer's +3 to +0x16 itself and resumes at +0x17 with every register the original's. 305 -> 130 T a print on average, hook time 1141 -> 491 T a frame; the verify compares at the printer's return, R delta unchanged in form (124). Applies where the next instructions overwrite the registers before any read.
