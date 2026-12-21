@@ -11,7 +11,7 @@
   },
   {
    "game": "games/terramex.md",
-   "text": "2026-12-22: the simulator dry run passed (222 passes) with a Pace start that ended on the character choice screen, because its default held keys (K:LEFT,K:FIRE) pressed the FIRE that picks a character; the emulator meter has no default held keys, so the original sat on the choice screen for 60000 frames (0 passes) and a B2 attempt was spent. Adding the FIRE to the Pace start (and a Pace keys line) gave 251 passes in 900 JNext frames. Put every key that reaches play in the Pace start, never rely on the held keys.",
+   "text": "2026-12-22: the dry run passed only because its default held keys pressed the FIRE that picks a character; the emulator meter has none, so 0 passes in 60000 JNext frames and a B2 attempt lost. FIRE in the Pace start gave 251 passes in 900 frames. Put every key that reaches play in the Pace start.",
    "shown_on": "jnext"
   }
  ],

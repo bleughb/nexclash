@@ -7755,6 +7755,32 @@
     }
    ]
   },
+  "24df469c9de54d9e0d8c9a7f0a4be062": {
+   "game": "Terramex (128K)",
+   "doc": "terramex.md",
+   "nex": {
+    "plain": "5fba98100e65329a9a26a2a9abf3b231",
+    "sprites": "4c009095d6b5705ce210e7823a7d0da6"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "terramex",
+     "game": "Terramex (128K)",
+     "doc": "terramex.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "5fba98100e65329a9a26a2a9abf3b231",
+      "sprites": "4c009095d6b5705ce210e7823a7d0da6"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "ff400566fee18b14e2b52647ae64eaae": {
    "game": "That Sinking Feeling",
    "doc": "that_sinking_feeling.md",

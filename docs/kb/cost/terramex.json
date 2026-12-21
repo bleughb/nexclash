@@ -13,6 +13,22 @@
    "units": null,
    "units_total": null,
    "until": null
+  },
+  {
+   "calls": null,
+   "causes": [
+    "environment",
+    "toolkit-gap"
+   ],
+   "date": "2026-12-22",
+   "hours": null,
+   "retries": 2,
+   "rounds": null,
+   "stage": "B2",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
   }
  ]
 }

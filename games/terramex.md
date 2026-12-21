@@ -37,6 +37,8 @@ Stage: A0 (survey and suitability) closes with this check; A1 (the design) is op
 - Design asks: effects, outlines, unconvertible, colour none
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 - Speed revisit: 2026-12-21, pace 0.99 (emulator) is below 1.00 of the original: it passes the 0.95 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-21, checklist a-g passed (a, b, c, d, e, f, g); 4 moments, pace 0.99 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-21, B2 passed on the agent-judged look (4 moments, pace 0.99 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, <their words>` line clears it
 
 ## B1 build (hooks and a booting build)
 - Hooks: the plotter stores 0x9CBB / 0x9CC0 / 0x9CEA (figures) and 0x9E41 / 0x9E46 (items) become LD A,(BC) / LD A,(DE) (same length and time), so the back buffer and the screen keep the scenery. e_commit (JP at copier.exit 0x9BD5, after the dirty-box copy) turns the five 0x5B04 slots and the three item slots into 16x16 4-bit sprites (4 a figure, 24 x 24 pixels in a 32 x 32 box), hides the last commit's unused sprites, runs the displaced LD HL,0x5B44 and goes on at 0x9BD8. e_hider (room set-up 0x9880) and e_hidel (leave play 0x906D) hide sprites 0-63 and run the displaced bytes.
@@ -87,6 +89,7 @@ Toolkit: the A0 survey crashes on 128K recordings in survey.tile_layer_maps (sli
 - hand-rolled: [none: intake only]
 - scratch: [local: B1 position, interrupt and verify probes kept out of the repo] B1 measured the figure range and the interrupt's slots with two replay probes and drove the verify from a scratch script.
 - retries: [deferred Open: reconsider when sitetable reads banks from any 64K view] B1: a 128K site at 0xC000+ needs its bank, and the engine's own 64K view had none: the banked check read nothing until the view carried banks 5, 2 and 0.
+- retries: [kb lesson.pace-inputs-dry-run-first] B2 lost two attempts: 1 environment (the check ran without the emulator variables, a set-up fault in the brief), 2 toolkit-gap (the dry run passed start keys that rely on its default held keys; the emulator meter has none and never reached play).
 
 ## Technique use
 - [none: no card or probe used this stage]
@@ -98,3 +101,4 @@ Toolkit: the A0 survey crashes on 128K recordings in survey.tile_layer_maps (sli
 
 ## Stage log
 - 2026-12-21 stage 0 (intake: survey, gate, notes).
+- 2026-12-22 stage B2 (B2 passed after unpark: the pace start now picks the character (FIRE); emulator pace 0.9927 (speed revisit); look a-g pass; hook diff ghosts explained as the tester's back-buffer re-sync): 2 retries (environment, toolkit-gap).
