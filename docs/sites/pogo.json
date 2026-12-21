@@ -1,0 +1,182 @@
+{
+ "game": "pogo",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0x9330",
+   "bytes": "d5cd0095ebe3c5",
+   "mask": "ffffffffffffff",
+   "note": "the figure plotter (every moving figure): XORs the graphic DE, B rows of C bytes, at H = x pixel (byte column H >> 3), L = y line, screen address from local.screen.addr; its row loop (plotter.exit DJNZ) comes back here for each row. Patched: PUSH DE / CALL local.screen.addr -> JP e_pl / NOP; the hook runs all rows itself (pl_go) and RETs to the caller"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0x9337",
+   "bytes": "1aae1213230d20f8",
+   "mask": "ffffffffffffffff",
+   "note": "the XOR store row: LD A,(DE) / XOR (HL) / LD (DE),A / INC DE / INC HL / DEC C / JR NZ. Not patched (the hook runs its own copy of the routine)"
+  },
+  {
+   "name": "plotter.exit",
+   "addr": "0x9340",
+   "bytes": "c1e12c10ebc9",
+   "mask": "ffffffffffff",
+   "note": "POP BC / POP HL / INC L / DJNZ plotter.entry / RET: the row loop and the only RET. Not patched"
+  },
+  {
+   "name": "local.screen.addr",
+   "addr": "0x9500",
+   "bytes": "16407de6c01f",
+   "mask": "ffffffffffff",
+   "note": "screen address of line L, byte column H >> 3 -> DE (the hook copy of the plotter calls it). Not patched"
+  },
+  {
+   "name": "local.clip.entry",
+   "addr": "0xC300",
+   "bytes": "7dc618d23093",
+   "mask": "ffffffffffff",
+   "note": "the clipping entry of the 0xB120 list draw: JP NC,plotter.entry (0xC31B JP plotter.entry never ran). Not patched"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0xA65C",
+   "bytes": "2100403e580e0071",
+   "mask": "ffffffffffffffff",
+   "note": "the level start: LD HL,screen / LD A,88 / LD C,0 then the loop clears 6144 pixel bytes, then the colours are copied in from 0x5E00; every figure is wiped without the plotter. Patched: LD HL,screen -> JP e_clr"
+  },
+  {
+   "name": "local.screen.clear_body",
+   "addr": "0xA65F",
+   "bytes": "3e580e007123",
+   "mask": "ffffffffffff",
+   "note": "LD A,88 / LD C,0 / LD (HL),C: e_clr continues here with HL set. Not patched"
+  },
+  {
+   "name": "local.ret.player.walk",
+   "addr": "0x937A",
+   "bytes": "e1181300",
+   "mask": "ffffffff",
+   "note": "a return address of the plotter: the player: path walker 0x9348, XOR delta images (old pose XOR new pose), 22 x 3. The hook reads it at (SP) to class the figure. Not patched"
+  },
+  {
+   "name": "local.ret.player.walk_end",
+   "addr": "0x95D8",
+   "bytes": "cdd8a7cd",
+   "mask": "ffffffff",
+   "note": "a return address of the plotter: the player: the path walker falling into the plotter (8 x 3), back to the main loop. The hook reads it at (SP) to class the figure. Not patched"
+  },
+  {
+   "name": "local.ret.player.pose_off",
+   "addr": "0x9490",
+   "bytes": "c179c603",
+   "mask": "ffffffff",
+   "note": "a return address of the plotter: the player: full pose 18 x 3 taken off. The hook reads it at (SP) to class the figure. Not patched"
+  },
+  {
+   "name": "local.ret.player.pose_on",
+   "addr": "0x94A5",
+   "bytes": "3e0632b0",
+   "mask": "ffffffff",
+   "note": "a return address of the plotter: the player: full pose 18 x 3 put on. The hook reads it at (SP) to class the figure. Not patched"
+  },
+  {
+   "name": "local.ret.player.land",
+   "addr": "0xA946",
+   "bytes": "7dd60b6f",
+   "mask": "ffffffff",
+   "note": "a return address of the plotter: the player: 18 x 3 pose from 0xA92A (which then inks his cells). The hook reads it at (SP) to class the figure. Not patched"
+  },
+  {
+   "name": "local.ret.player.land_top1",
+   "addr": "0xA929",
+   "bytes": "e17dfef4",
+   "mask": "ffffffff",
+   "note": "a return address of the plotter: the player: the 0xA92A pose clipped at the top line (8 x 3). The hook reads it at (SP) to class the figure. Not patched"
+  },
+  {
+   "name": "local.ret.player.land_top2",
+   "addr": "0xA981",
+   "bytes": "7dd60b6f",
+   "mask": "ffffffff",
+   "note": "a return address of the plotter: the player: the 0xA92A pose clipped at the top line (16 x 3). The hook reads it at (SP) to class the figure. Not patched"
+  },
+  {
+   "name": "local.ret.player.land_top3",
+   "addr": "0xAA00",
+   "bytes": "cd4893cd",
+   "mask": "ffffffff",
+   "note": "a return address of the plotter: the player: the 0xA92A pose clipped at the top line (8 x 3). The hook reads it at (SP) to class the figure. Not patched"
+  },
+  {
+   "name": "local.ret.player.start",
+   "addr": "0xA6B3",
+   "bytes": "3adf5df6",
+   "mask": "ffffffff",
+   "note": "a return address of the plotter: the player: the start pose 21 x 3. The hook reads it at (SP) to class the figure. Not patched"
+  },
+  {
+   "name": "local.ret.enemy.off",
+   "addr": "0x9630",
+   "bytes": "c1d11a80",
+   "mask": "ffffffff",
+   "note": "a return address of the plotter: an enemy of the table 0x6C28 (7-byte records, from 0x9600) taken off, 12 x 3. The hook reads it at (SP) to class the figure. Not patched"
+  },
+  {
+   "name": "local.ret.enemy.on",
+   "addr": "0x9648",
+   "bytes": "c1d1e11a",
+   "mask": "ffffffff",
+   "note": "a return address of the plotter: an enemy of the table 0x6C28 put on, 12 x 3. The hook reads it at (SP) to class the figure. Not patched"
+  },
+  {
+   "name": "local.ret.object.off",
+   "addr": "0x975D",
+   "bytes": "ed5bcb5d",
+   "mask": "ffffffff",
+   "note": "a return address of the plotter: the object at (0x5DCB) from 0x9740, 21 x 3. The hook reads it at (SP) to class the figure. Not patched"
+  },
+  {
+   "name": "local.ret.object.on",
+   "addr": "0x978D",
+   "bytes": "d12acb5d",
+   "mask": "ffffffff",
+   "note": "a return address of the plotter: the object at (0x5DCB) from 0x9740, 21 x 3. The hook reads it at (SP) to class the figure. Not patched"
+  },
+  {
+   "name": "local.ret.object.end_a",
+   "addr": "0x9870",
+   "bytes": "2acb5d01",
+   "mask": "ffffffff",
+   "note": "a return address of the plotter: the object at (0x5DCB), its last frames, 21 x 3. The hook reads it at (SP) to class the figure. Not patched"
+  },
+  {
+   "name": "local.ret.object.end_b",
+   "addr": "0x987C",
+   "bytes": "3e0f32c8",
+   "mask": "ffffffff",
+   "note": "a return address of the plotter: the object at (0x5DCB), its last frames, 21 x 3. The hook reads it at (SP) to class the figure. Not patched"
+  },
+  {
+   "name": "local.ret.list.off",
+   "addr": "0xB151",
+   "bytes": "c1e13af3",
+   "mask": "ffffffff",
+   "note": "a return address of the plotter: an entry of the list walked from 0xB120 through local.clip.entry, 21 x 3 (clipped). The hook reads it at (SP) to class the figure. Not patched"
+  },
+  {
+   "name": "local.ret.list.on",
+   "addr": "0xB17A",
+   "bytes": "d1c1e1e3",
+   "mask": "ffffffff",
+   "note": "a return address of the plotter: an entry of the list walked from 0xB120 through local.clip.entry, 21 x 3 (clipped). The hook reads it at (SP) to class the figure. Not patched"
+  },
+  {
+   "name": "figure.colour",
+   "kind": "value",
+   "value": "0x5DB6",
+   "note": "the player's ink: 0xA92A writes it into his cells after its plot (paper kept); the hook reads the cells, not this byte"
+  }
+ ]
+}
