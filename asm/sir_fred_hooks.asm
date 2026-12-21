@@ -9,7 +9,8 @@
 ; 16 x 16 (4-bit) at (x - 1, y - 1), solid inside a 1-pixel outline from its shape (option byte v_outl, the shared
 ; NXC option `No figure outlines` clears it): ink pixels in the ink of the colour cell under the figure's middle
 ; (palette offset ink + 8 x BRIGHT), outline pixels in that cell's paper (pattern index 8 + paper). The list is in
-; draw order: a later figure takes higher sprites (sprite 127 on top). Patterns: a cache of 32 images (4 patterns
+; draw order: a later figure takes higher sprites (sprite 127 on top), and a figure drawn again where it is (both
+; sides the same) comes to the front. Patterns: a cache of 32 images (4 patterns
 ; each) keyed by (rows, paper, image); a miss builds the image at 28 MHz.
 ; The room clear (local.room.clear) hides every sprite and empties the list: the room draw that follows overwrites
 ; every figure without the mover. State: Next page SPAGE at slot 6 while a hook runs (the ROM's IM 1 handler never
@@ -36,6 +37,23 @@ V_PG    EQU ST+5                ; not-address: the game's page of slot 6
 V_BIG   EQU ST+7                ; not-address: sides taller than MAXROWS (a count)
 V_FROM  EQU ST+8                ; not-address: the first list entry to repaint (NLIVE or more: none)
 V_HI    EQU ST+9                ; not-address: sprites shown by the last paint (4 x figures)
+V_I     EQU ST+10               ; not-address: list index in work (front)
+V_RB    EQU ST+11               ; not-address: R as save read it (card patch.preserve-r)
+V_RS    EQU ST+12               ; not-address: R for rest to set
+V_RT    EQU ST+13               ; not-address: A kept while rest sets R
+V_RET   EQU ST+14               ; not-address: 2 bytes: the mover's caller (the body runs on the game's own stack)
+; R (the game reads it: 8 LD A,R in the snapshot) is left as the original leaves it: save reads R once the state page
+; is mapped; before each rest, rset sets V_RS = that R + a constant delta (bit 7 kept), so that R at the hook's return
+; point is the original's. Every path from the site to save's LD A,R and from rest's LD R,A to the return point is
+; straight-line code: the deltas are constants (the verify compares R at every hook return).
+; M1 counts: the site's JP, CALL save and save up to its LD A,R read R + 39 (38 from the mover's RET, which the original runs
+; too); rest from its LD R,A to its RET runs 20.
+D_MV1   EQU (4-39-20-5)&0x7F    ; not-address: to the mover body: the original's LD A,L / DEC A / RLC A (4); those + JP (5)
+D_MV2   EQU (0-39-20-1)&0x7F    ; not-address: to the caller: mv_back's PUSH HL + CALL save .. LD A,R (39); its RET (1)
+D_CLR   EQU (1-39-20-2)&0x7F    ; not-address: to the room clear's body: the original's LD HL,nn (1); the hook's LD HL,nn + JP (2)
+TMP     EQU ST+0x50             ; not-address: one list entry in work (front), after LIVE's NLIVE x 8
+T1      EQU ST+0x1400           ; not-address: 4 x 256: figure byte -> pattern byte j, ink nibbles 1 (Patch fills it)
+TF      EQU ST+0x1800           ; not-address: 4 x 256: outline byte -> pattern byte j, nibbles 0xF (masked by K)
 LIVE    EQU ST+0x10             ; not-address: NLIVE x 8: x, y, rows, cache, palette offset, leaving
 IMG_N   EQU ST+0x60             ; not-address: the drawn side's image (48 bytes)
 IMG_O   EQU ST+0x90             ; not-address: the other side's image
@@ -46,15 +64,37 @@ BUF_M   EQU ST+0xB00            ; not-address: 32 rows x 3: the outline square (
 
         ORG 0x386E
 ; ---- local.mover.entry: LD A,L / DEC A / RLC A -> JP e_mv / NOP --------------------------------------------
-; stack after save: +0 slot page, +2 speed, +4 IY, +6 IX, +8 BC', +10 DE', +12 HL', +14 DE, +16 BC, +18 AF, +20 HL
+; stack after save: +0 slot page, +2 speed, +4 IY, +6 IX, +8 BC', +10 DE', +12 HL', +14 DE, +16 BC, +18 AF, +20 HL,
+; +22 the mover's caller. The body runs on the game's own stack (SP as the original's, so an interrupt lands at the same
+; place): the caller's return slot holds mv_back while it runs, and mv_back puts the caller back in that slot.
 e_mv:   call save
         ld ix,0
         add ix,sp
+        ld l,(ix+22)            ; before pre (pre's paint and toggles move IX)
+        ld h,(ix+23)
+        ld (V_RET),hl
+        ld hl,mv_back
+        ld (ix+22),l
+        ld (ix+23),h
         call pre
+        ld a,D_MV1
+        call rset
         call rest
-        call mv_go              ; the mover itself; its RET comes back here
+        ld a,l                  ; the displaced LD A,L / DEC A / RLC A
+        dec a
+        rlc a
+        jp SITE_LOCAL_MOVER_BODY
+mv_back:                        ; the mover's RET comes here; the caller's slot (just popped) is written again
+        push hl
         call save
+        ld ix,0
+        add ix,sp
+        ld hl,(V_RET)
+        ld (ix+22),l
+        ld (ix+23),h
         call post
+        ld a,D_MV2
+        call rset
         call rest
         ret
 ; save: every register, the caller's speed, then 28 MHz and the state page at slot 6. Flags kept until the push.
@@ -78,10 +118,28 @@ save:   ex (sp),hl
         push af
         nextreg SSLOT,SPAGE
         ld (V_PG),a
+        ld a,r
+        ld (V_RB),a
         jp (hl)
+; rset: A = delta -> V_RS = bit 7 of V_RB, (V_RB + A) in bits 6:0. AF, BC lost.
+rset:   ld c,a
+        ld a,(V_RB)
+        ld b,a
+        add a,c
+        and 0x7F
+        ld c,a
+        ld a,b
+        and 0x80
+        or c
+        ld (V_RS),a
+        ret
 ; rest: the game's page and the caller's speed back, every register as save found it.
 rest:   pop hl
         pop af
+        ld (V_RT),a
+        ld a,(V_RS)
+neg_r:  ld r,a
+        ld a,(V_RT)
         nextreg SSLOT,a
 neg_spd:
         HLIB_SPEED_OUT_SP
@@ -97,10 +155,6 @@ neg_spd:
         pop af
         ex (sp),hl
         ret
-mv_go:  ld a,l                  ; the displaced LD A,L / DEC A / RLC A
-        dec a
-        rlc a
-        jp SITE_LOCAL_MOVER_BODY
 
 ; pre: both sides' images into the state page, then each side toggles its figure; new figures shown.
 pre:    xor a
@@ -135,7 +189,12 @@ pre:    xor a
         jr nz,pre_t
         ld a,1
         ld (V_SKIP),a
-        ret
+        ld l,(ix+20)            ; drawn again where it is: still the latest draw, so it comes to the front
+        ld h,(ix+21)
+        ld b,(ix+16)
+        ld de,IMG_N
+        call front
+        jp paint
 pre_t:  ld l,(ix+20)
         ld h,(ix+21)
         ld b,(ix+16)
@@ -191,19 +250,44 @@ e_clr:  call save
         ld (V_FROM),a
 neg_clr:
         ld (V_N),a
+hide_sprites:                   ; every sprite hidden (paint of an empty list) before the game's next screen
         call paint
+        ld a,D_CLR
+        call rset
         call rest
         ld hl,HW_ATTR           ; the displaced LD HL,attributes
         jp SITE_LOCAL_ROOM_WIPE
 
-; rdimg: B rows (0 .. MAXROWS, else nothing) of 2 bytes from DE (game memory) to HL (state page).
+; rdimg: B rows (0 .. MAXROWS, else nothing) of 2 bytes from DE (game memory) to HL (state page): one LDIR when
+; no byte lies in slot 6 (and the image does not wrap), else byte by byte.
 rdimg:  ld a,b
         or a
         ret z
         cp MAXROWS+1
         ret nc
         add a,a
-        ld b,a
+        ld c,a
+        ld b,0
+        push hl
+        ld h,d
+        ld l,e
+        add hl,bc
+        dec hl                  ; the image's last byte (carry: it wraps)
+        jr c,rd_x
+        ld a,d
+        and 0xE0
+        cp 0xC0
+        jr z,rd_x
+        ld a,h
+        and 0xE0
+        cp 0xC0
+        jr z,rd_x
+        pop hl
+        ex de,hl
+        ldir
+        ret
+rd_x:   pop hl
+        ld b,c
 rd_l:   ld a,d
         and 0xE0
         cp 0xC0
@@ -220,11 +304,14 @@ rd_s:   ld a,(V_PG)             ; the image lies in slot 6: the game's page back
         nextreg SSLOT,SPAGE
         jr rd_w
 
-; imgeq: B rows of 2 bytes at HL and DE -> Z if the same. A, B, HL, DE lost.
-imgeq:  ld a,b
-        add a,a
-        ld b,a
+; imgeq: B rows (1 or more) of 2 bytes at HL and DE -> Z if the same. A, B, HL, DE lost.
+imgeq:
 ie_l:   ld a,(de)
+        cp (hl)
+        ret nz
+        inc hl
+        inc de
+        ld a,(de)
         cp (hl)
         ret nz
         inc hl
@@ -359,20 +446,7 @@ tog:    ld a,b
         ld hl,V_BIG
         inc (hl)
         ret
-tg_s:   push hl                 ; an empty image shows nothing and matches nothing
-        ld h,d
-        ld l,e
-        ld c,b
-        sla c
-        xor a
-tg_z:   or (hl)
-        inc hl
-        dec c
-        jr nz,tg_z
-        pop hl
-        or a
-        ret z
-        ld a,(V_N)
+tg_s:   ld a,(V_N)
         or a
         jr z,tg_add
         ld c,a
@@ -408,7 +482,20 @@ tg_n:   push de
         pop de
         dec c
         jr nz,tg_f
-tg_add: ld a,(V_N)
+tg_add: push hl                 ; an empty image shows nothing (never in the list, so it matched nothing)
+        ld h,d
+        ld l,e
+        ld c,b
+        sla c
+        xor a
+tg_z:   or (hl)
+        inc hl
+        dec c
+        jr nz,tg_z
+        pop hl
+        or a
+        ret z
+        ld a,(V_N)
         cp NLIVE
         jr c,tg_r
         ld hl,V_OVF
@@ -450,6 +537,73 @@ tg_b:   ld (ix+4),a
         ld (ix+3),a
         ld hl,V_N
         inc (hl)
+        ret
+
+; front: the shown figure at place HL, B rows, image DE (both sides the same: drawn again) moves to the end of the
+; list (the latest draw is in front); paint repaints from its old entry. Nothing if it is last or not shown.
+front:  ld a,(V_N)
+        cp 2
+        ret c
+        ld c,a
+        ld ix,LIVE
+        xor a
+        ld (V_I),a
+fr_f:   ld a,(ix+5)
+        or a
+        jr nz,fr_n
+        ld a,(ix+0)
+        cp l
+        jr nz,fr_n
+        ld a,(ix+1)
+        cp h
+        jr nz,fr_n
+        ld a,(ix+2)
+        cp b
+        jr nz,fr_n
+        push hl
+        push de
+        push bc
+        ld a,(ix+3)
+        call cptr
+        call imgeq
+        pop bc
+        pop de
+        pop hl
+neg_front:
+        jr z,fr_y
+fr_n:   push de
+        ld de,8
+        add ix,de
+        pop de
+        ld a,(V_I)
+        inc a
+        ld (V_I),a
+        dec c
+        jr nz,fr_f
+        ret
+fr_y:   dec c                   ; the entries after it
+        ret z
+        push ix
+        pop hl
+        ld de,TMP
+        ld b,0
+        push bc
+        ld c,8
+        ldir                    ; the entry kept; HL = the next one
+        pop bc
+        push ix
+        pop de
+        ld a,c
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ldir                    ; the later entries one place down; DE = the last entry
+        ld hl,TMP
+        ld c,8
+        ldir
+        ld a,(V_I)
+        ld (V_FROM),a
         ret
 
 ; cell: the colour cell under the figure's middle (x + 8, y + rows / 2; bottom row 23 at most) -> A.
@@ -665,8 +819,7 @@ bd_m:   ld a,(ix-3)             ; v = rows above, at and below; the outline squa
         dec b
         jp nz,bd_m
         pop bc
-        ld hl,0                 ; the outline nibble: 8 + paper, none with the option off
-        ld a,(v_outl)
+        ld a,(v_outl)           ; K = the outline nibble 8 + paper in both halves, 0 with the option off
         or a
         jr z,bd_o
         ld a,c
@@ -676,8 +829,11 @@ bd_m:   ld a,(ix-3)             ; v = rows above, at and below; the outline squa
         add a,a
         add a,a
         add a,a
-        ld h,a
-bd_o:
+        or l
+bd_o:   ld (e8_k0+1),a
+        ld (e8_k1+1),a
+        ld (e8_k2+1),a
+        ld (e8_k3+1),a
         ld a,(V_K)
         add a,a
         ld bc,HW_PORT_SPRITE_SLOT
@@ -728,7 +884,9 @@ qr_l:   push bc
         djnz qr_l
         ret
 
-; emit8: C = 8 figure pixels, E = 8 outline pixels -> 4 pattern bytes (H = outline nibble high, L = low).
+; emit8: C = 8 figure pixels, E = 8 outline-square pixels (the figure's too) -> 4 pattern bytes, from two tables:
+; T1 (the figure's pixels as ink nibbles 1) or (TF (the outline-only pixels as nibbles 0xF) and K (8 + paper in both
+; nibbles, set by build)). Byte j is table page j. A, DE, HL lost.
 emit8:  ld a,c
         or e
         jr nz,e8_g
@@ -737,27 +895,36 @@ emit8:  ld a,c
         out (PATP),a
         out (PATP),a
         ret
-e8_g:   ld b,4
-e8_l:   sla c
-        jr nc,e8_a
-        sla e
+e8_g:   ld a,c
+        cpl
+        and e
+        ld e,a                  ; the outline-only pixels
+        ld d,TF>>8
+        ld l,c
+        ld h,T1>>8
+        ld a,(de)
+e8_k0:  and 0
 neg_pix:
-        ld a,0x10
-        jr e8_b
-e8_a:   sla e
-        ld a,0
-        jr nc,e8_b
-        ld a,h
-e8_b:   sla c
-        jr nc,e8_c
-        sla e
-        inc a
-        jr e8_d
-e8_c:   sla e
-        jr nc,e8_d
-        or l
-e8_d:   out (PATP),a
-        djnz e8_l
+        or (hl)
+        out (PATP),a
+        inc d
+        inc h
+        ld a,(de)
+e8_k1:  and 0
+        or (hl)
+        out (PATP),a
+        inc d
+        inc h
+        ld a,(de)
+e8_k2:  and 0
+        or (hl)
+        out (PATP),a
+        inc d
+        inc h
+        ld a,(de)
+e8_k3:  and 0
+        or (hl)
+        out (PATP),a
         ret
 
 page_end:

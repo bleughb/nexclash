@@ -1,0 +1,30 @@
+{
+ "id": "lesson.unit-case-state-keeps-build-code",
+ "kind": "pitfall",
+ "claim": "A unit case that starts from a copy of the replay's hook state must put the build's own code back when that state page also holds hook code: otherwise a negative control in that code runs only in the fresh cases, which may never reach it.",
+ "evidence": [
+  {
+   "game": "games/sir_fred.md",
+   "text": "B1 copied the replay's state page, code included; the negative for the redraw-to-front path was caught only after the copy took the build's own code.",
+   "quote": "Unit cases from the replay's state now run this build's page code and tables",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "facts": {
+  "machine": "48K"
+ },
+ "words": [
+  "unit test",
+  "negative control",
+  "state page",
+  "hook code",
+  "copy"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

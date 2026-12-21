@@ -8,6 +8,12 @@
    "game": "notes",
    "text": "Trial 2026-12: a 128K survey left game_reads_r unknown while the recording executed LD A,R 224 times.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/sir_fred.md",
+   "text": "B1's verify left R out (its notes said the game never reads R); the snapshot holds 8 LD A,R and the divergence check found R differing at the mover's return; B2 puts R back and compares it.",
+   "quote": "B1 compared every register but R",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",
