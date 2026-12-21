@@ -127,29 +127,6 @@
    "build": "77b677a5"
   }
  ],
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-21",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "77b677a53dec4d8eaf7ba652ba1b5140",
-    "note": "not recorded",
-    "mark": "beta",
-    "earned": "2026-12-21",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
- },
  "verified": {
   "deps": {
    "asm/lib/hlib_iff.asm": "b63b400926847660",
@@ -263,5 +240,28 @@
    "original": 0,
    "original_zero_reason": "figures paint no colour cells in the original: both plotters write pixel bytes only (0 attribute writes over every plot); the only attribute writers are the item effects 0xA369 and 0xA3AE, so a figure shows in the ink of the cell it stands on"
   }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "77b677a53dec4d8eaf7ba652ba1b5140",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
