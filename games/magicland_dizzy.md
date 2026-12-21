@@ -1,6 +1,11 @@
 # Magicland Dizzy (Dizzy 4, Codemasters) - TID engine, generic builder
 
 ## Next session
+2026-12-21: v1.5 (reworks v15 / v15_enhanced, NEXCLASH_ML_V15=1): Dizzy kept beside the inventory boxes, the part of
+him a box leaves shown through the sprite clip window (Prince of the Yolkfolk's v1.5 idea, written again for this
+engine); verified and stamped; section "v1.5" below. Not packaged as .nxc yet (the 1.4 painting recoloured onto
+v15_enhanced is the packaging step). Open: hardware (the 1.5 checklist); the 48K record's plain build (Open).
+
 2026-11-30: 1.4 test copy in ~/nxc-test/Magicland Dizzy 1.4 test: Enhanced = rework v14_enhanced recoloured with the
 owner's painted sheets (Series, then this game's; every picture painted, the letters and digits left see-through
 for the game's own colours); the default is 1.3's. No record rebuilds the painted colours (a build that reads a map
@@ -35,6 +40,8 @@ ghost pixels; nothing else reads that buffer) (docs/VERIFICATION.md).
 
 ## Open
 - Hardware test of the altrom build.
+- The 48K record's plain build `magicland_dizzy.nex` rebuilds as 06b7cfec29559a1279d0b76f786d61bd, not the record's
+  MD5 (2026-12-21, on main before v1.5 too; the sprites builds and every rework rebuild as recorded): not looked into.
 
 ## Hardware checklist
 1. Game starts; music and timing unchanged.
@@ -116,7 +123,59 @@ the room wipe and the box clear draw (games/tid_engine.md "Every graphic in colo
   painted colours (they move, no colour flashing); no painted remains after a room change, the inventory or a death;
   music and speed as before; a cheat with Enhanced on. Default: as 1.3.
 
+## v1.5: Dizzy kept beside the inventory boxes (2026-12-21)
+The hook differential tester (nexclash.hookdiff, 600 frames, 3 samples) on the 1.3 sprites build: FAULT, "missing at
+hook 0x933A" (the box clear, Dean's T_BOX), 3 frames from frame 152, 117 px at (121, 144)-(134, 159), and 13 frames
+at any hook: T_BOX switched the sprites off for every box until the next plot, so the part of Dizzy beside the
+inventory box vanished where the original keeps it (Prince of the Yolkfolk's v1.5 fault, games/prince_of_the_yolkfolk.md
+"v1.5"; the idea carried, the code written again for this engine).
+- The game draws every box as a window: 0x920E CALL 0x92A5 (rope lines 8 rows above and below), CALL 0x92FE (rope
+  columns 16 rows beyond, a byte or two each side), CALL 0x933A (the clear), all stores, one caller; the inventory
+  opens two boxes. So a box can cover part of Dizzy, and a sprite cannot be partly on.
+- Two tries that failed first. (1) Hide only when the clear's rows and byte columns meet his last plot: the tester's
+  box fault went, but the replay found Dizzy visible over the rope frame at 7 of the 47 boxes (the frame is drawn
+  outside the clear). (2) Hide when the frame's bounding rectangle meets him: no visible pixel on the frame, but the
+  tester's fault came back (he was hidden in the rectangle's empty corner, where the original shows him).
+- Fix (magicland128 `wrap_box`, box site 0x933A, NEXCLASH_ML_V15=1): from the undo record (0x5C00) the hook marks, per
+  byte column of his last plot, the rows the frame and the clear cover; the kept ink cells' bounding box goes to the
+  sprite clip window (NEXTREG 0x1C,2 then four writes to 0x19) when no covered cell lies inside it, else the sprites go
+  off (NEXTREG 0x15,0), and a box clear of him keeps him whole. The kept rectangle stays in RAM page 24 (4 bytes, mapped
+  at slot 1 with interrupts off; NR 0x7F bit 1 = valid) so the second box narrows it; the plot hook's head resets the
+  window. The wrapper (677 bytes) sits at 0x2000 in the alt ROM image: the hooks' space at 0x386E is too small for it.
+- Stack: the wrapper keeps a 26-byte frame on the game's stack (38 bytes with its saves) and the interrupt routine
+  reaches 34 bytes (measured on the 3 recordings), over the stack area's start 0xA297. The hook tests SP first: below
+  0xA2DF it hides Dizzy at once, as Dean's hook did (box entries seen: 0xA2EB-0xA2F5); the verifier fails a hook
+  stack that could reach below the area with the interrupt routine on it.
+- Verifier: a clip model in the replay (NR 0x1C / 0x19 and the page-24 rectangle), box events checked against
+  `box_policy` (hide / keep / clip with the expected rectangle) and no visible sprite pixel on a byte the game's own
+  frame and clear write (`window_writes` runs the game's three routines to list them, and the cell model is checked
+  against that list); `box_cases`: captured box states with Dizzy at 7 tops x 8 columns x 3 ink and rectangle
+  variants and a low-stack case; negative controls: the box hook leaving Dizzy visible, the v1.4 box hook
+  (`v15_negative`). The 5 pixel tests of v128 are listed in the record (`accepted_pixel_tests`) and accepted exactly;
+  a negative control must fail on something else.
+- Results: rework v15 on the 3 recordings: every hook event IDENTICAL (4,684 plots, 4,713 sprite pictures
+  pixel-perfect, 4,695 erases, 21,245 ISR, 135 wipes), 47 boxes: 6 clipped to the kept part, 12 hidden, 24 kept whole,
+  5 with the sprites already off; the same 5 of 101,594 pixel tests as v128 (PARTIAL); unit 2,184 box cases as the
+  model, the v1.4 hook caught at 1,580; 6 negatives; clock matrix 20 cases PASS. v15_enhanced: the same plus the
+  Layer 2 checks as v14_enhanced. `selftest.py --game magicland_dizzy --verify --stamp` PASSED, stamped 2026-12-21;
+  v13 / v13_enhanced / v14_enhanced superseded.
+- Tester on the v1.5 sprites build 794cd166da25042643dc2dff4c0ee6d3: the two box lines gone (600 frames, 5 sites, 81
+  variations). Still FAULT on the four lines 1.3 also has, which are not the box hook's: input writers 0x9422
+  (via 0x9458) and 0x9C7B (via 0x9E6A), left open.
+- Pace (JNext, probe 0x9DFD, 600 updates; keys SPACE start / jump, Z / X, ENTER): ratio original / build 1.0003687
+  all, 1.0000061 quiet, 1.0046270 busy (worst 1.0000061, not below 1.00); the worst 20-update window 0.9615978 (the
+  same window and figure as before the box hook changed); hook time 0.06 %; AY 750 a second, interrupts 50.
+- Builds: v15 sprites 794cd166da25042643dc2dff4c0ee6d3 (plain 9ced1dd8f9e390e274832bd73809190a as v13), v15_enhanced
+  sprites 1fa6a5ddbcd486cf14701a3f2d05abef (unpainted); with V15 unset the older reworks rebuild byte-identical.
+- Hardware checklist (1.5): open the inventory with Dizzy at the box's edge: the part of him beside the rope shows,
+  nothing over the rope or the box; a box clear of him leaves him whole; no clipped Dizzy after the box closes.
+
 ## Lessons
+- [kb lesson.clip-window-keeps-figure-part] A box that covers part of the figure: the sprite clip window shows the kept
+  part, tested against the frame as well as the clear (demonstrated: the tester's box fault gone, 6 clipped boxes in
+  the recordings; the clear-only and frame-rectangle tests each failed one of the two checks).
+- [local: the box wrapper does not fit the hook space at 0x386E; it sits at 0x2000 in the alt ROM image, and it tests
+  SP before taking its frame because this game's stack area is 98 bytes]
 - [none: the painted round's findings are in games/fantasy_world_dizzy.md Lessons (the same engine and harness)]
 - [tool dizzy_sheets.tid_identity] Identity game 'dizzy_series' for the shared frames, so the series sheet validates against this build (demonstrated).
 - [kb lesson.carry-paint-across-series: the note "3, 4, 6 reuse Treasure Island's paint" was wrong (1.2 had no Enhanced
@@ -145,6 +204,10 @@ the room wipe and the box clear draw (games/tid_engine.md "Every graphic in colo
 - verify.update-locked-pace: helped (probe 0x9DFD, the player plot site)
 - patch.isr-deferral: corrected (r2: the latch read just before EI)
 - patch.restore-speed: used (the renderer's 28 MHz scope keeps the caller's speed on the stack)
+
+## Lesson use
+- lesson.clip-window-keeps-figure-part: helped: the design and its limits, from Prince of the Yolkfolk's v1.5
+- lesson.hook-inputs-varied-by-their-writers: helped: the tester's remaining lines name writers, not the box hook
 
 ## Friction
 - reuse: [tool nexclash.dizzy_series] the carrying (exact frames, then shifted / mirrored / near by alignment), the

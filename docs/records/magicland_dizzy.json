@@ -90,8 +90,8 @@
  "status": {
   "title": "Magicland Dizzy",
   "engine_col": "tid generic (magicland_dizzy.md)",
-  "build": "1.4 test copy: rework v13 (the default, 1.3's) + v14_enhanced recoloured with the owner's painted sheets (every picture; letters and digits in the game's own colours; no record rebuilds the painting)",
-  "software": "verified; 1.3 / 1.4 reworks: every hook event identical, the same 5 pixel tests as v128 (PARTIAL, unstamped); 1.4 Enhanced in OverSpec (pace, flicker, 15-min soak, the .nxc end to end): games notes",
+  "build": "1.5 test builds (2026-12-21, hook differential sweep): reworks v15 (the default) and v15_enhanced (NEXCLASH_ML_V15: the part of Dizzy an inventory box leaves stays on screen through the sprite clip window, where 1.3 / 1.4 hid him under every box); the painted 1.4 Enhanced colours recolour onto v15_enhanced for the test copy",
+  "software": "verified; 1.5 reworks: every hook event identical, 47 boxes against the game's own frame and clear, the 5 pixel tests of v128 accepted by the record (PARTIAL); 1.4 Enhanced in OverSpec (pace, flicker, 15-min soak, the .nxc end to end): games notes",
   "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; 1.3 checked by the owner in OverSpec 2026-11-30, good",
   "next": "1.4 test copy, painted (2026-11-30): ~/nxc-test/Magicland Dizzy 1.4 test. Published: jattree/nxc 1.3 (8bdbb68). Next: the owner's look, then hardware."
  },
@@ -290,7 +290,8 @@
      "ml128_walk1.rzx",
      "ml128_walk2.rzx",
      "ml128_walk3.rzx"
-    ]
+    ],
+    "superseded": "rework v15 (1.5: Dizzy kept beside the inventory boxes)"
    },
    "outputs": {
     "plain": {
@@ -367,7 +368,8 @@
      "ml128_walk1.rzx",
      "ml128_walk2.rzx",
      "ml128_walk3.rzx"
-    ]
+    ],
+    "superseded": "rework v15_enhanced (1.5: Dizzy kept beside the inventory boxes)"
    },
    "outputs": {
     "sprites": {
@@ -441,7 +443,8 @@
      "ml128_walk1.rzx",
      "ml128_walk2.rzx",
      "ml128_walk3.rzx"
-    ]
+    ],
+    "superseded": "rework v15_enhanced (1.5: Dizzy kept beside the inventory boxes)"
    },
    "outputs": {
     "sprites": {
@@ -456,6 +459,224 @@
     "NEXCLASH_DIZZY_PALETTE": "source-palette.pal",
     "NEXCLASH_DIZZY_OBJECTS": "1"
    }
+  },
+  {
+   "name": "v15",
+   "version": "1.5",
+   "snapshot": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).z80",
+   "args": [],
+   "inputs": [
+    {
+     "name": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).z80",
+     "md5": "7ebfab28186697409f9026b552ccbf84",
+     "path": "magicland_dizzy/Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).z80"
+    },
+    {
+     "name": "ml128_walk1.rzx",
+     "md5": "6b75099b4b6c682d8a5af7008741c751",
+     "path": "magicland_dizzy/ml128_walk1.rzx"
+    },
+    {
+     "name": "ml128_walk2.rzx",
+     "md5": "e1b46f7a48c424a87739f834ace862ee",
+     "path": "magicland_dizzy/ml128_walk2.rzx"
+    },
+    {
+     "name": "ml128_walk3.rzx",
+     "md5": "577ac3970ed3e1249e299e04969955f8",
+     "path": "magicland_dizzy/ml128_walk3.rzx"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "decisions": {
+     "engine": "magicland128",
+     "base": "Dean's generic TID build (build.py TidPatch altrom: template, sites, patterns)",
+     "input": "the 128K release (AY music from bank 3 in the game ISR)",
+     "strategy": "altrom: hooks + table + register block at 0x386E in alt image 1 = Sinclair's 48K ROM (whole image); image 0 = the 128K ROM 0; tail in the dead stack 0xA2BD; printer buffer put back after NEXLOAD; plot hook at 28 MHz, incoming speed restored",
+     "stack_low_water": 41661
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "ml128_walk1.rzx",
+     "ml128_walk2.rzx",
+     "ml128_walk3.rzx"
+    ]
+   },
+   "outputs": {
+    "plain": {
+     "file": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).nex",
+     "md5": "9ced1dd8f9e390e274832bd73809190a"
+    },
+    "sprites": {
+     "file": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K)_sprites.nex",
+     "md5": "794cd166da25042643dc2dff4c0ee6d3"
+    }
+   },
+   "proof": "3 recordings of the 128K release (the bot walks of rework v13) on rework v15: every hook event of v13's proof again (4,684 plots, 4,713 sprite pictures pixel-perfect, 4,695 erases, 21,245 ISR hide checks, 135 room wipes), the same 5 of 101,594 pixel tests as v128 (the original eraser's holes, listed in accepted_pixel_tests: PARTIAL); 47 boxes against the v1.5 box model (the frame and clear the game draws over Dizzy's last plot, the model checked against the bytes the game's own three routines write): 6 clipped to the part the box leaves, 12 hidden, 24 kept whole (clear of the box), 5 with the sprites already off, no visible sprite pixel on a frame or clear byte; unit: captured box states with Dizzy at 7 tops x 8 columns x 3 ink / rectangle variants and a low-stack case, 2,184 cases (316 clipped, 604 hidden, 1,264 kept) as the model; the v1.4 box hook caught at 1,580 cases; 6 negative controls detected by something other than the accepted pixel tests (the box hook leaving Dizzy visible among them); clock matrix 5 hook sites x 4 incoming clocks = 20 cases PASS; the hook's stack with the interrupt routine on it inside the stack area; ROM paths pass",
+   "note": "The v1.5 box hook (NEXCLASH_ML_V15=1; hook differential sweep 2026-12-21): Dean's box hook hid Dizzy for every box the game clears (the part of him beside the inventory box was missing); the v1.5 hook works out, from the bytes of Dizzy's last plot (the game's undo record), which of his cells the box's rope frame and clear cover: a clean rectangle left over stays on screen through the sprite clip window, anything else hides him, a box clear of him keeps him whole (Prince of the Yolkfolk's v1.5 design, written again for this engine). Otherwise rework v13's recipe. games/magicland_dizzy.md.",
+   "env": {
+    "NEXCLASH_DIZZY_WHITE": "1",
+    "NEXCLASH_ML_V15": "1"
+   },
+   "status": "partial",
+   "accepted_pixel_tests": [
+    {
+     "rzx": "ml128_walk1.rzx",
+     "address": "0x4AD9",
+     "pc": "0xA141",
+     "count": 1,
+     "why": "the original's eraser XOR-restores a stale undo byte and leaves a hole or a ghost pixel in an object drawn over Dizzy (games/magicland_dizzy.md, v128); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "ml128_walk1.rzx",
+     "address": "0x4CDB",
+     "pc": "0xA13C",
+     "count": 1,
+     "why": "the original's eraser XOR-restores a stale undo byte and leaves a hole or a ghost pixel in an object drawn over Dizzy (games/magicland_dizzy.md, v128); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "ml128_walk1.rzx",
+     "address": "0x4DDB",
+     "pc": "0xA13C",
+     "count": 1,
+     "why": "the original's eraser XOR-restores a stale undo byte and leaves a hole or a ghost pixel in an object drawn over Dizzy (games/magicland_dizzy.md, v128); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "ml128_walk2.rzx",
+     "address": "0x48DB",
+     "pc": "0xA13C",
+     "count": 1,
+     "why": "the original's eraser XOR-restores a stale undo byte and leaves a hole or a ghost pixel in an object drawn over Dizzy (games/magicland_dizzy.md, v128); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "ml128_walk3.rzx",
+     "address": "0x4EC6",
+     "pc": "0xA13C",
+     "count": 1,
+     "why": "the original's eraser XOR-restores a stale undo byte and leaves a hole or a ghost pixel in an object drawn over Dizzy (games/magicland_dizzy.md, v128); the model's pixel test sees the other value"
+    }
+   ]
+  },
+  {
+   "name": "v15_enhanced",
+   "version": "1.5",
+   "snapshot": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).z80",
+   "args": [],
+   "inputs": [
+    {
+     "name": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).z80",
+     "md5": "7ebfab28186697409f9026b552ccbf84",
+     "path": "magicland_dizzy/Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).z80"
+    },
+    {
+     "name": "ml128_walk1.rzx",
+     "md5": "6b75099b4b6c682d8a5af7008741c751",
+     "path": "magicland_dizzy/ml128_walk1.rzx"
+    },
+    {
+     "name": "ml128_walk2.rzx",
+     "md5": "e1b46f7a48c424a87739f834ace862ee",
+     "path": "magicland_dizzy/ml128_walk2.rzx"
+    },
+    {
+     "name": "ml128_walk3.rzx",
+     "md5": "577ac3970ed3e1249e299e04969955f8",
+     "path": "magicland_dizzy/ml128_walk3.rzx"
+    },
+    {
+     "name": "colour-source.256",
+     "md5": "c052161bad97f56f6bd952c8012f10e9",
+     "path": "treasure_island_dizzy/colour-source.256",
+     "role": "Treasure Island Dizzy's Enhanced colour source (Jao Paulo, Spec256): its Dizzy carried; private, never committed"
+    },
+    {
+     "name": "source-palette.pal",
+     "md5": "b095dc99a047bab844b87b06657b0a7a",
+     "path": "treasure_island_dizzy/source-palette.pal",
+     "role": "its palette"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "decisions": {
+     "engine": "magicland128",
+     "base": "Dean's generic TID build (build.py TidPatch altrom: template, sites, patterns)",
+     "input": "the 128K release (AY music from bank 3 in the game ISR)",
+     "strategy": "altrom: hooks + table + register block at 0x386E in alt image 1 = Sinclair's 48K ROM (whole image); image 0 = the 128K ROM 0; tail in the dead stack 0xA2BD; printer buffer put back after NEXLOAD; plot hook at 28 MHz, incoming speed restored",
+     "stack_low_water": 41661
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "ml128_walk1.rzx",
+     "ml128_walk2.rzx",
+     "ml128_walk3.rzx"
+    ]
+   },
+   "outputs": {
+    "sprites": {
+     "file": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K)_sprites.nex",
+     "md5": "1fa6a5ddbcd486cf14701a3f2d05abef"
+    }
+   },
+   "proof": "3 recordings of the 128K release on rework v15_enhanced: rework v15's proof again (the same 5 pixel tests: PARTIAL; the same box, unit and negative results); Layer 2 colour surface as v14_enhanced's: 1,984 box rows and every row, half and wipe event IDENTICAL, 963,869 Layer 2 rows as modelled, 2,435,183 ULA bytes as the model's 1-bit image, 95,990 renderer entries at 28 MHz, the colour unit cases and 7 broken colour builds caught",
+   "note": "The v1.5 box hook of rework v15 (NEXCLASH_ML_V15=1) on rework v14_enhanced's Enhanced build (every graphic in colour); otherwise byte for byte v14_enhanced's recipe. games/magicland_dizzy.md.",
+   "env": {
+    "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
+    "NEXCLASH_DIZZY_PALETTE": "source-palette.pal",
+    "NEXCLASH_DIZZY_OBJECTS": "1",
+    "NEXCLASH_ML_V15": "1"
+   },
+   "status": "partial",
+   "accepted_pixel_tests": [
+    {
+     "rzx": "ml128_walk1.rzx",
+     "address": "0x4AD9",
+     "pc": "0xA141",
+     "count": 1,
+     "why": "the original's eraser XOR-restores a stale undo byte and leaves a hole or a ghost pixel in an object drawn over Dizzy (games/magicland_dizzy.md, v128); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "ml128_walk1.rzx",
+     "address": "0x4CDB",
+     "pc": "0xA13C",
+     "count": 1,
+     "why": "the original's eraser XOR-restores a stale undo byte and leaves a hole or a ghost pixel in an object drawn over Dizzy (games/magicland_dizzy.md, v128); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "ml128_walk1.rzx",
+     "address": "0x4DDB",
+     "pc": "0xA13C",
+     "count": 1,
+     "why": "the original's eraser XOR-restores a stale undo byte and leaves a hole or a ghost pixel in an object drawn over Dizzy (games/magicland_dizzy.md, v128); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "ml128_walk2.rzx",
+     "address": "0x48DB",
+     "pc": "0xA13C",
+     "count": 1,
+     "why": "the original's eraser XOR-restores a stale undo byte and leaves a hole or a ghost pixel in an object drawn over Dizzy (games/magicland_dizzy.md, v128); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "ml128_walk3.rzx",
+     "address": "0x4EC6",
+     "pc": "0xA13C",
+     "count": 1,
+     "why": "the original's eraser XOR-restores a stale undo byte and leaves a hole or a ghost pixel in an object drawn over Dizzy (games/magicland_dizzy.md, v128); the model's pixel test sees the other value"
+    }
+   ]
   }
  ],
  "mark": {
@@ -506,6 +727,12 @@
     "date": null,
     "build": "c17fc0ef5c0e3e85d145f1285060f283",
     "note": "rework v14_enhanced"
+   },
+   {
+    "version": "1.5",
+    "date": null,
+    "build": "794cd166da25042643dc2dff4c0ee6d3",
+    "note": "rework v15, rework v15_enhanced: Dizzy kept beside the inventory boxes (clip window)"
    }
   ]
  }
