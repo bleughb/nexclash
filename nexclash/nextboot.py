@@ -195,7 +195,7 @@ def boot_restores(nex, tail_pc, z80, sysrom=None):
     game (every other build: nothing changes for it) or that boot does not reach the snapshot's PC."""
     if z80 is None:
         return set()
-    snap = zt.Z80Snapshot(z80)
+    snap = zt.load_snapshot(z80)                 # the run's start state may be a .szx / .sna (the_sentinel B1)
     if snap.pc == tail_pc:
         return set()
     try:
@@ -282,7 +282,7 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
     o48, o128 = _roms()
     pbuf = {}
     if z80 is not None:
-        snap = zt.Z80Snapshot(z80)
+        snap = zt.load_snapshot(z80)
         for nex, kind, alt_on, st, *_x in builds:
             pbuf[nex] = [a for a in range(0x5B00, 0x5C00) if st['mem'][a] != snap.read(a) and a not in restored[nex]]
     watch = {a for n in tails for a in range(tails[n][1], tails[n][1] + tails[n][2])} | {a for v in pbuf.values() for a in v}
