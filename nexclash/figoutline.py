@@ -2,31 +2,39 @@
 expose (shared plumbing, no game in it).
 
 A solid figure is solid inside the game's own mask, the surround included: the outline the original clears round a figure,
-drawn in the paper colour. A game with no separate mask gets a 1-pixel paper outline from the figure's shape (outline()).
-The default follows contrast (owner, 2026-12-21): an outline is needed only where a figure would not stand out, where its
-ink meets its own colour (the paper under it, or scenery ink the original's mask keeps apart from it). There the default
-build carries it and the NXC menu line MENU (a toggle, off on every menu) gives the build without it. Where the figures
-already contrast with what is under them, no outline is needed: the default build has none and MENU_ON (off on every menu)
-gives the build with it (toggle_on()). Engines add the entry to NAME_outputs.json "toggles" and say it in the A1 notes as
-`- Figure outline: mask|shape: <evidence>` (or `none: <the contrast evidence>`); the bulk look
-(tools/bulkmode.missing_surround) measures the contrast itself: it fails a figure that does not stand out and has no
-surround, never one that contrasts.
+drawn in the paper colour. A game with no separate mask gets a 1-pixel outline from the figure's shape (outline()).
+The outline rule (owner, 2026-12-22, after a look at a build with a thick 8-neighbour outline): an outline pixel is a pixel
+outside the figure that touches a figure pixel directly above, below, left or right of it - never a diagonal neighbour,
+never more than 1 pixel thick - and the whole outline is one fixed colour chosen per game (never sampled from the cells,
+never different per figure); the engine records where it sets that colour so it can change after a board test.
+When (owner, 2026-12-22, replacing the 2026-12-21 contrast rule): outlines are on by default when the sprites are single
+colour ("outlines are tricky and aesthetic, generally YES, when sprites are single colour"); the default build carries it
+and the NXC menu line MENU (a toggle, off on every menu) gives the build without it. A game whose original has its own
+see-through effect keeps that effect, with an outline only. Where an engine has no outline by default (a multi-colour
+sprite set, or an owner's word for that game), MENU_ON (off on every menu) gives the build with it (toggle_on()).
+Engines add the entry to NAME_outputs.json "toggles" and say it in the A1 notes as `- Figure outline: mask|shape:
+<evidence>` (or `none: <why>`). The bulk look (tools/bulkmode.missing_surround) still measures contrast: it fails a
+figure that does not stand out and has no surround.
 """
 
 MENU = 'No figure outlines'      # the menu line (at most 25 characters): off on every menu, so the outline is the default
-WHAT = 'figures without the paper-colour outline (mask surround) round them; the default build has it'
-MENU_ON = 'Figure outlines'      # where the figures already contrast: off on every menu, so no outline is the default
-WHAT_ON = 'a paper-colour outline (mask surround) round each figure; the default build has none (the figures contrast)'
+WHAT = 'figures without the 1-pixel outline round them; the default build has it'
+MENU_ON = 'Figure outlines'      # where the default has none: off on every menu, so no outline is the default
+WHAT_ON = 'a 1-pixel outline round each figure; the default build has none'
 NOTE_KEY = '- Figure outline:'
 KINDS = ('mask', 'shape', 'none')   # mask: the game's own mask surround; shape: 1 pixel from the figure's shape (no mask);
-#                                     none: the figures contrast, no outline by default (MENU_ON gives it)
+#                                     none: no outline by default (MENU_ON gives it)
+
+
+NEAR4 = ((1, 0), (-1, 0), (0, 1), (0, -1))      # up, down, left, right: the only neighbours that make an outline pixel
 
 
 def outline(shape):
-    """The 1-pixel surround of a figure with no separate mask: {(x, y)} figure pixels -> {(x, y)} pixels next to the figure
-    (8 neighbours) that are not in it, to be drawn in the paper colour."""
+    """The 1-pixel outline of a figure with no separate mask: {(x, y)} figure pixels -> {(x, y)} pixels outside the
+    figure that touch a figure pixel directly above, below, left or right (4 neighbours; owner 2026-12-22: no diagonals),
+    to be drawn in the game's one outline colour."""
     shape = set(shape)
-    return {(x + dx, y + dy) for x, y in shape for dx in (-1, 0, 1) for dy in (-1, 0, 1)} - shape
+    return {(x + dx, y + dy) for x, y in shape for dx, dy in NEAR4} - shape
 
 
 def mask_from_shape(rows):
@@ -70,10 +78,17 @@ def selfcheck():
     bad = []
     want = lambda ok, why: ok or bad.append(why)
     dot = {(5, 5)}
-    want(outline(dot) == {(x, y) for x in (4, 5, 6) for y in (4, 5, 6)} - dot, 'outline of one pixel wrong')
+    want(outline(dot) == {(4, 5), (6, 5), (5, 4), (5, 6)}, 'outline of one pixel wrong (4 neighbours, no diagonals)')
+    bar = {(x, 5) for x in range(3, 7)}
+    ring = outline(bar)
+    near4 = lambda p: any((p[0] + dx, p[1] + dy) in bar for dx, dy in NEAR4)     # noqa: E731
+    want(len(ring) == 10 and all(near4(p) for p in ring), 'outline of a bar: not the 4-neighbour ring: %r' % sorted(ring))
+    # negatives: the faults the owner saw (2026-12-22) are not in the generator's output
+    want(not ring & {(2, 4), (7, 4), (2, 6), (7, 6)}, 'diagonal outline pixel: a corner filled')
+    want(not ring & {(x, 3) for x in range(2, 8)}, 'outline 2 px thick: a second ring drawn')
     want(len(MENU) <= 25, 'menu line too long')
     w, rows = mask_from_shape([0x18, 0x18])
-    want(w == 10 and rows == [0x078] * 4, 'mask from shape wrong: %r' % rows)
+    want(w == 10 and rows == [0x030, 0x078, 0x078, 0x030], 'mask from shape wrong: %r' % rows)
     t = toggle('x_nooutline.nex')
     want(t[MENU]['default'] == 'x_nooutline.nex' and t[MENU]['logic'] is False, 'toggle entry wrong')
     t = toggle_on('x_outline.nex')
