@@ -33,6 +33,7 @@ Stage: A0 (survey and suitability) closes with this check; A1 (the design) is op
 - Not covered: 0x9A09 / 0x9A2F redraws a foreground tile block over the explorer (11 loops in 51148 frames): the sprite stays in front there; listed as unconvertible.
 - See-through: no (the plotter masks: 0x9CB9 AND E).
 - Design asks: effects, outlines, unconvertible, colour none
+- Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 
 ## Open
 Toolkit: the A0 survey crashes on 128K recordings in survey.tile_layer_maps (slice of the paging Memory); fix belongs in a toolkit PR.
