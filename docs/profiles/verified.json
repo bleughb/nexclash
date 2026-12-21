@@ -5414,7 +5414,7 @@
    "doc": "mikie.md",
    "nex": {
     "plain": "6b3e4b8f38e00039800e50fbce5723e3",
-    "sprites": "8546398438fbbbeaf63e26bcebad33cc"
+    "sprites": "77b677a53dec4d8eaf7ba652ba1b5140"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -5427,7 +5427,7 @@
      "proof": "differential",
      "nex": {
       "plain": "6b3e4b8f38e00039800e50fbce5723e3",
-      "sprites": "8546398438fbbbeaf63e26bcebad33cc"
+      "sprites": "77b677a53dec4d8eaf7ba652ba1b5140"
      },
      "grade": "human-played"
     }
