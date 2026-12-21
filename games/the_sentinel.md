@@ -1,5 +1,7 @@
 # the_sentinel (48K, 3D filled-polygon landscape strategy, Crammond)
 
+Techniques: none (no card applied as a recipe; the game's own engine, the pan step held as patch.pace-limiter says, R kept as patch.preserve-r says)
+
 ## Next session
 Stage: B2 (bulk, smoothness route), engine the_sentinel (new engine). Inputs: the_sentinel.szx (md5 c9ce5584; `auto` writes it as a .z80 first), the_sentinel.rzx (md5 3579bad2, 4400283 frames). Start with: B2, the record and the pace inputs (`dryrun`), then the 20000-frame selftest.
 
