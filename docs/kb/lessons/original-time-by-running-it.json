@@ -20,6 +20,12 @@
    "text": "Targets fitted on the plain build in JNext: copy 21 T r c + 140 T r; fits by seed run 19.9 to 23.0 r c and 132 to 139 r (screen contention).",
    "quote": "copy 21 T r c + 140 T r (r rows, c columns; the fits by seed run 19.9 to 23.0 r c, 132 to 139 r: screen contention)",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/lightforce.md",
+   "text": "run it WITH 48K contention (skoolkit CMIOSimulator): the copier is 120,243 T without and 135,305 T with measured.",
+   "quote": "run it WITH 48K contention (skoolkit CMIOSimulator): the copier is 120,243 T without and 135,305 T with",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

@@ -1,0 +1,24 @@
+{
+ "id": "lesson.r-delta-fitted-on-size-grid",
+ "kind": "method",
+ "claim": "The R cost of a plot routine can be fitted as a linear function of width and height by re-running one captured state over a grid of sizes; hook entry and exit constants then come right first time.",
+ "evidence": [
+  {
+   "game": "games/freddy_hardest.md",
+   "text": "aligned dR = 64 + h*(20w+28), shifted dR = 68 + h*(42w+28) (mod 128), fitted on a 6 x 5 grid of widths and heights by re-running one captured state with F78C/F78D overwritten; the hook's entry 4 and exit 2 M1 constants were right first time.",
+   "quote": "aligned dR = 64 + h*(20w+28), shifted dR = 68 + h*(42w+28) (mod 128), fitted on a 6 x 5 grid of widths and",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "R register",
+  "delta",
+  "grid",
+  "preserve R",
+  "plot cost"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}

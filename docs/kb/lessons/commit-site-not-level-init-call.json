@@ -1,0 +1,23 @@
+{
+ "id": "lesson.commit-site-not-level-init-call",
+ "kind": "failed-approach",
+ "claim": "A CALL just before the HALT may be per-level init that runs once; a commit placed there never fires per update. Check how often a candidate site runs before building on it.",
+ "evidence": [
+  {
+   "game": "games/dingo.md",
+   "text": "the analyst design put the commit at 0x93CD (`CALL 0x9460` before the HALT); the build showed that is the per-level init, run once, so the sprites were never committed per update. The commit moved to 0x9402 (the loop's end test) and the hide to the exit at 0x9409. Cost one rebuild.",
+   "quote": "the analyst design put the commit at 0x93CD (`CALL 0x9460` before the HALT); the build showed that is the",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "commit site",
+  "level init",
+  "HALT",
+  "hook site"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}

@@ -17,6 +17,30 @@
    "shown_on": "simulator"
   },
   {
+   "game": "games/automania.md",
+   "text": "the census (rzx_census style) keys are RETURN addresses of the plotter's callers, not the call addresses; the first table of callers was read as call sites and mismatched the disassembly by 3 bytes. Warning sign: a caller address that is the middle of an instruction.",
+   "quote": "the census (rzx_census style) keys are RETURN addresses of the plotter's callers, not the call addresses; the",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/freddy_hardest.md",
+   "text": "the gate's short window (no frame sync, five callers, no interlude) missed the starfield interlude (dots on black), the end ship scene (caller 0xFCBD) and 11 of 16 CALL sites' later behaviour; the claimed free tail at 0x5B00 held up on the whole recording but only by this re-run.",
+   "quote": "the gate's short window (no frame sync, five callers, no interlude) missed the starfield interlude (dots on",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/jet_set_willy_2.md",
+   "text": "the gate sized the figures from 5,001 of 201,521 frames (\"about 5-9 moving figures at peak, not measured per class\"); the whole recording gives 9 in steady play and 15 in the room-build update, 292 distinct images (th",
+   "quote": "the gate sized the figures from 5,001 of 201,521 frames (\"about 5-9 moving figures at peak, not measured per",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/la_espada_sagrada.md",
+   "text": "the stage-0 notes said 5,001 frames; the recording is 68,676 frames, so earlier coverage statements (\"later levels not reached\") were drawn from the survey stop, not the recording. Disposition: batch note already in the brief (RZX_LENGTHS).",
+   "quote": "the stage-0 notes said 5,001 frames; the recording is 68,676 frames, so earlier coverage statements (\"later",
+   "shown_on": "unknown"
+  },
+  {
    "game": "games/b_c_bill.md",
    "text": "The survey's 5 unreached painter sites are all reached over the whole recording (771, 810, 728, 104, 104 calls).",
    "quote": "the survey's 5 'unreached' painter sites are all reached over the whole recording",

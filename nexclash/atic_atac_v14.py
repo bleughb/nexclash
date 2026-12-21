@@ -17,6 +17,9 @@ Build: converted writes go to a 1-bit SHADOW screen (page 26 at slot 3, shadow a
   (key = graphic, x, y) is a few hardware sprites whose patterns come from a pattern STORE built here
   (pages 32-, one tile row = 2 patterns = 256 bytes; ink = index 1, enclosed paper + outline = index
   2 black, 0 transparent); the figure painter's attribute writes are NOPs (the colour is the sprite's).
+  v1.8: the pocket icons (0xA13B, x >= 192) stay on the ULA with no sprite, so their paint 0xA174 is hooked
+  (h_ppnt): the game's painter, then the cells its no-move fill writes; without it a carried key took the
+  panel's room-dependent colour (player report on the published 1.7).
 
 This module: game facts, the pattern store, the patch object, the build (`auto`), the differential
 verification (a Model of the patched machine: shadow page, hook RAM, sprite hardware; the expected
@@ -67,14 +70,27 @@ SITES = ((0x9EA0, 'cddc9e', 'h_rowa', 'call'), (0x9EA9, 'cd219f', 'h_rowb', 'cal
          (0x8093, '210040', 'h_clear', 'jp'), (0x9C75, 'b677e1', 'h_line', 'jp'),
          (0x99D7, '00772c', 'h_o1', 'jp'), (0x9A36, '00772c', 'h_o2', 'jp'), (0x9A78, '00772c', 'h_o3', 'jp'),
          (0x9ADD, '00772c', 'h_o4', 'jp'), (0x9B88, '00772c', 'h_o5', 'jp'), (0xA1E6, '771324', 'h_txt', 'jp'), (0xA1D6, '6f2600', 'h_char', 'jp'),
-         (0x80B4, '210040', 'h_cls', 'jp'), (0x9159, 'cd03a4', 'h_room', 'call'))
+         (0x80B4, '210040', 'h_cls', 'jp'), (0x9159, 'cd03a4', 'h_room', 'call'), (0xA174, 'cd0ea0', 'h_ppnt', 'call'))
+# v1.8 (player report 2026-12: "keys coded by colours change their colours when you change rooms"): the pocket
+# icons (IX 0xA17D, x 0xC8 / 0xD8 / 0xE8) stay on the ULA, so their colour is the figure painter's fill, which the
+# build NOPs for every figure (PAINTER): they showed the panel colour 0xA240 sets from each room's colour.
+# 0xA174 (0xA14D's CALL 0xA00E, the icon's paint) -> h_ppnt: the game's painter, then the cells its no-move fill writes.
+POCKET = 0xA174
 # bytes the hooks rely on: the blitters they fall back to, the row advance, the self-modified JR
 # opcodes, the game's own bytes next to a patched instruction, the continuations
 FACTS = ((0x9EDC, 'ebd556235e23eb'), (0x9F21, 'ebd556235e23eb'), (0x9EE4, '18'), (0x9F29, '18'),
          (0x9F03, '257c2fe607c0'), (0x9F9A, '5e'), (0x9F9B, '0e00'), (0x9FC4, '5e'), (0x9FC5, '32115e'),
          (0x8096, '01c018af'), (0x9C78, 'c9'), (0x99DA, '10f9'), (0x9A39, '79a7'), (0x9A7B, '79a7'),
          (0x9AE0, '10f9'), (0x9B8B, '79a7'), (0xA1E9, '10fad1'), (0x9EA3, 'd9'), (0x9EAC, 'd918'),
-         (0x80B7, '06580e0071237cb820fac9'), (0xA3AA, '3e10d3fec5'), (0xA46E, '013008'), (0xA403, '01'))
+         (0x80B7, '06580e0071237cb820fac9'), (0xA3AA, '3e10d3fec5'), (0xA46E, '013008'), (0xA403, '01'),
+         # v1.8 h_ppnt: the slot loop (x = 0xC8 + 16k, IX+3..+5 set, plot, paint), 0xA00E's no-move set-up, the
+         # painter's sums and dispatch to handler 0 (0xA07A, its write 0xA07D a site), the attribute cell routine
+         (0xA13B, '11c82c21305e0603cd4da17bc6105f10f7c9c5d5dde5dd217da17e23b6237e20023e3123dd7700dd7303dd72047e23'
+                  'dd7705e5cd85a1cd4a9f'), (0xA177, 'e1dde1d1c1c9'), (0xA00E, 'dd7e0332165edd7e0432175e'),
+         (0xA01A, 'dd6e03dd6604dd56053a1a5e5f3a105e473a115e0f0f3c0fe61f3c4fc506003a165ebd2804380104043a175ebc78280638'
+                  '02c604c60447cdd29b78c1e52164a0cb27cd6c927e23666fe97aa0'), (0xA07A, 'e1c5e5'),
+         (0xA07E, '2c10fce1012000a7ed42c10d20efc9'), (0x926C, '856f7cce0067c9'),
+         (0x9BD2, 'c57d0f0f0fe61f6f7c07074fe6e0b56f79e603f65867c1c9'))
 # "QAOP + Space" toggle (asm/atic_atac_v14_qaop.asm; profile atic_atac_v14_qaop): only a profile with h_qaop has these
 # sites. 0x93CD: the keyboard read (LD A,0xFB / OUT (0xFD),A / IN A,(0xFE)), reached from 0x93BE only with the
 # keyboard chosen ((24064) & 6 = 0); 0x948A: the pause check's first read (LD A,0x7E / OUT (0xFD),A / IN A,(0xFE)).
@@ -88,7 +104,7 @@ QAOP_WHAT = ('QAOP + Space, changes the game logic: with the keyboard chosen, th
              'and pauses on Caps Shift alone (hook at 0x948A); Kempston, cursor and the menu keys are untouched')
 # where each forked segment ends (None: the routine's own return, with the return address at sp + off)
 SEG_END = {0x9159: 0xA403, 0xA1D6: 0xA1D9, 0x9EA0: 0x9EA3, 0x9EA9: 0x9EAC, 0x9F97: 0x9F9B, 0x9FC1: 0x9FC5, 0x99D7: 0x99DA, 0x9A36: 0x9A39,
-           0x9A78: 0x9A7B, 0x9ADD: 0x9AE0, 0x9B88: 0x9B8B, 0xA1E6: 0xA1E9, 0x93CD: 0x93E2, 0x948A: 0x9490}
+           0x9A78: 0x9A7B, 0x9ADD: 0x9AE0, 0x9B88: 0x9B8B, 0xA1E6: 0xA1E9, 0x93CD: 0x93E2, 0x948A: 0x9490, POCKET: 0xA177}
 SEG_RET = {0x8093: 0, 0x80B4: 0, 0x9C75: 2, 0xA3AA: 0, 0xA46E: 0}    # return address at sp + n; the hook / original run until it is popped
 CMP = list(range(0, 15)) + list(range(16, 25)) + [26, 27, 28]    # all registers but R, T, MEMPTR (AF' incl.)
 
@@ -323,8 +339,8 @@ class AticAtacPatch:
     def _sites(self, ops):
         s = []
         for a, old, sym, kind in SITES:
-            if sym in ('h_char', 'h_cls', 'h_room') and sym not in self.syms:
-                continue  # permit comparison with the preserved earlier profiles (v1.0, v1.1)
+            if sym in ('h_char', 'h_cls', 'h_room', 'h_ppnt') and sym not in self.syms:
+                continue  # permit comparison with the preserved earlier profiles (v1.0, v1.1; v1.7: no h_ppnt)
             o = bytearray.fromhex(old)
             if a in OPSITES:
                 o[0] = ops[OPSITES.index(a)]
@@ -850,6 +866,8 @@ def event(patch, alt, psite, model, get, regs, pc, limit=3000000, ports=None):
             f.append(('attribute value differs', a, ov_, pv))
             break
         if pv != ov_:
+            if c & 31 >= 24:                        # v1.8: the panel has no sprite to carry a colour
+                f.append(('panel attribute differs from the original (no sprite carries a colour there)', a, ov_, pv))
             model.stale[c] = pv
         else:
             model.stale.pop(c, None)
@@ -865,6 +883,7 @@ KIND.update({a: 'obj' for a in OPSITES})
 KIND.update({a: 'opw' for a in OPWRITERS})
 KIND.update({a: 'paint' for a in PAINTER})
 KIND.update({a: 'vacate' for a in VACATE})
+KIND[POCKET] = 'pocket'
 WATCH = set(KIND)
 KIND.update({0x93CD: 'keys', 0x948A: 'pause'})      # watched only for a toggle build (patch.watch)
 
@@ -1163,6 +1182,9 @@ class Run:
         if kind == 'room':
             rn0 = int.from_bytes(model.hram[V_RN - HOOK_RAM[0]:V_RN - HOOK_RAM[0] + 2], 'little')
             db0 = int.from_bytes(model.hram[V_DEBT - HOOK_RAM[0]:V_DEBT - HOOK_RAM[0] + 2], 'little', signed=True)
+        if kind in ('paint', 'vacate') and get(((regs[8] << 8 | regs[9]) + 3) & 0xFFFF) >= 192:
+            f.append(('figure painter skipped the colour of a figure left on the ULA (x >= 192)',
+                      regs[8] << 8 | regs[9]))       # v1.8: only a converted figure's colour is on a sprite
         fl, so, o, p, stats = event(patch, self.alt, self.psite, model, get, regs, pc, ports=ports)
         f += fl
         if room and not model.hram[V_RW - HOOK_RAM[0]]:
@@ -1821,6 +1843,72 @@ def rework_units(p, states):
     return u, ex
 
 
+POCKET_ITEMS = (((0x81, 0x42), (0x81, 0x44), (0x81, 0x45)),     # the keys (2 cell rows) in every slot
+                ((0x81, 0x46), (0x80, 0x42), (0x82, 0x44)),     # 2, 3 and 4 cell rows
+                ((0x8A, 0x46), None, (0x89, 0x47)),             # an empty slot between two items
+                (None, None, None))                              # all empty (the recordings' case)
+
+
+def pocket_units(p, states):
+    """v1.8: the pocket icons (0xA13B: each slot plotted on the ULA by 0x9F4A, painted by 0xA00E from 0xA174 ->
+    h_ppnt) with carried items: every key colour, 2 / 3 / 4 cell rows, empty slots; outside the room window at
+    3.5 MHz (a pick-up or a drop) and in it at 28 MHz (a room change). Each must leave the panel's attributes as
+    the original's (no stale cell at x >= 192) with the item's colour in its icon's cells; the site unhooked (the
+    published 1.7's 0xA174) must fail every case with an item. -> (Counter, examples); 'T extra pocket 3.5' = T
+    a call over the original's at 3.5 MHz (the pace debit PPK)."""
+    c = collections.Counter()
+    exs = []
+    sts = [s for s in states if s[0] == 0x9FC1][:1] + [s for s in states if s[0] == POCKET][:1]
+    if not sts:
+        c['no captured state for the pocket units!'] += 1
+        return c, exs
+    bad = _broken(p, drop=(POCKET,))
+    for s in sts:
+        for window in (False, True):
+            for items in POCKET_ITEMS:
+                for q in (p, bad):
+                    run, mem, regs = _restore(q, s)
+                    hr = run.model.hram
+                    clk = 3 if window else 0
+                    hr[V_BOOST - HOOK_RAM[0]] = 0
+                    hr[V_RW - HOOK_RAM[0]], hr[V_RS - HOOK_RAM[0]] = (1, 0) if window else (0, 0)
+                    hr[V_SPEED_ - HOOK_RAM[0]] = run.model.hw.cpu = clk
+                    hr[V_DEBT - HOOK_RAM[0]:V_DEBT - HOOK_RAM[0] + 2] = bytes(2)    # level: no catch-up from the plots
+                    for k, it in enumerate(items):
+                        a = 0x5E30 + 4 * k
+                        mem[a:a + 4] = [0, 0, 0, 0] if it is None else [0xC0 + 8 * k, 0xEA, it[0], it[1]]
+                    f = drive(run, mem, _call(mem, regs, 0xA13B))
+                    f += [('panel attribute differs from the original', 0x5800 + cc) for cc in sorted(run.model.stale)
+                          if cc & 31 >= 24]
+                    for k, it in enumerate(items):  # the original's icon cells: the paint 0xA07A, as the test sees it
+                        gid, col = (0x31, 0) if it is None else it
+                        hc = graphic(lambda a_, _m=mem: _m[a_ & 0xFFFF], gid)[1]
+                        rot = ((hc >> 2 | hc << 6) & 255) + 1
+                        rows = ((rot >> 1 | rot << 7) & 31) + 1
+                        cells = [0x5800 + (5 - i) * 32 + 25 + 2 * k + j for i in range(rows) for j in range(2)]
+                        if any(mem[a_] != col for a_ in cells):
+                            f.append(('the original did not paint the icon as the test expects', k, gid))
+                    if q is p:
+                        name = 'pocket icons %s' % ('in the room window (28 MHz)' if window else 'at a pick-up (3.5 MHz)')
+                        c['cases'] += 1
+                        if f:
+                            c[name + '!'] += 1
+                            if len(exs) < 8:
+                                exs.append((name, items, f[:2]))
+                        else:
+                            c[name] += 1
+                        if not window:
+                            c['T extra pocket 3.5'] += run.c['T extra pocket']
+                            c['pocket calls 3.5'] += run.c['events pocket']
+                    elif any(items):
+                        c['pocket negatives'] += 1
+                        if any('pocket' in x[0] or 'panel' in x[0] for x in f):
+                            c['pocket negatives detected'] += 1
+                        else:
+                            c['pocket negative not detected (site unhooked)!'] += 1
+    return c, exs
+
+
 def catchup_units(p, states):
     """v1.6: the room window and catch-up on captured states, with negatives on the engine's own code. -> (Counter, examples).
     Window: h_clear from the room change opens it (28 MHz, the caller's speed kept), h_room closes it and waits; catch-up: a setup
@@ -2143,12 +2231,12 @@ def _job_init(mem0, colours):
     _JOB.update(mem0=mem0, colours=colours)
 
 
-def _patch(mem0, qaop, enh, colours, extra=None, keep_vacate=False):
+def _patch(mem0, qaop, enh, colours, extra=None, keep_vacate=False, drop=()):
     prof = load_qprofile() if qaop else load_profile()
     edit = enhanced_edit(AticAtacPatch(prof=prof).rom_code) if enh else {}
     p = AticAtacPatch(prof=prof, edit={**edit, **(extra or {})}, peek=mem0.__getitem__, colours=colours if enh else None)
-    if keep_vacate:
-        p = _broken(p, drop=VACATE)
+    if keep_vacate or drop:
+        p = _broken(p, drop=(VACATE if keep_vacate else ()) + tuple(drop))
     return p
 
 
@@ -2161,7 +2249,7 @@ def _verify_job(job):
     qaop, enh = next((q, e) for n, q, e in SETS if n == sname)
     mem0, colours = _JOB['mem0'], _JOB['colours']
     p = _patch(mem0, qaop, enh, colours, extra=_negswap_edit() if negn == 'negswap' else None,
-               keep_vacate=negn == 'vacated kept')
+               keep_vacate=negn == 'vacated kept', drop=(POCKET,) if negn == 'pocket unhooked' else ())
     keep = qaop_ports
     if negn == 'offhook':
         qaop_ports = _offhook
@@ -2249,7 +2337,7 @@ def auto(a, z80, name, out, say):
     shortest = min(rzxs, key=os.path.getsize)
     jobs = [(sn, r, None, stop) for sn, q, e in sets for r in rzxs]
     jobs += [('sprites', shortest, 'vacated kept', stop), ('sprites_qaop', shortest, 'negswap', stop),
-             ('sprites_qaop', shortest, 'offhook', stop)]
+             ('sprites_qaop', shortest, 'offhook', stop), ('sprites', shortest, 'pocket unhooked', stop)]
     t = time.time()
     states = {}
     with ProcessPoolExecutor(max_workers=min(len(jobs), os.cpu_count() or 1), initializer=_job_init,
@@ -2305,6 +2393,15 @@ def auto(a, z80, name, out, say):
         say('Catch-up  : %s %d cases (room window, catch-up on and off, a credit, the sound routines), negatives detected %d/%d -> %s' % (
             sname, cu['catch-up cases'], cu['catch-up negatives detected'], cu['catch-up negatives'], 'PASS' if not cf else 'FAIL %s' % cf))
         for k in (cex[:5] if cf else ()):
+            say('            example %s' % (str(k)[:240],))
+        pu, pex = pocket_units(p, states[sname])
+        pf = {k: v for k, v in pu.items() if k.endswith('!')}
+        ok = ok and not pf
+        say('Pocket    : %s %d cases (carried items: every key colour, 2-4 cell rows, empty slots; pick-up at 3.5 MHz, room '
+            'window at 28 MHz), site unhooked detected %d/%d, %+.0f T a call over the original at 3.5 MHz -> %s' % (
+                sname, pu['cases'], pu['pocket negatives detected'], pu['pocket negatives'],
+                pu['T extra pocket 3.5'] / max(1, pu['pocket calls 3.5']), 'PASS' if not pf else 'FAIL %s' % pf))
+        for k in (pex[:5] if pf else ()):
             say('            example %s' % (str(k)[:240],))
     for sname, mode, neg, want_fail in (('sprites_qaop', 'on', False, False), ('sprites', 'off', False, False),
                                        ('sprites_qaop', 'on', True, True), ('sprites_qaop', 'off', False, True)):

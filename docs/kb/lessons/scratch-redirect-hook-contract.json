@@ -1,0 +1,24 @@
+{
+ "id": "lesson.scratch-redirect-hook-contract",
+ "kind": "method",
+ "claim": "A scratch-redirect hook saves every register (both sets, IX, IY), runs the composer on scratch images, restores, then runs the game path on the real buffer; toggle pixels read the real buffer only at their bits.",
+ "evidence": [
+  {
+   "game": "games/freddy_hardest.md",
+   "text": "the hook saves every register (both sets, IX, IY), runs the composer twice on scratch images, restores them and runs the game's own path on the real buffer with a trampoline return;",
+   "quote": "the hook saves every register (both sets, IX, IY), runs the composer twice on scratch images, restores them",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "scratch redirect",
+  "composer",
+  "registers",
+  "toggle pixels",
+  "hook"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}

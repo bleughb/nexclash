@@ -1589,9 +1589,11 @@ def mark_cell(rec):
     if m.get('mark') not in ('beta', 'bronze', 'silver', 'gold'):
         return '-'
     f = m.get('fault')
-    if f:
+    if f and m['mark'] == 'beta':
         return 'beta (regression in v%s; %s before)' % (f.get('version'), f.get('over', 'none'))
     extra = ['earned on v%s' % m['version']] if m.get('version') else []
+    if f:
+        extra.append('fault open in v%s' % f.get('version'))
     extra += [w for k, w in MARK_NOTES if m.get(k) and (k != 'uncertain' or m['mark'] == 'beta')
               and (k != 'note' or m[k] == 'no finish proof')]
     return m['mark'] + (' (%s)' % ', '.join(extra) if extra else '')

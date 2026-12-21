@@ -1,0 +1,138 @@
+{
+ "name": "dun_darach",
+ "game": "Dun Darach (48K)",
+ "doc": "dun_darach.md",
+ "engine": "dun_darach",
+ "reference": "dun_darach",
+ "inputs": {
+  "snapshot": {
+   "name": "dun_darach.z80",
+   "md5": "970d6a545bc8acf1cb564b67fc6ae399",
+   "path": "dun_darach/dun_darach.z80",
+   "note": "the recording's own starting snapshot (title menu, 48K)"
+  },
+  "recordings": [
+   {
+    "name": "dun_darach.rzx",
+    "md5": "ac0bb878d8b9bf135cca84de77c70890",
+    "path": "dun_darach/dun_darach.rzx",
+    "role": "verify: a person's play, 420366 frames: the menu, streets, area changes"
+   }
+  ]
+ },
+ "modules": [
+  "dun_darach"
+ ],
+ "own_modules": [
+  "dun_darach"
+ ],
+ "data": [
+  "asm/dun_darach_hooks.asm",
+  "docs/profiles/dun_darach.json",
+  "docs/sites/dun_darach.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "dun_darach.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 20,
+  "note": "auto: every hero, street figure and window copy (both copier entries) replayed against the original: registers, memory, the sprites' ink and mask-surround (paper) pixels against the original's figure drawn over 0x00 and 0xFF buffers, the shown sprites in draw order against the copied screen, ink and paper colours against the cells the original shows; deferred-interrupt unit cases; 15 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "dun_darach.nex",
+   "md5": "b7f81b63c2c4597283186811c4b113ef"
+  },
+  "sprites": {
+   "file": "dun_darach_sprites.nex",
+   "md5": "d4a5917b599dee26ae5d9115a4ca1c48"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Dun Darach (48K)",
+  "engine_col": "dun_darach (dun_darach.md)",
+  "build": "dun_darach_sprites.nex (the hero and the street people as solid sprites, inside the game's own mask with an outline in the street's paper colour, over the game's own scrolling window)",
+  "software": "Verified against the recording (20000 frames)",
+  "hardware": "Not tested.",
+  "next": "Beta release; B3 (full replay, silver) optional after the owner's look."
+ },
+ "checks": [
+  "asm2profile:dun_darach"
+ ],
+ "techniques": [
+  {
+   "application": "dun_darach.figures",
+   "id": "patch.isr-deferral",
+   "revision": 3,
+   "target": "the hooks keep interrupts on; one taken with the state page in runs the ROM handler at the hook's end",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/dun_darach.md#b2-verify-colour-pace"
+   ],
+   "coverage": "1500 simulator frames, Z held; 20000 replay frames per hook",
+   "result": "pace 0.99 of the original (simulator), hooks at 28 MHz"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/dun_darach.md#b1-build-hooks-sites-verify"
+   ],
+   "coverage": "every 250th frame to 4000 with the figure stores off",
+   "result": "no gameplay reads the figure pixels"
+  },
+  "decision": "sprites over the game's own scrolling window",
+  "next_experiment": "hardware: the hero and street people show black with an outline in the street's colour, later figures in front, exit 0"
+ },
+ "results": [
+  {
+   "application": "dun_darach.figures",
+   "check": "the sprite layer against the original's figure pixels, mask surround, draw order and colours at every draw and window copy",
+   "scope": "the recording, frames 1-20000",
+   "evidence": "games/dun_darach.md#b2-verify-colour-pace",
+   "status": "pass",
+   "build": "d4a5917b"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "d4a5917b599dee26ae5d9115a4ca1c48",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

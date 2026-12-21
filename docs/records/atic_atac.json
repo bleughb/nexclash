@@ -171,7 +171,7 @@
   },
   {
    "name": "v14",
-   "version": "1.6",
+   "version": "1.8",
    "args": [],
    "env": {
     "NEXCLASH_REWORK": "atic_atac_v14"
@@ -231,23 +231,23 @@
    "outputs": {
     "sprites": {
      "file": "Atic_Atac_1983_Ultimate_Play_The_Game_a_sprites.nex",
-     "md5": "7acb0d3dab51ec6bae5050511b279ce3"
+     "md5": "e018bbc11c407416d1f1478c25cfd35e"
     },
     "enhanced": {
      "file": "Atic_Atac_1983_Ultimate_Play_The_Game_a_enhanced.nex",
-     "md5": "40c94903ef29dd287c857b93dcb758d2"
+     "md5": "6b6c9a07e0dab80aa7c19703f38dff38"
     },
     "sprites_qaop": {
      "file": "Atic_Atac_1983_Ultimate_Play_The_Game_a_sprites_qaop.nex",
-     "md5": "bbd70cad2756667301692da9ed4dadb0"
+     "md5": "d7234976815de3148a61db7c414d72c5"
     },
     "enhanced_qaop": {
      "file": "Atic_Atac_1983_Ultimate_Play_The_Game_a_enhanced_qaop.nex",
-     "md5": "cb66f86d3af333cf30ec8de1074d926a"
+     "md5": "9027ffeb9f88581a671a84125143f435"
     }
    },
-   "proof": "walk1, walk2 and t IDENTICAL for every build (the limiter, the room window and catch-up run in the replay, the video line modelled), unit tests + 3 negative controls and 22 rework negatives per colour set, 464 incoming-clock cases, the limiter on 72 setup cases with the limiter removed detected, catch-up units (room window, catch-up on and off, a credit, the two sound routines) with 4 negatives, the toggle's key / pause units with 2 negatives, 3 replay negatives on t; JNext pace (audit fixture, both arms, game state equal at every pass, 4 seeds): whole -0.16 to +0.45%, quiet -0.24 to +0.45%, busy -0.15 to +0.77%, stretches of 20 passes -4.1 to +1.7%",
-   "note": "Jon Attree's Atic Atac .nxc 1.6 (published 2026-11-08, github.com/jattree/nxc 238e98a, patch md5 fbd7ec80; outputs = nxc.py --bare: default, Enhanced, and each with the toggle): the 1.5 engine + the room window, catch-up and a faster image build, engine atic_atac_v14 picked by engines.py only with NEXCLASH_REWORK=atic_atac_v14. games/atic_atac_v14.md \"v1.6\"."
+   "proof": "walk1, walk2 and t IDENTICAL for every build (the limiter, the room window and catch-up run in the replay, the video line modelled), unit tests + 3 negative controls and 22 rework negatives per colour set, 464 incoming-clock cases, the limiter on 72 setup cases with the limiter removed detected, catch-up units (room window, catch-up on and off, a credit, the two sound routines) with 4 negatives, the toggle's key / pause units with 2 negatives, 4 replay negatives on t (v1.8: the pocket paint unhooked), pocket units (carried items: every key colour, 2-4 cell rows, empty slots; 3.5 and 28 MHz) with the site unhooked detected; JNext pace (1.6) (audit fixture, both arms, game state equal at every pass, 4 seeds): whole -0.16 to +0.45%, quiet -0.24 to +0.45%, busy -0.15 to +0.77%, stretches of 20 passes -4.1 to +1.7%",
+   "note": "Jon Attree's Atic Atac .nxc 1.6 (published 2026-11-08, github.com/jattree/nxc 238e98a, patch md5 fbd7ec80; outputs = nxc.py --bare: default, Enhanced, and each with the toggle): the 1.5 engine + the room window, catch-up and a faster image build, engine atic_atac_v14 picked by engines.py only with NEXCLASH_REWORK=atic_atac_v14. games/atic_atac_v14.md \"v1.6\". v1.8 (2026-12-20, player report on the published 1.7: carried keys changed colour with each room): the pocket icons' paint 0xA174 hooked (h_ppnt), so the icons keep the item's colour on the ULA as in the original; games/atic_atac_v14.md \"v1.8\"."
   }
  ],
  "status": {
@@ -501,12 +501,15 @@
   "date": "2026-12-09"
  },
  "mark": {
-  "mark": "beta",
-  "version": "1.7",
-  "date": "2026-12-20",
-  "by": "demote",
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
   "evidence": {
-   "reason": "a proven regression in v1.7: colour-coded keys change colour between rooms (fix: PR #660)"
+   "who": "owner",
+   "date": "2026-11-26",
+   "machine": "KS3",
+   "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good"
   },
   "uncertain": "PARTIAL or unstamped builds",
   "fault": {

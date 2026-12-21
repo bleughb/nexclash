@@ -1,0 +1,24 @@
+{
+ "id": "lesson.composed-buffer-colour-key-by-signature",
+ "kind": "method",
+ "claim": "For a figure the game composes in one buffer, list every buffer by running its composer over all sources and shifts, and key whole coloured patterns by the hook own signature.",
+ "evidence": [
+  {
+   "game": "games/crystal_kingdom_dizzy.md",
+   "text": "A figure the game composes in one buffer: list every buffer by running the game's composer on every source and shift (all 60 captured buffers were among the 224 made), key whole coloured patterns by the hook's own signature (demonstrated: 104 buffers, no collision)",
+   "quote": "A figure the game composes in one buffer: list every buffer by running the game's composer on every source",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "composer",
+  "buffer",
+  "colour map",
+  "signature",
+  "runtime colour"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}
