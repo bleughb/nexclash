@@ -195,7 +195,7 @@ def counts(v):
     return bytes(out)
 
 
-def make_pages(get, see_through=False, outline=True):
+def make_pages(get, see_through=False, outline=False):
     """Every graphic the plotters can use -> {8K page: bytes}: patterns (16 graphics a page), cell counts and the
     graphic's 96 source bytes (64 a page). get: the memory as the game has it (in_game)."""
     pages = collections.defaultdict(lambda: bytearray(PAGE8K))
@@ -213,7 +213,7 @@ def make_pages(get, see_through=False, outline=True):
 class Patch:
     name = 'Mikie: the figures -> solid hardware sprites over the unchanged screen (printer-buffer stubs, hook page at slot 0)'
 
-    def __init__(self, prof=None, see_through=False, outline=True):
+    def __init__(self, prof=None, see_through=False, outline=False):
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
@@ -232,7 +232,8 @@ class Patch:
         self.keep_printer_buffer = True         # NEXLOAD clears 0x5B00-0x5BFF; the stub puts the snapshot's bytes back
         self.tail_addr = None
         self.see_through = see_through
-        self.outline = outline                  # the figure outline (figoutline; ON by default, an NXC option off)
+        self.outline = outline                  # the figure outline: OFF (owner 2026-12-21: black figures on coloured paper
+                                                # already contrast); the NXC option 'Figure outlines' is the build with it
         jp = lambda t, n: b'\xC3' + t.to_bytes(2, 'little') + bytes(n - 3)
         self.sites = [(a, T.expected(_name(a))[:n], jp(self.syms[sym], n)) for a, (sym, kind, n, r) in SITES.items()]
         self.sites.append((STUBS, T.expected('scratch.area')[:len(self.stub_code)], self.stub_code))
@@ -290,18 +291,22 @@ def build(z80, out, name, say=print, patch=None):
     return not bad and not bad2, patch
 
 
+OUTLINE_MENU = 'Figure outlines'    # the NXC option (off on every menu): the build with the 1-pixel paper outline
+OUTLINE_WHAT = 'a 1-pixel paper-colour outline round each figure (nexclash/figoutline, from the shape); off by default'
+
+
 def no_outline(z80, out, name, say=print):
-    """The NXC option 'No figure outlines' (nexclash/figoutline): the same hooks and layout, the patterns made without the
-    1-pixel paper surround. -> boot check passed."""
+    """The NXC option 'Figure outlines' (OFF by default, owner 2026-12-21): the same hooks and layout, the patterns made
+    with the 1-pixel paper surround (nexclash/figoutline.outline). -> boot check passed."""
     import hashlib
     from . import z80tonex as zt
     from .nextboot import check
-    q = Patch(outline=False)
-    f = os.path.join(out, name + '_nooutline.nex')
+    q = Patch(outline=True)
+    f = os.path.join(out, name + '_outline.nex')
     conv = zt.convert(z80, f, None, True, quiet=True, patch=q, keep_printer_buffer=True)
     bad = check(f, z80, q, (conv[1], conv[1] + len(conv[2])))
-    say('No outline: %s  %s  boot %s (NXC option: %s)' % (os.path.basename(f), hashlib.md5(open(f, 'rb').read()).hexdigest(),
-                                                          'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200], figoutline.MENU))
+    say('Outline   : %s  %s  boot %s (NXC option: %s, off)' % (os.path.basename(f), hashlib.md5(open(f, 'rb').read()).hexdigest(),
+                                                               'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200], OUTLINE_MENU))
     return not bad
 
 
@@ -524,7 +529,7 @@ def colours(get, v, col0, row0, vis):
     return best(ink), best(pap)
 
 
-def model(v, col0, row0, vis, ink, pap, outline=True):
+def model(v, col0, row0, vis, ink, pap, outline=False):
     """-> {(x, y): RRRGGGBB} of the figure's drawn pixels: ink on the graphic's pixels, paper inside its outline and on
     the 1-pixel surround (grid()); a pixel shows when its byte column (pcol) is drawn in its row."""
     out = {}
@@ -712,7 +717,7 @@ def event(patch, pc, get, R, nm, page, psite, c, info=None):
             rows = graphic(get, gi)
             v = _values(rows)
             ink, pap = colours(get, v, col0, row0, vis)
-            want = model(v, col0, row0, vis, ink, pap)
+            want = model(v, col0, row0, vis, ink, pap, getattr(patch, 'outline', False))
             inkpx = [q for q in want if want[q] == COLOURS[ink - 1] and 0 <= q[0] - 32 - 8 * col0 < 24
                      and v[q[1] - 32 - row0][q[0] - 32 - 8 * col0] == 1]
             if any(r != 7 for r in vis):
@@ -994,7 +999,7 @@ NEGATIVES = {'figure not made': 'neg_plot', 'second figure not made': 'neg_plot2
              'depth table ignored (hidden cells shown)': 'neg_vis',
              'stale sprites left shown': 'neg_sweep', 'wipe leaves the sprites': 'neg_clear',
              'see-through inside the figure': None,
-             'no outline round the figure': 'NOOUT',
+             'outline drawn against the build\'s setting': 'NOOUT',
              'sprites made from the title state (no overlay swap)': 'TITLE',
              'graphic not compared with the build\'s copy': 'gcheck'}
 
@@ -1005,7 +1010,7 @@ REACH = {'figure not made': 'events plot', 'second figure not made': 'events plo
          'depth table ignored (hidden cells shown)': 'plots with hidden cells',
          'stale sprites left shown': 'stale slots hidden', 'wipe leaves the sprites': 'wipes of the pixel area',
          'see-through inside the figure': 'paper pixels compared',
-         'no outline round the figure': 'paper pixels compared',
+         'outline drawn against the build\'s setting': 'figure pixels compared',
          'sprites made from the title state (no overlay swap)': 'figures checked',
          'graphic not compared with the build\'s copy': 'plots with no sprite: the title-state graphic is not the build\'s'}
 REACH_UNIT = {'figure not made': 'plot,', 'second figure not made': 'plot2,', 'erase leaves the sprites': 'erase ',
@@ -1014,7 +1019,7 @@ REACH_UNIT = {'figure not made': 'plot,', 'second figure not made': 'plot2,', 'e
               'depth table ignored (hidden cells shown)': 'plot,',
               'stale sprites left shown': 'stale slot', 'wipe leaves the sprites': 'clear ',
               'see-through inside the figure': 'plot',
-              'no outline round the figure': 'plot',
+              'outline drawn against the build\'s setting': 'plot',
               'sprites made from the title state (no overlay swap)': 'plot',
               'graphic not compared with the build\'s copy': 'plot'}
 
@@ -1036,10 +1041,10 @@ def _broken(patch, what):
         q.set_pages(_see_through_pages(patch.pages))
         q.game_overlay = patch.game_overlay
         return q
-    if label == 'NOOUT':        # the pages without the 1-pixel surround (the NXC option's build) against the default model
-        q = Patch(prof=prof)
+    if label == 'NOOUT':        # the pages with the outline flipped (the other build) against this build's model
+        q = Patch(prof=prof, outline=patch.outline)
         g = in_game(patch.dump_ram)
-        q.set_pages(make_pages(lambda a: g[a - RAM], outline=False))
+        q.set_pages(make_pages(lambda a: g[a - RAM], outline=not patch.outline))
         q.game_overlay = patch.game_overlay
         return q
     if label == 'TITLE':        # the pages from the dump as it is (the region's title code taken for graphics)
@@ -1195,7 +1200,9 @@ def auto(a, z80, name, out, say):
         'erase and the room reveal)')
     ok, patch = build(z80, out, name, say)
     ok = no_outline(z80, out, name, say) and ok
-    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle(name + '_nooutline.nex')}
+    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': {OUTLINE_MENU: {'logic': False, 'what': OUTLINE_WHAT,
+                                                                                     'default': name + '_outline.nex', 'loading': None,
+                                                                                     'colours': {}}}}
     json.dump(outs, open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
     for i, r in enumerate(list(a.rzx or [])):
         ok = _verify_rec(patch, r, getattr(a, 'quick', None), say, i == 0, z80, out) and ok
