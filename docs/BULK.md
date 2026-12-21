@@ -6,7 +6,7 @@ design stops.
 | | single (the default) | bulk |
 |---|---|---|
 | A1 design | the user's `- Approved: YYYY-MM-DD, <words>` line for this game | the owner's standing answers file; anything it does not cover parks the game |
-| B2 pace | a report | below the 0.95 minimum: the run makes the hooks faster itself (pace fix step), never a question |
+| B2 pace | a report | below the 0.96 minimum: the run makes the hooks faster itself (pace fix step), never a question |
 | B2 look | the user's `- Look: YYYY-MM-DD, <words>` line | judged by the agent (checklist a-g); a failing item is a counted fault the run fixes, never a park; a pass is `- Look: agent-judged ...` and "look owed" |
 | B3 (hand-in or stamp), merge | as before | B3 waits (exit 5) for the owner's own `- Look:` line; a failing one sends the run back to B2 |
 
@@ -34,7 +34,7 @@ Written by the owner, in their words, dated. The runner never writes or changes 
     - Colour differs: <a figure whose data colour differs from its on-screen colour>
     - Colour none: <a figure with no colour of its own>
     - Unconvertible: <what the hooks cannot convert>
-    - Pace threshold: 0.95                  (the least converted / original pass ratio; 0.95 is the minimum and the default)
+    - Pace threshold: 0.96                  (the least converted / original pass ratio; 0.96 is the minimum and the default)
     - Controls: <e.g. the game's own keys>   (A0: no key the machine tried did anything; no question, its keys stand)
     - Conversion adds: <e.g. SD save, pause menu, speed option>   (A0: no clash measured; a "not suitable" Decision is rewritten as a conversion)
 
@@ -50,6 +50,13 @@ that neither `Design asks` nor a standing answer covers (not a negated one: "no 
 `Approved:` line of the user.
 
 ## The bulk look (B2)
+
+Before B2's counted `check`, run `python tools/runner.py -d FOLDER precheck` (free: no attempt, mark, flag or notes line;
+`--verify` first runs the 20000-frame quick verify, `--nex FILES` checks other files): one line per step for FOLDER/out's build: the
+dry runs, a short JNext reach probe of every .nex (passes of `Pace pass` after the notes' start keys; JNext unset: said, a fail
+for 128K), the pace and the look's checklist. Bulk `check` exits 6, NOT COUNTED, when no precheck passed on the record's .nex
+MD5s with the same `Pace start` / `Pace keys` / `Pace pass`, when a 128K game's JNext is unset, when the look's moments reached no
+figure (start keys needed), or on an exception in the toolkit or the engine with no FAIL verdict before it.
 
 B2 runs these steps in order. A dry run (`python tools/runner.py -d FOLDER dryrun`, free) first: after the notes' `- Pace start:`
 keys (`SPACE then ENTER`, `K:FIRE then 0` for Kempston fire, or `5-9:ENTER; 40-47:ENTER`) the `- Pace pass:` address (0xA432
@@ -70,7 +77,8 @@ launch takes it just before the emulator starts and gives it back when the emula
 emulator never waits. A holder whose process is gone is broken; `$NEXCLASH_JNEXT_LOCK_WAIT` caps the wait in minutes. Never
 hold the lock by hand around a whole `runner check`.
 
-Pace fix (before the look): a pace below the 0.95 minimum FAILs with the FOLDER/pace/PACE.txt correction plan (the hooks at
+Pace fix (before the look): the owner, 2026-12-22: "Change that pace, 0.96 should be the minimum, flat." Compared
+unrounded (0.9599 fails). A pace below it FAILs with the FOLDER/pace/PACE.txt correction plan (the hooks at
 28 MHz, routine-level pace windows padded to the original's time, caches; the overall frame timing kept); not counted, no
 question. The verify rebuilds and the pace is measured again. After two builds still short, `- Speed revisit:` records the
 pace and the run goes on to the look. Above 1.02 stays a `Runs fast` flag only.
@@ -103,7 +111,7 @@ lines of an earlier build do not count). A pass adds `- Look: agent-judged DATE,
 B3 (not the default next step: a beta release follows B2; B3 is the optional upgrade to the full-recording proof) waits for
 the owner: `next` and `check` at B3 exit 5 ("waiting for the owner's look: <pictures>"; no park, no fail, no
 attempt: move on to another game) until the notes hold the owner's `- Look: YYYY-MM-DD, <their words>`. Words that start with
-"fail", "no", "wrong", "not ok" or "redo" send the run back to B2 with their words as the reason. A pace below 1.00 (a pass at 0.95 included) also writes `- Speed revisit: DATE, pace ...`
+"fail", "no", "wrong", "not ok" or "redo" send the run back to B2 with their words as the reason. A pace below 1.00 (a pass at 0.96 included) also writes `- Speed revisit: DATE, pace ...`
 to the notes and `speed_revisit` to RUN.json (listed by `status`): the hooks are to be made faster; 1.00 clears it. A ratio
 above 1.02 (faster than the original) breaks the overall timing rule but is not a fail: `- Runs fast: DATE, ratio ...` and
 `runs_fast` are written the same way. The pictures (FOLDER/look/bulk_m*_before.png, _after.png, _flip.gif) wait for the owner's
