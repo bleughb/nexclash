@@ -45,7 +45,7 @@ A key with no line has no standing answer: a game that needs it parks.
 The Patch plan names the "always ask" items of A1 step 3 this game has: `- Design asks: none`, or e.g.
 `- Design asks: effects, see-through, other: <text>`. A1 parks when an item has no standing answer, for any `other:` text, for any
 `- Question: <text>` line, when the Observations or the plan mention bullets, explosions, beams or outlines
-that `Design asks` leaves out (not a negated one: "no bullets", "outline-free"; nor a card id or a `Rejected:` part), and for a `- Default N: not covered` line. A pass writes
+that neither `Design asks` nor a standing answer covers (not a negated one: "no bullets", "outline-free"; nor a card id, a `Rejected:` part or the `Figure outline:` line), and for a `- Default N: not covered` line. A pass writes
 `- Approved by standing answers of DATE (sha256 ...): <words>` at the end of the Patch plan (or in place of an `Approved: <...>` line); it is never an
 `Approved:` line of the user.
 
@@ -59,7 +59,7 @@ their build (this checkout's, checked against the record's MD5s; a build made wi
 the look never use an older build. The plain build (or the original snapshot) and the sprite build run with the same keys
 (the pace start and held keys, not the recording) in the toolkit's simulator; four moments are compared, the sprite build's taken when it has run the pass
 address as often as the original had (game progress, not the frame: a slower build is not on another screen), then the
-frame nearest the original's screen within frames/20 (attributes only; the sprites are judged as they are). The pace ratio is the simulator's; where it cannot measure
+frame nearest the original's screen within frames/20 (attributes only; the sprites are judged as they are, through the build's clip window, NR 0x19). The pace ratio is the simulator's; where it cannot measure
 (128K snapshots, a build that starts the DMA) the step before the look runs the emulator meter (`python -m nexclash.pace`,
 headless JNext: `$NEXCLASH_JNEXT` or jnext on PATH, `$NEXCLASH_JNEXT_CARD`; docs/CHECKS.md) on the sprite build against the
 original, keyed to the `Pace pass` probe (none: its detector), and takes the worst of the whole run and its quiet and busy
@@ -73,7 +73,7 @@ pace and the run goes on to the look. Above 1.02 stays a `Runs fast` flag only.
 
 The look's checklist (`bulkmode.LOOK_ITEMS`), measured at every moment; a failing item is a counted fault (the stage's attempts):
 a it reached play; b the same room or area (figure cells left out); c every figure a sprite, solid inside its mask (no
-transparent pixel enclosed by a figure; a surround only where the figure would not stand out, `bulkmode.missing_surround`:
+transparent pixel enclosed by one figure's own sprites, `bulkmode.mask_holes`, counted only where the original draws its figure there, `bulkmode.original_figure_holes`: a gap between two touching figures is none; a surround only where the figure would not stand out, `bulkmode.missing_surround`:
 a figure whose ink is the paper's own colour, or whose ink meets its own colour over more than a tenth of its edge (the
 paper, or scenery ink or a sprite where the original shows another colour: the original's mask kept them apart), needs the
 game's own mask surround in the paper colour, or with no mask a 1-pixel outline from the shape, `nexclash/figoutline.outline`;
@@ -83,12 +83,14 @@ through its figures show what the original shows), no other outline the answers 
 one in the original's order (where two sprites overlap, the original's pixel says which is in front); e no sprite where the
 original shows no ink (a figure over its own game's ink on the build's screen is no left-over: the moments are out of step
 after a game-flow shift, so it is judged against the build's own screen and listed as a `LOOK NOTE`; a stale sprite has no
-ink of its game under it and still fails); f sprite colours stand out from the paper behind them and are colours the original shows; g the HUD
-and scenery unchanged (cells away from the figures). Item a also fails when: the sprite build
+ink of its game under it and still fails); f sprite colours stand out from the paper behind them and are colours the original shows
+at some moment of its run (a colour it has not shown by the last moment: its run goes on to the build's limit, twice the frames); g the HUD
+and scenery unchanged (cells away from the figures). A route that converts no figure by design (the notes name Defaults 1, 3 and 5
+`not covered`) has c-e not applicable, and a sprite shown then fails c. Item a also fails when: the sprite build
 never reaches a moment's game progress (twice the frames); neither the simulator nor
 the emulator gave a pace; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
 is needed; no sprite or room fault is reported then); no sprite was ever shown (when the before side never ran the `Pace pass`, the reason names the start keys:
-a notes fix). When the rooms differ, the original runs again at other interrupt phases (timing-random games) first.
+a notes fix). When the rooms or the scenery differ, the original runs again at other interrupt phases (timing-random games) first.
 The emulator meter runs again for another build; a run without the emulator is not kept. When the checklist passes, the
 agent looks at each moment's pictures and writes `- Look moment K: <what it sees>` (K = 1..4; "fault: ..." is a fault; the
 lines of an earlier build do not count). A pass adds `- Look: agent-judged DATE, checklist a-g passed ...; defer-to-owner`

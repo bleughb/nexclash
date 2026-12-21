@@ -3,7 +3,8 @@ one go. `mkrecord.py --example [SLUG]` prints a complete SPEC to copy and fill (
 The generated views (STATUS.md, docs/VERIFICATION.md, docs/profiles/verified.json) are left alone, as a trial must not
 change them (stage B2): --views regenerates them after the final record. Stale views never stop the rebuild here; selftest
 fails on them until `python -m nexclash.records views` runs (after mkrecord). A failed rebuild puts the previous record back
-(never a record with zeroed output checksums). Files keep their line endings.
+(never a record with zeroed output checksums). Files keep their line endings. A record that exists keeps every field the
+SPEC does not set (carry(): `rom_paths_known`, `pin`, stamps, technique entries the SPEC does not list).
 
 Stages the inputs into REFERENCE_DIR/<name>/ (copied, MD5s taken from the copies), writes docs/records/<name>.json with
 the outputs a real rebuild gives, adds the techniques / results / feasibility blocks doccheck asks for, gives
@@ -107,6 +108,30 @@ def record(spec, snap, recs):
             'feasibility': spec['feasibility']}
 
 
+def carry(old, new):
+    """NEW (record() from the SPEC) with what the OLD record holds that the SPEC does not set: every top-level field
+    record() does not write (`rom_paths_known`, `pin`, `rework`, `finish_proof`, stamps, ...), technique entries for an
+    (application, id) the SPEC does not list, `checks` the SPEC does not name, and results for other applications.
+    A rerun of mkrecord never drops a field a later step added by hand (ant_attack, mikie B2). -> the merged record"""
+    if not old:
+        return new
+    out = dict(new)
+    for k, v in old.items():
+        if k not in out:
+            out[k] = v
+    have = {(t.get('application'), t.get('id')) for t in new.get('techniques', [])}
+    out['techniques'] = new.get('techniques', []) + [t for t in old.get('techniques', [])
+                                                     if (t.get('application'), t.get('id')) not in have]
+    out['checks'] = new.get('checks', []) + [c for c in old.get('checks', []) if c not in new.get('checks', [])]
+    return out
+
+
+def keep_results(old, results):
+    """The new main result first, then the old record's results for any other application."""
+    apps = {r.get('application') for r in results}
+    return results + [r for r in (old or {}).get('results', []) if r.get('application') not in apps]
+
+
 def write_text(p, text):
     """Write text with the line endings the file has (a new file: LF), and only when it changed. -> True if written."""
     try:
@@ -165,9 +190,13 @@ def main(argv, run=subprocess.run):
         for x in recs:
             if x['name'] in names and who != 'human':       # absent = human
                 x['played_by'] = who
-    rec = record(spec, snap, recs)
     p = os.path.join(ROOT, 'docs', 'records', spec['name'] + '.json')
     before = open(p, 'rb').read() if os.path.exists(p) else None
+    try:
+        prior = json.loads(before) if before else None
+    except ValueError:
+        prior = None
+    rec = carry(prior, record(spec, snap, recs))    # before the rebuild: a carried `pin` or `rework` can change the build
     write_json(p, rec)                           # zeroed checksums for one rebuild only: put back below if it fails
     out = run([py, 'selftest.py', ref, '--game', spec['name']], cwd=ROOT, capture_output=True,
               text=True).stdout       # the caller's environment: selftest's own access rules apply
@@ -187,7 +216,7 @@ def main(argv, run=subprocess.run):
         rec['outputs'][k]['md5'] = got[f]
     if spec.get('result'):
         sprites = rec['outputs'].get('sprites', next(iter(rec['outputs'].values())))['md5'][:8]
-        rec['results'] = [dict(spec['result'], status='pass', build=sprites)]
+        rec['results'] = keep_results(prior, [dict(spec['result'], status='pass', build=sprites)])
     write_json(p, rec)
     notes(spec)
     print('wrote %s; outputs %s' % (os.path.relpath(p, ROOT), {k: v['md5'][:8] for k, v in rec['outputs'].items()}))

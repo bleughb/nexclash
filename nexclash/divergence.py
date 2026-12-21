@@ -78,6 +78,7 @@ class Machine:
         self.sim, self.st, self.R, self.mem, self.ops = sim, st, sim.registers, sim.memory, sim.opcodes
         self.nr = st['nr'] if st is not None else {}
         self.hook_code = hook_code
+        self.own = pacerun.game_page(st)                # a pass counts only with the game's own page at ADDR's slot
         self.cyc, self.frame, self.next_int = phase % pacerun.FRAME_T * 8, 0, FRAME_C
         self.sched = sched
         self.ports = pacerun.Ports(sim.tracer, self.held(0), lambda: self.cyc // 8 % pacerun.FRAME_T, st)
@@ -150,7 +151,8 @@ class Machine:
 
     # --- running ---
     def go(self, at, limit, trace=None):
-        """Run until PC == at (at least one instruction first) or frame `limit`. -> True at the pass, False (limit)."""
+        """Run until PC == at (at least one instruction first) with the game's own page at its slot (pacerun.game_page: a
+        hook page's code at the same address is no pass) or frame `limit`. -> True at the pass, False (limit)."""
         R, mem, ops, nr, st, hc = self.R, self.mem, self.ops, self.nr, self.st, self.hook_code
         self.trace, rp, n = trace, (trace.replay if trace is not None else None), 0
         inside = None                                   # trace: [entry, sp at entry, last opcode] of the hook call in progress
@@ -158,7 +160,7 @@ class Machine:
         try:
             while True:
                 pc = R[24]
-                if pc == at and n:
+                if pc == at and n and self.own(pc):
                     return True
                 if rp is not None:
                     key = (pc, trace.hits.get(pc, 0))
@@ -709,6 +711,19 @@ def selfcheck():
             bad.append('divergence selfcheck %s: failed but not as a hook side effect' % name)
         elif want == 'PASS' and res['ratio'] is not None and not 0.98 <= res['ratio'] <= 1.02:
             bad.append('divergence selfcheck %s: strict-window pace %.3f' % (name, res['ratio']))
+    # a pass stops only with the game's own page at ADDR's slot (avalon B2: the check stopped inside hook page code at the
+    # `Pace pass` address and called its registers a hook side effect); negative: with the game's page there, the same
+    # code still stops (the game loop's pass and the hook's three runs: 4 a frame)
+    for page, lo, hi in ((pacerun.HOOK_PAGE, 18, 21), (5, 72, 84)):
+        sim, st = pacerun.hook_page_sim(True, page)
+        m = Machine(sim, st, 0, [(0, None, [])])
+        stops, pages = 0, set()
+        while m.go(0xA000, 20):
+            stops += 1
+            pages.add(st['mmu'][5])
+        if pages != {5} or not lo <= stops <= hi:
+            bad.append('divergence selfcheck: hook page %d at the pass address: %d stops in 20 frames (want %d-%d), slot 5 '
+                       'pages at the stops %s (want [5])' % (page, stops, lo, hi, sorted(pages)))
     return bad
 
 
