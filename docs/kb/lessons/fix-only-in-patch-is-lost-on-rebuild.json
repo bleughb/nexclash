@@ -28,6 +28,11 @@
    "game": "games/renegade_3.md",
    "text": "2026-12-21: the 1.2 figure colours (issue 47, inverted figures) were in the shipped patch only; main still built 1.0's black-body figures. Recovered as engine data (pens and palette per figure); the default build now equals the shipped 1.2 byte for byte and re-verified.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/commando.md",
+   "text": "2026-12-21: the 1.4 stale-soldier fix was in the shipped patch only; main still built 1.3. Recovered into the engine as asm (retire, 0x3FB0); its bytes, CALL and full-page copy equal the 1.4 patch's, re-verified. 1.4/1.5 music banks and the Fire 2 mask are features, left out.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

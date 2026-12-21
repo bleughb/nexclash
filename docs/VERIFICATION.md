@@ -46,7 +46,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Treasure Island Dizzy (title screen) (treasure_island_title_ed8a6944): `treasure_island_title_ed8a6944.nex` d74d48386dbbbd649c6f24b6e09e731f, `treasure_island_title_ed8a6944_sprites.nex` cfe5180c77e67cb6ac2dc1e9e0df8b91; verified never [edition of treasure_island_title]
 - Treasure Island Dizzy (title screen) (treasure_island_title_ed314d0e): `treasure_island_title_ed314d0e.nex` de03c06059b721e68bb9557ba15af41f, `treasure_island_title_ed314d0e_sprites.nex` 22371c84d66e8e88c534f421cc8c7375; verified never [edition of treasure_island_title]
 - Dizzy: The Ultimate Cartoon Adventure (dizzy1): `dizzy1.nex` 7714c95e4d1c43d37f7b7e292770274a, `dizzy1_sprites.nex` 90e4ce0e37bdd1f9f542dd4066450172; verified 2026-11-30
-- Commando (commando): `commando.nex` 509b4ad6c9ef57ea95dedc91f0830a48, `commando_sprites.nex` 04b29c6403638def8f74c3971f70bd81; verified 2026-12-08
+- Commando (commando): `commando.nex` 509b4ad6c9ef57ea95dedc91f0830a48, `commando_sprites.nex` e51bc661ce0576082c038cfd159d34c8; verified 2026-12-21
 - Crystal Kingdom Dizzy (128K) (crystal_kingdom_dizzy): `crystal_kingdom_dizzy_sprites.nex` 7197d77cccb091e7c0095dde2f044cec; verified 2026-12-02 (machine-played)
 - Midnight Resistance (128K) (midnight_resistance): `midnight_resistance.nex` 6d489652889fcfbadb7980c4fe92806e, `midnight_resistance_sprites.nex` f28fbbc0e861c5aebcfd47b9de583837; verified 2026-12-14
 - Smash TV (smash_tv): `smash_tv.nex` 68b2f357221f36338d7ec704b15560b4, `smash_tv_sprites.nex` af7a59f22315e03299bda91758fbe20e; verified 2026-12-02
