@@ -476,8 +476,8 @@ def cmd_labels(a):
 def release_steps(slug):
     return ['1 stage close for B2 and the lessons into the shared files: python tools/stage_close.py %s --stage B2 --note "..." '
             '(its doccheck and learncheck pass)' % slug,
-            '2 the game PR on nexclash (record, notes, engine; the version and its mark in docs/records/%s.json) and the game\'s reference files '
-            'on specnext' % slug,
+            '2 the game PR on nexclash (record, notes, engine; the version and its mark in docs/records/%s.json; main merged in and '
+            'python tools/prepush.py passing before the push) and the game\'s reference files on specnext' % slug,
             '3 the label (the shown mark: the highest any version earned): python tools/marks.py release %s --beta --pr N --apply' % slug,
             'B3 is optional: the upgrade to silver, gated on the owner\'s look, run later in bulk']
 
