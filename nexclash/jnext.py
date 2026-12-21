@@ -10,6 +10,10 @@ load) from --card or $NEXCLASH_JNEXT_CARD, always opened read-only. HOME is set 
 check's output (or --jnext-home / $NEXCLASH_JNEXT_HOME), never the user's own: JNext keeps its settings and
 the warm-start recording there, and a check must not touch the user's JNext windows or settings.
 
+One emulator at a time across processes: with $NEXCLASH_JNEXT_LOCK naming a file, every launch takes that file
+just before JNext starts and gives it back as soon as JNext exits (emulator_lock below; unset: no lock). Optional
+$NEXCLASH_JNEXT_LOCK_WAIT: the most minutes to wait for it.
+
 Frames: frame 0 is the program's start. A .nex starts on JNext's warm start, frame 500 (checked against the
 log on every run: the START line); a .z80 / .sna / .szx at frame 0.
 
@@ -27,13 +31,18 @@ enter sym+X caps+X left right up down; Kempston as K:LEFT K:RIGHT K:UP K:DOWN K:
                           "keys did not reach play"; required in a play profile kept in docs/profiles (doccheck)
   waits                   PC spans that are known waits ("0x8DD4-0x8DE0"; soak)
 """
+import atexit
 import hashlib
 import json
 import os
 import random
 import re
 import shutil
+import socket
 import subprocess
+import sys
+import threading
+import time
 import zipfile
 
 NEX_START = 500                     # JNext 1.1.104 warm start: a --load .nex starts at frame 500
@@ -230,6 +239,195 @@ def card(path=None):
     return os.path.abspath(c)
 
 
+# ---- one emulator at a time ($NEXCLASH_JNEXT_LOCK) --------------------------------------------------------
+# Helpers that share one machine once held a lock by hand around a whole check, verifies that never start the
+# emulator included: 9 to 150 minutes of waiting per game, and a forgotten lock stayed. Here the lock is held only
+# while the emulator process runs. The file is made with O_CREAT|O_EXCL (atomic on Windows too) and holds one line:
+# `pid host start-time purpose`. A holder whose pid no longer runs on this host is broken, under a second
+# O_EXCL file (PATH.break) so two waiters cannot both break it and then both hold it.
+_HELD = {}                                  # path -> our own line (released at exit if a caller never waited)
+_HELD_GUARD = threading.Lock()
+
+
+def _alive(pid):
+    if pid == os.getpid():
+        return True
+    if os.name == 'nt':                     # os.kill(pid, 0) would end the process on Windows
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, pid)          # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return ctypes.GetLastError() == 5          # access denied: it exists
+        try:
+            code = ctypes.c_ulong()
+            return not k.GetExitCodeProcess(h, ctypes.byref(code)) or code.value == 259   # STILL_ACTIVE
+        finally:
+            k.CloseHandle(h)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _read(path):
+    try:
+        with open(path) as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def _stale(line, path):
+    """True when the holder is gone: its pid no longer runs on this host, or an empty / unreadable line older
+    than a minute (a writer that died between making the file and writing it)."""
+    f = (line or '').split()
+    if len(f) < 3 or not f[0].isdigit():
+        try:
+            return time.time() - os.path.getmtime(path) > 60
+        except OSError:
+            return False
+    return f[1] == socket.gethostname() and not _alive(int(f[0]))
+
+
+def _try_create(path, line):
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+    except FileExistsError:
+        return False
+    with os.fdopen(fd, 'w') as f:
+        f.write(line)
+    return True
+
+
+def _break(path, seen, say):
+    """Remove a stale lock if it still holds the line seen; only one waiter at a time may do this."""
+    brk = path + '.break'
+    if not _try_create(brk, '%d %s' % (os.getpid(), socket.gethostname())):
+        try:                                # a breaker that died mid-break
+            if time.time() - os.path.getmtime(brk) > 30:
+                os.remove(brk)
+        except OSError:
+            pass
+        return
+    try:
+        if _read(path) == seen:
+            os.remove(path)
+            say('emulator lock %s: broke a stale lock (%s): that process no longer runs here' % (
+                path, (seen or '').strip() or 'empty'))
+    finally:
+        try:
+            os.remove(brk)
+        except OSError:
+            pass
+
+
+def acquire_lock(path, purpose, max_wait=None, poll=1.0, every=60.0, say=None):
+    """Take the lock file at path -> our line. Waits, with a line every `every` seconds that names the holder.
+    max_wait (seconds; None = for ever): SystemExit when reached."""
+    say = say or (lambda m: print(m, file=sys.stderr, flush=True))
+    path = os.path.abspath(path)
+    line = '%d %s %s %s\n' % (os.getpid(), socket.gethostname(), time.strftime('%Y-%m-%dT%H:%M:%S'),
+                               ' '.join(str(purpose).split()) or 'jnext')
+    t0 = time.time()
+    told = t0
+    while True:
+        if _try_create(path, line):
+            with _HELD_GUARD:
+                _HELD[path] = line
+            return line
+        seen = _read(path)
+        if seen is not None and _stale(seen, path):
+            _break(path, seen, say)
+            continue
+        now = time.time()
+        if max_wait is not None and now - t0 >= max_wait:
+            raise SystemExit('emulator lock %s: still held by "%s" after %.0f min (the most set by '
+                             '$NEXCLASH_JNEXT_LOCK_WAIT); not started: %s' % (
+                                 path, (seen or '').strip(), (now - t0) / 60, purpose))
+        if now - told >= every:
+            told = now
+            say('emulator lock %s: waiting %.0f min for "%s"' % (path, (now - t0) / 60, (seen or '').strip()))
+        time.sleep(poll)
+
+
+def release_lock(path, line):
+    """Remove the lock file only if it still holds our line (never another holder's)."""
+    path = os.path.abspath(path)
+    with _HELD_GUARD:
+        if _HELD.get(path) != line:
+            return
+        del _HELD[path]
+    if _read(path) == line:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
+def _release_all():
+    for path, line in list(_HELD.items()):
+        release_lock(path, line)
+
+
+atexit.register(_release_all)               # a caller that never waited still lets go at exit
+
+
+class emulator_lock:
+    """`with emulator_lock(purpose):` around starting AND waiting for one emulator process. No-op without
+    $NEXCLASH_JNEXT_LOCK."""
+
+    def __init__(self, purpose, path=None, max_wait=None):
+        self.path = path or os.environ.get('NEXCLASH_JNEXT_LOCK') or None
+        w = os.environ.get('NEXCLASH_JNEXT_LOCK_WAIT')
+        self.max_wait = max_wait if max_wait is not None else (float(w) * 60 if w else None)
+        self.purpose, self.line = purpose, None
+
+    def __enter__(self):
+        if self.path:
+            self.line = acquire_lock(self.path, self.purpose, self.max_wait)
+        return self
+
+    def release(self):
+        if self.line:
+            release_lock(self.path, self.line)
+            self.line = None
+
+    def __exit__(self, *exc):
+        self.release()
+
+
+class _LockedPopen(subprocess.Popen):
+    """A Popen that gives the emulator lock back once the process has exited (wait / poll), or if it never
+    started."""
+
+    def __init__(self, cmd, lock, **kw):
+        self._emulock = lock
+        try:
+            super().__init__(cmd, **kw)
+        except BaseException:
+            lock.release()
+            raise
+
+    def _done(self):
+        if self.returncode is not None:
+            self._emulock.release()
+
+    def wait(self, timeout=None):
+        try:
+            return super().wait(timeout)
+        finally:
+            self._done()
+
+    def poll(self):
+        try:
+            return super().poll()
+        finally:
+            self._done()
+
+
 def launch(prog, script, d, frames, card_img, home=None, extra=()):
     """Start one headless run in folder d (run.jds, run.log); returns the Popen. frames = from the start."""
     os.makedirs(d, exist_ok=True)
@@ -242,8 +440,9 @@ def launch(prog, script, d, frames, card_img, home=None, extra=()):
            '--script', 'run.jds', '--delayed-automatic-exit-frames', str(frames + start_frame(prog) + 400),
            '--log-file', 'run.log'] + list(extra)
     env = dict(os.environ, HOME=home, TMPDIR=tmp)
-    return subprocess.Popen(cmd, cwd=d, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL)
+    lock = emulator_lock('jnext %s' % os.path.basename(prog)).__enter__()     # held until the process exits
+    return _LockedPopen(cmd, lock, cwd=d, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL)
 
 
 def run_all(jobs, timeout=7200):
@@ -503,6 +702,113 @@ def result_block(lines, path=None):
 
 
 # ---- selftest --tools -------------------------------------------------------------------------------------
+def lock_selfcheck():
+    """$NEXCLASH_JNEXT_LOCK on a temporary file: acquire / release, a second waiter, a stale pid broken, released
+    when the emulator call raises; negatives: two holders at once, a live holder broken. -> failures."""
+    import tempfile
+    bad = []
+    quiet = []
+    with tempfile.TemporaryDirectory() as t:
+        lk = os.path.join(t, 'JNEXT.lock')
+        a = acquire_lock(lk, 'first', say=quiet.append)
+        if _read(lk) != a or a.split()[0] != str(os.getpid()) or a.split()[3] != 'first':
+            bad.append(('lock line', a, _read(lk)))
+        try:                                            # negative: a second holder while the first holds
+            acquire_lock(lk, 'second', max_wait=0, poll=0.01, say=quiet.append)
+            bad.append('two holders at once')
+        except SystemExit as e:
+            if 'first' not in str(e):
+                bad.append(('max wait message does not name the holder', str(e)))
+        release_lock(lk, 'not ours\n')                  # never removes another holder's lock
+        if not os.path.exists(lk):
+            bad.append('released a lock that was not ours')
+        got = []
+        w = threading.Thread(target=lambda: got.append(acquire_lock(lk, 'waiter', poll=0.01, every=0.05,
+                                                                       say=quiet.append)))
+        w.start()
+        time.sleep(0.2)
+        if got:
+            bad.append('the waiter took a held lock')
+        if not any('first' in m for m in quiet):
+            bad.append(('no progress line naming the holder', quiet))
+        release_lock(lk, a)
+        w.join(5)
+        if not got or _read(lk) != got[0]:
+            bad.append(('second waiter did not get the lock after release', got))
+        else:
+            release_lock(lk, got[0])
+        if os.path.exists(lk):
+            bad.append('lock left after release')
+        q = subprocess.Popen([sys.executable, '-c', 'pass'])   # a pid that has just ended
+        q.wait()
+        with open(lk, 'w') as f:
+            f.write('%d %s 2000-01-01T00:00:00 gone\n' % (q.pid, socket.gethostname()))
+        quiet.clear()
+        try:
+            b = acquire_lock(lk, 'after stale', max_wait=5, poll=0.01, say=quiet.append)
+            release_lock(lk, b)
+            if not any('stale' in m for m in quiet):
+                bad.append(('breaking a stale lock was not logged', quiet))
+        except SystemExit as e:
+            bad.append(('stale pid not broken', str(e)))
+        with open(lk, 'w') as f:                        # negative: a live holder (this process) is never broken
+            f.write('%d %s 2000-01-01T00:00:00 live\n' % (os.getpid(), socket.gethostname()))
+        try:
+            acquire_lock(lk, 'thief', max_wait=0.1, poll=0.01, say=quiet.append)
+            bad.append('broke a live holder')
+        except SystemExit:
+            pass
+        os.remove(lk)
+        wins = []                                       # negative: racing threads, exactly one holds
+        go = threading.Event()
+
+        def race(i):
+            go.wait()
+            try:
+                wins.append(acquire_lock(lk, 'race %d' % i, max_wait=0, say=quiet.append))
+            except SystemExit:
+                pass
+        ts = [threading.Thread(target=race, args=(i,)) for i in range(8)]
+        for x in ts:
+            x.start()
+        go.set()
+        for x in ts:
+            x.join(5)
+        if len(wins) != 1:
+            bad.append(('racing acquirers, holders:', len(wins)))
+        for x in wins:
+            release_lock(lk, x)
+        keep = os.environ.get('NEXCLASH_JNEXT_LOCK'), os.environ.get('NEXCLASH_JNEXT')
+        os.environ['NEXCLASH_JNEXT_LOCK'] = lk
+        os.environ['NEXCLASH_JNEXT'] = os.path.join(t, 'no_such_emulator')
+        try:
+            try:                                        # the emulator call raises: the lock is given back
+                launch(os.path.join(t, 'g.nex'), '', os.path.join(t, 'run'), 10, os.path.join(t, 'c.img'))
+                bad.append('launch of a missing emulator did not raise')
+            except OSError:
+                pass
+            if os.path.exists(lk):
+                bad.append('lock kept after the emulator call raised')
+            with emulator_lock('real process') as el:   # held while the process runs, gone after wait()
+                p = _LockedPopen([sys.executable, '-c', 'import time; time.sleep(0.3)'], el)
+                if _read(lk) is None:
+                    bad.append('lock not held while the emulator runs')
+                p.wait()
+                if os.path.exists(lk):
+                    bad.append('lock kept after the emulator exited')
+            del os.environ['NEXCLASH_JNEXT_LOCK']       # unset: no lock file at all
+            with emulator_lock('unset'):
+                if os.path.exists(lk):
+                    bad.append('a lock file with $NEXCLASH_JNEXT_LOCK unset')
+        finally:
+            for k, v in zip(('NEXCLASH_JNEXT_LOCK', 'NEXCLASH_JNEXT'), keep):
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+    return bad
+
+
 def selfcheck():
     """Each play check's detectors on synthetic data: [(name, failures)]."""
     from . import soak, pace, flicker, looksheet
@@ -540,6 +846,8 @@ def selfcheck():
         if len(profile_problems(p)) != n:
             bad.append(('profile_problems ' + label, profile_problems(p)))
     return [('play checks: jnext runner (32-bit cycle unwrap, repeatable input, keys, play profiles name "reach")', bad),
+            ('emulator lock ($NEXCLASH_JNEXT_LOCK): held only while JNext runs, a second waiter, stale pid broken, '
+             'given back when the launch raises; never two holders, never a live holder broken', lock_selfcheck()),
             ('soak: still-picture and tight-loop detectors (synthetic)', soak.selfcheck()),
             ('pace: penalty by update windows, quiet / busy thirds, lockstep, keys that never change a "reach" byte, '
              'a duplicate probe hit around an interrupt (synthetic)', pace.selfcheck()),

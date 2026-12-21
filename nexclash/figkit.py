@@ -15,7 +15,7 @@ the model kit and fails on its negative (one fault each, the fault rows the kit 
   T6 set-up over 128 junk records: none shown               negative: hides only its own range
   T7 never a pattern written while a shown sprite uses it   negative: upload to the front half
   T8 R and IFF at every game point as the original's        negatives: no R restore; DI left on
-  T9 cost per figure within FigSpec.budget, pace >= 0.95    negative: a slow kit
+  T9 cost per figure within FigSpec.budget, pace >= 0.96    negative: a slow kit
 
 The picture test compares what is visible: the original's ULA ink (hookdiff.ink: ink = paper is not visible) against
 the build's ULA with the sprite layer over it. hookdiff's own check runs on T4 and T6 as a second opinion (on T1's
@@ -29,7 +29,7 @@ from . import hookdiff as hd
 
 FORMATS = ('1bpp',)                          # pattern source formats the kit reads (one byte a row; more with K2)
 INK, PAPER, CLEAR = 0x00, 0xFF, 0xE3         # 8-bit pattern indexes: ink, paper (solid), transparent (NR 0x4B reset)
-PACE_MIN = 0.95
+PACE_MIN = 0.96                               # the owner's minimum, 2026-12-22, flat, compared unrounded
 
 
 @dataclass
