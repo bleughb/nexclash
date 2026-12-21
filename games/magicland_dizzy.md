@@ -3,7 +3,7 @@
 ## Next session
 2026-12-21: v1.5 (reworks v15 / v15_enhanced, NEXCLASH_ML_V15=1): Dizzy kept beside the inventory boxes, the part of
 him a box leaves shown through the sprite clip window (Prince of the Yolkfolk's v1.5 idea, written again for this
-engine); verified and stamped; section "v1.5" below. Not packaged as .nxc yet (the 1.4 painting recoloured onto
+engine); verified, not stamped (the stamp waits on the 48K plain build, Open); section "v1.5" below. Not packaged as .nxc yet (the 1.4 painting recoloured onto
 v15_enhanced is the packaging step). Open: hardware (the 1.5 checklist); the 48K record's plain build (Open).
 
 2026-11-30: 1.4 test copy in ~/nxc-test/Magicland Dizzy 1.4 test: Enhanced = rework v14_enhanced recoloured with the
@@ -157,14 +157,15 @@ inventory box vanished where the original keeps it (Prince of the Yolkfolk's v1.
   pixel-perfect, 4,695 erases, 21,245 ISR, 135 wipes), 47 boxes: 6 clipped to the kept part, 12 hidden, 24 kept whole,
   5 with the sprites already off; the same 5 of 101,594 pixel tests as v128 (PARTIAL); unit 2,184 box cases as the
   model, the v1.4 hook caught at 1,580; 6 negatives; clock matrix 20 cases PASS. v15_enhanced: the same plus the
-  Layer 2 checks as v14_enhanced. `selftest.py --game magicland_dizzy --verify --stamp` PASSED, stamped 2026-12-21;
-  v13 / v13_enhanced / v14_enhanced superseded.
+  Layer 2 checks as v14_enhanced. `selftest.py --game magicland_dizzy --verify --stamp`: both reworks PASSED; no
+  stamp written, because the run also fails on the 48K record's plain build (Open; on main too). v13 / v13_enhanced /
+  v14_enhanced superseded.
 - Tester on the v1.5 sprites build 794cd166da25042643dc2dff4c0ee6d3: the two box lines gone (600 frames, 5 sites, 81
   variations). Still FAULT on the four lines 1.3 also has, which are not the box hook's: input writers 0x9422
   (via 0x9458) and 0x9C7B (via 0x9E6A), left open.
 - Pace (JNext, probe 0x9DFD, 600 updates; keys SPACE start / jump, Z / X, ENTER): ratio original / build 1.0003687
-  all, 1.0000061 quiet, 1.0046270 busy (worst 1.0000061, not below 1.00); the worst 20-update window 0.9615978 (the
-  same window and figure as before the box hook changed); hook time 0.06 %; AY 750 a second, interrupts 50.
+  all, 1.0000061 quiet, 1.0046270 busy (worst 1.0000061, not below 1.00); the worst 20-update window 0.9615978
+  (updates 441-460; the build is ahead over the busy third as a whole); hook time 0.06 %; AY 750 a second, interrupts 50.
 - Builds: v15 sprites 794cd166da25042643dc2dff4c0ee6d3 (plain 9ced1dd8f9e390e274832bd73809190a as v13), v15_enhanced
   sprites 1fa6a5ddbcd486cf14701a3f2d05abef (unpainted); with V15 unset the older reworks rebuild byte-identical.
 - Hardware checklist (1.5): open the inventory with Dizzy at the box's edge: the part of him beside the rope shows,
