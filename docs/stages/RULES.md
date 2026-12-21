@@ -45,4 +45,4 @@ A `[kb]`/`[card]` lesson goes into its file in this PR (added evidence or rows o
 
 ## Git
 Commit with a trailer naming the model you are; `git add` named own files only, never `-A` or `.`. Contributor: commits stay
-local; no push, fork or upload without the user's yes. Never run `selftest.py --affected` or commit other games' stamps or generated views.
+local; no push, fork or upload without the user's yes. Never run `selftest.py --affected` or commit other games' stamps.
