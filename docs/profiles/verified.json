@@ -5418,6 +5418,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "mikie",
@@ -5429,7 +5430,8 @@
       "plain": "6b3e4b8f38e00039800e50fbce5723e3",
       "sprites": "77b677a53dec4d8eaf7ba652ba1b5140"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },

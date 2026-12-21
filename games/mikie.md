@@ -5,7 +5,7 @@
 Techniques: `patch.preserve-r`, `patch.restore-speed`, `patch.pace-limiter`
 
 ## Next session
-Stage: B2 pace (engine mikie: docs/sites/mikie.json, asm/mikie_hooks.asm, nexclash/mikie.py). Inputs: Mikie (1985)(Imagine).z80, recording mikie.rzx (12308 frames). Pace 0.90 is held by a one-frame shift at the 100-frame HALT pause after a room change (Pace line): repay the hook time there, then run check and the look. Start with: the run's OUT/B2b.md.
+Stage: B3 (optional; the owner's look) after B2 passed 2026-12-21, mark beta (engine mikie: docs/sites/mikie.json, asm/mikie_hooks.asm, nexclash/mikie.py). Inputs: Mikie (1985)(Imagine).z80, recording mikie.rzx (12308 frames). Pace 0.90 is held by a one-frame shift at the 100-frame HALT pause after a room change in the free run only (game flow: a random routine stirred in the wait loop); the divergence check's strict-window pace is 1.000.
 
 ## Snapshot and start (0b)
 48K; PC 50252 (0xC44C); IM 2, EI, I = 0x39; up to 14 bytes below the interrupted SP; border 0. Plain: Mikie (1985)(Imagine).nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -55,6 +55,8 @@ Moving figures: yes (preview: Mikie, teachers and bullies moving through class r
 - Look moment 3: same classroom, the build's moment out of step (build frame 1841, the build has lost a life: 4 against 5); Mikie solid in the right doorway, pupils solid with desks in front, nothing left behind (the measured e judged on the build's own screen)
 - Look moment 4: same classroom, out of step (build frame 2133, lives 4 against 5); Mikie solid beside the teacher's desk, the pupils solid, the front one in front, colours clear, nothing left behind
 - Approved by standing answers of 2026-12-19 (sha256 0fdb1ef8e4a3320b4e92fe04cd83fa6c8f5aada9cea8b7fa62a7cc40a7c2ce03): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-21, checklist a-g passed (a, b, c, d, e, f, g); 4 moments, pace 1.00 (simulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-21, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, <their words>` line clears it
 
 ## Design changes
 - silhouette: A1 planned the original plotter run on an empty canvas; B1 reads the box back as screen AND NOT the clean scenery copy (0x8000-0x97FF), because both plotters OR the scenery copy in again at every store, so the screen holds no figure-only pixels to copy and a second plotter run per plot would cost more than the hook budget. Warning sign: the plotter's OR (HL) with H XOR 0xC0 seen at A1. Cost: figure pixels lying on scenery pixels are not in the sprite (the screen still shows them).
