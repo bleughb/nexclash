@@ -8,7 +8,7 @@
 ;   e_orp    (OR plotter after its CALL 0xA020): records the figure when the game draws it, then LD A,D / AND 254.
 ;   e_commit (JP in place of the frame's last drawing CALL): runs that call, then every record becomes 16 x 16 8-bit
 ;            sprites at the figure's screen place in one burst: solid inside the mask (graphic pixels in the ink of the
-;            screen cell under the figure, the mask's hole black), the OR figure solid over each row's ink span.
+;            screen cell under the figure, the mask's hole in the cell's paper), the OR figure solid over each row's ink span.
 ; Patterns double-buffered by frame parity (0-31 / 32-63): an upload never touches a pattern on show.
 ; Hooks run at 28 MHz and give the caller's speed and IFF back; code in alt ROM image 1, state page STATE at slot 0.
 ; R: not kept (the game sets R with LD R,A at 0x935F after every hook site, before its only R read; games/terra_cresta.md).
@@ -27,14 +27,22 @@ V_PAR     EQU 0x0008                            ; not-address: pattern set of th
 V_COL     EQU 0x0009                            ; not-address: the figure's colour (RRRGGGBB)
 V_TC      EQU 0x000A                            ; not-address: tile column 0 or 1
 V_X       EQU 0x000B                            ; not-address: the figure's left screen x (multiple of 8)
+V_PAP     EQU 0x000C                            ; not-address: the figure's mask surround colour (the cell's paper)
 REC       EQU 0x0020                            ; not-address: records, REC_SIZE bytes each
 REC_SIZE  EQU 6                                 ; not-address: kind (0 masked, 1 OR), x, y, stream (2), spare
 NREC      EQU 16                                ; not-address: records per frame (8 seen at most)
 FIG       EQU 0x0100                            ; not-address: 16 rows x 8 bytes: (mask, graphic) x 4 of the figure
+OBUF      EQU 0x0180                            ; not-address: 16 rows x 3 bytes: the figure's own pixels (graphic or not mask)
+DBUF      EQU 0x01B0                            ; not-address: 16 rows x 3 bytes: own pixels in any row below
+ACC       EQU 0x01E0                            ; not-address: 3 bytes: own pixels in any row above (and a work row)
+SPAN      EQU 0x01E4                            ; not-address: 3 bytes: the row from its first to its last own pixel
 MAXSPR    EQU 32                                ; not-address: sprites a commit (pattern slots par + 0-31)
 TRANSP    EQU 0xE3                              ; not-address: the sprite transparency index
 OR_YMAX   EQU 184                               ; not-address: the OR plotter's clip (CP 184 at 0x9FCE)
 OR_XMIN   EQU 104                               ; not-address: the OR plotter's clip (CP 104 at 0x9FD3)
+VIEW_C1   EQU 14                                ; not-address: the view's first character column (x 112)
+VIEW_C2   EQU 29                                ; not-address: the view's last character column (x 239)
+VIEW_R2   EQU 22                                ; not-address: the view's last character row (y 183; row 23 is black)
 TAB_HI    EQU SITE_LOCAL_PLOT_TYPES >> 8
 TYPES_LO  EQU SITE_LOCAL_PLOT_TYPES & 0xFF
 SHIFT_LO  EQU SITE_LOCAL_PLOT_SHIFTS & 0xFF
@@ -234,6 +242,7 @@ e_commit:
 ; IX = record: its colour, its 16 rows, its tiles (masked: 2, OR: 1).
 figure: call fcol
         call build
+        call encl
         ld a,(ix+1)
         and 0xF8
         ld (V_X),a
@@ -247,19 +256,39 @@ figure: call fcol
         ld (V_TC),a
         jp tile
 
-; V_COL = RRRGGGBB of the ink (+ bright) of the screen cell under the figure's top left pixel.
+; V_COL = RRRGGGBB of the ink (+ bright), V_PAP of the paper (+ bright), of the screen cell at the figure's middle
+; (x + 8, y + 4), held inside the view (columns 14-29, rows 0-22): the black margins never colour a figure.
 fcol:   ld a,(ix+2)
-        and 0xF8
-        ld l,a
-        ld h,0
-        add hl,hl
-        add hl,hl
-        ld a,(ix+1)
+        add a,4
         rrca
         rrca
         rrca
         and 31
-        or l
+        cp VIEW_R2 + 1
+        jr c,.r
+        ld a,VIEW_R2
+.r:     ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,(ix+1)
+        add a,8
+        jr nc,.c
+        ld a,0xFF
+.c:     rrca
+        rrca
+        rrca
+        and 31
+        cp VIEW_C1
+        jr nc,.c1
+        ld a,VIEW_C1
+.c1:    cp VIEW_C2 + 1
+        jr c,.c2
+        ld a,VIEW_C2
+.c2:    or l
         ld l,a
         ld de,HW_ATTR
         add hl,de
@@ -275,6 +304,19 @@ fcol:   ld a,(ix+2)
         add hl,de
         ld a,(hl)
         ld (V_COL),a
+        ld a,c
+        rrca
+        rrca
+        rrca
+        and 7
+        bit 6,c
+        jr z,.np
+        or 8
+.np:    ld e,a
+        ld hl,colours
+        add hl,de
+        ld a,(hl)
+        ld (V_PAP),a
         ret
 
 ; FIG = the record's 16 rows of (mask, graphic) x 4 (bytes 0-2 of the figure, byte 3 empty).
@@ -283,7 +325,7 @@ build:  ld de,FIG
         ld h,(ix+4)
         ld a,(ix+0)
         or a
-        jr nz,orf
+        jp nz,orf
         ld b,8
 .m:     push bc
         ld bc,16                                ; not-address: LDI count, never reaches 0
@@ -323,6 +365,179 @@ pad:    ld a,0xFF                               ; byte 3: nothing
         xor a
         ld (de),a
         inc e
+        ret
+
+; Holes the figure encloses (not its own pixel, but its own pixels to the left, right, above and below: the mask's
+; holes inside the shape) get the paper colour (mask bit cleared): the sprite is solid, never see-through inside.
+encl:   ld hl,FIG
+        ld de,OBUF
+        ld b,16
+.o:     ld c,3
+.ob:    ld a,(hl)
+        cpl
+        inc l
+        or (hl)
+        inc l
+        ld (de),a
+        inc e
+        dec c
+        jr nz,.ob
+        inc l
+        inc l
+        djnz .o
+        xor a
+        ld (ACC),a
+        ld (ACC+1),a
+        ld (ACC+2),a
+        ld hl,OBUF+45
+        ld de,DBUF+45
+        ld b,16
+.d:     ld a,(ACC)
+        ld (de),a
+        or (hl)
+        ld (ACC),a
+        inc l
+        inc e
+        ld a,(ACC+1)
+        ld (de),a
+        or (hl)
+        ld (ACC+1),a
+        inc l
+        inc e
+        ld a,(ACC+2)
+        ld (de),a
+        or (hl)
+        ld (ACC+2),a
+        ld a,l
+        sub 5
+        ld l,a
+        ld a,e
+        sub 5
+        ld e,a
+        djnz .d
+        xor a
+        ld (ACC),a
+        ld (ACC+1),a
+        ld (ACC+2),a
+        ld hl,FIG
+        ld de,OBUF
+        ld b,16
+.f:     push bc
+        call span
+        ld c,ACC & 0xFF
+.k:     push hl
+        ld h,d
+        ld l,c
+        ld a,(de)
+        cpl
+        and (hl)                                ; above
+        set 2,l
+        and (hl)                                ; left and right
+        push af
+        ld a,e
+        add a,DBUF - OBUF
+        ld l,a
+        pop af
+        and (hl)                                ; below
+        pop hl
+        cpl
+        and (hl)
+        ld (hl),a                               ; the mask's bit cleared: paper
+        push hl
+        ld h,d
+        ld l,c
+        ld a,(de)
+        or (hl)
+        ld (hl),a
+        pop hl
+        inc l
+        inc l
+        inc e
+        inc c
+        ld a,c
+        cp (ACC & 0xFF) + 3
+        jr nz,.k
+        inc l
+        inc l
+        pop bc
+        djnz .f
+        ret
+
+; the 3 bytes at DE (one row of own pixels) -> SPAN: from the first to the last own pixel. HL, DE kept.
+span:   push hl
+        push de
+        ld h,d
+        ld l,SPAN & 0xFF
+        ld b,0
+.l:     ld a,(de)
+        inc b
+        dec b
+        jr z,.l1
+        ld a,0xFF
+        jr .l2
+.l1:    or a
+        jr z,.l2
+        call smr
+        ld b,1
+.l2:    ld (hl),a
+        inc l
+        inc e
+        ld a,l
+        cp (SPAN & 0xFF) + 3
+        jr nz,.l
+        dec e
+        dec l
+        ld b,0
+.r:     ld a,(de)
+        inc b
+        dec b
+        jr z,.r1
+        ld a,0xFF
+        jr .r2
+.r1:    or a
+        jr z,.r2
+        call sml
+        ld b,1
+.r2:    and (hl)
+        ld (hl),a
+        ld a,l
+        cp SPAN & 0xFF
+        jr z,.re
+        dec l
+        dec e
+        jr .r
+.re:    pop de
+        pop hl
+        ret
+
+smr:    ld c,a                                  ; A |= A >> 1, >> 2, >> 4: set right of its first set bit
+        srl a
+        or c
+        ld c,a
+        srl a
+        srl a
+        or c
+        ld c,a
+        srl a
+        srl a
+        srl a
+        srl a
+        or c
+        ret
+
+sml:    ld c,a                                  ; A |= A << 1, << 2, << 4: set left of its last set bit
+        sla a
+        or c
+        ld c,a
+        sla a
+        sla a
+        or c
+        ld c,a
+        sla a
+        sla a
+        sla a
+        sla a
+        or c
         ret
 
 ; the OR figure: 6 lines of 2 graphic bytes, the mask = outside each line's ink span; the other lines empty
@@ -488,14 +703,15 @@ tile:   ld a,(V_NEW)
         inc (hl)
         ret
 
-; D = mask byte, E = graphic byte -> 8 pattern bytes: ink V_COL, black in the mask's hole, else transparent.
+; D = mask byte, E = graphic byte -> 8 pattern bytes: ink V_COL, the paper V_PAP in the mask's hole (the surround the
+; original's mask clears), else transparent.
 emit8:  ld b,8
 .e:     sla e
         jr c,.ink
         sla d
         ld a,TRANSP                             ; mask bit set: transparent
         jr c,.o
-        xor a
+        ld a,(V_PAP)
         jr .o
 .ink:   sla d
         ld a,(V_COL)
@@ -523,10 +739,10 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increme
         cp 128
         jr nz,.hd
         nextreg 0x1C,2                          ; sprite clip index reset
+        nextreg 0x19,VIEW_C1 * 8                ; the view only: x 112-239, y 0-183 (the margins and row 23 are black)
+        nextreg 0x19,VIEW_C2 * 8 + 7
         nextreg 0x19,0
-        nextreg 0x19,255
-        nextreg 0x19,0
-        nextreg 0x19,191
+        nextreg 0x19,VIEW_R2 * 8 + 7
         nextreg 0x15,0x01                       ; sprites on, over the ULA
         ret
 setup_end:

@@ -3,12 +3,12 @@
 Techniques: `patch.display-atomic-switch`
 
 ## Next session
-Stage: B1 passed (2026-12-21); B2 (the full verifier) is open. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
+Stage: B2 open, look attempt 1 of 2 used (2026-12-21). The next check's look can still fail on a game-flow shift (see Open): do not spend attempt 2 until that is settled. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
 ## Build (B1)
 - Engine nexclash/terra_cresta.py, hooks asm/terra_cresta_hooks.asm (alt ROM image 1 at 0x2800, state page 21 at slot 0 inside a hook), sites docs/sites/terra_cresta.json (`"register": true`).
 - Hooks: e_plot (JP at 0xA2FE, records type/x/y/stream, then the displaced LD A,(HL) / OR A / RET M), e_orp (JP at 0x9FCA after CALL 0xA020, records drawn OR figures, then LD A,D / AND 254), e_commit (JP at 0x935A: CALLs the side bar 0xA9AD from the original SP, then shows the records as 16 x 16 8-bit sprites and JPs to 0x935D's EI).
-- Sprite look: masked figures solid inside the mask (graphic pixels in the ink + bright of the screen cell under the figure's top left, the mask's hole black); OR figures solid over each line's span from the first to the last ink pixel. Later records on top (the plot order). Patterns double-buffered by commit parity (slots 0-31 / 32-63).
+- Sprite look: masked figures solid inside the mask (graphic pixels in the ink + bright of the view cell at the figure's middle, the mask's hole and any hole the figure's own pixels enclose in that cell's paper; sprites clipped to the view, columns 14-29, rows 0-22); OR figures solid over each line's span from the first to the last ink pixel. Later records on top (the plot order). Patterns double-buffered by commit parity (slots 0-31 / 32-63).
 - R: CMP leaves R out (PLAYBOOK 6 exception). Evidence: every hook site runs inside 0x932C DI .. 0x935D EI, and LD R,A at 0x935F rewrites R before the game's only R read (LD A,R at 0xA94F, reached from 0x9329 CALL 0xA91F in the next frame). Replay treatment: the verifier compares every other register; the R a hook leaves never reaches a read.
 - Quick window 4,293 frames: verify IDENTICAL (5,559 plots, 2,002 commits, 377,868 sprite pixels, at most 9 sprites), unit 36 cases PASS, negatives 3 of 3 caught, both boot checks OK, hook span clean.
 - Pace risk (B2): hook cost per TV frame mean 7,279 T, worst 31,983 T (commit ~11,600 T: 256 pattern bytes a tile, no cache). The game frame takes two TV frames, so the worst frames may slip a third: measure at B2; a pattern cache (card optimise.pattern-cache) is the first fix.
@@ -50,7 +50,7 @@ Stage: B1 passed (2026-12-21); B2 (the full verifier) is open. Start with: `pyth
 - Chosen: patch.display-atomic-switch (hook.updates_visible_image true: the figures are drawn on the shown screen after the 0x9ABA copy, so a sprite list built at each 0xA2FE / 0x9FC5 entry is shown in one burst at the end of the frame's drawing, 0x935D, never half-done). Rejected: patch.ink-rectangle-sprites (render.paints_figure_attributes false: no plotter writes 0x5800-0x5AFF; 0x9BD4 colours the view by section), patch.xor-shadow (render.composition.xor false: the plotters AND/OR or OR, no XOR).
 - Design: the game's memory and screen stay the original's; sprites lie on the figures' own pixels (solid inside the 0xA2FE mask, the OR figures' own ink box), committed at 0x935D; the shots of 0xA4B5 stay on the ULA (effects: standing answer); HUD and side bar on the ULA. The game writes R at 0x935F (LD R,A) and reads it at 0xA94F: hooks keep R.
 - Blitter evaluation: CPU: mean 313, worst 1,280 sprite pattern bytes a frame (quick window 2,000 frames: 856 commits, at most 5 sprites) in blocks of 256 (one 16 x 16 8-bit tile, OUT (0x5B) a byte), each byte expanded by the CPU from the figure's mask and graphic bits; the blitter copies and fills but does not expand bits, so this is below the crossover (lessons blitter-tiny-copies-cpu, blitter-hardware-benchmark); the empty right quarter of a figure's second tile (64 bytes) could be a DMA zero fill (lesson dma-zero-fill-empty-quadrants), under 1,000 T a frame: not worth a DMA path and its core 3.03.00 gate. The view copy 0x9ABA (52,421 T) is the game's own frame timing and stays as the original. No DMA job, so no DDMA review is open.
-- Default 1: met: every figure the masked plotter 0xA2FE (player 0xADFB, records 0xAE1F) and the OR plotter 0x9FC5 (0x9FB4) draws becomes 16 x 16 sprites on its own pixels, solid inside the mask (the mask's hole black); verify compares every sprite pixel with the plotted figure at each commit (142,070 pixels in 2,000 frames, 0 differ); no paper surround: the figures' ink contrasts with the view (standing answer). The small shots of 0xA4B5 stay on the ULA (standing answer: effects).
+- Default 1: met: every figure the masked plotter 0xA2FE (player 0xADFB, records 0xAE1F) and the OR plotter 0x9FC5 (0x9FB4) draws becomes 16 x 16 sprites on its own pixels, solid inside the mask (the mask's hole and enclosed holes in the view cell's paper: the original's mask clears a paper surround, kept); verify compares every sprite pixel with the plotted figure at each commit (141,590 pixels in 2,000 frames, 0 differ). The small shots of 0xA4B5 stay on the ULA (standing answer: effects).
 - Default 2: met: the view copy, ground objects (0xA2B3), the side bar (0xA9AD), HUD and text stay on the ULA: the screen bytes stay the original's (verify: memory identical at every hook run).
 - Default 3: met: depth follows the plot order: records are shown in the order the plotters drew them, a later record in front (sprite index order).
 - Default 4: met: one colour a figure, the ink + bright of the screen cell under the figure's top left (the view section's colour pair, 0x9BD4), as the original shows the figure.
@@ -63,32 +63,41 @@ Stage: B1 passed (2026-12-21); B2 (the full verifier) is open. Start with: `pyth
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 
 ## Pace
-- B2 quick window (2,000 frames): hook T a call plot 771 (259 over the original's), OR plot 1,086 (291 over), commit 10,085 (9,494 over); calls a frame worst: plot 5, OR plot 3, commit 1; extra T a TV frame mean 4,729, worst 20,884 (of 70,908); pattern bytes a frame mean 313, worst 1,280. Hooks at 28 MHz.
-- Pace start: the menu key 2 (Kempston) at frames 50-55 starts the game from the title tune (key 1 is the keyboard, Q A O P N M); the dry run counts 529 passes of 0x9330 (the frame's view copy call) in 1,500 frames, 187 in the last quarter.
+- B2 quick window (2,000 frames, final hooks): hook T a call plot 771 (259 over the original's), OR plot 1,086 (291 over), commit 16,917 (16,327 over: the enclosed-hole fill); calls a frame worst: plot 5, OR plot 3, commit 1; extra T a TV frame mean 7,653, worst 35,190 (of 70,908); emulator pace of the earlier build (no hole fill) 0.9999; pattern bytes a frame mean 313, worst 1,280. Hooks at 28 MHz.
+- Start keys: the menu key 2 (Kempston) at frames 50-55 starts the game from the title tune (key 1 is the keyboard, Q A O P N M); the dry run counts 529 passes of 0x9330 (the frame's view copy call) in 1,500 frames, 187 in the last quarter.
 - Frame sync: 0xADCD waits on the floating bus (IN A,(255) until a value below 63: the display's first attribute fetch) every game frame. The toolkit's simulator answers port 0xFF with 0xFF and spins there for ever; the B2 dry run, look and divergence ran with a local floating-bus model (a value below 63 in the display's fetch slots). Risk only (no substitute wait in the build): the Next must give the floating bus on port 0xFF in this machine timing, or the game stops at its first frame.
 
 ## Results
-- Verify (B2, quick 2,000 frames): IDENTICAL: 1,591 plots, 856 commits, 142,070 sprite pixels compared, at most 5 sprites; visible colour cells 6,336 checked, 0 hold a figure colour, the original 0 (no figure routine writes an attribute); unit 36 cases PASS; negative controls 3 of 3 caught.
+- Verify (B2, quick 2,000 frames, final hooks): IDENTICAL: 1,591 plots, 856 commits, 141,590 sprite pixels compared, at most 5 sprites; visible colour cells 6,281 checked, 0 hold a figure colour, the original 0 (no figure routine writes an attribute); unit 36 cases PASS; negative controls 3 of 3 caught.
 
 ## Lessons
 - [none: A0 ran the standard survey only] failed: nothing failed this stage
 - [none: A0 ran the standard survey only] worked: the snapshot-code step named two self-modified operands (LD SP,nn and LD B,n): read as game state from the instructions, not a POKE
 - [kb lesson.hook-routine-at-28mhz-in-one-window] failed: B1 first build hooked the frame's last CALL (0x935A) with a CALL to the hook, which then CALLed the side bar: the side bar's own LD (0x8F80),SP stored an SP 2 lower, and verify failed "memory differs 8F80" at all 456 commits; cost one build; warning sign: the routine saves SP (POP-stream plotters do); fix: the site is a JP and the hook CALLs the routine from the original SP
 - [local: site names that prefix each other break the SITE_ defines] failed: names local.plot.shifts and local.plot.shifts_narrow failed the B1 file test (one define is the start of the other); renamed to local.plot.type2_shifts; cost one check run, no attempt
-- [local: the rules check wants every page mask tagged as not-address] failed: five lines with 0xFF00 page masks in plot_record failed selftest --rules; one tagged helper _inpage now holds the mask; cost one check run, no attempt
+- [local: the rules check wants every page mask tagged as not-address] failed: five lines with 0xFF00 page masks in plot_record failed the rules check; one tagged helper _inpage now holds the mask; cost one check run, no attempt
 - [local: Rex-style alt ROM hooks fit a 128K game that never pages] worked: alt ROM image 1 hooks with the state page at slot 0 (the Rex layout) needed no RAM in the game; verify IDENTICAL over 4,293 frames on the first full build after the JP fix
 - [deferred Open: reconsider when asm2profile names SAVEBIN blocks] process: asm2profile takes a block's key after the first underscore, so SAVEBIN "terra_cresta_rom.bin" became block "cresta_rom"; the hooks save "terracresta_rom.bin" instead
 
+- [local: the plain build needs the alt ROM image too] failed: the plain build enabled the alt ROM with its pages empty; the start JR at 0xFFFF reads its offset from ROM 0x0000, so the plain build jumped into zeros and the look's before side never left the menu; cost look attempt 1 of 2; fix: both builds load ROM 1 (+ hooks) into the alt ROM pages
+- [local: figure colour from the figure's middle cell, clamped to the view] failed: the colour of the top-left cell read the black margin (column 13) and drew the player as a black blob (look item c); worked: the cell at (x+8, y+4) clamped to columns 14-29, rows 0-22
+- [local: a masked plotter's hole is the paper] failed: the mask's hole drawn black lost the paper surround the original's mask clears (look item c); worked: hole pixels take the cell's paper (V_PAP), and pixels the figure's own pixels enclose (left, right, above, below) take it too (look item c see-through)
+- [local: sprite clip window to the view] worked: NR 0x19 clip 112-239 x 0-183 keeps sprites off the black margins, as the ULA view does
+- [deferred Open: reconsider when the simulator models the floating bus] process: the game syncs each frame on port 0xFF; the simulator answers 0xFF and never reaches play; a local floating-bus model outside the checkout ran the dry run and look
+- [local: a prose line that starts with a notes key is read as that key] failed: a `- Pace start:` explanation line in ## Pace overrode the real one ("unknown key(s)"); renamed `- Start keys:`; cost one check run, no attempt
+- [kb lesson.r-sign-test-is-a-flag] failed: the sound loop 0xA93E steps the random number 0xA761 until the interrupt sets R bit 7, so the hooks' freed time changes the random numbers: the local look found enemy shots in other places (moment 2) and the scroll one line out of phase (moment 4) at the same pass count, with every attribute equal, so the look's other-phase control runs never start
+
 ## Open
 - asm2profile block keys for game names with an underscore (see the Lessons line): a toolkit change, not this game's.
-- Pace at B2: the worst frames add ~32,000 T (see Build); pattern cache first if the pace falls below 0.95.
+- Game-flow shift (B2): the random numbers 0xA761 step in the R-flag sound loop 0xA93E once a cycle until the interrupt, so any change in the hooks' time changes the game (look items c and g failed locally at moments 2 and 4 for that reason only). Ways out: hooks that exit at the original routine's time (patch.pace-limiter), or a look that also starts its other-phase runs on bitmap disagreement. Settle before spending look attempt 2.
+- Floating-bus frame sync 0xADCD: the toolkit simulator has none (see Lessons): a toolkit change, not this game's.
 
 ## Friction
 - reuse: [local: B1 read four Rex functions (Patch, auto, verify, hook_event) as the model, the closest 128K alt-ROM engine]
-- retries: [none: no attempt lost]
-- environment: [local: SkoolKit 128K Memory lacks slices for the survey: a preload outside the checkout gave it a slice path]
+- retries: [local: B2 look attempt 1 lost to an empty alt ROM in the plain build]
+- environment: [local: SkoolKit 128K Memory lacks slices for the survey: a preload outside the checkout gave it a slice path; B2 added a floating-bus model to it]
 - hand-rolled: [none: no command done by hand]
-- scratch: [none: no scratch scripts]
+- scratch: [local: B2 look, divergence and screen-diff scripts outside the checkout, called bulkmode.capture and judge_items directly]
 
 ## Technique use
 - patch.display-atomic-switch: used (records at the plotters, one sprite burst at the frame's end, double-buffered patterns)

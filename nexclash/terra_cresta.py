@@ -7,7 +7,7 @@ a masked AND/OR plotter (3 bytes x 16 lines from a pre-shifted (mask, graphic) s
 lines). The game's memory and screen stay the original's. The build records each figure at its plotter (e_plot at the
 masked plotter's entry, e_orp after the OR plotter's CALL 0xA020) and, in place of the frame's last drawing call (the
 side bar), runs that call and then shows every recorded figure as 16 x 16 8-bit sprites in one burst: solid inside the
-mask (graphic pixels in the ink of the screen cell under the figure, the mask's hole black), the OR figure solid over
+mask (graphic pixels in the ink of the screen cell under the figure, the mask's hole in the cell's paper), the OR figure solid over
 each line's ink span. Shots (0xA4B5), scenery, HUD and side bar stay on the ULA. The game never writes 0x7FFD in play
 and runs no ROM code: the hooks sit in alt ROM image 1 and map their state page at slot 0 while they run. The engine
 brings its own verify and boot check (the generic ones are 48K only).
@@ -117,7 +117,9 @@ class Patch:
             snap.banks[5] = bytes(ram[:BANK_N])
             snap.banks[2] = bytes(ram[BANK_N:2 * BANK_N])
             snap.banks[0] = bytes(ram[2 * BANK_N:])
-            self.extra_banks[ALT_BANK] = self.page + self.altrom_low[1]
+        # both builds: the alt ROM image is Sinclair's ROM 1 (+ the hooks): the start JR at 0xFFFF reads its offset from
+        # 0x0000, so a plain build with the alt ROM on and its pages left empty jumped into zeros (B2 look)
+        self.extra_banks[ALT_BANK] = self.page + self.altrom_low[1]
 
 
 class PlainPatch(Patch):
@@ -316,12 +318,53 @@ def plot_record(kind, mem, R):
     return 1, x, y, OR_STREAM + 8 * (x & 6)
 
 
+VIEW = (14, 29, 22)        # not-address: the view's first and last character column, last row (the sprite clip window)
+
+
+def _cell(x, y):
+    """The attribute offset of the cell at the figure's middle (x + 8, y + 4), held inside the view (hook fcol)."""
+    c1, c2, r2 = VIEW
+    return min((y + 4) >> 3, r2) * 32 + max(c1, min(c2, min(x + 8, 255) >> 3))
+
+
+def _in_view(px, py):
+    """The sprite clip window: the view only (its margins and the bottom row are black on black)."""
+    return VIEW[0] * 8 <= px < (VIEW[1] + 1) * 8 and 0 <= py < (VIEW[2] + 1) * 8
+
+
+def _enclosed(rows):
+    """Hook encl: a pixel that is not the figure's own (graphic, or mask bit clear) with own pixels to its left and right
+    in its row and above and below in its column gets its mask bit cleared (the paper: solid, never see-through)."""
+    w = 8 * len(rows[0])
+    own = []
+    for row in rows:
+        v = 0
+        for mk, g in row:
+            v = v << 8 | ((g | ~mk) & 255)
+        own.append(v)
+    out = []
+    for j, row in enumerate(rows):
+        v = own[j]
+        span = 0
+        if v:
+            span = ((1 << v.bit_length()) - 1) & ~((v & -v) - 1)
+        up = dn = 0
+        for u in own[:j]:
+            up |= u
+        for u in own[j + 1:]:
+            dn |= u
+        e = ~v & span & up & dn & ((1 << w) - 1)
+        out.append([(mk & ~(e >> (w - 8 - 8 * k)) & 255, g) for k, (mk, g) in enumerate(row)])
+    return out
+
+
 def figure_pixels(mem, recs):
     """{(x, line): RRRGGGBB} of the solid figures, later records over earlier ones (the plot order)."""
     out = {}
     for kind, x, y, s in recs:
-        a = mem[hwaddr.ATTR + ((y >> 3) * 32 + (x >> 3)) % 0x400]
+        a = mem[hwaddr.ATTR + _cell(x, y)]
         col = COLOURS[(a & 7) | (8 if a & 64 else 0)]
+        pap = COLOURS[(a >> 3 & 7) | (8 if a & 64 else 0)]
         rows = []
         if kind == 0:
             for j in range(16):
@@ -346,18 +389,19 @@ def figure_pixels(mem, recs):
                     hull = ((1 << (hi + 1)) - 1) & ~((1 << lo) - 1)
                 m = ~hull & 0xFFFF
                 rows.append([(m >> 8, g0), (m & 255, g1)])
+        rows = _enclosed(rows)
         for j, row in enumerate(rows):
             py = y + j
             for k, (mk, g) in enumerate(row):
                 for b in range(8):
                     bit = 0x80 >> b
                     px = (x & 0xF8) + 8 * k + b
-                    if not (px < 256 and py < 192):
+                    if not _in_view(px, py):
                         continue
                     if g & bit:
                         out[(px, py)] = col
                     elif not mk & bit:
-                        out[(px, py)] = 0
+                        out[(px, py)] = pap
     return out
 
 
@@ -373,7 +417,7 @@ def sprite_pixels(ns):
             for i in range(16):
                 v = ns.pattern[(base + j * 16 + i) & 0x3FFF]
                 px, py = X - 32 + i, Y - 32 + j
-                if v != TRANSP and 0 <= px < 256 and 0 <= py < 192:
+                if v != TRANSP and _in_view(px, py):
                     out[(px, py)] = v
     return out
 
@@ -518,7 +562,7 @@ def negative_patches(patch):
         if n == 'sprites never shown':
             p = Patch(rom_code=_rom_with(patch, b'\xF6\xC0', b'\xF6\x40'))
         elif n == 'mask hole see-through':
-            p = Patch(rom_code=_rom_with(patch, b'\x3E\xE3\x38\x08\xAF', b'\x3E\xE3\x38\x08\x00'))
+            p = Patch(rom_code=_rom_with(patch, b'\x3E\xE3\x38\x0A\x3A\x0C\x00', b'\x3E\xE3\x38\x0A\x3E\xE3\x00'))
         else:
             p = Patch(rom_code=_rom_with(patch, b'\xED\x92\x07', b'\x00\x00\x00', 3))
         out.append((n, p))

@@ -5,6 +5,12 @@
  "limit": "The survey reads the two instructions after each LD A,R that ran (AND A / OR A skipped); other uses read as other.",
  "evidence": [
   {
+   "game": "games/terra_cresta.md",
+   "text": "2026-12-21: the sound loop 0xA93E steps the random number 0xA761 once a cycle until the ISR sets R bit 7; hooks at 28 MHz free time, so the build's random numbers and enemy shots differ while R itself is kept.",
+   "quote": "the sound loop 0xA93E steps the random number 0xA761",
+   "shown_on": "analysis"
+  },
+  {
    "game": "notes",
    "text": "2026-12-20: in two reference snapshots the tests use, most LD A,R sites are followed by RET P / JP M or similar, and both games run LD R,A.",
    "shown_on": "analysis"
