@@ -67,6 +67,7 @@ V_TGT   EQU ST+24               ; not-address: 2 bytes: the pace window's target
 V_NZ    EQU ST+26               ; not-address: square rows that can hold a pixel (content rows + 2)
 V_LO    EQU ST+27               ; not-address: scan: the first and last window rows to read
 V_HIR   EQU ST+28               ; not-address
+V_RB    EQU ST+29               ; not-address: R before the plotter's rows
 ; pace window (card patch.pace-limiter): the hook and the plotter's own rows run at 28 MHz inside a window opened at
 ; e_pl and waited out to the original plotter's time for the call (rows x (223 + 49 x bytes) + 5 T at 3.5 MHz, from
 ; its instructions), less the build's own time outside the window
@@ -90,11 +91,33 @@ R_XL    EQU 10                  ; not-address: sprite X of the square (border in
 R_XH    EQU 11                  ; not-address
 R_SY    EQU 12                  ; not-address: sprite Y of the square
 
+; R kept (the game reads R): R_ENTRY at each hook's entry pushes the caller's AF and the R read there (both under
+; save's frame); the hook advances that R by the original's M1s (r_fix); R_EXIT sets R from it, then the caller's AF.
+; The R_* constants: the original's M1s from the site to the resume point less the hook's own before the LD A,R and
+; after the LD R,A (mod 128), each set from the verifier's "add N" message.
+        MACRO R_ENTRY
+        push af
+        ld a,r
+        push af
+        ENDM
+        MACRO R_EXIT
+        pop af
+        ld r,a
+        pop af
+        ENDM
+R_PL    EQU 83                  ; not-address: R deltas (mod 128)
+R_CLR   EQU 122                  ; not-address
+R_OFF   EQU 123                  ; not-address
+R_OFFDE EQU 122                  ; not-address
+
         ORG 0x386E
 ; ---- plotter.entry: PUSH DE / CALL local.screen.addr -> JP e_pl / NOP -------------------------------------------
 ; stack after save: +0 slot page, +2 speed, +4 IY, +6 IX, +8 BC', +10 DE', +12 HL', +14 DE, +16 BC, +18 AF, +20 HL,
-; +22 the plotter's return address
-e_pl:   call save
+; +22 R at entry (+23; R_ENTRY), +24 the caller's AF (the plotter's exit AF on the way out), +26 the plotter's return
+; R: the game reads it (LD A,R), so every hook leaves R as its original would: the R at entry, plus the plotter's own
+; rows (pl_go runs the original's instructions, so its M1s are counted by reading R either side), plus a constant.
+e_pl:   R_ENTRY
+        call save
         call hlib_pace_open     ; the window: the hook's work and the plotter's rows, waited out to the original's time
         ld ix,0
         add ix,sp
@@ -103,6 +126,8 @@ e_pl:   call save
         add ix,sp
         call target
         ld (V_TGT),hl
+        ld a,r                  ; R before the rows
+        ld (V_RB),a
         ld a,(V_PG)             ; the game's slot 6 back for the rows (a graphic may lie there)
         nextreg SSLOT,a
         ld e,(ix+14)
@@ -120,14 +145,22 @@ e_pl:   call save
         ld (ix+21),h
         push af
         pop hl
-        ld (ix+18),l
-        ld (ix+19),h
+        ld (ix+24),l            ; the plotter's exit AF, put back by R_EXIT
+        ld (ix+25),h
         nextreg SSLOT,SPAGE
+        ld a,r                  ; the rows' M1s (mod 128), the original's own count
+        ld hl,V_RB
+        sub (hl)
+        add a,R_PL
+        call r_fix
         ld hl,(V_TGT)
         ld a,(ix+3)             ; the caller's speed (save's speed word)
 neg_wait:
         call hlib_pace_wait
         call rest
+        pop af                  ; R_EXIT
+neg_r:  ld r,a
+        pop af
         ret
 pl_go:  push de                 ; the plotter's own rows (a copy: its row loop comes back here, not to the hook)
         call SITE_LOCAL_SCREEN_ADDR
@@ -149,10 +182,14 @@ pl_r:   ld a,(de)
         ret
 
 ; ---- screen.clear: LD HL,screen -> JP e_clr ----------------------------------------------------------------------
-e_clr:  call save
+e_clr:  R_ENTRY
+        call save
+        ld a,R_CLR
+        call r_fix0
 neg_clr:
         call clr
         call rest
+        R_EXIT
         ld hl,HW_SCREEN         ; the displaced LD HL,screen
         jp SITE_LOCAL_SCREEN_CLEAR_BODY
 
@@ -160,15 +197,23 @@ neg_clr:
 ; the screen is cleared and a new one copied in without the plotter: every layer emptied, every sprite hidden (the
 ; standing default: no sprite while a menu is up), then the displaced instruction.
 sprites_off:
+        R_ENTRY
         call save
+        ld a,R_OFF
+        call r_fix0
 neg_off:
         call clr
         call rest
+        R_EXIT
         jp SITE_LOCAL_ROM_CL_LINE
 sprites_off_de:
+        R_ENTRY
         call save
+        ld a,R_OFFDE
+        call r_fix0
         call clr
         call rest
+        R_EXIT
         ld de,HW_SCREEN
         ret
 
@@ -333,8 +378,8 @@ work:   ld a,(ix+16)            ; C: bytes a row
         cp 30
         jp nc,wk_odd
         ld (V_COL),a
-        ld l,(ix+22)
-        ld h,(ix+23)
+        ld l,(ix+26)            ; the plotter's return address
+        ld h,(ix+27)
         call cls
         ld (V_CLS),a
         ld e,(ix+14)
@@ -1204,6 +1249,22 @@ rm_f:   dec b
         ldir
 rm_e:   ld hl,V_N
         dec (hl)
+        ret
+
+; r_fix0: r_fix with IX = save's frame (the hook's SP at the call). r_fix: A = M1s -> the frame's R at entry (+23)
+; advanced by A in bits 6:0, bit 7 kept (R_EXIT sets it). AF, BC lost.
+r_fix0: ld ix,2
+        add ix,sp
+r_fix:  ld c,a
+        ld a,(ix+23)
+        ld b,a
+        add a,c
+        and 0x7F
+        ld c,a
+        ld a,b
+        and 0x80
+        or c
+        ld (ix+23),a
         ret
 
 ; clr: every layer emptied, every sprite hidden.

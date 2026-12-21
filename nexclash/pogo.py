@@ -38,7 +38,7 @@ NLIVE, WC, WR, MAXB, CROWS = 8, 5, 40, 40, 30   # not-address: layers, window by
 PACE = 0x1C0                    # not-address: the pace library's state in the state page (the asm's HLIB_V_PACE - ST)
 PATBYTES = 128 * 128            # not-address: sprite pattern memory (128 4-bit patterns of 128 bytes)
 RSP, RPC, RT = 12, 24, 25       # not-address: simulator register indexes
-CMP = hooklib.CMP               # every register but R (the snapshot holds no LD A,R), T, MEMPTR
+CMP = hooklib.CMP_R             # every register, R included (the game runs LD A,R: the hooks keep R), not T, MEMPTR
 DEAD = 96                       # not-address: stack bytes below SP the hooks use (calls and pushes)
 OFF_SITES = tuple('local.menu_cls_' + x for x in 'abcde')   # CALL CL-LINE before a menu screen
 COPY = S('local.menu_copy_f')                 # LD DE,screen before a screen third copied in
@@ -509,7 +509,11 @@ def event(patch, pc, get, R, ns, model, alt, psite, outline=True):
         fl.append('the window ended %d T before the original with no debt' % (t_orig - ns.now))
     for i in CMP:
         if so.registers[i] != sp.registers[i]:
-            fl.append('register %d: original %02X, patched %02X' % (i, so.registers[i], sp.registers[i]))
+            if i == hooklib.R:
+                fl.append('R: original %02X, patched %02X (%s hook): add %s to the hook\'s delta' % (
+                    so.registers[i], sp.registers[i], kind, hooklib.r_check(so.registers[i], sp.registers[i])))
+            else:
+                fl.append('register %d: original %02X, patched %02X' % (i, so.registers[i], sp.registers[i]))
     if p.romw:
         fl.append('hook wrote the ROM')
     if ns.nr.get(hwaddr.NR_TURBO, 0) != speed:
@@ -703,6 +707,7 @@ NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by 
     ('the pace window not waited', 'neg_wait', b'\0\0\0'),
     ('a menu screen leaves the layers', 'neg_off', b'\0\0\0'),
     ('palette offset from the paper bits', 'neg_ink', b'\xe6\x38'),
+    ('R not kept at a plot hook\'s exit (neg_r)', 'neg_r', b'\0\0'),
 )
 
 
