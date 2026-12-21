@@ -5635,6 +5635,32 @@
     }
    ]
   },
+  "cd7f7badb838c259162f2fed21b91208": {
+   "game": "Ms. Pac-Man (128K)",
+   "doc": "ms_pac_man.md",
+   "nex": {
+    "plain": "03611b1ca82657d004baaf57fa471bf4",
+    "sprites": "4f4abe8269f1d2cc36f57cbc801e4afb"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "ms_pac_man",
+     "game": "Ms. Pac-Man (128K)",
+     "doc": "ms_pac_man.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "03611b1ca82657d004baaf57fa471bf4",
+      "sprites": "4f4abe8269f1d2cc36f57cbc801e4afb"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "e2dc6d0ab472ea80442991a6d7165db4": {
    "game": "Navy SEALs (128K)",
    "doc": "navy_seals.md",
