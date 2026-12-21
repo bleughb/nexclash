@@ -1,0 +1,30 @@
+{
+ "id": "lesson.trainer-poke-side-effects-need-a-bound",
+ "kind": "pitfall",
+ "claim": "A trainer POKE can make a value the display cannot hold: infinite lives stopped losses, but bonus lives kept adding until the lives panel (four slots) overflowed onto the screen. Test the display with the cheat on past its bound.",
+ "limit": "One game; other cheats may be bounded by the game.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12: Infinite lives left bonus-life adds in place; at five lives the panel loop count wrapped to 255 and wrote over the panel and attribute rows. Fixed by also stopping the bonus adds.",
+   "shown_on": "hardware"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "next_check": "Run each lives or ammo trainer long enough to pass a bonus event and compare the panel with the original.",
+ "words": [
+  "trainer",
+  "infinite lives",
+  "bonus life",
+  "display overflow",
+  "poke",
+  "panel"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}
