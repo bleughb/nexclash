@@ -318,13 +318,18 @@ def shown_colours(scr, std=None):
     return out
 
 
+DARK_WHITE = (205, 205, 205)      # Spectrum white without BRIGHT: the main player's body (owner, 2026-12-22)
+
+
 def palette_problem(before_pic, after_pic, std=None, run=None):
     """Every colour of the after picture is a Spectrum colour the original shows: in the before picture of the same moment,
     or (run: the colours shown_colours() saw on the original's screen over the whole run) at any moment of the run. A game whose
     build reaches a screen sooner shows its own HUD colour at another moment (the_sentinel B2); a colour the original never
-    shows still fails."""
+    shows still fails. Dark white (Spectrum white, not bright) always passes: the player's fixed colour and the default outline
+    colour (owner, 2026-12-22), whatever the original shows. The fault never asks for a colour read from the screen."""
     std = std or _std()
     have = {colour_class(tuple(c), std) for c in colours(before_pic)} | {colour_class(tuple(c), std) for c in run or ()}
+    have.add(colour_class(DARK_WHITE, std))
     bad = []
     for c in sorted(colours(after_pic)):
         k = colour_class(tuple(c), std)
@@ -332,8 +337,10 @@ def palette_problem(before_pic, after_pic, std=None, run=None):
             bad.append('#%02X%02X%02X' % tuple(c))
     if not bad:
         return None
-    return ('after colours the original never shows over the run: %s' if run else
-            'after colours not in the original\'s palette of that moment: %s') % ', '.join(bad[:4])
+    return (('after colours the original never shows over the run: %s' if run else
+             'after colours not in the original\'s palette of that moment: %s') % ', '.join(bad[:4])
+            + ' (choose one fixed colour per figure type from the original\'s palette, the player dark white; never read it '
+              'from the screen at run time)')
 
 
 def _parts(layer):
@@ -524,7 +531,7 @@ def _holes(mine, layer):
     return out
 
 
-SURROUND_MAX = 0.1           # most of a figure's ink edge that may meet its own colour (no contrast, no surround) before it fails
+SURROUND_MAX = 0.1           # most of a figure's ink edge that may meet its own colour (it merges in, no surround) before it fails
 
 
 def _shown(scr, x, y, std=None):
@@ -535,8 +542,8 @@ def _shown(scr, x, y, std=None):
 
 
 def missing_surround(after_scr, layer, std=None, before_scr=None):
-    """Figures (9 or more pixels) that do not stand out where they need a surround (owner, 2026-12-21: an outline is needed
-    only where there is no contrast). The figure's ink is its pixels in a colour other than the paper under them (a rim in
+    """Figures (9 or more pixels) that do not stand out where they need a surround (owner, 2026-12-22: an outline is needed
+    where a figure merges into objects or other sprites; it is also on by default for single-colour sprites, not measured here). The figure's ink is its pixels in a colour other than the paper under them (a rim in
     the paper colour is its mask surround or outline). Where the ink meets what the build shows next to it (the paper, the
     scenery's ink, another sprite) in the same colour, the figure does not stand out there; more than SURROUND_MAX of its ink
     edge so, or ink under STAND_OUT of its pixels (a black figure on black paper), fails: it needs the surround the original's
@@ -757,6 +764,7 @@ def attribute_squares_setting(notes):
 SCREEN_COLOUR = re.compile(
     r"(?i)\b(?:per frame|each frame|every frame|at (?:each|every|that|the) (?:plot|frame|draw|moment)|at run[- ]?time|at the hook"
     r"|from the attribute byte|from the (?:screen )?cells? under|cells? under (?:the|its|each|his|her) (?:figure|top-left|middle)"
+    r"|cell\b[^.;()]{0,30}\b(?:at|under) (?:the|its|each|his|her) (?:figure's )?(?:middle|top|centre|center)"
     r"|(?:ink|paper) of each cell|the figure's cells show|on-screen (?:ink|colour)|of the screen cells"
     r"|(?:what|as) the original shows (?:on|in|under) (?:the )?(?:screen|figure's cells|cells?|that cell)"
     r"|reads? the (?:ink|paper|colour) the original shows)\b")
@@ -982,7 +990,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
         m = missing_surround(s['after_scr'], s['layer'], before_scr=s.get('before_scr')) if not see_through else ()
         if m:
             items['c'].append('frame %d%s: %d figure(s) that do not stand out with no surround (first at %s: %s): an outline or the '
-                              'mask surround is needed only where the figure\'s ink meets its own colour (owner, 2026-12-21)'
+                              'mask surround is needed where the figure merges into its paper, objects or other sprites (owner, 2026-12-22)'
                               % (s['frame'], at, len(m), m[0], SURROUND_WHY[m.why.get(m[0], 'blend')]))
         if h and see_through and see_through_match(s, h) < SEE_MATCH:
             items['c'].append('frame %d%s: see-through, but only %.0f %% of the %d pixels through the figures show what the original '
@@ -1985,6 +1993,11 @@ def selfcheck():
          and not judge_items([seen_], 1.0, {})[0]['c'],
          'the look: black on black %r, black on yellow %r' % (judge_items([bare], 1.0, {})[0]['c'], judge_items([seen_], 1.0, {})[0]['c']))
     want(palette_problem(pic, looksbs.draw_layer(looksbs.ula_picture(blank), red)) is not None, 'a colour the frame never showed passed')
+    dark = lambda: looksbs.ula_picture(bytes(6912))          # black paper and ink: the original never shows white
+    dk = palette_problem(dark(), looksbs.draw_layer(dark(), {(1, 1): DARK_WHITE}))
+    want(palette_problem(dark(), looksbs.draw_layer(dark(), {(1, 1): (205, 0, 0)})), 'item f: a colour never shown passed')
+    want(dk is None and 'never read it' in (palette_problem(pic, looksbs.draw_layer(looksbs.ula_picture(blank), red)) or ''),
+         'item f: dark white (the player) refused %r, or the fault asks for a sampled colour' % dk)
     want(palette_problem(before, looksbs.draw_layer(looksbs.ula_picture(blank), {(1, 1): (120, 60, 200)})) is not None, 'a non-Spectrum colour passed')
     want(outline_pixels(block) == 0 and outline_pixels(rim) >= 40, 'outline count wrong: %d %d' % (outline_pixels(block), outline_pixels(rim)))
     other = bytes(6144) + bytes([0x07]) * 768
@@ -2187,6 +2200,9 @@ def selfcheck():
          'items c / f: colour change %r, declared game colours, outline' % judge_items(pics(cy), 1.0, a)[0]['f'])
     # A1 / B1: a Default 4 line that reads the colour from the screen at run time fails, citing the new rule
     d4 = default4_problem('- Default 4: met: per frame the ink of the screen cell under the figure, at the hook')
+    want(default4_problem("- Default 4: met: one colour a figure, the ink of the room cell at the figure's middle line")
+         and default4_problem("- Default 4: met: Wilf white: the cells under them in the original hold ink 7") is None,
+         'Default 4: a cell at the figure\'s middle is read from the screen; a census of the original is not')
     want(d4 and 'owner rule 2026-12-22' in d4 and default4_problem('- Default 4: met: one fixed colour per figure type, the '
                                                                   'player dark white (Spectrum white, not bright)') is None
          and default4_problem('- Default 4: met: per frame from the cell under the figure\n- Figure colours: game: the colour '

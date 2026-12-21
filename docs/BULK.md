@@ -73,18 +73,18 @@ pace and the run goes on to the look. Above 1.02 stays a `Runs fast` flag only.
 
 The look's checklist (`bulkmode.LOOK_ITEMS`), measured at every moment; a failing item is a counted fault (the stage's attempts):
 a it reached play; b the same room or area (figure cells left out); c every figure a sprite, solid inside its mask (no
-transparent pixel enclosed by one figure's own sprites, `bulkmode.mask_holes`, counted only where the original draws its figure there, `bulkmode.original_figure_holes`: a gap between two touching figures is none; a surround only where the figure would not stand out, `bulkmode.missing_surround`:
+transparent pixel enclosed by one figure's own sprites, `bulkmode.mask_holes`, counted only where the original draws its figure there, `bulkmode.original_figure_holes`: a gap between two touching figures is none; an outline where the figure would merge into its surroundings, `bulkmode.missing_surround`:
 a figure whose ink is the paper's own colour, or whose ink meets its own colour over more than a tenth of its edge (the
 paper, or scenery ink or a sprite where the original shows another colour: the original's mask kept them apart), needs the
 game's own mask surround, or with no mask a 1-pixel outline from the shape (every outline: the rule below, `bulkmode.outline_problems`);
-ink against a contrasting colour needs none, and touching the same colour where the original does too is the original's
+against a contrasting colour one is allowed, not required (on by default for single-colour sprites), and touching the same colour where the original does too is the original's
 look; a game set `- See-through: yes: <evidence>` in its Patch plan instead has the pixels
-through its figures show what the original shows), no other outline the answers did not ask for; d the front figure hides the back
+through its figures show what the original shows), no outline where the answers say `Outlines: no`; d the front figure hides the back
 one in the original's order (where two sprites overlap, the original's pixel says which is in front); e no sprite where the
 original shows no ink (a figure over its own game's ink on the build's screen is no left-over: the moments are out of step
 after a game-flow shift, so it is judged against the build's own screen and listed as a `LOOK NOTE`; a stale sprite has no
-ink of its game under it and still fails); f sprite colours stand out from the paper behind them and are colours the original shows
-at some moment of its run (a colour it has not shown by the last moment: its run goes on to the build's limit, twice the frames); g the HUD
+ink of its game under it and still fails); f sprite colours stand out from the paper behind them, one fixed colour per figure type, in colours the original shows
+at some moment of its run (dark white always) (a colour it has not shown by the last moment: its run goes on to the build's limit, twice the frames); g the HUD
 and scenery unchanged (cells away from the figures). A route that converts no figure by design (the notes name Defaults 1, 3 and 5
 `not covered`) has c-e not applicable, and a sprite shown then fails c. Item a also fails when: the sprite build
 never reaches a moment's game progress (twice the frames); neither the simulator nor
@@ -132,8 +132,9 @@ under each figure at run time, so figures flickered colour as they moved:
 - Items (pickups, objects, enemies, anything drawn over the scenery) carry their colour inside their own shape and outline,
   as sprites with a fixed colour, never as attribute squares. One the hooks cannot convert: `- Attribute squares: kept:
   <reason and evidence>`.
-- Outlines: on by default when the sprites are single colour; 1 pixel, only the up / down / left / right neighbours of the
-  figure (no diagonals), one fixed colour. A game whose original has its own see-through effect keeps it, with an outline only.
+- Outlines: on by default when the sprites are single colour, and wherever a figure merges into objects or other sprites;
+  1 pixel, only the up / down / left / right neighbours of the figure (no diagonals), one fixed colour. Where the original
+  has its own see-through effect both looks are built: the standing design the default, the effect (outline only) an NXC option.
 
 Enforced: A1 and B1 fail a `- Default 4:` line that reads the colour from the screen (`bulkmode.default4_problem`); the bulk
 look fails item c on an outline pixel that touches its figure only diagonally, a second ring or a second outline colour
@@ -172,10 +173,10 @@ bulk. `python tools/marks.py labels [--apply]` puts each game's mark label on it
 - Depth (item d) needs two sprites over the same pixels at a moment, and the moments aligned closely enough that the original's figures are at the same place; holes (item c) are enclosed pixels per 4-connected figure, so a hole open to the figure's edge is not seen.
 - No budget caps: the runner launches no agents and spends nothing; whoever drives it keeps its own limits.
 
-The figure outline is an NXC option (`nexclash/figoutline`) and its default follows contrast (owner, 2026-12-21: an outline
-only where it is needed). Where figures would not stand out (their ink meets the paper of its own colour, or scenery ink the
-original's mask keeps apart) the default build carries the paper-colour surround and the menu line `No figure outlines`, a
-display toggle that starts off, gives the build without it (`figoutline.toggle(<build without>)`). Where the figures already
-contrast with what is under them the default build has none and the menu line `Figure outlines`, off, gives the build with it
-(`figoutline.toggle_on(<build with>)`). The engine adds the entry to NAME_outputs.json "toggles" and says it in the A1 notes:
-`- Figure outline: mask|shape|none: <evidence>`. The bulk look measures the contrast itself; it reads no notes line for it.
+The figure outline is an NXC option (`nexclash/figoutline`). Its default (owner, 2026-12-22, replacing the 2026-12-21
+contrast rule): on when the sprites are single colour and wherever a figure merges into objects or other sprites; 1 pixel,
+4-neighbour, one fixed colour (the rule above). The default build carries it and the menu line `No figure outlines`, a
+display toggle that starts off, gives the build without it (`figoutline.toggle(<build without>)`); a game whose default has
+none offers `Figure outlines`, off (`figoutline.toggle_on(<build with>)`). Where the look is a taste call (an outline or the
+original's own see-through effect) both are built: the standing design is the default, the other an NXC option. The engine
+adds the entry to NAME_outputs.json "toggles" and says it in the A1 notes: `- Figure outline: mask|shape|none: <evidence>`.

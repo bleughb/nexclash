@@ -44,7 +44,7 @@ class FigSpec:
     boxes: tuple = ()                # (x0, y0, x1, y1) boxes the game draws over figures (messages, bubbles)
     depth: str = 'order'             # 'order': later drawn in front; 'sort': the game's own sort list
     see_through: bool = False        # a figure the original shows through (default off: solid inside the mask)
-    outline: object = None           # figoutline.KINDS; the default follows contrast (mask / shape: on, none: off)
+    outline: object = None           # figoutline.KINDS; on by default for single-colour sprites (owner 2026-12-22)
     sprites: tuple = (0, 8)          # first sprite number, count
     budget: int = 6500               # T-states a figure, the kit's own work
     play: tuple = (0, 0, 255, 191)   # the play-area box in display pixels: the clip window
@@ -66,7 +66,7 @@ class FigSpec:
         if not isinstance(self.see_through, bool):
             bad.append('see_through: True or False')
         if self.outline not in figoutline.KINDS:
-            bad.append('outline: one of %s (the default follows contrast; say which in the A1 notes)' % '|'.join(figoutline.KINDS))
+            bad.append('outline: one of %s (on by default for single-colour sprites; say which in the A1 notes)' % '|'.join(figoutline.KINDS))
         first, count = self.sprites
         if not (0 <= first < 128 and count >= 1 and first + count <= 128):
             bad.append('sprites: first 0-127 and a count that fits in 128 records')

@@ -130,10 +130,12 @@ def im2_problem(regs, placed, original, reports=()):
 
 
 # --- 2. the approved defaults ---------------------------------------------------------------------------------------
+# 4 since 2026-12-22 (owner, after hardware tests): fixed colours, no longer the colour the original shows per cell.
 # 1 and 3 since 2026-12-21: solid inside the figure's mask (see-through only where the original shows it, a per-game
 # `- See-through: yes: <evidence>`), later-drawn figures in front; the bulk look measures both (bulkmode items c, d)
 DEFAULTS = {1: 'every figure a sprite, solid inside its mask, from every caller of each plotter', 2: 'scenery, HUD, score and text stay on the ULA',
-            3: 'depth: the original\'s draw order, later-drawn figures in front', 4: 'colour: the figure\'s own, one per figure type',
+            3: 'depth: the original\'s draw order, later-drawn figures in front', 4: 'colour: one fixed colour per figure type, never read from the screen at run time, the player dark white, items '
+               'in their own shape (no attribute squares), outline 1 px 4-neighbour one colour (docs/BULK.md, 2026-12-22)',
             5: 'sprites off while menus, pause or message windows are up'}
 # within one line: a bare `- Default 3: met` must not take the next line as its evidence
 DEFAULT_LINE = re.compile(r'(?mi)^[ \t]*[-*][ \t]*Defaults?[ \t]+([1-5](?:[ \t]*(?:,|-|and|&|to)[ \t]*[1-5])*)[ \t]*:[ \t]*'
@@ -227,6 +229,12 @@ def default5_evidence(names, source=''):
     return False, 'no %s' % STANDS_FOR
 
 
+def _screen_colour(notes):
+    """Default 4 since 2026-12-22: a `met` line that reads the colour from the screen at run time is not met (bulkmode)."""
+    import bulkmode
+    return bulkmode.default4_problem(notes)
+
+
 def defaults_check(notes, approved, evidence):
     """-> (lines listing each default as met or not met, fail line or None). evidence: {N: (met, text)} where the runner
     can read it (1 and 5); the others rest on the notes' `- Default N: met: <evidence>` line."""
@@ -249,6 +257,9 @@ def defaults_check(notes, approved, evidence):
                 bad.append('Default %d (%s) is not met: %s. Fix it, or name it in games/<slug>.md as `- Default %d: not covered: '
                            '<why>` (it goes into the hand-in; lesson.approved-defaults-are-requirements)%s' % (n, what, why, n, '; the notes\' `met` is not evidence'
                                                                     if word == 'met' else ''))
+        elif word == 'met' and len(text) >= 12 and n == 4 and _screen_colour(notes):
+            lines.append(head + 'NOT MET: ' + _screen_colour(notes))
+            bad.append('Default 4 (%s) is not met: %s' % (what, _screen_colour(notes)))
         elif word == 'met' and len(text) >= 12:
             lines.append(head + 'MET (notes): ' + text)
         elif word == 'not covered' and len(text) >= 12:
@@ -426,6 +437,14 @@ def selfcheck():
     want(fail is None and len(lines) == 6 and all(' MET' in l for l in lines[1:]), 'good: all defaults met: %s %s' % (fail, lines))
     _, fail = defaults_check(full, '2026-12-01, defaults', {1: ev1, 5: (False, 'no hide site')})
     want(fail and fail.startswith('Default 5'), 'bad: default 5 unmet and not named passed: %s' % fail)
+    # Default 4 since 2026-12-22: a `met` that reads the colour from the screen at run time is not met; a fixed colour is
+    sampled = full.replace('- Default 4: met: the build does this, see the look pictures', '- Default 4: met: per frame the ink '
+                           'of the screen cell under the figure')
+    _, fail = defaults_check(sampled, '2026-12-01, defaults', {1: ev1, 5: (True, 'local.sprites_off')})
+    want(fail and fail.startswith('Default 4') and '2026-12-22' in fail, 'bad: Default 4 read from the screen passed: %s' % fail)
+    _, fail = defaults_check(sampled + '- Figure colours: game: the colour byte at IX+5 changes per level\n', 'x',
+                             {1: ev1, 5: (True, 'local.sprites_off')})
+    want(fail is None, 'good: a declared game-set colour refused: %s' % fail)
     for said in ("2026-12-15, defaults; don't change 5", 'do not change default 5', "defaults; I don't want you to change 5",
                  'defaults, do not ever change 5', 'defaults; no need to change 5'):
         _, fail = defaults_check(full, said, {1: ev1, 5: (False, 'no hide label')})

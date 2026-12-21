@@ -350,6 +350,39 @@ def stale_stamps(records=None, base=None, manifest=None):
     return fail, warn
 
 
+# Notes written before the owner's colour rule of 2026-12-22 whose `- Default 4:` still reads the colour from the screen at
+# run time: warned until the game's next stage rewrites the line; any other note with it fails. The list only shrinks.
+COLOUR_FROZEN = ('games/action_force_2.md', 'games/b_c_bill.md', 'games/deathchase_1983_micromega_16k.md', 'games/dun_darach.md',
+                 'games/marsport.md', 'games/mikie.md', 'games/nebulus.md', 'games/ranarama.md', 'games/rex.md', 'games/zynaps.md')
+
+
+def colour_rule_notes(notes=None, frozen=COLOUR_FROZEN):
+    """games/*.md (A1 / B1 notes): a `- Default 4:` line that reads the figures' colour from the screen at run time breaks the
+    owner's rule of 2026-12-22 (one fixed colour per figure type; bulkmode.default4_problem). -> (fail, warn, stale frozen)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import bulkmode
+    if notes is None:
+        notes = {f.replace(os.sep, '/'): open(f, encoding='utf-8').read() for f in glob.glob('games/*.md')}
+    fail, warn = [], []
+    for f, text in sorted(notes.items()):
+        p = bulkmode.default4_problem(text)
+        if p:
+            (warn if f in frozen else fail).append('%s  %s' % (f, p))
+    stale = [f for f in frozen if f in notes and not bulkmode.default4_problem(notes[f])]
+    return fail, warn, stale
+
+
+def colour_rule_selfcheck():
+    """Negatives: a new note that samples the screen fails, a frozen one warns, a fixed colour or a declared game colour passes."""
+    bad = '- Default 4: met: per frame the ink of the screen cell under the figure\n'
+    f, w, st = colour_rule_notes({'games/new.md': bad, 'games/old.md': bad, 'games/fixed.md': '- Default 4: met: one fixed '
+                                  'colour per figure type, the player dark white\n', 'games/own.md': bad + '- Figure colours: '
+                                  'game: the colour byte at IX+5 changes per level\n', 'games/done.md': ''},
+                                 frozen=('games/old.md', 'games/done.md'))
+    ok = [x.split()[0] for x in f] == ['games/new.md'] and [x.split()[0] for x in w] == ['games/old.md'] and st == ['games/done.md']
+    return [] if ok else ['colour_rule_notes self-check failed: %r %r %r' % (f, w, st)]
+
+
 def lf_size(f):
     """Bytes as committed (LF): an autocrlf checkout on Windows adds one per line and failed 18 budgets.
     Hand-written bytes only: a list `records views` writes grows a line with every game, and no one can condense it."""
@@ -407,6 +440,14 @@ def main():
                     warn['path does not exist'].append('%s  %s' % (loc, p))
     for k, v in engine_contract().items():
         fail[k].extend(v)
+    cf, cw, cs = colour_rule_notes()
+    key = 'notes read the figure colour from the screen (owner rule 2026-12-22, doccheck.colour_rule_notes)'
+    fail[key].extend(cf + colour_rule_selfcheck())
+    fail[key].extend('%s  fixed: remove it from doccheck.COLOUR_FROZEN' % x for x in cs)
+    if cw:
+        warn[key].extend(cw)
+    if not fail[key]:
+        del fail[key]
     for k, v in auto_contract().items():
         fail[k].extend(v)
     for k, v in copied_pins().items():

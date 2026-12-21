@@ -2,7 +2,7 @@
  "id": "lesson.mask-not-ink-defines-solid",
  "kind": "pitfall",
  "claim": "The mask, not the figure's ink, defines solid; include the mask surround in the paper colour. Where the mask has no surround, add a 1-pixel outline of the owned pixels in the cell's paper.",
- "limit": "One game (Marsport, masked back buffer); 4-neighbour outline; checked in the simulator and by the owner's look of pictures, not yet on hardware. Since 2026-12-22 (lesson.cell-sampled-colours-flicker) the outline is one fixed colour, not each cell's paper.",
+ "limit": "One game (Marsport, masked back buffer); simulator and owner's look, not hardware. Since 2026-12-22 the outline is one fixed colour, not each cell's paper (lesson.cell-sampled-colours-flicker).",
  "evidence": [
   {
    "game": "games/marsport.md",
