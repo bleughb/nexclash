@@ -5718,7 +5718,7 @@
    "doc": "nether_earth.md",
    "nex": {
     "plain": "bc601e5995fd3cea2c94bede237f6b22",
-    "sprites": "eebb0f2b2d0d9cd74321e1ac7bcb9ab5"
+    "sprites": "61a2425aacff5ea8f4cbe2511ad011f3"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -5732,7 +5732,7 @@
      "proof": "differential",
      "nex": {
       "plain": "bc601e5995fd3cea2c94bede237f6b22",
-      "sprites": "eebb0f2b2d0d9cd74321e1ac7bcb9ab5"
+      "sprites": "61a2425aacff5ea8f4cbe2511ad011f3"
      },
      "grade": "human-played",
      "mark": "beta"

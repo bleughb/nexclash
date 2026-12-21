@@ -322,7 +322,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Marsport (48K) (marsport): `marsport.nex` a710a170739ab6d81e75b6d40909547e, `marsport_sprites.nex` a4a0bca07281dbb194a950ff6e40ac49; verified never
 - Mikie (48K) (mikie): `mikie.nex` 6b3e4b8f38e00039800e50fbce5723e3, `mikie_sprites.nex` 77b677a53dec4d8eaf7ba652ba1b5140; verified 2026-12-21
 - Nebulus (48K) (nebulus): `nebulus.nex` 7b4464d1e42aa0106d044e4333da7952, `nebulus_sprites.nex` 39cd9d980d7e1542e790f38b4753a2f3; verified never
-- Nether Earth (48K) (nether_earth): `nether_earth.nex` bc601e5995fd3cea2c94bede237f6b22, `nether_earth_sprites.nex` eebb0f2b2d0d9cd74321e1ac7bcb9ab5; verified never
+- Nether Earth (48K) (nether_earth): `nether_earth.nex` bc601e5995fd3cea2c94bede237f6b22, `nether_earth_sprites.nex` 61a2425aacff5ea8f4cbe2511ad011f3; verified 2026-12-22
 - Ranarama (48K) (ranarama): `ranarama.nex` ac70ac074091f76c6468fb868f2ee569, `ranarama_sprites.nex` ddeef6e2d21f006f800d857df2a2b23b; verified 2026-12-20
 - Rex (128K) (rex): `rex.nex` 41095aa97441cd2a6210c22b09deb9b8, `rex_sprites.nex` 36830e0af73034efad7444c3eb497a8d; verified never (player unconfirmed)
 - Soldier of Fortune (1988, 48K) (soldier_of_fortune_1988_firebird): `soldier_of_fortune_1988_firebird.nex` 8c46594f7479d9051a00cd229b9306f2, `soldier_of_fortune_1988_firebird_sprites.nex` 92db4480d48754f9019802a27fbfdeed; verified 2026-12-20 (machine-played)
