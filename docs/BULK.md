@@ -59,7 +59,7 @@ their build (this checkout's, checked against the record's MD5s; a build made wi
 the look never use an older build. The plain build (or the original snapshot) and the sprite build run with the same keys
 (the pace start and held keys, not the recording) in the toolkit's simulator; four moments are compared, the sprite build's taken when it has run the pass
 address as often as the original had (game progress, not the frame: a slower build is not on another screen), then the
-frame nearest the original's screen within frames/20 (attributes only; the sprites are judged as they are). The pace ratio is the simulator's; where it cannot measure
+frame nearest the original's screen within frames/20 (attributes only; the sprites are judged as they are, through the build's clip window, NR 0x19). The pace ratio is the simulator's; where it cannot measure
 (128K snapshots, a build that starts the DMA) the step before the look runs the emulator meter (`python -m nexclash.pace`,
 headless JNext: `$NEXCLASH_JNEXT` or jnext on PATH, `$NEXCLASH_JNEXT_CARD`; docs/CHECKS.md) on the sprite build against the
 original, keyed to the `Pace pass` probe (none: its detector), and takes the worst of the whole run and its quiet and busy
@@ -73,7 +73,7 @@ pace and the run goes on to the look. Above 1.02 stays a `Runs fast` flag only.
 
 The look's checklist (`bulkmode.LOOK_ITEMS`), measured at every moment; a failing item is a counted fault (the stage's attempts):
 a it reached play; b the same room or area (figure cells left out); c every figure a sprite, solid inside its mask (no
-transparent pixel enclosed by a figure; a surround only where the figure would not stand out, `bulkmode.missing_surround`:
+transparent pixel enclosed by one figure's own sprites, `bulkmode.mask_holes`: a gap between two touching figures is none; a surround only where the figure would not stand out, `bulkmode.missing_surround`:
 a figure whose ink is the paper's own colour, or whose ink meets its own colour over more than a tenth of its edge (the
 paper, or scenery ink or a sprite where the original shows another colour: the original's mask kept them apart), needs the
 game's own mask surround in the paper colour, or with no mask a 1-pixel outline from the shape, `nexclash/figoutline.outline`;
