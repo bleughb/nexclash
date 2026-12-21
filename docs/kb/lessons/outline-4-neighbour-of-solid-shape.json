@@ -1,0 +1,36 @@
+{
+ "id": "lesson.outline-4-neighbour-of-solid-shape",
+ "kind": "method",
+ "claim": "Draw a figure's 1-pixel outline as the pixels directly above, below, left or right of the figure plus its 1-pixel lines (a gap with figure on both sides); wider gaps such as between the legs stay see-through with the outline round them.",
+ "limit": "Filling every enclosed pixel instead makes gaps between limbs opaque, which the owner rejected (2026-12-22), and on Sir Fred cost up to 84981 T at 28 MHz a pattern build.",
+ "evidence": [
+  {
+   "game": "games/sir_fred.md",
+   "text": "The 8-neighbour ring was too thick on hardware. The 4-neighbour ring of the figure and its 1-pixel lines (black) gives one pixel, no diagonals; gaps between the legs show the scenery; 12 of 12 negatives caught.",
+   "quote": "a wider gap is not, so the outline runs round its edge inside",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "facts": {
+  "machine": "48K",
+  "xor": "yes"
+ },
+ "next_check": "For each sprite figure, no outline-index pixel without a solid pixel directly above, below, left or right, and none two pixels out.",
+ "words": [
+  "outline",
+  "diagonal",
+  "neighbour",
+  "lines",
+  "gap",
+  "see-through",
+  "sprite",
+  "thick"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

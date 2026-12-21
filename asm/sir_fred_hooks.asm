@@ -6,12 +6,14 @@
 ; toggles its pixels: a figure is keyed by (place, rows, image bytes); a side whose key is in the list takes it out,
 ; any other side puts it in. Figures that come in are shown at the hook's entry, figures that go out are hidden at
 ; its exit (after the mover's last row), so the sprites cover the XOR from entry to exit. Each figure: 4 sprites of
-; 16 x 16 (4-bit) at (x - 1, y - 1), solid inside a 1-pixel outline from its shape (option byte v_outl, the shared
-; NXC option `No figure outlines` clears it): ink pixels in the ink of the colour cell under the figure's middle
-; (palette offset ink + 8 x BRIGHT), outline pixels in that cell's paper (pattern index 8 + paper). The list is in
+; 16 x 16 (4-bit) at (x - 1, y - 1). Colours are fixed per figure, never read from the screen (owner, 2026-12-22): the
+; figure's own pixels (its body) in the palette offset of its graphic (fcol, table COLT: the hero dark white, every
+; other graphic one colour of its own), its 1-pixel gaps (its lines) in LINE_INK; wider gaps stay see-through; a 1-pixel outline in
+; OUTL_INK: the pixels outside that solid shape directly above, below, left or right of it, never diagonal (option
+; byte v_outl, the shared NXC option `No figure outlines` clears it). The list is in
 ; draw order: a later figure takes higher sprites (sprite 127 on top), and a figure drawn again where it is (both
 ; sides the same) comes to the front. Patterns: a cache of 32 images (4 patterns
-; each) keyed by (rows, paper, image); a miss builds the image at 28 MHz.
+; each) keyed by (rows, image); a miss builds the image at 28 MHz.
 ; The room clear (local.room.clear) hides every sprite and empties the list: the room draw that follows overwrites
 ; every figure without the mover. State: Next page SPAGE at slot 6 while a hook runs (the ROM's IM 1 handler never
 ; touches slot 6; an image the game keeps in slot 6 is read with the game's page put back for each byte).
@@ -20,6 +22,8 @@
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"
 
+LINE_INK EQU 0                 ; not-address: the lines' colour (0-7, + 8 BRIGHT): black, as the original's gaps
+OUTL_INK EQU 0                 ; not-address: the outline's colour (0-7, + 8 BRIGHT): black, the contrast to the hero's dark white
 SPAGE   EQU 25                  ; not-address: Next page of the state (bank 12's upper half, built empty)
 SSLOT   EQU 0x56                ; not-address: NextReg of MMU slot 6
 NLIVE   EQU 8                   ; not-address: figures with sprites at most (5 seen at once)
@@ -61,31 +65,21 @@ T_OUT   EQU 78                  ; not-address: T at 3.5 MHz outside the window (
                                 ; window's start lies anywhere in its first line)
 V_SPD   EQU ST+0xE0             ; not-address: the caller's speed (e_mv's entry), for mv_back's exit
 V_TGT   EQU ST+0xE1             ; not-address: 2 bytes: the window's target, 1/16 lines
-V_BC    EQU ST+0xE6             ; not-address: build: pattern rows left in this colour row (+1)
-V_BR    EQU ST+0xE7             ; not-address: build: the colour row of the pattern row
-V_NR    EQU ST+0xEB             ; not-address: gkey: colour rows the square covers
-V_NC    EQU ST+0xEC             ; not-address: gkey: colour columns the square covers
-V_C0    EQU ST+0xED             ; not-address: gkey: the first column (signed)
-V_R0    EQU ST+0xEE             ; not-address: gkey: the first row (signed)
-V_RU    EQU ST+0xEF             ; not-address: gkey: 1 = every covered row one paper
-V_CU    EQU ST+0xF0             ; not-address: gkey: 1 = every covered column one paper
-V_AX    EQU ST+0xF1             ; not-address: gkey: (x - 1) & 7
-V_AY    EQU ST+0xF2             ; not-address: gkey: (y - 1) & 7
-KTAB    EQU ST+0x900            ; not-address: build: 5 colour rows x 3 byte columns x 4 pattern-byte masks (8 + paper)
-V_KEY   EQU ST+0x940            ; not-address: 22 bytes: the pattern key: (x - 1) & 7 | (y - 1) & 7 << 3, then the
-                                ; papers of 5 x 4 colour cells from the square's first (row by row), 0 pad
-V_MSK   EQU ST+0x958            ; not-address: build: 4 nibble masks, the left cell's pixels of a byte column
-KEYS    EQU ST+0x1C00           ; not-address: NCACHE x 32: each cache entry's key (V_KEY's 22 bytes)
+V_DE    EQU ST+0xE3             ; not-address: 2 bytes: the side's graphic address (the game's DE or DE'), for fcol
+COLT    EQU ST+0x9A0            ; not-address: fcol's table (graphic address, palette offset), built by the engine
 TMP     EQU ST+0x50             ; not-address: one list entry in work (front), after LIVE's NLIVE x 8
-T1      EQU ST+0x1400           ; not-address: 4 x 256: figure byte -> pattern byte j, ink nibbles 1 (Patch fills it)
-TF      EQU ST+0x1800           ; not-address: 4 x 256: outline byte -> pattern byte j, nibbles 0xF (masked by K)
-LIVE    EQU ST+0x10             ; not-address: NLIVE x 8: x, y, rows, cache, palette offset, leaving
+T1      EQU ST+0x1400           ; not-address: 4 x 256: figure byte -> pattern byte j, nibbles 1 (Patch fills them)
+T2      EQU ST+0x1800           ; not-address: 4 x 256: enclosed (line) pixels -> pattern byte j, nibbles 2
+T3      EQU ST+0x1C00           ; not-address: 4 x 256: outline pixels -> pattern byte j, nibbles 3
+LIVE    EQU ST+0x10             ; not-address: NLIVE x 8: x, y, rows, cache, palette offset, leaving, graphic address
 IMG_N   EQU ST+0x60             ; not-address: the drawn side's image (48 bytes)
 IMG_O   EQU ST+0x90             ; not-address: the other side's image
-CACHE   EQU ST+0x100            ; not-address: NCACHE x 64: rows (0 = empty), 0, 48 image bytes (its key in KEYS)
+CACHE   EQU ST+0x100            ; not-address: NCACHE x 64: rows (0 = empty), 0, 48 image bytes
 BUF_I   EQU ST+0xA00            ; not-address: 34 rows x 3: the figure's pixels, rows -1 .. 32
+SOFF    EQU 102                 ; not-address: BUF_S - BUF_I (an IX displacement)
+BUF_S   EQU BUF_I+SOFF          ; not-address: 34 rows x 3: the solid shape (the figure and its 1-pixel lines)
 PCODE   EQU ST+0xAD0            ; not-address: the page's code
-BUF_M   EQU ST+0xA70            ; not-address: 32 rows x 3: the outline square (the figure's pixels and their ring)
+BUF_M   EQU ST+0x900            ; not-address: 32 rows x 3: the solid shape and its 4-neighbour ring
 
         ORG 0x386E
 ; Every hook: ENTER (A, F, B, C kept; the caller's speed read, then 28 MHz: only these first instructions run at the
@@ -279,13 +273,19 @@ pre:    xor a
         ld de,IMG_N
         call front
         jp paint
-pre_t:  ld l,(ix+16)
+pre_t:  ld l,(ix+12)            ; each side's graphic address (the game's DE, DE'): its figure's colour
+        ld h,(ix+13)
+        ld (V_DE),hl
+        ld l,(ix+16)
         ld h,(ix+17)
         ld b,(ix+14)
         ld de,IMG_N
         push ix
         call tog
         pop ix
+        ld l,(ix+8)
+        ld h,(ix+9)
+        ld (V_DE),hl
         ld l,(ix+10)
         ld h,(ix+11)
         ld b,(ix+6)
@@ -527,7 +527,7 @@ rom_end:
 
 ; ---- the state page's own code (Next page SPAGE, seen at slot 6 while a hook runs; built into the page) ---------
         ORG PCODE
-; tog: the side at place HL (L = x, H = y), B rows, image DE (state page) toggles its figure.
+; tog: the side at place HL (L = x, H = y), B rows, image DE (state page), graphic address V_DE toggles its figure.
 tog:    ld a,b
         or a
         ret z
@@ -609,15 +609,12 @@ tg_r:   push de
         jr c,tg_c
         ld a,(V_N)
         ld (V_FROM),a
-tg_c:   call cell
-        ld c,a
-neg_ink:
-        and 7
-        bit 6,c
-        jr z,tg_b
-        or 8
-tg_b:   ld (ix+4),a
-        call gkey
+tg_c:   call fcol               ; the figure's fixed colour (its graphic's), never the screen's
+        ld (ix+4),a
+        ld a,(V_DE)
+        ld (ix+6),a             ; the graphic's address, kept with the entry (the verify reads it)
+        ld a,(V_DE+1)
+        ld (ix+7),a
         call cget
         ld (ix+3),a
         ld hl,V_N
@@ -691,33 +688,36 @@ fr_y:   dec c                   ; the entries after it
         ld (V_FROM),a
         ret
 
-; cell: the colour cell under the figure's middle (x + 8, y + rows / 2; bottom row 23 at most) -> A.
-cell:   push hl
+; fcol: the figure's fixed colour from its graphic's address V_DE -> A = palette offset (ink + 8 x BRIGHT). COLT
+; (built by nexclash/sir_fred.py from games/sir_fred.md, Colours): 3-byte entries (address low, high, offset), the
+; last (0, 0, offset) the colour of every graphic not listed. The hero's two graphics give dark white (7). Never
+; read from the screen, so a figure keeps one colour wherever it goes. HL, DE kept.
+fcol:   push hl
         push de
-        ld a,l
-        add a,8
-        rrca
-        rrca
-        rrca
-        and 31
-        ld e,a
-        ld a,b
-        srl a
-        add a,h
-        jr c,ce_c
-        cp 192
-        jr c,ce_o
-ce_c:   ld a,191
-ce_o:   and 0xF8
-        ld l,a
-        ld h,0
-        add hl,hl
-        add hl,hl
-        ld d,0
-        add hl,de
-        ld de,HW_ATTR
-        add hl,de
+        ld de,(V_DE)
+        ld hl,COLT
+fc_l:   ld a,(hl)
+        inc hl
+        or (hl)
+        jr z,fc_y               ; the end: every other graphic
+        dec hl
         ld a,(hl)
+        cp e
+        jr nz,fc_n
+        inc hl
+        ld a,(hl)
+        cp d
+        jr z,fc_y
+        dec hl
+fc_n:   inc hl
+        inc hl
+        inc hl
+        jr fc_l
+fc_y:   inc hl
+        ld a,(hl)
+neg_col:
+        and 0x0F
+        nop                     ; (the negative 'colour changes between moments' makes these 3 bytes LD A,R / NOP)
         pop de
         pop hl
         ret
@@ -737,7 +737,8 @@ cptr:   push de
         pop de
         ret
 
-; cget: image DE, B rows, key V_KEY -> A the cache entry holding its patterns (built on a miss). IX kept.
+; cget: image DE, B rows -> A the cache entry holding its patterns (built on a miss). The patterns depend on the
+; image only (the colours are the sprite's palette offset and fixed indexes). IX kept.
 cget:   ld iy,CACHE
         xor a
 cg_l:   ld (V_K),a
@@ -754,17 +755,6 @@ cg_l:   ld (V_K),a
         pop de
         pop bc
 neg_cache:
-        jr nz,cg_n
-        push bc
-        push de
-        ld a,(V_K)
-        call kptr
-        ld de,V_KEY
-        ld b,11
-        call imgeq              ; the key: alignment and the papers under the square
-        pop de
-        pop bc
-neg_key:
         jr nz,cg_n
         ld a,(V_K)
         ret
@@ -788,16 +778,6 @@ cg_f:   ld (V_K),a
         push bc
         push de
         ld a,(V_K)
-        call kptr
-        ex de,hl
-        ld hl,V_KEY
-        ld bc,22
-        ldir                    ; the entry's key
-        pop de
-        pop bc
-        push bc
-        push de
-        ld a,(V_K)
         call cptr
         dec hl
         ld (hl),0
@@ -815,20 +795,6 @@ cg_f:   ld (V_K),a
         pop bc
         call build
         ld a,(V_K)
-        ret
-
-; kptr: cache entry A -> HL its key in KEYS. Only HL and F change.
-kptr:   push de
-        ld l,a
-        ld h,0
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        ld de,KEYS
-        add hl,de
-        pop de
         ret
 
 ; inuse: carry if cache entry A is shown by a figure in the list. A kept.
@@ -858,50 +824,36 @@ iu_y:   ld a,c
         scf
         ret
 
-; build: cache entry V_K's four patterns from image DE (B rows) and key V_KEY: pixels (x + 1, y + 1) of a 32 x 32
-; square, nibble 1 = ink, 8 + paper = outline (the paper of the 8 x 8 colour cell the pixel lies in), 0 = clear. IX kept.
+; build: cache entry V_K's four patterns from image DE (B rows): pixels (x + 1, y + 1) of a 32 x 32 square, nibble 1
+; = the figure's own pixels (its body, in the sprite's palette offset), 2 = its 1-pixel lines (lines: LINE_INK),
+; 3 = the outline (OUTL_INK): the pixels outside that solid shape with a solid pixel directly above, below, left or
+; right (never diagonal, 1 pixel); 0 = clear. With the outline option off, nibble 3 pixels are clear. IX kept.
 build:  push ix
         push bc
         ld hl,BUF_I
-        ld b,102
+        ld b,204                ; BUF_I and BUF_S
         xor a
 bd_c:   ld (hl),a
         inc hl
         djnz bd_c
         pop bc
         push bc
+        push de
         ld hl,BUF_I+6           ; row -1 and row 0 stay clear: image row 0 is pattern row 1
         ex de,hl
-bd_i:   ld a,(hl)
-        inc hl
-        ld c,(hl)
-        inc hl
-        srl a
-        ld (de),a
-        inc de
-        ld a,c
-        rra
-        ld (de),a
-        inc de
-        ld a,0
-        rra
-        ld (de),a
-        inc de
-        djnz bd_i
-        ld ix,BUF_I+3
+        call shift3
+        pop de
+        pop bc
+        call lines              ; the solid shape: the figure and its 1-pixel lines
+        ld ix,BUF_S+3
         ld iy,BUF_M
         ld b,32
-bd_m:   ld a,(ix-3)             ; v = rows above, at and below; the outline square = v | v << 1 | v >> 1
-        or (ix+0)
-        or (ix+3)
-        ld d,a
-        ld a,(ix-2)
-        or (ix+1)
-        or (ix+4)
+bd_m:   ld d,(ix+0)             ; the row's solid pixels, one left and one right of each: h | h << 1 | h >> 1
+        ld a,(ix+1)
+neg_diag:
+        or (ix+1)               ; (no change; the negative 'diagonal outline pixel' makes it OR (IX-2): the row above)
         ld e,a
-        ld a,(ix-1)
-        or (ix+2)
-        or (ix+5)
+        ld a,(ix+2)
         ld c,a
         ld h,d
         ld l,e
@@ -922,57 +874,134 @@ bd_m:   ld a,(ix-3)             ; v = rows above, at and below; the outline squa
         srl h
         rr l
         rra
-        or c
+        or c                    ; then the rows directly above and below (no shift: no diagonal)
+        or (ix-1)
+        or (ix+5)
         ld (iy+2),a
         ld a,l
         or e
+        or (ix-2)
+        or (ix+4)
+neg_thick:
+        or (ix+4)               ; (no change; the negative 'outline 2 px' makes it OR (IX+7): two rows below)
         ld (iy+1),a
         ld a,h
         or d
+        or (ix-3)
+        or (ix+3)
         ld (iy+0),a
         ld de,3
         add ix,de
         add iy,de
         dec b
         jp nz,bd_m
-        pop bc
-        call ktab               ; the outline masks per colour row and byte column
         ld a,(V_K)
         add a,a
         ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld ix,BUF_I+3
         ld iy,BUF_M
-        xor a
-        call pinit
         call q_l
         ld ix,BUF_I+3
         ld iy,BUF_M
-        xor a
-        call pinit
         call q_r
-        push ix
-        push iy
-        ld a,16
-        call pinit
+        ld ix,BUF_I+3+48
+        ld iy,BUF_M+48
         call q_l
-        pop iy
-        pop ix
-        ld a,16
-        call pinit
+        ld ix,BUF_I+3+48
+        ld iy,BUF_M+48
         call q_r
         pop ix
         ret
 
+; shift3: B rows of 2 bytes at HL -> DE, 3 bytes a row, one pixel to the right (the square's column 0 stays clear).
+shift3: ld a,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        srl a
+        ld (de),a
+        inc de
+        ld a,c
+        rra
+        ld (de),a
+        inc de
+        ld a,0
+        rra
+        ld (de),a
+        inc de
+        djnz shift3
+        ret
+
+; lines: BUF_I -> BUF_S, 32 pattern rows: the figure and its lines, the pixels with a figure pixel on both sides
+; (left and right, or above and below: a 1-pixel gap inside the drawing, the original's black lines). Wider gaps
+; (between the legs, under an arm) stay out: the scenery shows through them (owner, 2026-12-22). A, BC, DE, H lost.
+lines:  ld ix,BUF_I+3
+        ld b,32
+ln_l:   ld d,(ix+0)
+        ld e,(ix+1)
+        ld c,(ix+2)
+        ld a,e
+        rla
+        ld a,d
+        rla                     ; byte 0 shifted left
+        ld h,a
+        ld a,d
+        srl a                   ; and right
+        and h
+        ld h,a
+        ld a,(ix-3)
+        and (ix+3)
+        or h
+        or d
+        ld (ix+SOFF),a
+        ld a,c
+        rla
+        ld a,e
+        rla                     ; byte 1 shifted left
+        ld h,a
+        ld a,d
+        rra
+        ld a,e
+        rra                     ; and right
+        and h
+        ld h,a
+        ld a,(ix-2)
+        and (ix+4)
+        or h
+        or e
+        ld (ix+SOFF+1),a
+        ld a,c
+        add a,a                 ; byte 2 shifted left
+        ld h,a
+        ld a,e
+        rra
+        ld a,c
+        rra                     ; and right
+        and h
+        ld h,a
+        ld a,(ix-1)
+        and (ix+5)
+        or h
+        or c
+        ld (ix+SOFF+2),a
+        inc ix
+        inc ix
+        inc ix
+        djnz ln_l
+        ret
+
+; q_l / q_r: 16 pattern rows of the left (byte columns 0, 1) or right (column 2, then 8 clear pixels) patterns.
 q_l:    ld b,16
 ql_l:   push bc
-        call bstep
         ld c,(ix+0)
+        ld b,(ix+SOFF)
         ld e,(iy+0)
-        call emit_a
+        call emit
         ld c,(ix+1)
+        ld b,(ix+SOFF+1)
         ld e,(iy+1)
-        call emit_b
+        call emit
         ld de,3
         add ix,de
         add iy,de
@@ -981,10 +1010,10 @@ ql_l:   push bc
         ret
 q_r:    ld b,16
 qr_l:   push bc
-        call bstep
         ld c,(ix+2)
+        ld b,(ix+SOFF+2)
         ld e,(iy+2)
-        call emit_c
+        call emit
         xor a
         out (PATP),a
         out (PATP),a
@@ -997,513 +1026,65 @@ qr_l:   push bc
         djnz qr_l
         ret
 
-; pinit: A = the first pattern row of a pass -> its colour row's masks in the emitters, V_BC / V_BR for bstep.
-pinit:  ld c,a
-        ld a,(V_KEY)
-        rrca
-        rrca
-        rrca
-        and 7                   ; the key's (y - 1) & 7
-        add a,c
-        ld c,a
-        and 7
-        ld b,a
-        ld a,9
-        sub b
-        ld (V_BC),a             ; the pass's rows in this colour row, + 1
-        ld a,c
-        rrca
-        rrca
-        rrca
-        and 0x1F
-        ld (V_BR),a
-        jr ldk
-; bstep: before each pattern row: at a colour row's end, the next row's masks.
-bstep:  ld hl,V_BC
-        dec (hl)
-        ret nz
-        ld (hl),8
-        ld a,(V_BR)
-        inc a
-        ld (V_BR),a
-; ldk: A = colour row 0 .. 4 -> its 12 masks into the three emitters' immediates.
-ldk:    ld l,a
-        add a,a
-        add a,l
-        add a,a
-        add a,a
-        ld l,a
-        ld h,KTAB>>8            ; KTAB is page-aligned
-        ld a,(hl)
-        ld (ea_k0+1),a
-        inc l
-        ld a,(hl)
-        ld (ea_k1+1),a
-        inc l
-        ld a,(hl)
-        ld (ea_k2+1),a
-        inc l
-        ld a,(hl)
-        ld (ea_k3+1),a
-        inc l
-        ld a,(hl)
-        ld (eb_k0+1),a
-        inc l
-        ld a,(hl)
-        ld (eb_k1+1),a
-        inc l
-        ld a,(hl)
-        ld (eb_k2+1),a
-        inc l
-        ld a,(hl)
-        ld (eb_k3+1),a
-        inc l
-        ld a,(hl)
-        ld (ec_k0+1),a
-        inc l
-        ld a,(hl)
-        ld (ec_k1+1),a
-        inc l
-        ld a,(hl)
-        ld (ec_k2+1),a
-        inc l
-        ld a,(hl)
-        ld (ec_k3+1),a
-        ret
-
-; ktab: KTAB from V_KEY: for colour row r and byte column g, byte j's mask = its left pixel's nibble from the cell
-; it lies in (column g while 2j + (x - 1) & 7 < 8, else g + 1), the right pixel's the same; 8 + paper in that nibble
-; (0 with the outline option off). AF, BC, DE, HL, IY lost.
-ktab:   ld a,(V_KEY)
-        and 7
-        ld c,a                  ; (x - 1) & 7
-        ld hl,V_MSK
-        ld b,0
-kt_m:   ld e,0
-        ld a,b
-        add a,c
-        cp 8
-        jr nc,kt_1
-        ld e,0xF0
-kt_1:   ld a,b
-        inc a
-        add a,c
-        cp 8
-        jr nc,kt_2
-        ld a,e
-        or 0x0F
-        ld e,a
-kt_2:   ld (hl),e
-        inc hl
-        inc b
-        inc b
-        ld a,b
-        cp 8
-        jr nz,kt_m
-        ld iy,V_KEY+1
-        ld hl,KTAB
-        ld d,15
-        ld e,3
-kt_l:   ld a,(iy+0)
-        call kv
-        ld b,a                  ; the left cell's nibbles
-        ld a,(iy+1)
-        call kv
-        ld c,a                  ; the right cell's
-        push de
-        ld de,V_MSK
-        REPT 4
-        ld a,(de)
-        and b
-        ld (hl),a
-        ld a,(de)
-        cpl
-        and c
-        or (hl)
-        ld (hl),a
-        inc hl
-        inc de
-        ENDR
-        pop de
-        inc iy
-        dec e
-        jr nz,kt_n
-        inc iy                  ; the row's fourth cell: only ever a right cell
-        ld e,3
-kt_n:   dec d
-        jr nz,kt_l
-        ret
-; kv: A = paper -> A = 8 + paper in both nibbles, 0 with the outline option off. F lost.
-kv:     push bc
-        ld c,a
-        ld a,(v_outl)
-        or a
-        jr z,kv_x
-        ld a,c
-        or 8
-        ld c,a
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        or c
-kv_x:   pop bc
-        ret
-
-; emit_a / emit_b / emit_c (byte columns 0, 1, 2): C = 8 figure pixels, E = 8 outline-square pixels (the figure's
-; too) -> 4 pattern bytes, from two tables: T1 (the figure's pixels as ink nibbles 1) or (TF (the outline-only pixels
-; as nibbles 0xF) and the byte's mask (8 + paper of the cell each pixel lies in, set by ldk)). Byte j is table page j.
-; A, DE, HL lost.
-emit_a:
-        ld a,c
+; emit: C = 8 figure pixels, B = 8 solid pixels (the figure's too), E = 8 ring pixels (the solid's too) -> 4 pattern
+; bytes: byte j = T1[j][figure] | T2[j][lines] | T3[j][outline] (nibbles 1, 2, 3; table page j). A, BC, DE, HL lost.
+emit:   ld a,c
         or e
-        jr nz,ea_g
+        jr nz,em_g
         out (PATP),a            ; 8 clear pixels (most of a figure's square)
         out (PATP),a
         out (PATP),a
         out (PATP),a
         ret
-ea_g: ld a,c
+em_g:   ld a,b
         cpl
         and e
-        ld e,a                  ; the outline-only pixels
-        ld d,TF>>8
+        ld e,a                  ; the ring outside the solid shape
+        ld a,(v_outl)
+        and e
+        ld e,a                  ; the outline pixels (none with the option off)
+        ld a,c
+        cpl
+        and b
         ld l,c
+        ld c,a                  ; the enclosed pixels (the lines)
         ld h,T1>>8
-        ld a,(de)
-ea_k0: and 0
+        ld b,T2>>8
+        ld d,T3>>8
+        ld a,(bc)
+        ex de,hl
+        or (hl)
+        ex de,hl
 neg_pix:
         or (hl)
         out (PATP),a
-        inc d
-        inc h
-        ld a,(de)
-ea_k1: and 0
-        or (hl)
-        out (PATP),a
-        inc d
-        inc h
-        ld a,(de)
-ea_k2: and 0
-        or (hl)
-        out (PATP),a
-        inc d
-        inc h
-        ld a,(de)
-ea_k3: and 0
-        or (hl)
-        out (PATP),a
-        ret
-
-emit_b:
-        ld a,c
-        or e
-        jr nz,eb_g
-        out (PATP),a            ; 8 clear pixels (most of a figure's square)
-        out (PATP),a
-        out (PATP),a
-        out (PATP),a
-        ret
-eb_g: ld a,c
-        cpl
-        and e
-        ld e,a                  ; the outline-only pixels
-        ld d,TF>>8
-        ld l,c
-        ld h,T1>>8
-        ld a,(de)
-eb_k0: and 0
-        or (hl)
-        out (PATP),a
-        inc d
-        inc h
-        ld a,(de)
-eb_k1: and 0
-        or (hl)
-        out (PATP),a
-        inc d
-        inc h
-        ld a,(de)
-eb_k2: and 0
-        or (hl)
-        out (PATP),a
-        inc d
-        inc h
-        ld a,(de)
-eb_k3: and 0
-        or (hl)
-        out (PATP),a
-        ret
-
-emit_c:
-        ld a,c
-        or e
-        jr nz,ec_g
-        out (PATP),a            ; 8 clear pixels (most of a figure's square)
-        out (PATP),a
-        out (PATP),a
-        out (PATP),a
-        ret
-ec_g: ld a,c
-        cpl
-        and e
-        ld e,a                  ; the outline-only pixels
-        ld d,TF>>8
-        ld l,c
-        ld h,T1>>8
-        ld a,(de)
-ec_k0: and 0
-        or (hl)
-        out (PATP),a
-        inc d
-        inc h
-        ld a,(de)
-ec_k1: and 0
-        or (hl)
-        out (PATP),a
-        inc d
-        inc h
-        ld a,(de)
-ec_k2: and 0
-        or (hl)
-        out (PATP),a
-        inc d
-        inc h
-        ld a,(de)
-ec_k3: and 0
-        or (hl)
-        out (PATP),a
-        ret
-
-; gkey: place HL (L = x, H = y), B rows -> V_KEY: the alignment of the figure's square to the colour cells and the
-; papers of the cells the square's outline can lie in (clamped to the screen; cells it cannot reach 0). Keys that
-; give the same patterns are made equal: one paper everywhere -> alignment 0; one paper a row -> x alignment 0;
-; one paper a column -> y alignment 0. All 0 with the outline option off. B, DE, HL, IX kept.
-gkey:   push hl
-        push de
-        push bc
-        push iy
-        ld iy,V_KEY
-        ld a,(v_outl)
-        or a
-        jr nz,gk_on
-        ld b,22
-gk_z:   ld (iy+0),a
-        inc iy
-        djnz gk_z
-        jp gk_x
-gk_on:  ld a,l
-        dec a
-        and 7
-        ld (V_AX),a
-        add a,17
-        rrca
-        rrca
-        rrca
-        and 7
-        inc a
-        ld (V_NC),a             ; colour columns the square's 18 outline columns reach
-        ld a,h
-        dec a
-        and 7
-        ld (V_AY),a
-        ld c,a
-        ld a,b
-        add a,c
-        inc a
-        rrca
-        rrca
-        rrca
-        and 7
-        inc a
-        ld (V_NR),a             ; colour rows its rows + 2 outline rows reach
-        ld a,l
-        add a,7
-        rra
-        srl a
-        srl a
-        dec a
-        ld (V_C0),a             ; (x - 1) >> 3, -1 for x = 0
-        ld a,h
-        add a,7
-        rra
-        srl a
-        srl a
-        dec a
-        ld (V_R0),a
-        ld a,(V_AY)
-        add a,a
-        add a,a
-        add a,a
-        ld c,a
-        ld a,(V_AX)
-        or c
-        ld (iy+0),a
-        ld (iy+21),0
-        inc iy
-        ld a,(V_R0)
-        ld d,a
-        ld b,0
-gk_r:   ld a,(V_C0)
-        ld e,a
-        ld c,0
-gk_c:   ld a,(V_NR)
-        dec a
-        cp b
-        jr c,gk_0
-        ld a,(V_NC)
-        dec a
-        cp c
-        jr c,gk_0
-        call gpap
-        jr gk_s
-gk_0:   xor a
-gk_s:   ld (iy+0),a
-        inc iy
-        inc e
-        inc c
-        ld a,c
-        cp 4
-        jr nz,gk_c
-        inc d
         inc b
-        ld a,b
-        cp 5
-        jr nz,gk_r
-        ld a,1                  ; the shapes of the papers
-        ld (V_RU),a
-        ld (V_CU),a
-        ld hl,V_KEY+1
-        ld a,(V_NR)
-        ld b,a
-gu_r:   push hl
-        ld a,(V_NC)
-        ld c,a
-        ld e,(hl)
-gu_c:   ld a,(hl)
-        cp e
-        jr z,gu_k
-        xor a
-        ld (V_RU),a
-gu_k:   inc hl
-        dec c
-        jr nz,gu_c
-        pop hl
-        ld de,4
-        add hl,de
-        djnz gu_r
-        ld hl,V_KEY+1
-        ld a,(V_NC)
-        ld c,a
-gv_c:   push hl
-        ld a,(V_NR)
-        ld b,a
-        ld e,(hl)
-gv_r:   ld a,(hl)
-        cp e
-        jr z,gv_k
-        xor a
-        ld (V_CU),a
-gv_k:   push de
-        ld de,4
-        add hl,de
-        pop de
-        djnz gv_r
-        pop hl
-        inc hl
-        dec c
-        jr nz,gv_c
-        ld a,(V_RU)
-        ld c,a
-        ld a,(V_CU)
-        and c
-        jr nz,gn_a
-        ld a,c
-        or a
-        jr nz,gn_r
-        ld a,(V_CU)
-        or a
-        jr nz,gn_c
-        jr gk_x
-gn_a:   ld hl,V_KEY+1           ; one paper: every cell, no alignment
-        ld a,(hl)
-        ld b,20
-ga_l:   ld (hl),a
-        inc hl
-        djnz ga_l
-        xor a
-        ld (V_KEY),a
-        jr gk_x
-gn_r:   ld a,(V_KEY)            ; one paper a row: each covered row's across, no x alignment
-        and 0x38
-        ld (V_KEY),a
-        ld hl,V_KEY+1
-        ld a,(V_NR)
-        ld b,a
-gr_l:   ld a,(hl)
-        inc hl
-        ld (hl),a
-        inc hl
-        ld (hl),a
-        inc hl
-        ld (hl),a
-        inc hl
-        djnz gr_l
-        jr gk_x
-gn_c:   ld a,(V_KEY)            ; one paper a column: each covered column's down, no y alignment
-        and 7
-        ld (V_KEY),a
-        ld hl,V_KEY+1
-        ld a,(V_NC)
-        ld c,a
-        ld de,4
-gc_l:   push hl
-        ld a,(hl)
-        ld b,5
-gc_r:   ld (hl),a
-        add hl,de
-        djnz gc_r
-        pop hl
-        inc hl
-        dec c
-        jr nz,gc_l
-gk_x:   pop iy
-        pop bc
-        pop de
-        pop hl
-        ret
-; gpap: D = colour row, E = colour column (signed; clamped to the screen) -> A = that cell's paper. HL lost.
-gpap:   ld a,d
-        bit 7,a
-        jr z,gp_1
-        xor a
-gp_1:   cp 24
-        jr c,gp_2
-        ld a,23
-gp_2:   ld l,a
-        ld h,0
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        ld a,e
-        bit 7,a
-        jr z,gp_3
-        xor a
-gp_3:   cp 32
-        jr c,gp_4
-        ld a,31
-gp_4:   or l
-        ld l,a
-        ld a,h
-        add a,HW_ATTR>>8
-        ld h,a
-        ld a,(hl)
-        rrca
-        rrca
-        rrca
-        and 7
+        inc d
+        inc h
+        ld a,(bc)
+        ex de,hl
+        or (hl)
+        ex de,hl
+        or (hl)
+        out (PATP),a
+        inc b
+        inc d
+        inc h
+        ld a,(bc)
+        ex de,hl
+        or (hl)
+        ex de,hl
+        or (hl)
+        out (PATP),a
+        inc b
+        inc d
+        inc h
+        ld a,(bc)
+        ex de,hl
+        or (hl)
+        ex de,hl
+        or (hl)
+        out (PATP),a
         ret
 
 ; target: IX = the mover's frame -> V_TGT = the original body's T for this call (the model in games/sir_fred.md,
@@ -1601,25 +1182,29 @@ page_end:
         ORG 0xD000              ; not-address: the loader stub's setup origin, outside game memory
 setup:  nextreg 0x43,0x20       ; sprite palette 0, written with auto-increment
         nextreg 0x40,0
-        ld d,0                  ; palette offset d: ink d & 7, BRIGHT d >> 3
+        ld d,0                  ; palette offset d: index 1 = ink d & 7, BRIGHT d >> 3
 st_o:   xor a
         nextreg 0x41,a          ; index 0: clear
         ld a,d
         and 7
         call col
         nextreg 0x41,a          ; index 1: the ink
-        ld b,6
+        push de
+        ld d,LINE_INK
+        ld a,d
+        and 7
+        call col
+        nextreg 0x41,a          ; index 2: the lines (a figure's 1-pixel gaps)
+        ld d,OUTL_INK
+        ld a,d
+        and 7
+        call col
+        nextreg 0x41,a          ; index 3: the outline
+        pop de
+        ld b,12
 st_z:   xor a
         nextreg 0x41,a
         djnz st_z
-        ld e,0
-st_p:   ld a,e
-        call col
-        nextreg 0x41,a          ; index 8 + paper: the outline
-        inc e
-        ld a,e
-        cp 8
-        jr nz,st_p
         inc d
         ld a,d
         cp 16

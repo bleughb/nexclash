@@ -29,5 +29,8 @@
  "as_of": "1.3.0",
  "stage": [
   "B2"
- ]
+ ],
+ "status": "retired",
+ "superseded_by": "lesson.outline-4-neighbour-of-solid-shape",
+ "retired_why": "owner, 2026-12-22, after a hardware test: an outline is one fixed colour, never sampled from cells"
 }

@@ -51,7 +51,7 @@
   ],
   "auto_record": false,
   "minutes": 15,
-  "note": "auto: the replay with registers, RAM, ports, speed and slot 6 at every mover and room-clear hook; the sprite layer against the figures the XOR shows (a content-keyed toggle model) after every hook; solid inside a 1-pixel outline in the paper of each colour cell under it, later draws in front; visible colour cells; the no-outline build; unit tests at four speeds and negative controls; the mover's time (its pace window) against the original's per call"
+  "note": "auto: the replay with registers, RAM, ports, speed and slot 6 at every mover and room-clear hook; the sprite layer against the figures the XOR shows (a content-keyed toggle model) after every hook; one fixed colour per figure (the hero dark white; the hooks' colour per graphic constant over the run), its 1-pixel gaps black, wider gaps (between the legs) see-through, a 1-pixel black outline up, down, left and right only, later draws in front; visible colour cells; the no-outline build; unit tests at four speeds and negative controls; the mover's time (its pace window) against the original's per call"
  },
  "outputs": {
   "plain": {
@@ -60,17 +60,17 @@
   },
   "sprites": {
    "file": "sir_fred_sprites.nex",
-   "md5": "77ccc6edebfb3c7f2eef2b894bac5b4e"
+   "md5": "8c39110cc13414aa737eed3e02b06aaa"
   }
  },
  "repro": [],
  "status": {
   "title": "Sir Fred (48K)",
   "engine_col": "sir_fred (sir_fred.md)",
-  "build": "sir_fred_sprites.nex (every figure the shared XOR mover draws as solid sprites over the game's own pixels)",
+  "build": "sir_fred_sprites.nex (every figure the shared XOR mover draws as a sprite over the game's own pixels, gaps between limbs see-through)",
   "software": "Verified against the recording",
-  "hardware": "Not tested.",
-  "next": "Stage B3 (whole-recording verify) and a hardware round."
+  "hardware": "Owner, real Next, 2026-12-22: \"Sir Fred , main character changes colours, fix the rule that allowed this please AND the border is too thick.\" Fixed in the next build (one colour a figure, the hero dark white; 1-pixel outline, no diagonals; gaps between the legs see-through); not yet tested on hardware.",
+  "next": "The owner's hardware test of the fixed build; then B3 (whole-recording verify)."
  },
  "checks": [
   "asm2profile:sir_fred"
@@ -144,7 +144,7 @@
    "evidence": "games/sir_fred.md#verify-b2",
    "application": "sir_fred.figures",
    "status": "pass",
-   "build": "77ccc6ed"
+   "build": "8c39110c"
   }
  ],
  "mark": {

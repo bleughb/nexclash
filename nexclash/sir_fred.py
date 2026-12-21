@@ -1,6 +1,7 @@
 """Sir Fred (Made in Spain, 1986, 48K) - engine 'sir_fred': every figure a hardware sprite over the game's own XOR
-pixels (patch.xor-overlay-keep-ula), solid inside a 1-pixel paper-colour outline from its shape (the shared NXC option
-`No figure outlines` turns the outline off). Facts and decisions: games/sir_fred.md; hooks: asm/sir_fred_hooks.asm;
+pixels (patch.xor-overlay-keep-ula), in one fixed colour per figure (the hero dark white), its 1-pixel gaps black
+(wider gaps see-through), inside a 1-pixel black outline (up, down, left, right; the shared NXC option `No figure outlines`
+turns the outline off). Facts and decisions: games/sir_fred.md; hooks: asm/sir_fred_hooks.asm;
 sites: docs/sites/sir_fred.json.
 
 One routine moves every figure, the hero included (local.mover.entry, 22 callers, local.hero.draw falls into it): it
@@ -19,7 +20,6 @@ T = sitetable.load(GAME)
 S = T.site
 MOVER, BODY, CLEAR = S('local.mover.entry'), S('local.mover.body'), S('local.room.clear')
 CLEAR_BODY = S('local.room.wipe')
-ATTR0 = hwaddr.ATTR
 ROM_ORG = 0x386E                # not-address: the alt ROM image's free span starts here
 ALT_PAGE = 24                   # not-address: Next page of alt ROM image 1 (0x2000-0x3FFF)
 SPAGE = 25                      # not-address: Next page of the hooks' state (the asm's SPAGE)
@@ -28,8 +28,10 @@ SLOT6 = 6 * 0x2000              # not-address: the first address of MMU slot 6 (
 PCODE = 0x0AD0                  # not-address: offset of the page's code in the state page (the asm's PCODE - ST)
 NLIVE, MAXROWS = 8, 24          # not-address: figures with sprites, tallest side (the asm's)
 PATBYTES = 128 * 128            # not-address: sprite pattern memory (128 4-bit patterns of 128 bytes)
-T1, TF = 0x1400, 0x1800         # not-address: the pattern tables' offsets in the state page (the asm's T1 - ST, TF - ST)
-LIVE0, V_N, CACHE0, KEYS0 = 0x10, 0, 0x100, 0x1C00  # not-address: list, count, cache, keys (state page)
+T1, T2, T3 = 0x1400, 0x1800, 0x1C00  # not-address: the pattern tables' offsets in the state page (the asm's T1 - ST ...)
+TEND = 0x2000                   # not-address: the end of the state page (the tables' end)
+COLT = 0x09A0                   # not-address: fcol's table in the state page (the asm's COLT - ST)
+LIVE0, V_N, CACHE0 = 0x10, 0, 0x100  # not-address: list, count, cache (state page)
 TOPBIT = 1 << 15                # not-address: the left pixel of a 2-byte row
 RSP, RPC, RT = 12, 24, 25       # not-address: simulator register indexes
 CMP = hooklib.CMP_R             # every register, R included (the game reads R: 8 LD A,R in the snapshot), not T, MEMPTR
@@ -38,8 +40,40 @@ DEAD = 96                       # not-address: stack bytes below SP the hooks us
 HK = {MOVER: ('e_mv', 4, 'mover'), CLEAR: ('e_clr', 3, 'clear')}
 SITE_NAMES = {MOVER: 'local.mover.entry', CLEAR: 'local.room.clear'}
 INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
-COLOUR_NOTE = ('every figure: ink = the ink of the colour cell under its middle when it appears (BRIGHT kept), outline '
-               '= the paper of each 8x8 colour cell it lies in (agent choice, provisional)')
+# Colours (owner 2026-12-22: one colour a figure, the player dark white; games/sir_fred.md, Colours). Palette offsets:
+# ink + 8 x BRIGHT. The hero's two graphics dark white (7); every other graphic the colour its cells showed most over
+# the whole recording, fixed; a graphic not listed OTHER. Lines and outline colours: the asm's LINE_INK / OUTL_INK.
+HERO_COLOUR = 7
+OTHER_COLOUR = 14
+GFX_COLOURS = {'local.gfx.f01': 14, 'local.gfx.f02': 9, 'local.gfx.f03': 9, 'local.gfx.f04': 10, 'local.gfx.f05': 14,
+               'local.gfx.f06': 14, 'local.gfx.f07': 14, 'local.gfx.f08': 14, 'local.gfx.f09': 12, 'local.gfx.f10': 12,
+               'local.gfx.f11': 14, 'local.gfx.f12': 14, 'local.gfx.f13': 14, 'local.gfx.f14': 14, 'local.gfx.f15': 12,
+               'local.gfx.f16': 14, 'local.gfx.f17': 11, 'local.gfx.f18': 15, 'local.gfx.f19': 12, 'local.gfx.f20': 14,
+               'local.gfx.f21': 11, 'local.gfx.f22': 15}
+COLOURS = {S(k): v for k, v in GFX_COLOURS.items()}
+COLOURS.update({S('local.hero.frame'): HERO_COLOUR, S('local.hero.old'): HERO_COLOUR})
+COLOUR_NOTE = ('fixed per figure, never read from the screen: the hero dark white (7), every other graphic one colour '
+               '(the table in nexclash/sir_fred.py, GFX_COLOURS); 1-pixel gaps (lines) and the 1-pixel outline (up, down, '
+               'left, right) black (the asm\'s LINE_INK, OUTL_INK); wider gaps see-through')
+
+
+def colour(de):
+    """The palette offset of a figure drawn from graphic address de (fixed: never the screen's)."""
+    return COLOURS.get(de, OTHER_COLOUR)
+
+
+def solid(fig):
+    """{(x, y)} figure pixels -> the solid shape: the figure and its lines, the pixels with a figure pixel on both
+    sides (left and right, or above and below). Wider gaps (between the legs) stay see-through (owner, 2026-12-22)."""
+    fig = set(fig)
+    near = {(x + dx, y + dy) for x, y in fig for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))} - fig
+    return fig | {(x, y) for x, y in near if {(x - 1, y), (x + 1, y)} <= fig or {(x, y - 1), (x, y + 1)} <= fig}
+
+
+def ring4(shape):
+    """The 1-pixel outline of a shape: pixels not in it directly above, below, left or right of one of its pixels
+    (never diagonal; owner 2026-12-22)."""
+    return {(x + dx, y + dy) for x, y in shape for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))} - set(shape)
 
 
 def load_profile():
@@ -91,11 +125,13 @@ class Patch:
         self.page = bytes(page)
         st = bytearray(0x2000)
         st[PCODE:PCODE + len(self.page_code)] = self.page_code
-        for j in range(4):              # the pattern build's tables: byte j of 8 pixels, ink nibbles 1 / mask nibbles 0xF
+        for j in range(4):              # the pattern build's tables: byte j of 8 pixels, nibbles 1 / 2 / 3
             for b in range(256):
                 hi, lo = b >> (7 - 2 * j) & 1, b >> (6 - 2 * j) & 1
-                st[T1 + 256 * j + b] = hi << 4 | lo
-                st[TF + 256 * j + b] = hi * 0xF0 | lo * 0x0F
+                for t, n in ((T1, 1), (T2, 2), (T3, 3)):
+                    st[t + 256 * j + b] = (hi << 4 | lo) * n
+        colt = b''.join(bytes((a & 0xFF, a >> 8, c)) for a, c in sorted(COLOURS.items())) + bytes((0, 0, OTHER_COLOUR))
+        st[COLT:COLT + len(colt)] = colt
         self.state0 = bytes(st)
         self.sites = []
         for a, (sym, n, _k) in HK.items():
@@ -240,7 +276,7 @@ class Model:
     """The figures the build shows, as the XOR toggles them (independent of the hooks' cache and sprite order)."""
 
     def __init__(self):
-        self.live = []                  # [x, y, rows, image, palette offset, attributes when it appeared, leaving]
+        self.live = []                  # [x, y, rows, image, palette offset, graphic address, leaving]
         self.overflow = self.big = 0
 
     def copy(self):
@@ -256,14 +292,7 @@ class Model:
             return None
         return (x, y, rows, bytes(get((de + i) & 0xFFFF) for i in range(2 * rows)))
 
-    def cell(self, get, x, y, rows):
-        cx = ((x + 8) & 0xFF) >> 3
-        r = y + rows // 2
-        if r >= 192:
-            r = 191
-        return get(ATTR0 + (r & 0xF8) * 4 + cx)
-
-    def tog(self, get, s):
+    def tog(self, get, s, de):
         if s is None or not any(s[3]):
             return
         for e in self.live:
@@ -273,9 +302,7 @@ class Model:
         if len(self.live) >= NLIVE:
             self.overflow += 1
             return
-        a = self.cell(get, s[0], s[1], s[2])
-        att = bytes(get(ATTR0 + i) for i in range(hwaddr.ATTR_SIZE))
-        self.live.append([s[0], s[1], s[2], s[3], (a & 7) + (8 if a & 0x40 else 0), att, False])
+        self.live.append([s[0], s[1], s[2], s[3], colour(de), de, False])
 
     def fronts(self, get, R):
         """At the mover's entry: True when the call draws a shown figure again where it is and it is not the last."""
@@ -294,25 +321,27 @@ class Model:
                     self.live.append(self.live.pop(i))
                     break
             return True
-        self.tog(get, n)
-        self.tog(get, o)
+        self.tog(get, n, R[5] | R[4] << 8)
+        self.tog(get, o, R[21] | R[20] << 8)
         self.live = [e for e in self.live if not e[6]]
         return False
 
     def expected(self, outline=True):
         out = {}
-        for x, y, rows, img, pal, att, _l in self.live:
+        for x, y, rows, img, pal, _de, _l in self.live:
             fig = set()
             for r in range(rows):
                 w = img[2 * r] << 8 | img[2 * r + 1]
                 for c in range(16):
                     if w & (TOPBIT >> c):
                         fig.add((x + c, y + r))
+            sol = solid(fig)
             if outline:
-                for p in figoutline.outline(fig):    # the paper of the colour cell the pixel lies in (clamped)
-                    a = att[min(max(p[1] >> 3, 0), 23) * 32 + min(max(p[0] >> 3, 0), 31)]
-                    out[p] = (pal, 8 + (a >> 3 & 7))
-            for p in fig:
+                for p in ring4(sol):            # the outline: index 3 (OUTL_INK)
+                    out[p] = (pal, 3)
+            for p in sol - fig:                 # the figure's 1-pixel gaps (lines): index 2 (LINE_INK)
+                out[p] = (pal, 2)
+            for p in fig:                       # the figure's own pixels: index 1, its fixed colour
                 out[p] = (pal, 1)
         return out
 
@@ -546,6 +575,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
             h.ft = h.fn = 0
             h.worst = (0, 0, 0)
             h.fpat = h.wpat = 0
+            h.cols = {}                 # graphic address -> the palette offsets the hooks gave its figures
 
         def get(h, a):
             m = h.sim.memory
@@ -611,6 +641,18 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
             h.fn += 1
             for k in fl:
                 h.fail('%s: %s' % (kind, k))
+            pg = h.ns.page                      # one colour a figure, the hero dark white (owner 2026-12-22)
+            for i in range(min(pg[V_N], NLIVE)):
+                e = LIVE0 + 8 * i
+                de, pal = pg[e + 6] | pg[e + 7] << 8, pg[e + 4]
+                seen = h.cols.setdefault(de, set())
+                if pal not in seen:
+                    seen.add(pal)
+                    if len(seen) > 1:
+                        h.fail('figure colour changes between moments', ('%04X' % de, sorted(seen)))
+                if de in (S('local.hero.frame'), S('local.hero.old')) and pal != HERO_COLOUR:
+                    h.fail('the hero not dark white', (pal,))
+            c['figure colours checked'] += min(pg[V_N], NLIVE)
 
     hk = H()
     play_rzx(rzx_path, hk, stop=stop)
@@ -647,7 +689,7 @@ def unit_tests(patch, states, outline=True):
             for fresh in (False, True):
                 get = mem.__getitem__
                 ns = NextState(patch, speed) if fresh else ns0.copy(patch)
-                ns.page[PCODE:KEYS0] = patch.state0[PCODE:KEYS0]  # the replay's state (keys too), this build's code and tables
+                ns.page[PCODE:TEND] = patch.state0[PCODE:TEND]  # the replay's state, this build's code and tables
                 ns.nr[hwaddr.NR_TURBO] = speed
                 model = Model() if fresh else m0.copy()
                 fl, _k, _t, _v = event(patch, pc, get, R, ns, model, alt, psite, outline)
@@ -665,9 +707,10 @@ NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by 
     ('a figure drawn again not brought to the front', 'neg_front', b'\0\0'),
     ('speed left at 28 MHz', 'neg_spd', b'\xf1\0\0\0'),
     ('R not put back (the game reads R)', 'neg_r', b'\0\0'),
-    ('palette offset from the paper bits', 'neg_ink', b'\xe6\x38'),
+    ('colour changes between moments (the palette offset from R, not the graphic)', 'neg_col', b'\xed\x5f\0'),
     ('the cache ignores the image bytes', 'neg_cache', b'\0\0'),
-    ('the cache ignores the papers under the square', 'neg_key', b'\0\0'),
+    ('diagonal outline pixel (the row above spread sideways)', 'neg_diag', b'\xdd\xb6\xfe'),
+    ('outline 2 px (the row two below)', 'neg_thick', b'\xdd\xb6\x07'),
     ('NextReg selection not put back to 7', 'neg_sel', b'\x3e\x56'),
 )
 
