@@ -3,7 +3,7 @@
 Techniques: `patch.xor-overlay-keep-ula`, `patch.virtual-read`
 
 ## Next session
-Stage: B2 done (2026-12-21, pattern pool and palette offsets); default release Beta. Start with: the figure outline as an NXC option, on by default, from the shared outline module once it is on main (not on main at this stage); then the speed revisit below.
+Stage: B2 done (2026-12-21, pattern pool, palette offsets, speed round 2); Beta. Next: the figure outline as an NXC option, on by default, once the shared outline module is on main; then the speed revisit below.
 
 ## Snapshot and start (0b)
 48K; PC 53307 (0xD03B); IM 1, DI, I = 0x3F; up to 32 bytes below the interrupted SP; border 0. Plain: game.nex: tail restore at 0x5B00 since B2 (B1 had it at 0x5EE4, which the walking read reads at frame 16,278); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -25,7 +25,7 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - observed: other screen writers: 0xC9EF (39,310), 0xD58E (22,928), 0xD581 (2,866), 0xC9D5 (2,930) writes.
 - observed: a reader that is not a plotter: 0xD8FF read 177 screen bytes in 15,000 frames, and also the printer buffer and system-variable area (0x5B13, 0x5B90, 0x5BD9, 0x5C2F, ...) before any write: an address that walks through memory, not a screen reader.
 - observed: pacing frame-wait; 12,422 interrupts accepted in 15,001 frames (IM 2 handler at 0xFDFD for 12,418), 3 handlers did not return before the next interrupt; the handler uses the alternate set, AF' and up to 32 bytes of stack; R is not read by the game (exec.game_reads_r false).
-- observed: self-modifying code: 87 bytes of run instructions written during play (51 opcode, 36 operand), including 0xD956+1 and 0xD958+1 in the painter (set by 0xD94C, 0xD91F) and 0xD9F4+1, 0xD9F7+1/2 in the plotter path.
+- observed: self-modifying code: 87 run bytes written in play (51 opcode, 36 operand), including the painter's 0xD956+1 / 0xD958+1 and the plotter's 0xD9F4+1, 0xD9F7+1/2.
 - observed: clash measure 26.2% of frames show a cell repainted over another ink's pixels (worst 179 cells in a frame).
 - inferred: 0xD8FF is the random routine's read: if it reads painted cells, dropping the paint changes the play.
 - measured at A1 over the whole recording: the 5 open painter sites are reached (771, 810, 728, 104, 104 calls); the walking read sees painted attributes (20 of 57 attribute reads) and plotter-changed pixels (336 of 499 pixel reads).
@@ -41,7 +41,7 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 ## B2 earlier rounds (2026-12-20 / 21, Claude claude-opus-5-5)
 - First full verifier (2026-12-20): whole recording IDENTICAL. Figure-slot leak causes, measured: plots by interrupts inside another hook's span skipped by the verifier (4,552), 20 slots below the peak of 24 open figures (3 need more than 2 sprites, 41 sprites at most), the 0xD9A7 entry with no shape. A parity count on the original finds no non-XOR writer inside an open figure: no writer hook frees slots. 0xDB41-0xDB4D is the 24 px plotter's own XOR store.
 - Fixed then: table of 6 big slots (6 sprites) and 26 small (2 sprites), a small figure takes a small slot first; local.plot.e32x16 (0xD9A7, 32 x 16, two sprite columns, first at frame 38,476); the walker reads the live byte first (it read its own pushes below SP); isolated events run with the interrupt-accept window off; both builds use the tail restore (patch.tail-restore), as the walker reads the tail's old place 0x5EFE at frame 16,278.
-- 0xD6B8 (ADD A,(HL) in font bytes, frames 43,766 and 44,437, HL = 0x5959): both colour reads outside the hooks see the original's byte; not hooked, a risk only where a painted cell is read there.
+- 0xD6B8 (ADD A,(HL) in font bytes, frames 43,766 and 44,437): its colour reads see the original's byte; not hooked.
 - Hook speed rewrite (the owner said "Unpark, 28 MHz"): e_paint, e_vread and e_fig at 28 MHz (HLIB_SPEED_IN_SP / OUT_SP), the caller's speed written back with interrupts still off; a 1 KB byte-to-pattern table; pace 0.81 / 0.82 -> 0.84 / 0.86. A per-call switch on 40 T hooks costs more than it saves (lesson hook-call-overhead-at-28mhz).
 - Pace window (the owner said "Unpark, pad it"): the painter 0xD91A (attr.writer JP w_paint), the RLE colour draw (local.rle.attrs JP w_rleat) and the whole-screen draw (local.screen.draw JP e_cls) each run whole at 28 MHz with interrupts off in one window, padded (wpad) to the original's 3.5 MHz time (painter: 466 + clips + rows x (57 + 62 x columns) T; decoder: elapsed x K_DEC) less the pace debt. An interrupt due inside a window is taken at a poll by a HALT at the game's speed (int_take); isr_in holds the window's time while the handler runs (verifier event iff28).
 - Look failure (owner, 2026-12-21, on bulk_m2_flip): "the dinosaur seems to xor or somethign with a character. it doesn't look correct in the bulk_m2_flip gif . Here, the man is behind the dinosaur, the dinosaur should have the mask surrounding it". Then "same issue here" (a lone dinosaur, one crop solid, one broken), then "the bulk_m1_flip seems to be the most correct - the issue i think may be that the sprites are efaulting to see through, default shouldn't be see through". Fix: every figure sprite is opaque inside the figure's outline (each graphic row's span from its first to its last ink pixel): ink pixels nibble 1, the rest of the span nibble 2 + paper (the figure's majority colour cell), only pixels outside the span transparent; the front figure (the lower one on the screen) gets the higher sprite ids, so it hides the one behind; a cache hit only when the slot's patterns hold the same entry, graphic AND paper. m1 is the reference.
@@ -60,7 +60,8 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - Pattern pool keyed by graphic and plotter entry (a pattern depends only on the graphic): 6 entries of 6 patterns (figures of 3 to 6 sprites) and 42 of 2 (patterns 0-119); a hit shows a figure with no upload; a miss takes the class's next entry with no figure on it (round robin). Over 1,500 frames 975 of 1,373 shows are pool hits (71 %); the recording has 176 graphics, at most 19 on screen at once. Split chosen by replaying the recorded show / hide order: 6 + 42 uploads 12,700 patterns, 8 + 39 14,500.
 - Also: the toggle searches the depth list's x bytes (CPIR) first; one colour count pass; MUL for the painter's row term and the divide by 14.
 - Hand-over poll: a countdown of cells and stores to the band before the frame interrupt (6 a line to the band's start, 255 at most) replaces a poll every 8 painter cells and every decoder store (interrupts taken over 1,500 frames: 1,285; original 1,358; before 1,241).
-- Pace (simulator, no keys / K:LEFT,K:FIRE): 0.84 / 0.85 at the start of this stage, 0.96 / 0.95 after (2,802 of 2,930 passes, 4,004 of 4,229). Handler wall T a call 24,792 -> 21,786 (original 18,821).
+- Pace (simulator, no keys / K:LEFT,K:FIRE): 0.84 / 0.85 -> 0.96 / 0.947 (2,802 of 2,930, 4,004 of 4,229).
+- Speed round 2 (2026-12-21): lost frame interrupts were the deficit: over 1,500 frames 249 against the original's 198, 80 of them in the plotter (0xDA00-0xDA70, original 35): the figure hook lengthens handlers that already end near the next frame. (figure work off: 0.98). Cut the hook's time in the handler: one line reading at each end for its debt (no hold can come in the handler), the colour count steps rows by 32, a 2-byte row's mask in one step. Pace 0.96 / 0.96 (2,810 of 2,930, 4,070 of 4,229).
 - Verifier: the sprite palette modelled (NR 0x40 / 0x41 / 0x43), each pixel's nibble AND colour checked; negative "pattern pool: a miss not uploaded" replaces the cache one.
 - Tried and dropped: keeping the game's AF in AF' across the painter cell's poll count (the verifier compares AF' and failed it at frame 715).
 - Fixed (whole recording, frame 13,041): a placement that ran past id 127 part way through moving the later slots compacted the list but hid only up to the old highest id, so the ids the moves had just written (125, 126) stayed shown (9,694 checks failed). Fixed: the compaction first raises the highest id to the moves' end.
@@ -79,7 +80,7 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - Design asks: effects, see-through, outlines, colour none
 - Pending to B1/B2 (unproven here): the hidden copy's address (never written by the game); the painter's callers' colour per figure type; 0xB73A, 0xBCC8, 0xBEEF also appear as return sites of 0xD91A (a call through another routine), to read at B1; no bullets or explosions were identified at A1.
 - Approved by standing answers of 2026-12-19 (sha256 0fdb1ef8e4a3320b4e92fe04cd83fa6c8f5aada9cea8b7fa62a7cc40a7c2ce03): 2026-12-19, "your list is good"
-- Speed revisit: 2026-12-21, pace 0.95 (simulator) is below 1.00 of the original: it passes the 0.95 minimum, but the hooks are to be made faster when next open; measured 0.96 no keys (2,802 of 2,930 passes) / 0.947 K:LEFT,K:FIRE (4,004 of 4,229), up from 0.84 / 0.85; the bulk look gate parks below 0.95 unrounded, so the K:LEFT,K:FIRE run is 14 passes short; what is left: the shared pace library's beam reads (hlib_line, hlib_since_c, hlib_now: about 380 T a pass) and the figure hook's 3.5 MHz entry
+- Speed revisit: 2026-12-21, pace 0.96 (simulator) is below 1.00 of the original: it passes the 0.95 minimum, but the hooks are to be made faster when next open; left: the figure hook's 3.5 MHz entry (about 150 T a call) and its sprite placement
 
 ## Lessons
 - [none: the first design measure (reader census over the whole recording) worked; nothing was tried that failed] failed: none
@@ -97,6 +98,7 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - [kb lesson.poll-countdown-to-band: a poll count from the beam] worked: a count of cells to the band before the interrupt, set by each poll, replaced polling every 8 cells and every store
 - [kb lesson.af-alternate-is-compared: AF' as a free register in a hook] failed: the verifier compares AF'; a hook that leaves the game's AF in AF' fails although the game never reads it there
 - [local: lesson.sjasmplus-local-labels-in-low-room] worked: the figure helpers moved into the free room before the scratch key (0x003B-0x00FF) with a DS guard; the assembler warns, not fails, when a block runs backwards
+- [kb lesson.frame-overrun-lost-interrupts] worked: where interrupts are lost (IFF off at a frame start), beside the pace: the figure hook in the handler, not the windows.
 
 ## Friction
 - reuse: [none: no other game's notes read]
@@ -108,10 +110,10 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - retries: [local: cause verifier-mistake, the record's sprite MD5 left unstamped] B2 pool stage, a stage check counted as attempt 1 of 2 because the record's sprite MD5 was not updated and re-stamped before the check; then the whole recording failed at frame 13,041 (placement past id 127, fixed) before the stamp passed]
 - environment: [none: no workaround; the per-call 28 MHz switch gave little (0.81 -> 0.82): the pace report's plan names "28 MHz throughout" first for hooks whose cost is the switch itself]
 - environment: [none: B2 second unpark, the unpark reset the counter text to "attempt 1 of 2" although one attempt was left]
-- environment: [none: a verify of an event that HALTs for the learning wait never ends (13 min); the unit pages now start learned]
+- environment: [none: a verify of an event that HALTs for the learning wait never ended; the unit pages start learned]
 - environment: [none: the 0x0100-0x0300 block ran backwards (warning only) when the helpers grew; moved to the low room]
 - environment: [none: the outline module is not on main yet; the figure outline option waits for it]
-- environment: [none: the stage check prints the pace as 0.95 and the notes line says it passes the 0.95 minimum, but the bulk look parks on 0.947 below 0.95]
+- environment: [none: the pace prints as 0.95 while the bulk look parks on 0.947]
 - hand-rolled: [local: B1, a slot-leak probe (FigModel toggle log) in the run folder; the shared access scan answered the pixel writers]
 - hand-rolled: [local: B2, parity probe (non-XOR writes inside open figures, peak open keys and sprites), a trace of 0xD6B8, a key-read trace for the pace start keys; all in the run folder]
 - hand-rolled: [local: no shared command] the whole-recording reader/painter-site census: about 60 lines on simrun hooks, run folder only

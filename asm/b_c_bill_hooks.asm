@@ -66,7 +66,8 @@ V_R1    EQU 0x0028              ; not-address: SHPAGE: box: last cell row
 V_C0    EQU 0x0029              ; not-address: SHPAGE: box: first cell column
 V_C1    EQU 0x002A              ; not-address: SHPAGE: box: last cell column
 V_CW    EQU 0x002B              ; not-address: SHPAGE: cells a row of the figure's box
-V_M     EQU 0x002C              ; not-address: SHPAGE: free (was a graphic row's mask bytes, now MBUF)
+V_FL    EQU 0x002C              ; not-address: SHPAGE: the figure hook's line at its open (2 bytes)
+V_FP    EQU 0x002E              ; not-address: SHPAGE: the colour count's first hidden cell (2 bytes)
 V_PB    EQU 0x0030              ; not-address: SHPAGE: the new figure's first pattern (its pool entry's)
 V_CL    EQU 0x0031              ; not-address: SHPAGE: the pool class's first entry
 V_CN    EQU 0x0032              ; not-address: SHPAGE: the pool class's entries
@@ -84,6 +85,7 @@ V_C     EQU 0x010C              ; not-address: scratch: sprite columns of the fi
 V_N     EQU 0x010D              ; not-address: scratch: sprites of the slot (2 or 6)
 V_COL   EQU 0x010E              ; not-address: scratch: column of sprite V_K (0 or 1)
 V_BR    EQU 0x010F              ; not-address: scratch: block row of sprite V_K (16 lines each)
+V_RN    EQU 0x0110              ; not-address: scratch: the colour count's rows left
 V_WT    EQU 0x0112              ; not-address: SHPAGE: the window's target at its wait (2 bytes, 1/16 lines)
 V_I     EQU 0x0114              ; not-address: scratch: the new slot's place in the depth list
 ORD     EQU 0x0140              ; not-address: SHPAGE: the depth list (slots, back first)
@@ -501,8 +503,7 @@ e_fig:  push af
         ld l,a
         ld (KEY+2),hl           ; the graphic
         call toggle
-        ld a,FIG_FIX
-        call hlib_debt_close
+        call f_close
         nextreg MMU0,ROMPG
         pop hl
         pop de
@@ -620,13 +621,28 @@ wslot:  push bc
         ds 0x0100-$,0           ; not-address: the helpers end before the scratch key (assembly fails past it)
         ds 0x0300-$,0           ; not-address: scratch, the depth list, the figure table (all zero at start)
 
-; f_open: the figure hook's debt window opens. DE, HL kept; AF, BC lost.
-f_open: push de
-        push hl
-        call hlib_debt_open
+; f_open / f_close: the figure hook's time to the pace debt. It runs in the game's interrupt handler (interrupts off,
+; no hold or resume can come between), so one line reading at each end: debt += 16 x lines + FIG_FIX (its 3.5 MHz
+; entry and exit). f_open: DE, HL kept; AF, BC lost. f_close: AF, BC, DE, HL lost.
+f_open: push hl
+        call hlib_line          ; DE kept
+        ld (V_FL),hl
         pop hl
-        pop de
         ret
+f_close: call hlib_line
+        ld de,(V_FL)
+        or a
+        sbc hl,de
+        jr nc,fcl_p
+        ld de,HLIB_PACE_NL
+        add hl,de
+fcl_p:  add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl               ; sixteenths (under a frame: no overflow)
+        ld de,FIG_FIX
+        add hl,de
+        jp hlib_debt_add
 
 ; isr_hold: the hold starts; V_PLO = the line the handler started at - 2 - L_NEAR (the band: V_PLO .. V_PLO + L_NEAR).
 ; AF, BC, DE, HL lost.
@@ -1617,9 +1633,9 @@ fc_c1:  sub c
         inc a
         ld (V_CW),a             ; cells a row
         ld c,0                  ; C = the best count
-        ld a,(V_R0)
-fc_row: push af
-        call fc_at              ; HL = the row's first hidden cell, B = cells, D = CNT's page
+        call fc_rows            ; V_RN = rows; HL = the first row's first hidden cell, B = cells, D = CNT's page
+        ld (V_FP),hl
+fc_row: push hl
 fc_cel: ld a,(hl)
         and 0x7F                ; not-address: flash off
         or CNT&0xFF             ; CNT + attribute (CNT's low byte 0x80, the attribute under 0x80)
@@ -1636,14 +1652,12 @@ fc_cel: ld a,(hl)
         ld (V_BEST),a
 fc_nx:  inc hl
         djnz fc_cel
-        pop af
-        ld hl,V_R1
-        cp (hl)
-        inc a
-        jr c,fc_row
-        ld a,(V_R0)             ; the counts back to zero
-fc_zr:  push af
-        call fc_at
+        pop hl
+        call fc_next
+        jr nz,fc_row
+        call fc_rows            ; the counts back to zero
+        ld hl,(V_FP)
+fc_zr:  push hl
 fc_z:   ld a,(hl)
         and 0x7F                ; not-address: flash off
         or CNT&0xFF
@@ -1652,11 +1666,30 @@ fc_z:   ld a,(hl)
         ld (de),a
         inc hl
         djnz fc_z
-        pop af
-        ld hl,V_R1
-        cp (hl)
+        pop hl
+        call fc_next
+        jr nz,fc_zr
+        ret
+; fc_rows: V_RN = the box's rows (V_R1 - V_R0 + 1); fc_at for row V_R0. AF lost.
+fc_rows: ld a,(V_R0)
+        ld b,a
+        ld a,(V_R1)
+        sub b
         inc a
-        jr c,fc_zr
+        ld (V_RN),a
+        ld a,b
+        jr fc_at
+; fc_next: HL = a row's first cell -> the next row's, B = cells; Z when no row is left. AF lost.
+fc_next: ld a,l
+        add a,32                ; not-address: cells a row
+        ld l,a
+        jr nc,fn_h
+        inc h
+fn_h:   ld a,(V_CW)
+        ld b,a
+        ld a,(V_RN)
+        dec a
+        ld (V_RN),a
         ret
 ; fc_at: A = cell row -> HL = its hidden cell at column V_C0, B = V_CW, D = CNT's high byte. AF lost.
 fc_at:  ld l,a
@@ -1911,7 +1944,60 @@ up_z:   out (PATP),a
 
 ; rowmask: HL = a graphic row, (V_W) bytes -> (DE)[i] = the row's span (its first to its last ink pixel) AND NOT the
 ; ink. BC, DE, HL, IX kept; AF lost. (m OR ink) XOR ink = m AND NOT ink: no register to spare for the complement.
-rowmask: push bc
+rowmask: ld a,(V_W)
+        cp 2                    ; not-address: 16 px rows: the span from the two bytes at once
+        jr nz,rm_gen
+        push bc
+        push hl
+        ld b,(hl)
+        inc hl
+        ld c,(hl)               ; B, C = the row's two bytes
+        ld h,LFILL>>8
+        ld a,b
+        or a
+        jr z,r2_0               ; no ink in the first byte
+        ld l,b
+        ld a,(hl)               ; the first byte from its first ink pixel
+        inc h                   ; RFILL
+        inc c
+        dec c
+        jr nz,r2_b
+        and (hl)                ; ink only in the first byte: both fills
+        or b
+        xor b
+        ld (de),a
+        inc de
+        xor a
+        ld (de),a
+        dec de
+        jr r2_x
+r2_b:   or b
+        xor b
+        ld (de),a
+        ld l,c
+        ld a,(hl)               ; the second byte up to its last ink pixel
+        or c
+        xor c
+        inc de
+        ld (de),a
+        dec de
+        jr r2_x
+r2_0:   ld (de),a               ; A = 0: no span in the first byte
+        or c
+        jr z,r2_z
+        ld l,c
+        ld a,(hl)
+        inc h
+        and (hl)                ; ink only in the second byte: both fills
+        or c
+        xor c
+r2_z:   inc de
+        ld (de),a
+        dec de
+r2_x:   pop hl
+        pop bc
+        ret
+rm_gen: push bc
         push ix
         push de
         push hl
