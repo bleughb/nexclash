@@ -142,10 +142,11 @@ NEGATED = re.compile(r'(?i)\b(?:no|none|without|not|never|nor|free of|lacks?|zer
 def hint_text(text):
     """The notes text the hint words are looked for in: without the `Design asks` and `Rejected:` parts (they name asks and
     cards on purpose), dotted card ids (patch.outline-x), code spans, and negated mentions ("no outlines", "without bullets",
-    "outline-free"), and a `Sprite look:` line: only a word that says the game HAS the thing parks it."""
+    "outline-free"), a `Sprite look:` line and the `Figure outline:` line BULK.md asks for (the NXC option's setting, not an
+    ask): only a word that says the game HAS the thing parks it."""
     out = []
     for line in (text or '').splitlines():
-        if re.match(r'\s*[-*]\s*(?:Design asks|Sprite look):', line):   # Sprite look: the owner's opaque rule in words (A176)
+        if re.match(r'\s*[-*]\s*(?:Design asks|Sprite look|Figure outlines?):', line, re.I):   # Sprite look: owner's opaque rule (A176)
             continue
         line = line.split('Rejected:')[0]
         line = re.sub(r'`[^`]*`', ' ', line)
@@ -168,7 +169,7 @@ def questions(notes, answers):
     scan = hint_text(section(notes, 'Observations') + '\n' + section(notes, 'Patch plan'))
     for a, pat in sorted(HINTS.items()):
         m = re.search(pat, scan, re.I)
-        if m and a not in asks:
+        if m and a not in asks and ASKS[a] not in keys:     # a keyed standing answer ("Outlines: no") already answers it
             line = next(x for x in scan.splitlines() if re.search(pat, x, re.I)).strip()
             out.append('%s: the notes say "%s" (in: %s) but `Design asks` does not list %s. If the game has it, add %s to `- Design '
                        'asks:`; if it does not, say so in words the check skips ("no %s", "without %s") or drop the word'
@@ -544,7 +545,7 @@ def _cell_ink(scr, cx, cy):
     return any(scr[(((cy * 8 + r) & 0xC0) << 5) | (((cy * 8 + r) & 7) << 8) | (((cy * 8 + r) & 0x38) << 2) | cx] for r in range(8))
 
 
-OWN_INK = 0.5                # share of a sprite figure's pixels over the build's own ULA ink: its game drew that figure there
+OWN_INK = 0.5                # share of a sprite figure's ink pixels over the build's own ULA ink: its game drew that figure there
 
 
 def left_behind(before_scr, layer, after_scr=None):
@@ -552,19 +553,34 @@ def left_behind(before_scr, layer, after_scr=None):
     went. A figure over its own game's ink on the build's screen (after_scr: OWN_INK or more of its pixels inked, where the
     original's cells hold none) is no left-over: the build's game drew that figure there, so the two moments are out of step
     (the game flow shifted: random numbers stirred by other timing) and it is judged against the build's own screen. A stale
-    sprite has no ink of its game under it and is still caught. -> [(x, y) of each, its top-left pixel]; .resynced: the
-    figures judged against the build's own screen."""
+    sprite has no ink of its game under it and is still caught. The share is taken over the figure's ink pixels only (those
+    not in the paper colour of the build's cell under them): a whole-tile opaque sprite is mostly paper, and its paper pixels
+    say nothing about the ink under it. Paper pixels over the build's ink count against it (a sprite cannot hide its figure
+    behind the build's ink). -> [(x, y) of each, its top-left pixel]; .resynced: the figures judged against the build's own
+    screen."""
     out = _Found()
     out.resynced = []
     for part in _parts(layer):
         on = [p for p in part if _on(p)]
         cells = {(x >> 3, y >> 3) for x, y in on}
         if cells and not any(_cell_ink(before_scr, cx, cy) for cx, cy in cells):
-            if after_scr is not None and sum(_bit(after_scr, x, y) for x, y in on) >= OWN_INK * len(on):
+            if after_scr is not None and own_ink(after_scr, layer, on) >= OWN_INK:
                 out.resynced.append(min(part))
             else:
                 out.append(min(part))
     return out
+
+
+def own_ink(after_scr, layer, on):
+    """Share of a figure's ink pixels (sprite colour other than the paper of the build's cell under it) that sit over the build's
+    own ULA ink, less its paper pixels that sit over that ink; 0.0 when the figure has no ink pixel."""
+    ink = [p for p in on if colour_class(tuple(layer[p])) != _paper(after_scr, p[0], p[1])]
+    if not ink:
+        return 0.0
+    mine = set(ink)
+    hit = sum(_bit(after_scr, x, y) for x, y in ink)
+    hid = sum(_bit(after_scr, x, y) for x, y in on if (x, y) not in mine)
+    return (hit - hid) / float(len(ink))
 
 
 def hidden_figures(after_scr, layer, std=None):
@@ -945,6 +961,8 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     from nexclash import bank128, looksbs, pacerun
     from nexclash.simrun import parse_keys
     from skoolkit.snapshot import Snapshot
+    if isinstance(at, str):                      # a notes address ('0x8714'): as text it was never counted (0 passes)
+        at = pacerun.addr(at)
     snap = Snapshot.get(str(snapshot))
     frames = frames or pacerun.FRAMES
     start = pacerun.start_keys(start)
@@ -1386,7 +1404,7 @@ def title_again(restart=RESTART, frames=600):
         sk.Snapshot.get = keep[2]
 
 
-def held_menu(start='20-300:1', frames=400):
+def held_menu(start='20-300:1', frames=400, at=0x9000):
     """selfcheck: capture() of a made-up game whose menu needs 1 held for 100 frames in a row (a release starts the count
     again); then each pass paints the attributes with its pass count. -> shots."""
     from nexclash import pacerun
@@ -1410,7 +1428,7 @@ def held_menu(start='20-300:1', frames=400):
     globals()['booted'] = lambda nex, pc: (game(), st, SpriteTap(None, st))
     sk.Snapshot.get = staticmethod(lambda p: type('S', (), {'pc': 0x8000, 'tstates': 0})())
     try:
-        return capture('game.z80', None, 'game_sprites.nex', start, [], frames=frames, at=0x9000, controls=(), restart=0)
+        return capture('game.z80', None, 'game_sprites.nex', start, [], frames=frames, at=at, controls=(), restart=0)
     finally:
         pacerun.original_sim, globals()['booted'] = keep[0], keep[1]
         sk.Snapshot.get = keep[2]
@@ -1467,8 +1485,11 @@ def selfcheck():
     want(q == [], 'a game with nothing to ask parked: %r %r' % (q, why))
     q, _ = questions(notes.replace('- Chosen', '- Design asks: effects, outlines\n- Chosen'), a)
     want(q and len(q) == 1 and q[0].startswith('outlines'), 'an ask with no standing answer did not park: %r' % q)
-    q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter and the bullets').replace('- Chosen', '- Design asks: none\n- Chosen'), a)
+    bare = dict(a, keys={})                              # no standing answer for effects or outlines
+    q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter and the bullets').replace('- Chosen', '- Design asks: none\n- Chosen'), bare)
     want(q and 'bullets' in q[0], 'an undeclared effect in the notes did not park: %r' % q)
+    q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter and the bullets').replace('- Chosen', '- Design asks: none\n- Chosen'), a)
+    want(q == [], 'an effect the keyed standing answer (Effects) covers parked: %r' % q)
     for said in ('the game has no bullets', 'outline-free figures', 'without outlines or particles', 'card patch.outline-sprites',
                  '`outline`', 'a plotter. Rejected: patch.beam-chase (bullets drawn by the ULA)'):
         q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter; ' + said).replace('- Chosen', '- Design asks: none\n- Chosen'), a)
@@ -1479,6 +1500,21 @@ def selfcheck():
     q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter; no score but outlines round each figure').replace(
         '- Chosen', '- Design asks: none\n- Chosen'), a)
     want(q and 'outlines' in q[0] and 'Design asks' in q[0], 'a real outline mention did not park: %r' % q)
+    # the `- Figure outline:` line BULK.md asks for, and the original's own outlines described, under "Outlines: no": no park
+    # (H5 fault 2026-12-21: the required line parked every bulk game that wrote it); a real outline ask with no answer parks
+    no = dict(a, keys=dict(a['keys'], Outlines='no'))
+    fig = notes.replace('- observed: a plotter', '- observed: a plotter; the original draws a black outline round each figure').replace(
+        '- Chosen', '- Design asks: none\n- Figure outline: mask: the mask gives the paper-colour surround\n- Chosen')
+    q, _ = questions(fig, no)
+    want(q == [], 'the Figure outline line or the original\'s outlines parked under "Outlines: no": %r' % q)
+    q, _ = questions(fig.replace('the original draws a black outline round each figure', 'no outline here'), a)
+    want(q == [], 'a `- Figure outline:` line parked with no outline mention elsewhere: %r' % q)
+    q, _ = questions(fig, a)
+    want(q and q[0].startswith('outlines') and 'Figure outline:' not in q[0], 'an outline mention with no standing answer did not '
+         'park, or parked on the Figure outline line: %r' % q)
+    q, _ = questions(fig.replace('- Design asks: none', '- Design asks: outlines'), a)
+    want(q and q[0].startswith('outlines') and 'standing answers say nothing' in q[0], 'a design asking for outlines with no '
+         'standing answer did not park: %r' % q)
     q, _ = questions(notes.replace('- Chosen', '- Design asks: none\n- Question: is the boss a sprite?\n- Chosen'), a)
     want(q == ['question: is the boss a sprite?'], 'a Question line did not park: %r' % q)
     rec = put_record(notes, a)
@@ -1606,6 +1642,24 @@ def selfcheck():
          and judge_items([sshot], 1.0, a)[0]['e'] and not judge_items([mshot], 1.0, a)[0]['e']
          and any('out of step' in x for x in judge_items([mshot], 1.0, a)[1]),
          'item e after a timing shift: stale %r, shifted %r' % (stale, moved))
+    # e with a whole-tile opaque sprite (16x16, mostly paper pixels) over the build's own sparse unit tile after a timing
+    # divergence: judged on its ink pixels, so it is the build's own figure; the same sprite over a blank cell of the build's
+    # screen, or with its paper over the build's ink, is still left behind
+    dots = [(96 + i, 96 + i) for i in range(16)] + [(111 - i, 96 + i) for i in range(16)]
+    tile = {(x, y): (205, 205, 0) if (x, y) in dots else (0, 0, 0) for x in range(96, 112) for y in range(96, 112)}
+    unit_attr = bytearray(blank)
+    for cy in (12, 13):
+        for cx in (12, 13):
+            unit_attr[6144 + cy * 32 + cx] = 0x06            # paper 0, ink 6: the unit tile's own attribute
+    own = bytearray(unit_attr)
+    for x, y in dots:
+        own[((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | (x >> 3)] |= 0x80 >> (x & 7)
+    on_own, on_blank = left_behind(blank, tile, bytes(own)), left_behind(blank, tile, bytes(unit_attr))
+    under_ink = left_behind(blank, tile, _inked(bytes(unit_attr), 12, 12, 13, 13))
+    want(on_own == [] and on_own.resynced == [(96, 96)] and on_blank == [(96, 96)] and under_ink == [(96, 96)]
+         and own_ink(bytes(own), tile, list(tile)) == 1.0,
+         'item e, whole-tile opaque sprite: own tile %r/%r, blank cell %r, paper over ink %r'
+         % (list(on_own), on_own.resynced, list(on_blank), list(under_ink)))
     want(left_behind(redscr, red) == [] and left_behind(redscr, far) == [(100, 100)] and hidden_figures(redscr, white) == [(10, 10)]
          and hidden_figures(redscr, red) == [] and scenery_share(redscr, redscr, red) == 1.0
          and scenery_share(_inked(redscr, 0, 8, 31, 23), redscr, red) < SCENERY_MATCH,
@@ -1651,6 +1705,9 @@ def selfcheck():
     # moments by game progress: a build at half the pace shows the original's screen of N passes later in frames, not
     # another screen (seen on a 0.91-pace build: a different screen at the last frame, a false colour and room fail)
     hm = held_menu()                             # a menu that needs a key held: the moments come after the start schedule
+    hm_text = held_menu(at='0x9000')             # the notes' `Pace pass` as text: counted as the address, not 0 passes
+    want([x['passes'] for x in hm_text] == [x['passes'] for x in hm] and all(x['passes'] for x in hm_text),
+         'a text pass address was not counted: %r' % [x['passes'] for x in hm_text])
     want(len(hm) == 4 and all(x['frame'] > 300 and x['passes'] for x in hm) and not still_screen(hm),
          'held-key menu: the look moments are not in play: %r' % [(x['frame'], x['passes']) for x in hm])
     menu = [{'frame': f, 'before_scr': redscr, 'before_pic': before, 'after_scr': redscr, 'after_pic': before, 'layer': {},
