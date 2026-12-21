@@ -345,6 +345,15 @@ def entries(keymap, merge='all'):
     return out
 
 
+def _merge_bits(kbit, jbit):
+    """D bit kbit cleared when E bit jbit is set, in the same time whatever E holds (no branch on the joystick: a held
+    direction costs no extra T-states, so the patched game runs alike with a key or the joystick):
+    LD A,E / AND 1<<j / rotate j -> k / CPL / AND D / LD D,A."""
+    n = (kbit - jbit) % 8
+    rot = b'\x07' * n if n <= 4 else b'\x0F' * (8 - n)     # RLCA / RRCA
+    return bytes([0x7B, 0xE6, 1 << jbit]) + rot + b'\x2F\xA2\x57'
+
+
 def hook(site, keymap, org, ram, kempston=0x1F):
     """The hook for one site, assembled for org; ram = 6 bytes of writable hook RAM (R, value, A, HL x2, temp).
     Reads the port as the site does, reads Kempston, clears each mapped key bit whose half-row the read selects while
@@ -368,10 +377,12 @@ def hook(site, keymap, org, ram, kempston=0x1F):
     c += b'\xED\x50'                                      # IN D,(C)          keys
     c += bytes([0x0E, kempston, 0xED, 0x58])              # LD C,$1F / IN E,(C)  Kempston (B = the row select)
     c += b'\x7B\xE6\x1F\x5F'                              # LD A,E / AND $1F / LD E,A
+    by_row = {}
     for row, kbit, jbit in ([] if site.merge == 'none' else entries(keymap, site.merge)):
-        c += bytes([0x78, 0xE6, row ^ 0xFF, 0x20, 6])     # LD A,B / AND sel / JR NZ,next (row not read)
-        c += bytes([0xCB, 0x43 | jbit << 3, 0x28, 2])     # BIT j,E / JR Z,next
-        c += bytes([0xCB, 0x82 | kbit << 3])              # RES k,D
+        by_row.setdefault(row, []).append((kbit, jbit))
+    for row, keys in by_row.items():                      # one row test per half-row (Sinclair 1: one for all five)
+        body = b''.join(_merge_bits(kbit, jbit) for kbit, jbit in keys)
+        c += bytes([0x78, 0xE6, row ^ 0xFF, 0x20, len(body)]) + body   # LD A,B / AND sel / JR NZ,next row (not read)
     c += b'\x7A\x32' + w(RV) + b'\xD1\xC1'                # LD A,D / LD (RV),A / POP DE / POP BC
     if site.form == 'in_a_n':
         c += b'\xF1\x3A' + w(RV)                          # POP AF / LD A,(RV)  (flags: the entry's)
@@ -414,6 +425,45 @@ def apply(mem, sites, keymap, org, ram):
     return out
 
 
+def snap_view(snap, bank=None):
+    """A flat 64K list of a z80tonex snapshot: banks 5 and 2 at 0x4000 / 0x8000, at 0xC000 `bank` (None: the bank paged
+    in the snapshot; 48K: its third 16K)."""
+    top = bank if bank is not None else (snap.port7ffd & 7) if snap.is128 else 0
+    return [0] * 0x4000 + list(snap.banks[5]) + list(snap.banks[2]) + list(snap.banks[top])
+
+
+def apply_snap(snap, sites, keymap, org, ram):
+    """apply() on a snapshot's banks (z80tonex.Z80Snapshot, or anything with banks / is128 / port7ffd, e.g. in a convert()
+    patch's apply(snap)). sites = [(bank or None, Site)]: bank = the 16K bank a site at 0xC000+ sits in (None: the one
+    paged in the snapshot; 0x4000-0xBFFF: banks 5 / 2). ram = one address, or {site.at: address} so that a read the
+    interrupt handler makes has hook RAM of its own (a hook does not DI). 128K: the hooks must sit at 0x4000-0xBFFF (paged
+    at every site); a 48K snapshot takes any org. -> {site.at: hook address}"""
+    if snap.is128 and not 0x4000 <= org < 0xC000:
+        raise ValueError('%04X: 128K hooks go at 0x4000-0xBFFF (banks 5 / 2, paged at every site)' % org)
+    at, out = org, {}
+    for bank, s in sites:
+        mem = snap_view(snap, bank)
+        r = ram.get(s.at) if isinstance(ram, dict) else ram
+        if r is None:
+            raise ValueError('%04X: no hook RAM given' % s.at)
+        done = apply(mem, [s], keymap, at, r)
+        if not done:
+            continue
+        out.update(done)
+        at += len(hook(s, keymap, at, r))
+        top = bank if bank is not None else (snap.port7ffd & 7) if snap.is128 else 0
+        if top in (2, 5) and s.at >= 0xC000:
+            raise ValueError('%04X: bank %d at 0xC000; give the site at its 0x4000-0xBFFF address' % (s.at, top))
+        for b, lo in ((top, 0xC000), (5, 0x4000), (2, 0x8000)):          # the fixed banks last: they win
+            snap.banks[b] = bytes(mem[lo:lo + 0x4000])
+    if at > (0xC000 if snap.is128 else 0x10000):
+        raise ValueError('hooks from %04X run to %04X: past the fixed banks' % (org, at))
+    for r in (set(ram.values()) if isinstance(ram, dict) else {ram}):
+        if r < at and org < r + 6:
+            raise ValueError('hook RAM %04X-%04X lies inside the hooks %04X-%04X' % (r, r + 5, org, at - 1))
+    return out
+
+
 def missing_sites(candidates, sites, keymap, reads=None, hooks=(0, 0)):
     """Sites the list leaves out: static candidates (scan()) not listed, and, from a port-read log ({pc: rows}),
     reads of a mapped half-row from a PC no site covers (hooks = (lo, hi): the hooks' own reads). -> ['%04X: why']."""
@@ -425,6 +475,151 @@ def missing_sites(candidates, sites, keymap, reads=None, hooks=(0, 0)):
         if pc not in listed and any(not (sel & (r ^ 0xFF)) for sel in rs for r in rows):
             bad.append('%04X: reads a mapped half-row and is not hooked (port-read log)' % pc)
     return bad
+
+
+# ------------------------------------------------------------------------------------------- trial on a snapshot
+def _pass_frame(m, held, pass_pc, digest, log):
+    """machine.Machine.frame with digest(m) appended to log at every arrival at pass_pc (the game's own loop point)."""
+    from .machine import PC, T, IFF
+    m.held, m.ins = held, []
+    regs = m.sim.registers
+
+    def after(fc, pc, t0):
+        if regs[PC] == pass_pc:
+            log.append(digest(m))
+    pc = regs[PC]
+    while regs[T] < m.frame_t:
+        pc = m.sim.exec_frame(100, None, after)
+    regs[T] = 0
+    if regs[IFF]:
+        mem = m.sim.memory
+        if mem[pc] == 0x76:
+            regs[PC] = (regs[PC] + 1) % 65536
+        m.sim.accept_interrupt(regs, mem, 0)
+
+
+def trial(path, opt, sites, org, ram, start='', pass_pc=None, split=None, frames=200, truth=None, out=None):
+    """A route-2 patch tried on a real snapshot in the shared machine (machine.Machine), against the original, at the
+    game's own loop point pass_pc (the notes' `Pace pass`): the hooks add time, so states are compared pass by pass, not
+    frame by frame. Both run the start schedule (`Pace start`, simrun.parse_keys) to frame `split`; each case then runs
+    `frames` frames from that state. truth = the game's own key map {direction: key} from its notes (default: the
+    option's); the patch's joystick must equal truth's key in the patched game (an option that maps a direction to
+    another key fails):
+      key = joystick: the patch holding truth's key for a direction = the patch holding that Kempston direction;
+      reaches:        that direction changes the game (only where the original's key changes it in the window);
+      ignored:        the original with the Kempston direction = with nothing (a note when not: it reads Kempston);
+      timing (note):  original vs patch with no input (the hooks add time; a game that reads R as a random number
+                      or times itself from the interrupt drifts, as it would on the machine).
+    Compared at each pass: every RAM byte but the hook bytes, the site bytes and the stack below SP (the hooks push
+    there), and the registers but R, T and PC (a HALT's length moves R). sites = [(bank or None, at, merge)].
+    -> (problems, report lines)"""
+    from .machine import Machine
+    from .simrun import parse_keys, held_at
+    from .z80tonex import load_snapshot
+    s = load_snapshot(path)
+    view = {}
+    placed = []
+    for bank, at, merge in sites:
+        view.setdefault(bank, snap_view(s, bank))
+        placed.append((bank, site_at(view[bank], at, merge)))
+    hooks = apply_snap(s, placed, opt.keymap, org, ram)
+    end = org + sum(len(hook(st, opt.keymap, hooks[st.at], ram.get(st.at) if isinstance(ram, dict) else ram))
+                    for _b, st in placed if st.at in hooks)
+    rams = set(ram.values()) if isinstance(ram, dict) else {ram}
+    skip = set(range(org, end)) | {r + i for r in rams for i in range(6)} | {
+        st.at + i for _b, st in placed for i in range(st.span)}
+    mo, mp = Machine(path), Machine(path)
+    is128 = mo.is128
+    if is128:
+        for b in range(8):
+            mp.sim.memory.banks[b][:] = s.banks[b]
+    else:
+        mp.sim.memory[0x4000:0x10000] = list(s.banks[5]) + list(s.banks[2]) + list(s.banks[0])
+    sk_banks = {}                          # 128K: (bank, offset) of each skipped address in the fixed banks
+    for a in skip:
+        if 0x4000 <= a < 0xC000:
+            sk_banks[(5 if a < 0x8000 else 2, a & 0x3FFF)] = True
+    top = (s.port7ffd & 7) if is128 else 0
+    for b, st in placed:
+        if st.at >= 0xC000:
+            for i in range(st.span):
+                sk_banks[(top if b is None else b, (st.at & 0x3FFF) + i)] = True
+
+    def digest(m):
+        r = m.sim.registers
+        sp = r[12]
+        if is128:
+            parts = []
+            for b in range(8):
+                d = bytearray(m.sim.memory.banks[b])
+                for (bb, o) in sk_banks:
+                    if bb == b:
+                        d[o] = 0
+                parts.append(bytes(d))
+            mem = parts
+            for b, base in ((5, 0x4000), (2, 0x8000)):
+                if base <= sp < base + 0x4000:
+                    d = bytearray(mem[b])
+                    d[0:sp - base] = bytes(sp - base)
+                    mem[b] = bytes(d)
+            mem = b''.join(mem)
+        else:
+            d = bytearray(m.sim.memory[0x4000:0x10000])
+            for a in skip:
+                if a >= 0x4000:
+                    d[a - 0x4000] = 0
+            lo = max(0x4000, sp - 0x100)
+            d[lo - 0x4000:sp - 0x4000] = bytes(sp - lo)
+            mem = bytes(d)
+        import hashlib
+        return hashlib.sha1(mem + bytes(v & 255 for i, v in enumerate(r[:25]) if i not in (15, 24))).hexdigest()
+
+    sched = parse_keys(start)
+    for f in range(split or 0):
+        h = frozenset(held_at(sched, f))
+        mo.frame(h)
+        mp.frame(h)
+    so, sp_ = mo.save(), mp.save()
+
+    def go(sa, ha, sb, hb):
+        """-> (passes compared, first differing pass or None): mo from state sa holding ha, mp from sb holding hb."""
+        mo.load(sa)
+        mp.load(sb)
+        la, lb = [], []
+        for _f in range(frames):
+            _pass_frame(mo, frozenset(ha), pass_pc, digest, la)
+            _pass_frame(mp, frozenset(hb), pass_pc, digest, lb)
+        n = min(len(la), len(lb))
+        return n, next((i for i in range(n) if la[i] != lb[i]), None)
+
+    bad, lines = [], []
+
+    def say(ok, label, n, first, why=None):
+        lines.append('%-4s %-46s %d passes, %s' % (ok, label, n, 'all identical' if first is None else
+                                                    'differ from pass %d' % first))
+        if ok == 'FAIL':
+            bad.append('%s: %s' % (label, why))
+    n, first = go(so, (), sp_, ())
+    say('note', 'timing: original vs patch, no input', n, first)
+    for d, k in sorted((truth or opt.keymap).items(), key=lambda kv: KEMPSTON_BIT.get(kv[0], 9)):
+        if d not in KEMPSTON_BIT:
+            continue
+        kj = 'K:' + d.upper()
+        n, first = go(sp_, (k,), sp_, (kj,))
+        say('OK' if n and first is None else 'FAIL', 'patch: key %s = Kempston %s' % (k, d), n, first,
+            'no pass reached' if not n else 'the joystick is not the key from pass %s' % first)
+        n, f_used = go(so, (k,), so, ())
+        if f_used is None:
+            say('note', 'original: key %s changes nothing here' % k, n, f_used)
+            continue
+        n, first = go(sp_, (kj,), sp_, ())
+        say('OK' if first is not None else 'FAIL', 'patch: Kempston %s reaches the game' % d, n, first,
+            'Kempston %s changed nothing (key %s does)' % (d, k))
+        n, first = go(so, (kj,), so, ())
+        say('OK' if first is None else 'note', 'original: Kempston %s ignored' % d, n, first)
+    if out:
+        lines.insert(0, out)
+    return bad, lines
 
 
 # ------------------------------------------------------------------------------------------- selfcheck
@@ -577,6 +772,38 @@ def _build_check():
     return bad
 
 
+def _trial_check():
+    """trial() on made-up game B as a looping 48K snapshot (EI / HALT, then B's reads; pass point = B's start): the QAOP
+    patch passes against the QAOP key map, an option that sends up to W fails it, and 128K org rules hold. -> problems"""
+    import os
+    import tempfile
+    from skoolkit.snapshot import write_snapshot
+    bad = []
+    with tempfile.TemporaryDirectory() as d:
+        ram = [0] * 49152
+        loop = bytes([0xFB, 0x76]) + _B[:-1] + bytes([0x18, (0x7FFE - (GAME_B + len(_B) - 1 + 2)) & 0xFF])
+        ram[0x7FFE - 0x4000:0x7FFE - 0x4000 + len(loop)] = list(loop)
+        ram[0x20FF:0x2101] = [0x00, 0x62]                    # IM 2, I = 0x60: the vector 0x60FF -> 0x6200 EI / RETI
+        ram[0x2200:0x2203] = [0xFB, 0xED, 0x4D]              # (the ROM's IM 1 routine reads the keyboard: a site)
+        z = os.path.join(d, 'b.z80')
+        write_snapshot(z, ram, ('pc=%d' % 0x7FFE, 'sp=65000', 'i=96'), ('iff=1', 'im=2'), '48K')
+        sites = [(None, a, 'all') for a in B_SITES]
+        po = parse(QAOP)
+        b1, lines = trial(z, po, sites, HOOKS, HRAM, '', GAME_B, 4, 12, po.keymap)
+        if b1 or sum(x.startswith('OK') for x in lines) != 15:
+            bad.append('trial on made-up game B: %s' % (b1 or lines)[:3])
+        b2, _ = trial(z, parse(QAOP.replace('up=Q', 'up=W')), sites, HOOKS, HRAM, '', GAME_B, 4, 12, po.keymap)
+        if not any(x.startswith('patch: key Q = Kempston up') for x in b2):
+            bad.append('negative missed: trial passed an option that sends up to W (%s)' % b2[:2])
+    from types import SimpleNamespace as NS
+    try:
+        apply_snap(NS(is128=True, port7ffd=0, banks={b: bytes(16384) for b in range(8)}), [], {}, 0xC000, 0xB000)
+        bad.append('apply_snap took 128K hooks at 0xC000')
+    except ValueError:
+        pass
+    return bad
+
+
 def selfcheck():
     bad = []
     want = lambda ok, why: ok or bad.append(why)
@@ -633,6 +860,7 @@ def selfcheck():
     sim, _ = _run(ga, GAME_A, _Ports(joy=1, nr05=st2[NR_JOY]), GAME_A + 10)
     want(sim.memory[0x9000] == 0, 'negative missed: a mode in joystick 2\'s bits still reached game A')
     bad += _build_check()
+    bad += _trial_check()
     # made-up game B (QAOP via the patch)
     po = parse(QAOP)
     gb = _game(_B)
@@ -723,13 +951,62 @@ def sites_report(path):
     return head + out
 
 
+def _notes_value(notes, key):
+    for line in notes.splitlines():
+        if line.startswith('- %s:' % key):
+            return line.split(':', 1)[1].strip()
+    return None
+
+
+def trial_main(argv):
+    """`python -m nexclash.joystick trial SNAPSHOT NOTES.md --sites [BANK:]ADDR[:MERGE],... --org ADDR --ram ADDR
+    [--split N] [--frames N] [--option OPT]`: trial() with the notes' `Pace start`, `Pace pass` and `Joystick` line (the
+    key map; a fixed mode becomes the patch of that layout). Addresses hex. Exit 1 on a problem."""
+    import argparse
+    ap = argparse.ArgumentParser(prog='python -m nexclash.joystick trial')
+    ap.add_argument('snapshot')
+    ap.add_argument('notes')
+    ap.add_argument('--sites', required=True)
+    ap.add_argument('--org', required=True)
+    ap.add_argument('--ram', required=True)
+    ap.add_argument('--split', type=int, default=None)
+    ap.add_argument('--frames', type=int, default=150)
+    ap.add_argument('--option', default=None, help='the patch to try (default: the notes\' key map as a patch)')
+    a = ap.parse_args(argv)
+    notes = open(a.notes, encoding='utf8').read()
+    truth, why = setting(notes)
+    if truth is None or truth.route == 'none' or not truth.keymap:
+        print('%s: no `- Joystick:` key map (%s)' % (a.notes, why or 'no line'))
+        return 2
+    opt = parse(a.option) if a.option else Option('patch', truth.keymap)
+    pp = _notes_value(notes, 'Pace pass')
+    if not pp:
+        print('%s: no `- Pace pass:` line (the loop point the trial compares at)' % a.notes)
+        return 2
+    start = _notes_value(notes, 'Pace start') or ''
+    from .simrun import parse_keys
+    split = a.split if a.split is not None else max([(b if b is not None else x) for x, b, _k in parse_keys(start)] or [0]) + 60
+    sites = []
+    for part in a.sites.split(','):
+        f = part.strip().split(':')
+        bank = int(f.pop(0)[4:]) if f[0].lower().startswith('bank') else None
+        sites.append((bank, int(f[0], 16), f[1] if len(f) > 1 else 'all'))
+    bad, lines = trial(a.snapshot, opt, sites, int(a.org, 16), int(a.ram, 16), start, int(pp, 0), split, a.frames,
+                       truth.keymap, 'trial %s against %s (split at frame %d)' % (opt.text(), truth.text(), split))
+    print('\n'.join(lines))
+    print('trial: %s' % ('PASS' if not bad else 'FAIL ' + '; '.join(bad)))
+    return 1 if bad else 0
+
+
 if __name__ == '__main__':
     import sys
     if sys.argv[1:2] == ['sites'] and len(sys.argv) == 3:
         print('\n'.join(sites_report(sys.argv[2])))
         raise SystemExit(0)
+    if sys.argv[1:2] == ['trial']:
+        raise SystemExit(trial_main(sys.argv[2:]))
     if sys.argv[1:]:
-        print('usage: python -m nexclash.joystick [sites SNAPSHOT]')
+        print('usage: python -m nexclash.joystick [sites SNAPSHOT | trial SNAPSHOT NOTES.md --sites ... --org --ram]')
         raise SystemExit(2)
     b = selfcheck()
     print('joystick selfcheck: %s' % ('PASS' if not b else 'FAIL ' + '; '.join(b)))

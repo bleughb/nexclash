@@ -32,8 +32,14 @@ is an NXC toggle (same length and layout; only the stub's bank differs).
      lists the site but leaves it alone.
    - Kept exactly: R (set to the original's value at the return point), the flags (`IN A,(n)`: unchanged;
      `IN r,(C)`: S Z P F5 F3 from the merged value, H = N = 0, C kept), and every other register.
-   - Costs: about 250 T and 8 stack bytes for each read. An interrupt inside a hook loses its M1s from R (card
-     patch.preserve-r).
+   - The merge has no branch on the joystick bits (rotate, CPL, AND per key; one row test per half-row), so a held
+     direction costs no extra time and a run with the joystick matches a run with the key.
+   - Costs: a few hundred T and 8 stack bytes for each read. An interrupt inside a hook loses its M1s from R (card
+     patch.preserve-r). The hooks share their 6 bytes of RAM unless `ram` is given per site: a read made by the
+     interrupt handler (the ROM's IM 1 scan included) needs RAM of its own, since a hook does not DI.
+   - `joystick.apply_snap(snap, [(bank, site)], keymap, org, ram)` writes the hooks into a snapshot's banks (a
+     convert() patch's `apply(snap)`). On 128K the hooks go at 0x4000-0xBFFF, paged at every site; hook RAM inside
+     the hooks is refused.
 
 ## Finding the sites
 
@@ -43,6 +49,19 @@ is an NXC toggle (same length and layout; only the stub's bank differs).
 - These are leads only. Confirm them with the port-read log (lesson read-the-inputs-from-the-code; `joystick.ReadLog`
   on a run).
 - `joystick.missing_sites` fails a candidate or a logged read of a mapped half-row that no site covers.
+
+## Trying a patch on the game's snapshot
+
+`python -m nexclash.joystick trial SNAPSHOT NOTES.md --sites [bankN:]ADDR[:fire|all],... --org ADDR --ram ADDR`
+(hex) runs `joystick.trial` in the shared machine. It takes `Pace start`, `Pace pass` and the `Joystick` line's key
+map from the notes. The hooks add time, so it compares at the game's loop point (`Pace pass`), pass by pass:
+
+- the patch holding the notes' key for a direction = the patch holding that Kempston direction, at every pass;
+- each direction changes the game, where the original's key changes it in the window;
+- the original ignores Kempston (a note when it does not: the game reads a joystick itself).
+
+Original against patch with no input is a note only: a HALT that ends at another R moves a game that takes R as a
+random number. An option that maps a direction to another key fails (the negative). A trial is uncounted.
 
 ## Using it in an engine
 
@@ -69,5 +88,6 @@ settings (unproved).
   apart from the stub's bank, and the default is unchanged.
 - A QAOP patch is identical to the original with no joystick input or with keys held (registers, R, flags, results),
   and each direction reaches the game's key result.
+- The trial on a looping made-up snapshot passes, and an option that sends up to another key fails it.
 - Negatives that must fail: a mode in joystick 2's bits, a merge into the wrong bit, a missing site (static and from
-  the log), and R one off.
+  the log), R one off, a wrong key map in the trial, and 128K hooks at 0xC000.

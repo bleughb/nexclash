@@ -1,0 +1,36 @@
+{
+ "id": "lesson.joystick-patch-trial-by-pass",
+ "kind": "method",
+ "claim": "A Kempston merge into a game's keyboard reads is proved on its snapshot by comparing at the game's own loop point, pass by pass, with the merge branch-free: the patch holding the notes' key for a direction must equal the patch holding that Kempston direction at every pass.",
+ "limit": "Original against patch drifts (the hooks add time, so a HALT ends at another R and a game that takes R as a random number diverges): that comparison is a note, not a check; the bit-exact original = patch proof is the made-up games in the selfcheck. An interrupt-time keyboard read (the ROM's IM 1 scan included) is a site of its own and needs its own hook RAM.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "Hudson Hawk (128K) trial, one hook at the play read 0xA23C (105 bytes at 0x5B01, uncounted): each of 7 6 8 9 0 equals Kempston right left down up fire over 2-40 passes, every direction reaches the game, the original ignores Kempston; an option with right and left swapped fails. A branchy merge first made key and joystick runs differ only by a few T-states a pass.",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "sessions",
+   "text": "Made-up game B in the selfcheck under IM 1: the ROM's keyboard scan stored the held key and not the joystick, so P, O and A failed key = joystick until the game ran under IM 2.",
+   "shown_on": "selfcheck"
+  }
+ ],
+ "level": "inferred",
+ "area": "method",
+ "next_check": "A board test of a patch build: joystick in play and on the menu, the keyboard still working.",
+ "words": [
+  "joystick",
+  "kempston",
+  "patch",
+  "trial",
+  "pass",
+  "R register",
+  "timing",
+  "keyboard read"
+ ],
+ "enforced_by": [
+  "nexclash/joystick.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}
