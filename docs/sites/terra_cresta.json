@@ -1,0 +1,94 @@
+{
+ "game": "terra_cresta",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xA2FE",
+   "bytes": "7eb7f8ed73808f",
+   "mask": "ffffffffffffff",
+   "note": "the masked AND/OR figure plotter (player 0xADFB, four records 0xAE1F): LD A,(HL) / OR A / RET M / LD (nn),SP. HL = the figure record (type, x, y). Patched: JP to e_plot (records the figure, then runs the displaced LD A,(HL) / OR A / RET M)"
+  },
+  {
+   "name": "local.plot.body",
+   "addr": "0xA301",
+   "bytes": "ed73808f2c5e4b2c56e63ffe02",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "the plotter after the displaced bytes: LD (nn),SP / INC L / LD E,(HL) / LD C,E / INC L / LD D,(HL) / AND 63 / CP 2 (type 2 takes the narrow branch 0xA36C)"
+  },
+  {
+   "name": "local.plot.tables",
+   "addr": "0xA316",
+   "bytes": "87c6236f268c794e2c46e606c62f6f",
+   "mask": "ffffffffffffffffffffffffffffff",
+   "note": "ADD A,A / ADD A,35 / LD L,A / LD H,0x8C / ... / AND 6 / ADD A,47: graphic offset table 0x8C23 + 2 * type, pre-shift table 0x8C2F + (x AND 6); stream = shift word + offset word, popped as (mask, graphic) pairs, 3 bytes x 16 lines"
+  },
+  {
+   "name": "local.plot.narrow",
+   "addr": "0xA36C",
+   "bytes": "087bd6045f4fcd88a7eb0887c6236f268c794e2c46e606c637",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "type 2 branch: x - 4, pre-shift table 0x8C37 + (x AND 6) (ADD A,55), the same 3 x 16 stream"
+  },
+  {
+   "name": "local.plot.types",
+   "kind": "value",
+   "value": "0x8C23",
+   "note": "graphic offset words by figure type (read by the plotter at 0xA317)"
+  },
+  {
+   "name": "local.plot.shifts",
+   "kind": "value",
+   "value": "0x8C2F",
+   "note": "pre-shift base words by x AND 6 (0xA322 ADD A,47)"
+  },
+  {
+   "name": "local.plot.shifts_narrow",
+   "kind": "value",
+   "value": "0x8C37",
+   "note": "pre-shift base words of type 2 (0xA383 ADD A,55)"
+  },
+  {
+   "name": "local.orplot.after_call",
+   "addr": "0x9FCA",
+   "bytes": "7ae6fe57feb83049",
+   "mask": "ffffffffffffffff",
+   "note": "the OR plotter 0x9FC5 (three records from 0x8E24 via 0x9FB4) after CALL 0xA020 left D = y, E = x: LD A,D / AND 254 / LD D,A / CP 184 / JR NC. Patched: JP to e_orp (records the figure when it is drawn), then the displaced LD A,D / AND 254"
+  },
+  {
+   "name": "local.orplot.gfx",
+   "addr": "0x9FE5",
+   "bytes": "2170d719",
+   "mask": "ffffffff",
+   "note": "LD HL,0xD770 / ADD HL,DE: the OR figure's stream, 16 bytes by x AND 6, popped 2 bytes x 6 lines"
+  },
+  {
+   "name": "local.orplot.stream",
+   "kind": "value",
+   "value": "0xD770",
+   "note": "the OR figure's graphic (four pre-shifted copies of 16 bytes)"
+  },
+  {
+   "name": "local.frame.commit",
+   "addr": "0x935A",
+   "bytes": "cdada9fbafed4f",
+   "mask": "ffffffffffffff",
+   "note": "the frame's last drawing call: CALL 0xA9AD (side bar) / EI / XOR A / LD R,A. Patched: JP e_commit (CALLs 0xA9AD from the same SP, then shows the frame's figures as sprites in one burst)"
+  },
+  {
+   "name": "local.sidebar.entry",
+   "addr": "0xA9AD",
+   "bytes": "21a44806ce",
+   "mask": "ffffffffff",
+   "note": "the side bar HUD drawer (ULA), called by e_commit in place of the original CALL"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x6208",
+   "note": "the start-up tail: 128 bytes no instruction read or wrote over the survey (survey)"
+  }
+ ]
+}
