@@ -2040,6 +2040,12 @@ def tools_check(src, ci=False):
           'clip, outline, set-up, upload, R/IFF, cost) and each negative fails; hookdiff agrees on clip and set-up%s' % (
               'OK' if not fkb else 'FAIL', '' if not fkb else ' (%s)' % fkb[:3]))
     bad = list(bad) + fkb
+    from nexclash import joystick as _joy
+    jyb = _joy.selfcheck()
+    print('%-4s tools: joystick option on made-up games: the stub sets joystick 1 (Sinclair / Cursor / keys by core) with '
+          '50 Hz in one write, a QAOP patch passes joystick to keys with R and flags kept; wrong bit, missing site, R off '
+          'and a wrong mode are caught%s' % ('OK' if not jyb else 'FAIL', '' if not jyb else ' (%s)' % jyb[:3]))
+    bad = list(bad) + jyb
     from nexclash import survey as _survey
     hb = _survey.selfcheck()
     print('%-4s tools: survey on a snapshot from hardware it cannot model (Pentagon, +3) or a cut-short one: a one-line '
