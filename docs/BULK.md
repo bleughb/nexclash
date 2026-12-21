@@ -65,6 +65,10 @@ headless JNext: `$NEXCLASH_JNEXT` or jnext on PATH, `$NEXCLASH_JNEXT_CARD`; docs
 original, keyed to the `Pace pass` probe (none: its detector), and takes the worst of the whole run and its quiet and busy
 thirds (FOLDER/pace/emulator.json). The look and pace use the same start (`Pace start`, else the run's `--start-key`); the four
 moments come after the start schedule ends (`20-700:1` holds 1 to frame 700: no moment falls on the menu).
+Helpers that share one emulator set `$NEXCLASH_JNEXT_LOCK` to one lock file (for example `/srv/bulk/JNEXT.lock`): every JNext
+launch takes it just before the emulator starts and gives it back when the emulator exits, so a verify that never starts the
+emulator never waits. A holder whose process is gone is broken; `$NEXCLASH_JNEXT_LOCK_WAIT` caps the wait in minutes. Never
+hold the lock by hand around a whole `runner check`.
 
 Pace fix (before the look): a pace below the 0.95 minimum FAILs with the FOLDER/pace/PACE.txt correction plan (the hooks at
 28 MHz, routine-level pace windows padded to the original's time, caches; the overall frame timing kept); not counted, no
