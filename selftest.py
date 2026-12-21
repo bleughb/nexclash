@@ -1494,7 +1494,7 @@ def order_optional_check():
 
 def mkrecord_check(mkrecord):
     """mkrecord on planted rebuild output: a stale-views line is no failure, --views makes them after the final record,
-    a failed rebuild puts the old record back (never zeroed checksums), notes keep CRLF and are not rewritten when
+    a rerun keeps the record's fields the SPEC does not set (an unknown one too), a failed rebuild puts the old record back (never zeroed checksums), notes keep CRLF and are not rewritten when
     nothing is added. -> failures"""
     bad = []
     with tempfile.TemporaryDirectory() as d:
@@ -1527,6 +1527,15 @@ def mkrecord_check(mkrecord):
                 bad.append('mkrecord: a stale-views line failed the rebuild, or the views were not made after it: %s' % calls)
             if b'\r\n' in open(rp, 'rb').read() or os.path.getmtime(gp) != 1:
                 bad.append('mkrecord: the record was written with CRLF, or the notes were rewritten with nothing to add')
+            held = dict(rec, rom_paths_known=[{'lo': 1}], zz_unknown={'kept': 1}, order=7,
+                        techniques=rec['techniques'] + [{'application': 'g.pace', 'id': 't.pace', 'revision': 1}])
+            json.dump(held, open(rp, 'w'), indent=1)        # fields a later step added by hand (ant_attack, mikie B2)
+            with contextlib.redirect_stdout(io.StringIO()):
+                mkrecord.main([os.path.join(d, 'spec.json'), os.path.join(d, 'ref')], run=fake(ok))
+            rt = json.load(open(rp))
+            if rt.get('rom_paths_known') != [{'lo': 1}] or rt.get('zz_unknown') != {'kept': 1} or rt.get('order') != 7 \
+                    or [t['id'] for t in rt['techniques']] != ['t.x', 't.pace'] or rt['outputs']['plain']['md5'] != 'a' * 32:
+                bad.append('mkrecord: a rerun dropped a field or entry the record held and the SPEC does not set: %s' % sorted(rt))
             first = open(rp, 'rb').read()
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
