@@ -142,10 +142,11 @@ NEGATED = re.compile(r'(?i)\b(?:no|none|without|not|never|nor|free of|lacks?|zer
 def hint_text(text):
     """The notes text the hint words are looked for in: without the `Design asks` and `Rejected:` parts (they name asks and
     cards on purpose), dotted card ids (patch.outline-x), code spans, and negated mentions ("no outlines", "without bullets",
-    "outline-free"), and a `Sprite look:` line: only a word that says the game HAS the thing parks it."""
+    "outline-free"), a `Sprite look:` line and the `Figure outline:` line BULK.md asks for (the NXC option's setting, not an
+    ask): only a word that says the game HAS the thing parks it."""
     out = []
     for line in (text or '').splitlines():
-        if re.match(r'\s*[-*]\s*(?:Design asks|Sprite look):', line):   # Sprite look: the owner's opaque rule in words (A176)
+        if re.match(r'\s*[-*]\s*(?:Design asks|Sprite look|Figure outlines?):', line, re.I):   # Sprite look: owner's opaque rule (A176)
             continue
         line = line.split('Rejected:')[0]
         line = re.sub(r'`[^`]*`', ' ', line)
@@ -168,7 +169,7 @@ def questions(notes, answers):
     scan = hint_text(section(notes, 'Observations') + '\n' + section(notes, 'Patch plan'))
     for a, pat in sorted(HINTS.items()):
         m = re.search(pat, scan, re.I)
-        if m and a not in asks:
+        if m and a not in asks and ASKS[a] not in keys:     # a keyed standing answer ("Outlines: no") already answers it
             line = next(x for x in scan.splitlines() if re.search(pat, x, re.I)).strip()
             out.append('%s: the notes say "%s" (in: %s) but `Design asks` does not list %s. If the game has it, add %s to `- Design '
                        'asks:`; if it does not, say so in words the check skips ("no %s", "without %s") or drop the word'
@@ -1467,8 +1468,11 @@ def selfcheck():
     want(q == [], 'a game with nothing to ask parked: %r %r' % (q, why))
     q, _ = questions(notes.replace('- Chosen', '- Design asks: effects, outlines\n- Chosen'), a)
     want(q and len(q) == 1 and q[0].startswith('outlines'), 'an ask with no standing answer did not park: %r' % q)
-    q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter and the bullets').replace('- Chosen', '- Design asks: none\n- Chosen'), a)
+    bare = dict(a, keys={})                              # no standing answer for effects or outlines
+    q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter and the bullets').replace('- Chosen', '- Design asks: none\n- Chosen'), bare)
     want(q and 'bullets' in q[0], 'an undeclared effect in the notes did not park: %r' % q)
+    q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter and the bullets').replace('- Chosen', '- Design asks: none\n- Chosen'), a)
+    want(q == [], 'an effect the keyed standing answer (Effects) covers parked: %r' % q)
     for said in ('the game has no bullets', 'outline-free figures', 'without outlines or particles', 'card patch.outline-sprites',
                  '`outline`', 'a plotter. Rejected: patch.beam-chase (bullets drawn by the ULA)'):
         q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter; ' + said).replace('- Chosen', '- Design asks: none\n- Chosen'), a)
@@ -1479,6 +1483,21 @@ def selfcheck():
     q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter; no score but outlines round each figure').replace(
         '- Chosen', '- Design asks: none\n- Chosen'), a)
     want(q and 'outlines' in q[0] and 'Design asks' in q[0], 'a real outline mention did not park: %r' % q)
+    # the `- Figure outline:` line BULK.md asks for, and the original's own outlines described, under "Outlines: no": no park
+    # (H5 fault 2026-12-21: the required line parked every bulk game that wrote it); a real outline ask with no answer parks
+    no = dict(a, keys=dict(a['keys'], Outlines='no'))
+    fig = notes.replace('- observed: a plotter', '- observed: a plotter; the original draws a black outline round each figure').replace(
+        '- Chosen', '- Design asks: none\n- Figure outline: mask: the mask gives the paper-colour surround\n- Chosen')
+    q, _ = questions(fig, no)
+    want(q == [], 'the Figure outline line or the original\'s outlines parked under "Outlines: no": %r' % q)
+    q, _ = questions(fig.replace('the original draws a black outline round each figure', 'no outline here'), a)
+    want(q == [], 'a `- Figure outline:` line parked with no outline mention elsewhere: %r' % q)
+    q, _ = questions(fig, a)
+    want(q and q[0].startswith('outlines') and 'Figure outline:' not in q[0], 'an outline mention with no standing answer did not '
+         'park, or parked on the Figure outline line: %r' % q)
+    q, _ = questions(fig.replace('- Design asks: none', '- Design asks: outlines'), a)
+    want(q and q[0].startswith('outlines') and 'standing answers say nothing' in q[0], 'a design asking for outlines with no '
+         'standing answer did not park: %r' % q)
     q, _ = questions(notes.replace('- Chosen', '- Design asks: none\n- Question: is the boss a sprite?\n- Chosen'), a)
     want(q == ['question: is the boss a sprite?'], 'a Question line did not park: %r' % q)
     rec = put_record(notes, a)

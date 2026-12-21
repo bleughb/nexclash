@@ -1814,9 +1814,9 @@ def tools_check(src, ci=False):
     from nexclash import snapinfo, memscan, isrinfo, drawcost
     workflow = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'workflow_check.py')])
     from nexclash import nextboot as _nb
-    from nexclash import l2pal as _l2, hooklib as _hl, enginekit as _ek, sk as _sk
+    from nexclash import l2pal as _l2, hooklib as _hl, enginekit as _ek, sk as _sk, simrun as _sr
     ci_skipped.clear()
-    bad = R.selfcheck() + R.verified_selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
+    bad = R.selfcheck() + R.verified_selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
     sc = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stage_close.py'), '--selfcheck'])   # Stage log + token usage
     bad += [] if sc.returncode == 0 else ['stage_close selfcheck']
     for mode in ('--selfcheck', ''):                                      # docs/stages briefs: budget, no local path, EXIT line, commands exist
@@ -1994,6 +1994,7 @@ def tools_check(src, ci=False):
     if _bd.untouched_span(rd, wr) != 0x9000 + 101 or _bd.untouched_span(rd, wr, length=0x40000) is not None:
         cb.append('build.untouched_span: %r' % _bd.untouched_span(rd, wr))
     cb += _plain_keeps_5b00(_bd)
+    cb += _plain_from_decisions(_bd)
     try:
         xr = _ms.expand_ranges(['0xBF00-0xC0FF', 'bank3:0xC000-0xC0FF'], True)
         if xr[:2] != ['0xBF00-0xBFFF', 'bank0:0xC000-0xC0FF'] or len(xr) != 10 or _ms.expand_ranges(['0xBF00-0xC0FF'], False) != ['0xBF00-0xC0FF']:
@@ -2005,7 +2006,7 @@ def tools_check(src, ci=False):
             cb.append('memscan: unclear range message %s' % e)
     print('%-4s tools: code signatures (routine roles, refs by kind, R use, stack unwinds, beam-chase delays, self-modifying '
           'writes), the POKE check, a tail placed on bytes the recording never touched, bytes read in 0x5B00-0x5BFF kept after '
-          'NEXLOAD, plain 128K scan ranges%s' % (
+          'NEXLOAD, the same plain tail rebuilt from stored decisions, plain 128K scan ranges%s' % (
               'OK' if not cb else 'FAIL', '' if not cb else ' (%s)' % cb[:3]))
     bad = list(bad) + cb
     from nexclash import surveyclash as _sc
@@ -3234,6 +3235,51 @@ def _plain_keeps_5b00(bd):
                 bad.append('build.plain: code at 0x5B5B not kept after NEXLOAD: %r %r %r' % (why, tail, k))
             if not code and k.get('keep_printer_buffer'):
                 bad.append('build.plain: an empty printer buffer was kept: %r' % why)
+    return bad
+
+
+def _plain_from_decisions(bd):
+    """A rebuild from stored decisions (no access scan) places the plain tail where the analysis did: build.plain's facts
+    (untouched span, 0x5B00 page kept) go into the decisions and come back from them. Negative control: decisions stored
+    without those facts never let the stand-in's blank access map 'prove' a tail (seen: 0x5B01, a byte the game reads);
+    the step is skipped, as when the decisions were stored."""
+    import tempfile
+    from skoolkit.snapshot import write_snapshot
+    from nexclash import buildcore as bc
+    bad, calls, real = [], [], bd.zt.convert
+
+    def run(z, an):
+        calls.clear()
+        bd.zt.convert = lambda *a, **k: calls.append((a, k))
+        try:
+            why = bd.plain(z, z + '.nex', an)
+        finally:
+            bd.zt.convert = real
+        a, k = calls[0]
+        return (a[2] if len(a) > 2 else None, bool(k.get('keep_printer_buffer')), type(k.get('patch')).__name__), why
+    with tempfile.TemporaryDirectory() as t:
+        for case in ('keep', 'untouched'):
+            ram = [0] * 0xC000
+            if case == 'keep':
+                ram[0x5B5B - 0x4000:0x5B5E - 0x4000] = [0xC3, 0x00, 0x80]      # JP 0x8000 at 0x5B5B
+            z = os.path.join(t, case + '.z80')
+            write_snapshot(z, ram, ['PC=32768', 'SP=65000'], [])
+            rd, wr = bytearray(65536), bytearray(65536)
+            rd[0x5B00:0x5B10] = b'\1' * 16                     # the printer buffer read (zeros, or the code at 0x5B5B)
+            rd[0x5B5B:0x5B5E] = b'\1\1\1'
+            rd[0x8000:0x8100] = b'\1' * 256
+            an = {'rd': rd, 'wr': wr, 'stack_low_water': 64990, 'rom_used': False, 'printer_buffer_touched': True}
+            got, why = run(z, an)
+            dec = bc._decisions(an)
+            if not all(k in dec for k in ('untouched_tail',) + (('pb_page_kept',) if case == 'keep' else ())):
+                bad.append('build decisions (%s): no plain facts stored: %r' % (case, dec))
+            back, why2 = run(z, bc._an_from_decisions(json.loads(json.dumps(dec))))
+            if back != got or why2 != why:
+                bad.append('rebuild from decisions (%s): %r %r, the analysis %r %r' % (case, back, why2, got, why))
+            old = {k: v for k, v in dec.items() if k not in bd.PLAIN_FACTS}
+            neg, why3 = run(z, bc._an_from_decisions(old))
+            if neg[0] is not None and 0x5B00 <= neg[0] < 0x5C00:
+                bad.append('rebuild from decisions without plain facts (%s): tail at 0x%04X: %r' % (case, neg[0], why3))
     return bad
 
 
