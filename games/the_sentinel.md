@@ -55,15 +55,16 @@ Stage: B1 done (bulk, smoothness route), engine the_sentinel (new engine). Input
 - Verify (B1, 3,000 frames): IDENTICAL: 12 views, 24 pan steps (24 held), 2,385 interrupts, 1 install; units 32 cases at the four speeds; the build's time on the Next model: views x 0.125 of the original, pan steps x 1.011, interrupts x 1.166 (2,102 T -> 2,450 T a call: the wrapper's entry and exit at 3.5 MHz). Negatives: R one M1 off (view), speed left at 28 MHz after a view, step not held, interrupt routine at 28 MHz inside a view.
 
 ## Lessons
+- [kb lesson.szx-snapshot-convert-to-z80] worked (A1, B1): an SZX snapshot must be written as a .z80 before `convert` and before the ROM path check: both read it as a version 1 .z80 and fail with "48K block is too short (N bytes)"; the engine converts it (SkoolKit Snapshot.get, write_snapshot) and points the ROM path check at the .z80.
 - [kb lesson.game-clock-ticked-by-draw-loop: e_step] worked (B1): the pan step held per mode to the recorded body time keeps the step x 1.011 of the original with the body at 28 MHz; up / down steps that compose new rows are 2 to 2.3 times longer and need their own targets.
-- [doc docs/LEARNINGS.md §2.4 Recordings (Fuse / RZX)] observed: `convert` given the recording's SZX start state fails with "48K block is too short (24358 bytes)" (it reads the file as a version 1 .z80); written as a .z80 with SkoolKit (RAM and registers equal) it converts, here with `--tail 0x5B00` from a write-first scan.
+- [kb lesson.szx-snapshot-convert-to-z80] observed: `convert` given the recording's SZX start state fails with "48K block is too short (24358 bytes)" (it reads the file as a version 1 .z80); written as a .z80 with SkoolKit (RAM and registers equal) it converts, here with `--tail 0x5B00` from a write-first scan.
 - [kb lesson.game-clock-ticked-by-draw-loop: pan loop 0xB31B] observed: a game clock that a drawing loop ticks once per step (here the pan) runs faster when that loop runs at 28 MHz; hold those steps to their original time while the other renders run free.
 
 ## Friction
 - reuse: [local: probe_a1/tsplit.py, a T split by innermost known routine with the ISR apart, written for this game's renderer list; a shared form would take the routine list as arguments]
 - retries: [none: no attempt lost to a toolkit mistake]
 - environment: [local: `convert --rzx` analyses the whole recording (4,400,283 frames, hours) with no --stop; stopped and replaced by a 30,000-frame write-first scan and `--tail`]
-- hand-rolled: [doc docs/LEARNINGS.md §2.4 Recordings (Fuse / RZX)] the SZX to .z80 step done by hand with SkoolKit (the documented method; no toolkit command does it)
+- hand-rolled: [kb lesson.szx-snapshot-convert-to-z80] the SZX to .z80 step done by hand with SkoolKit (the documented method; no toolkit command does it)
 - scratch: [local: probe_a1/szx2z80.py and tsplit.py kept in the run folder only]
 
 ## Technique use
