@@ -1,0 +1,31 @@
+{
+ "id": "lesson.engine-own-tape-code-to-card",
+ "kind": "method",
+ "claim": "A dedicated engine whose game saves with its own tape code gets the card by declaring each save and load entry (block, the game's bytes at the site) and calling the shared module's tape entries after the ROM's pushes; when the game names saves with its own bytes and retries its load, the entries write and search tape headers so the retry never meets the same block for ever.",
+ "limit": "Model only (sdsave check, a game and an engine made here); hardware not run.",
+ "evidence": [
+  {
+   "game": "docs/SDSAVE.md",
+   "text": "Without it such a retry would get the same newest block for ever.",
+   "quote": "Without it such a retry would get the same newest block for ever",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "SD save",
+  "own tape routine",
+  "dedicated engine",
+  "esxDOS",
+  "trampoline",
+  "tape header",
+  "load retry"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}
