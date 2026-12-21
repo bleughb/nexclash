@@ -2359,7 +2359,7 @@ def _b2_emu_flags(ctx):
 
 
 def _speed_flag(ctx, pace, source):
-    """A build measured below 1.00 of the original's pace (it may pass at the 0.95 minimum): the notes get `- Speed revisit:`
+    """A build measured below 1.00 of the original's pace (it may pass at the 0.96 minimum): the notes get `- Speed revisit:`
     and RUN.json `speed_revisit` (runner `status` lists it), so the hooks are made faster later; 1.00 or more clears both."""
     if pace is None or ctx.get('preview') or ctx.get('precheck'):      # precheck: measures, writes no flag
         return
@@ -2732,10 +2732,10 @@ def _b2_pace_fix(ctx):
         return None
     _speed_flag(ctx, pace, source)
     if verdict == 'carry':
-        ctx.setdefault('report', []).append('PACE FIX: pace %.2f (%s) is still below the %.2f minimum after %d builds of faster hooks: '
+        ctx.setdefault('report', []).append('PACE FIX: pace %.4f (%s) is still below the %.2f minimum after %d builds of faster hooks: '
                                             '`- Speed revisit:` written; the run goes on to the look' % (pace, source, bulkmode.PACE_MIN, n))
         return None
-    return ('pace fix, round %d of %d (a fix this run makes, not a question): pace %.2f (%s) is below the %.2f minimum. Make the '
+    return ('pace fix, round %d of %d (a fix this run makes, not a question): pace %.4f (%s) is below the %.2f minimum. Make the '
             'hooks faster from the correction plan in %s: the hooks at 28 MHz, routine-level pace windows padded to the original\'s '
             'time, caches; keep the overall frame timing. Then check again: the verify rebuilds and the pace is measured again'
             % (n, bulkmode.PACE_FIX_ROUNDS, pace, source, bulkmode.PACE_MIN, os.path.join(ctx['rundir'], 'pace', 'PACE.txt')))
@@ -5349,7 +5349,7 @@ def selfcheck_bulk():
              and PACE_FIX_STEP not in [s_.show for s_ in b2(dict(b, preview=True, run=dict(run, mode='single')))],
              'bulk B2 pace fix: %r %r %r %r' % (f1[:80], f1b[:80], f2[:80], f3))
         open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'x')
-        # the owner's minimum 0.95 (the answers say 0.90): 0.94 no longer parks the look; 0.96 passes with a speed revisit flag in
+        # the owner's minimum 0.96 (the answers say 0.90): 0.94 no longer parks the look; 0.96 passes with a speed revisit flag in
         # the notes, the run state and `status`; 1.00 passes and clears it
         r94 = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=0.94, run=load(rd))) or ''
         r96 = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=0.96, run=load(rd)))
@@ -6534,7 +6534,7 @@ def selfcheck_path():
         for _ in range(2):
             code, text = go('check', '--timeout', '30')
         run = load(rd)
-        want(code == 1 and text.startswith('TOOLKIT FAULT F1') and 'nexclash/shared.py:2' in text and run['attempts']['F1'] == 0
+        want(code == NOT_COUNTED and text.startswith('TOOLKIT FAULT F1') and 'nexclash/shared.py:2' in text and run['attempts']['F1'] == 0
              and not run['parked'] and "'NoneType' object has no attribute 'ram'" in text,
              'a toolkit crash counted as an attempt or parked: %s %s' % (code, text[:300]))
         which['mod'] = 'tools/probes/zed_probe'

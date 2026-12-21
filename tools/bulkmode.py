@@ -9,7 +9,7 @@ Two modes, chosen per runner folder (RUN.json `mode`):
 The standing answers file is the owner's, in their words, dated (docs/BULK.md):
     - Standing answers: YYYY-MM-DD, <their words, read as an A1 answer: "defaults", "change 3 ...">
     - Effects: <words>    - See-through: <words>    - Outlines: no | yes ...    - Colour differs: <words>
-    - Colour none: <words>    - Unconvertible: <words>    - Pace threshold: 0.95
+    - Colour none: <words>    - Unconvertible: <words>    - Pace threshold: 0.96
     - Controls: <words, e.g. the game's own keys>    - Conversion adds: <words, e.g. SD save, pause menu, speed option>  (A0)
 A key that is absent has no standing answer: a game that needs it parks. A pace threshold below PACE_MIN is raised to it
 (the owner's minimum); a build that passes below SPEED_FULL is flagged for a speed revisit (runner `status` lists it).
@@ -39,7 +39,8 @@ A0_KEYS = {'controls': 'Controls', 'conversion adds': 'Conversion adds'}
 # words in the Observations or the Patch plan that mean an ask the plan did not declare (read wide: a park is seen)
 # (see-through is no hint since 2026-12-21: solid inside the mask is the default, see-through only an explicit option)
 HINTS = {'effects': r'\b(?:bullets?|explosions?|particles?|beams?|missiles?|lasers?)\b', 'outlines': r'\boutlin\w*\b'}
-PACE_MIN = 0.95              # the owner's pace minimum (2026-12-20): a lower standing answer is raised to it
+PACE_MIN = 0.96              # the owner's pace minimum, 2026-12-22: "Change that pace, 0.96 should be the minimum, flat."
+#                              compared unrounded (0.9599 fails); a lower standing answer is raised to it
 PACE_DEFAULT = PACE_MIN
 SPEED_FULL = 1.00
 PACE_FAST = 1.02            # above this the game runs faster than the original (pacerun.FAST): flagged, not a fail
@@ -99,9 +100,9 @@ def read_answers(path, answer_ok):
     try:
         pace = float(pace.split()[0].rstrip('%')) / (100 if pace.split()[0].endswith('%') else 1)
     except (ValueError, IndexError):
-        return None, 'Pace threshold: "%s" is not a number such as 0.95' % pace
+        return None, 'Pace threshold: "%s" is not a number such as 0.96' % pace
     if not 0 < pace <= 2:
-        return None, 'Pace threshold %s: give a ratio such as 0.95' % pace
+        return None, 'Pace threshold %s: give a ratio such as 0.96' % pace
     raised = pace if pace < PACE_MIN else None
     pace = max(pace, PACE_MIN)
     keys = {k: field(text, k) for k in list(ASKS.values()) + list(A0_KEYS.values()) if field(text, k)}
@@ -220,15 +221,15 @@ def put_owed(notes, line):
 
 
 def speed_revisit(pace):
-    """True when a measured pace ratio (2 places, as printed) passes below SPEED_FULL: the build is slower than the original."""
-    return pace is not None and round(pace, 2) < SPEED_FULL
+    """True when a measured pace ratio, unrounded, is below SPEED_FULL: the build is slower than the original."""
+    return pace is not None and pace < SPEED_FULL
 
 
 def revisit_line(date, pace, source):
-    if round(pace, 2) < PACE_MIN:                # never "passes" below the minimum (seen: 0.81 written as passing 0.95)
-        return ('- %s: %s, pace %.2f (%s) is below the %.2f minimum: it does not pass; the hooks must be made faster' % (
+    if pace < PACE_MIN:                          # unrounded: never "passes" below the minimum (seen: 0.81 written as passing)
+        return ('- %s: %s, pace %.4f (%s) is below the %.2f minimum: it does not pass; the hooks must be made faster' % (
             REVISIT, date, pace, source, PACE_MIN))
-    return ('- %s: %s, pace %.2f (%s) is below %.2f of the original: it passes the %.2f minimum, but the hooks are to be made '
+    return ('- %s: %s, pace %.4f (%s) is below %.2f of the original: it passes the %.2f minimum, but the hooks are to be made '
             'faster when next open' % (REVISIT, date, pace, source, SPEED_FULL, PACE_MIN))
 
 
@@ -881,7 +882,7 @@ def pace_fix(state, build_md5, pace, rounds=PACE_FIX_ROUNDS, earlier=0):
     (still short after the rounds: the speed revisit is written and the run goes on to the look)."""
     state = dict(state or {}, builds=list((state or {}).get('builds', [])))
     state['earlier'] = max(int(state.get('earlier') or 0), int(earlier or 0))
-    if pace is None or round(pace, 2) >= PACE_MIN:
+    if pace is None or pace >= PACE_MIN:         # unrounded: 0.9599 is below 0.96 (owner, 2026-12-22)
         return state, 'ok', 0
     if build_md5 not in state['builds']:
         if state['earlier'] + len(state['builds']) >= rounds:
@@ -1736,15 +1737,15 @@ def selfcheck():
     a2 = read_answers(p, ok)[0]
     want(a2['keys'].get('Controls') == "the game's own keys" and a2['keys'].get('Conversion adds') == 'SD save, pause menu, speed option'
          and questions('## Patch plan\n- Design asks: none\n', a2) == ([], None), 'A0 standing-answer keys read wrong: %r' % a2['keys'])
-    # the pace minimum and the speed revisit flag: 0.94 parks, 0.96 passes flagged, 1.00 passes unflagged
-    want([speed_revisit(x) for x in (0.94, 0.96, 0.996, 1.0, 1.03, None)] == [True, True, False, False, False, False],
+    # the pace minimum and the speed revisit flag (unrounded): 0.94 is a fix, 0.96 passes flagged, 1.00 passes unflagged
+    want([speed_revisit(x) for x in (0.94, 0.96, 0.996, 1.0, 1.03, None)] == [True, True, True, False, False, False],   # unrounded
          'speed revisit judged wrong')
     flagged = put_revisit('# Zed\n\n## Patch plan\n- Chosen: none\n', revisit_line('2026-12-20', 0.96, 'simulator'))
     want(field(flagged, REVISIT).startswith('2026-12-20, pace 0.96') and put_revisit(flagged, revisit_line('2026-12-21', 0.97, 'x')).count(REVISIT) == 1
          and REVISIT not in put_revisit(flagged, None), 'the speed revisit line: %r' % flagged)
     slow = revisit_line('2026-12-20', 0.81, 'emulator')
-    want('passes' not in slow and 'does not pass' in slow and 'passes the 0.95' in revisit_line('2026-12-20', 0.95, 'x')
-         and 'passes' not in revisit_line('2026-12-20', 0.9449, 'x'), 'a pace under the minimum written as passing: %r' % slow)
+    want('passes' not in slow and 'does not pass' in slow and 'passes the 0.96' in revisit_line('2026-12-20', 0.96, 'x')
+         and 'passes' not in revisit_line('2026-12-20', 0.9599, 'x'), 'a pace under the minimum written as passing: %r' % slow)
     notes = '# Zed\n\n## Observations\n- observed: a plotter\n\n## Patch plan (STANDARD 4-5)\n- Chosen: none: x\n- Approved: <YYYY-MM-DD>, <the words>\n'
     q, why = questions(notes, a)
     want(q is None and 'Design asks' in (why or ''), 'no Design asks line passed')
@@ -1849,10 +1850,16 @@ def selfcheck():
     shot = {'frame': 300, 'before_scr': redscr, 'before_pic': before, 'after_scr': redscr,
             'after_pic': looksbs.draw_layer(looksbs.ula_picture(redscr), red), 'layer': red}
     want(judge([shot], 0.95, a)[0] == [], 'a good moment parked: %r' % (judge([shot], 0.95, a)[0],))
+    # the owner's minimum, 2026-12-22: "Change that pace, 0.96 should be the minimum, flat." Compared unrounded: 0.9599, 0.9595
+    # and 0.959 are told to make the hooks faster (no round to 0.96 passes them); 0.96 and above pass
+    flat = {p_: pace_fix(None, 'm', p_)[1] for p_ in (0.959, 0.9595, 0.9599, 0.96, 0.9601)}
+    want(PACE_MIN == 0.96 and flat == {0.959: 'fix', 0.9595: 'fix', 0.9599: 'fix', 0.96: 'ok', 0.9601: 'ok'}
+         and 'does not pass' in revisit_line('2026-12-22', 0.9599, 'x') and 'passes the 0.96' in revisit_line('2026-12-22', 0.96, 'x')
+         and speed_revisit(0.9999) and not speed_revisit(1.0), 'pace minimum 0.96, unrounded: %r' % (flat,))
     # a pace under the minimum is no look fault (the pace fix step made the hooks faster first): a line, never a park
     want(judge([shot], 0.80, a)[0] == [] and 'under the minimum after the pace fix' in judge([shot], 0.80, a)[1][0]
          and judge([shot], 0.96, a)[0] == [] and judge([shot], 1.0, a)[0] == [],
-         'the 0.95 minimum: 0.80 / 0.96 / 1.00 judged %r' % ([judge([shot], x, a) for x in (0.80, 0.96, 1.0)],))
+         'the 0.96 minimum: 0.80 / 0.96 / 1.00 judged %r' % ([judge([shot], x, a) for x in (0.80, 0.96, 1.0)],))
     want(checklist_text(judge_items([shot], 1.0, a)[0]) == 'LOOK CHECKLIST: ' + '; '.join('%s pass' % k for k, _ in LOOK_ITEMS),
          'checklist line wrong: %r' % judge_items([shot], 1.0, a)[1])
     # a route that converts no figure by design (the notes name the sprite defaults not covered): c-e not applicable; a sprite
@@ -2000,7 +2007,7 @@ def selfcheck():
     s2, v2, n2 = pace_fix(s1, 'b2', 0.92)
     s3, v3, _ = pace_fix(s2, 'b3', 0.93)
     want((v, n, v1, n1, v2, n2, v3) == ('fix', 1, 'fix', 1, 'fix', 2, 'carry') and pace_fix(s3, 'b4', 0.96)[1] == 'ok'
-         and pace_fix(None, 'b1', None)[1] == 'ok' and pace_fix(None, 'b1', 0.949)[1] == 'ok', 'pace fix rounds wrong')
+         and pace_fix(None, 'b1', None)[1] == 'ok' and pace_fix(None, 'b1', 0.9599)[1] == 'fix', 'pace fix rounds wrong')
     jl = [json.dumps({'stage': 'B2', 'result': 'PARKED', 'line': 'look: x; look: pace ratio 0.90 below the threshold 0.95'}),
           json.dumps({'stage': 'B2', 'result': 'UNPARKED', 'line': 'reason: speed it up'}),
           json.dumps({'stage': 'B2', 'result': 'PARKED', 'line': 'look: pace ratio 0.90 below the threshold 0.95'})]
