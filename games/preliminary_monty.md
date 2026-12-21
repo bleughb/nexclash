@@ -38,6 +38,7 @@ Stage: A0 (survey and suitability) closes with this check; A1 (the design) is op
 - See-through: no (masked AND/OR: the original's mask hides what is behind a figure).
 - Figure outline: mask: without outline pixels beyond the mask; the game's own mask gives the paper-colour surround where a figure meets its own ink (contrast measured at B2).
 - Design asks: none
+- Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 
 ## Lessons
 - [deferred Open: reconsider when a toolkit PR gives the 128K survey memory slices] failed: the A0 survey crashed after 15,000 frames in tile_layer_maps (mem slice on SkoolKit's 128K Memory: TypeError in simrun.py:94); cost ~15 min; earlier warning sign: any 128K recording. Worked around outside the checkout by giving the 128K Memory a slice path for the run; no toolkit file changed.
