@@ -1,0 +1,35 @@
+{
+ "id": "lesson.r-fixup-keeps-interrupt-counts",
+ "kind": "pitfall",
+ "claim": "An R fix-up at a hook's exit must be relative: an absolute set drops the M1s of an interrupt routine that ran inside the hook. Unit tests must compare R against the original with the interrupt injected inside the hook.",
+ "limit": "Shown in the simulator only; the hook's own code must not count, so the interrupt wrapper needs the hook's live ranges.",
+ "evidence": [
+  {
+   "game": "games/heartland.md",
+   "text": "Absolute R sets at the exits of hooks 0xA56F and 0xA615: 56 of 77 unit cases with the game's IM 2 interrupt inside the copy failed on R against the original; a second vector that keeps the routine's count passes 77 of 77.",
+   "quote": "56 of 77 unit cases with the game's interrupt inside the screen copies failed on R against the original",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "facts": {
+  "interrupts": "on"
+ },
+ "when": [
+  "exec.game_reads_r"
+ ],
+ "card": "patch.preserve-r",
+ "next_check": "A shared unit case: run the original and the hook with the interrupt injected at 1-99% of the hook's span and compare R.",
+ "words": [
+  "R register",
+  "fix-up",
+  "relative",
+  "interrupt inside hook",
+  "M1 count",
+  "unit test",
+  "IM 2"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0"
+}

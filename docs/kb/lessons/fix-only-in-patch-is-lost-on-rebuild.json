@@ -8,6 +8,16 @@
    "game": "notes",
    "text": "2026-12: fixes to five shipped patches (Commando, Renegade III, Wanted Monty Mole, Darkman, Gunfright) have no engine commit on main; three more shipped from engine pull requests still open. A rebuild from main would undo them.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/gunfright.md",
+   "text": "1.3's Infinite lives fix (bonus INC (HL)s NOPed, issue 62) lived only in the shipped trainer block; the shipped .nex MD5 equalled main's, so a .nex parity check could not see it. Recovered in the engine's trainer table; TRN1 now equals the shipped 1.3.",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/wanted_monty_mole.md",
+   "text": "2026-12-21: the 1.1 player fix (ink 0 for the yard player) was in the shipped patch only; main still built 1.0. Recovered into the engine; the sprite build now equals the 1.1 patch's byte for byte and re-verified.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

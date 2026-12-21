@@ -2,7 +2,11 @@
 
 ## Next session
 
-Test version 1.0 on a Spectrum Next or NextTang with the Gremlin tape beside the NXC. Try O/P, Q/A, Space and Kempston. Check the beeper, a jump from a moving floor near the crusher, room 19 beside the magenta enemy, a cliff fall, death, restart and completion. Try all five trainers with the fix on and off. Record the machine, core version and room.
+Test version 1.1 on a Spectrum Next or NextTang with the Gremlin tape beside the NXC. Try O/P, Q/A, Space and Kempston. Check the beeper, a jump from a moving floor near the crusher, room 19 beside the magenta enemy, a cliff fall, death, restart and completion. Try all five trainers with the fix on and off. Record the machine, core version and room.
+
+## Version 1.1
+
+Player fix recovered from the shipped jattree/nxc 1.1 patch (issue 48): caller 0x8B8F draws ink 0 in the yard, white in the mine; the layer check skips empty shown tiles. Sprite NEX `1a6a8825cf7827625656a70cbc68a521` = that patch's build. Verified 2026-12-21.
 
 ## Version 1.0 software results
 
@@ -24,9 +28,9 @@ The [title profile](wanted_monty_mole.jnext.json) releases right at update 1, wa
 
 The [Kempston profile](wanted_monty_mole_kempston.jnext.json) starts at the indoor HALT after wanted.rzx frame 2,600. The old and original joystick reads both took 163 base T-states. The old build reached HALT 72 T-states before an interrupt and advanced update 3 one interrupt early. At update 38 its crusher was at 169 instead of 167. The corrected first window is 0.121% fast, down from 2.45%.
 
-The limiter samples foreground and interrupt time together, charges partial sprite uploads, and carries late interrupt credit forward. In light rooms, jumping uses word stores for the first 128 marker bytes. All 1,210 mine handlers ran at native speed. Nineteen had run at 28 MHz in round 6.
+The limiter samples foreground and interrupt time together, charges partial sprite uploads, and carries late interrupt credit forward. In light rooms, jumping uses word stores for the first 128 marker bytes. All 1,210 mine handlers ran at native speed.
 
-The version 1.0 NXC is 23,159 bytes, MD5 `dbe960e416ead58583f1def3950a5649`. Its only target is `Wanted! Monty Mole (1984)(Gremlin Graphics Software).tap`, MD5 `b0e0ce98a04c2372e679698f25fd56e1`. Seven copies recover 49,073 start bytes from the tape and four sites supply the remaining 72 bytes. During patching the firmware displays the 6,912-byte original loading picture from offset 258. Only 72 bytes under the “Patching” label differ. All 32 fix-on outputs and all 32 fix-off outputs matched their expected bytes. All 160 trainer event checks passed. The owner copy includes the menu, loading picture, outdoor and mine captures.
+The version 1.0 NXC is 23,159 bytes, MD5 `dbe960e416ead58583f1def3950a5649`. Its only target is `Wanted! Monty Mole (1984)(Gremlin Graphics Software).tap`, MD5 `b0e0ce98a04c2372e679698f25fd56e1`. Seven copies recover 49,073 start bytes from the tape and four sites supply the remaining 72 bytes. During patching the firmware displays the 6,912-byte original loading picture from offset 258. Only 72 bytes under the “Patching” label differ. All 32 fix-on and 32 fix-off outputs matched their expected bytes. All 160 trainer event checks passed.
 
 ## Sprite design
 
@@ -160,7 +164,11 @@ Earlier stage 2 tests found one wrong scenery pixel in room 19 and 137 late upda
 - [local: Monty's overlap order] A later three-byte row can erase pixels from a different actor. The two short overlap samples provide a regression case.
 
 - [local: room 19 scenery] Check pixels outside the bounding box as well as the figure mask when the game paints whole attribute cells.
+- [local: patch-only fix] 1.1 lived only in the NXC; a rebuild undid it. Fix the engine in the same change.
 - [local: asynchronous drawing] Original crusher interrupts can land inside an unfinished 16-row plot. Compare visible tiles at ISR exits as well as at the game update.
+
+## Lesson use
+- [none: fix copied from the patch]
 
 ## Friction
 
