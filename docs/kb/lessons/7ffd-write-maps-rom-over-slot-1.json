@@ -33,6 +33,12 @@
    "text": "Renegade III 1.1's pen pages in slot 1: a converter that mapped once per page passed every recording (the lockstep verifier never interrupts a hook); now each read maps the page, copies and checks a byte the ROM does not hold, retrying; a unit case injects the 7FFD writes.",
    "quote": "The interrupt routine writes 7FFD every frame, putting the ROM back in slots 0-1",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/hudson_hawk.md",
+   "text": "Hudson Hawk: the IM 2 handler writes 7FFD every frame; the hooks keep 16 bytes of RAM in game memory the whole-recording scan proves untouched and drive the sprites through NextReg 0x34-0x39 and ports 0x303B / 0x5B, so nothing is mapped into slots 0 / 1 and interrupts stay on in every hook.",
+   "quote": "no state page, so interrupts stay on in the hooks",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

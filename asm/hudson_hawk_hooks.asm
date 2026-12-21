@@ -229,7 +229,9 @@ tile:   ld a,(V_HALF)
         add hl,hl
         ld de,SITE_LOCAL_PLOT_PAIRS + 2
         add hl,de                               ; HL = the tile's first pair in this row
-        ld b,e                                  ; B = the pair's index in the row
+        ld a,(V_TX)
+        add a,a
+        ld b,a                                  ; B = the pair's index in the row
         ld c,2
 .pair:  ld a,(V_W)
         dec a

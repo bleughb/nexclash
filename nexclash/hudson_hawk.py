@@ -26,6 +26,7 @@ STORE, STORE_M = S('plotter.write'), S('local.plotter.write_mirror')
 PAIRS, SHOWN = S('local.plot.pairs'), S('local.screen.shown')
 STV = S('local.hook.state')
 TAIL = S('start.tail')
+PBUF = hwaddr.PRINTER_BUFFER            # 0x5B00 only written (0x81D9), 0x5B01 up never touched (whole-recording scan)
 NSTATE = 16                             # not-address: hook RAM bytes at STV (asm V_* offsets)
 V_N, V_HALF, V_OLD, V_BAD = 3, 4, 5, 6  # not-address: offsets in the hook RAM (asm V_N, V_HALF, V_OLD, V_BAD)
 ROM_ORG = 0x2800                        # not-address: the alt ROM image's hook origin (asm ROM_ORG)
@@ -79,7 +80,7 @@ class Patch:
         self.uses_printer_buffer = False
         self.keep_stores = keep_stores
         self.tail_addr = TAIL
-        self.max_tail = STV - TAIL              # the tail stays below the hook RAM
+        self.max_tail = STV - TAIL              # the printer buffer: the tail stays below the hook RAM
         self.regblock = ROM_ORG + len(self.rom_code)
         if self.regblock + 120 > 0x3D00:
             raise ValueError('ROM hooks too long')
@@ -526,7 +527,8 @@ def _applied(p, z80):
 
 def boot_check(nex, z80, patch=None):
     """Boot the .nex through the stub and tail, with and without NEXLOAD: every register and every RAM byte 0x4000-0xFFFF is the
-    snapshot's own (patched sites and the zeroed hook RAM included) except the start-up tail's bytes at start.tail."""
+    snapshot's own (patched sites and the zeroed hook RAM included) except the printer buffer (the tail's room; NEXLOAD
+    loses it; the game only writes its first byte and never touches the rest over the whole recording)."""
     import copy
     from . import z80tonex as zt, nextboot
     bad = []
@@ -547,7 +549,7 @@ def boot_check(nex, z80, patch=None):
                "HL'": s.hl_, "AF'": s.a_ * 256 + s.f_, 'SP': s.sp, 'I': s.i, 'IM': s.im, 'IFF': s.iff1}
         bad += [(nexload, 'register at the game start', k, got[k], exp[k]) for k in exp if got[k] != exp[k]]
         ram = flat_of(s)
-        diffs = [a for a in range(hwaddr.SCREEN, 0x10000) if mem[a] != ram[a - hwaddr.SCREEN] and not TAIL <= a < TAIL + patch.max_tail]
+        diffs = [a for a in range(hwaddr.SCREEN, 0x10000) if mem[a] != ram[a - hwaddr.SCREEN] and not PBUF <= a < STV]
         if diffs:
             bad.append((nexload, 'RAM at the game start differs', len(diffs), ['%04X' % a for a in diffs[:6]]))
     return bad

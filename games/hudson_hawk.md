@@ -1,7 +1,7 @@
 # Hudson Hawk (128K, Ocean 1991 flick-screen platform caper)
 
 ## Next session
-Stage: A0 (survey and suitability) closes with this check; A1 (the design) is open. Inputs: hudson_hawk.z80 sha256 fcb7f971630a, hudson_hawk.rzx sha256 a01b87d5c83f, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage A1).
+Stage: B1 (hooks and a booting build) done; B2 (pace, look, play) is open. Inputs: hudson_hawk.z80 sha256 fcb7f971630a, hudson_hawk.rzx sha256 a01b87d5c83f, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
 ## Snapshot and start (0b)
 128K; PC 40583 (0x9E87, inside the IM 2 handler's call); IM 2, DI, I = 0x80; SP 0x5CF6; border 7; 7FFD 0x1F (bank 7 at C000, shadow screen on show; BANKM says bank 0: saved mid bank swap, name 0xC000+ addresses by bank). Plain: hudson_hawk.nex: tail at 0x5B01 (128 bytes no instruction read or wrote over the recording); simulated boot: not run: nextboot.check models 48K start-up only.
@@ -36,7 +36,19 @@ Stage: A0 (survey and suitability) closes with this check; A1 (the design) is op
 - Design asks: effects, colour none
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 
+## Build (B1)
+- Hooks (asm/hudson_hawk_hooks.asm, alt ROM image 1 at 0x2800): e_plot at 0xA62C (JP over POP AF / LD HL,0x5E00, back at 0xA630): each 16 x 16 tile of the pair buffer becomes a 4-bit pattern in the sprite half no one sees (pixel 1 graphic bit, 2 + paper inside the mask, 0 outside), placed at x = (E / 8 + 2 tile) * 8 (mirror: (E / 8 - 1 - 2 tile) * 8 with X mirror), y = D + 16 tile row, not shown; palette offset = ink + 8 * bright of the hidden screen's cell at the figure's middle. e_commit at 0x9EBC (JP over LD A,(0x70D3), back at 0x9EBF): the sprites made since the last flip shown, the last flip's hidden, halves swapped (sprites 0-63 / 64-127 = patterns 0-63 / 64-127). Stores 0xA650 / 0xA6A0 LD (DE),A -> LD A,(DE) (7 T, same byte read; A reloaded before use).
+- Hook RAM: 16 bytes at 0x5C00, zeroed by the build; no state page, so interrupts stay on in the hooks (the IM 2 handler's 7FFD write maps ROM over slots 0 / 1; the hooks are alt ROM and map nothing). Setup: sprite palette (16 offsets x ink + 8 papers), transparent index 0, clip window 32-223 x 0-127.
+- Reader scan (whole recording, 99414 frames, 0x4000-0x57FF --writers): no game-logic reader of screen pixels. Readers are the core's own read-modify (0xA64C, 0xA68E) and screen-to-screen transition copies: 0x8A2A / 0x8A9E (wipe, LDIR 24-byte rows between banks), 0x89D7 (4-byte column copy), 0x81F9 (mirror through 0x5D00), 0x847A (clear). In the original those copies carry figure pixels; in the build they carry none while the last flip's sprites stay shown: a B2 picture check at room changes (hide at 0x8A2A / 0x8A9E if it looks wrong).
+- Free RAM (same scan): 0x5B01-0x5CC7 never read, written or run (0x5B00 only written, 0x81D9); 0x7FFD-0x80FE untouched; lowest SP 0x5CC8.
+- First verify (3000 frames): registers (R included), memory and speed identical at 1679 plots and 350 flips; sprite pixels and colours equal to the figures in the play area; unit cases at 4 speeds pass; negatives (sprites never shown, figures left on the screen, R not handed back, paper colour off by one, mirror ignored) caught.
+- Not covered / for B2: 166 column bytes in 3000 frames that the core wraps onto another character row at the screen edge (figures 6+ bytes wide past column 31 or mirrored past column 0) are clipped by the sprites instead; 8% of figure pixels sit in a cell of another colour than the figure's middle cell (one colour a figure); hook cost 8495 T a plot over the original (worst frame +46873 T): pattern cache keyed by graphic for B2's pace.
+
 ## Lessons
+- [local: the engine's own tile loop, a register reused after a 16-bit load] failed: first verify showed sprite pixels missing and extra in tile columns past the first; the tile loop took the pair index from E after LD DE,pairs had overwritten it; evidence: a debug dump of the 0x303B selects and pattern bytes (pattern of a 2-pair figure all zero), cost one 3000-frame verify and three debug runs; earlier warning sign: a register reused across a 16-bit load in the same block.
+- [kb lesson.7ffd-write-maps-rom-over-slot-1: hook RAM kept in game RAM instead] worked: no state page at slot 0 at all (16 bytes of hook RAM in game RAM the whole-recording scan proves untouched, sprites through NextReg 0x34-0x39 and ports 0x303B / 0x5B), so a 128K game whose IM 2 handler writes 7FFD keeps interrupts on in every hook with nothing to defer.
+- [kb lesson.128k-screen-bank-double-buffer: sprites flipped with the screen] worked: double-buffered sprites without an attribute table: the sprite number equals the 4-bit pattern number, the hidden half is written with attribute 3 bit 7 clear during the pass, and the flip only rewrites NextReg 0x38 (visible bit) for the new half and clears it for the old.
+- [kb lesson.paint-stop-find-readers: transition copies are readers too] process: a whole-recording reader scan before NOP-ing screen stores separates game-logic readers from screen-to-screen transition copies; the copies become a B2 picture check, not a reason to keep the stores.
 - [tool nexclash/survey.py] failed: the A0 survey crashed after 15000 frames in survey.tile_layer_maps on this 128K recording (TypeError: slice on SkoolKit's paged Memory through simrun's wrapper, simrun.py:94); evidence run logs A0-a1-s1.log; cost one 15-minute survey re-run; earlier warning sign: any 128K snapshot (pagingtracer.Memory has no slices). Local uncommitted workaround in survey.py, logged as a toolkit fault.
 - [none: stage 0 only ran the survey] worked: not yet (stage 0)
 
@@ -48,7 +60,7 @@ Stage: A0 (survey and suitability) closes with this check; A1 (the design) is op
 - scratch: [none: scratch scripts kept outside the repo, dropped]
 
 ## Technique use
-- [none: no card or probe used this stage]
+- [none: no card or probe used this stage; the engine follows the model engine's structure]
 
 ## Lesson use
 - lesson.rzx-embedded-snapshot-may-carry-patch: used
@@ -56,3 +68,4 @@ Stage: A0 (survey and suitability) closes with this check; A1 (the design) is op
 ## Stage log
 - 2026-12-21 stage 0 (intake: survey, gate, notes).
 - 2026-12-21 stage 0 (intake: survey, gate, notes).
+- 2026-12-21 stage B1 (sites, hooks, engine, both builds booting, first verify).

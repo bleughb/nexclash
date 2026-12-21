@@ -72,13 +72,13 @@
    "kind": "data",
    "bytes": "000000000000000000000000",
    "mask": "ffffffffffffffffffffffff",
-   "note": "the printer buffer: 0x5B01-0x5B80 never read, written or run over the recording (survey; whole-recording scan in games/hudson_hawk.md); the start-up tail goes here"
+   "note": "the printer buffer: 0x5B01-0x5CC7 never read, written or run over the whole recording (scan; 0x5B00 is only written, at 0x81D9); the start-up tail goes here"
   },
   {
    "name": "local.hook.state",
    "kind": "value",
-   "value": "0x5B70",
-   "note": "16 bytes of hook RAM at the end of the untouched printer-buffer run, above the tail's room (max 0x6F bytes): the build writes them zero"
+   "value": "0x5C00",
+   "note": "16 bytes of hook RAM: 0x5B01-0x5CC7 is never read, written or run over the whole recording (scan) and NEXLOAD keeps 0x5C00 up (it loses the printer buffer); the lowest SP is 0x5CC8 and hook plus interrupt pushes reach about 0x5C98, well above it. The build writes them zero"
   }
  ]
 }
