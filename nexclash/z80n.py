@@ -49,7 +49,9 @@ hook needs core 3.02.02+ (set the .nex header's core version) until a newer boar
 Not modelled, as for every SkoolKit instruction: contention, 28 MHz wait states (BRIEFING A1).
 Memory writes skip 0x0000-0x3FFF, the same ROM guard as every SkoolKit write.
 ED B6 is in the core's decoder as "LDIRSCALE" with its scaling part commented out (unfinished,
-undocumented): it always raises Z80NError.
+undocumented). Boards: it runs as LDIRX (nxsuite Z04: N-Go 3.03.00 and KS3 3.03.03, docs/kb/hardware).
+install(strict=False) runs it so (game code after a lost lockstep, Elite's hookdiff run 2026-12-21);
+strict=True raises Z80NError (a hook must write ED B4).
 """
 from skoolkit.simulator import R2
 from skoolkit.simtables import ADD, AND
@@ -267,7 +269,9 @@ def install(sim, nextreg=None, strict=True):
     if strict:
         for op in NOPS:
             ed[op] = bad(op, 'not a Z80N instruction (a NOP on the Next; install(strict=False) allows it)')
-    ed[0xB6] = bad(0xB6, 'LDIRSCALE: unfinished in core 3.02.05 (t80n_mcode.vhd), never use')
+        ed[0xB6] = bad(0xB6, 'LDIRSCALE: undocumented (LDIRX on 3.03 boards, nxsuite Z04); a hook writes ED B4')
+    else:
+        ed[0xB6] = block(1, True)                   # as LDIRX: nxsuite Z04 on two 3.03 boards
     return sim
 
 
@@ -375,7 +379,10 @@ def selfcheck():
     chk('LDWS', (m[0x7F10], r[H], r[L], r[D], r[F] & 0xD7, r[T]), (0x5A, 0x90, 0x00, 0x80, 0x94, 14))
     r, m, _ = run([0xED, 0xA5], {D: 0xFF})
     chk('LDWS D=FF', (r[D], r[F] & 0xD7), (0x00, 0x51))           # Z H C: ADD, not INC
-    for code, name in (([0xED, 0x00], 'ED 00 strict'), ([0xED, 0xB6], 'LDIRSCALE'),
+    r, m, _ = run([0xED, 0xB6], {H: 0x90, L: 0, D: 0xA0, E: 0, B: 0, C: 3, A: 0xE3}, src, steps=3, strict=False)
+    chk('ED B6 non-strict = LDIRX', ([m[0xA000 + i] for i in range(3)], r[B] << 8 | r[C], r[PC]),
+        ([0x11, 0, 0x22], 0, 0x8002))                                 # the A byte skipped, as Z04
+    for code, name in (([0xED, 0x00], 'ED 00 strict'), ([0xED, 0xB6], 'LDIRSCALE strict'),
                        ([0xED, 0x91, 1, 2], 'NEXTREG without a model')):
         try:
             run(code, {})
