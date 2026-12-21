@@ -84,9 +84,12 @@ street_wait:
         out (c),a
         ld hl,attrs
         ld bc,$8057
+        ; 1.2: timing only. JR $+2 takes OUT (C),A's 12 T-states; the bytes go
+        ; out after Ocean's own frame interrupt (publish), so the overlay follows
+        ; each step of the page scroll.
         DUP 220
         ld a,(hl)
-        out (c),a
+        jr $+2
         inc hl
         EDUP
         ; Fixed padding makes the window an exact multiple of 32 master ticks.
@@ -117,7 +120,7 @@ street_wait:
         pop af
         ld sp,(oldsp)
         nextreg $50,255
-        jp $9025
+        jp publish
 player_row:
         ld a,($9830)
         add a,(hl)              ; Y offset
@@ -233,6 +236,35 @@ draw_row:
         ld bc,10
         add iy,bc
         ret
+
+; Ocean's $9025 is EI / HALT / DI: run it here, then send the 220 attribute
+; bytes after the game's own frame interrupt, and re-arm the CALL $9025 at
+; $8843 (the scroll step's wait) to this hook.
+        ALIGN 16
+publish:
+        ei
+        halt
+        di
+        push af
+        push bc
+        push hl
+        nextreg $50,26
+        nextreg 7,3
+        ld hl,street_wait
+        ld ($8844),hl
+        ld bc,$303b
+        xor a
+        out (c),a
+        ld hl,attrs
+        ld bc,220*256+$57
+        otir
+        ld a,(speed)
+        nextreg 7,a
+        nextreg $50,255
+        pop hl
+        pop bc
+        pop af
+        jp $9028
 
         ALIGN 256
 modes:  DUP 256,i

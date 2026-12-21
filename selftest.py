@@ -1833,6 +1833,7 @@ def tools_check(src, ci=False):
     bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'marks.py'), 'list', '--counts']).returncode == 0 else ['marks: a record\'s mark is malformed']
     bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'tiercheck.py'), '--selfcheck']).returncode == 0 else ['tiercheck selfcheck']    # tier tasks: a right and a wrong answer each
     bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'asm2profile.py'), '--selfcheck']).returncode == 0 else ['asm2profile selfcheck']    # A151: prefix names, macro labels (pinned sjasmplus)
+    bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'dmalint.py'), '--selfcheck']).returncode == 0 else ['dmalint selfcheck']    # DMA packet lint: a planted fault per check, end to end with the pinned sjasmplus
     for mode in ('--selfcheck', 'rules'):       # closed-loop checks: planted faults fail, clean cases pass; then main's CI part
         lp = subprocess.run([sys.executable, '-m', 'nexclash.loopcheck', mode], cwd=HERE)
         bad += [] if lp.returncode == 0 else ['loopcheck ' + mode]
@@ -1966,6 +1967,19 @@ def tools_check(src, ci=False):
           'mid bank swap and a 7FFD bit 3 screen double buffer, reads the screen on show%s' % (
               'OK' if not bkb else 'FAIL', '' if not bkb else ' (%s)' % bkb[:3]))
     bad = list(bad) + bkb
+    from nexclash import hookdiff as _hd
+    hdb = _hd.selfcheck()
+    print('%-4s tools: hookdiff on a made-up game, no recording: a do-nothing build and the fixed hook pass; the hook that hides '
+          'the figure under a box and the one that draws it upright in a turned world fail, the turning table writer found '
+          'UNPROVEN and run through its room routine; a build that enters the game past a key wait is met there%s' % (
+              'OK' if not hdb else 'FAIL', '' if not hdb else ' (%s)' % hdb[:3]))
+    bad = list(bad) + hdb
+    from nexclash import figkit as _fk
+    fkb = _fk.selfcheck()
+    print('%-4s tools: figkit contract tests T1-T9 on a made-up game: a model figure kit passes each (hide, depth, solid, '
+          'clip, outline, set-up, upload, R/IFF, cost) and each negative fails; hookdiff agrees on clip and set-up%s' % (
+              'OK' if not fkb else 'FAIL', '' if not fkb else ' (%s)' % fkb[:3]))
+    bad = list(bad) + fkb
     from nexclash import survey as _survey
     hb = _survey.selfcheck()
     print('%-4s tools: survey on a snapshot from hardware it cannot model (Pentagon, +3) or a cut-short one: a one-line '
@@ -2054,7 +2068,8 @@ def tools_check(src, ci=False):
     cbad += len(pbad)
     from nexclash import z80n
     zbad = z80n.selfcheck()
-    print('%-4s tools: z80n - every Z80N instruction against worked results (core 3.02.05 / guide r3)%s' % (
+    print('%-4s tools: z80n - every Z80N instruction against worked results (core 3.02.05 / guide r3), ED B6 as LDIRX '
+          'outside strict mode (boards)%s' % (
         'OK' if not zbad else 'FAIL', '' if not zbad else ' (%s)' % zbad[:3]))
     cbad += len(zbad)
     import importlib.util                       # nxsuite result intake (tools/hwtests/intake.py): made-up files
@@ -2723,7 +2738,7 @@ def rom_paths_check(src, ez, er, work, ok):
     from nexclash import nextboot as nb, simrun, z80tonex as zt
     bad = nb.selfcheck()
     ok('rom paths: nextboot.selfcheck - raster line ends a 250-frame hold (frozen line: never), NR 0x1E/0x1F, '
-       'a .nex that does not boot is reported', not bad, bad)
+       'a .nex that does not boot is reported, a NEXLOAD handle call before the start-up tail is served', not bad, bad)
     for x in keypad_check()+runtime_entry_check():
         ok(*x)
     plain = os.path.join(work, 'rp_chuckie.nex')

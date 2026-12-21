@@ -2,6 +2,7 @@
 import hashlib
 import json
 import struct
+import zlib
 from functools import reduce
 from operator import xor
 from pathlib import Path
@@ -222,12 +223,76 @@ def package(tape, destination, diagnostic=False):
         nxcr.publish(destination, tape_bytes(tape, start, nex, patch, diagnostic), [tape])
 
 
+def plain_start(start, tape):
+    """The clash fix off's start state (1.1): the tape start with the memory reader and both cheat tables in it, as
+    build() has them, so both tape sides load from memory with no start-up code. Ocean's call at $BA82 and both loader
+    exits map the reader's page themselves (plain_call, plain_exits), and its two final jumps return through the
+    exits that put the ROM back. -> ({machine bank: bytes}, {12: reader page, 13: cheat records})"""
+    hooks = load_profile()['hooks']
+    sym = {k: int(v, 16) for k, v in hooks['syms'].items()}
+    patch = LoadPatch(tape_blocks(tape))
+    banks = {b: bytearray(v) for b, v in nxc.snapshot_of(Path(start).read_bytes(), nxc.KIND_Z80).banks.items()}
+    bank = banks[2]
+    call = bytes.fromhex(hooks['plain_call'])
+    exits = bytes.fromhex(hooks['plain_exits'])
+    at = sym['plain_exits'] - 0x8000
+    if bank[0x3A82:0x3A82+len(call)] != bytes.fromhex('E5DDE13EFFB737') or any(bank[at:at+len(exits)]):
+        raise ValueError('unexpected Ocean loader in the tape start')
+    bank[0x3A82:0x3A82+len(call)] = call
+    bank[at:at+len(exits)] = exits
+    for offset, old, symbol in ((0x3F6D, 'C3A384', 'plain_first'), (0x3F9C, 'C3005B', 'plain_later')):
+        if bank[offset:offset+3] != bytes.fromhex(old):
+            raise ValueError(f'unexpected loader exit at {0x8000+offset:04X}')
+        bank[offset:offset+3] = b'\xc3' + struct.pack('<H', sym[symbol])
+    page = bytearray(patch.page)
+    for symbol, old, back in (('install.first_done', 0x84A3, 'plain_first_done'),
+                              ('install.later_done', 0x5B00, 'plain_later_done')):
+        offset = sym[symbol] - 0x2000
+        if page[offset:offset+3] != b'\xc3' + struct.pack('<H', old):
+            raise ValueError(f'unexpected reader exit at {sym[symbol]:04X}')
+        page[offset+1:offset+3] = struct.pack('<H', sym[back])
+    return ({b: bytes(v) for b, v in banks.items()},
+            {12: bytes(page) + bytes(8192), 13: patch.extra_banks[13]})
+
+
+def plain_tape(result, tape, start, nex, patch):
+    """result with its TAP1 table holding plain_start (the clash fix off) and its SIT1 remade against it: the
+    builds with the fix on are unchanged, as BNK1 still gives banks 12 and 13 whole."""
+    raw = tape.read_bytes()
+    machine, extra = plain_start(start, tape)
+    opened = nxc.check_key(result, raw)
+    st, blocks = opened[:2]
+    entry = next(nxc.parse_tap1(d) for t, d in blocks if t == nxc.TAPE_TAG)
+    old = nxc.tape_table_of(st, entry)
+    parts = nxc.parse_tape_table(old, (raw, nxc.KIND_TZX))
+    if parts['sites']:
+        raise ValueError('the tape start already has sites')
+    clean = nxc.TapeSnapshot(raw, nxc.KIND_TZX, old).banks
+    sites = [s for b in sorted({**machine, **extra}, key=nxc.ORDER.index)
+             for s in nxc.residual_sites(machine[b] if b in machine else extra[b], clean.get(b, bytes(nxc.BANK)), b)]
+    table = nxc.tape_table(parts['header'], zlib.crc32(nxc.start_snapshot(parts['header'], machine)), parts['copies'],
+                           sites, sorted(parts['maps'].items()))
+    want = nxc.nex_banks(Path(nex).read_bytes())
+    fixed = nxc.TapeSnapshot(raw, nxc.KIND_TZX, table).banks
+    changed = [s for b, data in want.items() if b in clean for s in nxc.residual_sites(data, fixed[b], b)]
+    count = len(changed)
+    changed = b''.join(struct.pack('<BHH', b, o, len(d)) + d for b, o, d in changed)
+    out = []
+    for tag, d in blocks:
+        if tag == nxc.TAPE_TAG:
+            d = d[:len(d)-len(entry['data'])] + st.block(tag, entry['stream'])(nxc.zx0(table))
+        elif tag == b'SIT1':
+            d = st.block(tag)(nxc.zx0(struct.pack('<H', count) + bytes(changed))) if count else b''
+        out.append((tag, d))
+    return nxc.seal(result[:nxc.CHECK_AT], out, st)
+
+
 def tape_bytes(tape, start, nex, patch, diagnostic=False):
     from . import nxcout
     nxc.ZX0_DIR = nxcout.zx0_dir()
     meta = ({'version': 'test', 'fix_label': 'Memory loading',
              'notes': 'Memory loader and trainers. Original graphics.'} if diagnostic else
-            {'version': '1.0', 'fix_label': 'Colour clash fix',
+            {'version': '1.2', 'fix_label': 'Colour clash fix',
              'notes': "Moving figures as hardware sprites over Ocean's own picture. Both tape sides load from memory."})
     summary = {}
     result, _ = nxcout.nxc_make(
@@ -237,6 +302,12 @@ def tape_bytes(tape, start, nex, patch, diagnostic=False):
         residual_max=0, tape_summary=summary)
     if summary['sites'] or summary['residual'] or nxc.apply(result, game=tape.read_bytes()) != nex.read_bytes():
         raise ValueError('the NXC did not reproduce the tape-derived build')
+    result = plain_tape(result, tape, start, nex, patch)
+    machine, extra = plain_start(start, tape)
+    off = nxc.nex_banks(nxc.original_with_pokes(result, tape.read_bytes(), []))
+    if nxc.apply(result, game=tape.read_bytes()) != nex.read_bytes() or \
+            any(off.get(b) != data for b, data in {**machine, **extra}.items()):
+        raise ValueError('the NXC did not reproduce the build, or the clash fix off lacks the memory loader')
     return result
 
 

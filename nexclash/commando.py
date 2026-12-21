@@ -38,6 +38,7 @@ ALT_PAGE = 24
 PAGE_LO = 0x2000                            # alt ROM image 1 page we own (the game never executes ROM
                                             # and reads only page 0x00 - RZX scan)
 ROM_ORG, ROM2_ORG = 0x3600, 0x3F00          # hooks: part 1 (< 0x3D00), part 2 (+ register block, < 0x4000)
+RETIRE_ORG = 0x3FB0                          # retire (asm): above the register block, to the page end
 TRAP_LO, TRAP_HI = 0x3D00, 0x3E00            # no code here (code there crashed 541e34e2; probable DivMMC automap, BRIEFING A1)
 FILL_LO, SVR_LO = 0x3066, 0x3550            # body fill code; scenery save / restore
 DT, NTYPES = 0x3400, 41                     # depth table (41 x 8, + variant table pointers)
@@ -159,6 +160,7 @@ class CommandoPatch:
         h = self.prof['hooks']
         self.rom_code = bytes.fromhex(h['rom'])
         self.rom2_code = bytes.fromhex(h['rom2'])
+        self.retire_code = bytes.fromhex(h['retire'])   # 0x3FB0, after the register block: e_fb's stale-entry sweep (1.4)
         self.fill_code = bytes.fromhex(h['fill'])
         self.ram_code = bytes.fromhex(h['ram'])     # bank 5 at RAM_CODE (asm: the speed hooks; the alt ROM is full)
         for a, data in (ram_edit or {}).items():
@@ -184,14 +186,16 @@ class CommandoPatch:
         if FILL_LO + len(self.fill_code) > SR_T or SVR_LO + len(self.svr_code) > ROM_ORG or DT + 8 * NTYPES > SVR_LO:
             raise ValueError('alt ROM block overlap')
         self.slot1 = (ALT_PAGE, self.regblock)
-        self.altrom = (PAGE_LO, self.regblock + 20)
+        if self.regblock + 20 > RETIRE_ORG or RETIRE_ORG + len(self.retire_code) > 0x4000:
+            raise ValueError('retire block overlaps the register block')
+        self.altrom = (PAGE_LO, 0x4000)             # the whole page: retire sits above the register block
         from .build import rom48
         page = bytearray(rom48()[0x2000:0x4000])
         sr, sl = smear_tables()
         p0, p1 = pair_tables(swap_pairs)
         for a, data in ((SHAPES_LO, self.shapes), (FILL_LO, self.fill_code), (SR_T, sr), (SL_T, sl),
                         (DT, self.dtab), (SVR_LO, self.svr_code), (PT0, p0), (PT1, p1),
-                        (ROM_ORG, self.rom_code), (ROM2_ORG, self.rom2_code)):
+                        (ROM_ORG, self.rom_code), (ROM2_ORG, self.rom2_code), (RETIRE_ORG, self.retire_code)):
             page[a - 0x2000:a - 0x2000 + len(data)] = data
         for a, data in (edit or {}).items():
             page[a - 0x2000:a - 0x2000 + len(data)] = data
@@ -1606,7 +1610,7 @@ def static_checks(patch):
     bad, n = [], 0
     wr = re.compile(r'^(LD I[XY][HL]?,|POP I[XY]|INC I[XY][HL]?$|DEC I[XY][HL]?$|ADD I[XY],|EX \(SP\),I[XY])')
     for lo, hi in ((ROM_ORG, ROM_ORG + len(patch.rom_code)), (ROM2_ORG, ROM2_ORG + len(patch.rom2_code)),
-                   (FILL_LO, FILL_LO + len(patch.fill_code)),
+                   (RETIRE_ORG, RETIRE_ORG + len(patch.retire_code)), (FILL_LO, FILL_LO + len(patch.fill_code)),
                    (SVR_LO, SVR_LO + len(patch.svr_code)), (RAM_CODE, RAM_CODE + len(patch.ram_code))):
         if lo < TRAP_HI and hi > TRAP_LO:
             bad.append((lo, 'hook code in 0x3D00-0x3DFF (crashed on hardware; probable DivMMC automap)'))

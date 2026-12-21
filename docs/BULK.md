@@ -73,11 +73,17 @@ pace and the run goes on to the look. Above 1.02 stays a `Runs fast` flag only.
 
 The look's checklist (`bulkmode.LOOK_ITEMS`), measured at every moment; a failing item is a counted fault (the stage's attempts):
 a it reached play; b the same room or area (figure cells left out); c every figure a sprite, solid inside its mask (no
-transparent pixel enclosed by a figure; its edge the mask surround in the paper colour, `bulkmode.missing_surround`:
-the game's own mask, or with none a 1-pixel outline from the shape, `nexclash/figoutline.outline`; a game set `- See-through: yes: <evidence>` in its Patch plan instead has the pixels
+transparent pixel enclosed by a figure; a surround only where the figure would not stand out, `bulkmode.missing_surround`:
+a figure whose ink is the paper's own colour, or whose ink meets its own colour over more than a tenth of its edge (the
+paper, or scenery ink or a sprite where the original shows another colour: the original's mask kept them apart), needs the
+game's own mask surround in the paper colour, or with no mask a 1-pixel outline from the shape, `nexclash/figoutline.outline`;
+ink against a contrasting colour needs none, and touching the same colour where the original does too is the original's
+look; a game set `- See-through: yes: <evidence>` in its Patch plan instead has the pixels
 through its figures show what the original shows), no other outline the answers did not ask for; d the front figure hides the back
 one in the original's order (where two sprites overlap, the original's pixel says which is in front); e no sprite where the
-original shows no ink; f sprite colours stand out from the paper behind them and are colours the original shows; g the HUD
+original shows no ink (a figure over its own game's ink on the build's screen is no left-over: the moments are out of step
+after a game-flow shift, so it is judged against the build's own screen and listed as a `LOOK NOTE`; a stale sprite has no
+ink of its game under it and still fails); f sprite colours stand out from the paper behind them and are colours the original shows; g the HUD
 and scenery unchanged (cells away from the figures). Item a also fails when: the sprite build
 never reaches a moment's game progress (twice the frames); neither the simulator nor
 the emulator gave a pace; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
@@ -127,11 +133,14 @@ bulk. `python tools/marks.py labels [--apply]` puts each game's mark label on it
 
 - Keys: the pictures use the pace start and held keys, not the recording; a game that needs a route to show its figures parks or passes on what those keys reach.
 - Sprites: the picture check draws anchor sprites only (no relative sprites, rotation or scaling) over the ULA in the standard colours.
-- Moments: four moments over the pace frames (aligned by the `Pace pass` count; without one, by frame); a figure that appears only between them is not checked (the owner's batch look is).
+- Moments: four moments over the pace frames (aligned by the `Pace pass` count; without one, by frame); a figure that appears only between them is not checked (the owner's batch look is). After a game-flow shift (random numbers stirred by other timing) the build's moment is another game moment: item e then reads the build's own screen, which needs a build that still draws its figures on the ULA under the sprites.
 - Depth (item d) needs two sprites over the same pixels at a moment, and the moments aligned closely enough that the original's figures are at the same place; holes (item c) are enclosed pixels per 4-connected figure, so a hole open to the figure's edge is not seen.
 - No budget caps: the runner launches no agents and spends nothing; whoever drives it keeps its own limits.
 
-The figure outline is an NXC option (`nexclash/figoutline`): where a game draws the paper-colour surround it is ON by default
-(the default build carries it) and the menu line `No figure outlines`, a display toggle that starts off, gives the build
-without it. An engine adds `figoutline.toggle(<build without>)` to its NAME_outputs.json "toggles" and says the kind in the
-A1 notes: `- Figure outline: mask|shape: <evidence>`.
+The figure outline is an NXC option (`nexclash/figoutline`) and its default follows contrast (owner, 2026-12-21: an outline
+only where it is needed). Where figures would not stand out (their ink meets the paper of its own colour, or scenery ink the
+original's mask keeps apart) the default build carries the paper-colour surround and the menu line `No figure outlines`, a
+display toggle that starts off, gives the build without it (`figoutline.toggle(<build without>)`). Where the figures already
+contrast with what is under them the default build has none and the menu line `Figure outlines`, off, gives the build with it
+(`figoutline.toggle_on(<build with>)`). The engine adds the entry to NAME_outputs.json "toggles" and says it in the A1 notes:
+`- Figure outline: mask|shape|none: <evidence>`. The bulk look measures the contrast itself; it reads no notes line for it.

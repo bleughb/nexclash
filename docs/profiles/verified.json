@@ -789,6 +789,32 @@
     }
    ]
   },
+  "68d24f06b5700d3d87ae785529aacb8c": {
+   "game": "B.C. Bill (48K)",
+   "doc": "b_c_bill.md",
+   "nex": {
+    "plain": "caa254b7d7bdfc0606536efb6b51ff2f",
+    "sprites": "6f8f96282a6e9a566127f344ccc9e1e1"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "b_c_bill",
+     "game": "B.C. Bill (48K)",
+     "doc": "b_c_bill.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "caa254b7d7bdfc0606536efb6b51ff2f",
+      "sprites": "6f8f96282a6e9a566127f344ccc9e1e1"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "4d0b03ff6cbb862f47142b00e1bfef66": {
    "game": "Back to Skool",
    "doc": "back_to_skool.md",
@@ -2078,7 +2104,7 @@
    "doc": "commando.md",
    "nex": {
     "plain": "509b4ad6c9ef57ea95dedc91f0830a48",
-    "sprites": "04b29c6403638def8f74c3971f70bd81"
+    "sprites": "e51bc661ce0576082c038cfd159d34c8"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -2092,7 +2118,7 @@
      "proof": "differential",
      "nex": {
       "plain": "509b4ad6c9ef57ea95dedc91f0830a48",
-      "sprites": "04b29c6403638def8f74c3971f70bd81"
+      "sprites": "e51bc661ce0576082c038cfd159d34c8"
      },
      "grade": "human-played",
      "mark": "bronze"
@@ -4114,8 +4140,8 @@
    "doc": "heartland.md",
    "nex": {
     "plain": "62ee38aed9832c67c07dd3b4e088db2e",
-    "sprites": "8ffaeb05bd51a15ec871a5c99c4df7d7",
-    "enhanced": "c51b0e80e16ece6b7902f7e36c4bea9e"
+    "sprites": "f3a67794cef7cdbd4cc7441b0b1c6376",
+    "enhanced": "7cd85c634b19d1ec0f713e2d55081e4d"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -4129,8 +4155,8 @@
      "proof": "differential",
      "nex": {
       "plain": "62ee38aed9832c67c07dd3b4e088db2e",
-      "sprites": "8ffaeb05bd51a15ec871a5c99c4df7d7",
-      "enhanced": "c51b0e80e16ece6b7902f7e36c4bea9e"
+      "sprites": "f3a67794cef7cdbd4cc7441b0b1c6376",
+      "enhanced": "7cd85c634b19d1ec0f713e2d55081e4d"
      },
      "grade": "human-played",
      "mark": "bronze"
@@ -5383,6 +5409,32 @@
     }
    ]
   },
+  "feeee76dc3e5570480942c86a36c7202": {
+   "game": "Mikie (48K)",
+   "doc": "mikie.md",
+   "nex": {
+    "plain": "6b3e4b8f38e00039800e50fbce5723e3",
+    "sprites": "77b677a53dec4d8eaf7ba652ba1b5140"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "mikie",
+     "game": "Mikie (48K)",
+     "doc": "mikie.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "6b3e4b8f38e00039800e50fbce5723e3",
+      "sprites": "77b677a53dec4d8eaf7ba652ba1b5140"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "3a40c5f27fb88a7f36553d75e059d732": {
    "game": "Moley Christmas",
    "doc": "moley_christmas.md",
@@ -6627,8 +6679,8 @@
    "doc": "renegade_3.md",
    "nex": {
     "plain": "f1aaee79a6bcb508e3767abeef964bde",
-    "sprites": "9b3ca9a109f460fad4365f343da94780",
-    "loading": "ddd85b5ea1123ef3cfafbfb0b17e52d1",
+    "sprites": "144508943da4e9008d2db0f49f04e3be",
+    "loading": "a4120c0d6bde6a28679ea2726f37a7bb",
     "enhanced": "3c223170bc15a30b36364802cd86d54d",
     "enhanced_loading": "591b778e63962850ab6b014a0dbb4f4d"
    },
@@ -6644,8 +6696,8 @@
      "proof": "differential",
      "nex": {
       "plain": "f1aaee79a6bcb508e3767abeef964bde",
-      "sprites": "9b3ca9a109f460fad4365f343da94780",
-      "loading": "ddd85b5ea1123ef3cfafbfb0b17e52d1",
+      "sprites": "144508943da4e9008d2db0f49f04e3be",
+      "loading": "a4120c0d6bde6a28679ea2726f37a7bb",
       "enhanced": "3c223170bc15a30b36364802cd86d54d",
       "enhanced_loading": "591b778e63962850ab6b014a0dbb4f4d"
      },
@@ -8266,7 +8318,7 @@
    "doc": "wanted_monty_mole.md",
    "nex": {
     "plain": "0d8d704da79d5220664fa54ff19cc1b4",
-    "sprites": "1de678300cc8c7868bcf469af434dba8"
+    "sprites": "1a6a8825cf7827625656a70cbc68a521"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -8280,7 +8332,7 @@
      "proof": "differential",
      "nex": {
       "plain": "0d8d704da79d5220664fa54ff19cc1b4",
-      "sprites": "1de678300cc8c7868bcf469af434dba8"
+      "sprites": "1a6a8825cf7827625656a70cbc68a521"
      },
      "grade": "human-played",
      "mark": "bronze"
@@ -8296,7 +8348,7 @@
    "doc": "wanted_monty_mole.md",
    "nex": {
     "plain": "1809948e9e2f99159f4cf6f248f33599",
-    "sprites": "6d2727f2a9471fcbc352f51def938197"
+    "sprites": "ad1b52828bc68cdbeb7c622ebc80de7f"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -8310,7 +8362,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "1809948e9e2f99159f4cf6f248f33599",
-      "sprites": "6d2727f2a9471fcbc352f51def938197"
+      "sprites": "ad1b52828bc68cdbeb7c622ebc80de7f"
      },
      "grade": "none",
      "mark": "beta"
@@ -8323,7 +8375,7 @@
    "doc": "wanted_monty_mole.md",
    "nex": {
     "plain": "1658a91e8b3ef248fd405076c46adc16",
-    "sprites": "e13ee7bc53b97e8dc959a33b4b4b6672"
+    "sprites": "5e1410ca348cc999de03548af20ca7d2"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -8337,7 +8389,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "1658a91e8b3ef248fd405076c46adc16",
-      "sprites": "e13ee7bc53b97e8dc959a33b4b4b6672"
+      "sprites": "5e1410ca348cc999de03548af20ca7d2"
      },
      "grade": "none",
      "mark": "beta"

@@ -1,0 +1,32 @@
+{
+ "id": "lesson.sprite-picture-test-top-sprite-colour",
+ "kind": "pitfall",
+ "claim": "A picture test of sprites over the ULA must take each pixel's colour from the top sprite there: rendering the ink alone shows a lower figure's ink through the top figure's solid paper and fails a correct depth order.",
+ "limit": "Simulator frame-end pictures, 8-bit patterns, sprites over the ULA; found on the figure kit's made-up game.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-21 figure kit T2: two figures overlapping, the later one in front with paper inside its mask; the ink-only render showed 32 pixels of the back figure's ink, so the correct kit failed; taking ink only where the top sprite has ink passed it and still failed the reversed numbering.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "figure kit",
+  "depth",
+  "sprite order",
+  "paper",
+  "picture test",
+  "render",
+  "contract test"
+ ],
+ "enforced_by": [
+  "nexclash/figkit.py"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1"
+ ]
+}
