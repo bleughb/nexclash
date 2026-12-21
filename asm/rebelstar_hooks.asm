@@ -322,10 +322,11 @@ v_clr:  push af
         push af
         ld b,NCELL
         xor a
-.h:     nextreg 0x34,a
+hide_sprites:                   ; every view sprite off (the screen clear that starts each full-screen window)
+        nextreg 0x34,a
         nextreg 0x38,0
         inc a
-        djnz .h
+        djnz hide_sprites
         pop af
         RFIX D_CLR
         pop bc
