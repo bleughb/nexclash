@@ -1,0 +1,28 @@
+{
+ "id": "lesson.sprite-row-table-may-be-upside-down",
+ "kind": "pitfall",
+ "claim": "A game may flip part of its screen by reading a row table in reverse: sprites that ignore the table put the figure upside down. Read the game's row order, not the plotter's direction.",
+ "limit": "One game seen; the check is a pixel compare in the flipped scenes.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12: a Dizzy game's figure showed upside down below a well because the sprites ignored the game's upside-down row table; message boxes also hid the figure even when clear of it.",
+   "shown_on": "hardware"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "row table",
+  "upside down",
+  "flip",
+  "sprite position",
+  "message box"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

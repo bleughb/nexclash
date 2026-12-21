@@ -1,0 +1,28 @@
+{
+ "id": "lesson.new-patterns-sent-after-original-draw-show-two-poses",
+ "kind": "pitfall",
+ "claim": "If new sprite pictures are sent after the original has already drawn, one frame can show two poses at once (about 1 frame in 13 while walking). Send patterns at the plot, before the original draws.",
+ "limit": "Seen as a flicker the player describes as brightness, not a colour change.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12: a player saw the hero flash; the colour never changed (palette offset the same on all 2,633 calls). The bright frames were two walking poses at once, 10 of 130 frames.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "two poses",
+  "flash",
+  "pattern upload",
+  "plot",
+  "flicker",
+  "timing"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

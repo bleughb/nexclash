@@ -16,6 +16,12 @@
    "quote": "A turbo limiter running the game frame with interrupts off loses the"
   },
   {
+   "game": "games/dun_darach.md",
+   "text": "An isr stub at the state page's 0x0038 notes an interrupt taken inside a hook and LEAVE runs the ROM handler (RST 0x38): no interrupt lost, and pace with Z held went 0.95 to 0.99 (simulator).",
+   "quote": "keeps every frame interrupt with the hooks' interrupts on",
+   "shown_on": "simulator"
+  },
+  {
    "game": "games/rick_dangerous_2.md",
    "text": "Its own draws lose 6 of 50 frame interrupts a second on the lightning screen, and the AY music runs from them. 1.0's commit after the wait and its records in the walk (about 30,000 28 MHz cycles before the walk's interrupts-off draws) moved which interrupts were lost: the owner heard the music lag",
    "quote": "Its own draws lose 6 of 50 frame interrupts a second on the lightning screen, and the AY music runs from",

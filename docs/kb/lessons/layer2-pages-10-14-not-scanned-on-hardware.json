@@ -1,0 +1,31 @@
+{
+ "id": "lesson.layer2-pages-10-14-not-scanned-on-hardware",
+ "kind": "pitfall",
+ "claim": "On a real Next, CPU writes to 8K pages 10 and 14 reach on-chip memory while Layer 2 scans the SRAM copy: a picture kept in those pages shows noise on hardware and looks clean in emulators.",
+ "limit": "Measured on one board and core; emulators keep one copy, so no emulator check can see it.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12: a game's Enhanced picture sat partly in page 14 (rows 64-95); a band of noise showed only on a Kickstarter 3 board (core 3.03.03). Moving the picture off those pages fixed it; a hardware test showed CPU and DMA copies disagree there.",
+   "shown_on": "hardware"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "next_check": "Static check: no Layer 2 picture bank maps to 8K pages 10 or 14.",
+ "words": [
+  "layer 2",
+  "page 10",
+  "page 14",
+  "block ram",
+  "sram",
+  "noise band",
+  "hardware only"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}
