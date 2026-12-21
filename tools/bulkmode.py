@@ -427,13 +427,47 @@ def _on(p):
     return 0 <= p[0] < 256 and 0 <= p[1] < 192
 
 
+def figures(layer):
+    """The sprite figures of a SpriteTap layer: sets of sprite numbers whose 16 x 16 boxes tile (side by side or corner to
+    corner, 16 pixels apart, the way one figure is built from several sprites); sprites that overlap or touch at other
+    offsets are different figures. A layer with no sprite numbers (layer.who) is one figure. -> [set of sprite numbers]"""
+    box = getattr(layer, 'box', None)
+    if not box:
+        return [None]
+    up = {n: n for n in box}
+
+    def top(n):
+        while up[n] != n:
+            n = up[n]
+        return n
+    ns = sorted(box)
+    for i, a in enumerate(ns):
+        for b in ns[i + 1:]:
+            dx, dy = abs(box[a][0] - box[b][0]), abs(box[a][1] - box[b][1])
+            if dx in (0, 16) and dy in (0, 16) and (dx, dy) != (0, 0):
+                up[top(a)] = top(b)
+    out = {}
+    for n in ns:
+        out.setdefault(top(n), set()).add(n)
+    return list(out.values())
+
+
 def mask_holes(layer):
     """Transparent pixels enclosed by one figure's sprite pixels: see-through holes inside its mask (the default is solid:
-    paper inside the outline in the paper colour, only outside the mask transparent). Per figure (4-connected sprite pixels,
-    9 or more): the pixels of its box not reached from outside through non-figure pixels; a region over HOLE_BIG of the
-    figure is a window it frames, and a pixel another sprite covers is no hole. -> set of (x, y)."""
+    paper inside the outline in the paper colour, only outside the mask transparent). Per sprite figure (figures(); its
+    pixels behind other sprites included) and per part (4-connected pixels, 9 or more): the pixels of its box not reached
+    from outside through pixels not of that part; a region over HOLE_BIG of the part is a window it frames, and a pixel any
+    sprite covers is no hole. A gap between two figures that touch is no hole. -> set of (x, y)."""
+    out, who = set(), getattr(layer, 'who', None)
+    for fig in figures(layer):
+        mine = layer if fig is None or who is None else {p: 1 for p, ns in who.items() if fig.intersection(ns)}
+        out |= _holes(mine, layer)
+    return out
+
+
+def _holes(mine, layer):
     out = set()
-    for part in _parts(layer):
+    for part in _parts(mine):
         if len(part) < 9:
             continue
         wall = set(part)
@@ -807,10 +841,11 @@ def _rgb9(v9):
 
 
 class Layer(dict):
-    """{(x, y): rgb} of the front sprite pixel; .under: {(x, y): [rgb of the sprites behind it, back to front]} (depth_votes)."""
+    """{(x, y): rgb} of the front sprite pixel; .under: {(x, y): [rgb of the sprites behind it, back to front]} (depth_votes);
+    .who: {(x, y): [sprite numbers there, back to front]}; .box: {sprite number: (x, y) of its 16 x 16 box} (mask_holes)."""
     def __init__(self, *a, **k):
         dict.__init__(self, *a, **k)
-        self.under = {}
+        self.under, self.who, self.box = {}, {}, {}
 
 
 class SpriteTap:
@@ -898,11 +933,12 @@ class SpriteTap:
         from nexclash.hookdiff import clip_box
         cx1, cy1, cx2, cy2 = clip_box(self.clip, self.st['nr'].get(0x15, 0))
         out = Layer()
-        for a in self.attr:
+        for n, a in enumerate(self.attr):
             if not a[3] & 0x80 or (a[3] & 0x40 and a[4] & 0xC0 == 0x40):
                 continue                                    # hidden, or a relative sprite
             four = bool(a[3] & 0x40 and a[4] & 0x80)
             x, y = a[0] | (a[2] & 1) << 8, a[1] | ((a[4] & 1) << 8 if a[3] & 0x40 else 0)
+            out.box[n] = (x - 32, y - 32)
             pat = ((a[3] & 63) << 8) | (128 if four and a[4] & 0x40 else 0)
             off = a[2] & 0xF0
             for j in range(16):
@@ -926,6 +962,7 @@ class SpriteTap:
                         if (px, py) in out:
                             out.under.setdefault((px, py), []).append(out[(px, py)])
                         out[(px, py)] = _rgb9(self.pal9[v])
+                        out.who.setdefault((px, py), []).append(n)
         return out
 
 
@@ -1642,6 +1679,27 @@ def selfcheck():
     ring = {(x, y): (205, 0, 0) for x in range(10, 20) for y in range(10, 20) if x in (10, 19) or y in (10, 19)}
     want(mask_holes(red) == set() and mask_holes(holed) == {(14, 14), (15, 14), (14, 15)} and mask_holes(ring) == set(),
          'mask holes wrong: %r %r' % (sorted(mask_holes(holed)), sorted(mask_holes(ring))[:4]))
+    # ... judged per sprite figure: two solid figures that touch round a background gap (a boat behind, a jellyfish in front,
+    # boxes not tiled) leave no hole; one figure of two tiled sprites with a real hole across them still fails
+    def two(boxes, holes=()):
+        lay = Layer()
+        for n_, (bx, by, xs) in enumerate(boxes):
+            lay.box[n_] = (bx, by)
+            for p_ in ((x_, y_) for x_ in xs for y_ in range(by, by + 16)):
+                if p_ not in holes:
+                    lay[p_] = (205, 0, 0)
+                    lay.who.setdefault(p_, []).append(n_)
+        return lay
+    touch = two([(100, 60, range(108, 124)), (118, 62, range(125, 134))])
+    for p_ in ((124, 62), (124, 76)):                    # the front figure closes the gap above and below
+        touch[p_] = (0, 205, 0)
+        touch.who[p_] = [1]
+    tiled = two([(100, 60, range(100, 116)), (116, 60, range(116, 132))], holes={(115, 66), (116, 66), (116, 67)})
+    tshot = dict(shot, layer=touch, after_pic=looksbs.draw_layer(looksbs.ula_picture(redscr), touch))
+    want(mask_holes(dict(touch)) and mask_holes(touch) == set()
+         and not any('see-through pixels inside' in x for x in judge_items([tshot], 1.0, a)[0]['c'])
+         and mask_holes(tiled) == {(115, 66), (116, 66), (116, 67)},
+         'mask holes per figure wrong: touching %r, one figure of two sprites %r' % (sorted(mask_holes(touch)), sorted(mask_holes(tiled))))
     hshot = dict(shot, layer=holed, after_pic=looksbs.draw_layer(looksbs.ula_picture(redscr), holed))
     hi = judge_items([hshot], 1.0, a)[0]
     # see-through, a per-game setting from the original's evidence: the holes must show what the original shows there
