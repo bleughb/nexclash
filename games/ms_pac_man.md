@@ -49,6 +49,10 @@ Moving figures: yes (survey: pixel memory redrawn through 92% of the frames anal
 - Visible colour (B2, auto --quick 3000): method: at every commit, each screen cell a committed figure's pixels show in whose maze-copy attribute has another colour; cells checked 27,783; still a figure colour on the shown screen 0; the original's screen 26,119 (the plotter paints them). Longest shown-screen lag 4 frames (bank 7 shown without a commit during short DI spans).
 - Tunnel: past column 31 the plotter continues at column 1 (0xC1F2), so the original splits a figure across the screen's two edges; the sprite goes on into the border and is clipped there, the left part is not drawn. Tunnel pixels are counted by the verify; 0 in the replay's frames so far (a look item for B3).
 - hookdiff ghosts (B1 advisory): hookdiff's renderer uses the power-on sprite palette (every sprite drawn red), the sprite sits on the ULA figure's place; not a build fault.
+- Look moment 1: same maze and the same moment on both sides (red ghost leaving the box, magenta and green inside, Ms. Pac-Man lower middle); every figure a solid sprite in its own colour, eyes filled black as the original's paper, nothing left behind.
+- Look moment 2: same maze, the build's red ghost elsewhere (game flow, R-timed); figures solid, the magenta ghost below the box in front of nothing, colours clear on black, HUD and dots unchanged.
+- Look moment 3: same maze, the build one life behind and its ghosts elsewhere (game flow); every ghost and Ms. Pac-Man solid, no sprite left in the box or corridors where no figure is.
+- Look moment 4: original in the READY! pause after a life, the build in play: the magenta ghost overlaps the red one and hides it (solid, front over back), no see-through, maze, dots and HUD unchanged.
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 
 ## Lessons
