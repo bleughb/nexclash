@@ -2104,7 +2104,7 @@
    "doc": "commando.md",
    "nex": {
     "plain": "509b4ad6c9ef57ea95dedc91f0830a48",
-    "sprites": "04b29c6403638def8f74c3971f70bd81"
+    "sprites": "e51bc661ce0576082c038cfd159d34c8"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -2118,7 +2118,7 @@
      "proof": "differential",
      "nex": {
       "plain": "509b4ad6c9ef57ea95dedc91f0830a48",
-      "sprites": "04b29c6403638def8f74c3971f70bd81"
+      "sprites": "e51bc661ce0576082c038cfd159d34c8"
      },
      "grade": "human-played",
      "mark": "bronze"

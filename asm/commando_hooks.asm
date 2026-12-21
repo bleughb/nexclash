@@ -1277,6 +1277,74 @@ scr:    ld l,a                      ; HL = screen address of line A (0..191), co
 rom2_end:
         ASSERT rom2_end <= 0x3FEC       ; + 20-byte register block
 
+; ---- retire (alt ROM 0x3FB0, after rom2 and its register block): from e_fb, once per update ----
+; A soldier killed between plots kept its sprite entry: nothing plotted or exited for it again, so
+; it stayed on screen (nxc issue 38; shipped in .nxc 1.4). At the update's frame sync, every entry
+; in use for a soldier descriptor (0x5Bxx, not the player's 0x5BDA) is hidden when the descriptor
+; no longer matches it: its column or line moved, its page is 0x12, or bit 5 of +11 is clear.
+; Ends with e_fb's own LD A,(V_SPF) (the CALL takes its place). BC, DE, HL kept.
+        ORG 0x3FB0
+retire: push bc
+        push de
+        push hl
+        ld hl,ENT
+        ld b,0
+.lp:    ld a,(hl)
+        or a
+        jr z,.nx
+        push hl
+        inc l
+        ld e,(hl)
+        inc l
+        ld d,(hl)                   ; DE = the entry's descriptor (IX)
+        ld a,d
+        cp 0x5B
+        jr nz,.keep
+        ld a,e
+        cp 0xDA                     ; the player
+        jr z,.keep
+        inc l
+        ld a,(de)
+        cp (hl)                     ; +0 column = the entry's
+        jr nz,.gone
+        inc e
+        inc l
+        ld a,(de)
+        cp (hl)                     ; +1 line = the entry's
+        jr nz,.gone
+        inc e
+        inc e
+        ld a,(de)
+        cp 0x12                     ; +3 page
+        jr z,.gone
+        dec e
+        dec e
+        ld a,e
+        add a,10
+        ld e,a
+        ld a,(de)
+        bit 5,a                     ; +11 bit 5
+        jr nz,.keep
+.gone:  pop hl
+        push hl
+        call hide
+.keep:  pop hl
+.nx:    ld a,l
+        add a,8
+        ld l,a
+        inc b
+        ld a,b
+        cp NENT
+        jr nz,.lp
+        pop hl
+        pop de
+        pop bc
+        ld a,(V_SPF)
+        ret
+retire_end:
+        ASSERT retire >= rom2_end + 20
+        ASSERT retire_end <= 0x4000
+
 ; --- body fill (alt ROM 0x3080, after the shapes) -------------------------------------------
         ORG 0x3080
 ; build: INKB = the frame's rows (zig-zag stream: even row c0 c1 c2, odd row c2 c1 c0), FILB =
@@ -1884,7 +1952,7 @@ e_fb:   ld (V_SP),sp
         push af
         ld a,r
         ld (HLIB_V_R),a
-        ld a,(V_SPF)
+        call retire             ; (ends with LD A,(V_SPF)) hide the entries of soldiers gone since their plot
         nextreg 0x07,a
         xor a
         ld (V_FAST),a
@@ -1930,6 +1998,7 @@ ram_end:
         SAVEBIN "commando_ram.bin",0x6100,ram_end-0x6100
         SAVEBIN "commando_rom.bin",0x3600,rom_end-0x3600
         SAVEBIN "commando_rom2.bin",0x3F00,rom2_end-0x3F00
+        SAVEBIN "commando_retire.bin",0x3FB0,retire_end-0x3FB0
         SAVEBIN "commando_setup.bin",0xD000,pal-0xD000
         SAVEBIN "commando_ldhead.bin",0xC000,ldscr.head_end-0xC000
         SAVEBIN "commando_ldtail.bin",0xFFD0,0x30
