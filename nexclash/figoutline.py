@@ -3,16 +3,23 @@ expose (shared plumbing, no game in it).
 
 A solid figure is solid inside the game's own mask, the surround included: the outline the original clears round a figure,
 drawn in the paper colour. A game with no separate mask gets a 1-pixel paper outline from the figure's shape (outline()).
-Where a game draws the surround, it is ON by default: the default build carries it, and the NXC menu line MENU (a toggle,
-off on every menu) gives the build without it. Engines add it to NAME_outputs.json "toggles" with toggle() and say it in the
-A1 notes as `- Figure outline: mask|shape: <evidence>`; the bulk look (tools/bulkmode.missing_surround) checks the default
-build has the surround.
+The default follows contrast (owner, 2026-12-21): an outline is needed only where a figure would not stand out, where its
+ink meets its own colour (the paper under it, or scenery ink the original's mask keeps apart from it). There the default
+build carries it and the NXC menu line MENU (a toggle, off on every menu) gives the build without it. Where the figures
+already contrast with what is under them, no outline is needed: the default build has none and MENU_ON (off on every menu)
+gives the build with it (toggle_on()). Engines add the entry to NAME_outputs.json "toggles" and say it in the A1 notes as
+`- Figure outline: mask|shape: <evidence>` (or `none: <the contrast evidence>`); the bulk look
+(tools/bulkmode.missing_surround) measures the contrast itself: it fails a figure that does not stand out and has no
+surround, never one that contrasts.
 """
 
 MENU = 'No figure outlines'      # the menu line (at most 25 characters): off on every menu, so the outline is the default
 WHAT = 'figures without the paper-colour outline (mask surround) round them; the default build has it'
+MENU_ON = 'Figure outlines'      # where the figures already contrast: off on every menu, so no outline is the default
+WHAT_ON = 'a paper-colour outline (mask surround) round each figure; the default build has none (the figures contrast)'
 NOTE_KEY = '- Figure outline:'
-KINDS = ('mask', 'shape')        # mask: the game's own mask surround; shape: 1 pixel from the figure's shape (no mask)
+KINDS = ('mask', 'shape', 'none')   # mask: the game's own mask surround; shape: 1 pixel from the figure's shape (no mask);
+#                                     none: the figures contrast, no outline by default (MENU_ON gives it)
 
 
 def outline(shape):
@@ -40,6 +47,12 @@ def toggle(without, loading=None, colours=None):
     return {MENU: {'logic': False, 'what': WHAT, 'default': without, 'loading': loading, 'colours': colours or {}}}
 
 
+def toggle_on(with_outline, loading=None, colours=None):
+    """The "toggles" entry where the figures already contrast (no outline by default): with_outline = the build with the
+    outline (same length and layout as the default build). -> {MENU_ON: {...}}."""
+    return {MENU_ON: {'logic': False, 'what': WHAT_ON, 'default': with_outline, 'loading': loading, 'colours': colours or {}}}
+
+
 def setting(notes):
     """The A1 notes' figure outline line: -> (kind or None, evidence or problem). None when the notes have no line."""
     for line in notes.splitlines():
@@ -63,6 +76,9 @@ def selfcheck():
     want(w == 10 and rows == [0x078] * 4, 'mask from shape wrong: %r' % rows)
     t = toggle('x_nooutline.nex')
     want(t[MENU]['default'] == 'x_nooutline.nex' and t[MENU]['logic'] is False, 'toggle entry wrong')
+    t = toggle_on('x_outline.nex')
+    want(t[MENU_ON]['default'] == 'x_outline.nex' and t[MENU_ON]['logic'] is False and len(MENU_ON) <= 25, 'toggle_on entry wrong')
+    want(setting('- Figure outline: none: black figures on coloured paper')[0] == 'none', 'setting none read wrong')
     want(setting('- Figure outline: mask: the original clears a ring round each figure') == ('mask', 'the original clears a ring round each figure')
          and setting('x')[0] is None and setting('- Figure outline: maybe')[0] is None, 'setting read wrong')
     return bad
