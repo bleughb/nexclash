@@ -460,8 +460,8 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
 
 
 def _name(a, syms):
-    for k, v in (syms or {}).items():
-        if int(str(v), 0) == a:
+    for k, v in (syms or {}).items():        # a profile's syms are bare hex (asm2profile: '393B'), a test's 0x...
+        if int(str(v), 0 if str(v).lower().startswith('0x') else 16) == a:
             return '%s 0x%04X' % (k, a)
     return 'hook at 0x%04X' % a
 
@@ -611,6 +611,8 @@ def selfcheck():
         bad.append('pacerun: the hook was not timed at its entry (%r)' % (h,))
     if fast['hooks'].get(0x2000, [0, 0, [0, 0, 0, 0]])[2][3] == 0:
         bad.append('pacerun: the 28 MHz hook time was not counted at speed 3')
+    if _name(0x393B, {'a': '3921', 'commit': '393B'}) != 'commit 0x393B':   # profile syms are bare hex (nether_earth)
+        bad.append('pacerun: a bare-hex profile sym was not named')
     # the report: a deficit gives the plan, no deficit none; a DMA run is no measurement
     mk = lambda o, c, dma=0: {'frames': 200, 'pass': 0x9000, 'pass_name': 'loop', 'syms': {'h_slow': '0x2000'}, 'runs': [
         {'keys': [], 'orig': dict(o, counts={0x9000: o['counts'][0x9000]}), 'conv': dict(c, dma=dma)}]}
