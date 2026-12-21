@@ -373,8 +373,6 @@ def _stop(pc, R, get):
     sp = R[SP]
     if pc in (TILE, CLEAR):
         return pc + 3, sp
-    if pc == CHAR:
-        return pc + 3, (sp - 6) & 0xFFFF
     return get(sp) | get(sp + 1) << 8, (sp + 2) & 0xFFFF
 
 
@@ -674,7 +672,7 @@ def negative_patches(patch):
     out = [('unit sprite never shown', _broken(patch, 'v_id.neg_v', 1, b'\x40')),
            ('sprite one pixel right', _broken(patch, 'v_id.neg_x', 1, b'\x29')),
            ('unit hook loses R', _broken(patch, 'v_id.neg_r', 2, bytes((patch.rom_code[patch.syms['v_id.neg_r'] - ROM_ORG + 2] + 1 & 255,)))),
-           ('view print leaves the sprite', _broken(patch, 'v_chr.neg_c', 4, b'\x37')),
+           ('view print leaves the sprite', _broken(patch, 'v_chr.neg_c', 0, b'\x00\x00\x00')),
            ('clear leaves the sprites', _broken(patch, 'v_clr', 13, b'\x37')),
            ('redraw not padded', _broken(patch, 'neg_pad', 13, b'\x18')),
            ('unit site not applied', no_site)]

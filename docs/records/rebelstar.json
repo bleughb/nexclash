@@ -1,0 +1,133 @@
+{
+ "name": "rebelstar",
+ "game": "Rebelstar - 1 Player (48K)",
+ "doc": "rebelstar.md",
+ "engine": "rebelstar",
+ "reference": "rebelstar",
+ "inputs": {
+  "snapshot": {
+   "name": "rebelstar.z80",
+   "md5": "e50757c74ed3ee5d2aa5e10c28d0822b",
+   "path": "rebelstar/rebelstar.z80",
+   "note": "the snapshot given to the runner (the 1-player game)"
+  },
+  "recordings": [
+   {
+    "name": "rebelstar_machine.rzx",
+    "md5": "1648d2f76f57c236009fa673745026f2",
+    "path": "rebelstar/rebelstar_machine.rzx",
+    "role": "verify: played by the machine (no person's recording: the owner said there would be none), 6001 frames, map view, unit screens and one computer turn",
+    "played_by": "machine"
+   }
+  ]
+ },
+ "modules": [
+  "rebelstar"
+ ],
+ "own_modules": [
+  "rebelstar"
+ ],
+ "data": [
+  "asm/rebelstar_hooks.asm",
+  "docs/profiles/rebelstar.json",
+  "docs/sites/rebelstar.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "rebelstar_machine.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 6,
+  "note": "auto: the machine recording replayed with registers (R included), RAM and ports at every hook run; the sprite layer against the tile-lookup model; every shown sprite's pixels against the screen after each redraw; unit cases for paths the recording misses; negative builds"
+ },
+ "outputs": {
+  "plain": {
+   "file": "rebelstar.nex",
+   "md5": "23c8f5ef4425f46b85d28d5a8aca132e"
+  },
+  "sprites": {
+   "file": "rebelstar_sprites.nex",
+   "md5": "de849f3242297584390f180cb1b4f991"
+  },
+  "option": {
+   "file": "rebelstar_faster_turns.nex",
+   "md5": "d5a50157aaa57d73094bfb9f9fa345ce"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Rebelstar - 1 Player (48K)",
+  "engine_col": "rebelstar (rebelstar.md)",
+  "build": "rebelstar_sprites.nex (the units as sprites over the unchanged tiles; NXC option Faster computer turns, off)",
+  "software": "Verified against the machine recording and unit cases",
+  "hardware": "Not tested.",
+  "next": "A hardware round; the owner's look."
+ },
+ "checks": [
+  "asm2profile:rebelstar"
+ ],
+ "techniques": [
+  {
+   "application": "rebelstar.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the original would (the random numbers read R)",
+   "phases": []
+  },
+  {
+   "application": "rebelstar.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the two view redraws run at 28 MHz and wait on the video line for the original's time",
+   "phases": []
+  },
+  {
+   "application": "rebelstar.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the redraws and the option's computer turn, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/rebelstar.md"
+   ],
+   "coverage": "the machine recording, every frame",
+   "result": "hooks add about 491 T a frame (0.70%), redraws padded to the original's time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/rebelstar.md"
+   ],
+   "coverage": "every caller of the tile drawer and the char printer",
+   "result": "nothing reads the screen back; the screen bytes stay the original's"
+  },
+  "decision": "sprites over the unchanged tiles",
+  "next_experiment": "hardware: the units show, view prints and the clear hide them"
+ },
+ "results": [
+  {
+   "application": "rebelstar.r",
+   "check": "the sprite layer against the tile-lookup model at every tile, print, clear and redraw; registers, R and memory at every hook",
+   "scope": "the machine recording and the unit cases",
+   "evidence": "games/rebelstar.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "de849f32"
+  }
+ ]
+}

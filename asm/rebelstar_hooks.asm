@@ -23,8 +23,8 @@ UNIT_LO  EQU 200                ; not-address: the first unit element id
 UNIT_X   EQU 255                ; not-address: element id 255 is no unit
 NLINES   EQU 312                ; not-address: video lines a 48K frame
 PAUSE_N  EQU 255                ; not-address: the pause's LD B operand
-RED_LINES  EQU 1655            ; not-address: the row-order redraw's original time in video lines (measured: rebelstar.py RED_T)
-RED_LINES2 EQU 1664            ; not-address: the column-order redraw's
+RED_LINES  EQU 1653            ; not-address: the row-order redraw's pad in video lines: with the wrapper's own ~450 T it ends within 14 T of the original's 370,735 T (B2)
+RED_LINES2 EQU 1661            ; not-address: the column-order redraw's
 POLLS    EQU 0xFFFF             ; not-address: line polls before a wait gives up (no line counter)
 TILE_RET EQU SITE_LOCAL_TILE_LOOKUP + 24    ; the tile lookup's return point after its drawer CALL
 DR0      EQU SITE_PLOTTER_ENTRY + 17         ; the tile drawer's four char-print return points
@@ -35,7 +35,7 @@ DR3      EQU SITE_PLOTTER_ENTRY + 45
 
 ; R deltas (mod 128): the original's M1s minus the hook's, from the fixed R reading; measured by the verifier
 D_ID     EQU 116                ; not-address
-D_CHR    EQU 116                ; not-address
+D_CHR    EQU 124                ; not-address
 D_CLR    EQU 120                ; not-address
 D_RED    EQU 9                  ; not-address (from the R reading after the routine)
 D_PSLOW  EQU 119                ; not-address
@@ -50,6 +50,16 @@ D_SND    EQU 5                  ; not-address
         xor b
         and 0x7F
         xor b
+        ld r,a
+        ENDM
+
+; RFIXD dlt: RFIX with D in place of B (the char hook keeps B and C). D lost, flags lost.
+        MACRO RFIXD dlt
+        ld d,a
+        add a,dlt
+        xor d
+        and 0x7F
+        xor d
         ld r,a
         ENDM
 
@@ -239,25 +249,30 @@ cellk:  ld d,l
         ret
 
 ; ---- char hook: the char printer's PUSH HL / PUSH DE / PUSH AF ----------------------------------------------------
+; AF, DE and HL are dead at the printer's +3 (LD DE,(cell) / LD A,D / LD HL,row table reload them; its POP AF takes A and F
+; back from the pushed copy), so the hook keeps no register of its own: B and C are never touched. A print outside the
+; view (the panel's text, most prints) costs the three pushes, the cell test and the R fix only.
 v_chr:  push hl
         push de
-        push af                 ; the displaced pushes, as the original
-        push af
-        push bc
-        push de
-        push hl
+        push af                 ; the displaced pushes, as the original (the printer pops them)
         ld a,r
-        ld c,a                  ; C = the R reading
-        ld hl,14
-        add hl,sp
-        ld a,(hl)
-        inc hl
-        ld h,(hl)
-        ld l,a                  ; HL = the printer's return point
+        ld e,a                  ; E = the R reading
+        ld hl,(SITE_LOCAL_CHAR_CELL)   ; L = char row, H = char column
         ld a,h
+        dec a
+        cp 22
+        jr nc,.out              ; not a view column: nothing to do
+        ld a,l
+        dec a
+        cp 22
+        jr nc,.out              ; not a view row
+        ld hl,7
+        add hl,sp               ; the printer's return, high byte (stack: AF DE HL, return, the caller's return)
+        ld a,(hl)
         cp high DR0
         jr nz,.cell
-        ld a,l
+        dec hl
+        ld a,(hl)
         cp low DR0
         jr z,.dr
         cp low DR1
@@ -266,38 +281,38 @@ v_chr:  push hl
         jr z,.dr
         cp low DR3
         jr nz,.cell
-.dr:    ld hl,16
-        add hl,sp
-        ld a,(hl)
-        cp low TILE_RET
-        jr nz,.cell
+.dr:    inc hl
         inc hl
+        inc hl                  ; the tile drawer's return, high byte
         ld a,(hl)
         cp high TILE_RET
+        jr nz,.cell
+        dec hl
+        ld a,(hl)
+        cp low TILE_RET
         jr z,.out               ; a tile of the tile lookup: its hook has shown or hidden the cell
-.cell:  ld hl,(SITE_LOCAL_CHAR_CELL)   ; L = char row, H = char column
+.cell:  ld hl,(SITE_LOCAL_CHAR_CELL)
         ld a,l
         dec a
-        cp 22
-        jr nc,.out
         srl a
-        ld l,a
+        ld l,a                  ; L = view row
         ld a,h
         dec a
-        cp 22
-        jr nc,.out
-        srl a
+        srl a                   ; A = view column
         ld h,a
-        call cellk
+        ld a,l
+        add a,a
+        add a,a
+        add a,a
+        add a,l
+        add a,l
+        add a,l
+        add a,h                 ; A = sprite k = 11 row + column
         nextreg 0x34,a
-.neg_c: xor a
-        nextreg 0x38,a          ; that cell's sprite hidden
-.out:   ld a,c
-        RFIX D_CHR
-        pop hl
-        pop de
-        pop bc
-        pop af
+        xor a
+.neg_c: nextreg 0x38,a          ; that cell's sprite hidden
+.out:   ld a,e
+        RFIXD D_CHR
         jp SITE_LOCAL_CHAR_PRINT + 3
 
 ; ---- clear hook: the screen clear's LD HL,0x4000 ------------------------------------------------------------------
