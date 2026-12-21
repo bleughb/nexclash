@@ -22,9 +22,9 @@ PLOT, CLEAR = S('plotter.entry'), S('screen.clear')
 CLEAR_BODY = S('local.screen.clear_body')
 LOOP = S('plotter.exit') + 3            # the row loop's DJNZ back to plotter.entry (not a new draw)
 CLASSES = {S(n): c for n, c in (
-    ('local.ret.player.walk', 1), ('local.ret.player.walk_end', 1), ('local.ret.player.pose_off', 1),
-    ('local.ret.player.pose_on', 1), ('local.ret.player.land', 1), ('local.ret.player.land_top1', 1),
-    ('local.ret.player.land_top2', 1), ('local.ret.player.land_top3', 1), ('local.ret.player.start', 1),
+    ('local.ret.player.delta', 1), ('local.ret.player.last', 1), ('local.ret.player.pose_off', 1),
+    ('local.ret.player.pose_on', 1), ('local.ret.player.land_pose', 1), ('local.ret.player.clip1', 1),
+    ('local.ret.player.clip2', 1), ('local.ret.player.clip3', 1), ('local.ret.player.start', 1),
     ('local.ret.enemy.off', 2), ('local.ret.enemy.on', 2), ('local.ret.object.off', 3), ('local.ret.object.on', 3),
     ('local.ret.object.end_a', 3), ('local.ret.object.end_b', 3), ('local.ret.list.off', 4), ('local.ret.list.on', 4))}
 ATTR0 = hwaddr.ATTR

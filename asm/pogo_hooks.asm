@@ -183,21 +183,21 @@ rd_s:   ld a,(V_PG)             ; the graphic lies in slot 6: the game's page ba
         jr rd_w
 
 ; the plotter's callers by return address: 1 player, 2 enemies, 3 the object, 4 the list (anything else: 0)
-ctab:   dw SITE_LOCAL_RET_PLAYER_WALK
+ctab:   dw SITE_LOCAL_RET_PLAYER_DELTA
         db 1
-        dw SITE_LOCAL_RET_PLAYER_WALK_END
+        dw SITE_LOCAL_RET_PLAYER_LAST
         db 1
         dw SITE_LOCAL_RET_PLAYER_POSE_OFF
         db 1
         dw SITE_LOCAL_RET_PLAYER_POSE_ON
         db 1
-        dw SITE_LOCAL_RET_PLAYER_LAND
+        dw SITE_LOCAL_RET_PLAYER_LAND_POSE
         db 1
-        dw SITE_LOCAL_RET_PLAYER_LAND_TOP1
+        dw SITE_LOCAL_RET_PLAYER_CLIP1
         db 1
-        dw SITE_LOCAL_RET_PLAYER_LAND_TOP2
+        dw SITE_LOCAL_RET_PLAYER_CLIP2
         db 1
-        dw SITE_LOCAL_RET_PLAYER_LAND_TOP3
+        dw SITE_LOCAL_RET_PLAYER_CLIP3
         db 1
         dw SITE_LOCAL_RET_PLAYER_START
         db 1

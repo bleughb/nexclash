@@ -54,14 +54,14 @@
    "note": "LD A,88 / LD C,0 / LD (HL),C: e_clr continues here with HL set. Not patched"
   },
   {
-   "name": "local.ret.player.walk",
+   "name": "local.ret.player.delta",
    "addr": "0x937A",
    "bytes": "e1181300",
    "mask": "ffffffff",
    "note": "a return address of the plotter: the player: path walker 0x9348, XOR delta images (old pose XOR new pose), 22 x 3. The hook reads it at (SP) to class the figure. Not patched"
   },
   {
-   "name": "local.ret.player.walk_end",
+   "name": "local.ret.player.last",
    "addr": "0x95D8",
    "bytes": "cdd8a7cd",
    "mask": "ffffffff",
@@ -82,28 +82,28 @@
    "note": "a return address of the plotter: the player: full pose 18 x 3 put on. The hook reads it at (SP) to class the figure. Not patched"
   },
   {
-   "name": "local.ret.player.land",
+   "name": "local.ret.player.land_pose",
    "addr": "0xA946",
    "bytes": "7dd60b6f",
    "mask": "ffffffff",
    "note": "a return address of the plotter: the player: 18 x 3 pose from 0xA92A (which then inks his cells). The hook reads it at (SP) to class the figure. Not patched"
   },
   {
-   "name": "local.ret.player.land_top1",
+   "name": "local.ret.player.clip1",
    "addr": "0xA929",
    "bytes": "e17dfef4",
    "mask": "ffffffff",
    "note": "a return address of the plotter: the player: the 0xA92A pose clipped at the top line (8 x 3). The hook reads it at (SP) to class the figure. Not patched"
   },
   {
-   "name": "local.ret.player.land_top2",
+   "name": "local.ret.player.clip2",
    "addr": "0xA981",
    "bytes": "7dd60b6f",
    "mask": "ffffffff",
    "note": "a return address of the plotter: the player: the 0xA92A pose clipped at the top line (16 x 3). The hook reads it at (SP) to class the figure. Not patched"
   },
   {
-   "name": "local.ret.player.land_top3",
+   "name": "local.ret.player.clip3",
    "addr": "0xAA00",
    "bytes": "cd4893cd",
    "mask": "ffffffff",
