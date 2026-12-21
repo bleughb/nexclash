@@ -7,7 +7,7 @@ design stops.
 |---|---|---|
 | A1 design | the user's `- Approved: YYYY-MM-DD, <words>` line for this game | the owner's standing answers file; anything it does not cover parks the game |
 | B2 pace | a report | below the 0.96 minimum: the run makes the hooks faster itself (pace fix step), never a question |
-| B2 look | the user's `- Look: YYYY-MM-DD, <words>` line | judged by the agent (checklist a-g); a failing item is a counted fault the run fixes, never a park; a pass is `- Look: agent-judged ...` and "look owed" |
+| B2 look | the user's `- Look: YYYY-MM-DD, <words>` line | judged by the agent (checklist a-h); a failing item is a counted fault the run fixes, never a park; a pass is `- Look: agent-judged ...` and "look owed" |
 | B3 (hand-in or stamp), merge | as before | B3 waits (exit 5) for the owner's own `- Look:` line; a failing one sends the run back to B2 |
 
 A game's own `Approved:` or `Look:` line always wins, in either mode.
@@ -36,7 +36,7 @@ Written by the owner, in their words, dated. The runner never writes or changes 
     - Unconvertible: <what the hooks cannot convert>
     - Pace threshold: 0.96                  (the least converted / original pass ratio; 0.96 is the minimum and the default)
     - Controls: <e.g. the game's own keys>   (A0: no key the machine tried did anything; no question, its keys stand)
-    - Conversion adds: <e.g. SD save, pause menu, speed option>   (A0: no clash measured; a "not suitable" Decision is rewritten as a conversion)
+    - Conversion adds: <e.g. SD save, pause menu, speed option>   (A0: a "not suitable" Decision, no clash or no moving figure, is rewritten as a conversion)
 
 A key with no line has no standing answer: a game that needs it parks.
 
@@ -100,7 +100,9 @@ ink of its game under it and still fails); f sprite colours stand out from the p
 at some moment of its run (a colour it has not shown by the last moment: its run goes on to the build's limit, twice the frames;
 counted on the sprites and the aligned scenery only, leaving out cells whose attribute blinks in the original within 12 frames,
 `bulkmode.compared_pixels`); g the HUD
-and scenery unchanged (cells away from the figures). A route that converts no figure by design (the notes name Defaults 1, 3 and 5
+and scenery unchanged (cells away from the figures). h no gap of a figure filled in (`bulkmode.filled_holes`): solid is the figure's
+body (`nexclash/figmask.body_masks`: the game's mask, else its shape), so the space between legs, under an arm or inside a ring
+shows the scenery; a sprite covering it past a 1-pixel surround fails, a gap the builder recorded a doubt on never does. A route that converts no figure by design (the notes name Defaults 1, 3 and 5
 `not covered`) has c-e not applicable, and a sprite shown then fails c. Item a also fails when: the sprite build
 never reaches a moment's game progress (twice the frames); neither the simulator nor
 the emulator gave a pace; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
@@ -112,7 +114,7 @@ another room is "not comparable" (only the build's own checks there); with no co
 pass and not a counted fault (fix the `Pace pass` or the start keys).
 The emulator meter runs again for another build; a run without the emulator is not kept. When the checklist passes, the
 agent looks at each moment's pictures and writes `- Look moment K: <what it sees>` (K = 1..4; "fault: ..." is a fault; the
-lines of an earlier build do not count). A pass adds `- Look: agent-judged DATE, checklist a-g passed ...; defer-to-owner`
+lines of an earlier build do not count). A pass adds `- Look: agent-judged DATE, checklist a-h passed ...; defer-to-owner`
 (below an owner's look, as a machine recording is below a human one; the owner may overturn it) and `- Look owed: DATE, ...`.
 
 B3 (not the default next step: a beta release follows B2; B3 is the optional upgrade to the full-recording proof) waits for
@@ -170,3 +172,10 @@ display toggle that starts off, gives the build without it (`figoutline.toggle(<
 contrast with what is under them the default build has none and the menu line `Figure outlines`, off, gives the build with it
 (`figoutline.toggle_on(<build with>)`). The engine adds the entry to NAME_outputs.json "toggles" and says it in the A1 notes:
 `- Figure outline: mask|shape|none: <evidence>`. The bulk look measures the contrast itself; it reads no notes line for it.
+
+The original's own see-through effects are looked for, not guessed (`nexclash/seethrough`, a provisional rule): figures XORed
+or ORed over scenery, figures wearing the colours of the cells they cross, a mask that leaves scenery showing. The survey prints
+`- See-through effect: yes|no|unsure: <figures, kinds, evidence>` for A1 to copy into the Patch plan (`unsure`: look, then write
+yes or no). The default build stays solid; a `yes` keeps the original's look as the NXC option `Original see-through`, off
+(`seethrough.toggle(<build as the original>)`). A figure's holes can be settled in the notes:
+`- Figure mask: NAME frame N|all X0,Y0-X1,Y1 hole|body: <evidence>`.
