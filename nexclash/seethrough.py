@@ -75,7 +75,7 @@ def _colours(c, f, who):
     share = taken / float(n)
     if share >= TAKEN_SHARE and len(seen) >= INKS:
         f.kinds.append(('attribute', '%s came into %d colour cells, %d of them painted by nobody for it, and showed in %d inks (%s): '
-                        'it wears the colours of the scenery' % (who, n, taken, len(seen), ', '.join(str(i & 7) for i in seen))))
+                        'it wears the colours of the scenery' % (who, n, taken, len(seen), ', '.join('%d%s' % (i & 7, ' bright' if i & 0x40 else '') for i in seen))))
     elif share >= UNSURE_SHARE and len(seen) >= INKS:
         f.notes.append('%d of %d arrivals in cells painted by nobody for it, in %d inks: some of its figures may wear the '
                        'scenery\'s colours' % (taken, n, len(seen)))
