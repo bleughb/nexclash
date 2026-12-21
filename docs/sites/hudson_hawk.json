@@ -54,6 +54,34 @@
    "note": "the mirror path's store (bytes reversed through mask.table, columns E - k): LD (DE),A / JP 0xA6A5. Patched as plotter.write (A is reloaded at 0xA683 or 0xA6AC before use)"
   },
   {
+   "name": "local.plot.loop",
+   "addr": "0xA63F",
+   "bytes": "d5c57be61ffe04",
+   "mask": "ffffffffffffff",
+   "note": "the core's normal store loop (a row: PUSH DE / PUSH BC, a pair a column, row step, DEC C / JP NZ here). Patched: the first 3 bytes become JP e_skip (the stores are reads, so the hook sets the state the loop leaves - pointers, the last row step, its two stack words, R by the loop's M1 count - and goes to local.plot.done)"
+  },
+  {
+   "name": "local.plot.loop_mirror",
+   "addr": "0xA681",
+   "bytes": "d5c57be61ffe04",
+   "mask": "ffffffffffffff",
+   "note": "the mirror path's store loop (columns go down; E' / L' hold the last masked pair's values). Patched as local.plot.loop: JP e_skipm, on to local.plot.done_mirror"
+  },
+  {
+   "name": "local.plot.done",
+   "addr": "0xA66F",
+   "bytes": "c9f1c946",
+   "mask": "ffffffff",
+   "note": "the normal store loop's RET: e_skip ends here. Not patched"
+  },
+  {
+   "name": "local.plot.done_mirror",
+   "addr": "0xA6BF",
+   "bytes": "c97ab7fa",
+   "mask": "ffffffff",
+   "note": "the mirror store loop's RET: e_skipm ends here. Not patched"
+  },
+  {
    "name": "local.flip.entry",
    "addr": "0x9EBC",
    "bytes": "3ad370ee0132d370",

@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "hudson_hawk_sprites.nex",
-   "md5": "ed08f73962bc73eb69604f659d561156"
+   "md5": "c3f409efd4cbf327145624f4f6da2677"
   }
  },
  "repro": [],
@@ -116,7 +116,7 @@
    "scope": "the recording",
    "evidence": "games/hudson_hawk.md#build-b1",
    "status": "pass",
-   "build": "ed08f739"
+   "build": "c3f409ef"
   }
  ]
 }

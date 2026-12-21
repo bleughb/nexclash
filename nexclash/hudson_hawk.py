@@ -24,6 +24,7 @@ CMP = list(hooklib.CMP_R)               # R included: the game reads R (LD A,R a
 READY, FLIP = S('local.plot.ready'), S('local.flip.entry')
 WIPE, BANKSEL = S('local.wipe.entry'), S('local.bank.select')
 STORE, STORE_M = S('plotter.write'), S('local.plotter.write_mirror')
+LOOP, LOOP_M = S('local.plot.loop'), S('local.plot.loop_mirror')
 PAIRS, SHOWN = S('local.plot.pairs'), S('local.screen.shown')
 STV = S('local.hook.state')
 TAIL = S('start.tail')
@@ -105,6 +106,7 @@ class Patch:
             want.append((WIPE, j(s['e_hide'])))
         if not self.keep_stores:
             want += [(STORE, b'\x1A'), (STORE_M, b'\x1A')]          # LD (DE),A -> LD A,(DE)
+            want += [(LOOP, j(s['e_skip'])), (LOOP_M, j(s['e_skipm']))]    # the loops of reads skipped (their end state set)
         return [(a, bytes(ram[a - BANK_N:a - BANK_N + len(n)]), n) for a, n in want]
 
     def apply(self, snap):

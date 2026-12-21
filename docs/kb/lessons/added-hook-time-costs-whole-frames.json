@@ -32,6 +32,12 @@
    "text": "A game whose cycle already runs past its 5-frame wait (busy 357722 T a pass against 349440) loses passes to any added hook time: solid planes took Z-held pace from 291 to 290 of 293; skipping empty pattern bytes did not move it.",
    "quote": "the cycle already runs past its 5-frame wait",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/hudson_hawk.md",
+   "text": "Hudson Hawk (EI / HALT once a pass, about 4.4 frames a pass): a plot hook 3,861 T over the original measured 0.958 in JNext, the same hook at 5,705 T measured 0.931; skipping the core's own loop of reads took it to 983 T under.",
+   "quote": "the emulator pace fell from 0.958 to 0.931",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

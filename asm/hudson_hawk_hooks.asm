@@ -45,6 +45,15 @@ HALF      EQU 64                                ; not-address: sprites a half
 DELTA_P   EQU 122                               ; not-address: R correction e_plot (O 2, E 4, N 4)
 DELTA_C   EQU 122                               ; not-address: R correction e_commit (O 1, E 4, N 3)
 DELTA_H   EQU 123                               ; not-address: R correction e_hide (O 2, E 4, N 3)
+DELTA_K   EQU 122                               ; not-address: R correction e_skip (O the loop's, added at run time; E 4, N 2)
+K_MIR     EQU STV + 10                          ; e_skip scratch (the plot's own scratch is free by then): 1 = mirror loop
+K_B       EQU STV + 11                          ; pairs a row
+K_C       EQU STV + 12                          ; rows (0 = 256)
+K_DE      EQU STV + 13                          ; 2 bytes: the first row's screen byte
+K_HL      EQU STV + 15                          ; 2 bytes: the pairs, then the byte past them
+K_RM      EQU STV + 17                          ; M1s a row
+K_J       EQU STV + 18                          ; the row's last pair in columns 4-27 (0xFF: none)
+K_LDE     EQU STV + 19                          ; 2 bytes: the last row's screen byte
 
         INCLUDE "lib/hlib_speed.asm"
 
@@ -747,6 +756,230 @@ hide_sprites:                                   ; every shown sprite off at a wi
         HLIB_R_OUT
         ld a,7                                  ; the displaced LD A,7 / CALL bank.select
         jp SITE_LOCAL_BANK_SELECT
+
+; ---- the core's store loop, its stores now reads: skipped, the state it leaves set at once -------------------------
+; e_skip at the normal loop (JP over PUSH DE / PUSH BC / LD A,E), e_skipm at the mirror loop (the same three bytes).
+; In: B = pairs a row, C = rows (0 = 256), DE = the first row's screen byte, HL = the pairs. Out, as the loop leaves
+; them at its RET: HL past the pairs, B kept, C 0, the last row step run here (DE, A, F as the loop's), the last
+; row's DE and BC (pairs, 1) in the two stack words the loop pushed, (mirror) E' = reversed mask AND screen byte and
+; L' = graphic of the last pair it masked; R advanced by the loop's M1 count. The loop's time pays for the plot hook,
+; and a pad at the caller's speed (rows x the row's M1s / 64 turns of 34 T, about half of what the plot hook saves on
+; average) keeps the game near the original's pace instead of running fast.
+e_skip: HLIB_R_IN
+        ld a,0
+        jr e_sk
+e_skipm:
+        HLIB_R_IN
+        ld a,1
+e_sk:   ld (K_MIR),a
+        ld a,b
+        ld (K_B),a
+        ld a,c
+        ld (K_C),a
+        ld (K_DE),de
+        ld (K_HL),hl
+        HLIB_SPEED_IN_SP                        ; A, BC lost
+        ; one row's M1s: 10, and each pair's: below column 4 8, from column 28 10, in 4-27 15 (mirror 29)
+        ld a,(K_MIR)
+        or a
+        ld c,15
+        jr z,.cw
+        ld c,29
+.cw:    ld d,10
+        ld e,0xFF                               ; the last pair in the window: none yet
+        ld a,(K_DE)
+        ld h,a                                  ; the pair's screen column byte (E)
+        ld l,0                                  ; pair index
+        ld a,(K_B)
+        ld b,a
+.pr:    ld a,h
+        and 31
+        cp 4
+        jr c,.lo
+        cp 28
+        jr nc,.hi
+        ld e,l
+        ld a,c
+        jr .ad
+.lo:    ld a,8
+        jr .ad
+.hi:    ld a,10
+.ad:    add a,d
+        ld d,a
+        inc l
+        ld a,(K_MIR)
+        or a
+        jr nz,.dm
+        inc h
+        jr .pn
+.dm:    dec h
+.pn:    djnz .pr
+        ld a,d
+        ld (K_RM),a
+        ld a,e
+        ld (K_J),a
+        ; the rows: their M1s (mod 256) in B, the row step as the loop's (+4 at a cell row, +3 more inside a third)
+        ld de,(K_DE)
+        ld a,(K_C)
+        ld c,a
+        ld b,0
+.rw:    ld (K_LDE),de
+        ld a,(K_RM)
+        add a,b
+        ld b,a
+        inc d
+        ld a,d
+        and 7
+        jr nz,.rn
+        ld a,b
+        add a,4
+        ld b,a
+        ld a,e
+        add a,32
+        ld e,a
+        jr c,.rn
+        ld a,b
+        add a,3
+        ld b,a
+        ld a,d
+        sub 8
+        ld d,a
+.rn:    dec c
+        jr nz,.rw
+        ld a,DELTA_K
+        call hlib_r_set
+        ld a,b
+        call hlib_r_add
+        ; the pad: rows x M1s a row / 64 (rows 0 = 256)
+        ld a,(K_RM)
+        ld d,a
+        ld e,0
+        ld a,(K_C)
+        or a
+        jr z,.p0
+        ld e,a
+        mul d,e
+.p0:    ld b,6
+.p6:    srl d
+        rr e
+        djnz .p6
+        ld (K_DE),de                            ; the pad's turns (the first row's DE is no longer read)
+        ; past the pairs: + 2 * pairs * rows (rows 0 = 256)
+        ld a,(K_B)
+        ld d,a
+        ld e,0
+        ld a,(K_C)
+        or a
+        jr z,.m0
+        ld e,a
+        mul d,e
+.m0:    ex de,hl
+        add hl,hl
+        ld de,(K_HL)
+        add hl,de
+        ld (K_HL),hl
+        ld a,(K_MIR)
+        or a
+        jr z,.nm
+        ld a,(K_J)
+        inc a
+        jr z,.nm                                ; no pair in the window: E' and L' as they were
+        dec a
+        ld c,a                                  ; the pair index j
+        ld a,(K_B)
+        ld e,a
+        ld d,0
+        or a
+        sbc hl,de
+        sbc hl,de                               ; the last row's first pair
+        ld a,c
+        add hl,a
+        add hl,a                                ; its pair j
+        ld e,(hl)                               ; the AND mask
+        inc hl
+        ld b,(hl)                               ; the graphic
+        ld hl,(K_LDE)
+        ld a,l
+        sub c
+        ld l,a                                  ; the mirror loop's column goes down
+        ld c,(hl)                               ; the screen byte
+        ld a,e
+        exx
+        ld l,a
+        ld a,(hl)                               ; the mask reversed (H' = the reverse table's page, as the core set it)
+        exx
+        and c
+        exx
+        ld e,a
+        exx
+        ld a,b
+        exx
+        ld l,a
+        exx
+.nm:    HLIB_SPEED_OUT_SP
+        ld hl,(K_DE)
+        ld a,h
+        or l
+        jr z,.pz
+.pd:    dec hl                                  ; 34 T a turn at 3.5 MHz
+        ld a,h
+        or l
+        nop
+        nop
+        jr nz,.pd
+.pz:    ld hl,0                                 ; the two stack words the last row pushed: DE, then BC (pairs, 1)
+        add hl,sp
+        ld de,(K_LDE)
+        dec hl
+        ld (hl),d
+        dec hl
+        ld (hl),e
+        dec hl
+        ld a,(K_B)
+        ld (hl),a
+        dec hl
+        ld (hl),1
+        ld a,(K_MIR)
+        or a
+        jr nz,.xm
+        ld a,(K_B)
+        ld b,a
+        ld c,1
+        ld hl,(K_HL)
+        ld de,(K_LDE)
+        inc d                                   ; the loop's last row step, run here for its DE, A and flags
+        ld a,d
+        and 7
+        jr nz,.s1
+        ld a,e
+        add a,32
+        ld e,a
+        jr c,.s1
+        ld a,d
+        sub 8
+        ld d,a
+.s1:    dec c
+        HLIB_R_OUT
+        jp SITE_LOCAL_PLOT_DONE
+.xm:    ld a,(K_B)
+        ld b,a
+        ld c,1
+        ld hl,(K_HL)
+        ld de,(K_LDE)
+        inc d                                   ; the same step for the mirror loop
+        ld a,d
+        and 7
+        jr nz,.s2
+        ld a,e
+        add a,32
+        ld e,a
+        jr c,.s2
+        ld a,d
+        sub 8
+        ld d,a
+.s2:    dec c
+        HLIB_R_OUT
+        jp SITE_LOCAL_PLOT_DONE_MIRROR
 rom_end:
 
 ; ---- set-up (the loader stub calls it once) ---------------------------------------------------------------------------
