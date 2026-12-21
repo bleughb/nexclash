@@ -34,14 +34,8 @@
   },
   {
    "game": "games/b_c_bill.md",
-   "text": "A byte-to-4-pattern-bytes table (OUTI) and a per-slot cache keyed by entry and graphic cut the figure hook from 1,665 to 1,242 T a pass (pace 0.82 -> 0.84).",
+   "text": "A byte-to-pattern table and a per-slot cache cut the figure hook 1,665 -> 1,242 T a pass; then colourless patterns, a palette offset per colour and a pool keyed by graphic: 975 of 1,373 shows with no upload, pace 0.85 -> 0.95.",
    "quote": "a byte-to-pattern table and a per-slot cache cut the figure hook from 1,665 to 1,242 T a pass",
-   "shown_on": "simulator"
-  },
-  {
-   "game": "games/b_c_bill.md",
-   "text": "Patterns without colour (ink and mask nibbles), a sprite palette offset per colour assigned on demand and a pattern pool keyed by graphic: 975 of 1,373 shows with no upload, pace 0.85 -> 0.95.",
-   "quote": "a hit shows a figure with no upload",
    "shown_on": "simulator"
   }
  ],

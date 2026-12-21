@@ -39,12 +39,6 @@
    "text": "the stage-0 notes said 5,001 frames; the recording is 68,676 frames, so earlier coverage statements (\"later levels not reached\") were drawn from the survey stop, not the recording. Disposition: batch note already in the brief (RZX_LENGTHS).",
    "quote": "the stage-0 notes said 5,001 frames; the recording is 68,676 frames, so earlier coverage statements (\"later",
    "shown_on": "unknown"
-  },
-  {
-   "game": "games/b_c_bill.md",
-   "text": "The survey's 5 unreached painter sites are all reached over the whole recording (771, 810, 728, 104, 104 calls).",
-   "quote": "the survey's 5 'unreached' painter sites are all reached over the whole recording",
-   "shown_on": "simulator"
   }
  ],
  "level": "observed",

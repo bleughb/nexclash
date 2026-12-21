@@ -88,7 +88,7 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - [kb lesson.hook-call-overhead-at-28mhz: a per-call switch on 40 T hooks] failed: a 28 MHz switch per call on B.C. Bill's painter (13 calls a pass, about 40 T of game code each) left 91 % of its time at 3.5 MHz, pace 0.81 -> 0.82
 - [kb lesson.pattern-upload-cost: table plus per-slot cache] worked: a byte-to-pattern table and a per-slot cache cut the figure hook from 1,665 to 1,242 T a pass
 - [kb lesson.alt-rom-space-finite: the virtual read's table room] failed: the virtual read table needed 398 bytes in its 208-byte reserve (19 ranges from one 0xFF source); moving the figure code to the page mapped only inside the hook cut it to 11 ranges
-- [kb lesson.survey-frames-are-where-it-stopped] worked: the survey's 5 'unreached' painter sites are all reached over the whole recording (771, 810, 728, 104, 104 calls); a whole-recording replay with a read/write hook (about 8 min) answers the gate and the reader question together
+- [local: lesson.survey-frames-are-where-it-stopped has its 6 evidence items] worked: the survey's 5 'unreached' painter sites are all reached over the whole recording (771, 810, 728, 104, 104 calls); a whole-recording replay with a read/write hook (about 8 min) answers the gate and the reader question together
 - [kb lesson.pace-debt-capacity: the debt at its cap] failed: with every hook adding to the pace debt, the debt reached its cap and the windows never waited; the pace stayed at the raw cost (0.85); read the debt at the window's end before tuning pads
 - [kb lesson.pace-window-overhead: a short routine's window] failed: the painter window's beam reads, target and pad cost about 800 of its 1,112 T a call at 28 MHz; the window pays only when the routine is long
 - [local: lesson.im1-return-inside-a-span] worked: an IM 1 handler returns into a window's span: the verifier's jump-into-patch check now exempts recorded interrupt return addresses and the original's next instruction
@@ -114,8 +114,8 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - environment: [none: the stage check prints the pace as 0.95 and the notes line says it passes the 0.95 minimum, but the bulk look parks on 0.947 below 0.95]
 - hand-rolled: [local: B1, a slot-leak probe (FigModel toggle log) in the run folder; the shared access scan answered the pixel writers]
 - hand-rolled: [local: B2, parity probe (non-XOR writes inside open figures, peak open keys and sprites), a trace of 0xD6B8, a key-read trace for the pace start keys; all in the run folder]
-- hand-rolled: [local: no shared command] the whole-recording reader/painter-site census (no shared command classifies a walker's hits against painted cells and counts CALL sites over the whole recording): about 60 lines on simrun hooks, kept in the run folder only
-- hand-rolled: [local: no shared tool replays a show / hide order against pool sizes] pool sizes picked with a replay of the recorded show / hide order (a small script in the run folder)
+- hand-rolled: [local: no shared command] the whole-recording reader/painter-site census: about 60 lines on simrun hooks, run folder only
+- hand-rolled: [local: no shared tool replays a show / hide order against pool sizes] pool sizes picked with a replay of the recorded show / hide order
 - scratch: [local: the census script in the run folder, run twice (the first had the wrong SP register index)]
 
 ## Technique use
@@ -132,3 +132,4 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - 2026-12-20 stage B1 (build: sites, hooks, engine, both .nex boot, quick verify IDENTICAL, 7 negative controls caught).
 - 2026-12-20 stage B2 (full verifier: whole recording IDENTICAL, slot pool, 32 px entry, stack-safe virtual read, 9 negative controls).
 - 2026-12-21 stage B2 rework (pace window, opaque masked figures with depth, look failure recorded; pace 0.85, check not run).
+- 2026-12-21 stage B2 (pattern pool, palette offsets, poll countdown, placement fix; whole recording IDENTICAL; pace 0.96 / 0.947): 1 retry (verifier-mistake), survey skipped: B2 build stage; the survey entry was written at stage A1.

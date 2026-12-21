@@ -33,6 +33,7 @@
  ],
  "shared_data": [
   "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_pace.asm",
   "asm/lib/hlib_speed.asm",
   "asm/lib/hlib_vread.asm"
  ],
@@ -179,6 +180,7 @@
   "deps": {
    "asm/b_c_bill_hooks.asm": "726d45b877309f29",
    "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "asm/lib/hlib_vread.asm": "2768ece995fafbae",
    "docs/profiles/b_c_bill.json": "46c0c7810366098a",
@@ -204,9 +206,9 @@
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
    "nexclash/runchecks.py": "9184ae00fe371f50",
-   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/rzx.py": "adcd783028da2f12",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/simrun.py": "d0e4553db53686c1",
    "nexclash/sitetable.py": "eaec55d910c6096e",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
@@ -215,20 +217,14 @@
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "c417501d34ed1673",
    "skoolkit": "10.2",
-   "recipe": "fe0a12b6bb509a0b",
+   "recipe": "81b80629e138695a",
    "proof": "c7b23479fbe2ce9f",
    "rom": "sinclair",
    "dispatch": "2133fdc86bc43a86"
   },
   "date": "2026-12-21",
   "accepted": "b_c_bill",
-  "via": "registered",
-  "visible_colour": {
-   "method": "every frame, each ULA colour cell against the background (the original's colours without the painter's writes)",
-   "checked": 30846720,
-   "figure": 0,
-   "original": 4777028
-  }
+  "via": "registered"
  },
  "mark": {
   "mark": "beta",
