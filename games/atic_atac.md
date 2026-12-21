@@ -1,6 +1,8 @@
 # Atic Atac (Ultimate Play The Game, 1983; 48K) - engine atic_atac (stage 2 done: built + verified in software)
 
 ## Next session
+Rework v14 (.nxc 1.7): v1.8 pocket colour fix (games/atic_atac_v14.md "v1.8"), verified in software, uncommitted.
+  Next: review, commit, play on the Next (carry keys across rooms), package .nxc 1.8 as 1.7 (cheats, picture, .nfo).
 Stage: 3 (prove + deliver)    State: engine complete 2026-10-26; full RZX already IDENTICAL (Results)
 Inputs: specnext/reference/atic_atac/ (snapshot, AticAtac.rzx)    Branch: claude/atic_atac (both repos)
 Start with: `python selftest.py --game atic_atac --verify --stamp` (the one full verification, ~12 min
@@ -213,7 +215,7 @@ docs/records/atic_atac.json.
   text +5M T, the start screens). Whether the game has that much spare per frame: hardware.
 
 ## Rework (opt-in)
-v1.3, v1.4 and v1.6: games/atic_atac_v14.md.
+v1.3, v1.4, v1.6 and v1.8 (pocket icons' colour): games/atic_atac_v14.md.
 
 ## Hardware checklist (atic_atac_sprites.nex)
 1. Boots to the game's start screens; text prints as the original; keys / joystick work.
@@ -258,6 +260,9 @@ v1.3, v1.4 and v1.6: games/atic_atac_v14.md.
 - [kb lesson.sound-in-fast-window: Atic Atac's room change] Running game code at 28 MHz needs a sound check first: A403 only queues the room's sound (0 frames), so the window can end there; the first pass may beep, so it uses catch-up at 7 MHz with the sound routines' first bytes swapped while it is on.
 - [deferred Open: reconsider when card patch.pace-limiter has room under its 600-word budget] [kb lesson.pace-catch-up-credit] A catch-up clock: the lower the better. At 28 MHz a gap's real gain runs from 3 to 8 times its lines (hooks in it against contended writes); at 7 MHz it is near 2 whatever the gap holds, so a fixed credit stays honest.
 - [kb lesson.profile-before-optimising: hook cost] Profile a hook by the lines one call takes (a JDS rule at its entry and return) before optimising around it: `build` at 257 to 297 lines a call was hidden by the audit's per-update hook times.
+- [local: the pocket panel is this game's; RECORDING_CHECKLIST item 6 already asks for pickups] (v1.8, demonstrated) A
+  NOPed figure-painter colour is safe only for converted figures: the pocket icons (x >= 192, ULA) took the panel's room
+  colour. walk1 / walk2 / t carry no item; the verifier now fails such skips and any differing panel cell (v14 notes).
 
 ## Friction
 - reuse: [local: add_screen.py's stub now in three engines' asm] Jet Pac (bank 13), Rambo (older), this (bank 23).
@@ -270,6 +275,9 @@ v1.3, v1.4 and v1.6: games/atic_atac_v14.md.
 - patch.xor-shadow: used: unchanged from Dean's engine; the rework's replays check ULA ^ shadow as before
 - detect.tracked-unit: used: lesson migrated to its Recognise case (parts that XOR-cancel)
 - patch.restore-speed: no help: v1.3's hooks restore the incoming speed in their own code (v1.1)
+
+## Lesson use
+- [none: no shared lesson bore on the pocket colour (v1.8)]
 
 ## Stage log
 - 2026-11-04 Atic Atac v1.3 imported as an opt-in rework (phase 7); Dean's build unchanged. 0 user rounds.

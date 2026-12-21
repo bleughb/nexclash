@@ -664,10 +664,10 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "sprites": "7acb0d3dab51ec6bae5050511b279ce3",
-      "enhanced": "40c94903ef29dd287c857b93dcb758d2",
-      "sprites_qaop": "bbd70cad2756667301692da9ed4dadb0",
-      "enhanced_qaop": "cb66f86d3af333cf30ec8de1074d926a"
+      "sprites": "e018bbc11c407416d1f1478c25cfd35e",
+      "enhanced": "6b6c9a07e0dab80aa7c19703f38dff38",
+      "sprites_qaop": "d7234976815de3148a61db7c414d72c5",
+      "enhanced_qaop": "9027ffeb9f88581a671a84125143f435"
      },
      "rework": true,
      "grade": "human-played",
