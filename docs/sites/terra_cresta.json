@@ -45,7 +45,7 @@
    "note": "pre-shift base words by x AND 6 (0xA322 ADD A,47)"
   },
   {
-   "name": "local.plot.shifts_narrow",
+   "name": "local.plot.type2_shifts",
    "kind": "value",
    "value": "0x8C37",
    "note": "pre-shift base words of type 2 (0xA383 ADD A,55)"

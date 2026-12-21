@@ -1,7 +1,16 @@
 # Terra Cresta (128K, vertical scrolling shoot-em-up, Imagine 1986)
 
 ## Next session
-Stage: A0 (survey and suitability) closes with this check; A1 (the design) is open. Inputs: terra_cresta.z80 sha256 a0306f0bbfad, terra_cresta.rzx sha256 0b13cf38c81d, 15001 of 86092 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage A1).
+Stage: B1 passed (2026-12-21); B2 (the full verifier) is open. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
+
+## Build (B1)
+- Engine nexclash/terra_cresta.py, hooks asm/terra_cresta_hooks.asm (alt ROM image 1 at 0x2800, state page 21 at slot 0 inside a hook), sites docs/sites/terra_cresta.json (`"register": true`).
+- Hooks: e_plot (JP at 0xA2FE, records type/x/y/stream, then the displaced LD A,(HL) / OR A / RET M), e_orp (JP at 0x9FCA after CALL 0xA020, records drawn OR figures, then LD A,D / AND 254), e_commit (JP at 0x935A: CALLs the side bar 0xA9AD from the original SP, then shows the records as 16 x 16 8-bit sprites and JPs to 0x935D's EI).
+- Sprite look: masked figures solid inside the mask (graphic pixels in the ink + bright of the screen cell under the figure's top left, the mask's hole black); OR figures solid over each line's span from the first to the last ink pixel. Later records on top (the plot order). Patterns double-buffered by commit parity (slots 0-31 / 32-63).
+- R: CMP leaves R out (PLAYBOOK 6 exception). Evidence: every hook site runs inside 0x932C DI .. 0x935D EI, and LD R,A at 0x935F rewrites R before the game's only R read (LD A,R at 0xA94F, reached from 0x9329 CALL 0xA91F in the next frame). Replay treatment: the verifier compares every other register; the R a hook leaves never reaches a read.
+- Quick window 4,293 frames: verify IDENTICAL (5,559 plots, 2,002 commits, 377,868 sprite pixels, at most 9 sprites), unit 36 cases PASS, negatives 3 of 3 caught, both boot checks OK, hook span clean.
+- Pace risk (B2): hook cost per TV frame mean 7,279 T, worst 31,983 T (commit ~11,600 T: 256 pattern bytes a tile, no cache). The game frame takes two TV frames, so the worst frames may slip a third: measure at B2; a pattern cache (card optimise.pattern-cache) is the first fix.
+- Plain build: the music reads ROM 0x0F18.. as noise data; the ROM path check reports 39 ROM bytes NextZXOS may hold differently (report only; the sprite build carries Sinclair's ROM 1 as its alt ROM).
 
 ## Snapshot and start (0b)
 128K (ROM 1, bank 0 at C000, screen 5 on show); PC 65535 (0xFFFF, the IM 2 jump); IM 2, DI, I = 0xFD (vector 0xFDFF -> 0xFFF4 -> handler 0x822C); SP 0x63C7; border 0. Plain: terra_cresta.nex: tail at 0x6208 (128 bytes no instruction read or wrote), 0x5B00-0x5BFF kept (the game reads 125 bytes there); simulated boot: not run (128K: the engine brings its own boot check).
@@ -45,19 +54,29 @@ Stage: A0 (survey and suitability) closes with this check; A1 (the design) is op
 ## Lessons
 - [none: A0 ran the standard survey only] failed: nothing failed this stage
 - [none: A0 ran the standard survey only] worked: the snapshot-code step named two self-modified operands (LD SP,nn and LD B,n): read as game state from the instructions, not a POKE
+- [kb lesson.hook-routine-at-28mhz-in-one-window] failed: B1 first build hooked the frame's last CALL (0x935A) with a CALL to the hook, which then CALLed the side bar: the side bar's own LD (0x8F80),SP stored an SP 2 lower, and verify failed "memory differs 8F80" at all 456 commits; cost one build; warning sign: the routine saves SP (POP-stream plotters do); fix: the site is a JP and the hook CALLs the routine from the original SP
+- [local: site names that prefix each other break the SITE_ defines] failed: names local.plot.shifts and local.plot.shifts_narrow failed the B1 file test (one define is the start of the other); renamed to local.plot.type2_shifts; cost one check run, no attempt
+- [local: the rules check wants every page mask tagged as not-address] failed: five lines with 0xFF00 page masks in plot_record failed selftest --rules; one tagged helper _inpage now holds the mask; cost one check run, no attempt
+- [local: Rex-style alt ROM hooks fit a 128K game that never pages] worked: alt ROM image 1 hooks with the state page at slot 0 (the Rex layout) needed no RAM in the game; verify IDENTICAL over 4,293 frames on the first full build after the JP fix
+- [deferred Open: reconsider when asm2profile names SAVEBIN blocks] process: asm2profile takes a block's key after the first underscore, so SAVEBIN "terra_cresta_rom.bin" became block "cresta_rom"; the hooks save "terracresta_rom.bin" instead
+
+## Open
+- asm2profile block keys for game names with an underscore (see the Lessons line): a toolkit change, not this game's.
+- Pace at B2: the worst frames add ~32,000 T (see Build); pattern cache first if the pace falls below 0.95.
 
 ## Friction
-- reuse: [none: first look at this engine]
+- reuse: [local: B1 read four Rex functions (Patch, auto, verify, hook_event) as the model, the closest 128K alt-ROM engine]
 - retries: [none: no attempt lost]
 - environment: [local: SkoolKit 128K Memory lacks slices for the survey: a preload outside the checkout gave it a slice path]
 - hand-rolled: [none: no command done by hand]
 - scratch: [none: no scratch scripts]
 
 ## Technique use
-- [none: A0 survey only]
+- patch.display-atomic-switch: used (records at the plotters, one sprite burst at the frame's end, double-buffered patterns)
 
 ## Lesson use
 - lesson.rzx-embedded-snapshot-may-carry-patch: used (the three differing code bytes read as self-modified operands, kept)
 
 ## Stage log
 - 2026-12-21 stage 0 (intake: survey, gate, notes).
+- 2026-12-21 stage B1 (sites, hooks, engine; quick verify IDENTICAL, boot OK).

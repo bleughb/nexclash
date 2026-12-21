@@ -28,7 +28,7 @@ CMP = [i for i in hooklib.CMP_R if i != 15]
 PLOT, BODY = S('plotter.entry'), S('local.plot.body')
 ORP = S('local.orplot.after_call')
 COMMIT, SIDEBAR = S('local.frame.commit'), S('local.sidebar.entry')
-TYPES, SHIFTS, NARROW = S('local.plot.types'), S('local.plot.shifts'), S('local.plot.shifts_narrow')
+TYPES, SHIFTS, NARROW = S('local.plot.types'), S('local.plot.shifts'), S('local.plot.type2_shifts')
 OR_STREAM = S('local.orplot.stream')
 TAIL = S('start.tail')
 ROM_ORG = 0x2800                        # not-address: the alt ROM image's hook origin (asm ROM_ORG)
@@ -289,6 +289,11 @@ def _diffs(x, y, lo, step=256):
 
 # ---- the figures the original draws, from its own tables ------------------------------------------------------------
 
+def _inpage(a, d):
+    """a + d inside a's 256-byte page (the plotter steps with INC L / ADD A,n into L)."""
+    return (a & 0xFF00) | ((a + d) & 0xFF)       # not-address: page mask
+
+
 def plot_record(kind, mem, R):
     """At a plotter site: (kind 0 masked / 1 OR, x, y, stream) of the figure the game draws there, or None."""
     if kind == 'p':
@@ -297,13 +302,13 @@ def plot_record(kind, mem, R):
         if t & 0x80:
             return None
         t &= 63
-        x, y = mem[(hl & 0xFF00) | ((hl + 1) & 0xFF)], mem[(hl & 0xFF00) | ((hl + 2) & 0xFF)]
+        x, y = mem[_inpage(hl, 1)], mem[_inpage(hl, 2)]
         sh = SHIFTS
         if t == 2:
             x, sh = (x - 4) & 0xFF, NARROW
-        w = lambda a: mem[a] | mem[(a & 0xFF00) | ((a + 1) & 0xFF)] << 8
-        off = w((TYPES & 0xFF00) | ((TYPES + 2 * t) & 0xFF))
-        base = w((sh & 0xFF00) | ((sh + (x & 6)) & 0xFF))
+        w = lambda a: mem[a] | mem[_inpage(a, 1)] << 8
+        off = w(_inpage(TYPES, 2 * t))
+        base = w(_inpage(sh, x & 6))
         return 0, x, y, (base + off) & 0xFFFF
     y, x = R[4] & 0xFE, R[5]
     if y >= OR_YMAX or x < OR_XMIN:
