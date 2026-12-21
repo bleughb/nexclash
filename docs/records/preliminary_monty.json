@@ -120,5 +120,28 @@
    "status": "pass",
    "build": "1e12ae9d"
   }
- ]
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-22",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "1e12ae9db3d141e3a7d17943b1301884",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-22",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
 }

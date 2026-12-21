@@ -41,6 +41,9 @@ Stage: B1 (hooks and a booting build) done in this branch; B2 (pace, look) is ne
 - Figure outline: mask: without outline pixels beyond the mask; the game's own mask gives the paper-colour surround where a figure meets its own ink (contrast measured at B2).
 - Design asks: none
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-21, checklist a-g passed (a, b, c, d, e, f, g); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-21, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, <their words>` line clears it
+- Speed revisit: 2026-12-22, pace 0.9977 unrounded (emulator meter, busy third; whole run 1.0001, quiet third 1.0029): below 1.00 of the original by the unrounded rule (the runner prints 1.00 and sets no flag); passes the 0.95 minimum; the plot hook (6,121 T a call at 28 MHz) is the place to make faster
 
 ## Build (B1)
 - Hooks: alt ROM image 1 at 0x2800 (the game pages ROM 1 in every 7FFD write and never runs ROM code); state page (page 21) at slot 4 while a hook runs: the IM 2 handler pages 7FFD, which gives slots 0-1 to the ROM, but never touches slot 4 (survey isr_slots 2/3/5/6/7), so hooks keep interrupts as the game has them. Figure graphics lie in slots 3, 4 and 5 (recording: 15,341 Monty plots from slot 4): each graphic line is read with page 4 mapped back.
