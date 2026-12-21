@@ -8,6 +8,12 @@
    "text": "Main-line readings commit with interrupts off and read again if an interrupt came during them (-6 frames in 3 of 5,233 without); the window opens with interrupts off; the game's 14 handler waits in the window are real time (+28 frames until found).",
    "quote": "main-line readings commit with interrupts off and read again if an",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/dun_darach.md",
+   "text": "The simulator models the LD A,I P/V window by its own T count while pacerun takes the interrupt on its 28 MHz clock, so HLIB_IFF_DI read interrupts off twice and a hook left them off (pace 0.03); a second read 38 T later fixed it (1.00 / 0.99).",
+   "quote": "skoolkit models the LD A,I bug by its own T count",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

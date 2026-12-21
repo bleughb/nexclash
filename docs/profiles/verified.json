@@ -664,10 +664,10 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "sprites": "7acb0d3dab51ec6bae5050511b279ce3",
-      "enhanced": "40c94903ef29dd287c857b93dcb758d2",
-      "sprites_qaop": "bbd70cad2756667301692da9ed4dadb0",
-      "enhanced_qaop": "cb66f86d3af333cf30ec8de1074d926a"
+      "sprites": "e018bbc11c407416d1f1478c25cfd35e",
+      "enhanced": "6b6c9a07e0dab80aa7c19703f38dff38",
+      "sprites_qaop": "d7234976815de3148a61db7c414d72c5",
+      "enhanced_qaop": "9027ffeb9f88581a671a84125143f435"
      },
      "rework": true,
      "grade": "human-played",
@@ -2725,6 +2725,32 @@
     }
    ]
   },
+  "970d6a545bc8acf1cb564b67fc6ae399": {
+   "game": "Dun Darach (48K)",
+   "doc": "dun_darach.md",
+   "nex": {
+    "plain": "b7f81b63c2c4597283186811c4b113ef",
+    "sprites": "d4a5917b599dee26ae5d9115a4ca1c48"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "dun_darach",
+     "game": "Dun Darach (48K)",
+     "doc": "dun_darach.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b7f81b63c2c4597283186811c4b113ef",
+      "sprites": "d4a5917b599dee26ae5d9115a4ca1c48"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "3470d12b21edb24d6b665dfac5e8d84d": {
    "game": "Dynamite Dan",
    "doc": "dynamite_dan.md",
@@ -3051,11 +3077,11 @@
    "game": "Exolon",
    "doc": "exolon.md",
    "nex": {
-    "plain": "5f4cf8992995ef622cdd2d4422b32a89",
-    "sprites": "12d5e1d27aad98ce961d2f9703145471",
-    "enhanced": "2d15ad71bd55dd916f9a7b8afd6e5e09",
-    "loading": "34e7926e29f814e4f23b469f4fef99e4",
-    "enhanced_loading": "728acef4bee079a65145ff37d8fccc27"
+    "plain": "77686e2c39cc778c951d8e6da0171cbf",
+    "sprites": "26d5720b3963d39fa2e8237a680eca2f",
+    "enhanced": "d51274ade7eeb9997066c3b5b720acc1",
+    "loading": "726e58093c33b8c4861420e457a7857b",
+    "enhanced_loading": "3be807c38bcda43b69c8cd80eb012a39"
    },
    "proof": "differential",
    "grade": "player unconfirmed",
@@ -3070,11 +3096,11 @@
      ],
      "proof": "differential",
      "nex": {
-      "plain": "5f4cf8992995ef622cdd2d4422b32a89",
-      "sprites": "12d5e1d27aad98ce961d2f9703145471",
-      "enhanced": "2d15ad71bd55dd916f9a7b8afd6e5e09",
-      "loading": "34e7926e29f814e4f23b469f4fef99e4",
-      "enhanced_loading": "728acef4bee079a65145ff37d8fccc27"
+      "plain": "77686e2c39cc778c951d8e6da0171cbf",
+      "sprites": "26d5720b3963d39fa2e8237a680eca2f",
+      "enhanced": "d51274ade7eeb9997066c3b5b720acc1",
+      "loading": "726e58093c33b8c4861420e457a7857b",
+      "enhanced_loading": "3be807c38bcda43b69c8cd80eb012a39"
      },
      "grade": "player unconfirmed",
      "mark": "bronze"
@@ -6547,7 +6573,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "silver",
    "variants": [
     {
      "record": "ranarama",
@@ -6560,7 +6586,7 @@
       "sprites": "ddeef6e2d21f006f800d857df2a2b23b"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "silver"
     }
    ]
   },
@@ -6948,12 +6974,12 @@
    "game": "Seymour Goes to Hollywood",
    "doc": "seymour.md",
    "nex": {
-    "plain": "930993a3e01a22e7ef6f0348086ac201",
-    "sprites": "e9ccd76fc7a9ea1741657a30b97ca744",
-    "loading": "d6515946456b408a635866f6cecaf019",
-    "option_orig": "05d7a642038dda59603a14fdc1496193",
-    "option_lives": "f1a7c43ee65426db5daec93c1659aefa",
-    "option_energy": "d56d3e17c33b5823e7774b2e6696fd12"
+    "plain": "dc400aaecacf33b96273cc57603c2e95",
+    "sprites": "07f9c080b5fbce7d2e4a85f4d1f21148",
+    "loading": "3aa330de9ba1fc5903eb3d470e03bf65",
+    "option_orig": "1fdf28325581db3ecdcdda1d03ce6a98",
+    "option_lives": "b8d1a447068c1098599771d46787fcb5",
+    "option_energy": "785f047b248b567d6f13e5aa70717e5d"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -6966,12 +6992,12 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "930993a3e01a22e7ef6f0348086ac201",
-      "sprites": "e9ccd76fc7a9ea1741657a30b97ca744",
-      "loading": "d6515946456b408a635866f6cecaf019",
-      "option_orig": "05d7a642038dda59603a14fdc1496193",
-      "option_lives": "f1a7c43ee65426db5daec93c1659aefa",
-      "option_energy": "d56d3e17c33b5823e7774b2e6696fd12"
+      "plain": "dc400aaecacf33b96273cc57603c2e95",
+      "sprites": "07f9c080b5fbce7d2e4a85f4d1f21148",
+      "loading": "3aa330de9ba1fc5903eb3d470e03bf65",
+      "option_orig": "1fdf28325581db3ecdcdda1d03ce6a98",
+      "option_lives": "b8d1a447068c1098599771d46787fcb5",
+      "option_energy": "785f047b248b567d6f13e5aa70717e5d"
      },
      "grade": "machine-played",
      "mark": "bronze"

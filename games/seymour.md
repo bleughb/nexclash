@@ -3,15 +3,15 @@
 Techniques: `detect.pacing-structure`, `detect.gameplay-screen-readers`, `detect.routine-removal`, `patch.whole-altrom-image`, `patch.restore-speed`, `patch.iff-safe-read`, `patch.display-atomic-switch`
 
 ## Next session
-Stage: 4 (hardware)   State: 1.0 published, played on KS3 2026-11-29; 1.1 (feeder in the start: the fix off runs
-without a tape) built 2026-12-01, not published or on hardware
-Inputs (private, nexclash-upstream/reference-local/seymour): the TZX, the .pok, seymour-loaded.z80, seymour-start.z80,
-seymour_loading.scr, seymour-bot.rzx (MD5s below)
-Branch: add-seymour   Commit: the maintainer's   Checks: selftest --game seymour --verify --stamp, doccheck
+Stage: 4 (hardware)   State: 1.1 published (1.0 played on KS3 2026-11-29); 1.2 (t_char: the player's box fault)
+built 2026-12-20, not published or on hardware
+Inputs (private): the TZX, the .pok, seymour-loaded.z80, seymour-start.z80, seymour_loading.scr, seymour-bot.rzx in
+the references; seymour-guard.rzx in $NEXCLASH_RECORDINGS/seymour/ (MD5s below)
+Branch: fix-report-seymour   Commit: the maintainer's   Checks: selftest --game seymour --verify --stamp, doccheck
 Pending user answers: none
-Start with: the owner's hardware notes
-Read: "Build", "Verification", "Hardware checklist" below
-Open: 1.1 to jattree/nxc (owner's OK) and hardware; an Enhanced painting round; new cheats
+Start with: the owner's review of 1.2, then hardware ("Hardware checklist": the guard's bubbles)
+Read: "Box fault", "Build", "Verification", "Hardware checklist" below
+Open: 1.2 to jattree/nxc (owner's OK) and hardware; an Enhanced painting round; new cheats
 
 ## Current build
 Seymour Goes to Hollywood 1.0 patches the TOSEC tape. The build starts at the tape loader's entry, feeds the loader
@@ -19,7 +19,7 @@ the tape's own blocks, lets the game unpack itself and then puts its hooks in. S
 white with his own black detail; every object the game draws as a figure (pickups, the guard, the cars) is a sprite
 in its own colour byte, its enclosed paper black, the rest see-through. Scenery, text and the panel stay on the ULA.
 The loading picture shows while the patch is built. Options, all off: Original graphics, Infinite lives, Infinite
-energy.
+energy. 1.2: speech bubbles and their text cover the sprites as they cover the figures in the original.
 
 ## Inputs
 | Private reference file | Bytes | MD5 |
@@ -30,23 +30,18 @@ energy.
 | seymour-start.z80: the same with `--start 32932` (the loader's entry; the patch's start state) | 4,034 | 92e6b93668187ff91320c291aa154151 |
 | seymour_loading.scr: the game's loading picture (unpacked; 0x4000 of seymour-loaded.z80) | 6,912 | a8e188e85ca400bd35e8c07e0ae7c06d |
 | seymour-bot.rzx: `nexclash.py record` from seymour-loaded.z80, 94 episodes, 41,530 frames | 7,546,986 | cde19574f1eb67a767252b1cf8f8b3a9 |
+| seymour-guard.rzx: one machine-played episode from seymour-loaded.z80, 2,591 frames (the guard's bubbles twice) | 81,499 | 73c768fd8fc137f0bbd6196debf7a380 |
 
-The recording has no human play: the owner chose the machine-played one (2026-11-29). Rooms reached: Welcome to
-Hollywood (22), Seymour's Limo (12), Studio Entrance (23), The Main Road (21), and the title; game over twice and a
-new game.
+No human play (the owner's choice, 2026-11-29). Rooms: 22, 12, 23, 21 and the title; game over twice, a new game.
 
 ## Facts (stage 0)
-- Survey (survey-full/, run from the survey-recorder-segments checkout: each episode from its own snapshot): 41,624
-  frames, 41,249 interrupts; GATE OK (every CALL site of the top plot routines reached). The first-episode survey's
-  unreached CALL 0x8BB6 -> 0x8A08 is the bank-call helper (HL 0xC009, bank 4: a sound entry), not a plotter.
-  kb: docs/kb/games/seymour.json.
-- Tape: BASIC `RANDOMIZE USR 23768` (DI, SP 0x7FFF, screen cleared, a 389-byte loader to 0x8000 and a 256-byte
-  unpacker to 0x5B00, JP 0x80A4). The loader at 0x80A4 tests 128K (0x5CD0), then loads with its own LD-BYTES at
-  0x8000: block 1 (5,354 bytes to 0x8200, run: the Code Masters compilation picture), block 2 (4,883, bank 1 paged,
-  unpacked in place: the game's loading picture to 0x4000 and bank 1 0xE500, the first picture kept at bank 1 0xCA00,
-  105 bytes 0x9D00 -> bank 1 0xC000), block 3 (32,375 to 0x8189: the packed main game), block 4 (10,191 to bank 4)
-  and block 5 (2,030 to bank 6), both unpacked in place; then 18 bytes at 0x5CD0 unpack 0x8189 -> 0x5F80, write
-  0xFFFF = 0xFF and JP 0xA980 (operand 0x813D, set by `LD HL,0xA980` at 0x816F). Packed blocks start "HR".
+- Survey (each episode from its own snapshot): 41,624 frames, 41,249 interrupts; GATE OK. The unreached CALL 0x8BB6
+  -> 0x8A08 is the bank-call helper (a sound entry), not a plotter. kb: docs/kb/games/seymour.json.
+- Tape: BASIC `RANDOMIZE USR 23768` puts a 389-byte loader at 0x8000 and a 256-byte unpacker at 0x5B00 (JP
+  0x80A4). The loader tests 128K (0x5CD0) and loads with its own LD-BYTES at 0x8000: block 1 (5,354 to 0x8200, run:
+  the Code Masters picture), 2 (4,883, bank 1, unpacked in place: the loading picture to 0x4000 and bank 1 0xE500),
+  3 (32,375 to 0x8189: the packed game), 4 (10,191, bank 4), 5 (2,030, bank 6); then 18 bytes at 0x5CD0 unpack
+  0x8189 -> 0x5F80 and JP 0xA980 (operand 0x813D: `LD HL,0xA980` at 0x816F). Packed blocks start "HR".
 - seymour-loaded.z80 is the end of the tape, still in the loader (PC 0x808C, block 5's last bits): the game unpacks
   itself in the recording's first episode. The game's own entry 0xA980 shows the loading picture (bank 1 0xE500),
   moves the unpacked game into place (0x5F80 -> 0x5B00, 18,944 bytes, LDIR at 0xA9A7), tests for a Kempston joystick
@@ -66,9 +61,8 @@ new game.
   0x8882 = 0 and the erase 0x9244 otherwise (JPs at 0x88D1 / 0x88D4; also JP 0x8A6F, JP 0x8C15, CALL 0x8A32). Frame
   0x8886, X 0x8800 (4-pixel units), Y 0x87FF, mirror 0x8802 bit 7 (bit-reverse table 0xA500). Frames 0-17 in bank 0
   (table 0xC27C; 0-13 24 pixels wide, 14-17 40 wide, 14-24 rows), 18-27 in bank 4 (table 0xE000, 40 wide; the plot
-  pages bank 4 itself at 0x8FF1). Rows from the table 0xA8F0. Screen writes `LD (HL),B`: 0x9108, 0x9113, 0x911E,
-  0x912A (24-wide path), 0x9201, 0x920D, 0x9218, 0x9223, 0x922E, 0x9239 (40-wide path); XOR deltas to the undo buffer
-  0xA860 (144 bytes); the eraser XORs them back (0x927E-0x9294). It writes NO attributes: Seymour shows the ink and
+  pages bank 4 itself at 0x8FF1). Rows from the table 0xA8F0. Ten screen writes `LD (HL),B` (PLOT_W); XOR deltas
+  to the undo buffer 0xA860 (144 bytes); the eraser XORs them back (0x927E-0x9294). It writes NO attributes: Seymour shows the ink and
   paper of whatever cells he crosses.
 - Objects and scenery: Prince of the Yolkfolk's object plotter (survey: 0xA3FF = its 0x8D83, 1.00; 0xA207 / 0xA20A ~
   its 0x8B8C, 0.94). 0xA207 = frame lookup 0xA13E (table 0xCC80, data 0xCE80, bank 0) + colour fill 0xA15D + plot
@@ -80,14 +74,11 @@ new game.
   table 0x94F3, update table 0x9547) through 0xB3FB (colour fill unless flags bit 4), text (0xA0F6, ROM font), the HUD
   item window (bank 4 0xC2A9 / 0xC2C7, colour 0x4E), the pocket strip at the top (0xAF68 / 0xAFA7, XOR), room clear
   0xA4A1 (attributes 0 + wipe 0xB2BD), room redraw 0xB190 and its attribute copy 0xB1A8 (buffer OR 0x40).
-- Objects drawn through 0xB3FB in the recording, each with its own colour byte (bit 4 always clear): items in room
-  12, the guard in room 23 (frame 104), two crashing cars in room 21 (0x95BF, 0x95CB: frames 196-199 from
-  0xBAEC, frame 199 XOR-erased by 0xBAF4 and deadly; colours 0x44-0x47 changing between cycles).
-- Screen readers: no code reads Seymour's drawn pixels (ep01, ep05, ep42, ep88: rooms 22, 12, 23, 21); the object
-  plotter overwrote drawn-player bytes 25 times (0xA366), so the original leaves XOR ghosts the build will not have
-  (kb lesson.overwriters-leave-ghost-pixels). Nothing reads the screen attributes. The floor test 0x8D22-0x8DAB reads
-  screen pixels in cells whose attribute-buffer byte has no BRIGHT bit; an object's colour fill written to the buffer
-  changes that test.
+- Objects through 0xB3FB in the recording, each in its own colour byte: items (room 12), the guard (room 23, frame
+  104), two crashing cars (room 21, 0x95BF / 0x95CB, frames 196-199, 199 XOR-erased by 0xBAF4; colours 0x44-0x47).
+- Screen readers: none reads Seymour's pixels (ep01, 05, 42, 88); the object plotter overwrote drawn-player bytes
+  25 times (0xA366: XOR ghosts the build will not have). Nothing reads the screen attributes. The floor test
+  0x8D22-0x8DAB reads screen pixels in cells whose attribute-buffer byte has no BRIGHT bit (object buffer fills count).
 
 ## Packaging (the patch target is the tape)
 - seymour-loaded.z80 as the start would carry 19,936 residual bytes (unpacked pictures and screen).
@@ -95,19 +86,18 @@ new game.
   0xFF25-0xFFFE and the 128K editor's workspace in bank 7. No game code.
 - The build: the loader's five blocks as Next pages 32-40 (banks 16-20), which the .nxc takes from the player's tape
   (`--tape-bank 16..20`). t_feed replaces the loader's LD-BYTES (JP at 0x8000; the block chosen by its length) and
-  copies through MMU slot 3 with interrupts off as the loader has them; it leaves what the game's routine leaves
-  (IX past the data, DE 0, H 0, A 0, F of CP 1, AF' 0x0045 as the recording's, 32919 = 3, border 0). t_inst (the
+  copies through MMU slot 3 with interrupts off as the loader has them, leaving the registers and 32919 as the
+  game's routine does. t_inst (the
   operand of `LD HL,0xA980` at 0x816F) writes a JP to t_inst2 over the entry code's XOR 255 at 0xA9AB after
   checking it; t_inst2 runs after the game's copy into place, checks every game site against its original bytes
   (any difference: none written, the game runs as the original), writes them, applies the chosen options and goes on
   at 0xA9B0. The unpacker runs from 0x5B00, so the stub puts the printer buffer back after NEXLOAD.
 - Loading picture: packed on the tape, so the loading build carries it as its header screen (SCR1) and the .nxc
   shows it while patching (build_screen=nex), as Elite and BraveStarr.
-- Tape start (docs/NXC_PATCHES.md 2): seymour_tape_start.z80 = seymour-start.z80 + t_feed's 105 bytes (no
-  absolute jump) at FEED 0x5E00 (spent BASIC, outside slot 3; the copy into place overwrites it) + JP 0x5E00 at
-  0x8000; the installer stays in SIT1, builds unchanged. delivery_tests (Sinclair's ROM, banks 16-20, 0xAA over the
-  plain .nex's tail): 0x80A4 to 0xA9B0 with no LD-BYTES, RAM, registers but R and 7FFD as seymour-loaded.z80 run
-  there; negatives: no JP (tape wait), block 3 a page off.
+- Tape start (docs/NXC_PATCHES.md 2): seymour_tape_start.z80 = seymour-start.z80 + t_feed's 105 bytes at FEED
+  0x5E00 (spent BASIC; the copy into place overwrites it) + JP 0x5E00 at 0x8000; the installer stays in SIT1.
+  delivery_tests: 0x80A4 to 0xA9B0 with no LD-BYTES, RAM and registers but R as seymour-loaded.z80 run there;
+  negatives: no JP (tape wait), block 3 a page off.
 
 ## Design (approved 2026-11-29: the standing decisions; the owner chose option A for Seymour)
 1. Sprites: Seymour (every plot and erase) and every object drawn through 0xB3FB (pickups, the guard, the room-21
@@ -119,15 +109,15 @@ new game.
 4. Colours: Seymour bright white with his own black detail (the owner's choice: he has no colour byte); objects
    their own colour byte at each draw (ink = flags AND 0x47, BRIGHT from bit 6), enclosed paper black (flood fill
    from outside, 4-connected), the rest transparent; no white outline.
-5. Message windows: the game draws Seymour over its speech bubbles itself; the still-drawn check (Verification)
-   found no figure a window hid in the recording, so the sprites stay on (no window hook).
+5. Message windows: the game draws its bubbles and text over Seymour and the objects; t_char takes each drawn cell
+   out of the sprites under it, as the original's ULA (1.2; 1.0-1.1 had no window hook: "Box fault").
 Start: DivMMC automap off, all 128 sprites hidden, palette, the sprite clip window = the play area (8-247, 48-183).
 
 ## Build (asm/seymour_hooks.asm, nexclash/seymour.py, docs/profiles/seymour.json)
-- Alt ROM image 1 = Sinclair's ROM + 883 bytes of hooks at 0x386E (the handler's 7FFD writes reset slots 0 / 1
+- Alt ROM image 1 = Sinclair's ROM + 948 bytes of hooks at 0x386E (the handler's 7FFD writes reset slots 0 / 1
   every frame). Hook page = Next page 25 (bank 12's upper half), mapped at slot 3 while a hook runs with interrupts
-  off: state, nine object slots, the game-site table, the scenery-only attribute buffer, the atlas index and 729
-  bytes of helpers at 0x7A00. Every hook: registers kept, IFF read twice, the caller's NR 7 on the stack, 28 MHz.
+  off: state, nine object slots, the game-site table, the scenery-only attribute buffer, the figures shown (0x6620),
+  the atlas index and 1,330 bytes of helpers at 0x7A00. Every hook: registers kept, IFF read twice, the caller's NR 7 on the stack, 28 MHz.
 - Atlas (built at build time from the game's own plotters, run on a 0x00 and a 0xFF screen from the game set up by
   400 frames of seymour-loaded.z80): Seymour 28 frames x 2 mirrors, objects 256 frames x 2 (frame 187, over 6
   sprites, left out: no object uses it); 4-bit 16 x 16 patterns, value 1 ink, 2 black; 20 pages from page 44
@@ -144,73 +134,79 @@ Start: DivMMC automap off, all 128 sprites hidden, palette, the sprite clip wind
   attribute buffer before the objects are drawn into it; t_acopy (0xB1A8) copies that scenery-only buffer to the
   screen (OR 0x40) and leaves the loop's registers; the game's buffer keeps the objects' fills for its floor test.
   t_clear (0xA4A5, the room clear's wipe) hides and frees every object.
+- Boxes and text (1.2): t_char at the print routine 0xA091 (PUSH AF / BC / DE displaced) takes the character's
+  cell (8 x 8 or 16 x 16 at 34935 x 4, 34934, clipped by 0xA4FC-0xA4FF) out of every figure shown (fig_show records
+  them at 0x6620): each pattern copied once from the atlas to page 26 (bank 13, not in the build), masked, uploaded
+  over the one shown; the next fig_show puts it back. Guard recording: max 38,972 T (plot 40,895 T).
 - DMA (docs/DDMA.md): at most 768 bytes a draw by OTIR at 28 MHz; zxnDMA would save under 0.6 ms: no DMA route.
 - R: the game never reads it (no LD A,R in 94 episodes), so R is not preserved.
 
 ## Feasibility
-- Removal experiment (card detect.routine-removal; work/objremoval.py, 128K): object draws' pixel writes (the nine
-  t_obj NOPs) and colour fills into the screen attributes undone after each ran: 94 of 94 episodes
-  identical, 72,525 writes undone. Negative control (the same writes undone on room-scenery draws, 0xB295): 2 of 2
-  leave the recording (the floor test reads it). Object pixels and screen colours are display-only; buffer fills stay.
+- Removal experiment (detect.routine-removal, 128K): object pixel writes and screen colour fills undone after each:
+  94 of 94 episodes identical, 72,525 writes undone. Negative control (the same writes undone on room-scenery draws,
+  0xB295): 2 of 2 leave the recording.
 - Budgets (ep01 + ep42, uncontended T): plot median 11,364 (max 19,501), erase 19,169 (max 26,820), handler 5,024
   (p90 23,741, max 34,895).
 
 ## Verification (auto, selftest --game seymour --verify --stamp)
-- Replay of seymour-bot.rzx (94 episodes from their own snapshots, 41,530 frames; the first from the game's copy into
-  place): at every hook site the original and the patched code from the same state to the same return: registers
-  (all but R and T), all 128K of RAM but the screen, the sites and the dead stack below the return SP; the patched
-  screen unchanged by the figures (the attribute copy: the scenery-only buffer); the sprites against the pixels the
-  original drew at that event (every sprite ink pixel set, every black pixel clear, every new ink pixel shown, the
-  colour); Seymour hidden when an erase is not followed by a plot; objects hidden at a room clear; at every handler
-  call every figure shown still drawn in the original (an object's plot an interrupt finds unfinished, and pixels
-  Seymour covers, not asked); the alt ROM never written; slots 2-5 back; exit speed and IFF as on entry.
-  Result: IDENTICAL: 6,465 plots (6,465 pictures), 6,448 erases (144 hides after an erase), 41,248 handler calls,
-  918 object draws (835 pictures, 83 XOR draws), 918 colour fills, 160 room clears, 163 scenery buffers kept, 173
-  attribute copies; 45,979 still-drawn checks of shown figures.
+- Replay (each episode from its own snapshot; the first from the game's copy into place): at every hook site the
+  original and the patched code from the same state to the same return: registers but R and T, 128K of RAM but the
+  screen, sites and dead stack; the patched screen unchanged (the attribute copy: the scenery-only buffer); the
+  sprites against the pixels the original drew (ink set, black clear, every new ink pixel shown, colour); Seymour
+  hidden after an erase with no plot; objects hidden at a room clear; at every handler call every figure shown still
+  drawn in the original; at every character printed (1.2) no sprite pixel left in its cell, none changed outside it,
+  the original drawing only inside it; alt ROM never written; slots 2-5, speed and IFF as on entry.
+  seymour-bot.rzx (94 episodes, 41,530 frames) IDENTICAL: 6,465 plots (6,465 pictures), 6,448 erases (144 hides),
+  41,248 handler calls, 918 object draws (835 pictures, 83 XOR), 918 fills, 160 room clears, 163 buffers kept, 173
+  attribute copies, 11,392 characters (10 over a figure, 192 sprite pixels); 45,979 still-drawn checks.
+  seymour-guard.rzx (2,591 frames) IDENTICAL: 2,658 characters (12 over a figure, 244 pixels), 397 plots.
+  The event machines take no interrupt, so int_active = 0 (SkoolKit's LD A,I window left 2 characters' IFF off).
 - Loader (loader_check): the NEX booted (with and without NEXLOAD's printer buffer) through the fed loader, the
   unpackers, the copy into place and the installers to 0xA9B0: all 131,072 RAM bytes (dead stack apart) and every
   register but R as the recording with the sites written (both builds). ROM paths from 0xA9B0: pass on every build.
 - Unit cases (states sampled across the run): every hook at 3.5 / 7 / 14 / 28 MHz with interrupts on and off; an
   object with no slot free (drawn on the ULA as the original); an XOR draw of an object not shown (shown); the room
-  clear with every sprite shown; the installer with the sites as expected, with one site changed (nothing written)
-  and with each of the 7 option combinations.
+  clear with every sprite shown; the installer as expected, with one site changed, with each of the 7 options.
 - Negative controls (each caught): Seymour's pictures mirrored the wrong way; the erase never marking the hide; the
   music-call hook leaving 28 MHz; the object writes left on; the colour fill left on the screen; the room clear
-  leaving the objects; the attribute copy with the objects' colours.
-- JNext play checks (docs/CHECKS.md; profile run folder checks/seymour-play-nolock.json, probe 0xABF2, the plain
-  build as control): pace with the player's x, y and room as lockstep state: 0 updates in lockstep (y 129 against
-  128 at the first update; Seymour moves in the handler and the builds' first updates fall a frame apart), so pace
-  ran without state: penalty -0.05% over 440 updates (quiet +0.01%, busy -0.15%, worst window +1.37%), interrupts
-  taken 50.00 / 49.99 a second, longest interrupt gap 40.5 ms in both, AY writes 737 a second in both, interrupts off
-  0.1% of the time. Flicker (frames 3000-3299): no flicker (0 out of step, 0 vanished, 0 one-frame transients; 1.62
-  picture changes an update, the original 1.96). Soak (15 emulated minutes, seed 1): no freeze, loop or crash, 1,778
-  distinct pictures of 1,801 in both; the sheet shows play in four rooms, a speech bubble and the cars.
-- Early stale-object reports were the check's timing: an interrupt during an object's plot sees it half drawn; the
-  check skips that slot until 0xB434.
+  leaving the objects; the attribute copy with the objects' colours; box characters leaving the figures on (1.1:
+  32 characters on seymour-guard.rzx).
+- JNext on 1.0 (docs/CHECKS.md, probe 0xABF2, plain build as control): x, y, room as lockstep state: 0 updates in
+  lockstep (y 129 against 128), so pace without: -0.05% over 440 updates (worst window +1.37%); interrupts, longest
+  gap and AY writes as the original. Flicker (frames 3000-3299): none. Soak (15 minutes): no freeze, loop or crash.
+- Timing: an interrupt during an object's plot sees it half drawn; the still-drawn check skips that slot until 0xB434.
+
+## Box fault (player report on 1.1, 2026-12-20: "sprites shown through dialog boxes and garbled text")
+- Reproduced in OverSpec (published .nxc, fix on, default colours; original = the plain .nex): room 23, Seymour
+  jumps into the guard from X 32 and the bubble opens with him frozen at X 38, Y 117. The original draws the tails
+  over Seymour's head and the guard's hat; 1.1 shows both sprites over them (52 / 79 pixels). Text: a five-line
+  message (constructed: 0xBB75 = 0x3E in both builds) goes below the speaker (0x9D9F) and 1.1 shows the figures over
+  the words; the ULA there is the original's byte for byte, so only the sprites garble it.
+- Cause: bubbles and text print through 0xA091 (box characters via 0xA0DC, text via bank 4 0xC290, both into
+  0xA20A); 1.1 hooked only 0xB431 / 0xB42C. Missed: the still-drawn check needs half a figure's ink gone, and
+  seymour-bot.rzx covers figure pixels in 10 characters only. Fix: t_char ("Build"); proof: "Verification".
 
 ## NXC (python -m nexclash.seymour nxc REFERENCE_DIR BUILD_DIR OUT.nxc PATCH_BY; docs/NXC_PATCHES.md 2)
-- 1.1 (2026-12-01, unpublished): `--start` seymour_tape_start.z80; 673 bytes in 30 sites, table 996; base and every
-  combination rebuilt exactly; fix off = tape start + blocks (delivery_tests). 61,606 bytes, MD5 180227bf (no
-  patch-by). JNext fix-off plain .nex (jattree/nxc#22 --original): 0xA9B0 at frame 740, no ROM LD-BYTES; play.
-- 1.0: base seymour_sprites_loading.nex, TOSEC TZX, `--start` seymour-start.z80, `--tape-bank 16..20`; 565 bytes
-  in 28 sites (table 868); rebuilds exactly; build_screen=nex. 61,405 bytes, MD5 c7d785b7 (the test copy's).
-- Options as toggles (one hook-page byte each, all off): Original graphics (display only; the installer writes no
-  site), Infinite lives and Infinite energy (logic; the installer writes each cheat's byte over its checked original
-  after the game is unpacked: the archive POKEs cannot go in as trainers, which poke the packed start state).
-  Every combination (7) rebuilds its own build exactly.
-- OverSpec (--headless --ui-script, the .nxc with the TZX beside it): the menu, the loading picture, the title, play
-  in two rooms; the same walk with Original graphics on (captures in the test copy).
+- 1.2 (2026-12-20, test copy, unpublished): the same route and menu; 62,099 bytes, MD5 61e03fed (patch-by Jon
+  Attree); every combination rebuilt exactly; nxc.py --bare of each toggle equal to its build; fix off as 1.1's.
+- 1.1 (2026-12-01, published): `--start` seymour_tape_start.z80; 673 bytes in 30 sites; fix off = tape start +
+  blocks (delivery_tests; JNext: 0xA9B0 at frame 740, no ROM LD-BYTES). 1.0: `--start` seymour-start.z80,
+  `--tape-bank 16..20`, 565 bytes in 28 sites, build_screen=nex.
+- Options as toggles (one hook-page byte each, all off): Original graphics (the installer writes no site), Infinite
+  lives and Infinite energy (logic: the installer writes each cheat's byte after the game is unpacked; trainers
+  would poke the packed start). Every combination (7) rebuilds its own build exactly.
+- OverSpec (1.0, the .nxc with the TZX beside it): menu, loading picture, title, play in two rooms, Original graphics.
 
 ## Cheats (archive .pok; checked against the code and in play on the original; .nxc options)
 | Name | POKE | Code | In play |
 |---|---|---|---|
-| Infinite lives | 0xABA3 (bank 2) = 0 | NOPs `DEC (HL)` on lives 0x8869; the following `JP NZ,0xAB5D` stays taken (0xAA78 returns NZ) | ep87: a death leaves lives 3 and the game goes on to room 22, in step with the recording all 240 frames |
-| Infinite energy | 0xC24C (bank 0) = 0 | NOPs `SUB B` on energy 0x886B (the only decrement; every hazard calls 0xC241) | ep42: the guard's hit leaves 20 (original 15); ep88: the room-21 car no longer kills (left the recording at frame 325) |
+| Infinite lives | 0xABA3 (bank 2) = 0 | NOPs `DEC (HL)` on lives 0x8869; the following `JP NZ,0xAB5D` stays taken (0xAA78 returns NZ) | ep87: a death leaves lives 3, in step with the recording all 240 frames |
+| Infinite energy | 0xC24C (bank 0) = 0 | NOPs `SUB B` on energy 0x886B (the only decrement; every hazard calls 0xC241) | ep42: the guard's hit leaves 20 (original 15); ep88: the room-21 car no longer kills |
 Both kept, as options (the installer pokes the unpacked game; unit cases check each combination). New cheats: none
 found that adds to these (every hazard goes through the one energy routine; no time limit, the clock counts up).
 
 ## Open
-- Hardware: 1.0 played (KS3); 1.1 not tried.
+- Hardware: 1.0 played (KS3); 1.1 and 1.2 not tried.
 - An Enhanced painting round (Seymour's 28 frames, the objects).
 - New cheats nobody has published.
 
@@ -219,7 +215,8 @@ Open the .nxc with the TZX beside it on a Next (1MB is enough: banks up to 47). 
 picture while patching; the game loads itself, the Code Masters and Big Red screens and the title; Seymour white with
 his black detail everywhere (walk left past the limo, the Studio Entrance's wall and hedge); the sunglasses and
 other pickups in their colours and gone when picked up; the guard; the cars on The Main Road (colours change between
-crashes, no car left behind after its crash); speech bubbles; a death, game over and a new game; each option; speed
+crashes, no car left behind after its crash); speech bubbles covering Seymour and the guard as in the original
+(jump right into the guard from just left of him); a death, game over and a new game; each option; speed
 and music as the original; F8 speed choices kept during play.
 
 ## Lessons
@@ -229,11 +226,11 @@ and music as the original; F8 speed choices kept during play.
 - [doc docs/NXC_PATCHES.md §2. A tape target] A feeder with no absolute jump moves into the start as the build's own
   bytes, at RAM the game overwrites later: TAP1 delivers, builds unchanged (demonstrated: delivery_tests, JNext).
 - [local: the player plotter writes no attributes while the object plotter fills its own colour byte] The colour rule
-  splits by plotter, so the stop applies to one figure only (observed over 41,624 frames).
+  splits by plotter (observed over 41,624 frames).
 - [kb lesson.overwriters-leave-ghost-pixels: Seymour's eraser after an object overwrite, 25 times in 4 episodes] The
   build will not show the original's ghosts (observed).
 - [local: an object's colour fill can target the attribute buffer the floor test reads] Skipping it for sprites must
-  keep the buffer writes (observed in code; not yet measured in a replay).
+  keep the buffer writes (observed in code).
 - [kb lesson.undo-writes-removal-128k: the object writes, 94/94 episodes identical, scenery control detected] A 128K
   removal test that undoes each write keeps the recorded instruction stream (demonstrated; routine_skip.py is 48K).
 - [doc docs/NXC_PATCHES.md §2. A tape target] The game's own entry moved its code after the loader's jump (0x5F80 ->
@@ -247,29 +244,36 @@ and music as the original; F8 speed choices kept during play.
   when two builds boot a frame apart (observed in JNext).
 - [local: the room's attribute copy carries the objects' colour fills] Kept the game's buffer for its floor test and
   copied a scenery-only copy to the screen instead (demonstrated: acopy 173 identical, negative caught).
+- [doc docs/LEARNINGS.md §2.1d XOR engines] Design 5 waived the window rule on a recording with no bubble over a
+  figure; the game places bubbles by the speaker, so the guard's covers Seymour mid-jump. Mask box cells out of the
+  sprites; find box placement in code (demonstrated: guard recording, OverSpec, negative caught).
+- [local: the still-drawn check needs half a figure's ink gone] A bubble tail passes it; the per-character check
+  catches the 1.1 behaviour (demonstrated: 32 characters on the negative).
 
 ## Technique use
-- detect.pacing-structure: helped (the 4-tick wait at 0xAC33, the handler draws the player)
-- detect.gameplay-screen-readers: helped (no reader of the player's pixels; the floor test's attribute-buffer rule)
-- tools/probes/pacing_census.py: helped (frames per update; its --limiter does not fit a counter wait)
-- detect.routine-removal: helped (the object writes are display-only; the scenery control proved the method)
-- patch.whole-altrom-image: used (hooks at 0x386E; the handler's 7FFD writes reset slots 0 / 1 every frame)
-- patch.restore-speed: used (every hook, the caller's NR 7 on the stack; unit cases at four speeds)
-- patch.iff-safe-read: used (every hook; the hook page and atlas mapped with interrupts off)
-- patch.display-atomic-switch: used (each figure's new picture in the other pattern half, then its attributes)
+- detect.pacing-structure: helped (the 4-tick wait at 0xAC33)
+- detect.gameplay-screen-readers: helped (no reader of the player's pixels; the floor test's buffer rule)
+- tools/probes/pacing_census.py: helped (its --limiter does not fit a counter wait)
+- detect.routine-removal: helped (object writes display-only; the scenery control proved the method)
+- patch.whole-altrom-image: used (hooks at 0x386E)
+- patch.restore-speed: used (every hook; unit cases at four speeds)
+- patch.iff-safe-read: used (every hook)
+- patch.display-atomic-switch: used (the other pattern half, then the attributes)
 - verify.update-locked-pace: corrected (no lockstep state: lesson pace-lockstep-handler-figures)
 
+## Lesson use
+- lesson.overwriters-leave-ghost-pixels: no help: ghosts, not boxes over sprites (LEARNINGS 2.1d sharpened)
+
 ## Friction
-- reuse: [tool nexclash.hooklib] NextModel (sprite ports, NEXTREGs, Z80N) under the verifier with an MMU and 7FFD added; nextboot.boot carried the loader check to 0xA9B0 unchanged
-- retries: [local: the installer first ran before the game's copy into place (two stages); a stamp failed on negative lines holding "MISMATCH", which auto's report scan reads as a failure (reworded)]
-- environment: [none: OverSpec headless with --ui-script and JNext with the 26.11 backup card, as other runs]
-- hand-rolled: [local: the tape .nxc chain is nexclash.seymour make_nxc (TAP1 with tape banks, toggles, build_screen)]
-- scratch: [local: kept in the pilot run folder runs/seymour/to-test/work (atlas sheets, episode tools, OverSpec scripts)]
+- reuse: [tool nexclash.hooklib] NextModel under the verifier with an MMU and 7FFD; nextboot.boot for the loader check
+- retries: [local: the installer first ran before the copy into place; negative lines holding "MISMATCH" failed a stamp]
+- environment: [none: OverSpec headless and JNext, as other runs]
+- hand-rolled: [local: the tape .nxc chain is nexclash.seymour make_nxc]
+- scratch: [local: 1.0's in runs/seymour/to-test/work; 2026-12-20's in the fix round's run folder]
 
 ## Stage log
-- 2026-11-29: stages 0-1 (survey, packaging replay, cheats in play, removal experiment, design; stopped at the colour
-  question), about 1 h, about 130 tool calls, 0 user rounds.
-- 2026-11-29: stages 2-3 (engine, atlas, feeder and installer, verifier, record, .nxc, OverSpec, test copy), about 3 h,
-  about 200 tool calls, 1 user round.
-- 2026-12-01: the tape start (the feeder in TAP1; the fix off runs without a tape): tape_start, delivery_tests, the
-  TZX as the record's tape set, .nxc 1.1, JNext fix-off run; every build byte for byte as before.
+- 2026-11-29: stages 0-1 (about 1 h, 130 tool calls, 0 user rounds); stages 2-3 (engine, atlas, feeder, installer,
+  verifier, record, .nxc, OverSpec; about 3 h, 200 tool calls, 1 user round).
+- 2026-12-01: the tape start (the fix off runs without a tape), .nxc 1.1; every build byte for byte as before.
+- 2026-12-20: fix round on the player's box fault: OverSpec reproduction, cause, t_char, guard recording, character
+  check and negative, OverSpec after, test .nex and .nxc 1.2.

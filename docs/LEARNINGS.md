@@ -437,7 +437,8 @@ Grouped by question; add a new lesson to its group.
   A after erase). Check whether callers use them before "fixing".
 - Overwriters (boxes, wipes, nibble text) can make the original leave ghost
   pixels; the patched game won't. Diffs confined to the undo buffer are fine if
-  nothing else reads it (check references).
+  nothing else reads it (check references). A box beside a figure: mask its
+  cells out of the sprites; find box placement in code (Seymour t_char).
 - Collision often uses attribute BRIGHT: leave the background/attributes alone.
 - Pure-XOR engines (no masks, no undo buffers): move every converted screen write into a 1-bit
   SHADOW screen instead of the ULA. ULA XOR shadow == the original screen at every moment (XOR is

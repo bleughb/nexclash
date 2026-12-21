@@ -70,7 +70,7 @@
   "build": "ranarama_sprites.nex (the figures as sprites in their screen cell's colours, over the unchanged scenery)",
   "software": "Verified against the recording",
   "hardware": "Not tested.",
-  "next": "B3: the full replay, then a hardware round."
+  "next": "A hardware round (B3 done 2026-12-20: finish proof, whole recording 412,662 frames IDENTICAL)."
  },
  "checks": [
   "asm2profile:ranarama"
@@ -434,25 +434,30 @@
   "replay": "finish proof"
  },
  "mark": {
-  "mark": "beta",
+  "mark": "silver",
   "version": "1.0",
   "date": "2026-12-21",
   "by": "derive",
   "evidence": {
-   "reason": "uncertain: a finish proof, but B3 is still open (status.next)"
+   "frames": null,
+   "reach": "verify: a person's play from the title through several rooms and the rune screens",
+   "replay": "finish proof",
+   "date": "2026-12-20"
   },
-  "uncertain": "a finish proof, but B3 is still open (status.next)",
   "history": [
    {
     "version": "1.0",
     "date": "2026-12-20",
     "build": "ddeef6e2d21f006f800d857df2a2b23b",
     "note": "the record's own build",
-    "mark": "beta",
+    "mark": "silver",
     "earned": "2026-12-21",
     "by": "derive",
     "evidence": {
-     "reason": "uncertain: a finish proof, but B3 is still open (status.next)"
+     "frames": null,
+     "reach": "verify: a person's play from the title through several rooms and the rune screens",
+     "replay": "finish proof",
+     "date": "2026-12-20"
     }
    }
   ]
