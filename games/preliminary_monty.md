@@ -1,7 +1,7 @@
 # Preliminary Monty (128K, flick-screen platform game, Monty Mole prequel, 2009)
 
 ## Next session
-Stage: A0 (survey and suitability) closes with this check; A1 (the design) is open. Inputs: preliminary_monty.z80 sha256 c12341f47692, preliminary_monty.rzx sha256 0737f16eed7b, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage A1).
+Stage: B1 (hooks and a booting build) done in this branch; B2 (pace, look) is next. Inputs: preliminary_monty.z80 sha256 c12341f47692, preliminary_monty.rzx sha256 0737f16eed7b, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
 ## Snapshot and start (0b)
 128K; PC 42405 (0xA5A5); IM 2, DI, I = 0xA6; up to 36 bytes below the interrupted SP; border 0. Plain: preliminary_monty.nex: tail at 0x5B00 (printer buffer never used by the game); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
@@ -40,10 +40,23 @@ Stage: A0 (survey and suitability) closes with this check; A1 (the design) is op
 - Design asks: none
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 
+## Build (B1)
+- Hooks: alt ROM image 1 at 0x2800 (the game pages ROM 1 in every 7FFD write and never runs ROM code); state page (page 21) at slot 4 while a hook runs: the IM 2 handler pages 7FFD, which gives slots 0-1 to the ROM, but never touches slot 4 (survey isr_slots 2/3/5/6/7), so hooks keep interrupts as the game has them. Figure graphics lie in slots 3, 4 and 5 (recording: 15,341 Monty plots from slot 4): each graphic line is read with page 4 mapped back.
+- Sites: local.plot_monty (bank7:0xF630) and local.plot_enemy (bank7:0xF7B6) JP e_plot instead of JP 0xA4F3; e_plot lists the figure (DE graphic pairs, HL row table entry: line = index - 32, C column, B lines) as 16 x 16 4-bit sprites (2 x 2 for Monty, 2 x 1 for an enemy) in the pattern half no sprite shows, then JP 0xA4F3 with every register as at entry. local.flip_out (0x6F5F, LD BC,0x7FFD / OUT (C),A) JP e_flip: the game's OUT, then hlib_commit (5-byte attributes), back at +5.
+- Pixels: graphic bit = ink (palette offset = cell ink + 8 x bright, nibbles 1 and 3), cleared mask bit = black paper (nibble 2) on black-paper cells, else transparent (the ULA's own paper shows); colour cell = the figure's middle line, column + 1; ink = paper takes the opposite ink. Tables EXPG/EXPM (byte -> 4 pattern bytes) in the state page.
+- R: DELTA_P 119, DELTA_F 118 (hooklib.r_check from the first replay). Speed: HLIB_SPEED_IN_SP / OUT_SP (the caller's NR 7 kept).
+- Quick build (2,000 frames): plain and sprite .nex boot OK; verify IDENTICAL (2,981 plots, 1,862 flips, 765,485 sprite pixels compared, at most 6 sprites); unit 24 cases at 4 speeds PASS; 4 negative controls caught.
+- Hook cost (pace risk for B2): e_plot 6,121 T (3.5 MHz T) a call, e_flip 576; extra a frame mean 9,625, worst 23,745 of 70,908. Most of it is the per-line page switch and table lookups of the pattern build; B2 measures the pace (target 0.95) and may cache Monty's patterns or read a figure's graphics in one page switch.
+
 ## Lessons
 - [deferred Open: reconsider when a toolkit PR gives the 128K survey memory slices] failed: the A0 survey crashed after 15,000 frames in tile_layer_maps (mem slice on SkoolKit's 128K Memory: TypeError in simrun.py:94); cost ~15 min; earlier warning sign: any 128K recording. Worked around outside the checkout by giving the 128K Memory a slice path for the run; no toolkit file changed.
 - [deferred Open: reconsider when check --clean takes a tape or refuses it plainly] failed: `check --clean` given the tape to process crashed (rzx_code_diff: Snapshot.get returns None for a .tap); a clean snapshot made from the same tape (SkoolKit tap2sna, 128K) was taken instead, but it stops in the BASIC loader before the game unpacks, so 1,047 code bytes differ and nothing is compared.
 - [none: A0 ran the standard survey only] worked: nothing new beyond the survey
+- [kb lesson.7ffd-write-maps-rom-over-slot-1] worked: the IM 2 handler pages 7FFD (slots 0-1 back to the ROM) with interrupts on; the state page went to slot 4, which the handler never touches (survey isr_slots), so the hooks need no DI and no interrupt is lost
+- [local: figure graphics can lie in the hooks' own slot] failed: the first plan read the graphic pairs with the state page mapped at slot 4; a probe of the plot sites found 15,341 of 17,638 Monty plots take graphics from 0x8000-0x9FFF; worked: each line read with the game's page 4 mapped back (two NEXTREGs a line); cost one probe, no build
+- [local: hook at the JP sites, meet at the plotter entry] worked: both plotter callers enter by JP, so the hooks replace the JPs and the verifier compares at the plotter's first instruction (the original runs one JP): no span to the caller's return, R compared exactly
+- [local: pattern build cost decides the pace headroom] failed: the first pattern build expanded each pixel with shifts into 8-bit patterns (9,831 T a plot, worst frame 36,912 of 70,908 T); worked: 4-bit patterns from two byte -> 4-byte tables ORed (6,121 T a plot); cost one build; warning sign: hook T over 5,000 a call in the first replay
+- [local: the R deltas come from the first replay] process: DELTA set to 121 first; the replay's registers differ line gave R +2 (plot) and +3 (flip), so 119 and 118
 
 ## Open
 - Toolkit: the A0 survey of a 128K recording crashes in tile_layer_maps (memory slice); check --clean crashes on a tape (snapshots only). Both for a toolkit PR, not this game branch.
@@ -57,8 +70,10 @@ Stage: A0 (survey and suitability) closes with this check; A1 (the design) is op
 
 ## Technique use
 - [none: A0 survey only]
+- patch.display-atomic-switch: used (B1: sprites listed at each plot, committed by hlib_commit right after the game's flip OUT)
 
 ## Lesson use
+- lesson.7ffd-write-maps-rom-over-slot-1: used (B1: state page at slot 4, not slot 0 or 1; evidence added)
 - lesson.128k-screen-bank-double-buffer: used (the survey's double-buffer finding; sprites commit at the 7FFD flip, for A1)
 
 ## Stage log
