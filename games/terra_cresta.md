@@ -3,7 +3,7 @@
 Techniques: `patch.display-atomic-switch`
 
 ## Next session
-Stage: B2 open, look attempt 1 of 2 used (2026-12-21). The next check's look can still fail on a game-flow shift (see Open): do not spend attempt 2 until that is settled. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
+Stage: B2 open, look attempt 1 of 2 used (2026-12-21). Stopped 2026-12-22 without spending attempt 2: the local look of the current builds still fails items c and g on the game-flow shift (see Open); it needs the look to start its other-phase runs on bitmap disagreement (a toolkit change) or hooks that cost no time before the sound loop. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
 ## Build (B1)
 - Engine nexclash/terra_cresta.py, hooks asm/terra_cresta_hooks.asm (alt ROM image 1 at 0x2800, state page 21 at slot 0 inside a hook), sites docs/sites/terra_cresta.json (`"register": true`).
@@ -85,11 +85,12 @@ Stage: B2 open, look attempt 1 of 2 used (2026-12-21). The next check's look can
 - [local: sprite clip window to the view] worked: NR 0x19 clip 112-239 x 0-183 keeps sprites off the black margins, as the ULA view does
 - [deferred Open: reconsider when the simulator models the floating bus] process: the game syncs each frame on port 0xFF; the simulator answers 0xFF and never reaches play; a local floating-bus model outside the checkout ran the dry run and look
 - [local: a prose line that starts with a notes key is read as that key] failed: a `- Pace start:` explanation line in ## Pace overrode the real one ("unknown key(s)"); renamed `- Start keys:`; cost one check run, no attempt
-- [kb lesson.r-sign-test-is-a-flag] failed: the sound loop 0xA93E steps the random number 0xA761 until the interrupt sets R bit 7, so the hooks' freed time changes the random numbers: the local look found enemy shots in other places (moment 2) and the scroll one line out of phase (moment 4) at the same pass count, with every attribute equal, so the look's other-phase control runs never start
+- [kb lesson.r-sign-test-is-a-flag] failed: the sound loop 0xA93E steps the random number 0xA761 until the interrupt sets R bit 7, so the hooks' added time changes the random numbers: the local look found enemy shots in other places (moment 2) and the scroll one line out of phase (moment 4) at the same pass count, with every attribute equal, so the look's other-phase control runs never start
 
+- [deferred Open: reconsider when the bulk look starts its other-phase runs on bitmap disagreement] failed: start `50-56:2` alone did not line the moments up; a per-frame trace (passes of 0x9330, calls of 0xA761, seed 0xFFB6-0xFFB8, plain against sprite build, 1,357 frames) shows the same game frames (430 passes each) and the same random sequence, the sprite build 3 steps behind from the first game frame and 3 to 10 steps a frame fewer in every frame with a sound playing (0x8E42 not 0): its hooks add time before the sound loop, they free none; a pace window padded to the original's time cannot give that time back (hooks only add), so only hooks with no time before the loop (commit and plots moved before the next frame's floating-bus wait) would keep the numbers, a redesign
 ## Open
 - asm2profile block keys for game names with an underscore (see the Lessons line): a toolkit change, not this game's.
-- Game-flow shift (B2): the random numbers 0xA761 step in the R-flag sound loop 0xA93E once a cycle until the interrupt, so any change in the hooks' time changes the game (look items c and g failed locally at moments 2 and 4 for that reason only). Ways out: hooks that exit at the original routine's time (patch.pace-limiter), or a look that also starts its other-phase runs on bitmap disagreement. Settle before spending look attempt 2.
+- Game-flow shift (B2): the random numbers 0xA761 step in the R-flag sound loop 0xA93E once a cycle until the interrupt, so any change in the hooks' time changes the game (look items c and g failed locally at moments 2 and 4 for that reason only). Ways out: hooks that exit at the original routine's time (patch.pace-limiter), or a look that also starts its other-phase runs on bitmap disagreement. Settle before spending look attempt 2. Trace 2026-12-22: the hooks ADD time (commit and plots before the loop), the random sequence is the same, offset by the steps lost in sound frames; padding cannot remove time, so the first way out is a redesign (no hook time before the next frame's floating-bus wait), the second a toolkit change.
 - Floating-bus frame sync 0xADCD: the toolkit simulator has none (see Lessons): a toolkit change, not this game's.
 
 ## Friction
