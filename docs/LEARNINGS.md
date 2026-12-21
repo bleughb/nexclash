@@ -17,7 +17,7 @@ BRIEFING - with its reason.
 - Block I/O flags differ on the Next (documented): after INI/IND/INIR/INDR/OUTI/OUTD/OTIR/OTDR
   only ZF (B reached 0) is reliable. Sources disagree on the rest - guide r3: SF/HF/PV undefined,
   NF = 1, CF unchanged; wiki Extended_Z80_instruction_set: C, S, H, P/V destroyed (errata 2022:
-  carry IS modified); Ped7g's opcode table: every flag but Z unknown. A real Z80 - and SkoolKit,
+  carry IS modified); a published Next reference's opcode table: every flag but Z unknown. A real Z80 - and SkoolKit,
   Fuse, the recordings - sets CF/HF from the data + L, NF = data bit 7, PV = parity. So the
   differential verify cannot prove any flag but Z after one of these. Rule: a hook must
   overwrite F (or POP AF) after a block I/O instruction before any branch on S/H/PV/N/C, and
@@ -27,8 +27,8 @@ BRIEFING - with its reason.
 - R changes with every M1 (prefixed opcodes +2, an accepted interrupt +1, bit 7 kept), so hook
   code always changes R. A game that reads R (LD A,R) for randomness diverges from the recording
   after the first hook: `isr` flags LD A,R; the engine simulators advance R for NEXTREG.
-- Beam-racing ("multicolour" / rainbow) code - reference: Dominic Robinson's 1987 Rainbow
-  Processor, decompiled and cycle-annotated at github.com/mcphail/rainbow_processor_decompilation:
+- Beam-racing ("multicolour" / rainbow) code - from a cycle count of a 1987 per-line colour
+  routine:
   an IM 2 handler burns a fixed delay to the first visible line (48K: 224 T/line, 312 lines, 64
   lines = 14336 T before the picture; 128K: 228 T, 311 lines, 63 lines = 14364 T), then each
   224 T loop PUSHes a row of new attributes (SP pointed at the row's end) just after the beam has
@@ -437,7 +437,8 @@ Grouped by question; add a new lesson to its group.
   A after erase). Check whether callers use them before "fixing".
 - Overwriters (boxes, wipes, nibble text) can make the original leave ghost
   pixels; the patched game won't. Diffs confined to the undo buffer are fine if
-  nothing else reads it (check references).
+  nothing else reads it (check references). A box beside a figure: mask its
+  cells out of the sprites; find box placement in code (Seymour t_char).
 - Collision often uses attribute BRIGHT: leave the background/attributes alone.
 - Pure-XOR engines (no masks, no undo buffers): move every converted screen write into a 1-bit
   SHADOW screen instead of the ULA. ULA XOR shadow == the original screen at every moment (XOR is
@@ -578,7 +579,7 @@ Grouped by question; add a new lesson to its group.
   switches back and returns, so the game's plot loop and every per-byte hook run at 28 MHz (Dizzy 1).
   Measure it: Speed line (T per game frame, original vs patched) from the verifier's pair runs. A
   28 MHz part costs T + 1 per memory read in 28 MHz cycles, i.e. (T + reads) / 8 at 3.5 MHz - not
-  T / 8 (TECHNIQUES "NextMasterSystem", speed rule; BRIEFING C2 #1).
+  T / 8 (TECHNIQUES "a published Next port", speed rule; BRIEFING C2 #1).
 - Turbo (28 MHz frame + limiter) compresses whatever the game spreads across its frame. A music
   player ticked several times per game frame (Rainbow: 3, i.e. ~50 Hz at 3.5 MHz) then plays its
   ticks within a few ms and is silent for the rest of the frame: choppy music, and every overrun
@@ -600,7 +601,7 @@ Grouped by question; add a new lesson to its group.
   up to LIMIT video frames per game frame; memory and logic untouched (Rainbow 69369c89).
 
 ### 2.1g Elsewhere
-- Other projects worth reading for design ideas (NextMasterSystem: IM2 hold mode, slot borrowing,
+- Other projects worth reading for design ideas (a published Next port: IM2 hold mode, slot borrowing,
   static caller scan, cost model): docs/TECHNIQUES.md 2.
 
 ## 2.2 Memory proofs (analysis method)
@@ -647,8 +648,8 @@ Grouped by question; add a new lesson to its group.
 - Z80N instructions in hooks: always allowed in .nex builds (maintainers, 2026-10-21). SkoolKit's
   simulator does not know them (an unknown ED opcode runs as a silent 2-byte NOP), so a verifier
   calls `z80n.install(sim, nextreg)` after simpool.machine(): all 29, NEXTREG through the engine's
-  own model, other ED NOPs and ED B6 (LDIRX on N-Go 3.03.00, nxsuite Z04) raise Z80NError
-  (strict=False: game code running ED NOPs).
+  own model, other ED NOPs and ED B6 raise Z80NError (strict=False: ED NOPs run, ED B6 runs as
+  LDIRX, as on N-Go 3.03.00 and KS3 3.03.03, nxsuite Z04).
   Handlers follow core 3.02.05's VHDL where the guide disagrees (z80n docstring: LDIX-family flags
   like LDI, ADD rr,A clears CF, LDWS 14 T). Engines written before it (cyclone._machine ED 31 / ED 30,
   rainbow SWAPNIB, the NEXTREG copies) keep their own handlers until moved - moving them changes a
@@ -825,7 +826,7 @@ Grouped by question; add a new lesson to its group.
   at the same address. Keep running the plotter once on a hit: the register state it leaves is
   what the game logic needs. Size the cache from a key-reuse analysis first (Rainbow: 32 LRU ->
   63%, 64 -> 83%).
-  LRU in O(1) (Mike Dailly's C64-to-Next conversion blog, supplied by Dean 2026-10-20): slots on a doubly linked list; a hit
+  LRU in O(1) (a published C64-to-Next conversion blog, supplied by Dean 2026-10-20): slots on a doubly linked list; a hit
   unlinks the slot and puts it at the front, a miss takes the slot at the END (least recently used)
   - no scan, no stamps. His caveat: within one frame, one-off figures can push a common image down;
   harmless while the pool is larger than the images one frame needs. Still keep our rule: never
@@ -1000,7 +1001,7 @@ Grouped by question; add a new lesson to its group.
 ## 2.7 Emulators: MAME [MAME]
 Every MAME fact carries the tag: `grep -n '\[MAME\]' docs/*.md`. MAME is not the reference:
 hardware is.
-- [MAME] MAME 0.282 passes Ped7g's Copper, NextReg-defaults and Layer2Port hardware tests where
+- [MAME] MAME 0.282 passes the public Copper, NextReg-defaults and Layer2Port hardware tests where
   CSpect 2.11.1 / 2.9.2 and ZEsarUX 8.0 fail Copper and NextReg defaults (TECHNIQUES 1 "Hardware
   ground truth"): prefer MAME over CSpect for a copper build. Record each MAME-only result as such (Trueno: MAME 0.289 only, hardware untested).
 - CSpect 3.3.1.0 gets Z80N details wrong that the board (core 3.02.00) gets right (tools/hwtests

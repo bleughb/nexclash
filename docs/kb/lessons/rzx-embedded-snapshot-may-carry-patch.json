@@ -1,0 +1,31 @@
+{
+ "id": "lesson.rzx-embedded-snapshot-may-carry-patch",
+ "kind": "pitfall",
+ "claim": "A snapshot taken from a recording's embedded start state holds the recording author's memory, a trainer or POKE included: compare its executed code with a clean dump and say in the notes whether the build keeps the difference.",
+ "limit": "Only code the survey saw run is compared; a patch in data, or a clean dump of another edition (many bytes differ), is not judged.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-20: one recording's embedded snapshot had a 3-byte code edit that skipped a game command; a clean dump of the same release did not.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "rzx",
+  "embedded snapshot",
+  "trainer",
+  "poke",
+  "clean dump",
+  "code bytes"
+ ],
+ "enforced_by": [
+  "tools/runner.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A0"
+ ]
+}

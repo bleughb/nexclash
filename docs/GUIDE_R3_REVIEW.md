@@ -130,7 +130,7 @@ material as their chapters (findings above). Extra confirmations: DMA fill with 
 (layer2 clear in copper/), SAVENEX CFG "preserve next registers 0 = set to defaults".
 
 ## Follow-up: opcode tables (same day)
-Ped7g's Z80N table (table.specnext.dev / ped.7gods.org; source on GitHub, ZXSpectrumNextMisc
+a published Next reference's Z80N table (table.specnext.dev / ped.7gods.org; source on GitHub, ZXSpectrumNextMisc
 Z80_ISA_tools/web_table) and the wiki's Extended_Z80_instruction_set compared with the above;
 clrhome.org/table is the Z80-only original (undocumented opcodes in red).
 - CORRECTED [LEARNINGS 1.1, BRIEFING A1, NEXT_REGISTERS]: after block I/O only ZF is reliable. The
@@ -149,7 +149,7 @@ clrhome.org/table is the Z80-only original (undocumented opcodes in red).
 Of the itch.io "Complete ZX Spectrum Next Playlist" (64 of 174 pages checked), full source was
 offered by 4: ZxNext Studio TechDemo (GitHub, read: lockstep $09 + OUT to $57 attributes, unrolled
 OUTINB pattern upload -> TECHNIQUES 1), CosmoScroll (page claims the port source is in
-github.com/abodelot/cosmoscroll - neither branch holds Next code), Happy Next Year 2026 and
+a published scroller project - neither branch holds Next code), Happy Next Year 2026 and
 Z-machine Loader (itch.io downloads, unreachable from the sandbox). Happy Next Year 2026's .asm
 files were then supplied by Dean and read in full -> TECHNIQUES 1 (4-byte attribute records,
 double-buffered pattern slots, per-frame copper rebuild by DMA, DMA overlap fill, unverified

@@ -271,5 +271,40 @@
   },
   "date": "2026-12-13",
   "accepted": "quazatron"
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.3",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-17",
+   "machine": "real Next",
+   "text": "v1.3 played by the owner on a real Next, 2026-11-17: played fine"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-13",
+    "build": "4ac54e20b9a5ef1f68f3ac2e563fd401",
+    "note": "the record's own build"
+   },
+   {
+    "version": "1.3",
+    "date": null,
+    "build": null,
+    "note": "named in the hardware notes",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-17",
+     "machine": "real Next",
+     "text": "v1.3 played by the owner on a real Next, 2026-11-17: played fine"
+    }
+   }
+  ]
  }
 }

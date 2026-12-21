@@ -27,6 +27,18 @@
    "text": "Dingo: one reader of the attribute file (149 reads, value overwritten by every caller); an undo-the-stores digest compare over the whole recording shows nothing depends on the painted cells, so the paint is removable",
    "quote": "889,332 stores undone, 46,627 frames",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/spellbound_48k.md",
+   "text": "Counter-case: a short readers list (4 instructions over the attribute file); the busiest is the painter's own masked merge into the cell it is painting, and none feeds a branch, so the paint is not a map.",
+   "quote": "0x9CAF (the painter itself), 0xD6C0 (colour cycle, read-modify-write)",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/automania.md",
+   "text": "before declaring the attribute-shadow class, replay with the figure's colour paint neutralised by putting the old value back in the replay hook after the write (equal instruction count keeps the RZX in sync) and diff the reader's (frame, cell, value) trace: 0 differences in 40,000 frames;",
+   "quote": "before declaring the attribute-shadow class, replay with the figure's colour paint neutralised by putting the",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

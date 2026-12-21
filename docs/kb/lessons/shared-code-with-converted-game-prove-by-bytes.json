@@ -9,6 +9,18 @@
    "text": "The survey matched five routines of Cybernoid II to Cybernoid at 1.00, the same code as the converted first game; its notes still list their own routines and a separate engine.",
    "quote": "the same code as Cybernoid (I), already converted",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/spellbound_48k.md",
+   "text": "Counter-case: same title, other build. The survey scored a printer as the same code as the converted 128K edition, but a byte search found none of that engine's hook sites in the 48K snapshot, only data tables at small shifts; it composes by XOR, not a masked box. Separate engine.",
+   "quote": "0x8E7B is the same code as the plotter of spellbound_magic_knight",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/three_weeks_in_paradise.md",
+   "text": "the builder's `twfind.py` (a number-masked instruction-stream search of a 128K address in the 48K disassembly) mapped 10 hook sites and 4 tables in one call each, and the game variables as one shift (+0x89F5). Applies to any edition pair sharing code; not to a re-assembled game.",
+   "quote": "the builder's `twfind.py` (a number-masked instruction-stream search of a 128K address in the 48K",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",

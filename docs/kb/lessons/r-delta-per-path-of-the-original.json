@@ -1,0 +1,32 @@
+{
+ "id": "lesson.r-delta-per-path-of-the-original",
+ "kind": "pitfall",
+ "claim": "A hook that sets R as the original would leave it needs the original routine's M1 count on every path it takes: a routine whose branch depends on game state (a pose) leaves R off by one on some frames with one constant.",
+ "limit": "Measured by running the routine alone per path in the simulator; R during HALT is not modelled.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-21 figure kit T8: the plotter's pose branch (JR taken or LD A,n run) gave R 1 lower at the return on pose-1 frames; a delta per pose (the hlib_r_add idea) matched R at every game point over 140 frames.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "preserve R",
+  "R register",
+  "M1",
+  "delta",
+  "path",
+  "hlib_r_add",
+  "figure kit"
+ ],
+ "enforced_by": [
+  "nexclash/figkit.py"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1"
+ ]
+}

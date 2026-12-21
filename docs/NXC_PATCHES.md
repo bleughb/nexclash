@@ -96,11 +96,15 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   boot_frames 0; the bare .nex keeps 4 s or a key).
 - A snapshot target (what `auto` packages) or a tape without a SCREEN$ block has no screen in the
   player's file: stage the screen file beside the snapshot as a record input and build the `_loading`
-  variant; the .nxc carries it as SCR1 (Chase H.Q.; Hard Drivin', the user's .scr).
+  variant; the .nxc carries it as SCR1 (Chase H.Q.; Hard Drivin', the user's .scr; Skool Daze: the TAP has none,
+  the TZX's turbo block holds it in the clear), with `build_screen nex`.
 
 ## 4. Cheats
 - The archive .pok: spectrumcomputing.co.uk/zxdb/sinclair/pokes/<letter>/<Title (Year)(Publisher)>.pok,
   linked from the game's entry page (the entry id is its ZXDB number).
+- `python -m nexclash.pokecheck SNAPSHOT --rzx PLAY.rzx --pok FILE.pok` first: it reports each POKE that patches no code that
+  ran and no value the play code writes, or lands in a table or a pointer, or stores NOP / RET / JR on an operand
+  byte rather than an instruction's first byte (suspicious, never passed silently).
 - Read each POKE's code, then run it: the simulator from captured states against the plain build (for
   Cisco Heat, `Machine.run(0x8BE1)` returns at once when already there, so step one instruction between
   updates). Leave out a POKE that does not help the player and say why in `trainers_played` (Cisco Heat:

@@ -127,7 +127,7 @@ q_v12f: db 1
         db "lower",0,"none",0,"other",0
 
 ; ---------------------------------------------------------------- V13 sprites between the ULA and the tilemap
-; TECHNIQUES.md:349 (Mike Dailly): $15 order %110 with $68 bits 6:5 = %01 gives (U|T) S (T|U): a tile with
+; TECHNIQUES.md:349 (a published Next blog): $15 order %110 with $68 bits 6:5 = %01 gives (U|T) S (T|U): a tile with
 ; attribute bit 0 = 0 in front of the sprites, with bit 0 = 1 behind them. Green tile blocks at display x
 ; 32-79 (bit 0 = 0) and 128-175 (bit 0 = 1), rows 21-22; red sprites (X scale 8) cross both at y 140. The grey
 ; paper (entry 23) is given $14's colour so the ULA does not hide the sprites; fallback $4A grey.

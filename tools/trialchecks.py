@@ -130,11 +130,15 @@ def im2_problem(regs, placed, original, reports=()):
 
 
 # --- 2. the approved defaults ---------------------------------------------------------------------------------------
-DEFAULTS = {1: 'every figure a sprite, from every caller of each plotter', 2: 'scenery, HUD, score and text stay on the ULA',
-            3: 'depth follows the game\'s own rule', 4: 'colour: the figure\'s own, one per figure type',
+# 1 and 3 since 2026-12-21: solid inside the figure's mask (see-through only where the original shows it, a per-game
+# `- See-through: yes: <evidence>`), later-drawn figures in front; the bulk look measures both (bulkmode items c, d)
+DEFAULTS = {1: 'every figure a sprite, solid inside its mask, from every caller of each plotter', 2: 'scenery, HUD, score and text stay on the ULA',
+            3: 'depth: the original\'s draw order, later-drawn figures in front', 4: 'colour: the figure\'s own, one per figure type',
             5: 'sprites off while menus, pause or message windows are up'}
 # within one line: a bare `- Default 3: met` must not take the next line as its evidence
-DEFAULT_LINE = re.compile(r'(?mi)^[ \t]*[-*][ \t]*Default[ \t]+([1-5])[ \t]*:[ \t]*(met|not covered)\b[ \t:,-]*(.*)$')
+DEFAULT_LINE = re.compile(r'(?mi)^[ \t]*[-*][ \t]*Defaults?[ \t]+([1-5](?:[ \t]*(?:,|-|and|&|to)[ \t]*[1-5])*)[ \t]*:[ \t]*'
+                          r'(met|not covered)\b[ \t:,-]*(.*)$')
+# one line may cover several defaults: `- Default 2, 3, 4: met: ...`, `- Defaults 2-4: met: ...`, `- Default 2 and 5: ...`
 # Default 5 counts only a label that says it turns the SPRITES off (sprites_off, hide_sprites, spr_hide, disable_sprites),
 # or one whose own code writes NR 0x15 with bit 0 (sprites visible) clear. A bare window / menu / pause / message / hide
 # label proves nothing: a pace window or a hooked message printer has such a name and leaves the sprites on (T16 review).
@@ -168,7 +172,12 @@ def changed_defaults(approved):
 
 def noted_defaults(notes):
     """{N: ('met' | 'not covered', the text after it)} from `- Default N: met: <evidence>` / `- Default N: not covered: <why>`."""
-    return {int(n): (w.lower(), t.strip()) for n, w, t in DEFAULT_LINE.findall((notes or '').replace('\r\n', '\n'))}
+    out = {}
+    for ns, w, t in DEFAULT_LINE.findall((notes or '').replace('\r\n', '\n')):
+        for a, b in re.findall(r'([1-5])(?:[ \t]*(?:-|to)[ \t]*([1-5]))?', ns):
+            for n in range(int(a), int(b or a) + 1):
+                out[n] = (w.lower(), t.strip())
+    return out
 
 
 def default1_evidence(routines, sites, opens, dispositions, call_sites):
@@ -299,17 +308,30 @@ def ran(addr, executed, is128):
     return any(lo <= i <= hi for i in idx for lo, hi in executed)
 
 
-def recording_lines(who, inputs, rooms, routines, executed, is128):
-    """After a recording: the inputs used, the rooms reached, and the approved routines (Routine lines) it never ran."""
+def window_words(frames, recording_frames):
+    """The survey's window against the recording: 'in the survey's first N of M recording frames (a first look: ...)', or
+    'in all N frames of the recording'; '' when survey.json does not say (a survey older than this report)."""
+    if not frames or not recording_frames:
+        return ''
+    if frames >= recording_frames:
+        return ' in all %d frames of the recording' % recording_frames
+    return (' in the survey\'s first %d of %d recording frames (%d%%; a first look: the rest was never surveyed, so a routine '
+            'that ran only later counts as never run)' % (frames, recording_frames, 100 * frames // recording_frames))
+
+
+def recording_lines(who, inputs, rooms, routines, executed, is128, window=(None, None)):
+    """After a recording: the inputs used, the rooms reached, and the approved routines (Routine lines) it never ran, in
+    the survey's window (survey.json frames, recording_frames)."""
     out = ['RECORDING (%s): inputs used: %s; rooms reached: %s' % (who, inputs or 'not listed', 'not counted' if rooms is None else rooms)]
     if routines:
         if executed is None:
             out.append('  approved routines run: unknown (survey.json has no `executed` list: a survey older than this report)')
         else:
+            seen = window_words(*window)
             never = ['0x%04X (%s)' % (a, role.strip()) for a, role in routines if not ran(a, executed, is128)]
-            out.append('  approved routines never run in it: %s' % (', '.join(never) + '. Nothing the checks replay proves '
-                       'them: a recording that reaches them (docs/RECORDING_CHECKLIST.md), or say so in the notes'
-                       if never else 'none (each `- Routine` line ran)'))
+            out.append('  approved routines never run%s: %s' % (seen or ' in it', ', '.join(never) + '. Nothing the checks replay '
+                       'proves them: a recording that reaches them (docs/RECORDING_CHECKLIST.md), or say so in the notes'
+                       if never else 'none (each `- Routine` line ran%s)' % (' in that window' if seen else '')))
     keys = str(inputs or '').split('(')[0].split()
     if (inputs is not None and len(keys) <= 1) or (rooms is not None and rooms <= 1):
         out.append('  THIN: %s: the player may never have moved; every later check covers little' % (
@@ -395,6 +417,10 @@ def selfcheck():
         want(not default5_evidence(['plotter.entry', 'h_plot'], said)[0], 'bad: default 5 met by the notes naming a label: ' + said)
     want(noted_defaults('- Default 3: met\n- Default 4: met: the build does this, see the look pictures\n') ==
          {3: ('met', ''), 4: ('met', 'the build does this, see the look pictures')}, 'bad: a bare `met` took the next line as evidence')
+    ev = ('met', 'the build does this, see the look pictures')
+    for line in ('- Default 2, 3, 4: met: the build does this, see the look pictures', '- Defaults 2-4: met: the build does this, see the look pictures',
+                 '- Default 2, 3 and 4: met: the build does this, see the look pictures'):
+        want(noted_defaults(line + '\n') == {2: ev, 3: ev, 4: ev}, 'bad: one line for several defaults not read: %r %r' % (line, noted_defaults(line)))
     full = ''.join('- Default %d: met: the build does this, see the look pictures\n' % n for n in (2, 3, 4))
     lines, fail = defaults_check(full, '2026-12-01, defaults', {1: ev1, 5: (True, 'sites that turn the sprites off: local.sprites_off')})
     want(fail is None and len(lines) == 6 and all(' MET' in l for l in lines[1:]), 'good: all defaults met: %s %s' % (fail, lines))
@@ -440,6 +466,11 @@ def selfcheck():
          'bad: a routine that never ran is not named: %s' % rl)
     rl = recording_lines('a person', None, None, [(0x9938, 'figure plotter')], ex, False)
     want(len(rl) == 2 and 'none (each' in rl[1], 'good: every routine ran: %s' % rl)
+    rl = recording_lines('a person', None, None, [(0x9938, 'figure plotter')], ex, False, (15000, 855120))
+    want('first 15000 of 855120 recording frames' in rl[1] and 'ran in that window' in rl[1],
+         'bad: "every Routine line ran" claimed without the survey window against the recording: %s' % rl)
+    rl = recording_lines('a person', None, None, [(0x9938, 'figure plotter')], ex, False, (4000, 4000))
+    want('in all 4000 frames' in rl[1] and 'first' not in rl[1], 'good: a whole-recording survey says so: %s' % rl)
     rl = recording_lines('played_by machine', '0', 1, [], ex, False)
     want(any('THIN' in l for l in rl), 'bad: one input, one room is not called thin')
     return bad

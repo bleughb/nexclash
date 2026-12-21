@@ -7,9 +7,9 @@ whether it is hardware-tested; an untested technique is proven by the first engi
 
 ## 1. Faster sprite / tilemap I/O, DMA, copper, raster, palettes
 Researched 2026-10-19 (guide r3 chapters Sprites / DMA / Copper / Interrupts, core 3.01.09
-nextreg.txt + ports.txt + changelog, KevB's copper timing notes in github.com/varmfskii/zxnext_code
-zx_next_notes/copper; github.com/stevemonks/ZXSpectrumNextMachineCodeGuides;
-github.com/breakintoprogram/lib-spectrum-next lib/dma.z80; full guide r3 review: GUIDE_R3_REVIEW.md).
+nextreg.txt + ports.txt + changelog, published copper timing notes in a published Next notes book
+zx_next_notes/copper; a published Next machine-code guide;
+a published Next library lib/dma.z80; full guide r3 review: GUIDE_R3_REVIEW.md).
 Only the nextbench results (1.0, 1.0b) are hardware-measured; nothing else here is simulated or
 hardware-tested: the first engine that uses one implements it in the simulator (NEXT_REGISTERS "SIMULATOR TRAP") and records the hardware result.
 Register / port detail: NEXT_REGISTERS.md "Not used yet". Cost estimates are 3.5 MHz T-states.
@@ -137,16 +137,15 @@ What v2 adds:
   byte 3 has bit 6 = 0 takes only 4 bytes: a HIDE record written as byte 3 = 0 inside a
   5-bytes-per-sprite stream shifts every later sprite by one byte. Hide with byte 3 = $40 (no
   pattern, byte 4 follows) in a 5-byte stream.
-- Random-access fast attributes (github.com/serdjukdev/ZxNextStudio-TechDemo code/render/sprite.asm):
+- Random-access fast attributes (a published Next tech demo):
   set NextReg $09 bit 4 (lockstep) ONCE in setup; then `NEXTREG $34,n` also moves port 0x57's index,
   and a sprite costs NEXTREG $34 (17 T) + 5 x OUT (C),r (12 T, C = $57) = ~77 T instead of ~180 T,
   in any order, without restructuring a pattern-then-attributes loop. Caveat: with lockstep every
   $34 write also moves the PATTERN pointer (bit 7 = +128 bytes), so finish a pattern upload before
   selecting the next sprite. Same demo uploads patterns with an unrolled OUTINB (DUP 128: 16 T/byte
   vs OTIR 21 T/byte, B untouched).
-- Mercenary Next (Mike Dailly, github.com/mikedailly/MercenaryDisassembly, 2025): a 48K game
-  disassembled with SkoolKit (sna2skool -c ctl) whose line draw is patched to Layer 2 - the closest
-  published relative of nexclash. Techniques:
+- A 48K game disassembled with SkoolKit (sna2skool -c ctl) whose line draw is patched to Layer 2
+  (the same shape of work as nexclash). Techniques:
   * Runtime-switchable patches: a table of (site, hook, 3 saved original bytes); Apply writes
     JP hook at each site, Remove puts the saved bytes back, and the key G toggles enhanced <->
     original (plus CPU 14 <-> 3.5 MHz) while playing. One .nex gives a live hardware A/B
@@ -155,10 +154,10 @@ What v2 adds:
     the SHADOW Layer 2 ($13) for read+write over 0x0000-0xBFFF (the stack included: DI, no
     calls), so a pixel is LD (HL),c with H = y, L = x; %00000010 unmaps (display stays on).
   * Double buffering = draw into $13 via 0x123B bit 3, flip = swap $12 / $13 (two NEXTREGs).
-  * WRITE-only mapping splits reads from writes (em00k Tilemap_with_data_at_0000, 2023): 0x123B bit 0
+  * WRITE-only mapping splits reads from writes (a published demo Tilemap_with_data_at_0000, 2023): 0x123B bit 0
     set and bit 2 clear sends WRITES to 0x0000-0x3FFF into Layer 2 (bits 7:6 = which 16K), while
     READS and instruction fetches still come from what MMU slots 0/1 hold (his tile data page:
-    `LDI` copies data page -> Layer 2 at the same address). Shipped use: Mike Dailly's Next ray
+    `LDI` copies data page -> Layer 2 at the same address). Shipped use: a published Next ray
     caster (blog part 4, 2023) maps the whole 48K Layer 2 WRITE-only over 0x0000-0xBFFF and pages
     its generated span renderers into the ROM slots for READ, so D = screen row with no paging in
     the inner loop (LDWS / LDIX straight from texture to screen). For us, a CANDIDATE (not tested): hook
@@ -170,7 +169,7 @@ What v2 adds:
     ROM is unchecked).
   * The Layer 2 scroll offset ($16/$17) moves the game's window origin to Layer 2 (0,0) and the
     clip ($18) trims it, so game coordinates need no adds per pixel.
-  * Ring-buffer scrolling (em00k L2TopDownWorldScroll, 320x256 Layer 2, 16x16 tiles, 2026-10-20):
+  * Ring-buffer scrolling (a published demo L2TopDownWorldScroll, 320x256 Layer 2, 16x16 tiles, 2026-10-20):
     the screen buffer wraps (X 0-319 via $16 + $71 bit 0, Y 0-255 via $17), so a scroll moves only
     the offsets, and ONE new column (16 tiles) or row (20 tiles) is drawn when a tile edge is
     crossed - not the whole screen. The new column / row lands just past the right / bottom edge,
@@ -193,7 +192,7 @@ What v2 adds:
   * Per-frame copper rebuild: patch the list in RAM, stop the copper ($62/$61 = 0), DMA the list to
     port 0x253B with $60 selected, restart in mode 11 - all done after a $1E/$1F wait for the line
     AFTER THE LIST'S LAST WAIT (192 only when the list ends above it), so the list is never
-    half-written while the beam uses it. em00k's zx-next-copper-wobble (2021) has WAITs down to
+    half-written while the beam uses it. a published copper-wobble demo (2021) has WAITs down to
     line 255 and glitched in CSpect until the rewrite waited for line 250+. A per-line WAIT + MOVE
     $16 pair gives a per-scanline Layer 2 X offset (raster wobble); MOVE $17 per line does the same
     vertically (a line repeated or skipped = stretch / squash).
@@ -233,7 +232,7 @@ What v2 adds:
   byte sent for BOTH ports (WR1/WR2 bit 6 + byte %00000010); without it the DMA uses standard Z80
   cycle timing. Program upload (~15-25 bytes by OTIR) costs ~400 T, so it pays from ~30 bytes;
   registers persist between transfers, so a repeat with a new address needs only WR0 (+ WR4) +
-  $CF load + $87 enable. Exact form (em00k ninja-sprite-dma, per 256-byte sprite pattern): program
+  $CF load + $87 enable. Exact form (a published demo ninja-sprite-dma, per 256-byte sprite pattern): program
   everything ONCE (port B = 0x5B, length 256), then per pattern `OUT (0x6B)` x5: $1D (WR0: transfer
   A->B, port-A address bytes follow, no length), address low, address high, $CF, $87 - ~87 T with
   the pattern slot already set on 0x303B. So a re-armed DMA pays from a few bytes, not ~30: worth it
@@ -283,7 +282,7 @@ What v2 adds:
   VGA; HDMI 312 whatever the machine timing; 60 Hz 264 (N-Go 3.03.00 128K VGA, F03). Line length:
   896 clocks (48K, Pentagon), 912 (128K), 864 (HDMI 50 Hz), 858 (HDMI 60 Hz). The ULA interrupt
   comes at line 248 (48K / 128K VGA 50 Hz), 239 (Pentagon), 256 (HDMI 50 Hz), 224 at 60 Hz (F06). Display rows 0-191,
-  then border + blanking (all from varmfskii zx_next_notes copper tables). A raster wait that
+  then border + blanking (all from the published Next notes book zx_next_notes copper tables). A raster wait that
   assumes 312 lines or offset 0 is a hardware-only fault (BRIEFING C2 #26).
   The freeze trap (a Next developer's note, 2026-10-22; matches Gen4's patch_copper_y): with $64 = 0
   the line just above ULA row 0 is the LAST line of the frame, numbered 260, 261, 310, 311 or 319
@@ -291,7 +290,7 @@ What v2 adds:
   never fires: the copper holds, the CPU loops forever. With $64 = 32 the top border starts the
   count (ULA row 0 = line 32, the line above it = 31 in every mode) and the lines a mode lacks are
   all at the bottom: wait only for lines below the shortest frame you support (261 lines at 60 Hz).
-  The register text agrees (varmfskii zx_next_notes, $64): with offset 32, line 32 = ULA row 0 and
+  The register text agrees (the published Next notes book zx_next_notes, $64): with offset 32, line 32 = ULA row 0 and
   line 0 = the first pixel row of the tilemap and sprites; a new offset takes effect when the ULA
   reaches row 0, so up to a frame late. The copper demos above use $64 = 33 for the 320x256 Layer 2
   top; on an N-Go (3.03.00, nxsuite V18) 33 and 32 both change part-way along row 0. Our code assumes $64 = 0 (and a frame
@@ -301,7 +300,7 @@ What v2 adds:
   mirror, bit 1 rotate 90 clockwise (with the mirrors: 0/90/180/270), bit 0 ULA over the tile.
   A tile that is another's mirror or rotation needs NO definition of its own: dedupe tile
   definitions by orientation before running out of the shared budget (Rainbow: 176). Tilemap
-  scroll is per pixel ($2F/$30 X 0-319, $31 Y 0-255, wraps; stevemonks guide SimpleTileMap):
+  scroll is per pixel ($2F/$30 X 0-319, $31 Y 0-255, wraps; a published Next guide, SimpleTileMap):
   a map can follow a pixel scroll by offsetting $30/$31 instead of switching the layer off - the
   clip window ($1B) stays fixed, so rows that wrap in must be built too.
   $6B bit 0 = 1 FORCES the whole tilemap over the ULA and overrides the per-tile bit 0 (core
@@ -309,7 +308,7 @@ What v2 adds:
   $81 today; its tiles all have bit 0 = 0, so $80 would show the same picture). 512-tile mode ($6B
   bit 1) turns attribute bit 0 into tile bit 8 (no per-tile ULA priority); it does not help when
   the limit is memory (bank 7 = 8K for map + definitions). When memory IS the limit, two $6B bits
-  shrink it (em00k's "Hardware Tilemaps", NextBuild Patreon, 2026-10-20; text mode bits per the wiki
+  shrink it (a published demo's "Hardware Tilemaps", NextBuild Patreon, 2026-10-20; text mode bits per the wiki
   Tilemap page, NOT tested): bit 5 = 1-byte map entries (every tile takes the $6C default attribute,
   so no per-tile palette offset or mirror): a 40x32 map is 1280 bytes instead of 2560. Bit 3 = text
   mode: 1-bit tile definitions, 8 bytes instead of 32, and the attribute's bits 7:1 are a 7-bit
@@ -318,8 +317,8 @@ What v2 adds:
   Rainbow tile budget (games/rainbow_islands.md Open 1). Stencil mode ($68 bit 0): pixel = ULA AND
   tilemap colour, transparent if either is. Tilemap transparency $4C is compared before the
   palette offset (soft reset $0F; our setups write 0).
-- Hardware ground truth: github.com/MrKWatkins/ZXSpectrumNextTests (Ped7g's Next test suite, .snx
-  per test with board photos + emulator screenshots, 2026-10-20). Run the matching test before
+- Hardware ground truth: a public Next hardware test suite (one test program per feature, with board
+  photos + emulator screenshots, 2026-10-20). Run the matching test before
   trusting an emulator for a feature. Results that bear on us:
   * Copper: CSpect 2.11.1 and ZEsarUX 8.0 BAD, MAME 0.282 OK, board core 3.01.05 OK. Copper WAIT
     compares the horizontal position as >= on the current line: a WAIT for an h already passed ON
@@ -346,8 +345,7 @@ What v2 adds:
   * Also there: ZX48_ZX128/Z80IntSkip (EI / DD / FD blocks inhibit interrupts; LD A,I / LD A,R
     IFF2 bug - we read it twice anyway, PLAYBOOK 4), Interrupts/HaltAfterDisable, Timing/
     Changing8kBank (cost of an MMU swap), DMA, Z80N opcodes.
-- Sprites BETWEEN the ULA and the tilemap (Mike Dailly, lemmings.info "Putting sprites between ULA
-  and tilemap"; NOT tested, bit meanings from his post): the tilemap belongs to the ULA layer, so
+- Sprites BETWEEN the ULA and the tilemap (a published Next blog post "Putting sprites between ULA and tilemap"; NOT tested, bit meanings from that post): the tilemap belongs to the ULA layer, so
   the normal $15 orders can only put both above or both below the sprites. Layer order $15 bits
   4:2 = %110 (the first blend mode) with $68 bits 6:5 = %01 (no blending) gives (U|T) S (T|U): ULA
   and tilemap BOTH in front of the sprites, then the per-tile attribute bit 0 ("ULA over this
@@ -386,8 +384,8 @@ Stills: `patch.copper-palette-bands` (a 320x256 x 256 picture needs no Copper), 
 Read from the source of the projects listed in 2.9 (licence, what was read, reviews of their code
 before reuse). NONE of them was run by us: a figure from their comments is marked as theirs, a cost
 "by 1.0b" is our board figure applied to their code. The source is named first in each bullet.
-Section 1 cites other projects too (Mercenary Next, Happy Next Year, em00k's ring-buffer scroller,
-Ped7g's test suite) where a technique there is mostly about one Next feature.
+Section 1 cites other projects too (Happy Next Year, a published demo's ring-buffer scroller,
+a published Next reference's test suite) where a technique there is mostly about one Next feature.
 
 ### 2.1 Copper
 - Load a list by DMA (l2scroller start_copper / TransferDMAPort; Gen4; Speedball; Happy Next Year
@@ -396,7 +394,7 @@ Ped7g's test suite) where a technique there is mostly about one Next feature.
   frame by itself; mode 01 runs it once per start, so Gen4 / Speedball restart it every frame.
   Cost by 1.0b (port-DMA figures, not measured as such): ~14.5 us + 0.36 us an instruction at 28 MHz
   against ~4.4 us an instruction by an OUT loop - ~10x for long lists; Gen4's ~1150-byte list
-  ~14.5 + 1150 x 0.18 = ~225 us against ~2.5 ms (zxnext-copper-samples, Gen4).
+  ~14.5 + 1150 x 0.18 = ~225 us against ~2.5 ms (a published copper sample set, Gen4).
 - Patch the list in RAM, reload it whole every frame (Gen4): WAIT + MOVE tilemap X ($30) + two MOVEs
   of palette index 1 (9-bit) per line, 144 lines, ~1.2 KB; per frame the MOVE values get a sine
   wobble per line and a rolling 90-line colour gradient. Grodan / scoopex rebuild their raster lists
@@ -409,21 +407,21 @@ Ped7g's test suite) where a technique there is mostly about one Next feature.
   running list (section 1, Copper). It tolerates a frame that mixes old and new values. If a frame
   must not: stop the copper ($62 = 0) before the writes, or build the list in RAM and load it by
   DMA.
-- Upload only the half not running (zxnext-copper-samples): mode 11, and from a line interrupt that
+- Upload only the half not running (a published copper sample set): mode 11, and from a line interrupt that
   alternates between line 200 and line 10 (one compare register, two calls a frame) upload only the
   HALF of the list the copper is not executing; the $61 / $62 write includes the mode bits, so
   setting the write index does not stop the list.
 - End of list: WAIT line 511 (%10000001,255), a line that never comes = HALT until the restart
   (zx-next-copper-wobble).
-- WAIT near a line's end (zxnext-copper-samples, commit "Handle copper matching near end of lines"):
+- WAIT near a line's end (a published copper sample set, commit "Handle copper matching near end of lines"):
   the last ~128 dots of a line are never matched by a WAIT; a WAIT for an h there waits until that
-  line comes round next FRAME. Wait for (line + 1, 0) instead. varmfskii's tables give the largest h
+  line comes round next FRAME. Wait for (line + 1, 0) instead. the published Next notes book's tables give the largest h
   a WAIT can match per mode: 52 (HDMI), 54 (48K, Pentagon), 55 (128K) - h x 16 clocks, leaving 32
   clocks of the line (26 at HDMI 60 Hz) that no WAIT reaches.
 - Raster counters and the top border:
-  * zxnext-copper-samples' notes say the copper counters follow the machine type (NextReg $03)
+  * that sample set's notes say the copper counters follow the machine type (NextReg $03)
     and 50 / 60 Hz only, not VGA / HDMI, with 896 clocks a line at 48K timing, 912 at 128K and 264
-    lines at 60 Hz. varmfskii's tables (section 1, "Raster numbering") disagree on two points: HDMI
+    lines at 60 Hz. the published Next notes book's tables (section 1, "Raster numbering") disagree on two points: HDMI
     has its own 864 / 858 clocks a line and 312 / 262 lines whatever the machine timing, and a 60
     Hz frame is 262 / 261 lines (Gen4 / DynaTile agree). Use those. WAIT h = clock / 16.
   * Gen4 patch_copper_y converts display Y (32 border lines above ULA line 0) to copper lines: Y -
@@ -474,9 +472,9 @@ Ped7g's test suite) where a technique there is mostly about one Next feature.
     scrolled round to the right edge: 8 bytes of drawing a frame.
   * zxnext_layer2_tilemap: the Layer 2 offsets ($16 / $71 / $17) move the picture; per step only
     the newly exposed pixel ROW (or column) is drawn across the screen - 8 bytes of every tile along
-    the edge, at the wrapped position (mod 192 / mod 320 by Ped7g's look-up tables) - into a
+    the edge, at the wrapped position (mod 192 / mod 320 by a published Next reference's look-up tables) - into a
     circular Layer 2. A scroll costs one line of drawing, not a screen copy (the same idea as
-    em00k's ring-buffer scroller in section 1).
+    a published demo's ring-buffer scroller in section 1).
   * On core 3.03.00+ the same incremental column / row updates can use zxnDDMA 2D + Layer 2 X,Y mode
     (section 1.0, docs/DDMA.md); not yet hardware-tested here.
 - A SOFTWARE tilemap drawn into Layer 2 (zxnext_layer2_tilemap): full-colour 8x8 tiles, 512 of them
@@ -500,7 +498,7 @@ Ped7g's test suite) where a technique there is mostly about one Next feature.
   tut.bmp (incbin skipping the 1078-byte header + palette; the file's height is +192 = stored
   bottom-up, so the art must have been flipped beforehand, and its palette is NOT loaded: pixel
   bytes must already be colours of the default Layer 2 palette, RGB332).
-- Compressed data over pages (Next Point dzx7_paged): ZX7 decompression whose source pointer steps
+- Compressed data over pages (the tennis game's dzx7_paged): ZX7 decompression whose source pointer steps
   to the next 8K page at the slot-6 boundary (Layer 2 screens).
 - ULA hardware scroll $26 / $27 (Grodan layer_ula.s): the classic screen scrolled by NextReg, no
   redraw (also in our C2 #26 reset list).
@@ -529,7 +527,7 @@ Ped7g's test suite) where a technique there is mostly about one Next feature.
 
 ### 2.4 Sprites
 - Multi-sprite figures as anchor + relatives:
-  * Next Point (Aseprite): each animation frame is ONE blob in a banked page: 5 attribute bytes per
+  * the published tennis game (Aseprite): each animation frame is ONE blob in a banked page: 5 attribute bytes per
     16x16 sprite (anchor + unified relatives, offsets baked in by their converter) followed by the
     8-bit patterns. A frame CHANGE sends the attributes by OTIR to $57 and the patterns by DMA to
     $5B; a plain move writes only the anchor (NEXTREG $34 + X, Y, attr 2, attr 4: 5 writes).
@@ -548,14 +546,14 @@ Ped7g's test suite) where a technique there is mostly about one Next feature.
     its offsets swapped, as our engines do now.
 - Patterns only when the frame changes, by DMA: Speedball re-sends a figure's patterns only when its
   animation frame changes (an "uploaded" flag cleared by the animation timer; the timers start
-  staggered so uploads spread over frames); Next Point the same per frame change. Our pattern-slot
+  staggered so uploads spread over frames); the tennis game the same per frame change. Our pattern-slot
   caches (Commando, Smash TV) with DMA on a miss: ~107 us per 512 bytes against ~350 us by OUTI at
   28 MHz (1.0b).
 - Attributes every frame with lockstep (Speedball): NEXTREG $35-$38 + $79 with NextReg $09 bit 4;
   $79 post-increments the sprite number, so no $34 per sprite; 20 NEXTREGs per figure. The 3
   relatives never change: writing only the anchor (select $34 + 5 registers) would do.
 - Sprite "bobs" (UnitedForces): patterns by OTIR to $5B once, attributes per frame by OUT to $57.
-- Chess pieces as unified groups (zxnext_chess_demo; RustyPixelsUK zxnext sprite.c): 32 pieces of
+- Chess pieces as unified groups (zxnext_chess_demo; a published Next library sprite.c): 32 pieces of
   32x32, each = a 4-bit anchor + 3 UNIFIED relatives at (+16,0), (0,+16), (+16,+16), sprite numbers
   4n..4n+3, the piece's 4 patterns contiguous (512 bytes, uploaded by OUTI). Relative attribute 4:
   bit 6 = 1 (relative), bit 5 = N6 (the 128-byte half), bit 0 = 1 (pattern number relative to the
@@ -574,7 +572,7 @@ Ped7g's test suite) where a technique there is mostly about one Next feature.
   addresses + LOAD + ENABLE (9 bytes; our "rtg" row in 1.0b: ~13 us + 0.18 us a byte, ~19 us for a
   32-byte tile vs ~28 us by LDIR).
 - Fill from a fixed-address source (UnitedForces: clear a buffer, then swap screen thirds).
-- A DMA helper set (RustyPixelsUK zxnext dma.c, used by the benbaker76 demos): every call sends a
+- A DMA helper set (a published Next library dma.c, used by published Next demos): every call sends a
   full program that starts with $83 (disable) + $C3 (reset), cycle length 2 on both ports,
   continuous mode. Variants: memory -> memory; both ports DECREMENTING (an overlapping move to a
   higher address); memory -> fixed port $253B (copper list or NextReg data) or $5B (sprite
@@ -586,14 +584,14 @@ Ped7g's test suite) where a technique there is mostly about one Next feature.
 - Copper lists, sprite patterns and tilemap rows by DMA: 2.1, 2.4, 2.3.
 
 ### 2.6 Interrupts and sound
-- Hardware IM2 mode is the norm in Next-native code (every seedy1812 port, DynaTile, Tilemap,
-  Next Point, zxnext-copper-samples, NextMasterSystem): $C0 bit 0, $C4-$C6 enables, $CC-$CE (which
+- Hardware IM2 mode is the norm in Next-native code (every published demo port, DynaTile, Tilemap,
+  a published tennis game, a published copper sample set, a published Next port): $C0 bit 0, $C4-$C6 enables, $CC-$CE (which
   interrupts may stop a running DMA). Variants: ULA interrupt only, the handler counts frames and
   acknowledges $C8 bit 0 (Speedball); the line interrupt as the frame interrupt (DynaTile / Tilemap:
   $C0 = 1 + table bits 7:5, $C4 = 2, $22 / $23 line 192); ULA interrupt off and line interrupt on,
-  vector table entry 0 = line interrupt (zxnext-copper-samples; our NEXT_REGISTERS $C0 note: line =
+  vector table entry 0 = line interrupt (a published copper sample set; our NEXT_REGISTERS $C0 note: line =
   highest priority). We run pulse mode under the game's own IM / ISR (BRIEFING C2 #34).
-- Held interrupts (NextMasterSystem; source read 2026-10-20): `NEXTREG $C0,1` (+ $C4/$C5/$C6
+- Held interrupts (a published Next port; source read 2026-10-20): `NEXTREG $C0,1` (+ $C4/$C5/$C6
   enables, I = table page) makes the Next HOLD each interrupt until it is acknowledged (RETI), so
   runtime code may run with interrupts OFF for as long as it likes and no frame interrupt is lost -
   unlike pulse mode, where a DI longer than the INT pulse drops the interrupt. Their IM2 vector does
@@ -605,16 +603,16 @@ Ped7g's test suite) where a technique there is mostly about one Next feature.
   2026-10-20 (tools/hwtests/im2hold): held over a 3-frame DI; vector $16; and a handler ending
   plain RET leaves the interrupt unacknowledged and NO later interrupt arrives until a RETI runs -
   why their RETI goes first and the game's handler after it.
-- Gotchas (Next Point comments): change $C0 read-modify-write (NextZXOS since core 3.01.10 runs the
+- Gotchas (the tennis game's comments): change $C0 read-modify-write (NextZXOS since core 3.01.10 runs the
   stackless NMI, $C0 bit 3); clear the status registers $C8-$CA with $FF before enabling; CTC
   interrupts arrived although $C5 was 0, so start the CTC only after setting hardware IM2 mode; the
   ULA handler EIs at once so a CTC sample interrupt is never delayed by the frame work.
-- F8 (speed) and F3 (50 / 60 Hz) keys off: every seedy1812 port writes NextReg $06 AND $5F at start
+- F8 (speed) and F3 (50 / 60 Hz) keys off: every published demo port writes NextReg $06 AND $5F at start
   - the guard BRIEFING C2 #26 proposes for our stub.
-- Sample sound by copper (zxnext-copper-samples): the copper plays 8-bit stereo PCM at ~11 kHz by
+- Sample sound by copper (a published copper sample set): the copper plays 8-bit stereo PCM at ~11 kHz by
   MOVEs to the DAC mirror NextRegs (DAC_B / DAC_C) with a WAIT between ticks - sound with no CPU
   timing at all.
-- Sample sound by CTC timer interrupt (Next Point): CTC channel 0 interrupts at ~16 kHz (control
+- Sample sound by CTC timer interrupt (the tennis game): CTC channel 0 interrupts at ~16 kHz (control
   word $85, time constant 109: "28 MHz / (16 x (1 + 109))"; the clock source is from their comment,
   not checked) in hardware IM2 mode (vector 3); the handler maps the sample's 8K page at slot 6,
   sends one byte to a DAC port per channel (two channels: DAC ports M0 and L1), steps the page at
@@ -622,22 +620,22 @@ Ped7g's test suite) where a technique there is mostly about one Next feature.
   per interrupt with both channels playing (estimated from the code, not counted), 16,000 a second
   = a tenth to a sixth of 28 MHz - against nothing per sample for the copper player. CTC channel 1
   runs a second timer (palette fade steps).
-- Sample sound by DMA alone (zxnext_dma_sample, a port of em00k's zxnext-simple-dma): ONE program,
+- Sample sound by DMA alone (a published DMA sample demo, a port of another published DMA demo): ONE program,
   no CPU per sample and no interrupts: port A memory incrementing, port B the Covox / DAC port $FFDF
   fixed, burst mode (WR4), WR2 timing byte with bit 5 = a prescaler byte following (the pacing),
   WR5 auto-restart for a looping sample (z88dk D_WR5_RESTART: at the end of the block the DMA
   reloads and starts again), then read mask, LOAD, $B3 (force ready), ENABLE. 8-bit unsigned mono
   at 8 kHz, one 8K page per bank of samples. The demo plays with prescaler 12 x 12 = 144,
   which by "rate = 875 kHz / prescaler" is ~6.1 kHz, not 8 kHz. The formula is the documented one
-  (varmfskii zx_next_notes zxnDMA chapter: 16 kHz = prescaler 55, the 875 kHz scaled by clk28 from
+  (the published Next notes book zx_next_notes zxnDMA chapter: 16 kHz = prescaler 55, the 875 kHz scaled by clk28 from
   NextReg $11, constant across CPU speeds), so the demo most likely plays its samples low.
 - The same demo's CTC alternative: a timer interrupt (IM2, vector table of $81 bytes, handler at
   $8181) that sends one byte per interrupt; CTC channel 0, prescaler 16, time constant 219 = 7,991
   Hz. CTC rate = clk28 / (prescaler x time constant), prescaler 16 or 256 (control word bit 5),
-  time constant 0 = 256 (RustyPixelsUK zxnext ctc.h). Next Point's "(1 + time constant)" is
+  time constant 0 = 256 (a published Next library ctc.h). the tennis game's "(1 + time constant)" is
   wrong: N-Go 3.03.00, nxsuite I13.
 - The Next's clock and frame rate follow the VIDEO TIMING mode (NextReg $11 bits 2:0, writable in
-  config mode only; RustyPixelsUK zxnext ctc.c tables, clk28 as varmfskii's $11 page): clk28 =
+  config mode only; a published Next library ctc.c tables, clk28 as the published Next notes book's $11 page): clk28 =
   28.0, 28.57, 29.46, 30, 31, 32, 33 MHz for VGA timings 0-6 and 27 MHz for HDMI; a "50 Hz" frame
   is then 50.00, 51.02, 52.61, 53.57, 55.36, 57.14, 58.93 Hz (HDMI 50.00), a "60 Hz" one 60.00 ...
   70.71 (HDMI 60.00). So everything paced by the frame interrupt - every game we convert - runs up
@@ -648,7 +646,7 @@ Ped7g's test suite) where a technique there is mostly about one Next feature.
   frame of latency) or a CTC interrupt (~10 % CPU at 16 kHz; needs hardware IM2 mode, C2 #34).
 - Sprite multiplexing by chained line interrupts: 2.4.
 
-### 2.7 Arithmetic (ped7g/ZXSpectrumNextMisc)
+### 2.7 Arithmetic (a published Next test and table set)
 - MUL-based arithmetic with T counts - 16x8, 24x8, 32x8+8, 16x16 multiplies; E / 10 in 33-60 T (MUL
   + BSRL); HL mod 40 / 192 / 320 / 640 (192 = screen rows, 320 / 640 = Layer 2 widths); `nibrrca`
   (rotate both nibbles with RRCA + TEST $88 + RET PE / XOR $88); detectZ80N (ED 24 00 00 = MIRROR A
@@ -657,11 +655,11 @@ Ped7g's test suite) where a technique there is mostly about one Next feature.
   section). For us: the address sums in hooks (Rainbow speed idea 4: x32 / x64 + base) - MUL D,E is
   8 T but needs D / E free.
 
-### 2.8 Patching another machine's games (NextMasterSystem)
-NextMasterSystem runs Master System games' own Z80 code on the Next by patching every I/O site into
+### 2.8 Patching another machine's games (a published Next port)
+That port runs Master System games' own Z80 code on the Next by patching every I/O site into
 a call to a runtime that drives tilemap, sprites, copper and AY - our method on another machine,
 with per-game "overlays" (patch lists + switches + native code pages) matched by cart CRC32. Its
-interrupt handling is in 2.6 (held interrupts). Design notes (NextMasterSystem/docs/design.md):
+interrupt handling is in 2.6 (held interrupts). Design notes (that port's docs/design.md):
 - Runtime owns ONE slot (7) for the whole game; parts 2-4 BORROW a game slot only while they run,
   with written rules (which part may call which, who restores slot N from `cur_mmu`) and a
   build-time page-end check (tools/check-layout). Our hook-page rules (midres slot 5) are the same
@@ -685,12 +683,12 @@ interrupt handling is in 2.6 (held interrupts). Design notes (NextMasterSystem/d
 - A display-off / display-on pair the original did inside the vertical blank can land in the
   picture on the slower machine: they HOLD the off-write until the matching on-write or a timeout,
   so the screen does not flash. Same class of fault as our hide/show flicker rule (LEARNINGS 1.4).
-Source (NextMasterSystem/src/runtime/fw*.asm, NextMasterSystem/tools/sitescan.py, read 2026-10-20):
+Source (that port's runtime source and site scanner, read 2026-10-20):
 - Trap frame: entry = `EX (SP),HL; PUSH AF; LD A,I; DI`, then the game's IFF2 decides whether an
   `EI` or a `NOP` is written into the exit just before its `RET` (EI's one-instruction delay means
   no interrupt lands before the RET). Then it switches to its own stack and keeps the game's BC / DE
   / AF at fixed addresses, so handlers may use every register. One LD A,I read only: that relies on
-  the Next's LD A,I being safe (Ped7g Z80IntSkip v5.0 tests exactly this; we read twice, PLAYBOOK 4,
+  the Next's LD A,I being safe (a published Next reference Z80IntSkip v5.0 tests exactly this; we read twice, PLAYBOOK 4,
   until that test is photographed on a board).
 - Patch form for a 2-byte site: `RST v` + one inline byte (the operation / port code) = exactly the
   bytes of `OUT (n),A` / `IN A,(n)`, so no neighbour is touched. The vector is a free RST of the
@@ -737,8 +735,8 @@ Source (NextMasterSystem/src/runtime/fw*.asm, NextMasterSystem/tools/sitescan.py
 All read 2026-10-22 unless noted; none run by us. "Ideas only" = no licence file: no code copied
 into the repo without the author's permission. GPL-3.0, MIT, Unlicense and CC0 are compatible with
 ours.
-- l2scroller (github.com/em00k/l2scroller; ideas only; ~650 lines, every .asm read; hardware.inc
-  is Ped7g's constants file): a text scroller on the bottom 8 lines of a 256x192 Layer 2 picture.
+- Layer 2 scroller demo (ideas only; ~650 lines, every .asm read; hardware.inc
+  is a published Next reference's constants file): a text scroller on the bottom 8 lines of a 256x192 Layer 2 picture.
   Reuse review:
   * get_xy_pos_l2 (D = y, E = x -> Layer 2 third mapped for writes over $0000-$3FFF, D = y AND 63):
     sound, 256x192 only. Leaves the write overlay ON (the caller turns it off: OUT $123B,2).
@@ -757,31 +755,31 @@ ours.
     before update_copper adds 1, appears at screen x 255. Leaves MMU 0 = the font page and the
     Layer 2 write overlay on.
   * start_copper / TransferDMAPort: the copper-by-DMA loader (2.1) - correct, the reusable core.
-- zx-next-copper-wobble (github.com/em00k/zx-next-copper-wobble; GPL-3.0; 200 lines, all of
+- Copper-wobble demo (GPL-3.0; 200 lines, all of
   main.asm read): a 256x192 Layer 2 picture wobbled per line by the copper. Reuse review: the list
   builder is correct for lines 0-255 (lines 192-255 are border / blanking and harmless); the copper
   is never stopped, so a frame mixes old and new values (2.1: stop it first, or load by DMA).
-- zxnext_layer2_tilemap (github.com/vmorilla/zxnext_layer2_tilemap, a copy of benbaker76's demo;
+- Layer 2 tilemap demo (a copy of a published demo;
   MIT; z88dk C + asm): software tilemap in Layer 2.
-- Next Point (github.com/vmorilla/next-point; GPL-3.0; z88dk C + asm): a released tennis game for
+- Tennis game (GPL-3.0; z88dk C + asm): a released tennis game for
   the White Next contest, runs on hardware and CSpect.
-- seedy1812 demo ports (github.com/seedy1812): scoopex, Grodan-And-Kvack-Kvack (ideas only),
+- Demo ports: scoopex, Grodan-And-Kvack-Kvack (ideas only),
   UnitedForces, Spreadpoint (GPL-3.0); Gen4 and Speedball_demo (ideas only; code read in full);
   DynaTile (ideas only) and Tilemap (GPL-3.0).
-- ped7g/ZXSpectrumNextMisc (MIT / Unlicense): snippets.
-- zxnext-copper-samples (github.com/shadowphiar/zxnext-copper-samples; CC0; z88dk C).
-- NextMasterSystem (github.com/StalePixels/NextMasterSystem; ideas only; its runtime source,
+- Next test and table set (MIT / Unlicense): snippets.
+- Copper sample set (CC0; z88dk C).
+- Master System port (ideas only; its runtime source,
   sitescan tool and docs read 2026-10-20).
-- benbaker76 Next demos (github.com/benbaker76; MIT; z88dk C + asm; all source read 2026-10-22):
-  zxnext_chess_demo (relative sprites), zxnext_dma_sample (DMA / CTC sample playback, after em00k),
+- Published Next demos (MIT; z88dk C + asm; all source read 2026-10-22):
+  zxnext_chess_demo (relative sprites), a published DMA sample demo (DMA / CTC sample playback, after a published demo),
   zxnext_tilemap (hardware tilemap scroll) and zxnext_layer2_tilemap (the original of the
-  vmorilla copy in 2.2; its configure.m4 also offers C or asm versions, aligned mod look-up tables
+  the copy in 2.2; its configure.m4 also offers C or asm versions, aligned mod look-up tables
   and map order x- or y-first). Their Next code lives in a git submodule:
-- zx_next_notes (github.com/varmfskii/zxnext_code, folder zx_next_notes; no licence file; LaTeX
+- Next notes book (no licence file; LaTeX
   source of a Next notes book, read 2026-10-22 for copper / video timing, zxnDMA, $11, $64 and
   DivMMC): the line, clock and interrupt tables in section 1 "Raster numbering", the DMA prescaler
   confirmation in 2.6, the DivMMC automap move (BRIEFING A1, C2 #24). Listed in BRIEFING A0.
-- RustyPixelsUK/zxnext (github.com/RustyPixelsUK/zxnext; NO licence file: ideas only, although
+- Next library (NO licence file: ideas only, although
   the demos that include it are MIT; read 2026-10-22): dma, ctc, sprite, tilemap, layer2 (incl. the
   software-tilemap draw routines), bank, sound (PT3, AYFX). Reuse review:
   * sprites_clear sends 5 zero bytes per sprite to port 0x57 for 128 sprites. With byte 3 = 0 a

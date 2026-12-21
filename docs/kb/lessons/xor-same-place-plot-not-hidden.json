@@ -1,0 +1,24 @@
+{
+ "id": "lesson.xor-same-place-plot-not-hidden",
+ "kind": "pitfall",
+ "claim": "A truth model must not hide a figure just because its old and new places are equal: the second XOR of a different image leaves it drawn, and stationary figures were hidden.",
+ "evidence": [
+  {
+   "game": "games/dingo.md",
+   "text": "the first truth model for the verify treated a plot whose old place equals its new place as \"the XOR cancels, so hide\": the second XOR of the same image leaves the figure drawn when old and new images differ, and stationary Dingo and Ted were hidden.",
+   "quote": "the first truth model for the verify treated a plot whose old place equals its new place as \"the XOR cancels,",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "XOR",
+  "truth model",
+  "same place",
+  "hide",
+  "verify"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}

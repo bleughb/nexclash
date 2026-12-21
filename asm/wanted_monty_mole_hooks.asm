@@ -462,8 +462,23 @@ room_copy:  push af
 .normal:pop hl
         pop af
         jp e_room_save
-        ASSERT $ <= $2b00
+        ASSERT $ <= $2a30
         SAVEBIN "monty_title.bin",$2a00,$-$2a00
+
+        ORG $2a30
+player_start:
+; The outdoor yard (room $2c) already shows the player as the game's black
+; ULA silhouette. A white sprite over it drew Monty twice, a frame apart, so
+; outdoors the player sprite uses ink 0 (no pixels). The mine keeps white.
+player_ink:
+        ld a,($9649)
+        cp $2c
+        ld a,0
+        jr z,.ink
+        ld a,15
+.ink:   jp plot_setup_rest.ink
+        ASSERT $ <= $2b00
+        SAVEBIN "monty_player.bin",$2a30,$-$2a30
 
         ORG $2b00
 extra_start:
@@ -909,8 +924,8 @@ plot_setup_rest:
         ld hl,$8b8f
         or a
         sbc hl,de
-        ld a,15
-        jr z,.ink
+        jp z,player_ink      ; the player's ink depends on the room
+        nop                  ; keeps the following code at its 1.0 addresses
         ld a,($9649)
         cp $2c               ; outside, the game draws silhouettes in black
         jr nz,.mine

@@ -1,6 +1,8 @@
 # Atic Atac (Ultimate Play The Game, 1983; 48K) - engine atic_atac (stage 2 done: built + verified in software)
 
 ## Next session
+Rework v14 (.nxc 1.7): v1.8 pocket colour fix (games/atic_atac_v14.md "v1.8"), verified in software, uncommitted.
+  Next: review, commit, play on the Next (carry keys across rooms), package .nxc 1.8 as 1.7 (cheats, picture, .nfo).
 Stage: 3 (prove + deliver)    State: engine complete 2026-10-26; full RZX already IDENTICAL (Results)
 Inputs: specnext/reference/atic_atac/ (snapshot, AticAtac.rzx)    Branch: claude/atic_atac (both repos)
 Start with: `python selftest.py --game atic_atac --verify --stamp` (the one full verification, ~12 min
@@ -40,7 +42,7 @@ Reference: specnext reference/atic_atac/ (Dean, 2026-10-26).
 | 0x9F21 (40737) from 0x9EAC | 557,574 | figures (monsters, player, items): byte plotter, 178 T median |
 | 0x9EDC (40668) from 0x9EA3 | 546,381 | figures, second plotter (pair with 0x9F21: draw / erase or the two shifts) |
 | 0x9C61 (40033) from 0x9D08 / 0x9C5D / 0x9CC7 | 183,564 | room outlines: one byte per call (line drawing) |
-| 0x8093 (32915) from 0x9150 / 0x973D | 126 | play-area clear (24 x 192 bytes) on every room change |
+| 0x8093 (32915) called at 0x8C35 / 0x914D / 0x973A | 126 | play-area clear (24 x 192 bytes) on every room change |
 | 0x9980 (39296) from 0x920E | 38,939 | attributes only (room / figure colours) |
 | 0x7EB2 (32434) from 0x7DE7 / 0x7E0E | 14,847 | attributes of the side panel (x 200-247: chicken, lives) |
 
@@ -107,7 +109,7 @@ Facts found for it (stage 2 analysis, whole recording):
   and alt set 0x9FC1 (graphic IX+0 at IX+3, IX+4). Graphic = DE -> height byte h, then h rows of
   2 bytes, drawn UPWARD from line y (bottom row first); pixel x = L (shift x & 7; JR offset 232 =
   aligned). Entries: 0x9FCA erase IX + draw new (32,300 calls, from 0x8E8E), 0x9F4A IX only
-  (1,228), 0x9F56 new only (357); 0x9F40 / 0x9F45 / 0x9F74 have no caller.
+  (1,228), 0x9F56 new only (357; called at 0x826F, 0x8769, 0x8C6E, 0x9339, 0x98C8); 0x9F40 / 0x9F45 / 0x9F74 have no caller.
 - XOR parity per image key (DE, x, y), reset at each play-area clear 0x8093 (127): closes exactly
   (0 left at the end); at most 9 images shown at once (frame 10452).
 - The graphic pointer table 0xA4BE is indexed by id-1 for ids 1-255 (211 real entries; ids 240-255
@@ -213,7 +215,7 @@ docs/records/atic_atac.json.
   text +5M T, the start screens). Whether the game has that much spare per frame: hardware.
 
 ## Rework (opt-in)
-v1.3, v1.4 and v1.6: games/atic_atac_v14.md.
+v1.3, v1.4, v1.6 and v1.8 (pocket icons' colour): games/atic_atac_v14.md.
 
 ## Hardware checklist (atic_atac_sprites.nex)
 1. Boots to the game's start screens; text prints as the original; keys / joystick work.
@@ -258,6 +260,10 @@ v1.3, v1.4 and v1.6: games/atic_atac_v14.md.
 - [kb lesson.sound-in-fast-window: Atic Atac's room change] Running game code at 28 MHz needs a sound check first: A403 only queues the room's sound (0 frames), so the window can end there; the first pass may beep, so it uses catch-up at 7 MHz with the sound routines' first bytes swapped while it is on.
 - [deferred Open: reconsider when card patch.pace-limiter has room under its 600-word budget] [kb lesson.pace-catch-up-credit] A catch-up clock: the lower the better. At 28 MHz a gap's real gain runs from 3 to 8 times its lines (hooks in it against contended writes); at 7 MHz it is near 2 whatever the gap holds, so a fixed credit stays honest.
 - [kb lesson.profile-before-optimising: hook cost] Profile a hook by the lines one call takes (a JDS rule at its entry and return) before optimising around it: `build` at 257 to 297 lines a call was hidden by the audit's per-update hook times.
+- [local: the pocket panel is this game's; RECORDING_CHECKLIST item 6 already asks for pickups] (v1.8, demonstrated) A
+  NOPed figure-painter colour is safe only for converted figures: the pocket icons (x >= 192, ULA) took the panel's room
+  colour. walk1 / walk2 / t carry no item; the verifier now fails such skips and any differing panel cell (v14 notes).
+- [local: the table's from column held return addresses] failed: list CALL sites (scan for CD lo hi) when a note says who calls a routine.
 
 ## Friction
 - reuse: [local: add_screen.py's stub now in three engines' asm] Jet Pac (bank 13), Rambo (older), this (bank 23).
@@ -270,6 +276,9 @@ v1.3, v1.4 and v1.6: games/atic_atac_v14.md.
 - patch.xor-shadow: used: unchanged from Dean's engine; the rework's replays check ULA ^ shadow as before
 - detect.tracked-unit: used: lesson migrated to its Recognise case (parts that XOR-cancel)
 - patch.restore-speed: no help: v1.3's hooks restore the incoming speed in their own code (v1.1)
+
+## Lesson use
+- [none: no shared lesson bore on the pocket colour (v1.8)]
 
 ## Stage log
 - 2026-11-04 Atic Atac v1.3 imported as an opt-in rework (phase 7); Dean's build unchanged. 0 user rounds.

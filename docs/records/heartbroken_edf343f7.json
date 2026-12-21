@@ -157,5 +157,28 @@
   "date": "2026-12-13",
   "accepted": "heartbroken",
   "via": "row"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "reason": "an edition: built from another dump, not verified"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-13",
+    "build": "e3a188c3ee8af3fc4460c5e9c6862b8c",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "reason": "an edition: built from another dump, not verified"
+    }
+   }
+  ]
  }
 }

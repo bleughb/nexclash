@@ -7,6 +7,12 @@
    "game": "games/castle_master.md",
    "text": "setup_call runs with the stub in slots 6-7; a write to the game's 0xC000-0xFFFF lands in the stub's bank. Only JNext showed it (the harness poked the same bytes).",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/spellbound_48k.md",
+   "text": "A setup that reads game data above 0xC000 maps the game's 48K page at MMU slot 3 and restores it; the stub's bank is at 0xC000-0xFFFF during setup.",
+   "quote": "maps the game's 48K page (0 or 1) at MMU slot 3, reads it at 0x6000",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

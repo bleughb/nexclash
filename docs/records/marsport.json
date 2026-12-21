@@ -1,0 +1,138 @@
+{
+ "name": "marsport",
+ "game": "Marsport (48K)",
+ "doc": "marsport.md",
+ "engine": "marsport",
+ "reference": "marsport",
+ "inputs": {
+  "snapshot": {
+   "name": "marsport.z80",
+   "md5": "deb0b6d9c8ef21965976821fbbdf2467",
+   "path": "marsport/marsport.z80",
+   "note": "the user's snapshot, as given to the runner (init --snapshot)"
+  },
+  "recordings": [
+   {
+    "name": "marsport.rzx",
+    "md5": "b7b8cd82fd4a4f9f91c001ed4a93f3ce",
+    "path": "marsport/marsport.rzx",
+    "role": "verify: the whole play (855,120 frames, from its own start snapshot)"
+   }
+  ]
+ },
+ "modules": [
+  "marsport"
+ ],
+ "own_modules": [
+  "marsport"
+ ],
+ "data": [
+  "asm/marsport_hooks.asm",
+  "docs/profiles/marsport.json",
+  "docs/sites/marsport.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_iff.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "marsport.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 120,
+  "note": "auto: at every hook site the original against the patched code (registers, RAM outside the stub block, time); at every commit the sprite layer against the recorded figures' data pixels the buffer still shows, and its colours against the screen cells; visible colour cells; unit tests at each CPU speed; 7 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "marsport.nex",
+   "md5": "a710a170739ab6d81e75b6d40909547e"
+  },
+  "sprites": {
+   "file": "marsport_sprites.nex",
+   "md5": "a4a0bca07281dbb194a950ff6e40ac49"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Marsport (48K)",
+  "engine_col": "marsport (marsport.md)",
+  "build": "Marsport (1985)(Gargoyle Games)_sprites.nex (the figures as sprites over the unchanged screen)",
+  "software": "Verify in progress (B2 stopped: owner rule, solid figures, not built)",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:marsport"
+ ],
+ "techniques": [
+  {
+   "application": "marsport.figures",
+   "id": "patch.pixel-ownership",
+   "revision": 1,
+   "target": "the figure drawers: each figure a set of sprites over the unchanged screen",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/marsport.md#pacing-measurement"
+   ],
+   "coverage": "the recording, every frame",
+   "result": "an update every 4.4 frames; the hooks add 16.5 to 17.3 percent of frame time in the model (not yet paced)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/marsport.md#dependency-investigation"
+   ],
+   "coverage": "every plotter caller",
+   "result": "the drawers and every buffer and screen byte stay the original's"
+  },
+  "decision": "sprites over the unchanged screen",
+  "next_experiment": "hardware: the figures show, exit 0"
+ },
+ "results": [
+  {
+   "application": "marsport.figures",
+   "check": "the sprite layer against the plotter model at every plot",
+   "scope": "the recording",
+   "evidence": "games/marsport.md#results",
+   "status": "pass",
+   "build": "a4a0bca0"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "beta release after B2"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "a4a0bca07281dbb194a950ff6e40ac49",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "beta release after B2"
+    }
+   }
+  ]
+ }
+}

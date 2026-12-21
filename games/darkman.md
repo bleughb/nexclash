@@ -2,6 +2,8 @@
 
 ## Next session
 
+Recovered 2026-12-21: the shipped nxc 1.1 and 1.2 fixes, which reached the published patch but not this engine, are rebuilt here from the shipped patch. 1.1 (fix off): the tape start carries the memory reader (`plain_call`, `plain_exits` in darkman_hooks.asm; `plain_start`, `plain_tape` in darkman.py), so both tape sides load from memory with the clash fix off. 1.2: the street overlay sends its attributes after Ocean's own frame interrupt (`publish` in darkman_street_wait.inc) and follows each scroll step. `darkman_sprites.nex` is now `0d4551ac45a87e34fcda0a17f8c02ebd`, byte-identical to the shipped 1.2 build; the packaged tape table and site table equal the shipped ones, and the fix-off and fix-on builds with no cheats and all seven match the shipped patch. 1.2 awaits a Next playtest.
+
 Stage 3 delivered: Darkman 1.0 (`darkman_sprites.nex`, MD5 `cce7b152dd3aeaabef9ec0ebc326ad5e`) verified and stamped; test copy in the owner's folder. Next: the owner's test and hardware checklist, then the 13 warehouse frames (close the sprite clip from the warehouse page-change hooks until the next line but one) and a recorded game over in chapters 4 and 6.
 
 ## Round 12 report
@@ -121,6 +123,7 @@ Hardware checklist for 1.0 (untested on a board): the loading picture while patc
 
 ## Lessons
 
+- [local: Darkman] The 1.1 fix (clash fix off) left `darkman_sprites.nex` unchanged, so its MD5 could not show the fix was missing from the engine: compare the packaged tape table, site table and fix-off build with the shipped patch too.
 - [card patch.xor-overlay-keep-ula §Use / do not use] When the play area is one attribute in the figure colour, an update the CTC-timed render cannot finish before the interrupt can hide every sprite instead: Ocean's bitmap shows the same picture. Decide by the raster line; at the edge use a fixed-cost exit that is a whole number of HALT fetches and repays R.
 - [local: Darkman] A shared entry path must cost the same in every chapter: a palette branch 7 T longer in chapter 6 shifted its first interrupt by one tick and its random reads.
 - [local: Darkman] Copper programs armed near the frame wrap: a WAIT for line 0 is missed when the Copper starts after line 0; wait for a middle line first.
@@ -146,6 +149,9 @@ Hardware checklist for 1.0 (untested on a board): the loading picture while patc
 - patch.xor-overlay-keep-ula: helped three times (round 12: chapter 6 updates too late for a sprite list show Ocean's bitmap, the same picture): identified when an ink-only overlay is ineligible, and in round 11 fixed the helicopter's beam race exactly by leaving its cable rows to Ocean's write. The observed figures use masks. Keeping the native ULA is useful when the overlay also respects publication and later foreground masks.
 - detect.pacing-structure: helped locate two HALT waits and count accepted interrupts per update.
 - detect.routine-removal: helped frame the comparison between omitting figure writes, retaining page history and preserving later visible writers.
+
+## Lesson use
+- [none: recovery of the shipped 1.1 and 1.2 patch bytes; no lesson card was read for it]
 
 ## Friction
 

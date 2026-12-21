@@ -1,5 +1,5 @@
 """Herbert's Dummy Run, Mikro-Gen 48K engine 'herbert' (nxc 1.5): figures as sprites, optional Enhanced painting."""
-import collections,json,os,re,subprocess
+import collections,json,os,re
 from pathlib import Path
 from . import enginekit
 from .build import rom48,altrom_image
@@ -13,10 +13,10 @@ def memory(path):
 def assemble(mem,work):
  work=Path(work).resolve();work.mkdir(exist_ok=True,parents=True)
  (work/'paint.bin').write_bytes(bytes(mem[0x9261:0x92bd]));(work/'unpaint.bin').write_bytes(bytes(mem[0x92dd:0x931b]))
- src=(ROOT/'asm/herbert_hooks.asm').read_text().replace('"paint.bin"','"'+str(work/'paint.bin')+'"').replace('"unpaint.bin"','"'+str(work/'unpaint.bin')+'"')
+ src=(ROOT/'asm/herbert_hooks.asm').read_text().replace('"paint.bin"','"'+(work/'paint.bin').as_posix()+'"').replace('"unpaint.bin"','"'+(work/'unpaint.bin').as_posix()+'"')
  (work/'hooks.asm').write_text(src)
- import sys;sys.path.insert(0,str(ROOT/'tools/sjasmplus'));import sjasm;exe=sjasm.find()
- r=subprocess.run([str(exe),'--zxnext','--sym=hooks.sym','hooks.asm'],cwd=work,capture_output=True,text=True)
+ import sys;sys.path.insert(0,str(ROOT/'tools/sjasmplus'));import sjasm
+ r=sjasm.run(['--zxnext','--sym=hooks.sym','hooks.asm'],cwd=work,capture_output=True,text=True)
  (work/'assembly.log').write_text(r.stdout+r.stderr)
  if r.returncode:raise RuntimeError(r.stdout+r.stderr)
  syms={m[1]:int(m[2],16) for m in re.finditer(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',(work/'hooks.sym').read_text(),re.M)}

@@ -14,6 +14,24 @@
    "text": "Snare: classifying records as static, animating or moving turned 133 live figures against 128 slots into 88 movers; the rest stays on the screen.",
    "quote": "turned \"133 live figures against 128 slots\" into 88 for the movers",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/freddy_hardest.md",
+   "text": "capture the picture and mask streams at the post-clip point of the plotter (0xF5E2) in a C-simulator trace hook for all 50,496 plots, drop clipped variants, count distinct 16x16 tiles with and without mirrors, then run an LRU-128 replay for the upload rate (7,137 uploads in 15,396 updates, worst 14",
+   "quote": "capture the picture and mask streams at the post-clip point of the plotter (0xF5E2) in a C-simulator trace",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/karnov.md",
+   "text": "255 distinct chunks against 128 pattern slots was met by the existing content cache (asm/lib/hlib_pcache.asm, keys from hooklib.pcache_key, CPU upload), found at once through the card and the lesson; only the slot choice (round robin skipping this commit's slots) is the engine's own.",
+   "quote": "255 distinct chunks against 128 pattern slots was met by the existing content cache (asm/lib/hlib_pcache.asm,",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/la_espada_sagrada.md",
+   "text": "the plan of one static 16x16 pattern per figure tile does not fit: 354 non-empty tiles over 150 images, 287 unique, against 128 hardware patterns (mirror dedupe does not help). Warning sign: the census was not run before choosing a static table.",
+   "quote": "the plan of one static 16x16 pattern per figure tile does not fit: 354 non-empty tiles over 150 images, 287",
+   "shown_on": "hardware"
   }
  ],
  "level": "inferred",

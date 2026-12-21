@@ -90,7 +90,7 @@
  "status": {
   "title": "Gunfright",
   "engine_col": "gunfright (gunfright.md)",
-  "build": "v1.1; default gunfright.nex f26d0a56 (original look, town and duels on a cached hardware sprite grid, whole Sinclair alt ROM, original loading screen; unchanged from 1.0); Enhanced gunfright_enhanced.nex 4ec70c82 (the owner's painting of the town, figures, street bandits and twenty duel opponents on an ordered double-buffered Layer 2); both equal the published .nxc 1.1 reconstructions",
+  "build": "v1.3 (1.2 DivMMC automap off; 1.3 Infinite lives also stops the bonus lives, recovered from the shipped patch); default gunfright.nex f26d0a56 (original look, town and duels on a cached hardware sprite grid, whole Sinclair alt ROM, original loading screen; unchanged from 1.0); Enhanced gunfright_enhanced.nex 4ec70c82 (the owner's painting of the town, figures, street bandits and twenty duel opponents on an ordered double-buffered Layer 2); both equal the published .nxc 1.1 reconstructions",
   "software": "default: 11,500 replay frames with R and live RAM, 5 negatives, 18 native pace trials within 2% (none slower), 17 full-48K/RGB freezes, original-clock sound; Enhanced (pilot): 159 complete updates equal to an independent painting with registers/R/48K/MMU/clock, 7 of 7 negatives, 9 native readbacks, 18 pace trials (steady and duel within 1%), 20,000-frame soaks; real loader 6/6 on two private cards",
   "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good",
   "next": "hardware checklist; wanted-poster portrait (mock-up only); an in-repository Enhanced verify"
@@ -122,13 +122,13 @@
    "docs/profiles/gunfright.json": "e623584f60d98c49",
    "docs/profiles/gunfright_colours.json": "e119703c9ffe5d34",
    "docs/profiles/gunfright_enhanced.json": "6f1aab0116e24f7e",
-   "nexclash/analyse.py": "6f5b53f1eef456ac",
-   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "590bdda8a160a46b",
    "nexclash/buildcore.py": "f3592850f826ca7c",
    "nexclash/coloursheet.py": "86e523d262f680d2",
-   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/common.py": "375e5de793040ba4",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "eaa0280d4b346ff3",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -137,26 +137,26 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "bcaf7f91068828a3",
+   "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/gunfright.py": "e72a9a44aa7b0010",
-   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/gunfright.py": "f9a03de4271b1afc",
+   "nexclash/hooklib.py": "798702101030f445",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextboot.py": "c8bf91b5a8e9add9",
    "nexclash/nextmodel.py": "96328f36fca9df99",
-   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
-   "nexclash/runchecks.py": "2f09f0e926d842ab",
-   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "adcd783028da2f12",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "f7fb56605a7818e2",
-   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/simrun.py": "d0e4553db53686c1",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tid128.py": "79ab2984db563644",
@@ -171,9 +171,9 @@
    "recipe": "2dfc9f374e78556a",
    "proof": "0a19a49f2e4017a3",
    "rom": "sinclair",
-   "dispatch": "8ac85c64a9707177"
+   "dispatch": "b116234010b881a7"
   },
-  "date": "2026-12-14",
+  "date": "2026-12-21",
   "accepted": "gunfright",
   "via": "row"
  },
@@ -246,5 +246,35 @@
   "date": "2026-12-14",
   "accepted": "gunfright",
   "via": "row"
+ },
+ "version": "1.3",
+ "mark": {
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-27",
+   "machine": "KS3",
+   "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-14",
+    "build": "a0893534af6db797084760dbe867e407",
+    "note": "the record's own build",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-27",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good"
+    }
+   }
+  ]
  }
 }

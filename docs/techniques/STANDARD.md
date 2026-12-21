@@ -449,8 +449,8 @@ game module.
 
 ## Appendix A. External example kept from v2 (not checked here)
 
-v2 derived a foreground-clipped masked composition from the Great Escape disassembly
-(dpt.github.io/The-Great-Escape, routines E2A2 and B916). nexclash already does occlusion of a
+v2 derived a foreground-clipped masked composition from a Great Escape disassembly
+(routines E2A2 and B916). nexclash already does occlusion of a
 different kind: Commando removes sprite pixels inside a solid scenery object's shape when the
 figure is behind it (walk-box depth rule; games/commando.md). The Great Escape formula itself,
 a separate foreground-allowance mask combined into the masked plot, is unported and unverified,
@@ -463,5 +463,5 @@ generalise "mask" to one polarity across games.
 - nexclash repo: CLAUDE.md, docs/PLAYBOOK.md, BRIEFING.md (A3, B2b, C2), LEARNINGS.md (2.1),
   nexclash/records.py, games/*.md (Fireman OPUS, Atic Atac, Commando, Cyclone, Midnight
   Resistance, Dizzy 1, TID engine).
-- v2 sources kept as optional aids: Spectrum Analyser manual (colourclash.co.uk), 8BitAnalysers Lua
+- v2 sources kept as optional aids: Spectrum Analyser manual (a published analyser manual), 8BitAnalysers Lua
   wiki, SkoolKit control-file docs, Great Escape disassembly. Not run in either review.

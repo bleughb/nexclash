@@ -67,12 +67,76 @@ def _wrap_exit(plotter):
 EXIT_RESTORE = 1            # offset of LD A,(latch) / NEXTREG 7,A in _wrap_exit (forced35 replaces it)
 JP_PLOTTER = 83             # offset of T_PLOT's JP PLOTTER in templates.json slot1 'patch' (fix PLOTTER [84])
 
+# v1.5 (player report 2026-12-20): the upside-down world and the message boxes. The game's 0xF879 reverses the play
+# area rows 48-183 in its row table 0x6244 (Australia, after the well: F943 wanted, F942 current); its plotter draws
+# Dizzy through that table, so he is upside down there and Dean's plot hook, which places the sprites from the game's Y
+# as if the table were plain, showed him upright on the ceiling. Dean's box hook hid Dizzy for every message box, also
+# the ones clear of him, where the original keeps him on screen ("when you use items, Dizzy disappears").
+V15_ENV = 'NEXCLASH_FWD_V15'   # '1': the v1.5 hooks (reworks v15, v15_enhanced); unset: every older rework unchanged
+STORE = 0x5BFD              # the plot's X (game units) at 0x5BFD, Dizzy's top screen row at 0x5BFE: the box hook's test
+ROWTAB = 0x6244             # the game's row table (2 bytes a row); row 48's high byte 0x40, 0x57 when 0xF879 reversed it
+FLIP_ROW, FLIP_HI = ROWTAB + 2 * 48 + 1, 0x57
+BOX_ROWS, BOX_BYTES, BOX_Y = 0xF3A4, 0xF3B0, 0xF3CB   # the box clear 0xF387's row count, width (bytes) and top row
+BOX_CODE = bytes.fromhex('3acaf3c604cb3f32acf33acbf3c6105f1600cb23cb12dd214462dd190e00dd6e00dd6601110000190600')
+
+
+def _wrap_fix():
+    """Dean's plot hook ends here (registers the game's: E = X, L = Y + 1), before the speed restore: keep the X and the
+    top screen row for the box hook; in the upside-down world (row 48's table entry is row 183's) put the four
+    sprites where the plotter's table draws Dizzy, Y-mirrored: frame row j at screen row 263 - L - j, so the bottom
+    patterns (sprites 2, 3) at Y 264 - L and the top ones (0, 1) at 280 - L, X and X8 as Dean's. 112 bytes."""
+    sx, st = STORE, STORE + 1
+    head = bytes([0xF5, 0xC5, 0xD5, 0xE5, 0x7B, 0x32, sx & 255, sx >> 8,
+                  0x3A, FLIP_ROW & 255, FLIP_ROW >> 8, 0xFE, FLIP_HI])
+    plain = bytes([0x7D, 0xD6, 0x20, 0x32, st & 255, st >> 8])
+    flip = bytearray([0x3E, 0xE8, 0x95, 0x32, st & 255, st >> 8, 0x4D,
+                      0x6B, 0x26, 0x00, 0x29, 0x29, 0x11, 0x20, 0x00, 0x19,     # HL = 4X + 32 (the left sprites' X)
+                      0x7C, 0xF6, 0x04, 0x57,                                    # D = left X8 | Y mirror
+                      0x7D, 0xC6, 0x10, 0x7C, 0xCE, 0x00, 0xF6, 0x04, 0x5F,     # E = right X8 | Y mirror
+                      0x3E, 0x08, 0x91, 0x47, 0x3E, 0x18, 0x91, 0x4F])          # B = 264 - L, C = 280 - L
+    for n, y, a2 in ((0, 0x79, 0x7A), (1, 0x79, 0x7B), (2, 0x78, 0x7B), (3, 0x78, 0x7A)):
+        flip += bytes([0xED, 0x91, 0x34, n, y, 0xED, 0x92, 0x36, a2, 0xED, 0x92, 0x37])
+    return head + bytes([0x28, len(plain) + 2]) + plain + bytes([0x18, len(flip)]) + bytes(flip) + \
+        bytes([0xE1, 0xD1, 0xC1, 0xF1])
+
+
+def _wrap_box(org, box_cont, box_var):
+    """The box clear's first instruction (LD A,(box_var)), then the box clear: sprites off only when the box's cleared
+    bytes (its rows through the row table, its byte columns) meet the 32 x 32 sprite box of the last plot, as the
+    original's box covers Dizzy only there. 125 bytes at org."""
+    sx, st = STORE, STORE + 1
+    ypix = org + 103
+    c = [0xC5, 0xD5, 0xE5, 0x3A, BOX_Y & 255, BOX_Y >> 8, 0xC6, 0x10, 0x6F, 0x26, 0x00, 0x29,
+                   0x11, ROWTAB & 255, ROWTAB >> 8, 0x19, 0xE5, 0xCD, ypix & 255, ypix >> 8, 0x47, 0xE1,
+                   0x3A, BOX_ROWS & 255, BOX_ROWS >> 8, 0x3D, 0x5F, 0x16, 0x00, 0xEB, 0x29, 0x19,
+                   0xCD, ypix & 255, ypix >> 8, 0x4F,                  # B, C = the box's first and last screen rows
+                   0x78, 0xB9, 0x38, 0x02, 0x41, 0x4F,                 # B = top, C = bottom
+                   0x3A, st & 255, st >> 8, 0x57,                      # D = Dizzy's top row
+                   0x79, 0xBA, 0x38, None,                             # bottom < D: clear
+                   0x7A, 0xC6, 0x1F, 0xB8, 0x38, None,                 # D + 31 < top: clear
+                   0x3A, box_var & 255, box_var >> 8, 0xC6, 0x04, 0xCB, 0x3F, 0x47,   # B = the box's first byte column
+                   0x3A, sx & 255, sx >> 8, 0x5F, 0xCB, 0x3F, 0x57,    # D = Dizzy's first byte column
+                   0x7B, 0xE6, 0x01, 0xC6, 0x03, 0x82,                 # A = his last
+                   0xB8, 0x38, None,                                   # last < B: clear
+                   0x3A, BOX_BYTES & 255, BOX_BYTES >> 8, 0x3D, 0x80, 0x38, 0x03,   # the box's last column (past 255: met)
+                   0xBA, 0x38, None,                                   # box last < D: clear
+                   0xED, 0x91, 0x15, 0x00,                             # met: sprites off (Dean's T_BOX)
+                   0xE1, 0xD1, 0xC1, 0x3A, box_var & 255, box_var >> 8, 0xC3, box_cont & 255, box_cont >> 8]
+    keep = len(c) - 9
+    for i, b in enumerate(c):
+        if b is None:
+            c[i] = keep - (i + 1)
+    assert len(c) == 103
+    return bytes(c) + bytes([0x5E, 0x23, 0x56, 0x7B, 0xE6, 0xE0, 0x0F, 0x0F, 0x5F, 0x7A, 0xE6, 0x07, 0xB3, 0x5F,
+                0x7A, 0xE6, 0x18, 0x07, 0x07, 0x07, 0xB3, 0xC9])   # ypix: (HL) a screen address -> A its row
+
 
 class FwdPatch128(B.TidPatch):
     name = 'Fantasy World Dizzy 128K: Dizzy hardware sprite (Dean\'s generic TID build; plot hook at 28 MHz)'
 
-    def __init__(self, prof):
+    def __init__(self, prof, fix=None):
         super().__init__(prof, 'altrom', 0x5B00)
+        self.fix = os.environ.get(V15_ENV) == '1' if fix is None else fix   # off: the v1.4 layout, byte-identical
         self.uses_printer_buffer = False
         if bytes(self.code[JP_PLOTTER:JP_PLOTTER + 3]) != b'\xC3' + B._w(prof['plotter']):
             raise ValueError("Dean's slot1 template: T_PLOT does not end JP plotter at offset %d" % JP_PLOTTER)
@@ -87,7 +151,9 @@ class FwdPatch128(B.TidPatch):
             cur = bytes(ram[a - 0x4000:a - 0x4000 + len(old)])
             if cur != old:
                 raise ValueError('unexpected code at %d (%s, expected %s)' % (a, cur.hex(), old.hex()))
-        self.max_tail = LATCH - 0x5B00
+        self.max_tail = (STORE if self.fix else LATCH) - 0x5B00
+        if self.fix and bytes(ram[self.prof['box'] - 0x4000:self.prof['box'] - 0x4000 + len(BOX_CODE)]) != BOX_CODE:
+            raise ValueError('the box clear at %d is not the one the box hook reads (rows, width, top row)' % self.prof['box'])
         pats, table, n = patterns_for(lambda a: ram[a - 0x4000], self.prof['frame_table'], self.prof['frame_base'])
         self.frames = S.read_frames(lambda a: ram[a - 0x4000])
         self.colours = DS.tid_build(self.frames, DS.tid_raws(lambda a: ram[a - 0x4000], self.prof['frame_table'],
@@ -98,14 +164,19 @@ class FwdPatch128(B.TidPatch):
         self.table = table
         org = B.T['slot1']['org']
         w_plot = org + len(self.code) + len(table)
-        w_exit = w_plot + 27
+        fix = _wrap_fix() if self.fix else b''
+        w_exit = w_plot + 27 + len(fix)
+        w_box = w_exit + 11
         code = bytearray(self.code)
-        code[JP_PLOTTER + 1:JP_PLOTTER + 3] = B._w(w_exit)          # Dean's T_PLOT ends in the speed restore
+        code[JP_PLOTTER + 1:JP_PLOTTER + 3] = B._w(w_plot + 27)     # Dean's T_PLOT ends in the fix (v1.5), the restore
         self.code = bytes(code)
         self.w_plot, self.w_exit = w_plot, w_exit
-        self.wrap = _wrap_plot(self.syms['T_PLOT']) + _wrap_exit(self.prof['plotter'])
-        site = self.prof['plot_site']
-        self.sites = [(a, old, (bytes([new[0]]) + B._w(w_plot)) if a == site else new) for a, old, new in self.sites]
+        self.wrap = _wrap_plot(self.syms['T_PLOT']) + fix + _wrap_exit(self.prof['plotter'])
+        if self.fix:
+            self.wrap += _wrap_box(w_box, self.prof['box_cont'], self.prof['box_var'])
+        site, box = self.prof['plot_site'], self.prof['box'] if self.fix else None
+        self.sites = [(a, old, (bytes([new[0]]) + B._w(w_plot)) if a == site else
+                       (b'\xC3' + B._w(w_box)) if a == box else new) for a, old, new in self.sites]
         for a, old, new in self.sites:
             ram[a - 0x4000:a - 0x4000 + len(new)] = new
         self.page, regblock, self.altrom = B.altrom_image(B.rom48(), org, self.code + table + self.wrap)
@@ -138,7 +209,7 @@ def verify(prof, patch, rzx_path, stop=None, collect=0):
     undo buffer, the exit speed. collect: states kept per kind (clock matrix). -> dict."""
     import skoolkit.rzxplay as rzxplay
     from skoolkit.simulator import Simulator
-    from .verify import _M, _ypix, REGS
+    from .verify import _M, REGS
     from .analyse import classify, apply_write
     U = prof['undo_buffer']
     lo, hi = prof['plotter'], prof['eraser'] + 53
@@ -161,37 +232,10 @@ def verify(prof, patch, rzx_path, stop=None, collect=0):
         _count_paging(m, paged)
 
     def sprite_px(m):
-        out = {}
-        if not (m.nr.get(0x15, 0) & 1):
-            return out
-        for sp in range(4):
-            a = m.attrs[sp]
-            if not a[3] & 0x80:
-                continue
-            x = a[0] | ((a[2] & 1) << 8)
-            y = a[1]
-            p = ((a[3] & 0x3F) << 1) | ((a[4] >> 6) & 1)
-            pat = pats[p * 128:(p + 1) * 128]
-            for yy in range(16):
-                for xx in range(16):
-                    b = pat[yy * 8 + xx // 2]
-                    c = (b >> 4) if xx % 2 == 0 else (b & 15)
-                    if c:
-                        out[(x + xx - 32, y + yy - 32)] = c
-        return out
-
-    def undo_px(mem):
-        col, h, ptr = mem[U], mem[U + 1], mem[U + 2] | mem[U + 3] << 8
-        d = {}
-        for r in range(h):
-            row = mem[ptr + 2 * r] | mem[ptr + 2 * r + 1] << 8
-            for k in range(4):
-                v = mem[U + 4 + 4 * r + k]
-                if v:
-                    d[row + col + k] = d.get(row + col + k, 0) ^ v
-        return d
+        return _sprite_px(m, pats)
 
     def check(kind, snap, R, pc):
+        pre_vis, pre_attrs = st['nr15'] & 1, st['attrs']
         ret_pc, ret_sp = _ret(kind, snap, R)
         if kind == 'isr' and not st['applied']:
             stats['isr: hide path (Dizzy erased, not yet plotted)'] += 1
@@ -205,7 +249,7 @@ def verify(prof, patch, rzx_path, stop=None, collect=0):
         A.load(snap, regs)
         A.mem.P = list(P0)
         Bm.load(snap, regs)
-        _patched(Bm, sites, page, st['applied'], P0, st['nr15'], st['attrs'])
+        _patched(Bm, sites, page, st['applied'], P0, st['nr15'], st['attrs'], st.get('store'))
         p0 = paged[0]
         A.run(ret_pc, ret_sp)
         Bm.run(ret_pc, ret_sp)
@@ -230,22 +274,14 @@ def verify(prof, patch, rzx_path, stop=None, collect=0):
         st['applied'] = Bm.nr.get(0x7F, 0)
         st['nr15'] = Bm.nr.get(0x15, 0)
         st['attrs'] = {k: list(v) for k, v in Bm.attrs.items()}
+        if patch.fix:
+            st['store'] = list(Bm.mem[STORE:STORE + 2])
         vis = bool(st['nr15'] & 1)
         if kind == 'plot':
-            sp = sprite_px(Bm)
-            miss = wrong = 0
-            for a, v in undo_px(A.mem).items():
-                y = _ypix(a)
-                x0 = (a & 31) * 8
-                for bit in range(8):
-                    if (v >> (7 - bit)) & 1 and (x0 + bit, y) not in sp:
-                        miss += 1
-            for (x, y), c in sp.items():
-                a = 0x4000 | ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | (x >> 3)
-                if not (0 <= x < 256 and 0 <= y < 192) or ((A.mem[a] >> (7 - (x & 7))) & 1) != (1 if c == 2 else 0) or c == 9:
-                    wrong += 1
-            stats['sprite pixel-perfect' if not (miss or wrong) else 'SPRITE PIXEL MISMATCH'] += 1
-        elif kind in ('box', 'wipe'):
+            stats['sprite pixel-perfect' if _plot_px_ok(A, Bm, U, pats) else 'SPRITE PIXEL MISMATCH'] += 1
+        elif kind == 'box':
+            stats[_box_verdict(snap, Bm, pre_vis, pre_attrs, pats)] += 1
+        elif kind == 'wipe':
             stats[kind + (' hides sprite' if not vis else ' LEAVES SPRITE VISIBLE')] += 1
         elif kind == 'isr' and not st['applied'] and vis:
             stats['ISR: SPRITE VISIBLE WHILE ERASED'] += 1
@@ -353,7 +389,7 @@ def _code_list(mem, get, pc):
     return _CODE
 
 
-def _patched(Bm, sites, page, applied, P0, nr15, attrs):
+def _patched(Bm, sites, page, applied, P0, nr15, attrs, store=None):
     for a, new in sites:
         list.__setitem__(Bm.mem, slice(a, a + len(new)), list(new))
     list.__setitem__(Bm.mem, slice(0x2000, 0x4000), page)
@@ -361,7 +397,103 @@ def _patched(Bm, sites, page, applied, P0, nr15, attrs):
     list.__setitem__(Bm.mem, slice(0x4000, 0x5800), P0)
     Bm.nr[0x15] = nr15
     Bm.attrs = collections.defaultdict(lambda: [0] * 5, {k: list(v) for k, v in attrs.items()})
+    if store is not None:                       # the plot hook's X and top row (printer buffer: the patched run's own)
+        list.__setitem__(Bm.mem, slice(STORE, STORE + 2), list(store))
     return Bm
+
+
+def _sprite_px(m, pats):
+    """The four sprites' opaque pixels {(x, y): colour}, with the X and Y mirror bits (attribute 2 bits 3, 2)."""
+    out = {}
+    if not (m.nr.get(0x15, 0) & 1):
+        return out
+    for sp in range(4):
+        a = m.attrs[sp]
+        if not a[3] & 0x80:
+            continue
+        x = a[0] | ((a[2] & 1) << 8)
+        y = a[1]
+        xm, ym = a[2] & 8, a[2] & 4
+        p = ((a[3] & 0x3F) << 1) | ((a[4] >> 6) & 1)
+        pat = pats[p * 128:(p + 1) * 128]
+        for yy in range(16):
+            for xx in range(16):
+                sx, sy = (15 - xx) if xm else xx, (15 - yy) if ym else yy
+                b = pat[sy * 8 + sx // 2]
+                c = (b >> 4) if sx % 2 == 0 else (b & 15)
+                if c:
+                    out[(x + xx - 32, y + yy - 32)] = c
+    return out
+
+
+def _undo_px(mem, U):
+    """The original plot's pixels {screen byte: bits} from its undo buffer (rows through the row table it used)."""
+    col, h, ptr = mem[U], mem[U + 1], mem[U + 2] | mem[U + 3] << 8
+    d = {}
+    for r in range(h):
+        row = mem[ptr + 2 * r] | mem[ptr + 2 * r + 1] << 8
+        for k in range(4):
+            v = mem[U + 4 + 4 * r + k]
+            if v:
+                d[row + col + k] = d.get(row + col + k, 0) ^ v
+    return d
+
+
+def _saddr(x, y):
+    return 0x4000 | ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | (x >> 3)
+
+
+def _plot_px_ok(A, Bm, U, pats):
+    """Every pixel the original plot drew is a sprite pixel, and every sprite pixel is the original's (ink on a set bit,
+    black on a clear one)."""
+    from .verify import _ypix
+    sp = _sprite_px(Bm, pats)
+    for a, v in _undo_px(A.mem, U).items():
+        y, x0 = _ypix(a), (a & 31) * 8
+        for bit in range(8):
+            if (v >> (7 - bit)) & 1 and (x0 + bit, y) not in sp:
+                return False
+    for (x, y), c in sp.items():
+        if not (0 <= x < 256 and 0 <= y < 192) or c == 9 or \
+                ((A.mem[_saddr(x, y)] >> (7 - (x & 7))) & 1) != (1 if c == 2 else 0):
+            return False
+    return True
+
+
+def _box_cells(mem):
+    """The screen bytes the box clear 0xF387 zeroes: its rows through the row table, its byte columns."""
+    r0, n = (mem[BOX_Y] + 16) & 255, mem[BOX_ROWS] or 256
+    c0, w = ((mem[BOX_Y - 1] + 4) & 255) >> 1, mem[BOX_BYTES] or 256
+    out = set()
+    for i in range(n):
+        t = ROWTAB + 2 * (r0 + i)
+        a = (mem[t] | mem[t + 1] << 8) + c0
+        out.update((a + j) & 0xFFFF for j in range(w))
+    return out
+
+
+def _rect_cells(attrs):
+    """The screen bytes under the last plot's 32 x 32 sprite box (all four sprites' 16 x 16 places, shown or not: the
+    box hook's rule, as it keeps only X and the top row)."""
+    out = set()
+    for sp in range(4):
+        a = attrs.get(sp, [0] * 5)
+        x, y = (a[0] | ((a[2] & 1) << 8)) - 32, a[1] - 32
+        out.update(_saddr(x + xx, y + yy) for yy in range(16) for xx in range(16)
+                   if 0 <= x + xx < 256 and 0 <= y + yy < 192)
+    return out
+
+
+def _box_verdict(snap, Bm, pre_vis, pre_attrs, pats):
+    """A box over Dizzy hides him (the original's box covers him there); a box clear of his sprite box keeps him."""
+    cells = _box_cells(snap)
+    if Bm.nr.get(0x15, 0) & 1:
+        if any(_saddr(x, y) in cells for x, y in _sprite_px(Bm, pats) if 0 <= x < 256 and 0 <= y < 192):
+            return 'box LEAVES SPRITE VISIBLE over the box'
+        return 'box keeps sprite (clear of the box)' if pre_vis else 'box: sprites already off'
+    if pre_vis and not (_rect_cells(pre_attrs) & cells):
+        return 'box hide MISMATCH (Dizzy clear of the box: the original keeps him)'
+    return 'box hides sprite' if pre_vis else 'box: sprites already off'
 
 
 # ---------------------------------------------------------------------------------------------
@@ -420,6 +552,99 @@ def unit_tests(patch, states):
     caught = sum(v for k, v in cn.items() if k.endswith('!'))
     c['negative control forced 3.5 MHz exit caught' if caught else 'negative control forced 3.5 MHz exit not caught!'] += caught or 1
     return c
+
+
+FLIP = 0xF879               # the game's row-table reversal (its own code runs on the captured state)
+
+
+def _run_from(m, pc, regs, ret_pc, ret_sp):
+    m.R[:] = regs
+    m.R[24] = pc
+    m.run(ret_pc, ret_sp)
+
+
+def v15_cases(prof, patch, states):
+    """The paths no recording reaches (the replays stay in the castle): from each captured plot state, the game's own
+    0xF879 reverses the row table (the upside-down world) and the original plotter draws Dizzy at several X and Y
+    through it, against the patched plot's sprites (every pixel, both ways); from each captured box state, a sprite
+    plotted clear of the box (kept) and over it (hidden), in both worlds. -> Counter (keys ending '!' fail)."""
+    from .verify import _M
+    U = prof['undo_buffer']
+    sites = [(a, new) for a, old, new in patch.sites]
+    page = list(patch.page)
+    pats = DS.kinds(patch, patch.extra_banks[11])
+    c = collections.Counter()
+    plots = [s for s in states if s[0] == 'plot']
+    boxes = [s for s in states if s[0] == 'box']
+
+    def world(snap, regs, flip):
+        if not flip:
+            return list(snap)
+        m = _M(False, [0] * 8192)
+        m.load(snap, regs)
+        sp = (regs[12] - 64) & 0xFFFF
+        list.__setitem__(m.mem, slice(sp, sp + 2), [0, 0])       # RET to 0
+        r = list(regs)
+        r[12] = sp
+        _run_from(m, FLIP, r, 0, (sp + 2) & 0xFFFF)
+        mem = list(m.mem)
+        if (mem[FLIP_ROW], mem[0xF942] & 1) != (FLIP_HI, 1):
+            raise ValueError('0xF879 did not reverse the row table')
+        return mem
+
+    def plot(s, e, l, flip):
+        _, _, snap, regs, P0, applied, nr15, attrs = s
+        mem = world(snap, regs, flip)
+        r = list(regs)
+        r[5], r[7] = e, l
+        ret_pc, ret_sp = _ret('plot', mem, r)
+        A, Bm = _M(False, [0] * 8192), _M(False, [0] * 8192)
+        A.load(mem, r)
+        Bm.load(mem, r)
+        _patched(Bm, sites, page, applied, P0, nr15, attrs)
+        A.run(ret_pc, ret_sp)
+        Bm.run(ret_pc, ret_sp)
+        return A, Bm
+
+    for s in plots:
+        for flip in (False, True):
+            for e in (6, 30, 54):                        # 54: the right sprites past x 255 (X8)
+                for l in (88, 132, 176):                 # his 32 rows inside the reversed band 48-183
+                    A, Bm = plot(s, e, l, flip)
+                    ok = _plot_px_ok(A, Bm, U, pats)
+                    c['%s plot pixel-perfect' % ('upside-down' if flip else 'plain') if ok else
+                      '%s PLOT SPRITE PIXEL MISMATCH!' % ('UPSIDE-DOWN' if flip else 'PLAIN')] += 1
+    for b in boxes:
+        snap, regs, P0 = b[2], b[3], b[4]
+        cells = _box_cells(snap)
+        ret_pc, ret_sp = _ret('box', snap, regs)
+        for flip in (False, True):
+            got = {'clear of': 0, 'over': 0}
+            for e in range(2, 58, 4):
+                for l in range(64, 184, 8):
+                    _, Pm = plot(plots[0], e, l, flip)
+                    at = {k: list(v) for k, v in Pm.attrs.items()}
+                    want = 'over' if _rect_cells(at) & cells else 'clear of'
+                    if got[want] >= 3:
+                        continue
+                    got[want] += 1
+                    Bm = _M(False, [0] * 8192)
+                    Bm.load(snap, regs)
+                    _patched(Bm, sites, page, 1, P0, 1, at, list(Pm.mem[STORE:STORE + 2]) if patch.fix else None)
+                    Bm.run(ret_pc, ret_sp)
+                    v = _box_verdict(snap, Bm, 1, at, pats)
+                    good = v == ('box keeps sprite (clear of the box)' if want == 'clear of' else 'box hides sprite')
+                    c['box %s Dizzy (%s world): %s%s' % (want, 'upside-down' if flip else 'plain',
+                                                           v, '' if good else '!')] += 1
+    return c
+
+
+def v15_negative(prof, z80):
+    """The v1.4 layout of the same build (Dean's plot and box hooks unchanged) on v15_cases: it must fail."""
+    from . import z80tonex as zt
+    old = FwdPatch128(prof, fix=False)
+    old.apply(zt.Z80Snapshot(z80))
+    return old
 
 
 def negatives(patch):
@@ -537,6 +762,17 @@ def auto(a, z80, name, out, say):
                 'restore) caught at %d cases -> %s' % (len(sts), ', '.join('0x%04X' % x for x in sts), cm['cases'],
                                                                  'PASS' if not badc else 'FAIL %s' % badc, c2,
                                                                  'DETECTED' if c2 else 'NOT DETECTED!'))
+        if states and patch.fix:
+            v = v15_cases(prof, patch, states)
+            vn = v15_cases(prof, v15_negative(prof, z80), states)
+            bad15 = {k: x for k, x in v.items() if k.endswith('!')}
+            nf = sum(x for k, x in vn.items() if k.startswith('UPSIDE-DOWN') and k.endswith('!'))
+            nb = sum(x for k, x in vn.items() if k.startswith('box clear') and k.endswith('!'))
+            ok = ok and not bad15 and nf > 0 and nb > 0
+            say('Unit v1.5 : %s -> %s; negative "the v1.4 hooks": upside-down plot caught at %d cases, box clear of '
+                'Dizzy caught at %d cases -> %s' % (', '.join('%s %d' % kv for kv in sorted(v.items())),
+                                                    'PASS' if not bad15 else 'FAIL', nf, nb,
+                                                    'DETECTED' if nf and nb else 'NOT DETECTED!'))
     if patch.l2 and a.rzx:                                         # the Layer 2 colour surface (tid_layer2)
         ok = TL.check(say, patch, a.rzx, getattr(a, 'quick', None)) and ok
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
@@ -555,16 +791,28 @@ TID_SPEC = {'title': 'Fantasy World Dizzy', 'frames': ('tid', 57183, 57261, 39),
 # The v1.4 Enhanced build (rework v14_enhanced) colours every object image too (nexclash/tid_layer2.py): its hook bank
 # also holds the colour stubs, and its object images' colours are in their own banks; v13_enhanced's builds still read.
 TID_SPEC_L2 = dict(TID_SPEC, fixed=('26b4d0b453226754a49256bd7f6f1b1a', {12: []}))
-RECOLOUR = {'game': 'fantasy_world_dizzy', 'rework': 'v14_enhanced', 'rework_outputs': ('sprites',), 'outputs': (),
+# v1.5 (rework v15_enhanced): the same hook bank plus the upside-down plot and the box test (V15_ENV); the v1.4 builds
+# still read.
+TID_SPEC_L2_V15 = dict(TID_SPEC, fixed=('b09b0e5e7ebd9ba9a7c8160cfed3262f', {12: []}))
+RECOLOUR = {'game': 'fantasy_world_dizzy', 'rework': 'v15_enhanced', 'rework_outputs': ('sprites',), 'outputs': (),
             'colours': 'docs/profiles/fantasy_world_dizzy_colours.json', 'clear': False, 'note': DSH.NOTE,
             'default_hint': DSH.HINT}
 
 
+def _l2_spec(nex):
+    """The Layer 2 Enhanced spec whose hook bank this build holds (v1.5, else v1.4: its error names the mismatch)."""
+    try:
+        DSH.Tid(nex, TID_SPEC_L2_V15)
+        return TID_SPEC_L2_V15
+    except ValueError:
+        return TID_SPEC_L2
+
+
 def recolour(nex, cmap):
     """The Enhanced build + a colour map -> (new .nex, info): Dizzy's patterns (bank 11), table and upload count; on a
-    v1.4 build also the object images' colour banks."""
+    v1.4 or v1.5 build also the object images' colour banks."""
     if TL.is_l2(nex, 'fwd'):
-        return DSH.l2_recolour(nex, TID_SPEC_L2, 'fwd', cmap)
+        return DSH.l2_recolour(nex, _l2_spec(nex), 'fwd', cmap)
     return DSH.Tid(nex, TID_SPEC).recolour(cmap)
 
 
@@ -574,9 +822,9 @@ def colour_identity(peek):
 
 def default_map_for_nex(nex):
     if TL.is_l2(nex, 'fwd'):
-        return DSH.l2_spec_map(nex, TID_SPEC_L2, 'fwd')
+        return DSH.l2_spec_map(nex, _l2_spec(nex), 'fwd')
     return DSH.Tid(nex, TID_SPEC).build_map()
 
 
 def check_sheet(nex, layout):
-    DSH.Tid(nex, TID_SPEC_L2 if TL.is_l2(nex, 'fwd') else TID_SPEC).check_sheet(layout)
+    DSH.Tid(nex, _l2_spec(nex) if TL.is_l2(nex, 'fwd') else TID_SPEC).check_sheet(layout)

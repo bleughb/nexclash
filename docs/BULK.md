@@ -6,8 +6,9 @@ design stops.
 | | single (the default) | bulk |
 |---|---|---|
 | A1 design | the user's `- Approved: YYYY-MM-DD, <words>` line for this game | the owner's standing answers file; anything it does not cover parks the game |
-| B2 look | the user's `- Look: YYYY-MM-DD, <words>` line | automatic picture checks; a pass is "look owed", a fail parks |
-| hand-in (B3), merge | as before | refused while the look is owed |
+| B2 pace | a report | below the 0.95 minimum: the run makes the hooks faster itself (pace fix step), never a question |
+| B2 look | the user's `- Look: YYYY-MM-DD, <words>` line | judged by the agent (checklist a-g); a failing item is a counted fault the run fixes, never a park; a pass is `- Look: agent-judged ...` and "look owed" |
+| B3 (hand-in or stamp), merge | as before | B3 waits (exit 5) for the owner's own `- Look:` line; a failing one sends the run back to B2 |
 
 A game's own `Approved:` or `Look:` line always wins, in either mode.
 
@@ -19,6 +20,8 @@ A game's own `Approved:` or `Look:` line always wins, in either mode.
 
 `check` exits 4 when a bulk game parks on a question (not a fail, no attempt spent); the question is in FOLDER/QUESTIONS.md.
 The owner answers it; then `unpark --reason ... --user-words "..."`, or a dated `Approved:` / `Look:` line in the notes.
+A stage that passed wrongly (e.g. on a stale build) runs again after `back --to STAGE --reason "..."` (journaled; never
+by editing RUN.json). B2 step 0 (merge origin/main) cannot run offline: skip it, say so in RESUME.md; B3 does it.
 
 ## The standing answers file
 
@@ -26,12 +29,14 @@ Written by the owner, in their words, dated. The runner never writes or changes 
 
     - Standing answers: 2026-12-19, <words, read as an A1 answer: "defaults", or "defaults, change 4 to ...">
     - Effects: <bullets, explosions, beams: what to do>
-    - See-through: <solid or see-through>
+    - See-through: <not read per game since 2026-12-21: solid is the default, see-through a per-game A1 setting, below>
     - Outlines: <no | yes, ...>              (no line: no outline pixels allowed)
     - Colour differs: <a figure whose data colour differs from its on-screen colour>
     - Colour none: <a figure with no colour of its own>
     - Unconvertible: <what the hooks cannot convert>
-    - Pace threshold: 0.90                  (the least converted / original pass ratio; default 0.90)
+    - Pace threshold: 0.95                  (the least converted / original pass ratio; 0.95 is the minimum and the default)
+    - Controls: <e.g. the game's own keys>   (A0: no key the machine tried did anything; no question, its keys stand)
+    - Conversion adds: <e.g. SD save, pause menu, speed option>   (A0: no clash measured; a "not suitable" Decision is rewritten as a conversion)
 
 A key with no line has no standing answer: a game that needs it parks.
 
@@ -39,32 +44,103 @@ A key with no line has no standing answer: a game that needs it parks.
 
 The Patch plan names the "always ask" items of A1 step 3 this game has: `- Design asks: none`, or e.g.
 `- Design asks: effects, see-through, other: <text>`. A1 parks when an item has no standing answer, for any `other:` text, for any
-`- Question: <text>` line, when the Observations or the plan mention bullets, explosions, beams, outlines or see-through figures
-that `Design asks` leaves out, and for a `- Default N: not covered` line. A pass writes
-`- Approved by standing answers of DATE (sha256 ...): <words>` in place of the template's `Approved:` line; it is never an
+`- Question: <text>` line, when the Observations or the plan mention bullets, explosions, beams or outlines
+that `Design asks` leaves out (not a negated one: "no bullets", "outline-free"; nor a card id or a `Rejected:` part), and for a `- Default N: not covered` line. A pass writes
+`- Approved by standing answers of DATE (sha256 ...): <words>` at the end of the Patch plan (or in place of an `Approved: <...>` line); it is never an
 `Approved:` line of the user.
 
 ## The bulk look (B2)
 
-The notes need `- Pace start: <keys>` (the keys that start a game); without it B2 parks with "start keys needed". The plain
-build (or the original snapshot) and the sprite build run the same frames with the same keys (the pace start and held keys, not
-the recording) in the toolkit's simulator; four moments are compared. The pace ratio is the simulator's; where it cannot measure
+B2 runs these steps in order. A dry run (`python tools/runner.py -d FOLDER dryrun`, free) first: after the notes' `- Pace start:`
+keys (`SPACE then ENTER`, `K:FIRE then 0` for Kempston fire, or `5-9:ENTER; 40-47:ENTER`) the `- Pace pass:` address (0xA432
+or A432) must run often on the original, and later on the build. A missing line or a failed dry run is a FAIL with its reason
+(fix the notes; no attempt, no park); `--start`, `--keys`, `--pass` try other values. After the verify runs, FOLDER/out gets
+their build (this checkout's, checked against the record's MD5s; a build made with `--nex` gives `*_sprites.nex`): the pace and
+the look never use an older build. The plain build (or the original snapshot) and the sprite build run with the same keys
+(the pace start and held keys, not the recording) in the toolkit's simulator; four moments are compared, the sprite build's taken when it has run the pass
+address as often as the original had (game progress, not the frame: a slower build is not on another screen), then the
+frame nearest the original's screen within frames/20 (attributes only; the sprites are judged as they are). The pace ratio is the simulator's; where it cannot measure
 (128K snapshots, a build that starts the DMA) the step before the look runs the emulator meter (`python -m nexclash.pace`,
 headless JNext: `$NEXCLASH_JNEXT` or jnext on PATH, `$NEXCLASH_JNEXT_CARD`; docs/CHECKS.md) on the sprite build against the
 original, keyed to the `Pace pass` probe (none: its detector), and takes the worst of the whole run and its quiet and busy
-thirds (FOLDER/pace/emulator.json). It parks when: an after colour is not a Spectrum colour the before picture of that moment
-shows; a figure has outline pixels the answers did not ask for; the rooms differ or change at other moments; the pace ratio is
-below the threshold, or neither the simulator nor the emulator gave one; no sprite was ever shown. A pass adds
-`- Look owed: DATE, ...` to the notes. The pictures (FOLDER/look/bulk_m*_before.png, _after.png, _flip.gif) wait for the owner's
+thirds (FOLDER/pace/emulator.json). The look and pace use the same start (`Pace start`, else the run's `--start-key`); the four
+moments come after the start schedule ends (`20-700:1` holds 1 to frame 700: no moment falls on the menu).
+
+Pace fix (before the look): a pace below the 0.95 minimum FAILs with the FOLDER/pace/PACE.txt correction plan (the hooks at
+28 MHz, routine-level pace windows padded to the original's time, caches; the overall frame timing kept); not counted, no
+question. The verify rebuilds and the pace is measured again. After two builds still short, `- Speed revisit:` records the
+pace and the run goes on to the look. Above 1.02 stays a `Runs fast` flag only.
+
+The look's checklist (`bulkmode.LOOK_ITEMS`), measured at every moment; a failing item is a counted fault (the stage's attempts):
+a it reached play; b the same room or area (figure cells left out); c every figure a sprite, solid inside its mask (no
+transparent pixel enclosed by a figure; a surround only where the figure would not stand out, `bulkmode.missing_surround`:
+a figure whose ink is the paper's own colour, or whose ink meets its own colour over more than a tenth of its edge (the
+paper, or scenery ink or a sprite where the original shows another colour: the original's mask kept them apart), needs the
+game's own mask surround in the paper colour, or with no mask a 1-pixel outline from the shape, `nexclash/figoutline.outline`;
+ink against a contrasting colour needs none, and touching the same colour where the original does too is the original's
+look; a game set `- See-through: yes: <evidence>` in its Patch plan instead has the pixels
+through its figures show what the original shows), no other outline the answers did not ask for; d the front figure hides the back
+one in the original's order (where two sprites overlap, the original's pixel says which is in front); e no sprite where the
+original shows no ink (a figure over its own game's ink on the build's screen is no left-over: the moments are out of step
+after a game-flow shift, so it is judged against the build's own screen and listed as a `LOOK NOTE`; a stale sprite has no
+ink of its game under it and still fails); f sprite colours stand out from the paper behind them and are colours the original shows; g the HUD
+and scenery unchanged (cells away from the figures). Item a also fails when: the sprite build
+never reaches a moment's game progress (twice the frames); neither the simulator nor
+the emulator gave a pace; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
+is needed; no sprite or room fault is reported then); no sprite was ever shown (when the before side never ran the `Pace pass`, the reason names the start keys:
+a notes fix). When the rooms differ, the original runs again at other interrupt phases (timing-random games) first.
+The emulator meter runs again for another build; a run without the emulator is not kept. When the checklist passes, the
+agent looks at each moment's pictures and writes `- Look moment K: <what it sees>` (K = 1..4; "fault: ..." is a fault; the
+lines of an earlier build do not count). A pass adds `- Look: agent-judged DATE, checklist a-g passed ...; defer-to-owner`
+(below an owner's look, as a machine recording is below a human one; the owner may overturn it) and `- Look owed: DATE, ...`.
+
+B3 (not the default next step: a beta release follows B2; B3 is the optional upgrade to the full-recording proof) waits for
+the owner: `next` and `check` at B3 exit 5 ("waiting for the owner's look: <pictures>"; no park, no fail, no
+attempt: move on to another game) until the notes hold the owner's `- Look: YYYY-MM-DD, <their words>`. Words that start with
+"fail", "no", "wrong", "not ok" or "redo" send the run back to B2 with their words as the reason. A pace below 1.00 (a pass at 0.95 included) also writes `- Speed revisit: DATE, pace ...`
+to the notes and `speed_revisit` to RUN.json (listed by `status`): the hooks are to be made faster; 1.00 clears it. A ratio
+above 1.02 (faster than the original) breaks the overall timing rule but is not a fail: `- Runs fast: DATE, ratio ...` and
+`runs_fast` are written the same way. The pictures (FOLDER/look/bulk_m*_before.png, _after.png, _flip.gif) wait for the owner's
 batch look; `batch-report` writes `batch_report.md` (stage, result, reason, pace, cost from the journal and docs/kb/cost) and
 `batch_gallery.html` (every pair).
 
 In bulk mode every NEEDS HUMAN stop (exit 2, e.g. A0 asking for keys) is also written to FOLDER/QUESTIONS.md; the exit code is
 unchanged.
 
+## Check marks and the beta release
+
+Each game shows one check mark (owner, 2026-12-21): **gold** a person played it 100% (who, date, machine); **silver** a
+whole-recording replay passed, B3 (frames, how far the recording reaches; "no finish proof" when the record has none);
+**bronze** a brief test by a person (who, date); **beta** passed up to B2, not B3. The record field `mark` keeps a version
+history (version, date, build checksum, what changed, the mark that version earned and its evidence); the game shows the
+highest mark any version earned, with that version ("bronze (earned on v1.0)"). A new release carries it forward and does
+not restart at beta. It drops only on a **proven regression**: a fault in a newer release than the marked one, shown by a
+failing check or a dated owner or player report (`demote --proof`); then beta, with the proof, until a release with the fix
+is rechecked (a B3 pass, or `set`). A human mark (bronze, gold) never drops; the fault is listed with it. The field is written by `tools/marks.py` (`set`, `derive`, `version`, `demote`,
+`history`, `list`, `labels`) and by the runner (a B2 pass: that version earns beta; a B3 pass: silver), never by hand; it
+changes no digest. STATUS.md (column Mark), `docs/profiles/verified.json`, the `mark:` labels and the INF1 `mark=` line of
+the `.nxc` that `patch` writes show the shown mark. Gold comes only from the owner's own words, through `set`.
+
+Since 2026-12-21 a game's default release is **beta**, after B2: the stage close with the lessons in the shared files,
+the game PR on nexclash with its specnext files, and the `mark: beta` label (`python tools/marks.py release SLUG --beta
+--pr N --apply`; a B2 pass prints the line). B3 is optional: the upgrade to silver, gated on the owner's look, run later in
+bulk. `python tools/marks.py labels [--apply]` puts each game's mark label on its merged PR (`add-SLUG` branches).
+
 ## Limits, as built
+
+- A snapshot that is the recording's own start state may carry its author's patch (a trainer or POKE): give a clean dump
+  (`init`/`check --clean FILE`) and A0 lists the code bytes that differ; a `- Snapshot code:` notes line answers it.
 
 - Keys: the pictures use the pace start and held keys, not the recording; a game that needs a route to show its figures parks or passes on what those keys reach.
 - Sprites: the picture check draws anchor sprites only (no relative sprites, rotation or scaling) over the ULA in the standard colours.
-- Moments: four moments over the pace frames; a figure that appears only between them is not checked (the owner's batch look is).
+- Moments: four moments over the pace frames (aligned by the `Pace pass` count; without one, by frame); a figure that appears only between them is not checked (the owner's batch look is). After a game-flow shift (random numbers stirred by other timing) the build's moment is another game moment: item e then reads the build's own screen, which needs a build that still draws its figures on the ULA under the sprites.
+- Depth (item d) needs two sprites over the same pixels at a moment, and the moments aligned closely enough that the original's figures are at the same place; holes (item c) are enclosed pixels per 4-connected figure, so a hole open to the figure's edge is not seen.
 - No budget caps: the runner launches no agents and spends nothing; whoever drives it keeps its own limits.
+
+The figure outline is an NXC option (`nexclash/figoutline`) and its default follows contrast (owner, 2026-12-21: an outline
+only where it is needed). Where figures would not stand out (their ink meets the paper of its own colour, or scenery ink the
+original's mask keeps apart) the default build carries the paper-colour surround and the menu line `No figure outlines`, a
+display toggle that starts off, gives the build without it (`figoutline.toggle(<build without>)`). Where the figures already
+contrast with what is under them the default build has none and the menu line `Figure outlines`, off, gives the build with it
+(`figoutline.toggle_on(<build with>)`). The engine adds the entry to NAME_outputs.json "toggles" and says it in the A1 notes:
+`- Figure outline: mask|shape|none: <evidence>`. The bulk look measures the contrast itself; it reads no notes line for it.

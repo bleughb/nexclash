@@ -1,0 +1,35 @@
+{
+ "id": "lesson.xor-slot-leak-count-parity-first",
+ "kind": "pitfall",
+ "claim": "FAILURE: A full XOR figure table was blamed on other writers wiping figures; a parity count on the original found no wipe. The verifier skipped plots made by interrupts inside another hook, and the table was below the peak.",
+ "limit": "Warning: many toggles get no sprite. Probe: replay the original with a key set toggled per plot; count non-XOR writes inside open figures and the peak of open keys. Fix: size the table from the peak; verify plots nested in another hook.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "A bulk run: no non-XOR pixel write lands inside an open figure over the whole recording; the peak is 24 open figures; 304 of the first 9,219 toggles come from interrupts inside another hook's span.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/b_c_bill.md",
+   "text": "B1 blamed other pixel writers for a full XOR figure table; a parity count on the original found no wipe over the whole recording; the causes were skipped plots from interrupts inside another hook's span, a table below the peak of 24 open figures, and an entry with no shape.",
+   "quote": "a parity count on the original found no wipe over the whole recording",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "xor",
+  "figure table",
+  "slot",
+  "toggle",
+  "parity",
+  "nested interrupt",
+  "sprite leak"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

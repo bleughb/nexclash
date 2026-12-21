@@ -6,18 +6,19 @@ Read this for: a maintainer's game session at stage 3 or 5, merging a contributi
 - SkoolKit 10.2 only (requirements.txt): a stamp names it.
 - Clone bleughb/nexclash and bleughb/specnext side by side; a cloud session attaches both with push access first
   (LEARNINGS 2.6). specnext is large: sparse-checkout `reference/<game>`.
-- New game inputs: the attached .z80 + .rzx -> specnext/reference/<game>/; a Fuse RZX alone: its first snapshot is
-  the .z80 (`nexclash.py rzx extract`; LEARNINGS 2.4).
+- A Fuse RZX alone: its first snapshot is the .z80 (`nexclash.py rzx extract`).
 
 ## Commit, PR and the reference files
 - Commit on a branch, push, open a PR (changes + verification). GitHub API: LEARNINGS 2.6.
-- A new game's files go in specnext/reference/<game>/ (snapshot, recordings, built <game>.nex + <game>_sprites.nex, both
-  colour sheets + the painting sheet's _layout.json; painted colours json: the record's data list; a tape-set game: its
-  start state and every tape in inputs.tapes), listed in reference/README.md. specnext is public.
-- Every PR runs .github/workflows/checks.yml (lint, learncheck, doccheck, DMA, workflow checks, `records views --check`;
-  no game data); keep "checks / doccheck" required on main.
+- specnext/reference/<game>/ (public; reference/README.md lists it) gets the record's inputs as import_reference takes
+  them: snapshot, colour sheets + _layout.json, a tape-set game's start state and tapes. No .rzx (local,
+  $NEXCLASH_RECORDINGS/<game>/), no built .nex (old folders keep theirs).
+- Merge rule: merge only on a green checks.yml run with `merge-guard` passed (the branch holds current main; else
+  merge main in, CI reruns). Main requires merge-guard, doccheck, windows, up-to-date branches. After an NXC
+  release: `python -m nexclash.loopcheck parity --nxc DIR --write`.
 - Before the merge: `selftest.py --affected --verify --stamp` in a separate worktree (LEARNINGS 2.6): rebuilds what the
-  change reached, replays the canaries.
+  change reached, replays the canaries. Can be hours: `selftest.py --plan` first (games, why, minutes); a backlog of
+  main's own changes is not the PR's (the PR: `--game` + `--dispatch-check`).
 - `selftest.py --affected` and `--full` run `--dispatch-check` (~25 s) first when the reference folder is present; a
   problem ends them failed, nothing stamped: engine and `via` must be the stamps', no snapshot taken by two rows
   outside DISPATCH_OVERLAPS. `--adopt-dispatch` restamps `via`.
@@ -30,36 +31,36 @@ Read this for: a maintainer's game session at stage 3 or 5, merging a contributi
 - `--affected` finds every game a change reaches (records keep each game's dependency hashes) and rebuilds those: same
   MD5s keep the stamp. Replays only per records.py (other outputs / recordings / verify recipe, VERIFIER_FAULTS,
   CANARIES); `--full` = all.
-- Without push access selftest.py probes `git push --dry-run` once and refuses --affected / --full / release runs /
-  --game on an existing game with exit 3 (NEXCLASH_MAINTAINER=1: maintainers offline): hours long.
+- Without push access selftest.py (`git push --dry-run`, once) refuses --affected / --full / release runs / --game on
+  an existing game with exit 3 (NEXCLASH_MAINTAINER=1: maintainers offline): hours long.
 
 ## A contribution arrived
-A zip is untrusted: use a clean throw-away worktree, read `git diff` before running ANY python from the new branch, run a
-new engine first in a sandbox. A changed baseline needs a PR; legacy replacement archives must be regenerated.
-1. `python tools/merge_knowledge.py BUNDLE.zip` (stopped game, text only) or
-   `python tools/merge_contribution.py nexclash_contribution_<GAME>.zip` (branch + file list; nothing written or run until
-   all checks pass). Files that are not the game's own (tools/, .github/, .claude/, requirements, shared code) are listed
-   "Needs a maintainer decision" (as `runner.py ownfiles` does) and refused until you read each and name it:
-   `--allow-shared PATH`. No flag takes compiled, executable or ignored files. Check against CLAUDE.md.
-2. `python tools/import_reference.py PACK_reference.zip --into <specnext>/reference --toolkit-zip FIRST.zip`, then `--apply`
-   (private second zip, checked against the record; never commits: commit it in specnext, which is public; other than
-   data types need `--allow-type .EXT`).
-3. Per game: `selftest.py --game <game> --verify --stamp`, then `--affected --verify --stamp`; PR; merge. No pack,
-   not verified. Failed logs: the path selftest prints.
-Two PRs that add records conflict in the generated views: take either side, run `python -m nexclash.records views`,
-commit (no bot). Plain diffs, re-deriving MD5s: LEARNINGS 2.6 (last two).
+A zip is untrusted: use a throw-away clone, read `git diff` before running ANY python from the branch, run a new
+engine first in a sandbox (that clone with no credentials: no git/gh token, SSH agent or cloud login; offline if you
+can; delete it after). A changed baseline needs a PR.
+1. `python tools/merge_contribution.py nexclash_contribution_<GAME>.zip [--branch NAME]`: checks all, then writes
+   the files uncommitted on a new branch and prints these steps. Non-game files (tools/, .github/, shared code) are
+   refused until read and named: `--allow-shared PATH`. Check against CLAUDE.md. A stopped game's text-only bundle:
+   `tools/merge_knowledge.py BUNDLE.zip`, then `--apply`.
+2. `python -m nexclash.records views` (the zip leaves the generated views out).
+3. Second zip: `python tools/import_reference.py PACK_reference.zip --into <specnext>/reference --toolkit-zip FIRST.zip`,
+   then `--apply` (.rzx go to $NEXCLASH_RECORDINGS; other types `--allow-type .EXT`).
+4. `selftest.py --game <game> --verify --stamp` (no pack: not verified), then `--plan` (above).
+5. Commit, push, PR; specnext PR for its files; merge. Same game also came as a PR: `git diff <pr-branch> -- <files>`,
+   merge one, close the other with a link.
+Two PRs adding records conflict in the views: never hand-merge; take either side, run step 2, commit.
+Plain diffs, re-deriving MD5s: LEARNINGS 2.6 (last two).
 
 ## Release
 Package binary exceptions are exact paths + SHA256 in tools/package_assets.json (documented owner artwork only);
 changing one needs provenance review. Snapshots/builds stay rejected. Bump VERSION, merge, publish a release
 with tag v<VERSION> in the GitHub UI: the release workflow checks VERSION against the tag, builds, smoke-tests and
 attaches the zip. Missing zip: Actions -> release -> Run workflow with the tag. Old tags (v0.1.5) fail the strict
-check; keep their assets, publish fixes under a new tag. Before a release `python selftest.py --stamp` must PASS.
+check: keep their assets, fix under a new tag. Before a release `python selftest.py --stamp` must PASS.
 
 ## Lesson consolidation (old notes; new lessons are dispositioned at once, docs/LEARNING.md)
-Since 2026-10-27 each stage dispositions its own lessons (card / doc / tool / backlog / probe / local / deferred;
-learncheck checks). Left for maintainers:
-- Review card changes in each PR: a wrong card steers later work.
+Since 2026-10-27 each stage dispositions its own lessons (learncheck checks). Left for maintainers:
+- Review card changes in each PR (a wrong card steers later work).
 - Promote a candidate card to `active` only with scoped local evidence (a record `pass` result); count cross-game
   validation in DISTINCT games (`--usage` "games N"); a probe to a shared command when a second game uses it.
 - `python tools/learncheck.py --usage`: cards that never help or keep being corrected: revise or deprecate.
@@ -68,6 +69,5 @@ learncheck checks). Left for maintainers:
   first), never beside it.
 - `python tools/knowledge.py recurring`: terms the [local] lessons of 3+ games share; sweep the real ones into
   docs/kb/lessons/ (`[kb lesson.<id>]`). Also `gate`, `promote`, `duplicates`, `stale` (its docstring).
-- `python tools/knowledge.py coverage` / `eval`: what is recorded as data (docs/risks.json) and whether precedents
-  predict the cards used; `export`: JSON lines.
+- `python tools/knowledge.py coverage` / `eval` / `export`: data recorded (docs/risks.json), precedents vs cards used.
 Then `python tools/doccheck.py` must pass.

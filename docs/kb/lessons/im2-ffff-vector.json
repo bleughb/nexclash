@@ -19,6 +19,11 @@
    "test": "M06",
    "text": "N-Go board (Issue 2-compatible clone), core 3.03.00 (nxsuite M06): an instruction fetched across $FFFF continued at $0000 in slot 0.",
    "shown_on": "hardware"
+  },
+  {
+   "game": "sessions",
+   "text": "A bulk survey: with I = 0x39 the table lies in the ROM's 0xFF bytes, but a .z80 holds no ROM and the snapshot inspection read zeros there (handler 'in ROM at 0x0000'); read through the ROM the route is FFFF to FFF4 to the game's handler in RAM.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

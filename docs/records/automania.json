@@ -254,5 +254,36 @@
   },
   "date": "2026-12-13",
   "accepted": "automania"
+ },
+ "mark": {
+  "mark": "silver",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "frames": 183013,
+   "reach": "a human recording, 183013 frames: menu, play, 124 room draws",
+   "replay": "differential",
+   "date": "2026-12-13"
+  },
+  "note": "no finish proof",
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-13",
+    "build": "5e4b246c3ad0dc519c2c55de4b0f8886",
+    "note": "the record's own build",
+    "mark": "silver",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "frames": 183013,
+     "reach": "a human recording, 183013 frames: menu, play, 124 room draws",
+     "replay": "differential",
+     "date": "2026-12-13"
+    },
+    "mark_note": "no finish proof"
+   }
+  ]
  }
 }

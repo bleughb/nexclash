@@ -1,0 +1,34 @@
+{
+ "id": "lesson.hook-must-keep-callers-return-for-popping-helper",
+ "kind": "pitfall",
+ "claim": "FAILURE: A hook that CALLs a game helper breaks when the helper sometimes drops its caller's return address (POP AF / RET) to leave the caller's routine; push the game's own return address and JP to the helper instead.",
+ "limit": "Failure: CALL helper then JP resume. Warning: 'original did not reach the resume point' only at some events (here the end of a data file). Fix: PUSH the original's return address, JP helper.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "A bulk run's decoder step drops its caller's return at the end of its data; the hooks that push the game's own return address and jump to the helper pass every event.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/b_c_bill.md",
+   "text": "Calling the game's address step 0xCA09 from a hook broke at the end of the colour file (its POP AF took the hook's return); pushing the game's own return address and jumping to the helper fixed it.",
+   "quote": "pushing the game's own return address and jumping to the helper fixed it",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "return address",
+  "pop af",
+  "helper",
+  "displaced call",
+  "resume point",
+  "hook"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1"
+ ]
+}

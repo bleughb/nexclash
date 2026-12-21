@@ -294,5 +294,36 @@
   },
   "date": "2026-12-13",
   "accepted": "where_time_stood_still"
+ },
+ "mark": {
+  "mark": "silver",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "frames": 100038,
+   "reach": "archive recording WTSS.RZX from its own start: 100,039 frames (33 min), keyboard controls, play through the first regions with the inventory, pause and message panels; the four party members and up to",
+   "replay": "differential",
+   "date": "2026-12-08"
+  },
+  "note": "no finish proof",
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-08",
+    "build": "12c88f57c0798655fde5821f03f26ac1",
+    "note": "the record's own build",
+    "mark": "silver",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "frames": 100038,
+     "reach": "archive recording WTSS.RZX from its own start: 100,039 frames (33 min), keyboard controls, play through the first regions with the inventory, pause and message panels; the four party members and up to",
+     "replay": "differential",
+     "date": "2026-12-08"
+    },
+    "mark_note": "no finish proof"
+   }
+  ]
  }
 }

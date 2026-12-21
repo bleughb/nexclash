@@ -6,7 +6,7 @@
  "evidence": [
   {
    "game": "reference",
-   "source": "https://github.com/damieng-zx/speccy-speedups/tree/main/vu-3d (damieng-zx, read 2026-12-19; no licence file: ideas only)",
+   "source": "a published Spectrum speed-up set (read 2026-12-19; no licence file: ideas only)",
    "text": "VU-3D clip stages: four plane passes and an eye-plane rebuild walk every polygon even when nothing is clipped. A guard over all points (same ranges as the passes) does one block copy, then sets the work copy, end pointers, flags and an identity index map as the passes would.",
    "shown_on": "documentation"
   },

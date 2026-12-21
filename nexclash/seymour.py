@@ -37,6 +37,8 @@ INST2 = (0xA9AB, 'eeff32')      # t_inst's site in the entry code
 OBJ_DONE = 0xB434               # after an object's plot (an interrupt before it finds the plot unfinished)
 NSLOT = 9
 PSPR, PPAT = 122, 108
+SHP = 26                        # t_char's shadow page (bank 13, outside the build): the patterns a box covers
+FIG = 0x0620                    # hook page: the figures shown (10 x 16: shown, entry, pattern, x, y, cols, rows, valid)
 TZX = 'Seymour at the Movies (1991)(Codemasters)[128K].tzx'
 TZX_MD5 = 'c1d1e7fea23bc9543064d17ee3ecc917'
 START_MD5 = '92e6b93668187ff91320c291aa154151'
@@ -54,13 +56,14 @@ ERASE_W = (0x927E, 0x9282, 0x9287, 0x928B, 0x9290, 0x9294)                      
 GAME_SITES = ([(0x8FD5, '3a8288', 0xC3, 't_plot'), (0x9244, '3eff32', 0xC3, 't_erase'),
                (0x88A3, 'cd088a', 0xCD, 't_isr'), (0xB431, 'cd0da2', 0xCD, 't_obj'),
                (0xB42C, 'cc5da1', 0xCC, 't_fill'), (0xB1A5, 'cddcb0', 0xCD, 't_objs'),
-               (0xB1A8, '2101a6', 0xC3, 't_acopy'), (0xA4A5, 'c3bdb2', 0xC3, 't_clear')]
+               (0xB1A8, '2101a6', 0xC3, 't_acopy'), (0xA4A5, 'c3bdb2', 0xC3, 't_clear'),
+               (0xA091, 'f5c5d5', 0xC3, 't_char')]
               + [(a, '70', None, None) for a in PLOT_W] + [(a, '12', None, None) for a in ERASE_W])
 OBJ_W = (0xA366, 0xA3F2, 0xA3FA, 0xA41F, 0xA42D, 0xA455, 0xA45D, 0xA48E, 0xA49C)            # LD (HL),A, toggled
 FILL_W = 0xA1FD
 # site kinds for the verifier: addr -> kind
 KINDS = {0x8FD5: 'plot', 0x9244: 'erase', 0x88A3: 'isr', 0xB431: 'obj', 0xB42C: 'fill', 0xB1A5: 'objs',
-         0xB1A8: 'acopy', 0xA4A5: 'clear'}
+         0xB1A8: 'acopy', 0xA4A5: 'clear', 0xA091: 'char'}
 INTERIORS = tuple(a + k for a, o, op, s in GAME_SITES if op is not None for k in range(1, 3))
 CMP = list(range(0, 15)) + list(range(16, 25)) + [26, 27]   # every register but R (the game never reads it), T
 PALETTE = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF)
@@ -115,92 +118,8 @@ def game_state(loaded_z80, frames=400):
     return [bytes(mem.banks[b]) for b in range(8)], list(m.sim.registers), mem.o7ffd
 
 
-# ---------------------------------------------------------------------------------------------
-# A 128K Next memory for the simulators: 8K pages, MMU, 7FFD, the alt ROM image in slots 0 / 1
-# ---------------------------------------------------------------------------------------------
-
-class NextMem:
-    """mem[a] for a SkoolKit Simulator: slot = a >> 13 into self.view (bytearrays). RAM page n = self.pages[n];
-    slots 0 / 1 = self.rom (16K: 0x0000-0x3FFF), never written (self.romw counts tries). out7ffd remaps 6 / 7 and
-    puts the ROM back in 0 / 1; nextreg 0x50-0x57 map pages (0xFF = ROM)."""
-
-    def __init__(self, banks, o7ffd, rom, extra=None):
-        self.pages = {}
-        for b, data in enumerate(banks):
-            self.pages[2 * b] = bytearray(data[:8192])
-            self.pages[2 * b + 1] = bytearray(data[8192:])
-        for b, data in (extra or {}).items():
-            self.pages[2 * b] = bytearray(data[:8192])
-            self.pages[2 * b + 1] = bytearray(data[8192:])
-        self.rom = [bytearray(rom[:8192]), bytearray(rom[8192:16384])]
-        self.mmu = [0xFF, 0xFF, 10, 11, 4, 5, 0, 1]
-        self.view = [None] * 8
-        self.romw = 0
-        self.reads = collections.Counter()
-        self.o7ffd = o7ffd
-        self.out7ffd(o7ffd)
-
-    def map(self, slot, page):
-        self.mmu[slot] = page
-        if page == 0xFF and slot < 2:
-            self.view[slot] = self.rom[slot]
-        else:
-            if page not in self.pages:
-                self.pages[page] = bytearray(8192)
-            self.view[slot] = self.pages[page]
-
-    def out7ffd(self, v):
-        self.o7ffd = v
-        b = v & 7
-        for s, p in ((0, 0xFF), (1, 0xFF), (2, self.mmu[2]), (3, self.mmu[3]), (4, self.mmu[4]), (5, self.mmu[5]),
-                     (6, 2 * b), (7, 2 * b + 1)):
-            self.map(s, p)
-
-    def __getitem__(self, a):
-        return self.view[a >> 13][a & 0x1FFF]
-
-    def __setitem__(self, a, v):
-        s = a >> 13
-        if s < 2 and self.mmu[s] == 0xFF:
-            self.romw += 1
-            return
-        self.view[s][a & 0x1FFF] = v
-
-    def __len__(self):
-        return 65536
-
-    def bank(self, b):
-        return bytes(self.pages[2 * b]) + bytes(self.pages[2 * b + 1])
-
-
-def _machine(mem, regs, speed=0):
-    """A Python simulator on mem with the Next model (hooklib.NextModel + MMU + 7FFD) -> (sim, model)."""
-    from skoolkit.simulator import Simulator
-    from .hooklib import NextModel
-    sim = Simulator(mem, {})
-    sim.registers[:] = list(regs)
-
-    class Model(NextModel):
-        def nextreg(self, reg, v):
-            super().nextreg(reg, v)
-            if 0x50 <= reg <= 0x57:
-                mem.map(reg - 0x50, v)
-
-        def write_port(self, regs_, port, value, *x):
-            if port & 0x8002 == 0:
-                if not mem.o7ffd & 0x20:
-                    mem.out7ffd(value)
-                return
-            if port & 1 == 0:
-                return
-            super().write_port(regs_, port, value, *x)
-
-        def read_port(self, regs_, port):
-            if port & 1 == 0:
-                return 0xFF
-            return super().read_port(regs_, port)
-    model = Model(sim, speed)
-    return sim, model
+# A 128K Next memory and machine for the simulators: nexclash/next128mem.py (shared pool)
+from .next128mem import NextMem, _machine, _regs_of  # noqa: E402,F401
 
 
 def run_to(sim, ret_pc, ret_sp, limit=4_000_000):
@@ -630,20 +549,6 @@ class _TapeWait(Exception):
     pass
 
 
-def _regs_of(s):
-    """A Z80Snapshot's registers in the Simulator's order."""
-    from skoolkit.simulator import Simulator
-    r = list(Simulator(bytearray(65536), {}).registers)
-    for i, v in enumerate((s.a, s.f, s.bc >> 8, s.bc & 255, s.de >> 8, s.de & 255, s.hl >> 8, s.hl & 255,
-                           s.ix >> 8, s.ix & 255, s.iy >> 8, s.iy & 255, s.sp)):
-        r[i] = v
-    r[14], r[15] = s.i, s.r
-    for i, v in enumerate((s.a_, s.f_, s.bc_ >> 8, s.bc_ & 255, s.de_ >> 8, s.de_ & 255, s.hl_ >> 8, s.hl_ & 255), 16):
-        r[i] = v
-    r[24], r[26], r[27] = s.pc, s.iff1, s.im
-    return r
-
-
 def fed_run(raw, extra, stop=PLACED, limit=20_000_000, guard=True, fill=None):
     """A .z80 (bytes) on the Next model with Sinclair's 48K ROM in 0000-3FFF and no alt ROM, banks 16-20 = extra, from
     its PC to PC stop. guard: a tape wait raises _TapeWait: PC in the ROM's LD-BYTES (0x0556-0x05E2) or in the loader's
@@ -749,12 +654,13 @@ def _rd(banks, o7, a):
 
 
 class Next:
-    """The build's Next-side state between events: hook page, sprite attributes, pattern RAM."""
+    """The build's Next-side state between events: hook page, sprite attributes, pattern RAM, t_char's shadow page."""
 
     def __init__(self, patch):
         self.hp = bytearray(patch.hp)
         self.attrs = [[0, 0, 0, 0x40, 0x80] for _ in range(128)]
         self.pattern = bytearray(16384)
+        self.shadow = bytearray(8192)
         self.busy = None                        # the object slot whose plot an interrupt can find unfinished
 
 
@@ -762,12 +668,18 @@ def _patched_machine(patch, banks, regs, o7, nx, speed=0, sites=None):
     from .build import rom48  # noqa: F401
     mem = NextMem(banks, o7, patch.alt_image())
     mem.pages[ALT_PAGE + 1] = nx.hp
+    mem.pages[SHP] = nx.shadow
     for p, data in patch.atlas_pages.items():
         mem.pages[p] = data if isinstance(data, bytearray) else bytearray(data)
     for a, old, new in (patch.game_sites if sites is None else sites):
         for k, v in enumerate(new):
             mem.view[(a + k) >> 13][(a + k) & 0x1FFF] = v
     sim, model = _machine(mem, regs, speed)
+    # The simulator clears P/V for an LD A,I inside its interrupt window (a frame's first 32 T) and no handler then
+    # runs inside the hook, so HK_IN's second read would see it too and the hook would leave interrupts off (2 of
+    # 11,392 characters in seymour-bot.rzx). On the machine the handler runs and the second read is good (iff_audit;
+    # silkworm.run_hook does the same).
+    sim.int_active = 0
     model.attrs = nx.attrs
     model.pattern = nx.pattern
     return sim, model, mem
@@ -777,6 +689,7 @@ def _original_machine(banks, regs, o7):
     from .build import rom48
     mem = NextMem(banks, o7, rom48())
     sim, model = _machine(mem, regs)
+    sim.int_active = 0                          # as the patched machine (_patched_machine)
     return sim, mem
 
 
@@ -799,6 +712,33 @@ def sprite_layer(nx, sprites):
                 sx, sy = x + xx - 32, y + yy - 32
                 if v and CLIP[0] <= sx <= CLIP[1] and CLIP[2] <= sy <= CLIP[3]:
                     out[(sx, sy)] = (pal, v)
+    return out
+
+
+def _char_cell(banks, o7, ch):
+    """The screen pixels the print routine 0xA091 is about to cover with character ch: 8 x 8 (16 x 16 for double-size
+    text, 34940, below 0x80 in 128K mode, 35071 = 0) at column 34935 (4-pixel units), row 34934, clipped to the
+    plotter's window 0xA4FC-0xA4FF (columns + 32) -> (x0, x1, y0, y1) half-open, or None (a control code, or clipped
+    away)."""
+    if ch < 0x20:
+        return None
+    w, h = (4, 16) if ch < 0x80 and not _rd(banks, o7, 35071) and _rd(banks, o7, 34940) else (2, 8)
+    c0, r0 = _rd(banks, o7, 34935) + 32, _rd(banks, o7, 34934)
+    c0, c1 = max(c0, _rd(banks, o7, 0xA4FC)), min(c0 + w, _rd(banks, o7, 0xA4FD))
+    r0, r1 = max(r0, _rd(banks, o7, 0xA4FE)), min(r0 + h, 255, _rd(banks, o7, 0xA4FF))
+    if c0 >= c1 or r0 >= r1:
+        return None
+    return (c0 - 32) * 4, (c1 - 32) * 4, r0, r1
+
+
+def _changed_pixels(before, after):
+    """[(x, y)] of the screen pixels that differ (bitmap only)."""
+    out = []
+    for i in range(0x1800):
+        d = before[i] ^ after[i]
+        if d:
+            y = (i >> 8 & 7) | (i >> 2 & 0x38) | (i >> 5 & 0xC0)
+            out += [((i & 31) * 8 + b, y) for b in range(8) if d & 0x80 >> b]
     return out
 
 
@@ -866,7 +806,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                         stats['seen ' + kind] % 97 == 0 and stats['collected ' + kind] < 4 * collect):
             stats['collected ' + kind] += 1
             nx = st['nx']
-            states.append((kind, banks, regs, o7, (bytes(nx.hp), [list(a) for a in nx.attrs], bytes(nx.pattern))))
+            states.append((kind, banks, regs, o7, (bytes(nx.hp), [list(a) for a in nx.attrs], bytes(nx.pattern),
+                                                   bytes(nx.shadow))))
         event(patch, kind, banks, regs, o7, st['nx'], stats, bad)
         if progress and st['n'] % 2000 == 0:
             progress(st['n'], stats)
@@ -883,13 +824,16 @@ def event(patch, kind, banks, regs, o7, nx, stats, bad, speed=0, sites=None):
     pend0 = nx.hp[0]
     o_sim, o_mem = _original_machine(banks, regs, o7)
     p_sim, model, p_mem = _patched_machine(patch, banks, regs, o7, nx, speed, sites)
-    full = kind in ('plot', 'erase', 'obj', 'fill', 'acopy')
+    full = kind in ('plot', 'erase', 'obj', 'fill', 'acopy', 'char')
+    lay0 = sprite_layer(nx, range(128)) if kind == 'char' else None
     if kind in ('plot', 'erase'):
         ret_pc, ret_sp = o_mem[sp] | o_mem[sp + 1] << 8, sp + 2
     elif kind in ('obj', 'fill'):
         ret_pc, ret_sp = pc + 3, sp
     elif kind == 'acopy':
         ret_pc, ret_sp = 0xB1C1, sp
+    elif kind == 'char':                            # PUSH AF / PUSH BC / PUSH DE, then the hook's own copies
+        ret_pc, ret_sp = 0xA094, sp - 6
     else:                                           # hook only: the original's first instruction against the hook's run
         o_sim.opcodes[o_mem[pc]]()
         ret_pc, ret_sp = o_sim.registers[24], o_sim.registers[12]
@@ -1003,6 +947,30 @@ def event(patch, kind, banks, regs, o7, nx, stats, bad, speed=0, sites=None):
     elif kind == 'clear':
         if any(nx.attrs[n][3] & 0x80 for n in range(6 * NSLOT)):
             bad('object shown after the room clear!', pc)
+    elif kind == 'char':                            # the box or text character about to cover what is under it
+        cell = _char_cell(banks, o7, regs[0])
+        lay1 = sprite_layer(nx, range(128))
+
+        def out(lay):
+            return {p: v for p, v in lay.items() if not (cell and cell[0] <= p[0] < cell[1] and cell[2] <= p[1] < cell[3])}
+        under = len(lay1) - len(out(lay1))
+        if under:
+            bad('sprite shown under a box character!', ('%04X' % pc, 'char %02X' % regs[0], cell, under))
+        if out(lay0) != out(lay1):
+            bad('sprite pixels changed outside the character!', ('%04X' % pc, 'char %02X' % regs[0], cell))
+        n = len(lay0) - len(out(lay0))
+        if n:
+            stats['characters over a figure'] += 1
+            stats['figure pixels taken out under characters'] += n
+        ret = _rd(banks, o7, sp) | _rd(banks, o7, sp + 1) << 8      # the original on to the print routine's return
+        if regs[0] >= 0x20:
+            run_to(o_sim, ret, sp + 2)
+        drawn = _changed_pixels(before, o_mem.bank(5)[:0x1800]) if regs[0] >= 0x20 else []
+        if any(not (cell and cell[0] <= x < cell[1] and cell[2] <= y < cell[3]) for x, y in drawn):
+            bad('the original drew outside the character cell!', ('%04X' % pc, 'char %02X' % regs[0], cell,
+                                                                  drawn[:3]))
+        elif drawn:
+            stats['characters drawn inside their cell'] += 1
     return o_mem, p_mem
 
 
@@ -1011,11 +979,12 @@ def event(patch, kind, banks, regs, o7, nx, stats, bad, speed=0, sites=None):
 # ---------------------------------------------------------------------------------------------
 
 def _run_case(patch, st, speed=0, iff=None, hp_edit=None, poke=None, attrs_shown=False):
-    kind, banks, regs, o7, (hp, attrs, pattern) = st
+    kind, banks, regs, o7, (hp, attrs, pattern, shadow) = st
     nx = Next(patch)
     nx.hp[:] = hp
     nx.attrs = [list(a) for a in attrs]
     nx.pattern[:] = pattern
+    nx.shadow[:] = shadow
     if attrs_shown:
         for n in range(128):
             nx.attrs[n] = [40, 60, 0xF0, 0xC0, 0x80]
@@ -1153,15 +1122,21 @@ def negative_patches(patch):
     neg.append(('object colour fill left on the screen', _broken_rom(patch, 't_fill.neg', b'\0\0\0')))
     neg.append(('room clear leaves the objects', _broken_rom(patch, 'hp_clear.neg', b'\0\0\0', hp=True)))
     neg.append(('attribute copy with the objects\' colours', _broken_rom(patch, 'hp_copy.neg', b'\x21\x01\xA6', hp=True)))
+    neg.append(('box characters leave the figures on (1.1)', _broken_rom(patch, 't_char.neg', b'\0\0\0')))
     return neg
 
 
-def negatives(patch, states, rzx_path, stop=3000):
-    """-> [(name, caught by)]: each broken build on the first episode and on the unit states."""
+def negatives(patch, states, rzx_paths, stop=3000):
+    """-> [(name, caught by)]: each broken build on the first frames of each recording in turn (until one catches it)
+    and on the unit states."""
     out = []
     for name, q in negative_patches(patch):
-        c = verify(q, rzx_path, stop=stop)[0]
-        by = [k for k in c if k.endswith('!')]
+        by = []
+        for r in ([rzx_paths] if isinstance(rzx_paths, str) else rzx_paths):
+            c = verify(q, r, stop=stop)[0]
+            by = [k for k in c if k.endswith('!')]
+            if by:
+                break
         if not by:
             u = unit_tests(q, states)
             by = [k for k in u if 'FAIL!' in k]
@@ -1263,7 +1238,7 @@ def auto(a, z80, name, out, say):
         c = collections.Counter({k: v for k, v in c.items() if not k.startswith(('collected ', 'seen '))})
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         miss = [k for k in ('plot ok', 'erase ok', 'isr ok', 'obj ok', 'fill ok', 'objs ok', 'acopy ok', 'clear ok',
-                            'player sprite pictures', 'object sprite pictures') if not c[k]]
+                            'char ok', 'player sprite pictures', 'object sprite pictures') if not c[k]]
         if miss:
             fails['never reached: ' + ', '.join(miss)] = 1
         ok = ok and not fails
@@ -1298,7 +1273,7 @@ def auto(a, z80, name, out, say):
         ok = ok and not uf
         say('Unit      : %s -> %s' % (', '.join('%s %d' % kv for kv in sorted(u.items()) if not kv[0].startswith('  ')),
                                      'PASS' if not uf else 'FAILED %s' % uf))
-        neg = negatives(patch, states, a.rzx[0])
+        neg = negatives(patch, states, a.rzx)
         caught = sum(1 for n, by in neg if by)
         ok = ok and caught == len(neg)
         for n, by in neg:                       # the broken build's own counters: worded so the report holds no MISMATCH
@@ -1312,7 +1287,8 @@ def auto(a, z80, name, out, say):
 # The .nxc (a tape target: docs/NXC_PATCHES.md 2)
 # ---------------------------------------------------------------------------------------------
 
-PATCH_VERSION = '1.1'           # 1.1: the feeder in the start (the fix off runs without a tape); 1.0: t_feed in SIT1
+PATCH_VERSION = '1.2'           # 1.2: t_char (no figure over the speech bubbles); 1.1: the feeder in the start (the fix
+                                # off runs without a tape); 1.0: t_feed in SIT1
 TOGGLES = (('Original graphics', 'orig', False), ('Infinite lives', 'lives', True), ('Infinite energy', 'energy', True))
 
 

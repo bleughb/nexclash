@@ -26,6 +26,17 @@
    "text": "A masked graphic sits a row below and a pixel right of its mask's corner.",
    "quote": "a masked graphic sits a row below and a pixel right of its mask's corner",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/lightforce.md",
+   "text": "the two-canvas run was the unit cases' truth and found three faults the replay shared with its own reading: graphic bits outside the mask are ink, the masked top clip starts at the first row, the clip offset counts bytes as plotted demonstrated, 361 positions.",
+   "quote": "the two-canvas run was the unit cases' truth and found three faults the replay shared with its own reading:",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/mikie.md",
+   "text": "a plotter that rebuilds each byte as (old AND NOT mask) OR graphic OR a clean scenery copy reads back exactly as screen AND NOT scenery in the plot box, cheaper than a second plotter run; Mikie later replaced the read-back with masks built from the graphic itself (solid inside the outline)",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

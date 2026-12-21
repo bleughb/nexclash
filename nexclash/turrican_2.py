@@ -2,6 +2,7 @@
 assembly of the engine. The build serves each block by its flag from NEX pages filled from the player's TZX and
 installs the level's sites at the block's own unpacker handover (games/turrican_2.md "Tape and packaging")."""
 
+import json
 import re
 import struct
 from pathlib import Path
@@ -682,6 +683,26 @@ def apply_pokes(mem, entries, options=0):
             mem[addr:addr + len(data)] = data
 
 
+def block_pages(blocks):
+    """The tape banks: each block (data and checksum byte, as LD-BYTES stores it) from its own first 8K page, from bank
+    BLOCK_BANK on (TAP1 fills them from the player's tape; the fix on's ld_bytes and the fix off's feeder read them).
+    -> ({flag: first page}, {bank: 16384 bytes})"""
+    pages, first, page = {}, {}, 2 * BLOCK_BANK
+    for flag in range(1, 13):
+        data = blocks[flag]
+        first[flag] = page
+        for k in range(0, len(data), 8192):
+            pages[page] = data[k:k + 8192]
+            page += 1
+    if page > 2 * WORK_BANK:
+        raise ValueError('Turrican II block pages reach the work bank')
+    banks = {}
+    for p, data in pages.items():
+        bank = banks.setdefault(p // 2, bytearray(16384))
+        bank[(p & 1) * 8192:(p & 1) * 8192 + len(data)] = data
+    return first, {b: bytes(v) for b, v in banks.items()}
+
+
 class TurricanPatch:
     name = 'Turrican II'
     setup_call = None
@@ -722,18 +743,9 @@ class TurricanPatch:
             raise ValueError('start snapshot: the main block differs from the TZX')
         sym = self.sym
         # Block pages: each block from its own first 8K page.
-        pages, page = {}, 2 * BLOCK_BANK
-        for flag in range(1, 13):
-            data = self.blocks[flag]
-            self.block_pages[flag] = page
-            for k in range(0, len(data), 8192):
-                pages[page] = data[k:k + 8192]
-                page += 1
-        if page > 2 * WORK_BANK:
-            raise ValueError('Turrican II block pages reach the work bank')
-        for p, data in pages.items():
-            bank = self.extra_banks.setdefault(p // 2, bytearray(16384))
-            bank[(p & 1) * 8192:(p & 1) * 8192 + len(data)] = data
+        self.block_pages, banks = block_pages(self.blocks)
+        for b, data in banks.items():
+            self.extra_banks[b] = bytearray(data)
         # Poke lists: every level's sites, stubs and parameters; the main block's surviving JP target.
         for flag, (mem, target, lay) in self.levels.items():
             entries = [(0, a, b) for a, b in handover_restores(self.blocks[flag], sym['installer'])]
@@ -840,30 +852,47 @@ class TurricanPatch:
         return [(5, a - 0x4000, v) for a, v in sorted(put.items())]
 
     def plain_bank1(self):
-        """Bank 1 of the clash fix off's start (the game never pages it): plain_t's and plain_t2's images, the screen
-        bytes pl_p takes (the start's zeros), the main block's target and table entry as the start values, and the
-        table: per flag the counter's DEC A (the main block: tc_dummy), the stub's JP 0x5DC0 operand, and the block's
-        own copy of its handover target (the main block: BLOCK_JP, which the trainer changes; a level: tc_jp's own
-        operand, as the unpack has written the level's code over its copy). -> 16384 bytes"""
+        """Bank 1 of the clash fix off's start, the tape start (the game never pages it; games/turrican_2.md "Tape
+        start"): plain_t's image, the gate's (plain_t2), the screen bytes pl_p takes (the start's zeros), the main
+        block's target and table entry as the start values, the handover table (per flag tc_dummy until tape_init puts
+        the trainer choice's counter there; the stub's CALL 0x0556 operand; the block's own copy of its handover target:
+        the main block's BLOCK_JP, which the feeder changes, a level's tc_jp's own operand, as the unpack has written the
+        level's code over its copy), the feeder with its block table (each block's first page in the tape banks and its
+        length) and exit, the counters (the main block: tc_dummy) and dummies tape_init picks from, pl_p's image and
+        tape_init (its register operands zero: tape_start fills them). -> 16384 bytes"""
         sym, h = self.sym, self.hooks
         bank = bytearray(16384)
         b1 = lambda a: a - 0xC000
+
+        def put(at, data):
+            bank[b1(at):b1(at) + len(data)] = data
+
         for name, at in (('pl_t', 'b1_tcore'), ('pl_t2', 'b1_t2')):
-            code = bytes.fromhex(h[name])
-            bank[b1(sym[at]):b1(sym[at]) + len(code)] = code
+            put(sym[at], bytes.fromhex(h[name]))
         if len(bytes.fromhex(h['pl_t'])) != sym['PL_TC_LEN'] or len(bytes.fromhex(h['pl_t2'])) != sym['PL_T2_LEN'] or \
                 sym['b1_tcore'] + sym['PL_TC_LEN'] > sym['b1_t2'] or sym['b1_t2'] + sym['PL_T2_LEN'] > sym['b1_p']:
             raise ValueError('Turrican II: the fix-off trainer images overlap in bank 1')
         struct.pack_into('<HH', bank, b1(sym['b1_orig']), self.levels[1][1], sym['b1_tab'] + 8)
+        pages = block_pages(self.blocks)[0]
         for flag in range(1, 13):
             mem, target, lay = self.levels[flag]
             if flag > 1 and mem[lay['counter']] != 0x3D:
                 raise ValueError('Turrican II level %s: no DEC A at the counter' % lay['name'])
-            stb = stub_template(mem) + 19                     # the stub's JP 0x5DC0: its operand
-            if _word(mem, stb) != LOAD:
-                raise ValueError('Turrican II level %s: the stub does not jump to the prefix' % lay['name'])
+            stb = stub_template(mem)
+            if bytes(mem[stb:stb + 21]) != bytes.fromhex(STUB.replace(' ', '')):
+                raise ValueError('Turrican II %s: the stub template differs' % LEVELS[flag])
             cnt, rst = (sym['tc_dummy'], sym['BLOCK_JP']) if flag == 1 else (lay['counter'], sym['tc_jp'] + 1)
-            struct.pack_into('<HHH', bank, b1(sym['b1_tab']) + 8 * flag, cnt, stb, rst)
+            struct.pack_into('<HHH', bank, b1(sym['b1_tab']) + 8 * flag, sym['tc_dummy'], stb + 12, rst)
+            struct.pack_into('<BH', bank, b1(sym['f_tab']) + 3 * flag, pages[flag], len(self.blocks[flag]))
+            struct.pack_into('<H', bank, b1(sym['b1_dums']) + 2 * (flag - 1), sym['tc_dummy'])
+            struct.pack_into('<H', bank, b1(sym['b1_cnts']) + 2 * (flag - 1), cnt)
+        put(sym['b1_plp'], bytes.fromhex(h['pl_p']))
+        put(sym['feed_at'], bytes.fromhex(h['feed']))
+        put(sym['f_exit'] + 0xC000, bytes.fromhex(h['fexit']))
+        put(sym['tape_init'], bytes.fromhex(h['init']))
+        if sym['feed_end'] > sym['f_exit'] or sym['init_end'] > 0xC700 or \
+                sym['b1_plp'] + sym['PL_P_LEN'] > sym['feed_at']:
+            raise ValueError('Turrican II: the fix-off feeder overlaps in bank 1')
         return bytes(bank)
 
 
@@ -1070,15 +1099,357 @@ def enhanced_changes(sym, hp):
     return out
 
 
-def plain_start(start, out, patch):
-    """The clash fix off's start: the start snapshot with bank 1 = plain_bank1 (a .z80 of whole pages). -> path"""
+PATCH_VERSION = '1.4'             # 1.4: Atari ST music; 1.3: the feeder in the start (the fix off plays with no tape)
+INIT_FETCHES = 85                 # tape_init's M1 fetches to 0x5DC0, the ROM's tails included
+
+
+def start_header(patch, original):
+    """The tape start's header: original's (turrican_2_start.z80 bytes) entered at tape_init in bank 1 (7FFD 0x11),
+    its R lowered by tape_init's INIT_FETCHES; and tape_init with the registers it restores (A, F, BC, DE, HL; the
+    others it leaves alone). -> (header, tape_init's bytes)"""
     from . import nxc
-    first = Path(start).read_bytes()
-    snap = nxc.snapshot_of(first, nxc.KIND_Z80)
+    sym = patch.sym
+    head = bytearray(nxc.start_header(original))
+    if head[32] | head[33] << 8 != LOAD or head[35] != 0x10:
+        raise ValueError('expected the Turrican II start (PC 0x5DC0, 7FFD 0x10)')
+    init = bytearray.fromhex(patch.hooks['init'])
+
+    def put(name, data):
+        at = sym[name] - sym['tape_init']
+        init[at:at + len(data)] = data
+
+    put('init_af', bytes([0x21, head[1], head[0]]))           # LD HL,AF / PUSH HL ... POP AF
+    put('init_bc', bytes([0x21]) + head[2:4])
+    put('init_hl', bytes([0x21]) + head[4:6])
+    put('init_de', bytes([0x11]) + head[13:15])
+    head[32:34] = struct.pack('<H', sym['tape_init'])
+    head[35] = 0x11
+    head[11] = ((head[11] & 0x7F) - INIT_FETCHES) & 0x7F
+    return bytes(head), bytes(init)
+
+
+def tape_start(start, patch, out=None):
+    """The clash fix off's start, the tape start (TAP1 with the fix on and off; games/turrican_2.md "Tape start"):
+    turrican_2_start.z80 (start: path or bytes) with bank 1 = plain_bank1 and tape_init's operands, entered at
+    tape_init. Every later block comes from the tape banks TAP1 fills; nothing reads the tape. -> bytes (written to
+    out when given)"""
+    from . import nxc
+    first = start if isinstance(start, (bytes, bytearray)) else Path(start).read_bytes()
+    snap = nxc.snapshot_of(bytes(first), nxc.KIND_Z80)
+    if any(snap.banks[1]):
+        raise ValueError('start snapshot: bank 1 is not zero')
+    header, init = start_header(patch, bytes(first))
     banks = {b: bytes(snap.banks[b]) for b in range(8)}
-    banks[1] = patch.plain_bank1()
-    Path(out).write_bytes(nxc.start_snapshot(nxc.start_header(first), banks))
-    return Path(out)
+    bank1 = bytearray(patch.plain_bank1())
+    at = patch.sym['tape_init'] - 0xC000
+    bank1[at:at + len(init)] = init
+    banks[1] = bytes(bank1)
+    data = nxc.start_snapshot(header, banks)
+    if out is not None:
+        Path(out).write_bytes(data)
+    return data
+
+
+DELIVERY_SEQ = tuple(range(2, 13)) + (1, 2)  # every level in turn, the ending's reload of the main block, a new game
+MAIN_TARGET = 0x9A7C                    # the main block's handover (its BLOCK_JP's target)
+
+
+def request_at(mem):
+    """The game's request for a block in mem (64K): its LD (0x4000),A right before the stub's copy to 0x4001 (the
+    lowest of them). -> address"""
+    hits = sorted(a - 3 for pat in STUB_COPY for a in find(mem, pat) if bytes(mem[a - 3:a]) == b'\x32\x00\x40')
+    if not hits:
+        raise ValueError('Turrican II: no block request in memory')
+    return hits[0]
+
+
+def real_handovers(start, tzx, seq=DELIVERY_SEQ):
+    """The real tape (SkoolKit's LoadTracer, the ROM's own LD-BYTES on the TZX's pulses, no fast load): from the start
+    snapshot (turrican_2_start.z80: bytes or path) to the main block's handover, then for each flag of seq the game's
+    request for it (A = flag, PC = request_at) to its handover. -> [(event, 8 banks, registers, 7FFD)], the start's
+    own state first (event 'start')."""
+    import contextlib
+    import io
+    from skoolkit import CSimulator
+    from skoolkit.loadtracer import LoadTracer
+    from skoolkit.simutils import from_snapshot
+    from skoolkit.snapshot import Snapshot
+    from skoolkit.tape import parse_tzx
+    raw = Path(tzx).read_bytes()
+    lv = layouts(raw)
+    tape = [b for b in parse_tzx(raw, timings=True).blocks if b.timings]
+    for b in tape:
+        b.keys = None
+    first = {b.data[0]: i for i, b in enumerate(tape) if b.data and len(b.data) > 1000}
+    data = start if isinstance(start, (bytes, bytearray)) else Path(start).read_bytes()
+    sim = from_snapshot(CSimulator, Snapshot.get(bytes(data), 'z80'))
+    R, mem = sim.registers, sim.memory
+    config = dict(first_edge=0, polarity=0, pause=True, in_min_addr=0x8000, accelerators=set(), accelerate_dec_a=0,
+                  list_accelerators=0, stop=0, fast_load=False, finish_tape=False, timeout=3_000_000_000,
+                  tracefile=None, trace_line=None, prefix='$', byte_fmt='02X', word_fmt='04X')
+
+    def state(event):
+        return event, [bytes(mem.banks[b]) for b in range(8)], list(R), mem.o7ffd
+
+    def go(blocks, stop):
+        lt = LoadTracer(sim, blocks, dict(config, stop=stop), None)
+        sim.set_tracer(lt, False, False)
+        with contextlib.redirect_stdout(io.StringIO()):
+            lt.run(0, mem.o7ffd, 0, [0] * 16, 0)
+        if R[24] != stop:
+            raise ValueError('Turrican II real tape: no 0x%04X (PC 0x%04X)' % (stop, R[24]))
+    out = [state('start')]
+    go(tape[first[1]:first[1] + 1], MAIN_TARGET)
+    out.append(state('main'))
+    for flag in seq:
+        R[0], R[24] = flag, request_at(bytes(mem[a] for a in range(65536)))
+        go(tape[first[flag]:first[flag] + 1], lv[flag][1])
+        out.append(state(flag))
+    return out
+
+
+class _TapeWait(Exception):
+    pass
+
+
+class _Stuck(Exception):
+    pass
+
+
+class FedMem:
+    """mem[a] for a SkoolKit Simulator on the Next: 8K pages (RAM page n = bank n // 2), MMU slots (0xFF in slots 0
+    and 1: the ROM, never written), 7FFD paging (it puts the ROM back in slots 0 and 1, bank n in 6 and 7) and NEXTREG
+    0x50-0x57."""
+
+    def __init__(self, banks, o7ffd, rom, extra):
+        self.pages = {}
+        for b, data in list(enumerate(banks)) + list(extra.items()):
+            self.pages[2 * b], self.pages[2 * b + 1] = bytearray(data[:8192]), bytearray(data[8192:])
+        self.rom = [bytes(rom[:8192]), bytes(rom[8192:16384])]
+        self.mmu = [0xFF, 0xFF, 10, 11, 4, 5, 0, 1]
+        self.view = [None] * 8
+        self.out7ffd(o7ffd)
+
+    def map(self, slot, page):
+        self.mmu[slot] = page
+        self.view[slot] = self.rom[slot] if page == 0xFF and slot < 2 else self.pages.setdefault(page, bytearray(8192))
+
+    def out7ffd(self, v):
+        self.o7ffd = v
+        for s, p in enumerate((0xFF, 0xFF, self.mmu[2], self.mmu[3], self.mmu[4], self.mmu[5], 2 * (v & 7),
+                               2 * (v & 7) + 1)):
+            self.map(s, p)
+
+    def __getitem__(self, a):
+        return self.view[a >> 13][a & 0x1FFF]
+
+    def __setitem__(self, a, v):
+        if self.mmu[a >> 13] != 0xFF:
+            self.view[a >> 13][a & 0x1FFF] = v
+
+    def __len__(self):
+        return 65536
+
+    def bank(self, b):
+        return bytes(self.pages[2 * b]) + bytes(self.pages[2 * b + 1])
+
+
+def fed_handovers(start, tzx, seq=DELIVERY_SEQ, edit=None, stuck=None):
+    """The tape start (bytes or path) on the Next (FedMem; 128K ROM 1, the ROM the game pages, in 0000-3FFF; banks 16+
+    the tape banks as TAP1 fills them) with no tape: from tape_init to the original start's PC (0x5DC0), the main
+    block's handover, then for each flag of seq the game's request (as real_handovers) to its handover. A tape wait
+    (PC in the ROM's LD-BYTES, 0x0556-0x05E2) raises _TapeWait. edit(mem) changes the machine first (the negative
+    controls). stuck: an instruction count after which a request that reaches no handover ends the run with the
+    machine as it is then (event 'stuck'); else it raises _TapeWait. -> [(event, 8 banks, registers, 7FFD)] as
+    real_handovers"""
+    from skoolkit import ROM128
+    from skoolkit.simulator import Simulator
+    from . import nxc, z80n
+    raw = Path(tzx).read_bytes()
+    lv = layouts(raw)
+    data = start if isinstance(start, (bytes, bytearray)) else Path(start).read_bytes()
+    snap = nxc.snapshot_of(bytes(data), nxc.KIND_Z80)
+    head = nxc.start_header(bytes(data))
+    mem = FedMem([bytes(snap.banks[b]) for b in range(8)], head[35], Path(ROM128[1]).read_bytes(),
+                 block_pages(tape_blocks(raw))[1])
+    if edit:
+        edit(mem)
+    sim = Simulator(mem, {})
+    R = sim.registers
+    w = lambda o: head[o] | head[o + 1] << 8
+    R[0], R[1], R[2], R[3], R[6], R[7] = head[0], head[1], head[3], head[2], head[5], head[4]
+    R[12], R[24] = w(8), w(32)
+    R[15] = head[11] & 0x7F | (head[12] & 1) << 7
+    R[4], R[5], R[10], R[11], R[8], R[9] = head[14], head[13], head[24], head[23], head[26], head[25]
+    R[14] = head[10]
+    R[16:24] = [head[21], head[22], head[16], head[15], head[18], head[17], head[20], head[19]]
+    R[26], R[27] = head[27], head[29] & 3
+
+    class Ports:
+        def read_port(self, regs, port):
+            return 0xFF
+
+        def write_port(self, regs, port, value, *x):
+            if port & 0x8002 == 0 and not mem.o7ffd & 0x20:
+                mem.out7ffd(value)
+
+    def nextreg(reg, v):
+        if 0x50 <= reg <= 0x57:
+            mem.map(reg - 0x50, v)
+    z80n.install(sim, nextreg)
+    sim.set_tracer(Ports())
+    ops = sim.opcodes
+
+    def go(stop, sp=None, limit=30_000_000):
+        n = 0
+        while not (R[24] == stop and (sp is None or R[12] == sp)):
+            pc = R[24]
+            if 0x0556 <= pc <= 0x05E2 and mem.mmu[0] == 0xFF:
+                raise _TapeWait('tape wait at 0x%04X' % pc)
+            ops[mem[pc]]()
+            n += 1
+            if n > (stuck or limit):
+                if stuck:
+                    raise _Stuck
+                raise _TapeWait('no 0x%04X in %d instructions (PC 0x%04X)' % (stop, limit, R[24]))
+
+    def state(event):
+        return event, [mem.bank(b) for b in range(8)], list(R), mem.o7ffd
+    go(LOAD)
+    out = [state('start')]
+    go(MAIN_TARGET, 0x4A00)
+    out.append(state('main'))
+    for flag in seq:
+        R[0], R[24] = flag, request_at(bytes(mem[a] for a in range(65536)))
+        try:
+            go(lv[flag][1], 0x4A00)
+        except _Stuck:
+            out.append(state('stuck'))
+            break
+        out.append(state(flag))
+    return out
+
+
+def _allowed(sym, lv, event, sp):
+    """The addresses (64K, bank 0 at 0xC000) where the tape start's machine may differ from the real tape's at event
+    (bank 1 is never compared): at the start, the dead stack and the plain .nex's tail below SP and pl_p and BLOCK_JP
+    (tape_init puts them in place, as the trainer's POKEs do); at every handover the gate and plain_t in the printer
+    buffer (dead in play; the ROM's interrupt reads only 0x5B66 and 0x5B88-0x5B8A) and the block's stub template's
+    CALL 0x0556 operand (the gate's address)."""
+    if event == 'start':
+        return set(range(sp - 104, sp)) | set(range(sym['PL_P_AT'], sym['PL_P_AT'] + sym['PL_P_LEN'])) | \
+            {sym['BLOCK_JP'], sym['BLOCK_JP'] + 1}
+    stb = stub_template(lv[1 if event == 'main' else event][0]) + 12
+    return set(range(sym['plain_t2'], sym['plain_t2'] + sym['PL_T2_LEN'])) | \
+        set(range(sym['plain_t'], sym['plain_t'] + sym['PL_TC_LEN'])) | {stb, stb + 1}
+
+
+def _diffs(got, exp):
+    """64K addresses (bank 0 at 0xC000; banks 3, 4, 6 and 7 as 0x10000 + 0x4000 x bank + offset) where the two
+    machines' banks 0, 2-7 differ."""
+    base = {5: 0x4000, 2: 0x8000, 0: 0xC000}
+    return {base.get(b, 0x10000 + 0x4000 * b) + i for b in (0, 2, 3, 4, 5, 6, 7) for i in range(16384)
+            if got[b][i] != exp[b][i]}
+
+
+def delivery_tests(start, tapes, neg=True):
+    """docs/ENGINE_CONTRACT.md delivery_tests: the tape start + TAP1 alone (no SIT1: the fix off) plays with no tape.
+    start: the tape start (.z80 path or bytes); tapes: the staged tape set (the original TZX; turrican_2_start.z80,
+    the start snapshot, beside it). The real tape (real_handovers: the ROM's LD-BYTES on the TZX's pulses) and the
+    tape start on the Next with the tape banks and no tape (fed_handovers) from the start to the main block's
+    handover, then each level's block in turn, the ending's reload of the main block and a new game's first level
+    (DELIVERY_SEQ): at the start every register (R too) and at each handover every register but R, 7FFD and every RAM
+    byte of banks 0 and 2-7 equal, but for _allowed's (the plain .nex's tail, 0xAA here, below SP). The trainer on
+    (the TRN1 POKEs): the same, with each level's counter its archive POKE (0) at its handover. Negative controls: the
+    main block's handover entry without the gate (the stub keeps CALL 0x0556) must wait for the tape; the feeder's
+    page for flag 3 one on must differ; the main block skipped at the ending's reload (its length 0) must change the
+    screen (the ending's text and the title are the main block's). -> Counter, ! = failure"""
+    import collections
+    from . import nxc
+    tzx = next(t for t in tapes if hashlib.md5(Path(t).read_bytes()).hexdigest() == TZX)
+    first = Path(tzx).resolve().parent / START
+    raw = bytes(start) if isinstance(start, (bytes, bytearray)) else Path(start).read_bytes()
+    patch = TurricanPatch(tzx)
+    sym, lv = patch.sym, patch.levels
+    exp = real_handovers(first.read_bytes(), tzx)
+    sp = exp[0][2][12]
+    b5 = bytes(nxc.snapshot_of(raw, nxc.KIND_Z80).banks[5])
+    tail = (0x5B00, 88) if not any(b5[0x1B00:0x1B58]) else (sp - 104, 88)   # nxc's plain .nex tail (#22)
+
+    def poke(mem, a, v):
+        mem.pages[{0x4000: 10, 0x6000: 11, 0x8000: 4, 0xA000: 5}.get(a & 0xE000, (a >> 13) - 6 + 2)][a & 0x1FFF] = v
+
+    def b1(mem, a, data):                       # bank 1 (pages 2, 3) at 0xC000
+        for k, v in enumerate(data):
+            mem.pages[2 + ((a + k - 0xC000) >> 13)][(a + k) & 0x1FFF] = v
+
+    def edit_of(more=None, trainer=False):
+        def edit(mem):
+            for a in range(tail[0], tail[0] + tail[1]):
+                poke(mem, a, 0xAA)
+            if trainer:
+                for b, o, v in patch.trainer_pokes():
+                    mem.pages[2 * b + (o >> 13)][o & 0x1FFF] = v
+            if more:
+                more(mem)
+        return edit
+
+    def compare(got, trainer=False):            # -> (events equal, differences)
+        bad = 0
+        for (ev, gb, gr, g7), (_, eb, er, e7) in zip(got, exp):
+            extra = {lv[ev][2]['counter']} if trainer and isinstance(ev, int) and ev > 1 else set()
+            d = _diffs(gb, eb) - _allowed(sym, lv, ev, sp)
+            if extra and _rd(gb, extra) != 0:
+                bad += 1
+            bad += len(d - extra) + (g7 != e7) + sum(1 for i in range(28) if i not in (13, 25) and
+                                                     (i != 15 or ev == 'start') and gr[i] != er[i])
+        return len(got) == len(exp) and bad == 0, bad
+
+    def _rd(banks, addrs):
+        a = next(iter(addrs))
+        b, o = (5, a - 0x4000) if a < 0x8000 else (2, a - 0x8000) if a < 0xC000 else (0, a - 0xC000)
+        return banks[b][o]
+
+    def run(edit):
+        try:
+            return fed_handovers(raw, tzx, edit=edit)
+        except _TapeWait:
+            return None
+    c = collections.Counter()
+    for trainer in (False, True):
+        got = run(edit_of(trainer=trainer))
+        ok, bad = compare(got, trainer) if got else (False, None)
+        name = 'delivery, trainer %s' % ('on' if trainer else 'off')
+        c['%s: the start alone as the real tape (%d handovers: main, levels 1.1-5.2, the ending\'s main block, 1.1; '
+          'RAM, registers)' % (name, len(exp) - 1) if ok else '%s: %s!' % (
+              name, 'waits for the tape' if got is None else 'differs in %d places' % bad)] += 1
+    if neg:
+        ent = sym['b1_tab'] + 8 + 2            # the main block's stub field: tc_dummy (plain_t writes no gate)
+        got = run(edit_of(lambda m: b1(m, ent, struct.pack('<H', sym['tc_dummy']))))
+        c['negative: no gate in the main block\'s stub waits for the tape' if got is None else
+          'negative: no gate in the main block\'s stub loaded the game!'] += 1
+        ft = sym['f_tab'] + 3 * 3
+        page = block_pages(patch.blocks)[0][3] + 1
+        got = run(edit_of(lambda m: b1(m, ft, bytes([page]))))
+        c['negative: the feeder\'s page for flag 3 one on differs' if got is None or not compare(got)[0] else
+          'negative: the feeder\'s page for flag 3 one on matched!'] += 1
+        ft = sym['f_tab'] + 3 * 1 + 1            # its length 0: the last level's code stays and the request reaches
+        try:                                     # no handover; the screen 2M instructions on
+            got = fed_handovers(raw, tzx, edit=edit_of(lambda m: b1(m, ft, b'\x00\x00')), stuck=2_000_000)
+        except _TapeWait:
+            got = None
+        i = len(exp) - 2                       # the ending's reload
+        n = 0 if got is None or len(got) <= i else \
+            sum(1 for k in range(0x1B00) if got[i][1][5][k] != exp[i][1][5][k])
+        c['negative: the main block skipped at the ending\'s reload changes %d screen bytes' % n if n else
+          'negative: the main block skipped at the ending\'s reload left the screen as the real tape\'s!'] += 1
+    return c
+
+
+def negative_controls(dl, n=3):
+    """delivery_tests' negative controls: all n ran and each was caught (a failed one ends in '!'). -> errors"""
+    neg = [k for k in dl if k.startswith('negative')]
+    return (['negative controls: %d ran, %d expected!' % (len(neg), n)] if len(neg) != n else []) +         [k for k in neg if k.endswith('!')]
 
 
 def build(src, tzx, nex, fix_on=FIX_ON, options=0, start_flag=2, notape=False, steady=False, enhanced=None,
@@ -1201,12 +1572,13 @@ def _fix_off_z80(got):
 def package(start, tzx, out_dir, info, proof=None, helps=None, name='Turrican II.nxc', start_flag=2, notape=True,
             steady=True, enhanced=None, music=None):
     """The .nxc: banks from the player's TZX (the blocks' banks too), the clash fix build as the base, the trainer as
-    TRN1 POKEs (TurricanPatch.trainer_pokes), the clash fix off's start with the trainer's routine in bank 1
-    (plain_start). Checks that every menu selection rebuilds: the fix on, trainer off and on, gives the builds with
-    options 0 and 1; the fix off gives the start state with that bank 1 (the rest of it the start snapshot's), with
-    the trainer its POKEs in place and nothing else. start_flag: a test copy whose new game loads that level first;
-    notape: the fix on without the tape messages (1.1's default); steady: the Steady speed toggle (NXC_STEADY: the
-    base build with Steady speed, a toggle that changes the game's pace, so its proof line toggle_1 is needed),
+    TRN1 POKEs (TurricanPatch.trainer_pokes), the clash fix off's start = the tape start (tape_start: the trainer's
+    routine and the feeder in bank 1, entered at tape_init; written beside the .nxc as turrican_2_tape_start.z80).
+    Checks that every menu selection rebuilds: the fix on, trainer off and on, gives the builds with options 0 and 1;
+    the fix off gives the tape start, with the trainer its POKEs in place and nothing else. start_flag: a test copy
+    whose new game loads that level first; notape: the fix on without the tape messages (1.1's default); steady: the
+    Steady speed toggle (NXC_STEADY: the base build with Steady speed, a toggle that changes the game's pace, so its
+    proof line toggle_1 is needed),
     every combination with the trainer rebuilt too; enhanced: (sheet PNG, layout) for the Enhanced colours line (the
     base build with them: a colour set that adds its banks, NXC_COLOURS), every combination rebuilt; music: the ST
     trace for the ST music toggle (NXC_MUSIC: display and sound only, kind 3; OPR1 with no rule, so all three may be on
@@ -1235,7 +1607,8 @@ def package(start, tzx, out_dir, info, proof=None, helps=None, name='Turrican II
         raise ValueError('Turrican II: %d trainer POKEs, more than a loader holds (%d)' % (len(pokes), nxc.POKES_HELD))
     trainer = nxc.trn1(NXC_TRAINER, pokes)
     summary = {}
-    off = plain_start(start, out / 'turrican_2_fix_off_start.z80', patch)
+    off = out / 'turrican_2_tape_start.z80'
+    tstart = tape_start(start, patch, off)
     toggles = {NXC_STEADY: (str(nexes[0, True, False, False]), True)} if steady else {}
     if music:
         toggles[NXC_MUSIC] = (str(nexes[0, False, False, True]), False)
@@ -1256,19 +1629,16 @@ def package(start, tzx, out_dir, info, proof=None, helps=None, name='Turrican II
                              'rebuild its build' % (opt, st, en, mu))
         sel['fix on, trainer %s%s%s%s' % ('on' if opt else 'off', ', steady speed' if st else '',
                                           ', enhanced colours' if en else '', ', ST music' if mu else '')] = md5(got)
-    first = Path(start).read_bytes()
-    want = nxc.snapshot_of(first, nxc.KIND_Z80)
-    bank1 = patch.plain_bank1()
+    want = nxc.snapshot_of(tstart, nxc.KIND_Z80)
     for chosen in ([], [1]):
         z80 = _fix_off_z80(nxc.original_with_pokes(f, raw, chosen))
         got = nxc.snapshot_of(z80, nxc.KIND_Z80)
         expect = {b: bytearray(want.banks[b]) for b in range(8)}
-        expect[1] = bytearray(bank1)
         for b, o, v in (pokes if chosen else ()):
             expect[b][o] = v
         if any(bytes(got.banks[b]) != bytes(expect[b]) for b in range(8)) or \
-                nxc.start_header(z80) != nxc.start_header(first):
-            raise ValueError('Turrican II .nxc: the fix off, trainer %s, is not the start state' % bool(chosen))
+                nxc.start_header(z80) != nxc.start_header(tstart) or (not chosen and z80 != tstart):
+            raise ValueError('Turrican II .nxc: the fix off, trainer %s, is not the tape start' % bool(chosen))
         sel['fix off, trainer %s' % ('on' if chosen else 'off')] = md5(z80)
     path = out / name
     path.write_bytes(f)
@@ -1330,16 +1700,6 @@ def unit_tests(patch, nex, z80):
     return out
 
 
-def negative_control(patch, ends):
-    """The fix-off trainer's negative control: from 1.1's end, the next block's table entry names its counter one byte
-    on; the lockstep with the archive POKE must catch it. -> True when caught, None without 1.1's end."""
-    from . import turrican_2_verify as V
-    if '1.1' not in ends:
-        return None
-    r = V.plain_transition(patch, ends['1.1'], 2, *V.PLAIN_NEXT, mutate=V.plain_negative(patch, 2, 3))
-    return r['bad'] > 0 or not all(e[2] for e in r['cand_events'])
-
-
 def _pool(jobs):
     """turrican_2_verify.run_job over jobs in a process pool (NEXCLASH_WORKERS=1: serial). -> {name: result}"""
     import concurrent.futures
@@ -1354,14 +1714,14 @@ def _pool(jobs):
 
 def auto(a, z80, name, out, say):
     """The plain control (the tape service only), the clash fix build (1.0's) and the default build (1.1: no tape
-    messages; 1.0's bytes but for those) with boot checks; the .nxc's menu selections rebuilt; the unit tests and
-    negative controls; with recordings (a.rzx, a.quick = frames each) every recording in lockstep, the scripted route
-    through game over and a second game, the trainer with the clash fix off (a new game into each level from the
-    fix-off start and each recording end's next load, in lockstep with the archive POKE, and a negative control), and
-    the default build against 1.0's through every level change (notape_check). -> True on PASS."""
+    messages; 1.0's bytes but for those) with boot checks; the tape start (the .nxc's start, the fix off's delivery in
+    it: NAME_tape_start.z80, NAME_tape_outputs.json) and its delivery_tests (the trainer off and on, negative
+    controls); the .nxc's menu selections rebuilt; the unit tests; with recordings (a.rzx, a.quick = frames each)
+    every recording in lockstep, the scripted route through game over and a second game, and the default build against
+    1.0's through every level change (notape_check). -> True on PASS."""
     import tempfile
     from collections import Counter
-    from . import nxc, runchecks
+    from . import runchecks
     from . import turrican_2_verify as V
     tapes = [t for t in (getattr(a, 'tape', None) or []) if hashlib.md5(Path(t).read_bytes()).hexdigest() == TZX]
     if not tapes:
@@ -1424,6 +1784,20 @@ def auto(a, z80, name, out, say):
         '%(drum samples)d drum samples (%(sample bytes)d bytes), %(placed)d of %(room)d bytes of room; ' % rep +
         'every stream decodes; the product\'s %d changed bytes and %d poke list entries are the checked build\'s -> '
         '%s' % (mbits['bytes'], mbits['entries'], 'PASSED' if same else 'FAILED'))
+    ts = folder / (name + '_tape_start.z80')          # the .nxc's start: the delivery in it (three layers)
+    tape_start(z80, patch, ts)
+    dl = delivery_tests(ts, tapes)
+    say('Tape start: %s %s (tape_init and the feeder in bank 1, the gate in the printer buffer)' % (
+        ts.name, hashlib.md5(ts.read_bytes()).hexdigest()))
+    dfail = [k for k in dl if k.endswith('!')] + negative_controls(dl)
+    errors += dfail
+    say('Delivery  : %s -> %s' % (', '.join('%s %d' % kv for kv in sorted(dl.items())),
+                                  'FAILED' if dfail else 'PASSED'))
+    runchecks.measured(runchecks.RUN, 'delivery', sum(dl.values()), len(dfail))
+    banks = sorted({p // 2 for flag, p0 in block_pages(patch.blocks)[0].items()
+                    for p in range(p0, p0 + (len(patch.blocks[flag]) + 8191) // 8192)})
+    (folder / (name + '_tape_outputs.json')).write_text(json.dumps(
+        {'tape': {'start': ts.name, 'tape_banks': banks}}, indent=1), newline='\n')
     diff = notape_bytes(sprites.read_bytes(), default.read_bytes())
     errors += [] if diff['other'] == 0 else ['default build: %d bytes outside the no-tape changes' % diff['other']]
     say('Default   : 1.0\'s build (the sprites output) but for the no-tape changes: %d bytes in the poke lists, %d in '
@@ -1434,8 +1808,6 @@ def auto(a, z80, name, out, say):
                                      proof={'toggle_1': 'check'}, enhanced=en, music=mu)
         if sel['fix on, trainer off'] != hashlib.md5(default.read_bytes()).hexdigest():
             errors.append('nxc base')
-        f, raw = Path(path).read_bytes(), Path(tzx).read_bytes()
-        off, orig = (_fix_off_z80(nxc.original_with_pokes(f, raw, c)) for c in ([1], []))
     say('NXC       : %d selections rebuilt (clash fix on x trainer off/on x Steady speed off/on x Enhanced colours '
         'off/on x ST music off/on; clash fix off x trainer off/on), %d trainer POKEs, %d bytes carried' % (len(sel),
                                                                                          len(patch.trainer_pokes()),
@@ -1455,7 +1827,6 @@ def auto(a, z80, name, out, say):
                   V.STEADY_UPDATES) for n in sorted(rzxs)]
         if '1.2' in rzxs:
             jobs += [('unit2', 'unit2', patch, str(sprites), rzxs['1.2'])]
-        jobs += [('plain new', 'new %d' % fl, patch, off, orig, fl) for fl in range(2, 13)]
     res = _pool(jobs) if jobs else {}
     u = unit_tests(patch, str(sprites), z80)
     ufail = [k for k in u if k.endswith('!')]
@@ -1469,15 +1840,13 @@ def auto(a, z80, name, out, say):
         errors += f2
         say('Unit2     : %d cases (window, HALT hook, DMA fallback, R, colour, attribute source, text; negative '
             'controls caught) -> %s' % (len(u2), 'FAILED %r' % f2 if f2 else 'PASSED'))
-    tot, ends = Counter(), {}
+    tot = Counter()
     for n in sorted(rzxs):
         r = res[n]
         ok = r['frames'] and r['diff'] == 0 and r['px_bad'] == 0 and r['attr_bad'] == 0 and not r.get('off_bad') \
             and not r.get('present_count_bad') and (getattr(a, 'quick', None) or 'end_state' in r)
         tot.update(frames=r['frames'], equal=r['equal'], presents=r['presents'], px=r['px_checked'],
                    bad=r['px_bad'] + r['attr_bad'] + r['diff'], text=r.get('text_px', 0))
-        if 'end_state' in r:
-            ends[n] = r['end_state']
         if not ok:
             errors.append('verify ' + n)
         say('Verify    : %s.rzx %d/%d frames equal (registers with R, all 128K), %d presents, %d sprite pixels, '
@@ -1540,11 +1909,9 @@ def auto(a, z80, name, out, say):
                 r['equal_frames'], r['frames'], ', '.join(str(x[2]) for x in r['orig_loads']), r['presents'],
                 r['px_checked'], r['px_bad'] + r['attr_bad'], 'PASSED' if ok else 'FAILED'))
         runchecks.measured(runchecks.RUN, 'route', r['frames'], 0 if ok else 1)
-        # The trainer with the clash fix off: each recording end's next load, and a negative control. The ROM paths
-        # (nextboot.rom_paths) of both builds over each recording up to its level's end: the next block's LD-BYTES
-        # call is the tape service's (ld_bytes; the route and unit tests check its contract).
-        jobs = [('plain next', 'next ' + n, patch, ends[n], RECORDINGS[n]) for n in sorted(ends)]
-        jobs += [('notape', 'notape ' + n, patch, str(sprites), patch_nt, str(default), res[n]['kept_state'],
+        # The ROM paths (nextboot.rom_paths) of both builds over each recording up to its level's end: the next
+        # block's LD-BYTES call is the tape service's (ld_bytes; the route and unit tests check its contract).
+        jobs = [('notape', 'notape ' + n, patch, str(sprites), patch_nt, str(default), res[n]['kept_state'],
                   RECORDINGS[n]) for n in sorted(rzxs) if 'kept_state' in res[n]]
         known, nexes = rom_known(), [str(plain), str(sprites)]
         for n, r in rzxs.items():
@@ -1552,30 +1919,6 @@ def auto(a, z80, name, out, say):
             jobs += [('rom', 'rom ' + n, nexes, r, stop, z80, known)]
         res.update(_pool(jobs) if jobs else {})
         _rom_check(res, rzxs, nexes, patch, say, errors)
-        pf, frames, strict, held = [], 0, 0, Counter()
-        for k in sorted(x for x in res if x.startswith(('new ', 'next '))):
-            r = res[k]
-            frames += r['frames']
-            strict += r.get('strict', 0)
-            ok = r['bad'] == 0 and all(e[2] for e in r['cand_events']) and len(r['cand_events']) == \
-                len(r['ref_events']) and len(r['cand_events']) >= 1 + k.startswith('new ')
-            dg = r['digits_end']
-            held['time held'] += dg['trainer']['time'] == dg['archive poke']['time']
-            if 'no cheat' in dg:
-                held['time fell without it'] += int(dg['no cheat']['time']) < int(dg['trainer']['time'])
-            if not ok:
-                pf.append(k)
-        neg = negative_control(patch, ends)         # None: no 1.1 end (a quick run)
-        neg_ok = neg is not False
-        errors += pf + ([] if neg_ok else ['negative control'])
-        say('Trainer   : clash fix off, %d runs (a new game into each of the 11 levels from the fix-off start; each '
-            'recording end\'s next load), %d frames in lockstep with the archive POKE written at each level start, '
-            '%d block starts strict, %s; negative control (one counter address one byte on) %s -> %s' % (
-                len([k for k in res if k.startswith(('new ', 'next '))]), frames, strict,
-                ', '.join('%s %d' % kv for kv in held.items()), 'not run' if neg is None else
-                'caught' if neg_ok else 'NOT caught',
-                'FAILED %r' % pf if pf or not neg_ok else 'PASSED'))
-        runchecks.measured(runchecks.RUN, 'trainer_fix_off', frames, len(pf) + (not neg_ok))
         # No tape messages: the default build against 1.0's from each recording's state before its START TAPE and
         # along the route from the boot (turrican_2_verify.notape_check).
         nt, bad_nt = Counter(), []

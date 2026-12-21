@@ -1,0 +1,29 @@
+{
+ "id": "lesson.scenario-games-patch-shared-call-site",
+ "kind": "method",
+ "claim": "In a game with one engine and per-scenario images, patch the shared engine code and the shared call site that reaches a vector, not the vector table: the table differs in each scenario image, the call site is the same bytes in all.",
+ "limit": "Needs the call site proven identical in every scenario image by bytes.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-20: in a six-scenario game the AI entry was reached from one 3-byte call identical in all images, while the vector table differed per scenario.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "scenario",
+  "vector table",
+  "call site",
+  "shared engine",
+  "multi-load"
+ ],
+ "enforced_by": [],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}

@@ -753,9 +753,7 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
     ops, mem, n = sim.opcodes, sim.memory, 0
     if retained_file is not None:
         # NEXLOAD supplies an open handle for the launched file here.
-        from skoolkit.simulator import R1
         mem[handle_address] = 0x7e
-        position = len(retained_file)
     def no_file():
         # A set-up that opens a file of its own on the card (3D Stock Car's picture pack): the boot has no card, so the
         # call fails as for a file that is not there (esxDOS: carry, A = 5), and the build must start all the same.
@@ -766,27 +764,26 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
         R[15] = R1[R[15]]
         R[24] = (R[24] + 2) & 65535
         return True
-    while after is not None and R[24] != after:
-        if not no_file():
-            ops[mem[R[24]]]()
-        n += 1
-        if n > limit:
-            raise RuntimeError('boot did not reach the tail %d (at %d)' % (after, R[24]))
-    while R[24] != pc_stop or n < min_steps:
+    fh = {'file': retained_file, 'pos': len(retained_file) if retained_file is not None else 0}
+
+    def step():
+        # One instruction; NEXLOAD's handle calls (seek / read / close the launched file) served wherever they run:
+        # before the start-up tail too (a loader that reads its own data from the .nex first: Bravestarr, 2026-12-21).
         opcode = mem[R[24]]
-        if retained_file is not None and opcode == 0xcf and R[0] == 0x7e and st['nr'].get(10, 0) & 16:
+        if fh['file'] is not None and opcode == 0xcf and R[0] == 0x7e and st['nr'].get(10, 0) & 16:
+            from skoolkit.simulator import R1
             service = mem[(R[24] + 1) & 65535]
             if service == 0x9f and R[7] == 0:
-                position = ((R[2]*256 + R[3]) << 16) | (R[4]*256 + R[5])
+                fh['pos'] = ((R[2]*256 + R[3]) << 16) | (R[4]*256 + R[5])
             elif service == 0x9d:
                 dest = R[6] * 256 + R[7]
-                data = retained_file[position:position + R[2] * 256 + R[3]]
+                data = fh['file'][fh['pos']:fh['pos'] + R[2] * 256 + R[3]]
                 for off, value in enumerate(data):
                     mem[(dest + off) & 65535] = value
                 R[2], R[3] = divmod(len(data), 256)
-                position += len(data)
+                fh['pos'] += len(data)
             elif service == 0x9b:
-                retained_file = None
+                fh['file'] = None
             else:
                 raise ValueError('unsupported NEX handle operation %02x at %04x' % (service, R[24]))
             R[1] &= 254
@@ -794,10 +791,18 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
             R[24] = (R[24] + 2) & 65535
         elif not no_file():
             ops[opcode]()
+    while after is not None and R[24] != after:
+        step()
+        n += 1
+        if n > limit:
+            raise RuntimeError('boot did not reach the tail %d (at %d)' % (after, R[24]))
+    while R[24] != pc_stop or n < min_steps:
+        step()
         n += 1
         if n > limit:
             raise RuntimeError('boot did not reach PC %d (at %d)' % (pc_stop, R[24]))
     st['R'], st['mem'] = R, mem
+    st['pages'] = pages                    # the 8K pages by number (nexclash/divergence.py reads and re-syncs game memory)
     return st
 
 
@@ -1055,6 +1060,21 @@ def selfcheck():
         r = rom_paths([nex], [nex + '.rzx'])                 # no start-up tail: reported, nothing replayed
         if r[nex][0] != 'boot' or 'BOOT FAILED' not in r[nex][1][0]:
             bad.append('rom_paths: a .nex that does not boot was not reported (%s)' % (r[nex][:2],))
+        # NEXLOAD's handle served before the start-up tail (Bravestarr's loader reads its own data first): seek to 0,
+        # read 4 bytes to 0xD000 -> the header's "Next"; the old boot ran RST 8 into the ROM and never came back
+        code = bytes.fromhex('ED910A10' '3AFFDA' '010000' '110000' '210000' 'CF9F' '2100D0' '010400' 'CF9D' '0000')
+        hdr[140:142] = (0xFF, 0xDA)
+        fd, nex2 = tempfile.mkstemp(suffix='.nex')
+        os.write(fd, bytes(hdr) + code + bytes(16384 - len(code)))
+        os.close(fd)
+        try:
+            m = boot(nex2, 0xC01B, after=0xC01A, limit=1000)['mem']
+            if bytes(m[0xD000 + i] for i in range(4)) != b'Next':
+                bad.append('handle: the read before the tail gave %r, want the header\'s "Next"' % bytes(m[0xD000:0xD004]))
+        except RuntimeError as e:
+            bad.append('handle: a handle call before the start-up tail was not served (%s)' % e)
+        finally:
+            os.remove(nex2)
     except Exception as e:                                   # noqa: BLE001
         bad.append('nextboot selfcheck raised %r' % e)
     finally:

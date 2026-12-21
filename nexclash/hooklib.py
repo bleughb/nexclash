@@ -12,6 +12,10 @@ engine's own verifier calls - verifiers stay per engine (CLAUDE.md), these are p
   CMP_R, r_span, r_delta, r_check     preserving R (card patch.preserve-r)
   lines16, pace_check     the pace limiter's target and its check (card patch.pace-limiter)
   pcache_key              a content-cache key (card optimise.pattern-cache)
+  vread_changes, vread_build, vread_lookup, vread_verify, vread_cost
+                          the virtual read: the range table of original bytes from the engine's own patch (alt-ROM
+                          bytes too), its Python model, and the check that every patched byte reads back as the
+                          original through the hook (card patch.virtual-read)
   iff_audit()             every LD A,I / LD A,R in asm/ that decides on P/V: read twice, or '; IFF once: <reason>' (card patch.iff-safe-read)
   speed_audit()           every NEXTREG 7 in asm/: only 28 MHz in or the caller's speed back (card patch.restore-speed)
   hide_cases(...)         unit cases for hide-type hooks (room set-up, clear screen, window): all sprites shown
@@ -41,7 +45,7 @@ from nexclash import z80n
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIB = os.path.join(ROOT, 'asm', 'lib')
 FILES = ['asm/lib/hlib_speed.asm', 'asm/lib/hlib_r.asm', 'asm/lib/hlib_pace.asm', 'asm/lib/hlib_pcache.asm',
-         'asm/lib/hlib_commit.asm', 'asm/lib/hlib_dma.asm', 'asm/lib/hlib_iff.asm']
+         'asm/lib/hlib_commit.asm', 'asm/lib/hlib_dma.asm', 'asm/lib/hlib_iff.asm', 'asm/lib/hlib_vread.asm']
 HARNESS = os.path.join(LIB, 'hlib_selftest.asm')
 
 A, F, B, C, D, E, H, L, SP, I, R, PC, T, IFF = 0, 1, 2, 3, 4, 5, 6, 7, 12, 14, 15, 24, 25, 26
@@ -97,6 +101,130 @@ def pcache_key(page, row):
     if not 0 < page < 256 or not 0 <= row < 256:
         raise ValueError('pcache_key: page 1-255, row 0-255')
     return page | row << 8
+
+
+# ---------------------------------------------------------------------------- virtual read
+
+VREAD_ENTRY = 6                 # hlib_vread table entry: -start, length, source - start (2 bytes each)
+
+
+def vread_cost(n):
+    """hlib_vread with an n-entry table -> (T, M1): the same for every address (no CALL, no wait states)."""
+    return (279, 29) if n == 0 else (273 + 242 * n, 30 + 29 * n)
+
+
+def vread_changes(sites=(), rom=None, image=None, base=0, extra=None):
+    """{address: original byte} for every byte a build changes, from the engine's own patch:
+    sites = Patch.sites [(addr, original bytes, new bytes)] (only bytes that differ count); rom + image = the
+    original ROM bytes and the build's alt-ROM image over the same addresses from base (hooks in the alt ROM:
+    every byte that differs, 0x0000-0x3FFF); extra = {addr: original} for the build's other bytes in the
+    game's memory (stub, tail, hook code or data the reader can reach)."""
+    out = {}
+    for addr, old, new in sites:
+        if len(old) != len(new):
+            raise ValueError('vread_changes: site %04X original and new differ in length' % addr)
+        for i, (o, n) in enumerate(zip(old, new)):
+            if o != n:
+                out[(addr + i) & 0xFFFF] = o
+    if (rom is None) != (image is None):
+        raise ValueError('vread_changes: rom and image go together')
+    if rom is not None:
+        if len(rom) != len(image) or base + len(rom) > 0x10000:
+            raise ValueError('vread_changes: rom and image must be the same length, inside 64K')
+        out.update({base + i: o for i, (o, n) in enumerate(zip(rom, image)) if o != n})
+    for a, o in (extra or {}).items():
+        out[a & 0xFFFF] = o & 255
+    return out
+
+
+def vread_ranges(changes, merge=0, known=None):
+    """{addr: original} -> [(start, original bytes)], runs of consecutive addresses. Two runs at most `merge`
+    bytes apart become one only if every byte between is in `known` ({addr: byte} the game never writes, such
+    as the original ROM): a merged RAM gap would hand back a stale byte after the game writes it."""
+    runs = []
+    for a in sorted(changes):
+        if runs:
+            s, b = runs[-1]
+            end = s + len(b)
+            gap = range(end, a)
+            if a == end or (known is not None and len(gap) <= merge and all(g in known for g in gap)):
+                b.extend(known[g] for g in gap)
+                b.append(changes[a])
+                continue
+        runs.append((a, bytearray([changes[a]])))
+    return [(s, bytes(b)) for s, b in runs]
+
+
+def _vread_check(ranges):
+    last = None
+    for s, n, src in sorted(ranges):
+        if not 0 < n < 0x10000 or s + n > 0x10000:
+            raise ValueError('vread: range %04X+%d: length 1-0xFFFF, inside 64K' % (s, n))
+        if src == s:
+            raise ValueError('vread: range %04X is its own source' % s)
+        if last is not None and s < last:
+            raise ValueError('vread: ranges overlap at %04X' % s)
+        last = s + n
+    if len(ranges) > 255:
+        raise ValueError('vread: %d ranges > 255' % len(ranges))
+
+
+def vread_build(changes, at, live=(), store=None, merge=0, known=None):
+    """The table hlib_vread reads (HLIB_VREAD_TAB = at) and the original bytes it points into (at `store`, default
+    right after the table). changes = vread_changes(...); live = [(start, length, source)] ranges whose source is
+    memory the engine keeps current itself (a hidden attribute copy the painter writes instead of the screen).
+    Both must lie where the reader cannot read them (a page mapped in only during the hook): the original bytes
+    cannot cover themselves. -> (table, originals, ranges [(start, length, source)]); raises on overlaps."""
+    runs = vread_ranges(changes, merge, known)
+    n = len(runs) + len(live)
+    p = at + 1 + VREAD_ENTRY * n if store is None else store
+    blob, ranges = bytearray(), []
+    for s, b in runs:
+        ranges.append((s, len(b), p + len(blob)))
+        blob += b
+    ranges = sorted(ranges + [tuple(x) for x in live])
+    _vread_check(ranges)
+    table = bytearray([len(ranges)])
+    for s, ln, src in ranges:
+        for v in (-s & 0xFFFF, ln, (src - s) & 0xFFFF):
+            table += bytes((v & 255, v >> 8))
+    return bytes(table), bytes(blob), ranges
+
+
+def vread_lookup(table, addr, peek):
+    """The Python model of hlib_vread: table = vread_build's, peek(addr) = the byte at addr (the original bytes
+    and live ranges in place) -> the byte the hook reads."""
+    data = table
+    d = 0
+    for k in range(data[0]):
+        e = data[1 + VREAD_ENTRY * k:1 + VREAD_ENTRY * (k + 1)]
+        if ((addr + (e[0] | e[1] << 8)) & 0xFFFF) < (e[2] | e[3] << 8):
+            d |= e[4] | e[5] << 8
+    return peek((addr + d) & 0xFFFF)
+
+
+def vread_verify(read, changes, peek, expect=None, ranges=(), probes=()):
+    """Every patched byte reads back as the original through the hook. read(addr) -> the byte the engine's hook
+    returns (run on its simulator with the built memory); changes = vread_changes(...) of that build; peek(addr)
+    = the built memory's live byte; expect = {addr: byte} for live ranges (the hidden copy's values); ranges =
+    the table's ranges: the byte either side of each must read live; probes = more addresses that must read
+    live. -> Counter; failures end in '!'."""
+    c, expect = collections.Counter(), dict(expect or {})
+    for a in sorted(changes):
+        c['patched bytes'] += 1
+        if read(a) != changes[a]:
+            c["patched byte reads the build's byte!"] += 1
+    for a in sorted(expect):
+        c['live-range bytes'] += 1
+        if read(a) != expect[a]:
+            c['live-range byte is not the kept copy!'] += 1
+    inside = set(changes) | set(expect)
+    edge = {a & 0xFFFF for s, n, _ in ranges for a in (s - 1, s + n) if 0 <= a < 0x10000}
+    for a in sorted((edge | set(probes)) - inside):
+        c['live bytes'] += 1
+        if read(a) != peek(a):
+            c['byte outside the ranges is not the live byte!'] += 1
+    return c
 
 
 # ------------------------------------------------------------------------------------- model
@@ -183,7 +311,7 @@ class NextModel(object):
             self.dma.feed(value)
         elif port & 255 == 0x5B:
             slot = self.pidx >> 8
-            if slot in self.shown():
+            if self.pidx >> 7 in self.shown_halves():
                 self.c['upload into a shown pattern!'] += 1
             if not self.events or self.events[-1] != ('p', slot):
                 self.events.append(('p', slot))
@@ -211,6 +339,20 @@ class NextModel(object):
         if self._shown is None:
             self._shown = {a[3] & 63 for a in self.attrs if a[3] & 0x80}
         return self._shown
+
+    def shown_halves(self):
+        """128-byte pattern halves a visible sprite uses (slot * 2 + half). A 4-bit anchor (attribute 4 bit 7) shows only half N6
+        (bit 6) of its slot; an 8-bit or relative sprite counts the whole slot. (Seen: an upload into the free half of a shown 4-bit
+        slot counted as an upload into a shown pattern.)"""
+        out = set()
+        for a in self.attrs:
+            if a[3] & 0x80:
+                s = (a[3] & 63) * 2
+                if a[3] & 0x40 and a[4] & 0x80:
+                    out.add(s + (a[4] >> 6 & 1))
+                else:
+                    out.update((s, s + 1))
+        return out
 
     def visible(self):
         return [(n, a[0], a[1], a[3] & 63) for n, a in enumerate(self.attrs) if a[3] & 0x80]
@@ -308,6 +450,7 @@ NEGATIVES = {           # control -> (defines, (label, byte offset, new bytes)..
     'debt never repaid': ((), (('hlib_debt_repay', 0, b'\x21\x00\x00\xC9'),)),
     'nested time scaled by K': ((), (('hlib_nest_close.mv', 0, b'\xC9'),)),
     'window time before a nested hook lost': ((), (('hlib_nest_open', 0, b'\xAF\x00\x00'),)),
+    'virtual read returns the live byte': ((), (('hlib_vread.sel', 0, b'\x00'),)),
 }
 SYM = re.compile(r'^([A-Za-z_][\w.]*):\s+EQU\s+0x([0-9A-Fa-f]+)')
 
@@ -320,8 +463,8 @@ def assemble(src=HARNESS, defines=()):
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'sjasmplus'))
     import sjasm
     with tempfile.TemporaryDirectory() as tmp:
-        r = subprocess.run([sjasm.find(), '--zxnext', '--msg=war', '--sym=h.sym'] + ['-D%s' % d for d in defines]
-                           + [src.replace('\\', '/')], cwd=tmp, capture_output=True, text=True)
+        r = sjasm.run(['--zxnext', '--msg=war', '--sym=h.sym'] + ['-D%s' % d for d in defines]
+                      + [src], cwd=tmp, capture_output=True, text=True)
         msg = r.stdout + r.stderr
         if r.returncode or 'error' in msg.lower() or 'warning' in msg.lower():
             raise RuntimeError('sjasmplus %s:\n%s' % (src, msg.strip()))
@@ -346,6 +489,24 @@ def _build(neg=None):
         a = syms[label] + off - 0x8000
         code[a:a + len(new)] = new
     return bytes(code), syms
+
+
+def _t_halves():
+    """Sprite 0 visible in slot 3: 4-bit (half 1), 8-bit, relative. Upload 1 byte at half 0 and half 1 of slot 3."""
+    bad = []
+    for a4, hit in ((0xC0, (False, True)), (0x00, (True, True)), (0x40, (True, True)), (0x80, (True, False))):
+        got = []
+        for half in (0, 1):
+            sim, nm = _machine(b'\xC9')
+            nm.write_port(nm.R, 0x303B, 0)                  # sprite 0: X, Y, flags, visible + attribute 4 + slot 3, attribute 4
+            for v in (0, 0, 0, 0x80 | 0x40 | 3, a4):
+                nm.write_port(nm.R, 0x57, v)
+            nm.write_port(nm.R, 0x303B, 3 | (0x80 if half else 0))
+            nm.write_port(nm.R, 0x5B, 0xAA)
+            got.append(bool(nm.c['upload into a shown pattern!']))
+        if tuple(got) != hit:
+            bad.append('attribute 4 0x%02X: shown-pattern upload at halves 0 / 1 %r, want %r!' % (a4, got, hit))
+    return bad
 
 
 def _machine(code, speed=0, fast=8.0, data=None):
@@ -1103,6 +1264,110 @@ def _t_repay(code, syms, cap=0xBFFF):
     return c
 
 
+VREAD_AT = 0xC400               # the harness's HLIB_VREAD_TAB
+VREAD_STACK = range(0xFEF0, 0xFF00)     # the test's stack (SP 0xFF00): the hook's own pushes, left out
+
+
+def _vread_case(code, syms, variant=None):
+    """A made-up build over random memory: alt-ROM bytes (0x0000, a JP at 0x0038, hook code 0x3900-0x39BF), three
+    RAM sites (one at 0xFFFE: the top of memory), a tail in the printer buffer, hook RAM, the harness code, a
+    removed painter (the attribute file differs; its hidden copy at 0xA000, in RAM the game never writes, holds
+    the original's cells). The table and original bytes at VREAD_AT stand for a page mapped in only during the
+    hook: left out of the comparison. -> (orig, built, changes, expect, table, ranges, hidden)."""
+    rnd = random.Random(55)
+    orig = bytearray(rnd.randrange(256) for _ in range(0x10000))
+    orig[0x8000:0x8000 + len(code)] = code              # the harness code stands in for game code: no change
+    image = bytearray(orig[:0x4000])
+    for a in [0x0000, 0x0038, 0x0039, 0x003A] + list(range(0x3900, 0x39C0)):
+        image[a] ^= 1 + rnd.randrange(255)
+    sites = [(0x9100, bytes(orig[0x9100:0x9103]), b'\xCD\x00\x39'), (0x9A00, bytes(orig[0x9A00:0x9A01]), b'\xC9'),
+             (0xFFFE, bytes(orig[0xFFFE:0x10000]), bytes(x ^ 0x5A for x in orig[0xFFFE:0x10000]))]
+    built = bytearray(orig)
+    built[:0x4000] = image
+    for a, _, new in sites:
+        built[a:a + len(new)] = new
+    extra = {}
+    for a in list(range(0x5B00, 0x5B40)) + list(range(syms['HLIB_V_VREAD'], syms['HLIB_V_VREAD'] + 4)):
+        extra[a] = orig[a]                              # the tail and the hook RAM
+        built[a] = rnd.randrange(256)
+    expect = {}
+    for i in range(768):                                # painter removed: screen cell changed, hidden copy = original
+        extra[0xA000 + i] = orig[0xA000 + i]
+        built[0xA000 + i] = orig[0x5800 + i]
+        built[0x5800 + i] = orig[0x5800 + i] ^ 0x47
+        expect[0x5800 + i] = orig[0x5800 + i]
+    full = vread_changes(sites, bytes(orig[:0x4000]), bytes(image), 0, extra)
+    use = vread_changes(sites, extra=extra) if variant == 'no rom' else full
+    known = {a: orig[a] for a in range(0x4000)}
+    table, blob, ranges = vread_build(use, VREAD_AT, [(0x5800, 768, 0xA000)], merge=16, known=known)
+    table = bytearray(table)
+    if variant == 'grown':                              # every range one byte longer
+        for k in range(table[0]):
+            o = 3 + VREAD_ENTRY * k
+            n = (table[o] | table[o + 1] << 8) + 1
+            table[o], table[o + 1] = n & 255, n >> 8
+    built[VREAD_AT:VREAD_AT + len(table) + len(blob)] = table + blob
+    hidden = range(VREAD_AT, VREAD_AT + len(table) + len(blob))
+    return orig, built, full, expect, bytes(table), ranges, hidden
+
+
+def _t_vread(code, syms, variant=None):
+    """hlib_vread on the simulator: the original's byte at every changed address, the table's edges and 400 random
+    ones; every register but A and F as on entry, F kept; one T and M1 count (vread_cost) for every address; the
+    Python model over all 64K; vread_verify. variant: a broken table ('no rom', 'grown') for the controls."""
+    c = collections.Counter()
+    orig, built, changes, expect, data, ranges, hidden = _vread_case(code, syms, variant)
+    skip = set(VREAD_STACK) | set(hidden)
+    sim, _ = _machine(b'', data={0: bytes(built)})
+    rg, rnd = sim.registers, random.Random(56)
+    want_t, want_m1 = vread_cost(data[0])
+    times = set()
+
+    def read(a):
+        regs = {i: rnd.randrange(256) for i in (F, B, C, D, E, 8, 9, 10, 11, I)}     # 8-11: IX, IY
+        regs.update({H: a >> 8, L: a & 255, A: rnd.randrange(256), R: rnd.randrange(256), SP: 0xFF00})
+        for i, v in regs.items():
+            rg[i] = v
+        before = [rg[i] for i in CMP if i != A]
+        t0 = rg[T]
+        call(sim, syms['hlib_vread'])
+        times.add((rg[T] - t0, r_span(regs[R], rg[R])))
+        if [rg[i] for i in CMP if i != A] != before:
+            c['registers other than A changed!'] += 1
+        return rg[A]
+    probes = [a for a in (rnd.randrange(0x10000) for _ in range(400)) if a not in skip]
+    vc = vread_verify(read, {a: v for a, v in changes.items() if a not in skip}, lambda a: built[a],
+                      expect, ranges, probes)
+    c.update(vc)
+    c['timings'] = len(times)
+    if times != {(want_t, want_m1 % 128)}:
+        c['time or M1 count depends on the address (or is not vread_cost)!'] += 1
+    model = sum(vread_lookup(data, a, lambda x: built[x]) != orig[a] for a in range(0x10000) if a not in skip)
+    if model:
+        c['model reads not the original!'] += model
+    c['ranges'] = len(ranges)
+    return c
+
+
+def _t_vread_rules():
+    """vread_build refuses overlaps, sources equal to the start and RAM gaps merged; an empty table reads live."""
+    bad = []
+    for kw in ({'changes': {0x5800: 1}, 'live': [(0x5800, 768, 0xA000)]}, {'changes': {}, 'live': [(0x9000, 4, 0x9000)]}):
+        try:
+            vread_build(kw['changes'], 0xC400, kw['live'])
+            bad.append('vread_build took %r!' % kw)
+        except ValueError:
+            pass
+    if vread_ranges({0x9000: 1, 0x9004: 2}, merge=8) != [(0x9000, b'\x01'), (0x9004, b'\x02')]:
+        bad.append('vread_ranges merged a RAM gap!')
+    if vread_ranges({0x10: 1, 0x13: 2}, 8, {0x11: 7, 0x12: 8}) != [(0x10, b'\x01\x07\x08\x02')]:
+        bad.append('vread_ranges did not merge a known gap!')
+    data, blob, _ = vread_build({}, 0xC400)
+    if data != b'\x00' or blob or vread_lookup(data, 0x1234, lambda a: a & 255) != 0x34:
+        bad.append('an empty table does not read the live byte!')
+    return bad
+
+
 def selfcheck():
     """-> [(name, failures)]: the unit tests, then each negative control must be caught."""
     out = []
@@ -1139,6 +1404,8 @@ def selfcheck():
                     [k for k in rp if k.endswith('!')]))
     nc = _t_nolines(code, syms)
     out.append(('hooklib pace limiter: no line counter -> gives up, no hang', [k for k in nc if k.endswith('!')]))
+    out.append(('hooklib NextModel: a 4-bit sprite shows half its slot; an upload into the other half is no shown-pattern upload',
+                _t_halves()))
     wc = _t_wrap(code, syms)
     out.append(('hooklib pace limiter across frame wraps: %d waits of 700 lines (16 start phases, 4 clocks, 48K / 128K / '
                 '60 Hz timing, plain and interrupted), frame length kept' % wc['waits'], [k for k in wc if k.endswith('!')]))
@@ -1178,6 +1445,19 @@ def selfcheck():
                 % (good['room hook ok'], broken['room hook FAIL!']),
                 [] if good['room hook ok'] == 8 and not good['room hook FAIL!'] and broken['room hook FAIL!'] == 8
                 else ['hide_cases does not tell a hiding hook from a leaking one!']))
+    vc = _t_vread(code, syms)
+    vt, vm = vread_cost(vc['ranges'])
+    out.append(('hooklib virtual read: %d patched bytes (alt ROM, sites, tail, hook RAM, hidden copy) read the original, '
+                '%d hidden-copy cells, %d live bytes (range edges, random); one time and M1 count for every address '
+                '(%d T, %d M1, %d ranges); the model over 64K' % (vc['patched bytes'], vc['live-range bytes'],
+                                                                   vc['live bytes'], vt, vm, vc['ranges']),
+                [k for k in vc if k.endswith('!')] + _t_vread_rules()))
+    for variant, key in (('no rom', "patched byte reads the build's byte!"),
+                         ('grown', 'byte outside the ranges is not the live byte!')):
+        got = _t_vread(code, syms, variant)
+        out.append(('hooklib negative control: virtual-read table %s -> "%s" (%d)' % (
+            'without the alt-ROM bytes' if variant == 'no rom' else 'with every range one byte long', key, got[key]),
+                    [] if got[key] else ['virtual-read table %s not caught' % variant]))
     tc = _t_commit(code, syms)
     out.append(('hooklib atomic commit: %d frames, back half only, one burst, the right images shown' % tc['frames'],
                 [k for k in tc if k.endswith('!')]))
@@ -1193,7 +1473,8 @@ def selfcheck():
             'K window never waits': (_t_k, 'K window mean off by more than 2%!'),
             'debt never repaid': (_t_repay, 'debt not repaid from the delay!'),
             'nested time scaled by K': (_t_nest, 'nested hook time scaled by K!'),
-            'window time before a nested hook lost': (_t_nest, 'window time before a nested hook lost!')}
+            'window time before a nested hook lost': (_t_nest, 'window time before a nested hook lost!'),
+            'virtual read returns the live byte': (_t_vread, "patched byte reads the build's byte!")}
     for neg, (test, key) in want.items():
         cd, sy = _build(neg)
         got = test(cd, sy)

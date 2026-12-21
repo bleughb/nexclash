@@ -1,0 +1,34 @@
+{
+ "game": "b_c_bill",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-20",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "0",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  },
+  {
+   "calls": null,
+   "causes": [
+    "verifier-mistake"
+   ],
+   "date": "2026-12-21",
+   "hours": null,
+   "retries": 1,
+   "rounds": null,
+   "stage": "B2",
+   "survey_skipped": "B2 build stage; the survey entry was written at stage A1",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}

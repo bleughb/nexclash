@@ -1,0 +1,35 @@
+{
+ "id": "lesson.hook-overwrites-neighbouring-entry",
+ "kind": "failed-approach",
+ "claim": "FAILED: a 3-byte hook JP over a 2-byte instruction overwrote the next entry point; callers of that entry ran the JP's address byte as an opcode. Scan every CALL/JP/JR target into each patched span; hook the shared inner entry.",
+ "limit": "Loop back edges are one class of span entry (lesson.displaced-loop-entries); labels one byte apart are another. A replay only proves the callers it reaches.",
+ "evidence": [
+  {
+   "game": "games/head_over_heels.md",
+   "text": "Enhanced hook at A277 (LD E,0; 2 bytes) put its high byte 0x2F (CPL) at A279, the fill-with-E entry; the key-redefine call at 762B (E=FF) wrote nothing. No recording reaches 762B. Found by byte proof of the call graph; moved to A279, units with E=FF plus the old site as control.",
+   "quote": "hooked A277 and its JP's high byte became the first opcode at A279",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "next_check": "For each hook site, list absolute and relative branch targets strictly inside its displaced bytes from the snapshot and fail unless a trampoline owns that whole path; count the trampoline's replayed instructions for R.",
+ "words": [
+  "hook site",
+  "displaced bytes",
+  "entry point",
+  "fall through",
+  "call target",
+  "trampoline",
+  "unreached caller"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1"
+ ],
+ "enforced_by": [
+  "nexclash.loopcheck.hookspan",
+  "tools/runner.py"
+ ]
+}

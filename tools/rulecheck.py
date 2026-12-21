@@ -6,6 +6,8 @@ Each rule exists because the fault reached main once and was only found by runni
   fork      a process pool forced to 'fork' (get_context('fork') / set_start_method('fork')): it does not exist on
             Windows. Write `'fork' if 'fork' in multiprocessing.get_all_start_methods() else 'spawn'`, or 'spawn'.
   sjasm     sjasm.bundled() called directly: it is the Linux binary only. Use sjasm.find() (tools/sjasmplus/sjasm.py).
+  sjasmrun  [sjasm.find(), ...] built by hand: a Windows path reaches sjasmplus with backslashes, it warns, and builds
+            that treat a warning as an error fail on Windows only. Use sjasm.run([...]) (forward-slash paths).
   tempfile  NamedTemporaryFile without delete=False: Windows cannot reopen the file by name while it is open.
             Use tempfile.TemporaryDirectory, or delete=False and remove the file yourself.
   import    `from .module import name` / `module.name` where the nexclash module or the name does not exist.
@@ -17,6 +19,16 @@ Each rule exists because the fault reached main once and was only found by runni
             run `python tools/rulecheck.py --accept-nxc`. A changed signature is what a copy with a changed meaning
             looked like on 2026-12-06 (four games stopped building); a change of meaning behind an unchanged
             signature is not visible here.
+  loop      nexclash/loopcheck.py's CI part (docs/loop_open.json shrink-only): an engine that makes a tape start (TAP1)
+            defines delivery_tests; each shipped .nxc in docs/nxc_shipped.json is a build of main or names its open
+            engine PR; the workflow holds the merge guard and the Windows job.
+
+  credit    a github.com / gitlab.com / itch.io link whose owner is not on ALLOWED_OWNERS (the toolkit's own
+            dependencies, the Next hardware docs and the NXC loader), or an attribution phrase ("disassembly by
+            Name", "ported by Name", "port by Name", "reverse-engineered by Name"), in any tracked text file
+            except CREDITS.md. Sources, authors and links of supplied disassemblies, ports and demos are named
+            in CREDITS.md and nowhere else; write "a published disassembly" elsewhere. A new dependency
+            owner is added to ALLOWED_OWNERS together with its row in docs/DEPENDENCIES*.md.
 
 KNOWN holds the hits that existed when a rule was made: (rule, file) -> how many. It only shrinks: a file with fewer
 hits than listed fails until its line is lowered or removed, and a line is never added - fix the new code.
@@ -28,6 +40,8 @@ hits than listed fails until its line is lowered or removed, and a line is never
 import ast
 import json
 import os
+import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -35,6 +49,48 @@ PIN = os.path.join('docs', 'nxc_api.json')
 SJASM_OK = ('tools/setup_check.py', 'tools/sjasmplus/')     # the probe and the finder itself
 POOL_STARTERS = ('get_context', 'set_start_method')
 KNOWN = {}
+
+CREDITS = 'CREDITS.md'
+ALLOWED_OWNERS = {'bleughb', 'jattree', 'einar-saukas', 'z00m128', 'python-pillow', 'numpy', 'python-jsonschema',
+                  'tox-dev', 'cli', 'astral-sh', 'jorgegv', 'tomaz', 'avlixa', 'zxdb', 'owner', 'mdf200',
+                  'SpectrumNext', 'frno7', 'cspect'}
+_LINK = re.compile(r'(?:github\.com|gitlab\.com|[A-Za-z0-9-]+\.itch\.io|[A-Za-z0-9-]+\.github\.io)[/:]?([A-Za-z0-9_.-]*)')
+_ATTR = re.compile(r'\b(?:disassembl(?:y|ed)|reverse[- ]engineer(?:ed|ing)|ported|port|decompil(?:ation|ed))\s+by\s+'
+                   r'(?:[A-Z@][A-Za-z0-9_-]+)')
+_TEXT = ('.md', '.py', '.json', '.asm', '.inc', '.txt', '.csv', '.yml', '.yaml', '.bat', '.cfg', '.toml')
+
+
+def credit_hits(files):
+    """files: {relative path: text}. -> [(rule, path, line, message)] for named sources outside CREDITS.md."""
+    out = []
+    for rel, text in sorted(files.items()):
+        if rel in (CREDITS, 'tools/rulecheck.py') or rel.startswith('THIRD-PARTY-NOTICES'):
+            continue
+        for n, line in enumerate(text.split('\n'), 1):
+            for m in _LINK.finditer(line):
+                if m.group(1) and m.group(1) not in ALLOWED_OWNERS:
+                    out.append(('credit', rel, n, 'a link to %r: name sources in %s only' % (m.group(0)[:60], CREDITS)))
+            m = _ATTR.search(line)
+            if m:
+                out.append(('credit', rel, n, 'an attribution (%r): name sources in %s only' % (m.group(0)[:40], CREDITS)))
+    return out
+
+
+def _tracked_text(root):
+    """{relative path: text} of the tracked text files (git ls-files; the whole tree without git)."""
+    try:
+        names = subprocess.check_output(['git', 'ls-files'], cwd=root, text=True, stderr=subprocess.DEVNULL).split('\n')
+    except (OSError, subprocess.CalledProcessError):
+        names = [os.path.relpath(os.path.join(dp, f), root).replace(os.sep, '/')
+                 for dp, dn, fn in os.walk(root) if '.git' not in dp for f in fn]
+    out = {}
+    for rel in names:
+        if rel.endswith(_TEXT):
+            try:
+                out[rel] = open(os.path.join(root, rel), encoding='utf-8').read()
+            except (OSError, UnicodeDecodeError):
+                pass
+    return out
 
 
 def _sources(root):
@@ -63,9 +119,13 @@ def _const(node, value):
 
 
 def local_rules(rel, tree):
-    """fork, sjasm, tempfile -> [(rule, rel, line, message)]"""
+    """fork, sjasm, sjasmrun, tempfile -> [(rule, rel, line, message)]"""
     out = []
     for x in ast.walk(tree):
+        if isinstance(x, ast.List) and x.elts and isinstance(x.elts[0], ast.Call) and _called(x.elts[0]) == 'find' \
+                and isinstance(x.elts[0].func, ast.Attribute) and isinstance(x.elts[0].func.value, ast.Name) \
+                and x.elts[0].func.value.id == 'sjasm' and not rel.startswith(SJASM_OK):
+            out.append(('sjasmrun', rel, x.lineno, '[sjasm.find(), ...]: Windows paths keep backslashes, use sjasm.run([...])'))
         if not isinstance(x, ast.Call):
             continue
         name = _called(x)
@@ -255,6 +315,8 @@ def selfcheck():
         ('fork', "import multiprocessing\nmultiprocessing.set_start_method(method='fork')\n",
          "import multiprocessing\nmultiprocessing.set_start_method('spawn')\n"),
         ('sjasm', "from tools.sjasmplus import sjasm\nsjasm.bundled()\n", "from tools.sjasmplus import sjasm\nsjasm.find()\n"),
+        ('sjasmrun', "import subprocess\nimport sjasm\nsubprocess.run([sjasm.find(), 'a.asm'])\n",
+         "import sjasm\nsjasm.run(['a.asm'])\n"),
         ('tempfile', "import tempfile\ntempfile.NamedTemporaryFile(suffix='.z80')\n",
          "import tempfile\ntempfile.NamedTemporaryFile(suffix='.z80', delete=False)\n"),
         ('import', "from .nolib import f\n", "from .lib import f\n"),
@@ -287,6 +349,15 @@ def selfcheck():
         bad.append('rulecheck: KNOWN does not shrink-only (a new hit in a listed file, or a stale line, passed)')
     if check(dict(base, **{'tools/setup_check.py': 'from tools.sjasmplus import sjasm\nsjasm.bundled()\n'}), pin):
         bad.append('rulecheck: the setup probe may call sjasm.bundled()')
+    for text, want in (('see https://github.com/someone/their-disassembly for it', 1), ('a disassembly by Someone', 1),
+                       ('ported by Someone', 1), ('imported by the caller, reported by hand', 0),
+                       ('https://github.com/jattree/nxc and github.com/z00m128/sjasmplus', 0),
+                       ('a published disassembly', 0)):
+        got = len(credit_hits({'docs/x.md': text}))
+        if got != want:
+            bad.append('rulecheck: planted credit text %r gave %d hit(s), wanted %d' % (text, got, want))
+    if credit_hits({CREDITS: 'https://github.com/someone/x disassembly by Someone'}):
+        bad.append('rulecheck: %s is refused' % CREDITS)
     return bad
 
 
@@ -305,12 +376,16 @@ def main(argv):
             f.write('\n')
         print('pinned %d functions in %s' % (len(api), PIN.replace(os.sep, '/')))
         return 0
-    hits, stale, known = split_known(check(sources, _pin(ROOT)), KNOWN)
+    hits, stale, known = split_known(check(sources, _pin(ROOT)) + credit_hits(_tracked_text(ROOT)), KNOWN)
     for rule, rel, line, msg in hits:
         print('FAIL %-8s %s%s: %s' % (rule, rel, ':%d' % line if line else '', msg))
     for line in stale:
         print('FAIL ' + line)
-    bad = len(hits) + len(stale)
+    sys.path.insert(0, ROOT)
+    from nexclash import loopcheck
+    lines, lb = loopcheck.rules(ROOT)
+    print('\n'.join(lines + ['FAIL loop     ' + x for x in lb]))
+    bad = len(hits) + len(stale) + len(lb)
     print('rulecheck: %s (%d files, %d known hit(s) still open)' % ('%d problem(s)' % bad if bad else 'OK', len(sources), known))
     return 1 if bad else 0
 
