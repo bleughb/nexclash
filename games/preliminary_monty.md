@@ -64,6 +64,7 @@ Stage: B1 (hooks and a booting build) done in this branch; B2 (pace, look) is ne
 - Look moment 4: same room, spear out again; solid white figure in front of the cyan tile, no outline, nothing left behind; HUD unchanged.
 - Default 2: met: scenery, HUD, platforms, items and text stay on the ULA: the plot hook runs the game's own plotter after listing the sprite and the flip hook runs the game's own OUT; verify: registers and RAM identical at every hook (2,981 plots, 1,862 flips).
 - Default 3: met: depth is the plotter's call order each pass (enemies 0xF741 first, Monty 0xF606 last): sprite numbers in plot order, later in front, as the masked AND/OR plots overwrite in the original.
+- Default 5: not covered: no separate sprites-off switch; sprites change only at the flip commit, where a flip with no plot since the last one empties the layer (hlib_commit switches off the sprites shown last time and not now); the title is a walk-through whose figure the original also draws; frames without a flip (about 10% in the survey) keep the last flip's sprites over the unchanged shown screen, and a pause, menu or message window drawn straight onto the shown screen over a live figure was not looked for in the recording
 - Default 4: met: one colour a figure, the ink of the room cell at the figure's middle line (the plotter writes no attributes; the visible-colour proof: 23,195 cells checked, 0 with a figure colour, the original 0 because no figure routine writes an attribute).
 
 ## Lessons
