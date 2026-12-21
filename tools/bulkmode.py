@@ -427,13 +427,47 @@ def _on(p):
     return 0 <= p[0] < 256 and 0 <= p[1] < 192
 
 
+def figures(layer):
+    """The sprite figures of a SpriteTap layer: sets of sprite numbers whose 16 x 16 boxes tile (side by side or corner to
+    corner, 16 pixels apart, the way one figure is built from several sprites); sprites that overlap or touch at other
+    offsets are different figures. A layer with no sprite numbers (layer.who) is one figure. -> [set of sprite numbers]"""
+    box = getattr(layer, 'box', None)
+    if not box:
+        return [None]
+    up = {n: n for n in box}
+
+    def top(n):
+        while up[n] != n:
+            n = up[n]
+        return n
+    ns = sorted(box)
+    for i, a in enumerate(ns):
+        for b in ns[i + 1:]:
+            dx, dy = abs(box[a][0] - box[b][0]), abs(box[a][1] - box[b][1])
+            if dx in (0, 16) and dy in (0, 16) and (dx, dy) != (0, 0):
+                up[top(a)] = top(b)
+    out = {}
+    for n in ns:
+        out.setdefault(top(n), set()).add(n)
+    return list(out.values())
+
+
 def mask_holes(layer):
     """Transparent pixels enclosed by one figure's sprite pixels: see-through holes inside its mask (the default is solid:
-    paper inside the outline in the paper colour, only outside the mask transparent). Per figure (4-connected sprite pixels,
-    9 or more): the pixels of its box not reached from outside through non-figure pixels; a region over HOLE_BIG of the
-    figure is a window it frames, and a pixel another sprite covers is no hole. -> set of (x, y)."""
+    paper inside the outline in the paper colour, only outside the mask transparent). Per sprite figure (figures(); its
+    pixels behind other sprites included) and per part (4-connected pixels, 9 or more): the pixels of its box not reached
+    from outside through pixels not of that part; a region over HOLE_BIG of the part is a window it frames, and a pixel any
+    sprite covers is no hole. A gap between two figures that touch is no hole. -> set of (x, y)."""
+    out, who = set(), getattr(layer, 'who', None)
+    for fig in figures(layer):
+        mine = layer if fig is None or who is None else {p: 1 for p, ns in who.items() if fig.intersection(ns)}
+        out |= _holes(mine, layer)
+    return out
+
+
+def _holes(mine, layer):
     out = set()
-    for part in _parts(layer):
+    for part in _parts(mine):
         if len(part) < 9:
             continue
         wall = set(part)
@@ -807,15 +841,17 @@ def _rgb9(v9):
 
 
 class Layer(dict):
-    """{(x, y): rgb} of the front sprite pixel; .under: {(x, y): [rgb of the sprites behind it, back to front]} (depth_votes)."""
+    """{(x, y): rgb} of the front sprite pixel; .under: {(x, y): [rgb of the sprites behind it, back to front]} (depth_votes);
+    .who: {(x, y): [sprite numbers there, back to front]}; .box: {sprite number: (x, y) of its 16 x 16 box} (mask_holes)."""
     def __init__(self, *a, **k):
         dict.__init__(self, *a, **k)
-        self.under = {}
+        self.under, self.who, self.box = {}, {}, {}
 
 
 class SpriteTap:
     """The sprite layer a build shows, from its writes: patterns (port 0x5B), attributes (port 0x57 after 0x303B, or NEXTREG
-    0x34-0x39 / 0x75-0x79), the first sprite palette (NEXTREG 0x43, 0x40, 0x41, 0x44) and the transparent index (0x4B).
+    0x34-0x39 / 0x75-0x79), the first sprite palette (NEXTREG 0x43, 0x40, 0x41, 0x44), the transparent index (0x4B) and the
+    clip window (NEXTREG 0x19, its index reset by 0x1C bit 1; hookdiff.clip_box: no pixel outside it is drawn).
     NEXTREG writes come from the Next model's log (st['nrlog']), read in order before each port write and at each moment.
     Anchor sprites only (no relative sprites, rotation or scaling); the ULA is drawn in the standard colours."""
 
@@ -826,6 +862,7 @@ class SpriteTap:
         self.sel34 = self.pal_i = self.pal_sel = 0
         self.pal9, self.half = [((i << 1) | (1 if i & 3 else 0)) for i in range(256)], None
         self.trans = 0xE3
+        self.clip, self.clipi = [0, 255, 0, 191], 0
 
     def read_port(self, regs, port):
         return self.inner.read_port(regs, port) if self.inner is not None else 0xFF
@@ -852,6 +889,11 @@ class SpriteTap:
                 self.pal_i, self.half = val, None
             elif reg == 0x4B:
                 self.trans = val
+            elif reg == 0x19:
+                self.clip[self.clipi] = val
+                self.clipi = (self.clipi + 1) & 3
+            elif reg == 0x1C and val & 2:
+                self.clipi = 0
             elif reg in (0x41, 0x44) and (self.pal_sel >> 4) & 7 == 2:      # the first sprite palette
                 if reg == 0x41:
                     self.pal9[self.pal_i] = (val << 1) | (1 if val & 3 else 0)
@@ -888,12 +930,15 @@ class SpriteTap:
         self.sync()
         if not self.st['nr'].get(0x15, 0) & 1:
             return {}
+        from nexclash.hookdiff import clip_box
+        cx1, cy1, cx2, cy2 = clip_box(self.clip, self.st['nr'].get(0x15, 0))
         out = Layer()
-        for a in self.attr:
+        for n, a in enumerate(self.attr):
             if not a[3] & 0x80 or (a[3] & 0x40 and a[4] & 0xC0 == 0x40):
                 continue                                    # hidden, or a relative sprite
             four = bool(a[3] & 0x40 and a[4] & 0x80)
             x, y = a[0] | (a[2] & 1) << 8, a[1] | ((a[4] & 1) << 8 if a[3] & 0x40 else 0)
+            out.box[n] = (x - 32, y - 32)
             pat = ((a[3] & 63) << 8) | (128 if four and a[4] & 0x40 else 0)
             off = a[2] & 0xF0
             for j in range(16):
@@ -913,10 +958,11 @@ class SpriteTap:
                             continue
                         v = (v + off) & 0xFF
                     px, py = x + i - 32, y + j - 32
-                    if 0 <= px < 256 and 0 <= py < 192:
+                    if cx1 <= px <= cx2 and cy1 <= py <= cy2:
                         if (px, py) in out:
                             out.under.setdefault((px, py), []).append(out[(px, py)])
                         out[(px, py)] = _rgb9(self.pal9[v])
+                        out.who.setdefault((px, py), []).append(n)
         return out
 
 
@@ -1633,6 +1679,27 @@ def selfcheck():
     ring = {(x, y): (205, 0, 0) for x in range(10, 20) for y in range(10, 20) if x in (10, 19) or y in (10, 19)}
     want(mask_holes(red) == set() and mask_holes(holed) == {(14, 14), (15, 14), (14, 15)} and mask_holes(ring) == set(),
          'mask holes wrong: %r %r' % (sorted(mask_holes(holed)), sorted(mask_holes(ring))[:4]))
+    # ... judged per sprite figure: two solid figures that touch round a background gap (a boat behind, a jellyfish in front,
+    # boxes not tiled) leave no hole; one figure of two tiled sprites with a real hole across them still fails
+    def two(boxes, holes=()):
+        lay = Layer()
+        for n_, (bx, by, xs) in enumerate(boxes):
+            lay.box[n_] = (bx, by)
+            for p_ in ((x_, y_) for x_ in xs for y_ in range(by, by + 16)):
+                if p_ not in holes:
+                    lay[p_] = (205, 0, 0)
+                    lay.who.setdefault(p_, []).append(n_)
+        return lay
+    touch = two([(100, 60, range(108, 124)), (118, 62, range(125, 134))])
+    for p_ in ((124, 62), (124, 76)):                    # the front figure closes the gap above and below
+        touch[p_] = (0, 205, 0)
+        touch.who[p_] = [1]
+    tiled = two([(100, 60, range(100, 116)), (116, 60, range(116, 132))], holes={(115, 66), (116, 66), (116, 67)})
+    tshot = dict(shot, layer=touch, after_pic=looksbs.draw_layer(looksbs.ula_picture(redscr), touch))
+    want(mask_holes(dict(touch)) and mask_holes(touch) == set()
+         and not any('see-through pixels inside' in x for x in judge_items([tshot], 1.0, a)[0]['c'])
+         and mask_holes(tiled) == {(115, 66), (116, 66), (116, 67)},
+         'mask holes per figure wrong: touching %r, one figure of two sprites %r' % (sorted(mask_holes(touch)), sorted(mask_holes(tiled))))
     hshot = dict(shot, layer=holed, after_pic=looksbs.draw_layer(looksbs.ula_picture(redscr), holed))
     hi = judge_items([hshot], 1.0, a)[0]
     # see-through, a per-game setting from the original's evidence: the holes must show what the original shows there
@@ -1808,6 +1875,21 @@ def selfcheck():
     st['nr'][0x15] = 1
     got = tap.layer()
     want(len(got) == 16 and set(got.values()) == {(255, 0, 0)} and (8, 8) in got, 'sprite tap layer wrong: %r' % sorted(got.items())[:3])
+    # ... through the clip window (NR 0x1C bit 1, then four NR 0x19 writes): a sprite outside it is not drawn; one inside it
+    # in a colour the original never shows still fails item f
+    st['nrlog'] += [(0x1C, 2), (0x19, 0), (0x19, 191), (0x19, 0), (0x19, 191)]
+    for v in (232, 40, 0, 0x80):                                  # sprite 1 at x 200 (the panel), past the window's x 191
+        tap.write_port(None, 0x57, v)
+    clipped = tap.layer()
+    want(set(clipped) == set(got) and not any(x_ >= 192 for x_, _ in clipped),
+         'sprite tap drew a sprite outside the clip window: %r' % sorted(p_ for p_ in clipped if p_[0] >= 192)[:3])
+    st['nrlog'] += [(0x1C, 2), (0x19, 0), (0x19, 255), (0x19, 0), (0x19, 191)]
+    want(any(x_ >= 192 for x_, _ in tap.layer()), 'the full clip window hid a sprite at x 200')
+    st['nrlog'] += [(0x1C, 2), (0x19, 0), (0x19, 191), (0x19, 0), (0x19, 191), (0x40, 0x05), (0x41, 0x1F)]
+    inside = tap.layer()                                          # sprite 0 inside the window, now #00FFFF (not shown by the original)
+    ishot = {'frame': 300, 'before_scr': blank, 'before_pic': looksbs.ula_picture(blank), 'after_scr': blank,
+             'after_pic': looksbs.draw_layer(looksbs.ula_picture(blank), inside), 'layer': inside}
+    want(inside and judge_items([ishot], 1.0, a)[0]['f'], 'a wrong colour inside the clip window passed item f: %r' % sorted(set(inside.values())))
     # pace in the emulator meter (128K, DMA): the profile from the pace inputs, the worst ratio, a fake meter, no emulator
     pr = emu_profile('5-9:2; 40-44:K:FIRE', ['K:LEFT', 'K:RIGHT'], '0x8950')
     want(pr['start'] == [[5, '2', 5], [40, 'K:FIRE', 5]] and pr['dirs'] == ['K:LEFT', 'K:RIGHT'] and pr['probe'] == '0x8950'
