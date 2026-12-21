@@ -2174,7 +2174,7 @@ def _b2_pace(ctx, report=None):
     head = '# pace inputs: build %s; start %s; keys %s; pass %s' % (os.path.basename(nexes[0]), start or '-', keys or '-', at or '-')
     if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(nexes[0]):
         kept = open(out, encoding='utf-8').read().rstrip().split('\n')
-        if kept[0] == head:
+        if kept[0] == head and not any(k.startswith('Pace: not measured') for k in kept[1:]):   # a failed run is measured again
             print('\n'.join(kept[1:]))
             ctx['pace_worst'] = bulkmode._pace(ctx['rundir'])
             _speed_flag(ctx, ctx['pace_worst'], 'simulator')
