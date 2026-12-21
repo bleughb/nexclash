@@ -2231,6 +2231,14 @@ def a0(ctx):
     return steps
 
 
+COLOUR_RULE_STEP = ('the notes\' `- Default 4:` line keeps the owner\'s colour rule of 2026-12-22: one fixed colour per figure, '
+                    'never read from the screen at run time (docs/BULK.md "Figure colours, outlines and items")')
+
+
+def _colour_rule(ctx):
+    return bulkmode.default4_problem(_notes(ctx) or '')
+
+
 def a1(ctx):
     s = ctx['slug']
     bulk = _bulk(ctx) is not None
@@ -2238,6 +2246,7 @@ def a1(ctx):
                  + (', `Design asks:` (bulk)' if bulk else ''), fn=_a1_bulk_plan if bulk else _a1_plan),
             Step('each routine the design relies on has a `Routine ADDR: role. Evidence: ADDR instruction` line that matches the snapshot', fn=_a1_routines),
             Step(RECORDING_STEP, fn=_recording),
+            Step(COLOUR_RULE_STEP, fn=_colour_rule),
             Step('bulk: the standing answers cover every question this design raises (`Design asks:`, `Question:` lines), recorded as '
                  '`Approved by standing answers of DATE (sha256 ...)`; else the game parks with the question (exit 4, FOLDER/QUESTIONS.md)',
                  fn=_a1_standing) if bulk else
@@ -2260,6 +2269,7 @@ def b1(ctx):
                  '`not safe` stops for the user', fn=_open_disposed),
             Step('`python selftest.py --rules` names no line of your own files (hardware addresses come from nexclash/hwaddr.py)', fn=_own_rules),
             Step(CARD_BUDGET_STEP, fn=_card_budget),
+            Step(COLOUR_RULE_STEP, fn=_colour_rule),
             Step('your engine accepts the runner\'s snapshot, as `auto` will pick it (a file test: a refusal here counts no attempt)', fn=_b1_accepts),
             Step(IM2_STEP + ' (the hook source, before the build)', fn=lambda c: _im2_vector(c, reports=False)),
             Step(DMALINT_STEP, fn=_dma_lint),
@@ -2980,9 +2990,15 @@ def _b2_look_bulk(ctx, capture=None):
     no_spr = bulkmode.no_sprite_route(notes)       # a route that converts no figure (notes: the sprite defaults not covered)
     bulkmode.mark_overlay(shots, notes)              # A223: a Layer 2 line overlay (Default 1 not covered) has no figure to mask
     na = bulkmode.NO_SPRITE_NA if no_spr else ()
-    items, lines = bulkmode.judge_items(shots, ctx['pace_worst'], ans, pace_why, see, no_spr)
+    gcol, gwhy = bulkmode.figure_colours_setting(notes)     # the game writes its figures' own colours (owner rule 2026-12-22)
+    kept, kwhy = bulkmode.attribute_squares_setting(notes)  # an item that cannot be converted keeps its attribute squares
+    items, lines = bulkmode.judge_items(shots, ctx['pace_worst'], ans, pace_why, see, no_spr, gcol and not gwhy, kept and not kwhy)
     if why:
         items['c'].insert(0, why)
+    if gwhy:
+        items['f'].insert(0, gwhy)
+    if kwhy:
+        items['g'].insert(0, kwhy)
     faults = [(k, t) for k, _ in bulkmode.LOOK_ITEMS for t in items[k]]
     md5 = bulkmode._md5(sprites[0])
     jpath = os.path.join(out, 'bulk_look.json')
@@ -5432,7 +5448,8 @@ def selfcheck_bulk():
         from nexclash import looksbs
         scr = bulkmode._inked(bytes(6144) + bytes([0x38]) * 700 + bytes([0x17]) * 68, 1, 1, 2, 2)    # the original's ink under red
         ml = '- Look moment 1: same room, the red figure solid\n- Look moment 2: same room, the red figure solid\n'
-        red = {(x, y): ((205, 205, 205) if x in (10, 19) or y in (10, 19) else (205, 0, 0)) for x in range(10, 20) for y in range(10, 20)}
+        red = {(x, y): ((205, 205, 205) if x in (10, 19) or y in (10, 19) else (205, 0, 0)) for x in range(10, 20) for y in range(10, 20)
+               if not (x in (10, 19) and y in (10, 19))}       # a 1-pixel 4-neighbour surround: no corner pixels (owner 2026-12-22)
         good = [{'frame': f, 'before_scr': scr, 'before_pic': looksbs.ula_picture(scr), 'after_scr': scr,
                  'after_pic': looksbs.draw_layer(looksbs.ula_picture(scr), red), 'layer': red} for f in (300, 600)]
         os.makedirs(os.path.join(rd, 'out'))
@@ -5699,7 +5716,8 @@ def selfcheck_precheck():
         json.dump(rec, open(recp, 'w'))
         # the fakes: every step passes unless a test changes it
         scr = bulkmode._inked(bytes(6144) + bytes([0x38]) * 700 + bytes([0x17]) * 68, 1, 1, 2, 2)
-        red = {(x, y): ((205, 205, 205) if x in (10, 19) or y in (10, 19) else (205, 0, 0)) for x in range(10, 20) for y in range(10, 20)}
+        red = {(x, y): ((205, 205, 205) if x in (10, 19) or y in (10, 19) else (205, 0, 0)) for x in range(10, 20) for y in range(10, 20)
+               if not (x in (10, 19) and y in (10, 19))}       # a 1-pixel 4-neighbour surround: no corner pixels (owner 2026-12-22)
         good = [{'frame': f, 'before_scr': scr, 'before_pic': looksbs.ula_picture(scr), 'after_scr': scr, 'passes': 40,
                  'after_pic': looksbs.draw_layer(looksbs.ula_picture(scr), red), 'layer': red} for f in (300, 600)]
         empty = [dict(g, after_pic=looksbs.ula_picture(scr), layer={}, frame=f) for g, f in zip(good, (300, 600))]

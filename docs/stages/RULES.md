@@ -18,7 +18,7 @@ Read this page, your stage page, then the game's notes `games/<slug>.md` and
 - Use `asm/lib/hlib_*.asm` and `nexclash/hooklib.py` instead of your own copies. Z80N is allowed in hooks; a verifier
   gets it from `z80n.install(sim, nextreg)`. Verify simulators come from `simpool.machine(...)`.
 - More than 128 distinct 16x16 tiles means the pattern cache (`asm/lib/hlib_pcache.asm`). The start-up tail ends below 0xC000.
-- Design defaults and the always-ask items: `docs/stages/A1.md` (the user answers; list one colour per figure type in the notes).
+- Design defaults and the always-ask items: `docs/stages/A1.md` (the user answers; one fixed colour per figure type, BULK.md).
 - No floating-bus substitute wait: note it as a risk only. Convert only what the recording shows; list the rest as
   "not covered".
 

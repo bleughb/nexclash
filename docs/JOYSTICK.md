@@ -8,7 +8,7 @@ is an NXC toggle (same length and layout; only the stub's bank differs).
 
 | Option | Module | Menu line | Default |
 |---|---|---|---|
-| Figure outline | `nexclash/figoutline.py` | `No figure outlines` / `Figure outlines` | follows contrast |
+| Figure outline | `nexclash/figoutline.py` | `No figure outlines` / `Figure outlines` | on for single-colour sprites |
 | Manual-check skip | `nexclash/manualskip.py` | `Skip manual check` (a logic toggle) | off |
 | Joystick to keys | `nexclash/joystick.py` | `Joystick: Sinclair 1` / `Sinclair 2` / `Cursor` / `keys` / `Kempston` | off |
 
