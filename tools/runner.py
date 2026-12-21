@@ -2118,7 +2118,10 @@ def _hook_spans(ctx):
     nexes = sorted(glob.glob(os.path.join(ctx['rundir'], 'out', '*.nex')))
     if not nexes:
         return 'no build in <SCRATCH>/out: the auto step first (UNPROVEN, never a pass)'
-    mem, is128, top, pc = loopcheck._ram_of_snapshot(ctx['run']['snapshot'])
+    try:
+        mem, is128, top, pc = loopcheck._ram_of_snapshot(ctx['run']['snapshot'])
+    except (OSError, ValueError) as e:              # a file test: no attempt; .z80 / .szx / .sna are read (z80tonex.load_snapshot)
+        return 'the run\'s snapshot could not be read for the hook spans: %s' % e
     try:
         lists = [json.load(open(os.path.join(_survey_dir(ctx), 'survey.json'), encoding='utf-8')).get('executed') or []]
     except (OSError, ValueError):
