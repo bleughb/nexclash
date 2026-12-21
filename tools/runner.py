@@ -2043,6 +2043,7 @@ def b1(ctx):
             Step(CARD_BUDGET_STEP, fn=_card_budget),
             Step('your engine accepts the runner\'s snapshot, as `auto` will pick it (a file test: a refusal here counts no attempt)', fn=_b1_accepts),
             Step(IM2_STEP + ' (the hook source, before the build)', fn=lambda c: _im2_vector(c, reports=False)),
+            Step(DMALINT_STEP, fn=_dma_lint),
             Step(RECORDING_STEP, fn=_recording),
             Step(START_SNAP_STEP, fn=_start_snapshot),
             Step(QUICK_STEP, fn=lambda c: _quick_window(c, auto_argv)),
@@ -2055,6 +2056,33 @@ def b1(ctx):
             Step(IM2_STEP + ' (the build report\'s ROM path check too)', fn=_im2_vector),
             Step('negative controls in the build\'s check status: caught, and counted only over a clean unbroken build (a report here)',
                  fn=_negatives)]
+
+
+DMALINT_STEP = ('DMA packet lint over the hook build (python tools/dmalint.py --game <slug>): fails only on proven corruption '
+                '(HARD: a destination over the packet itself, a data buffer run into code or past 64K); FAULT and ADVISORY '
+                'lines are a report (docs/DDMA.md "Packet lint")')
+
+
+def _dma_lint(ctx):
+    """B1: every zxnDMA packet the game's hook sections send, decoded from the assembled bytes and checked."""
+    import dmalint as dl
+    names = sorted({x[0] for x in dl.sections() if x[0] == ctx['slug'] or x[0].startswith(ctx['slug'] + '_')})
+    try:
+        dl.sjasm.find()
+        rows, errors, _, _ = dl.run(names, log=None) if names else ([], [], None, 0)
+    except dl.sjasm.Missing:
+        ctx.setdefault('report', []).append('DMA LINT: skipped, no pinned sjasmplus (UNPROVEN)')
+        return None
+    c = dl.summary(rows)
+    lines = ['%s %s %s send %s (%s): %s' % (f.level, f.check, r['game'], r['at'], r['where'], f.text)
+             for r in rows for f in r['findings'] if f.level != 'ADVISORY']
+    for x in lines[:12]:
+        print('  ' + x)
+    ctx.setdefault('report', []).append('DMA LINT (advisory): %d sends, %d linted, %d runtime; HARD %d, FAULT %d, ADVISORY %d%s' % (
+        len(rows), c['linted'], c['runtime'], c['HARD'], c['FAULT'], c['ADVISORY'],
+        '; not assembled: ' + ', '.join('%s %s' % e[:2] for e in errors) if errors else ''))
+    hard = [x for x in lines if x.startswith('HARD')]
+    return ('a DMA packet corrupts memory (fix the packet or its length): ' + '; '.join(hard[:3])) if hard else None
 
 
 HOOKSPAN_STEP = ('no CALL / JP / JR target or sites entry inside a hook\'s displaced bytes but its first (each build in <SCRATCH>/out '

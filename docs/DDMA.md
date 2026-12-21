@@ -112,6 +112,23 @@ measurement on a released 3.03.00 core is still to do.
 Classic zxnDMA timings for cores before 3.03.00 are the board measurements in TECHNIQUES 1.0 / 1.0b
 (core 3.02.00); those remain the only figures valid for a pre-3.03.00 build.
 
+## Packet lint
+
+`python tools/dmalint.py` (all hook builds; `--game G`, `--md FILE`) assembles each profile's hook sections with the
+pinned sjasmplus and decodes every packet where it is sent: an OTIR / OUTI run with C = 0x6B or 0x0B (HL and B from
+the code before it, or before each CALL of the sending routine; OTIRs in a row are one stream), or a chain of OUT
+(0x6B),A / OUT (C),r. It reads the listing and symbols, never the asm text. A byte some instruction stores into is a
+run-time field (unknown); a packet not in the build's bytes, or whose address or length is a register, is listed as
+runtime. A packet that only programs, or a short reload, inherits the DMA's state: what it does not set is not checked.
+Checks (nexclash/dmalint.py; a planted fault each in its selfcheck): length (0 moves 1 byte; no 64K wrap; a data
+buffer must not run into code; an OTIR length that cuts a packet), overwrite (the packet itself, the build's code),
+ports (write-only source, a port number as a memory address, the DMA's own port), sequence (follow bytes, $CF between
+the last address write and $87, the WR4 bit-4 hang, auto restart, extended commands on 0x0B), mode (a bus-holding job
+over a scanline: advisory, lesson dma-copy-loses-interrupt), address mode (I/O fixed, overlapping copies that smear)
+and audio (a DAC transfer needs a prescaler; burst; 3.9-48 kHz). HARD (fails the tool and runner B1): the destination
+covers the packet, or a buffer runs into code of the packet's own block or past 64K. FAULT and ADVISORY are reports.
+nexclash/dma.py runs each packet in its subset as a cross-check of the decoder.
+
 ## Existing conversions: prioritised hypotheses, not proven gains
 
 Review based on STATUS.md and the corresponding games/ notes on main. Assess the exact active
