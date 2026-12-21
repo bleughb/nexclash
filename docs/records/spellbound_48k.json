@@ -210,5 +210,36 @@
   "date": "2026-12-20",
   "accepted": "spellbound_48k",
   "via": "registered"
+ },
+ "mark": {
+  "mark": "silver",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "frames": 102132,
+   "reach": "verify: the owner's own play (a person), 102132 frames; the whole recording verified (B3, 2026-12-20)",
+   "replay": "differential",
+   "date": "2026-12-20"
+  },
+  "note": "no finish proof",
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-20",
+    "build": "c0c4022446809afcf0f7b4713adc487d",
+    "note": "the record's own build",
+    "mark": "silver",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "frames": 102132,
+     "reach": "verify: the owner's own play (a person), 102132 frames; the whole recording verified (B3, 2026-12-20)",
+     "replay": "differential",
+     "date": "2026-12-20"
+    },
+    "mark_note": "no finish proof"
+   }
+  ]
  }
 }

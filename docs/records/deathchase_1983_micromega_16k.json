@@ -70,7 +70,7 @@
   "build": "deathchase_1983_micromega_16k_sprites.nex (the enemy bikes as sprites over the unchanged forest, tree pixels kept in their own colour)",
   "software": "Verified against the recording",
   "hardware": "Not tested.",
-  "next": "A hardware round."
+  "next": "A hardware round. Emulator pace measured 2026-12-21 (JNext, 3 runs): 0.996-0.997 of the original; speed revisit open."
  },
  "checks": [
   "asm2profile:deathchase_1983_micromega_16k"
@@ -432,5 +432,34 @@
    "original": 3
   },
   "replay": "finish proof"
+ },
+ "mark": {
+  "mark": "silver",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "frames": null,
+   "reach": "verify: the runner's machine play of the forest chase (6001 frames)",
+   "replay": "finish proof",
+   "date": "2026-12-20"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-20",
+    "build": "8a8d25d8a3d40fca196a7e58b55d13d8",
+    "note": "the record's own build",
+    "mark": "silver",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "frames": null,
+     "reach": "verify: the runner's machine play of the forest chase (6001 frames)",
+     "replay": "finish proof",
+     "date": "2026-12-20"
+    }
+   }
+  ]
  }
 }

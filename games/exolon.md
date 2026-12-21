@@ -2,9 +2,19 @@
 
 ## Next session
 
-Release candidate complete: runtime 96d0907 and guarded verifier a976349 on main dace0cc, exact NXC,
-full replay stamp, native pace/sound/lifecycle checks and eight disposable-card actual-loader
-runs. No push, shared-card write or hardware claim. See the run's packaging handoff.
+Player report 2026-12-20 on release 1.1 (default colours): "hero is constantly flashing because
+one walking sprite is brighter than others". Reproduced in OverSpec: on some walking frames the
+hero shows two poses at once (denser white), with no colour change (palette offset 15 on every
+frame; the painter's colour is 0x47 on all 2,633 player calls in the moving recording). Cause:
+render uploaded the new patterns at the plot's exit, after the original plot had written the new
+pose to the ULA, so that pose showed under the old sprites for about 50 lines. Fixed in
+asm/exolon_hooks.asm: uploads at the plot's entry, the attribute burst alone at the exit (`commit`).
+verify now times every plot call (display_order) and its negative control rebuilds 1.1's order.
+Full verification passed and stamped 2026-12-20: 8,494 frames and 79,030 hook/R comparisons per
+mode, 33,244 display-order checks per mode (window at most 1,821 T), all unit and negative cases.
+Not rerun on the new bytes: the 12 native JNext pace/sound pairs, the soaks and the actual-loader
+runs. No hardware test of this build. Next: the owner plays the test build; a release (and its
+version) is the owner's call.
 
 Default retains original figure colours; Enhanced is optional and off. Five independently
 verified 128K trainers and original loading screen. All options fit 1MB. Preserve the 81-frame
@@ -132,11 +142,23 @@ shared-card writes, game data in the repository/source package, or hardware clai
   model time. Four negative read guards catch a consumer, unequal destination, final ROM byte
   and enabled interrupts. No game/runtime bytes are changed for this exception.
 
+- 2026-12-20 display order (player report, release 1.1): the new ULA pose and the old sprites
+  could show together from the original's plot to the attribute burst. 1.1 in the model: large
+  plots' bursts 5,918-11,531 T after the last ULA write, small 334-3,155 T; OverSpec frame 632:
+  ULA pose written at T 36,554-37,836, 1,024 pattern OUTs until T 49,058, burst at T 49,127.
+  The fix: uploads before the plot, the burst 476-480 T (large) and 306-313 T (small) after the
+  last ULA write; window first ULA write to last attribute at most 1,821 T. OverSpec, 500 frames
+  of walking, jumping and firing, frames whose hero rows match neither the old nor the new pose:
+  default 24 -> 2, Enhanced 32 -> 10, the original 128K 6 (its own plot tear).
+
 ## Known issues and missing coverage
 
 Known issues: individual update and noise-pulse timings vary with video contention; measured
 scene pace is within 2%, but not identical. Working CTC3 is required for the accepted noise timing;
 missing-clock fallback is functional only. Enhanced repaints figures, not all background artwork.
+From the original's ULA plot to the attribute burst (at most 1,821 T, about 8 lines) the beam can
+still meet a mix of poses, as the original's own plot does; in Enhanced it shows as a few white
+ULA pixels at the coloured hero's edge (OverSpec: 10 of 500 frames, at most 62 pixels).
 
 Missing: natural completion and exhaustive later-zone play; hardware and other-emulator tests;
 certification of the contradictory unused archive cheats. The two literal tiny projectiles do
@@ -146,7 +168,8 @@ not have editable cells. The full frozen proof and native soak pass; the limits 
 
 Use the exact handoff package on a separate card: default, Enhanced and each trainer; confirm
 loading screen, original-speed movement, AY music and explosion sound, foreground occlusion,
-deaths/game-over/reset, later zones, full memory fit and restored caller speed. Report the core,
+deaths/game-over/reset, later zones, full memory fit and restored caller speed; the hero walking,
+turning and jumping over black with no doubled, denser or brighter frames. Report the core,
 NextZXOS, RAM and package hash. These are requested checks, not claims of hardware results.
 
 ## Technique use
@@ -155,6 +178,10 @@ NextZXOS, RAM and package hash. These are requested checks, not claims of hardwa
   checks as prerequisites; used to require separate edge timestamps and the original-only phase control.
 - patch.work-in-timed-gaps: helped: deferred work must meet the sound deadline, not merely
   catch up by the next player update; no dropped-frame design has been adopted.
+
+- patch.display-atomic-switch: helped (2026-12-20): its order rule (new image complete before the
+  ULA change it goes with) named the 1.1 fault; amended with this case.
+- verify.frame-layer-capture: helped: hook-boundary compares cannot see the in-between picture.
 
 - detect.buffer-layout-producer: used: identify composer versus screen copy before choosing hooks.
 - detect.drawing-parameters: used: observe live figure dimensions/coordinates at the flagged plotters.
@@ -221,6 +248,17 @@ NextZXOS, RAM and package hash. These are requested checks, not claims of hardwa
   B0B7's original self-copy LDIR is a delay. Keep a per-read guard and full-function ABI/time
   proof before exempting 2000..3FFF; never broadly waive unknown ROM consumers or final flags.
 
+- [card patch.display-atomic-switch §Recognise] Exolon display order: 1.1 passed every boundary compare yet
+  uploaded the new patterns at the plot's exit, after the kept ULA plot: two poses showed for
+  about 50 lines and a player saw a "brighter" hero. Upload at entry, burst at exit; verify times
+  every plot call (display_order) and a negative control rebuilds 1.1's order from the build.
+- [local: Exolon report colour check] A "brighter" figure was not a colour fault: log the palette
+  offset and the painter's colour per frame first, then compare pictures per frame.
+
+## Lesson use
+- lesson.cache-spare-slots: corrected: "prepare all parts before one attribute burst" held, but at the
+  exit, after the kept ULA plot; the parts now go up at the plot's entry.
+
 ## Friction
 
 - reuse: [local: Exolon intake] Reused the private 128K recorder and shared survey.
@@ -228,6 +266,10 @@ NextZXOS, RAM and package hash. These are requested checks, not claims of hardwa
 - environment: [local: Exolon intake] Own clone and outputs only, existing pilot Python environment.
 - hand-rolled: [local: Exolon intake] Input schedule is specific to the original menu and Kempston mode.
 - scratch: [local: Exolon intake] Private intake scripts retained with source/hash evidence until engine integration.
+- environment: [local: Exolon report 2026-12] selftest puts its run folder in the system temp
+  folder unless given --work; the report run used --work inside its own run folder.
+- scratch: [local: Exolon report 2026-12] OverSpec picture checks (per-frame hero rows against the
+  old and new pose) stayed in the run folder; display_order is the kept check.
 
 ## Stage log
 
@@ -257,3 +299,9 @@ NextZXOS, RAM and package hash. These are requested checks, not claims of hardwa
   independent pixels, ABI/clock/pool/negative cases. Native 24000-frame lifecycle/soak and
   eight final-hash loader runs pass. Final package/source contribution and packaging handoff
   prepared; no hardware test or push.
+
+- 2026-12-20: player report (doubled, "brighter" hero on release 1.1). Reproduced in OverSpec, colour
+  ruled out, cause: uploads at the plot's exit. Fix in asm/exolon_hooks.asm, display_order check and
+  its negative control in nexclash/exolon.py; full verification passed and stamped; OverSpec 500
+  frames default 24 -> 2, Enhanced 32 -> 10 flagged. Test .nex/.nxc left in the report's run folder.
+  No native trials rerun, no hardware test, no git writes.

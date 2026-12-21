@@ -26,6 +26,12 @@
    "text": "A masked graphic sits a row below and a pixel right of its mask's corner.",
    "quote": "a masked graphic sits a row below and a pixel right of its mask's corner",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/lightforce.md",
+   "text": "the two-canvas run was the unit cases' truth and found three faults the replay shared with its own reading: graphic bits outside the mask are ink, the masked top clip starts at the first row, the clip offset counts bytes as plotted demonstrated, 361 positions.",
+   "quote": "the two-canvas run was the unit cases' truth and found three faults the replay shared with its own reading:",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

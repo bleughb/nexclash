@@ -1,7 +1,7 @@
 {
  "id": "lesson.cache-spare-slots",
  "kind": "method",
- "claim": "Keep spare pattern slots so every part of a figure can be prepared before one attribute burst.",
+ "claim": "Keep spare pattern slots so every part of a figure can be prepared before one attribute burst; with the original's ULA plot kept, prepare them before that plot, not at its exit.",
  "evidence": [
   {
    "game": "games/bruce_lee.md",
@@ -10,7 +10,7 @@
   },
   {
    "game": "games/exolon.md",
-   "text": "Six spare patterns let all four large-figure parts upload before one attribute burst.",
+   "text": "Six spare patterns let all four large-figure parts upload before one attribute burst. 1.1 uploaded them at the plot's exit, after the ULA plot: two poses showed for about 50 lines; uploads moved to the entry (2026-12-20).",
    "shown_on": "unknown"
   }
  ],

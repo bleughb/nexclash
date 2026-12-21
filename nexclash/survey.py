@@ -70,6 +70,7 @@ class PlotTracker:
         self.attr = collections.Counter()     # routine -> attribute bytes written
         self.block = collections.Counter()    # routine -> screen bytes written by LDIR/LDI/PUSH...
         self.blockpix = collections.Counter() # the same, pixel bytes only (the share of pixel_bytes: attributes never count)
+        self.scrollpix = collections.Counter()  # block-moved pixel bytes whose source is the screen too: an in-place scroll (A179)
         self.calls = collections.defaultdict(collections.Counter)    # target -> caller pc -> calls
         self.parents = collections.defaultdict(collections.Counter)  # target -> enclosing routine -> calls
         self.tcost = collections.defaultdict(list)                   # target -> T per call (sampled)
@@ -197,7 +198,11 @@ class PlotTracker:
         if op in PUSHES or (op == 0xED and (0xED, mem[(pc + 1) & 0xFFFF]) in BLOCK):
             self.block[r] += 1
             if a < 0x5800:
-                self.blockpix[r] += 1
+                R = self.sim.registers if op == 0xED and self.sim is not None else None
+                if R is not None and 0x4000 <= (R[6] << 8 | R[7]) < 0x5800:
+                    self.scrollpix[r] += 1     # LDIR / LDI from the screen to the screen (DE = HL-1 ...): a scroll, no buffer
+                else:
+                    self.blockpix[r] += 1
 
 
 class Multi:
@@ -365,6 +370,8 @@ def findings(pt, it, n, routines):
         blk = block_pixel_bytes(lead)
         if share >= 0.6 and blk >= 0.6 * lead['pixel_bytes']:
             js['model'] = 'back buffer, block copy to the screen'
+        elif share >= 0.6 and lead.get('scroll_pixel_bytes', 0) >= 0.6 * lead['pixel_bytes']:
+            js['model'] = 'in-place scroll: the screen moved by block copies within the screen (no back buffer)'
         elif share >= 0.6 and 7.5 <= per <= 8.5:
             js['model'] = 'cell copier (8 pixel bytes per call): figures are composed off screen, as cells or in a buffer'
         elif share >= 0.6:
@@ -726,6 +733,10 @@ def selfcheck_batch(t):
             bad.append('interrupts mostly off not flagged: %s' % text[-400:])
         if '30 pixel bytes a call, figure-sized writes' not in text:
             bad.append('unknown writer without a lead: %s' % text[-600:])
+    scr = [dict(rows[0], block_copy_bytes=0, block_copy_pixel_bytes=0, scroll_pixel_bytes=6144), dict(rows[1])]
+    _, js = findings(Pt, SimpleNamespace(count=110), 15591, scr)      # A179: LDIR screen to screen (DE = HL-1) is a scroll
+    if not js.get('model', '').startswith('in-place scroll'):
+        bad.append('in-place scroll read as %r' % js.get('model'))
     for count, flag in ((15000, False), (0, True)):
         lines, js = findings(Pt, SimpleNamespace(count=count), 15591, [dict(r) for r in rows])
         if js['interrupts_mostly_off'] is not flag or any('mostly off' in l for l in lines):
@@ -1202,7 +1213,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
         calls = sum(pt.calls[r].values()) if r not in ('top', 'ISR') else 0
         tc = pt.tcost.get(r, [])
         info = {'routine': r, 'pixel_bytes': pt.pix[r], 'attr_bytes': pt.attr[r], 'block_copy_bytes': pt.block[r],
-                'block_copy_pixel_bytes': pt.blockpix[r],
+                'block_copy_pixel_bytes': pt.blockpix[r], 'scroll_pixel_bytes': pt.scrollpix[r],
                 'calls': calls, 'frames_active': len(pt.frames_active[r]),
                 'callers_seen': {str(k): v for k, v in pt.calls[r].most_common()} if isinstance(r, int) else {},
                 'called_from_routines': {str(k): v for k, v in pt.parents[r].most_common(3)} if isinstance(r, int) else {},

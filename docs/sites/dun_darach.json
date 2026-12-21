@@ -1,0 +1,122 @@
+{
+ "game": "dun_darach",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.copier.call",
+   "addr": "0x7A3D",
+   "bytes": "cd5e79cde69f",
+   "note": "main loop: CALL the window copier (buffer to screen, rows 48-127, attribute row), then CALL the hero erase. Patched: CALL the commit hook, which runs the copier and then shows the sprites of the figures that frame holds"
+  },
+  {
+   "name": "local.copier.jump",
+   "addr": "0x8117",
+   "bytes": "c35e790407",
+   "note": "the screen redraw after an area change (hero drawn at 0x8114 or 0x810C): JP the window copier (no figures since the last copy but the hero). Patched: JP the commit hook, so the sprites shown match that copy (B2: stale street figures otherwise stay over the new area)"
+  },
+  {
+   "name": "local.copier.entry",
+   "addr": "0x795E",
+   "bytes": "f31100482189",
+   "note": "the window copier: DI / LD DE,0x4800 ... EI / RET"
+  },
+  {
+   "name": "local.hero.draw",
+   "addr": "0x9FAF",
+   "bytes": "ed5b2db121db60",
+   "note": "hero plotter: LD DE,(mask) / LD HL,hero position, the start of the mask-then-graphic draw (the verifier enters here)"
+  },
+  {
+   "name": "local.hero.store",
+   "addr": "0x9FCD",
+   "bytes": "772313dd23",
+   "note": "hero draw loop store LD (HL),A / INC HL / INC DE / INC IX. Patched: NOP (the buffer keeps the scenery; every flag is set again by ADD HL,BC / DEC C / BIT before it is read)"
+  },
+  {
+   "name": "local.hero.done",
+   "addr": "0x9FDD",
+   "bytes": "3a60b1cb4fc8",
+   "note": "after the hero draw (also the no-hero path JP Z): LD A,(depth flags). Patched: JP the hero hook, which makes the hero sprites, does this load and goes on at local.hero.next"
+  },
+  {
+   "name": "local.hero.next",
+   "addr": "0x9FE0",
+   "bytes": "cb4fc8c34ba6",
+   "note": "BIT 1,A / RET Z / JP street figures (drawn after the hero when bit 1 is set)"
+  },
+  {
+   "name": "local.street.call",
+   "addr": "0xA7E4",
+   "bytes": "cd92a9c353a6",
+   "note": "in the figure list walk: CALL the shared figure plotter with A = 0 (masked, save-under), then JP the next record. Patched: CALL the figure hook: the plotter (stores off), then the same plotter copied into the hook page draws into a clean buffer that becomes sprites"
+  },
+  {
+   "name": "local.street.plotter",
+   "addr": "0xA992",
+   "bytes": "dde53291a9fe01280cdd6e0ccdddac2a2db12288bbdd6e0bcdddac7ee67f328bbb5f1600ed538ea92b7ee67f171717328abb2a2db1e53a60b1cb47280b2a5ab1dd5e05dd560618092a5cb1dd5e07dd5608cb4f2001eba7ed5211200019ed5b8ea9a7ed52f220aa3e013290a95d547d2f4f7c2f470303cb28cb192a88bb092288bbe109e53a8bbb91328bbbaf182aaf3290a95d54cb2ccb1d012000a7ed42ed4b8ea9a7ed4afa46aa3a8bbb95328bbb3e023290a97be6fe1fdd6e092600294d4429292929094f06000901695e093a91a9a72060d5e53a8bbb4fcb4328083a90a9cb4f20010cdde5dd21487add7e00ddb6012813dd5e031600dd4602dd1910fc110400dd1918e5dd7500dd7401dd71023a8abbdd7703110400dd19dde5d10600c5e5edb0e101220009c13d20f3121312dde1e1d1cb4320133a91a9a72820fe01ca9cabfe02ca10acdde1c93a91a9a7283ffe01cabeabfe02ca10acdde1c9ed4b8abbed5b88bbdde1c5e5d5dde51aa6ddb600771323dd2310f4ed5b8ea9dde1dd19e119ebe101220009c10d20dbdde1c9ed4b8abbebd9e1d92a88bbc5e5d53a90a9e601d9e50e0028032b4e23d90e0f28072b4e2378a7282379ed674f1aa60879ed6f23d979ed674f08b608ed6f23d908121310e43a90a9cb4f20167917171717f60f4f1aa1d9cb21cb21cb21cb21b1d912d9e1ed4b8ea909d9d121220019ebc12a8ea909c10d2093dde1c93a8bbb4f3a8abb47d1ebc5e5d50600edb0d121220019ebc12a8ea909c110ebdde1c9ed4b8abbebe1c5e5d51a1f1f1f1fe60f4f3a90a9e60128072b4e2378a7281479ed674f7e1279ed6f231310f33a90a9cb4f200d7917171717e6f04f1ae60fb112d121220019ebc12a8ea909c10d20b7dde1c9dde1c9",
+   "note": "the shared figure plotter, whole (0xA992-0xAC12): A = 0 masked figure with save-under, 1 / 2 unmasked copies; IX = the record. The build copies it into the hook page with its buffer base and save list moved to scratch areas and its own jumps relocated"
+  },
+  {
+   "name": "local.street.store0",
+   "addr": "0xAB03",
+   "bytes": "771323dd23",
+   "note": "plotter store, byte-aligned figure: LD (HL),A / INC DE / INC HL / INC IX. Patched: NOP"
+  },
+  {
+   "name": "local.street.store1",
+   "addr": "0xAB61",
+   "bytes": "121310e4",
+   "note": "plotter store, nibble-shifted figure: LD (DE),A / INC DE / DJNZ. Patched: NOP"
+  },
+  {
+   "name": "local.street.store2",
+   "addr": "0xAB81",
+   "bytes": "12d9e1ed",
+   "note": "plotter store, the shifted figure's last nibble: LD (DE),A / EXX / POP HL / LD BC,(nn) start. Patched: NOP"
+  },
+  {
+   "name": "local.hero.frame",
+   "kind": "value",
+   "value": "0xB131",
+   "note": "hero frame number (0 = no hero drawn)"
+  },
+  {
+   "name": "local.depth.flags",
+   "kind": "value",
+   "value": "0xB160",
+   "note": "depth / direction flags: bit 1 = street figures after the hero"
+  },
+  {
+   "name": "local.plot.graphic",
+   "kind": "value",
+   "value": "0xBB88",
+   "note": "the plotter's graphic pointer (word), +2 lines, +3 bytes per line"
+  },
+  {
+   "name": "local.hero.mask",
+   "kind": "value",
+   "value": "0xB12D",
+   "note": "the frame pointer word 0xACDD leaves: from 0x9F99 to the end of the hero draw it holds the hero's mask frame (DE at 0x9FAF), the same bytes and lines as the graphic at (0xBB88)"
+  },
+  {
+   "name": "local.window.buffer",
+   "kind": "value",
+   "value": "0x5E69",
+   "note": "back buffer line 0, column 0 (screen y 48, x 0); 34 bytes a line"
+  },
+  {
+   "name": "local.hero.pos",
+   "kind": "value",
+   "value": "0x60DB",
+   "note": "the hero's fixed place in the back buffer (+1 when 2 bytes wide)"
+  },
+  {
+   "name": "local.save.list",
+   "kind": "value",
+   "value": "0x7A48",
+   "note": "the street figures' save-under list"
+  }
+ ]
+}

@@ -1,0 +1,24 @@
+{
+ "id": "lesson.rebase-operand-changes-flags",
+ "kind": "pitfall",
+ "claim": "Rebasing a cell address by changing an OR operand also changes A and the flags callers see on return; read the callers first and use a hook that keeps A and F.",
+ "evidence": [
+  {
+   "game": "games/sir_lancelot.md",
+   "text": "the one-operand rebase of the cell-address builder is not equivalent: the planned patch of the OR $58 operand (0x58 to 0xD8) changes A and the S and P/V flags the callers see on return (0x5FAE OR H, A out of 0x5DF3 and 0x6411), caught by reading the callers before building.",
+   "quote": "the one-operand rebase of the cell-address builder is not equivalent: the planned patch of the OR $58 operand",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "rebase",
+  "OR operand",
+  "flags",
+  "callers",
+  "hook"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}

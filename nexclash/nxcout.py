@@ -15,7 +15,8 @@ What goes in: title = the game nexclash knows the snapshot as (verified.json, th
 publisher only from --publisher (the repository has no ZXDB); credit = nxc.py's NexClash default; version = the
 record's (a rework's own, Jet Pac v1.1) for a byte-identical recorded build, else 1.0; cheats from --pok or GAME.pok
 beside the .z80 (nxc.py import-pok); PRF1 replay = this run's Verify / Unit / Result / Checks lines, else the record
-(or rework) of a byte-identical verified build, else "not verified". This run's structured check status
+(or rework) of a byte-identical verified build, else "not verified". INF1 mark = the game's shown check mark (tools/marks.py) when
+the build is byte-identical to the record's or a rework's, after the menu keys and nxb; a loader that does not know the key skips it. This run's structured check status
 (NAME_checks.json) decides either way: an open check goes in PRF1 coverage ("this run's checks INCOMPLETE: ...";
 nxc.py has no checks key) and a record's proof then reads "historical:". The target = the .z80's own name (TOSEC style
 wanted: a note says when it is not) and its MD5, which nxc.py writes. What is packaged: the build's manifest()
@@ -234,6 +235,38 @@ def version_of(h, nex_md5):
     """The patch version: a rework's own ("version", Jet Pac v1.1), else the record's, else VERSION."""
     r, x = record_build(h, nex_md5)
     return (x or {}).get('version') or (r or {}).get('version') or VERSION
+
+
+MARK_KEY = 'mark'             # INF1: the game's check mark (tools/marks.py); a reader that does not know the key skips it
+MARKS = ('beta', 'bronze', 'silver', 'gold')
+
+
+def mark_of(h, nex_md5):
+    """The game's shown check mark (the highest any version earned; a new release carries it) when the build is
+    byte-identical to the record's own or a rework's -> mark or None."""
+    r, x = record_build(h, nex_md5)
+    m = ((r or {}).get('mark') or {}).get('mark')
+    return m if m in MARKS else None
+
+
+def mark_inf1(inf1, value):
+    """INF1's text with mark=value right after the menu's lines and the pack key (any mark line before taken out)."""
+    from nexclash import nxc
+    name = lambda line: line.partition(b'=')[0].decode('latin-1')
+    lines = [l + b'\n' for l in inf1.split(b'\n') if l and name(l) != MARK_KEY]
+    head = [l for l in lines if name(l) in nxc.MENU_KEYS + (nxc.PACK_KEY,)]
+    ours = [('%s=%s\n' % (MARK_KEY, value)).encode()] if value else []
+    return b''.join(head + ours + [l for l in lines if name(l) not in nxc.MENU_KEYS + (nxc.PACK_KEY,)])
+
+
+def set_mark(f, game, value):
+    """The .nxc f with INF1 mark=value: the same nonce and blocks, a new check value; what it gives is unchanged."""
+    from nexclash import nxc
+    st, bl = nxc.check_key(f, game)[:2]
+    out = [[t, mark_inf1(d, value) if t == b'INF1' else d] for t, d in bl]
+    if not any(t == b'INF1' for t, _ in out):
+        raise ValueError('the patch has no INF1')
+    return nxc.seal(f[:nxc.CHECK_AT], out, st)
 
 
 QUALIFY = 'coverage'          # PRF1 has no checks key (nxc.PROOF_KEYS): a run's open checks go in its coverage line
@@ -531,6 +564,14 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
         if nxc.apply(g, game=game) != nxc.apply(f, game=game):
             os.remove(dst)
             raise ValueError('INF1 nxb changed what the patch gives')
+        f = g
+        open(dst, 'wb').write(f)
+    mark = mark_of(h, spr_md5)
+    if mark:                                    # the check mark, after the menu keys and nxb (set last, as nxb is)
+        g = set_mark(f, game, mark)
+        if nxc.apply(g, game=game) != nxc.apply(f, game=game):
+            os.remove(dst)
+            raise ValueError('INF1 mark changed what the patch gives')
         f = g
         open(dst, 'wb').write(f)
     if nxc.apply(f, game=game) != open(spr, 'rb').read():
@@ -1087,6 +1128,12 @@ def selfcheck():
     if proof('Game      : x\n', 'no-such-md5', 'no-such-md5') != {'replay': 'not verified'}:
         bad.append('proof without a verification')
     bad += proof_selfcheck()
+    inf = b'fix_label=Colour clash fix\nnxb=g 1 2 3:4\nmark=beta\nnotes=n\n'
+    if mark_inf1(inf, 'silver') != b'fix_label=Colour clash fix\nnxb=g 1 2 3:4\nmark=silver\nnotes=n\n' or \
+            mark_inf1(b'notes=n\nversion=1.0\n', 'gold') != b'version=1.0\nmark=gold\nnotes=n\n' or b'mark' in mark_inf1(inf, ''):
+        bad.append('INF1 mark: not right after the menu keys and nxb, or not replaced')
+    if mark_of('no-such-md5', 'no-such-md5') is not None:
+        bad.append('INF1 mark: a build no record verified got a mark')
     if target(type('A', (), {})(), 'd/Chuckie Egg (1983)(A\'n\'F)[a3].z80')[1] is not None or \
             target(type('A', (), {})(), 'd/chuckie_egg.z80')[1] is None:
         bad.append('target: TOSEC name test')

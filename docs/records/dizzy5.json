@@ -331,5 +331,49 @@
    "proof": "the record's recording (an automatic walk) on rework v11_enhanced: every plot and erase against the original, sprite pixels against the undo buffer; Enhanced: every opaque pixel of every frame read back from the built patterns, table and palette against the carried colours (dizzy_series.check)",
    "note": "Dizzy series colours (Jon Attree, 2026-11-30; nexclash/dizzy_series.py): an Enhanced set, Treasure Island Dizzy's Enhanced Dizzy (Jao Paulo's Spec256 colours) carried by bitmap: 28 of its 37 frames the same poses (carried with differences: its frames have a wider black outline, kept black), 8 poses Treasure Island has not (left white: to paint). The colour source is a private input, never committed. games/spellbound_dizzy.md."
   }
- ]
+ ],
+ "mark": {
+  "mark": "bronze",
+  "version": "1.1",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-30",
+   "machine": "OverSpec",
+   "text": "1.1 checked by the owner in OverSpec 2026-11-30, good"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "build": "3c676bbdae0b762d244240c14da11110",
+    "note": "the record's own build",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-27",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "25562eb845a32c3eee27abacafb19621",
+    "note": "rework v11, rework v11_enhanced",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-30",
+     "machine": "OverSpec",
+     "text": "1.1 checked by the owner in OverSpec 2026-11-30, good"
+    }
+   }
+  ]
+ }
 }

@@ -1,0 +1,23 @@
+{
+ "id": "lesson.count-plots-per-scenery-pass",
+ "kind": "method",
+ "claim": "Count plots per scenery pass before choosing when a sprite ends: one dispatch per pass means the next pass ends it, two means an XOR erase pass.",
+ "evidence": [
+  {
+   "game": "games/soldier_of_fortune_1988_firebird.md",
+   "text": "count plots per scenery pass before choosing when a sprite ends: one dispatch per pass (0xCA22 1,589 times, 0xD431 1,568 times in 6,000 frames) means the next pass ends it, two means an XOR erase pass.",
+   "quote": "count plots per scenery pass before choosing when a sprite ends: one dispatch per pass (0xCA22 1,589 times,",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "plots per pass",
+  "XOR erase",
+  "sprite end",
+  "scenery"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}
