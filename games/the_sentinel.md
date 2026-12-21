@@ -41,6 +41,8 @@ Stage: A1 done (bulk, smoothness route), engine unknown (new engine). Inputs: th
 - Blitter evaluation: not used in the first build because at 28 MHz a pan step's copy (30 bytes x 184 rows) fits well inside a frame and the step is held anyway; candidates: core 3.03 DDMA 2D copy for the column shift and zxnDMA for the "Show each view when complete" option's 6,144-byte copy, each with the CPU copy as the fallback (docs/DDMA.md), evaluated in B1.
 - Design asks: effects
 - Plain .nex: `convert` on the .z80 of the SZX start state with `--tail 0x5B00` (see Snapshot and start).
+- Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
+- Owner words for the route (addendum of 2026-12-20, PROGRESS.md: sir_fred / avalon / ant_attack / the_sentinel to bulk with it, "Yes, all four"): "a goal is also to improve game smoothness. Refer hard drivin, castle master as two examples"; "to be clear, ANY game should be able to be improved, regarding ''faster computer turns'' - incorporate those types of speedups into an option in the NXC".
 
 ## Lessons
 - [doc docs/LEARNINGS.md §2.4 Recordings (Fuse / RZX)] observed: `convert` given the recording's SZX start state fails with "48K block is too short (24358 bytes)" (it reads the file as a version 1 .z80); written as a .z80 with SkoolKit (RAM and registers equal) it converts, here with `--tail 0x5B00` from a write-first scan.
