@@ -118,3 +118,4 @@ Stage: B2 open, look attempt 1 of 2 used (2026-12-21). Stopped 2026-12-22 withou
 ## Stage log
 - 2026-12-21 stage 0 (intake: survey, gate, notes).
 - 2026-12-21 stage B1 (sites, hooks, engine; quick verify IDENTICAL, boot OK).
+- 2026-12-22 stage B2 (bulk B2: emulator pace 0.9923 worst, look a-g agent-judged after #725): about 3.5 h, survey skipped: B2 used the A0 survey.

@@ -13,6 +13,20 @@
    "units": null,
    "units_total": null,
    "until": null
+  },
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-22",
+   "hours": 3.5,
+   "retries": 0,
+   "rounds": null,
+   "stage": "B2",
+   "survey_skipped": "B2 used the A0 survey",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
   }
  ]
 }
