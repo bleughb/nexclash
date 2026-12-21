@@ -67,6 +67,7 @@ class Trace:
         self.hits, self.unknown, self.n, self.replay = {}, [], 0, replay
         self.pc, self.hook, self.block, self.last, self.own = 0, None, False, None, None
         self.deferred, self.approx, self.approx_why = 0, None, None
+        self.entries, self.mark, self.timed = {}, None, []   # hook call entries by pc; replay: entry seen; markers open
 
 
 class Machine:
@@ -161,15 +162,22 @@ class Machine:
                     return True
                 if rp is not None:
                     key = (pc, trace.hits.get(pc, 0))
-                    if key in rp['exits'] and key not in trace.exits:
-                        trace.exits[key] = (n, [R[i] for i in REGS], None)
-                    if rp['ints'] and rp['ints'][0] == key:
+                    head = rp['ints'][0] if rp['ints'] else None
+                    if type(head) is list:              # an interrupt the build took inside a hook call: by T from its entry
+                        if key == head[1]:
+                            trace.mark = (head[1], R[25])
+                        if trace.mark is not None and trace.mark[0] == head[1] and (
+                                R[25] - trace.mark[1] >= head[2] or key == head[3]):
+                            head = key
+                    if head == key:
                         rp['ints'].pop(0)
                         if R[26]:
                             self.sim.accept_interrupt(R, mem, prev)
                         else:
                             trace.unknown.append('an interrupt point with interrupts off in the original (0x%04X)' % pc)
                         continue
+                    if key in rp['exits'] and key not in trace.exits:     # after an interrupt due here (the build's comes first)
+                        trace.exits[key] = (n, [R[i] for i in REGS], None)
                     if n > rp['limit']:
                         return False
                 n += 1
@@ -178,7 +186,8 @@ class Machine:
                     trace.n, trace.pc = n, pc
                     trace.block = mem[pc] == 0xED and mem[(pc + 1) % 65536] in BLOCK_MOVES
                     if in_hook and inside is None:
-                        inside = [pc, R[12], None]
+                        inside = [pc, R[12], None, trace.entries.get(pc, 0), self.cyc]
+                        trace.entries[pc] = inside[3] + 1
                     elif in_hook and inside is not None:
                         inside[2] = mem[pc]             # the hook's last opcode: a CALL / RST out of it calls game code
                     elif not in_hook and inside is not None and trace.hook is not None and (
@@ -186,7 +195,9 @@ class Machine:
                         key = (pc, trace.hits.get(pc, 0))
                         trace.exits[key] = (n, [R[i] for i in REGS], inside[0])
                         trace.ints += [key] * trace.deferred     # interrupts taken inside the call: the original gets them here
-                        trace.deferred, inside = 0, None
+                        for mk in trace.timed:
+                            mk[3] = key                 # ... or at the latest here
+                        trace.deferred, trace.timed, inside = 0, [], None
                     trace.hook = inside[0] if in_hook and inside is not None else None
                     if not in_hook:
                         trace.hits[pc] = trace.hits.get(pc, 0) + 1
@@ -213,8 +224,18 @@ class Machine:
                         if took and self.cyc < start + pacerun.INT_T * 8:
                             self.cyc += (13 if R[27] != 2 else 19) * 8
                         if took and trace is not None:
+                            if inside is not None:
+                                inside[2] = 0xCD        # the game's interrupt routine runs inside the call: no exit there
                             if inside is None:
                                 trace.ints.append((nxt, trace.hits.get(nxt, 0)))
+                            elif inside[0] >= GAME:     # the hook's site: the original takes it as many T after the site
+                                mk = ['T', (inside[0], inside[3]), (start - inside[4]) // 8, None]
+                                trace.ints.append(mk)
+                                trace.timed.append(mk)
+                                if trace.approx is None:        # mapped by T, not proven: a fault after it is reported unknown
+                                    trace.approx = n
+                                    trace.approx_why = ('an interrupt was taken inside a hook call (hook 0x%04X): the original '
+                                                        'gets it as many T after the site, at most at the return' % inside[0])
                             else:                       # inside a hook call: no address of the original's matches it
                                 trace.deferred += 1
                                 if trace.approx is None:

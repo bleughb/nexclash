@@ -2206,8 +2206,11 @@ def _b2_pace(ctx, report=None):
 
 DIVERGENCE_STEP = ('divergence check (nexclash/divergence.py): original and build stop at every pass and compare game state; a '
                    'divergence is replayed on the original with the build\'s interrupt points and inputs: timing re-syncs and goes on, a '
-                   'hook side effect fails, an unproven one parks; pace over the strict windows replaces the free-run ratio '
-                   '(FOLDER/pace/DIVERGENCE.txt)')
+                   'hook side effect fails, an unproven one is reported (parks only with DIVERGENCE_GATING); pace over the strict '
+                   'windows replaces the free-run ratio (FOLDER/pace/DIVERGENCE.txt)')
+DIVERGENCE_GATING = False        # unknown divergences park (True) or are only reported (False: advisory until the check is proven
+#                                  on clean builds; hook side effects fail either way)
+DIVERGENCE_KEY = 'Divergence advisory'
 
 
 def _b2_divergence(ctx, check=None):
@@ -2263,7 +2266,7 @@ def _b2_divergence(ctx, check=None):
             json.dump(res, f, default=str)
     print('\n'.join(lines))
     timing = [d for d in res.get('divergences', ()) if d.get('cls') == divergence.TIMING]
-    if res.get('verdict') in ('PASS', 'PARK') and timing and res.get('ratio') is not None:     # windows from equal state: valid either way
+    if res.get('verdict') in ('PASS', 'PARK') and timing and res.get('ratio') is not None:     # windows from equal state; never with a fault
         pj = os.path.join(ctx['rundir'], 'pace', 'pace.json')
         try:
             pace = json.load(open(pj, encoding='utf-8'))
@@ -2283,14 +2286,27 @@ def _b2_divergence(ctx, check=None):
         d = next(d for d in bad if d.get('cls') == divergence.FAULT)
         return Fault('divergence: hook side effect at pass %s, frame %s: %s (FOLDER/pace/DIVERGENCE.txt)' % (d.get('pass'), d.get('frame'),
                                                                                                          d.get('why')))
+    q = None
     if res.get('verdict') == 'PARK':
         d = bad[0]
         q = ('divergence at pass %s, frame %s not proven timing or fault: %s; evidence %s (FOLDER/pace/DIVERGENCE.txt)'
              % (d.get('pass'), d.get('frame'), d.get('why'), d.get('evidence') or '-'))
-        if _bulk(ctx) is not None:
-            _park_question(ctx, [q])
-        return q
-    return None
+    notes = _notes(ctx)
+    if notes is not None:                       # advisory: the notes keep one line with the count and the first unknown
+        line = ('- %s: %s %d unknown of %d divergence(s); first: %s' % (DIVERGENCE_KEY, now()[:10], len(bad), len(res['divergences']),
+                                                                       q[:300])) if q else None
+        new = bulkmode.put_flag(notes, DIVERGENCE_KEY, line)
+        if new.replace('\r\n', '\n') != notes.replace('\r\n', '\n'):
+            _write_notes(ctx, new)
+    if q is None:
+        return None
+    if not DIVERGENCE_GATING:
+        print('Divergence: ADVISORY (not a park: DIVERGENCE_GATING is off): %s' % q)
+        ctx.setdefault('report', []).append('DIVERGENCE (advisory): %d unknown divergence(s) reported, not gating' % len(bad))
+        return None
+    if _bulk(ctx) is not None:
+        _park_question(ctx, [q])
+    return q
 
 
 B2_VERIFY_FRAMES = 20000         # the longest B2 quick verify (the steps above); B3's full verify covers the whole recording
@@ -5570,8 +5586,16 @@ def selfcheck_path():
         os.remove(dv)
         with contextlib.redirect_stdout(io.StringIO()):
             got = _b2_divergence(lk, fake_div('PARK', 'unknown', None))
-        want(got and not isinstance(got, Fault) and 'not proven' in got, 'B2 divergence: an unproven divergence did not stop uncounted '
-             '(single mode) (%r)' % (got,))
+        want(got is None and not DIVERGENCE_GATING, 'B2 divergence: an unproven divergence was not advisory (%r)' % (got,))
+        os.remove(dv)
+        globals()['DIVERGENCE_GATING'] = True
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                got = _b2_divergence(lk, fake_div('PARK', 'unknown', None))
+        finally:
+            globals()['DIVERGENCE_GATING'] = False
+        want(got and not isinstance(got, Fault) and 'not proven' in got, 'B2 divergence: with gating on, an unproven divergence did not '
+             'stop uncounted (single mode) (%r)' % (got,))
         os.remove(dv)
         want('mkrecord' in (need(_need_record, dict(ctx, rundir=ctx['rundir'])) or ''), 'B2: no record did not name mkrecord.py')
         import mkrecord                                     # its example SPEC is complete: record() builds from it, the docstring's fields are in it
