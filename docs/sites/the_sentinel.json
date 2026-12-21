@@ -1,0 +1,122 @@
+{
+ "game": "The Sentinel (Firebird, 1987, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.view.entry",
+   "addr": "0x9DA5",
+   "bytes": "216e654e1e",
+   "mask": "ffffffffff",
+   "note": "the view renderer (painter, projection and span fills; (0x6555) = 0 onto the screen, 25 into the pan buffer): LD HL,0x656E / LD C,(HL) / LD E,n (the operand at 0x9DAA is self-modified). Patched: LD HL,0x656E -> JP e_view (the renderer run at 28 MHz from 0x9DA8 after the hook's own LD HL,0x656E; no hold)"
+  },
+  {
+   "name": "local.pan.step.call",
+   "addr": "0xB30B",
+   "bytes": "cdc6b30600",
+   "mask": "ffffffffff",
+   "note": "the pan loop's one call of the pan step (CALL 0xB3C6 / LD B,0). Patched: CALL 0xB3C6 -> CALL e_step (the click 0x8D03 at the caller's speed, then the step body 0xB3C9 at 28 MHz, held to the original step time by its mode)"
+  },
+  {
+   "name": "local.pan.step",
+   "addr": "0xB3C6",
+   "bytes": "cd038d21c160",
+   "mask": "ffffffffffff",
+   "note": "one pan step: CALL 0x8D03 (the click) then the body from 0xB3C9 (DEC (0x60C1), RET M, then by the mode (0x6508) 0xB4B1 / 0xB43F / 0xB523 / 0xB555). Not patched"
+  },
+  {
+   "name": "local.pan.loop",
+   "addr": "0xB2F5",
+   "bytes": "3a51c1a7f2f5b2",
+   "mask": "ffffffffffffff",
+   "note": "the pan loop: waits for the ISR flag (0xC151) each step, calls the step, ticks the game clock 0x83B1 once a step (0xB31B) while (0x60C1) is not zero. Not patched"
+  },
+  {
+   "name": "local.irq.install",
+   "addr": "0xC206",
+   "bytes": "217ebd22f5ff",
+   "mask": "ffffffffffff",
+   "note": "the IM 2 set-up's LD HL,0xBD7E / LD (0xFFF5),HL (the JP at 0xFFF4 the vector 0xFEFF leads to). Patched: the operand 0xBD7E -> isr_w (the ISR wrapper)"
+  },
+  {
+   "name": "irq.handler",
+   "addr": "0xBD7E",
+   "bytes": "f5c5d5e5d908",
+   "mask": "ffffffffffff",
+   "note": "the game's interrupt routine (PUSH AF / BC / DE / HL / EXX ...; EI before its RET): keys, the game clock 0x83B1, sound. Not patched: isr_w calls it at the game's own speed"
+  },
+  {
+   "name": "local.click",
+   "addr": "0x8D03",
+   "bytes": "3a0460e6ff20",
+   "mask": "ffffffffffff",
+   "note": "the click sound of a pan step (OUT (254) with delay loops at 0x8D7D). Not patched: e_step calls it at the caller's speed"
+  },
+  {
+   "name": "local.game.clock",
+   "addr": "0x83B1",
+   "bytes": "3add83c6cd32",
+   "mask": "ffffffffffff",
+   "note": "the game clock: ticks the enemy timers 0x6020-0x6037; the ISR calls it every interrupt, the pan loop once a step. Not patched"
+  },
+  {
+   "name": "local.fill.span",
+   "addr": "0x98FD",
+   "bytes": "3a5565b73e58",
+   "mask": "ffffffffffff",
+   "note": "the polygon span fill (screen or pan buffer by (0x6555)). Not patched: runs inside the renderer at 28 MHz"
+  },
+  {
+   "name": "local.fill.block",
+   "addr": "0x9874",
+   "bytes": "3226657bfe18",
+   "mask": "ffffffffffff",
+   "note": "a filled block (sky and ground rows). Not patched: inside the renderer"
+  },
+  {
+   "name": "local.painter",
+   "addr": "0xA223",
+   "bytes": "3a3765322565",
+   "mask": "ffffffffffff",
+   "note": "the painter loop of a view (rows 0x6537 / 0x6538 through 0xA33B). Not patched: inside the renderer"
+  },
+  {
+   "name": "local.dissolve",
+   "addr": "0xB9F3",
+   "bytes": "3e3832d260dd",
+   "mask": "ffffffffffff",
+   "note": "the timed random dissolve with beeper sound (OUT (254) with DJNZ delays, R read at 0xBA98). Not patched, never at 28 MHz"
+  },
+  {
+   "name": "local.pan.mode",
+   "kind": "value",
+   "value": "0x6508",
+   "note": "the pan direction of a step: 0 left (0xB4B1), 1 right (0xB43F), 2 up (0xB523), 3 down (0xB555)"
+  },
+  {
+   "name": "local.pan.steps",
+   "kind": "value",
+   "value": "0x60C1",
+   "note": "pan steps left (the step decrements it; negative after the last: the step returns at once)"
+  },
+  {
+   "name": "local.view.target",
+   "kind": "value",
+   "value": "0x6555",
+   "note": "where the renderer draws: 0 the screen, 25 the pan buffer 0xC640-0xE4FF"
+  },
+  {
+   "name": "local.view.list",
+   "kind": "value",
+   "value": "0x656E",
+   "note": "the operand of the renderer's first instruction (LD HL,0x656E: its row list), which e_view loads itself"
+  },
+  {
+   "name": "local.irq.jump",
+   "kind": "value",
+   "value": "0xFFF4",
+   "note": "the JP the IM 2 vector reaches (I = 0xFE: the vector 0xFFFF holds a JR to here); local.irq.install writes its operand"
+  }
+ ]
+}

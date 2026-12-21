@@ -1,0 +1,581 @@
+"""The Sentinel (Firebird, 1987, 48K) - engine 'the_sentinel': the smoothness route (owner addendum 2026-12-20). The view
+renderer runs at 28 MHz (a view appears sooner, drawn the same way), each pan step's body runs at 28 MHz held to its
+original time (the pan loop ticks the game clock once a step), and the interrupt routine runs at the game's own speed.
+Nothing is drawn by the hooks; no figure is converted. Facts and decisions: games/the_sentinel.md; hooks:
+asm/the_sentinel_hooks.asm; sites: docs/sites/the_sentinel.json.
+
+The verify replays the recording on the original and, at every hook site (a view, a pan step, an interrupt), runs the
+original and the build from the same state to the same resume point, interrupts left out, and compares every register
+(R included), the memory, the ports, the CPU speed and the build's own page; it times both (the build on the Next
+model: 28 MHz = 8 x, the video line from the time) and checks that a pan step lasts its original time, that the
+interrupt routine runs at the game's speed and that no OUT (254) runs at 28 MHz.
+"""
+import collections
+import os
+
+from . import hooklib, hwaddr, runchecks, sitetable
+
+GAME = 'the_sentinel'
+T = sitetable.load(GAME)
+S = T.site
+VIEW, STEPC, STEP = S('local.view.entry'), S('local.pan.step.call'), S('local.pan.step')
+INSTALL, ISR, CLICK = S('local.irq.install'), S('irq.handler'), S('local.click')
+MODE, STEPS = S('local.pan.mode'), S('local.pan.steps')
+ROM_ORG = 0x386E                # not-address: the hook page's code starts in the 48K ROM's 0xFF span
+PAGE = 24                       # not-address: the Next page at slot 1 (0x2000-0x3FFF): ROM copy + hooks + state
+SLOT1 = 0x2000                  # not-address: slot 1's first address
+STATE = (0x3CC0, 0x3D00)        # not-address: the hooks' state at the end of the 0xFF span (pace, R, latches)
+V_HS = 0x3CE1                   # not-address: the latched caller speed (0xFF none), the asm's
+JPV = S('local.irq.jump')
+RSP, RPC, RT = 12, 24, 25       # not-address: simulator register indexes
+CMP = hooklib.CMP_R             # every register, R included (patch.preserve-r)
+DEAD = 64                       # not-address: stack bytes below SP the hooks may use
+TARGET_T = {(0, 0): 106836, (1, 0): 107322, (2, 0): 95527, (3, 0): 95541, (2, 1): 186777, (3, 1): 224194}  # (mode, new rows): es_t x 14
+NEW_ROWS = 7                    # not-address: steps left after the DEC when an up / down step composes new rows
+HK = {VIEW: ('e_view', 3, 'view'), STEPC: ('e_step', 3, 'step')}
+OPS = {VIEW: b'\xc3', STEPC: b'\xcd'}
+INTER = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
+MENU_FAST = 'Fast turns'
+WHAT_FAST = ('pan steps not held to the original time: the view turns as fast as the step code runs at 28 MHz, and the '
+             'game clock the pan loop ticks once a step runs faster with it (changes the game: off by default)')
+
+
+def load_profile():
+    from . import enginekit
+    return enginekit.load_profile(GAME)
+
+
+def is_the_sentinel(snap):
+    """The unpatched game's bytes at every named site (machine included), in a SkoolKit snapshot or a z80tonex one."""
+    if getattr(snap, 'machine', None) is None and hasattr(snap, 'banks'):
+        if getattr(snap, 'is128', False):
+            return False
+        from types import SimpleNamespace
+        snap = SimpleNamespace(machine='48K', memory=bytes(hwaddr.BANK_SIZE) + bytes(snap.banks[5]) + bytes(snap.banks[2])
+                               + bytes(snap.banks[0]))
+    return T.accepts(snap)
+
+
+class Patch:
+    name = 'The Sentinel: renderer at 28 MHz, pan steps held, interrupt routine at the game\'s speed (hook page at slot 1)'
+    uses_printer_buffer = False
+    keep_printer_buffer = True          # NEXLOAD's printer buffer: the stub puts 0x5B00-0x5BFF back (the tail is there)
+    hook_page_data = b''
+    stub_extra = b''
+    setup_call = None
+    ram_slot1_after_alt = True          # slot 1 = page PAGE (RAM): the hooks' state is written there
+    altrom = (SLOT1, SLOT1)             # alt ROM image 1 = Sinclair's ROM whole (slot 0 reads it)
+
+    def __init__(self, prof=None, code=None, fast=False):
+        from .build import rom48
+        self.prof = prof or load_profile()
+        h = self.prof['hooks']
+        self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
+        code = bytearray(code or bytes.fromhex(h['rom']))
+        if fast:
+            code[self.syms['v_fast'] - ROM_ORG] = 1
+        self.code = bytes(code)
+        self.fast = fast
+        self.regblock = ROM_ORG + len(self.code)
+        if self.regblock + 20 > STATE[0]:
+            raise ValueError('hook code too long: it reaches the state')
+        rom = rom48()
+        if any(b != 0xFF for b in rom[ROM_ORG:STATE[1]]):
+            raise ValueError('the hook span is not free (0xFF) in the 48K ROM')
+        page = bytearray(rom[SLOT1:hwaddr.BANK_SIZE])
+        page[ROM_ORG - SLOT1:ROM_ORG - SLOT1 + len(self.code)] = self.code
+        page[STATE[0] - SLOT1:STATE[1] - SLOT1] = bytes(STATE[1] - STATE[0])
+        page[V_HS - SLOT1] = 0xFF
+        self.page = bytes(page)
+        self.slot1 = (PAGE, self.regblock)
+        self.tail_addr = hwaddr.PRINTER_BUFFER
+        isr = self.syms['isr_w'].to_bytes(2, 'little')
+        self.sites = [(a, T.expected(n)[:k], OPS[a] + self.syms[s].to_bytes(2, 'little'))
+                      for a, (s, k, _w), n in ((a, HK[a], nm) for a, nm in ((VIEW, 'local.view.entry'),
+                                                                            (STEPC, 'local.pan.step.call')))]
+        self.sites.append((INSTALL + 1, T.expected('local.irq.install')[1:3], isr))
+        self.isr = isr
+        self.extra_banks = {PAGE // 2: self.page + bytes(8192)}
+
+    def apply(self, snap):
+        if not is_the_sentinel(snap):
+            raise ValueError('Not the supported The Sentinel snapshot')
+        ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
+        n = hwaddr.BANK_SIZE
+        for a, old, new in self.sites:
+            cur = bytes(ram[a - n:a - n + len(old)])
+            if cur != old:
+                raise ValueError('unexpected code at %04X (%s, expected %s)' % (a, cur.hex(), old.hex()))
+        for a, old, new in self.sites:
+            ram[a - n:a - n + len(new)] = new
+        snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:n]), bytes(ram[n:2 * n]), bytes(ram[2 * n:])
+
+
+def as_z80(path, out):
+    """A .szx start state written as a .z80 (SkoolKit: RAM and registers compared equal) for the converter; a .z80 as it is."""
+    if not path.lower().endswith('.szx'):
+        return path
+    from skoolkit.snapshot import Snapshot, write_snapshot
+    from skoolkit.simutils import from_snapshot, get_state
+    from skoolkit.simulator import Simulator
+    s = Snapshot.get(path)
+    sim = from_snapshot(Simulator, s)
+
+    class Tr:
+        border = outfe = s.border
+    sim.set_tracer(Tr())
+    dst = os.path.join(out, os.path.splitext(os.path.basename(path))[0] + '.z80')
+    ram, regs, state, machine = get_state(sim)
+    write_snapshot(dst, ram, regs, state, machine)
+    b = Snapshot.get(dst)
+    bad = [k for k in ('pc', 'sp', 'i', 'im', 'iff1', 'a', 'f', 'bc', 'de', 'hl', 'ix', 'iy', 'border', 'r')
+           if getattr(s, k, None) != getattr(b, k, None)]
+    if list(s.ram(-1)) != list(b.ram(-1)) or bad:
+        raise ValueError('the .z80 of %s differs from it (%s)' % (path, bad or 'RAM'))
+    return dst
+
+
+def build(z80, out, name, say=print):
+    import hashlib
+    import json
+    from . import z80tonex as zt
+    from .nextboot import check
+    md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
+    ok = True
+    plain = os.path.join(out, name + '.nex')
+    conv = zt.convert(z80, plain, hwaddr.PRINTER_BUFFER, True, quiet=True, keep_printer_buffer=True)
+    bad = [x for n in (False, True) for x in check(plain, z80, None, (conv[1], conv[1] + len(conv[2])), nexload=n)]
+    ok &= not bad
+    say('Plain     : %s  %s  boot %s (with and without NEXLOAD; tail 0x%04X, written first by the game)' % (
+        os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200], conv[1]))
+    outs = {}
+    for fast in (False, True):
+        patch = Patch(fast=fast)
+        f = os.path.join(out, name + ('_fastturns.nex' if fast else '_sprites.nex'))
+        conv = zt.convert(z80, f, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
+        tail = (conv[1], conv[1] + len(conv[2]))
+        b = [x for n in (False, True) for x in check(f, z80, patch, tail, nexload=n)]
+        other = bytes(x ^ 0xFF for x in zt.rom48())
+        b += [('over a system ROM that differs in every byte',) + tuple(x)
+              for x in check(f, z80, patch, tail, nexload=True, sysrom=other)]
+        ok &= not b
+        outs[fast] = (f, patch)
+        say('%s: %s  %s  boot %s (hooks %d bytes at 0x%04X in page %d at slot 1, state 0x%04X-0x%04X, tail 0x%04X; '
+            'alt ROM image 1 = Sinclair\'s ROM whole, also over a system ROM that differs in every byte)' % (
+                'Fast turns' if fast else 'Speed     ', os.path.basename(f), md5(f), 'OK' if not b else 'MISMATCH %s'
+                % str(b[:3])[:200], len(patch.code), ROM_ORG, PAGE, STATE[0], STATE[1] - 1, conv[1]))
+    b0, b1 = open(outs[False][0], 'rb').read(), open(outs[True][0], 'rb').read()
+    nd = sum(1 for x, y in zip(b0, b1) if x != y) if len(b0) == len(b1) else -1
+    say('Toggle    : "%s" %s: the base with %s' % (MENU_FAST, os.path.basename(outs[True][0]),
+                                                  '1 byte changed (the option byte)' if nd == 1 else '%d bytes changed' % nd))
+    ok &= nd == 1
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        json.dump(dict(default=os.path.basename(outs[False][0]), plain=os.path.basename(plain), colours={},
+                       toggles={MENU_FAST: {'logic': True, 'what': WHAT_FAST, 'default': os.path.basename(outs[True][0]),
+                                            'loading': None, 'colours': {}}}, other=[]), f, indent=1)
+    return ok, outs[False][1]
+
+
+# ---------------------------------------------------------------------------------------------
+# The build's Next side, as the verify models it
+# ---------------------------------------------------------------------------------------------
+class NextSide(hooklib.NextModel):
+    """hooklib's Next model (NR 7 time, the video line) with the other port writes kept and OUT (254) at 28 MHz counted."""
+
+    def __init__(self, sim, speed=0):
+        hooklib.NextModel.__init__(self, sim, speed=speed)
+        self.ports = []
+        self.out28 = 0
+
+    def write_port(self, regs, port, value, *x):
+        if port & 0xFF == hwaddr.PORT_ULA:
+            self.ports.append((hwaddr.PORT_ULA, value))
+            if self.nr[7] & 3 == 3:
+                self.out28 += 1
+            return
+        if port in (hwaddr.PORT_NEXT_REG_SELECT, hwaddr.PORT_NEXT_REG_DATA):
+            return hooklib.NextModel.write_port(self, regs, port, value, *x)
+        self.ports.append((port & 0xFF, value))
+
+
+class _Ov:
+    """64K view of the live memory for the original; writes stay in ov (a write below 0x4000 is counted: the build
+    keeps 0x2000-0x3FFF as RAM)."""
+
+    def __init__(self, get):
+        self.get, self.ov, self.romw = get, {}, 0
+
+    def __getitem__(self, a):
+        v = self.ov.get(a)
+        return self.get(a) if v is None else v
+
+    def __setitem__(self, a, v):
+        if a >= hwaddr.BANK_SIZE:
+            self.ov[a] = v
+        else:
+            self.romw += 1
+
+    def __len__(self):
+        return 65536
+
+
+class _OvP(_Ov):
+    """The build: Sinclair's ROM at 0x0000-0x1FFF, the hook page (RAM, kept across events) at 0x2000-0x3FFF, the sites
+    patched, the IM 2 jump's operand the wrapper's."""
+
+    def __init__(self, get, rom, page, psite):
+        _Ov.__init__(self, get)
+        self.rom, self.page, self.psite = rom, page, psite
+        self.pagew = 0
+
+    def __getitem__(self, a):
+        if a < SLOT1:
+            return self.rom[a]
+        if a < hwaddr.BANK_SIZE:
+            return self.page[a - SLOT1]
+        v = self.ov.get(a)
+        if v is not None:
+            return v
+        v = self.psite.get(a)
+        if v is not None:
+            return v
+        return self.get(a)
+
+    def __setitem__(self, a, v):
+        if a < SLOT1:
+            self.romw += 1
+        elif a < hwaddr.BANK_SIZE:
+            if not STATE[0] <= a < STATE[1]:
+                self.pagew += 1
+            self.page[a - SLOT1] = v
+        else:
+            self.ov[a] = v
+
+
+class _Ports:
+    def __init__(self):
+        self.ports = []
+
+    def read_port(self, regs, port):
+        return 0xFF
+
+    def write_port(self, regs, port, value, *x):
+        self.ports.append((port & 0xFF, value))
+
+
+def _psite(patch):
+    """The build's bytes over the original's: the patched sites and the IM 2 jump's operand (the build's
+    local.irq.install stores the wrapper's address there)."""
+    ps = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
+    ps[JPV + 1], ps[JPV + 2] = patch.isr[0], patch.isr[1]
+    return ps
+
+
+def _rw():
+    from .sk import _rw_simulator
+    return _rw_simulator()
+
+
+def _run(sim, stop, limit=40000000, watch=None):
+    """Run to stop = (pc, sp); watch(pc) before each instruction when given. -> instructions run, or None at the limit."""
+    R, ops, mem = sim.registers, sim.opcodes, sim.memory
+    pc, sp = stop
+    n = 0
+    while R[RPC] != pc or R[RSP] != sp:
+        if watch is not None:
+            watch(R[RPC])
+        ops[mem[R[RPC]]]()
+        n += 1
+        if n > limit:
+            return None
+    return n
+
+
+def event(patch, kind, get, R, page, speed, rom, psite):
+    """Both machines from the same state to the same resume point. page: the build's hook page (kept); speed: the
+    build's NR 7 at the site. -> (failures, info dict)."""
+    from .simpool import machine
+    Sim = _rw()
+    sp0 = R[RSP]
+    ret = get(sp0) | get((sp0 + 1) & 0xFFFF) << 8
+    stop = (ret, (sp0 + 2) & 0xFFFF) if kind in ('view', 'isr') else (STEPC + 3, sp0)
+    fl, info = [], {}
+    o = _Ov(get)
+    so = machine(Sim, o, list(R), 'o')
+    tr = _Ports()
+    so.set_tracer(tr)
+    marks = {}
+    if kind == 'step':
+        def ow(pc):
+            if pc == STEP + 3 and 'click' not in marks:
+                marks['click'] = so.registers[RT] - R[RT]
+        no = _run(so, stop, watch=ow)
+    else:
+        no = _run(so, stop)
+    if no is None:
+        return ['original did not reach the resume point'], info
+    p = _OvP(get, rom, page, psite)
+    sp = machine(Sim, p, list(R), 'p')
+    ns = NextSide(sp, speed)
+    hs = page[V_HS - SLOT1]
+    isr_speed = []
+
+    def pw(pc):
+        if pc == ISR and not isr_speed:
+            isr_speed.append(ns.nr[7] & 3)
+    try:
+        npat = _run(sp, stop, watch=pw if kind == 'isr' else None)
+    except Exception as x:                     # a broken hook running away (a negative control)
+        return ['hook crashed: %s' % str(x)[:80]], info
+    if npat is None:
+        return ['hook did not reach the resume point'], info
+    for i in CMP:
+        if so.registers[i] != sp.registers[i]:
+            fl.append('register %d: original %02X, patched %02X' % (i, so.registers[i], sp.registers[i]))
+    if o.romw:
+        fl.append('the original wrote 0x0000-0x3FFF (the build keeps 0x2000-0x3FFF as RAM)')
+    if p.romw or p.pagew:
+        fl.append('the build wrote its ROM or hook page outside the state (%d, %d)' % (p.romw, p.pagew))
+    if ns.nr[7] & 3 != speed:
+        fl.append('speed not restored: entered at %d, left at %d' % (speed, ns.nr[7] & 3))
+    if page[V_HS - SLOT1] != hs:
+        fl.append('the speed latch left at %02X (entered %02X)' % (page[V_HS - SLOT1], hs))
+    if tr.ports != ns.ports:
+        fl.append('port writes differ %s %s' % (tr.ports[:3], ns.ports[:3]))
+    if ns.out28:
+        fl.append('%d OUT (254) at 28 MHz' % ns.out28)
+    if kind == 'isr':
+        want = hs if hs < 4 else speed
+        if isr_speed != [want]:
+            fl.append('interrupt routine at speed %s, the game\'s is %d' % (isr_speed, want))
+    top = sp.registers[RSP]
+    for a in set(o.ov) | set(p.ov):
+        if top - 128 <= a < top:
+            if a not in o.ov and top - a > DEAD:
+                fl.append('stack used %d bytes below SP' % (top - a))
+            continue
+        if o.ov.get(a, get(a)) != p.ov.get(a, get(a)):
+            fl.append('memory %04X: original %02X, patched %02X (SP %04X)' % (a, o.ov.get(a, get(a)), p.ov.get(a, get(a)), top))
+            break
+    t_o = so.registers[RT] - R[RT]
+    t_p = ns.now() - ns.real0 if hasattr(ns, 'real0') else ns.now()
+    info = dict(t_o=t_o, t_p=t_p, n_o=no)
+    if kind == 'step':
+        mode = get(MODE)
+        last = o[STEPS] >= 0x80
+        info.update(mode=mode, last=last, click=marks.get('click', 0))
+        tgt = TARGET_T.get((mode, int(mode in (2, 3) and o[STEPS] == NEW_ROWS)))
+        held = tgt is not None and not last and not patch.fast
+        info['held'] = held
+        if held:
+            k = float((1, 2, 4, 8)[speed])     # the original at the caller's speed: real time = T / k
+            body_o, click, tgt = (t_o - info['click']) / k, info['click'] / k, tgt / k
+            lo = min(body_o, tgt) * 0.98 + click
+            hi = max(body_o, tgt) * 1.02 + click + 4 * 224      # not-address: a few lines of hook time
+            if not lo <= t_p <= hi:
+                fl.append('pan step not held: %d T against the original %d (mode %d, target %d, speed %d)' % (
+                    t_p, t_o / k, mode, tgt, speed))
+    return fl, info
+
+
+def verify(patch, rzx_path, stop=None, progress=None, collect=0):
+    """Replay the RZX on the original; at every view, pan step and interrupt run the original and the build to the
+    same point and compare (event). -> (Counter, examples, states, pace)."""
+    from .build import rom48
+    from .simrun import play_rzx
+    c = collections.Counter()
+    ex = collections.defaultdict(list)
+    states = []
+    rom = rom48()[:SLOT1]
+    psite = _psite(patch)
+    page = bytearray(patch.page)
+    pace = collections.defaultdict(lambda: [0, 0.0, 0.0, 0])     # kind: calls, original T, build T, worst build T
+
+    class H:
+        def __init__(h):
+            h.sim = None
+            h.frame = 0
+            h.prev = None
+            h.ctx = []                          # [kind, return pc, return sp, click sp] of the hooks the build is inside
+
+        def get(h, a):
+            m = h.sim.memory
+            a &= 0xFFFF
+            return m.m[a] if hasattr(m, 'm') else m[a]
+
+        def on_sim(h, sim):
+            h.sim = sim
+            c['segments'] += 1
+            h.ctx = []
+
+        def on_desync(h, *a):
+            h.fail('replay desynchronised', a[:2])
+
+        def fail(h, k, info=()):
+            c[k + '!'] += 1
+            if len(ex[k]) < 5:
+                ex[k].append((h.frame,) + tuple(info))
+
+        def on_frame(h, n):
+            h.frame = n
+            c['frames'] += 1
+            if progress and n % 1000 == 0:
+                progress(n, c)
+
+        def context(h, sp):
+            """The build's NR 7 and speed latch where the original is now: inside a view or a step body 28 MHz with the
+            game's speed latched (0: the recording's), in a click the game's."""
+            if not h.ctx:
+                return 0, 0xFF
+            k, _p, _s, csp = h.ctx[-1]
+            if k == 'step' and csp is not None and sp <= csp:
+                return 0, 0xFF
+            return 3, 0
+
+        def before(h, pc):
+            prev, h.prev = h.prev, pc
+            R = h.sim.registers
+            if pc in INTER and prev not in (pc - 1, pc - 2):
+                h.fail('jump into a patched instruction', (pc,))
+            if pc == INSTALL:
+                c['interrupt installs'] += 1
+            if h.ctx:
+                top = h.ctx[-1]
+                if pc == top[1] and R[RSP] == top[2]:
+                    h.ctx.pop()
+                elif top[0] == 'step' and pc == CLICK and top[3] is None:
+                    top[3] = R[RSP]
+            if pc in HK:
+                kind = HK[pc][2]
+            elif pc == JPV and h.get(JPV) == 0xC3 and h.get(JPV + 1) | h.get(JPV + 2) << 8 == ISR:
+                kind = 'isr'
+            else:
+                return
+            speed, hs = h.context(R[RSP])
+            if kind != 'isr' and h.ctx:
+                h.fail('%s inside another hook' % kind, (h.ctx[-1][0],))
+            page[V_HS - SLOT1] = hs
+            c[kind] += 1
+            want = collect and sum(1 for s in states if s[0] == kind) < collect
+            snap = (list(R), bytearray(h.get(a) for a in range(65536))) if want else None
+            fl, info = event(patch, kind, h.get, R, page, speed, rom, psite)
+            if snap:
+                states.append((kind, speed, hs) + snap)
+            for k in fl:
+                h.fail('%s: %s' % (kind, k))
+            if info:
+                pk = pace[kind]
+                pk[0] += 1
+                pk[1] += info['t_o']
+                pk[2] += info['t_p']
+                pk[3] = max(pk[3], info['t_p'])
+                if kind == 'step':
+                    c['steps held' if info['held'] else 'steps not held'] += 1
+            sp0 = R[RSP]
+            if kind == 'view':
+                h.ctx.append(['view', h.get(sp0) | h.get(sp0 + 1) << 8, sp0 + 2, None])
+            elif kind == 'step':
+                h.ctx.append(['step', STEPC + 3, sp0, None])
+
+    hk = H()
+    play_rzx(rzx_path, hk, stop=stop)
+    if not c['view'] or not c['step'] or not c['isr']:
+        hk.fail('a hook never ran (views %d, steps %d, interrupts %d)' % (c['view'], c['step'], c['isr']))
+    patch.pace = dict(frames=c['frames'], per={k: list(v) for k, v in pace.items()})
+    return c, ex, states
+
+
+def unit_tests(patch, states):
+    """Every captured state again at all four CPU speeds (an interrupt also with and without a latched speed), from the
+    build's page as the replay left it. -> Counter, failures end in FAIL!"""
+    from .build import rom48
+    c = collections.Counter()
+    rom = rom48()[:SLOT1]
+    psite = _psite(patch)
+    for kind, speed0, hs0, R, mem in states:
+        for speed in hooklib.CLOCKS:
+            for hs in ((0xFF, speed) if kind == 'isr' else (0xFF,)):
+                page = bytearray(patch.page)
+                page[V_HS - SLOT1] = hs
+                sp_in = 3 if kind == 'isr' and hs != 0xFF else speed
+                fl, _i = event(patch, kind, mem.__getitem__, R, page, sp_in, rom, psite)
+                c['%s cases' % kind] += 1
+                if fl:
+                    c['%s: %s FAIL!' % (kind, fl[0])] += 1
+    return c
+
+
+NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by the verify or the unit cases
+    ('R put back one M1 off (view hook)', 'neg_rv', b'\xd6\x06'),
+    ('the speed left at 28 MHz after a view', 'neg_vsp', b'\0\0\0'),
+    ('the pan step not held (no wait)', 'neg_hold', b'\0\0\0'),
+    ('the interrupt routine run at 28 MHz inside a view', 'neg_isp', b'\0\0\0'),
+)
+
+
+def negative_patches(patch):
+    out = []
+    for name, sym, new in NEGATIVES:
+        off = patch.syms[sym] - ROM_ORG
+        code = bytearray(patch.code)
+        code[off:off + len(new)] = new
+        out.append((name, Patch(patch.prof, bytes(code))))
+    return out
+
+
+def pace_lines(patch):
+    """Per hook kind: calls a frame, the original's T and the build's real T (3.5 MHz T on the Next model) a call."""
+    P = getattr(patch, 'pace', None)
+    if not P:
+        return []
+    n = max(1, P['frames'])
+    out = []
+    for k, (calls, to, tp, worst) in sorted(P['per'].items()):
+        out.append('%s: %d calls, %.3f a frame, original %.0f T a call, build %.0f T (x %.3f of the original), worst %.0f'
+                   % (k, calls, calls / n, to / max(1, calls), tp / max(1, calls), tp / max(1.0, to), worst))
+    return out
+
+
+def auto(a, z80, name, out, say):
+    say('Game      : %s' % name)
+    say('Engine    : %s (view renderer at 28 MHz, pan steps held to their time, interrupt routine at the game\'s speed)'
+        % GAME)
+    z80 = as_z80(z80, out)
+    ok, patch = build(z80, out, name, say)
+    say('Colours   : none changed: every pixel and attribute is the game\'s own (no figure converted)')
+    for r in list(a.rzx or []):
+        quick = getattr(a, 'quick', None)
+        c, ex, states = verify(patch, r, stop=quick, collect=3)
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        u = unit_tests(patch, states)
+        fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
+        if not u:
+            fails['no unit case captured'] = 1
+        nq = min(quick or 3000, 3000)
+        fp = Patch(fast=True)
+        cf = verify(fp, r, stop=nq)[0]
+        fails.update({'fast turns: ' + k: v for k, v in cf.items() if k.endswith('!')})
+        if cf['steps held'] or not cf['steps not held'] and cf['step']:
+            fails['fast turns: steps held'] = 1
+        outcomes = {}
+        for nm, q in negative_patches(patch):
+            nc = verify(q, r, stop=nq)[0]
+            nu = unit_tests(q, states)
+            outcomes[nm] = any(k.endswith('!') for k in nc) or any(k.endswith('FAIL!') for k in nu)
+        runchecks.negatives(runchecks.RUN, outcomes)
+        missed = [k for k, v in outcomes.items() if not v]
+        if missed:
+            fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
+        say('Units     : %s; negative controls: %d of %d caught' % (
+            ', '.join('%s %d' % (k, v) for k, v in sorted(u.items())), len(outcomes) - len(missed), len(outcomes)))
+        ok = ok and not fails
+        say('Verify    : %s  %d frames, %d segments, %d views, %d pan steps (%d held), %d interrupts, %d installs; '
+            'fast turns %d frames -> %s' % (
+                os.path.basename(str(r)), c['frames'], c['segments'], c['view'], c['step'], c['steps held'], c['isr'],
+                c['interrupt installs'], cf['frames'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        for ln in pace_lines(patch):
+            say('Pace      : ' + ln)
+        for k, v in ex.items():
+            say('            %s: %s' % (k, str(v)[:220]))
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok

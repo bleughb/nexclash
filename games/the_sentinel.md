@@ -1,7 +1,7 @@
 # the_sentinel (48K, 3D filled-polygon landscape strategy, Crammond)
 
 ## Next session
-Stage: A1 done (bulk, smoothness route), engine unknown (new engine). Inputs: the_sentinel.szx (md5 c9ce5584), the same start state written as a .z80 for the converter, the_sentinel.rzx (md5 3579bad2, 4400283 frames). Start with: B1, the 28 MHz render windows and the pan step hold.
+Stage: B1 done (bulk, smoothness route), engine the_sentinel (new engine). Inputs: the_sentinel.szx (md5 c9ce5584; `auto` writes it as a .z80 first), the_sentinel.rzx (md5 3579bad2, 4400283 frames). Start with: B2, the record and the pace inputs (`dryrun`), then the 20000-frame selftest.
 
 ## Snapshot and start (0b)
 48K, PC 0x0038 (ROM IM 1 handler), IM 1, SP 0xE30D, border 0; BASIC loader (CLEAR 26000, LOAD "Sentinel1"CODE 52480, USR 52480); plain-.nex boot: OK at A1 (tail at 0x5B00, simulated boot reaches the snapshot PC; only the 78 tail bytes differ, and every byte of 0x5B00-0x5BFF is written by the game before it is read: write-first, first write at 0xC181). The A0 failure "48K block is too short (24358 bytes)" was the converter reading the SZX as a version 1 .z80: the SZX start state is written as a .z80 first (SkoolKit, RAM and registers compared equal), then `convert --tail 0x5B00` (the converter finds no automatic place: SP 0xE30D is in the top 16K). SZX snapshot has an unsupported MFCE block (warning only).
@@ -45,7 +45,17 @@ Stage: A1 done (bulk, smoothness route), engine unknown (new engine). Inputs: th
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 - Owner words for the route (addendum of 2026-12-20, PROGRESS.md: sir_fred / avalon / ant_attack / the_sentinel to bulk with it, "Yes, all four"): "a goal is also to improve game smoothness. Refer hard drivin, castle master as two examples"; "to be clear, ANY game should be able to be improved, regarding ''faster computer turns'' - incorporate those types of speedups into an option in the NXC".
 
+## Build (B1)
+- Hooks (asm/the_sentinel_hooks.asm, 880 bytes): code and state in RAM page 24 at slot 1 (a copy of the 48K ROM's 0x2000-0x3FFF with the hooks in its 0xFF span from 0x386E and the state at 0x3CC0-0x3CFF; the tail maps it after the alt ROM, `ram_slot1_after_alt`); alt ROM image 1 = Sinclair's ROM whole (slot 0); tail at 0x5B00 (written first by the game), printer buffer put back after NEXLOAD.
+- e_view (local.view.entry 0x9DA5: LD HL,0x656E -> JP e_view): the renderer from 0x9DA8 at 28 MHz, the caller's speed back at its return; no hold (a view about 8 times sooner in the simulator, drawn the same way).
+- e_step (local.pan.step.call 0xB30B: CALL 0xB3C6 -> CALL e_step): the click 0x8D03 at the caller's speed, the body 0xB3C9 at 28 MHz inside a pace window (hlib_pace) held to the original body's time by mode: left 106,836 T, right 107,322, up 95,527, down 95,541, up / down at 7 steps left (new rows through 0xB599) 186,777 / 224,194 (probe_b1/steps.py over 30,000 frames: each mode's steps within 10 T but these two). The last step (0x60C1 negative: the original's RET M) is not held. Option byte v_fast: NXC option "Fast turns" (off; logic true).
+- isr_w (local.irq.install 0xC206: the operand 0xBD7E -> isr_w, the JP at 0xFFF4): its own work at 28 MHz, the game's routine 0xBD7E at the game's speed (the speed a 28 MHz hook latched, else the speed in force), its time held out of the pace window (hlib_pace_hold / resume), NextREG 7 selected again at its exit.
+- R kept at every return to game code (patch.preserve-r): each hook reads R at its entry and after each game routine it calls and sets it before each call and its return.
+- Disposition: no open calls (survey/open_calls.json empty); every site is in docs/sites/the_sentinel.json.
+- Verify (B1, 3,000 frames): IDENTICAL: 12 views, 24 pan steps (24 held), 2,385 interrupts, 1 install; units 32 cases at the four speeds; the build's time on the Next model: views x 0.125 of the original, pan steps x 1.011, interrupts x 1.166 (2,102 T -> 2,450 T a call: the wrapper's entry and exit at 3.5 MHz). Negatives: R one M1 off (view), speed left at 28 MHz after a view, step not held, interrupt routine at 28 MHz inside a view.
+
 ## Lessons
+- [kb lesson.game-clock-ticked-by-draw-loop: e_step] worked (B1): the pan step held per mode to the recorded body time keeps the step x 1.011 of the original with the body at 28 MHz; up / down steps that compose new rows are 2 to 2.3 times longer and need their own targets.
 - [doc docs/LEARNINGS.md §2.4 Recordings (Fuse / RZX)] observed: `convert` given the recording's SZX start state fails with "48K block is too short (24358 bytes)" (it reads the file as a version 1 .z80); written as a .z80 with SkoolKit (RAM and registers equal) it converts, here with `--tail 0x5B00` from a write-first scan.
 - [kb lesson.game-clock-ticked-by-draw-loop: pan loop 0xB31B] observed: a game clock that a drawing loop ticks once per step (here the pan) runs faster when that loop runs at 28 MHz; hold those steps to their original time while the other renders run free.
 
@@ -70,3 +80,4 @@ Stage: A1 done (bulk, smoothness route), engine unknown (new engine). Inputs: th
 ## Stage log
 - 2026-12-19 stage 0 (intake: survey, gate, notes).
 - 2026-12-21 A1 (bulk, standing answers + smoothness addendum): checkout moved to current main; renderer, pan and game clock read from the code; smoother-view design; plain .nex built (SZX written as .z80, tail 0x5B00).
+- 2026-12-22 B1 (bulk): sites table, hooks in RAM page 24 at slot 1, engine with verify, units and negatives; plain, speed and Fast turns .nex boot OK.
