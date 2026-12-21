@@ -23,6 +23,15 @@ Techniques: `detect.gameplay-screen-readers`, `patch.xor-overlay-keep-ula`, `pat
 | Pace | the hooks take +0.32% of the recordings' time more than the two copies they stand for (a wait on the video line holds the game's copy to its own time) |
 | Known differences | the bolt (0xFC4A) is XORed through a figure in the original; the build's figure stays whole over it (275 pixels in the recordings). The mask's cleared border is black; in the original it is the cell's paper. Small figures are bright white; in the original they take the cell's ink |
 
+## Result 1.1 (2026-12-21: the game's interrupt inside a hook keeps its R count)
+| | |
+|---|---|
+| Builds | sprites f3a67794, enhanced 7cd85c63 (plain unchanged); IDENTICAL on the same 7 recordings |
+| Unit | PASS: 195 cases; new: the interrupt at 1-99% inside each copy against the original, R included (77 cases; 1.0 fails 56); R also compared in the other interrupt groups |
+| Negative | 15 broken builds, 15 detected (new: the interrupt's count lost, `irq.n_add`) |
+| Pace | hooks +0.48% to +0.79% over the copies (1.0: +0.32%; limit 1%); strict-window pace 1.001 |
+| Divergence | 1500 frames, pass 0xA56F, start SPACE then 1: 1.0 238 unknown of 248 (R); 1.1 91, all timing |
+
 ## Feasibility (PLAYBOOK 3d, 2026-11-17; disassembly of the in-game state)
 | Item | Finding |
 |---|---|
@@ -170,6 +179,8 @@ figures behind the foreground pieces as in the original, sparks on the ULA. Enha
 
 ## Open
 - The menu after a game: fixed in the build, not yet seen by the owner.
+- 1.1: the vector at 0x2AFF needs 0xFF on the bus at the IM 2 acknowledge (as 0xFFFF does); +4 bytes of stack. The
+  random-byte hook (0xBBF4) still sets R absolutely (no case hits it). Not on a board yet.
 - Hardware: nothing run on a board; the checklist above. Sound: an interrupt inside the copy hook's 28 MHz part runs the
   game's handler at 28 MHz for that frame.
 - The toolkit's colour sheets and recolour for this engine; the hero's dissolve; scenery and props (Enhanced above).
@@ -194,6 +205,12 @@ figures behind the foreground pieces as in the original, sparks on the ULA. Enha
 - [local: this game's hooks] A hook that wraps one of the game's own routines must hand it the original's R, not only
   leave the original's R after it: the attribute copy reads R on one of its three ways. Found by a unit case that forces
   each way; the recordings only take the plain one.
+- [kb lesson.r-fixup-keeps-interrupt-counts: this game's hooks] An absolute R fix-up at a hook's exit drops the M1s of an interrupt routine
+  that ran inside the hook: 56 of 77 unit cases with the game's interrupt inside the screen copies failed on R against
+  the original, and the next LD A,R (0xBBF4) gave another random byte. The hooks now run the game's interrupt through a
+  second vector and keep its count: every read and set of R is taken relative to it, and 77 of 77 pass.
+- [local: this game's hooks] The R work runs at the game's speed: about 404 T a hook call took the hooks to +1.27%;
+  D_R gives it back (notes' debt up, copies' waits down).
 - [local: this game's hooks] Changing the data a wrapped routine works on can change how many instructions it runs: the
   ink limit takes a shorter path for a cell without its paint, so R needs a correction per cell.
 - [local: this game's verifier] The game keeps its random routine's XOR operand in the routine's own code (0xBBF7): a
@@ -228,11 +245,16 @@ figures behind the foreground pieces as in the original, sparks on the ULA. Enha
 - detect.gameplay-screen-readers: helped late: `scan --writers` named the one reader of the buffer outside the plotters
   (0xBBFA) once the state comparison had failed; run it on the buffer before the design next time.
 - patch.preserve-r: helped: the library's set / add calls carried every hook, the wrapped routines included.
+  corrected (1.1): its absolute set loses an interrupt's R count inside a hook (Lessons).
 - patch.pace-limiter: helped: one window around the screen copy, the other hooks as debt.
 - patch.whole-altrom-image: helped: the BASIC start needed nothing in the engine.
 - detect.pacing-structure: no help: the copy's time was read off the verifier's own run of the routine.
 
+## Lesson use
+- lesson.second-im2-vector-inside-hooks: helped: the wrapper is that vector.
+
 ## Stage log
+- 2026-12-21: 1.1 (interrupt R count kept), about 3 h, about 150 tool calls, no user rounds.
 - 2026-11-18: stage 4 (Enhanced first pass: sheets, a painting pass, the colour path, the hero's frames by content,
   three failed full runs on the way), about 4 h, about 90 tool calls, 12 user rounds.
 - 2026-11-18: stage 4 (the owner's first look: echoes, menu leftovers; two fixes, restamp), about 1 h, about 20 tool

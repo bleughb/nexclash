@@ -1,0 +1,127 @@
+{
+ "name": "nebulus",
+ "game": "Nebulus (48K)",
+ "doc": "nebulus.md",
+ "engine": "nebulus",
+ "reference": "nebulus",
+ "inputs": {
+  "snapshot": {
+   "name": "nebulus.z80",
+   "md5": "a9fdee5df2a9b6c334bcd71035e0216a",
+   "path": "nebulus/nebulus.z80",
+   "note": "the recording's own starting snapshot (bulk batch_001; md5 a9fdee5d)"
+  },
+  "recordings": [
+   {
+    "name": "nebulus.rzx",
+    "md5": "e3089810017f7af9388853748b877168",
+    "path": "nebulus/nebulus.rzx",
+    "role": "verify: a play over the first towers (105745 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "nebulus"
+ ],
+ "own_modules": [
+  "nebulus"
+ ],
+ "data": [
+  "asm/nebulus_hooks.asm",
+  "docs/profiles/nebulus.json",
+  "docs/sites/nebulus.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "nebulus.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 10,
+  "note": "auto: the replay with registers, RAM and ports at every hook run; the sprite layer against the game's own plot at every plot; depth in draw order; visible colour cells; unit tests and 11 negative controls; figures solid inside the game's mask with the paper-colour surround"
+ },
+ "outputs": {
+  "plain": {
+   "file": "nebulus.nex",
+   "md5": "7b4464d1e42aa0106d044e4333da7952"
+  },
+  "sprites": {
+   "file": "nebulus_sprites.nex",
+   "md5": "39cd9d980d7e1542e790f38b4753a2f3"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Nebulus (48K)",
+  "engine_col": "nebulus (nebulus.md)",
+  "build": "nebulus_sprites.nex (Pogo and the tower objects as sprites over the unchanged screen)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:nebulus"
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/nebulus.md#pace"
+   ],
+   "coverage": "the pace report: 1500 frames, same keys, original against converted",
+   "result": "see games/nebulus.md Pace"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/nebulus.md#feasibility-a1-from-the-code-budgets-are-b1s-to-measure"
+   ],
+   "coverage": "every plotter caller",
+   "result": "the plotters read the screen only to mask; the ULA keeps every pixel"
+  },
+  "decision": "sprites over the unchanged screen (overlay)",
+  "next_experiment": "hardware: the figures show in front of the tower, exit 0"
+ },
+ "results": [
+  {
+   "check": "the sprite layer against the game's own plot at every plot, hidden at every tower redraw",
+   "scope": "the recording",
+   "evidence": "games/nebulus.md#results",
+   "status": "pass",
+   "build": "39cd9d98"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "39cd9d980d7e1542e790f38b4753a2f3",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

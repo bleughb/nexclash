@@ -403,6 +403,10 @@ LOOK_ITEMS = (('a', 'it reached play'),
               ('e', 'no sprite left behind after its figure has gone'),
               ('f', 'sprite colours stand out from the background, in the original\'s palette'),
               ('g', 'the HUD and scenery unchanged'))
+SURROUND_WHY = {'hidden': 'its ink is the paper\'s own colour (no outline to show it)',
+                'blend': 'its ink edge meets its own colour with no outline or surround',
+                'lost': 'the original shows paper round it where the build shows ink of its colour: the original\'s mask '
+                        'clears a surround the build lost'}
 HOLE_BIG = 0.5               # an enclosed region larger than this share of its figure is a window it frames (a ring), not a hole
 DEPTH_MIN = 4                # overlap pixels that must show the back figure in front before the order counts as reversed
 STAND_OUT = 0.1              # least share of a figure's pixels in a colour other than the paper behind it
@@ -449,23 +453,68 @@ def mask_holes(layer):
     return out
 
 
-SURROUND_MAX = 0.1           # most of a solid figure's edge pixels that may be ink (no paper-colour mask surround) before it fails
+SURROUND_MAX = 0.1           # most of a figure's ink edge that may meet its own colour (no contrast, no surround) before it fails
 
 
-def missing_surround(after_scr, layer, std=None):
-    """Figures (9 or more pixels) whose edge is ink, not the mask surround: solid means the game's own mask, the outline the
-    original clears round a figure, drawn in the paper colour (a game with no separate mask: a 1-pixel paper-colour outline
-    from the figure's shape). Edge pixels at the screen's edge are not counted. -> [(x, y) of each figure]."""
-    out = []
+def _shown(scr, x, y, std=None):
+    """The ULA colour a screen shows at (x, y): the ink where the bit is set, else the paper."""
+    a = scr[6144 + (y >> 3) * 32 + (x >> 3)]
+    br = 8 if a & 0x40 else 0
+    return tuple((std or _std())[((a & 7) if _bit(scr, x, y) else ((a >> 3) & 7)) + br])
+
+
+def missing_surround(after_scr, layer, std=None, before_scr=None):
+    """Figures (9 or more pixels) that do not stand out where they need a surround (owner, 2026-12-21: an outline is needed
+    only where there is no contrast). The figure's ink is its pixels in a colour other than the paper under them (a rim in
+    the paper colour is its mask surround or outline). Where the ink meets what the build shows next to it (the paper, the
+    scenery's ink, another sprite) in the same colour, the figure does not stand out there; more than SURROUND_MAX of its ink
+    edge so, or ink under STAND_OUT of its pixels (a black figure on black paper), fails: it needs the surround the original's
+    mask clears (in the paper colour), or with no mask an outline. Ink against a contrasting colour needs none: an outline
+    there is an NXC option, not a fault. Paper of the ink's own colour always counts; with before_scr (the original), ink or
+    another sprite of the same colour counts only where the original shows another colour there (its mask kept them apart,
+    a surround the build lost), not where the original touches the same colour too (its own look). Off-screen pixels are
+    not counted.
+    -> [(x, y) of each figure]; .why: {(x, y): 'lost' | 'blend' | 'hidden'}."""
+    out = _Found()
     for part in _parts(layer):
         on = [p for p in part if _on(p)]
         if len(on) < 9:
             continue
-        edge = [p for p in on if any(_on(q) and q not in layer for q in ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)))]
-        ink = [p for p in edge if colour_class(tuple(layer[p]), std) != _paper(after_scr, p[0], p[1], std)]
-        if edge and len(ink) > SURROUND_MAX * len(edge):
+        col = {p: colour_class(tuple(layer[p]), std) for p in on}
+        ink = {p for p in on if col[p] != _paper(after_scr, p[0], p[1], std)}
+        if len(ink) < STAND_OUT * len(on):
             out.append(min(on))
+            out.why[min(on)] = 'hidden'
+            continue
+        pairs = blend = lost = 0
+        for p in ink:
+            for q in ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)):
+                if not _on(q) or q in ink:
+                    continue
+                pairs += 1
+                paper = q not in layer and not _bit(after_scr, q[0], q[1])
+                shown = colour_class(tuple(layer[q]), std) if q in layer else _shown(after_scr, q[0], q[1], std)
+                if shown != col[p]:
+                    continue
+                if paper:                            # ink on paper of its own colour: never seen without an outline
+                    blend += 1
+                elif before_scr is None:
+                    blend += 1
+                elif _shown(before_scr, q[0], q[1], std) != col[p]:   # the original keeps them apart there: its mask
+                    blend += 1
+                    lost += 1
+                # else: the original shows the same colour there too (no mask of its own): the original's look, no fault
+        if pairs and blend > SURROUND_MAX * pairs:
+            out.append(min(on))
+            out.why[min(on)] = 'lost' if lost * 2 > blend else 'blend'
     return out
+
+
+class _Found(list):
+    """A list of figure positions with a reason per position (.why)."""
+    def __init__(self, *a):
+        list.__init__(self, *a)
+        self.why = {}
 
 
 def depth_votes(before_scr, layer, std=None):
@@ -495,14 +544,26 @@ def _cell_ink(scr, cx, cy):
     return any(scr[(((cy * 8 + r) & 0xC0) << 5) | (((cy * 8 + r) & 7) << 8) | (((cy * 8 + r) & 0x38) << 2) | cx] for r in range(8))
 
 
-def left_behind(before_scr, layer):
+OWN_INK = 0.5                # share of a sprite figure's pixels over the build's own ULA ink: its game drew that figure there
+
+
+def left_behind(before_scr, layer, after_scr=None):
     """Figures (4-connected sprite pixels) over cells where the original shows no ink at all: a sprite left after its figure
-    went. -> [(x, y) of each, its top-left pixel]."""
-    out = []
+    went. A figure over its own game's ink on the build's screen (after_scr: OWN_INK or more of its pixels inked, where the
+    original's cells hold none) is no left-over: the build's game drew that figure there, so the two moments are out of step
+    (the game flow shifted: random numbers stirred by other timing) and it is judged against the build's own screen. A stale
+    sprite has no ink of its game under it and is still caught. -> [(x, y) of each, its top-left pixel]; .resynced: the
+    figures judged against the build's own screen."""
+    out = _Found()
+    out.resynced = []
     for part in _parts(layer):
-        cells = {(x >> 3, y >> 3) for x, y in part if _on((x, y))}
+        on = [p for p in part if _on(p)]
+        cells = {(x >> 3, y >> 3) for x, y in on}
         if cells and not any(_cell_ink(before_scr, cx, cy) for cx, cy in cells):
-            out.append(min(part))
+            if after_scr is not None and sum(_bit(after_scr, x, y) for x, y in on) >= OWN_INK * len(on):
+                out.resynced.append(min(part))
+            else:
+                out.append(min(part))
     return out
 
 
@@ -566,7 +627,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False):
     are LOOK_ITEMS. A pace below the minimum is no fault here: the B2 pace fix step made the hooks faster first and wrote the
     speed revisit (owner, 2026-12-21); faster than the original (above PACE_FAST) is flagged (runs_fast; owner, 2026-12-20).
     An unmeasured pace is a fault of item a (nothing to hold the build to)."""
-    items, lines = {k: [] for k, _ in LOOK_ITEMS}, []
+    items, lines, notes = {k: [] for k, _ in LOOK_ITEMS}, [], []
     if not shots:
         items['a'].append('no moment was captured')
         return items, ['BULK LOOK: no moment was captured']
@@ -600,20 +661,25 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False):
         if h and not see_through:
             items['c'].append('frame %d%s: %d see-through pixels inside a figure\'s mask (first at %s): sprites are solid inside '
                               'the mask unless the game is set see-through from the original\'s evidence' % (s['frame'], at, len(h), min(h)))
-        m = missing_surround(s['after_scr'], s['layer']) if not see_through else ()
+        m = missing_surround(s['after_scr'], s['layer'], before_scr=s.get('before_scr')) if not see_through else ()
         if m:
-            items['c'].append('frame %d%s: %d figure(s) with no mask surround (ink at the edge, first at %s): solid is the game\'s own '
-                              'mask with the outline it clears round the figure in the paper colour; no mask: a 1-pixel paper outline'
-                              % (s['frame'], at, len(m), m[0]))
+            items['c'].append('frame %d%s: %d figure(s) that do not stand out with no surround (first at %s: %s): an outline or the '
+                              'mask surround is needed only where the figure\'s ink meets its own colour (owner, 2026-12-21)'
+                              % (s['frame'], at, len(m), m[0], SURROUND_WHY[m.why.get(m[0], 'blend')]))
         if h and see_through and see_through_match(s, h) < SEE_MATCH:
             items['c'].append('frame %d%s: see-through, but only %.0f %% of the %d pixels through the figures show what the original '
                               'shows there' % (s['frame'], at, see_through_match(s, h) * 100, len(h)))
         d = depth_problem(s['before_scr'], s['layer'])
         if d:
             items['d'].append('frame %d%s: %s' % (s['frame'], at, d))
-        e = left_behind(s['before_scr'], s['layer'])
+        e = left_behind(s['before_scr'], s['layer'], s.get('after_scr'))
         if e:
-            items['e'].append('frame %d%s: %d sprite figure(s) where the original shows no figure (first at %s)' % (s['frame'], at, len(e), e[0]))
+            items['e'].append('frame %d%s: %d sprite figure(s) where the original shows no figure and the build\'s own screen none '
+                              'under it (first at %s)' % (s['frame'], at, len(e), e[0]))
+        if e.resynced:
+            notes.append('frame %d%s: %d figure(s) where the original shows none stand over the build\'s own figure ink: the moments '
+                         'are out of step (game flow), judged against the build\'s own screen (first at %s)'
+                         % (s['frame'], at, len(e.resynced), e.resynced[0]))
         f = hidden_figures(s['after_scr'], s['layer'])
         if f:
             items['f'].append('frame %d%s: %d figure(s) in the background\'s own colour (first at %s)' % (s['frame'], at, len(f), f[0]))
@@ -634,6 +700,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False):
                    if speed_revisit(pace) else '')
          + ('; runs fast (above %.2f)' % PACE_FAST if runs_fast(pace) else '')) if not bad else 'fault: ' + bad[0]))
     lines.append(checklist_text(items, see_through))
+    lines += ['LOOK NOTE: ' + t for t in notes]
     return items, lines
 
 
@@ -686,19 +753,35 @@ def put_look(notes, line):
 PACE_FIX_ROUNDS = 2          # builds measured below the minimum that fail the step (the stage's attempts); the next carries on
 
 
-def pace_fix(state, build_md5, pace, rounds=PACE_FIX_ROUNDS):
-    """-> (state, verdict, round). state: {'builds': [md5 of each build measured below the minimum]} (RUN.json `pace_fix`).
-    verdict 'ok' (at the minimum or more, or not measured: the look says so), 'fix' (make the hooks faster: round of rounds;
-    the same build measured again stays in its round), or 'carry' (still short after the rounds: the speed revisit is
-    written and the run goes on to the look)."""
+def pace_fix(state, build_md5, pace, rounds=PACE_FIX_ROUNDS, earlier=0):
+    """-> (state, verdict, round). state: {'builds': [md5 of each build measured below the minimum], 'earlier': N}
+    (RUN.json `pace_fix`). earlier: speed builds made since the pace question was first raised, before this count began
+    (A193: pace parks the run had; they count as rounds). verdict 'ok' (at the minimum or more, or not measured: the look
+    says so), 'fix' (make the hooks faster: round of rounds; the same build measured again stays in its round), or 'carry'
+    (still short after the rounds: the speed revisit is written and the run goes on to the look)."""
     state = dict(state or {}, builds=list((state or {}).get('builds', [])))
+    state['earlier'] = max(int(state.get('earlier') or 0), int(earlier or 0))
     if pace is None or round(pace, 2) >= PACE_MIN:
         return state, 'ok', 0
     if build_md5 not in state['builds']:
-        if len(state['builds']) >= rounds:
+        if state['earlier'] + len(state['builds']) >= rounds:
             return state, 'carry', rounds
         state['builds'].append(build_md5)
-    return state, 'fix', state['builds'].index(build_md5) + 1
+    return state, 'fix', state['earlier'] + state['builds'].index(build_md5) + 1
+
+
+def earlier_speed_builds(journal_lines, stage='B2'):
+    """A193: speed builds made after the pace question was first raised at `stage` and before the pace-fix count began: the
+    pace parks in the run journal (JSON lines) less the first (that one measured the build before any speed work)."""
+    n = 0
+    for line in journal_lines:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if e.get('stage') == stage and e.get('result') == 'PARKED' and re.search(r'pace ratio \d+\.\d+ below', e.get('line') or ''):
+            n += 1
+    return max(0, n - 1)
 
 
 # --- capture: the plain and the sprite build, the same keys, the same frames, in the toolkit's simulator ---------------
@@ -1416,24 +1499,44 @@ def selfcheck():
     redscr = _inked(bytes(6144) + bytes([0x38]) * 700 + bytes([0x17]) * 68, 1, 1, 2, 2)    # the original's figure ink under red
     before = looksbs.ula_picture(redscr)
     want(palette_problem(before, looksbs.draw_layer(looksbs.ula_picture(blank), red)) is None, 'a red figure on a frame showing red failed')
-    # the mask surround: a solid figure's edge is the paper-colour outline (its own mask, or 1 pixel from its shape); a paper
-    # surround is no outline
+    # the surround where the figure would not stand out (owner, 2026-12-21: "there is contrast"): a paper-colour surround is
+    # no outline; ink against a contrasting colour needs no outline; a figure in the paper's own colour, or touching ink of
+    # its colour where the original's mask kept them apart, needs one
     wpaper = lambda p_: (205, 205, 205)
-    want(missing_surround(redscr, red) == [] and missing_surround(redscr, block) == [(10, 10)] and outline_pixels(red, wpaper) == 0
-         and outline_pixels(red) > 0, 'mask surround judged wrong: %r %r' % (missing_surround(redscr, red), missing_surround(redscr, block)))
+    want(missing_surround(redscr, red) == [] and missing_surround(redscr, block) == [] and outline_pixels(red, wpaper) == 0
+         and outline_pixels(red) > 0, 'surround judged wrong: %r %r' % (missing_surround(redscr, red), missing_surround(redscr, block)))
     from nexclash import figoutline
     bad += ['figoutline: ' + x for x in figoutline.selfcheck()]
-    want(missing_surround(redscr, {p_: (205, 0, 0) for p_ in set(block) | figoutline.outline(block)}) != []
-         and missing_surround(redscr, {**{p_: (205, 0, 0) for p_ in block}, **{p_: (205, 205, 205) for p_ in figoutline.outline(block)}}) == [],
-         'a shape outline in the paper colour judged wrong')
-    bare = {'frame': 300, 'before_scr': redscr, 'before_pic': before, 'after_scr': redscr,
-            'after_pic': looksbs.draw_layer(looksbs.ula_picture(redscr), block), 'layer': block}
+    dark = {(x, y): (0, 0, 0) for x in range(20, 32) for y in range(20, 36)}          # a black figure, no outline
+    on_black, on_yellow = bytes(6144) + bytes(768), bytes(6144) + bytes([0x30]) * 768  # black paper / yellow paper, black ink
+    lined = {**dark, **{p_: (205, 205, 205) for p_ in figoutline.outline(dark)}}      # with a white outline from its shape
+    hb = missing_surround(on_black, dark)
+    want(hb == [(20, 20)] and hb.why[(20, 20)] == 'hidden' and missing_surround(on_yellow, dark) == []
+         and missing_surround(on_black, lined) == [], 'contrast rule: black on black %r, on yellow %r, outlined %r'
+         % (hb, missing_surround(on_yellow, dark), missing_surround(on_black, lined)))
+    # the original's mask clears a ring round its figure in scenery ink; the build shows the scenery ink against the figure
+    scen = _inked(on_yellow, 1, 1, 5, 6)
+    cleared = bytearray(scen)
+    for x_, y_ in figoutline.outline(dark):
+        cleared[((y_ & 0xC0) << 5) | ((y_ & 7) << 8) | ((y_ & 0x38) << 2) | (x_ >> 3)] &= ~(0x80 >> (x_ & 7)) & 0xFF
+    cleared = bytes(cleared)
+    lost = missing_surround(scen, dark, before_scr=cleared)
+    ring = {**dark, **{p_: (205, 205, 0) for p_ in figoutline.outline(dark)}}       # the surround in the paper colour (yellow)
+    want(lost == [(20, 20)] and lost.why[(20, 20)] == 'lost' and missing_surround(scen, ring, before_scr=cleared) == []
+         and missing_surround(scen, dark, before_scr=scen) == [] and missing_surround(scen, dark) == [(20, 20)],
+         'a surround the original clears and the build lost: %r; with the ring %r; the original touching too %r'
+         % (lost, missing_surround(scen, ring, before_scr=cleared), missing_surround(scen, dark, before_scr=scen)))
+    bare = {'frame': 300, 'before_scr': on_black, 'before_pic': looksbs.ula_picture(on_black), 'after_scr': on_black,
+            'after_pic': looksbs.draw_layer(looksbs.ula_picture(on_black), dark), 'layer': dark}
+    seen_ = dict(bare, before_scr=on_yellow, after_scr=on_yellow, before_pic=looksbs.ula_picture(on_yellow),
+                 after_pic=looksbs.draw_layer(looksbs.ula_picture(on_yellow), dark))
     want(owner_look_failed('2026-12-21, no, the outline is missing') and owner_look_failed('2026-12-21, wrong colours')
          and not owner_look_failed('2026-12-21, no action, please submit game') and not owner_look_failed('2026-12-21, Look passes'),
          'owner look words: "no action" is a pass, "no, ..." a fail')
-    want(any('no mask surround' in x for x in judge_items([bare], 1.0, {})[0]['c'])
-         and not any('no mask surround' in x for x in judge_items([bare], 1.0, {}, see_through=True)[0]['c']),
-         'the look passed a figure with no mask surround: %r' % judge_items([bare], 1.0, {})[0]['c'])
+    want(any('do not stand out' in x for x in judge_items([bare], 1.0, {})[0]['c'])
+         and not any('do not stand out' in x for x in judge_items([bare], 1.0, {}, see_through=True)[0]['c'])
+         and not judge_items([seen_], 1.0, {})[0]['c'],
+         'the look: black on black %r, black on yellow %r' % (judge_items([bare], 1.0, {})[0]['c'], judge_items([seen_], 1.0, {})[0]['c']))
     want(palette_problem(pic, looksbs.draw_layer(looksbs.ula_picture(blank), red)) is not None, 'a colour the frame never showed passed')
     want(palette_problem(before, looksbs.draw_layer(looksbs.ula_picture(blank), {(1, 1): (120, 60, 200)})) is not None, 'a non-Spectrum colour passed')
     want(outline_pixels(block) == 0 and outline_pixels(rim) >= 40, 'outline count wrong: %d %d' % (outline_pixels(block), outline_pixels(rim)))
@@ -1491,6 +1594,18 @@ def selfcheck():
     # e: a sprite where the original shows no ink; f: a figure in the paper's own colour; g: the scenery changed
     far = {(x, y): (205, 0, 0) for x in range(100, 110) for y in range(100, 110)}
     white = {p_: (205, 205, 205) for p_ in red}
+    # e after a timing divergence (A219): the build's own game drew the figure there (its ink under the sprite), so the moments
+    # are out of step and it is judged against the build's own screen; a stale sprite (no ink of the build's game under it)
+    # is still caught
+    shifted = _inked(blank, 12, 12, 13, 13)                   # the build's own screen: its game's figure under the sprite
+    stale, moved = left_behind(blank, far, blank), left_behind(blank, far, shifted)
+    sshot = {'frame': 600, 'before_scr': blank, 'before_pic': pic, 'after_scr': blank,
+             'after_pic': looksbs.draw_layer(pic, far), 'layer': far}
+    mshot = dict(sshot, after_scr=shifted, after_pic=looksbs.draw_layer(looksbs.ula_picture(shifted), far))
+    want(stale == [(100, 100)] and not stale.resynced and moved == [] and moved.resynced == [(100, 100)]
+         and judge_items([sshot], 1.0, a)[0]['e'] and not judge_items([mshot], 1.0, a)[0]['e']
+         and any('out of step' in x for x in judge_items([mshot], 1.0, a)[1]),
+         'item e after a timing shift: stale %r, shifted %r' % (stale, moved))
     want(left_behind(redscr, red) == [] and left_behind(redscr, far) == [(100, 100)] and hidden_figures(redscr, white) == [(10, 10)]
          and hidden_figures(redscr, red) == [] and scenery_share(redscr, redscr, red) == 1.0
          and scenery_share(_inked(redscr, 0, 8, 31, 23), redscr, red) < SCENERY_MATCH,
@@ -1502,6 +1617,13 @@ def selfcheck():
     s3, v3, _ = pace_fix(s2, 'b3', 0.93)
     want((v, n, v1, n1, v2, n2, v3) == ('fix', 1, 'fix', 1, 'fix', 2, 'carry') and pace_fix(s3, 'b4', 0.96)[1] == 'ok'
          and pace_fix(None, 'b1', None)[1] == 'ok' and pace_fix(None, 'b1', 0.949)[1] == 'ok', 'pace fix rounds wrong')
+    jl = [json.dumps({'stage': 'B2', 'result': 'PARKED', 'line': 'look: x; look: pace ratio 0.90 below the threshold 0.95'}),
+          json.dumps({'stage': 'B2', 'result': 'UNPARKED', 'line': 'reason: speed it up'}),
+          json.dumps({'stage': 'B2', 'result': 'PARKED', 'line': 'look: pace ratio 0.90 below the threshold 0.95'})]
+    e = earlier_speed_builds(jl)
+    sa, va, na = pace_fix(None, 'c1', 0.90, earlier=e)
+    want(e == 1 and (va, na) == ('fix', 2) and pace_fix(sa, 'c2', 0.90)[1] == 'carry' and earlier_speed_builds(jl[:1]) == 0,
+         'A193: earlier speed builds since the pace question were not counted as rounds (%r, %r, %r)' % (e, va, na))
     # the agent-judged look: one line per moment from the agent; the Look line is below an owner's and leaves the look owed
     ml = '- Look moment 1: same room, the hero solid\n- Look moment 2: ok\n'
     want(moment_lines(ml, 2) == ({1: 'same room, the hero solid'}, [2]), 'moment lines wrong: %r' % (moment_lines(ml, 2),))

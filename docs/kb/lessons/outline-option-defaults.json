@@ -2,6 +2,7 @@
  "id": "lesson.outline-option-defaults",
  "kind": "owner-rule",
  "claim": "With standard colours the build's outline stays on and an 'Outline off' toggle removes it; with the painted (Enhanced) sprite set the outline is off, and that set excludes the toggle.",
+ "limit": "Since 2026-12-21 the default follows contrast (lesson.outline-only-where-no-contrast): figures that already stand out from the paper get no outline by default and the outline is the NXC option.",
  "evidence": [
   {
    "game": "games/lunar_jetman.md",

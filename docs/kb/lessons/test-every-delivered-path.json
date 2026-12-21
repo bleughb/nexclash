@@ -24,5 +24,8 @@
  "as_of": "0.1.8",
  "stage": [
   "B3"
+ ],
+ "enforced_by": [
+  "nexclash.loopcheck.tape_problems"
  ]
 }
