@@ -38,6 +38,12 @@
    "text": "Printer buffer used: the game's bit-reverse table, read before written.",
    "quote": "the printer buffer (the game's bit-reverse table, read before written)",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/laser_squad.md",
+   "text": "128K game: the converter's tail just below SP (0x5DEE) held 2 bytes the game reads first (ROM-path check, frame 63). A read-before-write scan over the whole 49,651-frame recording gave 0x5DA3 (the deep stack, 83 zero bytes written first); 0x4000-0x5D02, the printer buffer included, is also written first.",
+   "quote": "the tail below SP held 2 bytes read first; the deep stack at 0x5DA3 is written first",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

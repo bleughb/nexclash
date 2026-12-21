@@ -32,6 +32,12 @@
    "text": "The compositor's, shots' and bullets' originals (stores already loads) run at 28 MHz in their hooks; the compositor's JNext ratio per call ran 82-131 x 16 (screen contention), so one K would have made some segments longer than the original's: not padded, the HALT-paced game keeps the original's pace",
    "quote": "A routine whose stores were made loads can run at 28 MHz with the",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/laser_squad.md",
+   "text": "The four 28 MHz view redraws wait on the video line to a fixed 1,106 lines (252,168 T): the original's redraws take 251,794-253,609 T with the view's contents, so one pad sits inside a 0.7% spread and the verifier's pace window allows that spread below.",
+   "quote": "one fixed pad of 1,106 lines inside the original's 251,794-253,609 T",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

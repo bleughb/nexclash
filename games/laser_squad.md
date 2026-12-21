@@ -1,18 +1,18 @@
 # laser_squad (128K, turn-based squad strategy, isometric-style tile map)
 ## Next session
-Stage: A1 redone 2026-12-21 for the smoothness route (owner 2026-12-20); next B1. Inputs: laser_squad.z80 md5 23b44bbc, laser_squad.rzx md5 a55ba851 (15330 frames analysed, first 15000 plus machine aim.rzx), tape md5 b7816966. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
+Stage: B1 done 2026-12-21 (hooks, engine laser_squad, both builds boot, verify IDENTICAL over the quick window); next B2. Inputs: laser_squad.z80 md5 23b44bbc, laser_squad.rzx md5 a55ba851 (15330 frames analysed, first 15000 plus machine aim.rzx), tape md5 b7816966. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
 ## Snapshot and start (0b)
 128K, PC 0x028E (ROM), IM 1 DI, SP 0x5E33, border 0, 7FFD 0x10 (ROM 1, bank 0). Plain-.nex boot: laser_squad.nex converter default tail (no proven-safe tail location); 128K boot not simulated, owner tests it at stage 1.
 
 ## Suitability and coverage (stage 0)
 Moving figures: yes (soldiers and shots move square by square on a scrolling tile map; turn-based, so figures are still between moves), but they are tiles of one cell-map renderer, not separate sprites: unclear whether a figure layer can be separated. GATE: CHECK (6 unreached CALL sites, report not a stop). Clash CLEAR 22.9%; no interrupts accepted (interrupts off).
-- Open call 32144 -> 24620 (0x7D90 -> 0x602C): none. the survey guesses plotter (read the code), 165888 pixel / 20736 attribute bytes; nearest code run: 15 bytes away at 32159 (0x7D9F). Disposition: not yet (stage B1)
-- Open call 33628 -> 24690 (0x835C -> 0x6072): none. the survey guesses plotter (read the code), 299432 pixel / 37429 attribute bytes; nearest code run: 1 bytes away at 33627 (0x835B). Disposition: not yet (stage B1)
-- Open call 35156 -> 33868 (0x8954 -> 0x844C): none. the survey guesses plotter (read the code), 64262 pixel / 0 attribute bytes; nearest code run: 11 bytes away at 35167 (0x895F). Disposition: not yet (stage B1)
-- Open call 42201 -> 24620 (0xA4D9 -> 0x602C): none. the survey guesses plotter (read the code), 165888 pixel / 20736 attribute bytes; nearest code run: 1 bytes away at 42200 (0xA4D8). Disposition: not yet (stage B1)
-- Open call 45229 -> 24620 (0xB0AD -> 0x602C): none. the survey guesses plotter (read the code), 165888 pixel / 20736 attribute bytes; nearest code run: 27 bytes away at 45256 (0xB0C8). Disposition: not yet (stage B1)
-- Open call 45598 -> 24620 (0xB21E -> 0x602C): none. the survey guesses plotter (read the code), 165888 pixel / 20736 attribute bytes; nearest code run: 196 bytes away at 45402 (0xB15A). Disposition: not yet (stage B1)
+- Open call 32144 -> 24620 (0x7D90 -> 0x602C): none. the survey guesses plotter (read the code), 165888 pixel / 20736 attribute bytes; nearest code run: 15 bytes away at 32159 (0x7D9F). Disposition: entry - 0x602C XOR A falls into the hooked fill entry 0x602D (screen.clear), hooked by v_clr (hide every sprite, then the displaced LD HL,0x5AFF with A kept, on at 0x6030); 0xB182 / 0x8497 call 0x602D itself; the verifier compares it at every call; disassembly: 0x7D90 CALL 0x602C, the site 0x602C XOR A / 0x602D LD HL,0x5AFF (the hook takes no register in, the call passes none)
+- Open call 33628 -> 24690 (0x835C -> 0x6072): none. the survey guesses plotter (read the code), 299432 pixel / 37429 attribute bytes; nearest code run: 1 bytes away at 33627 (0x835B). Disposition: entry - 0x6072 (local.char.print) is hooked at its entry by v_prt (hide the sprite of the view cell printed into, then the original from 0x6075 with HL, DE, AF as pushed); the verifier compares it at every call; disassembly: 0x8356 JR Z,0x835C / 0x835C CALL 0x6072 (A = the character, the cell at 0x5CFE as set by the caller; the hook pushes HL, DE, AF as 0x6072 PUSH HL / PUSH DE / PUSH AF does and runs on from 0x6075)
+- Open call 35156 -> 33868 (0x8954 -> 0x844C): none. the survey guesses plotter (read the code), 64262 pixel / 0 attribute bytes; nearest code run: 11 bytes away at 35167 (0x895F). Disposition: fallback - 0x844C is the line-of-fire XOR pixel plotter (an effect, 64262 pixel and no attribute bytes): left on the ULA in the original's look; it is not hooked, NOPped or moved, and a trace pixel under a shown figure sprite is hidden while the sprite shows (games notes: effects)
+- Open call 42201 -> 24620 (0xA4D9 -> 0x602C): none. the survey guesses plotter (read the code), 165888 pixel / 20736 attribute bytes; nearest code run: 1 bytes away at 42200 (0xA4D8). Disposition: entry - 0x602C XOR A falls into the hooked fill entry 0x602D (screen.clear), hooked by v_clr (hide every sprite, then the displaced LD HL,0x5AFF with A kept, on at 0x6030); 0xB182 / 0x8497 call 0x602D itself; the verifier compares it at every call; disassembly: 0xA4D9 CALL 0x602C, the site 0x602C XOR A / 0x602D LD HL,0x5AFF (the hook takes no register in, the call passes none)
+- Open call 45229 -> 24620 (0xB0AD -> 0x602C): none. the survey guesses plotter (read the code), 165888 pixel / 20736 attribute bytes; nearest code run: 27 bytes away at 45256 (0xB0C8). Disposition: entry - 0x602C XOR A falls into the hooked fill entry 0x602D (screen.clear), hooked by v_clr (hide every sprite, then the displaced LD HL,0x5AFF with A kept, on at 0x6030); 0xB182 / 0x8497 call 0x602D itself; the verifier compares it at every call; disassembly: 0xB0AD CALL 0x602C, the site 0x602C XOR A / 0x602D LD HL,0x5AFF (the hook takes no register in, the call passes none)
+- Open call 45598 -> 24620 (0xB21E -> 0x602C): none. the survey guesses plotter (read the code), 165888 pixel / 20736 attribute bytes; nearest code run: 196 bytes away at 45402 (0xB15A). Disposition: entry - 0x602C XOR A falls into the hooked fill entry 0x602D (screen.clear), hooked by v_clr (hide every sprite, then the displaced LD HL,0x5AFF with A kept, on at 0x6030); 0xB182 / 0x8497 call 0x602D itself; the verifier compares it at every call; disassembly: 0xB21E CALL 0x602C, the site 0x602C XOR A / 0x602D LD HL,0x5AFF (the hook takes no register in, the call passes none)
 - Machine-played calls: 1 (recording: aim.rzx, played_by machine; listed in survey/open_calls.json; a person's recording upgrades them)
 - Decision: suitable
 
@@ -55,13 +55,20 @@ Moving figures: yes (soldiers and shots move square by square on a scrolling til
 - [none: nothing new beyond the printed steps] worked: none
 - [none: the A1 redesign rests on byte-checked facts (R read 0x80B7, element table rewrite for units)] failed: none (A1).
 - [none: Rebelstar's design (same author) gave the shape: units as sprites over unchanged tiles, padded 28 MHz redraws, R kept; techniques only, no shared code] worked: reading a sibling game's notes first cut the A1 reading to one routine family.
+- [lesson hook-overwrites-neighbouring-entry] failed: the clear hook at 0x602C (XOR A / LD HL) covered 0x602D, a fill-with-A entry called from 0xB182 and 0x8497 that the recording never reaches; B1's hook-span check caught it; moved to 0x602D (0x602C's XOR A falls into it).
+- [lesson prove-free-memory-by-access-scan] failed: the converter's 128K tail just below SP (0x5DEE) held 2 bytes read first (ROM-path check); worked: a read-before-write scan over the whole recording gave the deep stack 0x5DA3 (patch.tail_addr), and showed 0x4000-0x5D02 written first.
+- [lesson fast-draw-must-pad-to-original-time] worked: the view redraws' original time spreads 251,794-253,609 T with the view's contents; one fixed pad of 1,106 lines sits inside it, and the verifier's pace window allows that spread (PAD_LOW).
+- [none: R deltas came straight from the verifier's "R: add N" lines in one run] worked: hook R deltas measured by one replay (tile 116, prints 122, clear 120, redraw 11 from the R read before the pad).
+- [none: unit cases only] failed: unit positions at char row 23 made the original itself read past its row table (into a patched site) - cases the game never draws; removed from the cases.
+- effects: the line-of-fire trace (XOR pixels at 0x844C) stays on the ULA; where it crosses a shown figure the sprite hides it while it shows.
 
 ## Friction
 - reuse: [none: no earlier game with a similar cell copier in the kb]
 - retries: [none: no attempts lost]
 - environment: [none: no workaround needed]
 - hand-rolled: [none: no missing command]
-- scratch: [none: no scratch scripts]
+- scratch: one read-before-write scan over the full recording (simrun on_read/on_write) to choose the tail; no toolkit step offers it for 128K.
+- retries (tool): the B1 open-call `entry` disposition wants Z80 disassembly words in the evidence; a prose description failed the notes test once.
 
 ## Technique use
 - [none: no card or probe used this stage]
@@ -72,3 +79,4 @@ Moving figures: yes (soldiers and shots move square by square on a scrolling til
 ## Stage log
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
 - 2026-12-21 stage A1 (design: units as sprites over unchanged tiles, padded 28 MHz view redraws with R kept, NXC option Faster computer turns off by default; bulk, standing answers).
+- 2026-12-21 stage B1 (engine laser_squad: tile/print/clear hooks + padded redraws in the alt ROM, 66 patterns, tail 0x5DA3; verify IDENTICAL 2603 frames, unit cases pass, 7 of 7 negatives caught; hook time 742 T a frame outside the padded redraws).
