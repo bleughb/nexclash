@@ -53,7 +53,14 @@ Moving figures: yes (survey: pixel memory redrawn through 92% of the frames anal
 - Look moment 2: same maze, the build's red ghost elsewhere (game flow, R-timed); figures solid, the magenta ghost below the box in front of nothing, colours clear on black, HUD and dots unchanged.
 - Look moment 3: same maze, the build one life behind and its ghosts elsewhere (game flow); every ghost and Ms. Pac-Man solid, no sprite left in the box or corridors where no figure is.
 - Look moment 4: original in the READY! pause after a life, the build in play: the magenta ghost overlaps the red one and hides it (solid, front over back), no see-through, maze, dots and HUD unchanged.
+- Default 2: met: the game draws the maze, dots, power pills, fruit, text, score and lives on the ULA as the original (0xB790, 0xC67F, 0xDE58 not hooked); the build copies that screen unchanged into the shown bank at each commit and only resets the figure cells' colour (look moments 1-4: maze, dots and HUD unchanged).
+- Default 3: met: one sprite pair per figure record in the game's draw order over the 6 records from 0xB300; the later-drawn record takes the higher sprite number and shows in front (look moment 4: the magenta ghost in front of the red one).
+- Default 4: met: each figure's colour from its own record byte IX+9 (ink + 8 * bright), so each figure type keeps the one colour the original gives it.
+- Default 5: not covered: the recording shows no menu or pause window during play; the build takes every figure sprite off and shows the game's own screen again (hide_all: NR 0x34 / 0x38 per slot, NR 0x69) at each maze build (e_maze), each freeze (e_ghost, e_death, e_fruit, e_flash) and each delay after a screen draw (e_text_a, e_text_b, e_pause), until the next commit in play; a separate sprites-off switch for a menu was not needed or looked for.
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-21, checklist a-g passed (a, b, c, d, e, f, g); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Runs fast: 2026-12-22, ratio 1.00 by the meter (worst of the run and its thirds: quiet third -0.0009%), but the whole run is 1.375 (19.17 s original, 13.94 s build over 600 updates) and the busy third 1.90: the original's busiest stretch holds a 3.8 s interrupts-off gap that the build's run does not reach in the same updates (game flow: the random numbers come from R, so the ghosts and deaths part ways); the worst 20-update window is +0.29% (0.9971). To revisit with a lockstep pace (state addresses in the profile) before calling it a speed-up.
+- Look owed: 2026-12-21, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, <their words>` line clears it
 
 ## Lessons
 - [none: no approach failed in this stage] failed: the survey, machine search and notes all ran once without retry.
@@ -92,3 +99,4 @@ Moving figures: yes (survey: pixel memory redrawn through 92% of the frames anal
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage A1 (design: one commit hook at 0xB5E6 after the draw loop, sprites from the 6 figure records, ULA kept, preserve R).
 - 2026-12-22 stage B1 (build: e_draw commit at 0xB5E6, hide hooks at 0xB790 and bank0:0xD452; plain + sprite .nex boot OK; verify IDENTICAL over 2000 frames; visible colour check fails by the design's kept attribute stores, named in RESUME.md for B2).
+- 2026-12-22 stage B2 (bulk B2: shadow screen, freeze and delay hides, solid fill, look a-g agent-judged, meter ratio 1.00): about 4 h, survey skipped: B2 used the A0 survey.
