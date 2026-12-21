@@ -285,10 +285,13 @@ class Step:
     """show: the line `next` prints. argv: a command (counted as an attempt when it fails); fn: a file or text test (not counted).
     need: lines the log must hold; refuse: lines that make a zero exit a fail; env: extra environment; once: an expensive step
     that is not repeated in a later attempt of the same stage (`check --rerun` forces it); echo: print the last N log lines on PASS;
-    codes: exit statuses that may pass (need and refuse still apply; a step after it judges what the other codes mean)."""
-    def __init__(self, show, argv=None, fn=None, need=(), refuse=(), env=None, once=False, echo=0, codes=(0,)):
+    codes: exit statuses that may pass (need and refuse still apply; a step after it judges what the other codes mean);
+    reuse: fn(ctx) -> a key of everything the command's result depends on, or None: a later check whose key is the same as
+    that of the step's last pass takes that pass (its log, its run folder) instead of running it again (`check --rerun` runs it)."""
+    def __init__(self, show, argv=None, fn=None, need=(), refuse=(), env=None, once=False, echo=0, codes=(0,), reuse=None):
         self.show, self.argv, self.fn, self.need = show, argv, fn, tuple(need)
         self.refuse, self.env, self.once, self.echo, self.codes = tuple(refuse), env, once, echo, tuple(codes)
+        self.reuse = reuse
 
 
 # What each stage asks of the AI system that runs it, so a third party can pick one that suits (no model or vendor names here).
@@ -2455,7 +2458,7 @@ def b2(ctx):
             Step(IM2_STEP + ' (the hook source, before the verify runs)', fn=lambda c: _im2_vector(c, reports=False))] + [
         Step('%s selftest.py --game <slug> --verify --quick %s   (ends SELFTEST PASSED; your own reference folder: NEXCLASH_REFERENCE)' % (PY, q),
              argv=['selftest.py', '--game', s, '--verify', '--quick', q], need=['SELFTEST PASSED'], refuse=['no verify recipe'],
-             env=_ref_env(ctx)) for q in ('2000', '20000')] + [
+             env=_ref_env(ctx), reuse=_verify_key) for q in ('2000', '20000')] + [
         Step(IM2_STEP + ' (the verify run\'s build report too)', fn=_im2_vector),
         Step('at least %d negative controls count: caught, with the unbroken build clean over the same frames (the verify run\'s check status)'
              % NEGATIVES_NEEDED, fn=lambda c: _negatives(c, NEGATIVES_NEEDED)),
@@ -3133,6 +3136,68 @@ def _verify_folders(ctx):
                     out.append(m.group(1))
                 break
     return out
+
+
+NOT_BUILD = ('*.md', 'docs/kb/*')        # files a verify's build and replay never read (notes, lessons): editing them keeps a reuse
+
+
+def _verify_key(ctx):
+    """A226: the key of a quick verify's inputs: the record (its output MD5s and recipe), every file of the checkout the build
+    can read (HEAD's blobs and the working tree's changes, notes and lessons left out: a notes fix is no new build), the
+    reference files (names, sizes, times) and the Python. None when git cannot say (then it always runs)."""
+    h = hashlib.sha1()
+    tree = _git('ls-tree', '-r', 'HEAD')
+    st = _git('status', '--porcelain', '-uall', '-z')
+    if tree.returncode or st.returncode:
+        return None
+    keep = lambda path: not any(fnmatch.fnmatch(path, pat) for pat in NOT_BUILD)
+    for line in tree.stdout.splitlines():
+        if keep(line.split('\t', 1)[-1]):
+            h.update(line.encode('utf-8', 'replace') + b'\n')
+    for ent in sorted(e for e in st.stdout.split('\0') if len(e) > 3):
+        path = ent[3:]
+        if keep(path):
+            full = os.path.join(ROOT, path)
+            h.update(ent.encode('utf-8', 'replace') + b'\0')
+            if os.path.isfile(full):
+                h.update(hashlib.sha1(open(full, 'rb').read()).digest())
+    rec = os.path.join(ROOT, 'docs', 'records', '%s.json' % ctx['slug'])
+    h.update(hashlib.sha1(open(rec, 'rb').read()).digest() if os.path.isfile(rec) else b'no record')
+    ref = (_ref_env(ctx) or {}).get('NEXCLASH_REFERENCE') or os.environ.get('NEXCLASH_REFERENCE') or ''
+    gd = os.path.join(ref, ctx['slug']) if ref else ''
+    for d, dirs, files in os.walk(gd) if gd and os.path.isdir(gd) else ():
+        dirs.sort()
+        for f in sorted(files):
+            fs = os.stat(os.path.join(d, f))
+            h.update(('%s %d %d\n' % (os.path.relpath(os.path.join(d, f), gd), fs.st_size, int(fs.st_mtime))).encode('utf-8', 'replace'))
+    h.update(('%s|%s' % (sys.version.split()[0], ref)).encode('utf-8', 'replace'))
+    return h.hexdigest()
+
+
+def _reuse_id(ctx, step):
+    return '%s %s' % (ctx['stage'], ' '.join(step.argv or ()))
+
+
+def reused_pass(ctx, step, run, key):
+    """-> the log of the step's last pass when it may stand for this check (same key, the log still says it passed, its
+    verify run folder and the .nex files the record names are still there with the record's MD5s), else None."""
+    old = (run.get('reuse') or {}).get(_reuse_id(ctx, step))
+    if not key or not old or old.get('key') != key or not os.path.isfile(old.get('log') or ''):
+        return None
+    text = '\n'.join(_log_lines(old['log']))
+    if any(pat not in text for pat in step.need) or any(pat in text for pat in step.refuse):
+        return None
+    m = re.findall(r'SELFTEST \w+ \(run folder, reports and logs: (.+)\)\s*$', text, re.M)
+    if not m or not os.path.isdir(m[-1].strip()):
+        return None
+    want = _record_nexes(ctx['slug'])
+    got = {os.path.basename(f): f for f in glob.glob(os.path.join(m[-1].strip(), '**', 'verify', '*.nex'), recursive=True)}
+    if not want:
+        return None
+    for name, md5 in want.items():
+        if name not in got or hashlib.md5(open(got[name], 'rb').read()).hexdigest() != md5:
+            return None
+    return old['log']
 
 
 def _build_files(ctx, pattern):
@@ -3859,11 +3924,26 @@ def run_step(step, ctx, log, run, idx, timeout):
         return ('fail', line, []) if line else ('ok', None, [])
     pend = run.get('pending')
     if not (pend and pend.get('log') == log and pend.get('step') == idx):
+        key = step.reuse(ctx) if step.reuse and not ctx.get('rerun') else None
+        was = reused_pass(ctx, step, run, key) if key else None
+        if was:                                  # A226: the same build and inputs as its last pass: that pass stands
+            lines = _log_lines(was)
+            os.makedirs(os.path.dirname(log), exist_ok=True)
+            with open(log, 'w', encoding='utf-8') as f:
+                f.write('REUSED: the last pass of this step (%s), same build and inputs (`check --rerun` runs it again)\n' % was)
+                f.write('\n'.join(lines) + '\n')
+            ctx.setdefault('report', []).append('REUSED %s: same build and inputs as its pass in %s' % (
+                ' '.join(step.argv[:6]), os.path.basename(was)))
+            print('step %d: reused its last pass (%s): same build and inputs' % (idx + 1, os.path.basename(was)), flush=True)
+            return 'ok', None, lines
+        key = step.reuse(ctx) if step.reuse and not key else key    # --rerun: run it, and keep this pass for the next check
         w = blocked_warn(ctx.get('slug'), step.argv)
         if w:
             print(w, flush=True)
         _start(step.argv, log, step.env)
         run['pending'] = {'stage': ctx['stage'], 'step': idx, 'log': log, 'pid': PROCS[log].pid}
+        if key:
+            run['pending']['reuse_key'] = key    # the inputs it started on (an edit while it runs is not this pass's)
         save(ctx['rundir'], run)                 # at once: a killed `check` must find the step running, not start it again
     else:
         info = _status(log)
@@ -3874,6 +3954,7 @@ def run_step(step, ctx, log, run, idx, timeout):
         time.strftime('%H:%M:%S'), ctx['stage'], idx + 1, p[:200]), flush=True))
     if code == 124:
         return 'running', None, []
+    key = (run.get('pending') or {}).get('reuse_key')
     run['pending'] = None
     lines = _log_lines(log)
     if not os.path.exists(log + '.status.json'):
@@ -3889,6 +3970,8 @@ def run_step(step, ctx, log, run, idx, timeout):
     for pat in step.refuse:
         if pat in text:
             return 'fail', 'the log says `%s`: not a pass' % pat, lines
+    if key:                                      # A226: a later check with the same key takes this pass
+        run.setdefault('reuse', {})[_reuse_id(ctx, step)] = {'key': key, 'log': log, 'time': now()}
     return 'ok', None, lines
 
 
@@ -4260,6 +4343,7 @@ def cmd_check(a, stages):
         return 0
     ctx = context(a.dir, run, stages, stage)
     ctx['report'] = report
+    ctx['rerun'] = bool(getattr(a, 'rerun', False))
     where = ' (runner folder %s)' % a.dir
     def parked(e):
         run['parked'], run['question'], run['pending'] = 'question for the owner at %s: %s' % (stage, e), True, None
@@ -5286,7 +5370,7 @@ def selfcheck():
     bad += selfcheck_path()
     bad += selfcheck_user()
     bad += trialchecks.selfcheck() + selfcheck_trials()
-    bad += bulkmode.selfcheck() + selfcheck_bulk() + selfcheck_precheck()
+    bad += bulkmode.selfcheck() + selfcheck_bulk() + selfcheck_precheck() + selfcheck_reuse()
     return [b for b in bad if b]
 
 
@@ -5643,6 +5727,85 @@ def selfcheck_bulk():
         globals()['ROOT'] = saved_root
         shutil.rmtree(t, ignore_errors=True)
         shutil.rmtree(rep_dir, ignore_errors=True)
+    return bad
+
+
+def selfcheck_reuse():
+    """A226: a B2 quick verify whose build and inputs did not change since its last pass is taken from that pass, not run
+    again; another key, a .nex that is no longer the record's, a run folder gone or `--rerun` runs it. The key leaves notes out."""
+    import tempfile
+    bad = []
+
+    def want(ok, why):
+        if not ok:
+            bad.append('reuse: ' + why)
+    tmp = tempfile.mkdtemp(prefix='runner_reuse_')
+    saved = {k: globals()[k] for k in ('_record_nexes', 'ROOT')}
+    try:
+        vd = os.path.join(tmp, 'vrun', 'zed', 'verify')
+        os.makedirs(vd)
+        nex = os.path.join(vd, 'zed_sprites.nex')
+        open(nex, 'wb').write(b'build one')
+        rec = {'zed_sprites.nex': hashlib.md5(b'build one').hexdigest()}
+        globals()['_record_nexes'] = lambda slug: dict(rec)
+        count = os.path.join(tmp, 'count')
+        code = ('open(%r, "a").write("x"); print("SELFTEST PASSED (run folder, reports and logs: " + %r + ")")'
+                % (count, os.path.join(tmp, 'vrun')))
+        key = {'k': 'K1'}
+        st_ = Step('verify', argv=['-c', code], need=['SELFTEST PASSED'], reuse=lambda c: key['k'])
+        rn = {'stage': 'B2'}
+        save(tmp, rn)
+        runs = lambda: len(open(count).read()) if os.path.exists(count) else 0
+        n = [0]
+
+        def go(**extra):
+            n[0] += 1
+            log = os.path.join(tmp, 'logs', 'B2-a%d-s5.log' % n[0])
+            with contextlib.redirect_stdout(io.StringIO()):
+                return run_step(st_, dict({'stage': 'B2', 'rundir': tmp, 'slug': 'zed'}, **extra), log, rn, 5, 60)[0], log
+        r1, _ = go()
+        r2, l2 = go()
+        want(r1 == r2 == 'ok' and runs() == 1 and open(l2).readline().startswith('REUSED'),
+             'the same build and inputs ran the verify again (%s %s, %d runs)' % (r1, r2, runs()))
+        key['k'] = 'K2'                                   # negatives: each must run it again
+        r3, _ = go()
+        want(r3 == 'ok' and runs() == 2, 'a changed input key was reused')
+        rec['zed_sprites.nex'] = hashlib.md5(b'build two').hexdigest()
+        r4, _ = go()
+        want(runs() == 3, 'a .nex that is not the record\'s was reused')
+        go(rerun=True)
+        want(runs() == 4, '--rerun reused the last pass')
+        rec['zed_sprites.nex'] = hashlib.md5(b'build one').hexdigest()
+        r6, _ = go()
+        want(runs() == 4, 'the pass --rerun made was not kept for the next check')
+        shutil.rmtree(os.path.join(tmp, 'vrun'))
+        r7, _ = go()
+        want(runs() == 5, 'a pass whose run folder is gone was reused (%d runs)' % runs())
+        # the key: a notes edit keeps it, a code edit, a new file or another record changes it
+        g = os.path.join(tmp, 'repo')
+        os.makedirs(os.path.join(g, 'games'))
+        os.makedirs(os.path.join(g, 'docs', 'records'))
+        for f, t in (('a.py', 'x = 1\n'), (os.path.join('games', 'zed.md'), '# Zed\n'),
+                     (os.path.join('docs', 'records', 'zed.json'), '{}\n')):
+            open(os.path.join(g, f), 'w').write(t)
+        for c in (['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'x']):
+            subprocess.run(['git', '-C', g] + c, capture_output=True)
+        globals()['ROOT'] = g
+        cx = {'slug': 'zed', 'run': {'path': 'maintainer'}, 'rundir': tmp}
+        k0 = _verify_key(cx)
+        open(os.path.join(g, 'games', 'zed.md'), 'a').write('- Pace start: ENTER\n')
+        k1 = _verify_key(cx)
+        open(os.path.join(g, 'a.py'), 'a').write('y = 2\n')
+        k2 = _verify_key(cx)
+        open(os.path.join(g, 'b.py'), 'w').write('z = 3\n')
+        k3 = _verify_key(cx)
+        open(os.path.join(g, 'docs', 'records', 'zed.json'), 'w').write('{"outputs": {}}\n')
+        k4 = _verify_key(cx)
+        want(k0 and k0 == k1 and len({k1, k2, k3, k4}) == 4, 'the input key: notes edit %s, code %s, new file %s, record %s' % (
+            k0 == k1, k1 != k2, k2 != k3, k3 != k4))
+    finally:
+        globals().update(saved)
+        shutil.rmtree(tmp, ignore_errors=True)
     return bad
 
 
