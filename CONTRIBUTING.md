@@ -115,9 +115,8 @@ For an engine branch started before early December 2026. Merge or rebase onto cu
    go under `inputs.assets`). Re-stamp each changed game: `python selftest.py --game NAME --stamp`, and with `--verify` when
    its bytes changed. Then `python -m nexclash.records views` rewrites the generated lists; commit them (CI runs `views --check`
    and fails on stale lists).
-5. **Before you push**, in this order (this is the CI list; `ruff` line as in `.github/workflows/checks.yml`):
-   `python tools/poolcheck.py`, `python tools/rulecheck.py --selfcheck`, `python tools/rulecheck.py`, `python selftest.py --rules`,
-   `python selftest.py --tools-ci`, `python tools/doccheck.py`, `python -m nexclash.records views --check`.
+5. **Before every push**: merge current origin/main, then run `python tools/prepush.py` (every CI step of
+   `.github/workflows/checks.yml` here, merge guard included; `--fix-views` rewrites stale views first). Push only on PASS.
 
 ## New engines
 A new engine names every game place in a sites table, not in address literals: docs/SITES_PLAYBOOK.md (skeleton: tools/templates/named_sites/).
