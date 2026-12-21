@@ -75,7 +75,6 @@
  "checks": [
   "asm2profile:nether_earth"
  ],
- "techniques": [],
  "feasibility": {
   "pacing": {
    "evidence": [
@@ -96,12 +95,34 @@
  },
  "results": [
   {
-   "application": "nether_earth.figures",
    "check": "the sprite pixels against the game's own plotter at every figure plot, colour from the screen cells, hidden at every screen clear",
    "scope": "the recording",
    "evidence": "games/nether_earth.md#verify-b2",
    "status": "pass",
    "build": "16fa32a2"
   }
- ]
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "16fa32a29174bae48d080ed3276120a8",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
 }

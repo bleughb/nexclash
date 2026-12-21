@@ -402,7 +402,7 @@ def event(patch, alt, nm, pc, mem, R, c, speed=0):
 
         def read_port(regs, port):              # the video line as the hook reads it (NR 0x1E, then 0x1F)
             v = inner(regs, port)
-            if port == 0x253B and nm.sel in (0x1E, 0x1F):
+            if port == hwaddr.PORT_NEXT_REG_DATA and nm.sel in (0x1E, 0x1F):
                 seen[nm.sel] = v
             return v
         nm.read_port = read_port

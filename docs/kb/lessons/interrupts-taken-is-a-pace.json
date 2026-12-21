@@ -26,6 +26,12 @@
    "text": "At update 3 both machines had acknowledged every available frame. The accelerated foreground reached its next HALT earlier. Compare the interrupted PC and the frames elapsed since the previous game update before introducing pending interrupt credits.",
    "quote": "At update 3 both machines had acknowledged every available frame. The accelerated foreground reached its next",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/nether_earth.md",
+   "text": "The game counts its passes in interrupts: the sprite build took 777 of 800 interrupts (plain build 800) and ran 62 passes to the original's 64, so a 28 MHz copy that cut the commit from 61727 to 20070 T gained no pass; the lost interrupts in the figure hook's DI window are the whole pace gap.",
+   "quote": "the lost interrupts are the whole pace gap",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",
