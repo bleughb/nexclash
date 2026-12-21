@@ -276,8 +276,9 @@ def hookspan(orig, patched, executed_lists=(), is128=False, top=0, entries=(), p
 
 
 def _ram_of_snapshot(path):
+    """(RAM 0x0000-0xFFFF as paged, 128K?, the top bank, PC) of a .z80 / .szx / .sna start state (z80tonex.load_snapshot)."""
     from . import z80tonex as zt
-    s = zt.Z80Snapshot(path)
+    s = zt.load_snapshot(path)
     top = s.port7ffd & 7 if s.is128 else 0
     return bytearray(0x4000) + bytearray(s.banks[5] + s.banks[2] + s.banks[top]), s.is128, top, s.pc
 
