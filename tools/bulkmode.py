@@ -9,7 +9,7 @@ Two modes, chosen per runner folder (RUN.json `mode`):
 The standing answers file is the owner's, in their words, dated (docs/BULK.md):
     - Standing answers: YYYY-MM-DD, <their words, read as an A1 answer: "defaults", "change 3 ...">
     - Effects: <words>    - See-through: <words>    - Outlines: no | yes ...    - Colour differs: <words>
-    - Colour none: <words>    - Unconvertible: <words>    - Pace threshold: 0.95
+    - Colour none: <words>    - Unconvertible: <words>    - Pace threshold: 0.96
     - Controls: <words, e.g. the game's own keys>    - Conversion adds: <words, e.g. SD save, pause menu, speed option>  (A0)
 A key that is absent has no standing answer: a game that needs it parks. A pace threshold below PACE_MIN is raised to it
 (the owner's minimum); a build that passes below SPEED_FULL is flagged for a speed revisit (runner `status` lists it).
@@ -39,7 +39,8 @@ A0_KEYS = {'controls': 'Controls', 'conversion adds': 'Conversion adds'}
 # words in the Observations or the Patch plan that mean an ask the plan did not declare (read wide: a park is seen)
 # (see-through is no hint since 2026-12-21: solid inside the mask is the default, see-through only an explicit option)
 HINTS = {'effects': r'\b(?:bullets?|explosions?|particles?|beams?|missiles?|lasers?)\b', 'outlines': r'\boutlin\w*\b'}
-PACE_MIN = 0.95              # the owner's pace minimum (2026-12-20): a lower standing answer is raised to it
+PACE_MIN = 0.96              # the owner's pace minimum, 2026-12-22: "Change that pace, 0.96 should be the minimum, flat."
+#                              compared unrounded (0.9599 fails); a lower standing answer is raised to it
 PACE_DEFAULT = PACE_MIN
 SPEED_FULL = 1.00
 PACE_FAST = 1.02            # above this the game runs faster than the original (pacerun.FAST): flagged, not a fail
@@ -99,9 +100,9 @@ def read_answers(path, answer_ok):
     try:
         pace = float(pace.split()[0].rstrip('%')) / (100 if pace.split()[0].endswith('%') else 1)
     except (ValueError, IndexError):
-        return None, 'Pace threshold: "%s" is not a number such as 0.95' % pace
+        return None, 'Pace threshold: "%s" is not a number such as 0.96' % pace
     if not 0 < pace <= 2:
-        return None, 'Pace threshold %s: give a ratio such as 0.95' % pace
+        return None, 'Pace threshold %s: give a ratio such as 0.96' % pace
     raised = pace if pace < PACE_MIN else None
     pace = max(pace, PACE_MIN)
     keys = {k: field(text, k) for k in list(ASKS.values()) + list(A0_KEYS.values()) if field(text, k)}
@@ -220,15 +221,15 @@ def put_owed(notes, line):
 
 
 def speed_revisit(pace):
-    """True when a measured pace ratio (2 places, as printed) passes below SPEED_FULL: the build is slower than the original."""
-    return pace is not None and round(pace, 2) < SPEED_FULL
+    """True when a measured pace ratio, unrounded, is below SPEED_FULL: the build is slower than the original."""
+    return pace is not None and pace < SPEED_FULL
 
 
 def revisit_line(date, pace, source):
-    if round(pace, 2) < PACE_MIN:                # never "passes" below the minimum (seen: 0.81 written as passing 0.95)
-        return ('- %s: %s, pace %.2f (%s) is below the %.2f minimum: it does not pass; the hooks must be made faster' % (
+    if pace < PACE_MIN:                          # unrounded: never "passes" below the minimum (seen: 0.81 written as passing)
+        return ('- %s: %s, pace %.4f (%s) is below the %.2f minimum: it does not pass; the hooks must be made faster' % (
             REVISIT, date, pace, source, PACE_MIN))
-    return ('- %s: %s, pace %.2f (%s) is below %.2f of the original: it passes the %.2f minimum, but the hooks are to be made '
+    return ('- %s: %s, pace %.4f (%s) is below %.2f of the original: it passes the %.2f minimum, but the hooks are to be made '
             'faster when next open' % (REVISIT, date, pace, source, SPEED_FULL, PACE_MIN))
 
 
@@ -808,6 +809,18 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     return items, lines
 
 
+NOT_REACHED = ('the before side never ran the `Pace pass`', NO_PLAY, 'the sprite build showed no sprite at any moment')
+
+
+def not_reached(items):
+    """A230: the look's moments reached no figures (start keys that never leave the title or never bring a figure on screen):
+    every fault is one of NOT_REACHED, or the unmeasured pace beside one. -> the first such fault, else None. `check` counts
+    no attempt on it and asks for start keys (tools/runner.py)."""
+    faults = [t for k, _ in LOOK_ITEMS for t in items.get(k, ())]
+    hit = [t for t in faults if t.startswith(NOT_REACHED)]
+    return hit[0] if hit and all(t in hit or t.startswith('pace not measured') for t in faults) else None
+
+
 def checklist_text(items, see_through=False, na=()):
     """na: items not applicable (NO_SPRITE_NA for a no-sprite route); one that holds a fault still shows FAIL."""
     return 'LOOK CHECKLIST: ' + '; '.join('%s %s' % (k, 'FAIL' if items.get(k) else 'n/a' if k in na else 'pass')
@@ -869,7 +882,7 @@ def pace_fix(state, build_md5, pace, rounds=PACE_FIX_ROUNDS, earlier=0):
     (still short after the rounds: the speed revisit is written and the run goes on to the look)."""
     state = dict(state or {}, builds=list((state or {}).get('builds', [])))
     state['earlier'] = max(int(state.get('earlier') or 0), int(earlier or 0))
-    if pace is None or round(pace, 2) >= PACE_MIN:
+    if pace is None or pace >= PACE_MIN:         # unrounded: 0.9599 is below 0.96 (owner, 2026-12-22)
         return state, 'ok', 0
     if build_md5 not in state['builds']:
         if state['earlier'] + len(state['builds']) >= rounds:
@@ -1207,7 +1220,6 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
     build against the original in the emulator meter (`python -m nexclash.pace`, headless JNext: $NEXCLASH_JNEXT or jnext on
     PATH, $NEXCLASH_JNEXT_CARD; docs/CHECKS.md). Writes FOLDER/pace/emulator.json {ratio, why}; never fails (a report).
     meter: the pace meter's main (tests pass a fake)."""
-    import shutil
     path = os.path.join(rundir, EMU_JSON)
 
     def put(ratio, why, **extra):
@@ -1235,9 +1247,8 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
     except (OSError, ValueError, AttributeError):
         pass
     if meter is None:
-        if not (os.environ.get('NEXCLASH_JNEXT') or shutil.which('jnext')) or not os.path.isfile(os.environ.get('NEXCLASH_JNEXT_CARD') or ''):
-            return put(None, 'no emulator: set NEXCLASH_JNEXT (or put jnext on PATH) and NEXCLASH_JNEXT_CARD (a NextZXOS card image; '
-                             'docs/CHECKS.md), then run check again')
+        if emu_missing():
+            return put(None, emu_missing())
         from nexclash import pace as meter_mod
         meter = meter_mod.main
     out = os.path.join(rundir, 'pace', 'emulator')
@@ -1262,6 +1273,71 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
             why = 'no result'
         return put(None, 'the emulator meter: %s (FOLDER/pace/emulator)' % why[:200])
     return put(ratio, None, build=sprites[0], original=os.path.basename(str(snapshot)), **md5s)
+
+
+EMU_UNSET = 'no emulator: set'
+
+
+def emu_missing():
+    """None when the emulator meter can run (NEXCLASH_JNEXT or jnext on PATH, and NEXCLASH_JNEXT_CARD naming a file), else
+    the line that says which is unset (`check` refuses to count an attempt on it: tools/runner.py)."""
+    import shutil
+    miss = [n for n, ok in (('NEXCLASH_JNEXT (or jnext on PATH)', os.environ.get('NEXCLASH_JNEXT') or shutil.which('jnext')),
+                            ('NEXCLASH_JNEXT_CARD (a NextZXOS card image)', os.path.isfile(os.environ.get('NEXCLASH_JNEXT_CARD') or '')))
+            if not ok]
+    return ('%s %s (docs/CHECKS.md), then run again' % (EMU_UNSET, ' and '.join(miss))) if miss else None
+
+
+REACH_UPDATES = 150          # precheck: passes of the `Pace pass` the short emulator run asks for (it stops there)
+REACH_FRAMES = 3000          # ... at most this many frames after the start keys
+REACH_LEAST = 0.5            # the build's passes against the original's below this: it stalls in the emulator
+
+
+def jnext_reach(snapshot, nex, start='', keys=None, at='', out='.', updates=REACH_UPDATES, frames=REACH_FRAMES, meter=None):
+    """precheck: a short emulator meter run (headless JNext, nexclash.pace) of the original and one build with the notes'
+    `Pace start` / `Pace keys`, keyed to the `Pace pass`. Did play start, and how many passes went by on each side?
+    -> {'original': {passes, first, before_start}, 'build': {...}, 'ratio', 'problems': [...], 'warnings': [...]}.
+    first: the frame of the first pass (from the program's start); before_start: passes before the last start key ends
+    (a pass that runs on the title too). meter: the pace meter's main (tests pass a fake). Raises ValueError on bad keys."""
+    from nexclash import jnext as J, pace as P
+    prof = emu_profile(start, keys, at)
+    got = {'problems': [], 'warnings': [], 'ratio': None}
+    if not prof.get('probe'):
+        got['problems'].append('no `Pace pass`: the reach probe counts passes of it')
+        return got
+    last = max([f + d for f, _, d in prof['start']] or [0])
+    os.makedirs(out, exist_ok=True)
+    pj = os.path.join(out, 'profile.json')
+    with open(pj, 'w', encoding='utf-8') as f:
+        json.dump(prof, f, indent=1)
+    (meter or P.main)([str(nex), '--original', str(snapshot), '--profile', pj, '-o', out, '--updates', str(updates),
+                       '--max-frames', str(prof.get('play_from', last) + frames)])
+    for tag, prog in (('original', snapshot), ('build', nex)):
+        try:
+            us = P.load(os.path.join(out, tag))[0]
+        except OSError:
+            us = []
+        off = J.start_frame(str(prog))
+        got[tag] = {'passes': len(us), 'first': us[0]['F'] - off if us else None,
+                    'before_start': sum(1 for r in us if r['F'] - off < last)}
+    try:
+        got['ratio'] = emu_ratio(json.load(open(os.path.join(out, 'pace.json'), encoding='utf-8')).get('result'))
+    except (OSError, ValueError, AttributeError):
+        pass
+    o, b = got['original'], got['build']
+    if not o['passes']:
+        got['problems'].append('the original never ran 0x%04X in JNext (%d frames after the start keys): the start keys do not reach '
+                               'play there; fix `- Pace start:`' % (J.num(prof['probe']), frames))
+    if not b['passes']:
+        got['problems'].append('%s never ran 0x%04X in JNext: it does not reach play on the emulator' % (os.path.basename(str(nex)),
+                                                                                                       J.num(prof['probe'])))
+    elif o['passes'] and b['passes'] < REACH_LEAST * o['passes']:
+        got['problems'].append('%s ran 0x%04X %d times against the original\'s %d in JNext: it stalls on the emulator'
+                               % (os.path.basename(str(nex)), J.num(prof['probe']), b['passes'], o['passes']))
+    if o['before_start'] and last:
+        got['warnings'].append('0x%04X already runs before the last start key (%d passes before frame %d): the meter counts title '
+                               'passes too; a pass that runs only in play measures play' % (J.num(prof['probe']), o['before_start'], last))
+    return got
 
 
 def _md5(path):
@@ -1344,7 +1420,7 @@ def game_row(folder, root, answer_ok=None):
         state, why = 'pass', 'every stage passed'
     elif run.get('parked'):
         state, why = 'parked', run['parked']
-    elif last.get('result') in ('FAIL', 'KILLED', 'TOOLKIT FAULT'):
+    elif last.get('result') in ('FAIL', 'KILLED', 'TOOLKIT FAULT', 'NOT COUNTED'):
         state, why = 'fail', last.get('line') or ''
     elif last.get('result') == 'NEEDS HUMAN':
         state, why = 'needs owner', last.get('line') or ''
@@ -1661,15 +1737,15 @@ def selfcheck():
     a2 = read_answers(p, ok)[0]
     want(a2['keys'].get('Controls') == "the game's own keys" and a2['keys'].get('Conversion adds') == 'SD save, pause menu, speed option'
          and questions('## Patch plan\n- Design asks: none\n', a2) == ([], None), 'A0 standing-answer keys read wrong: %r' % a2['keys'])
-    # the pace minimum and the speed revisit flag: 0.94 parks, 0.96 passes flagged, 1.00 passes unflagged
-    want([speed_revisit(x) for x in (0.94, 0.96, 0.996, 1.0, 1.03, None)] == [True, True, False, False, False, False],
+    # the pace minimum and the speed revisit flag (unrounded): 0.94 is a fix, 0.96 passes flagged, 1.00 passes unflagged
+    want([speed_revisit(x) for x in (0.94, 0.96, 0.996, 1.0, 1.03, None)] == [True, True, True, False, False, False],   # unrounded
          'speed revisit judged wrong')
     flagged = put_revisit('# Zed\n\n## Patch plan\n- Chosen: none\n', revisit_line('2026-12-20', 0.96, 'simulator'))
     want(field(flagged, REVISIT).startswith('2026-12-20, pace 0.96') and put_revisit(flagged, revisit_line('2026-12-21', 0.97, 'x')).count(REVISIT) == 1
          and REVISIT not in put_revisit(flagged, None), 'the speed revisit line: %r' % flagged)
     slow = revisit_line('2026-12-20', 0.81, 'emulator')
-    want('passes' not in slow and 'does not pass' in slow and 'passes the 0.95' in revisit_line('2026-12-20', 0.95, 'x')
-         and 'passes' not in revisit_line('2026-12-20', 0.9449, 'x'), 'a pace under the minimum written as passing: %r' % slow)
+    want('passes' not in slow and 'does not pass' in slow and 'passes the 0.96' in revisit_line('2026-12-20', 0.96, 'x')
+         and 'passes' not in revisit_line('2026-12-20', 0.9599, 'x'), 'a pace under the minimum written as passing: %r' % slow)
     notes = '# Zed\n\n## Observations\n- observed: a plotter\n\n## Patch plan (STANDARD 4-5)\n- Chosen: none: x\n- Approved: <YYYY-MM-DD>, <the words>\n'
     q, why = questions(notes, a)
     want(q is None and 'Design asks' in (why or ''), 'no Design asks line passed')
@@ -1781,10 +1857,16 @@ def selfcheck():
     shot = {'frame': 300, 'before_scr': redscr, 'before_pic': before, 'after_scr': redscr,
             'after_pic': looksbs.draw_layer(looksbs.ula_picture(redscr), red), 'layer': red}
     want(judge([shot], 0.95, a)[0] == [], 'a good moment parked: %r' % (judge([shot], 0.95, a)[0],))
+    # the owner's minimum, 2026-12-22: "Change that pace, 0.96 should be the minimum, flat." Compared unrounded: 0.9599, 0.9595
+    # and 0.959 are told to make the hooks faster (no round to 0.96 passes them); 0.96 and above pass
+    flat = {p_: pace_fix(None, 'm', p_)[1] for p_ in (0.959, 0.9595, 0.9599, 0.96, 0.9601)}
+    want(PACE_MIN == 0.96 and flat == {0.959: 'fix', 0.9595: 'fix', 0.9599: 'fix', 0.96: 'ok', 0.9601: 'ok'}
+         and 'does not pass' in revisit_line('2026-12-22', 0.9599, 'x') and 'passes the 0.96' in revisit_line('2026-12-22', 0.96, 'x')
+         and speed_revisit(0.9999) and not speed_revisit(1.0), 'pace minimum 0.96, unrounded: %r' % (flat,))
     # a pace under the minimum is no look fault (the pace fix step made the hooks faster first): a line, never a park
     want(judge([shot], 0.80, a)[0] == [] and 'under the minimum after the pace fix' in judge([shot], 0.80, a)[1][0]
          and judge([shot], 0.96, a)[0] == [] and judge([shot], 1.0, a)[0] == [],
-         'the 0.95 minimum: 0.80 / 0.96 / 1.00 judged %r' % ([judge([shot], x, a) for x in (0.80, 0.96, 1.0)],))
+         'the 0.96 minimum: 0.80 / 0.96 / 1.00 judged %r' % ([judge([shot], x, a) for x in (0.80, 0.96, 1.0)],))
     want(checklist_text(judge_items([shot], 1.0, a)[0]) == 'LOOK CHECKLIST: ' + '; '.join('%s pass' % k for k, _ in LOOK_ITEMS),
          'checklist line wrong: %r' % judge_items([shot], 1.0, a)[1])
     # a route that converts no figure by design (the notes name the sprite defaults not covered): c-e not applicable; a sprite
@@ -1932,7 +2014,7 @@ def selfcheck():
     s2, v2, n2 = pace_fix(s1, 'b2', 0.92)
     s3, v3, _ = pace_fix(s2, 'b3', 0.93)
     want((v, n, v1, n1, v2, n2, v3) == ('fix', 1, 'fix', 1, 'fix', 2, 'carry') and pace_fix(s3, 'b4', 0.96)[1] == 'ok'
-         and pace_fix(None, 'b1', None)[1] == 'ok' and pace_fix(None, 'b1', 0.949)[1] == 'ok', 'pace fix rounds wrong')
+         and pace_fix(None, 'b1', None)[1] == 'ok' and pace_fix(None, 'b1', 0.9599)[1] == 'fix', 'pace fix rounds wrong')
     jl = [json.dumps({'stage': 'B2', 'result': 'PARKED', 'line': 'look: x; look: pace ratio 0.90 below the threshold 0.95'}),
           json.dumps({'stage': 'B2', 'result': 'UNPARKED', 'line': 'reason: speed it up'}),
           json.dumps({'stage': 'B2', 'result': 'PARKED', 'line': 'look: pace ratio 0.90 below the threshold 0.95'})]
