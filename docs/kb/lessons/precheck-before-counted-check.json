@@ -1,0 +1,36 @@
+{
+ "id": "lesson.precheck-before-counted-check",
+ "kind": "pitfall",
+ "claim": "A counted B2 check must never be the first run of the look, the pace or JNext's reach of play: run the free `runner.py precheck` on the build first. Bulk `check` counts no attempt (exit 6) without a passing precheck of this build.",
+ "limit": "The reach probe is short (150 passes): a fault later in the run needs `precheck --verify`. Without JNext the probe is skipped, a fail only for a 128K game.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Batch run 2026-12-22: pogo and bounty_bob ran their first look in a counted check; terramex, preliminary_monty and technician_ted passed the simulator dry run but never reached play in JNext; JNext unset, an engine exception and a look with no figures cost more. 6+ attempts.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "precheck",
+  "counted attempt",
+  "not counted",
+  "bulk look",
+  "emulator meter",
+  "JNext",
+  "Pace start",
+  "reach play",
+  "dry run"
+ ],
+ "enforced_by": [
+  "tools/runner.py",
+  "tools/bulkmode.py",
+  "nexclash/pace.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}
