@@ -20,6 +20,12 @@
    "text": "A painted cache must check source identity as well as raw bytes, since another object with identical graphics can have different paint.",
    "quote": "A painted cache must check source identity as well as raw bytes: another object with identical graphics can have different paint.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/three_weeks_in_paradise.md",
+   "text": "figure colours were proved, not guessed: every figure frame seen in the 48K recording (119 graphics) is byte-identical to one frame of the 128K figure table, so the 128K fixed-colour families (24 ranges plus Wally) carry over keyed on the match, never on the 128K address.",
+   "quote": "figure colours were proved, not guessed: every figure frame seen in the 48K recording (119 graphics) is",
+   "shown_on": "unknown"
   }
  ],
  "level": "demonstrated",

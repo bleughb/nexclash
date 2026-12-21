@@ -40,6 +40,8 @@ compared with and without the figure (patched-screen model).
 - Reads that are only a drawer's own read-modify-write do not count (Atic Atac: room-line OR,
   scenery drawers' XOR/OR (HL)).
 - A virtual read is wrong where boxes overwrite the player (Dizzy 3/4: screen XOR undo no longer holds).
+- A reader whose address walks (random routine, checksum) and also hits ROM and RAM is no collision
+  test: patch.virtual-read, classed over the whole recording.
 
 ## Probe and stop
 1. List screen reads by PC: `scan GAME.z80 --rzx R --range 0x4000-0x57FF --writers` (its readers;

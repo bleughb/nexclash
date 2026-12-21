@@ -1,7 +1,9 @@
-"""mkrecord.py SPEC.json REFERENCE_DIR [--stamp] [--played-by machine|unconfirmed]: write a new game's evidence record in
+"""mkrecord.py SPEC.json REFERENCE_DIR [--stamp] [--views] [--played-by machine|unconfirmed]: write a new game's evidence record in
 one go. `mkrecord.py --example [SLUG]` prints a complete SPEC to copy and fill (EXAMPLE below). --played-by labels every recording of the spec (absent = human; nexclash/records.py grade).
 The generated views (STATUS.md, docs/VERIFICATION.md, docs/profiles/verified.json) are left alone, as a trial must not
-change them (stage B2): --views regenerates them (a maintainer).
+change them (stage B2): --views regenerates them after the final record. Stale views never stop the rebuild here; selftest
+fails on them until `python -m nexclash.records views` runs (after mkrecord). A failed rebuild puts the previous record back
+(never a record with zeroed output checksums). Files keep their line endings.
 
 Stages the inputs into REFERENCE_DIR/<name>/ (copied, MD5s taken from the copies), writes docs/records/<name>.json with
 the outputs a real rebuild gives, adds the techniques / results / feasibility blocks doccheck asks for, gives
@@ -26,6 +28,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 
@@ -63,19 +66,26 @@ def md5(p):
     return hashlib.md5(open(p, 'rb').read()).hexdigest()
 
 
+def put(src, dst):
+    """Copy the bytes only (shutil.copy kept a read-only bit, and the next run could not overwrite the staged copy)."""
+    if os.path.exists(dst):
+        os.chmod(dst, stat.S_IREAD | stat.S_IWRITE)
+    shutil.copyfile(src, dst)
+
+
 def stage(spec, ref):
     n = spec['name']
     d = os.path.join(ref, n)
     os.makedirs(d, exist_ok=True)
-    shutil.copy(spec['snapshot'][0], os.path.join(d, n + '.z80'))
+    put(spec['snapshot'][0], os.path.join(d, n + '.z80'))
     snap = {'name': n + '.z80', 'md5': md5(os.path.join(d, n + '.z80')), 'path': '%s/%s.z80' % (n, n),
             'note': spec['snapshot'][1]}
     recs = []
     for src, name, role in spec.get('recordings', []):
-        shutil.copy(src, os.path.join(d, name))
+        put(src, os.path.join(d, name))
         recs.append({'name': name, 'md5': md5(os.path.join(d, name)), 'path': '%s/%s' % (n, name), 'role': role})
     if spec.get('pok'):
-        shutil.copy(spec['pok'][0], os.path.join(d, n + '.pok'))
+        put(spec['pok'][0], os.path.join(d, n + '.pok'))
         recs.append({'name': n + '.pok', 'md5': md5(os.path.join(d, n + '.pok')), 'path': '%s/%s.pok' % (n, n),
                      'note': spec['pok'][1]})
     return snap, recs
@@ -97,12 +107,31 @@ def record(spec, snap, recs):
             'feasibility': spec['feasibility']}
 
 
+def write_text(p, text):
+    """Write text with the line endings the file has (a new file: LF), and only when it changed. -> True if written."""
+    try:
+        old = open(p, encoding='utf-8', newline='').read()
+    except OSError:
+        old = None
+    nl = '\r\n' if old and '\r\n' in old else '\n'
+    text = text.replace('\r\n', '\n').replace('\n', nl)
+    if text == old:
+        return False
+    with open(p, 'w', encoding='utf-8', newline='') as f:
+        f.write(text)
+    return True
+
+
+def write_json(p, obj):
+    return write_text(p, json.dumps(obj, indent=1))
+
+
 def notes(spec):
     """games/<doc>: the Techniques line (doccheck) and Friction / Lesson use skeletons (learncheck), when missing."""
     p = os.path.join(ROOT, 'games', spec['doc'])
     if not os.path.exists(p):
         return
-    t = open(p, encoding='utf-8').read()
+    t = open(p, encoding='utf-8', newline='').read().replace('\r\n', '\n')
     ids = ', '.join('`%s`' % x[1] for x in spec.get('techniques', []))
     if ids and not re.search(r'^Techniques: ', t, re.M):
         t = t.replace('\n## ', '\nTechniques: %s\n\n## ' % ids, 1)
@@ -111,10 +140,13 @@ def notes(spec):
                               '- environment: [local: FILL IN]\n- hand-rolled: [none: FILL IN]\n- scratch: [none: FILL IN]\n')
     if '## Lesson use' not in t:                            # docs/LEARNING.md 5: the shared lessons read
         t = t.rstrip('\n') + '\n\n## Lesson use\n- [none: FILL IN, or per lesson read: lesson.<id>: used | helped | no help: why]\n'
-    open(p, 'w', encoding='utf-8').write(t)
+    write_text(p, t)
 
 
-def main(argv):
+STALE_VIEW = re.compile(r'FAIL \S+ is out of date: run `python -m nexclash\.records views`')
+
+
+def main(argv, run=subprocess.run):
     if argv[:1] == ['--example']:
         print(example(argv[1] if len(argv) > 1 else 'zed'))
         return 0
@@ -135,32 +167,39 @@ def main(argv):
                 x['played_by'] = who
     rec = record(spec, snap, recs)
     p = os.path.join(ROOT, 'docs', 'records', spec['name'] + '.json')
-    json.dump(rec, open(p, 'w'), indent=1)
-    if '--views' in argv:
-        subprocess.run([py, '-m', 'nexclash.records', 'views'], cwd=ROOT, capture_output=True, text=True)
-    out = subprocess.run([py, 'selftest.py', ref, '--game', spec['name']], cwd=ROOT, capture_output=True,
-                         text=True).stdout       # the caller's environment: selftest's own access rules apply
+    before = open(p, 'rb').read() if os.path.exists(p) else None
+    write_json(p, rec)                           # zeroed checksums for one rebuild only: put back below if it fails
+    out = run([py, 'selftest.py', ref, '--game', spec['name']], cwd=ROOT, capture_output=True,
+              text=True).stdout       # the caller's environment: selftest's own access rules apply
     seeded = re.compile(r'FAIL %s rebuild (\S+) \(got ([0-9a-f]{32})\)' % re.escape(spec['name']))
     got = dict(seeded.findall(out))
-    other = [l for l in out.splitlines() if l.startswith('FAIL') and not seeded.match(l)]
+    other = [l for l in out.splitlines() if l.startswith('FAIL') and not seeded.match(l) and not STALE_VIEW.match(l)]
     missing = [f for f in spec['outputs'].values() if f not in got]
     if other or missing:                         # only the seeded checksum mismatches are expected: a build,
-        sys.exit('the rebuild failed (no record written past the inputs):\n%s%s' % (   # boot or NEXLOAD failure stops here
+        if before is None:                       # boot or NEXLOAD failure stops here, and no zeroed record stays
+            os.remove(p)
+        else:
+            open(p, 'wb').write(before)
+        sys.exit('the rebuild failed (%s):\n%s%s' % (
+            'the record was put back as it was' if before else 'no record written',
             '\n'.join(other)[:3000], '\nno output for %s' % missing if missing else ''))
     for k, f in spec['outputs'].items():
         rec['outputs'][k]['md5'] = got[f]
     if spec.get('result'):
         sprites = rec['outputs'].get('sprites', next(iter(rec['outputs'].values())))['md5'][:8]
         rec['results'] = [dict(spec['result'], status='pass', build=sprites)]
-    json.dump(rec, open(p, 'w'), indent=1)
+    write_json(p, rec)
     notes(spec)
-    if '--views' in argv:
-        subprocess.run([py, '-m', 'nexclash.records', 'views'], cwd=ROOT, capture_output=True, text=True)
     print('wrote %s; outputs %s' % (os.path.relpath(p, ROOT), {k: v['md5'][:8] for k, v in rec['outputs'].items()}))
-    if '--views' not in argv:
-        print('the generated views were not touched (a maintainer runs `python -m nexclash.records views`, or add --views)')
+    if '--views' in argv:                        # after the final record: selftest checks the views against the records
+        r = run([py, '-m', 'nexclash.records', 'views'], cwd=ROOT, capture_output=True, text=True)
+        print('the generated views were made again%s; commit your record, not the views (a maintainer makes them)' % (
+            '' if not r.returncode else ' (FAILED: %s)' % (r.stdout + r.stderr).strip()[-300:]))
+    else:
+        print('the generated views were not touched: next `python -m nexclash.records views` (selftest fails until then; '
+              'commit your record, not the views)')
     if '--stamp' in argv:
-        r = subprocess.run([py, 'selftest.py', ref, '--game', spec['name'], '--verify', '--stamp'], cwd=ROOT,
+        r = run([py, 'selftest.py', ref, '--game', spec['name'], '--verify', '--stamp'], cwd=ROOT,
                            capture_output=True, text=True)
         keep = ('FAIL', 'stamped', 'SELFTEST', 'INCOMPLETE', 'SKIPPED', 'WARNING')
         print('\n'.join(l for l in r.stdout.splitlines() if l.startswith(keep)))

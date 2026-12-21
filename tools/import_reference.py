@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Maintainer: put a contributor's reference pack (the second zip of `contribute --reference`) into a reference checkout.
 
-    python tools/import_reference.py PACK.zip --into REFERENCE_DIR --toolkit-zip FIRST.zip [--apply] [--allow-type .EXT]
+    python tools/import_reference.py PACK.zip --into REFERENCE_DIR --toolkit-zip FIRST.zip [--recordings DIR] [--apply]
+        [--allow-type .EXT]
 
 The pack is untrusted input: member names are path-checked (no Windows device names, trailing dots, case clashes), only data
 file types are taken (.z80 .sna .szx .rzx .tap .tzx .pzx .dsk .trd .scl .mgt .csw .pok .png .json .scr .bin .rom .pal .256;
@@ -11,7 +12,9 @@ magic bytes, and each file's type is printed. Every MD5 must match both the pack
 toolkit checkout (merge the toolkit zip first: a pack for a record that is not here is refused), and the toolkit zip you name
 must be the one the pack belongs to. Without --apply it prints what it would write. With --apply it writes only under
 REFERENCE_DIR/<game>/, never overwrites a file that differs, never commits and never runs git. REFERENCE_DIR is any folder
-(your reference checkout), and what goes in it may be public: look at the list first.
+(your reference checkout), and what goes in it may be public: look at the list first. Recordings (.rzx) never go there
+(GitHub storage, owner 2026-12-19): they go under --recordings DIR (default $NEXCLASH_RECORDINGS, the folder selftest reads
+them from), same <game>/<file> layout; with neither, they are listed as held back and not written.
 """
 import argparse
 import hashlib
@@ -73,9 +76,10 @@ def stream(archive, info, limit):
     return md5.hexdigest(), head
 
 
-def plan(archive, root, into, max_file=MAX_FILE, max_total=MAX_TOTAL, allow=()):
+def plan(archive, root, into, max_file=MAX_FILE, max_total=MAX_TOTAL, allow=(), recordings=None):
     """Validate the whole pack before anything is written. -> (manifest, [(target path, member name, state, size, kind, md5)]);
-    ValueError if refused. state: 'new' | 'same' (already there, identical); the last item is the MD5."""
+    ValueError if refused. state: 'new' | 'same' (already there, identical) | 'held' (a recording and no recordings folder:
+    not written); the last item is the MD5. A recording's target is under `recordings`, never under `into`."""
     infos = archive.infolist()
     names = [i.filename for i in infos]
     if len(set(names)) != len(names) or len({n.lower() for n in names}) != len(names):
@@ -108,6 +112,7 @@ def plan(archive, root, into, max_file=MAX_FILE, max_total=MAX_TOTAL, allow=()):
         declared[path] = md5
     out, members = [], set()
     base = os.path.realpath(into)
+    rbase = os.path.realpath(recordings) if recordings else None
     for info in infos:
         name = info.filename
         if name == RP.MANIFEST or info.is_dir():
@@ -141,8 +146,14 @@ def plan(archive, root, into, max_file=MAX_FILE, max_total=MAX_TOTAL, allow=()):
                 json.loads(archive.read(info))
             except ValueError:
                 raise ValueError('%s: not valid JSON' % rel)
-        target = os.path.join(base, *rel.split('/'))
-        for p in [target] + [os.path.join(base, *rel.split('/')[:i]) for i in range(1, len(rel.split('/')))]:
+        root_ = base
+        if ext == '.rzx':                       # recordings stay off the reference folder (it may be public)
+            if not rbase:
+                out.append((None, name, 'held', info.file_size, what, digest))
+                continue
+            root_ = rbase
+        target = os.path.join(root_, *rel.split('/'))
+        for p in [target] + [os.path.join(root_, *rel.split('/')[:i]) for i in range(1, len(rel.split('/')))]:
             if os.path.islink(p):
                 raise ValueError('refused symlink in the destination: ' + rel)
         if os.path.exists(target):
@@ -179,10 +190,21 @@ def apply(archive, out):
                 os.remove(tmp)
 
 
+def has_recording(pack):
+    """True when the pack holds an .rzx (or cannot be read: the import refuses it later with the reason)."""
+    try:
+        with zipfile.ZipFile(pack) as z:
+            return any(n.lower().endswith('.rzx') for n in z.namelist())
+    except (OSError, zipfile.BadZipFile):
+        return True
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('pack')
     ap.add_argument('--into', required=True, help='the reference folder (it holds <game>/ folders)')
+    ap.add_argument('--recordings', default=os.environ.get('NEXCLASH_RECORDINGS'),
+                    help='the local recordings folder the .rzx files go to (default $NEXCLASH_RECORDINGS); never the reference folder')
     ap.add_argument('--apply', action='store_true', help='write the files (default: only print what would be written)')
     ap.add_argument('--toolkit-zip', required=True, help='the first zip: its MD5 must be the one the manifest names')
     ap.add_argument('--allow-type', action='append', default=[], metavar='.EXT',
@@ -190,10 +212,16 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if not os.path.isdir(a.into):
         sys.exit('--into must be an existing folder')
+    if a.recordings and not os.path.isdir(a.recordings):
+        if has_recording(a.pack):
+            sys.exit('--recordings must be an existing folder')
+        a.recordings = None                     # the pack holds no recording: nothing goes there, so no folder is needed
+    if a.recordings and os.path.realpath(a.recordings).startswith(os.path.realpath(a.into) + os.sep):
+        sys.exit('--recordings must not be inside the reference folder (it may be public)')
     allow = tuple(x.lower() if x.startswith('.') else '.' + x.lower() for x in a.allow_type)
     try:
         with zipfile.ZipFile(a.pack) as z:
-            manifest, out = plan(z, ROOT, a.into, allow=allow)
+            manifest, out = plan(z, ROOT, a.into, allow=allow, recordings=a.recordings)
         with open(a.toolkit_zip, 'rb') as f:
             first = f.read()
         if hashlib.md5(first).hexdigest() != manifest.get('toolkit_zip_md5'):
@@ -206,7 +234,13 @@ def main(argv=None):
         return 1
     print('game %s, belongs to toolkit zip %s (MD5 %s)' % (manifest['game'], manifest.get('toolkit_zip'), manifest.get('toolkit_zip_md5')))
     for target, name, state, size, what, _ in out:
-        print('  %-5s %s  (%d bytes, %s)' % ('write' if state == 'new' else 'same', os.path.relpath(target, a.into).replace(os.sep, '/'), size, what))
+        if state == 'held':
+            print('  held  %s  (%d bytes, %s): a recording, not written; give --recordings DIR or set NEXCLASH_RECORDINGS'
+                  % (name[len('files/'):], size, what))
+            continue
+        where = a.into if not target.lower().endswith('.rzx') else a.recordings
+        print('  %-5s %s%s  (%d bytes, %s)' % ('write' if state == 'new' else 'same', '' if where == a.into else '[recordings] ',
+                                              os.path.relpath(target, where).replace(os.sep, '/'), size, what))
     if a.apply:
         with zipfile.ZipFile(a.pack) as z:
             apply(z, out)

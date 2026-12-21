@@ -25,6 +25,12 @@ NXC 1.3 (2026-12-01): the fix off plays every level with no tape ("Fix off with 
   spoilt: the six payloads where the tape puts them, registers (but R), MMU and RAM banks 1-7 as the build's own
   loads (only the starts' own differences and dead stack below $8180 differ). Six negatives. Run in auto and in
   `make_nxc()`, which also checks the .nxc's real fix-off pages.
+- The between-level pictures come from the loaded files. Each level's second file ($8520) holds its intro picture
+  and text. Blanking any other file leaves the intro screen as it was. `intro_screen()` runs the game 250 frames
+  after the fix off's load (IM 2 every 69,888 T, ROM writes dropped as on the machine; the game writes $0000 at
+  $9E81). For levels 2-5 the screen has settled by frame 200 and must equal INTRO_MD5. A negative per level blanks
+  that file's spans in the tape banks, and the screen must change (by 4,515-5,347 bytes). The level 1 restart's screen
+  keeps animating, so it is not pinned.
 - JNext, fix off (plain .nex from `nxc.py --original`): attract mode, keys, level 1 played; a forced level end (the
   handler's JP turned to $AC28, the game's own goals-done path, at frame 5000) loaded level 2's six files through the
   stub at frame 5001 (12 reader calls, no ROM loader); the mall intro and play followed.
@@ -240,6 +246,11 @@ scrolls; no figure left behind after a screen change; music unchanged; Enhanced:
   The single build switches both together before the new level starts.
 - [local: this game's tape start] TAP1 drops tape bytes in runs under 16, a whole file when the file is that short:
   level 3's one-byte sixth file. Check the fix off's tape banks against every payload, not only the long ones.
+- [local: this game's tape start] Equal loads do not prove the screens between levels: run the game past each load
+  (IM 2 per frame, ROM writes dropped as the machine does) and pin the settled intro screen, with the file blanked as negative.
+
+## Lesson use
+- [none: the intro-screen checks read no shared lesson]
 
 ## Friction
 - reuse: [local: this game's module] Heartland's hook runner, model and report shape (that branch is not merged).

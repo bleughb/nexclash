@@ -144,9 +144,8 @@ What v2 adds:
   $34 write also moves the PATTERN pointer (bit 7 = +128 bytes), so finish a pattern upload before
   selecting the next sprite. Same demo uploads patterns with an unrolled OUTINB (DUP 128: 16 T/byte
   vs OTIR 21 T/byte, B untouched).
-- Mercenary Next (Mike Dailly, github.com/mikedailly/MercenaryDisassembly, 2025): a 48K game
-  disassembled with SkoolKit (sna2skool -c ctl) whose line draw is patched to Layer 2 - the closest
-  published relative of nexclash. Techniques:
+- A 48K game disassembled with SkoolKit (sna2skool -c ctl) whose line draw is patched to Layer 2
+  (the same shape of work as nexclash). Techniques:
   * Runtime-switchable patches: a table of (site, hook, 3 saved original bytes); Apply writes
     JP hook at each site, Remove puts the saved bytes back, and the key G toggles enhanced <->
     original (plus CPU 14 <-> 3.5 MHz) while playing. One .nex gives a live hardware A/B
@@ -318,8 +317,8 @@ What v2 adds:
   Rainbow tile budget (games/rainbow_islands.md Open 1). Stencil mode ($68 bit 0): pixel = ULA AND
   tilemap colour, transparent if either is. Tilemap transparency $4C is compared before the
   palette offset (soft reset $0F; our setups write 0).
-- Hardware ground truth: github.com/MrKWatkins/ZXSpectrumNextTests (Ped7g's Next test suite, .snx
-  per test with board photos + emulator screenshots, 2026-10-20). Run the matching test before
+- Hardware ground truth: a public Next hardware test suite (one test program per feature, with board
+  photos + emulator screenshots, 2026-10-20). Run the matching test before
   trusting an emulator for a feature. Results that bear on us:
   * Copper: CSpect 2.11.1 and ZEsarUX 8.0 BAD, MAME 0.282 OK, board core 3.01.05 OK. Copper WAIT
     compares the horizontal position as >= on the current line: a WAIT for an h already passed ON
@@ -386,7 +385,7 @@ Stills: `patch.copper-palette-bands` (a 320x256 x 256 picture needs no Copper), 
 Read from the source of the projects listed in 2.9 (licence, what was read, reviews of their code
 before reuse). NONE of them was run by us: a figure from their comments is marked as theirs, a cost
 "by 1.0b" is our board figure applied to their code. The source is named first in each bullet.
-Section 1 cites other projects too (Mercenary Next, Happy Next Year, em00k's ring-buffer scroller,
+Section 1 cites other projects too (Happy Next Year, em00k's ring-buffer scroller,
 Ped7g's test suite) where a technique there is mostly about one Next feature.
 
 ### 2.1 Copper

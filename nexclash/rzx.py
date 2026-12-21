@@ -83,6 +83,13 @@ def selfcheck():
         write_rzx(other, [(bytes(z80), [(10, [])]), (bytes(z80), [(10, [])])], creator='Fuse')
         if autosave_snapshots(other) != 1:
             bad.append('emulator autosave not counted')
+    # A175: keyboard / Kempston reads -> keys; one half-row names keys, several rows at once do not
+    if keys_of_read(0x7FFE, 0xFE) != {'SPACE'} or keys_of_read(0xFEFE, 0xFC) != {'CAPS', 'Z'} or keys_of_read(0x00FE, 0xFE) \
+            or keys_of_read(0x7FFF, 0xFE) or keys_of_read(0x001F, 0x10) != {'K:FIRE'} or keys_of_read(0x001F, 0xFF):
+        bad.append('start keys: port reads decoded wrongly')
+    got = key_schedule([(5, {'SPACE'}), (6, {'SPACE'}), (8, {'SPACE'}), (20, {'Q', 'CAPS'}), (40, {'N'})])
+    if got != '5-8:SPACE; 20:CAPS+Q; 40:N':
+        bad.append('start keys: schedule %r' % got)
     return bad
 
 
@@ -176,6 +183,62 @@ def _replay(path, on_frame=None, stop=None):
     return ctx, blocks
 
 
+# --- start keys (A175): what a recording pressed, read back from its port readings
+ROW_KEYS = {0xFE: ('CAPS', 'Z', 'X', 'C', 'V'), 0xFD: ('A', 'S', 'D', 'F', 'G'), 0xFB: ('Q', 'W', 'E', 'R', 'T'),
+            0xF7: ('1', '2', '3', '4', '5'), 0xEF: ('0', '9', '8', '7', '6'), 0xDF: ('P', 'O', 'I', 'U', 'Y'),
+            0xBF: ('ENTER', 'L', 'K', 'J', 'H'), 0x7F: ('SPACE', 'SYM', 'M', 'N', 'B')}
+KEMPSTON_BITS = ('K:RIGHT', 'K:LEFT', 'K:DOWN', 'K:UP', 'K:FIRE')
+
+
+def keys_of_read(port, value):
+    """One IN -> the keys it shows pressed (a set; empty when none or when the read can not name a key). A keyboard read
+    (even port) names keys only when its high byte selects ONE half-row; several rows at once say 'a key', not which.
+    Kempston (low byte 0x1F): bits 0-4 high."""
+    if port & 0xFF == 0x1F:
+        return {k for b, k in enumerate(KEMPSTON_BITS) if value != 0xFF and value >> b & 1}
+    if port & 1 or (port >> 8) not in ROW_KEYS:
+        return set()
+    return {k for b, k in enumerate(ROW_KEYS[port >> 8]) if not value >> b & 1}
+
+
+def key_schedule(frames, gap=2):
+    """[(frame, set of keys)] in frame order -> 'a-b:K1+K2; ...' (simrun.parse_keys format, frames 0-based, inclusive).
+    The same keys again within `gap` frames are one press (frames where the game read no keyboard say nothing)."""
+    out, cur = [], None
+    for f, ks in frames:
+        k = '+'.join(sorted(ks))
+        if cur and cur[2] == k and f <= cur[1] + 1 + gap:
+            cur[1] = f
+        else:
+            if cur and cur[2]:
+                out.append(cur)
+            cur = [f, f, k]
+    if cur and cur[2]:
+        out.append(cur)
+    return '; '.join('%d-%d:%s' % (a, b, k) if b != a else '%d:%s' % (a, k) for a, b, k in out)
+
+
+def start_keys(path, stop=3000):
+    """The keys a recording pressed in its first `stop` frames, as a start schedule (simrun.parse_keys format), from the
+    port readings the replay feeds to keyboard and Kempston INs. -> (schedule, frames replayed)."""
+    import skoolkit.rzxplay as rp
+    per = {}
+    old = rp.RZXTracer.read_port
+
+    def read_port(self, registers, port):
+        v = old(self, registers, port)
+        ks = keys_of_read(port, v)
+        if ks:
+            per.setdefault(self.context.frame_count, set()).update(ks)
+        return v
+    rp.RZXTracer.read_port = read_port
+    try:
+        ctx, _ = _replay(path, stop=stop)
+    finally:
+        rp.RZXTracer.read_port = old
+    return key_schedule(sorted(per.items())), ctx.frame_count
+
+
 def scan(path, on_frame):
     """Call on_frame(frame, memory) after every frame of the whole recording; -> frames replayed.
     Raises SkoolKitError (with the frame) where the recording desyncs."""
@@ -251,3 +314,14 @@ def trace(path, pcs, on_pc, stop=None, rom=None, on_frame_end=None):
     finally:
         _hk.__exit__()
     return ctx.frame_count, err
+
+
+if __name__ == '__main__':
+    import sys
+    a = sys.argv[1:]
+    if len(a) >= 2 and a[0] == 'keys':      # python -m nexclash.rzx keys REC.rzx [--stop N]
+        sched, n = start_keys(a[1], int(a[a.index('--stop') + 1]) if '--stop' in a else 3000)
+        print('start keys (frames 0-%d): %s' % (n - 1, sched or 'none read'))
+        print('(as a key schedule: --keys "%s"; the game\'s reads, not the person\'s exact presses)' % sched)
+    else:
+        sys.exit('usage: python -m nexclash.rzx keys REC.rzx [--stop N]')

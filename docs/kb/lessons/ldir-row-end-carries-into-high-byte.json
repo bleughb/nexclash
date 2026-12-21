@@ -1,0 +1,18 @@
+{
+ "id": "lesson.ldir-row-end-carries-into-high-byte",
+ "kind": "pitfall",
+ "claim": "LDIR or LDI over the last bytes of a 256-byte row carries into the high byte of DE or HL; a loop that then steps E back and does INC D lands two lines on. Keep DE across the copy, or step with INC E.",
+ "evidence": [
+  {
+   "game": "games/back_to_skool.md",
+   "text": "The shared Skool layer's update_cell copied a painted cell with LDIR then E - 8, INC D: in ring column 31 (x = 248) every line went two lines down, the cell kept its old overlay; found by the Layer 2 model check at map column 31, fixed with PUSH DE / POP DE.",
+   "quote": "in ring column 31 the LDIR carried into D",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": ["LDIR", "LDI", "carry", "high byte", "Layer 2", "column", "row end", "copy"],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

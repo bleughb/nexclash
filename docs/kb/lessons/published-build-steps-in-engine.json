@@ -32,6 +32,12 @@
    "text": "The Enhanced build and the loading screen ran after auto in the run folder; moved into the engine.",
    "quote": "Moved into the engine from the run folder, where they ran after `auto`: the Enhanced build (work/final2.py:",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/game_over.md",
+   "text": "The default lists zero banks up to Enhanced's top page; the constant for a build without the sets (83) was above the sets' real top (75), so main's default differed from the published one by four empty banks. It is 75 now, and the default builds without the sets.",
+   "quote": "The default lists zero banks up to Enhanced's top page; the constant for a build without the sets (83) was",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",

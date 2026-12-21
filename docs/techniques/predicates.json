@@ -184,5 +184,13 @@
     "evaluation": "manual",
     "survey_field": null,
     "probe": "tools/probes/rzx_census.py at the OUT's PC with an A capture; list value changes per call (Inferno: copier 97C5 replays the A700 buffer)"
+  },
+  "mem.reader_walks_changed_bytes": {
+    "means": "a game reader whose address is not a screen address (random routine, checksum, generic memory walk) reads bytes the build changes, and its result feeds play",
+    "true_when": "over the whole recording one reader PC hits ROM, screen and RAM, and some hits are patched bytes, alt-ROM bytes or cells whose painting is removed",
+    "false_when": "no reader outside the plotters' own read-modify-write reaches a changed byte in scope (unreached paths listed as unknowns)",
+    "evaluation": "manual",
+    "survey_field": null,
+    "probe": "scan GAME.z80 --rzx R --range 0x0000-0x3FFF --range 0x4000-0x5AFF --range 0x5B00-0xFFFF --writers over the whole recording, then classify each walker's hits against the build's changes (patch.virtual-read)"
   }
 }

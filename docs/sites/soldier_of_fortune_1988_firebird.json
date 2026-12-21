@@ -1,0 +1,31 @@
+{
+ "game": "soldier_of_fortune_1988_firebird",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {"name": "main.loop", "addr": "0xA146", "bytes": "310000cd5fa2", "mask": "ffffffff0000", "note": "frame loop head: LD SP,0 / CALL frame wait; not patched (reference)"},
+  {"name": "frame.wait", "addr": "0xA25F", "bytes": "af32b9c43efeed47", "mask": "ff0000ffffffffff", "note": "clears the frame flag, sets I=0xFE and waits with interrupts on; not patched (pace reference)"},
+  {"name": "irq.vector", "kind": "data", "addr": "0xFDFD", "bytes": "c323a2fd", "mask": "ffffffff", "note": "IM 2 vector target: JP to the handler; the build leaves the vector bytes as the game has them"},
+  {"name": "irq.handler", "addr": "0xA223", "bytes": "f53e3fed473e0132b9c4f1c9", "mask": "ffffffffffffff0000ffffff", "note": "IM 2 handler: sets I=0x3F and the frame flag, returns with interrupts off (RET, no EI); not patched"},
+  {"name": "local.scene.entry", "addr": "0xD431", "bytes": "ed7390db3e03327a", "mask": "ffff0000ffffff00", "note": "scenery renderer (stack-write tile rows, figures dispatched between rows); planned: JP to the frame-start hook (hide last frame's figure sprites)"},
+  {"name": "local.list.next", "addr": "0xC9FA", "bytes": "2a81cc7ea72823", "mask": "ff0000ffffffff", "note": "figure list loop head (every plot returns here); planned: JP to the figure-end hook (diff the window, show the sprite)"},
+  {"name": "local.list.dispatch", "addr": "0xCA1E", "bytes": "ed7381ccdde9", "mask": "ffff0000ffff", "note": "stores the list pointer (SP) and JP (IX) to the entry's plotter; planned: JP to the figure-start hook (save the window), no stack use"},
+  {"name": "plotter.entry", "addr": "0xCA2F", "bytes": "01040ced437dcc", "mask": "ffffffffff0000", "note": "clipped XOR plotter (unrolled rows, self-modified JP (IY) traps); not patched"},
+  {"name": "local.plot4.entry", "addr": "0xCD15", "bytes": "0100043a7ccc", "mask": "ffffffff0000", "note": "4-byte-wide XOR plotter (graphics popped from SP); not patched"},
+  {"name": "plotter.write", "addr": "0xCB16", "bytes": "1aae1223", "mask": "ffffffff", "note": "clipped plotter's first XOR store: LD A,(DE) / XOR (HL) / LD (DE),A"},
+  {"name": "local.plot4.write", "addr": "0xCD6D", "bytes": "1aad121c", "mask": "ffffffff", "note": "4-wide plotter's first XOR store: LD A,(DE) / XOR L / LD (DE),A"},
+  {"name": "attr.writer", "addr": "0xCAEF", "bytes": "7a0f0f0fe603f658", "mask": "ffffffffffffffff", "note": "clipped plotter's figure-cell colour: D = 0x58 | row bits; the OR operand (last byte) is patched to 0x18 in the sprite build (the fill stores land in ROM: cells not painted)"},
+  {"name": "local.attr.fill", "addr": "0xCAFF", "bytes": "453e45121c10fa", "mask": "ffff00ffffffff", "note": "clipped plotter's colour fill loop; the LD A,n operand is self-modified (colour from the list entry)"},
+  {"name": "local.attr.writer4", "addr": "0xCD42", "bytes": "7a0f0f0fe603f658", "mask": "ffffffffffffffff", "note": "4-wide plotter's figure-cell colour: D = 0x58 | row bits; OR operand patched to 0x18 (fill stores land in ROM)"},
+  {"name": "local.attr.fill4", "addr": "0xCD4B", "bytes": "3e45121c121c121c12", "mask": "ff00ffffffffffff00", "note": "4-wide plotter's colour fill; operand and the 4th store are self-modified (0x00 or 0x12)"},
+  {"name": "screen.clear", "addr": "0xEAEC", "bytes": "3e47210040010018", "mask": "ffffffffffffffff", "note": "clears pixels then attributes (LDIR); planned: hide-type hook (all figure sprites hidden)"},
+  {"name": "local.screen.save", "addr": "0xA887", "bytes": "afcd5aa8210040", "mask": "ffff0000ffffff", "note": "run-length packs the whole screen into a work buffer (display only, restored by its unpacker); not patched"},
+  {"name": "local.clear.pixels", "addr": "0xEAEE", "bytes": "2100400100187554", "mask": "ffffffffffffffff", "note": "the clear's pixel part, also CALLed on its own (three callers with their own A); planned: JP to the clear hook (hide all figure sprites)"},
+  {"name": "local.text.cell", "addr": "0xC2FD", "bytes": "ed5b2bc30608", "mask": "ffffffffffff", "note": "text printer's cell address load (8 font rows follow, LD (DE),A at +7, INC D); hooked: JP to the text-cut hook (figure pixels the cell overwrites leave the sprites)"},
+  {"name": "local.var.list_ptr", "kind": "value", "value": "0xCC81", "note": "figure list pointer: the operand of LD HL,(nn) at local.list.next and of LD (nn),SP at local.list.dispatch (the engine checks both)"},
+  {"name": "local.var.fig_attr", "kind": "value", "value": "0xCC7C", "note": "the dispatched entry's colour byte (bit 7 a plotter flag): both plotters read it with AND 127 into their fill operand (the engine checks the LD A,(nn) operands)"},
+  {"name": "local.var.text_pos", "kind": "value", "value": "0xC32B", "note": "the text printer's screen address: the operand of LD DE,(nn) at local.text.cell (the engine checks it)"},
+  {"name": "local.var.scene_sp", "kind": "value", "value": "0xDB90", "note": "where the renderer keeps the caller's SP: the operand of LD (nn),SP at local.scene.entry (the engine checks it)"}
+ ]
+}

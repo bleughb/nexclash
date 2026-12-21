@@ -28,8 +28,9 @@
 
 ## Use / do not use
 Leave the plotter writing the ULA as the original; put sprites exactly on each figure's ink, in
-front. Use when figures go in front and gameplay may read XOR figure pixels (the ULA is unchanged); masked plots too, each
-sprite covering the whole mask opaque. Not when figures go behind scenery (the hole shows).
+front. Use when figures go in front and gameplay may read XOR figure pixels (the ULA is unchanged). Each sprite is opaque
+over the whole mask (default: paper inside the outline in paper colour, later-drawn in front); see-through only
+as the original shows (A1 `See-through: yes: <evidence>`). Not when figures go behind scenery (the hole shows).
 
 **Assumptions.** Figure pixels change only by their own plots, or every other writer is hooked.
 
@@ -37,10 +38,10 @@ sprite covering the whole mask opaque. Not when figures go behind scenery (the h
 
 ## Recognise
 - XOR figures logic may read, wanted in front (Fireman).
-- Every ULA pixel off the clean scenery is figure ink under its own sprite: picture = scenery +
-  sprites; the sprite covers the XOR hole where a figure crosses scenery ink.
+- Picture = scenery + sprites: the sprite covers the XOR hole where a figure crosses scenery ink.
 - Figure-cell attribute painting usually causes the clash: remove it if no logic reads those
-  attributes (Fireman: 0xBCDF LD (IX+0),A NOPed, value dead), else patch.attribute-shadow.
+  attributes (Fireman: 0xBCDF LD (IX+0),A NOPed, value dead), else patch.attribute-shadow
+  (a memory-walking reader: patch.virtual-read).
 - No object table (compiled BASIC, Cauldron): key = (graphic, x, y, rows, width); a plot toggles it.
 
 ## Probe and stop
@@ -48,7 +49,8 @@ sprite covering the whole mask opaque. Not when figures go behind scenery (the h
 2. `design.figures_in_front` from the stage-1 answer.
 3. Attribute readers in scope before removing figure-cell painting.
 4. `cost GAME.z80 --rzx R --at PLOTTER`: long plots need patch.display-atomic-switch.
-Stop when the requirements are settled and no attribute write to be removed has a reader.
+5. Plots a pass (`tools/probes/rzx_census.py`): one = redraw ends sprites.
+Stop when settled and no removed attribute write has a reader.
 
 ## Contract
 - State: the ULA bitmap identical to the original at every moment; attributes differ only where

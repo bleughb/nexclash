@@ -140,18 +140,18 @@
  },
  "checked": {
   "deps": {
-   "asm/double_dragon_hooks.asm": "0fd13b9824a2407f",
+   "asm/double_dragon_hooks.asm": "f721cd8d7014872e",
    "asm/lib/hlib_commit.asm": "c696d3eee26ec9a4",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/double_dragon.json": "f629336e0ac18df3",
+   "docs/profiles/double_dragon.json": "26c3a4c55a2da830",
    "nexclash/analyse.py": "6f5b53f1eef456ac",
    "nexclash/build.py": "e632a2f1f49c8be6",
    "nexclash/buildcore.py": "f3592850f826ca7c",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "cadc6d97da34b4de",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "131ac1afb4a69d6b",
+   "nexclash/detectors.py": "eaa0280d4b346ff3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -159,11 +159,11 @@
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
-   "nexclash/double_dragon.py": "641638414b8e76bd",
-   "nexclash/double_dragon_verify.py": "cd72ecb35148a915",
+   "nexclash/double_dragon.py": "1179f325eba01e35",
+   "nexclash/double_dragon_verify.py": "bfcc2bb9913e082f",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "6b770bafdbee3e54",
-   "nexclash/footprint.py": "2ccdf193f21fc940",
+   "nexclash/engines.py": "bcaf7f91068828a3",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
    "nexclash/hooklib.py": "2c99cebaa18a206a",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -171,11 +171,13 @@
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "cf24ab6bc28431b9",
    "nexclash/manualskip.py": "de5c11a493d098e1",
-   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/next128mem.py": "27ae968ad378dfa4",
+   "nexclash/nextboot.py": "912853249d98276f",
    "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxb.py": "a0b313fdba9ccedd",
    "nexclash/nxc.py": "43be8b1d79bd8b09",
-   "nexclash/nxcout.py": "f61f48519197e661",
-   "nexclash/nxcr.py": "1a1ce7a019d3357e",
+   "nexclash/nxcout.py": "f2b8be948a6d8788",
+   "nexclash/nxcr.py": "e4633bbdc831bd28",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
@@ -204,8 +206,9 @@
    "rom": "sinclair",
    "dispatch": "3308e8dbe57ed885"
   },
-  "date": "2026-12-13",
-  "accepted": "double_dragon"
+  "date": "2026-12-19",
+  "accepted": "double_dragon",
+  "via": "row"
  },
  "verified": {
   "deps": {
@@ -252,5 +255,34 @@
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-29",
+   "machine": "KS3",
+   "text": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-11-28",
+    "build": "db4bc831a4bf171efbf59ba1801775f7",
+    "note": "the record's own build",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-29",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good"
+    }
+   }
+  ]
  }
 }

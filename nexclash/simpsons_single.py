@@ -463,15 +463,79 @@ def _off_mem(start, pages):
                 if hasattr(nxc.snapshot_of(bytes(start), nxc.KIND_Z80), 'port7ffd') else 7)
 
 
+INTRO_FRAMES = 250                  # a level's intro is drawn and still by frame ~200 after $8236
+INTRO_PART = 2                      # the level's second file ($8520, bank 2) holds the intro picture and text
+INTRO_MD5 = {2: 'e810f109f6a975da2fd6a241da931b8c', 3: 'a25016ef0da6f83325581838cbe89b32',
+             4: '594d069fdcd2dc443c08caef62d8ec24', 5: '7323bd66a783460eb802e0048f7fa431'}
+
+
+class _PlayMem(_Mem):
+    """_Mem that drops writes to the ROM once the game runs, as the machine does (the game writes $0000 at $9E81)."""
+    play = False
+
+    def __setitem__(self, a, v):
+        if not (self.play and self.mmu[a >> 13] == 0xFF):
+            _Mem.__setitem__(self, a, v)
+
+
+def intro_screen(start, pages, level, frames=INTRO_FRAMES):
+    """The fix off's next-level load of `level` ($8190, carry clear, from level - 1) on start + pages, then the game
+    from $8236 for `frames` frames (an IM 2 interrupt each 69,888 T, I and IM the start's), no tape. -> the shown
+    screen's 6,912 bytes (bank 7 when 7FFD bit 3 is set, else bank 5)."""
+    from skoolkit.simutils import F, PC, T, IFF, IM, I
+    from . import z80n
+    from .sk import _rw_simulator
+    m0 = _off_mem(start, pages)
+    m = _PlayMem.__new__(_PlayMem)
+    m.__dict__.update(m0.__dict__)
+    m[0x8208] = 0x82
+    m[0x81A3] = level - 1
+    sim = _rw_simulator()(m, {})
+    sim.set_tracer(m)
+    R = sim.registers
+    R[F], R[PC], R[I], R[IM] = 0, RELOAD, start[10], start[29] & 3
+    z80n.install(sim, m.nextreg)
+    ops = sim.opcodes
+    frame, due = 0, None
+    while frame < frames:
+        p = R[PC]
+        if p == LOADED and due is None:
+            m.play, due = True, R[T] + 69888
+        if p < 0x4000 and m.mmu[p >> 13] == 0xFF:
+            raise _Wait('ROM at 0x%04X%s' % (p, '' if m.play else ': waits for the tape'))
+        ops[m[p]]()
+        if due is not None and R[T] >= due:
+            due += 69888
+            frame += 1
+            if R[IFF]:
+                sim.accept_interrupt(R, m, p)
+        elif due is None and R[T] > 400_000_000:
+            raise _Wait('the load never reaches $8236')
+    return m.bank(7 if m.port & 8 else 5)[:0x1B00]
+
+
+def _blank_file(pages, directory, level, part):
+    """pages with the bytes the reader takes for file simp-<level><part> zeroed (its directory spans)."""
+    out = {p: bytearray(v) for p, v in pages.items()}
+    r = ((level - 1) * 6 + part - 1) * 32
+    for s in range(r + 17, r + 32, 5):
+        page, offset, count = struct.unpack_from('<BHH', directory, s)
+        if page:
+            out[page][offset:offset + count] = bytes(count)
+    return {p: bytes(v) for p, v in out.items()}
+
+
 def delivery_tests(start, tapes, build=None, neg=True, pages=None):
     """The fix off's loads (start: the tape start, .z80 bytes or path; tapes: the Ocean TAP, or a list of it; pages: the
     tape banks the fix off gets, default as TAP1 leaves them) against the build's (its .nex, default simpsons_sprites.nex
     beside a start path: the reader in its alternate ROM): LOAD_CHAIN, levels 2-5, a restart in level 1 and level 2
     again, each from $8190 to $8236 with $8208 spoilt. Each load: the 6 payloads where the tape puts them, registers
-    (but R) and MMU as the build's, and RAM banks 1-7 as the build's wherever the two starts agreed. Negatives: the
-    original start waits for the tape; no $8208 restore loads the wrong files; an empty directory never ends; a
-    directory one page off loads other bytes; the one-byte file read from the tape banks is missing (TAP1 leaves it
-    out); slot 1 left on bank 0 differs from the build. -> Counter, '!' = failed."""
+    (but R) and MMU as the build's, and RAM banks 1-7 as the build's wherever the two starts agreed. The screen: for
+    levels 2-5 the game then runs INTRO_FRAMES frames and shows the level's intro picture and text as the tape's
+    (INTRO_MD5). Negatives: the original start waits for the tape; no $8208 restore loads the wrong files; an empty
+    directory never ends; a directory one page off loads other bytes; the one-byte file read from the tape banks is
+    missing (TAP1 leaves it out); slot 1 left on bank 0 differs from the build; for each of levels 2-5, its intro file
+    (part INTRO_PART) blanked in the tape banks changes the intro screen. -> Counter, '!' = failed."""
     from collections import Counter
     from skoolkit.simutils import F
     from . import nxc as _n
@@ -519,6 +583,15 @@ def delivery_tests(start, tapes, build=None, neg=True, pages=None):
         res['MMU %s / build %s !' % (m.mmu, bld.mmu)] += 1
     else:
         res["delivery MMU and 7FFD = the build's"] += 1
+    shots = {}
+    for level, want in INTRO_MD5.items():          # the between-level picture and text come from the loaded files
+        try:
+            shots[level] = intro_screen(start, pages, level)
+            ok = hashlib.md5(shots[level]).hexdigest() == want
+        except _Wait as e:
+            ok, shots[level] = False, str(e)
+        res["delivery level %d intro screen = the tape's (%d frames after the load)" % (level, INTRO_FRAMES)
+            + ('' if ok else ' !')] += 1
     if not neg:
         return res
 
@@ -552,6 +625,13 @@ def delivery_tests(start, tapes, build=None, neg=True, pages=None):
         'a directory one page off loads other bytes': caught(with_dir(off_page)),
         'the short file read from the tape banks is missing': caught(with_dir(tdir)),
         'slot 1 left on bank 0 differs from the build': caught(with_stub(unmap=False))}
+    for level in INTRO_MD5:                         # a screen-level negative: the intro file left out changes the intro
+        try:
+            blank = intro_screen(start, _blank_file(pages, tdir, level, INTRO_PART), level)
+        except _Wait:
+            blank = None
+        negs['level %d intro file simp-%d%d blanked changes the intro screen' % (level, level, INTRO_PART)] = \
+            blank != shots[level] and isinstance(shots[level], bytes)
     for k, v in negs.items():
         res['negative %s' % k + ('' if v else ' !')] += 1
     return res

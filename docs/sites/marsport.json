@@ -1,0 +1,137 @@
+{
+ "game": "Marsport (48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "copier.entry",
+   "addr": "0x7C9F",
+   "bytes": "010009d5eda0",
+   "mask": "ffffffffffff",
+   "note": "the back-buffer copier: LD BC,0x0900, then 32 LDI a pixel line (34-byte buffer lines, 2 padding bytes skipped), A character rows; not patched"
+  },
+  {
+   "name": "local.copy.commit",
+   "addr": "0x7D23",
+   "bytes": "cd9f7cc92323",
+   "mask": "ffffffffffff",
+   "note": "the show routine's second copier call (CALL copier.entry, rows 8-9), the end of a full copy. Patched: CALL to the commit stub, which runs the copier, then shows the recorded figures as sprites"
+  },
+  {
+   "name": "local.show",
+   "addr": "0x7CF3",
+   "bytes": "2182bdcb6620",
+   "mask": "ffffffffffff",
+   "note": "the show routine: LD HL,flags (bit 4 set = the wipe path, partial copies). Patched: JP to the show stub, which hides every sprite on the wipe path, then does the LD HL and goes on at +3"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xB288",
+   "bytes": "dde53287b2cb",
+   "mask": "ffffffffffff",
+   "note": "the object drawer: PUSH IX; A = mode (0: masked, saved to the save list; 2: masked, saved once; 1: opaque; 3: none); not patched"
+  },
+  {
+   "name": "local.object.aligned",
+   "addr": "0xB3F2",
+   "bytes": "ed4b8ac5ed5b",
+   "mask": "ffffffffffff",
+   "note": "the drawer's byte-aligned masked loop: LD BC,(size) (C rows, B bytes a row); HL = buffer address, the data pointer on the stack, the mask in (mask ptr). Patched: JP to the record stub, which does the LD BC and goes on at +4"
+  },
+  {
+   "name": "local.object.half",
+   "addr": "0xB424",
+   "bytes": "ed4b8ac5ebd9",
+   "mask": "ffffffffffff",
+   "note": "the drawer's half-cell masked loop (4-pixel shift, RRD/RLD): LD BC,(size). Patched: JP to the record stub, which does the LD BC and goes on at +4"
+  },
+  {
+   "name": "local.player.draw",
+   "addr": "0xB0C1",
+   "bytes": "dd2a88c5ed4b",
+   "mask": "ffffffffffff",
+   "note": "the player drawer's masked loop: LD IX,(data ptr); DE = mask, HL = buffer address, contiguous rows. Patched: JP to the record stub, which does the LD IX and goes on at +4"
+  },
+  {
+   "name": "local.object.erase",
+   "addr": "0xB530",
+   "bytes": "21907e0e007e",
+   "mask": "ffffffffffff",
+   "note": "the object erase: LD HL,save list, walks it and puts the saved buffer bytes back. Patched: JP to the erase stub (the recorded objects dropped), which does the LD HL and goes on at +3"
+  },
+  {
+   "name": "local.player.restore",
+   "addr": "0xB0EA",
+   "bytes": "3af9afa7cc5d",
+   "mask": "ffffffffffff",
+   "note": "the player block restore: LD A,(flag), then copies 4 x 56 bytes back from the printer buffer. Patched: JP to the restore stub (the recorded player dropped), which does the LD A and goes on at +3"
+  },
+  {
+   "name": "local.var.size",
+   "kind": "value",
+   "value": "0xC58A",
+   "note": "the drawers' size word: rows (low), bytes a row (high)"
+  },
+  {
+   "name": "local.var.data",
+   "kind": "value",
+   "value": "0xC588",
+   "note": "the drawers' mask (objects) / data (player) pointer"
+  },
+  {
+   "name": "local.var.stride",
+   "kind": "value",
+   "value": "0xB284",
+   "note": "the object drawer's source row stride (self-stored in code space)"
+  },
+  {
+   "name": "local.var.clip",
+   "kind": "value",
+   "value": "0xB286",
+   "note": "the object drawer's clip flags: bit 0 left nibble from the byte before, bit 1 no right nibble"
+  },
+  {
+   "name": "local.var.mode",
+   "kind": "value",
+   "value": "0xB287",
+   "note": "the object drawer's mode byte (0 = drawn with a save-list entry)"
+  },
+  {
+   "name": "local.var.show",
+   "kind": "value",
+   "value": "0xBD82",
+   "note": "the show routine's flags: bit 4 = wipe path"
+  },
+  {
+   "name": "local.var.player",
+   "kind": "value",
+   "value": "0xAFF9",
+   "note": "the player restore's flag byte"
+  },
+  {
+   "name": "local.save.list",
+   "kind": "value",
+   "value": "0x7E90",
+   "note": "the save list: per figure buffer address, bytes a row, rows, the saved bytes; ends with a zero word"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0x5E69",
+   "note": "the back buffer's first shown byte: 80 pixel lines of 34 bytes (32 shown, 2 padding), the copier's source"
+  },
+  {
+   "name": "buffer.size",
+   "kind": "value",
+   "value": "0xAA0",
+   "note": "80 lines x 34 bytes"
+  },
+  {
+   "name": "scratch.area",
+   "kind": "value",
+   "value": "0x5D60",
+   "note": "the hook stubs (RAM: never read, written or run by the game or the ROM over the whole recording, and clear of the snapshot's BASIC line, workspace and calculator stack that the ROM uses before the USR: see games/marsport.md)"
+  }
+ ]
+}

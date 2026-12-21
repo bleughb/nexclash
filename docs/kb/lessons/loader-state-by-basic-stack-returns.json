@@ -1,0 +1,27 @@
+{
+ "id": "lesson.loader-state-by-basic-stack-returns",
+ "kind": "pitfall",
+ "claim": "FAILURE: A snapshot paused in the ROM's PAUSE got no loader warning because its loader had wiped its own BASIC program; the same state with the program kept warned. BASIC's statement returns on the stack show it either way.",
+ "limit": "Failure: judging a loader state by the program in memory alone. Warning: PC in the ROM, top stack words 1B76 1303. Probe: nexclash.py inspect. Fix: the inspection reads the stack returns too.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "A bulk batch: three snapshots at PC 0x1F3D with 1B76 1303 on the stack; two kept their BASIC program and warned, one had wiped it and printed no warning.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "loader snapshot",
+  "PAUSE",
+  "STMT-RET",
+  "BASIC stack",
+  "inspect"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A0"
+ ]
+}
