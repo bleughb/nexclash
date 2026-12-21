@@ -31,10 +31,10 @@ if ROOT not in sys.path:                 # run as a tool: the toolkit's own pack
 ANSWERS_KEY = 'Standing answers'
 # the A1 "always ask" items: the notes' `- Design asks:` word -> the answers file key that answers it
 ASKS = {'effects': 'Effects', 'see-through': 'See-through', 'outlines': 'Outlines', 'colour differs': 'Colour differs',
-        'colour none': 'Colour none', 'unconvertible': 'Unconvertible'}
+        'colour none': 'Colour none', 'unconvertible': 'Unconvertible', 'items': 'Items'}   # items: the owner's 2026-12-22 rule
 # A0 questions a standing answer may cover: the controls question (no key the machine tried did anything: the game's own
-# keys as the machine found them, no question) and what a conversion adds when no clash was measured (a "not suitable"
-# decision for that reason is rewritten as a conversion)
+# keys as the machine found them, no question) and what a conversion adds (a "not suitable" decision, no clash or no
+# moving figure, is rewritten as a conversion: any game can be improved, owner 2026-12-20)
 A0_KEYS = {'controls': 'Controls', 'conversion adds': 'Conversion adds'}
 # words in the Observations or the Patch plan that mean an ask the plan did not declare (read wide: a park is seen)
 # (see-through is no hint since 2026-12-21: solid inside the mask is the default, see-through only an explicit option)
@@ -1984,6 +1984,13 @@ def selfcheck():
     want(q and 'bullets' in q[0], 'an undeclared effect in the notes did not park: %r' % q)
     q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter and the bullets').replace('- Chosen', '- Design asks: none\n- Chosen'), a)
     want(q == [], 'an effect the keyed standing answer (Effects) covers parked: %r' % q)
+    p2 = os.path.join(t, 'answers_items.md')            # `Design asks: items` is answered by an `- Items:` line, else it parks
+    open(p2, 'w', encoding='utf-8').write('- Standing answers: 2026-12-19, defaults\n- Items: every item a sprite\n')
+    ai = read_answers(p2, ok)[0]
+    q, _ = questions(notes.replace('- Chosen', '- Design asks: items\n- Chosen'), ai)
+    q2, _ = questions(notes.replace('- Chosen', '- Design asks: items\n- Chosen'), bare)
+    want(ai['keys'].get('Items') == 'every item a sprite' and q == [] and q2 and q2[0].startswith('items'),
+         'the Items key read wrong: %r %r %r' % (ai['keys'], q, q2))
     for said in ('the game has no bullets', 'outline-free figures', 'without outlines or particles', 'card patch.outline-sprites',
                  '`outline`', 'a plotter. Rejected: patch.beam-chase (bullets drawn by the ULA)'):
         q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter; ' + said).replace('- Chosen', '- Design asks: none\n- Chosen'), a)
