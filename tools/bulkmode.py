@@ -815,7 +815,8 @@ class Layer(dict):
 
 class SpriteTap:
     """The sprite layer a build shows, from its writes: patterns (port 0x5B), attributes (port 0x57 after 0x303B, or NEXTREG
-    0x34-0x39 / 0x75-0x79), the first sprite palette (NEXTREG 0x43, 0x40, 0x41, 0x44) and the transparent index (0x4B).
+    0x34-0x39 / 0x75-0x79), the first sprite palette (NEXTREG 0x43, 0x40, 0x41, 0x44), the transparent index (0x4B) and the
+    clip window (NEXTREG 0x19, its index reset by 0x1C bit 1; hookdiff.clip_box: no pixel outside it is drawn).
     NEXTREG writes come from the Next model's log (st['nrlog']), read in order before each port write and at each moment.
     Anchor sprites only (no relative sprites, rotation or scaling); the ULA is drawn in the standard colours."""
 
@@ -826,6 +827,7 @@ class SpriteTap:
         self.sel34 = self.pal_i = self.pal_sel = 0
         self.pal9, self.half = [((i << 1) | (1 if i & 3 else 0)) for i in range(256)], None
         self.trans = 0xE3
+        self.clip, self.clipi = [0, 255, 0, 191], 0
 
     def read_port(self, regs, port):
         return self.inner.read_port(regs, port) if self.inner is not None else 0xFF
@@ -852,6 +854,11 @@ class SpriteTap:
                 self.pal_i, self.half = val, None
             elif reg == 0x4B:
                 self.trans = val
+            elif reg == 0x19:
+                self.clip[self.clipi] = val
+                self.clipi = (self.clipi + 1) & 3
+            elif reg == 0x1C and val & 2:
+                self.clipi = 0
             elif reg in (0x41, 0x44) and (self.pal_sel >> 4) & 7 == 2:      # the first sprite palette
                 if reg == 0x41:
                     self.pal9[self.pal_i] = (val << 1) | (1 if val & 3 else 0)
@@ -888,6 +895,8 @@ class SpriteTap:
         self.sync()
         if not self.st['nr'].get(0x15, 0) & 1:
             return {}
+        from nexclash.hookdiff import clip_box
+        cx1, cy1, cx2, cy2 = clip_box(self.clip, self.st['nr'].get(0x15, 0))
         out = Layer()
         for a in self.attr:
             if not a[3] & 0x80 or (a[3] & 0x40 and a[4] & 0xC0 == 0x40):
@@ -913,7 +922,7 @@ class SpriteTap:
                             continue
                         v = (v + off) & 0xFF
                     px, py = x + i - 32, y + j - 32
-                    if 0 <= px < 256 and 0 <= py < 192:
+                    if cx1 <= px <= cx2 and cy1 <= py <= cy2:
                         if (px, py) in out:
                             out.under.setdefault((px, py), []).append(out[(px, py)])
                         out[(px, py)] = _rgb9(self.pal9[v])
@@ -1808,6 +1817,21 @@ def selfcheck():
     st['nr'][0x15] = 1
     got = tap.layer()
     want(len(got) == 16 and set(got.values()) == {(255, 0, 0)} and (8, 8) in got, 'sprite tap layer wrong: %r' % sorted(got.items())[:3])
+    # ... through the clip window (NR 0x1C bit 1, then four NR 0x19 writes): a sprite outside it is not drawn; one inside it
+    # in a colour the original never shows still fails item f
+    st['nrlog'] += [(0x1C, 2), (0x19, 0), (0x19, 191), (0x19, 0), (0x19, 191)]
+    for v in (232, 40, 0, 0x80):                                  # sprite 1 at x 200 (the panel), past the window's x 191
+        tap.write_port(None, 0x57, v)
+    clipped = tap.layer()
+    want(set(clipped) == set(got) and not any(x_ >= 192 for x_, _ in clipped),
+         'sprite tap drew a sprite outside the clip window: %r' % sorted(p_ for p_ in clipped if p_[0] >= 192)[:3])
+    st['nrlog'] += [(0x1C, 2), (0x19, 0), (0x19, 255), (0x19, 0), (0x19, 191)]
+    want(any(x_ >= 192 for x_, _ in tap.layer()), 'the full clip window hid a sprite at x 200')
+    st['nrlog'] += [(0x1C, 2), (0x19, 0), (0x19, 191), (0x19, 0), (0x19, 191), (0x40, 0x05), (0x41, 0x1F)]
+    inside = tap.layer()                                          # sprite 0 inside the window, now #00FFFF (not shown by the original)
+    ishot = {'frame': 300, 'before_scr': blank, 'before_pic': looksbs.ula_picture(blank), 'after_scr': blank,
+             'after_pic': looksbs.draw_layer(looksbs.ula_picture(blank), inside), 'layer': inside}
+    want(inside and judge_items([ishot], 1.0, a)[0]['f'], 'a wrong colour inside the clip window passed item f: %r' % sorted(set(inside.values())))
     # pace in the emulator meter (128K, DMA): the profile from the pace inputs, the worst ratio, a fake meter, no emulator
     pr = emu_profile('5-9:2; 40-44:K:FIRE', ['K:LEFT', 'K:RIGHT'], '0x8950')
     want(pr['start'] == [[5, '2', 5], [40, 'K:FIRE', 5]] and pr['dirs'] == ['K:LEFT', 'K:RIGHT'] and pr['probe'] == '0x8950'
