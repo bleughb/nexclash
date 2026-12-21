@@ -124,7 +124,8 @@ class Patch:
             raise ValueError('hook exceeds the unused ROM range')
         page[ROM-0x2000:self.slot1[1]-0x2000] = code
         for block, label in [('timing', 'pace_start'), ('death', 'death_start'),
-                             ('title', 'title_start'), ('extra', 'extra_start')]:
+                             ('title', 'title_start'), ('player', 'player_start'),
+                             ('extra', 'extra_start')]:
             offset = self.syms[label] - 0x2000
             data = bytes.fromhex(h[block])
             page[offset:offset+len(data)] = data
@@ -439,6 +440,11 @@ class Oracle:
                     fail('duplicate tile', key)
                 actual[key] = data
         want = {key: data for key, data in self.tiles.items() if any(data)}
+        # A shown tile with no pixels displays nothing: the 1.1 outdoor player (ink 0) leaves such tiles.
+        empty = [key for key, data in actual.items() if not any(data)]
+        c['empty shown tiles'] = max(c['empty shown tiles'], len(empty))
+        for key in empty:
+            del actual[key]
         if actual != want:
             diff = [k for k in actual.keys() | want.keys() if actual.get(k) != want.get(k)]
             fail('sprite layer differs', (len(diff), diff[:4]))
@@ -675,7 +681,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 ix = r[8]*256+r[9]
                 ink = (10 if m[0xece1] == 0x62 else 8) if m[0x9649] == 44 else 15
                 if ret == 0x8b8f:
-                    ink = 15
+                    # 1.1: outdoors the native black player stays; no sprite pixels.
+                    ink = 0 if m[0x9649] == 44 else 15
                 if ret == 0x8843 and m[ix] == 0 and m[0x9649] != 44:
                     v = m[ix+9]
                     ink = (v & 7 | ((v >> 3) & 8)) if v & 7 else 8
