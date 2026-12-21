@@ -2,7 +2,7 @@
 ; Every game address is a SITE_* name (docs/sites/nether_earth.json).
 ; The game clears a 20 x 160 byte buffer, plots every map cell through one plotter (mask, graphic byte pairs,
 ; bottom row first) and copies the buffer to the screen window at 0x4021. The patch:
-; - e_fig1..4 (the figure callers of the plotter: view origin, marked cell, robot part, shot): the plot's position
+; - e_fig (the four figure callers of the plotter: view origin, marked cell, robot part, shot): the plot's position
 ;   is worked out as the plotter does, the figure becomes 16 x 16 sprites (4-bit: ink where graphic = 1, paper where
 ;   mask = 0 and graphic = 0, see-through elsewhere) in the hidden half, then the plotter runs with its store turned
 ;   into LD A,(DE) (same timing, same registers): the buffer keeps the scenery only;
@@ -27,6 +27,9 @@ P_SPR   EQU 0x5B        ; not-address: sprite pattern port (low byte)
 P_ATT   EQU 0x57        ; not-address: sprite attribute port (low byte)
 LD_A_DE EQU 0x1A        ; not-address: opcode LD A,(DE)
 LD_DE_A EQU 0x12        ; not-address: opcode LD (DE),A
+INT_LINE EQU 248        ; not-address: the frame interrupt's video line (NR 0x1E / 0x1F numbering, 48K timing)
+NLINES  EQU 312         ; not-address: video lines a 48K frame
+GUARD   EQU 44          ; not-address: lines the 28 MHz copy may take (61727 T / 8 / 224 = 34) + the commit + margin
 
 ; locals (IX + n)
 L_X     EQU 0           ; 2: screen x of the figure's left edge (signed)
@@ -50,7 +53,6 @@ L_SYB   EQU 8           ; colour count: screen y of the row
 L_ROWS  EQU 9           ; colour count: rows left
 L_SC0   EQU 10          ; colour count: screen column of the figure's first byte (signed)
 L_T0    EQU 13          ; colour count: 3 x (attribute, count), 13-18; attribute 0xFF = free
-S_C     EQU FRAME + 4   ; the class (e_figN put it in C, pushed by fig)
 S_E     EQU FRAME + 10  ; the caller's E, D, A (saved)
 S_D     EQU FRAME + 11
 S_A     EQU FRAME + 13
@@ -59,22 +61,9 @@ S_A     EQU FRAME + 13
         INCLUDE "lib/hlib_speed.asm"
 
         ORG 0x386E
-; ---- CALL plotter -> CALL e_figN (N = class) ----
-e_fig1: push af                 ; the speed and IFF word, filled at the end
-        push bc
-        ld c,0x10
-        jr fig
-e_fig2: push af                 ; the speed and IFF word, filled at the end
-        push bc
-        ld c,0x20
-        jr fig
-e_fig3: push af                 ; the speed and IFF word, filled at the end
-        push bc
-        ld c,0x30
-        jr fig
-e_fig4: push af                 ; the speed and IFF word, filled at the end
-        push bc
-        ld c,0x40
+; ---- CALL plotter -> CALL e_fig (the four figure callers) ----
+e_fig:  push af                 ; the speed and IFF word, filled at the end
+        push bc                 ; (the frame's layout: S_E, S_D, S_A)
 fig:    push af
         push de
         push hl
@@ -124,22 +113,57 @@ neg_store:
         ret
 
 ; ---- JP copier -> JP e_commit: the copy, then the hidden half shown and the shown half hidden ----
+; The game's copier (20 x 160 bytes of LDI, about 61700 T) runs at 28 MHz with the caller's interrupts (pace: it pays
+; for the figure hooks), except when the frame interrupt is due within its 28 MHz time (near_int): then at the caller's
+; speed, as the original, so the game's IM 2 handler (beeper music) never runs at 28 MHz. The copier sets A, F, B, C,
+; D, E, H, L itself; IX, IY are kept.
 e_commit:
-        call SITE_COPIER_ENTRY
+        HLIB_SPEED_IN_SP        ; the caller's speed word pushed, 28 MHz
+neg_fast:
+        call near_int           ; CF: the interrupt is near
+        jr nc,.go
+        pop af
+        push af
+        nextreg 0x07,a          ; the copy at the caller's speed
+.go:    call SITE_COPIER_ENTRY
         push af
         push bc
         push hl
         HLIB_IFF_DI
         push af
-        HLIB_SPEED_IN_SP
+        nextreg 0x07,3
 neg_commit:
         call commit
-        HLIB_SPEED_OUT_SP
+        ld hl,9
+        add hl,sp
+        ld a,(hl)               ; the caller's speed (the word under the saved registers)
+        nextreg 0x07,a
         pop af
         HLIB_IFF_EI
         pop hl
         pop bc
         pop af
+        inc sp
+        inc sp
+        ret
+
+; CF set when the frame interrupt (video line INT_LINE) is due within GUARD lines; A, F, B, C, D, E, H, L lost
+near_int:
+        ld a,0x1E
+        call rdreg              ; line MSB: 256 and on are past the interrupt (NC)
+        or a
+        ret nz
+        ld a,0x1F
+        call rdreg              ; line LSB
+        sub INT_LINE-GUARD
+        cp GUARD
+        ret
+
+; A = NextReg A's value; B, C lost
+rdreg:  ld bc,HW_PORT_NEXT_REG_SELECT
+        out (c),a
+        inc b
+        in a,(c)
         ret
 
 ; ---- JP over the screen clear's XOR A / OUT (254),A -> JP e_cls: the sprite layer off, then the clear ----
@@ -150,11 +174,8 @@ neg_cls:
         out (0xFE),a
         jp SITE_LOCAL_SCREEN_CLS + 3
 
-commit: ld bc,HW_PORT_NEXT_REG_SELECT
-        ld a,NR_USER
-        out (c),a
-        inc b
-        in a,(c)
+commit: ld a,NR_USER
+        call rdreg
         ld c,a
         and 0x7F
         ld h,a                  ; H = sprites made
@@ -193,7 +214,8 @@ commit: ld bc,HW_PORT_NEXT_REG_SELECT
         xor 64
         rlca                    ; the half just hidden takes the next plots; count 0
         nextreg NR_USER,a
-        nextreg 0x15,0x41       ; sprites on (a screen clear turned them off)
+neg_dep:
+        nextreg 0x15,0x41       ; sprites on (a screen clear turned them off), sprite 127 on top: later plots in front
         ret
 
 ; ---- one figure: its sprites in the hidden half (IX = the frame) ----
@@ -264,11 +286,8 @@ fig_make:
         ld (ix+L_Y),l
         ld (ix+L_Y+1),h
         call colour
-        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,NR_USER
-        out (c),a
-        inc b
-        in a,(c)
+        call rdreg
         ld c,a
         and 0x7F
         ld (ix+L_N),a
@@ -577,7 +596,7 @@ do_pair: ld a,c
         jr nc,.z
         ld a,(ix+L_PAL)
         and 7
-        add a,2
+.neg_ol: add a,2                 ; (the build without outlines: XOR A / NOP, the surround left see-through)
         ld b,a                  ; B = the paper pixels' pattern value (low nibble)
         rlca
         rlca
@@ -595,17 +614,15 @@ do_pair: ld a,c
         jr z,.pap               ; mask 0, graphic 0: all paper
         inc a
         jr nz,.px               ; mask FF, graphic 0: nothing shows
-.z:     xor a
-        REPT 4
+.z:
+.neg_st: xor a                   ; nothing of the figure: see-through
+.o4:    REPT 4
         out (P_SPR),a
         ENDR
         ret
 .pap:   ld a,c
         or b
-        REPT 4
-        out (P_SPR),a
-        ENDR
-        ret
+        jr .o4
 .px:    REPT 4
         xor a
         sla e

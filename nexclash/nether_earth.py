@@ -12,7 +12,7 @@ import collections
 import json
 import os
 
-from . import hwaddr, runchecks, sitetable, visiblecheck
+from . import figoutline, hwaddr, runchecks, sitetable, visiblecheck
 
 T = sitetable.load('nether_earth')
 S = T.site
@@ -36,13 +36,15 @@ BUF = S('buffer.base')
 BUF_END = BUF + 20 * WIN
 TAIL_ADDR = S('start.tail')     # inside the map buffer, cleared at every redraw
 SITES = {   # addr: (hook symbol, opcode, class)
-    FIG_ORIGIN: ('e_fig1', 0xCD, 1), FIG_CELL: ('e_fig2', 0xCD, 2), FIG_ROBOT: ('e_fig3', 0xCD, 3),
-    FIG_SHOT: ('e_fig4', 0xCD, 4), COPYJUMP: ('e_commit', 0xC3, 0), CLS: ('e_cls', 0xC3, 0),
+    FIG_ORIGIN: ('e_fig', 0xCD, 1), FIG_CELL: ('e_fig', 0xCD, 2), FIG_ROBOT: ('e_fig', 0xCD, 3),
+    FIG_SHOT: ('e_fig', 0xCD, 4), COPYJUMP: ('e_commit', 0xC3, 0), CLS: ('e_cls', 0xC3, 0),
 }
 FIGS = (FIG_ORIGIN, FIG_CELL, FIG_ROBOT, FIG_SHOT)
 INTERIORS = tuple(a + k for a in SITES for k in (1, 2))
 # all but R (15), T, MEMPTR: the game's one LD A,R is the tape loader's border colour (games/nether_earth.md)
 CMP = [i for i in list(range(0, 24)) + [26, 27] if i != 15]
+INT_LINE, NLINES, GUARD = 248, 312, 44     # not-address: the hooks' interrupt line, lines a frame, the 28 MHz copy's guard
+NO_OUTLINE = b'\xAF\x00'                  # XOR A / NOP at do_pair.neg_ol: paper pixels see-through (no mask surround)
 
 
 def _profile_path():
@@ -125,7 +127,15 @@ def build(z80, out, name, say=print):
     bad2 = check(spr, z80, patch, (conv[1], conv[1] + len(conv[2])))
     bad2 += check(spr, z80, patch, (conv[1], conv[1] + len(conv[2])), nexload=True)
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
-    return not bad and not bad2, patch
+    # the NXC option 'No figure outlines' (nexclash/figoutline): the same hooks with the mask surround left see-through
+    nol = _with(patch, {'do_pair.neg_ol': NO_OUTLINE})
+    nofile = os.path.join(out, name + '_nooutline.nex')
+    conv = zt.convert(z80, nofile, TAIL_ADDR, True, quiet=True, patch=nol, keep_printer_buffer=True)
+    bad3 = check(nofile, z80, nol, (conv[1], conv[1] + len(conv[2])))
+    bad3 += check(nofile, z80, nol, (conv[1], conv[1] + len(conv[2])), nexload=True)
+    say('No outline: %s  %s  boot %s (NXC option: %s)' % (os.path.basename(nofile), md5(nofile),
+                                                          'OK' if not bad3 else 'MISMATCH %s' % str(bad3[:3])[:200], figoutline.MENU))
+    return not bad and not bad2 and not bad3, patch
 
 
 # ---------------------------------------------------------------------------------------------
@@ -388,7 +398,18 @@ def event(patch, alt, nm, pc, mem, R, c, speed=0):
         nm.orig_cost = getattr(_orig, 'cost', 0)
         if ro is None:
             return ['original copier never returned']
-        rp, mp = _patched(patch, alt, nm, mem, R, pc, ret, (sp + 2) & 0xFFFF, speed=speed)
+        seen, inner = {}, nm.read_port
+
+        def read_port(regs, port):              # the video line as the hook reads it (NR 0x1E, then 0x1F)
+            v = inner(regs, port)
+            if port == 0x253B and nm.sel in (0x1E, 0x1F):
+                seen[nm.sel] = v
+            return v
+        nm.read_port = read_port
+        try:
+            rp, mp = _patched(patch, alt, nm, mem, R, pc, ret, (sp + 2) & 0xFFFF, speed=speed)
+        finally:
+            del nm.read_port
         if rp is None:
             return ['patched commit never returned']
         bad = [i for i in CMP if ro[i] != rp[i]]
@@ -407,6 +428,19 @@ def event(patch, alt, nm, pc, mem, R, c, speed=0):
             fl.append('commit left the user register at %02X' % nm.nr.get(NR_USER, 0))
         if not nm.nr.get(0x15, 0) & 1:
             fl.append('commit left the sprite layer off')
+        if not nm.nr.get(0x15, 0) & 0x40:
+            fl.append('commit puts earlier figures in front (NR 0x15 bit 6 clear: sprite 0 on top)')
+        if speed == 0 and nm.cost:
+            fast = nm.cost[0] < 0.5 * nm.orig_cost
+            c['commit copies at 28 MHz' if fast else 'commit copies at the caller\'s speed (interrupt near)'] += 1
+            line = seen.get(0x1E, 1) << 8 | seen.get(0x1F, 0)
+            near = 0 < INT_LINE - line <= GUARD
+            if 0x1E not in seen:
+                fl.append('commit copy without reading the video line')
+            elif fast and near:
+                fl.append('commit copy at 28 MHz %d lines before the interrupt (the game\'s handler would run at 28 MHz)' % (INT_LINE - line))
+            elif not fast and not near:
+                fl.append('commit copy not at 28 MHz at line %d' % line)
         c['commits checked'] += 1
     elif pc == CLS:
         ro, mo = _orig(mem, R, pc, pc + 3)
@@ -548,6 +582,17 @@ def unit_tests(patch, states):
         _restore_nm(nm, nr, attrs, pat)
         fl = event(patch, alt, nm, pc, mem, R, collections.Counter())
         u['site %04X case %s' % (pc, 'FAIL!' if fl else 'ok')] += 1
+    if COPYJUMP in first:                       # the copy's speed by the video line: near the interrupt and away from it
+        for line, want in ((INT_LINE - 20, 'near'), (INT_LINE - GUARD + 4, 'near'), (100, 'far'), (INT_LINE + 10, 'far')):
+            R, mem, nr, attrs, pat = first[COPYJUMP]
+            _restore_nm(nm, nr, attrs, pat)
+            nm.frozen = line                        # the line counter held at this line
+            cc = collections.Counter()
+            fl = event(patch, alt, nm, COPYJUMP, mem, R, cc)
+            nm.frozen = None
+            got = 'fast' if cc['commit copies at 28 MHz'] else 'near'
+            ok = not fl and (got == 'near') == (want == 'near')
+            u['copy speed case %s' % ('ok' if ok else 'FAIL!')] += 1
     for pc in [p for p in FIGS if p in first]:
         R, mem, nr, attrs, pat = first[pc]
         nr = dict(nr)
@@ -562,31 +607,39 @@ def unit_tests(patch, states):
     return u
 
 
-def _broken(patch, what):
+def _with(patch, puts):
+    """The patch with these hook bytes replaced: {symbol: bytes} (symbol + n: an offset)."""
     import copy
     prof = copy.deepcopy(patch.prof)
     h = prof['hooks']
     syms = {k: int(v, 16) for k, v in h['syms'].items()}
-
-    def put(addr, new):
-        b = bytearray(bytes.fromhex(h['rom']))
+    b = bytearray(bytes.fromhex(h['rom']))
+    for sym, new in puts.items():
+        name, _, off = sym.partition('+')
+        addr = syms[name] + int(off or 0)
         b[addr - ROM_ORG:addr - ROM_ORG + len(new)] = new
-        h['rom'] = b.hex().upper()
-    if what == 'figures not made':
-        put(syms['neg_fig'], b'\x00\x00\x00')
-    elif what == 'plotter store left on':
-        put(syms['neg_store'] + 1, b'\x12')
-    elif what == 'commit shows nothing':
-        put(syms['neg_commit'], b'\x00\x00\x00')
-    elif what == 'colour not from the screen':
-        put(syms['neg_col'], b'\x3E\x47\x00')         # LD A,0x47 / NOP: always bright white on black
-    elif what == 'screen clear leaves the sprites on':
-        put(syms['neg_cls'], b'\x00\x00\x00\x00')
+    h['rom'] = b.hex().upper()
     return Patch(prof=prof)
 
 
-NEGATIVES = ('figures not made', 'plotter store left on', 'commit shows nothing', 'colour not from the screen',
-             'screen clear leaves the sprites on')
+BROKEN = {
+    'figures not made': {'neg_fig': b'\x00\x00\x00'},
+    'plotter store left on': {'neg_store+1': b'\x12'},
+    'commit shows nothing': {'neg_commit': b'\x00\x00\x00'},
+    'colour not from the screen': {'neg_col': b'\x3E\x47\x00'},            # LD A,0x47 / NOP: always bright white on black
+    'screen clear leaves the sprites on': {'neg_cls': b'\x00\x00\x00\x00'},
+    'outline missing (mask surround left see-through)': {'do_pair.neg_ol': NO_OUTLINE},
+    'see-through filled (a see-through byte drawn in paper)': {'do_pair.neg_st': b'\x79'},   # LD A,C: the paper value
+    'earlier figures in front (sprite 0 on top)': {'neg_dep+3': b'\x01'},
+    'copy at 28 MHz over the interrupt line': {'neg_fast': b'\xB7\x00\x00'},  # OR A / NOP NOP: never near
+}
+
+
+def _broken(patch, what):
+    return _with(patch, BROKEN[what])
+
+
+NEGATIVES = tuple(BROKEN)
 
 
 def negative_patches(patch):
@@ -643,6 +696,8 @@ def _verify_rec(patch, r, quick, say, first):
                     n, k, k / fr, c['cost %s worst calls a frame' % n], c['cost %s T' % n] // k, c['cost %s worst T' % n],
                     c['cost %s orig T' % n] // k, c['cost %s pattern bytes' % n] // k))
     say('Cost      : worst frame, all hooks: %d T' % c['worst frame hook T'])
+    say('Copy      : %d at 28 MHz, %d at the caller\'s speed (the interrupt within %d lines)' % (
+        c['commit copies at 28 MHz'], c['commit copies at the caller\'s speed (interrupt near)'], GUARD))
     return not fails
 
 
@@ -656,7 +711,7 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : nether_earth (map figures as sprites made at each figure plot, shown at the copy)')
     ok, patch = build(z80, out, name, say)
-    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': {}}
+    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle(name + '_nooutline.nex')}
     json.dump(outs, open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
     for i, r in enumerate(list(a.rzx or [])):
         ok = _verify_rec(patch, r, getattr(a, 'quick', None), say, i == 0) and ok

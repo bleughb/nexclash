@@ -51,7 +51,7 @@
   ],
   "auto_record": false,
   "minutes": 10,
-  "note": "auto: the replay with registers and RAM at every hook run; the sprite pixels against the game's own plotter at every figure plot; the colour from the screen cells at every plot; sprites off at every screen clear; visible colour cells; unit tests and 5 negative controls"
+  "note": "auto: the replay with registers and RAM at every hook run; the sprite pixels against the game's own plotter at every figure plot; the colour from the screen cells at every plot; sprites off at every screen clear; visible colour cells; solid inside the mask with the surround in paper and later plots in front; the copy's speed against the interrupt line; unit tests and 9 negative controls"
  },
  "outputs": {
   "plain": {
@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "nether_earth_sprites.nex",
-   "md5": "0fd92f2026a3e8fff30328b7fa36dc70"
+   "md5": "16fa32a29174bae48d080ed3276120a8"
   }
  },
  "repro": [],
@@ -101,7 +101,7 @@
    "scope": "the recording",
    "evidence": "games/nether_earth.md#verify-b2",
    "status": "pass",
-   "build": "0fd92f20"
+   "build": "16fa32a2"
   }
  ]
 }
