@@ -512,7 +512,8 @@ LOOK_ITEMS = (('a', 'it reached play'),
               ('d', 'the front figure hides the back one, in the original\'s order'),
               ('e', 'no sprite left behind after its figure has gone'),
               ('f', 'sprite colours stand out from the background, in the original\'s palette'),
-              ('g', 'the HUD and scenery unchanged'))
+              ('g', 'the HUD and scenery unchanged'),
+              ('h', 'no gap of a figure filled in: between the legs, under an arm, inside a ring the scenery shows'))
 NO_SPRITE_DEFAULTS = (1, 3, 5)      # figures as sprites, sprite depth, sprites off (tools/trialchecks.py DEFAULTS)
 NO_SPRITE_NA = ('c', 'd', 'e')      # the sprite items: not applicable to a build that converts no figure by design
 
@@ -827,6 +828,46 @@ def see_through_match(shot, holes):
     return sum(1 for p in pts if o(shot['before_pic'], p) == o(shot['after_pic'], p)) / len(pts)
 
 
+FILLED_MIN = 4               # sprite pixels over one figure's holes and gaps, beyond its 1-pixel surround, before item h fails
+
+
+def filled_holes(shot, std=None):
+    """Figures whose sprite fills a gap of the figure (owner, 2026-12-22: "The area between the legs should be see through!
+    it's a person."): solid means the figure's body, not its box and not every paper pixel inside its outline. Per sprite
+    figure (4-connected sprite pixels, 9 or more): the original's figure there is the ink the original shows and the build's
+    own screen does not (the build draws it as a sprite; scenery ink is on both), 9 pixels or more, else the figure is not
+    judged (the moments are out of step, or the build keeps the figure on its screen). nexclash/figmask.body_masks() gives
+    that figure's holes and gaps (the holes with a doubt recorded are left out: never a fault on a guess). A fault is
+    FILLED_MIN or more sprite pixels over them, more than a pixel from the figure's ink (a 1-pixel surround or outline is
+    allowed), where the build's picture differs from the original's (a fill in the paper's own colour over plain paper shows
+    nothing and is not counted). -> [(x, y) of each figure]; .why: {(x, y): pixels filled}; .first: {(x, y): first pixel}"""
+    from nexclash import figmask
+    out = _Found()
+    out.first = {}
+    layer, before, after = shot.get('layer') or {}, shot.get('before_scr'), shot.get('after_scr')
+    if before is None or after is None:
+        return out
+    a, b = shot.get('before_pic'), shot.get('after_pic')
+    o = lambda pic, p: bytes(pic[(p[1] * 256 + p[0]) * 3:(p[1] * 256 + p[0]) * 3 + 3])
+    for part in _parts(layer):
+        on = [p for p in part if _on(p)]
+        if len(on) < 9:
+            continue
+        x0, x1, y0, y1 = min(p[0] for p in on), max(p[0] for p in on), min(p[1] for p in on), max(p[1] for p in on)
+        fig = {(x - x0, y - y0) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1) if _bit(before, x, y) and not _bit(after, x, y)}
+        if len(fig) < 9:
+            continue
+        m = figmask.body_masks([(x1 - x0 + 1, y1 - y0 + 1, fig)])[0]
+        near = {(x + dx, y + dy) for x, y in m.body for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+        bad = sorted((x + x0, y + y0) for x, y in m.see_through(sure=True) - near
+                     if (x + x0, y + y0) in layer and (a is None or b is None or o(a, (x + x0, y + y0)) != o(b, (x + x0, y + y0))))
+        if len(bad) >= FILLED_MIN:
+            out.append(min(on))
+            out.why[min(on)] = len(bad)
+            out.first[min(on)] = bad[0]
+    return out
+
+
 def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprites=False):
     """shots: [{frame, before_scr, before_pic, after_scr, after_pic, layer}]; pace: the worst pace ratio (the simulator's, else
     the emulator meter's) or None; pace_why: why the emulator gave none. -> ({item letter: [faults]}, report lines). The items
@@ -897,6 +938,12 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
         if h and see_through and see_through_match(s, h) < SEE_MATCH:
             items['c'].append('frame %d%s: see-through, but only %.0f %% of the %d pixels through the figures show what the original '
                               'shows there' % (s['frame'], at, see_through_match(s, h) * 100, len(h)))
+        fh = filled_holes(s) if not see_through else ()
+        if fh:
+            items['h'].append('frame %d%s: %d figure(s) with a gap filled in (first at %s: %d sprite pixels over background the '
+                              'original shows inside the figure\'s outline, from %s): solid is the figure\'s body, the gaps between '
+                              'legs, under arms and inside rings show the scenery (nexclash/figmask.py)'
+                              % (s['frame'], at, len(fh), fh[0], fh.why[fh[0]], fh.first[fh[0]]))
         d = depth_problem(s['before_scr'], s['layer'], after_scr=s.get('after_scr'))
         if d:
             items['d'].append('frame %d%s: %s' % (s['frame'], at, d))
@@ -971,8 +1018,8 @@ MOMENT = 'Look moment'
 def agent_look_line(date, items, moments, pace_text, na=()):
     """`- Look: agent-judged DATE, ...; defer-to-owner`: below an owner look (as a machine recording is below a human one); the
     owner's own `- Look: YYYY-MM-DD, <words>` line later overturns or confirms it. na: items not applicable (no-sprite route)."""
-    return '- Look: %s %s, checklist a-g passed (%s)%s; %d moments, %s; %s (the owner may overturn it)' % (
-        AGENT, date, ', '.join(k for k, _ in LOOK_ITEMS if not items.get(k) and k not in na),
+    return '- Look: %s %s, checklist a-%s passed (%s)%s; %d moments, %s; %s (the owner may overturn it)' % (
+        AGENT, date, LOOK_ITEMS[-1][0], ', '.join(k for k, _ in LOOK_ITEMS if not items.get(k) and k not in na),
         '; %s not applicable (a route with no sprites)' % ', '.join(na) if na else '', moments, pace_text, DEFER)
 
 
@@ -1997,6 +2044,8 @@ def selfcheck():
          and outline_pixels(red) > 0, 'surround judged wrong: %r %r' % (missing_surround(redscr, red), missing_surround(redscr, block)))
     from nexclash import figoutline
     bad += ['figoutline: ' + x for x in figoutline.selfcheck()]
+    from nexclash import figmask
+    bad += ['figmask: ' + x for x in figmask.selfcheck()]
     dark = {(x, y): (0, 0, 0) for x in range(20, 32) for y in range(20, 36)}          # a black figure, no outline
     on_black, on_yellow = bytes(6144) + bytes(768), bytes(6144) + bytes([0x30]) * 768  # black paper / yellow paper, black ink
     lined = {**dark, **{p_: (205, 205, 205) for p_ in figoutline.outline(dark)}}      # with a white outline from its shape
@@ -2128,6 +2177,39 @@ def selfcheck():
          and see_through_setting('- See-through: no, solid\n') == (False, None) and see_through_setting('') == (False, None)
          and see_through_setting('- See-through: yes\n')[0] and see_through_setting('- See-through: yes\n')[1],
          'item c (solid / see-through settings) judged wrong: %r' % hi)
+    # h: a walker, legs apart, over a striped wall. The build's sprite as the body with its 1-pixel surround passes; the gap
+    # between the legs filled in (the box, or every pixel inside the outline) fails; a fill that shows nothing (plain paper
+    # of the fill's colour) and a figure the build's own screen still holds are not judged
+    walker = {(x, y) for x in range(60, 72) for y in range(60, 68)} | {(x, y) for y in range(68, 78) for x in (60, 61, 62, 69, 70, 71)}
+    legs = {(x, y) for x in range(63, 69) for y in range(68, 78)}
+    wall = bytearray(bytes(6144) + bytes([0x38]) * 768)
+    for y_ in range(56, 88, 2):
+        for cx in range(6, 10):
+            wall[((y_ & 0xC0) << 5) | ((y_ & 7) << 8) | ((y_ & 0x38) << 2) | cx] = 0xFF
+    orig = bytearray(wall)
+    for y_ in range(56, 88):
+        for x_ in range(56, 76):
+            if (x_, y_) in walker:
+                orig[((y_ & 0xC0) << 5) | ((y_ & 7) << 8) | ((y_ & 0x38) << 2) | (x_ >> 3)] |= 0x80 >> (x_ & 7)
+            elif any((x_ + i, y_ + j) in walker for i in (-1, 0, 1) for j in (-1, 0, 1)):      # the original's own mask surround
+                orig[((y_ & 0xC0) << 5) | ((y_ & 7) << 8) | ((y_ & 0x38) << 2) | (x_ >> 3)] &= ~(0x80 >> (x_ & 7)) & 0xFF
+    wall, orig = bytes(wall), bytes(orig)
+    ring1 = {(x + i, y + j) for x, y in walker for i in (-1, 0, 1) for j in (-1, 0, 1)} - walker
+
+    def hshot_(fill, scr=wall):
+        lay = {**{p: (205, 205, 205) for p in fill}, **{p: (0, 0, 0) for p in walker}}
+        return dict(shot, before_scr=orig, before_pic=looksbs.ula_picture(orig), after_scr=scr, layer=lay,
+                    after_pic=looksbs.draw_layer(looksbs.ula_picture(scr), lay))
+    hf = lambda sh: judge_items([sh], 1.0, a)[0]['h']
+    good_h, filled_h = hshot_(ring1), hshot_(ring1 | legs)
+    plainscr = bytes(6144) + bytes([0x38]) * 768
+    plain_o = bytearray(plainscr)
+    for x_, y_ in walker:
+        plain_o[((y_ & 0xC0) << 5) | ((y_ & 7) << 8) | ((y_ & 0x38) << 2) | (x_ >> 3)] |= 0x80 >> (x_ & 7)
+    unseen = dict(hshot_(ring1 | legs, plainscr), before_scr=bytes(plain_o), before_pic=looksbs.ula_picture(bytes(plain_o)))
+    want(not hf(good_h) and hf(filled_h) and ' 16 sprite pixels' in hf(filled_h)[0] and not hf(unseen)
+         and not hf(hshot_(ring1 | legs, orig)) and not judge_items([filled_h], 1.0, a, see_through=True)[0]['h'],
+         'item h (a filled gap) judged wrong: good %r, filled %r, unseen %r' % (hf(good_h), hf(filled_h), hf(unseen)))
     # d: two overlapping figures; the original shows the later one (its paper over 14-17) in front of the back one's ink
     deep = bytearray(_inked(bytes(6144) + bytes([0x38]) * 768, 1, 1, 2, 2))
     front = {(x, y) for x in range(14, 18) for y in range(14, 18)}
