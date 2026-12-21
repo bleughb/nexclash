@@ -25,7 +25,7 @@ import copy
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, sitetable
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, sitetable
 
 ENGINE = 'mikie'
 T = sitetable.load(ENGINE)
@@ -61,6 +61,8 @@ LIMIT = 2000000                 # not-address: instructions of one hooked call
 PAGE8K = 8192                   # not-address
 WORK = 0x1600                   # not-address: the hook page's work areas start here (asm KEYS)
 PACE_MIN = 0.95                 # not-address: the owner's pace minimum
+OUTX = 2                        # not-address: pattern pixels left of the graphic (room for the 1-pixel outline; one
+                                # 4-bit pattern byte, so the hooks' per-column upload stays byte-wise; asm OUTX)
 
 
 def load_profile():
@@ -144,10 +146,34 @@ def values(rows, see_through=False):
     return [[1 if ink[j][x] else 0 if out[j][x] or see_through else 2 for x in range(24)] for j in range(32)]
 
 
+def pcol(xp):
+    """The graphic's byte column whose drawn test a pattern pixel column follows (the hooks' masked upload: pattern bytes
+    0-4 column 0, 5-8 column 1, 9-13 column 2; the outline pixels left and right of the box take the edge column's)."""
+    return 0 if xp < 10 else 1 if xp < 18 else 2
+
+
+def grid(v, outline=True):
+    """Graphic-aligned values (values()) -> 32 rows of 32 pattern pixel values: the graphic OUTX pixels right, and with
+    outline the 1-pixel paper surround round the solid figure (nexclash/figoutline: Mikie draws no mask of its own, so the
+    surround comes from the figure's shape). Rows above 0 and below 31 lie outside the 2 x 2 sprites and are not drawn."""
+    g = [[0] * 32 for _ in range(32)]
+    solid = set()
+    for j in range(32):
+        for x in range(24):
+            if v[j][x]:
+                g[j][x + OUTX] = v[j][x]
+                solid.add((x + OUTX, j))
+    if outline:
+        for x, j in figoutline.outline(solid):
+            if 0 <= j < 32 and 0 <= x < 32:
+                g[j][x] = 2
+    return g
+
+
 def patterns(v):
-    """Pixel values -> the 4 patterns (512 bytes: top left, top right, bottom left, bottom right)."""
+    """Pattern pixel values (grid()) -> the 4 patterns (512 bytes: top left, top right, bottom left, bottom right)."""
     out = bytearray()
-    px = lambda j, x: v[j][x] if x < 24 else 0
+    px = lambda j, x: v[j][x]
     for e in range(4):
         for r in range(16):
             j = (e >> 1) * 16 + r
@@ -169,14 +195,14 @@ def counts(v):
     return bytes(out)
 
 
-def make_pages(get, see_through=False):
+def make_pages(get, see_through=False, outline=True):
     """Every graphic the plotters can use -> {8K page: bytes}: patterns (16 graphics a page), cell counts and the
     graphic's 96 source bytes (64 a page). get: the memory as the game has it (in_game)."""
     pages = collections.defaultdict(lambda: bytearray(PAGE8K))
     for n in range(NGRAPH):
         v = values(graphic(get, n), see_through)
         p = pages[PBASE + n // 16]
-        p[(n % 16) * 512:(n % 16) * 512 + 512] = patterns(v)
+        p[(n % 16) * 512:(n % 16) * 512 + 512] = patterns(grid(v, outline and not see_through))
         q = pages[CBASE + n // 64]
         q[(n % 64) * 128:(n % 64) * 128 + 128] = counts(v)
         g = pages[GCOPY + n // 64]
@@ -187,7 +213,7 @@ def make_pages(get, see_through=False):
 class Patch:
     name = 'Mikie: the figures -> solid hardware sprites over the unchanged screen (printer-buffer stubs, hook page at slot 0)'
 
-    def __init__(self, prof=None, see_through=False):
+    def __init__(self, prof=None, see_through=False, outline=True):
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
@@ -206,6 +232,7 @@ class Patch:
         self.keep_printer_buffer = True         # NEXLOAD clears 0x5B00-0x5BFF; the stub puts the snapshot's bytes back
         self.tail_addr = None
         self.see_through = see_through
+        self.outline = outline                  # the figure outline (figoutline; ON by default, an NXC option off)
         jp = lambda t, n: b'\xC3' + t.to_bytes(2, 'little') + bytes(n - 3)
         self.sites = [(a, T.expected(_name(a))[:n], jp(self.syms[sym], n)) for a, (sym, kind, n, r) in SITES.items()]
         self.sites.append((STUBS, T.expected('scratch.area')[:len(self.stub_code)], self.stub_code))
@@ -229,7 +256,7 @@ class Patch:
         self.dump_ram = bytes(ram)
         game = in_game(ram)
         self.game_overlay = bytes(game[OVR - RAM:OVR - RAM + OVLEN])
-        self.set_pages(make_pages(lambda a: game[a - RAM], self.see_through))
+        self.set_pages(make_pages(lambda a: game[a - RAM], self.see_through, self.outline))
         for a, old, new in self.sites:
             if bytes(ram[a - RAM:a - RAM + len(old)]) != old:
                 raise ValueError('unexpected bytes at %04X' % a)
@@ -261,6 +288,21 @@ def build(z80, out, name, say=print, patch=None):
     bad2 += check(spr, z80, patch, (conv[1], conv[1] + len(conv[2])), nexload=True)
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
     return not bad and not bad2, patch
+
+
+def no_outline(z80, out, name, say=print):
+    """The NXC option 'No figure outlines' (nexclash/figoutline): the same hooks and layout, the patterns made without the
+    1-pixel paper surround. -> boot check passed."""
+    import hashlib
+    from . import z80tonex as zt
+    from .nextboot import check
+    q = Patch(outline=False)
+    f = os.path.join(out, name + '_nooutline.nex')
+    conv = zt.convert(z80, f, None, True, quiet=True, patch=q, keep_printer_buffer=True)
+    bad = check(f, z80, q, (conv[1], conv[1] + len(conv[2])))
+    say('No outline: %s  %s  boot %s (NXC option: %s)' % (os.path.basename(f), hashlib.md5(open(f, 'rb').read()).hexdigest(),
+                                                          'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200], figoutline.MENU))
+    return not bad
 
 
 # ---- machines for one hook event ----------------------------------------------------------------------------------------
@@ -482,20 +524,20 @@ def colours(get, v, col0, row0, vis):
     return best(ink), best(pap)
 
 
-def model(v, col0, row0, vis, ink, pap):
-    """-> {(x, y): RRRGGGBB} of the figure's drawn pixels: ink on the graphic's pixels, paper inside its outline."""
+def model(v, col0, row0, vis, ink, pap, outline=True):
+    """-> {(x, y): RRRGGGBB} of the figure's drawn pixels: ink on the graphic's pixels, paper inside its outline and on
+    the 1-pixel surround (grid()); a pixel shows when its byte column (pcol) is drawn in its row."""
     out = {}
     if not ink:
         return out
-    x0, y0 = 32 + 8 * col0, 32 + row0
+    g = grid(v, outline)
+    x0, y0 = 32 + 8 * col0 - OUTX, 32 + row0
     rgb = {1: COLOURS[ink - 1], 2: COLOURS[pap - 1]}
     for j in range(32):
-        for k in range(3):
-            if vis[j] >> k & 1:
-                for i in range(8):
-                    q = v[j][8 * k + i]
-                    if q:
-                        out[(x0 + 8 * k + i, y0 + j)] = rgb[q]
+        for xp in range(32):
+            q = g[j][xp]
+            if q and vis[j] >> pcol(xp) & 1:
+                out[(x0 + xp, y0 + j)] = rgb[q]
     return out
 
 
@@ -671,6 +713,8 @@ def event(patch, pc, get, R, nm, page, psite, c, info=None):
             v = _values(rows)
             ink, pap = colours(get, v, col0, row0, vis)
             want = model(v, col0, row0, vis, ink, pap)
+            inkpx = [q for q in want if want[q] == COLOURS[ink - 1] and 0 <= q[0] - 32 - 8 * col0 < 24
+                     and v[q[1] - 32 - row0][q[0] - 32 - 8 * col0] == 1]
             if any(r != 7 for r in vis):
                 c['plots with hidden cells'] += 1
             # the model's drawn cells against the original's own screen: a drawn cell holds the graphic's byte after
@@ -688,7 +732,6 @@ def event(patch, pc, get, R, nm, page, psite, c, info=None):
                             fl.append('model: a drawn cell lacks the figure in the original (row %d col %d)' % (row, col))
                     elif o[a] & g == g and get(a) & g != g:
                         fl.append('model: a hidden cell got the figure in the original (row %d col %d)' % (row, col))
-            inkpx = [q for q in want if v[q[1] - 32 - row0][q[0] - 32 - 8 * col0] == 1]
             if info is not None:
                 info.update(slot=slot, xy=(32 + 8 * col0, 32 + row0), pixels=len(want))
             c['figure pixels compared'] += len(want)
@@ -951,6 +994,7 @@ NEGATIVES = {'figure not made': 'neg_plot', 'second figure not made': 'neg_plot2
              'depth table ignored (hidden cells shown)': 'neg_vis',
              'stale sprites left shown': 'neg_sweep', 'wipe leaves the sprites': 'neg_clear',
              'see-through inside the figure': None,
+             'no outline round the figure': 'NOOUT',
              'sprites made from the title state (no overlay swap)': 'TITLE',
              'graphic not compared with the build\'s copy': 'gcheck'}
 
@@ -961,6 +1005,7 @@ REACH = {'figure not made': 'events plot', 'second figure not made': 'events plo
          'depth table ignored (hidden cells shown)': 'plots with hidden cells',
          'stale sprites left shown': 'stale slots hidden', 'wipe leaves the sprites': 'wipes of the pixel area',
          'see-through inside the figure': 'paper pixels compared',
+         'no outline round the figure': 'paper pixels compared',
          'sprites made from the title state (no overlay swap)': 'figures checked',
          'graphic not compared with the build\'s copy': 'plots with no sprite: the title-state graphic is not the build\'s'}
 REACH_UNIT = {'figure not made': 'plot,', 'second figure not made': 'plot2,', 'erase leaves the sprites': 'erase ',
@@ -969,6 +1014,7 @@ REACH_UNIT = {'figure not made': 'plot,', 'second figure not made': 'plot2,', 'e
               'depth table ignored (hidden cells shown)': 'plot,',
               'stale sprites left shown': 'stale slot', 'wipe leaves the sprites': 'clear ',
               'see-through inside the figure': 'plot',
+              'no outline round the figure': 'plot',
               'sprites made from the title state (no overlay swap)': 'plot',
               'graphic not compared with the build\'s copy': 'plot'}
 
@@ -988,6 +1034,12 @@ def _broken(patch, what):
     if label is None:
         q = Patch(prof=prof)
         q.set_pages(_see_through_pages(patch.pages))
+        q.game_overlay = patch.game_overlay
+        return q
+    if label == 'NOOUT':        # the pages without the 1-pixel surround (the NXC option's build) against the default model
+        q = Patch(prof=prof)
+        g = in_game(patch.dump_ram)
+        q.set_pages(make_pages(lambda a: g[a - RAM], outline=False))
         q.game_overlay = patch.game_overlay
         return q
     if label == 'TITLE':        # the pages from the dump as it is (the region's title code taken for graphics)
@@ -1142,7 +1194,8 @@ def auto(a, z80, name, out, say):
     say('Engine    : mikie (solid figures as sprites made at both plotters\' exits, depth by plot order, hidden at the '
         'erase and the room reveal)')
     ok, patch = build(z80, out, name, say)
-    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': {}}
+    ok = no_outline(z80, out, name, say) and ok
+    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle(name + '_nooutline.nex')}
     json.dump(outs, open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
     for i, r in enumerate(list(a.rzx or [])):
         ok = _verify_rec(patch, r, getattr(a, 'quick', None), say, i == 0, z80, out) and ok

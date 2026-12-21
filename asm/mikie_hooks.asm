@@ -92,6 +92,8 @@ V_REC   EQU 0x1F1E      ; not-address: 2, the record
 V_INK   EQU 0x1F20      ; not-address
 V_PAP   EQU 0x1F21      ; not-address
 V_RB    EQU 0x1F22      ; not-address
+V_RBITS EQU 0x1F23      ; not-address: the drawn columns of the pattern row being sent
+OUTX    EQU 2           ; not-address: pattern pixels left of the graphic (the 1-pixel outline's room; nexclash/mikie.py OUTX)
 V_KEY   EQU 0x1F40      ; not-address: NKEY bytes, this plot's key: graphic, place, box, R bit 7, depth level and
                         ; pointer, the 15 depth bytes under the box (the table changes under a still figure)
 NKEY    EQU 24          ; not-address
@@ -1098,9 +1100,9 @@ upload: ld hl,VIS
         dec d
         jp nz,.f
         ret
-.masked:
-        ld e,0                  ; the pattern: 0 top left, 1 top right, 2 bottom left, 3 bottom right
-.p:     ld a,e
+.masked:                        ; each pattern byte follows its graphic byte column's drawn test (mikie.py pcol): left
+        ld e,0                  ; sprite bytes 0-4 column 0, 5-7 column 1; right sprite 8 column 1, 9-13 column 2, 14-15
+.p:     ld a,e                  ; nothing. The pattern: 0 top left, 1 top right, 2 bottom left, 3 bottom right
         and 2
         add a,a
         add a,a
@@ -1111,25 +1113,29 @@ upload: ld hl,VIS
         ld a,(V_RB)
         ld l,a
         ld h,VIS >> 8
-        ld b,(hl)               ; the row's drawn columns
+        ld a,(hl)               ; the row's drawn columns
         pop hl
-        ld a,e
+        ld (V_RBITS),a
+        bit 0,e
+        jr nz,.rt
         and 1
-        ld a,b
-        jr z,.l0
-        and 4
-        jr .l1
-.l0:    and 1
-.l1:    call out4
-        ld a,e
-        and 1
-        jr nz,.pad
-        ld a,b
+        ld b,5
+        call outn
+        ld a,(V_RBITS)
         and 2
-        call out4
+        ld b,3
+        call outn
         jr .rn
-.pad:   or 1
-        call out4
+.rt:    and 2
+        ld b,1
+        call outn
+        ld a,(V_RBITS)
+        and 4
+        ld b,5
+        call outn
+        xor a
+        ld b,2
+        call outn
 .rn:    ld a,(V_RB)
         inc a
         ld (V_RB),a
@@ -1141,19 +1147,17 @@ upload: ld hl,VIS
         jp nz,.p
         ret
 
-; out4: NZ = 4 pattern bytes from HL, Z = 4 see-through bytes; HL += 4. Keeps BC, DE.
-out4:   jr z,.zero
-        REPT 4
-        ld a,(hl)
+; outn: NZ = B pattern bytes from HL, Z = B see-through bytes; HL += B. B = 0 after; keeps C (the port's low byte), DE.
+outn:   jr z,.zero
+.l:     ld a,(hl)
         out (c),a
         inc hl
-        ENDR
+        djnz .l
         ret
 .zero:  xor a
-        REPT 4
-        out (c),a
+.z:     out (c),a
         inc hl
-        ENDR
+        djnz .z
         ret
 
 ; cellv: CELLV[cell row] = the drawn columns of its figure rows; kept as the slot's CELLC. Keeps nothing.
@@ -1531,13 +1535,13 @@ show:   ld a,(V_SLOT)
         ld d,SHADOW >> 8
         jr nc,.s0
         inc d
-.s0:    ld a,(V_COL0)           ; HL = sprite x = 32 + 8 x column
+.s0:    ld a,(V_COL0)           ; HL = sprite x = 32 + 8 x column - OUTX
         ld l,a
         ld h,0
         add hl,hl
         add hl,hl
         add hl,hl
-        ld bc,32
+        ld bc,32-OUTX
         add hl,bc
         ld b,0                  ; sprite j
 .j:     push hl
