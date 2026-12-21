@@ -18,7 +18,8 @@ Frames: frame 0 is the program's start. A .nex starts on JNext's warm start, fra
 log on every run: the START line); a .z80 / .sna / .szx at frame 0.
 
 Profile (JSON; every key optional; frames from the program's start; keys as JNext names: a-z 0-9 space
-enter sym+X caps+X left right up down; Kempston as K:LEFT K:RIGHT K:UP K:DOWN K:FIRE or J:<hex bits>):
+enter sym+X caps+X left right up down, or the toolkit's (SYM, CAPS: jnext_key); Kempston as K:LEFT K:RIGHT K:UP K:DOWN K:FIRE
+or J:<hex bits>):
   start / start_orig      [[frame, key, frames held], ...] to reach play (the original's own if it differs)
   play_from / play_from_orig  frame random play begins
   dirs, fire, jump        key choices (a list in dirs = keys held together); p_fire, p_jump (0.35, 0.2)
@@ -132,6 +133,33 @@ def schedule(prof, length, seed=1, orig=False, unit='frame'):
     return out
 
 
+# One key-name table for every pace path (A224): the simulator and the dry run take the toolkit's names (nexclash.simrun
+# ROWS: CAPS SYM SPACE ENTER A-Z 0-9, Kempston K:*), the emulator meter JNext's. JNext has no bare `caps` / `sym` ("unknown
+# key `sym`"): Caps Shift and Symbol Shift alone are matrix positions. Every key a script presses goes through jnext_key().
+TOOLKIT_KEYS = {'CAPS': '0,0', 'SHIFT': '0,0', 'SYM': '7,1', 'SYMBOL': '7,1', 'SPACE': 'space', 'ENTER': 'enter'}
+JNEXT_KEY = re.compile(r'^(?:[a-z0-9.,;:]|enter|return|space|up|down|left|right|(?:sym|caps)\+[a-z0-9.,;:]|[0-7],[0-4]'
+                       r'|ext:[a-z]+)$')     # JNext's `press` names (its USAGE: --delayed-keypress KEY, row,col, ext:name)
+
+
+def jnext_key(name):
+    """A key name (the toolkit's, any case, or JNext's own) -> the name a JNext script presses; ValueError when JNext has no
+    such key. Kempston K:<dir> / J:<hex bits> pass through (they become `joystick 1 N`)."""
+    k = str(name).strip()
+    u = k.upper()
+    if u.startswith('K:'):
+        if u[2:] not in KEMPSTON:
+            raise ValueError('the emulator meter has no Kempston %r (K:%s)' % (k, ' K:'.join(KEMPSTON)))
+        return u
+    if u.startswith('J:'):
+        int(k[2:], 16)
+        return k
+    j = TOOLKIT_KEYS.get(u, k.lower())
+    if not JNEXT_KEY.match(j):
+        raise ValueError('the emulator meter (JNext) cannot press %r: keys are a-z 0-9 SPACE ENTER CAPS SYM, sym+X / caps+X, '
+                         'K:%s' % (k, ' K:'.join(KEMPSTON)))
+    return j
+
+
 def _split(keys):
     j, kk = 0, []
     for k in keys:
@@ -141,7 +169,7 @@ def _split(keys):
         elif u.startswith('J:'):
             j |= int(k[2:], 16)
         else:
-            kk.append(k)
+            kk.append(jnext_key(k))
     return kk, j
 
 
@@ -839,6 +867,22 @@ def selfcheck():
         bad.append('schedule not repeatable')
     if down(['q', 'K:FIRE', 'K:UP']) != '  press "q"\n  joystick 1 24\n':
         bad.append(('keys', down(['q', 'K:FIRE', 'K:UP'])))
+    # A224: every toolkit key name (the simulator's) is one JNext can press; SYM / CAPS alone are matrix positions
+    from .simrun import KEYNAMES
+    for k in sorted(KEYNAMES):
+        try:
+            jnext_key(k)
+        except ValueError as e:
+            bad.append(('a simulator key the meter cannot press', k, str(e)))
+    if down(['SYM', 'CAPS', 'sym+m', 'ENTER']) != '  press "7,1"\n  press "0,0"\n  press "sym+m"\n  press "enter"\n' \
+            or up(['SYM']) != '  release "7,1"\n':
+        bad.append(('SYM / CAPS keys', down(['SYM', 'CAPS', 'sym+m', 'ENTER'])))
+    for k in ('sym+', 'f1', 'K:JUMP', 'caps+shift'):          # negatives: names JNext refuses are refused here, not in the run
+        try:
+            jnext_key(k)
+            bad.append(('a key JNext cannot press was accepted', k))
+        except ValueError:
+            pass
     play = dict(start=[[100, 'space', 4]], play_from=520, state=['0x6CB6', 0x6CB7], reach=['0x6CB6'])
     for label, p, n in (('reach in state', play, 0), ('no reach', dict(play, reach=[]), 1),
                         ('reach not in state', dict(play, reach=['0x7000']), 1),

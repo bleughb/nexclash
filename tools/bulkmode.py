@@ -1192,7 +1192,7 @@ def emu_profile(start='', keys=None, at=''):
     as the directions of random play, `Pace pass` as the probe (none: the meter's main-loop detector)."""
     from nexclash import pacerun
     from nexclash.simrun import parse_keys
-    jn = lambda k: k if k.startswith(('K:', 'J:')) else {'CAPS': 'caps', 'SHIFT': 'caps', 'SYMBOL': 'sym', 'SYM': 'sym'}.get(k, k.lower())
+    from nexclash.jnext import jnext_key as jn          # the one key table (A224): SYM / CAPS alone are JNext matrix keys
     prof, last = {'start': []}, 0
     for a, b, ks in parse_keys(pacerun.start_keys(start)):
         for k in sorted(ks):
@@ -2134,6 +2134,8 @@ def selfcheck():
     pr = emu_profile('5-9:2; 40-44:K:FIRE', ['K:LEFT', 'K:RIGHT'], '0x8950')
     want(pr['start'] == [[5, '2', 5], [40, 'K:FIRE', 5]] and pr['dirs'] == ['K:LEFT', 'K:RIGHT'] and pr['probe'] == '0x8950'
          and pr['play_from'] == 94, 'emulator profile wrong: %r' % pr)
+    pr = emu_profile('5-9:SYM+M; 20-21:CAPS', ['SYM'])          # A224: SYM / CAPS alone are JNext matrix keys, not `sym`
+    want(pr['start'] == [[5, 'm', 5], [5, '7,1', 5], [20, '0,0', 2]] and pr['dirs'] == ['7,1'], 'SYM / CAPS profile wrong: %r' % pr)
     ph = lambda o, b: {'orig_s': o, 'build_s': b}
     want(emu_ratio({'phases': [('all', ph(30, 27)), ('quiet (fastest third)', ph(9, 8)), ('busy (slowest third)', ph(10, 11)),
                                ('worst window u1-20', ph(1, 5))]}) == round(10 / 11.0, 4) and emu_ratio(None) is None, 'emulator ratio wrong')
