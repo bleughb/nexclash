@@ -1,0 +1,122 @@
+{
+ "name": "terramex",
+ "game": "Terramex (128K)",
+ "doc": "terramex.md",
+ "engine": "terramex",
+ "reference": "terramex",
+ "inputs": {
+  "snapshot": {
+   "name": "terramex.z80",
+   "md5": "24df469c9de54d9e0d8c9a7f0a4be062",
+   "path": "terramex/terramex.z80",
+   "note": "the recording's own start snapshot, as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "terramex.rzx",
+    "md5": "bd55b8260e1b1aad8c1cc796cde9b421",
+    "path": "terramex/terramex.rzx",
+    "role": "verify: menu and play through the desert, cave and town rooms to the end of the game"
+   }
+  ]
+ },
+ "modules": [
+  "terramex"
+ ],
+ "own_modules": [
+  "terramex"
+ ],
+ "data": [
+  "asm/terramex_hooks.asm",
+  "docs/profiles/terramex.json",
+  "docs/sites/terramex.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "terramex.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 4,
+  "note": "auto: the replay with registers (R included) and RAM at every figure pass and hide; the ULA screen plus the sprite layer against the original's screen in the play area, pixel by pixel; figure colours against the colour table"
+ },
+ "outputs": {
+  "plain": {
+   "file": "terramex.nex",
+   "md5": "5fba98100e65329a9a26a2a9abf3b231"
+  },
+  "sprites": {
+   "file": "terramex_sprites.nex",
+   "md5": "5a6628c1ab5ba4775ed1d46d124caa99"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Terramex (128K)",
+  "engine_col": "terramex (terramex.md)",
+  "build": "terramex_sprites.nex (the figures and items as sprites over the copied screen)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:terramex"
+ ],
+ "techniques": [
+  {
+   "application": "terramex.figures",
+   "id": "patch.scratch-redirect",
+   "revision": 2,
+   "target": "the plotter stores become loads; a commit hook after the dirty-box copy shows the figures as sprites",
+   "phases": []
+  },
+  {
+   "application": "terramex.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the original would (the game reads R at 0x91FB)",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/terramex.md"
+   ],
+   "coverage": "the recording, every frame",
+   "result": "hooks at 28 MHz, about 1611 T a pass over the original; the game is CPU-paced (no HALT)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/terramex.md"
+   ],
+   "coverage": "the whole recording, back-buffer readers",
+   "result": "no game-logic reader of figure pixels; collisions use the tile map"
+  },
+  "decision": "sprites over the copied screen",
+  "next_experiment": "hardware: the figures show, room changes hide them"
+ },
+ "results": [
+  {
+   "application": "terramex.figures",
+   "check": "the composite screen (ULA plus sprites) against the original's at every figure pass; registers and memory at every hook",
+   "scope": "the recording",
+   "evidence": "games/terramex.md#b1-build-hooks-and-a-booting-build",
+   "status": "pass",
+   "build": "5a6628c1"
+  }
+ ]
+}

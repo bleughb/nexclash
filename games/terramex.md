@@ -1,5 +1,7 @@
 # Terramex (128K, flick-screen arcade adventure with an explorer team)
 
+Techniques: `patch.scratch-redirect`, `patch.preserve-r`
+
 ## Next session
 Stage: A0 (survey and suitability) closes with this check; A1 (the design) is open. Inputs: terramex.z80 sha256 03499608235f, terramex.rzx sha256 cbe8563ad21d, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage A1).
 
@@ -46,6 +48,13 @@ Stage: A0 (survey and suitability) closes with this check; A1 (the design) is op
 - Whole recording (51148 frames, scratch driver over the engine's verify): 17787 passes, 42933 figures, 10575280 sprite pixels, no mismatch; 86 room hides; item erase boxes 22 passes; foreground block over the explorer 11 passes (Not covered); extra 1611 T a pass, mean 561 T a frame, worst 32538. The leave hide ran once (frame 50733) but the original does not return from the front end before the recording ends, so its compare (and DELTA_L 116) is unproven: B2 or a recording that quits to the menu and starts again.
 - Colour: the Default 4 table, extended with each graphic's most common ink over the whole recording for graphics the A1 census did not see (white where never on screen).
 - Negative controls (3000 frames): sprites never shown, figures left in the buffer, R not handed back, sprites left on at room set-up, stale pattern cache: all caught.
+
+## B2 (verify, colours, pace)
+- Pace start: 87-89:2; 105:0; 144-150:K:UP
+- Pace pass: 0x9BD5
+- Dry run (600 frames after the start keys, held LEFT + FIRE): pass 0x9BD5 222 times on the original, 221 on the build.
+- Visible colour (verify counters, visiblecheck.report): method attribute bytes each figure pass and hide writes, original and build, at every event; cells checked 64; still a figure colour 0; original 0 (no figure routine writes an attribute: a figure takes its cell's ink, so no cell ever holds a figure colour).
+- Blitter evaluation: CPU: e_commit runs once a figure pass (0.35 calls a frame over 51148 frames, worst 1), 1611 T a call over the original (hook time at 28 MHz), block moves a call: a pattern upload of 512 bytes (OTIR to 0x5B, 4 runs of 128) only on a cache miss (0 misses on show, a burst at a room change: worst frame 32538 T extra), 5 attribute bytes a sprite (at most 32 sprites, 160 bytes); the dirty-box copier 0x9BEB runs unchanged (boxes of 4 x 24 bytes by LDI/LDD). Under 1 KB a frame in blocks of 128 or less: below the crossover (lesson.blitter-tiny-copies-cpu).
 
 ## Open
 Toolkit: the A0 survey crashes on 128K recordings in survey.tile_layer_maps (slice of the paging Memory); fix belongs in a toolkit PR.
