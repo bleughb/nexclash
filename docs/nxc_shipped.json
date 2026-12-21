@@ -1,0 +1,1027 @@
+{
+ "source": "jattree/nxc patches/manifest.tsv at c89d925 (INF1 nex_md5; `python -m nexclash.loopcheck parity --nxc DIR --write`)",
+ "patches": [
+  {
+   "patch": "Abu Simbel Profanation (1985)(Dinamic)(ES)/Abu Simbel Profanation (1985)(Dinamic)(ES)[a][a].nxc",
+   "version": "1.1",
+   "nex_md5": "30e0d4d78183881b975ed589e643613d",
+   "patch_md5": "45d278b068bade35efd2c9a619362a07",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Alien 8 (1985)(Ultimate Play The Game)/Alien 8 (1985)(Ultimate Play The Game).nxc",
+   "version": "1.6",
+   "nex_md5": "bf107e59d0a9d51820a067b119916a90",
+   "patch_md5": "6b26875648882cd6e6d78f75816b9c81"
+  },
+  {
+   "patch": "Army Moves (1987)(Imagine)(128K)[re-release]/Army Moves (1987)(Imagine)(128K)[re-release].nxc",
+   "version": "1.3",
+   "nex_md5": "2c74cfb04153a1228fac583507f8d3e2",
+   "patch_md5": "5b4ce179790d6c42ca17c72352d52cb5"
+  },
+  {
+   "patch": "Atic Atac (1983)(Ultimate Play The Game)/Atic Atac (1983)(Ultimate Play The Game)[a8][a8].nxc",
+   "version": "1.8",
+   "nex_md5": "e71035906f44eb1519c7432de46d9da6",
+   "patch_md5": "a5688090334be52fa23c72d28852308f",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Atom Ant (1990)(Hi-Tec)(48K-128K)/Atom Ant (1990)(Hi-Tec)(48K-128K).nxc",
+   "version": "1.1",
+   "nex_md5": "90d513dc30b322aa46b0c49d58179e54",
+   "patch_md5": "9d425aafba1cd1718d61ba187b949fbe"
+  },
+  {
+   "patch": "Beyond the Ice Palace (1988)(Elite Systems)(128K)/Beyond the Ice Palace (1988)(Elite Systems)(128K).nxc",
+   "version": "1.1",
+   "nex_md5": "5b05d5236cac7e451d9a6f59bbc2f609",
+   "patch_md5": "2d1fc9323d584609857f729bbdfcfc07"
+  },
+  {
+   "patch": "Booty (1984)(Firebird)/Booty (1984)(Firebird).nxc",
+   "version": "1.1",
+   "nex_md5": "5fa9ab15cd91d6041cc67521cd5cf6c5",
+   "patch_md5": "fd84d91ffecad0d38aa7cb1c3f55a724"
+  },
+  {
+   "patch": "Bubbler (1987)(Ultimate Play The Game)/Bubbler (1987)(Ultimate Play The Game).nxc",
+   "version": "1.2",
+   "nex_md5": "f86ca5e8cfd623ae60ac9c084d6ce6c0",
+   "patch_md5": "ee2090b43c81147956c1a1fedda054cd",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Cauldron (1985)(Palace)/Cauldron (1985)(Palace).nxc",
+   "version": "1.4",
+   "nex_md5": "172aab20acae2ce433a74a4a48ddbde8",
+   "patch_md5": "6564d5a2ec12ed6d224acab822a767c6"
+  },
+  {
+   "patch": "Chase H.Q. (1989)(Ocean)(128K)/Chase H.Q. (1989)(Ocean)(128K).nxc",
+   "version": "1.5",
+   "nex_md5": "26d072e215166d94b4a1050b9b1afb50",
+   "patch_md5": "1a9a15ef77ba025c1ed37bfdd98c83c4"
+  },
+  {
+   "patch": "Chuckie Egg (1983)(A'n'F)/Chuckie Egg (1983)(A'n'F)[a3][a3].nxc",
+   "version": "1.2",
+   "nex_md5": "3504e89a3ec81de05907f0eef569e5d7",
+   "patch_md5": "269f3266cf6b4b1bca93d079eea17295",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Cobra (1986)(Ocean)/Cobra (1986)(Ocean).nxc",
+   "version": "1.5",
+   "nex_md5": "abe84fc1e44ae86673030f5f31533912",
+   "patch_md5": "1e24731431c0cdda609ac3cc4b36cf9c",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Comando Quatro (1989)(Zigurat)(ES)/Comando Quatro (1989)(Zigurat)(ES).nxc",
+   "version": "1.1",
+   "nex_md5": "4d5b233a4e42580fd2993ea5089ab1ca",
+   "patch_md5": "e1e7ede0b29bee59ef1bd07ba549673b"
+  },
+  {
+   "patch": "Commando (1985)(Elite Systems)/Commando (1985)(Elite Systems)[aka Space Invasion].nxc",
+   "version": "1.5",
+   "nex_md5": "442d4cb602374e0ee669a3623c8f5369",
+   "patch_md5": "ea4e4af9d833659a5a87eb5bcfae25ab",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Cybernoid - The Fighting Machine (1988)(Hewson Consultants)(128K)/Cybernoid - The Fighting Machine (1988)(Hewson Consultants)(128K).nxc",
+   "version": "1.2",
+   "nex_md5": "1e703e077650d6dfbdd31460b37b86b2",
+   "patch_md5": "6ed1992042ef6444f3b7e1996b5ff34f",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Cybernoid II - The Revenge (1988)(Hewson Consultants)(128K)/Cybernoid II - The Revenge (1988)(Hewson Consultants)(128K).nxc",
+   "version": "1.2",
+   "nex_md5": "3c4b1dac908855685e4488641927a23b",
+   "patch_md5": "3f892e00470ddad6552b5c6fc1ae2c30",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Cyclone (1985)(Vortex)/Cyclone (1985)(Vortex)[a][a].nxc",
+   "version": "1.4",
+   "nex_md5": "d06094fa24f1a4819d7959dee301f363",
+   "patch_md5": "76217cc38ce89a995c61f97f1e1fbeab",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Dizzy - The Ultimate Cartoon Adventure (1987)(Code Masters)/Dizzy - The Ultimate Cartoon Adventure (1987)(Code Masters).nxc",
+   "version": "1.4",
+   "nex_md5": "06e9eff041f76a042609e67968288979",
+   "patch_md5": "a20f0932cb08a558940e3b6497792a73",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Dynamite Dan (1985)(Mirrorsoft)/Dynamite Dan (1985)(Mirrorsoft).nxc",
+   "version": "1.4",
+   "nex_md5": "44489103ae5f31f5b2f69fdb489163d8",
+   "patch_md5": "fb4c8d07f605ea8ac7f5722386e18c9b",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Elite (1985)(Firebird)/Elite (1985)(Firebird)[a].nxc",
+   "version": "1.0",
+   "nex_md5": "3853cf919f95d28660f381e812597086",
+   "patch_md5": "4f5c62272fc5ba32d725f1b1ee8d3029",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Elite (1985)(Firebird)/Elite (1985)(Firebird)[ELITE128].nxc",
+   "version": "1.0",
+   "nex_md5": "17af428111ddfc5ac50a9e0d7a81cdd9",
+   "patch_md5": "5f74b1ec0b5f63679e577ae7f901160c",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Elite (1985)(Firebird)/Elite (1985)(Firebird)[ELITEJCV].nxc",
+   "version": "1.0",
+   "nex_md5": "991a8347c8184a9cd0f89670f0f5e715",
+   "patch_md5": "5ca2e7653a49b6568df6adcc1993c5e8",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Everyone's a Wally (1985)(Mikro-Gen)/Everyone's a Wally (1985)(Mikro-Gen).nxc",
+   "version": "1.4",
+   "nex_md5": "204962cf04c38e7597a0d747eb0e0618",
+   "patch_md5": "0b9ca0d281ad5e9f826638c09e32079c",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)/Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].nxc",
+   "version": "1.5",
+   "nex_md5": "afef118b9006aa229cb554c2fdaaff8c",
+   "patch_md5": "31ed4a880ff842ea1ea121140c6d0fc7",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Flying Shark (1987)(Firebird)/Flying Shark (1987)(Firebird).nxc",
+   "version": "1.1",
+   "nex_md5": "15a8342fe59f46c1603dc9f0a9b1623d",
+   "patch_md5": "150631799ba481e2c5f336445a7b8673",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Game Over (1987)(Imagine)(128K)[re-release]/Game Over (1987)(Imagine)(128K)[re-release].nxc",
+   "version": "1.4",
+   "nex_md5": "8eef81ec5549d5de1733d47e8f352de5",
+   "patch_md5": "4b4a8e9e6fc3ef67225f926897300990"
+  },
+  {
+   "patch": "Game Over 2 (1988)(Dinamic)(ES)(en)[re-release]/Game Over 2 (1988)(Dinamic)(ES)(en)(Part 1 of 2)[aka Phantis][re-release].nxc",
+   "version": "1.1",
+   "nex_md5": "f54f7969be2f6aa68930dc165cbfb27a",
+   "patch_md5": "9136b1d7529d8b898b030d4db7f284d1"
+  },
+  {
+   "patch": "Game Over 2 (1988)(Dinamic)(ES)(en)[re-release]/Game Over 2 (1988)(Dinamic)(ES)(en)(Part 2 of 2)[aka Phantis][re-release].nxc",
+   "version": "1.1",
+   "nex_md5": "fc07a3048883981f6f620730285ee4b6",
+   "patch_md5": "ebba548d19776c0117649b1a7aafa099"
+  },
+  {
+   "patch": "Ghosts 'n Goblins (1986)(Elite Systems)/Ghosts 'n Goblins (1986)(Elite Systems)[aka Ghost 'n Goblins].nxc",
+   "version": "1.8",
+   "nex_md5": "5f2bd47639ddecd8960998536be05f79",
+   "patch_md5": "ac9f4d74efebda3b9a856d2da62e4ca0"
+  },
+  {
+   "patch": "Green Beret (1986)(Imagine)/Green Beret (1986)(Imagine)[a2][a2].nxc",
+   "version": "1.5",
+   "nex_md5": "3bc3373216912fff9f31b76aaf187167",
+   "patch_md5": "505b28faff96b4e8b945c11cce5464fd"
+  },
+  {
+   "patch": "Gryzor (1987)(Ocean)(48K-128K)/Gryzor (1987)(Ocean)(48K-128K).nxc",
+   "version": "1.4",
+   "nex_md5": "cfb3414faf1c998fbe4727dda1b177b7",
+   "patch_md5": "f5544997adac19d2bfabc349431cb379"
+  },
+  {
+   "patch": "Gunfright (1985)(Ultimate Play The Game)/Gunfright (1985)(Ultimate Play The Game).nxc",
+   "version": "1.3",
+   "nex_md5": "a0893534af6db797084760dbe867e407",
+   "patch_md5": "5210166fa252884487adfb136e689f8f"
+  },
+  {
+   "patch": "Gunrunner (1987)(Hewson Consultants)/Gunrunner (1987)(Hewson Consultants).nxc",
+   "version": "1.1",
+   "nex_md5": "7cb1984f1758022536799ce706d73597",
+   "patch_md5": "51c93e8aacb55e1bdadf4240b040e0d0"
+  },
+  {
+   "patch": "Head over Heels (1987)(Ocean)(128K)/Head over Heels (1987)(Ocean)(128K)[aka Foot and Mouth].nxc",
+   "version": "1.1",
+   "nex_md5": "b7ef0e9211c48e54c9d9c44ef229ae8e",
+   "patch_md5": "ad6deab567574bbf30d0499422b2c895"
+  },
+  {
+   "patch": "Herbert's Dummy Run (1985)(Mikro-Gen)/Herbert's Dummy Run (1985)(Mikro-Gen).nxc",
+   "version": "1.5",
+   "nex_md5": "7df91b7cfde9eefb8d4b484ebde02ca0",
+   "patch_md5": "3735b921cd019e73292b324681237bd6"
+  },
+  {
+   "patch": "Ikari Warriors (1988)(Elite Systems)(48K-128K)/Ikari Warriors (1988)(Elite Systems)(48K-128K).nxc",
+   "version": "1.6",
+   "nex_md5": "e59046b3b0a604168444a0d9f5da310e",
+   "patch_md5": "4f74a59f4c97844d7c2f69b51a93ea28",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Incredible Shrinking Fireman, The (1986)(Mastertronic)/Incredible Shrinking Fireman, The (1986)(Mastertronic).nxc",
+   "version": "1.3",
+   "nex_md5": "5a8e3cf88921b971f4c7301978a84af2",
+   "patch_md5": "0ba78dadd4447b72b09f522c370a8a02",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Into the Eagle's Nest (1987)(Pandora)(128K)/Into the Eagle's Nest (1987)(Pandora)(128K)[a][a].nxc",
+   "version": "1.4",
+   "nex_md5": "50516ee9a1d3b9739754fb4d3e2ae136",
+   "patch_md5": "f63dafdf5e5c9fb745bc7fbc7cedf12a",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Jet Pac (1983)(Ultimate Play The Game)(16K)/Jet Pac (1983)(Ultimate Play The Game)(16K)[a2][a2].nxc",
+   "version": "1.4",
+   "nex_md5": "d70986e3eb7f8e20987d33106c827df4",
+   "patch_md5": "697e9c19676fbd3035a20aac2bac8eb6",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Jilly's Farm Volume 1 - SokoBAArn! (2017)(Bob's Stuff)/Jilly's Farm Volume 1 - SokoBAArn! (2017)(Bob's Stuff).nxc",
+   "version": "1.1",
+   "nex_md5": "7414c1e97d936421998d89c8bed5e774",
+   "patch_md5": "a84fe2a94934e0fe219bb16e05ea5531"
+  },
+  {
+   "patch": "Knight Lore (1984)(Ultimate Play The Game)/Knight Lore (1984)(Ultimate Play The Game).nxc",
+   "version": "1.2",
+   "nex_md5": "77332fd8b21c88e9a808057cbaf704bc",
+   "patch_md5": "6c5824fdd4ba8b37c16f870e2b1987df",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Knight Tyme (1986)(Mastertronic Added Dimension)(128K)/Knight Tyme (1986)(Mastertronic Added Dimension)(128K)[Magic Knight 3].nxc",
+   "version": "1.6",
+   "nex_md5": "82d6f850c7f11088cc865c5e839d8f54",
+   "patch_md5": "94caca5109326981155237b344c3edf7",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Lode Runner (1984)(Software Projects)(128K)/Lode Runner (1984)(Software Projects)(128K).nxc",
+   "version": "1.2",
+   "nex_md5": "52752848f896579d6db8ca5b8feeca4c",
+   "patch_md5": "8cda0341c9cf132c87a4de31ddd50fab",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Lunar Jetman (1983)(Ultimate Play The Game)/Lunar Jetman (1983)(Ultimate Play The Game).nxc",
+   "version": "1.5",
+   "nex_md5": "0e6d3fe0d739f45d08b4fee9b18df15f",
+   "patch_md5": "9b4c8eb3fd6d3c2e494063491ccdcf89",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "M.O.V.I.E. (1986)(Imagine)/M.O.V.I.E. (1986)(Imagine)[a][a].nxc",
+   "version": "1.1",
+   "nex_md5": "efb645298dd12a25a6ba6f320e7ff902",
+   "patch_md5": "9c7b3d54ca1ff54d0c16a24815001e78"
+  },
+  {
+   "patch": "Mad Mix 2 - en el Castillo de los Fantasmas (1990)(Topo Soft)(128K)(ES)/Mad Mix 2 - en el Castillo de los Fantasmas (1990)(Topo Soft)(128K)(ES).nxc",
+   "version": "1.1",
+   "nex_md5": "1c1d116585a067ecdaa89c3fc1a38762",
+   "patch_md5": "7c5a228c1ba2b4a0405e1bcbae4e7fbc"
+  },
+  {
+   "patch": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K)/Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K).nxc",
+   "version": "1.4",
+   "nex_md5": "828ad9022e65b762d7ac6b64ccb57cd7",
+   "patch_md5": "00008107d9f9bd6840df78a7a7581825",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Martianoids (1987)(Ultimate Play The Game)/Martianoids (1987)(Ultimate Play The Game).nxc",
+   "version": "1.1",
+   "nex_md5": "80f9042b7b94e5ddd8d973a4a2e6eab1",
+   "patch_md5": "8f374a69ea0de331b657de2cc373585b",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Match Day (1984)(Ocean)/Match Day (1984)(Ocean).nxc",
+   "version": "2.4",
+   "nex_md5": "a66d6fe108946ed83821dbdf9fca00b9",
+   "patch_md5": "f54e5821a4f1b88663680af6fcfe6a2c"
+  },
+  {
+   "patch": "Midnight Resistance (1990)(Ocean)(128K)/Midnight Resistance (1990)(Ocean)(128K).nxc",
+   "version": "1.3",
+   "nex_md5": "bf994ddd780bb2bebb2e756c3398a178",
+   "patch_md5": "e39b21814a6adab02d7b65f89f73563c",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "New Zealand Story, The (1989)(Ocean)(48K-128K)/New Zealand Story, The (1989)(Ocean)(48K-128K).nxc",
+   "version": "1.7",
+   "nex_md5": "d22d900b9d98b51053b8043482168c6d",
+   "patch_md5": "58359deac69f3def272519db0b95f197",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Nightshade (1985)(Ultimate Play The Game)/Nightshade (1985)(Ultimate Play The Game)[a][a].nxc",
+   "version": "1.2",
+   "nex_md5": "ab533f660c73b91dc400e5d9a73bcdde",
+   "patch_md5": "ce6ae2ed6c8740037460b0d6959b82cd",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Nodes of Yesod (1985)(Odin Computer Graphics)(128K)/Nodes of Yesod (1985)(Odin Computer Graphics)(128K).nxc",
+   "version": "1.8",
+   "nex_md5": "f4c050769b8d2ad7636bdd8848660ad3",
+   "patch_md5": "4af9362c495885c47dea1f1b16c0e66c"
+  },
+  {
+   "patch": "Official Father Christmas Game, The (1989)(Alternative)/Official Father Christmas Game, The (1989)(Alternative).nxc",
+   "version": "1.1",
+   "nex_md5": "e2b5b402605473937a5b7738463c8747",
+   "patch_md5": "e10571431af85dd576cfb57c35082018",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Pac-Mania (1988)(Grandslam)(128K)/Pac-Mania (1988)(Grandslam)(128K).nxc",
+   "version": "1.1",
+   "nex_md5": "7467b2031b00b3733dc2d42e8404ae63",
+   "patch_md5": "ef2d93315087421a8c2d1ac1d12cb060",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Page and the Curse of the Pharaoh (2015-01-23)(T.D.F. micro-visions)(48K-128K)/Page and the Curse of the Pharaoh (2015-01-23)(T.D.F. micro-visions)(48K-128K).nxc",
+   "version": "1.1",
+   "nex_md5": "75b7ae1bdb9038f610c39765283399d0",
+   "patch_md5": "ad00c4b700b716ad959148d1dd95c0c5"
+  },
+  {
+   "patch": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)/Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K).nxc",
+   "version": "1.4",
+   "nex_md5": "53668c9112c662563a441376c033fc70",
+   "patch_md5": "a713314e9feeff691326ad8fdef444b6",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Pyjamarama (1984)(Mikro-Gen)/Pyjamarama (1984)(Mikro-Gen).nxc",
+   "version": "1.3",
+   "nex_md5": "fdf535933470740a59b9a3e6b3615052",
+   "patch_md5": "2433696372f3e9e4961e70c31fcbbf37",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Quazatron (1986)(Hewson Consultants)/Quazatron (1986)(Hewson Consultants)[aka Ziggurat].nxc",
+   "version": "1.5",
+   "nex_md5": "2d9d30d4d464cc1f678d328e173f3c91",
+   "patch_md5": "f19b5827cbcdb9610df260780f9ba4d2"
+  },
+  {
+   "patch": "Rainbow Islands - The Story of Bubble Bobble 2 (1990)(Ocean)(128K)/Rainbow Islands - The Story of Bubble Bobble 2 (1990)(Ocean)(128K)[a][a].nxc",
+   "version": "1.3",
+   "nex_md5": "e66297fcaf5f22c919ddc52e69510051",
+   "patch_md5": "8ca0c0b38acfc4b755b996ab33eca0dd",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Rambo - First Blood Part II (1985)(Ocean)/Rambo - First Blood Part II (1985)(Ocean).nxc",
+   "version": "1.3",
+   "nex_md5": "b0ffa3ee325376d1b26b1b483be9364b",
+   "patch_md5": "18583ea980af0413cffab896ac90e2a9",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Renegade (1987)(Imagine)(128K)/Renegade (1987)(Imagine)(128K).nxc",
+   "version": "1.4",
+   "nex_md5": "1e2b389b9ca2744109d8d72cdacbb38b",
+   "patch_md5": "a2b73cb9f5c7b97206e5da6a6ea74908",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Ruff and Reddy in the Space Adventure (1990)(Hi-Tec)(128K)/Ruff and Reddy in the Space Adventure (1990)(Hi-Tec)(128K).nxc",
+   "version": "1.1",
+   "nex_md5": "174008d46ed1b4dac423c14d2e25a461",
+   "patch_md5": "53b4a692a3b14cba2f9b9e5361ac52ca"
+  },
+  {
+   "patch": "Sabre Wulf (1984)(Ultimate Play The Game)/Sabre Wulf (1984)(Ultimate Play The Game).nxc",
+   "version": "1.4",
+   "nex_md5": "41f353fff88d16f4d035401ca135ca55",
+   "patch_md5": "fc9b3a4091fcbc13bbb0bb54f3f9e767",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Scooby Doo in the Castle Mystery (1986)(Elite Systems)/Scooby Doo in the Castle Mystery (1986)(Elite Systems).nxc",
+   "version": "1.1",
+   "nex_md5": "d0cc766ed1cf99af5b4764d4b35008c1",
+   "patch_md5": "d4b36451d6a919e6262c265c66fb70c5"
+  },
+  {
+   "patch": "Silkworm (1989)(Virgin Games)(128K)/Silkworm (1989)(Virgin Games)(128K).nxc",
+   "version": "1.3",
+   "nex_md5": "696d4c1811af50f822fdcbd0080602cb",
+   "patch_md5": "c4972227290c73d703f9864b306e322d"
+  },
+  {
+   "patch": "Smash TV (1991)(Ocean)(128K)/Smash TV (1991)(Ocean)(128K).nxc",
+   "version": "1.3",
+   "nex_md5": "9d84b0c67626cccee1efd31e1759792f",
+   "patch_md5": "2795b47be0593292f6fe4188b02791af",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Solomon's Key (1987)(U.S. Gold)/Solomon's Key (1987)(U.S. Gold).nxc",
+   "version": "1.1",
+   "nex_md5": "837c6844996f06816aa1ad1e08653d9a",
+   "patch_md5": "e9934de1c0fa0fea96e9581c17ba8de5",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Spellbound (1985)(Mastertronic Added Dimension)(128K)/Spellbound (1985)(Mastertronic Added Dimension)(128K)[Magic Knight 2].nxc",
+   "version": "1.4",
+   "nex_md5": "b13df4fe705f65dec61de08da06711e9",
+   "patch_md5": "ff43ea3518ec66495992c0f59c3bbc3f",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Starquake (1985)(Bubble Bus)/Starquake (1985)(Bubble Bus).nxc",
+   "version": "1.2",
+   "nex_md5": "e735bacf3fe723e5892203327bf3dcfa",
+   "patch_md5": "5d909a5c0c44d757f8c2140969126a53",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Target - Renegade (1988)(Imagine)(128K)/Target - Renegade (1988)(Imagine)(128K).nxc",
+   "version": "1.3",
+   "nex_md5": "7583c8643c7ae82737665d4f73980fc8",
+   "patch_md5": "c65d34dcfdc62c75a05d8ed80a4643f6",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "That Sinking Feeling (2017-08-02)(Sunteam)(48K-128K)/That Sinking Feeling (2017-08-02)(Sunteam)(48K-128K).nxc",
+   "version": "1.3",
+   "nex_md5": "98cf0e0113fc6c627a24de26362c3fde",
+   "patch_md5": "8da657fd644359b7e1c45e2c6807c688"
+  },
+  {
+   "patch": "Three Weeks in Paradise (1986)(Mikro-Gen)(128K)/Three Weeks in Paradise (1986)(Mikro-Gen)(128K).nxc",
+   "version": "1.3",
+   "nex_md5": "7432b335a1769ec091bede8c715079e7",
+   "patch_md5": "7e89ea397498957a7491b8522755f40f",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Dizzy 2 - Treasure Island Dizzy (1989)(Code Masters)(128K)/Dizzy 2 - Treasure Island Dizzy (1989)(Code Masters)(128K).nxc",
+   "version": "1.6",
+   "nex_md5": "53e32e2c1f15914ef1ce999fa145b702",
+   "patch_md5": "629e0af174fd97176f96c528a63ab702",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Underwurlde (1984)(Ultimate Play The Game)/Underwurlde (1984)(Ultimate Play The Game).nxc",
+   "version": "1.2",
+   "nex_md5": "c10ad98f52a4571da2c7ebf18354ff58",
+   "patch_md5": "9a18d4ea98c4b6b65a58aefe5543f0b6",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Bruce Lee (1985)(U.S. Gold)/Bruce Lee (1985)(U.S. Gold).nxc",
+   "version": "1.2",
+   "nex_md5": "a1fedc58046f2e6c2bbf405e75ae7528",
+   "patch_md5": "6e07b91993c8f0cd3f2071fa07da2ecb"
+  },
+  {
+   "patch": "Exolon (1987)(Hewson Consultants)(128K)/Exolon (1987)(Hewson Consultants)(128K).nxc",
+   "version": "1.2",
+   "nex_md5": "726e58093c33b8c4861420e457a7857b",
+   "patch_md5": "acc6d64af96bfbad508f8bdb28bc5b2a"
+  },
+  {
+   "patch": "Highway Encounter (1985)(Vortex)/Highway Encounter (1985)(Vortex).nxc",
+   "version": "1.3",
+   "nex_md5": "d67f82c483459c4c10b94b4d7730cea0",
+   "patch_md5": "52d1e15579436c3c2705305b960ad479"
+  },
+  {
+   "patch": "Heartland (1986)(Odin Computer Graphics)/Heartland (1986)(Odin Computer Graphics).nxc",
+   "version": "1.1",
+   "nex_md5": "58d0349e8b5ea881278bb3dd505a1936",
+   "patch_md5": "e8cb6aefef2cd96a57ab3e03f2f06883",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Arc of Yesod, The (1985)(Thor Computer Software)[128K]/Arc of Yesod, The (1985)(Thor Computer Software)[128K].nxc",
+   "version": "1.2",
+   "nex_md5": "71f9d93964c723c65568a8b2a2559d67",
+   "patch_md5": "b3a3450deab4f7b389f112c81fa22fc7"
+  },
+  {
+   "patch": "Gauntlet (1986)(US Gold)/Gauntlet (1986)(US Gold).nxc",
+   "version": "1.7",
+   "nex_md5": "6ef5017c92ec157d6848d654f3d617b8",
+   "patch_md5": "929a8adc2c67e9a76296e4f2ff5050d8",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "3D Stock Car Championship (1988)(Firebird Software)/3D Stock Car Championship (1988)(Firebird Software).nxc",
+   "version": "1.2",
+   "nex_md5": "8520dd4698ebcb55caa0cc5aac80e1ea",
+   "patch_md5": "805108f25564ff163ac7a42dcfc6d8cc",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Olli & Lissa - The Ghost of Shilmoore Castle (1986)(Firebird Software)/Olli & Lissa - The Ghost of Shilmoore Castle (1986)(Firebird Software).nxc",
+   "version": "1.2",
+   "nex_md5": "61e0b6d025f05c108a4d7196d4482868",
+   "patch_md5": "88b2055c6b0a69d3fe341f4a600097ae",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Olli & Lissa III - The Candlelight Adventure (1989)(Codemasters)/Olli & Lissa III - The Candlelight Adventure (1989)(Codemasters).nxc",
+   "version": "1.2",
+   "nex_md5": "4eeda9b6d9f83ca885b2df78e86bbf74",
+   "patch_md5": "444b86388160c8ba73cbb8c30523af91",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Pentagram (1986)(Ultimate Play The Game)/Pentagram (1986)(Ultimate Play The Game).nxc",
+   "version": "1.1",
+   "nex_md5": "795ff97eba947bd9ad3e2a9c976f03cb",
+   "patch_md5": "89d0911130372ecadf0f5fa1a7e99110"
+  },
+  {
+   "patch": "Olli & Lissa II - Halloween (1987)(Silverbird Software)/Olli & Lissa II - Halloween (1987)(Silverbird Software).nxc",
+   "version": "1.2",
+   "nex_md5": "dedec792ec315041fde3569de48befbd",
+   "patch_md5": "c8a31dbb0bb2d467210f13c93d3a41e4",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Pssst (1983)(Ultimate Play The Game)[16K]/Pssst (1983)(Ultimate Play The Game)[16K].nxc",
+   "version": "1.1",
+   "nex_md5": "275dcd59c5d7fc9563913619f2f117f2",
+   "patch_md5": "43cad8bee1e20623912ad032d2dcb3b0"
+  },
+  {
+   "patch": "Cookie (1983)(Ultimate Play The Game)[16K]/Cookie (1983)(Ultimate Play The Game)[16K].nxc",
+   "version": "1.1",
+   "nex_md5": "350767afe81d88de4126c88db1e5d7df",
+   "patch_md5": "1ffe3f6ac1891bd92ec7179fa1ed3890"
+  },
+  {
+   "patch": "Tranz Am (1983)(Ultimate Play The Game)[16K]/Tranz Am (1983)(Ultimate Play The Game)[16K].nxc",
+   "version": "1.2",
+   "nex_md5": "62b76f0325fec6055b068f57434bf602",
+   "patch_md5": "7cfe7e5aa0e040d219881b9ad6b3752d"
+  },
+  {
+   "patch": "Dizzy V - Spellbound Dizzy (1991)(Codemasters)/Dizzy V - Spellbound Dizzy (1991)(Codemasters)[a].nxc",
+   "version": "1.1",
+   "nex_md5": "8d962e0d7ce7ff1d3a450897671494c1",
+   "patch_md5": "96f9a53f6c59091d5f9fb7c8a39f1af2",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Nemesis the Warlock (1987)(Erbe Software)[re-release]/Nemesis the Warlock (1987)(Erbe Software)[re-release].nxc",
+   "version": "1.0",
+   "nex_md5": "9e20d8e7cf40ae4d654bdc59ba7111dd",
+   "patch_md5": "d3ef4608558f2b998282efecce82e4f7"
+  },
+  {
+   "patch": "Robin of the Wood (1985)(Odin Computer Graphics)/Robin of the Wood (1985)(Odin Computer Graphics)[128K].nxc",
+   "version": "1.1",
+   "nex_md5": "7deabdc3e181151c9738a1f501146842",
+   "patch_md5": "dd80c2f6f62e07619937f922c43e2436",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Bomb Jack (1986)(Elite Systems)/Bomb Jack (1986)(Elite Systems).nxc",
+   "version": "1.1",
+   "nex_md5": "e864baf6a50a1396b19956c04abe45b4",
+   "patch_md5": "665fd2bcea7818bbd45f4aec0c9211d9",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Manic Miner (1983)(Bug-Byte Software)/Manic Miner (1983)(Bug-Byte Software).nxc",
+   "version": "1.0",
+   "nex_md5": "57e9b6df0fc78205566d09648a9553a5",
+   "patch_md5": "8ec1db9c105165771f019673f4ed093b"
+  },
+  {
+   "patch": "Jet Set Willy (1984)(Software Projects)/Jet Set Willy (1984)(Software Projects).nxc",
+   "version": "1.2",
+   "nex_md5": "b9b14a1e12813855d8e4062dfd687d30",
+   "patch_md5": "9f10058cf5be57f298466775ef591916",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Altered Beast (1988)(Activision)[128K]/Altered Beast (1988)(Activision)[128K].nxc",
+   "version": "1.4",
+   "nex_md5": "2325a6c38110d7d179112979aad04a18",
+   "patch_md5": "0a0b075368e3494b3d8e755811816262"
+  },
+  {
+   "patch": "Stormbringer (1987)(Mastertronic Added Dimension)[128K][Magic Knight 4]/Stormbringer (1987)(Mastertronic Added Dimension)[128K][Magic Knight 4].nxc",
+   "version": "1.2",
+   "nex_md5": "6738139b605a9b27109afd0f71a0f364",
+   "patch_md5": "41871781004d0c63e0c18095f0f53c60",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Arkanoid (1987)(Imagine)/Arkanoid (1987)(Imagine).nxc",
+   "version": "1.1",
+   "nex_md5": "ca96fb3d7e3bd03dd20d394723d07278",
+   "patch_md5": "1e287a925a736379268d2ca86f2f36e8",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Finders Keepers (1985)(Mastertronic)[Magic Knight 1]/Finders Keepers (1985)(Mastertronic)[Magic Knight 1].nxc",
+   "version": "1.2",
+   "nex_md5": "68b65246e3c0f6ed76048f233059f177",
+   "patch_md5": "bd1795ffec7a4c2b3ba9948f641d4bb6",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Dizzy VII - Crystal Kingdom Dizzy (1992)(Codemasters)[128K]/Dizzy VII - Crystal Kingdom Dizzy (1992)(Codemasters)[128K].nxc",
+   "version": "1.3",
+   "nex_md5": "50dabc26556cef32e991c84941f5e3d3",
+   "patch_md5": "407671719790cec04bda730f976e1214",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Monty on the Run (1985)(Gremlin Graphics Software)/Monty on the Run (1985)(Gremlin Graphics Software).nxc",
+   "version": "1.2",
+   "nex_md5": "52c3509188641b0e54ee72d48dea4369",
+   "patch_md5": "bdb165298960c311c9cd9ad55f28ad8e",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Cisco Heat (1991)(Image Works)(128K)/Cisco Heat (1991)(Image Works)(128K).nxc",
+   "version": "1.3",
+   "nex_md5": "48188214b5b07cfaaa2221f9543dac38",
+   "patch_md5": "8ff006c435da8f8040475b9d7df519ad",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Auf Wiedersehen Monty (1987)(Gremlin Graphics Software)/Auf Wiedersehen Monty (1987)(Gremlin Graphics Software)[128K].nxc",
+   "version": "1.3",
+   "nex_md5": "aa49cd308865d3439cd19e497f4ee877",
+   "patch_md5": "447df43e3f709dc1523868f2e0cb906c"
+  },
+  {
+   "patch": "Monty is Innocent (1985)(Gremlin Graphics Software)/Monty is Innocent (1985)(Gremlin Graphics Software).nxc",
+   "version": "1.3",
+   "nex_md5": "d135db566fcadd11f121042e0d91d6a5",
+   "patch_md5": "4498b73454e7a0ed56635a7ea20d88ed",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Hard Drivin' (1989)(Domark)(128K)/Hard Drivin' (1989)(Domark)(128K).nxc",
+   "version": "1.1",
+   "nex_md5": "9d1a130d7e723c9395cca8266181da4b",
+   "patch_md5": "efe2a1b371c5798f256bba542fb75a24",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Inferno (1993)(Proxima Software)/Inferno (1993)(Proxima Software).nxc",
+   "version": "1.3",
+   "nex_md5": "f320acccb973dfb48354cc8815518f17",
+   "patch_md5": "cf370e64513ee2b647251250d308b873",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "R-Type (1988)(Electric Dreams Software)/R-Type (1988)(Electric Dreams Software).nxc",
+   "version": "1.2",
+   "nex_md5": "16e4645ef701f4678d4de7d4fb915cac",
+   "patch_md5": "1ea874c19444e115837db82d6a404bbb",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "R-Type (1988)(Electric Dreams Software)/R-Type (1988)(Electric Dreams Software)[RZX snapshot].nxc",
+   "version": "1.0",
+   "nex_md5": "727b938f71f74602579cc923b00c94f4",
+   "patch_md5": "16cc54cc62f1cf3f273f603c59bcc43d",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Castle Master (1990)(Incentive)/Castle Master (1990)(Incentive).nxc",
+   "version": "1.2",
+   "nex_md5": "ec3ca12ccccf3cec715f0af83c2da8cc",
+   "patch_md5": "679ee67c2c5199e8955ad35be749d396",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Winter Sports (1985)(Electric Dreams Software)/Winter Sports (1985)(Electric Dreams Software).nxc",
+   "version": "1.0",
+   "nex_md5": "060c04ce59e44c967442603a730b071a",
+   "patch_md5": "656bf9175087199e3465b9fd13fb4410",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Jack the Nipper (1986)(Gremlin Graphics Software)/Jack the Nipper (1986)(Gremlin Graphics Software)[a].nxc",
+   "version": "1.0",
+   "nex_md5": "d00526c4c883893bc31781e311649742",
+   "patch_md5": "7995cbc0b1f7bc0a01d9e96e3b5b3d29",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Jack the Nipper II - In Coconut Capers (1987)(Gremlin Graphics Software)/Jack the Nipper II - In Coconut Capers (1987)(Gremlin Graphics Software)[a].nxc",
+   "version": "1.0",
+   "nex_md5": "61ff3f9e322a199dc978e3b3df7eaf85",
+   "patch_md5": "c1ecc2744fd89924e6c816e2a8606c4a",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Great Escape, The (1986)(Ocean)/Great Escape, The (1986)(Ocean).nxc",
+   "version": "1.1",
+   "nex_md5": "3afab68205cb2cf33f9034889ed5d516",
+   "patch_md5": "d3815a1fb376c6a1bc267ba553c4f3c0"
+  },
+  {
+   "patch": "Yie Ar Kung-Fu (1985)(Imagine Software)/Yie Ar Kung-Fu (1985)(Imagine Software)[128K].nxc",
+   "version": "1.0",
+   "nex_md5": "eb58ab251db00cd1ea508b41dc08a2b2",
+   "patch_md5": "57529811a67dcd3b23aad7938ef9c551",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Moley Christmas (1987)(Gremlin Graphics Software - Your Sinclair)/Moley Christmas (1987)(Gremlin Graphics Software - Your Sinclair).nxc",
+   "version": "1.0",
+   "nex_md5": "b58e8005fbfd2ea5ce4af169cf90e32e",
+   "patch_md5": "fa73f1e1b7f7529341b1f44a65e2acae"
+  },
+  {
+   "patch": "Alien Highway (1986)(Vortex)[aka Encounter 2]/Alien Highway (1986)(Vortex)[aka Encounter 2].nxc",
+   "version": "1.0",
+   "nex_md5": "4169efbd290b4c136b4023d46ffb68b4",
+   "patch_md5": "e0ceed5b264c396ad5c541da33fad5ac"
+  },
+  {
+   "patch": "BraveStarr (1987)(Go!)[128K]/BraveStarr (1987)(Go!)[128K].nxc",
+   "version": "1.0",
+   "nex_md5": "be574f299977ab6a30192e916d35136b",
+   "patch_md5": "2477cac5160e701d5b35d723ef3f437f"
+  },
+  {
+   "patch": "Comando Tracer (1989)(Dinamic Software)(es)/Comando Tracer (1989)(Dinamic Software)(es).nxc",
+   "version": "1.1",
+   "nex_md5": "6b8d30a7c56e602c18098876e97b9a6a",
+   "patch_md5": "fafd75b61e55552e822d25aa01db68b4"
+  },
+  {
+   "patch": "Cyberun (1985)(Ultimate Play The Game)/Cyberun (1985)(Ultimate Play The Game)[a].nxc",
+   "version": "1.0",
+   "nex_md5": "f39d3961b7f0182aca6e6bb046c93614",
+   "patch_md5": "754a1dac1b06c5724a611e6c11623c36",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Double Dragon (1988)(Mastertronic Plus)/Double Dragon (1988)(Mastertronic Plus).nxc",
+   "version": "1.1",
+   "nex_md5": "db4bc831a4bf171efbf59ba1801775f7",
+   "patch_md5": "c94a865f58aebfac3d0ed6f8b200d65a"
+  },
+  {
+   "patch": "Firelord (1986)(Hewson Consultants)/Firelord (1986)(Hewson Consultants).nxc",
+   "version": "1.0",
+   "nex_md5": "fc4aa8eb021599b364ca09636c8ec321",
+   "patch_md5": "dc8442a5bb8e079986f852df2920ce9e",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Heartbroken (1989)(Atlantis Software)/Heartbroken (1989)(Atlantis Software).nxc",
+   "version": "1.0",
+   "nex_md5": "f205cc013390f38571ab188dcef8a70e",
+   "patch_md5": "882baea0efff4d500af93178edf32632"
+  },
+  {
+   "patch": "Metabolis (1985)(Gremlin Graphics Software)/Metabolis (1985)(Gremlin Graphics Software).nxc",
+   "version": "1.0",
+   "nex_md5": "276d0146b6bdf48f1e581b20336392e1",
+   "patch_md5": "c4ce4bca8da563a108eb24838f8a743a"
+  },
+  {
+   "patch": "North Star (1988)(Gremlin Graphics Software)/North Star (1988)(Gremlin Graphics Software).nxc",
+   "version": "1.0",
+   "nex_md5": "650eddff57431785a87e4d6bfb04eb2d",
+   "patch_md5": "e9acfa66710d80a88532a9d2740bf721"
+  },
+  {
+   "patch": "Road Runner and Wile E. Coyote (1991)(Hi-Tec Software)[48-128K]/Road Runner and Wile E. Coyote (1991)(Hi-Tec Software)[48-128K].nxc",
+   "version": "1.1",
+   "nex_md5": "41946de3d125e1ebc1f817383a1a1565",
+   "patch_md5": "6861b95386f98a733defd3e2daf2c7bc"
+  },
+  {
+   "patch": "Space Harrier (1986)(Elite Systems)/Space Harrier (1986)(Elite Systems).nxc",
+   "version": "1.2",
+   "nex_md5": "b5cc0fffaf057152186ab08bd9dafefb",
+   "patch_md5": "0d13880c3c7a4170d509aff1ed4956ba",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Trantor - The Last Stormtrooper (1987)(Go!)/Trantor - The Last Stormtrooper (1987)(Go!).nxc",
+   "version": "1.0",
+   "nex_md5": "ef270e801843d826eac56bf41afbc7d8",
+   "patch_md5": "7ae49aad8bb0f4bb849e23b72516ba44"
+  },
+  {
+   "patch": "Wanted! Monty Mole (1984)(Gremlin Graphics Software)/Wanted! Monty Mole (1984)(Gremlin Graphics Software).nxc",
+   "version": "1.1",
+   "nex_md5": "1a6a8825cf7827625656a70cbc68a521",
+   "patch_md5": "94ceddf46169b896dbfa56679d6354d4",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Darkman (1991)(Ocean)[128K]/Darkman (1991)(Ocean)[128K].nxc",
+   "version": "1.2",
+   "nex_md5": "cce7b152dd3aeaabef9ec0ebc326ad5e",
+   "patch_md5": "14bd9ce890ac5b156d70e906cd01e28a"
+  },
+  {
+   "patch": "Rick Dangerous (1989)(Firebird Software)[48-128K]/Rick Dangerous (1989)(Firebird Software)[48-128K].nxc",
+   "version": "1.1",
+   "nex_md5": "3620e33859af7eef844895006c4b0398",
+   "patch_md5": "4f64a8a5d810241a01fe842712d28979",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Simpsons - Bart vs the Space Mutants (1991)(Ocean)[128K]/Simpsons - Bart vs the Space Mutants (1991)(Ocean)[128K].nxc",
+   "version": "1.3",
+   "nex_md5": "87610d5d4efdf50a309c864a2a5f8b60",
+   "patch_md5": "1787e88b7621f7335def39504e6a60b9"
+  },
+  {
+   "patch": "Batman (1986)(Ocean)[48-128K]/Batman (1986)(Ocean)[48-128K].nxc",
+   "version": "1.3",
+   "nex_md5": "b09d9c7fa45c4a25df8102c73dbbc780",
+   "patch_md5": "87ead8b62a11fbe90e0e0507155abd63"
+  },
+  {
+   "patch": "Kosmos (1989)(Atlantis Software)/Kosmos (1989)(Atlantis Software).nxc",
+   "version": "1.2",
+   "nex_md5": "7542545a4ea6bfe4c9b0ca9ea9bd0cfc",
+   "patch_md5": "b8b558201253934e154c71b934681209"
+  },
+  {
+   "patch": "Seymour at the Movies (1991)(Codemasters)[128K]/Seymour at the Movies (1991)(Codemasters)[128K].nxc",
+   "version": "1.2",
+   "nex_md5": "3aa330de9ba1fc5903eb3d470e03bf65",
+   "patch_md5": "17e097f8e92c25d2c691f76b30fa1f18",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Turrican II - The Final Fight (1991)(Rainbow Arts)[48-128K]/Turrican II - The Final Fight (1991)(Rainbow Arts)[48-128K].nxc",
+   "version": "1.4",
+   "nex_md5": null,
+   "patch_md5": "5ad97a7b4f6f79363056c138d39a3405",
+   "known": "no build of main at the import (no nex_md5 in INF1)"
+  },
+  {
+   "patch": "Hysteria (1987)(Software Projects)/Hysteria (1987)(Software Projects).nxc",
+   "version": "1.1",
+   "nex_md5": "c5a8e65cc1a7a4f47d7f6cc9538ffee3",
+   "patch_md5": "c1cd14e1fea68bf2ea0c0b4ba7d0febb"
+  },
+  {
+   "patch": "Platoon (1988)(Ocean)[128K]/Platoon (1988)(Ocean)[128K].nxc",
+   "version": "1.1",
+   "nex_md5": "fb6c244d7dd466d1de1b56346210362e",
+   "patch_md5": "c6881bd65fe6ae8757eb601504645bb5",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Super Tank Simulator (1989)(Codemasters)/Super Tank Simulator (1989)(Codemasters).nxc",
+   "version": "1.3",
+   "nex_md5": "c3ca92cde600fcd37c8ce18890eb1197",
+   "patch_md5": "ff2cace7b53892931d440a0a8e7b78a4"
+  },
+  {
+   "patch": "Cabal (1988)(Ocean)[128K]/Cabal (1988)(Ocean)[128K].nxc",
+   "version": "1.1",
+   "nex_md5": "61d34110ff8426f76c9ba9bf709002ef",
+   "patch_md5": "f41b51755e9cd489ded85b37f04c5718"
+  },
+  {
+   "patch": "Impossamole (1990)(Gremlin Graphics Software)/Impossamole (1990)(Gremlin Graphics Software).nxc",
+   "version": "1.1",
+   "nex_md5": "5f705c8398ed2c168792661d1b4edf21",
+   "patch_md5": "ef2f3fe0d4ca31e585c46dadf0f150f9"
+  },
+  {
+   "patch": "Dynamite Dan II - Dr. Blitzen and the Islands of Arcanum (1986)(Mirrorsoft)/Dynamite Dan II - Dr. Blitzen and the Islands of Arcanum (1986)(Mirrorsoft).nxc",
+   "version": "1.1",
+   "nex_md5": "970de29cb522cc0f003d2002f24ef766",
+   "patch_md5": "546400559a0fe15d9154b10fe67eca99"
+  },
+  {
+   "patch": "Cauldron II - The Pumpkin Strikes Back (1986)(Palace Software)/Cauldron II - The Pumpkin Strikes Back (1986)(Palace Software).nxc",
+   "version": "1.0",
+   "nex_md5": "7a506fdcc4c5de00f6523009fd58f313",
+   "patch_md5": "01059b8f9c9dde12cb12bf02689b33f5"
+  },
+  {
+   "patch": "Renegade III - The Final Chapter (1989)(Imagine Software)[48-128K]/Renegade III - The Final Chapter (1989)(Imagine Software)[48-128K].nxc",
+   "version": "1.3",
+   "nex_md5": null,
+   "patch_md5": "aa0ad50897ac0eeb0d8df7c1b21ce0e7",
+   "known": "no build of main at the import (no nex_md5 in INF1)"
+  },
+  {
+   "patch": "Match Day II (1987)(Ocean)/Match Day II (1987)(Ocean).nxc",
+   "version": "1.1",
+   "nex_md5": "2feebffefc0f0b298d4055471a910806",
+   "patch_md5": "db3b9833e90493d7381f9fedaf2f3eeb"
+  },
+  {
+   "patch": "Rick Dangerous 2 (1990)(Micro Style)(48K-128K)/Rick Dangerous 2 (1990)(Micro Style)(48K-128K).nxc",
+   "version": "1.0",
+   "nex_md5": "8b05f13d28238ba4131551de0d67adec",
+   "patch_md5": "3dd972ec733d734ce08229c78fe43d21"
+  },
+  {
+   "patch": "Bubble Bobble (1987)(Firebird Software)[48-128K]/Bubble Bobble (1987)(Firebird Software)[48-128K].nxc",
+   "version": "1.0",
+   "nex_md5": "9da50918ed40ae74f10f0663ebd32834",
+   "patch_md5": "2f9c8d46b919a2b15dea6d9075964161",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Stormlord (1989)(Hewson Consultants)/Stormlord (1989)(Hewson Consultants).nxc",
+   "version": "1.1",
+   "nex_md5": "b76b02c2b82192d7e8f005b4edd6fd9f",
+   "patch_md5": "6fbeada61b3de98960f0a458ce99a171"
+  },
+  {
+   "patch": "Robocop (1988)(Ocean)[128K]/Robocop (1988)(Ocean)[128K].nxc",
+   "version": "1.0",
+   "nex_md5": "4ea91d8e93d9b98596a0d314d19ed59b",
+   "patch_md5": "dac368f4c64cc5279d703d94efdf0e1d",
+   "known": "no build of main at the import (base build not in any record)"
+  },
+  {
+   "patch": "Uridium (1985)(Hewson Consultants)/Uridium (1985)(Hewson Consultants).nxc",
+   "version": "1.0",
+   "nex_md5": "30d1a0428a5b5a60cbe6f19054ce95e7",
+   "patch_md5": "9d1b2afe29dc434767dfa6c99284667b"
+  },
+  {
+   "patch": "Dan Dare - Pilot of the Future (1986)(Virgin Games)/Dan Dare - Pilot of the Future (1986)(Virgin Games).nxc",
+   "version": "1.0",
+   "nex_md5": "16bb82fb8d095e9006323b63f6fabfce",
+   "patch_md5": "d68173f9df7e1ea22d145b7c1e225c02"
+  },
+  {
+   "patch": "Dragon Ninja (1988)(Imagine Software)[128K]/Dragon Ninja (1988)(Imagine Software)[128K].nxc",
+   "version": "1.1",
+   "nex_md5": null,
+   "patch_md5": "56d2e1f080b236ac5f12718c6958e83f",
+   "known": "no build of main at the import (no nex_md5 in INF1)"
+  },
+  {
+   "patch": "Wizball (1987)(Ocean)[48-128K]/Wizball (1987)(Ocean)[48-128K].nxc",
+   "version": "1.4.1",
+   "nex_md5": null,
+   "patch_md5": "8028ff83af6e9db6c1163eba8b13ce50",
+   "known": "no build of main at the import (no nex_md5 in INF1)"
+  },
+  {
+   "patch": "Fred (1983)(Indescomp)(es)/Fred.nxc",
+   "version": "1.1",
+   "nex_md5": null,
+   "patch_md5": "8fd581dfeb0c3656621aff7aa8df3ed5",
+   "known": "no build of main at the import (no nex_md5 in INF1)"
+  },
+  {
+   "patch": "La Abadia del Crimen (1988)(Opera Soft)(es)/La Abadia del Crimen.nxc",
+   "version": "1.1",
+   "nex_md5": "8b412a912d6416d3ff1c30c5628ad66c",
+   "patch_md5": "2335b23ef762c33a58b12b0da98eb05b"
+  },
+  {
+   "patch": "Light Force (1986)(Faster Than Light)/Light Force.nxc",
+   "version": "1.0",
+   "nex_md5": "353b79a714f4b9d50651451dd2d629c4",
+   "patch_md5": "8398cba40dfa9bbb03926ef6ede24f54"
+  },
+  {
+   "patch": "Where Time Stood Still (1988)(Ocean)/Where Time Stood Still.nxc",
+   "version": "1.0",
+   "nex_md5": "12c88f57c0798655fde5821f03f26ac1",
+   "patch_md5": "ed4ef6f0c733c1d756157c1e1cab0fbc"
+  }
+ ]
+}

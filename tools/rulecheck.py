@@ -19,6 +19,9 @@ Each rule exists because the fault reached main once and was only found by runni
             run `python tools/rulecheck.py --accept-nxc`. A changed signature is what a copy with a changed meaning
             looked like on 2026-12-06 (four games stopped building); a change of meaning behind an unchanged
             signature is not visible here.
+  loop      nexclash/loopcheck.py's CI part (docs/loop_open.json shrink-only): an engine that makes a tape start (TAP1)
+            defines delivery_tests; each shipped .nxc in docs/nxc_shipped.json is a build of main or names its open
+            engine PR; the workflow holds the merge guard and the Windows job.
 
   credit    a github.com / gitlab.com / itch.io link whose owner is not on ALLOWED_OWNERS (the toolkit's own
             dependencies, the Next hardware docs and the NXC loader), or an attribution phrase ("disassembly by
@@ -378,7 +381,11 @@ def main(argv):
         print('FAIL %-8s %s%s: %s' % (rule, rel, ':%d' % line if line else '', msg))
     for line in stale:
         print('FAIL ' + line)
-    bad = len(hits) + len(stale)
+    sys.path.insert(0, ROOT)
+    from nexclash import loopcheck
+    lines, lb = loopcheck.rules(ROOT)
+    print('\n'.join(lines + ['FAIL loop     ' + x for x in lb]))
+    bad = len(hits) + len(stale) + len(lb)
     print('rulecheck: %s (%d files, %d known hit(s) still open)' % ('%d problem(s)' % bad if bad else 'OK', len(sources), known))
     return 1 if bad else 0
 
