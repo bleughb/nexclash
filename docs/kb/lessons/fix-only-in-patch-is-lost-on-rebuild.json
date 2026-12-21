@@ -8,6 +8,11 @@
    "game": "notes",
    "text": "2026-12: fixes to five shipped patches (Commando, Renegade III, Wanted Monty Mole, Darkman, Gunfright) have no engine commit on main; three more shipped from engine pull requests still open. A rebuild from main would undo them.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/darkman.md",
+   "text": "2026-12-21: Darkman's shipped 1.1 (fix-off tape start) and 1.2 (street overlay) were recovered into the engine; the rebuilt sprite build equals the shipped 1.2 byte for byte. The 1.1 fix left the fix-on build unchanged, so only the packaged tape table showed it was missing.",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",
