@@ -12,6 +12,12 @@
    "game": "games/bruce_lee.md",
    "text": "I=23 selects the private vector only while page 24 is mapped; the original handler runs on a reserved private stack, and the original I and clock return before unmapping.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/heartland.md",
+   "text": "I selects a second vector only while a hook runs; the wrapper runs the game's own vector and keeps its R count, so an interrupt inside the copy hooks leaves the original's R (77 of 77 unit cases).",
+   "quote": "The hooks now run the game's interrupt through a second vector and keep its count",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
