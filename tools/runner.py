@@ -2083,12 +2083,17 @@ def _hook_spans(ctx):
         print('HOOKSPAN %s: %s' % (os.path.basename(nx), res['status']))
         for x in res['unproven'][:6]:
             print('  UNPROVEN ' + x)
-        known = loopcheck.known_open().get('hookspan', {}).get(ctx['slug'], [])
+        known, harmless = loopcheck.hookspan_known(ctx['slug'])
         for x in res['fail']:
-            if x.split()[0] in known:
+            if x.split()[0] in harmless:
+                print('  PROVEN HARMLESS (docs/loop_open.json) %s: %s' % (x, harmless[x.split()[0]][:160]))
+            elif x.split()[0] in known:
                 print('  KNOWN OPEN (docs/loop_open.json) ' + x)
             else:
                 fails.append('%s: %s' % (os.path.basename(nx), x))
+        hit = {x.split()[0] for x in res['fail']}
+        for t in sorted(set(harmless) - hit):
+            print('  NO LONGER REPORTED %s: take it out of docs/loop_open.json hookspan_harmless (shrink-only)' % t)
     return ('a hook displaces an entry point (move the hook to the shared entry or give that path a trampoline; lesson '
             'hook-overwrites-neighbouring-entry): ' + '; '.join(fails[:4])) if fails else None
 
