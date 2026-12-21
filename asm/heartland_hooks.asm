@@ -60,6 +60,12 @@ V_SH    EQU 0x926F              ; a small figure's shift, 0-7
 V_FN    EQU 0x9270              ; a small figure's frame number
 V_G     EQU 0x9271              ; word: the figure's graphic
 V_LINE  EQU 0x9273              ; the figure's palette line
+V_IG    EQU 0x9274              ; R counts of the interrupts taken where the hook sets R (bits 6:0, a running sum)
+V_IGS   EQU 0x9275              ; V_IG as the last read or set of R saw it
+V_I     EQU 0x9276              ; the game's I while a hook runs
+V_T0    EQU 0x9277              ; R in the interrupt, before and after the game's routine
+V_T1    EQU 0x9278
+V_JP    EQU 0x9279              ; 3 bytes: JP to the game's interrupt routine
 STASH   EQU 0x9280
 STASH_END EQU 0x9840
 ENTS    EQU 0x9840              ; 8 figures of 8 bytes: buffer address, graphic, mask, kind
@@ -71,13 +77,14 @@ PMAX    EQU 64
 PFL     EQU 0x9A30              ; 64 bytes: the cell's paint was lifted
 HLIB_V_PACE EQU 0x9A70           ; 26 bytes
 HLIB_PACE_NL EQU 312
-T_112   EQU 4667                ; the game's copy of 112 lines: 65,335 T, in 1/16 lines
-T_144   EQU 5998                ; 144 lines: 83,978 T
-D_NOTE  EQU 54                  ; a note's own time, added to what the copy's wait gives back
-D_PAINT EQU 54
-TA_1    EQU 1293                ; the game's attribute copy: 18,103 T plain,
-TA_2    EQU 3350                ; about 46,900 T with the ink limit,
-TA_3    EQU 873                 ; 12,219 T as one colour
+D_R     EQU 29                  ; the R work at the game's speed (entry and exit, the interrupt's count kept): ~404 T
+T_112   EQU 4667-D_R            ; the game's copy of 112 lines: 65,335 T, in 1/16 lines
+T_144   EQU 5998-D_R            ; 144 lines: 83,978 T
+D_NOTE  EQU 54+D_R              ; a note's own time, added to what the copy's wait gives back
+D_PAINT EQU 54+D_R
+TA_1    EQU 1293-D_R            ; the game's attribute copy: 18,103 T plain,
+TA_2    EQU 3350-D_R            ; about 46,900 T with the ink limit,
+TA_3    EQU 873-D_R             ; 12,219 T as one colour
 PBUF    EQU 0x9B00              ; 3 blocks of 256: a block = two patterns side by side, 16 lines
 TLO     EQU 0x9E00              ; (graphic nibble << 4 | mask nibble) -> the first two pixels
 THI     EQU 0x9F00              ;                                       the last two
@@ -124,7 +131,7 @@ x_ret:  ld (HLIB_V_R + 2),a
         ld a,(HLIB_V_R + 1)
         ld r,a
         ld a,(HLIB_V_R + 2)
-        nextreg 0x54,4
+x_out:  nextreg 0x54,4
         nextreg 0x51,255
         ret
 ; The random byte: the answer in V_VAL, or the byte at HL read once the pages are back.
@@ -152,6 +159,90 @@ code_start:
         DEFINE HLIB_PACE_LEAN
         INCLUDE "lib/hlib_pace.asm"
 
+; ---------------------------------------------------------------- the game's interrupt inside a hook
+; The hooks set R from a value read earlier (patch.preserve-r): an interrupt taken in between would lose the R counts
+; of the game's interrupt routine (55-96 M1s), which the original keeps. So while a hook runs (all but the random
+; byte's, which runs at the game's speed and reads R itself), I points at the vector below and the interrupt comes to irq: it runs the game's routine as the game's own vector would, leaves R as
+; that way does, and, when the hook was in its own code (R not the game's there), adds the routine's count to V_IG. A
+; read of R takes off V_IG as it is then, every set of R adds it back: the interrupt's count is kept, nothing twice.
+; Live code (R is the game's, the next R event a read) is listed in LIVE: the game's copy, the entries up to their
+; read, the code from each LD R,A to the next read or the exit. A set checks V_IG after its LD R,A and sets R again
+; if an interrupt's count came in before it.
+IRQ_PAGE EQU 0x2A               ; I inside the hooks: the vector at 0x2AFF (the Next's bus holds 0xFF at IM 2)
+ACK_R   EQU 1                   ; R counts the interrupt's acknowledge once (the Z80; SkoolKit's simulator)
+
+; At the hook's start (R the game's): I to the hook's vector, then R read with V_IG as it is.
+        MACRO R_ENTRY
+        ld a,i                  ; I as a value: the game's vector page, put back at the exit (IFF is not read here)
+        ld (V_I),a
+        ld a,IRQ_PAGE
+        ld i,a
+        R_READ
+        ENDM
+; A = R; V_IGS = V_IG just before. 5 M1.
+        MACRO R_READ
+        ld a,(V_IG)
+        ld (V_IGS),a
+        ld a,r
+        ENDM
+; R = HLIB_V_R+1 + V_IG. Then r_chk, jr nz back.
+        MACRO R_LOAD
+        ld a,(V_IG)
+        ld (V_IGS),a
+        call r_tgt
+        ld r,a
+        ENDM
+
+; HLIB_V_R = A (R as read) less V_IGS in bits 6:0, bit 7 kept. AF lost.
+r_base: push bc
+        ld b,a
+        ld a,(V_IGS)
+        ld c,a
+        ld a,b
+        sub c
+        and 0x7F
+        ld c,a
+        ld a,b
+        and 0x80
+        or c
+        ld (HLIB_V_R),a
+        pop bc
+        ret
+; A = HLIB_V_R+1 plus V_IGS in bits 6:0, bit 7 kept. F lost.
+r_tgt:  push bc
+        ld a,(V_IGS)
+        ld c,a
+        ld a,(HLIB_V_R + 1)
+        ld b,a
+        add a,c
+        and 0x7F
+        ld c,a
+        ld a,b
+        and 0x80
+        or c
+        pop bc
+        ret
+; Z: V_IG is still V_IGS. A, F lost; 6 M1 with the CALL's RET.
+r_chk:  push hl
+        ld hl,V_IG
+        ld a,(V_IGS)
+        cp (hl)
+        pop hl
+        ret
+.end:
+; The way out of a hook (the game's registers ready, AF too): R = HLIB_V_R+1 + V_IG, the game's I, the pages back.
+; 12 M1 more after the LD R,A than x_ret.
+r_exit: push af
+.ld:    R_LOAD
+.live:  call r_chk
+        jr nz,.ld
+        ld a,(V_I)
+        ld i,a
+        pop af
+        jp x_out
+.end:
+
+
 ; The three plotters, entered with HL = mask, DE = graphic, HL' = buffer address.
 note0:  xor a
         jr note
@@ -161,8 +252,8 @@ note1:
 note2:  ld a,2
         jr note
 note:   ld (V_KIND),a
-        ld a,r
-        ld (HLIB_V_R),a
+        R_ENTRY
+.d0:    call r_base
         HLIB_SPEED_IN V_SPEED
         call noted
         push de
@@ -191,10 +282,10 @@ note:   ld (V_KIND),a
         ex (sp),hl
         HLIB_SPEED_OUT V_SPEED
         ld bc,0
-        jp x_ret
+        jp r_exit
         ALIGN 8
 exits:  DW 0xA7D7,0xA890,0xA83A
-R_NOTE  EQU 111                 ; -17: the hook's own M1s (the verifier compares R)
+R_NOTE  EQU 91                  ; -17: the hook's own M1s (the verifier compares R); then -8 at the entry, -12 at the exit
 
 ; V_KIND = kind, HL = mask, DE = graphic, HL' = buffer address. Keeps BC, DE, HL and the alternate set.
 noted:  push bc
@@ -289,8 +380,8 @@ noted:  push bc
 
 ; The paint of a large figure's cells: HL = buffer address, IX = the figure. Each cell's address and colour are
 ; noted, the paint itself is the game's.
-paint:  ld a,r
-        ld (HLIB_V_R),a
+paint:  R_ENTRY
+.d0:    call r_base
         HLIB_SPEED_IN V_SPEED
         push bc
         push de
@@ -359,12 +450,12 @@ paint:  ld a,r
         ex (sp),hl
         ld b,3
         ld a,(ix+9)
-        jp x_ret
-R_PAINT EQU 116
+        jp r_exit
+R_PAINT EQU 96                  ; 116: -8 at the entry, -12 at the exit
 
 ; The screen copy. With figures: their patterns, the game's copy at 28 MHz, the attributes.
-commit: ld a,r
-        ld (HLIB_V_R),a
+commit: R_ENTRY
+.d0:    call r_base
         HLIB_SPEED_IN V_SPEED
         push hl
         ld a,(V_N)
@@ -380,7 +471,7 @@ commit: ld a,r
         ld hl,0xA572
         ex (sp),hl
         ld hl,LINES
-        jp x_ret
+        jp r_exit
 .work:  push bc
         push de
         push ix
@@ -409,11 +500,15 @@ commit: ld a,r
         pop af
         ld a,R_CCALL
         call hlib_r_set
-        ld a,(HLIB_V_R + 1)
-        ld r,a
+.ld:    R_LOAD
+.live:  call r_chk              ; an interrupt took its count before the LD R,A: again
+        jr nz,.ld
         ld hl,LINES
         call 0xA572             ; the game's copy
-        HLIB_R_IN
+        push af
+        R_READ
+.dead:  call r_base
+        pop af
         push af
         push bc
         push de
@@ -433,14 +528,14 @@ commit: ld a,r
         pop de
         pop bc
         pop af
-        jp x_ret
-R_C0    EQU 114
-R_CCALL EQU 0
-R_C1    EQU 109
+        jp r_exit
+R_C0    EQU 94                  ; 114 before the interrupt's R was kept: -8 at the entry, -12 at the exit
+R_CCALL EQU 112                 ; 0: -8 at the entry, -8 after the LD R,A
+R_C1    EQU 95                  ; 109: -2 at the read after the call, -12 at the exit
 
 ; The attribute copy. The noted cells that still hold their paint get their colour back for the game's copy.
-acopy:  ld a,r
-        ld (HLIB_V_R),a
+acopy:  R_ENTRY
+.d0:    call r_base
         HLIB_SPEED_IN V_SPEED
         push hl
         ld hl,0
@@ -515,11 +610,15 @@ acopy:  ld a,r
         pop af
         ld a,R_ACALL            ; R as the original has it there: the game's copy can read it (0xA6B0)
         call hlib_r_set
-        ld a,(HLIB_V_R + 1)
-        ld r,a
+.ld:    R_LOAD
+.live:  call r_chk
+        jr nz,.ld
         ld a,(AMODE)
         call 0xA618             ; the game's copy
-        HLIB_R_IN
+        push af
+        R_READ
+.dead:  call r_base
+        pop af
         push af
         push bc
         push de
@@ -660,14 +759,14 @@ acopy:  ld a,r
         pop de
         pop bc
         pop af
-        jp x_ret
-R_ACALL EQU 118                 ; -10
-R_A1    EQU 119
+        jp r_exit
+R_ACALL EQU 102                 ; -10; then -8 at the entry, -8 after the LD R,A
+R_A1    EQU 105                 ; 119: -2 at the read after the call, -12 at the exit
 
 ; The whole screen cleared (0x5E5E: the game leaves the play picture): every sprite off. Hooked at its second
 ; instruction: the random byte can read address 0x5E5E itself.
-cls:    ld a,r
-        ld (HLIB_V_R),a
+cls:    R_ENTRY
+.d0:    call r_base
         push bc
         ld bc,0x303B
         xor a
@@ -684,8 +783,8 @@ cls:    ld a,r
         ld hl,0x5E64
         ex (sp),hl
         ld de,0x4001
-        jp x_ret
-R_CLS   EQU 114
+        jp r_exit
+R_CLS   EQU 94                  ; 114: -8 at the entry, -12 at the exit
 
 ; The random byte: A = R XOR the last one, then the byte at address A * 257.
 random: ld a,r
@@ -1339,6 +1438,104 @@ emit:   ld a,c
         ld (de),a
         inc e
         ret
+        ASSERT $ <= IRQ_PAGE * 256 + 255
+        ORG IRQ_PAGE * 256 + 255
+        DW irq                  ; the IM 2 vector while I = IRQ_PAGE
+; The game's interrupt while I = IRQ_PAGE (the vector just above).
+irq:    push af                 ; 1
+        ld a,r                  ; 2: t0 = R at the interrupt + ACK_R + 3
+        ld (V_T0),a
+        push hl
+        ld a,(V_I)              ; the game's own vector
+        ld h,a
+        ld l,0xFF
+        ld a,(hl)
+        ld (V_JP + 1),a
+        inc hl
+        ld a,(hl)
+        ld (V_JP + 2),a
+        ld a,0xC3
+        ld (V_JP),a
+        pop hl
+        pop af
+        call V_JP               ; the game's routine with the game's registers; its RETI comes back here
+        push af
+        ld a,r                  ; t1 = t0 + 19 + the game's way (its vector's code to the RETI)
+        ld (V_T1),a
+        push hl
+        push bc
+        ld hl,6
+        add hl,sp
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a                  ; where the interrupt came
+        call irq_live
+.n_add: jr c,.out
+        ld a,(V_T0)             ; the hook's own code: the count the game's way gives, to V_IG
+        ld b,a
+        ld a,(V_T1)
+        sub b
+        add a,(ACK_R - 19) & 0xFF
+        ld b,a
+        ld a,(V_IG)
+        add a,b
+        and 0x7F
+        ld (V_IG),a
+.out:   ld a,(V_T1)             ; R at the RET as the game's way leaves it: t1 - 22, less the 4 M1 after the LD R,A
+        ld b,a
+        sub 26
+        and 0x7F
+        ld c,a
+        ld a,b
+        and 0x80
+        or c
+        ld r,a
+        pop bc
+        pop hl
+        pop af
+        ret
+; HL = an address the interrupt came from. C: R is the game's there (live). A, F, B, C lost.
+irq_live:
+        ld a,h
+        cp 0x20
+        ret c                   ; below the code page
+        cp 0x40
+        ccf
+        ret c                   ; the game's code
+        push de
+        ld de,LIVE
+.l:     ld a,(de)
+        inc de
+        ld c,a
+        ld a,(de)
+        inc de
+        ld b,a
+        or c
+        jr z,.dead
+        push hl
+        or a
+        sbc hl,bc
+        pop hl
+        ld a,(de)
+        inc de
+        ld c,a
+        ld a,(de)
+        inc de
+        ld b,a
+        jr c,.l                 ; before this range
+        push hl
+        or a
+        sbc hl,bc
+        pop hl
+        jr nc,.l                ; after it
+        pop de
+        ret
+.dead:  pop de
+        or a
+        ret
+LIVE:   DW commit, commit.d0, commit.live, commit.dead, acopy, acopy.d0, acopy.live, acopy.dead
+        DW note0, note.d0, paint, paint.d0, cls, cls.d0, r_chk, r_chk.end, r_exit.live, r_exit.end, 0
 CODE_END:
         ASSERT CODE_END <= KT
         SAVEBIN "heartland_code.bin",0x2000,CODE_END-0x2000
