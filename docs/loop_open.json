@@ -1,12 +1,13 @@
 {
- "_note": "Known offenders on main for nexclash/loopcheck.py (shrink-only: a fixed one leaves the list; nothing is added by hand). hookspan: game -> hook-span targets the B1 step reports as known open, not a fail.",
+ "_note": "Known offenders on main for nexclash/loopcheck.py (shrink-only: a fixed one leaves the list; nothing is added by hand). hookspan: game -> hook-span targets the B1 step reports as known open, not a fail. hookspan_harmless: game -> {target: evidence} of hook-span hits proven by bytes and states never to run as code (the B1 step prints PROVEN HARMLESS with the evidence, not a fail); an entry the check no longer reports must leave.",
  "tape_delivery": [
   "bubble_bobble_tape",
   "darkman"
  ],
- "hookspan": {
-  "head_over_heels": [
-   "0x820F"
-  ]
+ "hookspan": {},
+ "hookspan_harmless": {
+  "head_over_heels": {
+   "0x820F": "False target: no state runs 0x81B4 as code. 0x8060-0x81DB is the score/ending string table (EXPLORED ROOMS, ranks, credits, planets, string 0xCA 'PEOPLE SALUTE YOUR HEROISM AND PROCLAIM YOU'); 0x81B4-0x81B5 = 20 59, ' Y' of 'YOUR'. The static reach got there from CALL 0xC216 at 0x9684, decoding the snapshot's bank 0 (7FFD 0x10) where the code pages bank 1 first (OUT 7FFD,0x11 at 0x967F), then fell through data into the table. The only state that touches the string: the crown pickup at 0x8895 sets bit D-9 of 0x866B and jumps to 0x8D9E, which prints 0xCA when (0x866B)=0x1F. Driven in the simulator from the snapshot (fifth bit through 0x8895, and 0x8D9E with 0x1F; original and Enhanced build): all 61 bytes of the string read as data by 0xB6BF, no PC in 0x8060-0x81DB or 0x820E-0x8210, 2,224 screen bytes drawn, screens and registers equal. The three recordings: 0x8060-0x81DB only read (by 0xB75A, 0xB6BF), never run. games/head_over_heels.md Lessons, 2026-12-21."
+  }
  }
 }
