@@ -65,6 +65,9 @@ Stage: B2 open, look attempt 1 of 2 used (2026-12-21). Stopped 2026-12-22 withou
 - Colours: each figure type its most common on-screen colour (the view section's ink, standing answer), measured at B1.
 - Design asks: effects
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-21, pace 0.99 (emulator; unrounded 0.9923, worst window +7.47% at updates 521-540) is below 1.00 of the original: it passes the 0.95 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-21, checklist a-g passed (a, b, c, d, e, f, g); 4 moments, pace 0.99 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-21, B2 passed on the agent-judged look (4 moments, pace 0.99 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, <their words>` line clears it
 
 ## Pace
 - B2 quick window (2,000 frames, final hooks): hook T a call plot 771 (259 over the original's), OR plot 1,086 (291 over), commit 16,917 (16,327 over: the enclosed-hole fill); calls a frame worst: plot 5, OR plot 3, commit 1; extra T a TV frame mean 7,653, worst 35,190 (of 70,908); emulator pace of the earlier build (no hole fill) 0.9999; pattern bytes a frame mean 313, worst 1,280. Hooks at 28 MHz.
