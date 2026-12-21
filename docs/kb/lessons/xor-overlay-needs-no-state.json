@@ -26,6 +26,12 @@
    "text": "a unit scenario that fed distinct keys only passed while the table-search routine had a bug (a mismatch at byte 2 skipped one byte instead of three, so a key sharing a graphic or x with another live key was missed); it was found by the replay, not by the unit cases.",
    "quote": "a unit scenario that fed distinct keys only passed while the table-search routine had a bug (a mismatch at",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/pogo.md",
+   "text": "Pogo draws its moves as XOR delta images (one graphic = old pose XOR new pose), so a toggle list keyed by graphic never sees a figure taken off; one XOR layer per figure (each draw XORed into its own figure's window, the sprite built from what is left) stays exact: 9980 draws verified with no difference.",
+   "quote": "follow XOR delta moves exactly, where a toggle list keyed by graphic never sees a figure taken off",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

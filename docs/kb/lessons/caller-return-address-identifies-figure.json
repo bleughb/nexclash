@@ -14,6 +14,12 @@
    "text": "three plotter families turned out to be one wrapper (0x9494) plus one queue flush (0xAF1F); hooking the shared sink covers every caller, and the return address at the wrapper told player, object and BA7D figures apart (180,056 plots). Read callers by return address, not by the plotter alone.",
    "quote": "three plotter families turned out to be one wrapper (0x9494) plus one queue flush (0xAF1F); hooking the",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/pogo.md",
+   "text": "One XOR plotter draws the player, enemies, an object and a list; the return address at (SP) on its entry gives the class (17 return sites, 4 classes), and inside a class the touched content box picks the figure.",
+   "quote": "the return address at (SP) on the plotter's entry splits its draws into 4 classes",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
