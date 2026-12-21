@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "ms_pac_man_sprites.nex",
-   "md5": "c144b29d105da4929629a35c11d4b3f4"
+   "md5": "4f4abe8269f1d2cc36f57cbc801e4afb"
   }
  },
  "repro": [],
@@ -116,7 +116,7 @@
    "scope": "the recording",
    "evidence": "games/ms_pac_man.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "c144b29d"
+   "build": "4f4abe82"
   }
  ]
 }
