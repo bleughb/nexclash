@@ -29,6 +29,11 @@ jobs:
   windows:
     # Six past fixes were Windows-only (fork spawn, cp1252, paths): the doc checks and one hook rebuild on Windows too.
     runs-on: windows-latest
+    env:
+      # The runner's default TEMP is an 8.3 short path (RUNNER~1) that resolve() expands, so relative_to() between the
+      # two spellings fails in the workflow fixtures; a long-named temp folder until those tools compare resolved paths.
+      TEMP: ${{ runner.temp }}
+      TMP: ${{ runner.temp }}
     steps:
       - uses: actions/checkout@v4
         with:
