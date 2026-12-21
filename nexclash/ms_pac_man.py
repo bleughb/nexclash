@@ -25,7 +25,12 @@ DRAW, HEAD, MOVE = S('local.draw.tail'), S('local.draw.head'), S('local.move.hea
 MAZE, MAZE_BODY = S('local.maze.build'), S('local.maze.body')
 ALT, ALT_BODY = S('local.alt.frame'), S('local.alt.body')
 FIRST, TABLE = S('local.figure.first'), S('figure.table')
-HIDES = {MAZE: 'maze', ALT: 'alt'}
+FREEZES = {S('local.freeze.%s' % n): (n, S('local.freeze.%s.body' % n), k) for n, k in
+           (('ghost', 'g'), ('death', 'd'), ('fruit', 'f'), ('flash', 'x'))}
+HIDES = {MAZE: 'maze', ALT: 'alt', **{a: v[0] for a, v in FREEZES.items()}}
+HIDE_KIND = {MAZE: 'm', ALT: 'a', **{a: v[2] for a, v in FREEZES.items()}}
+HIDE_ENDS = dict({'m': MAZE_BODY, 'a': ALT_BODY}, **{v[2]: v[1] for v in FREEZES.values()})
+HK = ''.join(HIDE_ENDS)                 # the hide kinds
 TAIL = S('start.tail')
 ROM_ORG = 0x2800                        # not-address: the alt ROM image's hook origin (asm ROM_ORG)
 ALT_PAGE, ALT_BANK = 24, 12             # not-address: alt ROM image 1's 8K pages, their 16K bank
@@ -37,7 +42,7 @@ EXP, KEYS = 0x100, 0x40                 # not-address: state page offsets (asm E
 NREC, REC_STEP, NSPR = 6, 32, 12        # not-address: records, record size, sprites (two a record)
 BANK_N = hwaddr.BANK_SIZE
 MAX_CLEARANCE = 64                      # not-address: stack bytes below SP a hook may leave different
-SITES_HOOK = {DRAW: 3, MAZE: 3, ALT: 3}  # not-address: bytes of game code each hook's JP covers
+SITES_HOOK = {DRAW: 3, **{a: 3 for a in HIDES}}  # not-address: bytes of game code each hook's JP covers
 INTERIORS = {a + k: a for a, n in SITES_HOOK.items() for k in range(1, n)}
 PCS = set(SITES_HOOK) | set(INTERIORS)
 
@@ -114,6 +119,7 @@ class Patch:
         want = [(DRAW, j(s['e_draw']))]
         if self.hide:
             want += [(MAZE, j(s['e_maze'])), (ALT, j(s['e_alt']))]
+            want += [(a, j(s['e_' + v[0]])) for a, v in sorted(FREEZES.items())]
         return [(a, bytes(ram[a - BANK_N:a - BANK_N + len(n)]), n) for a, n in want]
 
     def apply(self, snap):
@@ -218,7 +224,7 @@ def patched_mem(patch, mem, alt):
 
 
 def _ends(kind):
-    return (HEAD, MOVE) if kind in 'lc' else (MAZE_BODY,) if kind == 'm' else (ALT_BODY,)
+    return (HEAD, MOVE) if kind in 'lc' else (HIDE_ENDS[kind],)
 
 
 def _run(sim, stop, limit=400000):   # not-address: instruction budget
@@ -407,7 +413,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             return
         R = list(sim.registers)
         mem = flat64(sim.memory)
-        kind = ('c' if R[2] == 1 else 'l') if pc == DRAW else 'm' if pc == MAZE else 'a'
+        kind = ('c' if R[2] == 1 else 'l') if pc == DRAW else HIDE_KIND[pc]
         if collect and c['collected ' + kind] < collect:
             c['collected ' + kind] += 1
             states.append((kind, R, bytes(mem), ns.copy()))
@@ -418,7 +424,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         fr[kind] += 1
         if kind == 'l':
             c['loop-backs'] += 1
-        if kind in 'ma':
+        if kind in HK:
             c['hides (%s)' % HIDES[pc]] += 1
             c['sprites on at a hide'] += shown_before
             if not fl and shown_sprites(ns):
@@ -436,6 +442,19 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         st['frame'] += 1
         if ns.nr.get(0x69, 0) & SHOW7 and not fr['c']:
             c['frames bank 7 shown without a commit'] += 1
+            m = sim.memory
+            n = hwaddr.ATTR - hwaddr.SCREEN + 768                                  # not-address: pixels and attributes
+            scr = bytes(m.memory[1][:n]) if hasattr(m, 'memory') else bytes(m[hwaddr.SCREEN:hwaddr.SCREEN + n])
+            at = n - 768                                                           # not-address: the attributes' offset
+            cells = sum(1 for k in range(at, n) if scr[k] != ns.shadow[k])
+            if scr[:at] != bytes(ns.shadow[:at]) or cells > 6 * NREC:            # more than a commit's cleaned cells
+                c['frames the shown pixels lag the game screen'] += 1
+                st['lag'] = st.get('lag', 0) + 1
+                if st['lag'] == 10 and len(ex['shown-screen lag runs of 10+ frames start at frame']) < 8:
+                    ex['shown-screen lag runs of 10+ frames start at frame'].append((st['frame'] - 9, '%04X' % sim.registers[24]))
+                c['longest shown-screen lag (frames)'] = max(c['longest shown-screen lag (frames)'], st['lag'])
+        if fr['c'] or not ns.nr.get(0x69, 0) & SHOW7:
+            st['lag'] = 0
         for k in ('T', 'c', 'l', 'm', 'a'):
             pace[k].append(fr[k])
         fr.clear()
@@ -447,7 +466,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             c['jump into a patched instruction (%X)!' % a] += 1
     c['frames'] = fc
     c['hooks never run'] = sum(1 for a in SITES_HOOK if not hits[a])
-    for k in 'lcma':
+    for k in 'lc' + HK:
         if ns.pace[k + '#']:
             c['hook T/call %s' % k] = int(ns.pace[k] / ns.pace[k + '#'])
             c['extra T/call %s' % k] = int((ns.pace[k] - ns.pace[k + 'o']) / ns.pace[k + '#'])
@@ -539,7 +558,7 @@ def unit_tests(patch, states, neg=None):
     for a, old, new in patch.sites:
         SITE_BYTES.update(range(a, a + len(new)))
     for kind, R, mem, ns0 in states:
-        if kind in 'ma':
+        if kind in HK:
             continue
         for speed in hooklib.CLOCKS:
             ns = ns0.copy()
@@ -567,7 +586,7 @@ def hide_unit(patch, states):
         return [k[0] if isinstance(k, tuple) else k for k in fl], [i for i, a in enumerate(ns.attrs[:NSPR]) if a[3] & 0x80]
     c = collections.Counter()
     for pc, name in HIDES.items():
-        c.update(hooklib.hide_cases([s for s in states if s[0] in 'ma' and s[1][24] == pc], {pc: name}, run))
+        c.update(hooklib.hide_cases([s for s in states if s[0] in HK and s[1][24] == pc], {pc: name}, run))
     c['hide cases'] = sum(v for k, v in c.items() if k.endswith(' ok') or k.endswith(' FAIL!'))
     return c
 
@@ -684,16 +703,18 @@ def auto(a, z80, name, out, say):
             {k[-1]: v for k, v in cc.items() if k.startswith('hook T/call')},
             {k[-1]: v for k, v in cc.items() if k.startswith('extra T/call')},
             cc['extra T a frame mean'], cc['extra T a frame worst'], 70908))
-        say('            hides %d maze, %d alt (sprites on at a hide %d); tunnel pixels %d' % (
-            cc['hides (maze)'], cc['hides (alt)'], cc['sprites on at a hide'],
+        say('            hides %s (sprites on at a hide %d); tunnel pixels %d' % (
+            ', '.join('%d %s' % (cc['hides (%s)' % n], n) for n in HIDES.values()), cc['sprites on at a hide'],
             cc['tunnel pixels (plotter wraps to column 1, sprite does not)']))
         vis = (cc['visible colour cells checked'], cc['visible colour cells holding the figure colour'],
                cc['visible colour cells the original paints'])
         vc = visiblecheck.report(runchecks.RUN, VIS_METHOD, *vis)
         ok = ok and vc.get('status') != 'fail'
         say('Visible   : method %s; cells checked %d; still a figure colour %d; original %d' % ((VIS_METHOD,) + vis))
-        say('Shown     : bank 7 by zxnDMA, %d bytes a commit; shown cells cleaned %d; frames bank 7 shown without a commit %d' % (
-            cc['DMA bytes a commit'], cc['shown cells cleaned'], cc['frames bank 7 shown without a commit']))
+        say('Shown     : bank 7 by zxnDMA, %d bytes a commit; shown cells cleaned %d; frames bank 7 shown without a commit %d, '
+            'its pixels behind the game screen in %d (longest run %d)' % (
+                cc['DMA bytes a commit'], cc['shown cells cleaned'], cc['frames bank 7 shown without a commit'],
+                cc['frames the shown pixels lag the game screen'], cc['longest shown-screen lag (frames)']))
         u = unit_tests(patch, states)
         uf = {k: v for k, v in u.items() if k.endswith('!')}
         ok = ok and not uf and u['cases'] > 0

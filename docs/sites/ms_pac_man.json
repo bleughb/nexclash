@@ -127,6 +127,70 @@
    "note": "the other mode after its LD IX: LD A,(mode) / CP 2. e_alt continues here"
   },
   {
+   "name": "local.freeze.ghost",
+   "bank": 0,
+   "addr": "0xCA44",
+   "bytes": "ddcb17d6",
+   "mask": "ffffffff",
+   "note": "the ghost-eaten freeze (0xCA36 DI; the ghost and Ms. Pac-Man erased by 0xCC5C, points shown, beeper with interrupts off, no handler): SET 2,(IX+23). Patched: JP e_ghost (every figure sprite off, the ULA shows bank 5 until the next commit); 0xCA47 keeps its byte, never run alone"
+  },
+  {
+   "name": "local.freeze.ghost.body",
+   "bank": 0,
+   "addr": "0xCA48",
+   "bytes": "2140ac",
+   "mask": "ffffff",
+   "note": "after SET 2,(IX+23): LD HL,0xAC40. e_ghost continues here"
+  },
+  {
+   "name": "local.freeze.death",
+   "bank": 0,
+   "addr": "0xCBD5",
+   "bytes": "3aeab3",
+   "mask": "ffffff",
+   "note": "the death sequence (0xCBD4 DI; the death animation drawn on the ULA with interrupts off, no handler): LD A,(0xB3EA). Patched: JP e_death (sprites off, bank 5 shown)"
+  },
+  {
+   "name": "local.freeze.death.body",
+   "bank": 0,
+   "addr": "0xCBD8",
+   "bytes": "cb57",
+   "mask": "ffff",
+   "note": "after LD A,(0xB3EA): BIT 2,A. e_death continues here"
+  },
+  {
+   "name": "local.freeze.fruit",
+   "bank": 0,
+   "addr": "0xCD94",
+   "bytes": "dd360600",
+   "mask": "ffffffff",
+   "note": "the fruit-eaten freeze (0xCD93 DI): LD (IX+6),0. Patched: JP e_fruit (sprites off, bank 5 shown); 0xCD97 keeps its byte, never run alone"
+  },
+  {
+   "name": "local.freeze.fruit.body",
+   "bank": 0,
+   "addr": "0xCD98",
+   "bytes": "210000",
+   "mask": "ffffff",
+   "note": "after LD (IX+6),0: LD HL,0. e_fruit continues here"
+  },
+  {
+   "name": "local.freeze.flash",
+   "bank": 0,
+   "addr": "0xD138",
+   "bytes": "110058",
+   "mask": "ffffff",
+   "note": "the level-end maze flash (0xD132, three passes over the attributes, no handler): LD DE,0x5800 at the pass head (DJNZ 0xD137 comes back before it). Patched: JP e_flash (sprites off, bank 5 shown)"
+  },
+  {
+   "name": "local.freeze.flash.body",
+   "bank": 0,
+   "addr": "0xD13B",
+   "bytes": "21e05a",
+   "mask": "ffffff",
+   "note": "after LD DE,0x5800: LD HL,0x5AE0. e_flash continues here"
+  },
+  {
    "name": "start.tail",
    "addr": "0x5B00",
    "kind": "data",

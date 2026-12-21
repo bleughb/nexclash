@@ -414,6 +414,89 @@ e_alt:  push af
         ld ix,SITE_FIGURE_TABLE                 ; the displaced LD IX,records
         jp SITE_LOCAL_ALT_BODY
 
+; The freezes with interrupts off and no handler (ghost eaten, death, fruit eaten, the level-end flash) draw on the ULA
+; for up to 3 s: every figure sprite off and bank 5 shown (as e_maze), until the next commit. Delta 17 as e_maze: each
+; original runs only its displaced instruction from the site to the continue point.
+e_ghost: push af
+        HLIB_IFF_DI
+        push af
+        ld a,r
+        or a                                    ; R as a value: its P/V is never used
+        push bc
+        push af
+        call hide_all
+        pop af
+        RADJ DELTA_H
+        ld r,a
+        pop bc
+        pop af
+        jp pe,.on
+        jr .off
+.on:    ei
+.off:   pop af
+        set 2,(ix+23)                           ; the displaced instruction
+        jp SITE_LOCAL_FREEZE_GHOST_BODY
+
+e_death: push af
+        HLIB_IFF_DI
+        push af
+        ld a,r
+        or a                                    ; R as a value: its P/V is never used
+        push bc
+        push af
+        call hide_all
+        pop af
+        RADJ DELTA_H
+        ld r,a
+        pop bc
+        pop af
+        jp pe,.on
+        jr .off
+.on:    ei
+.off:   pop af
+        ld a,(0xB3EA)                           ; not-address: the displaced LD A,(game flags)
+        jp SITE_LOCAL_FREEZE_DEATH_BODY
+
+e_fruit: push af
+        HLIB_IFF_DI
+        push af
+        ld a,r
+        or a                                    ; R as a value: its P/V is never used
+        push bc
+        push af
+        call hide_all
+        pop af
+        RADJ DELTA_H
+        ld r,a
+        pop bc
+        pop af
+        jp pe,.on
+        jr .off
+.on:    ei
+.off:   pop af
+        ld (ix+6),0                             ; the displaced instruction
+        jp SITE_LOCAL_FREEZE_FRUIT_BODY
+
+e_flash: push af
+        HLIB_IFF_DI
+        push af
+        ld a,r
+        or a                                    ; R as a value: its P/V is never used
+        push bc
+        push af
+        call hide_all
+        pop af
+        RADJ DELTA_H
+        ld r,a
+        pop bc
+        pop af
+        jp pe,.on
+        jr .off
+.on:    ei
+.off:   pop af
+        ld de,0x5800                            ; the displaced instruction
+        jp SITE_LOCAL_FREEZE_FLASH_BODY
+
 hide_all:
         nextreg 0x69,0                          ; ULA shows bank 5 again (the game's own screen)
         ld b,NSPR
