@@ -976,8 +976,8 @@ def _a0_verdict(ctx):
     if decision.lower().startswith('not suitable'):
         extra = ''
         adds = ((_bulk(ctx) or {}).get('keys') or {}).get(bulkmode.A0_KEYS['conversion adds'])
-        if adds and (js.get('clash') or {}).get('word') == 'NONE':
-            return ('bulk: the standing answers say what a conversion adds when there is no clash (`%s: %s`), so "%s" is not a stop: '
+        if adds:      # any game can be improved (owner, 2026-12-20): no clash or no moving figure is no drop in bulk mode
+            return ('bulk: the standing answers say what a conversion adds (`%s: %s`), so "%s" is not a stop: '
                     'rewrite the `- Decision:` line in games/%s.md as `- Decision: suitable: <the conversion: %s> (standing answers)`, '
                     'then check again' % (bulkmode.A0_KEYS['conversion adds'], adds, decision[:80], ctx['slug'], adds))
         if (js.get('clash') or {}).get('word') == 'NONE':
@@ -2900,10 +2900,10 @@ PACE_FIX_STEP = ('bulk: a pace below the %.2f minimum is a fix this run makes, n
                  'FOLDER/pace/PACE.txt (28 MHz hooks, routine-level pace windows padded to the original\'s time, caches; the overall '
                  'frame timing kept) and check again; still short after %d builds: `- Speed revisit:` with the pace, on to the look'
                  % (bulkmode.PACE_MIN, bulkmode.PACE_FIX_ROUNDS))
-LOOK_BULK_STEP = ('bulk: the look judged by the agent, never the owner: the checklist a-g (%s) measured on the plain and sprite '
+LOOK_BULK_STEP = ('bulk: the look judged by the agent, never the owner: the checklist a-%s (%s) measured on the plain and sprite '
                   'builds at the same moments, then one `- Look moment K:` line per moment from the pictures; a failing item is a '
                   'fault the run fixes (counted), a pass writes `- Look: agent-judged ...` (defer-to-owner) and the look owed for B3'
-                  % '; '.join('%s %s' % kv for kv in bulkmode.LOOK_ITEMS))
+                  % (bulkmode.LOOK_ITEMS[-1][0], '; '.join('%s %s' % kv for kv in bulkmode.LOOK_ITEMS)))
 
 
 def _b2_pace_fix(ctx):
@@ -3010,6 +3010,9 @@ def _b2_look_bulk(ctx, capture=None):
         return Fault('look fault, item %s: %s' % (faults[0][0], faults[0][1][:300])) if faults else None
     if faults:
         return Fault('look fault, item %s (a fix for this run, not a question; pictures in %s): %s' % (faults[0][0], out, faults[0][1][:300]))
+    nc = bulkmode.not_comparable(shots)              # no moment shows the original's screen: neither a pass nor a counted fault
+    if nc:
+        return 'look: %s (pictures in %s; the LOOK ALIGN lines say how each moment was aligned)' % (nc, out)
     stale = was.get('moments') and was.get('moments_md5') not in (None, md5) and \
         {str(k): v for k, v in got.items()} == was.get('moments')
     if missing or stale:
@@ -4715,8 +4718,8 @@ def cmd_precheck(a, stages):
             for l in ctx['report']:
                 if l.startswith(('BULK LOOK', 'LOOK ')):
                     print('  ' + l)
-            put('look', 'PASS' if got is None else 'FAIL', 'the measured checklist a-g passed (check then asks for the '
-                '`- Look moment K:` lines)' if got is None else ('%s (check would %s)' % (got, 'count it' if isinstance(got, Fault)
+            put('look', 'PASS' if got is None else 'FAIL', 'the measured checklist a-%s passed (check then asks for the '
+                '`- Look moment K:` lines)' % bulkmode.LOOK_ITEMS[-1][0] if got is None else ('%s (check would %s)' % (got, 'count it' if isinstance(got, Fault)
                                                                                       else 'not count it')))
         else:
             put('look', 'SKIP', 'single mode: the user\'s look')
@@ -5581,7 +5584,7 @@ def selfcheck_bulk():
         text = open(notes, encoding='utf-8').read()
         want(got is None and look_owed(text) and 'pace 0.97 (emulator)' in _note_line(text, bulkmode.OWED)
              and bulkmode.agent_judged(_note_line(text, 'Look')) and bulkmode.DEFER in _note_line(text, 'Look')
-             and 'checklist a-g passed (a, b, c, d, e, f, g)' in _note_line(text, 'Look'),
+             and 'checklist a-h passed (a, b, c, d, e, f, g, h)' in _note_line(text, 'Look'),
              'bulk B2: an emulator-measured pace did not give the agent-judged look: %r %s' % (got, text[-300:]))
         # the same lines for a new build are not a look at it
         open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'y')
@@ -5617,6 +5620,10 @@ def selfcheck_bulk():
              'bulk B2: good pictures did not pass as look owed: %r' % got)
         got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=0.5)) or ''
         want(got == '' and not load(rd).get('parked'), 'bulk B2: a slow build parked the look (the pace fix step handles it): ' + got)
+        # a build whose game flow drifted to another screen at every moment: not comparable, neither a pass nor a counted fault
+        drift = [dict(g_, comparable=False) for g_ in good]
+        got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: drift), dict(b, pace_worst=0.5))
+        want(isinstance(got, str) and not isinstance(got, Fault) and 'not comparable' in got and not load(rd).get('parked'), 'bulk B2: a drifted look was not "not comparable": %r' % (got,))
         # the pace fix step: below the minimum it FAILs (not counted) with the plan, two builds; the third carries on, flagged
         pf = lambda c: need(_b2_pace_fix, c) or ''
         save(rd, dict(load(rd), pace_fix=None))
@@ -6263,8 +6270,16 @@ def selfcheck_user():
                 got = 'NEED ' + str(e)
             finally:
                 globals()['_bulk'] = saved_bulk
-            want(('rewrite the `- Decision:` line' in (got or '') and 'SD save, pause menu' in got and not got.startswith('NEED')) == has
-                 and (has or (got or '').startswith('NEED')), 'conversion adds, clash %s: %r' % (word, got))
+            want('rewrite the `- Decision:` line' in (got or '') and 'SD save, pause menu' in got and not got.startswith('NEED'),
+                 'conversion adds, clash %s (any game is improved): %r' % (word, got))
+            globals()['_bulk'] = lambda ctx: {'keys': {'Effects': 'left as the original'}}   # negative: no `Conversion adds` line
+            try:
+                got = _a0_verdict({'slug': 'zed', 'rundir': tmp, 'run': {'rzx': 'x'}})
+            except Need as e:
+                got = 'NEED ' + str(e)
+            finally:
+                globals()['_bulk'] = saved_bulk
+            want((got or '').startswith('NEED Decision: not suitable'), 'bulk without Conversion adds, clash %s, did not stop: %r' % (word, got))
         # (e) the hand-in's coverage: who played, frames, rooms, what was never seen; journaled once per change
         json.dump({'frames': 1234, 'clash': {'word': 'NONE'}}, open(os.path.join(tmp, 'survey', 'survey.json'), 'w'))
         json.dump({'sites': [{'site': 0xA08C, 'target': 0xAB3B, 'level': 'none'}, {'site': 0xA100, 'target': 0xAB3B, 'level': 'machine-played'}]},

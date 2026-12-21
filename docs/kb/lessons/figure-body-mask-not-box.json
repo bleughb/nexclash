@@ -1,0 +1,41 @@
+{
+ "id": "lesson.figure-body-mask-not-box",
+ "kind": "owner-rule",
+ "claim": "A solid sprite is solid inside the figure's body, not its box nor every paper pixel its ink surrounds: gaps between legs, under arms and inside rings show the scenery. Take the game's mask, else nexclash/figmask.body_masks.",
+ "limit": "From shape alone a plain enclosed region is a guess (an outlined bag reads as a ring): the builder records a doubt per frame and the notes settle it with a `- Figure mask:` line.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Owner, 2026-12-22: \"The area between the legs should be see through! it's a person.\"",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "notes",
+   "text": "The builder on the saved look pictures of four games (38 figure crops): leg and arm gaps came out open; an outlined money bag (56 px inside) a hole with its doubt recorded; 1-pixel eyes at a corner gap stayed body with a doubt.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "figure mask",
+  "hole",
+  "legs",
+  "see-through",
+  "solid",
+  "sprite",
+  "bulk look",
+  "item h"
+ ],
+ "enforced_by": [
+  "nexclash/figmask.py",
+  "tools/bulkmode.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1",
+  "B2"
+ ]
+}
