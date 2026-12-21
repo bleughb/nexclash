@@ -1971,7 +1971,8 @@ def tools_check(src, ci=False):
     hdb = _hd.selfcheck()
     print('%-4s tools: hookdiff on a made-up game, no recording: a do-nothing build and the fixed hook pass; the hook that hides '
           'the figure under a box and the one that draws it upright in a turned world fail, the turning table writer found '
-          'UNPROVEN and run through its room routine%s' % ('OK' if not hdb else 'FAIL', '' if not hdb else ' (%s)' % hdb[:3]))
+          'UNPROVEN and run through its room routine; a build that enters the game past a key wait is met there%s' % (
+              'OK' if not hdb else 'FAIL', '' if not hdb else ' (%s)' % hdb[:3]))
     bad = list(bad) + hdb
     from nexclash import figkit as _fk
     fkb = _fk.selfcheck()
@@ -2067,7 +2068,8 @@ def tools_check(src, ci=False):
     cbad += len(pbad)
     from nexclash import z80n
     zbad = z80n.selfcheck()
-    print('%-4s tools: z80n - every Z80N instruction against worked results (core 3.02.05 / guide r3)%s' % (
+    print('%-4s tools: z80n - every Z80N instruction against worked results (core 3.02.05 / guide r3), ED B6 as LDIRX '
+          'outside strict mode (boards)%s' % (
         'OK' if not zbad else 'FAIL', '' if not zbad else ' (%s)' % zbad[:3]))
     cbad += len(zbad)
     import importlib.util                       # nxsuite result intake (tools/hwtests/intake.py): made-up files
@@ -2736,7 +2738,7 @@ def rom_paths_check(src, ez, er, work, ok):
     from nexclash import nextboot as nb, simrun, z80tonex as zt
     bad = nb.selfcheck()
     ok('rom paths: nextboot.selfcheck - raster line ends a 250-frame hold (frozen line: never), NR 0x1E/0x1F, '
-       'a .nex that does not boot is reported', not bad, bad)
+       'a .nex that does not boot is reported, a NEXLOAD handle call before the start-up tail is served', not bad, bad)
     for x in keypad_check()+runtime_entry_check():
         ok(*x)
     plain = os.path.join(work, 'rp_chuckie.nex')
