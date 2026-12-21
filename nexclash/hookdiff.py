@@ -51,7 +51,8 @@ GAME, ATTR, SCREEN_END = 0x4000, 0x5800, 0x5B00
 FRAME_T = 69888
 INT_T = 32
 ISR_LIMIT = 60000            # instructions an interrupt routine may run before the picture is read anyway
-SPAN_LIMIT = 40000           # a site that does not return within this many instructions is not waited for
+SPAN_LIMIT = 40000           # a site that does not return within this many game instructions is not waited for; the next
+                             # point then counts every arrival (inside spans too), as a cut point (PC, 0) is any loop pass
 WINDOW_LIMIT = 4             # the build may run this many times the original's window (+ SLACK) before it is said to desync
 SLACK = 200000
 MIN_BLOB = 6                 # differing pixels in one 8-connected group before it is a fault (smaller: an edge, a dot)
@@ -633,6 +634,7 @@ class Run:
         ports = o.ports
         o.span = False
         hits, spans, n, frame = {}, [], 0, 0
+        ihits, wcut = {}, False         # arrivals at game addresses inside spans; a span cut at SPAN_LIMIT this window
         due, capture, entry = False, None, None
         arrivals = collections.Counter()
         ports.log = []
@@ -648,10 +650,13 @@ class Run:
                 if frame >= frames:
                     break
             if due and not spans and capture is None:
-                entry = {'pt': (pc, hits.get(pc, 0)), 'ports': ports.log, 'sites': sorted(win_sites, key=_skey), 'n': win_n,
+                # after a cut the point counts every arrival (inside spans too): (pc, 0) would be any pass of the loop
+                pt = (pc, hits.get(pc, 0) + ihits.get(pc, 0)) if wcut else (pc, hits.get(pc, 0))
+                entry = {'pt': pt, 'cut': wcut, 'ports': ports.log, 'sites': sorted(win_sites, key=_skey), 'n': win_n,
                          'int': bool(R[26]), 'frame': frame0 + frame, 'r': rlog, 'state': (o.ram(), list(R))}
                 log.append(entry)
                 ports.log, hits, win_sites, win_n, rlog = [], {}, set(), 0, []
+                ihits, wcut = {}, False
                 due = False
                 frame += 1
                 if keys:
@@ -667,6 +672,8 @@ class Run:
                     break
             if not spans:
                 hits[pc] = hits.get(pc, 0) + 1
+            elif not self.own(o, pc):
+                ihits[pc] = ihits.get(pc, 0) + 1
             if audit:
                 self.executed.add(pc)
             bank = o.bank() if pc >= 0xC000 and self.own_hi else None
@@ -703,6 +710,8 @@ class Run:
             if spans and (R[12] > spans[-1][1] or n - spans[-1][2] > SPAN_LIMIT):
                 key, sp0, n0 = spans.pop()
                 o.span = False
+                if R[12] <= sp0:
+                    wcut = True
                 a = self.audit[key]
                 if audit:
                     a['returns' if R[12] > sp0 else 'no_return'] += 1
@@ -781,6 +790,8 @@ class Run:
         info.setdefault('lost', [])
         arrivals = collections.Counter()
         spans, n, w, k = [], 0, 0, 0
+        gn, ihits = 0, {}               # game instructions run (the span cap counts these: hook code is extra); in-span arrivals
+        info.setdefault('cut', 0)
         capture = None
         if not log:
             return None
@@ -812,7 +823,12 @@ class Run:
             game = b.game(pc)
             if game or reached:
                 h = hits.get(pc, 0)
-                if reached or (pc == tp and h == th and not spans and capture is None and k < len(log)):
+                cut = k < len(log) and log[k].get('cut')
+                at_cut = cut and pc == tp and capture is None and h + ihits.get(pc, 0) == th
+                if at_cut:
+                    spans, b.span = [], False           # the original's span was cut here: none is open there
+                    info['cut'] += 1
+                if reached or at_cut or (not cut and pc == tp and h == th and not spans and capture is None and k < len(log)):
                     e = log[k]
                     if not reached and [x for x in bp.feed if not x[2]]:
                         lost = 'the build\'s game code read %d port value(s) fewer than the original' % len(bp.feed)
@@ -828,7 +844,7 @@ class Run:
                     else:
                         tp, th = -1, -1
                         bp.feed, bp.done, rfeed = [], True, []
-                    hits, w = {}, 0
+                    hits, w, ihits = {}, 0, {}
                     if e['int']:
                         if not R[26]:
                             lost = 'interrupts off in the build at the original\'s interrupt'
@@ -845,11 +861,13 @@ class Run:
                     continue
                 if not spans:
                     hits[pc] = h + 1
+                elif not self.own(b, pc):
+                    ihits[pc] = ihits.get(pc, 0) + 1
                 if not spans and self.own(b, pc):
                     key = (b.bank() if pc >= 0xC000 and self.own_hi else None, pc)
                     if key in self.sites:
                         arrivals[key] += 1
-                        spans.append([key, R[12], n])
+                        spans.append([key, R[12], gn])
                         b.span = True
                 if rfeed and mem[pc] == 0xED and mem[(pc + 1) % 65536] == 0x5F:
                     R[15] = rfeed.pop(0)
@@ -861,7 +879,9 @@ class Run:
                 ops[op]()
             n += 1
             w += 1
-            if spans and (R[12] > spans[-1][1] or n - spans[-1][2] > SPAN_LIMIT):
+            if game:
+                gn += 1
+            if spans and (R[12] > spans[-1][1] or gn - spans[-1][2] > SPAN_LIMIT):
                 spans.pop()
                 b.span = False
             if bp.bad:
@@ -1297,6 +1317,7 @@ def check(o, b, frames=300, sched=None, samples=3, warm=50, fork_frames=FORK_FRA
     info = {}
     run.run_build(log, bsaves, plan, frame_check(base, 'none'), info)
     res['lost'] = info['lost']
+    res['cut'] = info['cut']
     res['state'] = info['state']
     res['desync'] = None
     res['frames'] = base['frames']
@@ -1497,6 +1518,9 @@ def summary(res, limit=12):
     if res['lost']:
         lines.append('Re-synced : %d frame(s) the build could not follow (not compared), first frame %d: %s' % (
             len(res['lost']), res['lost'][0][0], res['lost'][0][1]))
+    if res.get('cut'):
+        lines.append('Cut spans : %d frame point(s) after a hooked routine ran past SPAN_LIMIT (found by all arrivals)'
+                     % res['cut'])
     if res['state']:
         top = res['state'].most_common(6)
         lines.append('Game RAM  : %d address(es) the build left unlike the original at frame points (re-synced): %s' % (
@@ -1718,6 +1742,36 @@ def made_up_build(mem, flip=True, box=True):
     return m.done()
 
 
+LCNT, LPOS = 0x7300, 0x7302
+
+
+def made_up_long_game():
+    """A 48K game whose room routine (frame 20 on) runs a draw loop for some 100,000 instructions over several frames,
+    calling a one-byte plotter each pass: the span of a hooked routine cut at SPAN_LIMIT. -> 64K memory."""
+    mem = [0] * 0x10000
+    mem[0x38], mem[0x39] = 0xFB, 0xC9
+    mem[ATTR:SCREEN_END] = [0x38] * 768
+    w = lambda a: (a & 255, a >> 8)                                     # noqa: E731
+    m = _Asm(mem)
+    m.org(0x8000).emit(0xF3, 0x31, 0x00, 0xFF, 0xED, 0x56, 0xFB).label('loop').emit(
+        0x76, 0x3A, *w(LCNT), 0x3C, 0x32, *w(LCNT), 0xFE, 20, 0xCC, 'room', 0x18, ('rel', 'loop'))
+    m.org(0x8800).label('plot').emit(0x77, 0xC9)                        # LD (HL),A
+    m.org(0x9100).label('room').emit(0x21, 0x00, 0x00, 0x22, *w(LPOS)).label('rl').emit(
+        0x2A, *w(LPOS), 0x7D, 0xE6, 0x07, 0xC6, 0x40, 0x67, 0x2E, 12, 0x3A, *w(LPOS), 0xCD, 'plot',
+        0x2A, *w(LPOS), 0x23, 0x22, *w(LPOS), 0x7C, 0xFE, 0x18, 0x38, ('rel', 'rl'), 0xC9)
+    return m.done()
+
+
+def made_up_long_build(mem):
+    """Its plotter and the room's first bytes hooked; each hook runs extra instructions before the game's work."""
+    b = list(mem)
+    b[0x8800:0x8803] = [0xC3, 0x00, 0xA0]
+    b[0xA000:0xA016] = [0] * 20 + [0x77, 0xC9]
+    b[0x9100:0x9103] = [0xC3, 0x00, 0xA1]
+    b[0xA100:0xA10B] = [0] * 5 + [0x21, 0x00, 0x00, 0xC3, 0x03, 0x91]
+    return b
+
+
 def flat_original(mem, pc=0x8000):
     from skoolkit.simulator import Simulator
     sim = Simulator(tap_class(list)(mem), {})
@@ -1758,6 +1812,15 @@ def selfcheck(frames=240):
                     [x.get('input') for x in res['variant_faults']][:3]))
         if name == 'fixed' and not any(u.endswith('0x9009') for u in res['unproven']):
             bad.append('fixed build: the table writer no run executed is not listed UNPROVEN (%s)' % res['unproven'][:4])
+    # a hooked routine longer than SPAN_LIMIT across frame ends: the point after the cut is found by all arrivals, no slip
+    long = made_up_long_game()
+    b = flat_build(made_up_long_build(long))
+    b.R[24] = 0x8000
+    res = check(flat_original(long), b, 60, samples=1, warm=10)
+    if res['verdict'] != 'PASS' or not res.get('cut') or res['lost'] or res['frames'] < 50:
+        bad.append('long draw loop build: %s, %d cut point(s), %d lost, %d frame(s) compared, wanted PASS with cut points '
+                   'matched (%s)' % (res['verdict'], res.get('cut', 0), len(res['lost']), res['frames'],
+                                     '; '.join('%s %s' % (x['kind'], x['box']) for x in res['found'][:3])))
     return bad
 
 
