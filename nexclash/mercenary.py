@@ -12,7 +12,7 @@ import collections
 import copy
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, sitetable
+from . import enginekit, hooklib, hwaddr, runchecks, sitetable, visiblecheck
 
 T = sitetable.load('mercenary')
 S = T.site
@@ -45,6 +45,7 @@ MIN_FRAMES = 3500                  # the recording's first view pass is at frame
                                    # shorter window would verify nothing, so every replay here runs at least this far
 DEAD = 64                          # stack bytes below SP a hook may leave different (its own calls and pushes)
 VIEW_X, VIEW_Y, VIEW_W, VIEW_H = 24, 16, 208, 112
+ATTR_VIEW = hwaddr.ATTR + 2 * 32 + 3            # the view's top-left colour cell (row 2, column 3)
 TRANS = 0xE3
 COL_DOT, COL_SOLID, MODE_DOT = 0x6D, 0xFF, 0x05
 SPEC = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]
@@ -355,6 +356,7 @@ def event(patch, pc, get, R, st):
             fl.append('memory %04X: original %02X, patched %02X' % (a, vo, vp))
             break
     st.t_orig = so.registers[25] - R[25]
+    st.last_p = p
     return fl, o, o.wr, st.real - st.t_orig
 
 
@@ -383,6 +385,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             h.R = h.mem = None
             h.frame = 0
             h.debt = 0.0
+            h.fc = collections.Counter()
             h.reset()
 
         def reset(h):
@@ -398,6 +401,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             h.fail('replay desynchronised', a[:2])
 
         def on_frame(h, n):
+            for k, v in h.fc.items():          # calls a frame, the worst frame
+                if v > c['calls a frame worst, ' + k]:
+                    c['calls a frame worst, ' + k] = v
+            h.fc = collections.Counter()
             h.frame = n
             if progress and n % 500 == 0:
                 progress(n, c)
@@ -422,7 +429,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 return
             kind = SITES[pc][3]
             c[kind] += 1
+            h.fc[kind] += 1
             R = list(h.R)
+            if kind == 'clear' and h.st.code[patch.syms['v_ovf1' if h.st.v('v_back', patch) else 'v_ovf0'] - 0x2000]:
+                c['clear: full Layer 2 clears (note list full)'] += 1
             if collect and sum(1 for x in states if x[0] == pc) < collect and c[kind] % 11 == 1:
                 states.append((pc, R, bytes(h.get(a) for a in range(65536)), bytes(h.st.code)))
             back = h.back()
@@ -465,6 +475,12 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                     h.fail('shown Layer 2 differs from the pass\'s lines', (len(bad), [(q, got.get(q), want.get(q)) for q in sorted(bad)[:3]]))
                     h.resync()
                 c['layer pixels compared'] += len(want)
+                # the view's colour cells after the copy: the original's and the build's (the event's memory compare
+                # covers them; counted here for the visible-colour report)
+                c['visible: cells checked'] += 14 * 26
+                c['visible: cells with a line colour (build)'] += sum(
+                    1 for r in range(14) for k in range(26)
+                    if o[ATTR_VIEW + 32 * r + k] != h.st.last_p[ATTR_VIEW + 32 * r + k])
                 vis = 2 if patch.on and not h.get(V_LIFT) else 0
                 if h.st.show != vis:
                     h.fail('Layer 2 shown state wrong after the copy', (h.st.show, vis))
@@ -689,7 +705,7 @@ def auto(a, z80, name, out, say):
     bad = nextboot.check(plain, str(z80), tail=(t0, t0 + tn))
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     patch = Patch()
-    lin = os.path.join(str(out), name + '_lines.nex')
+    lin = os.path.join(str(out), name + '_sprites.nex')
     zt.convert(str(z80), lin, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
     _pc, t0, tn = nextboot.tail_of(lin)
     bad2 = nextboot.check(lin, str(z80), patch, tail=(t0, t0 + tn))
@@ -722,6 +738,12 @@ def auto(a, z80, name, out, say):
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         if not c['layer checks'] or not c['line pixels compared']:
             fails['no line shown: nothing verified'] = 1
+        visiblecheck.report(runchecks.RUN, 'the view\'s 14 x 26 colour cells after every copy, the build\'s against the '
+                            'original\'s (the hook memory compare); the lines are on Layer 2 and write no attribute',
+                            c['visible: cells checked'], c['visible: cells with a line colour (build)'], 0,
+                            'the lines have no colour cell of their own in the original: no line routine writes an '
+                            'attribute (they set bits in the 1-bit back buffer; the view\'s colours come from the room and '
+                            'the interrupt\'s own fill)')
         u = unit_tests(patch, states)
         fails.update({k: v for k, v in u.items() if k.endswith('!')})
         w = window_cases(patch, states)

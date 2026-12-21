@@ -5331,6 +5331,32 @@
     }
    ]
   },
+  "f9edeeac6bbe7f3f3120aafe1c4287ed": {
+   "game": "Mercenary: Escape from Targ (48K)",
+   "doc": "mercenary.md",
+   "nex": {
+    "plain": "9b4c691f5c84a6394d4900795509d395",
+    "sprites": "11c031c0fcdf29af5fd6b98705f2a96f",
+    "speed": "cc6b92b03c799aa086ac1d19fd25f442"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "mercenary",
+     "game": "Mercenary: Escape from Targ (48K)",
+     "doc": "mercenary.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9b4c691f5c84a6394d4900795509d395",
+      "sprites": "11c031c0fcdf29af5fd6b98705f2a96f",
+      "speed": "cc6b92b03c799aa086ac1d19fd25f442"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "3ed7616a0f06647a0a97e0027291d897": {
    "game": "Metabolis",
    "doc": "metabolis.md",

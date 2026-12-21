@@ -1,7 +1,9 @@
 # mercenary (48K, Mercenary: Escape from Targ, Novagen 1987: wireframe 3D flight and walking)
 
+Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.preserve-r`
+
 ## Next session
-Stage: B1 (hooks and a booting build) closes with this check; B2 is open. Inputs: mercenary.z80 sha256 b92e4408d791, mercenary.rzx sha256 c6b4314da6ef, 15287 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage A1).
+Stage: B2, PARKED after 2 failed attempts (2026-12-21), waiting for the owner (`runner.py unpark`). The build and its verify pass (selftest --quick 2000 and 20000 PASSED, 7 of 7 negatives counted, divergence PASS, dry run 75 / 74 passes); the bulk look fails: (a) pace not measured: the simulator's 1500 frames end before the first view pass (frame 2651), and the emulator meter's JNext script refused the start key SYM; (c) the look reads hardware sprites only, and this build has none (the lines are Layer 2). Both are toolkit faults (bulk TOOLKIT_FAULTS.md, 2026-12-21 mercenary). Next: a Layer 2 tap in the look, then `- Pace start:` with a late key JNext knows (not SYM), then check. Inputs: mercenary.z80 sha256 b92e4408d791, mercenary.rzx sha256 c6b4314da6ef.
 
 ## Snapshot and start (0b)
 48K; PC 45030 (0xAFE6); IM 2, EI, I = 0x98; up to 24 bytes below the interrupted SP; border 0. Plain: mercenary.nex: tail at 0x5CF8 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (25 bytes the game reads there, first 0x5B02); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -37,7 +39,7 @@ Stage: B1 (hooks and a booting build) closes with this check; B2 is open. Inputs
 - Speed: an NXC toggle without the pace window (the copy and the hooks at 28 MHz); the default keeps the original pace (pace minimum 0.95).
 - SD save: the default (docs/SDSAVE.md); the game's tape code at 0xDCB0 (save 0xDCB5, load 0xDCF0) is its own, not the ROM's: B1 decides hook or park with evidence.
 - Chosen: patch.preserve-r (exec.game_reads_r true: 0xC73E LD A,R), patch.pace-limiter (hook.faster_than_original true: the copy 0xC455 runs at 28 MHz, 55,491 T original), patch.display-atomic-switch (hook.updates_visible_image true: the Layer 2 front / back swap after the copy 0xC455). Rejected: patch.xor-overlay-keep-ula (the lines AND and OR, no XOR: 0xBDA1 AND E), patch.scratch-redirect (the ULA view needs the same buffer for its horizon).
-- Blitter evaluation: not used because the work is lines (one byte a pixel, no rectangle) and the clear redraws the noted lines; no DMA job, so no core gating is needed (docs/DDMA.md).
+- Blitter evaluation: CPU: the game's own copy moves 2,912 bytes a pass (112 rows of 26 LDI, at 28 MHz in the hook), about 610 bytes a frame in blocks of 26, below the crossover (lesson.blitter-tiny-copies-cpu); the lines are single bytes and the clear redraws the noted lines (about 1,500 bytes a pass, no rectangle); the full Layer 2 clear (4 x 8,192 bytes, LDIR) runs only when a note list fills (300 lines; at most 63 a pass seen). No DMA job (lesson.dma-copy-loses-interrupt), so no core gating is needed.
 - Design asks: none
 - See-through: no: lines only, no sprites
 - Approved by standing answers of 2026-12-19 (sha256 2c9089dc49a157f6a6733b2b432f4d1a3cb0521113a9e20f52757c13df10fce4): 2026-12-19, the owner's own words: "your list is good" (accepting the list below as written, unchanged)
@@ -49,11 +51,42 @@ Stage: B1 (hooks and a booting build) closes with this check; B2 is open. Inputs
 - Pace: the copy hook's window pads the copy (55,109 T from 0xC457) to the original, less the debt the line, clear and main hooks ran up; window cases 1.000 x at 6.5 x and 8 x (target 3,843 sixteenths of a line, the hook's own 1,300 T outside the wait taken off). Over 20,000 frames the debt was repaid in full at the copies (0.0% added).
 - First differential check: 20,000 frames IDENTICAL (40,832 lines, 1,751,125 line pixels against the original's own stepping, 3,217 clears, 3,189 layer checks); 76 unit cases (every site at 4 clocks, every quadrant from the view's corners and edges); 7 of 7 negative controls caught.
 - Printer buffer kept (keep_printer_buffer): the game reads 30 bytes at 0x5B02 before writing them (its start code put them there).
-- SD save: not built at B1 (the game's own tape code, not the ROM's; B2 decides).
+- SD save: parked at B2 with evidence (no attempt spent on a build): the toolkit's SD module takes only ROM tape calls and their copies, and adds itself only on auto's generic path, never to a dedicated engine (docs/SDSAVE.md, "Dedicated engines are not touched"). This game's tape code is its own: save 0xDCB5 writes 0x0670 bytes from 0xA95F, the first 64 bytes 0xFF and a 0 (its leader inside the data), load 0xDCF0 reads 0x062C bytes to 0xA99F; success returns with carry set, break or error with carry clear. A hook here needs an esxDOS call from a build that maps its code page at slot 1 and turns automap off: a ROM-paging trampoline that stays mapped, automap on for the call (lesson.sd-save-needs-automap-on), 4 slots, errors to the game's own carry-clear return. The save and load are not in the recording, so no verify reaches them. Next: an SD module entry for a dedicated engine's own tape routine.
+
+## Approved defaults
+- Default 1: not covered: the game has no figure plotter. Every object (buildings, craft, the city grid, the rooms) is wireframe lines drawn by the 8 quadrant routines 0xBD80-0xC38D into the one view buffer; there are no masked figures to make into sprites. The lines themselves go to the Layer 2 overlay instead (Results: 1,751,125 line pixels matched).
+- Default 2: met: the horizon (ground and sky), the panel, the scroller, the messages and all text stay the game's own ULA output, byte for byte (the memory compare at every hook covers the back buffer, the screen and the attributes).
+- Default 3: met: the original's draw order: Layer 2 lines are plotted in the order the game draws them, one colour per pixel, the last line drawn wins as in the game's own buffer; the overlay sits over the ULA as the game's lines sit over its horizon.
+- Default 4: met: one colour a line type (outdoors dotted lines grey 0x6D, solid white 0xFF; underground the room's PAPER), the coordinator-relayed owner direction for this game; the Coloured lines toggle off gives the original look.
+- Default 5: met: Layer 2 is off while the lift moves or an effect runs (the main-loop hook, 53 passes in 20,000 frames) and until the setup is done; the game has no pause or message window over the view.
+
+## Pacing measurement
+- Pace start: 87-95:3; 2500-2501:SYM
+- Pace note: SYM passes the simulator and the dry run but the emulator meter's JNext script refuses it (unknown key `sym`); the next try uses a key both know.
+- Pace pass: 0xC457
+- Pace keys: K:LEFT,K:FIRE
+- The pace start's second key is a harmless late press (SYM, which the intro ignores) that only moves the dry run's 600-frame window past the game's own intro: the first view pass comes at frame 2651 with or without it (dry run of 3,200 frames after the first key: the first pass at 2651).
+- Model (20,000 frames of the recording): a view pass every 4.8 frames (3,189 copies, 40,832 lines). Original T a pass: lines 49,300 (3,853 a line), the copy 55,109, the clear 13. The hooks add 1,259 T a line, 7,690 T a clear (the wipe) and 388 T a main-loop pass at 3.5 MHz; the copy at 28 MHz frees about 46,000 T a pass, and the window pads to the original less that debt: repaid in full (5,829 T left over 20,000 frames, 0.0% added). Window cases: 1.000 x the original at 6.5 x and 8 x.
+
+## Dependency investigation
+- Nothing the game reads changes: the build writes only the 11 site instructions (no writer of any site byte in the whole recording, scan --writers); the back buffer, screen, attributes and variables stay the original's (the memory compare at every hook).
+- The ROM: 4 instructions read 0x0000-0x1C42 (the sound noise routine 0xEEC3 and its callers 0xB2C9, 0xCB0B, 0xDB9B, as noise bytes; it wraps at 0x2000), so nothing reads 0x2000-0x3FFF, where the code page sits during a hook. Slot 0 holds a Layer 2 page only inside the plot: an interrupt there could at worst read Layer 2 bytes as noise.
+- IM 2: I = 0x98, the vector bytes 0x98FF / 0x9900 are the game's (never written by the build).
+
+## Results
+- Verify (B1 differential check, 20,000 frames): IDENTICAL: 40,832 lines and 1,751,125 line pixels against the original's own stepping, 3,217 clears, 3,189 layer checks (1,633,644 layer pixels), the lift hidden in 53 main-loop passes; 76 unit cases; 7 of 7 negative controls caught.
+- Visible colour: method: the view's 14 x 26 colour cells after every copy, the build's against the original's; cells checked: 14 x 26 a copy; cells holding a line colour: 0; the original had 0 (the lines have no colour cell of their own: no line routine writes an attribute).
 
 ## Lessons
 - [none: the survey ran as designed; three checks timed out waiting (540 s each) while the second survey ran, no attempt counted] failed: none
 - [none: the survey's own steps only] worked: none new
+- [kb lesson.one-instruction-hook-site] failed: the copy (LD A,14 / LD HL,0xB3E6) and the clear (LD A,2 / LD (0xCC72),A) first hooked as 5-byte sites; the replay entered each once at its second instruction (an interrupt return between them). Now one instruction a site.
+- [kb lesson.line-truth-from-original-writes] worked: the line truth is the original's own buffer writes with the mask in E (set, clear or dotted alike): 1,751,125 line pixels over 20,000 frames.
+- [kb lesson.line-colour-follows-room-paper] worked: underground the line colour is the room's PAPER (0x462D), so a dark room stays dark; bright magenta maps to 0xE7.
+- [kb lesson.tape-header-in-data-block] process: the game's own save holds its 64-byte leader in the data; an SD save keeps the game's own counts.
+- [kb lesson.find-save-by-stopping-mid-save] process: the way to find a save routine the bytes do not show (here the bytes did: 0xDCB0).
+- [kb lesson.esxdos-call-rom-paging-trampoline] process: what an SD save in this build needs (parked).
+- [local: a check of this game's numbers against lesson.k-window-target-saturates, nothing new for the shared lesson] worked: the copy's pace target is 3,843 sixteenths, far under 0xFFFF.
 
 ## Friction
 - reuse: [none: the stage runner did every step]
@@ -63,10 +96,15 @@ Stage: B1 (hooks and a booting build) closes with this check; B2 is open. Inputs
 - scratch: [none: one replay counter script (lines a pass, copy T), dropped after its numbers went into Observations]
 
 ## Technique use
-- [none: no card used at A0]
+- patch.display-atomic-switch: used: the two Layer 2 buffers swap at the game's own copy (NR 0x12 and port 0x123B in one place).
+- patch.pace-limiter: used: the copy at 28 MHz padded to the original's time; the hooks' debt repaid there.
+- patch.preserve-r: used: every hook leaves R as the original (hlib_r; deltas measured per hook).
 
 ## Lesson use
-- [none: lessons are read at A1]
+- lesson.blitter-tiny-copies-cpu: used: the copy stays on the CPU (26-byte rows).
+- lesson.sd-save-needs-automap-on: helped: why the SD save needs its own trampoline here.
+- lesson.alt-rom-patch-location: used: the veneers sit in 0x386E-0x3937 only.
 
 ## Stage log
 - 2026-12-21 stage 0 (intake: survey, gate, notes).
+- 2026-12-21 A1 (design), B1 (build: 20,000 frames identical), B2 (pace inputs, record, lessons promoted, SD save parked); B2 parked at the bulk look after 2 attempts (pace unmeasured, no hardware sprite to judge).

@@ -1,0 +1,30 @@
+{
+ "id": "lesson.line-colour-follows-room-paper",
+ "kind": "method",
+ "claim": "Where a game's own lines take a room's colours, take the overlay line colour from the room's PAPER attribute, so a dark room stays dark; map bright magenta to 0xE7, never the transparent 0xE3.",
+ "limit": "One wireframe game (underground rooms); outdoors the lines take a colour by line type instead.",
+ "evidence": [
+  {
+   "game": "games/mercenary.md",
+   "text": "Underground the hook reads the room attribute at 0x462D: PAPER (and BRIGHT) through a 16-entry Spectrum-to-RRRGGGBB table; the verify checks each line's colour against the same rule (7,218 lines in 0xB6 over 20,000 frames).",
+   "quote": "underground the room's PAPER (0x462D), so a dark room stays dark",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "darkness",
+  "room paper",
+  "line colour",
+  "underground",
+  "Layer 2 overlay",
+  "transparent colour"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}
