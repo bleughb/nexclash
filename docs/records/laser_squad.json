@@ -1,0 +1,128 @@
+{
+ "name": "laser_squad",
+ "game": "Laser Squad (128K)",
+ "doc": "laser_squad.md",
+ "engine": "laser_squad",
+ "reference": "laser_squad",
+ "inputs": {
+  "snapshot": {
+   "name": "laser_squad.z80",
+   "md5": "23b44bbc3b876362932e1f414aa427d7",
+   "path": "laser_squad/laser_squad.z80",
+   "note": "the snapshot given to the runner (taken from the person's recording, 128K)"
+  },
+  "recordings": [
+   {
+    "name": "laser_squad.rzx",
+    "md5": "a55ba851abab742c0c45b95e761d4a2d",
+    "path": "laser_squad/laser_squad.rzx",
+    "role": "verify: a person's recording, 49,651 frames: scenario and armour/equipment menus, deployment, turns with moves, fire and the computer side"
+   }
+  ]
+ },
+ "modules": [
+  "laser_squad"
+ ],
+ "own_modules": [
+  "laser_squad"
+ ],
+ "data": [
+  "asm/laser_squad_hooks.asm",
+  "docs/profiles/laser_squad.json",
+  "docs/sites/laser_squad.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "laser_squad.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 8,
+  "note": "auto: the person's recording replayed on the 128K original with registers (R included), RAM and ports at every hook run; the sprite layer against the tile-drawer model; every shown sprite's pixels and colour against the screen after each view redraw; unit cases for paths the recording misses; negative builds"
+ },
+ "outputs": {
+  "plain": {
+   "file": "laser_squad.nex",
+   "md5": "7632e74e6ffb35b0b119a228e534cb13"
+  },
+  "sprites": {
+   "file": "laser_squad_sprites.nex",
+   "md5": "b2387dece555c434d44cfe4974c6c4cc"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Laser Squad (128K)",
+  "engine_col": "laser_squad (laser_squad.md)",
+  "build": "laser_squad_sprites.nex (soldiers, droids and aliens as sprites over the unchanged tiles; view redraws at 28 MHz padded to the original's time)",
+  "software": "Verified against the person's recording and unit cases",
+  "hardware": "Not tested.",
+  "next": "A hardware round; the owner's look; the NXC option Faster computer turns (owed)."
+ },
+ "checks": [
+  "asm2profile:laser_squad"
+ ],
+ "techniques": [
+  {
+   "application": "laser_squad.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the original would (the random numbers read R)",
+   "phases": []
+  },
+  {
+   "application": "laser_squad.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the four view redraws run at 28 MHz and wait on the video line for the original's time",
+   "phases": []
+  },
+  {
+   "application": "laser_squad.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the redraws, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/laser_squad.md"
+   ],
+   "coverage": "the recording's verify window",
+   "result": "hooks add about 742 T a frame (1.05%) outside the padded redraws"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/laser_squad.md"
+   ],
+   "coverage": "every caller of the tile drawer, the printers and the clear",
+   "result": "the screen bytes stay the original's"
+  },
+  "decision": "sprites over the unchanged tiles",
+  "next_experiment": "hardware: the figures show, view prints and the clear hide them"
+ },
+ "results": [
+  {
+   "application": "laser_squad.r",
+   "check": "the sprite layer against the tile-drawer model at every tile, print, clear and redraw; registers, R and memory at every hook",
+   "scope": "the person's recording and the unit cases",
+   "evidence": "games/laser_squad.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "b2387dec"
+  }
+ ]
+}

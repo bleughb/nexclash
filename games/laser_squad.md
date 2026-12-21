@@ -1,4 +1,6 @@
 # laser_squad (128K, turn-based squad strategy, isometric-style tile map)
+Techniques: `patch.preserve-r`, `patch.pace-limiter`, `patch.restore-speed`
+
 ## Next session
 Stage: B1 done 2026-12-21 (hooks, engine laser_squad, both builds boot, verify IDENTICAL over the quick window); next B2. Inputs: laser_squad.z80 md5 23b44bbc, laser_squad.rzx md5 a55ba851 (15330 frames analysed, first 15000 plus machine aim.rzx), tape md5 b7816966. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
@@ -46,7 +48,12 @@ Moving figures: yes (soldiers and shots move square by square on a scrolling til
 - Default 5: met: the unit, object and message screens are drawn by the text printers and the screen clear 0x602C: the clear hides every sprite, and a print into a view cell hides that cell's sprite.
 - Owed (listed): unit glide between cells (patch.figure-glide) and in-between views are a later round; the line-of-fire trace 0x844C stays on the ULA as the original (an effect, item a); the computer turn's time split is not measured yet (B1).
 - Verify (machine recording, interrupts off): a replay with the memory compare at every hook, plus unit tests from captured states: 0x6181 / 0x612A at several view origins: screen and memory identical, R identical, time within the pace window; 0x60AF for a unit id, a floor id, the cursor: the sprite slot shown or hidden with the right pattern, position and colour; option off: the build is byte-identical in time to the original.
-- Blitter evaluation: not used because every per-call write is small (8 bytes a cell copy, 5 bytes a sprite attribute) and below the crossover (lesson.blitter-tiny-copies-cpu); unit patterns (16x16, 4-bit) are uploaded only when a unit's graphic changes; no DMA job, so no core 3.03.00 DDMA gate; the CPU path is the only path.
+- Pace start: 5-9:4; 45-49:1; 85-89:7; 125-129:SPACE; 165-169:SPACE; 205-209:SPACE; 245-249:SPACE; 285-289:SPACE; 325-329:SPACE; 365-369:SPACE; 405-409:SPACE; 445-449:SPACE; 485-489:SPACE; 525-529:SPACE; 565-569:SPACE; 605-609:SPACE; 645-649:SPACE; 685-689:SPACE; 725-729:SPACE; 765-769:SPACE; 805-809:SPACE; 845-849:SPACE; 885-889:SPACE
+- Pace keys: P
+- Pace pass: 0x6436
+- Blitter evaluation: CPU: no block copy, fill or upload in any hook per call; over the recording's first 6001 frames: tile hook 0x60AF 51,478 draws (8.6 a frame; 1,384 outside the padded redraws, the rest inside them at 28 MHz), one 5-byte sprite attribute write or up to four 1-byte hides a call, 1,069 T of hook time a call outside the redraws (1,478,812 T over the original's); print hooks 0x6072 / 0x64F7 18,640 calls (3.1 a frame), one 1-byte hide at most, 225 T a call over the original (4,192,650 T); clear 0x602D 17 calls, 121 one-byte hides (6,667 T a call); the four view redraws 414 calls at 28 MHz padded to 1,106 lines (real / original 1.0011); worst frame: one view redraw (121 tile draws, up to 121 attribute writes, inside the pad). The 66 figure patterns (8,448 bytes) go up once at start by the setup, not per frame. Below the crossover (lesson.blitter-tiny-copies-cpu): every per-call write is 1-5 bytes; no DMA job, so no core 3.03.00 DDMA gate; the CPU path is the only path.
+- Visible colour proof: method: after each view redraw every shown figure sprite against the original's screen cells under it (all 64 pixels opaque, ink where the screen has ink, the cell's attribute colour); over 6001 frames: 1,064 visible cells checked, 0 still figure-coloured (the ULA showing through or a pixel that differs), 1,064 figure-coloured in the original.
+- Pace (simulator, the recording's first 6001 frames): hook time over the original 5,900,687 T = 983 T a frame (1.39% of a 70,908 T frame) outside the padded redraws, most of it the print hooks' view test at 3.5 MHz; the 128K pace itself comes from the emulator meter.
 - Design asks: effects, outlines, see-through, colour differs, unconvertible
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 
