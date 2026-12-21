@@ -7,6 +7,11 @@
    "game": "sessions",
    "text": "gh pr merge merged a pull request whose doc check was still failing, turning main red until a follow-up fixed it.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "notes",
+   "text": "2026-11/12: at least nine merges left main red (engine registry conflict markers, crossed PRs breaking assembly or the IFF audit, doccheck budgets). Each was fixed by a follow-up PR.",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",
@@ -20,5 +25,9 @@
   "checks"
  ],
  "review": "extracted",
- "as_of": "0.1.7"
+ "as_of": "0.1.7",
+ "enforced_by": [
+  "nexclash.loopcheck.merge_guard",
+  ".github/workflows/checks.yml"
+ ]
 }

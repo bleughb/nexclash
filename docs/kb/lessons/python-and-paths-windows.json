@@ -27,5 +27,8 @@
   "size budget"
  ],
  "review": "source-checked",
- "as_of": "0.1.7"
+ "as_of": "0.1.7",
+ "enforced_by": [
+  ".github/workflows/checks.yml"
+ ]
 }

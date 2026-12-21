@@ -7,6 +7,12 @@
    "game": "games/ruff_and_reddy.md",
    "text": "The .z80 was saved with bank 3 (the player's bank) paged; game addresses from C000 up are in bank 0, so the first look at POKE sites and the room table read the wrong bytes.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/head_over_heels.md",
+   "text": "The hook-span check (loopcheck) flagged JR NZ 0x81B4 into the hook at 0x820D. 0x81B4 is text; the reach decoded CALL C216 (9684) in the snapshot's bank 0 (7FFD 0x10) where the game pages bank 1 first, then fell through data. Proven harmless on the game's win path.",
+   "quote": "the static reach got there through CALL C216 at 9684 decoded in the snapshot's bank 0",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
@@ -20,7 +26,9 @@
   "128K",
   "snapshot",
   "paging",
-  "7FFD"
+  "7FFD",
+  "static reach",
+  "hook span"
  ],
  "review": "source-checked",
  "as_of": "0.1.7"

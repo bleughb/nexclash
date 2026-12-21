@@ -1837,6 +1837,16 @@ def coverage_lines(ctx):
             for s in unseen[:12]) + (', ...' if len(unseen) > 12 else '')))
     else:
         out.append('  never seen running: no screen-writer CALL site the survey found')
+    try:                                        # the survey's static reach: screen writers no run executed (loopcheck)
+        cov = json.load(open(os.path.join(_survey_dir(ctx), 'survey.json'), encoding='utf-8')).get('coverage')
+    except (OSError, ValueError, AttributeError):
+        cov = None
+    if cov:
+        sys.path.insert(0, ROOT)
+        from nexclash import loopcheck
+        out += ['  ' + x for x in loopcheck.coverage_lines(cov)]
+    else:
+        out.append('  static reach: UNPROVEN (survey.json has no coverage section: a survey older than this check)')
     out.append('  never seen at all: whatever the recording did not reach (later levels, endings, menus); it is not listed')
     return out
 
@@ -1874,6 +1884,21 @@ def _nxc_made(ctx):
     nxc = [l.strip() for l in open(rp, encoding='utf-8', errors='replace') if l.startswith('NXC')]
     return 'no .nxc was made (%s): contribute needs it; a C compiler or the zx0 tool is missing (`python tools/depcheck.py --for build`)' % (
         nxc[0] if nxc else 'no NXC line in the report')
+
+
+def _release_hygiene(ctx):
+    """B3: the made .nxc against the card's path limit (fails) and the dump's whereabouts (reported: the nxc repo's .nfo)."""
+    sys.path.insert(0, ROOT)
+    from nexclash import loopcheck
+    made = sorted(glob.glob(os.path.join(ctx['rundir'], 'nxc', '*.nxc')))
+    if not made:
+        return 'no .nxc in <FOLDER>/nxc to check (UNPROVEN, never a pass)'
+    fails = []
+    for p in made:
+        name = os.path.basename(p)
+        for x in loopcheck.release_problems(open(p, 'rb').read(), os.path.splitext(name)[0], name):
+            (fails.append if 'characters' in x else print)('RELEASE %s: %s' % (name, x))
+    return '; '.join(fails) or None
 
 
 def _snap(ctx):
@@ -2018,6 +2043,7 @@ def b1(ctx):
             Step(CARD_BUDGET_STEP, fn=_card_budget),
             Step('your engine accepts the runner\'s snapshot, as `auto` will pick it (a file test: a refusal here counts no attempt)', fn=_b1_accepts),
             Step(IM2_STEP + ' (the hook source, before the build)', fn=lambda c: _im2_vector(c, reports=False)),
+            Step(DMALINT_STEP, fn=_dma_lint),
             Step(RECORDING_STEP, fn=_recording),
             Step(START_SNAP_STEP, fn=_start_snapshot),
             Step(QUICK_STEP, fn=lambda c: _quick_window(c, auto_argv)),
@@ -2025,9 +2051,79 @@ def b1(ctx):
                  'both builds and their boot checks; a verify FAILED is the next step\'s)' % PY,
                  argv=auto_argv, need=['Automap   :'], refuse=['MISMATCH', 'boot simulation error'], codes=(0, 1)),
             Step(B1_MISMATCH_STEP, fn=_b1_mismatches),
+            Step(HOOKSPAN_STEP, fn=_hook_spans),
             Step(IM2_STEP + ' (the build report\'s ROM path check too)', fn=_im2_vector),
             Step('negative controls in the build\'s check status: caught, and counted only over a clean unbroken build (a report here)',
                  fn=_negatives)]
+
+
+DMALINT_STEP = ('DMA packet lint over the hook build (python tools/dmalint.py --game <slug>): fails only on proven corruption '
+                '(HARD: a destination over the packet itself, a data buffer run into code or past 64K); FAULT and ADVISORY '
+                'lines are a report (docs/DDMA.md "Packet lint")')
+
+
+def _dma_lint(ctx):
+    """B1: every zxnDMA packet the game's hook sections send, decoded from the assembled bytes and checked."""
+    import dmalint as dl
+    names = sorted({x[0] for x in dl.sections() if x[0] == ctx['slug'] or x[0].startswith(ctx['slug'] + '_')})
+    try:
+        dl.sjasm.find()
+        rows, errors, _, _ = dl.run(names, log=None) if names else ([], [], None, 0)
+    except dl.sjasm.Missing:
+        ctx.setdefault('report', []).append('DMA LINT: skipped, no pinned sjasmplus (UNPROVEN)')
+        return None
+    c = dl.summary(rows)
+    lines = ['%s %s %s send %s (%s): %s' % (f.level, f.check, r['game'], r['at'], r['where'], f.text)
+             for r in rows for f in r['findings'] if f.level != 'ADVISORY']
+    for x in lines[:12]:
+        print('  ' + x)
+    ctx.setdefault('report', []).append('DMA LINT (advisory): %d sends, %d linted, %d runtime; HARD %d, FAULT %d, ADVISORY %d%s' % (
+        len(rows), c['linted'], c['runtime'], c['HARD'], c['FAULT'], c['ADVISORY'],
+        '; not assembled: ' + ', '.join('%s %s' % e[:2] for e in errors) if errors else ''))
+    hard = [x for x in lines if x.startswith('HARD')]
+    return ('a DMA packet corrupts memory (fix the packet or its length): ' + '; '.join(hard[:3])) if hard else None
+
+
+HOOKSPAN_STEP = ('no CALL / JP / JR target or sites entry inside a hook\'s displaced bytes but its first (each build in <SCRATCH>/out '
+                 'against the snapshot; static reach of the survey\'s run; python -m nexclash.loopcheck hookspan)')
+
+
+def _hook_spans(ctx):
+    """B1: every build's hook spans against the static reach of the runs (the bytes alone: no recording needed)."""
+    sys.path.insert(0, ROOT)
+    from nexclash import loopcheck
+    nexes = sorted(glob.glob(os.path.join(ctx['rundir'], 'out', '*.nex')))
+    if not nexes:
+        return 'no build in <SCRATCH>/out: the auto step first (UNPROVEN, never a pass)'
+    mem, is128, top, pc = loopcheck._ram_of_snapshot(ctx['run']['snapshot'])
+    try:
+        lists = [json.load(open(os.path.join(_survey_dir(ctx), 'survey.json'), encoding='utf-8')).get('executed') or []]
+    except (OSError, ValueError):
+        lists = []
+    fails = []
+    for nx in nexes:
+        try:
+            pat, skip = loopcheck._ram_of_nex(nx, top)
+        except (OSError, ValueError, KeyError) as e:
+            fails.append('%s: not read (%s)' % (os.path.basename(nx), e))
+            continue
+        res = loopcheck.hookspan(mem, pat, lists, is128, top, loopcheck.site_entries(ctx['slug']), pc, skip)
+        print('HOOKSPAN %s: %s' % (os.path.basename(nx), res['status']))
+        for x in res['unproven'][:6]:
+            print('  UNPROVEN ' + x)
+        known, harmless = loopcheck.hookspan_known(ctx['slug'])
+        for x in res['fail']:
+            if x.split()[0] in harmless:
+                print('  PROVEN HARMLESS (docs/loop_open.json) %s: %s' % (x, harmless[x.split()[0]][:160]))
+            elif x.split()[0] in known:
+                print('  KNOWN OPEN (docs/loop_open.json) ' + x)
+            else:
+                fails.append('%s: %s' % (os.path.basename(nx), x))
+        hit = {x.split()[0] for x in res['fail']}
+        for t in sorted(set(harmless) - hit):
+            print('  NO LONGER REPORTED %s: take it out of docs/loop_open.json hookspan_harmless (shrink-only)' % t)
+    return ('a hook displaces an entry point (move the hook to the shared entry or give that path a trampoline; lesson '
+            'hook-overwrites-neighbouring-entry): ' + '; '.join(fails[:4])) if fails else None
 
 
 B1_MISMATCH_STEP = ('the first differential check (B1 step 6) runs; a FAILED verify is not a B1 fail when RESUME.md (runner folder) '
@@ -2085,6 +2181,7 @@ def b2(ctx):
         Step(DRY_STEP + ', on that build', fn=lambda c: _b2_dry(c, build=True)),
         Step('pace report (a report, never a fail): passes in the same frames, original against converted, CPU speed switches counted; '
              'with a deficit a correction plan (FOLDER/pace/PACE.txt)', fn=_b2_pace),
+        Step(DIVERGENCE_STEP, fn=_b2_divergence),
     ] + ([Step('pace in the emulator meter when the simulator could not measure (the default for 128K, a DMA build; bulk: those '
                 'too): `python -m nexclash.pace` on the sprite build, $NEXCLASH_JNEXT and $NEXCLASH_JNEXT_CARD (a report, never a '
                 'fail; FOLDER/pace/emulator.json, measured again only for another build: a run without the emulator is not kept)',
@@ -2173,7 +2270,7 @@ def _b2_pace(ctx, report=None):
     head = '# pace inputs: build %s; start %s; keys %s; pass %s' % (os.path.basename(nexes[0]), start or '-', keys or '-', at or '-')
     if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(nexes[0]):
         kept = open(out, encoding='utf-8').read().rstrip().split('\n')
-        if kept[0] == head:
+        if kept[0] == head and not any(k.startswith('Pace: not measured') for k in kept[1:]):   # a failed run is measured again
             print('\n'.join(kept[1:]))
             ctx['pace_worst'] = bulkmode._pace(ctx['rundir'])
             _speed_flag(ctx, ctx['pace_worst'], 'simulator')
@@ -2201,6 +2298,120 @@ def _b2_pace(ctx, report=None):
     print('\n'.join(lines))
     _speed_flag(ctx, worst, 'simulator')
     return None
+
+
+DIVERGENCE_STEP = ('divergence check (nexclash/divergence.py): original and build stop at every pass and compare game state; a '
+                   'divergence is replayed on the original with the build\'s interrupt points and inputs: timing re-syncs and goes on, a '
+                   'hook side effect fails, an unproven one is reported (parks only with DIVERGENCE_GATING); pace over the strict '
+                   'windows replaces the free-run ratio (FOLDER/pace/DIVERGENCE.txt)')
+DIVERGENCE_GATING = False        # unknown divergences park (True) or are only reported (False: advisory until the check is proven
+#                                  on clean builds; hook side effects fail either way)
+DIVERGENCE_KEY = 'Divergence advisory'
+
+
+def _b2_divergence(ctx, check=None):
+    """The divergence check on the sprite build with the pace inputs. A timing-only divergence is never a fault: the strict-window
+    pace goes into pace.json (`worst`; the free-run ratio stays as `free`; also on a park, the windows being strict). A hook side effect is a counted Fault; an unproven
+    divergence parks in bulk (FOLDER/QUESTIONS.md, with its evidence) and fails uncounted in single mode. Also prints the B2
+    verify horizon (frames verified against the recording's)."""
+    if ctx.get('preview') or _is128(ctx):
+        return None
+    sprites, plain = _out_nexes(ctx['rundir'])
+    nexes = sprites or plain
+    if not nexes:
+        return None
+    start, keys, at = _pace_inputs(ctx)
+    out = os.path.join(ctx['rundir'], 'pace', 'DIVERGENCE.txt')
+    try:
+        sys.path.insert(0, ROOT)
+        from nexclash import divergence, pacerun
+        at = pacerun.addr(at) if at else bulkmode.pace_pass(ctx['rundir'])
+    except ValueError as e:
+        print('Divergence: not run: `Pace pass`: %s' % e)
+        return None
+    if at is None:
+        print('Divergence: not run: no pass address (`- Pace pass: 0xADDR` in the notes)')
+        return None
+    hz = None
+    try:
+        rzx = ctx['run'].get('rzx')
+        hz = divergence.horizon_line(B2_VERIFY_FRAMES, simrun_frames(rzx)) if rzx and os.path.exists(rzx) else None
+    except Exception:           # noqa: BLE001 - the horizon is a printed line only
+        hz = None
+    head = '# divergence inputs: build %s; start %s; keys %s; pass 0x%04X' % (os.path.basename(nexes[0]), start or '-', keys or '-', at)
+    res = None
+    if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(nexes[0]):
+        kept = open(out, encoding='utf-8').read().rstrip().split('\n')
+        if kept[0] == head:
+            lines = kept[1:]
+            try:
+                res = json.load(open(os.path.join(os.path.dirname(out), 'divergence.json'), encoding='utf-8'))
+            except (OSError, ValueError):
+                res = None
+    if res is None:
+        try:
+            res = (check or divergence.run)(build_snapshot(ctx), nexes[0], at, start, keys.split(',') if keys else None)
+        except pacerun.Refused as e:
+            print('Divergence: not run: %s' % e)
+            return None
+        lines = divergence.lines(res, hz)
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with open(out, 'w', encoding='utf-8') as f:
+            f.write('\n'.join([head] + lines) + '\n')
+        with open(os.path.join(os.path.dirname(out), 'divergence.json'), 'w', encoding='utf-8') as f:
+            json.dump(res, f, default=str)
+    print('\n'.join(lines))
+    timing = [d for d in res.get('divergences', ()) if d.get('cls') == divergence.TIMING]
+    if res.get('verdict') in ('PASS', 'PARK') and timing and res.get('ratio') is not None:     # windows from equal state; never with a fault
+        pj = os.path.join(ctx['rundir'], 'pace', 'pace.json')
+        try:
+            pace = json.load(open(pj, encoding='utf-8'))
+        except (OSError, ValueError):
+            pace = {}
+        if pace.get('worst') != res['ratio']:
+            pace['free'] = pace.get('free', pace.get('worst'))
+            pace['worst'] = res['ratio']
+            pace['source'] = 'strict windows (divergence check)'
+            os.makedirs(os.path.dirname(pj), exist_ok=True)
+            with open(pj, 'w', encoding='utf-8') as f:
+                json.dump(pace, f)
+        ctx['pace_worst'] = res['ratio']
+        _speed_flag(ctx, res['ratio'], 'simulator, strict windows')
+    bad = [d for d in res.get('divergences', ()) if d.get('cls') != divergence.TIMING]
+    if res.get('verdict') == 'FAULT':
+        d = next(d for d in bad if d.get('cls') == divergence.FAULT)
+        return Fault('divergence: hook side effect at pass %s, frame %s: %s (FOLDER/pace/DIVERGENCE.txt)' % (d.get('pass'), d.get('frame'),
+                                                                                                         d.get('why')))
+    q = None
+    if res.get('verdict') == 'PARK':
+        d = bad[0]
+        q = ('divergence at pass %s, frame %s not proven timing or fault: %s; evidence %s (FOLDER/pace/DIVERGENCE.txt)'
+             % (d.get('pass'), d.get('frame'), d.get('why'), d.get('evidence') or '-'))
+    notes = _notes(ctx)
+    if notes is not None:                       # advisory: the notes keep one line with the count and the first unknown
+        line = ('- %s: %s %d unknown of %d divergence(s); first: %s' % (DIVERGENCE_KEY, now()[:10], len(bad), len(res['divergences']),
+                                                                       q[:300])) if q else None
+        new = bulkmode.put_flag(notes, DIVERGENCE_KEY, line)
+        if new.replace('\r\n', '\n') != notes.replace('\r\n', '\n'):
+            _write_notes(ctx, new)
+    if q is None:
+        return None
+    if not DIVERGENCE_GATING:
+        print('Divergence: ADVISORY (not a park: DIVERGENCE_GATING is off): %s' % q)
+        ctx.setdefault('report', []).append('DIVERGENCE (advisory): %d unknown divergence(s) reported, not gating' % len(bad))
+        return None
+    if _bulk(ctx) is not None:
+        _park_question(ctx, [q])
+    return q
+
+
+B2_VERIFY_FRAMES = 20000         # the longest B2 quick verify (the steps above); B3's full verify covers the whole recording
+
+
+def simrun_frames(rzx):
+    sys.path.insert(0, ROOT)
+    from nexclash.simrun import rzx_frames
+    return rzx_frames(rzx)[0]
 
 
 def _b2_look(ctx, make=None):
@@ -2370,7 +2581,12 @@ def _b2_pace_fix(ctx):
         pace, source = bulkmode.emu_read(ctx['rundir'])[0], 'emulator'
     sprites, _ = _out_nexes(ctx['rundir'])
     run = ctx['run']
-    state, verdict, n = bulkmode.pace_fix(run.get('pace_fix'), bulkmode._md5(sprites[0]) if sprites else None, pace)
+    try:
+        jl = open(os.path.join(ctx['rundir'], 'journal.jsonl'), encoding='utf-8').read().splitlines()
+    except OSError:
+        jl = []
+    state, verdict, n = bulkmode.pace_fix(run.get('pace_fix'), bulkmode._md5(sprites[0]) if sprites else None, pace,
+                                          earlier=bulkmode.earlier_speed_builds(jl, ctx.get('stage') or 'B2'))
     if state != run.get('pace_fix'):
         run['pace_fix'] = state
         save(ctx['rundir'], run)
@@ -2780,6 +2996,8 @@ def b3(ctx):
                  argv=['nexclash.py', 'patch', build_snapshot(ctx), '--rzx', ctx['run'].get('rzx') or 'R.rzx',
                        '-o', os.path.join(ctx['rundir'], 'nxc')]),
             Step('the report names a .nxc that exists (else a C compiler or zx0 is missing)', fn=_nxc_made),
+            Step('the .nxc\'s path from the card\'s top (nxc/FOLDER/FILE, its targets too) is at most 190 characters; where the '
+                 'target dump is found is reported (nxc.py --zxdb / --source; the .nfo needs it)', fn=_release_hygiene),
             Step(COVERAGE_STEP, fn=_coverage),
             Step(LOOK_OWED_STEP, fn=_look_owed_gate),
             Step('%s nexclash.py contribute <slug> --report <FOLDER>/nxc/<snapshot>_report.txt --reference --journal <FOLDER>/journal.jsonl -o <FOLDER>/nexclash_contribution_<slug>.zip' % PY,
@@ -5445,6 +5663,38 @@ def selfcheck_path():
             _b2_pace(lk, fake_pace)
         want(len(pc_calls) == 3 and 'Correction plan' in so.getvalue() and '# pace inputs' not in so.getvalue(),
              'B2 pace: an unchanged build was measured again')
+        # B2 divergence: timing only -> the strict-window pace replaces the free-run ratio; a hook side effect -> a counted Fault
+        def fake_div(verdict, cls, ratio):
+            def f(z80, nex, at, start, keys):
+                return {'passes': 9, 'frames_o': 1500, 'frames_c': 1500, 'own': 3, 'ratio': ratio, 'recur': [], 'verdict': verdict,
+                        'divergences': [{'pass': 4, 'frame': 916, 'cls': cls, 'why': 'test', 'byte': '0x9000', 'registers': []}]}
+            return f
+        dv = os.path.join(t, 'F', 'pace', 'DIVERGENCE.txt')
+        json.dump({'head': 'x', 'worst': 0.9, 'pass': 0x8123}, open(os.path.join(t, 'F', 'pace', 'pace.json'), 'w'))
+        with contextlib.redirect_stdout(io.StringIO()):
+            got = _b2_divergence(lk, fake_div('PASS', 'timing', 0.99))
+        pj = json.load(open(os.path.join(t, 'F', 'pace', 'pace.json')))
+        want(got is None and pj['worst'] == 0.99 and pj['free'] == 0.9 and lk['pace_worst'] == 0.99,
+             'B2 divergence: a timing-only divergence did not put the strict-window pace in pace.json (%r, %r)' % (got, pj))
+        os.remove(dv)
+        with contextlib.redirect_stdout(io.StringIO()):
+            got = _b2_divergence(lk, fake_div('FAULT', 'hook side effect', 0.99))
+        want(isinstance(got, Fault) and 'hook side effect' in got and 'frame 916' in got, 'B2 divergence: a hook side effect was not a '
+             'counted fault (%r)' % (got,))
+        os.remove(dv)
+        with contextlib.redirect_stdout(io.StringIO()):
+            got = _b2_divergence(lk, fake_div('PARK', 'unknown', None))
+        want(got is None and not DIVERGENCE_GATING, 'B2 divergence: an unproven divergence was not advisory (%r)' % (got,))
+        os.remove(dv)
+        globals()['DIVERGENCE_GATING'] = True
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                got = _b2_divergence(lk, fake_div('PARK', 'unknown', None))
+        finally:
+            globals()['DIVERGENCE_GATING'] = False
+        want(got and not isinstance(got, Fault) and 'not proven' in got, 'B2 divergence: with gating on, an unproven divergence did not '
+             'stop uncounted (single mode) (%r)' % (got,))
+        os.remove(dv)
         want('mkrecord' in (need(_need_record, dict(ctx, rundir=ctx['rundir'])) or ''), 'B2: no record did not name mkrecord.py')
         import mkrecord                                     # its example SPEC is complete: record() builds from it, the docstring's fields are in it
         ex = json.loads(mkrecord.example('zed'))
@@ -5895,6 +6145,8 @@ def main(argv=None, stages=None):
             r.append('looksbs selfcheck')
         from nexclash import pacerun
         r += pacerun.selfcheck()            # the pace simulator and its report (B2 pace step)
+        from nexclash import divergence
+        r += divergence.selfcheck()         # test the tests: a time-only build passes, each hook fault fails as one (B2 divergence step)
         from nexclash import controls, discover
         r += controls.selfcheck() + discover.selfcheck()   # controls as data (kb entry `controls`) and the machine player's key effects
         from nexclash import survey

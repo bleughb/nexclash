@@ -53,7 +53,7 @@ reference/Chuckie_Egg.rzx (Dean, 2026-10-11).
   each; DE at the call = entry+0..+2): A = 0 -> erase = tile + attribute redraw 37727; else draw:
   A' = A adjusted by y bit 2 (A = 3/4) or x bit 2 (+4), gfx 36878 + 32A', drawn BOTTOM-UP with OR
   from line 191 - H, x byte L/8, 2 bytes per row (37645/37653; L >= 249: nothing drawn), attr 5
-  (37707). Both erase and draw are skipped while the hen overlaps the player (37540-37569).
+  (37707). A hen that overlaps the player is a hit (box test 37532-37563, see Stack unwinds below), not a skipped draw.
 - 38246 refreshes attribute rows from the map constantly (73,638 writes in the RZX): the figures'
   yellow/cyan squares are repainted away by it - with the paints removed the cells keep the map's
   colours.
@@ -62,6 +62,20 @@ reference/Chuckie_Egg.rzx (Dean, 2026-10-11).
 - Dean's RZX (2026-10-11): levels 1-2 with 3 hens, caged duck, game over, high-score entry;
   frames 0-9 and 12-16 for 39500, hen A 1-4, 7, 8. Lifts (level 3+) and the free duck (level 9+)
   not recorded (Dean: not needed).
+- Stack unwinds (checked on this snapshot's bytes): a hen hit at 37564 (0x92BC) runs LD B,6 / POP HL / DJNZ / RET.
+  The plotter has pushed four words (BC, DE, AF, HL), so six pops drop those four plus two caller frames and
+  return to an outer caller. The duck collision at 39878 (0x9BC6) pops five words, then the loop at 39886 pops
+  until it finds a return address at or above 0xA410 and returns into that. Both are counted or compared pops: a hook on either plotter
+  must be entered and left by jump and never add a CALL frame.
+- R: three LD A,R only (0xA389, 0xB152, 0xAAE4), each masked to the low bits for noise or the speech choice;
+  no LD R,A. Play does not depend on R.
+- IM2: I = 178 and the table page is all 0x9C, so every vector is 0x9C9C (40092), a JP to 0x9CC2. That routine
+  steps a pointer at 29556 and sends bytes to port 0x9F (the speech output): a sound player, not a frame sync.
+  No frame wait was found in the main loop at 39000: the game logic runs only when the counter at 29404
+  (reloaded to 0x82) reaches zero at 39098, so speed is CPU time and a pace limiter is needed.
+- Start state: the code at 39000 (0x9858) loops on itself until the system variable at 0x5C3D holds 1
+  (LD HL,(5C3D); DEC HL; test; JR NZ to itself). It is 1 in the snapshot and no game code writes it, so a start
+  that rewrites the system area hangs the game.
 
 ## Verification (detail: docs/VERIFICATION.md)
 RZX 8,626 frames: 7,854 player/duck plots, 878 hen draws, 881 hen erases, 15 clears, 549,345
@@ -94,9 +108,13 @@ write-first player buffer). Unit tests: player/duck 1,560, hens 1,764, hen guard
 
 ## Lessons
 - [card patch.whole-altrom-image §Use / do not use] opt-in rework available: whole alt ROM image (see card patch.whole-altrom-image). Pinned build bfad6be1, booted over NextZXOS's ROM3, runs its IM 1 (0x004A) and calculator (0x2AB7) bytes, and reads 89 ROM data bytes that differ (ROM paths, 2026-11-04; demonstrated in simulation, not on hardware). `--altrom-fill whole` builds df3e97f0, which shows none. Chuckie Egg stays the canary as pinned.
+- [local: the hen hit and duck collision pop caller frames] failed: the draw skip in the old note was a death; treat popping routines as jump-in, jump-out hook sites.
 
 ## Technique use
 - patch.whole-altrom-image: no help: rework not applied, output pinned (record pin)
+
+## Lesson use
+- [none: a note correction]
 
 ## Friction
 - reuse: [none: maintainer note only, no work on this game]

@@ -42,7 +42,7 @@ Reference: specnext reference/atic_atac/ (Dean, 2026-10-26).
 | 0x9F21 (40737) from 0x9EAC | 557,574 | figures (monsters, player, items): byte plotter, 178 T median |
 | 0x9EDC (40668) from 0x9EA3 | 546,381 | figures, second plotter (pair with 0x9F21: draw / erase or the two shifts) |
 | 0x9C61 (40033) from 0x9D08 / 0x9C5D / 0x9CC7 | 183,564 | room outlines: one byte per call (line drawing) |
-| 0x8093 (32915) from 0x9150 / 0x973D | 126 | play-area clear (24 x 192 bytes) on every room change |
+| 0x8093 (32915) called at 0x8C35 / 0x914D / 0x973A | 126 | play-area clear (24 x 192 bytes) on every room change |
 | 0x9980 (39296) from 0x920E | 38,939 | attributes only (room / figure colours) |
 | 0x7EB2 (32434) from 0x7DE7 / 0x7E0E | 14,847 | attributes of the side panel (x 200-247: chicken, lives) |
 
@@ -109,7 +109,7 @@ Facts found for it (stage 2 analysis, whole recording):
   and alt set 0x9FC1 (graphic IX+0 at IX+3, IX+4). Graphic = DE -> height byte h, then h rows of
   2 bytes, drawn UPWARD from line y (bottom row first); pixel x = L (shift x & 7; JR offset 232 =
   aligned). Entries: 0x9FCA erase IX + draw new (32,300 calls, from 0x8E8E), 0x9F4A IX only
-  (1,228), 0x9F56 new only (357); 0x9F40 / 0x9F45 / 0x9F74 have no caller.
+  (1,228), 0x9F56 new only (357; called at 0x826F, 0x8769, 0x8C6E, 0x9339, 0x98C8); 0x9F40 / 0x9F45 / 0x9F74 have no caller.
 - XOR parity per image key (DE, x, y), reset at each play-area clear 0x8093 (127): closes exactly
   (0 left at the end); at most 9 images shown at once (frame 10452).
 - The graphic pointer table 0xA4BE is indexed by id-1 for ids 1-255 (211 real entries; ids 240-255
@@ -263,6 +263,7 @@ v1.3, v1.4, v1.6 and v1.8 (pocket icons' colour): games/atic_atac_v14.md.
 - [local: the pocket panel is this game's; RECORDING_CHECKLIST item 6 already asks for pickups] (v1.8, demonstrated) A
   NOPed figure-painter colour is safe only for converted figures: the pocket icons (x >= 192, ULA) took the panel's room
   colour. walk1 / walk2 / t carry no item; the verifier now fails such skips and any differing panel cell (v14 notes).
+- [local: the table's from column held return addresses] failed: list CALL sites (scan for CD lo hi) when a note says who calls a routine.
 
 ## Friction
 - reuse: [local: add_screen.py's stub now in three engines' asm] Jet Pac (bank 13), Rambo (older), this (bank 23).

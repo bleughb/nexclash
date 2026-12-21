@@ -202,6 +202,12 @@ and the full hidden-ROM startup on the actual target. No board result is recorde
 - [local: Head Over Heels fill-entry verifier] worked: A279 is also its own loop head. The replay
   compares only entries, not re-entries by the taken JR NZ at A27E; hook comparisons and pixels
   stayed68,515 and2,669,808 over the three recordings.
+- [kb lesson.snapshot-128k-bank-at-c000: Head Over Heels hook span 0x820F] The hook-span check flagged JR NZ 81B4
+  into the crop hook at 820D (target 820F). 8060-81DB is the score/ending string table; 81B4 is ' Y' of 'PEOPLE SALUTE
+  YOUR HEROISM'. the static reach got there through CALL C216 at 9684 decoded in the snapshot's bank 0 (7FFD 0x10),
+  where the game pages bank 1 first (967F), then fell through data. Proven harmless, not moved: the crown pickup 8895
+  sets the fifth bit of 866B and 8D9E prints string CA; original and Enhanced read all 61 string bytes as data, run no
+  PC in the table or 820E-8210, and end with equal screens and registers (docs/loop_open.json hookspan_harmless).
 - [tool tools/asm2profile.py] failed: on Windows it rewrote this LF profile as CRLF (text-mode write),
   so the whole file showed as changed. It now keeps the file's own line ending.
 
@@ -237,3 +243,4 @@ and the full hidden-ROM startup on the actual target. No board result is recorde
   Real .NEXCLASH default/Enhanced/all-trainer modes rebuild exactly and play on disposable
  26.11 card copies;20000-frame native soaks pass both modes. Source-only contribution prepared.
 - 2026-12-20 stage 4 (fill-entry hook fix A277->A279, units, re-verified): 2 retries (verifier-mistake), survey skipped: maintenance fix of an existing engine; no new intake.
+- 2026-12-21 hook-span suspect 0x820F (from 81B4): proven harmless by bytes and the win-path state; no engine change, builds unchanged.

@@ -789,6 +789,32 @@
     }
    ]
   },
+  "68d24f06b5700d3d87ae785529aacb8c": {
+   "game": "B.C. Bill (48K)",
+   "doc": "b_c_bill.md",
+   "nex": {
+    "plain": "caa254b7d7bdfc0606536efb6b51ff2f",
+    "sprites": "6f8f96282a6e9a566127f344ccc9e1e1"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "b_c_bill",
+     "game": "B.C. Bill (48K)",
+     "doc": "b_c_bill.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "caa254b7d7bdfc0606536efb6b51ff2f",
+      "sprites": "6f8f96282a6e9a566127f344ccc9e1e1"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "4d0b03ff6cbb862f47142b00e1bfef66": {
    "game": "Back to Skool",
    "doc": "back_to_skool.md",
@@ -4114,8 +4140,8 @@
    "doc": "heartland.md",
    "nex": {
     "plain": "62ee38aed9832c67c07dd3b4e088db2e",
-    "sprites": "8ffaeb05bd51a15ec871a5c99c4df7d7",
-    "enhanced": "c51b0e80e16ece6b7902f7e36c4bea9e"
+    "sprites": "f3a67794cef7cdbd4cc7441b0b1c6376",
+    "enhanced": "7cd85c634b19d1ec0f713e2d55081e4d"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -4129,8 +4155,8 @@
      "proof": "differential",
      "nex": {
       "plain": "62ee38aed9832c67c07dd3b4e088db2e",
-      "sprites": "8ffaeb05bd51a15ec871a5c99c4df7d7",
-      "enhanced": "c51b0e80e16ece6b7902f7e36c4bea9e"
+      "sprites": "f3a67794cef7cdbd4cc7441b0b1c6376",
+      "enhanced": "7cd85c634b19d1ec0f713e2d55081e4d"
      },
      "grade": "human-played",
      "mark": "bronze"
@@ -5609,6 +5635,32 @@
     }
    ]
   },
+  "a9fdee5df2a9b6c334bcd71035e0216a": {
+   "game": "Nebulus (48K)",
+   "doc": "nebulus.md",
+   "nex": {
+    "plain": "7b4464d1e42aa0106d044e4333da7952",
+    "sprites": "39cd9d980d7e1542e790f38b4753a2f3"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "nebulus",
+     "game": "Nebulus (48K)",
+     "doc": "nebulus.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "7b4464d1e42aa0106d044e4333da7952",
+      "sprites": "39cd9d980d7e1542e790f38b4753a2f3"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "f7d376977b93b515feaff1672c212b12": {
    "game": "Nemesis the Warlock",
    "doc": "nemesis_the_warlock.md",
@@ -6948,12 +7000,12 @@
    "game": "Seymour Goes to Hollywood",
    "doc": "seymour.md",
    "nex": {
-    "plain": "930993a3e01a22e7ef6f0348086ac201",
-    "sprites": "e9ccd76fc7a9ea1741657a30b97ca744",
-    "loading": "d6515946456b408a635866f6cecaf019",
-    "option_orig": "05d7a642038dda59603a14fdc1496193",
-    "option_lives": "f1a7c43ee65426db5daec93c1659aefa",
-    "option_energy": "d56d3e17c33b5823e7774b2e6696fd12"
+    "plain": "dc400aaecacf33b96273cc57603c2e95",
+    "sprites": "07f9c080b5fbce7d2e4a85f4d1f21148",
+    "loading": "3aa330de9ba1fc5903eb3d470e03bf65",
+    "option_orig": "1fdf28325581db3ecdcdda1d03ce6a98",
+    "option_lives": "b8d1a447068c1098599771d46787fcb5",
+    "option_energy": "785f047b248b567d6f13e5aa70717e5d"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -6966,12 +7018,12 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "930993a3e01a22e7ef6f0348086ac201",
-      "sprites": "e9ccd76fc7a9ea1741657a30b97ca744",
-      "loading": "d6515946456b408a635866f6cecaf019",
-      "option_orig": "05d7a642038dda59603a14fdc1496193",
-      "option_lives": "f1a7c43ee65426db5daec93c1659aefa",
-      "option_energy": "d56d3e17c33b5823e7774b2e6696fd12"
+      "plain": "dc400aaecacf33b96273cc57603c2e95",
+      "sprites": "07f9c080b5fbce7d2e4a85f4d1f21148",
+      "loading": "3aa330de9ba1fc5903eb3d470e03bf65",
+      "option_orig": "1fdf28325581db3ecdcdda1d03ce6a98",
+      "option_lives": "b8d1a447068c1098599771d46787fcb5",
+      "option_energy": "785f047b248b567d6f13e5aa70717e5d"
      },
      "grade": "machine-played",
      "mark": "bronze"

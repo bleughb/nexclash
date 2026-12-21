@@ -6,7 +6,7 @@
  "evidence": [
   {
    "game": "reference",
-   "source": "https://github.com/seedy1812/blitter_test (release 0.4, 2026-12-13; z88dk C + asm, no licence)",
+   "source": "a published blitter demo (release 0.4, 2026-12-13; z88dk C + asm, no licence)",
    "text": "Clears a 32x32 window (fill), blits two clipped figures into it with a transparent index, copies it to the hidden Layer 2 screen by X/Y and flips; masks with a second blit after switching the transparent index; moves one masked result into a hardware sprite.",
    "shown_on": "documentation"
   },

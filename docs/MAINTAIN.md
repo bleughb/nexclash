@@ -13,8 +13,9 @@ Read this for: a maintainer's game session at stage 3 or 5, merging a contributi
 - specnext/reference/<game>/ (public; reference/README.md lists it) gets the record's inputs as import_reference takes
   them: snapshot, colour sheets + _layout.json, a tape-set game's start state and tapes. No .rzx (local,
   $NEXCLASH_RECORDINGS/<game>/), no built .nex (old folders keep theirs).
-- Every PR runs .github/workflows/checks.yml (lint, learncheck, doccheck, DMA, workflow checks, `records views --check`;
-  no game data); keep "checks / doccheck" required on main.
+- Merge rule: merge only on a green checks.yml run with `merge-guard` passed (the branch holds current main; else
+  merge main in, CI reruns). Main requires merge-guard, doccheck, windows, up-to-date branches. After an NXC
+  release: `python -m nexclash.loopcheck parity --nxc DIR --write`.
 - Before the merge: `selftest.py --affected --verify --stamp` in a separate worktree (LEARNINGS 2.6): rebuilds what the
   change reached, replays the canaries. Can be hours: `selftest.py --plan` first (games, why, minutes); a backlog of
   main's own changes is not the PR's (the PR: `--game` + `--dispatch-check`).
@@ -30,8 +31,8 @@ Read this for: a maintainer's game session at stage 3 or 5, merging a contributi
 - `--affected` finds every game a change reaches (records keep each game's dependency hashes) and rebuilds those: same
   MD5s keep the stamp. Replays only per records.py (other outputs / recordings / verify recipe, VERIFIER_FAULTS,
   CANARIES); `--full` = all.
-- Without push access selftest.py probes `git push --dry-run` once and refuses --affected / --full / release runs /
-  --game on an existing game with exit 3 (NEXCLASH_MAINTAINER=1: maintainers offline): hours long.
+- Without push access selftest.py (`git push --dry-run`, once) refuses --affected / --full / release runs / --game on
+  an existing game with exit 3 (NEXCLASH_MAINTAINER=1: maintainers offline): hours long.
 
 ## A contribution arrived
 A zip is untrusted: use a throw-away clone, read `git diff` before running ANY python from the branch, run a new
@@ -55,12 +56,11 @@ Package binary exceptions are exact paths + SHA256 in tools/package_assets.json 
 changing one needs provenance review. Snapshots/builds stay rejected. Bump VERSION, merge, publish a release
 with tag v<VERSION> in the GitHub UI: the release workflow checks VERSION against the tag, builds, smoke-tests and
 attaches the zip. Missing zip: Actions -> release -> Run workflow with the tag. Old tags (v0.1.5) fail the strict
-check; keep their assets, publish fixes under a new tag. Before a release `python selftest.py --stamp` must PASS.
+check: keep their assets, fix under a new tag. Before a release `python selftest.py --stamp` must PASS.
 
 ## Lesson consolidation (old notes; new lessons are dispositioned at once, docs/LEARNING.md)
-Since 2026-10-27 each stage dispositions its own lessons (card / doc / tool / backlog / probe / local / deferred;
-learncheck checks). Left for maintainers:
-- Review card changes in each PR: a wrong card steers later work.
+Since 2026-10-27 each stage dispositions its own lessons (learncheck checks). Left for maintainers:
+- Review card changes in each PR (a wrong card steers later work).
 - Promote a candidate card to `active` only with scoped local evidence (a record `pass` result); count cross-game
   validation in DISTINCT games (`--usage` "games N"); a probe to a shared command when a second game uses it.
 - `python tools/learncheck.py --usage`: cards that never help or keep being corrected: revise or deprecate.
@@ -69,6 +69,5 @@ learncheck checks). Left for maintainers:
   first), never beside it.
 - `python tools/knowledge.py recurring`: terms the [local] lessons of 3+ games share; sweep the real ones into
   docs/kb/lessons/ (`[kb lesson.<id>]`). Also `gate`, `promote`, `duplicates`, `stale` (its docstring).
-- `python tools/knowledge.py coverage` / `eval`: what is recorded as data (docs/risks.json) and whether precedents
-  predict the cards used; `export`: JSON lines.
+- `python tools/knowledge.py coverage` / `eval` / `export`: data recorded (docs/risks.json), precedents vs cards used.
 Then `python tools/doccheck.py` must pass.

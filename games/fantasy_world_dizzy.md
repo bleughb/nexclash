@@ -1,6 +1,11 @@
 # Fantasy World Dizzy (Dizzy 3, Codemasters) - TID engine, generic builder
 
 ## Next session
+2026-12-20: v1.5 (player report: "in upside-down screens Dizzy walks on ceilings, when you use items Dizzy disappears,
+Dizzy is orange"): reworks v15 and v15_enhanced (NEXCLASH_FWD_V15=1), verified and stamped; section "v1.5" below.
+Packaged as .nxc 1.5 in jattree/nxc (Enhanced = the 1.4 painting recoloured onto v15_enhanced, loading screen as 1.4).
+Open: the owner's look, hardware.
+
 2026-11-30: 1.4 test copy in ~/nxc-test/Fantasy World Dizzy 1.4 test: Enhanced = rework v14_enhanced recoloured with the
 owner's painted sheets (Series, then this game's; every picture painted, the letters and digits left see-through
 for the game's own colours); the default is 1.3's. No record rebuilds the painted colours (a build that reads a map
@@ -125,7 +130,57 @@ games/tid_engine.md "Every graphic in colour"). The default set stays v13 (1.3's
   painted colours (they move, no colour flashing); no painted remains after a room change, the inventory or a death;
   music and speed as before; a cheat with Enhanced on. Default: as 1.3.
 
+## v1.5: the upside-down world and the message boxes (2026-12-20, player report)
+Reproduced in OverSpec headless (--cold, fresh data folder), the published 1.4 against the plain .nex in the same
+state: Dizzy put in the well shaft (room 39, X 17, top) falls out of its bottom and the game turns the world over
+(room 23, "A STRANGE NEW WORLD!").
+- Upside-down world: 0xF879 swaps row-table entries 0x62A4.. with 0x63B2.. (68 pairs: play-area rows 48-183
+  reversed); F942 = the table's state, F943 = the wanted one, toggled only at 0xA6E9 (room 39 to 23); F870 syncs at
+  every room draw, F868 / F870 un-flip and re-flip around text. The plotter draws through the table, so the original
+  shows Dizzy upside down; the plot hook placed the sprites as if the table were plain (upright, on the ceiling). Fix
+  (fwd128 `_wrap_fix`, after T_PLOT): when row 48's entry holds row 183's address (high byte 0x57), sprites 2, 3 go to
+  Y 264 - L and 0, 1 to Y 280 - L with the Y mirror bit. Residual: the one frame Dizzy's box crosses row 48 or 183 at
+  a room change there, the original draws the outside rows unreversed; the sprite mirrors the whole figure.
+- No second draw path (Dean's lead "a missed jump in that room"): the plotter 0xDD81 has one entry, the hooked JP at
+  0xF9C4; the eraser 0xDEBC is CALLed from 0xA74C and 0xFA2F, all run in the walks (rzxplay --map); every other
+  CALL/JP pattern into either is data or an instruction's interior. OverSpec breakpoints in room 23 upside down agree.
+  What the walks never ran: the reversal 0xF879 and its trigger 0xA6D4 / 0xA6E9.
+- Message boxes: T_BOX switched the sprites off for every box until the next plot, so Dizzy vanished for a whole
+  dialogue where the original keeps him beside the box (the troll's "OY! WHERE DO YOU THINK YOU'RE GOING?": 201 of
+  1,040 lockstep frames hidden; the inventory boxes cover him in the original too). Fix (fwd128 `_wrap_box`, box site
+  62343): the plot keeps X and the top row at 0x5BFD / 0x5BFE (printer buffer, the tail limited below them); the hook
+  reads the box's rows through the row table (0xF3CB + 16, count 0xF3A4) and byte columns ((0xF3CA + 4) / 2, width
+  0xF3B0) and turns the sprites off only when the box meets the 32 x 32 sprite box. Residual: a box meeting part of
+  it hides all of Dizzy.
+- Orange Dizzy: the published 1.4 Enhanced shows him white with red gloves; 1.3 Enhanced (nxc 05fd979) and any
+  unpainted v14_enhanced / v15_enhanced show him orange (Treasure Island's Spec256 Dizzy). The palette load has no
+  path to orange.
+- Siblings: no row-table reversal in Treasure Island, Magicland or Prince (byte search); Magicland and Prince share
+  the box hook (by the code they hide Dizzy behind boxes clear of him; their OverSpec probe reached only covering
+  boxes); tid128 has no box hook. Their fixes go in their own engines.
+- Verifier: sprite pixels honour the mirror bits; a box event fails on a visible sprite pixel under the box or on
+  sprites off with Dizzy clear of it; `v15_cases`: 0xF879 on captured plot states and the original plotter at 9
+  positions, plain and upside down; captured box states clear of and over the box, both worlds; negative control:
+  the v1.4 hooks (`FwdPatch128(prof, fix=False)`).
+- Results (`selftest.py --game fantasy_world_dizzy --verify --stamp` PASSED, stamped 2026-12-20; v13 / v13_enhanced /
+  v14_enhanced superseded): rework v15 on the three walks IDENTICAL, 5,983 plots pixel-perfect, 5,935 erases,
+  12,122 ISR, 100 wipes, 96 boxes (80 kept clear of Dizzy, 16 hidden over him), 4 negatives, clock matrix 20 cases;
+  unit: 54 plain + 54 upside-down plots, 72 box cases; the v1.4 hooks caught at 54 + 36 cases. v15_enhanced: the
+  same plus the Layer 2 checks.
+- Builds: v15 sprites 4e1e882ed2d4bd213bfc4647ae96287d (plain 5c664b76785e20e2d52851aa17da064e as v13), v15_enhanced
+  sprites 07bd43865a1770b2555a45f352970d58 (unpainted); with V15 unset v13 and v14_enhanced rebuild byte-identical.
+  The 1.4 painting read back from the published Enhanced and recoloured onto v15_enhanced:
+  fcd9b1a5ffa422c1400374d3be4800ea, differing from 1.4 Enhanced only in the hook bank and the box site.
+
 ## Lessons
+- [deferred Open: reconsider when Magicland or Prince is next reworked: Dean's T_BOX switches the sprites off for every
+  message box and theirs still do; fwd128 `_wrap_box` is the pattern (the box's rows through the row table against the
+  last plot's sprite box)]
+- [local: a game can rewrite its own row table (Fantasy World's 0xF879 reverses rows 48-183): a plot hook that places
+  sprites from the game's Y must read the table the plotter uses; the verifier caught it the moment a state reached it,
+  but no recording left the castle, so `v15_cases` runs the game's own routine on captured states]
+- [local: an Enhanced set carried from another game's source can read as a wrong colour to players (1.3's orange
+  Dizzy, Treasure Island's Spec256 Dizzy); 1.4's painting had already replaced it]
 - [tool dizzy_sheets.Tid] The four TID-frame games hold the same 39 frames in the same order, so one sheet and one map serve all four (demonstrated: one painting recoloured each build).
 - [deferred Open: reconsider when nexclash.pace / flicker / soak can drive OverSpec] OverSpec (the owner's emulator
   for pace, flicker, soaks and captures from 2026-11-30) was driven here through its MCP server (headless, stdio): game
@@ -173,7 +228,14 @@ games/tid_engine.md "Every graphic in colour"). The default set stays v13 (1.3's
 - patch.isr-deferral: corrected (r2: the latch read just before EI)
 - patch.restore-speed: used (the renderer's 28 MHz scope keeps the caller's speed on the stack)
 
+## Lesson use
+- [none: v1.5 started from the player report and the game's own code; the OverSpec MCP lesson above (keys a frame at a
+  time, breakpoints for the update phase) shaped the lockstep]
+
 ## Friction
+- hand-rolled: [local: OverSpec lockstep (two headless instances, the same keys a frame at a time, paused load, started
+  at the update breakpoint 0xA711; the ULA difference is the original's Dizzy) found the hidden-sprite frames; the
+  Enhanced build drifts from the plain one, so it was checked by pictures; scripts stayed in the run folder]
 - reuse: [tool nexclash.dizzy_series] the carrying (exact frames, then shifted / mirrored / near by alignment), the
   palette loader after a build's own set-up and the read-back check, shared by the six Dizzy engines
 - retries: [tool dizzy_series.kinds] the first Enhanced replays failed every plot: the verifiers read ink as palette
