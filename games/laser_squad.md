@@ -2,7 +2,7 @@
 Techniques: `patch.preserve-r`, `patch.pace-limiter`, `patch.restore-speed`
 
 ## Next session
-Stage: B1 done 2026-12-21 (hooks, engine laser_squad, both builds boot, verify IDENTICAL over the quick window); next B2. Inputs: laser_squad.z80 md5 23b44bbc, laser_squad.rzx md5 a55ba851 (15330 frames analysed, first 15000 plus machine aim.rzx), tape md5 b7816966. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
+Stage: B2 in progress 2026-12-21 (record, pace inputs, blitter and visible numbers done; the bulk look does not reach play yet: the start keys stop at the options screen after deployment); next B2 again. Inputs: laser_squad.z80 md5 23b44bbc, laser_squad.rzx md5 a55ba851 (15330 frames analysed, first 15000 plus machine aim.rzx), tape md5 b7816966. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
 ## Snapshot and start (0b)
 128K, PC 0x028E (ROM), IM 1 DI, SP 0x5E33, border 0, 7FFD 0x10 (ROM 1, bank 0). Plain-.nex boot: laser_squad.nex converter default tail (no proven-safe tail location); 128K boot not simulated, owner tests it at stage 1.
@@ -67,6 +67,7 @@ Moving figures: yes (soldiers and shots move square by square on a scrolling til
 - [lesson fast-draw-must-pad-to-original-time] worked: the view redraws' original time spreads 251,794-253,609 T with the view's contents; one fixed pad of 1,106 lines sits inside it, and the verifier's pace window allows that spread (PAD_LOW).
 - [none: R deltas came straight from the verifier's "R: add N" lines in one run] worked: hook R deltas measured by one replay (tile 116, prints 122, clear 120, redraw 11 from the R read before the pad).
 - [none: unit cases only] failed: unit positions at char row 23 made the original itself read past its row table (into a patched site) - cases the game never draws; removed from the cases.
+- [lesson scripted-keys-must-reach-game] failed: the dry run's pass (cursor draw 0x6436) runs on the deployment screen, so the dry run passed while the look saw a still screen with no figure; the person's key list replayed in the simulator drifts (no frame lock).
 - effects: the line-of-fire trace (XOR pixels at 0x844C) stays on the ULA; where it crosses a shown figure the sprite hides it while it shows.
 
 ## Friction

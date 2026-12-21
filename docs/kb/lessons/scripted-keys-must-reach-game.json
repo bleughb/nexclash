@@ -32,6 +32,12 @@
    "game": "games/three_weeks.md",
    "text": "Pressing 3 at the menu toggles Wally's colour; in play 3 is colour, 4 pause, 5 tune.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/laser_squad.md",
+   "text": "A pass that runs often is not play: the cursor draw 0x6436 passes the dry run (297 passes) on the deployment screen, but the bulk look saw a still screen with no figure; in a menu-heavy strategy game the start must reach a turn where a unit moves, and a person's key list replayed on the simulator drifts (the game is not frame-locked).",
+   "quote": "the look never reached play",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
