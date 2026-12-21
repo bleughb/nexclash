@@ -2158,7 +2158,8 @@ def selfcheck():
     man = {(x, y) for x in range(40, 52) for y in range(40, 54) if not (x < 44 and y > 48)}     # an L, so its mirror differs
     line4 = n4(man)
     good = {**{p_: yel for p_ in man}, **{p_: blk for p_ in line4}}
-    diag = {**{p_: yel for p_ in man}, **{p_: blk for p_ in figoutline.outline(man)}}          # 8 neighbours: corners
+    n8 = {(x + dx, y + dy) for x, y in man for dx in (-1, 0, 1) for dy in (-1, 0, 1)} - man
+    diag = {**{p_: yel for p_ in man}, **{p_: blk for p_ in n8}}                              # 8 neighbours: corners
     two = {**{p_: blk for p_ in n4(set(man) | line4)}, **good}                                 # a second ring
     duo = {**{p_: yel for p_ in man}, **{p_: (blk if p_[0] < 46 else wht) for p_ in line4}}
     kinds = lambda lay: [k_ for k_, _, _ in outline_problems(lay)]
