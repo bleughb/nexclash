@@ -173,7 +173,7 @@
    "note": "a return address of the plotter: an entry of the list walked from 0xB120 through local.clip.entry, 21 x 3 (clipped). The hook reads it at (SP) to class the figure. Not patched"
   },
   {
-   "name": "figure.colour",
+   "name": "local.player.ink",
    "kind": "value",
    "value": "0x5DB6",
    "note": "the player's ink: 0xA92A writes it into his cells after its plot (paper kept); the hook reads the cells, not this byte"
