@@ -13,7 +13,7 @@ interrupt routine runs at the game's speed and that no OUT (254) runs at 28 MHz.
 import collections
 import os
 
-from . import hooklib, hwaddr, runchecks, sitetable
+from . import hooklib, hwaddr, runchecks, sitetable, visiblecheck
 
 GAME = 'the_sentinel'
 T = sitetable.load(GAME)
@@ -29,6 +29,7 @@ V_HS = 0x3CE1                   # not-address: the latched caller speed (0xFF no
 JPV = S('local.irq.jump')
 RSP, RPC, RT = 12, 24, 25       # not-address: simulator register indexes
 CMP = hooklib.CMP_R             # every register, R included (patch.preserve-r)
+ATTR, ATTR_SIZE = hwaddr.ATTR, hwaddr.ATTR_SIZE     # the ULA colour cells
 DEAD = 64                       # not-address: stack bytes below SP the hooks may use
 TARGET_T = {(0, 0): 106836, (1, 0): 107322, (2, 0): 95527, (3, 0): 95541, (2, 1): 186777, (3, 1): 224194}  # (mode, new rows): es_t x 14
 NEW_ROWS = 7                    # not-address: steps left after the DEC when an up / down step composes new rows
@@ -360,6 +361,9 @@ def event(patch, kind, get, R, page, speed, rom, psite):
     t_o = so.registers[RT] - R[RT]
     t_p = ns.now() - ns.real0 if hasattr(ns, 'real0') else ns.now()
     info = dict(t_o=t_o, t_p=t_p, n_o=no)
+    if not fl and kind == 'view':   # every colour cell equal after the view: the compare above covers each byte either
+        info['cells'] = ATTR_SIZE    # side wrote, the rest keep the state both started from
+        info['cells written'] = sum(1 for a in set(o.ov) | set(p.ov) if ATTR <= a < ATTR + ATTR_SIZE)
     if kind == 'step':
         mode = get(MODE)
         last = o[STEPS] >= 0x80
@@ -469,6 +473,8 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
                 pk[1] += info['t_o']
                 pk[2] += info['t_p']
                 pk[3] = max(pk[3], info['t_p'])
+                c['visible: cells checked'] += info.get('cells', 0)
+                c['visible: cells written'] += info.get('cells written', 0)
                 if kind == 'step':
                     c['steps held' if info['held'] else 'steps not held'] += 1
             sp0 = R[RSP]
@@ -570,11 +576,21 @@ def auto(a, z80, name, out, say):
             fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
         say('Units     : %s; negative controls: %d of %d caught' % (
             ', '.join('%s %d' % (k, v) for k, v in sorted(u.items())), len(outcomes) - len(missed), len(outcomes)))
+        visiblecheck.report(runchecks.RUN, 'after every view the 768 screen colour cells of the build against the '
+                            'original after the same view (the verify\'s memory compare of every byte either wrote)',
+                            c['visible: cells checked'], 0, 0,
+                            'the smoothness route converts no figure: the game draws in its own colours and the build '
+                            'leaves every colour cell the original\'s, so no cell holds a figure colour in either')
+        if not c['visible: cells checked']:
+            fails['no colour cell checked'] = 1
         ok = ok and not fails
         say('Verify    : %s  %d frames, %d segments, %d views, %d pan steps (%d held), %d interrupts, %d installs; '
             'fast turns %d frames -> %s' % (
                 os.path.basename(str(r)), c['frames'], c['segments'], c['view'], c['step'], c['steps held'], c['isr'],
                 c['interrupt installs'], cf['frames'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        say('Visible   : %d colour cells checked after %d views (%d written by a view), 0 holding a figure colour '
+            '(none in the original: no figure converted)' % (c['visible: cells checked'], c['view'],
+                                                              c['visible: cells written']))
         for ln in pace_lines(patch):
             say('Pace      : ' + ln)
         for k, v in ex.items():

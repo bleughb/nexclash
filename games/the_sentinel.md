@@ -1,7 +1,7 @@
 # the_sentinel (48K, 3D filled-polygon landscape strategy, Crammond)
 
 ## Next session
-Stage: B1 done (bulk, smoothness route), engine the_sentinel (new engine). Inputs: the_sentinel.szx (md5 c9ce5584; `auto` writes it as a .z80 first), the_sentinel.rzx (md5 3579bad2, 4400283 frames). Start with: B2, the record and the pace inputs (`dryrun`), then the 20000-frame selftest.
+Stage: B2 (bulk, smoothness route), engine the_sentinel (new engine). Inputs: the_sentinel.szx (md5 c9ce5584; `auto` writes it as a .z80 first), the_sentinel.rzx (md5 3579bad2, 4400283 frames). Start with: B2, the record and the pace inputs (`dryrun`), then the 20000-frame selftest.
 
 ## Snapshot and start (0b)
 48K, PC 0x0038 (ROM IM 1 handler), IM 1, SP 0xE30D, border 0; BASIC loader (CLEAR 26000, LOAD "Sentinel1"CODE 52480, USR 52480); plain-.nex boot: OK at A1 (tail at 0x5B00, simulated boot reaches the snapshot PC; only the 78 tail bytes differ, and every byte of 0x5B00-0x5BFF is written by the game before it is read: write-first, first write at 0xC181). The A0 failure "48K block is too short (24358 bytes)" was the converter reading the SZX as a version 1 .z80: the SZX start state is written as a .z80 first (SkoolKit, RAM and registers compared equal), then `convert --tail 0x5B00` (the converter finds no automatic place: SP 0xE30D is in the top 16K). SZX snapshot has an unsupported MFCE block (warning only).
@@ -39,7 +39,10 @@ Stage: B1 done (bulk, smoothness route), engine the_sentinel (new engine). Input
 - Option (NXC, off by default): "Fast turns" (pan steps not held: the pan and its game clock as fast as the step copy). Option (NXC, off by default): "Show each view when complete" (the full view drawn into a hidden screen and shown at once; default keeps the original's visible drawing).
 - Chosen: patch.pace-limiter (hook.faster_than_original true: a pan step is 108,987 T median at 3.5 MHz and 0xB31B CALL 0x83B1 ticks the game clock once per step; the step waits for its original time), patch.preserve-r (exec.game_reads_r true: 0xBA98 LD A,R, also 0x8A80, 0xBC90, 0xBC93). Rejected: patch.inbetween-views for full views (the view is still between actions; no camera moves to interpolate), patch.ink-rectangle-sprites and patch.xor-overlay-keep-ula (no figures: everything is polygon fills), patch.scratch-redirect (mem.hook_page_slot_free false), patch.display-atomic-switch (a sprite image switch; the hidden-screen view is an option without it).
 - Defaults 1-5 (figures as sprites): none applied: this route converts no figure; everything stays on the ULA in the original's colours.
-- Blitter evaluation: not used in the first build because at 28 MHz a pan step's copy (30 bytes x 184 rows) fits well inside a frame and the step is held anyway; candidates: core 3.03 DDMA 2D copy for the column shift and zxnDMA for the "Show each view when complete" option's 6,144-byte copy, each with the CPU copy as the fallback (docs/DDMA.md), evaluated in B1.
+- Blitter evaluation: CPU: the only block moves are the pan step's LDI / LDD column shift (30 bytes x 184 rows, about 5,500 bytes a step in rows of 30) at 0.004 to 0.008 steps a frame (about 45 bytes a frame on average, 5,500 in the worst frame), and each step is held to the original's time anyway, so a faster copy gains nothing; rows of 30 bytes are per-row jobs, below the crossover (lesson.blitter-tiny-copies-cpu, lesson.blitter-hardware-benchmark: per-row jobs lose). Views are polygon span fills by LD (HL),A, not block operations. Candidate kept for the "Show each view when complete" option only (one 6,144-byte copy a view by zxnDMA, CPU fallback): not built, owed with that option.
+- Pace start: 384-391:2; 816:ENTER; 883:ENTER; 1493-1499:0; 1808-1809:8; 1817:8; 1825:8; 1833:8; 1849-1851:8; 1855:8; 1868-1873:0; 1874:0+7; 1875-1879:7; 1880-1903:7+8; 1934:B
+- Pace keys: 8
+- Pace pass: 0x83B1
 - Design asks: effects
 - Plain .nex: `convert` on the .z80 of the SZX start state with `--tail 0x5B00` (see Snapshot and start).
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
@@ -53,6 +56,13 @@ Stage: B1 done (bulk, smoothness route), engine the_sentinel (new engine). Input
 - R kept at every return to game code (patch.preserve-r): each hook reads R at its entry and after each game routine it calls and sets it before each call and its return.
 - Disposition: no open calls (survey/open_calls.json empty); every site is in docs/sites/the_sentinel.json.
 - Verify (B1, 3,000 frames): IDENTICAL: 12 views, 24 pan steps (24 held), 2,385 interrupts, 1 install; units 32 cases at the four speeds; the build's time on the Next model: views x 0.125 of the original, pan steps x 1.011, interrupts x 1.166 (2,102 T -> 2,450 T a call: the wrapper's entry and exit at 3.5 MHz). Negatives: R one M1 off (view), speed left at 28 MHz after a view, step not held, interrupt routine at 28 MHz inside a view.
+
+## Verify (B2)
+- auto (quick 2,000 frames): IDENTICAL: 6 views, 8 pan steps (8 held), 1,615 interrupts, 1 install; Fast turns 2,001 frames IDENTICAL (no step held); units: interrupt 24, step 12, view 12 cases at the four speeds; negative controls 4 of 4 caught; ROM paths pass (from the .z80); boots OK (plain, speed, Fast turns; with and without NEXLOAD; over a system ROM that differs in every byte).
+- Visible colour cells: method: after every view the 768 screen colour cells of the build against the original after the same view (the memory compare of every byte either side wrote); 4,608 cells checked after 6 views; 0 hold a figure colour; the original had 0: the smoothness route converts no figure, the game draws in its own colours and no view writes a colour cell (0 written).
+- Pace and blitter (per hook, the Next model, 3.5 MHz T): interrupt 0.807 a frame, original 1,425 T, build 1,753 T (x 1.230: the wrapper's own work at 28 MHz, the game's routine at its own speed), worst 7,309; pan step 0.004 a frame, original 111,715 T, build 112,930 T (x 1.011, held), worst 225,696; view 0.003 a frame, original 9,326,783 T, build 1,166,112 T (x 0.125), worst 2,977,604. Block moves: the pan step's column shift only (about 5,500 bytes a step in rows of 30); views fill spans by LD (HL),A. Dry run (simulator): 566 passes of the game clock 0x83B1 in the original, 564 in the build (0.996).
+- hookdiff (B1, advisory): PASS; the build diverges at the input writer 0xC0AD after a view (2 game RAM addresses): by design, the view ends sooner so the game reads its keys at a different frame; 0xFFF5-0xFFF6 is the interrupt jump's operand (the wrapper).
+- The recording is 4,400,283 frames (about 24 hours of play): the full replay (B3) is long; the record's minutes are an estimate.
 
 ## Lessons
 - [kb lesson.szx-snapshot-convert-to-z80] worked (A1, B1): an SZX snapshot must be written as a .z80 before `convert` and before the ROM path check: both read it as a version 1 .z80 and fail with "48K block is too short (N bytes)"; the engine converts it (SkoolKit Snapshot.get, write_snapshot) and points the ROM path check at the .z80.
@@ -82,3 +92,4 @@ Stage: B1 done (bulk, smoothness route), engine the_sentinel (new engine). Input
 - 2026-12-19 stage 0 (intake: survey, gate, notes).
 - 2026-12-21 A1 (bulk, standing answers + smoothness addendum): checkout moved to current main; renderer, pan and game clock read from the code; smoother-view design; plain .nex built (SZX written as .z80, tail 0x5B00).
 - 2026-12-22 B1 (bulk): sites table, hooks in RAM page 24 at slot 1, engine with verify, units and negatives; plain, speed and Fast turns .nex boot OK.
+- 2026-12-22 B2 (bulk): visible colour report, pace and blitter lines, record.
