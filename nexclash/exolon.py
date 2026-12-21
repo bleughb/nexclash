@@ -111,7 +111,7 @@ def boot_check(nex,source,patch):
  return bad
 class View:
  def __init__(self,mem,patch=None,page=None):
-  self.mem=bytearray(mem);self.patch=patch;self.page=bytearray(page or(patch.page if patch else bytes(8192)));self.model=None
+  self.mem=bytearray(mem);self.patch=patch;self.page=bytearray(page or(patch.page if patch else bytes(8192)));self.model=None;self.ula=[]
   if patch:
    for a,o,n in patch.sites:self.mem[a:a+len(n)]=n
  def __len__(self):return 65536
@@ -124,9 +124,14 @@ class View:
   return self.mem[a]
  def __setitem__(self,a,v):
   if self.patch and 0x2000<=a<0x4000 and self.model.nr.get(0x51,255)==24:self.page[a-0x2000]=v
-  elif a>=0x4000:self.mem[a]=v
+  elif a>=0x4000:
+   self.mem[a]=v
+   if a<0x5800 and self.model:self.ula.append(self.model.now())
 class Model(hooklib.NextModel):
- def __init__(self,sim,speed=0):super().__init__(sim,speed,lines=311,t_line=228);self.nr[0x51]=255;self.nr[0x54]=4;self.io=[];self.ctc_phase=0;self.ctc_present=True;self.ctc_reads=[]
+ def __init__(self,sim,speed=0):super().__init__(sim,speed,lines=311,t_line=228);self.nr[0x51]=255;self.nr[0x54]=4;self.io=[];self.ctc_phase=0;self.ctc_present=True;self.ctc_reads=[];self.up=None;self.at=None
+ def _attr(self,n,k,v):
+  t=self.now();self.at=[t,t]if self.at is None else[self.at[0],t]
+  super()._attr(n,k,v)
  def read_port(self,r,p):
   if p==0x1b3b:
    now=self.now();self.ctc_reads.append(now)
@@ -134,6 +139,8 @@ class Model(hooklib.NextModel):
   return super().read_port(r,p)
  def write_port(self,r,p,v,*a):
   if p==0x1b3b:return
+  if p&255==0x5b:
+   t=self.now();self.up=[t,t]if self.up is None else[self.up[0],t]
   if p in(0x243b,0x253b,0x303b)or p&255 in(0x57,0x5b):return super().write_port(r,p,v,*a)
   self.io.append((p,v))
 def run(mem,regs,patch=None,page=None,speed=0,stop=None,hardware=None,clock_phase=0,clock_present=True):
@@ -349,6 +356,22 @@ def rom_delay_audit(recording,stop=None):
  return dict(frames=min(frames,want),rom_delay_reads=audit.reads,errors=audit.bad)
 
 CAPTURE_EVENTS={0x9576,0xb0b7}
+# The in-between picture (card patch.display-atomic-switch, verify.frame-layer-capture). The original's
+# plot changes the ULA while the sprites still show the old image; until the attribute switch the
+# beam can show both poses at once (player report 2026-12: "one walking sprite is brighter"). Hook
+# boundaries cannot see it, so each plot call's model timeline is checked: every pattern upload
+# before the first ULA write, and the first attribute write within DISPLAY_LATE T (3.5 MHz) of the
+# last one. Release 1.1 uploaded at the exit: bursts 5918..11531 T late on large plots.
+PLOT_EVENTS={0x76da,0x795c,0x92fb,0x82fc,0x903d}
+DISPLAY_LATE=3*228
+def display_order(n,view):
+ """-> (failures, window T): the plot's out-of-step window, first ULA write to last attribute write."""
+ if not view.ula or n.at is None:return [],0
+ first,last=view.ula[0],view.ula[-1];bad=[]
+ if n.up and n.up[1]>first:bad.append(('display upload after ULA',round(n.up[1]-first)))
+ if n.at[0]<first:bad.append(('display attributes before ULA',round(first-n.at[0])))
+ elif n.at[0]-last>DISPLAY_LATE:bad.append(('display burst late',round(n.at[0]-last)))
+ return bad,n.at[-1]-first
 def verify(patch,rzx_path,stop=None,collect=0,progress=None):
  from collections import Counter
  from .rzx import trace
@@ -375,6 +398,9 @@ def verify(patch,rzx_path,stop=None,collect=0,progress=None):
   if n.c['upload into a shown pattern!']:bad.append(('visible upload',))
   if vp.page[0x1e6a]:bad.append(('pool overflow',))
   oracle.event(pc,mem,r);bad.extend(oracle.compare(n))
+  if pc in PLOT_EVENTS:
+   late,window=display_order(n,vp);bad.extend(late)
+   if window:counts['display order checks']+=1;counts['display window max T']=max(counts['display window max T'],round(window))
   counts[f'{pc:04x}']+=1
   counts['hooks']+=1;counts['R comparisons']+=1;counts['RAM bytes compared']+=49152
   if bad:
@@ -401,6 +427,19 @@ def compare_case(patch,mem,r,speed=0,page=None,hardware=None,**kw):
  return bad,vp,n,np_delta(no,n)
 
 def np_delta(original,patched):return patched.now()-original.now()
+
+def old_order(patch):
+ """Release 1.1's plot order rebuilt from this build, for the negative control: nothing uploaded at the
+ plot's entry, and the exit calls render, which falls through into commit (uploads, then the burst)."""
+ q=copy.deepcopy(patch);p=q.page
+ tail=p.index(bytes.fromhex('3E0132703EC93A703E'),0x1000,0x1400)+5   # render's RET before commit
+ call_commit=b'\xcd'+(0x2000+tail+1).to_bytes(2,'little')
+ entry=[i for i in range(q.syms['large_in']-0x2000,q.syms['effect_in']-0x2000)if p[i:i+3]==b'\xcd\x00\x30']
+ exits=[i for i in range(0x1000,0x1400)if p[i:i+3]==call_commit]
+ if len(entry)!=2 or len(exits)!=1:raise ValueError('Exolon old-order control: code layout changed')
+ for i in entry:p[i:i+3]=bytes(3)
+ p[exits[0]:exits[0]+3]=b'\xcd\x00\x30';p[tail]=0
+ return q
 
 def unit_tests(patch,states):
  from collections import Counter
@@ -432,6 +471,16 @@ def unit_tests(patch,states):
       if pc==0x76da and frame==24:r[6:8]=[0xb2,0x01] # the first original fixture owner
       bad,v,n,_=compare_case(patch,m,r);oracle=PixelOracle(patch);oracle.event(pc,m,r);bad.extend(oracle.compare(n));check('source pixel',bad)
       if bad:patch.unit_failures.append(dict(group='pixels',pc=hex(pc),frame=frame,x=x,y=y,flip=flip,bad=bad[:5]))
+      late,_=display_order(n,v);check('display order',late)
+      if late:patch.unit_failures.append(dict(group='display order',pc=hex(pc),frame=frame,x=x,y=y,flip=flip,bad=late))
+  # Negative control: release 1.1's order (uploads at the exit, then the burst) rebuilt from this build.
+  q=old_order(patch)
+  for pc,frame,owner in((0x76da,3,(0xb1,0x81)),(0x795c,5,(0xb1,0x41))):
+   if not states.get(pc):continue
+   memory,base=states[pc][0];m=bytearray(memory);r=list(base);r[0]=frame;r[5]=40;r[4]=64;r[6:8]=list(owner);r[12]=0xff00;m[0xff00:0xff02]=b'\x00\x70';m[0x7bda]=0
+   _,v,n,_=compare_case(patch,m,r);good,_=display_order(n,v)
+   _,v,n,_=compare_case(q,m,r);broken,_=display_order(n,v)
+   counts['negative display order '+('caught'if broken and not good else'!')]+=1
  # Initialisation/reset must empty both render and XOR owner tables.
  if states.get(0xb061):
   m,r=states[0xb061][0];dirty=bytearray(patch.page);dirty[0x1800:0x1880]=b'\x55'*128;dirty[0x200:0x400]=b'\x55'*512;dirty[0x1d00:0x1d50]=b'\x01'*80

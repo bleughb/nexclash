@@ -3077,11 +3077,11 @@
    "game": "Exolon",
    "doc": "exolon.md",
    "nex": {
-    "plain": "5f4cf8992995ef622cdd2d4422b32a89",
-    "sprites": "12d5e1d27aad98ce961d2f9703145471",
-    "enhanced": "2d15ad71bd55dd916f9a7b8afd6e5e09",
-    "loading": "34e7926e29f814e4f23b469f4fef99e4",
-    "enhanced_loading": "728acef4bee079a65145ff37d8fccc27"
+    "plain": "77686e2c39cc778c951d8e6da0171cbf",
+    "sprites": "26d5720b3963d39fa2e8237a680eca2f",
+    "enhanced": "d51274ade7eeb9997066c3b5b720acc1",
+    "loading": "726e58093c33b8c4861420e457a7857b",
+    "enhanced_loading": "3be807c38bcda43b69c8cd80eb012a39"
    },
    "proof": "differential",
    "grade": "player unconfirmed",
@@ -3096,11 +3096,11 @@
      ],
      "proof": "differential",
      "nex": {
-      "plain": "5f4cf8992995ef622cdd2d4422b32a89",
-      "sprites": "12d5e1d27aad98ce961d2f9703145471",
-      "enhanced": "2d15ad71bd55dd916f9a7b8afd6e5e09",
-      "loading": "34e7926e29f814e4f23b469f4fef99e4",
-      "enhanced_loading": "728acef4bee079a65145ff37d8fccc27"
+      "plain": "77686e2c39cc778c951d8e6da0171cbf",
+      "sprites": "26d5720b3963d39fa2e8237a680eca2f",
+      "enhanced": "d51274ade7eeb9997066c3b5b720acc1",
+      "loading": "726e58093c33b8c4861420e457a7857b",
+      "enhanced_loading": "3be807c38bcda43b69c8cd80eb012a39"
      },
      "grade": "player unconfirmed",
      "mark": "bronze"
