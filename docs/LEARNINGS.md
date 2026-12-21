@@ -17,7 +17,7 @@ BRIEFING - with its reason.
 - Block I/O flags differ on the Next (documented): after INI/IND/INIR/INDR/OUTI/OUTD/OTIR/OTDR
   only ZF (B reached 0) is reliable. Sources disagree on the rest - guide r3: SF/HF/PV undefined,
   NF = 1, CF unchanged; wiki Extended_Z80_instruction_set: C, S, H, P/V destroyed (errata 2022:
-  carry IS modified); Ped7g's opcode table: every flag but Z unknown. A real Z80 - and SkoolKit,
+  carry IS modified); a published Next reference's opcode table: every flag but Z unknown. A real Z80 - and SkoolKit,
   Fuse, the recordings - sets CF/HF from the data + L, NF = data bit 7, PV = parity. So the
   differential verify cannot prove any flag but Z after one of these. Rule: a hook must
   overwrite F (or POP AF) after a block I/O instruction before any branch on S/H/PV/N/C, and
@@ -579,7 +579,7 @@ Grouped by question; add a new lesson to its group.
   switches back and returns, so the game's plot loop and every per-byte hook run at 28 MHz (Dizzy 1).
   Measure it: Speed line (T per game frame, original vs patched) from the verifier's pair runs. A
   28 MHz part costs T + 1 per memory read in 28 MHz cycles, i.e. (T + reads) / 8 at 3.5 MHz - not
-  T / 8 (TECHNIQUES "NextMasterSystem", speed rule; BRIEFING C2 #1).
+  T / 8 (TECHNIQUES "a published Next port", speed rule; BRIEFING C2 #1).
 - Turbo (28 MHz frame + limiter) compresses whatever the game spreads across its frame. A music
   player ticked several times per game frame (Rainbow: 3, i.e. ~50 Hz at 3.5 MHz) then plays its
   ticks within a few ms and is silent for the rest of the frame: choppy music, and every overrun
@@ -601,7 +601,7 @@ Grouped by question; add a new lesson to its group.
   up to LIMIT video frames per game frame; memory and logic untouched (Rainbow 69369c89).
 
 ### 2.1g Elsewhere
-- Other projects worth reading for design ideas (NextMasterSystem: IM2 hold mode, slot borrowing,
+- Other projects worth reading for design ideas (a published Next port: IM2 hold mode, slot borrowing,
   static caller scan, cost model): docs/TECHNIQUES.md 2.
 
 ## 2.2 Memory proofs (analysis method)
@@ -826,7 +826,7 @@ Grouped by question; add a new lesson to its group.
   at the same address. Keep running the plotter once on a hit: the register state it leaves is
   what the game logic needs. Size the cache from a key-reuse analysis first (Rainbow: 32 LRU ->
   63%, 64 -> 83%).
-  LRU in O(1) (Mike Dailly's C64-to-Next conversion blog, supplied by Dean 2026-10-20): slots on a doubly linked list; a hit
+  LRU in O(1) (a published C64-to-Next conversion blog, supplied by Dean 2026-10-20): slots on a doubly linked list; a hit
   unlinks the slot and puts it at the front, a miss takes the slot at the END (least recently used)
   - no scan, no stamps. His caveat: within one frame, one-off figures can push a common image down;
   harmless while the pool is larger than the images one frame needs. Still keep our rule: never

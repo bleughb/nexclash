@@ -66,7 +66,7 @@ Layers - never mix their facts:
    must be checked there: guide r3's $06 bit 4 (DivMMC automap) is NMI-only from 3.01.10 (A1).
 3. SpecNext Wiki https://wiki.specnext.dev/Main_Page - use when the guide is silent or thin.
    Read it with the chat's WebFetch tool (itch.io, table.specnext.dev and ped.7gods.org are blocked
-   from the sandbox too: use their GitHub copies, e.g. ped7g/ZXSpectrumNextMisc for the opcode table; the sandbox network blocks the wiki, so scripts
+   from the sandbox too: use their GitHub copies, e.g. a published Next test and table set for the opcode table; the sandbox network blocks the wiki, so scripts
    cannot download it). Pages most relevant here:
    - Memory_map (+ switching mechanics), Next_Memory_Bank_Select, Reference_machines (timing),
      Boot_Sequence, Board_feature_control (all NextRegs + port list), Interrupts
@@ -75,21 +75,21 @@ Layers - never mix their facts:
    - File_Formats (NEX), System_Variables, API
    Board_feature_control = index of every port and NextReg; our subset: NEXT_REGISTERS.md.
    Z80N instructions: Extended_Z80_instruction_set (wiki) + opcode matrix
-   https://ped.7gods.org/Z80N_table_ClrHome.html (NEXT_REGISTERS.md, section Z80N).
+   a published Z80N opcode table (NEXT_REGISTERS.md, section Z80N).
    Wiki_TODO_list flags pages that may be outdated. Pages are https://wiki.specnext.dev/<Name>.
 4. Code examples / timing notes: the guide r3 LaTeX source (`git clone --depth 1
    https://github.com/tomaz/zx-next-dev-guide`: chapter-next-*.tex, greppable, no pdftotext) and its
-   companion code; github.com/varmfskii/zxnext_code (zx_next_notes = LaTeX source of a Next notes
+   companion code; a published Next notes book (zx_next_notes = LaTeX source of a Next notes
    book that complements guide r3: a page per NextReg and port with the core version that added it
    (3.01.10+ included: $0A, $B8-$BB), zxnDMA, copper, CTC, interrupts, memory, NextZXOS chapters,
-   and KevB's copper/display timing tables per machine and video mode (copper/*.csv: lines and
+   and published copper/display timing tables per machine and video mode (copper/*.csv: lines and
    clocks per frame, ULA interrupt line, max WAIT h - used in TECHNIQUES 1 "Raster numbering");
    its prose can lag its register pages (memory_management.tex still says $06 enables automap); demo/ = small sprite,
    layer 2, lores examples, e.g. joyspr.asm: attributes by OTIR to port 0x57);
-   github.com/stevemonks/ZXSpectrumNextMachineCodeGuides (2020, Zeus assembler: commented readmes for
+   a published Next machine-code guide (2020, Zeus assembler: commented readmes for
    sprites, Layer 2, tilemap with per-tile palette / mirror / rotate, pixel scroll, RLE maps; its
    "tilemap must sit in 0x4000-0x7FFF" predates the bank-7 option we use);
-   github.com/breakintoprogram/lib-spectrum-next (sjasmplus, Dean Belfield: lib/dma.z80 = copy and
+   a published Next library (sjasmplus: lib/dma.z80 = copy and
    FILL with the full WR6 command list, lib/math.z80 = MUL D,E multiplies). Examples, not authority.
 Full review of guide r3 (every chapter + its companion code) against these docs, chapter by chapter
 with where each finding was filed: docs/GUIDE_R3_REVIEW.md (2026-10-19).
@@ -107,9 +107,9 @@ $08 bit 7 semantics, 48K timing vs 7FFD decoding (see A1, LEARNINGS 1.2-1.4).
 | CPU speed | NextReg $07 = 0 (3.5 MHz) |
 | Video | 50Hz forced (NextReg $05) unless `--allow-60hz` (nexclash.py convert / auto / patch / new / verify: sets z80tonex.ALLOW_60HZ, every build path; outputs then differ from the verified MD5s). "50 Hz" = clk28 / clocks per frame: 50.08 Hz at our 48K timing and VGA 0 (28e6 / (312 x 1792), computed), 49.36 at 128K timing (measured: N-Go 3.03.00, nxsuite F01 / F02); VGA timings 1-6 (NextReg $11, the user's setting) run up to ~18 % fast (TECHNIQUES 2.6 clock table, register notes). Ask for the video mode with any "runs too fast" hardware report |
 | 48K fidelity | NextReg $03 = 48K timing (written after the legacy paging writes; VHDL: this does NOT stop 7FFD/1FFD decoding - with 48K/128K timing 7FFD decodes as A15=0, A1:0=01, A14 ignored; timing only changes contention); NextReg $08 contention on; 7FFD lock via the tail's own 7FFD write (bit 5) |
-| DivMMC | The stub clears NextReg $06 bit 4 and unmaps DivMMC memory (OUT $E3,0; z80tonex.build_stub). That bit turned DivMMC automap off only up to core 3.01.05: from core 3.01.10 it is the DRIVE-button NMI alone, the automap enable is NextReg $0A bit 4, and $BB bit 7 (set at reset) automaps on any instruction fetch at $3Dxx while ROM3 is selected - which the alt ROM image 1 is (core 3.02.05 nextreg.txt, varmfskii zx_next_notes; NEXT_REGISTERS). NextZXOS and NEXLOAD leave it ON: $0A read 0x11, $B8 0x82 (entry points 0x0008, 0x0038) on a Tang board, 2026-11-20, so every IM 1 interrupt mapped DivMMC over 0000-3FFF under our games: Bubbler (hook stack 0x3EF4) crashed with automap on, played with it off (jattree/nxc #3); Commando 541e34e2 (code at 0x3D00-0x3DFF) likely too (C2 #24). Since 2026-11-20 every build (auto/convert/recolour, z80tonex CLI) starts with z80tonex.automap_off (DI, $0A bit 4 off, JP the stub: 19 bytes at entry-bank 0x1E00, header PC on them), applied last by nexclash.py finish_outputs, each file booted by nextboot.automap_check from $0A = 0x11, so nothing of a build moves. Rule kept: never put code at 0x3D00-0x3DFF |
+| DivMMC | The stub clears NextReg $06 bit 4 and unmaps DivMMC memory (OUT $E3,0; z80tonex.build_stub). That bit turned DivMMC automap off only up to core 3.01.05: from core 3.01.10 it is the DRIVE-button NMI alone, the automap enable is NextReg $0A bit 4, and $BB bit 7 (set at reset) automaps on any instruction fetch at $3Dxx while ROM3 is selected - which the alt ROM image 1 is (core 3.02.05 nextreg.txt, the published Next notes book zx_next_notes; NEXT_REGISTERS). NextZXOS and NEXLOAD leave it ON: $0A read 0x11, $B8 0x82 (entry points 0x0008, 0x0038) on a Tang board, 2026-11-20, so every IM 1 interrupt mapped DivMMC over 0000-3FFF under our games: Bubbler (hook stack 0x3EF4) crashed with automap on, played with it off (jattree/nxc #3); Commando 541e34e2 (code at 0x3D00-0x3DFF) likely too (C2 #24). Since 2026-11-20 every build (auto/convert/recolour, z80tonex CLI) starts with z80tonex.automap_off (DI, $0A bit 4 off, JP the stub: 19 bytes at entry-bank 0x1E00, header PC on them), applied last by nexclash.py finish_outputs, each file booted by nextboot.automap_check from $0A = 0x11, so nothing of a build moves. Rule kept: never put code at 0x3D00-0x3DFF |
 | Interrupt length | Next /INT outlasts a 128K's 36 T: an EI-first handler re-enters (Tang: op after EI ends 38 T after ack: yes; 42: no). games/altered_beast.md |
-| Simulator blind spots | The toolkit's simulator does not model: DivMMC (automap traps, see above), an interrupt arriving in the middle of a hook (so the game's ISR never sees hook register/stack state - covered only by the per-instruction interrupt-safety check), the raster (tearing, overruns), real-machine speed (28 MHz wait states, contention), CSpect differences, the VIDEO output of Layer 2 (nextboot / verify model its bank register, port 0x123B, palette writes and pixel pages, not what the screen shows: palette entry 0xE3 as transparency, layer order; Dizzy 1, 2026-10-14, hardware to confirm), beam-racing (multicolour) timing - code that rewrites attributes per scanline works only at the original T-state count and contention (LEARNINGS 1.1), the Next's own flag results after block I/O instructions (OTIR/OUTI/INIR...: only ZF is reliable on the Next; the simulator computes real-Z80 flags - LEARNINGS 1.1), WHERE INTERRUPTS LAND once hooks change the time between game instructions: a value the game writes twice before its interrupt handler reads and clears it (a "mailbox") can be lost only on the Next (NextMasterSystem's My Hero, LEARNINGS 2.1), or a routine the ISR and the main code both call (not re-entrant) can nest only on the Next (Incredible Shrinking Fireman: room 5 corruption on hardware, LEARNINGS 2.1f) - the differential check runs each routine to its return and never moves an interrupt. Anything in this list needs a static/invariant check or a hardware test. Also: what NEXLOAD leaves in RAM before the stub runs - it overwrites the 48K printer buffer 0x5B00-0x5BFF (Match Day 2026-10-20; nextboot `nexload=True` models it); and the CPU speed an interrupt handler runs at when it lands in 28 MHz code (a timed beeper player in the handler plays 8x fast: Match Day isr_w / isr_x); and what the beam shows BETWEEN two hooks: a game routine that changes the ULA over a third of a frame (Fireman's XOR plot) shows its half-done state, which a check at hook boundaries never sees - an overlay must keep old and new figure covered from the routine's entry to its exit (LEARNINGS 2.1e; Fireman's verifier checks it) |
+| Simulator blind spots | The toolkit's simulator does not model: DivMMC (automap traps, see above), an interrupt arriving in the middle of a hook (so the game's ISR never sees hook register/stack state - covered only by the per-instruction interrupt-safety check), the raster (tearing, overruns), real-machine speed (28 MHz wait states, contention), CSpect differences, the VIDEO output of Layer 2 (nextboot / verify model its bank register, port 0x123B, palette writes and pixel pages, not what the screen shows: palette entry 0xE3 as transparency, layer order; Dizzy 1, 2026-10-14, hardware to confirm), beam-racing (multicolour) timing - code that rewrites attributes per scanline works only at the original T-state count and contention (LEARNINGS 1.1), the Next's own flag results after block I/O instructions (OTIR/OUTI/INIR...: only ZF is reliable on the Next; the simulator computes real-Z80 flags - LEARNINGS 1.1), WHERE INTERRUPTS LAND once hooks change the time between game instructions: a value the game writes twice before its interrupt handler reads and clears it (a "mailbox") can be lost only on the Next (a published Next port's My Hero, LEARNINGS 2.1), or a routine the ISR and the main code both call (not re-entrant) can nest only on the Next (Incredible Shrinking Fireman: room 5 corruption on hardware, LEARNINGS 2.1f) - the differential check runs each routine to its return and never moves an interrupt. Anything in this list needs a static/invariant check or a hardware test. Also: what NEXLOAD leaves in RAM before the stub runs - it overwrites the 48K printer buffer 0x5B00-0x5BFF (Match Day 2026-10-20; nextboot `nexload=True` models it); and the CPU speed an interrupt handler runs at when it lands in 28 MHz code (a timed beeper player in the handler plays 8x fast: Match Day isr_w / isr_x); and what the beam shows BETWEEN two hooks: a game routine that changes the ULA over a third of a frame (Fireman's XOR plot) shows its half-done state, which a check at hook boundaries never sees - an overlay must keep old and new figure covered from the routine's entry to its exit (LEARNINGS 2.1e; Fireman's verifier checks it) |
 | Emulators [MAME] | MAME 0.289 (`specnext`) runs .nex files and is how many users will test (loading, Lua, quirks: LEARNINGS 2.7). It models the alt ROM as NextZXOS ROM3 (it caught Trueno's 0x3B00 bug, the boot sim did not). Known MAME-only behaviour: sprite index 0 under a palette offset drawn opaque (hardware unchecked). A MAME pass is not a hardware pass: record which one a result is |
 | Layer 2 (Dizzy 1, hardware to confirm) | 256x192, 8-bit pixels, banks via NextReg $12 (16K bank; 3 consecutive banks = 6 pages, page = first + y/32, offset (y%32)*256+x); never banks 5/7 (block RAM: Layer 2 shows noise, KS3 D11); visible = port 0x123B bit 1 (the stub writes 0x123B = 0 BEFORE the patch setup, so setup turns it on); palette NextReg $43 = $10 (Layer 2 palette 0, auto-increment) then $40 index, $41 RRRGGGBB; transparency = global $14 (default $E3) compared with the palette RGB, so entry 0 = $E3 makes pixel 0 transparent; order SLU default ($15 = 0): Layer 2 over the ULA. Zero banks in the .nex start it clear (NEXLOAD leaves banks it does not load with old contents). NextReg $69 bit 7 is the same visible bit as 0x123B bit 1 and, written with NEXTREG, keeps every register and flag ($69 bits 6-0 = ULA shadow screen + Timex mode: write 0 there for a game that uses neither). Double buffering (Wally 2026-10-14, hardware to confirm): draw into the bank not on show, then write $12 - the switch is not raster-synced (a frame may show the top of one buffer and the bottom of the other) |
 | MMU | slots 0-7 = NextReg $50-$57, 8K pages; 16K bank n = pages 2n, 2n+1; $FF in slot 0/1 = ROM |
@@ -123,7 +123,7 @@ $08 bit 7 semantics, 48K timing vs 7FFD decoding (see A1, LEARNINGS 1.2-1.4).
 | NMOS quirk | `LD A,I` P/V reads 0 if an interrupt is accepted during it (JNext too): `ld a,i / jp pe,ok / ld a,i` (HLIB_IFF_DI; hooklib.iff_audit) |
 
 ### A2. .nex conversion (nexclash/z80tonex.py) - how every file starts
-- NEX V1.2 header (verified against ped7g NEXLOAD2). Game RAM = banks 5,2,0 (48K); 128K: all 8 banks.
+- NEX V1.2 header (verified against the NEXLOAD2 reference). Game RAM = banks 5,2,0 (48K); 128K: all 8 banks.
 - Bank 10 = our stub, entered at C000 with SP DFFE. Stub: speed/video/DivMMC/sprites
   off, optional patch setup at 0xD000 (pattern upload from bank 11), then copies a
   small TAIL into game RAM and jumps to it.
@@ -301,7 +301,7 @@ Verification and speed
 1. Hook speed: `python -m nexclash.pace` measures the pace penalty and hook time (NR 7) in JNext
    (docs/CHECKS.md). Wanted: an `auto` line, hook T per call against a per-frame budget (Smash TV's
    `Speed` line); hooks with no NR 7 switch read 0 in pace. Core-exact:
-   MAME breakpoints on hook entry / exit (TECHNIQUES "NextMasterSystem"); 28 MHz cycles = T + 1 per
+   MAME breakpoints on hook entry / exit (TECHNIQUES 2.8); 28 MHz cycles = T + 1 per
    memory read, not T / 8. Matters most without frame sync (LEARNINGS 2.1).
 2. Interrupt injection: in verify / unit tests, run the game's ISR at random hook instructions and
    require identical results (would have caught Commando's IY bug directly; the per-instruction
@@ -325,7 +325,7 @@ Analysis tools
 11. Static caller scan: `scan` sees only what the RZX ran, but PLAYBOOK 3c wants every caller of every
    plotter. Add `scan --static` (recursive descent from entry + ISR, RZX PCs as seeds, object handler
    fields `LD L,(IX+d)/LD H,(IX+d+1)/JP (HL)` and the stores into them, a byte scan for `CD/C3/CA..
-   lo hi` at a plotter rated by code-likeness; design: TECHNIQUES "NextMasterSystem"). Keep the
+   lo hi` at a plotter rated by code-likeness; design: TECHNIQUES 2.8). Keep the
    existing output; golden check in tools_check. (survey.static_sites has the byte scan, not the descent.)
 12. A shared fast mode for frame-level questions (C simulator + RZXTracer.next_frame, seconds per RZX)
    next to the per-instruction simrun commands (LEARNINGS 2.3); `rzx.trace` could also speed older
@@ -376,7 +376,7 @@ Hardware to confirm
    resolution ($70), scroll ($16/$17/$71), clip ($18); palette state ($43, $14, $4A); the F3 / F8 keys
    ($06 bits 5/7) let a player undo the forced 50 Hz or the CPU speed. Cheap guard: NEXTREG $62,0 /
    $64,0 / $22,0 / $C4 bit 0 / $68,0 / $26,0 / $27,0 + $06 AND $5F in the stub - changes every .nex: a
-   maintainer decision (full `selftest.py --stamp`). Check ped7g NEXLOAD2's reset list first.
+   maintainer decision (full `selftest.py --stamp`). Check the NEXLOAD2 reference's reset list first.
 27. Alt image 0: a copy of ROM 0 on the Next is NextZXOS's (Target Renegade's sound bytes, Knight
    Tyme's star map). New engines: `patch.altrom0` (128K ROM 0 + hooks). OUT 0x1FFD picks the ROM pair in
    128K timing (N-Go 3.03.00, nxsuite XT5); the image unconfirmed. `scan` cannot split ROM reads by ROM.
@@ -406,7 +406,7 @@ Designs not built yet (use when a game needs them)
    mode %110 + $68 bits 6:5 = %01 should put ULA + tilemap in front of the sprites, and tile attribute
    bit 0 single tiles behind them. Seen on an N-Go (3.03.00, nxsuite V13).
 33. Hook page with interrupts on when the game's ISR touches every slot (no free slot for midres'
-   slot-5 trick): NextMasterSystem's trampoline (TECHNIQUES) - the IM2 entry maps the game's page back
+   slot-5 trick): the 2.8 port's trampoline (TECHNIQUES) - the IM2 entry maps the game's page back
    under the ISR and puts a trampoline in its return slot that maps the hook page again. Needs: verify
    models an interrupt mid-hook (A1 blind spot); the game's ISR must not read its own return address.
 34. Hardware IM2 mode for interrupts-on games ($C0 bit 0; TECHNIQUES 2.6 "Held interrupts"):

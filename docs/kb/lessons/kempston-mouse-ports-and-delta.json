@@ -6,7 +6,7 @@
  "evidence": [
   {
    "game": "reference",
-   "source": "https://github.com/seedy1812/Next-Mouse (2026-09; no licence)",
+   "source": "a published mouse demo (2026-09; no licence)",
    "text": "Reads X and Y once a frame after HALT (not in the interrupt handler), subtracts the previous read as 8 bits and sign-extends it into a 16-bit position (Y inverted); buttons XOR 7; wheel = bits 7:4 modulo 16; sets NextReg 0x0A bits 1:0 to 3; the pointer is hardware sprite 127.",
    "shown_on": "documentation"
   }
