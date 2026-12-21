@@ -47,6 +47,9 @@ INTERIORS = tuple(a + k for a in SITES for k in (1, 2))
 CMP = [i for i in list(range(0, 24)) + [26, 27] if i != 15]
 INT_LINE, NLINES, GUARD = 248, 312, 44     # not-address: the hooks' interrupt line, lines a frame, the 28 MHz copy's guard
 NO_OUTLINE = b'\xAF\x00'                  # XOR A / NOP at g_add.neg_ol: paper pixels see-through (no mask surround)
+CELL_PAGE = 26                  # not-address: the cell page (bank 13's first half) the hooks map at MMU slot 5
+CELLS = 0xA000                  # not-address: slot 5's address
+GAME_MMU5 = 5                   # not-address: slot 5's page in the game's 48K mapping
 SCR_PAGE = 25                   # not-address: the scratch page (bank 12's second half) the hooks map at MMU slot 2
 SCR = 0x4000                    # not-address: slot 2's address
 PAGE_CODE = 0x5C00              # not-address: the page code's address at slot 2 (scratch offset 0x1C00)
@@ -80,7 +83,7 @@ class Patch:
             raise ValueError('scratch page code too long')
         scr = bytearray(0x2000)
         scr[PAGE_CODE - SCR:PAGE_CODE - SCR + len(self.page_code)] = self.page_code
-        self.scratch = bytes(scr)                # page 25 at load: the code, the rest zero (no group open, no cells)
+        self.scratch = bytes(scr) + bytes(0x2000)    # pages 25 (the code, the rest zero: no group open) and 26 (cells)
         self.setup_call = SETUP_ORG
         self.hook_page_data = b''
         self.uses_printer_buffer = True
@@ -102,7 +105,7 @@ class Patch:
         self.extra_banks = {}
 
     def banks(self):
-        return {12: self.page + self.scratch}
+        return {12: self.page + self.scratch[:0x2000], 13: self.scratch[0x2000:] + bytes(0x2000)}
 
     def apply(self, snap):
         if snap.is128:
@@ -166,21 +169,23 @@ def _nm():
     from skoolkit.simulator import Simulator
     nm = NextModel(Simulator(bytearray(65536), {}), speed=0)
     nm.nr[NR_USER] = 0
-    nm.nr[0x52] = GAME_MMU2
-    nm.scratch, nm.mapped, nm.expect = bytearray(0x2000), False, None
+    nm.nr[0x52], nm.nr[0x55] = GAME_MMU2, GAME_MMU5
+    nm.scratch, nm.mapped, nm.mapped5, nm.expect = bytearray(0x4000), False, False, None
     inner = nm.nextreg
 
-    def nextreg(reg, v):            # MMU slot 2: the scratch page in (SCR_PAGE) or the game's page back
-        if reg == 0x52:
-            want = v == SCR_PAGE
-            if want != nm.mapped:
+    def nextreg(reg, v):            # MMU slot 2 / 5: the scratch / cell page in, or the game's page back
+        if reg in (0x52, 0x55):
+            lo, base, page, game, key = ((0, SCR, SCR_PAGE, GAME_MMU2, 'mapped') if reg == 0x52 else
+                                         (0x2000, CELLS, CELL_PAGE, GAME_MMU5, 'mapped5'))
+            want = v == page
+            if want != getattr(nm, key):
                 m = nm.sim.memory
-                keep = bytes(m[SCR:SCR + 0x2000])
-                m[SCR:SCR + 0x2000] = nm.scratch
-                nm.scratch = bytearray(keep)
-                nm.mapped = want
-            elif v not in (SCR_PAGE, GAME_MMU2):
-                nm.c['slot 2 page unknown'] += 1
+                keep = bytes(m[base:base + 0x2000])
+                m[base:base + 0x2000] = nm.scratch[lo:lo + 0x2000]
+                nm.scratch[lo:lo + 0x2000] = keep
+                setattr(nm, key, want)
+            elif v not in (page, game):
+                nm.c['slot %d page unknown' % (reg - 0x50)] += 1
         inner(reg, v)
     nm.nextreg = nextreg
     return nm
@@ -287,6 +292,9 @@ def _patched(patch, alt, nm, mem, R, pc, stop, sp=None, speed=0, isr=None):
     if nm.mapped:
         nm.c['slot 2 left on the scratch page'] += 1
         nm.nextreg(0x52, GAME_MMU2)
+    if nm.mapped5:
+        nm.c['slot 5 left on the cell page'] += 1
+        nm.nextreg(0x55, GAME_MMU5)
     nm.cost = (nm.now() - t0, nm.c['pattern bytes'] - p0)      # (T at 3.5 MHz, pattern bytes) of this hook run
     return list(sim.registers), bytes(sim.memory)
 
@@ -483,11 +491,17 @@ def event(patch, alt, nm, pc, mem, R, c, speed=0):
             if port == hwaddr.PORT_NEXT_REG_DATA and nm.sel in (0x1E, 0x1F):
                 seen[nm.sel] = v
             return v
-        nm.read_port = read_port
+        writes, nr_inner = [], nm.nextreg
+
+        def nextreg(reg, v):                    # the hook's NextReg writes in order (the copy's speed below)
+            writes.append((reg, v))
+            nr_inner(reg, v)
+        nm.read_port, nm.nextreg = read_port, nextreg
         try:
             rp, mp = _patched(patch, alt, nm, mem, R, pc, ret, (sp + 2) & 0xFFFF, speed=speed)
         finally:
             del nm.read_port
+            nm.nextreg = nr_inner
         if rp is None:
             return ['patched commit never returned']
         bad = [i for i in CMP if ro[i] != rp[i]]
@@ -529,7 +543,11 @@ def event(patch, alt, nm, pc, mem, R, c, speed=0):
         if not nm.nr.get(0x15, 0) & 0x40:
             fl.append('commit puts earlier figures in front (NR 0x15 bit 6 clear: sprite 0 on top)')
         if speed == 0 and nm.cost:
-            fast = nm.cost[0] < 0.5 * nm.orig_cost
+            # the speed in effect during the copy: the NR 0x07 value before the one written after it (the last before
+            # g_flush maps slot 2); the hook's cost as a fallback (the cell uploads after the copy count in it)
+            i52 = next((i for i, (r_, _v) in enumerate(writes) if r_ == 0x52), None)
+            pre = [v for r_, v in writes[:i52] if r_ == 0x07] if i52 is not None else []
+            fast = (pre[-2] & 3) == 3 if len(pre) >= 2 else nm.cost[0] < 0.5 * nm.orig_cost
             c['commit copies at 28 MHz' if fast else 'commit copies at the caller\'s speed (interrupt near)'] += 1
             line = seen.get(0x1E, 1) << 8 | seen.get(0x1F, 0)
             near = 0 < INT_LINE - line <= GUARD
@@ -557,7 +575,8 @@ def event(patch, alt, nm, pc, mem, R, c, speed=0):
         c['clears checked'] += 1
     if nm.nr[7] & 3 != speed:
         fl.append('exit speed %d, entered at %d' % (nm.nr[7] & 3, speed))
-    for k in ('slot 2 left on the scratch page', 'slot 2 page unknown'):
+    for k in ('slot 2 left on the scratch page', 'slot 2 page unknown', 'slot 5 left on the cell page',
+              'slot 5 page unknown'):
         if nm.c.pop(k, 0):
             fl.append('hook ' + k)
     cost = getattr(nm, 'cost', None)
@@ -645,7 +664,7 @@ def _restore_nm(nm, nr, attrs, pattern, scratch=None, expect=None):
     nm._shown = None
     if scratch is not None:
         nm.scratch = bytearray(scratch)
-        nm.mapped = False
+        nm.mapped = nm.mapped5 = False
     nm.expect = [bytearray(x) for x in expect] if expect is not None else _blank()
 
 
@@ -729,6 +748,15 @@ def unit_tests(patch, states):
             _restore_nm(nm, nr, attrs, pat, bytes(patch.scratch), None)
         ok = counts[0][0] == counts[1][0] and counts[0][1] and counts[1][1]
         u['same figure 30 times reuses its sprites case %s' % ('ok' if ok else 'FAIL!')] += 1
+    if COPYJUMP in first:
+        # the screen clear from a commit's state with the sprite layer on: the layer goes off (also where the
+        # recording window has no clear)
+        R, mem, nr, attrs, pat, scr, exp = first[COPYJUMP]
+        nr = dict(nr)
+        nr[0x15] = nr.get(0x15, 0) | 1
+        _restore_nm(nm, nr, attrs, pat, bytes(patch.scratch), None)
+        fl = event(patch, alt, nm, CLS, mem, R, collections.Counter())
+        u['clear case %s' % ('FAIL!' if fl else 'ok')] += 1
     return u
 
 

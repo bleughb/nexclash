@@ -32,7 +32,7 @@ NLINES  EQU 312         ; not-address: video lines a 48K frame
 ROM_LO  EQU 0x3800      ; not-address: the hooks' start in the alt ROM image (0x3800-0x386D: the 48K ROM's last
                         ; calculator bytes, which the game never runs or reads - the ROM path check)
 SCR_PAGE EQU 25         ; not-address: the scratch page (bank 12's second half, zero at load), at MMU slot 2 inside
-                        ; the hooks only: the group's cells, its state and the code that draws them
+                        ; the hooks only: the group's cell map, its state and the code that draws them
 SCR     EQU 0x4000      ; not-address: the scratch page's address at slot 2
 G_MAP   EQU SCR         ; 192: cell map (cell row * 16 + column -> cell number, 0 none); state in its tail
 G_OPEN  EQU SCR+0xC0    ; a group is open
@@ -43,11 +43,14 @@ G_NC    EQU SCR+0xC4    ; cells in it
 G_NN    EQU SCR+0xC5    ; g_close: the user register
 G_K     EQU SCR+0xC6    ; g_close: cells left
 G_MMU   EQU SCR+0xC7    ; slot 2's page outside the hooks
+G_MMU5  EQU SCR+0xC8    ; slot 5's page outside the hooks
 G_CI    EQU SCR+0xCA    ; 2: g_close: the close list's next entry
 G_CP    EQU SCR+0xCC    ; 2: g_close: the next cell's pixels
 G_CXY   EQU SCR+0x100   ; MAXC: close list (each cell's map index, in cell order)
-G_CELLS EQU SCR+0x200   ; MAXC x 128: the cells' 4-bit pixels
-MAXC    EQU 52          ; not-address: cells a group may hold
+CELL_PAGE EQU 26        ; not-address: the cell page (bank 13's first half), at MMU slot 5 inside g_add / g_close only
+                        ; (0xA000-0xBFFF is game code there: the hooks never run or read it; figure graphics end 0x9172)
+G_CELLS EQU 0xA000      ; MAXC x 128: the cells' 4-bit pixels
+MAXC    EQU 64          ; not-address: cells a group may hold (a whole half: a group never needs more)
 PAGE_CODE EQU SCR+0x1C00 ; not-address: the page's code (to the page's end)
 GUARD   EQU 44          ; not-address: lines the 28 MHz copy may take (61727 T / 8 / 224 = 34) + the commit + margin
 
@@ -374,13 +377,25 @@ fig_make:
         ld (ix+L_Y),l
         ld (ix+L_Y+1),h
         call colour
-        ld a,0x52
-        call rdreg              ; MMU slot 2 (0x4000-0x5FFF: the screen; the ULA reads bank 5 itself, g_add never)
-        nextreg 0x52,SCR_PAGE   ; the scratch page there: the group's cells
-        ld (G_MMU),a
+        call g_in
         call g_add
+        jp g_out
+
+; the scratch page in at MMU slot 2 (0x4000-0x5FFF: the screen; the ULA reads bank 5 itself, the hooks never) and
+; the cell page at slot 5; g_out puts the game's pages back
+g_in:   ld a,0x52
+        call rdreg
+        nextreg 0x52,SCR_PAGE
+        ld (G_MMU),a
+        ld a,0x55
+        call rdreg
+        nextreg 0x55,CELL_PAGE
+        ld (G_MMU5),a
+        ret
+g_out:  ld a,(G_MMU5)
+        nextreg 0x55,a
         ld a,(G_MMU)
-        nextreg 0x52,a          ; slot 2 back
+        nextreg 0x52,a
         ret
 
 ; the figure's colour: count the screen colour cells under its visible bytes (window only, black cells left out)
@@ -530,13 +545,9 @@ neg_col:
 ; the commit's close of the open group: the scratch page mapped around g_close; A, F, B, C, H, L lost, D, E kept
 g_flush:
         push de
-        ld a,0x52
-        call rdreg
-        nextreg 0x52,SCR_PAGE
-        ld (G_MMU),a
+        call g_in
         call g_close
-        ld a,(G_MMU)
-        nextreg 0x52,a
+        call g_out
         pop de
         ret
 
