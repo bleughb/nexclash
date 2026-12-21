@@ -197,5 +197,34 @@
    "rom": "sinclair"
   },
   "date": "2026-12-02"
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-10-26",
+   "machine": "not stated",
+   "text": "User reports game runs OK (2026-10-26)"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "build": "a96d5d9b45de8e28eb59ac81d89fc4f2",
+    "note": "the record's own build",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-10-26",
+     "machine": "not stated",
+     "text": "User reports game runs OK (2026-10-26)"
+    }
+   }
+  ]
  }
 }

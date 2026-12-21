@@ -3,7 +3,7 @@
 `python tools/stage_close.py --dry-run <game>` lists what still breaks the format rules. Lessons: tag first, then failed: / worked: / process: (docs/LEARNING_CAPTURE.md); retries logged with design-change or wrong-hook-site need a "## Design changes" section. Delete this comment. -->
 
 ## Next session
-Stage: B2 verifier done (bulk), B3 next. Inputs: ranarama.z80 MD5 45c83c35, ranarama.rzx MD5 797969bb (412662 frames, first 15000 surveyed). Start with: stage B3: the full replay; 0xE57E (list 2) is not reached in the first 20000 frames.
+Stage: DONE (B3 passed 2026-12-20: finish proof, whole recording 412662 frames IDENTICAL; game PR merged). Next: a hardware round. Inputs: ranarama.z80 MD5 45c83c35, ranarama.rzx MD5 797969bb (412662 frames, first 15000 surveyed). Start with: a hardware round on a real Next; 0xE57E (list 2) is not reached in the first 20000 frames.
 
 ## Snapshot and start (0b)
 48K, PC 0xBBEB, IM 2 (vector 0x98FF -> 0x5B5B -> 0xBBEA), SP 0x5FAF, border 1. Plain .nex boot: tail at 0x5B00, simulated boot OK.
@@ -73,15 +73,16 @@ Moving figures: likely (pixels redrawn 72% of time). GATE: CHECK, 1 open CALL si
 - [local: back buffer restored from a clean copy each frame] worked: leave the work buffer as the game builds it and point the copier at the clean copy (same layout): every register and byte exact, read-back safe, and the screen check is the original copier fed the clean copy.
 - [none: survey only, no approach failed this stage] failed: none
 - [none: nothing new beyond the toolkit's own flow] worked: none
-- [deferred Open: reconsider when the bulk look re-runs the before side at other interrupt phases (toolkit patch in the bulk fault list)] failed: the B2 bulk look parked on "after colours not in the original's palette" (#B6B600, #CDCD00) and a 38 % room match; the build was not at fault: the start room is random from timing (the unmodified original with the interrupt 19997 T later starts in the same yellow 0x30 room the sprite build shows, phase 0 a cyan 0x28 one), so capture() compared two random rooms; fix proposed as a toolkit patch (before side re-run at other interrupt phases when a moment's rooms differ), logged in the bulk TOOLKIT_FAULTS list; warning sign: the plain build and the original agree frame for frame while the sprite build has another floor colour from the first room (frame 120).
+- [tool tools/bulkmode.py] failed: the B2 bulk look parked on "after colours not in the original's palette" (#B6B600, #CDCD00) and a 38 % room match; the build was not at fault: the start room is random from timing (the unmodified original with the interrupt 19997 T later starts in the same yellow 0x30 room the sprite build shows, phase 0 a cyan 0x28 one), so capture() compared two random rooms; fixed in the look: the before side runs again at other interrupt phases when a moment's rooms differ (`CONTROLS`), and figure cells are not counted in the room match; warning sign: the plain build and the original agree frame for frame while the sprite build has another floor colour from the first room (frame 120).
 - [local: pace in a timing-random game] failed: the bulk pace simulator's 1.19 (and the JNext meter's +102 %) were read as the build's pace; both runs start in different random rooms, so the pass rate measured the room, not the hooks; cost one re-check; warning sign: figures a pass differ between the runs (8.36 against 10.36), and the plain .nex is not 1.00 in the same meter.
 - [local: pace in a timing-random game] failed: running the plotter at the caller's speed (28 MHz only for the sprite work) to stop the "fast" result: the figure hook then cost 14476 T a call against the plotter's 7552 (2000 frames) and R differed at every figure call; reverted, no commit.
 - [local: pace in a timing-random game] worked: overall frame time from the RZX replay's hook T (same content: total frame T less the hooks' saving or cost), checked against the simulator run with the original at the interrupt phases that start in the build's room; 1.005 at x8, 0.979 at x6.5, no pad needed.
-- [deferred Open: reconsider when the survey screen-writer table lists back-buffer writers] process: A0 named 0xB3C0 the figure plotter (and matched it to Quazatron), but it prints 8x8 glyphs straight to the screen; the figures go through 0xB0A8 into the back buffer, which the screen-writer table cannot list. Read the back buffer writers before trusting the plotter row.
+- [tool nexclash/survey.py] process: A0 named 0xB3C0 the figure plotter (and matched it to Quazatron), but it prints 8x8 glyphs straight to the screen; the figures go through 0xB0A8 into the back buffer, which the screen-writer table cannot list. Read the back buffer writers before trusting the plotter row.
+- [none: status text only: the Next session line and the record said B3 next after B3 had passed] process: none
 
 ## Open
 
-Toolkit patches still to land, both from this game's bulk run: the bulk look should re-run the before side at other interrupt phases when a moment's rooms differ (the start room is random from timing), and the survey screen-writer table should list back-buffer writers so the figure plotter is not named from glyph printers.
+None: both toolkit changes from this game's bulk run have landed (the look's interrupt-phase controls; the survey's back buffer writers line, which says the plotter row may be a glyph printer).
 
 ## Friction
 - reuse: [none: nothing to reuse yet]
@@ -104,5 +105,4 @@ Toolkit patches still to land, both from this game's bulk run: the bulk look sho
 - 2026-12-20 B1: sites table, hooks, engine, both .nex boot; first differential check (2000 frames), bulk mode.
 - 2026-12-20 B2: colour per frame, negative rows, other-buffer copy, 20000-frame verify, pace and blitter numbers, bulk mode.
 - 2026-12-20 B2 pace re-check: the 1.19 is the random start room; same-content overall pace 1.005 (x8) / 0.979 (x6.5); no build change.
-- 2026-12-20 stage B3 (B3: finish proof (5 states, 2400 frames), full-recording verify 412662 frames IDENTICAL, look per owner words, hand-in).
 - 2026-12-20 stage B3 (B3: finish proof (5 states, 2400 frames), full-recording verify 412662 frames IDENTICAL, look per owner words, hand-in).

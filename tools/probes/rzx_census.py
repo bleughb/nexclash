@@ -31,8 +31,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from nexclash import sk as _sk       # noqa: E402  the replay hook, the same on every SkoolKit
 
 
-def census(rzx_path, pcs, stop=None, hl=False, sample_frames=(), memory=(), sample_limit=1):
-    """-> {'frames': n, 'desync': None or message, 'pcs': {pc: {'count', 'first', 'last'[, 'hl']}}}"""
+class _AllSeen(Exception):
+    pass
+
+
+def census(rzx_path, pcs, stop=None, hl=False, sample_frames=(), memory=(), sample_limit=1, until_all=False):
+    """-> {'frames': n, 'desync': None or message, 'pcs': {pc: {'count', 'first', 'last'[, 'hl']}}[, 'all_seen': True]}
+    until_all: stop at the first fetch by which every address has run once (counts and last frames then cover only
+    that much; the first frames are exact). A168: the quick window that reaches the first call of every site."""
     import skoolkit.rzxplay as rp
     from types import SimpleNamespace
     from skoolkit import SkoolKitError
@@ -57,6 +63,7 @@ def census(rzx_path, pcs, stop=None, hl=False, sample_frames=(), memory=(), samp
     hls = {pc: collections.Counter() for pc in pcs}
     sample_frames = frozenset(sample_frames)
     samples, sampled = [], collections.Counter()
+    unseen = set(pcs)
 
     def hook(tf, context, fc, pc):
         if pc in want:
@@ -64,7 +71,10 @@ def census(rzx_path, pcs, stop=None, hl=False, sample_frames=(), memory=(), samp
             o['count'] += 1
             f = context.frame_count       # fc is rzxplay's fetch counter, not the frame
             if o['first'] is None:
-                o['first'] = f
+                o['first'] = o['last'] = f
+                unseen.discard(pc)
+                if until_all and not unseen:
+                    raise _AllSeen
             o['last'] = f
             if f in sample_frames and sampled[pc, f] < sample_limit:
                 sim = context.simulator
@@ -77,13 +87,15 @@ def census(rzx_path, pcs, stop=None, hl=False, sample_frames=(), memory=(), samp
                 v = r[6] << 8 | r[7]
                 hls[pc]['screen' if 0x4000 <= v < 0x5800 else 'attributes' if 0x5800 <= v < 0x5B00 else 'other'] += 1
     _hk = _sk.replay_hook(hook).__enter__()
-    err = None
+    err, done = None, False
     try:
         opts = SimpleNamespace(cmio=False, python=False, quiet=True, stop=stop or 0, force=False)
         while blocks:
             rp.process_block(blocks.pop(0).obj, opts, 0, ctx)
             if ctx.stop:
                 break
+    except _AllSeen:
+        done = True
     except SkoolKitError as e:
         err = str(e)
     finally:
@@ -92,6 +104,8 @@ def census(rzx_path, pcs, stop=None, hl=False, sample_frames=(), memory=(), samp
         for pc in pcs:
             out[pc]['hl'] = dict(hls[pc])
     result = {'frames': ctx.frame_count, 'desync': err, 'pcs': out}
+    if done:
+        result['all_seen'] = True
     if sample_frames:
         result['samples'] = samples
     return result
@@ -106,6 +120,7 @@ def main(argv=None):
     ap.add_argument('--sample-frames', default='', help='zero-based frames: first hit per PC captures registers')
     ap.add_argument('--memory', action='append', default=[], help='capture ADDR:SIZE at sampled hits (repeatable; JSON only)')
     ap.add_argument('--sample-limit', type=int, default=1, help='maximum hits captured per PC/frame (default 1)')
+    ap.add_argument('--until-all', action='store_true', help='stop once every address has run (first frames exact)')
     ap.add_argument('--json', action='store_true')
     a = ap.parse_args(argv)
     pcs = [int(x, 0) for x in a.pc.split(',') if x]
@@ -120,7 +135,7 @@ def main(argv=None):
         ap.error('--memory requires --sample-frames')
     if a.sample_limit < 1:
         ap.error('--sample-limit must be positive')
-    r = census(a.rzx, pcs, a.stop, a.hl, frames, memory, a.sample_limit)
+    r = census(a.rzx, pcs, a.stop, a.hl, frames, memory, a.sample_limit, a.until_all)
     if a.json:
         r['pcs'] = {'0x%04X' % k: v for k, v in r['pcs'].items()}
         print(json.dumps(r))

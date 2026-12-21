@@ -366,5 +366,34 @@
    "scope": "53f2665e not yet tested on a Next (400d0d11 failed in room 5, fixed in this build)",
    "evidence": "STATUS.md"
   }
- ]
+ ],
+ "mark": {
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-27",
+   "machine": "KS3",
+   "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "build": "f0d136e446f1091be16b51b5de1a9cf9",
+    "note": "the record's own build",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-27",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good"
+    }
+   }
+  ]
+ }
 }

@@ -1,0 +1,23 @@
+{
+ "id": "lesson.mutants-as-page-byte-patches",
+ "kind": "method",
+ "claim": "Mutants for a verifier can be page-byte patches at asm labels with the step count fixed, run in a process pool; the checks then show whether they catch each broken build.",
+ "evidence": [
+  {
+   "game": "games/hard_drivin.md",
+   "text": "spec.py, host model, mutants in the engine; mutants as page-byte patches at asm labels, fixed N by n_force; a process pool.",
+   "quote": "spec.py, host model, mutants in the engine; mutants as page-byte patches at asm labels, fixed N by n_force; a",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "mutants",
+  "negative control",
+  "page patch",
+  "verifier"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}

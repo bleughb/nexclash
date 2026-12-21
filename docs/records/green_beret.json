@@ -381,5 +381,55 @@
   },
   "date": "2026-12-10",
   "accepted": "green_beret"
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.5",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-12-16",
+   "machine": "KS3",
+   "text": "KS3: 1.5 played by the owner 2026-12-16 (test build, the pack's path written in), good"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-10",
+    "build": "f9ee0661576e11216db9598d3d591bf4",
+    "note": "the record's own build"
+   },
+   {
+    "version": "1.2",
+    "date": null,
+    "build": null,
+    "note": "named in the hardware notes",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-27",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): 1.2 played by the owner 2026-11-27, good"
+    }
+   },
+   {
+    "version": "1.5",
+    "date": null,
+    "build": null,
+    "note": "named in the hardware notes",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-16",
+     "machine": "KS3",
+     "text": "KS3: 1.5 played by the owner 2026-12-16 (test build, the pack's path written in), good"
+    }
+   }
+  ]
  }
 }

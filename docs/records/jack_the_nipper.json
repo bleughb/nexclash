@@ -262,5 +262,29 @@
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "reason": "uncertain: the whole-recording stamp is pending"
+  },
+  "uncertain": "the whole-recording stamp is pending",
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-11-28",
+    "build": "dfee03ae40053a4dcaced7e2b762d3b9",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "reason": "uncertain: the whole-recording stamp is pending"
+    }
+   }
+  ]
  }
 }

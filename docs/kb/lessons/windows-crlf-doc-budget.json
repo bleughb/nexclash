@@ -19,6 +19,12 @@
    "game": "notes",
    "text": "tools/runner.py is CRLF in the repo: edit it with a CRLF-aware replace, or the diff shows every line (PR 574).",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/three_weeks_in_paradise.md",
+   "text": "`sed -i` in Git Bash stripped the CRs of two CRLF files (a profile, the engine module), turning a one-line change into a whole-file diff; rewritten with Python in binary mode. Check `git diff --stat` after an in-place edit of a CRLF file.",
+   "quote": "`sed -i` in Git Bash stripped the CRs of two CRLF files (a profile, the engine module), turning a one-line",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",

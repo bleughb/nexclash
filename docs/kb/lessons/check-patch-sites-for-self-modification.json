@@ -14,6 +14,12 @@
    "text": "Object plotter self-modifies 36775 (NOP / XOR (HL)) and 36772 (JP 36795 = mirrored path via the 0x5B00 table); model the op in force.",
    "shown_on": "unknown",
    "quote": "The object plotter self-modifies: 36775 (NOP / XOR (HL)) and 36772 (JP 36795 = mirrored path via"
+  },
+  {
+   "game": "games/majikazo.md",
+   "text": "the planned commit site, the three NOPs at 0x86B4, is rewritten by the game itself (it writes CALL 0x8D5D there for a one-shot redraw), so a hook placed there would be overwritten. The commit hook moved to the CALL of the queue reset (0x86B7).",
+   "quote": "the planned commit site, the three NOPs at 0x86B4, is rewritten by the game itself (it writes CALL 0x8D5D",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",

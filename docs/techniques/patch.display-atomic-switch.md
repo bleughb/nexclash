@@ -24,7 +24,7 @@
               "the attributes switch in one burst, right after the ULA change they go with"]
   },
   "owns": {"sprite_ids": "param", "pattern_slots": "param", "hook_state": ["HLIB_V_DB"]},
-  "examples": ["incredible_shrinking_fireman-add-OPUS", "atic_atac", "commando", "inferno"],
+  "examples": ["incredible_shrinking_fireman-add-OPUS", "atic_atac", "commando", "inferno", "exolon"],
   "sources": ["pilot runs/nightshade nightshade_hooks.asm burst / vbase (the blink fix, 2026-11-04)",
               "asm/lib/hlib_commit.asm + nexclash/hooklib.py (the shared library)"]
 }
@@ -47,8 +47,8 @@ Inferno: one Copper list (attributes, tilemap, layer enables) at line 224; hardw
 ## Recognise
 - A hook hides sprites at plot entry and shows them at exit: hidden for the whole call, often
   across the beam (Commando 5c1081b7: flicker).
-- A slow original draw (Fireman's XOR plot, a third of a frame) leaves its half-done ULA image
-  visible if the sprite moves only at exit.
+- A slow original draw (Fireman's XOR plot) or exit uploads (Exolon 1.1) leave the new ULA
+  image uncovered if the sprite moves only at exit.
 - XOR erase + redraw by the same owner shows an empty gap between them unless the entry is kept.
 - Sprites and the picture a frame apart (Nightshade's blink): the switch before the blit.
 

@@ -167,6 +167,11 @@ class ReferenceChecks(unittest.TestCase):
                     self.assertIn('held  example/play.rzx', shown.getvalue())   # no recordings folder: held back
                     with self.assertRaises(SystemExit), redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                         IR.main([str(good), '--into', str(into), '--toolkit-zip', tk, '--recordings', str(into/'example')])
+                    nor = pack(root.parent/'norec.zip', files={k: v for k, v in BYTES.items() if not k.endswith('.rzx')},
+                               rec=record())             # no recording in the pack: a missing recordings folder is no stop
+                    with redirect_stdout(io.StringIO()):
+                        self.assertEqual(IR.main([str(nor), '--into', str(into), '--toolkit-zip', tk, '--recordings',
+                                                  str(root.parent/'no_such_folder')]), 0)
                 rargs = ['--recordings', str(recs)]
                 self.assertEqual(IR.main([str(good), '--into', str(into), '--toolkit-zip', tk, '--apply'] + rargs), 0)
                 for p, d in BYTES.items():
@@ -299,6 +304,24 @@ class ReferenceChecks(unittest.TestCase):
             rc, text = contribute(root, ref, journal=str(root.parent/'nope.jsonl'))
             self.assertEqual(rc, 1)
             self.assertIn('--journal file not found', text)
+
+    def test_tool_lesson_owed_on_the_branch_by_the_maintainer(self):
+        with repository() as (root, git):
+            setup(root, root.parent/'ref')
+            (root/'tools').mkdir(exist_ok=True)
+            (root/'tools/sometool.py').write_text('x = 1\n')
+            key = (root/'games/example.md').resolve()
+            tool = {key: (NOTES + '- [tool tools/sometool.py] worked: a general check the tool should make\n').encode()}
+            card = {key: (NOTES + '- [card patch.a] worked: a general trick\n').encode()}
+            with patch.object(MC, 'ROOT', str(root)):
+                bad, owed = MC.unreached_lessons(tool)
+                self.assertTrue(bad and not owed)                   # no flag: refused, as before
+                bad, owed = MC.unreached_lessons(tool, {'tools/sometool.py'})
+                self.assertEqual((bad, sorted(owed)), ([], ['tools/sometool.py']))
+                self.assertIn('owed [tool] lesson: change tools/sometool.py', MC.next_steps({'game': 'example'}, Path('c.zip'), owed))
+                self.assertTrue(MC.unreached_lessons(card, set())[0])   # only [tool] lessons have the maintainer path
+                with self.assertRaises(ValueError):
+                    MC.unreached_lessons(card, {'tools/sometool.py'})   # a flag no lesson needs is refused
 
     def test_own_files_list_catches_a_shared_edit_and_accepts_a_sibling_module(self):
         files = {'nexclash/example.py': b'x', 'nexclash/example_art.py': b'x', 'tools/example_checks.py': b'x', 'games/example.md': b'x'}

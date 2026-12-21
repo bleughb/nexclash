@@ -296,5 +296,34 @@
   },
   "decision": "Figures as sprites over the back-buffer composer, the code sheet bypassed and the Attic bug fixed, both at the owner's request.",
   "next_experiment": "A board run of the published 1.1 through the Attic: no corruption in other rooms, no stray sprites."
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-27",
+   "machine": "KS3",
+   "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, 1.2 starts and plays"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "build": "e7e16baae5df2b97ec66d615a0579f78",
+    "note": "the record's own build",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-27",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, 1.2 starts and plays"
+    }
+   }
+  ]
  }
 }

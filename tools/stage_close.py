@@ -289,7 +289,7 @@ def main(argv):
     ap.add_argument('--calls', type=int)
     ap.add_argument('--rounds', type=int)
     ap.add_argument('--retries', type=int, help='attempts lost to a toolkit / verifier mistake (needs --cause)')
-    ap.add_argument('--cause', action='append', default=[], metavar='CAUSE', help='why (repeatable): see docs/kb/cost-causes.json')
+    ap.add_argument('--cause', action='append', default=[], metavar='CAUSE', help='why (repeatable): `stage_close.py --causes` lists them')
     ap.add_argument('--survey', help='the survey folder, for the research database')
     ap.add_argument('--no-survey', metavar='REASON', help='close without a survey; the reason is recorded')
     ap.add_argument('--usage', help='token usage as another tool reports it (written to the notes as given)')
@@ -297,6 +297,10 @@ def main(argv):
                     "(off by default: it opens your transcripts; writes model names, token counts and a one-way session tag into files you hand back)")
     ap.add_argument('--no-usage', action='store_true', help='leave usage out (the default)')
     ap.add_argument('--dry-run', action='store_true', help='only check games/GAME.md against the format rules (no --stage / --note needed); write and run nothing else')
+    if argv == ['--causes']:     # the --cause vocabulary, one per line (A155)
+        for k, v in sorted(causes().items()):
+            print('%-16s %s' % (k, v))
+        return 0
     a = ap.parse_args(argv)
     if a.dry_run:
         if not os.path.isfile(os.path.join(ROOT, 'games', a.game + '.md')):
@@ -329,7 +333,8 @@ def main(argv):
     text = open(path, encoding='utf-8', newline='').read()
     open(path, 'w', encoding='utf-8', newline='').write(add_line(text, line))
     cpath = os.path.join(ROOT, COST_DIR, a.game + '.json')
-    old = json.load(open(cpath, encoding='utf-8')) if os.path.isfile(cpath) else None
+    old_cost = open(cpath, encoding='utf-8', newline='').read() if os.path.isfile(cpath) else None
+    old = json.loads(old_cost) if old_cost is not None else None
     os.makedirs(os.path.dirname(cpath), exist_ok=True)
     with open(cpath, 'w', encoding='utf-8', newline='\n') as f:
         f.write(json.dumps(add_cost(old, a.game, cost_entry(a, datetime.date.today().isoformat(), tot, until)),
@@ -343,8 +348,16 @@ def main(argv):
         out = (r.stdout + r.stderr).strip()
         print('%-4s %s: %s' % ('OK' if r.returncode == 0 else 'FAIL', name, out if r.returncode else out.splitlines()[-1:] or ''))
         failed += [name] * (r.returncode != 0)
-    print('stage close: %s' % ('PASS' if not failed else 'FAIL (%s)' % ', '.join(failed)))
-    return 1 if failed else 0
+    if failed:   # a failed close writes nothing: a re-run after the fix must not double the log line / cost entry (A154)
+        open(path, 'w', encoding='utf-8', newline='').write(text)
+        if old_cost is None:
+            os.remove(cpath)
+        else:
+            open(cpath, 'w', encoding='utf-8', newline='').write(old_cost)
+        print('stage close: FAIL (%s); log line and cost entry taken back out: fix and run it again' % ', '.join(failed))
+        return 1
+    print('stage close: PASS')
+    return 0
 
 
 if __name__ == '__main__':

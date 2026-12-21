@@ -28,6 +28,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 
@@ -65,19 +66,26 @@ def md5(p):
     return hashlib.md5(open(p, 'rb').read()).hexdigest()
 
 
+def put(src, dst):
+    """Copy the bytes only (shutil.copy kept a read-only bit, and the next run could not overwrite the staged copy)."""
+    if os.path.exists(dst):
+        os.chmod(dst, stat.S_IREAD | stat.S_IWRITE)
+    shutil.copyfile(src, dst)
+
+
 def stage(spec, ref):
     n = spec['name']
     d = os.path.join(ref, n)
     os.makedirs(d, exist_ok=True)
-    shutil.copy(spec['snapshot'][0], os.path.join(d, n + '.z80'))
+    put(spec['snapshot'][0], os.path.join(d, n + '.z80'))
     snap = {'name': n + '.z80', 'md5': md5(os.path.join(d, n + '.z80')), 'path': '%s/%s.z80' % (n, n),
             'note': spec['snapshot'][1]}
     recs = []
     for src, name, role in spec.get('recordings', []):
-        shutil.copy(src, os.path.join(d, name))
+        put(src, os.path.join(d, name))
         recs.append({'name': name, 'md5': md5(os.path.join(d, name)), 'path': '%s/%s' % (n, name), 'role': role})
     if spec.get('pok'):
-        shutil.copy(spec['pok'][0], os.path.join(d, n + '.pok'))
+        put(spec['pok'][0], os.path.join(d, n + '.pok'))
         recs.append({'name': n + '.pok', 'md5': md5(os.path.join(d, n + '.pok')), 'path': '%s/%s.pok' % (n, n),
                      'note': spec['pok'][1]})
     return snap, recs

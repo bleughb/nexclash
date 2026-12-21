@@ -210,8 +210,9 @@ class Table:
                     if len(mask) != len(b):
                         bad.append('%s: mask and bytes differ in length' % n)
                     elif sum(1 for m in mask if m) < MIN_SITE_BYTES:
-                        bad.append('%s: only %d compared bytes (mask), at least %d needed to identify a site' % (
-                            n, sum(1 for m in mask if m), MIN_SITE_BYTES))
+                        bad.append('%s: only %d compared bytes (mask), at least %d needed to identify a site%s' % (
+                            n, sum(1 for m in mask if m), MIN_SITE_BYTES, '' if kind == 'code' else
+                            ' (a variable whose bytes change: kind "value" with its address as the value, no bytes)'))
         if self.effective_total() < MIN_TABLE_BYTES:
             bad.append('the table compares %d bytes in all, at least %d needed' % (self.effective_total(), MIN_TABLE_BYTES))
         return bad

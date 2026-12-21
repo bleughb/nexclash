@@ -7,6 +7,12 @@
    "game": "games/inferno.md",
    "text": "Tiny copies prefer CPU. Charge stalls separately; protect current and pending pairs and allocations.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/hard_drivin.md",
+   "text": "the 32-byte PUSH clear rows and <= 32-byte sky LDIRs gave no DMA gain in the model (18.5k vs 19k T); not done.",
+   "quote": "the 32-byte PUSH clear rows and <= 32-byte sky LDIRs gave no DMA gain in the model (18.5k vs 19k T); not done.",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",
