@@ -51,8 +51,9 @@ SITE_NAMES = {PLOT: 'plotter.entry', CLEAR: 'screen.clear', COPY: 'local.menu_co
 SITE_NAMES.update({S(n): n for n in OFF_SITES})
 CALL_KINDS = ('off', 'off_de')
 INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
-COLOUR_NOTE = ('every figure: ink = the ink of the colour cell under the middle of its layer at each draw (BRIGHT '
-               'kept), outline = that cell\'s paper (agent choice, provisional)')
+COLOUR_NOTE = ('every figure: ink = the ink of the colour cell under the middle of its layer at each draw (no BRIGHT; '
+               'the player: his own ink), outline and fill = the paper of the cell under each pixel (agent choice, '
+               'provisional)')
 
 
 def load_profile():
@@ -248,6 +249,7 @@ class Layer:
         self.box = (0, 0, 0, 0)         # content box: columns bx0, bx1, lines by0, by1 (screen)
         self.pal = self.paper = 0
         self.pix = set()                # the square's ink pixels (screen)
+        self.ring = {}                  # outline and fill pixels -> pattern index of the paper of the cell under each
         self.used = False
 
 
@@ -342,15 +344,16 @@ class Model:
         Y = ((r.y0 + rmin + 31) & 255) - 32 + 1
         r.pix = {(X + 8 * j + b, Y + i) for i in range(nr) for j in range(3)
                  for b in range(8) if r.win[(rmin + i) * WC + cs + j] & (0x80 >> b)}
+        ring = figoutline.outline(r.pix)
+        r.ring = {p: cell_paper(get, p) for p in ring | fill(r.pix | set(ring))}   # each pixel: its cell's paper
 
     def expected(self, outline=True):
         out = {}
         for k in [k for k in self.order if self.recs[k].cls != 1] + [k for k in self.order if self.recs[k].cls == 1]:
             r = self.recs[k]                            # the player's layers painted last: in front (look item d)
             if outline:
-                ring = figoutline.outline(r.pix)
-                for p in ring | fill(r.pix | set(ring)):
-                    out[p] = (r.pal, 8 + r.paper)
+                for p, i in r.ring.items():
+                    out[p] = (r.pal, i)
             for p in r.pix:
                 out[p] = (r.pal, 1)
         return out
@@ -659,6 +662,18 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
     return c, ex, states
 
 
+def cell_paper(get, p):
+    """The pattern index of the paper of the 8 x 8 colour cell under layer pixel p, as the hook's `masks` reads it at the
+    draw (look item c, the surround per cell): columns and lines wrap to 8 bits, then 0xE0 up -> 0, columns 32 up -> 31,
+    lines 192 up -> 191. BRIGHT papers 1 - 6 -> index 2 - 7 (the palette's BRIGHT colours), the others 8 + paper."""
+    cc, yy = (p[0] >> 3) & 255, p[1] & 255
+    cc = 0 if cc >= 0xE0 else min(cc, 31)
+    yy = 0 if yy >= 0xE0 else min(yy, 191)
+    a = get(ATTR0 + (yy & 0xF8) * 4 + cc)
+    paper = (a >> 3) & 7
+    return paper + 1 if a & 0x40 and 1 <= paper <= 6 else 8 + paper
+
+
 def fill(wall):
     """The pixels inside a figure (look item c, solid): between its leftmost and rightmost pixel in their row and between its
     top and bottom one in their column, less the figure itself (the hook's `fill`)."""
@@ -725,6 +740,8 @@ NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by 
     ('the pace window not waited', 'neg_wait', b'\0\0\0'),
     ('a menu screen leaves the layers', 'neg_off', b'\0\0\0'),
     ('palette offset from the paper bits', 'neg_ink', b'\xe6\x38'),
+    ('the outline of one cell over the next (not per cell)', 'neg_cell', b'\xdd\xa5'),
+    ('clear pattern rows skipped that are not known clear', 'neg_skip', b'\x3e\x00'),
     ('R not kept at a plot hook\'s exit (neg_r)', 'neg_r', b'\0\0'),
 )
 

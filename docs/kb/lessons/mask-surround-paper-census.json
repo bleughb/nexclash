@@ -9,6 +9,12 @@
    "text": "The ink under every figure was black over the whole recording, but the paper is the street's colour (cyan, green, magenta, yellow in 20000 frames, black at the end); the first check with one cyan paper failed, and each window copy now sets the paper entries from a window cell.",
    "quote": "the paper is the street's colour and changes by area",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/pogo.md",
+   "text": "B2 2026-12-22: figures cross cube cells of blue, cyan and BRIGHT cyan paper; one surround colour (the paper under the figure's middle) failed the look (14 of 72 edge pairs blended); the surround and fill per 4 pixels in the paper of the cell under them, BRIGHT papers as their own palette entries, passed; negative control neg_cell caught.",
+   "quote": "a figure crossing cells of different paper needs the surround per cell",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
