@@ -33,7 +33,8 @@ never compared. This tester needs no recording: the snapshot and the game's own 
    variation is clean; only real states (the baseline, a driven writer whose fork kept the lockstep) make a FAULT, invented
    ones are `Lead` lines.
 5. Start and play (no recording): `--start auto` tries START_LADDER on the original alone and keeps the start that runs the most
-   hooked addresses; without `--keys`, fire is held with LEFT and RIGHT in turn and ENTER tapped now and then.
+   hooked addresses (none does: every single key in turn, MASH_KEYS); without `--keys`, fire is held with LEFT and RIGHT in
+   turn and ENTER tapped now and then.
 
 Not modelled: Layer 2, the tilemap and the ULA switched off (frames not compared, said), DMA timing, contention, 128K
 original's frame length (48K timing both sides). Exit 0 PASS, 1 FAULT, 2 not run or NOT REACHED (own bytes, none ran).
@@ -1554,20 +1555,45 @@ def _schedule(start, keys, frames=6000):
     return out
 
 
+# when no ladder start runs a hooked address: every single key in turn (MASH_GAP frames apart), common start keys first
+MASH_KEYS = ('K:FIRE', 'S', 'P', '5', '2', '3', '4', '6', '7', '8', '9', 'Y', 'N', 'K', 'J', 'G', 'C', 'M', 'L', 'Z', 'X', 'Q',
+             'A', 'O', 'I', 'U', 'T', 'E', 'W', 'R', 'D', 'F', 'H', 'V', 'B', 'SPACE', 'ENTER', '1', '0')
+MASH_GAP = 25
+
+
+def mash(order):
+    return '; '.join('%d-%d:%s' % (10 + i * MASH_GAP, 13 + i * MASH_GAP, k) for i, k in enumerate(order))
+
+
+def start_end(start):
+    """The frame after a start schedule's last press."""
+    from . import pacerun
+    from .simrun import parse_keys
+    return max([(c if c is not None else a) + 1 for a, c, _ in parse_keys(pacerun.start_keys(start))] or [0])
+
+
 def pick_start(z80, nex, frames, keys=None, ladder=START_LADDER):
-    """The ladder's start keys, each run on the original for `frames`: -> (best start, [(start, sites reached)]). Ties keep
-    the earlier (shorter) start."""
-    rows, best = [], (0, '')
-    for st in ladder:
+    """The ladder's start keys, each run on the original for `frames`; none runs a hooked address: the key mash, forwards
+    and backwards, each run 300 frames past its last key. -> (best start, [(start, sites reached)]). Ties keep the earlier
+    (shorter) start."""
+    rows, best = [], [0, '']
+
+    def trial(st, n):
         o, snap = original(z80)
-        run = Run(o, build_side(nex, snap), _schedule(st, keys, frames))
+        run = Run(o, build_side(nex, snap), _schedule(st, keys, n))
         try:
-            run.run_orig(frames, [], audit=False)
+            run.run_orig(n, [], audit=False)
         except Exception:               # noqa: BLE001 - a start that crashes the original simply loses
             pass
-        rows.append((st, len(run.sites)))
+        rows.append((st if len(st) < 60 else 'key mash (%d keys)' % (st.count(';') + 1), len(run.sites)))
         if len(run.sites) > best[0]:
-            best = (len(run.sites), st)
+            best[:] = [len(run.sites), st]
+    for st in ladder:
+        trial(st, frames)
+    if not best[0]:
+        for order in (MASH_KEYS, MASH_KEYS[::-1]):
+            st = mash(order)
+            trial(st, max(frames, start_end(st) + 300))
     return best[1], rows
 
 
@@ -1575,8 +1601,10 @@ def run_files(z80, nex, frames=300, start='', keys=None, samples=3, budget=None,
     tried = None
     if start == 'auto':
         start, tried = pick_start(z80, nex, frames, keys)
+        frames = max(frames, start_end(start) + 300)     # a long start (the key mash) still gets play after it
         if progress:
-            progress('start keys: %r (sites reached per start: %s)' % (start, ', '.join('%r %d' % r for r in tried)))
+            progress('start keys: %r (sites reached per start: %s)' % (start if len(start) < 60 else 'key mash',
+                                                                         ', '.join('%r %d' % r for r in tried)))
     o, snap = original(z80)
     b = build_side(nex, snap)
     res = check(o, b, frames, _schedule(start, keys, frames), samples, budget=budget, progress=progress)
