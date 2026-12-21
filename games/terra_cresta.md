@@ -10,6 +10,7 @@ Stage: B1 passed (2026-12-21); B2 (the full verifier) is open. Start with: `pyth
 - R: CMP leaves R out (PLAYBOOK 6 exception). Evidence: every hook site runs inside 0x932C DI .. 0x935D EI, and LD R,A at 0x935F rewrites R before the game's only R read (LD A,R at 0xA94F, reached from 0x9329 CALL 0xA91F in the next frame). Replay treatment: the verifier compares every other register; the R a hook leaves never reaches a read.
 - Quick window 4,293 frames: verify IDENTICAL (5,559 plots, 2,002 commits, 377,868 sprite pixels, at most 9 sprites), unit 36 cases PASS, negatives 3 of 3 caught, both boot checks OK, hook span clean.
 - Pace risk (B2): hook cost per TV frame mean 7,279 T, worst 31,983 T (commit ~11,600 T: 256 pattern bytes a tile, no cache). The game frame takes two TV frames, so the worst frames may slip a third: measure at B2; a pattern cache (card optimise.pattern-cache) is the first fix.
+- Untouched (scan, whole recording, 86,093 frames): tail 0x6208-0x6287 and ROM 0x2000-0x3FFF never read or written; lowest SP 0x63C3.
 - Plain build: the music reads ROM 0x0F18.. as noise data; the ROM path check reports 39 ROM bytes NextZXOS may hold differently (report only; the sprite build carries Sinclair's ROM 1 as its alt ROM).
 
 ## Snapshot and start (0b)
