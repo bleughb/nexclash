@@ -7,7 +7,7 @@ design stops.
 |---|---|---|
 | A1 design | the user's `- Approved: YYYY-MM-DD, <words>` line for this game | the owner's standing answers file; anything it does not cover parks the game |
 | B2 pace | a report | below the 0.96 minimum: the run makes the hooks faster itself (pace fix step), never a question |
-| B2 look | the user's `- Look: YYYY-MM-DD, <words>` line | judged by the agent (checklist a-g); a failing item is a counted fault the run fixes, never a park; a pass is `- Look: agent-judged ...` and "look owed" |
+| B2 look | the user's `- Look: YYYY-MM-DD, <words>` line | judged by the agent (checklist a-h); a failing item is a counted fault the run fixes, never a park; a pass is `- Look: agent-judged ...` and "look owed" |
 | B3 (hand-in or stamp), merge | as before | B3 waits (exit 5) for the owner's own `- Look:` line; a failing one sends the run back to B2 |
 
 A game's own `Approved:` or `Look:` line always wins, in either mode.
@@ -30,13 +30,13 @@ Written by the owner, in their words, dated. The runner never writes or changes 
     - Standing answers: 2026-12-19, <words, read as an A1 answer: "defaults", or "defaults, change 4 to ...">
     - Effects: <bullets, explosions, beams: what to do>
     - See-through: <not read per game since 2026-12-21: solid is the default, see-through a per-game A1 setting, below>
-    - Outlines: <no | yes, ...>              (no line: no outline pixels allowed)
+    - Outlines: <no | yes, ...>              (no line: allowed, the rule below; `no`: no outline pixels)
     - Colour differs: <a figure whose data colour differs from its on-screen colour>
     - Colour none: <a figure with no colour of its own>
     - Unconvertible: <what the hooks cannot convert>
     - Pace threshold: 0.96                  (the least converted / original pass ratio; 0.96 is the minimum and the default)
     - Controls: <e.g. the game's own keys>   (A0: no key the machine tried did anything; no question, its keys stand)
-    - Conversion adds: <e.g. SD save, pause menu, speed option>   (A0: no clash measured; a "not suitable" Decision is rewritten as a conversion)
+    - Conversion adds: <e.g. SD save, pause menu, speed option>   (A0: a "not suitable" Decision, no clash or no moving figure, is rewritten as a conversion)
 
 A key with no line has no standing answer: a game that needs it parks.
 
@@ -85,27 +85,36 @@ pace and the run goes on to the look. Above 1.02 stays a `Runs fast` flag only.
 
 The look's checklist (`bulkmode.LOOK_ITEMS`), measured at every moment; a failing item is a counted fault (the stage's attempts):
 a it reached play; b the same room or area (figure cells left out); c every figure a sprite, solid inside its mask (no
-transparent pixel enclosed by one figure's own sprites, `bulkmode.mask_holes`, counted only where the original draws its figure there, `bulkmode.original_figure_holes`: a gap between two touching figures is none; a surround only where the figure would not stand out, `bulkmode.missing_surround`:
+transparent pixel enclosed by one figure's own sprites, `bulkmode.mask_holes`, counted only where the original draws its figure there, `bulkmode.original_figure_holes`: a gap between two touching figures is none; an outline where the figure would merge into its surroundings, `bulkmode.missing_surround`:
 a figure whose ink is the paper's own colour, or whose ink meets its own colour over more than a tenth of its edge (the
 paper, or scenery ink or a sprite where the original shows another colour: the original's mask kept them apart), needs the
-game's own mask surround in the paper colour, or with no mask a 1-pixel outline from the shape, `nexclash/figoutline.outline`;
-ink against a contrasting colour needs none, and touching the same colour where the original does too is the original's
+game's own mask surround, or with no mask a 1-pixel outline from the shape (every outline: the rule below, `bulkmode.outline_problems`);
+against a contrasting colour one is allowed, not required (on by default for single-colour sprites), and touching the same colour where the original does too is the original's
 look; a game set `- See-through: yes: <evidence>` in its Patch plan instead has the pixels
-through its figures show what the original shows), no other outline the answers did not ask for; d the front figure hides the back
-one in the original's order (where two sprites overlap, the original's pixel says which is in front); e no sprite where the
+through its figures show what the original shows), no outline where the answers say `Outlines: no`; d the front figure hides the back
+one in the original's order (where two sprites overlap, the original's pixel says which is in front; only overlaps where
+the original also shows a figure vote, never scenery, and an XOR-drawn original does not vote, `bulkmode.depth_votes`); e no sprite where the
 original shows no ink (a figure over its own game's ink on the build's screen is no left-over: the moments are out of step
 after a game-flow shift, so it is judged against the build's own screen and listed as a `LOOK NOTE`; a stale sprite has no
-ink of its game under it and still fails); f sprite colours stand out from the paper behind them and are colours the original shows
-at some moment of its run (a colour it has not shown by the last moment: its run goes on to the build's limit, twice the frames); g the HUD
-and scenery unchanged (cells away from the figures). A route that converts no figure by design (the notes name Defaults 1, 3 and 5
+ink of its game under it and still fails); f sprite colours stand out from the paper behind them, one fixed colour per figure type, in colours the original shows
+at some moment of its run (dark white always; a colour it has not shown by the last moment: its run goes on to the build's limit, twice the frames;
+counted on the sprites and the aligned scenery only, leaving out cells whose attribute blinks in the original within 12 frames,
+`bulkmode.compared_pixels`); g the HUD
+and scenery unchanged (cells away from the figures). h no gap of a figure filled in (`bulkmode.filled_holes`): solid is the figure's
+body (`nexclash/figmask.body_masks`: the game's mask, else its shape), so the space between legs, under an arm or inside a ring
+shows the scenery; a sprite covering it past a 1-pixel surround fails, a gap the builder recorded a doubt on never does. A route that converts no figure by design (the notes name Defaults 1, 3 and 5
 `not covered`) has c-e not applicable, and a sprite shown then fails c. Item a also fails when: the sprite build
 never reaches a moment's game progress (twice the frames); neither the simulator nor
 the emulator gave a pace; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
 is needed; no sprite or room fault is reported then); no sprite was ever shown (when the before side never ran the `Pace pass`, the reason names the start keys:
 a notes fix). When the rooms or the scenery differ, the original runs again at other interrupt phases (timing-random games) first.
+Each moment is aligned by game progress (the `Pace pass` count, then the nearest screen within a 20th of the frames; without
+passes, the nearest screen either side of the frame) and a `LOOK ALIGN` line says how. A moment whose build picture still shows
+another room is "not comparable" (only the build's own checks there); with no comparable moment the look is not comparable: not a
+pass and not a counted fault (fix the `Pace pass` or the start keys).
 The emulator meter runs again for another build; a run without the emulator is not kept. When the checklist passes, the
 agent looks at each moment's pictures and writes `- Look moment K: <what it sees>` (K = 1..4; "fault: ..." is a fault; the
-lines of an earlier build do not count). A pass adds `- Look: agent-judged DATE, checklist a-g passed ...; defer-to-owner`
+lines of an earlier build do not count). A pass adds `- Look: agent-judged DATE, checklist a-h passed ...; defer-to-owner`
 (below an owner's look, as a machine recording is below a human one; the owner may overturn it) and `- Look owed: DATE, ...`.
 
 B3 (not the default next step: a beta release follows B2; B3 is the optional upgrade to the full-recording proof) waits for
@@ -120,6 +129,40 @@ batch look; `batch-report` writes `batch_report.md` (stage, result, reason, pace
 
 In bulk mode every NEEDS HUMAN stop (exit 2, e.g. A0 asking for keys) is also written to FOLDER/QUESTIONS.md; the exit code is
 unchanged.
+
+## Figure colours, outlines and items (owner, 2026-12-22)
+
+The owner's words, after testing on hardware: "preliminary monty plays well. rebelstar plays well (all versions), Sir Fred ,
+main character changes colours, fix the rule that allowed this please AND the border is too thick."; "hudson hawk works,
+BUT, i dislike the sprites changing colours. sprite should stay 1 colour only, for the main player, this should be the dark
+white colour. for other items, a single colour only (unless the game provides varying colours)"; "Mikie - The outlines you
+have chosen are overly thick and go counter to previous ''up down left right'' pixels only, no diagonals. Outlines should
+always stay a single colour, lets try dark white here."; "and NO to outline rule....(outlines are tricky and aesthetic,
+generally YES, when sprites are single colour)"; about Pogo: "the original game has a clever transparency effect which
+should be maintained, for pogo, only an outline is really needed to improve play."; "Terramex Sprites has the same issue of
+character changing colours. Also for this one, (and every other game) - all the other items shouldn't have attribute squares
+....The colour can be contained within their outlines."
+
+It replaces Default 4's colour as "the colour the original shows" (2026-12-19), which builds read from the screen cell
+under each figure at run time, so figures flickered colour as they moved:
+
+- Colour: one fixed colour per figure, chosen once, never sampled from the screen at run time. The main player's body is
+  dark white (Spectrum white, not bright); each other figure type gets one colour. A figure follows varying colours only
+  where the game itself writes that figure's own colours: `- Figure colours: game: <evidence>` (`by type: <evidence>` where
+  two types share one shape in their own fixed colours).
+- Items (pickups, objects, enemies, anything drawn over the scenery) carry their colour inside their own shape and outline,
+  as sprites with a fixed colour, never as attribute squares. One the hooks cannot convert: `- Attribute squares: kept:
+  <reason and evidence>`.
+- Outlines: on by default when the sprites are single colour, and wherever a figure merges into objects or other sprites;
+  1 pixel, only the up / down / left / right neighbours of the figure (no diagonals), one fixed colour. Where the original
+  has its own see-through effect both looks are built: the standing design the default, the effect (outline only) an NXC option.
+
+Enforced: A1 and B1 fail a `- Default 4:` line that reads the colour from the screen (`bulkmode.default4_problem`); the bulk
+look fails item c on an outline pixel that touches its figure only diagonally, a second ring or a second outline colour
+(`outline_problems`), item f on one figure shape in two body colours at one moment or between moments (`colour_changes`), and
+item g on a cell under a sprite whose attribute differs from its figure-free value at another moment of the same room, or a
+square left behind (`attribute_squares`). Limits: figures are matched by shape (an animation frame is its own shape); an item
+that never moves, or one drawn only on the ULA, is not seen by item g.
 
 ## Check marks and the beta release
 
@@ -136,9 +179,18 @@ changes no digest. STATUS.md (column Mark), `docs/profiles/verified.json`, the `
 the `.nxc` that `patch` writes show the shown mark. Gold comes only from the owner's own words, through `set`.
 
 Since 2026-12-21 a game's default release is **beta**, after B2: the stage close with the lessons in the shared files,
-the game PR on nexclash with its specnext files, and the `mark: beta` label (`python tools/marks.py release SLUG --beta
+the game PR on nexclash with its specnext files (before the push: main merged in, then `python tools/prepush.py`
+must PASS; it runs every CI step), and the `mark: beta` label (`python tools/marks.py release SLUG --beta
 --pr N --apply`; a B2 pass prints the line). B3 is optional: the upgrade to silver, gated on the owner's look, run later in
 bulk. `python tools/marks.py labels [--apply]` puts each game's mark label on its merged PR (`add-SLUG` branches).
+
+**Rule flags** (owner 2026-12-22: "this needs to scale for 100's of games, so, flags are needed"). A later default never
+rebuilds a game by itself. `tools/build_rules.json` lists the defaults that change builds, one line each (id, date, text):
+a new default is one new line. A B2 pass stamps `mark.rules` (the ids in force, the build MD5, the date); no stamp, or one
+for another build, is built under no rules. `marks.py board SLUG --board KS3 --result pass|fail` records a board result tied
+to the .nex MD5 (a pass also earns bronze). `marks.py flags [--behind] [--rule ID] [--board] [--limit N]` reads only the
+records: RULES BEHIND (ids not met; bulk takes them in batches), HW PASS, NEEDS BOARD TEST (rebuilt since its board
+result: the owner's list), BOARD FAIL, HW UNTIED (a hardware note with no MD5). Flags only report.
 
 ## Limits, as built
 
@@ -152,14 +204,21 @@ bulk. `python tools/marks.py labels [--apply]` puts each game's mark label on it
 
 - Keys: the pictures use the pace start and held keys, not the recording; a game that needs a route to show its figures parks or passes on what those keys reach.
 - Sprites: the picture check draws anchor sprites only (no relative sprites, rotation or scaling) over the ULA in the standard colours.
-- Moments: four moments over the pace frames (aligned by the `Pace pass` count; without one, by frame); a figure that appears only between them is not checked (the owner's batch look is). After a game-flow shift (random numbers stirred by other timing) the build's moment is another game moment: item e then reads the build's own screen, which needs a build that still draws its figures on the ULA under the sprites.
+- Moments: four moments over the pace frames (aligned by the `Pace pass` count and the nearest screen; without one, by the nearest screen within the window, so a drift longer than the window is not comparable); a figure that appears only between them is not checked (the owner's batch look is). After a game-flow shift (random numbers stirred by other timing) the build's moment is another game moment: item e then reads the build's own screen, which needs a build that still draws its figures on the ULA under the sprites.
 - Depth (item d) needs two sprites over the same pixels at a moment, and the moments aligned closely enough that the original's figures are at the same place; holes (item c) are enclosed pixels per 4-connected figure, so a hole open to the figure's edge is not seen.
 - No budget caps: the runner launches no agents and spends nothing; whoever drives it keeps its own limits.
 
-The figure outline is an NXC option (`nexclash/figoutline`) and its default follows contrast (owner, 2026-12-21: an outline
-only where it is needed). Where figures would not stand out (their ink meets the paper of its own colour, or scenery ink the
-original's mask keeps apart) the default build carries the paper-colour surround and the menu line `No figure outlines`, a
-display toggle that starts off, gives the build without it (`figoutline.toggle(<build without>)`). Where the figures already
-contrast with what is under them the default build has none and the menu line `Figure outlines`, off, gives the build with it
-(`figoutline.toggle_on(<build with>)`). The engine adds the entry to NAME_outputs.json "toggles" and says it in the A1 notes:
-`- Figure outline: mask|shape|none: <evidence>`. The bulk look measures the contrast itself; it reads no notes line for it.
+The figure outline is an NXC option (`nexclash/figoutline`). Its default (owner, 2026-12-22, replacing the 2026-12-21
+contrast rule): on when the sprites are single colour and wherever a figure merges into objects or other sprites; 1 pixel,
+4-neighbour, one fixed colour (the rule above). The default build carries it and the menu line `No figure outlines`, a
+display toggle that starts off, gives the build without it (`figoutline.toggle(<build without>)`); a game whose default has
+none offers `Figure outlines`, off (`figoutline.toggle_on(<build with>)`). Where the look is a taste call (an outline or the
+original's own see-through effect) both are built: the standing design is the default, the other an NXC option. The engine
+adds the entry to NAME_outputs.json "toggles" and says it in the A1 notes: `- Figure outline: mask|shape|none: <evidence>`.
+
+The original's own see-through effects are looked for, not guessed (`nexclash/seethrough`, a provisional rule): figures XORed
+or ORed over scenery, figures wearing the colours of the cells they cross, a mask that leaves scenery showing. The survey prints
+`- See-through effect: yes|no|unsure: <figures, kinds, evidence>` for A1 to copy into the Patch plan (`unsure`: look, then write
+yes or no). The default build stays solid; a `yes` keeps the original's look as the NXC option `Original see-through`, off
+(`seethrough.toggle(<build as the original>)`). A figure's holes can be settled in the notes:
+`- Figure mask: NAME frame N|all X0,Y0-X1,Y1 hole|body: <evidence>`.

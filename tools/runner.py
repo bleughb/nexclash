@@ -973,8 +973,8 @@ def _a0_verdict(ctx):
     if decision.lower().startswith('not suitable'):
         extra = ''
         adds = ((_bulk(ctx) or {}).get('keys') or {}).get(bulkmode.A0_KEYS['conversion adds'])
-        if adds and (js.get('clash') or {}).get('word') == 'NONE':
-            return ('bulk: the standing answers say what a conversion adds when there is no clash (`%s: %s`), so "%s" is not a stop: '
+        if adds:      # any game can be improved (owner, 2026-12-20): no clash or no moving figure is no drop in bulk mode
+            return ('bulk: the standing answers say what a conversion adds (`%s: %s`), so "%s" is not a stop: '
                     'rewrite the `- Decision:` line in games/%s.md as `- Decision: suitable: <the conversion: %s> (standing answers)`, '
                     'then check again' % (bulkmode.A0_KEYS['conversion adds'], adds, decision[:80], ctx['slug'], adds))
         if (js.get('clash') or {}).get('word') == 'NONE':
@@ -2231,6 +2231,14 @@ def a0(ctx):
     return steps
 
 
+COLOUR_RULE_STEP = ('the notes\' `- Default 4:` line keeps the owner\'s colour rule of 2026-12-22: one fixed colour per figure, '
+                    'never read from the screen at run time (docs/BULK.md "Figure colours, outlines and items")')
+
+
+def _colour_rule(ctx):
+    return bulkmode.default4_problem(_notes(ctx) or '')
+
+
 def a1(ctx):
     s = ctx['slug']
     bulk = _bulk(ctx) is not None
@@ -2238,6 +2246,7 @@ def a1(ctx):
                  + (', `Design asks:` (bulk)' if bulk else ''), fn=_a1_bulk_plan if bulk else _a1_plan),
             Step('each routine the design relies on has a `Routine ADDR: role. Evidence: ADDR instruction` line that matches the snapshot', fn=_a1_routines),
             Step(RECORDING_STEP, fn=_recording),
+            Step(COLOUR_RULE_STEP, fn=_colour_rule),
             Step('bulk: the standing answers cover every question this design raises (`Design asks:`, `Question:` lines), recorded as '
                  '`Approved by standing answers of DATE (sha256 ...)`; else the game parks with the question (exit 4, FOLDER/QUESTIONS.md)',
                  fn=_a1_standing) if bulk else
@@ -2260,6 +2269,7 @@ def b1(ctx):
                  '`not safe` stops for the user', fn=_open_disposed),
             Step('`python selftest.py --rules` names no line of your own files (hardware addresses come from nexclash/hwaddr.py)', fn=_own_rules),
             Step(CARD_BUDGET_STEP, fn=_card_budget),
+            Step(COLOUR_RULE_STEP, fn=_colour_rule),
             Step('your engine accepts the runner\'s snapshot, as `auto` will pick it (a file test: a refusal here counts no attempt)', fn=_b1_accepts),
             Step(IM2_STEP + ' (the hook source, before the build)', fn=lambda c: _im2_vector(c, reports=False)),
             Step(DMALINT_STEP, fn=_dma_lint),
@@ -2897,10 +2907,10 @@ PACE_FIX_STEP = ('bulk: a pace below the %.2f minimum is a fix this run makes, n
                  'FOLDER/pace/PACE.txt (28 MHz hooks, routine-level pace windows padded to the original\'s time, caches; the overall '
                  'frame timing kept) and check again; still short after %d builds: `- Speed revisit:` with the pace, on to the look'
                  % (bulkmode.PACE_MIN, bulkmode.PACE_FIX_ROUNDS))
-LOOK_BULK_STEP = ('bulk: the look judged by the agent, never the owner: the checklist a-g (%s) measured on the plain and sprite '
+LOOK_BULK_STEP = ('bulk: the look judged by the agent, never the owner: the checklist a-%s (%s) measured on the plain and sprite '
                   'builds at the same moments, then one `- Look moment K:` line per moment from the pictures; a failing item is a '
                   'fault the run fixes (counted), a pass writes `- Look: agent-judged ...` (defer-to-owner) and the look owed for B3'
-                  % '; '.join('%s %s' % kv for kv in bulkmode.LOOK_ITEMS))
+                  % (bulkmode.LOOK_ITEMS[-1][0], '; '.join('%s %s' % kv for kv in bulkmode.LOOK_ITEMS)))
 
 
 def _b2_pace_fix(ctx):
@@ -2979,9 +2989,15 @@ def _b2_look_bulk(ctx, capture=None):
     see, why = bulkmode.see_through_setting(notes)  # per game, from the original's evidence (A1); the default is solid
     no_spr = bulkmode.no_sprite_route(notes)       # a route that converts no figure (notes: the sprite defaults not covered)
     na = bulkmode.NO_SPRITE_NA if no_spr else ()
-    items, lines = bulkmode.judge_items(shots, ctx['pace_worst'], ans, pace_why, see, no_spr)
+    gcol, gwhy = bulkmode.figure_colours_setting(notes)     # the game writes its figures' own colours (owner rule 2026-12-22)
+    kept, kwhy = bulkmode.attribute_squares_setting(notes)  # an item that cannot be converted keeps its attribute squares
+    items, lines = bulkmode.judge_items(shots, ctx['pace_worst'], ans, pace_why, see, no_spr, gcol and not gwhy, kept and not kwhy)
     if why:
         items['c'].insert(0, why)
+    if gwhy:
+        items['f'].insert(0, gwhy)
+    if kwhy:
+        items['g'].insert(0, kwhy)
     faults = [(k, t) for k, _ in bulkmode.LOOK_ITEMS for t in items[k]]
     md5 = bulkmode._md5(sprites[0])
     jpath = os.path.join(out, 'bulk_look.json')
@@ -3007,6 +3023,9 @@ def _b2_look_bulk(ctx, capture=None):
         return Fault('look fault, item %s: %s' % (faults[0][0], faults[0][1][:300])) if faults else None
     if faults:
         return Fault('look fault, item %s (a fix for this run, not a question; pictures in %s): %s' % (faults[0][0], out, faults[0][1][:300]))
+    nc = bulkmode.not_comparable(shots)              # no moment shows the original's screen: neither a pass nor a counted fault
+    if nc:
+        return 'look: %s (pictures in %s; the LOOK ALIGN lines say how each moment was aligned)' % (nc, out)
     stale = was.get('moments') and was.get('moments_md5') not in (None, md5) and \
         {str(k): v for k, v in got.items()} == was.get('moments')
     if missing or stale:
@@ -4631,8 +4650,8 @@ def cmd_precheck(a, stages):
             for l in ctx['report']:
                 if l.startswith(('BULK LOOK', 'LOOK ')):
                     print('  ' + l)
-            put('look', 'PASS' if got is None else 'FAIL', 'the measured checklist a-g passed (check then asks for the '
-                '`- Look moment K:` lines)' if got is None else ('%s (check would %s)' % (got, 'count it' if isinstance(got, Fault)
+            put('look', 'PASS' if got is None else 'FAIL', 'the measured checklist a-%s passed (check then asks for the '
+                '`- Look moment K:` lines)' % bulkmode.LOOK_ITEMS[-1][0] if got is None else ('%s (check would %s)' % (got, 'count it' if isinstance(got, Fault)
                                                                                       else 'not count it')))
         else:
             put('look', 'SKIP', 'single mode: the user\'s look')
@@ -5428,7 +5447,8 @@ def selfcheck_bulk():
         from nexclash import looksbs
         scr = bulkmode._inked(bytes(6144) + bytes([0x38]) * 700 + bytes([0x17]) * 68, 1, 1, 2, 2)    # the original's ink under red
         ml = '- Look moment 1: same room, the red figure solid\n- Look moment 2: same room, the red figure solid\n'
-        red = {(x, y): ((205, 205, 205) if x in (10, 19) or y in (10, 19) else (205, 0, 0)) for x in range(10, 20) for y in range(10, 20)}
+        red = {(x, y): ((205, 205, 205) if x in (10, 19) or y in (10, 19) else (205, 0, 0)) for x in range(10, 20) for y in range(10, 20)
+               if not (x in (10, 19) and y in (10, 19))}       # a 1-pixel 4-neighbour surround: no corner pixels (owner 2026-12-22)
         good = [{'frame': f, 'before_scr': scr, 'before_pic': looksbs.ula_picture(scr), 'after_scr': scr,
                  'after_pic': looksbs.draw_layer(looksbs.ula_picture(scr), red), 'layer': red} for f in (300, 600)]
         os.makedirs(os.path.join(rd, 'out'))
@@ -5497,7 +5517,7 @@ def selfcheck_bulk():
         text = open(notes, encoding='utf-8').read()
         want(got is None and look_owed(text) and 'pace 0.97 (emulator)' in _note_line(text, bulkmode.OWED)
              and bulkmode.agent_judged(_note_line(text, 'Look')) and bulkmode.DEFER in _note_line(text, 'Look')
-             and 'checklist a-g passed (a, b, c, d, e, f, g)' in _note_line(text, 'Look'),
+             and 'checklist a-h passed (a, b, c, d, e, f, g, h)' in _note_line(text, 'Look'),
              'bulk B2: an emulator-measured pace did not give the agent-judged look: %r %s' % (got, text[-300:]))
         # the same lines for a new build are not a look at it
         open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'y')
@@ -5533,6 +5553,10 @@ def selfcheck_bulk():
              'bulk B2: good pictures did not pass as look owed: %r' % got)
         got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=0.5)) or ''
         want(got == '' and not load(rd).get('parked'), 'bulk B2: a slow build parked the look (the pace fix step handles it): ' + got)
+        # a build whose game flow drifted to another screen at every moment: not comparable, neither a pass nor a counted fault
+        drift = [dict(g_, comparable=False) for g_ in good]
+        got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: drift), dict(b, pace_worst=0.5))
+        want(isinstance(got, str) and not isinstance(got, Fault) and 'not comparable' in got and not load(rd).get('parked'), 'bulk B2: a drifted look was not "not comparable": %r' % (got,))
         # the pace fix step: below the minimum it FAILs (not counted) with the plan, two builds; the third carries on, flagged
         pf = lambda c: need(_b2_pace_fix, c) or ''
         save(rd, dict(load(rd), pace_fix=None))
@@ -5691,7 +5715,8 @@ def selfcheck_precheck():
         json.dump(rec, open(recp, 'w'))
         # the fakes: every step passes unless a test changes it
         scr = bulkmode._inked(bytes(6144) + bytes([0x38]) * 700 + bytes([0x17]) * 68, 1, 1, 2, 2)
-        red = {(x, y): ((205, 205, 205) if x in (10, 19) or y in (10, 19) else (205, 0, 0)) for x in range(10, 20) for y in range(10, 20)}
+        red = {(x, y): ((205, 205, 205) if x in (10, 19) or y in (10, 19) else (205, 0, 0)) for x in range(10, 20) for y in range(10, 20)
+               if not (x in (10, 19) and y in (10, 19))}       # a 1-pixel 4-neighbour surround: no corner pixels (owner 2026-12-22)
         good = [{'frame': f, 'before_scr': scr, 'before_pic': looksbs.ula_picture(scr), 'after_scr': scr, 'passes': 40,
                  'after_pic': looksbs.draw_layer(looksbs.ula_picture(scr), red), 'layer': red} for f in (300, 600)]
         empty = [dict(g, after_pic=looksbs.ula_picture(scr), layer={}, frame=f) for g, f in zip(good, (300, 600))]
@@ -6100,8 +6125,16 @@ def selfcheck_user():
                 got = 'NEED ' + str(e)
             finally:
                 globals()['_bulk'] = saved_bulk
-            want(('rewrite the `- Decision:` line' in (got or '') and 'SD save, pause menu' in got and not got.startswith('NEED')) == has
-                 and (has or (got or '').startswith('NEED')), 'conversion adds, clash %s: %r' % (word, got))
+            want('rewrite the `- Decision:` line' in (got or '') and 'SD save, pause menu' in got and not got.startswith('NEED'),
+                 'conversion adds, clash %s (any game is improved): %r' % (word, got))
+            globals()['_bulk'] = lambda ctx: {'keys': {'Effects': 'left as the original'}}   # negative: no `Conversion adds` line
+            try:
+                got = _a0_verdict({'slug': 'zed', 'rundir': tmp, 'run': {'rzx': 'x'}})
+            except Need as e:
+                got = 'NEED ' + str(e)
+            finally:
+                globals()['_bulk'] = saved_bulk
+            want((got or '').startswith('NEED Decision: not suitable'), 'bulk without Conversion adds, clash %s, did not stop: %r' % (word, got))
         # (e) the hand-in's coverage: who played, frames, rooms, what was never seen; journaled once per change
         json.dump({'frames': 1234, 'clash': {'word': 'NONE'}}, open(os.path.join(tmp, 'survey', 'survey.json'), 'w'))
         json.dump({'sites': [{'site': 0xA08C, 'target': 0xAB3B, 'level': 'none'}, {'site': 0xA100, 'target': 0xAB3B, 'level': 'machine-played'}]},
