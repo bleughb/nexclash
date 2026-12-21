@@ -28,6 +28,12 @@
    "test": "I03",
    "text": "N-Go board (Issue 2-compatible clone), core 3.03.00 (nxsuite I03): im2hold T1-T7 held: interrupts held through a 3-frame DI in hold mode, lost in pulse mode; a RET-ended handler blocked later ones until a RETI.",
    "shown_on": "hardware"
+  },
+  {
+   "game": "games/b_c_bill.md",
+   "text": "A figure hook in the interrupt handler lengthened handlers that already end near the next frame: 249 interrupts lost against 198 over 1,500 frames, 80 in the plotter against 35; cutting the hook's handler time took pace 0.947 to 0.96.",
+   "quote": "the figure hook lengthens handlers that already end near the next frame",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
