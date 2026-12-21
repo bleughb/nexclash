@@ -92,11 +92,14 @@ game's own mask surround in the paper colour, or with no mask a 1-pixel outline 
 ink against a contrasting colour needs none, and touching the same colour where the original does too is the original's
 look; a game set `- See-through: yes: <evidence>` in its Patch plan instead has the pixels
 through its figures show what the original shows), no other outline the answers did not ask for; d the front figure hides the back
-one in the original's order (where two sprites overlap, the original's pixel says which is in front); e no sprite where the
+one in the original's order (where two sprites overlap, the original's pixel says which is in front; only overlaps where
+the original also shows a figure vote, never scenery, and an XOR-drawn original does not vote, `bulkmode.depth_votes`); e no sprite where the
 original shows no ink (a figure over its own game's ink on the build's screen is no left-over: the moments are out of step
 after a game-flow shift, so it is judged against the build's own screen and listed as a `LOOK NOTE`; a stale sprite has no
 ink of its game under it and still fails); f sprite colours stand out from the paper behind them and are colours the original shows
-at some moment of its run (a colour it has not shown by the last moment: its run goes on to the build's limit, twice the frames); g the HUD
+at some moment of its run (a colour it has not shown by the last moment: its run goes on to the build's limit, twice the frames;
+counted on the sprites and the aligned scenery only, leaving out cells whose attribute blinks in the original within 12 frames,
+`bulkmode.compared_pixels`); g the HUD
 and scenery unchanged (cells away from the figures). h no gap of a figure filled in (`bulkmode.filled_holes`): solid is the figure's
 body (`nexclash/figmask.body_masks`: the game's mask, else its shape), so the space between legs, under an arm or inside a ring
 shows the scenery; a sprite covering it past a 1-pixel surround fails, a gap the builder recorded a doubt on never does. A route that converts no figure by design (the notes name Defaults 1, 3 and 5
@@ -105,6 +108,10 @@ never reaches a moment's game progress (twice the frames); neither the simulator
 the emulator gave a pace; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
 is needed; no sprite or room fault is reported then); no sprite was ever shown (when the before side never ran the `Pace pass`, the reason names the start keys:
 a notes fix). When the rooms or the scenery differ, the original runs again at other interrupt phases (timing-random games) first.
+Each moment is aligned by game progress (the `Pace pass` count, then the nearest screen within a 20th of the frames; without
+passes, the nearest screen either side of the frame) and a `LOOK ALIGN` line says how. A moment whose build picture still shows
+another room is "not comparable" (only the build's own checks there); with no comparable moment the look is not comparable: not a
+pass and not a counted fault (fix the `Pace pass` or the start keys).
 The emulator meter runs again for another build; a run without the emulator is not kept. When the checklist passes, the
 agent looks at each moment's pictures and writes `- Look moment K: <what it sees>` (K = 1..4; "fault: ..." is a fault; the
 lines of an earlier build do not count). A pass adds `- Look: agent-judged DATE, checklist a-h passed ...; defer-to-owner`
@@ -154,7 +161,7 @@ bulk. `python tools/marks.py labels [--apply]` puts each game's mark label on it
 
 - Keys: the pictures use the pace start and held keys, not the recording; a game that needs a route to show its figures parks or passes on what those keys reach.
 - Sprites: the picture check draws anchor sprites only (no relative sprites, rotation or scaling) over the ULA in the standard colours.
-- Moments: four moments over the pace frames (aligned by the `Pace pass` count; without one, by frame); a figure that appears only between them is not checked (the owner's batch look is). After a game-flow shift (random numbers stirred by other timing) the build's moment is another game moment: item e then reads the build's own screen, which needs a build that still draws its figures on the ULA under the sprites.
+- Moments: four moments over the pace frames (aligned by the `Pace pass` count and the nearest screen; without one, by the nearest screen within the window, so a drift longer than the window is not comparable); a figure that appears only between them is not checked (the owner's batch look is). After a game-flow shift (random numbers stirred by other timing) the build's moment is another game moment: item e then reads the build's own screen, which needs a build that still draws its figures on the ULA under the sprites.
 - Depth (item d) needs two sprites over the same pixels at a moment, and the moments aligned closely enough that the original's figures are at the same place; holes (item c) are enclosed pixels per 4-connected figure, so a hole open to the figure's edge is not seen.
 - No budget caps: the runner launches no agents and spends nothing; whoever drives it keeps its own limits.
 
