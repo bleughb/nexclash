@@ -112,13 +112,13 @@
   "deps": {
    "asm/tid_layer2.asm": "a59706ef0ce59bc5",
    "docs/profiles/tid_layer2.json": "dfeca7a25fe64e84",
-   "nexclash/analyse.py": "6f5b53f1eef456ac",
-   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "590bdda8a160a46b",
    "nexclash/buildcore.py": "f3592850f826ca7c",
    "nexclash/coloursheet.py": "86e523d262f680d2",
-   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/common.py": "375e5de793040ba4",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "eaa0280d4b346ff3",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -128,26 +128,26 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "bcaf7f91068828a3",
+   "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/evidence.json": "a6c823114223e2c3",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hooklib.py": "798702101030f445",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextboot.py": "c8bf91b5a8e9add9",
    "nexclash/nextmodel.py": "96328f36fca9df99",
-   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
-   "nexclash/runchecks.py": "2f09f0e926d842ab",
-   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "adcd783028da2f12",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "f7fb56605a7818e2",
-   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/simrun.py": "d0e4553db53686c1",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/templates.json": "f7fbc6a2fc623f9e",
@@ -156,17 +156,17 @@
    "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
    "nexclash/tid_layer2.py": "bc9beda611be4d53",
    "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/yolk128.py": "5f56397ee26ea91e",
+   "nexclash/yolk128.py": "65a159c071f67a2b",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "c417501d34ed1673",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "0a3102b04bfe4407",
-   "proof": "8b13a1ecfdf74eaf",
+   "recipe": "04ef828ec89dde44",
+   "proof": "f6ad234a4f641c36",
    "rom": "sinclair",
    "dispatch": "dbf35afe99efc0fb"
   },
-  "date": "2026-12-14",
+  "date": "2026-12-21",
   "accepted": "",
   "via": "none"
  },
@@ -174,13 +174,13 @@
   "deps": {
    "asm/tid_layer2.asm": "a59706ef0ce59bc5",
    "docs/profiles/tid_layer2.json": "dfeca7a25fe64e84",
-   "nexclash/analyse.py": "6f5b53f1eef456ac",
-   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "590bdda8a160a46b",
    "nexclash/buildcore.py": "f3592850f826ca7c",
    "nexclash/coloursheet.py": "86e523d262f680d2",
-   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/common.py": "375e5de793040ba4",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "eaa0280d4b346ff3",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -190,26 +190,26 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "bcaf7f91068828a3",
+   "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/evidence.json": "a6c823114223e2c3",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/hooklib.py": "798702101030f445",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextboot.py": "c8bf91b5a8e9add9",
    "nexclash/nextmodel.py": "96328f36fca9df99",
-   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
-   "nexclash/runchecks.py": "2f09f0e926d842ab",
-   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "adcd783028da2f12",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "f7fb56605a7818e2",
-   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/simrun.py": "d0e4553db53686c1",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/templates.json": "f7fbc6a2fc623f9e",
@@ -218,17 +218,17 @@
    "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
    "nexclash/tid_layer2.py": "bc9beda611be4d53",
    "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/yolk128.py": "5f56397ee26ea91e",
+   "nexclash/yolk128.py": "65a159c071f67a2b",
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "c417501d34ed1673",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "0a3102b04bfe4407",
-   "proof": "8b13a1ecfdf74eaf",
+   "recipe": "04ef828ec89dde44",
+   "proof": "f6ad234a4f641c36",
    "rom": "sinclair",
    "dispatch": "dbf35afe99efc0fb"
   },
-  "date": "2026-12-14",
+  "date": "2026-12-21",
   "accepted": "",
   "via": "none"
  },
@@ -366,7 +366,8 @@
      "yolk128_walk1.rzx",
      "yolk128_walk2.rzx",
      "yolk128_walk3.rzx"
-    ]
+    ],
+    "superseded": "rework v15 (1.5: Dizzy kept beside boxes clear of him)"
    },
    "outputs": {
     "plain": {
@@ -485,7 +486,8 @@
      "yolk128_walk1.rzx",
      "yolk128_walk2.rzx",
      "yolk128_walk3.rzx"
-    ]
+    ],
+    "superseded": "rework v15_enhanced (1.5: Dizzy kept beside boxes clear of him)"
    },
    "outputs": {
     "sprites": {
@@ -601,7 +603,8 @@
      "yolk128_walk1.rzx",
      "yolk128_walk2.rzx",
      "yolk128_walk3.rzx"
-    ]
+    ],
+    "superseded": "rework v15_enhanced (1.5: Dizzy kept beside boxes clear of him)"
    },
    "outputs": {
     "sprites": {
@@ -616,6 +619,232 @@
     "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
     "NEXCLASH_DIZZY_PALETTE": "source-palette.pal",
     "NEXCLASH_DIZZY_OBJECTS": "1"
+   },
+   "accepted_pixel_tests": [
+    {
+     "rzx": "yolk128_walk1.rzx",
+     "address": "0x48C5",
+     "pc": "0x9B7D",
+     "count": 2,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "yolk128_walk1.rzx",
+     "address": "0x4DA5",
+     "pc": "0x9B7D",
+     "count": 1,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "yolk128_walk3.rzx",
+     "address": "0x48C5",
+     "pc": "0x9B78",
+     "count": 1,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "yolk128_walk3.rzx",
+     "address": "0x4DC6",
+     "pc": "0x9B78",
+     "count": 1,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    }
+   ]
+  },
+  {
+   "name": "v15",
+   "version": "1.5",
+   "snapshot": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk].z80",
+   "args": [],
+   "inputs": [
+    {
+     "name": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk].z80",
+     "md5": "292c1b1ca9f78dac32045533c9ba5361",
+     "path": "prince_of_the_yolkfolk/Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk].z80"
+    },
+    {
+     "name": "yolk128_mirror1.rzx",
+     "md5": "799703ff63220929af245dbbcf75aeea",
+     "path": "prince_of_the_yolkfolk/yolk128_mirror1.rzx"
+    },
+    {
+     "name": "yolk128_mirror2.rzx",
+     "md5": "08eed9332c80ee1a05c65a9222a33195",
+     "path": "prince_of_the_yolkfolk/yolk128_mirror2.rzx"
+    },
+    {
+     "name": "yolk128_walk1.rzx",
+     "md5": "c9fbe93155bdbcdd8985057c88638e12",
+     "path": "prince_of_the_yolkfolk/yolk128_walk1.rzx"
+    },
+    {
+     "name": "yolk128_walk2.rzx",
+     "md5": "2310ad59c3765fb38bbeb2fb17705ed2",
+     "path": "prince_of_the_yolkfolk/yolk128_walk2.rzx"
+    },
+    {
+     "name": "yolk128_walk3.rzx",
+     "md5": "2cf991742abda5d53090066658407881",
+     "path": "prince_of_the_yolkfolk/yolk128_walk3.rzx"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "decisions": {
+     "engine": "yolk128",
+     "base": "Dean's tid_mirror build (dizzy6.py: build.TidPatch + the mirror copy)",
+     "input": "the 128K release (AY music from bank 3 in the game ISR)",
+     "strategy": "altrom: hooks + table + register block at 0x386E and the mirror copy at 0x2000 in alt image 1 = Sinclair's 48K ROM (whole image); image 0 = the 128K ROM 0; the mirror erase through a slot-1 map of RAM page 24; tail in the undo buffer 0x5C00; printer buffer put back; plot hook at 28 MHz"
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "yolk128_mirror1.rzx",
+     "yolk128_mirror2.rzx",
+     "yolk128_walk1.rzx",
+     "yolk128_walk2.rzx",
+     "yolk128_walk3.rzx"
+    ]
+   },
+   "outputs": {
+    "plain": {
+     "file": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk].nex",
+     "md5": "60a5a9ebaaa317c09cc74a8c1662b364"
+    },
+    "sprites": {
+     "file": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk]_sprites.nex",
+     "md5": "e4dccdb94fe40f80133891c782fc7282"
+    }
+   },
+   "proof": "5 recordings of the 128K release (mirror1 / mirror2 in Double Trouble, walk1-3 from the start) on rework v15: every hook event of v13's proof again (8,617 plots, 8,779 sprite pictures pixel-perfect, 1,022 mirror plots, 989 mirror erases, wipes, ISR), the same 5 of 171,382 pixel tests on walk1 / walk3 (the original eraser's holes: PARTIAL); 90 boxes against the v1.5 box model (the frame and clear the game draws over Dizzy's last plot): 25 clipped to the part the box leaves, 40 hidden, 6 kept whole (clear of the box), 19 with the sprites already off, no visible sprite pixel on a frame or clear byte; unit: captured box states with Dizzy at 7 tops x 8 columns x 3 ink / rectangle variants, 1,680 cases (280 clipped, 365 hidden, 1,035 kept) as the model; the v1.4 box hook caught at 1,315 cases; 8 negative controls detected (the box hook leaving Dizzy visible among them); clock matrix 7 hook sites x 4 incoming clocks = 28 cases PASS; ROM paths pass",
+   "note": "The v1.5 box hook (NEXCLASH_YOLK_V15=1; hook differential sweep 2026-12-21): Dean's box hook hid Dizzy for every box the game clears (his feet below the inventory box were missing); the v1.5 hook turns the sprites off only when the box's rows and byte columns meet the bytes of Dizzy's last plot (the game's undo record), as the original's box covers him only there. Otherwise rework v13's recipe. games/prince_of_the_yolkfolk.md.",
+   "status": "partial",
+   "env": {
+    "NEXCLASH_DIZZY_WHITE": "1",
+    "NEXCLASH_YOLK_V15": "1"
+   },
+   "accepted_pixel_tests": [
+    {
+     "rzx": "yolk128_walk1.rzx",
+     "address": "0x48C5",
+     "pc": "0x9B7D",
+     "count": 2,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "yolk128_walk1.rzx",
+     "address": "0x4DA5",
+     "pc": "0x9B7D",
+     "count": 1,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "yolk128_walk3.rzx",
+     "address": "0x48C5",
+     "pc": "0x9B78",
+     "count": 1,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    },
+    {
+     "rzx": "yolk128_walk3.rzx",
+     "address": "0x4DC6",
+     "pc": "0x9B78",
+     "count": 1,
+     "why": "the original's eraser XOR leaves a hole or a ghost pixel in an object drawn over Dizzy (the 48K build has the same design); the model's pixel test sees the other value"
+    }
+   ]
+  },
+  {
+   "name": "v15_enhanced",
+   "version": "1.5",
+   "snapshot": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk].z80",
+   "args": [],
+   "inputs": [
+    {
+     "name": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk].z80",
+     "md5": "292c1b1ca9f78dac32045533c9ba5361",
+     "path": "prince_of_the_yolkfolk/Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk].z80"
+    },
+    {
+     "name": "yolk128_mirror1.rzx",
+     "md5": "799703ff63220929af245dbbcf75aeea",
+     "path": "prince_of_the_yolkfolk/yolk128_mirror1.rzx"
+    },
+    {
+     "name": "yolk128_mirror2.rzx",
+     "md5": "08eed9332c80ee1a05c65a9222a33195",
+     "path": "prince_of_the_yolkfolk/yolk128_mirror2.rzx"
+    },
+    {
+     "name": "yolk128_walk1.rzx",
+     "md5": "c9fbe93155bdbcdd8985057c88638e12",
+     "path": "prince_of_the_yolkfolk/yolk128_walk1.rzx"
+    },
+    {
+     "name": "yolk128_walk2.rzx",
+     "md5": "2310ad59c3765fb38bbeb2fb17705ed2",
+     "path": "prince_of_the_yolkfolk/yolk128_walk2.rzx"
+    },
+    {
+     "name": "yolk128_walk3.rzx",
+     "md5": "2cf991742abda5d53090066658407881",
+     "path": "prince_of_the_yolkfolk/yolk128_walk3.rzx"
+    },
+    {
+     "name": "colour-source.256",
+     "md5": "c052161bad97f56f6bd952c8012f10e9",
+     "path": "treasure_island_dizzy/colour-source.256",
+     "role": "Treasure Island Dizzy's Enhanced colour source (Jao Paulo, Spec256): its Dizzy carried; private, never committed"
+    },
+    {
+     "name": "source-palette.pal",
+     "md5": "b095dc99a047bab844b87b06657b0a7a",
+     "path": "treasure_island_dizzy/source-palette.pal",
+     "role": "its palette"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "decisions": {
+     "engine": "yolk128",
+     "base": "Dean's tid_mirror build (dizzy6.py: build.TidPatch + the mirror copy)",
+     "input": "the 128K release (AY music from bank 3 in the game ISR)",
+     "strategy": "altrom: hooks + table + register block at 0x386E and the mirror copy at 0x2000 in alt image 1 = Sinclair's 48K ROM (whole image); image 0 = the 128K ROM 0; the mirror erase through a slot-1 map of RAM page 24; tail in the undo buffer 0x5C00; printer buffer put back; plot hook at 28 MHz"
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "yolk128_mirror1.rzx",
+     "yolk128_mirror2.rzx",
+     "yolk128_walk1.rzx",
+     "yolk128_walk2.rzx",
+     "yolk128_walk3.rzx"
+    ]
+   },
+   "outputs": {
+    "sprites": {
+     "file": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk]_sprites.nex",
+     "md5": "c6d99694b4ac99c9da0284b4b0ed57cf"
+    }
+   },
+   "proof": "5 recordings of the 128K release on rework v15_enhanced: rework v15's proof again (the same 5 pixel tests: PARTIAL; the same box, unit and negative results); Layer 2 colour surface as v14_enhanced's: 3,584 box rows and every row, half and wipe event IDENTICAL, 1,443,125 Layer 2 rows as modelled, 2,997,807 ULA bytes as the model's 1-bit image, 141,186 renderer entries at 28 MHz, the mirrored-rows negative detected",
+   "note": "The v1.5 box hook of rework v15 (NEXCLASH_YOLK_V15=1) on rework v14_enhanced's Enhanced build (every graphic in colour); otherwise byte for byte v14_enhanced's recipe. games/prince_of_the_yolkfolk.md.",
+   "status": "partial",
+   "env": {
+    "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
+    "NEXCLASH_DIZZY_PALETTE": "source-palette.pal",
+    "NEXCLASH_DIZZY_OBJECTS": "1",
+    "NEXCLASH_YOLK_V15": "1"
    },
    "accepted_pixel_tests": [
     {
@@ -697,6 +926,12 @@
     "date": null,
     "build": "b06809545b0eafd75b1a081410850506",
     "note": "rework v14_enhanced"
+   },
+   {
+    "version": "1.5",
+    "date": null,
+    "build": "e4dccdb94fe40f80133891c782fc7282",
+    "note": "rework v15, rework v15_enhanced: Dizzy kept beside the inventory boxes (clip window)"
    }
   ]
  }
