@@ -178,5 +178,28 @@
   "date": "2026-12-13",
   "accepted": "quazatron",
   "via": "row"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "reason": "an edition: built from another dump, not verified"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-13",
+    "build": "f7909ed2bf77f400c7c52dac675fd061",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "reason": "an edition: built from another dump, not verified"
+    }
+   }
+  ]
  }
 }

@@ -286,5 +286,34 @@
   "date": "2026-12-20",
   "accepted": "head_over_heels",
   "via": "row"
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-27",
+   "machine": "KS3",
+   "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-20",
+    "build": "b7ef0e9211c48e54c9d9c44ef229ae8e",
+    "note": "the record's own build",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-27",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good"
+    }
+   }
+  ]
  }
 }

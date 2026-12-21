@@ -1,0 +1,24 @@
+{
+ "id": "lesson.dump-layer2-and-ula-for-picture-bugs",
+ "kind": "method",
+ "claim": "Dumping Layer 2 and the ULA through scenario memory reads finds picture bugs (stripes, stale bubbles) in minutes; then turn each into a verifier check.",
+ "evidence": [
+  {
+   "game": "games/skool_daze.md",
+   "text": "Bugs the OverSpec picture showed (stripes, stale bubbles) were found in minutes by dumping Layer 2 and the ULA through scenario read_memory answers; the verifier then made each a check.",
+   "quote": "Bugs the OverSpec picture showed (stripes, stale bubbles) were found in minutes by dumping Layer 2 and the",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "Layer 2",
+  "ULA",
+  "dump",
+  "scenario",
+  "verifier"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}

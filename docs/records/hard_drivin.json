@@ -406,5 +406,36 @@
   "date": "2026-12-19",
   "accepted": "hard_drivin",
   "via": "row"
+ },
+ "mark": {
+  "mark": "silver",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "frames": 22116,
+   "reach": "Recorded original input, 22,116 frames: menu, driving, crashes, replay",
+   "replay": "differential",
+   "date": "2026-12-19"
+  },
+  "note": "no finish proof",
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-19",
+    "build": "d74f75e6995eb0f54eaec2122a5164d0",
+    "note": "the record's own build",
+    "mark": "silver",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "frames": 22116,
+     "reach": "Recorded original input, 22,116 frames: menu, driving, crashes, replay",
+     "replay": "differential",
+     "date": "2026-12-19"
+    },
+    "mark_note": "no finish proof"
+   }
+  ]
  }
 }

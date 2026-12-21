@@ -278,5 +278,34 @@
    "proof": "the published v1.2 bare builds (nxc.py --bare, default and Enhanced) byte for byte; target_renegade.rzx IDENTICAL for both sets, the speed set also with every hook entered at 28 MHz (each gives back the speed it found)",
    "note": "Jon Attree's Target: Renegade .nxc v1.2 (published, github.com/jattree/nxc): engine renegade_v12, picked by engines.py only with NEXCLASH_REWORK=target_renegade_v12. The v1.1 hook-speed pass (RAM content cache, 28 MHz plot hooks, caller's speed kept), the Enhanced paint, v1.0's loading-screen stub (bank 20) and v1.2's v2.10 fix-up layout; inputs beside the snapshot, never in the references."
   }
- ]
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "reason": "no whole-recording replay on record"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "build": "d8e3e19f2d92cad896b4931fa0c9162a",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "reason": "no whole-recording replay on record"
+    }
+   },
+   {
+    "version": "1.2",
+    "date": null,
+    "build": "12ab14c77d80c110ecd113abbd4ac572",
+    "note": "rework v12"
+   }
+  ]
+ }
 }

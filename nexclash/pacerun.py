@@ -32,6 +32,7 @@ MULT = (8, 4, 2, 1)          # master (28 MHz) cycles a T at NR 7 speed 0, 1, 2,
 SPEEDS = ('3.5', '7', '14', '28')
 DEFICIT = 0.98               # converted / original passes below this: a deficit (2 %, the toolkit's pace tolerance)
 FAST = 1.02                  # above this: the build runs the game faster than the original (the same tolerance)
+SWITCH_T = 60               # 3.5 MHz T a hook spends to save NR 7, set 28 MHz and restore it (A165)
 HAND_ON = 0.95               # below this the plan says to hand it on with the plan (the owner's pace minimum, 2026-12-20)
 FRAMES = 1500
 KEYS = 'K:LEFT,K:FIRE'       # the keys-held run's default: a direction and fire on the Kempston port
@@ -218,7 +219,8 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     schedule (schedule()) or a list held throughout. watch: addresses whose executions are counted. st: the Next model's state
     (NR 7 speed, MMU) or None (the original at 3.5 MHz). hook_code(pc, st) -> True for hook code (default: slot 0/1
     mapped to RAM, or the build's bytes in the alt ROM). on_frame(frame, counts) at each frame's end (before its interrupt);
-    True stops the run. -> dict(counts, busy, idle, hooks {entry: [calls, cycles, cycles by speed]}, dma, frames).
+    True stops the run; it may append rows to a schedule list, read from the next frame on (the bulk look presses the start
+    keys again). -> dict(counts, busy, idle, hooks {entry: [calls, cycles, cycles by speed]}, dma, frames).
     LD A,I / LD A,R read P/V = 0 (the IFF2 quirk) exactly when this loop takes an interrupt right after them, on this
     loop's clock: skoolkit's own test uses its T counter, which the Next model's speeds and the phase do not follow."""
     R, mem, ops = sim.registers, sim.memory, sim.opcodes
@@ -276,8 +278,8 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 dc = (R[25] - t0) * MULT[sp]
                 cyc[0] += dc
                 busy += dc
-                if in_hook:
-                    h = hooks[inside[0]]
+                if in_hook:                                     # setdefault: a hook may span the warm-up's end,
+                    h = hooks.setdefault(inside[0], [0, 0, [0, 0, 0, 0]])   # which clears hooks mid-call
                     h[1] += dc
                     h[2][sp] += dc
             if cyc[0] >= next_int:
@@ -464,6 +466,13 @@ def _name(a, syms):
     return 'hook at 0x%04X' % a
 
 
+def switch_saves(calls, by):
+    """A hook running below 28 MHz gains from switching to 28 MHz only when the time it would save a call is more than the
+    switch itself (SWITCH_T: save NR 7, set, restore). by: its T at each speed in 28 MHz T (8 to a 3.5 MHz T)."""
+    saved = sum(by[i] / 8 * (1 - float(SPEEDS[i]) / 28) for i in range(3))
+    return saved > SWITCH_T * max(calls, 1)
+
+
 def techniques(hooks_t, slow=True):
     """The known techniques for where the time goes (the lesson cards and docs the plan names). slow: some hook time is
     below 28 MHz (else the 28 MHz item is left out: it would not help)."""
@@ -526,7 +535,8 @@ def lines(res):
             '%s MHz %d%%' % (SPEEDS[i], 100 * by[i] // max(cy, 1)) for i in range(4) if by[i])))
     if len(shown) < len(ranked):
         out.append('     (%d more hook(s), each under 1 %% of the busiest)' % (len(ranked) - len(shown)))
-    slow = [a for a, (n, cy, by) in c['hooks'].items() if (by[0] + by[1] + by[2]) / 8 / nc > 0.05 * max(extra, 1)]
+    slow = [a for a, (n, cy, by) in c['hooks'].items() if (by[0] + by[1] + by[2]) / 8 / nc > 0.05 * max(extra, 1)
+            and switch_saves(n, by)]
     top = max(c['hooks'].items(), key=lambda kv: kv[1][1], default=None)
     say = []
     if slow:
@@ -537,7 +547,7 @@ def lines(res):
     if not c['hooks']:
         say.append('no hook time: the cost is in game code the build changed, or in waits')
     out.append('  2. techniques that apply%s' % (': ' + '; '.join(say) + '.' if say else ':'))
-    for t in techniques(c['hooks'], bool(slow) or not top or top[1][2][3] * 10 < top[1][1] * 9):
+    for t in techniques(c['hooks'], bool(slow) or not top or (top[1][2][3] * 10 < top[1][1] * 9 and switch_saves(top[1][0], top[1][2]))):
         out.append('     - ' + t)
     out.append('  3. hand on: %s' % (
         'yes (a deficit over %d %% is a hook rewrite): give this plan to a model docs/stage_models.json lists as passing B1. '
@@ -616,6 +626,10 @@ def selfcheck():
     txt2 = '\n'.join(lines(mk(orig0, tiny))[0])
     if '28 MHz throughout' not in txt or '(1 more hook(s), each under 1 %' not in txt2 or 'hook at 0x2100' in txt2:
         bad.append('pacerun: small hooks or the 28 MHz item: %s' % txt2[:400])
+    cheap = dict(slow, hooks={0x2000: (1000, 8 * 30 * 1000, [8 * 30 * 1000, 0, 0, 0])})   # 30 T a call at 3.5 MHz: less than a switch
+    if switch_saves(1000, cheap['hooks'][0x2000][2]) or not switch_saves(1, [8 * 400, 0, 0, 0]) or \
+            'FIRST:' in '\n'.join(lines(mk(orig0, cheap))[0]) or '28 MHz throughout' in '\n'.join(lines(mk(orig0, cheap))[0]):
+        bad.append('pacerun (A165): 28 MHz throughout planned for a hook cheaper than its own speed switch: %s' % lines(mk(orig0, cheap))[0])
     ln, w = lines(mk(orig0, go(200, 3)))                   # a big hook at 28 MHz: shrink its work, not its clock
     if not (w is not None and w < DEFICIT and 'already runs at 28 MHz' in '\n'.join(ln) and 'FIRST' not in '\n'.join(ln)
             and '28 MHz throughout' not in '\n'.join(ln)):

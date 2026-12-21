@@ -367,5 +367,55 @@
    "rom": "sinclair"
   },
   "date": "2026-12-02"
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.7",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-12-16",
+   "machine": "KS3",
+   "text": "KS3: 1.7 played by the owner 2026-12-16 (test build, the pack's path written in), good"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "build": "ebd9689c5da3434a40e8700f530a02da",
+    "note": "the record's own build"
+   },
+   {
+    "version": "1.6",
+    "date": null,
+    "build": null,
+    "note": "named in the hardware notes",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-29",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): 1.6 (no white outline) played by the owner 2026-11-29, good"
+    }
+   },
+   {
+    "version": "1.7",
+    "date": null,
+    "build": null,
+    "note": "named in the hardware notes",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-16",
+     "machine": "KS3",
+     "text": "KS3: 1.7 played by the owner 2026-12-16 (test build, the pack's path written in), good"
+    }
+   }
+  ]
  }
 }

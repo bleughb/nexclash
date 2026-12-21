@@ -70,7 +70,7 @@
   "build": "ranarama_sprites.nex (the figures as sprites in their screen cell's colours, over the unchanged scenery)",
   "software": "Verified against the recording",
   "hardware": "Not tested.",
-  "next": "B3: the full replay, then a hardware round."
+  "next": "A hardware round (B3 done 2026-12-20: finish proof, whole recording 412,662 frames IDENTICAL)."
  },
  "checks": [
   "asm2profile:ranarama"
@@ -432,5 +432,34 @@
    "original_zero_reason": "figures paint no colour cells in the original: the plotter 0xB0A8 writes the pixel buffer only and every cell keeps the room map colour (0xE700); a figure shows in the ink and paper of its cell"
   },
   "replay": "finish proof"
+ },
+ "mark": {
+  "mark": "silver",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "frames": null,
+   "reach": "verify: a person's play from the title through several rooms and the rune screens",
+   "replay": "finish proof",
+   "date": "2026-12-20"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-20",
+    "build": "ddeef6e2d21f006f800d857df2a2b23b",
+    "note": "the record's own build",
+    "mark": "silver",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "frames": null,
+     "reach": "verify: a person's play from the title through several rooms and the rune screens",
+     "replay": "finish proof",
+     "date": "2026-12-20"
+    }
+   }
+  ]
  }
 }

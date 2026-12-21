@@ -383,5 +383,34 @@
    "rom": "e50ee485fb4a21d2"
   },
   "date": "2026-11-28"
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "derive",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-11-29",
+   "machine": "KS3",
+   "text": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-11-28",
+    "build": "be574f299977ab6a30192e916d35136b",
+    "note": "the record's own build",
+    "mark": "bronze",
+    "earned": "2026-12-21",
+    "by": "derive",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-11-29",
+     "machine": "KS3",
+     "text": "KS3 (System/Next 26.11a): 1.0 played by the owner 2026-11-29, good"
+    }
+   }
+  ]
  }
 }

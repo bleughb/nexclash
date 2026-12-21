@@ -13,6 +13,12 @@
    "text": "Kinetik: replay the original on the C simulator, run only displaced code and hook from the same state at each site; 4000 frames in 19 s.",
    "quote": "runs only the displaced code and the hook from the same state",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/automania.md",
+   "text": "an engine-specific unit test through the game's own plotter (every one of 256 graphics at edge and middle positions, then its erase) plus nine to ten broken builds (wrong x, wrong y, never shown, erase not hiding, wrong colour table, clear not emptying, room draw not wiping) caught every broken",
+   "quote": "an engine-specific unit test through the game's own plotter (every one of 256 graphics at edge and middle",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

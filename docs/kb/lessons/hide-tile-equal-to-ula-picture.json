@@ -1,0 +1,23 @@
+{
+ "id": "lesson.hide-tile-equal-to-ula-picture",
+ "kind": "fact",
+ "claim": "A figure tile equal to the ULA picture can be hidden whenever anything writes into it after publication; no stale texel was seen (79% of boss tiles stayed visible).",
+ "evidence": [
+  {
+   "game": "games/cabal.md",
+   "text": "A tile that equals the ULA picture can be hidden whenever anything writes into it after publication: 79% of the boss tiles stayed visible over 84,718 frames, no wrong or stale texel.",
+   "quote": "A tile that equals the ULA picture can be hidden whenever anything writes into it after publication: 79% of",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "words": [
+  "sprite tile",
+  "ULA picture",
+  "hide",
+  "pixel ownership"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}
