@@ -1,0 +1,124 @@
+{
+ "name": "preliminary_monty",
+ "game": "Preliminary Monty (128K)",
+ "doc": "preliminary_monty.md",
+ "engine": "preliminary_monty",
+ "reference": "preliminary_monty",
+ "inputs": {
+  "snapshot": {
+   "name": "preliminary_monty.z80",
+   "md5": "ecf020548a34856a5a627885a73e8cbd",
+   "path": "preliminary_monty/preliminary_monty.z80",
+   "note": "the recording's own start snapshot, as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "preliminary_monty.rzx",
+    "md5": "48b4ef60594019db560b3af5d85250be",
+    "path": "preliminary_monty/preliminary_monty.rzx",
+    "role": "verify: a human playthrough of the flick-screen rooms (55 minutes)"
+   }
+  ]
+ },
+ "modules": [
+  "preliminary_monty"
+ ],
+ "own_modules": [
+  "preliminary_monty"
+ ],
+ "data": [
+  "asm/preliminary_monty_hooks.asm",
+  "docs/profiles/preliminary_monty.json",
+  "docs/sites/preliminary_monty.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_commit.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "preliminary_monty.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 6,
+  "note": "auto: the replay with registers (R included) and RAM at every plot and flip hook; the shown sprites' pixels and colours against the figures plotted since the last flip"
+ },
+ "outputs": {
+  "plain": {
+   "file": "preliminary_monty.nex",
+   "md5": "4014b8c790fb053e3d38a13ebdb6e000"
+  },
+  "sprites": {
+   "file": "preliminary_monty_sprites.nex",
+   "md5": "1e12ae9db3d141e3a7d17943b1301884"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Preliminary Monty (128K)",
+  "engine_col": "preliminary_monty (preliminary_monty.md)",
+  "build": "preliminary_monty_sprites.nex (the plotter's figures as sprites over the unchanged double-buffered screen)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:preliminary_monty"
+ ],
+ "techniques": [
+  {
+   "application": "preliminary_monty.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "both hooks leave R as the original would (the game reads R at 0x68DD)",
+   "phases": []
+  },
+  {
+   "application": "preliminary_monty.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside both hooks, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/preliminary_monty.md"
+   ],
+   "coverage": "the recording, every frame",
+   "result": "hooks at 28 MHz with 4-bit pattern tables; the game paces itself by a frame wait"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/preliminary_monty.md"
+   ],
+   "coverage": "the whole recording, screen readers",
+   "result": "no game-logic reader of figure pixels"
+  },
+  "decision": "sprites over the unchanged double-buffered screen",
+  "next_experiment": "hardware: the figures show and move with the flip"
+ },
+ "results": [
+  {
+   "application": "preliminary_monty.r",
+   "check": "the sprite layer against the plotted figures at every flip; registers and memory at every hook",
+   "scope": "the recording",
+   "evidence": "games/preliminary_monty.md#build-b1",
+   "status": "pass",
+   "build": "1e12ae9d"
+  }
+ ]
+}
