@@ -42,8 +42,8 @@ the original's M1 count from the site to the return point is a constant or a sim
 inputs (Nightshade's colour box: 11 + 7B).
 
 **Validation gap.** Library unit tests on the simulator (SkoolKit counts R as the Z80); Nightshade's engine in
-its pilot verifier. Interrupts landing inside a hook add their own M1s in both builds alike only if they land
-at the same instruction count: not modelled.
+its pilot verifier. An interrupt inside the hook: the absolute set drops its M1s; keep its count and unit-test R
+with it injected inside (lesson.r-fixup-keeps-interrupt-counts).
 
 ## Did not work when
 Hooks skip long plots and the RNG reads R (Majikazo): take the exception.
