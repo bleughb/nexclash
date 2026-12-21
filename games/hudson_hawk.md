@@ -52,7 +52,7 @@ Stage: B2 in progress: attempt 1 failed on the look (mask holes, clip); hole fil
 - Look moment 2: same cafe room; Hawk and the dog both solid, the dog drawn later and in front where they meet, as the original's masking order; the money item clear on the cyan sky.
 - Look moment 3: same rooftop room; Hawk mid-jump solid in cyan, the two birds and the money bag on the wire solid and clear, the guard dog on the left solid; nothing outside the play area.
 - Look moment 4: same fence room; Hawk solid in yellow over the black, nothing left behind at the edges, scenery and HUD unchanged.
-- Speed revisit: 2026-12-21, pace 0.96 (emulator) is below 1.00 of the original: it passes the 0.95 minimum, but the hooks are to be made faster when next open
+- Speed revisit: 2026-12-22, pace 0.9999 (emulator) with the store-loop skip and the pace pad (0.931 without the skip, 0.958 before the hole fill): it passes the 0.95 minimum; the pad can shrink if the original's pace is to be beaten
 
 ## Build (B1)
 - Hooks (asm/hudson_hawk_hooks.asm, alt ROM image 1 at 0x2800): e_plot at 0xA62C (JP over POP AF / LD HL,0x5E00, back at 0xA630): each 16 x 16 tile of the pair buffer becomes a 4-bit pattern in the sprite half no one sees (pixel 1 graphic bit, 2 + paper inside the mask, 0 outside), placed at x = (E / 8 + 2 tile) * 8 (mirror: (E / 8 - 1 - 2 tile) * 8 with X mirror), y = D + 16 tile row, not shown; palette offset = ink + 8 * bright of the hidden screen's cell at the figure's middle. e_commit at 0x9EBC (JP over LD A,(0x70D3), back at 0x9EBF): the sprites made since the last flip shown, the last flip's hidden, halves swapped (sprites 0-63 / 64-127 = patterns 0-63 / 64-127). Stores 0xA650 / 0xA6A0 LD (DE),A -> LD A,(DE) (7 T, same byte read; A reloaded before use).
