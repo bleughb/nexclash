@@ -1,0 +1,117 @@
+{
+ "game": "sir_fred",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.mover.entry",
+   "addr": "0x8017",
+   "bytes": "7d3dcb07e60e",
+   "mask": "ffffffffffff",
+   "note": "the shared XOR mover (22 callers, and the hero routine local.hero.draw falls into it): draws the graphic DE at the place HL (L = x pixel, H = y line) C rows of 2 bytes, and in the alternate set the graphic DE' at HL' C' rows, row by row interleaved through plotter.write and local.plotter.erase; either side may have 0 rows. Patched: LD A,L / DEC A / RLC A -> JP e_mv / NOP"
+  },
+  {
+   "name": "local.mover.body",
+   "addr": "0x801B",
+   "bytes": "e60efe0e2002",
+   "mask": "ffffffffffff",
+   "note": "the mover after its first three instructions (AND 14 / CP 14 / JR NZ): e_mv's own CALL continues here with the displaced instructions done, so the mover's RET comes back to the hook. Not patched"
+  },
+  {
+   "name": "local.mover.exit",
+   "addr": "0x8050",
+   "bytes": "d979a720f4c9",
+   "mask": "ffffffffffff",
+   "note": "EXX / LD A,C / AND A / JR NZ / RET: the mover's only RET, after the last row of both sides. Not patched"
+  },
+  {
+   "name": "local.hero.draw",
+   "addr": "0x7FFF",
+   "bytes": "cdaa84cdf780",
+   "mask": "ffffffffffff",
+   "note": "the hero (36 callers and one JP): CALL local.hero.keep (the last frame to local.hero.old, local.hero.frame cleared) / CALL local.hero.compose (three parts XORed into local.hero.frame, mirrored by flag), then sets local.hero.frame at (local.hero.place) and local.hero.old at (local.hero.oldplace), 24 rows each, and falls into local.mover.entry. Not patched"
+  },
+  {
+   "name": "local.hero.keep",
+   "addr": "0x84AA",
+   "bytes": "013000116684",
+   "mask": "ffffffffffff",
+   "note": "LD BC,48 / LD DE,local.hero.old / LDIR, then the 48-byte frame cleared. Not patched"
+  },
+  {
+   "name": "local.hero.compose",
+   "addr": "0x80F7",
+   "bytes": "3a9d846f2600",
+   "mask": "ffffffffffff",
+   "note": "XORs three 32-byte parts into local.hero.frame (tables at 0xABE0, 0xA7F8, 0xAFC8 by index), then mirrors it or waits (0x84D3, a delay of BC = 1000). Not patched"
+  },
+  {"name": "local.hero.frame", "kind": "value", "value": "0x8436", "note": "the hero's new 16 x 24 frame (2 bytes a row), the graphic local.hero.draw hands the mover"},
+  {"name": "local.hero.old", "kind": "value", "value": "0x8466", "note": "the hero's last frame, the graphic the mover XORs off"},
+  {"name": "local.hero.place", "kind": "value", "value": "0x8496", "note": "the hero's new place: L = x pixel, H = y line"},
+  {"name": "local.hero.oldplace", "kind": "value", "value": "0x8498", "note": "the hero's last place (every caller copies local.hero.place here before moving him)"},
+  {
+   "name": "local.screen.addr",
+   "addr": "0x8056",
+   "bytes": "7d0f0f0fe61f",
+   "mask": "ffffffffffff",
+   "note": "(L = x, H = y) -> the screen byte address in HL. Used by the mover and by 15 other routines (games/sir_fred.md, Sites). Not patched"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0x809D",
+   "bytes": "ae772c7aae77",
+   "mask": "ffffffffffff",
+   "note": "the mover's draw side, 3-byte rows: XOR (HL) / LD (HL),A / INC L / LD A,D / XOR (HL) / LD (HL),A (the 2-byte rows store at 0x8079 / 0x807D). Not patched: the ULA keeps every XOR"
+  },
+  {
+   "name": "local.plotter.erase",
+   "addr": "0x80E1",
+   "bytes": "ae772c7aae77",
+   "mask": "ffffffffffff",
+   "note": "the mover's alternate side, 3-byte rows, the same stores (2-byte rows at 0x80BD / 0x80C1). Not patched"
+  },
+  {
+   "name": "local.room.clear",
+   "addr": "0x73F7",
+   "bytes": "210058360011",
+   "mask": "ffffffffffff",
+   "note": "LD HL,attributes / LD (HL),0 / LD DE / LD BC,0x027F / LDIR: blacks out the play area's colours before a room is drawn (callers 0x7254 in local.room.setup, 0x6603). The room draw then overwrites every figure without the mover. Patched: LD HL,attributes -> JP e_clr (every sprite hidden, the figure list emptied)"
+  },
+  {
+   "name": "local.room.clear_body",
+   "addr": "0x73FA",
+   "bytes": "360011015801",
+   "mask": "ffffffffffff",
+   "note": "LD (HL),0 onward: e_clr resumes here with HL set as the displaced instruction sets it. Not patched"
+  },
+  {
+   "name": "local.room.setup",
+   "addr": "0x7236",
+   "bytes": "dd21d0f9af32",
+   "mask": "ffffffffffff",
+   "note": "room set-up (callers 0x5D36, 0xE6B8): CALL local.room.clear, then the room draw 0x699D (tiles by local.tile.print). Not patched"
+  },
+  {
+   "name": "local.tile.print",
+   "addr": "0x6CF0",
+   "bytes": "ed5b7f69eb29",
+   "mask": "ffffffffffff",
+   "note": "8 x 8 room tiles by overwrite (store 0x6D05). Not patched: scenery stays on the ULA"
+  },
+  {
+   "name": "local.rope.plot",
+   "addr": "0x8967",
+   "bytes": "cbefae77cdaa",
+   "mask": "ffffffffffff",
+   "note": "the point line (rope) XORs single pixels (0x896A, 0x8972). Not patched: an effect, as the original"
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0x6C8A",
+   "bytes": "dde5dd4604dd",
+   "mask": "ffffffffffff",
+   "note": "attribute-only writer (no pixel store). Not patched"
+  }
+ ]
+}

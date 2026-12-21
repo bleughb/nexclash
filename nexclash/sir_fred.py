@@ -1,0 +1,665 @@
+"""Sir Fred (Made in Spain, 1986, 48K) - engine 'sir_fred': every figure a hardware sprite over the game's own XOR
+pixels (patch.xor-overlay-keep-ula), solid inside a 1-pixel paper-colour outline from its shape (the shared NXC option
+`No figure outlines` turns the outline off). Facts and decisions: games/sir_fred.md; hooks: asm/sir_fred_hooks.asm;
+sites: docs/sites/sir_fred.json.
+
+One routine moves every figure, the hero included (local.mover.entry, 22 callers, local.hero.draw falls into it): it
+XORs the graphic DE on at HL (C rows of 2 bytes) and the graphic DE' off at HL' (C' rows). The hook keys each side by
+(place, rows, image bytes): a side whose key is shown takes that figure out, any other side puts one in (the XOR
+toggles the same way). The room clear (local.room.clear) hides every sprite: the room draw after it overwrites every
+figure without the mover. The ULA keeps the game's own pixels and colours.
+"""
+import collections
+import os
+
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, sitetable, tailplace, visiblecheck
+
+GAME = 'sir_fred'
+T = sitetable.load(GAME)
+S = T.site
+MOVER, BODY, CLEAR = S('local.mover.entry'), S('local.mover.body'), S('local.room.clear')
+CLEAR_BODY = S('local.room.clear_body')
+ATTR0 = hwaddr.ATTR
+ROM_ORG = 0x386E                # not-address: the alt ROM image's free span starts here
+ALT_PAGE = 24                   # not-address: Next page of alt ROM image 1 (0x2000-0x3FFF)
+SPAGE = 25                      # not-address: Next page of the hooks' state (the asm's SPAGE)
+NR_SLOT6 = hwaddr.NR_MMU0 + 6   # not-address: the MMU slot a hook maps the state into
+SLOT6 = 6 * 0x2000              # not-address: the first address of MMU slot 6 (8K slots)
+PCODE = 0x0C00                  # not-address: offset of the page's code in the state page (the asm's PCODE - ST)
+NLIVE, MAXROWS = 8, 24          # not-address: figures with sprites, tallest side (the asm's)
+PATBYTES = 128 * 128            # not-address: sprite pattern memory (128 4-bit patterns of 128 bytes)
+TOPBIT = 1 << 15                # not-address: the left pixel of a 2-byte row
+RSP, RPC, RT = 12, 24, 25       # not-address: simulator register indexes
+CMP = hooklib.CMP               # every register but R (the game never reads R), T, MEMPTR
+DEAD = 96                       # not-address: stack bytes below SP the hooks use (calls and pushes)
+# patched site: (hook symbol, length, kind)
+HK = {MOVER: ('e_mv', 4, 'mover'), CLEAR: ('e_clr', 3, 'clear')}
+SITE_NAMES = {MOVER: 'local.mover.entry', CLEAR: 'local.room.clear'}
+INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
+COLOUR_NOTE = ('every figure: ink = the ink of the colour cell under its middle when it appears (BRIGHT kept), outline '
+               '= that cell\'s paper (agent choice, provisional)')
+
+
+def load_profile():
+    return enginekit.load_profile(GAME)
+
+
+def is_sir_fred(snap):
+    """The unpatched game's bytes at every named site (machine included), in a SkoolKit snapshot or a z80tonex one."""
+    if getattr(snap, 'machine', None) is None and hasattr(snap, 'banks'):
+        if getattr(snap, 'is128', False):
+            return False
+        from types import SimpleNamespace
+        snap = SimpleNamespace(machine='48K', memory=bytes(hwaddr.BANK_SIZE) + bytes(snap.banks[5]) + bytes(snap.banks[2])
+                               + bytes(snap.banks[0]))
+    return T.accepts(snap)
+
+
+class Patch:
+    name = 'Sir Fred figures -> hardware sprites over the XOR figures (alt ROM, state page, outline option)'
+    uses_printer_buffer = False
+    hook_page_data = b''
+    setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside game memory
+
+    def __init__(self, prof=None, rom_code=None, page_code=None, outline=True):
+        from .build import rom48
+        self.prof = prof or load_profile()
+        h = self.prof['hooks']
+        self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
+        code = bytearray(rom_code or bytes.fromhex(h['rom']))
+        if not outline:
+            code[self.syms['v_outl'] - ROM_ORG] = 0
+        self.rom_code = bytes(code)
+        self.page_code = page_code or bytes.fromhex(h['page'])
+        self.stub_extra = bytes.fromhex(h['setup'])
+        self.tail_addr = None
+        self.regblock = ROM_ORG + len(self.rom_code)
+        if self.regblock + 20 > 0x3D00:
+            raise ValueError('ROM hooks too long')
+        if PCODE + len(self.page_code) > 0x1000 + 0x0400:
+            raise ValueError('state page code too long')
+        self.slot1 = (ALT_PAGE, self.regblock)
+        self.altrom = (ROM_ORG, self.regblock + 20)
+        rom = rom48()
+        if any(b != 0xFF for b in rom[ROM_ORG:self.regblock + 20]):
+            raise ValueError('alt ROM hook range is not free ($FF) in the 48K ROM')
+        page = bytearray(rom[0x2000:hwaddr.BANK_SIZE])
+        page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
+        self.page = bytes(page)
+        st = bytearray(0x2000)
+        st[PCODE:PCODE + len(self.page_code)] = self.page_code
+        self.state0 = bytes(st)
+        self.sites = []
+        for a, (sym, n, _k) in HK.items():
+            old = T.expected(SITE_NAMES[a])[:n]
+            self.sites.append((a, old, (b'\xc3' + self.syms[sym].to_bytes(2, 'little')).ljust(n, b'\0')))
+        self.extra_banks = {}
+
+    def apply(self, snap):
+        if not is_sir_fred(snap):
+            raise ValueError('Not the supported Sir Fred snapshot')
+        ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
+        n = hwaddr.BANK_SIZE
+        for a, old, new in self.sites:
+            cur = bytes(ram[a - n:a - n + len(old)])
+            if cur != old:
+                raise ValueError('unexpected code at %04X (%s, expected %s)' % (a, cur.hex(), old.hex()))
+        for a, old, new in self.sites:
+            ram[a - n:a - n + len(new)] = new
+        snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:n]), bytes(ram[n:2 * n]), bytes(ram[2 * n:])
+        self.info = tailplace.place(self, snap)
+        self.extra_banks = {ALT_PAGE // 2: self.page + self.state0}    # page 25: the state, its code, the rest empty
+
+
+def build(z80, out, name, say=print):
+    import hashlib
+    import json
+    from . import z80tonex as zt
+    md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
+    plain = os.path.join(out, name + '.nex')
+    pp = tailplace.PlainAltrom()
+    zt.convert(z80, plain, None, True, quiet=True, patch=pp)
+    bad = tailplace.boot_check(plain, z80, pp)
+    say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
+    patch = Patch()
+    spr = os.path.join(out, name + '_sprites.nex')
+    zt.convert(z80, spr, None, True, quiet=True, patch=patch)
+    bad2 = tailplace.boot_check(spr, z80, patch)
+    say(tailplace.line(patch.info))
+    say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
+    offp = Patch(outline=False)
+    offf = os.path.join(out, name + '_nooutline.nex')
+    zt.convert(z80, offf, None, True, quiet=True, patch=offp)
+    b0, b1 = open(spr, 'rb').read(), open(offf, 'rb').read()
+    ndiff = sum(1 for x, y in zip(b0, b1) if x != y) if len(b0) == len(b1) else -1
+    say('Toggle    : "%s" %s  %s  %s' % (figoutline.MENU, os.path.basename(offf), md5(offf),
+                                         'the base with 1 byte changed (the option byte)' if ndiff == 1 else
+                                         'NOT one byte from the base (%d)' % ndiff))
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        json.dump(dict(default=os.path.basename(spr), plain=os.path.basename(plain), colours={},
+                       toggles=figoutline.toggle(os.path.basename(offf)), other=[]), f, indent=1)
+    return not bad and not bad2 and ndiff == 1, patch
+
+
+# ---------------------------------------------------------------------------------------------
+# The build's Next side, as the verify models it
+# ---------------------------------------------------------------------------------------------
+class NextState:
+    def __init__(self, patch, speed=0):
+        self.nr = {hwaddr.NR_TURBO: speed, NR_SLOT6: 0}
+        self.attr = [[0, 0, 0, 0, 0] for _ in range(128)]
+        self.pat = bytearray(PATBYTES)
+        self.patp = 0
+        self.sel = 0
+        self.spi = self.spb = 0         # the attribute port's sprite and byte
+        self.ports = []
+        self.page = bytearray(patch.state0)
+
+    def copy(self, patch):
+        n = NextState(patch)
+        n.nr, n.attr, n.pat, n.page = dict(self.nr), [list(a) for a in self.attr], bytearray(self.pat), bytearray(self.page)
+        n.patp, n.spi, n.spb = self.patp, self.spi, self.spb
+        return n
+
+    def nextreg(self, reg, val):
+        self.nr[reg] = val
+        if 0x35 <= reg <= 0x39:
+            self.attr[self.nr.get(0x34, 0) & 0x7F][reg - 0x35] = val
+
+    def port(self, port, val):
+        if port & 0xFF == 0x5B:
+            self.pat[self.patp % PATBYTES] = val
+            self.patp += 1
+        elif port & 0xFF == 0x57:               # sprite attributes: 4 bytes, a 5th when attribute 3 bit 6 is set
+            a = self.attr[self.spi & 0x7F]
+            a[self.spb] = val
+            self.spb += 1
+            if self.spb == 4 and not a[3] & 0x40:
+                a[4] = 0
+                self.spb = 5
+            if self.spb == 5:
+                self.spi, self.spb = (self.spi + 1) & 0x7F, 0
+        elif port == hwaddr.PORT_SPRITE_SLOT:
+            self.patp = (val & 0x3F) * 256 + (128 if val & 0x80 else 0)
+            self.spi, self.spb = val & 0x7F, 0
+        elif port == hwaddr.PORT_NEXT_REG_SELECT:
+            self.sel = val
+        else:
+            self.ports.append((port & 0xFF, val))
+
+    def layer(self):
+        """The sprite layer: {(x, y): (palette offset, index)} in ULA coordinates (not clipped), a higher sprite in
+        front; and the shown sprites from 32 up."""
+        out = {}
+        high = 0
+        for i in range(128):
+            a0, a1, a2, a3, a4 = self.attr[i]
+            if not a3 & 0x80:
+                continue
+            if i >= 4 * NLIVE:
+                high += 1
+            if not (a3 & 0x40 and a4 & 0x80):
+                out[('not 4-bit', i)] = 1
+                continue
+            x = a0 + (a2 & 1) * 256 - 32
+            y = a1 + (a4 & 1) * 256 - 32
+            base = (a3 & 0x3F) * 256 + (128 if a4 & 0x40 else 0)
+            for j in range(16):
+                for k in range(8):
+                    b = self.pat[base + j * 8 + k]
+                    if b >> 4:
+                        out[(x + 2 * k, y + j)] = (a2 >> 4, b >> 4)
+                    if b & 15:
+                        out[(x + 2 * k + 1, y + j)] = (a2 >> 4, b & 15)
+        return out, high
+
+
+class Model:
+    """The figures the build shows, as the XOR toggles them (independent of the hooks' cache and sprite order)."""
+
+    def __init__(self):
+        self.live = []                  # [x, y, rows, image, palette offset, paper, leaving]
+        self.overflow = self.big = 0
+
+    def copy(self):
+        m = Model()
+        m.live = [list(e) for e in self.live]
+        return m
+
+    def side(self, get, x, y, rows, de):
+        if not rows:
+            return None
+        if rows > MAXROWS:
+            self.big += 1
+            return None
+        return (x, y, rows, bytes(get((de + i) & 0xFFFF) for i in range(2 * rows)))
+
+    def cell(self, get, x, y, rows):
+        cx = ((x + 8) & 0xFF) >> 3
+        r = y + rows // 2
+        if r >= 192:
+            r = 191
+        return get(ATTR0 + (r & 0xF8) * 4 + cx)
+
+    def tog(self, get, s):
+        if s is None or not any(s[3]):
+            return
+        for e in self.live:
+            if not e[6] and tuple(e[:4]) == s:
+                e[6] = True
+                return
+        if len(self.live) >= NLIVE:
+            self.overflow += 1
+            return
+        a = self.cell(get, s[0], s[1], s[2])
+        self.live.append([s[0], s[1], s[2], s[3], (a & 7) + (8 if a & 0x40 else 0), (a >> 3) & 7, False])
+
+    def mover(self, get, R):
+        """At the mover's entry (registers R): both sides toggle; -> True when the call changes nothing."""
+        n = self.side(get, R[7], R[6], R[3], R[5] | R[4] << 8)
+        o = self.side(get, R[23], R[22], R[19], R[21] | R[20] << 8)
+        if n is not None and n == o:
+            return True
+        self.tog(get, n)
+        self.tog(get, o)
+        self.live = [e for e in self.live if not e[6]]
+        return False
+
+    def expected(self, outline=True):
+        out = {}
+        for x, y, rows, img, pal, paper, _l in self.live:
+            fig = set()
+            for r in range(rows):
+                w = img[2 * r] << 8 | img[2 * r + 1]
+                for c in range(16):
+                    if w & (TOPBIT >> c):
+                        fig.add((x + c, y + r))
+            if outline:
+                for p in figoutline.outline(fig):
+                    out[p] = (pal, 8 + paper)
+            for p in fig:
+                out[p] = (pal, 1)
+        return out
+
+
+class _Ports:
+    def __init__(self, ns=None, ports=None):
+        self.ns, self.ports = ns, ports
+
+    def read_port(self, regs, port):
+        if self.ns is not None and port == hwaddr.PORT_NEXT_REG_DATA:
+            return self.ns.nr.get(self.ns.sel, 0)
+        return 0xFF
+
+    def write_port(self, regs, port, value, *x):
+        if self.ns is not None:
+            self.ns.port(port, value)
+        else:
+            self.ports.append((port & 0xFF, value))
+
+
+class _Ov:
+    """64K view of the live memory; writes stay in ov."""
+
+    def __init__(self, get):
+        self.get, self.ov = get, {}
+
+    def __getitem__(self, a):
+        v = self.ov.get(a)
+        return self.get(a) if v is None else v
+
+    def __setitem__(self, a, v):
+        if a >= hwaddr.BANK_SIZE:
+            self.ov[a] = v
+
+    def __len__(self):
+        return 65536
+
+
+class _OvP(_Ov):
+    """The build: alt ROM below 0x4000, sites patched, slot 6 = the state page while mapped."""
+
+    def __init__(self, get, alt, psite, ns):
+        _Ov.__init__(self, get)
+        self.alt, self.psite, self.ns = alt, psite, ns
+        self.romw = 0
+
+    def _mapped(self, a):
+        return SLOT6 <= a < SLOT6 + 0x2000 and self.ns.nr.get(NR_SLOT6) == SPAGE
+
+    def __getitem__(self, a):
+        if a < hwaddr.BANK_SIZE:
+            return self.alt[a]
+        if self._mapped(a):
+            return self.ns.page[a - SLOT6]
+        v = self.ov.get(a)
+        if v is not None:
+            return v
+        v = self.psite.get(a)
+        if v is not None:
+            return v
+        return self.get(a)
+
+    def __setitem__(self, a, v):
+        if a < hwaddr.BANK_SIZE:
+            self.romw += 1
+        elif self._mapped(a):
+            self.ns.page[a - SLOT6] = v
+        else:
+            self.ov[a] = v
+
+
+def _alt(patch):
+    from .build import rom48
+    alt = bytearray(rom48())
+    alt[0x2000:hwaddr.BANK_SIZE] = patch.page
+    return alt
+
+
+def _rw():
+    from .sk import _rw_simulator
+    return _rw_simulator()
+
+
+def _run(sim, stop, limit=3000000):
+    """Run to stop = (pc, sp or None)."""
+    R, ops, mem = sim.registers, sim.opcodes, sim.memory
+    pc, sp = stop
+    n = 0
+    while R[RPC] != pc or (sp is not None and R[RSP] != sp):
+        ops[mem[R[RPC]]]()
+        n += 1
+        if n > limit:
+            return False
+    return True
+
+
+def _lit(get, x, y):
+    if not (0 <= x < 256 and 0 <= y < 192):
+        return False
+    a = hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x >> 3
+    return bool(get(a) & (0x80 >> (x & 7)))
+
+
+def event(patch, pc, get, R, ns, model, alt, psite, outline=True):
+    """Both machines from the same state to the same resume point; the model toggled; the sprite layer compared.
+    -> (failures, kind, added T, (cells checked, cells with an uncovered figure pixel, original cells lit))."""
+    from .simpool import machine
+    from .z80n import install
+    Sim = _rw()
+    sym, n, kind = HK[pc]
+    if kind == 'mover':
+        stop = (get(R[RSP]) | get((R[RSP] + 1) & 0xFFFF) << 8, (R[RSP] + 2) & 0xFFFF)
+    else:
+        stop = (CLEAR_BODY, None)
+    fl = []
+    ports = []
+    o = _Ov(get)
+    so = machine(Sim, o, list(R), 'o')
+    so.set_tracer(_Ports(ports=ports))
+    if not _run(so, stop):
+        fl.append('original did not reach the resume point')
+    p = _OvP(get, alt, psite, ns)
+    sp = machine(Sim, p, list(R), 'p')
+    install(sp, ns.nextreg)
+    sp.set_tracer(_Ports(ns=ns))
+    speed = ns.nr.get(hwaddr.NR_TURBO, 0)
+    try:
+        reached = _run(sp, stop)
+    except Exception as x:                     # a broken hook running away (a negative control)
+        return fl + ['hook crashed: %s' % str(x)[:80]], kind, 0, (0, 0, 0)
+    if not reached:
+        return fl + ['hook did not reach the resume point'], kind, 0, (0, 0, 0)
+    for i in CMP:
+        if so.registers[i] != sp.registers[i]:
+            fl.append('register %d: original %02X, patched %02X' % (i, so.registers[i], sp.registers[i]))
+    if p.romw:
+        fl.append('hook wrote the ROM')
+    if ns.nr.get(hwaddr.NR_TURBO, 0) != speed:
+        fl.append('speed not restored: entered at %d, left at %d' % (speed, ns.nr.get(hwaddr.NR_TURBO, 0)))
+    if ns.nr.get(NR_SLOT6) != 0:
+        fl.append('slot 6 left mapped to page %d' % ns.nr.get(NR_SLOT6))
+    if ports != ns.ports:
+        fl.append('port writes differ %s %s' % (ports[:3], ns.ports[:3]))
+    del ns.ports[:]
+    top = sp.registers[RSP]
+    for a in set(o.ov) | set(p.ov):
+        if top - 128 <= a < top:                # below SP at the resume point: dead stack (both machines' calls)
+            if a not in o.ov and top - a > DEAD:
+                fl.append('stack used %d bytes below SP' % (top - a))
+            continue
+        if o.ov.get(a, get(a)) != p.ov.get(a, get(a)):
+            fl.append('memory %04X: original %02X, patched %02X (SP %04X)' % (a, o.ov.get(a, get(a)), p.ov.get(a, get(a)), top))
+            break
+    if kind == 'mover':
+        model.mover(get, R)
+    else:
+        model.live = []
+    lay, high = ns.layer()
+    exp = model.expected(outline)
+    if high:
+        fl.append('%d sprites from %d up shown' % (high, 4 * NLIVE))
+    if lay != exp:
+        extra = sum(1 for k in lay if k not in exp)
+        miss = sum(1 for k in exp if k not in lay)
+        fl.append('sprite layer differs from the figures (%d extra, %d missing, %d other colour)' % (
+            extra, miss, sum(1 for k in exp if k in lay and lay[k] != exp[k])))
+    cells, uncov, lit = set(), set(), set()
+    after = lambda a: o.ov.get(a, get(a))
+    for x, y, rows, img, _p, _q, _l in model.live:
+        for r in range(rows):
+            w = img[2 * r] << 8 | img[2 * r + 1]
+            for c in range(16):
+                if w & (TOPBIT >> c):
+                    q = (x + c, y + r)
+                    if not (0 <= q[0] < 256 and 0 <= q[1] < 192):
+                        continue
+                    cl = (q[0] >> 3, q[1] >> 3)
+                    cells.add(cl)
+                    if _lit(after, *q):
+                        lit.add(cl)
+                        if q not in lay:
+                            uncov.add(cl)
+    return fl, kind, sp.registers[RT] - so.registers[RT], (len(cells), len(uncov), len(lit))
+
+
+def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
+    """Replay the RZX on the original; at every hook site run the original and the patched code to the same point
+    and compare registers, memory, speed, slot 6 and ports; after each, the sprite layer against the figures the
+    XOR shows (the model). -> (Counter, examples, states)."""
+    from .simrun import play_rzx
+    c = collections.Counter()
+    ex = collections.defaultdict(list)
+    states = []
+    alt = _alt(patch)
+    psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
+
+    class H:
+        def __init__(h):
+            h.sim = None
+            h.frame = 0
+            h.pace = {}
+            h.ft = h.fn = 0
+            h.worst = (0, 0, 0)
+
+        def get(h, a):
+            m = h.sim.memory
+            a &= 0xFFFF
+            return m.m[a] if hasattr(m, 'm') else m[a]
+
+        def on_sim(h, sim):
+            h.sim = sim
+            c['segments'] += 1
+            h.ns = NextState(patch)
+            h.model = Model()
+
+        def on_desync(h, *a):
+            h.fail('replay desynchronised', a[:2])
+
+        def fail(h, k, info=()):
+            c[k + '!'] += 1
+            if len(ex[k]) < 5:
+                ex[k].append((h.frame,) + tuple(info))
+
+        def on_frame(h, n):
+            h.frame = n
+            c['frames'] += 1
+            if h.ft > h.worst[0]:
+                h.worst = (h.ft, n, h.fn)
+            h.ft = h.fn = 0
+            if progress and n % 1000 == 0:
+                progress(n, c)
+
+        def before(h, pc):
+            prev, h.prev = getattr(h, 'prev', None), pc
+            if pc in INTER_SITE and prev not in (pc - 1, pc - 2, pc - 3):
+                h.fail('jump into a patched instruction', (pc,))
+            if pc not in HK:
+                return
+            R = h.sim.registers
+            kind = HK[pc][2]
+            c[kind] += 1
+            if collect and sum(1 for s in states if s[0] == kind) < collect and (kind == 'clear' or h.model.live):
+                states.append((kind, pc, list(R), bytearray(h.get(a) for a in range(65536)), h.ns.copy(patch),
+                               h.model.copy()))
+            fl, kind, t, vc = event(patch, pc, h.get, R, h.ns, h.model, alt, psite, outline)
+            c['hook T ' + kind] += t
+            c['visible colour cells checked'] += vc[0]
+            c['cells with a figure pixel not covered'] += vc[1]
+            c['cells with the figure lit on the ULA (original)'] += vc[2]
+            c['figures shown (sum over hooks)'] += len(h.model.live)
+            c['sprite pixels compared'] += len(h.model.expected(outline))
+            pk = h.pace.setdefault(kind, dict(calls=0, t=0, worst=0))
+            pk['calls'] += 1
+            pk['t'] += t
+            pk['worst'] = max(pk['worst'], t)
+            h.ft += t
+            h.fn += 1
+            for k in fl:
+                h.fail('%s: %s' % (kind, k))
+
+    hk = H()
+    play_rzx(rzx_path, hk, stop=stop)
+    c['figures beyond the sprite set'] = getattr(getattr(hk, 'model', None), 'overflow', 0)
+    c['sides taller than the sprite set'] = getattr(getattr(hk, 'model', None), 'big', 0)
+    patch.pace = dict(frames=c['frames'], per=hk.pace, worst=hk.worst)
+    if not c['sprite pixels compared']:
+        hk.fail('no figure shown: nothing verified')
+    return c, ex, states
+
+
+def unit_tests(patch, states, outline=True):
+    """Every captured hook state again at all four CPU speeds, from the replay's state (its sprites, patterns, cache
+    and list) and from an empty one (nothing shown, empty cache: every figure built). -> Counter, failures end in FAIL!"""
+    c = collections.Counter()
+    alt = _alt(patch)
+    psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
+    shown = next(((ns0, m0) for k, _p, _R, _m, ns0, m0 in states if k == 'mover' and m0.live), None)
+    for kind, pc, R, mem, ns0, m0 in states:
+        if kind == 'clear' and shown:           # a clear with figures shown (the state of a mover case; the clear
+            ns0, m0 = shown                     # reads no game memory)
+        for speed in hooklib.CLOCKS:
+            for fresh in (False, True):
+                get = mem.__getitem__
+                ns = NextState(patch, speed) if fresh else ns0.copy(patch)
+                ns.nr[hwaddr.NR_TURBO] = speed
+                model = Model() if fresh else m0.copy()
+                fl, _k, _t, _v = event(patch, pc, get, R, ns, model, alt, psite, outline)
+                c['%s cases' % kind] += 1
+                if fl:
+                    c['%s: %s FAIL!' % (kind, fl[0])] += 1
+    return c
+
+
+NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by the verify or the unit cases
+    ('a shown figure never matched (never taken out)', 'neg_find', b'\x18'),
+    ('the outline missing', 'v_outl', b'\0'),
+    ('the room clear leaves the list', 'neg_clr', b'\0\0\0'),
+    ('left pixel of each pair lost', 'neg_pix', b'\x3e\x00'),
+    ('speed left at 28 MHz', 'neg_spd', b'\xf1\0\0\0'),
+    ('palette offset from the paper bits', 'neg_ink', b'\xe6\x38'),
+    ('the cache ignores the image bytes', 'neg_cache', b'\0\0'),
+)
+
+
+def negative_patches(patch):
+    out = []
+    for name, sym, new in NEGATIVES:
+        a = patch.syms[sym]
+        rom, page = bytearray(patch.rom_code), bytearray(patch.page_code)
+        if a >= SLOT6:
+            off = a - SLOT6 - PCODE
+            page[off:off + len(new)] = new
+        else:
+            off = a - ROM_ORG
+            rom[off:off + len(new)] = new
+        out.append((name, Patch(patch.prof, bytes(rom), bytes(page))))
+    return out
+
+
+def pace_lines(patch):
+    """The per-hook numbers of the last verify (T counted at the hook's clock: 28 MHz inside, so about 1/8 of it in
+    3.5 MHz time; the mover's own rows are the original's)."""
+    P = getattr(patch, 'pace', None)
+    if not P:
+        return []
+    n = max(1, P['frames'])
+    out = ['%s: %d calls, %.3f a frame, mean %.0f T added a call at 28 MHz (worst %d)' % (
+        k, v['calls'], v['calls'] / n, v['t'] / max(1, v['calls']), v['worst']) for k, v in sorted(P['per'].items())]
+    tot = sum(v['t'] for v in P['per'].values())
+    out.append('mean: %.0f T at 28 MHz added a frame (about %.0f T at 3.5 MHz, pace %.3f)' % (
+        tot / n, tot / n / 8, 69888 / (69888 + tot / n / 8)))
+    w = P['worst']
+    out.append('worst frame (%d): %d T at 28 MHz added by %d hook calls (about %d T at 3.5 MHz of 69888, pace %.3f)' % (
+        w[1], w[0], w[2], w[0] // 8, 69888 / (69888 + w[0] / 8)))
+    return out
+
+
+def auto(a, z80, name, out, say):
+    say('Game      : %s' % name)
+    say('Engine    : %s (mover hook: each XOR figure a sprite over the pixels, room clear hides all)' % GAME)
+    ok, patch = build(z80, out, name, say)
+    say('Colours   : %s' % COLOUR_NOTE)
+    for r in list(a.rzx or []):
+        quick = getattr(a, 'quick', None)
+        c, ex, states = verify(patch, r, stop=quick, collect=6)
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        u = unit_tests(patch, states)
+        fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
+        if not u:
+            fails['no unit case captured'] = 1
+        offp = Patch(outline=False)
+        co = verify(offp, r, stop=min(quick or 1500, 1500), outline=False)[0]
+        fails.update({'no outline: ' + k: v for k, v in co.items() if k.endswith('!')})
+        outcomes = {}
+        for nm, q in negative_patches(patch):
+            nc = verify(q, r, stop=min(quick or 1500, 1500))[0]
+            nu = unit_tests(q, states)
+            outcomes[nm] = any(k.endswith('!') for k in nc) or any(k.endswith('FAIL!') for k in nu)
+        runchecks.negatives(runchecks.RUN, outcomes)
+        missed = [k for k, v in outcomes.items() if not v]
+        if missed:
+            fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
+        say('Units     : %s; negative controls: %d of %d caught' % (
+            ', '.join('%s %d' % (k, v) for k, v in sorted(u.items())), len(outcomes) - len(missed), len(outcomes)))
+        ok = ok and not fails
+        say('Verify    : %s  %d frames, %d segments, %d mover hooks, %d room clears, %d figures shown (sum), '
+            '%d sprite pixels, no-outline build %d frames -> %s' % (
+                os.path.basename(str(r)), c['frames'], c['segments'], c['mover'], c['clear'],
+                c['figures shown (sum over hooks)'], c['sprite pixels compared'], co['frames'],
+                'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        for ln in pace_lines(patch):
+            say('Pace      : ' + ln)
+        say('Figures   : beyond the sprite set %d, sides taller than it %d' % (
+            c['figures beyond the sprite set'], c['sides taller than the sprite set']))
+        method = ('at every hook exit, the colour cells under each shown figure\'s pixels: lit on the ULA in the '
+                  'original, and lit with no opaque sprite pixel over them in the build')
+        say('Colours   : method: %s; %d cells checked, %d with a figure pixel not covered, %d lit in the original' % (
+            method, c['visible colour cells checked'], c['cells with a figure pixel not covered'],
+            c['cells with the figure lit on the ULA (original)']))
+        visiblecheck.report(runchecks.RUN, method, c['visible colour cells checked'],
+                            c['cells with a figure pixel not covered'], c['cells with the figure lit on the ULA (original)'])
+        for k, v in ex.items():
+            say('            %s: %s' % (k, str(v)[:220]))
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok

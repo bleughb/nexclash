@@ -1,15 +1,15 @@
 # Sir Fred (48K, platform adventure, knight in a castle)
 
 ## Next session
-Stage: A1 (design) done in bulk mode, B1 (build) next. Inputs: sir_fred.z80 (md5 91ae51b6), sir_fred.rzx (md5 09bb6d25, 21576 frames, first 15000 surveyed), TZX 53a61596. Start with: A1 design page.
+Stage: B1 (build) done in bulk mode (engine sir_fred, quick window 2000 frames verified), B2 (whole recording, pace, look) next. Inputs: sir_fred.z80 (md5 91ae51b6), sir_fred.rzx (md5 09bb6d25, 21576 frames, first 15000 surveyed), TZX 53a61596. Start with: A1 design page.
 
 ## Snapshot and start (0b)
 48K, PC 0x003A (ROM IM 1 handler), IM 1, DI, SP 0xFFE9, border 0. The snapshot alone gives no start-up tail place (SP in the paged top 16K; the printer buffer 0x5B00 is read before written). `nexclash.py convert GAME.z80 --rzx RECORDING` finds one from the recording's access scan: tail at 0x6147 (128 bytes no instruction read or wrote over the 21576 frames), 0x5B00-0x5BFF kept (116 bytes the game reads there, first 0x5B0C); the plain .nex builds (A1, 2026-12-21). Risk: code the recording never ran could still touch 0x6147-0x61C6.
 
 ## Suitability and coverage (stage 0)
 Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (2 CALL sites not reached).
-- Open call 29716 -> 27786: none. attribute-only: draws no pixels. Disposition: not yet (stage B1)
-- Open call 47287 -> 27786: none. attribute-only: draws no pixels. Disposition: not yet (stage B1)
+- Open call 29716 -> 27786: none. attribute-only: draws no pixels. Disposition: fallback: the call writes colour cells only (0x6C8A has no pixel store); the hooks leave it running as the original, and the sprites take their colour from the cells it writes when a figure appears
+- Open call 47287 -> 27786: none. attribute-only: draws no pixels. Disposition: fallback: the same attribute-only writer (no pixel store), left running as the original
 - Machine-played calls: 0 (a person's recording sir_fred.rzx; machine search of 765564 frames reached none of the 2)
 - Decision: suitable
 
@@ -34,26 +34,41 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 - Figure outline: shape: the hero has no mask (0x809D and 0x80E1 XOR the graphic only), so the paper-colour surround is the 1-pixel outline from the shape (nexclash/figoutline.outline), in the paper of the cell behind; on by default with the shared `No figure outlines` NXC option (figoutline.toggle, main since #670) giving the build without it.
 - See-through: no: the XOR shows scenery inside the hero's shape and inverts it (3878 frames), the XOR-broken look; the owner's recorded words on the XOR figures of B.C. Bill (2026-12-21, "default shouldnt be see through") and standing answer item b make the hero solid inside his shape, front hides back.
 - Unconvertible: anything the hooks cannot convert stays as the original and is listed (standing answer item d).
-- Risk: the start-up tail at 0x6147 is proven only by the recording; the hero's XOR stays on the ULA, so a sprite that is one frame late shows the XOR image for that frame (the verify compares the sprite position with the 0x8496 record at each 0x7FFF call).
+- Risk (A1; B1 replaced the tail: see B1 findings): the start-up tail at 0x6147 is proven only by the recording; the hero's XOR stays on the ULA, so a sprite that is one frame late shows the XOR image for that frame (the verify compares the sprite position with the 0x8496 record at each 0x7FFF call).
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
+
+## B1 findings (build, 2026-12-21)
+- The hero is not the only moving figure. The rows 0x8083/0x80C7 belong to a shared XOR mover at 0x8017 (local.mover.entry): 22 CALL sites (0x6287 ... 0xEDC0) and 0x7FFF falling into it. Over the whole recording it runs 12467 times, at most 5 times a frame, with about 20 graphics (0x8436 the hero 3913 calls; enemies and objects at 0xB9B2, 0xF13B, 0xADC0, 0x9900 and others). Main set: graphic DE at HL (L = x pixel, H = y line), C rows of 2 bytes; alternate set: DE', HL', C'. Either side may have 0 rows. With C' = 0 the same image drawn again erases it (callers 0x70DD, 0x7138).
+- Toggle model (lesson.xor-overlay-needs-no-state): each side is keyed by (place, rows, image bytes). A side whose key is shown takes that figure out; any other side puts one in. Whole recording: 5873 erases of a shown key, 3258 redraws that cancel, 232 same image at the same place (no change), 9 erases of a key not shown (caller 0x9DA6: the XOR makes them appear).
+- Room clear: 0x73F7 (LD HL,attributes, clears the play-area colours; called from the room setup 0x7236 and from 0x6603) comes before every room draw, and the room draw overwrites figures without the mover. Without a reset there, up to 46 shown keys built up; with the reset the most shown at once is 5. B1 hooks it (local.room.clear): every sprite hidden and the list emptied.
+- The 13,331 non-figure stores on the hero's bytes found in A1: the mover's 2-byte path (0x8075/0x80B9 for shift 14, stores 0x8079/0x807D and 0x80BD/0x80C1), which the A1 probe missed; the room tiles 0x6CF0 (overwrite, after the clear); and the XOR writers 0x65E9 (8x8, 5532 stores), the rope 0x896A/0x8972 (5450) and 0x9C52/0x9C57 (16x8, 60). XOR keeps each figure's layer exact. Not XOR: 0x6759 (AND mask, 8x8 at 0x6757, 102 stores at frame 10570), the ROM PLOT/DRAW 0x2303 (365 stores from frame 21137) and ROM print 0x0BBC (16 stores at frame 21422, the end sequence). Where these overlap a shown figure, the sprite stays the figure's last image (listed for B2's whole run).
+- The 15 users of 0x8056 the recording never ran as screen writers, read: 0x65DE and 0xE7BF (8x8 XOR through 0x65E5), 0xA04F (8x8 XOR), 0x9C3F (16x8 XOR 0x9C4E); 0x664A, 0x66A3, 0x66DF, 0x6789, 0x6C97, 0x9B82, 0xE653, 0xE7FF go on to 0x9ACB (colour cells; 0xE653 and 0xE7FF store colours); 0x762C is a JP to 0x8056 (the address only); 0x6A61, 0x9B9B and the routines 0x66F6/0x6736 were not followed further (B2: watch for a figure-sized store).
+- Colour: ink of the colour cell under the figure's middle (x + 8, y + rows / 2) when it appears, BRIGHT kept; outline in that cell's paper (agent choice, provisional).
+- Start-up tail: the build uses the alt ROM tail restore (card patch.tail-restore, 53 bytes at 0x5B00 put back before the game starts), so the 0x6147 risk is gone; no game RAM holds hook code or state (alt ROM image 1 and Next page 25).
+- Speed revisit: quick window 2000 frames: mean pace 0.980 (about 1456 T at 3.5 MHz a frame); worst frame 0.834 (frame 1582, three calls that build new patterns, about 13911 T). The hooks run at 28 MHz; B2 measures the pace per game pass.
 
 ## Lessons
 - [none: nothing failed at A0, survey and machine search ran once] failed: none
 - [none: nothing new beyond the survey's shared lessons] worked: none
+- [kb lesson.every-path-to-the-plotter] failed (A1): one figure assumed from one record: the plotter rows are a shared mover with 22 callers; census the callers and graphics before naming the figures
+- [kb lesson.xor-toggle-reset-at-room-clear] worked (B1): a content-keyed toggle list (place, rows, image) follows every XOR draw, erase and cancel of a shared mover exactly, with a reset at the room clear
 
 ## Friction
-- reuse: [none: no earlier game notes read]
+- reuse: [none: only the alt-ROM stateless layout of an earlier XOR engine, no addresses or logic]
 - retries: [none: no attempt lost]
 - environment: [none: no workaround]
-- hand-rolled: [none: no missing command]
-- scratch: [none: no scratch scripts]
+- hand-rolled: [none: a throwaway recording probe listed the mover's callers, sides and graphics; not kept]
+- scratch: [none: probe scripts kept in the run folder, not in the repo]
 
 ## Technique use
-- [none: no card or probe used this stage]
+- patch.xor-overlay-keep-ula: used (B1): the game's XOR stays on the ULA, solid sprites cover it
+- patch.tail-restore: used (B1): the start-up tail at 0x5B00 put back from the alt ROM
 
 ## Lesson use
-- [none: no shared lesson read]
+- lesson.xor-overlay-needs-no-state: helped: the toggle model keyed by content
+- lesson.screen-writers-beyond-the-recording: used: the 15 unrun users of 0x8056 read
 
 ## Stage log
 - 2026-12-19 stage 0 (intake: survey, gate, notes).
 - 2026-12-21 A1 (bulk, standing answers): checkout moved to current main, design rewritten to the solid-figure defaults, plain .nex built with the recording's tail place.
+- 2026-12-21 B1 (bulk): engine sir_fred: mover hook 0x8017 (every XOR figure a sprite) and room-clear hook 0x73F7; outline option; quick window verified, 7 of 7 negative controls caught.

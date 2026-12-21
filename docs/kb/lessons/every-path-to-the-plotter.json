@@ -12,6 +12,12 @@
    "game": "games/el_capitan_trueno.md",
    "text": "The dragon energy bar is drawn by 0x8A0C through 0x82E4, past the figure hook, so it stays in the ULA.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/sir_fred.md",
+   "text": "The mover 0x8017 has 22 CALL sites and the hero routine falls into it; the hook sits at the mover entry, not in the hero routine.",
+   "quote": "22 CALL sites (0x6287 ... 0xEDC0) and 0x7FFF falling into it",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",

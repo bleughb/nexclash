@@ -26,6 +26,12 @@
    "text": "a unit scenario that fed distinct keys only passed while the table-search routine had a bug (a mismatch at byte 2 skipped one byte instead of three, so a key sharing a graphic or x with another live key was missed); it was found by the replay, not by the unit cases.",
    "quote": "a unit scenario that fed distinct keys only passed while the table-search routine had a bug (a mismatch at",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/sir_fred.md",
+   "text": "A list keyed by (place, rows, image bytes) toggled by each side of a shared XOR mover stays exact over 2000 frames of sprite-layer compares; 3258 redraws cancel, 9 erases of unshown keys appear.",
+   "quote": "each side is keyed by (place, rows, image bytes)",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",
