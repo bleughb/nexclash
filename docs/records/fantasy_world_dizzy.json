@@ -90,22 +90,22 @@
  "status": {
   "title": "Fantasy World Dizzy",
   "engine_col": "tid generic (fantasy_world_dizzy.md)",
-  "build": "1.4 test copy: rework v13 (the default, 1.3's) + v14_enhanced recoloured with the owner's painted sheets (every picture; letters and digits in the game's own colours; no record rebuilds the painting)",
+  "build": "1.5 test builds (2026-12-20, player report): reworks v15 (the default) and v15_enhanced (NEXCLASH_FWD_V15: Dizzy upside down in the upside-down world, kept beside message boxes clear of him); the painted 1.4 Enhanced colours recoloured onto v15_enhanced for the test copy",
   "software": "verified; 1.4 Enhanced in OverSpec (pace, flicker, 15-min soak, the .nxc end to end): games notes",
   "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; 1.3 checked by the owner in OverSpec 2026-11-30, good",
-  "next": "1.4 test copy, painted (2026-11-30): ~/nxc-test/Fantasy World Dizzy 1.4 test. Published: jattree/nxc 1.3 (38ea2a2). Next: the owner's look, then hardware."
+  "next": "1.5: package the .nxc (published menu, cheats, loading screen, both colour sets), the owner's look, hardware. Published: jattree/nxc 1.4 (b2edcbf)."
  },
  "checked": {
   "deps": {
    "asm/tid_layer2.asm": "a59706ef0ce59bc5",
    "docs/profiles/tid_layer2.json": "dfeca7a25fe64e84",
-   "nexclash/analyse.py": "6f5b53f1eef456ac",
-   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "590bdda8a160a46b",
    "nexclash/buildcore.py": "f3592850f826ca7c",
    "nexclash/coloursheet.py": "86e523d262f680d2",
-   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/common.py": "375e5de793040ba4",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "eaa0280d4b346ff3",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -114,19 +114,19 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "bcaf7f91068828a3",
+   "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/evidence.json": "a6c823114223e2c3",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/fwd128.py": "f95de0edbbc202a8",
-   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/fwd128.py": "cc6df3a2f672cbde",
+   "nexclash/hooklib.py": "798702101030f445",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextboot.py": "912853249d98276f",
    "nexclash/nextmodel.py": "96328f36fca9df99",
-   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
@@ -134,7 +134,7 @@
    "nexclash/rzx.py": "162b17ecb58407dd",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "f7fb56605a7818e2",
-   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sitetable.py": "2b31666f480f1b43",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/templates.json": "f7fbc6a2fc623f9e",
@@ -147,12 +147,12 @@
    "nexclash/z80tonex.py": "c417501d34ed1673",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "5220c27f1b02529f",
-   "proof": "96b6951c734f8703",
+   "recipe": "f44919939ad89ec4",
+   "proof": "983c2597a6a5a329",
    "rom": "sinclair",
    "dispatch": "12bd26c3044e181d"
   },
-  "date": "2026-12-14",
+  "date": "2026-12-20",
   "accepted": "",
   "via": "none"
  },
@@ -160,13 +160,13 @@
   "deps": {
    "asm/tid_layer2.asm": "a59706ef0ce59bc5",
    "docs/profiles/tid_layer2.json": "dfeca7a25fe64e84",
-   "nexclash/analyse.py": "6f5b53f1eef456ac",
-   "nexclash/build.py": "e632a2f1f49c8be6",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "590bdda8a160a46b",
    "nexclash/buildcore.py": "f3592850f826ca7c",
    "nexclash/coloursheet.py": "86e523d262f680d2",
-   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/common.py": "375e5de793040ba4",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "eaa0280d4b346ff3",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
    "nexclash/dizzy5.py": "77f5d59367478c11",
@@ -175,19 +175,19 @@
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "bcaf7f91068828a3",
+   "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/evidence.json": "a6c823114223e2c3",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/fwd128.py": "f95de0edbbc202a8",
-   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/fwd128.py": "cc6df3a2f672cbde",
+   "nexclash/hooklib.py": "798702101030f445",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextboot.py": "912853249d98276f",
    "nexclash/nextmodel.py": "96328f36fca9df99",
-   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
@@ -195,7 +195,7 @@
    "nexclash/rzx.py": "162b17ecb58407dd",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "f7fb56605a7818e2",
-   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/sitetable.py": "2b31666f480f1b43",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/templates.json": "f7fbc6a2fc623f9e",
@@ -208,12 +208,12 @@
    "nexclash/z80tonex.py": "c417501d34ed1673",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "5220c27f1b02529f",
-   "proof": "96b6951c734f8703",
+   "recipe": "f44919939ad89ec4",
+   "proof": "983c2597a6a5a329",
    "rom": "sinclair",
    "dispatch": "12bd26c3044e181d"
   },
-  "date": "2026-12-14",
+  "date": "2026-12-20",
   "accepted": "",
   "via": "none"
  },
@@ -326,7 +326,8 @@
      "fwd128_walk1.rzx",
      "fwd128_walk2.rzx",
      "fwd128_walk3.rzx"
-    ]
+    ],
+    "superseded": "rework v15 (1.5: the upside-down world and the message boxes)"
    },
    "outputs": {
     "plain": {
@@ -402,7 +403,8 @@
      "fwd128_walk1.rzx",
      "fwd128_walk2.rzx",
      "fwd128_walk3.rzx"
-    ]
+    ],
+    "superseded": "rework v15_enhanced (1.5: the upside-down world and the message boxes)"
    },
    "outputs": {
     "sprites": {
@@ -475,7 +477,8 @@
      "fwd128_walk1.rzx",
      "fwd128_walk2.rzx",
      "fwd128_walk3.rzx"
-    ]
+    ],
+    "superseded": "rework v15_enhanced (1.5: the upside-down world and the message boxes)"
    },
    "outputs": {
     "sprites": {
@@ -489,6 +492,146 @@
     "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
     "NEXCLASH_DIZZY_PALETTE": "source-palette.pal",
     "NEXCLASH_DIZZY_OBJECTS": "1"
+   }
+  },
+  {
+   "name": "v15",
+   "version": "1.5",
+   "snapshot": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].z80",
+   "args": [],
+   "inputs": [
+    {
+     "name": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].z80",
+     "md5": "2f84d85c52046a8b7a2ec6f2ebd415bc",
+     "path": "fantasy_world_dizzy/Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].z80"
+    },
+    {
+     "name": "fwd128_walk1.rzx",
+     "md5": "2ea8320807e3cf4be249466615a71b70",
+     "path": "fantasy_world_dizzy/fwd128_walk1.rzx"
+    },
+    {
+     "name": "fwd128_walk2.rzx",
+     "md5": "0569e9599e83d7d6dfc935e798b88771",
+     "path": "fantasy_world_dizzy/fwd128_walk2.rzx"
+    },
+    {
+     "name": "fwd128_walk3.rzx",
+     "md5": "9ac08c47f585a31db23d38964a41057b",
+     "path": "fantasy_world_dizzy/fwd128_walk3.rzx"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "decisions": {
+     "engine": "fwd128",
+     "base": "Dean's generic TID build (build.TidPatch, templates.json slot1 hooks, identify's profile)",
+     "input": "the 128K release (AY music from bank 3 in the game ISR)",
+     "strategy": "altrom: hooks at 0x386E in alt ROM image 1 (Sinclair's ROM + the hook bytes); tail at 0x5B00 and the speed latch at 0x5BFF in the printer buffer the game never touches; plot hook at 28 MHz"
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "fwd128_walk1.rzx",
+     "fwd128_walk2.rzx",
+     "fwd128_walk3.rzx"
+    ]
+   },
+   "outputs": {
+    "plain": {
+     "file": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].nex",
+     "md5": "5c664b76785e20e2d52851aa17da064e"
+    },
+    "sprites": {
+     "file": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2]_sprites.nex",
+     "md5": "4e1e882ed2d4bd213bfc4647ae96287d"
+    }
+   },
+   "proof": "3 recordings of the 128K release (the bot walks of rework v128) IDENTICAL on rework v15: 5,983 plots pixel-perfect, 5,935 erases, 12,122 ISR hide checks, 100 room wipes hiding Dizzy, 96 boxes (80 clear of his sprite box keep him, as the original; 16 over it hide him); 4 negative controls detected; clock matrix 5 hook sites x 4 clocks = 20 cases PASS, a forced 3.5 MHz exit detected; ROM paths pass. Unit cases for what no recording reaches: the game's own 0xF879 reverses the row table on 6 captured plot states and the original plotter's pixels at 9 positions each (X8 included) match the sprites, 54 plain and 54 upside down; 6 captured box states with Dizzy clear of and over the box in both worlds, 72 cases; negative control, the v1.4 hooks: 54 upside-down plots and 36 boxes clear of Dizzy caught (selftest --game fantasy_world_dizzy --verify PASSED, 2026-12-20)",
+   "note": "Player report 2026-12-20 (Jon Attree's fix): in the upside-down world (Australia, after the well: the game's 0xF879 reverses the play area rows 48-183 of its row table) Dizzy is drawn upside down by the original; the plot hook placed him upright on the ceiling. Now the four sprites follow the table, Y-mirrored. Message boxes hid Dizzy for as long as they were open, also when clear of him; now only a box that meets his sprite box hides him. NEXCLASH_FWD_V15=1 (nexclash/fwd128.py); otherwise rework v13. games/fantasy_world_dizzy.md.",
+   "env": {
+    "NEXCLASH_DIZZY_WHITE": "1",
+    "NEXCLASH_FWD_V15": "1"
+   }
+  },
+  {
+   "name": "v15_enhanced",
+   "version": "1.5",
+   "snapshot": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].z80",
+   "args": [],
+   "inputs": [
+    {
+     "name": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].z80",
+     "md5": "2f84d85c52046a8b7a2ec6f2ebd415bc",
+     "path": "fantasy_world_dizzy/Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].z80"
+    },
+    {
+     "name": "fwd128_walk1.rzx",
+     "md5": "2ea8320807e3cf4be249466615a71b70",
+     "path": "fantasy_world_dizzy/fwd128_walk1.rzx"
+    },
+    {
+     "name": "fwd128_walk2.rzx",
+     "md5": "0569e9599e83d7d6dfc935e798b88771",
+     "path": "fantasy_world_dizzy/fwd128_walk2.rzx"
+    },
+    {
+     "name": "fwd128_walk3.rzx",
+     "md5": "9ac08c47f585a31db23d38964a41057b",
+     "path": "fantasy_world_dizzy/fwd128_walk3.rzx"
+    },
+    {
+     "name": "colour-source.256",
+     "md5": "c052161bad97f56f6bd952c8012f10e9",
+     "path": "treasure_island_dizzy/colour-source.256",
+     "role": "Treasure Island Dizzy's Enhanced colour source (Jao Paulo, Spec256): its Dizzy carried; private, never committed"
+    },
+    {
+     "name": "source-palette.pal",
+     "md5": "b095dc99a047bab844b87b06657b0a7a",
+     "path": "treasure_island_dizzy/source-palette.pal",
+     "role": "its palette"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "decisions": {
+     "engine": "fwd128",
+     "base": "Dean's generic TID build (build.TidPatch, templates.json slot1 hooks, identify's profile)",
+     "input": "the 128K release (AY music from bank 3 in the game ISR)",
+     "strategy": "altrom: hooks at 0x386E in alt ROM image 1 (Sinclair's ROM + the hook bytes); tail at 0x5B00 and the speed latch at 0x5BFF in the printer buffer the game never touches; plot hook at 28 MHz"
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "fwd128_walk1.rzx",
+     "fwd128_walk2.rzx",
+     "fwd128_walk3.rzx"
+    ]
+   },
+   "outputs": {
+    "sprites": {
+     "file": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2]_sprites.nex",
+     "md5": "07bd43865a1770b2555a45f352970d58"
+    }
+   },
+   "proof": "3 recordings of the 128K release on rework v15_enhanced: rework v15's proof again (the same hook events, boxes, negatives, clock matrix and v1.5 unit cases with the v1.4 hooks caught) and rework v14_enhanced's Layer 2 colour surface checks: every colour hook event IDENTICAL on the three walks, unit cases PASS, 7 broken colour builds caught (selftest --game fantasy_world_dizzy --verify PASSED, 2026-12-20)",
+   "note": "The v1.5 hooks of rework v15 (NEXCLASH_FWD_V15=1) on rework v14_enhanced's Enhanced build (every graphic in colour); otherwise byte for byte v14_enhanced's recipe. games/fantasy_world_dizzy.md.",
+   "env": {
+    "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
+    "NEXCLASH_DIZZY_PALETTE": "source-palette.pal",
+    "NEXCLASH_DIZZY_OBJECTS": "1",
+    "NEXCLASH_FWD_V15": "1"
    }
   }
  ],

@@ -14,6 +14,7 @@ V_CTC_START EQU 0x3EB1
 V_CTC_PAINT EQU 0x3EB2
 V_MASK_Y EQU 0x3EB4
 V_MASK_BITS EQU 0x3EB5
+V_COMMIT EQU 0x3E70
 HLIB_V_R EQU V_R
 HLIB_V_PACE EQU 0x3E20
 HLIB_PACE_NL EQU 311
@@ -133,6 +134,14 @@ name:
         call effect_clock_open
         ELSE
         call hlib_pace_open
+        ; New patterns go into spare slots BEFORE the original plot changes the ULA;
+        ; the exit only switches the attributes (card patch.display-atomic-switch).
+        ; Uploading at the exit left the new ULA pose under the old sprites for
+        ; about 50 lines: two poses at once, the player's "brighter" frame.
+        call hlib_nest_open
+        call render
+        xor a
+        call hlib_nest_close
         ENDIF
         IF family = 2
         RESTORE qdisp, -39
@@ -216,6 +225,7 @@ reset_sprites:
         ld (0x3E6B),a
         ld (0x3E73),a
         ld (0x3E7B),a
+        ld (V_COMMIT),a
         call reset_effects
         ret
 boot_resume:
@@ -298,7 +308,12 @@ V_ATTR_PTR EQU 0x3E8C
 V_ATTR EQU 0x3E90
         ASSERT V_ATTR+24<=V_CTC_READY
         ORG 0x3000
+; Figures (families 0, 1): called at the plot's entry. It uploads the new parts
+; into spare patterns and fills V_ATTR, then leaves V_COMMIT for the exit's
+; commit: 1 = attribute burst, 2 = hide (small frame 0). Effects: at the exit.
 render:
+        xor a
+        ld (V_COMMIT),a
         ld a,(0x3E11)
         or a
         ret z
@@ -396,8 +411,11 @@ render:
         ld (V_NPART),a
         ld a,(V_FRAME)
         or a
-        jp z,hide_one
-        cp 48
+        jr nz,.shown
+        ld a,2                 ; hide at the exit, after the ULA erase
+        ld (V_COMMIT),a
+        ret
+.shown: cp 48
         ret nc
         add a,48
 .asset: ld (V_ID),a
@@ -604,6 +622,20 @@ render:
         jp nz,.part
         ; All patterns are complete before any part changes position/image.
         ; The rotating spare queue replaces hlib_commit's fixed half split.
+        ld a,1
+        ld (V_COMMIT),a
+        ret
+; The plot's exit, right after the original's ULA change: one attribute burst
+; (or the hide render chose). Nothing is uploaded here.
+commit:
+        ld a,(V_COMMIT)
+        or a
+        ret z
+        ld c,a
+        xor a
+        ld (V_COMMIT),a
+        dec c
+        jr nz,hide_one
         ld a,(V_SLOT)
         ld bc,0x303B
         out (c),a
@@ -611,10 +643,10 @@ render:
         ld d,a
         ld hl,V_ATTR
         ld c,0x57
-.commit:ld b,5
+.burst: ld b,5
         otir
         dec d
-        jr nz,.commit
+        jr nz,.burst
         ld a,(V_SLOT)
         or a
         ret nz
@@ -776,7 +808,7 @@ finish_plot:
         cp 2
         jr z,.effect
         call hlib_nest_open
-        call render
+        call commit
         xor a
         call hlib_nest_close
         ld a,(V_SPEED)

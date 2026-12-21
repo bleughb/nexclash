@@ -100,7 +100,7 @@ Z+SPACE 20         # hold two keys
 K:RIGHT+K:FIRE 30  # Kempston (KR KL KU KD KF also accepted)
 ```
 Recordings made by nexclash are normal RZX files: they replay in SkoolKit's
-rzxplay and in Fuse (frame boundaries are defined by instruction counts).
+rzxplay and in Fuse (frame boundaries are defined by instruction counts). Credits: CREDITS.md.
 
 ## Supported games and engines
 STATUS.md lists every supported game, its engine, what the sprite build does and how far it is

@@ -686,19 +686,35 @@ def put_look(notes, line):
 PACE_FIX_ROUNDS = 2          # builds measured below the minimum that fail the step (the stage's attempts); the next carries on
 
 
-def pace_fix(state, build_md5, pace, rounds=PACE_FIX_ROUNDS):
-    """-> (state, verdict, round). state: {'builds': [md5 of each build measured below the minimum]} (RUN.json `pace_fix`).
-    verdict 'ok' (at the minimum or more, or not measured: the look says so), 'fix' (make the hooks faster: round of rounds;
-    the same build measured again stays in its round), or 'carry' (still short after the rounds: the speed revisit is
-    written and the run goes on to the look)."""
+def pace_fix(state, build_md5, pace, rounds=PACE_FIX_ROUNDS, earlier=0):
+    """-> (state, verdict, round). state: {'builds': [md5 of each build measured below the minimum], 'earlier': N}
+    (RUN.json `pace_fix`). earlier: speed builds made since the pace question was first raised, before this count began
+    (A193: pace parks the run had; they count as rounds). verdict 'ok' (at the minimum or more, or not measured: the look
+    says so), 'fix' (make the hooks faster: round of rounds; the same build measured again stays in its round), or 'carry'
+    (still short after the rounds: the speed revisit is written and the run goes on to the look)."""
     state = dict(state or {}, builds=list((state or {}).get('builds', [])))
+    state['earlier'] = max(int(state.get('earlier') or 0), int(earlier or 0))
     if pace is None or round(pace, 2) >= PACE_MIN:
         return state, 'ok', 0
     if build_md5 not in state['builds']:
-        if len(state['builds']) >= rounds:
+        if state['earlier'] + len(state['builds']) >= rounds:
             return state, 'carry', rounds
         state['builds'].append(build_md5)
-    return state, 'fix', state['builds'].index(build_md5) + 1
+    return state, 'fix', state['earlier'] + state['builds'].index(build_md5) + 1
+
+
+def earlier_speed_builds(journal_lines, stage='B2'):
+    """A193: speed builds made after the pace question was first raised at `stage` and before the pace-fix count began: the
+    pace parks in the run journal (JSON lines) less the first (that one measured the build before any speed work)."""
+    n = 0
+    for line in journal_lines:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if e.get('stage') == stage and e.get('result') == 'PARKED' and re.search(r'pace ratio \d+\.\d+ below', e.get('line') or ''):
+            n += 1
+    return max(0, n - 1)
 
 
 # --- capture: the plain and the sprite build, the same keys, the same frames, in the toolkit's simulator ---------------
@@ -1502,6 +1518,13 @@ def selfcheck():
     s3, v3, _ = pace_fix(s2, 'b3', 0.93)
     want((v, n, v1, n1, v2, n2, v3) == ('fix', 1, 'fix', 1, 'fix', 2, 'carry') and pace_fix(s3, 'b4', 0.96)[1] == 'ok'
          and pace_fix(None, 'b1', None)[1] == 'ok' and pace_fix(None, 'b1', 0.949)[1] == 'ok', 'pace fix rounds wrong')
+    jl = [json.dumps({'stage': 'B2', 'result': 'PARKED', 'line': 'look: x; look: pace ratio 0.90 below the threshold 0.95'}),
+          json.dumps({'stage': 'B2', 'result': 'UNPARKED', 'line': 'reason: speed it up'}),
+          json.dumps({'stage': 'B2', 'result': 'PARKED', 'line': 'look: pace ratio 0.90 below the threshold 0.95'})]
+    e = earlier_speed_builds(jl)
+    sa, va, na = pace_fix(None, 'c1', 0.90, earlier=e)
+    want(e == 1 and (va, na) == ('fix', 2) and pace_fix(sa, 'c2', 0.90)[1] == 'carry' and earlier_speed_builds(jl[:1]) == 0,
+         'A193: earlier speed builds since the pace question were not counted as rounds (%r, %r, %r)' % (e, va, na))
     # the agent-judged look: one line per moment from the agent; the Look line is below an owner's and leaves the look owed
     ml = '- Look moment 1: same room, the hero solid\n- Look moment 2: ok\n'
     want(moment_lines(ml, 2) == ({1: 'same room, the hero solid'}, [2]), 'moment lines wrong: %r' % (moment_lines(ml, 2),))

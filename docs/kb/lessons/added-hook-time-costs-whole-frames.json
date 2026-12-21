@@ -26,6 +26,12 @@
    "text": "gave +4.67% on quiet updates and +26.67% in the worst 20-update window",
    "quote": "gave +4.67% on quiet updates and +26.67% in the worst 20-update window",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/dun_darach.md",
+   "text": "A game whose cycle already runs past its 5-frame wait (busy 357722 T a pass against 349440) loses passes to any added hook time: solid planes took Z-held pace from 291 to 290 of 293; skipping empty pattern bytes did not move it.",
+   "quote": "the cycle already runs past its 5-frame wait",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

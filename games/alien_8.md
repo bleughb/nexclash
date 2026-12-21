@@ -82,6 +82,9 @@ Infinite lives 51736=0; No time-out 44460=201; Immunity 45741=126; Freeze object
 10 lives 42587=10 (initialiser); Time 999 42592/42593/42598=144 (initialisers); One room goal 45121=1 (packed BCD; the
 game's goal is 24 rooms, not 36). Initialiser patches survive restarts. The archive's ID-only inventory POKEs are
 unsafe (items need linked world records) and are not offered.
+Pre-applied patch: of our seven images, three (the pilot file, [a2], [a4]) have an unconditional RET at 0xA8F7 where three others
+have RET C (the tape check 0xA8F1: LD HL,0; LD A,R; RLA; RET C; JP (HL), which jumps to 0 when R bit 7 is clear); [t +2][b] differs again. LD A,R is read at 0xA6C0 (seed 0x5B05), 0xA8F4 (that check) and 0xAF46.
+The pilot file runs with that check off; a conversion from a [a3]/[a5]/[a] image must keep R exact there.
 
 ## Evidence (pilot run release-20261106/art-update-20261107, v27)
 - Each mode: the 18,000-frame input recording play-08: 57,730 hook comparisons, 25,246 plots, 2,877 publications, 3,828
@@ -142,6 +145,10 @@ tearing at publication; beeper effects. Record board and core. 1.5: walk the rob
 
 - [local: room transitions] Check scanlines between game copies and publication. At a room clear, hidden-bank work
   still needs the old live pattern protection. CB0F draws the HUD after the room, including both diagonal tips.
+- [local: A8F7 is RET here but RET C in other images] failed: a snapshot can carry a patch the notes never name; compare the images by bytes first.
+
+## Lesson use
+- [none: a note correction]
 
 ## Friction
 - reuse: [local: the Filmation renderer is per game; Knight Lore has its own copy]

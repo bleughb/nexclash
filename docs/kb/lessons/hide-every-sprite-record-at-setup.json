@@ -1,0 +1,29 @@
+{
+ "id": "lesson.hide-every-sprite-record-at-setup",
+ "kind": "pitfall",
+ "claim": "The sprite layer switch does not clear the 128 attribute records: a set-up that hides only the records it uses lets a previous program's sprites show over the game. Hide all 128 at set-up.",
+ "limit": "Only seen when another program ran first; a cold boot hides nothing wrong.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12: six engines turned sprites on but hid only their own records; leftovers from a previous program showed as black squares over a Layer 2 ground. A boot-simulator audit of all published builds found the rest; one engine had a 64-record loop.",
+   "shown_on": "hardware"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "next_check": "Boot-check that all 128 records are hidden after set-up, with sprites planted first.",
+ "words": [
+  "sprite",
+  "attribute records",
+  "set-up",
+  "hide all",
+  "leftover",
+  "boot"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1"
+ ]
+}

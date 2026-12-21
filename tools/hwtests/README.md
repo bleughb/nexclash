@@ -2,7 +2,7 @@
 
 Small .nex programs that answer one hardware question each, for facts the toolkit's simulator does
 not model (BRIEFING A1 blind spots). Recipe (after MikeDX/next-testsuite): one question per .nex,
-cases from Ped7g's tests (docs/TECHNIQUES.md "Hardware ground truth") plus ours; each visual phase
+cases from a published Next reference's tests (docs/TECHNIQUES.md "Hardware ground truth") plus ours; each visual phase
 held on screen ~2 s; the final screen is one coloured block per test (green pass, red fail, white
 visual). Build:
 
@@ -96,8 +96,8 @@ Checked before any board (2026-10-21): the .nex run in SkoolKit + z80n with a mo
 (224 T x 312 lines, 228 x 311, 224 x 262): 77/77 green, T within 0.1; with ADD HL,A keeping CF,
 LDWS at 16 T and a wrong MUL result: ADDHLAF yellow, MUL red R, LDWS red (15.9).
 
-Independent cross-check of nexclash/z80n.py (2026-10-22, no hardware): Ped7g's self-checking
-snippet tests (github.com/ped7g/ZXSpectrumNextMisc snippets/runsnippet.asm, MIT, built with the
+Independent cross-check of nexclash/z80n.py (2026-10-22, no hardware): a published Next reference's self-checking
+snippet tests (a published Next test and table set snippets/runsnippet.asm, MIT, built with the
 pinned sjasmplus from the 2026-09-19 sources) run in SkoolKit + `z80n.install` with a modelled
 raster: every test passed (no "red" NextReg $6C = 2 write) over 11.9 M instructions, among them
 324,687 MUL D,E, 65,806 BSRL DE,B, 67,594 ADD HL,A, 36,129 ADD DE,A, 257 TEST n (div10 / div50 /
