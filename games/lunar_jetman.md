@@ -116,6 +116,7 @@ Plays in JNext 1.3.0; the edge needs hardware.
 - [local: inputs beside the snapshot] The build reads three files that are not recordings (the start state, the tape
   screen, the Spec256 Jetpac): they ride in the record's recordings list, md5-checked and staged beside the snapshot.
 - [local: a loader snapshot] Step it with a key held to the decrypter's jump; the .nxc carries the difference.
+  The stepped start has CD F6 A6 C9 at 0xA6F2: code after it sits 4 bytes later than a plain build.
 - [local: a missing reference input] Three refactor sessions skipped this game because "Jetpac.256 is not in the
   references", but the file was on the machine (a Spec256 download, the record's md5). Search by the record's md5
   before skipping a verify.
@@ -242,13 +243,15 @@ bank 12 (the image's page bytes). Emulator only.
 ## Techniques
 Techniques: `patch.whole-altrom-image`, `optimise.pattern-cache`, `patch.preserve-r` (docs/records/lunar_jetman.json)
 
+## Lesson use
+- [none: a note correction]
+
 ## Friction
-- reuse: [local: the loading hold is the same stub as Starquake's and Robin's, one copy per engine]
+- reuse: [local: the loading hold is Starquake's stub, one copy per engine]
 - retries: [local: the detector missed the decrypter state; it now decrypts first]
 - environment: [local: needs NEXCLASH_NEXT_ROM=enNextZX.rom; full verify ~80 min detached]
-- hand-rolled: [local: the script verifier wrapped into verify() by a scratch converter]
-- scratch: [local: 2026-11-08b's probes (hook call log, pool simulation, per-routine T profile from the assembler's
-  symbols) stay in the pilot's work-20261108b, outside the repo]
+- hand-rolled: [local: a scratch converter wrapped the script verifier]
+- scratch: [local: the 2026-11-08b probes stay in the pilot's work]
 
 ## Technique use
 - patch.whole-altrom-image: helped: altrom 0x2000-0x4000 + altrom_low keeps NextZXOS ROM3's IM 1 out of the hooks.

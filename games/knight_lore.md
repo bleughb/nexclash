@@ -33,7 +33,7 @@ trimmed; original ink, coloured pixels, enclosed black and other figures' masks 
 The original's complete clear/plot order is kept. A colour canvas holds the exact final pixels: dynamic colours 0..125
 and static duplicates 128..253 share the same RGB9 entries; 254 passes the original ULA ink through and 255 is
 transparent, so no second ownership plane is written. Source X orientations are precomputed; Y orientation walks the
-source rows in reverse. Opaque black stays opaque.
+source rows in reverse. Opaque black stays opaque. The sun and moon go through the same plotter 0xD718 (CALL at 0xC3D2, 0xC3E9, 0xC3F4 in the frame drawer 0xC3C3), so a 0xD718 hook sees them.
 Dynamic pixels become native 16x16 screen-grid hardware sprites. A 256-byte comparison follows every cache-hash match;
 live patterns and this publication's patterns are never replaced. Layer 2 holds static pixels, with holes under the
 hardware figures. Two display buffers keep separate dirty bits. A cache-union overflow uses an exact full-colour staging
@@ -125,6 +125,10 @@ the window; the yellow glitch on the spiked block (owner's 1.1 photo).
   the hooks did, so 16,212 checks passed a wrong picture. The model must follow the game's copies to the screen.
 - [local: this game's Enhanced art is a private input] Register what the repository can rebuild: `auto` and the record
   cover the default build only; a build that needs private files keeps its own command and is named as such.
+- [local: the sun and moon use the main plotter 0xD718] failed: check the call sites before assuming a separate blitter draws a figure.
+
+## Lesson use
+- [none: a note correction]
 
 ## Friction
 - reuse: [local: the Filmation renderer is per game; Alien 8 has its own copy]
