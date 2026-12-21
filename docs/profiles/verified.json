@@ -789,6 +789,30 @@
     }
    ]
   },
+  "68d24f06b5700d3d87ae785529aacb8c": {
+   "game": "B.C. Bill (48K)",
+   "doc": "b_c_bill.md",
+   "nex": {
+    "plain": "caa254b7d7bdfc0606536efb6b51ff2f",
+    "sprites": "cd6cf618cbadff76820e774907bf2a3d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "b_c_bill",
+     "game": "B.C. Bill (48K)",
+     "doc": "b_c_bill.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "caa254b7d7bdfc0606536efb6b51ff2f",
+      "sprites": "cd6cf618cbadff76820e774907bf2a3d"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "4d0b03ff6cbb862f47142b00e1bfef66": {
    "game": "Back to Skool",
    "doc": "back_to_skool.md",

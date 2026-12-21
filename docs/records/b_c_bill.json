@@ -61,7 +61,7 @@
   },
   "sprites": {
    "file": "b_c_bill_sprites.nex",
-   "md5": "306ffc25bf4bb2d5f64e39d98cb973ea"
+   "md5": "cd6cf618cbadff76820e774907bf2a3d"
   }
  },
  "repro": [],
@@ -122,14 +122,14 @@
  ],
  "verified": {
   "deps": {
-   "asm/b_c_bill_hooks.asm": "3c4a50c47aeedc4d",
+   "asm/b_c_bill_hooks.asm": "726d45b877309f29",
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "asm/lib/hlib_vread.asm": "2768ece995fafbae",
-   "docs/profiles/b_c_bill.json": "132003bf4064f0be",
-   "docs/sites/b_c_bill.json": "2cd99847db15894d",
+   "docs/profiles/b_c_bill.json": "46c0c7810366098a",
+   "docs/sites/b_c_bill.json": "af34b5047633b35e",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
-   "nexclash/b_c_bill.py": "a033686a926cb1d3",
+   "nexclash/b_c_bill.py": "f1f8b2ab96b36b4d",
    "nexclash/build.py": "590bdda8a160a46b",
    "nexclash/buildcore.py": "f3592850f826ca7c",
    "nexclash/common.py": "375e5de793040ba4",
@@ -148,11 +148,11 @@
    "nexclash/nextboot.py": "912853249d98276f",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
-   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
    "nexclash/rzx.py": "162b17ecb58407dd",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "f7fb56605a7818e2",
-   "nexclash/sitetable.py": "2b31666f480f1b43",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tailplace.py": "43209b78ad3c6253",
@@ -160,31 +160,31 @@
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "c417501d34ed1673",
    "skoolkit": "10.2",
-   "recipe": "d76a09a74d4faab3",
-   "proof": "4c0c7630db758ab0",
+   "recipe": "fe0a12b6bb509a0b",
+   "proof": "c7b23479fbe2ce9f",
    "rom": "sinclair",
-   "dispatch": "b282b42bffbc9c79"
+   "dispatch": "2133fdc86bc43a86"
   },
   "date": "2026-12-21",
   "accepted": "b_c_bill",
   "via": "registered",
   "visible_colour": {
    "method": "every frame, each ULA colour cell against the background (the original's colours without the painter's writes)",
-   "checked": 31987968,
+   "checked": 30846720,
    "figure": 0,
-   "original": 4964052
+   "original": 4777028
   }
  },
  "checked": {
   "deps": {
-   "asm/b_c_bill_hooks.asm": "3c4a50c47aeedc4d",
+   "asm/b_c_bill_hooks.asm": "726d45b877309f29",
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "asm/lib/hlib_vread.asm": "2768ece995fafbae",
-   "docs/profiles/b_c_bill.json": "132003bf4064f0be",
-   "docs/sites/b_c_bill.json": "2cd99847db15894d",
+   "docs/profiles/b_c_bill.json": "46c0c7810366098a",
+   "docs/sites/b_c_bill.json": "af34b5047633b35e",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
-   "nexclash/b_c_bill.py": "a033686a926cb1d3",
+   "nexclash/b_c_bill.py": "f1f8b2ab96b36b4d",
    "nexclash/build.py": "590bdda8a160a46b",
    "nexclash/buildcore.py": "f3592850f826ca7c",
    "nexclash/common.py": "375e5de793040ba4",
@@ -203,11 +203,11 @@
    "nexclash/nextboot.py": "912853249d98276f",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
-   "nexclash/runchecks.py": "2f09f0e926d842ab",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
    "nexclash/rzx.py": "162b17ecb58407dd",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "f7fb56605a7818e2",
-   "nexclash/sitetable.py": "2b31666f480f1b43",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tailplace.py": "43209b78ad3c6253",
@@ -215,19 +215,19 @@
    "nexclash/z80n.py": "7843b0da444ced1d",
    "nexclash/z80tonex.py": "c417501d34ed1673",
    "skoolkit": "10.2",
-   "recipe": "d76a09a74d4faab3",
-   "proof": "4c0c7630db758ab0",
+   "recipe": "fe0a12b6bb509a0b",
+   "proof": "c7b23479fbe2ce9f",
    "rom": "sinclair",
-   "dispatch": "b282b42bffbc9c79"
+   "dispatch": "2133fdc86bc43a86"
   },
   "date": "2026-12-21",
   "accepted": "b_c_bill",
   "via": "registered",
   "visible_colour": {
    "method": "every frame, each ULA colour cell against the background (the original's colours without the painter's writes)",
-   "checked": 31987968,
+   "checked": 30846720,
    "figure": 0,
-   "original": 4964052
+   "original": 4777028
   }
  }
 }

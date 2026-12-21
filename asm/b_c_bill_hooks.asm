@@ -1456,7 +1456,12 @@ pl_done: ld a,(V_HIGH)
         ld a,d
         ld (V_HIGH),a
         ret
-pl_cmp: ld d,1                  ; every listed slot again from id 1
+pl_cmp: ld a,(V_HIGH)           ; the slots this placement already moved count: V_HIGH = max(V_HIGH, D)
+        cp d
+        jr nc,pl_cz
+        ld a,d
+        ld (V_HIGH),a
+pl_cz:  ld d,1                  ; every listed slot again from id 1
         ld c,0
 pl_cl:  ld a,c
         ld hl,ORDN

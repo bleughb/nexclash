@@ -85,6 +85,9 @@ Moving figures: yes (pixel memory redrawn through 95% of the 300 s analysed; XOR
 - Verifier: the sprite palette is modelled (NR 0x40 / 0x41 / 0x43); each figure sprite's pixels are checked for the nibble AND the palette colour (ink, paper with the cell's bright); slot choice is the first free slot of its class; patterns 120-127 are foreign.
 - Negative controls changed: "pattern pool: a miss not uploaded (stale patterns)" replaces the cache control; "mask removed" now drops the mask nibble in the pattern build.
 - Tried and dropped: keeping the game's AF in AF' across the painter cell's poll count (the verifier compares AF' and failed it at frame 715).
+- Fixed (whole recording, frame 13,041): a placement that ran past id 127 part way through moving the later slots compacted the list but hid only up to the old highest id, so the ids the moves had just written (125, 126) stayed shown (9,694 checks failed). The compaction now first raises the highest id to the moves' end. The placement came in the previous stage, which had no whole-recording run.
+- Whole recording (45,289 frames, selftest --verify --stamp): IDENTICAL; 166,295 figure toggles (83,181 shown, 15,569,740 sprite pixels compared, ink, mask and palette colour), 123,415 painter, 1,624 mirror, 5,371 walker runs; visible colour 0 cells holding a figure colour (original 4,777,028); rom_paths pass; 14 of 14 negative controls caught. Sprite build cd6cf618, plain caa254b7.
+- Pace negatives (simulator, no keys / K:LEFT,K:FIRE): speed switch dropped (every NR 7 = 3 removed, so no 28 MHz window) 0.00 / 0.00 (the game stalls): slow, caught. Pad removed (no wait at the windows' end) 0.98 / 0.96: faster than the build (0.96 / 0.95) but not over 1.02, so the report does not flag it fast: the pad waits only for part of a pass and the figure hook, outside any window, still costs more than the pad saves.
 
 ## Patch plan (STANDARD 4-5)
 - Routine 0xD9B7: figure plotter. Evidence: 0xDA19 LD (HL),A
