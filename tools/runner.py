@@ -2052,6 +2052,7 @@ def b1(ctx):
                  argv=auto_argv, need=['Automap   :'], refuse=['MISMATCH', 'boot simulation error'], codes=(0, 1)),
             Step(B1_MISMATCH_STEP, fn=_b1_mismatches),
             Step(HOOKSPAN_STEP, fn=_hook_spans),
+            Step(HOOKDIFF_STEP, fn=_b1_hookdiff),
             Step(IM2_STEP + ' (the build report\'s ROM path check too)', fn=_im2_vector),
             Step('negative controls in the build\'s check status: caught, and counted only over a clean unbroken build (a report here)',
                  fn=_negatives)]
@@ -2064,7 +2065,12 @@ DMALINT_STEP = ('DMA packet lint over the hook build (python tools/dmalint.py --
 
 def _dma_lint(ctx):
     """B1: every zxnDMA packet the game's hook sections send, decoded from the assembled bytes and checked."""
-    import dmalint as dl
+    # by path, not by name: a module that puts nexclash/ first on sys.path (dizzy_patch) would turn a bare
+    # `import dmalint` into nexclash/dmalint.py, which has no sections()
+    import importlib.util
+    _spec = importlib.util.spec_from_file_location('tools_dmalint', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dmalint.py'))
+    dl = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(dl)
     names = sorted({x[0] for x in dl.sections() if x[0] == ctx['slug'] or x[0].startswith(ctx['slug'] + '_')})
     try:
         dl.sjasm.find()
@@ -2151,6 +2157,58 @@ def _b1_mismatches(ctx):
                 '"mismatch"), then check again; B2 fixes them' % failed[0][:160])
     print('B1: verify FAILED, mismatches named in RESUME.md (B2 fixes them): %s' % failed[0][:160])
     return None
+
+
+HOOKDIFF_STEP = ('the hook differential (`python -m nexclash.hookdiff <SNAPSHOT> <sprite .nex>`, no recording): each hooked routine '
+                 'against the original from the same state, its inputs varied (the game\'s own writer routines run), figures '
+                 'checked both ways; advisory: a FAULT is a report line and a RESUME.md note to check its picture (gating only '
+                 'with HOOKDIFF_GATING)')
+HOOKDIFF_SECONDS = 120                   # the variations' share of B1's time
+HOOKDIFF_GATING = False                  # a FAULT stops B1 until named in RESUME.md (True) or is only reported (False: advisory;
+                                         # many differences are by design or the lockstep's, and few known fixes were told apart)
+
+
+def _hookdiff_run(argv):
+    return subprocess.run(argv, cwd=ROOT, capture_output=True, text=True)
+
+
+def _b1_hookdiff(ctx):
+    """B1: the hook differential on the sprite build in FOLDER/out, from the snapshot alone. Not run (no build, a layer it does not
+    model): a report line. FAULT, HOOKDIFF_GATING off: report lines and an advisory RESUME.md note (check the picture; nothing
+    for B2 to fix by rule). Gating on: named in RESUME.md (a line with the word "hookdiff") or the step fails."""
+    if ctx.get('preview'):
+        return None
+    sprites, _ = _out_nexes(ctx['rundir'])
+    if not sprites:
+        ctx.setdefault('report', []).append('  hookdiff: no sprite build in FOLDER/out, not run')
+        return None
+    start, keys, _ = _pace_inputs(ctx)
+    argv = [sys.executable, '-m', 'nexclash.hookdiff', ctx['run']['snapshot'], sprites[0], '--frames', '300', '--budget',
+            str(HOOKDIFF_SECONDS), '--start', start or 'auto', '--json', os.path.join(ctx['rundir'], 'out', 'hookdiff.json')]
+    if keys:
+        argv += ['--keys', keys]
+    r = _hookdiff_run(argv)
+    lines = [l for l in r.stdout.splitlines() if not l.startswith('progress')]
+    ctx.setdefault('report', []).extend('  hookdiff: ' + l for l in lines[:14])
+    if r.returncode != 1:            # 0 PASS; 2 not run or NOT REACHED (the lines say why): a report
+        return None
+    rp = os.path.join(ctx['rundir'], 'RESUME.md')
+    try:
+        resume = open(rp, encoding='utf-8').read()
+    except OSError:
+        resume = ''
+    first = (lines[0] if lines else 'FAULT')[:200]
+    if not HOOKDIFF_GATING:
+        if 'hookdiff (advisory' not in resume:
+            with open(rp, 'a', encoding='utf-8') as fh:
+                fh.write('%s- hookdiff (advisory: check the picture in out/, may be by design): %s\n'
+                         % ('' if not resume or resume.endswith('\n') else '\n', first))
+        ctx['report'].append('  hookdiff: ADVISORY (not a fail: HOOKDIFF_GATING is off), noted in RESUME.md')
+        return None
+    if re.search(r'(?i)\bhookdiff\b', resume):
+        return None
+    return ('hookdiff FAULT (%s): name each fault and its cause in RESUME.md (runner folder, a line with the word "hookdiff"), '
+            'then check again; B2 fixes them' % (lines[1] if len(lines) > 1 else lines[:1])[:200])
 
 
 DRY_STEP = ('dry run of the pace inputs (the notes\' `- Pace start:`, `- Pace keys:`, `- Pace pass:`): after the start keys the '
@@ -5695,6 +5753,31 @@ def selfcheck_path():
         want(got and not isinstance(got, Fault) and 'not proven' in got, 'B2 divergence: with gating on, an unproven divergence did not '
              'stop uncounted (single mode) (%r)' % (got,))
         os.remove(dv)
+        # B1 hookdiff: advisory while HOOKDIFF_GATING is off (a note in RESUME.md, no fail); gating on: fails until named
+        hd = os.path.join(t, 'HD')
+        os.makedirs(os.path.join(hd, 'out'))
+        saved = {k: globals()[k] for k in ('_hookdiff_run', '_out_nexes', '_pace_inputs')}
+        globals().update(_hookdiff_run=lambda argv: subprocess.CompletedProcess(argv, 1, 'Hook diff : FAULT - 300 frame(s)\nFault : x\n', ''),
+                         _out_nexes=lambda rd: ([os.path.join(rd, 'out', 'g_sprites.nex')], []), _pace_inputs=lambda c: ('', '', None))
+        hx = {'rundir': hd, 'run': {'snapshot': 'g.z80'}}
+        try:
+            got = _b1_hookdiff(dict(hx))
+            note = open(os.path.join(hd, 'RESUME.md'), encoding='utf-8').read() if os.path.exists(os.path.join(hd, 'RESUME.md')) else ''
+            want(got is None and not HOOKDIFF_GATING and 'advisory: check the picture' in note,
+                 'B1 hookdiff: a FAULT was not advisory with gating off (%r, %r)' % (got, note))
+            _b1_hookdiff(dict(hx))
+            want(note and open(os.path.join(hd, 'RESUME.md'), encoding='utf-8').read().count('hookdiff (advisory') == 1,
+                 'B1 hookdiff: the advisory note was written twice')
+            if os.path.exists(os.path.join(hd, 'RESUME.md')):
+                os.remove(os.path.join(hd, 'RESUME.md'))
+            globals()['HOOKDIFF_GATING'] = True
+            got = _b1_hookdiff(dict(hx))
+            want(got and 'RESUME.md' in got, 'B1 hookdiff: with gating on, an unnamed FAULT did not fail (%r)' % (got,))
+            open(os.path.join(hd, 'RESUME.md'), 'w', encoding='utf-8').write('- hookdiff: missing figure, cause found\n')
+            want(_b1_hookdiff(dict(hx)) is None, 'B1 hookdiff: with gating on, a FAULT named in RESUME.md still failed')
+        finally:
+            globals()['HOOKDIFF_GATING'] = False
+            globals().update(saved)
         want('mkrecord' in (need(_need_record, dict(ctx, rundir=ctx['rundir'])) or ''), 'B2: no record did not name mkrecord.py')
         import mkrecord                                     # its example SPEC is complete: record() builds from it, the docstring's fields are in it
         ex = json.loads(mkrecord.example('zed'))

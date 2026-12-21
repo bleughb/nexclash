@@ -168,11 +168,13 @@ install:
         pop de
         pop hl
         pop af
+.first_done:
         jp $84a3
 .later: ld r,a
         pop de
         pop hl
         pop af
+.later_done:
         jp $5b00
 directory EQU $2200
         ASSERT $ <= directory
@@ -779,3 +781,29 @@ rope_setup:
         nextreg $15,1
         ret
         SAVEBIN "darkman_setup.bin",rope_setup,$-rope_setup
+
+; Clash fix off (1.1): the tape start state carries the reader, its directory and
+; the cheat records, with no start-up code to map the reader's page over the ROM.
+; Ocean's call maps it itself; both exits map it again for the cheat install, and
+; the reader's two final jumps (.first_done, .later_done) come back here to put the
+; ROM back. The exits sit in bank 2's free bytes after BOOT's loader.
+        ORG $ba82
+plain_call:
+        nextreg $51,24
+        jp read
+        SAVEBIN "darkman_plain_call.bin",plain_call,$-plain_call
+        ORG $bfd0
+plain_exits:
+plain_first:
+        nextreg $51,24
+        jp after_first
+plain_later:
+        nextreg $51,24
+        jp after_later
+plain_first_done:
+        nextreg $51,255
+        jp $84a3
+plain_later_done:
+        nextreg $51,255
+        jp $5b00
+        SAVEBIN "darkman_plain_exits.bin",plain_exits,$-plain_exits

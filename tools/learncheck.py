@@ -421,7 +421,9 @@ def changed_games(base=None):
 
 def _at_base(base, rel):
     """The file's text at the merge base ('' if it did not exist)."""
-    r = subprocess.run(['git', 'show', '%s:%s' % (base, rel)], cwd=ROOT, capture_output=True, text=True)
+    # UTF-8 always: notes carry non-ASCII, and Windows' default (cp1252) fails on it (CI windows job, 2026-12-21).
+    r = subprocess.run(['git', 'show', '%s:%s' % (base, rel)], cwd=ROOT, capture_output=True, text=True,
+                       encoding='utf-8', errors='replace')
     return r.stdout if r.returncode == 0 else ''
 
 

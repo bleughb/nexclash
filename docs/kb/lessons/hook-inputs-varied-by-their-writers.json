@@ -1,0 +1,30 @@
+{
+ "id": "lesson.hook-inputs-varied-by-their-writers",
+ "kind": "method",
+ "claim": "A hook can match every recorded frame and still fail a state no recording reached: run the writers of what the original routine reads on both sides from one state and compare the screen and sprites.",
+ "limit": "Simulator only; Layer 2, tilemap and a lost lockstep are not compared; register-fed routines are not driven. Invented states (tables reversed, flags) are leads, not faults.",
+ "evidence": [
+  {
+   "game": "games/fantasy_world_dizzy.md",
+   "text": "v1.4 passed its recordings; the player report on v1.5 found the figure upright in an upside-down room and hidden by boxes. python -m nexclash.hookdiff finds both on the v1.4 hooks with no recording (the row table writer run through the room entry; the box in the baseline) and passes v1.5.",
+   "quote": "in upside-down screens Dizzy walks on ceilings, when you use items Dizzy disappears",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "hookdiff",
+  "differential",
+  "writer",
+  "unproven",
+  "row table",
+  "message box",
+  "no recording"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1"
+ ]
+}

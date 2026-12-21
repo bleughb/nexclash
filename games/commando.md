@@ -269,6 +269,8 @@ The logic at 28 MHz down to the frame sync; R kept at every hook; see games/comm
   re-init failure). Was a local env switch (COMMANDO_NO_DERIVE). walk1 + walk2 from the clean release: IDENTICAL
   (24,002 frames, 22,176 plots), 32,256 position cases, negatives 14/14; selftest --game commando --verify PASSED.
 
+- 1.4 (2026-12-21, from shipped .nxc 1.4): a soldier killed between plots kept its sprite. retire (asm, alt ROM 0x3FB0; the stub copies the whole page), called from e_fb, hides each soldier entry (0x5Bxx, not 0x5BDA) whose descriptor moved, has page 0x12 or +11 bit 5 clear. From the 48K release, bank 5, stub and alt page = shipped 1.4 byte for byte; 1.4/1.5 music banks 8/9/11/21 and the 1.5 Fire 2 mask (0x7566) are features, not here. Unit 2,000 cases, negative 1,998/1,998; worst 5,476 T at 28 MHz. Sprites e51bc661, re-verified.
+
 ## Lessons
 - [local: Commando's start state] A published build made from a derived start state and a loading-screen step
   outside the engine is not main's build: the derivation (clean_start) and the screen (loading_nex) now run in auto.
@@ -277,11 +279,15 @@ The logic at 28 MHz down to the frame sync; R kept at every hook; see games/comm
 - [local: no limiter needed] A game with its own frame sync and idle time at the end of the update needs no limiter: run its logic at 28 MHz down to the sync, back at any interrupt that plays its sound.
 - [kb lesson.scripted-keys-must-reach-game: verify a pace figure's input] The published +0.38% had keys the game does not read: a pace run shows the player moving in its pictures, or it is not a measurement of play.
 - [local: a game writes its own vector] 0xFCFC looked like a site; the verifier's write check caught it, and a JNext run looked right all the same.
+- [kb lesson.fix-only-in-patch-is-lost-on-rebuild] diff each shipped patch against main's build of the same dump: 1.4's fix was only in the patch.
 
 ## Technique use
 - patch.restore-speed: helped: the macros in a called routine pair (2026-11-07).
 - patch.preserve-r: helped: hlib_r whole; called routines on the hook stack.
 - patch.pace-limiter: no help: the game's own sync does it (2026-11-08).
+
+## Lesson use
+- lesson.fix-only-in-patch-is-lost-on-rebuild: helped (1.4 stale-soldier fix recovered)
 
 ## Friction
 - reuse: [tool asm/lib/hlib_speed.asm] the shared latch; asm/lib/hlib_r.asm whole

@@ -529,8 +529,10 @@ SOURCE_MD5='0cd9e86a2c6c7afa22025f8d593af093'
 ARCHIVE_POK_SHA256='70bc3652c5eb865c10d2988b05696cb62a4eb9792f6d28a875805dc0e7085ec5'
 # Live addresses, original bytes, replacements. The original loader moves these
 # from live+0200. The ammo/money substitutions preserve HUD and BCD arithmetic.
+# Infinite lives also NOPs the three bonus-life INC (HL)s (B308/BB50/BBA0): the lives
+# display draws at most four (blank count 4-lives at D288), so a fifth overruns the screen.
 TRAINERS=(
-    ('Infinite lives', ((0xC051,0x35,0),)),
+    ('Infinite lives', ((0xC051,0x35,0),(0xB308,0x34,0),(0xBB50,0x34,0),(0xBBA0,0x34,0))),
     ('Infinite ammo', ((0xCA00,0x32,0),(0xCA01,0x64,0),(0xCA02,0xA2,0),(0xCA06,0x28,0x18))),
     ('Infinite money', ((0xD36A,0x77,0),(0xD36F,0x77,0),(0xD375,0x77,0))),
     ('Bandit cannot move', ((0xB9F4,0x20,0x18),)),

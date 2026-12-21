@@ -32,6 +32,11 @@
    "text": "At update 3 both machines had acknowledged every available frame. The accelerated foreground reached its next HALT earlier. Compare the interrupted PC and the frames elapsed since the previous game update before introducing pending interrupt credits.",
    "quote": "At update 3 both machines had acknowledged every available frame. The accelerated foreground reached its next",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/mikie.md",
+   "text": "Every interrupt was taken, yet pace fell to 0.90: about 2,200 T of hook time with interrupts off (wipe and reveal hooks) made the game reach its HALT-count pause just after an interrupt, so it ran one frame behind and the fixed keys met a different game. The plot rate was the original's until then.",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

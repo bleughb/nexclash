@@ -1,0 +1,267 @@
+{
+ "name": "mikie",
+ "game": "Mikie (48K)",
+ "doc": "mikie.md",
+ "engine": "mikie",
+ "reference": "mikie",
+ "inputs": {
+  "snapshot": {
+   "name": "mikie.z80",
+   "md5": "feeee76dc3e5570480942c86a36c7202",
+   "path": "mikie/mikie.z80",
+   "note": "the user's snapshot, as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "mikie.rzx",
+    "md5": "5b249c8e310b201b30ab2c51c3464595",
+    "path": "mikie/mikie.rzx",
+    "role": "verify: title, menu and play through the school rooms (12308 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "mikie"
+ ],
+ "own_modules": [
+  "mikie"
+ ],
+ "data": [
+  "asm/mikie_hooks.asm",
+  "docs/profiles/mikie.json",
+  "docs/sites/mikie.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "mikie.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 4,
+  "note": "auto: the replay with registers and RAM at every hook run; the sprite layer against the plotter model, the wipe and the sweep"
+ },
+ "outputs": {
+  "plain": {
+   "file": "mikie.nex",
+   "md5": "6b3e4b8f38e00039800e50fbce5723e3"
+  },
+  "sprites": {
+   "file": "mikie_sprites.nex",
+   "md5": "77b677a53dec4d8eaf7ba652ba1b5140"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Mikie (48K)",
+  "engine_col": "mikie (mikie.md)",
+  "build": "mikie_sprites.nex (the figures as sprites in front of the unchanged screen)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:mikie"
+ ],
+ "techniques": [
+  {
+   "application": "mikie.repay",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the reveal and wipe hooks' time (video lines + 15 wipe bytes for the 3.5 MHz part) is a debt repaid by running the next long wipe's first bytes at 28 MHz",
+   "phases": []
+  },
+  {
+   "application": "mikie.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook keeps R as the original would (the column code tests R bit 7)",
+   "phases": []
+  },
+  {
+   "application": "mikie.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside every hook, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/mikie.md"
+   ],
+   "coverage": "the recording, every frame",
+   "result": "hooks at 28 MHz add about 5,100 T at 3.5 MHz a plot, about 18% of the CPU over the recording"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/mikie.md"
+   ],
+   "coverage": "every plotter caller",
+   "result": "the plotters read the screen, but the screen bytes stay the original's"
+  },
+  "decision": "sprites over the unchanged screen",
+  "next_experiment": "hardware: the figures show, the clears hide them"
+ },
+ "results": [
+  {
+   "application": "mikie.r",
+   "check": "the sprite layer against the plotter model at every plot, erase, reveal and wipe",
+   "scope": "the recording",
+   "evidence": "games/mikie.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "77b677a5"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/mikie_hooks.asm": "a11676a11c019af9",
+   "docs/profiles/mikie.json": "052e2ca27115c118",
+   "docs/sites/mikie.json": "b00bc749f5282ebe",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/build.py": "590bdda8a160a46b",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figoutline.py": "06cb9337f88190e3",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/mikie.py": "c9c4d4cf7764db9c",
+   "nexclash/nextboot.py": "c8bf91b5a8e9add9",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/pacerun.py": "72f634d01d3f21de",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "adcd783028da2f12",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "d0e4553db53686c1",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "7ea2b76682d06378",
+   "proof": "a9de30aba82109af",
+   "rom": "sinclair",
+   "dispatch": "813f8d705d80efa9"
+  },
+  "date": "2026-12-21",
+  "accepted": "mikie",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at every plot, each colour cell of the box holding a drawn figure pixel: the build's attribute byte against the original's, and the sprite layer over every figure pixel (a pixel with no sprite pixel shows the cell ink)",
+   "checked": 262798,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "figures paint no colour cells in the original: both plotters write pixel bytes only (0 attribute writes over every plot); the only attribute writers are the item effects 0xA369 and 0xA3AE, so a figure shows in the ink of the cell it stands on"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/mikie_hooks.asm": "a11676a11c019af9",
+   "docs/profiles/mikie.json": "052e2ca27115c118",
+   "docs/sites/mikie.json": "b00bc749f5282ebe",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/build.py": "590bdda8a160a46b",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figoutline.py": "06cb9337f88190e3",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/mikie.py": "c9c4d4cf7764db9c",
+   "nexclash/nextboot.py": "c8bf91b5a8e9add9",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/pacerun.py": "72f634d01d3f21de",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "adcd783028da2f12",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "d0e4553db53686c1",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "7ea2b76682d06378",
+   "proof": "a9de30aba82109af",
+   "rom": "sinclair",
+   "dispatch": "813f8d705d80efa9"
+  },
+  "date": "2026-12-21",
+  "accepted": "mikie",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at every plot, each colour cell of the box holding a drawn figure pixel: the build's attribute byte against the original's, and the sprite layer over every figure pixel (a pixel with no sprite pixel shows the cell ink)",
+   "checked": 262798,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "figures paint no colour cells in the original: both plotters write pixel bytes only (0 attribute writes over every plot); the only attribute writers are the item effects 0xA369 and 0xA3AE, so a figure shows in the ink of the cell it stands on"
+  }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "77b677a53dec4d8eaf7ba652ba1b5140",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
