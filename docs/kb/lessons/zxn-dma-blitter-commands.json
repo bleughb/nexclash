@@ -11,7 +11,7 @@
   },
   {
    "game": "reference",
-   "source": "https://github.com/seedy1812/blitter_test and seedy1812/STNICCC_Blitter (2026-12; no licence: ideas only)",
+   "source": "https://two published blitter demos (2026-12; no licence: ideas only)",
    "text": "Both send DF, F3, F7, E3, E7 (rows) and EB / EF (strides) BEFORE the CF load, every frame, with D7 / DB for address bits 23:16; neither checks the core version. Whether the order against LOAD matters is unresolved until a board test.",
    "shown_on": "documentation"
   }
