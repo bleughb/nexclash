@@ -173,7 +173,7 @@ ACK_R   EQU 1                   ; R counts the interrupt's acknowledge once (the
 
 ; At the hook's start (R the game's): I to the hook's vector, then R read with V_IG as it is.
         MACRO R_ENTRY
-        ld a,i
+        ld a,i                  ; I as a value: the game's vector page, put back at the exit (IFF is not read here)
         ld (V_I),a
         ld a,IRQ_PAGE
         ld i,a
