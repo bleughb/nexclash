@@ -62,21 +62,20 @@ Moving figures: yes (soldiers and shots move square by square on a scrolling til
 - [none: nothing new beyond the printed steps] worked: none
 - [none: the A1 redesign rests on byte-checked facts (R read 0x80B7, element table rewrite for units)] failed: none (A1).
 - [none: Rebelstar's design (same author) gave the shape: units as sprites over unchanged tiles, padded 28 MHz redraws, R kept; techniques only, no shared code] worked: reading a sibling game's notes first cut the A1 reading to one routine family.
-- [lesson hook-overwrites-neighbouring-entry] failed: the clear hook at 0x602C (XOR A / LD HL) covered 0x602D, a fill-with-A entry called from 0xB182 and 0x8497 that the recording never reaches; B1's hook-span check caught it; moved to 0x602D (0x602C's XOR A falls into it).
-- [lesson prove-free-memory-by-access-scan] failed: the converter's 128K tail just below SP (0x5DEE) held 2 bytes read first (ROM-path check); worked: a read-before-write scan over the whole recording gave the deep stack 0x5DA3 (patch.tail_addr), and showed 0x4000-0x5D02 written first.
-- [lesson fast-draw-must-pad-to-original-time] worked: the view redraws' original time spreads 251,794-253,609 T with the view's contents; one fixed pad of 1,106 lines sits inside it, and the verifier's pace window allows that spread (PAD_LOW).
+- [kb lesson.hook-overwrites-neighbouring-entry] failed: the clear hook at 0x602C (XOR A / LD HL) covered 0x602D, a fill-with-A entry called from 0xB182 and 0x8497 that the recording never reaches; B1's hook-span check caught it; moved to 0x602D (0x602C's XOR A falls into it).
+- [kb lesson.prove-free-memory-by-access-scan] failed: the converter's 128K tail just below SP (0x5DEE) held 2 bytes read first (ROM-path check); worked: a read-before-write scan over the whole recording gave the deep stack 0x5DA3 (patch.tail_addr), and showed 0x4000-0x5D02 written first.
+- [kb lesson.fast-draw-must-pad-to-original-time] worked: the view redraws' original time spreads 251,794-253,609 T with the view's contents; one fixed pad of 1,106 lines sits inside it, and the verifier's pace window allows that spread (PAD_LOW).
 - [none: R deltas came straight from the verifier's "R: add N" lines in one run] worked: hook R deltas measured by one replay (tile 116, prints 122, clear 120, redraw 11 from the R read before the pad).
 - [none: unit cases only] failed: unit positions at char row 23 made the original itself read past its row table (into a patched site) - cases the game never draws; removed from the cases.
-- [lesson scripted-keys-must-reach-game] failed: the dry run's pass (cursor draw 0x6436) runs on the deployment screen, so the dry run passed while the look saw a still screen with no figure; the person's key list replayed in the simulator drifts (no frame lock).
-- effects: the line-of-fire trace (XOR pixels at 0x844C) stays on the ULA; where it crosses a shown figure the sprite hides it while it shows.
+- [kb lesson.scripted-keys-must-reach-game] failed: the dry run's pass (cursor draw 0x6436) runs on the deployment screen, so the dry run passed while the look saw a still screen with no figure; the person's key list replayed in the simulator drifts (no frame lock).
+- [local: the line-of-fire trace is this game's own XOR effect] process: the line-of-fire trace (XOR pixels at 0x844C) stays on the ULA; where it crosses a shown figure the sprite hides it while it shows.
 
 ## Friction
 - reuse: [none: no earlier game with a similar cell copier in the kb]
-- retries: [none: no attempts lost]
 - environment: [none: no workaround needed]
 - hand-rolled: [none: no missing command]
-- scratch: one read-before-write scan over the full recording (simrun on_read/on_write) to choose the tail; no toolkit step offers it for 128K.
-- retries (tool): the B1 open-call `entry` disposition wants Z80 disassembly words in the evidence; a prose description failed the notes test once.
+- scratch: [tool nexclash/tailplace.py] one read-before-write scan over the full recording (simrun on_read/on_write) to choose the tail; no toolkit step offers it for 128K.
+- retries: [tool tools/runner.py] the B1 open-call `entry` disposition wants Z80 disassembly words in the evidence; a prose description failed the notes test once.
 
 ## Technique use
 - [none: no card or probe used this stage]
