@@ -2742,6 +2742,9 @@ def _b2_look_bulk(ctx, capture=None):
     ctx.setdefault('report', []).extend(lines)
     if faults:
         return Fault('look fault, item %s (a fix for this run, not a question; pictures in %s): %s' % (faults[0][0], out, faults[0][1][:300]))
+    nc = bulkmode.not_comparable(shots)              # no moment shows the original's screen: neither a pass nor a counted fault
+    if nc:
+        return 'look: %s (pictures in %s; the LOOK ALIGN lines say how each moment was aligned)' % (nc, out)
     stale = was.get('moments') and was.get('moments_md5') not in (None, md5) and \
         {str(k): v for k, v in got.items()} == was.get('moments')
     if missing or stale:
@@ -5080,6 +5083,10 @@ def selfcheck_bulk():
              'bulk B2: good pictures did not pass as look owed: %r' % got)
         got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=0.5)) or ''
         want(got == '' and not load(rd).get('parked'), 'bulk B2: a slow build parked the look (the pace fix step handles it): ' + got)
+        # a build whose game flow drifted to another screen at every moment: not comparable, neither a pass nor a counted fault
+        drift = [dict(g_, comparable=False) for g_ in good]
+        got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: drift), dict(b, pace_worst=0.5))
+        want(isinstance(got, str) and not isinstance(got, Fault) and 'not comparable' in got and not load(rd).get('parked'), 'bulk B2: a drifted look was not "not comparable": %r' % (got,))
         # the pace fix step: below the minimum it FAILs (not counted) with the plan, two builds; the third carries on, flagged
         pf = lambda c: need(_b2_pace_fix, c) or ''
         save(rd, dict(load(rd), pace_fix=None))
