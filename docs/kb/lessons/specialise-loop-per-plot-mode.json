@@ -6,7 +6,7 @@
  "evidence": [
   {
    "game": "reference",
-   "source": "https://github.com/damieng-zx/speccy-speedups/tree/main/vu-3d (damieng-zx, read 2026-12-19; no licence file: ideas only)",
+   "source": "a published Spectrum speed-up set (read 2026-12-19; no licence file: ideas only)",
    "text": "VU-3D line drawer: two calls per pixel through a plot-mode vector (about 700 T a pixel). Replaced by Bresenham loops, one per direction class, with the OR / XOR / erase op patched into the loop; other vectors still go to the original. Redraws 2-3.5x faster, same pixels and RAM.",
    "shown_on": "documentation"
   },

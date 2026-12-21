@@ -43,7 +43,7 @@ No figures: the whole view is Freescape polygons, no clash to remove; the gain i
   renders take 2-52 frames (median ~16 = ~0.3 s, ~3 fps), one 151; 62.1 % of all frame time is inside 0x8542
   (cost). Updates are event-driven, not frame-locked.
 - Clocks (observed, ISR 0xC01F): 29559 counts down per interrupt; 49182 /120 -> 27408++; 27407 /10 -> 27411++;
-  29518 bit 7 = "inside the ISR" (the printer 0xCC17 checks it before EI). Timers are real time, independent of
+  29518 bit 7 = "inside the ISR" (the printer 0xCBF7 checks it before EI). Timers are real time, independent of
   render speed. The ISR's colour cycle (view attributes from 27353 / table 49168): E4.
 - Consequence (confirmed by M3a): one move or turn step per update; a faster render alone = faster walking
   in real time, so the update's original time is kept and the freed time draws in-between views.

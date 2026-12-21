@@ -1,4 +1,4 @@
-# Atic Atac reworks (opt-in): v1.3 at the end, v1.4 the pace limiter, v1.6 the room window and catch-up
+# Atic Atac reworks (opt-in): v1.3 at the end, v1.4 the pace limiter, v1.6 the room window and catch-up, v1.8 the pocket icons' colour
 
 ## Rework (opt-in): Atic Atac .nxc v1.4, the pace limiter (engine atic_atac_v14, `NEXCLASH_REWORK=atic_atac_v14`)
 Jon Attree, 2026-11-06: the published v1.3 ran slightly FAST (JNext 1.2.0 sweep, the published method: busy -2.79%); his
@@ -50,6 +50,35 @@ Audit (pilot runs/pace-audit-20261108/REPORT-2.md): 1.5 whole +1.82 to +4.52%, b
 - hlib_pace stays out, for the reasons above; hlib_speed too (v1.3's save_speed latches at any clock).
 - Verifier: every hook's exit speed against the state (28 MHz in the window, 7 MHz in catch-up, else the caller's), V_RS kept; h_room's wait against its target from the state; catch-up_units with negatives: window never opened, never waits, h_beep / h_noise keeping the fast clock; beeper writes compared with the original's, at the caller's clock. BEEPB bytes are the hook's, left out of the memory compare.
 - Measurement limits: the audit's fixture in both arms (R per site, FRAMES reads, the player group's decision from a table); as shipped the arms do not hold lockstep. Three recordings, few rooms walked; JNext's timing only, KROOM, KBOOST and SETK tuned on it. Results and the before / after tables: pilot runs/atic_atac/pacefix-20261108/NOTES.md.
+
+## v1.8: the pocket icons keep their colour (player report on the published 1.7, 2026-12-20)
+Report: "keys that coded by colors, change the colors when you change rooms" (default colours, Enhanced off).
+- Reproduced in OverSpec headless, the published 1.7 default and Enhanced against the original, same keys and pokes
+  (a green key under the knight's start, picked up with Z, then down into room 7): the pocket's first slot is 0x44 in
+  the original in both rooms, 0x05 then 0x02 in 1.7, the scroll's colour. The empty slots are 0x00 in the original and the
+  panel colour in 1.7 (invisible: the empty icon is blank). Keys lying in rooms are sprites and were right.
+- Cause: 0xA13B puts each slot into IX 0xA17D (x 0xC8 / 0xD8 / 0xE8, y 0x2C, IX+5 the item's colour), plots it and calls
+  the figure painter (0xA174: CALL 0xA00E), whose no-move fill writes IX+5 at 0xA07D. The build NOPs that write (PAINTER)
+  for every figure, but the icons are not converted (x >= 192, decision 1), so they kept the panel colour 0xA240 sets
+  from each room's colour. Why missed: the verifier allowed any painter-skipped cell no game code reads, and walk1,
+  walk2 and t never pick up an item (the pocket stays empty: colour 0 on a blank icon).
+- Fix: site 0xA174 CALL 0xA00E -> CALL h_ppnt: the game's painter, then the cells its no-move fill writes (rows from
+  (0x5E11), columns from (0x5E10), the cell from 0x9BD2), with IX+5; hook stack, the caller's speed, every register kept;
+  PPK 90 units to the limiter (+313 T a call measured at 3.5 MHz). FACTS pin the slot loop, the painter's sums and handler
+  0, 0x926C and 0x9BD2. Verifier: a panel cell (column >= 24) that differs fails; a painter event for a figure at
+  x >= 192 fails; pocket_units (carried items: every key colour, 2-4 cell rows, empty slots; 3.5 MHz and the room window)
+  with the site unhooked as negative; a fourth replay negative, the pocket paint unhooked on t.
+- Results (2026-12-20; `selftest.py --game atic_atac --verify`, record outputs updated): builds sprites e018bbc1,
+  Enhanced 6b6c9a07, QAOP d7234976 / 9027ffeb. All four IDENTICAL on walk1, walk2 and t (21,003 frames each, 40,623
+  setups, 666,275 rows, 230,847 painter / 91,084 vacate events, 45.1M sprite pixels; the recordings carry no item, so
+  their pocket paints show only empty slots). Per colour set: units 1,483 cases, controls 3/3, rework negatives 22/22,
+  500 incoming-clock cases; limiter 72, removed detected 36/36; catch-up 68, negatives 4/4; pocket 16 cases, site
+  unhooked detected 12/12, +313 T a call at 3.5 MHz. Toggle keys 924 / 832, both negatives detected. Replay negatives on
+  t 4/4, the new one "pocket A174: attribute written by one machine only!". Old build: the published 1.7 profile under
+  this verifier fails t the same way (6 pocket events). Not stamped: the record's own AticAtac.rzx is missing, so
+  selftest stamps nothing (as before). OverSpec (headless, the script above): the first slot 0x44 in rooms 0 and 7,
+  the empty slots 0x00, panel rows 2-6 equal to the original's, default and Enhanced. Random events still differ
+  from the original after the pick-up (R; see v1.3). Hardware: none.
 
 ## Rework (opt-in): Atic Atac .nxc v1.3 (engine atic_atac_v13, `NEXCLASH_REWORK=atic_atac_v13`)
 Ported from Jon Attree's .nxc work, 2026-11-04 (pilot runs/atic_atac/nexclash: d7abd1c + d12f9d9, 0dff248, 9d44fb7).

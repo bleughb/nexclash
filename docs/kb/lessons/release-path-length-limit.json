@@ -1,0 +1,26 @@
+{
+ "id": "lesson.release-path-length-limit",
+ "kind": "pitfall",
+ "claim": "A release file's full path from the install folder can exceed what NextZXOS accepts in one call (193 characters seen): the update then stops on that file. Keep release names short and check path length at export.",
+ "limit": "193 was measured on one NextZXOS version.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12: two files of one release had 201-character paths (long dump names); on one card they arrived under shortened names and UPDATE failed with no such file or folder.",
+   "shown_on": "hardware"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "next_check": "Export check: every release path from the install root is at most 190 characters.",
+ "words": [
+  "path length",
+  "release",
+  "update",
+  "file names",
+  "193",
+  "install"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}

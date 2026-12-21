@@ -38,7 +38,7 @@ CELLS = ((0x5959, ATTR + 0x99), (0x5A5A, ATTR + 0x19A))     # the attribute cell
 SPARKS = (0xFCF8, 0xFCFC)
 STACK = 96                          # bytes below SP a hook may use (the interrupt handler itself goes 38 deep)
 CMP = list(hooklib.CMP_R)
-A_, F_, SP_, R_, PC_, T_, IFF_ = 0, 1, 12, 15, 24, 25, 26
+A_, F_, SP_, I_, R_, PC_, T_, IFF_, IM_ = 0, 1, 12, 14, 15, 24, 25, 26, 27
 ISR = 0xF3F3                        # the game's interrupt in play (IM 2, I = 0xFF, a table of 0xF3): JP 0x60F3
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -427,9 +427,7 @@ def run_hook(patch, st, rom, mem, regs, site, ret=None, limit=4000000, irq=None)
         pc = R[PC_]
         if n == irq and R[IFF_]:
             model.irq = (pc, dict(model.nr))
-            sp = (R[SP_] - 2) & 0xFFFF
-            v[sp], v[sp + 1] = pc & 255, pc >> 8
-            R[SP_], R[PC_], R[IFF_] = sp, ISR, 0
+            take_irq(R, v)
             continue
         if pc == stop and R[SP_] == sp0 and model.nr.get(0x51, 255) == 255 and not model.nr.get(0x56, 0):
             break
@@ -442,6 +440,40 @@ def run_hook(patch, st, rom, mem, regs, site, ret=None, limit=4000000, irq=None)
     for a, old, new in patch.sites:
         m2[a:a + len(old)] = old
     return list(R), m2, model
+
+
+def take_irq(R, mem):
+    """The machine takes the interrupt (as SkoolKit's simulator and the Z80 do): PC pushed, interrupts off, R + 1 for the
+    acknowledge, then IM 2's vector read at I * 256 + 255 (the Next's bus holds 0xFF), IM 1 0x0038."""
+    pc = R[PC_]
+    sp = (R[SP_] - 2) & 0xFFFF
+    mem[sp], mem[(sp + 1) & 0xFFFF] = pc & 255, pc >> 8
+    va = R[I_] << 8 | 0xFF
+    R[SP_], R[IFF_] = sp, 0
+    R[PC_] = mem[va] | mem[(va + 1) & 0xFFFF] << 8 if R[IM_] == 2 else 0x38
+    R[R_] = (R[R_] & 0x80) | ((R[R_] + 1) & 0x7F)
+
+
+def run_orig_irq(rom, mem, regs, stop, sp=None, irq=None, limit=4000000):
+    """run_orig with the game's interrupt taken after `irq` instructions (when interrupts are on there; None: none).
+    -> (registers, the copy, instructions run, whether the interrupt was taken)."""
+    from . import simpool
+    m2 = bytearray(rom) + bytearray(mem[0x4000:])
+    s = simpool.machine(_rw(), m2, list(regs), 'heartland-orig')
+    R = s.registers
+    n, took = 0, False
+    while True:
+        s.opcodes[m2[R[PC_]]]()
+        n += 1
+        if n == irq and R[IFF_]:
+            take_irq(R, m2)
+            took = True
+            continue
+        if R[PC_] == stop and (sp is None or R[SP_] == sp):
+            break
+        if n > limit:
+            raise AssertionError('original from %04X did not reach %04X' % (regs[PC_], stop))
+    return list(R), m2, n, took
 
 
 def run_orig(rom, mem, regs, stop, sp=None, limit=4000000):
@@ -947,10 +979,9 @@ def unit_tests(patch, states, neg=None):
             st0 = fresh(work)
             R0, m0, model0 = run_hook(patch, st0, rom, mem, regs, site, ret)
             ra = list(R0)                               # then the interrupt
-            spa = (ra[SP_] - 2) & 0xFFFF
-            m0[spa], m0[spa + 1] = ra[PC_] & 255, ra[PC_] >> 8
             back = ra[PC_]
-            ra[SP_], ra[PC_], ra[IFF_] = spa, ISR, 0
+            take_irq(ra, m0)
+            spa = ra[SP_]
             Ra, ma = run_orig(rom, m0, ra, back, (spa + 2) & 0xFFFF)
             n = model0.n
             for k in sorted({1, 2, 3, 5, n // 7, n // 5, n // 3, n // 2, 2 * n // 3, n - 9, n - 4, n - 2, n - 1} - {0}):
@@ -959,13 +990,43 @@ def unit_tests(patch, states, neg=None):
                 st1 = fresh(work)
                 Rb, mb, model1 = run_hook(patch, st1, rom, mem, regs, site, ret, irq=k)
                 lo = min(sp, Ra[SP_]) - STACK - 48
-                skip = (R_, A_, F_, 6, 7) if site == RANDOM else (R_,)     # an interrupt before the read of R changes the byte, as in the original
+                skip = (R_, A_, F_, 6, 7) if site == RANDOM else ()     # an interrupt before the read of R changes the byte, as in the original; the other hooks keep its R
                 good = (getattr(model1, 'irq', None) is not None and [Ra[i] for i in CMP if i not in skip] == [Rb[i] for i in CMP if i not in skip]
                         and ma[0x4000:lo] == mb[0x4000:lo] and ma[max(sp, Ra[SP_]):] == mb[max(sp, Ra[SP_]):]
                         and st1.attrs == st0.attrs and st1.pattern == st0.pattern and st1.work[0:V_N - 0x8000 - 4] == st0.work[0:V_N - 0x8000 - 4]
                         and st1.work[V_N - 0x8000:V_N - 0x8000 + 3] == st0.work[V_N - 0x8000:V_N - 0x8000 + 3]
                         and st1.work[SA_B - 0x8000:SA_B - 0x8000 + 4] == st0.work[SA_B - 0x8000:SA_B - 0x8000 + 4])
                 ok('interrupt inside the hook at %04X' % site, good)
+    # the game's interrupt inside the two wrapped copies, against the ORIGINAL routine taking it at the same share of its
+    # own run (1-99%): every register, R included, and the game's memory. The hook runs about 6x the original's
+    # instructions, so a frame interrupt lands in it often; its R fix-up must keep the interrupt routine's R counts.
+    for site in (COPY, ACOPY):
+        cases = list(by[site][:3])
+        if site == COPY and cases:              # and the copy's plain way (nothing noted, nothing shown)
+            wk = bytearray(cases[0][2])
+            wk[V_N - 0x8000] = wk[V_PREV - 0x8000] = 0
+            cases.append((cases[0][0], cases[0][1], bytes(wk)))
+        for mem, regs, work in cases:
+            if not regs[IFF_] or bytes(mem[ISR:ISR + 3]) != b'\xc3\xf3\x60':
+                continue
+            sp = regs[SP_]
+            ret = (mem[sp] | mem[sp + 1] << 8, (sp + 2) & 0xFFFF)
+            no = run_orig_irq(rom, mem, regs, ret[0], ret[1])[2]
+            Rh, mh, mod = run_hook(patch, fresh(work), rom, mem, regs, site, ret)
+            nh = mod.n + (run_orig_irq(rom, mh, Rh, ret[0], ret[1])[2] if Rh[PC_] != ret[0] else 0)
+            for pct in (1, 3, 10, 25, 40, 50, 60, 75, 90, 97, 99):
+                Ro, mo, _, to = run_orig_irq(rom, mem, regs, ret[0], ret[1], irq=max(1, no * pct // 100))
+                k = max(1, nh * pct // 100)
+                Rb, mb, mod = run_hook(patch, fresh(work), rom, mem, regs, site, ret, irq=k)
+                tb = getattr(mod, 'irq', None) is not None
+                if Rb[PC_] != ret[0]:           # the plain way out: the game's own copy follows, the interrupt maybe in it
+                    Rb, mb, _, t2 = run_orig_irq(rom, mb, Rb, ret[0], ret[1], irq=None if tb else k - mod.n)
+                    tb = tb or t2
+                bad = [i for i in CMP if Ro[i] != Rb[i]]
+                dead = min(sp, Ro[SP_], Rb[SP_]) - STACK - 48      # the dead stack, the interrupt's too
+                lo = 0x4000 if site != ACOPY else 0x5B00            # the attribute file: the paint (verify's model)
+                same = mo[lo:dead] == mb[lo:dead] and mo[sp:] == mb[sp:] and mo[0x4000:0x5800] == mb[0x4000:0x5800]
+                ok('interrupt inside the copy at %04X against the original (R too)' % site, to and tb and not bad and same)
     # a figure whose lines leave the buffer: no coverage byte read outside it, the game's memory untouched
     for mem, regs, work in by[COPY][:1]:
         st = fresh(work)
@@ -1033,7 +1094,9 @@ def negative_patches(patch):
 def negative_units(patch, states):
     """Broken builds only a unit case shows: -> [(name, caught)]."""
     out = []
-    for name, sym, new, key in (('the random byte ignores the lifted paint', 'random.n_rnd', b'\x18', 'random byte from a cell with the paint lifted!'),):
+    for name, sym, new, key in (('the random byte ignores the lifted paint', 'random.n_rnd', b'\x18', 'random byte from a cell with the paint lifted!'),
+                                ('an interrupt in the hook\'s own code loses its R count', 'irq.n_add', b'\x18',
+                                 'interrupt inside the copy at %04X against the original (R too)!' % COPY)):
         q = _code_patch(patch, sym, new)
         u = unit_tests(q, states)
         out.append((name, bool(u[key])))

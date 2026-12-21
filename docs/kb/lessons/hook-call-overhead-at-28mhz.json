@@ -14,6 +14,12 @@
    "text": "A wait per figure cost about 1,600 T of 3.5 MHz time each, more than the 28 MHz saved on a small figure; one window around the whole draw pass fixed it.",
    "shown_on": "unknown",
    "quote": "more than the 28 MHz saved on a small figure: the first build was slower than the original with no"
+  },
+  {
+   "game": "games/b_c_bill.md",
+   "text": "A 28 MHz switch per call on the painter (13 calls a pass, about 40 T of game code each) left 91 % of its time at 3.5 MHz: pace 0.81 -> 0.82.",
+   "quote": "left 91 % of its time at 3.5 MHz, pace 0.81 -> 0.82",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

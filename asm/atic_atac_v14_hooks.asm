@@ -43,6 +43,8 @@
 ;        it reset the cells a figure left to the room colour (24090); with the D writes gone those cells
 ;        never took the figure's colour, so the reset only turned door / furniture cells red until the
 ;        furniture painter 0x9D37 repainted them (v1.2). The figure painter now writes no attribute.
+;   0xA174 CD 0E A0  CALL 0xA00E       -> CALL h_ppnt   the pocket icons' paint (they stay on the ULA): the
+;        game's painter, then the cells its no-move fill writes (v1.8: carried keys kept the panel's colour)
 
         DEVICE ZXSPECTRUMNEXT
 
@@ -1613,6 +1615,61 @@ h_cls:  ld (V_SP),sp
         ld sp,(V_SP)
         ld hl,16384
         jp 0x80B7
+
+; ---- pocket icons 0xA174: CALL 0xA00E -> CALL h_ppnt (v1.8, player report 2026-12) ----------------------
+; 0xA13B draws the three pocket slots in the panel: for each, 0xA14D puts the slot's item (id, colour) in the
+; record IX 0xA17D at x = 0xC8 / 0xD8 / 0xE8, y = 0x2C, plots it (0x9F4A: x >= 192, the original blitter on the
+; ULA, decision 1) and paints it (0xA00E). The icon's colour is only that paint: 0xA00E sets (24086/7) = IX+3 /
+; IX+4, so 0xA01A takes its no-move fill (handler 0xA07A): B = (24080) columns x C rows (C from the height
+; (24081) as 0xA02B makes it), upward from the cell of (IX+3, IX+4), every cell = IX+5 (0 for an empty slot).
+; The build NOPs that write (0xA07D) for every figure, so the icons kept the colour 0xA240 gives the whole panel
+; at each room change (from the room's colour): a carried key changed colour from room to room.
+; h_ppnt runs the game's painter as the build has it (its registers and flags are the original's: the NOP for
+; LD (HL),D changes neither), then writes those cells, at 28 MHz on the hook stack; every register kept.
+PPK     EQU 90                  ; units (3.5 T) over the original's CALL 0xA00E at 3.5 MHz: +316 T a call (pocket_units, verifier timing)
+h_ppnt: call 0xA00E
+        ld (V_SP),sp
+        ld sp,HSTK
+        call save_speed
+        push af
+        push bc
+        push de
+        push hl
+        ld a,(0x5E11)           ; rows, as 0xA02B: ((h >>> 2) + 1) >>> 1 & 31, + 1
+        rrca
+        rrca
+        inc a
+        rrca
+        and 0x1F
+        inc a
+        ld c,a
+        ld a,(0x5E10)           ; columns
+        ld b,a
+        ld l,(ix+3)
+        ld h,(ix+4)
+        call 0x9BD2             ; HL = the attribute cell of (x, y), BC kept (the game's routine, as 0xA051)
+        ld d,(ix+5)
+.r:     push bc
+        push hl
+.c:     ld (hl),d
+        inc l
+        djnz .c
+        pop hl
+        ld bc,32
+        or a
+        sbc hl,bc
+        pop bc
+        dec c
+        jr nz,.r
+        call pace_debit
+        db PPK
+        pop hl
+        pop de
+        pop bc
+        pop af
+        restore_speed
+        ld sp,(V_SP)
+        ret
 
 ; ---- v1.4 pace limiter (owner, 2026-11-06: "original pace, never faster") ------------------------------
 ; The game has no frame lock: its pace is the time its code takes. The hooks draw faster than the original:

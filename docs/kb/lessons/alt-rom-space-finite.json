@@ -20,6 +20,12 @@
    "text": "State-page-only code (326 bytes) moved to RAM page 26, so the alt ROM keeps 914 of its 1,150 bytes; check the size after every assemble.",
    "quote": "the ROM keeps 914 bytes. Check the size after every assemble.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/b_c_bill.md",
+   "text": "The virtual read table needed 398 bytes in a 208-byte reserve (19 ranges over the changed alt-ROM span); moving the figure code to a page mapped only inside the hook cut it to 11 ranges.",
+   "quote": "moving the figure code to the page mapped only inside the hook cut it to 11 ranges",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

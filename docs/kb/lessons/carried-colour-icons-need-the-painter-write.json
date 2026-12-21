@@ -1,0 +1,29 @@
+{
+ "id": "lesson.carried-colour-icons-need-the-painter-write",
+ "kind": "pitfall",
+ "claim": "Icons that stay on the ULA get their only colour from the figure painter's write: switching that write off for every figure leaves carried icons with the room's panel colour.",
+ "limit": "Seen in one game's pocket icons.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12: a carried green key showed attribute 0x05 in one room and 0x02 in another because the painter's write was NOPed for all figures; a player reported keys changing colour between rooms.",
+   "shown_on": "hardware"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "icon",
+  "colour",
+  "painter",
+  "attribute",
+  "carried item",
+  "nop"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

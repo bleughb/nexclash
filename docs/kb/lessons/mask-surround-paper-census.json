@@ -1,0 +1,26 @@
+{
+ "id": "lesson.mask-surround-paper-census",
+ "kind": "pitfall",
+ "claim": "When a sprite draws the mask surround in the paper colour, census the paper under the mask pixels as well as the ink: one ink everywhere can hide a paper that changes by area.",
+ "limit": "Holds where the area under a figure has one paper at a time; a figure across cells of different paper needs a colour per sprite or per cell.",
+ "evidence": [
+  {
+   "game": "games/dun_darach.md",
+   "text": "The ink under every figure was black over the whole recording, but the paper is the street's colour (cyan, green, magenta, yellow in 20000 frames, black at the end); the first check with one cyan paper failed, and each window copy now sets the paper entries from a window cell.",
+   "quote": "the paper is the street's colour and changes by area",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "mask surround",
+  "outline",
+  "paper colour",
+  "solid sprite",
+  "colour census",
+  "area colour"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0"
+}
