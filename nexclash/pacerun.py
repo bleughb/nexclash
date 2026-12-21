@@ -214,9 +214,27 @@ def default_hook_code(rom=None):
     return hook_code
 
 
+def game_page(st):
+    """The test a pass at a watched address must meet: -> fn(pc), True when the slot holding pc maps the game's own page.
+    The game's page is the one mapped there now (call it at the start state), or for slots 6/7 the 128K bank the game's
+    0x7FFD paging selects. A hook that maps its state page into a slot during each call can have its own code at the
+    `Pace pass` address: that is no game pass (it gave a fake 17x pace ratio and a divergence stopped mid-hook). st None
+    (the original, no hook pages): every pass counts."""
+    if st is None:
+        return lambda pc: True
+    base = list(st['mmu'])
+
+    def own(pc):
+        s = pc >> 13
+        m = st['mmu'][s]
+        return m == base[s] or s >= 6 and m == 2 * (st.get('p7ffd', 0) & 7) + s - 6
+    return own
+
+
 def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0, on_frame=None):
     """Free-run sim for warm + `frames` interrupts; passes and time are counted after the first `warm` frames. keys: a
-    schedule (schedule()) or a list held throughout. watch: addresses whose executions are counted. st: the Next model's state
+    schedule (schedule()) or a list held throughout. watch: addresses whose executions are counted while their slot maps
+    the game's own page (game_page: never a hook page's code at the same address). st: the Next model's state
     (NR 7 speed, MMU) or None (the original at 3.5 MHz). hook_code(pc, st) -> True for hook code (default: slot 0/1
     mapped to RAM, or the build's bytes in the alt ROM). on_frame(frame, counts) at each frame's end (before its interrupt);
     True stops the run; it may append rows to a schedule list, read from the next frame on (the bulk look presses the start
@@ -234,6 +252,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     counts, hooks = collections.Counter(), {}
     nr = st['nr'] if st is not None else {}
     mmu = st['mmu'] if st is not None else None
+    own = game_page(st)
     if hook_code is None:
         hook_code = default_hook_code()
     busy = idle = 0
@@ -258,7 +277,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
             if frame == warm and warm:
                 counts.clear(); hooks.clear(); busy = idle = 0
                 warm = 0
-            if pc in watch:
+            if pc in watch and own(pc):
                 counts[pc] += 1
             in_hook = mmu is not None and pc < 0x4000 and hook_code(pc, st)
             if in_hook and not was_hook and not (inside is not None and was_ret):
@@ -360,6 +379,7 @@ def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms
     return res
 
 
+HOOK_PAGE = 25               # the selfchecks' hook state page (any page that is not the game's)
 DRY_FRAMES = 600             # frames after the start keys the dry run watches
 DRY_EVERY = 8               # the pass must run at least once every this many frames on average, and in the last quarter
 
@@ -761,6 +781,62 @@ def selfcheck():
             or p.read_port(None, 0x001F) != 0x10:
         bad.append('pacerun: key ports wrong: %02X %02X %02X %02X' % (p.read_port(None, 0x7FFE), p.read_port(None, 0xFEFE),
                                                                      p.read_port(None, 0x00FE), p.read_port(None, 0x001F)))
+    bad += _hook_page_check()
+    return bad
+
+
+def hook_page_sim(hook, page=HOOK_PAGE):
+    """A synthetic Next build for the pass-page tests (pacerun's and divergence's selfchecks): a game loop (EI / HALT /
+    CALL 0xA000, the pass / [CALL the hook] / JR loop) with its pass routine at 0xA000 (slot 5, page 5: LD B,50 / DJNZ $ /
+    RET); with hook, a 28 MHz hook in slot 1 maps `page` into slot 5 and runs code at 0xA000 three times (a hook state
+    page whose code lands on the pass address), then maps page 5 back. -> (sim, st)"""
+    from skoolkit.simulator import Simulator, R2
+    m = [0] * 65536
+    m[0x38], m[0x39] = 0xFB, 0xC9
+    m[0x8000:0x8008] = [0xFB, 0x76, 0xCD, 0x00, 0xA0, 0x00, 0x00, 0x00]
+    if hook:
+        m[0x8005:0x8008] = [0xCD, 0x00, 0x20]
+    m[0x8008:0x800A] = [0x18, 0xF6]                              # JR 0x8000
+    m[0xA000:0xA005] = [0x06, 50, 0x10, 0xFE, 0xC9]
+    h = [0xED, 0x91, 7, 3, 0xED, 0x91, 0x55, page] + [0xCD, 0x00, 0xA0] * 3 + [0xED, 0x91, 0x55, 5, 0xED, 0x91, 7, 0, 0xC9]
+    m[0x2000:0x2000 + len(h)] = h
+    sim = Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0})
+    st = {'nr': {}, 'mmu': [0xFF, 20, 10, 11, 4, 5, 0, 1], 'sel': 0, 'p7ffd': 0x30}
+
+    def nn():                                                    # NEXTREG n,v: NR 7 speed, NR 0x50-0x57 the MMU
+        R = sim.registers
+        r, v = m[(R[24] + 2) % 65536], m[(R[24] + 3) % 65536]
+        st['nr'][r] = v
+        if 0x50 <= r <= 0x57:
+            st['mmu'][r - 0x50] = v
+        R[15] = R2[R[15]]
+        R[24] = (R[24] + 4) % 65536
+    sim.after_ED[0x91] = nn
+    return sim, st
+
+
+def _hook_page_check():
+    """A pass at the `Pace pass` address counts only with the game's own page at its slot (avalon B2: hook page code at
+    0xD476 gave a 17x ratio). -> failures"""
+    bad = []
+    orig = run(hook_page_sim(False)[0], 100, [0xA000])['counts'][0xA000]
+    sim, st = hook_page_sim(True)
+    built = run(sim, 100, [0xA000], st=st)['counts'][0xA000]
+    raw = run(hook_page_sim(True)[0], 100, [0xA000])['counts'][0xA000]      # no Next state: every PC counted (the old way)
+    if not 90 <= orig <= 101 or built != orig or raw < 3 * orig:
+        bad.append('pacerun: hook page code at the pass address: build %d passes, original %d (want equal), %d by PC alone '
+                   '(want 4x: the case runs the hook page there)' % (built, orig, raw))
+    sim, st = hook_page_sim(True, page=5)                         # negative: the game's own page there still counts
+    mine = run(sim, 100, [0xA000], st=st)['counts'][0xA000]
+    if mine != raw:
+        bad.append('pacerun: passes at the address with the game page mapped not all counted: %d, want %d' % (mine, raw))
+    st = {'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1], 'p7ffd': 0}       # 128K: the game pages bank 3 at 0xC000 (MMU 6/7)
+    own = game_page(st)
+    st['p7ffd'], st['mmu'][6:8] = 3, [6, 7]
+    yes = own(0xD000) and own(0xF000) and own(0x8000)
+    st['mmu'][6] = HOOK_PAGE
+    if not yes or own(0xD000) or not own(0x8000) or not game_page(None)(0xD000):
+        bad.append('pacerun: the game page test: a 7FFD bank in slot 6/7 not counted, or a hook page counted')
     return bad
 
 
