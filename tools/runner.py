@@ -913,19 +913,22 @@ def _start_snapshot(ctx):
 
 def _a0_rzx_code(ctx, executed=None):
     run = ctx['run']
-    if ctx.get('preview') or not run.get('clean'):
+    clean = None if ctx.get('preview') else _a0_file(ctx)[0]
+    if not clean or _is_tape(clean):
         return None
     if executed is None:
         try:
             executed = json.load(open(os.path.join(_survey_dir(ctx), 'survey.json'), encoding='utf-8')).get('executed') or []
         except (OSError, ValueError):
             return 'no survey.json to say which bytes are code: the survey step first'
-    diff = rzx_code_diff(run['snapshot'], run.get('rzx'), run['clean'], executed)
+    diff = rzx_code_diff(run['snapshot'], run.get('rzx'), clean, executed)
     if not diff:
         return None
+    bulk = run.get('mode') == 'bulk' and _person_rzx(ctx) and not _note_line(_notes(ctx) or '', 'Snapshot code')
     if len(diff) > RZX_CODE_MAX:
         print('Snapshot code: %d code bytes differ from the clean dump: another edition or packed code, not compared' % len(diff))
-        return None
+        if not bulk:
+            return None
     runs = []
     for a, s, c in diff:
         if runs and a == runs[-1][0] + len(runs[-1][1]):
@@ -936,6 +939,11 @@ def _a0_rzx_code(ctx, executed=None):
     text = '; '.join('0x%04X: %s here, %s in the clean dump' % (a, bytes(s).hex(' ').upper(), bytes(c).hex(' ').upper())
                      for a, s, c in runs[:8])
     print('Snapshot code: %d code bytes differ from the clean dump: %s' % (len(diff), text))
+    if bulk:                     # bulk: the file to process wins; a recording that runs other code is of another release
+        drop_recording(ctx, 'the recording %s runs %d code bytes that differ from the file to process (%s)' % (
+            os.path.basename(run['rzx']), len(diff), text if len(diff) <= RZX_CODE_MAX else 'another edition or packed code'))
+        return ('the recording was dropped (`- %s:` in the notes): `check` again runs A0 on the machine route with the file to '
+                'process  (no owner question)' % DROP_KEY)
     if _note_line(_notes(ctx) or '', 'Snapshot code'):
         return None
     return ('the snapshot is the recording\'s own start state and %d code bytes the recording runs differ from the clean dump (%s): '
@@ -1325,7 +1333,7 @@ def _bulk(ctx):
 
 
 def _write_notes(ctx, text):
-    """games/<slug>.md rewritten by the runner (bulk records only), keeping the file's line endings."""
+    """games/<slug>.md rewritten by the runner (bulk records, and A0's recording proof or drop), keeping the file's line endings."""
     try:
         crlf = b'\r\n' in open(_notes_file(ctx), 'rb').read()
     except OSError:
@@ -2000,10 +2008,197 @@ def _a0_controls(ctx):
     return None
 
 
+# The file to process (`--clean`) and a person's recording: the recording is used only when it is proved by content to hold
+# that file (nexclash/recproof.py). A failed proof drops it and the machine plays the file to process: never a question.
+FILE_KEY = 'File to process'              # notes: `- File to process: <file in the given folder>: <content reason>` (a substitute)
+PROOF_KEY = 'Recording proof'             # notes, written by the runner: the chunk count of a kept recording
+DROP_KEY = 'Recording dropped'            # notes, written by the runner: why a recording was dropped
+FILE_EXTS = ('.z80', '.sna', '.szx', '.tap', '.tzx')
+CONTENT_REASON = re.compile(r'(?i)\b(?:chunks?|bytes?|blocks?|md5|sha-?\d*|crc\d*|code|ram|loads?)\b')
+REC_PROOF_STEP = ('a person\'s recording holds the file to process, by content (`%s -m nexclash.recproof FILE RECORDING`: 256-byte chunks '
+                  'of the file in the recording\'s start RAM); not proved: the recording is dropped, the machine plays the file to '
+                  'process, and the notes say why (`- %s:`)' % (PY, DROP_KEY))
+
+
+def _tape_snap(ctx):
+    """The snapshot the machine route loads from a tape file to process (nexclash/tape2snap.py)."""
+    return os.path.join(ctx['rundir'], 'discover', 'start.z80')
+
+
+def _is_tape(path):
+    try:
+        head = open(path, 'rb').read(8)
+    except OSError:
+        head = b''
+    return head.startswith(b'ZXTape!') or path.lower().endswith(('.tap', '.tzx'))
+
+
+def file_to_process(named, notes):
+    """-> (path, None, substitute line) or (None, why, None). The named file when it is there; else a same-game file the
+    notes name (`- File to process: <file>: <content reason>`) from the named file's own folder, the inputs given. Nothing
+    else is looked at: no other folder, no search. named None: (None, None, None), there is no file to process."""
+    if not named:
+        return None, None, None
+    if os.path.isfile(named):
+        return named, None, None
+    folder, base = os.path.dirname(named), os.path.basename(named)
+    have = sorted(f for f in (os.listdir(folder) if os.path.isdir(folder) else [])
+                  if f != base and f.lower().endswith(FILE_EXTS) and os.path.isfile(os.path.join(folder, f)))
+    said = _note_line(notes or '', FILE_KEY)
+    if said:
+        name, _, reason = said.partition(': ')
+        name, reason = name.strip().strip('`'), reason.strip()
+        if name in have and len(reason.split()) >= 4 and CONTENT_REASON.search(reason):
+            return (os.path.join(folder, name), None, '%s: substitute %s for %s (absent from the inputs given): %s'
+                    % (FILE_KEY, name, base, reason))
+        why = ('the notes\' `- %s:` line names %s; it must be a file of the inputs given (%s) with a content reason of 4 words '
+               'or more (chunks, bytes, blocks, an md5)' % (FILE_KEY, name or 'nothing', ', '.join(have) or 'none there'))
+    else:
+        why = ('the named file to process %s is not in its folder, the inputs given (nothing else is searched). Same-game files there: '
+               '%s. Prove one by content (`%s -m nexclash.recproof FILE RECORDING`, or its bytes against the named file\'s) and name it '
+               'in games/<slug>.md: `- %s: <file>: <content reason>`; no owner question' % (base, ', '.join(have) or 'none', PY, FILE_KEY))
+    return None, why, None
+
+
+def _a0_file(ctx):
+    """(path, why, substitute line) of the run's file to process."""
+    return file_to_process(ctx['run'].get('clean'), _notes(ctx))
+
+
+def drop_recording(ctx, why):
+    """The person's recording is not of the file to process: it is set aside (kept on disk, named in RUN.json `rzx_dropped`),
+    the snapshot becomes the file to process (a tape: the snapshot tape2snap makes from it), and A0 runs again on the machine
+    route. Results the dropped recording made (the survey, discover/aim.*) are renamed *.dropped, never deleted."""
+    run = ctx['run']
+    path = _a0_file(ctx)[0]
+    run.setdefault('rzx_dropped', []).append({'rzx': run.get('rzx'), 'snapshot': run.get('snapshot'), 'why': why, 'time': now()})
+    run['rzx'] = None
+    if path and _is_tape(path):
+        run['snapshot'], run['snapshot_tape'] = _tape_snap(ctx), path
+    elif path:
+        run['snapshot'] = path
+    run.get('once', {}).pop('A0', None)
+    run['pending'] = None
+    os.makedirs(os.path.join(ctx['rundir'], 'discover'), exist_ok=True)
+    for p in glob.glob(os.path.join(ctx['rundir'], 'discover', 'aim*')) + [_survey_dir(ctx)]:
+        if os.path.exists(p) and not p.endswith('.dropped'):
+            dst = p + '.dropped'
+            if os.path.isdir(dst):
+                shutil.rmtree(dst, ignore_errors=True)
+            elif os.path.exists(dst):
+                os.remove(dst)
+            os.rename(p, dst)
+    save(ctx['rundir'], run)
+    line = '%s: %s. The machine plays the file to process instead (no owner question, no attempt)' % (DROP_KEY, why)
+    print('RECORDING DROPPED: ' + line)
+    ctx.setdefault('report', []).append(line)
+    return line
+
+
+def _a0_recording(ctx):
+    """Before A0 builds its steps: prove a person's recording against the file to process (cached in RUN.json `rzx_proof`
+    by both files' sizes and modification times); not proved, or unreadable: drop it. -> a line for the agent when the file to
+    process cannot be named yet (a substitute needs a notes line), else None."""
+    run = ctx['run']
+    if ctx.get('preview'):
+        return None
+    path, why, sub = _a0_file(ctx)
+    if why:
+        return why
+    if sub:
+        print(sub)
+        ctx.setdefault('report', []).append(sub)
+    rzx = run.get('rzx')
+    if not path or not rzx or not os.path.isfile(rzx) or not _person_rzx(ctx):
+        return None
+    key = [os.path.abspath(path), os.path.getsize(path), int(os.path.getmtime(path)), os.path.abspath(rzx), os.path.getsize(rzx),
+           int(os.path.getmtime(rzx))]
+    pr = run.get('rzx_proof')
+    if not pr or pr.get('key') != key:
+        sys.path.insert(0, ROOT)
+        from nexclash import recproof
+        try:
+            pr = recproof.prove(path, rzx)
+        except (OSError, ValueError, IndexError, KeyError) as e:
+            pr = {'hit': 0, 'total': 0, 'ratio': 0.0, 'ok': False, 'line': 'the recording or the file to process cannot be read (%s)' % e}
+        pr['key'] = key
+        run['rzx_proof'] = pr
+        save(ctx['rundir'], run)
+    line = '%s: %s' % (PROOF_KEY, pr['line'])
+    print(line)
+    ctx.setdefault('report', []).append(line)
+    if not pr['ok']:
+        drop_recording(ctx, 'the recording %s is not proved by content: %s' % (os.path.basename(rzx), pr['line']))
+    return None
+
+
+def _a0_recording_note(ctx):
+    """After the template: the notes carry the proof (`- Recording proof:`) or the drop (`- Recording dropped:`) in Snapshot and
+    start, written by the runner (facts it measured, not a decision), and the substitute line is checked again."""
+    if ctx.get('preview'):
+        return None
+    notes = _notes(ctx)
+    if notes is None:
+        return None
+    why = _a0_file(ctx)[1]
+    if why:
+        return why
+    run = ctx['run']
+    kept = bool(run.get('rzx')) and _person_rzx(ctx)
+    want = {DROP_KEY: '%s. The machine plays the file to process instead' % run['rzx_dropped'][-1]['why']
+            if run.get('rzx_dropped') and not kept else None,
+            PROOF_KEY: run['rzx_proof']['line'] if kept and (run.get('rzx_proof') or {}).get('ok') else None}
+    new = notes.replace('\r\n', '\n')
+    for key, text in want.items():
+        if text:
+            new = put_section_line(new, 'Snapshot and start', '- %s: %s' % (key, text), '- %s:' % key)
+        else:                                   # a line that is no longer true (a new recording, a drop after the proof) goes
+            new = '\n'.join(r for r in new.split('\n') if not r.lstrip().startswith('- %s:' % key))
+    if new != notes.replace('\r\n', '\n'):
+        _write_notes(ctx, new)
+    return None
+
+
+_a0_recording_note.notes = True
+
+
+def put_section_line(notes, section, line, prefix):
+    """notes with `line` in place of a line starting with prefix, else at the end of the `## section` (made when absent)."""
+    rows = (notes or '').replace('\r\n', '\n').split('\n')
+    for i, r in enumerate(rows):
+        if r.lstrip().startswith(prefix):
+            rows[i] = line
+            return '\n'.join(rows)
+    at = None
+    for i, r in enumerate(rows):
+        if r.startswith('## '):
+            if at is not None:
+                break
+            if r[3:].strip().startswith(section):
+                at = i + 1
+                continue
+        if at is not None and r.strip():
+            at = i + 1
+    if at is None:
+        return '\n'.join(rows).rstrip('\n') + '\n\n## %s\n%s\n' % (section, line)
+    rows.insert(at, line)
+    return '\n'.join(rows)
+
+
 def a0(ctx):
-    _need_inputs(ctx, rzx=False)
+    why_file = _a0_recording(ctx)
+    run = ctx['run']
+    tape = run.get('snapshot_tape') if run.get('snapshot') == _tape_snap(ctx) else None
+    if not (tape and not os.path.isfile(run['snapshot'])):
+        _need_inputs(ctx, rzx=False)
     s, (snap, rzx) = ctx['slug'], _snap(ctx)
     steps = [Step('games/<slug>.md exists (made from tools/templates/game_notes.md when there are no notes yet)', fn=_a0_template)]
+    proof = Step(REC_PROOF_STEP, fn=_a0_recording_note)
+    if why_file:                                  # the file to process needs naming first (a substitute): nothing else runs
+        return steps + [proof]
+    if tape:
+        steps.append(Step('%s -m nexclash.tape2snap <TAPE> -o <FOLDER>/discover/start.z80   (the file to process is a tape: the machine '
+                          'route loads it to a snapshot)' % PY, argv=['-m', 'nexclash.tape2snap', tape, '-o', snap], once=True))
     if not ctx['run'].get('rzx'):                 # no recording: the machine plays the snapshot (bounded; played_by machine)
         rzx = _machine_rzx(ctx)
         steps.append(Step('%s -m nexclash.discover record <SNAPSHOT> -o <FOLDER>/discover/machine.rzx --minutes 8 --budget 200000   '
@@ -2021,6 +2216,7 @@ def a0(ctx):
                    argv=['-m', 'nexclash.discover', 'aim', snap, '--survey', _survey_dir(ctx), '--rzx', rzx, '-o', _aim_rzx(ctx), '--minutes', '10']
                    + (_start_key_arg(ctx) or ([] if ctx['run'].get('rzx') else ['--start-from', os.path.splitext(_machine_rzx(ctx))[0] + '.discover.json'])),
                    once=True),
+              proof,                    # after the once steps: their places in RUN.json `once` stay the same
               Step(RZX_CODE_STEP, fn=_a0_rzx_code),
               Step(START_SNAP_STEP, fn=_start_snapshot),
               Step('survey.md has a GATE line; a known engine or an unsuitable game stops here for the user; a GATE that is not OK is reported '
@@ -3834,6 +4030,10 @@ def cmd_init(a, stages):
         return 2
     for key, what in (('snapshot', 'snapshot'), ('rzx', 'recording'), ('clean', 'clean dump')):
         if getattr(a, key, None) and not os.path.isfile(getattr(a, key)):
+            if key == 'clean' and os.path.isdir(os.path.dirname(os.path.abspath(a.clean))):
+                print('init: NOTE: the file to process %s is not in its folder: A0 asks the notes to name a same-game file of that '
+                      'folder (`- %s: <file>: <content reason>`)' % (os.path.basename(a.clean), FILE_KEY))
+                continue
             print('init: the %s %s is not a file' % (what, getattr(a, key)))
             return 2
     tape = _tape_line(a.snapshot)
@@ -4010,7 +4210,8 @@ def cmd_check(a, stages):
         save(a.dir, run)
     for key in ('snapshot', 'rzx', 'clean'):
         if getattr(a, key, None):
-            if not os.path.isfile(getattr(a, key)):
+            absent_ok = key == 'clean' and os.path.isdir(os.path.dirname(os.path.abspath(a.clean)))   # A0 names a substitute
+            if not os.path.isfile(getattr(a, key)) and not absent_ok:
                 print('check: --%s %s: no such file' % (key, getattr(a, key)))
                 return 2
             if key == 'snapshot' and _tape_line(a.snapshot):
@@ -5718,6 +5919,86 @@ def selfcheck_trials():
             d3 = _a0_rzx_code(dict(cx, run=dict(cx['run'], clean=None)), [[0x8000, 0x800F]])
         want(d1 and '3 code bytes' in d1 and '0x8004: 00 00 00 here, 05 06 07' in d1 and '0x9000' not in d1 and d2 is None and d3 is None,
              'A0 snapshot from a recording, code against the clean dump: %r %r %r' % (d1, d2, d3))
+        # A0 recording proof (nexclash/recproof.py): a person's recording is kept only when it holds the file to process
+        import random
+        rnd = random.Random(5)
+        game = bytearray(0xC000)
+        game[0x1B00:] = bytes(rnd.randrange(256) for _ in range(0xC000 - 0x1B00))
+        other = bytearray(game)
+        other[0x1B00:0xA000] = bytes(rnd.randrange(256) for _ in range(0xA000 - 0x1B00))     # another release: new code, same tail
+
+        def snap(name, ram):
+            write_snapshot(os.path.join(t, name), list(ram), ['PC=32768', 'SP=65000'], [])
+            return os.path.join(t, name)
+
+        def rec(name, z):
+            rzxmod.write_rzx(os.path.join(t, name), [(open(z, 'rb').read(), [(100, [])])])
+            return os.path.join(t, name)
+        gf, gs, os_ = snap('game.z80', game), snap('game_rec.z80', game), snap('other_rec.z80', other)
+        r_ok, r_bad = rec('game.rzx', gs), rec('other.rzx', os_)
+        notes0 = open(os.path.join(t, 'games', 'zed.md'), encoding='utf-8').read()
+        a0_notes = '# zed\n\n## Snapshot and start (0b)\n48K, PC 0x8000\n\n## Suitability and coverage (stage 0)\n- Decision: suitable\n'
+
+        def a0ctx(rz, snapshot, clean, mode='bulk'):
+            rd = tempfile.mkdtemp(dir=t)
+            os.makedirs(os.path.join(rd, 'survey'))
+            put('games/zed.md', a0_notes)
+            return dict(ctx, stage='A0', rundir=rd, report=[], run={'path': 'contributor', 'game': 'zed', 'mode': mode, 'snapshot': snapshot,
+                                                                     'rzx': rz, 'clean': clean, 'once': {'A0': [1, 2]}, 'pending': None})
+
+        def argvs(cx):
+            return [' '.join(s_.argv) for s_ in a0(cx) if s_.argv]
+
+        def routed(cx):
+            """the run went the machine route on the file to process, and the notes say why (the selftest's own detector)"""
+            n_ = _notes(cx) or ''
+            return (cx['run']['rzx'] is None and cx['run']['snapshot'] == gf and any('discover record ' + gf in v for v in argvs(cx))
+                    and _a0_recording_note(cx) is None and DROP_KEY + ':' in (_notes(cx) or '') and PROOF_KEY + ':' not in n_ + (_notes(cx) or '')
+                    and 'A0' not in cx['run'].get('once', {}))
+        with contextlib.redirect_stdout(io.StringIO()):
+            ck = a0ctx(r_ok, gs, gf)                                   # (1) the recording of the file to process is kept
+            sv = any('nexclash.survey ' + gs + ' --rzx ' + r_ok in v for v in argvs(ck))
+            k_note = _a0_recording_note(ck) is None and (PROOF_KEY + ': ') in (_notes(ck) or '')
+            cd = a0ctx(r_bad, os_, gf)                                 # (2) another release's recording is dropped, the route switches
+            a0(cd)
+            d_ok = routed(cd) and os.path.isdir(os.path.join(cd['rundir'], 'survey.dropped'))
+            cf = a0ctx(r_bad, os_, gf)                                 # (3) negative: a forged "proved" left in RUN.json is not trusted
+            cf['run']['rzx_proof'] = {'ok': True, 'line': 'forged', 'key': ['stale']}
+            a0(cf)
+            f_ok = routed(cf)
+            cw = a0ctx(r_bad, os_, gf)                                 # (3b) negative: the selftest's detector catches a wrongly kept one
+            cw['run']['rzx_proof'] = {'ok': True, 'line': 'wrongly kept', 'key': None}
+            real = _a0_recording
+            globals()['_a0_recording'] = lambda c_: None               # a broken proof that keeps every recording
+            try:
+                w_caught = not routed(cw)
+            finally:
+                globals()['_a0_recording'] = real
+            ed = bytearray(game)                                       # (4) bulk: chunks prove but the code the recording runs differs
+            ed[0x4004:0x4007] = b'\x00\x00\x00'
+            cc = a0ctx(rec('edited.rzx', snap('edited_rec.z80', ed)), os.path.join(t, 'edited_rec.z80'), gf)
+            a0(cc)
+            c_kept = cc['run']['rzx'] is not None
+            c_msg = _a0_rzx_code(cc, [[0x8000, 0x800F]])
+            c_ok = c_kept and c_msg and DROP_KEY in c_msg and routed(cc)
+            cs_ = a0ctx(rec('edited2.rzx', os.path.join(t, 'edited_rec.z80')), os.path.join(t, 'edited_rec.z80'), gf, mode='single')
+            s_msg = _a0_rzx_code(cs_, [[0x8000, 0x800F]])             # single mode: the `- Snapshot code:` line is asked, nothing dropped
+            sub = a0ctx(r_ok, gs, os.path.join(t, 'Game (named).tzx'))  # (5) the named file is absent: a substitute in its folder
+            s_why = _a0_recording(sub)
+            put('games/zed.md', a0_notes + '- File to process: game.z80: the tzx is absent; 165/165 code chunks of this z80 in the recording\n')
+            s_path, s_none, s_line = _a0_file(sub)
+            put('games/zed.md', a0_notes + '- File to process: elsewhere.z80: 165 chunks match the recording\n')
+            s_far = _a0_file(sub)[0]
+        want(sv and k_note and ck['run']['rzx'] == r_ok and ck['run']['rzx_proof']['ok'] and any(PROOF_KEY in l for l in ck['report']),
+             'A0 recording proof: the recording of the file to process was not kept: %r' % ck['run'].get('rzx_proof'))
+        want(d_ok and 'NOT proved' in cd['run']['rzx_dropped'][0]['why'], 'A0 recording proof: another release\'s recording was not dropped '
+             'or the route did not switch: %r' % cd['run'])
+        want(f_ok, 'A0 recording proof: a forged proof in RUN.json kept another release\'s recording')
+        want(w_caught, 'A0 recording proof (negative): a wrongly kept recording was not caught by the check')
+        want(c_ok and s_msg and 'Snapshot code' in s_msg and cs_['run']['rzx'], 'A0 recording proof: code differs in bulk: %r; single: %r' % (c_msg, s_msg))
+        want(s_why and 'not in its folder' in s_why and 'game.z80' in s_why and s_path == gf and s_none is None and 'substitute game.z80' in s_line
+             and s_far is None, 'A0 file to process: the substitute in the given folder: %r %r %r %r' % (s_why, s_path, s_line, s_far))
+        put('games/zed.md', notes0)
         # B1 step 6: a verify FAILED passes B1 once RESUME.md names the mismatches; a failed ROM path check never does
         os.makedirs(os.path.join(t, 'run', 'out'), exist_ok=True)
         put('run/out/zed_report.txt', 'Plain     : zed.nex  boot OK\nVerify    : zed.rzx 2000 frames -> FAILED {}\nResult    : FAILED\n'
@@ -6666,8 +6947,8 @@ def main(argv=None, stages=None):
                    'already exists on this branch (init refuses a taken name otherwise)')
     p.add_argument('--snapshot')
     p.add_argument('--rzx')
-    p.add_argument('--clean', help='a clean dump of the game (not from a recording): A0 compares the code with a snapshot taken from '
-                   'the recording')
+    p.add_argument('--clean', help='the file to process, a clean dump of the game (not from a recording): A0 proves a recording holds '
+                   'it and compares the code with a snapshot taken from the recording')
     p.add_argument('--assistant', help='the session statement, as `session` takes it (optional here)')
     p.add_argument('--model')
     p.add_argument('--start-key', help=START_KEY_HELP)
@@ -6687,7 +6968,7 @@ def main(argv=None, stages=None):
     p = sub.add_parser('check', parents=[common])
     p.add_argument('--snapshot')
     p.add_argument('--rzx')
-    p.add_argument('--clean', help='A0: a clean dump of the game, to compare with a snapshot taken from the recording')
+    p.add_argument('--clean', help='A0: the file to process, a clean dump of the game: a recording must hold it (proved by content)')
     p.add_argument('--keys', help='A0, when asked: the game\'s controls in the user\'s words, e.g. "Q A O P SPACE", "kempston" or "unknown"')
     p.add_argument('--timeout', type=float, default=90, help='seconds to wait for the steps, all together (default 90; at least %d when a step would start; a step keeps running, check again)' % CHECK_MIN_START)
     p.add_argument('--rerun', action='store_true', help='also repeat the expensive steps an earlier attempt of this stage passed')
@@ -6747,6 +7028,8 @@ def main(argv=None, stages=None):
         r += controls.selfcheck() + discover.selfcheck()   # controls as data (kb entry `controls`) and the machine player's key effects
         from nexclash import survey
         r += survey.selfcheck()             # the A0 survey: refusals and the back buffer writers' text
+        from nexclash import recproof
+        r += recproof.selfcheck()           # the A0 recording proof: a recording of the file proves, another release's does not
         for x in r:
             print('FAIL ' + x)
         print('runner selfcheck: %s' % ('FAIL' if r else 'PASS'))
