@@ -1,6 +1,11 @@
 # Prince of the Yolkfolk (Dizzy 6) - engine `tid_mirror`
 
 ## Next session
+2026-12-21: v1.5 (reworks v15 / v15_enhanced, NEXCLASH_YOLK_V15=1): Dizzy kept beside the inventory boxes,
+the part of him a box leaves shown through the sprite clip window; verified and stamped; section "v1.5" below. Not
+packaged as .nxc yet (the 1.4 painting recoloured onto v15_enhanced is the packaging step). Open: hardware (the 1.5
+checklist), pace busy 0.9983 (below 1.00, flagged).
+
 2026-11-30: 1.4 test copy in ~/nxc-test/Prince of the Yolkfolk 1.4 test: Enhanced = rework v14_enhanced recoloured with the
 owner's painted sheets (Series, then this game's; every picture painted, the letters and digits left see-through
 for the game's own colours); the default is 1.3's. No record rebuilds the painted colours (a build that reads a map
@@ -135,7 +140,50 @@ nexclash/tid_layer2.py over everything the object renderer, the room wipe and th
   painted remains after a room change, the inventory or a death;
   music and speed as before; a cheat with Enhanced on. Default: as 1.3.
 
+## v1.5: Dizzy kept beside the inventory boxes (2026-12-21)
+The hook differential tester (nexclash.hookdiff, 600 frames, 3 samples) on the 1.3 sprites build: FAULT, "missing at
+hook 0x907C" (the box clear, Dean's T_BOX), 8 frames from frame 217, 14 px at (46, 148)-(50, 151), and 442 frames in
+all: T_BOX switched the sprites off for every box until the next plot, so Dizzy's body bottom and feet below the
+inventory's first box vanished where the original keeps them (Fantasy World's v1.5 fault, games/fantasy_world_dizzy.md
+"v1.5"; the idea carried, not the code).
+- The game draws every box as a window: 0x8F50 CALL 0x8FE7 (rope lines 8 rows above and below), CALL 0x9040 (rope
+  columns 16 rows beyond, a byte or two each side), CALL 0x907C (the clear), all stores; the inventory opens two boxes,
+  the second's rope line over the first's kept part. So a box can cover part of Dizzy, and a sprite cannot be partly
+  on: Fantasy World's test (the box against his 32 x 32 sprite box) hides him whole there, as 1.3 did.
+- Fix (yolk128 `wrap_box`, box site 0x907C, NEXCLASH_YOLK_V15=1): from the undo record (0x5C00) the hook marks, per
+  byte column of his last plot, the rows the frame and the clear cover; the kept ink cells' bounding box goes to the
+  sprite clip window (NEXTREG 0x1C,2 then four writes to 0x19) when no covered cell lies inside it, else the sprites go
+  off (NEXTREG 0x15,0), and a box clear of him keeps him whole. The kept rectangle stays in RAM page 24 (4 bytes, mapped
+  at slot 1 with interrupts off; NR 0x7F bit 1 = valid) so the second box narrows it; the plot hook resets the window.
+  The wrapper (26-byte frame on the game's stack) sits after the mirror plotter copy at 0x2000 (the hooks' space at
+  0x386E is full); stack use stays inside the verifier's dead window.
+- Verifier: a clip model in the replay (NR 0x1C / 0x19 and the page-24 rectangle), box events checked against
+  `box_policy` (hide / keep / clip with the expected rectangle) and no visible sprite pixel on a frame or clear byte;
+  `box_cases`: captured box states with Dizzy at 7 tops x 8 columns x 3 ink and rectangle variants; negative control:
+  the v1.4 box hook (`v15_negative`).
+- Results: rework v15 on the 5 recordings: every hook event IDENTICAL (8,617 plots, 8,779 sprite pictures pixel-perfect, 1,022 mirror plots), 90 boxes: 25 clipped to the kept part, 40 hidden, 6 kept whole, 19 with the sprites already off;
+  the same 5 pixel tests as v128 (PARTIAL); unit 1,680 box cases as the model, the v1.4 hook caught at 1,315; 8
+  negatives; clock matrix 28 cases PASS. v15_enhanced: the same plus the Layer 2 checks as v14_enhanced (1,443,125
+  rows as modelled, 3,584 box rows). `selftest.py --game dizzy6 --verify --stamp` PASSED, stamped 2026-12-21;
+  v13 / v13_enhanced / v14_enhanced superseded.
+- Tester on the v1.5 sprites build e4dccdb94fe40f80133891c782fc7282: PASS (600 frames, 4 sites, 60 variations); on 1.3:
+  FAULT as above.
+- Pace (JNext, probe 0x786E, 600 updates; the pace profile Magicland's keys: SPACE start / jump, Z / X, ENTER):
+  +0.05 % all, -0.03 % quiet, +0.17 % busy (worst ratio 0.99835, below 1.00: flagged to revisit), hook time 0.07 %;
+  AY 700 a second, interrupts 50, as the original.
+- Builds: v15 sprites e4dccdb94fe40f80133891c782fc7282 (plain 60a5a9ebaaa317c09cc74a8c1662b364 as v13), v15_enhanced
+  sprites c6d99694b4ac99c9da0284b4b0ed57cf (unpainted); with V15 unset the older reworks rebuild byte-identical.
+- Hardware checklist (1.5): open the inventory with Dizzy at the box's edge: the part of him below the rope shows,
+  nothing over the rope or the box; a box clear of him leaves him whole; no clipped Dizzy after the box closes.
+
 ## Lessons
+- [kb lesson.clip-window-keeps-figure-part] A box that covers part of the figure: the sprite clip window shows the kept
+  part (bounding box of the kept ink cells, else hide), the kept rectangle stored between the inventory's two boxes
+  (demonstrated: tester PASS, 25 clipped boxes in the recordings).
+- [local: a hook's local frame on the game's stack must stay inside the verifier's dead window (40 bytes below the
+  return SP): a 32-byte frame plus pushes wrote 0x9C5F-0x9C66 below it (box MISMATCH); 26 bytes and one saved register fixed it]
+- [local: the hooks' space at 0x386E was full (661-byte box wrapper); the mirror plotter copy's page at 0x2000 has room
+  after the copy, which the game never runs or reads]
 - [none: the painted round's findings are in games/fantasy_world_dizzy.md Lessons (the same engine and harness)]
 - [local: the mirrored Dizzy draws Dizzy's own frames through a pose map (33757), so sprites for him would carry his paint with no sheet of their own]
 - [kb lesson.carry-paint-across-series: the note "3, 4, 6 reuse Treasure Island's paint" was wrong (1.2 had no Enhanced
@@ -165,6 +213,10 @@ nexclash/tid_layer2.py over everything the object renderer, the room wipe and th
 - verify.update-locked-pace: helped (probe 0x786E)
 - patch.isr-deferral: corrected (r2: the latch read just before EI)
 - patch.restore-speed: used (the renderer's 28 MHz scope keeps the caller's speed on the stack)
+
+## Lesson use
+- [none: v1.5 started from the hook differential tester's fault and Fantasy World's v1.5 notes (a game's notes, not a
+  shared lesson); no shared lesson covered a box over part of a figure]
 
 ## Friction
 - reuse: [tool nexclash.dizzy_series] the carrying (exact frames, then shifted / mirrored / near by alignment), the

@@ -1641,6 +1641,23 @@ def _b2_record(ctx):
 
 
 CARD_BUDGET_STEP = 'technique cards keep their 600-word budget (a card edit of this stage is caught here, not at B3)'
+VIEWS_STEP = ('the generated views (STATUS.md, docs/VERIFICATION.md, docs/profiles/verified.json) match the records: a file '
+              'test before the counted runs, so stale views are refused here and spend no attempt (the runner never writes them)')
+
+
+def _views_fresh(ctx, check=None):
+    """None when `records views --check` finds nothing out of date, else the refusal line (a file test: not counted). The
+    runner refuses rather than regenerating: its file tests write nothing in the checkout, and the views are the
+    records' own output (mkrecord.py --views or `records views` makes them). check: a planted views(check=True)."""
+    if check is None:
+        sys.path.insert(0, ROOT)
+        from nexclash import records
+        check = lambda: records.views(check=True)           # noqa: E731
+    stale = check()
+    if not stale:
+        return None
+    return ('%s out of date with the records (a selftest run would fail on them): run `%s -m nexclash.records views`, then '
+            'check again' % (', '.join(x.replace(os.sep, '/') for x in stale), PY))
 
 
 def _card_budget(ctx, cards=None):
@@ -2052,6 +2069,7 @@ def b1(ctx):
                  argv=auto_argv, need=['Automap   :'], refuse=['MISMATCH', 'boot simulation error'], codes=(0, 1)),
             Step(B1_MISMATCH_STEP, fn=_b1_mismatches),
             Step(HOOKSPAN_STEP, fn=_hook_spans),
+            Step(HOOKDIFF_STEP, fn=_b1_hookdiff),
             Step(IM2_STEP + ' (the build report\'s ROM path check too)', fn=_im2_vector),
             Step('negative controls in the build\'s check status: caught, and counted only over a clean unbroken build (a report here)',
                  fn=_negatives)]
@@ -2064,7 +2082,12 @@ DMALINT_STEP = ('DMA packet lint over the hook build (python tools/dmalint.py --
 
 def _dma_lint(ctx):
     """B1: every zxnDMA packet the game's hook sections send, decoded from the assembled bytes and checked."""
-    import dmalint as dl
+    # by path, not by name: a module that puts nexclash/ first on sys.path (dizzy_patch) would turn a bare
+    # `import dmalint` into nexclash/dmalint.py, which has no sections()
+    import importlib.util
+    _spec = importlib.util.spec_from_file_location('tools_dmalint', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dmalint.py'))
+    dl = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(dl)
     names = sorted({x[0] for x in dl.sections() if x[0] == ctx['slug'] or x[0].startswith(ctx['slug'] + '_')})
     try:
         dl.sjasm.find()
@@ -2095,7 +2118,10 @@ def _hook_spans(ctx):
     nexes = sorted(glob.glob(os.path.join(ctx['rundir'], 'out', '*.nex')))
     if not nexes:
         return 'no build in <SCRATCH>/out: the auto step first (UNPROVEN, never a pass)'
-    mem, is128, top, pc = loopcheck._ram_of_snapshot(ctx['run']['snapshot'])
+    try:
+        mem, is128, top, pc = loopcheck._ram_of_snapshot(ctx['run']['snapshot'])
+    except (OSError, ValueError) as e:              # a file test: no attempt; .z80 / .szx / .sna are read (z80tonex.load_snapshot)
+        return 'the run\'s snapshot could not be read for the hook spans: %s' % e
     try:
         lists = [json.load(open(os.path.join(_survey_dir(ctx), 'survey.json'), encoding='utf-8')).get('executed') or []]
     except (OSError, ValueError):
@@ -2153,6 +2179,58 @@ def _b1_mismatches(ctx):
     return None
 
 
+HOOKDIFF_STEP = ('the hook differential (`python -m nexclash.hookdiff <SNAPSHOT> <sprite .nex>`, no recording): each hooked routine '
+                 'against the original from the same state, its inputs varied (the game\'s own writer routines run), figures '
+                 'checked both ways; advisory: a FAULT is a report line and a RESUME.md note to check its picture (gating only '
+                 'with HOOKDIFF_GATING)')
+HOOKDIFF_SECONDS = 120                   # the variations' share of B1's time
+HOOKDIFF_GATING = False                  # a FAULT stops B1 until named in RESUME.md (True) or is only reported (False: advisory;
+                                         # many differences are by design or the lockstep's, and few known fixes were told apart)
+
+
+def _hookdiff_run(argv):
+    return subprocess.run(argv, cwd=ROOT, capture_output=True, text=True)
+
+
+def _b1_hookdiff(ctx):
+    """B1: the hook differential on the sprite build in FOLDER/out, from the snapshot alone. Not run (no build, a layer it does not
+    model): a report line. FAULT, HOOKDIFF_GATING off: report lines and an advisory RESUME.md note (check the picture; nothing
+    for B2 to fix by rule). Gating on: named in RESUME.md (a line with the word "hookdiff") or the step fails."""
+    if ctx.get('preview'):
+        return None
+    sprites, _ = _out_nexes(ctx['rundir'])
+    if not sprites:
+        ctx.setdefault('report', []).append('  hookdiff: no sprite build in FOLDER/out, not run')
+        return None
+    start, keys, _ = _pace_inputs(ctx)
+    argv = [sys.executable, '-m', 'nexclash.hookdiff', ctx['run']['snapshot'], sprites[0], '--frames', '300', '--budget',
+            str(HOOKDIFF_SECONDS), '--start', start or 'auto', '--json', os.path.join(ctx['rundir'], 'out', 'hookdiff.json')]
+    if keys:
+        argv += ['--keys', keys]
+    r = _hookdiff_run(argv)
+    lines = [l for l in r.stdout.splitlines() if not l.startswith('progress')]
+    ctx.setdefault('report', []).extend('  hookdiff: ' + l for l in lines[:14])
+    if r.returncode != 1:            # 0 PASS; 2 not run or NOT REACHED (the lines say why): a report
+        return None
+    rp = os.path.join(ctx['rundir'], 'RESUME.md')
+    try:
+        resume = open(rp, encoding='utf-8').read()
+    except OSError:
+        resume = ''
+    first = (lines[0] if lines else 'FAULT')[:200]
+    if not HOOKDIFF_GATING:
+        if 'hookdiff (advisory' not in resume:
+            with open(rp, 'a', encoding='utf-8') as fh:
+                fh.write('%s- hookdiff (advisory: check the picture in out/, may be by design): %s\n'
+                         % ('' if not resume or resume.endswith('\n') else '\n', first))
+        ctx['report'].append('  hookdiff: ADVISORY (not a fail: HOOKDIFF_GATING is off), noted in RESUME.md')
+        return None
+    if re.search(r'(?i)\bhookdiff\b', resume):
+        return None
+    return ('hookdiff FAULT (%s): name each fault and its cause in RESUME.md (runner folder, a line with the word "hookdiff"), '
+            'then check again; B2 fixes them' % (lines[1] if len(lines) > 1 else lines[:1])[:200])
+
+
 DRY_STEP = ('dry run of the pace inputs (the notes\' `- Pace start:`, `- Pace keys:`, `- Pace pass:`): after the start keys the '
             'pass address runs often in the simulator (bulk: a fail is a notes fix, no attempt; try keys with `runner.py dryrun`)')
 
@@ -2166,6 +2244,7 @@ def b2(ctx):
             Step('`python selftest.py --rules` names no line of your own files', fn=_own_rules),
             Step(CARD_BUDGET_STEP, fn=_card_budget),
             Step('docs/records/<slug>.json exists and has a `verify` recipe (a record without one only rebuilds)', fn=_b2_record),
+            Step(VIEWS_STEP, fn=_views_fresh),
             Step(RECORDING_STEP, fn=_recording),
             Step('each approved default (A1 step 3) is met, from evidence, or named `- Default N: not covered: <why>` in the notes',
                  fn=_b2_defaults),
@@ -2642,7 +2721,9 @@ def _b2_look_bulk(ctx, capture=None):
         source = 'emulator'
     _speed_flag(ctx, ctx['pace_worst'], source)
     see, why = bulkmode.see_through_setting(notes)  # per game, from the original's evidence (A1); the default is solid
-    items, lines = bulkmode.judge_items(shots, ctx['pace_worst'], ans, pace_why, see)
+    no_spr = bulkmode.no_sprite_route(notes)       # a route that converts no figure (notes: the sprite defaults not covered)
+    na = bulkmode.NO_SPRITE_NA if no_spr else ()
+    items, lines = bulkmode.judge_items(shots, ctx['pace_worst'], ans, pace_why, see, no_spr)
     if why:
         items['c'].insert(0, why)
     faults = [(k, t) for k, _ in bulkmode.LOOK_ITEMS for t in items[k]]
@@ -2667,7 +2748,7 @@ def _b2_look_bulk(ctx, capture=None):
         return ('look: the measured checklist passed (%s); now look at the pictures yourself (%s, bulk_mK_flip.gif) and write one line '
                 'per moment in games/%s.md: `- Look moment K: <same room? every figure solid, the front one in front, colours clear, '
                 'nothing left behind>` for K = 1..%d (%s). A line that starts with "fault:" is a fault to fix. Then check again'
-                % (bulkmode.checklist_text(items, see), out, ctx['slug'], len(shots),
+                % (bulkmode.checklist_text(items, see, na), out, ctx['slug'], len(shots),
                    'the lines are from the build before this one' if stale and not missing else 'missing: %s' % ', '.join(map(str, missing))))
     bad = [k for k, t in sorted(got.items()) if t.lower().startswith('fault')]
     if bad:
@@ -2677,7 +2758,7 @@ def _b2_look_bulk(ctx, capture=None):
     json.dump(d, open(jpath, 'w', encoding='utf-8'), indent=1)
     pace = 'pace %s (%s)' % ('not measured' if ctx['pace_worst'] is None else '%.2f' % ctx['pace_worst'], source)
     notes = _notes(ctx) or notes                    # the speed revisit line may have been written above
-    notes = bulkmode.put_look(notes, bulkmode.agent_look_line(now()[:10], items, len(shots), pace))
+    notes = bulkmode.put_look(notes, bulkmode.agent_look_line(now()[:10], items, len(shots), pace, na))
     _write_notes(ctx, bulkmode.put_owed(notes, bulkmode.owed_line(now()[:10], 'B2 passed on the agent-judged look (%d moments, %s; '
                                                                    'pictures in the run folder\'s look/); B3 waits for the owner\'s look' % (len(shots), pace))))
     ctx['run']['look_owed'] = now()
@@ -2986,6 +3067,7 @@ def b3(ctx):
     return [Step('RESUME.md is not in the checkout', fn=_no_stray),
             Step('games/<slug>.md is complete: no template text anywhere', fn=_notes_unfilled),
             Step('the open calls keep their B1 dispositions in the notes (the hand-in shows what was never seen running)', fn=_open_disposed),
+            Step(VIEWS_STEP, fn=_views_fresh),
             Step('%s tools/stage_close.py --dry-run <slug>   (PASS)' % PY, argv=['tools/stage_close.py', '--dry-run', s], need=['PASS']),
             Step('%s selftest.py --game <slug> --verify   (ONE full run against your reference folder; SELFTEST PASSED; not repeated by a later attempt)' % PY,
                  argv=['selftest.py', '--game', s, '--verify'], need=['SELFTEST PASSED'], refuse=['no verify recipe'], env=_ref_env(ctx), once=True),
@@ -4839,6 +4921,19 @@ def selfcheck_bulk():
         want('UNPARKED' not in b1_.getvalue() and 'UNPARKED A1' in b2_.getvalue(),
              'A176: a words park did not hold while the words park, or held after they were reworded: %r' % b2_.getvalue()[:200])
         save(rd, dict(load(rd), parked=None, question=None, rescan=None))
+        # a park the old scan made on the `- Figure outline:` line BULK.md asks for: the next `check` clears it with no owner
+        # words (H5 fault 2026-12-21); an outline the notes say the game has, with no standing answer, still holds the park
+        figpark = 'question for the owner at A1: outlines: the notes say "outline" (in: - Figure outline: mask: ...)'
+        fig = (plan % 'none').replace('- Design asks', '- Figure outline: mask: the mask gives the paper-colour surround\n- Design asks')
+        for said, clears in (('one plotter', True), ('one plotter drawing an outline round each figure', False)):
+            open(notes, 'w', encoding='utf-8').write(fig.replace('one plotter', said))
+            save(rd, dict(load(rd), parked=figpark, question=True, rescan=True))
+            b4_ = io.StringIO()
+            with contextlib.redirect_stdout(b4_):
+                main(['-d', rd, 'check'], stages=rescan)
+            want(('UNPARKED A1' in b4_.getvalue()) == clears and (load(rd)['parked'] == figpark) != clears,   # cleared: the planted step runs
+                 'a Figure outline park (%s) was %s: %r' % (said, 'held' if clears else 'cleared', b4_.getvalue()[:200]))
+        save(rd, dict(load(rd), parked=None, question=None, rescan=None))
         open(notes, 'w', encoding='utf-8').write(plan % 'colour differs')
         # A191: a bulk pace park from before the pace-fix rule is cleared by `check` itself, with the speed revisit line
         save(rd, dict(load(rd), parked='question for the owner at A1: look: pace ratio 0.90 below the threshold 0.95', question=True))
@@ -5695,6 +5790,31 @@ def selfcheck_path():
         want(got and not isinstance(got, Fault) and 'not proven' in got, 'B2 divergence: with gating on, an unproven divergence did not '
              'stop uncounted (single mode) (%r)' % (got,))
         os.remove(dv)
+        # B1 hookdiff: advisory while HOOKDIFF_GATING is off (a note in RESUME.md, no fail); gating on: fails until named
+        hd = os.path.join(t, 'HD')
+        os.makedirs(os.path.join(hd, 'out'))
+        saved = {k: globals()[k] for k in ('_hookdiff_run', '_out_nexes', '_pace_inputs')}
+        globals().update(_hookdiff_run=lambda argv: subprocess.CompletedProcess(argv, 1, 'Hook diff : FAULT - 300 frame(s)\nFault : x\n', ''),
+                         _out_nexes=lambda rd: ([os.path.join(rd, 'out', 'g_sprites.nex')], []), _pace_inputs=lambda c: ('', '', None))
+        hx = {'rundir': hd, 'run': {'snapshot': 'g.z80'}}
+        try:
+            got = _b1_hookdiff(dict(hx))
+            note = open(os.path.join(hd, 'RESUME.md'), encoding='utf-8').read() if os.path.exists(os.path.join(hd, 'RESUME.md')) else ''
+            want(got is None and not HOOKDIFF_GATING and 'advisory: check the picture' in note,
+                 'B1 hookdiff: a FAULT was not advisory with gating off (%r, %r)' % (got, note))
+            _b1_hookdiff(dict(hx))
+            want(note and open(os.path.join(hd, 'RESUME.md'), encoding='utf-8').read().count('hookdiff (advisory') == 1,
+                 'B1 hookdiff: the advisory note was written twice')
+            if os.path.exists(os.path.join(hd, 'RESUME.md')):
+                os.remove(os.path.join(hd, 'RESUME.md'))
+            globals()['HOOKDIFF_GATING'] = True
+            got = _b1_hookdiff(dict(hx))
+            want(got and 'RESUME.md' in got, 'B1 hookdiff: with gating on, an unnamed FAULT did not fail (%r)' % (got,))
+            open(os.path.join(hd, 'RESUME.md'), 'w', encoding='utf-8').write('- hookdiff: missing figure, cause found\n')
+            want(_b1_hookdiff(dict(hx)) is None, 'B1 hookdiff: with gating on, a FAULT named in RESUME.md still failed')
+        finally:
+            globals()['HOOKDIFF_GATING'] = False
+            globals().update(saved)
         want('mkrecord' in (need(_need_record, dict(ctx, rundir=ctx['rundir'])) or ''), 'B2: no record did not name mkrecord.py')
         import mkrecord                                     # its example SPEC is complete: record() builds from it, the docstring's fields are in it
         ex = json.loads(mkrecord.example('zed'))
@@ -5990,6 +6110,31 @@ def selfcheck_path():
         os.utime(hp, (500, 500))
         want(st1 and 'asm/zed_hooks.asm' in st1 and st2 is None and stale_record(md5l, 'zed', tmp) is None,
              'stale_record (A164): an output-MD5 fail after a build change counted, or another fail / an unchanged build not counted: %r %r' % (st1, st2))
+        # stale generated views: refused by the file test before any counted run, no attempt spent (ant_attack, mikie B2);
+        # with fresh views a real record mismatch (an output MD5 the record does not hold, no build change) still counts
+        views = {'stale': ['STATUS.md', os.path.join('docs', 'VERIFICATION.md')]}
+        mark = os.path.join(tmp, 'started')
+        md5_fail = os.path.join(tmp, 'tools', 'md5_fail.py')
+        open(md5_fail, 'w').write('open(%r, "a").write("x")\nprint(%r)\nraise SystemExit(1)\n' % (mark, md5l[1]))
+        stages['F1'] = Stage('F1', lambda c: [Step(VIEWS_STEP, fn=lambda c2: _views_fresh(c2, check=lambda: views['stale'])),
+                                              Step('rebuild', argv=[md5_fail])], text='t\n## EXIT line\nx\n')
+        rd2 = tempfile.mkdtemp(prefix='runner_selfcheck_')
+        rd_was, rd = rd, rd2
+        try:
+            go('init', 'zek')                    # zed has a record here now: a taken slug
+            open(os.path.join(tmp, 'docs', 'records', 'zek.json'), 'w').write('{}')     # the record, newer than any build input
+            code, text = go('check', '--timeout', '30')
+            run = load(rd)
+            want(code == 1 and '[not counted' in text and 'docs/VERIFICATION.md' in text and 'nexclash.records views' in text
+                 and run['attempts'].get('F1', 0) == 0 and not os.path.exists(mark),
+                 'stale views: the check counted an attempt or started a run: %s %s' % (code, text[:300]))
+            views['stale'] = []
+            code, text = go('check', '--timeout', '30')
+            want(code == 1 and '[counted: failed attempt 1' in text and os.path.exists(mark),
+                 'fresh views and a wrong output MD5 (no build change) was not a counted fail: %s %s' % (code, text[:300]))
+        finally:
+            rd = rd_was
+            shutil.rmtree(rd2, ignore_errors=True)
     except Exception as e:
         bad.append('runner crashed: %r' % e)
     finally:
