@@ -1,0 +1,34 @@
+{
+ "id": "lesson.clip-window-keeps-figure-part",
+ "kind": "method",
+ "claim": "Where the original's box covers part of a figure and keeps the rest, the sprite clip window (NEXTREG 0x1C,2 then four writes to 0x19) shows the kept part: the kept ink cells' bounding box when no covered cell is inside it, else hide.",
+ "limit": "One figure on the sprite layer (the window is global); a kept part that is not a rectangle hides him. A second box narrows the kept rectangle: store it between boxes; the plot hook resets the window.",
+ "evidence": [
+  {
+   "game": "games/prince_of_the_yolkfolk.md",
+   "shown_on": "simulator",
+   "text": "2026-12-21 v1.5: the inventory's first box leaves Dizzy's feet below its rope. 1.3 hid him (tester: 442 frames missing); a box-cells test still hid him. Clip window: tester PASS, 5 recordings identical, 25 boxes clipped."
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "clip window",
+  "NR 0x19",
+  "NR 0x1C",
+  "box",
+  "inventory",
+  "partial",
+  "figure",
+  "sprites off",
+  "TID",
+  "Dizzy"
+ ],
+ "enforced_by": [],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}
