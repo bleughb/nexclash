@@ -1,0 +1,34 @@
+{
+ "id": "lesson.recording-proved-against-file-to-process",
+ "kind": "pitfall",
+ "claim": "A recording listed for a game can be of another release than the file to process. Prove it by content before A0 uses it: the file's 256-byte chunks must be in the recording's start RAM. When the proof fails, drop the recording and let the machine play the file. It is never a question for the owner.",
+ "limit": "Chunks prove the bulk of the code, not every byte. A recording that proves can still run a few other code bytes (a trainer, or a near-identical release). A0's code compare catches those; in bulk it drops the recording unless a `- Snapshot code:` line explains them.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Batch run 2026-12-21: four games parked at A0 on owner questions. Two recordings held 9/138 and 10/153 chunks of the file to process (another release). One proved with 118/161 chunks but ran 29 code bytes that differ from the file. One named file to process was not in its folder, and a same-game tape was there. A matching recording in the same batch proved with 95/141 chunks.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "recording proof",
+  "file to process",
+  "another release",
+  "chunk containment",
+  "machine recording",
+  "clean dump",
+  "substitute file",
+  "A0"
+ ],
+ "enforced_by": [
+  "nexclash/recproof.py",
+  "tools/runner.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A0"
+ ]
+}
