@@ -50,9 +50,11 @@ Stage: A0 (survey and suitability) closes with this check; A1 (the design) is op
 - Negative controls (3000 frames): sprites never shown, figures left in the buffer, R not handed back, sprites left on at room set-up, stale pattern cache: all caught.
 
 ## B2 (verify, colours, pace)
-- Pace start: 87-89:2; 105:0; 144-150:K:UP
+- Pace start: 87-89:2; 105:0; 144-150:K:UP; 200-206:K:FIRE
+- Pace keys: K:LEFT,K:FIRE
 - Pace pass: 0x9BD5
-- Dry run (600 frames after the start keys, held LEFT + FIRE): pass 0x9BD5 222 times on the original, 221 on the build.
+- Dry run (600 frames after the start keys, held LEFT + FIRE): pass 0x9BD5 225 times on the original, 224 on the build (first at frame 226).
+- Start screens: the menu (1 keyboard, 2 Kempston, 3 Sinclair, 0 start), then a character choice: UP moves the hand onto a character and FIRE picks him; without the FIRE press the game waits on the choice screen. The emulator meter (headless JNext) passed 0x9BD5 251 times in 900 frames with these keys (Kempston on joystick 1 works; keyboard 1, 0, O then SPACE reaches play the same way). The keyboard controls (0xB8FE): Z left, X right, O up, K down, SPACE fire.
 - Visible colour (verify counters, visiblecheck.report): method attribute bytes each figure pass and hide writes, original and build, at every event; cells checked 64; still a figure colour 0; original 0 (no figure routine writes an attribute: a figure takes its cell's ink, so no cell ever holds a figure colour).
 - Default 2: met: no hook touches the scenery, HUD or text writers (room build 0x99A4, tile put-back 0x9D48, HUD 0x9EBD / 0x9EE3, front end 0xC37F); the only patched stores are the figure and item plotter stores (sites table), and the verify compares the ULA screen outside the figures pixel by pixel with the original over the whole recording.
 - Default 3: met: sprites are numbered in the draw order (slot 0 first, slots 1-4, then the three items), NextReg 0x15 = 1 puts the higher number in front, and the verify builds the composite from the sprites in that order against the original's screen (10575280 sprite pixels, no mismatch).
@@ -63,6 +65,7 @@ Stage: A0 (survey and suitability) closes with this check; A1 (the design) is op
 Toolkit: the A0 survey crashes on 128K recordings in survey.tile_layer_maps (slice of the paging Memory); fix belongs in a toolkit PR.
 
 ## Lessons
+- [kb lesson.pace-inputs-dry-run-first] failed: B2 attempt 2 ran the emulator pace meter with a Pace start that stopped on the character choice screen (0 passes of 0x9BD5 in 60000 JNext frames); the simulator dry run had passed only because its default held keys press FIRE, which picks a character; worked: the FIRE added to the Pace start (200-206:K:FIRE) and a Pace keys line, proven by an uncounted JNext probe (251 passes in 900 frames, Kempston and keyboard alike); earlier sign: a start screen after the menu that the start keys never leave without the held keys.
 - [deferred Open: reconsider when the 128K survey slice fix lands in a toolkit PR] failed: the A0 survey crashed after 15000 frames in survey.tile_layer_maps on this 128K recording (slice of SkoolKit's paging Memory through simrun.W, TypeError), about 15 minutes lost, not counted; rerun with a slice-capable Memory outside the checkout passed. Warning sign: any 128K snapshot.
 - [none: intake only, nothing new worked] worked: none
 - [kb lesson.7ffd-write-maps-rom-over-slot-1] worked: B1 put the hooks' state page at MMU slot 5 instead of slot 0 after a replay showed the music interrupt never touches slots 3 and 5, so hooks run with interrupts on and no interrupt is lost; earlier sign: an IM 2 routine with OUT (0x7FFD) every frame.

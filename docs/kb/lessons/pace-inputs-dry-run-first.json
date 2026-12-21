@@ -8,6 +8,11 @@
    "game": "notes",
    "text": "Batch run 2026-12-19: Ranarama's `ENTER` never reached its pass address (0 passes in 600 frames); a repeated ENTER schedule gave 156. Rex parked for a missing `Pace start` line; it is now a fixable FAIL.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/terramex.md",
+   "text": "2026-12-22: the simulator dry run passed (222 passes) with a Pace start that ended on the character choice screen, because its default held keys (K:LEFT,K:FIRE) pressed the FIRE that picks a character; the emulator meter has no default held keys, so the original sat on the choice screen for 60000 frames (0 passes) and a B2 attempt was spent. Adding the FIRE to the Pace start (and a Pace keys line) gave 251 passes in 900 JNext frames. Put every key that reaches play in the Pace start, never rely on the held keys.",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",
@@ -18,7 +23,8 @@
   "dry run",
   "start keys",
   "kempston",
-  "bulk look"
+  "bulk look",
+  "held keys"
  ],
  "enforced_by": [
   "tools/runner.py",
