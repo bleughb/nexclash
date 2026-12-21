@@ -8,6 +8,12 @@
    "game": "games/green_beret.md",
    "text": "The survey's routine table missed the mine plotter and the small plotter's order; a pixel-versus-sprite comparison found both, by frame.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/dun_darach.md",
+   "text": "The survey ranked the 4-pixel RLD/RRD scroll of the whole back buffer (0x7CD4) first; the figure plotters were the hero 0x9F16 and the street people 0xA992, each erased by save-under, found by reading the writers' code.",
+   "quote": "the survey writer ranking named the scroller first",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",

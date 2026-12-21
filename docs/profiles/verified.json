@@ -2725,6 +2725,32 @@
     }
    ]
   },
+  "970d6a545bc8acf1cb564b67fc6ae399": {
+   "game": "Dun Darach (48K)",
+   "doc": "dun_darach.md",
+   "nex": {
+    "plain": "b7f81b63c2c4597283186811c4b113ef",
+    "sprites": "d4a5917b599dee26ae5d9115a4ca1c48"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "dun_darach",
+     "game": "Dun Darach (48K)",
+     "doc": "dun_darach.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b7f81b63c2c4597283186811c4b113ef",
+      "sprites": "d4a5917b599dee26ae5d9115a4ca1c48"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "3470d12b21edb24d6b665dfac5e8d84d": {
    "game": "Dynamite Dan",
    "doc": "dynamite_dan.md",
