@@ -36,7 +36,7 @@ Written by the owner, in their words, dated. The runner never writes or changes 
     - Unconvertible: <what the hooks cannot convert>
     - Pace threshold: 0.96                  (the least converted / original pass ratio; 0.96 is the minimum and the default)
     - Controls: <e.g. the game's own keys>   (A0: no key the machine tried did anything; no question, its keys stand)
-    - Conversion adds: <e.g. SD save, pause menu, speed option>   (A0: no clash measured; a "not suitable" Decision is rewritten as a conversion)
+    - Conversion adds: <e.g. SD save, pause menu, speed option>   (A0: a "not suitable" Decision, no clash or no moving figure, is rewritten as a conversion)
 
 A key with no line has no standing answer: a game that needs it parks.
 
