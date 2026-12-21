@@ -1,5 +1,7 @@
 # Terra Cresta (128K, vertical scrolling shoot-em-up, Imagine 1986)
 
+Techniques: `patch.display-atomic-switch`
+
 ## Next session
 Stage: B1 passed (2026-12-21); B2 (the full verifier) is open. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
@@ -47,10 +49,26 @@ Stage: B1 passed (2026-12-21); B2 (the full verifier) is open. Start with: `pyth
   - Frame order (0x9330-0x935A): copy, 0x9FB4, 0xADD8, 0xB118, 0xA421, 0xA497, 0x9A9E, 0xA2A3, 0x9BD4 (view attributes), ..., 0xA9AD, then EI and LD R,A at 0x935F: one game frame every two TV frames (7,593 interrupts in 15,001 frames).
 - Chosen: patch.display-atomic-switch (hook.updates_visible_image true: the figures are drawn on the shown screen after the 0x9ABA copy, so a sprite list built at each 0xA2FE / 0x9FC5 entry is shown in one burst at the end of the frame's drawing, 0x935D, never half-done). Rejected: patch.ink-rectangle-sprites (render.paints_figure_attributes false: no plotter writes 0x5800-0x5AFF; 0x9BD4 colours the view by section), patch.xor-shadow (render.composition.xor false: the plotters AND/OR or OR, no XOR).
 - Design: the game's memory and screen stay the original's; sprites lie on the figures' own pixels (solid inside the 0xA2FE mask, the OR figures' own ink box), committed at 0x935D; the shots of 0xA4B5 stay on the ULA (effects: standing answer); HUD and side bar on the ULA. The game writes R at 0x935F (LD R,A) and reads it at 0xA94F: hooks keep R.
-- Blitter evaluation: not used because the view copy 0x9ABA is the game's own frame timing (52,421 T) and stays as the original; the figures are 2-3 bytes wide (docs/DDMA.md).
+- Blitter evaluation: CPU: mean 313, worst 1,280 sprite pattern bytes a frame (quick window 2,000 frames: 856 commits, at most 5 sprites) in blocks of 256 (one 16 x 16 8-bit tile, OUT (0x5B) a byte), each byte expanded by the CPU from the figure's mask and graphic bits; the blitter copies and fills but does not expand bits, so this is below the crossover (lessons blitter-tiny-copies-cpu, blitter-hardware-benchmark); the empty right quarter of a figure's second tile (64 bytes) could be a DMA zero fill (lesson dma-zero-fill-empty-quadrants), under 1,000 T a frame: not worth a DMA path and its core 3.03.00 gate. The view copy 0x9ABA (52,421 T) is the game's own frame timing and stays as the original. No DMA job, so no DDMA review is open.
+- Default 1: met: every figure the masked plotter 0xA2FE (player 0xADFB, records 0xAE1F) and the OR plotter 0x9FC5 (0x9FB4) draws becomes 16 x 16 sprites on its own pixels, solid inside the mask (the mask's hole black); verify compares every sprite pixel with the plotted figure at each commit (142,070 pixels in 2,000 frames, 0 differ); no paper surround: the figures' ink contrasts with the view (standing answer). The small shots of 0xA4B5 stay on the ULA (standing answer: effects).
+- Default 2: met: the view copy, ground objects (0xA2B3), the side bar (0xA9AD), HUD and text stay on the ULA: the screen bytes stay the original's (verify: memory identical at every hook run).
+- Default 3: met: depth follows the plot order: records are shown in the order the plotters drew them, a later record in front (sprite index order).
+- Default 4: met: one colour a figure, the ink + bright of the screen cell under the figure's top left (the view section's colour pair, 0x9BD4), as the original shows the figure.
+- Default 5: not covered: the recording never leaves play (one game from frame 90, menu key 1, then a commit every 2 frames to frame 86,090: no gap over 10 frames, no death exit 0x939C, no game over 0x93AC), so menus, pause and windows were never shown with sprites; sprites are only made at the frame's commit inside the play loop.
+- Pace start: 50-55:2
+- Pace keys: K:LEFT,K:FIRE
+- Pace pass: 0x9330
 - Colours: each figure type its most common on-screen colour (the view section's ink, standing answer), measured at B1.
 - Design asks: effects
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
+
+## Pace
+- B2 quick window (2,000 frames): hook T a call plot 771 (259 over the original's), OR plot 1,086 (291 over), commit 10,085 (9,494 over); calls a frame worst: plot 5, OR plot 3, commit 1; extra T a TV frame mean 4,729, worst 20,884 (of 70,908); pattern bytes a frame mean 313, worst 1,280. Hooks at 28 MHz.
+- Pace start: the menu key 2 (Kempston) at frames 50-55 starts the game from the title tune (key 1 is the keyboard, Q A O P N M); the dry run counts 529 passes of 0x9330 (the frame's view copy call) in 1,500 frames, 187 in the last quarter.
+- Frame sync: 0xADCD waits on the floating bus (IN A,(255) until a value below 63: the display's first attribute fetch) every game frame. The toolkit's simulator answers port 0xFF with 0xFF and spins there for ever; the B2 dry run, look and divergence ran with a local floating-bus model (a value below 63 in the display's fetch slots). Risk only (no substitute wait in the build): the Next must give the floating bus on port 0xFF in this machine timing, or the game stops at its first frame.
+
+## Results
+- Verify (B2, quick 2,000 frames): IDENTICAL: 1,591 plots, 856 commits, 142,070 sprite pixels compared, at most 5 sprites; visible colour cells 6,336 checked, 0 hold a figure colour, the original 0 (no figure routine writes an attribute); unit 36 cases PASS; negative controls 3 of 3 caught.
 
 ## Lessons
 - [none: A0 ran the standard survey only] failed: nothing failed this stage

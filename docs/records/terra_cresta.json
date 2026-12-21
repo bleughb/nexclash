@@ -1,0 +1,115 @@
+{
+ "name": "terra_cresta",
+ "game": "Terra Cresta (128K)",
+ "doc": "terra_cresta.md",
+ "engine": "terra_cresta",
+ "reference": "terra_cresta",
+ "inputs": {
+  "snapshot": {
+   "name": "terra_cresta.z80",
+   "md5": "4f8a2f026db9aed1c192bc5eff1a9531",
+   "path": "terra_cresta/terra_cresta.z80",
+   "note": "the user's snapshot, as given to the runner (the recording's start state)"
+  },
+  "recordings": [
+   {
+    "name": "terra_cresta.rzx",
+    "md5": "5522481cd4c1fd25e4434eae740a1537",
+    "path": "terra_cresta/terra_cresta.rzx",
+    "role": "verify: the menu and one game, 28 minutes of play (86,092 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "terra_cresta"
+ ],
+ "own_modules": [
+  "terra_cresta"
+ ],
+ "data": [
+  "asm/terra_cresta_hooks.asm",
+  "docs/profiles/terra_cresta.json",
+  "docs/sites/terra_cresta.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_iff.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "terra_cresta.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 6,
+  "note": "auto: the replay with registers (R left out, see the notes) and RAM at every hook run; the sprite layer against the plotted figures at every commit; visible colour cells; unit tests and 3 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "terra_cresta.nex",
+   "md5": "35444d35f3f95d731caccc9af6517c03"
+  },
+  "sprites": {
+   "file": "terra_cresta_sprites.nex",
+   "md5": "03c3e070b6590233b45388c6f7772df5"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Terra Cresta (128K)",
+  "engine_col": "terra_cresta (terra_cresta.md)",
+  "build": "terra_cresta_sprites.nex (the ship and enemies as sprites over the copied screen)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round (the frame sync reads the floating bus, port 0xFF)."
+ },
+ "checks": [
+  "asm2profile:terra_cresta"
+ ],
+ "techniques": [
+  {
+   "application": "terra_cresta.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "the plotters 0xA2FE and 0x9FC5 recorded; every figure shown as sprites in one burst at the frame's end (0x935D)",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/terra_cresta.md#pace"
+   ],
+   "coverage": "the pace report, original against converted",
+   "result": "see games/terra_cresta.md Pace"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/terra_cresta.md#observations-basis-scope-this-recording"
+   ],
+   "coverage": "every plotter caller in the recording",
+   "result": "the screen and game memory stay the original's; the hooks only read the figure records"
+  },
+  "decision": "sprites over the copied screen (display-atomic switch)",
+  "next_experiment": "hardware: the figures show over the view, exit 0"
+ },
+ "results": [
+  {
+   "application": "terra_cresta.figures",
+   "check": "the sprite layer against the plotted figures at every commit",
+   "scope": "the recording",
+   "evidence": "games/terra_cresta.md#results",
+   "status": "pass",
+   "build": "03c3e070"
+  }
+ ]
+}
