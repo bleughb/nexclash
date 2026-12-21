@@ -9,6 +9,11 @@
    "text": "The Sentinel: 0x83B1 ticks the enemy timers 0x6020-0x6037; the ISR calls it each interrupt except during a pan, when the pan loop calls it once per step (0xB31B); a step takes 108,987 T median (about 1.5 frames).",
    "quote": "except during a pan, when the pan loop calls it once per step (0xB31B)",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/the_sentinel.md",
+   "text": "One hold target a pan mode was not enough: up / down steps that compose new rows are 2 to 2.3 times longer and ran short until the target was keyed by that step too.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

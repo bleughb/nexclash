@@ -71,10 +71,12 @@ Stage: B2 (bulk, smoothness route), engine the_sentinel (new engine). Inputs: th
 - The recording is 4,400,283 frames (about 24 hours of play): the full replay (B3) is long; the record's minutes are an estimate.
 
 ## Lessons
+- [kb lesson.game-clock-ticked-by-draw-loop: e_step] failed (B1): one hold target a pan mode was not enough: the up / down steps at 7 steps left compose new rows through 0xB599 (186,777 and 224,194 T against 95,5xx) and ran unheld-short (12,278 T); a target keyed by mode and by that step fixed it.
+- [kb lesson.isr-hook-restore-interrupted-speed: isr_w] failed (B1): an interrupt wrapper whose own entry and exit ran at the caller's 3.5 MHz cost x 1.40 of the original routine a call; doing the wrapper's own work at 28 MHz and switching to the game's speed only around 0xBD7E brought it to x 1.17.
 - [kb lesson.szx-snapshot-convert-to-z80] worked (A1, B1): an SZX snapshot must be written as a .z80 before `convert` and before the ROM path check: both read it as a version 1 .z80 and fail with "48K block is too short (N bytes)"; the engine converts it (SkoolKit Snapshot.get, write_snapshot) and points the ROM path check at the .z80.
 - [kb lesson.game-clock-ticked-by-draw-loop: e_step] worked (B1): the pan step held per mode to the recorded body time keeps the step x 1.011 of the original with the body at 28 MHz; up / down steps that compose new rows are 2 to 2.3 times longer and need their own targets.
-- [kb lesson.szx-snapshot-convert-to-z80] observed: `convert` given the recording's SZX start state fails with "48K block is too short (24358 bytes)" (it reads the file as a version 1 .z80); written as a .z80 with SkoolKit (RAM and registers equal) it converts, here with `--tail 0x5B00` from a write-first scan.
-- [kb lesson.game-clock-ticked-by-draw-loop: pan loop 0xB31B] observed: a game clock that a drawing loop ticks once per step (here the pan) runs faster when that loop runs at 28 MHz; hold those steps to their original time while the other renders run free.
+- [kb lesson.szx-snapshot-convert-to-z80] process: `convert` given the recording's SZX start state fails with "48K block is too short (24358 bytes)" (it reads the file as a version 1 .z80); written as a .z80 with SkoolKit (RAM and registers equal) it converts, here with `--tail 0x5B00` from a write-first scan.
+- [kb lesson.game-clock-ticked-by-draw-loop: pan loop 0xB31B] process: a game clock that a drawing loop ticks once per step (here the pan) runs faster when that loop runs at 28 MHz; hold those steps to their original time while the other renders run free.
 
 ## Friction
 - reuse: [local: probe_a1/tsplit.py, a T split by innermost known routine with the ISR apart, written for this game's renderer list; a shared form would take the routine list as arguments]
@@ -86,7 +88,6 @@ Stage: B2 (bulk, smoothness route), engine the_sentinel (new engine). Inputs: th
 ## Technique use
 - patch.pace-limiter: used: the pan step hold (game clock ticked per step)
 - patch.preserve-r: used: R read by the dissolve and the random routines
-- patch.inbetween-views: no help: full views are still between actions
 - tools/probes/rzx_census.py: used: whole-recording counts of the renderer routines (run folder census_whole.txt)
 
 ## Lesson use
