@@ -768,6 +768,10 @@ Grouped by question; add a new lesson to its group.
   IS the start state - convert it (SkoolKit Snapshot.get -> simutils.from_snapshot -> get_state ->
   write_snapshot; check RAM and registers equal) and the recording starts exactly at the .z80 (the
   "Record from snapshot" case: nothing unverified between them).
+  `rzx extract` keeps the block's own format (an SZX stays an SZX), and `convert` given an SZX fails
+  with "48K block is too short (N bytes)": it reads the file as a version 1 .z80. Write the .z80 as
+  above first (The Sentinel, 2026-12-21: then `convert --tail 0x5B00`, a write-first area, because SP
+  sat in the top 16K and `convert --rzx` would analyse all 4.4 million frames).
 
 ## 2.5 Verification method
 - Per-event verifiers never run ROM code a game runs outside hooks (IM 1, prints), whatever ROM they

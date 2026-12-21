@@ -1,41 +1,69 @@
 # the_sentinel (48K, 3D filled-polygon landscape strategy, Crammond)
 
 ## Next session
-Stage: A0 done, engine unknown (stage 1, new engine). Inputs: the_sentinel.szx (md5 c9ce5584), the_sentinel.rzx (md5 3579bad2, first 15000 frames of 4400283 surveyed). Start with: A1 design questions.
+Stage: A1 done (bulk, smoothness route), engine unknown (new engine). Inputs: the_sentinel.szx (md5 c9ce5584), the same start state written as a .z80 for the converter, the_sentinel.rzx (md5 3579bad2, 4400283 frames). Start with: B1, the 28 MHz render windows and the pan step hold.
 
 ## Snapshot and start (0b)
-48K, PC 0x0038 (ROM IM 1 handler), IM 1, SP 0xE30D, border 0; BASIC loader (CLEAR 26000, LOAD "Sentinel1"CODE 52480, USR 52480); plain-.nex boot: FAILED (48K block is too short, 24358 bytes), the user tests on the Next at stage 1. SZX snapshot has an unsupported MFCE block (warning only).
+48K, PC 0x0038 (ROM IM 1 handler), IM 1, SP 0xE30D, border 0; BASIC loader (CLEAR 26000, LOAD "Sentinel1"CODE 52480, USR 52480); plain-.nex boot: OK at A1 (tail at 0x5B00, simulated boot reaches the snapshot PC; only the 78 tail bytes differ, and every byte of 0x5B00-0x5BFF is written by the game before it is read: write-first, first write at 0xC181). The A0 failure "48K block is too short (24358 bytes)" was the converter reading the SZX as a version 1 .z80: the SZX start state is written as a .z80 first (SkoolKit, RAM and registers compared equal), then `convert --tail 0x5B00` (the converter finds no automatic place: SP 0xE30D is in the top 16K). SZX snapshot has an unsupported MFCE block (warning only).
 
 ## Suitability and coverage (stage 0)
 - Moving figures: unclear. The view is a redrawn 3D landscape (63% of frames repainted); the figures (sentinel, sentries, robot, trees, boulders) are drawn inside it as scenery polygons.
 - GATE: OK - every CALL site to the top plot routines in code that ran was reached. Person-played recording; no open calls (survey/open_calls.json sites empty).
-- Decision: suitable
+- Decision: suitable (A1: no figures to convert; the improvement is the smoothness route, owner addendum 2026-12-20)
 
 ## Observations (basis; scope: this recording)
 - observed: 0xB3C6 copies a back buffer (0xC640-0xE4FF) to the screen by block copy (91% of pixel bytes); composers 0xB599, 0x98FD (8016 calls, fills), 0x9874; 0xBC09 and 0xB9F3 draw from the main loop.
 - observed: IM 2 (vector 0xFEFF) with 13922 interrupts in 15001 frames; clash SLIGHT 0.2%.
 - inferred: figures are not separate sprites but polygon fills into the back buffer, so a sprite conversion needs the object list, not a plotter hook.
-- unknown: where objects are projected, their colour source, and whether the game reads back its own buffer.
+- observed (A1, code): 0x98FD (span fill) draws into the screen when (0x6555) = 0 and into the pan buffer 0xC640-0xE4FF when (0x6555) = 25 (0xB23F before the strip render 0xA26A); its end-of-area test 0x99EB CP 88 is set to 0x58 or 0xDD at 0x9907. So a full view is drawn straight onto the visible screen, back to front, by the painter loop 0xA223 (rows 0x6537..0x6538 via 0xA33B), and a pan strip is drawn into the buffer first.
+- observed (A1, code): a turn is a pan: the loop 0xB2F5-0xB322 waits for the ISR flag 0xC151 (set every interrupt while 0x60C1 > 0, 0xBE1B), then 0xB3C6 moves the view one column (0xB4B1 left with LDI, 0xB43F right with LDD, 0xB523 / 0xB555 up / down through 0xB599) and 0xB3FF copies the new column from the buffer; 0x60C1 counts the steps left.
+- observed (A1, code): the game clock is 0x83B1: it ticks the enemy timers 0x6020-0x6037 (DEC at 0x83CD, 205/256 of the calls through the carry at 0x83B4). The ISR 0xBD7E calls it every interrupt (0xBE3F) except during a pan, when the pan loop calls it once per step (0xB31B). The main loop 0x8311 handles one enemy per pass (0x8D9B, slot 0x6500) and acts only when its timer is below 2 (0x8DDB). Keys are read in the ISR (0xBDAF, 0xBDD4, 0xC305).
+- observed (A1, recording, first 60,000 frames, probe_a1/tsplit.py, T split by the innermost known routine): painter 0xA33B and its fills 28.8 % of all T, the timed dissolve 0xB9F3 17.6 %, pan steps 0xB3C6 10.1 % (3,752 steps, median 108,987 T = about 1.5 frames each), ISR 5.4 %, the rest 37.3 % (mostly the beeper tune 0xE6FA-0xE7xx with delay loops, the projection code 0x9000-0x9Cxx and the random number routine 0xAD1F).
+- observed (A1, code): timed code that must keep 3.5 MHz: 0xB9F3 (OUT (254) with DJNZ delays 0xBA4B-0xBA5A, random dissolve reading R at 0xBA98) and the tune 0xE700 (OUT (254) with DEC A delay loops). R is read at 0x8A80, 0xBA98, 0xBC90, 0xBC93.
+- unknown: whether a faster full view changes how often enemies act within a real second (the timers are interrupt-driven; the one-enemy-per-pass loop only adds latency): measured at B2 (enemy actions per 1000 frames, original against the build).
 
 ## Patch plan (STANDARD 4-5)
-- Not yet (stage 0).
+- Routine 0xB3C6: screen copier. Evidence: 0xB4DB LDI
+- Routine 0xB3FF: screen copier. Evidence: 0xB41E LD (HL),A
+- Routine 0xB599: screen copier. Evidence: 0xB5B8 LDI
+- Routine 0x98FD: back buffer writer. Evidence: 0x9A29 LD (HL),A
+- Routine 0x9874: rectangle filler. Evidence: 0x98BE LD (HL),E
+- Routine 0xBC09: screen copier. Evidence: 0xBC2E LDIR
+- Routine 0xB9F3: other. Evidence: 0xBA93 LD (HL),A
+- Routine 0x83B1: other. Evidence: 0x83CD DEC (HL)
+- Roles read from the code (A1): 0xB3C6 is one pan step (column shift of the view by LDI / LDD, up / down by 0xB599), 0xB3FF the new column from the pan buffer, 0x98FD the polygon span fill (screen or pan buffer by (0x6555)), 0x9874 a filled block (sky / ground rows), 0xBC09 a row copy by LDIR, 0xB9F3 the timed random dissolve with beeper sound, 0x83B1 the game clock (enemy timers).
+- Route: smoother view (owner addendum 2026-12-20, Castle Master / Hard Drivin' route). Game updates keep the original pace: the clock 0x83B1 stays interrupt-driven, keys stay in the ISR. The renderer runs at 28 MHz: the painter 0xA223 / 0xA33B with its fills 0x98FD and 0x9874 and the projection it calls, for full views (onto the screen) and pan strips (into the buffer). A full view that is drawn line by line for seconds at 3.5 MHz appears about seven times sooner, drawn the same way, back to front.
+- Pan steps: each step (0xB2F5-0xB322) runs its copy at 28 MHz (no tearing: about 14,000 T at 3.5 MHz-equivalent instead of 108,987, inside one frame) and is held to its original duration, because the pan loop ticks the game clock once per step (0xB31B): a faster pan would run the enemy timers faster. The held time shows one in-between view per step (the view shifted by half a column from the buffer) where it fits; candidate, kept only if B2's look and pace pass.
+- Kept at 3.5 MHz and unhooked: the ISR 0xBD7E, the dissolve 0xB9F3, the tune 0xE700, every OUT (254) sound.
+- Option (NXC, off by default): "Fast turns" (pan steps not held: the pan and its game clock as fast as the step copy). Option (NXC, off by default): "Show each view when complete" (the full view drawn into a hidden screen and shown at once; default keeps the original's visible drawing).
+- Chosen: patch.pace-limiter (hook.faster_than_original true: a pan step is 108,987 T median at 3.5 MHz and 0xB31B CALL 0x83B1 ticks the game clock once per step; the step waits for its original time), patch.preserve-r (exec.game_reads_r true: 0xBA98 LD A,R, also 0x8A80, 0xBC90, 0xBC93). Rejected: patch.inbetween-views for full views (the view is still between actions; no camera moves to interpolate), patch.ink-rectangle-sprites and patch.xor-overlay-keep-ula (no figures: everything is polygon fills), patch.scratch-redirect (mem.hook_page_slot_free false), patch.display-atomic-switch (a sprite image switch; the hidden-screen view is an option without it).
+- Defaults 1-5 (figures as sprites): none applied: this route converts no figure; everything stays on the ULA in the original's colours.
+- Blitter evaluation: not used in the first build because at 28 MHz a pan step's copy (30 bytes x 184 rows) fits well inside a frame and the step is held anyway; candidates: core 3.03 DDMA 2D copy for the column shift and zxnDMA for the "Show each view when complete" option's 6,144-byte copy, each with the CPU copy as the fallback (docs/DDMA.md), evaluated in B1.
+- Design asks: effects
+- Plain .nex: `convert` on the .z80 of the SZX start state with `--tail 0x5B00` (see Snapshot and start).
 
 ## Lessons
-- [none: no approach failed this stage] failed: none
-- [none: nothing new worked beyond the standard survey] worked: none
+- [doc docs/LEARNINGS.md §2.4 Recordings (Fuse / RZX)] observed: `convert` given the recording's SZX start state fails with "48K block is too short (24358 bytes)" (it reads the file as a version 1 .z80); written as a .z80 with SkoolKit (RAM and registers equal) it converts, here with `--tail 0x5B00` from a write-first scan.
+- [kb lesson.game-clock-ticked-by-draw-loop: pan loop 0xB31B] observed: a game clock that a drawing loop ticks once per step (here the pan) runs faster when that loop runs at 28 MHz; hold those steps to their original time while the other renders run free.
 
 ## Friction
-- reuse: [none: nothing to reuse yet]
+- reuse: [local: probe_a1/tsplit.py, a T split by innermost known routine with the ISR apart, written for this game's renderer list; a shared form would take the routine list as arguments]
 - retries: [none: no attempt lost to a toolkit mistake]
-- environment: [none: no workaround; a 15000-frame survey takes about 10 minutes]
-- hand-rolled: [none: no command done by hand]
-- scratch: [none: no scratch scripts]
+- environment: [local: `convert --rzx` analyses the whole recording (4,400,283 frames, hours) with no --stop; stopped and replaced by a 30,000-frame write-first scan and `--tail`]
+- hand-rolled: [doc docs/LEARNINGS.md §2.4 Recordings (Fuse / RZX)] the SZX to .z80 step done by hand with SkoolKit (the documented method; no toolkit command does it)
+- scratch: [local: probe_a1/szx2z80.py and tsplit.py kept in the run folder only]
 
 ## Technique use
-- [none: no card or probe used this stage]
+- patch.pace-limiter: used: the pan step hold (game clock ticked per step)
+- patch.preserve-r: used: R read by the dissolve and the random routines
+- patch.inbetween-views: no help: full views are still between actions
+- tools/probes/rzx_census.py: used: whole-recording counts of the renderer routines (run folder census_whole.txt)
 
 ## Lesson use
-- [none: no shared lesson read]
+- lesson.delay-loop-screens-at-28mhz: helped: the dissolve 0xB9F3 and the tune 0xE700 are delay-timed and stay at 3.5 MHz
+- lesson.survey-rows-main-loop: helped: the survey's 0xB9F3 row (T max over 20 frames) is the timed dissolve, not a plotter
+- lesson.figure-colour-cells-read-back-as-map: no help: no figures; the fill reads the screen only to merge its own spans (0x9A7F)
 
 ## Stage log
 - 2026-12-19 stage 0 (intake: survey, gate, notes).
+- 2026-12-21 A1 (bulk, standing answers + smoothness addendum): checkout moved to current main; renderer, pan and game clock read from the code; smoother-view design; plain .nex built (SZX written as .z80, tail 0x5B00).
