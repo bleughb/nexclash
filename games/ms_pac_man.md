@@ -39,6 +39,10 @@ Moving figures: yes (survey: pixel memory redrawn through 92% of the frames anal
 - Hooks (B1): e_draw (JP at local.draw.tail 0xB5E6): DJNZ back to 0xB5D2 while figures are left, R handed back (delta 5); after the last figure it maps the state page, switches to 28 MHz, writes each active record (IX+6 not 0, flags (IX+23) and 0x14 not 4) as sprite 2n (graphic columns 0-1) and 2n+1 (column 2 when IX+24 is not 0), 4-bit patterns in the bank not shown, palette offset ink + 8 * bright of IX+9, place X = 32 + 8 * column, Y = 32 + line from IX+18/19; then LD B,6 and JP 0xB5EA (R delta 7). e_maze (JP at 0xB790) and e_alt (JP at bank0:0xD452, the handler's mode-not-0 path) hide sprites 0-11, R delta 17. Hook cost (verify, 3.5 MHz T): commit 3,036 extra, loop-back 88, maze hide 890; extra a frame mean 2,665, worst 5,119.
 - Design asks: colour differs, unconvertible
 - Unconvertible: the fourth maze (open call 0xB7EC) is unproven by the recording; anything the hooks cannot convert stays as the original and is listed (standing answer).
+- Pace start: 20-25:S
+- Pace keys: Q
+- Pace pass: 0xB94E
+- Pace basis: S on the title starts a game (0xE0D6 reads row 0xFD, S; the demo flag 0xB503 is 0 in play only); 0xB94E is the keyboard read after the demo test 0xB946 (the attract demo, 0xB503 not 0, jumps to 0xE0EE before it), so it runs in play only; Q held keeps play going to the dry run's last quarter (P held loses every life first).
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 
 ## Lessons

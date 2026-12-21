@@ -30,6 +30,9 @@ TAIL = S('start.tail')
 ROM_ORG = 0x2800                        # not-address: the alt ROM image's hook origin (asm ROM_ORG)
 ALT_PAGE, ALT_BANK = 24, 12             # not-address: alt ROM image 1's 8K pages, their 16K bank
 STATE = 21                              # not-address: z80tonex.STUB_PAGE_HI, the commit's state page (asm STATE)
+SHADOW = 14                             # not-address: bank 7's first 8K page, the shown screen (asm SHADOW)
+DMA_T = 5.92 / 8                        # not-address: 3.5 MHz T a zxnDMA copied byte (5.92 clocks of 28 MHz, N-Go board)
+SHOW7 = 0x40                            # not-address: NextReg 0x69 bit 6, the ULA shows bank 7
 EXP, KEYS = 0x100, 0x40                 # not-address: state page offsets (asm EXP, KEYS)
 NREC, REC_STEP, NSPR = 6, 32, 12        # not-address: records, record size, sprites (two a record)
 BANK_N = hwaddr.BANK_SIZE
@@ -160,35 +163,44 @@ class Ns:
         self.nr = {7: 0}
         self.state = bytearray(8192)
         self.state[:len(patch.hook_page_data)] = patch.hook_page_data
+        self.shadow = bytearray(8192)           # not-address: bank 7's first page, the shown screen
         self.pace = collections.Counter()
 
     def copy(self):
         q = Ns.__new__(Ns)
         q.attrs = [list(a) for a in self.attrs]
         q.pattern, q.nr, q.state = bytearray(self.pattern), dict(self.nr), bytearray(self.state)
+        q.shadow = bytearray(self.shadow)
         q.pace = collections.Counter()
         return q
 
 
 class _Nm(hooklib.NextModel):
-    """NextModel plus MMU 0: NextReg 0x50 = STATE maps the state page over 0x0000-0x1FFF, 0xFF gives the alt ROM back."""
+    """NextModel plus MMU 0: NextReg 0x50 = STATE maps the state page over 0x0000-0x1FFF, SHADOW bank 7's first page
+    (the shown screen), 0xFF gives the alt ROM back; zxnDMA time charged at DMA_T a byte."""
+
+    PAGES = {STATE: 'state', SHADOW: 'shadow', 0xFF: None}
 
     def __init__(self, sim, ns, alt, **kw):
-        self.ns, self.alt, self.mapped, self.badmap = ns, alt, False, 0
+        self.ns, self.alt, self.mapped, self.badmap, self.cur = ns, alt, False, 0, None
         hooklib.NextModel.__init__(self, sim, **kw)
+        self.dma.stall = self._stall
+
+    def _stall(self, n):
+        self.real += n * DMA_T
+        self.ns.pace['dma bytes'] += n
 
     def nextreg(self, reg, v):
         m = self.sim.memory
         if reg == 0x50:
-            if v == STATE and not self.mapped:
-                m[0:0x2000] = self.ns.state
-                self.mapped = True
-            elif v == 0xFF and self.mapped:
-                self.ns.state[:] = m[0:0x2000]
-                m[0:0x2000] = self.alt[:0x2000]
-                self.mapped = False
-            else:
+            if v not in self.PAGES or self.PAGES[v] == self.cur:
                 self.badmap += 1
+            else:
+                if self.cur:
+                    getattr(self.ns, self.cur)[:] = m[0:0x2000]
+                new = self.PAGES[v]
+                m[0:0x2000] = getattr(self.ns, new) if new else self.alt[:0x2000]
+                self.cur, self.mapped = new, new is not None
         hooklib.NextModel.nextreg(self, reg, v)
 
 
@@ -411,6 +423,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             c['sprites on at a hide'] += shown_before
             if not fl and shown_sprites(ns):
                 fl.append(('sprites left on over a maze build or the other mode', shown_sprites(ns)))
+            if not fl and ns.nr.get(0x69, 0) & SHOW7:
+                fl.append('bank 7 left shown over a maze build or the other mode')
         if kind == 'c':
             c['commits'] += 1
             if not fl:
@@ -420,6 +434,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
     def frame_end(sim):
         st['frame'] += 1
+        if ns.nr.get(0x69, 0) & SHOW7 and not fr['c']:
+            c['frames bank 7 shown without a commit'] += 1
         for k in ('T', 'c', 'l', 'm', 'a'):
             pace[k].append(fr[k])
         fr.clear()
@@ -439,10 +455,32 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         n = len(pace['T'])
         c['extra T a frame mean'] = int(sum(pace['T']) / n)
         c['extra T a frame worst'] = max(pace['T'])
+    c['DMA bytes a commit'] = int(ns.pace['dma bytes'] / max(1, ns.pace['c#']))
     c['hook T total'] = int(sum(v for k, v in ns.pace.items() if not k.endswith('#') and not k.endswith('o')))
     if progress:
         progress(fc, c)
     return (c, dict(ex), states) if collect else (c, dict(ex))
+
+
+def shown_attrs(mem):
+    """The attributes the commit should show (asm shadow / cells): the game's, with each active record's 3 x 2 cells from
+    its attribute address (past column 31 on at column 1) that hold its colour given the scenery's (the maze copy)."""
+    out = bytearray(mem[hwaddr.ATTR:hwaddr.ATTR + 768])                    # not-address: cells
+    for i in range(NREC):
+        ix = FIRST - REC_STEP * i
+        if not mem[ix + 6] or mem[ix + 23] & 0x14 == 4:
+            continue
+        col = mem[ix + 9]
+        for row in (0, 32):
+            a = ((mem[ix + 20] | mem[ix + 21] << 8) + row) & 0xFFFF
+            for n in range(3):
+                if not hwaddr.ATTR <= a <= hwaddr.ATTR_END:
+                    break
+                k = a - hwaddr.ATTR
+                if out[k] == col:
+                    out[k] = mem[a + 0x2500]                               # not-address: the maze copy's offset
+                a = a - 30 if a & 31 == 31 else a + 1
+    return out
 
 
 def commit_checks(mem, ns, c):
@@ -470,8 +508,23 @@ def commit_checks(mem, ns, c):
                 fl.append(('sprite colour differs from the record', n, at[2] >> 4, colour_of(a)))
         for x, y in figure_pixels(mem, [(i, g, s, ncol, a)]):
             cells[(y >> 3) * 32 + (x >> 3)] = a
+    sh, at, bg = ns.shadow, hwaddr.ATTR - hwaddr.SCREEN, hwaddr.ATTR + 0x2500     # not-address: the maze copy's offset
+    if not ns.nr.get(0x69, 0) & SHOW7:
+        fl.append('the ULA does not show bank 7 after a commit')
+    if sh[:at] != mem[hwaddr.SCREEN:hwaddr.ATTR]:
+        fl.append(('shown pixels differ from the game screen', sum(1 for i in range(at) if sh[i] != mem[hwaddr.SCREEN + i])))
+    clash = {k for k, a in cells.items() if mem[bg + k] != a}             # cells whose scenery has another colour
     c['visible colour cells checked'] += len(cells)
-    c['visible colour cells holding the figure colour'] += sum(1 for k, a in cells.items() if mem[hwaddr.ATTR + k] == a)
+    fig = sum(1 for k in clash if sh[at + k] == cells[k])
+    c['visible colour cells holding the figure colour'] += fig
+    c['visible colour cells the original paints'] += sum(1 for k in clash if mem[hwaddr.ATTR + k] == cells[k])
+    if fig:
+        fl.append(('figure colour on the shown screen', fig))
+    want = shown_attrs(mem)
+    other = [k for k in range(768) if sh[at + k] != want[k]]                # not-address: cells
+    if other:
+        fl.append(('shown attributes differ outside the figures\' cells', len(other), other[:4]))
+    c['shown cells cleaned'] += sum(1 for k in range(768) if sh[at + k] != mem[hwaddr.ATTR + k])                # not-address: cells
     return fl
 
 
@@ -528,7 +581,8 @@ def _rom_with(patch, old, new):
     return bytes(code)
 
 
-NEGATIVES = ('sprites never shown', 'R not handed back', 'sprites left on over a maze build', 'stale pattern cache')
+NEGATIVES = ('sprites never shown', 'R not handed back', 'sprites left on over a maze build', 'stale pattern cache',
+             'figure cells not cleaned on the shown screen')
 
 
 def _stale(patch):
@@ -548,6 +602,8 @@ def negative_patches(patch):
             p = Patch(hide=False)
         elif n == 'stale pattern cache':
             p = Patch(rom_code=_stale(patch))
+        elif n == 'figure cells not cleaned on the shown screen':
+            p = Patch(rom_code=_rom_with(patch, b'\x7E\xB9\x20\x01\x73', b'\x7E\xB9\x18\x01\x73'))   # cp c / jr nz -> jr
         else:
             p = Patch(rom_code=_rom_with(patch, b'\xD6\x07', b'\xD6\x06'))     # RADJ DELTA_C one short
         out.append((n, p))
@@ -589,8 +645,10 @@ def boot_check(nex, z80, patch=None):
     return bad
 
 
-VIS_METHOD = ('at every commit of the replay: the attribute byte of each screen cell a committed figure\'s pixels show in, '
-              'against the record\'s colour attribute (the plotter paints it, 0xBC62 / 0xC1DB; the build keeps that store)')
+VIS_METHOD = ('at every commit of the replay: each screen cell a committed figure\'s pixels show in whose scenery (the maze '
+              'copy, cell + 0x2500) has another colour; figure = such cells of the SHOWN screen (bank 7, which the commit '
+              'copies from the game\'s bank 5 by zxnDMA and cleans) holding the record\'s colour; original = such cells of '
+              'the game\'s screen (the plotter paints them, 0xBC62 / 0xC1DB; game memory keeps that store)')
 
 
 def auto(a, z80, name, out, say):
@@ -629,11 +687,13 @@ def auto(a, z80, name, out, say):
         say('            hides %d maze, %d alt (sprites on at a hide %d); tunnel pixels %d' % (
             cc['hides (maze)'], cc['hides (alt)'], cc['sprites on at a hide'],
             cc['tunnel pixels (plotter wraps to column 1, sprite does not)']))
-        vis = (cc['visible colour cells checked'], cc['visible colour cells holding the figure colour'])
-        vc = visiblecheck.report(runchecks.RUN, VIS_METHOD, vis[0], vis[1], vis[1])
+        vis = (cc['visible colour cells checked'], cc['visible colour cells holding the figure colour'],
+               cc['visible colour cells the original paints'])
+        vc = visiblecheck.report(runchecks.RUN, VIS_METHOD, *vis)
         ok = ok and vc.get('status') != 'fail'
-        say('Visible   : method %s; cells checked %d; still a figure colour %d; original %d (the design keeps the plotter\'s '
-            'attribute store)' % (VIS_METHOD, vis[0], vis[1], vis[1]))
+        say('Visible   : method %s; cells checked %d; still a figure colour %d; original %d' % ((VIS_METHOD,) + vis))
+        say('Shown     : bank 7 by zxnDMA, %d bytes a commit; shown cells cleaned %d; frames bank 7 shown without a commit %d' % (
+            cc['DMA bytes a commit'], cc['shown cells cleaned'], cc['frames bank 7 shown without a commit']))
         u = unit_tests(patch, states)
         uf = {k: v for k, v in u.items() if k.endswith('!')}
         ok = ok and not uf and u['cases'] > 0

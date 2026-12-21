@@ -20,6 +20,7 @@ STATE     EQU 21                                ; not-address: z80tonex.STUB_PAG
 V_R0      EQU 0x0000                            ; not-address: state page offset: R read at the commit's entry
 V_BANK    EQU 0x0001                            ; not-address: state page offset: pattern bank of the last commit (0 / 16)
 V_SPR     EQU 0x0002                            ; not-address: state page offset: the record's first sprite
+SHADOW    EQU 14                                ; not-address: bank 7's first 8K page (the shadow screen), slot 0 in the commit
 KEYS      EQU 0x0040                            ; not-address: state page offset: pattern keys, 2 banks x 6 records x 3 bytes
 EXP       EQU 0x0100                            ; not-address: 1024 bytes: byte -> 4 nibble-pair bytes (pixel 1 or 0)
 NSPR      EQU 12                                ; not-address: sprites 0-11, two per record
@@ -87,6 +88,7 @@ e_draw: push af
         inc c
         inc c
         djnz .rec
+        call shadow
         HLIB_SPEED_OUT_SP
         pop ix
         pop hl
@@ -99,6 +101,81 @@ e_draw: push af
         pop af
         ld b,6
         jp SITE_LOCAL_MOVE_HEAD
+
+; The shown screen: bank 5's 6912 bytes into bank 7 (page SHADOW at slot 0) by zxnDMA, each committed figure's cells
+; that hold its colour take the scenery's attribute (the maze copy, cell + 0x2500), then the ULA shows bank 7. Game
+; memory (bank 5) stays the original's: the game reads its attributes back (walls, collisions). AF, BC, DE, HL, IX lost.
+shadow: nextreg 0x50,SHADOW
+        ld hl,dma_copy
+        ld bc,(dma_copy_end-dma_copy)*256+0x6B
+        otir
+        ld ix,SITE_LOCAL_FIGURE_FIRST
+        ld b,6
+.r:     push bc
+        ld a,(ix+6)
+        or a
+        jr z,.n
+        ld a,(ix+23)
+        and 0x14
+        cp 4
+        jr z,.n
+        ld l,(ix+20)
+        ld h,(ix+21)                            ; the figure's first attribute cell
+        ld c,(ix+9)
+        call cells
+        ld de,32
+        add hl,de
+        call cells
+.n:     ld de,-REC_STEP
+        add ix,de
+        pop bc
+        djnz .r
+        nextreg 0x69,0x40                       ; ULA shows bank 7 (Timex modes off, Layer 2 off: as the game has them)
+        nextreg 0x50,STATE
+        ret
+
+; HL = attribute cell (game view), C = figure colour: 3 cells from HL (past column 31 on at column 1, as the plotter's
+; 0xC1F2); a shown cell holding C takes the scenery's. HL kept; AF, B, DE lost.
+cells:  push hl
+        ld b,3
+.c:     ld a,h
+        cp 0x5B
+        jr nc,.x                                ; below the attribute file
+        ld d,h
+        ld e,l
+        ld a,h
+        add a,0x25
+        ld h,a
+        ld a,(hl)                               ; the scenery's attribute (the maze copy)
+        ex de,hl
+        res 6,h                                 ; the shown copy: HL - 0x4000 (page SHADOW at slot 0)
+        ld e,a
+        ld a,(hl)
+        cp c
+        jr nz,.k
+        ld (hl),e
+.k:     set 6,h
+        ld a,l
+        and 31
+        cp 31
+        jr z,.w
+        inc hl
+        djnz .c
+        jr .x
+.w:     ld a,l
+        sub 30
+        ld l,a
+        djnz .c
+.x:     pop hl
+        ret
+
+dma_copy:
+        db 0x83,0xC3,0x7D
+        dw 0x4000,0x1B00                        ; not-address: bank 5's screen, 6912 bytes
+        db 0x14,0x10,0xAD
+        dw 0x0000                               ; not-address: page SHADOW at slot 0
+        db 0x82,0xCF,0x87
+dma_copy_end:
 
 ; A = first sprite of a record: it and the next one off. AF lost.
 hide2:  nextreg 0x34,a
@@ -338,6 +415,7 @@ e_alt:  push af
         jp SITE_LOCAL_ALT_BODY
 
 hide_all:
+        nextreg 0x69,0                          ; ULA shows bank 5 again (the game's own screen)
         ld b,NSPR
         xor a
 .h:     nextreg 0x34,a
