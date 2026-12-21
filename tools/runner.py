@@ -2700,7 +2700,9 @@ def _b2_look_bulk(ctx, capture=None):
         source = 'emulator'
     _speed_flag(ctx, ctx['pace_worst'], source)
     see, why = bulkmode.see_through_setting(notes)  # per game, from the original's evidence (A1); the default is solid
-    items, lines = bulkmode.judge_items(shots, ctx['pace_worst'], ans, pace_why, see)
+    no_spr = bulkmode.no_sprite_route(notes)       # a route that converts no figure (notes: the sprite defaults not covered)
+    na = bulkmode.NO_SPRITE_NA if no_spr else ()
+    items, lines = bulkmode.judge_items(shots, ctx['pace_worst'], ans, pace_why, see, no_spr)
     if why:
         items['c'].insert(0, why)
     faults = [(k, t) for k, _ in bulkmode.LOOK_ITEMS for t in items[k]]
@@ -2725,7 +2727,7 @@ def _b2_look_bulk(ctx, capture=None):
         return ('look: the measured checklist passed (%s); now look at the pictures yourself (%s, bulk_mK_flip.gif) and write one line '
                 'per moment in games/%s.md: `- Look moment K: <same room? every figure solid, the front one in front, colours clear, '
                 'nothing left behind>` for K = 1..%d (%s). A line that starts with "fault:" is a fault to fix. Then check again'
-                % (bulkmode.checklist_text(items, see), out, ctx['slug'], len(shots),
+                % (bulkmode.checklist_text(items, see, na), out, ctx['slug'], len(shots),
                    'the lines are from the build before this one' if stale and not missing else 'missing: %s' % ', '.join(map(str, missing))))
     bad = [k for k, t in sorted(got.items()) if t.lower().startswith('fault')]
     if bad:
@@ -2735,7 +2737,7 @@ def _b2_look_bulk(ctx, capture=None):
     json.dump(d, open(jpath, 'w', encoding='utf-8'), indent=1)
     pace = 'pace %s (%s)' % ('not measured' if ctx['pace_worst'] is None else '%.2f' % ctx['pace_worst'], source)
     notes = _notes(ctx) or notes                    # the speed revisit line may have been written above
-    notes = bulkmode.put_look(notes, bulkmode.agent_look_line(now()[:10], items, len(shots), pace))
+    notes = bulkmode.put_look(notes, bulkmode.agent_look_line(now()[:10], items, len(shots), pace, na))
     _write_notes(ctx, bulkmode.put_owed(notes, bulkmode.owed_line(now()[:10], 'B2 passed on the agent-judged look (%d moments, %s; '
                                                                    'pictures in the run folder\'s look/); B3 waits for the owner\'s look' % (len(shots), pace))))
     ctx['run']['look_owed'] = now()
