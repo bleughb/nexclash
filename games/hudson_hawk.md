@@ -1,7 +1,9 @@
 # Hudson Hawk (128K, Ocean 1991 flick-screen platform caper)
 
+Techniques: `patch.preserve-r`, `patch.restore-speed`
+
 ## Next session
-Stage: B1 (hooks and a booting build) done; B2 (pace, look, play) is open. Inputs: hudson_hawk.z80 sha256 fcb7f971630a, hudson_hawk.rzx sha256 a01b87d5c83f, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
+Stage: B2 (verify, pace, look) in progress. Inputs: hudson_hawk.z80 sha256 fcb7f971630a, hudson_hawk.rzx sha256 a01b87d5c83f, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
 ## Snapshot and start (0b)
 128K; PC 40583 (0x9E87, inside the IM 2 handler's call); IM 2, DI, I = 0x80; SP 0x5CF6; border 7; 7FFD 0x1F (bank 7 at C000, shadow screen on show; BANKM says bank 0: saved mid bank swap, name 0xC000+ addresses by bank). Plain: hudson_hawk.nex: tail at 0x5B01 (128 bytes no instruction read or wrote over the recording); simulated boot: not run: nextboot.check models 48K start-up only.
@@ -35,6 +37,17 @@ Stage: B1 (hooks and a booting build) done; B2 (pace, look, play) is open. Input
 - Blitter evaluation: not used in the first build because the figures become hardware sprites and the frame timing stays the original's; DDMA review (core 3.03.00): the 0x9ED7 buffer-to-hidden-screen copy (LDI runs, 66.5k T a pass) is the one DMA candidate if B2's pace needs it, with the LDI code as the no-blitter fallback.
 - Design asks: effects, colour none
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
+
+- Blitter evaluation: CPU: the plot hook (0.80 calls a frame mean over 6400 frames, 6 at worst; 11,671 T a call in 3.5 MHz time with the core's own remainder, 3,861 T over the original, run at 28 MHz) sends 128 pattern bytes a 16 x 16 tile to the pattern port, each byte computed from a mask and graphic nibble pair through four 256-byte tables, so there is no plain copy for a DMA (the blitter moves bytes, it does not expand bits); the flip hook (758 T) and the wipe hook (454 T) write NextRegs only, no block moves. The game's own 0x9ED7 buffer-to-screen copy (3,072 bytes a pass in 128 runs of 24 LDI, about 66.5k T) is the only block a DMA could move, but it is the game's own timing and a faster copy would run the game fast: kept on the CPU (lessons blitter-tiny-copies-cpu, blitter-hardware-benchmark); no DMA job, so no core 3.03.00 DDMA gate.
+- Default 1: met: every figure through the plot core 0xA585 (callers 0xA4A1 hero, 0xA797 objects from 0xA6E7, 0xA3C8 item) becomes sprites (16 x 16 tiles), 5,129 plots in 6400 frames, sprite pixels equal to the plotted figures at every one of 1,081 flips.
+- Default 2: met: scenery, HUD, score, lives and energy bar stay on the ULA: the core's two screen stores became reads, no other screen byte changes (verify: memory identical at every hook).
+- Default 3: met: depth follows the core's call order each pass (sprite numbers in plot order, later in front).
+- Default 4: met: one colour a figure, the ink and paper of the hidden screen's cell at the figure's middle (the core writes no attributes; 17.6% of figure pixels sit in a cell of another colour, the figure's own colour is the cell it mostly stands in).
+- Default 5: met: no sprite on the title and menus (no plots there), and at every wipe (0x89BE, room changes and deaths: the shown screen copied and wiped row by row for up to 55 frames with no flip) the shown sprites are hidden and the ones not shown yet dropped (hook e_hide; negative "sprites kept at a wipe" caught).
+- Pace start: 395:3; 515:7; 535:6; 543:6; 617:9; 641:K; 654:I; 678:N; 742:N; 797:7; 819:6; 838:9; 855:8; 876:0; 924:Q; 933:A; 978:Y; 1160:5; 1274:0; 1350-1354:0
+- Pace keys: 7,9
+- Pace pass: 0x8C31
+- Pace: hooks at 28 MHz. B2 made the plot hook faster: the per-pixel shift loop and the per-row multiply became a MUL once a tile and four 256-byte nibble tables in the alt ROM (two pattern bytes a nibble pair: ink where the graphic bit is set, the solid value where inside the mask), 8,495 -> 3,861 T over the original a plot (3.5 MHz time), worst frame 46,873 -> 20,628 T. The game paces itself by EI / HALT once a pass (about 4.4 frames a pass in play), so the extra time can cost a frame now and then.
 
 ## Build (B1)
 - Hooks (asm/hudson_hawk_hooks.asm, alt ROM image 1 at 0x2800): e_plot at 0xA62C (JP over POP AF / LD HL,0x5E00, back at 0xA630): each 16 x 16 tile of the pair buffer becomes a 4-bit pattern in the sprite half no one sees (pixel 1 graphic bit, 2 + paper inside the mask, 0 outside), placed at x = (E / 8 + 2 tile) * 8 (mirror: (E / 8 - 1 - 2 tile) * 8 with X mirror), y = D + 16 tile row, not shown; palette offset = ink + 8 * bright of the hidden screen's cell at the figure's middle. e_commit at 0x9EBC (JP over LD A,(0x70D3), back at 0x9EBF): the sprites made since the last flip shown, the last flip's hidden, halves swapped (sprites 0-63 / 64-127 = patterns 0-63 / 64-127). Stores 0xA650 / 0xA6A0 LD (DE),A -> LD A,(DE) (7 T, same byte read; A reloaded before use).

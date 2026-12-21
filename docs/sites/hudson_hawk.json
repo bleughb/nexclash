@@ -47,6 +47,20 @@
    "note": "the clean play-area buffer 0x6000-0x6D7F to the screen not on show (LDI runs, columns 4-27, rows 0-127): the scenery the figures are masked into. Not patched"
   },
   {
+   "name": "local.wipe.entry",
+   "addr": "0x89BE",
+   "bytes": "3e07cda69e210040",
+   "mask": "ffffffffffffffff",
+   "note": "the room-change and death wipes' first step (CALLs from 0x8A0F, 0x8A1E, 0x8A83, 0x8A92): LD A,7 / CALL bank.select, then the shown screen copied to the hidden one and wiped row by row with no flip for up to 55 frames. Patched: the LD A,7 and the CALL's first byte become JP e_hide (the shown sprites hidden and the unshown ones dropped, then A = 7 and on to bank.select with 0x89C3 as its return)"
+  },
+  {
+   "name": "local.bank.select",
+   "addr": "0x9EA6",
+   "bytes": "c5e6074f3ad470e6",
+   "mask": "ffffffffffffffff",
+   "note": "pages bank A (0-7) at 0xC000 through 7FFD, ROM 1 kept (OR 16). Not patched: e_hide goes on here as the wipe's CALL did"
+  },
+  {
    "name": "mask.table",
    "addr": "0x5D00",
    "kind": "data",

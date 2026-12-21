@@ -1,0 +1,122 @@
+{
+ "name": "hudson_hawk",
+ "game": "Hudson Hawk (128K)",
+ "doc": "hudson_hawk.md",
+ "engine": "hudson_hawk",
+ "reference": "hudson_hawk",
+ "inputs": {
+  "snapshot": {
+   "name": "hudson_hawk.z80",
+   "md5": "89aa30f2824f9f5c54e75ac87c2d8d0d",
+   "path": "hudson_hawk/hudson_hawk.z80",
+   "note": "the recording's own start snapshot, as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "hudson_hawk.rzx",
+    "md5": "37459c9574bf849fc8d46aba8e3f3f7a",
+    "path": "hudson_hawk/hudson_hawk.rzx",
+    "role": "verify: menu, key set-up and play through the first rooms of mission 1"
+   }
+  ]
+ },
+ "modules": [
+  "hudson_hawk"
+ ],
+ "own_modules": [
+  "hudson_hawk"
+ ],
+ "data": [
+  "asm/hudson_hawk_hooks.asm",
+  "docs/profiles/hudson_hawk.json",
+  "docs/sites/hudson_hawk.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "hudson_hawk.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 6,
+  "note": "auto: the replay with registers (R included) and RAM at every plot and flip hook; the shown sprites' pixels and colours against the figures plotted since the last flip"
+ },
+ "outputs": {
+  "plain": {
+   "file": "hudson_hawk.nex",
+   "md5": "9107db88da2c86f69805e1fa4ecd95aa"
+  },
+  "sprites": {
+   "file": "hudson_hawk_sprites.nex",
+   "md5": "ed08f73962bc73eb69604f659d561156"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Hudson Hawk (128K)",
+  "engine_col": "hudson_hawk (hudson_hawk.md)",
+  "build": "hudson_hawk_sprites.nex (the figures as sprites over the unchanged double-buffered screen)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:hudson_hawk"
+ ],
+ "techniques": [
+  {
+   "application": "hudson_hawk.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "both hooks leave R as the original would (the game reads R at 0xA1D0)",
+   "phases": []
+  },
+  {
+   "application": "hudson_hawk.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside both hooks, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/hudson_hawk.md"
+   ],
+   "coverage": "the recording, every frame",
+   "result": "hooks at 28 MHz with nibble tables; the game paces itself by EI/HALT once a pass"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/hudson_hawk.md"
+   ],
+   "coverage": "the whole recording, screen readers",
+   "result": "no game-logic reader of figure pixels; transition copies only"
+  },
+  "decision": "sprites over the unchanged double-buffered screen",
+  "next_experiment": "hardware: the figures show, room changes hide them"
+ },
+ "results": [
+  {
+   "application": "hudson_hawk.r",
+   "check": "the sprite layer against the plotted figures at every flip; registers and memory at every hook",
+   "scope": "the recording",
+   "evidence": "games/hudson_hawk.md#build-b1",
+   "status": "pass",
+   "build": "ed08f739"
+  }
+ ]
+}

@@ -22,6 +22,7 @@ S = T.site
 CMP = list(hooklib.CMP_R)               # R included: the game reads R (LD A,R at 0xA1D0)
 
 READY, FLIP = S('local.plot.ready'), S('local.flip.entry')
+WIPE, BANKSEL = S('local.wipe.entry'), S('local.bank.select')
 STORE, STORE_M = S('plotter.write'), S('local.plotter.write_mirror')
 PAIRS, SHOWN = S('local.plot.pairs'), S('local.screen.shown')
 STV = S('local.hook.state')
@@ -33,7 +34,7 @@ ROM_ORG = 0x2800                        # not-address: the alt ROM image's hook 
 ALT_PAGE, ALT_BANK = 24, 12             # not-address: alt ROM image 1's 8K pages, their 16K bank
 BANK_N = hwaddr.BANK_SIZE
 MAX_CLEARANCE = 64                      # not-address: stack bytes below SP a hook may leave different
-SITES_HOOK = {READY: 4, FLIP: 3}        # not-address: bytes of game code each hook displaces
+SITES_HOOK = {READY: 4, FLIP: 3, WIPE: 3}   # not-address: bytes of game code each hook displaces
 INTERIORS = {a + k: a for a, n in SITES_HOOK.items() for k in range(1, n)}
 PCS = set(SITES_HOOK) | set(INTERIORS)
 WIN_X, WIN_Y = (32, 224), (0, 128)      # not-address: the play area the core clips to (columns 4-27, rows 0-127)
@@ -69,7 +70,7 @@ def is_hudson_hawk(snap):
 class Patch:
     name = 'Hudson Hawk: plot core figures -> hardware sprites (alt ROM hooks, hook RAM in the printer buffer, stores read)'
 
-    def __init__(self, hooks=True, rom_code=None, keep_stores=False):
+    def __init__(self, hooks=True, rom_code=None, keep_stores=False, keep_shown=False):
         self.hooks = hooks
         self.prof = load_profile() if hooks else None
         self.rom_code = (rom_code or bytes.fromhex(self.prof['hooks']['rom'])) if hooks else b''
@@ -79,6 +80,7 @@ class Patch:
         self.hook_page_data = b''
         self.uses_printer_buffer = False
         self.keep_stores = keep_stores
+        self.keep_shown = keep_shown
         self.tail_addr = TAIL
         self.max_tail = STV - TAIL              # the printer buffer: the tail stays below the hook RAM
         self.regblock = ROM_ORG + len(self.rom_code)
@@ -99,6 +101,8 @@ class Patch:
         s = self.syms
         j = lambda t: b'\xC3' + t.to_bytes(2, 'little')
         want = [(READY, j(s['e_plot'])), (FLIP, j(s['e_commit']))]
+        if not self.keep_shown:
+            want.append((WIPE, j(s['e_hide'])))
         if not self.keep_stores:
             want += [(STORE, b'\x1A'), (STORE_M, b'\x1A')]          # LD (DE),A -> LD A,(DE)
         return [(a, bytes(ram[a - BANK_N:a - BANK_N + len(n)]), n) for a, n in want]
@@ -198,6 +202,8 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0):
     ret = mem[(sp0 + up) & 0xFFFF] | mem[(sp0 + up + 1) & 0xFFFF] << 8
 
     def stop(r):
+        if kind == 'h':                         # the wipe: on at bank.select, its CALL's return pushed
+            return r[24] == BANKSEL and r[12] == (sp0 - 2) & 0xFFFF
         return r[24] == ret and r[12] == (sp0 + up + 2) & 0xFFFF
     o = bytearray(mem)
     o[0:hwaddr.SCREEN] = alt                    # the same ROM bytes both sides (the original never reads them)
@@ -394,7 +400,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             return
         R = list(sim.registers)
         mem = flat64(sim.memory)
-        kind = 'p' if pc == READY else 'c'
+        kind = 'p' if pc == READY else 'h' if pc == WIPE else 'c'
         if collect and c['collected ' + kind] < collect:
             c['collected ' + kind] += 1
             states.append((kind, R, bytes(mem), ns.copy(), list(recs)))
@@ -411,6 +417,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             c['visible colour cells a converted hook wrote (figure colour)'] += sum(1 for k in range(hwaddr.ATTR_SIZE) if pa[A + k] != mem[A + k])
         if kind == 'p' and not fl:
             c['screen bytes kept out'] += getattr(ns, 'c_kept', 0)
+        if kind == 'h':
+            c['wipes'] += 1
+            if not fl and shown_sprites(ns):
+                fl.append(('sprites left shown at a wipe', shown_sprites(ns)))
+            del recs[:]                          # figures plotted before the wipe are wiped from both screens
         if kind == 'c':
             c['commits'] += 1
             if not fl:
@@ -436,7 +447,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
     def frame_end(sim):
         st['frame'] += 1
-        for k in ('T', 'p', 'c'):
+        for k in ('T', 'p', 'c', 'h'):
             pace[k].append(fr[k])
         fr.clear()
     fc, err = RZ.trace(rzx_path, PCS, on_pc, stop=stop, on_frame_end=frame_end)
@@ -448,7 +459,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     c['frames'] = fc
     c['visible colour cells checked'] = sum(vis_cells.values())
     c['hooks never run'] = sum(1 for a in SITES_HOOK if not hits[a])
-    for k in 'pc':
+    for k in 'pch':
         if ns.pace[k + '#']:
             c['hook T/call %s' % k] = int(ns.pace[k] / ns.pace[k + '#'])
             c['extra T/call %s' % k] = int((ns.pace[k] - ns.pace[k + 'o']) / ns.pace[k + '#'])
@@ -498,8 +509,9 @@ def _rom_with(patch, old, new, every=False):
     return bytes(code)
 
 
+WIPE_NEG_FRAMES = 6400                  # not-address: frames: the recording's first wipe with sprites shown is at 6251
 NEGATIVES = ('sprites never shown', 'figures left on the screen', 'R not handed back', 'paper colour off by one',
-             'mirror ignored')
+             'mirror ignored', 'sprites kept at a wipe')
 
 
 def negative_patches(patch):
@@ -511,6 +523,8 @@ def negative_patches(patch):
             p = Patch(keep_stores=True)
         elif n == 'paper colour off by one':
             p = Patch(rom_code=_rom_with(patch, b'\xC6\x02\x32', b'\xC6\x03\x32'))  # fcol: ADD A,2 -> ADD A,3
+        elif n == 'sprites kept at a wipe':
+            p = Patch(keep_shown=True)
         elif n == 'mirror ignored':
             p = Patch(rom_code=_rom_with(patch, b'\xF6\x08', b'\xF6\x00'))          # fcol: OR 8 -> OR 0
         else:
@@ -611,7 +625,7 @@ def auto(a, z80, name, out, say):
         say('Unit      : %d cases (collected states x 4 speeds) -> %s' % (u['cases'], 'PASS' if not uf else 'FAIL %s' % uf))
         for n, p in negative_patches(patch):
             _applied(p, z80)
-            nc, _ = verify(p, r, stop=min(quick or 3000, 3000))
+            nc, _ = verify(p, r, stop=WIPE_NEG_FRAMES if n == 'sprites kept at a wipe' else min(quick or 3000, 3000))
             k = sum(v for kk, v in nc.items() if kk.endswith('!'))
             got = bool(k) if nc['commits'] or nc['plots'] else None
             outcomes[n] = True if outcomes.get(n) or got else got if outcomes.get(n) is None else outcomes[n]   # caught by any recording
