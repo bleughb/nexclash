@@ -179,6 +179,52 @@ def auto_contract():
     return out
 
 
+PAINT = ('RECOLOUR', 'recolour', 'COLOURS', 'colour_identity', 'scenery_map')   # docs/ENGINE_CONTRACT.md, sprite engines
+PAINT_LEGACY = 'docs/paint_legacy.json'     # the engines from before the rule (2026-12-22); a new engine is never added
+
+
+def paint_contract(engines=None, defs=None, legacy=None):
+    """Painting is required (owner, 2026-12-22): a sprite engine names PAINT (a colour + pattern table per figure type a paint
+    file replaces, its identity, the scenery map for a later Layer 2 paint). A route with no sprites sets NO_SPRITES. The
+    engines from before the rule are listed in PAINT_LEGACY (a warning); an entry that now passes, or is no engine, fails
+    until taken off. -> (fail {title: lines}, warn {title: lines})."""
+    engines = sorted({m for m, _ in _engines()}) if engines is None else engines
+    defs = module_names() if defs is None else defs
+    if legacy is None:
+        legacy = set(json.load(open(os.path.join(ROOT, PAINT_LEGACY), encoding='utf-8'))['engines'])
+    fail, warn = collections.defaultdict(list), collections.defaultdict(list)
+    old = 0
+    for mod in engines:
+        names = defs.get(mod, set())
+        miss = [] if 'NO_SPRITES' in names else [x for x in PAINT if x not in names]
+        if miss and mod not in legacy:
+            fail['engine contract: a sprite engine must be paintable (docs/ENGINE_CONTRACT.md; owner, 2026-12-22)'].append(
+                'nexclash/%s.py  %s' % (mod, ', '.join(miss)))
+        elif miss:
+            old += 1
+        elif mod in legacy:
+            fail['engine contract: %s entry now passes, take it off' % PAINT_LEGACY].append(mod)
+    for m in sorted(set(legacy) - set(engines)):
+        fail['engine contract: %s entry is no engine, take it off' % PAINT_LEGACY].append(m)
+    if old:
+        warn['engine contract: not yet paintable'].append('%d engines from before 2026-12-22 (%s) lack a paint name; new '
+                                                          'engines must have them' % (old, PAINT_LEGACY))
+    return fail, warn
+
+
+def paint_contract_selfcheck():
+    """Negatives: a new sprite engine with no paint table fails; a full one, a NO_SPRITES one and a listed old one pass;
+    a listed engine that now passes, and a listed name that is no engine, fail."""
+    full = set(PAINT)
+    defs = {'new': {'auto'}, 'full': full, 'none': {'NO_SPRITES'}, 'old': {'RECOLOUR', 'recolour'}, 'fixed': full,
+            'half': {'RECOLOUR', 'recolour', 'COLOURS', 'colour_identity'}}
+    f, w = paint_contract(['new', 'full', 'none', 'old', 'fixed', 'half'], defs, {'old', 'fixed', 'gone'})
+    lines = sorted(x for v in f.values() for x in v)
+    ok = (lines == ['fixed', 'gone', 'nexclash/half.py  scenery_map',
+                    'nexclash/new.py  RECOLOUR, recolour, COLOURS, colour_identity, scenery_map'] and len(w) == 1)
+    return [] if ok else ['paint_contract self-check failed: %r %r' % (dict(f), dict(w))]
+
+
 # Engines from before negatives_contract (2026-12-06), whose controls report another way (unit-test Counter keys, a
 # measured() count with no expected): grandfathered as AUTO_LEGACY is; a new engine is never added here.
 NEG_LEGACY = {'abu_simbel', 'alien_8', 'alien_highway', 'altered_beast', 'arc_of_yesod', 'arkanoid', 'army_moves',
@@ -350,6 +396,39 @@ def stale_stamps(records=None, base=None, manifest=None):
     return fail, warn
 
 
+# Notes written before the owner's colour rule of 2026-12-22 whose `- Default 4:` still reads the colour from the screen at
+# run time: warned until the game's next stage rewrites the line; any other note with it fails. The list only shrinks.
+COLOUR_FROZEN = ('games/action_force_2.md', 'games/b_c_bill.md', 'games/deathchase_1983_micromega_16k.md', 'games/dun_darach.md',
+                 'games/marsport.md', 'games/mikie.md', 'games/nebulus.md', 'games/ranarama.md', 'games/rex.md', 'games/zynaps.md')
+
+
+def colour_rule_notes(notes=None, frozen=COLOUR_FROZEN):
+    """games/*.md (A1 / B1 notes): a `- Default 4:` line that reads the figures' colour from the screen at run time breaks the
+    owner's rule of 2026-12-22 (one fixed colour per figure type; bulkmode.default4_problem). -> (fail, warn, stale frozen)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import bulkmode
+    if notes is None:
+        notes = {f.replace(os.sep, '/'): open(f, encoding='utf-8').read() for f in glob.glob('games/*.md')}
+    fail, warn = [], []
+    for f, text in sorted(notes.items()):
+        p = bulkmode.default4_problem(text)
+        if p:
+            (warn if f in frozen else fail).append('%s  %s' % (f, p))
+    stale = [f for f in frozen if f in notes and not bulkmode.default4_problem(notes[f])]
+    return fail, warn, stale
+
+
+def colour_rule_selfcheck():
+    """Negatives: a new note that samples the screen fails, a frozen one warns, a fixed colour or a declared game colour passes."""
+    bad = '- Default 4: met: per frame the ink of the screen cell under the figure\n'
+    f, w, st = colour_rule_notes({'games/new.md': bad, 'games/old.md': bad, 'games/fixed.md': '- Default 4: met: one fixed '
+                                  'colour per figure type, the player dark white\n', 'games/own.md': bad + '- Figure colours: '
+                                  'game: the colour byte at IX+5 changes per level\n', 'games/done.md': ''},
+                                 frozen=('games/old.md', 'games/done.md'))
+    ok = [x.split()[0] for x in f] == ['games/new.md'] and [x.split()[0] for x in w] == ['games/old.md'] and st == ['games/done.md']
+    return [] if ok else ['colour_rule_notes self-check failed: %r %r %r' % (f, w, st)]
+
+
 def lf_size(f):
     """Bytes as committed (LF): an autocrlf checkout on Windows adds one per line and failed 18 budgets.
     Hand-written bytes only: a list `records views` writes grows a line with every game, and no one can condense it."""
@@ -407,6 +486,14 @@ def main():
                     warn['path does not exist'].append('%s  %s' % (loc, p))
     for k, v in engine_contract().items():
         fail[k].extend(v)
+    cf, cw, cs = colour_rule_notes()
+    key = 'notes read the figure colour from the screen (owner rule 2026-12-22, doccheck.colour_rule_notes)'
+    fail[key].extend(cf + colour_rule_selfcheck())
+    fail[key].extend('%s  fixed: remove it from doccheck.COLOUR_FROZEN' % x for x in cs)
+    if cw:
+        warn[key].extend(cw)
+    if not fail[key]:
+        del fail[key]
     for k, v in auto_contract().items():
         fail[k].extend(v)
     for k, v in copied_pins().items():
@@ -417,6 +504,13 @@ def main():
     for k, v in nf.items():
         fail[k].extend(v)
     for k, v in nw.items():
+        warn[k].extend(v)
+    pf, pw = paint_contract()
+    if paint_contract_selfcheck():
+        fail['engine contract: paint_contract self-check'].extend(paint_contract_selfcheck())
+    for k, v in pf.items():
+        fail[k].extend(v)
+    for k, v in pw.items():
         warn[k].extend(v)
     from nexclash import jnext as _jnext       # play profiles kept here name the bytes the input must change
     for f in sorted(glob.glob('docs/profiles/*.json')):

@@ -150,11 +150,11 @@ Then, per engine, track "player drawn" from the plotter's/eraser's own screen wr
   1. Every figure a sprite, from every caller of each plotter.
   2. Scenery, HUD, score and text stay on the ULA.
   3. Depth: the game's own rule (behind what the original draws in front).
-  4. Colours: the figure's own; one with none (it shows each cell's ink) never copies the cell:
-     ask the owner (one colour, one per type, or a sheet for recolour; 2026-11-29).
+  4. Colours: one fixed colour per figure type, never read from the screen; player dark white; items
+     in their own shape, no attribute squares; outline 1 px, 4-neighbour, one colour (BULK.md).
   5. Menus, pause and message windows over the play area: Layer 2 and sprites off while up (step 4).
   ALWAYS ASK, no default yet (list what the preview shows): bullets, explosions, particles, beams and other
-  effects (the PR lists what was done with each); solid or see-through figures; outlines; anything the hooks cannot convert.
+  effects (the PR lists what was done with each); see-through figures; anything the hooks cannot convert.
   A new standing answer from the user -> add it here with the date.
   Attach the preview frames and the plain .nex (for its hardware test) to the same message.
 - List every caller of each plotter from the code, not only those the RZX shows, and convert them all.
