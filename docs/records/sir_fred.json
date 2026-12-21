@@ -1,0 +1,173 @@
+{
+ "name": "sir_fred",
+ "game": "Sir Fred (48K)",
+ "doc": "sir_fred.md",
+ "engine": "sir_fred",
+ "reference": "sir_fred",
+ "inputs": {
+  "snapshot": {
+   "name": "sir_fred.z80",
+   "md5": "91ae51b66ca148a1312b72d75bbabdf0",
+   "path": "sir_fred/sir_fred.z80",
+   "note": "the recording's own starting snapshot (bulk batch_001; md5 91ae51b6)"
+  },
+  "recordings": [
+   {
+    "name": "sir_fred.rzx",
+    "md5": "09bb6d25f1915fdace70fa4a3358fe4f",
+    "path": "sir_fred/sir_fred.rzx",
+    "role": "verify: a play through the castle rooms (21576 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "sir_fred"
+ ],
+ "own_modules": [
+  "sir_fred"
+ ],
+ "data": [
+  "asm/sir_fred_hooks.asm",
+  "docs/profiles/sir_fred.json",
+  "docs/sites/sir_fred.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "sir_fred.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: the replay with registers, RAM, ports, speed and slot 6 at every mover and room-clear hook; the sprite layer against the figures the XOR shows (a content-keyed toggle model) after every hook; solid inside a 1-pixel outline in the paper of each colour cell under it, later draws in front; visible colour cells; the no-outline build; unit tests at four speeds and negative controls; the mover's time (its pace window) against the original's per call"
+ },
+ "outputs": {
+  "plain": {
+   "file": "sir_fred.nex",
+   "md5": "0ad2a267c3caa861cd42d7bc92f55bc0"
+  },
+  "sprites": {
+   "file": "sir_fred_sprites.nex",
+   "md5": "77ccc6edebfb3c7f2eef2b894bac5b4e"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Sir Fred (48K)",
+  "engine_col": "sir_fred (sir_fred.md)",
+  "build": "sir_fred_sprites.nex (every figure the shared XOR mover draws as solid sprites over the game's own pixels)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "Stage B3 (whole-recording verify) and a hardware round."
+ },
+ "checks": [
+  "asm2profile:sir_fred"
+ ],
+ "techniques": [
+  {
+   "application": "sir_fred.figures",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "the shared XOR mover: each figure a sprite over the unchanged ULA, the XOR kept",
+   "phases": []
+  },
+  {
+   "application": "sir_fred.patterns",
+   "id": "optimise.pattern-cache",
+   "revision": 4,
+   "target": "the mover builds a figure's patterns only when its image, alignment or the papers under it changed",
+   "phases": []
+  },
+  {
+   "application": "sir_fred.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the mover body at 28 MHz in one window, waited to the original's T for each call",
+   "phases": []
+  },
+  {
+   "application": "sir_fred.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail at 0x5B00 put back from the alt ROM before the game starts",
+   "phases": []
+  },
+  {
+   "application": "sir_fred.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the original's instructions leave it",
+   "phases": []
+  },
+  {
+   "application": "sir_fred.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks run at 28 MHz and give the caller's speed back last",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/sir_fred.md#verify-b2"
+   ],
+   "coverage": "the pace report: same keys, original against converted",
+   "result": "see games/sir_fred.md Verify (B2)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/sir_fred.md#b1-findings-build-2026-12-21"
+   ],
+   "coverage": "every mover caller and the room clear",
+   "result": "the game's XOR pixels stay on the ULA byte for byte; the game never sees the sprites"
+  },
+  "decision": "figures as sprites over the kept XOR pixels",
+  "next_experiment": "hardware: the figures show solid over the rooms at the game's speed"
+ },
+ "results": [
+  {
+   "check": "the sprite layer against the figures the XOR shows at every mover call and room clear",
+   "scope": "the recording",
+   "evidence": "games/sir_fred.md#verify-b2",
+   "application": "sir_fred.figures",
+   "status": "pass",
+   "build": "77ccc6ed"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "77ccc6edebfb3c7f2eef2b894bac5b4e",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

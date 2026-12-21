@@ -7187,6 +7187,32 @@
     }
    ]
   },
+  "91ae51b66ca148a1312b72d75bbabdf0": {
+   "game": "Sir Fred (48K)",
+   "doc": "sir_fred.md",
+   "nex": {
+    "plain": "0ad2a267c3caa861cd42d7bc92f55bc0",
+    "sprites": "77ccc6edebfb3c7f2eef2b894bac5b4e"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "sir_fred",
+     "game": "Sir Fred (48K)",
+     "doc": "sir_fred.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0ad2a267c3caa861cd42d7bc92f55bc0",
+      "sprites": "77ccc6edebfb3c7f2eef2b894bac5b4e"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "1432a6fb752b43ef1f22df8c3d0f17c3": {
    "game": "Sir Lancelot",
    "doc": "sir_lancelot.md",

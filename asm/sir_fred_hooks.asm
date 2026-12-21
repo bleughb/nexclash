@@ -43,63 +43,170 @@ V_RS    EQU ST+12               ; not-address: R for rest to set
 V_RT    EQU ST+13               ; not-address: A kept while rest sets R
 V_RET   EQU ST+14               ; not-address: 2 bytes: the mover's caller (the body runs on the game's own stack)
 ; R (the game reads it: 8 LD A,R in the snapshot) is left as the original leaves it: save reads R once the state page
-; is mapped; before each rest, rset sets V_RS = that R + a constant delta (bit 7 kept), so that R at the hook's return
-; point is the original's. Every path from the site to save's LD A,R and from rest's LD R,A to the return point is
+; is mapped; before each exit, rset sets V_RS = that R + a constant delta (bit 7 kept), so that R at the hook's return
+; point is the original's. Every path from the site to save's LD A,R and from the exit's LD R,A to the return point is
 ; straight-line code: the deltas are constants (the verify compares R at every hook return).
-; M1 counts: the site's JP, CALL save and save up to its LD A,R read R + 39 (38 from the mover's RET, which the original runs
-; too); rest from its LD R,A to its RET runs 20.
-D_MV1   EQU (4-39-20-5)&0x7F    ; not-address: to the mover body: the original's LD A,L / DEC A / RLC A (4); those + JP (5)
-D_MV2   EQU (0-39-20-1)&0x7F    ; not-address: to the caller: mv_back's PUSH HL + CALL save .. LD A,R (39); its RET (1)
-D_CLR   EQU (1-39-20-2)&0x7F    ; not-address: to the room clear's body: the original's LD HL,nn (1); the hook's LD HL,nn + JP (2)
+; M1 counts: the site's JP, the entry (speed read, 28 MHz) and save up to its LD A,R: 41 (mv_back from its first
+; instruction: 30; the mover's RET the original runs too); the exit from its LD R,A to the jump: 18 (e_mv), 20 (the others).
+D_MV1   EQU (4-41-18)&0x7F      ; not-address: to the mover body: the original's LD A,L / DEC A / RLC A (4)
+D_MV2   EQU (0-30-20)&0x7F      ; not-address: to the caller (the original's own RET is the mover's)
+D_CLR   EQU (1-41-20)&0x7F      ; not-address: to the room clear's body: the original's LD HL,nn (1)
+; pace window (card patch.pace-limiter): the mover body runs at 28 MHz inside a window opened at e_mv and waited out
+; at mv_back's end to the original's time for the call (target: the model of its T in games/sir_fred.md, exact on the
+; replays), less the build's own time outside the window
+HLIB_V_PACE EQU ST+0xC0         ; not-address: 26 bytes of the pace library's state (zero at start)
+HLIB_PACE_NL EQU 312            ; not-address: lines a frame, 48K timing
+        DEFINE HLIB_PACE_LEAN
+T_OUT   EQU 78                  ; not-address: T at 3.5 MHz outside the window (entry, exit) less half a line (the
+                                ; window's start lies anywhere in its first line)
+V_SPD   EQU ST+0xE0             ; not-address: the caller's speed (e_mv's entry), for mv_back's exit
+V_TGT   EQU ST+0xE1             ; not-address: 2 bytes: the window's target, 1/16 lines
+V_BC    EQU ST+0xE6             ; not-address: build: pattern rows left in this colour row (+1)
+V_BR    EQU ST+0xE7             ; not-address: build: the colour row of the pattern row
+V_NR    EQU ST+0xEB             ; not-address: gkey: colour rows the square covers
+V_NC    EQU ST+0xEC             ; not-address: gkey: colour columns the square covers
+V_C0    EQU ST+0xED             ; not-address: gkey: the first column (signed)
+V_R0    EQU ST+0xEE             ; not-address: gkey: the first row (signed)
+V_RU    EQU ST+0xEF             ; not-address: gkey: 1 = every covered row one paper
+V_CU    EQU ST+0xF0             ; not-address: gkey: 1 = every covered column one paper
+V_AX    EQU ST+0xF1             ; not-address: gkey: (x - 1) & 7
+V_AY    EQU ST+0xF2             ; not-address: gkey: (y - 1) & 7
+KTAB    EQU ST+0x900            ; not-address: build: 5 colour rows x 3 byte columns x 4 pattern-byte masks (8 + paper)
+V_KEY   EQU ST+0x940            ; not-address: 22 bytes: the pattern key: (x - 1) & 7 | (y - 1) & 7 << 3, then the
+                                ; papers of 5 x 4 colour cells from the square's first (row by row), 0 pad
+V_MSK   EQU ST+0x958            ; not-address: build: 4 nibble masks, the left cell's pixels of a byte column
+KEYS    EQU ST+0x1C00           ; not-address: NCACHE x 32: each cache entry's key (V_KEY's 22 bytes)
 TMP     EQU ST+0x50             ; not-address: one list entry in work (front), after LIVE's NLIVE x 8
 T1      EQU ST+0x1400           ; not-address: 4 x 256: figure byte -> pattern byte j, ink nibbles 1 (Patch fills it)
 TF      EQU ST+0x1800           ; not-address: 4 x 256: outline byte -> pattern byte j, nibbles 0xF (masked by K)
 LIVE    EQU ST+0x10             ; not-address: NLIVE x 8: x, y, rows, cache, palette offset, leaving
 IMG_N   EQU ST+0x60             ; not-address: the drawn side's image (48 bytes)
 IMG_O   EQU ST+0x90             ; not-address: the other side's image
-CACHE   EQU ST+0x100            ; not-address: NCACHE x 64: rows (0 = empty), paper, 48 image bytes
+CACHE   EQU ST+0x100            ; not-address: NCACHE x 64: rows (0 = empty), 0, 48 image bytes (its key in KEYS)
 BUF_I   EQU ST+0xA00            ; not-address: 34 rows x 3: the figure's pixels, rows -1 .. 32
-PCODE   EQU ST+0xC00            ; not-address: the page's code
-BUF_M   EQU ST+0xB00            ; not-address: 32 rows x 3: the outline square (the figure's pixels and their ring)
+PCODE   EQU ST+0xAD0            ; not-address: the page's code
+BUF_M   EQU ST+0xA70            ; not-address: 32 rows x 3: the outline square (the figure's pixels and their ring)
 
         ORG 0x386E
+; Every hook: ENTER (A, F, B, C kept; the caller's speed read, then 28 MHz: only these first instructions run at the
+; caller's clock), save; the exit (HOOK_EXIT) puts every register back, the caller's speed last.
+        MACRO ENTER
+        push af
+        push bc
+        ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)                ; NextReg 7: bits 1:0 the caller's programmed speed (card patch.restore-speed)
+        nextreg 7,3
+        pop bc
+        and 3
+        push af
+        call save
+        ENDM
+; HOOK_EXIT: the game's page at slot 6, R as rset left it, every register but A and F (the speed word and AF stay on
+; the stack for the hook's own last instructions).
+        MACRO HOOK_EXIT
+        ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,7
+        out (c),a               ; NextReg 7 selected again, as every hook leaves it
+        pop af
+        ld (V_RT),a
+        ld a,(V_RS)
+        ld r,a
+        ld a,(V_RT)
+        nextreg SSLOT,a
+        pop iy
+        pop ix
+        exx
+        pop bc
+        pop de
+        pop hl
+        exx
+        pop de
+        pop bc
+        pop hl
+        ENDM
 ; ---- local.mover.entry: LD A,L / DEC A / RLC A -> JP e_mv / NOP --------------------------------------------
-; stack after save: +0 slot page, +2 speed, +4 IY, +6 IX, +8 BC', +10 DE', +12 HL', +14 DE, +16 BC, +18 AF, +20 HL,
-; +22 the mover's caller. The body runs on the game's own stack (SP as the original's, so an interrupt lands at the same
-; place): the caller's return slot holds mv_back while it runs, and mv_back puts the caller back in that slot.
-e_mv:   call save
+; stack after save: +0 slot page, +2 IY, +4 IX, +6 BC', +8 DE', +10 HL', +12 DE, +14 BC, +16 HL, +18 speed (A = +19),
+; +20 AF, +22 the mover's caller. The body runs on the game's own stack (SP as the original's, so an interrupt lands at
+; the same place) and at 28 MHz inside the pace window: the caller's return slot holds mv_back while it runs, and
+; mv_back puts the caller back in that slot, waits the window out and puts the caller's speed back.
+e_mv:   ENTER
+        call hlib_pace_open
         ld ix,0
         add ix,sp
+        ld a,(ix+19)
+        ld (V_SPD),a
         ld l,(ix+22)            ; before pre (pre's paint and toggles move IX)
         ld h,(ix+23)
         ld (V_RET),hl
         ld hl,mv_back
         ld (ix+22),l
         ld (ix+23),h
+        call target
         call pre
-        ld a,D_MV1
-        call rset
-        call rest
-        ld a,l                  ; the displaced LD A,L / DEC A / RLC A
+        ld ix,0
+        add ix,sp
+        ld a,(ix+16)            ; the displaced LD A,L / DEC A / RLC A, into the frame's AF
         dec a
         rlc a
+        push af
+        pop hl
+        ld (ix+20),l
+        ld (ix+21),h
+        ld a,D_MV1
+        call rset
+        HOOK_EXIT
+        pop af                  ; the speed word: the body runs at 28 MHz (mv_back puts the speed back)
+        pop af
         jp SITE_LOCAL_MOVER_BODY
-mv_back:                        ; the mover's RET comes here; the caller's slot (just popped) is written again
-        push hl
+mv_back:                        ; the mover's RET comes here (28 MHz); the caller's slot (just popped) is written again
+        dec sp
+        dec sp
+        push af
+        push af
         call save
         ld ix,0
         add ix,sp
         ld hl,(V_RET)
         ld (ix+22),l
         ld (ix+23),h
+        ld a,(V_SPD)
+        ld (ix+19),a
         call post
+        ld hl,(V_TGT)           ; the window waited out to the original's time for the call
+        ld a,(V_SPD)
+        call hlib_pace_wait
         ld a,D_MV2
         call rset
-        call rest
+        ld bc,HW_PORT_NEXT_REG_SELECT
+neg_sel:
+        ld a,7
+        out (c),a               ; NextReg 7 selected again, as every hook leaves it
+        pop af
+        ld (V_RT),a
+        ld a,(V_RS)
+neg_r:  ld r,a
+        ld a,(V_RT)
+        nextreg SSLOT,a
+        pop iy
+        pop ix
+        exx
+        pop bc
+        pop de
+        pop hl
+        exx
+        pop de
+        pop bc
+        pop hl
+        pop af
+neg_spd:
+        nextreg 7,a
+        pop af
         ret
-; save: every register, the caller's speed, then 28 MHz and the state page at slot 6. Flags kept until the push.
+; save: every register but A, F (ENTER pushed them and the speed), then the state page at slot 6 and R read.
 save:   ex (sp),hl
-        push af
         push bc
         push de
         exx
@@ -109,7 +216,6 @@ save:   ex (sp),hl
         exx
         push ix
         push iy
-        HLIB_SPEED_IN_SP
         ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,SSLOT
         out (c),a
@@ -133,78 +239,56 @@ rset:   ld c,a
         or c
         ld (V_RS),a
         ret
-; rest: the game's page and the caller's speed back, every register as save found it.
-rest:   pop hl
-        pop af
-        ld (V_RT),a
-        ld a,(V_RS)
-neg_r:  ld r,a
-        ld a,(V_RT)
-        nextreg SSLOT,a
-neg_spd:
-        HLIB_SPEED_OUT_SP
-        pop iy
-        pop ix
-        exx
-        pop bc
-        pop de
-        pop hl
-        exx
-        pop de
-        pop bc
-        pop af
-        ex (sp),hl
-        ret
 
 ; pre: both sides' images into the state page, then each side toggles its figure; new figures shown.
 pre:    xor a
         ld (V_SKIP),a
-        ld e,(ix+14)
-        ld d,(ix+15)
-        ld b,(ix+16)
+        ld e,(ix+12)
+        ld d,(ix+13)
+        ld b,(ix+14)
         ld hl,IMG_N
         call rdimg
-        ld e,(ix+10)
-        ld d,(ix+11)
-        ld b,(ix+8)
+        ld e,(ix+8)
+        ld d,(ix+9)
+        ld b,(ix+6)
         ld hl,IMG_O
         call rdimg
-        ld a,(ix+16)            ; the same figure on both sides: the XOR leaves the screen as it was
+        ld a,(ix+14)            ; the same figure on both sides: the XOR leaves the screen as it was
         or a
         jr z,pre_t
-        cp (ix+8)
+        cp (ix+6)
         jr nz,pre_t
         cp MAXROWS+1
         jr nc,pre_t
-        ld a,(ix+20)
-        cp (ix+12)
+        ld a,(ix+16)
+        cp (ix+10)
         jr nz,pre_t
-        ld a,(ix+21)
-        cp (ix+13)
+        ld a,(ix+17)
+        cp (ix+11)
         jr nz,pre_t
-        ld b,(ix+16)
+        ld b,(ix+14)
         ld hl,IMG_N
         ld de,IMG_O
         call imgeq
         jr nz,pre_t
         ld a,1
         ld (V_SKIP),a
-        ld l,(ix+20)            ; drawn again where it is: still the latest draw, so it comes to the front
-        ld h,(ix+21)
-        ld b,(ix+16)
+        ld l,(ix+16)            ; drawn again where it is: still the latest draw, so it comes to the front
+        ld h,(ix+17)
+        ld b,(ix+14)
         ld de,IMG_N
         call front
         jp paint
-pre_t:  ld l,(ix+20)
-        ld h,(ix+21)
-        ld b,(ix+16)
+pre_t:  ld l,(ix+16)
+        ld h,(ix+17)
+        ld b,(ix+14)
         ld de,IMG_N
         push ix
         call tog
         pop ix
-        ld l,(ix+12)
-        ld h,(ix+13)
-        ld b,(ix+8)
+        ld l,(ix+10)
+        ld h,(ix+11)
+        ld b,(ix+6)
         ld de,IMG_O
         call tog
         jp paint
@@ -245,17 +329,23 @@ po_n:   djnz po_l
         jp paint
 
 ; ---- local.room.clear: LD HL,attributes -> JP e_clr -------------------------------------------------------------
-e_clr:  call save
+e_clr:  ENTER
         xor a
         ld (V_FROM),a
 neg_clr:
         ld (V_N),a
 hide_sprites:                   ; every sprite hidden (paint of an empty list) before the game's next screen
         call paint
+        ld ix,0
+        add ix,sp
+        ld (ix+16),HW_ATTR & 0xFF       ; the displaced LD HL,attributes, into the frame's HL
+        ld (ix+17),HW_ATTR >> 8
         ld a,D_CLR
         call rset
-        call rest
-        ld hl,HW_ATTR           ; the displaced LD HL,attributes
+        HOOK_EXIT
+        pop af
+        nextreg 7,a
+        pop af
         jp SITE_LOCAL_ROOM_WIPE
 
 ; rdimg: B rows (0 .. MAXROWS, else nothing) of 2 bytes from DE (game memory) to HL (state page): one LDIR when
@@ -527,12 +617,7 @@ neg_ink:
         jr z,tg_b
         or 8
 tg_b:   ld (ix+4),a
-        ld a,c
-        rrca
-        rrca
-        rrca
-        and 7
-        ld c,a
+        call gkey
         call cget
         ld (ix+3),a
         ld hl,V_N
@@ -652,15 +737,12 @@ cptr:   push de
         pop de
         ret
 
-; cget: image DE, B rows, C paper -> A the cache entry holding its patterns (built on a miss). IX kept.
+; cget: image DE, B rows, key V_KEY -> A the cache entry holding its patterns (built on a miss). IX kept.
 cget:   ld iy,CACHE
         xor a
 cg_l:   ld (V_K),a
         ld a,(iy+0)
         cp b
-        jr nz,cg_n
-        ld a,(iy+1)
-        cp c
         jr nz,cg_n
         push bc
         push de
@@ -672,6 +754,17 @@ cg_l:   ld (V_K),a
         pop de
         pop bc
 neg_cache:
+        jr nz,cg_n
+        push bc
+        push de
+        ld a,(V_K)
+        call kptr
+        ld de,V_KEY
+        ld b,11
+        call imgeq              ; the key: alignment and the papers under the square
+        pop de
+        pop bc
+neg_key:
         jr nz,cg_n
         ld a,(V_K)
         ret
@@ -692,12 +785,22 @@ cg_v:   and NCACHE-1
 cg_f:   ld (V_K),a
         inc a
         ld (V_RR),a
-        ld a,(V_K)
         push bc
         push de
+        ld a,(V_K)
+        call kptr
+        ex de,hl
+        ld hl,V_KEY
+        ld bc,22
+        ldir                    ; the entry's key
+        pop de
+        pop bc
+        push bc
+        push de
+        ld a,(V_K)
         call cptr
         dec hl
-        ld (hl),c
+        ld (hl),0
         dec hl
         ld (hl),b
         inc hl
@@ -707,11 +810,25 @@ cg_f:   ld (V_K),a
         add a,a
         ld c,a
         ld b,0
-        ldir
+        ldir                    ; rows and the image
         pop de
         pop bc
         call build
         ld a,(V_K)
+        ret
+
+; kptr: cache entry A -> HL its key in KEYS. Only HL and F change.
+kptr:   push de
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,KEYS
+        add hl,de
+        pop de
         ret
 
 ; inuse: carry if cache entry A is shown by a figure in the list. A kept.
@@ -741,8 +858,8 @@ iu_y:   ld a,c
         scf
         ret
 
-; build: cache entry V_K's four patterns from image DE (B rows) with paper C: pixels (x + 1, y + 1) of a 32 x 32
-; square, nibble 1 = ink, 8 + paper = outline, 0 = clear. IX kept.
+; build: cache entry V_K's four patterns from image DE (B rows) and key V_KEY: pixels (x + 1, y + 1) of a 32 x 32
+; square, nibble 1 = ink, 8 + paper = outline (the paper of the 8 x 8 colour cell the pixel lies in), 0 = clear. IX kept.
 build:  push ix
         push bc
         ld hl,BUF_I
@@ -819,48 +936,43 @@ bd_m:   ld a,(ix-3)             ; v = rows above, at and below; the outline squa
         dec b
         jp nz,bd_m
         pop bc
-        ld a,(v_outl)           ; K = the outline nibble 8 + paper in both halves, 0 with the option off
-        or a
-        jr z,bd_o
-        ld a,c
-        or 8
-        ld l,a
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        or l
-bd_o:   ld (e8_k0+1),a
-        ld (e8_k1+1),a
-        ld (e8_k2+1),a
-        ld (e8_k3+1),a
+        call ktab               ; the outline masks per colour row and byte column
         ld a,(V_K)
         add a,a
         ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ld ix,BUF_I+3
         ld iy,BUF_M
+        xor a
+        call pinit
         call q_l
         ld ix,BUF_I+3
         ld iy,BUF_M
+        xor a
+        call pinit
         call q_r
         push ix
         push iy
+        ld a,16
+        call pinit
         call q_l
         pop iy
         pop ix
+        ld a,16
+        call pinit
         call q_r
         pop ix
         ret
 
 q_l:    ld b,16
 ql_l:   push bc
+        call bstep
         ld c,(ix+0)
         ld e,(iy+0)
-        call emit8
+        call emit_a
         ld c,(ix+1)
         ld e,(iy+1)
-        call emit8
+        call emit_b
         ld de,3
         add ix,de
         add iy,de
@@ -869,9 +981,10 @@ ql_l:   push bc
         ret
 q_r:    ld b,16
 qr_l:   push bc
+        call bstep
         ld c,(ix+2)
         ld e,(iy+2)
-        call emit8
+        call emit_c
         xor a
         out (PATP),a
         out (PATP),a
@@ -884,18 +997,173 @@ qr_l:   push bc
         djnz qr_l
         ret
 
-; emit8: C = 8 figure pixels, E = 8 outline-square pixels (the figure's too) -> 4 pattern bytes, from two tables:
-; T1 (the figure's pixels as ink nibbles 1) or (TF (the outline-only pixels as nibbles 0xF) and K (8 + paper in both
-; nibbles, set by build)). Byte j is table page j. A, DE, HL lost.
-emit8:  ld a,c
+; pinit: A = the first pattern row of a pass -> its colour row's masks in the emitters, V_BC / V_BR for bstep.
+pinit:  ld c,a
+        ld a,(V_KEY)
+        rrca
+        rrca
+        rrca
+        and 7                   ; the key's (y - 1) & 7
+        add a,c
+        ld c,a
+        and 7
+        ld b,a
+        ld a,9
+        sub b
+        ld (V_BC),a             ; the pass's rows in this colour row, + 1
+        ld a,c
+        rrca
+        rrca
+        rrca
+        and 0x1F
+        ld (V_BR),a
+        jr ldk
+; bstep: before each pattern row: at a colour row's end, the next row's masks.
+bstep:  ld hl,V_BC
+        dec (hl)
+        ret nz
+        ld (hl),8
+        ld a,(V_BR)
+        inc a
+        ld (V_BR),a
+; ldk: A = colour row 0 .. 4 -> its 12 masks into the three emitters' immediates.
+ldk:    ld l,a
+        add a,a
+        add a,l
+        add a,a
+        add a,a
+        ld l,a
+        ld h,KTAB>>8            ; KTAB is page-aligned
+        ld a,(hl)
+        ld (ea_k0+1),a
+        inc l
+        ld a,(hl)
+        ld (ea_k1+1),a
+        inc l
+        ld a,(hl)
+        ld (ea_k2+1),a
+        inc l
+        ld a,(hl)
+        ld (ea_k3+1),a
+        inc l
+        ld a,(hl)
+        ld (eb_k0+1),a
+        inc l
+        ld a,(hl)
+        ld (eb_k1+1),a
+        inc l
+        ld a,(hl)
+        ld (eb_k2+1),a
+        inc l
+        ld a,(hl)
+        ld (eb_k3+1),a
+        inc l
+        ld a,(hl)
+        ld (ec_k0+1),a
+        inc l
+        ld a,(hl)
+        ld (ec_k1+1),a
+        inc l
+        ld a,(hl)
+        ld (ec_k2+1),a
+        inc l
+        ld a,(hl)
+        ld (ec_k3+1),a
+        ret
+
+; ktab: KTAB from V_KEY: for colour row r and byte column g, byte j's mask = its left pixel's nibble from the cell
+; it lies in (column g while 2j + (x - 1) & 7 < 8, else g + 1), the right pixel's the same; 8 + paper in that nibble
+; (0 with the outline option off). AF, BC, DE, HL, IY lost.
+ktab:   ld a,(V_KEY)
+        and 7
+        ld c,a                  ; (x - 1) & 7
+        ld hl,V_MSK
+        ld b,0
+kt_m:   ld e,0
+        ld a,b
+        add a,c
+        cp 8
+        jr nc,kt_1
+        ld e,0xF0
+kt_1:   ld a,b
+        inc a
+        add a,c
+        cp 8
+        jr nc,kt_2
+        ld a,e
+        or 0x0F
+        ld e,a
+kt_2:   ld (hl),e
+        inc hl
+        inc b
+        inc b
+        ld a,b
+        cp 8
+        jr nz,kt_m
+        ld iy,V_KEY+1
+        ld hl,KTAB
+        ld d,15
+        ld e,3
+kt_l:   ld a,(iy+0)
+        call kv
+        ld b,a                  ; the left cell's nibbles
+        ld a,(iy+1)
+        call kv
+        ld c,a                  ; the right cell's
+        push de
+        ld de,V_MSK
+        REPT 4
+        ld a,(de)
+        and b
+        ld (hl),a
+        ld a,(de)
+        cpl
+        and c
+        or (hl)
+        ld (hl),a
+        inc hl
+        inc de
+        ENDR
+        pop de
+        inc iy
+        dec e
+        jr nz,kt_n
+        inc iy                  ; the row's fourth cell: only ever a right cell
+        ld e,3
+kt_n:   dec d
+        jr nz,kt_l
+        ret
+; kv: A = paper -> A = 8 + paper in both nibbles, 0 with the outline option off. F lost.
+kv:     push bc
+        ld c,a
+        ld a,(v_outl)
+        or a
+        jr z,kv_x
+        ld a,c
+        or 8
+        ld c,a
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        or c
+kv_x:   pop bc
+        ret
+
+; emit_a / emit_b / emit_c (byte columns 0, 1, 2): C = 8 figure pixels, E = 8 outline-square pixels (the figure's
+; too) -> 4 pattern bytes, from two tables: T1 (the figure's pixels as ink nibbles 1) or (TF (the outline-only pixels
+; as nibbles 0xF) and the byte's mask (8 + paper of the cell each pixel lies in, set by ldk)). Byte j is table page j.
+; A, DE, HL lost.
+emit_a:
+        ld a,c
         or e
-        jr nz,e8_g
+        jr nz,ea_g
         out (PATP),a            ; 8 clear pixels (most of a figure's square)
         out (PATP),a
         out (PATP),a
         out (PATP),a
         ret
-e8_g:   ld a,c
+ea_g: ld a,c
         cpl
         and e
         ld e,a                  ; the outline-only pixels
@@ -903,31 +1171,431 @@ e8_g:   ld a,c
         ld l,c
         ld h,T1>>8
         ld a,(de)
-e8_k0:  and 0
+ea_k0: and 0
 neg_pix:
         or (hl)
         out (PATP),a
         inc d
         inc h
         ld a,(de)
-e8_k1:  and 0
+ea_k1: and 0
         or (hl)
         out (PATP),a
         inc d
         inc h
         ld a,(de)
-e8_k2:  and 0
+ea_k2: and 0
         or (hl)
         out (PATP),a
         inc d
         inc h
         ld a,(de)
-e8_k3:  and 0
+ea_k3: and 0
         or (hl)
         out (PATP),a
         ret
 
+emit_b:
+        ld a,c
+        or e
+        jr nz,eb_g
+        out (PATP),a            ; 8 clear pixels (most of a figure's square)
+        out (PATP),a
+        out (PATP),a
+        out (PATP),a
+        ret
+eb_g: ld a,c
+        cpl
+        and e
+        ld e,a                  ; the outline-only pixels
+        ld d,TF>>8
+        ld l,c
+        ld h,T1>>8
+        ld a,(de)
+eb_k0: and 0
+        or (hl)
+        out (PATP),a
+        inc d
+        inc h
+        ld a,(de)
+eb_k1: and 0
+        or (hl)
+        out (PATP),a
+        inc d
+        inc h
+        ld a,(de)
+eb_k2: and 0
+        or (hl)
+        out (PATP),a
+        inc d
+        inc h
+        ld a,(de)
+eb_k3: and 0
+        or (hl)
+        out (PATP),a
+        ret
+
+emit_c:
+        ld a,c
+        or e
+        jr nz,ec_g
+        out (PATP),a            ; 8 clear pixels (most of a figure's square)
+        out (PATP),a
+        out (PATP),a
+        out (PATP),a
+        ret
+ec_g: ld a,c
+        cpl
+        and e
+        ld e,a                  ; the outline-only pixels
+        ld d,TF>>8
+        ld l,c
+        ld h,T1>>8
+        ld a,(de)
+ec_k0: and 0
+        or (hl)
+        out (PATP),a
+        inc d
+        inc h
+        ld a,(de)
+ec_k1: and 0
+        or (hl)
+        out (PATP),a
+        inc d
+        inc h
+        ld a,(de)
+ec_k2: and 0
+        or (hl)
+        out (PATP),a
+        inc d
+        inc h
+        ld a,(de)
+ec_k3: and 0
+        or (hl)
+        out (PATP),a
+        ret
+
+; gkey: place HL (L = x, H = y), B rows -> V_KEY: the alignment of the figure's square to the colour cells and the
+; papers of the cells the square's outline can lie in (clamped to the screen; cells it cannot reach 0). Keys that
+; give the same patterns are made equal: one paper everywhere -> alignment 0; one paper a row -> x alignment 0;
+; one paper a column -> y alignment 0. All 0 with the outline option off. B, DE, HL, IX kept.
+gkey:   push hl
+        push de
+        push bc
+        push iy
+        ld iy,V_KEY
+        ld a,(v_outl)
+        or a
+        jr nz,gk_on
+        ld b,22
+gk_z:   ld (iy+0),a
+        inc iy
+        djnz gk_z
+        jp gk_x
+gk_on:  ld a,l
+        dec a
+        and 7
+        ld (V_AX),a
+        add a,17
+        rrca
+        rrca
+        rrca
+        and 7
+        inc a
+        ld (V_NC),a             ; colour columns the square's 18 outline columns reach
+        ld a,h
+        dec a
+        and 7
+        ld (V_AY),a
+        ld c,a
+        ld a,b
+        add a,c
+        inc a
+        rrca
+        rrca
+        rrca
+        and 7
+        inc a
+        ld (V_NR),a             ; colour rows its rows + 2 outline rows reach
+        ld a,l
+        add a,7
+        rra
+        srl a
+        srl a
+        dec a
+        ld (V_C0),a             ; (x - 1) >> 3, -1 for x = 0
+        ld a,h
+        add a,7
+        rra
+        srl a
+        srl a
+        dec a
+        ld (V_R0),a
+        ld a,(V_AY)
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld a,(V_AX)
+        or c
+        ld (iy+0),a
+        ld (iy+21),0
+        inc iy
+        ld a,(V_R0)
+        ld d,a
+        ld b,0
+gk_r:   ld a,(V_C0)
+        ld e,a
+        ld c,0
+gk_c:   ld a,(V_NR)
+        dec a
+        cp b
+        jr c,gk_0
+        ld a,(V_NC)
+        dec a
+        cp c
+        jr c,gk_0
+        call gpap
+        jr gk_s
+gk_0:   xor a
+gk_s:   ld (iy+0),a
+        inc iy
+        inc e
+        inc c
+        ld a,c
+        cp 4
+        jr nz,gk_c
+        inc d
+        inc b
+        ld a,b
+        cp 5
+        jr nz,gk_r
+        ld a,1                  ; the shapes of the papers
+        ld (V_RU),a
+        ld (V_CU),a
+        ld hl,V_KEY+1
+        ld a,(V_NR)
+        ld b,a
+gu_r:   push hl
+        ld a,(V_NC)
+        ld c,a
+        ld e,(hl)
+gu_c:   ld a,(hl)
+        cp e
+        jr z,gu_k
+        xor a
+        ld (V_RU),a
+gu_k:   inc hl
+        dec c
+        jr nz,gu_c
+        pop hl
+        ld de,4
+        add hl,de
+        djnz gu_r
+        ld hl,V_KEY+1
+        ld a,(V_NC)
+        ld c,a
+gv_c:   push hl
+        ld a,(V_NR)
+        ld b,a
+        ld e,(hl)
+gv_r:   ld a,(hl)
+        cp e
+        jr z,gv_k
+        xor a
+        ld (V_CU),a
+gv_k:   push de
+        ld de,4
+        add hl,de
+        pop de
+        djnz gv_r
+        pop hl
+        inc hl
+        dec c
+        jr nz,gv_c
+        ld a,(V_RU)
+        ld c,a
+        ld a,(V_CU)
+        and c
+        jr nz,gn_a
+        ld a,c
+        or a
+        jr nz,gn_r
+        ld a,(V_CU)
+        or a
+        jr nz,gn_c
+        jr gk_x
+gn_a:   ld hl,V_KEY+1           ; one paper: every cell, no alignment
+        ld a,(hl)
+        ld b,20
+ga_l:   ld (hl),a
+        inc hl
+        djnz ga_l
+        xor a
+        ld (V_KEY),a
+        jr gk_x
+gn_r:   ld a,(V_KEY)            ; one paper a row: each covered row's across, no x alignment
+        and 0x38
+        ld (V_KEY),a
+        ld hl,V_KEY+1
+        ld a,(V_NR)
+        ld b,a
+gr_l:   ld a,(hl)
+        inc hl
+        ld (hl),a
+        inc hl
+        ld (hl),a
+        inc hl
+        ld (hl),a
+        inc hl
+        djnz gr_l
+        jr gk_x
+gn_c:   ld a,(V_KEY)            ; one paper a column: each covered column's down, no y alignment
+        and 7
+        ld (V_KEY),a
+        ld hl,V_KEY+1
+        ld a,(V_NC)
+        ld c,a
+        ld de,4
+gc_l:   push hl
+        ld a,(hl)
+        ld b,5
+gc_r:   ld (hl),a
+        add hl,de
+        djnz gc_r
+        pop hl
+        inc hl
+        dec c
+        jr nz,gc_l
+gk_x:   pop iy
+        pop bc
+        pop de
+        pop hl
+        ret
+; gpap: D = colour row, E = colour column (signed; clamped to the screen) -> A = that cell's paper. HL lost.
+gpap:   ld a,d
+        bit 7,a
+        jr z,gp_1
+        xor a
+gp_1:   cp 24
+        jr c,gp_2
+        ld a,23
+gp_2:   ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,e
+        bit 7,a
+        jr z,gp_3
+        xor a
+gp_3:   cp 32
+        jr c,gp_4
+        ld a,31
+gp_4:   or l
+        ld l,a
+        ld a,h
+        add a,HW_ATTR>>8
+        ld h,a
+        ld a,(hl)
+        rrca
+        rrca
+        rrca
+        and 7
+        ret
+
+; target: IX = the mover's frame -> V_TGT = the original body's T for this call (the model in games/sir_fred.md,
+; exact on the replays) less T_OUT, in 1/16 lines (T / 14). AF, BC, DE, HL lost.
+target: ld a,(ix+16)            ; the main side: x = L, y = H, rows = C
+        ld c,(ix+17)
+        ld b,(ix+14)
+        ld de,277
+        ld hl,257
+        call ts
+        push hl
+        ld a,(ix+10)            ; the other side: L', H', C'
+        ld c,(ix+11)
+        ld b,(ix+6)
+        ld de,262
+        ld hl,252
+        call ts
+        pop de
+        add hl,de
+        ld de,423-T_OUT
+        add hl,de
+        ld a,(ix+14)            ; less 65 a row both sides run together
+        cp (ix+6)
+        jr c,tg_mn
+        ld a,(ix+6)
+tg_mn:  or a
+        jr z,tg_dv
+        ld b,a
+        ld de,65
+tg_sb:  or a
+        sbc hl,de
+        djnz tg_sb
+tg_dv:  xor a                   ; HL / 14
+        ld b,16
+tg_dl:  add hl,hl
+        rla
+        cp 14
+        jr c,tg_dn
+        sub 14
+        inc l
+tg_dn:  djnz tg_dl
+        ld (V_TGT),hl
+        ret
+; ts: A = x, C = y, B = rows, DE = the row's T base ((x - 1) & 7 < 7), HL = the row's T for (x - 1) & 7 = 7 -> HL =
+; the side's T: 12 (14) + a row's T a row, + 39 a row that starts a character row (20 one that starts a third).
+ts:     dec a
+        and 7
+        cp 7
+        jr z,ts_7
+        neg
+        add a,7
+        ld l,a
+        ld h,0
+        push hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ex (sp),hl
+        ex de,hl
+        or a
+        sbc hl,de
+        pop de
+        add hl,de
+        ex de,hl                ; DE = base + 15 x (7 - s)
+        ld hl,12
+        jr ts_m
+ts_7:   ex de,hl
+        ld hl,14
+ts_m:   ld a,b
+        or a
+        ret z
+ts_l:   add hl,de
+        inc c
+        ld a,c
+        and 7
+        jr nz,ts_n
+        push de
+        ld de,39
+        ld a,c
+        and 0x3F
+        jr nz,ts_a
+        ld e,20
+ts_a:   add hl,de
+        pop de
+ts_n:   djnz ts_l
+        ret
+
+        INCLUDE "lib/hlib_pace.asm"
+
 page_end:
+        SAVEBIN "sf_page.bin",PCODE,page_end-PCODE   ; here: the setup below shares its addresses
 
 ; ---- start-up, called once by the stub (its own bank, at the stub's setup origin) ------------------------------
         ORG 0xD000              ; not-address: the loader stub's setup origin, outside game memory
@@ -964,6 +1632,9 @@ st_h:   nextreg 0x34,a
         cp 128
         jr nz,st_h
         nextreg 0x15,0x01       ; sprites on, over the ULA, sprite 127 on top
+        ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,7
+        out (c),a               ; NextReg 7 selected, as every hook leaves it
         ret
 col:    push hl                 ; A = Spectrum colour 0-7, D bit 3 = BRIGHT -> A = the Next colour
         ld hl,colours
@@ -984,4 +1655,3 @@ setup_end:
 
         SAVEBIN "sf_rom.bin",e_mv,rom_end-e_mv
         SAVEBIN "sf_setup.bin",setup,setup_end-setup
-        SAVEBIN "sf_page.bin",PCODE,page_end-PCODE

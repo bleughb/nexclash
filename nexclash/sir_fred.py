@@ -25,11 +25,11 @@ ALT_PAGE = 24                   # not-address: Next page of alt ROM image 1 (0x2
 SPAGE = 25                      # not-address: Next page of the hooks' state (the asm's SPAGE)
 NR_SLOT6 = hwaddr.NR_MMU0 + 6   # not-address: the MMU slot a hook maps the state into
 SLOT6 = 6 * 0x2000              # not-address: the first address of MMU slot 6 (8K slots)
-PCODE = 0x0C00                  # not-address: offset of the page's code in the state page (the asm's PCODE - ST)
+PCODE = 0x0AD0                  # not-address: offset of the page's code in the state page (the asm's PCODE - ST)
 NLIVE, MAXROWS = 8, 24          # not-address: figures with sprites, tallest side (the asm's)
 PATBYTES = 128 * 128            # not-address: sprite pattern memory (128 4-bit patterns of 128 bytes)
 T1, TF = 0x1400, 0x1800         # not-address: the pattern tables' offsets in the state page (the asm's T1 - ST, TF - ST)
-LIVE0, V_N, CACHE0 = 0x10, 0, 0x100  # not-address: the list's, its count's and the cache's offsets in the state page
+LIVE0, V_N, CACHE0, KEYS0 = 0x10, 0, 0x100, 0x1C00  # not-address: list, count, cache, keys (state page)
 TOPBIT = 1 << 15                # not-address: the left pixel of a 2-byte row
 RSP, RPC, RT = 12, 24, 25       # not-address: simulator register indexes
 CMP = hooklib.CMP_R             # every register, R included (the game reads R: 8 LD A,R in the snapshot), not T, MEMPTR
@@ -39,7 +39,7 @@ HK = {MOVER: ('e_mv', 4, 'mover'), CLEAR: ('e_clr', 3, 'clear')}
 SITE_NAMES = {MOVER: 'local.mover.entry', CLEAR: 'local.room.clear'}
 INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
 COLOUR_NOTE = ('every figure: ink = the ink of the colour cell under its middle when it appears (BRIGHT kept), outline '
-               '= that cell\'s paper (agent choice, provisional)')
+               '= the paper of each 8x8 colour cell it lies in (agent choice, provisional)')
 
 
 def load_profile():
@@ -160,7 +160,8 @@ class NextState:
         self.attr = [[0, 0, 0, 0, 0] for _ in range(128)]
         self.pat = bytearray(PATBYTES)
         self.patp = 0
-        self.sel = 0
+        self.sel = 7                    # the setup leaves NextReg 7 selected; every hook leaves it so
+        self.now = 0.0                  # T at 3.5 MHz since the hook's start (each T at 28 MHz is 1/8): the line
         self.spi = self.spb = 0         # the attribute port's sprite and byte
         self.ports = []
         self.page = bytearray(patch.state0)
@@ -169,8 +170,16 @@ class NextState:
     def copy(self, patch):
         n = NextState(patch)
         n.nr, n.attr, n.pat, n.page = dict(self.nr), [list(a) for a in self.attr], bytearray(self.pat), bytearray(self.page)
-        n.patp, n.spi, n.spb = self.patp, self.spi, self.spb
+        n.patp, n.spi, n.spb, n.sel = self.patp, self.spi, self.spb, self.sel
         return n
+
+    def read_nr(self):
+        line = int(self.now) // 224 % 312       # NR 0x1E / 0x1F: the video line from the hook's own time
+        if self.sel == 0x1F:
+            return line & 0xFF
+        if self.sel == 0x1E:
+            return line >> 8
+        return self.nr.get(self.sel, 0)
 
     def nextreg(self, reg, val):
         self.nr[reg] = val
@@ -231,7 +240,7 @@ class Model:
     """The figures the build shows, as the XOR toggles them (independent of the hooks' cache and sprite order)."""
 
     def __init__(self):
-        self.live = []                  # [x, y, rows, image, palette offset, paper, leaving]
+        self.live = []                  # [x, y, rows, image, palette offset, attributes when it appeared, leaving]
         self.overflow = self.big = 0
 
     def copy(self):
@@ -265,7 +274,8 @@ class Model:
             self.overflow += 1
             return
         a = self.cell(get, s[0], s[1], s[2])
-        self.live.append([s[0], s[1], s[2], s[3], (a & 7) + (8 if a & 0x40 else 0), (a >> 3) & 7, False])
+        att = bytes(get(ATTR0 + i) for i in range(hwaddr.ATTR_SIZE))
+        self.live.append([s[0], s[1], s[2], s[3], (a & 7) + (8 if a & 0x40 else 0), att, False])
 
     def fronts(self, get, R):
         """At the mover's entry: True when the call draws a shown figure again where it is and it is not the last."""
@@ -291,7 +301,7 @@ class Model:
 
     def expected(self, outline=True):
         out = {}
-        for x, y, rows, img, pal, paper, _l in self.live:
+        for x, y, rows, img, pal, att, _l in self.live:
             fig = set()
             for r in range(rows):
                 w = img[2 * r] << 8 | img[2 * r + 1]
@@ -299,8 +309,9 @@ class Model:
                     if w & (TOPBIT >> c):
                         fig.add((x + c, y + r))
             if outline:
-                for p in figoutline.outline(fig):
-                    out[p] = (pal, 8 + paper)
+                for p in figoutline.outline(fig):    # the paper of the colour cell the pixel lies in (clamped)
+                    a = att[min(max(p[1] >> 3, 0), 23) * 32 + min(max(p[0] >> 3, 0), 31)]
+                    out[p] = (pal, 8 + (a >> 3 & 7))
             for p in fig:
                 out[p] = (pal, 1)
         return out
@@ -312,7 +323,7 @@ class _Ports:
 
     def read_port(self, regs, port):
         if self.ns is not None and port == hwaddr.PORT_NEXT_REG_DATA:
-            return self.ns.nr.get(self.ns.sel, 0)
+            return self.ns.read_nr()
         return 0xFF
 
     def write_port(self, regs, port, value, *x):
@@ -398,6 +409,25 @@ def _run(sim, stop, limit=3000000):
     return True
 
 
+def _run_timed(sim, stop, ns, limit=3000000):
+    """_run with ns.now = the time since the start at 3.5 MHz (an instruction at 28 MHz counts 1/8 of its T): the
+    pace window's line readings and its wait are real time."""
+    R, ops, mem = sim.registers, sim.opcodes, sim.memory
+    pc, sp = stop
+    n = 0
+    ns.now = 0.0
+    div = (1, 2, 4, 8)
+    while R[RPC] != pc or (sp is not None and R[RSP] != sp):
+        t = R[RT]
+        d = div[ns.nr.get(hwaddr.NR_TURBO, 0) & 3]
+        ops[mem[R[RPC]]]()
+        ns.now += (R[RT] - t) / d
+        n += 1
+        if n > limit:
+            return False
+    return True
+
+
 def _lit(get, x, y):
     if not (0 <= x < 256 and 0 <= y < 192):
         return False
@@ -407,7 +437,7 @@ def _lit(get, x, y):
 
 def event(patch, pc, get, R, ns, model, alt, psite, outline=True):
     """Both machines from the same state to the same resume point; the model toggled; the sprite layer compared.
-    -> (failures, kind, added T, (cells checked, cells with an uncovered figure pixel, original cells lit))."""
+    -> (failures, kind, added time (28 MHz T: the build's real time less the original's), (cells checked, cells with an uncovered figure pixel, original cells lit))."""
     from .simpool import machine
     from .z80n import install
     Sim = _rw()
@@ -429,7 +459,7 @@ def event(patch, pc, get, R, ns, model, alt, psite, outline=True):
     sp.set_tracer(_Ports(ns=ns))
     speed = ns.nr.get(hwaddr.NR_TURBO, 0)
     try:
-        reached = _run(sp, stop)
+        reached = _run_timed(sp, stop, ns)
     except Exception as x:                     # a broken hook running away (a negative control)
         return fl + ['hook crashed: %s' % str(x)[:80]], kind, 0, (0, 0, 0)
     if not reached:
@@ -441,6 +471,8 @@ def event(patch, pc, get, R, ns, model, alt, psite, outline=True):
         fl.append('hook wrote the ROM')
     if ns.nr.get(hwaddr.NR_TURBO, 0) != speed:
         fl.append('speed not restored: entered at %d, left at %d' % (speed, ns.nr.get(hwaddr.NR_TURBO, 0)))
+    if ns.sel != 7:
+        fl.append('NextReg selection left at %02X (not 7)' % ns.sel)
     if ns.nr.get(NR_SLOT6) != 0:
         fl.append('slot 6 left mapped to page %d' % ns.nr.get(NR_SLOT6))
     if ports != ns.ports:
@@ -491,7 +523,8 @@ def event(patch, pc, get, R, ns, model, alt, psite, outline=True):
                         lit.add(cl)
                         if q not in lay:
                             uncov.add(cl)
-    return fl, kind, sp.registers[RT] - so.registers[RT], (len(cells), len(uncov), len(lit))
+    added = round(8 * (ns.now - (so.registers[RT] - R[RT])))   # real time added (28 MHz T), the wait included
+    return fl, kind, added, (len(cells), len(uncov), len(lit))
 
 
 def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
@@ -614,7 +647,7 @@ def unit_tests(patch, states, outline=True):
             for fresh in (False, True):
                 get = mem.__getitem__
                 ns = NextState(patch, speed) if fresh else ns0.copy(patch)
-                ns.page[PCODE:] = patch.state0[PCODE:]  # the replay's state, this build's page code and tables
+                ns.page[PCODE:KEYS0] = patch.state0[PCODE:KEYS0]  # the replay's state (keys too), this build's code and tables
                 ns.nr[hwaddr.NR_TURBO] = speed
                 model = Model() if fresh else m0.copy()
                 fl, _k, _t, _v = event(patch, pc, get, R, ns, model, alt, psite, outline)
@@ -634,6 +667,8 @@ NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by 
     ('R not put back (the game reads R)', 'neg_r', b'\0\0'),
     ('palette offset from the paper bits', 'neg_ink', b'\xe6\x38'),
     ('the cache ignores the image bytes', 'neg_cache', b'\0\0'),
+    ('the cache ignores the papers under the square', 'neg_key', b'\0\0'),
+    ('NextReg selection not put back to 7', 'neg_sel', b'\x3e\x56'),
 )
 
 
@@ -653,8 +688,8 @@ def negative_patches(patch):
 
 
 def pace_lines(patch):
-    """The per-hook numbers of the last verify (T counted at the hook's clock: 28 MHz inside, so about 1/8 of it in
-    3.5 MHz time; the mover's own rows are the original's)."""
+    """The per-hook numbers of the last verify: the build's real time less the original's, in 28 MHz T (8 a 3.5 MHz
+    T; the mover's window waits to the original's time for the call, so its mean is near 0)."""
     P = getattr(patch, 'pace', None)
     if not P:
         return []

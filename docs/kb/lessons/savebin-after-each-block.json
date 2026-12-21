@@ -1,0 +1,30 @@
+{
+ "id": "lesson.savebin-after-each-block",
+ "kind": "pitfall",
+ "claim": "sjasmplus SAVEBIN saves the assembler's memory as it stands at that line: a later block ORGed over the same addresses (a setup run elsewhere) overwrites an earlier block's bytes before an end-of-file SAVEBIN. Save each block right after it.",
+ "limit": "Only blocks whose address ranges overlap (code for different pages or run times at one address).",
+ "evidence": [
+  {
+   "game": "games/sir_fred.md",
+   "text": "The state page's code grew past 0xD000, the setup's origin; the page block saved at the file's end held the setup's bytes from 0xD000 and the hook looped in gkey. SAVEBIN moved to page_end.",
+   "quote": "the setup at 0xD000 shares addresses with the page's code",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "sjasmplus",
+  "SAVEBIN",
+  "ORG",
+  "overlap",
+  "page code",
+  "setup",
+  "asm2profile"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

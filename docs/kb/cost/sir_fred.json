@@ -13,6 +13,22 @@
    "units": null,
    "units_total": null,
    "until": null
+  },
+  {
+   "calls": null,
+   "causes": [
+    "toolkit-gap"
+   ],
+   "date": "2026-12-21",
+   "hours": null,
+   "retries": 1,
+   "rounds": 2,
+   "stage": "B2",
+   "survey_skipped": "bulk beta; the look is agent-judged",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
   }
  ]
 }

@@ -1,0 +1,33 @@
+{
+ "id": "lesson.outline-paper-per-cell",
+ "kind": "method",
+ "claim": "A 1-pixel paper outline drawn into a sprite takes the paper of the 8x8 cell each outline pixel lies in, not one cell's for the figure: build the outline nibble per cell of its square and key the pattern cache on those papers.",
+ "limit": "Papers are read when the figure appears; a cell recoloured while it stays shown keeps the old outline until the figure is drawn again.",
+ "evidence": [
+  {
+   "game": "games/sir_fred.md",
+   "text": "One paper per figure (the cell under its middle) failed the look: over green grass and red rock cells the outline was not the paper behind. Per-cell outline nibbles, the papers in the cache key: look item c passes.",
+   "quote": "the outline nibble of each pattern pixel is 8 + the paper of the 8 x 8 colour cell it lies in",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "facts": {
+  "machine": "48K"
+ },
+ "words": [
+  "outline",
+  "paper",
+  "colour cell",
+  "pattern cache",
+  "key",
+  "sprite",
+  "attribute"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

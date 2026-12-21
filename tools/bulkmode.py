@@ -422,13 +422,40 @@ def _on(p):
     return 0 <= p[0] < 256 and 0 <= p[1] < 192
 
 
+def _figures(layer):
+    """The figures of a sprite layer: 4-connected sprite pixels; with the tap's palette offsets (Layer.offset) only pixels of
+    one offset join, so two figures in different colours that touch stay two (Sir Fred, 2026-12-21: a 2-pixel gap between
+    an item and the hero, enclosed by the two together, read as a hole). A figure drawn with several offsets is judged
+    per offset."""
+    off = getattr(layer, 'offset', None)
+    if not off:
+        return _parts(layer)
+    seen, out = set(), []
+    for p in layer:
+        if p in seen:
+            continue
+        k = off.get(p)
+        todo, part = [p], []
+        seen.add(p)
+        while todo:
+            x, y = todo.pop()
+            part.append((x, y))
+            for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if q in layer and q not in seen and off.get(q) == k:
+                    seen.add(q)
+                    todo.append(q)
+        out.append(part)
+    return out
+
+
 def mask_holes(layer):
     """Transparent pixels enclosed by one figure's sprite pixels: see-through holes inside its mask (the default is solid:
-    paper inside the outline in the paper colour, only outside the mask transparent). Per figure (4-connected sprite pixels,
-    9 or more): the pixels of its box not reached from outside through non-figure pixels; a region over HOLE_BIG of the
-    figure is a window it frames, and a pixel another sprite covers is no hole. -> set of (x, y)."""
+    paper inside the outline in the paper colour, only outside the mask transparent). Per figure (_figures: 4-connected
+    sprite pixels of one palette offset, 9 or more): the pixels of its box not reached from outside through non-figure
+    pixels; a region over HOLE_BIG of the figure is a window it frames, and a pixel another sprite covers is no hole.
+    -> set of (x, y)."""
     out = set()
-    for part in _parts(layer):
+    for part in _figures(layer):
         if len(part) < 9:
             continue
         wall = set(part)
@@ -724,10 +751,12 @@ def _rgb9(v9):
 
 
 class Layer(dict):
-    """{(x, y): rgb} of the front sprite pixel; .under: {(x, y): [rgb of the sprites behind it, back to front]} (depth_votes)."""
+    """{(x, y): rgb} of the front sprite pixel; .under: {(x, y): [rgb of the sprites behind it, back to front]} (depth_votes);
+    .offset: {(x, y): the front sprite's palette offset} (mask_holes: figures of different offsets are different figures)."""
     def __init__(self, *a, **k):
         dict.__init__(self, *a, **k)
         self.under = {}
+        self.offset = {}
 
 
 class SpriteTap:
@@ -834,6 +863,7 @@ class SpriteTap:
                         if (px, py) in out:
                             out.under.setdefault((px, py), []).append(out[(px, py)])
                         out[(px, py)] = _rgb9(self.pal9[v])
+                        out.offset[(px, py)] = off
         return out
 
 
@@ -1471,6 +1501,16 @@ def selfcheck():
     ring = {(x, y): (205, 0, 0) for x in range(10, 20) for y in range(10, 20) if x in (10, 19) or y in (10, 19)}
     want(mask_holes(red) == set() and mask_holes(holed) == {(14, 14), (15, 14), (14, 15)} and mask_holes(ring) == set(),
          'mask holes wrong: %r %r' % (sorted(mask_holes(holed)), sorted(mask_holes(ring))[:4]))
+    # two figures of different palette offsets that touch: the gap they enclose together is in neither one's mask
+    left = {(x, y) for x in range(10, 16) for y in range(10, 20) if not (x == 15 and 13 <= y <= 15)}
+    right = {(x, y) for x in range(16, 22) for y in range(10, 20) if not (x == 16 and 13 <= y <= 15)}
+    pair, one = Layer(), Layer()
+    for q in left | right:
+        pair[q] = one[q] = (205, 0, 0)
+        pair.offset[q], one.offset[q] = (0x10 if q in left else 0x20), 0x10
+    gap = {(x, y) for x in (15, 16) for y in (13, 14, 15)}
+    want(mask_holes(pair) == set() and mask_holes(one) == gap,
+         'two touching figures: holes %r (want none), one figure: %r' % (sorted(mask_holes(pair)), sorted(mask_holes(one))))
     hshot = dict(shot, layer=holed, after_pic=looksbs.draw_layer(looksbs.ula_picture(redscr), holed))
     hi = judge_items([hshot], 1.0, a)[0]
     # see-through, a per-game setting from the original's evidence: the holes must show what the original shows there
