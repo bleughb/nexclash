@@ -134,7 +134,7 @@ bulk. `python tools/marks.py labels [--apply]` puts each game's mark label on it
   (`init`/`check --clean FILE`) and A0 lists the code bytes that differ; a `- Snapshot code:` notes line answers it.
 
 - Keys: the pictures use the pace start and held keys, not the recording; a game that needs a route to show its figures parks or passes on what those keys reach.
-- Sprites: the picture check draws anchor sprites only (no relative sprites, rotation or scaling) over the ULA in the standard colours.
+- Sprites: the picture check draws anchor sprites only (no relative sprites, rotation or scaling) over the ULA in the standard colours. A build that shows no sprite at a moment is judged on its Layer 2 (256 x 192 only, the first Layer 2 palette); with `- Default 1: not covered:` (no figure plotter) that overlay is lines, so items c-f judge no mask, surround or figure colour on it.
 - Moments: four moments over the pace frames (aligned by the `Pace pass` count; without one, by frame); a figure that appears only between them is not checked (the owner's batch look is). After a game-flow shift (random numbers stirred by other timing) the build's moment is another game moment: item e then reads the build's own screen, which needs a build that still draws its figures on the ULA under the sprites.
 - Depth (item d) needs two sprites over the same pixels at a moment, and the moments aligned closely enough that the original's figures are at the same place; holes (item c) are enclosed pixels per 4-connected figure, so a hole open to the figure's edge is not seen.
 - No budget caps: the runner launches no agents and spends nothing; whoever drives it keeps its own limits.

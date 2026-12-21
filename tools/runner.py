@@ -2722,6 +2722,7 @@ def _b2_look_bulk(ctx, capture=None):
     _speed_flag(ctx, ctx['pace_worst'], source)
     see, why = bulkmode.see_through_setting(notes)  # per game, from the original's evidence (A1); the default is solid
     no_spr = bulkmode.no_sprite_route(notes)       # a route that converts no figure (notes: the sprite defaults not covered)
+    bulkmode.mark_overlay(shots, notes)              # A223: a Layer 2 line overlay (Default 1 not covered) has no figure to mask
     na = bulkmode.NO_SPRITE_NA if no_spr else ()
     items, lines = bulkmode.judge_items(shots, ctx['pace_worst'], ans, pace_why, see, no_spr)
     if why:
