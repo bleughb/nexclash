@@ -8,6 +8,12 @@
    "text": "A message screen printed over the play area wipes figures without the clear routine: find every routine that overwrites the play area (screen writers per frame) and hide sprites there.",
    "quote": "A message screen printed over the play area wipes figures without the clear routine: find every",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/hudson_hawk.md",
+   "text": "Hudson Hawk (128K, double-buffered): the wipes copy the shown screen to the hidden one and wipe row by row with no flip for up to 55 frames; hiding the shown sprites and dropping the unshown ones at the wipe's first step keeps the next flip from showing figures made before the wipe.",
+   "quote": "copy the shown screen and wipe row by row for up to 55 frames without a flip",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
