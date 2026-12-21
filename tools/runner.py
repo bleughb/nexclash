@@ -2051,6 +2051,7 @@ def b1(ctx):
                  argv=auto_argv, need=['Automap   :'], refuse=['MISMATCH', 'boot simulation error'], codes=(0, 1)),
             Step(B1_MISMATCH_STEP, fn=_b1_mismatches),
             Step(HOOKSPAN_STEP, fn=_hook_spans),
+            Step(HOOKDIFF_STEP, fn=_b1_hookdiff),
             Step(IM2_STEP + ' (the build report\'s ROM path check too)', fn=_im2_vector),
             Step('negative controls in the build\'s check status: caught, and counted only over a clean unbroken build (a report here)',
                  fn=_negatives)]
@@ -2118,6 +2119,41 @@ def _b1_mismatches(ctx):
                 '"mismatch"), then check again; B2 fixes them' % failed[0][:160])
     print('B1: verify FAILED, mismatches named in RESUME.md (B2 fixes them): %s' % failed[0][:160])
     return None
+
+
+HOOKDIFF_STEP = ('the hook differential (`python -m nexclash.hookdiff <SNAPSHOT> <sprite .nex>`, no recording): each hooked routine '
+                 'against the original from the same state, its inputs varied (the game\'s own writer routines run), figures '
+                 'checked both ways; a FAULT is named in RESUME.md (a line with the word "hookdiff") like a verify mismatch')
+HOOKDIFF_SECONDS = 120                   # the variations' share of B1's time
+
+
+def _b1_hookdiff(ctx):
+    """B1: the hook differential on the sprite build in FOLDER/out, from the snapshot alone. FAULT: named in RESUME.md (B2 fixes
+    it) or the step fails; not run (no build, a layer it does not model): a report line."""
+    if ctx.get('preview'):
+        return None
+    sprites, _ = _out_nexes(ctx['rundir'])
+    if not sprites:
+        ctx.setdefault('report', []).append('  hookdiff: no sprite build in FOLDER/out, not run')
+        return None
+    start, keys, _ = _pace_inputs(ctx)
+    argv = [sys.executable, '-m', 'nexclash.hookdiff', ctx['run']['snapshot'], sprites[0], '--frames', '300', '--budget',
+            str(HOOKDIFF_SECONDS), '--start', start or 'auto', '--json', os.path.join(ctx['rundir'], 'out', 'hookdiff.json')]
+    if keys:
+        argv += ['--keys', keys]
+    r = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True)
+    lines = [l for l in r.stdout.splitlines() if not l.startswith('progress')]
+    ctx.setdefault('report', []).extend('  hookdiff: ' + l for l in lines[:14])
+    if r.returncode != 1:            # 0 PASS; 2 not run or NOT REACHED (the lines say why): a report
+        return None
+    try:
+        resume = open(os.path.join(ctx['rundir'], 'RESUME.md'), encoding='utf-8').read()
+    except OSError:
+        resume = ''
+    if re.search(r'(?i)\bhookdiff\b', resume):
+        return None
+    return ('hookdiff FAULT (%s): name each fault and its cause in RESUME.md (runner folder, a line with the word "hookdiff"), '
+            'then check again; B2 fixes them' % (lines[1] if len(lines) > 1 else lines[:1])[:200])
 
 
 DRY_STEP = ('dry run of the pace inputs (the notes\' `- Pace start:`, `- Pace keys:`, `- Pace pass:`): after the start keys the '

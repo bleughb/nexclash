@@ -1966,6 +1966,12 @@ def tools_check(src, ci=False):
           'mid bank swap and a 7FFD bit 3 screen double buffer, reads the screen on show%s' % (
               'OK' if not bkb else 'FAIL', '' if not bkb else ' (%s)' % bkb[:3]))
     bad = list(bad) + bkb
+    from nexclash import hookdiff as _hd
+    hdb = _hd.selfcheck()
+    print('%-4s tools: hookdiff on a made-up game, no recording: a do-nothing build and the fixed hook pass; the hook that hides '
+          'the figure under a box and the one that draws it upright in a turned world fail, the turning table writer found '
+          'UNPROVEN and run through its room routine%s' % ('OK' if not hdb else 'FAIL', '' if not hdb else ' (%s)' % hdb[:3]))
+    bad = list(bad) + hdb
     from nexclash import survey as _survey
     hb = _survey.selfcheck()
     print('%-4s tools: survey on a snapshot from hardware it cannot model (Pentagon, +3) or a cut-short one: a one-line '
