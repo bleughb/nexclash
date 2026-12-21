@@ -2065,7 +2065,12 @@ DMALINT_STEP = ('DMA packet lint over the hook build (python tools/dmalint.py --
 
 def _dma_lint(ctx):
     """B1: every zxnDMA packet the game's hook sections send, decoded from the assembled bytes and checked."""
-    import dmalint as dl
+    # by path, not by name: a module that puts nexclash/ first on sys.path (dizzy_patch) would turn a bare
+    # `import dmalint` into nexclash/dmalint.py, which has no sections()
+    import importlib.util
+    _spec = importlib.util.spec_from_file_location('tools_dmalint', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dmalint.py'))
+    dl = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(dl)
     names = sorted({x[0] for x in dl.sections() if x[0] == ctx['slug'] or x[0].startswith(ctx['slug'] + '_')})
     try:
         dl.sjasm.find()

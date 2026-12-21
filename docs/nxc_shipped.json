@@ -89,7 +89,7 @@
    "version": "1.5",
    "nex_md5": "442d4cb602374e0ee669a3623c8f5369",
    "patch_md5": "ea4e4af9d833659a5a87eb5bcfae25ab",
-   "known": "no build of main at the import (base build not in any record)"
+   "known": "the shipped 1.5 also adds the Atari ST music banks (8, 9, 11, 21) and the Fire 2 mask (0x7566 AND 0x3F): features, not in main; its stale-soldier fix (1.4) is in main, the remaining banks equal main's build of the 48K release"
   },
   {
    "patch": "Cybernoid - The Fighting Machine (1988)(Hewson Consultants)(128K)/Cybernoid - The Fighting Machine (1988)(Hewson Consultants)(128K).nxc",
