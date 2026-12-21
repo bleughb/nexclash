@@ -3,7 +3,7 @@
 `python tools/stage_close.py --dry-run <game>` lists what still breaks the format rules. Lessons: tag first, then failed: / worked: / process: (docs/LEARNING_CAPTURE.md); retries logged with design-change or wrong-hook-site need a "## Design changes" section. Delete this comment. -->
 
 ## Next session
-Stage: B2 verifier done (bulk), B3 next. Inputs: ranarama.z80 MD5 45c83c35, ranarama.rzx MD5 797969bb (412662 frames, first 15000 surveyed). Start with: stage B3: the full replay; 0xE57E (list 2) is not reached in the first 20000 frames.
+Stage: DONE (B3 passed 2026-12-20: finish proof, whole recording 412662 frames IDENTICAL; game PR merged). Next: a hardware round. Inputs: ranarama.z80 MD5 45c83c35, ranarama.rzx MD5 797969bb (412662 frames, first 15000 surveyed). Start with: a hardware round on a real Next; 0xE57E (list 2) is not reached in the first 20000 frames.
 
 ## Snapshot and start (0b)
 48K, PC 0xBBEB, IM 2 (vector 0x98FF -> 0x5B5B -> 0xBBEA), SP 0x5FAF, border 1. Plain .nex boot: tail at 0x5B00, simulated boot OK.
@@ -78,6 +78,7 @@ Moving figures: likely (pixels redrawn 72% of time). GATE: CHECK, 1 open CALL si
 - [local: pace in a timing-random game] failed: running the plotter at the caller's speed (28 MHz only for the sprite work) to stop the "fast" result: the figure hook then cost 14476 T a call against the plotter's 7552 (2000 frames) and R differed at every figure call; reverted, no commit.
 - [local: pace in a timing-random game] worked: overall frame time from the RZX replay's hook T (same content: total frame T less the hooks' saving or cost), checked against the simulator run with the original at the interrupt phases that start in the build's room; 1.005 at x8, 0.979 at x6.5, no pad needed.
 - [tool nexclash/survey.py] process: A0 named 0xB3C0 the figure plotter (and matched it to Quazatron), but it prints 8x8 glyphs straight to the screen; the figures go through 0xB0A8 into the back buffer, which the screen-writer table cannot list. Read the back buffer writers before trusting the plotter row.
+- [none: status text only: the Next session line and the record said B3 next after B3 had passed] process: none
 
 ## Open
 
@@ -104,5 +105,4 @@ None: both toolkit changes from this game's bulk run have landed (the look's int
 - 2026-12-20 B1: sites table, hooks, engine, both .nex boot; first differential check (2000 frames), bulk mode.
 - 2026-12-20 B2: colour per frame, negative rows, other-buffer copy, 20000-frame verify, pace and blitter numbers, bulk mode.
 - 2026-12-20 B2 pace re-check: the 1.19 is the random start room; same-content overall pace 1.005 (x8) / 0.979 (x6.5); no build change.
-- 2026-12-20 stage B3 (B3: finish proof (5 states, 2400 frames), full-recording verify 412662 frames IDENTICAL, look per owner words, hand-in).
 - 2026-12-20 stage B3 (B3: finish proof (5 states, 2400 frames), full-recording verify 412662 frames IDENTICAL, look per owner words, hand-in).

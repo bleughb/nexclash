@@ -26,6 +26,12 @@
    "text": "The see-through body (mask 0, data 0 left transparent) made the figures faint on cyan walls; the owner chose the body solid in its own cell's paper, the 4-bit pixels holding the colours.",
    "quote": "the body solid in its own cell's paper",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/dun_darach.md",
+   "text": "The game's own AND-OR draw run over a 0x00 scratch buffer gives the ink plane and over 0xFF mask OR graphic, whose 0 bits are the paper (body and surround); index 1 ink, 2 paper, 0 see-through; the verifier replays the original with the buffer read as 0x00 and 0xFF.",
+   "quote": "over a scratch buffer of 0x00 gives the ink plane and over 0xFF gives mask OR graphic",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
