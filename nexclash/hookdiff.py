@@ -61,6 +61,7 @@ TABLE_RUN = 8
 TABLE_REACH = 384          # a table the routine indexes runs past the entries one run read: a pointer this near is into it
 SCRAMBLE = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11) + tuple(range(16, 24))   # registers a driver must not take input from
 NEAR = 8                    # a sprite figure within this many pixels of missing ink: shown but placed off (minor)
+WHOLE_PX = 6144                          # a difference this big over half the screen: another picture, never a figure
 MAX_VARIANTS = 28
 MAX_WRITERS = 24            # the game's own writer routines run per sample frame
 MAX_INVENTED = 12           # invented inputs (tables reversed, flags, scalars, registers) per sample frame: leads only
@@ -1224,7 +1225,12 @@ def frame_check(results, label):
             return
         if 'scr' not in entry:
             return
-        for x in compare(entry['scr'], scr, layer):
+        got = compare(entry['scr'], scr, layer)
+        if any(x['px'] >= WHOLE_PX and x['box'] and (x['box'][2] - x['box'][0] + 1) * (x['box'][3] - x['box'][1] + 1) >= 256 * 96
+               for x in got):
+            results['not_compared']['whole screen differs (another screen or picture shown: not a hook figure)'] += 1
+            return
+        for x in got:
             x['frame'] = entry['frame']
             x['sites'] = entry.get('sites', [])
             results['found'].append(dict(x, input=label))
