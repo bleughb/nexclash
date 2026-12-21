@@ -1,0 +1,96 @@
+{
+ "name": "the_sentinel",
+ "game": "The Sentinel (48K)",
+ "doc": "the_sentinel.md",
+ "engine": "the_sentinel",
+ "reference": "the_sentinel",
+ "inputs": {
+  "snapshot": {
+   "name": "the_sentinel.z80",
+   "md5": "8a87ff9640a4af9a666d53ab354f6747",
+   "path": "the_sentinel/the_sentinel.z80",
+   "note": "the recording's own starting snapshot written as a .z80 (bulk batch_001; RAM and registers equal to the recording's SZX)"
+  },
+  "recordings": [
+   {
+    "name": "the_sentinel.rzx",
+    "md5": "3579bad23192d6b156bdf45ee6b906a3",
+    "path": "the_sentinel/the_sentinel.rzx",
+    "role": "verify: a play of the landscape game (4400283 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "the_sentinel"
+ ],
+ "own_modules": [
+  "the_sentinel"
+ ],
+ "data": [
+  "asm/the_sentinel_hooks.asm",
+  "docs/profiles/the_sentinel.json",
+  "docs/sites/the_sentinel.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "the_sentinel.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 600,
+  "note": "auto: the original and the build from the same state at every view, pan step and interrupt; registers (R included), RAM, ports, the CPU speed and the speed latch; each held pan step against its original time; the interrupt routine at the game's speed; the colour cells after every view; unit tests at four speeds and 4 negative controls; the Fast turns build too"
+ },
+ "outputs": {
+  "plain": {
+   "file": "the_sentinel.nex",
+   "md5": "f8aad438c88a943ad87bdcc47c4b0e32"
+  },
+  "sprites": {
+   "file": "the_sentinel_sprites.nex",
+   "md5": "28d50c260053e08772b2cfbf71eebe92"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "The Sentinel (48K)",
+  "engine_col": "the_sentinel (the_sentinel.md)",
+  "build": "the_sentinel_sprites.nex (views drawn at 28 MHz, about 8 times sooner; pan steps held to the original's time; Fast turns option)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round (views drawn faster, the game clock at the original pace)."
+ },
+ "checks": [
+  "asm2profile:the_sentinel"
+ ],
+ "techniques": [],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/the_sentinel.md#build-b1"
+   ],
+   "coverage": "the pace report: same keys, original against converted",
+   "result": "the game clock 0x83B1 at the original's rate (see games/the_sentinel.md)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/the_sentinel.md#build-b1"
+   ],
+   "coverage": "the view entry, the pan step call and the interrupt jump",
+   "result": "R, every register, the speed and the stack are put back at each hook return"
+  },
+  "decision": "the renderer at 28 MHz, pan steps held to their time, the interrupt routine at the game's speed; the ULA keeps everything",
+  "next_experiment": "hardware: views appear sooner, pan and enemy timing unchanged, pace at least 0.95"
+ }
+}
