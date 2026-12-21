@@ -15,7 +15,7 @@
 ; - e_cls (the JP over the whole-screen clear's first bytes): the sprite layer off (menus and other screens cover the
 ;   map window; the next map copy turns it on again).
 ; State: NextReg 0x7F (user register): bits 6-0 sprites made in the hidden half, bit 7 which half is hidden.
-; Hooks are stateless code in the alt ROM image at 0x386E and run with interrupts off: the game's IM 2 handler
+; Hooks are stateless code in the alt ROM image from 0x3800 and run with interrupts off: the game's IM 2 handler
 ; decrements C, C' and B' (music counters), so no interrupt may land inside a hook.
 
         DEVICE ZXSPECTRUMNEXT
@@ -29,6 +29,8 @@ LD_A_DE EQU 0x1A        ; not-address: opcode LD A,(DE)
 LD_DE_A EQU 0x12        ; not-address: opcode LD (DE),A
 INT_LINE EQU 248        ; not-address: the frame interrupt's video line (NR 0x1E / 0x1F numbering, 48K timing)
 NLINES  EQU 312         ; not-address: video lines a 48K frame
+ROM_LO  EQU 0x3800      ; not-address: the hooks' start in the alt ROM image (0x3800-0x386D: the 48K ROM's last
+                        ; calculator bytes, which the game never runs or reads - the ROM path check)
 GUARD   EQU 44          ; not-address: lines the 28 MHz copy may take (61727 T / 8 / 224 = 34) + the commit + margin
 
 ; locals (IX + n)
@@ -60,7 +62,7 @@ S_A     EQU FRAME + 13
         INCLUDE "lib/hlib_iff.asm"
         INCLUDE "lib/hlib_speed.asm"
 
-        ORG 0x386E
+        ORG ROM_LO
 ; ---- CALL plotter -> CALL e_fig (the four figure callers) ----
 e_fig:  push af                 ; the speed and IFF word, filled at the end
         push bc                 ; (the frame's layout: S_E, S_D, S_A)
@@ -75,6 +77,9 @@ fig:    push af
         ld ix,-FRAME
         add ix,sp
         ld sp,ix
+        call lined              ; interrupts off from here: the lines to the frame interrupt's line
+        ld (ix+FRAME+14),l      ; kept in the second word (the caller's BC twice) for the exit
+        ld (ix+FRAME+15),h
 neg_fig:
         call fig_make
         ld a,(ix+FRAME+1)       ; the latched speed
@@ -89,7 +94,6 @@ neg_fig:
         pop hl
         pop de
         pop af
-        pop bc
         push af
 neg_store:
         ld a,LD_A_DE
@@ -100,16 +104,80 @@ neg_store:
         ld a,LD_DE_A
         ld (SITE_PLOTTER_WRITE),a
         pop af
+        ; a frame interrupt that came while interrupts were off is taken now (the game counts its passes in interrupts)
+        ex (sp),hl              ; HL = the lines to the interrupt's line at the entry
+        push af
+        push bc
+        push hl
+        call lined
+        pop bc
+        scf
+        sbc hl,bc               ; NC: more lines to it now than at the entry - the interrupt's line came in the window
+        sbc a,a                 ; A = 0 it came, 0xFF not
+        pop bc
+        ld hl,4
+        add hl,sp               ; HL -> the speed and IFF word's flags (P/V: the caller's IFF)
+        bit 2,(hl)
+        jr z,.k                 ; the caller's interrupts off: none to take
+        inc a
+        jr z,.k
+        ld a,(hl)
+        and 0xFA
+        inc a                   ; P/V off (no EI), CF on: take it
+        ld (hl),a
+        jr .x
+.k:     res 0,(hl)              ; CF off
+.x:     pop af
+        pop hl
         ex (sp),hl              ; HL = the speed and IFF word
         push af
         ld a,h
         nextreg 0x07,a          ; the caller's speed
         push hl
         pop af
+neg_rep:
+        jr c,.rep
         jp po,.di
         ei
 .di:    pop af
         pop hl
+        ret
+.rep:   ld a,i                  ; through the game's IM 2 vector, interrupts off, the return address on the stack: as
+        ld h,a                  ; if it came at the caller's next instruction (the handler ends EI / RET)
+        ld l,0xFF
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        pop af
+        ex (sp),hl
+        ret
+
+; HL = lines from the video line now to the frame interrupt's line, less one (INT_LINE - 1 - line, mod NLINES: 0-311);
+; the MSB read again until it holds still. A, F, B, C lost
+lined:  ld a,0x1E
+        call rdreg
+        ld h,a
+        ld a,0x1F
+        call rdreg
+        ld l,a
+        ld a,0x1E
+        call rdreg
+        xor h
+        and 1
+        jr nz,lined
+        ld a,h
+        and 1
+        ld h,a
+        push de
+        ex de,hl
+        ld hl,INT_LINE-1
+        or a
+        sbc hl,de
+        jr nc,.p
+        ld de,NLINES
+        add hl,de
+.p:     pop de
         ret
 
 ; ---- JP copier -> JP e_commit: the copy, then the hidden half shown and the shown half hidden ----
@@ -700,5 +768,5 @@ zx:     ld hl,zxcol             ; Spectrum colour A (bright * 8 + colour) -> RRR
 zxcol:  db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
 setup_end:
 
-        SAVEBIN "ne_rom.bin",0x386E,rom_end-0x386E
+        SAVEBIN "ne_rom.bin",ROM_LO,rom_end-ROM_LO
         SAVEBIN "ne_setup.bin",SETUP_ORG,setup_end-SETUP_ORG

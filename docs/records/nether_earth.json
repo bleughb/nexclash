@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "nether_earth_sprites.nex",
-   "md5": "16fa32a29174bae48d080ed3276120a8"
+   "md5": "eebb0f2b2d0d9cd74321e1ac7bcb9ab5"
   }
  },
  "repro": [],
@@ -99,7 +99,7 @@
    "scope": "the recording",
    "evidence": "games/nether_earth.md#verify-b2",
    "status": "pass",
-   "build": "16fa32a2"
+   "build": "eebb0f2b"
   }
  ],
  "mark": {

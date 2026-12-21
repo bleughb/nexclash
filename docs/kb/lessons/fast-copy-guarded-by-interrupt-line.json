@@ -2,7 +2,7 @@
  "id": "lesson.fast-copy-guarded-by-interrupt-line",
  "kind": "method",
  "claim": "A game's own block copy can run at 28 MHz with interrupts on when a video-line read shows the frame interrupt is not due within the copy's 28 MHz time; otherwise copy at the caller's speed, so the game's handler never runs at 28 MHz.",
- "limit": "Needs the copy's worst 28 MHz time in lines plus a margin and the interrupt line in NR 0x1E/0x1F numbering (248 on 48K); the pace simulator counts lines from the interrupt, so prove the guard with verify unit cases.",
+ "limit": "Needs the copy's worst 28 MHz time in lines plus a margin and the interrupt line in NR 0x1E/0x1F numbering (248 on 48K); a pace model must count lines that way (the simulator once counted from the interrupt); prove the guard in verify.",
  "evidence": [
   {
    "game": "games/nether_earth.md",

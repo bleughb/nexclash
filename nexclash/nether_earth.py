@@ -17,7 +17,9 @@ from . import figoutline, hwaddr, runchecks, sitetable, visiblecheck
 T = sitetable.load('nether_earth')
 S = T.site
 
-ROM_ORG = 0x386E                # not-address: free bytes of the 48K ROM, alt ROM image 1
+ROM_ORG = 0x3800                # not-address: the hooks' start in alt ROM image 1: the 48K ROM's calculator tail below
+FF_ORG = 0x386E                 # not-address: its free (FF) bytes from here; 0x3800-0x386D the game never runs or reads
+LINE_T, FRAME_T = 224, 69888    # not-address: T a line, T a 48K frame (the frame interrupt at its start)
 ALT_PAGE = 24                   # not-address: the alt ROM image's source page (bank 12)
 RAM = hwaddr.BANK_SIZE
 SETUP_ORG = 0xD000              # not-address: the loader stub's setup origin
@@ -81,7 +83,7 @@ class Patch:
         self.altrom = (ROM_ORG, self.regblock + 20)
         from .build import rom48
         rom = rom48()
-        if any(b != 0xFF for b in rom[ROM_ORG:self.regblock + 20]):
+        if any(b != 0xFF for b in rom[FF_ORG:self.regblock + 20]):
             raise ValueError('alt ROM hook range is not free ($FF) in the 48K ROM')
         altpage = bytearray(rom[0x2000:RAM])
         altpage[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
@@ -167,10 +169,12 @@ def _bind(nm, sim):
     sim.set_tracer(nm)
 
 
-def _run(sim, stop, sp=None, limit=2000000):
+def _run(sim, stop, sp=None, limit=2000000, isr=None):
     R, ops, mem = sim.registers, sim.opcodes, sim.memory
     n = 0
     while R[24] != stop or (sp is not None and R[12] != sp):
+        if isr is not None and R[24] == isr[0] and R[12] == isr[1]:
+            return True
         ops[mem[R[24]]]()
         n += 1
         if n > limit:
@@ -225,7 +229,13 @@ def _orig(mem, R, pc, stop, sp=None, buf=None):
     return list(sim.registers), bytes(sim.memory)
 
 
-def _patched(patch, alt, nm, mem, R, pc, stop, sp=None, speed=0):
+def _at_line(nm, R):
+    """The Next model's clock put at this state's place in the frame: line 0 the first ULA row, the frame interrupt at
+    the start of line INT_LINE (the replay's T counter starts at each frame's interrupt)."""
+    nm.real, nm.t_last = float(INT_LINE * LINE_T + R[25] % FRAME_T), nm.R[25]
+
+
+def _patched(patch, alt, nm, mem, R, pc, stop, sp=None, speed=0, isr=None):
     from skoolkit.simulator import Simulator
     from . import simpool
     m = bytearray(mem)
@@ -238,7 +248,7 @@ def _patched(patch, alt, nm, mem, R, pc, stop, sp=None, speed=0):
     _bind(nm, sim)
     nm.set_speed(speed)
     t0, p0 = nm.now(), nm.c['pattern bytes']
-    if not _run(sim, stop, sp):
+    if not _run(sim, stop, sp, isr=isr):
         return None, None
     nm.cost = (nm.now() - t0, nm.c['pattern bytes'] - p0)      # (T at 3.5 MHz, pattern bytes) of this hook run
     return list(sim.registers), bytes(sim.memory)
@@ -336,15 +346,52 @@ def _mem_diff(mo, mp, sp, patch, buf_ok=None):
 def event(patch, alt, nm, pc, mem, R, c, speed=0):
     """One hook site from this state: the original and the patched code; -> failures."""
     fl = []
+    if nm.frozen is None:
+        _at_line(nm, R)
     if pc in FIGS:
         n0 = nm.nr.get(NR_USER, 0)
         ro, mo = _orig(mem, R, pc, pc + 3)
         nm.orig_cost = getattr(_orig, 'cost', 0)
         if ro is None:
             return ['original plotter never returned']
-        rp, mp = _patched(patch, alt, nm, mem, R, pc, pc + 3, speed=speed)
+        vec = R[14] << 8 | 0xFF                 # I: the game's IM 2 vector table
+        isr = (mem[vec] | mem[(vec + 1) & 0xFFFF] << 8, (R[12] - 2) & 0xFFFF)
+        reads, inner = [], nm.read_port
+
+        def read_port(regs, port):              # when the hook reads the video line, and its IFF then
+            v = inner(regs, port)
+            if port == hwaddr.PORT_NEXT_REG_DATA and nm.sel == 0x1F:
+                reads.append((nm.now(), nm.R[26]))
+            return v
+        nm.read_port = read_port
+        try:
+            rp, mp = _patched(patch, alt, nm, mem, R, pc, pc + 3, speed=speed, isr=isr)
+        finally:
+            del nm.read_port
         if rp is None:
             return ['patched figure never returned']
+        # the frame interrupt's line (INT_LINE) between the hook's first and last line reads, interrupts off: it would
+        # be lost; with the caller's interrupts on the hook must take it at its exit (the game counts passes in them)
+        replay = rp[24] == isr[0] and rp[12] == isr[1]
+        if len(reads) < 2:
+            fl.append('figure hook without its two video line reads')
+        else:
+            (t0, i0), (t1, i1) = reads[0], reads[-1]
+            k = lambda t: int((t - INT_LINE * LINE_T) // FRAME_T)
+            came = k(t1) > k(t0)
+            if i0 or i1:
+                fl.append('figure hook read the video line with interrupts on')
+            want = bool(R[26]) and came
+            if replay != want:
+                fl.append('figure interrupt %s (caller IFF %d, the interrupt line %s in the window)' % (
+                    'taken when none was lost' if replay else 'lost, not taken at the exit', R[26], 'came' if came else 'not'))
+            if came:
+                c['figure windows over the interrupt line'] += 1
+        if replay:
+            c['figure interrupts taken at the exit'] += 1
+            if rp[26]:
+                fl.append('figure interrupt taken with interrupts on')
+            rp[24], rp[12], rp[26] = pc + 3, (rp[12] + 2) & 0xFFFF, R[26]
         bad = [i for i in CMP if ro[i] != rp[i]]
         if bad:
             fl.append('figure registers differ: %s' % [(i, ro[i], rp[i]) for i in bad[:4]])
@@ -632,6 +679,7 @@ BROKEN = {
     'see-through filled (a see-through byte drawn in paper)': {'do_pair.neg_st': b'\x79'},   # LD A,C: the paper value
     'earlier figures in front (sprite 0 on top)': {'neg_dep+3': b'\x01'},
     'copy at 28 MHz over the interrupt line': {'neg_fast': b'\xB7\x00\x00'},  # OR A / NOP NOP: never near
+    'interrupt lost in the figure hook not taken': {'neg_rep': b'\x38\x00'},   # JR C,$+2: never taken at the exit
 }
 
 
@@ -698,6 +746,9 @@ def _verify_rec(patch, r, quick, say, first):
     say('Cost      : worst frame, all hooks: %d T' % c['worst frame hook T'])
     say('Copy      : %d at 28 MHz, %d at the caller\'s speed (the interrupt within %d lines)' % (
         c['commit copies at 28 MHz'], c['commit copies at the caller\'s speed (interrupt near)'], GUARD))
+    say('Interrupt : %d figure hooks spanned the frame interrupt\'s line with interrupts off; %d took it at their exit '
+        '(the caller\'s interrupts on), each checked against the replay\'s place in the frame' % (
+            c['figure windows over the interrupt line'], c['figure interrupts taken at the exit']))
     return not fails
 
 
