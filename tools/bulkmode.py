@@ -804,6 +804,19 @@ def see_through_setting(notes):
     return True, None
 
 
+def original_figure_holes(shot, holes):
+    """Of the mask holes, those inside the original's figure (owner, 2026-12-22: item c counts only holes inside the original's
+    figure): at the same place in the original's matched frame the original shows something other than what the build shows
+    through the hole (its figure's ink or its own masked area, where the build shows background or paper). Where the original
+    shows the same as the build there, the hole is background the figure frames (between the legs and the shadow), not a
+    see-through body, whatever the build's mask says. Without both pictures every hole counts. -> set of (x, y)."""
+    a, b = shot.get('before_pic'), shot.get('after_pic')
+    if a is None or b is None:
+        return set(holes)
+    o = lambda pic, p: bytes(pic[(p[1] * 256 + p[0]) * 3:(p[1] * 256 + p[0]) * 3 + 3])
+    return {p for p in holes if not _on(p) or o(a, p) != o(b, p)}
+
+
 def see_through_match(shot, holes):
     """A see-through game: the share of the hole pixels where the sprite build's picture shows what the original's does."""
     pts = [p for p in holes if _on(p)]
@@ -870,9 +883,11 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
                 items['f'].append('frame %d%s: %d figure(s) in the background\'s own colour (first at %s)' % (s['frame'], at, len(f), f[0]))
             continue
         h = mask_holes(s['layer'])
-        if h and not see_through:
-            items['c'].append('frame %d%s: %d see-through pixels inside a figure\'s mask (first at %s): sprites are solid inside '
-                              'the mask unless the game is set see-through from the original\'s evidence' % (s['frame'], at, len(h), min(h)))
+        hc = original_figure_holes(s, h) if not see_through else ()
+        if hc:
+            items['c'].append('frame %d%s: %d see-through pixels inside a figure\'s mask where the original draws its figure (first '
+                              'at %s): sprites are solid inside the mask unless the game is set see-through from the original\'s '
+                              'evidence' % (s['frame'], at, len(hc), min(hc)))
         m = missing_surround(s['after_scr'], s['layer'], before_scr=s.get('before_scr')) if not see_through else ()
         if m:
             items['c'].append('frame %d%s: %d figure(s) that do not stand out with no surround (first at %s: %s): an outline or the '
@@ -1994,8 +2009,27 @@ def selfcheck():
          and not any('see-through pixels inside' in x for x in judge_items([tshot], 1.0, a)[0]['c'])
          and mask_holes(tiled) == {(115, 66), (116, 66), (116, 67)},
          'mask holes per figure wrong: touching %r, one figure of two sprites %r' % (sorted(mask_holes(touch)), sorted(mask_holes(tiled))))
-    hshot = dict(shot, layer=holed, after_pic=looksbs.draw_layer(looksbs.ula_picture(redscr), holed))
+    # the build's own screen has no figure ink (the sprite carries the figure): the hole shows white paper where the original
+    # draws its figure's ink, a real hole
+    hshot = dict(shot, layer=holed, after_scr=blank, after_pic=looksbs.draw_layer(looksbs.ula_picture(blank), holed))
     hi = judge_items([hshot], 1.0, a)[0]
+    # ... counted only inside the original's figure (owner, 2026-12-22): a fighter whose legs and shadow frame the floor that
+    # the original shows there too (Way of the Exploding Fist) has no hole; the same pixels where the original draws its
+    # figure's ink are still caught
+    yel = bytes(6144) + bytes([0x30]) * 768                                   # the floor: yellow paper
+    man = {(x, y): (205, 0, 0) for x in range(40, 52) for y in range(100, 116)
+           if y < 110 or y >= 114 or x < 43 or x > 48}                         # body, two legs, the shadow under them
+    gap = {(x, y) for x in range(43, 49) for y in range(110, 114)}
+    inked = bytearray(yel)
+    for x_, y_ in gap:
+        inked[((y_ & 0xC0) << 5) | ((y_ & 7) << 8) | ((y_ & 0x38) << 2) | (x_ >> 3)] |= 0x80 >> (x_ & 7)
+    fist = dict(shot, before_scr=yel, before_pic=looksbs.ula_picture(yel), after_scr=yel, layer=man,
+                after_pic=looksbs.draw_layer(looksbs.ula_picture(yel), man))
+    ink_ = dict(fist, before_scr=bytes(inked), before_pic=looksbs.ula_picture(bytes(inked)))
+    fc = lambda sh: [x for x in judge_items([sh], 1.0, a)[0]['c'] if 'see-through pixels inside' in x]
+    want(mask_holes(man) == gap and original_figure_holes(fist, gap) == set() and not fc(fist)
+         and original_figure_holes(ink_, gap) == gap and fc(ink_) and ' 24 see-through' in fc(ink_)[0],
+         'item c inside the original\'s figure only: floor framed %r, figure ink %r' % (fc(fist), fc(ink_)))
     # see-through, a per-game setting from the original's evidence: the holes must show what the original shows there
     seen = dict(hshot, before_pic=hshot['after_pic'])                    # the original shows the same through the body
     unlike = dict(hshot, before_pic=looksbs.draw_layer(looksbs.ula_picture(redscr), red))
