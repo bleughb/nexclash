@@ -21,6 +21,7 @@ take the alt ROM image from alt_image(patch): what the stub leaves there, over t
     python -m nexclash.nextboot GAME_sprites.nex GAME.z80 [PATCHED_REFERENCE_UNUSED]
 """
 import os
+import re
 import sys
 from .sk import _rw_simulator
 from . import z80tonex as zt
@@ -194,7 +195,7 @@ def boot_restores(nex, tail_pc, z80, sysrom=None):
     game (every other build: nothing changes for it) or that boot does not reach the snapshot's PC."""
     if z80 is None:
         return set()
-    snap = zt.Z80Snapshot(z80)
+    snap = zt.load_snapshot(z80)                 # the run's start state may be a .szx / .sna (the_sentinel B1)
     if snap.pc == tail_pc:
         return set()
     try:
@@ -202,6 +203,9 @@ def boot_restores(nex, tail_pc, z80, sysrom=None):
     except (ValueError, RuntimeError):
         return set()
     return {a for a in range(0x5B00, 0xC000) if st['mem'][a] == snap.read(a)}
+
+
+PROOF_STATE = re.compile(r'finish_proof_\d+\.rzx$')     # nexclash.finproof's state recordings (mid-game starts)
 
 
 def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=None, unpacked_pc=None,
@@ -278,7 +282,7 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
     o48, o128 = _roms()
     pbuf = {}
     if z80 is not None:
-        snap = zt.Z80Snapshot(z80)
+        snap = zt.load_snapshot(z80)
         for nex, kind, alt_on, st, *_x in builds:
             pbuf[nex] = [a for a in range(0x5B00, 0x5C00) if st['mem'][a] != snap.read(a) and a not in restored[nex]]
     watch = {a for n in tails for a in range(tails[n][1], tails[n][1] + tails[n][2])} | {a for v in pbuf.values() for a in v}
@@ -352,7 +356,10 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
             ta, tn = tails[nex][1], tails[nex][2]
             rd = sorted(a for a in tread if ta <= a < ta + tn and a not in restored.get(nex, ()))
             back = all(a in restored.get(nex, ()) for a in range(ta, ta + tn))
-            if rd:
+            if PROOF_STATE.search(name):        # a finish-proof state starts mid-game: the build's start is not in it
+                lines.append('            tail 0x%04X-0x%04X: not checked (a finish-proof state starts mid-game; the '
+                             'start is checked on the recording)' % (ta, ta + tn - 1))
+            elif rd:
                 faults.setdefault(name, []).append(('tail', rd[0]))
                 lines.append('            MISMATCH: the game reads the start-up tail\'s bytes before writing them: %d of '
                              '0x%04X-0x%04X, first 0x%04X (PC %d, frame %d); they hold the tail, not the snapshot\'s'
