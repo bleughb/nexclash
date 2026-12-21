@@ -1,0 +1,747 @@
+"""`python -m nexclash.divergence ORIGINAL.z80 BUILD.nex --at ADDR [--start S] [--keys K] [--frames N] [--own A-B]` -
+divergence check: strict windows, re-sync, and a class for each divergence.
+
+A build may take a different but valid path from the original: hook time changes how many times a wait loop stirs a random
+byte, which frame an input is read in, or where an interrupt lands. Fixed keys then meet a different game, and a check that
+compares outcomes (pace, lives, rooms) fails for no player-visible reason. This check keeps every comparison strict and covers
+the whole run all the same:
+
+1. Both runs (the original snapshot and the booted .nex, pacerun's simulator and clock) stop at each pass of ADDR (code the game
+   runs once a game update). At each pass the game state is compared: memory 0x5B00-0xFFFF except the build's own bytes (those
+   that differ at boot: patched sites, stub data; plus --own ranges), and the game-visible registers (R, IFF, IM included).
+   The screen and attributes (0x4000-0x5AFF) are the build's and not compared; the game's reads of them are (below).
+2. The first pass where they differ is a divergence. The build's window (previous pass to this one) runs again from its saved
+   state, traced: where each interrupt was taken (address and how many times it had run in the window), every input port value
+   the game read, its memory reads and writes, and the registers at each hook return. The original then runs the same window
+   from the same synced state with the BUILD's interrupt points and input values (a same-content replay).
+   - timing (genuine): the replay ends in the build's state. Only time differed: a wait or idle loop ran a different number of
+     times (random stirring), a frame or interrupt counter, an input read in another frame. The hooks wrote nothing the game reads
+     differently and kept R. -> re-sync and carry on.
+   - hook side effect (FAULT): the replay ends elsewhere; the first difference is named: a game read of a byte the build changed
+     (a patch byte, the screen or attributes, a ROM or environment byte), a register, flag or R value at a hook return, or a byte
+     a hook wrote.
+   - unknown: the proof cannot be made (an interrupt inside a hook call, the build never reaches the pass, the replay's points do
+     not line up and no cause is found). Parks with the evidence; never waved through.
+3. Re-sync: the original's game state (memory 0x4000-0xFFFF but the build's own bytes, game-visible registers) is copied into
+   the build at that pass, and strict comparison carries on to the next pass: a later fault is still caught.
+4. Pace over the strict windows: original T / build T summed over the windows (each starts from equal state), so a life or a
+   room lost after a timing divergence never counts as slowness.
+
+Not modelled (as pacerun): contention, DMA time, 128K (refused). A re-sync copies the original's screen too: a build that keeps
+figures off the ULA shows the original's figure pixels until its next redraw. Exit 0 PASS (no divergence, or timing only), 1 FAULT,
+2 PARK (unknown).
+"""
+import argparse
+import copy
+import os
+import sys
+
+from . import pacerun
+
+FRAME_C = pacerun.FRAME_T * 8
+GAME = 0x4000                 # game memory starts here (the screen is 0x4000-0x5AFF)
+SCREEN_END = 0x5B00
+REGS = tuple(range(0, 13)) + tuple(range(14, 25)) + (26, 27)   # A F B C D E H L IXh IXl IYh IYl SP I R alt PC IFF IM
+NAMES = {0: 'A', 1: 'F', 2: 'B', 3: 'C', 4: 'D', 5: 'E', 6: 'H', 7: 'L', 8: 'IXh', 9: 'IXl', 10: 'IYh', 11: 'IYl', 12: 'SP',
+         14: 'I', 15: 'R', 16: "A'", 17: "F'", 18: "B'", 19: "C'", 20: "D'", 21: "E'", 22: "H'", 23: "L'", 24: 'PC',
+         26: 'IFF', 27: 'IM'}
+BLOCK_MOVES = (0xA0, 0xA8, 0xB0, 0xB8)    # LDI LDD LDIR LDDR (after ED)
+DEAD_STACK = 128             # bytes below SP not compared: dead stack, where hooks push and pop
+STALL = 100                   # frames over the original's window (and 4 x it) before the build is said not to reach the pass
+TIMING, FAULT, UNKNOWN = 'timing', 'hook side effect', 'unknown'
+
+
+def tap_memory(mem):
+    """A copy of a list memory in a list subclass of its own, whose item access the tracer can wrap (and unwrap)."""
+    cls = type('TapMem', (list,), {})
+    return cls(mem)
+
+
+class Trace:
+    """What a traced window saw. ints: [(pc, hits)] where an interrupt was taken; ports: [(port, value)] game reads; exits:
+    {(pc, hits): (n, regs)} at hook returns; reads: [(n, pc, addr, value)] game data reads; writer: {addr: (pc, hook entry or
+    None)}; hits: executions by address; unknown: reasons the proof cannot be made."""
+
+    def __init__(self, replay=None):
+        self.ints, self.ports, self.exits, self.reads, self.writer = [], [], {}, [], {}
+        self.hits, self.unknown, self.n, self.replay = {}, [], 0, replay
+        self.pc, self.hook, self.block, self.last, self.own = 0, None, False, None, None
+        self.deferred, self.approx, self.approx_why = 0, None, None
+
+
+class Machine:
+    """One run: a simulator, its Next state (None: a 48K list memory), its clock and keys, as pacerun.run keeps them, but
+    resumable at a pass, saved and restored."""
+
+    def __init__(self, sim, st, phase, sched, hook_code=None):
+        self.sim, self.st, self.R, self.mem, self.ops = sim, st, sim.registers, sim.memory, sim.opcodes
+        self.nr = st['nr'] if st is not None else {}
+        self.hook_code = hook_code
+        self.cyc, self.frame, self.next_int = phase % pacerun.FRAME_T * 8, 0, FRAME_C
+        self.sched = sched
+        self.ports = pacerun.Ports(sim.tracer, self.held(0), lambda: self.cyc // 8 % pacerun.FRAME_T, st)
+        sim.set_tracer(self.ports)
+        self.trace, self.build_code = None, frozenset()   # build_code: the build's own bytes in game memory, run as hook code
+        eds, R = sim.after_ED, self.R
+        for k in (0x57, 0x5F):                       # LD A,I / LD A,R: P/V = 0 when an interrupt is taken right after
+            def wrap(orig):
+                def func():
+                    orig()
+                    if R[26]:
+                        t = self.trace
+                        if t is not None and t.replay is not None:
+                            soon = bool(t.replay['ints']) and t.replay['ints'][0] == (R[24], t.hits.get(R[24], 0))
+                        else:
+                            soon = self.cyc + 9 * pacerun.MULT[self.nr.get(7, 0) & 3] >= self.next_int
+                        R[1] = R[1] & 0xFB | (0 if soon else 0x04)
+                return func
+            eds[k] = wrap(eds[k])
+
+    def held(self, f):
+        return sorted({k for a, b, ks in self.sched if a <= f and (b is None or f <= b) for k in ks})
+
+    # --- game memory ---
+    def view(self):
+        """Game memory 0x4000-0xFFFF as bytes."""
+        if self.st is None:
+            return bytes(list.__getitem__(self.mem, slice(GAME, 0x10000)))
+        pages, mmu = self.st['pages'], self.st['mmu']
+        return b''.join(bytes(pages.get(mmu[s], bytes(8192))) for s in range(2, 8))
+
+    def put(self, data):
+        if self.st is None:
+            list.__setitem__(self.mem, slice(GAME, 0x10000), list(data))
+            return
+        pages, mmu = self.st['pages'], self.st['mmu']
+        for i, s in enumerate(range(2, 8)):
+            pages.setdefault(mmu[s], bytearray(8192))[:] = data[i * 8192:(i + 1) * 8192]
+
+    def save(self):
+        if self.st is None:
+            mem = list(list.__getitem__(self.mem, slice(0, 0x10000)))
+            st = None
+        else:
+            mem = {k: bytes(v) for k, v in self.st['pages'].items()}
+            st = copy.deepcopy({k: v for k, v in self.st.items() if k not in ('R', 'mem', 'pages', 'nrlog')})
+        return (mem, st, list(self.R), self.cyc, self.frame, self.next_int)
+
+    def restore(self, s):
+        mem, st, regs, self.cyc, self.frame, self.next_int = s
+        if self.st is None:
+            list.__setitem__(self.mem, slice(0, 0x10000), mem)
+        else:
+            pages = self.st['pages']
+            for k in [k for k in pages if k not in mem]:
+                del pages[k]
+            for k, v in mem.items():
+                if k in pages:
+                    pages[k][:] = v
+                else:
+                    pages[k] = bytearray(v)
+            for k, v in copy.deepcopy(st).items():
+                self.st[k] = v
+            self.nr = self.st['nr']
+        self.R[:] = regs
+        self.ports.hold(self.held(self.frame))
+
+    def time(self):
+        return self.cyc
+
+    # --- running ---
+    def go(self, at, limit, trace=None):
+        """Run until PC == at (at least one instruction first) or frame `limit`. -> True at the pass, False (limit)."""
+        R, mem, ops, nr, st, hc = self.R, self.mem, self.ops, self.nr, self.st, self.hook_code
+        self.trace, rp, n = trace, (trace.replay if trace is not None else None), 0
+        inside = None                                   # trace: [entry, sp at entry, last opcode] of the hook call in progress
+        prev = R[24]
+        try:
+            while True:
+                pc = R[24]
+                if pc == at and n:
+                    return True
+                if rp is not None:
+                    key = (pc, trace.hits.get(pc, 0))
+                    if key in rp['exits'] and key not in trace.exits:
+                        trace.exits[key] = (n, [R[i] for i in REGS], None)
+                    if rp['ints'] and rp['ints'][0] == key:
+                        rp['ints'].pop(0)
+                        if R[26]:
+                            self.sim.accept_interrupt(R, mem, prev)
+                        else:
+                            trace.unknown.append('an interrupt point with interrupts off in the original (0x%04X)' % pc)
+                        continue
+                    if n > rp['limit']:
+                        return False
+                n += 1
+                if trace is not None:
+                    in_hook = hc is not None and pc < 0x4000 and hc(pc, st) or pc in self.build_code
+                    trace.n, trace.pc = n, pc
+                    trace.block = mem[pc] == 0xED and mem[(pc + 1) % 65536] in BLOCK_MOVES
+                    if in_hook and inside is None:
+                        inside = [pc, R[12], None]
+                    elif in_hook and inside is not None:
+                        inside[2] = mem[pc]             # the hook's last opcode: a CALL / RST out of it calls game code
+                    elif not in_hook and inside is not None and trace.hook is not None and (
+                            R[12] >= inside[1] or not _calls(inside[2], mem[(prev + 1) % 65536])):
+                        key = (pc, trace.hits.get(pc, 0))
+                        trace.exits[key] = (n, [R[i] for i in REGS], inside[0])
+                        trace.ints += [key] * trace.deferred     # interrupts taken inside the call: the original gets them here
+                        trace.deferred, inside = 0, None
+                    trace.hook = inside[0] if in_hook and inside is not None else None
+                    if not in_hook:
+                        trace.hits[pc] = trace.hits.get(pc, 0) + 1
+                prev = pc
+                if mem[pc] == 0x76 and R[26]:              # HALT, interrupts on: asleep until the next interrupt
+                    if rp is not None:
+                        R[24] = (pc + 1) % 65536
+                        continue
+                    self.cyc = self.next_int
+                    R[24] = (pc + 1) % 65536
+                else:
+                    t0 = R[25]
+                    ops[mem[pc]]()
+                    if rp is not None:
+                        continue
+                    self.cyc += (R[25] - t0) * pacerun.MULT[nr.get(7, 0) & 3]
+                if self.cyc >= self.next_int:
+                    self.frame += 1
+                    start, self.next_int = self.next_int, self.next_int + FRAME_C
+                    self.ports.hold(self.held(self.frame))
+                    if R[26]:
+                        nxt = R[24]
+                        took = self.sim.accept_interrupt(R, mem, pc)
+                        if took and self.cyc < start + pacerun.INT_T * 8:
+                            self.cyc += (13 if R[27] != 2 else 19) * 8
+                        if took and trace is not None:
+                            if inside is None:
+                                trace.ints.append((nxt, trace.hits.get(nxt, 0)))
+                            else:                       # inside a hook call: no address of the original's matches it
+                                trace.deferred += 1
+                                if trace.approx is None:
+                                    trace.approx = n
+                                    trace.approx_why = ('an interrupt was taken inside a hook call (hook 0x%04X): the original '
+                                                        'gets it at the call\'s return' % inside[0])
+                    if self.frame > limit:
+                        return False
+        finally:
+            self.trace = None
+
+
+def _calls(op, op2):
+    """True when opcode op (op2 the next byte) calls: CALL, CALL cc, RST (the hook calls game code and comes back)."""
+    return op is not None and (op == 0xCD or op & 0xC7 in (0xC4, 0xC7))
+
+
+class Tap:
+    """Wraps a machine's memory item access and port reads for one traced window; undo() puts them back."""
+
+    def __init__(self, m, trace):
+        self.cls, t = type(m.mem), trace
+        self.get, self.set = self.cls.__dict__.get('__getitem__'), self.cls.__dict__.get('__setitem__')
+        base_get = self.get or list.__getitem__
+        base_set = self.set or list.__setitem__
+
+        def get(s, a):
+            v = base_get(s, a)
+            if t.hook is None and isinstance(a, int) and not 0 <= a - t.pc < 4:
+                t.reads.append((t.n, t.pc, a, v))
+                t.last = a
+            return v
+
+        def put(s, a, v):
+            base_set(s, a, v)
+            if isinstance(a, int):
+                t.writer[a] = (t.pc, t.hook)
+                if t.own is not None and t.hook is None and a >= SCREEN_END:
+                    if t.block and t.last in t.own:
+                        t.own.add(a)                    # the game moves the build's bytes (a block move): still the build's
+                        t.code.add(a)
+                        t.reads.pop()
+                    else:
+                        t.own.discard(a)                # the game's own write: the game's byte again
+                        t.code.discard(a)
+        self.cls.__getitem__, self.cls.__setitem__ = get, put
+        self.ports, self.read_port = m.ports, m.ports.read_port
+        rp = trace.replay
+
+        def read_port(regs, port):
+            if t.hook is not None:
+                return self.read_port(regs, port)
+            if rp is not None:
+                if rp['ports'] and rp['ports'][0][0] == port:
+                    return rp['ports'].pop(0)[1]
+                t.unknown.append('the original read port 0x%04X the build did not read there' % port)
+                return self.read_port(regs, port)
+            v = self.read_port(regs, port)
+            t.ports.append((port, v))
+            return v
+        m.ports.read_port = read_port
+        self.sim = m.sim
+        m.sim.set_tracer(m.ports)                    # the simulator keeps the bound read_port from set_tracer
+
+    def undo(self):
+        for name, f in (('__getitem__', self.get), ('__setitem__', self.set)):
+            if f is None:
+                delattr(self.cls, name)
+            else:
+                setattr(self.cls, name, f)
+        del self.ports.read_port
+        self.sim.set_tracer(self.ports)
+
+
+def traced(m, at, limit, replay=None, own=None):
+    """own: the build's own bytes, grown by the game's block moves of them (the build's traced window only)."""
+    t = Trace(replay)
+    t.own, t.code = own, m.build_code if own is not None else set()
+    tap = Tap(m, t)
+    try:
+        ok = m.go(at, limit, t)
+    finally:
+        tap.undo()
+    return ok, t
+
+
+def regs_of(m):
+    return [m.R[i] for i in REGS]
+
+
+def state_diff(om, cm, own, prune=None):
+    """(first differing game byte or None, [register names that differ]) between two machines at a pass. prune: own bytes that
+    now hold the original's value leave the set (the game wrote over the build's start-up bytes); prune is the set of gap bytes
+    equal at boot, which stay the build's code until the game writes them."""
+    ov, cv = bytearray(om.view()), bytearray(cm.view())
+    if prune:
+        own.difference_update([a for a in own if ov[a - GAME] == cv[a - GAME]])
+        cm.build_code.difference_update([a for a in cm.build_code if a not in prune and ov[a - GAME] == cv[a - GAME]])
+    sp = cm.R[12]
+    dead = range(max(SCREEN_END, sp - DEAD_STACK), sp) if om.R[12] == sp else ()
+    for v in (ov, cv):
+        v[0:SCREEN_END - GAME] = bytes(SCREEN_END - GAME)
+        for a in own:
+            v[a - GAME] = 0
+        for a in dead:
+            v[a - GAME] = 0
+    first = None
+    if ov != cv:
+        first = next(i for i in range(len(ov)) if ov[i] != cv[i]) + GAME
+    regs = [NAMES[i] for i, a, b in zip(REGS, regs_of(om), regs_of(cm)) if a != b]
+    return first, regs
+
+
+def resync(om, cm, own):
+    """The original's game state into the build: memory 0x4000-0xFFFF but the build's own bytes, game-visible registers."""
+    ov, cv = bytearray(om.view()), cm.view()
+    for a in own:
+        ov[a - GAME] = cv[a - GAME]
+    cm.put(ov)
+    for i in REGS + (13, 28, 29):
+        cm.R[i] = om.R[i]
+
+
+def where(a, own, cm):
+    if a < 0x4000:
+        return 'ROM or environment byte 0x%04X (the original\'s machine reads another value: an environment fault)' % a
+    if a in own:
+        return 'byte 0x%04X the build changed (a patch site or the build\'s own data)' % a
+    if a < SCREEN_END:
+        return 'screen or attribute byte 0x%04X the build draws differently' % a
+    return None
+
+
+def classify(rm, cm, so, sc, at, limit, own, c_final):
+    """The class of a divergence found at a pass: rm a spare original machine, so / sc the synced window start states of the
+    original and the build. -> dict(cls, why, evidence...)."""
+    cm.restore(sc)
+    ok, tc = traced(cm, at, limit, own=own)
+    same = ok and cm.view() == c_final[0] and regs_of(cm) == c_final[1]
+    c_regs, c_view = regs_of(cm), cm.view()
+    out = {'ints_build': len(tc.ints)}
+    if not same:
+        return dict(out, cls=UNKNOWN, why='the traced re-run of the build\'s window did not end where the run did')
+    rm.restore(so)
+    rp = {'ints': list(tc.ints), 'ports': list(tc.ports), 'exits': set(tc.exits), 'limit': 50 * tc.n + 1_000_000}
+    ok_r, tr = traced(rm, at, limit, rp)
+    first, regs = state_diff(rm, cm, own) if ok_r else (None, None)
+    if ok_r and first is None and not regs and not rp['ints']:
+        out['_tc'] = tc
+        return dict(out, cls=TIMING, why='a same-content replay of the original with the build\'s interrupt points and inputs '
+                    'ends in the build\'s state: only time differed')
+    ev = []                                                   # (conv instruction index, what, class)
+    for key, (n, regs_c, hook) in sorted(tc.exits.items(), key=lambda kv: kv[1][0]):
+        got = tr.exits.get(key)
+        if got is not None and got[1] != regs_c:
+            bad = [NAMES[i] for i, a, b in zip(REGS, got[1], regs_c) if a != b and NAMES[i] != 'PC']
+            if bad:
+                ev.append((n, 'registers %s differ at the return of hook 0x%04X (at 0x%04X): build %s, original %s'
+                           % ('/'.join(bad), hook, key[0], ' '.join('%s=%02X' % (NAMES[i], b) for i, b in zip(REGS, regs_c)
+                                                                    if NAMES[i] in bad),
+                              ' '.join('%s=%02X' % (NAMES[i], a) for i, a in zip(REGS, got[1]) if NAMES[i] in bad)), FAULT))
+                break
+    both = set(tc.hits) & set(tr.hits)
+    cr = [r for r in tc.reads if r[1] in both]
+    orr = [r for r in tr.reads if r[1] in both]
+    for x, y in zip(cr, orr):
+        if (x[1], x[2]) != (y[1], y[2]):
+            break
+        if x[3] != y[3]:
+            a = x[2]
+            w = where(a, own, cm)
+            wr = tc.writer.get(a)
+            if w is None and wr is not None and wr[1] is not None:
+                w = 'byte 0x%04X a hook wrote (hook 0x%04X, at 0x%04X)' % (a, wr[1], wr[0])
+            if w is not None:
+                ev.append((x[0], 'the game at 0x%04X read %s: build %02X, original %02X' % (x[1], w, x[3], y[3]), FAULT))
+            else:
+                ev.append((x[0], 'the game at 0x%04X read 0x%04X: build %02X, original %02X (last written by game code at 0x%04X: the '
+                           'chain goes back further)' % (x[1], a, x[3], y[3], wr[0] if wr else -1), UNKNOWN))
+            break
+    if first is not None:
+        wr = tc.writer.get(first)
+        if wr is not None and wr[1] is not None:
+            ev.append((tc.n, 'byte 0x%04X written by hook 0x%04X (at 0x%04X) differs from the original\'s' % (first, wr[1], wr[0]),
+                       FAULT))
+    ev.sort(key=lambda e: e[0])
+    evidence = {'byte': None if first is None else '0x%04X' % first, 'registers': regs,
+                'writer': None if first is None or first not in tc.writer else '0x%04X' % tc.writer[first][0],
+                'replay_reached_pass': ok_r, 'unused_interrupt_points': len(rp['ints']), 'notes': (tc.unknown + tr.unknown)[:3]}
+    if tc.approx is not None:
+        evidence['approximate'] = tc.approx_why
+    if ev and ev[0][2] == FAULT and (tc.approx is None or ev[0][0] < tc.approx):
+        return dict(out, cls=FAULT, why=ev[0][1], evidence=evidence)
+    if ev and tc.approx is not None:
+        return dict(out, cls=UNKNOWN, why='%s (after %s)' % (ev[0][1], tc.approx_why), evidence=evidence)
+    if tc.unknown:
+        return dict(out, cls=UNKNOWN, why=tc.unknown[0], evidence=evidence)
+    return dict(out, cls=UNKNOWN, why=ev[0][1] if ev else 'the replay differs and no first cause was found', evidence=evidence)
+
+
+def timing_root(om, so, at, limit, first, regs, tc):
+    """A short description of a timing divergence's root for the notes: the original's own window traced, against the
+    build's (tc)."""
+    om.restore(so)
+    ok, to = traced(om, at, limit)
+    w = tc.writer.get(first) if first is not None else None
+    what = ('byte 0x%04X' % first) if first is not None else 'registers ' + '/'.join(regs or ())
+    s = '%s; interrupts in the window: original %d, build %d' % (what, len(to.ints), len(tc.ints))
+    if w is not None:
+        s += '; last written at 0x%04X, run %d times in the original\'s window, %d in the build\'s' % (
+            w[0], to.hits.get(w[0], 0), tc.hits.get(w[0], 0))
+    return s
+
+
+def own_bytes(om, cm, extra=(), gap=4):
+    """The build's own game-memory bytes: those that differ at boot (gaps up to `gap` filled), the screen apart, + extra."""
+    ov, cv = om.view(), cm.view()
+    diff = [i + GAME for i in range(SCREEN_END - GAME, len(ov)) if ov[i] != cv[i]]
+    out = set(extra)
+    for a, b in zip(diff, diff[1:] + [None]):
+        out.add(a)
+        if b is not None and b - a <= gap:
+            out.update(range(a, b))
+    return out
+
+
+def check(om, cm, at, frames, own_extra=(), spare=None, progress=None, root_notes=8):
+    """Both machines from their start (equal game state but the build's own bytes) to `frames` of the original.
+    -> report dict."""
+    own = own_bytes(om, cm, own_extra)
+    ov0, cv0 = om.view(), cm.view()
+    cm.build_code = set(own)                       # run as hook code while the build's: game writes and equal values end it
+    same0 = {a for a in own if ov0[a - GAME] == cv0[a - GAME]}     # gap bytes equal at boot: only a game write ends them
+    first, regs = state_diff(om, cm, own)
+    res = {'passes': 0, 'divergences': [], 'win_o': 0, 'win_c': 0, 'own': len(own), 'start_regs': regs, 'frames': frames}
+    if first is not None or regs:
+        resync(om, cm, own)
+        res['divergences'].append({'pass': 0, 'frame': 0, 'cls': UNKNOWN if regs else TIMING,
+                                   'why': 'the build starts with registers %s different' % '/'.join(regs) if regs else 'start'})
+    rm = spare
+    roots = {}
+    while om.frame < frames:
+        so, sc = om.save(), cm.save()
+        own_s, code_s = set(own), set(cm.build_code)    # the build's bytes at the window start (a traced re-run starts there)
+        t_o, t_c = om.time(), cm.time()
+        if not om.go(at, frames + 1):
+            break
+        win = om.frame - so[4]
+        ok = cm.go(at, cm.frame + max(4 * win, win + STALL))
+        res['passes'] += 1
+        if progress and res['passes'] % 100 == 0:
+            progress('divergence: pass %d, frame %d of %d, %d divergence(s)' % (res['passes'], om.frame, frames,
+                                                                                len(res['divergences'])))
+        d = {'pass': res['passes'], 'frame': om.frame, 'frame_build': cm.frame}
+        if not ok:
+            res['divergences'].append(dict(d, cls=UNKNOWN, why='the build did not reach the pass within %d frames of the '
+                                           'original\'s %d' % (max(4 * win, win + STALL), win)))
+            resync(om, cm, own)
+            continue
+        if cm.ports.dma:
+            res['dma'] = True                       # DMA transfers are not modelled: memory would differ for no reason
+            break
+        res['win_o'] += om.time() - t_o
+        res['win_c'] += cm.time() - t_c
+        first, regs = state_diff(om, cm, own, prune=same0)
+        if first is None and not regs:
+            continue
+        c_final = (cm.view(), regs_of(cm), cm.save())
+        o_final = om.save()
+        own.clear()
+        own.update(own_s)
+        cm.build_code.clear()
+        cm.build_code.update(code_s)
+        got = classify(rm, cm, so, sc, at, cm.frame + max(4 * win, win + STALL), own, c_final)
+        tc = got.pop('_tc', None)
+        cm.restore(c_final[2])
+        state_diff(om, cm, own, prune=same0)
+        d.update(got, byte=None if first is None else '0x%04X' % first, registers=regs)
+        key = first if first is not None else tuple(regs)
+        roots[key] = roots.get(key, 0) + 1
+        if got['cls'] == TIMING and roots[key] == 1 and len([x for x in res['divergences'] if x.get('root')]) < root_notes:
+            d['root'] = timing_root(om, so, at, frames + 1, first, regs, tc)
+            om.restore(o_final)
+        res['divergences'].append(d)
+        resync(om, cm, own)
+    res['recur'] = sorted(((n, k) for k, n in roots.items()), key=lambda x: -x[0])[:5]
+    res['ratio'] = res['win_o'] / res['win_c'] if res['win_c'] else None
+    cls = [d['cls'] for d in res['divergences']]
+    res['verdict'] = ('UNMEASURED' if res.get('dma') else 'FAULT' if FAULT in cls else 'PARK' if UNKNOWN in cls else 'PASS')
+    res['frames_o'], res['frames_c'] = om.frame, cm.frame
+    return res
+
+
+def lines(res, horizon=None):
+    out = []
+    ds = res['divergences']
+    by = {}
+    for d in ds:
+        by[d['cls']] = by.get(d['cls'], 0) + 1
+    out.append('Divergence: %d passes in %d frames of the original; %d divergence(s)%s; the build\'s own bytes %d'
+               % (res['passes'], res['frames_o'], len(ds), ''.join(', %s %d' % kv for kv in sorted(by.items())), res['own']))
+    if res['ratio'] is not None:
+        out.append('  pace over the strict windows (each from equal state): %.3f (original T / build T)' % res['ratio'])
+    if ds:
+        f = ds[0]
+        out.append('  first divergence: pass %d, frame %d: %s (%s)' % (f['pass'], f['frame'], f['cls'], f.get('byte') or
+                                                                     '/'.join(f.get('registers') or ()) or '-'))
+    for d in [d for d in ds if d['cls'] != TIMING][:5]:
+        out.append('  %s at pass %d, frame %d: %s%s' % (d['cls'].upper(), d['pass'], d['frame'], d['why'],
+                                                       ('; evidence %s' % d['evidence']) if d.get('evidence') else ''))
+    roots = [d for d in ds if d.get('root')]
+    for d in roots:
+        out.append('  timing root (pass %d, frame %d): %s' % (d['pass'], d['frame'], d['root']))
+    if res.get('recur'):
+        out.append('  most frequent first differences (count, byte or registers): %s'
+                   % ', '.join('%d %s' % (n, ('0x%04X' % k) if isinstance(k, int) else '/'.join(k)) for n, k in res['recur']))
+    if horizon:
+        out.append('  ' + horizon)
+    if res['verdict'] == 'UNMEASURED':
+        out.append('Divergence check: not measured: the build starts the DMA at frame %d (DMA transfers are not modelled)'
+                   % res['frames_o'])
+        return out
+    out.append('Divergence check: %s' % {'PASS': 'PASS (strict to the end; divergences timing only)' if ds else 'PASS (no divergence)',
+                                          'FAULT': 'FAULT (a hook side effect: see above)',
+                                          'PARK': 'PARK (a divergence the check could not prove: evidence above)'}[res['verdict']])
+    return out
+
+
+def horizon_line(verified, total):
+    """The verify horizon: frames verified against the recording's."""
+    if not total or verified is None:
+        return None
+    if verified >= total:
+        return 'verify horizon: all %d recording frames' % total
+    return ('verify horizon: %d of %d recording frames (%d%%): frames after %d are NOT verified (a fault that first shows later '
+            'is not caught)' % (verified, total, 100 * verified // total, verified))
+
+
+def run(z80, nex, at, start='', keys=None, frames=pacerun.FRAMES, own=(), progress=None):
+    """The check on a snapshot and a build: -> report dict (check())."""
+    om, cm, rm = machines(z80, nex, start, keys)
+    return check(om, cm, at, frames, own, spare=rm, progress=progress)
+
+
+def machines(z80, nex, start='', keys=None):
+    """The original and the build as Machines, keys as pacerun.measure presses them; and a spare original for replays."""
+    from skoolkit.simulator import Simulator
+    o, snap = pacerun.original_sim(z80)
+    start = pacerun.start_keys(start)
+    from .simrun import parse_keys
+    after = max([(b if b is not None else a) + 1 for a, b, _ in parse_keys(start)] or [0])
+    sched = pacerun.schedule(start, pacerun.KEYS.split(',') if keys is None else list(keys), after)
+
+    def orig():
+        sim = Simulator(tap_memory(o.memory), {})
+        sim.registers[:] = list(o.registers)
+        return Machine(sim, None, snap.tstates, sched)
+    c, st = pacerun.converted_sim(nex, snap.pc)
+    return orig(), Machine(c, st, snap.tstates, sched, pacerun.default_hook_code()), orig()
+
+
+# --- selfcheck: synthetic games ---
+#   0x8000 loop: CALL 0x8100 (the hooked site), LD A,C : INC A : LD C,A : LD (0x9300),A, XOR A : LD (0x9301),A (the frame
+#   flag), wait: CALL rng : LD A,(0x9301) : OR A : JR Z,wait : JP loop.  IM 2 (I = 0x90, table 0x9000-0x9100 of 0x91) ->
+#   0x9191: PUSH AF : LD A,1 : LD (0x9301),A : POP AF : EI : RETI.  0x8100 work: LD A,(0x9302) : LD (0x9303),A : RET.
+#   rng (0x8200): LD A,(0x9304) : INC A : AND 0x0F : LD (0x9304),A : LD L,A : LD H,page : LD A,(HL) : LD (0x9302),A : RET.
+#   The build's hook at 0x3900 does work's job, waits (time only) and puts R right (it adds time: the wait loop stirs fewer).
+def _game(rng_page=0xA0, rom_read=False, attr_read=False):
+    from .build import rom48
+    mem = list(rom48()[:0x4000]) + [0] * 0xC000
+    loop = [0xCD, 0x00, 0x81, 0x79, 0x3C, 0x4F, 0x32, 0x00, 0x93, 0xAF, 0x32, 0x01, 0x93]
+    if rom_read:
+        loop += [0x3A, 0x05, 0x00, 0x32, 0x05, 0x93]            # LD A,(0x0005) : LD (0x9305),A
+    if attr_read:
+        loop += [0x3A, 0x00, 0x58, 0x32, 0x06, 0x93]            # LD A,(0x5800) : LD (0x9306),A
+    wait = 0x8000 + len(loop)
+    loop += [0xCD, 0x00, 0x82, 0x3A, 0x01, 0x93, 0xB7, 0x28, 0xF7, 0xC3, 0x00, 0x80]
+    mem[0x8000:0x8000 + len(loop)] = loop
+    mem[0x8100:0x8107] = [0x3A, 0x02, 0x93, 0x32, 0x03, 0x93, 0xC9]
+    mem[0x8200:0x8211] = [0x3A, 0x04, 0x93, 0x3C, 0xE6, 0x0F, 0x32, 0x04, 0x93, 0x6F, 0x26, rng_page, 0x7E, 0x32, 0x02, 0x93,
+                          0xC9]
+    mem[0x9000:0x9101] = [0x91] * 0x101
+    mem[0x9191:0x919D] = [0xF5, 0x3E, 0x01, 0x32, 0x01, 0x93, 0xF1, 0xFB, 0xED, 0x4D]
+    mem[0xA000:0xA010] = [(i * 37 + 11) & 0xFF for i in range(16)]
+    assert mem[wait + 7] == 0x28
+    return mem
+
+
+def _hook(delay, rfix, clobber=False, stray=False, paint=False):
+    """The hook at 0x3900: PUSH AF : LD A,R : LD (0x3A00),A : POP AF, work's two loads, a wait (B kept), [faults], then
+    R = saved + rfix (bit 7 kept) with A, F, B kept, RET."""
+    h = [0xF5, 0xED, 0x5F, 0x32, 0x00, 0x3A, 0xF1, 0x3A, 0x02, 0x93, 0x32, 0x03, 0x93,
+         0xC5, 0x06, delay, 0x10, 0xFE, 0xC1]
+    if clobber:
+        h += [0x0E, 0x55]                                         # LD C,0x55: a register the game uses
+    if stray:
+        h += [0xF5, 0x3E, 0xAA, 0x32, 0x10, 0x93, 0xF1]           # a write over a game byte (0x9310)
+    if paint:
+        h += [0xF5, 0x3E, 0x47, 0x32, 0x00, 0x58, 0xF1]           # an attribute the build paints (the game reads it)
+    h += [0xF5, 0xC5, 0x3A, 0x00, 0x3A, 0x47, 0xC6, rfix & 0xFF, 0xA8, 0xE6, 0x7F, 0xA8, 0xED, 0x4F, 0xC1, 0xF1, 0xC9]
+    return h
+
+
+def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, **hk):
+    """(original Machine, build Machine, spare original) for a synthetic game and hook."""
+    from skoolkit.simulator import Simulator
+    from .sk import _rw_simulator
+    regs = {'PC': 0x8000, 'SP': 0xFF00, 'I': 0x90, 'R': 0x23}
+    rw = _rw_simulator()
+    mk = lambda mem, cls: cls(tap_memory(mem), dict(regs))
+
+    def orig():
+        sim = mk(_game(rng_page, rom_read, attr_read), Simulator)
+        sim.registers[26], sim.registers[27] = 1, 2
+        return Machine(sim, None, 0, [(0, None, [])])
+    def build(rfix):
+        mem = _game(rng_page, rom_read, attr_read)
+        mem[0x8001:0x8003] = [0x00, 0x39]
+        h = _hook(hk.get('delay', 40), rfix, hk.get('clobber'), hk.get('stray'), hk.get('paint'))
+        mem[0x3900:0x3900 + len(h)] = h
+        if rom_diff:
+            mem[0x0005] ^= 0xFF
+        return mem
+
+    def delta(mem, cls):                                      # R across one call of the routine (or the hook)
+        s = mk(mem, cls)
+        s.registers[24], s.registers[12] = 0x8000, 0xFF00
+        return _r_delta(s, 0x8003)
+    rfix = (delta(_game(rng_page, rom_read, attr_read), Simulator) - delta(build(0), rw)) & 0x7F   # measured, as a verifier does
+    sim = mk(build(rfix + hk.get('roff', 0)), rw)
+    sim.registers[26], sim.registers[27] = 1, 2
+    c = Machine(sim, None, 0, [(0, None, [])], hook_code=lambda pc, st: 0x3900 <= pc < 0x3A00)
+    return orig(), c, orig()
+
+
+def _r_delta(sim, stop):
+    r0 = sim.registers[15]
+    for _ in range(2000):
+        if sim.registers[24] == stop:
+            break
+        sim.opcodes[sim.memory[sim.registers[24]]]()
+    return (sim.registers[15] - r0) & 0x7F
+
+
+def selfcheck():
+    """Test the tests: a do-nothing build (time only) passes with timing divergences; each fault build fails as a hook side
+    effect. -> [problems]"""
+    bad = []
+    cases = [('do-nothing build (random byte stirred in the wait loop)', {}, 'PASS'),
+             ('no added time', {'delay': 1}, 'PASS'),
+             ('clobbered register (C)', {'clobber': True}, 'FAULT'),
+             ('stray write (game counter)', {'stray': True}, 'FAULT'),
+             ('R miscounted by 1 at the hook return', {'roff': 1}, 'FAULT'),
+             ('random routine reads a patched byte (heartland-like)', {'rng_page': 0x80}, 'FAULT'),
+             ('attribute the build paints read by the game (jet_set_willy_2-like)', {'paint': True, 'attr_read': True}, 'FAULT'),
+             ('ROM byte differs (batman-like)', {'rom_read': True, 'rom_diff': True}, 'FAULT')]
+    for name, kw, want in cases:
+        try:
+            om, cm, rm = _pair(**kw)
+            res = check(om, cm, 0x8000, 12, spare=rm)
+        except Exception as e:      # noqa: BLE001 - a selfcheck reports
+            bad.append('divergence selfcheck %s: crashed: %r' % (name, e))
+            continue
+        ds = res['divergences']
+        if res['verdict'] != want:
+            bad.append('divergence selfcheck %s: %s, want %s (%s)' % (name, res['verdict'], want,
+                                                                    [(d['cls'], d['why']) for d in ds if d['cls'] != TIMING][:2]))
+        elif want == 'PASS' and kw.get('delay') is None and not any(d['cls'] == TIMING for d in ds):
+            bad.append('divergence selfcheck %s: no timing divergence: the case does not exercise the classifier' % name)
+        elif want == 'FAULT' and not any(d['cls'] == FAULT for d in ds):
+            bad.append('divergence selfcheck %s: failed but not as a hook side effect' % name)
+        elif want == 'PASS' and res['ratio'] is not None and not 0.98 <= res['ratio'] <= 1.02:
+            bad.append('divergence selfcheck %s: strict-window pace %.3f' % (name, res['ratio']))
+    return bad
+
+
+def _range(text):
+    a, _, b = text.partition('-')
+    a = pacerun.addr(a)
+    return range(a, pacerun.addr(b) + 1 if b else a + 1)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('z80', nargs='?')
+    ap.add_argument('nex', nargs='?')
+    ap.add_argument('--at', type=pacerun.addr, help='the pass address (as pacerun: code the game runs once a game update)')
+    ap.add_argument('--frames', type=int, default=pacerun.FRAMES, help='frames of the original (default %d)' % pacerun.FRAMES)
+    ap.add_argument('--keys', help='keys held after the start keys, comma separated (default %s)' % pacerun.KEYS)
+    ap.add_argument('--start', default='', help="keys that start the game (as pacerun)")
+    ap.add_argument('--own', action='append', default=[], help='game-memory range the build owns at run time, A-B (repeatable)')
+    ap.add_argument('--verified', type=int, help='frames the verify covers (prints the verify horizon with --rzx)')
+    ap.add_argument('--rzx', help='the recording (its frame count, for the verify horizon)')
+    ap.add_argument('--json', help='write the whole report (every divergence) to this file')
+    ap.add_argument('--selfcheck', action='store_true')
+    a = ap.parse_args(argv)
+    if a.selfcheck:
+        b = selfcheck()
+        for x in b:
+            print(x)
+        print('divergence selfcheck: %s' % ('FAIL' if b else 'PASS'))
+        return 1 if b else 0
+    if not (a.z80 and a.nex and a.at is not None):
+        ap.error('ORIGINAL.z80, BUILD.nex and --at are needed')
+    try:
+        om, cm, rm = machines(a.z80, a.nex, a.start, a.keys.split(',') if a.keys else None)
+    except pacerun.Refused as e:
+        print('Divergence: not run: %s' % e)
+        return 0
+    own = set()
+    for r in a.own:
+        own.update(_range(r))
+    res = check(om, cm, a.at, a.frames, own, spare=rm, progress=lambda s: print(s, flush=True))
+    if res['verdict'] == 'UNMEASURED':
+        print('\n'.join(lines(res)))
+        return 0
+    hz = None
+    if a.rzx and a.verified is not None:
+        from .simrun import rzx_frames
+        hz = horizon_line(a.verified, rzx_frames(a.rzx)[0])
+    print('\n'.join(lines(res, hz)))
+    if a.json:
+        import json
+        with open(a.json, 'w', encoding='utf-8') as f:
+            json.dump(res, f, default=str, indent=0)
+    return {'PASS': 0, 'FAULT': 1, 'PARK': 2}[res['verdict']]
+
+
+if __name__ == '__main__':
+    sys.exit(main())

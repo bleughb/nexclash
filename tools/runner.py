@@ -2085,6 +2085,7 @@ def b2(ctx):
         Step(DRY_STEP + ', on that build', fn=lambda c: _b2_dry(c, build=True)),
         Step('pace report (a report, never a fail): passes in the same frames, original against converted, CPU speed switches counted; '
              'with a deficit a correction plan (FOLDER/pace/PACE.txt)', fn=_b2_pace),
+        Step(DIVERGENCE_STEP, fn=_b2_divergence),
     ] + ([Step('pace in the emulator meter when the simulator could not measure (the default for 128K, a DMA build; bulk: those '
                 'too): `python -m nexclash.pace` on the sprite build, $NEXCLASH_JNEXT and $NEXCLASH_JNEXT_CARD (a report, never a '
                 'fail; FOLDER/pace/emulator.json, measured again only for another build: a run without the emulator is not kept)',
@@ -2201,6 +2202,104 @@ def _b2_pace(ctx, report=None):
     print('\n'.join(lines))
     _speed_flag(ctx, worst, 'simulator')
     return None
+
+
+DIVERGENCE_STEP = ('divergence check (nexclash/divergence.py): original and build stop at every pass and compare game state; a '
+                   'divergence is replayed on the original with the build\'s interrupt points and inputs: timing re-syncs and goes on, a '
+                   'hook side effect fails, an unproven one parks; pace over the strict windows replaces the free-run ratio '
+                   '(FOLDER/pace/DIVERGENCE.txt)')
+
+
+def _b2_divergence(ctx, check=None):
+    """The divergence check on the sprite build with the pace inputs. A timing-only divergence is never a fault: the strict-window
+    pace goes into pace.json (`worst`; the free-run ratio stays as `free`; also on a park, the windows being strict). A hook side effect is a counted Fault; an unproven
+    divergence parks in bulk (FOLDER/QUESTIONS.md, with its evidence) and fails uncounted in single mode. Also prints the B2
+    verify horizon (frames verified against the recording's)."""
+    if ctx.get('preview') or _is128(ctx):
+        return None
+    sprites, plain = _out_nexes(ctx['rundir'])
+    nexes = sprites or plain
+    if not nexes:
+        return None
+    start, keys, at = _pace_inputs(ctx)
+    out = os.path.join(ctx['rundir'], 'pace', 'DIVERGENCE.txt')
+    try:
+        sys.path.insert(0, ROOT)
+        from nexclash import divergence, pacerun
+        at = pacerun.addr(at) if at else bulkmode.pace_pass(ctx['rundir'])
+    except ValueError as e:
+        print('Divergence: not run: `Pace pass`: %s' % e)
+        return None
+    if at is None:
+        print('Divergence: not run: no pass address (`- Pace pass: 0xADDR` in the notes)')
+        return None
+    hz = None
+    try:
+        rzx = ctx['run'].get('rzx')
+        hz = divergence.horizon_line(B2_VERIFY_FRAMES, simrun_frames(rzx)) if rzx and os.path.exists(rzx) else None
+    except Exception:           # noqa: BLE001 - the horizon is a printed line only
+        hz = None
+    head = '# divergence inputs: build %s; start %s; keys %s; pass 0x%04X' % (os.path.basename(nexes[0]), start or '-', keys or '-', at)
+    res = None
+    if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(nexes[0]):
+        kept = open(out, encoding='utf-8').read().rstrip().split('\n')
+        if kept[0] == head:
+            lines = kept[1:]
+            try:
+                res = json.load(open(os.path.join(os.path.dirname(out), 'divergence.json'), encoding='utf-8'))
+            except (OSError, ValueError):
+                res = None
+    if res is None:
+        try:
+            res = (check or divergence.run)(build_snapshot(ctx), nexes[0], at, start, keys.split(',') if keys else None)
+        except pacerun.Refused as e:
+            print('Divergence: not run: %s' % e)
+            return None
+        lines = divergence.lines(res, hz)
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with open(out, 'w', encoding='utf-8') as f:
+            f.write('\n'.join([head] + lines) + '\n')
+        with open(os.path.join(os.path.dirname(out), 'divergence.json'), 'w', encoding='utf-8') as f:
+            json.dump(res, f, default=str)
+    print('\n'.join(lines))
+    timing = [d for d in res.get('divergences', ()) if d.get('cls') == divergence.TIMING]
+    if res.get('verdict') in ('PASS', 'PARK') and timing and res.get('ratio') is not None:     # windows from equal state: valid either way
+        pj = os.path.join(ctx['rundir'], 'pace', 'pace.json')
+        try:
+            pace = json.load(open(pj, encoding='utf-8'))
+        except (OSError, ValueError):
+            pace = {}
+        if pace.get('worst') != res['ratio']:
+            pace['free'] = pace.get('free', pace.get('worst'))
+            pace['worst'] = res['ratio']
+            pace['source'] = 'strict windows (divergence check)'
+            os.makedirs(os.path.dirname(pj), exist_ok=True)
+            with open(pj, 'w', encoding='utf-8') as f:
+                json.dump(pace, f)
+        ctx['pace_worst'] = res['ratio']
+        _speed_flag(ctx, res['ratio'], 'simulator, strict windows')
+    bad = [d for d in res.get('divergences', ()) if d.get('cls') != divergence.TIMING]
+    if res.get('verdict') == 'FAULT':
+        d = next(d for d in bad if d.get('cls') == divergence.FAULT)
+        return Fault('divergence: hook side effect at pass %s, frame %s: %s (FOLDER/pace/DIVERGENCE.txt)' % (d.get('pass'), d.get('frame'),
+                                                                                                         d.get('why')))
+    if res.get('verdict') == 'PARK':
+        d = bad[0]
+        q = ('divergence at pass %s, frame %s not proven timing or fault: %s; evidence %s (FOLDER/pace/DIVERGENCE.txt)'
+             % (d.get('pass'), d.get('frame'), d.get('why'), d.get('evidence') or '-'))
+        if _bulk(ctx) is not None:
+            _park_question(ctx, [q])
+        return q
+    return None
+
+
+B2_VERIFY_FRAMES = 20000         # the longest B2 quick verify (the steps above); B3's full verify covers the whole recording
+
+
+def simrun_frames(rzx):
+    sys.path.insert(0, ROOT)
+    from nexclash.simrun import rzx_frames
+    return rzx_frames(rzx)[0]
 
 
 def _b2_look(ctx, make=None):
@@ -2370,7 +2469,12 @@ def _b2_pace_fix(ctx):
         pace, source = bulkmode.emu_read(ctx['rundir'])[0], 'emulator'
     sprites, _ = _out_nexes(ctx['rundir'])
     run = ctx['run']
-    state, verdict, n = bulkmode.pace_fix(run.get('pace_fix'), bulkmode._md5(sprites[0]) if sprites else None, pace)
+    try:
+        jl = open(os.path.join(ctx['rundir'], 'journal.jsonl'), encoding='utf-8').read().splitlines()
+    except OSError:
+        jl = []
+    state, verdict, n = bulkmode.pace_fix(run.get('pace_fix'), bulkmode._md5(sprites[0]) if sprites else None, pace,
+                                          earlier=bulkmode.earlier_speed_builds(jl, ctx.get('stage') or 'B2'))
     if state != run.get('pace_fix'):
         run['pace_fix'] = state
         save(ctx['rundir'], run)
@@ -5445,6 +5549,30 @@ def selfcheck_path():
             _b2_pace(lk, fake_pace)
         want(len(pc_calls) == 3 and 'Correction plan' in so.getvalue() and '# pace inputs' not in so.getvalue(),
              'B2 pace: an unchanged build was measured again')
+        # B2 divergence: timing only -> the strict-window pace replaces the free-run ratio; a hook side effect -> a counted Fault
+        def fake_div(verdict, cls, ratio):
+            def f(z80, nex, at, start, keys):
+                return {'passes': 9, 'frames_o': 1500, 'frames_c': 1500, 'own': 3, 'ratio': ratio, 'recur': [], 'verdict': verdict,
+                        'divergences': [{'pass': 4, 'frame': 916, 'cls': cls, 'why': 'test', 'byte': '0x9000', 'registers': []}]}
+            return f
+        dv = os.path.join(t, 'F', 'pace', 'DIVERGENCE.txt')
+        json.dump({'head': 'x', 'worst': 0.9, 'pass': 0x8123}, open(os.path.join(t, 'F', 'pace', 'pace.json'), 'w'))
+        with contextlib.redirect_stdout(io.StringIO()):
+            got = _b2_divergence(lk, fake_div('PASS', 'timing', 0.99))
+        pj = json.load(open(os.path.join(t, 'F', 'pace', 'pace.json')))
+        want(got is None and pj['worst'] == 0.99 and pj['free'] == 0.9 and lk['pace_worst'] == 0.99,
+             'B2 divergence: a timing-only divergence did not put the strict-window pace in pace.json (%r, %r)' % (got, pj))
+        os.remove(dv)
+        with contextlib.redirect_stdout(io.StringIO()):
+            got = _b2_divergence(lk, fake_div('FAULT', 'hook side effect', 0.99))
+        want(isinstance(got, Fault) and 'hook side effect' in got and 'frame 916' in got, 'B2 divergence: a hook side effect was not a '
+             'counted fault (%r)' % (got,))
+        os.remove(dv)
+        with contextlib.redirect_stdout(io.StringIO()):
+            got = _b2_divergence(lk, fake_div('PARK', 'unknown', None))
+        want(got and not isinstance(got, Fault) and 'not proven' in got, 'B2 divergence: an unproven divergence did not stop uncounted '
+             '(single mode) (%r)' % (got,))
+        os.remove(dv)
         want('mkrecord' in (need(_need_record, dict(ctx, rundir=ctx['rundir'])) or ''), 'B2: no record did not name mkrecord.py')
         import mkrecord                                     # its example SPEC is complete: record() builds from it, the docstring's fields are in it
         ex = json.loads(mkrecord.example('zed'))
@@ -5895,6 +6023,8 @@ def main(argv=None, stages=None):
             r.append('looksbs selfcheck')
         from nexclash import pacerun
         r += pacerun.selfcheck()            # the pace simulator and its report (B2 pace step)
+        from nexclash import divergence
+        r += divergence.selfcheck()         # test the tests: a time-only build passes, each hook fault fails as one (B2 divergence step)
         from nexclash import controls, discover
         r += controls.selfcheck() + discover.selfcheck()   # controls as data (kb entry `controls`) and the machine player's key effects
         from nexclash import survey
