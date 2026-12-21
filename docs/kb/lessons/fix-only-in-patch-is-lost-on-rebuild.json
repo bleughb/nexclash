@@ -18,6 +18,11 @@
    "game": "games/wanted_monty_mole.md",
    "text": "2026-12-21: the 1.1 player fix (ink 0 for the yard player) was in the shipped patch only; main still built 1.0. Recovered into the engine; the sprite build now equals the 1.1 patch's byte for byte and re-verified.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/darkman.md",
+   "text": "2026-12-21: Darkman's shipped 1.1 (fix-off tape start) and 1.2 (street overlay) were recovered into the engine; the rebuilt sprite build equals the shipped 1.2 byte for byte. The 1.1 fix left the fix-on build unchanged, so only the packaged tape table showed it was missing.",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",
