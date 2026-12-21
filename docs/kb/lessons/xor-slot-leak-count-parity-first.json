@@ -8,6 +8,12 @@
    "game": "sessions",
    "text": "A bulk run: no non-XOR pixel write lands inside an open figure over the whole recording; the peak is 24 open figures; 304 of the first 9,219 toggles come from interrupts inside another hook's span.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/b_c_bill.md",
+   "text": "B1 blamed other pixel writers for a full XOR figure table; a parity count on the original found no wipe over the whole recording; the causes were skipped plots from interrupts inside another hook's span, a table below the peak of 24 open figures, and an entry with no shape.",
+   "quote": "a parity count on the original found no wipe over the whole recording",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

@@ -1,0 +1,253 @@
+{
+ "name": "b_c_bill",
+ "game": "B.C. Bill (48K)",
+ "doc": "b_c_bill.md",
+ "engine": "b_c_bill",
+ "reference": "b_c_bill",
+ "inputs": {
+  "snapshot": {
+   "name": "b_c_bill.z80",
+   "md5": "68d24f06b5700d3d87ae785529aacb8c",
+   "path": "b_c_bill/b_c_bill.z80",
+   "note": "the recording's own starting snapshot, as given to the runner (init --snapshot)"
+  },
+  "recordings": [
+   {
+    "name": "b_c_bill.rzx",
+    "md5": "07073776ce3a23675658847b04f961f3",
+    "path": "b_c_bill/b_c_bill.rzx",
+    "role": "verify: a person's play from the weapon choice through several screens (45,289 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "b_c_bill"
+ ],
+ "own_modules": [
+  "b_c_bill"
+ ],
+ "data": [
+  "asm/b_c_bill_hooks.asm",
+  "docs/profiles/b_c_bill.json",
+  "docs/sites/b_c_bill.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_vread.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "b_c_bill.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto: at every hook site the original and the patched code from the same replay state (registers, memory, ULA and hidden-copy colour writes, interrupt state, speed, slot 0); after each figure toggle the slot's sprites against the plot's image and the hidden cell's colour, plots inside another hook's span included; every frame the hidden copy against the original's colours; the virtual read's table; unit sweeps at four speeds; the painter, walker, figure and attribute-mirror hooks set 28 MHz; eleven negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "b_c_bill.nex",
+   "md5": "caa254b7d7bdfc0606536efb6b51ff2f"
+  },
+  "sprites": {
+   "file": "b_c_bill_sprites.nex",
+   "md5": "6f8f96282a6e9a566127f344ccc9e1e1"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "B.C. Bill (48K)",
+  "engine_col": "b_c_bill (b_c_bill.md)",
+  "build": "b_c_bill_sprites.nex (every XOR figure a sprite in the painter's colour over the unchanged screen; room colours kept)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "B3: the full replay, then a hardware round."
+ },
+ "checks": [
+  "asm2profile:b_c_bill"
+ ],
+ "techniques": [
+  {
+   "application": "b_c_bill.figures",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 1,
+   "target": "the XOR figure plots from the interrupt queue: each figure 2 or 6 sprites over the unchanged ULA bitmap",
+   "phases": []
+  },
+  {
+   "application": "b_c_bill.walker",
+   "id": "patch.virtual-read",
+   "revision": 1,
+   "target": "the random routine's walking read sees the original's bytes (hidden colour copy, patched bytes, alt ROM)",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/b_c_bill.md#b2-hook-speed-rewrite"
+   ],
+   "coverage": "the recording, every frame",
+   "result": "hooks at 28 MHz (painter, walker, figure, attribute mirror); pace (simulator) 0.84 no keys, 0.86 with keys, below the 0.95 minimum: busy T a pass +5,744 over the original (painter 2,564, RLE stores 1,359, figure 1,242); owed: fewer hook calls (games/b_c_bill.md)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/b_c_bill.md#b2-full-verifier"
+   ],
+   "coverage": "every reader of the colour file",
+   "result": "the walking read sees the original's colours through the hidden copy; no other reader sees a painted cell"
+  },
+  "decision": "figures as sprites over the unchanged screen, painter into a hidden copy, virtual read",
+  "next_experiment": "hardware: the figures show in the painter's colours, exit 0"
+ },
+ "results": [
+  {
+   "application": "b_c_bill.figures",
+   "check": "the sprite layer against the plot model at every toggle; the hidden copy against the original's colours every frame",
+   "scope": "the recording",
+   "evidence": "games/b_c_bill.md#b2-full-verifier",
+   "status": "pass",
+   "build": "306ffc25"
+  }
+ ],
+ "verified": {
+  "deps": {
+   "asm/b_c_bill_hooks.asm": "37401b05a75ac299",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/lib/hlib_vread.asm": "2768ece995fafbae",
+   "docs/profiles/b_c_bill.json": "837f724347e0ab6d",
+   "docs/sites/b_c_bill.json": "af34b5047633b35e",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/b_c_bill.py": "f1f8b2ab96b36b4d",
+   "nexclash/build.py": "590bdda8a160a46b",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "adcd783028da2f12",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "d0e4553db53686c1",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "43209b78ad3c6253",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "9e076eeaed9a5fee",
+   "proof": "a52731a003331f8b",
+   "rom": "sinclair",
+   "dispatch": "2133fdc86bc43a86"
+  },
+  "date": "2026-12-21",
+  "accepted": "b_c_bill",
+  "via": "registered",
+  "visible_colour": {
+   "method": "every frame, each ULA colour cell against the background (the original's colours without the painter's writes)",
+   "checked": 30846720,
+   "figure": 0,
+   "original": 4777028
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/b_c_bill_hooks.asm": "37401b05a75ac299",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/lib/hlib_vread.asm": "2768ece995fafbae",
+   "docs/profiles/b_c_bill.json": "837f724347e0ab6d",
+   "docs/sites/b_c_bill.json": "af34b5047633b35e",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/b_c_bill.py": "f1f8b2ab96b36b4d",
+   "nexclash/build.py": "590bdda8a160a46b",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nextboot.py": "c8bf91b5a8e9add9",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "adcd783028da2f12",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "d0e4553db53686c1",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "43209b78ad3c6253",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "9e076eeaed9a5fee",
+   "proof": "a52731a003331f8b",
+   "rom": "sinclair",
+   "dispatch": "2133fdc86bc43a86"
+  },
+  "date": "2026-12-21",
+  "accepted": "b_c_bill",
+  "via": "registered"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "beta release after B2"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": "2026-12-21",
+    "build": "6f8f96282a6e9a566127f344ccc9e1e1",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "beta release after B2"
+    }
+   }
+  ]
+ }
+}

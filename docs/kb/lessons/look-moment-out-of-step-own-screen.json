@@ -1,0 +1,31 @@
+{
+ "id": "lesson.look-moment-out-of-step-own-screen",
+ "kind": "pitfall",
+ "claim": "After a game-flow shift, pass-count look moments fall out of step: a sprite where the original shows no figure is no left-over when the build's own screen has its game's figure ink under it. A stale sprite has none.",
+ "limit": "Needs a build that still draws its figures on the ULA under the sprites; one that skips that drawing is judged against the original as before.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-21: original frame 1601 against build frame 1841 after a random-in-wait-loop shift; the flagged figure covered 1.00 of the build's own figure ink and 0.00 of the original's.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "look",
+  "moment",
+  "left behind",
+  "timing",
+  "random",
+  "out of step"
+ ],
+ "enforced_by": [
+  "tools/bulkmode.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

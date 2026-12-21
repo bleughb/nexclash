@@ -8,6 +8,12 @@
    "text": "Limiter that only waits cannot repay a debt larger than its window: 240 lines a blit against 560 of hooks.",
    "quote": "A limiter that only waits cannot repay a debt larger than its window. Check its capacity against the worst update: here 240 lines a blit against 560 of hooks.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/b_c_bill.md",
+   "text": "Every hook adds to the pace debt; the debt reached its cap and the windows never waited, so the pace stayed at the raw cost.",
+   "quote": "the debt reached its cap and the windows never waited; the pace stayed at the raw cost (0.85)",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
