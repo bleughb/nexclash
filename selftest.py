@@ -1973,6 +1973,12 @@ def tools_check(src, ci=False):
           'the figure under a box and the one that draws it upright in a turned world fail, the turning table writer found '
           'UNPROVEN and run through its room routine%s' % ('OK' if not hdb else 'FAIL', '' if not hdb else ' (%s)' % hdb[:3]))
     bad = list(bad) + hdb
+    from nexclash import figkit as _fk
+    fkb = _fk.selfcheck()
+    print('%-4s tools: figkit contract tests T1-T9 on a made-up game: a model figure kit passes each (hide, depth, solid, '
+          'clip, outline, set-up, upload, R/IFF, cost) and each negative fails; hookdiff agrees on clip and set-up%s' % (
+              'OK' if not fkb else 'FAIL', '' if not fkb else ' (%s)' % fkb[:3]))
+    bad = list(bad) + fkb
     from nexclash import survey as _survey
     hb = _survey.selfcheck()
     print('%-4s tools: survey on a snapshot from hardware it cannot model (Pentagon, +3) or a cut-short one: a one-line '
