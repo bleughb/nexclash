@@ -1,14 +1,14 @@
 ﻿# Ms. Pac-Man (128K, maze chase arcade port, Atarisoft)
 
 ## Next session
-Stage: A1 (the design) written 2026-12-22 (bulk, standing answers); B1 (the build) is next. Inputs: ms_pac_man.z80 sha256 8fff4b5ff51c, ms_pac_man.rzx sha256 c08287373038, 16519 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage A1).
+Stage: B1 (hooks and a booting build) passed 2026-12-22 (bulk, standing answers); B2 (the full verifier) is next. Inputs: ms_pac_man.z80 sha256 8fff4b5ff51c, ms_pac_man.rzx sha256 c08287373038, 16519 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
 ## Snapshot and start (0b)
 128K; PC 56940 (0xDE6C); IM 1, DI, I = 0x3F; up to 48 bytes below the interrupted SP; border 0. Plain: ms_pac_man.nex: tail at 0x5B00 (printer buffer never used by the game); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
 
 ## Suitability and coverage (stage 0)
 Moving figures: yes (survey: pixel memory redrawn through 92% of the frames analysed; figure plotters 0xBC79/0xBC41/0xBC3B). GATE: CHECK - 2 CALL sites to screen writers never reached by the person's recording; 1 reached by the machine search (aim.rzx), 1 open below. The recording is a person's play (33812 frames, first 15000 surveyed).
-- Open call 47084 -> 46992 (0xB7EC -> 0xB790): none. the survey reads main loop (attribution blurred) from a code signature (read the code), 184320 pixel / 22080 attribute bytes; machine search: 1001674 frames explored from 5 start(s) (the snapshot; ms_pac_man.rzx frame 13398; ms_pac_man.rzx frame 14598; ms_pac_man.rzx frame 14873; ms_pac_man.rzx frame 14999); nearest code run: 4 bytes away at 47088 (0xB7F0); prompts answered: 23. Disposition: not yet (stage B1)
+- Open call 47084 -> 46992 (0xB7EC -> 0xB790): none. the survey reads main loop (attribution blurred) from a code signature (read the code), 184320 pixel / 22080 attribute bytes; machine search: 1001674 frames explored from 5 start(s) (the snapshot; ms_pac_man.rzx frame 13398; ms_pac_man.rzx frame 14598; ms_pac_man.rzx frame 14873; ms_pac_man.rzx frame 14999); nearest code run: 4 bytes away at 47088 (0xB7F0); prompts answered: 23. Disposition: entry: the hook e_maze sits at the routine entry 0xB790 (sites local.maze.build, JP e_maze, every figure sprite off, then the displaced LD HL,0x6500) and this caller passes the same argument as the three reached ones, the maze map in DE: `0xB7E9 LD DE,0x9200` / `0xB7EC CALL 0xB790` / `0xB7EF RET`, as `0xB7E2 LD DE,0x8C00` / `0xB7E5 CALL 0xB790` / `0xB7E8 RET` (reached); 0xB790 reads only DE (the map) and draws the same way for any map, so the fourth maze takes the same hide and the same figure commit (sites local.maze.fourth)
 - Machine-played calls: 1 (recording: aim.rzx, played_by machine; listed in survey/open_calls.json; a person's recording upgrades them)
 - Decision: suitable
 
@@ -36,6 +36,7 @@ Moving figures: yes (survey: pixel memory redrawn through 92% of the frames anal
 - Colours: each sprite takes its figure's own colour attribute (IX+9), the ink the plotter paints into the figure's cells (0xBC62 LD (IY+32),A, 0xC1DB LD (IY+0),A): what the original shows on screen at that moment (a ghost's frightened colour included); where a figure type changes colour, its most common on-screen colour (standing answer). The 16 original colours only.
 - Defaults for this game: 1 every figure a sprite, solid inside its shape, from the one plotter 0xBC79 and its only caller 0xB5D8; 2 the maze (0xB790), dots, text, score and HUD (0xC67F, 0xDE58) stay on the ULA; 3 depth: the draw order of the loop (record 0xB3A0 first, 0xB300 last), later on top; 4 colour as above; 5 sprites off in the title, attract, pause and between-level screens.
 - Figure outline: none: no mask exists (OR plotter, 0xBC4E OR (HL)); the bulk look measures contrast.
+- Hooks (B1): e_draw (JP at local.draw.tail 0xB5E6): DJNZ back to 0xB5D2 while figures are left, R handed back (delta 5); after the last figure it maps the state page, switches to 28 MHz, writes each active record (IX+6 not 0, flags (IX+23) and 0x14 not 4) as sprite 2n (graphic columns 0-1) and 2n+1 (column 2 when IX+24 is not 0), 4-bit patterns in the bank not shown, palette offset ink + 8 * bright of IX+9, place X = 32 + 8 * column, Y = 32 + line from IX+18/19; then LD B,6 and JP 0xB5EA (R delta 7). e_maze (JP at 0xB790) and e_alt (JP at bank0:0xD452, the handler's mode-not-0 path) hide sprites 0-11, R delta 17. Hook cost (verify, 3.5 MHz T): commit 3,036 extra, loop-back 88, maze hide 890; extra a frame mean 2,665, worst 5,119.
 - Design asks: colour differs, unconvertible
 - Unconvertible: the fourth maze (open call 0xB7EC) is unproven by the recording; anything the hooks cannot convert stays as the original and is listed (standing answer).
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
@@ -44,6 +45,11 @@ Moving figures: yes (survey: pixel memory redrawn through 92% of the frames anal
 - [none: no approach failed in this stage] failed: the survey, machine search and notes all ran once without retry.
 - [local: the snapshot's IM 1 hides an IM 2 game frame] worked: (A1) the A0 snapshot sits at the title in IM 1 with I=0x3F, but the toolkit's isr report over the whole recording shows play in an IM 2 handler at 0xB5B5 (I=0xB4, set by 0xB614) that runs the whole frame with DI, draw loop before the R-reading moves; the commit hook site and the R risk come from that order. Warning sign: a survey plotter called from the ISR path while the snapshot says IM 1.
 - [none: nothing new worked beyond the standard flow] worked: the standard survey plus machine aim ran through; the recording was a person's first 15000 frames.
+- [local: an R-preserving loop-tail hook with only A free] worked: (B1) the commit hook sits on the draw loop's DJNZ, so it runs every iteration; the loop-back path reads R into A, corrects it by a bit-7-keeping SUB (P/V set: 0x80-based wrap, put bit 7 back; carry: 0-based wrap, clear it), writes it back and POPs AF, so registers, flags and R match the DJNZ exactly: verify IDENTICAL incl. R over 7,660 loop-backs and 1,532 commits; cost 88 T a pass. Warning sign: a commit site inside a loop whose only free register is A.
+- [kb lesson.128k-addresses-name-their-bank: evidence extended, a 64K view needs banks] failed: (B1) the first `check` attempt crashed in apply: the engine's 64K view for T.check (copied from a 128K model engine) had no `banks`, so the sites at bank0:0xD452 (needed: 0xC000+ in a 128K table) read as empty and the dump was refused; one counted attempt. worked: the view carries `banks` [5, 2, 0] from the flat RAM. Warning sign: a first banked site in a 128K table.
+- [local: run auto yourself before the counted check] failed: (B1) the check's auto step is a counted attempt, a crash there spends it; running `nexclash.py auto ... --quick 2000 --nex -o <clean scratch>` first would have caught the missing banks for free.
+- [local: fixed M1 counts in hide hooks] worked: (B1) the hide hooks keep a fixed M1 count with HLIB_IFF_FIXED_R and a two-M1 EI tail (JP PE / JR or EI), so one delta (17) fits both sites and both IFF states; hide cases pass at all four speeds.
+- [local: the ULA erase of a later figure] observed: (B1) 311 record pixels in 2,500 frames are missing on the ULA because a later figure's erase (CPL / AND of its old graphic) clears an overlap; the sprite keeps them: compare sprites with the records, and the records with the screen only as a report.
 
 ## Friction
 - reuse: [none: no earlier work reused beyond the toolkit commands]
@@ -51,13 +57,18 @@ Moving figures: yes (survey: pixel memory redrawn through 92% of the frames anal
 - environment: [none: no workaround needed]
 - hand-rolled: [none: no command done by hand]
 - scratch: [none: no scratch scripts written]
+- retries: [local: engine view without banks] B1: one counted attempt lost to a crash in the engine's own apply (the 64K view had no banks for a bank-0 site); fixed in the engine.
+- scratch: [local: B1 probes kept out of the repo] B1 used three scratch replay probes (ROM use over the whole recording: no PC below 0x4000; a short verify; the records whose pixels the screen lacks).
 
 ## Technique use
-- [none: no card or probe used this stage]
+- patch.preserve-r: used: B1, R handed back at all three hooks (HLIB_IFF_FIXED_R in the hide hooks, own bit-7 SUB in the commit hook); verify IDENTICAL incl. R, negative 'R not handed back' caught.
+- patch.display-atomic-switch: used: B1, two pattern banks (0 / 16) alternate per commit, patterns written to the bank not shown, then the attributes; a pattern cache per bank (key graphic + third-column flag), negative 'stale pattern cache' caught.
 
 ## Lesson use
-- [none: no shared lesson read beyond the survey list]
+- lesson.7ffd-write-maps-rom-over-slot-1: used: read (B1 page); the game never writes 0x7FFD (paging locked, 0x30), so the alt ROM image at slot 1 and the state page at slot 0 inside the DI handler stay mapped.
+- lesson.nextreg-select-shared-state: used: read (B1 page); the hide hooks hold interrupts off around their NextReg pairs (the maze builder may run with interrupts on).
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage A1 (design: one commit hook at 0xB5E6 after the draw loop, sprites from the 6 figure records, ULA kept, preserve R).
+- 2026-12-22 stage B1 (build: e_draw commit at 0xB5E6, hide hooks at 0xB790 and bank0:0xD452; plain + sprite .nex boot OK; verify IDENTICAL over 2000 frames; visible colour check fails by the design's kept attribute stores, named in RESUME.md for B2).
