@@ -46,7 +46,11 @@ INTERIORS = tuple(a + k for a in SITES for k in (1, 2))
 # all but R (15), T, MEMPTR: the game's one LD A,R is the tape loader's border colour (games/nether_earth.md)
 CMP = [i for i in list(range(0, 24)) + [26, 27] if i != 15]
 INT_LINE, NLINES, GUARD = 248, 312, 44     # not-address: the hooks' interrupt line, lines a frame, the 28 MHz copy's guard
-NO_OUTLINE = b'\xAF\x00'                  # XOR A / NOP at do_pair.neg_ol: paper pixels see-through (no mask surround)
+NO_OUTLINE = b'\xAF\x00'                  # XOR A / NOP at g_add.neg_ol: paper pixels see-through (no mask surround)
+SCR_PAGE = 25                   # not-address: the scratch page (bank 12's second half) the hooks map at MMU slot 2
+SCR = 0x4000                    # not-address: slot 2's address
+PAGE_CODE = 0x5C00              # not-address: the page code's address at slot 2 (scratch offset 0x1C00)
+GAME_MMU2 = 10                  # not-address: slot 2's page in the game's 48K mapping
 
 
 def _profile_path():
@@ -71,6 +75,12 @@ class Patch:
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         self.rom_code = bytes.fromhex(h['rom'])
         self.stub_extra = bytes.fromhex(h['setup'])
+        self.page_code = bytes.fromhex(h['page'])
+        if PAGE_CODE + len(self.page_code) > SCR + 0x2000:
+            raise ValueError('scratch page code too long')
+        scr = bytearray(0x2000)
+        scr[PAGE_CODE - SCR:PAGE_CODE - SCR + len(self.page_code)] = self.page_code
+        self.scratch = bytes(scr)                # page 25 at load: the code, the rest zero (no group open, no cells)
         self.setup_call = SETUP_ORG
         self.hook_page_data = b''
         self.uses_printer_buffer = True
@@ -92,7 +102,7 @@ class Patch:
         self.extra_banks = {}
 
     def banks(self):
-        return {12: self.page + bytes(8192)}
+        return {12: self.page + self.scratch}
 
     def apply(self, snap):
         if snap.is128:
@@ -130,7 +140,7 @@ def build(z80, out, name, say=print):
     bad2 += check(spr, z80, patch, (conv[1], conv[1] + len(conv[2])), nexload=True)
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
     # the NXC option 'No figure outlines' (nexclash/figoutline): the same hooks with the mask surround left see-through
-    nol = _with(patch, {'do_pair.neg_ol': NO_OUTLINE})
+    nol = _with(patch, {'g_add.neg_ol': NO_OUTLINE})
     nofile = os.path.join(out, name + '_nooutline.nex')
     conv = zt.convert(z80, nofile, TAIL_ADDR, True, quiet=True, patch=nol, keep_printer_buffer=True)
     bad3 = check(nofile, z80, nol, (conv[1], conv[1] + len(conv[2])))
@@ -156,6 +166,23 @@ def _nm():
     from skoolkit.simulator import Simulator
     nm = NextModel(Simulator(bytearray(65536), {}), speed=0)
     nm.nr[NR_USER] = 0
+    nm.nr[0x52] = GAME_MMU2
+    nm.scratch, nm.mapped, nm.expect = bytearray(0x2000), False, None
+    inner = nm.nextreg
+
+    def nextreg(reg, v):            # MMU slot 2: the scratch page in (SCR_PAGE) or the game's page back
+        if reg == 0x52:
+            want = v == SCR_PAGE
+            if want != nm.mapped:
+                m = nm.sim.memory
+                keep = bytes(m[SCR:SCR + 0x2000])
+                m[SCR:SCR + 0x2000] = nm.scratch
+                nm.scratch = bytearray(keep)
+                nm.mapped = want
+            elif v not in (SCR_PAGE, GAME_MMU2):
+                nm.c['slot 2 page unknown'] += 1
+        inner(reg, v)
+    nm.nextreg = nextreg
     return nm
 
 
@@ -209,7 +236,14 @@ def setup_machine(patch):
     sim.registers[12] = STUB_SP - 2
     _run(sim, STUB_RET, None, 200000)
     nm.set_speed(0)
+    nm.scratch = bytearray(patch.scratch)
+    nm.expect = _blank()
     return nm
+
+
+def _blank():
+    """The window as the sprite layer should show it: (kind 1 ink / 2 paper / 0 none, Spectrum colour) per pixel."""
+    return [bytearray(WIN * WIN), bytearray(WIN * WIN)]
 
 
 def _orig(mem, R, pc, stop, sp=None, buf=None):
@@ -250,6 +284,9 @@ def _patched(patch, alt, nm, mem, R, pc, stop, sp=None, speed=0, isr=None):
     t0, p0 = nm.now(), nm.c['pattern bytes']
     if not _run(sim, stop, sp, isr=isr):
         return None, None
+    if nm.mapped:
+        nm.c['slot 2 left on the scratch page'] += 1
+        nm.nextreg(0x52, GAME_MMU2)
     nm.cost = (nm.now() - t0, nm.c['pattern bytes'] - p0)      # (T at 3.5 MHz, pattern bytes) of this hook run
     return list(sim.registers), bytes(sim.memory)
 
@@ -402,19 +439,19 @@ def event(patch, alt, nm, pc, mem, R, c, speed=0):
             fl.append('figure pixels written to the buffer')
         n1 = nm.nr.get(NR_USER, 0)
         half = 64 if n1 & 0x80 else 0
-        made = range(half + (n0 & 0x7F), half + (n1 & 0x7F))
+        made = range(half + (n0 & 0x7F), half + (n1 & 0x7F))       # an earlier group's cells closed by this figure
         truth = figure_truth(mem, R, pc)
-        got, pal = sprite_pixels(nm, made)
-        kind = [0, 1] + [2] * 14                # pattern value -> 1 ink, 2 paper
-        wrong = [i for i in range(WIN * WIN) if truth[i] != kind[got[i]]]
-        wset = set(wrong)
         at = figure_colour(mem, truth)
         want = lambda v: (at >> 3 & 8) | (at & 7 if v == 1 else at >> 3 & 7)
-        cwrong = [i for i in range(WIN * WIN) if truth[i] and i not in wset and sprite_colour(got[i], pal[i]) != want(truth[i])]
-        if cwrong:
-            i = cwrong[0]
-            fl.append('figure colour differs: %d pixels, first at x %d y %d (rule %d, sprite %d)' % (
-                len(cwrong), i % WIN, i // WIN, want(truth[i]), sprite_colour(got[i], pal[i])))
+        ek, ec = nm.expect                      # the sprite layer at the next commit: this figure over the earlier ones
+        for i in range(WIN * WIN):
+            if truth[i]:
+                ek[i], ec[i] = truth[i], want(truth[i])
+        if any(nm.attrs[s][3] & 0x80 for s in made):
+            fl.append('figure made a sprite shown before the commit')
+        got = bytearray(1 if v == 1 else (2 + ((at >> 3) & 7) if v else 0) for v in truth)
+        pal = bytearray([at >> 3 & 8 | at & 7]) * (WIN * WIN)
+        wrong = []
         cells = set()
         for i in range(WIN * WIN):
             if truth[i]:
@@ -431,12 +468,6 @@ def event(patch, alt, nm, pc, mem, R, c, speed=0):
         c['figure pixels compared'] += sum(1 for v in truth if v)
         c['sprites made'] += len(made)
         c['max sprites a frame'] = max(c['max sprites a frame'], n1 & 0x7F)
-        if (n1 & 0x7F) == 64:
-            c['half full'] += 1
-        if wrong:
-            i = wrong[0]
-            fl.append('figure pixels differ: %d, first at x %d y %d (original %d, sprite %d)' % (
-                len(wrong), i % WIN, i // WIN, truth[i], got[i]))
     elif pc == COPYJUMP:
         sp = R[12]
         ret = mem[sp] | mem[(sp + 1) & 0xFFFF] << 8
@@ -466,11 +497,31 @@ def event(patch, alt, nm, pc, mem, R, c, speed=0):
         if diff:
             fl.append('commit memory differs at %s' % ['%04X' % a for a in diff[:6]])
         half = 64 if n0 & 0x80 else 0
-        want = set(range(half, half + (n0 & 0x7F)))
         shown = {s for s, a in enumerate(nm.attrs) if a[3] & 0x80}
-        if shown != want:
-            fl.append('commit shows %d sprites, %d made (%d extra, %d missing)' % (
-                len(shown), len(want), len(shown - want), len(want - shown)))
+        k = len(shown)
+        if shown != set(range(half, half + k)):
+            fl.append('commit shows %d sprites, not the hidden half\'s first %d' % (k, k))
+        c['sprites made'] += k - (n0 & 0x7F)
+        c['max sprites a frame'] = max(c['max sprites a frame'], k)
+        if k == 64:
+            c['half full'] += 1
+        # the sprite layer against every figure since the last commit, in order (later over earlier), and its colour
+        ek, ec = nm.expect
+        got, pal = sprite_pixels(nm, shown)
+        kind = [0, 1] + [2] * 14                # pattern value -> 1 ink, 2 paper
+        wrong = [i for i in range(WIN * WIN) if ek[i] != kind[got[i]]]
+        wset = set(wrong)
+        cwrong = [i for i in range(WIN * WIN) if ek[i] and i not in wset and sprite_colour(got[i], pal[i]) != ec[i]]
+        if wrong:
+            i = wrong[0]
+            fl.append('commit pixels differ: %d, first at x %d y %d (figures %d, sprites %d)' % (
+                len(wrong), i % WIN, i // WIN, ek[i], got[i]))
+        if cwrong:
+            i = cwrong[0]
+            fl.append('commit colour differs: %d pixels, first at x %d y %d (rule %d, sprite %d)' % (
+                len(cwrong), i % WIN, i // WIN, ec[i], sprite_colour(got[i], pal[i])))
+        c['commit pixels compared'] += sum(1 for v in ek if v)
+        nm.expect = _blank()
         if nm.nr.get(NR_USER, 0) != (0x80 if not half else 0):
             fl.append('commit left the user register at %02X' % nm.nr.get(NR_USER, 0))
         if not nm.nr.get(0x15, 0) & 1:
@@ -506,6 +557,9 @@ def event(patch, alt, nm, pc, mem, R, c, speed=0):
         c['clears checked'] += 1
     if nm.nr[7] & 3 != speed:
         fl.append('exit speed %d, entered at %d' % (nm.nr[7] & 3, speed))
+    for k in ('slot 2 left on the scratch page', 'slot 2 page unknown'):
+        if nm.c.pop(k, 0):
+            fl.append('hook ' + k)
     cost = getattr(nm, 'cost', None)
     if cost:
         n = HOOK_NAMES[pc]
@@ -568,7 +622,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         if pc == COPYJUMP:
             st['buf'] = mem[BUF:BUF_END]
         if collect and len(states[pc]) < collect:
-            states[pc].append((R, mem, dict(nm.nr), [list(a) for a in nm.attrs], bytes(nm.pattern)))
+            states[pc].append((R, mem, dict(nm.nr), [list(a) for a in nm.attrs], bytes(nm.pattern),
+                               bytes(nm.scratch), [bytes(x) for x in nm.expect]))
         for f in event(patch, alt, nm, pc, mem, R, c):
             fail(f.split(':')[0][:60], ('%04X' % pc, f[:160]))
 
@@ -583,11 +638,15 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 # unit cases and negative controls
 # ---------------------------------------------------------------------------------------------
 
-def _restore_nm(nm, nr, attrs, pattern):
+def _restore_nm(nm, nr, attrs, pattern, scratch=None, expect=None):
     nm.nr = dict(nr)
     nm.attrs = [list(a) for a in attrs]
     nm.pattern = bytearray(pattern)
     nm._shown = None
+    if scratch is not None:
+        nm.scratch = bytearray(scratch)
+        nm.mapped = False
+    nm.expect = [bytearray(x) for x in expect] if expect is not None else _blank()
 
 
 def unit_tests(patch, states):
@@ -603,21 +662,21 @@ def unit_tests(patch, states):
     u['palette case %s' % ('ok' if all(nm.palette.get(k) == v for k, v in want.items()) else 'FAIL!')] += 1
     for pc in [p for p in FIGS if p in first]:         # the colour rule on made-up cells: mixed kinds, black, bright, flash
         for pat in ((0x70, 0x41, 0x00, 0x71), (0x00, 0x00, 0x00, 0x00), (0x0E, 0xB9, 0x47, 0x0E)):
-            R, mem, nr, attrs, pc_pat = first[pc]
+            R, mem, nr, attrs, pc_pat, scr, exp = first[pc]
             m = bytearray(mem)
             for r in range(24):
                 for col in range(32):
                     m[ATTR + r * 32 + col] = pat[(r + col) % 4]
-            _restore_nm(nm, nr, attrs, pc_pat)
+            _restore_nm(nm, nr, attrs, pc_pat, scr, exp)
             fl = event(patch, alt, nm, pc, bytes(m), R, collections.Counter())
             u['colour rule case %s' % ('FAIL!' if fl else 'ok')] += 1
 
     def run(pc, k):
-        R, mem, nr, attrs, pat = first[pc]
-        _restore_nm(nm, nr, attrs, pat)
+        R, mem, nr, attrs, pat, scr, exp = first[pc]
+        _restore_nm(nm, nr, attrs, pat, scr, exp)
         cc = collections.Counter()
         fl = event(patch, alt, nm, pc, mem, R, cc, speed=k)
-        return nm.nr[7] & 3, (tuple(fl), tuple(tuple(a) for a in nm.attrs), bytes(nm.pattern))
+        return nm.nr[7] & 3, (tuple(fl), tuple(tuple(a) for a in nm.attrs), bytes(nm.pattern), bytes(nm.scratch))
     cm, rows = every_site(sorted(first), run)
     for r in rows:
         u['clock case ok' if r['ok'] else 'clock case FAIL!'] += 1
@@ -625,14 +684,14 @@ def unit_tests(patch, states):
         if k.endswith('!'):
             u['clock: ' + k[:-1] + ' FAIL!'] += v
     for pc in sorted(first):
-        R, mem, nr, attrs, pat = first[pc]
-        _restore_nm(nm, nr, attrs, pat)
+        R, mem, nr, attrs, pat, scr, exp = first[pc]
+        _restore_nm(nm, nr, attrs, pat, scr, exp)
         fl = event(patch, alt, nm, pc, mem, R, collections.Counter())
         u['site %04X case %s' % (pc, 'FAIL!' if fl else 'ok')] += 1
     if COPYJUMP in first:                       # the copy's speed by the video line: near the interrupt and away from it
         for line, want in ((INT_LINE - 20, 'near'), (INT_LINE - GUARD + 4, 'near'), (100, 'far'), (INT_LINE + 10, 'far')):
-            R, mem, nr, attrs, pat = first[COPYJUMP]
-            _restore_nm(nm, nr, attrs, pat)
+            R, mem, nr, attrs, pat, scr, exp = first[COPYJUMP]
+            _restore_nm(nm, nr, attrs, pat, scr, exp)
             nm.frozen = line                        # the line counter held at this line
             cc = collections.Counter()
             fl = event(patch, alt, nm, COPYJUMP, mem, R, cc)
@@ -640,17 +699,36 @@ def unit_tests(patch, states):
             got = 'fast' if cc['commit copies at 28 MHz'] else 'near'
             ok = not fl and (got == 'near') == (want == 'near')
             u['copy speed case %s' % ('ok' if ok else 'FAIL!')] += 1
-    for pc in [p for p in FIGS if p in first]:
-        R, mem, nr, attrs, pat = first[pc]
+    for pc in [p for p in FIGS if p in first and COPYJUMP in first]:
+        # a figure into a half with one sprite free, then the commit: its group's cells past the 64th are left out
+        R, mem, nr, attrs, pat, scr, exp = first[pc]
         nr = dict(nr)
         nr[NR_USER] = (nr.get(NR_USER, 0) & 0x80) | 63
-        _restore_nm(nm, nr, attrs, pat)
+        _restore_nm(nm, nr, attrs, pat, scr, exp)
         before = [list(a) for a in nm.attrs]
-        event(patch, alt, nm, pc, mem, R, collections.Counter())
         half = 64 if nr[NR_USER] & 0x80 else 0
-        over = [s for s in range(128) if nm.attrs[s] != before[s] and not half <= s < half + 64]
-        ok = (nm.nr[NR_USER] & 0x7F) <= 64 and not over
+        event(patch, alt, nm, pc, mem, R, collections.Counter())
+        R2, mem2 = first[COPYJUMP][0], first[COPYJUMP][1]
+        event(patch, alt, nm, COPYJUMP, mem2, R2, collections.Counter())
+        over = [s for s in range(128) if nm.attrs[s] != before[s] and not half <= s < half + 64 and nm.attrs[s][3] & 0x80]
+        ok = not over and sum(1 for a in nm.attrs if a[3] & 0x80) <= 64
         u['full half case %s' % ('ok' if ok else 'FAIL!')] += 1
+    for pc in [p for p in FIGS if p in first and COPYJUMP in first]:
+        # the same figure 30 times into one group (a busy redraw): the repeats reuse its cells, no new sprite; without
+        # the reuse 30 copies need more than the half's 64 sprites and the commit loses pixels
+        R, mem, nr, attrs, pat, scr, exp = first[pc]
+        nr = dict(nr)
+        nr[NR_USER] = nr.get(NR_USER, 0) & 0x80
+        _restore_nm(nm, nr, attrs, pat, bytes(patch.scratch), None)
+        counts = []
+        for k in (1, 30):
+            for _ in range(k):
+                event(patch, alt, nm, pc, mem, R, collections.Counter())
+            fl = event(patch, alt, nm, COPYJUMP, first[COPYJUMP][1], first[COPYJUMP][0], collections.Counter())
+            counts.append((sum(1 for a in nm.attrs if a[3] & 0x80), not [f for f in fl if 'pixels' in f or 'colour' in f]))
+            _restore_nm(nm, nr, attrs, pat, bytes(patch.scratch), None)
+        ok = counts[0][0] == counts[1][0] and counts[0][1] and counts[1][1]
+        u['same figure 30 times reuses its sprites case %s' % ('ok' if ok else 'FAIL!')] += 1
     return u
 
 
@@ -664,7 +742,12 @@ def _with(patch, puts):
     for sym, new in puts.items():
         name, _, off = sym.partition('+')
         addr = syms[name] + int(off or 0)
-        b[addr - ROM_ORG:addr - ROM_ORG + len(new)] = new
+        if addr >= PAGE_CODE:
+            pg = bytearray(bytes.fromhex(h['page']))
+            pg[addr - PAGE_CODE:addr - PAGE_CODE + len(new)] = new
+            h['page'] = pg.hex().upper()
+        else:
+            b[addr - ROM_ORG:addr - ROM_ORG + len(new)] = new
     h['rom'] = b.hex().upper()
     return Patch(prof=prof)
 
@@ -675,8 +758,11 @@ BROKEN = {
     'commit shows nothing': {'neg_commit': b'\x00\x00\x00'},
     'colour not from the screen': {'neg_col': b'\x3E\x47\x00'},            # LD A,0x47 / NOP: always bright white on black
     'screen clear leaves the sprites on': {'neg_cls': b'\x00\x00\x00\x00'},
-    'outline missing (mask surround left see-through)': {'do_pair.neg_ol': NO_OUTLINE},
-    'see-through filled (a see-through byte drawn in paper)': {'do_pair.neg_st': b'\x79'},   # LD A,C: the paper value
+    'outline missing (mask surround left see-through)': {'g_add.neg_ol': NO_OUTLINE},
+    'see-through filled (a see-through mask bit drawn in paper)': {'gpix.neg_st': b'\xAF'},   # XOR A: mask 0
+    'groups never shared (every figure its own sprites: the half overflows)': {'g_add.neg_grp': b'\x00\x00'},
+    'later figure\'s see-through pixels wipe the earlier ones in a shared cell': {"gput.neg_keep": b"\x3E\x00\x00"},  # LD A,0
+    'open group never closed at the commit': {'neg_flush': b'\x00\x00\x00'},
     'earlier figures in front (sprite 0 on top)': {'neg_dep+3': b'\x01'},
     'copy at 28 MHz over the interrupt line': {'neg_fast': b'\xB7\x00\x00'},  # OR A / NOP NOP: never near
     'interrupt lost in the figure hook not taken': {'neg_rep': b'\x38\x00'},   # JR C,$+2: never taken at the exit
