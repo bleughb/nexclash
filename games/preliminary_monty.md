@@ -21,7 +21,23 @@ Stage: A0 (survey and suitability) closes with this check; A1 (the design) is op
 - unknown: which of 0xF606/0xF633/0xF764/0xF7CE draw Monty, enemies and items (masked AND/OR or overwrite); whether the game reads figure pixels back; free hook page (slots 0, 1, 4 never touched by the ISR); R reads.
 
 ## Patch plan (STANDARD 4-5)
-- not yet (stage 1)
+- Routine 0xA4F3: figure plotter. Evidence: 0xA50C LD (DE),A
+- Routine 0xA54D: erase. Evidence: 0xA566 LDI
+- Routine 0xA51F: character printer. Evidence: 0xA520 LD (DE),A
+- Routine 0xA53E: character printer. Evidence: 0xA53F LD (DE),A
+- Routine notes:
+  - 0xA4F3: Masked AND/OR (LD A,(DE) / AND (HL) / OR (HL)), 3 bytes a line, B lines (Monty 24 from 0xF630, enemies 16 from 0xF7B6), mask/graphic byte pairs at HL, screen line from the row table at 0x766E plus the back screen's high byte (operand 0xA4F9, set at the flip 0x6F4E).
+  - 0xA54D: LDI from the clean scenery copy (H + 0x68) to the back screen (H + 0x98, operand 0xA561), 3 bytes a line; called from 0xF648 (Monty) and 0xF7E9 (enemies) with the box saved at plot time (0x64EF/0x64F1, IX+8..13 per buffer).
+  - 0xA51F: 8 lines of one 8x8 tile (INC D), callers 0xA576/0xF5D5/0x754B/0x757F/0x72BC: room tiles, HUD and the cell-aligned moving platforms of the draw list 0xF58B (types 16-19, 21).
+  - 0xA53E: 4 lines of a tile (0xA57E strips, draw-list type 16).
+  - 0x6F38 (the flip, no screen write: OUT (C),A at 0x6F62): the double-buffer flip (7FFD bit 3), the back-screen operands set first (0x6F4E-0x6F58); the figures of a frame become visible here.
+- Chosen: patch.display-atomic-switch (hook.updates_visible_image true: 0x6F62 OUT (C),A flips the shown screen after both figure passes; sprites listed at each 0xA4F3 entry are committed at the flip, the old set shown until then). Rejected: patch.pixel-ownership (no screen reader of figure pixels is needed: the game's own drawing stays, sprites lie on the figure's own pixels), patch.ink-rectangle-sprites (render.paints_figure_attributes false: no plotter writes 0x5800-0x5AFF, survey attr bytes 0).
+- Design: the game's memory and both screens stay the original's; each 0xA4F3 entry (own sites 0xF630 JP and 0xF7B6 JP) notes the shape (HL, B lines) and the place (DE row/column) and lists a solid sprite (inside the figure mask, mask surround in the paper colour where needed); the list is committed at the flip 0x6F62. Moving platforms, items and HUD stay on the ULA (character printer). R is read by the game (0x68DD LD A,R): hooks keep R.
+- Blitter evaluation: not used because the figures are small (3 bytes x 16/24 lines) and the screen copies are 8-line tile prints, not block copies a DMA would speed up (docs/DDMA.md).
+- Colours: Monty: his most common on-screen colour (white ink over black-paper cells in the recording); enemies: each enemy type its most common on-screen colour; measured from the recording at B1.
+- See-through: no (masked AND/OR: the original's mask hides what is behind a figure).
+- Figure outline: mask: without outline pixels beyond the mask; the game's own mask gives the paper-colour surround where a figure meets its own ink (contrast measured at B2).
+- Design asks: none
 
 ## Lessons
 - [deferred Open: reconsider when a toolkit PR gives the 128K survey memory slices] failed: the A0 survey crashed after 15,000 frames in tile_layer_maps (mem slice on SkoolKit's 128K Memory: TypeError in simrun.py:94); cost ~15 min; earlier warning sign: any 128K recording. Worked around outside the checkout by giving the 128K Memory a slice path for the run; no toolkit file changed.
