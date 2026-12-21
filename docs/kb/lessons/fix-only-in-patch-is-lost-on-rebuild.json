@@ -13,6 +13,11 @@
    "game": "games/gunfright.md",
    "text": "1.3's Infinite lives fix (bonus INC (HL)s NOPed, issue 62) lived only in the shipped trainer block; the shipped .nex MD5 equalled main's, so a .nex parity check could not see it. Recovered in the engine's trainer table; TRN1 now equals the shipped 1.3.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/renegade_3.md",
+   "text": "2026-12-21: the 1.2 figure colours (issue 47, inverted figures) were in the shipped patch only; main still built 1.0's black-body figures. Recovered as engine data (pens and palette per figure); the default build now equals the shipped 1.2 byte for byte and re-verified.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
