@@ -61,8 +61,20 @@ REC     EQU ST+0x30             ; not-address: NLIVE x 16 (fields R_*)
 GBUF    EQU ST+0xB0             ; not-address: the draw's graphic, MAXB x 3
 WIN     EQU ST+0x200            ; not-address: NLIVE x WSIZE windows
 TMPW    EQU ST+0x840            ; not-address: a window being moved
-IMG     EQU ST+0x920            ; not-address: 32 rows x 4: the square's pixels (a clear row before and after)
-MSK     EQU ST+0x9B0            ; not-address: 32 rows x 4: the pixels and their ring
+IMG     EQU ST+0x928            ; not-address: the square, a row every 8 bytes (pixels p0..p3 at +0,2,4,6, the ring
+                                ; pixels outside them at +1,3,5,7); rows -1 .. 32
+V_TGT   EQU ST+24               ; not-address: 2 bytes: the pace window's target (1/16 lines)
+V_NZ    EQU ST+26               ; not-address: square rows that can hold a pixel (content rows + 2)
+V_LO    EQU ST+27               ; not-address: scan: the first and last window rows to read
+V_HIR   EQU ST+28               ; not-address
+; pace window (card patch.pace-limiter): the hook and the plotter's own rows run at 28 MHz inside a window opened at
+; e_pl and waited out to the original plotter's time for the call (rows x (223 + 49 x bytes) + 5 T at 3.5 MHz, from
+; its instructions), less the build's own time outside the window
+HLIB_V_PACE EQU ST+0x1C0        ; not-address: 26 bytes of the pace library's state (zero at start)
+HLIB_PACE_NL EQU 312            ; not-address: lines a frame, 48K timing
+        DEFINE HLIB_PACE_LEAN
+T_OUT   EQU 256                 ; not-address: T at 3.5 MHz outside the window (the site's JP, save up to 28 MHz, rest
+                                ; from the caller's speed on) less half a line (the window starts anywhere in its line)
 PCODE   EQU ST+0xC00            ; not-address: the page's code
 R_USED  EQU 0                   ; not-address: record fields
 R_CLS   EQU 1                   ; not-address
@@ -83,10 +95,40 @@ R_SY    EQU 12                  ; not-address: sprite Y of the square
 ; stack after save: +0 slot page, +2 speed, +4 IY, +6 IX, +8 BC', +10 DE', +12 HL', +14 DE, +16 BC, +18 AF, +20 HL,
 ; +22 the plotter's return address
 e_pl:   call save
+        call hlib_pace_open     ; the window: the hook's work and the plotter's rows, waited out to the original's time
         ld ix,0
         add ix,sp
         call work
+        ld ix,0
+        add ix,sp
+        call target
+        ld (V_TGT),hl
+        ld a,(V_PG)             ; the game's slot 6 back for the rows (a graphic may lie there)
+        nextreg SSLOT,a
+        ld e,(ix+14)
+        ld d,(ix+15)
+        ld c,(ix+16)
+        ld b,(ix+17)
+        ld l,(ix+20)
+        ld h,(ix+21)
+        call pl_go              ; the plotter's own rows at 28 MHz; its exit registers go back into save's frame
+        ld (ix+14),e
+        ld (ix+15),d
+        ld (ix+16),c
+        ld (ix+17),b
+        ld (ix+20),l
+        ld (ix+21),h
+        push af
+        pop hl
+        ld (ix+18),l
+        ld (ix+19),h
+        nextreg SSLOT,SPAGE
+        ld hl,(V_TGT)
+        ld a,(ix+3)             ; the caller's speed (save's speed word)
+neg_wait:
+        call hlib_pace_wait
         call rest
+        ret
 pl_go:  push de                 ; the plotter's own rows (a copy: its row loop comes back here, not to the hook)
         call SITE_LOCAL_SCREEN_ADDR
         ex de,hl
@@ -113,6 +155,22 @@ neg_clr:
         call rest
         ld hl,HW_SCREEN         ; the displaced LD HL,screen
         jp SITE_LOCAL_SCREEN_CLEAR_BODY
+
+; ---- menu screens: CALL CL-LINE -> CALL sprites_off; LD DE,screen -> CALL sprites_off_de ---------------------------
+; the screen is cleared and a new one copied in without the plotter: every layer emptied, every sprite hidden (the
+; standing default: no sprite while a menu is up), then the displaced instruction.
+sprites_off:
+        call save
+neg_off:
+        call clr
+        call rest
+        jp SITE_LOCAL_ROM_CL_LINE
+sprites_off_de:
+        call save
+        call clr
+        call rest
+        ld de,HW_SCREEN
+        ret
 
 ; save: every register, the caller's speed, then 28 MHz and the state page at slot 6. Flags kept until the push.
 save:   ex (sp),hl
@@ -156,11 +214,39 @@ neg_spd:
         ret
 
 ; rdimg: B rows of 3 bytes from DE (game memory) to GBUF -> Z when every byte is 0. Runs here: slot 6 may be paged.
-rdimg:  ld hl,GBUF
-        ld a,b
+rdimg:  ld a,b
         add a,a
         add a,b
-        ld b,a
+        ld c,a
+        ld b,0
+        ld a,d
+        and 0xE0
+        cp 0xC0
+        jr z,rd_0               ; the first byte in slot 6
+        ld h,d
+        ld l,e
+        add hl,bc
+        jr c,rd_0
+        dec hl
+        ld a,h
+        and 0xE0
+        cp 0xC0
+        jr z,rd_0               ; the last byte in slot 6
+        ex de,hl                ; none in slot 6: one block copy, then the bytes ORed
+        ld de,GBUF
+        push bc
+        ldir
+        pop bc
+        ld b,c
+        ld hl,GBUF
+        xor a
+rd_f:   or (hl)
+        inc hl
+        djnz rd_f
+        or a
+        ret
+rd_0:   ld b,c
+        ld hl,GBUF
         ld c,0
 rd_l:   ld a,d
         and 0xE0
@@ -278,14 +364,21 @@ wk_f:   call fit
         add hl,bc
         add hl,de
         ld de,GBUF
-        ld a,(V_B)
-        ld b,a
-        ld a,(V_Y)
+        ld a,(V_Y)              ; rows below line 191 (the original's store lands in the colours) are not pixels
         ld c,a
-wk_x:   ld a,c
-        cp 192                  ; a row below the screen (the original's store lands in the colours): not a pixel
-        jr nc,wk_s
-        ld a,(de)
+        ld a,192
+        sub c
+        jr nc,wk_1
+        xor a
+wk_1:   ld c,a
+        ld a,(V_B)
+        cp c
+        jr c,wk_2
+        ld a,c
+wk_2:   or a
+        jr z,wk_3
+        ld b,a
+wk_x:   ld a,(de)
         xor (hl)
         ld (hl),a
         inc de
@@ -300,23 +393,19 @@ wk_x:   ld a,c
         ld (hl),a
         inc de
         inc hl
-        jr wk_n
-wk_s:   inc de
-        inc de
-        inc de
         inc hl
         inc hl
-        inc hl
-wk_n:   inc hl
-        inc hl
-        inc c
         djnz wk_x
+wk_3:
         call scan
         jr nz,wk_b
         ld (iy+R_USED),0        ; the layer is empty: the figure is gone
         call remove
         jp paint
-wk_b:   call box
+wk_b:
+neg_front:
+        call front              ; the latest draw in front: its layer to the end of the order list
+        call box
         call colour
         call image
         call build
@@ -439,6 +528,9 @@ fd_g:   ld a,c
         sub 9
         ld (iy+R_Y0),a
         ld (iy+R_SET),0
+        ld a,(V_Y)              ; no old box: scan reads the draw's rows only
+        ld (iy+R_BY0),a
+        ld (iy+R_BY1),a
         ld a,(V_N)
         ld e,a
         ld d,0
@@ -551,47 +643,131 @@ ft_n:   inc hl
         ld (V_DR),a
         ret
 
-; scan: the window's content box (V_RMIN..V_RMAX, V_CMIN..V_CMAX) -> NZ when the layer holds a pixel.
-scan:   call wptr
-        ld a,0xFF
-        ld (V_RMIN),a
-        ld (V_CMIN),a
-        xor a
-        ld (V_RMAX),a
-        ld (V_CMAX),a
-        ld b,0
-sc_r:   ld c,0
-sc_c:   ld a,(hl)
-        or a
-        jr z,sc_n
-        ld a,(V_RMIN)
-        cp 0xFF
-        jr nz,sc_1
-        ld a,b
-        ld (V_RMIN),a
-sc_1:   ld a,b
-        ld (V_RMAX),a
-        ld a,(V_CMIN)
-        cp c
-        jr c,sc_2
-        ld a,c
-        ld (V_CMIN),a
-sc_2:   ld a,(V_CMAX)
-        cp c
-        jr nc,sc_n
-        ld a,c
-        ld (V_CMAX),a
-sc_n:   inc hl
-        inc c
-        ld a,c
-        cp WC
-        jr nz,sc_c
-        inc b
-        ld a,b
+; scan: the window's content box (V_RMIN..V_RMAX, V_CMIN..V_CMAX) -> NZ when the layer holds a pixel. Only the rows
+; of the old box and of the draw can hold one: those are read (V_LO..V_HIR), rows from each end, columns from each end.
+scan:   ld a,(iy+R_BY0)
+        sub (iy+R_Y0)
         cp WR
-        jr nz,sc_r
+        jr c,sn_a
+        xor a                   ; the old box's top fell out of the window (its bytes were lost)
+sn_a:   ld c,a
+        ld a,(V_DR)
+        cp c
+        jr c,sn_1
+        ld a,c
+sn_1:   ld (V_LO),a
+        ld a,(iy+R_BY1)
+        sub (iy+R_Y0)
+        cp WR
+        jr c,sn_b
+        ld a,WR-1
+sn_b:   ld c,a
+        ld a,(V_DR)
+        ld b,a
+        ld a,(V_B)
+        add a,b
+        dec a                   ; the draw's last row
+        cp c
+        jr nc,sn_2
+        ld a,c
+sn_2:   ld (V_HIR),a
+        ld a,(V_LO)
+        ld c,a
+        call rowp
+sc_t:   call rowor
+        jr nz,sc_tf
+        ld a,(V_HIR)
+        cp c
+        ret z                   ; no row holds a pixel: Z
+        inc c
+        ld de,WC
+        add hl,de
+        jr sc_t
+sc_tf:  ld a,c
+        ld (V_RMIN),a
+        ld (V_WB),hl            ; the first content row
+        ld a,(V_HIR)
+        ld c,a
+        call rowp
+sc_b:   call rowor
+        jr nz,sc_bf
+        dec c
+        ld de,-WC
+        add hl,de
+        jr sc_b
+sc_bf:  ld a,c
+        ld (V_RMAX),a
         ld a,(V_RMIN)
-        inc a                   ; 0xFF (none) -> Z
+        ld b,a
+        ld a,c
+        sub b
+        inc a
+        ld b,a                  ; content rows
+        ld hl,(V_WB)
+        ld c,0
+sc_c0:  push hl
+        push bc
+        call colnz
+        pop bc
+        pop hl
+        jr nz,sc_cf
+        inc c
+        inc hl
+        jr sc_c0
+sc_cf:  ld a,c
+        ld (V_CMIN),a
+        ld hl,(V_WB)
+        ld de,WC-1
+        add hl,de
+        ld c,WC-1
+sc_c1:  push hl
+        push bc
+        call colnz
+        pop bc
+        pop hl
+        jr nz,sc_cg
+        dec c
+        dec hl
+        jr sc_c1
+sc_cg:  ld a,c
+        ld (V_CMAX),a
+        or 1                    ; NZ
+        ret
+
+; rowp: HL = window row A of layer V_K. DE lost.
+rowp:   ld e,a
+        ld d,0
+        ld l,a
+        ld h,d
+        add hl,hl
+        add hl,hl
+        add hl,de
+        ex de,hl
+        call wptr
+        add hl,de
+        ret
+
+; rowor: A = the OR of the 5 bytes at HL (Z: none set). HL kept.
+rowor:  push hl
+        ld a,(hl)
+        inc hl
+        or (hl)
+        inc hl
+        or (hl)
+        inc hl
+        or (hl)
+        inc hl
+        or (hl)
+        pop hl
+        ret
+
+; colnz: NZ when a byte of the column at HL (B rows, a row every WC bytes) is set.
+colnz:  ld de,WC
+cz_l:   ld a,(hl)
+        or a
+        ret nz
+        add hl,de
+        djnz cz_l
         ret
 
 ; box: the content box in screen columns and lines; the square's first column (V_CS) and rows (V_NR); its place.
@@ -694,34 +870,27 @@ co_b:   ld (iy+R_PAL),a
         ld (V_PAP),a
         ret
 
-; image: the square's pixels: IMG row 1 + k = window row V_RMIN + k, columns V_CS .. + 2, 4 pixels in.
-image:  ld hl,IMG-4
-        ld (hl),0
-        ld d,h
-        ld e,l
-        inc de
-        ld bc,34*4-1
-        ldir
-        call wptr
+; image: the square's pixels: IMG row 1 + k = window row V_RMIN + k, columns V_CS .. + 2, 4 pixels in (a nibble
+; shift). Rows -1, 0, NR + 1 and NR + 2 cleared; V_NZ = NR + 2 rows (0 .. NR + 1) can hold a pixel or its ring.
+image:  ld hl,IMG-8
+        xor a
+        ld b,16
+im_c:   ld (hl),a
+        inc hl
+        djnz im_c
         ld a,(V_RMIN)
+        call rowp
+        ld a,(V_CS)
         ld e,a
         ld d,0
-        ld b,d
-        ld c,e
-        ex de,hl
-        add hl,hl
-        add hl,hl
-        add hl,bc
-        add hl,de
-        ld a,(V_CS)
-        ld c,a
-        ld b,0
-        add hl,bc               ; HL = the first content byte
-        ld de,IMG+4
+        add hl,de               ; HL = the first content byte
+        ld de,IMG+8
         ld a,(V_NR)
         ld b,a
+        add a,2
+        ld (V_NZ),a
 im_l:   push bc
-        ld a,(hl)               ; c0 c1 c2 -> c0 >> 4, c0 << 4 | c1 >> 4, c1 << 4 | c2 >> 4, c2 << 4
+        ld a,(hl)               ; c0 c1 c2 -> c0 >> 4, c0 << 4 | c1 >> 4, c1 << 4 | c2 >> 4, c2 << 4 (at +0, 2, 4, 6)
         inc hl
         ld c,(hl)
         inc hl
@@ -736,6 +905,7 @@ im_l:   push bc
         and 0x0F
         ld (de),a
         inc de
+        inc de
         ld a,h
         add a,a
         add a,a
@@ -751,6 +921,7 @@ im_l:   push bc
         or h
         ld (de),a
         inc de
+        inc de
         ld a,c
         add a,a
         add a,a
@@ -766,6 +937,7 @@ im_l:   push bc
         or h
         ld (de),a
         inc de
+        inc de
         ld a,b
         add a,a
         add a,a
@@ -773,114 +945,97 @@ im_l:   push bc
         add a,a
         ld (de),a
         inc de
+        inc de
         pop hl
         inc hl
         inc hl                  ; the next window row (5 bytes on)
         pop bc
         djnz im_l
+        ex de,hl                ; rows NR + 1 and NR + 2 cleared
+        xor a
+        ld b,16
+im_e:   ld (hl),a
+        inc hl
+        djnz im_e
         ret
 
-; build: MSK = the 3 x 3 grow of IMG; the 4 patterns of the layer's next set uploaded; the set swapped.
+; build: the ring of rows 0 .. V_NZ - 1 (the 3 x 3 grow of the pixels, less the pixels) at the odd bytes; the 4
+; patterns of the layer's next set uploaded from the tables; the set swapped.
 build:  ld ix,IMG
-        ld hl,MSK
-        ld b,32
-bd_m:   push bc
-        ld a,(ix-4)
-        or (ix+0)
-        or (ix+4)
-        ld d,a
-        ld a,(ix-3)
-        or (ix+1)
-        or (ix+5)
-        ld e,a
-        ld a,(ix-2)
-        or (ix+2)
-        or (ix+6)
+        ld a,(V_NZ)
         ld b,a
-        ld a,(ix-1)
-        or (ix+3)
-        or (ix+7)
-        ld c,a                  ; v = D E B C (32 pixels)
-        ld a,d                  ; m0 = d | d << 1 | e >> 7 | d >> 1
-        add a,a
-        or d
+bd_m:   push bc
+        ld a,(ix-8)
+        or (ix+0)
+        or (ix+8)
+        ld d,a
+        ld a,(ix-6)
+        or (ix+2)
+        or (ix+10)
+        ld e,a
+        ld a,(ix-4)
+        or (ix+4)
+        or (ix+12)
+        ld b,a
+        ld a,(ix-2)
+        or (ix+6)
+        or (ix+14)
+        ld c,a                  ; v = D E B C (32 pixels, three rows ORed)
+        ld h,TG                 ; m = TG[v] (v | v << 1 | v >> 1) and the neighbour bytes' edge pixels;
+        ld l,d                  ; the ring = m XOR the pixels (m holds them)
+        ld a,(hl)
         bit 7,e
         jr z,bm_0
         or 1
-bm_0:   push bc
-        ld b,a
-        ld a,d
-        srl a
-        or b
-        pop bc
-        ld (hl),a
-        inc hl
-        ld a,e                  ; m1 = e | e << 1 | b >> 7 | e >> 1 | d << 7
-        add a,a
-        or e
+bm_0:   xor (ix+0)
+        ld (ix+1),a
+        ld l,e
+        ld a,(hl)
         bit 7,b
         jr z,bm_1
         or 1
 bm_1:   bit 0,d
         jr z,bm_2
         or 0x80
-bm_2:   push bc
-        ld b,a
-        ld a,e
-        srl a
-        or b
-        pop bc
-        ld (hl),a
-        inc hl
-        ld a,b                  ; m2 = b | b << 1 | c >> 7 | b >> 1 | e << 7
-        add a,a
-        or b
+bm_2:   xor (ix+2)
+        ld (ix+3),a
+        ld l,b
+        ld a,(hl)
         bit 7,c
         jr z,bm_3
         or 1
 bm_3:   bit 0,e
         jr z,bm_4
         or 0x80
-bm_4:   push de
-        ld d,a
-        ld a,b
-        srl a
-        or d
-        pop de
-        ld (hl),a
-        inc hl
-        ld a,c                  ; m3 = c | c << 1 | c >> 1 | b << 7
-        add a,a
-        or c
+bm_4:   xor (ix+4)
+        ld (ix+5),a
+        ld l,c
+        ld a,(hl)
         bit 0,b
         jr z,bm_5
         or 0x80
-bm_5:   push de
-        ld d,a
-        ld a,c
-        srl a
-        or d
-        pop de
-        ld (hl),a
-        inc hl
-        ld de,4
+bm_5:   xor (ix+6)
+        ld (ix+7),a
+        ld de,8
         add ix,de
         pop bc
         dec b
         jp nz,bd_m
-        ld hl,0                 ; the outline nibble: 8 + paper, none with the option off
+        ld c,0                  ; the outline byte: (8 + paper) in both nibbles, 0 with the option off
         ld a,(v_outl)
         or a
         jr z,bd_o
         ld a,(V_PAP)
         or 8
-        ld l,a
+        ld c,a
         add a,a
         add a,a
         add a,a
         add a,a
-        ld h,a
-bd_o:   ld a,(iy+R_SET)         ; the set not shown: (layer x 2 + set) x 4 patterns = 8-bit slot x 2
+        or c
+        ld c,a
+bd_o:   ld ixl,c
+        ld a,(iy+R_SET)         ; the set not shown: (layer x 2 + set) x 4 patterns = 8-bit slot x 2
         xor 1
         ld (iy+R_SET),a
         ld c,a
@@ -890,88 +1045,141 @@ bd_o:   ld a,(iy+R_SET)         ; the set not shown: (layer x 2 + set) x 4 patte
         add a,a
         ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
-        ld ix,IMG
-        ld de,MSK
-        call q_l
-        ld ix,IMG
-        ld de,MSK
-        call q_r
-        push ix
+        ld a,(V_NZ)             ; rows 0 - 15: E rows that can hold a pixel, D clear rows
+        cp 17
+        jr c,bd_1
+        ld a,16
+bd_1:   ld e,a
+        ld a,16
+        sub e
+        ld d,a
         push de
-        call q_l
+        ld bc,IMG
+        call q_h
         pop de
-        pop ix
-        jp q_r
+        ld bc,IMG+4
+        call q_h
+        ld a,(V_NZ)             ; rows 16 - 31
+        sub 16
+        jr nc,bd_2
+        xor a
+bd_2:   ld e,a
+        ld a,16
+        sub e
+        ld d,a
+        push de
+        ld bc,IMG+16*8
+        call q_h
+        pop de
+        ld bc,IMG+16*8+4
+        jp q_h
 
-; q_l / q_r: 16 rows of the square's left / right half (bytes 0-1 / 2-3) from IX (pixels) and DE (ring).
-q_l:    ld b,16
-ql_l:   push bc
-        ld c,(ix+0)
-        ld a,(de)
-        call emit8
-        inc de
-        ld c,(ix+1)
-        ld a,(de)
-        call emit8
-        inc de
-        inc de
-        inc de
-        ld bc,4
-        add ix,bc
-        pop bc
-        djnz ql_l
-        ret
-q_r:    ld b,16
-qr_l:   push bc
-        inc de
-        inc de
-        ld c,(ix+2)
-        ld a,(de)
-        call emit8
-        inc de
-        ld c,(ix+3)
-        ld a,(de)
-        call emit8
-        inc de
-        ld bc,4
-        add ix,bc
-        pop bc
-        djnz qr_l
-        ret
-
-; emit8: C = 8 figure pixels, A = 8 ring pixels -> 4 pattern bytes (H = outline nibble high, L = low). DE kept.
-emit8:  push de
+; q_h: 16 rows of one 16-pixel half: E rows from BC (a row every 8 bytes), then D clear rows. IXL = outline byte.
+; Each 8 pixels, (BC) the figure, (BC + 1) the ring outside it -> 4 pattern bytes TFk[figure] | TRk[ring] AND IXL.
+q_h:    push de
+        ld a,e
+        or a
+        jr z,qh_z
+        ld ixh,a
+qh_l:
+        ld a,(bc)
+        ld l,a
+        inc bc
+        ld a,(bc)
         ld e,a
-        or c
-        jr nz,e8_g
-        out (PATP),a            ; 8 clear pixels
-        out (PATP),a
-        out (PATP),a
-        out (PATP),a
-        pop de
-        ret
-e8_g:   ld b,4
-e8_l:   sla c
-        jr nc,e8_a
-        sla e
-neg_pix:
-        ld a,0x10
-        jr e8_b
-e8_a:   sla e
-        ld a,0
-        jr nc,e8_b
-        ld a,h
-e8_b:   sla c
-        jr nc,e8_c
-        sla e
-        inc a
-        jr e8_d
-e8_c:   sla e
-        jr nc,e8_d
+        inc bc
         or l
-e8_d:   out (PATP),a
-        djnz e8_l
-        pop de
+        jr z,qz1
+        ld h,TF
+        ld d,TR
+        ld a,(de)
+        and ixl
+neg_pix:
+        or (hl)
+        out (PATP),a
+        inc h
+        inc d
+        ld a,(de)
+        and ixl
+        or (hl)
+        out (PATP),a
+        inc h
+        inc d
+        ld a,(de)
+        and ixl
+        or (hl)
+        out (PATP),a
+        inc h
+        inc d
+        ld a,(de)
+        and ixl
+        or (hl)
+        out (PATP),a
+        jr qe1
+qz1:    out (PATP),a
+        out (PATP),a
+        out (PATP),a
+        out (PATP),a
+qe1:
+        ld a,(bc)
+        ld l,a
+        inc bc
+        ld a,(bc)
+        ld e,a
+        inc bc
+        or l
+        jr z,qz2
+        ld h,TF
+        ld d,TR
+        ld a,(de)
+        and ixl
+        or (hl)
+        out (PATP),a
+        inc h
+        inc d
+        ld a,(de)
+        and ixl
+        or (hl)
+        out (PATP),a
+        inc h
+        inc d
+        ld a,(de)
+        and ixl
+        or (hl)
+        out (PATP),a
+        inc h
+        inc d
+        ld a,(de)
+        and ixl
+        or (hl)
+        out (PATP),a
+        jr qe2
+qz2:    out (PATP),a
+        out (PATP),a
+        out (PATP),a
+        out (PATP),a
+qe2:
+        inc bc
+        inc bc
+        inc bc
+        inc bc
+        dec ixh
+        jp nz,qh_l
+qh_z:   pop de
+        ld a,d
+        or a
+        ret z
+        ld b,a
+        xor a
+qh_c:   out (PATP),a            ; a clear row: 8 bytes
+        out (PATP),a
+        out (PATP),a
+        out (PATP),a
+        out (PATP),a
+        out (PATP),a
+        out (PATP),a
+        out (PATP),a
+        djnz qh_c
         ret
 
 ; remove: layer V_K out of the order list.
@@ -1110,6 +1318,104 @@ x16:    ld a,l
         ret nc
         inc h
         ret
+
+; front: layer V_K to the end of the order list (in front).
+front:  call remove
+        ld a,(V_N)
+        ld e,a
+        ld d,0
+        ld hl,ORDER
+        add hl,de
+        ld a,(V_K)
+        ld (hl),a
+        ld hl,V_N
+        inc (hl)
+        ret
+
+; target: HL = the original plotter's time for the call at IX's frame (B rows of C bytes: rows x (223 + 49 x C) + 5 T
+; at 3.5 MHz, C 0 = 256, B 0 = 256), less T_OUT, in 1/16 lines ((T + 7) / 14 = T x 16 / 224 rounded); capped.
+target: ld c,(ix+16)
+        ld b,0
+        ld a,c
+        or a
+        jr nz,tg_1
+        inc b
+tg_1:   ld h,b
+        ld l,c
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld b,h
+        ld c,l
+        add hl,hl
+        add hl,bc
+        add hl,de               ; 49 x C
+        ld de,223
+        add hl,de
+        ex de,hl                ; DE = a row's T
+        ld b,(ix+17)
+        ld hl,5
+tg_l:   add hl,de
+        jr c,tg_x
+        djnz tg_l
+        jr tg_t
+tg_x:   ld hl,0xFFFF
+tg_t:   ld de,T_OUT
+        or a
+        sbc hl,de
+        jr nc,tg_d
+        ld hl,0
+tg_d:   ld de,7
+        add hl,de
+        jr nc,tg_e
+        ld hl,0xFFFF
+tg_e:   ld c,14
+        xor a
+        ld b,16
+tg_v:   add hl,hl
+        rla
+        cp c
+        jr c,tg_w
+        sub c
+        inc l
+tg_w:   djnz tg_v
+        ret
+
+        INCLUDE "lib/hlib_pace.asm"
+
+; pattern tables (page-aligned): TF0..3[x] = the figure nibbles (1) of pixel pair k of byte x, TR0..3[x] = 0xF
+; nibbles of the same pairs (ANDed with the outline byte)
+        ALIGN 256
+tabs:
+k = 0
+        DUP 4
+x = 0
+        DUP 256
+        db (((x >> (7 - 2 * k)) & 1) << 4) | ((x >> (6 - 2 * k)) & 1)
+x = x + 1
+        EDUP
+k = k + 1
+        EDUP
+k = 0
+        DUP 4
+x = 0
+        DUP 256
+        db (((x >> (7 - 2 * k)) & 1) * 0xF0) | (((x >> (6 - 2 * k)) & 1) * 0x0F)
+x = x + 1
+        EDUP
+k = k + 1
+        EDUP
+x = 0
+        DUP 256
+        db (x | (x << 1) | (x >> 1)) & 0xFF
+x = x + 1
+        EDUP
+TF      EQU tabs >> 8           ; not-address: the first figure table's page byte
+TR      EQU TF + 4              ; not-address: the first ring table's page byte
+TG      EQU TF + 8              ; not-address: the grow table's page byte: TG[v] = v | v << 1 | v >> 1
 
 page_end:
         SAVEBIN "pogo_page.bin",PCODE,page_end-PCODE   ; saved here: the setup below shares addresses with this code

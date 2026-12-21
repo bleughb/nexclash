@@ -177,6 +177,54 @@
    "kind": "value",
    "value": "0x5DB6",
    "note": "the player's ink: 0xA92A writes it into his cells after its plot (paper kept); the hook reads the cells, not this byte"
+  },
+  {
+   "name": "local.menu_cls_a",
+   "addr": "0xD211",
+   "bytes": "cd440e11",
+   "mask": "ffffffff",
+   "note": "CALL 0x0E44 (ROM CL-LINE) before the loader start's screen (B = 24 lines): the screen is cleared and a new one copied in (LDIR of 0xCA00, 2048 bytes) without the plotter, so every figure goes. Patched: CALL sprites_off (every layer emptied, every sprite hidden, then JP 0x0E44)"
+  },
+  {
+   "name": "local.menu_cls_b",
+   "addr": "0xDAF0",
+   "bytes": "cd440e11",
+   "mask": "ffffffff",
+   "note": "CALL 0x0E44 (ROM CL-LINE) before a menu screen (B = 24 lines, never ran in the recording): the screen is cleared and a new one copied in (LDIR of 0xCA00, 2048 bytes) without the plotter, so every figure goes. Patched: CALL sprites_off (every layer emptied, every sprite hidden, then JP 0x0E44)"
+  },
+  {
+   "name": "local.menu_cls_c",
+   "addr": "0xDB62",
+   "bytes": "cd440e11",
+   "mask": "ffffffff",
+   "note": "CALL 0x0E44 (ROM CL-LINE) before a menu screen (B = 16 lines, never ran in the recording): the screen is cleared and a new one copied in (LDIR of 0xCA00, 2048 bytes) without the plotter, so every figure goes. Patched: CALL sprites_off (every layer emptied, every sprite hidden, then JP 0x0E44)"
+  },
+  {
+   "name": "local.menu_cls_d",
+   "addr": "0xDC1F",
+   "bytes": "cd440eaf",
+   "mask": "ffffffff",
+   "note": "CALL 0x0E44 (ROM CL-LINE) before the title / menu screen (B = 16 lines; the recording runs it at frame 211, before the first level): the screen is cleared and a new one copied in (LDIR of 0xCA00, 2048 bytes) without the plotter, so every figure goes. Patched: CALL sprites_off (every layer emptied, every sprite hidden, then JP 0x0E44)"
+  },
+  {
+   "name": "local.menu_cls_e",
+   "addr": "0xDFAC",
+   "bytes": "cd440e3e",
+   "mask": "ffffffff",
+   "note": "CALL 0x0E44 (ROM CL-LINE) before a menu screen (B = 24 lines, never ran in the recording): the screen is cleared and a new one copied in (LDIR of 0xCA00, 2048 bytes) without the plotter, so every figure goes. Patched: CALL sprites_off (every layer emptied, every sprite hidden, then JP 0x0E44)"
+  },
+  {
+   "name": "local.menu_copy_f",
+   "addr": "0xDD11",
+   "bytes": "11004021",
+   "mask": "ffffffff",
+   "note": "LD DE,screen before LDIR of 0xCA00 to the top third (2048 bytes, never ran in the recording): a screen replaced without the plotter. Patched: CALL sprites_off_de (every layer emptied, every sprite hidden, then LD DE,screen and RET)"
+  },
+  {
+   "name": "local.rom.cl_line",
+   "kind": "value",
+   "value": "0x0E44",
+   "note": "the ROM's CL-LINE (clear the bottom B lines) the menu.cls_* sites call: sprites_off jumps on to it"
   }
  ]
 }

@@ -1,0 +1,136 @@
+{
+ "name": "pogo",
+ "game": "Pogo (48K)",
+ "doc": "pogo.md",
+ "engine": "pogo",
+ "reference": "pogo",
+ "inputs": {
+  "snapshot": {
+   "name": "pogo.z80",
+   "md5": "4591ddcb067f5e7c23693dc1c502ecfb",
+   "path": "pogo/pogo.z80",
+   "note": "the recording's own starting snapshot (bulk batch_005)"
+  },
+  "recordings": [
+   {
+    "name": "pogo.rzx",
+    "md5": "ce708126c966aa5753fb664eff6e84bb",
+    "path": "pogo/pogo.rzx",
+    "role": "verify: a play through the first levels (53577 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "pogo"
+ ],
+ "own_modules": [
+  "pogo"
+ ],
+ "data": [
+  "asm/pogo_hooks.asm",
+  "docs/profiles/pogo.json",
+  "docs/sites/pogo.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "pogo.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: the replay with registers, RAM, ports, speed and slot 6 at every plotter and level-start hook; the sprite layer against the figures' XOR layers (a layer model) after every hook, solid inside a 1-pixel outline in the paper of the cell under each figure, the latest draw in front (the order list against the model); visible colour cells; the no-outline build; the pace window against the original's time per call; unit tests at four speeds and negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "pogo.nex",
+   "md5": "b4e07dae7fae259bf8a6a1675a164492"
+  },
+  "sprites": {
+   "file": "pogo_sprites.nex",
+   "md5": "37b57430ac8bc7be2abad9ed2d74b77c"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Pogo (48K)",
+  "engine_col": "pogo (pogo.md)",
+  "build": "pogo_sprites.nex (every figure the plotter XORs as solid sprites over the game's own pixels)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "Stage B3 (whole-recording verify) and a hardware round."
+ },
+ "checks": [
+  "asm2profile:pogo"
+ ],
+ "techniques": [
+  {
+   "application": "pogo.figures",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "the plotter: each figure an XOR layer shown as solid sprites over the unchanged ULA, the XOR kept",
+   "phases": []
+  },
+  {
+   "application": "pogo.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the hook and the plotter's rows at 28 MHz in one window, waited to the original's T for each call",
+   "phases": []
+  },
+  {
+   "application": "pogo.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail at 0x5B00 put back from the alt ROM before the game starts",
+   "phases": []
+  },
+  {
+   "application": "pogo.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks run at 28 MHz and give the caller's speed back last",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/pogo.md#verify-b2"
+   ],
+   "coverage": "the pace report: same keys, original against converted",
+   "result": "see games/pogo.md Verify (B2)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/pogo.md#b1-findings-build-2026-12-21"
+   ],
+   "coverage": "every plotter caller and the level start",
+   "result": "the game's XOR pixels stay on the ULA byte for byte; the game never sees the sprites"
+  },
+  "decision": "figures as sprites over the kept XOR pixels",
+  "next_experiment": "hardware: the figures show solid over the cubes at the game's speed"
+ },
+ "results": [
+  {
+   "application": "pogo.figures",
+   "check": "the sprite layer against the figures' XOR layers at every plotter call and level start",
+   "scope": "the recording",
+   "evidence": "games/pogo.md#verify-b2",
+   "status": "pass",
+   "build": "37b57430"
+  }
+ ]
+}

@@ -2,8 +2,10 @@
 <!-- Copy to games/<game>.md at stage 0, replace every <...>, keep the section names and line forms.
 `python tools/stage_close.py --dry-run <game>` lists what still breaks the format rules. Lessons: tag first, then failed: / worked: / process: (docs/LEARNING_CAPTURE.md); retries logged with design-change or wrong-hook-site need a "## Design changes" section. Delete this comment. -->
 
+Techniques: `patch.xor-overlay-keep-ula`, `patch.pace-limiter`, `patch.tail-restore`, `patch.restore-speed`
+
 ## Next session
-Stage: B1 (hooks and a booting build) passed 2026-12-21; B2 (the full verifier, bulk) next. Inputs: pogo.z80 sha256 c91c14484ee6, pogo.rzx sha256 3bb8635c2e71 (53577 frames). Start with: the B1 findings below; owed in B2: speed (pace 0.820 in the simulator), depth by latest draw, the hookdiff ghosts, the non-XOR screen writers.
+Stage: B2 (the full verifier, bulk) 2026-12-21; B3 (hardware and release) next. Inputs: pogo.z80 sha256 c91c14484ee6, pogo.rzx sha256 3bb8635c2e71 (53577 frames). PARKED in B2 after 2 failed attempts: the divergence check finds hook side effects (the R register differs at hook returns: sprites_off at 0x0E44 frame 437, then the plotter hook, 443 R first differences; 79 at FRAMES 0x5C78, 33 timing; strict-window pace 0.997); the snapshot holds an ED 5F (LD A,R) lead (lesson.ld-a-r-means-preserve-r). Owner answer needed before unpark. Start with: the Verify (B2) section below; open: the speed revisit (worst frames 0.87, a whole square rebuilt for each small draw), the clear hook's 4950 T, a hardware look at the menu screens (never run in the recording).
 
 ## Snapshot and start (0b)
 48K; PC 58 (0x003A); IM 1, DI, I = 0x3F; up to 16 bytes below the interrupted SP; border 7. Plain: pogo.nex: tail at 0x5D10 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (2 bytes the game reads there, first 0x5B1D); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -35,6 +37,7 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 - Unconvertible: anything the hooks cannot convert stays as the original and is listed (standing answer item d).
 - Risk (A1): interrupts are mostly off (2215 of 15001 frames), so pace is the game's own code time: the hooks must give back their time (pace window, lesson.interrupts-taken-is-a-pace); the start is a loader snapshot (USR 57064, 65464), checked only by B1's boot; the printer buffer holds 2 bytes the game reads (0x5B1D), so the build needs keep_printer_buffer and a tail elsewhere.
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
+- Runs fast: 2026-12-21, ratio 1.03 (simulator) is above 1.02: the game runs faster than the original (the overall timing rule); hold it to the original's time with a pace window round the code that got faster
 
 ## B1 findings (build, 2026-12-21)
 - Hooks: plotter.entry (JP e_pl): the hook does its layer work, then runs the plotter's own rows from a copy in the alt ROM (pl_go: the original's DJNZ loop would come back to the patched entry for every row, so the copy keeps its own loop and RETs to the caller); screen.clear (JP e_clr at the level start 0xA65C: every layer emptied, every sprite hidden). The XOR stores all stay: the ULA is the original's byte for byte (verify: memory and registers at every hook return).
@@ -46,6 +49,23 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 - Hookdiff (advisory): ghosts at frames 298-384 near (113, 53, 130, 72) and (119, 0, 128, 8): a sprite where the two ULA screens agree, at the start pose (0xA6B3) and from the level start's inputs (0xA880, 0xA8DA). Lead: something other than the plotter takes a figure off the screen (a non-XOR writer or a screen copy) while its layer keeps it; B2 reads the writers (0x99B0, 0xDAF3, 0xDB65, 0xDD11, 0xE0C1) and the pictures in the run folder's out/.
 - Start-up tail: the converter finds no place (SP in the top 16K); 53 bytes at 0x5B00 put back from the alt ROM (card patch.tail-restore), printer buffer kept; both builds boot with and without NEXLOAD.
 
+## Verify (B2)
+- Default 2: met: the hooks only add sprites; the figure XOR stores, the cube-top plotter 0x6E38, the colour writers 0x6E77, 0xC865, 0xA92A, 0x99A0 and the ROM's text stay on the ULA: the verify compares all RAM (the screen included) and every register at each hook return with the original's, byte for byte.
+- Default 3: met: the latest draw in front (a draw that leaves its layer non-empty moves it to the end of the order list); the verify checks the order list against the model after every hook; negative control `depth by start order` caught.
+- Default 4: met: each figure's ink is the ink of the colour cell under its middle at each draw (BRIGHT kept): the player's cells hold his ink (0x5DB6, written by 0xA92A after his plot), the others write no colour, so the cell's own ink stands (standing answer for no colour); outline in that cell's paper; checked per sprite pixel against the model.
+- Default 5: met: hook `sprites_off` at the five CALLs of the ROM's CL-LINE that start a menu or title screen (0xD211, 0xDAF0, 0xDB62, 0xDC1F, 0xDFAC) and `sprites_off_de` at the screen-third copy 0xDD11: every layer emptied and every sprite hidden before the screen is replaced; the level start 0xA65C does the same. The recording runs 0xDC1F at frame 211 (the title screen); the four sites it never runs have unit cases from a state with figures shown (all sprites hidden after each); negative control `a menu screen leaves the layers` caught.
+- Depth: the latest draw in front: a draw that leaves its layer non-empty moves that layer to the end of the order list (hook `front`, 8 sprite slots a layer in that order); the model does the same and the verify compares the list after every hook.
+- Menu screens: the title and menu screens are cleared by the ROM's CL-LINE and copied in by LDIR, not by the plotter, so layers drawn before them would stay up as sprites. Hooks: `sprites_off` at the five CALLs of CL-LINE (0xD211, 0xDAF0, 0xDB62, 0xDC1F, 0xDFAC), `sprites_off_de` at 0xDD11: every layer emptied and every sprite hidden, then the displaced instruction. This explains the B1 hookdiff ghosts at frames 298-384: the title screen at frame 211 (0xDC1F) replaced a screen with figures shown, so their sprites stayed until the level start (0xA65C, frame 338) and the first draw (frame 438); no plotter call runs between frames 213 and 438. 0x99B0 writes paper bits only (colour cells), not pixels.
+- Speed: B1's hook cost 70900 T at 28 MHz a draw. B2: the scan reads only the rows of the old box and the draw (not 40), the image is built at stride 8 with ring-only bytes between the pixel bytes, the mask and ring come from page-aligned tables (TG: v|v<<1|v>>1 per byte, TF/TR nibble expansion) and the 128 pattern bytes are sent by an unrolled `ld a,(de) / and ixl / or (hl) / out` emitter; reading the draw's bytes uses one LDIR when no byte is in slot 6. Then a pace window (hlib_pace, LEAN) holds each plotter call to the original's time: B x (223 + 49 C) + 5 T at 3.5 MHz.
+- Pace (simulator, quick 3000 frames): plot 5408 calls, mean 311 T added a call at 3.5 MHz (worst 7069), mean 564 T a frame: pace 0.992; worst frame 1280: 10452 T added, pace 0.870 (a frame of several small draws: each rebuilds the whole 32 x 32 square). The level start's clear adds about 4950 T a call and the menu hooks the same (rare). No strict-window meter was run (no JNext asked for).
+- Blitter evaluation (B2): 128 pattern bytes a draw are sent by OUT to port 0x5B from tables, about 1.7 draws a frame: under 300 bytes a frame, below the crossover (lesson.blitter-tiny-copies-cpu); the 40-row layer clear is 200 bytes (LDIR). Candidate: none; the work is per-pixel table look-ups, not block copies or fills.
+- Negatives: 9 of 9 caught: the B1 six, plus `depth by start order (no move to the front)` (neg_front), `the pace window not waited` (neg_wait: a plot call with no debt ending more than 448 T before the original fails) and `a menu screen leaves the layers` (neg_off).
+- Unit cases: plot 48, level start 8, menu 16 in the recording (0xDC1F) and 4 each at 0xDAF0, 0xDB62, 0xDFAC and 0xDD11 from a state with figures shown (all speeds; every sprite hidden after each).
+- Pace start: 210-217:2
+- Pace keys: K:UP
+- Pace pass: 0x95D5
+- Pace pass why: 0x95D5 is the main loop after its keyboard read (0x95D0 CALL 0x028E / DEC E / RET Z, then the movers from 0x95D5; JP 0x95D0 from 0xADDA); the dry run (600 frames after the start, K:UP held): original 490 passes from frame 438. Held K:LEFT + K:FIRE leaves the loop after one pass (the RET Z), so the keys are K:UP, the recording's first move.
+
 ## Lessons
 - [none: survey and notes only, no approach was tried and failed this stage] failed: none
 - [kb lesson.xor-overlay-needs-no-state] worked (B1): per-figure XOR layers (each draw XORed into its figure's own window, the sprite built from what is left) follow XOR delta moves exactly, where a toggle list keyed by graphic never sees a figure taken off; 9980 draws verified with no difference.
@@ -54,16 +74,24 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 - [local: this game's first site names collided on a prefix] failed (B1): two check runs refused on notes tests: site names where one is the start of another (LAND / LAND_TOP1) and a value site named figure.colour; both are cheap to catch when the sites table is written (sites check could say so).
 - [local: Pogo draws moves as XOR delta images] worked (A1): a whole-recording census of the plotter's entry (caller, graphic, rows, bytes, x, y per call) and drawing the most used graphics as bits showed that several callers draw one image a frame that is the old pose XOR the new pose; so a figure is the XOR sum of its record's draws, and a toggle model keyed by (place, image) would never see it erased. Read the graphics as bits before choosing a keyed model.
 
+- [kb lesson.screen-writers-beyond-the-recording] worked (B2): the B1 ghosts were a title screen cleared by the ROM's CL-LINE (0xDC1F) with figures still up; hooking all five CL-LINE calls and the screen-third copy, with unit cases started at the four the recording never runs, covers the menu screens without a recording of them.
+- [kb lesson.blitter-tiny-copies-cpu] worked (B2): page-aligned nibble tables and an unrolled `ld a,(de) / and ixl / or (hl) / out` emitter took the per-pixel pattern build from most of 70900 T to about 1050 T a draw; 128 bytes a draw stay on the CPU.
+- [local: draw rows only, not the window] worked (B2): scanning only the rows of the old box and the new draw (instead of all 40 window rows) and an LDIR read of the draw when no byte is in slot 6 cut the scan and read by about four times; pace 0.820 to 0.992.
+- [local: dry-run default keys leave the main loop] failed (B2): the dry run's default held keys (LEFT + FIRE) left Pogo's main loop after one pass at 0x95D0 (RET Z after the keyboard read); K:UP and the pass 0x95D5 gave 490 passes.
+
 ## Friction
 - reuse: [none: no known routine resembled this game in the kb]
 - retries: [none: no attempts lost]
 - environment: [none: no workaround needed]
 - hand-rolled: [none: no command done by hand]
+- scratch: [local: draw rows only, not the window] (B2) a 60-line per-label profiler on the hook (sjasmplus symbols, time by PC range) found the pattern emit, image and mask build as the cost; run once, local only
 - retries: [local: this game's first site names collided on a prefix] (B1) 2 check runs refused on notes tests (site name prefixes, a value site with a field name), not counted; no attempt lost
 - scratch: [local: whole-recording census of every plotter call] a 40-line census script on the toolkit's replay hook (nexclash.sk.replay_hook) recording registers and the return address at 0x9330 entry; rzx_census.py samples only one hit per frame, so it could not list every call.
 
 ## Technique use
 - patch.xor-overlay-keep-ula: used (B1): the game's XOR stays on the ULA, solid sprites over each figure's XOR layer
+- patch.pace-limiter: used (B2): hlib_pace LEAN window around each plotter call, waited out to the original's per-call time
+- patch.restore-speed: used (B2): the caller's speed put back before the wait
 - patch.tail-restore: used (B1): the start-up tail at 0x5B00 put back from the alt ROM, printer buffer kept
 
 ## Lesson use
@@ -74,3 +102,4 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 ## Stage log
 - 2026-12-21 stage 0 (intake: survey, gate, notes).
 - 2026-12-21 B1 (bulk): engine pogo: plotter hook (per-figure XOR layers, 4 classes by return address, a copy of the plotter's rows in the alt ROM) and the level-start hook; quick window 5765 frames verified, 6 of 6 negative controls caught; pace 0.820 (B2).
+- 2026-12-21 B2 (bulk): depth by latest draw, menu-screen hooks (6 sites), table-driven pattern build and row-only scan, pace window: simulator pace 0.992 (worst frame 0.870); 9 of 9 negative controls caught.

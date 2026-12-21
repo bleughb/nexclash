@@ -35,13 +35,20 @@ NR_SLOT6 = hwaddr.NR_MMU0 + 6   # not-address: the MMU slot a hook maps the stat
 SLOT6 = 6 * 0x2000              # not-address: the first address of MMU slot 6 (8K slots)
 PCODE = 0x0C00                  # not-address: offset of the page's code in the state page (the asm's PCODE - ST)
 NLIVE, WC, WR, MAXB, CROWS = 8, 5, 40, 40, 30   # not-address: layers, window bytes a row, window rows, draw rows, square rows
+PACE = 0x1C0                    # not-address: the pace library's state in the state page (the asm's HLIB_V_PACE - ST)
 PATBYTES = 128 * 128            # not-address: sprite pattern memory (128 4-bit patterns of 128 bytes)
 RSP, RPC, RT = 12, 24, 25       # not-address: simulator register indexes
 CMP = hooklib.CMP               # every register but R (the snapshot holds no LD A,R), T, MEMPTR
 DEAD = 96                       # not-address: stack bytes below SP the hooks use (calls and pushes)
-# patched site: (hook symbol, length, kind)
-HK = {PLOT: ('e_pl', 4, 'plot'), CLEAR: ('e_clr', 3, 'clear')}
-SITE_NAMES = {PLOT: 'plotter.entry', CLEAR: 'screen.clear'}
+OFF_SITES = tuple('local.menu_cls_' + x for x in 'abcde')   # CALL CL-LINE before a menu screen
+COPY = S('local.menu_copy_f')                 # LD DE,screen before a screen third copied in
+CL_LINE = S('local.rom.cl_line')     # the ROM's CL-LINE the menu sites call (a value site)
+# patched site: (hook symbol, length, kind); the menu sites are CALLs, the others JPs
+HK = {PLOT: ('e_pl', 4, 'plot'), CLEAR: ('e_clr', 3, 'clear'), COPY: ('sprites_off_de', 3, 'off_de')}
+HK.update({S(n): ('sprites_off', 3, 'off') for n in OFF_SITES})
+SITE_NAMES = {PLOT: 'plotter.entry', CLEAR: 'screen.clear', COPY: 'local.menu_copy_f'}
+SITE_NAMES.update({S(n): n for n in OFF_SITES})
+CALL_KINDS = ('off', 'off_de')
 INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
 COLOUR_NOTE = ('every figure: ink = the ink of the colour cell under the middle of its layer at each draw (BRIGHT '
                'kept), outline = that cell\'s paper (agent choice, provisional)')
@@ -98,9 +105,10 @@ class Patch:
         st[PCODE:PCODE + len(self.page_code)] = self.page_code
         self.state0 = bytes(st)
         self.sites = []
-        for a, (sym, n, _k) in HK.items():
+        for a, (sym, n, k) in HK.items():
             old = T.expected(SITE_NAMES[a])[:n]
-            self.sites.append((a, old, (b'\xc3' + self.syms[sym].to_bytes(2, 'little')).ljust(n, b'\0')))
+            op = b'\xcd' if k in CALL_KINDS else b'\xc3'
+            self.sites.append((a, old, (op + self.syms[sym].to_bytes(2, 'little')).ljust(n, b'\0')))
         self.extra_banks = {}
 
     def apply(self, snap):
@@ -163,11 +171,20 @@ class NextState:
         self.spi = self.spb = 0         # the attribute port's sprite and byte
         self.ports = []
         self.page = bytearray(patch.state0)
+        self.now = 0.0                  # T at 3.5 MHz since the hook's start (a T at 28 MHz counts 1/8): the line
+
+    def read_nr(self):
+        line = int(self.now) // 224 % 312       # NR 0x1E / 0x1F: the video line from the hook's own time
+        if self.sel == 0x1F:
+            return line & 0xFF
+        if self.sel == 0x1E:
+            return line >> 8
+        return self.nr.get(self.sel, 0)
 
     def copy(self, patch):
         n = NextState(patch)
         n.nr, n.attr, n.pat, n.page = dict(self.nr), [list(a) for a in self.attr], bytearray(self.pat), bytearray(self.page)
-        n.patp, n.spi, n.spb = self.patp, self.spi, self.spb
+        n.patp, n.spi, n.spb, n.sel = self.patp, self.spi, self.spb, self.sel
         return n
 
     def nextreg(self, reg, val):
@@ -295,10 +312,11 @@ class Model:
                 for j in range(3):
                     r.win[(dr + i) * WC + dc + j] ^= g[3 * i + j]
         rows = [i for i in range(WR) if any(r.win[i * WC:(i + 1) * WC])]
+        self.order.remove(k)
         if not rows:
             r.used = False
-            self.order.remove(k)
             return
+        self.order.append(k)                    # the latest draw in front
         cols = [j for j in range(WC) if any(r.win[i * WC + j] for i in range(WR))]
         rmin, rmax, cmin, cmax = rows[0], rows[-1], cols[0], cols[-1]
         r.box = ((r.c0 + cmin) & 255, (r.c0 + cmax) & 255, (r.y0 + rmin) & 255, (r.y0 + rmax) & 255)
@@ -339,7 +357,7 @@ class _Ports:
 
     def read_port(self, regs, port):
         if self.ns is not None and port == hwaddr.PORT_NEXT_REG_DATA:
-            return self.ns.nr.get(self.ns.sel, 0)
+            return self.ns.read_nr()
         return 0xFF
 
     def write_port(self, regs, port, value, *x):
@@ -425,6 +443,25 @@ def _run(sim, stop, limit=3000000):
     return True
 
 
+def _run_timed(sim, stop, ns, limit=3000000):
+    """_run with ns.now = the time since the start at 3.5 MHz (an instruction at 28 MHz counts 1/8 of its T): the
+    pace window's line readings and its wait are real time."""
+    R, ops, mem = sim.registers, sim.opcodes, sim.memory
+    pc, sp = stop
+    n = 0
+    ns.now = 0.0
+    div = (1, 2, 4, 8)
+    while R[RPC] != pc or (sp is not None and R[RSP] != sp):
+        t = R[RT]
+        d = div[ns.nr.get(hwaddr.NR_TURBO, 0) & 3]
+        ops[mem[R[RPC]]]()
+        ns.now += (R[RT] - t) / d
+        n += 1
+        if n > limit:
+            return False
+    return True
+
+
 def _lit(get, x, y):
     if not (0 <= x < 256 and 0 <= y < 192):
         return False
@@ -434,7 +471,7 @@ def _lit(get, x, y):
 
 def event(patch, pc, get, R, ns, model, alt, psite, outline=True):
     """Both machines from the same state to the same resume point; the model updated; the sprite layer compared.
-    -> (failures, kind, added T, (cells checked, cells with an uncovered figure pixel, original cells lit))."""
+    -> (failures, kind, added T (3.5 MHz T of real time: the build's less the original's), (cells checked, cells with an uncovered figure pixel, original cells lit))."""
     from .simpool import machine
     from .z80n import install
     Sim = _rw()
@@ -442,6 +479,10 @@ def event(patch, pc, get, R, ns, model, alt, psite, outline=True):
     ret = get(R[RSP]) | get((R[RSP] + 1) & 0xFFFF) << 8
     if kind == 'plot':
         stop = (ret, (R[RSP] + 2) & 0xFFFF)
+    elif kind == 'off':
+        stop = (CL_LINE, (R[RSP] - 2) & 0xFFFF)
+    elif kind == 'off_de':
+        stop = ((pc + 3) & 0xFFFF, R[RSP])
     else:
         stop = (CLEAR_BODY, None)
     fl = []
@@ -456,12 +497,16 @@ def event(patch, pc, get, R, ns, model, alt, psite, outline=True):
     install(sp, ns.nextreg)
     sp.set_tracer(_Ports(ns=ns))
     speed = ns.nr.get(hwaddr.NR_TURBO, 0)
+    debt = ns.page[PACE + 4] | ns.page[PACE + 5] << 8    # the pace window's debt before the call (1/16 lines)
     try:
-        reached = _run(sp, stop)
+        reached = _run_timed(sp, stop, ns)
     except Exception as x:                     # a broken hook running away (a negative control)
         return fl + ['hook crashed: %s' % str(x)[:80]], kind, 0, (0, 0, 0)
     if not reached:
         return fl + ['hook did not reach the resume point'], kind, 0, (0, 0, 0)
+    t_orig = so.registers[RT] - R[RT]
+    if kind == 'plot' and not debt and ns.now < t_orig - 2 * 224:
+        fl.append('the window ended %d T before the original with no debt' % (t_orig - ns.now))
     for i in CMP:
         if so.registers[i] != sp.registers[i]:
             fl.append('register %d: original %02X, patched %02X' % (i, so.registers[i], sp.registers[i]))
@@ -487,6 +532,9 @@ def event(patch, pc, get, R, ns, model, alt, psite, outline=True):
         model.plot(get, R, ret)
     else:
         model.clear()
+    n = ns.page[0]
+    if list(ns.page[0x20:0x20 + n]) != model.order:
+        fl.append('order list %s, the model %s' % (list(ns.page[0x20:0x20 + n]), model.order))
     lay, high = ns.layer()
     exp = model.expected(outline)
     if high:
@@ -508,7 +556,7 @@ def event(patch, pc, get, R, ns, model, alt, psite, outline=True):
                 lit.add(cl)
                 if q not in lay:
                     uncov.add(cl)
-    return fl, kind, sp.registers[RT] - so.registers[RT], (len(cells), len(uncov), len(lit))
+    return fl, kind, ns.now - (so.registers[RT] - R[RT]), (len(cells), len(uncov), len(lit))
 
 
 def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
@@ -568,7 +616,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
             R = h.sim.registers
             kind = HK[pc][2]
             c[kind] += 1
-            if collect and sum(1 for s in states if s[0] == kind) < collect and (kind == 'clear' or h.model.order):
+            if collect and sum(1 for s in states if s[0] == kind) < collect and (kind != 'plot' or h.model.order):
                 states.append((kind, pc, list(R), bytearray(h.get(a) for a in range(65536)), h.ns.copy(patch),
                                h.model.copy()))
             fl, kind, t, vc = event(patch, pc, h.get, R, h.ns, h.model, alt, psite, outline)
@@ -594,6 +642,9 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
                  ('layers larger than a square', 'big'), ('layer bytes lost by a window move', 'lost')):
         c[k] = getattr(m, v, 0)
     patch.pace = dict(frames=c['frames'], per=hk.pace, worst=hk.worst)
+    pl = hk.pace.get('plot')
+    if pl and pl['t'] < -112 * pl['calls']:     # the window waited out: over the run the build is never faster
+        hk.fail('plot: the build runs faster than the original', (round(pl['t'] / pl['calls']),))
     if not c['sprite pixels compared']:
         hk.fail('no figure shown: nothing verified')
     return c, ex, states
@@ -607,7 +658,7 @@ def unit_tests(patch, states, outline=True):
     psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
     shown = next(((ns0, m0) for k, _p, _R, _m, ns0, m0 in states if k == 'plot' and m0.order), None)
     for kind, pc, R, mem, ns0, m0 in states:
-        if kind == 'clear' and shown:           # a clear with figures shown (the state of a plot case; the clear
+        if kind != 'plot' and shown:            # a clear with figures shown (the state of a plot case; the clear
             ns0, m0 = shown                     # reads no game memory)
         for speed in hooklib.CLOCKS:
             for fresh in (False, True):
@@ -620,6 +671,25 @@ def unit_tests(patch, states, outline=True):
                 c['%s cases' % kind] += 1
                 if fl:
                     c['%s: %s FAIL!' % (kind, fl[0])] += 1
+    # the menu sites the recording does not reach: each from a plot case's state with figures shown (PC at the site)
+    if shown:
+        base = next(s for s in states if s[0] == 'plot' and s[5].order)
+        ran = {s[1] for s in states}
+        for a, (_sym, _n, kind) in HK.items():
+            if kind not in CALL_KINDS or a in ran:
+                continue
+            for speed in hooklib.CLOCKS:
+                R = list(base[2])
+                R[RPC] = a
+                ns = base[4].copy(patch)
+                ns.page[PCODE:PCODE + len(patch.page_code)] = patch.page_code
+                ns.nr[hwaddr.NR_TURBO] = speed
+                fl, _k, _t, _v = event(patch, a, base[3].__getitem__, R, ns, base[5].copy(), alt, psite, outline)
+                c['%s cases (site %04X, not in the recording)' % (kind, a)] += 1
+                if fl:
+                    c['%s %04X: %s FAIL!' % (kind, a, fl[0])] += 1
+                elif ns.layer()[0]:
+                    c['%s %04X: sprites left shown FAIL!' % (kind, a)] += 1
     return c
 
 
@@ -629,6 +699,9 @@ NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by 
     ('the level start leaves the layers', 'neg_clr', b'\0\0\0'),
     ('left pixel of each pair lost', 'neg_pix', b'\x3e\x00'),
     ('speed left at 28 MHz', 'neg_spd', b'\xf1\0\0\0'),
+    ('depth by start order (no move to the front)', 'neg_front', b'\0\0\0'),
+    ('the pace window not waited', 'neg_wait', b'\0\0\0'),
+    ('a menu screen leaves the layers', 'neg_off', b'\0\0\0'),
     ('palette offset from the paper bits', 'neg_ink', b'\xe6\x38'),
 )
 
@@ -649,20 +722,19 @@ def negative_patches(patch):
 
 
 def pace_lines(patch):
-    """The per-hook numbers of the last verify (T counted at the hook's clock: 28 MHz inside, so about 1/8 of it in
-    3.5 MHz time; the plotter's own rows are the original's)."""
+    """The per-hook numbers of the last verify: real time at 3.5 MHz the build adds to the original's (the hook and
+    the plotter's rows at 28 MHz inside the pace window, waited out to the original's time; overruns carried as debt)."""
     P = getattr(patch, 'pace', None)
     if not P:
         return []
     n = max(1, P['frames'])
-    out = ['%s: %d calls, %.3f a frame, mean %.0f T added a call at 28 MHz (worst %d)' % (
+    out = ['%s: %d calls, %.3f a frame, mean %.0f T added a call at 3.5 MHz (worst %d)' % (
         k, v['calls'], v['calls'] / n, v['t'] / max(1, v['calls']), v['worst']) for k, v in sorted(P['per'].items())]
     tot = sum(v['t'] for v in P['per'].values())
-    out.append('mean: %.0f T at 28 MHz added a frame (about %.0f T at 3.5 MHz, pace %.3f)' % (
-        tot / n, tot / n / 8, 69888 / (69888 + tot / n / 8)))
+    out.append('mean: %.0f T at 3.5 MHz added a frame (pace %.3f)' % (tot / n, 69888 / (69888 + tot / n)))
     w = P['worst']
-    out.append('worst frame (%d): %d T at 28 MHz added by %d hook calls (about %d T at 3.5 MHz of 69888, pace %.3f)' % (
-        w[1], w[0], w[2], w[0] // 8, 69888 / (69888 + w[0] / 8)))
+    out.append('worst frame (%d): %d T at 3.5 MHz added by %d hook calls (of 69888, pace %.3f)' % (
+        w[1], w[0], w[2], 69888 / (69888 + w[0])))
     return out
 
 
@@ -694,9 +766,9 @@ def auto(a, z80, name, out, say):
         say('Units     : %s; negative controls: %d of %d caught' % (
             ', '.join('%s %d' % (k, v) for k, v in sorted(u.items())), len(outcomes) - len(missed), len(outcomes)))
         ok = ok and not fails
-        say('Verify    : %s  %d frames, %d segments, %d plot hooks, %d level starts, %d figures shown (sum), '
+        say('Verify    : %s  %d frames, %d segments, %d plot hooks, %d level starts, %d menu screens, %d figures shown (sum), '
             '%d sprite pixels, no-outline build %d frames -> %s' % (
-                os.path.basename(str(r)), c['frames'], c['segments'], c['plot'], c['clear'],
+                os.path.basename(str(r)), c['frames'], c['segments'], c['plot'], c['clear'], c['off'] + c['off_de'],
                 c['figures shown (sum over hooks)'], c['sprite pixels compared'], co['frames'],
                 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         for ln in pace_lines(patch):
