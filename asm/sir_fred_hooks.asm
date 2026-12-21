@@ -194,7 +194,7 @@ neg_clr:
         call paint
         call rest
         ld hl,HW_ATTR           ; the displaced LD HL,attributes
-        jp SITE_LOCAL_ROOM_CLEAR_BODY
+        jp SITE_LOCAL_ROOM_WIPE
 
 ; rdimg: B rows (0 .. MAXROWS, else nothing) of 2 bytes from DE (game memory) to HL (state page).
 rdimg:  ld a,b

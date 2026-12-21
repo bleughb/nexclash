@@ -30,7 +30,7 @@
    "addr": "0x7FFF",
    "bytes": "cdaa84cdf780",
    "mask": "ffffffffffff",
-   "note": "the hero (36 callers and one JP): CALL local.hero.keep (the last frame to local.hero.old, local.hero.frame cleared) / CALL local.hero.compose (three parts XORed into local.hero.frame, mirrored by flag), then sets local.hero.frame at (local.hero.place) and local.hero.old at (local.hero.oldplace), 24 rows each, and falls into local.mover.entry. Not patched"
+   "note": "the hero (36 callers and one JP): CALL local.hero.keep (the last frame to local.hero.old, local.hero.frame cleared) / CALL local.hero.compose (three parts XORed into local.hero.frame, mirrored by flag), then sets local.hero.frame at (local.hero.place) and local.hero.old at (local.hero.prevplace), 24 rows each, and falls into local.mover.entry. Not patched"
   },
   {
    "name": "local.hero.keep",
@@ -49,7 +49,7 @@
   {"name": "local.hero.frame", "kind": "value", "value": "0x8436", "note": "the hero's new 16 x 24 frame (2 bytes a row), the graphic local.hero.draw hands the mover"},
   {"name": "local.hero.old", "kind": "value", "value": "0x8466", "note": "the hero's last frame, the graphic the mover XORs off"},
   {"name": "local.hero.place", "kind": "value", "value": "0x8496", "note": "the hero's new place: L = x pixel, H = y line"},
-  {"name": "local.hero.oldplace", "kind": "value", "value": "0x8498", "note": "the hero's last place (every caller copies local.hero.place here before moving him)"},
+  {"name": "local.hero.prevplace", "kind": "value", "value": "0x8498", "note": "the hero's last place (every caller copies local.hero.place here before moving him)"},
   {
    "name": "local.screen.addr",
    "addr": "0x8056",
@@ -79,7 +79,7 @@
    "note": "LD HL,attributes / LD (HL),0 / LD DE / LD BC,0x027F / LDIR: blacks out the play area's colours before a room is drawn (callers 0x7254 in local.room.setup, 0x6603). The room draw then overwrites every figure without the mover. Patched: LD HL,attributes -> JP e_clr (every sprite hidden, the figure list emptied)"
   },
   {
-   "name": "local.room.clear_body",
+   "name": "local.room.wipe",
    "addr": "0x73FA",
    "bytes": "360011015801",
    "mask": "ffffffffffff",
