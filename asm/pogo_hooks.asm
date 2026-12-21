@@ -68,6 +68,7 @@ V_NZ    EQU ST+26               ; not-address: square rows that can hold a pixel
 V_LO    EQU ST+27               ; not-address: scan: the first and last window rows to read
 V_HIR   EQU ST+28               ; not-address
 V_RB    EQU ST+29               ; not-address: R before the plotter's rows
+V_W     EQU ST+0x1E4            ; not-address: fill: 4 bytes, this row's figure and ring
 ; pace window (card patch.pace-limiter): the hook and the plotter's own rows run at 28 MHz inside a window opened at
 ; e_pl and waited out to the original plotter's time for the call (rows x (223 + 49 x bytes) + 5 T at 3.5 MHz, from
 ; its instructions), less the build's own time outside the window
@@ -523,6 +524,8 @@ fd_l:   ld a,(hl)
         cp (iy+R_CLS)
 neg_find:
         jr nz,fd_n
+        cp 1                    ; the player: one layer, wherever his draws fall (two of his layers stacked would each
+        jr z,fd_ok              ; hold a part that only XORs to him together: look item d)
         ld a,(V_COL)
         add a,2
         cp (iy+R_BX0)
@@ -543,7 +546,7 @@ fd_1:   ld a,(V_Y)
         ld a,(iy+R_BY1)
         cp c
         jr c,fd_n               ; the box ends above the draw
-        ld a,(hl)
+fd_ok:  ld a,(hl)
         ld (V_K),a
         or a                    ; found: carry clear
         ret
@@ -876,7 +879,9 @@ bx_3:   ld (V_NR),a
         ld (iy+R_SY),a
         ret
 
-; colour: the colour cell under the content's middle -> R_PAL (ink + 8 x BRIGHT); C = paper.
+; colour: the colour cell under the content's middle -> R_PAL (its ink; the player: his own ink byte, which 0xA92A writes
+; into his cells only after the plot); V_PAP = that cell's paper. BRIGHT is not used (look item f: the bright inks of the
+; cube faces' cells are colours the original does not show at those moments).
 colour: ld a,(iy+R_BX0)
         add a,(iy+R_BX1)
         rra
@@ -901,11 +906,24 @@ co_o:   and 0xF8
         add hl,de
         ld a,(hl)
         ld c,a
+        ld a,(iy+R_CLS)
+        dec a
+        ld a,c
+        jr nz,co_i
+        ld a,(SITE_LOCAL_PLAYER_INK)
+co_i:
 neg_ink:
         and 7
-        bit 6,c
-        jr z,co_b
-        or 8
+        ld b,a                  ; an ink the same as the paper (no BRIGHT to part them) would hide the figure: black
+        ld a,c
+        rrca
+        rrca
+        rrca
+        and 7
+        cp b
+        ld a,b
+        jr nz,co_b
+        xor a
 co_b:   ld (iy+R_PAL),a
         ld a,c
         rrca
@@ -1066,6 +1084,7 @@ bm_5:   xor (ix+6)
         pop bc
         dec b
         jp nz,bd_m
+        call fill
         ld c,0                  ; the outline byte: (8 + paper) in both nibbles, 0 with the option off
         ld a,(v_outl)
         or a
@@ -1118,6 +1137,257 @@ bd_2:   ld e,a
         pop de
         ld bc,IMG+16*8+4
         jp q_h
+
+; fill: solid inside the figure (look item c): every pixel of rows 0 .. V_NZ - 1 between the figure's (pixels and
+; ring) leftmost and rightmost in its row AND between its top and bottom in its column joins the ring (the outline colour,
+; paper). A hole the figure encloses lies in both spans. Pass 1 (down, BCDE): TMPW row = the OR of the rows above and
+; itself; pass 2 (up, B'C'D'E' the OR from below, H' the row count): ring |= row span & ~wall & below & above.
+; AF, BC, DE, HL, IX and the alternate BC, DE, HL lost (save keeps the caller's).
+fill:   ld a,(V_NZ)
+        exx
+        ld b,a
+        exx
+        ld hl,IMG
+        ld ix,TMPW
+        ld bc,0
+        ld d,b
+        ld e,b
+fl_d:
+        ld a,(hl)
+        inc l
+        or (hl)
+        inc l
+        or b
+        ld b,a
+        ld (ix+0),a
+        ld a,(hl)
+        inc l
+        or (hl)
+        inc l
+        or c
+        ld c,a
+        ld (ix+1),a
+        ld a,(hl)
+        inc l
+        or (hl)
+        inc l
+        or d
+        ld d,a
+        ld (ix+2),a
+        ld a,(hl)
+        inc l
+        or (hl)
+        inc hl
+        or e
+        ld e,a
+        ld (ix+3),a
+        ld a,ixl
+        add a,4
+        ld ixl,a
+        exx
+        dec b
+        exx
+        jr nz,fl_d
+        exx
+        ld bc,0
+        ld d,b
+        ld e,b
+        ld a,(V_NZ)
+        ld h,a
+        exx
+fl_u:   ld bc,-8                ; HL, IX: this row and its pass-1 entry
+        add hl,bc
+        ld a,ixl
+        sub 4
+        ld ixl,a
+        push hl
+        ld a,(hl)
+        inc l
+        or (hl)
+        ld b,a
+        ld (V_W+0),a
+        inc l
+        ld a,(hl)
+        inc l
+        or (hl)
+        ld c,a
+        ld (V_W+1),a
+        inc l
+        ld a,(hl)
+        inc l
+        or (hl)
+        ld d,a
+        ld (V_W+2),a
+        inc l
+        ld a,(hl)
+        inc l
+        or (hl)
+        ld e,a
+        ld (V_W+3),a
+        ld a,b
+        exx
+        or b
+        ld b,a
+        exx
+        ld a,c
+        exx
+        or c
+        ld c,a
+        exx
+        ld a,d
+        exx
+        or d
+        ld d,a
+        exx
+        ld a,e
+        exx
+        or e
+        ld e,a
+        exx
+        ld a,b
+        or c
+        or d
+        or e
+        jp z,fl_n               ; an empty row: nothing to fill
+        ld a,b                  ; from the left: 0 before the first wall byte, from its first pixel on, then all; less
+        or a                    ; the wall (smr(w) XOR w, ~w)
+        jr z,fl_l1
+        call smr
+        xor b
+        ld b,a
+        jr fl_lc
+fl_l1:  ld a,c
+        or a
+        jr z,fl_l2
+        call smr
+        xor c
+        ld c,a
+        jr fl_ld
+fl_l2:  ld a,d
+        or a
+        jr z,fl_l3
+        call smr
+        xor d
+        ld d,a
+        jr fl_le
+fl_l3:  ld a,e                  ; not 0: the row is not empty
+        call smr
+        xor e
+        ld e,a
+        jr fl_r
+fl_lc:  ld a,c
+        cpl
+        ld c,a
+fl_ld:  ld a,d
+        cpl
+        ld d,a
+fl_le:  ld a,e
+        cpl
+        ld e,a
+fl_r:                           ; from the right: 0 after the last wall byte, AND (w | -w) at it
+        ld a,(V_W+3)
+        or a
+        jr z,fl_r2
+        exx
+        ld l,a
+        neg
+        or l
+        exx
+        and e
+        ld e,a
+        jr fl_f
+fl_r2:  ld e,a
+        ld a,(V_W+2)
+        or a
+        jr z,fl_r1
+        exx
+        ld l,a
+        neg
+        or l
+        exx
+        and d
+        ld d,a
+        jr fl_f
+fl_r1:  ld d,a
+        ld a,(V_W+1)
+        or a
+        jr z,fl_r0
+        exx
+        ld l,a
+        neg
+        or l
+        exx
+        and c
+        ld c,a
+        jr fl_f
+fl_r0:  ld c,a
+        ld a,(V_W)
+        exx
+        ld l,a
+        neg
+        or l
+        exx
+        and b
+        ld b,a
+fl_f:                           ; HL = this row + 7 (ring byte 3)
+        ld a,e
+        exx
+        and e
+        exx
+        and (ix+3)
+        or (hl)
+        ld (hl),a
+        dec l
+        dec l
+        ld a,d
+        exx
+        and d
+        exx
+        and (ix+2)
+        or (hl)
+        ld (hl),a
+        dec l
+        dec l
+        ld a,c
+        exx
+        and c
+        exx
+        and (ix+1)
+        or (hl)
+        ld (hl),a
+        dec l
+        dec l
+        ld a,b
+        exx
+        and b
+        exx
+        and (ix+0)
+        or (hl)
+        ld (hl),a
+fl_n:   pop hl
+        exx
+        dec h
+        exx
+        jp nz,fl_u
+        ret
+; smr: A -> A | A >> 1 | ... | A >> 7 (from the left pixel to the right). L' lost.
+smr:    exx
+        ld l,a
+        srl a
+        or l
+        ld l,a
+        srl a
+        srl a
+        or l
+        ld l,a
+        rrca
+        rrca
+        rrca
+        rrca
+        and 0x0F
+        or l
+        exx
+        ret
 
 ; q_h: 16 rows of one 16-pixel half: E rows from BC (a row every 8 bytes), then D clear rows. IXL = outline byte.
 ; Each 8 pixels, (BC) the figure, (BC + 1) the ring outside it -> 4 pattern bytes TFk[figure] | TRk[ring] AND IXL.
@@ -1286,7 +1556,8 @@ clr:    ld hl,WIN
         ld (V_N),a
         ; falls into paint
 
-; paint: the order list on sprites 4p .. 4p+3 (a later layer in front), streamed through the attribute port; the
+; paint: the order list on sprites 4p .. 4p+3 (a later layer in front; the player's layers after the others, so in
+; front of them: look item d), streamed through the attribute port; the
 ; sprites shown before after them hidden.
 paint:  ld bc,HW_PORT_SPRITE_SLOT
         xor a
@@ -1294,17 +1565,31 @@ paint:  ld bc,HW_PORT_SPRITE_SLOT
         ld a,(V_N)
         or a
         jr z,pt_h
+        ld e,0                  ; two passes over the order list: the other figures, then the player's (in front)
+pt_p:   ld a,(V_N)
         ld b,a
         ld hl,ORDER
 pt_l:   push bc
         push hl
+        push de
         ld a,(hl)
         call recp
-        call pent
+        ld a,(iy+R_CLS)
+        dec a
+        ld a,e
+        jr z,pt_1               ; the player: pass 1
+        xor 1                   ; the others: pass 0
+pt_1:   or a
+        call nz,pent
+        pop de
         pop hl
         pop bc
         inc hl
         djnz pt_l
+        inc e
+        ld a,e
+        cp 2
+        jr c,pt_p
 pt_h:   ld a,(V_N)
         add a,a
         add a,a

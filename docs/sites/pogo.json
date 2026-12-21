@@ -176,7 +176,7 @@
    "name": "local.player.ink",
    "kind": "value",
    "value": "0x5DB6",
-   "note": "the player's ink: 0xA92A writes it into his cells after its plot (paper kept); the hook reads the cells, not this byte"
+   "note": "the player's ink: 0xA92A writes it into his cells after its plot (paper kept), so the hook reads this byte for the player's colour (the cells still hold the old one at the plot)"
   },
   {
    "name": "local.menu_cls_a",

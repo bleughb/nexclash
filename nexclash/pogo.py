@@ -28,6 +28,7 @@ CLASSES = {S(n): c for n, c in (
     ('local.ret.enemy.off', 2), ('local.ret.enemy.on', 2), ('local.ret.object.off', 3), ('local.ret.object.on', 3),
     ('local.ret.object.end_a', 3), ('local.ret.object.end_b', 3), ('local.ret.list.off', 4), ('local.ret.list.on', 4))}
 ATTR0 = hwaddr.ATTR
+PLAYER_INK = S('local.player.ink')     # the player's ink byte (0xA92A writes it into his cells after the plot)
 ROM_ORG = 0x386E                # not-address: the alt ROM image's free span starts here
 ALT_PAGE = 24                   # not-address: Next page of alt ROM image 1 (0x2000-0x3FFF)
 SPAGE = 25                      # not-address: Next page of the hooks' state (the asm's SPAGE)
@@ -281,7 +282,7 @@ class Model:
         for i in self.order:
             r = self.recs[i]
             bx0, bx1, by0, by1 = r.box
-            if r.cls == cls and col + 2 >= bx0 and col <= bx1 and L + B - 1 >= by0 and by1 >= L:
+            if r.cls == cls and (cls == 1 or col + 2 >= bx0 and col <= bx1 and L + B - 1 >= by0 and by1 >= L):
                 k = i
                 break
         if k is None:
@@ -333,7 +334,10 @@ class Model:
         if ln >= 192:
             ln = 191
         a = get(ATTR0 + (ln & 0xF8) * 4 + cx)
-        r.pal, r.paper = (a & 7) + (8 if a & 0x40 else 0), (a >> 3) & 7
+        ink = get(PLAYER_INK) if r.cls == 1 else a        # the player's own ink (written into his cells after the plot)
+        r.pal, r.paper = ink & 7, (a >> 3) & 7            # no BRIGHT (look item f)
+        if r.pal == r.paper:                              # the same as the paper: black (look item c, stand out)
+            r.pal = 0
         X = ((((r.c0 + cs) & 255) * 8 + 28) & 0x1FF) - 32 + 4     # the square's first content pixel (layer x)
         Y = ((r.y0 + rmin + 31) & 255) - 32 + 1
         r.pix = {(X + 8 * j + b, Y + i) for i in range(nr) for j in range(3)
@@ -341,10 +345,11 @@ class Model:
 
     def expected(self, outline=True):
         out = {}
-        for k in self.order:
-            r = self.recs[k]
+        for k in [k for k in self.order if self.recs[k].cls != 1] + [k for k in self.order if self.recs[k].cls == 1]:
+            r = self.recs[k]                            # the player's layers painted last: in front (look item d)
             if outline:
-                for p in figoutline.outline(r.pix):
+                ring = figoutline.outline(r.pix)
+                for p in ring | fill(r.pix | set(ring)):
                     out[p] = (r.pal, 8 + r.paper)
             for p in r.pix:
                 out[p] = (r.pal, 1)
@@ -652,6 +657,19 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
     if not c['sprite pixels compared']:
         hk.fail('no figure shown: nothing verified')
     return c, ex, states
+
+
+def fill(wall):
+    """The pixels inside a figure (look item c, solid): between its leftmost and rightmost pixel in their row and between its
+    top and bottom one in their column, less the figure itself (the hook's `fill`)."""
+    rows, cols = {}, {}
+    for x, y in wall:
+        a, b = rows.get(y, (x, x))
+        rows[y] = (min(a, x), max(b, x))
+        a, b = cols.get(x, (y, y))
+        cols[x] = (min(a, y), max(b, y))
+    return {(x, y) for y, (x0, x1) in rows.items() for x in range(x0, x1 + 1)
+            if (x, y) not in wall and x in cols and cols[x][0] <= y <= cols[x][1]}
 
 
 def unit_tests(patch, states, outline=True):

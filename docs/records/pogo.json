@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "pogo_sprites.nex",
-   "md5": "3f417622c7612d2cf40c96fb8e8dac3f"
+   "md5": "f3fee60a0e3be0e73d566a37c7d010ef"
   }
  },
  "repro": [],
@@ -130,7 +130,7 @@
    "scope": "the recording",
    "evidence": "games/pogo.md#verify-b2",
    "status": "pass",
-   "build": "3f417622"
+   "build": "f3fee60a"
   }
  ]
 }
