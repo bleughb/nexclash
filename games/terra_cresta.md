@@ -21,7 +21,26 @@ Stage: A0 (survey and suitability) closes with this check; A1 (the design) is op
 - unknown: which plotter draws which figure (ship, enemies, shots, ground targets); whether the game reads figure pixels back from the buffer (collision); R reads (LD A,R at 0xA94F in a delay loop).
 
 ## Patch plan (STANDARD 4-5)
-- not yet (stage 1)
+- Routine 0x9ABA: screen copier. Evidence: 0x9AD6 LDI
+- Routine 0xA2FE: figure plotter. Evidence: 0xA332 LD (HL),A
+- Routine 0x9FC5: figure plotter. Evidence: 0x9FF4 LD (HL),A
+- Routine 0xA4B5: pixel plotter. Evidence: 0xA4DF LD (HL),A
+- Routine 0xA2B3: back buffer writer. Evidence: 0xA2CE LD (HL),E
+- Routine 0xA9AD: character printer. Evidence: 0xA9DC LD (HL),E
+- Routine notes:
+  - 0x9ABA: once a game frame (from 0x9330) copies the view from the ring buffer 0x8000-0x8BFF (start offset 0x8E40, wraps at 0x0C00) to the screen through a row-address list at SP 0xFB00: this copy is also the erase of the last frame's figures.
+  - 0xA2FE: masked AND/OR plotter fed by POP (mask, graphic) from a stack-pointer stream, 3 bytes wide, 8-line groups, straight to the screen after the copy (screen address from 0xA788); the player's ship record 0x8C47 (0xADFB) and four more records from 0x8C4A (0xAE1F, step 3).
+  - 0x9FC5: OR plotter, 2 bytes wide, POP stream from 0xD770 + 16 * (x AND 6): three records from 0x8E24 (0x9FB4), clipped to the view (x 104-183 rows).
+  - 0xA4B5: OR of a 2-byte pre-shifted pattern (table 0x8CBE + x AND 7): the small shots, list 0x8D4E.
+  - 0xA2B3: ground objects into the ring buffer (address wraps at 0x8C by AND 0xF3).
+  - 0xA9AD: the animated side bar at 0x48A4 (HUD, outside the view).
+  - Frame order (0x9330-0x935A): copy, 0x9FB4, 0xADD8, 0xB118, 0xA421, 0xA497, 0x9A9E, 0xA2A3, 0x9BD4 (view attributes), ..., 0xA9AD, then EI and LD R,A at 0x935F: one game frame every two TV frames (7,593 interrupts in 15,001 frames).
+- Chosen: patch.display-atomic-switch (hook.updates_visible_image true: the figures are drawn on the shown screen after the 0x9ABA copy, so a sprite list built at each 0xA2FE / 0x9FC5 entry is shown in one burst at the end of the frame's drawing, 0x935D, never half-done). Rejected: patch.ink-rectangle-sprites (render.paints_figure_attributes false: no plotter writes 0x5800-0x5AFF; 0x9BD4 colours the view by section), patch.xor-shadow (render.composition.xor false: the plotters AND/OR or OR, no XOR).
+- Design: the game's memory and screen stay the original's; sprites lie on the figures' own pixels (solid inside the 0xA2FE mask, the OR figures' own ink box), committed at 0x935D; the shots of 0xA4B5 stay on the ULA (effects: standing answer); HUD and side bar on the ULA. The game writes R at 0x935F (LD R,A) and reads it at 0xA94F: hooks keep R.
+- Blitter evaluation: not used because the view copy 0x9ABA is the game's own frame timing (52,421 T) and stays as the original; the figures are 2-3 bytes wide (docs/DDMA.md).
+- Colours: each figure type its most common on-screen colour (the view section's ink, standing answer), measured at B1.
+- Design asks: effects
+- Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 
 ## Lessons
 - [none: A0 ran the standard survey only] failed: nothing failed this stage
