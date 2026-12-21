@@ -10,7 +10,8 @@ The step list is read from the workflow file each time, so it never drifts from 
 (`git fetch origin main`, then: the branch holds current main). A step that cannot run here is SKIPPED with its
 reason, never dropped: an action (`uses:`), a package install, a network fetch, the runner's own environment
 files, or a tool that is not installed (the CI install line says which version to install). A step whose commands
-all passed earlier in the run (the windows job repeats some) is SKIPPED as already passed.
+all ran earlier in the run (the windows job repeats some) is SKIPPED with that
+step's result; one that repeats only some runs just the rest.
 `python` in a step is this interpreter. On Windows the steps run under cmd, on other systems under bash -e.
 """
 import argparse
@@ -224,8 +225,11 @@ def plan(jobs, have=_have):
                 if ps and all(p in seen for p in ps):
                     why, cmd = 'already run above (%s)' % seen[ps[0]], None
                 else:
-                    for p in ps:
-                        seen.setdefault(p, label(j, s))
+                    new = [p for p in ps if p not in seen]
+                    if len(new) < len(ps):          # only the commands not run above (the Windows job repeats some)
+                        cmd = ' && '.join(new)
+                    for p in new:
+                        seen[p] = label(j, s)
             out.append((label(j, s), cmd, why))
     return out
 
@@ -358,6 +362,9 @@ def selfcheck():
         want(why.get('Lint') == 'lintr is not installed here (CI installs it: pip install lintr==1.2.3)', 'missing tool: %r' % why.get('Lint'))
         want(why.get('The guard') is None and why.get('Two lines') is None, 'a runnable step was skipped: %s' % why)
         want((why.get('Again') or '').startswith('already run above (guard / The guard)'), 'repeat not marked: %r' % why.get('Again'))
+        part = [c for n, c, w in plan(parse(PLANTED + '      - name: Part\n        run: python -m guard && python three.py\n'), have)
+                if n == 'docs / Part']
+        want(part == ['python three.py'], 'a partly repeated step does not run only its new command: %s' % part)
         fake = lambda cmd: (1, 'planted failure\n' * 3) if 'broken' in cmd or 'guard' in cmd else (0, 'ok')
         said = []
         failed, skipped, _ = execute(steps, fake, say=said.append)
