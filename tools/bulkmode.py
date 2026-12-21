@@ -111,7 +111,9 @@ def read_answers(path, answer_ok):
 
 
 def outlines_wanted(answers):
-    return bool(re.match(r'(?i)\s*yes\b', (answers or {}).get('keys', {}).get('Outlines', '')))
+    """Outline pixels are allowed unless the standing answers say `Outlines: no` (owner, 2026-12-22: outlines generally yes
+    when the sprites are single colour; their shape is outline_problems')."""
+    return not re.match(r'(?i)\s*no\b', (answers or {}).get('keys', {}).get('Outlines', ''))
 
 
 def design_asks(notes):
@@ -317,13 +319,19 @@ def shown_colours(scr, std=None):
     return out
 
 
+DARK_WHITE = (205, 205, 205)      # Spectrum white without BRIGHT: the main player's body (owner, 2026-12-22)
+
+
 def palette_problem(before_pic, after_pic, std=None, run=None, only=None):
     """Every colour of the after picture is a Spectrum colour the original shows: in the before picture of the same moment,
     or (run: the colours shown_colours() saw on the original's screen over the whole run) at any moment of the run. A game whose
     build reaches a screen sooner shows its own HUD colour at another moment (the_sentinel B2); a colour the original never
-    shows still fails. only: the (x, y) pixels of the after picture whose colours count (compared_pixels()); None: all."""
+    shows still fails. Dark white (Spectrum white, not bright) always passes: the player's fixed colour and the default
+    outline colour (owner, 2026-12-22); the fault never asks for a colour read from the screen. only: the (x, y) pixels of
+    the after picture whose colours count (compared_pixels()); None: all."""
     std = std or _std()
     have = {colour_class(tuple(c), std) for c in colours(before_pic)} | {colour_class(tuple(c), std) for c in run or ()}
+    have.add(colour_class(DARK_WHITE, std))
     bad = []
     got = colours(after_pic) if only is None else {bytes(after_pic[(y * 256 + x) * 3:(y * 256 + x) * 3 + 3]) for x, y in only}
     for c in sorted(got):
@@ -332,8 +340,10 @@ def palette_problem(before_pic, after_pic, std=None, run=None, only=None):
             bad.append('#%02X%02X%02X' % tuple(c))
     if not bad:
         return None
-    return ('after colours the original never shows over the run: %s' if run else
-            'after colours not in the original\'s palette of that moment: %s') % ', '.join(bad[:4])
+    return (('after colours the original never shows over the run: %s' if run else
+             'after colours not in the original\'s palette of that moment: %s') % ', '.join(bad[:4])
+            + ' (choose one fixed colour per figure type from the original\'s palette, the player dark white; never read it '
+              'from the screen at run time)')
 
 
 BLINK = 12                   # frames either side of a moment: an original attribute cell that changes within them blinks
@@ -508,11 +518,12 @@ def still_screen(shots):
 # measured where it can be; the agent also writes one `- Look moment N:` line per moment from the pictures.
 LOOK_ITEMS = (('a', 'it reached play'),
               ('b', 'the same room or area as the original at each moment (figure cells excluded)'),
-              ('c', 'every figure shown is a sprite, solid inside its mask: no see-through hole, no XOR-broken figure'),
+              ('c', 'every figure shown is a sprite, solid inside its mask: no see-through hole, no XOR-broken figure; an outline '
+                    '1 pixel, 4-neighbour, one colour'),
               ('d', 'the front figure hides the back one, in the original\'s order'),
               ('e', 'no sprite left behind after its figure has gone'),
-              ('f', 'sprite colours stand out from the background, in the original\'s palette'),
-              ('g', 'the HUD and scenery unchanged'),
+              ('f', 'sprite colours stand out from the background, in the original\'s palette, one fixed colour per figure type'),
+              ('g', 'the HUD and scenery unchanged, no item coloured by attribute squares'),
               ('h', 'no gap of a figure filled in: between the legs, under an arm, inside a ring the scenery shows'))
 NO_SPRITE_DEFAULTS = (1, 3, 5)      # figures as sprites, sprite depth, sprites off (tools/trialchecks.py DEFAULTS)
 NO_SPRITE_NA = ('c', 'd', 'e')      # the sprite items: not applicable to a build that converts no figure by design
@@ -611,7 +622,7 @@ def _holes(mine, layer):
     return out
 
 
-SURROUND_MAX = 0.1           # most of a figure's ink edge that may meet its own colour (no contrast, no surround) before it fails
+SURROUND_MAX = 0.1           # most of a figure's ink edge that may meet its own colour (it merges in, no surround) before it fails
 
 
 def _shown(scr, x, y, std=None):
@@ -622,8 +633,8 @@ def _shown(scr, x, y, std=None):
 
 
 def missing_surround(after_scr, layer, std=None, before_scr=None):
-    """Figures (9 or more pixels) that do not stand out where they need a surround (owner, 2026-12-21: an outline is needed
-    only where there is no contrast). The figure's ink is its pixels in a colour other than the paper under them (a rim in
+    """Figures (9 or more pixels) that do not stand out where they need a surround (owner, 2026-12-22: an outline is needed
+    where a figure merges into objects or other sprites; it is also on by default for single-colour sprites, not measured here). The figure's ink is its pixels in a colour other than the paper under them (a rim in
     the paper colour is its mask surround or outline). Where the ink meets what the build shows next to it (the paper, the
     scenery's ink, another sprite) in the same colour, the figure does not stand out there; more than SURROUND_MAX of its ink
     edge so, or ink under STAND_OUT of its pixels (a black figure on black paper), fails: it needs the surround the original's
@@ -828,6 +839,213 @@ def see_through_match(shot, holes):
     return sum(1 for p in pts if o(shot['before_pic'], p) == o(shot['after_pic'], p)) / len(pts)
 
 
+# --- the owner's colour and outline rules (2026-12-22; docs/BULK.md "Figure colours, outlines and items") ---------------
+FIGURE_COLOURS = 'Figure colours'
+ATTR_SQUARES = 'Attribute squares'
+FIG_MIN = 16                 # pixels a figure part needs before its shape is a key for its colour (bullets and dots are not)
+OUTLINE_DEEP = 9             # pixels 3 or more steps inside a part before its outline can be told from its body
+DEEP_SHARE = 0.1            # share of those inside pixels a colour needs to count as the body's (not the outline's)
+SQUARE_MIN = 2               # attribute cells of one moment before a figure's colour block counts (one cell can be scenery)
+
+
+def _declared(notes, key, words):
+    """`- KEY: WORD: <evidence>` in the Patch plan (or anywhere in the notes): -> (declared?, problem: no evidence words)."""
+    v = field(section(notes or '', 'Patch plan') or notes or '', key) or field(notes or '', key)
+    m = re.match(r'(?i)\s*(?:%s)\b[\s:,;-]*(.*)$' % words, v or '')
+    if not m:
+        return False, None
+    if len(m.group(1).split()) < 3:
+        return True, '`- %s: %s` names no evidence: say what in the game shows it, or remove the line' % (key, v.strip())
+    return True, None
+
+
+def figure_colours_setting(notes):
+    """`- Figure colours: game: <evidence>`: the game itself writes its figures' own colours (a colour byte per figure that
+    changes, a flash it draws), so a figure may change colour between moments; `- Figure colours: by type: <evidence>` where
+    two figure types share one shape in their own fixed colours. Anything else: one fixed colour per figure type.
+    -> (declared?, problem)."""
+    return _declared(notes, FIGURE_COLOURS, 'game|by type')
+
+
+def attribute_squares_setting(notes):
+    """`- Attribute squares: kept: <reason and evidence>`: an item the build cannot convert keeps its attribute squares.
+    -> (kept?, problem)."""
+    return _declared(notes, ATTR_SQUARES, 'kept')
+
+
+SCREEN_COLOUR = re.compile(
+    r"(?i)\b(?:per frame|each frame|every frame|at (?:each|every|that|the) (?:plot|frame|draw|moment)|at run[- ]?time|at the hook"
+    r"|from the attribute byte|from the (?:screen )?cells? under|cells? under (?:the|its|each|his|her) (?:figure|top-left|middle)"
+    r"|cell\b[^.;()]{0,30}\b(?:at|under) (?:the|its|each|his|her) (?:figure's )?(?:middle|top|centre|center)"
+    r"|(?:ink|paper) of each cell|the figure's cells show|on-screen (?:ink|colour)|of the screen cells"
+    r"|(?:what|as) the original shows (?:on|in|under) (?:the )?(?:screen|figure's cells|cells?|that cell)"
+    r"|reads? the (?:ink|paper|colour) the original shows)\b")
+RULE_0422 = ('owner rule 2026-12-22 (docs/BULK.md "Figure colours, outlines and items"): one fixed colour per figure, never read '
+             'from the screen at run time; the main player\'s body dark white (Spectrum white, not bright); each other figure type '
+             'one colour chosen once; a figure follows varying colours only where the game itself writes that figure\'s own colours '
+             '(`- Figure colours: game: <evidence>`)')
+
+
+def default4_problem(notes):
+    """A1 / B1 notes: a `- Default 4:` line that says the figure's colour is read from the screen at run time (the cell under
+    it, per frame, at the hook) breaks the owner's colour rule of 2026-12-22, unless the notes declare that the game writes
+    the figures' own colours. -> problem or None."""
+    game, why = figure_colours_setting(notes)
+    if game and not why:
+        return None
+    for line in (notes or '').splitlines():
+        if re.match(r'\s*[-*]\s*Default 4\b', line):
+            m = SCREEN_COLOUR.search(line)
+            if m:
+                return 'the `- Default 4:` line reads the colour from the screen ("%s"): %s' % (m.group(0), RULE_0422)
+    return None
+
+
+def _front_parts(layer):
+    """Each sprite figure's front pixels as 4-connected parts: [{(x, y): rgb}]."""
+    who, out = getattr(layer, 'who', None), []
+    for fig in figures(layer):
+        if fig is None or not who:
+            mine = dict(layer)
+        else:
+            mine = {p: layer[p] for p, ns in who.items() if ns and ns[-1] in fig and p in layer}
+        out += [{p: mine[p] for p in part} for part in _parts(mine)]
+    return out
+
+
+def _depth(part):
+    """{(x, y): steps from outside the part, 4-neighbour (1 = its edge)}."""
+    n4 = lambda p: ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1))
+    d = {p: 1 for p in part if any(q not in part for q in n4(p))}
+    todo, k = list(d), 1
+    while todo:
+        k += 1
+        nxt = [q for p in todo for q in n4(p) if q in part and q not in d]
+        for q in nxt:
+            d[q] = k
+        todo = [q for i, q in enumerate(nxt) if q not in nxt[:i]]
+    return d
+
+
+def split_outline(part):
+    """A figure part's outline: the colours of its edge that are not the body's (DEEP_SHARE of the pixels 3 or more steps inside
+    it), when they cover at least half the edge. -> (body {(x, y)}, outline {(x, y)}, outline colours) or None (too thin to tell, or no outline)."""
+    d = _depth(part)
+    inner = [part[p] for p, k in d.items() if k >= 3]
+    if len(inner) < OUTLINE_DEEP:
+        return None
+    deep = {c for c in set(inner) if inner.count(c) >= max(4, len(inner) * DEEP_SHARE)}   # a concave corner of a thick outline
+    #                                                                                      reaches 3 steps in: a few pixels only
+    edge = [p for p, k in d.items() if k == 1]
+    oc = {part[p] for p in edge} - deep
+    if not oc or sum(1 for p in edge if part[p] in oc) * 2 < len(edge):
+        return None
+    line = {p for p in part if part[p] in oc}
+    return set(part) - line, line, oc
+
+
+def outline_problems(layer):
+    """The owner's outline rule (2026-12-22): 1 pixel, only the up / down / left / right neighbours of the figure, one fixed
+    colour. -> [(kind, first pixel, count)] kind 'diagonal' (an outline pixel that touches the figure only corner to corner),
+    'thick' (one that does not touch it at all: a second ring), 'colours' (more than one outline colour in one figure)."""
+    out = {}
+    for part in _front_parts(layer):
+        s = split_outline(part)
+        if not s:
+            continue
+        body, line, oc = s
+        for p in sorted(line):
+            x, y = p
+            four = any(q in body for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
+            eight = four or any(q in body for q in ((x + 1, y + 1), (x - 1, y - 1), (x + 1, y - 1), (x - 1, y + 1)))
+            kind = None if four else 'diagonal' if eight else 'thick'
+            if kind:
+                first, n = out.get(kind, (p, 0))
+                out[kind] = (first, n + 1)
+        if len(oc) > 1:
+            first, n = out.get('colours', (min(line), 0))
+            out['colours'] = (first, max(n, len(oc)))
+    return [(k, out[k][0], out[k][1]) for k in ('diagonal', 'thick', 'colours') if k in out]
+
+
+OUTLINE_WHY = {'diagonal': 'outline pixel(s) that touch the figure only diagonally (up, down, left, right neighbours only)',
+               'thick': 'outline pixel(s) a second pixel out from the figure (an outline is 1 pixel)',
+               'colours': 'outline colours in one figure (an outline stays one fixed colour)'}
+
+
+def _shape_key(part):
+    """The part's shape, the same for a figure and its mirror images: the smallest of its four flips, moved to (0, 0)."""
+    keys = []
+    for fx in (1, -1):
+        for fy in (1, -1):
+            pts = [(fx * x, fy * y) for x, y in part]
+            x0, y0 = min(p[0] for p in pts), min(p[1] for p in pts)
+            keys.append(tuple(sorted((x - x0, y - y0) for x, y in pts)))
+    return min(keys)
+
+
+def colour_changes(shots):
+    """The owner's colour rule (2026-12-22): one fixed colour per figure type, never read from the screen at run time. A figure
+    shape (its pixels, mirror images the same) whose body colours (the pixels inside its outline, the outline left out) differ
+    between two places, at one moment or between moments, is one figure in two colours. -> [fault text]."""
+    seen, out = {}, []
+    for s in shots:
+        for part in _front_parts(s.get('layer') or {}):
+            if len(part) < FIG_MIN:
+                continue
+            sp = split_outline(part)
+            body = sp[0] if sp else set(part)
+            cols = frozenset(tuple(part[p]) for p in body)
+            key = _shape_key(part)
+            at = (s['frame'], min(part))
+            was = seen.setdefault(key, (cols, at))
+            if was[0] != cols:
+                hx = lambda cs: '/'.join(sorted('#%02X%02X%02X' % c for c in cs)[:3])
+                out.append('one figure in two colours: %s at frame %d %s, %s at frame %d %s (one fixed colour per figure type, '
+                           'never read from the screen; `- %s: game: <evidence>` where the game writes them)'
+                           % (hx(was[0]), was[1][0], was[1][1], hx(cols), at[0], at[1], FIGURE_COLOURS))
+                seen[key] = (cols, at)
+    return out
+
+
+def _same_room(a, b, skip):
+    return a is not None and b is not None and cells_agree(a, b, skip) >= ROOM_MATCH
+
+
+def attribute_squares(shots):
+    """The owner's item rule (2026-12-22): an item carries its colour inside its own shape and outline, never in attribute
+    squares. A cell under a sprite at one moment whose build attribute differs from the cell's own, figure-free attribute (the
+    same cell at another moment of the same room with no sprite over it, where the build and the original agree) shows the
+    figure's colour block; a cell with no sprite over it where the build differs from the original, and a sprite was there at
+    another moment of the room, holds a square left behind. -> [fault text]."""
+    out = []
+    cells = [figure_cells(s.get('layer') or {}) for s in shots]
+    ok = [s.get('after_scr') is not None and s.get('before_scr') is not None for s in shots]
+    for k, s in enumerate(shots):
+        if not ok[k]:
+            continue
+        shown, behind = [], []
+        for j, t in enumerate(shots):
+            if j == k or not ok[j]:
+                continue
+            skip = cells[k] | cells[j]
+            if not (_same_room(s['before_scr'], t['before_scr'], skip) and _same_room(s['after_scr'], t['after_scr'], skip)):
+                continue
+            for c in sorted(cells[k] - cells[j]):
+                free = t['before_scr'][6144 + c]
+                if t['after_scr'][6144 + c] == free and s['after_scr'][6144 + c] != free and c not in shown:
+                    shown.append(c)
+            for c in sorted(cells[j] - cells[k]):
+                if s['after_scr'][6144 + c] != s['before_scr'][6144 + c] and c not in behind:
+                    behind.append(c)
+        for what, cs in (('shows its colour as attribute squares', shown), ('left attribute squares behind', behind)):
+            if len(cs) >= SQUARE_MIN:
+                out.append('frame %d%s: a figure %s in %d cell(s) (first cell %d, %d): an item carries its colour inside its '
+                           'own shape and outline (`- %s: kept: <reason and evidence>` for one that cannot be converted)'
+                           % (s['frame'], _at(s), what, len(cs), cs[0] % 32, cs[0] // 32, ATTR_SQUARES))
+    return out
+
+
 FILLED_MIN = 4               # sprite pixels over one figure's holes and gaps, beyond its 1-pixel surround, before item h fails
 
 
@@ -868,7 +1086,7 @@ def filled_holes(shot, std=None):
     return out
 
 
-def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprites=False):
+def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprites=False, game_colours=False, squares_kept=False):
     """shots: [{frame, before_scr, before_pic, after_scr, after_pic, layer}]; pace: the worst pace ratio (the simulator's, else
     the emulator meter's) or None; pace_why: why the emulator gave none. -> ({item letter: [faults]}, report lines). The items
     are LOOK_ITEMS. A pace below the minimum is no fault here: the B2 pace fix step made the hooks faster first and wrote the
@@ -879,7 +1097,10 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     keeps (the sprites, and the aligned scenery less the original's blinking cells). A moment that is not comparable() (the
     flow drifted to another screen) is judged on the build's own checks only (c outlines, f figures in the background's
     colour and colours the original never shows over the run); with no comparable moment the first line says NOT COMPARABLE (not_comparable(): not a pass, not a fault). Item d
-    votes only where both pictures show figures (depth_votes() with the build's screen)."""
+    votes only where both pictures show figures (depth_votes() with the build's screen). The owner's rules of 2026-12-22:
+    item c fails an outline that is not 1 pixel, 4-neighbour, one colour (outline_problems); item f a figure shape shown in two
+    colours (colour_changes; game_colours: `- Figure colours: game` in the notes); item g an item coloured by attribute squares
+    (attribute_squares; squares_kept: `- Attribute squares: kept`)."""
     items, lines, notes = {k: [] for k, _ in LOOK_ITEMS}, [], []
     if not shots:
         items['a'].append('no moment was captured')
@@ -919,6 +1140,8 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
             items['c'].append('frame %d%s: %d outline pixels and the standing answers ask for none' % (s['frame'], at, o))
         if not s['layer']:
             continue
+        for kind, first, n in outline_problems(s['layer']):
+            items['c'].append('frame %d%s: %d %s (first at %s; owner, 2026-12-22)' % (s['frame'], at, n, OUTLINE_WHY[kind], first))
         if not same:
             f = hidden_figures(s['after_scr'], s['layer'])
             if f:
@@ -933,7 +1156,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
         m = missing_surround(s['after_scr'], s['layer'], before_scr=s.get('before_scr')) if not see_through else ()
         if m:
             items['c'].append('frame %d%s: %d figure(s) that do not stand out with no surround (first at %s: %s): an outline or the '
-                              'mask surround is needed only where the figure\'s ink meets its own colour (owner, 2026-12-21)'
+                              'mask surround is needed where the figure merges into its paper, objects or other sprites (owner, 2026-12-22)'
                               % (s['frame'], at, len(m), m[0], SURROUND_WHY[m.why.get(m[0], 'blend')]))
         if h and see_through and see_through_match(s, h) < SEE_MATCH:
             items['c'].append('frame %d%s: see-through, but only %.0f %% of the %d pixels through the figures show what the original '
@@ -962,6 +1185,10 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
         if g < SCENERY_MATCH:
             items['g'].append('frame %d%s: %.0f %% of the cells away from the figures agree' % (s['frame'], at, g * 100))
     cmp_ = [s for s in shots if comparable(s)]
+    if not game_colours and not no_sprites:
+        items['f'] += colour_changes(shots)[:3]
+    if not squares_kept and not no_sprites:
+        items['g'] += attribute_squares(cmp_)[:3]
     r = room_problem([(s['frame'], s['before_scr'], s['after_scr'], figure_cells(s['layer'])) for s in cmp_]) if cmp_ else None
     if r:
         items['b'].append(r)
@@ -1003,9 +1230,9 @@ def checklist_text(items, see_through=False, na=()):
         ' (a route with no sprites: %s not applicable)' % '-'.join((na[0], na[-1])) if na else '')
 
 
-def judge(shots, pace, answers, pace_why=None, see_through=False, no_sprites=False):
+def judge(shots, pace, answers, pace_why=None, see_through=False, no_sprites=False, game_colours=False, squares_kept=False):
     """judge_items as (faults in item order, report lines)."""
-    items, lines = judge_items(shots, pace, answers, pace_why, see_through, no_sprites)
+    items, lines = judge_items(shots, pace, answers, pace_why, see_through, no_sprites, game_colours, squares_kept)
     return [t for k, _ in LOOK_ITEMS for t in items[k]], lines
 
 
@@ -2030,7 +2257,8 @@ def selfcheck():
     blank = bytes(6144) + bytes([0x38]) * 768
     pic = looksbs.ula_picture(blank)
     block = {(x, y): (205, 0, 0) for x in range(10, 20) for y in range(10, 20)}
-    red = {p_: ((205, 205, 205) if p_[0] in (10, 19) or p_[1] in (10, 19) else c_) for p_, c_ in block.items()}   # with its surround
+    red = {p_: ((205, 205, 205) if p_[0] in (10, 19) or p_[1] in (10, 19) else c_) for p_, c_ in block.items()
+           if not (p_[0] in (10, 19) and p_[1] in (10, 19))}   # with its 1-pixel 4-neighbour surround (no corner pixels)
     rim = dict(block)
     rim.update({(x, y): (0, 0, 0) for x in range(9, 21) for y in range(9, 21) if x in (9, 20) or y in (9, 20)})
     redscr = _inked(bytes(6144) + bytes([0x38]) * 700 + bytes([0x17]) * 68, 1, 1, 2, 2)    # the original's figure ink under red
@@ -2077,6 +2305,11 @@ def selfcheck():
          and not judge_items([seen_], 1.0, {})[0]['c'],
          'the look: black on black %r, black on yellow %r' % (judge_items([bare], 1.0, {})[0]['c'], judge_items([seen_], 1.0, {})[0]['c']))
     want(palette_problem(pic, looksbs.draw_layer(looksbs.ula_picture(blank), red)) is not None, 'a colour the frame never showed passed')
+    dark = lambda: looksbs.ula_picture(bytes(6912))          # black paper and ink: the original never shows white
+    dk = palette_problem(dark(), looksbs.draw_layer(dark(), {(1, 1): DARK_WHITE}))
+    want(palette_problem(dark(), looksbs.draw_layer(dark(), {(1, 1): (205, 0, 0)})), 'item f: a colour never shown passed')
+    want(dk is None and 'never read it' in (palette_problem(pic, looksbs.draw_layer(looksbs.ula_picture(blank), red)) or ''),
+         'item f: dark white (the player) refused %r, or the fault asks for a sampled colour' % dk)
     want(palette_problem(before, looksbs.draw_layer(looksbs.ula_picture(blank), {(1, 1): (120, 60, 200)})) is not None, 'a non-Spectrum colour passed')
     want(outline_pixels(block) == 0 and outline_pixels(rim) >= 40, 'outline count wrong: %d %d' % (outline_pixels(block), outline_pixels(rim)))
     other = bytes(6144) + bytes([0x07]) * 768
@@ -2297,10 +2530,70 @@ def selfcheck():
          and own_ink(bytes(own), tile, list(tile)) == 1.0,
          'item e, whole-tile opaque sprite: own tile %r/%r, blank cell %r, paper over ink %r'
          % (list(on_own), on_own.resynced, list(on_blank), list(under_ink)))
-    want(left_behind(redscr, red) == [] and left_behind(redscr, far) == [(100, 100)] and hidden_figures(redscr, white) == [(10, 10)]
+    want(left_behind(redscr, red) == [] and left_behind(redscr, far) == [(100, 100)] and hidden_figures(redscr, white) == [(10, 11)]
          and hidden_figures(redscr, red) == [] and scenery_share(redscr, redscr, red) == 1.0
          and scenery_share(_inked(redscr, 0, 8, 31, 23), redscr, red) < SCENERY_MATCH,
          'items e / f / g judged wrong: %r %r' % (left_behind(redscr, far), hidden_figures(redscr, white)))
+    # the owner's rules of 2026-12-22: one fixed colour per figure type; outlines 1 pixel, 4-neighbour, one colour; items carry
+    # their colour inside their own shape and outline, never in attribute squares
+    n4 = lambda sh: {q for x, y in sh for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))} - set(sh)
+    yel, blk, wht = (205, 205, 0), (0, 0, 0), (205, 205, 205)
+    man = {(x, y) for x in range(40, 52) for y in range(40, 54) if not (x < 44 and y > 48)}     # an L, so its mirror differs
+    line4 = n4(man)
+    good = {**{p_: yel for p_ in man}, **{p_: blk for p_ in line4}}
+    n8 = {(x + dx, y + dy) for x, y in man for dx in (-1, 0, 1) for dy in (-1, 0, 1)} - man
+    diag = {**{p_: yel for p_ in man}, **{p_: blk for p_ in n8}}                              # 8 neighbours: corners
+    two = {**{p_: blk for p_ in n4(set(man) | line4)}, **good}                                 # a second ring
+    duo = {**{p_: yel for p_ in man}, **{p_: (blk if p_[0] < 46 else wht) for p_ in line4}}
+    kinds = lambda lay: [k_ for k_, _, _ in outline_problems(lay)]
+    want(kinds(good) == [] and kinds(diag) == ['diagonal'] and 'thick' in kinds(two) and kinds(duo) == ['colours']
+         and kinds({p_: yel for p_ in man}) == [],
+         'outline shape: 4-neighbour %r, 8-neighbour %r, 2 pixels %r, two colours %r'
+         % (kinds(good), kinds(diag), kinds(two), kinds(duo)))
+    move = lambda lay, dx, col=None, flip=False: {((2 * 46 - x if flip else x) + dx, y): (col if col and c_ == yel else c_)
+                                                  for (x, y), c_ in lay.items()}
+    m1 = {'frame': 100, 'layer': good}
+    same = [m1, {'frame': 200, 'layer': move(good, 100, flip=True)}]
+    cyan = [m1, {'frame': 200, 'layer': move(good, 100, (0, 205, 205))}]
+    want(colour_changes(same) == [] and len(colour_changes(cyan)) == 1 and 'two colours' in colour_changes(cyan)[0]
+         and colour_changes([{'frame': 1, 'layer': {**good, **move(good, 100, (0, 205, 205))}}]) != [],
+         'fixed colour: one colour (mirrored) %r, a colour change %r' % (colour_changes(same), colour_changes(cyan)))
+    want(figure_colours_setting('- Figure colours: game: the colour byte at IX+5 changes per level')[0] is True
+         and figure_colours_setting('- Figure colours: game')[1] and not figure_colours_setting('- Figure colours: fixed')[0]
+         and attribute_squares_setting('- Attribute squares: kept: the boss is a 64 x 64 attribute block')[0] is True
+         and attribute_squares_setting('- Attribute squares: kept')[1], 'figure colours / attribute squares settings read wrong')
+    # attribute squares: the original paints the cells under its figure (yellow paper); the build keeps them or not
+    paint = lambda scr, lay: bytes(scr[:6144]) + bytes(0x30 if i in figure_cells(lay) else scr[6144 + i] for i in range(768))
+    far = move(good, 100)
+    o1, o2 = paint(blank, good), paint(blank, far)
+    clean = [dict(m1, before_scr=o1, after_scr=blank), {'frame': 200, 'layer': far, 'before_scr': o2, 'after_scr': blank}]
+    kept = [dict(m1, before_scr=o1, after_scr=o1), {'frame': 200, 'layer': far, 'before_scr': o2, 'after_scr': paint(o2, good)}]
+    sq = attribute_squares(kept)
+    want(attribute_squares(clean) == [] and any('as attribute squares' in x for x in sq) and any('behind' in x for x in sq),
+         'attribute squares: clean %r, kept %r' % (attribute_squares(clean), sq))
+    pics = lambda ms: [dict(m, before_pic=looksbs.ula_picture(m['before_scr']),
+                            after_pic=looksbs.draw_layer(looksbs.ula_picture(m['after_scr']), m['layer'])) for m in ms]
+    want(judge_items(pics(kept), 1.0, a)[0]['g'] and not judge_items(pics(kept), 1.0, a, squares_kept=True)[0]['g']
+         and not judge_items(pics(clean), 1.0, a)[0]['g'], 'item g: attribute squares judged wrong: %r'
+         % judge_items(pics(kept), 1.0, a)[0]['g'])
+    cy = [dict(m, layer=move(m['layer'], 0, (0, 205, 205))) if m['frame'] == 200 else m for m in clean]
+    want(any('two colours' in x for x in judge_items(pics(cy), 1.0, a)[0]['f'])
+         and not any('two colours' in x for x in judge_items(pics(cy), 1.0, a, game_colours=True)[0]['f'])
+         and any('diagonally' in x for x in judge_items(pics([dict(clean[0], layer=diag)]), 1.0, a)[0]['c'])
+         and not any('outline' in x for x in judge_items(pics(clean), 1.0, a)[0]['c']),
+         'items c / f: colour change %r, declared game colours, outline' % judge_items(pics(cy), 1.0, a)[0]['f'])
+    # A1 / B1: a Default 4 line that reads the colour from the screen at run time fails, citing the new rule
+    d4 = default4_problem('- Default 4: met: per frame the ink of the screen cell under the figure, at the hook')
+    want(default4_problem("- Default 4: met: one colour a figure, the ink of the room cell at the figure's middle line")
+         and default4_problem("- Default 4: met: Wilf white: the cells under them in the original hold ink 7") is None,
+         'Default 4: a cell at the figure\'s middle is read from the screen; a census of the original is not')
+    want(d4 and 'owner rule 2026-12-22' in d4 and default4_problem('- Default 4: met: one fixed colour per figure type, the '
+                                                                  'player dark white (Spectrum white, not bright)') is None
+         and default4_problem('- Default 4: met: per frame from the cell under the figure\n- Figure colours: game: the colour '
+                              'byte at IX+5 of each figure changes per level') is None,
+         'Default 4 colour rule judged wrong: %r' % d4)
+    want(outlines_wanted({}) and outlines_wanted({'keys': {'Outlines': 'yes, black'}})
+         and not outlines_wanted({'keys': {'Outlines': 'no'}}), 'outlines: allowed with no line, refused only by `Outlines: no`')
     # the pace fix: two rounds of faster hooks (the same build again stays in its round), then carry on to the look
     s0, v, n = pace_fix(None, 'b1', 0.90)
     s1, v1, n1 = pace_fix(s0, 'b1', 0.90)
@@ -2359,8 +2652,8 @@ def selfcheck():
     menu = [{'frame': f, 'before_scr': redscr, 'before_pic': before, 'after_scr': redscr, 'after_pic': before, 'layer': {},
              'passes': 3} for f in (300, 600, 900, 1200)]
     got = judge(menu, 0.95, a)[0]
-    want(len(got) == 1 and got[0].startswith(NO_PLAY) and not judge([shot, dict(shot, frame=600, after_scr=other)], 0.95, a)[0][0]
-         .startswith(NO_PLAY), 'the same still screen at every moment: %r' % got)
+    want(len(got) == 1 and got[0].startswith(NO_PLAY) and not (judge([shot, dict(shot, frame=600, after_scr=other)], 0.95, a)[0]
+                                                                   or [''])[0].startswith(NO_PLAY), 'the same still screen at every moment: %r' % got)
     early = judge(held_menu('20-90:1'), 0.95, a)[0]
     want(still_screen(held_menu('20-90:1')) and early and 'start keys do not reach play' in early[0]
          and not any('sprite' in x or 'room' in x for x in early), 'a held key let go too early (never in play): %r' % early)
