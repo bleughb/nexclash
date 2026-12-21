@@ -669,7 +669,7 @@
    "stage": 1,
    "purpose": "What flags do the block I/O instructions OUTI, OUTD, INI, IND and OTIR leave on the Next?",
    "method": "Each of OUTI, OUTD, INI, IND runs once with B = 1, $80, $81, 0, $10, $11, each from F = 0 and from F = $FF (A = 0), C = $FE so the port is (B,$FE) (the ULA; the byte sent is 0: black border, silent; INI/IND read the keyboard into scratch RAM); OTIR runs with B = 2 from F = 0 and $FF. F after each is recorded. Border restored.",
-   "expect": "book ch 2 (report D-N25): flags from the decremented B: N = 1, S/Z from B, H on borrow, P/V if B was $80, C if B was 0. docs/NEXT_REGISTERS.md:107, docs/LEARNINGS.md:16, docs/BRIEFING.md:112: on the Next only ZF is reliable after block I/O; guide r3, wiki errata and Ped7g's table disagree on the rest.",
+   "expect": "book ch 2 (report D-N25): flags from the decremented B: N = 1, S/Z from B, H on borrow, P/V if B was $80, C if B was 0. docs/NEXT_REGISTERS.md:107, docs/LEARNINGS.md:16, docs/BRIEFING.md:112: on the Next only ZF is reliable after block I/O; guide r3, wiki errata and a published Next reference's table disagree on the rest.",
    "needs": "nothing special",
    "hazard": "none (writes 0 to the ULA port: border black, then restored)",
    "fields": "C13: v = 50 (number of F values recorded); outi, outd, ini, ind = 12 hex pairs each (no $): F after the instruction for B = 1, $80, $81, 0, $10, $11 in that order, each first from F = 0 then from F = $FF; otir2 = 2 hex pairs: F after OTIR with B = 2 from F = 0 and from F = $FF. Always INFO (the intake compares with the book formula and Zilog)."
@@ -731,7 +731,7 @@
    "sub_prefix": "zf.",
    "purpose": "Do the Z80N instructions give the register, memory and flag results that the toolkit's model (nexclash/z80n.py) predicts, including LDIX-family flags, LDPIRX, JP (C) and TEST n's N flag?",
    "method": "At 3.5 MHz, interrupts off, slots 6/7 = sandbox pages: the 46 z80ntest FUNC cases. Each runs one Z80N instruction from known A F BC DE HL, SP = $6200 and a 1 KB window at $6000; flag-changing ones from F = 0 and F = $FF, others from F = $A5. A..L, SP, F and a Fletcher checksum of the window are compared with values generated from nexclash/z80n.py. NEXTREG / OUTINB cases read NextReg $7F back; JP (C) uses a slot table at $C000.",
-   "expect": "tools/hwtests/README.md:59/:82, docs/NEXT_REGISTERS.md:115: expected values are z80n.py's (from core 3.02.05 VHDL). docs/NEXT_REGISTERS.md:131: LDIX family flags change like LDI/LDIR incl. bits 5/3 (CSpect keeps 5/3: docs/LEARNINGS.md:1005). :133: LDPIRX wrong on 3.02.00, fixed in 3.02.02. :117: JP (C) leaves flags unchanged (also book D-C3); :135 calls them undefined; CSpect sets IN-style flags. :136: TEST n = AND flags, A kept; NF 0 in Ped7g's table, unknown elsewhere.",
+   "expect": "tools/hwtests/README.md:59/:82, docs/NEXT_REGISTERS.md:115: expected values are z80n.py's (from core 3.02.05 VHDL). docs/NEXT_REGISTERS.md:131: LDIX family flags change like LDI/LDIR incl. bits 5/3 (CSpect keeps 5/3: docs/LEARNINGS.md:1005). :133: LDPIRX wrong on 3.02.00, fixed in 3.02.02. :117: JP (C) leaves flags unchanged (also book D-C3); :135 calls them undefined; CSpect sets IN-style flags. :136: TEST n = AND flags, A kept; NF 0 in a published Next reference's table, unknown elsewhere.",
    "needs": "nothing special (LDPIRX cases need core 3.02.02 or later to match)",
    "hazard": "none",
    "fields": "Z01: v = number of FUNC cases that matched in full (count, of 46). PASS if all 46 match, else FAIL. One sub-line per case, id zf.<case> (name without spaces; a last character 0 / F = run from F = 0 / $FF): v = F after ($hh); f = F after ($hh); fexp = F expected ($hh); code = R (a register or SP differs), M (memory checksum differs) or F (only F differs), written only when the case did not match. Sub-line PASS if everything matches, else FAIL."
@@ -1096,7 +1096,7 @@
    "stage": 1,
    "purpose": "What period does a CTC timer have for a given time constant (16 x tc with 0 = 256, or 16 x (1 + tc))? And does a CTC channel set its status bit with its interrupt off?",
    "method": "28 MHz, interrupts off. CTC0 as a timer, prescaler 16, interrupt disabled ($C5 = 0), time constant 109, then 219, then 0. For 50 frames NextReg $C9 bit 0 (CTC0 status) is polled and cleared by writing 1 each time it is seen; the sightings are counted. The ratio count(219) x 10000 / count(0) separates the formulas: 11690 for 16 x tc, 11682 for 16 x (1 + tc). Results in counts. The ULA-off part of the claim is not measured here.",
-   "expect": "docs/TECHNIQUES.md:634: rate = clk28 / (prescaler x time constant), constant 0 = 256 (RustyPixelsUK); Next Point's comment writes (1 + time constant); the two are ~1 % apart, not checked. book ch 4 (report A-N): CTC channels set their status bits even with their interrupt disabled; the ULA and line interrupt raise nothing when switched off.",
+   "expect": "docs/TECHNIQUES.md:634: rate = clk28 / (prescaler x time constant), constant 0 = 256 (a published Next library); a published tennis game's comment writes (1 + time constant); the two are ~1 % apart, not checked. book ch 4 (report A-N): CTC channels set their status bits even with their interrupt disabled; the ULA and line interrupt raise nothing when switched off.",
    "needs": "28 MHz (set by the test)",
    "hazard": "none",
    "fields": "I13: v = $C9 bit 0 sightings with time constant 109 over 50 frames (count); c219 = with 219; c256 = with 0 (256); r = c219 x 10000 / c256; choice = 16xtc if r >= 11686, else 16x1+tc. PASS (status bit works while polled) if v > 0, else INFO."
@@ -1363,7 +1363,7 @@
    "stage": 1,
    "purpose": "How many lines does a frame have at the other refresh rate (60 Hz, or 50 Hz if the machine started at 60), and when does a write to NextReg $05 bit 2 take effect?",
    "method": "Read $05; at line 100 flip bit 2 (read-modify-write). The frames are then measured by the line number falling: f1 from line 100 of the switch frame to its wrap, f2-f4 the next three; $05 is read once after them. Then lines per frame over 10 frames and the line length (CTC3, as F02) at the new rate. Bit 2 is put back the same way and two frames waited. Results in lines.",
-   "expect": "lesson.frame-lines-at-60hz-unsettled: open; book 264, docs 262 / 261. docs/TECHNIQUES.md:282: 60 Hz 262 (48K, HDMI) / 261 (128K VGA). docs/TECHNIQUES.md:425: zxnext-copper-samples notes give 264 at 60 Hz. book ch 10 (report A-C1): 264, display from line 40. docs/NEXT_REGISTERS.md:32: the new rate takes effect at the next frame, $05 reads the old rate until then; book silent on the read-back.",
+   "expect": "lesson.frame-lines-at-60hz-unsettled: open; book 264, docs 262 / 261. docs/TECHNIQUES.md:282: 60 Hz 262 (48K, HDMI) / 261 (128K VGA). docs/TECHNIQUES.md:425: a published copper sample set notes give 264 at 60 Hz. book ch 10 (report A-C1): 264, display from line 40. docs/NEXT_REGISTERS.md:32: the new rate takes effect at the next frame, $05 reads the old rate until then; book silent on the read-back.",
    "needs": "nothing special",
    "hazard": "The refresh rate is switched twice (to the other rate and back), so the monitor may lose the picture for a moment. The start rate is always put back, even if a measurement fails.",
    "fields": "F03: v = lines per frame at the other rate, largest line over 10 frames + 1 (lines); to = the rate switched to (60 or 50); nr05 = NextReg $05 read after 4 frames at the new rate ($hh); f1 = lines from line 100 of the switch frame to its wrap (+1); f2 / f3 / f4 = frame lengths of the next three frames; j2 = the line read just after f2's wrap; line_t = line length at the new rate (T of 3.5 MHz). Always INFO (the intake decides). Note: $05 is read once, not every line as the spec planned."
@@ -1477,7 +1477,7 @@
    "stage": 2,
    "purpose": "What is the largest horizontal position h a copper WAIT can still match on a line? The last part of every line is said never to match.",
    "method": "28 MHz. For h = 48 to 63: $7F = 0, list WAIT (line 100, h); MOVE $7F,h; HALT, started in mode 01 at line 10; NextReg $7F read at line 101 of the following frame. h counts as matched when $7F = h. WAIT h is in steps of 16 clocks of 28 MHz (docs/TECHNIQUES.md:418).",
-   "expect": "docs/TECHNIQUES.md:418 (zxnext-copper-samples, varmfskii's tables): the last ~128 dots of a line are never matched by a WAIT (it waits until that line next frame); the largest h a WAIT can match is 52 (HDMI), 54 (48K and Pentagon timing), 55 (128K timing).",
+   "expect": "docs/TECHNIQUES.md:418 (a published copper sample set, the published Next notes book's tables): the last ~128 dots of a line are never matched by a WAIT (it waits until that line next frame); the largest h a WAIT can match is 52 (HDMI), 54 (48K and Pentagon timing), 55 (128K timing).",
    "needs": "nothing special",
    "hazard": "none (the harness stops the copper afterwards and puts NextRegs $7F and $43 back)",
    "fields": "P03: v = the largest h (48-63) whose MOVE ran on line 100, in hex ($FF = none ran); hits = a 16-bit mask written as a decimal number, bit n set = h 48 + n matched. INFO always."
@@ -2596,7 +2596,7 @@
    "stage": 2,
    "purpose": "Which NextReg $64 value (33 or 32) makes a copper change at copper line 0 line up with row 0 of 320 x 256 Layer 2?",
    "method": "320 x 256 Layer 2, transparent except row 0 = index 1 and row 4 = white (the reference). Index 1 is black, made white by the copper only during its line 0 (WAIT line 0: white; WAIT line 1: black). Shown with $64 = 33, then 32; each time the operator says two lines, one line, row 0 lit on its left or right part only, or other (keys 1-5).",
-   "expect": "docs/TECHNIQUES.md:211 and docs/BRIEFING.md:385: demos use $64 = 33 to align copper line 0 with the 320 x 256 Layer 2 top (claim: two-one); the register text says 32. docs/TECHNIQUES.md:295: register text (varmfskii): with offset 32 line 0 = the first tilemap / sprite row; 33 perhaps makes up for a copper change showing one line late. BRIEFING.md:385: test both.",
+   "expect": "docs/TECHNIQUES.md:211 and docs/BRIEFING.md:385: demos use $64 = 33 to align copper line 0 with the 320 x 256 Layer 2 top (claim: two-one); the register text says 32. docs/TECHNIQUES.md:295: register text (the published Next notes book): with offset 32 line 0 = the first tilemap / sprite row; 33 perhaps makes up for a copper change showing one line late. BRIEFING.md:385: test both.",
    "needs": "an operator answer by eye (keys 1-5, twice); S = ask later (PENDING-OPERATOR); only from the menu key V",
    "hazard": "none (only the picture changes; the harness puts back the NextRegs, palette entries, clip windows and sprites it used)",
    "fields": "V18: o33 / o32 = the answer with $64 = 33, then 32: two (Layer 2 row 0 turned white by the copper at its line 0, plus the reference row 4), one (only the reference), part-left / part-right (row 0 white on its left / right part only, black on the rest: the colour change came part-way along the row, so the copper's line 0 ends (part-left) or starts (part-right) inside that Layer 2 row, not at its left edge) or other. means=<o33>-<o32>; the claim: two-one. Board run 8 (older build) answered other-other: with both values the upper line was part white, part black. JNext 1.3.0 lights row 0 with $64 = 32 and not with 33 (one-two): an emulator answer only."
@@ -2747,7 +2747,7 @@
    "stage": 2,
    "purpose": "Does NextReg $BB bit 6 = 1 enable or disable the DivMMC automap exit on an instruction fetch from $1FF8-$1FFF?",
    "method": "Interrupts off. DivMMC is mapped by an RST 8 with a one-byte RET planted at the alt ROM's $0008 (delayed entry). With $BB as NextZXOS left it, a RET found in the DivMMC ROM at $1FF8-$1FFF is called ($C9 also planted at those alt ROM addresses): does the ROM come back? Then mapped again, $BB bit 6 flipped, the same RET: does DivMMC stay mapped? $BB put back, DivMMC unmapped and the ROM bytes checked.",
-   "expect": "docs/NEXT_REGISTERS.md:35: $BB bit 6 = 1 DISABLES automap at $1FF8-$1FFF (official nextreg.txt); the varmfskii notes say it enables. book ch 3 (report D-C4): set = exit enabled. The launch value is evidence too: NextZXOS needs the exit.",
+   "expect": "docs/NEXT_REGISTERS.md:35: $BB bit 6 = 1 DISABLES automap at $1FF8-$1FFF (official nextreg.txt); the published Next notes book notes say it enables. book ch 3 (report D-C4): set = exit enabled. The launch value is evidence too: NextZXOS needs the exit.",
    "needs": "opt-in group D (its hazard screen, Y); if it locks up: power off and on and start again (HANG-GUARD)",
    "hazard": "maps DivMMC memory on purpose (alt ROM, NextReg $BB / $0A); could stop the machine or leave DivMMC mapped until reset (then a stop screen asks for a power cycle). Interrupts off throughout; never writes the SD card or port $E3; all changed registers and bytes are put back",
    "fields": "Interrupts off throughout; nothing of NextZXOS runs. nrbb = $BB at the start. map = DivMMC mapped after an RST 8 with a one-byte RET at the alt ROM's $0008 (the entry is delayed: spec 1.1). dv = the 8 DivMMC ROM bytes at $1FF8-$1FFF. off = the RET found there (ra = its address; $C9 planted at all eight alt ROM addresses too) brought the ROM back with $BB as at launch. mapflip = DivMMC stayed mapped when the same RET ran with bit 6 flipped ($BB put back after). v = set-enables / set-disables (which value of bit 6 lets the exit run), no-change, no-entry (the RST 8 did not map DivMMC: nothing more tried), no-exit (no RET at $1FF8-$1FFF or it did not unmap: the flip not tried). INFO."
@@ -3060,7 +3060,7 @@
     "lesson.next-60hz-blank"
    ],
    "values": {
-    "repo": "NextMasterSystem notes",
+    "repo": "a published Next port notes",
     "book": "silent on the read-back"
    },
    "measure": "Read-modify-write $05 bit 2, read $05 immediately and each line until it changes; record the line of the change and the frame length before/after; restore.",
@@ -3080,7 +3080,7 @@
     "docs/TECHNIQUES.md:639"
    ],
    "values": {
-    "repo": "from register notes / RustyPixelsUK tables; not measured on a board"
+    "repo": "from register notes / a published Next library tables; not measured on a board"
    },
    "measure": "Read $11; show a frame counter for 3000 frames with a start/stop beep-free border flash; the owner times it with a stopwatch and types the seconds into the intake (manual).",
    "result_type": "number",
@@ -3601,7 +3601,7 @@
     "book ch 2 (report D-N26)"
    ],
    "values": {
-    "repo": "NF 0 in Ped7g's table, unknown in wiki/guide",
+    "repo": "NF 0 in a published Next reference's table, unknown in wiki/guide",
     "book": "AND flags, NF not given"
    },
    "measure": "TEST n for (A,n) in {($F0,$0F),($F3,$B1),($FF,$80)} from F = 0 and $FF; record F.",
@@ -3610,7 +3610,7 @@
    "tolerance": "exact (recorded)",
    "auto": true,
    "risk": "none",
-   "matters_for": "z80n.py, ped7g arithmetic snippets",
+   "matters_for": "z80n.py, a published Next reference arithmetic snippets",
    "priority": 3
   },
   {
@@ -4096,7 +4096,7 @@
   },
   {
    "id": "irq-ctc-time-constant",
-   "claim": "A CTC timer interrupts at clk28 / (prescaler x time constant) with time constant 0 = 256 (RustyPixelsUK) - Next Point writes (1 + time constant).",
+   "claim": "A CTC timer interrupts at clk28 / (prescaler x time constant) with time constant 0 = 256 (a published Next library) - a published tennis game writes (1 + time constant).",
    "sources": [
     "docs/TECHNIQUES.md:634"
    ],
@@ -4206,7 +4206,7 @@
    "values": {
     "repo": "262 / 261",
     "book": "264 (display from line 40)",
-    "wiki": "zxnext-copper-samples: 264"
+    "wiki": "a published copper sample set: 264"
    },
    "measure": "Switch $05 bit 2 to 60 Hz (read-modify-write), wait 2 frames, measure as frame-lines-50; restore the start rate.",
    "result_type": "number",
@@ -4346,7 +4346,7 @@
     "book ch 10 (report A-N)"
    ],
    "values": {
-    "repo": "varmfskii tables",
+    "repo": "the published Next notes book tables",
     "book": "+3 interrupt 1 T earlier than 128K"
    },
    "measure": "Opt-in TIMING group: for each $03 timing run frame-lines-50 and irq-ula-int-line; restore.",
@@ -4387,7 +4387,7 @@
     "docs/BRIEFING.md:384"
    ],
    "values": {
-    "repo": "hardware-tested on core 3.01.05 (Ped7g)"
+    "repo": "hardware-tested on core 3.01.05 (a published Next reference)"
    },
    "measure": "WAIT (100, 50); MOVE $7F,1; WAIT (100, 10); MOVE $7F,2: both seen on line 100.",
    "result_type": "pass-fail",
@@ -4405,7 +4405,7 @@
     "docs/TECHNIQUES.md:418"
    ],
    "values": {
-    "repo": "zxnext-copper-samples / varmfskii tables"
+    "repo": "a published copper sample set / the published Next notes book tables"
    },
    "measure": "For h = 48..63: WAIT (100, h); MOVE $7F,h; read $7F at line 101: matched on line 100 or not; largest h matched.",
    "result_type": "number",
@@ -4538,7 +4538,7 @@
     "docs/NEXT_REGISTERS.md:82"
    ],
    "values": {
-    "repo": "hardware-tested on 3.01.05 (Ped7g)"
+    "repo": "hardware-tested on 3.01.05 (a published Next reference)"
    },
    "measure": "Mode 11 list: MOVE $7F,9; WAIT 150; MOVE $7F,2; HALT. At line 100 CPU writes $7F = 0 then $61/$62 with mode 11 and index 0; read $7F at line 110 (0 = no restart, 9 = restart).",
    "result_type": "pass-fail",
@@ -5225,7 +5225,7 @@
     "book ch 16 (report C-N16, S10)"
    ],
    "values": {
-    "repo": "hardware-tested on 3.00.07+ (Ped7g)",
+    "repo": "hardware-tested on 3.00.07+ (a published Next reference)",
     "book": "inferred for bit 6"
    },
    "measure": "Visual: copper moves sprite X at line 100; a ULA ruler with line 100 marked; photograph which row the shift starts on.",
@@ -5445,7 +5445,7 @@
     "book ch 3 (report D-N18)"
    ],
    "values": {
-    "repo": "proven over RAM in slots 0/1 only (Ped7g, 3.01.05)",
+    "repo": "proven over RAM in slots 0/1 only (a published Next reference, 3.01.05)",
     "book": "Layer 2 mapping ranks above MMU and ROM/alt ROM"
    },
    "measure": "Alt ROM enabled with a test image (write-mode fill, as the altrom stub does); $123B = write-only map of a suite Layer 2 bank; LD (0x1000),$5A; read 0x1000 (expect the image byte) and the Layer 2 bank via the MMU (expect $5A); unmap; restore $8C as found.",
@@ -5811,13 +5811,13 @@
   },
   {
    "id": "div-bb-bit6",
-   "claim": "NextReg $BB bit 6 = 1 enables (book, varmfskii) or disables (nextreg.txt) the DivMMC automap exit on a fetch from $1FF8-$1FFF.",
+   "claim": "NextReg $BB bit 6 = 1 enables (book, the published Next notes book) or disables (nextreg.txt) the DivMMC automap exit on a fetch from $1FF8-$1FFF.",
    "sources": [
     "docs/NEXT_REGISTERS.md:35",
     "book ch 3 (report D-C4)"
    ],
    "values": {
-    "repo": "official nextreg.txt: 1 disables; varmfskii: enables",
+    "repo": "official nextreg.txt: 1 disables; the published Next notes book: enables",
     "book": "set = exit enabled"
    },
    "measure": "Safe part (auto): record $BB as NextZXOS leaves it (NextZXOS needs the exit, so its value is evidence). OPT-IN part, interrupts off throughout: DivMMC mapped by an RST 8 with RET at the alt ROM's $0008; a RET at $1FF8-$1FFF called with $BB as at launch and again with bit 6 flipped; DivMMC still mapped after = that value stops the exit; $BB put back, DivMMC unmapped and the ROM bytes checked.",

@@ -29,10 +29,10 @@ top byte where OTIR must work (0x57, 0x5B). The ULA answers on any even port (A0
 | Reg | Wiki page | What we use it for | Where |
 |---|---|---|---|
 | $03 | Machine Type Register | display timing 48K/128K (bits 6:4, bit 7 = allow change); written last in the tail. Does NOT stop 7FFD decoding | z80tonex tail |
-| $05 | Peripheral 1 Setting Register | bit 2 cleared = 50 Hz (unless `nexclash.py ... --allow-60hz`); a new rate takes effect at the NEXT frame and $05 reads back the OLD rate until then - work from the value written, not a read (NextMasterSystem design notes) | z80tonex stub |
-| $06 | Peripheral 2 Setting Register | bit 4 cleared by the stub. Up to core 3.01.05 (guide r3) bit 4 = DivMMC automap AND DRIVE-button NMI; from core 3.01.10 (official core nextreg.txt, branch 30205 = core 3.02.05; varmfskii zx_next_notes) bit 4 = DRIVE-button NMI ONLY and the automap enable is $0A bit 4 - so on current cores the stub's write does not turn automap off: z80tonex.automap_off does, through $0A (BRIEFING A1). NOT cleared: bit 7 = F8 CPU-speed key, bit 5 = F3 50/60 Hz key (both 1 after soft reset: a player can change speed / refresh mid-game, C2 #26); bits 1:0 audio chip mode | z80tonex stub |
+| $05 | Peripheral 1 Setting Register | bit 2 cleared = 50 Hz (unless `nexclash.py ... --allow-60hz`); a new rate takes effect at the NEXT frame and $05 reads back the OLD rate until then - work from the value written, not a read (a published Next port design notes) | z80tonex stub |
+| $06 | Peripheral 2 Setting Register | bit 4 cleared by the stub. Up to core 3.01.05 (guide r3) bit 4 = DivMMC automap AND DRIVE-button NMI; from core 3.01.10 (official core nextreg.txt, branch 30205 = core 3.02.05; the published Next notes book zx_next_notes) bit 4 = DRIVE-button NMI ONLY and the automap enable is $0A bit 4 - so on current cores the stub's write does not turn automap off: z80tonex.automap_off does, through $0A (BRIEFING A1). NOT cleared: bit 7 = F8 CPU-speed key, bit 5 = F3 50/60 Hz key (both 1 after soft reset: a player can change speed / refresh mid-game, C2 #26); bits 1:0 audio chip mode | z80tonex stub |
 | $0A | Peripheral 5 Setting Register | bit 4 = enable DivMMC automap (core 3.01.10+, hard reset 0; NextZXOS turns it on). Bit 4 cleared first of all by z80tonex.automap_off (read-modify-write; NextZXOS leaves 0x11, Tang board 2026-11-20); official core nextreg.txt | z80tonex.automap_off |
-| $B8-$BB | DivMMC entry points (core 3.01.10+) | which fetch addresses automap: $B8 = RST $00-$38 (reset $83), $B9 valid-when ($01), $BA instant / delayed ($00), $BB ($CD at reset): bit 7 = $3Dxx (instant, ROM3, TR-DOS), bit 6 = 1 ENABLES automap at $1FF8-$1FFF (N-Go board (Issue 2-compatible clone), core 3.03.00, nxsuite XD1; as the varmfskii notes and book; official nextreg.txt says disables), bits 5:2 = tape-trap addresses $056A / $04D7 / $0562 / $04C6 (ROM3), bits 1:0 = $0066 (NMI button). Not written by the stub | - |
+| $B8-$BB | DivMMC entry points (core 3.01.10+) | which fetch addresses automap: $B8 = RST $00-$38 (reset $83), $B9 valid-when ($01), $BA instant / delayed ($00), $BB ($CD at reset): bit 7 = $3Dxx (instant, ROM3, TR-DOS), bit 6 = 1 ENABLES automap at $1FF8-$1FFF (N-Go board (Issue 2-compatible clone), core 3.03.00, nxsuite XD1; as the the published Next notes book notes and book; official nextreg.txt says disables), bits 5:2 = tape-trap addresses $056A / $04D7 / $0562 / $04C6 (ROM3), bits 1:0 = $0066 (NMI button). Not written by the stub | - |
 | $07 | CPU Speed Register | write bits 1:0: 0 = 3.5 MHz for games, 3 = 28 MHz inside hooks. Read (0x243B = 7, IN 0x253B): bits 5:4 = actual, bits 1:0 = programmed speed (core zxnext.vhd 5902; JNext 1.1.104 composes the same). Existing engines exit with 0 (Rainbow, Commando, ...); new engines latch bits 1:0 at entry and write them back at exit (asm/lib/hlib_speed.asm, card patch.restore-speed) | stub, every engine's hooks |
 | $08 | Peripheral 3 Setting Register | bit 7 write 1 = clear the 7FFD lock (0 does nothing; read 1 = unlocked); bit 6 = 1 DISABLES contention (the tail's AND $30 clears it: contention on); bit 5 ABC/ACB, 4 speaker, 3 DACs, 2 port FF read, 1 TurboSound, 0 = Issue 2 keyboard (an early game that reads EAR on port FE may need it; not used) | tail, altrom stub |
 | $15 | Sprite and Layers System Register | bit 0 sprites visible; bits 4:2 layer order (default SLU, global) | hooks, setup |
@@ -71,7 +71,7 @@ top byte where OTIR must work (0x57, 0x5B). The ULA answers on any even port (A0
 
 ## Not used yet: documented, untested (why / when to use: TECHNIQUES 1)
 Sources: core 3.01.09 nextreg.txt / ports.txt, guide r3 (Sprites, DMA, Copper, Interrupts), KevB copper
-timing (github.com/varmfskii/zxnext_code, zx_next_notes/copper). Researched 2026-10-19.
+timing (a published Next notes book, copper chapter). Researched 2026-10-19.
 | Reg / port | What | Notes |
 |---|---|---|
 | $09 bit 4 | lockstep $34 with 0x303B | off by default: $34 and 0x303B are separate sprite indices |
@@ -88,11 +88,11 @@ timing (github.com/varmfskii/zxnext_code, zx_next_notes/copper). Researched 2026
 ## Z80N (extended Z80) instructions
 References:
 - Opcode matrix (Z80, undocumented Z80 and Z80N in one table, with sizes, timings and flags per
-  opcode): https://ped.7gods.org/Z80N_table_ClrHome.html (Ped7g; he also maintains sjasmplus).
+  opcode): a published Z80N opcode table.
 - Descriptions, T-states and errata: SpecNext Wiki "Extended_Z80_instruction_set"
   https://wiki.specnext.dev/Extended_Z80_instruction_set ; matrix mirror: https://table.specnext.dev/
 - The matrix's SOURCE is on GitHub (reachable from the sandbox, unlike the two sites above):
-  github.com/ped7g/ZXSpectrumNextMisc Z80_ISA_tools/web_table/Z80N_table_ClrHome.html - each cell's
+  a published Next test and table set Z80_ISA_tools/web_table/Z80N_table_ClrHome.html - each cell's
   `axis` attribute = "flags|size|T|description", flag characters in order C N P/V H Z S ('-'
   unaffected, '+' as defined, P parity, V overflow, 0/1, '*' exceptional, blank unknown); the 29
   Z80N cells have class "nn". Original Z80-only table (undocumented opcodes in red):
@@ -105,7 +105,7 @@ by rainbow._swapnib, exhaustive self-test + a SWAPNIB-as-NOP control). Nothing e
 `grep -i -E "swapnib|mirror|mul |outinb|pixel|ldirx|ldix|test |bs[lr]"` asm/*.asm).
 
 BLOCK I/O FLAGS (documented): on the Next only ZF is reliable after INI/IND/INIR/INDR/OUTI/OUTD/OTIR/
-OTDR (guide r3, wiki errata 2022 and Ped7g's table disagree on the rest); SkoolKit computes real-Z80
+OTDR (guide r3, wiki errata 2022 and a published Next reference's table disagree on the rest); SkoolKit computes real-Z80
 flags. Never leave those flags live in a hook (LEARNINGS 1.1).
 
 SIMULATOR TRAP (tested): SkoolKit's Simulator executes any Z80N ED opcode as a 2-byte NOP without
@@ -128,12 +128,12 @@ Z80N instructions worth using in future hooks (all 2 bytes unless noted):
 | PUSH nn | ED 8A hi lo | 23 | push a constant | operand is BIG-endian (only one) |
 | OUTINB | ED 90 | 16 | OUTI without decrementing B: pattern uploads to 0x5B with a fixed port | flags undefined |
 | PIXELAD / PIXELDN / SETAE | ED 94 / 93 / 95 | 8 each | ULA pixel address from D=y, E=x; next line; pixel mask (A = $80 >> (E&7)) | PIXELAD undefined for D >= 192; flags unchanged. PIXELAD always returns a 0x4000-based address: retarget H for a screen or shadow copy elsewhere (OR $A0 for 0xE000, lemmings.info 'Advanced programming'); PIXELDN works at any base |
-| LDIX / LDIRX | ED A4 / B4 | 16 / 21 | copy skipping bytes equal to A (transparent blit) | flags change like LDI/LDIR - wiki note 2025, TESTED on core 3.02.x; the guide r3 and Ped7g's table still say unchanged (written before that test): assume CHANGED |
+| LDIX / LDIRX | ED A4 / B4 | 16 / 21 | copy skipping bytes equal to A (transparent blit) | flags change like LDI/LDIR - wiki note 2025, TESTED on core 3.02.x; the guide r3 and a published Next reference's table still say unchanged (written before that test): assume CHANGED |
 | LDDX / LDDRX | ED AC / BC | 16 / 21 | like LDD/LDDR but DE INCREMENTS while HL decrements, skipping bytes = A: horizontally MIRRORED transparent copy of 8-bit pixels (Layer 2 figures) | flags as LDIX |
 | LDPIRX | ED B7 | 16 / 21 | pattern fill: source = (HL & $FFF8) + (E & 7), HL fixed, DE incrementing, skip bytes = A | 8-byte aligned table; WRONG RESULT on core 3.02.00 (board 2026-10-21, z80ntest), fixed in 3.02.02 per the core changelog: needs core 3.02.02+ |
 | LDWS | ED A5 | 14 | (DE) <- (HL), INC L, INC D: copy down a Layer 2 column (256x192: D = row) | source stays in one 256-byte block; flags of ADD D,1 (CF = D was $FF; boards 3.02.00 2026-10-21 and N-Go board (Issue 2-compatible clone), core 3.03.00 nxsuite Z03, not INC D's kept CF) |
 | JP (C) | ED 98 | 13 | PC[13:0] = IN(C) << 6 (streamed code) | flags unchanged (N-Go board (Issue 2-compatible clone), core 3.03.00, nxsuite zf.JPC); never needed by hooks |
-| TEST n | ED 27 n | 11 | AND flags, A kept | 3 bytes; NF: 0 in Ped7g's table and on the N-Go board (Issue 2-compatible clone, core 3.03.00, nxsuite zf.TESTnz / z0 / zF); unknown in the wiki and guide |
+| TEST n | ED 27 n | 11 | AND flags, A kept | 3 bytes; NF: 0 in a published Next reference's table and on the N-Go board (Issue 2-compatible clone, core 3.03.00, nxsuite zf.TESTnz / z0 / zF); unknown in the wiki and guide |
 | BSLA/BSRA/BSRL/BSRF/BRLC DE,B | ED 28-2C | 8 | barrel shifts of DE by B: BSLA/BSRA/BSRL/BSRF shift by B&31 (BSRA copies bit 15, BSRF fills 1s), BRLC rotates left by B&15 | flags unchanged |
 Timings on the wiki are marked as from limited testing. At 28 MHz (Rainbow hooks) the CPU also adds
 wait states; do not count cycles for timing-critical code.

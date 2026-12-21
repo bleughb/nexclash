@@ -53,7 +53,7 @@ Original-clock beeper proof: 5,650 pulses (2,402 jingle) with register/R/FE sequ
 
 Input qualification: JNext clears keys held before NEX load, so keys start at frame 501 after load 500; the 18-trial matrix then has exact CPU/native R and actor bytes for 200 updates, every window within 2% and none slower (worst 1.181% faster); 17 freezes match full 48K and RGB. See ../work/PACE-REPORT.md.
 
-The archive snapshot precedes a 6000-to-5E00 relocation. A direct post-relocation package exceeded the NXC site table. LoaderPatch therefore keeps original source bytes, places hook/trainer bytes at their relocation-source addresses, executes the same 32768-byte LDIR during DI boot, then restores the exact original post-loader register/R state and 11 outside-copy RAM bytes. Old and bridged boots are full 48K/register/R identical at 5E00, both direct and NEXLOAD, with no RAM exclusions. Gameplay hooks are unchanged. Current generic sprite NEX MD5 c9055bf7512835a43c5f15a13a18e6aa; default-only development NXC is 19,226 bytes. See ../work/loader-bridge/result.json. Final release remains open.
+The archive snapshot precedes a 6000-to-5E00 relocation, cracked: its loader FRAMES check is CP 56h / NOP at 0xA573. A direct post-relocation package exceeded the NXC site table. LoaderPatch therefore keeps original source bytes, places hook/trainer bytes at their relocation-source addresses, executes the same 32768-byte LDIR during DI boot, then restores the exact original post-loader register/R state and 11 outside-copy RAM bytes. Old and bridged boots are full 48K/register/R identical at 5E00, both direct and NEXLOAD, with no RAM exclusions. Gameplay hooks are unchanged. Current generic sprite NEX MD5 c9055bf7512835a43c5f15a13a18e6aa; default-only development NXC is 19,226 bytes. See ../work/loader-bridge/result.json. Release open.
 
 Engine dispatch and auto build the published default and Enhanced NEXs with all-RAM/register/R/full-hidden-ROM boot checks (before and after the NEXLOAD printer-buffer clobber). The loading screen is the tape SP block after its 12-byte copier (MD5 de2ebbf6d54e4c8d2842ab8a5063de78), never the 80-byte-different snapshot screen.
 
@@ -124,12 +124,16 @@ pace against the original by eye; each cheat once.
 - [local: hook cost constants] Producer hooks inside the measured render window lengthen it and are scaled by the limiter's slope; take each hook's cost back from the pace target (L2_WCOST/L2_LCOST) and refit the constants from native measurements, not simulator counts.
 - [local: synthetic role fixtures] No recorded state drew a street bandit through a masked producer; labelled synthetic fixtures (the player's record copied into the bandit slot before actor drawing) let the bandit-role negative be caught. Keep them labelled; they are not natural coverage.
 - [local: published-build parity upstream] The engine compiles Enhanced assets from the post-loader state of the user's snapshot and the palette-digit painting; both builds equal the published .nxc reconstructions byte for byte, so the pilot's proofs carry to main.
+- [local: the archive build is already cracked at 0xA573] failed: the FRAMES check is off (NOP for RET NZ).
 
 ## Technique use
 - detect.buffer-layout-producer: used: identify the town screen copier and actual graphics producer.
 - detect.drawing-parameters: used: observe live record pointers, dimensions, clipping and coordinates.
 - detect.graphics-record-layout: used: derive graphics headers from original consumer code before sheet extraction.
 - verify.paint-follows-drawing: used: original support and part boundaries drive the proposal; final accepted look proof remains pending.
+
+## Lesson use
+- [none: a note correction]
 
 ## Friction
 - reuse: [none: engine analysis is underway; no reusable implementation yet]

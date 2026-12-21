@@ -1,0 +1,12 @@
+{
+ "_note": "Known offenders on main for nexclash/loopcheck.py (shrink-only: a fixed one leaves the list; nothing is added by hand). hookspan: game -> hook-span targets the B1 step reports as known open, not a fail.",
+ "tape_delivery": [
+  "bubble_bobble_tape",
+  "darkman"
+ ],
+ "hookspan": {
+  "head_over_heels": [
+   "0x820F"
+  ]
+ }
+}

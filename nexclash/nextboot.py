@@ -798,6 +798,7 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
         if n > limit:
             raise RuntimeError('boot did not reach PC %d (at %d)' % (pc_stop, R[24]))
     st['R'], st['mem'] = R, mem
+    st['pages'] = pages                    # the 8K pages by number (nexclash/divergence.py reads and re-syncs game memory)
     return st
 
 
