@@ -6349,6 +6349,32 @@
    ],
    "edition_of": "platoon"
   },
+  "4591ddcb067f5e7c23693dc1c502ecfb": {
+   "game": "Pogo (48K)",
+   "doc": "pogo.md",
+   "nex": {
+    "plain": "b4e07dae7fae259bf8a6a1675a164492",
+    "sprites": "327b20f34e63d9b55cb7b28087ee9210"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "pogo",
+     "game": "Pogo (48K)",
+     "doc": "pogo.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b4e07dae7fae259bf8a6a1675a164492",
+      "sprites": "327b20f34e63d9b55cb7b28087ee9210"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "6515eb52c5216370de6f1ef2bbcaad4c": {
    "game": "Pssst",
    "doc": "pssst.md",
