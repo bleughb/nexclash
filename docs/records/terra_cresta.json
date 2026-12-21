@@ -56,11 +56,11 @@
  "outputs": {
   "plain": {
    "file": "terra_cresta.nex",
-   "md5": "35444d35f3f95d731caccc9af6517c03"
+   "md5": "b8bc2dbae98346941f673fbc4c1002ef"
   },
   "sprites": {
    "file": "terra_cresta_sprites.nex",
-   "md5": "03c3e070b6590233b45388c6f7772df5"
+   "md5": "e45347952f9c49c899f67212b83f57c2"
   }
  },
  "repro": [],
@@ -109,7 +109,7 @@
    "scope": "the recording",
    "evidence": "games/terra_cresta.md#results",
    "status": "pass",
-   "build": "03c3e070"
+   "build": "e4534795"
   }
  ]
 }

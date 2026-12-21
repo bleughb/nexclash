@@ -6,7 +6,7 @@
  "evidence": [
   {
    "game": "games/terra_cresta.md",
-   "text": "2026-12-21: the sound loop 0xA93E steps the random number 0xA761 once a cycle until the ISR sets R bit 7; hooks that add time before that loop leave it fewer steps in every frame with a sound playing (trace 2026-12-22: same game frames, same sequence, the build 3 to 10 steps a frame behind), so enemy shots differ while R itself is kept; a pace window cannot give added time back.",
+   "text": "2026-12-21: the sound loop 0xA93E steps the random number 0xA761 once a cycle until the ISR sets R bit 7; hooks that add time before it leave fewer steps a sound frame (trace: build 3-10 steps behind), so enemy shots differ while R is kept; a pace window cannot give the time back.",
    "quote": "the sound loop 0xA93E steps the random number 0xA761",
    "shown_on": "analysis"
   },
