@@ -113,7 +113,7 @@
    "name": "local.hook.state",
    "kind": "value",
    "value": "0x5C00",
-   "note": "16 bytes of hook RAM: 0x5B01-0x5CC7 is never read, written or run over the whole recording (scan) and NEXLOAD keeps 0x5C00 up (it loses the printer buffer); the lowest SP is 0x5CC8 and hook plus interrupt pushes reach about 0x5C98, well above it. The build writes them zero"
+   "note": "24 bytes of hook RAM: 0x5B01-0x5CC7 is never read, written or run over the whole recording (scan) and NEXLOAD keeps 0x5C00 up (it loses the printer buffer); the lowest SP is 0x5CC8 and hook plus interrupt pushes reach about 0x5C98, well above it. The build writes them zero"
   }
  ]
 }

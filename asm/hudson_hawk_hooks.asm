@@ -11,14 +11,14 @@
 ;            8 * bright of the hidden screen's cell at the figure's middle; the mirror path sets X mirror.
 ;   e_commit (the screen flip): the sprites made since the last flip are shown, the half shown before is hidden.
 ; The two screen stores become LD A,(DE) (same length, same 7 T, a read of the same byte; A is reloaded before use).
-; No state page: the hooks keep 16 bytes in game RAM no code touches (local.hook.state) and talk to the sprite
+; No state page: the hooks keep 24 bytes in game RAM no code touches (local.hook.state) and talk to the sprite
 ; hardware through ports, so interrupts stay on (the game's IM 2 handler pages 7FFD, which maps the ROM over slots
 ; 0 and 1: the hooks live in alt ROM image 1 and never map a RAM page there). Hooks run at 28 MHz and give the
 ; caller's speed back; R is handed back as the original leaves it (the game reads R at 0xA1D0).
         DEVICE ZXSPECTRUMNEXT
 
 ROM_ORG   EQU 0x2800                            ; not-address: the alt ROM image's hook origin (ROM code never runs)
-STV       EQU SITE_LOCAL_HOOK_STATE             ; 16 bytes of hook RAM (zero at start, written by the build)
+STV       EQU SITE_LOCAL_HOOK_STATE             ; 24 bytes of hook RAM (zero at start, written by the build)
 HLIB_V_R  EQU STV + 0                           ; 3 bytes: R at entry, R to set, A saved
 V_N       EQU STV + 3                           ; sprites made since the last flip
 V_HALF    EQU STV + 4                           ; first sprite / pattern number of the half no one sees (0 or 64)
@@ -33,6 +33,14 @@ V_TY      EQU STV + 12                          ; tile row
 V_MIR     EQU STV + 13                          ; 1 = mirror path
 V_Y       EQU STV + 14                          ; the figure's top row (signed, play-area rows 0-127)
 V_C       EQU STV + 15                          ; rows
+V_R       EQU STV + 16                          ; figure row of this tile row
+V_K       EQU STV + 17                          ; pair index in the row
+V_I       EQU STV + 18                          ; tile rows left
+V_MM      EQU STV + 19                          ; this pair's AND mask (holes closed)
+V_II      EQU STV + 20                          ; this pair's inside bits (~mask | graphic)
+V_HM      EQU STV + 21                          ; one-pixel holes found so far
+V_V0      EQU STV + 22                          ; 1: the tile's left pair is in columns 4-27
+V_V1      EQU STV + 23                          ; 1: the tile's right pair is in the figure and columns 4-27
 HALF      EQU 64                                ; not-address: sprites a half
 DELTA_P   EQU 122                               ; not-address: R correction e_plot (O 2, E 4, N 4)
 DELTA_C   EQU 122                               ; not-address: R correction e_commit (O 1, E 4, N 3)
@@ -202,77 +210,72 @@ tile:   ld a,(V_HALF)
         or 0x80                                 ; odd: the 4-bit pattern's upper 128 bytes of the slot
 .p0:    ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
-        ld a,(V_PAP)
-        ld c,a
-        swapnib
-        or c
-        ld c,a                                  ; C = the solid value in both nibbles
+        ld a,(V_TX)
+        add a,a
+        ld b,a
+        call colok
+        ld (V_V0),a
+        inc b
+        ld a,(V_W)
+        dec a
+        cp b
+        ld a,0
+        jr c,.v1                                ; no right pair in the figure
+        call colok
+.v1:    ld (V_V1),a
         ld a,(V_TY)
         add a,a
         add a,a
         add a,a
         add a,a
-        ld d,a                                  ; D = the tile's first figure row
-        ld a,(V_C)
-        sub d
-        cp 17
-        jr c,.rv
-        ld a,16
-.rv:    ld b,a                                  ; B = rows of the figure in this tile (1-16)
-        push bc
-        ld a,(V_W)
-        ld e,a
-        mul d,e                                 ; DE = first row * pairs a row
+        ld (V_R),a
+        ld d,a
         ld a,(V_TX)
         add a,a
-        add de,a
-        ex de,hl
-        add hl,hl
-        ld de,SITE_LOCAL_PLOT_PAIRS + 2
-        add hl,de                               ; HL = the tile's first pair
+        ld b,a
+        call addr                               ; HL = the tile's first pair
+        ld a,(V_PAP)
+        ld c,a
+        swapnib
+        or c
+        ld c,a                                  ; C = the solid value in both nibbles (kept to the end)
+        ld b,16
+.row:   push bc
+        push hl
+        call rowok
+        jr c,.rz                                ; past the figure or outside rows 0-127: transparent
         ld a,(V_TX)
         add a,a
-        ld e,a
-        ld a,(V_W)
-        sub e
-        cp 2
-        jr c,.one                               ; one pair left in the row: the right half transparent
-.two:   push hl
-        call emit
-        call emit
-        pop hl
+        ld (V_K),a
+        ld a,(V_V0)
+        or a
+        jr z,.l0
+        call emitx
+        jr .r1
+.l0:    call zero4
+        inc hl
+        inc hl
+.r1:    ld a,(V_K)
+        inc a
+        ld (V_K),a
+        ld a,(V_V1)
+        or a
+        jr z,.l1
+        call emitx
+        jr .rn
+.l1:    call zero4
+        jr .rn
+.rz:    call zero4
+        call zero4
+.rn:    pop hl
         ld a,(V_W)
         add a,a
         add hl,a                                ; next row of pairs
-        djnz .two
-        jr .rows
-.one:   push hl
-        call emit
-        xor a
-        out (0x5B),a
-        out (0x5B),a
-        out (0x5B),a
-        out (0x5B),a
-        pop hl
-        ld a,(V_W)
-        add a,a
-        add hl,a
-        djnz .one
-.rows:  pop bc
-        ld a,16
-        sub b
-        jr z,.done
-        ld b,a                                  ; rows past the figure: transparent
-        xor a
-.blank: out (0x5B),a
-        out (0x5B),a
-        out (0x5B),a
-        out (0x5B),a
-        out (0x5B),a
-        out (0x5B),a
-        out (0x5B),a
-        out (0x5B),a
-        djnz .blank
+        ld a,(V_R)
+        inc a
+        ld (V_R),a
+        pop bc
+        djnz .row
 .done:
         ld a,(V_HALF)
         ld e,a
@@ -349,12 +352,211 @@ tile:   ld a,(V_HALF)
         nextreg 0x39,a
         ret
 
-; emit: the pair at HL (AND mask, graphic) -> four pattern bytes (8 pixels) through the nibble tables; HL += 2.
+; colok: A = 1 if pair B's screen column (x + B, mirror x - B) is in the core's columns 4-27, else 0. F lost.
+colok:  ld a,(V_MIR)
+        or a
+        ld a,(V_X)
+        jr z,.n
+        sub b
+        jr c,.no
+        jr .c
+.n:     add a,b
+.c:     cp 4
+        jr c,.no
+        cp 28
+        jr nc,.no
+        ld a,1
+        ret
+.no:    xor a
+        ret
+
+; rowok: carry = row V_R is past the figure or its screen row (top + V_R) is outside 0-127. AF, B, DE lost.
+rowok:  ld a,(V_R)
+        ld e,a
+        ld a,(V_C)
+        dec a
+        cp e
+        ret c
+        ld a,(V_Y)
+        ld d,a
+        rla
+        sbc a,a
+        ld b,a                                  ; top's high byte
+        ld a,d
+        add a,e
+        ld d,a
+        ld a,b
+        adc a,0
+        or a
+        scf
+        ret nz
+        ld a,d
+        cp 128
+        ccf
+        ret
+
+zero4:  xor a
+        out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        out (0x5B),a
+        ret
+
+; emitx: the pair at HL (AND mask, graphic) of row V_R, index V_K -> four pattern bytes; HL += 2. A one-pixel hole of
+; the mask (a mask pixel with no graphic bit whose four neighbours are inside the figure) is made solid.
+; C = solid value in both nibbles (kept). AF, B, DE lost.
+emitx:  ld a,(hl)
+        ld b,a                                  ; B = M
+        inc hl
+        ld a,(hl)                               ; G
+        or a
+        jr nz,.mix
+        ld a,b
+        inc a
+        jr nz,.mix
+        inc hl                                  ; M 0xFF, G 0: all outside
+        jp zero4
+.mix:   ld a,(hl)
+        cpl
+        and b                                   ; outside pixels: M & ~G
+        jr z,.ok
+        ld e,a
+        ld a,b
+        cpl
+        or (hl)                                 ; I = ~M | G
+        ld d,a
+        srl a
+        or 0x80
+        and e
+        ld e,a
+        ld a,d
+        add a,a
+        or 1
+        and e                                   ; with inside pixels left and right (the byte's ends assumed inside)
+        call nz,holes
+.ok:    call emitm
+        inc hl
+        ret
+
+; holes: A = candidate bits, B = M, HL -> G (row V_R, index V_K) -> B = M with the true one-pixel holes cleared.
+; AF, DE lost; HL, C kept.
+holes:  ld (V_HM),a
+        ld a,b
+        ld (V_MM),a
+        cpl
+        or (hl)
+        ld (V_II),a
+        ld a,(V_R)
+        or a
+        ret z                                   ; the top row: no hole
+        ld e,a
+        ld a,(V_C)
+        dec a
+        cp e
+        ret z                                   ; the bottom row: no hole
+        push hl
+        ld a,(V_W)
+        add a,a
+        ld e,a
+        ld d,0
+        or a
+        sbc hl,de                               ; the graphic above
+        dec hl
+        ld a,(hl)
+        cpl
+        inc hl
+        or (hl)
+        call .and                               ; the row above inside
+        jr z,.out
+        ld a,(V_W)
+        add a,a
+        add a,a
+        add hl,a                                ; the graphic below
+        dec hl
+        ld a,(hl)
+        cpl
+        inc hl
+        or (hl)
+        call .and                               ; the row below inside
+        jr z,.out
+        ld a,(V_R)
+        ld d,a
+        ld a,(V_K)
+        dec a
+        ld b,a
+        call geti                               ; the pair to the left: its last pixel
+        rrca
+        and 0x80
+        ld e,a
+        ld a,(V_II)
+        srl a
+        or e
+        call .and
+        ld a,(V_R)
+        ld d,a
+        ld a,(V_K)
+        inc a
+        ld b,a
+        call geti                               ; the pair to the right: its first pixel
+        rlca
+        and 1
+        ld e,a
+        ld a,(V_II)
+        add a,a
+        or e
+        call .and
+        cpl
+        ld e,a
+        ld a,(V_MM)
+        and e
+        ld b,a                                  ; the holes solid
+        pop hl
+        ret
+.out:   ld a,(V_MM)
+        ld b,a                                  ; no hole: the mask as it is
+        pop hl
+        ret
+.and:   ld e,a
+        ld a,(V_HM)
+        and e
+        ld (V_HM),a
+        ret
+
+; addr: HL = the pair (row D, index B) in the pair buffer. AF, DE lost.
+addr:   ld a,(V_W)
+        ld e,a
+        mul d,e
+        ld a,b
+        add de,a
+        ex de,hl
+        add hl,hl
+        ld de,SITE_LOCAL_PLOT_PAIRS + 2
+        add hl,de
+        ret
+
+; geti: A = inside bits (~mask | graphic) of the pair (row D, index B), 0 outside the figure. DE, HL lost.
+geti:   ld a,(V_C)
+        dec a
+        cp d
+        jr c,.o
+        ld a,(V_W)
+        dec a
+        cp b
+        jr c,.o
+        call addr
+        ld a,(hl)
+        cpl
+        inc hl
+        or (hl)
+        ret
+.o:     xor a
+        ret
+
+; emitm: B = AND mask, (HL) = graphic -> four pattern bytes (8 pixels) through the nibble tables.
 ; C = solid value in both nibbles. AF, DE lost.
-emit:   ld a,(hl)                               ; mask: upper nibble
+emitm:  ld a,b
         and 0xF0
         ld e,a
-        inc hl
         ld a,(hl)                               ; graphic: upper nibble
         swapnib
         and 0x0F
@@ -364,14 +566,11 @@ emit:   ld a,(hl)                               ; mask: upper nibble
         ld a,(hl)                               ; graphic: lower nibble
         and 0x0F
         ld e,a
-        dec hl
-        ld a,(hl)                               ; mask: lower nibble
+        ld a,b
         swapnib
         and 0xF0
         or e
         ld e,a
-        inc hl
-        inc hl
 .two:   ld d,t_sol0 >> 8
         ld a,(de)                               ; solid pixels of the first two
         and c

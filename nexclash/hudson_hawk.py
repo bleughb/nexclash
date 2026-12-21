@@ -6,7 +6,7 @@ Each pass the game flips the shown screen (7FFD bit 3), copies the clean play-ar
 and masks every figure into it with one plot core (pre-shifted (AND mask, graphic) pairs, a mirror path through a
 byte-reverse table). The build hooks the core where the pair buffer is complete (e_plot: 16 x 16 4-bit patterns into
 the sprite half no one sees, placed but not shown), turns the core's two screen stores into reads, and hooks the flip
-(e_commit: this pass's sprites shown, the last pass's hidden). Interrupts stay on: the hooks keep 16 bytes in game RAM
+(e_commit: this pass's sprites shown, the last pass's hidden). Interrupts stay on: the hooks keep 24 bytes in game RAM
 nothing else touches and map no page, so the IM 2 handler's 7FFD writes cannot pull anything from under them. The
 engine brings its own verify and boot check (the generic ones are 48K only).
 """
@@ -28,7 +28,7 @@ PAIRS, SHOWN = S('local.plot.pairs'), S('local.screen.shown')
 STV = S('local.hook.state')
 TAIL = S('start.tail')
 PBUF = hwaddr.PRINTER_BUFFER            # 0x5B00 only written (0x81D9), 0x5B01 up never touched (whole-recording scan)
-NSTATE = 16                             # not-address: hook RAM bytes at STV (asm V_* offsets)
+NSTATE = 24                             # not-address: hook RAM bytes at STV (asm V_* offsets)
 V_N, V_HALF, V_OLD, V_BAD = 3, 4, 5, 6  # not-address: offsets in the hook RAM (asm V_N, V_HALF, V_OLD, V_BAD)
 ROM_ORG = 0x2800                        # not-address: the alt ROM image's hook origin (asm ROM_ORG)
 ALT_PAGE, ALT_BANK = 24, 12             # not-address: alt ROM image 1's 8K pages, their 16K bank
@@ -309,12 +309,31 @@ def pal_of(a):
     return (a & 7) | (8 if a & 64 else 0), 2 + (a >> 3 & 7)
 
 
+def closed_masks(w, rows, pairs):
+    """The hook's mask (asm fpair): a mask pixel with no graphic bit whose four neighbours are all inside the figure
+    (inside = graphic bit or mask 0; past the figure's rows or pairs = outside) becomes solid. -> bytes of pairs."""
+    def inside(r, k):
+        if 0 <= r < rows and 0 <= k < w:
+            return ~pairs[2 * (r * w + k)] & 0xFF | pairs[2 * (r * w + k) + 1]
+        return 0
+    out = bytearray(pairs)
+    for r in range(rows):
+        for k in range(w):
+            m, g, i = pairs[2 * (r * w + k)], pairs[2 * (r * w + k) + 1], inside(r, k)
+            left = (i >> 1) | (inside(r, k - 1) & 1) << 7
+            right = (i << 1) & 0xFF | inside(r, k + 1) >> 7
+            h = m & ~g & left & right & inside(r - 1, k) & inside(r + 1, k) & 0xFF
+            out[2 * (r * w + k)] = m & ~h & 0xFF
+    return bytes(out)
+
+
 def figure_pixels(recs, wraps=None):
     """{(x, line): (palette offset, pixel value)} the figures put in the play area, later in front (the core's
     AND / OR in call order: graphic bit -> ink 1, inside the mask -> solid, outside -> what is behind)."""
     out = {}
     for mirror, x, y, w, rows, pairs, attr in recs:
         off, solid = pal_of(attr)
+        pairs = closed_masks(w, rows, pairs)
         col0 = x >> 3
         for rr in range(rows):
             ly = y + rr
