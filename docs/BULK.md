@@ -149,6 +149,14 @@ the game PR on nexclash with its specnext files, and the `mark: beta` label (`py
 --pr N --apply`; a B2 pass prints the line). B3 is optional: the upgrade to silver, gated on the owner's look, run later in
 bulk. `python tools/marks.py labels [--apply]` puts each game's mark label on its merged PR (`add-SLUG` branches).
 
+**Rule flags** (owner 2026-12-22: "this needs to scale for 100's of games, so, flags are needed"). A later default never
+rebuilds a game by itself. `tools/build_rules.json` lists the defaults that change builds, one line each (id, date, text):
+a new default is one new line. A B2 pass stamps `mark.rules` (the ids in force, the build MD5, the date); no stamp, or one
+for another build, is built under no rules. `marks.py board SLUG --board KS3 --result pass|fail` records a board result tied
+to the .nex MD5 (a pass also earns bronze). `marks.py flags [--behind] [--rule ID] [--board] [--limit N]` reads only the
+records: RULES BEHIND (ids not met; bulk takes them in batches), HW PASS, NEEDS BOARD TEST (rebuilt since its board
+result: the owner's list), BOARD FAIL, HW UNTIED (a hardware note with no MD5). Flags only report.
+
 ## Limits, as built
 
 - A snapshot that is the recording's own start state may carry its author's patch (a trainer or POKE): give a clean dump
