@@ -27,5 +27,9 @@
  "as_of": "0.1.7",
  "stage": [
   "A1"
+ ],
+ "enforced_by": [
+  "nexclash.loopcheck.coverage",
+  "nexclash/survey.py"
  ]
 }
