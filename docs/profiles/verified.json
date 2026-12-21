@@ -4259,6 +4259,32 @@
     }
    ]
   },
+  "89aa30f2824f9f5c54e75ac87c2d8d0d": {
+   "game": "Hudson Hawk (128K)",
+   "doc": "hudson_hawk.md",
+   "nex": {
+    "plain": "9107db88da2c86f69805e1fa4ecd95aa",
+    "sprites": "c3f409efd4cbf327145624f4f6da2677"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "hudson_hawk",
+     "game": "Hudson Hawk (128K)",
+     "doc": "hudson_hawk.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9107db88da2c86f69805e1fa4ecd95aa",
+      "sprites": "c3f409efd4cbf327145624f4f6da2677"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "744a9304515fb959cc2cc2abdef7eb80": {
    "game": "Hysteria",
    "doc": "hysteria.md",
