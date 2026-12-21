@@ -88,7 +88,7 @@ and scenery unchanged (cells away from the figures). Item a also fails when: the
 never reaches a moment's game progress (twice the frames); neither the simulator nor
 the emulator gave a pace; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
 is needed; no sprite or room fault is reported then); no sprite was ever shown (when the before side never ran the `Pace pass`, the reason names the start keys:
-a notes fix). When the rooms differ, the original runs again at other interrupt phases (timing-random games) first.
+a notes fix). When the rooms or the scenery differ, the original runs again at other interrupt phases (timing-random games) first.
 The emulator meter runs again for another build; a run without the emulator is not kept. When the checklist passes, the
 agent looks at each moment's pictures and writes `- Look moment K: <what it sees>` (K = 1..4; "fault: ..." is a fault; the
 lines of an earlier build do not count). A pass adds `- Look: agent-judged DATE, checklist a-g passed ...; defer-to-owner`
