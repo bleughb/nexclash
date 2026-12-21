@@ -1,7 +1,7 @@
 {
  "id": "lesson.engine-own-tape-code-to-card",
  "kind": "method",
- "claim": "A dedicated engine whose game saves with its own tape code gets the card by declaring each save and load entry (block, the game's bytes at the site) and calling the shared module's tape entries after the ROM's pushes; when the game names saves with its own bytes and retries its load, the entries write and search tape headers so the retry never meets the same block for ever.",
+ "claim": "A dedicated engine's own tape save gets the card by declaring each save and load entry; a game that names saves and retries its load needs tape headers searched newest first, or the retry meets the same block for ever.",
  "limit": "Model only (sdsave check, a game and an engine made here); hardware not run.",
  "evidence": [
   {
