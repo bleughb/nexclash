@@ -2,7 +2,7 @@
  "id": "lesson.look-rooms-differ-interrupt-phase",
  "kind": "method",
  "claim": "When a bulk look's rooms differ for the same keys, the start may depend on interrupt timing: run the original again at other interrupt phases and compare the build with the best match before parking.",
- "limit": "Four fixed phases are tried; a game seeded from a longer timer may still differ and park.",
+ "limit": "Four fixed phases are tried, on attribute or bitmap disagreement away from the figures; a game seeded from a longer timer may still differ and park.",
  "evidence": [
   {
    "game": "notes",
