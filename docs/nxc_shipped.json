@@ -850,6 +850,8 @@
    "version": "1.2",
    "nex_md5": "cce7b152dd3aeaabef9ec0ebc326ad5e",
    "patch_md5": "14bd9ce890ac5b156d70e906cd01e28a"
+,
+   "known": "INF1 nex_md5 still names the 1.0 build; the shipped 1.2 default applies to 0d4551ac45a87e34fcda0a17f8c02ebd, main's darkman_sprites.nex"
   },
   {
    "patch": "Rick Dangerous (1989)(Firebird Software)[48-128K]/Rick Dangerous (1989)(Firebird Software)[48-128K].nxc",
