@@ -514,7 +514,9 @@ t_ink1:
 ; ---- a wipe starts (room change, death): hide the shown sprites, drop the ones not shown yet ------------------------
 ; The wipe copies the shown screen to the hidden one and wipes them row by row with no flip; the next flip shows a
 ; screen the figures were wiped from, so nothing made before the wipe is shown again.
-e_hide: HLIB_R_IN
+e_hide:
+hide_sprites:                                   ; every shown sprite off at a wipe
+        HLIB_R_IN
         push af
         push bc
         push de

@@ -12,6 +12,27 @@
    "note": "the plot core every figure goes through (hero 0xA4A1, objects 0xA797 from 0xA6E7, item 0xA3C8): PUSH AF (carry = mirror) / LD A,(HL) ... builds the (mask, graphic) pair buffer. Not patched: the hook sits at local.plot.ready"
   },
   {
+   "name": "local.plotter.hero",
+   "addr": "0xA4A1",
+   "bytes": "af32ea703a1471b7",
+   "mask": "ffffffffffffffff",
+   "note": "the hero's plotter (record 0x7107-0x710E, graphics in bank 6): calls the core plotter.entry; its figure becomes sprites at local.plot.ready. Not patched"
+  },
+  {
+   "name": "local.plotter.objects",
+   "addr": "0xA797",
+   "bytes": "4f215b76097efe7f",
+   "mask": "ffffffffffffffff",
+   "note": "the object plotter (masked / OR, 6130 calls in the survey; from 0xA6E7's walk of 19 records at 0x6F00; graphic tables 0x765B / 0x783B in bank 4 or 6): calls the core plotter.entry; its figures become sprites at local.plot.ready. Not patched"
+  },
+  {
+   "name": "local.plotter.item",
+   "addr": "0xA3C8",
+   "bytes": "af32ff7032e7703e",
+   "mask": "ffffffffffffffff",
+   "note": "one more object (0x70F9-0x70FC, bank 4): calls the core plotter.entry; its figure becomes sprites at local.plot.ready. Not patched"
+  },
+  {
    "name": "local.plot.ready",
    "addr": "0xA62C",
    "bytes": "f121005ed1da72a6",
