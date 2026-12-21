@@ -33,6 +33,12 @@
    "text": "Renegade III 1.1's pen pages in slot 1: a converter that mapped once per page passed every recording (the lockstep verifier never interrupts a hook); now each read maps the page, copies and checks a byte the ROM does not hold, retrying; a unit case injects the 7FFD writes.",
    "quote": "The interrupt routine writes 7FFD every frame, putting the ROM back in slots 0-1",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/terramex.md",
+   "text": "Terramex: the IM 2 routine writes 7FFD every frame (music in bank 6); the hooks keep their state page at MMU slot 5 (NextReg 0x55, 0xA000-0xBFFF) instead of slot 0, after a replay of 3000 music calls showed the routine and the music touch slots 2, 4 and 6 only, so interrupts stay on inside the hooks and no interrupt is lost.",
+   "quote": "the hooks' state page sits at slot 5",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

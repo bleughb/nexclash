@@ -35,25 +35,42 @@ Stage: A0 (survey and suitability) closes with this check; A1 (the design) is op
 - Design asks: effects, outlines, unconvertible, colour none
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 
+## B1 build (hooks and a booting build)
+- Hooks: the plotter stores 0x9CBB / 0x9CC0 / 0x9CEA (figures) and 0x9E41 / 0x9E46 (items) become LD A,(BC) / LD A,(DE) (same length and time), so the back buffer and the screen keep the scenery. e_commit (JP at copier.exit 0x9BD5, after the dirty-box copy) turns the five 0x5B04 slots and the three item slots into 16x16 4-bit sprites (4 a figure, 24 x 24 pixels in a 32 x 32 box), hides the last commit's unused sprites, runs the displaced LD HL,0x5B44 and goes on at 0x9BD8. e_hider (room set-up 0x9880) and e_hidel (leave play 0x906D) hide sprites 0-63 and run the displaced bytes.
+- Patterns: built from the game's own graphic and mask table 0xFF00 (mask = prev | cur | next row), mirror through the game's 0xFE00 table (exact bit reversal: measured), ink pixel index 1, mask surround index 2 (black), outside 0 (transparent); a 32-entry cache keyed by (graphic, flags), oldest of age 2 or more replaced; 0 misses on show over the check windows.
+- Placement: figure pixel x0 = slot x, line = slot y (play area at screen line 0, no wrap: x 0-230, y 0-104 over the whole recording); items at x & 0xF8. Clip window 0-255 x 0-127 (the play area). Sprite order = draw order: slot 0 first, items last, higher sprite number on top (NextReg 0x15 = 1).
+- Machine facts (read, B1): the IM 2 routine 0x9491 writes 7FFD each frame (music in bank 6 at 0xC000), which maps the ROM over slots 0-1 on the Next: the hooks' state page sits at slot 5 (NextReg 0x55, 0xA000-0xBFFF, restored to page 5), and a replay of 3000 music calls showed the interrupt path touches slots 2, 4 and 6 only, so interrupts stay on inside the hooks. LD A,R at 0x91FB and 0x93A6: R is handed back (HLIB_R_IN/OUT; DELTA 118 for the commit and the room hide measured, 116 for the leave hide by its instruction count).
+- Hooks: alt ROM image 1 at 0x2800 (904 bytes), set-up 94 bytes at 0xD000 in the state page; tail at 0x5C8E (ROM paths: never read before written); 0x5B00-0x5BFF kept by the stub (keep_printer_buffer: the figure table 0x5B04 is game data the game reads first).
+- Differential check (step 6), 3000 frames: registers incl. R, memory (screen bitmap compared as the composite: ULA plus sprites against the original's screen, pixel by pixel inside the play area), sprite pixels against the figures rebuilt from the slots: no mismatch; 1031 passes, 2086 figures, 589541 sprite pixels. Extra time over the original: 1649 T a pass, 846 T a room hide; mean 569 T a frame, worst 24144 (a pattern build burst).
+- Composite exceptions (reasoned, counted): an item slot holding 254 (erase) puts the tiles back over a figure for one frame in the original (4 passes in 3000 frames): the sprite stays shown there; the foreground block 0x9A2F over the explorer is Not covered (0 passes in the window).
+- Colour: the Default 4 table, extended with each graphic's most common ink over the whole recording for graphics the A1 census did not see (white where never on screen).
+- Negative controls (3000 frames): sprites never shown, figures left in the buffer, R not handed back, sprites left on at room set-up, stale pattern cache: all caught.
+
 ## Open
 Toolkit: the A0 survey crashes on 128K recordings in survey.tile_layer_maps (slice of the paging Memory); fix belongs in a toolkit PR.
 
 ## Lessons
 - [deferred Open: reconsider when the 128K survey slice fix lands in a toolkit PR] failed: the A0 survey crashed after 15000 frames in survey.tile_layer_maps on this 128K recording (slice of SkoolKit's paging Memory through simrun.W, TypeError), about 15 minutes lost, not counted; rerun with a slice-capable Memory outside the checkout passed. Warning sign: any 128K snapshot.
 - [none: intake only, nothing new worked] worked: none
+- [kb lesson.7ffd-write-maps-rom-over-slot-1] worked: B1 put the hooks' state page at MMU slot 5 instead of slot 0 after a replay showed the music interrupt never touches slots 3 and 5, so hooks run with interrupts on and no interrupt is lost; earlier sign: an IM 2 routine with OUT (0x7FFD) every frame.
+- [local: item erase slots in Terramex] failed: the first composite check failed at frames 347 and 1284: an item slot holding 254 makes the original put tiles back over a figure for one frame; worked: count those boxes apart (4 passes in 3000 frames); cost one verify run.
+- [deferred Open: reconsider when the auto line names keep_printer_buffer in its boot MISMATCH] process: a 128K game whose data starts in the printer buffer (figure table 0x5B04) fails the boot check with "RAM at the game start differs" until the Patch sets keep_printer_buffer; the auto line names it only in the ROM paths warning.
 
 ## Friction
 - reuse: [none: intake only]
 - retries: [none: the survey crash was not counted as an attempt]
 - environment: [local: 128K survey crash worked around outside the checkout] a preload that gives SkoolKit's paging Memory a slice path, no toolkit file changed.
 - hand-rolled: [none: intake only]
-- scratch: [none: no scratch scripts]
+- scratch: [local: B1 position, interrupt and verify probes kept out of the repo] B1 measured the figure range and the interrupt's slots with two replay probes and drove the verify from a scratch script.
+- retries: [deferred Open: reconsider when sitetable reads banks from any 64K view] B1: a 128K site at 0xC000+ needs its bank, and the engine's own 64K view had none: the banked check read nothing until the view carried banks 5, 2 and 0.
 
 ## Technique use
 - [none: no card or probe used this stage]
+- patch.scratch-redirect: used: applied in B1 (plotter stores to loads, commit hook after the copier); verify IDENTICAL over 3000 frames.
 
 ## Lesson use
 - [none: no shared lesson read at intake]
+- lesson.7ffd-write-maps-rom-over-slot-1: used: read at B1, applied (state page at slot 5, interrupts on).
 
 ## Stage log
 - 2026-12-21 stage 0 (intake: survey, gate, notes).

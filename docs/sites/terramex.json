@@ -1,0 +1,152 @@
+{
+ "game": "terramex",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.figure.pass",
+   "addr": "0x9B22",
+   "bytes": "dd21045b0605",
+   "mask": "ffffffffffff",
+   "note": "the figure pass (one CALL, 0x9040 in the main loop): LD IX,figure table / LD B,5; plots the five slots, the items, copies the dirty boxes, puts the tiles back. Not patched: the verifier's event (original and patched from here to the caller's return)"
+  },
+  {
+   "name": "local.foreground.block",
+   "addr": "0x9A2F",
+   "bytes": "2aa25b7cb5c8",
+   "mask": "ffffffffffff",
+   "note": "the foreground block drawn into the buffer after the explorer (from 0x9A28 via 0x9BB7): LD HL,(0x5BA2) / LD A,H / OR L / RET Z. Not patched (Not covered: the explorer's sprite stays in front)"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0x9CB8",
+   "bytes": "0aa3b4020c0aa2b5020d",
+   "mask": "ffffffffffffffffffff",
+   "note": "the figure plotter's shifted store pair (0x9C7E row, entered by JP (IY)): LD A,(BC) / AND E / OR H / LD (BC),A / INC C / LD A,(BC) / AND D / OR L / LD (BC),A / DEC C. Patched: both LD (BC),A (+3, +8) become LD A,(BC) (same length and time; A is reloaded after each): the figure stays out of the back buffer"
+  },
+  {
+   "name": "local.plotter.write_aligned",
+   "addr": "0x9CE7",
+   "bytes": "0aa2b502c3c29c",
+   "mask": "ffffffffffffff",
+   "note": "the plotter's byte-aligned store (x and 7 = 0): LD A,(BC) / AND D / OR L / LD (BC),A / JP 0x9CC2. Patched: the LD (BC),A at +3 becomes LD A,(BC)"
+  },
+  {
+   "name": "local.item.write",
+   "addr": "0x9E3E",
+   "bytes": "1aa6b112cbaacbba127a",
+   "mask": "ffffffffffffffffffff",
+   "note": "the item plotter's stores (0x9DF8): LD A,(DE) / AND (HL) / OR C / LD (DE),A (back buffer) / RES 5,D / RES 7,D / LD (DE),A (screen) / LD A,D. Patched: both LD (DE),A (+3, +8) become LD A,(DE): the items stay out of buffer and screen"
+  },
+  {
+   "name": "copier.exit",
+   "addr": "0x9BD5",
+   "bytes": "21445b11245b012000edb0",
+   "mask": "ffffffffffffffffffffff",
+   "note": "after the dirty-box copier ran for the old (0x5AE4) and new (0x5B04) boxes: LD HL,0x5B44 / LD DE,0x5B24 / LD BC,32 / LDIR (new boxes become old). Patched: JP to e_commit (the frame's figures and items become sprites), which does the LD HL and continues at local.commit.body"
+  },
+  {
+   "name": "local.commit.body",
+   "addr": "0x9BD8",
+   "bytes": "11245b012000",
+   "mask": "ffffffffffff",
+   "note": "LD DE,0x5B24 / LD BC,32: e_commit continues here"
+  },
+  {
+   "name": "local.room.setup",
+   "addr": "0x9880",
+   "bytes": "f521c69a",
+   "mask": "ffffffff",
+   "note": "the room set-up (0x99A4 rebuilds buffer, screen and attributes; 86 calls in the recording): PUSH AF / LD HL,0x9AC6. Patched: JP to e_hider (every figure sprite off), which does both and continues at local.room.body"
+  },
+  {
+   "name": "local.room.body",
+   "addr": "0x9884",
+   "bytes": "060fbe28",
+   "mask": "ffffffff",
+   "note": "the room set-up after its first two instructions: LD B,15 / CP (HL) / JR Z. e_hider continues here"
+  },
+  {
+   "name": "local.play.leave",
+   "addr": "0x906D",
+   "bytes": "cd50bd210050",
+   "mask": "ffffffffffff",
+   "note": "leaving play (game over or quit; then 0x5000 -> 0xE000 copies): CALL 0xBD50 / LD HL,0x5000. Patched: JP to e_hidel (every figure sprite off), which pushes 0x9070 and jumps to 0xBD50 as the CALL does"
+  },
+  {
+   "name": "mask.table",
+   "addr": "0xFF00",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "fffcf8f8f1f0f0f0e3e0e0e0e1e0e0e0",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the plotters' mask table (256 bytes): mask = table[row above | row | row below], 0 bits clear the background (a 1-pixel surround)"
+  },
+  {
+   "name": "local.mirror.table",
+   "addr": "0xFE00",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "008040c020a060e0109050d030b070f0",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "byte mirror table (256 bytes) the plotter reads through the self-modified 0x9C82 / 0x9C87 (LD L,A / LD A,(HL)) for mirrored figures"
+  },
+  {
+   "name": "start.tail",
+   "addr": "0x5C8E",
+   "kind": "data",
+   "bytes": "00380000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "128 bytes no instruction read or wrote over the recording (survey); the start-up tail goes here (0x5B00-0x5BFF is game data)"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0x5B04",
+   "note": "the five figure slots, 4 bytes each: x pixel, y buffer line (0-127), graphic (127 = none), flags (bit 7 = mirrored); slot 0 = the explorer"
+  },
+  {
+   "name": "gfx.table",
+   "kind": "value",
+   "value": "0x6000",
+   "note": "figure graphic n at this + 72 * n: 3 columns of 24 bytes (column-major)"
+  },
+  {
+   "name": "local.item.graphics",
+   "kind": "value",
+   "value": "0x8400",
+   "note": "item graphic n at this + 72 * n, same layout"
+  },
+  {
+   "name": "local.item.slot0",
+   "kind": "value",
+   "value": "0x5C0E",
+   "note": "item slot (x, y, graphic: 255 none, 254 erase), drawn by 0x9DF8 from 0x9DE3"
+  },
+  {
+   "name": "local.item.slot1",
+   "kind": "value",
+   "value": "0x5C13",
+   "note": "item slot, as local.item.slot0"
+  },
+  {
+   "name": "local.item.slot2",
+   "kind": "value",
+   "value": "0x5B99",
+   "note": "item slot, as local.item.slot0 (drawn last)"
+  },
+  {
+   "name": "local.room.table",
+   "kind": "value",
+   "value": "0x9AC6",
+   "note": "the room set-up's LD HL operand (a 15-byte room list it scans with CP (HL)); e_hider loads it as the displaced instruction does"
+  },
+  {
+   "name": "local.leave.callee",
+   "kind": "value",
+   "value": "0xBD50",
+   "note": "the routine play.leave CALLs; e_hidel pushes play.leave + 3 and jumps here"
+  }
+ ]
+}
