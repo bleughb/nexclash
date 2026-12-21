@@ -179,6 +179,52 @@ def auto_contract():
     return out
 
 
+PAINT = ('RECOLOUR', 'recolour', 'COLOURS', 'colour_identity', 'scenery_map')   # docs/ENGINE_CONTRACT.md, sprite engines
+PAINT_LEGACY = 'docs/paint_legacy.json'     # the engines from before the rule (2026-12-22); a new engine is never added
+
+
+def paint_contract(engines=None, defs=None, legacy=None):
+    """Painting is required (owner, 2026-12-22): a sprite engine names PAINT (a colour + pattern table per figure type a paint
+    file replaces, its identity, the scenery map for a later Layer 2 paint). A route with no sprites sets NO_SPRITES. The
+    engines from before the rule are listed in PAINT_LEGACY (a warning); an entry that now passes, or is no engine, fails
+    until taken off. -> (fail {title: lines}, warn {title: lines})."""
+    engines = sorted({m for m, _ in _engines()}) if engines is None else engines
+    defs = module_names() if defs is None else defs
+    if legacy is None:
+        legacy = set(json.load(open(os.path.join(ROOT, PAINT_LEGACY), encoding='utf-8'))['engines'])
+    fail, warn = collections.defaultdict(list), collections.defaultdict(list)
+    old = 0
+    for mod in engines:
+        names = defs.get(mod, set())
+        miss = [] if 'NO_SPRITES' in names else [x for x in PAINT if x not in names]
+        if miss and mod not in legacy:
+            fail['engine contract: a sprite engine must be paintable (docs/ENGINE_CONTRACT.md; owner, 2026-12-22)'].append(
+                'nexclash/%s.py  %s' % (mod, ', '.join(miss)))
+        elif miss:
+            old += 1
+        elif mod in legacy:
+            fail['engine contract: %s entry now passes, take it off' % PAINT_LEGACY].append(mod)
+    for m in sorted(set(legacy) - set(engines)):
+        fail['engine contract: %s entry is no engine, take it off' % PAINT_LEGACY].append(m)
+    if old:
+        warn['engine contract: not yet paintable'].append('%d engines from before 2026-12-22 (%s) lack a paint name; new '
+                                                          'engines must have them' % (old, PAINT_LEGACY))
+    return fail, warn
+
+
+def paint_contract_selfcheck():
+    """Negatives: a new sprite engine with no paint table fails; a full one, a NO_SPRITES one and a listed old one pass;
+    a listed engine that now passes, and a listed name that is no engine, fail."""
+    full = set(PAINT)
+    defs = {'new': {'auto'}, 'full': full, 'none': {'NO_SPRITES'}, 'old': {'RECOLOUR', 'recolour'}, 'fixed': full,
+            'half': {'RECOLOUR', 'recolour', 'COLOURS', 'colour_identity'}}
+    f, w = paint_contract(['new', 'full', 'none', 'old', 'fixed', 'half'], defs, {'old', 'fixed', 'gone'})
+    lines = sorted(x for v in f.values() for x in v)
+    ok = (lines == ['fixed', 'gone', 'nexclash/half.py  scenery_map',
+                    'nexclash/new.py  RECOLOUR, recolour, COLOURS, colour_identity, scenery_map'] and len(w) == 1)
+    return [] if ok else ['paint_contract self-check failed: %r %r' % (dict(f), dict(w))]
+
+
 # Engines from before negatives_contract (2026-12-06), whose controls report another way (unit-test Counter keys, a
 # measured() count with no expected): grandfathered as AUTO_LEGACY is; a new engine is never added here.
 NEG_LEGACY = {'abu_simbel', 'alien_8', 'alien_highway', 'altered_beast', 'arc_of_yesod', 'arkanoid', 'army_moves',
@@ -417,6 +463,13 @@ def main():
     for k, v in nf.items():
         fail[k].extend(v)
     for k, v in nw.items():
+        warn[k].extend(v)
+    pf, pw = paint_contract()
+    if paint_contract_selfcheck():
+        fail['engine contract: paint_contract self-check'].extend(paint_contract_selfcheck())
+    for k, v in pf.items():
+        fail[k].extend(v)
+    for k, v in pw.items():
         warn[k].extend(v)
     from nexclash import jnext as _jnext       # play profiles kept here name the bytes the input must change
     for f in sorted(glob.glob('docs/profiles/*.json')):
