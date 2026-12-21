@@ -29,7 +29,7 @@
   "tail": "WARNING: no proven-safe tail location; converter default used",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/nether_earth.json): map figures as hardware sprites, same-colour figures sharing 16x16 cells (peak 59 a frame), full recording replay IDENTICAL (279,871 frames), 13 negatives caught, finish proof written; hardware untested",
  "routines": [
   {
    "routine": 54686,

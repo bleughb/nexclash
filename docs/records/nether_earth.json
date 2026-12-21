@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "nether_earth_sprites.nex",
-   "md5": "eebb0f2b2d0d9cd74321e1ac7bcb9ab5"
+   "md5": "61a2425aacff5ea8f4cbe2511ad011f3"
   }
  },
  "repro": [],
@@ -99,7 +99,7 @@
    "scope": "the recording",
    "evidence": "games/nether_earth.md#verify-b2",
    "status": "pass",
-   "build": "eebb0f2b"
+   "build": "61a2425a"
   }
  ],
  "mark": {
@@ -124,5 +124,439 @@
     }
    }
   ]
+ },
+ "finish_proof": {
+  "made": "2026-12-22",
+  "from": [
+   {
+    "name": "nether_earth.rzx",
+    "md5": "d7e4b4a5eef038fbd3d7a35715e40d2f"
+   }
+  ],
+  "build": {
+   "plain": "bc601e5995fd3cea2c94bede237f6b22",
+   "sprites": "61a2425aacff5ea8f4cbe2511ad011f3"
+  },
+  "limits": {
+   "states": 6,
+   "frames": 500,
+   "total": 2400
+  },
+  "sites": {
+   "recording": 6,
+   "proof": 6,
+   "of": 6
+  },
+  "pack": {
+   "name": "nether_earth_finish_proof.tar.xz",
+   "md5": "8915e2809cb560bcf4ea35d283d45a2e",
+   "path": "nether_earth/nether_earth_finish_proof.tar.xz",
+   "bytes": 33196
+  },
+  "states": [
+   {
+    "name": "nether_earth_fp1.z80",
+    "md5": "ddccf5b366388dc0c0928087b133957b",
+    "from": "nether_earth.rzx",
+    "at": 83331,
+    "frames": 500,
+    "keys": "wait 44, L+S 1, wait 12, L+S 1, wait 10, L+S 1, wait 9, L+S 1, wait 9, L+S 1, wait 10, L+S 1, wait 9, L+S 1, wait 9, S 1, wait 9, S 1, wait 9, S 1, wait 9, S 1, wait 9, S 1, wait 9, S 1, wait 9, S 1, wait 9, S 1, wait 9, S 1, wait 9, S 1, wait 9, S 1, wait 9, S 1, wait 9, S 1, wait 9, S 1, wait 9, S 1, wait 9, S 1, wait 9, S 1, wait 9, S 1, wait 9, S 1, wait 9, D 1, wait 9, D 1, wait 19, K 1, wait 9, K 1, wait 69, M 1, wait 35, K 1, wait 10, K 1, wait 25, L 1, wait 5, L 2",
+    "hashes": [
+     "375e3d311ecd",
+     "8a6beda0ff11",
+     "fbc7c63caf9c",
+     "1904076c05ad",
+     "46572bc7a9a8"
+    ]
+   },
+   {
+    "name": "nether_earth_fp2.z80",
+    "md5": "e339476a31e0b0d5329f45b518836914",
+    "from": "nether_earth.rzx",
+    "at": 279251,
+    "frames": 500,
+    "keys": "wait 7, K 1, wait 13, K 1, wait 13, L 1, wait 464",
+    "hashes": [
+     "4231185d1e4a",
+     "d49fb135c702",
+     "56f7c08533e4",
+     "a8db1b0a8287",
+     "64f4da91f5d3"
+    ]
+   },
+   {
+    "name": "nether_earth_fp3.z80",
+    "md5": "6c0cb1d0c91ce356cee63959c85bd0eb",
+    "from": "nether_earth.rzx",
+    "at": 175501,
+    "frames": 500,
+    "keys": "M 1, wait 53, L 1, wait 5, L 5, wait 13, K 1, wait 13, K 1, wait 12, K 1, wait 12, K 1, wait 14, D 1, wait 12, D 2, wait 243, D 1, wait 13, D 1, wait 11, D 1, wait 12, D 2, wait 12, D 1, wait 12, D 1, wait 12, D 1, wait 13, D 1, wait 11, D 1, wait 3",
+    "hashes": [
+     "74a6b7be5d13",
+     "578140b5a4dd",
+     "e1c749275401",
+     "0ed3b8cc3088",
+     "252ae66d8dec"
+    ]
+   },
+   {
+    "name": "nether_earth_fp4.z80",
+    "md5": "bf0d13ebb210788d76c6fcea4ad357b7",
+    "from": "nether_earth.rzx",
+    "at": 154200,
+    "frames": 500,
+    "keys": "wait 20, K 1, wait 10, K 1, wait 19, L 1, wait 5, L 5, wait 10, K 1, wait 10, K 1, wait 31, K 1, wait 20, L 1, wait 5, L 3, wait 11, K 1, wait 10, K 1, wait 21, L 1, wait 5, L 3, wait 10, S 1, wait 38, D 1, wait 15, M 1, wait 13, M 1, wait 14, M 1, wait 19, L 1, wait 5, L 3, wait 11, S 1, wait 33, L 1, wait 133",
+    "hashes": [
+     "2693ca152e00",
+     "9428ac14ea71",
+     "9b134dbed533",
+     "19b7efafbca5",
+     "f16ab19c00d8"
+    ]
+   },
+   {
+    "name": "nether_earth_fp5.z80",
+    "md5": "89195e9ba6883dc9ea7172b77af6a622",
+    "from": "nether_earth.rzx",
+    "at": 253751,
+    "frames": 400,
+    "keys": "wait 5, K 1, wait 14, K 1, wait 15, L 1, wait 32, L 1, wait 32, L 1, wait 33, L 1, wait 18, M 17, wait 14, K 1, wait 120, L 1, wait 92",
+    "hashes": [
+     "480d45863cd4",
+     "960f9e7f6661",
+     "c65d14128218",
+     "0af45631f95a"
+    ]
+   }
+  ],
+  "expect": {
+   "checks": {
+    "negative controls": [
+     "pass",
+     13
+    ],
+    "visible colour cells": [
+     "pass",
+     null
+    ],
+    "rom_paths": [
+     "pass",
+     null
+    ]
+   },
+   "report": {
+    "Negative: # of # caught": [
+     13,
+     13
+    ],
+    "Unit: clear case ok #": [
+     5
+    ],
+    "Unit: clock case ok #": [
+     100
+    ],
+    "Unit: colour rule case ok #": [
+     57
+    ],
+    "Unit: copy speed case ok #": [
+     20
+    ],
+    "Unit: full half case ok #": [
+     19
+    ],
+    "Unit: palette case ok #": [
+     5
+    ],
+    "Unit: same figure # times reuses its sprites case ok #": [
+     150,
+     19
+    ],
+    "Unit: site CCC3 case ok #": [
+     5
+    ],
+    "Unit: site CCE5 case ok #": [
+     5
+    ],
+    "Unit: site CD8A case ok #": [
+     5
+    ],
+    "Unit: site CE50 case ok #": [
+     5
+    ],
+    "Verify: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "Verify: # figures (# pixels)": [
+     2507,
+     458735
+    ],
+    "Verify: # sprites made": [
+     2680
+    ],
+    "Verify: max # a frame": [
+     120
+    ],
+    "Verify: # commits": [
+     145
+    ],
+    "Verify: # half full": [
+     0
+    ],
+    "Colour: # figure pixels in non-black cells": [
+     456304
+    ],
+    "Colour: # unlike their own cell (a figure over cells of different colour takes the most common)": [
+     1
+    ],
+    "Colour: # screen clears": [
+     1
+    ],
+    "Visible: # visible colour cells checked": [
+     15691
+    ],
+    "Visible: # still hold a figure colour": [
+     0
+    ],
+    "Cost: figure # calls (0.59 a frame": [
+     295
+    ],
+    "Cost: worst #)": [
+     37
+    ],
+    "Cost: # T a call (worst #": [
+     155659,
+     344162
+    ],
+    "Cost: the original #)": [
+     335636
+    ],
+    "Cost: # pattern bytes a call": [
+     12781
+    ],
+    "Cost: commit # calls (0.09 a frame": [
+     46
+    ],
+    "Cost: all hooks: # T": [
+     385356
+    ],
+    "Copy: # at # MHz": [
+     130,
+     140
+    ],
+    "Copy: # at the caller's speed (the interrupt within # lines)": [
+     15,
+     220
+    ],
+    "Interrupt: # figure hooks spanned the frame interrupt's line with interrupts off": [
+     327
+    ],
+    "Interrupt: # took it at their exit (the caller's interrupts on)": [
+     327
+    ],
+    "Unit: site CF19 case ok #": [
+     4
+    ],
+    "Verify: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "Cost: figure # calls (1.32 a frame": [
+     662
+    ],
+    "Cost: commit # calls (0.08 a frame": [
+     41
+    ],
+    "Verify: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "Cost: figure # calls (0.74 a frame": [
+     368
+    ],
+    "Cost: commit # calls (0.04 a frame": [
+     22
+    ],
+    "Unit: site D0B9 case ok #": [
+     1
+    ],
+    "Verify: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "Cost: figure # calls (0.31 a frame": [
+     156
+    ],
+    "Cost: commit # calls (0.02 a frame": [
+     8
+    ],
+    "Cost: clear # calls (0.00 a frame": [
+     1
+    ],
+    "Verify: finish_proof_5.rzx # frames": [
+     400
+    ],
+    "Cost: figure # calls (2.56 a frame": [
+     1026
+    ],
+    "Cost: commit # calls (0.07 a frame": [
+     28
+    ],
+    "ROM paths: nether_earth.nex: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "ROM paths: # ROM bytes used": [
+     1656
+    ],
+    "ROM paths: nether_earth.nex: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "ROM paths: nether_earth.nex: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "ROM paths: nether_earth.nex: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "ROM paths: nether_earth.nex: finish_proof_5.rzx # frames": [
+     400
+    ],
+    "ROM paths: nether_earth_nooutline.nex: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "ROM paths: nether_earth_nooutline.nex: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "ROM paths: nether_earth_nooutline.nex: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "ROM paths: nether_earth_nooutline.nex: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "ROM paths: nether_earth_nooutline.nex: finish_proof_5.rzx # frames": [
+     400
+    ],
+    "ROM paths: nether_earth_sprites.nex: finish_proof_1.rzx # frames": [
+     500
+    ],
+    "ROM paths: nether_earth_sprites.nex: finish_proof_2.rzx # frames": [
+     500
+    ],
+    "ROM paths: nether_earth_sprites.nex: finish_proof_3.rzx # frames": [
+     500
+    ],
+    "ROM paths: nether_earth_sprites.nex: finish_proof_4.rzx # frames": [
+     500
+    ],
+    "ROM paths: nether_earth_sprites.nex: finish_proof_5.rzx # frames": [
+     400
+    ]
+   }
+  }
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/nether_earth_hooks.asm": "fd99830cb3ee2651",
+   "docs/profiles/nether_earth.json": "c82f8cbf2cc71db3",
+   "docs/sites/nether_earth.json": "2378935058291c70",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/build.py": "590bdda8a160a46b",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figoutline.py": "094c078f6a398d4e",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nether_earth.py": "dd346e6d0a592ed8",
+   "nexclash/nextboot.py": "767badccf0bf166e",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "adcd783028da2f12",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "d0e4553db53686c1",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "2e6be3a0f9ef2028",
+   "proof": "61b0d9f3ec82a890",
+   "rom": "sinclair",
+   "dispatch": "5aaec20487bcbc11"
+  },
+  "date": "2026-12-22",
+  "accepted": "nether_earth",
+  "via": "registered",
+  "visible_colour": {
+   "method": "attribute bytes before and after every figure plot, original and hook build, over the colour cells each figure's pixels cover",
+   "checked": 2486912,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the plotter 0xCF2D stores pixels only into the 0x5B00 buffer: a figure takes the map cell's colour, so no cell ever holds a figure colour of its own in the original"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/nether_earth_hooks.asm": "fd99830cb3ee2651",
+   "docs/profiles/nether_earth.json": "c82f8cbf2cc71db3",
+   "docs/sites/nether_earth.json": "2378935058291c70",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/build.py": "590bdda8a160a46b",
+   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figoutline.py": "094c078f6a398d4e",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/nether_earth.py": "dd346e6d0a592ed8",
+   "nexclash/nextboot.py": "767badccf0bf166e",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "adcd783028da2f12",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "d0e4553db53686c1",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "7843b0da444ced1d",
+   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "skoolkit": "10.2",
+   "recipe": "2e6be3a0f9ef2028",
+   "proof": "61b0d9f3ec82a890",
+   "rom": "sinclair",
+   "dispatch": "5aaec20487bcbc11"
+  },
+  "date": "2026-12-22",
+  "accepted": "nether_earth",
+  "via": "registered",
+  "visible_colour": {
+   "method": "attribute bytes before and after every figure plot, original and hook build, over the colour cells each figure's pixels cover",
+   "checked": 2486912,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the plotter 0xCF2D stores pixels only into the 0x5B00 buffer: a figure takes the map cell's colour, so no cell ever holds a figure colour of its own in the original"
+  }
  }
 }

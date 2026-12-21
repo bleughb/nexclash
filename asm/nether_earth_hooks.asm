@@ -31,24 +31,45 @@ INT_LINE EQU 248        ; not-address: the frame interrupt's video line (NR 0x1E
 NLINES  EQU 312         ; not-address: video lines a 48K frame
 ROM_LO  EQU 0x3800      ; not-address: the hooks' start in the alt ROM image (0x3800-0x386D: the 48K ROM's last
                         ; calculator bytes, which the game never runs or reads - the ROM path check)
+SCR_PAGE EQU 25         ; not-address: the scratch page (bank 12's second half, zero at load), at MMU slot 2 inside
+                        ; the hooks only: the group's cell map, its state and the code that draws them
+SCR     EQU 0x4000      ; not-address: the scratch page's address at slot 2
+G_MAP   EQU SCR         ; 192: cell map (cell row * 16 + column -> cell number, 0 none); state in its tail
+G_OPEN  EQU SCR+0xC0    ; a group is open
+G_PAL   EQU SCR+0xC1    ; its colour (as L_PAL)
+G_OX    EQU SCR+0xC2    ; its grid: x and y of a cell edge, mod 16
+G_OY    EQU SCR+0xC3
+G_NC    EQU SCR+0xC4    ; cells in it
+G_NN    EQU SCR+0xC5    ; g_close: the user register
+G_K     EQU SCR+0xC6    ; g_close: cells left
+G_MMU   EQU SCR+0xC7    ; slot 2's page outside the hooks
+G_MMU5  EQU SCR+0xC8    ; slot 5's page outside the hooks
+G_CI    EQU SCR+0xCA    ; 2: g_close: the close list's next entry
+G_CP    EQU SCR+0xCC    ; 2: g_close: the next cell's pixels
+G_CXY   EQU SCR+0x100   ; MAXC: close list (each cell's map index, in cell order)
+CELL_PAGE EQU 26        ; not-address: the cell page (bank 13's first half), at MMU slot 5 inside g_add / g_close only
+                        ; (0xA000-0xBFFF is game code there: the hooks never run or read it; figure graphics end 0x9172)
+G_CELLS EQU 0xA000      ; MAXC x 128: the cells' 4-bit pixels
+MAXC    EQU 64          ; not-address: cells a group may hold (a whole half: a group never needs more)
+PAGE_CODE EQU SCR+0x1C00 ; not-address: the page's code (to the page's end)
 GUARD   EQU 44          ; not-address: lines the 28 MHz copy may take (61727 T / 8 / 224 = 34) + the commit + margin
 
 ; locals (IX + n)
 L_X     EQU 0           ; 2: screen x of the figure's left edge (signed)
-L_Y     EQU 2           ; 2: screen y of its top row (signed)
-L_DAT   EQU 4           ; 2: graphic data (bottom row first)
+L_Y     EQU 2           ; 2: screen y of its top row (signed); in g_add the y of the row being drawn
+L_DAT   EQU 4           ; 2: graphic data (bottom row first); in g_add the row being drawn
 L_W     EQU 6           ; width in bytes
 L_H     EQU 7           ; height in rows
-L_SX    EQU 8           ; sub-sprite x offset (0, 16)
-L_SY    EQU 9           ; sub-sprite y offset
-L_N     EQU 10          ; sprites made in the hidden half
-L_HALF  EQU 11          ; 0 or 64: the hidden half's first sprite
+L_CNT   EQU 8           ; g_add: bytes of a row inside the window
+L_CX0   EQU 9           ; g_add: the first of them: cell column * 16 + x in the cell
+L_J2    EQU 10          ; g_add: its offset in a data row
+L_OYT   EQU 11          ; g_add: the top row's y mod 16
 L_PAL   EQU 12          ; bits 7-4 palette offset (bright * 8 + ink of the chosen colour), bits 2-0 its paper
-L_SPX   EQU 13
-L_SPY   EQU 14
-L_S     EQU 15          ; sprite = 4-bit pattern number
-L_VR    EQU 16          ; rows of graphic in this sub-sprite
-L_J0    EQU 17          ; first byte column of this sub-sprite
+L_RC    EQU 13          ; g_add: rows left
+L_RYO   EQU 15          ; g_add: the row's offset in its cell (row in the cell * 8)
+L_CYR   EQU 16          ; g_add: the row's cell row * 16 (the cell map's row)
+L_PBL   EQU 17          ; g_add: the paper pixels' pattern value, low nibble (0: see-through, no outlines)
+L_PBH   EQU 18          ; g_add: the same, high nibble
 ; the colour count runs before the sub-sprites and the half are read, in their bytes (the stack has no room to spare:
 ; the game keeps its shot table just below its stack)
 L_SYB   EQU 8           ; colour count: screen y of the row
@@ -200,6 +221,8 @@ neg_fast:
         HLIB_IFF_DI
         push af
         nextreg 0x07,3
+neg_flush:
+        call g_flush            ; the open group's cells become sprites
 neg_commit:
         call commit
         ld hl,9
@@ -354,38 +377,25 @@ fig_make:
         ld (ix+L_Y),l
         ld (ix+L_Y+1),h
         call colour
-        ld a,NR_USER
+        call g_in
+        call g_add
+        jp g_out
+
+; the scratch page in at MMU slot 2 (0x4000-0x5FFF: the screen; the ULA reads bank 5 itself, the hooks never) and
+; the cell page at slot 5; g_out puts the game's pages back
+g_in:   ld a,0x52
         call rdreg
-        ld c,a
-        and 0x7F
-        ld (ix+L_N),a
-        ld a,c
-        and 0x80
-        rrca
-        ld (ix+L_HALF),a
-        ld (ix+L_SY),0
-.ly:    ld (ix+L_SX),0
-.lx:    call sub
-        ld a,(ix+L_SX)
-        add a,16
-        ld (ix+L_SX),a
-        ld e,a
-        ld a,(ix+L_W)
-        add a,a
-        add a,a
-        add a,a
-        cp e
-        jr z,.ny
-        jr nc,.lx
-.ny:    ld a,(ix+L_SY)
-        add a,16
-        ld (ix+L_SY),a
-        cp (ix+L_H)
-        jr c,.ly
-        ld a,(ix+L_HALF)
-        rlca
-        or (ix+L_N)
-        nextreg NR_USER,a
+        nextreg 0x52,SCR_PAGE
+        ld (G_MMU),a
+        ld a,0x55
+        call rdreg
+        nextreg 0x55,CELL_PAGE
+        ld (G_MMU5),a
+        ret
+g_out:  ld a,(G_MMU5)
+        nextreg 0x55,a
+        ld a,(G_MMU)
+        nextreg 0x52,a
         ret
 
 ; the figure's colour: count the screen colour cells under its visible bytes (window only, black cells left out)
@@ -532,172 +542,321 @@ neg_col:
         ld (ix+L_PAL),a         ; + the paper in bits 2-0
         ret
 
-; one 16 x 16 sub-sprite at (L_SX, L_SY) of the figure, if any of it is inside the window
-sub:    ld l,(ix+L_X)
-        ld h,(ix+L_X+1)
-        ld e,(ix+L_SX)
-        ld d,0
-        add hl,de
-        ld de,8
-        add hl,de               ; screen x + 8: inside when 1..175
-        ld a,h
-        or a
-        ret nz
-        ld a,l
-        or a
-        ret z
-        cp 176
-        ret nc
-        add a,24
-        ld (ix+L_SPX),a         ; sprite x = screen x + 32
-        ld l,(ix+L_Y)
-        ld h,(ix+L_Y+1)
-        ld e,(ix+L_SY)
-        ld d,0
-        add hl,de
-        ld de,8
-        add hl,de
-        ld a,h
-        or a
-        ret nz
-        ld a,l
-        or a
-        ret z
-        cp 176
-        ret nc
-        add a,24
-        ld (ix+L_SPY),a
-        ld a,(ix+L_N)
-        cp 64
-        ret nc                  ; the half is full: left out
-        add a,(ix+L_HALF)
-        ld (ix+L_S),a
-        rrca                    ; pattern N5-N0, N6 in bit 7
-        ld bc,HW_PORT_SPRITE_SLOT
-        out (c),a
-        ld a,(ix+L_H)
-        sub (ix+L_SY)
-        cp 17
-        jr c,.vr
-        ld a,16
-.vr:    ld (ix+L_VR),a
-        ld a,(ix+L_SX)
-        rrca
-        rrca
-        rrca
-        and 0x1F
-        ld (ix+L_J0),a
-        ld a,(ix+L_H)
-        dec a
-        sub (ix+L_SY)
-        ld b,a                  ; data row of the sub-sprite's top row
-        ld a,(ix+L_W)
-        add a,a
-        ld e,a
-        ld d,0                  ; DE = bytes a row
-        ld l,(ix+L_DAT)
-        ld h,(ix+L_DAT+1)
-        inc b
-.m:     dec b
-        jr z,.md
-        add hl,de
-        jr .m
-.md:    ld b,16
-.r:     ld a,16
-        sub b
-        cp (ix+L_VR)
-        jr nc,.zr
-        push bc
+; the commit's close of the open group: the scratch page mapped around g_close; A, F, B, C, H, L lost, D, E kept
+g_flush:
         push de
-        push hl
-        ld a,(ix+L_J0)
-        ld c,a
-        add a,a
-        ld e,a
-        ld d,0
-        add hl,de
-        call do_pair
-        ld a,(ix+L_J0)
-        inc a
-        ld c,a
-        call do_pair
-        pop hl
+        call g_in
+        call g_close
+        call g_out
         pop de
-        pop bc
-        or a
-        sbc hl,de               ; the row above: the data row before
-        djnz .r
-        jr .att
-.zr:    push bc
-        xor a
-        ld b,8
-.zz:    out (P_SPR),a
-        djnz .zz
-        pop bc
-        djnz .r
-.att:   ld a,(ix+L_S)
-        ld bc,HW_PORT_SPRITE_SLOT
-        out (c),a
-        ld a,(ix+L_SPX)
-        out (P_ATT),a
-        ld a,(ix+L_SPY)
-        out (P_ATT),a
-        ld a,(ix+L_PAL)
-        and 0xF0
-        out (P_ATT),a
-        ld a,(ix+L_S)
-        srl a
-        or 0x40                 ; hidden until the commit, 5 bytes
-        out (P_ATT),a
-        ld a,(ix+L_S)
-        and 1
-        rrca
-        rrca
-        or 0x80                 ; 4-bit pattern, N6
-        out (P_ATT),a
-        inc (ix+L_N)
         ret
 
-; byte column C of the row at HL (C < width) -> 4 pattern bytes; HL moves 2 on; C = 2 + paper after it
-do_pair: ld a,c
-        cp (ix+L_W)
-        jr nc,.z
-        ld a,(ix+L_PAL)
+rom_end:
+
+; ---- the scratch page's code (Next page SCR_PAGE at MMU slot 2, mapped inside the hooks only) ----
+        ORG PAGE_CODE
+; ---- the group: consecutive figures of one colour drawn into one grid of 16 x 16 cells (scratch page, slot 2) ----
+; A cell holds 4-bit pixels (0 see-through); a later figure's pixels go over the earlier ones, so a robot's stacked
+; parts share cells instead of taking 4 sprites each. Only bytes with a pixel showing, inside the map window, get a
+; cell. g_close makes each cell a sprite of the hidden half (in cell order: cells of one grid never overlap).
+
+; this figure into the open group's cells (IX = the frame, the scratch page at slot 2)
+g_add:  ld a,(ix+L_PAL)
         and 7
 .neg_ol: add a,2                 ; (the build without outlines: XOR A / NOP, the surround left see-through)
-        ld b,a                  ; B = the paper pixels' pattern value (low nibble)
+        ld (ix+L_PBL),a         ; the paper pixels' pattern value (low nibble)
         rlca
         rlca
         rlca
         rlca
-        ld c,a                  ; C = the same in the high nibble
-        ld d,(hl)               ; mask
+        ld (ix+L_PBH),a         ; the same in the high nibble
+        ld l,(ix+L_X)
+        ld h,(ix+L_X+1)
+        sra h
+        rr l
+        sra h
+        rr l
+        sra h
+        rr l                    ; L = the figure's screen byte column (signed; the window's are 1-20)
+        ld a,l
+        dec a
+        bit 7,a
+        jr z,.j0
+        neg                     ; left of the window: its first 1 - column bytes left out
+        cp (ix+L_W)
+        ret nc
+        jr .j1
+.j0:    xor a
+.j1:    ld b,a                  ; B = the first byte inside
+        add a,a
+        ld (ix+L_J2),a          ; its offset in a data row
+        ld a,b
+        add a,l                 ; its screen column
+        add a,a
+        add a,a
+        add a,a
+        add a,16
+        ld (ix+L_CX0),a         ; its screen x + 16 (the grid's x offset taken off below)
+        ld a,(ix+L_X)
+        rrca
+        rrca
+        rrca
+        and 0x1F                ; (the column's low bits: the right edge needs only them)
+        ld c,a
+        ld a,21
+        sub c                   ; 21 - column: bytes before the window's right edge (column <= 20)
+        jr c,.w
+        cp (ix+L_W)
+        jr c,.w2
+.w:     ld a,(ix+L_W)
+.w2:    sub b
+        ret z
+        ret c
+        ld (ix+L_CNT),a         ; bytes inside the window, a row
+        ld a,(ix+L_Y)
+        and 15
+        ld (ix+L_OYT),a         ; the top row's y mod 16 (a new group's grid)
+        ld l,(ix+L_Y)
+        ld h,(ix+L_Y+1)
+        ld e,(ix+L_H)
+        ld d,0
+        add hl,de
+        dec hl                  ; the bottom row's y (data row 0)
+        ld (ix+L_Y),l
+        ld (ix+L_Y+1),h
+        ld (ix+L_RC),e
+        ld a,(G_OPEN)
+        or a
+        jr z,.pk
+        ld a,(G_PAL)
+        cp (ix+L_PAL)
+.neg_grp:
+        jr z,.go                ; the same colour: into the open group (later pixels over earlier, one grid)
+.pk:    call g_vis
+        ret z                   ; nothing of it shows in the window: the open group stays open
+        call g_close            ; another colour: the open group's cells become sprites first
+        ld a,1
+        ld (G_OPEN),a
+        ld a,(ix+L_PAL)
+        ld (G_PAL),a
+        ld a,(ix+L_X)
+        and 15
+        ld (G_OX),a             ; the grid: 16 x 16 cells aligned to the group's first figure
+        ld a,(ix+L_OYT)
+        ld (G_OY),a
+.go:    ld a,(ix+L_CX0)
+        ld hl,G_OX
+        sub (hl)
+        ld (ix+L_CX0),a         ; the first byte's cell column * 16 + x in the cell
+.row:   ld a,(ix+L_Y+1)
+        or a
+        jr nz,.nr
+        ld a,(ix+L_Y)
+        cp 8
+        jr c,.nr
+        cp 168
+        jr nc,.nr               ; the row outside the window
+        ld hl,G_OY
+        sub (hl)
+        add a,16                ; 9-183: cell row * 16 + row in the cell
+        ld c,a
+        and 15
+        add a,a
+        add a,a
+        add a,a
+        ld (ix+L_RYO),a
+        ld a,c
+        and 0xF0
+        ld (ix+L_CYR),a
+        ld l,(ix+L_DAT)
+        ld h,(ix+L_DAT+1)
+        ld e,(ix+L_J2)
+        ld d,0
+        add hl,de
+        ld b,(ix+L_CNT)
+        ld c,(ix+L_CX0)
+.byte:  ld d,(hl)               ; mask
         inc hl
         ld e,(hl)               ; graphic
         inc hl
-        ld a,e
-        or a
-        jr nz,.px
-        or d
-        jr z,.pap               ; mask 0, graphic 0: all paper
+        ld a,d
         inc a
-        jr nz,.px               ; mask FF, graphic 0: nothing shows
-.z:
-.neg_st: xor a                   ; nothing of the figure: see-through
-.o4:    REPT 4
-        out (P_SPR),a
+        or e
+        jr z,.nx                ; mask FF, graphic 0: nothing shows
+        push hl
+        push bc
+        ld a,c
+        rrca
+        rrca
+        rrca
+        rrca
+        and 15
+        or (ix+L_CYR)
+        ld l,a
+        ld h,G_MAP >> 8         ; HL -> the cell map's entry
+        ld a,(hl)
+        or a
+        call z,g_new            ; no cell there yet
+        or a
+        jr z,.nb                ; no cell free: left out
+        dec a
+        ld h,a
+        xor a
+        srl h
+        rra
+        ld l,a
+        ld a,h
+        add a,G_CELLS >> 8
+        ld h,a                  ; the cell: G_CELLS + (k - 1) * 128
+        ld a,c
+        and 8
+        rrca
+        or (ix+L_RYO)
+        or l
+        ld l,a                  ; + row * 8 + (x in the cell) / 2
+        call gpix
+.nb:    pop bc
+        pop hl
+.nx:    ld a,c
+        add a,8
+        ld c,a
+        djnz .byte
+.nr:    ld l,(ix+L_DAT)
+        ld h,(ix+L_DAT+1)
+        ld e,(ix+L_W)
+        ld d,0
+        add hl,de
+        add hl,de
+        ld (ix+L_DAT),l
+        ld (ix+L_DAT+1),h       ; the next data row (the row above)
+        ld a,(ix+L_Y)
+        sub 1
+        ld (ix+L_Y),a
+        jr nc,$+5
+        dec (ix+L_Y+1)
+        dec (ix+L_RC)
+        jp nz,.row
+        ret
+
+; -> NZ when any byte of the figure inside the window shows (L_Y the bottom row's y, L_RC rows)
+g_vis:  ld l,(ix+L_DAT)
+        ld h,(ix+L_DAT+1)
+        ld e,(ix+L_Y)
+        ld d,(ix+L_Y+1)
+        ld c,(ix+L_RC)
+.r:     ld a,d
+        or a
+        jr nz,.n
+        ld a,e
+        cp 8
+        jr c,.n
+        cp 168
+        jr nc,.n                ; the row outside the window
+        push hl
+        ld a,(ix+L_J2)
+        add a,l
+        ld l,a
+        jr nc,$+3
+        inc h
+        ld b,(ix+L_CNT)
+.b:     ld a,(hl)
+        inc hl
+        inc a
+        or (hl)
+        inc hl
+        jr nz,.y                ; mask not FF or graphic not 0: it shows
+        djnz .b
+        pop hl
+.n:     ld a,(ix+L_W)
+        add a,a
+        add a,l
+        ld l,a
+        jr nc,$+3
+        inc h
+        dec de
+        dec c
+        jr nz,.r
+        xor a
+        ret
+.y:     pop hl
+        ret
+
+; a new cell for the map entry at HL (cell numbers from 1): cleared, listed for g_close; -> A = its number, 0 if none
+; is free. B, C, D, E, H, L kept
+g_new:  ld a,(G_NC)
+        cp MAXC
+        jr nc,.full
+        inc a
+        ld (G_NC),a
+        ld (hl),a
+        push hl
+        push bc
+        ld c,l
+        ld b,a
+        dec a
+        ld l,a
+        ld h,G_CXY >> 8
+        ld (hl),c               ; the close list: the cell's map index
+        ld a,b
+        dec a
+        ld h,a
+        xor a
+        srl h
+        rra
+        ld l,a
+        ld a,h
+        add a,G_CELLS >> 8
+        ld h,a
+        ld b,32
+        xor a
+.z:     ld (hl),a               ; (a cell never crosses a 256-byte page)
+        inc l
+        ld (hl),a
+        inc l
+        ld (hl),a
+        inc l
+        ld (hl),a
+        inc l
+        djnz .z
+        pop bc
+        pop hl
+        ld a,(hl)
+        ret
+.full:  xor a
+        ret
+
+; one byte column (D = mask, E = graphic, 8 pixels) -> 4 pattern bytes into the cell at HL, over what is there
+gpix:
+.neg_st: ld a,d                  ; (the negative: XOR A - mask 0, the see-through pixels drawn in paper)
+        ld d,a
+        or a
+        jr nz,.gen              ; a see-through pixel in the byte: each pixel over the cell's
+        ld b,(ix+L_PBL)
+        ld a,b
+        or a
+        jr z,.gen               ; (no outlines: the paper pixels see-through)
+        ld c,(ix+L_PBH)
+        REPT 4
+        ld a,c                  ; paper (high pixel)
+        sla e
+        jr nc,1F
+        ld a,0x10               ; ink (high pixel)
+1:      sla e
+        jr c,2F
+        or b                    ; paper (low pixel)
+        jr 3F
+2:      inc a                   ; ink (low pixel)
+3:      ld (hl),a
+        inc l
         ENDR
         ret
-.pap:   ld a,c
-        or b
-        jr .o4
-.px:    REPT 4
+.gen:   REPT 4
         xor a
         sla e
         jr c,1F
         sla d
         jr c,2F
-        ld a,c                  ; paper (high pixel)
+        ld a,(ix+L_PBH)         ; paper (high pixel)
         jr 2F
 1:      sla d
         ld a,0x10               ; ink (high pixel)
@@ -705,14 +864,122 @@ do_pair: ld a,c
         jr c,3F
         sla d
         jr c,4F
-        or b                    ; paper (low pixel)
+        or (ix+L_PBL)           ; paper (low pixel)
         jr 4F
 3:      sla d
         inc a                   ; ink (low pixel)
-4:      out (P_SPR),a
+4:      call gput
         ENDR
         ret
-rom_end:
+
+; A = two new pixels (0 = see-through) over the cell byte at HL; HL moves 1 on; B, C lost
+gput:   ld c,a
+        and 0xF0
+        jr nz,.h
+.neg_keep:
+        ld a,(hl)               ; the high pixel see-through: the earlier one stays
+        and 0xF0
+.h:     ld b,a
+        ld a,c
+        and 0x0F
+        jr nz,.l
+        ld a,(hl)
+        and 0x0F
+.l:     or b
+        ld (hl),a
+        inc l
+        ret
+
+; the open group's cells -> sprites of the hidden half (hidden until the commit); the group closed (scratch at slot 2)
+g_close:
+        ld a,(G_OPEN)
+        or a
+        ret z
+        xor a
+        ld (G_OPEN),a
+        ld a,NR_USER
+        call rdreg
+        ld (G_NN),a             ; bit 7 the hidden half, bits 6-0 sprites made in it
+        ld a,(G_NC)
+        or a
+        jp z,.end
+        ld (G_K),a
+        xor a
+        ld (G_NC),a
+        ld hl,G_CXY
+        ld (G_CI),hl
+        ld hl,G_CELLS
+        ld (G_CP),hl
+.c:     ld hl,(G_CI)
+        ld a,(hl)
+        inc hl
+        ld (G_CI),hl
+        ld l,a
+        ld h,G_MAP >> 8
+        ld (hl),0               ; the map entry free again
+        ld e,a                  ; E = cell row * 16 + cell column
+        ld a,(G_NN)
+        and 0x7F
+        cp 64
+        jr nc,.nx               ; the half is full: left out
+        ld c,a
+        ld a,(G_NN)
+        and 0x80
+        rrca
+        add a,c
+        ld d,a                  ; D = the sprite (= its 4-bit pattern)
+        rrca                    ; pattern N5-N0, N6 in bit 7
+        ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
+        ld hl,(G_CP)
+        ld bc,128 << 8 | P_SPR
+        otir                    ; the cell's 128 pattern bytes
+        ld a,d
+        ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
+        ld a,e
+        and 15
+        rlca
+        rlca
+        rlca
+        rlca
+        ld hl,G_OX
+        add a,(hl)
+        add a,16
+        out (P_ATT),a           ; sprite x = screen x + 32
+        ld a,e
+        and 0xF0
+        ld hl,G_OY
+        add a,(hl)
+        add a,16
+        out (P_ATT),a
+        ld a,(G_PAL)
+        and 0xF0
+        out (P_ATT),a
+        ld a,d
+        srl a
+        or 0x40                 ; hidden until the commit, 5 bytes
+        out (P_ATT),a
+        ld a,d
+        and 1
+        rrca
+        rrca
+        or 0x80                 ; 4-bit pattern, N6
+        out (P_ATT),a
+        ld hl,G_NN
+        inc (hl)
+.nx:    ld hl,(G_CP)
+        ld bc,128
+        add hl,bc
+        ld (G_CP),hl
+        ld hl,G_K
+        dec (hl)
+        jr nz,.c
+.end:   ld a,(G_NN)
+        nextreg NR_USER,a
+        ret
+
+page_end:
 
 ; ---- start-up, called once by the stub ----
         ORG SETUP_ORG
@@ -770,3 +1037,4 @@ setup_end:
 
         SAVEBIN "ne_rom.bin",ROM_LO,rom_end-ROM_LO
         SAVEBIN "ne_setup.bin",SETUP_ORG,setup_end-SETUP_ORG
+        SAVEBIN "ne_page.bin",PAGE_CODE,page_end-PAGE_CODE
