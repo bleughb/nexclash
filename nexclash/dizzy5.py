@@ -643,9 +643,9 @@ def auto_generic(BC, a, s, z80, name, out, rzxs, say, rep, dec=None):
     an = BC._combine([x for _, x in ans])
     an['fa'] = bytes(min(v for v in col if v) if any(col) else 0 for col in zip(*[x['fa'] for _, x in ans])) \
         if len(ans) > 1 else ans[0][1]['fa']
-    BC._write_decisions(out, name, an)
     plain = os.path.join(out, name + '.nex')
     say('Plain     : %s  %s' % (os.path.basename(plain), B.plain(z80, plain, an)))
+    BC._write_decisions(out, name, an)          # after build.plain: its facts go with the decisions
     why = [w for _, x in ans for w in D5.refusals(prof, x, smem)]
     # hook page = ROM copy; the game must never read the ROM bytes the hooks replace
     patch = D5.D5Patch(prof, prof['undo_buffer'], prof['undo_size'], strategy=a.strategy or 'altrom')
