@@ -5,11 +5,48 @@
 name: checks
 on:
   pull_request:
+  merge_group:                  # a merge queue runs these checks on the merge result itself (docs/MAINTAIN.md "Merge rule")
   push:
     branches: [main]
 permissions:
   contents: read
 jobs:
+  merge-guard:
+    # Ten past PRs left main red after crossed merges: CI had passed on a merge with an older main. The branch must hold
+    # the main of this run, so the checks below ran on the merge result with current main. Make it a required check.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: The branch holds current main (merge main into it, then CI runs again)
+        run: git fetch -q origin main && python -m nexclash.loopcheck merge-guard --base origin/main --head HEAD
+  windows:
+    # Six past fixes were Windows-only (fork spawn, cp1252, paths): the doc checks and one hook rebuild on Windows too.
+    runs-on: windows-latest
+    steps:
+      # The runner's default TEMP is an 8.3 short path (RUNNER~1) that resolve() expands, so relative_to() between the
+      # two spellings fails in the workflow fixtures; a long-named temp folder until those tools compare resolved paths.
+      - run: |
+          "TEMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+          "TMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: doccheck, learncheck, workflow checks
+        run: python tools/doccheck.py && python tools/learncheck.py && python tools/workflow_check.py
+      - name: One representative rebuild (hook bytes from the pinned sjasmplus, its own release fetch)
+        run: python tools/sjasmplus/sjasm.py --fetch && python tools/asm2profile.py --check head_over_heels
   doccheck:
     runs-on: ubuntu-latest
     steps:

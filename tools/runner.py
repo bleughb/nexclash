@@ -1837,6 +1837,16 @@ def coverage_lines(ctx):
             for s in unseen[:12]) + (', ...' if len(unseen) > 12 else '')))
     else:
         out.append('  never seen running: no screen-writer CALL site the survey found')
+    try:                                        # the survey's static reach: screen writers no run executed (loopcheck)
+        cov = json.load(open(os.path.join(_survey_dir(ctx), 'survey.json'), encoding='utf-8')).get('coverage')
+    except (OSError, ValueError, AttributeError):
+        cov = None
+    if cov:
+        sys.path.insert(0, ROOT)
+        from nexclash import loopcheck
+        out += ['  ' + x for x in loopcheck.coverage_lines(cov)]
+    else:
+        out.append('  static reach: UNPROVEN (survey.json has no coverage section: a survey older than this check)')
     out.append('  never seen at all: whatever the recording did not reach (later levels, endings, menus); it is not listed')
     return out
 
@@ -1874,6 +1884,21 @@ def _nxc_made(ctx):
     nxc = [l.strip() for l in open(rp, encoding='utf-8', errors='replace') if l.startswith('NXC')]
     return 'no .nxc was made (%s): contribute needs it; a C compiler or the zx0 tool is missing (`python tools/depcheck.py --for build`)' % (
         nxc[0] if nxc else 'no NXC line in the report')
+
+
+def _release_hygiene(ctx):
+    """B3: the made .nxc against the card's path limit (fails) and the dump's whereabouts (reported: the nxc repo's .nfo)."""
+    sys.path.insert(0, ROOT)
+    from nexclash import loopcheck
+    made = sorted(glob.glob(os.path.join(ctx['rundir'], 'nxc', '*.nxc')))
+    if not made:
+        return 'no .nxc in <FOLDER>/nxc to check (UNPROVEN, never a pass)'
+    fails = []
+    for p in made:
+        name = os.path.basename(p)
+        for x in loopcheck.release_problems(open(p, 'rb').read(), os.path.splitext(name)[0], name):
+            (fails.append if 'characters' in x else print)('RELEASE %s: %s' % (name, x))
+    return '; '.join(fails) or None
 
 
 def _snap(ctx):
@@ -2025,9 +2050,52 @@ def b1(ctx):
                  'both builds and their boot checks; a verify FAILED is the next step\'s)' % PY,
                  argv=auto_argv, need=['Automap   :'], refuse=['MISMATCH', 'boot simulation error'], codes=(0, 1)),
             Step(B1_MISMATCH_STEP, fn=_b1_mismatches),
+            Step(HOOKSPAN_STEP, fn=_hook_spans),
             Step(IM2_STEP + ' (the build report\'s ROM path check too)', fn=_im2_vector),
             Step('negative controls in the build\'s check status: caught, and counted only over a clean unbroken build (a report here)',
                  fn=_negatives)]
+
+
+HOOKSPAN_STEP = ('no CALL / JP / JR target or sites entry inside a hook\'s displaced bytes but its first (each build in <SCRATCH>/out '
+                 'against the snapshot; static reach of the survey\'s run; python -m nexclash.loopcheck hookspan)')
+
+
+def _hook_spans(ctx):
+    """B1: every build's hook spans against the static reach of the runs (the bytes alone: no recording needed)."""
+    sys.path.insert(0, ROOT)
+    from nexclash import loopcheck
+    nexes = sorted(glob.glob(os.path.join(ctx['rundir'], 'out', '*.nex')))
+    if not nexes:
+        return 'no build in <SCRATCH>/out: the auto step first (UNPROVEN, never a pass)'
+    mem, is128, top, pc = loopcheck._ram_of_snapshot(ctx['run']['snapshot'])
+    try:
+        lists = [json.load(open(os.path.join(_survey_dir(ctx), 'survey.json'), encoding='utf-8')).get('executed') or []]
+    except (OSError, ValueError):
+        lists = []
+    fails = []
+    for nx in nexes:
+        try:
+            pat, skip = loopcheck._ram_of_nex(nx, top)
+        except (OSError, ValueError, KeyError) as e:
+            fails.append('%s: not read (%s)' % (os.path.basename(nx), e))
+            continue
+        res = loopcheck.hookspan(mem, pat, lists, is128, top, loopcheck.site_entries(ctx['slug']), pc, skip)
+        print('HOOKSPAN %s: %s' % (os.path.basename(nx), res['status']))
+        for x in res['unproven'][:6]:
+            print('  UNPROVEN ' + x)
+        known, harmless = loopcheck.hookspan_known(ctx['slug'])
+        for x in res['fail']:
+            if x.split()[0] in harmless:
+                print('  PROVEN HARMLESS (docs/loop_open.json) %s: %s' % (x, harmless[x.split()[0]][:160]))
+            elif x.split()[0] in known:
+                print('  KNOWN OPEN (docs/loop_open.json) ' + x)
+            else:
+                fails.append('%s: %s' % (os.path.basename(nx), x))
+        hit = {x.split()[0] for x in res['fail']}
+        for t in sorted(set(harmless) - hit):
+            print('  NO LONGER REPORTED %s: take it out of docs/loop_open.json hookspan_harmless (shrink-only)' % t)
+    return ('a hook displaces an entry point (move the hook to the shared entry or give that path a trampoline; lesson '
+            'hook-overwrites-neighbouring-entry): ' + '; '.join(fails[:4])) if fails else None
 
 
 B1_MISMATCH_STEP = ('the first differential check (B1 step 6) runs; a FAILED verify is not a B1 fail when RESUME.md (runner folder) '
@@ -2174,7 +2242,7 @@ def _b2_pace(ctx, report=None):
     head = '# pace inputs: build %s; start %s; keys %s; pass %s' % (os.path.basename(nexes[0]), start or '-', keys or '-', at or '-')
     if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(nexes[0]):
         kept = open(out, encoding='utf-8').read().rstrip().split('\n')
-        if kept[0] == head:
+        if kept[0] == head and not any(k.startswith('Pace: not measured') for k in kept[1:]):   # a failed run is measured again
             print('\n'.join(kept[1:]))
             ctx['pace_worst'] = bulkmode._pace(ctx['rundir'])
             _speed_flag(ctx, ctx['pace_worst'], 'simulator')
@@ -2900,6 +2968,8 @@ def b3(ctx):
                  argv=['nexclash.py', 'patch', build_snapshot(ctx), '--rzx', ctx['run'].get('rzx') or 'R.rzx',
                        '-o', os.path.join(ctx['rundir'], 'nxc')]),
             Step('the report names a .nxc that exists (else a C compiler or zx0 is missing)', fn=_nxc_made),
+            Step('the .nxc\'s path from the card\'s top (nxc/FOLDER/FILE, its targets too) is at most 190 characters; where the '
+                 'target dump is found is reported (nxc.py --zxdb / --source; the .nfo needs it)', fn=_release_hygiene),
             Step(COVERAGE_STEP, fn=_coverage),
             Step(LOOK_OWED_STEP, fn=_look_owed_gate),
             Step('%s nexclash.py contribute <slug> --report <FOLDER>/nxc/<snapshot>_report.txt --reference --journal <FOLDER>/journal.jsonl -o <FOLDER>/nexclash_contribution_<slug>.zip' % PY,

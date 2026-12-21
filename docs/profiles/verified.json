@@ -789,6 +789,32 @@
     }
    ]
   },
+  "68d24f06b5700d3d87ae785529aacb8c": {
+   "game": "B.C. Bill (48K)",
+   "doc": "b_c_bill.md",
+   "nex": {
+    "plain": "caa254b7d7bdfc0606536efb6b51ff2f",
+    "sprites": "6f8f96282a6e9a566127f344ccc9e1e1"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "b_c_bill",
+     "game": "B.C. Bill (48K)",
+     "doc": "b_c_bill.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "caa254b7d7bdfc0606536efb6b51ff2f",
+      "sprites": "6f8f96282a6e9a566127f344ccc9e1e1"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "4d0b03ff6cbb862f47142b00e1bfef66": {
    "game": "Back to Skool",
    "doc": "back_to_skool.md",
@@ -5603,6 +5629,32 @@
      "nex": {
       "plain": "12a19c61cc52822454a82fb2c168f144",
       "sprites": "e487fe9e7aa21a67cd78d25155141573"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "a9fdee5df2a9b6c334bcd71035e0216a": {
+   "game": "Nebulus (48K)",
+   "doc": "nebulus.md",
+   "nex": {
+    "plain": "7b4464d1e42aa0106d044e4333da7952",
+    "sprites": "39cd9d980d7e1542e790f38b4753a2f3"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "nebulus",
+     "game": "Nebulus (48K)",
+     "doc": "nebulus.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "7b4464d1e42aa0106d044e4333da7952",
+      "sprites": "39cd9d980d7e1542e790f38b4753a2f3"
      },
      "grade": "human-played",
      "mark": "beta"
