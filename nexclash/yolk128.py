@@ -10,6 +10,7 @@ call at 0xF043 it CALLs 0x78DA, which pages bank 3 (OUT 0x7FFD = 0x13), CALLs 0x
 an unlocked 7FFD write every frame, which resets MMU slots 0/1 to ROM. So Dean's slot-1 RAM page cannot stay mapped
 (BRIEFING "Legacy paging"); this rework moves everything into the whole alt ROM image:
   - image 1 = Sinclair's 48K ROM + Dean's hooks, table and register block at 0x386E, and his mirror copy at 0x2000
+    (v1.5: the box hook straight after the copy; 0x386E-0x3CFF holds no more)
     (the game never reads or runs the ROM: the verifier counts every ROM access). The copy's plotter half never
     writes to itself, so the actor's plot CALL (0x83CD) goes to it in the alt ROM, interrupts as the original;
   - the copy's eraser half modifies its own operand (LD (nn),A into LD BC,nn), so the actor's erase CALL (0x8390,
@@ -60,12 +61,229 @@ DECISIONS = {'engine': 'yolk128', 'base': "Dean's tid_mirror build (dizzy6.py: b
              'tail': TAIL}
 HEAD_LEN, TAILW_LEN = 27, 11
 
+# v1.5 (hook differential sweep 2026-12-21): Dean's box hook (T_BOX) switches the sprites off for every box the game
+# clears. The game draws each box as a framed window: 0x8F56 CALLs the frame (0x8FE7: a rope line 8 rows above and
+# below the box, from 2 characters left of it to 2 right; 0x9040: a rope column each side, 16 rows above the box top
+# to 16 below its bottom), then the clear 0x907C empties the inside. Frame and clear are stores, so the original keeps
+# every part of Dizzy that neither covers: with the inventory up, his body bottom and feet below it (442 frames
+# missing in the build). The v1.5 box hook (Fantasy World Dizzy 1.5's idea, carried further here): his cells are the
+# game's own undo record (0x5C00 column, 0x5C01 rows, 0x5C02 the row-table address of his top row, then 4 bytes a row
+# of his ink); a cell with ink counts as hit when the frame or the clear covers it. Nothing hit: the sprites as they
+# were. Else the bounding box of the cells kept, if no hit cell lies inside it, becomes the sprite clip window (the
+# only way the sprite layer shows part of a sprite); a second box narrows it further, the rectangle kept in RAM page
+# 24 (mapped at slot 1 with interrupts off, as the mirror trampoline does) and valid while NR 0x7F bit 1 is set (Dean's
+# plot and erase hooks write 0x7F whole, so the next plot or erase ends it; the plot head resets the clip window).
+# Anything else (no rectangle, a box or record the test cannot place) hides him, as Dean's hook did.
+V15_ENV = 'NEXCLASH_YOLK_V15'  # '1': the v1.5 box hook (reworks v15, v15_enhanced); unset: every older rework unchanged
+ROWTAB = 0x5CC8             # the game's row table (2 bytes a row: the screen address of row i at ROWTAB + 2i)
+BOX_ROWS, BOX_BYTES = 0x9099, 0x90A5   # the box clear's LD C,n (rows) and LD B,n (bytes a row) operands
+BOX_CODE = bytes.fromhex('3acc95c604cb3f32a1903acd95c6105f1600cb23cb12dd21c85cdd190e00dd6e00dd6601110000190600')
+FRAME_CALLS = bytes.fromhex('cde78fcd4090cd7c90')    # 0x8F50: CALL frame lines / CALL frame columns / CALL the clear
+CLIP_ALL = [0, 255, 0, 191]
+CLIP_RESET = bytes.fromhex('ed911c02ed911900ed9119ffed911900ed9119bf')   # NR 0x1C,2 then x1, x2, y1, y2 to 0x19
 
-def head(t_plot):
+
+def _asm(items, org):
+    """Bytes and labels -> code: a str item is a label; ('jr', op, label) a relative jump; ('abs', prefix, label[, add])
+    prefix + the label's address (+ add), little-endian (JP, CALL, LD HL,(nn)...)."""
+    def size(it):
+        return 2 if it[0] == 'jr' else len(it[1]) + 2
+    labels, pc = {}, org
+    for it in items:
+        if isinstance(it, str):
+            labels[it] = pc
+        else:
+            pc += size(it) if isinstance(it, tuple) else len(it)
+    out = bytearray()
+    for it in items:
+        if isinstance(it, tuple) and it[0] == 'jr':
+            d = labels[it[2]] - (org + len(out) + 2)
+            assert -128 <= d < 128, it
+            out += bytes([it[1], d & 255])
+        elif isinstance(it, tuple):
+            a = labels[it[2]] + (it[3] if len(it) > 3 else 0)
+            out += bytes(it[1]) + bytes([a & 255, a >> 8])
+        elif not isinstance(it, str):
+            out += bytes(it)
+    return bytes(out), labels
+
+
+def wrap_box(org, prof):
+    """The box clear's first instruction (LD A,(box_var)) and on to it, after the v1.5 test (module notes). 26 bytes of
+    frame on the stack (IX; the clear loads IX itself), 38 bytes below the entry SP at most (the verifier's dead
+    stack is 40 under the return); BC, DE, HL as they came; AF dead (the game's next instruction loads A). -> (code, address of the 4-byte rectangle: first and last kept row, first and last column,
+    relative to the undo record)."""
+    U, bv = prof['undo_buffer'], prof['box_var']
+    assert U & 255 == 0
+    w = lambda a: [a & 255, a >> 8]
+    jr, jrz, jrnz, jrc, jrnc = 0x18, 0x28, 0x20, 0x38, 0x30
+    jp = lambda op, lab: ('abs', [op], lab)
+    hide = lambda op: jp(op, 'hide')
+    ix = lambda op, d: [0xDD, op, d]                      # (IX+d) forms
+    code, lab = _asm([
+        [0xE5, 0xD5, 0xC5],                               # PUSH HL / DE / BC
+        [0x21, 0xE6, 0xFF, 0x39, 0xF9, 0xE5, 0xDD, 0xE1],  # 26 bytes of frame: IX = SP
+        [0x01, 0x3B, 0x24, 0x3E, 0x15, 0xED, 0x79, 0x04, 0xED, 0x78, 0x1F], hide(0xD2),   # sprites off: stay off
+        [0x05, 0x3E, 0x7F, 0xED, 0x79, 0x04, 0xED, 0x78, 0xA7], hide(0xCA),   # NR 0x7F 0 (erased): hide
+        ix(0x77, 15),
+        [0x3A] + w(U + 1), [0xA7], hide(0xCA), [0xFE, 0x21], hide(0xD2), ix(0x77, 13),   # h 1..32
+        [0x3A] + w(U), [0xFE, 0x1D], hide(0xD2), ix(0x77, 14),                        # his column 0..28
+        [0x2A] + w(U + 2), [0x11] + w(-ROWTAB & 0xFFFF), [0x19], hide(0xD2),
+        [0xCB, 0x3C, 0xCB, 0x1D, 0x7C, 0xA7], hide(0xC2), [0x7D], ix(0x77, 12),     # his top row
+        ix(0x86, 13), hide(0xDA),                                                     # top + h <= 255
+        ix(0x7E, 15), [0xE6, 0x02], jp(0xCA, 'fresh'),                                # a rectangle kept?
+        [0xED, 0x57, 0xF5, 0xF3, 0xED, 0x91, 0x51, 0x18], ('abs', [0x2A], 'state'),
+        ix(0x75, 8), ix(0x74, 9), ('abs', [0x2A], 'state', 2), ix(0x75, 10), ix(0x74, 11),
+        [0xED, 0x91, 0x51, 0xFF, 0xF1], jp(0xE2, 'geom'), [0xFB], jp(0xC3, 'geom'),
+        'fresh', [0xDD, 0x36, 8, 0], ix(0x7E, 13), [0x3D], ix(0x77, 9), [0xDD, 0x36, 10, 0, 0xDD, 0x36, 11, 3],
+        'geom',
+        [0x3A] + w(BOX_ROWS), [0xA7], hide(0xCA), [0x4F],
+        [0x3A] + w(bv + 1), [0xC6, 0x10], hide(0xDA), [0x57],                           # D = T, the box's top row
+        [0x79, 0x3D, 0x82], hide(0xDA), [0x5F],                                         # E = L, its last row
+        [0x7A, 0xD6, 0x08], ix(0x77, 22), [0x7B, 0xC6, 0x08, 0x30, 0x02, 0x3E, 0xFF], ix(0x77, 23),   # lines
+        [0x7A, 0xD6, 0x10], ix(0x77, 24), [0x7B, 0xC6, 0x10, 0x30, 0x02, 0x3E, 0xFF], ix(0x77, 25),   # columns
+        [0x3A] + w(bv), [0xFE, 0x40], hide(0xD2), [0x47, 0xCB, 0x3F, 0x57, 0x78, 0xE6, 0x01, 0x5F],   # D = a, E = odd
+        [0x3A] + w(BOX_BYTES), [0xA7], hide(0xCA), [0x4F],                              # C = w
+        [0x7A], ix(0x77, 16),                                                         # line first column a
+        [0x7A, 0x83, 0xC6, 0x03, 0x81], hide(0xDA), [0xFE, 0x20], hide(0xD2), ix(0x77, 17),   # last a+3+odd+w
+        [0x7A, 0x3C], ix(0x77, 18), [0x83], ix(0x77, 19),                              # left column a+1 .. +odd
+        [0x7A, 0xC6, 0x02, 0x81], ix(0x77, 20), [0x83], ix(0x77, 21),                  # right a+2+w .. +odd
+        [0xDD, 0xE5, 0xE1], ix(0x4E, 14), [0x06, 0x04],                               # HL = IX, C = his column
+        'colk',
+        [0x79], ix(0xBE, 18), ('jr', jrc, 'notl'), ix(0x7E, 19), [0xB9], ('jr', jrnc, 'side'),
+        'notl', [0x79], ix(0xBE, 20), ('jr', jrc, 'notr'), ix(0x7E, 21), [0xB9], ('jr', jrnc, 'side'),
+        'notr', [0x79], ix(0xBE, 16), ('jr', jrc, 'none'), ix(0x7E, 17), [0xB9], ('jr', jrc, 'none'),
+        ix(0x7E, 22), [0x77, 0x23], ix(0x7E, 23), [0x77, 0x23], ('jr', jr, 'nextk'),
+        'side', ix(0x7E, 24), [0x77, 0x23], ix(0x7E, 25), [0x77, 0x23], ('jr', jr, 'nextk'),
+        'none', [0x36, 0xFF, 0x23, 0x36, 0x00, 0x23],
+        'nextk', [0x0C], ('jr', 0x10, 'colk'),
+        [0xDD, 0x36, 16, 0xFF, 0xDD, 0x36, 17, 0, 0xDD, 0x36, 18, 0xFF, 0xDD, 0x36, 19, 0, 0xDD, 0x36, 20, 0],
+        ix(0x56, 8),                                                                  # pass 1: r = r0
+        'row1', [0x7A, 0x87, 0x87, 0xC6, 0x04, 0x6F, 0x26, U >> 8], ix(0x5E, 10), [0x7D, 0x83, 0x6F],
+        'col1', [0x7E, 0xA7], ('jr', jrz, 'skip1'), jp(0xCD, 'hitp'), ('jr', jrnc, 'kept'),
+        [0xDD, 0x36, 20, 1], ('jr', jr, 'skip1'),
+        'kept', ix(0x7E, 16), [0x3C], ('jr', jrnz, 'k1'), ix(0x72, 16),
+        'k1', ix(0x72, 17), [0x7B], ix(0xBE, 18), ('jr', jrnc, 'k2'), ix(0x73, 18),
+        'k2', [0x7B], ix(0xBE, 19), ('jr', jrc, 'skip1'), ix(0x73, 19),
+        'skip1', [0x23, 0x1C], ix(0x7E, 11), [0xBB], ('jr', jrnc, 'col1'),
+        [0x14], ix(0x7E, 9), [0xBA], ('jr', jrnc, 'row1'),
+        ix(0x7E, 20), [0xA7], jp(0xCA, 'clear'),                                       # nothing hit: as it was
+        ix(0x7E, 16), [0x3C], hide(0xCA),                                             # nothing kept: hide
+        ix(0x56, 16),                                                                 # pass 2: a hit inside the box kept
+        'row2', [0x7A, 0x87, 0x87, 0xC6, 0x04, 0x6F, 0x26, U >> 8], ix(0x5E, 18), [0x7D, 0x83, 0x6F],
+        'col2', [0x7E, 0xA7], ('jr', jrz, 'skip2'), jp(0xCD, 'hitp'), hide(0xDA),
+        'skip2', [0x23, 0x1C], ix(0x7E, 19), [0xBB], ('jr', jrnc, 'col2'),
+        [0x14], ix(0x7E, 17), [0xBA], ('jr', jrnc, 'row2'),
+        [0xED, 0x57, 0xF5, 0xF3, 0xED, 0x91, 0x51, 0x18],                            # keep the rectangle (page 24)
+        ix(0x6E, 16), ix(0x66, 17), ('abs', [0x22], 'state'), ix(0x6E, 18), ix(0x66, 19), ('abs', [0x22], 'state', 2),
+        [0xED, 0x91, 0x51, 0xFF, 0xF1], jp(0xE2, 'kept_di'), [0xFB],
+        'kept_di', ix(0x7E, 15), [0xF6, 0x02, 0xED, 0x92, 0x7F, 0xED, 0x91, 0x1C, 0x02],
+        ix(0x7E, 14), ix(0x86, 18), [0x87, 0x87, 0x87, 0xED, 0x92, 0x19],              # x1 = 8 (col + first)
+        ix(0x7E, 14), ix(0x86, 19), [0x87, 0x87, 0x87, 0xC6, 0x07, 0xED, 0x92, 0x19],  # x2
+        ix(0x7E, 12), ix(0x86, 16), [0xED, 0x92, 0x19],                                # y1 = top + first row
+        ix(0x7E, 12), ix(0x86, 17), [0xED, 0x92, 0x19], jp(0xC3, 'clear'),             # y2
+        'hide', [0xED, 0x91, 0x15, 0x00],                                             # sprites off (Dean's T_BOX)
+        'clear', [0x21, 0x1A, 0x00, 0x39, 0xF9, 0xC1, 0xD1, 0xE1, 0x3A] + w(bv), [0xC3] + w(prof['box_cont']),
+        'hitp',                                                                       # D row, E column: carry = hit
+        [0xE5, 0xDD, 0xE5, 0xE1, 0x7B, 0x87, 0x85, 0x6F, 0x30, 0x01, 0x24], ix(0x7E, 12), [0x82, 0x47],
+        [0x7E, 0xB8], ('jr', jrz, 'lo_ok'), ('jr', jrnc, 'nohit'),
+        'lo_ok', [0x23, 0x7E, 0xB8], ('jr', jrc, 'nohit'), [0x37], ('jr', jr, 'hdone'),
+        'nohit', [0xA7],
+        'hdone', [0xE1, 0xC9],
+        'state', [0, 0, 0, 0]], org)
+    return code, lab['state']
+
+
+def frame_geometry(mem, prof):
+    """The box's window as the game draws it (0x8FE7, 0x9040, 0x907C), or None where the v1.5 hook hides Dizzy without
+    a test: -> (T, L, (line first, last column), [(side first, last column) x 2], (interior first, last column))."""
+    bv = prof['box_var']
+    rows, w, b0, b1 = mem[BOX_ROWS], mem[BOX_BYTES], mem[bv], mem[bv + 1]
+    if not rows or not w or b1 + 16 > 255 or b1 + 16 + rows - 1 > 255 or b0 >= 64:
+        return None
+    T = b1 + 16
+    L = T + rows - 1
+    a, odd = b0 >> 1, b0 & 1
+    if a + 3 + odd + w > 31:
+        return None
+    return T, L, (a, a + 3 + odd + w), [(a + 1, a + 1 + odd), (a + 2 + w, a + 2 + odd + w)], (a + 2, a + 1 + w)
+
+
+def box_policy(mem, nr15, nr7f, rect, prof):
+    """The v1.5 box hook in Python (the verifier's model of wrap_box): mem the state at the box, rect the 4 bytes in
+    page 24. -> 'hide', 'clear' (nothing changes) or ('clip', (first row, last row, first col, last col))."""
+    U = prof['undo_buffer']
+    if not nr15 & 1 or not nr7f:
+        return 'hide'
+    h, col, ptr = mem[U + 1], mem[U], mem[U + 2] | mem[U + 3] << 8
+    if not 1 <= h <= 32 or col > 28 or ptr < ROWTAB or (ptr - ROWTAB) >> 1 > 255:
+        return 'hide'
+    top = ((ptr - ROWTAB) >> 1) & 255
+    if top + h > 255:
+        return 'hide'
+    r0, r1, k0, k1 = tuple(rect) if nr7f & 2 else (0, h - 1, 0, 3)
+    g = frame_geometry(mem, prof)
+    if g is None:
+        return 'hide'
+    T, L, line, sides, _ = g
+    iv = []
+    for k in range(4):
+        c = col + k
+        if any(s0 <= c <= s1 for s0, s1 in sides):
+            iv.append((T - 16, min(L + 16, 255)))
+        elif line[0] <= c <= line[1]:
+            iv.append((T - 8, min(L + 8, 255)))
+        else:
+            iv.append((255, 0))
+    ink = lambda r, k: mem[U + 4 + 4 * r + k]
+    hit = lambda r, k: iv[k][0] <= top + r <= iv[k][1]
+    cells = [(r, k) for r in range(r0, r1 + 1) for k in range(k0, k1 + 1) if ink(r, k)]
+    if not any(hit(r, k) for r, k in cells):
+        return 'clear'
+    kept = [(r, k) for r, k in cells if not hit(r, k)]
+    if not kept:
+        return 'hide'
+    b = (min(r for r, k in kept), max(r for r, k in kept), min(k for r, k in kept), max(k for r, k in kept))
+    if any(hit(r, k) for r, k in cells if b[0] <= r <= b[1] and b[2] <= k <= b[3]):
+        return 'hide'
+    return ('clip', b)
+
+
+def clip_of(mem, prof, b):
+    """The clip window (x1, x2, y1, y2) for a kept rectangle b, as wrap_box writes it."""
+    U = prof['undo_buffer']
+    top = ((mem[U + 2] | mem[U + 3] << 8) - ROWTAB) >> 1
+    return [8 * (mem[U] + b[2]), 8 * (mem[U] + b[3]) + 7, top + b[0], top + b[1]]
+
+
+def frame_cells(mem, prof):
+    """The screen bytes the window covers (frame and clear), by the frame_geometry model; None: not placeable."""
+    g = frame_geometry(mem, prof)
+    if g is None:
+        return None
+    T, L, line, sides, inner = g
+    out = set()
+    put = lambda y, c: out.add(0x4000 | ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | c) if y < 192 else None
+    for y in list(range(T - 8, T)) + list(range(L + 1, min(L + 9, 256))):
+        for c in range(line[0], line[1] + 1):
+            put(y, c)
+    for s0, s1 in sides:
+        for y in range(T - 16, min(L + 17, 256)):
+            for c in range(s0, s1 + 1):
+                put(y, c)
+    for y in range(T, L + 1):
+        for c in range(inner[0], inner[1] + 1):
+            put(y, c)
+    return out
+
+
+def head(t_plot, clip=False):
     """Latch NR 7's programmed speed (port 0x243B / 0x253B, bits 1:0), 28 MHz, the latch left on the stack in H
-    (EX (SP),HL), every register as it came; JP Dean's plot hook. 27 bytes (Magicland's)."""
+    (EX (SP),HL), every register as it came; JP Dean's plot hook. 27 bytes (Magicland's); clip (v1.5): also the sprite
+    clip window back to the whole screen (a box may have narrowed it), 47 bytes."""
     return bytes([0xF3, 0xE5, 0xF5, 0xC5, 0x01, 0x3B, 0x24, 0x3E, 0x07, 0xED, 0x79, 0x04, 0xED, 0x78, 0xE6, 0x03,
-                  0xED, 0x91, 0x07, 0x03, 0xC1, 0x67, 0xF1, 0xE3, 0xC3, t_plot & 0xFF, t_plot >> 8])
+                  0xED, 0x91, 0x07, 0x03]) + (CLIP_RESET if clip else b'') + bytes(
+                 [0xC1, 0x67, 0xF1, 0xE3, 0xC3, t_plot & 0xFF, t_plot >> 8])
 
 
 def tailw(plotter):
@@ -105,9 +323,10 @@ class PlainPrinter128(B._PlainCompact):
 class YolkPatch128(B.TidPatch):
     """Dean's TidPatch, strategy altrom, + his mirror copy (dizzy6.layout / relocated_copy) in the alt ROM image."""
 
-    def __init__(self, mem):
+    def __init__(self, mem, fix=None):
         prof = load_profile()
         super().__init__(prof, 'altrom', TAIL)
+        self.fix = os.environ.get(V15_ENV) == '1' if fix is None else fix   # off: the v1.4 layout, byte-identical
         self.name = ("Prince of the Yolkfolk 128K: Dizzy hardware sprite + the mirrored Dizzy on the ULA (Dean's "
                      "tid_mirror build; whole alt ROM image; plot hook 28 MHz)")
         self.lay = D6.layout(prof, mem)
@@ -138,6 +357,10 @@ class YolkPatch128(B.TidPatch):
         for a, old in mirror:
             if bytes(ram[a - 0x4000:a - 0x4000 + 3]) != old:
                 raise ValueError('unexpected mirror call at 0x%04X' % a)
+        bx = prof['box']
+        if self.fix and (bytes(ram[bx - 0x4000:bx - 0x4000 + len(BOX_CODE)]) != BOX_CODE or
+                         bytes(ram[0x8F50 - 0x4000:0x8F50 - 0x4000 + len(FRAME_CALLS)]) != FRAME_CALLS):
+            raise ValueError('the box clear at %d (or its frame calls at 0x8F50) is not the one the box hook reads' % bx)
         self.max_tail = TAIL_MAX
         from .sprites import patterns_for
         pats, table, n = patterns_for(lambda a: ram[a - 0x4000], prof['frame_table'], prof['frame_base'])
@@ -154,14 +377,18 @@ class YolkPatch128(B.TidPatch):
         if code[jp] != 0xC3 or code[jp + 1:jp + 3] != B._w(P_):
             raise ValueError("Dean's plot hook does not end JP plotter at +0x53")
         w_head = org + len(code) + len(table)
-        w_tail = w_head + HEAD_LEN
+        w_tail = w_head + len(head(0, self.fix))
         w_tramp = w_tail + TAILW_LEN
         code[jp + 1:jp + 3] = B._w(w_tail)
         self.code = bytes(code)
         self.table = table
         self.w_head, self.w_tail, self.w_tramp = w_head, w_tail, w_tramp
         sps = prof['eraser_spsave']
-        body = self.code + table + head(syms['T_PLOT']) + tailw(P_) + tramp(self.copy_erase, sps)
+        body = self.code + table + head(syms['T_PLOT'], self.fix) + tailw(P_) + tramp(self.copy_erase, sps)
+        self.w_box = self.w_state = None
+        if self.fix:                                               # after the mirror copy (no room by the hooks)
+            self.w_box = D6.COPY_ORG + len(self.copy0)
+            wb, self.w_state = wrap_box(self.w_box, prof)
         end = bytes([0xED, 0x7B, sps & 0xFF, sps >> 8, 0xFB, 0xC9])
         cp = bytearray(self.copy0)
         if bytes(cp[-6:]) != end:
@@ -169,7 +396,9 @@ class YolkPatch128(B.TidPatch):
         cp[-6:] = b'\xC3' + B._w(w_tramp + 7) + b'\x00\x00\x00'
         self.copy = bytes(cp)
         ps = prof['plot_site']
-        self.sites = [(a, old, (b'\xC3' + B._w(w_head)) if a == ps else new) for a, old, new in self.orig_sites]
+        bx = prof['box'] if self.fix else None
+        self.sites = [(a, old, (b'\xC3' + B._w(w_head)) if a == ps else (b'\xC3' + B._w(self.w_box)) if a == bx else new)
+                      for a, old, new in self.orig_sites]
         self.sites += [(self.lay['plot_call'], mirror[0][1], b'\xCD' + B._w(self.copy_plot)),
                        (self.lay['erase_call'], mirror[1][1], b'\xCD' + B._w(w_tramp))]
         for a, old, new in self.sites:
@@ -179,6 +408,10 @@ class YolkPatch128(B.TidPatch):
         if D6.COPY_ORG + len(self.copy) > org:
             raise ValueError('mirror copy overlaps the hooks')
         page[0:len(self.copy)] = self.copy
+        if self.fix:
+            if self.w_box + len(wb) > org:
+                raise ValueError('the v1.5 box hook overlaps the hooks')
+            page[self.w_box - 0x2000:self.w_box - 0x2000 + len(wb)] = wb
         self.page = bytes(page)
         self.hooks = hooks
         self.altrom = (D6.COPY_ORG, hooks[1])                      # image 1: the copy + Dean's hooks over Sinclair's ROM
@@ -211,7 +444,7 @@ def _ret(kind, mm, R, pc):
     return mm[R[12]] | mm[R[12] + 1] << 8, R[12] + 2          # JP plot site, eraser, wipe, box: the routine's RET
 
 
-def _patched(B_, patch, sites, applied, P0, nr15, attrs, p24=None):
+def _patched(B_, patch, sites, applied, P0, nr15, attrs, p24=None, clip=None):
     for a, new in sites:
         list.__setitem__(B_.mem, slice(a, a + len(new)), list(new))
     list.__setitem__(B_.mem, slice(0x2000, 0x4000), list(patch.page))
@@ -219,6 +452,8 @@ def _patched(B_, patch, sites, applied, P0, nr15, attrs, p24=None):
     list.__setitem__(B_.mem, slice(0x4000, 0x5800), P0)
     B_.nr[0x15] = nr15
     B_.attrs = collections.defaultdict(lambda: [0] * 5, {k: list(v) for k, v in attrs.items()})
+    if hasattr(B_, 'clip'):
+        B_.clip, B_.cidx = list(clip or CLIP_ALL), 0
     if hasattr(B_, 'p24'):
         B_.p24 = list(p24 if p24 is not None else patch.page)
         B_.img = list(patch.page)
@@ -242,6 +477,14 @@ def _rw_machine(hooks=(0x386E, 0x3D00)):
     nn0, na0 = ed[0x91], ed[0x92]
     R, mem = m.R, m.mem
     m.p24, m.img, m.mmu1, m.romw, m.minsp = None, None, 0xFF, 0, 0x10000
+    m.clip, m.cidx = list(CLIP_ALL), 0              # the sprite clip window (NR 0x1C bit 1 resets the index, 0x19 x4)
+
+    def clipreg(reg, val):
+        if reg == 0x1C and val & 2:
+            m.cidx = 0
+        elif reg == 0x19:
+            m.clip[m.cidx] = val
+            m.cidx = (m.cidx + 1) & 3
     HK = hooks
 
     def mmu1(val):
@@ -257,6 +500,7 @@ def _rw_machine(hooks=(0x386E, 0x3D00)):
         pc = R[24]
         reg, val = mem[(pc + 2) & 0xFFFF], mem[(pc + 3) & 0xFFFF]
         nn0()
+        clipreg(reg, val)
         if reg == 0x51:
             mmu1(val)
 
@@ -264,6 +508,7 @@ def _rw_machine(hooks=(0x386E, 0x3D00)):
         pc = R[24]
         reg, val = mem[(pc + 2) & 0xFFFF], R[0]
         na0()
+        clipreg(reg, val)
         if reg == 0x51:
             mmu1(val)
     ed[0x91], ed[0x92] = nn, na
@@ -305,7 +550,7 @@ def verify(patch, rzx_path, stop=None, collect=0):
     A, B_ = _M(True, hook), _rw_machine(patch.hooks)
     A2 = _M(False, hook)
     A.mem.lo, A.mem.hi = lo, hi
-    st = {'P': None, 'applied': 0, 'nr15': 0, 'attrs': {}, 'synced': False, 'sp0': None, 'drawn': False,
+    st = {'P': None, 'applied': 0, 'nr15': 0, 'attrs': {}, 'synced': False, 'sp0': None, 'drawn': False, 'clip': CLIP_ALL,
           'p24': list(patch.page), 'minsp': 0x10000}
     stats = collections.Counter()
     dep = collections.Counter()          # (address, pc) of each pixel test that depends on the player
@@ -351,10 +596,11 @@ def verify(patch, rzx_path, stop=None, collect=0):
     def check(kind, snap, R, pc):
         ret_pc, ret_sp = _ret(kind, snap, R, pc)
         regs, P0 = list(R), list(st['P'])
+        pre_vis = bool(st['nr15'] & 1)
         if collect and stats['collected ' + kind] < collect:
             stats['collected ' + kind] += 1
             states.append((kind, pc, list(snap), regs, P0, st['applied'], st['nr15'],
-                           {k: list(v) for k, v in st['attrs'].items()}, list(st['p24'])))
+                           {k: list(v) for k, v in st['attrs'].items()}, list(st['p24']), list(st['clip'])))
         mirror = kind in ('mplot', 'merase')
         if mirror:                       # the original's routine on the patched-screen model (the mirrored Dizzy stays
             A2.load(snap, regs)          # on the ULA in both): the copy must give the same memory and registers
@@ -365,7 +611,8 @@ def verify(patch, rzx_path, stop=None, collect=0):
             A.mem.P = list(P0)
             O = A
         B_.load(snap, regs)
-        _patched(B_, patch, sites, st['applied'], P0, st['nr15'], st['attrs'], st['p24'])
+        pre = (st['nr15'], st['applied'], list(st['p24']), list(st['clip']))
+        _patched(B_, patch, sites, st['applied'], P0, st['nr15'], st['attrs'], st['p24'], st['clip'])
         O.run(ret_pc, ret_sp)
         B_.run(ret_pc, ret_sp)
         st['minsp'] = min(st['minsp'], B_.minsp)
@@ -402,6 +649,7 @@ def verify(patch, rzx_path, stop=None, collect=0):
         st['nr15'] = B_.nr.get(0x15, 0)
         st['attrs'] = {k: list(v) for k, v in B_.attrs.items()}
         st['p24'] = list(B_.p24)
+        st['clip'] = list(B_.clip)
         if mirror:
             st['P'] = list(B_.mem[0x4000:0x5800])          # the model follows the mirrored Dizzy on the ULA
         vis = bool(st['nr15'] & 1)
@@ -419,6 +667,8 @@ def verify(patch, rzx_path, stop=None, collect=0):
                 if not (0 <= x < 256 and 0 <= y < 192) or ((A.mem[a] >> (7 - (x & 7))) & 1) != (1 if c == 2 else 0) or c == 9:
                     wrong += 1
             stats['sprite pixel-perfect' if not (miss or wrong) else 'SPRITE PIXEL MISMATCH'] += 1
+        elif kind == 'box' and getattr(patch, 'fix', False):
+            stats[box_verdict(patch, snap, pre, B_, sprite_px(B_))] += 1
         elif kind in ('box', 'wipe'):
             stats[kind + (' hides sprite' if not vis else ' LEAVES SPRITE VISIBLE')] += 1
         elif kind == 'isr' and not st['applied'] and vis:
@@ -599,6 +849,112 @@ def apply_accepted(v, rzx_path, accepted, quick=False):
     return w, sum(got.values()), ''
 
 
+def _saddr(x, y):
+    return 0x4000 | ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | (x >> 3)
+
+
+def box_cells(mem, prof):
+    """The screen bytes the box clear 0x907C zeroes: its rows through the row table, its byte columns (the game's own
+    arithmetic: IX = ROWTAB + 2 ((box_var + 1) + 16) mod 256, DE = ((box_var) + 4) mod 256 / 2)."""
+    bv = prof['box_var']
+    ix = ROWTAB + 2 * ((mem[bv + 1] + 16) & 255)
+    n, c0, w = mem[BOX_ROWS] or 256, ((mem[bv] + 4) & 255) >> 1, mem[BOX_BYTES] or 256
+    out = set()
+    for i in range(n):
+        e = (ix + 2 * i) & 0xFFFF
+        row = mem[e] | mem[(e + 1) & 0xFFFF] << 8
+        out.update((row + c0 + k) & 0xFFFF for k in range(w))
+    return out
+
+
+def _rect(patch, p24):
+    if getattr(patch, 'w_state', None) is None:      # the v1.4 hook (the negative control) keeps no rectangle
+        return None
+    o = patch.w_state - 0x2000
+    return list(p24[o:o + 4])
+
+
+def box_verdict(patch, mem, pre, B_, spx):
+    """v1.5: the build's box hook against box_policy (the model of what the original keeps of Dizzy: the window's frame
+    and clear cover his ink cells, the rest stays) from the state before the hook; and never a visible sprite pixel on
+    a byte the frame or the clear covers. pre: (nr15, NR 0x7F, page 24, clip window) before; B_ after."""
+    prof = patch.prof
+    nr15, nr7f, p24, clip0 = pre
+    pol = box_policy(mem, nr15, nr7f, _rect(patch, p24), prof)
+    vis = bool(B_.nr.get(0x15, 0) & 1)
+    x1, x2, y1, y2 = B_.clip
+    cover = box_cells(mem, prof) | (frame_cells(mem, prof) or set())
+    if vis and any(_saddr(x, y) in cover for (x, y) in spx if 0 <= x < 256 and 0 <= y < 192 and x1 <= x <= x2 and
+                   y1 <= y <= y2):
+        return 'box LEAVES SPRITE VISIBLE over the box'
+    if pol == 'hide':
+        if vis:
+            return 'box LEAVES SPRITE VISIBLE (the model hides him)'
+        return 'box hides sprite' if nr15 & 1 else 'box: sprites already off'
+    if pol == 'clear':
+        if not vis or list(B_.clip) != list(clip0):
+            return 'box hide MISMATCH (Dizzy clear of the box: the original keeps him)'
+        return 'box keeps sprite (clear of the box)'
+    want = clip_of(mem, prof, pol[1])
+    if not vis or list(B_.clip) != want or not B_.nr.get(0x7F, 0) & 2 or _rect(patch, B_.p24) != list(pol[1]):
+        return 'box clip MISMATCH (the part of Dizzy beside the box)'
+    return 'box clips sprite (the part beside the box kept)'
+
+
+def box_cases(patch, states):
+    """What the recordings may not reach: from each captured box state, Dizzy's undo record (24 rows, ink in every cell
+    or in a checkerboard of cells) put at 7 x 8 places around the box, with no rectangle kept and with one; the patched
+    box hook from that state against box_policy (hide, as it was, or the clip window and rectangle). -> Counter (keys
+    ending '!' fail)."""
+    c = collections.Counter()
+    prof = patch.prof
+    U = prof['undo_buffer']
+    sites = [(a, new) for a, old, new in patch.sites]
+    for kind, pc, snap, regs, P0, applied, nr15, attrs, p24, clip in [s for s in states if s[0] == 'box']:
+        for top in (16, 40, 64, 88, 112, 136, 160):
+            for col in (0, 4, 8, 12, 16, 20, 24, 28):
+                for ink, rect in ((lambda r, k: 0x81, None), (lambda r, k: 0x3C if (r // 8 + k) & 1 else 0, None),
+                                  (lambda r, k: 0xFF, [4, 19, 1, 3])):
+                    m = list(snap)
+                    m[U], m[U + 1] = col, 24
+                    m[U + 2], m[U + 3] = (ROWTAB + 2 * top) & 255, (ROWTAB + 2 * top) >> 8
+                    for r in range(24):
+                        for k in range(4):
+                            m[U + 4 + 4 * r + k] = ink(r, k)
+                    q = list(p24 if p24 is not None else patch.page)
+                    f7 = 1
+                    if rect:
+                        if getattr(patch, 'w_state', None) is not None:
+                            q[patch.w_state - 0x2000:patch.w_state - 0x2000 + 4] = rect
+                        f7 = 3
+                    pol = box_policy(m, 1, f7, rect or [0, 0, 0, 0], prof)
+                    ret_pc, ret_sp = _ret(kind, m, regs, pc)
+                    B_ = _rw_machine(patch.hooks)
+                    B_.load(m, list(regs))
+                    _patched(B_, patch, sites, f7, P0, nr15 | 1, attrs, q, CLIP_ALL)
+                    B_.run(ret_pc, ret_sp)
+                    vis = bool(B_.nr.get(0x15, 0) & 1)
+                    if pol == 'hide':
+                        ok, what = not vis, 'hidden'
+                    elif pol == 'clear':
+                        ok, what = vis and B_.clip == CLIP_ALL, 'kept'
+                    else:
+                        ok, what = (vis and B_.clip == clip_of(m, prof, pol[1]) and B_.nr.get(0x7F, 0) & 2 and
+                                    _rect(patch, B_.p24) == list(pol[1])), 'clipped'
+                    ok = ok and B_.romw == 0 and B_.mmu1 == 0xFF
+                    c['box %s: %s%s' % ('narrowed' if rect else 'whole Dizzy', what, '' if ok else '!')] += 1
+    return c
+
+
+def v15_negative(z80):
+    """The v1.4 layout of the same build (Dean's box hook) for box_cases: it must fail the boxes clear of Dizzy."""
+    from . import z80tonex as zt
+    s = zt.Z80Snapshot(z80)
+    old = YolkPatch128([0] * 0x4000 + list(s.banks[5] + s.banks[2] + s.banks[0]), fix=False)
+    old.apply(s)
+    return old
+
+
 def _bad(k):
     return any(w in k for w in ('MISMATCH', 'VISIBLE', 'BY THE GAME', 'DEPEND', 'BELOW', 'ALT ROM', 'LEFT ON', 'BEFORE WRITTEN'))
 
@@ -629,11 +985,11 @@ def clock_matrix(patch, states):
         by.setdefault(s[1], s)
 
     def run(site, clock):
-        kind, pc, snap, regs, P0, applied, nr15, attrs, p24 = by[site]
+        kind, pc, snap, regs, P0, applied, nr15, attrs, p24, clip = by[site]
         ret_pc, ret_sp = _ret(kind, snap, regs, pc)
         B_ = _rw_machine(patch.hooks)
         B_.load(snap, regs)
-        _patched(B_, patch, sites, applied, P0, nr15, attrs, p24)
+        _patched(B_, patch, sites, applied, P0, nr15, attrs, p24, clip)
         B_.nr[7] = clock
         B_.run(ret_pc, ret_sp)
         m = bytearray(B_.mem[0x4000:0x10000])
@@ -641,7 +997,7 @@ def clock_matrix(patch, states):
             m[a - 0x4000] = 0
         mem = hashlib.md5(bytes(m) + bytes(B_.p24)).hexdigest()
         nr = tuple(sorted((k, v) for k, v in B_.nr.items() if k != 7))
-        return B_.nr.get(7, 0) & 3, (tuple(B_.R[i] for i in REGS), mem, nr, B_.mmu1, B_.romw,
+        return B_.nr.get(7, 0) & 3, (tuple(B_.R[i] for i in REGS), mem, nr, B_.mmu1, B_.romw, tuple(B_.clip),
                                      tuple(sorted((k, tuple(v)) for k, v in B_.attrs.items())))
     return every_site(sorted(by), run)
 
@@ -703,7 +1059,11 @@ def negatives(patch):
     out['hook frame table rotated'] = n
     out['ISR hook never hides Dizzy'] = _page_edit(patch, bytes.fromhex('ED911500C1F1C3'), b'\x00\x00\x00\x00', 'T_ISR')
     out['wipe hook leaves Dizzy visible'] = _page_edit(patch, bytes.fromhex('ED911500DD21'), b'\x00\x00\x00\x00', 'T_WIPE')
-    out['box hook leaves Dizzy visible'] = _page_edit(patch, bytes.fromhex('ED911500' + '3A'), b'\x00\x00\x00\x00', 'T_BOX')
+    if getattr(patch, 'fix', False):                  # v1.5: the box wrapper's NEXTREG 0x15,0 (Dean's T_BOX is unused)
+        out['box hook leaves Dizzy visible'] = _page_edit(patch, bytes.fromhex('ED911500211A0039'), b'\x00\x00\x00\x00',
+                                                          'v1.5 box hook', patch.w_box)
+    else:
+        out['box hook leaves Dizzy visible'] = _page_edit(patch, bytes.fromhex('ED911500' + '3A'), b'\x00\x00\x00\x00', 'T_BOX')
     n = _page_edit(patch, bytes.fromhex('ED911500C1F1C3'), b'\x00\x00\x00\x00', 'T_ISR')
     out['ISR and wipe hooks never hide Dizzy'] = _page_edit(n, bytes.fromhex('ED911500DD21'), b'\x00\x00\x00\x00', 'T_WIPE')
     out['mirror trampoline never maps page 24'] = _page_edit(patch, bytes([0xED, 0x91, 0x51, P24]), b'\x00\x00\x00\x00',
@@ -798,6 +1158,15 @@ def auto(a, z80, name, out, say):
                 'restore) caught at %d cases -> %s' % (len(st), ', '.join('0x%04X' % x for x in st), cm['cases'],
                                                        'PASS' if not badc else 'FAIL %s' % badc, c2,
                                                        'DETECTED' if c2 else 'NOT DETECTED!'))
+        if states and patch.fix:
+            v = box_cases(patch, states)
+            vn = box_cases(v15_negative(z80), states)
+            bad15 = {k: x for k, x in v.items() if k.endswith('!')}
+            nb = sum(x for k, x in vn.items() if k.endswith('!'))
+            ok = ok and not bad15 and nb > 0 and all(any(k.endswith(': ' + w) for k in v) for w in ('kept', 'clipped', 'hidden'))
+            say('Unit v1.5 : %s -> %s; negative "the v1.4 box hook" (every box hides him) caught at %d cases -> %s' % (
+                ', '.join('%s %d' % kv for kv in sorted(v.items())), 'PASS' if not bad15 else 'FAIL', nb,
+                'DETECTED' if nb else 'NOT DETECTED!'))
     if patch.l2 and a.rzx:                                         # the Layer 2 colour surface (tid_layer2)
         ok = TL.check(say, patch, a.rzx, getattr(a, 'quick', None)) and ok
     say('Result    : %s' % (('PASSED with %d accepted pixel tests (the record lists them: a partial proof)' % n_accepted if n_accepted else 'PASSED') if ok else 'FAILED'))
@@ -816,16 +1185,27 @@ TID_SPEC = {'title': 'Prince of the Yolkfolk', 'frames': ('tid', 25849, 25927, 3
 # The v1.4 Enhanced build (rework v14_enhanced) colours every object image too (nexclash/tid_layer2.py): its hook bank
 # also holds the colour stubs, and its object images' colours are in their own banks; v13_enhanced's builds still read.
 TID_SPEC_L2 = dict(TID_SPEC, fixed=('1c3881b25d94625a174afb8451c5fa7b', {12: []}))
-RECOLOUR = {'game': 'dizzy6', 'rework': 'v14_enhanced', 'rework_outputs': ('sprites',), 'outputs': (),
+# The v1.5 Enhanced build (rework v15_enhanced): the same banks, its hook bank also holds the box wrapper (wrap_box).
+TID_SPEC_L2_V15 = dict(TID_SPEC, fixed=('479e70e843b4960bfec498f8bd5694ba', {12: []}))
+RECOLOUR = {'game': 'dizzy6', 'rework': 'v15_enhanced', 'rework_outputs': ('sprites',), 'outputs': (),
             'colours': 'docs/profiles/dizzy6_colours.json', 'clear': False, 'note': DSH.NOTE,
             'default_hint': DSH.HINT}
 
 
+def _l2_spec(nex):
+    """The Layer 2 Enhanced spec whose hook bank this build holds (v1.5, else v1.4: its error names the mismatch)."""
+    try:
+        DSH.Tid(nex, TID_SPEC_L2_V15)
+        return TID_SPEC_L2_V15
+    except ValueError:
+        return TID_SPEC_L2
+
+
 def recolour(nex, cmap):
     """The Enhanced build + a colour map -> (new .nex, info): Dizzy's patterns (bank 11), table and upload count; on a
-    v1.4 build also the object images' colour banks."""
+    v1.4 or v1.5 build also the object images' colour banks."""
     if TL.is_l2(nex, 'yolk'):
-        return DSH.l2_recolour(nex, TID_SPEC_L2, 'yolk', cmap)
+        return DSH.l2_recolour(nex, _l2_spec(nex), 'yolk', cmap)
     return DSH.Tid(nex, TID_SPEC).recolour(cmap)
 
 
@@ -835,9 +1215,9 @@ def colour_identity(peek):
 
 def default_map_for_nex(nex):
     if TL.is_l2(nex, 'yolk'):
-        return DSH.l2_spec_map(nex, TID_SPEC_L2, 'yolk')
+        return DSH.l2_spec_map(nex, _l2_spec(nex), 'yolk')
     return DSH.Tid(nex, TID_SPEC).build_map()
 
 
 def check_sheet(nex, layout):
-    DSH.Tid(nex, TID_SPEC_L2 if TL.is_l2(nex, 'yolk') else TID_SPEC).check_sheet(layout)
+    DSH.Tid(nex, _l2_spec(nex) if TL.is_l2(nex, 'yolk') else TID_SPEC).check_sheet(layout)

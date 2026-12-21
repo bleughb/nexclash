@@ -1,0 +1,34 @@
+{
+ "id": "lesson.build-start-is-not-the-snapshot-pc",
+ "kind": "pitfall",
+ "claim": "A build may hand over away from the snapshot's PC (its resume enters the game at its entry, or it was converted from a derived start). Boot it to its hand-off; use its start snapshot, else meet both sides at its first game instruction.",
+ "limit": "Simulator only. The original is met at its first arrival there, a key tapped (PAUSE 0, press-a-key); a build that runs no game code from its hand-off is not compared.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "2026-12-21 hookdiff sweep: 16 builds never reached the snapshot PC. 7 had a start snapshot at their hand-off; 8 entered the game past PAUSE 0, IM 1 or an unpacker (met after a key tap); 1 loader read the NEXLOAD handle before the tail, which the boot served only after it.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "hookdiff",
+  "boot",
+  "start-up tail",
+  "snapshot PC",
+  "PAUSE",
+  "start snapshot",
+  "NEXLOAD handle",
+  "lockstep"
+ ],
+ "enforced_by": [
+  "nexclash/hookdiff.py",
+  "nexclash/nextboot.py"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1"
+ ]
+}
