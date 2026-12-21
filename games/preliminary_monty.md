@@ -46,6 +46,7 @@ Stage: B1 (hooks and a booting build) done in this branch; B2 (pace, look) is ne
 - Pixels: graphic bit = ink (palette offset = cell ink + 8 x bright, nibbles 1 and 3), cleared mask bit = black paper (nibble 2) on black-paper cells, else transparent (the ULA's own paper shows); colour cell = the figure's middle line, column + 1; ink = paper takes the opposite ink. Tables EXPG/EXPM (byte -> 4 pattern bytes) in the state page.
 - R: DELTA_P 119, DELTA_F 118 (hooklib.r_check from the first replay). Speed: HLIB_SPEED_IN_SP / OUT_SP (the caller's NR 7 kept).
 - Quick build (2,000 frames): plain and sprite .nex boot OK; verify IDENTICAL (2,981 plots, 1,862 flips, 765,485 sprite pixels compared, at most 6 sprites); unit 24 cases at 4 speeds PASS; 4 negative controls caught.
+- Untouched areas (scan, whole recording 165,624 frames from the start): 0x5B00-0x5BFF never read or written; 0x0000-0x3FFF never written, only 0x0000-0x0007 read (the tile printer 0xA51F, 18 times: ROM 1 bytes as a tile), which the alt ROM image keeps as Sinclair's ROM 1; hookdiff (no recording) PASS at the flip site, 36 variations.
 - Hook cost (pace risk for B2): e_plot 6,121 T (3.5 MHz T) a call, e_flip 576; extra a frame mean 9,625, worst 23,745 of 70,908. Most of it is the per-line page switch and table lookups of the pattern build; B2 measures the pace (target 0.95) and may cache Monty's patterns or read a figure's graphics in one page switch.
 
 ## Lessons
