@@ -80,6 +80,18 @@ Report: "keys that coded by colors, change the colors when you change rooms" (de
   the empty slots 0x00, panel rows 2-6 equal to the original's, default and Enhanced. Random events still differ
   from the original after the pick-up (R; see v1.3). Hardware: none.
 
+## Kempston Fire2 pickup (opt-in toggle on v14)
+
+Toggle menu name **Kempston Fire2 pickup**: when Kempston is selected, joystick Fire2 (port `$1F` bit 5)
+acts as Z / Symbol Shift (pick up / drop). Fire 1, keyboard and cursor unchanged; combines with **QAOP + Space**.
+
+- Site: `0x938B` (`check_pickup_key`) -> `JP 0xD510`. Stub in free game RAM (zeros in the start state;
+  `asm/atic_atac_v14_kemp2_stub.asm`; bytes `KEMP2_STUB` in `atic_atac_v14.py`). Game RAM on purpose: the QAOP
+  toggle owns the alt ROM image, and `.nxc` refuses two toggles that change the same bytes.
+- Builds: `sprites_kemp2` / `enhanced_kemp2` (+ QAOP builds unchanged). Units: `kemp2_units` (keyboard Z/Sym,
+  Kempston Fire2 / fire1, cursor; negative: default build with mode "on" must fail Fire2 cases).
+- Not yet hardware-checked.
+
 ## Rework (opt-in): Atic Atac .nxc v1.3 (engine atic_atac_v13, `NEXCLASH_REWORK=atic_atac_v13`)
 Ported from Jon Attree's .nxc work, 2026-11-04 (pilot runs/atic_atac/nexclash: d7abd1c + d12f9d9, 0dff248, 9d44fb7).
 Published .nxc: **Atic Atac v1.3** (github.com/jattree/nxc, patch ed872411). Dean's files and build (59493b75, pin

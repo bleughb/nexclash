@@ -1,8 +1,10 @@
 # Atic Atac (Ultimate Play The Game, 1983; 48K) - engine atic_atac (stage 2 done: built + verified in software)
 
 ## Next session
-Rework v14 (.nxc 1.7): v1.8 pocket colour fix (games/atic_atac_v14.md "v1.8"), verified in software, uncommitted.
-  Next: review, commit, play on the Next (carry keys across rooms), package .nxc 1.8 as 1.7 (cheats, picture, .nfo).
+Rework v14: v1.8 pocket colour fix landed; **Kempston Fire2 pickup** toggle added (game-RAM stub at 0xD510,
+  games/atic_atac_v14.md "Kempston Fire2 pickup") — needs selftest on reference + hardware + .nxc package.
+  Next: `selftest.py --game atic_atac` with `NEXCLASH_REWORK=atic_atac_v14`, play on the Next (keys + Kempston Fire2),
+  package .nxc.
 Stage: 3 (prove + deliver)    State: engine complete 2026-10-26; full RZX already IDENTICAL (Results)
 Inputs: specnext/reference/atic_atac/ (snapshot, AticAtac.rzx)    Branch: claude/atic_atac (both repos)
 Start with: `python selftest.py --game atic_atac --verify --stamp` (the one full verification, ~12 min

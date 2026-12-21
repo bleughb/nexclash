@@ -41,7 +41,8 @@
   "docs/profiles/atic_atac_v14.json",
   "docs/profiles/atic_atac_v14_qaop.json",
   "asm/atic_atac_v14_hooks.asm",
-  "asm/atic_atac_v14_qaop.asm"
+  "asm/atic_atac_v14_qaop.asm",
+  "asm/atic_atac_v14_kemp2_stub.asm"
  ],
  "shared_data": [],
  "rebuild": {
