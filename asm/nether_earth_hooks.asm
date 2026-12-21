@@ -49,7 +49,7 @@ G_CP    EQU SCR+0xCC    ; 2: g_close: the next cell's pixels
 G_CXY   EQU SCR+0x100   ; MAXC: close list (each cell's map index, in cell order)
 CELL_PAGE EQU 26        ; not-address: the cell page (bank 13's first half), at MMU slot 5 inside g_add / g_close only
                         ; (0xA000-0xBFFF is game code there: the hooks never run or read it; figure graphics end 0x9172)
-G_CELLS EQU 0xA000      ; MAXC x 128: the cells' 4-bit pixels
+G_CELLS EQU 0xA000      ; MAXC x 128: the cells' 4-bit pixels ; not-address: MMU slot 5's window, where the hooks map the cell page
 MAXC    EQU 64          ; not-address: cells a group may hold (a whole half: a group never needs more)
 PAGE_CODE EQU SCR+0x1C00 ; not-address: the page's code (to the page's end)
 GUARD   EQU 44          ; not-address: lines the 28 MHz copy may take (61727 T / 8 / 224 = 34) + the commit + margin
@@ -163,7 +163,7 @@ neg_rep:
 .di:    pop af
         pop hl
         ret
-.rep:   ld a,i                  ; through the game's IM 2 vector, interrupts off, the return address on the stack: as
+.rep:   ld a,i                  ; IFF once: interrupts are off here (DI hook) and I is read as the vector page, not for IFF; through the game's IM 2 vector, interrupts off, the return address on the stack: as
         ld h,a                  ; if it came at the caller's next instruction (the handler ends EI / RET)
         ld l,0xFF
         ld a,(hl)

@@ -170,7 +170,7 @@ def _nm():
     nm = NextModel(Simulator(bytearray(65536), {}), speed=0)
     nm.nr[NR_USER] = 0
     nm.nr[0x52], nm.nr[0x55] = GAME_MMU2, GAME_MMU5
-    nm.scratch, nm.mapped, nm.mapped5, nm.expect = bytearray(0x4000), False, False, None
+    nm.scratch, nm.mapped, nm.mapped5, nm.expect = bytearray(0x4000), False, False, None  # not-address: 16K, the two 8K hook pages (25, 26)
     inner = nm.nextreg
 
     def nextreg(reg, v):            # MMU slot 2 / 5: the scratch / cell page in, or the game's page back
