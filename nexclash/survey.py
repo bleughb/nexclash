@@ -1273,6 +1273,10 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
                          '(table below). A report, not a stop: the stage runner lists them as open calls with their '
                          'evidence level and stage B1 says what the converted game does at each (a FIGURE plotter needs '
                          'the most care). A recording that reaches them (docs/RECORDING_CHECKLIST.md) is stronger evidence.' % gaps))
+    from . import loopcheck                 # the screen writers in the static reach of this run that it never executed
+    js['coverage'] = loopcheck.coverage(bytes(mem[a] for a in range(0x10000)), [js['executed']], is128, (s.out7ffd or 0) & 7 if is128 else 0,
+                                        loopcheck.writer_entries([js]), s.pc, ['recording' if rz else 'free run'])
+    md.extend('- ' + x.strip() for x in loopcheck.coverage_lines(js['coverage']))
     say('')
     say('## Findings (derived from the counts - heuristics, each with its basis)')
     md.extend(f_lines)

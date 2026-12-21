@@ -1,0 +1,713 @@
+"""Closed-loop checks: cheap automatic checks for the fault classes past fixes found late (docs/MAINTAIN.md "Merge rule").
+
+    python -m nexclash.loopcheck coverage SNAPSHOT [--executed survey.json ...] [--writers survey.json]
+    python -m nexclash.loopcheck hookspan SNAPSHOT BUILD.nex [--executed survey.json ...] [--sites ENGINE]
+    python -m nexclash.loopcheck parity [--nxc NXC_CHECKOUT [--write]]      shipped patches against main's builds
+    python -m nexclash.loopcheck tape                                       every tape-start engine has delivery_tests
+    python -m nexclash.loopcheck release PATCH.nxc [--folder F] | --nxc NXC_CHECKOUT
+    python -m nexclash.loopcheck merge-guard [--base REF] [--head REF]      the branch holds current main
+    python -m nexclash.loopcheck rules                                      the CI part (tape, parity on recorded hashes, workflow)
+    python -m nexclash.loopcheck --selfcheck                                each check FAILS a planted fault, PASSES a clean case
+
+A check never passes for lack of data: what no run or table covers is listed as UNPROVEN, never as "nothing found".
+Every check works without a recording: the runs are the union of what exists (a recording's survey, a free run
+`survey --frames N`, the machine's recording, attract mode), and the static reach of the snapshot's own code from them
+(or from the start PC when there is no run at all).
+  coverage   screen writers (an instruction naming a screen address, or a CALL / JP to a routine the runs saw write the
+             screen) in code statically reachable from the runs that no run executed: each UNPROVEN, with its address.
+  hookspan   a hook's displaced bytes (the build's RAM against the snapshot's) hold no CALL / JP / JR / DJNZ target nor a
+             sites-table entry, except the hook's own first byte (Head Over Heels, 2026-12-20: a 3-byte JP over a
+             2-byte LD E,0 put its address byte at the fill entry A279; no recording reached its caller).
+  parity     each shipped .nxc's base build (INF1 nex_md5) is a build of main (a record's or rework's outputs), or its
+             entry in docs/nxc_shipped.json names the open engine PR it came from (`open_pr`) or why (`known`).
+             CI reads docs/nxc_shipped.json alone; `--nxc DIR` reads a checkout of jattree/nxc (read-only), `--write`
+             refreshes the file.
+  tape       an engine that makes a tape start (TAP1: a `tape_start` function, `outputs['tape']`, a *_tape_start.z80
+             name) defines delivery_tests in its game's modules (docs/ENGINE_CONTRACT.md).
+  release    the path from the card's top (nxc/FOLDER/FILE) of the patch and of each target is at most PATH_MAX
+             characters, and the patch says where the target dump is found (a target's ZXDB entry or source).
+Known offenders on main are listed in docs/loop_open.json (shrink-only: a fixed one must leave the list).
+Development only: no game imports it (no record depends on it); reads bytes, runs no game code.
+"""
+import argparse
+import ast
+import glob
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OPEN_FILE = os.path.join(ROOT, 'docs', 'loop_open.json')
+SHIPPED_FILE = os.path.join(ROOT, 'docs', 'nxc_shipped.json')
+PATH_MAX = 190                      # characters from the card's top (the installer's limit, jattree/nxc #65)
+LOOP_SPAN = 64                      # a JR / DJNZ this close after a hook span, back into it, closes the loop the hook replaced
+RELS = (0x10, 0x18, 0x20, 0x28, 0x30, 0x38)
+SCREEN = (0x4000, 0x5B00)           # pixels + attributes
+REACH_LIMIT = 60000                 # instructions followed by the static reach
+
+# --- Z80 decoding (codescan's lengths; branches and ends) ----------------------------------------------------------
+JR = (0x10, 0x18, 0x20, 0x28, 0x30, 0x38)
+JPS = (0xC3,) + tuple(range(0xC2, 0x100, 8))
+CALLS = (0xCD,) + tuple(range(0xC4, 0x100, 8))
+ENDS = (0xC9, 0x18, 0xC3, 0xE9)
+
+
+def _length(mem, a):
+    from .codescan import length
+    return length(mem, a)
+
+
+def _word(mem, a):
+    return mem[a & 0xFFFF] | mem[(a + 1) & 0xFFFF] << 8
+
+
+def branch(mem, a):
+    """-> (target or None, ends, kind) of the instruction at a: kind 'call' / 'jump' / ''; ends: no fall-through."""
+    op = mem[a & 0xFFFF]
+    o2 = mem[(a + 1) & 0xFFFF]
+    if op in JR:
+        d = o2 - 256 if o2 > 127 else o2
+        return (a + 2 + d) & 0xFFFF, op == 0x18, 'jump'
+    if op in JPS:
+        return _word(mem, a + 1), op == 0xC3, 'jump'
+    if op in CALLS:
+        return _word(mem, a + 1), False, 'call'
+    ends = op in ENDS or (op == 0xED and o2 in (0x45, 0x4D)) or (op in (0xDD, 0xFD) and o2 == 0xE9)
+    return None, ends, ''
+
+
+def screen_ref(mem, a):
+    """The screen address the instruction at a names as a pointer or a store, or None: LD rr,nn / LD IX|IY,nn / LD SP,nn
+    and LD (nn),A|HL|rr with nn in the screen (a pixel or attribute writer's set-up)."""
+    op, o2 = mem[a & 0xFFFF], mem[(a + 1) & 0xFFFF]
+    if op in (0x01, 0x11, 0x21, 0x31, 0x22, 0x32):
+        n = _word(mem, a + 1)
+    elif op in (0xDD, 0xFD) and o2 in (0x21, 0x22):
+        n = _word(mem, a + 2)
+    elif op == 0xED and o2 in (0x43, 0x53, 0x63, 0x73):
+        n = _word(mem, a + 2)
+    else:
+        return None
+    return n if SCREEN[0] <= n < SCREEN[1] else None
+
+
+# --- runs: executed flags from survey.json (the flat index of trialchecks.ran) ---------------------------------------
+def ran_flags(executed_lists, is128=False, top=0):
+    """64K flags of the view (0xC000+ = bank `top` on 128K) that any run executed. executed_lists: survey.json
+    `executed` lists ([[lo, hi]] of the flat index: 0-0xBFFF, then 8 banks of 16K on 128K)."""
+    f = bytearray(0x10000)
+    for ex in executed_lists:
+        for lo, hi in ex or []:
+            for i in range(max(0, lo), min(hi + 1, 0xC000 + 8 * 0x4000 if is128 else 0x10000)):
+                if i < 0xC000 or not is128:
+                    f[i] = 1
+                elif (i - 0xC000) // 0x4000 == top:
+                    f[0xC000 + (i - 0xC000) % 0x4000] = 1
+    return f
+
+
+def _starts(mem, flags):
+    """Instruction starts inside the executed ranges (decoded from each range's first byte)."""
+    out, a = [], 0x4000
+    while a < 0x10000:
+        if flags[a]:
+            while a < 0x10000 and flags[a]:
+                out.append(a)
+                a += _length(mem, a)
+        else:
+            a += 1
+    return out
+
+
+def reach(mem, seeds, flags, limit=REACH_LIMIT):
+    """Static reach over RAM from seeds: fall-through and every branch / call target, up to RET / JP / JR / JP (HL).
+    -> ({instruction address: source that reached it (None: a seed)}, {target: [sources]} of every branch seen)."""
+    seen, targets, todo = {}, {}, [(s, None) for s in seeds]
+    while todo and len(seen) < limit:
+        a, src = todo.pop()
+        while 0x4000 <= a < 0x10000 and a not in seen and len(seen) < limit:
+            seen[a] = src
+            t, ends, kind = branch(mem, a)
+            if t is not None:
+                targets.setdefault(t, []).append(a)
+                if t >= 0x4000 and t not in seen:
+                    todo.append((t, a))
+            if ends:
+                break
+            src, a = a, (a + _length(mem, a)) & 0xFFFF
+            if a == 0:
+                break
+    return seen, targets
+
+
+def writer_entries(js_list):
+    """Routines the runs saw write the screen (survey.json `routines`, pixel or attribute bytes)."""
+    out = set()
+    for js in js_list:
+        for r in (js or {}).get('routines') or []:
+            if isinstance(r.get('routine'), int) and r['routine'] >= 0x4000 and (r.get('pixel_bytes') or r.get('attr_bytes')):
+                out.add(r['routine'])
+    return out
+
+
+def coverage(mem, executed_lists, is128=False, top=0, writers=(), pc=None, labels=()):
+    """Check 2. The union of the runs, the static reach from them, and the screen writers in that reach no run executed.
+    -> {'runs', 'executed', 'reach_unrun', 'unproven': [{'at', 'kind', 'text'}], 'status'}."""
+    flags = ran_flags(executed_lists, is128, top)
+    executed = sum(flags[0x4000:])
+    seeds = []
+    for a in _starts(mem, flags):
+        t, _, kind = branch(mem, a)
+        if t is not None and t >= 0x4000 and not flags[t]:
+            seeds.append(t)
+        if kind == 'call' or (t is not None and not branch(mem, a)[1]):
+            n = (a + _length(mem, a)) & 0xFFFF
+            if not flags[n]:
+                seeds.append(n)
+    if not executed and pc is not None and pc >= 0x4000:
+        seeds.append(pc)                    # no run at all: the start PC is the only fact
+    seen, _ = reach(mem, seeds, flags)
+    unrun = sorted(a for a in seen if not flags[a])
+    writers = set(writers)
+    out = []
+    for a in unrun:
+        n = screen_ref(mem, a)
+        if n is not None:
+            out.append({'at': a, 'kind': 'screen address', 'text': 'names 0x%04X (screen)' % n})
+        t, _, kind = branch(mem, a)
+        if t in writers:
+            out.append({'at': a, 'kind': 'caller', 'text': '%s 0x%04X (a screen writer the runs saw)' % ('CALL' if kind == 'call' else 'JP', t)})
+    if not executed and not seeds:
+        status = 'UNPROVEN: no run data and no start PC in RAM: nothing is covered'
+    elif not executed:
+        status = 'UNPROVEN: no run data: %d instruction(s) reached statically from the start PC, none proven' % len(unrun)
+    else:
+        status = ('UNPROVEN %d screen writer(s) / caller(s) never ran' % len(out) if out else
+                  'covered: no never-run screen writer in the static reach of the runs (%d instructions never ran; '
+                  'code outside that reach is not analysed)' % len(unrun))
+    return {'runs': list(labels) or ['%d run(s)' % len(executed_lists)], 'executed': executed, 'reach_unrun': len(unrun),
+            'unproven': out, 'status': status}
+
+
+def coverage_lines(res, cap=12):
+    """The survey.md / report lines of coverage(): never 'nothing found' without saying what was covered."""
+    u = res['unproven']
+    lines = ['COVERAGE: runs %s; %d bytes executed; %d instruction(s) statically reached that no run executed. %s' % (
+        ', '.join(res['runs']), res['executed'], res['reach_unrun'], res['status'])]
+    if u:
+        lines.append('  UNPROVEN: ' + ', '.join('0x%04X %s' % (x['at'], x['text']) for x in u[:cap]) +
+                     (', ... (%d more)' % (len(u) - cap) if len(u) > cap else '') +
+                     '. No check proves them: a run that reaches them (a recording, a free run, attract mode) or a unit test.')
+    return lines
+
+
+# --- hook spans ----------------------------------------------------------------------------------------------------
+def changed_spans(orig, patched, lo=0x4000, hi=0x10000, skip=()):
+    """[(first, last)] of the bytes patched differs in, a gap of one or two equal bytes joined (a JP whose address byte
+    equals the original's). skip: addresses not compared (the start-up tail)."""
+    out = []
+    for a in range(lo, hi):
+        if orig[a] != patched[a] and a not in skip:
+            if out and a - out[-1][1] <= 3:
+                out[-1][1] = a
+            else:
+                out.append([a, a])
+    return [tuple(x) for x in out]
+
+
+def hook_spans(orig, patched, skip=()):
+    """Check 3's spans: [(start, end)] displaced bytes [start, end) of each changed span that is a branch in the build
+    (JP / CALL / JR, conditional too, or a CALL / JP whose operand only changed), end = the end of the original instruction
+    holding the last changed byte. Other changed spans (data) are not hooks."""
+    out = []
+    for s, e in changed_spans(orig, patched, skip=skip):
+        if patched[s - 1] == orig[s - 1] and patched[s - 1] in JPS + CALLS and e <= s + 1:
+            s -= 1                                     # CALL X -> CALL Y: the operand changed, the opcode did not
+        if patched[s] not in JPS + CALLS + JR:
+            continue
+        a = s
+        while a <= e:
+            a += _length(orig, a)
+        out.append((s, a))
+    return out
+
+
+def hookspan(orig, patched, executed_lists=(), is128=False, top=0, entries=(), pc=None, skip=()):
+    """Check 3. -> {'spans', 'fail': [text], 'unproven': [text], 'status'}: a branch target (from the static reach of the
+    runs, or of the start PC) or a sites-table entry strictly inside a hook's displaced bytes FAILS; a CALL / JP byte
+    pattern outside that reach (code or data?) naming such an address, or a target only the loop closing just after the
+    span branches to (the loop the hook replaces), is UNPROVEN."""
+    spans = hook_spans(orig, patched, skip=skip)
+    flags = ran_flags(executed_lists, is128, top)
+    seeds = _starts(orig, flags) + ([pc] if pc is not None and pc >= 0x4000 else []) + [e for e in entries if e >= 0x4000]
+    seen, targets = reach(orig, seeds, flags)
+    inside = {a: (s, e) for s, e in spans for a in range(s + 1, e)}
+    fail, unproven = [], []
+    for t, srcs in sorted(targets.items()):
+        if t in inside:
+            s, e = inside[t]
+            far = [x for x in srcs if not (e <= x < e + LOOP_SPAN and orig[x] in RELS)]
+            text = '0x%04X (from %s) is inside the hook at 0x%04X (displaced 0x%04X-0x%04X)' % (
+                t, ', '.join('0x%04X' % x for x in (far or srcs)[:4]), s, s, e - 1)
+            if far:
+                fail.append(text)
+            else:                               # only the loop the hook replaces jumps back in: dead once the hook takes it over
+                unproven.append(text + ': only a loop just after the hook branches there (the hook must take over that '
+                                'whole loop)')
+    for t in entries:
+        if t in inside:
+            s, e = inside[t]
+            fail.append('sites entry 0x%04X is inside the hook at 0x%04X (displaced 0x%04X-0x%04X)' % (t, s, s, e - 1))
+    for a in range(0x4000, 0xFFFD):
+        if a not in seen and orig[a] in JPS + CALLS and _word(orig, a + 1) in inside and not any(s <= a < e for s, e in spans):
+            s, e = inside[_word(orig, a + 1)]
+            unproven.append('a CALL/JP pattern at 0x%04X (code or data: no run or static reach shows) names 0x%04X inside the '
+                            'hook at 0x%04X' % (a, _word(orig, a + 1), s))
+    base = 'runs + static reach (%d instructions)' % len(seen) if any(executed_lists) else \
+        'static reach from the start PC and the sites entries only (%d instructions; no run data: unproven beyond it)' % len(seen)
+    status = ('FAIL %d target(s) inside hook spans' % len(fail) if fail else
+              'clean over %s, %d hook span(s)' % (base, len(spans)) if spans else 'UNPROVEN: no hook span found in RAM')
+    return {'spans': spans, 'fail': fail, 'unproven': unproven, 'status': status}
+
+
+def _ram_of_snapshot(path):
+    from . import z80tonex as zt
+    s = zt.Z80Snapshot(path)
+    top = s.port7ffd & 7 if s.is128 else 0
+    return bytearray(0x4000) + bytearray(s.banks[5] + s.banks[2] + s.banks[top]), s.is128, top, s.pc
+
+
+def _ram_of_nex(path, top):
+    from . import nextboot
+    banks = nextboot.load_nex(path)[0]
+    ram = bytearray(0x4000)
+    for b in (5, 2, top):
+        ram += bytearray(banks.get(b, bytes(0x4000)))
+    try:
+        _, ta, n = nextboot.tail_of(path)
+        skip = set(range(ta, ta + n))
+    except ValueError:
+        skip = set()
+    return ram, skip
+
+
+def site_entries(engine):
+    """Addresses of the sites table's code entries (names ending .entry or holding 'entry'), docs/sites/ and derived/."""
+    out = []
+    for p in (os.path.join(ROOT, 'docs', 'sites', engine + '.json'), os.path.join(ROOT, 'docs', 'sites', 'derived', engine + '.json')):
+        if os.path.exists(p):
+            for s in json.load(open(p, encoding='utf-8')).get('sites', []):
+                if 'entry' in s.get('name', '') and s.get('kind', 'code') == 'code' and 'bank' not in s:
+                    out.append(int(s['addr'], 0))
+    return out
+
+
+# --- tape starts: delivery_tests -------------------------------------------------------------------------------------
+def tape_facts(src):
+    """-> (makes a tape start, defines delivery_tests) of a module's source."""
+    tree = ast.parse(src)
+    defs = {n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    makes = 'tape_start' in defs
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value.endswith('_tape_start.z80'):
+            makes = True
+        if isinstance(n, ast.Subscript) and isinstance(n.ctx, ast.Store) and isinstance(n.slice, ast.Constant) \
+                and n.slice.value == 'tape' and isinstance(n.value, ast.Name) and n.value.id == 'outputs':
+            makes = True
+    return makes, 'delivery_tests' in defs
+
+
+def tape_problems(root=ROOT, records=None):
+    """Check 5: [engine module] that makes a tape start while no module of its game defines delivery_tests."""
+    facts = {}
+    for p in sorted(glob.glob(os.path.join(root, 'nexclash', '*.py'))):
+        if os.path.basename(p) == 'loopcheck.py':
+            continue                        # this module names the pattern
+        try:
+            facts[os.path.basename(p)[:-3]] = tape_facts(open(p, encoding='utf-8').read())
+        except (SyntaxError, UnicodeDecodeError):
+            continue
+    if records is None:
+        records = [json.load(open(p, encoding='utf-8')) for p in sorted(glob.glob(os.path.join(root, 'docs', 'records', '*.json')))]
+    games = {}
+    for r in records:
+        for m in r.get('own_modules') or [r.get('engine')]:
+            games.setdefault(m, set()).update(r.get('own_modules') or [r.get('engine')])
+    bad = []
+    for m, (makes, has) in sorted(facts.items()):
+        if makes and not has and not any(facts.get(o, (0, 0))[1] for o in games.get(m, {m})):
+            bad.append(m)
+    return bad
+
+
+# --- release hygiene -----------------------------------------------------------------------------------------------
+def release_problems(nxc_bytes, folder, name, nfo=None):
+    """Check 6: -> [problem]. folder / name: the patch's folder and file name under nxc/ on the card."""
+    from . import nxc
+    bad = []
+    paths = ['nxc/%s/%s' % (folder, name)]
+    tg = nxc.targets(nxc_bytes)
+    for t in tg:
+        paths += ['nxc/%s/%s' % (folder, f[0]) for f in t.get('files') or [(t.get('file'),)] if f and f[0]]
+    for p in paths:
+        if len(p) > PATH_MAX:
+            bad.append('path from the card\'s top is %d characters (at most %d): %s' % (len(p), PATH_MAX, p))
+    said = any(re.search(rb'(?m)^(zxdb_entry|source)=\S', t.get('text') or b'') for t in tg)
+    if not said and nfo is not None:
+        said = bool(re.search(r'(?im)^\s*(ZXDB|Source)\b|spectrumcomputing|tosec', nfo))
+    if not said:
+        bad.append('nothing says where the target dump is found (no ZXDB entry or source in the targets%s): nxc.py make --zxdb '
+                   'ENTRY or --source TEXT' % (' or the .nfo' if nfo is not None else ''))
+    return bad
+
+
+def release_scan(nxc_dir):
+    """Check 6 over a checkout of jattree/nxc (read-only): {patch path: [problem]}."""
+    out = {}
+    for line in open(os.path.join(nxc_dir, 'patches', 'manifest.tsv'), encoding='utf-8').read().splitlines()[1:]:
+        rel = line.split('\t')[0]
+        p = os.path.join(nxc_dir, 'patches', rel)
+        if not os.path.exists(p):
+            continue
+        nfo = os.path.splitext(p)[0] + '.nfo'
+        nfo = open(nfo, encoding='utf-8', errors='replace').read() if os.path.exists(nfo) else None
+        folder, name = rel.rsplit('/', 1)
+        b = release_problems(open(p, 'rb').read(), folder, name, nfo)
+        if b:
+            out[rel] = b
+    return out
+
+
+# --- parity ----------------------------------------------------------------------------------------------------------
+def main_builds(records=None):
+    """{md5: record name} of every output of every record and rework on this tree."""
+    if records is None:
+        records = [json.load(open(p, encoding='utf-8')) for p in sorted(glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json')))]
+    out = {}
+    for r in records:
+        for o in [r.get('outputs') or {}] + [x.get('outputs') or {} for x in r.get('rework') or [] if isinstance(x, dict)]:
+            for v in o.values():
+                if isinstance(v, dict) and v.get('md5'):
+                    out.setdefault(v['md5'], r['name'])
+    return out
+
+
+def shipped_from(nxc_dir):
+    """[{patch, version, nex_md5, patch_md5}] of the patches in a jattree/nxc checkout's manifest (INF1 read, no game data)."""
+    from . import nxc
+    out = []
+    for line in open(os.path.join(nxc_dir, 'patches', 'manifest.tsv'), encoding='utf-8').read().splitlines()[1:]:
+        rel = line.split('\t')[0]
+        p = os.path.join(nxc_dir, 'patches', rel)
+        if not rel.endswith('.nxc') or not os.path.exists(p):
+            continue
+        d = open(p, 'rb').read()
+        h = nxc.inf1_head(d, 4096)
+        out.append({'patch': rel, 'version': h.get('version'), 'nex_md5': h.get('nex_md5'), 'patch_md5': hashlib.md5(d).hexdigest()})
+    return out
+
+
+def parity(shipped, builds):
+    """Check 4: -> (matched {patch: record}, open [(patch, why)], fail [(patch, why)], stale [patch]): a shipped base build
+    that is no main build fails unless its entry names `open_pr` or `known`; an entry with those that now matches is
+    stale (shrink-only: take the note out)."""
+    matched, opened, fail, stale = {}, [], [], []
+    for e in shipped:
+        rec = builds.get(e.get('nex_md5') or '')
+        note = e.get('open_pr') and 'open engine PR %s' % e['open_pr'] or e.get('known')
+        if rec:
+            matched[e['patch']] = rec
+            if note:
+                stale.append(e['patch'])
+        elif note:
+            opened.append((e['patch'], note))
+        else:
+            fail.append((e['patch'], 'shipped %s base build %s is no build of main (no record or rework output has it)' % (
+                e.get('version'), e.get('nex_md5') or 'without nex_md5')))
+    return matched, opened, fail, stale
+
+
+def write_shipped(nxc_dir, path=SHIPPED_FILE):
+    """Refresh docs/nxc_shipped.json from a checkout; a mismatch keeps its old note, or gets a dated `known` one."""
+    old = {e['patch']: e for e in (json.load(open(path, encoding='utf-8')).get('patches', []) if os.path.exists(path) else [])}
+    builds = main_builds()
+    rows = []
+    for e in shipped_from(nxc_dir):
+        o = old.get(e['patch'], {})
+        if e.get('nex_md5') not in builds:
+            for k in ('open_pr', 'known'):
+                if o.get(k) and o.get('nex_md5') == e.get('nex_md5'):
+                    e[k] = o[k]
+            if not e.get('open_pr') and not e.get('known'):
+                e['known'] = 'no build of main at the import (%s)' % ('no nex_md5 in INF1' if not e.get('nex_md5') else 'base build not in any record')
+        rows.append(e)
+    head = subprocess.run(['git', '-C', nxc_dir, 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        json.dump({'source': 'jattree/nxc patches/manifest.tsv at %s (INF1 nex_md5; `python -m nexclash.loopcheck parity --nxc DIR --write`)'
+                   % (head or 'unknown'), 'patches': rows}, f, indent=1)
+        f.write('\n')
+    return rows
+
+
+# --- merge guard / workflow ------------------------------------------------------------------------------------------
+def merge_guard(base='origin/main', head='HEAD', cwd=ROOT):
+    """Check 1: None when head holds base (the branch is up to date, so CI ran on the merge result with current main),
+    else why. Needs the base fetched (fetch-depth 0)."""
+    r = subprocess.run(['git', 'merge-base', '--is-ancestor', base, head], cwd=cwd, capture_output=True, text=True)
+    if r.returncode == 0:
+        return None
+    if r.returncode == 1:
+        return ('%s is not in %s: main moved since the branch was made; merge main into the branch (or update it in the PR) '
+                'and let CI run on that merge result (docs/MAINTAIN.md "Merge rule")' % (base, head))
+    return 'git merge-base failed (%s): fetch the base first (fetch-depth: 0)' % (r.stderr.strip()[:120])
+
+
+def workflow_problems(text):
+    """The workflow holds checks 1 and 7: a merge-guard job (pull_request and merge_group, runs this guard) and a
+    windows-latest job running doccheck, learncheck and one rebuild."""
+    bad = []
+    if 'merge_group' not in text:
+        bad.append('checks.yml has no merge_group trigger (a merge queue runs CI on the merge result)')
+    if not re.search(r'(?m)^  merge-guard:', text) or 'loopcheck merge-guard' not in text:
+        bad.append('checks.yml has no merge-guard job running `python -m nexclash.loopcheck merge-guard`')
+    m = re.search(r'(?ms)^  windows:\n(.*?)(?=^  \S|\Z)', text)
+    if not m or 'windows-latest' not in m.group(1):
+        bad.append('checks.yml has no windows-latest job')
+    else:
+        for need in ('doccheck.py', 'learncheck.py', 'asm2profile.py'):
+            if need not in m.group(1):
+                bad.append('the windows job does not run %s' % need)
+    return bad
+
+
+# --- known open --------------------------------------------------------------------------------------------------------
+def known_open(path=OPEN_FILE):
+    return json.load(open(path, encoding='utf-8')) if os.path.exists(path) else {}
+
+
+def shrink_only(kind, found, known):
+    """-> problems: a found offender not in the known list fails; a listed one no longer found must leave the list."""
+    found, known = set(found), set(known)
+    return (['%s: %s (new; fix it, docs/loop_open.json lists only what main had)' % (kind, x) for x in sorted(found - known)] +
+            ['%s: %s is fixed: take it out of docs/loop_open.json' % (kind, x) for x in sorted(known - found)])
+
+
+def rules(root=ROOT):
+    """The CI part: no game data, no jattree access. -> (lines, problems)."""
+    lines, bad = [], []
+    ko = known_open(os.path.join(root, 'docs', 'loop_open.json'))
+    tp = tape_problems(root)
+    bad += shrink_only('tape start without delivery_tests', tp, ko.get('tape_delivery', []))
+    lines.append('%-4s loop: tape-start engines with delivery_tests (%d known open: %s)' % (
+        'OK' if not bad else 'FAIL', len(tp), ', '.join(tp) or 'none'))
+    sf = os.path.join(root, 'docs', 'nxc_shipped.json')
+    if os.path.exists(sf):
+        sh = json.load(open(sf, encoding='utf-8')).get('patches', [])
+        m, o, f, st = parity(sh, main_builds())
+        pb = ['parity: %s: %s' % x for x in f] + ['parity: %s matches main now: take its open_pr / known note out (shrink-only)' % x for x in st]
+        bad += pb
+        lines.append('%-4s loop: shipped patches = main builds: %d match, %d known open (not on main), %d new mismatch(es), %d stale note(s)' % (
+            'OK' if not pb else 'FAIL', len(m), len(o), len(f), len(st)))
+    else:
+        bad.append('parity: docs/nxc_shipped.json is missing (UNPROVEN, never a pass)')
+    wf = os.path.join(root, '.github', 'workflows', 'checks.yml')
+    wb = workflow_problems(open(wf, encoding='utf-8').read()) if os.path.exists(wf) else ['no .github/workflows/checks.yml']
+    bad += wb
+    lines.append('%-4s loop: workflow merge guard + windows job' % ('OK' if not wb else 'FAIL'))
+    return lines, bad
+
+
+# --- selfcheck -------------------------------------------------------------------------------------------------------
+def _mem(code):
+    """64K memory: code {addr: bytes}."""
+    m = bytearray(0x10000)
+    for a, b in code.items():
+        m[a:a + len(b)] = b
+    return m
+
+
+def selfcheck():
+    """Each check FAILS on a planted fault and PASSES on a clean case. -> failures"""
+    bad = []
+    want = lambda ok, why: None if ok else bad.append(why)
+    # 2 coverage: a run executes 0x8000-0x8007 (CALL NZ,0x9000; RET); 0x9000 (LD HL,0x4000; LD (HL),A; RET) never ran
+    m = _mem({0x8000: bytes([0x3E, 0x01, 0xC4, 0x00, 0x90, 0xCD, 0x10, 0x90, 0xC9]), 0x9000: bytes([0x21, 0x00, 0x40, 0x77, 0xC9]),
+              0x9010: bytes([0x21, 0x00, 0x80, 0xC9])})
+    c = coverage(m, [[[0x8000, 0x8008], [0x9010, 0x9013]]])
+    want([x['at'] for x in c['unproven']] == [0x9000] and c['status'].startswith('UNPROVEN 1'), 'coverage: a never-run screen writer is not UNPROVEN: %s' % c)
+    c = coverage(m, [[[0x8000, 0x8008], [0x9000, 0x9004], [0x9010, 0x9013]]])
+    want(not c['unproven'] and c['status'].startswith('covered'), 'coverage: a covered writer is reported: %s' % c)
+    c = coverage(m, [], pc=0x8000)
+    want(c['status'].startswith('UNPROVEN: no run data') and [x['at'] for x in c['unproven']] == [0x9000],
+         'coverage: no run data does not say UNPROVEN with the static reach: %s' % c)
+    c = coverage(m, [])
+    want(c['status'].startswith('UNPROVEN') and 'nothing' in c['status'], 'coverage: no data passed: %s' % c)
+    w = coverage(_mem({0x8000: bytes([0xC2, 0x06, 0x80, 0xC9, 0, 0, 0xCD, 0x20, 0x90, 0xC9]),     # JP NZ,8006 never taken
+                       0x9020: bytes([0xC9])}), [[[0x8000, 0x8003], [0x9020, 0x9020]]], writers={0x9020})
+    want([x['kind'] for x in w['unproven']] == ['caller'], 'coverage: a never-run CALL to a known writer is not UNPROVEN: %s' % w)
+    want(any('UNPROVEN' in l for l in coverage_lines(coverage(m, []))), 'coverage lines hide the no-data case')
+    # 3 hook span: LD E,0 (2 bytes) at 0xA277, entry 0xA279 called from 0x762B; the hook JP at A277 covers A279
+    orig = _mem({0x7620: bytes([0xCD, 0x79, 0xA2, 0xC9]), 0x7000: bytes([0xCD, 0x77, 0xA2, 0xCD, 0x20, 0x76, 0xC9]),
+                 0xA277: bytes([0x1E, 0x00, 0x73, 0x23, 0x0B, 0x78, 0xB1, 0x20, 0xF9, 0xC9])})
+    bad_b = bytearray(orig)
+    bad_b[0xA277:0xA27A] = bytes([0xC3, 0x00, 0xE0])                 # the faulty site (A277)
+    good = bytearray(orig)
+    good[0xA279:0xA27C] = bytes([0xC3, 0x00, 0xE0])                  # the fixed site (A279)
+    h = hookspan(orig, bad_b, pc=0x7000)
+    want(h['fail'] and '0xA279' in h['fail'][0], 'hookspan: a call target inside the displaced bytes passed: %s' % h)
+    h = hookspan(orig, good, pc=0x7000)
+    want(not h['fail'] and h['status'].startswith('clean'), 'hookspan: the clean site (loop head = hook start) failed: %s' % h)
+    h = hookspan(orig, good, pc=0x7000, entries=[0xA27A])
+    want(h['fail'] and 'sites entry' in h['fail'][0], 'hookspan: a sites entry inside the span passed: %s' % h)
+    h = hookspan(orig, orig, pc=0x7000)
+    want(h['status'].startswith('UNPROVEN'), 'hookspan: no hook found passed: %s' % h)
+    lone = _mem({0x7000: bytes([0xCD, 0x77, 0xA2, 0xC9]), 0xA277: orig[0xA277:0xA281]})   # only the loop's own JR re-enters
+    h = hookspan(lone, bytearray(lone[:0xA277]) + bytes([0xC3, 0x00, 0xE0]) + lone[0xA27A:], pc=0x7000)
+    want(not h['fail'] and h['unproven'], 'hookspan: the loop the hook replaces failed, or went unlisted: %s' % h)
+    # 5 tape starts
+    src_bad = "def tape_start(z80, path):\n    pass\n"
+    src_ok = "def tape_start(z80, path):\n    pass\ndef delivery_tests(start, tapes):\n    return {}\n"
+    src_out = "def build(outputs):\n    outputs['tape'] = {'start': 'x'}\n"
+    want(tape_facts(src_bad) == (True, False) and tape_facts(src_ok) == (True, True) and tape_facts(src_out) == (True, False)
+         and tape_facts("x = 1\n") == (False, False), 'tape: the facts are wrong')
+    with tempfile.TemporaryDirectory() as t:
+        os.makedirs(os.path.join(t, 'nexclash'))
+        for n, s in (('ga', src_bad), ('gb', src_out), ('gb_tape', src_ok), ('gc', src_ok)):
+            open(os.path.join(t, 'nexclash', n + '.py'), 'w').write(s)
+        recs = [{'name': 'gb', 'engine': 'gb', 'own_modules': ['gb', 'gb_tape']}]
+        want(tape_problems(t, recs) == ['ga'], 'tape: offenders %s, want only ga' % tape_problems(t, recs))
+    want(shrink_only('k', ['a'], ['a']) == [] and len(shrink_only('k', ['a', 'b'], ['a'])) == 1 and
+         'fixed' in shrink_only('k', [], ['a'])[0], 'shrink-only list rules')
+    # 4 parity
+    builds = {'aa': 'game_a'}
+    sh = [{'patch': 'A/A.nxc', 'nex_md5': 'aa'}, {'patch': 'B/B.nxc', 'nex_md5': 'bb'}, {'patch': 'C/C.nxc', 'nex_md5': 'cc', 'open_pr': '#9'},
+          {'patch': 'D/D.nxc', 'nex_md5': 'aa', 'known': 'x'}]
+    mt, op, fl, st = parity(sh, builds)
+    want(list(mt) == ['A/A.nxc', 'D/D.nxc'] and [x[0] for x in fl] == ['B/B.nxc'] and [x[0] for x in op] == ['C/C.nxc'] and st == ['D/D.nxc'],
+         'parity: %s %s %s %s' % (mt, op, fl, st))
+    want(not parity([sh[0]], builds)[2], 'parity: a clean shipped patch failed')
+    # 6 release hygiene (a made-up target block text, the reader stubbed)
+    from . import nxc
+    keep = nxc.targets
+    try:
+        nxc.targets = lambda d: [{'file': 'G.z80', 'files': [('G.z80', 1, 1)], 'text': b'file=G.z80\n'}]
+        r = release_problems(b'', 'G' * 200, 'G.nxc')
+        want(any('characters' in x for x in r) and any('where the target' in x for x in r), 'release: long path / no source passed: %s' % r)
+        want(not release_problems(b'', 'G', 'G.nxc', nfo='  Source      ZXDB\n'), 'release: a clean patch failed')
+        nxc.targets = lambda d: [{'file': 'G.z80', 'files': [('G.z80', 1, 1)], 'text': b'file=G.z80\nzxdb_entry=1234\n'}]
+        want(not release_problems(b'', 'G', 'G.nxc'), 'release: a ZXDB entry in the target did not pass')
+    finally:
+        nxc.targets = keep
+    # 1 merge guard on a made-up repository, 7 the workflow text
+    with tempfile.TemporaryDirectory() as t:
+        g = lambda *a: subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false'] + list(a),
+                                      cwd=t, capture_output=True, text=True)
+        g('init', '-q', '-b', 'main')
+        g('commit', '-q', '--allow-empty', '-m', 'a')
+        g('switch', '-q', '-c', 'pr')
+        g('commit', '-q', '--allow-empty', '-m', 'b')
+        want(merge_guard('main', 'pr', t) is None, 'merge guard: an up-to-date branch failed')
+        g('switch', '-q', 'main')
+        g('commit', '-q', '--allow-empty', '-m', 'c')
+        want(merge_guard('main', 'pr', t) and 'main moved' in merge_guard('main', 'pr', t), 'merge guard: a branch behind main passed')
+    good_wf = ('on:\n  pull_request:\n  merge_group:\njobs:\n  merge-guard:\n    steps:\n      - run: python -m nexclash.loopcheck merge-guard\n'
+               '  windows:\n    runs-on: windows-latest\n    steps:\n      - run: python tools/doccheck.py && python tools/learncheck.py'
+               ' && python tools/asm2profile.py --check x\n')
+    want(not workflow_problems(good_wf), 'workflow: a good workflow failed: %s' % workflow_problems(good_wf))
+    want(len(workflow_problems(good_wf.replace('merge_group', 'x').replace('windows-latest', 'ubuntu-latest'))) == 2,
+         'workflow: a missing merge queue / windows job passed')
+    return bad
+
+
+# --- command line ----------------------------------------------------------------------------------------------------
+def _executed(paths):
+    lists, js = [], []
+    for p in paths or []:
+        d = json.load(open(p, encoding='utf-8'))
+        js.append(d)
+        lists.append(d.get('executed') or [])
+    return lists, js
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ['--selfcheck']:
+        b = selfcheck()
+        print('\n'.join(b) or 'loopcheck selfcheck: OK (7 checks: planted faults fail, clean cases pass)')
+        return 1 if b else 0
+    ap = argparse.ArgumentParser(prog='python -m nexclash.loopcheck', description=__doc__.split('\n')[0])
+    sp = ap.add_subparsers(dest='cmd', required=True)
+    c = sp.add_parser('coverage')
+    c.add_argument('snapshot')
+    c.add_argument('--executed', action='append', help='survey.json of a run (repeat: the union)')
+    h = sp.add_parser('hookspan')
+    h.add_argument('snapshot')
+    h.add_argument('nex')
+    h.add_argument('--executed', action='append')
+    h.add_argument('--sites', help='engine name: its sites table entries are known entry points')
+    p = sp.add_parser('parity')
+    p.add_argument('--nxc', help='a checkout of jattree/nxc (read-only)')
+    p.add_argument('--write', action='store_true')
+    sp.add_parser('tape')
+    r = sp.add_parser('release')
+    r.add_argument('patch', nargs='?')
+    r.add_argument('--folder')
+    r.add_argument('--nxc')
+    g = sp.add_parser('merge-guard')
+    g.add_argument('--base', default='origin/main')
+    g.add_argument('--head', default='HEAD')
+    sp.add_parser('rules')
+    a = ap.parse_args(argv)
+    if a.cmd == 'coverage':
+        mem, is128, top, pc = _ram_of_snapshot(a.snapshot)
+        lists, js = _executed(a.executed)
+        print('\n'.join(coverage_lines(coverage(mem, lists, is128, top, writer_entries(js), pc, [os.path.basename(x) for x in a.executed or []]))))
+        return 0
+    if a.cmd == 'hookspan':
+        mem, is128, top, pc = _ram_of_snapshot(a.snapshot)
+        pat, skip = _ram_of_nex(a.nex, top)
+        lists, _ = _executed(a.executed)
+        res = hookspan(mem, pat, lists, is128, top, site_entries(a.sites) if a.sites else [], pc, skip)
+        print('HOOKSPAN %s: %s' % (os.path.basename(a.nex), res['status']))
+        for x in res['fail']:
+            print('  FAIL ' + x)
+        for x in res['unproven'][:12]:
+            print('  UNPROVEN ' + x)
+        return 1 if res['fail'] else 0
+    if a.cmd == 'parity':
+        sh = write_shipped(a.nxc) if a.nxc and a.write else shipped_from(a.nxc) if a.nxc else \
+            json.load(open(SHIPPED_FILE, encoding='utf-8')).get('patches', [])
+        m, o, f, st = parity(sh, main_builds())
+        print('PARITY: %d shipped, %d = a main build, %d known open, %d mismatch(es), %d stale note(s)' % (len(sh), len(m), len(o), len(f), len(st)))
+        for x in f + o:
+            print('  %s: %s' % x)
+        return 1 if f or st else 0
+    if a.cmd == 'tape':
+        tp = tape_problems()
+        print('\n'.join('tape start without delivery_tests: nexclash/%s.py' % x for x in tp) or 'tape: every tape-start engine has delivery_tests')
+        return 1 if tp else 0
+    if a.cmd == 'release':
+        res = release_scan(a.nxc) if a.nxc else {a.patch: release_problems(open(a.patch, 'rb').read(), a.folder or
+                                                                          os.path.splitext(os.path.basename(a.patch))[0], os.path.basename(a.patch))}
+        res = {k: v for k, v in res.items() if v}
+        for k, v in sorted(res.items()):
+            print('%s: %s' % (k, '; '.join(v)))
+        print('RELEASE: %d patch(es) with a problem' % len(res))
+        return 1 if res else 0
+    if a.cmd == 'merge-guard':
+        why = merge_guard(a.base, a.head)
+        print(why or 'merge guard: %s holds %s (CI runs on the merge result with current main)' % (a.head, a.base))
+        return 1 if why else 0
+    if a.cmd == 'rules':
+        lines, b = rules()
+        print('\n'.join(lines + b))
+        return 1 if b else 0
+    return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main())
