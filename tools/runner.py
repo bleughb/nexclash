@@ -4897,6 +4897,19 @@ def selfcheck_bulk():
         want('UNPARKED' not in b1_.getvalue() and 'UNPARKED A1' in b2_.getvalue(),
              'A176: a words park did not hold while the words park, or held after they were reworded: %r' % b2_.getvalue()[:200])
         save(rd, dict(load(rd), parked=None, question=None, rescan=None))
+        # a park the old scan made on the `- Figure outline:` line BULK.md asks for: the next `check` clears it with no owner
+        # words (H5 fault 2026-12-21); an outline the notes say the game has, with no standing answer, still holds the park
+        figpark = 'question for the owner at A1: outlines: the notes say "outline" (in: - Figure outline: mask: ...)'
+        fig = (plan % 'none').replace('- Design asks', '- Figure outline: mask: the mask gives the paper-colour surround\n- Design asks')
+        for said, clears in (('one plotter', True), ('one plotter drawing an outline round each figure', False)):
+            open(notes, 'w', encoding='utf-8').write(fig.replace('one plotter', said))
+            save(rd, dict(load(rd), parked=figpark, question=True, rescan=True))
+            b4_ = io.StringIO()
+            with contextlib.redirect_stdout(b4_):
+                main(['-d', rd, 'check'], stages=rescan)
+            want(('UNPARKED A1' in b4_.getvalue()) == clears and (load(rd)['parked'] == figpark) != clears,   # cleared: the planted step runs
+                 'a Figure outline park (%s) was %s: %r' % (said, 'held' if clears else 'cleared', b4_.getvalue()[:200]))
+        save(rd, dict(load(rd), parked=None, question=None, rescan=None))
         open(notes, 'w', encoding='utf-8').write(plan % 'colour differs')
         # A191: a bulk pace park from before the pace-fix rule is cleared by `check` itself, with the speed revisit line
         save(rd, dict(load(rd), parked='question for the owner at A1: look: pace ratio 0.90 below the threshold 0.95', question=True))
