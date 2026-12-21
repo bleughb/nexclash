@@ -5715,7 +5715,8 @@ def selfcheck_precheck():
         json.dump(rec, open(recp, 'w'))
         # the fakes: every step passes unless a test changes it
         scr = bulkmode._inked(bytes(6144) + bytes([0x38]) * 700 + bytes([0x17]) * 68, 1, 1, 2, 2)
-        red = {(x, y): ((205, 205, 205) if x in (10, 19) or y in (10, 19) else (205, 0, 0)) for x in range(10, 20) for y in range(10, 20)}
+        red = {(x, y): ((205, 205, 205) if x in (10, 19) or y in (10, 19) else (205, 0, 0)) for x in range(10, 20) for y in range(10, 20)
+               if not (x in (10, 19) and y in (10, 19))}       # a 1-pixel 4-neighbour surround: no corner pixels (owner 2026-12-22)
         good = [{'frame': f, 'before_scr': scr, 'before_pic': looksbs.ula_picture(scr), 'after_scr': scr, 'passes': 40,
                  'after_pic': looksbs.draw_layer(looksbs.ula_picture(scr), red), 'layer': red} for f in (300, 600)]
         empty = [dict(g, after_pic=looksbs.ula_picture(scr), layer={}, frame=f) for g, f in zip(good, (300, 600))]
