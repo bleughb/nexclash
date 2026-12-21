@@ -1,0 +1,25 @@
+{
+ "id": "lesson.r-delta-nested-hooks",
+ "kind": "pitfall",
+ "claim": "A wrapper's R constant depends on every hook nested inside it: fix the nested hooks' R deltas first, then measure the wrapper's.",
+ "evidence": [
+  {
+   "game": "games/rebelstar.md",
+   "text": "Moving Rebelstar's unit-hook R reading one instruction earlier put each redraw's R off by 121 (one per nested unit hook), not by 1; with the unit hook's delta fixed, one measurement set the redraw wrapper's.",
+   "quote": "off by 121",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "R",
+  "preserve-r",
+  "R delta",
+  "nested hook",
+  "wrapper",
+  "RFIX"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.7"
+}

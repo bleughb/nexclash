@@ -3,7 +3,7 @@
 `python tools/stage_close.py --dry-run <game>` lists what still breaks the format rules. Lessons: tag first, then failed: / worked: / process: (docs/LEARNING_CAPTURE.md); retries logged with design-change or wrong-hook-site need a "## Design changes" section. Delete this comment. -->
 
 ## Next session
-Stage: A1 (the design) closes with this check: units become sprites over their unchanged tiles, the view redraw at 28 MHz padded to the original pace, and the NXC option `Faster computer turns` (off by default); B1 (hooks) is next. Inputs: Rebelstar - 1 Player (1986)(Firebird).z80 sha256 8d69b76d3423, no recording (the machine played), 6001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
+Stage: B1 (hooks) built: units shown as sprites over their unchanged tiles (unit hook 0x779C, char hook 0x82F2, clear hook 0x7596), the two view redraws at 28 MHz padded to the original's time, and the option build `Faster computer turns` (pause 0x8587, computer turn 0x6415, sound 0xA70F). B2 (pace on the machine recording, then the Next) is next. Inputs: Rebelstar - 1 Player (1986)(Firebird).z80 sha256 8d69b76d3423, the machine recording (6001 frames, played by the machine). Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
 ## Snapshot and start (0b)
 48K; PC 7997 (0x1F3D); IM 1, EI, I = 0x3F; up to 16 bytes below the interrupted SP; border 0. Plain: Rebelstar - 1 Player (1986)(Firebird).nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -11,8 +11,8 @@ Stage: A1 (the design) closes with this check: units become sprites over their u
 
 ## Suitability and coverage (stage 0)
 Moving figures: likely (survey: pixel memory redrawn in 73% of the seconds analysed). GATE: CHECK, 2 open CALL sites (both to the rectangle filler 30102, a full-screen clear that ran once). Gameplay reached: yes, the preview shows the map view with units, the info panel and the unit screens (MAP/OBJECT/UNIT menu, an info panel with morale, stamina, action points, a fire-mode view).
-- Open call 30047 -> 30102 (0x755F -> 0x7596): none. the survey reads rectangle filler from a code signature (read the code), 6144 pixel / 768 attribute bytes; machine search: 1000990 frames explored from 5 start(s) (the snapshot; machine.rzx frame 4046; machine.rzx frame 5246; machine.rzx frame 5521; machine.rzx frame 5999); nearest code run: 2 bytes away at 30045 (0x755D); prompts answered: 149. Disposition: not yet (stage B1)
-- Open call 30078 -> 30102 (0x757E -> 0x7596): none. the survey reads rectangle filler from a code signature (read the code), 6144 pixel / 768 attribute bytes; machine search: 1000990 frames explored from 5 start(s) (the snapshot; machine.rzx frame 4046; machine.rzx frame 5246; machine.rzx frame 5521; machine.rzx frame 5999); nearest code run: 1 bytes away at 30077 (0x757D); prompts answered: 149. Disposition: not yet (stage B1)
+- Open call 30047 -> 30102 (0x755F -> 0x7596): none. the survey reads rectangle filler from a code signature (read the code), 6144 pixel / 768 attribute bytes; machine search: 1000990 frames explored from 5 start(s) (the snapshot; machine.rzx frame 4046; machine.rzx frame 5246; machine.rzx frame 5521; machine.rzx frame 5999); nearest code run: 2 bytes away at 30045 (0x755D); prompts answered: 149. Disposition: entry: the hook is the clear routine's own first instruction (0x7596 LD HL,0x4000 -> JP v_clr: every sprite hidden, then the displaced load and JP 0x7599), so every caller reaches it; the routine takes no arguments (0x7596 LD HL / 0x7599 LD DE / 0x759C LD BC set all it uses), the caller passes only its return address; unit case "clear hook" with every sprite shown, at all four CPU speeds
+- Open call 30078 -> 30102 (0x757E -> 0x7596): none. the survey reads rectangle filler from a code signature (read the code), 6144 pixel / 768 attribute bytes; machine search: 1000990 frames explored from 5 start(s) (the snapshot; machine.rzx frame 4046; machine.rzx frame 5246; machine.rzx frame 5521; machine.rzx frame 5999); nearest code run: 1 bytes away at 30077 (0x757D); prompts answered: 149. Disposition: entry: the hook is the clear routine's own first instruction (0x7596 LD HL,0x4000 -> JP v_clr: every sprite hidden, then the displaced load and JP 0x7599), so every caller reaches it; the routine takes no arguments (0x7596 LD HL / 0x7599 LD DE / 0x759C LD BC set all it uses), the caller passes only its return address; unit case "clear hook" with every sprite shown, at all four CPU speeds
 - Machine-played calls: 21 (recording: machine.rzx, played_by machine; listed in survey/open_calls.json; a person's recording upgrades them)
 - Gameplay reached: yes, the preview shows the map view with units, the info panel and unit screens (not a title screen).
 - Decision: suitable (no recording: the owner said there would be none; the machine played 6001 frames, 29 rooms seen)
@@ -51,6 +51,9 @@ Moving figures: likely (survey: pixel memory redrawn in 73% of the seconds analy
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 
 ## Lessons
+- [kb lesson.pace-window-needs-tick: evidence added] failed: the first redraw pad compared the video line with the start line only at the end; the 28 MHz redraw with 121 unit hooks and 484 char hooks inside it took 322 lines (more than a 312-line frame), so the wait saw 10 lines passed and waited one frame too long (441,029 T for an original 370,735 T). Sign: the patched time exactly one frame (70,000 T) over the original. Disposition: the redraw wrapper keeps the last line read and the lines passed in its own stack frame, the unit hook (called by the redraw 121 times, its return address and the wrapper's under it checked) adds the lines passed since; the wait counts on from there. Patched redraw now 371,169 T for 370,735 T. Interrupts are off for the whole round, so FRAMES gives no frame count.
+- [kb lesson.r-delta-nested-hooks] failed: moving the unit hook's R reading by one instruction put every redraw's R off by 121 (one per nested unit hook), not by 1. Sign: an R miss in the wrapper that changes with a nested hook's edit. Disposition: measure the nested hooks' deltas first, then the wrapper's (the verifier names the delta to add per hook kind).
+- [none: the rest of B1 used the shared wrapper and RFIX forms] worked: stateless alt ROM hooks only (no RAM page): sprite k = 11 row + column is the state; patterns built once from the game's own graphics (0xEB2F, 49 x 32 bytes; no code writes them).
 - [none: nothing failed at A0: the machine reached gameplay on the first attempt, no key was needed from the owner] failed: none.
 - [none: no new technique this stage] worked: none.
 - [none: nothing failed at A1: the design rests on byte-checked facts (computer-turn flag 0x8C5D, pause 0x8587, RNG R reads)] failed: none (A1).
@@ -61,7 +64,8 @@ Moving figures: likely (survey: pixel memory redrawn in 73% of the seconds analy
 - retries: [none: no attempts lost; one counted attempt]
 - environment: [none: the machine record and survey took about 10 minutes, then the check ran past the 600 s tool limit and was moved to the background]
 - hand-rolled: [none: runner dis and refs only; at A1 two short read-only Python looks at the tile tables 0xD2F0 / 0xD5F0 through simrun.addr_view]
-- scratch: [none: no scratch scripts]
+- B1: the runner's B1 passes the machine recording as --rzx when the run has no human recording (good); hlib_pace was not used: its debt carry needs a RAM byte and the hooks have none (stateless alt ROM), so the hooks have their own wait on the video line
+- scratch: short scratch scripts for the R deltas and the redraw time (verify / _case on captured states), all folded into nexclash/rebelstar.py's verify and unit_tests
 
 ## Technique use
 - [none: no card or probe used this stage]
@@ -72,3 +76,4 @@ Moving figures: likely (survey: pixel memory redrawn in 73% of the seconds analy
 ## Stage log
 - 2026-12-21 stage 0 (intake: survey, gate, notes).
 - 2026-12-21 stage A1 (design: units as sprites over unchanged tiles, padded 28 MHz view redraw, NXC option Faster computer turns off by default; bulk, standing answers).
+- 2026-12-21 stage B1 (hooks: unit, char, clear, padded redraws; option build Faster computer turns; verifier, unit cases, negatives).
