@@ -7,7 +7,8 @@ never compared. This tester needs no recording: the snapshot and the game's own 
 
 1. Lockstep. The original runs from the snapshot in the simulator (its own clock: interrupts every 69,888 T, HALT sleeps; keys
    held as pacerun presses them). Each frame's interrupt is a game point: (PC, times that PC ran since the last point). The build
-   (the .nex booted to the snapshot's PC, pacerun.converted_sim) runs locked to those points: it takes each interrupt when its
+   (the .nex booted to the snapshot's PC, pacerun.converted_sim; a build whose start-up hands over elsewhere: start_sides,
+   its own start snapshot beside it or meet() at its first game instruction) runs locked to those points: it takes each interrupt when its
    game code reaches the same point, never on its own clock, and its game code reads the original's port values in order. So
    both run the same game, however long the hooks take. A frame end inside a hooked routine (a site: a build byte the original
    runs) waits for the routine's return in both. After each interrupt routine returns, the VISIBLE pictures are compared.
@@ -531,6 +532,137 @@ def build_side(nex, snap):
     sim.set_tracer(side.ports)
     side.cyc = snap.tstates % FRAME_T
     return side
+
+
+MEET_STEPS = 3_000_000      # build instructions from its start-up hand-off to its first game instruction
+MEET_FRAMES = 3000          # original frames to reach that instruction
+MEET_TAP = (50, 25, 4, 'SPACE')   # a key wait on the way (BASIC's PAUSE 0, a press-a-key loop): from frame 50, every 25, 4 held
+_Start = collections.namedtuple('_Start', 'pc tstates')
+
+
+def _advance(side, until, steps=None, frames=None, keys=None):
+    """Run one side on its own clock (an interrupt each FRAME_T T when enabled, a HALT sleeps to it) until until(pc).
+    keys: (pacerun.Ports, frame -> keys held). -> True when reached."""
+    R, mem, ops = side.R, side.mem, side.sim.opcodes
+    n = f = 0
+    while not until(R[24]):
+        if (steps is not None and n >= steps) or (frames is not None and f >= frames):
+            return False
+        pc = R[24]
+        if mem[pc] == 0x76 and R[26]:
+            side.cyc = side.next_int
+            R[24] = (pc + 1) % 65536
+        else:
+            t0 = R[25]
+            ops[mem[pc]]()
+            side.cyc += R[25] - t0
+        n += 1
+        if side.cyc >= side.next_int:
+            side.next_int += FRAME_T
+            f += 1
+            if keys is not None:
+                keys[0].hold(keys[1](f))
+            if R[26]:
+                take_int(R, mem)
+    return True
+
+
+def meet(o, b, again=None, steps=MEET_STEPS, frames=MEET_FRAMES):
+    """Both sides at one game instruction, for a build whose start-up does not hand over at the snapshot's PC (its
+    resume code enters the game elsewhere: the snapshot waits in the ROM's PAUSE or its interrupt routine, or is still
+    unpacking the game the build holds unpacked). The build runs from its hand-off, each game-memory address it reaches
+    kept with its 4 code bytes, until one whose bytes are the original's already; the original then runs (MEET_TAP
+    pressing a key) to the first of those addresses that holds the same bytes, and the build, again() if it went past,
+    to its first arrival there. -> (build side, address, original frames run)."""
+    from . import pacerun
+    first = {}
+
+    def visit(pc):
+        if pc >= GAME and pc not in first:
+            first[pc] = code = bytes(b.peek(pc + i) for i in range(4))
+            return all(o.peek(pc + i) == code[i] for i in range(4))
+        return False
+    b.game = lambda pc: False                    # BuildPorts: no game point yet, every read from the Next model
+    hand = b.R[24]
+    _advance(b, visit, steps=steps)
+    if not first:
+        raise RuntimeError('start not met: the build ran %d instructions from its hand-off 0x%04X, none in game memory'
+                           % (steps, hand))
+    start, every, held, key = MEET_TAP
+    ports = pacerun.Ports(getattr(o, 'inner', None), [], lambda: o.cyc // 8 % FRAME_T)
+    o.sim.set_tracer(ports)
+    f0 = o.next_int
+    same = lambda pc: pc in first and all(o.peek(pc + i) == first[pc][i] for i in range(4))   # noqa: E731
+    if not _advance(o, same, frames=frames,
+                    keys=(ports, lambda f: [key] if f >= start and (f - start) % every < held else [])):
+        raise RuntimeError('start not met: the original reached none of the %d game addresses the build ran from its '
+                           'hand-off 0x%04X in %d frames' % (len(first), hand, frames))
+    at = o.R[24]
+    if b.R[24] != at:
+        if again is None:
+            raise RuntimeError('start not met: the build went past 0x%04X' % at)
+        b = again()
+        b.game = lambda pc: False
+        if not _advance(b, lambda pc: pc == at, steps=steps):
+            raise RuntimeError('start not met: the build did not come back to 0x%04X' % at)
+    b.cyc, b.next_int = o.cyc, o.next_int
+    return b, at, (o.next_int - f0) // FRAME_T
+
+
+def start_snapshots(z80, nex, pc):
+    """Snapshots beside the build or the original whose PC is the build's start: the derived start an engine converts
+    (NAME_start.z80, NAME_entry.z80, an RZX start) instead of the record's snapshot."""
+    import glob
+    from . import z80tonex as zt
+    out = []
+    for d in sorted({os.path.dirname(os.path.abspath(nex)), os.path.dirname(os.path.abspath(z80))}):
+        for z in sorted(glob.glob(os.path.join(d, '*.z80'))):
+            if os.path.abspath(z) == os.path.abspath(z80) or z in out:
+                continue
+            try:
+                if zt.Z80Snapshot(z).pc == pc:
+                    out.append(z)
+            except Exception:           # noqa: BLE001 - a file that is not a snapshot is not one
+                continue
+    return out
+
+
+def start_sides(z80, nex, cache=None):
+    """The two sides at the same game state. A build that hands over at the snapshot's PC: booted to it. Else the build's
+    own start snapshot beside it (start_snapshots; several: the most like the booted build), else meet(). cache (a dict
+    kept across calls: pick_start's trials): a met start is made once. -> (original, build, note or None)."""
+    from . import nextboot
+    if cache and 'o' in cache:
+        o, _ = original(cache['z80'])
+        b = build_side(nex, _Start(cache['hand'], 0))
+        o.restore(cache['o'])
+        b.restore(cache['b'])
+        return o, b, cache['note']
+    o, snap = original(z80)
+    try:
+        hand = nextboot.tail_of(nex)[0]
+    except ValueError:
+        hand = None
+    if hand is None or hand == snap.pc:
+        return o, build_side(nex, snap), None
+    cands = start_snapshots(z80, nex, hand)
+    if cands:
+        b = build_side(nex, _Start(hand, snap.tstates))
+        if len(cands) > 1:
+            from . import z80tonex as zt
+            near = lambda z: sum(zt.Z80Snapshot(z).read(a) == b.peek(a) for a in range(SCREEN_END, 0x10000))   # noqa: E731
+            cands.sort(key=near, reverse=True)
+        given = snap.pc
+        o, snap = original(cands[0])
+        return o, build_side(nex, snap), 'original from %s (its PC 0x%04X is the build\'s start; the given snapshot\'s is ' \
+            '0x%04X)' % (os.path.basename(cands[0]), hand, given)
+    again = lambda: build_side(nex, _Start(hand, snap.tstates))        # noqa: E731
+    b, at, frames = meet(o, again(), again)
+    note = 'met at 0x%04X: the build hands over at 0x%04X, the snapshot is at 0x%04X; the original ran %d frame(s) to it' % (
+        at, hand, snap.pc, frames)
+    if cache is not None:
+        cache.update(z80=z80, hand=hand, o=o.save(), b=b.save(), note=note)
+    return o, b, note
 
 
 def flat_build(mem):
@@ -1513,6 +1645,8 @@ def summary(res, limit=12):
     """Text lines: verdict, counts, faults grouped (kind, hook, input)."""
     lines = ['Hook diff : %s - %d frame(s) compared, %d site(s), %d variation(s), %.0f s' % (
         res['verdict'], res['frames'], len(res['sites']), res['variants'], res.get('seconds', 0))]
+    if res.get('start_note'):
+        lines.append('Start     : ' + res['start_note'])
     if res['not_compared']:
         lines.append('Not compared: ' + ', '.join('%s %d' % kv for kv in res['not_compared'].items()))
     if res['lost']:
@@ -1600,11 +1734,11 @@ def pick_start(z80, nex, frames, keys=None, ladder=START_LADDER):
     """The ladder's start keys, each run on the original for `frames`; none runs a hooked address: the key mash, forwards
     and backwards, each run 300 frames past its last key. -> (best start, [(start, sites reached)]). Ties keep the earlier
     (shorter) start."""
-    rows, best = [], [0, '']
+    rows, best, cache = [], [0, ''], {}
 
     def trial(st, n):
-        o, snap = original(z80)
-        run = Run(o, build_side(nex, snap), _schedule(st, keys, n))
+        o, b, _ = start_sides(z80, nex, cache)
+        run = Run(o, b, _schedule(st, keys, n))
         try:
             run.run_orig(n, [], audit=False)
         except Exception:               # noqa: BLE001 - a start that crashes the original simply loses
@@ -1629,10 +1763,11 @@ def run_files(z80, nex, frames=300, start='', keys=None, samples=3, budget=None,
         if progress:
             progress('start keys: %r (sites reached per start: %s)' % (start if len(start) < 60 else 'key mash',
                                                                          ', '.join('%r %d' % r for r in tried)))
-    o, snap = original(z80)
-    b = build_side(nex, snap)
+    o, b, note = start_sides(z80, nex)
+    if progress and note:
+        progress('start: ' + note)
     res = check(o, b, frames, _schedule(start, keys, frames), samples, budget=budget, progress=progress)
-    res['start'], res['start_tried'] = start, tried
+    res['start'], res['start_tried'], res['start_note'] = start, tried, note
     return res
 
 
@@ -1821,6 +1956,24 @@ def selfcheck(frames=240):
         bad.append('long draw loop build: %s, %d cut point(s), %d lost, %d frame(s) compared, wanted PASS with cut points '
                    'matched (%s)' % (res['verdict'], res.get('cut', 0), len(res['lost']), res['frames'],
                                      '; '.join('%s %s' % (x['kind'], x['box']) for x in res['found'][:3])))
+    # a build whose resume code enters the game at its entry while the snapshot waits for a key (the ROM's PAUSE 0):
+    # meet() finds the entry and taps the key; the fixed hook then PASSes from there
+    wait = _Asm(list(made_up_game())).org(0x6000).label('w').emit(
+        0x76, 0x3E, 0x7F, 0xDB, 0xFE, 0xE6, 0x01, 0x20, ('rel', 'w'), 0xC3, 0x00, 0x80).done()
+    o = flat_original(wait, 0x6000)
+    o.R[12], o.R[26], o.R[27] = 0xFF00, 1, 1
+    bm = made_up_build(wait)
+    bm[0xA800:0xA803] = [0xC3, 0x00, 0x80]                              # the hand-off: JP the game's entry
+    b = flat_build(bm)
+    b.R[24] = 0xA800
+    try:
+        b, at, fr = meet(o, b)
+        res = check(o, b, 160, samples=1, warm=20)
+        if at != 0x8000 or fr < MEET_TAP[0] or res['verdict'] != 'PASS' or res['lost']:
+            bad.append('start met at 0x%04X after %d frame(s), %s, %d lost: wanted 0x8000 after the key tap, PASS'
+                       % (at, fr, res['verdict'], len(res['lost'])))
+    except RuntimeError as e:
+        bad.append(str(e))
     return bad
 
 
