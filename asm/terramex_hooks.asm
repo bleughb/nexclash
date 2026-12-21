@@ -36,8 +36,6 @@ V_FORCE   EQU ST + 0x0F                         ; not-address: state: misses tha
 KEYS      EQU ST + 0x100                        ; not-address: state: 32 keys of 2 bytes (graphic, flags)
 STAMP     EQU ST + 0x140                        ; not-address: state: V_CUR at each entry's last use
 NIB       EQU ST + 0x200                        ; not-address: state: 256 x 2 bytes: (graphic nibble, mask nibble) -> 4 pixels
-FCOL      EQU ST + 0x400                        ; not-address: state: figure graphic -> palette offset
-ICOL      EQU ST + 0x500                        ; not-address: state: item graphic -> palette offset
 WG        EQU ST + 0x600                        ; not-address: state: image bytes, screen column c row r at WG + 24 c + r
 WM        EQU WG + 72                           ; not-address: state: the mask bytes, same layout
 NENT      EQU 32                                ; not-address: cache entries
@@ -139,14 +137,34 @@ place:  ld (V_X),hl
         ret
 .ok:    call lookup
         call nc,build
-        ld a,(V_F)
-        and 1
-        ld h,high FCOL
-        jr z,.c
-        ld h,high ICOL
-.c:     ld a,(V_G)
+        ld a,(V_X + 1)                          ; colour: the ink of the cell under the box's middle
+        add a,12
+        and 0xF8
         ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl                               ; 32 * cell row
+        ld a,(V_X)
+        add a,12
+        rrca
+        rrca
+        rrca
+        and 0x1F
+        or l
+        ld l,a
+        ld a,h
+        add a,high HW_ATTR
+        ld h,a
         ld a,(hl)
+        ld b,a
+        and 7
+        bit 6,b
+        jr z,.c
+        or 8
+.c:     rlca
+        rlca
+        rlca
+        rlca                                    ; palette offset in the high nibble
         ld (V_COL),a
         ld c,0                                  ; quarter q: column q and 1, row q >> 1
 .q:     ld a,(V_NEW)

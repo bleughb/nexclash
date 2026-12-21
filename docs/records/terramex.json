@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "terramex_sprites.nex",
-   "md5": "5a6628c1ab5ba4775ed1d46d124caa99"
+   "md5": "4c009095d6b5705ce210e7823a7d0da6"
   }
  },
  "repro": [],
@@ -116,7 +116,7 @@
    "scope": "the recording",
    "evidence": "games/terramex.md#b1-build-hooks-and-a-booting-build",
    "status": "pass",
-   "build": "5a6628c1"
+   "build": "4c009095"
   }
  ]
 }

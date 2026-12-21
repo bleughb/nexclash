@@ -42,7 +42,7 @@ ALT_PAGE, ALT_BANK = 24, 12             # not-address: alt ROM image 1's 8K page
 STATE = 21                              # not-address: z80tonex.STUB_PAGE_HI, the hooks' state page (asm STATE)
 GAME_PG = 5                             # not-address: the game's page at slot 5 (asm GAME_PG)
 SLOT5 = 0xA000                          # not-address: slot 5, where the state page is mapped in a hook (asm ST)
-KEYS, STAMP, NIB, FCOL, ICOL = 0x100, 0x140, 0x200, 0x400, 0x500     # not-address: state page offsets (asm)
+KEYS, STAMP, NIB = 0x100, 0x140, 0x200     # not-address: state page offsets (asm)
 V_OLD, V_BAD, V_FORCE = 5, 7, 0x0F      # not-address: state page offsets (asm)
 NENT = 32                               # not-address: cache entries (asm NENT)
 BANK_N = hwaddr.BANK_SIZE
@@ -52,32 +52,15 @@ INTERIORS = {a + k: a for a, n in SITES_HOOK.items() for k in range(1, n)}
 PCS = {DRAW} | set(SITES_HOOK) | set(INTERIORS)
 CLIP_Y = 128                            # not-address: the sprite clip window: the buffer's 128 lines (asm setup)
 
-# Default 4 (games/terramex.md): each figure type's most common on-screen ink (ink + 8 * bright). The A1 census (15000
-# frames) by type: the explorer 0-35, creatures 81-84 / 88-103 / 36 / 44 / 153 / 154, items 0-3, 5-7, 9-14. The graphics
-# it never saw: their own most common ink of the cells under their box over the whole recording (51148 frames); a
-# graphic never seen at all takes white.
-WHITE = 7
-FIG_INK = {37: 13, 38: 13, 39: 13, 40: 13, 43: 13, 45: 7, 46: 13, 47: 13, 48: 13, 49: 13, 79: 7, 80: 7, 86: 7, 87: 7,
-           117: 7, 143: 7, 145: 13, 146: 13, 147: 13, 149: 13, 151: 13, 158: 7, 159: 13}
-FIG_INK.update({g: 7 for g in range(57, 64)})
-FIG_INK.update({g: 13 for g in range(64, 79)})
-FIG_INK.update({g: 13 for g in range(107, 111)})
-FIG_INK.update({g: 7 for g in range(111, 115)})
-FIG_INK.update({g: 13 for g in range(120, 124)})
-FIG_INK.update({g: 7 for g in list(range(0, 36)) + list(range(81, 85)) + list(range(92, 96)) + list(range(100, 104))})
-FIG_INK.update({g: 15 for g in range(88, 92)})
-FIG_INK.update({g: 13 for g in range(96, 100)})
-FIG_INK.update({g: 6 for g in (36, 44, 153, 154)})
-ITEM_INK = {0: 13, 1: 7, 2: 6, 3: 7, 5: 13, 6: 7, 7: 13, 9: 13, 10: 6, 11: 13, 12: 6, 13: 13, 14: 7,
-            4: 7, 8: 6, 16: 7, 17: 7, 18: 7, 19: 7, 20: 7, 21: 13, 22: 13, 23: 14, 24: 13, 27: 6}
+# Default 4 (games/terramex.md, B2): a figure takes the ink (and bright) of the screen cell under its box's middle at the
+# commit, the colour the original shows it in (the plotters write no attribute: a figure is drawn in its cell's ink).
+MID = 12                                # not-address: half the 24-pixel figure box
 
 
-def fig_ink(g):
-    return FIG_INK.get(g, WHITE)
-
-
-def item_ink(g):
-    return ITEM_INK.get(g, WHITE)
+def cell_ink(mem, x, y):
+    """Palette offset (ink + 8 * bright) of the attribute cell under the middle of a 24 x 24 box at (x, y)."""
+    a = mem[hwaddr.ATTR + ((y + MID) >> 3) * 32 + ((x + MID) >> 3)]
+    return (a & 7) | (8 if a & 0x40 else 0)
 
 
 def load_profile():
@@ -117,14 +100,11 @@ def nib_table():
 
 
 def page_data():
-    page = bytearray(0x600)
+    page = bytearray(0x400)
     for e in range(NENT):
         page[KEYS + 2 * e], page[KEYS + 2 * e + 1] = 0, 0xFF       # flags 0xFF: no key matches
         page[STAMP + e] = 0x80                                     # every entry old (unshown)
     page[NIB:NIB + 512] = nib_table()
-    for g in range(256):
-        page[FCOL + g] = fig_ink(g) << 4
-        page[ICOL + g] = item_ink(g) << 4
     return bytes(page)
 
 
@@ -325,10 +305,10 @@ def expected_figures(mem):
     for k in range(5):
         a = FIGS + 4 * k
         if mem[a + 2] != EMPTY:
-            out.append((mem[a], mem[a + 1], fig_ink(mem[a + 2])))
+            out.append((mem[a], mem[a + 1], cell_ink(mem, mem[a], mem[a + 1])))
     for a in ITEMS:
         if mem[a + 2] < 254:
-            out.append((mem[a] & 0xF8, mem[a + 1], item_ink(mem[a + 2])))
+            out.append((mem[a] & 0xF8, mem[a + 1], cell_ink(mem, mem[a] & 0xF8, mem[a + 1])))
     return out
 
 
