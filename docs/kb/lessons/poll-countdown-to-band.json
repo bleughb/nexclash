@@ -1,0 +1,26 @@
+{
+ "id": "lesson.poll-countdown-to-band",
+ "kind": "fact",
+ "claim": "A hook handing a frame interrupt to the game from inside a long window can poll the beam only when a cell countdown runs out, the count set from the lines left to the hand-over band, so most cells pay a decrement, not a beam read.",
+ "limit": "The cells a line must be below the slowest cell's 28 MHz time; measured on one game.",
+ "evidence": [
+  {
+   "game": "games/b_c_bill.md",
+   "text": "A countdown of cells and stores to the band before the frame interrupt (6 a line, 255 at most) replaced a poll every 8 painter cells and every decoder store; interrupts taken 1,285 against the original's 1,358 (1,241 before).",
+   "quote": "replaces a poll every 8 painter cells and every decoder store",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "poll",
+  "countdown",
+  "hand-over band",
+  "interrupt",
+  "beam read",
+  "window"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.7"
+}
