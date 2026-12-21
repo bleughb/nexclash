@@ -4631,8 +4631,8 @@ def cmd_precheck(a, stages):
             for l in ctx['report']:
                 if l.startswith(('BULK LOOK', 'LOOK ')):
                     print('  ' + l)
-            put('look', 'PASS' if got is None else 'FAIL', 'the measured checklist a-g passed (check then asks for the '
-                '`- Look moment K:` lines)' if got is None else ('%s (check would %s)' % (got, 'count it' if isinstance(got, Fault)
+            put('look', 'PASS' if got is None else 'FAIL', 'the measured checklist a-%s passed (check then asks for the '
+                '`- Look moment K:` lines)' % bulkmode.LOOK_ITEMS[-1][0] if got is None else ('%s (check would %s)' % (got, 'count it' if isinstance(got, Fault)
                                                                                       else 'not count it')))
         else:
             put('look', 'SKIP', 'single mode: the user\'s look')
