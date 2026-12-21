@@ -20,6 +20,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import sysconfig
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -205,10 +206,16 @@ def label(job, step):
     return '%s / %s' % (job['id'], name)
 
 
+def ci_order(jobs):
+    """The order the run reports in: the merge guard first, then the Linux jobs, the Windows jobs last (file order
+    within each). CI starts them all at once; here the Windows job mostly repeats the doccheck job's commands."""
+    return sorted(jobs, key=lambda j: (0 if j['id'] == 'merge-guard' else 2 if 'windows' in j['runs-on'] else 1))
+
+
 def plan(jobs, have=_have):
     """-> [(label, command or None, skip reason or None)] in CI order, a repeated command list marked."""
     out, seen = [], {}
-    for j in jobs:
+    for j in ci_order(jobs):
         for s in j['steps']:
             why = skip_reason(s, jobs, have)
             cmd = s.get('run') if why is None else None
@@ -224,9 +231,15 @@ def plan(jobs, have=_have):
 
 
 def env():
+    """This interpreter first on PATH, with its scripts folders (a `pip install --user` tool such as ruff is found)."""
     e = dict(os.environ)
     here = os.path.dirname(sys.executable)
-    e['PATH'] = os.pathsep.join([here, os.path.join(here, 'Scripts'), e.get('PATH', '')])
+    extra = [here, os.path.join(here, 'Scripts'), sysconfig.get_path('scripts')]
+    try:
+        extra.append(sysconfig.get_path('scripts', '%s_user' % os.name))
+    except KeyError:
+        pass
+    e['PATH'] = os.pathsep.join(extra + [e.get('PATH', '')])
     return e
 
 
@@ -353,12 +366,26 @@ def selfcheck():
         want(skipped == 5, 'skipped: %d' % skipped)
         want(text.count('SKIPPED') == 5 and 'planted failure' in text, 'report: %s' % text)
         want(all(ln.split()[0] in ('PASS', 'FAIL', 'SKIPPED') for ln in said if not ln.startswith(' ')), 'a line without a verdict')
-    # the real workflow: the guard, the dependency rule and doccheck are found and run here
-    real = plan(parse(open(WORKFLOW, encoding='utf-8').read()), lambda p: p)
+    # the real workflow: the guard, the dependency rule and doccheck are found and run here, in CI order
+    text = open(WORKFLOW, encoding='utf-8').read()
+    real = plan(parse(text), lambda p: p)
     runs = '\n'.join(c for n, c, w in real if c)
     for need in ('loopcheck merge-guard', 'selftest.py --rules', 'tools/doccheck.py', 'tools/poolcheck.py',
                  'tools/rulecheck.py', 'records views --check', 'ruff check'):
         want(need in runs, 'checks.yml: no runnable step with %r' % need)
+    jobs_seen = [n.split(' / ')[0] for n, c, w in real]
+    first = [jobs_seen.index(j) for j in ('merge-guard', 'doccheck', 'windows') if j in jobs_seen]
+    want(len(first) == 3 and first == sorted(first), 'checks.yml: order is not merge-guard, doccheck, windows: %s' % jobs_seen)
+    # a doctored copy of the real workflow, one step added to the doccheck job: prepush picks it up and runs it
+    extra = "      - name: Planted extra step\n        run: python tools/planted_extra_check.py --strict\n"
+    at = text.find('\n', text.find('run: python -m nexclash.records views --check')) + 1
+    doctored = plan(parse(text[:at] + extra + text[at:]), lambda p: p)
+    got = [(n, c) for n, c, w in doctored if n == 'doccheck / Planted extra step']
+    want(got == [('doccheck / Planted extra step', 'python tools/planted_extra_check.py --strict')],
+         'a step added to checks.yml is not run: %s' % got)
+    want(len(doctored) == len(real) + 1, 'doctored workflow: %d steps, want %d' % (len(doctored), len(real) + 1))
+    failed, _, _ = execute(doctored, lambda cmd: (1, 'no') if 'planted_extra' in cmd else (0, 'ok'), say=lambda ln: None)
+    want(failed == ['doccheck / Planted extra step'], 'a failing added step is not a FAIL: %s' % failed)
     for b in bad:
         print('FAIL prepush selfcheck: ' + b)
     print('prepush selfcheck: %s' % ('OK' if not bad else 'FAILED'))
@@ -375,8 +402,7 @@ def main(argv):
     a = ap.parse_args(argv)
     if a.selfcheck:
         return selfcheck()
-    jobs = parse(open(a.workflow, encoding='utf-8').read())
-    steps = plan(jobs)
+    steps = plan(parse(open(a.workflow, encoding='utf-8').read()))
     if not steps:
         print('prepush: no steps found in %s' % os.path.relpath(a.workflow, ROOT))
         return 1
