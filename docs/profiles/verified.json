@@ -6642,6 +6642,32 @@
     }
    ]
   },
+  "e50757c74ed3ee5d2aa5e10c28d0822b": {
+   "game": "Rebelstar - 1 Player (48K)",
+   "doc": "rebelstar.md",
+   "nex": {
+    "plain": "23c8f5ef4425f46b85d28d5a8aca132e",
+    "sprites": "de849f3242297584390f180cb1b4f991",
+    "option": "d5a50157aaa57d73094bfb9f9fa345ce"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "variants": [
+    {
+     "record": "rebelstar",
+     "game": "Rebelstar - 1 Player (48K)",
+     "doc": "rebelstar.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "23c8f5ef4425f46b85d28d5a8aca132e",
+      "sprites": "de849f3242297584390f180cb1b4f991",
+      "option": "d5a50157aaa57d73094bfb9f9fa345ce"
+     },
+     "grade": "machine-played"
+    }
+   ]
+  },
   "1a931038f3d0152477b7d7e30390f997": {
    "game": "Renegade (128K)",
    "doc": "renegade.md",
