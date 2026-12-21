@@ -10,7 +10,7 @@
    "shown_on": "simulator"
   },
   {
-   "game": "preliminary_monty",
+   "game": "games/preliminary_monty.md",
    "text": "2026-12-22: the other way round: the main loop pass 0x66CB also runs in the title walk-through, so the dry run and all seven look items passed with no start key while the pictures showed 'PRESS R TO START GAME'; only looking at the pictures found it (start 20-24:R).",
    "shown_on": "simulator"
   }

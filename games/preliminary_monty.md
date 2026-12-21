@@ -104,3 +104,4 @@ Stage: B1 (hooks and a booting build) done in this branch; B2 (pace, look) is ne
 
 ## Stage log
 - 2026-12-21 stage 0 (intake: survey, gate, notes).
+- 2026-12-22 stage B2 (bulk B2: emulator pace 0.9977 worst, look a-g agent-judged, start keys fixed): about 1.2 h, survey skipped: B2 used the A0 survey.

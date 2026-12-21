@@ -6349,6 +6349,32 @@
    ],
    "edition_of": "platoon"
   },
+  "ecf020548a34856a5a627885a73e8cbd": {
+   "game": "Preliminary Monty (128K)",
+   "doc": "preliminary_monty.md",
+   "nex": {
+    "plain": "4014b8c790fb053e3d38a13ebdb6e000",
+    "sprites": "1e12ae9db3d141e3a7d17943b1301884"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "preliminary_monty",
+     "game": "Preliminary Monty (128K)",
+     "doc": "preliminary_monty.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "4014b8c790fb053e3d38a13ebdb6e000",
+      "sprites": "1e12ae9db3d141e3a7d17943b1301884"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "6515eb52c5216370de6f1ef2bbcaad4c": {
    "game": "Pssst",
    "doc": "pssst.md",
