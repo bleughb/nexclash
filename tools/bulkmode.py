@@ -961,6 +961,8 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     from nexclash import bank128, looksbs, pacerun
     from nexclash.simrun import parse_keys
     from skoolkit.snapshot import Snapshot
+    if isinstance(at, str):                      # a notes address ('0x8714'): as text it was never counted (0 passes)
+        at = pacerun.addr(at)
     snap = Snapshot.get(str(snapshot))
     frames = frames or pacerun.FRAMES
     start = pacerun.start_keys(start)
@@ -1402,7 +1404,7 @@ def title_again(restart=RESTART, frames=600):
         sk.Snapshot.get = keep[2]
 
 
-def held_menu(start='20-300:1', frames=400):
+def held_menu(start='20-300:1', frames=400, at=0x9000):
     """selfcheck: capture() of a made-up game whose menu needs 1 held for 100 frames in a row (a release starts the count
     again); then each pass paints the attributes with its pass count. -> shots."""
     from nexclash import pacerun
@@ -1426,7 +1428,7 @@ def held_menu(start='20-300:1', frames=400):
     globals()['booted'] = lambda nex, pc: (game(), st, SpriteTap(None, st))
     sk.Snapshot.get = staticmethod(lambda p: type('S', (), {'pc': 0x8000, 'tstates': 0})())
     try:
-        return capture('game.z80', None, 'game_sprites.nex', start, [], frames=frames, at=0x9000, controls=(), restart=0)
+        return capture('game.z80', None, 'game_sprites.nex', start, [], frames=frames, at=at, controls=(), restart=0)
     finally:
         pacerun.original_sim, globals()['booted'] = keep[0], keep[1]
         sk.Snapshot.get = keep[2]
@@ -1703,6 +1705,9 @@ def selfcheck():
     # moments by game progress: a build at half the pace shows the original's screen of N passes later in frames, not
     # another screen (seen on a 0.91-pace build: a different screen at the last frame, a false colour and room fail)
     hm = held_menu()                             # a menu that needs a key held: the moments come after the start schedule
+    hm_text = held_menu(at='0x9000')             # the notes' `Pace pass` as text: counted as the address, not 0 passes
+    want([x['passes'] for x in hm_text] == [x['passes'] for x in hm] and all(x['passes'] for x in hm_text),
+         'a text pass address was not counted: %r' % [x['passes'] for x in hm_text])
     want(len(hm) == 4 and all(x['frame'] > 300 and x['passes'] for x in hm) and not still_screen(hm),
          'held-key menu: the look moments are not in play: %r' % [(x['frame'], x['passes']) for x in hm])
     menu = [{'frame': f, 'before_scr': redscr, 'before_pic': before, 'after_scr': redscr, 'after_pic': before, 'layer': {},
