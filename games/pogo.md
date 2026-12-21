@@ -37,6 +37,9 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 - Unconvertible: anything the hooks cannot convert stays as the original and is listed (standing answer item d).
 - Risk (A1): interrupts are mostly off (2215 of 15001 frames), so pace is the game's own code time: the hooks must give back their time (pace window, lesson.interrupts-taken-is-a-pace); the start is a loader snapshot (USR 57064, 65464), checked only by B1's boot; the printer buffer holds 2 bytes the game reads (0x5B1D), so the build needs keep_printer_buffer and a tail elsewhere.
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-21, pace 0.99 (simulator) is below 1.00 of the original: it passes the 0.95 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-21, checklist a-g passed (a, b, c, d, e, f, g); 4 moments, pace 0.99 (simulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-21, B2 passed on the agent-judged look (4 moments, pace 0.99 (simulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, <their words>` line clears it
 
 ## B1 findings (build, 2026-12-21)
 - Hooks: plotter.entry (JP e_pl): the hook does its layer work, then runs the plotter's own rows from a copy in the alt ROM (pl_go: the original's DJNZ loop would come back to the patched entry for every row, so the copy keeps its own loop and RETs to the caller); screen.clear (JP e_clr at the level start 0xA65C: every layer emptied, every sprite hidden). The XOR stores all stay: the ULA is the original's byte for byte (verify: memory and registers at every hook return).
