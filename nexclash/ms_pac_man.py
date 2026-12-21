@@ -47,6 +47,7 @@ SHADOW = 14                             # not-address: bank 7's first 8K page, t
 DMA_T = 5.92 / 8                        # not-address: 3.5 MHz T a zxnDMA copied byte (5.92 clocks of 28 MHz, N-Go board)
 SHOW7 = 0x40                            # not-address: NextReg 0x69 bit 6, the ULA shows bank 7
 EXP, KEYS = 0x100, 0x40                 # not-address: state page offsets (asm EXP, KEYS)
+HC_END = 0x1600                         # not-address: state page offset: the hole cache's end (asm HC + 128 * 32)
 NREC, REC_STEP, NSPR = 6, 32, 12        # not-address: records, record size, sprites (two a record)
 BANK_N = hwaddr.BANK_SIZE
 MAX_CLEARANCE = 64                      # not-address: stack bytes below SP a hook may leave different
@@ -99,7 +100,7 @@ class Patch:
         self.syms = {k: int(v, 16) for k, v in self.prof['hooks']['syms'].items()} if hooks else {}
         self.stub_extra = bytes.fromhex(self.prof['hooks']['setup']) if hooks else b''
         self.setup_call = self.syms['setup'] if hooks else None
-        page = bytearray(EXP + 1024)
+        page = bytearray(HC_END)                # zeros past EXP: the outside map's pads and the hole cache (no key held)
         page[EXP:EXP + 1024] = exp_table()
         page[KEYS:KEYS + 64] = b'\xFF' * 64     # no key held: every first pattern is written
         self.hook_page_data = bytes(page) if hooks else b''
@@ -357,6 +358,29 @@ def figure_pixels(mem, recs, wrap=True):
     return out
 
 
+def hole_pixels(mem, recs):
+    """(x, line) of every enclosed paper pixel the sprites fill with opaque black (nibble 2): per record, the zero pixels of
+    its 24 x 8 box (column 2 empty for a two-column figure) not 4-connected to the box's edge; past column 31 the sprite
+    goes into the border, as the ink."""
+    out = set()
+    for i, g, s, ncol, a in recs:
+        y0, c0 = line_of(s), s & 31
+        ink = {(8 * k + b, r) for k in range(ncol) for r in range(8) for b in range(8)
+               if mem[(g + 8 * k + r) & 0xFFFF] & (0x80 >> b)}
+        todo = [(x, y) for x in range(24) for y in range(8) if (x in (0, 23) or y in (0, 7)) and (x, y) not in ink]
+        seen = set(todo)
+        while todo:
+            x, y = todo.pop()
+            for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if 0 <= q[0] < 24 and 0 <= q[1] < 8 and q not in seen and q not in ink:
+                    seen.add(q)
+                    todo.append(q)
+        for x, y in set((x, y) for x in range(24) for y in range(8)) - seen - ink:
+            if c0 * 8 + x < 256 and y0 + y < 192:
+                out.add((c0 * 8 + x, y0 + y))
+    return out
+
+
 def screen_has(mem, px):
     """The pixels of px set on the screen of mem."""
     got = set()
@@ -367,7 +391,8 @@ def screen_has(mem, px):
     return got
 
 
-def sprite_pixels(ns, only=None):
+def sprite_pixels(ns, only=None, nib=1):
+    """(x, line) of the shown sprites' pixels of one pattern value: 1 the ink, 2 the filled holes."""
     out = set()
     for n, a in enumerate(ns.attrs[:NSPR] if only is None else [ns.attrs[only]]):
         if not a[3] & 0x80:
@@ -379,7 +404,7 @@ def sprite_pixels(ns, only=None):
                 b = ns.pattern[(base + j * 8 + i // 2) & 0x3FFF]
                 on = (b >> 4 if not i & 1 else b) & 15
                 px, py = X - 32 + i, Y - 32 + j
-                if on and 0 <= px < 256 and 0 <= py < 192:
+                if on == nib and 0 <= px < 256 and 0 <= py < 192:
                     out.add((px, py))
     return out
 
@@ -526,6 +551,10 @@ def commit_checks(mem, ns, c):
     tunnel = want - figure_pixels(mem, recs, wrap=False)
     if want - tunnel != got:
         fl.append(('sprite pixels differ from the figures', len(want - tunnel - got), len(got - want)))
+    holes, got_h = hole_pixels(mem, recs), sprite_pixels(ns, nib=2)
+    c['hole pixels filled (opaque black)'] += len(got_h)
+    if holes != got_h:
+        fl.append(('sprite hole fill differs from the figures\' enclosed paper', len(holes - got_h), len(got_h - holes)))
     if tunnel:
         c['tunnel pixels (plotter wraps to column 1, sprite does not)'] += len(tunnel)
     cells = collections.Counter()

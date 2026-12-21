@@ -22,6 +22,9 @@ V_BANK    EQU 0x0001                            ; not-address: state page offset
 V_SPR     EQU 0x0002                            ; not-address: state page offset: the record's first sprite
 SHADOW    EQU 14                                ; not-address: bank 7's first 8K page (the shadow screen), slot 0 in the commit
 KEYS      EQU 0x0040                            ; not-address: state page offset: pattern keys, 2 banks x 6 records x 3 bytes
+O_BASE    EQU 0x0081                            ; not-address: state page offset: a figure's outside / hole map, 3 columns 16 apart, row 0 first (pads at -1 and +8 stay 0)
+HC        EQU 0x0600                            ; not-address: state page offset: hole cache, 128 entries of 32 bytes (key graphic, column-2 flag; 24 hole bytes by column)
+I_OFF     EQU 0x30                              ; not-address: offset of the figure's ink copy from O_BASE (same layout)
 EXP       EQU 0x0100                            ; not-address: 1024 bytes: byte -> 4 nibble-pair bytes (pixel 1 or 0)
 NSPR      EQU 12                                ; not-address: sprites 0-11, two per record
 REC_STEP  EQU 32                                ; not-address: figure record size
@@ -65,6 +68,7 @@ e_draw: push af
         push de
         push hl
         push ix
+        push iy
         HLIB_SPEED_IN_SP                        ; A, F, B, C lost; the caller's speed on the stack
         ld a,(V_BANK)
         xor 16
@@ -91,6 +95,7 @@ e_draw: push af
         djnz .rec
         call shadow
         HLIB_SPEED_OUT_SP
+        pop iy
         pop ix
         pop hl
         pop de
@@ -221,6 +226,7 @@ figure: ld a,c
         inc hl
         ld a,(ix+24)
 .m2:    ld (hl),a
+        call holes                              ; IY = the enclosed paper pixels (solid inside the shape), by column
         ld a,(V_SPR)
         ld hl,V_BANK
         add a,(hl)
@@ -230,14 +236,17 @@ figure: ld a,c
         ld b,8
 .ra:    push bc
         ld a,(hl)
+        ld e,(iy+0)
         call expand
         push hl
-        ld de,8
-        add hl,de
+        ld bc,8
+        add hl,bc
         ld a,(hl)
+        ld e,(iy+8)
         call expand
         pop hl
         inc hl
+        inc iy
         pop bc
         djnz .ra
         ld a,(ix+24)
@@ -252,15 +261,20 @@ figure: ld a,c
         ld h,(ix+8)
         ld de,16
         add hl,de                               ; column 2
+        add iy,de                               ; IY was moved 8 rows on: its column 2 is 8 + 8 further
+        ld de,-8
+        add iy,de
         ld b,8
 .rb:    push bc
         ld a,(hl)
+        ld e,(iy+0)
         call expand
         ld bc,0x045B
         xor a
 .z:     out (c),a
         djnz .z
         inc hl
+        inc iy
         pop bc
         djnz .rb
 .two:   ; place: screen address -> X = 32 + 8 * column, Y = 32 + line
@@ -358,17 +372,246 @@ pslot:  srl a
         out (c),a
         ret
 
-; A = 8 pixels -> 4 pattern bytes out of the sprite pattern port (EXP: 4 bytes per value). BC, DE lost.
+; A = 8 ink pixels, E = 8 hole pixels (never both) -> 4 pattern bytes out of the sprite pattern port: nibble 1 ink,
+; 2 hole (palette entry 2 of every offset is black, opaque: the paper the original shows there), 0 transparent.
+; EXP: 4 bytes per value, nibbles 0 / 1. BC, DE lost.
 expand: push hl
         ld l,a
         ld h,0
         add hl,hl
         add hl,hl
-        ld de,EXP
-        add hl,de
+        ld bc,EXP
+        add hl,bc
+        ld a,e
+        or a
+        jr nz,.f                                ; holes in this byte
         ld bc,0x045B
         otir
         pop hl
+        ret
+.f:     push hl
+        ld l,e
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,bc
+        ex de,hl                                ; DE = the holes' 4 bytes
+        pop hl                                  ; HL = the ink's 4 bytes
+        ld bc,0x045B
+.x:     ld a,(de)
+        add a,a
+        add a,(hl)
+        out (c),a
+        inc hl
+        inc de
+        djnz .x
+        pop hl
+        ret
+
+; IX = record -> IY = its graphic's 24 hole bytes (column-major, as the graphic) in the hole cache (direct-mapped by
+; graphic address / 8; the graphics are never rewritten in play), made by flood on a miss. AF, BC, DE, HL lost.
+holes:  ld l,(ix+7)
+        ld h,(ix+8)
+        add hl,hl
+        add hl,hl
+        ld a,l
+        and 0xE0
+        ld l,a
+        ld a,h
+        and 0x0F
+        add a,HIGH HC
+        ld h,a                                  ; HC + 32 * ((graphic / 8) mod 128)
+        push hl
+        pop iy
+        ld a,(ix+7)
+        cp (iy+0)
+        jr nz,.miss
+        ld a,(ix+8)
+        cp (iy+1)
+        jr nz,.miss
+        ld a,(ix+24)
+        cp (iy+2)
+        jr nz,.miss
+.hit:   ld de,3
+        add iy,de
+        ret
+.miss:  push iy
+        call flood
+        pop iy
+        ld a,(ix+7)
+        ld (iy+0),a
+        ld a,(ix+8)
+        ld (iy+1),a
+        ld a,(ix+24)
+        ld (iy+2),a
+        push iy
+        pop de
+        inc de
+        inc de
+        inc de
+        ld hl,O_BASE
+        ld bc,8
+        ldir
+        ld hl,O_BASE+16
+        ld c,8
+        ldir
+        ld hl,O_BASE+32
+        ld c,8
+        ldir
+        jr .hit
+
+; IX = record. The ink copy (3 columns x 8 rows, column 2 zero for a two-column figure) at O_BASE + I_OFF, then the
+; outside: zero pixels 4-connected to the 24 x 8 box's edge, spread until nothing changes; left at O_BASE as the holes:
+; zero pixels not outside. AF, BC, DE, HL, IY lost.
+flood:  ld l,(ix+7)
+        ld h,(ix+8)
+        ld de,O_BASE+I_OFF
+        ld bc,8
+        ldir
+        ld de,O_BASE+I_OFF+16
+        ld c,8
+        ldir
+        ld de,O_BASE+I_OFF+32
+        ld b,8
+        ld a,(ix+24)
+        or a
+        jr z,.z2
+.c2:    ld a,(hl)
+        ld (de),a
+        inc hl
+        inc de
+        djnz .c2
+        jr .seed
+.z2:    xor a
+.zl:    ld (de),a
+        inc de
+        djnz .zl
+.seed:  ld iy,O_BASE
+        ld b,8
+.sl:    ld a,b
+        cp 8
+        jr z,.full
+        dec a
+        jr z,.full
+        ld a,(iy+I_OFF)
+        cpl
+        and 0x80                                ; the left edge
+        ld (iy+0),a
+        ld (iy+16),0
+        ld a,(iy+I_OFF+32)
+        cpl
+        and 1                                   ; the right edge
+        ld (iy+32),a
+        jr .sn
+.full:  ld a,(iy+I_OFF)                         ; the top and bottom rows: every zero pixel is outside
+        cpl
+        ld (iy+0),a
+        ld a,(iy+I_OFF+16)
+        cpl
+        ld (iy+16),a
+        ld a,(iy+I_OFF+32)
+        cpl
+        ld (iy+32),a
+.sn:    inc iy
+        djnz .sl
+.iter:  ld h,0                                  ; H = 1 when a row grew
+        ld iy,O_BASE
+        ld b,8
+.row:   ld d,(iy+0)
+        ld e,(iy+16)
+        ld c,(iy+32)
+        ld a,e                                  ; column 0: itself, left, right, up, down; not ink
+        rlca
+        and 1
+        ld l,a
+        ld a,d
+        add a,a
+        or l
+        ld l,a
+        ld a,d
+        srl a
+        or l
+        or d
+        or (iy-1)
+        or (iy+1)
+        ld l,a
+        ld a,(iy+I_OFF)
+        cpl
+        and l
+        cp d
+        jr z,.s0
+        ld (iy+0),a
+        ld h,1
+.s0:    ld a,c                                  ; column 1
+        rlca
+        and 1
+        ld l,a
+        ld a,e
+        add a,a
+        or l
+        ld l,a
+        ld a,d
+        rrca
+        and 0x80
+        or l
+        ld l,a
+        ld a,e
+        srl a
+        or l
+        or e
+        or (iy+15)
+        or (iy+17)
+        ld l,a
+        ld a,(iy+I_OFF+16)
+        cpl
+        and l
+        cp e
+        jr z,.s1
+        ld (iy+16),a
+        ld h,1
+.s1:    ld a,e                                  ; column 2
+        rrca
+        and 0x80
+        ld l,a
+        ld a,c
+        add a,a
+        or l
+        ld l,a
+        ld a,c
+        srl a
+        or l
+        or c
+        or (iy+31)
+        or (iy+33)
+        ld l,a
+        ld a,(iy+I_OFF+32)
+        cpl
+        and l
+        cp c
+        jr z,.s2
+        ld (iy+32),a
+        ld h,1
+.s2:    inc iy
+        djnz .row
+        ld a,h
+        or a
+        jp nz,.iter
+        ld iy,O_BASE                            ; holes = neither ink nor outside
+        ld b,8
+.fl:    ld a,(iy+0)
+        or (iy+I_OFF)
+        cpl
+        ld (iy+0),a
+        ld a,(iy+16)
+        or (iy+I_OFF+16)
+        cpl
+        ld (iy+16),a
+        ld a,(iy+32)
+        or (iy+I_OFF+32)
+        cpl
+        ld (iy+32),a
+        inc iy
+        djnz .fl
         ret
 
 ; ---- hide hooks: every figure sprite off (stateless: no MMU, interrupts held off around the NextReg pairs) ------------
@@ -672,7 +915,7 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increme
         nextreg 0x15,0x01                       ; sprites on, over the ULA
         ret
 ; RRRGGGBB of palette offset p = ink + 8 * bright (the Spectrum's colours)
-colours: DB 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
+colours: DB 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE3,0x1C,0x1F,0xFC,0xFF
 setup_end:
 
         SAVEBIN "mspacman_rom.bin",ROM_ORG,rom_end-ROM_ORG
