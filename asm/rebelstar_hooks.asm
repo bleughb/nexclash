@@ -249,9 +249,11 @@ cellk:  ld d,l
         ret
 
 ; ---- char hook: the char printer's PUSH HL / PUSH DE / PUSH AF ----------------------------------------------------
-; AF, DE and HL are dead at the printer's +3 (LD DE,(cell) / LD A,D / LD HL,row table reload them; its POP AF takes A and F
-; back from the pushed copy), so the hook keeps no register of its own: B and C are never touched. A print outside the
-; view (the panel's text, most prints) costs the three pushes, the cell test and the R fix only.
+; The hook keeps no register of its own (B and C are never touched): it reads R, tests the cell, sets R, then runs the
+; printer's own next instructions (+3 to +0x16: LD DE,(cell) / LD A,D / LD D,0 / LD HL,row table / ADD HL,DE x2 / LD E,(HL)
+; / INC HL / LD D,(HL) / LD L,A / LD H,0 / ADD HL,DE / POP AF), which reload DE, A and HL and take A and F back from the
+; pushed copy, and goes on at +0x17: every register there is the original's. A print outside the view (the panel's text,
+; most prints) costs the cell test and the R fix only.
 v_chr:  push hl
         push de
         push af                 ; the displaced pushes, as the original (the printer pops them)
@@ -313,7 +315,20 @@ v_chr:  push hl
 .neg_c: nextreg 0x38,a          ; that cell's sprite hidden
 .out:   ld a,e
         RFIXD D_CHR
-        jp SITE_LOCAL_CHAR_PRINT + 3
+        ld de,(SITE_LOCAL_CHAR_CELL)   ; the printer's +3 to +0x16, as the original runs them
+        ld a,d
+        ld d,0
+        ld hl,SITE_LOCAL_CHAR_ROWS
+        add hl,de
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld l,a
+        ld h,0
+        add hl,de
+        pop af
+        jp SITE_LOCAL_CHAR_PRINT + 0x17
 
 ; ---- clear hook: the screen clear's LD HL,0x4000 ------------------------------------------------------------------
 v_clr:  push af

@@ -6647,8 +6647,8 @@
    "doc": "rebelstar.md",
    "nex": {
     "plain": "23c8f5ef4425f46b85d28d5a8aca132e",
-    "sprites": "de849f3242297584390f180cb1b4f991",
-    "option": "d5a50157aaa57d73094bfb9f9fa345ce"
+    "sprites": "f1e2854010e0cfa0d0a35548e06a5b1c",
+    "option": "c1b18dbcf908a6c99a97183569a44281"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -6661,8 +6661,8 @@
      "proof": "differential",
      "nex": {
       "plain": "23c8f5ef4425f46b85d28d5a8aca132e",
-      "sprites": "de849f3242297584390f180cb1b4f991",
-      "option": "d5a50157aaa57d73094bfb9f9fa345ce"
+      "sprites": "f1e2854010e0cfa0d0a35548e06a5b1c",
+      "option": "c1b18dbcf908a6c99a97183569a44281"
      },
      "grade": "machine-played"
     }

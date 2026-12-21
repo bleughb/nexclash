@@ -60,11 +60,11 @@
   },
   "sprites": {
    "file": "rebelstar_sprites.nex",
-   "md5": "de849f3242297584390f180cb1b4f991"
+   "md5": "f1e2854010e0cfa0d0a35548e06a5b1c"
   },
   "option": {
    "file": "rebelstar_faster_turns.nex",
-   "md5": "d5a50157aaa57d73094bfb9f9fa345ce"
+   "md5": "c1b18dbcf908a6c99a97183569a44281"
   }
  },
  "repro": [],
@@ -127,7 +127,7 @@
    "scope": "the machine recording and the unit cases",
    "evidence": "games/rebelstar.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "de849f32"
+   "build": "f1e28540"
   }
  ]
 }
