@@ -59,7 +59,7 @@ their build (this checkout's, checked against the record's MD5s; a build made wi
 the look never use an older build. The plain build (or the original snapshot) and the sprite build run with the same keys
 (the pace start and held keys, not the recording) in the toolkit's simulator; four moments are compared, the sprite build's taken when it has run the pass
 address as often as the original had (game progress, not the frame: a slower build is not on another screen), then the
-frame nearest the original's screen within frames/20 (attributes only; the sprites are judged as they are). The pace ratio is the simulator's; where it cannot measure
+frame nearest the original's screen within frames/20 (attributes only; the sprites are judged as they are, through the build's clip window, NR 0x19). The pace ratio is the simulator's; where it cannot measure
 (128K snapshots, a build that starts the DMA) the step before the look runs the emulator meter (`python -m nexclash.pace`,
 headless JNext: `$NEXCLASH_JNEXT` or jnext on PATH, `$NEXCLASH_JNEXT_CARD`; docs/CHECKS.md) on the sprite build against the
 original, keyed to the `Pace pass` probe (none: its detector), and takes the worst of the whole run and its quiet and busy
@@ -83,8 +83,10 @@ through its figures show what the original shows), no other outline the answers 
 one in the original's order (where two sprites overlap, the original's pixel says which is in front); e no sprite where the
 original shows no ink (a figure over its own game's ink on the build's screen is no left-over: the moments are out of step
 after a game-flow shift, so it is judged against the build's own screen and listed as a `LOOK NOTE`; a stale sprite has no
-ink of its game under it and still fails); f sprite colours stand out from the paper behind them and are colours the original shows; g the HUD
-and scenery unchanged (cells away from the figures). Item a also fails when: the sprite build
+ink of its game under it and still fails); f sprite colours stand out from the paper behind them and are colours the original shows
+at some moment of its run (a colour it has not shown by the last moment: its run goes on to the build's limit, twice the frames); g the HUD
+and scenery unchanged (cells away from the figures). A route that converts no figure by design (the notes name Defaults 1, 3 and 5
+`not covered`) has c-e not applicable, and a sprite shown then fails c. Item a also fails when: the sprite build
 never reaches a moment's game progress (twice the frames); neither the simulator nor
 the emulator gave a pace; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
 is needed; no sprite or room fault is reported then); no sprite was ever shown (when the before side never ran the `Pace pass`, the reason names the start keys:

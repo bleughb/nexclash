@@ -302,16 +302,36 @@ def colours(pic):
     return {bytes(pic[i:i + 3]) for i in range(0, len(pic), 3)}
 
 
-def palette_problem(before_pic, after_pic, std=None):
-    """Every colour of the after picture is a Spectrum colour the before picture of the same moment shows."""
+def shown_colours(scr, std=None):
+    """The Spectrum colours a 6912-byte ULA screen shows: every cell's paper, and its ink where the cell has a set pixel."""
     std = std or _std()
-    have = {colour_class(tuple(c), std) for c in colours(before_pic)}
+    out = set()
+    for cell in range(768):
+        a = scr[6144 + cell]
+        br = 8 if a & 0x40 else 0
+        out.add(tuple(std[((a >> 3) & 7) + br]))
+        base = ((cell & 0x300) << 3) | (cell & 0xFF)          # row r = cell >> 5: third (r >> 3) << 11, line in third (r & 7) << 5
+        if any(scr[base + (i << 8)] for i in range(8)):
+            out.add(tuple(std[(a & 7) + br]))
+    return out
+
+
+def palette_problem(before_pic, after_pic, std=None, run=None):
+    """Every colour of the after picture is a Spectrum colour the original shows: in the before picture of the same moment,
+    or (run: the colours shown_colours() saw on the original's screen over the whole run) at any moment of the run. A game whose
+    build reaches a screen sooner shows its own HUD colour at another moment (the_sentinel B2); a colour the original never
+    shows still fails."""
+    std = std or _std()
+    have = {colour_class(tuple(c), std) for c in colours(before_pic)} | {colour_class(tuple(c), std) for c in run or ()}
     bad = []
     for c in sorted(colours(after_pic)):
         k = colour_class(tuple(c), std)
         if k is None or k not in have:
             bad.append('#%02X%02X%02X' % tuple(c))
-    return ('after colours not in the original\'s palette of that moment: %s' % ', '.join(bad[:4])) if bad else None
+    if not bad:
+        return None
+    return ('after colours the original never shows over the run: %s' if run else
+            'after colours not in the original\'s palette of that moment: %s') % ', '.join(bad[:4])
 
 
 def _parts(layer):
@@ -404,6 +424,19 @@ LOOK_ITEMS = (('a', 'it reached play'),
               ('e', 'no sprite left behind after its figure has gone'),
               ('f', 'sprite colours stand out from the background, in the original\'s palette'),
               ('g', 'the HUD and scenery unchanged'))
+NO_SPRITE_DEFAULTS = (1, 3, 5)      # figures as sprites, sprite depth, sprites off (tools/trialchecks.py DEFAULTS)
+NO_SPRITE_NA = ('c', 'd', 'e')      # the sprite items: not applicable to a build that converts no figure by design
+
+
+def no_sprite_route(notes):
+    """True when the notes declare a route that converts no figure (a smoother view, faster drawing): every sprite default
+    (NO_SPRITE_DEFAULTS) named `- Default N: not covered: <why>`. A sprite build names Default 1 met."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from trialchecks import noted_defaults
+    got = noted_defaults(notes or '')
+    return all(got.get(n, ('',))[0] == 'not covered' for n in NO_SPRITE_DEFAULTS)
+
+
 SURROUND_WHY = {'hidden': 'its ink is the paper\'s own colour (no outline to show it)',
                 'blend': 'its ink edge meets its own colour with no outline or surround',
                 'lost': 'the original shows paper round it where the build shows ink of its colour: the original\'s mask '
@@ -671,12 +704,14 @@ def see_through_match(shot, holes):
     return sum(1 for p in pts if o(shot['before_pic'], p) == o(shot['after_pic'], p)) / len(pts)
 
 
-def judge_items(shots, pace, answers, pace_why=None, see_through=False):
+def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprites=False):
     """shots: [{frame, before_scr, before_pic, after_scr, after_pic, layer}]; pace: the worst pace ratio (the simulator's, else
     the emulator meter's) or None; pace_why: why the emulator gave none. -> ({item letter: [faults]}, report lines). The items
     are LOOK_ITEMS. A pace below the minimum is no fault here: the B2 pace fix step made the hooks faster first and wrote the
     speed revisit (owner, 2026-12-21); faster than the original (above PACE_FAST) is flagged (runs_fast; owner, 2026-12-20).
-    An unmeasured pace is a fault of item a (nothing to hold the build to)."""
+    An unmeasured pace is a fault of item a (nothing to hold the build to). no_sprites (no_sprite_route(): the notes declare a
+    route that converts no figure): items c-e are not applicable, and a sprite shown at any moment fails c. Item f takes the
+    colours the original showed over the whole run (shots' 'run_colours'), not one moment's."""
     items, lines, notes = {k: [] for k, _ in LOOK_ITEMS}, [], []
     if not shots:
         items['a'].append('no moment was captured')
@@ -695,11 +730,15 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False):
     elif still:
         items['a'].append(NO_PLAY + ' (the same still screen before and after at frames %s)' % ', '.join(str(s['frame']) for s in shots))
         shots = []
-    elif shots and not any(s['layer'] for s in shots):
+    elif no_sprites and any(s['layer'] for s in shots):
+        k = next(s for s in shots if s['layer'])
+        items['c'].append('frame %d%s: the notes declare a route with no sprites (Defaults %s not covered), but the build shows %d '
+                          'sprite pixels' % (k['frame'], _at(k), ', '.join(map(str, NO_SPRITE_DEFAULTS)), len(k['layer'])))
+    elif shots and not no_sprites and not any(s['layer'] for s in shots):
         items['c'].append('the sprite build showed no sprite at any moment')
     for s in shots:
         at = _at(s)
-        p = palette_problem(s['before_pic'], s['after_pic'])
+        p = palette_problem(s['before_pic'], s['after_pic'], run=s.get('run_colours'))
         if p:
             items['f'].append('frame %d%s: %s' % (s['frame'], at, p))
         o = outline_pixels(s['layer'], (lambda p, scr=s['after_scr']: _paper(scr, p[0], p[1])) if s.get('after_scr') else None)
@@ -749,19 +788,22 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False):
         ('PASS' + ('; speed revisit (below %.2f%s)' % (SPEED_FULL, ', under the minimum after the pace fix' if pace < want else '')
                    if speed_revisit(pace) else '')
          + ('; runs fast (above %.2f)' % PACE_FAST if runs_fast(pace) else '')) if not bad else 'fault: ' + bad[0]))
-    lines.append(checklist_text(items, see_through))
+    lines.append(checklist_text(items, see_through, NO_SPRITE_NA if no_sprites else ()))
     lines += ['LOOK NOTE: ' + t for t in notes]
     return items, lines
 
 
-def checklist_text(items, see_through=False):
-    return 'LOOK CHECKLIST: ' + '; '.join('%s %s' % (k, 'FAIL' if items.get(k) else 'pass') for k, _ in LOOK_ITEMS) + (
-        ' (the game is set see-through: c checks the holes show what the original shows)' if see_through else '')
+def checklist_text(items, see_through=False, na=()):
+    """na: items not applicable (NO_SPRITE_NA for a no-sprite route); one that holds a fault still shows FAIL."""
+    return 'LOOK CHECKLIST: ' + '; '.join('%s %s' % (k, 'FAIL' if items.get(k) else 'n/a' if k in na else 'pass')
+                                          for k, _ in LOOK_ITEMS) + (
+        ' (the game is set see-through: c checks the holes show what the original shows)' if see_through else '') + (
+        ' (a route with no sprites: %s not applicable)' % '-'.join((na[0], na[-1])) if na else '')
 
 
-def judge(shots, pace, answers, pace_why=None, see_through=False):
+def judge(shots, pace, answers, pace_why=None, see_through=False, no_sprites=False):
     """judge_items as (faults in item order, report lines)."""
-    items, lines = judge_items(shots, pace, answers, pace_why, see_through)
+    items, lines = judge_items(shots, pace, answers, pace_why, see_through, no_sprites)
     return [t for k, _ in LOOK_ITEMS for t in items[k]], lines
 
 
@@ -771,11 +813,12 @@ DEFER = 'defer-to-owner'
 MOMENT = 'Look moment'
 
 
-def agent_look_line(date, items, moments, pace_text):
+def agent_look_line(date, items, moments, pace_text, na=()):
     """`- Look: agent-judged DATE, ...; defer-to-owner`: below an owner look (as a machine recording is below a human one); the
-    owner's own `- Look: YYYY-MM-DD, <words>` line later overturns or confirms it."""
-    return '- Look: %s %s, checklist a-g passed (%s); %d moments, %s; %s (the owner may overturn it)' % (
-        AGENT, date, ', '.join(k for k, _ in LOOK_ITEMS if not items.get(k)), moments, pace_text, DEFER)
+    owner's own `- Look: YYYY-MM-DD, <words>` line later overturns or confirms it. na: items not applicable (no-sprite route)."""
+    return '- Look: %s %s, checklist a-g passed (%s)%s; %d moments, %s; %s (the owner may overturn it)' % (
+        AGENT, date, ', '.join(k for k, _ in LOOK_ITEMS if not items.get(k) and k not in na),
+        '; %s not applicable (a route with no sprites)' % ', '.join(na) if na else '', moments, pace_text, DEFER)
 
 
 def agent_judged(look):
@@ -850,7 +893,8 @@ class Layer(dict):
 
 class SpriteTap:
     """The sprite layer a build shows, from its writes: patterns (port 0x5B), attributes (port 0x57 after 0x303B, or NEXTREG
-    0x34-0x39 / 0x75-0x79), the first sprite palette (NEXTREG 0x43, 0x40, 0x41, 0x44) and the transparent index (0x4B).
+    0x34-0x39 / 0x75-0x79), the first sprite palette (NEXTREG 0x43, 0x40, 0x41, 0x44), the transparent index (0x4B) and the
+    clip window (NEXTREG 0x19, its index reset by 0x1C bit 1; hookdiff.clip_box: no pixel outside it is drawn).
     NEXTREG writes come from the Next model's log (st['nrlog']), read in order before each port write and at each moment.
     Anchor sprites only (no relative sprites, rotation or scaling); the ULA is drawn in the standard colours."""
 
@@ -861,6 +905,7 @@ class SpriteTap:
         self.sel34 = self.pal_i = self.pal_sel = 0
         self.pal9, self.half = [((i << 1) | (1 if i & 3 else 0)) for i in range(256)], None
         self.trans = 0xE3
+        self.clip, self.clipi = [0, 255, 0, 191], 0
 
     def read_port(self, regs, port):
         return self.inner.read_port(regs, port) if self.inner is not None else 0xFF
@@ -887,6 +932,11 @@ class SpriteTap:
                 self.pal_i, self.half = val, None
             elif reg == 0x4B:
                 self.trans = val
+            elif reg == 0x19:
+                self.clip[self.clipi] = val
+                self.clipi = (self.clipi + 1) & 3
+            elif reg == 0x1C and val & 2:
+                self.clipi = 0
             elif reg in (0x41, 0x44) and (self.pal_sel >> 4) & 7 == 2:      # the first sprite palette
                 if reg == 0x41:
                     self.pal9[self.pal_i] = (val << 1) | (1 if val & 3 else 0)
@@ -923,6 +973,8 @@ class SpriteTap:
         self.sync()
         if not self.st['nr'].get(0x15, 0) & 1:
             return {}
+        from nexclash.hookdiff import clip_box
+        cx1, cy1, cx2, cy2 = clip_box(self.clip, self.st['nr'].get(0x15, 0))
         out = Layer()
         for n, a in enumerate(self.attr):
             if not a[3] & 0x80 or (a[3] & 0x40 and a[4] & 0xC0 == 0x40):
@@ -949,7 +1001,7 @@ class SpriteTap:
                             continue
                         v = (v + off) & 0xFF
                     px, py = x + i - 32, y + j - 32
-                    if 0 <= px < 256 and 0 <= py < 192:
+                    if cx1 <= px <= cx2 and cy1 <= py <= cy2:
                         if (px, py) in out:
                             out.under.setdefault((px, py), []).append(out[(px, py)])
                         out[(px, py)] = _rgb9(self.pal9[v])
@@ -1010,7 +1062,10 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     window = max(1, frames // WINDOW)
     frames += after                              # the run: the start schedule, then the play frames the moments share
     controls = CONTROLS if controls is None else controls
-    def side(nex, want, shift=0, ref=None):
+    run_colours = set()                          # item f: every colour the original's screen shows in play, over the whole run
+    play_from = after                            # (`after` is the sprite build's shots below)
+
+    def side(nex, want, shift=0, ref=None, horizon=None):
         if nex:
             sim, st, tap = booted(nex, snap.pc)
         else:
@@ -1019,7 +1074,16 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
         keys_now, seen = list(sched), [0, 0, after]  # this side's schedule (pacerun.run reads it each frame); passes, when
         #                                              they last rose, the frame the last start keys end
 
+        last = [None]
+
         def take(f, counts):
+            if want is None and not shift and f >= play_from:  # the before side's own run: its colours at every frame in play
+                scr = bank128.shown_screen(sim, st)
+                if scr != last[0]:
+                    run_colours.update(shown_colours(scr))
+                    last[0] = bytes(scr)
+            if horizon is not None and f >= horizon:          # a colours-only run of the before side: its end
+                return True
             if at is not None and again and restart:
                 n = counts.get(at, 0)
                 if n != seen[0]:
@@ -1029,6 +1093,8 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
                     keys_now.extend((a - first + f + 1, b - first + f + 1, ks) for a, b, ks in again)
                     seen[1], seen[2] = f, max(b for _, b, _ in again) - first + f + 1
             k = len(shots)
+            if horizon is not None:
+                return False
             if k >= len(marks):
                 return True
             n = counts.get(at, 0) if at is not None else 0
@@ -1051,7 +1117,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
                 layer = tap.layer()
             shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n))
             return len(shots) >= len(marks)
-        limit = frames if want is None else int(frames * SLACK)
+        limit = horizon + 1 if horizon is not None else frames if want is None else int(frames * SLACK)
         pacerun.run(sim, limit, [at] if at is not None else (), keys_now, st=st, phase=snap.tstates + shift, on_frame=take)
         if near and len(shots) < len(marks):         # the run ended inside a window: its best frame
             _, f, scr, layer, n = near.pop()
@@ -1059,6 +1125,12 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
         return shots
     before = side(plain, None)
     after = side(sprites, [s[4] for s in before], ref=before)
+    std = _std()
+    shown = {colour_class(c, std) for c in run_colours}
+    if any(colour_class(tuple(c), std) not in shown for a in after if a[3] is not None for c in colours(a[3])):
+        side(plain, None, horizon=int(frames * SLACK))   # a colour the before side has not shown yet: the original may show it
+        #                                                  later in its own game flow (a build that draws sooner): its run to
+        #                                                  the sprite build's limit, colours only (item f)
     # Timing-random games (random numbers from R or the frame phase, e.g. the start room): the build's other instruction
     # timing alone puts it in another room. When a moment's rooms differ, the same before side runs again with the
     # interrupt at other phases (no build change: the game's own randomness); each moment is judged against the run
@@ -1079,7 +1151,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
                                        view(qs[1], a), -qs[0]))
         out.append({'frame': b[0], 'before_scr': b[1], 'before_pic': b[3], 'passes': b[4] if at is not None else None,
                     'after_frame': a[0] if a else None, 'after_scr': a[1] if a else None, 'after_pic': a[3] if a else None,
-                    'layer': a[2] if a else {}, 'control_phase': p})
+                    'layer': a[2] if a else {}, 'control_phase': p, 'run_colours': sorted(run_colours)})
     return out
 
 
@@ -1510,6 +1582,35 @@ def held_menu(start='20-300:1', frames=400, at=0x9000):
         sk.Snapshot.get = keep[2]
 
 
+def late_colour(late, early=50, frames=200):
+    """selfcheck: capture() of a made-up game that turns the whole screen magenta at pass `late` (the original) or `early` (the
+    sprite build: it reaches that screen sooner). -> shots."""
+    from nexclash import pacerun
+    from skoolkit.simulator import Simulator
+    from skoolkit import snapshot as sk
+
+    def game(n):
+        m = [0] * 65536
+        m[0x38], m[0x39] = 0xFB, 0xC9
+        m[0x8000:0x8006] = [0xFB, 0x76, 0xCD, 0x00, 0x90, 0x18]            # EI / loop: HALT / CALL 9000 / JR loop
+        m[0x8006] = 0xFA
+        # 9000: LD HL,(9100) / INC HL / LD (9100),HL / LD DE,n / OR A / SBC HL,DE / LD A,38 / JR C,paint / LD A,18
+        # paint: LD HL,5800 / LD DE,5801 / LD BC,02FF / LD (HL),A / LDIR / RET
+        m[0x9000:0x9021] = [0x2A, 0x00, 0x91, 0x23, 0x22, 0x00, 0x91, 0x11, n & 255, n >> 8, 0xB7, 0xED, 0x52, 0x3E, 0x38, 0x38,
+                            0x02, 0x3E, 0x18, 0x21, 0x00, 0x58, 0x11, 0x01, 0x58, 0x01, 0xFF, 0x02, 0x77, 0xED, 0xB0, 0xC9, 0x00]
+        return Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0})
+    st = {'nr': {0x15: 1}, 'nrlog': [], 'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1], 'sel': 0}
+    keep = pacerun.original_sim, globals()['booted'], sk.Snapshot.__dict__['get']
+    pacerun.original_sim = lambda z, **_: (game(late), None)
+    globals()['booted'] = lambda nex, pc: (game(early), st, SpriteTap(None, st))
+    sk.Snapshot.get = staticmethod(lambda p: type('S', (), {'pc': 0x8000, 'tstates': 0})())
+    try:
+        return capture('game.z80', None, 'game_sprites.nex', '', [], frames=frames, at=0x9000, controls=(), restart=0)
+    finally:
+        pacerun.original_sim, globals()['booted'] = keep[0], keep[1]
+        sk.Snapshot.get = keep[2]
+
+
 def _inked(scr, cx0, cy0, cx1, cy1):
     """A synthetic screen with every pixel of the cells (cx0..cx1, cy0..cy1) inked (selfchecks)."""
     b = bytearray(scr)
@@ -1664,6 +1765,29 @@ def selfcheck():
          'the 0.95 minimum: 0.80 / 0.96 / 1.00 judged %r' % ([judge([shot], x, a) for x in (0.80, 0.96, 1.0)],))
     want(checklist_text(judge_items([shot], 1.0, a)[0]) == 'LOOK CHECKLIST: ' + '; '.join('%s pass' % k for k, _ in LOOK_ITEMS),
          'checklist line wrong: %r' % judge_items([shot], 1.0, a)[1])
+    # a route that converts no figure by design (the notes name the sprite defaults not covered): c-e not applicable; a sprite
+    # build that shows no sprite still fails c, and a declared no-sprite build that shows one fails c too
+    nos = dict(shot, after_pic=before, layer={})
+    decl = '- Default 1: not covered: no figure converted\n- Default 3: not covered: no sprite\n- Default 5: not covered: none shown\n'
+    ni = judge_items([nos], 1.0, a, no_sprites=True)
+    want(no_sprite_route(decl) and not no_sprite_route(decl.replace('1: not covered', '1: met')) and not no_sprite_route('')
+         and not any(ni[0][k] for k in NO_SPRITE_NA) and 'c n/a; d n/a; e n/a' in ni[1][1] and 'PASS' in ni[1][0]
+         and any('no sprite at any moment' in x for x in judge_items([nos], 1.0, a)[0]['c'])
+         and any('declare a route with no sprites' in x for x in judge_items([shot], 1.0, a, no_sprites=True)[0]['c'])
+         and 'not applicable' in agent_look_line('2026-12-22', ni[0], 1, 'pace 1.00', NO_SPRITE_NA),
+         'no-sprite route judged wrong: %r / sprite build %r' % (ni, judge_items([nos], 1.0, a)[0]['c']))
+    # f over the whole run: a colour the original shows at another moment passes; one it never shows still fails
+    hud = looksbs.draw_layer(looksbs.ula_picture(blank), red)
+    want(palette_problem(pic, hud) and palette_problem(pic, hud, run=[(205, 0, 0)]) is None
+         and 'never shows over the run' in (palette_problem(pic, hud, run=[(0, 0, 205)]) or '')
+         and not judge_items([dict(shot, before_pic=pic, after_pic=hud, run_colours=[(205, 0, 0)])], 1.0, a)[0]['f']
+         and judge_items([dict(shot, before_pic=pic, after_pic=hud, run_colours=[(0, 0, 205)])], 1.0, a)[0]['f'],
+         'item f over the run judged wrong')
+    corner = bytearray(blank)
+    corner[6912 - 1] = 0x3A                      # the last cell: red ink on white paper, its last pixel row (0x57FF) set
+    want(shown_colours(blank) == {(205, 205, 205)} and (205, 0, 0) not in shown_colours(bytes(corner))
+         and (205, 0, 0) in shown_colours(bytes(corner[:6143]) + b'\x01' + bytes(corner[6144:])),
+         'shown_colours: paper always, ink only where the cell has a pixel')
     # c: a see-through hole inside the mask (paper inside the figure left transparent) fails; solid passes; a big window
     # the figure frames is no hole; see-through chosen explicitly skips it
     holed = {p: c for p, c in red.items() if p not in ((14, 14), (15, 14), (14, 15))}
@@ -1803,6 +1927,15 @@ def selfcheck():
     # another screen (seen on a 0.91-pace build: a different screen at the last frame, a false colour and room fail)
     hm = held_menu()                             # a menu that needs a key held: the moments come after the start schedule
     hm_text = held_menu(at='0x9000')             # the notes' `Pace pass` as text: counted as the address, not 0 passes
+    want(all(x.get('run_colours') for x in hm), 'capture gave no run colours for item f')
+    # item f over the whole run: the build turns magenta at pass 50, the original at 300 (after the last moment, within the
+    # build's 2x limit): the original's run goes on for its colours and f passes; an original that never shows it still fails
+    lc, never = late_colour(300), late_colour(5000)
+    mag = (205, 0, 205)
+    fl = lambda shots: judge_items(shots, 1.0, a)[0]['f']
+    want(mag in lc[0]['run_colours'] and not fl(lc) and mag not in never[0]['run_colours'] and fl(never)
+         and 'never shows over the run' in fl(never)[0],
+         'item f over the run: late %r %r, never %r' % (lc[0]['run_colours'], fl(lc), fl(never)[:1]))
     want([x['passes'] for x in hm_text] == [x['passes'] for x in hm] and all(x['passes'] for x in hm_text),
          'a text pass address was not counted: %r' % [x['passes'] for x in hm_text])
     want(len(hm) == 4 and all(x['frame'] > 300 and x['passes'] for x in hm) and not still_screen(hm),
@@ -1866,6 +1999,21 @@ def selfcheck():
     st['nr'][0x15] = 1
     got = tap.layer()
     want(len(got) == 16 and set(got.values()) == {(255, 0, 0)} and (8, 8) in got, 'sprite tap layer wrong: %r' % sorted(got.items())[:3])
+    # ... through the clip window (NR 0x1C bit 1, then four NR 0x19 writes): a sprite outside it is not drawn; one inside it
+    # in a colour the original never shows still fails item f
+    st['nrlog'] += [(0x1C, 2), (0x19, 0), (0x19, 191), (0x19, 0), (0x19, 191)]
+    for v in (232, 40, 0, 0x80):                                  # sprite 1 at x 200 (the panel), past the window's x 191
+        tap.write_port(None, 0x57, v)
+    clipped = tap.layer()
+    want(set(clipped) == set(got) and not any(x_ >= 192 for x_, _ in clipped),
+         'sprite tap drew a sprite outside the clip window: %r' % sorted(p_ for p_ in clipped if p_[0] >= 192)[:3])
+    st['nrlog'] += [(0x1C, 2), (0x19, 0), (0x19, 255), (0x19, 0), (0x19, 191)]
+    want(any(x_ >= 192 for x_, _ in tap.layer()), 'the full clip window hid a sprite at x 200')
+    st['nrlog'] += [(0x1C, 2), (0x19, 0), (0x19, 191), (0x19, 0), (0x19, 191), (0x40, 0x05), (0x41, 0x1F)]
+    inside = tap.layer()                                          # sprite 0 inside the window, now #00FFFF (not shown by the original)
+    ishot = {'frame': 300, 'before_scr': blank, 'before_pic': looksbs.ula_picture(blank), 'after_scr': blank,
+             'after_pic': looksbs.draw_layer(looksbs.ula_picture(blank), inside), 'layer': inside}
+    want(inside and judge_items([ishot], 1.0, a)[0]['f'], 'a wrong colour inside the clip window passed item f: %r' % sorted(set(inside.values())))
     # pace in the emulator meter (128K, DMA): the profile from the pace inputs, the worst ratio, a fake meter, no emulator
     pr = emu_profile('5-9:2; 40-44:K:FIRE', ['K:LEFT', 'K:RIGHT'], '0x8950')
     want(pr['start'] == [[5, '2', 5], [40, 'K:FIRE', 5]] and pr['dirs'] == ['K:LEFT', 'K:RIGHT'] and pr['probe'] == '0x8950'
