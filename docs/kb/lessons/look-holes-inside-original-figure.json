@@ -1,0 +1,31 @@
+{
+ "id": "lesson.look-holes-inside-original-figure",
+ "kind": "pitfall",
+ "claim": "A figure's own sprites can frame background (the floor between a fighter's legs and his shadow): an enclosed transparent pixel is no see-through hole when the original shows the same there. The look's item c counts a mask hole only where the original's matched frame shows something else (its figure's ink or masked area) and the build shows background or paper.",
+ "limit": "Needs both moments' pictures; without them every enclosed pixel counts. Moments out of step can still leave a few pixels where the original's pose differs.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Batch run 2026-12-22: Way of the Exploding Fist failed item c with 57, 59, 7 and 14 enclosed pixels, the yellow floor framed by the legs and shadow, which the original shows too. Counted inside the original's figure: 0, 0, 3 and 0.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "look",
+  "item c",
+  "mask hole",
+  "see-through",
+  "framed background",
+  "bulk look"
+ ],
+ "enforced_by": [
+  "tools/bulkmode.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}
