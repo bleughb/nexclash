@@ -5635,6 +5635,32 @@
     }
    ]
   },
+  "a9fdee5df2a9b6c334bcd71035e0216a": {
+   "game": "Nebulus (48K)",
+   "doc": "nebulus.md",
+   "nex": {
+    "plain": "7b4464d1e42aa0106d044e4333da7952",
+    "sprites": "39cd9d980d7e1542e790f38b4753a2f3"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "nebulus",
+     "game": "Nebulus (48K)",
+     "doc": "nebulus.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "7b4464d1e42aa0106d044e4333da7952",
+      "sprites": "39cd9d980d7e1542e790f38b4753a2f3"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "f7d376977b93b515feaff1672c212b12": {
    "game": "Nemesis the Warlock",
    "doc": "nemesis_the_warlock.md",

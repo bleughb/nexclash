@@ -156,7 +156,7 @@ w_noch: db "no-change",0
 ; DivMMC mapped (RST 8, RET at the alt ROM's $0008): map=1 if it is. With $BB as at launch (NextZXOS's value:
 ; its own calls rely on the exit) the RET in $1FF8-$1FFF is called: off=1 if the ROM came back, ra= its
 ; address. Mapped again, bit 6 flipped, the same RET: mapflip=1 if DivMMC stayed mapped (the flipped value
-; stops the exit). $BB back. v = set-enables (bit 6 = 1 lets the exit run: book, varmfskii), set-disables
+; stops the exit). $BB back. v = set-enables (bit 6 = 1 lets the exit run: book, the published Next notes book), set-disables
 ; (nextreg.txt), no-change, no-entry (the RST 8 did not leave DivMMC mapped: nothing more is tried), no-exit
 ; (no RET at $1FF8-$1FFF, or it did not unmap with the launch value: the flip is not tried). INFO.
 t_xd1:  call xd_pre

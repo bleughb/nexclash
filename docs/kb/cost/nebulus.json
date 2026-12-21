@@ -1,0 +1,32 @@
+{
+ "game": "nebulus",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-19",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "0",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  },
+  {
+   "calls": 110,
+   "causes": [],
+   "date": "2026-12-21",
+   "hours": null,
+   "retries": 0,
+   "rounds": 2,
+   "stage": "B2",
+   "survey_skipped": "B2 redo: the stage-0 survey stands",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}

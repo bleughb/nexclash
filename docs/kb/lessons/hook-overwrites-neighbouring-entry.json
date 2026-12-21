@@ -27,5 +27,9 @@
  "as_of": "1.3.0",
  "stage": [
   "B1"
+ ],
+ "enforced_by": [
+  "nexclash.loopcheck.hookspan",
+  "tools/runner.py"
  ]
 }

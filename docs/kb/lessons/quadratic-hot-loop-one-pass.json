@@ -6,7 +6,7 @@
  "evidence": [
   {
    "game": "reference",
-   "source": "https://github.com/damieng-zx/speccy-speedups/tree/main/vu-3d (damieng-zx, read 2026-12-19; no licence file: ideas only)",
+   "source": "a published Spectrum speed-up set (read 2026-12-19; no licence file: ideas only)",
    "text": "VU-3D compacted its point array by moving the whole tail down one record per deleted point; the new code packs kept points in one pass and fills freed slots with copies of the last record, as the moves did. An index found by subtracting the record size in a loop became a divide.",
    "shown_on": "documentation"
   }
