@@ -493,7 +493,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 def shown_attrs(mem):
     """The attributes the commit should show (asm shadow / cells): the game's, with each active record's 3 x 2 cells from
     its attribute address (past column 31 on at column 1) that hold its colour given the scenery's (the maze copy)."""
-    out = bytearray(mem[hwaddr.ATTR:hwaddr.ATTR + 768])                    # not-address: cells
+    out = bytearray(mem[hwaddr.ATTR:hwaddr.ATTR + 768])                    # not-address: attribute cells
     for i in range(NREC):
         ix = FIRST - REC_STEP * i
         if not mem[ix + 6] or mem[ix + 23] & 0x14 == 4:
@@ -549,10 +549,10 @@ def commit_checks(mem, ns, c):
     if fig:
         fl.append(('figure colour on the shown screen', fig))
     want = shown_attrs(mem)
-    other = [k for k in range(768) if sh[at + k] != want[k]]                # not-address: cells
+    other = [k for k in range(768) if sh[at + k] != want[k]]                # not-address: attribute cells
     if other:
         fl.append(('shown attributes differ outside the figures\' cells', len(other), other[:4]))
-    c['shown cells cleaned'] += sum(1 for k in range(768) if sh[at + k] != mem[hwaddr.ATTR + k])                # not-address: cells
+    c['shown cells cleaned'] += sum(1 for k in range(768) if sh[at + k] != mem[hwaddr.ATTR + k])                # not-address: attribute cells
     return fl
 
 

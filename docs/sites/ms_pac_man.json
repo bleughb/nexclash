@@ -138,24 +138,24 @@
    "name": "local.freeze.ghost.body",
    "bank": 0,
    "addr": "0xCA48",
-   "bytes": "2140ac",
-   "mask": "ffffff",
+   "bytes": "2140acdd",
+   "mask": "ffffffff",
    "note": "after SET 2,(IX+23): LD HL,0xAC40. e_ghost continues here"
   },
   {
    "name": "local.freeze.death",
    "bank": 0,
    "addr": "0xCBD5",
-   "bytes": "3aeab3",
-   "mask": "ffffff",
+   "bytes": "3aeab3cb",
+   "mask": "ffffffff",
    "note": "the death sequence (0xCBD4 DI; the death animation drawn on the ULA with interrupts off, no handler): LD A,(0xB3EA). Patched: JP e_death (sprites off, bank 5 shown)"
   },
   {
    "name": "local.freeze.death.body",
    "bank": 0,
    "addr": "0xCBD8",
-   "bytes": "cb57",
-   "mask": "ffff",
+   "bytes": "cb57204d",
+   "mask": "ffffffff",
    "note": "after LD A,(0xB3EA): BIT 2,A. e_death continues here"
   },
   {
@@ -170,56 +170,56 @@
    "name": "local.freeze.fruit.body",
    "bank": 0,
    "addr": "0xCD98",
-   "bytes": "210000",
-   "mask": "ffffff",
+   "bytes": "21000022",
+   "mask": "ffffffff",
    "note": "after LD (IX+6),0: LD HL,0. e_fruit continues here"
   },
   {
    "name": "local.freeze.flash",
    "bank": 0,
    "addr": "0xD138",
-   "bytes": "110058",
-   "mask": "ffffff",
+   "bytes": "11005821",
+   "mask": "ffffffff",
    "note": "the level-end maze flash (0xD132, three passes over the attributes, no handler): LD DE,0x5800 at the pass head (DJNZ 0xD137 comes back before it). Patched: JP e_flash (sprites off, bank 5 shown)"
   },
   {
    "name": "local.freeze.flash.body",
    "bank": 0,
    "addr": "0xD13B",
-   "bytes": "21e05a",
-   "mask": "ffffff",
+   "bytes": "21e05a1a",
+   "mask": "ffffffff",
    "note": "after LD DE,0x5800: LD HL,0x5AE0. e_flash continues here"
   },
   {
    "name": "local.delay.text_a",
    "bank": 0,
    "addr": "0xCEC8",
-   "bytes": "cd23c3",
-   "mask": "ffffff",
+   "bytes": "cd23c3cd",
+   "mask": "ffffffff",
    "note": "the delay after the between-levels text (0xCEC1 DI, 0xCEC5 CALL 0xC45B draws it on the ULA; no handler): CALL 0xC323 (3 x 65535 loop). Patched: JP e_text_a (sprites off, bank 5 shown), which pushes 0xCECB and jumps to the delay"
   },
   {
    "name": "local.delay.text_b",
    "bank": 0,
    "addr": "0xCFCB",
-   "bytes": "cd23c3",
-   "mask": "ffffff",
+   "bytes": "cd23c3cd",
+   "mask": "ffffffff",
    "note": "the delay after the level-start text (0xCFC7 DI, 0xCFC8 CALL 0xC45B): CALL 0xC323. Patched: JP e_text_b (sprites off, bank 5 shown), pushes 0xCFCE, jumps to the delay"
   },
   {
    "name": "local.delay.maze4",
    "bank": 0,
    "addr": "0xCEE8",
-   "bytes": "cd23c3",
-   "mask": "ffffff",
+   "bytes": "cd23c3dd",
+   "mask": "ffffffff",
    "note": "the delay after 0xCEE5 CALL 0xB7F0 (a maze drawn with interrupts off): CALL 0xC323. Patched: JP e_maze4 (sprites off, bank 5 shown), pushes 0xCEEB, jumps to the delay"
   },
   {
    "name": "local.delay.pause",
    "bank": 0,
    "addr": "0xD3D0",
-   "bytes": "cd23c3",
-   "mask": "ffffff",
+   "bytes": "cd23c3af",
+   "mask": "ffffffff",
    "note": "the delay after 0xD3CF DI: CALL 0xC323. Patched: JP e_pause (sprites off, bank 5 shown), pushes 0xD3D3, jumps to the delay"
   },
   {
@@ -242,8 +242,8 @@
    "name": "local.delay.flash.wait",
    "bank": 0,
    "addr": "0xD161",
-   "bytes": "2100c0",
-   "mask": "ffffff",
+   "bytes": "2100c02b",
+   "mask": "ffffffff",
    "note": "the flash wait: LD HL,0xC000 / DEC HL loop / RET. e_flash0 continues here with 0xD137 pushed"
   },
   {

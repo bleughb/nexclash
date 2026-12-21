@@ -1,0 +1,122 @@
+{
+ "name": "ms_pac_man",
+ "game": "Ms. Pac-Man (128K)",
+ "doc": "ms_pac_man.md",
+ "engine": "ms_pac_man",
+ "reference": "ms_pac_man",
+ "inputs": {
+  "snapshot": {
+   "name": "ms_pac_man.z80",
+   "md5": "cd7f7badb838c259162f2fed21b91208",
+   "path": "ms_pac_man/ms_pac_man.z80",
+   "note": "the snapshot at the recording's start, as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "ms_pac_man.rzx",
+    "md5": "87a0b66b1db98292118453dbef3cf000",
+    "path": "ms_pac_man/ms_pac_man.rzx",
+    "role": "verify: a person's play through the first mazes"
+   }
+  ]
+ },
+ "modules": [
+  "ms_pac_man"
+ ],
+ "own_modules": [
+  "ms_pac_man"
+ ],
+ "data": [
+  "asm/ms_pac_man_hooks.asm",
+  "docs/profiles/ms_pac_man.json",
+  "docs/sites/ms_pac_man.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_iff.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "ms_pac_man.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 6,
+  "note": "auto: the replay with registers incl. R and RAM at every hook run; the sprites against the six figure records; the shown screen (bank 7) against the game's screen with figure cells cleaned"
+ },
+ "outputs": {
+  "plain": {
+   "file": "ms_pac_man.nex",
+   "md5": "03611b1ca82657d004baaf57fa471bf4"
+  },
+  "sprites": {
+   "file": "ms_pac_man_sprites.nex",
+   "md5": "c144b29d105da4929629a35c11d4b3f4"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Ms. Pac-Man (128K)",
+  "engine_col": "ms_pac_man (ms_pac_man.md)",
+  "build": "ms_pac_man_sprites.nex (the six figures as sprites over a shown copy of the unchanged screen)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:ms_pac_man"
+ ],
+ "techniques": [
+  {
+   "application": "ms_pac_man.preserve-r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook: R as the original at the continue point (the move loop reads R at 0xBAC7 and four more)",
+   "phases": []
+  },
+  {
+   "application": "ms_pac_man.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "the commit at 0xB5E6: patterns into the bank not shown, then all attributes, after the frame's last figure",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/ms_pac_man.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the recording, every frame of the verify",
+   "result": "the commit adds 9,084 T a call; extra a frame mean 7,073 T, worst 11,566 of 70,908"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/ms_pac_man.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every plotter store and attribute read",
+   "result": "the game reads its screen and attributes back: the screen stays the original's, the shown copy is cleaned"
+  },
+  "decision": "sprites over a shown copy of the unchanged screen",
+  "next_experiment": "hardware: the figures show, no colour clash, pace kept"
+ },
+ "results": [
+  {
+   "application": "ms_pac_man.figures",
+   "check": "the sprites against the six figure records at every commit; registers incl. R and memory at every hook",
+   "scope": "the recording",
+   "evidence": "games/ms_pac_man.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "c144b29d"
+  }
+ ]
+}

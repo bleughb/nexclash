@@ -495,7 +495,7 @@ e_flash: push af
         jr .off
 .on:    ei
 .off:   pop af
-        ld de,0x5800                            ; the displaced instruction
+        ld de,HW_ATTR                           ; the displaced LD DE,0x5800
         jp SITE_LOCAL_FREEZE_FLASH_BODY
 
 ; The delays with interrupts off and no handler after a screen draw (3 x 65535 loop at the delay routine, which is never
