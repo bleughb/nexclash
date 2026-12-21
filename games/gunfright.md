@@ -1,9 +1,9 @@
 # Gunfright (Ultimate Play The Game, 1985, 48K)
 
 ## Next session
-Stage: 4 (hardware). Hardware: untested. v1.1 published as .nxc 1.1 (2026-11-08, nxc repo 018c8f2), owner approved:
+Stage: 4. Hardware: KS3 good. v1.3 (nxc 1.3: trainer fix recovered); 1.1 owner approved:
 default = 1.0 byte for byte (runtime v14, hook page SHA-256 93ecf6af before the start-up restore); Enhanced (off by
-default) = the ordered Layer 2 renderer v18 (page a18bedb0, code end 0x3848, highest bank 47, fits a 1MB Next).
+default) = the ordered Layer 2 renderer v18 (highest bank 47, fits a 1MB Next).
 Files: `nexclash/gunfright.py`; default `asm/gunfright_hooks.asm` -> `docs/profiles/gunfright.json`; Enhanced
 `asm/gunfright_enhanced.asm` (the default runtime with five producer hooks, h_in/h_out/h_clear calling the renderer,
 a Layer 2 setup and palette) including `asm/gunfright_l2.asm` (the renderer) -> `docs/profiles/gunfright_enhanced.json`;
@@ -53,13 +53,13 @@ Original-clock beeper proof: 5,650 pulses (2,402 jingle) with register/R/FE sequ
 
 Input qualification: JNext clears keys held before NEX load, so keys start at frame 501 after load 500; the 18-trial matrix then has exact CPU/native R and actor bytes for 200 updates, every window within 2% and none slower (worst 1.181% faster); 17 freezes match full 48K and RGB. See ../work/PACE-REPORT.md.
 
-The archive snapshot precedes a 6000-to-5E00 relocation, cracked: its loader FRAMES check is CP 56h / NOP at 0xA573. A direct post-relocation package exceeded the NXC site table. LoaderPatch therefore keeps original source bytes, places hook/trainer bytes at their relocation-source addresses, executes the same 32768-byte LDIR during DI boot, then restores the exact original post-loader register/R state and 11 outside-copy RAM bytes. Old and bridged boots are full 48K/register/R identical at 5E00, both direct and NEXLOAD, with no RAM exclusions. Gameplay hooks are unchanged. Current generic sprite NEX MD5 c9055bf7512835a43c5f15a13a18e6aa; default-only development NXC is 19,226 bytes. See ../work/loader-bridge/result.json. Release open.
+The archive snapshot precedes a 6000-to-5E00 relocation, cracked: its loader FRAMES check is CP 56h / NOP at 0xA573. A direct post-relocation package exceeded the NXC site table. LoaderPatch therefore keeps original source bytes, places hook/trainer bytes at their relocation-source addresses, executes the same 32768-byte LDIR during DI boot, then restores the exact original post-loader register/R state and 11 outside-copy RAM bytes. Old and bridged boots are full 48K/register/R identical at 5E00, both direct and NEXLOAD, with no RAM exclusions. Gameplay hooks are unchanged. See ../work/loader-bridge/result.json. Release open.
 
 Engine dispatch and auto build the published default and Enhanced NEXs with all-RAM/register/R/full-hidden-ROM boot checks (before and after the NEXLOAD printer-buffer clobber). The loading screen is the tape SP block after its 12-byte copier (MD5 de2ebbf6d54e4c8d2842ab8a5063de78), never the 80-byte-different snapshot screen.
 
 Enhanced (v17 design, v18 constants) is an ordered Layer 2 renderer. Five producer hooks (BE0D/BF51 masked figures, C4AB scenery OR, C622 ground store, B28A duel strips with the mapped bounty identity) record one command each after the original has computed its buffer address, data pointer, rows, shift and mirror; the original mono drawing still runs unchanged, so game RAM, registers and R stay the original's. h_out replays the queue into the hidden buffer of a double-buffered 256x192 Layer 2 (banks 16..21) from pre-coloured assets (banks 22..30: masked town and street-bandit roles, plain scenery/ground, 53 unique duel strips and a 20x41 identity table); masked = replace on cover, OR producers = OR of indices, ground = replace. The buffers flip only while the beam is outside rows 8..119; a frame that cannot flip in time stays pending (no tear, no wait). Hook costs are taken off the pace target: L2_WCOST 87 and L2_LCOST 26 sixteenths of a line (v18 changed only these two operands from the v17 build the owner played). The money-bag prelude passes through the same producers, so it is painted in Enhanced; the wanted poster, score and HUD keep the ULA.
 
-Auto emits the verified eight trainers as a translated source-address POK (exact source hash and every expected byte checked); explicit --pok accepts only the checked archive or that translation. Evidence: ../work/generic-trainers/result.json.
+Auto emits the verified eight trainers as a translated source-address POK (exact source hash and every expected byte checked); explicit --pok accepts only the checked archive or that translation. 1.3 (recovered from shipped nxc 1.3, issue 62): Infinite lives also NOPs bonus INC (HL)s B308/BB50/BBA0 (display: four). Evidence: ../work/generic-trainers/result.json.
 
 ## Evidence (pilot run runs/gunfright: work/enhanced-l2-v18, work/release-1.1, out/release-1.1)
 - Default (v14, unchanged since 1.0): replay induction 8,000 town + 3,500 duel-trigger frames (every register with R,
@@ -125,6 +125,7 @@ pace against the original by eye; each cheat once.
 - [local: synthetic role fixtures] No recorded state drew a street bandit through a masked producer; labelled synthetic fixtures (the player's record copied into the bandit slot before actor drawing) let the bandit-role negative be caught. Keep them labelled; they are not natural coverage.
 - [local: published-build parity upstream] The engine compiles Enhanced assets from the post-loader state of the user's snapshot and the palette-digit painting; both builds equal the published .nxc reconstructions byte for byte, so the pilot's proofs carry to main.
 - [local: the archive build is already cracked at 0xA573] failed: the FRAMES check is off (NOP for RET NZ).
+- [kb lesson.fix-only-in-patch-is-lost-on-rebuild] a trainer-only fix keeps the .nex MD5; check TRN1.
 
 ## Technique use
 - detect.buffer-layout-producer: used: identify the town screen copier and actual graphics producer.
@@ -133,7 +134,7 @@ pace against the original by eye; each cheat once.
 - verify.paint-follows-drawing: used: original support and part boundaries drive the proposal; final accepted look proof remains pending.
 
 ## Lesson use
-- [none: a note correction]
+- lesson.fix-only-in-patch-is-lost-on-rebuild: helped (1.3 trainer recovered)
 
 ## Friction
 - reuse: [none: engine analysis is underway; no reusable implementation yet]
@@ -147,6 +148,6 @@ pace against the original by eye; each cheat once.
 - 2026-11-07 original-renderer colour direction sent for approval; editable sheets frozen. Default prototype and first rejected native pace trial recorded; cached conversion under test.
 
 - 2026-11-07 default v14: shared ordinary DMA plus gated fallback, full town/duel proofs, fifteen native exact-image/RAM trials, bounded original-clock sound and restart soak. Separate duel/scenery proposals await owner review; no Enhanced or release package claim.
-- 2026-11-07 Enhanced v5..v7 artwork imports (bandit clothing, duel arms, mounted hand fix) and v8..v15 shadow-plane speed work (not pace-qualified); Faster toggle reviewed and dropped.
+- 2026-11-07 Enhanced v5..v15: artwork imports, shadow-plane speed work; Faster toggle dropped.
 - 2026-11-07 final owner DUELS import (1,528 occurrences, five additions, 48 per-opponent conflicts kept): v7 passes identity/sequence/complete/collapse oracles, native readback (157,696 pixels) and the independent NEX audit (bank 47). Separate v6-art speed proposal saves ~30% hook time but is too slow. See ../../WORK.md.
 - 2026-11-08 1.1 published (default = 1.0, Enhanced v18 ordered Layer 2). Upstream: Enhanced asm/profile/painting, registration in engines.py, auto builds both published NEXs (byte-identical to the .nxc 1.1 reconstructions), record and views.
