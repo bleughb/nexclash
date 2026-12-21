@@ -1,8 +1,8 @@
 {
  "id": "lesson.look-holes-inside-original-figure",
  "kind": "pitfall",
- "claim": "A figure's own sprites can frame background (the floor between a fighter's legs and his shadow): an enclosed transparent pixel is no see-through hole when the original shows the same there. The look's item c counts a mask hole only where the original's matched frame shows something else (its figure's ink or masked area) and the build shows background or paper.",
- "limit": "Needs both moments' pictures; without them every enclosed pixel counts. Moments out of step can still leave a few pixels where the original's pose differs.",
+ "claim": "A figure's sprites can frame background (floor between legs and shadow). Look item c counts an enclosed transparent pixel only where the original's matched frame shows its figure there and the build shows background.",
+ "limit": "Needs both moments' pictures, else every enclosed pixel counts; moments out of step can leave a few pixels where the poses differ.",
  "evidence": [
   {
    "game": "notes",
