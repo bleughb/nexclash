@@ -6652,6 +6652,7 @@
    },
    "proof": "differential",
    "grade": "machine-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "rebelstar",
@@ -6664,7 +6665,8 @@
       "sprites": "f1e2854010e0cfa0d0a35548e06a5b1c",
       "option": "c1b18dbcf908a6c99a97183569a44281"
      },
-     "grade": "machine-played"
+     "grade": "machine-played",
+     "mark": "beta"
     }
    ]
   },

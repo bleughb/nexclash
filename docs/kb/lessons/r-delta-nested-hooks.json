@@ -6,7 +6,7 @@
   {
    "game": "games/rebelstar.md",
    "text": "Moving Rebelstar's unit-hook R reading one instruction earlier put each redraw's R off by 121 (one per nested unit hook), not by 1; with the unit hook's delta fixed, one measurement set the redraw wrapper's.",
-   "quote": "off by 121",
+   "quote": "put every redraw's R off by 121",
    "shown_on": "simulator"
   }
  ],

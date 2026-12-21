@@ -32,12 +32,6 @@
    "game": "games/jillys_farm.md",
    "text": "The debt cap also applies inside a window; capping it low stops nested work counting.",
    "shown_on": "unknown"
-  },
-  {
-   "game": "games/rebelstar.md",
-   "text": "Rebelstar's 11 x 11 view redraw at 28 MHz with 121 unit hooks and 484 char hooks inside took 322 lines; a wait that compared the video line with the start line only at the end waited one frame too long (441,029 T for 370,735 T). The wrapper keeps the last line and the lines passed in its stack frame and the unit hook, called 121 times by the redraw, adds the lines passed; interrupts are off in a round, so no frame counter is there.",
-   "quote": "took 322 lines",
-   "shown_on": "simulator"
   }
  ],
  "level": "observed",
