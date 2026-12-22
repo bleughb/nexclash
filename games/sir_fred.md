@@ -112,8 +112,8 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 - reuse: [none: only the alt-ROM stateless layout of an earlier XOR engine, no addresses or logic]
 - retries: [kb lesson.savebin-after-each-block] no counted attempt lost to it (a probe found it); toolkit-gap: one counted attempt lost to the generated views left stale after the record was remade (mkrecord says so; run `python -m nexclash.records views` before `check`)
 - environment: [kb lesson.nexload-boot-check] the engine's boot check (tailplace.boot_check, default without NEXLOAD's printer buffer) passed B1's build; only the pace dry run's NEXLOAD boot showed the crash; also [kb lesson.hook-page-code-is-hook-code] pacerun and the divergence check counted only code below 0x4000 as hook code (fixed in this change)
-- hand-rolled: [none: a throwaway recording probe listed the mover's callers, sides and graphics; not kept]
-- scratch: [none: probe scripts kept in the run folder, not in the repo]
+- hand-rolled: [none: throwaway probes only]
+- scratch: [none: kept in the run folder]
 
 ## Technique use
 - patch.xor-overlay-keep-ula: used (B1): the game's XOR stays on the ULA, solid sprites cover it
