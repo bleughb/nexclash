@@ -44,9 +44,8 @@ CODE = 0x0800                           # not-address: the state page's code (as
 STATE, VPAGE, PPAGE = 21, 24, 26        # not-address: 8K pages (asm): the state page, vehicle patterns, people's images
 VBANK, PBANKS = 12, (13, 14)            # not-address: their 16K banks
 P_DUST, P_DOG, V_BAD, VTAB, PTAB = 0x100, 0x108, 0x120, 0x200, 0x300   # not-address: state page offsets (asm)
-V_KEPT, V_TILES = 0x126, 0x128          # not-address: state page: where paint finds them, their first address and bytes (asm)
-KEPT, BARE = 0x3000, 0x3800             # not-address: bank 14: the vehicles' tiles as the game has them (recolour reads them there), bare
-KWIN = 0x3000                           # not-address: the same as the hooks see it at slot 1 (asm)
+KEPT = 0x3000                           # not-address: bank 14: the vehicles' tiles as the game has them (recolour reads them there)
+V_KEPT, KWIN = 0x126, 0x3000            # not-address: state page: where paint finds them; the same place at slot 1 (asm)
 NPAT = 6                                # not-address: 4-bit patterns a vehicle picture (2 x 3)
 NVPAT = 108                             # not-address: asm NVPAT
 NSPR, DOG_SPR, DUST_SPR = 98, 90, 94    # not-address: sprites the hooks use (15 x 6 + 2 x 4), the dog's first, the dustman's (asm)
@@ -224,7 +223,7 @@ def image_banks(peek, cmap=(), ring=True):
     n = hwaddr.BANK_SIZE
     if len(v) != 128 * NVPAT or len(p) > n + KEPT:
         raise ValueError('image banks: %d vehicle bytes, %d people bytes' % (len(v), len(p)))
-    p = (p.ljust(n + KEPT, b'\0') + kept(peek)).ljust(n + BARE, b'\0') + bare(peek)
+    p = p.ljust(n + KEPT, b'\0') + kept(peek)
     p = p.ljust(n * len(PBANKS), b'\0')
     out = {VBANK: v.ljust(n, b'\0')}
     out.update((b, p[k * n:(k + 1) * n]) for k, b in enumerate(PBANKS))
@@ -236,9 +235,7 @@ def page_tables(peek):
     page = bytearray(CODE)
     page[P_DUST + 5], page[P_DUST + 6] = NVPAT, DUSTMAN_COL
     page[P_DOG + 5], page[P_DOG + 6] = NVPAT + 8, DOG_COL
-    lo, hi = tile_span(peek)
-    page[V_KEPT:V_KEPT + 2] = (KWIN - lo & 0xFFFF).to_bytes(2, 'little')
-    page[V_TILES:V_TILES + 4] = lo.to_bytes(2, 'little') + (hi - lo).to_bytes(2, 'little')
+    page[V_KEPT:V_KEPT + 3] = (KWIN - tile_span(peek)[0] & 0xFFFF).to_bytes(2, 'little') + b'\xFF'      # and V_ONLY: every column
     at, n = VTAB, 0
     for a in CARS + CYCLE:
         page[at:at + 8] = a.to_bytes(2, 'little') + bytes([n, block(peek, a)[3] << 4, CROP, int(a in CYCLE), 0, 0])
@@ -265,15 +262,6 @@ def kept(peek):
     """The game's own bytes of those tiles, address by address, as bank 14 keeps them for a later paint."""
     lo, hi = tile_span(peek)
     return bytes(peek(a) for a in range(lo, hi))
-
-
-def bare(peek):
-    """The same span with the bare ground in the tiles: the hooks change the tiles in the game's memory at a street flip."""
-    lo, hi = tile_span(peek)
-    out = bytearray(kept(peek))
-    for a, d in ground(peek).items():
-        out[a - lo:a - lo + len(d)] = d
-    return bytes(out)
 
 
 def tile_span(peek):
@@ -422,7 +410,6 @@ class Patch:
         self.hook_page_data = bytes(page)
         self.extra_banks = image_banks(peek, cmap, self.ring)
         self.own = [(a, bytes(new)) for a, _, new in self.sites + self.ground(peek)] + [(STUBS, self.ram_code)]
-        self.tiles = tile_span(peek)
 
 
 def build(z80, out, name, say, patch=None):
@@ -499,16 +486,15 @@ class Rig:
         m[org:org + len(patch.stub_extra)] = patch.stub_extra       # the start-up routine itself loads patterns and colours
         hooklib.call(self.sim, org, {RSP: 0xFFE0})      # not-address: a stack for the start-up
         self.own = patch.own                    # patched sites, bare tiles, stubs
-        self.tiles = patch.tiles                # the span of the vehicles' tiles
         self.cost = collections.defaultdict(list)
         self.low = 0
 
     def load(self, mem, regs, keep=True):
-        """The original's memory and registers; keep: the screen and the vehicles' tiles stay this machine's own."""
+        """The original's memory and registers; keep: the screen stays this machine's own."""
         m = self.sim.memory
-        old = [(lo, bytes(m[lo:hi])) for lo, hi in (SCREEN_ALL, self.tiles)]
+        old = bytes(m[SCREEN_ALL[0]:SCREEN_ALL[1]])
         m[RAM:] = mem[RAM:]
-        for lo, d in self.own + (old if keep else []):
+        for lo, d in ([(SCREEN_ALL[0], old)] if keep else []) + self.own:
             m[lo:lo + len(d)] = d
         self.nm.real, self.nm.t_last = self.nm.now(), 0
         self.sim.registers[:] = type(self.sim.registers)(self.sim.registers.typecode, regs) if hasattr(self.sim.registers, 'typecode') else list(regs)
@@ -1309,9 +1295,10 @@ def negative_patches(patch):
             ('sprites kept over a street flip', P(skip=(FLIP,))),
             ('vehicle sprites kept after play', P(skip=(LEFT,))),
             ('no vehicles behind a text (the first beta)', P(page_code=swap(page, b'\x2A\x26\x01\xCD', b'\x2A\x26\x01\x21'))),
+            ('the new street drawn without its vehicles', P(page_code=swap(page, b'\x3D\xE6\x1F\x32\x28\x01', b'\x3E\x1F\x00\x32\x28\x01'))),
             ('a person kept over a text', P(skip=(CLEAR,))),
             ('people kept over a redrawn street', P(skip=(REDRAW,))),
-            ('painted vehicles left after a flip', P(page_code=swap(page, b'\x21\x00\x00\xCD', b'\x21\x00\x00\x21'))),
+            ('painted vehicles left after a flip', P(page_code=swap(page, b'\x21\x00\x00\xDD\x21\x00\x05\xCD', b'\x21\x00\x00\xDD\x21\x00\x05\x21'))),
             ('sprites kept into a new street', P(skip=(WIPE,))),
             ('28 MHz not given back', P(ram_code=swap(ram, b'\xF1\xED\x92\x07', b'\xF1\x00\x00\x00'))),
             ('hidden cells shown', P(page_code=swap(page, b'\xE6\xC0\x05', b'\xE6\x00\x05'))),

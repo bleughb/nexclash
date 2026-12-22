@@ -11,8 +11,8 @@
 ;   the original has them there, and their sprites go off; the people's sprites stay, and s_cut takes the middle third out
 ;   of them when the game clears it for a text. s_hide: a new street clears the whole screen: every sprite off;
 ; - s_flip, s_redraw, s_newman (a street flip): the old picture stands until the game draws over it, column by column: the
-;   vehicles are painted on the screen and their tiles hold the game's own pixels until the next frame hook, a person goes
-;   when his column is drawn over, and the dustman is shown when the game draws him;
+;   vehicles are painted on the screen, the new ones too as each column is drawn, until the next frame hook shows them; a
+;   person goes when his column is drawn over, and the dustman is shown when the game draws him;
 ; - s_flash: the accident's flash.
 ; The stubs are in free RAM, the work in the state page, mapped at slot 0 inside a hook. Interrupts stay as the game has
 ; them: its IM 2 handler is in RAM and touches one RAM byte.
@@ -37,15 +37,13 @@ VTAB    EQU 0x0200      ; not-address: 8 bytes each: block address, first patter
 PTAB    EQU 0x0300      ; not-address: 5 bytes each: data address, columns, rows, image; address 0 ends it
 P_AT    EQU 0x10        ; not-address: a person's block + this: sprite y, x (2 bytes), colour << 4, screen column, as last shown
 V_ADD   EQU 0x0124      ; not-address: what paint adds to a tile address
-V_KEPT  EQU 0x0126      ; not-address: the same for the copy of the game's own tiles at KWIN (made by the build)
-V_TILES EQU 0x0128      ; not-address: the vehicles' tiles: first address, bytes (made by the build)
+V_KEPT  EQU 0x0126      ; not-address: the same for the copy of the game's own tiles at slot 1 (made by the build)
+V_ONLY  EQU 0x0128      ; not-address: the one screen column paint works on, 255: every column (made by the build)
 V_SHOWN EQU 0x012C      ; not-address: 1: VSAVE holds what the vehicles' sprites show
-V_REAL  EQU 0x012D      ; not-address: 1: the vehicles' tiles hold the game's own pixels (a street flip)
+V_NEW   EQU 0x012D      ; not-address: 1: the new street's vehicles are painted on the screen (a street flip)
 VSAVE   EQU 0x0500      ; not-address: the 15 vehicle records as last shown
 VBYTES  EQU 195         ; not-address: their bytes
-KPAGE   EQU 29          ; not-address: the 8K page (bank 14) with two copies of the vehicles' tiles
-KWIN    EQU 0x3000      ; not-address: at slot 1: the game's own
-GWIN    EQU 0x3800      ; not-address: at slot 1: the bare ones
+KPAGE   EQU 29          ; not-address: the 8K page (bank 14) with the game's own pixels of the vehicles' tiles
 BUF     EQU 0x0600      ; not-address: 512 bytes: an image with its hidden cells cleared
 
         INCLUDE "lib/hlib_speed.asm"
@@ -341,14 +339,13 @@ p_frame:
         ldir                    ; what they show, for bake
         ld a,1
         ld (V_SHOWN),a
-        ld a,(V_REAL)           ; the first frame after a flip: the painted vehicles go from under their sprites
+        ld a,(V_NEW)            ; the first frame after a flip: the painted vehicles go from under their sprites
         or a
         jr z,.done
         xor a
-        ld (V_REAL),a
-        ld hl,GWIN
-        call tiles
+        ld (V_NEW),a
         ld hl,0
+        ld ix,VSAVE
         call paint
 .done:  pop iy
         pop ix
@@ -361,10 +358,8 @@ bake:   ld a,(V_SHOWN)
         xor a
         ld (V_SHOWN),a
         push ix
-        nextreg HW_NR_MMU0+1,KPAGE
-        ld hl,(V_KEPT)
-        call paint
-        nextreg HW_NR_MMU0+1,ROMPG
+        ld ix,VSAVE
+        call own
         pop ix
         ld bc,0x303B            ; not-address: the sprite slot port
         xor a
@@ -373,19 +368,17 @@ bake:   ld a,(V_SHOWN)
         call hide
         ld b,45
         jp hide
-; a street flip: the same, and the game's own pixels in the vehicles' tiles for the redraw
-p_flip: call bake
-        ld a,1
-        ld (V_REAL),a
-        ld hl,KWIN
-; the vehicles' tiles in the game's memory from the copy HL
-tiles:  nextreg HW_NR_MMU0+1,KPAGE
-        ld de,(V_TILES)
-        ld bc,(V_TILES+2)
-        ldir
+; paint the vehicles of the records IX from their own tiles
+own:    nextreg HW_NR_MMU0+1,KPAGE
+        ld hl,(V_KEPT)
+        call paint
         nextreg HW_NR_MMU0+1,ROMPG
         ret
-; a street flip draws column E and 31 next: the person who stands there goes
+; a street flip
+p_flip: ld a,1
+        ld (V_NEW),a
+        jr bake
+; a street flip draws column E and 31 next: the person who stands there goes; the new vehicles in the column just drawn
 p_col:  push iy
         ld iy,P_DOG
         ld d,90
@@ -394,6 +387,16 @@ p_col:  push iy
         ld d,94
         call .who
         pop iy
+        ld a,e
+        dec a
+        and 31
+        ld (V_ONLY),a
+        push ix
+        ld ix,SITE_LOCAL_VEHICLES_RECORD
+        call own
+        pop ix
+        ld a,255
+        ld (V_ONLY),a
         ret
 .who:   ld a,(iy+7)
         or a
@@ -417,6 +420,8 @@ p_man:  push ix
         ld ix,SITE_LOCAL_DUSTMAN_RECORD
         ld iy,P_DUST
         call person
+        ld ix,SITE_LOCAL_VEHICLES_RECORD        ; the redraw put bare ground where he stood before: maybe on a vehicle
+        call own
         pop iy
         pop ix
         ret
@@ -484,10 +489,9 @@ p_cut:  push iy
         EDUP
         ret
 
-; the vehicles of VSAVE written on the screen's street lines, pixel bytes only (the cells keep the game's own colours). HL =
+; the vehicles of the 15 records at IX written on the screen's street lines, pixel bytes only (the cells keep the game's own colours). HL =
 ; what is added to a tile address: 0: the tiles in the game's memory; (V_KEPT): the copy at slot 1. IX lost
 paint:  ld (V_ADD),hl
-        ld ix,VSAVE
         ld b,15
 .veh:   push bc
         ld a,(ix+0)
@@ -505,7 +509,12 @@ paint:  ld (V_ADD),hl
         ld d,(hl)
         inc hl
         push hl
-        ld a,(ix+4)
+        ld a,(V_ONLY)
+        cp c
+        jr z,.yes
+        inc a
+        jr nz,.done
+.yes:   ld a,(ix+4)
         dec a
         jr nz,.car
         res 6,e                 ; a cyclist: the second picture on odd pixel offsets
@@ -580,7 +589,8 @@ paint:  ld (V_ADD),hl
 .done:  pop hl
         pop bc
         inc c
-        djnz .col
+        dec b
+        jp nz,.col
 .next:  ld bc,13
         add ix,bc
         pop bc

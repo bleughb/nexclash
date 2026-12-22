@@ -59,11 +59,11 @@
   },
   "sprites": {
    "file": "trashman_sprites.nex",
-   "md5": "43a99d0d4d0e47274b4a27fd1428bd7f"
+   "md5": "d0e8756e3bbdb8993a482dc2e68218e5"
   },
   "nooutline": {
    "file": "trashman_nooutline.nex",
-   "md5": "072619ecb9c83b7f056410a9fc4856d2"
+   "md5": "f67746e512f810585bbbb0fd1711a501"
   }
  },
  "repro": [],
@@ -106,10 +106,10 @@
   "next_experiment": "hardware: the figures show, the street behind a text keeps its cars, a new street starts clean"
  },
  "built_from": {
-  "sources": "506b2a9ac061678b",
+  "sources": "641cdb8943b10272",
   "outputs": {
-   "sprites": "43a99d0d4d0e47274b4a27fd1428bd7f",
-   "nooutline": "072619ecb9c83b7f056410a9fc4856d2"
+   "sprites": "d0e8756e3bbdb8993a482dc2e68218e5",
+   "nooutline": "f67746e512f810585bbbb0fd1711a501"
   }
  },
  "results": [
@@ -119,7 +119,7 @@
    "scope": "the recording",
    "evidence": "games/trashman.md#results-b1-b2",
    "status": "pass",
-   "build": "43a99d0d"
+   "build": "d0e8756e"
   }
  ],
  "mark": {
