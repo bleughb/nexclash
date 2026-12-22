@@ -1,7 +1,7 @@
 # Batman: The Caped Crusader, A Fete Worse Than Death (128K, comic-panel adventure)
 
 ## Next session
-Stage: A0 done, A1 open. Inputs: batman_the_caped_crusader.z80 (the recording's start state), batman_the_caped_crusader.rzx (64808 frames, person), file to process the "A Fete Worse than Death" tape. Start with: dis 0xA65B (the figure plotter, which also writes R) and 0xB57C-0xB58B (the frame's draw order).
+Stage: A1 (design) done; B1 (build) open. Inputs: batman_the_caped_crusader.z80 (the recording's start state), batman_the_caped_crusader.rzx (64808 frames, person), file to process the "A Fete Worse than Death" tape. Start with: `python tools/runner.py -d FOLDER next` (stage B1), then the Hooks and Routine notes lines of the Patch plan.
 
 ## Snapshot and start (0b)
 128K, PC 0x93F4 (interrupt handler), IM 2 (I=0xFE, vector via 0xFFFF and 0xFFF4 to 0x93F4), SP 0xFFEE, border 0, 7FFD 0x10 bank 0 at C000. The snapshot is on an interstitial screen before the menu. Plain .nex: tail at 0x5C00, 0x5B00-0x5BFF kept; simulated boot not run (128K).
@@ -21,23 +21,61 @@ Recording of the file to process: proved by content (155 of 185 chunks).
 - observed: figures show 2-3 inks of the scenery cells (the survey's colour measure).
 - inferred: 0xA65B is the plotter for the player and villains, one hook point for all large figures; which slot is Batman is not told.
 - unknown: what 0xA874 and 0xA4CB draw (items, effects); the R flag meaning; later rooms beyond the 15000 frames surveyed.
+- observed (A1): slot 1 (0x9044, from 0x9013) is Batman, slots 2 and 3 are the villains; the figures are drawn after the panel copy that wipes them, 3 frames a pass; empty slots cost the same time as drawn ones through 0xA648.
+- observed (A1): 0xA874 is the door frame drawn in front of the figures; 0xA820 the small ground figures; 0xA42B the batarang; 0xA4CB the status screen's hand.
 
 ## Patch plan (STANDARD 4-5)
-- Routine 0xA21F: screen copier. Evidence: 0xA22D first LDI store of a long run into the screen.
-- Routine 0xA65B: figure plotter. Evidence: 0xA6DB LD (HL),A in the unrolled masked run fed by POP.
-- Chosen: not yet (stage 0). Rejected: not yet (stage 0).
+- Routine 0xA65B: figure plotter. Evidence: 0xA7B0 LD (HL),A
+- Routine 0xA42B: figure plotter. Evidence: 0xA45A LD (HL),A
+- Routine 0xA7E6: figure plotter. Evidence: 0xA7EA LD (HL),A
+- Routine 0xA874: figure plotter. Evidence: 0xA897 LD (HL),E
+- Routine 0xA26D: back buffer writer. Evidence: 0xA2B7 LD (HL),A
+- Routine 0xB430: figure plotter. Evidence: 0xB454 LD (HL),E
+- Routine notes:
+  - Order of a pass (0xB56F to 0xB5CD): controls and sound 0x9DC8, wait 0x9CB8, scenery animation in the buffer 0xB3E3, wait 0xB578, copy of the whole panel 0xA21F (0x8000-0x8DFF, so every figure is wiped), three figures 0xA639, doorway 0xA874, batarang 0xA42B, Batcave screen 0xB430, small ground figures 0xA820, then the logic.
+  - 0xA21F is the panel copier (no `Routine` line: its run of LDI at 0xA22D-0xA264 is switched on by the panel's width, and the start snapshot holds NOP there; the game writes LDI in play).
+  - 0xA65B, called for table slots L = 68, 73, 78 (records at 0x9044, 0x9049, 0x904E): [graphic word][x][y][bit 7 mirrored, bit 6 narrow, bits 0-5 pairs of lines]. First record: Batman (his object at 0x9013: x, y, picture number); the other two villains (0x9019, 0x901F, with 0x9018 / 0x901E bit 7 = absent). Panel origin 0x8E33 (x) and 0x8E34 (y), panel size 0x8E35 and 0x8E36. 32 x 48 pixels (crouching pictures 40 and 32 lines), (mask, data) pairs, even lines left to right, odd lines right to left. x is cut to a byte column; the picture itself is chosen by x bits 2 to 4 (0xA5D1), so a fine position is already in the graphic. Pictures 26 and 27 (climbing) have bit 6 set and go through 0xA763: 3 bytes a line, 48 lines, 288 bytes a picture, cut at the panel's top or foot by the height.
+  - The stores at 0xA6DB-0xA74B are NOP or LD (HL),A by turn: 0xA628 puts all 16 back, 0xA68C and 0xA6A7 take columns out at the panel's sides. No patch goes there.
+  - 0xA648 is the game's own wait for a slot that is not drawn (LD BC,0x015E, JP 0x9CBC, about 9,100 T, against 9,173 T for a draw): skipping a draw needs no new timing.
+  - Mirrored pictures (record bit 7 with R bit 7 set at 0xA5E4) are copied to 0xF980, 0xFB00 or 0xFC80 each pass; the source stays at HL when 0xA5E3 is reached, so the pattern key is source address and direction, never the copy's address.
+  - 0xA874: door frame (0x900F bit 5, 36% of the play sampled): 32 pixels wide, a top of 8 lines and two posts of 8 pixels at the left and right, stored over the figures: a figure in a doorway stands behind it.
+  - 0xA42B: the thrown batarang (0x9024 = 0 while it flies), 2 bytes wide. 0xA820: up to four small ground figures (0x91CE: state, x; bit 7 = absent), 24 x 12 pixels, graphics at 0xE840 or 0xE960 by room; Batman's low blows hit them (0xBB1F). 0xA4CB: the hand on the status screen.
+- Checked over the whole recording (64,808 frames, every third sampled): 34 different pictures in all (66 with the mirrored ones), 24 of them Batman's, 10 for the two villains (4 of the man in striped trousers, 6 of the man with the balloon); no graphic address was reused for other bytes; 111 rooms; the pass is 3 frames at 2,164 of 2,205 passes in frames 1-9,000. No game logic reads the screen: its only readers are the plotters' own read-modify-writes, the clear 0xE59F, the text 0x9B53 and the status hand 0xABB6.
+- Design: three figures, batarang and small ground figures become sprites on an untouched panel. Each plot becomes a log entry and the game's own wait; after the third slot the hook shows the frame's sprites (six 16x16 4-bit sprites a figure) from a pattern cache, later in front as drawn: Batman, villain, villain, door frame, batarang, small figures. The panel copy wipes nothing any more, so figures also stop flickering against the beam. The hardware clip window is set to the panel (0x8E33 to 0x8E36), which does the cutting at its sides to the pixel.
+- Door frame: also shown as sprites (top and two posts, taken once from the graphic at 0xE22E, colour from its own attribute cells in the panel, which the game sets), in front of figures, and still drawn on the ULA.
+- Hooks (for B1): 0xA65B (`3C 28 EA`: absent slots keep the game's path; else log HL's record, then JP 0xA648); 0xA5E3 (`D1 ED 5F`: note source and direction for the slot, IX = 0x9044 + 5n); 0xA44E (batarang, `ED 73 FE 92`) and 0xA869 (small figures, `ED 73 FE 92`): log, wait the plot's T, RET; 0xA874 (door flag); commit at 0xB58E (CALL 0xAABD, after the last plot of a pass). Sprites off: 0xAE52 (the old panel goes to hatching, drawn without figures by the game too), 0xA8D2 (new panel), 0xAB6D (status screen), 0xB207 and 0xB32F (end cards, whose large figures 0xA6BF stay on the ULA).
+- Message boxes ("you now have the ...", 0xAF40-0xAF67, then a wait for fire at 0x9D1C): the box covers part of the panel and the game stands still. At its opening the sprites under the box's cells are hidden and those half under it get a pattern cut at the box edge; if that proves untidy, the original plotter is run once and the sprites go off until 0xA8D2.
+- Pace: 3 frames a pass, held by the sound loop that waits for the interrupt's flag in R (0x9D78, 0x9D90) and by fixed waits. Every skipped draw is replaced by its own time, the commit (at most 3 figures x 6 sprites, 1 to 3 new pictures a pass) runs at 28 MHz, below 4,000 T of 3.5 MHz time, taken from the batarang and door time or from one 0xA648 wait. Target 1.00, minimum 0.96.
+- R: bit 7 is the interrupt's flag and the figure's direction; hooks never run LD R,A and never cross the EI at 0x9D55. The low bits are not tested by the game.
+- Memory: ROM 1 selected (7FFD 0x10), no paging after the start, IM 2 handler in RAM at 0x93F4, and the game runs with interrupts off from 0x9DD1 to the next 0x9D55, so hook code and tables are paged at MMU slot 0 during a hook. 0x5B00-0x5BFF is used by the game; start-up tail at 0x5C00 as in the plain build. Untouched in frames 1-15,000: 0x5FE8-0x687F, 0x6B10-0x7208 (graphics of other rooms may live there: not free without a check over the whole recording). Stack 0xFFEE; the plotters use SP as a data pointer, all hook sites are before that.
+- Chosen: patch.preserve-r (exec.game_reads_r true: 0xA6CF LD A,R tests the direction flag, 0x9D78 the interrupt flag); optimise.pattern-cache (sprite.working_set_fits true: 18 patterns a pass, 34 pictures in the whole recording); patch.display-atomic-switch (hook.updates_visible_image true: one screen, sprites replaced in one burst at 0xB58E). Rejected: patch.scratch-redirect (the game has its own wait for a slot not drawn, 0xA648, so nothing needs to be drawn elsewhere); patch.timed-side-effect-replay (the hooked plots make no sound).
+- Blitter evaluation: not used because uploads are at most 18 patterns of 128 bytes in a pass of 3 frames, and the panel copy stays the game's own LDI run (its length sets the beam position of the figures' old place); plain CPU output at 28 MHz fits.
+- Engine note: not the engine of the 1989 film game (batman_the_movie): that one draws masked parts into a buffer at 0xF000 before the copy, this one draws whole figures of 32 x 48 on the screen after the copy, with R as a flag and pictures by panels.
+- See-through effect: yes: the figures (0xA65B) are masked shapes that take the ink of the cells behind them (attribute). kept as an NXC option (`Original see-through`, off on every menu); the default build stays solid
+- Player colour: dark white
+- Player figure: frame 8193, 129,56-153,102: Batman; the first record (0x9044) is filled from his object at 0x9013, whose x follows the keys, 132,56 on the screen at that frame
+- Figure outline: shape: the game's masks clear the body only, with no surround (0xA7AE AND E); 1 pixel is added outside the body, up, down, left and right neighbours only, one fixed colour, black
+- Body and holes: the game's own mask planes (0xA7AE AND E with the mask byte): clear bits are the body, set bits (between the legs, under the arms) stay open
+- Colours: set bits (ink) of a body get the figure's fixed colour, clear bits inside the mask black, as drawn. Batman dark white, batarang bright white; man in striped trousers (pictures 32 to 35) bright yellow, man with the balloon (36 to 39) bright cyan; small ground figures bright green. Table by picture number, one entry a type, for painting. All are colours the game shows in its panels and status screen.
+- Items: food and tools lie in the scenery with their own cells as the game draws them (0xAAF8 draws them once in the status screen only); the hooked plotters write no attribute, so no figure has attribute squares.
+- Paint: `RECOLOUR`, `COLOURS`, `colour_identity` (picture number), `scenery_map` from the first build: rooms are built from 4 x 4 cell blocks by 0xA26D, room number at 0x8E4C.
+- NXC options: `Original see-through`; `No figure outlines`; `Player in game colour`.
+- Controls: the menu has keyboard, Sinclair-style keys and Kempston (0x9CED IN A,(31)); nothing to add.
+- Default 1: planned: Batman, both villains, the batarang and the small ground figures become sprites, solid inside their masks.
+- Default 2: planned: panels, captions, message boxes, status screen and end cards stay on the ULA.
+- Default 3: planned: the game's order, later in front, with the door frame in front of figures.
+- Default 4: planned: one fixed colour per figure type from the hooks' table, Batman dark white.
+- Default 5: planned: sprites off on the menu, the status screen, while a panel changes and on the end cards; cut under message boxes.
+- Design asks: effects, see-through, outlines, unconvertible, items
+- Unconvertible: the end cards' figures (0xA6BF called at 0xB36D and 0xB5F4) and the Batcave screen's moving picture (0xB430) stay as in the original; both stand still or belong to the scenery.
+- Not covered: the other part of the game (A Bird in the Hand) is another file; its sites must be found by content.
 - Pace start: 200-215:1
 - Pace pass: 0xB57F
-- See-through effect: yes: the figures stored at 0xA6E1-0xA745 (routine 0xA65B) show in the scenery's inks (attribute). kept as an NXC option (`Original see-through`, off on every menu); the default build stays solid
-- Player colour: not yet (stage 0)
-- Player figure: not told: stage 0, the player slot of 0xA639 is not yet identified
-- Figure outline: not yet (stage 0)
-- Figure mask: not yet (stage 0)
-- Blitter evaluation: not used because not yet evaluated at stage 0 (docs/DDMA.md).
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
-- [none: no approach failed at this stage] failed: nothing tried failed
-- [local: which tape of this two-part game the recording plays, nothing general] worked: proving each part's tape against the recording chose the file to process.
+- [local: the count needs this game's own object tables, no shared tool reads them] worked: sampling the object records every third frame with the fast (C) simulator gave the picture count of the whole 64,808-frame recording in 11 seconds, where the traced census takes minutes for 9,000 frames.
+- [local: survey evidence line of this game only] failed: the survey's evidence for the plotter named 0xA6DB as a store, but the snapshot holds NOP there: the game switches 16 stores on and off to cut figures at the panel's sides. Sign: the survey's list of rewritten instructions; the evidence line now names 0xA7B0.
 
 ## Friction
 - reuse: [none: survey, dis, refs and dryrun as shipped were enough]
@@ -47,10 +85,13 @@ Recording of the file to process: proved by content (155 of 185 chunks).
 - scratch: [none: screen rendering scripts outside the checkout, dropped]
 
 ## Technique use
-- [none: survey and disassembly only at stage 0, no card applied]
+- patch.preserve-r: planned (bit 7 of R is the direction and interrupt flag)
+- optimise.pattern-cache: planned (18 patterns a pass)
+- patch.display-atomic-switch: planned (commit at 0xB58E)
 
 ## Lesson use
-- [none: no shared lesson read at this stage beyond the runner page list]
+- lesson.nop-stores-keep-timing: read, not needed: the game has its own wait for a slot that is not drawn
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
+- 2026-12-22 stage 1 design (plotters, object records, pictures of the whole recording and screen readers read; nothing built).
