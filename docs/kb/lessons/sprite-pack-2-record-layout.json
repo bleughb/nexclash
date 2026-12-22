@@ -9,6 +9,12 @@
    "text": "The frame read this way was the game's own frame variable at every redraw, and the sprites matched the original's pixels over 19,886 redraws; taking column 255 as parked lost a bat's visible edge at frame 4137.",
    "shown_on": "simulator",
    "quote": "a bat entering at column 255 (-1) lost its visible part at frame 4137"
+  },
+  {
+   "game": "games/zombie_calavera_prologue.md",
+   "text": "Hook the instruction after the update call, not the CALL inside the library's wrapper: there the redraw ran two bytes deeper on the stack and R changed, seen at 610 of 610 passes.",
+   "shown_on": "simulator",
+   "quote": "put the redraw two bytes deeper on the stack"
   }
  ],
  "level": "demonstrated",

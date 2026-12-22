@@ -9,6 +9,12 @@
    "text": "10 of 19,886 redraws changed a figure on its own lines: the wait took line 311 as safe and the beam came round before the write. With signed lines and the second read: 0 of 19,886.",
    "shown_on": "simulator",
    "quote": "10 of 19,886 redraws"
+  },
+  {
+   "game": "games/zombie_calavera_prologue.md",
+   "text": "Several figures: set those the beam is off first and come back for the rest. Waiting figure by figure carried the beam onto the next one; the worst wait fell from 37,000 T to 7,000 T.",
+   "shown_on": "simulator",
+   "quote": "figures off the beam first, the others in a second round"
   }
  ],
  "level": "demonstrated",
