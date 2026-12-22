@@ -1,16 +1,17 @@
 """Development-only commands of `nexclash.py`: record (the search recorder; --classic the first recorder), inspect, scan,
-isr, cost, preview. They analyse a snapshot or write a recording; none makes or verifies a .nex.
+isr, cost, preview, load (any file type -> a start state). They analyse a snapshot or write a recording or a start state; none makes
+or verifies a .nex.
 
 Not a dependency of any game's evidence (records.py DEV_ONLY says so and selftest --tools checks it): a change here
 never makes a game due. The build and verify commands are in buildcore.py. Keep them apart: nothing in buildcore.py or
 in a game's import closure may import this file or the modules it calls (search, screentext, survey, kb, gate, preview,
-snapinfo, memscan, isrinfo, drawcost, tape2snap)."""
+snapinfo, memscan, isrinfo, drawcost, tape2snap, startstate)."""
 import os
 import sys
 
 from nexclash import buildcore
 
-COMMANDS = ('record', 'inspect', 'scan', 'isr', 'cost', 'preview')
+COMMANDS = ('record', 'inspect', 'scan', 'isr', 'cost', 'preview', 'load')
 
 
 def is_search(argv):
@@ -32,6 +33,9 @@ def add_parser(sub, cmd):
     p = sub.add_parser(cmd); p.add_argument('z80')
     if cmd == 'inspect':
         return
+    if cmd == 'load':
+        from nexclash import startstate
+        return startstate.add_args(p)
     p.add_argument('--rzx', action='append', help='recording(s) to play (default: free run)')
     p.add_argument('--frames', type=int, help='free run: frames (default 500)')
     p.add_argument('--keys', help='free run: key schedule, e.g. "5-14:SPACE; 30-:N" (K:LEFT... = Kempston)')
@@ -58,6 +62,9 @@ def do_record(a, z80, out):
 
 def run(a):
     """Run one parsed development command -> the exit status (None = 0)."""
+    if a.cmd == 'load':
+        from nexclash import startstate
+        return startstate.run(a)
     if a.cmd == 'inspect':
         from nexclash import snapinfo
         print(snapinfo.report(a.z80))
