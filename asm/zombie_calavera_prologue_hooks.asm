@@ -210,18 +210,21 @@ beam:   push bc
         ld a,0x1E
         out (c),a
         inc b
-        in a,(c)
-        rra
-        jr c,.clear             ; line 256 and up: below the picture
+        in e,(c)                ; bit 0: line 256 and up
         dec b
         ld a,0x1F
         out (c),a
         inc b
         in a,(c)
-        sub d
+        bit 0,e
+        jr z,.low
+        cp 4                    ; the picture may have begun between the two reads (311 / 0): look again
+        jr c,.again
+        sub 56                  ; not-address: 312 lines: 256-311 count as -56 to -1, the lines before the picture's first
+.low:   sub d
         cp 24
         jr nc,.clear
-        dec hl
+.again: dec hl
         ld a,h
         or l
         jr nz,.look

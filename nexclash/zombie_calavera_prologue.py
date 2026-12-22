@@ -613,7 +613,7 @@ def unit_tests(patch, states, neg=True, start=None):
     n = 0
     places = [(0, 1, 0, 0), (19, 30, 7, 7), (10, 15, 3, 5), (0, 0, 5, 2), (18, 29, 1, 6), (5, 31, 7, 1), (12, 8, 0, 7),
               (20, 5, 0, 0), (30, 21, 0, 0), (254, 254, 0, 0), (3, 32, 0, 0), (7, 254, 2, 1), (9, 255, 6, 3), (255, 14, 2, 5),
-              (19, 255, 7, 0)]
+              (19, 255, 7, 0), (0, 20, 0, 1)]
     for regs, mem in states[:2]:
         regs = list(regs)
         rec = [mem[p] | mem[p + 1] << 8 for p, _s, _k in SLOTS]
@@ -636,7 +636,7 @@ def unit_tests(patch, states, neg=True, start=None):
             # from the point after the redraw: the redraw itself is the game's own code
             m2 = list(mem)
             sp = regs[12]
-            nx, b, a, done, t, _m = _enter(patch, m2, regs, ret, speed, (n * 37) % 312, slots, frozen)
+            nx, b, a, done, t, _m = _enter(patch, m2, regs, ret, speed, (n * 37 if n % 3 else 306 + n % 6) % 312, slots, frozen)
             why = ''
             if not done:
                 why = 'did not return'

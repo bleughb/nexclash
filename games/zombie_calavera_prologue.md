@@ -64,7 +64,7 @@ Clash: none measured (0.2% of frames): black silhouettes on blue paper; gain is 
 - Blanked graphics alone (first test, 354 passes from frame 1810): registers and memory equal to the original, the time equal to the T-state (63,934,444 T each).
 - Verify: the build's machine runs in step with the original on the original's port reads; after every redraw all registers (R apart: never read), all memory (blanked graphics and the redraw's own cell work bytes 0xDFB3-0xDFBA apart) and every screen pixel agree, the missing ink exactly the sprites' figure pixels.
 - Hook cost over 9,000 frames: 2,190 T a redraw at 3.5 MHz (worst 11,125), most of it waiting for the beam; a pass is 179,000 T: 1.2 percent.
-- Untouched areas, whole recording (53,148 frames): 0x5B00-0x61F7 (start-up tail at 0x5B00, 53 bytes) and ROM 0x3800-0x3D00 (hooks 0x386E-0x3A03).
+- Untouched areas, whole recording (53,148 frames): 0x5B00-0x61F7 (start-up tail at 0x5B00, 53 bytes) and ROM 0x3800-0x3D00 (hooks 0x386E-0x3A0A).
 
 ## Design changes
 - 2026-12-22 B1: one show hook instead of a move hook with a table: the library's own records hold place and frame, so nothing has to be stored.
@@ -76,6 +76,7 @@ Clash: none measured (0.2% of frames): black silhouettes on blue paper; gain is 
 - [local: this game's end sequence only, the check that finds it is in this engine's verify] failed: the design said the game parks its sprites before every other screen; the whole recording showed a wipe at frame 52099 with them in place, warning sign: the survey covered 15,000 frames only
 - [local: a design detail that the outline rule makes true for every 16 x 16 figure, already in the outline rule] failed: the design counted one sprite a figure, the 1-pixel outline needs 18 x 18, so four; cost none, seen before the first build
 - [local: the library's signed cell places, a trap for the next game on it] failed: the first hook took every column from 32 up as parked, a bat entering at column 255 (-1) lost its visible part at frame 4137; found by the full-screen comparison, one rebuild; warning sign: the probe's largest x was 2046
+- [local: the line counter's two halves are read one after the other, any beam wait near line 0 meets this] failed: a wait that took every line from 256 up as safe changed a figure at the top on line 311, just before the beam reached it, and the high half read on 311 with the low half on 0 looked safe too (10 of 19,886 redraws); worked: lines 256-311 count as -56 to -1, a high bit with a low half under 4 is read again; one B1 run
 - [local: verify method of this engine, reusable for a game with interrupts off] worked: running the build in step with the original, fed with the original's port reads, compared all memory and every screen pixel after each redraw; it found the redraw's own 8-byte work buffer (0xDFB3) at once
 - [none: the survey ran at the first try with the recording proved] failed: nothing to retry
 - [local: applies only to games on this sprite library, so no shared card is changed at the design stage] worked: following the CALL to the redraw back to the loop led to one move entry with position and frame in registers; blanking the figure graphics keeps the library's time
