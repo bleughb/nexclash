@@ -1,7 +1,9 @@
 # Quadrax (48K, two-explorer block-pushing puzzle, Slovak)
 
+Techniques: `patch.display-atomic-switch`, `patch.restore-speed`
+
 ## Next session
-Stage: A1 (design) closes with this check; B1 (the hooks) is open. Inputs: Quadrax (1994)(Ultrasoft)(SK).z80 sha256 3ac262de453a, rec.rzx sha256 d7ea3b6be806 (the folder's recording 47AMRAK, one level), 12272 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
+Stage: B2 (the full verifier). Inputs: Quadrax (1994)(Ultrasoft)(SK).z80 sha256 3ac262de453a, rec.rzx sha256 d7ea3b6be806 (the folder's recording 47AMRAK, one level, 12272 frames). Builds: quadrax.nex, quadrax_sprites.nex, options quadrax_nooutline.nex and quadrax_joystick.nex. Start with: `python tools/runner.py -d FOLDER next`.
 
 ## Snapshot and start (0b)
 48K; PC 0x8F6D (menu loop, after EI : HALT); IM 2, I = 0x3A, vector table of 0xFF (handler at 0xFFFF); SP 0xFFEC; border 0.
@@ -33,23 +35,24 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Routine 0xE231: attribute writer. Evidence: 0xE263 LD (HL),C
 - Routine 0xE270: other. Evidence: 0xE294 LD (DE),A
 - Routine 0xEEE4: screen copier. Evidence: 0xEEF7 LDI
-- Record (0xFA3A, 0xFA57): +0 x and +1 y in pixels, +2 frame (bit 7: direction), +4 action (0 stand or walk, 1 / 2 climb, 5 push, 7 / 8 lift, 10 fall, and others), +5/+6 the address of the operand that holds the picture set (0xF7E8, 0xF802). Sets at 0x7301 0x7384 0x7407 0x751A 0x761D 0x7700 0x7783 0x7866 0x7939: direction byte, length word, then 16 bytes a picture; 126 pictures of 8 x 16, both explorers share them. The game mirrors a whole set in place when the direction changes (0xFA10).
-- Census (12,272 frames, 3,768 passes): two explorers every pass, 108 of the 126 pictures shown. Colours under them: mostly bright white, but also bright yellow, cyan, green and magenta (the pulsing spots 0xE231, table 0xF1F1), dark white and yellow: the explorers change colour as they walk, which is the clash.
+- Record (0xFA3A, 0xFA57): +0 x and +1 y in pixels, +2 frame (bit 7: direction), +4 action (0 stand or walk, 1 / 2 climb, 5 push, 7 / 8 lift, 10 fall, and others), +5/+6 the address of the operand that holds the picture set (0xF7E8, 0xF802). Sets at 0x7301 0x7384 0x7407 0x751A 0x761D 0x7700 0x7783 0x7866 0x7939: direction byte, length word, then 16 bytes a picture; 121 pictures of 8 x 16, both explorers share them. The game mirrors a whole set in place when the direction changes (0xFA10).
+- Census (12,272 frames, 3,768 passes): two explorers every pass, 108 of the 121 pictures shown. Colours under them: mostly bright white, but also bright yellow, cyan, green and magenta (the pulsing spots 0xE231, table 0xF1F1), dark white and yellow: the explorers change colour as they walk, which is the clash.
 - Not figures, stay on the ULA: stones while pushed (0xF927 and 0xF955, 3 bytes wide), falling (0xEFC8), on a lift (0xEC17) and dissolving (0xE383), lifts (0xEEE4), levers (0xE609, drawn again every pass with their own mask), sliding doors (0xE832, 0xE8D9). They are blocks of the level: always aligned to it in one axis, drawn whole, and where they rest they take the cell's colour as every tile does.
 - Settled at A1: hook.updates_visible_image true (0xF8E9 LD (HL),A); render.composition.xor false (0xF8E8 OR (HL)); render.target.back_buffer false (0xFA00 OR 0x40: screen addresses); render.paints_figure_attributes false (0xE263 LD (HL),C writes the spots only); mem.hook_page_slot_free true inside the hook (0xF821 DI: no interrupt until the next pass); screen.gameplay_reads_figure_pixels false and screen.gameplay_reads_figure_attributes false (0xF7CC LD DE,0xFB8F: the map); sprite.working_set_fits true (two explorers, 4 tiles of 16 x 16 shown at once); exec.game_reads_r false (no LD A,R in the code that ran).
-- Design: eight one-byte sites stop the explorers' paint and keep the time: the four stores of the rub-out (0xF827, 0xF82E, 0xF865, 0xF86C) and the four of the draw (0xF8CF, 0xF8D4, 0xF8E9, 0xF8EE), LD (HL),A becomes CP (HL), 7 T and the same access; every flag is set again before it is used. The stone parts of the routine stay as they are. One hook takes the three bytes EI / HALT / DI at 0xF81F: it does the same, then sets both explorers from their records at the top of the frame, together with the game's own draw. Two more hide them: 0xE1D1 (CALL 0x9A84, the break menu) and 0x8C18 (CALL 0xEA50, after the level loop returns; A and the flags kept).
-- Pictures: each 8 x 16 graphic gets a 1-pixel ring, so 10 x 18: two tiles, one above the other. 126 pictures would need 252 patterns, more than the 128 there are, so they lie ready in a data page and a pattern is loaded when an explorer shows a new one: at most 4 tiles of 128 bytes a pass, 28 MHz, before the beam reaches the picture. Mirroring by the sprite's own flag, from the direction bit, so the game's mirroring in place does not matter.
-- Hook memory: one own 8K page for code and state plus four for pictures, mapped in slot 5 with interrupts off and put back. The entry stubs lie in the spare part of the ROM image, 0x386E-0x3AFE only: the interrupt vector is read from the ROM bytes 0x3AFF and 0x3B00 (I = 0x3A), which must stay 0xFF. Not free although never touched in this recording: 0x7AAC-0x8B50, 0xA440-0xBFFF, 0xC000-0xDFE8 (texts and the other 49 levels).
+- Design: eight one-byte sites stop the explorers' paint and keep the time: the four stores of the rub-out (0xF827, 0xF82E, 0xF865, 0xF86C) and the four of the draw (0xF8CF, 0xF8D4, 0xF8E9, 0xF8EE), LD (HL),A becomes CP (HL), 7 T and the same access; every flag is set again before it is used. The stone parts of the routine stay as they are. One hook takes the three bytes EI / HALT / DI at 0xF81F: it does the same, then sets both explorers from their records at the top of the frame, together with the game's own draw. Three more end the show (changed at B1): 0x9529 (the screen cleared for a level: sprites off), 0xEB59 (level done) and 0xE1DC (back to the menu): there the last pictures go onto the screen as the original left them, then the sprites go off.
+- Pictures: each 8 x 16 graphic gets a 1-pixel ring, so 10 x 18: two tiles, one above the other. 121 pictures would need 242 patterns, more than the 128 there are, so they lie ready in data pages (144 bytes each) and the two in use are sent every pass, 288 bytes at 28 MHz, before the beam reaches the picture. Mirroring by the sprite's own flag, from the direction bit, so the game's mirroring in place does not matter.
+- Hook memory: no state at all: the hooks lie in the alt ROM image, three 8K pages hold the pictures, mapped in slot 5 with interrupts off and put back. The entry stubs lie in the spare part of the ROM image, 0x386E-0x3AFE only: the interrupt vector is read from the ROM bytes 0x3AFF and 0x3B00 (I = 0x3A), which must stay 0xFF. Not free although never touched in this recording: 0x7AAC-0x8B50, 0xA440-0xBFFF, 0xC000-0xDFE8 (texts and the other 49 levels).
 - Stack: 0xFFF0 down, lowest seen 0xFFD0; the hooks use at most 6 bytes of it.
 - Timing: the work between two HALTs is 188,176 T at least, 196,400 T in the median, 237,031 T at most; under 209,664 T a pass takes 3 frames (3,109 passes), above it 4 (658). The hook adds about 1,500 T with a new picture for both, 300 T without; 24 of the 3,767 passes lie that close under the limit and would take a fourth frame: expected pace 0.99 or better. Room to give back if needed: the rub-out and draw loops for the explorers are 9,000 T of work that no longer shows anything.
 - Chosen: patch.display-atomic-switch (hook.updates_visible_image true: 0xF8E9 LD (HL),A writes the shown screen; both explorers change in one burst after the HALT at 0xF820); optimise.pattern-cache (sprite.working_set_fits true: 4 tiles at once, 0xFA3A and 0xFA57 are the only records); patch.whole-altrom-image (the vector is read at 0x3AFF). Rejected: patch.xor-overlay-keep-ula and patch.xor-shadow (0xF8E8 OR (HL), no XOR); patch.scratch-redirect (no buffer); patch.pace-limiter (the HALT at 0xF820 keeps the pace); patch.isr-deferral (the handler is empty); patch.figure-glide (17 updates a second; an explorer pushes stones that are drawn at the game's pace, he would part from them); patch.pixel-ownership (the levers and stones are drawn whole each time).
 - Nearest finished game: Chuckie Egg (figures ORed straight on the screen with no mask, stores taken out, sprites set from the records). Differences: one routine draws both figures after a HALT, so one hook is enough; more pictures than pattern memory; the mirror flag instead of mirrored pictures.
-- Blitter evaluation: not used because only patterns move, at most 512 bytes a pass (docs/DDMA.md); the no-blitter path is the default.
+- Blitter evaluation: CPU: 96 bytes a frame in blocks of 144 (two pictures a pass, a pass is 3 frames or more, by OTIR at 28 MHz), below the crossover (docs/DDMA.md); no copy or fill to gain from.
 - Default 1: both explorers are sprites, solid inside their shape; 0xF7D8 has one caller (0xEAE9).
 - Default 2: the level, stones, lifts, levers, doors, spots and texts stay on the ULA.
 - Default 3: the original has no order (OR); explorer 1 in front of explorer 2, both in front of the level.
 - Default 4: one fixed colour per figure from a table in the build: explorer 1 dark white, explorer 2 bright cyan (a colour of the pulsing spots and the game's boxes). Two players: each his own. Provisional.
-- Default 5: sprites off when the level loop returns (level done, death, restart) and while the break menu is open.
+- Default 5: sprites off when a level is drawn, done or left for the menu. Corrected at B1: the break menu and the message after a loss write screen row 23 only and the original leaves the explorers on show, so they stay.
+- Blinking (found at B1): the game blanks the picture of an explorer every second pass, 16 passes long, when he is chosen (0x5CCE and 0x5CCF: 0xAF, put at 0xF9B2 as XOR A). His sprite is hidden in the same passes.
 - See-through effect: yes: the explorers are ORed (0xF8E9, no mask), the ink of levers and spots shows through and they wear the cells' colours (six colours counted). Kept as the NXC option `Original see-through`, off: the original's paint with the sprites off
 - Player colour: dark white
 - Player figure: frame 5664, 224,72-231,87: explorer 1, record 0xFA3A (x 225, y 72 at frame 5662), walking while explorer 2 stands still
@@ -58,14 +61,33 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Figure colours: by type: explorer 1 and 2 share all pictures and are told apart by their record (0xFA3A, 0xFA57)
 - Attribute squares: none are written for the explorers; the pulsing spots (0xE263) are the level's own signal and stay.
 - Paint names from the start: RECOLOUR (explorer1, explorer2), COLOURS, colour_identity, scenery_map (scenerypaint.ula_map; the tile map at 0xFB8F is the hook for a later ground paint).
-- Controls: P right, O left, Q up, A down, M use a lever, ENTER changes explorer with one player (read at 0x936F-0x93AF; the menu redefines them by writing those instructions, and the recording plays with other keys); player 2 on 0 and 6-9 (0x93FB). No Kempston read: offer the option `Joystick: keys` (right=P, left=O, up=Q, down=A, fire=M), off by default; it holds for the keys the file starts with.
-- Pace start: 20-28:1
+- Controls: P right, O left, Q up, A down, M use a lever, ENTER changes explorer with one player (read at 0x936F-0x93AF; the menu redefines them by writing those instructions, and the recording plays with other keys); player 2 on 0 and 6-9 (0x93FB). No Kempston read: the option `Joystick: keys` (right=P, left=O, up=Q, down=A, fire=M) is built, off by default; it holds for the keys the file starts with.
+- Pace start: 20-28:1; 60-110:O
+- Pace keys: P
 - Pace pass: 0xF7D8
-- Not covered: 18 pictures and the levels this recording does not show (it plays one of 50): same routine and records, so no other design; the folder's other recordings can be used in B2.
+- Not covered: 13 pictures and the levels this recording does not show (it plays one of 50): same routine and records, so no other design; the folder's other recordings can be used in B2.
+- Joystick: keys:right=P,left=O,up=Q,down=A,fire=M: the game's start keys (0x936F-0x93AF); it reads no joystick itself
 - Design asks: see-through, outlines, colour none, items
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
+## Build (B1)
+- Sites: 0xF81F CALL e_fig; 0x9529 JP e_new; 0xEB59 JP e_done; 0xE1DC JP e_quit; eight stores 77 -> BE. Hooks 0x386E-0x3A1E in the alt ROM image, register block after it; 0x3AFF and 0x3B00 stay 0xFF. Pictures in pages 25-27, start-up tail at 0x5C00 (system variables, unused).
+- Proof: the build in step with the original over the whole recording (3,768 passes): registers, all memory outside the screen pixels, every attribute and every figure pixel equal. Unit cases: every picture in both directions for both explorers against the original's own drawing. The 48 other recordings of the game (every level played) ran the same way: 66,606 passes and 4.8 million figure pixels in all, no difference; 13 pictures (the melting set and the last of four others) are shown by none, only by the unit cases.
+- R: given back; at the wait it can differ only by the turns the HALT itself runs. The game never reads R.
+- Scenery: the original's rub-out also takes pixels of ladders and levers behind an explorer until they are drawn again; the build keeps them (at most 18 pixels at a time).
+
+## Results
+- Verify: the whole recording in step, 12,273 frames, 3,768 passes, 263,588 figure pixels; negative controls 9 of 9.
+- Visible colour: every attribute byte equal after every pass; 19,305 cells under the sprites' figure pixels checked, 0 hold a figure colour; the original 0 (it never writes a colour for the explorers).
+
+## Pacing measurement
+- Hook at the wait: once a pass (0.31 a frame), sprites set at most 1,188 T after the frame interrupt (the picture starts at 14,336 T); the other three hooks run only when a level starts or ends.
+
 ## Lessons
+- [doc] failed: the design read the figure routine and missed that the byte 0xF9B2 is written with an instruction that blanks the picture: an explorer that blinks when chosen would have been shown steadily. Evidence: 0x932F-0x9350. Warning sign: an operand or opcode written into a drawing routine that the design does not explain; list them all at A1.
+- [doc] failed: the design hid the figures for a menu and a message that write one text row only; the original leaves them on show. Read what a menu writes before hiding for it.
+- [local: a picture layout, useful with run-time mirroring only] worked: the picture centred in the 16-pixel sprite (4 clear columns each side), so the mirror flag turns it in place and one x offset serves both directions.
+- [local: this game has room in time for it] worked: two small patterns sent every pass need no state, no cache and no hook variable (about 1,000 T a pass at 3.5 MHz time).
 - [local: a property of this game's recordings, not a method] failed: recording 01 of the folder shows only the menu and does not hold the file (17/165); choose a recording by the content proof and by what it plays.
 - [local: simulator key probe, specific to this snapshot] worked: key 1 at the menu starts play.
 - [local: this game's vector lies in the ROM where hook stubs usually go] worked: reading where the interrupt vector is fetched (I = 0x3A: 0x3AFF, 0x3B00) before choosing the hook span in the ROM image
@@ -79,14 +101,15 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - scratch: [none: scratch scripts dropped]
 
 ## Technique use
-- patch.display-atomic-switch: used (chosen in the design, not built yet)
-- optimise.pattern-cache: used (chosen in the design, not built yet)
-- patch.whole-altrom-image: used (chosen in the design, not built yet)
+- patch.display-atomic-switch: used (both explorers in one burst after the game's own wait)
+- optimise.pattern-cache: rejected (chosen in the design; two pictures of 144 bytes sent every pass need no cache and no state)
+- patch.whole-altrom-image: used (hooks at 0x386E-0x3A1E; 0x3AFF and 0x3B00 stay 0xFF)
 
 ## Lesson use
 - lesson.nop-stores-keep-timing: used
 - lesson.incremental-draw-engines: used
 
 ## Stage log
+- 2026-12-23 stage B1 (hooks, engine, boot check; attempt 1).
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage A1 (design: both explorers as sprites from their records, one hook at the HALT).

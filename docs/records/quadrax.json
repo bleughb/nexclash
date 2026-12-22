@@ -1,0 +1,137 @@
+{
+ "name": "quadrax",
+ "game": "Quadrax (48K)",
+ "doc": "quadrax.md",
+ "engine": "quadrax",
+ "reference": "quadrax",
+ "inputs": {
+  "snapshot": {
+   "name": "quadrax.z80",
+   "md5": "8cbc78f0b8c92f7916f0c6287f295e52",
+   "path": "quadrax/quadrax.z80",
+   "note": "the user's snapshot, as given to the runner (title menu)"
+  },
+  "recordings": [
+   {
+    "name": "quadrax.rzx",
+    "md5": "a562f92927e619f1bde30517efd420f0",
+    "path": "quadrax/quadrax.rzx",
+    "role": "verify: one level played from its start to its end (12273 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "quadrax"
+ ],
+ "own_modules": [
+  "quadrax"
+ ],
+ "data": [
+  "asm/quadrax_hooks.asm",
+  "docs/profiles/quadrax.json",
+  "docs/sites/quadrax.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "quadrax.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 6,
+  "note": "auto: the build run in step with the original on its port reads; after every pass registers, all game memory, every attribute and every figure pixel; unit cases for all 121 pictures both ways and 9 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "quadrax.nex",
+   "md5": "9739e9cfd3718c323f545d0991039696"
+  },
+  "sprites": {
+   "file": "quadrax_sprites.nex",
+   "md5": "e3e85f69472bc9e68a6beb4e27860e97"
+  },
+  "nooutline": {
+   "file": "quadrax_nooutline.nex",
+   "md5": "391fdc364e673fdca029fd45cd62b22c"
+  },
+  "joystick": {
+   "file": "quadrax_joystick.nex",
+   "md5": "4ccda83bddb72d3dffa991ecc324abd7"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Quadrax (48K)",
+  "engine_col": "quadrax (quadrax.md)",
+  "build": "quadrax_sprites.nex (both explorers as sprites in front of the level)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:quadrax"
+ ],
+ "techniques": [
+  {
+   "application": "quadrax.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "both explorers change in one burst right after the game's own frame wait",
+   "phases": []
+  },
+  {
+   "application": "quadrax.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/quadrax.md#pacing-measurement"
+   ],
+   "coverage": "the recording, every pass",
+   "result": "the game waits for the frame once a pass; the hook adds about 1,000 T to a pass of 3 frames"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/quadrax.md#build-b1"
+   ],
+   "coverage": "the recording and 48 others, every level",
+   "result": "nothing reads the explorers' pixels: memory is equal after every pass"
+  },
+  "decision": "sprites from the game's records at its own frame wait, its explorer stores turned into compares",
+  "next_experiment": "hardware: both explorers show, the chosen one blinks, none left on the menu"
+ },
+ "built_from": {
+  "sources": "fb5ee6957ea772e6",
+  "outputs": {
+   "sprites": "e3e85f69472bc9e68a6beb4e27860e97",
+   "nooutline": "391fdc364e673fdca029fd45cd62b22c",
+   "joystick": "4ccda83bddb72d3dffa991ecc324abd7"
+  }
+ },
+ "results": [
+  {
+   "application": "quadrax.figures",
+   "check": "registers, memory, attributes and every figure pixel of the build against the original after every pass",
+   "scope": "the recording",
+   "evidence": "games/quadrax.md#results",
+   "status": "pass",
+   "build": "e3e85f69"
+  }
+ ]
+}
