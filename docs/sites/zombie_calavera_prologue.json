@@ -1,0 +1,113 @@
+{
+ "game": "zombie_calavera_prologue",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "start.entry",
+   "addr": "0xE90A",
+   "bytes": "d908d3fe2520",
+   "mask": "ffffffffffff",
+   "note": "the snapshot's PC (title menu)"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0xBE66",
+   "bytes": "210700397ea7ca4b",
+   "mask": "ffffffffffffffff",
+   "note": "head of the play loop; one pass moves every figure and calls local.show once (0xC257)"
+  },
+  {
+   "name": "local.sprite.move",
+   "addr": "0xDC98",
+   "bytes": "cda0dce1e1c9",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xDCA0 in the library's move entry 0xDC95: all nine movers pass here; unpatched (the verify counts it)"
+  },
+  {
+   "name": "local.show",
+   "addr": "0xDFAF",
+   "bytes": "cdbcdfc9",
+   "mask": "ffffffff",
+   "note": "CALL 0xDFBC / RET: draw every changed cell. Patched: CALL e_show, which calls the redraw itself and then sets the sprites"
+  },
+  {
+   "name": "local.show.exit",
+   "addr": "0xDFB2",
+   "bytes": "c90000000000",
+   "mask": "ffffffffffff",
+   "note": "the RET after it: the verify compares both machines here"
+  },
+  {
+   "name": "local.redraw",
+   "addr": "0xDFBC",
+   "bytes": "1100402179cd0119cd",
+   "mask": "ffffffffffffffffff",
+   "note": "the library's redraw over its map of changed cells; unpatched, called by e_show"
+  },
+  {
+   "name": "local.wipe",
+   "addr": "0x8EA0",
+   "bytes": "1100580603c506",
+   "mask": "ffffffffffffff",
+   "note": "the screen wipe (LD DE,0x5800 / LD B,3): colours off, then the picture shifted out; no library. Patched: JP e_wipe, every figure off, the displaced instruction, back at + 3"
+  },
+  {
+   "name": "local.picture",
+   "addr": "0x6C6A",
+   "bytes": "11366221020039",
+   "mask": "ffffffffffffff",
+   "note": "a full picture unpacked to the screen (LD DE,0x6236 / LD HL,2); no library. Patched: JP e_picture, as the wipe"
+  },
+  {
+   "name": "local.ending.show",
+   "addr": "0x91D8",
+   "bytes": "cdafdf21ad6be5",
+   "mask": "ffffffffffffff",
+   "note": "CALL 0xDFAF between the wipe and the ending picture, figures still in place: patched to CALL the redraw itself, so no figure comes back for that moment"
+  },
+  {
+   "name": "local.picture.args",
+   "kind": "value",
+   "value": "0x6236",
+   "note": "operand of the picture routine's first instruction"
+  },
+  {
+   "name": "local.player.sprite",
+   "kind": "value",
+   "value": "0xC7C9",
+   "note": "holds the address of the player's library sprite record"
+  },
+  {
+   "name": "local.enemy.sprites",
+   "kind": "value",
+   "value": "0xC660",
+   "note": "three words: the enemies' (and the platform's) record addresses"
+  },
+  {
+   "name": "local.shot.sprites",
+   "kind": "value",
+   "value": "0xC7CB",
+   "note": "three words: the shots' record addresses"
+  },
+  {
+   "name": "gfx.table",
+   "kind": "value",
+   "value": "0x8437",
+   "note": "nine figure blocks of 144 bytes: two frames in the even and odd bytes, columns of 24 rows; the last one, 0x88B7, is the explosion"
+  },
+  {
+   "name": "local.shot.gfx",
+   "kind": "value",
+   "value": "0x8947",
+   "note": "the shot's graphic, 64 bytes"
+  },
+  {
+   "name": "local.cell.work",
+   "kind": "value",
+   "value": "0xDFB3",
+   "note": "eight bytes the redraw composes one cell in (written and read only by it: background, then OR each figure); they hold figure pixels in the original, none in the build"
+  }
+ ]
+}
