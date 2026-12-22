@@ -1084,6 +1084,9 @@ def _a1_plan(ctx, text=None):
     chosen = _note_line(text, 'Chosen')
     if not chosen:
         return 'the Patch plan needs a `Chosen:` line (card ids from `python tools/knowledge.py eligible <slug>`, or `none` and why)'
+    if not any(blitter_reason(l) for l in text.splitlines()):
+        return ('the Patch plan needs `- Blitter evaluation: used / not used because <why>`, decided before the hooks are built '
+                '(docs/DDMA.md; `not evaluated`, `not yet` or a verdict with no reason is none)')
     picked = chosen.split('Rejected:')[0]
     if picked.strip().lower().startswith('none'):
         return None                                      # `none: why`: the reason is free text, not card ids
@@ -1098,6 +1101,20 @@ def _a1_plan(ctx, text=None):
     if not ids and not chosen.lower().startswith('none'):
         return 'Chosen: names no card id; write `none: <why no card fits>` if none does'
     return None
+
+
+BLITTER = re.compile(r'\s*(?:[-*]\s*)?Blitter evaluation:\s*(.*)$')
+BLITTER_VERDICT = re.compile(r'(?i)^\W*(?:not used|used|candidate|cpu|blitter|dma|ddma)\b\W*(?:because|for|as|since)?\b')
+
+
+def blitter_reason(line):
+    """A `Blitter evaluation:` line that is a decision with its reason: three or more words beside the verdict. The forms the
+    finished notes have: `not used because ...`, `CPU: N bytes a frame ...`, `candidate: ...`, the measured numbers themselves."""
+    m = BLITTER.match(line)
+    said = m.group(1) if m else ''
+    if not said or '<' in said or re.match(r'\W*' + NOT_DONE.pattern, said, re.I):
+        return False
+    return len(re.findall(r'\w+', BLITTER_VERDICT.sub('', said, count=1))) >= 3
 
 
 ROLES = ('figure plotter', 'character printer', 'screen copier', 'attribute writer', 'rectangle filler', 'pixel plotter',
@@ -1519,14 +1536,18 @@ def _owner_gate(folder, run, stages):
     """Bulk B3 (the optional upgrade past a beta release) starts only after the owner's own look: A0-B2 run on their own with
     the agent-judged look; B3 waits.
     -> None (go on), or (exit status, text). No look: WAITING (not a park, not a fail, no attempt; an orchestrator moves on).
-    A failing look: back to B2 with the owner's words as the reason (journaled), then B2 runs again."""
-    if run.get('mode') != 'bulk' or run.get('stage') != 'B3' or run.get('parked'):
+    A failing look: back to B2 with the owner's words as the reason (journaled), then B2 runs again. Single mode has only
+    that half: B2 asked for the look already, but the user may write a failing one before the hand-in."""
+    if run.get('stage') != 'B3' or run.get('parked'):
         return None
     try:
         notes = open(os.path.join(ROOT, 'games', run['game'] + '.md'), encoding='utf-8').read()
     except OSError:
         notes = ''
     state, look = owner_look_state(notes, run)
+    if run.get('mode') != 'bulk':
+        look = _note_line(notes, 'Look')
+        state = 'failed' if approved_ok(look) and bulkmode.owner_look_failed(look) else 'ok'
     if state == 'ok':
         return None
     if state == 'failed':
@@ -2327,7 +2348,7 @@ COLOUR_RULE_STEP = ('the notes\' `- Default 4:` line keeps the owner\'s colour r
 
 
 FIGURE_LINES_STEP = ('the Patch plan answers `- See-through effect:`, `- Player colour:`, `- Player figure:` and `- Figure outline:`; `- Figure mask:` lines are '
-                     'readable (docs/BULK.md; a route with no sprites: none)')
+                     'readable (docs/BULK.md; none of them with `- Default 1, 3, 5: not covered: <why>`, the route with no sprites)')
 FIGURE_LINES_B2 = ('the figure lines of the Patch plan are readable and the build has the option they promise (`- See-through effect: '
                    'yes` -> `Original see-through` in FOLDER/out/NAME_outputs.json "toggles")')
 
@@ -2582,8 +2603,8 @@ def b2(ctx):
             Step(PRECHECK_STEP, fn=_b2_precheck_gate),
             Step(VIEWS_STEP, fn=_views_fresh),
             Step(RECORDING_STEP, fn=_recording),
-            Step('each approved default (A1 step 3) is met, from evidence, or named `- Default N: not covered: <why>` in the notes',
-                 fn=_b2_defaults),
+            Step('each approved default (A1 step 3): the notes say `- Default N: met: <evidence: what the build does, where it shows>` for 2, '
+                 '3 and 4 (1 and 5: read from the build), or `- Default N: not covered: <why>`', fn=_b2_defaults),
             Step(IM2_STEP + ' (the hook source, before the verify runs)', fn=lambda c: _im2_vector(c, reports=False))] + [
         _quick_verify(ctx, q) for q in ('2000', '20000')] + [
         Step(IM2_STEP + ' (the verify run\'s build report too)', fn=_im2_vector),
@@ -2596,13 +2617,12 @@ def b2(ctx):
         Step('pace report (a report, never a fail): passes in the same frames, original against converted, CPU speed switches counted; '
              'with a deficit a correction plan (FOLDER/pace/PACE.txt)', fn=_b2_pace),
         Step(DIVERGENCE_STEP, fn=_b2_divergence),
-    ] + ([Step('pace in the emulator meter when the simulator could not measure (the default for 128K, a DMA build; bulk: those '
-                'too): `python -m nexclash.pace` on the sprite build, $NEXCLASH_JNEXT and $NEXCLASH_JNEXT_CARD (a report, never a '
-                'fail; FOLDER/pace/emulator.json, measured again only for another build: a run without the emulator is not kept)',
-                argv=_emu_pace_argv(ctx))] if _bulk(ctx) is not None or _is128(ctx) else []) + ([
-        Step('128K: the emulator meter\'s pace sets the speed flags (`- Speed revisit:` below 1.00, `- Runs fast:` above 1.02; a '
-             'report, never a fail)', fn=_b2_emu_flags)] if _bulk(ctx) is None and _is128(ctx) else []) + ([
-        Step(PACE_FIX_STEP, fn=_b2_pace_fix)] if _bulk(ctx) is not None else []) + [
+        Step('pace in the emulator meter when the simulator could not measure (128K, a DMA build): `python -m nexclash.pace` on the '
+             'sprite build, $NEXCLASH_JNEXT and $NEXCLASH_JNEXT_CARD (a report, never a fail; FOLDER/pace/emulator.json, measured '
+             'again only for another build: a run without the emulator is not kept)', argv=_emu_pace_argv(ctx))] + ([
+        Step('the emulator meter\'s pace, where it measured, sets the speed flags (`- Speed revisit:` below 1.00, `- Runs fast:` '
+             'above 1.02; a report, never a fail)', fn=_b2_emu_flags)] if _bulk(ctx) is None else []) + [
+        Step(PACE_FIX_STEP, fn=_b2_pace_fix),
         Step(LOOK_BULK_STEP, fn=_b2_look_bulk) if _bulk(ctx) is not None else
         Step('the user has looked at the before / after pictures (FOLDER/look) and answered `Look: YYYY-MM-DD, <their words>` in the notes (exit 2 until then)',
              fn=_b2_look)]
@@ -2773,12 +2793,12 @@ def _b2_precheck_gate(ctx):
 
 
 def _b2_emu_flags(ctx):
-    """Single mode, 128K: the emulator meter's ratio (the step before) sets the speed flags as the simulator's would."""
-    if ctx.get('preview'):
+    """Single mode: where the simulator gave no ratio (128K, DMA), the emulator meter's (the step before) sets the speed flags."""
+    if ctx.get('preview') or (ctx['pace_worst'] if 'pace_worst' in ctx else bulkmode._pace(ctx['rundir'])) is not None:
         return None
     ratio, why = bulkmode.emu_read(ctx['rundir'])
     ctx['pace_worst'] = ratio
-    ctx.setdefault('report', []).append('Pace (emulator, 128K): %s' % ('%.2f' % ratio if ratio is not None else 'not measured: %s' % why))
+    ctx.setdefault('report', []).append('Pace (emulator): %s' % ('%.2f' % ratio if ratio is not None else 'not measured: %s' % why))
     _speed_flag(ctx, ratio, 'emulator')
     return None
 
@@ -2980,13 +3000,27 @@ def simrun_frames(rzx):
 def _b2_look(ctx, make=None):
     """The user looks at a before / after picture of one recording frame (nexclash/looksbs.py) and answers in the notes as
     `Look: YYYY-MM-DD, <their words>`. The files are made once per build (delete FOLDER/look to make them again); pictures
-    older than the build in FOLDER/out are made again."""
+    older than the build in FOLDER/out are made again. An answer that says it fails (bulkmode.owner_look_failed) is a fix for
+    this run, held to the build they looked at (RUN.json `look_failed`): a new build is asked about again."""
     if ctx.get('preview'):
         return None
-    if approved_ok(_note_line(_notes(ctx) or '', 'Look')):
-        return None
     run, out = ctx['run'], os.path.join(ctx['rundir'], 'look')
-    nexes = sorted(glob.glob(os.path.join(ctx['rundir'], 'out', '*_sprites.nex')) + glob.glob(os.path.join(ctx['rundir'], 'out', '*.nex')))
+    sprites, plain = _out_nexes(ctx['rundir'])
+    nexes = sprites + plain
+    build, said = bulkmode._md5(nexes[0]) if nexes else None, _note_line(_notes(ctx) or '', 'Look')
+    if approved_ok(said) and not bulkmode.owner_look_failed(said):
+        return None
+    old = ''
+    if approved_ok(said):                            # their failing look holds the build it was about, and passes no other
+        was = run.get('look_failed') or {}
+        if was.get('look') != said:
+            was = run['look_failed'] = {'look': said, 'build': run.get('look_asked') or build}
+            save(ctx['rundir'], run)
+        if build == was['build']:
+            return ('the user\'s look says this build fails ("%s"): fix what they name, rebuild (engine, record, then `check`: the '
+                    'verify makes the new build) and `check` asks them to look again. Leave their line as it is until then' % said)
+        old = (' Their failing answer was about an earlier build: when they have looked at this one, replace the line `- Look: %s` with '
+               'their new words' % said)
     pics = glob.glob(os.path.join(out, '*_flip.gif')) + glob.glob(os.path.join(out, '*_before.png'))
     if pics and nexes and min(os.path.getmtime(p) for p in pics) < os.path.getmtime(nexes[0]):
         for p in glob.glob(os.path.join(out, '*_flip.gif')) + glob.glob(os.path.join(out, '*_before.png')) + \
@@ -3006,8 +3040,11 @@ def _b2_look(ctx, make=None):
         why = res.get('emulator') or ''
     else:
         why = ''
+    if run.get('look_asked') != build:
+        run['look_asked'] = build                    # the build these pictures show: a failing answer is about it
+        save(ctx['rundir'], run)
     ask = 'Ask the user: "same scenery, figures and colours? what differs?"'
-    note = 'Write their answer as `- Look: YYYY-MM-DD, <their words>` in games/%s.md. Never answer for them' % ctx['slug']
+    note = 'Write their answer as `- Look: YYYY-MM-DD, <their words>` in games/%s.md. Never answer for them.%s' % (ctx['slug'], old)
     if pairs:
         raise Need('look: %s flips between the original (before) and the build (after); the two PNGs beside it are the same pair. %s %s'
                    % (pairs[0], ask, note))
@@ -3122,7 +3159,7 @@ def _emu_pace_argv(ctx):
             '--pass', at or '']
 
 
-PACE_FIX_STEP = ('bulk: a pace below the %.2f minimum is a fix this run makes, never a question: make the hooks faster from '
+PACE_FIX_STEP = ('a pace below the %.2f minimum is a fix this run makes, never a question: make the hooks faster from '
                  'FOLDER/pace/PACE.txt (28 MHz hooks, routine-level pace windows padded to the original\'s time, caches; the overall '
                  'frame timing kept) and check again; still short after %d builds: `- Speed revisit:` with the pace, on to the look'
                  % (bulkmode.PACE_MIN, bulkmode.PACE_FIX_ROUNDS))
@@ -3133,9 +3170,10 @@ LOOK_BULK_STEP = ('bulk: the look judged by the agent, never the owner: the chec
 
 
 def _b2_pace_fix(ctx):
-    """Bulk B2: a pace under the minimum never parks (owner, 2026-12-21). It FAILs (not counted) with the PACE.txt plan, the
+    """B2, both modes: a pace under the minimum never parks (owner, 2026-12-21). It FAILs (not counted) with the PACE.txt plan, the
     verify rebuilds and the pace is measured again; after PACE_FIX_ROUNDS builds still short, the speed revisit is written and
-    the run goes on to the look. Single mode has no such step (the user's look)."""
+    the run goes on to the look; the rule stamp says PACE BELOW MINIMUM (tools/marks.py). A pace no meter gave is not held
+    here (bulk's look faults it; single reports it)."""
     if ctx.get('preview'):
         return None
     pace = ctx['pace_worst'] if 'pace_worst' in ctx else bulkmode._pace(ctx['rundir'])
@@ -4965,6 +5003,11 @@ def cmd_precheck(a, stages):
         put('build', 'FAIL' if diff and stage == 'B2' else 'PASS', ', '.join('%s %s' % (f, m[:8]) for f, m in sorted(md5s.items())) + (
             '; not the record\'s: %s (record %s, here %s): build it again or run mkrecord.py' % (
                 diff[0], want[diff[0]][:8], (md5s.get(diff[0]) or 'none')[:8]) if diff else ''))
+    try:                                         # `check`'s own test (uncounted there): a notes fix that spoils no precheck
+        why = _b2_defaults(dict(ctx, report=[]))
+    except (Need, Park) as e:
+        why = str(e)
+    put('approved defaults', 'WARN' if why else 'PASS', '%s (check stops on it, not counted)' % why if why else 'each is met or named')
     start, keys, at = _pace_inputs(ctx)
     bulk = _bulk(ctx) is not None
     look = look_settings(_notes(ctx) or '', _bulk(ctx)) if bulk else None         # as read now: an edit while it runs is new
@@ -5781,10 +5824,10 @@ def selfcheck_bulk():
              'A176: a words park did not hold while the words park, or held after they were reworded: %r' % b2_.getvalue()[:200])
         save(rd, dict(load(rd), parked=None, question=None, rescan=None))
         # a park the old scan made on the `- Figure outline:` line BULK.md asks for: the next `check` clears it with no owner
-        # words (H5 fault 2026-12-21); an outline the notes say the game has, with no standing answer, still holds the park
+        # words (H5 fault 2026-12-21); a question the notes still raise holds the park
         figpark = 'question for the owner at A1: outlines: the notes say "outline" (in: - Figure outline: mask: ...)'
         fig = (plan % 'none').replace('- Design asks', '- Figure outline: mask: the mask gives the paper-colour surround\n- Design asks')
-        for said, clears in (('one plotter', True), ('one plotter drawing an outline round each figure', False)):
+        for said, clears in (('one plotter', True), ('one plotter\n- Question: is the boss a sprite?', False)):
             open(notes, 'w', encoding='utf-8').write(fig.replace('one plotter', said))
             save(rd, dict(load(rd), parked=figpark, question=True, rescan=True))
             b4_ = io.StringIO()
@@ -5916,8 +5959,8 @@ def selfcheck_bulk():
         open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'x')
         os.remove(emu)
         want(any('emupace' in (s_.argv or []) for s_ in b2(dict(b, preview=True)))
-             and not any('emupace' in (s_.argv or []) for s_ in b2(dict(b, preview=True, run=dict(run, mode='single')))),
-             'bulk B2 has no emulator pace step, or single mode has one')
+             and any('emupace' in (s_.argv or []) for s_ in b2(dict(b, preview=True, run=dict(run, mode='single')))),
+             'B2 has no emulator pace step in bulk or in single mode')
         # 128K: the emulator meter is the default in single mode too, its ratio sets the speed flags; the simulator's report
         # says so instead of a refusal
         s128 = os.path.join(rd, 'g128.z80')
@@ -5927,7 +5970,7 @@ def selfcheck_bulk():
         want(any('emupace' in (s_.argv or []) for s_ in st128) and any(s_.fn is _b2_emu_flags for s_ in st128)
              and not any(s_.fn is _b2_emu_flags for s_ in b2(dict(b, preview=True))), '128K single-mode B2 has no emulator pace step')
         json.dump({'ratio': 0.97, 'why': None}, open(emu, 'w'))
-        c128 = dict(b, run=dict(load(rd), mode='single', snapshot=s128))
+        c128 = dict(b, pace_worst=None, run=dict(load(rd), mode='single', snapshot=s128))
         _b2_emu_flags(c128)
         want(c128.get('pace_worst') == 0.97 and _note_line(open(notes, encoding='utf-8').read(), bulkmode.REVISIT),
              '128K: the emulator pace set no speed revisit flag')
@@ -5961,8 +6004,16 @@ def selfcheck_bulk():
              and f1b.startswith('pace fix, round 1 of 2') and f2.startswith('pace fix, round 2 of 2') and f3 == ''
              and 'pace 0.93' in _note_line(t3, bulkmode.REVISIT) and not load(rd).get('parked')
              and pf(dict(b, pace_worst=0.97, run=load(rd))) == '' and PACE_FIX_STEP in [s_.show for s_ in b2(dict(b, preview=True))]
-             and PACE_FIX_STEP not in [s_.show for s_ in b2(dict(b, preview=True, run=dict(run, mode='single')))],
+             and PACE_FIX_STEP in [s_.show for s_ in b2(dict(b, preview=True, run=dict(run, mode='single')))],
              'bulk B2 pace fix: %r %r %r %r' % (f1[:80], f1b[:80], f2[:80], f3))
+        # single mode holds the same minimum: two rounds, then on with the flag; 0.96 passes
+        got = []
+        save(rd, dict(load(rd), pace_fix=None))
+        for p_, body in ((0.9599, b's1'), (0.90, b's2'), (0.90, b's3'), (0.96, b's4')):
+            open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(body)
+            got.append(pf(dict(b, pace_worst=p_, run=dict(load(rd), mode='single')))[:23])
+        want(got == ['pace fix, round 1 of 2 ', 'pace fix, round 2 of 2 ', '', ''] and not load(rd).get('parked'), 'single B2 pace minimum: %r' % got)
+        save(rd, dict(load(rd), mode='bulk'))
         open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'x')
         # the owner's minimum 0.96 (the answers say 0.90): 0.94 no longer parks the look; 0.96 passes with a speed revisit flag in
         # the notes, the run state and `status`; 1.00 passes and clears it
@@ -6238,6 +6289,8 @@ def selfcheck_precheck():
         before = {k: v for k, v in load(rd).items() if k != 'precheck'}
         code, out = go('precheck')
         after = load(rd)
+        want('PRECHECK WARN approved defaults: ' in out and all('- Default %d: met: ' % n in out for n in (2, 3, 4)) and 'PRECHECK PASS' in out,
+             'precheck does not list the defaults without their lines, or fails on them: ' + out[-900:])
         want(code == 0 and 'PRECHECK PASS' in out and 'reach, JNext, zed_sprites.nex: play reached: 150 passes' in out
              and after['precheck']['result'] == 'PASS' and after['precheck']['md5s'] == {r['file']: r['md5'] for r in rec['outputs'].values()},
              'a passing precheck: %s %s' % (code, out[-600:]))
@@ -7048,8 +7101,17 @@ def selfcheck_path():
             want((need(_a1_approved) is None) == ok_, 'A1: the answer "%s" with `%s`: %s' % (said_, line_.strip(), need(_a1_approved)))
         real = json.load(open(os.path.join(ROOT, 'docs', 'techniques', 'index.json'), encoding='utf-8'))[0]['id']
         for chosen in ('%s (exec.game_reads_r true: 0x8000 LD A,R). Rejected: patch.other-card (no)' % real,):
-            pl = '# Zed\n\n## Patch plan (STANDARD 4-5)\n- Chosen: %s.\n- Blitter evaluation: not used\n' % chosen
+            pl = '# Zed\n\n## Patch plan (STANDARD 4-5)\n- Chosen: %s.\n- Blitter evaluation: not used because it moves 90 bytes a frame\n' % chosen
             want(_a1_plan(ctx, pl) is None, 'A1: the Chosen form knowledge.py eligible prints was refused: %s' % _a1_plan(ctx, pl))
+        # A1: the blitter decision and its reason, in every form the finished notes have; none, an open one or a bare verdict is refused
+        for said_, ok_ in ((None, False), ('not yet (stage 0)', False), ('not evaluated in this conversion (no costing)', False), ('not used', False),
+                           ('not used because', False), ('<used | not used because ...>', False), ('not used because the upload is 128 bytes', True),
+                           ('used: the plane clear goes through the blitter', True), ('CPU: 96 bytes a frame in blocks of 32', True),
+                           ('CPU (before the cache): 255 pattern bytes a frame', True), ('not used in the first build because the copier stays', True),
+                           ('not used for the copier (the LDIR is the pace)', True), ('candidate: the plane 0 clear, 3072 bytes', True),
+                           ('make_sprites 0.33 calls a frame, not measured on a board', True)):
+            pl = '# Zed\n\n## Patch plan (STANDARD 4-5)\n- Chosen: none: no card fits.\n' + ('- Blitter evaluation: %s\n' % said_ if said_ else '')
+            want((_a1_plan(ctx, pl) is None) == ok_, 'A1: the blitter line %r judged wrong: %s' % (said_, _a1_plan(ctx, pl)))
         # B2 notes and record
         notes = os.path.join(t, 'games', 'zed.md')
         for line, ok in (('- Blitter evaluation: <used | not used because ...>', False), ('- Blitter evaluation: not evaluated', False),
@@ -7084,6 +7146,26 @@ def selfcheck_path():
         for ans, ok in (('- Look: YYYY-MM-DD, <their words>', False), ('- Look: looks fine', False), ('- Look: 2026-12-16, same scenery, fighters darker', True)):
             open(notes, 'w').write('# Zed\n' + ans + '\n')
             want((need(lambda c: _b2_look(c, broken), lk) is None) == ok, 'B2 look: %r judged wrong' % ans)
+        # a failing answer is a fix, never a pass; a new build is asked about again with the old line still there, and passes on
+        # the new words; a failing answer at B3 goes back to B2
+        nex_ = os.path.join(t, 'F', 'out', 'zed_sprites.nex')
+        os.makedirs(os.path.dirname(nex_), exist_ok=True)
+
+        def look_(*ls):
+            open(notes, 'w').write('# Zed\n' + ''.join('- Look: 2026-12-%s\n' % l_ for l_ in ls))
+            return need(lambda c: _b2_look(c, broken), lk) or ''
+        open(nex_, 'wb').write(b'one')
+        r_ = [look_(), look_('16, fail: he flickers'), look_('16, fail: he flickers')]
+        open(nex_, 'wb').write(b'two')
+        r_ += [look_('16, fail: he flickers'), look_('16, fail: he flickers'), look_('17, no, still flickers'), look_('17, no differences')]
+        want(['NEED' in x for x in r_] == [True, False, False, True, True, False, False] and all('he flickers' in x for x in r_[1:5])
+             and 'replace the line' in r_[3] and 'still flickers' in r_[5] and r_[6] == '', 'B2 look: a failing answer: %r' % [x[:90] for x in r_])
+        shutil.rmtree(os.path.join(t, 'F', 'out'))
+        for said_, code_ in (('16, fail: he flickers', 1), ('16, same scenery', None)):
+            open(notes, 'w').write('# Zed\n- Look: 2026-12-%s\n' % said_)
+            save(lk['rundir'], dict(lk['run'], stage='B3', attempts={}, fails={}, passed={'B2': 'x'}, parked=None, once={}, pending=None))
+            g_ = _owner_gate(lk['rundir'], load(lk['rundir']), STAGES)
+            want((g_ and g_[0]) == code_ and load(lk['rundir'])['stage'] == ('B2' if code_ else 'B3'), 'single B3, look %r: %r' % (said_, g_))
         # B2 pace: a report, never a fail; the notes' and the machine player's start keys reach it; kept until the build changes
         pc_calls = []
 
