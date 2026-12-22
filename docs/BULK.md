@@ -74,8 +74,8 @@ thirds (FOLDER/pace/emulator.json). The look and pace use the same start (`Pace 
 moments come after the start schedule ends (`20-700:1` holds 1 to frame 700: no moment falls on the menu).
 Helpers that share one emulator set `$NEXCLASH_JNEXT_LOCK` to one lock file (for example `/srv/bulk/JNEXT.lock`): every JNext
 launch takes it just before the emulator starts and gives it back when the emulator exits, so a verify that never starts the
-emulator never waits. A holder whose process is gone is broken; `$NEXCLASH_JNEXT_LOCK_WAIT` caps the wait in minutes. Never
-hold the lock by hand around a whole `runner check`.
+emulator never waits. The lock is broken once its caller and that caller's emulator are both gone;
+`$NEXCLASH_JNEXT_LOCK_WAIT` caps the wait in minutes. Never hold the lock by hand around a whole `runner check`.
 
 Pace fix (before the look): the owner, 2026-12-22: "Change that pace, 0.96 should be the minimum, flat." Compared
 unrounded (0.9599 fails). A pace below it FAILs with the FOLDER/pace/PACE.txt correction plan (the hooks at
