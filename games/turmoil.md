@@ -76,7 +76,12 @@ Moving figures: yes. GATE: CHECK - 1 CALL site to a routine in code that ran was
 - Pace pass: 0xD048
 - Not covered: the end-of-level drive (0xD708) moves only the car, which stays on the ULA.
 - Design asks: effects, outlines, colour differs, items
+- Look moment 1: same platforms, ladders and panel as the original; the player dark white at the right wall, two Arabs magenta, one on a ladder with its rungs whole beside him (the original's white Arab blanks the ladder); the splash dots yellow. The Arabs stand elsewhere than in the original: another course of the game
+- Look moment 2: the player dark white (white as the bricks in the original, from the cell colours); one Arab at the top on a ladder, one falling, both whole and magenta, black between their legs; splash dots over the blue walkway leave its colour alone
+- Look moment 3: two Arabs side by side on the left platform, each whole with a thin black edge over the bricks; the original's Arab turns the end of a red platform white, the build's platform stays red; the drop yellow. The original has lost a life here, the build not
+- Look moment 4: an Arab over a ladder and green moss: both keep their colours, a thin black edge parts him from the rungs; a second Arab on the lower floor; no square, no figure left behind. Again another moment of the game than the original's
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Divergence advisory: 2026-12-22 225 unknown of 274 divergence(s); first: divergence at pass 3, frame 24 not proven timing or fault: registers R differ at the return of hook 0xD111 (at 0xD427): build R=60, original R=5A (after an interrupt was taken inside a hook call (hook 0xD111): the original gets it as many T after the site, at most at the return); evidence {'byte': N
 
 ## Lessons
 - [local: the survey window covers 8 % of this long recording] failed: the survey stopped at 15,057 of 183,380 frames and lists 0x8A02-0xBFFF as untouched; it holds the maps of later levels. Cost: none, seen before the memory plan. Warning sign: 13,008 of those 13,822 bytes are not zero
