@@ -1,0 +1,32 @@
+{
+ "id": "lesson.reuse-unchanged-verify",
+ "kind": "method",
+ "claim": "A B2 `check` reuses a quick verify's last pass when the record, every file the build can read (notes and lessons aside), the reference files and Python are unchanged, and the run folder still holds the record's .nex files.",
+ "limit": "The key is the checkout's files, not what the build really reads: any code edit runs it again. `check --rerun` always runs it.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Mercenary B2 2026-12-21: each `check` after a notes-only fix (pace keys, look lines) ran the 20,000-frame quick verify again, about 20 minutes each, on an unchanged build.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "quick verify",
+  "reuse",
+  "check",
+  "rerun",
+  "B2",
+  "20 minutes",
+  "unchanged build"
+ ],
+ "enforced_by": [
+  "tools/runner.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

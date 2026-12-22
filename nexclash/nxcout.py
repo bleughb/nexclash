@@ -243,8 +243,13 @@ MARKS = ('beta', 'bronze', 'silver', 'gold')
 
 def mark_of(h, nex_md5):
     """The game's shown check mark (the highest any version earned; a new release carries it) when the build is
-    byte-identical to the record's own or a rework's -> mark or None."""
+    byte-identical to the record's own or a rework's -> mark or None. None too while the latest test of the record's build
+    on a board is a fail: the key has no room to say so."""
     r, x = record_build(h, nex_md5)
+    if r:
+        from .boardmark import board_say
+        if board_say(r, 'fail'):
+            return None
     m = ((r or {}).get('mark') or {}).get('mark')
     return m if m in MARKS else None
 
@@ -1134,6 +1139,16 @@ def selfcheck():
         bad.append('INF1 mark: not right after the menu keys and nxb, or not replaced')
     if mark_of('no-such-md5', 'no-such-md5') is not None:
         bad.append('INF1 mark: a build no record verified got a mark')
+    md, keep_r = 'e' * 32, _records
+    try:
+        for res, want in ((['pass'], 'bronze'), (['pass', 'fail'], None), (['pass', 'fail', 'pass'], 'bronze')):
+            rec = {'inputs': {'snapshot': {'md5': 's'}}, 'outputs': {'sprites': {'md5': md}}, 'mark': {'mark': 'bronze', 'board': [
+                {'build': md, 'board': 'KS3', 'date': '2026-12-2%d' % i, 'result': x} for i, x in enumerate(res)]}}
+            globals()['_records'] = lambda: [rec]
+            if mark_of('s', md) != want:
+                bad.append('INF1 mark after the board results %s: %r' % (res, mark_of('s', md)))
+    finally:
+        globals()['_records'] = keep_r
     if target(type('A', (), {})(), 'd/Chuckie Egg (1983)(A\'n\'F)[a3].z80')[1] is not None or \
             target(type('A', (), {})(), 'd/chuckie_egg.z80')[1] is None:
         bad.append('target: TOSEC name test')
