@@ -71,6 +71,51 @@
    "note": "the OR figure's graphic (four pre-shifted copies of 16 bytes)"
   },
   {
+   "name": "local.bplot.entry",
+   "addr": "0xA07C",
+   "bytes": "7eb7f8e63f7787",
+   "mask": "ffffffffffffff",
+   "note": "the back-buffer masked plotter (enemies, records 0x9200 + 20 n): LD A,(HL) / OR A / RET M / AND 63 / LD (HL),A / ADD A,A; HL = the record (type, x, y). It draws into the view's ring buffer 0x8000-0x8BFF (shown by the next view copy 0x9ABA), x 96-239 drawn, y 184-241 not drawn, y 242-255 enters at the top. Patched: JP to e_bplot (records the figure, then the displaced LD A,(HL) / OR A / RET M)"
+  },
+  {
+   "name": "local.bplot.tables",
+   "addr": "0xA0DD",
+   "bytes": "79e6062c732c722c4e2c46ebd9c62f6f268c4e2c4608c6c56f268d",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "LD A,C / AND 6 / ... / ADD A,47 / LD H,0x8C (pre-shift 0x8C2F + (x AND 6)) / ... / ADD A,197 / LD H,0x8D (graphic offset 0x8DC5 + 2 * type): the same (mask, graphic) stream as the plotter 0xA2FE, 3 bytes x 16 lines"
+  },
+  {
+   "name": "local.bplot.types",
+   "kind": "value",
+   "value": "0x8DC5",
+   "note": "graphic offset words by enemy type (read at 0xA0F3)"
+  },
+  {
+   "name": "local.bplot.late_end",
+   "kind": "value",
+   "value": "0x9228",
+   "note": "records below this (0x9200, 0x9214) are drawn by 0xA06C after the frame's view copy, so they show from the next frame's copy; records 0x9228-0x9264 are drawn by 0xADAD just before the copy"
+  },
+  {
+   "name": "local.shot.call",
+   "addr": "0xA4CF",
+   "bytes": "cd88a7",
+   "mask": "ffffff",
+   "note": "the shot plotter 0xA4B5 (list 0x8D4E, three lines of a 2-byte pre-shifted pair OR'd onto the shown screen): CALL 0xA788 with E = x, D = y. Patched: JP to e_shot (records the shot, CALLs 0xA788 itself, back at 0xA4D2)"
+  },
+  {
+   "name": "local.shot.screen_addr",
+   "kind": "value",
+   "value": "0xA788",
+   "note": "the screen address routine the shot plotter calls (D = y, E = x -> HL)"
+  },
+  {
+   "name": "local.shot.patterns",
+   "kind": "value",
+   "value": "0x8CBE",
+   "note": "the shot's (left, right) byte pairs by x AND 7 (0xA4D5 ADD A,190)"
+  },
+  {
    "name": "local.frame.commit",
    "addr": "0x935A",
    "bytes": "cdada9fbafed4f",

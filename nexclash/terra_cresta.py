@@ -2,15 +2,17 @@
 pixels. Facts and design: games/terra_cresta.md; hooks: asm/terra_cresta_hooks.asm; sites: docs/sites/terra_cresta.json
 (card patch.display-atomic-switch).
 
-Each game frame the view is copied to the shown screen, then the figures are drawn straight onto it with interrupts off:
-a masked AND/OR plotter (3 bytes x 16 lines from a pre-shifted (mask, graphic) stream) and an OR plotter (2 bytes x 6
-lines). The game's memory and screen stay the original's. The build records each figure at its plotter (e_plot at the
-masked plotter's entry, e_orp after the OR plotter's CALL 0xA020) and, in place of the frame's last drawing call (the
-side bar), runs that call and then shows every recorded figure as 16 x 16 8-bit sprites in one burst: solid inside the
-mask (graphic pixels in the ink of the screen cell under the figure, the mask's hole in the cell's paper), the OR figure solid over
-each line's ink span. Shots (0xA4B5), scenery, HUD and side bar stay on the ULA. The game never writes 0x7FFD in play
-and runs no ROM code: the hooks sit in alt ROM image 1 and map their state page at slot 0 while they run. The engine
-brings its own verify and boot check (the generic ones are 48K only).
+Each game frame the view (a ring buffer) is copied to the shown screen; the enemies are drawn into the ring buffer (the
+ones drawn after the copy show at the next copy), the player's ship, the enemy bullets and the player's shots straight
+onto the shown screen, interrupts off. The game's memory and screen stay the original's. The build records each figure
+where the game draws it (e_plot: the masked plotter 0xA2FE, the ship; e_orp: the OR plotter, the bullets; e_bplot: the
+ring-buffer plotter 0xA07C, the enemies; e_shot: the shot plotter's CALL 0xA788) and, in place of the frame's last
+drawing call (the side bar), runs that call and then shows every recorded figure as 4-bit 16 x 16 sprites in one burst.
+One fixed colour set a figure kind (FIGPAL, the sprite palette offset = the kind), never read from the screen: pixel 1
+the graphic's lines, 2 the body (inside the game's own mask; its holes stay see-through), 3 a 1-pixel outline (up, down,
+left, right only). No item colours a screen cell. Scenery, HUD and side bar stay on the ULA. The game never writes 0x7FFD
+in play and runs no ROM code: the hooks sit in alt ROM image 1 and map their state page at slot 0 while they run. The
+engine brings its own verify and boot check (the generic ones are 48K only).
 """
 import collections
 import hashlib
@@ -30,19 +32,30 @@ ORP = S('local.orplot.after_call')
 COMMIT, SIDEBAR = S('local.frame.commit'), S('local.sidebar.entry')
 TYPES, SHIFTS, NARROW = S('local.plot.types'), S('local.plot.shifts'), S('local.plot.type2_shifts')
 OR_STREAM = S('local.orplot.stream')
+BPLOT, BTYPES, LATE_END = S('local.bplot.entry'), S('local.bplot.types'), S('local.bplot.late_end')
+SHOT, SHOT_ADDR, SHOT_PATS = S('local.shot.call'), S('local.shot.screen_addr'), S('local.shot.patterns')
 TAIL = S('start.tail')
 ROM_ORG = 0x2800                        # not-address: the alt ROM image's hook origin (asm ROM_ORG)
 ALT_PAGE, ALT_BANK = 24, 12             # not-address: alt ROM image 1's 8K pages, their 16K bank
 STATE = 21                              # not-address: z80tonex.STUB_PAGE_HI, the hooks' state page (asm STATE)
 V_N, V_OLD, V_BAD = 4, 5, 7             # not-address: state page offsets (asm V_N, V_OLD, V_BAD)
-TRANSP = 0xE3                           # not-address: sprite transparency index (asm TRANSP)
 OR_YMAX, OR_XMIN = 184, 104             # not-address: the OR plotter's clip (asm OR_YMAX, OR_XMIN)
 BANK_N = hwaddr.BANK_SIZE
 MAX_CLEARANCE = 64                      # not-address: stack bytes below SP a hook may leave different
-SITES_HOOK = {PLOT: 3, ORP: 3, COMMIT: 3}       # not-address: bytes of game code each hook's JP / CALL covers
+SITES_HOOK = {PLOT: 3, ORP: 3, BPLOT: 3, SHOT: 3, COMMIT: 3}   # not-address: bytes of game code each hook's JP covers
 INTERIORS = {a + k: a for a, n in SITES_HOOK.items() for k in range(1, n)}
 PCS = set(SITES_HOOK) | set(INTERIORS)
-COLOURS = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)   # asm colours
+# One fixed colour set a figure kind, RRRGGGBB (index 1 the graphic's lines, 2 the body, 3 the outline); the sprite palette
+# offset is the kind. The same bytes as asm figpal (setup); verify fails when they differ. Change both after a board test
+# (agent-chosen, provisional; games/terra_cresta.md "Colours").
+OUTLINE = 0xB6                          # not-address: dark white, every figure's outline
+FIGNAMES = ("the player's ship", 'enemy bullets', 'enemies', "the player's shots")
+FIGSET = ((0x00, 0xB6, OUTLINE),        # 0 the ship: black lines, dark white body (the owner's player colour)
+          (0x00, 0xFC, OUTLINE),        # 1 bullets: black lines, bright yellow body (their most common paper)
+          (0x00, 0xFC, OUTLINE),        # 2 enemies: black lines, bright yellow body (their most common paper)
+          (0x00, 0x00, OUTLINE))        # 3 shots: black lines (their most common ink), no body
+FIGPAL = bytes(b for k in FIGSET for b in (0,) + k + (0,) * 12)
+HDIL = 1                                # not-address: outline pixels left and right (asm hd_n)
 
 
 def load_profile():
@@ -100,7 +113,8 @@ class Patch:
     def hook_sites(self, ram):
         s = self.syms
         j = lambda op, t: bytes([op]) + t.to_bytes(2, 'little')
-        want = [(PLOT, j(0xC3, s['e_plot'])), (ORP, j(0xC3, s['e_orp'])), (COMMIT, j(0xC3, s['e_commit']))]
+        want = [(PLOT, j(0xC3, s['e_plot'])), (ORP, j(0xC3, s['e_orp'])), (BPLOT, j(0xC3, s['e_bplot'])),
+                (SHOT, j(0xC3, s['e_shot'])), (COMMIT, j(0xC3, s['e_commit']))]
         return [(a, bytes(ram[a - BANK_N:a - BANK_N + len(n)]), n) for a, n in want]
 
     def apply(self, snap):
@@ -166,11 +180,13 @@ class _Nm(hooklib.NextModel):
     """NextModel plus MMU 0: NextReg 0x50 = STATE maps the state page over 0x0000-0x1FFF, 0xFF gives the alt ROM back."""
 
     def __init__(self, sim, ns, alt, **kw):
-        self.ns, self.alt, self.mapped, self.badmap = ns, alt, False, 0
+        self.ns, self.alt, self.mapped, self.badmap, self.palw = ns, alt, False, 0, 0
         hooklib.NextModel.__init__(self, sim, **kw)
 
     def nextreg(self, reg, v):
         m = self.sim.memory
+        if reg in (0x40, 0x41, 0x43, 0x44):
+            self.palw += 1                      # the colours are set once at start-up (setup), never while playing
         if reg == 0x50:
             if v == STATE and not self.mapped:
                 m[0:0x2000] = self.ns.state
@@ -213,6 +229,8 @@ def return_point(kind, mem, R):
     sp0 = R[12]
     if kind == 'c':
         return COMMIT + 3, sp0
+    if kind == 's':
+        return SHOT + 3, sp0
     deep = 4 if kind == 'o' else 0             # the OR plotter pushed BC and HL before its CALL 0xA020
     a = (sp0 + deep) & 0xFFFF
     return mem[a] | mem[(a + 1) & 0xFFFF] << 8, (a + 2) & 0xFFFF
@@ -220,7 +238,7 @@ def return_point(kind, mem, R):
 
 def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0):
     """Run the original and the patched game from one state to the return point. kind 'p' masked plot, 'o' OR plot,
-    'c' commit. -> (failures, original memory after, patched memory after, NextModel)."""
+    'b' ring-buffer plot, 's' shot, 'c' commit. -> (failures, original memory after, patched memory after, NextModel)."""
     from .simpool import machine
     f = []
     sp0 = R[12]
@@ -259,6 +277,8 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0):
     diff = [k for k in CMP if ro[k] != rp[k]]
     if diff:
         f.append(('registers differ', diff, [ro[k] for k in diff], [rp[k] for k in diff]))
+    if nm.palw:
+        f.append(('a palette write while playing (colours must be fixed)', nm.palw))
     if nm.mapped or nm.badmap:
         f.append(('state page left mapped or a stray MMU 0 write', nm.mapped, nm.badmap))
     if sp0 - low[0] > MAX_CLEARANCE:
@@ -297,9 +317,11 @@ def _inpage(a, d):
 
 
 def plot_record(kind, mem, R):
-    """At a plotter site: (kind 0 masked / 1 OR, x, y, stream) of the figure the game draws there, or None."""
+    """At a plotter site: (kind, x, y, stream) of the figure the game draws there, or None. Kinds: 0 the ship (masked
+    plotter), 1 bullets (OR plotter), 2 enemies (ring-buffer plotter), 3 shots (stream = the shot's byte pair)."""
+    w = lambda a: mem[a] | mem[_inpage(a, 1)] << 8
+    hl = R[6] << 8 | R[7]
     if kind == 'p':
-        hl = R[6] << 8 | R[7]
         t = mem[hl]
         if t & 0x80:
             return None
@@ -308,23 +330,33 @@ def plot_record(kind, mem, R):
         sh = SHIFTS
         if t == 2:
             x, sh = (x - 4) & 0xFF, NARROW
-        w = lambda a: mem[a] | mem[_inpage(a, 1)] << 8
         off = w(_inpage(TYPES, 2 * t))
         base = w(_inpage(sh, x & 6))
         return 0, x, y, (base + off) & 0xFFFF
+    if kind == 'b':
+        t = mem[hl]
+        if t & 0x80:
+            return None
+        t &= 63
+        x, y = mem[_inpage(hl, 1)], mem[_inpage(hl, 2)]
+        if not 96 <= x < 240 or 184 <= y < 242:     # the game hides it (0xA0A5) or leaves it out (0xA054)
+            return None
+        return 2, x, y, (w(_inpage(SHIFTS, x & 6)) + w(_inpage(BTYPES, 2 * t))) & 0xFFFF
+    if kind == 's':
+        x, y = R[5], R[4]
+        return 3, x, y, _inpage(SHOT_PATS, x & 7)
     y, x = R[4] & 0xFE, R[5]
     if y >= OR_YMAX or x < OR_XMIN:
         return None
     return 1, x, y, OR_STREAM + 8 * (x & 6)
 
 
+def is_late(kind, hl):
+    """An enemy record the game draws after the view copy (records 0x9200, 0x9214): it shows at the next commit."""
+    return kind == 'b' and (hl & 0xFF) < (LATE_END & 0xFF)
+
+
 VIEW = (14, 29, 22)        # not-address: the view's first and last character column, last row (the sprite clip window)
-
-
-def _cell(x, y):
-    """The attribute offset of the cell at the figure's middle (x + 8, y + 4), held inside the view (hook fcol)."""
-    c1, c2, r2 = VIEW
-    return min((y + 4) >> 3, r2) * 32 + max(c1, min(c2, min(x + 8, 255) >> 3))
 
 
 def _in_view(px, py):
@@ -332,94 +364,114 @@ def _in_view(px, py):
     return VIEW[0] * 8 <= px < (VIEW[1] + 1) * 8 and 0 <= py < (VIEW[2] + 1) * 8
 
 
-def _enclosed(rows):
-    """Hook encl: a pixel that is not the figure's own (graphic, or mask bit clear) with own pixels to its left and right
-    in its row and above and below in its column gets its mask bit cleared (the paper: solid, never see-through)."""
-    w = 8 * len(rows[0])
-    own = []
-    for row in rows:
-        v = 0
-        for mk, g in row:
-            v = v << 8 | ((g | ~mk) & 255)
-        own.append(v)
-    out = []
+def figure_rows(mem, kind, s):
+    """The figure's 16 rows of 3 (mask, graphic) byte pairs, as hook build leaves them in FIG."""
+    rows = [[(255, 0)] * 3 for _ in range(16)]
+    if kind in (0, 2):
+        for j in range(16):
+            i, odd = j >> 1, j & 1
+            rows[j] = [(mem[(s + 2 * p) & 0xFFFF], mem[(s + 2 * p + 1) & 0xFFFF])
+                       for p in (i * 6 + (3 + 2 - k if odd else k) for k in range(3))]
+    elif kind == 1:
+        for j in range(6):
+            i = j >> 1
+            if j & 1:
+                g0, g1 = mem[(s + 4 * i + 3) & 0xFFFF], mem[(s + 4 * i + 2) & 0xFFFF]
+            else:
+                g0, g1 = mem[(s + 4 * i) & 0xFFFF], mem[(s + 4 * i + 1) & 0xFFFF]
+            v = g0 << 8 | g1
+            hull = 0
+            if v:
+                hi = v.bit_length() - 1
+                lo = (v & -v).bit_length() - 1
+                hull = ((1 << (hi + 1)) - 1) & ~((1 << lo) - 1)
+            m = ~hull & 0xFFFF
+            rows[j] = [(m >> 8, g0), (m & 255, g1), (255, 0)]
+    else:
+        e, d = mem[s], mem[_inpage(s, 1)]
+        for j in range(3):
+            rows[j] = [(~e & 255, e), (~d & 255, d), (255, 0)]
+    return rows
+
+
+W48 = (1 << 48) - 1
+
+
+def figure_planes(rows, hdil=HDIL, diag=False):
+    """{(col, row): 1 line / 2 body / 3 outline} on the hook's 48 x 18 plane (figure row j at row j + 1, its pixel c at
+    column 8 + c). Shape = graphic or inside the mask; outline = shape grown 1 pixel up, down, left and right (never
+    diagonally), less the shape."""
+    S, G = [0] * 18, [0] * 18
     for j, row in enumerate(rows):
-        v = own[j]
-        span = 0
-        if v:
-            span = ((1 << v.bit_length()) - 1) & ~((v & -v) - 1)
-        up = dn = 0
-        for u in own[:j]:
-            up |= u
-        for u in own[j + 1:]:
-            dn |= u
-        e = ~v & span & up & dn & ((1 << w) - 1)
-        out.append([(mk & ~(e >> (w - 8 - 8 * k)) & 255, g) for k, (mk, g) in enumerate(row)])
+        sv = gv = 0
+        for mk, g in row:
+            sv, gv = sv << 8 | ((g | ~mk) & 255), gv << 8 | g
+        S[j + 1], G[j + 1] = sv << 16, gv << 16
+    H = list(S)
+    for _ in range(hdil):
+        H = [(h | h << 1 | h >> 1) & W48 for h in H]
+    V = H if diag else S
+    out = {}
+    for r in range(18):
+        up = V[r - 1] if r else 0
+        dn = V[r + 1] if r < 17 else 0
+        o = (H[r] | up | dn) & ~S[r] & W48
+        for c in range(48):
+            bit = 1 << (47 - c)
+            if o & bit:
+                out[(c, r)] = 3
+            elif G[r] & bit:
+                out[(c, r)] = 1
+            elif S[r] & bit:
+                out[(c, r)] = 2
     return out
 
 
-def figure_pixels(mem, recs):
-    """{(x, line): RRRGGGBB} of the solid figures, later records over earlier ones (the plot order)."""
+def figure_top(kind, y):
+    """The figure's first screen line: an enemy at y 242-255 is entering at the top (y - 256)."""
+    return y - 256 if kind == 2 and y >= 192 else y
+
+
+def figure_pixels(mem, recs, pal=FIGPAL):
+    """{(x, line): RRRGGGBB} of the figures with their fixed kind colours, later records over earlier ones (the plot
+    order)."""
     out = {}
     for kind, x, y, s in recs:
-        a = mem[hwaddr.ATTR + _cell(x, y)]
-        col = COLOURS[(a & 7) | (8 if a & 64 else 0)]
-        pap = COLOURS[(a >> 3 & 7) | (8 if a & 64 else 0)]
-        rows = []
-        if kind == 0:
-            for j in range(16):
-                i, odd = j >> 1, j & 1
-                row = []
-                for k in range(3):
-                    p = i * 6 + (3 + 2 - k if odd else k)
-                    row.append((mem[(s + 2 * p) & 0xFFFF], mem[(s + 2 * p + 1) & 0xFFFF]))
-                rows.append(row)
-        else:
-            for j in range(6):
-                i = j >> 1
-                if j & 1:
-                    g0, g1 = mem[(s + 4 * i + 3) & 0xFFFF], mem[(s + 4 * i + 2) & 0xFFFF]
-                else:
-                    g0, g1 = mem[(s + 4 * i) & 0xFFFF], mem[(s + 4 * i + 1) & 0xFFFF]
-                v = g0 << 8 | g1
-                hull = 0
-                if v:
-                    hi = v.bit_length() - 1
-                    lo = (v & -v).bit_length() - 1
-                    hull = ((1 << (hi + 1)) - 1) & ~((1 << lo) - 1)
-                m = ~hull & 0xFFFF
-                rows.append([(m >> 8, g0), (m & 255, g1)])
-        rows = _enclosed(rows)
-        for j, row in enumerate(rows):
-            py = y + j
-            for k, (mk, g) in enumerate(row):
-                for b in range(8):
-                    bit = 0x80 >> b
-                    px = (x & 0xF8) + 8 * k + b
-                    if not _in_view(px, py):
-                        continue
-                    if g & bit:
-                        out[(px, py)] = col
-                    elif not mk & bit:
-                        out[(px, py)] = pap
+        top = figure_top(kind, y)
+        for (c, r), v in figure_planes(figure_rows(mem, kind, s)).items():
+            px, py = (x & 0xF8) + c - 8, top + r - 1
+            if _in_view(px, py):
+                out[(px, py)] = pal[16 * kind + v]
     return out
 
 
-def sprite_pixels(ns):
-    """{(x, line): pattern byte} the visible sprites show on the 256 x 192 screen, higher sprite numbers on top."""
+def sprite_pixels(ns, pal=FIGPAL):
+    """{(x, line): RRRGGGBB} the visible 4-bit sprites show on the 256 x 192 screen through the sprite palette (palette
+    offset = attribute 2 bits 7-4), higher sprite numbers on top. An 8-bit sprite shows as colour -1 (never built)."""
     out = {}
     for a in ns.attrs:
         if not a[3] & 0x80:
             continue
         X, Y = a[0] | (a[2] & 1) << 8, a[1] | (a[4] & 1) << 8
-        base = (a[3] & 63) * 256
+        four = a[3] & 0x40 and a[4] & 0x80
+        pn = (a[3] & 63) << 1 | (a[4] >> 6 & 1)
+        off = a[2] >> 4
         for j in range(16):
             for i in range(16):
-                v = ns.pattern[(base + j * 16 + i) & 0x3FFF]
                 px, py = X - 32 + i, Y - 32 + j
-                if v != TRANSP and _in_view(px, py):
-                    out[(px, py)] = v
+                if not four:
+                    out[(px, py)] = -1
+                    continue
+                b = ns.pattern[(pn * 128 + j * 8 + (i >> 1)) & 0x3FFF]
+                v = b >> 4 if not i & 1 else b & 15
+                if v and _in_view(px, py):
+                    out[(px, py)] = pal[(16 * off + v) & 255] if 16 * off + v < len(pal) else -2
     return out
+
+
+def sprite_offsets(ns):
+    """{palette offset} of the visible sprites."""
+    return {a[2] >> 4 for a in ns.attrs if a[3] & 0x80}
 
 
 def _pix_diff(want, got):
@@ -444,7 +496,12 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     vis_cells = collections.Counter()
     hits = collections.Counter()
     st = {'frame': 0}
-    KIND = {PLOT: 'p', ORP: 'o', COMMIT: 'c'}
+    KIND = {PLOT: 'p', ORP: 'o', BPLOT: 'b', SHOT: 's', COMMIT: 'c'}
+    car, pend = [], []
+    kind_cols = collections.defaultdict(set)
+    fo = patch.syms.get('figpal', 0) - patch.syms.get('setup', 0)
+    if patch.stub_extra[fo:fo + len(FIGPAL)] != FIGPAL:
+        c['asm figpal differs from FIGPAL (the fixed colours)!'] += 1
 
     def fail(k, info=()):
         c[k + '!'] += 1
@@ -460,33 +517,51 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         kind = KIND[pc]
         if collect and c['collected ' + kind] < collect:
             c['collected ' + kind] += 1
-            states.append((kind, R, bytes(mem), ns.copy(), list(recs)))
-        if kind in 'po':
+            states.append((kind, R, bytes(mem), ns.copy(), list(pend) + list(recs)))
+        if kind in 'pobs':
             r = plot_record(kind, mem, R)
             if r:
-                recs.append(r)
+                (car if is_late(kind, R[6] << 8 | R[7]) else recs).append(r)
                 c['plots'] += 1
+                c['plots %s' % FIGNAMES[r[0]]] += 1
         t_b = ns.pace[kind] - ns.pace[kind + 'o']
         fl, oa, pa, nm = hook_event(patch, kind, mem, R, ns, alt, Sim)
         fr['T'] += ns.pace[kind] - ns.pace[kind + 'o'] - t_b
         fr[kind] += 1
         if oa is not None:
             A = hwaddr.ATTR
-            c['visible colour cells the original plot wrote'] += sum(1 for k in range(hwaddr.ATTR_SIZE) if oa[A + k] != mem[A + k]) if kind in 'po' else 0
-            c['visible colour cells a converted hook wrote (figure colour)'] += sum(1 for k in range(hwaddr.ATTR_SIZE) if pa[A + k] != oa[A + k])
+            c['visible colour cells the original plot wrote'] += sum(1 for k in range(hwaddr.ATTR_SIZE) if oa[A + k] != mem[A + k]) if kind in 'pobs' else 0
+            sq = sum(1 for k in range(hwaddr.ATTR_SIZE) if pa[A + k] != oa[A + k])
+            c['visible colour cells a converted hook wrote (figure colour)'] += sq
+            if sq:
+                fl.append(('an attribute square on or behind an item', sq))
         if kind == 'c':
             c['commits'] += 1
+            shown = pend + recs
             if not fl:
-                want, got = figure_pixels(oa, recs), sprite_pixels(ns)
+                want, got = figure_pixels(oa, shown), sprite_pixels(ns)
                 bad, n = _pix_diff(want, got)
+                cbad = sum(1 for k in want if k in got and want[k] != got[k])
                 c['sprite pixels compared'] += n
                 c['most sprites'] = max(c['most sprites'], sum(1 for a in ns.attrs if a[3] & 0x80))
-                if bad:
-                    fl.append(('sprite pixels or colours differ from the figures', bad, n))
-                for r in recs:
-                    vis_cells.update(set(((L >> 3) * 32 + (X >> 3)) for X, L in figure_pixels(oa, [r])))
-            fr['bytes'] += 256 * sum(1 for a in ns.attrs if a[3] & 0x80)
+                if cbad:
+                    fl.append(("a figure's colour is not its kind's fixed colour (it changes between moments)", cbad, n))
+                if bad - cbad:
+                    fl.append(('sprite pixels differ from the figures (shape, outline or place)', bad - cbad, n))
+                if not sprite_offsets(ns) <= {r[0] for r in shown}:
+                    fl.append(('a sprite with a palette offset no shown figure kind has', sorted(sprite_offsets(ns))))
+                owner = {}
+                for r in shown:
+                    px = figure_pixels(oa, [r])
+                    owner.update(dict.fromkeys(px, r[0]))
+                    vis_cells.update(set(((L >> 3) * 32 + (X >> 3)) for X, L in px))
+                for k, kd in owner.items():
+                    if k in got:
+                        kind_cols[kd].add(got[k])     # the colours the shown sprites give each kind, every moment
+            fr['bytes'] += 128 * sum(1 for a in ns.attrs if a[3] & 0x80)
             del recs[:]
+            pend[:] = car
+            del car[:]
         for k in fl:
             fail('%s: %s' % (kind, k[0] if isinstance(k, tuple) else k), k[1:] if isinstance(k, tuple) else ())
 
@@ -495,7 +570,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
     def frame_end(sim):
         st['frame'] += 1
-        for k in ('T', 'p', 'o', 'c', 'bytes'):
+        for k in ('T', 'p', 'o', 'b', 's', 'c', 'bytes'):
             pace[k].append(fr[k])
         fr.clear()
     fc, err = RZ.trace(rzx_path, PCS, on_pc, stop=stop, on_frame_end=frame_end)
@@ -507,7 +582,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     c['frames'] = fc
     c['visible colour cells checked'] = sum(vis_cells.values())
     c['hooks never run'] = sum(1 for a in SITES_HOOK if not hits[a])
-    for k in 'poc':
+    for k, cols in kind_cols.items():
+        c['colours of %s' % FIGNAMES[k]] = ' '.join('%02X' % v for v in sorted(cols))
+        if not cols <= set(FIGSET[k]):
+            c["a figure kind's colour changes between moments (%s)!" % FIGNAMES[k]] += 1
+    for k in 'pobsc':
         if ns.pace[k + '#']:
             c['hook T/call %s' % k] = int(ns.pace[k] / ns.pace[k + '#'])
             c['extra T/call %s' % k] = int((ns.pace[k] - ns.pace[k + 'o']) / ns.pace[k + '#'])
@@ -546,7 +625,9 @@ def unit_tests(patch, states, neg=None):
     return c
 
 
-NEGATIVES = ('sprites never shown', 'mask hole see-through', 'speed left at 28 MHz')
+NEGATIVES = ('sprites never shown', 'mask hole filled', 'speed left at 28 MHz', 'colour changes between moments',
+             'attribute square left on an item', 'shots left on the attribute squares', 'diagonal outline pixel',
+             '2-px outline')
 
 
 def _rom_with(patch, old, new, count=1):
@@ -556,16 +637,36 @@ def _rom_with(patch, old, new, count=1):
     return code.replace(old, new)
 
 
+def _rom_at(patch, sym, old, new):
+    """The hook code with the instruction at sym changed (its bytes checked first)."""
+    o = patch.syms[sym] - ROM_ORG
+    code = bytearray(patch.rom_code)
+    if bytes(code[o:o + len(old)]) != old:
+        raise ValueError('negative control: %s holds %s, expected %s' % (sym, code[o:o + len(old)].hex(), old.hex()))
+    code[o:o + len(new)] = new
+    return bytes(code)
+
+
 def negative_patches(patch):
     out = []
     for n in NEGATIVES:
         if n == 'sprites never shown':
-            p = Patch(rom_code=_rom_with(patch, b'\xF6\xC0', b'\xF6\x40'))
-        elif n == 'mask hole see-through':
-            p = Patch(rom_code=_rom_with(patch, b'\x3E\xE3\x38\x0A\x3A\x0C\x00', b'\x3E\xE3\x38\x0A\x3E\xE3\x00'))
-        else:
-            p = Patch(rom_code=_rom_with(patch, b'\xED\x92\x07', b'\x00\x00\x00', 3))
-        out.append((n, p))
+            code = _rom_with(patch, b'\xF6\xC0', b'\xF6\x40')
+        elif n == 'mask hole filled':                   # shape = graphic or mask: the game's own holes go solid
+            code = _rom_with(patch, b'\x7E\x2F\x2C\xB6\x12', b'\x7E\x00\x2C\xB6\x12', 3)
+        elif n == 'speed left at 28 MHz':
+            code = _rom_with(patch, b'\xED\x92\x07', b'\x00\x00\x00', patch.rom_code.count(b'\xED\x92\x07'))
+        elif n == 'colour changes between moments':     # the palette offset flips with the commit parity
+            code = _rom_at(patch, 'colmix', b'\xE6\x00', b'\xE6\x40')
+        elif n == 'attribute square left on an item':   # the figure's cell takes a colour
+            code = _rom_at(patch, 'negattr', b'\x3E\x00', b'\x3E\x01')
+        elif n == 'shots left on the attribute squares':   # the shots are not recorded: they stay ULA pixels only
+            code = _rom_at(patch, 'shot_rec', b'\xCD', b'\x00\x00\x00')
+        elif n == 'diagonal outline pixel':             # rows above and below from the widened shape
+            code = _rom_at(patch, 'vs_pg', b'\x16\x02', b'\x16\x03')
+        else:                                           # 2 pixels left and right
+            code = _rom_at(patch, 'hd_n', b'\x06\x01', b'\x06\x02')
+        out.append((n, Patch(rom_code=code)))
     return out
 
 
@@ -606,14 +707,15 @@ def boot_check(nex, z80, patch=None):
 
 VIS_METHOD = ('attribute bytes each plot and commit event writes, original and hook build, at every event of the replay; '
               'cells checked = the screen cells each committed figure\'s pixels show in')
-VIS_ZERO = ('the plotters 0xA2FE and 0x9FC5 write pixels only and no figure routine writes an attribute: a figure takes the '
-            'ink of the view section it is in (0x9BD4), so no cell ever holds a figure colour')
+VIS_ZERO = ('the plotters 0xA2FE, 0x9FC5, 0xA07C and the shot plotter 0xA788 write pixels only and no figure routine writes '
+            'an attribute: the cells keep the view section colours (0x9BD4); every item is a sprite in its kind\'s fixed '
+            'colour, so no cell ever holds a figure colour')
 
 
 def auto(a, z80, name, out, say):
     from . import z80tonex as zt
     say('Game      : %s' % name)
-    say('Engine    : %s (plotter figures -> sprites on their own pixels; shots, scenery, HUD and side bar stay on the ULA)' % ENGINE)
+    say('Engine    : %s (ship, bullets, enemies and shots -> 4-bit sprites in fixed kind colours with a 1-pixel outline; scenery, HUD and side bar stay on the ULA)' % ENGINE)
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     plain = os.path.join(out, name + '.nex')
     pp = PlainPatch()

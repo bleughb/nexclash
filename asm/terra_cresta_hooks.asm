@@ -1,15 +1,21 @@
-; Terra Cresta (Imagine 1986, 128K) - the frame's figures as hardware sprites lying on their own pixels.
+; Terra Cresta (Imagine 1986, 128K) - every moving figure as hardware sprites lying on its own pixels.
 ; Engine nexclash/terra_cresta.py, facts games/terra_cresta.md, sites docs/sites/terra_cresta.json (SITE_* names).
 ;
-; The game copies its view to the shown screen, then draws the figures straight onto it (DI throughout): a masked
-; AND/OR plotter (3 bytes x 16 lines, (mask, graphic) pairs popped from a pre-shifted stream) and an OR plotter
-; (2 bytes x 6 lines). The screen and the game's memory stay the original's; three hooks (card patch.display-atomic-switch):
-;   e_plot   (masked plotter entry): records the figure (type, x, y, stream), then the displaced LD A,(HL) / OR A / RET M.
-;   e_orp    (OR plotter after its CALL 0xA020): records the figure when the game draws it, then LD A,D / AND 254.
-;   e_commit (JP in place of the frame's last drawing CALL): runs that call, then every record becomes 16 x 16 8-bit
-;            sprites at the figure's screen place in one burst: solid inside the mask (graphic pixels in the ink of the
-;            screen cell under the figure, the mask's hole in the cell's paper), the OR figure solid over each row's ink span.
-; Patterns double-buffered by frame parity (0-31 / 32-63): an upload never touches a pattern on show.
+; The game copies its view (a ring buffer) to the shown screen once a game frame, draws the enemies into that ring
+; buffer (shown by the next copy) and the player's ship, the enemy bullets and the player's shots straight onto the
+; shown screen (DI throughout). The screen and the game's memory stay the original's; five hooks
+; (card patch.display-atomic-switch):
+;   e_plot   (masked plotter 0xA2FE entry): the player's ship and its docked parts (kind 0).
+;   e_orp    (OR plotter after its CALL 0xA020): the enemy bullets (kind 1).
+;   e_bplot  (ring-buffer plotter 0xA07C entry): the enemies (kind 2); records 0x9200 / 0x9214 are drawn after the
+;            view copy, so they wait one commit (CAR -> PEND) to be shown with the copy that shows them.
+;   e_shot   (the shot plotter's CALL 0xA788): the player's shots (kind 3).
+;   e_commit (JP in place of the frame's last drawing CALL): runs that call, then every record becomes 4-bit sprites
+;            in one burst: one fixed colour set a figure kind (palette offset = kind, never read from the screen),
+;            pixel 1 = the graphic's lines, 2 = the body (inside the game's own mask: its holes stay see-through),
+;            3 = the outline (1 pixel, up / down / left / right only, one colour). Tiles cover the bounding box.
+; Colours (change after a board test, both places together; verify compares them): `figpal` (setup) and
+; nexclash/terra_cresta.py FIGPAL. Patterns double-buffered by commit parity (4-bit patterns 0-63 / 64-127).
 ; Hooks run at 28 MHz and give the caller's speed and IFF back; code in alt ROM image 1, state page STATE at slot 0.
 ; R: not kept (the game sets R with LD R,A at 0x935F after every hook site, before its only R read; games/terra_cresta.md).
         DEVICE ZXSPECTRUMNEXT
@@ -23,21 +29,39 @@ V_N       EQU 0x0004                            ; not-address: state page offset
 V_OLD     EQU 0x0005                            ; not-address: sprites shown by the last commit
 V_NEW     EQU 0x0006                            ; not-address: sprites made by this commit so far
 V_BAD     EQU 0x0007                            ; not-address: records or tiles dropped (the verifier fails on it)
-V_PAR     EQU 0x0008                            ; not-address: pattern set of this commit (0 or 32)
-V_COL     EQU 0x0009                            ; not-address: the figure's colour (RRRGGGBB)
-V_TC      EQU 0x000A                            ; not-address: tile column 0 or 1
+V_PAR     EQU 0x0008                            ; not-address: pattern set of this commit (0 or 64)
+V_OFF     EQU 0x0009                            ; not-address: the figure's palette offset (attribute 2 bits 7-4)
+V_TX      EQU 0x000A                            ; not-address: tile column of the figure
 V_X       EQU 0x000B                            ; not-address: the figure's left screen x (multiple of 8)
-V_PAP     EQU 0x000C                            ; not-address: the figure's mask surround colour (the cell's paper)
+V_TY      EQU 0x000C                            ; not-address: tile row of the figure
+V_Y       EQU 0x000D                            ; not-address: 2 bytes: the figure's top line (signed)
+V_MINR    EQU 0x000F                            ; not-address: first plane row with a pixel (0xFF: none)
+V_MAXR    EQU 0x0010                            ; not-address: last plane row with a pixel
+V_N0      EQU 0x0011                            ; not-address: first plane nibble (4 pixels) with a pixel
+V_NL      EQU 0x0012                            ; not-address: last plane nibble with a pixel
+V_NTX     EQU 0x0013                            ; not-address: tiles across
+V_NTY     EQU 0x0014                            ; not-address: tiles down
+V_NC      EQU 0x0015                            ; not-address: records in CAR (drawn after the view copy)
+V_NP      EQU 0x0016                            ; not-address: records in PEND (shown by this commit first)
+V_PN      EQU 0x0017                            ; not-address: the tile's 4-bit pattern number
+V_R       EQU 0x0018                            ; not-address: a plane row counter
 REC       EQU 0x0020                            ; not-address: records, REC_SIZE bytes each
-REC_SIZE  EQU 6                                 ; not-address: kind (0 masked, 1 OR), x, y, stream (2), spare
-NREC      EQU 16                                ; not-address: records per frame (8 seen at most)
+REC_SIZE  EQU 6                                 ; not-address: kind, x, y, stream (2), spare
+NREC      EQU 20                                ; not-address: records a frame (13 seen at most)
+CAR       EQU 0x00A0                            ; not-address: late enemy records of this frame
+PEND      EQU 0x00C0                            ; not-address: late enemy records of the last frame
+NCAR      EQU 4                                 ; not-address: late records a frame (2 in the game)
+COLQ      EQU 0x00E0                            ; not-address: 12 bytes: the plane nibbles' OR over all rows
 FIG       EQU 0x0100                            ; not-address: 16 rows x 8 bytes: (mask, graphic) x 4 of the figure
-OBUF      EQU 0x0180                            ; not-address: 16 rows x 3 bytes: the figure's own pixels (graphic or not mask)
-DBUF      EQU 0x01B0                            ; not-address: 16 rows x 3 bytes: own pixels in any row below
-ACC       EQU 0x01E0                            ; not-address: 3 bytes: own pixels in any row above (and a work row)
-SPAN      EQU 0x01E4                            ; not-address: 3 bytes: the row from its first to its last own pixel
-MAXSPR    EQU 32                                ; not-address: sprites a commit (pattern slots par + 0-31)
-TRANSP    EQU 0xE3                              ; not-address: the sprite transparency index
+SBASE     EQU 0x0200                            ; not-address: shape plane rows -1 .. 18 (6 bytes a row, rows -1 / 18 zero)
+SB        EQU SBASE + 6                         ; not-address: shape plane row 0 (the figure's row -1)
+GOFF      EQU 0x7A                              ; not-address: graphic plane = shape plane + GOFF (page 2)
+HBASE     EQU 0x0300                            ; not-address: the shape dilated left and right, same layout (page 3)
+HB        EQU HBASE + 6                         ; not-address: its row 0
+TL        EQU 0x00F0                            ; not-address: 6 bytes: a row shifted left
+TR        EQU 0x00F8                            ; not-address: 6 bytes: a row shifted right
+QB        EQU 0x0380                            ; not-address: 18 rows x 16 bytes: the table index of each 4 pixels
+MAXSPR    EQU 64                                ; not-address: sprites a commit (4-bit patterns par + 0-63)
 OR_YMAX   EQU 184                               ; not-address: the OR plotter's clip (CP 184 at 0x9FCE)
 OR_XMIN   EQU 104                               ; not-address: the OR plotter's clip (CP 104 at 0x9FD3)
 VIEW_C1   EQU 14                                ; not-address: the view's first character column (x 112)
@@ -47,10 +71,30 @@ TAB_HI    EQU SITE_LOCAL_PLOT_TYPES >> 8
 TYPES_LO  EQU SITE_LOCAL_PLOT_TYPES & 0xFF
 SHIFT_LO  EQU SITE_LOCAL_PLOT_SHIFTS & 0xFF
 NARROW_LO EQU SITE_LOCAL_PLOT_TYPE2_SHIFTS & 0xFF
+BTYP_HI   EQU SITE_LOCAL_BPLOT_TYPES >> 8
+BTYP_LO   EQU SITE_LOCAL_BPLOT_TYPES & 0xFF
+SHOT_HI   EQU SITE_LOCAL_SHOT_PATTERNS >> 8
+SHOT_LO   EQU SITE_LOCAL_SHOT_PATTERNS & 0xFF
 
         ORG ROM_ORG
 
-; ---- masked plotter entry: record the figure -------------------------------------------------------------------------
+; 4 pixels of two planes (index = p1 nibble * 16 + p0 nibble) -> two 4-bit pattern bytes: t4a pixels 0-1, t4b 2-3.
+; pixel = p1 * 2 + p0: 1 line (graphic), 2 body (inside the mask), 3 outline. Page-aligned.
+IDX = 0
+t4a:
+        DUP 256
+        DB ((((IDX >> 7) & 1) << 1 | ((IDX >> 3) & 1)) << 4) | (((IDX >> 6) & 1) << 1 | ((IDX >> 2) & 1))
+IDX = IDX + 1
+        EDUP
+IDX = 0
+t4b:
+        DUP 256
+        DB ((((IDX >> 5) & 1) << 1 | ((IDX >> 1) & 1)) << 4) | (((IDX >> 4) & 1) << 1 | (IDX & 1))
+IDX = IDX + 1
+        EDUP
+T4A_HI    EQU t4a >> 8
+
+; ---- masked plotter entry (the player's ship and its parts): record the figure -------------------------------------------------------------------------
 e_plot: push af
         HLIB_IFF_DI
         push af                                 ; the caller's IFF in P/V
@@ -152,24 +196,132 @@ e_orp:  push af
         and 0xFE
         jp SITE_LOCAL_ORPLOT_AFTER_CALL + 3
 
+; ---- ring-buffer plotter entry (enemies): record the figure if the game draws it --------------------------------------
+e_bplot:
+        push af
+        HLIB_IFF_DI
+        push af
+        push bc
+        push de
+        push hl
+        HLIB_SPEED_IN_SP
+        nextreg 0x50,STATE
+        ld a,(hl)
+        or a
+        jp m,.out                               ; bit 7: not drawn
+        and 63
+        ld b,a                                  ; type
+        ld c,l                                  ; the record's low byte (records 0x9200 + 20 n)
+        inc l
+        ld e,(hl)                               ; x
+        inc l
+        ld d,(hl)                               ; y
+        ld a,e
+        sub 96
+        cp 144
+        jr nc,.out                              ; x outside 96-239: the game hides it (0xA0A5)
+        ld a,d
+        sub 184
+        cp 58
+        jr c,.out                               ; y 184-241: not drawn (0xA054)
+        push bc
+        ld a,b
+        add a,a
+        add a,BTYP_LO
+        ld l,a
+        ld h,BTYP_HI
+        ld c,(hl)
+        inc l
+        ld b,(hl)                               ; the type's graphic offset (in-page, as 0xA0F3)
+        ld a,e
+        and 6
+        add a,SHIFT_LO
+        ld l,a
+        ld h,TAB_HI
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a                                  ; the pre-shift base (0x8C2F + (x AND 6), as 0xA0EA)
+        add hl,bc                               ; the stream
+        pop bc
+        ld a,c
+        cp SITE_LOCAL_BPLOT_LATE_END & 0xFF     ; drawn after the view copy: shown by the next commit
+        ld b,2
+        jr c,.late
+        call add_rec
+        jr .out
+.late:  call add_car
+.out:   nextreg 0x50,0xFF
+        HLIB_SPEED_OUT_SP
+        pop hl
+        pop de
+        pop bc
+        pop af
+        HLIB_IFF_EI
+        pop af
+        ld a,(hl)                               ; the displaced instructions
+        or a
+        ret m
+        jp SITE_LOCAL_BPLOT_ENTRY + 3
+
+; ---- the shot plotter's CALL 0xA788 (E = x, D = y): record the shot, then the displaced CALL ----------------------------
+e_shot: push af
+        HLIB_IFF_DI
+        push af
+        push bc
+        push de
+        push hl
+        HLIB_SPEED_IN_SP
+        nextreg 0x50,STATE
+        ld a,e
+        and 7
+        add a,SHOT_LO
+        ld l,a
+        ld h,SHOT_HI                            ; the shot's byte pair (0x8CBE + x AND 7, as 0xA4D5)
+        ld b,3
+shot_rec:
+        call add_rec
+        nextreg 0x50,0xFF
+        HLIB_SPEED_OUT_SP
+        pop hl
+        pop de
+        pop bc
+        pop af
+        HLIB_IFF_EI
+        pop af
+        call SITE_LOCAL_SHOT_SCREEN_ADDR        ; the displaced CALL, from the same SP
+        jp SITE_LOCAL_SHOT_CALL + 3
+
 ; B = kind, E = x, D = y, HL = stream -> one record (V_BAD on overflow). AF, BC, HL lost.
 add_rec:
         ld a,(V_N)
         cp NREC
         jr c,.r
-        ld hl,V_BAD
+.bad:   ld hl,V_BAD
         inc (hl)
         ret
 .r:     push hl
         ld l,a
         inc a
         ld (V_N),a
+        ld h,REC
+        jr put_rec
+add_car:
+        ld a,(V_NC)
+        cp NCAR
+        jr nc,add_rec.bad
+        push hl
+        ld l,a
+        inc a
+        ld (V_NC),a
+        ld h,CAR
+put_rec:
         ld a,l
         add a,a
         ld l,a
         add a,a
         add a,l                                 ; n * 6
-        add a,REC
+        add a,h
         ld l,a
         ld h,0
         ld (hl),b
@@ -199,20 +351,24 @@ e_commit:
         xor a
         ld (V_NEW),a
         ld a,(V_PAR)
-        xor 32
+        xor 64
         ld (V_PAR),a
+        ld a,(V_NP)
+        ld ix,PEND
+        call figs                               ; the enemies drawn after the last view copy (under everything)
         ld a,(V_N)
-        or a
-        jr z,.hide
-        ld b,a
         ld ix,REC
-.fig:   push bc
-        call figure
-        ld de,REC_SIZE
-        add ix,de
-        pop bc
-        djnz .fig
-.hide:  ld a,(V_NEW)
+        call figs                               ; this frame's figures in the plot order (later in front)
+        ld hl,CAR
+        ld de,PEND
+        ld bc,NCAR * REC_SIZE
+        ldir
+        ld a,(V_NC)
+        ld (V_NP),a
+        xor a
+        ld (V_NC),a
+        ld (V_N),a
+        ld a,(V_NEW)
         ld c,a
         ld a,(V_OLD)
         sub c
@@ -226,8 +382,6 @@ e_commit:
         djnz .hd
 .hd2:   ld a,c
         ld (V_OLD),a
-        xor a
-        ld (V_N),a
         nextreg 0x50,0xFF
         HLIB_SPEED_OUT_SP
         pop ix
@@ -239,93 +393,83 @@ e_commit:
         pop af
         jp SITE_LOCAL_FRAME_COMMIT + 3          ; back to the game's EI (the side bar ran at the original's SP)
 
-; IX = record: its colour, its 16 rows, its tiles (masked: 2, OR: 1).
-figure: call fcol
-        call build
-        call encl
+; A records at IX -> sprites. IX moves past them.
+figs:   or a
+        ret z
+        ld b,a
+.f:     push bc
+        call figure
+        ld de,REC_SIZE
+        add ix,de
+        pop bc
+        djnz .f
+        ret
+
+; IX = record: its rows, its fixed colour set, its planes, its tiles.
+figure: call build
+        ld a,(ix+0)
+        add a,figoff & 0xFF
+        ld l,a
+        ld h,figoff >> 8
+        ld c,(hl)                               ; the kind's palette offset * 16 (one colour set a kind)
+        ld a,(V_PAR)
+colmix: and 0                                   ; not-address: 0 (negative control "colour changes between moments": 64)
+        rrca
+        rrca
+        xor c
+        ld (V_OFF),a
         ld a,(ix+1)
         and 0xF8
         ld (V_X),a
-        xor a
-        ld (V_TC),a
-        call tile
+        ld l,(ix+2)
+        ld h,0
         ld a,(ix+0)
+        cp 2
+        jr nz,.y
+        ld a,l
+        cp 192
+        jr c,.y
+        dec h                                   ; an enemy entering at the top: y 242-255 is -14 to -1
+.y:     ld (V_Y),hl
+        call planes
+        call bbox
+        call nc,tiles
+negattr:
+        ld a,0                                  ; not-address: 0 (negative control "attribute square behind an item": 1)
         or a
-        ret nz
-        ld a,1
-        ld (V_TC),a
-        jp tile
-
-; V_COL = RRRGGGBB of the ink (+ bright), V_PAP of the paper (+ bright), of the screen cell at the figure's middle
-; (x + 8, y + 4), held inside the view (columns 14-29, rows 0-22): the black margins never colour a figure.
-fcol:   ld a,(ix+2)
-        add a,4
-        rrca
-        rrca
-        rrca
-        and 31
-        cp VIEW_R2 + 1
-        jr c,.r
-        ld a,VIEW_R2
-.r:     ld l,a
+        ret z
+        ld a,(ix+2)                             ; the figure's cell takes a colour: never in the real build
+        cp 184
+        ret nc
+        and 0xF8
+        ld l,a
         ld h,0
         add hl,hl
         add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
         ld a,(ix+1)
-        add a,8
-        jr nc,.c
-        ld a,0xFF
-.c:     rrca
+        rrca
         rrca
         rrca
         and 31
-        cp VIEW_C1
-        jr nc,.c1
-        ld a,VIEW_C1
-.c1:    cp VIEW_C2 + 1
-        jr c,.c2
-        ld a,VIEW_C2
-.c2:    or l
+        or l
         ld l,a
         ld de,HW_ATTR
         add hl,de
-        ld a,(hl)
-        ld c,a
-        and 7
-        bit 6,c
-        jr z,.nb
-        or 8
-.nb:    ld e,a
-        ld d,0
-        ld hl,colours
-        add hl,de
-        ld a,(hl)
-        ld (V_COL),a
-        ld a,c
-        rrca
-        rrca
-        rrca
-        and 7
-        bit 6,c
-        jr z,.np
-        or 8
-.np:    ld e,a
-        ld hl,colours
-        add hl,de
-        ld a,(hl)
-        ld (V_PAP),a
+        ld (hl),0x47
         ret
 
-; FIG = the record's 16 rows of (mask, graphic) x 4 (bytes 0-2 of the figure, byte 3 empty).
+; the palette offset * 16 of each kind: 0 the player's ship, 1 enemy bullets, 2 enemies, 3 the player's shots
+figoff: DB 0x00,0x10,0x20,0x30
+
+; FIG = the record's 16 rows of (mask, graphic) x 4 (bytes 0-2 of the figure, byte 3 empty); kinds 0 and 2 masked.
 build:  ld de,FIG
         ld l,(ix+3)
         ld h,(ix+4)
         ld a,(ix+0)
-        or a
-        jp nz,orf
+        cp 1
+        jp z,orf
+        cp 3
+        jp z,shf
         ld b,8
 .m:     push bc
         ld bc,16                                ; not-address: LDI count, never reaches 0
@@ -367,177 +511,37 @@ pad:    ld a,0xFF                               ; byte 3: nothing
         inc e
         ret
 
-; Holes the figure encloses (not its own pixel, but its own pixels to the left, right, above and below: the mask's
-; holes inside the shape) get the paper colour (mask bit cleared): the sprite is solid, never see-through inside.
-encl:   ld hl,FIG
-        ld de,OBUF
-        ld b,16
-.o:     ld c,3
-.ob:    ld a,(hl)
-        cpl
+; the shot: 3 lines of the pair (left, right) at HL, graphic only (mask = not the graphic); the other lines empty
+shf:    push hl
+        ld h,d
+        ld l,e
+        ld b,64
+.e:     ld (hl),0xFF
         inc l
-        or (hl)
+        ld (hl),0
         inc l
-        ld (de),a
-        inc e
-        dec c
-        jr nz,.ob
+        djnz .e
+        pop hl
+        ld e,(hl)
         inc l
-        inc l
-        djnz .o
-        xor a
-        ld (ACC),a
-        ld (ACC+1),a
-        ld (ACC+2),a
-        ld hl,OBUF+45
-        ld de,DBUF+45
-        ld b,16
-.d:     ld a,(ACC)
-        ld (de),a
-        or (hl)
-        ld (ACC),a
-        inc l
-        inc e
-        ld a,(ACC+1)
-        ld (de),a
-        or (hl)
-        ld (ACC+1),a
-        inc l
-        inc e
-        ld a,(ACC+2)
-        ld (de),a
-        or (hl)
-        ld (ACC+2),a
-        ld a,l
-        sub 5
-        ld l,a
-        ld a,e
-        sub 5
-        ld e,a
-        djnz .d
-        xor a
-        ld (ACC),a
-        ld (ACC+1),a
-        ld (ACC+2),a
+        ld d,(hl)
         ld hl,FIG
-        ld de,OBUF
-        ld b,16
-.f:     push bc
-        call span
-        ld c,ACC & 0xFF
-.k:     push hl
-        ld h,d
-        ld l,c
-        ld a,(de)
+        ld b,3
+.r:     ld a,e
         cpl
-        and (hl)                                ; above
-        set 2,l
-        and (hl)                                ; left and right
-        push af
-        ld a,e
-        add a,DBUF - OBUF
+        ld (hl),a
+        inc l
+        ld (hl),e
+        inc l
+        ld a,d
+        cpl
+        ld (hl),a
+        inc l
+        ld (hl),d
+        ld a,l
+        add a,5
         ld l,a
-        pop af
-        and (hl)                                ; below
-        pop hl
-        cpl
-        and (hl)
-        ld (hl),a                               ; the mask's bit cleared: paper
-        push hl
-        ld h,d
-        ld l,c
-        ld a,(de)
-        or (hl)
-        ld (hl),a
-        pop hl
-        inc l
-        inc l
-        inc e
-        inc c
-        ld a,c
-        cp (ACC & 0xFF) + 3
-        jr nz,.k
-        inc l
-        inc l
-        pop bc
-        djnz .f
-        ret
-
-; the 3 bytes at DE (one row of own pixels) -> SPAN: from the first to the last own pixel. HL, DE kept.
-span:   push hl
-        push de
-        ld h,d
-        ld l,SPAN & 0xFF
-        ld b,0
-.l:     ld a,(de)
-        inc b
-        dec b
-        jr z,.l1
-        ld a,0xFF
-        jr .l2
-.l1:    or a
-        jr z,.l2
-        call smr
-        ld b,1
-.l2:    ld (hl),a
-        inc l
-        inc e
-        ld a,l
-        cp (SPAN & 0xFF) + 3
-        jr nz,.l
-        dec e
-        dec l
-        ld b,0
-.r:     ld a,(de)
-        inc b
-        dec b
-        jr z,.r1
-        ld a,0xFF
-        jr .r2
-.r1:    or a
-        jr z,.r2
-        call sml
-        ld b,1
-.r2:    and (hl)
-        ld (hl),a
-        ld a,l
-        cp SPAN & 0xFF
-        jr z,.re
-        dec l
-        dec e
-        jr .r
-.re:    pop de
-        pop hl
-        ret
-
-smr:    ld c,a                                  ; A |= A >> 1, >> 2, >> 4: set right of its first set bit
-        srl a
-        or c
-        ld c,a
-        srl a
-        srl a
-        or c
-        ld c,a
-        srl a
-        srl a
-        srl a
-        srl a
-        or c
-        ret
-
-sml:    ld c,a                                  ; A |= A << 1, << 2, << 4: set left of its last set bit
-        sla a
-        or c
-        ld c,a
-        sla a
-        sla a
-        or c
-        ld c,a
-        sla a
-        sla a
-        sla a
-        sla a
-        or c
+        djnz .r
         ret
 
 ; the OR figure: 6 lines of 2 graphic bytes, the mask = outside each line's ink span; the other lines empty
@@ -630,8 +634,298 @@ orrow:  push de
         ld e,a
         ret
 
-; one 16 x 16 tile of FIG (column V_TC) -> pattern slot V_PAR + V_NEW, sprite V_NEW at (V_X + 16 * V_TC, y).
-tile:   ld a,(V_NEW)
+; FIG -> the planes: shape S (graphic or inside the mask) and graphic G in rows 0-17 of 48 pixels (the figure's
+; rows -1 .. 16, its 24 pixels at columns 8-31), H = S dilated left and right, then for every 4 pixels the table
+; index QB (p0 = G or O, p1 = S and not G, or O; O = the outline: H, or S above or below, and not S).
+planes: ld hl,SBASE
+        ld b,12
+        call zb                                 ; shape rows -1 and 0
+        ld hl,SBASE + 108
+        ld b,12
+        call zb                                 ; shape rows 17 and 18
+        ld hl,SB + GOFF
+        ld b,6
+        call zb                                 ; graphic row 0
+        ld hl,SB + GOFF + 102
+        ld b,6
+        call zb                                 ; graphic row 17
+        ld hl,FIG
+        ld de,SB + 6
+        ld b,16
+.r:     push bc
+        ld a,e
+        add a,GOFF
+        ld c,a
+        ld b,d
+        xor a
+        ld (de),a
+        ld (bc),a
+        inc e
+        inc c
+        REPT 3
+        ld a,(hl)
+        cpl
+        inc l
+        or (hl)
+        ld (de),a                               ; shape: the graphic, or inside the mask (the game's own holes stay out)
+        ld a,(hl)
+        ld (bc),a
+        inc l
+        inc e
+        inc c
+        ENDR
+        xor a
+        ld (de),a
+        ld (bc),a
+        inc e
+        inc c
+        ld (de),a
+        ld (bc),a
+        inc e
+        inc l
+        inc l
+        pop bc
+        djnz .r
+        ld hl,SBASE
+        ld de,HBASE
+        ld bc,120                               ; not-address: 20 rows of 6 bytes
+        ldir
+hd_n:   ld b,1                                  ; not-address: pixels left and right (negative control "2-px outline": 2)
+.p:     push bc
+        ld hl,HB
+        ld b,18
+.row:   push bc
+        push hl
+        ld de,TL
+        ld bc,6                                 ; not-address: a row's bytes
+        ldir
+        pop hl
+        push hl
+        ld de,TR
+        ld bc,6                                 ; not-address: a row's bytes
+        ldir
+        ld hl,TL + 5
+        or a
+        REPT 5
+        rl (hl)
+        dec l
+        ENDR
+        rl (hl)
+        ld hl,TR
+        or a
+        REPT 5
+        rr (hl)
+        inc l
+        ENDR
+        rr (hl)
+        pop hl
+        ld de,TL
+        REPT 6
+        ld a,(de)
+        or (hl)
+        set 3,e
+        ex de,hl
+        or (hl)
+        ex de,hl
+        ld (hl),a
+        res 3,e
+        inc e
+        inc hl
+        ENDR
+        pop bc
+        dec b
+        jp nz,.row
+        pop bc
+        dec b
+        jp nz,.p
+        push ix
+        ld ix,QB
+        ld hl,SB
+        ld a,18
+        ld (V_R),a
+pl_o:   ld b,6
+pl_k:   ld a,l
+        sub 6
+        ld e,a
+vs_pg:  ld d,SBASE >> 8                         ; not-address: rows above / below from S (negative control "diagonal": H)
+        ld a,(de)
+        ld c,a
+        ld a,e
+        add a,12
+        ld e,a
+        ld a,(de)
+        or c
+        inc h
+        or (hl)
+        dec h
+        ld c,a
+        ld a,(hl)
+        cpl
+        and c
+        ld c,a                                  ; the outline: 1 pixel, up / down / left / right only
+        ld a,l
+        add a,GOFF
+        ld e,a
+        ld d,SBASE >> 8
+        ld a,(de)
+        ld e,a                                  ; the graphic
+        or c
+        ld d,a                                  ; p0
+        ld a,e
+        cpl
+        and (hl)
+        or c
+        ld e,a                                  ; p1
+        ld a,d
+        rrca
+        rrca
+        rrca
+        rrca
+        xor e
+        and 0x0F
+        xor e
+        ld (ix+0),a                             ; pixels 0-3: p1 high nibble, p0 high nibble
+        ld a,e
+        rlca
+        rlca
+        rlca
+        rlca
+        xor d
+        and 0xF0
+        xor d
+        ld (ix+1),a                             ; pixels 4-7: p1 low nibble, p0 low nibble
+        inc ix
+        inc ix
+        inc l
+        dec b
+        jp nz,pl_k
+        xor a
+        ld (ix+0),a
+        ld (ix+1),a
+        ld (ix+2),a
+        ld (ix+3),a
+        ld de,4
+        add ix,de
+        ld a,(V_R)
+        dec a
+        ld (V_R),a
+        jp nz,pl_o
+        pop ix
+        ret
+
+zb:     xor a
+.z:     ld (hl),a
+        inc hl
+        djnz .z
+        ret
+
+; QB -> the rows (V_MINR, V_MAXR) and nibbles (V_N0, V_NL) that hold a pixel; carry: none.
+bbox:   ld hl,COLQ
+        ld b,12
+        call zb
+        ld a,0xFF
+        ld (V_MINR),a
+        xor a
+        ld (V_R),a
+        ld hl,QB
+.row:   ld c,0
+        ld de,COLQ
+        ld b,12
+.n:     ld a,(hl)
+        or c
+        ld c,a
+        ld a,(de)
+        or (hl)
+        ld (de),a
+        inc hl
+        inc e
+        djnz .n
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        ld a,c
+        or a
+        jr z,.e
+        ld a,(V_R)
+        ld (V_MAXR),a
+        ld a,(V_MINR)
+        inc a
+        jr nz,.e
+        ld a,(V_R)
+        ld (V_MINR),a
+.e:     ld a,(V_R)
+        inc a
+        ld (V_R),a
+        cp 18
+        jr nz,.row
+        ld a,(V_MINR)
+        inc a
+        scf
+        ret z
+        ld hl,COLQ
+        ld b,0
+.f:     ld a,(hl)
+        or a
+        jr nz,.f1
+        inc l
+        inc b
+        jr .f
+.f1:    ld a,b
+        ld (V_N0),a
+        ld hl,COLQ + 11
+        ld b,11
+.l:     ld a,(hl)
+        or a
+        jr nz,.l1
+        dec l
+        dec b
+        jr .l
+.l1:    ld a,b
+        ld (V_NL),a
+        or a
+        ret
+
+; the bounding box in 16 x 16 tiles (at most 2 x 2)
+tiles:  ld a,(V_NL)
+        ld hl,V_N0
+        sub (hl)
+        rrca
+        rrca
+        and 63
+        inc a
+        ld (V_NTX),a
+        ld a,(V_MAXR)
+        ld hl,V_MINR
+        sub (hl)
+        rrca
+        rrca
+        rrca
+        rrca
+        and 15
+        inc a
+        ld (V_NTY),a
+        xor a
+        ld (V_TY),a
+.ty:    xor a
+        ld (V_TX),a
+.tx:    call tile1
+        ld a,(V_TX)
+        inc a
+        ld (V_TX),a
+        ld hl,V_NTX
+        cp (hl)
+        jr nz,.tx
+        ld a,(V_TY)
+        inc a
+        ld (V_TY),a
+        ld hl,V_NTY
+        cp (hl)
+        jr nz,.ty
+        ret
+
+; one tile (V_TX, V_TY) -> 4-bit pattern V_PAR + V_NEW, sprite V_NEW at its place, palette offset V_OFF.
+tile1:  ld a,(V_NEW)
         cp MAXSPR
         jr c,.ok
         ld hl,V_BAD
@@ -640,98 +934,141 @@ tile:   ld a,(V_NEW)
 .ok:    ld c,a
         ld a,(V_PAR)
         add a,c
+        ld (V_PN),a
+        rrca                                    ; pattern slot, bit 7 = the 4-bit half
         ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
-        ld a,(V_TC)
+        ld a,(V_TY)
         add a,a
         add a,a
-        add a,FIG & 0xFF
+        add a,a
+        add a,a
+        ld c,a
+        ld a,(V_MINR)
+        add a,c
+        ld (V_R),a
         ld l,a
-        ld h,FIG >> 8
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,QB
+        add hl,de
+        ld a,(V_TX)
+        add a,a
+        add a,a
+        ld c,a
+        ld a,(V_N0)
+        add a,c
+        ld e,a
+        ld d,0
+        add hl,de
         ld b,16
 .row:   push bc
-        ld d,(hl)
-        inc l
+        ld a,(V_R)
+        ld c,a
+        ld a,(V_MAXR)
+        cp c
+        jr c,.zero
+        push hl
+        REPT 4
         ld e,(hl)
-        inc l
-        call emit8
-        ld d,(hl)
-        inc l
-        ld e,(hl)
-        inc l
-        call emit8
-        ld a,l
-        add a,4
-        ld l,a
+        inc hl
+        ld d,T4A_HI
+        ld a,(de)
+        out (0x5B),a                            ; not-address: the sprite pattern port
+        inc d
+        ld a,(de)
+        out (0x5B),a                            ; not-address: the sprite pattern port
+        ENDR
+        pop hl
+        jr .nx
+.zero:  xor a
+        REPT 8
+        out (0x5B),a                            ; not-address: the sprite pattern port
+        ENDR
+.nx:    ld de,16
+        add hl,de
+        ld a,(V_R)
+        inc a
+        ld (V_R),a
         pop bc
         djnz .row
         ld a,(V_NEW)
         nextreg 0x34,a
-        ld a,(V_TC)
+        ld a,(V_N0)
+        add a,a
+        add a,a
+        ld c,a
+        ld a,(V_TX)
         add a,a
         add a,a
         add a,a
         add a,a
+        add a,c
+        ld l,a
+        ld h,0
+        ld a,(V_X)
         ld e,a
         ld d,0
-        ld a,(V_X)
-        ld l,a
-        ld h,d
         add hl,de
-        ld de,32                                ; not-address: the sprite space's border offset
+        ld de,24                                ; not-address: sprite border 32 less the planes' 8-pixel margin
         add hl,de
         ld a,l
         nextreg 0x35,a                          ; X
         ld a,h
         and 1
-        nextreg 0x37,a                          ; X8, palette offset 0
-        ld a,(ix+2)
-        add a,32                                ; not-address: the sprite space's border offset
-        nextreg 0x36,a                          ; Y
-        ld a,0
-        adc a,a
-        ld e,a                                  ; Y8
-        ld a,(V_NEW)
         ld c,a
-        ld a,(V_PAR)
+        ld a,(V_OFF)
+        or c
+        nextreg 0x37,a                          ; palette offset, X8
+        ld a,(V_TY)
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld a,(V_MINR)
         add a,c
+        add a,31                                ; not-address: sprite border 32 less the planes' 1-row margin
+        ld e,a
+        ld d,0
+        ld hl,(V_Y)
+        add hl,de
+        ld a,l
+        nextreg 0x36,a                          ; Y
+        ld a,h
+        and 1
+        ld e,a
+        ld a,(V_PN)
+        ld c,a
+        srl a
         or 0xC0
-        nextreg 0x38,a                          ; visible, attribute 4 on, pattern
-        ld a,e
-        nextreg 0x39,a                          ; 8-bit pattern, Y8
+        nextreg 0x38,a                          ; visible, attribute 4 on, pattern slot
+        ld a,c
+        and 1
+        rrca
+        rrca
+        or 0x80
+        or e
+        nextreg 0x39,a                          ; 4-bit, the half, Y8
         ld hl,V_NEW
         inc (hl)
         ret
-
-; D = mask byte, E = graphic byte -> 8 pattern bytes: ink V_COL, the paper V_PAP in the mask's hole (the surround the
-; original's mask clears), else transparent.
-emit8:  ld b,8
-.e:     sla e
-        jr c,.ink
-        sla d
-        ld a,TRANSP                             ; mask bit set: transparent
-        jr c,.o
-        ld a,(V_PAP)
-        jr .o
-.ink:   sla d
-        ld a,(V_COL)
-.o:     out (0x5B),a                            ; not-address: the sprite pattern port
-        djnz .e
-        ret
-
-; RRRGGGBB of ink + 8 * bright (the Spectrum's colours)
-colours: DB 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
 rom_end:
 
 ; ---- start-up, called once by the stub ------------------------------------------------------------------------------
         ORG 0xD000                              ; not-address: the loader stub's own setup origin, outside game memory
 setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increment
         nextreg 0x40,0
-        xor a
-.p:     nextreg 0x41,a                          ; the identity palette: pattern byte = RRRGGGBB
-        inc a
-        jr nz,.p
-        nextreg 0x4B,TRANSP
+        ld hl,figpal
+        ld b,64
+.p:     ld a,(hl)
+        nextreg 0x41,a
+        inc hl
+        djnz .p
+        nextreg 0x4B,0                          ; 4-bit index 0 transparent
         xor a
 .hd:    nextreg 0x34,a
         nextreg 0x38,0
@@ -745,6 +1082,16 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increme
         nextreg 0x19,VIEW_R2 * 8 + 7
         nextreg 0x15,0x01                       ; sprites on, over the ULA
         ret
+; One fixed colour set a figure kind (RRRGGGBB; index 1 lines, 2 body, 3 outline), never read from the screen.
+; Change after a board test here and in nexclash/terra_cresta.py FIGPAL together (verify compares them).
+BULLET_BODY EQU 0xFC                            ; not-address: bright yellow (the bullets' most common paper)
+ENEMY_BODY  EQU 0xFC                            ; not-address: bright yellow (the enemies' most common paper)
+SHOT_INK    EQU 0x00                            ; not-address: black (the shots' most common ink)
+OUTLINE   EQU 0xB6                              ; not-address: dark white, every figure's outline
+figpal: DB 0, 0x00, 0xB6, OUTLINE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0       ; 0 the player's ship: black lines, dark white body
+        DB 0, 0x00, BULLET_BODY, OUTLINE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0  ; 1 enemy bullets
+        DB 0, 0x00, ENEMY_BODY, OUTLINE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0   ; 2 enemies
+        DB 0, SHOT_INK, 0x00, OUTLINE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0     ; 3 the player's shots (lines only)
 setup_end:
 
         SAVEBIN "terracresta_rom.bin",ROM_ORG,rom_end-ROM_ORG
