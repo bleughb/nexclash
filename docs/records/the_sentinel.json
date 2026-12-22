@@ -107,6 +107,29 @@
   "evidence": {
    "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
   },
+  "rules": {
+   "ids": [
+    "pace-min-096",
+    "paint-required"
+   ],
+   "build": "28d50c260053e08772b2cfbf71eebe92",
+   "date": "2026-12-23",
+   "na": {
+    "sprites-solid-depth": "a route with no sprites",
+    "sprite-colours-fixed": "a route with no sprites",
+    "player-colour": "a route with no sprites",
+    "outline-1px-4way": "a route with no sprites",
+    "items-no-attr-squares": "a route with no sprites",
+    "figure-holes-see-through": "a route with no sprites",
+    "outline-default-on": "a route with no sprites",
+    "taste-calls-as-options": "a route with no sprites"
+   },
+   "look_open": {
+    "g": "at moments with no sprite the pictures show other scenery (cells that agree: frame 2235 (build frame 2380) 50 %, frame 2535 (build frame 2537) 63 %, frame 2835 "
+   },
+   "pace": 1.087,
+   "b2": "2026-12-23"
+  },
   "history": [
    {
     "version": "1.0",
