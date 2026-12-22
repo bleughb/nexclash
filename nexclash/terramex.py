@@ -14,9 +14,10 @@ verify and boot check (the generic ones are 48K only).
 """
 import collections
 import hashlib
+import json
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
 
 ENGINE = 'terramex'
 T = sitetable.load(ENGINE)
@@ -101,7 +102,8 @@ CPAGE, CSIG, CSIG_AT = 0x1000, 0x20, 4  # not-address: state page offsets of the
 def xpeek(banks):
     """{bank: 16384 bytes} -> peek(a) over the key addresses (above)."""
     order = {1: 5, 2: 2, 3: 0}                  # not-address: the bank at each 16K of the address space
-    return lambda a: banks[(a - 0x10000) >> 14][a & 0x3FFF] if a >= 0x10000 else banks[order[a >> 14]][a & 0x3FFF] if a >= 0x4000 else 0
+    low = lambda a: banks[order[a >> 14]][a & 0x3FFF] if a >= hwaddr.SCREEN else 0       # not-address: bank arithmetic
+    return lambda a: banks[(a - 0x10000) >> 14][a & 0x3FFF] if a >= 0x10000 else low(a)
 
 
 def nex_peek(nex):
@@ -182,7 +184,7 @@ def paint_banks(peek, cmap):
         page, i = divmod(n, PER_PAGE)
         at = i * PW * PH
         store[page * 0x2000 + at:page * 0x2000 + at + PW * PH] = paint_image(peek, graphic_at(item, char, g), plan[(item, char, g)])
-        t, step = (0x300 * item + g, 0x100) if char is None else (CPAGE - PPAGE + 0x100 * char + g, NCHAR)
+        t, step = (3 * 256 * item + g, 256) if char is None else (CPAGE - PPAGE + 0x100 * char + g, NCHAR)
         table[t], table[t + step], table[t + 2 * step] = 2 * PAINT_BANKS[0] + page, (SLOT5 + at) & 0xFF, (SLOT5 + at) >> 8
     return bytes(table), {b: bytes(store[k * hwaddr.BANK_SIZE:(k + 1) * hwaddr.BANK_SIZE]) for k, b in enumerate(PAINT_BANKS)}
 
@@ -279,12 +281,12 @@ def is_terramex(snap):
     return T.accepts(snap)
 
 
-def nib_table():
+def nib_table(outline=True):
     """(body nibble << 4 | outline nibble) -> 2 pattern bytes, 4 pixels: 1 the body, 2 the outline, 0 transparent."""
     t = bytearray(512)
     for idx in range(256):
         g, o = idx >> 4, idx & 15
-        px = [1 if g >> (3 - p) & 1 else (2 if o >> (3 - p) & 1 else 0) for p in range(4)]
+        px = [1 if g >> (3 - p) & 1 else (2 if outline and o >> (3 - p) & 1 else 0) for p in range(4)]
         t[2 * idx], t[2 * idx + 1] = px[0] << 4 | px[1], px[2] << 4 | px[3]
     return bytes(t)
 
@@ -309,7 +311,7 @@ def page_data(outline='orth'):
     for e in range(NENT):
         page[KEYS + 2 * e], page[KEYS + 2 * e + 1] = 0, 0xFF       # flags 0xFF: no key matches
         page[STAMP + e] = 0x80                                     # every entry old (unshown)
-    page[NIB:NIB + 512] = nib_table()
+    page[NIB:NIB + 512] = nib_table(outline != 'none')
     for g in range(256):
         page[FCOL + g] = fig_col(g) << 4
         page[ICOL + g] = item_col(g) << 4
@@ -334,6 +336,7 @@ class Patch:
         self.keep_printer_buffer = True         # the game reads 0x5B04 on (figure table, data): the stub restores 0x5B00-0x5BFF
         self.cmap = load_colours() if cmap is None and hooks else cmap or {}
         self.painted = {}                       # apply(): (item, graphic) -> {(dx, dy): value}
+        self.rim = outline != 'none'            # False: the option build `No figure outlines`
         self.keep_stores = keep_stores
         self.keep_item_stores = keep_item_stores     # a broken build (negative): the items stay on the ULA as well
         self.hide = hide
@@ -588,7 +591,7 @@ def char_of(mem):
 CHAR_SETS = []                          # apply(): the five characters' graphics
 
 
-def model_layer(mem, want, painted=()):
+def model_layer(mem, want, painted=(), rim=True):
     """The sprite layer the rule gives: each figure's body 1 and outline 2, a painted graphic's paint over them, later
     figures on top, inside the clip."""
     out = {}
@@ -596,7 +599,7 @@ def model_layer(mem, want, painted=()):
         body, outline, zone = figure_pixels(mem, g, fl, item)
         char = None if item or g >= NCHAR else char_of(mem)
         paint = painted[(item, char, g)] if (item, char, g) in painted else {}
-        layers = [(2, p) for p in outline] + [(1, p) for p in body] + \
+        layers = [(2, p) for p in outline if rim] + [(1, p) for p in body] + \
             [(v, (24 - dx if fl else dx - 1, dy - 1)) for (dx, dy), v in paint.items()]
         for v, (dx, dy) in layers:
             px, py = x + dx, y + dy
@@ -619,7 +622,7 @@ def _in_boxes(x, y, boxes):
     return any(bx <= x < bx + 24 and by <= y < by + 24 for bx, by in boxes)
 
 
-def composite_check(orig, patched, ns, boxes=(), mem=None, want=()):
+def composite_check(orig, patched, ns, boxes=(), mem=None, want=(), rim=True):
     """The screen the player sees (the patched screen under the sprites) against the original's screen, as pixels, and
     the sprite layer against the rule's model (body, 1-pixel up / down / left / right outline, draw order).
     boxes: item erase boxes (erase_boxes), where the original's figure pixels are gone for one frame. Inside a figure's
@@ -645,7 +648,7 @@ def composite_check(orig, patched, ns, boxes=(), mem=None, want=()):
                 bad += 1
     shape = 0
     if mem is not None:
-        exp = model_layer(mem, want)
+        exp = model_layer(mem, want, rim=rim)
         shape = sum(1 for k in set(exp) | set(layer) if exp.get(k, 0) != layer.get(k, 0))
     return len(layer), bad, erased, shape
 
@@ -801,10 +804,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 if info.get('foreground'):
                     # Not covered: the foreground block drawn over the explorer; the explorer's sprite stays in front
                     c['passes with the foreground block over the explorer (not covered)'] += 1
-                    n, bad, fg, shape = composite_check(oa, pa, ns, [(mem[FIGS], mem[FIGS + 1])] + erase_boxes(mem), mem, want)
+                    n, bad, fg, shape = composite_check(oa, pa, ns, [(mem[FIGS], mem[FIGS + 1])] + erase_boxes(mem), mem, want, patch.rim)
                     c['  explorer pixels in front of the foreground block'] += fg
                 else:
-                    n, bad, erased, shape = composite_check(oa, pa, ns, erase_boxes(mem), mem, want)
+                    n, bad, erased, shape = composite_check(oa, pa, ns, erase_boxes(mem), mem, want, patch.rim)
                     if erased:
                         c['passes where an item erase box hides figure pixels for one frame (sprites show them)'] += 1
                         c['  figure pixels inside item erase boxes'] += erased
@@ -1100,7 +1103,14 @@ def auto(a, z80, name, out, say):
     zt.convert(z80, spr, TAIL, True, quiet=True, patch=patch)
     bad2 = boot_check(spr, z80, patch)
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
-    ok = not bad and not bad2
+    bare = os.path.join(out, name + '_nooutline.nex')     # the NXC option: the same hooks, one table of the state page
+    zt.convert(z80, bare, TAIL, True, quiet=True, patch=Patch(outline='none'))
+    bad3 = boot_check(bare, z80, Patch(outline='none'))
+    say('Toggle    : "%s"  %s  %s  boot %s' % (figoutline.MENU, os.path.basename(bare), md5(bare), 'OK' if not bad3 else 'MISMATCH %s' % str(bad3[:3])[:200]))
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        json.dump(dict(default=os.path.basename(spr), plain=os.path.basename(plain), colours={},
+                       toggles=figoutline.toggle(os.path.basename(bare)), other=[]), f, indent=1)
+    ok = not bad and not bad2 and not bad3
     outcomes = {}
     quick = getattr(a, 'quick', None)
     hide_cases = 0
@@ -1130,6 +1140,12 @@ def auto(a, z80, name, out, say):
         ok = ok and vc.get('status') != 'fail'
         say('Visible   : method %s; cells checked %d; still a figure colour %d; original %d (%s)' % (
             VIS_METHOD, vis[0], vis[1], vis[2], VIS_ZERO if not vis[2] else 'cells the pass wrote'))
+        nb = Patch(outline='none')
+        _applied(nb, z80)
+        nc = verify(nb, r, stop=min(quick or 3000, 3000))[0]
+        nf = {k: v for k, v in nc.items() if k.endswith('!')}
+        ok = ok and not nf and nc['passes'] > 0
+        say('Option    : %s: %d frames, %d figure passes -> %s' % (figoutline.MENU, nc['frames'], nc['passes'], 'IDENTICAL' if not nf else 'FAILED %s' % nf))
         u = unit_tests(patch, states)
         uf = {k: v for k, v in u.items() if k.endswith('!')}
         ok = ok and not uf and u['cases'] > 0
