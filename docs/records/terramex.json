@@ -61,6 +61,10 @@
   "sprites": {
    "file": "terramex_sprites.nex",
    "md5": "2c05de3d52f46579f4508cd1940c98f0"
+  },
+  "nooutline": {
+   "file": "terramex_nooutline.nex",
+   "md5": "1b100b210a64cbbd464e69e7dda81eee"
   }
  },
  "repro": [],
@@ -120,9 +124,10 @@
   }
  ],
  "built_from": {
-  "sources": "5147068adb87002a",
+  "sources": "6dc1edb29de26c3e",
   "outputs": {
-   "sprites": "2c05de3d52f46579f4508cd1940c98f0"
+   "sprites": "2c05de3d52f46579f4508cd1940c98f0",
+   "nooutline": "1b100b210a64cbbd464e69e7dda81eee"
   }
  },
  "mark": {

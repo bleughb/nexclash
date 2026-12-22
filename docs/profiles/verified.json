@@ -6349,6 +6349,32 @@
    ],
    "edition_of": "platoon"
   },
+  "ecf020548a34856a5a627885a73e8cbd": {
+   "game": "Preliminary Monty (128K)",
+   "doc": "preliminary_monty.md",
+   "nex": {
+    "plain": "4014b8c790fb053e3d38a13ebdb6e000",
+    "sprites": "1e12ae9db3d141e3a7d17943b1301884"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "bronze",
+   "variants": [
+    {
+     "record": "preliminary_monty",
+     "game": "Preliminary Monty (128K)",
+     "doc": "preliminary_monty.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "4014b8c790fb053e3d38a13ebdb6e000",
+      "sprites": "1e12ae9db3d141e3a7d17943b1301884"
+     },
+     "grade": "human-played",
+     "mark": "bronze"
+    }
+   ]
+  },
   "6515eb52c5216370de6f1ef2bbcaad4c": {
    "game": "Pssst",
    "doc": "pssst.md",
@@ -7760,7 +7786,8 @@
    "doc": "terramex.md",
    "nex": {
     "plain": "5fba98100e65329a9a26a2a9abf3b231",
-    "sprites": "2c05de3d52f46579f4508cd1940c98f0"
+    "sprites": "2c05de3d52f46579f4508cd1940c98f0",
+    "nooutline": "1b100b210a64cbbd464e69e7dda81eee"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -7774,7 +7801,8 @@
      "proof": "differential",
      "nex": {
       "plain": "5fba98100e65329a9a26a2a9abf3b231",
-      "sprites": "2c05de3d52f46579f4508cd1940c98f0"
+      "sprites": "2c05de3d52f46579f4508cd1940c98f0",
+      "nooutline": "1b100b210a64cbbd464e69e7dda81eee"
      },
      "grade": "human-played",
      "mark": "beta"
