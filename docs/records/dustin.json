@@ -136,5 +136,58 @@
    "status": "pass",
    "build": "73f3359f"
   }
- ]
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "73f3359fff55d5ffc06e02f931099d77",
+   "date": "2026-12-23",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 2051 (build frame 2072): 2 open pixel(s) at (157, 72))",
+    "player-colour": "20 of 20 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 2 figure(s), never told from the scenery in the sprite's place and pose (first frame 2051 (build frame 2072) at (142, 68))"
+   },
+   "look_open": {
+    "c": "holes in 1 figure(s) the original never shows in the same place and pose (frame 2051 (build frame 2072): 2 open pixel(s) at (157, 72))",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 1751, (143, 117): look there)",
+    "h": "the gaps of 1 of 2 figure(s), never told from the scenery in the sprite's place and pose (first frame 2051 (build frame 2072) at (142, 68))"
+   },
+   "pace": 0.9852,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "73f3359fff55d5ffc06e02f931099d77",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "a352ae2c0016b821c0ac24eccccd7f7e"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
 }

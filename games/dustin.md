@@ -64,6 +64,10 @@ Moving figures yes: the player and others walk the rooms (preview.png). GATE: CH
 - Figure mask: Dustin frame 4 6,20-15,33 body: the seat of his trousers, from behind; the game's own mask (table 0xC22E, second word) clears every pixel of it, and it lies inside his drawn lines
 - Figure mask: Dustin frame 5 4,20-14,35 body: the seat of his trousers and a leg, from behind; the game's own mask (table 0xC22E, second word) clears every pixel of it, and it lies inside his drawn lines
 - Figure mask: Dustin frame 7 5,10-14,19 body: his chest, from the front; the game's own mask (table 0xC22E, second word) clears every pixel of it, and it lies inside his drawn lines
+- Look moment 1: same room (window, cyan side door); Dustin seen from behind against the brick wall, solid dark white with his thin black lines and a 1-pixel outline, the wall shows beside his raised leg; easier to see than in the original, where he mixes with the bricks. He stands about 8 pixels further left than in the original's picture (the keys are held by frame and the build is a little slower in this meter)
+- Look moment 2: same room, Dustin alone at the wall in the same pose, solid, nothing left behind on the floor
+- Look moment 3: same room, Dustin at the wall and a guard in front on the floor; the guard black with cyan hands, face and shoe and a thin light outline, the floor shows between his legs; both in one colour each; they do not overlap
+- Look moment 4: same room, Dustin alone again, the guard gone with no trace of him
 - Default 1: met: every figure the plotter draws in play is a sprite, solid inside the game's own mask; whole recording, 9,539 figures (nexclash/dustin.py `figure_check`, `_copy_check`).
 - Default 2: met: rooms, doors, things on the floor and the panel stay on the ULA; the copy shows the game's own clean room, 6,648 copies compared byte for byte.
 - Default 3: met: sprites are numbered in the order the game draws, later in front, and scenery drawn again in front of a figure is cut out of it; sprite pixels equal to a separate model of that order over the recording and 24 random crowds.
@@ -75,6 +79,9 @@ Moving figures yes: the player and others walk the rooms (preview.png). GATE: CH
 - Pace keys: Q
 - Pace pass: 0xCD12
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-22, pace 0.9852 (simulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-22, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: holes in 1 figure(s) the original never shows in the same place and pose (frame 2051 (build frame 2072): 2 open pixel(s) at (157, 72)); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 1751, (143, 117): look there); h not judged: the gaps of 1 of 2 figure(s), never told from the scenery in the sprite's place and pose (first frame 2051 (build frame 2072) at (142, 68)); 4 moments, pace 0.99 (simulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-22, B2 passed on the agent-judged look (4 moments, pace 0.99 (simulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Results
 - Whole recording (B1's window, 37,904 of 38,044 frames): 9,539 figures, 2,396 pieces of front scenery, 6,648 copies: registers, memory and the clean room equal at every hook; 4,630,158 sprite pixels equal to an independent model of the draw order; 4,647,432 picture pixels against the original's own screen: every line drawn by the original is there, none is covered or added.
