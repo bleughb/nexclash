@@ -315,7 +315,7 @@ h_build:
         ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         call h_cuts             ; HL = the 128 bytes to upload
-        ld bc,0x8000 + SPORT
+        ld bc,128 * 256 + SPORT ; 128 bytes
         otir
         ld hl,V_CNT
         inc (hl)

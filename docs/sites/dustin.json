@@ -164,9 +164,10 @@
   },
   {
    "name": "main.loop",
-   "kind": "value",
-   "value": "0xCD12",
-   "note": "the top of the play loop"
+   "addr": "0xCD12",
+   "bytes": "2a3a5b7cdbfea5ca",
+   "mask": "ffffffffffffffff",
+   "note": "the top of the play loop: LD HL,(0x5B3A) / LD A,H / IN A,(254) / AND L (the quit key); runs once a pass"
   },
   {
    "name": "local.line.table",
