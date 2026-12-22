@@ -3089,8 +3089,13 @@ def _b2_divergence(ctx, check=None):
         hz = divergence.horizon_line(B2_VERIFY_FRAMES, simrun_frames(rzx)) if rzx and os.path.exists(rzx) else None
     except Exception:           # noqa: BLE001 - the horizon is a printed line only
         hz = None
-    head = '# divergence inputs: build %s; start %s; keys %s; pass 0x%04X; window from the first pass' % (
-        os.path.basename(nexes[0]), start or '-', keys or '-', at)      # a report from before the window moved is made again
+    ranges, wrong = divergence.declared(_notes(ctx))      # the notes' `- Build's own bytes:` lines: left out of the comparison, watched
+    if wrong:
+        return 'the notes\' `%s` line: %s (docs/BULK.md)' % (divergence.OWN_KEY, '; '.join(wrong))
+    for r in ranges:
+        ctx.setdefault('report', []).append('BUILD\'S OWN BYTES (not compared by the divergence check; say it in the PR): %s' % r)
+    head = '# divergence inputs: build %s; start %s; keys %s; pass 0x%04X; window from the first pass%s' % (
+        os.path.basename(nexes[0]), start or '-', keys or '-', at, ''.join('; own bytes %s' % r for r in ranges))      # a report from before the window moved is made again
     res = None
     if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(nexes[0]):
         kept = open(out, encoding='utf-8').read().rstrip().split('\n')
@@ -3102,7 +3107,8 @@ def _b2_divergence(ctx, check=None):
                 res = None
     if res is None:
         try:
-            res = (check or divergence.run)(build_snapshot(ctx), nexes[0], at, start, keys.split(',') if keys else None)
+            res = (check or divergence.run)(build_snapshot(ctx), nexes[0], at, start, keys.split(',') if keys else None,
+                                            **({'ranges': ranges} if ranges else {}))
         except pacerun.Refused as e:
             print('Divergence: not run: %s' % e)
             return None
@@ -7598,6 +7604,25 @@ def selfcheck_path():
             globals()['DIVERGENCE_GATING'] = False
         want(got and not isinstance(got, Fault) and 'not proven' in got, 'B2 divergence: with gating on, an unproven divergence did not '
              'stop uncounted (single mode) (%r)' % (got,))
+        os.remove(dv)
+        # the notes' own bytes: passed on, in the report and in DIVERGENCE.txt's head (another line: measured again); a wrong line
+        # stops uncounted before anything runs
+        own_ = '- Build\'s own bytes: 0x9320-0x9327: written by 0x8300-0x8327; read by 0x8300-0x8327: the cell composer, graphics blanked\n'
+        was_, seen_ = open(notes, encoding='utf-8').read(), []
+
+        def own_div(z80, nex, at, start, keys, ranges=()):
+            seen_.append([str(r) for r in ranges])
+            return dict(fake_div('PASS', 'timing', 0.99)(z80, nex, at, start, keys))
+        lk['report'], got = [], []
+        for t_ in (was_ + own_, was_ + own_, was_ + own_.replace('9327', '9326'), was_ + own_.replace('9327', '93FF')):
+            open(notes, 'w', encoding='utf-8').write(t_)
+            with contextlib.redirect_stdout(io.StringIO()):
+                got.append(_b2_divergence(lk, own_div))
+        want(got[:3] == [None] * 3 and len(seen_) == 2 and seen_[0][0].startswith('0x9320-0x9327: written') and '0x9326' in seen_[1][0]
+             and got[3] and not isinstance(got[3], Fault) and 'at most 64' in got[3] and len(lk['report']) == 3
+             and all('BUILD\'S OWN BYTES' in x and 'graphics blanked' in x for x in lk['report'])
+             and 'own bytes 0x9320-0x9326' in open(dv, encoding='utf-8').read(), 'B2 divergence: the build\'s own bytes: %r %r %r' % (got, seen_, lk['report']))
+        open(notes, 'w', encoding='utf-8').write(was_)
         os.remove(dv)
         # no pass in the window: said in the report, never a pass; a kept report from before the window started at the first pass
         # (its head names no window) is made again, a new one is kept
