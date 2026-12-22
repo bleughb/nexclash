@@ -21,6 +21,7 @@ SURE = 0.15                  # of the box: more pixels the other moments disagre
 ROOM = 0.75                  # attribute cells alike for another moment to be the same room
 AWAY = (-600, -300, -150, -80, -40, 40, 80, 150, 300, 600)      # frames from the moment where the scenery alone may show
 OTHERS = 4                   # colours offered beside dark white and the game's own
+LIGHTER = 45                 # least brightness difference (0-255) from what is right round the player
 APART = 110                  # least RGB distance from the scene's colours for a colour that stands out
 PLAY = 2600                  # frames of play when the keys stand in for a recording
 EARLY = 15000                # the frames to point at come from the recording's first five minutes
@@ -168,11 +169,23 @@ def frames_sheet(z80, source, out, n=12):
     return [f for f, _ in shots]
 
 
-def choices(scr, box, own=None):
-    """The colours offered: [{n, ink, bright, name, why}], 1 always dark white, 2 the game's own (own: (ink, bright)) if it has a
-    fixed one, then up to OTHERS that stand apart from the papers and inks round the player and from each other."""
+def drawn_in(scr, light):
+    """The one colour the original shows the player's light pixels in at this moment, or None: black, or several (its cells'
+    colours). A black figure's are the paper round it, which choices() leaves out."""
+    n = {}
+    for p in light:
+        c = _pair(scr, *p)[1 - _bit(scr, *p)]
+        n[c] = n.get(c, 0) + 1
+    top = max(n, key=n.get, default=None)
+    return top if top and _lum(_rgb(top)) > 0 and n[top] >= .8 * len(light) else None
+
+
+def choices(scr, box, own=None, now=None):
+    """The colours offered: [{n, ink, bright, name, why}], 1 always dark white, 2 the game's own: its fixed one (own: (ink, bright))
+    or else the one the original shows here (now), then up to OTHERS that stand out: a hue apart from the papers and inks round the
+    player and from each other, and a brightness apart from what is right round it (blue on black is another hue, and hard to see)."""
     x0, y0, x1, y1 = box
-    scene = {}
+    scene, near, count = {}, {}, 0
     for y in range(max(0, y0 - 16), min(192, y1 + 17), 8):
         for x in range(max(0, x0 - 16), min(256, x1 + 17), 8):
             if x0 >> 3 <= x >> 3 <= x1 >> 3 and y0 >> 3 <= y >> 3 <= y1 >> 3:
@@ -180,21 +193,33 @@ def choices(scr, box, own=None):
             bits = {_bit(scr, (x & ~7) + i, (y & ~7) + j) for i in range(8) for j in range(8)}
             for c in [c for c, on in zip(_pair(scr, x, y), (1, 0)) if on in bits]:      # an empty cell's ink is not seen
                 scene[_rgb(c)] = scene.get(_rgb(c), 0) + 1
+    for x in range(max(0, x0 - 6), min(256, x1 + 7)):
+        for y in range(max(0, y0 - 6), min(192, y1 + 7)):
+            if not (x0 - 1 <= x <= x1 + 1 and y0 - 1 <= y <= y1 + 1):
+                c = _rgb(_pair(scr, x, y)[1 - _bit(scr, x, y)])
+                near[c], count = near.get(c, 0) + 1, count + 1
     scene = [c for c, n in scene.items() if n >= 3]
+    near = [c for c, n in near.items() if n >= .2 * count]
+    now = now if now and _rgb(now) not in near else None
     far = lambda a, b: sum((i - j) ** 2 for i, j in zip(a, b)) ** .5                          # noqa: E731
     apart = lambda c, seen: min([far(_rgb(c), s) for s in seen] or [999])                     # noqa: E731
-    out = [((playercolour.DARK_WHITE, 0), 'the default')]
+    seen_well = lambda c: all(abs(_lum(_rgb(c)) - _lum(s)) >= LIGHTER for s in near)          # noqa: E731
+    clear = lambda c: apart(c, scene) >= APART and seen_well(c)                               # noqa: E731
+    out = [((playercolour.DARK_WHITE, 0), 'the default' + (', as in the original here' if now == (playercolour.DARK_WHITE, 0) else ''))]
     if own and own != out[0][0]:
         out.append((own, "the game's own colour"))
-    left = [(i, b) for b in (1, 0) for i in range(1, 8)]
-    while len(out) < 1 + bool(own and own != out[0][0]) + OTHERS:
-        left = [c for c in left if apart(c, scene) >= APART and apart(c, [_rgb(o[0]) for o in out]) >= APART / 2]
+    elif now and now != out[0][0]:
+        out.append((now, 'as in the original here'))
+    left, most = [(i, b) for b in (1, 0) for i in range(1, 8)], len(out) + OTHERS
+    while len(out) < most:
+        left = [c for c in left if clear(c) and apart(c, [_rgb(o[0]) for o in out]) >= APART / 2]
         if not left:
             break
         best = max(left, key=lambda c: min(apart(c, scene), 2 * apart(c, [_rgb(o[0]) for o in out])))
         out.append((best, 'stands out here'))
     return [{'n': k + 1, 'ink': c[0], 'bright': c[1], 'name': playercolour.name(c),
-             'why': why + (', close to this scene\'s colours' if apart(c, scene) < APART else '')} for k, (c, why) in enumerate(out)]
+             'why': why + ('' if clear(c) else ', hard to see here' if not seen_well(c) else ', close to this scene\'s colours')}
+            for k, (c, why) in enumerate(out)]
 
 
 def picture(scr, body=None, light=(), colour=None):
@@ -310,7 +335,7 @@ def make(notes, z80, source, folder, take=screens):
     body, light, why = figure(scr, others, box)
     if body is None:
         return None, why
-    offered = choices(scr, box, own)
+    offered = choices(scr, box, own, drawn_in(scr, light))
     os.makedirs(folder, exist_ok=True)
     draw(scr, box, body, light, offered, png)
     with open(js, 'w', encoding='utf-8') as f:
@@ -358,8 +383,15 @@ def selfcheck():
     c = choices(scr, box)
     want((c[0]['ink'], c[0]['bright'], c[0]['n']) == (7, 0, 1) and 2 <= len(c) <= 1 + OTHERS and not any(x['ink'] == 5 for x in c[1:]),
          'the colours offered (cyan paper): %r' % c)
-    want('close' not in choices(room((80, 98), 7), (80, 60, 91, 79))[0]['why'] and 'close' in choices(room((80, 98), 0x78), box)[0]['why'],
-         'a colour that shows nowhere near counted, or one that shows not')
+    night = room((80, 98), 0x45)                                                            # bright cyan ink on black
+    b2, l2, _ = figure(night, [], box)
+    seen = choices(night, box, None, drawn_in(night, l2))
+    want(drawn_in(night, l2) == (5, 1) and seen[1]['name'] == 'bright cyan' and seen[1]['why'].startswith('as in the original here')
+         and not any('blue' in x['name'] for x in seen) and all(x['why'] == 'stands out here' for x in seen[2:]), 'cyan on black: %r' % seen)
+    want('as in the original' not in str(choices(scr, box, None, drawn_in(scr, light))) and choices(night, box, (1, 0))[1]['why'].endswith('hard to see here'),
+         'a black figure given the paper\'s colour, or dark blue on black not said to be hard to see')
+    want('as in the original' in choices(room((80, 98), 7), box, None, (7, 0))[0]['why'] and 'hard to see' in choices(room((80, 98), 0x38), box)[0]['why']
+         and 'hard' not in choices(room((80, 98), 7), box)[0]['why'], 'dark white on black or on white labelled wrong')
     want([x['why'] for x in choices(scr, box, (6, 1))[:2]] == ['the default', "the game's own colour"], 'the game\'s own colour is not second')
     pic = picture(scr, body, light, (6, 1))
     at = lambda x, y: tuple(pic[(y * 256 + x) * 3:(y * 256 + x) * 3 + 3])                     # noqa: E731
