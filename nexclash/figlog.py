@@ -232,7 +232,7 @@ class FigureLog(object):
         seen, out = {}, []
         for t in self.figures():
             for f, _, at, v, _ in t.seen:
-                if v.inner is None:
+                if v.inner is None or v.line & v.colours:      # a rim in the figure's own colour: its colours are verdict()'s
                     continue
                 was = seen.setdefault(v.inner, (v.line, f, at))
                 if was[0] != v.line and v.inner not in out:
@@ -315,6 +315,14 @@ def selfcheck():
     def cut(pixels):
         s = figsplit.split(pixels)
         return (s.body, s.line, s.colours) if s.kind == 'outline' else None
+    lined = lambda c: {**{p: K for p in img(apart, K)}, **{(x, y): c for x in range(3, 7) for y in range(2, 9)}}     # noqa: E731
+    rim = FigureLog(cut)                                        # two types of one art, a rim in each one's own colour round a black line
+    for f in range(60):
+        c = (Y, C)[f // 30]
+        pts = lined(c)
+        pts.update({p: c for p in figsplit._near(pts, figsplit.N4) if p not in pts})
+        rim.add(f, [(0, 30 + f, 50, c, pts)])
+    want(not rim.outlines() and any(v.line for v in rim.views.values()), 'a rim in the figure\'s own colour judged as an outline: %r' % rim.outlines())
     logs = [FigureLog(cut) for _ in range(3)]
     for f in range(80):
         for log, line, body in zip(logs, (K, (K, W)[f // 16 % 2], K), (Y, Y, (Y, C)[f // 16 % 2])):
