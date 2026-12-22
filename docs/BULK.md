@@ -69,6 +69,10 @@ the PR must name. `python -m nexclash.divergence ... --own 0xA-0xB` lists who re
 The screen's memory (0x4000-0x5AFF) is not compared, because most builds draw there differently. A game that keeps variables in it, with a build
 that leaves the ULA screen as the original's, says so: `- Screen compared: <why>`. The check then compares it like all other memory.
 
+Hooks keep R (patch.preserve-r), and the check compares it. Only when the survey replayed every recording whole and found no read of R
+is a difference in R alone advisory: DIVERGENCE.txt counts it, and one LD A,R by the game brings the comparison back. A survey cut short
+proves nothing. A pass inside a hook call is compared at the next pass outside it.
+
 ## The bulk look (B2)
 
 Before B2's counted `check`, run `python tools/runner.py -d FOLDER precheck` (free: no attempt, mark, flag or notes line;
