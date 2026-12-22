@@ -1445,6 +1445,57 @@ def dispatch_gate(flags, src, check=None):
     return 1 if bad else 0
 
 
+def snapshot_types_check():
+    """z80tonex.load_snapshot on made-up snapshots written by SkoolKit (no game data): a .szx gives the registers, paging and
+    RAM of the same state written as a .z80; loopcheck._ram_of_snapshot and nextboot.boot_restores read it (the_sentinel B1:
+    both read a .szx as a .z80, "48K block is too short"). Negatives: Z80Snapshot still refuses the .szx; a tape is a clear
+    error, also as the hook-span step's line. -> failures"""
+    from skoolkit.snapshot import write_snapshot
+    from nexclash import loopcheck, nextboot, z80tonex as zt
+    sys.path.insert(0, os.path.join(HERE, 'tools'))
+    import runner
+    bad = []
+    regs = ['pc=34567', 'sp=40000', 'a=18', 'f=52', 'bc=4660', 'de=22136', 'hl=39612', 'ix=4097', 'iy=23610', 'i=63', 'r=77',
+            '^bc=1', '^de=2', '^hl=3', '^a=4', '^f=5']
+    state = ['border=3', 'im=2', 'iff=1']
+    with tempfile.TemporaryDirectory() as d:
+        for machine, ram, extra in (('48K', [(i * 7 + (i >> 8)) & 255 for i in range(49152)], []),
+                                    ('128K', [[(b * 31 + i) & 255 for i in range(16384)] for b in range(8)], ['7ffd=3'])):
+            z, s = os.path.join(d, 'm%s.z80' % machine), os.path.join(d, 'm%s.szx' % machine)
+            for p in (z, s):
+                write_snapshot(p, ram, regs, state + extra, machine)
+            a, b = zt.Z80Snapshot(z), zt.load_snapshot(s)
+            keys = ('pc', 'sp', 'a', 'f', 'bc', 'de', 'hl', 'ix', 'iy', 'i', 'im', 'iff1', 'a_', 'f_', 'bc_', 'de_', 'hl_',
+                    'border', 'is128', 'port7ffd')
+            diff = [k for k in keys if getattr(a, k) != getattr(b, k)] + (['banks'] if a.banks != b.banks else []) + \
+                (['read'] if any(a.read(x) != b.read(x) for x in (0x4000, 0x8123, 0xC000, 0xFFFF)) else [])
+            if diff or zt.load_snapshot(z).banks != a.banks:
+                bad.append('%s .szx read differently from its .z80: %s' % (machine, diff))
+            if loopcheck._ram_of_snapshot(s) != loopcheck._ram_of_snapshot(z):
+                bad.append('%s: loopcheck._ram_of_snapshot reads the .szx differently' % machine)
+            if nextboot.boot_restores(os.path.join(d, 'unused.nex'), a.pc, s) != set():    # tail jumps straight to the game
+                bad.append('%s: boot_restores did not read the .szx' % machine)
+            try:
+                zt.Z80Snapshot(s)
+                bad.append('%s: the .z80 reader took a .szx (the negative: it must refuse it)' % machine)
+            except (ValueError, IndexError, KeyError):
+                pass
+        tape = os.path.join(d, 'g.tap')
+        open(tape, 'wb').write(bytes([19, 0, 0]) + bytes(19))
+        try:
+            zt.load_snapshot(tape)
+            bad.append('a tape was read as a snapshot')
+        except ValueError as e:
+            if '.szx' not in str(e):
+                bad.append('a tape\'s error does not name the snapshot types: %s' % e)
+        os.makedirs(os.path.join(d, 'out'))
+        open(os.path.join(d, 'out', 'g.nex'), 'wb').write(b'x')
+        line = runner._hook_spans({'rundir': d, 'run': {'snapshot': tape}, 'slug': 'g'})
+        if not line or 'could not be read' not in line:
+            bad.append('the hook-span step on an unreadable snapshot: %r' % line)
+    return bad
+
+
 def order_optional_check():
     """A record without `order` (no game data): sorts after the numbered ones, by name; the learning rules cover it
     (planted: a verified one without lessons FAILS learncheck and stage_close; an old numbered one is exempt);
@@ -1494,7 +1545,7 @@ def order_optional_check():
 
 def mkrecord_check(mkrecord):
     """mkrecord on planted rebuild output: a stale-views line is no failure, --views makes them after the final record,
-    a failed rebuild puts the old record back (never zeroed checksums), notes keep CRLF and are not rewritten when
+    a rerun keeps the record's fields the SPEC does not set (an unknown one too), a failed rebuild puts the old record back (never zeroed checksums), notes keep CRLF and are not rewritten when
     nothing is added. -> failures"""
     bad = []
     with tempfile.TemporaryDirectory() as d:
@@ -1527,6 +1578,20 @@ def mkrecord_check(mkrecord):
                 bad.append('mkrecord: a stale-views line failed the rebuild, or the views were not made after it: %s' % calls)
             if b'\r\n' in open(rp, 'rb').read() or os.path.getmtime(gp) != 1:
                 bad.append('mkrecord: the record was written with CRLF, or the notes were rewritten with nothing to add')
+            import marks                    # what a board result is tied to: the source files at the build, no recipe field
+            from nexclash import records as R_
+            if rec.get('built_from') != {'sources': marks.source_digest(rec, d), 'outputs': {'plain': 'a' * 32}} or not rec['built_from']['sources'] \
+                    or R_.recipe_digest(rec) != R_.recipe_digest({k: v for k, v in rec.items() if k != 'built_from'}):
+                bad.append('mkrecord: the source hash of the build is not recorded: %s' % rec.get('built_from'))
+            held = dict(rec, rom_paths_known=[{'lo': 1}], zz_unknown={'kept': 1}, order=7,
+                        techniques=rec['techniques'] + [{'application': 'g.pace', 'id': 't.pace', 'revision': 1}])
+            json.dump(held, open(rp, 'w'), indent=1)        # fields a later step added by hand (ant_attack, mikie B2)
+            with contextlib.redirect_stdout(io.StringIO()):
+                mkrecord.main([os.path.join(d, 'spec.json'), os.path.join(d, 'ref')], run=fake(ok))
+            rt = json.load(open(rp))
+            if rt.get('rom_paths_known') != [{'lo': 1}] or rt.get('zz_unknown') != {'kept': 1} or rt.get('order') != 7 \
+                    or [t['id'] for t in rt['techniques']] != ['t.x', 't.pace'] or rt['outputs']['plain']['md5'] != 'a' * 32:
+                bad.append('mkrecord: a rerun dropped a field or entry the record held and the SPEC does not set: %s' % sorted(rt))
             first = open(rp, 'rb').read()
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
@@ -1815,10 +1880,13 @@ def tools_check(src, ci=False):
     workflow = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'workflow_check.py')])
     from nexclash import nextboot as _nb
     from nexclash import l2pal as _l2, hooklib as _hl, enginekit as _ek, sk as _sk, simrun as _sr
+    from nexclash import playercolour as _pc, playersheet as _ps, scenerypaint as _sp, gauntlet_art as _ga
     ci_skipped.clear()
-    bad = R.selfcheck() + R.verified_selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
+    bad = R.selfcheck() + R.verified_selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
     sc = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stage_close.py'), '--selfcheck'])   # Stage log + token usage
     bad += [] if sc.returncode == 0 else ['stage_close selfcheck']
+    pp = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'prepush.py'), '--selfcheck'])   # the CI workflow parser + skip rules
+    bad += [] if pp.returncode == 0 else ['prepush selfcheck']
     for mode in ('--selfcheck', ''):                                      # docs/stages briefs: budget, no local path, EXIT line, commands exist
         sg = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stagecheck.py')] + ([mode] if mode else []))
         bad += [] if sg.returncode == 0 else ['stagecheck ' + (mode or 'pages')]
@@ -1980,6 +2048,12 @@ def tools_check(src, ci=False):
           'clip, outline, set-up, upload, R/IFF, cost) and each negative fails; hookdiff agrees on clip and set-up%s' % (
               'OK' if not fkb else 'FAIL', '' if not fkb else ' (%s)' % fkb[:3]))
     bad = list(bad) + fkb
+    from nexclash import joystick as _joy
+    jyb = _joy.selfcheck()
+    print('%-4s tools: joystick option on made-up games: the stub sets joystick 1 (Sinclair / Cursor / keys by core) with '
+          '50 Hz in one write, a QAOP patch passes joystick to keys with R and flags kept; wrong bit, missing site, R off '
+          'and a wrong mode are caught%s' % ('OK' if not jyb else 'FAIL', '' if not jyb else ' (%s)' % jyb[:3]))
+    bad = list(bad) + jyb
     from nexclash import survey as _survey
     hb = _survey.selfcheck()
     print('%-4s tools: survey on a snapshot from hardware it cannot model (Pentagon, +3) or a cut-short one: a one-line '
@@ -2189,6 +2263,11 @@ def tools_check(src, ci=False):
           'one, two accept nothing, a row wins, an unflagged table is not taken, machine +2 reads as 128K%s' % (
               'OK' if not rgbad else 'FAIL', '' if not rgbad else ' (%s)' % str(rgbad)[:300]))
     cbad += len(rgbad)
+    sbad = snapshot_types_check()
+    print('%-4s tools: a made-up .szx start state (48K and 128K) reads as its .z80 twin in the ROM path check and the hook '
+          'spans (z80tonex.load_snapshot); the .z80 reader still refuses it, another file type is a clear error%s' % (
+              'OK' if not sbad else 'FAIL', '' if not sbad else ' (%s)' % str(sbad)[:300]))
+    cbad += len(sbad)
     gbad = dispatch_gate_check()
     print('%-4s tools: --affected / --full run the dispatch check first (a planted problem ends the run before any stamp; '
           'no reference folder: as before)%s' % ('OK' if not gbad else 'FAIL', '' if not gbad else ' (%s)' % str(gbad)[:300]))
