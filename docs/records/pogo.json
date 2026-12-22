@@ -162,12 +162,56 @@
   "evidence": {
    "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
   },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "a70d5a71b6db7909c428e3d29d3289e4",
+   "date": "2026-12-22",
+   "not_met": {
+    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 2 figure(s) the original never shows in the same place and pose (frame 818 (build frame 958): 5 open pixel(s) at (123, 20))",
+    "player-colour": "8 of 9 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 5 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 818 (build frame 958) at (147, 154))"
+   },
+   "look_open": {
+    "c": "holes in 2 figure(s) the original never shows in the same place and pose (frame 818 (build frame 958): 5 open pixel(s) at (123, 20))",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 570, (124, 25): look there)",
+    "h": "the gaps of 5 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 818 (build frame 958) at (147, 154))"
+   },
+   "pace": 0.9931,
+   "b2": "2026-12-22"
+  },
   "history": [
    {
     "version": "1.0",
     "date": null,
     "build": "327b20f34e63d9b55cb7b28087ee9210",
     "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-22",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "a70d5a71b6db7909c428e3d29d3289e4",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "nooutline": "474862fe9a9a089e6e2a3c1f6ef9b896",
+     "seethrough": "79e5b7236f2b4e599859886541691ef7",
+     "gamecolour": "29dfad7a755f053afb160468d08e9f19"
+    },
     "mark": "beta",
     "earned": "2026-12-22",
     "by": "stage B2",
