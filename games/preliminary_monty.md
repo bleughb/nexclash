@@ -3,7 +3,13 @@
 Techniques: `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B1 (hooks and a booting build) done in this branch; B2 (pace, look) is next. Inputs: preliminary_monty.z80 sha256 c12341f47692, preliminary_monty.rzx sha256 0737f16eed7b, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
+Stage: beta released (B2 passed 2026-12-21); played on a KS3 by the owner 2026-12-22, build 1e12ae9d. Next: a later rebuild with one fixed colour per figure (the figure now takes the ink of the cell under it), the paint parts and the `No figure outlines` option; then B3 (the full replay). Any rebuild is untested on hardware again. Inputs: preliminary_monty.z80 sha256 c12341f47692, preliminary_monty.rzx sha256 0737f16eed7b. Start with: `python tools/marks.py flags preliminary_monty`.
+
+## Hardware
+- 2026-12-22, KS3, preliminary_monty_sprites.nex 1e12ae9db3d141e3a7d17943b1301884: pass. Owner: "preliminary monty plays well".
+- Known point, kept as tested: the figure's colour is the ink of the room cell at its middle line (`- Default 4:` below), so it can change as the figure moves. The rule since 2026-12-22 is one fixed colour per sprite.
+- Not judged by the B2 look: the player's colour, the gaps between limbs, a see-through effect of the original.
+- In doubt: the stamp counts `outline-1px-4way` as met, from the B2 look's item c of 2026-12-21; a scan of the simulator's pictures on 2026-12-22 found diagonal outline pixels. Check it at the rebuild.
 
 ## Snapshot and start (0b)
 128K; PC 42405 (0xA5A5); IM 2, DI, I = 0xA6; up to 36 bytes below the interrupted SP; border 0. Plain: preliminary_monty.nex: tail at 0x5B00 (printer buffer never used by the game); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.

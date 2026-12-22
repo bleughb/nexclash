@@ -71,8 +71,8 @@
   "engine_col": "preliminary_monty (preliminary_monty.md)",
   "build": "preliminary_monty_sprites.nex (the plotter's figures as sprites over the unchanged double-buffered screen)",
   "software": "Verified against the recording",
-  "hardware": "Not tested.",
-  "next": "A hardware round."
+  "hardware": "KS3: 1.0 played by the owner 2026-12-22: \"preliminary monty plays well\"",
+  "next": "A later rebuild: fixed figure colours (now the ink of the cell under the figure), the paint parts and the outline option; the full-replay stamp (B3)."
  },
  "checks": [
   "asm2profile:preliminary_monty"
@@ -122,25 +122,72 @@
   }
  ],
  "mark": {
-  "mark": "beta",
+  "mark": "bronze",
   "version": "1.0",
   "date": "2026-12-22",
-  "by": "stage B2",
+  "by": "set",
   "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+   "who": "owner",
+   "date": "2026-12-22",
+   "machine": "KS3",
+   "build": "1e12ae9db3d141e3a7d17943b1301884",
+   "output": "sprites"
   },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096"
+   ],
+   "build": "1e12ae9db3d141e3a7d17943b1301884",
+   "date": "2026-12-22",
+   "not_met": {
+    "sprite-colours-fixed": "the `- Default 4:` line reads the colour from the screen (\"cell at the figure's middle\")",
+    "paint-required": "the engine lacks RECOLOUR, recolour, COLOURS, colour_identity, scenery_map",
+    "outline-default-on": "no `No figure outlines` option"
+   },
+   "not_judged": {
+    "player-colour": "the look has no result for the player's colour",
+    "figure-holes-see-through": "look item h: not in the look's report",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {},
+   "pace": 0.9977,
+   "b2": "2026-12-21"
+  },
+  "board": [
+   {
+    "build": "1e12ae9db3d141e3a7d17943b1301884",
+    "board": "KS3",
+    "date": "2026-12-22",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "1e12ae9db3d141e3a7d17943b1301884"
+    },
+    "sources": "b834c60f55d4b0e2",
+    "sources_from": "source at the build not recorded"
+   }
+  ],
   "history": [
    {
     "version": "1.0",
     "date": null,
     "build": "1e12ae9db3d141e3a7d17943b1301884",
     "note": "not recorded",
-    "mark": "beta",
+    "mark": "bronze",
     "earned": "2026-12-22",
-    "by": "stage B2",
+    "by": "set",
     "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
+     "who": "owner",
+     "date": "2026-12-22",
+     "machine": "KS3",
+     "build": "1e12ae9db3d141e3a7d17943b1301884",
+     "output": "sprites"
+    },
+    "passed": "B2 2026-12-22"
    }
   ]
  }

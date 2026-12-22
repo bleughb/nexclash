@@ -6358,7 +6358,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "bronze",
    "variants": [
     {
      "record": "preliminary_monty",
@@ -6371,7 +6371,7 @@
       "sprites": "1e12ae9db3d141e3a7d17943b1301884"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "bronze"
     }
    ]
   },
