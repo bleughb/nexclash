@@ -1,0 +1,906 @@
+{
+ "game": "frank_n_stein_re_booted",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "unknown",
+ "inputs": {
+  "z80": "9feaf81f5a5b5a6544e137072dae17f6",
+  "rzx": [
+   "6b38e227b7a389743ad331bdd85a278b"
+  ],
+  "coverage_revision": 8,
+  "args": [
+   null,
+   null,
+   null,
+   6,
+   false
+  ]
+ },
+ "frames": 6001,
+ "model": "one routine draws most pixels (1 bytes per call): a copier, or the only plotter",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 5281,
+ "source_buffers": {
+  "57726": [
+   [
+    65216,
+    65279,
+    1157202
+   ]
+  ],
+  "57344": [
+   [
+    65216,
+    65279,
+    382471
+   ]
+  ]
+ },
+ "coverage_gaps": 1,
+ "plain": {
+  "file": "Frank N Stein Re-booted (2011)(Colin Stewart).nex",
+  "tail": "tail at 0x5B00 (printer buffer never used by the game)",
+  "boot": "OK (registers, RAM, ROM view, paging)"
+ },
+ "outcome": "analysed",
+ "routines": [
+  {
+   "routine": 57726,
+   "role": "pixel plotter",
+   "pixel_bytes": 125525,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 125525,
+   "T_median": 432,
+   "fingerprint": {
+    "n": 69,
+    "full": "284d0201a7",
+    "win": [
+     "0a7d7895e5",
+     "0bf0540930",
+     "11f686d320",
+     "1366e3b721",
+     "15ce35ffc9",
+     "189f6e9cbc",
+     "19ddb318ad",
+     "1b4c0221a8",
+     "1e7013d0b4",
+     "20060efc9a",
+     "210dd6e294",
+     "2754de4092",
+     "2774a87bf0",
+     "294f5da03a",
+     "334f78ea07",
+     "350687f070",
+     "350ac80818",
+     "358f244871",
+     "39f4ef5724",
+     "4278d594ed",
+     "467d43601b",
+     "473a026ec9",
+     "5198f24743",
+     "56c846b001",
+     "5c68825e5c",
+     "6008d7dbeb",
+     "682d74005b",
+     "7072ad7d8b",
+     "78d0db2c08",
+     "7aa824c545",
+     "7d9fa63d8e",
+     "8140f2a887",
+     "83bc1d1952",
+     "874e02b9b2",
+     "88f80e6da0",
+     "8984a21c98",
+     "8c01ba4e6b",
+     "8ea15b5f60",
+     "93d10c8733",
+     "961635f6fc",
+     "965482ec8d",
+     "9b885fb076",
+     "a0b4bfd6a1",
+     "a119944427",
+     "a91e49bdf7",
+     "aa2338b54f",
+     "ac49a7702c",
+     "ad91ee84e3",
+     "adaa634cc7",
+     "b4d77bdc22",
+     "b623d2a968",
+     "b81c96ced5",
+     "b8c3dd32a8",
+     "b9252bdcc8",
+     "bb70d5a57a",
+     "bc4dfef314",
+     "c527baf139",
+     "ccd459b4f3",
+     "ce7d85cdcb",
+     "d486ed1fc4",
+     "d65898e000",
+     "d8f27d2b23",
+     "ed8ff03e6e",
+     "f371a82422"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 57850,
+   "role": "figure plotter",
+   "pixel_bytes": 25117,
+   "attr_bytes": 2144,
+   "block_copy_bytes": 0,
+   "calls": 2956,
+   "T_median": 4158,
+   "fingerprint": {
+    "n": 96,
+    "full": "23c370fe4b",
+    "win": [
+     "037c18ae13",
+     "039e49dbf2",
+     "049b72156c",
+     "053e333e7e",
+     "075a5dd1d7",
+     "07c54e54db",
+     "07caf6c7e3",
+     "082a700c16",
+     "0b96e3437a",
+     "0bc26c562d",
+     "0c22eade39",
+     "0ec55753bf",
+     "10e1dd09c2",
+     "115a070bbf",
+     "12b89c22b4",
+     "14b5875b1c",
+     "1ad3cac128",
+     "1cf87d7ca0",
+     "1f754efae4",
+     "201a632c8a",
+     "26f39a0d09",
+     "28e5f6fd53",
+     "290c85bec9",
+     "2b5b5bfb13",
+     "2cf4dd3302",
+     "32a96c9105",
+     "33464c0014",
+     "351c5a8235",
+     "39307b26bb",
+     "3b14cca93b",
+     "3f4e4c1871",
+     "418ed65294",
+     "47028f53b4",
+     "4bba13ea64",
+     "4d0f2277c5",
+     "4d5334aa4f",
+     "51bfa96402",
+     "5853d3d740",
+     "6a5626d398",
+     "6b278e6d9e",
+     "74f2761141",
+     "755cdb7dec",
+     "7ce48e31df",
+     "820dc5f43c",
+     "8219248a07",
+     "8221306839",
+     "8c733f8c1a",
+     "8f272e88a7",
+     "8f6b52972a",
+     "939a3fbc4d",
+     "9618b0eef8",
+     "96ac536682",
+     "975405c27d",
+     "97e18004e5",
+     "990af144d3",
+     "9b0da03309",
+     "9c5c0d2a6d",
+     "a25631fcd2",
+     "a2ef9f8c71",
+     "a3f5aed439",
+     "a6fbf3ab46",
+     "a7176c079f",
+     "a77ef1d70a",
+     "a91c235c3d",
+     "addec17633",
+     "afc51a1752",
+     "b6b9104302",
+     "b7189174d2",
+     "bf6d12850f",
+     "c22d009342",
+     "c2afe59c22",
+     "c45bfb8aac",
+     "c541bba842",
+     "cc132c5bab",
+     "d344ca6441",
+     "d45cea98db",
+     "d8c2918bde",
+     "d8dac70f77",
+     "da34a1c8a5",
+     "dbafb9650b",
+     "dc8e21ea01",
+     "dd8ec81d5d",
+     "e5dba4d978",
+     "f3326f59c5",
+     "f49066f245"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 48857,
+   "role": "unknown",
+   "pixel_bytes": 18432,
+   "attr_bytes": 2304,
+   "block_copy_bytes": 20730,
+   "calls": 3,
+   "T_median": 147662,
+   "fingerprint": {
+    "n": 23,
+    "full": "8a3300d131",
+    "win": [
+     "118f05d8c7",
+     "1f7cce4952",
+     "23a069c50b",
+     "2f41eb7d3d",
+     "4af171d502",
+     "4e3af24095",
+     "50379e6921",
+     "70795dfa47",
+     "8083796d55",
+     "8d7075911c",
+     "a010ab4cad",
+     "a77b59e951",
+     "caddb76c60",
+     "d108f2c888",
+     "e7879f9d9a",
+     "ece9fa9a4b",
+     "f56982d7b7",
+     "f81bd40ff6"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 57540,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 9976,
+   "block_copy_bytes": 0,
+   "calls": 5434,
+   "T_median": 662,
+   "fingerprint": {
+    "n": 77,
+    "full": "540588b11c",
+    "win": [
+     "037c18ae13",
+     "039e49dbf2",
+     "04871b9a88",
+     "049b72156c",
+     "053e333e7e",
+     "0632f0b4bb",
+     "075a5dd1d7",
+     "07caf6c7e3",
+     "0bc26c562d",
+     "0c22eade39",
+     "0ec55753bf",
+     "1ad3cac128",
+     "1cf87d7ca0",
+     "1f754efae4",
+     "21a34aac72",
+     "267c931df2",
+     "28e5f6fd53",
+     "2cf4dd3302",
+     "351c5a8235",
+     "38bf446c59",
+     "39307b26bb",
+     "3b14cca93b",
+     "3dfd76e42b",
+     "3e1c7c2b25",
+     "3f4e4c1871",
+     "4087403792",
+     "418ed65294",
+     "436e172d4a",
+     "4d0f2277c5",
+     "51bfa96402",
+     "56540f52e7",
+     "5853d3d740",
+     "5b616c1a53",
+     "60a53024bf",
+     "68da570dd8",
+     "6a5626d398",
+     "6bad65b46c",
+     "74f2761141",
+     "755cdb7dec",
+     "7ce48e31df",
+     "8221306839",
+     "8b70356ea5",
+     "8c733f8c1a",
+     "8d5bf014d8",
+     "8f3d89292f",
+     "90ee3cf0d0",
+     "939a3fbc4d",
+     "9618b0eef8",
+     "969993915a",
+     "9889beb614",
+     "990af144d3",
+     "a25631fcd2",
+     "a5ae5b887f",
+     "a6a45438bf",
+     "a77ef1d70a",
+     "a8173ffeea",
+     "a91c235c3d",
+     "addec17633",
+     "b7189174d2",
+     "bf6d12850f",
+     "c22d009342",
+     "c55396d2e5",
+     "cc132c5bab",
+     "d01d7bc960",
+     "d801c5404f",
+     "dbafb9650b",
+     "e5dba4d978",
+     "e826e0f3c4",
+     "f1ebc98658",
+     "f3326f59c5",
+     "f49066f245"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 61657,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 3422,
+   "block_copy_bytes": 0,
+   "calls": 100887,
+   "T_median": 38,
+   "fingerprint": {
+    "n": 6,
+    "full": "c8ea8063d3",
+    "win": [
+     "c8ea8063d3"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 36934,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 1392,
+   "block_copy_bytes": 0,
+   "calls": 1,
+   "fingerprint": {
+    "n": 96,
+    "full": "eb697b8520",
+    "win": [
+     "018d5dc6bd",
+     "02c58ee1cf",
+     "0eb597cac6",
+     "1203c2c7c9",
+     "131ea0905d",
+     "14a3ec9573",
+     "20c8eab776",
+     "2626659dc0",
+     "2f41eb7d3d",
+     "4533c395f2",
+     "49b675752f",
+     "4d184b7a3b",
+     "4eb0019bd6",
+     "5031bc8c12",
+     "50379e6921",
+     "5a881df5fb",
+     "716eca7fee",
+     "7512b0f558",
+     "75a36cb377",
+     "7ed4570013",
+     "812fd80e6f",
+     "8236d3ed77",
+     "83fbae5ae0",
+     "86117541b4",
+     "8b7d92a645",
+     "8d7075911c",
+     "90533976d1",
+     "947420fa84",
+     "9dc37f479b",
+     "a010ab4cad",
+     "a3436c7b45",
+     "a60827391a",
+     "a696fcd719",
+     "a71b4bd6c2",
+     "a7cfd9b218",
+     "bd60d01437",
+     "c0211126d4",
+     "ce1ac675e6",
+     "cf3cce78f0",
+     "da43867018",
+     "e0098cd028",
+     "e9f706ab8e",
+     "ef51809967",
+     "f3211b4270",
+     "f6ac141d56",
+     "f90550e5a7",
+     "fe70f3444e"
+    ]
+   },
+   "callers": 1
+  }
+ ],
+ "measured": {
+  "frames": 6001,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "r_uses": {},
+  "ld_r_a_run": {},
+  "interrupts_accepted": 5281,
+  "isr_slots": {
+   "2": "r",
+   "4": "rw",
+   "5": "r",
+   "6": "rwx",
+   "7": "rwx"
+  },
+  "attr_writes": 19716,
+  "pace": {
+   "busy": 5142,
+   "poll": 2,
+   "spin": 137
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "busy 61806": 328,
+   "busy 37520": 325,
+   "busy 61729": 136,
+   "busy 61668": 122,
+   "busy 61721": 120,
+   "busy 61736": 118
+  },
+  "wait_gaps": {
+   "50": 1
+  },
+  "tape": {
+   "ula_reads": 156590,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 35360,
+   "xor": 133733
+  },
+  "xor_pcs": {
+   "57792": 125512,
+   "58124": 6752,
+   "58132": 1469
+  },
+  "play_runs": 1,
+  "see": {
+   "57792": {
+    "kind": "xor",
+    "draws": 54561,
+    "inverts": 295,
+    "keeps": 0,
+    "clears": 0,
+    "painted": 4887,
+    "taken": 2011,
+    "inks": {
+     "2": 35,
+     "7": 1972,
+     "67": 3,
+     "69": 1
+    },
+    "in_play": 2548
+   },
+   "58124": {
+    "kind": "xor",
+    "draws": 2191,
+    "inverts": 152,
+    "keeps": 0,
+    "clears": 0,
+    "painted": 9,
+    "taken": 473,
+    "inks": {
+     "2": 2,
+     "5": 424,
+     "7": 40,
+     "67": 6,
+     "69": 1
+    },
+    "in_play": 139
+   },
+   "58132": {
+    "kind": "xor",
+    "draws": 744,
+    "inverts": 124,
+    "keeps": 0,
+    "clears": 0,
+    "painted": 10,
+    "taken": 190,
+    "inks": {
+     "5": 144,
+     "6": 3,
+     "7": 34,
+     "67": 7,
+     "69": 2
+    },
+    "in_play": 135
+   }
+  },
+  "copies": {
+   "computed": 17523,
+   "fresh": 441,
+   "scroll": 2950,
+   "static": 52842,
+   "zero": 95337
+  },
+  "fresh_pcs": {
+   "57792": 404,
+   "58135": 29,
+   "58132": 5,
+   "58124": 3
+  },
+  "same_source": {
+   "unwritten": 4610,
+   "written": 762
+  },
+  "screen_reads": {
+   "attr copy": 17230,
+   "attr draw": 2301,
+   "attr other": 64,
+   "pixel draw": 152162,
+   "pixel other": 2
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": [],
+    "r_flag_pcs": [],
+    "r_random_pcs": [],
+    "r_other_pcs": [],
+    "r_dead_pcs": [],
+    "ld_r_a_pcs": [],
+    "r_pace_critical": false
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 5281,
+    "isr_slots_touched": [
+     2,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     3
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 19716
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "xor": 133733,
+    "pixel_writes": 169093,
+    "fresh": 0.006,
+    "same": 0.0103
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "copies": 73756,
+    "same": 0.0103,
+    "fresh": 0.006
+   }
+  }
+ ],
+ "controls": {
+  "schema": 1,
+  "input_types": [
+   {
+    "type": "keyboard",
+    "how": "read from the code"
+   }
+  ],
+  "ports_read": [
+   "0x00FE",
+   "0x7FFE",
+   "0xBFFE",
+   "0xDFFE",
+   "0xEFFE",
+   "0xF7FE",
+   "0xFBFE",
+   "0xFDFE",
+   "0xFEFE"
+  ],
+  "start": {
+   "sequence": [
+    "S",
+    "P",
+    "P"
+   ],
+   "how": "seen to respond"
+  },
+  "keys": [
+   {
+    "key": "Z",
+    "function": "left",
+    "how": "written by the assistant, tested in the simulator",
+    "effect": "ink moved left (-16, +0 px) while held"
+   },
+   {
+    "key": "X",
+    "function": "right",
+    "how": "written by the assistant, tested in the simulator",
+    "effect": "ink moved up (+5, -17 px) while held"
+   },
+   {
+    "key": "M",
+    "function": "jump",
+    "how": "written by the assistant, tested in the simulator",
+    "effect": "RAM changed (5 bytes), no clear move on screen"
+   },
+   {
+    "key": "SPACE",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "SYM",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "N",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "B",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "ENTER",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "L",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "K",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "J",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "H",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "P",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "O",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "I",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "U",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "Y",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "0",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "9",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "8",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "7",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "6",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "1",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "2",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "3",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "4",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "5",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "Q",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "W",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "E",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "R",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "T",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "A",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "S",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "D",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "F",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "G",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "SHIFT",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "C",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "V",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   }
+  ]
+ }
+}
