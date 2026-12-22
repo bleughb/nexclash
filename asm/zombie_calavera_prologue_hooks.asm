@@ -11,7 +11,7 @@
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"
 
-ROWS_ON EQU 20          ; not-address: rows of the library's play window; a figure is parked at row 20 and up
+ROWS_ON EQU 20          ; not-address: rows of the library's play window; a figure is parked at rows 20-253
 COLS_ON EQU 32          ; not-address: columns of the screen
 OFFS    EQU 31          ; not-address: sprite border 32, less the outline's one pixel
 SHOT    EQU 16          ; not-address: the shot's frame number (one hardware sprite)
@@ -100,10 +100,12 @@ off:    ld a,c
 
 ; IX = library sprite, C = first hardware sprite, B = how many (4, or 1 for a shot)
 figure: ld a,(ix+S_ROW)
-        cp ROWS_ON
+        add a,2                 ; rows and columns 254 and 255 are -2 and -1: a figure coming in over the edge
+        cp ROWS_ON+2
         jr nc,off
         ld a,(ix+S_COL)
-        cp COLS_ON
+        add a,2
+        cp COLS_ON+2
         jr nc,off
         ld h,(ix+S_CELL)
         ld l,(ix+S_CELL+1)
@@ -145,8 +147,9 @@ figure: ld a,(ix+S_ROW)
         ld a,(ix+S_X)
         add a,OFFS
         add hl,a                ; HL = x (9 bits)
-        ld a,b
-        or h
+        ld a,h
+        and 1
+        or b
         ld h,a                  ; H = attribute 2
         pop bc
         ld a,d

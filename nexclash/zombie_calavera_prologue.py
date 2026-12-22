@@ -612,7 +612,8 @@ def unit_tests(patch, states, neg=True, start=None):
             c['  %s: %s' % (label, why)] += 1
     n = 0
     places = [(0, 1, 0, 0), (19, 30, 7, 7), (10, 15, 3, 5), (0, 0, 5, 2), (18, 29, 1, 6), (5, 31, 7, 1), (12, 8, 0, 7),
-              (20, 5, 0, 0), (30, 21, 0, 0), (254, 254, 0, 0), (3, 32, 0, 0), (7, 254, 2, 1)]
+              (20, 5, 0, 0), (30, 21, 0, 0), (254, 254, 0, 0), (3, 32, 0, 0), (7, 254, 2, 1), (9, 255, 6, 3), (255, 14, 2, 5),
+              (19, 255, 7, 0)]
     for regs, mem in states[:2]:
         regs = list(regs)
         rec = [mem[p] | mem[p + 1] << 8 for p, _s, _k in SLOTS]
@@ -625,8 +626,9 @@ def unit_tests(patch, states, neg=True, start=None):
                 if count == 4 and (case + i) % 9 == 8:
                     fr, f = EXPLOSION + (case & 1), None
                 slots.append((rec[i], fr, row, col, x, y))
-                if f is not None and row < 20 and col < 32:
-                    want |= {(8 * col + x + a, 8 * row + y + b) for a, b in inks[f]}
+                sr, sc = (v - 256 if v >= 254 else v for v in (row, col))        # not-address: -2 and -1
+                if f is not None and sr < 20 and sc < 32:
+                    want |= {(8 * sc + x + a, 8 * sr + y + b) for a, b in inks[f]}
                     types[first] = next(k for k, (_n, a, z) in enumerate(TYPES) if a <= f < a + z)
             want = {q for q in want if CLIP[0] <= q[0] <= CLIP[2] and CLIP[1] <= q[1] <= CLIP[3]}
             speed = hooklib.CLOCKS[n % 4] if hasattr(hooklib, 'CLOCKS') else n % 4

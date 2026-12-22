@@ -1,5 +1,7 @@
 # zombie_calavera_prologue (48K, Churrera flick-screen platformer, zombie collects crosses)
 
+Techniques: `patch.restore-speed`
+
 ## Next session
 Stage: A1 (design) closes with this check; B1 (the build) is open. Inputs: zombie_calavera_prologue.szx sha256 76e00b2c6d68, zombie_calavera_prologue.rzx sha256 6e5475d2def6, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
 
@@ -33,7 +35,7 @@ Clash: none measured (0.2% of frames): black silhouettes on blue paper; gain is 
 - Routine 0xE05B: screen copier. Evidence: 0xE1F8 LD (DE),A
 - Figures, seven sprites: player (sprite address in 0xC7C9), 3 enemies (0xC660 + 2n, records 0xC66B + 16n), 3 bullets (0xC7CB + 2n, records 0xC654 + 4n, run in the recording: 628 moves in 5,000 frames). The graphic pointer is the frame number: player 0x8437 0x8438 0x84C7 0x84C8 0x8557 0x8558 0x85E7 0x85E8 (0xC7F3 holds the shown one), enemies 0x8677/78 winged skeleton, 0x8707/08 spider, 0x8797/98 bat, 0x8827/28 moving platform (0xC66D + 16n), 0x88B7/B8 explosion, bullet 0x8947 (8 x 8). Two frames share each block: even and odd bytes, 3 columns of 24 rows, picture 16 x 16 in the first two columns (0xE392 reads one byte, 0xE3A0 0xE3A1 step two).
 - Design: the graphics themselves are blanked in the file, the library is left whole. Bytes 0x8437-0x88B6 and 0x8947-0x8986 become 0 (only the cell drawer 0xE38C-0xE441 reads them: 5,000 frames, no other reader), so the library does the same work in the same time and stores pure scenery; the engine takes the pictures from the user's file into 17 fixed sprite patterns. Explosion bytes 0x88B7-0x8946 stay: the explosion shows on the ULA as in the original.
-- Hooks (B1): e_show, CALL at 0xDFAF: calls the redraw 0xDFBC itself, then reads the seven library records (row +0, column +1, x pixel +4, y pixel +5, first cell pointer +6/+7 high byte first; the cell's graphic pointer +7/+8 plus 2 x the y pixel = the shown frame) and sets the sprites: x = column * 8 + x pixel, y = row * 8 + y pixel; row 20 and up or column 32 and up = off, explosion = off. e_wipe (JP at 0x8EA0, the screen wipe) and e_picture (JP at 0x6C6A, a full picture) turn every sprite off; 0x91D8 (between wipe and ending picture) calls 0xDFBC directly. No RAM of their own: alt ROM image 1 at 0x386E.
+- Hooks (B1): e_show, CALL at 0xDFAF: calls the redraw 0xDFBC itself, then reads the seven library records (row +0, column +1, x pixel +4, y pixel +5, first cell pointer +6/+7 high byte first; the cell's graphic pointer +7/+8 plus 2 x the y pixel = the shown frame) and sets the sprites: x = column * 8 + x pixel, y = row * 8 + y pixel; rows and columns 254 and 255 are -2 and -1 (a figure coming in over the edge, frame 4137), other rows from 20 and columns from 32 = off, explosion = off. e_wipe (JP at 0x8EA0, the screen wipe) and e_picture (JP at 0x6C6A, a full picture) turn every sprite off; 0x91D8 (between wipe and ending picture) calls 0xDFBC directly. No RAM of their own: alt ROM image 1 at 0x386E.
 - Sprites: 18 x 18 (16 x 16 and the outline), so four hardware sprites a figure, one for a shot: 19 in use, 65 patterns of 4 bits, uploaded once. Clip window x 8-247, y 0-159 (the library's own clip at 0xC7D1: 0, 1, 20, 30).
 - Beam: before a figure's sprites change, the hook waits while the beam is on its lines (NR 0x1E / 0x1F, 4 lines above to 19 below its top, at most 768 looks): a figure is never torn, which the original's cell by cell redraw does not promise.
 - Chosen: none: no card is needed. The figures never reach the screen, the library's own time stays, 17 fixed patterns fit without a cache, and the seven attributes switch in one burst after the redraw. Rejected: optimise.pattern-cache (17 patterns, under 64); patch.xor-overlay-keep-ula (OR composition: 0xE39C OR (HL)); patch.preserve-r (exec.game_reads_r false); patch.pace-limiter (deferred: hook.faster_than_original is false while the library runs in full).
@@ -58,6 +60,12 @@ Clash: none measured (0.2% of frames): black silhouettes on blue paper; gain is 
 - Risk: the game never waits for the frame: the beam wait above answers it in the emulator's and the model's line counter; not yet seen on a real Next.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
+## Build (B1)
+- Blanked graphics alone (first test, 354 passes from frame 1810): registers and memory equal to the original, the time equal to the T-state (63,934,444 T each).
+- Verify: the build's machine runs in step with the original on the original's port reads; after every redraw all registers (R apart: never read), all memory (blanked graphics and the redraw's own cell work bytes 0xDFB3-0xDFBA apart) and every screen pixel agree, the missing ink exactly the sprites' figure pixels.
+- Hook cost over 9,000 frames: 2,190 T a redraw at 3.5 MHz (worst 11,125), most of it waiting for the beam; a pass is 179,000 T: 1.2 percent.
+- Untouched areas, whole recording (53,148 frames): 0x5B00-0x61F7 (start-up tail at 0x5B00, 53 bytes) and ROM 0x3800-0x3D00 (hooks 0x386E-0x3A03).
+
 ## Design changes
 - 2026-12-22 B1: one show hook instead of a move hook with a table: the library's own records hold place and frame, so nothing has to be stored.
 - 2026-12-22 B1: hide hooks at 0x8EA0 and 0x6C6A added: the design took the game's parking for enough, the recording shows the wipe with the figures still in place.
@@ -67,6 +75,7 @@ Clash: none measured (0.2% of frames): black silhouettes on blue paper; gain is 
 - [local: only the Sprite Pack 2 library keeps such records, noted here for the next game on it] worked: reading place and frame from the library's own sprite record replaced a planned move hook and its state; checked against the game's own frame variable at every redraw of 53,148 frames
 - [local: this game's end sequence only, the check that finds it is in this engine's verify] failed: the design said the game parks its sprites before every other screen; the whole recording showed a wipe at frame 52099 with them in place, warning sign: the survey covered 15,000 frames only
 - [local: a design detail that the outline rule makes true for every 16 x 16 figure, already in the outline rule] failed: the design counted one sprite a figure, the 1-pixel outline needs 18 x 18, so four; cost none, seen before the first build
+- [local: the library's signed cell places, a trap for the next game on it] failed: the first hook took every column from 32 up as parked, a bat entering at column 255 (-1) lost its visible part at frame 4137; found by the full-screen comparison, one rebuild; warning sign: the probe's largest x was 2046
 - [local: verify method of this engine, reusable for a game with interrupts off] worked: running the build in step with the original, fed with the original's port reads, compared all memory and every screen pixel after each redraw; it found the redraw's own 8-byte work buffer (0xDFB3) at once
 - [none: the survey ran at the first try with the recording proved] failed: nothing to retry
 - [local: applies only to games on this sprite library, so no shared card is changed at the design stage] worked: following the CALL to the redraw back to the loop led to one move entry with position and frame in registers; blanking the figure graphics keeps the library's time
