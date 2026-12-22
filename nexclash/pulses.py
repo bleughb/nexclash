@@ -80,7 +80,7 @@ def csw_pulses(d):
 
 def rom_blocks(p):
     """Edges -> ([block bytes], every signal decoded?): the blocks saved with the ROM's timings, right checksum or not."""
-    out, i, n, clean = [], 0, len(p), True
+    out, i, last, n, clean = [], 0, 0, len(p), True
     while i < n:
         j = i
         while j < n and abs(p[j] - PILOT) < PILOT * 0.2:
