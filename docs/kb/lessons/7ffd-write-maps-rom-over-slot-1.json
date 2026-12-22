@@ -35,12 +35,6 @@
    "shown_on": "simulator"
   },
   {
-   "game": "games/terramex.md",
-   "text": "Terramex: the IM 2 routine writes 7FFD every frame (music in bank 6); the hooks keep their state page at MMU slot 5 instead of slot 0, after a replay of 3000 music calls showed the routine touches slots 2, 4 and 6 only, so interrupts stay on in the hooks.",
-   "quote": "the hooks' state page sits at slot 5",
-   "shown_on": "simulator"
-  },
-  {
    "game": "games/preliminary_monty.md",
    "text": "Preliminary Monty: the IM 2 handler writes 7FFD every frame with interrupts on; the hooks (alt ROM, slot 1) map their state page at slot 4, which the handler never touches (survey isr_slots), so no hook needs DI; graphics the game keeps in slot 4 are read with its page mapped back per line.",
    "quote": "the state page went to slot 4, which the handler never touches",
