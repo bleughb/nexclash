@@ -724,7 +724,7 @@ def _made_up(mem, n, rnd):
         alive += on
         m[r:r + 10] = [rnd.choice((0, 1, 253, 254, rnd.randrange(256))), int(rnd.random() < 0.1),
                        rnd.choice((2, 3, 148, 149, rnd.randrange(152))), 0xFF * int(rnd.random() < 0.1), int(on)] + m[r + 5:r + 10]
-            m[r + 14:r + 18] = m[r:r + 4] if rnd.random() < 0.2 else [m[r], 0, (m[r + 2] + 3) & 0xFF, 0]     # not-address
+        m[r + 14:r + 18] = m[r:r + 4] if rnd.random() < 0.2 else [m[r], 0, (m[r + 2] + 3) & 0xFF, 0]     # not-address
     for i in range(4):
         r = SHOTS + 14 * i
         g, col, row = rnd.choice(DOTS), rnd.randrange(32), rnd.randrange(19)
