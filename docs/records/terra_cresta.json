@@ -127,11 +127,36 @@
  },
  "mark": {
   "mark": "beta",
-  "version": "1.0",
+  "version": "1.1",
   "date": "2026-12-22",
   "by": "stage B2",
   "evidence": {
    "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "3cb2d20af554432eaf134aa43793c44a",
+   "date": "2026-12-22",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 253, (168, 143): look there)",
+    "player-colour": "6 of 6 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: items the notes keep on the ULA (\"the view copy, ground objects , the side bar , HUD and text stay on the ULA\"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (6 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 253, (168, 143): look there)",
+    "g": "items the notes keep on the ULA (\"the view copy, ground objects , the side bar , HUD and text stay on the ULA\"), where they have the game's attribute squares: c",
+    "h": "no figure of the original could be told from its scenery at any moment (6 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 0.9999,
+   "b2": "2026-12-22"
   },
   "history": [
    {
@@ -150,7 +175,13 @@
     "version": "1.1",
     "date": null,
     "build": "3cb2d20af554432eaf134aa43793c44a",
-    "note": "every figure a sprite in one fixed colour a kind (the ship dark white), 1-pixel outline, gaps see-through, sprites off outside play; figure kinds paintable"
+    "note": "every figure a sprite in one fixed colour a kind (the ship dark white), 1-pixel outline, gaps see-through, sprites off outside play; figure kinds paintable",
+    "mark": "beta",
+    "earned": "2026-12-22",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
    }
   ]
  }

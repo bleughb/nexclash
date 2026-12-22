@@ -66,9 +66,13 @@ Stage: beta 1.1 (2026-12-22), after the owner's hardware result (Hardware, Colou
 - Figure outline: mask: the game's own mask (0xA2FE, 0xA07C streams), the other plotters' ink: 1 pixel up, down, left, right, dark white; on by default, the NXC option `No figure outlines` gives the build without it
 - Design asks: effects
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-22, pace 0.9999 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-22, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 253, (168, 143): look there); g not judged: items the notes keep on the ULA ("the view copy, ground objects , the side bar , HUD and text stay on the ULA"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`; h not judged: no figure of the original could be told from its scenery at any moment (6 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-22, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Pace
 - B2 quick window (1,500 frames): hook T a call over the original's: ship plot 262, bullet 301, enemy 304, shot 292, commit 2,728 (before the pattern cache 76,966); mean 2,438 T a TV frame of 70,908, worst 29,449 (a new wave's images built).
+- Emulator pace of beta 1.1: 0.9999 at the check (150 passes, fire held); 0.9987 over 900 passes of random play (O, P, M): 46.52 s against 46.58 s. Beta 1.0 was 0.9923.
 - Start keys: the menu key 1 (keyboard: Q A O P move, M fires: held M calls the shot routine 0xA4B5, N does not) at frames 50-56 starts the game from the title tune (key 2 is Kempston, the same flow); `Pace keys: M` (fire) keeps the ship at its start place, clear of the view's edge, where the clip window cuts its outline; 0x9330 (the frame's view copy call) first runs at frame 251, only in play; the dry run counts 204 passes in the 600 frames after the keys, original and build alike.
 - Frame sync: 0xADCD waits on the floating bus (IN A,(255) until a value below 63: the display's first attribute fetch) every game frame. The toolkit's simulator answers port 0xFF with 0xFF and spins there for ever; the B2 dry run, look and divergence ran with a local floating-bus model (a value below 63 in the display's fetch slots). Risk only (no substitute wait in the build): the Next must give the floating bus on port 0xFF in this machine timing, or the game stops at its first frame.
 
@@ -81,6 +85,7 @@ Stage: beta 1.1 (2026-12-22), after the owner's hardware result (Hardware, Colou
 - Outline: dark white (0xB6), 1 pixel, only up, down, left and right of the shape, on every figure: it parts the yellow enemies from the yellow ground and the black shots from the black shore.
 - Where to change them: asm figpal (setup) and nexclash/terra_cresta.py FIGPAL together.
 - Painting: `python nexclash.py recolour` with a colours json gives a kind (ship, bullets, enemies, shots) another fixed colour: it rewrites the palette in the loader stub's bank only. Not built: several colours inside one figure (the place for it is the image cache: a painted image written over a built one). Scenery: the screen's colour cells (scenerypaint.ula_map).
+- Not converted: the ground objects 0xA2B3 draws into the scrolling view (wheels, craters): scenery, black lines on the ground's own colour, no colour square of their own.
 - Attribute squares: no figure routine writes an attribute; the hooks write none (verify, every event).
 
 ## Results
@@ -134,4 +139,4 @@ Stage: beta 1.1 (2026-12-22), after the owner's hardware result (Hardware, Colou
 - 2026-12-21 stage 0 (intake: survey, gate, notes).
 - 2026-12-21 stage B1 (sites, hooks, engine; quick verify IDENTICAL, boot OK).
 - 2026-12-22 stage B2 (bulk B2: emulator pace 0.9923 worst, look a-g agent-judged after #725): about 3.5 h, survey skipped: B2 used the A0 survey.
-- 2026-12-22 B2 redone after the owner's hardware result: every figure plotter converted, fixed colours, 1-pixel outline, holes see-through, pattern cache, sprites off outside the play loop, painting by figure kind; main (#758-#778) merged.
+- 2026-12-22 stage B2 (hardware result fixed: every figure a sprite in a fixed colour, thin outline, gaps see-through, pattern cache, sprites off outside play; paintable; beta 1.1): 1 user round, survey skipped: redo after a hardware test; the A0 survey stands.
