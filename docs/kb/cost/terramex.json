@@ -16,15 +16,13 @@
   },
   {
    "calls": null,
-   "causes": [
-    "environment",
-    "toolkit-gap"
-   ],
+   "causes": [],
    "date": "2026-12-22",
    "hours": null,
-   "retries": 2,
+   "retries": 0,
    "rounds": null,
    "stage": "B2",
+   "survey_skipped": "redo of a fix, no new survey",
    "tokens": null,
    "units": null,
    "units_total": null,
