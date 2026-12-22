@@ -1,0 +1,31 @@
+{
+ "id": "lesson.blank-figure-graphics-keep-the-time",
+ "kind": "method",
+ "claim": "A game that builds its screen through a sprite library (background OR figure, cell by cell) can keep its exact time: set the figures' graphics to zero in the build and show sprites from the library's own records. It then does the same work and stores scenery only.",
+ "limit": "Only where the drawing time does not depend on the graphic bytes and no other code reads them: count the readers of the range in a replay, and compare the time of a pass with the blanked bytes alone first. Scratch bytes the library composes a cell in differ (exclude them by name).",
+ "evidence": [
+  {
+   "game": "games/zombie_calavera_prologue.md",
+   "text": "Sprite Pack 2 game: 354 passes with the graphics blanked took 63,934,444 T, the original the same number; registers and memory equal over 19,886 redraws with the show hook added.",
+   "shown_on": "simulator",
+   "quote": "the time equal to the T-state"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "sprite library",
+  "blank graphics",
+  "pace",
+  "OR figure",
+  "cell",
+  "compositor",
+  "sprite pack"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}

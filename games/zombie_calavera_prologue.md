@@ -72,14 +72,14 @@ Clash: none measured (0.2% of frames): black silhouettes on blue paper; gain is 
 - 2026-12-22 B1: four sprites a figure instead of one: the outline makes 16 x 16 figures 18 x 18.
 
 ## Lessons
-- [local: only the Sprite Pack 2 library keeps such records, noted here for the next game on it] worked: reading place and frame from the library's own sprite record replaced a planned move hook and its state; checked against the game's own frame variable at every redraw of 53,148 frames
-- [local: this game's end sequence only, the check that finds it is in this engine's verify] failed: the design said the game parks its sprites before every other screen; the whole recording showed a wipe at frame 52099 with them in place, warning sign: the survey covered 15,000 frames only
+- [kb lesson.sprite-pack-2-record-layout] worked: reading place and frame from the library's own sprite record replaced a planned move hook and its state; checked against the game's own frame variable at every redraw of 53,148 frames
+- [kb lesson.disable-layers-on-nonplay-screens] failed: the design said the game parks its sprites before every other screen; the whole recording showed a wipe at frame 52099 with them in place, warning sign: the survey covered 15,000 frames only
 - [local: a design detail that the outline rule makes true for every 16 x 16 figure, already in the outline rule] failed: the design counted one sprite a figure, the 1-pixel outline needs 18 x 18, so four; cost none, seen before the first build
-- [local: the library's signed cell places, a trap for the next game on it] failed: the first hook took every column from 32 up as parked, a bat entering at column 255 (-1) lost its visible part at frame 4137; found by the full-screen comparison, one rebuild; warning sign: the probe's largest x was 2046
-- [local: the line counter's two halves are read one after the other, any beam wait near line 0 meets this] failed: a wait that took every line from 256 up as safe changed a figure at the top on line 311, just before the beam reached it, and the high half read on 311 with the low half on 0 looked safe too (10 of 19,886 redraws); worked: lines 256-311 count as -56 to -1, a high bit with a low half under 4 is read again; one B1 run
+- [kb lesson.sprite-pack-2-record-layout] failed: the first hook took every column from 32 up as parked, a bat entering at column 255 (-1) lost its visible part at frame 4137; found by the full-screen comparison, one rebuild; warning sign: the probe's largest x was 2046
+- [kb lesson.beam-wait-across-line-zero] failed: a wait that took every line from 256 up as safe changed a figure at the top on line 311, just before the beam reached it, and the high half read on 311 with the low half on 0 looked safe too (10 of 19,886 redraws); worked: lines 256-311 count as -56 to -1, a high bit with a low half under 4 is read again; one B1 run
 - [local: verify method of this engine, reusable for a game with interrupts off] worked: running the build in step with the original, fed with the original's port reads, compared all memory and every screen pixel after each redraw; it found the redraw's own 8-byte work buffer (0xDFB3) at once
 - [none: the survey ran at the first try with the recording proved] failed: nothing to retry
-- [local: applies only to games on this sprite library, so no shared card is changed at the design stage] worked: following the CALL to the redraw back to the loop led to one move entry with position and frame in registers; blanking the figure graphics keeps the library's time
+- [kb lesson.blank-figure-graphics-keep-the-time] worked: following the CALL to the redraw back to the loop led to one move entry with position and frame in registers; blanking the figure graphics keeps the library's time
 
 ## Friction
 - reuse: [none: survey only, nothing built]
