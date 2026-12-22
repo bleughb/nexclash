@@ -59,11 +59,12 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Figure outline: shape: 1 pixel, up / down / left / right, black, one colour for both: they are single colour and stand against white stones and levers. NXC option `No figure outlines`, off
 - Figure mask: none
 - Figure colours: by type: explorer 1 and 2 share all pictures and are told apart by their record (0xFA3A, 0xFA57)
-- Attribute squares: none are written for the explorers; the pulsing spots (0xE263) are the level's own signal and stay.
+- Attribute squares: kept: the pulsing spots (0xE263) are the level's teleports, 2 x 2 cells of scenery the explorers stand on, not a figure's; none are written for the explorers
 - Paint names from the start: RECOLOUR (explorer1, explorer2), COLOURS, colour_identity, scenery_map (scenerypaint.ula_map; the tile map at 0xFB8F is the hook for a later ground paint).
 - Controls: P right, O left, Q up, A down, M use a lever, ENTER changes explorer with one player (read at 0x936F-0x93AF; the menu redefines them by writing those instructions, and the recording plays with other keys); player 2 on 0 and 6-9 (0x93FB). No Kempston read: the option `Joystick: keys` (right=P, left=O, up=Q, down=A, fire=M) is built, off by default; it holds for the keys the file starts with.
-- Pace start: 20-28:1; 60-110:O
-- Pace keys: P
+- Pace start: 20-28:2; 60-65:D; 85-90:I; 110-115:O; 135-140:D; 160-165:A; 200-206:ENTER; 240-248:1; 330-333:ENTER
+- Pace keys: O
+- Pace scene: the password DIODA (menu 2) opens level 6: explorer 1 stands on a pulsing teleport, explorer 2 is chosen (he blinks) and pushes a stone to the left. Level 1 shows two colours only and nothing moves.
 - Pace pass: 0xF7D8
 - Not covered: 13 pictures and the levels this recording does not show (it plays one of 50): same routine and records, so no other design; the folder's other recordings can be used in B2.
 - Joystick: keys:right=P,left=O,up=Q,down=A,fire=M: the game's start keys (0x936F-0x93AF); it reads no joystick itself
@@ -77,6 +78,11 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Scenery: the original's rub-out also takes pixels of ladders and levers behind an explorer until they are drawn again; the build keeps them (at most 18 pixels at a time).
 
 ## Results
+- Default 1: met: 0xF7D8 has one caller and both explorers are sprites in every pass they are shown (unit cases: all 121 pictures, both ways); 0xE5DD draws the levers, scenery.
+- Default 2: met: screen and attributes equal the original's outside the explorers' pixels after all 66,606 passes compared.
+- Default 3: met: the original ORs both, no order; explorer 1 has the higher sprite numbers and is in front.
+- Default 4: met: palette offset 0 for explorer 1 (dark white), 1 for explorer 2 (bright cyan), fixed in the hook; checked in every unit case.
+- Default 5: met: no sprite after a new level, a finished level or the way to the menu (unit cases and every level change of the recordings).
 - Verify: the whole recording in step, 12,273 frames, 3,768 passes, 263,588 figure pixels; negative controls 9 of 9.
 - Visible colour: every attribute byte equal after every pass; 19,305 cells under the sprites' figure pixels checked, 0 hold a figure colour; the original 0 (it never writes a colour for the explorers).
 

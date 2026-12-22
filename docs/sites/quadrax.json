@@ -131,6 +131,13 @@
    "note": "CP 5 after the level loop has returned: 0 done, 1 and 2 lost, 4 to the menu, 5 again; unpatched"
   },
   {
+   "name": "local.levers.draw",
+   "addr": "0xE5DD",
+   "bytes": "cb973d07070707e5",
+   "mask": "ffffffffffffffff",
+   "note": "draws one lever (AND mask, OR picture) from its table every pass: scenery, no figure; unpatched, on the ULA"
+  },
+  {
    "name": "local.mirror",
    "addr": "0xFA10",
    "bytes": "d5c57eee8077165b",
