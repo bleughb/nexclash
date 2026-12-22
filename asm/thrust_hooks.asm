@@ -13,8 +13,9 @@
 ;   t_shots   both kinds of shot have moved: all sprites
 ;   t_clear   the play area is wiped: every sprite off
 ; Trampolines in a hole of the game's code (zeros nothing uses); the hooks in one Next page, seen at slot 1 only inside a hook
-; (the ROM's interrupt handler needs slot 0 and the system variables only). The ROM stays the ROM: the game takes random
-; numbers from all of it.
+; (the ROM's interrupt handler needs slot 0 and the system variables only). The ROM the game sees is Sinclair's, whole, as the
+; alternative ROM with no byte of the build in it: the game takes random numbers from all of it, and the Next's own ROM has
+; other bytes and an interrupt handler that may leave slot 0.
 
         DEVICE ZXSPECTRUMNEXT
 
@@ -52,6 +53,7 @@ t_pass: TRAMP h_pass
         ret
 t_copy: TRAMP h_copy
         jp SITE_LOCAL_COPY
+        ds SITE_LOCAL_FREE + 0x2A - $,0         ; 0xC8C8 and 0xC8C9 stay zero: 0xB77E reads a random byte at an address n * 257
 t_copied: TRAMP h_copied
         jp SITE_LOCAL_GUNS
 t_drawn: TRAMP h_drawn

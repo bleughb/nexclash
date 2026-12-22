@@ -29,7 +29,8 @@ LOST, PODLOST, HELD, MID = S('local.lost'), S('local.pod.lost'), S('local.pod.he
 SHIPSWING, PODSWING, ANGLE, KEY = S('local.ship.swing'), S('local.pod.swing'), S('local.angle'), S('local.shield.key')
 SHOTS, GUNS, ENEMY, WAY = S('local.shot.records'), S('local.enemy.count'), S('local.enemy.records'), S('local.land.way')
 SHAPE, PLACE, TURN, SWINGS = S('local.shape.now'), S('local.ship.place'), S('local.shield.turn'), S('local.swings')
-PAGE_BANK, PAT_BANK = 16, 17                         # not-address: Next banks: pages 32 (hooks) and 34-35 (patterns)
+PAGE_BANK, PAT_BANK = 16, 17                         # not-address: Next banks: pages 32 (hooks), 33 (start-up), 34-35 (patterns)
+REGS = 0x3880                                        # not-address: the start-up's register block, on 0xFF bytes of the ROM's copy
 SLOT1 = 0x2000                                       # not-address: where the hook page is seen
 FREE_END = 0xC94A                                    # not-address: first byte of code after the hole of zeros
 TAIL = 0x5B0F                                        # not-address: the start-up tail: the byte before it is the game's (level)
@@ -192,12 +193,20 @@ class Patch:
     name = 'Thrust ship, pod, shield and shots -> hardware sprites over the unchanged screen (hook page at slot 1)'
     hook_page_data = b''
     uses_printer_buffer = False
+    keep_printer_buffer = True                       # NEXLOAD leaves its own bytes at 0x5B00-0x5BFF: the snapshot's go back
+    ram_slot1_after_alt = True                       # the register block is read from a RAM copy of the ROM's upper half ...
+    altrom = (SLOT1, SLOT1)                          # ... and alt ROM image 1 is Sinclair's with no byte of the build's; the
+    slot1 = (2 * PAGE_BANK + 1, REGS)                # first hook's way out (the first wipe, before play) puts the ROM back
     tail_addr = TAIL
 
     def __init__(self, prof=None, outline=True, cmap=None):
         h = (prof or load_profile())['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
-        self.tramp, self.page = bytes.fromhex(h['tramp']), bytes.fromhex(h['page'])
+        self.tramp, self.code = bytes.fromhex(h['tramp']), bytes.fromhex(h['page'])
+        from .build import rom48
+        self.page = bytes(rom48()[SLOT1:2 * SLOT1])  # what the start-up's page holds beside the register block
+        if any(b != 0xFF for b in self.page[REGS - SLOT1:REGS - SLOT1 + 20]):
+            raise ValueError('the register block would not sit on free bytes of the ROM')
         self.stub_extra, self.setup_call = bytes.fromhex(h['setup']), self.syms['setup']
         self.outline = outline
         self.cmap = cmap if cmap is not None else _load_map(rc.build_colours_path(COLOURS))
@@ -210,7 +219,7 @@ class Patch:
     def lines(self, m):
         """The lines the build gives the scroll of a state (the hooks' own table, and what pod and shield add)."""
         a = self.syms['times'] - SLOT1 + m[WAY]
-        return (self.page[a] | self.page[a + 1] << 8) + (130 if m[HELD] else 0) + (0 if m[KEY] else 60)
+        return (self.code[a] | self.code[a + 1] << 8) + (130 if m[HELD] else 0) + (0 if m[KEY] else 60)
 
     def apply(self, snap):
         if snap.is128:
@@ -225,7 +234,7 @@ class Patch:
         if bad:
             raise ValueError('not the Thrust dump: site %s holds %s, expected %s' % (bad[0][0], bad[0][2], bad[0][1]))
         self.pats = patterns(View.memory.__getitem__, self.outline, self.cmap)
-        self.extra_banks = {PAGE_BANK: self.page.ljust(n, b'\0'), PAT_BANK: self.pats.ljust(n, b'\0')}
+        self.extra_banks = {PAGE_BANK: self.code.ljust(SLOT1, b'\0') + self.page, PAT_BANK: self.pats.ljust(n, b'\0')}
         for a, old, new in self.sites:
             cur = bytes(ram[a - n:a - n + len(old)])
             if cur != old:
@@ -251,7 +260,7 @@ def recolour(nex, cmap):
     """A build of this engine with the colour map cmap: only the pattern bank changes."""
     banks = rc.banks(nex)
     p = Patch(cmap={})
-    if PAGE_BANK not in banks or PAT_BANK not in banks or bytes(banks[PAGE_BANK][:len(p.page)]) != p.page:
+    if PAGE_BANK not in banks or PAT_BANK not in banks or bytes(banks[PAGE_BANK][:len(p.code)]) != p.code:
         raise ValueError('not a Thrust sprite build of this version')
     ram = bytes(hwaddr.BANK_SIZE) + bytes(banks[5]) + bytes(banks[2]) + bytes(banks[0])
     outline = bytes(banks[PAT_BANK]).rstrip(b'\0') != patterns(ram.__getitem__, False, {}).rstrip(b'\0')
@@ -389,7 +398,7 @@ class Twin:
         self.sim = _rw_simulator()(self.mem, dict())
         self.R = self.sim.registers
         self.R[:] = list(regs)[:len(self.R)]
-        self.nx = Model(self.sim, patch.page.ljust(SLOT1, b'\0'))
+        self.nx = Model(self.sim, patch.code.ljust(SLOT1, b'\0'))
         self.setup(patterns(self.mem.__getitem__, patch.outline, patch.cmap))
 
     def setup(self, pats):
@@ -867,15 +876,15 @@ def unit_tests(patch, states, neg=True, cases=120):
 def _broken(patch, sym, new, off=0):
     q = copy.copy(patch)
     a = patch.syms[sym] + off - SLOT1
-    page = bytearray(patch.page)
-    page[a:a + len(new)] = new
-    q.page = bytes(page)
+    code = bytearray(patch.code)
+    code[a:a + len(new)] = new
+    q.code = bytes(code)
     return q
 
 
 def negative_patches(patch):
     """Broken builds the checks must catch: (what, build)."""
-    delta = patch.page[patch.syms['neg_r'] - SLOT1:].index(bytes((0xC6, 0x74))) + 1
+    delta = patch.code[patch.syms['neg_r'] - SLOT1:].index(bytes((0xC6, 0x74))) + 1
     unlit = _broken(patch, 'lit.neglit', b'\xF6\x07')                    # OR 7: every cell counts as lit
     return [('R not handed back', _broken(patch, 'neg_r', b'\x00', delta)),
             ('sprites left on the wiped screen', _broken(patch, 'neg_cl', b'\0\0\0')),
@@ -898,17 +907,20 @@ def _pc(z80):
 def build(z80, out, name, say=print):
     """The plain, the sprite and the options' builds with their boot checks. -> (ok, patch)"""
     from . import z80tonex as zt
+    from .build import rom48
     from .nextboot import check
     z80, md5 = str(z80), lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     path = lambda end: os.path.join(str(out), name + end)
-    conv = zt.convert(z80, path('.nex'), TAIL, True, quiet=True)
-    bad = check(path('.nex'), z80, None, (conv[1], conv[1] + len(conv[2])))
+    conv = zt.convert(z80, path('.nex'), TAIL, True, quiet=True, keep_printer_buffer=True)
+    bad = [x for n in (False, True) for x in check(path('.nex'), z80, None, (conv[1], conv[1] + len(conv[2])), nexload=n)]
     say('Plain     : %s  %s  boot %s' % (name + '.nex', md5(path('.nex')), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     ok = not bad
 
     def one(label, end, patch, note=''):
         zt.convert(z80, path(end), None, True, quiet=True, patch=patch)
-        b = tailplace.boot_check(path(end), z80, patch)
+        tail = (patch.tail_place['tail'], patch.tail_place['tail'] + patch.tail_place['length'])
+        other = bytes(b ^ 0xFF for b in rom48())     # not-address: a system ROM that differs in every byte
+        b = check(path(end), z80, patch, tail) + check(path(end), z80, patch, tail, nexload=True, sysrom=other)
         say('%-10s: %s  %s  boot %s%s' % (label, name + end, md5(path(end)), 'OK' if not b else 'MISMATCH %s' % str(b[:3])[:200], note))
         return not b
     first = Patch()
