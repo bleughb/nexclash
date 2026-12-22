@@ -1,7 +1,7 @@
 # phantomas (48K, flip-screen XOR platform explorer, Dinamic 1986)
 
 ## Next session
-Stage: A0 done; A1 (design) open. Inputs: Phantomas (1986)(Dinamic)(ES)(en).z80 (file to process, MD5 0d8fdbddccbaaee55f6301bb98e2ed6e); recording start snapshot rec_snapshot.z80; recording rec.rzx (sha256 3e92d3d8d582, 102678 frames). Start with: the XOR plotter 0xD0C1 and its 14 callers (Patch plan).
+Stage: A1 (design) done; B1 (build) open. Inputs: Phantomas (1986)(Dinamic)(ES)(en).z80 (file to process, MD5 0d8fdbddccbaaee55f6301bb98e2ed6e); recording start snapshot rec_snapshot.z80; recording rec.rzx (sha256 3e92d3d8d582, 102678 frames). Start with: the hooks and the attribute shadow (Patch plan).
 
 ## Snapshot and start (0b)
 48K, PC 0xC7F8 (title tune), IM 1, DI, SP 0x5F92, border 0; plain .nex boots in simulation, tail at 0x5CC0, printer buffer 0x5B00-0x5BFF holds the plotter parameters (keep_printer_buffer).
@@ -23,25 +23,60 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - observed: main loop 0xAE88 (1645 passes in frames 161-4999, about 3 frames a pass). Timing is its own code: a busy wait at 0xAEB6-0xAEC0 with a per-room value from the table at 0xFF80 (index 0x5B86), interrupts mostly off. Beam-chase wait 0x6E7C then copy at 0x7111.
 - observed: controls table 0xD63D: O, P (sideways, order not checked), Caps Shift, Z, ENTER (-> 0xB02D), Symbol Shift (aborts to 0xAE13). Menu at 0xD394: 6/7 change the control option (0xD63C, 1 keyboard), ENTER starts. CEBC uses the ROM calculator (RST 40): keep IY.
 - observed: XOR see-through: figures show scenery inverted inside them (84 of 112 draws over foreign ink).
+- observed (A1): 0xD0C1 takes A = 1 erase, 2 player or fixed piece, any other value draw; graphic word 0x5B04, x 0x5B06, y 0x5B07 (screen line 175 - y), width 0x5B08 and height 0x5B09 in cells; graphics are cell by cell, 8 bytes each, left to right, shifted at draw time. 37,157 plots in 14,000 frames, median 10,241 T, 2 x 2 to 3 x 3 cells for the walkers and up to 5 x 2 and 3 x 5 for the helicopter and rocket pieces.
+- observed (A1): with one list entry per (graphic, x, y, width, height), each plot toggling its entry, the list holds exactly the objects of 0x5B7C plus the player at every pass of 0xAE88 in rooms with objects (3,638 passes), up to three more for the rocket's pieces; nothing is left over. Life-bar plots (from 0xD0B1) are left out of the list.
+- observed (A1): attributes: 0xD1AC paints the box, 0xD1E6 paints the same box in a second map 0x5FD0-0x62CF (screen attribute + 0x7D0), 0xD1DB reads that map back when the player is drawn. Game logic reads the screen's own attributes: 0xCC65 and 0xCBDF-0xCC1C test bit 6 (bright = an object or a deadly cell), through the address from 0xCEAC. It also reads pixels (0xCC2B-0xCC3F and 0xCC4B floor and walls, 0xCDB0 and 0xCE4A switches).
+- observed (A1): attribute writers in 9,000 frames: 0xD1CE (the box painter), 0xD2AE, 0xD308, 0xD400, 0xD877 (room set-up and text), 0xBF53 (event flash), 0xCE73 and 0xCE9F (switches), ROM 0x0C08; 0xB858 (colour cycling) later in the recording.
+- observed (A1): a pass is 159,028 T median (p10 92,591, p90 223,888, min 69,538): number and size of the plots plus the per-room busy wait 0xAEBD. LD A,R stands at 0xFCB3 and did not run.
 - inferred: clash measure is low (3.1% of frames), so the gain is Next sprites with own colour plus the smoothness route.
 - unknown: the five unreached CALL sites (two attribute, three text); behaviour past frame 15000; whether collision reads screen pixels.
 
 ## Patch plan (STANDARD 4-5)
-- Routine 0xD0C1: figure plotter. Evidence: 0xD0FD XOR (HL) then 0xD0FE LD (HL),A.
-- Chosen: not yet (stage 1). Rejected: not yet (stage 1).
-- See-through effect: yes: the original XORs figures over scenery (survey line, candidate 0xCE1E); keep as an NXC option, default solid.
-- Player colour: not yet (stage 1)
+- Routine 0xD0C1: figure plotter. Evidence: 0xD0FE LD (HL),A
+- Routine 0xD1AC: attribute writer. Evidence: 0xD1CE LD (HL),A
+- Routine 0xD1F2: other. Evidence: 0xD1FB LDIR
+- Routine notes: 0xD0FE is preceded by 0xD0FD XOR (HL); 0xD1F2 copies the room's attributes to the second map 0x5FD0.
+- Route: sprites laid exactly over an unchanged XOR picture, with an attribute shadow. Nearest finished game: cauldron (the same two cards, 48K, one XOR plotter with many callers); then incredible_shrinking_fireman. Different here: figures sit at any pixel (shifted by the plotter), the logic reads attributes in two places only, and the object records give the colour.
+- Chosen: patch.xor-overlay-keep-ula (render.composition.xor true: 0xD0FD XOR (HL); logic reads pixels, so the picture must stay). Chosen: patch.attribute-shadow (render.paints_figure_attributes true: 0xD1CE LD (HL),A; screen.gameplay_reads_figure_attributes true: 0xCC65 LD A,(HL); mem.hook_page_slot_free true: slot 4 with interrupts on, any slot in a hook that holds them off). Chosen: patch.pace-limiter, patch.restore-speed, patch.preserve-r (hook library defaults). Rejected: patch.xor-shadow (logic reads figure pixels: 0xCC4B), patch.scratch-redirect (no back buffer), optimise.pattern-cache (at most 24 sprites, a picture is sent only when it changes).
+- Hooks:
+  - 0xD0C1 (F3 32 F1 D1): JP h_plot, every caller. The word at SP tells the caller: 0xD0B4 (life bar) passes through. An entry already in the list = an erase: the sprite stays until the same owner's next draw, or goes at the next 0xAE88 if none comes. A new entry = the sprite moves there as the plot starts. Then the plotter body runs at 28 MHz and the hook waits to its original time (table by width, height and x AND 7). Returns with the routine's own EI.
+  - 0xD1AC (E5 D5 ED 4B 08 5B): the box painter. Inside a figure's plot the values for 0x5800-0x5AFF go to the shadow only; the second map 0x5FD0 is written as now. Outside a figure's plot both get them.
+  - 0xCBB8 and 0xCC62 (CD AC CE): the address helper of the two readers: fetches the cell and the two after it from the shadow into three bytes of the free printer-buffer span 0x5B20-0x5B22 and returns HL there.
+  - 0xD1F2 (21 00 58): the room is set up: shadow = screen attributes, then the copy to 0x5FD0 from the shadow.
+  - 0xCE73, 0xCE9F, 0xBF53, 0xB852: small writers in play: the value goes to both.
+  - 0xD274 (21 21 40): the window is cleared: list empty, sprites off. The menu and text screens all come through it.
+- Default 1: met: player, walkers, birds, clouds that move, rocket and helicopter pieces: every caller of 0xD0C1 but the life bar.
+- Default 2: met: rooms, frame, life bar, text and the wall switches stay on the ULA.
+- Default 3: met: the game's draw order: objects in list order, the player in front.
+- Default 4: met: one fixed colour a figure: the player dark white, each object the ink of its own record. No screen cell is read.
+- Default 5: met: 0xD274 clears the sprites before every room, menu and text screen.
+- Player colour: dark white
+- Figure colours: game: objects of the list 0x5B7D: byte 15 of each record (0x5B13) is painted by 0xD15B, constant for the object's life
 - Player figure: frame 1876, 168,28-183,43: drawn from 0xCD8B by 0xCC7B, the routine the control keys reach
-- Figure outline: none: not yet judged (stage 1)
-- Figure mask: none
+- Attribute squares: none on the display: the objects' boxes go to the shadow, so a cloud or a tower keeps its colours when a bird crosses it.
+- Items: the wall switches (pixels by 0xCE12, one cell of colour by 0xCE73 / 0xCE9F) stay on the ULA: black paper, one ink cell that holds only the switch, so no square shows.
+- See-through effect: yes: the figures are XORed over the scenery (0xD0FD XOR (HL)), scenery shows inverted inside them; the default build is solid, the original's look is the NXC option `Original see-through`, off
+- Figure outline: shape: no mask exists (XOR); 1 pixel, up / down / left / right only, black; the menu line `No figure outlines` gives the build without it
+- Holes: a non-ink pixel enclosed by ink is black body; one joined to the outside is transparent (between the legs, rotor and frame of the helicopter, the rocket's struts).
+- Colours of the 2 x 2 to 3 x 3 cell graphics are one ink each; body gaps black.
+- Paint names: player_0..17 (0xABB8, 32 bytes each), then object_ADDR by graphic address and size, for example object_9000, object_90C0, object_9160, object_93A0, object_94C0, object_95E0, object_9660, object_8210, helicopter_73BC, rocket_77D4, rocket_784C, flame_78EC; scenery hook: scenery_map after 0xD1F2.
+- Sprites: each figure at its exact pixel, (width x 8 + 15) / 16 by (height x 8 + 15) / 16 sprites of 16 x 16, 4-bit: at most 24 for five 3 x 3 objects and the player; 48 pattern slots in two sets; 128 bytes a sprite sent only when the picture changes.
+- Pace plan: about 5 to 11 plots a pass at 10,241 T median. A plot's body at 28 MHz costs about 1,280 T of the original's time, the hook (list, at most 512 to 1,152 pattern bytes, attributes) an estimated 1,500 to 3,000 T, the wait gives back the rest. The busy wait 0xAEBD and the ROM calculator calls in 0xCEBC stay at the game's speed. The four attribute hooks are paid from the next plot's wait. Target 1.00, minimum 0.96.
+- Controls: Kempston is in the game's own menu (6 / 7 choose, ENTER starts): kept.
 - Pace start: 40-46:ENTER; 100-104:ENTER
 - Pace keys: Q,P
 - Pace pass: 0xAE88
-- Blitter evaluation: not used because no design yet (stage 1) (docs/DDMA.md).
+- Blitter evaluation: not used because the only block moved is sprite patterns of 128 bytes; CPU output at 28 MHz, a DMA send may be tried at B1 (docs/DDMA.md).
+- Not covered: the five open calls (three text, two attribute, no figure); rooms after frame 15,000 may hold graphics not listed.
+- Unconvertible: the life bar and the switches stay as the original.
+- Design asks: effects, see-through, unconvertible
 
 ## Lessons
 - [none: nothing was tried and failed beyond the counted steps; A0 is survey and reading only] failed: none
 - [none: the standard survey steps were enough at stage 0] worked: none
+
+- [card patch.xor-overlay-keep-ula] worked: counting the toggled (graphic, x, y, size) list against the game's own object count at every pass proved the pairing of draws and erases before any hook: 3,638 passes, no entry left over.
+- [local: the first look at A0 read the attribute painting as display only] failed: the attribute readers 0xCBDF-0xCC65 test the bright bit that the object painter sets, so dropping the paint would change deaths; found with `scan --range 0x5800-0x5AFF --writers`. Early sign: a second attribute map 0x5FD0 kept beside the screen's.
 
 ## Friction
 - reuse: [none: only the toolkit commands were used]
@@ -58,3 +93,4 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
+- 2026-12-22 stage A1 (design: XOR overlay with an attribute shadow).
