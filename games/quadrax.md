@@ -86,8 +86,14 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Verify: the whole recording in step, 12,273 frames, 3,768 passes, 263,588 figure pixels; negative controls 10 of 10.
 - Visible colour: every attribute byte equal after every pass; 19,305 cells under the sprites' figure pixels checked, 0 hold a figure colour; the original 0 (it never writes a colour for the explorers).
 
+- Look moment 1: frame 634, level 6. Before: explorer 1 on the teleport is green, explorer 2 beside the stone bright white. After: explorer 1 dark white, explorer 2 bright cyan, both whole, same place and pose; stones, teleports, lever and bricks unchanged.
+- Look moment 2: frame 934. Before: explorer 1 is yellow now. After: he keeps dark white, explorer 2 bright cyan; the room the same.
+- Look moment 3: frame 1234. Before: explorer 1 green again. After: both explorers keep their colours, whole, no pixel missing at the brick edges.
+- Look moment 4: frame 1534. Before: explorer 1 is yellow. After: dark white, no coloured cell round him, nothing left behind.
+- Looked at besides (the recording, original beside build): walking, pushing a stone, pulling a lever, climbing through a hatch, climbing a step, the teleport's sparks: same shapes in the same places, levers and hatches whole behind them.
+
 ## Pacing measurement
-- Hook after the rub-out: once a pass (0.31 a frame), about 1,150 T; the sprites are set at most LASTT T after the frame interrupt (the picture starts at 14,336 T; interrupts are off, so the distance is the rub-out's own length); the other three hooks run only when a level starts or ends.
+- Hook after the rub-out: once a pass (0.31 a frame), about 1,150 T; the sprites are set at most 7,293 T after the frame interrupt (the picture starts at 14,336 T; interrupts are off, so the distance is the rub-out's own length); the other three hooks run only when a level starts or ends.
 
 ## Lessons
 - [kb lesson.check-patch-sites-for-self-modification] failed: the design read the figure routine and missed that the byte 0xF9B2 is written with an instruction that blanks the picture: an explorer that blinks when chosen would have been shown steadily. Evidence: 0x932F-0x9350. Warning sign: an operand or opcode written into a drawing routine that the design does not explain; list them all at A1.
@@ -101,16 +107,16 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - [local: the clash measure of this game reads low] worked: counting the attributes under the figures' own boxes (six colours) showed the clash that the 1.9 % measure hides
 
 ## Friction
-- reuse: [none: no code written]
-- retries: [none: no attempt was lost to a toolkit mistake]
+- reuse: [doc] the engine follows the step-by-step replay of another library-figure game's engine (twin machine, port reads handed over); docs/ENGINE_CONTRACT.md does not show that shape, tools/templates/verify_contract.py only the per-site one
+- retries: [none: B1 and B2 passed the counted check at the first attempt]
 - environment: [none: no git or harness workaround was needed]
-- hand-rolled: [none: a scratch free-run key probe on nexclash.simrun, dropped]
-- scratch: [none: scratch scripts dropped]
+- hand-rolled: [tool nexclash/pacerun.py] a viewer that runs a key schedule and shows the screen at given frames, to find a level with moving things for the look (a password typed in the start keys); dropped
+- scratch: [none: scratch scripts dropped, the verifier holds what they proved]
 
 ## Technique use
 - patch.display-atomic-switch: used (both explorers in one burst after the game's own wait)
 - optimise.pattern-cache: rejected (chosen in the design; two pictures of 144 bytes sent every pass need no cache and no state)
-- patch.whole-altrom-image: used (hooks at 0x386E-0x3A1E; 0x3AFF and 0x3B00 stay 0xFF)
+- patch.whole-altrom-image: used (hooks at 0x386E-0x3A21; 0x3AFF and 0x3B00 stay 0xFF)
 
 ## Lesson use
 - lesson.nop-stores-keep-timing: used
