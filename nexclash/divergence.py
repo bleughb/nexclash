@@ -71,6 +71,7 @@ NAMES = {0: 'A', 1: 'F', 2: 'B', 3: 'C', 4: 'D', 5: 'E', 6: 'H', 7: 'L', 8: 'IXh
 JUMPS = frozenset([0xC3, 0xCD] + list(range(0xC2, 0x100, 8)) + list(range(0xC4, 0x100, 8)))    # JP nn, CALL nn, JP / CALL cc,nn
 BLOCK_MOVES = (0xA0, 0xA8, 0xB0, 0xB8)    # LDI LDD LDIR LDDR (after ED)
 DEAD_STACK = 128             # bytes below SP not compared: dead stack, where hooks push and pop
+OPEN_FRAMES = 300            # frames of the build a hook call may stay open over passes (a view drawn in one call): then unknown
 STALL = 100                   # frames over the original's window (and 4 x it) before the build is said not to reach the pass
 OWN_KEY = "- Build's own bytes:"    # the notes line that declares a range (declared())
 SCREEN_KEY = '- Screen compared:'    # the notes line that has the screen compared too (screen_too())
@@ -237,12 +238,13 @@ class Watch:
 class Point(tuple):
     """Where the replay takes an interrupt: (pc, hits). lost: when the build took it inside a hook call (None: outside), [the
     instruction fetches of the interrupt routine, whether the hook had read R before it, whether R lost them: the hook wrote R
-    after it from what it had read before]."""
-    lost = None
+    after it from what it had read before].
+    alt: the same place in the game code the hook had called, when this point is only the call's return."""
+    lost = alt = None
 
-    def __new__(cls, key, lost=None):
+    def __new__(cls, key, lost=None, alt=None):
         p = super().__new__(cls, key)
-        p.lost = lost
+        p.lost, p.alt = lost, alt
         return p
 
 
@@ -258,6 +260,7 @@ class Trace:
         self.pc, self.hook, self.block, self.last, self.own = 0, None, False, None, None
         self.deferred, self.approx, self.approx_why = [], None, None
         self.mark, self.timed = None, []             # replay: entry seen; markers open
+        self.open = False                            # at the pass: a hook call is in progress
         self.returns = set()                         # where interrupts inside a hook call pushed their return address: a hook's
 
     def count(self, pc):
@@ -364,9 +367,10 @@ class Machine:
         return self.cyc
 
     # --- running ---
-    def go(self, at, limit, trace=None):
+    def go(self, at, limit, trace=None, passes=1):
         """Run until PC == at (at least one instruction first) with the game's own page at its slot (pacerun.game_page: a
-        hook page's code at the same address is no pass) or frame `limit`. -> True at the pass, False (limit)."""
+        hook page's code at the same address is no pass) or frame `limit`. -> True at the pass (the
+        `passes`th one), False (limit)."""
         R, mem, ops, nr = self.R, self.mem, self.ops, self.nr
         self.trace, rp, n = trace, (trace.replay if trace is not None else None), 0
         w = self.watch
@@ -426,13 +430,17 @@ class Machine:
                             key = (pc, trace.count(pc))
                             if all(f[4] for f in frames):       # else the original's interrupt comes elsewhere: other registers
                                 trace.exits[key] = (n + 1, [R[i] for i in REGS], inside[0])
-                            trace.ints += [Point(key, w) for w in trace.deferred]     # interrupts taken inside the call: the original gets them here
+                            trace.ints += [Point(key, *w) for w in trace.deferred]    # interrupts taken inside the call: the original gets them here
                             for mk in trace.timed:
                                 mk[3] = key             # ... or at the latest here
                             trace.deferred, trace.timed, inside = [], [], None
                             r_read, taken = False, []
                 if pc == at and n and self.own(pc):
-                    return True
+                    passes -= 1
+                    if not passes:
+                        if trace is not None:           # a hook call still open: its return address is below the entry's stack
+                            trace.open = any(c is not None and c[1] > R[12] for c in [inside] + [f[5][0] for f in frames])
+                        return True
                 n += 1
                 if trace is not None:
                     trace.n = n
@@ -482,7 +490,7 @@ class Machine:
                             lost = None
                             if inside is not None and ran and sp_was >= inside[1] and not self.hook(nxt):
                                 key = (nxt, trace.count(nxt))      # right after the hook's last jump: the call is over
-                                trace.ints += [Point(key, x) for x in trace.deferred]
+                                trace.ints += [Point(key, *x) for x in trace.deferred]
                                 for mk in trace.timed:
                                     mk[3] = key
                                 trace.deferred, trace.timed, inside, ran = [], [], None, False
@@ -490,15 +498,16 @@ class Machine:
                             if inside is not None:
                                 lost = [0, r_read, False]
                                 taken.append(lost)
+                            alt = None if ran or inside is None else (nxt, trace.count(nxt))      # in game code the hook called
                             exact = lent and not ran or inside is not None and inside[5] == n
                             if lent and not ran:     # in the game's own routine the hook runs: the original has this very place
                                 trace.ints.append(Point((nxt, trace.count(nxt)), lost))
                             elif inside is None:
                                 trace.ints.append((nxt, trace.count(nxt)))
                             elif inside[5] == n:        # nothing of the hook has run: the original takes it after the same jump
-                                trace.ints.append(['T', (inside[0], inside[3]), 1, None, lost])
+                                trace.ints.append(['T', (inside[0], inside[3]), 1, None, lost, None])
                             elif inside[0] >= GAME:     # the hook's site: the original takes it as many T after the site
-                                mk = ['T', (inside[0], inside[3]), (start - inside[4]) // 8, None, lost]
+                                mk = ['T', (inside[0], inside[3]), (start - inside[4]) // 8, None, lost, alt]
                                 trace.ints.append(mk)
                                 trace.timed.append(mk)
                                 if trace.approx is None:        # mapped by T, not proven: a fault after it is reported unknown
@@ -506,7 +515,7 @@ class Machine:
                                     trace.approx_why = ('an interrupt was taken inside a hook call (hook 0x%04X): the original '
                                                         'gets it as many T after the site, at most at the return' % inside[0])
                             else:                       # inside a hook call: no address of the original's matches it
-                                trace.deferred.append(lost)
+                                trace.deferred.append((lost, alt))
                                 if trace.approx is None:
                                     trace.approx = n
                                     trace.approx_why = ('an interrupt was taken inside a hook call (hook 0x%04X): the original '
@@ -590,13 +599,13 @@ class Tap:
         self.sim.set_tracer(self.ports)
 
 
-def traced(m, at, limit, replay=None, own=None):
+def traced(m, at, limit, replay=None, own=None, passes=1):
     """own: the build's own bytes, grown by the game's block moves of them (the build's traced window only)."""
     t = Trace(replay)
     t.own, t.code = own, m.build_code if own is not None else set()
     tap = Tap(m, t)
     try:
-        ok = m.go(at, limit, t)
+        ok = m.go(at, limit, t, passes)
     finally:
         tap.undo()
     return ok, t
@@ -650,33 +659,50 @@ def where(a, own, cm):
     return None
 
 
-def classify(rm, cm, so, sc, at, limit, own, c_final):
+def _lost(i):
+    """The `lost` of a replay's interrupt (Point), or a harmless one."""
+    return (i[4] if type(i) is list else getattr(i, 'lost', None)) or (0, 0, False)
+
+
+def _alt(i):
+    """The interrupt's exact place in game code the hook had called, None: it has none."""
+    return i[5] if type(i) is list else getattr(i, 'alt', None)
+
+
+def classify(rm, cm, so, sc, at, limit, own, c_final, passes=1):
     """The class of a divergence found at a pass: rm a spare original machine, so / sc the synced window start states of the
-    original and the build. -> dict(cls, why, evidence...)."""
+    original and the build, `passes` passes before. -> dict(cls, why, evidence...); cls None: a hook call is open at the pass, so
+    it is no place to compare the two."""
     cm.restore(sc)
-    ok, tc = traced(cm, at, limit, own=own)
+    ok, tc = traced(cm, at, limit, own=own, passes=passes)
     same = ok and cm.view() == c_final[0] and regs_of(cm) == c_final[1]
     c_regs, c_view = regs_of(cm), cm.view()
     out = {'ints_build': len(tc.ints)}
     if not same:
         return dict(out, cls=UNKNOWN, why='the traced re-run of the build\'s window did not end where the run did')
-    rm.restore(so)
-    rp = {'ints': list(tc.ints), 'ports': list(tc.ports), 'exits': set(tc.exits), 'limit': 50 * tc.n + 1_000_000}
-    ok_r, tr = traced(rm, at, limit, rp)
-    first, regs = state_diff(rm, cm, own) if ok_r else (None, None)
-    if ok_r and first is None and not regs and not rp['ints']:
-        out['_tc'] = tc
-        return dict(out, cls=TIMING, why='a same-content replay of the original with the build\'s interrupt points and inputs '
-                    'ends in the build\'s state: only time differed')
-    if any((i[4] if type(i) is list else getattr(i, 'lost', None) or (0, 0, False))[2] for i in tc.ints):
-        # once more, R as the hooks leave it: the fetches of an interrupt between a hook's read of R and its write of R are not in it
+    if tc.open:
+        return dict(out, cls=None)
+    # The proof is a replay that ends in the build's state; where it takes an interrupt that came inside a hook call only helps to
+    # find it. Tried in turn: by T from the call's site; R as the hooks leave it (the fetches of an interrupt between a hook's read of
+    # R and its write of R are not in it); an interrupt in game code the hook had CALLed at the same instruction; both
+    first_try = None
+    for hold, exact in ((False, False), (True, False), (False, True), (True, True)):
+        if hold and not any(_lost(i)[2] for i in tc.ints) or exact and not any(_alt(i) for i in tc.ints):
+            continue
+        ints = [Point(_alt(i), _lost(i)) if exact and _alt(i) else list(i) if type(i) is list else i for i in tc.ints]
         rm.restore(so)
-        rp2 = {'ints': list(tc.ints), 'ports': list(tc.ports), 'exits': set(tc.exits), 'limit': rp['limit'], 'hold_r': True}
-        if traced(rm, at, limit, rp2)[0] and state_diff(rm, cm, own) == (None, []) and not rp2['ints']:
+        rp = {'ints': ints, 'ports': list(tc.ports), 'exits': set(tc.exits), 'limit': 50 * tc.n + 1_000_000, 'hold_r': hold}
+        ok_r, tr = traced(rm, at, limit, rp, passes=passes)
+        first, regs = state_diff(rm, cm, own) if ok_r else (None, None)
+        if ok_r and first is None and not regs and not rp['ints']:
             out['_tc'] = tc
-            return dict(out, cls=TIMING, held_r=True, why='a same-content replay of the original with the build\'s interrupt points and '
-                        'inputs ends in the build\'s state, R counted without the interrupts taken between a hook\'s read and '
-                        'its write of R (the hook gives R back as if none had come): only time differed')
+            if hold:
+                out['held_r'] = True
+            return dict(out, cls=TIMING, why='a same-content replay of the original with the build\'s interrupt points and inputs ends '
+                        'in the build\'s state%s: only time differed' % (', R counted without the interrupts taken between a hook\'s read '
+                                                                         'and its write of R (the hook gives R back as if none had come)' if hold else ''))
+        first_try = first_try or (ok_r, tr, first, regs, rp)
+    ok_r, tr, first, regs, rp = first_try                    # the evidence is the plain replay's
     ev = []                                                   # (conv instruction index, what, class)
     for key, (n, regs_c, hook) in sorted(tc.exits.items(), key=lambda kv: kv[1][0]):
         got = tr.exits.get(key)
@@ -741,11 +767,11 @@ def classify(rm, cm, so, sc, at, limit, own, c_final):
     return dict(out, cls=UNKNOWN, why=ev[0][1] if ev else 'the replay differs and no first cause was found', evidence=evidence)
 
 
-def timing_root(om, so, at, limit, first, regs, tc):
+def timing_root(om, so, at, limit, first, regs, tc, passes=1):
     """A short description of a timing divergence's root for the notes: the original's own window traced, against the
     build's (tc)."""
     om.restore(so)
-    ok, to = traced(om, at, limit)
+    ok, to = traced(om, at, limit, passes=passes)
     w = tc.writer.get(first) if first is not None else None
     what = ('byte 0x%04X' % first) if first is not None else 'registers ' + '/'.join(regs or ())
     s = '%s; interrupts in the window: original %d, build %d' % (what, len(to.ints), len(tc.ints))
@@ -780,7 +806,7 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
     same0 = {a for a in own if ov0[a - GAME] == cv0[a - GAME]}     # gap bytes equal at boot: only a game write ends them
     first, regs = state_diff(om, cm, own)
     res = {'passes': 0, 'divergences': [], 'win_o': 0, 'win_c': 0, 'own': len(own), 'start_regs': regs, 'frames': frames,
-           'first': None, 'declared': list(ranges), 'screen': screen}
+           'first': None, 'declared': list(ranges), 'screen': screen, 'joined': 0}
     if first is not None or regs:
         resync(om, cm, own)
         res['divergences'].append({'pass': 0, 'frame': 0, 'cls': UNKNOWN if regs else TIMING,
@@ -796,16 +822,20 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
                     told.add(key)
                     res['divergences'].append(dict(d, cls=FAULT, why=why))
     end = None                                     # the original's frame the window ends at, known from the first pass
-    while end is None or om.frame < end:
-        so, sc = om.save(), cm.save()
-        own_s, code_s = set(own), set(cm.build_code)    # the build's bytes at the window start (a traced re-run starts there)
-        t_o, t_c = om.time(), cm.time()
-        if not om.go(at, (om.frame + pacerun.LEAD_CAP if end is None else end) + 1):
+    since = None          # a hook call was open at the last pass: [the window's start, passes since, passes to try next, that pass]
+    while end is None or om.frame < end or since is not None:
+        if since is None:
+            so, sc = om.save(), cm.save()
+            own_s, code_s = set(own), set(cm.build_code)    # the build's bytes at the window start (a traced re-run starts there)
+            k = 0
+        k += 1
+        t_o, t_c, o_frame = om.time(), cm.time(), om.frame
+        if not om.go(at, om.frame + pacerun.LEAD_CAP + 1 if end is None else max(end, om.frame + STALL if since else 0) + 1):
             break
         lead, end = end is None, om.frame + frames if end is None else end
         if lead:
             res['first'] = om.frame
-        win = om.frame - so[4]
+        win = om.frame - o_frame
         ok = cm.go(at, cm.frame + max(4 * win, win + STALL))
         res['passes'] += 1
         if progress and res['passes'] % 100 == 0:
@@ -818,6 +848,7 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
         if not ok:
             res['divergences'].append(dict(d, cls=UNKNOWN, why='the build did not reach the pass within %d frames of the '
                                            'original\'s %d' % (max(4 * win, win + STALL), win)))
+            since = None
             resync(om, cm, own)
             continue
         if cm.ports.dma:
@@ -828,6 +859,10 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
             res['win_c'] += cm.time() - t_c
         first, regs = state_diff(om, cm, own, prune=same0)
         if first is None and not regs:
+            since = None
+            continue
+        if since is not None and k < since[0] and cm.frame - sc[4] <= OPEN_FRAMES and cm.R[12] != om.R[12]:
+            res['joined'] += 1                      # looked at again after half as many passes more, or when the stacks agree
             continue
         c_final = (cm.view(), regs_of(cm), cm.save())
         o_final = om.save()
@@ -835,19 +870,30 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
         own.update(own_s)
         cm.build_code.clear()
         cm.build_code.update(code_s)
-        got = classify(rm, cm, so, sc, at, cm.frame + max(4 * win, win + STALL), own, c_final)
+        got = classify(rm, cm, so, sc, at, cm.frame + max(4 * win, win + STALL), own, c_final, k)
         tc = got.pop('_tc', None)
         cm.restore(c_final[2])
         state_diff(om, cm, own, prune=same0)
+        if got['cls'] is None:                      # inside a hook call: its return address is on the stack; the next pass outside one
+            if cm.frame - sc[4] <= OPEN_FRAMES:
+                since = [k + max(1, k // 2), res['passes'], om.frame]
+                res['joined'] += 1
+                continue
+            got.update(cls=UNKNOWN, why='a hook call stayed open for %d frames (%d passes): nothing was compared in it' % (cm.frame - sc[4], k))
+        since = None
         d.update(got, byte=None if first is None else '0x%04X' % first, registers=regs)
         key = first if first is not None else tuple(regs)
         roots[key] = roots.get(key, 0) + 1
         if got['cls'] == TIMING and roots[key] == 1 and len([x for x in res['divergences'] if x.get('root')]) < root_notes:
-            d['root'] = timing_root(om, so, at, end + 1, first, regs, tc)
+            d['root'] = timing_root(om, so, at, end + 1, first, regs, tc, k)
             om.restore(o_final)
         res['divergences'].append(d)
         resync(om, cm, own)
-    watched({'pass': res['passes'], 'frame': om.frame, 'frame_build': cm.frame})
+    d = {'pass': res['passes'], 'frame': om.frame, 'frame_build': cm.frame}
+    watched(d)
+    if since is not None:
+        res['divergences'].append(dict(d, cls=UNKNOWN, why='a hook call was open from pass %d (frame %d) to the end: nothing was compared '
+                                       'after it' % tuple(since[1:])))
     res['recur'] = sorted(((n, k) for k, n in roots.items()), key=lambda x: -x[0])[:5]
     res['ratio'] = res['win_o'] / res['win_c'] if res['win_c'] else None
     cls = [d['cls'] for d in res['divergences']]
@@ -871,6 +917,8 @@ def lines(res, horizon=None):
                % (res['passes'], res['frames_o'] - first, ' from its first pass (frame %d)' % first if first else '', len(ds), ''.join(', %s %d' % kv for kv in sorted(by.items())), res['own']))
     if res.get('screen'):
         out.append('  the screen and the attributes are compared as well (the notes\' `%s` line)' % SCREEN_KEY)
+    if res.get('joined'):
+        out.append('  %d passes inside a hook call: compared at the next pass outside one' % res['joined'])
     for r in res.get('declared') or ():
         used = '; '.join('%s %d times by %s' % (word, sum(r.seen[k].values()), ', '.join('0x%04X' % pc for pc in sorted(r.seen[k])[:12]) +
                          (' and %d more' % (len(r.seen[k]) - 12) if len(r.seen[k]) > 12 else '') or 'no code')
@@ -1146,6 +1194,32 @@ def selfcheck():
         if res['verdict'] not in want or res['passes'] < 4 or held and not got or screen != ('compared as well' in '\n'.join(lines(res))):
             bad.append('divergence selfcheck %s: %s after %d passes, want %s (%s)' % (name, res['verdict'], res['passes'], want, [
                 (d['cls'], d['why'][:200]) for d in res['divergences'] if d['cls'] != TIMING][:2] or got))
+    # an interrupt in the game's routine a hook CALLs, late (pre: the hook waits first): its place there counts, not its time
+    for name, kw, want in (('', {}, ('PASS',)), (', a register lost', {'clobber': True}, ('FAULT', 'PARK'))):
+        om, cm, rm = _pair(slow=1, borrow='call', pre=1, **kw)
+        cm.cyc = FRAME_C - 8 * 5000
+        res = check(om, cm, 0x8000, 3, spare=rm)
+        if res['verdict'] not in want or not res['divergences']:
+            bad.append('divergence selfcheck an interrupt in a routine the hook calls%s: %s, want %s' % (name, res['verdict'], want))
+    # the pass is in the interrupt routine and comes while a hook's call runs (a routine longer than a frame): no compare there, but
+    # at the next pass outside; a fault inside such a call is still no pass, and a call that never ends is said
+    for name, kw, want in (('', {'borrow': 'call', 'slow': 24}, ('PASS',)), (' (a jump with its own return)', {'borrow': True, 'slow': 24}, ('PASS',)),
+                           (' (the hook\'s own wait)', {'long': 24}, ('PASS',)),
+                           (', a register lost', {'borrow': 'call', 'slow': 24, 'clobber': True}, ('FAULT', 'PARK')),
+                           (', a stray write', {'borrow': True, 'slow': 24, 'stray': True}, ('FAULT', 'PARK')),
+                           (', open for too long', {'borrow': 'call', 'slow': 60}, ('PARK',))):
+        global OPEN_FRAMES
+        om, cm, rm = _pair(**kw)
+        cap, OPEN_FRAMES = OPEN_FRAMES, 1 if 'too long' in name else OPEN_FRAMES
+        try:
+            res = check(om, cm, 0x9191, 5, spare=rm)
+        finally:
+            OPEN_FRAMES = cap
+        why = [d['why'] for d in res['divergences'] if d['cls'] != TIMING]
+        if res['verdict'] not in want or not res['joined'] or 'inside a hook call' not in '\n'.join(lines(res)) \
+                or 'too long' in name and not any('stayed open' in x for x in why):
+            bad.append('divergence selfcheck a pass inside a hook call%s: %s, want %s, %d joined (%s)' % (
+                name, res['verdict'], want, res['joined'], [x[:200] for x in why][:2]))
     # the interrupt routine has a hook of its own that ends with a RET, and it comes while the game's routine runs inside another
     # hook's call (cyc: the build's frame ends in that routine): that call is not over; what either hook loses is still found
     for borrow in ('call', True):
@@ -1166,7 +1240,7 @@ def selfcheck():
                                     ('the same, a register lost', 0x8200, 5 * 64, {'clobber': True}, 'FAULT')):
         om, cm, rm = _pair(**kw)
         cm.cyc = cyc
-        res = check(om, cm, at, 3, spare=rm)
+        res = check(om, cm, at, 3 if at == 0x8000 else 1, spare=rm)
         if res['verdict'] != want or not res['divergences']:
             bad.append('divergence selfcheck %s: %s, want %s (%s)' % (name, res['verdict'], want, [
                 (d['cls'], d['why'][:200], (d.get('evidence') or {}).get('unused_interrupt_points')) for d in res['divergences'] if d['cls'] != TIMING][:1]))
