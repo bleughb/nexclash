@@ -36,7 +36,7 @@ PLAIN, MIRROR, SMALL, SMALLM = (S(n) for n in ('plotter.entry', 'local.plotter.m
 PAGE8K = 8192                   # not-address
 ROM_ORG, WINDOW, SETUP_ORG = 0x3880, 0xA000, 0xD000     # not-address: the alt ROM hooks, slot 5, the loader stub's setup
 ALT_PAGE, HPAGE, PATPAGE, SLOT5 = 24, 25, 22, 5         # 8K pages: alt ROM image, hook page, patterns; the game's slot 5
-BIGT, INFO, SMALLT = 0x400, 0x500, 0x600                # not-address: the hook page's tables
+BIGT, INFO, SMALLT = 0x400, 0x500, 0x700                # not-address: the hook page's tables
 STACK_SPAN = 64                 # not-address: bytes under the stack top that hold dead return addresses at a pass
 # site: (hook, first byte of the patched instruction, wide picture, mirrored)
 DRAWS = {S('local.player.mirrored'): ('e_mirror', 0xC2, True, True), S('local.player.plain'): ('e_plain', 0xC3, True, False),
@@ -45,7 +45,7 @@ DRAWS = {S('local.player.mirrored'): ('e_mirror', 0xC2, True, True), S('local.pl
          S('local.drop.draw'): ('e_small', 0xC4, False, False), S('local.oil.draw'): ('e_small', 0xCD, False, False)}
 OTHERS = {TOP: ('e_top', 0xC3), COPY: ('e_copy', 0xC3), END: ('e_end', 0xC3)}
 INTERIORS = tuple(a + k for a in tuple(DRAWS) + tuple(OTHERS) for k in (1, 2))
-CMP = hooklib.CMP
+CMP = hooklib.CMP_R             # R too: the hooks give it back
 F = hooklib.F
 INK, INSIDE, RING = 1, 2, 3     # the pattern values
 
@@ -55,11 +55,14 @@ RECS.update({OIL + 9 * n: ('OIL', 2 + 2 * n, 2) for n in range(8)})
 RECS[OIL + 72] = ('DROP', 18, 2)
 RECS.update({ARABS + 11 * n: ('ARAB', 30 + 8 * n, 8) for n in range(3)})
 FRONT = sorted(RECS, key=lambda r: RECS[r][1])
-# the pictures: numbers in the pointer table (player, Arabs) and addresses (8 pixels wide), from the whole recording
-PLAYER_PICS = (93, 111, 113, 140, 142, 144, 146, 148, 150, 152)
+# the pictures: numbers in the pointer table (player, Arabs) and addresses (8 pixels wide), from the whole recording and, for the
+# player's death (83 to 89, then the Arabs' puff 77, 79, 81, 91), which the recording never shows, from the game run alone
+PLAYER_PICS = (83, 85, 87, 89, 93, 111, 113, 140, 142, 144, 146, 148, 150, 152)
 ARAB_PICS = (67, 69, 71, 73, 75, 77, 79, 81, 91, 103, 105, 107, 109, 115, 117, 119, 121, 123, 125, 127, 129, 131, 133)
 CAN_PIC, CAN_LEVELS = S('local.pictures.small') + 173, 6       # the game changes the can's picture as it fills (0 to 5)
 SMALL_PICS = tuple(S('local.pictures.small') + n for n in (0, 5, 312, 322, 325, 328, 332, 337, 343, 350, 357, 364, 377, 390, 405, 414, 423, 433))
+KEY = {n: 'PLAYER' for n in PLAYER_PICS}
+KEY.update({n: 'ARAB' for n in ARAB_PICS})
 NSPR = 54
 
 # The sprite colours (RRRGGGBB), one fixed colour a figure type: change them here. The can alone has two: the game's own
@@ -160,11 +163,13 @@ def check(vals):
     return n
 
 
-def pattern(k, w, v, cmap=None):
-    """Pattern values -> 4-bit 16 x 16 patterns, row by row: 1 x 1 (8-pixel pictures), 1 x 2 or 2 x 2; the picture's pixel (0, 0)
-    is at (1, 1). cmap: a colour map (docs/COLOURS.md): key NAME:picture:line,byte of the field, 8 values (0: as made), 4th
+def pattern(k, v, cmap=None):
+    """Pattern values -> 4-bit 16 x 16 patterns, row by row: 1 x 1 (8-pixel pictures), 1 x 2 or 2 x 2; its ink's left edge and
+    the picture's top line are at (1, 1). cmap: a colour map (docs/COLOURS.md): key NAME:picture:line,byte of the field, 8 values (0: as made), 4th
     item: a mask of pixels painted see-through."""
-    cols, rows = columns(k, w), 1 if k[0] in ('SMALL', 'CAN') else 2
+    cw = spread(k, v)[1]
+    cols, rows = columns(cw), 1 if k[0] in ('SMALL', 'CAN') else 2
+    v = {(x - spread(k, v)[0], y): n for (x, y), n in v.items()}
     f = [[v.get((x - 1, y - 1), 0) for x in range(16 * cols)] for y in range(16 * rows)]
     if len([p for p in v if p[0] + 1 >= 16 * cols or p[1] + 1 >= 16 * rows]):
         raise ValueError('picture %s does not fit its patterns' % (k,))
@@ -188,7 +193,15 @@ def pattern(k, w, v, cmap=None):
     return bytes(out)
 
 
-def columns(k, w):
+def spread(k, v):
+    """(first column, width) of the ink of a picture's values; an 8-pixel picture whole; an empty picture one column."""
+    xs = [x for (x, y), n in v.items() if n == INK]
+    if k[0] in ('SMALL', 'CAN'):
+        return 0, 8
+    return (min(xs), max(xs) - min(xs) + 1) if xs else (0, 1)
+
+
+def columns(w):
     return 1 if w + 2 <= 16 else 2
 
 
@@ -200,14 +213,16 @@ def make(m, cmap=None, outline=True, notes=None):
     big, info, small = bytearray(b'\xFF' * 256), bytearray(), bytearray()
     for k, (a, h, w, ink) in pics.items():
         n = first[k] = len(pats) // 128
-        pats += pattern(k, w, values(ink, body[k].body, outline), cmap)
+        v = values(ink, body[k].body, outline)
+        pats += pattern(k, v, cmap)
+        x0, cw = spread(k, v) if k[0] not in ('SMALL', 'CAN') else (0, w)
         if k[0] == 'CAN' and k[1]:
             pass                                # its patterns follow the empty can's
         elif k[0] in ('SMALL', 'CAN'):
-            small += a.to_bytes(2, 'little') + bytes([n, h, w, 0])
+            small += a.to_bytes(2, 'little') + bytes([n, h, w, 0, 0, 0])
         else:
-            big[k[1]] = len(info) // 4
-            info += bytes([n, columns(k, w), h, w])
+            big[k[1]] = len(info) // 8
+            info += bytes([n, columns(cw), h, cw, x0, w - x0 - cw, 0, 0])
     if len(pats) > 2 * PAGE8K or len(info) > SMALLT - INFO:
         raise ValueError('too many pictures')
     return pats + bytes(2 * PAGE8K - len(pats)), {BIGT: bytes(big), INFO: bytes(info), SMALLT: bytes(small) + bytes(2)}, first
@@ -523,7 +538,7 @@ class Model:
         if wide:
             k = m[ix + 1]
             a = _w(m, PTRS + k)
-            h, w, ink, v = self.shape(m, name, k, a, True)
+            h, w, ink, v = self.shape(m, KEY.get(k, '?'), k, a, True)
         else:
             a = _w(m, ix + 1)
             h, w, ink, v = self.shape(m, *(('CAN', m[ix]) if a == CAN_PIC else ('SMALL', a)), a, False)
@@ -534,10 +549,11 @@ class Model:
         inks = {(x + turn(c) & 255, top + r) for c, r in ink}
         if v is None:
             return x, top, w, h, inks, None
+        end = max([turn(c) for c, _ in ink] or [0]) + 1 if wide else w     # the hook looks at the ink's own width
         sp = {}
         for (c, r), n in v.items():
             q = x + turn(c)
-            for q in (q, q - 256) if x + w > 256 else (q,):
+            for q in (q, q - 256) if x + end > 256 else (q,):
                 if 0 <= q < 256 and 0 <= top + r < 192:
                     sp[q, top + r] = base + n
         return x, top, w, h, inks, sp
@@ -549,12 +565,6 @@ def _addr(x, y):
 
 def _bit(m, x, y):
     return m[_addr(x, y)] >> (7 - (x & 7)) & 1
-
-
-# registers the game loads again before it reads them (lockstep() runs the game on with the hooks' values in them): after a draw
-# every caller tests A first and never looks at C; the top of the loop goes on with LD BC / IN A,(C) / AND and routines that
-# load IX and work from the record; the copy goes on with LD HL / LD BC / LDIR; the drive with LD (nn),HL / LD BC / LD HL / LD A / LD DE
-DEAD = {'draw': (F, 3), 'top': (0, F, 2, 3, 4, 5, 6, 7), 'copy': (F, 2, 3, 6, 7), 'end': (0, F, 2, 3, 4, 5)}
 
 
 # ---- one event -------------------------------------------------------------------------------------------------------------
@@ -574,7 +584,7 @@ def event(rig, pc, mem, R, c, speed=None, at=None):
     if not ok1 or not ok2:
         return ['%s: no return (%s %s)' % (kind, ok1, ok2)]
     ro, rp = so.registers, sp.registers
-    fl = ['%s: register %d %02X/%02X' % (kind, i, ro[i], rp[i]) for i in CMP if ro[i] != rp[i] and i not in DEAD[kind]]
+    fl = ['%s: register %d %02X/%02X' % (kind, i, ro[i], rp[i]) for i in CMP if ro[i] != rp[i]]
     if ro[24] != rp[24]:
         fl.append('%s: ends at %04X/%04X' % (kind, ro[24], rp[24]))
     nm = rig.nm
@@ -609,7 +619,7 @@ def event(rig, pc, mem, R, c, speed=None, at=None):
 
 def known(rig, mem, R, pc):
     ix, wide = R[8] << 8 | R[9], DRAWS[pc][2]
-    k = (RECS.get(ix, ('?',))[0], mem[ix + 1]) if wide else ('SMALL', _w(mem, ix + 1))
+    k = (KEY.get(mem[ix + 1], '?'), mem[ix + 1]) if wide else ('SMALL', _w(mem, ix + 1))
     if k[1] == CAN_PIC and not wide:
         k = 'CAN', mem[ix]
     return ix in RECS and k in rig.patch.first
@@ -735,9 +745,12 @@ def lockstep(patch, rzx_path, stop, progress=None):
     nm.bind(sim)
     model = setup.model
     skipped = {a + k for a, new in patch.jumps for k in range(3)} | set(range(STACK - STACK_SPAN, STACK))
+    # the fetches of the game's own instructions where the copy has others: a store and the load before it in the other order,
+    # and a load of two for a store of one
+    colour, swap = patch.syms['p_colour'], patch.syms['p_swap']
     lo_copy = patch.syms['p_small']             # the plotter copies: from here to the end of the hooks in the alt ROM
     hi_copy = ROM_ORG + len(patch.rom_code)
-    st = {'pass': 0, 'live': {}, 'shot': None}
+    st = {'pass': 0, 'live': {}, 'shot': None, 'drawn': set(), 'late': []}
 
     def at_top():
         i = st['pass']
@@ -761,7 +774,8 @@ def lockstep(patch, rzx_path, stop, progress=None):
     def picture(i, o, now):
         if not st['live']:
             return
-        boxes, own = {}, set()
+        boxes, own = {}, set().union(*st['late'])
+        c['figures erased after their draw'] += len(st['late'])
         for ix in FRONT:
             f = st['live'].get(ix)
             if f:
@@ -824,10 +838,15 @@ def lockstep(patch, rzx_path, stop, progress=None):
                     if st['shot']:
                         picture(*st['shot'])
                         st['shot'] = None
+                    if pc == AFTER:
+                        st['drawn'], st['late'] = set(), []
                 elif pc == ERASE:
-                    st['live'].pop(R[8] << 8 | R[9], None)
+                    f = st['live'].pop(R[8] << 8 | R[9], None)
+                    if f and R[8] << 8 | R[9] in st['drawn']:   # the player, hit after his draw: the original shows nothing
+                        st['late'].append(f[4])                 # until the next pass, the build his last picture
                 elif pc in where:
                     ix, k = R[8] << 8 | R[9], where[pc]
+                    st['drawn'].add(ix)
                     st['live'][ix] = model.figure(m, ix, k in ('p_plain', 'p_mirror'), k in ('p_mirror', 'p_smallm'))
                 elif pc == COPY:
                     st['live'].clear()
@@ -839,7 +858,7 @@ def lockstep(patch, rzx_path, stop, progress=None):
                     ops[op]()
                     k = 2 if op in (0xCB, 0xED) else 1
                 if not hook:
-                    left -= k
+                    left -= {colour: 1, swap: 2, swap + 1: 1}.get(pc, k)
                 c['hook instructions'] += hook
             c['frames'] += 1
             if len(nm.events) > 10000:
@@ -867,7 +886,7 @@ def _varied(m, ix, wide):
     """Records made from a captured one: every picture, at the edges, over the middle; a picture the build does not know."""
     base = bytearray(m)
     name = RECS[ix][0]
-    pics = (PLAYER_PICS if name == 'PLAYER' else ARAB_PICS) if wide else (CAN_PIC,) if name == 'CAN' else SMALL_PICS
+    pics = (PLAYER_PICS + (77, 79, 81, 91) if name == 'PLAYER' else ARAB_PICS) if wide else (CAN_PIC,) if name == 'CAN' else SMALL_PICS
     spots = [(0, 60), (3, 183), (100, 90), (237, 120), (241, 150), (249, 40), (255, 100)]
     for n, k in enumerate(pics):
         for x, y in (spots[n % len(spots)], spots[(n + 3) % len(spots)]):
@@ -963,7 +982,7 @@ def _interrupt(sim):
         n += 1
         if n > LIMIT:
             raise ValueError('the interrupt handler does not return')
-    if any(R[i] != regs[i] for i in CMP if i not in (26,)):
+    if any(R[i] != regs[i] for i in CMP if i not in (15, 26)):
         raise ValueError('the interrupt handler changes a register')
     for a in range(SCREEN, 65536):
         if mem[a] != keep[a]:
@@ -971,7 +990,7 @@ def _interrupt(sim):
                 raise ValueError('the interrupt handler writes slot 5 at %04X' % a)
             if not 0 < (regs[12] - a) & 0xFFFF <= SLACK:
                 mem[a] = keep[a]
-    R[25], R[26] = regs[25], iff
+    R[15], R[25], R[26] = regs[15], regs[25], iff
 
 
 NEGATIVES = ('sprites never shown', 'stores left on', 'no second copy past the edge', 'dead figures stay', 'sprites left over a new picture',

@@ -30,16 +30,18 @@ FIRSTBIG EQU 20         ; not-address: the player's first sprite; those before i
 SPLASH  EQU 18              ; not-address: the splash's first sprite
 PALCAN  EQU 0x20        ; not-address: palette offset 2: the empty can (3: the filled one)
 BIGT    EQU WINDOW+0x400        ; not-address: picture number -> its line in INFO, 255: none
-INFO    EQU WINDOW+0x500        ; not-address: a picture: first pattern, columns, height, width
-SMALLT  EQU WINDOW+0x600        ; not-address: 8-pixel pictures: address, pattern, height, width, 0; address 0 ends
+INFO    EQU WINDOW+0x500        ; not-address: a picture: first pattern, columns, height, width of its ink, x of its ink, mirrored, 0, 0
+SMALLT  EQU WINDOW+0x700        ; not-address: 8-pixel pictures: address, then as INFO without columns, 0; address 0 ends
 HSTACK  EQU WINDOW+0x1000       ; not-address: top of the hooks' own stack
 
         INCLUDE "lib/hlib_speed.asm"
 
         MACRO HOOK routine
+        ld a,r
         nextreg HW_NR_MMU0+5,HPAGE
         call routine
         nextreg HW_NR_MMU0+5,SLOT5
+        ld r,a                  ; as the original has it at the instruction it goes on with
         ENDM
 
         ORG ROM_ORG
@@ -47,33 +49,45 @@ HSTACK  EQU WINDOW+0x1000       ; not-address: top of the hooks' own stack
 e_plain:
         ld d,0
         HOOK h_big
-        jp c,SITE_PLOTTER_ENTRY
+        jr c,1F
         jp p_plain
+1:      nop
+        jp SITE_PLOTTER_ENTRY
 e_mirror:
         ld d,8
         HOOK h_big
-        jp c,SITE_LOCAL_PLOTTER_MIRROR
+        jr c,1F
         jp p_mirror
+1:      nop
+        jp SITE_LOCAL_PLOTTER_MIRROR
 e_small:
         ld d,0
         HOOK h_small
-        jp c,SITE_LOCAL_PLOTTER_SMALL
+        jr c,1F
         jp p_small
+1:      jp SITE_LOCAL_PLOTTER_SMALL
 e_smallm:
         ld d,8
         HOOK h_small
-        jp c,SITE_LOCAL_PLOTTER_SMALLM
+        jr c,1F
         jp p_smallm
+1:      jp SITE_LOCAL_PLOTTER_SMALLM
 ; ---- LD SP,nn at the top of the main loop -> JP e_top ----
 e_top:  ld sp,SITE_LOCAL_STACK_TOP
+        push af
         HOOK h_top
+        pop af
         jp SITE_LOCAL_MAIN_AFTER
 ; ---- LD DE,the screen before a new picture is copied -> JP e_copy ----
-e_copy: HOOK h_off
+e_copy: push af
+        HOOK h_off
+        pop af
         ld de,HW_SCREEN
         jp SITE_LOCAL_PICTURE_COPY2
 ; ---- LD HL,nn where the level is done and the car drives off -> JP e_end ----
-e_end:  HOOK h_end
+e_end:  push af
+        HOOK h_end
+        pop af
         ld hl,SITE_LOCAL_DRIVE_COUNT
         jp SITE_LOCAL_DRIVE_AFTER
 
@@ -96,7 +110,7 @@ c_5:    push bc
         ex de,hl
         push de
         ld d,b
-        call SITE_LOCAL_SCREEN_ADDRESS
+        call p_addr
         ld a,(iy+66)
         ld (iy+65),a
         inc b
@@ -125,7 +139,7 @@ c_3:    rl d
         push hl
         push bc
         ld h,0
-        call SITE_LOCAL_SCREEN_ADDRESS
+        call p_addr
         ld c,8
         ld a,(hl)
         rla
@@ -159,8 +173,34 @@ p_cell: ld h,0
         srl e
         srl e
         add hl,de
+p_swap: ld a,(hl)               ; the store after the next instruction, as a read
         ld a,(ix+3)
-        cp (hl)               ; was a store
+        ret
+; ---- copy of the game's routine at SITE_LOCAL_SCREEN_ADDRESS: L = line, H = x -> HL = address, B = bit ----
+p_addr: ld a,h
+        and 7
+        ld b,a
+        srl h
+        srl h
+        srl h
+        ld a,l
+        and 7
+        add a,HW_SCREEN>>8
+        ld c,a
+        ld a,l
+        and 192
+        rra
+        rra
+        rra
+        add a,c
+        ld c,a
+        ld a,l
+        and 56
+        rla
+        rla
+        add a,h
+        ld h,c
+        ld l,a
         ret
 ; ---- copy of the game's routine at SITE_PLOTTER_ENTRY: every store is a read of the same cell ----
 p_plain:ld l,(ix+1)
@@ -188,7 +228,7 @@ c_a:    push bc
         push de
         ld d,b
         ld e,c
-        call SITE_LOCAL_SCREEN_ADDRESS
+        call p_addr
         ld a,(iy+66)
         ld (iy+65),a
         inc b
@@ -218,7 +258,7 @@ c_8:    rl d
         push hl
         push bc
         ld h,0
-        call SITE_LOCAL_SCREEN_ADDRESS
+        call p_addr
         ld c,8
         ld a,(hl)
         rla
@@ -256,11 +296,12 @@ c_13:   call p_cell
         sub 32
 c_b:    inc a
         ld l,a
-        cp (hl)               ; was a store
+        ld b,(hl)               ; was a store
         add hl,de
-        cp (hl)               ; was a store
+        ld b,(hl)               ; was a store
         add hl,de
-        cp (hl)               ; was a store
+p_colour:
+        ld b,(ix+3)             ; was a store; B again as the game leaves it: 12 T and one fetch more (ENTER 6)
         ret
 ; ---- copy of the game's routine at SITE_LOCAL_PLOTTER_MIRROR: every store is a read of the same cell ----
 p_mirror:ld l,(ix+1)
@@ -296,7 +337,7 @@ c_12:   push bc
 c_d:    rr e
         rr d
         djnz c_d
-c_c:    call SITE_LOCAL_SCREEN_ADDRESS
+c_c:    call p_addr
         ld a,(iy+66)
         ld (iy+65),a
         inc b
@@ -326,7 +367,7 @@ c_10:   rr e
         push hl
         push bc
         ld h,0
-        call SITE_LOCAL_SCREEN_ADDRESS
+        call p_addr
         ld c,8
         ld a,(hl)
         rla
@@ -374,7 +415,7 @@ c_1a:   push bc
         jr z,c_14
 c_15:   rr d
         djnz c_15
-c_14:   call SITE_LOCAL_SCREEN_ADDRESS
+c_14:   call p_addr
         ld a,(iy+66)
         ld (iy+65),a
         inc b
@@ -403,7 +444,7 @@ c_18:   rr d
         push hl
         push bc
         ld h,0
-        call SITE_LOCAL_SCREEN_ADDRESS
+        call p_addr
         ld c,8
         ld a,(hl)
         rla
@@ -428,11 +469,25 @@ c_17:   rla
 rom_end:
 
 ; ==== the hooks' page, at slot 5 inside a hook ====
+; ENTER m1: the hooks' stack; A = R at the hook's start (after LD A,R): the value LD R,A needs, m1 instructions back; 28 MHz
+        MACRO ENTER m1
+        ld (v_sp),sp
+        ld sp,HSTACK
+        push bc
+        push de
+        push hl
+        ld b,a
+        sub m1
+        xor b
+        and 0x7F
+        xor b                   ; bit 7 as it was
+        ld (v_r),a
+        HLIB_SPEED_IN_ABC v_spd
+        ENDM
+
         ORG WINDOW
 ; h_big: a figure up to 16 pixels wide; h_small: 8 pixels. IX = record, D = 8 mirrored, else 0. Carry: not known, not shown
-h_big:  ld (v_sp),sp
-        ld sp,HSTACK
-        HLIB_SPEED_IN_ABC v_spd
+h_big:  ENTER 6
         call find
         jp c,out
         ld h,BIGT>>8
@@ -444,16 +499,14 @@ h_big:  ld (v_sp),sp
         ld h,0
         add hl,hl
         add hl,hl
+        add hl,hl
         add hl,INFO
         ld b,(hl)               ; the first pattern
         inc hl
         ld c,(hl)               ; columns
         inc hl
         jr show
-h_small:
-        ld (v_sp),sp
-        ld sp,HSTACK
-        HLIB_SPEED_IN_ABC v_spd
+h_small:ENTER 5
         call find
         jp c,out
         ld e,0
@@ -464,7 +517,7 @@ h_small:
         ld e,(ix+0)             ; the can: the game changes its picture as it fills, 0 to 5: six patterns
         ld a,e
         cp 6
-        jr nc,unknown
+        jp nc,unknown
         ld a,(ix+3)             ; and the game's own two colours
         cp 7
         jr z,.t
@@ -482,7 +535,7 @@ h_small:
         ld a,c
         cp (ix+1)
         jr z,.y
-.n:     add hl,4
+.n:     add hl,6
         jr .l
 .y:     ld a,(hl)
         add a,e
@@ -496,11 +549,15 @@ show:   ld (v_cols),bc
         add a,32
         ld (v_y),a              ; the outline's line above the picture
         inc hl
-        ld e,(hl)               ; width
+        ld e,(hl)               ; width of the ink
+        inc hl
+        ld b,(hl)               ; where it starts in the picture
         ld a,31
         bit 3,d
         jr z,.x
-        ld a,e                  ; the picture is at the other end of the mirrored pattern
+        inc hl
+        ld b,(hl)               ; and in the mirrored one
+        ld a,e                  ; the ink is at the other end of the mirrored pattern
         add a,17
         dec c
         jr z,.x
@@ -508,23 +565,33 @@ show:   ld (v_cols),bc
 .x:     ld l,(ix+5)
         ld h,0
         add hl,a
+        ld a,b
+        add hl,a
+        ld d,a
         ld bc,HW_PORT_SPRITE_SLOT
         ld a,(v_spr)
         out (c),a
         call figure
-        ld a,e
-        dec a
+        ld a,d
         add a,(ix+5)
+        jr c,sh_wrap
+        dec e
+        add a,e
 neg_wrap:
-        jr nc,.off
+        jr nc,sh_off
+sh_wrap:
         dec h                   ; past the right edge: the game goes on at the left one, on the same line
         call figure
-        jr .ok
-.off:   ld a,(v_cnt)
+        jr sh_ok
+sh_off: ld a,(v_cnt)
         srl a
         call hide
-.ok:    or a
-out:    HLIB_SPEED_OUT_A v_spd
+sh_ok:  or a
+out:    pop hl
+        pop de
+        pop bc                  ; the caller's: the plotters leave C alone
+        HLIB_SPEED_OUT_A v_spd
+        ld a,(v_r)
         ld sp,(v_sp)
         ret
 unknown:
@@ -538,9 +605,7 @@ unknown:
         scf
         jr out
 ; h_top: records not drawn since the last call, and drops and oil the game has just taken away: sprites off
-h_top:  ld (v_sp),sp
-        ld sp,HSTACK
-        HLIB_SPEED_IN_ABC v_spd
+h_top:  ENTER 6
         ld hl,recs
         ld e,NREC
 ht_l:   ld c,(hl)
@@ -576,9 +641,7 @@ ht_n:   inc hl
         jp out
 ; h_end: the pass ends in the middle of the oil: a drop or splash not drawn in it and oil that is gone (state 0) go off;
 ; every other figure still stands on the original's screen
-h_end:  ld (v_sp),sp
-        ld sp,HSTACK
-        HLIB_SPEED_IN_ABC v_spd
+h_end:  ENTER 6
         ld hl,recs
         ld e,NREC
 he_l:   ld c,(hl)
@@ -617,11 +680,8 @@ he_n:   inc hl
         dec e
         jr nz,he_l
         jp out
-; h_off: every sprite off; keeps A
-h_off:  ld (v_sp),sp
-        ld sp,HSTACK
-        push af
-        HLIB_SPEED_IN_ABC v_spd
+; h_off: every sprite off
+h_off:  ENTER 6
         ld hl,recs+5
         ld b,NREC
 .l:     ld (hl),0
@@ -633,10 +693,7 @@ h_off:  ld (v_sp),sp
         ld a,NSPR
 neg_off:
         call hide
-        HLIB_SPEED_OUT_A v_spd
-        pop af
-        ld sp,(v_sp)
-        ret
+        jp out
 ; hide: the next A sprites off (B lost)
 hide:   ld b,a
         xor a
@@ -770,6 +827,7 @@ v_cnt:  db 0
 v_flag: dw 0
 v_sp:   dw 0
 v_spd:  db 0
+v_r:    db 0
 page_end:
 
 ; ---- start-up, called once by the stub ----
