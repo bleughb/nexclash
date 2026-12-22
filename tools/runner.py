@@ -2534,18 +2534,92 @@ def _record_nexes(slug):
         return {}
 
 
-def look_settings(notes, answers):
-    """What the bulk look takes from the notes and the standing answers besides the pace inputs: {name: its value}. Every
-    bulkmode.*_setting(notes) is in it by its name, so a new one needs no line here. It holds what the look reads, not the
-    text: rewording the evidence changes nothing. Not in it: `- Look moment K:` (written after the precheck)."""
-    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+def _look_readers():
+    """{name: fn(notes) -> its value} for every reader the look hands the notes to (module.function), the later look items'
+    included (outline, player colour, figure mask lines). look_unread() fails the self-check when the look has another."""
+    sys.path[:0] = [p for p in (ROOT, os.path.join(ROOT, 'tools')) if p not in sys.path]
+    from nexclash import figmask, figoutline, playercolour
     from trialchecks import noted_defaults
-    out = {n[:-len('_setting')]: getattr(bulkmode, n)(notes) for n in sorted(dir(bulkmode)) if n.endswith('_setting')}
-    out['no_sprite_route'] = bulkmode.no_sprite_route(notes)
-    out['line_overlay'] = noted_defaults(notes or '').get(1, ('',))[0] == 'not covered'         # bulkmode.mark_overlay
+
+    def word(fn):                       # (value, words): the words count only as a problem, or as too few to be a reason
+        def value(notes):
+            v, t = fn(notes or '')
+            return [v, t if v is None else len(t.split()) >= 3]
+        return value
+    out = {'bulkmode.' + n: getattr(bulkmode, n) for n in dir(bulkmode) if n.endswith('_setting')}
+    out.update({'bulkmode.' + n: getattr(bulkmode, n) for n in ('no_sprite_route', 'figure_colours_kind')})
+    out['bulkmode.mark_overlay'] = lambda notes: noted_defaults(notes or '').get(1, ('',))[0] == 'not covered'
+    out['figoutline.setting'], out['playercolour.setting'] = word(figoutline.setting), word(playercolour.setting)
+    out['figmask.overrides'] = figmask.overrides
+    return out
+
+
+# what the look reads from the notes that no precheck can hold: the look's own lines, written after it
+LOOK_OWN = ('runner.owner_look_state', 'bulkmode.moment_lines', 'bulkmode.put_look', 'bulkmode.put_owed', 'runner._write_notes')
+
+
+def look_settings(notes, answers):
+    """What the bulk look takes from the notes and the standing answers besides the pace inputs: {name: its value}. It holds
+    what the look reads, not the text: rewording the evidence changes nothing."""
+    out = {n.replace('bulkmode.', '').replace('_setting', '').replace('.setting', ''): f(notes) for n, f in _look_readers().items()}
     out['outlines_wanted'] = bulkmode.outlines_wanted(answers)
     out['pace_answer'] = (answers or {}).get('pace')
     return json.loads(json.dumps(out))                  # as RUN.json gives it back
+
+
+def look_unread(fn=None, var='notes', known=None, names=None, seen=None):
+    """The functions that read the notes for the look and are neither in _look_readers() nor in LOOK_OWN: ['module.function'].
+    Follows the notes text from _b2_look_bulk's `notes` through every call it is handed to, by the source. (A helper that
+    fetches the notes itself from ctx is not followed: the pace inputs, which the precheck keeps on their own.)"""
+    import ast
+    import importlib
+    import inspect
+    import textwrap
+    fn = fn or _b2_look_bulk
+    known = set(_look_readers()) | set(LOOK_OWN) if known is None else known
+    seen = set() if seen is None else seen
+    me = '%s.%s' % (os.path.splitext(os.path.basename(inspect.getsourcefile(fn)))[0], fn.__name__)
+    if (me, var) in seen:
+        return []
+    seen.add((me, var))
+    tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
+    scope = dict(fn.__globals__, **(names or {}))
+    for n in ast.walk(tree):                        # imports inside the function
+        if isinstance(n, ast.ImportFrom) and n.module:
+            for x in n.names:
+                try:
+                    scope[x.asname or x.name] = getattr(importlib.import_module(n.module), x.name)
+                except AttributeError:
+                    scope[x.asname or x.name] = importlib.import_module(n.module + '.' + x.name)
+
+    def holds(e):                                   # the text itself, not the result of another call on it
+        return isinstance(e, ast.Name) and e.id == var or not isinstance(e, ast.Call) and any(holds(c) for c in ast.iter_child_nodes(e))
+    out = []
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.Subscript, ast.For)) and holds(n.value if isinstance(n, ast.Subscript) else n.iter):
+            out.append(me)
+        if not isinstance(n, ast.Call):
+            continue
+        given = [(i, a) for i, a in enumerate(n.args) if holds(a)] + [(k.arg, k.value) for k in n.keywords if holds(k.value)]
+        f = n.func
+        if isinstance(f, ast.Attribute) and holds(f.value):        # notes.splitlines() ...
+            out.append(me)
+        if not given:
+            continue
+        got = scope.get(f.id) if isinstance(f, ast.Name) else \
+            getattr(scope.get(f.value.id), f.attr, None) if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) else None
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if not inspect.isfunction(got) or not os.path.abspath(inspect.getsourcefile(got)).startswith(here + os.sep) or \
+                got.__name__ in ('field', 'fields', 'section', '_note_line'):       # re.search(..., notes), or a line taken by its key
+            out.append(me)
+            continue
+        name = '%s.%s' % (os.path.splitext(os.path.basename(inspect.getsourcefile(got)))[0], got.__name__)
+        if name in known:
+            continue
+        ps = list(inspect.signature(got).parameters)
+        for k, _ in given:
+            out += look_unread(got, ps[min(k, len(ps) - 1)] if isinstance(k, int) else k, known, names, seen)
+    return sorted(set(out))
 
 
 def precheck_problem(pre, want, inputs, look=None):
@@ -2564,8 +2638,9 @@ def precheck_problem(pre, want, inputs, look=None):
             diff[0], ((pre.get('md5s') or {}).get(diff[0]) or 'none')[:8], want[diff[0]][:8])
     if list(pre.get('inputs') or []) != list(inputs):
         return 'the notes\' `Pace start` / `Pace keys` / `Pace pass` changed since the last passing precheck'
-    if look is not None and pre.get('look') is None:
-        return 'the last precheck kept no record of the notes lines the look reads'
+    new = sorted(set(look or {}) - set(pre.get('look') or {}))
+    if new:                                             # made by a toolkit whose look read less
+        return 'the last precheck kept no record of what the look now reads from the notes (%s)' % ', '.join(new).replace('_', ' ')
     diff = sorted(k for k in set(look or {}) | set(pre.get('look') or {}) if (look or {}).get(k) != (pre.get('look') or {}).get(k)) \
         if look is not None else []
     if diff:
@@ -6058,11 +6133,38 @@ def selfcheck_precheck():
                              ('- See-through: yes: the original ORs its figures\n', 'see through'),
                              ('- Attribute squares: kept: the door is a tile row\n', 'attribute squares'),
                              ('- Figure colours: game: a colour byte per figure\n', 'figure colours'),
-                             ('- Default 1: not covered: no figure plotter\n', 'line overlay')):
+                             ('- Default 1: not covered: no figure plotter\n', 'mark overlay'),
+                             ('- Figure outline: none: the figures never merge\n', 'figoutline'),
+                             ('- Player colour: game ink 6, bright 1: the game paints him\n', 'playercolour'),
+                             ('- Figure mask: walk frame all 0,0-3,3 hole: between the legs\n', 'figmask.overrides')):
             open(notes, 'w', encoding='utf-8').write(text0 + extra)
             got = gate()
             want(got is None if stale is None else isinstance(got, NotCounted) and stale in got,
                  'the gate after a notes edit (%s): %r' % (extra.strip(), got))
+        kinds = [look_settings('- Figure colours: %s: a colour byte per figure\n' % k, None) for k in ('game', 'by type')]
+        want(kinds[0] != kinds[1], '`Figure colours` changed from game to by type and the settings are the same')
+        words = [look_settings('- Figure outline: none: %s\n- Player colour: dark white %s\n' % (w, w), None) for w in
+                 ('the figures never merge here', 'nothing they cross has their colour')]
+        want(words[0] == words[1], 'reworded outline or player evidence counted as a change')
+        # every reader the look hands the notes to is held; a planted one that is not is named
+        want(look_unread() == [], 'the look reads the notes through %s: add it to _look_readers(), or the precheck misses a change there'
+             % ', '.join(look_unread()))
+
+        def planted_reader(text):
+            return re.search('x', text)
+
+        def planted_split(a_, text=None):
+            return [ln for ln in text.splitlines()]
+
+        def planted_pass(shots, notes_text=None):
+            return planted_split(shots, text=notes_text or '')
+
+        def planted_look(notes):
+            bulkmode.no_sprite_route(notes)
+            planted_reader(notes or '')
+            return planted_pass([], notes)
+        got = look_unread(planted_look, names=dict(planted_reader=planted_reader, planted_split=planted_split, planted_pass=planted_pass))
+        want(got == ['runner.planted_reader', 'runner.planted_split'], 'readers the settings do not hold were not found: %s' % got)
         see = '- See-through: yes: %s\n'
         open(notes, 'w', encoding='utf-8').write(text0 + see % 'the original ORs its figures')
         r1 = load(rd)
