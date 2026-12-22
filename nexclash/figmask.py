@@ -262,6 +262,8 @@ def overrides(notes):
         if not line.startswith(NOTE_KEY):
             continue
         v = line[len(NOTE_KEY):].strip()
+        if re.match(r'none\b(?!\s+frame\b)', v, re.I):        # nothing to settle
+            continue
         m = re.match(r'(.+?)\s+frame\s+(\d+|all)\s+(\d+)\s*,\s*(\d+)\s*-\s*(\d+)\s*,\s*(\d+)\s+(\w+)\s*:\s*(.*)$', v)
         if not m or m.group(7).lower() not in KINDS or not m.group(8).strip():
             bad.append('`%s` line not read (NAME frame N|all X0,Y0-X1,Y1 %s: <evidence>): %s' % (NOTE_KEY, '|'.join(KINDS), v))
