@@ -8,6 +8,11 @@
    "game": "notes",
    "text": "2026-12-20: a 128K reference game ran different code at 45 addresses of 0xC000+ in banks 1 and 3 within 400 frames; its BANKM byte disagreed with 7FFD (the game keeps no BANKM); a snapshot known to hold parked code was not flagged by its stack.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/ms_pac_man.md",
+   "text": "2026-12-22 (B1): the sites at bank0:0xD452 carry \"bank\": 0; the engine's own 64K view for T.check (copied from a 128K model engine) had no banks, so the banked sites read empty and apply refused the dump in the counted auto step; the view now carries banks 5, 2, 0 from the flat RAM.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
