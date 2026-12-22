@@ -8093,6 +8093,34 @@
    ],
    "edition_of": "tranz_am"
   },
+  "26132646c91db7ac60a3c9d7003498da": {
+   "game": "Trashman (48K)",
+   "doc": "trashman.md",
+   "nex": {
+    "plain": "ef55896801aa9421615d58d410b4e9b4",
+    "sprites": "9abf7b4d977be54b789f8837ca0b6bdc",
+    "nooutline": "0b920847e8186c7246b6ccf76c5f0297"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "trashman",
+     "game": "Trashman (48K)",
+     "doc": "trashman.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ef55896801aa9421615d58d410b4e9b4",
+      "sprites": "9abf7b4d977be54b789f8837ca0b6bdc",
+      "nooutline": "0b920847e8186c7246b6ccf76c5f0297"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "7578947fcc8dbc4ba822e2c565499d54": {
    "game": "Treasure Island Dizzy (in game)",
    "doc": "treasure_island_dizzy.md",
