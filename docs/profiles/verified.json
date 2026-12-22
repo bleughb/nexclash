@@ -8688,8 +8688,9 @@
    "doc": "zombie_calavera_prologue.md",
    "nex": {
     "plain": "b3f690869c25c92c6f46be62771a0326",
-    "sprites": "c384c0845cc444106a96c7cb9c5fe07f",
-    "sprites_nooutline": "0e8d43e084a947c8dbc3e5f517c8597a"
+    "sprites": "78cec061414817a770f1126f0e4c7db7",
+    "coloured": "69cfcdd60a2d833bb3e3f361200af1f2",
+    "coloured_noedges": "0ef0579b9c27467b2b075bdb31e7d0fb"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -8703,8 +8704,9 @@
      "proof": "differential",
      "nex": {
       "plain": "b3f690869c25c92c6f46be62771a0326",
-      "sprites": "c384c0845cc444106a96c7cb9c5fe07f",
-      "sprites_nooutline": "0e8d43e084a947c8dbc3e5f517c8597a"
+      "sprites": "78cec061414817a770f1126f0e4c7db7",
+      "coloured": "69cfcdd60a2d833bb3e3f361200af1f2",
+      "coloured_noedges": "0ef0579b9c27467b2b075bdb31e7d0fb"
      },
      "grade": "human-played",
      "mark": "beta"

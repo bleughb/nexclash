@@ -50,7 +50,7 @@
   ],
   "auto_record": false,
   "minutes": 12,
-  "note": "auto: the build run in step with the original on its port reads; after every redraw registers with R, all game memory and every screen pixel (the figures only as sprites), the beam never on a changing figure; unit cases and 8 negative controls"
+  "note": "auto: the build run in step with the original on its port reads; after every redraw registers with R, all game memory and every screen pixel (the figures only as sprites), the beam never on a changing figure; unit cases, the patterns and palette of all three looks, 10 negative controls"
  },
  "outputs": {
   "plain": {
@@ -59,18 +59,22 @@
   },
   "sprites": {
    "file": "zombie_calavera_prologue_sprites.nex",
-   "md5": "c384c0845cc444106a96c7cb9c5fe07f"
+   "md5": "78cec061414817a770f1126f0e4c7db7"
   },
-  "sprites_nooutline": {
+  "coloured": {
+   "file": "zombie_calavera_prologue_coloured.nex",
+   "md5": "69cfcdd60a2d833bb3e3f361200af1f2"
+  },
+  "coloured_noedges": {
    "file": "zombie_calavera_prologue_nooutline.nex",
-   "md5": "0e8d43e084a947c8dbc3e5f517c8597a"
+   "md5": "0ef0579b9c27467b2b075bdb31e7d0fb"
   }
  },
  "repro": [],
  "status": {
   "title": "Zombie Calavera Prologue (48K)",
   "engine_col": "zombie_calavera_prologue (zombie_calavera_prologue.md)",
-  "build": "zombie_calavera_prologue_sprites.nex (the figures as sprites, their graphics blanked in the game's sprite library)",
+  "build": "zombie_calavera_prologue_sprites.nex (the figures as black sprites, their graphics blanked in the game's sprite library; colours an option)",
   "software": "Verified against the recording",
   "hardware": "Not tested.",
   "next": "A hardware round."
@@ -106,10 +110,11 @@
   "next_experiment": "hardware: figures whole while moving, none left on the ending picture"
  },
  "built_from": {
-  "sources": "c0a004678b92bbf1",
+  "sources": "f3d8580cd31c83de",
   "outputs": {
-   "sprites": "c384c0845cc444106a96c7cb9c5fe07f",
-   "sprites_nooutline": "0e8d43e084a947c8dbc3e5f517c8597a"
+   "sprites": "78cec061414817a770f1126f0e4c7db7",
+   "coloured": "69cfcdd60a2d833bb3e3f361200af1f2",
+   "coloured_noedges": "0ef0579b9c27467b2b075bdb31e7d0fb"
   }
  },
  "results": [
@@ -119,7 +124,7 @@
    "scope": "the recording",
    "evidence": "games/zombie_calavera_prologue.md#build-b1",
    "status": "pass",
-   "build": "c384c084"
+   "build": "78cec061"
   }
  ],
  "mark": {

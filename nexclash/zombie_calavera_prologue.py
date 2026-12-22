@@ -5,7 +5,10 @@ docs/sites/zombie_calavera_prologue.json.
 The game draws every figure through one sprite library (background tile OR figure, cell by cell). The build sets the
 figures' graphics to zero in the game's memory, so the library does the same work in the same time and stores scenery
 only; after each redraw one hook puts hardware sprites where the library's own records say the figures are. The pictures
-come from the user's file: 17 frames, the figure in its type's fixed colour with a 1-pixel black outline.
+come from the user's file: 17 frames. Three looks, the same code, only the patterns and the palette differ (LOOKS): the
+default has every figure solid black as the original draws it, with no outline (a line round it would give away a figure the
+original hides on black ground); the coloured look (NXC option) has one fixed colour a type and a 1-pixel black outline, or
+none.
 
 verify() runs the whole recording twice in step: the original, and the build (its real hooks, alt ROM and blanked
 graphics on a model of the Next) fed with the original's port reads. After every redraw the registers and all game memory
@@ -39,6 +42,12 @@ BLANK = ((GFX, 8 * BLOCK), (SHOT_GFX, SHOT_LEN))
 GFX_MD5 = '9f8b4f00f925e978240ee2e4f832bccb'         # both ranges, unpatched
 KEEP = 0x2010                                        # not-address: offset in the hook bank: the graphics kept for recolour
 TYPES = (('zombie', 0, 8), ('skeleton', 8, 2), ('spider', 10, 2), ('bat', 12, 2), ('platform', 14, 2), ('bullet', 16, 1))
+BLACK = 0                                            # not-address: RRRGGGBB, every figure of the default look
+LOOKS = {'black': (False, False), 'coloured': (True, True), 'nooutline': (True, False)}     # (type colours, outline); 'black': the default
+LOOK_IDS = tuple(LOOKS)                              # the build's look by number, kept beside the graphics for recolour()
+LABEL = 'Coloured figures'                           # the NXC menu line of the coloured look, off on every menu
+CHOICES = (('Black edges', '_coloured.nex', 'coloured'), ('No edges', '_nooutline.nex', 'nooutline'))     # the menu shows 12
+#                                                      letters of a name and steps through them in ABC order: the outlined one first
 BODY = {'zombie': 0xB6, 'skeleton': 0x1F, 'spider': 0xFC, 'bat': 0xE0, 'platform': 0x1C, 'bullet': 0xFF}     # RRRGGGBB
 NFRAMES, SHOT = 17, 16                               # not-address: frames; the shot's
 SLOTS = ((ENEMIES, 0, 4), (ENEMIES + 2, 4, 4), (ENEMIES + 4, 8, 4), (SHOTS, 12, 1), (SHOTS + 2, 13, 1), (SHOTS + 4, 14, 1),
@@ -87,27 +96,29 @@ def frame_ink(peek, f):
             if peek(a + 2 * y + COL_STEP * c) >> (7 - b) & 1}
 
 
-def art(peek, outline=True):
-    """-> [(ink pixels, black pixels)] a frame: black = the closed details of the body and, with outline, the 1-pixel
-    outline (up, down, left, right only)."""
+def art(peek, look='black'):
+    """-> [(ink pixels, black pixels)] a frame. The default look: the original's ink and nothing else (a closed detail, an eye,
+    shows the ground behind as in the original). Coloured: black = the closed details of the body and, with the outline, the
+    1-pixel outline (up, down, left, right only)."""
+    colour, outline = LOOKS[look]
     out = []
     for _name, first, count in TYPES:
         inks = [frame_ink(peek, first + k) for k in range(count)]
         n = frame_size(first)
         for m in figmask.body_masks([(n, n, i) for i in inks]):
-            black = m.body - m.ink
+            black = m.body - m.ink if colour else set()
             if outline:
                 black = black | figoutline.outline(m.body)
             out.append((m.ink, black))
     return out
 
 
-def patterns(peek, outline=True, cmap=None):
+def patterns(peek, look='black', cmap=None):
     """65 4-bit patterns (128 bytes each): four a frame (top left, top right, bottom left, bottom right of the 18 x 18
-    picture), one for the shot. 1 = the type's colour, 2 = black; a colour map replaces ink pixels."""
+    picture), one for the shot. 1 = the figure (black, or the type's colour), 2 = black; a colour map replaces ink pixels."""
     data = bytearray()
     ent = rc.entries(cmap or {})
-    for f, (ink, black) in enumerate(art(peek, outline)):
+    for f, (ink, black) in enumerate(art(peek, look)):
         px = {(x + 1, y + 1): 2 for x, y in black}
         for x, y in ink:
             v = 1
@@ -126,6 +137,11 @@ def patterns(peek, outline=True, cmap=None):
     return bytes(data)
 
 
+def bodies(look):
+    """The palette's entry 1 of each type: the figure's one fixed colour."""
+    return bytes(BODY[t[0]] if LOOKS[look][0] else BLACK for t in TYPES)
+
+
 def _raw(peek):
     return bytes(peek(a + k) for a, n in BLANK for k in range(n))
 
@@ -139,15 +155,20 @@ class Patch:
     hook_page_data = b''
     uses_printer_buffer = False
 
-    def __init__(self, prof=None, outline=True, cmap=None, blank=True):
+    def __init__(self, prof=None, look='black', cmap=None, blank=True):
         from .build import rom48
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         self.rom_code = bytes.fromhex(h['rom'])
-        self.stub_extra = bytes.fromhex(h['setup'])
+        setup, pal = bytearray.fromhex(h['setup']), self.syms['palette'] - self.syms['setup']
+        if any(setup[pal + 16 * k + 1] != BLACK for k in range(len(TYPES))):
+            raise ValueError('the set-up palette is not the default look\'s')
+        for k, v in enumerate(bodies(look)):
+            setup[pal + 16 * k + 1] = v
+        self.stub_extra = bytes(setup)
         self.setup_call = self.syms['setup']
-        self.outline, self.blank = outline, blank
+        self.look, self.blank = look, blank
         self.cmap = cmap if cmap is not None else _load_map(rc.build_colours_path(COLOURS))
         self.tail_addr = None
         self.regblock = ROM_ORG + len(self.rom_code)
@@ -182,7 +203,7 @@ class Patch:
         peek = View.memory.__getitem__
         if hashlib.md5(_raw(peek)).hexdigest() != GFX_MD5:
             raise ValueError('the figure graphics are not the expected ones: %s' % hashlib.md5(_raw(peek)).hexdigest())
-        self.extra_banks = {PAT_BANK: patterns(peek, self.outline, self.cmap).ljust(hwaddr.BANK_SIZE, b'\0')}
+        self.extra_banks = {PAT_BANK: patterns(peek, self.look, self.cmap).ljust(hwaddr.BANK_SIZE, b'\0')}
         self.sites = self.sites[:NCODE] + ([(a, bytes(ram[a - n:a - n + k]), bytes(k)) for a, k in BLANK] if self.blank else [])
         for a, old, new in self.sites:
             cur = bytes(ram[a - n:a - n + len(old)])
@@ -194,7 +215,7 @@ class Patch:
         tailplace.place(self, snap)
         second = bytearray(8192)                     # page 25, read by nothing on the Next: what recolour() needs
         k = KEEP - 0x2000
-        second[k - 1] = 0 if self.outline else 1
+        second[k - 1] = LOOK_IDS.index(self.look)
         kept = _raw(peek)
         second[k:k + len(kept)] = kept
         self.extra_banks[ALT_PAGE // 2] = self.page + bytes(second)
@@ -233,8 +254,9 @@ def recolour(nex, cmap):
             mem[a + i] = kept[k]
             k += 1
     peek = lambda a: mem.get(a, 0)
-    outline = page[KEEP - 1] == 0
-    new = patterns(peek, outline, cmap).ljust(hwaddr.BANK_SIZE, b'\0')
+    if page[KEEP - 1] >= len(LOOK_IDS):
+        raise ValueError('the build names no look')
+    new = patterns(peek, LOOK_IDS[page[KEEP - 1]], cmap).ljust(hwaddr.BANK_SIZE, b'\0')
     out, changed = rc.splice(nex, {PAT_BANK: new})
     return out, {'banks changed': changed}
 
@@ -321,7 +343,7 @@ class Twin:
         peek = lambda a: mem[a]
         for a, _old, new in patch.sites[:NCODE]:
             m[a:a + len(new)] = list(new)
-        pats = patterns(peek, patch.outline, patch.cmap)
+        pats = patterns(peek, patch.look, patch.cmap)
         if patch.blank:
             for a, n in BLANK:
                 m[a:a + n] = [0] * n
@@ -440,6 +462,16 @@ def _state_diff(o, oR, t, tR, blank):
     return bad
 
 
+def _inks(c, o, nx):
+    """The default look's black against what the original shows in the same place: the cell's ink, black or not."""
+    a = o[hwaddr.ATTR:hwaddr.ATTR + 768]                 # not-address: the colour cells
+    odd = {k for k in range(768) if a[k] & 7}            # not-address: the colour cells
+    got = nx.figure_pixels(1)
+    c['black figure pixels'] += len(got)
+    if odd:
+        c['of them in another ink in the original (report)'] += sum((y >> 3) * 32 + (x >> 3) in odd for x, y in got)
+
+
 # ---------------------------------------------------------------------------------------------
 # The replay
 # ---------------------------------------------------------------------------------------------
@@ -530,6 +562,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 bad, n, cells, where = _screen_diff(h.mem, tw.mem, nx)
                 for k in bad:
                     h.fail(k, (where,))
+                if not LOOKS[patch.look][1] and nx.figure_pixels(2) - nx.figure_pixels(1) and not LOOKS[patch.look][0]:
+                    h.fail('a pixel round a black figure: it would show where the original hides the figure')
+                if patch.look == 'black':
+                    _inks(c, h.mem, nx)
                 c['figure pixels compared'] += n
                 c['visible colour cells checked'] += cells
                 c['passes with %d sprites shown (report)' % len(nx.visible())] += 1
@@ -668,6 +704,38 @@ def unit_tests(patch, states, neg=True, start=None):
     return c
 
 
+def look_tests(start, looks=None):
+    """The three looks from the unpatched memory: the start-up routine run for each, then every pattern and the palette on the
+    model. The figure's pixels are the graphic's ink in every look; black has nothing else; the coloured looks have their
+    closed details in black, and one of them the 1-pixel outline."""
+    c = collections.Counter()
+    inks = [frame_ink(start.__getitem__, f) for f in range(NFRAMES)]
+    details = [m.body - m.ink for _n, a, k in TYPES for m in figmask.body_masks([(frame_size(a),) * 2 + (i,) for i in inks[a:a + k]])]
+    rims = [figoutline.outline(i | d) for i, d in zip(inks, details)]
+    for look, patch in (looks or [(k, Patch(look=k, cmap={})) for k in LOOKS]):
+        colour, outline = LOOKS[look]
+        regs = [0] * 29                                  # not-address: a register file
+        regs[12] = 0xBFF0                                # not-address: any stack
+        nx = Twin(patch, start, regs).nx
+        why = ''
+        for f in range(NFRAMES):
+            parts = ((0, 0, 0),) if f == SHOT else ((0, 0, 0), (1, 16, 0), (2, 0, 16), (3, 16, 16))
+            at = lambda v: {(x + px - 1, y + py - 1) for n, px, py in parts for x, y in nx._cells((4 * f + n) * 128, v)}     # noqa: E731
+            if at(1) != inks[f]:
+                why = 'frame %d is not the graphic' % f
+            elif at(2) != ((details[f] if colour else set()) | (rims[f] if outline else set())):
+                why = 'frame %d has other black pixels than its look' % f
+            elif any(at(v) for v in range(3, 16)):
+                why = 'frame %d has another colour' % f
+        for k, t in enumerate(TYPES):
+            if (nx.pal.get(16 * k + 1), nx.pal.get(16 * k + 2)) != (BODY[t[0]] if colour else BLACK, BLACK):
+                why = 'palette of the %s' % t[0]
+        c['looks' + (' FAIL!' if why else ' ok')] += 1
+        if why:
+            c['  looks: %s: %s' % (look, why)] += 1
+    return c
+
+
 def _enter(patch, mem, regs, entry, speed, line, slots, frozen, shown=False):
     if shown:
         _hook(patch, mem, regs, patch.syms['e_loop'], 0, 0, slots, None)
@@ -688,6 +756,9 @@ def negative_patches(patch):
     no_blank.blank = False
     no_wipe = copy.copy(patch)
     no_wipe.sites = [s if s[0] != WIPE else (s[0], s[1], s[1]) for s in patch.sites]
+    lined, tinted = copy.copy(patch), copy.copy(patch)
+    lined.look = 'coloured'                              # its patterns only: black figures with a black line round them
+    tinted.stub_extra = Patch(look='nooutline', cmap={}).stub_extra
     clip = copy.copy(patch)
     k = patch.syms['neg_cw'] - patch.setup_call + 3
     clip.stub_extra = patch.stub_extra[:k] + b'\xBF' + patch.stub_extra[k + 1:]
@@ -698,7 +769,8 @@ def negative_patches(patch):
             ('explosion shown as a sprite', _broken(patch, 'blocks', b'\x00', 11)),
             ('R not handed back', _broken(patch, 'neg_r', b'\xF1\x18\x0C')),
             ('no wait for the beam', _broken(patch, 'beam', b'\xC9')),
-            ('clip window to the bottom of the screen', clip)]
+            ('clip window to the bottom of the screen', clip),
+            ('a line round the black figures', lined), ('coloured figures in the default look', tinted)]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -715,19 +787,19 @@ def build(z80, out, name, say=print):
     bad = check(plain, str(z80), None, (conv[1], conv[1] + len(conv[2])))
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     ok, first = not bad, None
-    for label, end, outline in (('Sprites', '_sprites.nex', True), ('No outline', '_nooutline.nex', False)):
-        p = Patch(outline=outline)
+    for label, end, look in (('Sprites', '_sprites.nex', 'black'),) + CHOICES:
+        p = Patch(look=look)
         zt.convert(str(z80), path(end), None, True, quiet=True, patch=p)
         b = tailplace.boot_check(path(end), str(z80), p)
-        say('%-10s: %s  %s  boot %s%s' % (label, os.path.basename(path(end)), md5(path(end)), 'OK' if not b else 'MISMATCH %s' % str(b[:3])[:200],
-                                         '' if outline else ' (NXC option: %s)' % figoutline.MENU))
+        say('%-11s: %s  %s  boot %s%s' % (label, os.path.basename(path(end)), md5(path(end)), 'OK' if not b else 'MISMATCH %s' % str(b[:3])[:200],
+                                         '' if look == 'black' else ' (NXC option: %s: %s)' % (LABEL, label)))
         ok = ok and not b
-        if outline:
+        if look == 'black':
             say(tailplace.line(p.tail_place))
             first = p
     with open(path('_outputs.json'), 'w') as f:
         json.dump({'default': os.path.basename(path('_sprites.nex')), 'plain': os.path.basename(plain),
-                   'toggles': figoutline.toggle(os.path.basename(path('_nooutline.nex')))}, f, indent=1)
+                   'colours': {label: {'default': os.path.basename(path(end))} for label, end, _look in CHOICES}}, f, indent=1)
     return ok, first
 
 
@@ -736,7 +808,9 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : %s (sprite library figures: graphics blanked, sprites set after each redraw)' % NAME)
     ok, patch = build(z80, out, name, say)
-    say('Colours   : %s; outline and closed details black' % ', '.join('%s 0x%02X' % (t[0], BODY[t[0]]) for t in TYPES))
+    a.colours_label = LABEL                              # the menu's name for the line that offers the two coloured looks
+    say('Colours   : default: every figure black, as the original; option "%s": %s; outline and closed details black' % (
+        LABEL, ', '.join('%s 0x%02X' % (t[0], BODY[t[0]]) for t in TYPES)))
     start = [0] * hwaddr.SCREEN + list(Snapshot.get(str(z80)).ram(-1))
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
@@ -745,12 +819,16 @@ def auto(a, z80, name, out, say):
         if not c['redraws'] or not c['figure pixels compared']:
             fails['no figure compared: nothing verified'] = 1
         u = unit_tests(patch, states, start=start)
+        u.update(look_tests(start))
         if not states or not u:
             fails['no unit case ran'] = 1
+        if u['looks ok'] != len(LOOKS):
+            fails['a look is not as designed'] = 1
         fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
         caught = {}
         for nm, q in negative_patches(patch):
-            hit = any(k.endswith('FAIL!') for k in unit_tests(q, states, neg=False))
+            hit = any(k.endswith('FAIL!') for k in unit_tests(q, states, neg=False)) or \
+                any(k.endswith('FAIL!') for k in look_tests(start, [('black', q)]))
             if not hit:
                 hit = any(k.endswith('!') for k in verify(q, r, stop=min(quick or NEG_FRAMES, NEG_FRAMES))[0])
             caught[nm] = hit
@@ -773,6 +851,10 @@ def auto(a, z80, name, out, say):
             os.path.basename(str(r)), c['frames'], c['redraws'], c['figure pixels compared'], c['wipes'], c['pictures'],
             ', '.join('%s %d' % (t[0], c['redraws showing %s' % t[0]]) for t in TYPES), 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         n = max(c['redraws'], 1)
+        if c['black figure pixels']:
+            say('Look      : %d figure pixels shown black; %d of them (%.3f %%) lie in cells whose ink is not black, where the original '
+                'shows the figure in the scenery\'s colour' % (c['black figure pixels'], c['of them in another ink in the original (report)'],
+                100.0 * c['of them in another ink in the original (report)'] / c['black figure pixels']))
         say('Cost      : hook %d T a redraw (worst %d, waits for the beam included), a pass %d T: %.4f of it' % (
             c['hook T at 3.5 MHz (report)'] // n, c['worst hook T (report)'], c['pass T (report)'] // n,
             c['hook T at 3.5 MHz (report)'] / max(c['pass T (report)'], 1)))

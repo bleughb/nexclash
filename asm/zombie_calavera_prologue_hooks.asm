@@ -352,17 +352,18 @@ up:     ld bc,0x005B            ; not-address: the sprite pattern port, 256 byte
         dec a
         jr nz,.b
         ret
-; 6 types x 16 colours, RRRGGGBB: 0 clear, 1 the figure's colour, 2 the outline's, 3-15 the Spectrum's for painting
-        MACRO TYPE body
-        db 0,body,0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x03,0xE0,0x1C,0x1F,0xFC,0xFF
+; 6 types x 16 colours, RRRGGGBB: 0 clear, 1 the figure's colour, 2 the outline's, 3-15 the Spectrum's for painting.
+; Entry 1 is black, as the original draws every figure; the builder writes the type's colour there for the coloured look
+        MACRO TYPE
+        db 0,0x00,0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x03,0xE0,0x1C,0x1F,0xFC,0xFF
         ENDM
 palette:
-        TYPE 0xB6               ; zombie (the player): dark white
-        TYPE 0x1F               ; skeleton: bright cyan
-        TYPE 0xFC               ; spider: bright yellow
-        TYPE 0xE0               ; bat: bright red
-        TYPE 0x1C               ; platform: bright green
-        TYPE 0xFF               ; bullet: bright white
+        TYPE                    ; zombie (the player)
+        TYPE                    ; skeleton
+        TYPE                    ; spider
+        TYPE                    ; bat
+        TYPE                    ; platform
+        TYPE                    ; bullet
 setup_end:
 
         SAVEBIN "zcp_rom.bin",0x386E,rom_end-0x386E
