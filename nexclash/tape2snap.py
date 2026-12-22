@@ -31,7 +31,9 @@ WAITING_FOR_TAPE (a loader waits for more tape than there is), STILL_LOADING (a 
 or the load failed), UNSUPPORTED_BLOCK (a TZX block SkoolKit cannot play comes first), NOT_LOADED (no usable tape).
 The best outcome of the machines tried wins (RUNNING first), but a second machine only replaces the first machine's result for
 a reason, recorded as machine_reason in the sidecar: the first ended in a failure state (load error, loader stop, ROM menu,
-waiting for tape, nothing drawn), or the program wrote to the 128K paging port (0x7FFD). Otherwise the first machine is kept.
+waiting for tape, nothing drawn), or the program wrote to the 128K paging port (0x7FFD). A 48K result that looks RUNNING but is
+a crash (hollow(): next to no program in RAM, or interrupts off, a still screen and no key read) is no result: the 128K machine
+is tried, and taken when it runs the game. Otherwise the first machine is kept.
 Output: OUT.z80 and the sidecar OUT.tape2snap.json (tool, machine and how it was chosen, outcome state, tape sha256, tape
 remaining and cut, keys pressed; proven_running is the measured state, complete is false while tape is left): a tape-derived
 snapshot is always labelled; a refusal writes it too, with snapshot null. Side files an earlier run left for the same output
@@ -354,6 +356,7 @@ def run_load(name, data, machine, limit=None, presses=None, wall_cap=WALL_CAP_S,
             res['blocks_consumed'] = len(tr.blocks) if st[2] else sum(1 for b in tr.blocks if b.end <= st[1])
             tot = sum(len(b.data) for b in tr.blocks)
             done = tot if st[2] else sum(len(b.data) for b in tr.blocks if b.end <= st[1])
+            res['data_read'] = done
             res['data_share_read'] = round(done / tot, 3) if tot else None
             res['stop'] = w.reason or (log[-1] if log else '')
             if w.key_wait:
@@ -564,11 +567,27 @@ ADVICE = {
     'UNSUPPORTED_BLOCK': 'the tape starts with a block SkoolKit cannot play'}
 
 
+HOLLOW = 16                 # 256-byte pieces of program in RAM: fewer after a 48K load, and it holds no game
+
+
+def hollow(att):
+    """Is a 48K RUNNING state a crash rather than a game? A 128K tape loaded on a 48K machine: its banks went nowhere, so RAM
+    holds next to nothing, or the program sits with interrupts off on a still screen and reads no key. -> why, or None."""
+    if att['machine'] != '48' or att['class'] != 'RUNNING':
+        return None
+    if att.get('pieces', HOLLOW) < HOLLOW and (att.get('data_read') or 0) >= 4 * HOLLOW * 256:      # (a small program is no crash)
+        return 'the 48K attempt left next to no program in RAM (%d pieces of 256 bytes)' % att['pieces']
+    return 'the 48K attempt hangs: interrupts off, a still screen, no key read' if att.get('dead') else None
+
+
 def replaces(best, att):
     """Does `att` (a try on the same or another machine) replace the best so far? On the same machine (a key press retry)
     the higher rank wins. The other machine's result needs a reason from the first one: it ended in a failure state or its
     program wrote to the 128K paging port. A non-failure state (a title that idles, a key wait with tape left) is kept: the
     other machine's difference would be sampling luck. -> (bool, why)."""
+    why = hollow(best)
+    if why and att['machine'] != best['machine'] and att['class'] == 'RUNNING' and att.get('pieces', 0) >= HOLLOW and not att.get('dead'):
+        return True, why
     if RANK.get(att['class'], 0) <= RANK.get(best['class'], 0):
         return False, None
     if att['machine'] == best['machine']:
@@ -589,7 +608,7 @@ def attempt(name, data, machine, limit, tmpdir, tag, presses=None, wall_cap=WALL
     w = p1['watch']
     att = {'machine': machine, 'load_frames': w.frames, 'stop': p1.get('stop'), 'error': p1.get('error'),
            'presses': dict(presses or {}), 'press_block': p1.get('press_block'), 'typed': [], 'gave_up': w.gave_up}
-    for k in ('tape_ended', 'custom_loader', 'blocks_on_tape', 'blocks_consumed', 'data_share_read'):
+    for k in ('tape_ended', 'custom_loader', 'blocks_on_tape', 'blocks_consumed', 'data_share_read', 'data_read'):
         att[k] = p1.get(k)
     if w.tracer is None or (p1.get('error') and not w.reason):
         cls, det = classify(p1, None, [], b'')
@@ -615,6 +634,8 @@ def attempt(name, data, machine, limit, tmpdir, tag, presses=None, wall_cap=WALL
     if p1.get('press_block') and not any(REPORT.search(x) for x in lines):
         cls, det = 'KEY_WAIT_TAPE_LEFT', 'program waits for a key before block %s of the tape; %s' % (p1['press_block'], det)
     att.update({'class': cls, 'detail': det, 'runon_frames': p2['frames'], 'runon_reason': p2['reason'],
+                'pieces': sum(len(set(m.sim.memory[a + i] for i in range(256))) > 8 for a in range(0x5B00, 0x10000, 256)),
+                'dead': cls == 'RUNNING' and not _keypoll(p2) and 'DI 100%' in det and det.endswith('settled'),
                 'text': lines[:8], 'paged128': p2['paged128'], 'pc': m.sim.registers[PC], 'iff': m.sim.registers[IFF], 'z80_machine': mach})
     return att, m
 
@@ -684,7 +705,7 @@ def convert(tape_path, out_z80, machine='auto', time_cap=TIME_CAP_S):
                 idle = PATIENT_FRAMES             # no game runs and the tape was not read on: it may only have been slow
                 continue
             break
-        if capped or best[0]['class'] in GOOD:
+        if capped or best[0]['class'] in GOOD and not hollow(best[0]):
             break
     for mch in order:
         p = os.path.join(tmpdir, '%s.p1_%s.z80' % (tag, mch))
@@ -996,13 +1017,20 @@ def selfcheck():
             bad.append('DI tape-edge poll: rc %s %s' % (rc, sc and sc['outcome']))
         rc, err, wrote, sc, _ = run('b.tap', _tape(busy_poll))          # a 48K tape stays 48K and says why
         if sc is None or sc['machine'] != '48' or [t[0] for t in sc['tried']] != ['48'] or 'first machine' not in sc['machine_reason']:
-            bad.append('48K tape: %s' % (sc and (sc['machine'], sc['tried'], sc['machine_reason'])))
+            bad.append('48K tape: %r' % ((sc and (sc['machine'], sc['tried'], sc['machine_reason'])),))
         a48 = {'class': 'IDLE_STILL', 'machine': '48'}
         rules = [(replaces(a48, {'class': 'RUNNING', 'machine': '128'})[0], False),       # sampling luck: keep the first machine
                  (replaces(dict(a48, **{'class': 'LOADER_STOP'}), {'class': 'RUNNING', 'machine': '128'})[0], True),
                  (replaces(dict(a48, paged128=True), {'class': 'RUNNING', 'machine': '128'})[0], True),
                  (replaces({'class': 'KEY_WAIT_TAPE_LEFT', 'machine': '48'}, {'class': 'RUNNING', 'machine': '128'})[0], False),
                  (replaces(a48, {'class': 'RUNNING', 'machine': '48'})[0], True)]
+        # a 48K RUNNING that is a crash gives way to a 128K game, never to another crash; a full one, or a small dead 128K, stays
+        full = {'class': 'RUNNING', 'machine': '48', 'pieces': 160}
+        game128 = {'class': 'RUNNING', 'machine': '128', 'pieces': 160}
+        empty = dict(full, pieces=3, data_read=60000)
+        rules += [(replaces(empty, game128)[0], True), (replaces(dict(empty, data_read=3000), game128)[0], False), (replaces(dict(full, dead=True), game128)[0], True),
+                  (replaces(full, game128)[0], False), (replaces(dict(full, dead=True), dict(game128, dead=True))[0], False),
+                  (replaces(empty, dict(game128, pieces=3))[0], False)]
         if any(got is not want for got, want in rules):
             bad.append('machine replacement rules: %s' % [g for g, w in rules])
         st = static_check(tzx)
