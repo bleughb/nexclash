@@ -3,7 +3,7 @@
 Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
-Stage: B2, NOT passed (2026-12-23, 1 of 2: the divergence check, see the Stage log; look first at the pass where 0xDD78 differs). Before that: the two attempts of 2026-12-21 failed on toolkit gaps since fixed (the look reads a Layer 2 overlay, the pace window starts at the original's first pass, SYM is in the shared key table). Inputs: mercenary.z80 sha256 b92e4408d791, mercenary.rzx sha256 c6b4314da6ef. Next: a board test of the default build and of its two options (never run on a board); SD save (parked, Build).
+Stage: B2, 1 of 2 counted checks failed (2026-12-23) at the divergence check; its cause was the check, not the build (Stage log). Before that: the two attempts of 2026-12-21 failed on toolkit gaps since fixed (the look reads a Layer 2 overlay, the pace window starts at the original's first pass, SYM is in the shared key table). Inputs: mercenary.z80 sha256 b92e4408d791, mercenary.rzx sha256 c6b4314da6ef. Next: a board test of the default build and of its two options (never run on a board); SD save (parked, Build).
 
 ## Snapshot and start (0b)
 48K; PC 45030 (0xAFE6); IM 2, EI, I = 0x98; up to 24 bytes below the interrupted SP; border 0. Plain: mercenary.nex: tail at 0x5CF8 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (25 bytes the game reads there, first 0x5B02); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -68,6 +68,7 @@ Stage: B2, NOT passed (2026-12-23, 1 of 2: the divergence check, see the Stage l
 - Pace note: SYM is known to every pace path since the shared key table (2026-12-22); the emulator meter reaches play with it (151 passes).
 - Pace pass: 0xC457
 - Pace keys: K:LEFT,K:FIRE
+- Screen compared: the game keeps variables in the screen's memory (frame counter 0x4280, flags 0x427D, 0x429E), and the build leaves the ULA screen as the original's
 - The pace start's second key is a harmless late press (SYM, which the intro ignores) that only moves the dry run's 600-frame window past the game's own intro: the first view pass comes at frame 2651 with or without it (dry run of 3,200 frames after the first key: the first pass at 2651).
 - Model (20,000 frames of the recording): a view pass every 4.8 frames (3,189 copies, 40,832 lines). Original T a pass: lines 49,300 (3,853 a line), the copy 55,109, the clear 13. The hooks add 1,259 T a line, 7,690 T a clear (the wipe) and 388 T a main-loop pass at 3.5 MHz; the copy at 28 MHz frees about 46,000 T a pass, and the window pads to the original less that debt: repaid in full (5,829 T left over 20,000 frames, 0.0% added). Window cases: 1.000 x the original at 6.5 x and 8 x.
 
@@ -114,3 +115,4 @@ Stage: B2, NOT passed (2026-12-23, 1 of 2: the divergence check, see the Stage l
 - 2026-12-21 A1 (design), B1 (build: 20,000 frames identical), B2 (pace inputs, record, lessons promoted, SD save parked); B2 parked at the bulk look after 2 attempts (pace unmeasured, no hardware sprite to judge).
 - 2026-12-22 B2 again on current main: Defaults 3 and 5 named not covered (no sprite is ever shown), the paint names, solid outdoor lines dark white 0xB6 (new .nex files).
 - 2026-12-23 B2 counted check: FAILED (1 of 2) at the divergence check only: 138 of 241 passes called a hook side effect; in 137 the replay ends equal but for R (cause not proved; interrupts inside the long copy hook are the lead), in one also 0xDD78 differs (unexplained).
+- 2026-12-23 the cause: the check, not the build. It took the copy hook's jump into the game's own copy for the hook's end; it counted the fetches of an interrupt inside a hook in R, which the hook gives back without them; and it left out the game's variables in the screen's memory. With all three followed: 241 passes, 206 differences, every one timing, 0xDD78 included (same .nex files).
