@@ -924,6 +924,8 @@ def verification_selfcheck():
              ('boot failed', lambda n: res(n, kind='boot'), False, 'fail'),
              ('last-frame truncation (accepted)', lambda n: res(n, c=cov('last frame', 99)), False, 'complete'),
              ('record pin (waived)', None, True, 'complete'),
+             ('pin-hides a difference: said, the status stays', lambda n: {n: ('alt', ['MISMATCH: reads 9 ROM bytes'], {'synthetic.rzx': [(1, 0x38, 'data')]},
+                                                                               cov('as recorded'))}, True, 'complete'),
              ('recordings given, no check run', None, False, 'incomplete')]
     with tempfile.TemporaryDirectory() as d:
         for label, inj, frozen, want in cases:
@@ -933,7 +935,7 @@ def verification_selfcheck():
             open(nex, 'wb').write(b'')
             cli._CHECKS.clear()
             cli._AUTO.clear()
-            cli._AUTO.update(rzx=[] if frozen or inj is None else ['synthetic.rzx'], quick=None, z80=None)
+            cli._AUTO.update(rzx=[] if inj is None else ['synthetic.rzx'], quick=None, z80=None)
             if frozen:
                 cli.runchecks.add(cli._CHECKS, 'rom_paths', 'waived', 'record x pin: synthetic', required=False)
             side = inj if isinstance(inj, Exception) else None
@@ -942,6 +944,8 @@ def verification_selfcheck():
             with mock.patch.object(nextboot, 'rom_paths', side_effect=side, return_value=ret), \
                     mock.patch.object(cli, 'print', create=True), mock.patch('builtins.print'):
                 cli._finish(out, 'synthetic', rep)
+            if ('PIN HIDES 1 ' in '\n'.join(rep)) != label.startswith('pin-hides') or frozen and 'MISMATCH' in '\n'.join(rep):
+                bad.append('%s: what a pin waives is not said: %s' % (label, rep[-9:]))
             lines, rec = [], {'name': 'synthetic'}
             f = _checks_status(out, 'synthetic', 'synthetic', lines, True, rec)
             got = 'fail' if f else 'incomplete' if rec.get('_incomplete') else 'complete'

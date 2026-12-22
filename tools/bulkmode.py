@@ -41,8 +41,7 @@ A0_KEYS = {'controls': 'Controls', 'conversion adds': 'Conversion adds'}
 # words in the Observations or the Patch plan that mean an ask the plan did not declare (read wide: a park is seen)
 # (see-through is no hint since 2026-12-21: solid inside the mask is the default, see-through only an explicit option)
 HINTS = {'effects': r'\b(?:bullets?|explosions?|particles?|beams?|missiles?|lasers?)\b'}
-PACE_MIN = 0.96              # the owner's pace minimum, 2026-12-22: "Change that pace, 0.96 should be the minimum, flat."
-#                              compared unrounded (0.9599 fails); a lower standing answer is raised to it
+from nexclash.common import PACE_MIN    # the owner's pace minimum; a lower standing answer is raised to it
 PACE_DEFAULT = PACE_MIN
 SPEED_FULL = 1.00
 PACE_FAST = 1.02            # above this the game runs faster than the original (pacerun.FAST): flagged, not a fail
@@ -1917,22 +1916,22 @@ def put_look(notes, line):
 
 
 # --- the pace fix (bulk B2): below the minimum the run makes the hooks faster itself, never a question -----------------
-PACE_FIX_ROUNDS = 2          # builds measured below the minimum that fail the step (the stage's attempts); the next carries on
+PACE_FIX_ROUNDS = 2          # builds measured below the minimum that fail the step (not counted); the next parks the game
 
 
 def pace_fix(state, build_md5, pace, rounds=PACE_FIX_ROUNDS, earlier=0):
     """-> (state, verdict, round). state: {'builds': [md5 of each build measured below the minimum], 'earlier': N}
     (RUN.json `pace_fix`). earlier: speed builds made since the pace question was first raised, before this count began
     (A193: pace parks the run had; they count as rounds). verdict 'ok' (at the minimum or more, or not measured: the look
-    says so), 'fix' (make the hooks faster: round of rounds; the same build measured again stays in its round), or 'carry'
-    (still short after the rounds: the speed revisit is written and the run goes on to the look)."""
+    says so), 'fix' (make the hooks faster: round of rounds; the same build measured again stays in its round), or 'park'
+    (still short after the rounds: the minimum is flat, the game stops there)."""
     state = dict(state or {}, builds=list((state or {}).get('builds', [])))
     state['earlier'] = max(int(state.get('earlier') or 0), int(earlier or 0))
     if pace is None or pace >= PACE_MIN:         # unrounded: 0.9599 is below 0.96 (owner, 2026-12-22)
         return state, 'ok', 0
     if build_md5 not in state['builds']:
         if state['earlier'] + len(state['builds']) >= rounds:
-            return state, 'carry', rounds
+            return state, 'park', rounds
         state['builds'].append(build_md5)
     return state, 'fix', state['earlier'] + state['builds'].index(build_md5) + 1
 
@@ -2436,12 +2435,50 @@ def emu_profile(start='', keys=None, at=''):
     return prof
 
 
+EMU_VERSION = 2             # raise it when the figure's meaning changes: a kept one is measured again (2: the whole run)
+THIRD_KEY = 'Pace third'
+
+
 def emu_ratio(result):
-    """nexclash.pace's result -> the worst of the whole run and its quiet and busy thirds as original time / build time over the
-    same game updates (the simulator's ratio: below 1 the build is slower), or None."""
-    ph = dict((n.split()[0], s) for n, s in ((result or {}).get('phases') or [])[:3])
-    got = [s['orig_s'] / s['build_s'] for s in ph.values() if s.get('build_s')]
-    return min(got) if got else None             # unrounded: 0.95996 is below the 0.96 minimum
+    """nexclash.pace's result -> the WHOLE run's original time / build time over the same game updates (the simulator's ratio: below
+    1 the build is slower), or None. Its quiet and busy thirds: emu_thirds()."""
+    return emu_phases(result).get('all')         # unrounded: 0.95996 is below the 0.96 minimum
+
+
+def emu_phases(result):
+    return {n.split()[0]: s['orig_s'] / s['build_s'] for n, s in ((result or {}).get('phases') or [])[:3] if s.get('build_s')}
+
+
+def emu_thirds(result):
+    """{'quiet': ratio, 'busy': ratio}. A third below the minimum is no fault by itself: the runs are keyed to the game's updates and
+    can drift into two different games, and then a third compares other work (a build 0.974 over the run read 0.87 in one)."""
+    return {k: v for k, v in emu_phases(result).items() if k != 'all'}
+
+
+def slow_thirds(rundir, notes=''):
+    """The emulator figure's thirds below PACE_MIN -> [(name, ratio, 'drift' | 'slow' | None, words)]: what the notes say of each,
+    `- Pace third: quiet 0.8707: drift: <update or frame, and what differs between the two runs there>`, or `slow: <where>`: that third
+    then counts as the pace (worst_pace). A line with another figure is of another build and says nothing."""
+    try:
+        d = json.load(open(os.path.join(rundir, EMU_JSON), encoding='utf-8'))
+    except (OSError, ValueError):
+        return []
+    said = {(m.group(1).lower(), m.group(2)): (m.group(3).lower(), m.group(4).strip()) for m in re.finditer(
+        r'(?mi)^\s*[-*]\s*%s:\s*(quiet|busy)\s+(\d\.\d{4})\s*:\s*(drift|slow)\s*:\s*(.+)$' % THIRD_KEY, notes or '')}
+    return [(k, v) + said.get((k, '%.4f' % v), (None, '')) for k, v in sorted((d.get('thirds') or {}).items())
+            if v < PACE_MIN and emu_read(rundir)[0] is not None]
+
+
+def thirds_open(rundir, notes=''):
+    """The line that asks for what is missing, or None: a third below the minimum is never passed unsaid, and never a fail while nobody
+    has shown whether the two runs drifted apart."""
+    for k, v, word, why in slow_thirds(rundir, notes):
+        if word is None or word == 'drift' and (len(why.split()) < 6 or not re.search(r'\d', why)):
+            return ('pace: the emulator meter\'s %s third is %.4f, below the %.2f minimum, the whole run is not. Look at that stretch in '
+                    'FOLDER/pace/emulator/RESULT.txt and compare the two runs there, then write `- %s: %s %.4f: drift: <the update or frame '
+                    'and what differs: the runs are in two different games>`, or `slow: <where>` when the same game is slower: the third '
+                    'then counts as the pace' % (k, v, PACE_MIN, THIRD_KEY, k, v))
+    return None
 
 
 def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
@@ -2457,7 +2494,8 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(dict(extra, ratio=ratio, why=why), f, indent=1)
-        print('Pace (emulator): %s' % ('ratio %.4f (original / build time, worst of the run and its thirds)' % ratio if ratio is not None
+        print('Pace (emulator): %s' % ('ratio %.4f (original / build time, the whole run)%s' % (ratio, ''.join(
+            '; %s third %.4f' % t for t in sorted((extra.get('thirds') or {}).items()))) if ratio is not None
                                        else 'not measured: ' + why))
         return 0
     sprites = sorted(f for f in os.listdir(os.path.join(rundir, 'out')) if f.endswith('_sprites.nex')) \
@@ -2468,7 +2506,7 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
         prof = emu_profile(start, keys, at)
     except ValueError as e:
         return put(None, 'Pace start / Pace keys / Pace pass: %s' % e)
-    key = {'build_md5': _md5(os.path.join(rundir, 'out', sprites[0])), 'original_md5': _md5(str(snapshot)),
+    key = {'version': EMU_VERSION, 'build_md5': _md5(os.path.join(rundir, 'out', sprites[0])), 'original_md5': _md5(str(snapshot)),
            'inputs': json.loads(json.dumps(prof))}
     try:                                         # measured before with the same key: kept (a run that gave no ratio never is)
         old = json.load(open(path, encoding='utf-8'))
@@ -2508,7 +2546,7 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
         except (OSError, IndexError):
             why = 'no result'
         return put(None, 'the emulator meter: %s (FOLDER/pace/emulator)' % why[:200])
-    return put(ratio, None, build=sprites[0], original=os.path.basename(str(snapshot)), **key)
+    return put(ratio, None, thirds=emu_thirds(res), build=sprites[0], original=os.path.basename(str(snapshot)), **key)
 
 
 EMU_UNSET = 'no emulator: set'
@@ -2608,10 +2646,12 @@ def emu_read(rundir):
         return None, 'the emulator pace step has not run'
 
 
-def worst_pace(rundir, *sim):
+def worst_pace(rundir, *sim, notes=''):
     """The pace the minimum is held to: the worse of the simulator's figure (sim; not given: FOLDER/pace/pace.json) and the
-    emulator meter's (both unrounded; one alone where the other gave none). -> (pace or None, its source, why none)."""
+    emulator meter's, each over its WHOLE run (unrounded; one alone where the other gave none); a third the notes call slow
+    (slow_thirds) counts too. -> (pace or None, its source, why none)."""
     s, (e, why) = sim[0] if sim else _pace(rundir), emu_read(rundir)
+    e = min([e] + [v for _, v, word, _ in slow_thirds(rundir, notes) if word == 'slow']) if e is not None else e
     if s is None or e is not None and e <= s:
         return e, 'emulator', why
     return s, 'simulator' if e is None else 'simulator; emulator %.4f' % e, None
@@ -2708,7 +2748,7 @@ def game_row(folder, root, answer_ok=None):
         pairs.append((os.path.join(folder, 'look', b), os.path.join(folder, 'look', a) if os.path.exists(os.path.join(folder, 'look', a)) else None))
     qs = os.path.join(folder, 'QUESTIONS.md')
     return {'game': slug, 'folder': folder, 'mode': run.get('mode') or 'single', 'stage': run.get('stage'), 'state': state,
-            'reason': (why or '').replace('\n', ' ')[:300], 'pace': worst_pace(folder)[0], 'cost': cost,
+            'reason': (why or '').replace('\n', ' ')[:300], 'pace': worst_pace(folder, notes=notes)[0], 'cost': cost,
             'look_owed': look_owed(notes, answer_ok), 'look': look, 'pairs': pairs,
             'questions': open(qs, encoding='utf-8').read() if os.path.exists(qs) else ''}
 
@@ -3188,6 +3228,15 @@ def selfcheck():
     shot = {'frame': 300, 'before_scr': redscr, 'before_pic': before, 'after_scr': redscr,
             'after_pic': looksbs.draw_layer(looksbs.ula_picture(redscr), red), 'layer': red}
     want(judge([shot], 0.95, a)[0] == [], 'a good moment parked: %r' % (judge([shot], 0.95, a)[0],))
+    # one constant (nexclash/common.py), and the pages say the same (a game's module kept 0.95 for a day, unseen)
+    own_, stale_ = [], []
+    for f in sorted(glob.glob(os.path.join(ROOT, 'nexclash', '*.py')) + glob.glob(os.path.join(ROOT, 'tools', '*.py'))):
+        if re.search(r'(?m)^[A-Z_]*PACE[A-Z_]*MIN[A-Z_]*\s*=\s*[\d.]', open(f, encoding='utf-8').read()):
+            own_.append(os.path.basename(f))
+    for f in ('docs/BULK.md', 'docs/stages/B2.md', 'tools/build_rules.json'):
+        if '%.2f' % PACE_MIN not in open(os.path.join(ROOT, *f.split('/')), encoding='utf-8').read():
+            stale_.append(f)
+    want(own_ == ['common.py'] and not stale_, 'the pace minimum: set in %s (nexclash/common.py alone), another figure in %s' % (own_, stale_))
     # the owner's minimum, 2026-12-22: "Change that pace, 0.96 should be the minimum, flat." Compared unrounded: 0.9599, 0.9595
     # and 0.959 are told to make the hooks faster (no round to 0.96 passes them); 0.96 and above pass
     flat = {p_: pace_fix(None, 'm', p_)[1] for p_ in (0.959, 0.9595, 0.9599, 0.96, 0.9601)}
@@ -3830,14 +3879,14 @@ def selfcheck():
     s1, v1, n1 = pace_fix(s0, 'b1', 0.90)
     s2, v2, n2 = pace_fix(s1, 'b2', 0.92)
     s3, v3, _ = pace_fix(s2, 'b3', 0.93)
-    want((v, n, v1, n1, v2, n2, v3) == ('fix', 1, 'fix', 1, 'fix', 2, 'carry') and pace_fix(s3, 'b4', 0.96)[1] == 'ok'
+    want((v, n, v1, n1, v2, n2, v3) == ('fix', 1, 'fix', 1, 'fix', 2, 'park') and pace_fix(s3, 'b4', 0.96)[1] == 'ok'
          and pace_fix(None, 'b1', None)[1] == 'ok' and pace_fix(None, 'b1', 0.9599)[1] == 'fix', 'pace fix rounds wrong')
     jl = [json.dumps({'stage': 'B2', 'result': 'PARKED', 'line': 'look: x; look: pace ratio 0.90 below the threshold 0.95'}),
           json.dumps({'stage': 'B2', 'result': 'UNPARKED', 'line': 'reason: speed it up'}),
           json.dumps({'stage': 'B2', 'result': 'PARKED', 'line': 'look: pace ratio 0.90 below the threshold 0.95'})]
     e = earlier_speed_builds(jl)
     sa, va, na = pace_fix(None, 'c1', 0.90, earlier=e)
-    want(e == 1 and (va, na) == ('fix', 2) and pace_fix(sa, 'c2', 0.90)[1] == 'carry' and earlier_speed_builds(jl[:1]) == 0,
+    want(e == 1 and (va, na) == ('fix', 2) and pace_fix(sa, 'c2', 0.90)[1] == 'park' and earlier_speed_builds(jl[:1]) == 0,
          'A193: earlier speed builds since the pace question were not counted as rounds (%r, %r, %r)' % (e, va, na))
     # the agent-judged look: one line per moment from the agent; the Look line is below an owner's and leaves the look owed
     ml = '- Look moment 1: same room, the hero solid\n- Look moment 2: ok\n'
@@ -4043,8 +4092,8 @@ def selfcheck():
     want(pr[0].get('dirs') == _pr.KEYS.split(',') and pr[1].get('dirs') == ['K:LEFT', 'K:UP'] == pr[1].get('first') and pr[0].get('play_from') == 59,
          'the emulator meter\'s held keys differ from the simulator\'s: %r' % pr)
     ph = lambda o, b: {'orig_s': o, 'build_s': b}
-    want(emu_ratio({'phases': [('all', ph(30, 27)), ('quiet (fastest third)', ph(9, 8)), ('busy (slowest third)', ph(10, 11)),
-                               ('worst window u1-20', ph(1, 5))]}) == 10 / 11.0 and emu_ratio(None) is None, 'emulator ratio wrong')
+    r_ = {'phases': [('all', ph(30, 27)), ('quiet (fastest third)', ph(9, 8)), ('busy (slowest third)', ph(10, 11)), ('worst window u1-20', ph(1, 5))]}
+    want(emu_ratio(r_) == 30 / 27.0 and emu_thirds(r_) == {'quiet': 9 / 8.0, 'busy': 10 / 11.0} and emu_ratio(None) is None, 'emulator ratio wrong')
     want(emu_ratio({'phases': [('all', ph(95996, 100000))]}) < PACE_MIN, 'an emulator ratio of 0.95996 was rounded up to the 0.96 minimum')
     rd = os.path.join(t, 'run')
     os.makedirs(os.path.join(rd, 'out'))
@@ -4061,7 +4110,7 @@ def selfcheck():
     import io
     with contextlib.redirect_stdout(io.StringIO()):
         emu_pace(rd, 'zed.z80', 'ENTER', None, '', meter=fake)
-    want(calls and calls[0][0].endswith('zed_sprites.nex') and emu_read(rd) == (10 / 10.5, None), 'emulator pace: %r %r' % (calls, emu_read(rd)))
+    want(calls and calls[0][0].endswith('zed_sprites.nex') and emu_read(rd) == (30 / 31, None), 'emulator pace: %r %r' % (calls, emu_read(rd)))
     saved = {k: os.environ.pop(k, None) for k in ('NEXCLASH_JNEXT', 'NEXCLASH_JNEXT_CARD')}
     os.remove(os.path.join(rd, EMU_JSON))         # the build measured above would be kept
     try:
@@ -4076,10 +4125,17 @@ def selfcheck():
         emu_pace(rd, 'zed.z80', 'ENTER', meter=fake)
     # the meter runs although the simulator measured, and the worse figure is the pace, either way round (a 48K build the
     # simulator gave 1.17 ran slow in the emulator); a figure of an earlier build is none
-    want(len(calls) == 2 and worst_pace(rd)[:2] == (10 / 10.5, 'emulator'),
+    want(len(calls) == 2 and worst_pace(rd)[:2] == (30 / 31, 'emulator'),
          'the simulator measured 0.97 and the emulator meter was not run or not used: %d run(s), %r' % (len(calls), worst_pace(rd)))
-    want(worst_pace(rd, 0.9)[:2] == (0.9, 'simulator; emulator %.4f' % (10 / 10.5)) and worst_pace(rd, None)[:2] == (10 / 10.5, 'emulator'),
+    want(worst_pace(rd, 0.9)[:2] == (0.9, 'simulator; emulator %.4f' % (30 / 31)) and worst_pace(rd, None)[:2] == (30 / 31, 'emulator'),
          'the worse pace figure: %r %r' % (worst_pace(rd, 0.9), worst_pace(rd, None)))
+    # a third below the minimum: asked for, never a fail by itself nor passed unsaid; `slow` counts as the pace, `drift` needs evidence
+    # (way_of_the_exploding_fist: 0.974 over the run, 0.8707 in its quiet third)
+    say = lambda word: '- Pace third: busy %.4f: %s\n' % (10 / 10.5, word)
+    got = [thirds_open(rd, n_) is None for n_ in ('', say('drift: noise'), say('drift: from update 212 the build is in room 4, the original in room 3'),
+                                                  say('slow: the boss draw'), say('slow: the boss draw').replace('0.95', '0.94'))]
+    want(got == [False, False, True, True, False] and worst_pace(rd, notes=say('slow: the boss draw'))[:2] == (10 / 10.5, 'emulator')
+         and worst_pace(rd, notes=say('drift: from update 212 the build is in room 4'))[0] == 30 / 31, 'a slow third: %r, %r' % (got, slow_thirds(rd, say('slow: x'))))
     d_ = json.load(open(os.path.join(rd, EMU_JSON), encoding='utf-8')) if os.path.exists(os.path.join(rd, EMU_JSON)) else {}
     json.dump(dict(d_, build_md5='0' * 32), open(os.path.join(rd, EMU_JSON), 'w'))
     want(worst_pace(rd)[:2] == (0.97, 'simulator') and worst_pace(rd, None)[0] is None, 'an earlier build\'s emulator figure was used: %r' % (worst_pace(rd),))

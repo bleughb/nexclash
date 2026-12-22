@@ -7,6 +7,7 @@
     python tools/runner.py [-d FOLDER] watch     for the user, in a second terminal: progress of the running step (free)
     python tools/runner.py [-d FOLDER] unpark --reason TEXT --user-words "THE USER'S REPLY"
     python tools/runner.py [-d FOLDER] stop --reason TEXT --done T --unproven T [--corrections T] --next-step T
+                                                 (giveback --pr N --proof TEXT: a counted check back, docs/BULK.md "Attempts")
                                                  an early stop: no attempt, journaled, hand-over section in RESUME.md
     python tools/runner.py [-d FOLDER] session --assistant NAME --model NAME [--tokens N]
                                                  once per session: every journal line carries assistant and model
@@ -34,6 +35,7 @@ Every init / next / check / unpark / stop / session appends one scrubbed JSON li
 with the session's assistant and model (null before a statement) and tokens (null unless the user gave a number).
 """
 import argparse
+import calendar
 import contextlib
 import fnmatch
 import glob
@@ -2895,14 +2897,16 @@ def look_unread(fn=None, var='notes', known=None, names=None, seen=None):
     return sorted(set(out))
 
 
-def precheck_problem(pre, want, inputs, look=None):
+def precheck_problem(pre, want, inputs, look=None, tag=None):
     """pre: RUN.json `precheck`; want: the record's .nex MD5s; inputs: (Pace start, Pace keys, Pace pass) now; look:
-    look_settings() now. -> why `check` would spend its attempt blind (no passing precheck of this build with these inputs),
+    look_settings() now; tag: checks_tag(). -> why `check` would spend its attempt blind (no passing precheck of this build with these inputs),
     else None."""
     if not pre:
         return 'no precheck has run for this game'
     if pre.get('result') != 'PASS':
         return 'the last precheck (%s) did not pass: %s' % (pre.get('time'), pre.get('line') or '')
+    if tag and pre.get('checks') != tag:
+        return 'the checks themselves changed since the last passing precheck (a toolkit update)'
     if not want:
         return 'the record names no .nex output to compare with the precheck\'s build'
     diff = sorted(f for f, m in want.items() if (pre.get('md5s') or {}).get(f) != m)
@@ -2927,7 +2931,7 @@ def _b2_precheck_gate(ctx):
     if ctx.get('preview') or _bulk(ctx) is None:
         return None
     why = precheck_problem(ctx['run'].get('precheck'), _record_nexes(ctx['slug']), _pace_inputs(ctx),
-                           look_settings(_notes(ctx) or '', _bulk(ctx)))
+                           look_settings(_notes(ctx) or '', _bulk(ctx)), checks_tag(True))
     return NotCounted('%s. Run `%s tools/runner.py -d FOLDER precheck` (free: the same dry runs, JNext reach, pace and look on '
                       'this build), fix what it reports, then check again' % (why, PY)) if why else None
 
@@ -2947,7 +2951,7 @@ def _b2_emu_flags(ctx):
 
 def _worst_pace(ctx):
     """bulkmode.worst_pace with this run's simulator figure (the strict windows' where the divergence check gave one)."""
-    return bulkmode.worst_pace(ctx['rundir'], *([ctx['pace_worst']] if 'pace_worst' in ctx else []))
+    return bulkmode.worst_pace(ctx['rundir'], *([ctx['pace_worst']] if 'pace_worst' in ctx else []), notes=_notes(ctx) or '')
 
 
 EMU_FLAG = re.compile(r'(?:pace|ratio) (\d+\.\d+) \((?:the )?emulator\)')
@@ -3031,7 +3035,7 @@ def _b2_pace(ctx, report=None):
         ctx['pace_worst'] = None
         print(line)
         return None
-    head = '# pace inputs: build %s; start %s; keys %s; pass %s' % (os.path.basename(nexes[0]), start or '-', keys or '-', at or '-')
+    head = '# pace inputs: build %s; start %s; keys %s; pass %s; %s' % (os.path.basename(nexes[0]), start or '-', keys or '-', at or '-', checks_tag())
     if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(nexes[0]):
         kept = open(out, encoding='utf-8').read().rstrip().split('\n')
         if kept[0] == head and not any(k.startswith('Pace: not measured') for k in kept[1:]):   # a failed run is measured again
@@ -3073,6 +3077,22 @@ DIVERGENCE_GATING = False        # unknown divergences park (True) or are only r
 DIVERGENCE_KEY = 'Divergence advisory'
 
 
+_TAG = {}
+
+
+def checks_tag(look=False):
+    """'checks 1a2b3c4d': the code behind the kept simulator reports (pace, divergence); look: and the look's, for a passing
+    precheck. A verdict made by an earlier version of it is made again (a report was kept while its build stood, whatever the
+    check had learnt since)."""
+    if look not in _TAG:
+        h, root = hashlib.md5(), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for f in ['nexclash/%s.py' % m for m in ('pacerun', 'divergence', 'nextboot', 'simrun')] + ['tools/bulkmode.py'] * look:
+            with open(os.path.join(root, f), 'rb') as fh:
+                h.update(fh.read().replace(b'\r\n', b'\n'))
+        _TAG[look] = 'checks ' + h.hexdigest()[:8]
+    return _TAG[look]
+
+
 def _b2_divergence(ctx, check=None):
     """The divergence check on the sprite build with the pace inputs. A timing-only divergence is never a fault: the strict-window
     pace goes into pace.json (`worst`; the free-run ratio stays as `free`; also on a park, the windows being strict). A hook side effect is a counted Fault; an unproven
@@ -3108,9 +3128,10 @@ def _b2_divergence(ctx, check=None):
     for r in ranges:
         ctx.setdefault('report', []).append('BUILD\'S OWN BYTES (not compared by the divergence check; say it in the PR): %s' % r)
     screen = divergence.screen_too(_notes(ctx))           # the notes' `- Screen compared:` line: the screen is compared too
-    head = '# divergence inputs: build %s; start %s; keys %s; pass 0x%04X; window from the first pass%s%s' % (
-        os.path.basename(nexes[0]), start or '-', keys or '-', at, ''.join('; own bytes %s' % r for r in ranges),
-        '; screen compared' if screen else '')      # a report from before the window moved is made again
+    survey = os.path.join(ctx['rundir'], 'survey', 'survey.json')     # it says whether the game reads R
+    head = '# divergence inputs: build %s; start %s; keys %s; pass 0x%04X; %s, survey %s%s%s' % (
+        os.path.basename(nexes[0]), start or '-', keys or '-', at, checks_tag(), bulkmode._md5(survey)[:8] if os.path.exists(survey) else '-',
+        ''.join('; own bytes %s' % r for r in ranges), '; screen compared' if screen else '')
     res = None
     if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(nexes[0]):
         kept = open(out, encoding='utf-8').read().rstrip().split('\n')
@@ -3377,7 +3398,8 @@ def _emu_pace_argv(ctx):
 
 PACE_FIX_STEP = ('a pace below the %.2f minimum is a fix this run makes, never a question: make the hooks faster from '
                  'FOLDER/pace/PACE.txt (28 MHz hooks, routine-level pace windows padded to the original\'s time, caches; the overall '
-                 'frame timing kept) and check again; still short after %d builds: `- Speed revisit:` with the pace, on to the look'
+                 'frame timing kept) and check again; still short after %d builds: the game is parked (exit 4). A third of the emulator run below it, the '
+                 'whole run not: `- Pace third:` in the notes says drift or slow'
                  % (bulkmode.PACE_MIN, bulkmode.PACE_FIX_ROUNDS))
 LOOK_BULK_STEP = ('bulk: the look judged by the agent, never the owner: the checklist a-%s (%s) measured on the plain and sprite '
                   'builds at the same moments, then one `- Look moment K:` line per moment from the pictures; a failing item is a '
@@ -3385,11 +3407,15 @@ LOOK_BULK_STEP = ('bulk: the look judged by the agent, never the owner: the chec
                   % (bulkmode.LOOK_ITEMS[-1][0], '; '.join('%s %s' % kv for kv in bulkmode.LOOK_ITEMS)))
 
 
+PACE_PARK = 'still slower than the pace minimum'
+
+
 def _b2_pace_fix(ctx):
-    """B2, both modes: a pace under the minimum never parks (owner, 2026-12-21). It FAILs (not counted) with the PACE.txt plan, the
-    verify rebuilds and the pace is measured again; after PACE_FIX_ROUNDS builds still short, the speed revisit is written and
-    the run goes on to the look; the rule stamp says PACE BELOW MINIMUM (tools/marks.py). A pace no meter gave is not held
-    here (bulk's look faults it; single reports it)."""
+    """B2, both modes: a pace under the minimum FAILs (not counted) with the PACE.txt plan, the verify rebuilds and the pace is
+    measured again; after PACE_FIX_ROUNDS builds still short the game is parked (owner, 2026-12-22: "0.96 should be the minimum,
+    flat"): no slower build goes on. An unpark gives it its rounds again. A third of the emulator run below the minimum stops
+    here, not counted, until the notes explain it (bulkmode.thirds_open). A pace no meter gave is not held here (bulk's look
+    faults it; single reports it)."""
     if ctx.get('preview'):
         return None
     pace, source, _ = _worst_pace(ctx)
@@ -3399,18 +3425,19 @@ def _b2_pace_fix(ctx):
         jl = open(os.path.join(ctx['rundir'], 'journal.jsonl'), encoding='utf-8').read().splitlines()
     except OSError:
         jl = []
+    since = (run.get('pace_fix') or {}).get('since') or ''              # the last unpark of such a park: earlier builds are done with
+    jl = [l for l in jl if not since or (re.search(r'"time": "([^"]+)"', l) or [0, ''])[1] > since]
     state, verdict, n = bulkmode.pace_fix(run.get('pace_fix'), bulkmode._md5(sprites[0]) if sprites else None, pace,
                                           earlier=bulkmode.earlier_speed_builds(jl, ctx.get('stage') or 'B2'))
     if state != run.get('pace_fix'):
         run['pace_fix'] = state
         save(ctx['rundir'], run)
     if verdict == 'ok':
-        return None
+        return bulkmode.thirds_open(ctx['rundir'], _notes(ctx) or '')
     _speed_flag(ctx, pace, source)
-    if verdict == 'carry':
-        ctx.setdefault('report', []).append('PACE FIX: pace %.4f (%s) is still below the %.2f minimum after %d builds of faster hooks: '
-                                            '`- Speed revisit:` written; the run goes on to the look' % (pace, source, bulkmode.PACE_MIN, n))
-        return None
+    if verdict == 'park':
+        _park_question(ctx, ['%s: pace %.4f (%s) after %d builds of faster hooks, minimum %.2f. The game stops here; an unpark with '
+                             'another way to make it faster gives it %d more builds' % (PACE_PARK, pace, source, n, bulkmode.PACE_MIN, n)])
     return ('pace fix, round %d of %d (a fix this run makes, not a question): pace %.4f (%s) is below the %.2f minimum. Make the '
             'hooks faster from the correction plan in %s: the hooks at 28 MHz, routine-level pace windows padded to the original\'s '
             'time, caches; keep the overall frame timing. Then check again: the verify rebuilds and the pace is measured again'
@@ -4933,7 +4960,7 @@ def cmd_check(a, stages):
         run['parked'], run['question'], run['pending'] = 'question for the owner at %s: %s' % (stage, e), True, None
         run['rescan'] = bool(getattr(e, 'rescan', False))
         save(a.dir, run)
-        return done(4, 'PARKED %s (a question for the owner, bulk mode; not a fail): %s\nWritten to %s. %s' % (
+        return done(4, 'PARKED %s (a question for the owner; not a fail): %s\nWritten to %s. %s' % (
             stage, e, os.path.join(a.dir, 'QUESTIONS.md'), unpark_text(run, a.dir)), line=str(e)[:300], result='PARKED')
 
     def needs(e):
@@ -5007,6 +5034,7 @@ def cmd_check(a, stages):
                             'run `%s tools/mkrecord.py` for the game, then check again]' % (stage, i + 1, len(steps), stale, where_log, PY),
                             line=stale, tail=tail, result='FAIL')
             run['attempts'][stage] = attempt
+            run.setdefault('fail_builds', {}).setdefault(stage, []).append(_out_md5s(a.dir))     # giveback: the same build passes
             fails = run['fails'].setdefault(stage, [])
             same = bool(fails) and fails[-1] == line
             fails.append(line)
@@ -5091,14 +5119,90 @@ def cmd_unpark(a, stages):
               'and --user-words (their reply, quoted as they wrote it, short is fine: "Yes, both"; not the same text). The journal records both.')
         return 2
     stage = run['stage']
+    if PACE_PARK in run['parked']:                   # another way to make it faster: its rounds again
+        run['pace_fix'] = {'builds': [], 'since': now()}
     run['unparked'].append({'time': now(), 'stage': stage, 'reason': a.reason, 'user_words': a.user_words})
     run['parked'], run['pending'] = None, None
     run.pop('question', None)
     run.pop('rescan', None)                          # a later park (three fails) is not one that rewording clears
     run['attempts'][stage], run['fails'][stage] = 0, []
+    (run.get('fail_builds') or {}).pop(stage, None)
     save(a.dir, run)
     print('unparked %s: attempts reset; reason and the user\'s words recorded' % stage)
     journal(a.dir, run, 'unpark', 0, line='reason: %s; user said: %s' % (a.reason, a.user_words), t0=t0, stage=stage, attempt=0, result='UNPARKED')
+    return 0
+
+
+def _out_md5s(folder):
+    return {os.path.basename(f): bulkmode._md5(f) for f in sorted(glob.glob(os.path.join(folder, 'out', '*.nex')))}
+
+
+def toolkit_fix(pr, slug, git=None):
+    """Is PR #pr a merged toolkit fix this checkout holds? -> (commit, None) or (None, why)."""
+    if git is None:
+        def git(*argv):
+            r = subprocess.run(['git', '-C', ROOT] + list(argv), capture_output=True, text=True, encoding='utf-8', errors='replace')
+            return r.stdout if r.returncode == 0 else ''
+    hit = [l.split(' ', 1)[0] for l in git('log', 'origin/main', '--format=%H %s').splitlines() if l.rstrip().endswith('(#%d)' % pr)]
+    if not hit:
+        return None, 'no merge of #%d on origin/main (`git fetch origin main` first; a fix that is not merged gives nothing back)' % pr
+    if hit[0] not in git('log', 'HEAD', '--format=%H').split():
+        return None, 'this checkout does not hold #%d: merge origin/main first' % pr
+    games = {os.path.splitext(os.path.basename(p))[0] for p in glob.glob(os.path.join(ROOT, 'docs', 'records', '*.json'))} | {slug}
+    code = [p for p in git('show', '--format=', '--name-only', hit[0]).split() if p.startswith(('nexclash/', 'tools/')) and p.endswith('.py')
+            and os.path.splitext(os.path.basename(p))[0] not in games]
+    return (hit[0], None) if code else (None, '#%d changes no shared toolkit code' % pr)
+
+
+def cmd_giveback(a, stages, git=None):
+    """One counted check of the current stage back, once a game, when a MERGED toolkit fix proves that the checker, not the game, failed
+    it (docs/BULK.md "Attempts"; owner, 2026-12-23)."""
+    t0, run = time.time(), load(a.dir)
+    stage = (run or {}).get('stage')
+    fails = ((run or {}).get('fails') or {}).get(stage) or []
+
+    def refuse(why):
+        print('giveback: refused: %s. Nothing was changed' % why)
+        return 2
+    if not run or not fails or not run['attempts'].get(stage):
+        return refuse('no counted failure at stage %s' % stage)
+    if run.get('given_back'):
+        return refuse('this game had its one check back on %s (#%s)' % (run['given_back']['time'][:10], run['given_back']['pr']))
+    k = (a.attempt or len(fails)) - 1
+    if not 0 <= k < len(fails):
+        return refuse('stage %s has %d counted failure(s)' % (stage, len(fails)))
+    if throwaway(a.proof):
+        return refuse('--proof says what was run on the failed build and what it says now')
+    commit, why = toolkit_fix(a.pr, run['game'], git)
+    if why:
+        return refuse(why)
+    built, line, here = (run.get('fail_builds') or {}).get(stage) or [], fails[k], _out_md5s(a.dir)
+    old = len(fails) - len(built)                    # failures from before the MD5s were kept: the files are then older than the failure
+    if k >= old:
+        same = built[k - old] == here
+    else:
+        rows = [r for r in journal_rows(os.path.join(a.dir, 'journal.jsonl')) if r.get('stage') == stage and r.get('command') == 'check'
+                and r.get('result') == 'FAIL' and r.get('attempt') == k + 1]
+        t = calendar.timegm(time.strptime(rows[-1]['time'], '%Y-%m-%dT%H:%M:%SZ')) if rows else 0
+        same = all(os.path.getmtime(os.path.join(a.dir, 'out', f)) <= t for f in here)
+    if not here or not same:
+        return refuse('FOLDER/out does not hold the build that failed: the proof is the old failure passing on the SAME build')
+    pre = run.get('precheck') or {}
+    if stage == 'B2' and line.startswith(('divergence:', 'look', 'pace')) and not (
+            pre.get('result') == 'PASS' and pre.get('checks') == checks_tag(True) and all(pre.get('md5s', {}).get(f) == m for f, m in here.items())):
+        return refuse('that failure is one `precheck` looks for: run it with this checkout on the failed build; it has to pass')
+    del fails[k]
+    if k >= old:
+        del built[k - old]
+    run['attempts'][stage] -= 1
+    if run.get('parked') and not run.get('question'):            # parked by the count, never by a question
+        run['parked'] = None
+    run['given_back'] = {'time': now(), 'stage': stage, 'pr': a.pr, 'commit': commit[:12], 'line': line, 'proof': a.proof, 'builds': here}
+    save(a.dir, run)
+    said = 'one official check back at %s: #%d fixed the checker; the failure "%s" passes on the same build: %s' % (stage, a.pr, line[:160], a.proof)
+    journal(a.dir, run, 'giveback', 0, line=said, t0=t0, stage=stage, attempt=0, result='GIVEN BACK')
+    print('GIVEN BACK: %s\nTELL THE OWNER, each time, in these words. Attempts used at %s now: %d of %d; this game gets no other one back'
+          % (said, stage, run['attempts'][stage], MAX_ATTEMPTS))
     return 0
 
 
@@ -5134,6 +5238,7 @@ def cmd_back(a, stages):
         run['passed'].pop(st, None)
         run['attempts'][st] = 0
         run['fails'].pop(st, None)
+        (run.get('fail_builds') or {}).pop(st, None)
         run.get('once', {}).pop(st, None)
     if 'B2' in order and order.index(to) <= order.index('B2'):
         run.pop('look_owed', None)                   # B2 runs again: its look is owed again only if it passes again
@@ -5311,7 +5416,10 @@ def cmd_precheck(a, stages):
             put('pace, emulator', 'FAIL' if need_emu else 'SKIP', 'not run: %s' % miss)
         else:
             bulkmode.emu_pace(a.dir, build_snapshot(ctx), start or '', _held(keys), at or '')
-        pace, src, _ = bulkmode.worst_pace(a.dir, ctx.get('pace_worst'))
+        pace, src, _ = bulkmode.worst_pace(a.dir, ctx.get('pace_worst'), notes=_notes(ctx) or '')
+        third = bulkmode.thirds_open(a.dir, _notes(ctx) or '')
+        if third and (pace is None or pace >= bulkmode.PACE_MIN):
+            put('pace, thirds', 'WARN', '%s (check stops on it, not counted)' % third)
         put('pace', 'WARN' if pace is not None and pace < bulkmode.PACE_MIN else 'PASS' if pace is not None else 'SKIP',
             'not measured' if pace is None else '%.4f (%s)%s' % (pace, src, '; below the %.2f minimum: check\'s pace fix step asks '
                                                                  'for faster hooks (not counted)' % bulkmode.PACE_MIN
@@ -5332,7 +5440,7 @@ def cmd_precheck(a, stages):
     failed = [r for r in rows if r[1] == 'FAIL']
     line = ('%s: %s' % failed[0][::2]) if failed else 'pass'
     run = load(a.dir)                                # what a step saved; the counters are never written here
-    run['precheck'] = {'result': 'FAIL' if failed else 'PASS', 'md5s': md5s, 'inputs': [start, keys, at], 'look': look, 'time': now(),
+    run['precheck'] = {'result': 'FAIL' if failed else 'PASS', 'checks': checks_tag(True), 'md5s': md5s, 'inputs': [start, keys, at], 'look': look, 'time': now(),
                        'stage': stage, 'line': line[:300]}
     save(a.dir, run)
     journal(a.dir, run, 'precheck', 1 if failed else 0, line=line[:300], t0=t0, attempt=0,
@@ -5866,6 +5974,30 @@ def selfcheck():
         code, text = go('check', '--timeout', '30')
         want(code == 3 and 'parked' in text and load(tmp)['parked'], 'two fails did not park: %s %s' % (code, text))
         want(go('check', '--timeout', '30')[0] == 3 and go('next')[0] == 3, 'parked game ran')
+        # giveback: one counted check back when a merged toolkit fix proves the checker failed it; refused with a PR that is not
+        # merged, not in this checkout or only a game's, on another build, with no proof, and a second time
+        park_ = load(tmp)
+        os.makedirs(os.path.join(tmp, 'out'), exist_ok=True)
+        open(os.path.join(tmp, 'out', 'zed_sprites.nex'), 'wb').write(b'failed build')
+        save(tmp, dict(park_, fail_builds={'F2': [{}, _out_md5s(tmp)]}))
+        logs_ = {'origin/main': 'c1 toolkit: the check (#41)\nc2 Game: beta (#42)\nc3 toolkit: later (#43)', 'HEAD': 'c1\nc2'}
+        shows_ = {'c1': 'nexclash/divergence.py\n', 'c2': 'nexclash/zed.py\n', 'c3': 'nexclash/rzx.py\n'}
+        fakegit = lambda *v: logs_[v[1]] if v[0] == 'log' else shows_[v[-1]]
+
+        def back_(pr, proof='the divergence check on the failed build: PASS', **k):
+            with contextlib.redirect_stdout(io.StringIO()) as so_:
+                return cmd_giveback(argparse.Namespace(dir=tmp, pr=pr, proof=proof, attempt=k.get('attempt')), None, fakegit), so_.getvalue()
+        no_ = [back_(40), back_(42), back_(43), back_(41, 'ok'), back_(41, attempt=3)]
+        open(os.path.join(tmp, 'out', 'zed_sprites.nex'), 'wb').write(b'another build')
+        no_.append(back_(41))
+        want([c_ for c_, _ in no_] == [2] * 6 and load(tmp)['parked'] and load(tmp)['attempts']['F2'] == 2 and 'SAME build' in no_[-1][1],
+             'giveback was not refused: %r' % no_)
+        open(os.path.join(tmp, 'out', 'zed_sprites.nex'), 'wb').write(b'failed build')
+        yes_, r_ = back_(41), load(tmp)
+        want(yes_[0] == 0 and 'TELL THE OWNER' in yes_[1] and not r_['parked'] and r_['attempts']['F2'] == 1 and len(r_['fails']['F2']) == 1
+             and r_['given_back']['pr'] == 41 and back_(41)[0] == 2, 'giveback: %r %r' % (yes_, r_.get('given_back')))
+        shutil.rmtree(os.path.join(tmp, 'out'))
+        save(tmp, park_)
         want(go('unpark', '--reason', ' ', '--user-words', 'go on then')[0] == 2, 'unpark without a reason accepted')
         want(go('unpark', '--reason', 'x', '--user-words', 'the user said try again with the corrected probe')[0] == 2, 'throwaway reason unparked')
         want(go('unpark', '--reason', 'probe corrected so it can pass', '--user-words', 'yes')[0] == 2, 'throwaway user words unparked')
@@ -6343,8 +6475,12 @@ def selfcheck_bulk():
         drift = [dict(g_, comparable=False) for g_ in good]
         got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: drift), dict(b, pace_worst=0.5))
         want(isinstance(got, str) and not isinstance(got, Fault) and 'not comparable' in got and not load(rd).get('parked'), 'bulk B2: a drifted look was not "not comparable": %r' % (got,))
-        # the pace fix step: below the minimum it FAILs (not counted) with the plan, two builds; the third carries on, flagged
-        pf = lambda c: need(_b2_pace_fix, c) or ''
+        # the pace fix step: below the minimum it FAILs (not counted) with the plan, two builds; the third parks the game
+        def pf(c):
+            try:
+                return _b2_pace_fix(c) or ''
+            except Park as e:
+                return 'PARK %s' % e
         save(rd, dict(load(rd), pace_fix=None))
         f1 = pf(dict(b, pace_worst=0.90, run=load(rd)))
         f1b = pf(dict(b, pace_worst=0.90, run=load(rd)))
@@ -6354,8 +6490,9 @@ def selfcheck_bulk():
         f3 = pf(dict(b, pace_worst=0.93, run=load(rd)))
         t3 = open(notes, encoding='utf-8').read()
         want(f1.startswith('pace fix, round 1 of 2') and '28 MHz' in f1 and 'PACE.txt' in f1 and not isinstance(f1, Fault)
-             and f1b.startswith('pace fix, round 1 of 2') and f2.startswith('pace fix, round 2 of 2') and f3 == ''
-             and 'pace 0.93' in _note_line(t3, bulkmode.REVISIT) and not load(rd).get('parked')
+             and f1b.startswith('pace fix, round 1 of 2') and f2.startswith('pace fix, round 2 of 2')
+             and f3.startswith('PARK still slower than the pace minimum: pace 0.9300') and 'pace 0.93' in _note_line(t3, bulkmode.REVISIT)
+             and 'pace 0.9300' in open(os.path.join(rd, 'QUESTIONS.md'), encoding='utf-8').read()
              and pf(dict(b, pace_worst=0.97, run=load(rd))) == '' and PACE_FIX_STEP in [s_.show for s_ in b2(dict(b, preview=True))]
              and PACE_FIX_STEP in [s_.show for s_ in b2(dict(b, preview=True, run=dict(run, mode='single')))],
              'bulk B2 pace fix: %r %r %r %r' % (f1[:80], f1b[:80], f2[:80], f3))
@@ -6371,13 +6508,32 @@ def selfcheck_bulk():
              'pace fix: the worse of the two meters: %r' % [x[:110] for x in both])
         os.remove(emu)
         save(rd, dict(load(rd), pace_fix=None))
-        # single mode holds the same minimum: two rounds, then on with the flag; 0.96 passes
+        # single mode holds the same minimum: two rounds, then parked; 0.96 passes; an unpark gives the rounds again
         got = []
         save(rd, dict(load(rd), pace_fix=None))
         for p_, body in ((0.9599, b's1'), (0.90, b's2'), (0.90, b's3'), (0.96, b's4')):
             open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(body)
             got.append(pf(dict(b, pace_worst=p_, run=dict(load(rd), mode='single')))[:23])
-        want(got == ['pace fix, round 1 of 2 ', 'pace fix, round 2 of 2 ', '', ''] and not load(rd).get('parked'), 'single B2 pace minimum: %r' % got)
+        save(rd, dict(load(rd), parked='question for the owner at B2: ' + PACE_PARK, question=True))
+        with contextlib.redirect_stdout(io.StringIO()):
+            main(['-d', rd, 'unpark', '--reason', 'the plotter moves to one table a row', '--user-words', 'yes, try that'])
+        open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b's5')
+        got.append(pf(dict(b, pace_worst=0.90, run=dict(load(rd), mode='single')))[:23])
+        want(got == ['pace fix, round 1 of 2 ', 'pace fix, round 2 of 2 ', 'PARK still slower than ', '', 'pace fix, round 1 of 2 '], 'single B2 pace minimum: %r' % got)
+        # a third of the emulator run below the minimum, the whole run not: asked for, not counted; `slow` counts as the pace
+        nex_ = hashlib.md5(b's5').hexdigest()
+        json.dump({'ratio': 0.974, 'thirds': {'quiet': 0.8707, 'busy': 1.04}, 'why': None, 'build_md5': nex_}, open(emu, 'w'))
+        save(rd, dict(load(rd), pace_fix=None))
+        keep_n, got = open(notes, encoding='utf-8').read(), []
+        for l_ in ('', '- Pace third: quiet 0.8707: drift: from update 212 the build is in room 4, the original in room 3\n',
+                   '- Pace third: quiet 0.8707: slow: the boss draw\n'):
+            open(notes, 'w', encoding='utf-8').write(keep_n.rstrip('\n') + '\n' + l_)
+            got.append(pf(dict(b, pace_worst=1.0, run=load(rd))))
+        open(notes, 'w', encoding='utf-8').write(keep_n)
+        os.remove(emu)
+        want(got[0].startswith("pace: the emulator meter's quiet third is 0.8707") and got[1] == '' and got[2].startswith('pace fix, round 1 of 2')
+             and 'pace 0.8707 (emulator)' in got[2], 'a slow third of the emulator run: %r' % [x[:90] for x in got])
+        save(rd, dict(load(rd), pace_fix=None))
         save(rd, dict(load(rd), mode='bulk'))
         open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'x')
         # the owner's minimum 0.96 (the answers say 0.90): 0.94 no longer parks the look; 0.96 passes with a speed revisit flag in
@@ -6760,6 +6916,8 @@ def selfcheck_precheck():
         save(rd, r1)
         open(notes, 'w', encoding='utf-8').write(text0)
         old = {k: v for k, v in r1['precheck'].items() if k != 'look'}
+        want('checks themselves changed' in (precheck_problem(dict(r1['precheck'], checks='checks 0'), old['md5s'], old['inputs'], None, checks_tag(True)) or ''),
+             'a precheck by an earlier version of the checks was taken')
         want('kept no record' in (precheck_problem(old, old['md5s'], old['inputs'], look_settings(text0, None)) or ''),
              'a precheck that kept no look settings was taken')
         # precheck --verify (Fable 12): the counted check takes its pass; a changed key, or a verify that failed, runs it
@@ -7702,8 +7860,8 @@ def selfcheck_path():
              'B2 divergence: the notes\' screen line: %r %r' % (got, seen_[-1:]))
         open(notes, 'w', encoding='utf-8').write(was_)
         os.remove(dv)
-        # no pass in the window: said in the report, never a pass; a kept report from before the window started at the first pass
-        # (its head names no window) is made again, a new one is kept
+        # no pass in the window: said in the report, never a pass; a kept report by an earlier version of the
+        # check (its head names it) is made again, a new one is kept
         lk['report'], n_ = [], []
 
         def no_pass(*a):
@@ -7712,7 +7870,7 @@ def selfcheck_path():
         with contextlib.redirect_stdout(io.StringIO()) as so:
             got = [_b2_divergence(lk, no_pass), _b2_divergence(lk, no_pass)]
             kept = open(dv, encoding='utf-8').read()
-            open(dv, 'w', encoding='utf-8').write(kept.replace('; window from the first pass', '').replace('NOT MEASURED', 'PASS'))
+            open(dv, 'w', encoding='utf-8').write(kept.replace(checks_tag(), 'checks 0').replace('NOT MEASURED', 'PASS'))
             _b2_divergence(lk, no_pass)
         want(got == [None, None] and len(n_) == 2 and all('NOT MEASURED' in x for x in lk['report']) and len(lk['report']) == 3
              and 'PASS' not in so.getvalue(), 'B2 divergence: no pass in the window: %r %r %r' % (got, n_, lk['report']))
@@ -8189,6 +8347,10 @@ def main(argv=None, stages=None):
     p = sub.add_parser('unpark', parents=[common])
     p.add_argument('--reason', required=True, help='what will be different this time (the user decides; not a throwaway line)')
     p.add_argument('--user-words', required=True, help="the user's own reply, quoted")
+    p = sub.add_parser('giveback', parents=[common], help='one counted check back, once a game, when a merged toolkit fix proves the checker failed it')
+    p.add_argument('--pr', type=int, required=True, help='the merged fix')
+    p.add_argument('--proof', required=True, help='what was run on the failed build, and that it passes now')
+    p.add_argument('--attempt', type=int, help='which counted failure of the stage (default: the last)')
     p = sub.add_parser('back', parents=[common], help='go back to an earlier stage after a wrong pass (journaled with the reason; not while parked)')
     p.add_argument('--to', required=True, help='the stage to run again, e.g. B2')
     p.add_argument('--reason', required=True, help='why the pass was wrong (not a throwaway line)')
@@ -8253,7 +8415,7 @@ def main(argv=None, stages=None):
     if a.cmd == 'ownfiles':
         return cmd_ownfiles(a)
     a.dir = os.path.abspath(a.dir or os.getcwd())
-    return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name, 'dis': cmd_dis, 'player': cmd_player, 'refs': cmd_refs, 'stop': cmd_stop,
+    return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'giveback': cmd_giveback, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name, 'dis': cmd_dis, 'player': cmd_player, 'refs': cmd_refs, 'stop': cmd_stop,
             'session': cmd_session, 'report': cmd_report, 'mode': cmd_mode, 'batch-report': cmd_batch_report, 'back': cmd_back,
             'dryrun': cmd_dryrun, 'precheck': cmd_precheck}[a.cmd](a, stages)
 

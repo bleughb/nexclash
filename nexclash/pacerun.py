@@ -25,6 +25,8 @@ import os
 import re
 import sys
 
+from .common import PACE_MIN     # below it the correction plan says to hand it on with the plan
+
 FRAME_T = 69888              # T a frame at 3.5 MHz (48K timing: 312 lines of 224 T)
 LINE_T = 224
 INT_T = 32                   # T the /INT line is held
@@ -34,7 +36,6 @@ SPEEDS = ('3.5', '7', '14', '28')
 DEFICIT = 0.98               # converted / original passes below this: a deficit (2 %, the toolkit's pace tolerance)
 FAST = 1.02                  # above this: the build runs the game faster than the original (the same tolerance)
 SWITCH_T = 60               # 3.5 MHz T a hook spends to save NR 7, set 28 MHz and restore it (A165)
-HAND_ON = 0.96               # below this the plan says to hand it on with the plan (the owner's pace minimum, 2026-12-22, unrounded)
 FRAMES = 1500
 LEAD_CAP = 9000              # frames the pace window may wait for the original's first hooked pass (an intro, a demo: A225)
 KEYS = 'K:LEFT,K:FIRE'       # the keys-held run's default: a direction and fire on the Kempston port
@@ -610,7 +611,7 @@ def lines(res):
         out.append('     - ' + t)
     out.append('  3. hand on: %s' % (
         'yes (a deficit over %d %% is a hook rewrite): give this plan to a model docs/stage_models.json lists as passing B1. '
-        'The stage still passes; write the deficit in the notes as owed' % round((1 - HAND_ON) * 100) if worst < HAND_ON else
+        'Below the minimum B2 asks for faster hooks, then parks the game' % round((1 - PACE_MIN) * 100) if worst < PACE_MIN else
         'not needed: a small deficit; note it as an owed item and fix it while the hooks are open'))
     return out, worst
 

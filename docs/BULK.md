@@ -6,9 +6,10 @@ design stops.
 | | single (the default) | bulk |
 |---|---|---|
 | A1 design | the user's `- Approved: YYYY-MM-DD, <words>` line for this game | the owner's standing answers file; anything it does not cover parks the game |
-| B2 pace | below the 0.96 minimum: the run makes the hooks faster itself (pace fix step), never a question | the same |
+| B2 pace | below the 0.96 minimum: the run makes the hooks faster itself (pace fix step); still below after two builds: parked | the same |
 | B2 look | the user's `- Look: YYYY-MM-DD, pass: <words>` line; `fail: <words>` is a fix, and the new build is asked about again | judged by the agent (checklist a-h); a failing item is a counted fault the run fixes, never a park; a pass is `- Look: agent-judged ...` and "look owed" |
-| B3 (hand-in or stamp), merge | as before | B3 waits (exit 5) for the owner's own `- Look:` line; `fail:` sends the run back to B2 |
+| B3 (hand-in or stamp) | as before | B3 waits (exit 5) for the owner's own `- Look:` line; `fail:` sends the run back to B2 |
+| merge of the beta (after B2; it does not wait for B3 or a board) | the exact default build passes on at least two emulators (owner, 2026-12-23: "TESTS ON 2 or 3 emulators is good enough for merge") | the same |
 
 A game's own `Approved:` or `Look:` line always wins, in either mode. A `Look:` answer with no `pass:` or `fail:` is not counted, and is no
 pass: ask the user "pass or fail?" (also for praise with a complaint in it), never decide for them.
@@ -23,6 +24,11 @@ pass: ask the user "pass or fail?" (also for praise with a complaint in it), nev
 The owner answers it; then `unpark --reason ... --user-words "..."`, or a dated `Approved:` / `Look:` line in the notes.
 A stage that passed wrongly (e.g. on a stale build) runs again after `back --to STAGE --reason "..."` (journaled; never
 by editing RUN.json). B2 step 0 (merge origin/main) cannot run offline: skip it, say so in RESUME.md; B3 does it.
+
+**Attempts.** Two counted failures at one stage, or one failing line twice, park the game; only the owner's words reset the count
+(`unpark`). One exception (owner, 2026-12-23), once a game: a MERGED toolkit fix proves that the checker, not the game, failed a
+counted check. `giveback --pr N --proof "<what was run, what it says now>"` gives that one check back; the runner refuses it
+unless this checkout holds the merged fix and FOLDER/out the very build that failed, which now passes. Tell the owner each time.
 
 ## The standing answers file
 
@@ -79,7 +85,7 @@ Before B2's counted `check`, run `python tools/runner.py -d FOLDER precheck` (fr
 `--verify` first runs the 20000-frame quick verify, `--nex FILES` checks other files; `check` reuses a quick verify's pass, its own or `precheck --verify`'s, on the same build, inputs, package versions and `NEXCLASH_*` settings, notes edits aside: `REUSED`, `--rerun` runs it): one line per step for FOLDER/out's build: the
 dry runs, a short JNext reach probe of every .nex (passes of `Pace pass` after the notes' start keys; JNext unset: said, a fail
 for 128K), the pace, the divergence check (48K; `check` takes its result) and the look's checklist. Bulk `check` exits 6, NOT COUNTED, when no precheck passed on the record's .nex
-MD5s with the same `Pace start` / `Pace keys` / `Pace pass` and the same look settings in the notes (`See-through`, `Figure colours`, `Figure outline`, `Figure mask`, `Player colour`, `Attribute squares`, a default not covered), when a 128K game's JNext is unset, when the look's moments reached no
+MD5s with the same version of the checks, `Pace start` / `Pace keys` / `Pace pass` and the same look settings in the notes (`See-through`, `Figure colours`, `Figure outline`, `Figure mask`, `Player colour`, `Attribute squares`, a default not covered), when a 128K game's JNext is unset, when the look's moments reached no
 figure (start keys needed), or on an exception in the toolkit or the engine with no FAIL verdict before it.
 
 B2 runs these steps in order. A dry run (`python tools/runner.py -d FOLDER dryrun`, free) first: after the notes' `- Pace start:`
@@ -93,8 +99,9 @@ address as often as the original had (game progress, not the frame: a slower bui
 frame nearest the original's screen within frames/20 (attributes only; the sprites are judged as they are, through the build's clip window, NR 0x19). The pace ratio is the worse of the simulator's
 and the emulator meter's, which runs whenever it is set up (128K snapshots and a build that starts the DMA have only it; `python -m nexclash.pace`,
 headless JNext: `$NEXCLASH_JNEXT` or jnext on PATH, `$NEXCLASH_JNEXT_CARD`; docs/CHECKS.md) on the sprite build against the
-original, keyed to the `Pace pass` probe (none: its detector), and takes the worst of the whole run and its quiet and busy
-thirds (FOLDER/pace/emulator.json). The look and pace use the same start (`Pace start`, else the run's `--start-key`); the four
+original, keyed to the `Pace pass` probe (none: its detector), over the whole run (FOLDER/pace/emulator.json). A quiet or busy third
+of it below 0.96 beside a good whole run may only mean that the two runs drifted into different games: B2 stops, not counted, until the
+notes explain it, `- Pace third: quiet 0.8707: drift: <update or frame, what differs there>`, or `slow: <where>`: then it counts as the pace. The look and pace use the same start (`Pace start`, else the run's `--start-key`); the four
 moments come after the start schedule ends (`20-700:1` holds 1 to frame 700: no moment falls on the menu).
 Helpers that share one emulator set `$NEXCLASH_JNEXT_LOCK` to one lock file (for example `/srv/bulk/JNEXT.lock`): every JNext
 launch takes it just before the emulator starts and gives it back when the emulator exits, so a verify that never starts the
@@ -102,10 +109,10 @@ emulator never waits. The lock is broken once its caller and that caller's emula
 `$NEXCLASH_JNEXT_LOCK_WAIT` caps the wait in minutes. Never hold the lock by hand around a whole `runner check`.
 
 Pace fix (before the look): the owner, 2026-12-22: "Change that pace, 0.96 should be the minimum, flat." Compared
-unrounded (0.9599 fails). A pace below it FAILs with the FOLDER/pace/PACE.txt correction plan (the hooks at
+unrounded (0.9599 fails; the one constant is `nexclash/common.py` PACE_MIN). A pace below it FAILs with the FOLDER/pace/PACE.txt correction plan (the hooks at
 28 MHz, routine-level pace windows padded to the original's time, caches; the overall frame timing kept); not counted, no
-question. The verify rebuilds and the pace is measured again. After two builds still short, `- Speed revisit:` records the
-pace and the run goes on to the look. Above 1.02 stays a `Runs fast` flag only.
+question. The verify rebuilds and the pace is measured again. After two builds still short the game is parked: no slower build
+goes on (an `unpark` with another way to make it faster gives it two more). Above 1.02 stays a `Runs fast` flag only.
 
 The look's checklist (`bulkmode.LOOK_ITEMS`), measured at every moment; a failing item is a counted fault (the stage's attempts):
 a it reached play; b the same room or area (figure cells left out); c every figure a sprite, solid inside its mask (no
@@ -236,7 +243,7 @@ bulk. `python tools/marks.py labels [--apply]` puts each game's mark label on it
 **Rule flags** (owner 2026-12-22: "this needs to scale for 100's of games, so, flags are needed"). A later default never
 rebuilds a game by itself. `tools/build_rules.json` lists the defaults that change builds, one line each (id, date, text,
 `shown_by`: the check that shows it): a new default is one new line. A B2 pass stamps `mark.rules` with the ids its run
-showed met, the build MD5 and the date; the others in force carry a reason: `not_met` (a pace carried below 0.96, a declared
+showed met, the build MD5 and the date; the others in force carry a reason: `not_met` (a build from before the flat 0.96, a declared
 exception), `na` (a route with no sprites) or `not_judged` (no check looked: never met). No stamp, or one for another build,
 is built under no rules (`marks.py stamp SLUG --run FOLDER` stamps a build from its B2 run). `marks.py release SLUG --beta`
 takes only a build that passed B2 (its stamp, the runner's own mark entry, or a board pass of it), writes only with `--apply`, and
@@ -258,7 +265,8 @@ RULES BEHIND.
   (`init`/`check --clean FILE`) and A0 lists the code bytes that differ; a `- Snapshot code:` notes line answers it.
 - Recording proof: a person's recording is used only when it holds the file to process (`--clean`): `nexclash.recproof`
   finds the file's 256-byte chunks in the recording's start RAM (64, or half a small file's); a tape also as it loads, a
-  recording also from a later part or once its game has unpacked (then used from there). Not proved, or its
+  recording also from a later part or once its game has unpacked (then used from there: "the whole recording" of B1 and B3 is that part,
+RUN.json `rzx_whole` the person's file; the notes say what was left out). Not proved, or its
   code is another edition's (seen before the survey), or in bulk differs at all (bytes the game writes itself never count) with no `- Snapshot
   code:` line: A0 drops it (`- Recording dropped:`) and names the file the recording does prove, to take first; none: the
   machine plays. Never a question. A named file that is absent: `- File to process: <file>: <content reason>`.
