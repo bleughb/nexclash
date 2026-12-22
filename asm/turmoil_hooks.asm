@@ -37,7 +37,7 @@ PAYSML  EQU WINDOW+0xC40        ; not-address: the same for the 8-pixel plotters
 BIGN    EQU 128                 ; not-address: lines of a table; the next one: no row left out
 SMALLN  EQU 64                  ; not-address: as BIGN
 TOPDEBT EQU 1963                ; not-address: T of h_top with no record shown
-OFFDEBT EQU 4102                ; not-address: T of h_off
+OFFDEBT EQU 4102                ; not-address: T of sprites_off
 WRAPT   EQU 420                 ; not-address: T more of a figure past the edge
 HSTACK  EQU WINDOW+0x1800       ; not-address: top of the hooks' own stack
 
@@ -85,7 +85,7 @@ e_top:  ld sp,SITE_LOCAL_STACK_TOP
         jp SITE_LOCAL_MAIN_AFTER
 ; ---- LD DE,the screen before a new picture is copied -> JP e_copy ----
 e_copy: push af
-        HOOK h_off
+        HOOK sprites_off
         pop af
         ld de,HW_SCREEN
         jp SITE_LOCAL_PICTURE_COPY2
@@ -800,8 +800,9 @@ he_n:   inc hl
         dec e
         jr nz,he_l
         jp out
-; h_off: every sprite off
-h_off:  ENTER 6
+; sprites_off: every sprite off
+sprites_off:
+        ENTER 6
         ld hl,recs+5
         ld b,NREC
 .l:     ld (hl),0
