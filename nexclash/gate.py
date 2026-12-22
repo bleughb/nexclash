@@ -20,7 +20,7 @@ import json
 import os
 import sys
 
-from .survey import figure_activity, hardware_name
+from .survey import LOAD_HINT, figure_activity, hardware_name, tape_advice
 
 
 class Gate:
@@ -56,6 +56,9 @@ class Gate:
 def refusal(z80):
     """-> (outcome, mode) when the snapshot cannot be analysed (the survey's wording), else None."""
     from skoolkit.snapshot import Snapshot, SnapshotError
+    other = tape_advice(z80)
+    if other:
+        return 'not supported: ' + other, 'not-a-snapshot'
     try:
         s = Snapshot.get(z80)
     except SnapshotError as e:
@@ -64,7 +67,7 @@ def refusal(z80):
     if getattr(s, 'machine', '') is None:
         return ('not supported: %s snapshot: the toolkit simulates 48K, 128K and +2 only (no Pentagon timing, '
                 'no +2A / +3 1FFD paging), so nothing is replayed or converted. Take the snapshot on a 48K or 128K '
-                'setting in the emulator and record again' % hardware_name(s), 'unsupported-hardware')
+                'setting in the emulator and record again' % hardware_name(s) + LOAD_HINT, 'unsupported-hardware')
     return None
 
 
@@ -151,6 +154,11 @@ def selfcheck():
         r = gate(zp)
         if r.get('mode') != 'unsupported-hardware' or not r['outcome'].startswith('not supported: Pentagon 128'):
             bad.append('pentagon: %s' % r)
+        zp = os.path.join(d, 'disk.scl')
+        _put(zp, b'SINCLAIR' + bytes(20))
+        r = gate(zp)
+        if r.get('mode') != 'not-a-snapshot' or 'nexclash.py load' not in r['outcome']:
+            bad.append('a disk given as the snapshot: %s' % r)
     return bad
 
 
