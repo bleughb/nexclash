@@ -1,4 +1,4 @@
-"""Any Spectrum file -> a start state the toolkit runs. `python nexclash.py load FILE [-o GAME.z80] [--member NAME] [--machine 48|128]`.
+"""Any Spectrum file -> a start state the toolkit runs. `python nexclash.py load FILE [-o GAME.z80] [--member NAME] [--program NAME] [--machine 48|128]`.
 
 What the file is comes from nexclash/formats.py (by content). Then, by type:
 - .z80 .sna .szx of a 48K / 128K / +2   ready as it is (from an archive: written out byte for byte)
@@ -6,6 +6,8 @@ What the file is comes from nexclash/formats.py (by content). Then, by type:
 - .sp, .slt   the snapshot in it; an .slt's levels are NOT in the state (the game asks an emulator for them as it is played)
 - .rzx   its start state, and the recording itself when it had to be relabelled (GAME.rzx beside GAME.z80)
 - tapes   nexclash/tape2snap.py loads them; its outcome states and warnings apply unchanged
+- disks, cartridges   a snapshot saved on it, or its own BASIC loader run with the files handed to it (nexclash/disks.py, diskboot.py): no disk
+  ROM is needed; protected disks, +3DOS calls and a game's own sector code are refused by name
 - .zip .gz   the game inside; more than one candidate is a question (--member), never a pick
 Anything else is refused with the reason. Output: OUT.z80 (or the file's own snapshot type) and OUT.load.json: what the file was (type,
 SHA-256), the route, the level of proof, what was not checked, warnings. Exit status: 0 a start state to use, 3 written but look at it
@@ -25,7 +27,7 @@ SIDE = '.load.json'
 
 
 class Ask(Exception):
-    """More than one game in the file: the names."""
+    """More than one game in the file: the names, and the option that picks one."""
 
 
 def _candidates(kind, data, name):
@@ -127,6 +129,54 @@ def _recording(data, r, base):
     return F.rzx_snapshots(p['data'])[0][:2]
 
 
+def _disk(kind, data, r, path, program, machine):
+    """A disk or cartridge image -> (extension, bytes): the snapshot saved on it, else its own loader run (nexclash/diskboot.py)."""
+    from . import diskboot, disks
+    if kind == 'hobeta' and not r['inner']:             # its set: the other TR-DOS files beside it
+        here, parts = os.path.dirname(os.path.abspath(path)), [data]
+        for n in sorted(os.listdir(here)):
+            p = os.path.join(here, n)
+            if '.$' in n[-4:] and os.path.isfile(p) and not os.path.samefile(p, path) and os.path.getsize(p) < 70000 and len(parts) < 40:
+                b = F.read_file(p)
+                if F.hobeta_ok(b):
+                    parts.append(b)
+        disk = disks.hobeta_set(parts)
+    else:
+        disk = disks.read(kind, data)
+    r['warnings_ok'] += disk.odd[:4]
+    if disk.states and not program or program and any(n.decode('latin-1') == program for n, _ in disk.states):
+        got = [(n.decode('latin-1'), s) for n, s in disk.states if not program or n.decode('latin-1') == program]
+        if len(got) > 1:
+            raise Ask([n for n, _ in got], '--program')
+        r.update(made_on=got[0][1].machine, level='the snapshot "%s" saved on the disk' % got[0][0])
+        return 'z80', got[0][1].z80()
+    a, names = diskboot.start(disk, program, machine)
+    if names:
+        raise Ask(names, '--program')
+    r.update(made_on=a['machine'], level='its own loader run, %s (%s): %s; then %s (%s)' % (
+        disk.system, a['how'], ', '.join(a['asked'][:8]) + (' ...' if len(a['asked']) > 8 else ''), a['state'], a['detail']))
+    if a['data'] is None:
+        r['why'] = 'the loader on this %s disk could not be followed: %s' % (disk.system, a['stop'] or a['state'] + ', ' + a['detail'])
+        return None
+    if a['state'] != 'RUNNING':
+        from .tape2snap import ADVICE
+        r['warnings'].append('%s: %s' % (a['state'], ADVICE.get(a['state'], '')))
+    if a['later']:
+        r['warnings'].append('it loads from the disk as it is played (level-overlay; asked for %s with keys pressed): the state holds only what was '
+                             'loaded by then' % ', '.join(a['later'][:6]))
+    if a['stop']:
+        r['warnings'].append('played on, it stopped: %s' % a['stop'])
+    text = ' '.join(a['asked'] + a['later'])
+    left = [f.shown() for f in disk.files if f.kind == diskboot.CODE and f.shown() not in text] if 'sectors' not in text else []
+    if left:
+        r['warnings_ok'].append('%d CODE file(s) on the disk were never loaded: %s' % (len(left), ', '.join(left[:6])))
+    if disk.system == 'TR-DOS' and a['machine'] == '128K':
+        r['timing'] = 'many TR-DOS games were written on a Pentagon (%s): the pace here is the 128K\'s' % foreign.TIMING['P']
+        r['warnings_ok'].append(r['timing'])
+    r['warnings_ok'].append('disk-derived start state: first-round input, not proof of the full game')
+    return 'z80', a['data']
+
+
 def _tape(kind, data, r, base, machine):
     """A tape -> the .z80 nexclash/tape2snap.py writes at base + '.z80' (r['status'] from its outcome)."""
     from . import tape2snap as T
@@ -154,7 +204,7 @@ def _tape(kind, data, r, base, machine):
     r['warnings_ok'].append(T.LABEL)
 
 
-def load(path, out=None, member=None, machine='auto'):
+def load(path, out=None, member=None, machine='auto', program=None):
     """-> the result dict: status (OK / REFUSED / ASK / LOOK), snapshot and rzx (paths written, or the file itself when it is ready as it
     is), kind, inner, made_on, level, timing, why (refused), warnings (look first), warnings_ok (for the record), sha256."""
     r = {'status': REFUSED, 'file': os.path.basename(path), 'kind': None, 'inner': None, 'made_on': None, 'level': None, 'timing': '',
@@ -164,7 +214,7 @@ def load(path, out=None, member=None, machine='auto'):
         r['sha256'] = hashlib.sha256(F.read_file(path)).hexdigest()
         kind, data, r['inner'] = open_file(path, member)
         r['kind'] = kind
-        if kind in F.DISKS + ('wav',):
+        if kind == 'wav':
             r['why'] = '%s is not read here: load it in an emulator and save a .z80 once the game runs' % F.WHAT[kind]
             return r
         if kind in F.NATIVE and not r['inner'] and F.advice(path) is None and F.made_on(kind, data)['modelled']:
@@ -182,7 +232,8 @@ def load(path, out=None, member=None, machine='auto'):
         if kind in F.TAPES:
             _tape(kind, data, r, base, machine)
         else:
-            got = _recording(data, r, base) if kind == 'rzx' else _state(kind, data, r)
+            got = (_recording(data, r, base) if kind == 'rzx' else _disk(kind, data, r, path, program, machine) if kind in F.DISKS
+                   else _state(kind, data, r))
             if got:
                 r['snapshot'] = base + '.' + got[0]
                 with open(r['snapshot'], 'wb') as f:
@@ -199,7 +250,8 @@ def load(path, out=None, member=None, machine='auto'):
                 json.dump(side, f, indent=1)
                 f.write('\n')
     except Ask as e:
-        r.update(status=ASK, names=e.args[0], why='%d games in it: name one with --member: %s' % (len(e.args[0]), ' | '.join(e.args[0][:20])))
+        opt = (e.args + ('--member',))[1]
+        r.update(status=ASK, names=e.args[0], why='%d games in it: name one with %s: %s' % (len(e.args[0]), opt, ' | '.join(e.args[0][:20])))
     except (F.FormatError, OSError) as e:
         r['why'] = str(e)
     return r
@@ -219,11 +271,12 @@ def lines(r):
 def add_args(p):
     p.add_argument('-o', '--output', help='the start state to write (default: the file\'s name with .z80, in this folder)')
     p.add_argument('--member', help='the game to take from an archive that holds several')
-    p.add_argument('--machine', default='auto', choices=('auto', '48', '128'), help='tapes: the machine to load on (default: by content)')
+    p.add_argument('--program', help='the program (or saved snapshot) to start from a disk that holds several')
+    p.add_argument('--machine', default='auto', choices=('auto', '48', '128'), help='tapes and disks: the machine to load on (default: by content)')
 
 
 def run(a):
-    r = load(a.z80, a.output, a.member, a.machine)
+    r = load(a.z80, a.output, a.member, a.machine, a.program)
     print('\n'.join(lines(r)))
     return r['status']
 
@@ -242,6 +295,7 @@ def selfcheck():
     import tempfile
     import zipfile
     from skoolkit.snapshot import Snapshot
+    from .diskboot import made_loader, made_scl
     from .tape2snap import CODE, _tape as made_tape
     bad = []
     z48, plus3 = F.made_z80(CODE), F.made_z80(CODE, 7, 0x10, 4)
@@ -258,7 +312,7 @@ def selfcheck():
              ('two.zip', zipped(('a.z80', z48), ('b.z80', z48)), ASK, None), ('snap+tape.zip', zipped(('a.tap', made_tape(CODE)), ('b.z80', z48)), OK, '48K'),
              ('plus3.z80', plus3, OK, '128K'), ('paged.z80', F.made_z80(bytes.fromhex('F301FD1F3E04ED7918FE'), 7, 0x10, 4), REFUSED, None),
              ('levels.slt', slt, LOOK, '128K'), ('named.sna', z48, OK, '48K'), ('tape.tap', made_tape(CODE), OK, '48K'),
-             ('reset.zip', zipped(('g.z80', F.made_z80(b'\xc7'))), LOOK, None), ('disk.fdi', fdi, REFUSED, None), ('junk.bin', b'junk', REFUSED, None), ('cut.zip', zipped(('g.z80', z48))[:-9], REFUSED, None)]
+             ('reset.zip', zipped(('g.z80', F.made_z80(b'\xc7'))), LOOK, None), ('disk.fdi', fdi, REFUSED, None), ('disk.scl', made_scl([made_loader(), ('game', b'C', 0x8000, CODE)]), OK, '48K'), ('junk.bin', b'junk', REFUSED, None), ('cut.zip', zipped(('g.z80', z48))[:-9], REFUSED, None)]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
         for n, d, want, mach in cases:
             p, o = os.path.join(t, n), os.path.join(t, 'out', n.replace('.', '_') + '.z80')
