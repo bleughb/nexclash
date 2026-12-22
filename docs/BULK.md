@@ -53,10 +53,10 @@ that neither `Design asks` nor a standing answer covers (not a negated one: "no 
 ## The bulk look (B2)
 
 Before B2's counted `check`, run `python tools/runner.py -d FOLDER precheck` (free: no attempt, mark, flag or notes line;
-`--verify` first runs the 20000-frame quick verify, `--nex FILES` checks other files; `check` reuses a quick verify's pass on the same build and inputs, notes edits aside: `REUSED`, `--rerun` runs it): one line per step for FOLDER/out's build: the
+`--verify` first runs the 20000-frame quick verify, `--nex FILES` checks other files; `check` reuses a quick verify's pass, its own or `precheck --verify`'s, on the same build, inputs, package versions and `NEXCLASH_*` settings, notes edits aside: `REUSED`, `--rerun` runs it): one line per step for FOLDER/out's build: the
 dry runs, a short JNext reach probe of every .nex (passes of `Pace pass` after the notes' start keys; JNext unset: said, a fail
 for 128K), the pace and the look's checklist. Bulk `check` exits 6, NOT COUNTED, when no precheck passed on the record's .nex
-MD5s with the same `Pace start` / `Pace keys` / `Pace pass`, when a 128K game's JNext is unset, when the look's moments reached no
+MD5s with the same `Pace start` / `Pace keys` / `Pace pass` and the same look settings in the notes (`See-through`, `Figure colours`, `Figure outline`, `Figure mask`, `Player colour`, `Attribute squares`, a default not covered), when a 128K game's JNext is unset, when the look's moments reached no
 figure (start keys needed), or on an exception in the toolkit or the engine with no FAIL verdict before it.
 
 B2 runs these steps in order. A dry run (`python tools/runner.py -d FOLDER dryrun`, free) first: after the notes' `- Pace start:`
@@ -101,9 +101,10 @@ ink of its game under it and still fails); f sprite colours stand out from the p
 at some moment of its run (dark white is always allowed; any other colour fails; a colour it has not shown by the last moment: its run goes on to the build's limit, twice the frames;
 counted on the sprites and the aligned scenery only, leaving out cells whose attribute blinks in the original within 12 frames,
 `bulkmode.compared_pixels`); g the HUD
-and scenery unchanged (cells away from the figures). h no gap of a figure filled in (`bulkmode.filled_holes`): solid is the figure's
+and scenery unchanged (cells away from the figures; other scenery at a moment with no sprite is not judged, with the shares). h no gap of a figure filled in (`bulkmode.filled_holes`): solid is the figure's
 body (`nexclash/figmask.body_masks`: the game's mask, else its shape), so the space between legs, under an arm or inside a ring
-shows the scenery; a sprite covering it past a 1-pixel surround fails, a gap the builder recorded a doubt on never does. A gap the
+shows the scenery; a sprite covering it past a 1-pixel surround fails, a gap the builder recorded a doubt on never does, and
+a `- Figure mask:` line in the notes settles one either way (matched by its size and place in the figure, and said in a `LOOK NOTE`). A gap the
 original's own mask blanks (its scenery ink is hidden there) may stay open or be filled in one fixed colour: neither c nor h
 fails; a fill in the colours of the cells behind fails h. The figure is the original's ink against the build's own screen, or
 where the build keeps its figures there, against another moment of the room or plain paper; none told at any moment: h is not judged. A route that converts no figure by design (the notes name Defaults 1, 3 and 5
@@ -153,7 +154,9 @@ under each figure at run time, so figures flickered colour as they moved:
 - Colour: one fixed colour per figure, chosen once, never sampled from the screen at run time. The main player's body is
   dark white (Spectrum white, not bright); each other figure type gets one colour. A figure follows varying colours only
   where the game itself writes that figure's own colours: `- Figure colours: game: <evidence>` (`by type: <evidence>` where
-  two types share one shape in their own fixed colours).
+  two types share one shape in their own fixed colours). A colour the original never shows fails item f unless the owner
+  kept it: `- Colours kept: #RRGGBB, ...: owner YYYY-MM-DD, "<their words>"`, words that exist, copied, never written for
+  them; only those colours, and the checklist says so.
 - Items (pickups, objects, enemies, anything drawn over the scenery) carry their colour inside their own shape and outline,
   as sprites with a fixed colour, never as attribute squares. One the hooks cannot convert: `- Attribute squares: kept:
   <reason and evidence>`.
@@ -166,7 +169,7 @@ look fails item c on an outline pixel that touches its figure only diagonally, a
 or over the run, on single-colour sprites with no outline at all and no `- Figure outline: none: <why>`, item f when no figure is
 dark white (`presence_faults`: which figure is the player the pictures must say; `- Player colour: game ink N, bright B: <evidence>`, or
 `none: <why>` with no player figure, decides otherwise) (`outline_problems`; the outline is the ring reached from outside the figure, `nexclash/figsplit.py`, so the
-graphic's own lines in that colour are none; two pixels deep with the original's lines unknown is not judged), item f on one figure in two body colours over the whole run (`figure_colour_faults`), and item g on a cell under a sprite whose attribute differs from its figure-free value at another moment of the same room, or a
+graphic's own lines in that colour are none, nor is an edge line the original's picture shows itself; two pixels deep with the original's lines unknown is not judged), item f on one figure in two body colours over the whole run (`figure_colour_faults`), and item g on a cell under a sprite whose attribute differs from its figure-free value at another moment of the same room, or a
 square left behind (`attribute_squares`); an item that never moves, or one drawn only on the ULA, is not seen by item g.
 The word list behind the `- Default 4:` test is an early warning only; item f judges what the build shows: `nexclash/figlog.py`
 follows each figure through every frame of the look's run, whatever sprite or pattern slot it uses. A fault: one shape in two
@@ -199,14 +202,19 @@ must PASS; it runs every CI step), and the `mark: beta` label (`python tools/mar
 bulk. `python tools/marks.py labels [--apply]` puts each game's mark label on its merged PR (`add-SLUG` branches).
 
 **Rule flags** (owner 2026-12-22: "this needs to scale for 100's of games, so, flags are needed"). A later default never
-rebuilds a game by itself. `tools/build_rules.json` lists the defaults that change builds, one line each (id, date, text):
-a new default is one new line. A B2 pass stamps `mark.rules` (the ids in force, the build MD5, the date); no stamp, or one
-for another build, is built under no rules. `marks.py board SLUG --board KS3 --result pass|fail` records a board result tied
+rebuilds a game by itself. `tools/build_rules.json` lists the defaults that change builds, one line each (id, date, text,
+`shown_by`: the check that shows it): a new default is one new line. A B2 pass stamps `mark.rules` with the ids its run
+showed met, the build MD5 and the date; the others in force carry a reason: `not_met` (a pace carried below 0.96, a declared
+exception), `na` (a route with no sprites) or `not_judged` (no check looked: never met). No stamp, or one for another build,
+is built under no rules (`marks.py stamp SLUG --run FOLDER` stamps a build from its B2 run). `marks.py release` prints what the PR and the release text must say (PACE BELOW MINIMUM, not met). `marks.py board SLUG --board KS3 --result pass|fail` records a board result tied
 to the tested .nex MD5 (the default build; `--output enhanced` a variant, `--build MD5` an earlier one). A pass earns bronze
 for the version that holds that MD5; on a build no version holds it is listed and earns nothing. A variant's result is not
-the default build's. `marks.py flags [--behind] [--rule ID] [--board] [--limit N]` reads only the
-records: RULES BEHIND (ids not met; bulk takes them in batches), HW PASS, NEEDS BOARD TEST (rebuilt since its board
-result: the owner's list), BOARD FAIL, HW UNTIED (a hardware note with no MD5). Flags only report.
+the default build's. `marks.py flags [--behind] [--rule ID] [--slow] [--board] [--limit N]` reads only the
+records: RULES BEHIND (ids not shown met; bulk takes them in batches), PACE BELOW MINIMUM (`--slow`), HW PASS, NEEDS BOARD TEST (rebuilt since its board
+result: the owner's list), BOARD FAIL, HW UNTIED (a hardware note with no MD5). Flags only report. doccheck accepts a game
+without the paint names, or whose `- Default 4:` line truly reads the screen, only while a board pass tested exactly the
+recorded build: any output rebuilt or added, or a change to the game's own files, ends it (a rebuild to the same MD5s: record the same result again). It is listed as
+RULES BEHIND.
 
 ## Limits, as built
 

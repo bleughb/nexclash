@@ -6,7 +6,7 @@
  "evidence": [
   {
    "game": "notes",
-   "text": "Made-up figures: a right outline with a 3 x 3 black detail inside failed as thick; with a 6 x 6 one no outline fault was seen; 3 and 4 pixels passed. On the look pictures of 25 builds the shape test finds corner pixels in the outlines of 9, the colour test in 2.",
+   "text": "Made-up figures: a right outline round a 3 x 3 black detail failed as thick; a 6 x 6 one hid every fault. On 25 builds the shape alone found corner pixels in 9; in 3 it was the game's own line, in the original's picture too (left out). The colour test found 2.",
    "shown_on": "analysis"
   }
  ],

@@ -2450,6 +2450,13 @@ DRY_STEP = ('dry run of the pace inputs (the notes\' `- Pace start:`, `- Pace ke
             'pass address runs often in the simulator (bulk: a fail is a notes fix, no attempt; try keys with `runner.py dryrun`)')
 
 
+def _quick_verify(ctx, q):
+    """B2's quick verify of the first q frames; `precheck --verify` runs the same command."""
+    return Step('%s selftest.py --game <slug> --verify --quick %s   (ends SELFTEST PASSED; your own reference folder: NEXCLASH_REFERENCE)' % (PY, q),
+                argv=['selftest.py', '--game', ctx['slug'], '--verify', '--quick', q], need=['SELFTEST PASSED'],
+                refuse=['no verify recipe'], env=_ref_env(ctx), reuse=_verify_key)
+
+
 def b2(ctx):
     _need_reference(ctx)
     _need_record(ctx)
@@ -2466,9 +2473,7 @@ def b2(ctx):
             Step('each approved default (A1 step 3) is met, from evidence, or named `- Default N: not covered: <why>` in the notes',
                  fn=_b2_defaults),
             Step(IM2_STEP + ' (the hook source, before the verify runs)', fn=lambda c: _im2_vector(c, reports=False))] + [
-        Step('%s selftest.py --game <slug> --verify --quick %s   (ends SELFTEST PASSED; your own reference folder: NEXCLASH_REFERENCE)' % (PY, q),
-             argv=['selftest.py', '--game', s, '--verify', '--quick', q], need=['SELFTEST PASSED'], refuse=['no verify recipe'],
-             env=_ref_env(ctx), reuse=_verify_key) for q in ('2000', '20000')] + [
+        _quick_verify(ctx, q) for q in ('2000', '20000')] + [
         Step(IM2_STEP + ' (the verify run\'s build report too)', fn=_im2_vector),
         Step('at least %d negative controls count: caught, with the unbroken build clean over the same frames (the verify run\'s check status)'
              % NEGATIVES_NEEDED, fn=lambda c: _negatives(c, NEGATIVES_NEEDED)),
@@ -2508,7 +2513,7 @@ def _is128(ctx):
 JNEXT_STEP = ('bulk, 128K: the emulator meter can run ($NEXCLASH_JNEXT or jnext on PATH, $NEXCLASH_JNEXT_CARD): unset, `check` '
               'stops before the verify and counts no attempt (exit %d)' % NOT_COUNTED)
 PRECHECK_STEP = ('bulk: a `precheck` (free) passed on this build (the record\'s .nex MD5s) with these `Pace start` / `Pace keys` / '
-                 '`Pace pass` lines; none: `check` stops before the verify and counts no attempt (exit %d)' % NOT_COUNTED)
+                 '`Pace pass` lines and look settings; none: `check` stops before the verify and counts no attempt (exit %d)' % NOT_COUNTED)
 
 
 def _b2_jnext_env(ctx):
@@ -2529,9 +2534,98 @@ def _record_nexes(slug):
         return {}
 
 
-def precheck_problem(pre, want, inputs):
-    """pre: RUN.json `precheck`; want: the record's .nex MD5s; inputs: (Pace start, Pace keys, Pace pass) now. -> why `check`
-    would spend its attempt blind (no passing precheck of this build with these inputs), else None."""
+def _look_readers():
+    """{name: fn(notes) -> its value} for every reader the look hands the notes to (module.function), the later look items'
+    included (outline, player colour, figure mask lines). look_unread() fails the self-check when the look has another."""
+    sys.path[:0] = [p for p in (ROOT, os.path.join(ROOT, 'tools')) if p not in sys.path]
+    from nexclash import figmask, figoutline, playercolour
+    from trialchecks import noted_defaults
+
+    def word(fn):                       # (value, words): the words count only as a problem, or as too few to be a reason
+        def value(notes):
+            v, t = fn(notes or '')
+            return [v, t if v is None else len(t.split()) >= 3]
+        return value
+    out = {'bulkmode.' + n: getattr(bulkmode, n) for n in dir(bulkmode) if n.endswith('_setting')}
+    out.update({'bulkmode.' + n: getattr(bulkmode, n) for n in ('no_sprite_route', 'figure_colours_kind')})
+    out['bulkmode.mark_overlay'] = lambda notes: noted_defaults(notes or '').get(1, ('',))[0] == 'not covered'
+    out['figoutline.setting'], out['playercolour.setting'] = word(figoutline.setting), word(playercolour.setting)
+    out['figmask.overrides'] = figmask.overrides
+    return out
+
+
+# what the look reads from the notes that no precheck can hold: the look's own lines, written after it
+LOOK_OWN = ('runner.owner_look_state', 'bulkmode.moment_lines', 'bulkmode.put_look', 'bulkmode.put_owed', 'runner._write_notes')
+
+
+def look_settings(notes, answers):
+    """What the bulk look takes from the notes and the standing answers besides the pace inputs: {name: its value}. It holds
+    what the look reads, not the text: rewording the evidence changes nothing."""
+    out = {n.replace('bulkmode.', '').replace('_setting', '').replace('.setting', ''): f(notes) for n, f in _look_readers().items()}
+    out['outlines_wanted'] = bulkmode.outlines_wanted(answers)
+    out['pace_answer'] = (answers or {}).get('pace')
+    return json.loads(json.dumps(out))                  # as RUN.json gives it back
+
+
+def look_unread(fn=None, var='notes', known=None, names=None, seen=None):
+    """The functions that read the notes for the look and are neither in _look_readers() nor in LOOK_OWN: ['module.function'].
+    Follows the notes text from _b2_look_bulk's `notes` through every call it is handed to, by the source. (A helper that
+    fetches the notes itself from ctx is not followed: the pace inputs, which the precheck keeps on their own.)"""
+    import ast
+    import importlib
+    import inspect
+    import textwrap
+    fn = fn or _b2_look_bulk
+    known = set(_look_readers()) | set(LOOK_OWN) if known is None else known
+    seen = set() if seen is None else seen
+    me = '%s.%s' % (os.path.splitext(os.path.basename(inspect.getsourcefile(fn)))[0], fn.__name__)
+    if (me, var) in seen:
+        return []
+    seen.add((me, var))
+    tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
+    scope = dict(fn.__globals__, **(names or {}))
+    for n in ast.walk(tree):                        # imports inside the function
+        if isinstance(n, ast.ImportFrom) and n.module:
+            for x in n.names:
+                try:
+                    scope[x.asname or x.name] = getattr(importlib.import_module(n.module), x.name)
+                except AttributeError:
+                    scope[x.asname or x.name] = importlib.import_module(n.module + '.' + x.name)
+
+    def holds(e):                                   # the text itself, not the result of another call on it
+        return isinstance(e, ast.Name) and e.id == var or not isinstance(e, ast.Call) and any(holds(c) for c in ast.iter_child_nodes(e))
+    out = []
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.Subscript, ast.For)) and holds(n.value if isinstance(n, ast.Subscript) else n.iter):
+            out.append(me)
+        if not isinstance(n, ast.Call):
+            continue
+        given = [(i, a) for i, a in enumerate(n.args) if holds(a)] + [(k.arg, k.value) for k in n.keywords if holds(k.value)]
+        f = n.func
+        if isinstance(f, ast.Attribute) and holds(f.value):        # notes.splitlines() ...
+            out.append(me)
+        if not given:
+            continue
+        got = scope.get(f.id) if isinstance(f, ast.Name) else \
+            getattr(scope.get(f.value.id), f.attr, None) if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) else None
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if not inspect.isfunction(got) or not os.path.abspath(inspect.getsourcefile(got)).startswith(here + os.sep) or \
+                got.__name__ in ('field', 'fields', 'section', '_note_line'):       # re.search(..., notes), or a line taken by its key
+            out.append(me)
+            continue
+        name = '%s.%s' % (os.path.splitext(os.path.basename(inspect.getsourcefile(got)))[0], got.__name__)
+        if name in known:
+            continue
+        ps = list(inspect.signature(got).parameters)
+        for k, _ in given:
+            out += look_unread(got, ps[min(k, len(ps) - 1)] if isinstance(k, int) else k, known, names, seen)
+    return sorted(set(out))
+
+
+def precheck_problem(pre, want, inputs, look=None):
+    """pre: RUN.json `precheck`; want: the record's .nex MD5s; inputs: (Pace start, Pace keys, Pace pass) now; look:
+    look_settings() now. -> why `check` would spend its attempt blind (no passing precheck of this build with these inputs),
+    else None."""
     if not pre:
         return 'no precheck has run for this game'
     if pre.get('result') != 'PASS':
@@ -2544,6 +2638,14 @@ def precheck_problem(pre, want, inputs):
             diff[0], ((pre.get('md5s') or {}).get(diff[0]) or 'none')[:8], want[diff[0]][:8])
     if list(pre.get('inputs') or []) != list(inputs):
         return 'the notes\' `Pace start` / `Pace keys` / `Pace pass` changed since the last passing precheck'
+    new = sorted(set(look or {}) - set(pre.get('look') or {}))
+    if new:                                             # made by a toolkit whose look read less
+        return 'the last precheck kept no record of what the look now reads from the notes (%s)' % ', '.join(new).replace('_', ' ')
+    diff = sorted(k for k in set(look or {}) | set(pre.get('look') or {}) if (look or {}).get(k) != (pre.get('look') or {}).get(k)) \
+        if look is not None else []
+    if diff:
+        return 'what the look reads from the notes or the standing answers changed since the last passing precheck: %s' % (
+            ', '.join(diff).replace('_', ' '))
     return None
 
 
@@ -2551,7 +2653,8 @@ def _b2_precheck_gate(ctx):
     """Bulk B2: the look, the pace and the reach checks ran free on this build first (pogo, bounty_bob B2)."""
     if ctx.get('preview') or _bulk(ctx) is None:
         return None
-    why = precheck_problem(ctx['run'].get('precheck'), _record_nexes(ctx['slug']), _pace_inputs(ctx))
+    why = precheck_problem(ctx['run'].get('precheck'), _record_nexes(ctx['slug']), _pace_inputs(ctx),
+                           look_settings(_notes(ctx) or '', _bulk(ctx)))
     return NotCounted('%s. Run `%s tools/runner.py -d FOLDER precheck` (free: the same dry runs, JNext reach, pace and look on '
                       'this build), fix what it reports, then check again' % (why, PY)) if why else None
 
@@ -3162,10 +3265,61 @@ def _verify_folders(ctx):
 NOT_BUILD = ('*.md', 'docs/kb/*')        # files a verify's build and replay never read (notes, lessons): editing them keeps a reuse
 
 
+# NEXCLASH_* settings a verify's result never depends on (speed, the emulator, who may fetch or push),
+# and NEXCLASH_REFERENCE, which _verify_key reads itself; any other one counts
+NOT_RESULT = ('NEXCLASH_WORKERS', 'NEXCLASH_SIMPOOL', 'NEXCLASH_ROM_PATHS_CACHE', 'NEXCLASH_JNEXT*', 'NEXCLASH_OVERSPEC_CORE',
+              'NEXCLASH_MAINTAINER', 'NEXCLASH_SJASMPLUS_BUILD', 'NEXCLASH_SJASMPLUS_FETCH', 'NEXCLASH_REFERENCE')
+
+
+def _tree_stamps(top):
+    """Every file under top: its name, size and time."""
+    out = []
+    for d, dirs, files in os.walk(top):
+        dirs.sort()
+        for f in sorted(files):
+            fs = os.stat(os.path.join(d, f))
+            out.append('%s %d %d' % (os.path.relpath(os.path.join(d, f), top), fs.st_size, int(fs.st_mtime)))
+    return out
+
+
+def _settings_key(rec=None, env=None):
+    """The lines of _verify_key for what lies outside the checkout: the installed version of every requirements.txt package,
+    and each NEXCLASH_* setting that can change a result (NOT_RESULT: the others) with the file or folder it names. Of the
+    recordings folder only the record's own recordings count: another game's new recording changes nothing here."""
+    import importlib.metadata as md
+    env = os.environ if env is None else env
+    out = []
+    try:
+        reqs = open(os.path.join(ROOT, 'requirements.txt'), encoding='utf-8').read().splitlines()
+    except OSError:
+        reqs = []
+    for line in reqs:
+        m = re.match(r'\s*([A-Za-z0-9_.-]+)', line.split('#')[0])
+        if m:
+            try:
+                out.append('package %s %s' % (m.group(1), md.version(m.group(1))))
+            except md.PackageNotFoundError:
+                out.append('package %s none' % m.group(1))
+    for k in sorted(k for k in env if k.startswith('NEXCLASH_')):
+        v = env[k]
+        if not v or any(fnmatch.fnmatch(k, pat) for pat in NOT_RESULT):
+            continue
+        out.append('setting %s=%s' % (k, v))
+        if k == 'NEXCLASH_RECORDINGS':
+            for r in ((rec or {}).get('inputs') or {}).get('recordings') or []:
+                p = os.path.join(v, *str(r.get('path') or '').split('/'))
+                out.append('  %s %s' % (r.get('path'), os.path.getsize(p) if r.get('path') and os.path.isfile(p) else 'not there'))
+        elif os.path.isfile(v):
+            out.append('  sha1 %s' % hashlib.sha1(open(v, 'rb').read()).hexdigest())
+        elif os.path.isdir(v):
+            out += ['  ' + l for l in _tree_stamps(v)]
+    return out
+
+
 def _verify_key(ctx):
     """A226: the key of a quick verify's inputs: the record (its output MD5s and recipe), every file of the checkout the build
     can read (HEAD's blobs and the working tree's changes, notes and lessons left out: a notes fix is no new build), the
-    reference files (names, sizes, times) and the Python. None when git cannot say (then it always runs)."""
+    reference files (names, sizes, times), the Python and what _settings_key() names (package versions, settings). None when git cannot say (then it always runs)."""
     h = hashlib.sha1()
     tree = _git('ls-tree', '-r', 'HEAD')
     st = _git('status', '--porcelain', '-uall', '-z')
@@ -3186,12 +3340,13 @@ def _verify_key(ctx):
     h.update(hashlib.sha1(open(rec, 'rb').read()).digest() if os.path.isfile(rec) else b'no record')
     ref = (_ref_env(ctx) or {}).get('NEXCLASH_REFERENCE') or os.environ.get('NEXCLASH_REFERENCE') or ''
     gd = os.path.join(ref, ctx['slug']) if ref else ''
-    for d, dirs, files in os.walk(gd) if gd and os.path.isdir(gd) else ():
-        dirs.sort()
-        for f in sorted(files):
-            fs = os.stat(os.path.join(d, f))
-            h.update(('%s %d %d\n' % (os.path.relpath(os.path.join(d, f), gd), fs.st_size, int(fs.st_mtime))).encode('utf-8', 'replace'))
-    h.update(('%s|%s' % (sys.version.split()[0], ref)).encode('utf-8', 'replace'))
+    for l in _tree_stamps(gd) if gd and os.path.isdir(gd) else ():
+        h.update((l + '\n').encode('utf-8', 'replace'))
+    try:
+        r = json.load(open(rec, encoding='utf-8'))
+    except (OSError, ValueError):
+        r = {}
+    h.update('\n'.join(['%s|%s' % (sys.version.split()[0], ref)] + _settings_key(r if isinstance(r, dict) else {})).encode('utf-8', 'replace'))
     return h.hexdigest()
 
 
@@ -4492,7 +4647,10 @@ def mark_lines(ctx, stage):
     if stage not in ('B2', 'B3') or ctx.get('preview'):
         return ''
     import marks
-    out = '\n' + marks.stage_passed(ROOT, ctx['slug'], stage)
+    facts = None
+    if stage == 'B2' and ctx.get('rundir'):                          # the stamp holds only what this run showed
+        facts = marks.b2_facts(ctx['rundir'], _notes(ctx), ctx.get('run'), ROOT, (marks.load(ctx['slug'], ROOT) or {}).get('engine'))
+    out = '\n' + marks.stage_passed(ROOT, ctx['slug'], stage, facts=facts)
     if stage == 'B2':
         out += ('\nRELEASE (beta), the default after B2: python tools/marks.py release %s --beta (stage close, lessons into the '
                 'shared files, the game PR and its specnext files, label `mark: beta`); B3 is optional, the upgrade to silver '
@@ -4626,13 +4784,20 @@ def _precheck_builds(a, ctx, put):
         os.makedirs(os.path.dirname(log), exist_ok=True)
         print('precheck: the %s-frame quick verify runs first (about 15 minutes; log %s)' % (PRECHECK_VERIFY, log), flush=True)
         env = dict(os.environ, **(_ref_env(ctx) or {}))
+        step = _quick_verify(ctx, PRECHECK_VERIFY)
+        key = _verify_key(ctx)
         with open(log, 'w', encoding='utf-8') as f:
-            code = subprocess.call([sys.executable, 'selftest.py', '--game', ctx['slug'], '--verify', '--quick', PRECHECK_VERIFY],
-                                   cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT)
+            code = subprocess.call([sys.executable] + step.argv, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT)
         lines = _log_lines(log)
         folder = next((m.group(1) for m in (re.match(r'SELFTEST \w+ \(run folder, reports and logs: (.+)\)\s*$', l.strip())
                                             for l in reversed(lines)) if m), None)
-        passed = code == 0 and any('SELFTEST PASSED' in l for l in lines)
+        text = '\n'.join(lines)
+        passed = code == 0 and all(n in text for n in step.need) and not any(r in text for r in step.refuse)
+        if passed and key and key == _verify_key(ctx):          # B2's `check` takes this pass (reused_pass); not after an edit
+            run = load(a.dir)
+            for r in (run, ctx['run']):
+                r.setdefault('reuse', {})[_reuse_id(dict(ctx, stage='B2'), step)] = {'key': key, 'log': log, 'time': now()}
+            save(a.dir, run)
         put('verify', 'PASS' if passed else 'FAIL', 'selftest --verify --quick %s: %s' % (
             PRECHECK_VERIFY, 'SELFTEST PASSED' if passed else _fail_line(lines, 'exit status %s' % code)))
         got = sorted(glob.glob(os.path.join(folder, '**', 'verify', '*.nex'), recursive=True)) if folder else []
@@ -4689,6 +4854,7 @@ def cmd_precheck(a, stages):
                 diff[0], want[diff[0]][:8], (md5s.get(diff[0]) or 'none')[:8]) if diff else ''))
     start, keys, at = _pace_inputs(ctx)
     bulk = _bulk(ctx) is not None
+    look = look_settings(_notes(ctx) or '', _bulk(ctx)) if bulk else None         # as read now: an edit while it runs is new
     if nexes:
         for nex in [None] + nexes:                   # the dry run: the original, then each build
             try:
@@ -4744,7 +4910,7 @@ def cmd_precheck(a, stages):
     failed = [r for r in rows if r[1] == 'FAIL']
     line = ('%s: %s' % failed[0][::2]) if failed else 'pass'
     run = load(a.dir)                                # what a step saved; the counters are never written here
-    run['precheck'] = {'result': 'FAIL' if failed else 'PASS', 'md5s': md5s, 'inputs': [start, keys, at], 'time': now(),
+    run['precheck'] = {'result': 'FAIL' if failed else 'PASS', 'md5s': md5s, 'inputs': [start, keys, at], 'look': look, 'time': now(),
                        'stage': stage, 'line': line[:300]}
     save(a.dir, run)
     journal(a.dir, run, 'precheck', 1 if failed else 0, line=line[:300], t0=t0, attempt=0,
@@ -5606,7 +5772,7 @@ def selfcheck_bulk():
              and 'checklist a-h passed (a, b, c, d, e, f, g, h)' in _note_line(text, 'Look'),
              'bulk B2: an emulator-measured pace did not give the agent-judged look: %r %s' % (got, text[-300:]))
         d = json.load(open(os.path.join(rd, 'look', 'bulk_look.json'), encoding='utf-8'))    # the rule stamp's input (tools/marks.py)
-        want(list(d['not_judged']) == ['f'] and d['not_judged']['f'] and not d['items']['f'] and 'f not judged: ' in _note_line(text, 'Look'),
+        want(list(d['not_judged']) == ['f', 'h'] and all(d['not_judged'].values()) and not d['items']['f'] and 'f not judged: ' in _note_line(text, 'Look'),
              'bulk_look.json does not say what was not judged: %r' % d.get('not_judged'))
         # the same lines for a new build are not a look at it
         open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'y')
@@ -5832,6 +5998,41 @@ def selfcheck_reuse():
         k4 = _verify_key(cx)
         want(k0 and k0 == k1 and len({k1, k2, k3, k4}) == 4, 'the input key: notes edit %s, code %s, new file %s, record %s' % (
             k0 == k1, k1 != k2, k2 != k3, k3 != k4))
+        # Opus 5.6 review, minor 8: a package's version and a setting that can change a build are in it; speed and emulator ones not
+        import importlib.metadata as md
+        open(os.path.join(g, 'requirements.txt'), 'w').write('# comment\nskoolkit>=10.2,<10.3\n')
+        real, env0 = md.version, {k: v for k, v in os.environ.items() if k.startswith('NEXCLASH_')}
+        try:
+            for k in env0:
+                del os.environ[k]
+            k5 = _verify_key(cx)
+            md.version = lambda n: '0.0.test'
+            k6 = _verify_key(cx)
+            md.version = real
+            os.environ.update(NEXCLASH_WORKERS='3', NEXCLASH_JNEXT_LOCK='x', NEXCLASH_RECORDINGS='')
+            k7 = _verify_key(cx)
+            os.environ['NEXCLASH_REWORK'] = 'zed_v2'
+            k8 = _verify_key(cx)
+            cfg = os.environ['NEXCLASH_CONFIG'] = os.path.join(tmp, 'config.json')
+            open(cfg, 'w').write('{}')
+            k9 = _verify_key(cx)
+            open(cfg, 'w').write('{"a": 1}')
+            k10 = _verify_key(cx)
+        finally:
+            md.version = real
+            for k in [k for k in os.environ if k.startswith('NEXCLASH_')]:
+                del os.environ[k]
+            os.environ.update(env0)
+        want(k5 == k7 and k6 != k5 and len({k5, k8, k9, k10}) == 4, 'the input key outside the checkout: package %s, speed / emulator '
+             'settings %s, a build setting %s, its file %s' % (k6 != k5, k5 == k7, k8 != k7, k10 != k9))
+        rl = os.path.join(tmp, 'recs')
+        os.makedirs(os.path.join(rl, 'zed'))
+        rr, er = {'inputs': {'recordings': [{'path': 'zed/z.rzx'}]}}, {'NEXCLASH_RECORDINGS': rl}
+        r0 = _settings_key(rr, er)
+        open(os.path.join(rl, 'other.rzx'), 'w').write('x')
+        r1_ = _settings_key(rr, er)
+        open(os.path.join(rl, 'zed', 'z.rzx'), 'w').write('x')
+        want(r0 == r1_ != _settings_key(rr, er), 'the recordings folder: another game\'s recording counted, or the record\'s own did not')
     finally:
         globals().update(saved)
         shutil.rmtree(tmp, ignore_errors=True)
@@ -5850,7 +6051,7 @@ def selfcheck_precheck():
     def want(cond, what):
         if not cond:
             bad.append('precheck: ' + what)
-    keep = {k: globals()[k] for k in ('ROOT', 'dry_run', '_b2_pace')}
+    keep = {k: globals()[k] for k in ('ROOT', 'dry_run', '_b2_pace', '_quick_verify', '_verify_key')}
     keep_bm = {k: getattr(bulkmode, k) for k in ('emu_missing', 'jnext_reach', 'emu_pace', 'capture')}
     env_keep = {k: os.environ.get(k) for k in ('NEXCLASH_JNEXT', 'NEXCLASH_JNEXT_CARD')}
     t, rd = tempfile.mkdtemp(prefix='runner_precheck_'), tempfile.mkdtemp(prefix='runner_precheck_run_')
@@ -5923,14 +6124,90 @@ def selfcheck_precheck():
         want(code == NOT_COUNTED and out.startswith('NOT COUNTED B2') and 'the build changed since' in out
              and load(rd)['attempts'].get('B2') == 0 and not load(rd)['fails'].get('B2'),
              'a check on a build no precheck passed was counted or not refused: %s %s' % (code, out[:300]))
-        pre = load(rd)['precheck']
+        rec['outputs']['sprites']['md5'] = hashlib.md5(b'sprites').hexdigest()
+        json.dump(rec, open(recp, 'w'))
+        # the notes lines the look reads (Fable 13): a changed setting asks for a new precheck; other words, the moment lines do not
+        gate = lambda: _b2_precheck_gate(context(rd, load(rd), None, 'B2'))
+        want(gate() is None, 'the gate refused an unchanged build and notes: %r' % gate())
+        for extra, stale in (('- Look moment 1: same room, every figure solid\n- Another line: words\n', None),
+                             ('- See-through: yes: the original ORs its figures\n', 'see through'),
+                             ('- Attribute squares: kept: the door is a tile row\n', 'attribute squares'),
+                             ('- Figure colours: game: a colour byte per figure\n', 'figure colours'),
+                             ('- Default 1: not covered: no figure plotter\n', 'mark overlay'),
+                             ('- Figure outline: none: the figures never merge\n', 'figoutline'),
+                             ('- Player colour: game ink 6, bright 1: the game paints him\n', 'playercolour'),
+                             ('- Figure mask: walk frame all 0,0-3,3 hole: between the legs\n', 'figmask.overrides')):
+            open(notes, 'w', encoding='utf-8').write(text0 + extra)
+            got = gate()
+            want(got is None if stale is None else isinstance(got, NotCounted) and stale in got,
+                 'the gate after a notes edit (%s): %r' % (extra.strip(), got))
+        kinds = [look_settings('- Figure colours: %s: a colour byte per figure\n' % k, None) for k in ('game', 'by type')]
+        want(kinds[0] != kinds[1], '`Figure colours` changed from game to by type and the settings are the same')
+        words = [look_settings('- Figure outline: none: %s\n- Player colour: dark white %s\n' % (w, w), None) for w in
+                 ('the figures never merge here', 'nothing they cross has their colour')]
+        want(words[0] == words[1], 'reworded outline or player evidence counted as a change')
+        # every reader the look hands the notes to is held; a planted one that is not is named
+        want(look_unread() == [], 'the look reads the notes through %s: add it to _look_readers(), or the precheck misses a change there'
+             % ', '.join(look_unread()))
+
+        def planted_reader(text):
+            return re.search('x', text)
+
+        def planted_split(a_, text=None):
+            return [ln for ln in text.splitlines()]
+
+        def planted_pass(shots, notes_text=None):
+            return planted_split(shots, text=notes_text or '')
+
+        def planted_look(notes):
+            bulkmode.no_sprite_route(notes)
+            planted_reader(notes or '')
+            return planted_pass([], notes)
+        got = look_unread(planted_look, names=dict(planted_reader=planted_reader, planted_split=planted_split, planted_pass=planted_pass))
+        want(got == ['runner.planted_reader', 'runner.planted_split'], 'readers the settings do not hold were not found: %s' % got)
+        see = '- See-through: yes: %s\n'
+        open(notes, 'w', encoding='utf-8').write(text0 + see % 'the original ORs its figures')
+        r1 = load(rd)
+        save(rd, dict(r1, precheck=dict(r1['precheck'], look=look_settings(open(notes, encoding='utf-8').read(), _bulk({'run': r1, 'rundir': rd})))))
+        want(gate() is None, 'the gate refused the settings it recorded: %r' % gate())
+        open(notes, 'w', encoding='utf-8').write(text0 + see % 'every figure is drawn with OR over the scenery')
+        want(gate() is None, 'reworded evidence asked for a new precheck: %r' % gate())
+        save(rd, r1)
+        open(notes, 'w', encoding='utf-8').write(text0)
+        old = {k: v for k, v in r1['precheck'].items() if k != 'look'}
+        want('kept no record' in (precheck_problem(old, old['md5s'], old['inputs'], look_settings(text0, None)) or ''),
+             'a precheck that kept no look settings was taken')
+        # precheck --verify (Fable 12): the counted check takes its pass; a changed key, or a verify that failed, runs it
+        vd, count, key = os.path.join(rd, 'vrun', 'zed', 'verify'), os.path.join(rd, 'count'), {'k': 'K1', 'word': 'PASSED'}
+        code_ = ('import os; open(%r, "a").write("x"); os.makedirs(%r, exist_ok=True); [open(os.path.join(%r, n), "wb").write(b) for n, b in '
+                 '(("zed.nex", b"plain"), ("zed_sprites.nex", b"sprites"))]; print("SELFTEST %%s (run folder, reports and logs: " + %r + ")")'
+                 % (count, vd, vd, os.path.join(rd, 'vrun')))
+        shutil.copyfile(os.path.join(keep['ROOT'], 'tools', 'run_logged.py'), os.path.join(t, 'tools', 'run_logged.py'))
+        globals()['_verify_key'] = lambda ctx: key['k']
+        globals()['_quick_verify'] = lambda ctx, q: Step('verify', argv=['-c', code_ % key['word']], need=['SELFTEST PASSED'],
+                                                         refuse=['no verify recipe'], reuse=lambda c: _verify_key(c))
+        runs = lambda: len(open(count).read()) if os.path.exists(count) else 0
+        chk = {'B2': Stage('B2', lambda c: [_quick_verify(c, '20000'), Step('planted', fn=lambda c2: NotCounted('stop here'))], text='Fake page\n')}
+        c1, o1 = go('precheck', '--verify')
+        c2, o2 = go('check', '--timeout', '60', stages=chk)
+        want(c1 == 0 and runs() == 1 and c2 == NOT_COUNTED and 'reused its last pass (precheck-verify.log)' in o2,
+             'the counted check ran the verify a passing `precheck --verify` had run (%d runs): %s %s' % (runs(), o1[-200:], o2[-300:]))
+        key['k'] = 'K2'
+        go('check', '--timeout', '60', stages=chk)
+        want(runs() == 2, 'a changed build took the precheck\'s verify (%d runs)' % runs())
+        key.update(k='K3', word='FAILED')
+        c1, o1 = go('precheck', '--verify')
+        key['word'] = 'PASSED'
+        go('check', '--timeout', '60', stages=chk)
+        want(c1 == 1 and runs() == 4, 'a failed `precheck --verify` was taken as a pass (%d runs): %s' % (runs(), o1[-200:]))
+        globals().update({k: keep[k] for k in ('_verify_key', '_quick_verify')})
+        save(rd, r1)
+        pre = r1['precheck']
         want(precheck_problem(None, {'a.nex': '1'}, ('', None, '')).startswith('no precheck')
              and 'did not pass' in precheck_problem(dict(pre, result='FAIL'), pre['md5s'], pre['inputs'])
              and 'changed since' in precheck_problem(pre, pre['md5s'], ('SPACE', None, '0x8123'))
              and precheck_problem(pre, pre['md5s'], pre['inputs']) is None,
              'precheck_problem: no precheck / a failed one / changed inputs / the same build and inputs')
-        rec['outputs']['sprites']['md5'] = hashlib.md5(b'sprites').hexdigest()
-        json.dump(rec, open(recp, 'w'))
         # JNext unset where a step needs it (bulk, 128K): refused, not counted; precheck fails that step; 48K or set: no refusal
         fk['miss'] = bulkmode.EMU_UNSET + ' NEXCLASH_JNEXT_CARD (a NextZXOS card image) (docs/CHECKS.md), then run again'
         save(rd, dict(load(rd), snapshot=s128))
