@@ -1548,6 +1548,14 @@ def mkrecord_check(mkrecord):
     a rerun keeps the record's fields the SPEC does not set (an unknown one too), a failed rebuild puts the old record back (never zeroed checksums), notes keep CRLF and are not rewritten when
     nothing is added. -> failures"""
     bad = []
+    with tempfile.TemporaryDirectory() as d:             # who played: our own recorder's file is no person's by default
+        from nexclash import rzx
+        for n, who in (('own.rzx', 'nexclash'), ('fuse.rzx', 'Fuse'), ('old.rzx', 'nexclash')):
+            rzx.write_rzx(os.path.join(d, n), [(b'z', [(1, [])])], creator=who)
+        recs = [{'name': n, 'md5': n} for n in ('own.rzx', 'fuse.rzx', 'old.rzx')]
+        new = mkrecord.credit(recs, d, {'inputs': {'recordings': [{'name': 'old.rzx', 'md5': 'old.rzx', 'played_by': 'machine'}]}})
+        if new != ['own.rzx'] or [r.get('played_by') for r in recs] != ['unconfirmed', None, 'machine']:
+            bad.append('mkrecord: who played: %s %s' % (new, recs))
     with tempfile.TemporaryDirectory() as d:
         for sub in ('docs/records', 'games', 'ref'):
             os.makedirs(os.path.join(d, sub))
@@ -1882,7 +1890,7 @@ def tools_check(src, ci=False):
     from nexclash import l2pal as _l2, hooklib as _hl, enginekit as _ek, sk as _sk, simrun as _sr
     from nexclash import playercolour as _pc, playersheet as _ps, scenerypaint as _sp, gauntlet_art as _ga
     ci_skipped.clear()
-    bad = R.selfcheck() + R.verified_selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
+    bad = R.selfcheck() + R.verified_selfcheck() + snapinfo.selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
     sc = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stage_close.py'), '--selfcheck'])   # Stage log + token usage
     bad += [] if sc.returncode == 0 else ['stage_close selfcheck']
     pp = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'prepush.py'), '--selfcheck'])   # the CI workflow parser + skip rules
@@ -2226,6 +2234,14 @@ def tools_check(src, ci=False):
           'headerless data and a TZX block it cannot step over are reported, markers are only a lead, TAP and TZX agree%s' % (
               'OK' if not tcb else 'FAIL', '' if not tcb else ' (%s)' % str(tcb)[:300]))
     cbad += len(tcb)
+    from nexclash import diskboot, foreign, formats, pulses, startstate      # `nexclash.py load`: made-up files of every type, no game data
+    ldb = formats.selfcheck() + foreign.selfcheck() + startstate.selfcheck() + pulses.selfcheck() + diskboot.selfcheck()
+    print('%-4s tools: load - each file type named by content, good files read and damaged ones refused in words; a +3 / Pentagon state is '
+          'relabelled only when its run used nothing a 128K lacks (1FFD, TR-DOS, other ROM bytes, a recording out of sync: refused); archives, '
+          'tapes and .sp / .slt end as a state with the code in it; a CSW gives its ROM blocks back or plays as recorded, generalised TZX data '
+          'plays the same edges; the loader on a made-up disk of each kind runs to the game, a missing file, damaged sector, own sector code, '
+          '+3DOS paging and a save are refused by name%s' % ('OK' if not ldb else 'FAIL', '' if not ldb else ' (%s)' % str(ldb)[:300]))
+    cbad += len(ldb)
     depbad = dependency_rule_check()
     print('%-4s tools: dependency rule - no record depends on the launcher nexclash.py or a development-only module '
           '(records.DEV_ONLY), the build core buildcore.py and the engine table are dependencies of every record, the '
