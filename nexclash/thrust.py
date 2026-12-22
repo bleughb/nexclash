@@ -356,8 +356,9 @@ class Model(hooklib.NextModel):
         hooklib.NextModel.nextreg(self, reg, v)
 
     def shown_pixels(self):
-        """{kind: {(x, y): palette entry}} of every visible sprite inside the clip window (the kind is the palette offset)."""
-        out = collections.defaultdict(dict)
+        """{kind: {(x, y): palette entry}} of every visible sprite inside the clip window (the kind is the palette offset).
+        lines: {kind: its line pixels}, also those under the outline of another sprite of the kind."""
+        out, self.lines = collections.defaultdict(dict), collections.defaultdict(set)
         for a in self.attrs:
             if not a[3] & 0x80:
                 continue
@@ -365,6 +366,8 @@ class Model(hooklib.NextModel):
             k = KINDS[a[2] >> 4] if a[3] & 0x40 and a[4] & 0x80 and a[2] >> 4 < 5 else 'no 4-bit sprite'
             for px, py, v in self._cells((a[3] & 63) * 256 + (128 if a[4] & 0x40 else 0)):
                 if self.clip[0] <= x + px <= self.clip[1] and self.clip[2] <= y + py <= self.clip[3]:
+                    if v == LINE:
+                        self.lines[k].add((x + px, y + py))
                     out[k][x + px, y + py] = v
         return out
 
@@ -641,9 +644,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 return
             m, nx = h.mem, h.tw.nx
             c['redraws compared'] += 1
-            show = nx.shown_pixels()
+            nx.shown_pixels()
             for k in KINDS:
-                mine = {p for p, v in show.get(k, {}).items() if v == LINE}
+                mine = nx.lines[k]
                 if k == 'shield' and not m[LOST] and not m[KEY] and m[TURN]:       # drawn every second pass
                     c['shield in a pass the original leaves it out (report)'] += 1
                     continue
