@@ -1,12 +1,17 @@
 {
  "id": "lesson.pace-minimum-095-and-flags",
  "kind": "owner-rule",
- "claim": "Pace passes at 0.95 of the original (was 0.90); below 1.00 is flagged `- Speed revisit:` (make the hooks faster); above 1.02 breaks the overall-timing rule and is flagged `- Runs fast:`, not failed.",
+ "claim": "Pace passes at 0.96 of the original, unrounded (was 0.95); below 1.00 is flagged `- Speed revisit:` (make the hooks faster); above 1.02 breaks the overall-timing rule and is flagged `- Runs fast:`, not failed.",
  "limit": "The ratio is the worst over the pace run; a fast stretch inside a run whose worst is below 1.02 is not flagged.",
  "evidence": [
   {
    "game": "notes",
    "text": "2026-12-20: owner rule: 0.95 is the new minimum and still flagged to revisit; running too fast breaks the rule, flag it only (a few percent is hardly seen in 3D games, more in platformers and shoot-em-ups).",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "notes",
+   "text": "2026-12-22: owner rule: the minimum is 0.96, flat and unrounded (0.9599 fails).",
    "shown_on": "unknown"
   }
  ],
@@ -15,7 +20,7 @@
  "words": [
   "pace",
   "threshold",
-  "0.95",
+  "0.96",
   "speed revisit",
   "runs fast",
   "timing"

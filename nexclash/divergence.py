@@ -24,16 +24,39 @@ the whole run all the same:
      not line up and no cause is found). Parks with the evidence; never waved through.
 3. Re-sync: the original's game state (memory 0x4000-0xFFFF but the build's own bytes, game-visible registers) is copied into
    the build at that pass, and strict comparison carries on to the next pass: a later fault is still caught.
-4. Pace over the strict windows: original T / build T summed over the windows (each starts from equal state), so a life or a
+4. Pace over the strict windows: original T / build T summed over the windows (each starts from equal state; not the lead before the first pass), so a life or a
    room lost after a timing divergence never counts as slowness.
+
+The build's own run-time bytes. Bytes that differ at boot count again once the game holds the original's value there. A few
+bytes the build keeps different by design while it runs (a cell the game composes with its figure graphics blanked) need a
+declared range, one notes line each, passed on by the runner's B2 step or by --own:
+
+  - Build's own bytes: 0xA-0xB: written by 0xC-0xD[, ...]; read by 0xE-0xF[, ...]: <why they differ and why that is harmless>
+
+A declared byte stays out of the comparison for the whole run, and is watched instead, in both machines, at every instruction:
+a read by code not named as a reader or a write by code not named as a writer is a FAULT with its PC; so is code run from it,
+or the stack in it. A named reader whose value then changes anything that is compared still fails. All else is compared as
+before. At most OWN_CAP bytes a build in all (a cell or a line buffer, not a game's data), above the screen and outside the
+system variables. `--own A-B` with no routines keeps its range too, lists who reads and writes it, and is no proof for B2.
+
+A game that keeps variables in the screen's memory (mercenary: its frame counter at 0x4280) needs that memory compared too, else a
+timing difference there goes unseen and its result, a pass later, looks like a fault. A build that leaves the ULA screen as the
+original's says so with one notes line, `- Screen compared: <why>` (--screen): it only adds to what is compared.
+
+Interrupts inside a hook call. The replay takes each where the original has the same place: at the same instruction when the
+hook runs the game's own routine (a CALL, or its own address pushed and a jump), else as many T after the site, at most at the
+return. A hook that reads R, and later writes it from that value (hooklib's HLIB_R), gives R back without the fetches of an
+interrupt routine that ran in between. Those fetches are counted in the build's run, one interrupt at a time; when the replay without
+them ends in the build's state, byte for byte, only time differed. Any other R is still a fault.
 
 Not modelled (as pacerun): contention, DMA time, 128K (refused). A re-sync copies the original's screen too: a build that keeps
 figures off the ULA shows the original's figure pixels until its next redraw. Exit 0 PASS (no divergence, or timing only), 1 FAULT,
-2 PARK (unknown).
+2 PARK (unknown), 3 no pass in the window (not measured).
 """
 import argparse
 import copy
 import os
+import re
 import sys
 
 from . import pacerun
@@ -48,6 +71,11 @@ NAMES = {0: 'A', 1: 'F', 2: 'B', 3: 'C', 4: 'D', 5: 'E', 6: 'H', 7: 'L', 8: 'IXh
 BLOCK_MOVES = (0xA0, 0xA8, 0xB0, 0xB8)    # LDI LDD LDIR LDDR (after ED)
 DEAD_STACK = 128             # bytes below SP not compared: dead stack, where hooks push and pop
 STALL = 100                   # frames over the original's window (and 4 x it) before the build is said not to reach the pass
+OWN_KEY = "- Build's own bytes:"    # the notes line that declares a range (declared())
+SCREEN_KEY = '- Screen compared:'    # the notes line that has the screen compared too (screen_too())
+OWN_CAP = 64                  # bytes one build may declare in all: a cell or a line buffer fits, a game's data does not
+ROUTINE_CAP = 0x800           # bytes one named routine may span: a routine, not the whole program
+SYSVARS = range(0x5C00, 0x5CB6)          # the 48K ROM's system variables
 TIMING, FAULT, UNKNOWN = 'timing', 'hook side effect', 'unknown'
 
 
@@ -55,6 +83,166 @@ def tap_memory(mem):
     """A copy of a list memory in a list subclass of its own, whose item access the tracer can wrap (and unwrap)."""
     cls = type('TapMem', (list,), {})
     return cls(mem)
+
+
+class OwnRange:
+    """A declared range of the build's own run-time bytes: lo-hi, the routines that write and read it [(first, last)], why. No
+    writers and readers (None): a bare --own range, listed and not watched."""
+
+    def __init__(self, lo, hi, writers=None, readers=None, why=''):
+        self.lo, self.hi, self.writers, self.readers, self.why = lo, hi, writers, readers, why
+        self.seen = {'read': {}, 'write': {}}         # {pc: times} over both machines
+
+    @property
+    def bare(self):
+        return self.writers is None
+
+    def name(self):
+        return '0x%04X-0x%04X' % (self.lo, self.hi)
+
+    def __str__(self):
+        spans = lambda v: ', '.join('0x%04X' % a if a == b else '0x%04X-0x%04X' % (a, b) for a, b in v)
+        if self.bare:
+            return self.name()
+        return '%s: written by %s; read by %s: %s' % (self.name(), spans(self.writers), spans(self.readers), self.why)
+
+
+_ADDR = r'0x[0-9A-Fa-f]{4}(?:-0x[0-9A-Fa-f]{4})?'
+_SPANS = r'(%s(?:(?:\s*,\s*|\s+and\s+)%s)*)' % (_ADDR, _ADDR)
+OWN_LINE = re.compile(r'(%s)\s*:\s*written by\s+%s\s*[;,]\s*read by\s+%s\s*:\s*(.+)$' % (_ADDR, _SPANS, _SPANS))
+
+
+def own_range(text, bare=False):
+    """One declared range in words -> OwnRange; ValueError says what is missing. bare: A-B alone is allowed (--own)."""
+    def span(t):
+        a, _, b = t.partition('-')
+        return int(a, 16), int(b or a, 16)
+    text = text.strip()
+    if bare and re.fullmatch(_ADDR, text):
+        return OwnRange(*span(text))
+    m = OWN_LINE.match(text)
+    if not m:
+        raise ValueError('`%s 0xA-0xB: written by 0xC-0xD; read by 0xE-0xF: <why>` is the form, not: %s' % (OWN_KEY, text))
+    lo, hi = span(m.group(1))
+    return OwnRange(lo, hi, *[[span(x) for x in re.findall(_ADDR, m.group(k))] for k in (2, 3)], m.group(4).strip())
+
+
+def own_problems(ranges):
+    """What is wrong with the declared ranges themselves -> [problem]."""
+    bad, total = [], set()
+    for r in ranges:
+        n = r.name()
+        if r.hi < r.lo:
+            bad.append('%s ends before it starts' % n)
+            continue
+        if r.lo < SCREEN_END:
+            bad.append('%s is ROM or the screen: never the build\'s own' % n)
+        if r.lo < SYSVARS.stop and r.hi >= SYSVARS.start:
+            bad.append('%s holds system variables: never the build\'s own' % n)
+        mine = set(range(r.lo, r.hi + 1))
+        if mine & total:
+            bad.append('%s is declared twice' % n)
+        total |= mine
+        for a, b in (r.writers or []) + (r.readers or []):
+            if b < a or b - a >= ROUTINE_CAP:
+                bad.append('%s: 0x%04X-0x%04X is no routine (at most %d bytes)' % (n, a, b, ROUTINE_CAP))
+            elif a <= r.hi and b >= r.lo:
+                bad.append('%s: the routine 0x%04X-0x%04X covers the range itself' % (n, a, b))
+        if not r.bare and len(re.findall(r'[A-Za-z]{2,}', r.why)) < 3:
+            bad.append('%s: say why the bytes differ and why that is harmless' % n)
+    if len(total) > OWN_CAP:
+        bad.append('%d bytes declared, at most %d a build: a cell or line buffer, not a game\'s data' % (len(total), OWN_CAP))
+    return bad
+
+
+def screen_too(notes):
+    """True when the notes have a `- Screen compared:` line: the screen and the attributes are compared like all other memory. It
+    only adds to the check."""
+    return any(line.startswith(SCREEN_KEY) for line in (notes or '').splitlines())
+
+
+def declared(notes):
+    """The notes' `- Build's own bytes:` lines -> ([OwnRange], [problems])."""
+    out, bad = [], []
+    for line in (notes or '').splitlines():
+        if line.startswith(OWN_KEY):
+            try:
+                out.append(own_range(line[len(OWN_KEY):]))
+            except ValueError as e:
+                bad.append(str(e))
+    return out, bad + own_problems(out)
+
+
+class OwnBytes(set):
+    """The build's own bytes. keep: the declared ones, which stay whatever the game writes there. screen: the screen and the
+    attributes are compared as well (screen_too())."""
+    keep, screen = frozenset(), False
+
+    def discard(self, a):
+        if a not in self.keep:
+            set.discard(self, a)
+
+    def difference_update(self, xs):
+        set.difference_update(self, set(xs) - self.keep)
+
+
+class Watch:
+    """Every access to the declared bytes in one machine, for the whole run. Machine.go sets pc and sp (the stack pointer
+    before the instruction). faults: {(what, pc, range): text}, each once."""
+
+    def __init__(self, m, ranges, side):
+        self.pc, self.sp, self.side, self.faults, self.m, self.ranges = 0, 0, side, {}, m, ranges
+        of = {a: r for r in ranges for a in range(r.lo, r.hi + 1)}
+        cls, w = type(m.mem), self
+        base_get, base_set = cls.__getitem__, cls.__setitem__
+
+        def get(s, a):
+            if a.__class__ is int and a in of:
+                w.access('read', a, of[a])
+            return base_get(s, a)
+
+        def put(s, a, v):
+            if a.__class__ is int and a in of:
+                w.access('write', a, of[a])
+            base_set(s, a, v)
+        cls.__getitem__, cls.__setitem__ = get, put
+        m.watch = self
+
+    def fault(self, what, r, text):
+        self.faults.setdefault((what, self.pc, r.lo), 'declared bytes %s: %s (in the %s)' % (r.name(), text, self.side))
+
+    def access(self, kind, a, r):
+        pc, sp = self.pc, self.sp
+        if not self.m.own(a):
+            return                                    # another page is mapped there: not the game's byte
+        if kind == 'read' and 0 <= a - pc < 4:
+            return self.fault('code', r, 'the code at 0x%04X runs from them' % pc)
+        if (sp - 2 <= a < sp) if kind == 'write' else (sp <= a < sp + 2):
+            return self.fault('stack', r, 'the stack is there (0x%04X, at 0x%04X)' % (a, pc))
+        r.seen[kind][pc] = r.seen[kind].get(pc, 0) + 1
+        named = r.readers if kind == 'read' else r.writers
+        if named is not None and not (any(x <= pc <= y for x, y in named) and (pc < GAME or self.m.own(pc))):
+            self.fault(kind, r, 'the code at 0x%04X %s 0x%04X and the notes line does not name it' % (
+                pc, 'reads' if kind == 'read' else 'writes', a))
+
+    def at_pass(self):
+        sp = self.m.R[12]
+        for r in self.ranges:
+            if r.lo < sp + 2 and r.hi >= sp - DEAD_STACK:
+                self.pc = self.m.R[24]
+                self.fault('stack', r, 'the stack pointer is 0x%04X' % sp)
+
+
+class Point(tuple):
+    """Where the replay takes an interrupt: (pc, hits). lost: when the build took it inside a hook call (None: outside), [the
+    instruction fetches of the interrupt routine, whether the hook had read R before it, whether R lost them: the hook wrote R
+    after it from what it had read before]."""
+    lost = None
+
+    def __new__(cls, key, lost=None):
+        p = super().__new__(cls, key)
+        p.lost = lost
+        return p
 
 
 class Trace:
@@ -66,7 +254,7 @@ class Trace:
         self.ints, self.ports, self.exits, self.reads, self.writer = [], [], {}, [], {}
         self.hits, self.unknown, self.n, self.replay = {}, [], 0, replay
         self.pc, self.hook, self.block, self.last, self.own = 0, None, False, None, None
-        self.deferred, self.approx, self.approx_why = 0, None, None
+        self.deferred, self.approx, self.approx_why = [], None, None
         self.entries, self.mark, self.timed = {}, None, []   # hook call entries by pc; replay: entry seen; markers open
 
 
@@ -78,10 +266,12 @@ class Machine:
         self.sim, self.st, self.R, self.mem, self.ops = sim, st, sim.registers, sim.memory, sim.opcodes
         self.nr = st['nr'] if st is not None else {}
         self.hook_code = hook_code
+        self.own = pacerun.game_page(st)                # a pass counts only with the game's own page at ADDR's slot
         self.cyc, self.frame, self.next_int = phase % pacerun.FRAME_T * 8, 0, FRAME_C
         self.sched = sched
         self.ports = pacerun.Ports(sim.tracer, self.held(0), lambda: self.cyc // 8 % pacerun.FRAME_T, st)
         sim.set_tracer(self.ports)
+        self.watch = None                            # the declared bytes' Watch
         self.trace, self.build_code = None, frozenset()   # build_code: the build's own bytes in game memory, run as hook code
         eds, R = sim.after_ED, self.R
         for k in (0x57, 0x5F):                       # LD A,I / LD A,R: P/V = 0 when an interrupt is taken right after
@@ -150,15 +340,23 @@ class Machine:
 
     # --- running ---
     def go(self, at, limit, trace=None):
-        """Run until PC == at (at least one instruction first) or frame `limit`. -> True at the pass, False (limit)."""
+        """Run until PC == at (at least one instruction first) with the game's own page at its slot (pacerun.game_page: a
+        hook page's code at the same address is no pass) or frame `limit`. -> True at the pass, False (limit)."""
         R, mem, ops, nr, st, hc = self.R, self.mem, self.ops, self.nr, self.st, self.hook_code
         self.trace, rp, n = trace, (trace.replay if trace is not None else None), 0
+        w = self.watch
         inside = None                                   # trace: [entry, sp at entry, last opcode] of the hook call in progress
+        lent = False                                    # the hook pushed its own address and jumped into game code: a call
+        r_read, taken = False, []                       # this hook call has read R; the interrupts taken in it
+        owed = None                                     # replay: an interrupt the simulator could not take yet
+        serving = None                                  # an interrupt taken inside a hook call: [sp, return address, R, lost]
         prev = R[24]
         try:
             while True:
                 pc = R[24]
-                if pc == at and n:
+                if w is not None:
+                    w.pc, w.sp = pc, R[12]
+                if pc == at and n and self.own(pc):
                     return True
                 if rp is not None:
                     key = (pc, trace.hits.get(pc, 0))
@@ -169,35 +367,54 @@ class Machine:
                         if trace.mark is not None and trace.mark[0] == head[1] and (
                                 R[25] - trace.mark[1] >= head[2] or key == head[3]):
                             head = key
-                    if head == key:
-                        rp['ints'].pop(0)
+                    if head == key or owed is not None:
+                        due, owed = owed if owed is not None else rp['ints'].pop(0), None
                         if R[26]:
-                            self.sim.accept_interrupt(R, mem, prev)
+                            if not self.sim.accept_interrupt(R, mem, prev):
+                                owed = due              # right after an EI (or a prefix): it comes one instruction later
+                            lost = None if owed is not None else due[4] if type(due) is list else getattr(due, 'lost', None)
+                            if lost and lost[2] and rp.get('hold_r'):         # the hook gave R back without this interrupt's fetches
+                                R[15] = R[15] & 0x80 | (R[15] - lost[0]) & 0x7F
                         else:
                             trace.unknown.append('an interrupt point with interrupts off in the original (0x%04X)' % pc)
-                        continue
+                        if owed is None:
+                            continue
                     if key in rp['exits'] and key not in trace.exits:     # after an interrupt due here (the build's comes first)
                         trace.exits[key] = (n, [R[i] for i in REGS], None)
                     if n > rp['limit']:
                         return False
                 n += 1
+                if serving is not None and pc == serving[1] and R[12] == serving[0]:
+                    serving[3][0] = (R[15] - serving[2]) & 0x7F
+                    serving = None
                 if trace is not None:
                     in_hook = hc is not None and pc < 0x4000 and hc(pc, st) or pc in self.build_code
                     trace.n, trace.pc = n, pc
                     trace.block = mem[pc] == 0xED and mem[(pc + 1) % 65536] in BLOCK_MOVES
+                    if in_hook and mem[pc] == 0xED:
+                        op2 = mem[(pc + 1) % 65536]
+                        if op2 == 0x5F:                 # LD A,R
+                            r_read = True
+                        elif op2 == 0x4F:               # LD R,A: what came since the hook read R is not in it
+                            for x in taken:
+                                x[2] = x[2] or x[1]
                     if in_hook and inside is None:
                         inside = [pc, R[12], None, trace.entries.get(pc, 0), self.cyc]
                         trace.entries[pc] = inside[3] + 1
                     elif in_hook and inside is not None:
-                        inside[2] = mem[pc]             # the hook's last opcode: a CALL / RST out of it calls game code
+                        inside[2], lent = mem[pc], False        # the hook's last opcode: a CALL / RST out of it calls game code
+                    elif not in_hook and inside is not None and trace.hook is not None and R[12] < inside[1] and hc is not None and (
+                            not _calls(inside[2], mem[(prev + 1) % 65536]) and _comes_back(mem, R[12], hc, st)):
+                        lent = True                     # no CALL, but the return address on the stack is the hook's: no exit yet
                     elif not in_hook and inside is not None and trace.hook is not None and (
                             R[12] >= inside[1] or not _calls(inside[2], mem[(prev + 1) % 65536])):
                         key = (pc, trace.hits.get(pc, 0))
                         trace.exits[key] = (n, [R[i] for i in REGS], inside[0])
-                        trace.ints += [key] * trace.deferred     # interrupts taken inside the call: the original gets them here
+                        trace.ints += [Point(key, w) for w in trace.deferred]     # interrupts taken inside the call: the original gets them here
                         for mk in trace.timed:
                             mk[3] = key                 # ... or at the latest here
-                        trace.deferred, trace.timed, inside = 0, [], None
+                        trace.deferred, trace.timed, inside = [], [], None
+                        r_read, taken = False, []
                     trace.hook = inside[0] if in_hook and inside is not None else None
                     if not in_hook:
                         trace.hits[pc] = trace.hits.get(pc, 0) + 1
@@ -219,17 +436,33 @@ class Machine:
                     start, self.next_int = self.next_int, self.next_int + FRAME_C
                     self.ports.hold(self.held(self.frame))
                     if R[26]:
-                        nxt = R[24]
+                        nxt, r_was, sp_was = R[24], R[15], R[12]
+                        if w is not None:
+                            w.sp = R[12]                # the return address goes on the stack
                         took = self.sim.accept_interrupt(R, mem, pc)
                         if took and self.cyc < start + pacerun.INT_T * 8:
                             self.cyc += (13 if R[27] != 2 else 19) * 8
                         if took and trace is not None:
+                            lost = None
+                            if inside is not None and trace.hook is not None and sp_was >= inside[1] and not (
+                                    hc is not None and nxt < GAME and hc(nxt, st) or nxt in self.build_code):
+                                key = (nxt, trace.hits.get(nxt, 0))      # right after the hook's last jump: the call is over
+                                trace.ints += [Point(key, x) for x in trace.deferred]
+                                for mk in trace.timed:
+                                    mk[3] = key
+                                trace.deferred, trace.timed, inside, trace.hook = [], [], None, None
+                                r_read, taken = False, []
                             if inside is not None:
                                 inside[2] = 0xCD        # the game's interrupt routine runs inside the call: no exit there
-                            if inside is None:
+                                lost = [0, r_read, False]
+                                taken.append(lost)
+                                serving = [sp_was, nxt, r_was, lost]
+                            if lent and trace.hook is None:     # in the game's own routine the hook runs: the original has this very place
+                                trace.ints.append(Point((nxt, trace.hits.get(nxt, 0)), lost))
+                            elif inside is None:
                                 trace.ints.append((nxt, trace.hits.get(nxt, 0)))
                             elif inside[0] >= GAME:     # the hook's site: the original takes it as many T after the site
-                                mk = ['T', (inside[0], inside[3]), (start - inside[4]) // 8, None]
+                                mk = ['T', (inside[0], inside[3]), (start - inside[4]) // 8, None, lost]
                                 trace.ints.append(mk)
                                 trace.timed.append(mk)
                                 if trace.approx is None:        # mapped by T, not proven: a fault after it is reported unknown
@@ -237,7 +470,7 @@ class Machine:
                                     trace.approx_why = ('an interrupt was taken inside a hook call (hook 0x%04X): the original '
                                                         'gets it as many T after the site, at most at the return' % inside[0])
                             else:                       # inside a hook call: no address of the original's matches it
-                                trace.deferred += 1
+                                trace.deferred.append(lost)
                                 if trace.approx is None:
                                     trace.approx = n
                                     trace.approx_why = ('an interrupt was taken inside a hook call (hook 0x%04X): the original '
@@ -246,6 +479,12 @@ class Machine:
                         return False
         finally:
             self.trace = None
+
+
+def _comes_back(mem, sp, hc, st):
+    """True when the word at the stack pointer is an address in the hook's own code: what runs now returns into the hook."""
+    a = mem[sp & 0xFFFF] | mem[(sp + 1) & 0xFFFF] << 8
+    return a < GAME and bool(hc(a, st))
 
 
 def _calls(op, op2):
@@ -274,7 +513,7 @@ class Tap:
             if isinstance(a, int):
                 t.writer[a] = (t.pc, t.hook)
                 if t.own is not None and t.hook is None and a >= SCREEN_END:
-                    if t.block and t.last in t.own:
+                    if t.block and t.last in t.own and t.last not in getattr(t.own, 'keep', ()):     # never out of declared bytes
                         t.own.add(a)                    # the game moves the build's bytes (a block move): still the build's
                         t.code.add(a)
                         t.reads.pop()
@@ -337,7 +576,8 @@ def state_diff(om, cm, own, prune=None):
     sp = cm.R[12]
     dead = range(max(SCREEN_END, sp - DEAD_STACK), sp) if om.R[12] == sp else ()
     for v in (ov, cv):
-        v[0:SCREEN_END - GAME] = bytes(SCREEN_END - GAME)
+        if not getattr(own, 'screen', False):
+            v[0:SCREEN_END - GAME] = bytes(SCREEN_END - GAME)
         for a in own:
             v[a - GAME] = 0
         for a in dead:
@@ -387,6 +627,15 @@ def classify(rm, cm, so, sc, at, limit, own, c_final):
         out['_tc'] = tc
         return dict(out, cls=TIMING, why='a same-content replay of the original with the build\'s interrupt points and inputs '
                     'ends in the build\'s state: only time differed')
+    if any((i[4] if type(i) is list else getattr(i, 'lost', None) or (0, 0, False))[2] for i in tc.ints):
+        # once more, R as the hooks leave it: the fetches of an interrupt between a hook's read of R and its write of R are not in it
+        rm.restore(so)
+        rp2 = {'ints': list(tc.ints), 'ports': list(tc.ports), 'exits': set(tc.exits), 'limit': rp['limit'], 'hold_r': True}
+        if traced(rm, at, limit, rp2)[0] and state_diff(rm, cm, own) == (None, []) and not rp2['ints']:
+            out['_tc'] = tc
+            return dict(out, cls=TIMING, held_r=True, why='a same-content replay of the original with the build\'s interrupt points and '
+                        'inputs ends in the build\'s state, R counted without the interrupts taken between a hook\'s read and '
+                        'its write of R (the hook gives R back as if none had come): only time differed')
     ev = []                                                   # (conv instruction index, what, class)
     for key, (n, regs_c, hook) in sorted(tc.exits.items(), key=lambda kv: kv[1][0]):
         got = tr.exits.get(key)
@@ -421,6 +670,21 @@ def classify(rm, cm, so, sc, at, limit, own, c_final):
         if wr is not None and wr[1] is not None:
             ev.append((tc.n, 'byte 0x%04X written by hook 0x%04X (at 0x%04X) differs from the original\'s' % (first, wr[1], wr[0]),
                        FAULT))
+    keep = getattr(own, 'keep', None)
+    if keep and not any(e[2] == FAULT for e in ev):            # no other cause: what a named reader read is not harmless here
+        seen, off = {}, []
+        for _n, pc, a, v in tr.reads:
+            if a in keep:
+                seen.setdefault((pc, a), []).append(v)
+        for n, pc, a, v in tc.reads:
+            if a in keep:
+                was = seen.get((pc, a))
+                if not was or was.pop(0) != v:
+                    off.append((n, pc))
+        if off:
+            ev = [(off[0][0], 'declared bytes were read with other values than the original\'s (by %s) and more than them differs at the '
+                   'pass: the value goes further than the notes line says' % ', '.join('0x%04X' % pc for pc in sorted({p for _, p in off})[:12]),
+                   FAULT)]
     ev.sort(key=lambda e: e[0])
     evidence = {'byte': None if first is None else '0x%04X' % first, 'registers': regs,
                 'writer': None if first is None or first not in tc.writer else '0x%04X' % tc.writer[first][0],
@@ -454,7 +718,7 @@ def own_bytes(om, cm, extra=(), gap=4):
     """The build's own game-memory bytes: those that differ at boot (gaps up to `gap` filled), the screen apart, + extra."""
     ov, cv = om.view(), cm.view()
     diff = [i + GAME for i in range(SCREEN_END - GAME, len(ov)) if ov[i] != cv[i]]
-    out = set(extra)
+    out = OwnBytes(extra)
     for a, b in zip(diff, diff[1:] + [None]):
         out.add(a)
         if b is not None and b - a <= gap:
@@ -462,34 +726,54 @@ def own_bytes(om, cm, extra=(), gap=4):
     return out
 
 
-def check(om, cm, at, frames, own_extra=(), spare=None, progress=None, root_notes=8):
-    """Both machines from their start (equal game state but the build's own bytes) to `frames` of the original.
-    -> report dict."""
-    own = own_bytes(om, cm, own_extra)
+def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8, screen=False):
+    """Both machines from their start (equal game state but the build's own bytes) to `frames` of the original counted from its
+    first pass, which may take LEAD_CAP frames (the start keys, an intro; seen: a 1934-frame start against a window of 1500 gave
+    0 passes and PASS). The strict-window pace leaves out the stretch before that pass. -> report dict; 0 passes: UNMEASURED."""
+    keep = frozenset(a for r in ranges for a in range(r.lo, r.hi + 1))
+    own = own_bytes(om, cm, keep)
+    own.keep, own.screen = keep, screen
+    watches = [Watch(m, ranges, side) for m, side in ((om, 'original'), (cm, 'build'))] if ranges else []
     ov0, cv0 = om.view(), cm.view()
-    cm.build_code = set(own)                       # run as hook code while the build's: game writes and equal values end it
+    cm.build_code = set(own) - keep                 # run as hook code while the build's: game writes and equal values end it
     same0 = {a for a in own if ov0[a - GAME] == cv0[a - GAME]}     # gap bytes equal at boot: only a game write ends them
     first, regs = state_diff(om, cm, own)
-    res = {'passes': 0, 'divergences': [], 'win_o': 0, 'win_c': 0, 'own': len(own), 'start_regs': regs, 'frames': frames}
+    res = {'passes': 0, 'divergences': [], 'win_o': 0, 'win_c': 0, 'own': len(own), 'start_regs': regs, 'frames': frames,
+           'first': None, 'declared': list(ranges), 'screen': screen}
     if first is not None or regs:
         resync(om, cm, own)
         res['divergences'].append({'pass': 0, 'frame': 0, 'cls': UNKNOWN if regs else TIMING,
                                    'why': 'the build starts with registers %s different' % '/'.join(regs) if regs else 'start'})
     rm = spare
     roots = {}
-    while om.frame < frames:
+    told = set()
+
+    def watched(d):
+        for w in watches:
+            for key, why in list(w.faults.items()):
+                if key not in told:                    # one line for the same fault in both machines
+                    told.add(key)
+                    res['divergences'].append(dict(d, cls=FAULT, why=why))
+    end = None                                     # the original's frame the window ends at, known from the first pass
+    while end is None or om.frame < end:
         so, sc = om.save(), cm.save()
         own_s, code_s = set(own), set(cm.build_code)    # the build's bytes at the window start (a traced re-run starts there)
         t_o, t_c = om.time(), cm.time()
-        if not om.go(at, frames + 1):
+        if not om.go(at, (om.frame + pacerun.LEAD_CAP if end is None else end) + 1):
             break
+        lead, end = end is None, om.frame + frames if end is None else end
+        if lead:
+            res['first'] = om.frame
         win = om.frame - so[4]
         ok = cm.go(at, cm.frame + max(4 * win, win + STALL))
         res['passes'] += 1
         if progress and res['passes'] % 100 == 0:
-            progress('divergence: pass %d, frame %d of %d, %d divergence(s)' % (res['passes'], om.frame, frames,
+            progress('divergence: pass %d, frame %d of %d, %d divergence(s)' % (res['passes'], om.frame, end,
                                                                                 len(res['divergences'])))
         d = {'pass': res['passes'], 'frame': om.frame, 'frame_build': cm.frame}
+        for w in watches:
+            w.at_pass()
+        watched(d)
         if not ok:
             res['divergences'].append(dict(d, cls=UNKNOWN, why='the build did not reach the pass within %d frames of the '
                                            'original\'s %d' % (max(4 * win, win + STALL), win)))
@@ -498,8 +782,9 @@ def check(om, cm, at, frames, own_extra=(), spare=None, progress=None, root_note
         if cm.ports.dma:
             res['dma'] = True                       # DMA transfers are not modelled: memory would differ for no reason
             break
-        res['win_o'] += om.time() - t_o
-        res['win_c'] += cm.time() - t_c
+        if not lead:
+            res['win_o'] += om.time() - t_o
+            res['win_c'] += cm.time() - t_c
         first, regs = state_diff(om, cm, own, prune=same0)
         if first is None and not regs:
             continue
@@ -517,16 +802,21 @@ def check(om, cm, at, frames, own_extra=(), spare=None, progress=None, root_note
         key = first if first is not None else tuple(regs)
         roots[key] = roots.get(key, 0) + 1
         if got['cls'] == TIMING and roots[key] == 1 and len([x for x in res['divergences'] if x.get('root')]) < root_notes:
-            d['root'] = timing_root(om, so, at, frames + 1, first, regs, tc)
+            d['root'] = timing_root(om, so, at, end + 1, first, regs, tc)
             om.restore(o_final)
         res['divergences'].append(d)
         resync(om, cm, own)
+    watched({'pass': res['passes'], 'frame': om.frame, 'frame_build': cm.frame})
     res['recur'] = sorted(((n, k) for k, n in roots.items()), key=lambda x: -x[0])[:5]
     res['ratio'] = res['win_o'] / res['win_c'] if res['win_c'] else None
     cls = [d['cls'] for d in res['divergences']]
-    res['verdict'] = ('UNMEASURED' if res.get('dma') else 'FAULT' if FAULT in cls else 'PARK' if UNKNOWN in cls else 'PASS')
+    res['verdict'] = ('UNMEASURED' if res.get('dma') or not res['passes'] else 'FAULT' if FAULT in cls else 'PARK' if UNKNOWN in cls else 'PASS')
     res['frames_o'], res['frames_c'] = om.frame, cm.frame
     return res
+
+
+NO_PASS = ('Divergence check: NOT MEASURED: the original never ran the pass address in %d frames, so nothing was compared (not a pass). '
+           'Name code the game runs once a game update, and the keys that start play (`- Pace pass:`, `- Pace start:`)')
 
 
 def lines(res, horizon=None):
@@ -535,8 +825,17 @@ def lines(res, horizon=None):
     by = {}
     for d in ds:
         by[d['cls']] = by.get(d['cls'], 0) + 1
-    out.append('Divergence: %d passes in %d frames of the original; %d divergence(s)%s; the build\'s own bytes %d'
-               % (res['passes'], res['frames_o'], len(ds), ''.join(', %s %d' % kv for kv in sorted(by.items())), res['own']))
+    first = res.get('first') or 0
+    out.append('Divergence: %d passes in %d frames of the original%s; %d divergence(s)%s; the build\'s own bytes %d'
+               % (res['passes'], res['frames_o'] - first, ' from its first pass (frame %d)' % first if first else '', len(ds), ''.join(', %s %d' % kv for kv in sorted(by.items())), res['own']))
+    if res.get('screen'):
+        out.append('  the screen and the attributes are compared as well (the notes\' `%s` line)' % SCREEN_KEY)
+    for r in res.get('declared') or ():
+        used = '; '.join('%s %d times by %s' % (word, sum(r.seen[k].values()), ', '.join('0x%04X' % pc for pc in sorted(r.seen[k])[:12]) +
+                         (' and %d more' % (len(r.seen[k]) - 12) if len(r.seen[k]) > 12 else '') or 'no code')
+                         for k, word in (('write', 'written'), ('read', 'read')))
+        out.append("  BUILD'S OWN BYTES, not compared: %s%s" % (r, ' (--own with no routines: listed, not watched, no proof for B2)' if r.bare else ''))
+        out.append('    seen in both machines, traced windows again: %s' % used)
     if res['ratio'] is not None:
         out.append('  pace over the strict windows (each from equal state): %.3f (original T / build T)' % res['ratio'])
     if ds:
@@ -554,6 +853,9 @@ def lines(res, horizon=None):
                    % ', '.join('%d %s' % (n, ('0x%04X' % k) if isinstance(k, int) else '/'.join(k)) for n, k in res['recur']))
     if horizon:
         out.append('  ' + horizon)
+    if res['verdict'] == 'UNMEASURED' and not res.get('dma'):
+        out.append(NO_PASS % res['frames_o'])
+        return out
     if res['verdict'] == 'UNMEASURED':
         out.append('Divergence check: not measured: the build starts the DMA at frame %d (DMA transfers are not modelled)'
                    % res['frames_o'])
@@ -574,10 +876,10 @@ def horizon_line(verified, total):
             'is not caught)' % (verified, total, 100 * verified // total, verified))
 
 
-def run(z80, nex, at, start='', keys=None, frames=pacerun.FRAMES, own=(), progress=None):
-    """The check on a snapshot and a build: -> report dict (check())."""
+def run(z80, nex, at, start='', keys=None, frames=pacerun.FRAMES, ranges=(), progress=None, screen=False):
+    """The check on a snapshot and a build: -> report dict (check()). ranges: the declared OwnRanges (declared()); screen: screen_too()."""
     om, cm, rm = machines(z80, nex, start, keys)
-    return check(om, cm, at, frames, own, spare=rm, progress=progress)
+    return check(om, cm, at, frames, ranges, spare=rm, progress=progress, screen=screen)
 
 
 def machines(z80, nex, start='', keys=None):
@@ -603,7 +905,10 @@ def machines(z80, nex, start='', keys=None):
 #   0x9191: PUSH AF : LD A,1 : LD (0x9301),A : POP AF : EI : RETI.  0x8100 work: LD A,(0x9302) : LD (0x9303),A : RET.
 #   rng (0x8200): LD A,(0x9304) : INC A : AND 0x0F : LD (0x9304),A : LD L,A : LD H,page : LD A,(HL) : LD (0x9302),A : RET.
 #   The build's hook at 0x3900 does work's job, waits (time only) and puts R right (it adds time: the wait loop stirs fewer).
-def _game(rng_page=0xA0, rom_read=False, attr_read=False):
+#   compose: CALL 0x8300 each loop: 8 graphic bytes (0x9330, every other time the empty 0x9338) byte by byte into the cell
+#   buffer 0x9320, from there by LDIR to the screen; the build's graphic is blank. 'read': the loop also reads the buffer;
+#   'use': and keeps the value (0x9307); 'ldir': the same with the graphic moved in by LDIR; 'move': the LDIR goes to game data (0x9340), not the screen.
+def _game(rng_page=0xA0, rom_read=False, attr_read=False, compose=None, low=False):
     from .build import rom48
     mem = list(rom48()[:0x4000]) + [0] * 0xC000
     loop = [0xCD, 0x00, 0x81, 0x79, 0x3C, 0x4F, 0x32, 0x00, 0x93, 0xAF, 0x32, 0x01, 0x93]
@@ -611,6 +916,17 @@ def _game(rng_page=0xA0, rom_read=False, attr_read=False):
         loop += [0x3A, 0x05, 0x00, 0x32, 0x05, 0x93]            # LD A,(0x0005) : LD (0x9305),A
     if attr_read:
         loop += [0x3A, 0x00, 0x58, 0x32, 0x06, 0x93]            # LD A,(0x5800) : LD (0x9306),A
+    if compose:
+        loop += [0xCD, 0x00, 0x83]
+        code = [0x3A, 0x00, 0x93, 0xE6, 0x01, 0x07, 0x07, 0x07, 0xC6, 0x30, 0x6F, 0x26, 0x93, 0x11, 0x20, 0x93, 0x06, 0x08, 0x7E,
+                0x12, 0x23, 0x13, 0x10, 0xFA, 0x21, 0x20, 0x93, 0x11, *((0x40, 0x93) if compose == 'move' else (0x00, 0x40)), 0x01, 0x08, 0x00, 0xED, 0xB0, 0x21, 0x00, 0x00, 0x54, 0x5D, 0x0E, 0x00, 0xC9]
+        if compose == 'ldir':
+            code[16:24] = [0x01, 0x08, 0x00, 0xED, 0xB0, 0x00, 0x00, 0x00]
+        mem[0x8300:0x8300 + len(code)] = code
+        mem[0x9330:0x9338] = [0x18, 0x3C, 0x7E, 0xFF, 0xFF, 0x7E, 0x3C, 0x18]
+        loop = loop[:-3] + [0xC5] + loop[-3:] + [0xC1]            # C is the loop's counter
+        if compose in ('read', 'use', 'ldir'):
+            loop += [0x3A, 0x23, 0x93] + ([0x32, 0x07, 0x93] if compose != 'read' else [])     # LD A,(0x9323) [: LD (0x9307),A]
     wait = 0x8000 + len(loop)
     loop += [0xCD, 0x00, 0x82, 0x3A, 0x01, 0x93, 0xB7, 0x28, 0xF7, 0xC3, 0x00, 0x80]
     mem[0x8000:0x8000 + len(loop)] = loop
@@ -619,16 +935,26 @@ def _game(rng_page=0xA0, rom_read=False, attr_read=False):
                           0xC9]
     mem[0x9000:0x9101] = [0x91] * 0x101
     mem[0x9191:0x919D] = [0xF5, 0x3E, 0x01, 0x32, 0x01, 0x93, 0xF1, 0xFB, 0xED, 0x4D]
+    mem[0x8E00:0x8E08] = [0x06, 40, 0x76, 0x10, 0xFD, 0xC3, 0x00, 0x80]       # a title: LD B,40 : HALT : DJNZ the HALT : JP loop
+    if low:                                                     # the interrupt counts frames in the attributes (0x5820); the loop keeps it
+        mem[0x9191:0x91A2] = [0xF5, 0x3E, 0x01, 0x32, 0x01, 0x93, 0x3A, 0x20, 0x58, 0x3C, 0x32, 0x20, 0x58, 0xF1, 0xFB, 0xED, 0x4D]
     mem[0xA000:0xA010] = [(i * 37 + 11) & 0xFF for i in range(16)]
     assert mem[wait + 7] == 0x28
     return mem
 
 
-def _hook(delay, rfix, clobber=False, stray=False, paint=False):
+def _hook(delay, rfix, clobber=False, stray=False, paint=False, long=0, borrow=False, mark=False):
     """The hook at 0x3900: PUSH AF : LD A,R : LD (0x3A00),A : POP AF, work's two loads, a wait (B kept), [faults], then
-    R = saved + rfix (bit 7 kept) with A, F, B kept, RET."""
+    R = saved + rfix (bit 7 kept) with A, F, B kept, RET. long: a wait of that many 3,300 T more (over a frame: interrupts come
+    inside the call). borrow: work itself runs, the hook's own address pushed and a jump. mark: it writes the game's byte 0x5820."""
     h = [0xF5, 0xED, 0x5F, 0x32, 0x00, 0x3A, 0xF1, 0x3A, 0x02, 0x93, 0x32, 0x03, 0x93,
          0xC5, 0x06, delay, 0x10, 0xFE, 0xC1]
+    if borrow:                                                    # PUSH HL : LD HL,back : EX (SP),HL : JP work : back:
+        h[7:13] = [0xE5, 0x21, 0x0F, 0x39, 0xE3, 0xC3, 0x00, 0x81]
+    if long:                                                      # PUSH BC : LD C,long : LD B,0 : DJNZ $ : DEC C : JR NZ : POP BC (F is lost)
+        h += [0xF5, 0xC5, 0x0E, long, 0x06, 0x00, 0x10, 0xFE, 0x0D, 0x20, 0xF9, 0xC1, 0xF1]
+    if mark:
+        h += [0xF5, 0x3E, 0x77, 0x32, 0x20, 0x58, 0xF1]           # LD A,0x77 : LD (0x5820),A
     if clobber:
         h += [0x0E, 0x55]                                         # LD C,0x55: a register the game uses
     if stray:
@@ -639,22 +965,24 @@ def _hook(delay, rfix, clobber=False, stray=False, paint=False):
     return h
 
 
-def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, **hk):
+def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=False, compose=None, low=False, **hk):
     """(original Machine, build Machine, spare original) for a synthetic game and hook."""
     from skoolkit.simulator import Simulator
     from .sk import _rw_simulator
-    regs = {'PC': 0x8000, 'SP': 0xFF00, 'I': 0x90, 'R': 0x23}
+    regs = {'PC': 0x8E00 if title else 0x8000, 'SP': 0xFF00, 'I': 0x90, 'R': 0x23}
     rw = _rw_simulator()
     mk = lambda mem, cls: cls(tap_memory(mem), dict(regs))
 
     def orig():
-        sim = mk(_game(rng_page, rom_read, attr_read), Simulator)
+        sim = mk(_game(rng_page, rom_read, attr_read, compose, low), Simulator)
         sim.registers[26], sim.registers[27] = 1, 2
         return Machine(sim, None, 0, [(0, None, [])])
     def build(rfix):
-        mem = _game(rng_page, rom_read, attr_read)
+        mem = _game(rng_page, rom_read, attr_read, compose, low)
+        if compose:
+            mem[0x9330:0x9338] = [0] * 8                          # the figure's graphic blanked
         mem[0x8001:0x8003] = [0x00, 0x39]
-        h = _hook(hk.get('delay', 40), rfix, hk.get('clobber'), hk.get('stray'), hk.get('paint'))
+        h = _hook(hk.get('delay', 40), rfix, hk.get('clobber'), hk.get('stray'), hk.get('paint'), hk.get('long', 0), hk.get('borrow'), hk.get('mark'))
         mem[0x3900:0x3900 + len(h)] = h
         if rom_diff:
             mem[0x0005] ^= 0xFF
@@ -664,7 +992,7 @@ def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, **hk):
         s = mk(mem, cls)
         s.registers[24], s.registers[12] = 0x8000, 0xFF00
         return _r_delta(s, 0x8003)
-    rfix = (delta(_game(rng_page, rom_read, attr_read), Simulator) - delta(build(0), rw)) & 0x7F   # measured, as a verifier does
+    rfix = (delta(_game(rng_page, rom_read, attr_read, compose), Simulator) - delta(build(0), rw)) & 0x7F   # measured, as a verifier does
     sim = mk(build(rfix + hk.get('roff', 0)), rw)
     sim.registers[26], sim.registers[27] = 1, 2
     c = Machine(sim, None, 0, [(0, None, [])], hook_code=lambda pc, st: 0x3900 <= pc < 0x3A00)
@@ -673,7 +1001,7 @@ def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, **hk):
 
 def _r_delta(sim, stop):
     r0 = sim.registers[15]
-    for _ in range(2000):
+    for _ in range(40000):
         if sim.registers[24] == stop:
             break
         sim.opcodes[sim.memory[sim.registers[24]]]()
@@ -709,13 +1037,125 @@ def selfcheck():
             bad.append('divergence selfcheck %s: failed but not as a hook side effect' % name)
         elif want == 'PASS' and res['ratio'] is not None and not 0.98 <= res['ratio'] <= 1.02:
             bad.append('divergence selfcheck %s: strict-window pace %.3f' % (name, res['ratio']))
+    # the window starts at the first pass: a start longer than the window is still compared (a fault is found); no pass at all
+    # is not measured, never PASS
+    for name, kw, at, first, want in (('late first pass', {}, 0x8000, 40, 'PASS'),
+                                      ('late first pass, clobbered register', {'clobber': True}, 0x8000, 40, 'FAULT'),
+                                      ('no pass', {}, 0xB000, 0, 'UNMEASURED')):
+        ms = _pair(title=True, **kw)
+        cap, pacerun.LEAD_CAP = pacerun.LEAD_CAP, 60
+        try:
+            res = check(ms[0], ms[1], at, 12, spare=ms[2])
+        finally:
+            pacerun.LEAD_CAP = cap
+        said = lines(res)[-1]
+        if res['verdict'] != want or (res['first'] or 0) < first or (want == 'UNMEASURED') != ('NOT MEASURED' in said) \
+                or want == 'PASS' and res['passes'] < 8:
+            bad.append('divergence selfcheck %s: %s, first pass at %s, %d passes: %s' % (name, res['verdict'], res['first'],
+                                                                                       res['passes'], said))
+    # a pass stops only with the game's own page at ADDR's slot (avalon B2: the check stopped inside hook page code at the
+    # `Pace pass` address and called its registers a hook side effect); negative: with the game's page there, the same
+    # code still stops (the game loop's pass and the hook's three runs: 4 a frame)
+    for page, lo, hi in ((pacerun.HOOK_PAGE, 18, 21), (5, 72, 84)):
+        sim, st = pacerun.hook_page_sim(True, page)
+        m = Machine(sim, st, 0, [(0, None, [])])
+        stops, pages = 0, set()
+        while m.go(0xA000, 20):
+            stops += 1
+            pages.add(st['mmu'][5])
+        if pages != {5} or not lo <= stops <= hi:
+            bad.append('divergence selfcheck: hook page %d at the pass address: %d stops in 20 frames (want %d-%d), slot 5 '
+                       'pages at the stops %s (want [5])' % (page, stops, lo, hi, sorted(pages)))
+    # interrupts inside a hook call: R without their fetches is no fault, any other R is; the same when the hook runs the game's
+    # own routine. A variable in the screen's memory: compared with `screen`, and a hook's write to it is found only then
+    for name, kw, screen, want, held in (
+            ('interrupts inside a long hook', {'long': 24}, False, 'PASS', True),
+            ('the same, R miscounted by 1', {'long': 24, 'roff': 1}, False, 'FAULT or PARK', None),
+            ('a hook that runs the game\'s own routine by a jump', {'long': 24, 'borrow': True}, False, 'PASS', True),
+            ('the same, R miscounted by 1', {'long': 24, 'borrow': True, 'roff': 1}, False, 'FAULT or PARK', None),
+            ('the same, a register lost', {'long': 24, 'borrow': True, 'clobber': True}, False, 'FAULT or PARK', None),
+            ('a jump into the game\'s routine, short', {'borrow': True}, False, 'PASS', None),
+            ('a frame counter in the attributes, compared', {'low': True, 'long': 24}, True, 'PASS', None),
+            ('a hook writes it, screen compared', {'low': True, 'mark': True}, True, 'FAULT', None),
+            ('a hook writes it, screen not compared', {'low': True, 'mark': True}, False, 'PASS', None)):
+        om, cm, rm = _pair(**kw)
+        res = check(om, cm, 0x8000, 12, spare=rm, screen=screen)
+        got = any(d.get('held_r') for d in res['divergences'])
+        if res['verdict'] not in want or res['passes'] < 4 or held and not got or screen != ('compared as well' in '\n'.join(lines(res))):
+            bad.append('divergence selfcheck %s: %s after %d passes, want %s (%s)' % (name, res['verdict'], res['passes'], want, [
+                (d['cls'], d['why'][:200]) for d in res['divergences'] if d['cls'] != TIMING][:2] or got))
+    if not screen_too('- Notes\n%s the ULA stays the game\'s own\n' % SCREEN_KEY) or screen_too('- the screen compared: no line\n'):
+        bad.append('divergence selfcheck: the notes\' screen line is read wrong')
+    return bad + _selfcheck_own()
+
+
+def _selfcheck_own():
+    """The declared bytes, both ways: the composer's cell buffer passes with its line and fails without it; a reader or writer the
+    line does not name, a named reader that lets the value out, another difference, code and the stack fail; the limits hold."""
+    bad = []
+    say = lambda what, got: bad.append('divergence selfcheck, declared bytes: %s: %s' % (what, got))
+    good = '0x9320-0x9327: written by 0x8300-0x8327; read by 0x8300-0x8327: the cell composer, figure graphics blanked'
+    also = good.replace('read by', 'read by 0x8000-0x8040,')
+    cases = [('the composer, its buffer declared', good, {'compose': 'cell'}, 'PASS', ''),
+             ('the composer, no line', None, {'compose': 'cell'}, 'FAULT', 'the build changed'),
+             ('game logic reads the buffer, not named (value not even used)', good, {'compose': 'read'}, 'FAULT', 'does not name it'),
+             ('the same reader named, value not used', also, {'compose': 'read'}, 'PASS', ''),
+             ('a reader wrongly named lets the value out', also, {'compose': 'use'}, 'FAULT', ''),
+             ('the same, seen only by the declared bytes\' own reads', also, {'compose': 'ldir'}, 'FAULT', 'goes further than the notes line'),
+             ('a block move of the buffer into game data', good, {'compose': 'move'}, 'FAULT', ''),
+             ('the writer not named', good.replace('written by 0x8300-0x8327', 'written by 0x8200-0x8210'), {'compose': 'cell'}, 'FAULT',
+              'writes 0x9320 and'),
+             ('another byte differs as well', good, {'compose': 'cell', 'stray': True}, 'FAULT', '0x9310'),
+             ('a register lost as well', good, {'compose': 'cell', 'clobber': True}, 'FAULT', 'registers C'),
+             ('code that runs', good.replace('0x9320-0x9327', '0x8200-0x8203'), {'compose': 'cell'}, 'FAULT', 'runs from them'),
+             ('the stack', good.replace('0x9320-0x9327', '0xFEFC-0xFEFF'), {'compose': 'cell'}, 'FAULT', 'stack')]
+    for name, line, kw, want, words in cases:
+        ranges, wrong = declared('%s %s' % (OWN_KEY, line) if line else 'no line')
+        om, cm, rm = _pair(**kw)
+        res = check(om, cm, 0x8000, 12, ranges, spare=rm)
+        why = [d['why'] + str(d.get('evidence') or '') for d in res['divergences'] if d['cls'] != TIMING]
+        if wrong or res['verdict'] != want or res['passes'] < 8 or words and not any(words in x for x in why):
+            say(name, '%s, want %s with %r (%s)' % (res['verdict'], want, words, wrong or why[:2]))
+        if line and want == 'PASS':
+            said = '\n'.join(lines(res))
+            if "BUILD'S OWN BYTES, not compared: 0x9320-0x9327: written by" not in said or 'figure graphics blanked' not in said \
+                    or not res['declared'][0].seen['read']:
+                say(name + ': not said in the report', said)
+    ok = '- Notes\n%s %s\n' % (OWN_KEY, good)
+    if [str(r) for r in declared(ok)[0]] != [good] or declared(ok)[1] or declared('# no line\n') != ([], []):
+        say('a right line refused', declared(ok))
+    big = good.replace('0x9320-0x9327', '0x9320-0x935F')         # 64 bytes: the cap; one more is too many, over two lines as well
+    for name, text, words in (
+            ('65 bytes', big.replace('0x935F', '0x9360'), '65 bytes declared, at most 64'),
+            ('two lines over the cap', big + '\n%s %s' % (OWN_KEY, good.replace('0x9320-0x9327', '0x9400-0x9400')), '65 bytes declared'),
+            ('declared twice', good + '\n%s %s' % (OWN_KEY, good), 'declared twice'),
+            ('the screen', good.replace('0x9320-0x9327', '0x5800-0x5807'), 'the screen'),
+            ('system variables', good.replace('0x9320-0x9327', '0x5C08-0x5C0F'), 'system variables'),
+            ('the whole program named as the reader', good.replace('read by 0x8300-0x8327', 'read by 0x6000-0xFFFF'), 'is no routine'),
+            ('no reason', good[:good.rindex(':')] + ': ok', 'say why'),
+            ('no reader', '0x9320-0x9327: written by 0x8300-0x8327: the cell composer', 'is the form')):
+        got = declared('%s %s' % (OWN_KEY, text))[1]
+        if not any(words in x for x in got):
+            say(name + ' accepted', got)
+    if declared('%s %s' % (OWN_KEY, big))[1]:
+        say('64 bytes refused', declared('%s %s' % (OWN_KEY, big))[1])
+    try:                                                  # a bare range: the command line only
+        own_range('0x9320-0x9327')
+        say('a notes line with no routines', 'accepted')
+    except ValueError:
+        pass
+    om, cm, rm = _pair(compose='cell')
+    for kind, a, sp, want in (('write', 0x9322, 0x9324, 1), ('read', 0x9324, 0x9324, 1), ('write', 0x9324, 0x9324, 0), ('read', 0x9322, 0x9324, 0)):
+        r = own_range('0x9320-0x9327', bare=True)         # a push or a pop there, by the stack pointer before the instruction
+        w = Watch(rm, [r], 'test')
+        w.pc, w.sp = 0x8000, sp
+        w.access(kind, a, r)
+        if len(w.faults) != want:
+            say('stack %s at 0x%04X, SP 0x%04X' % (kind, a, sp), w.faults)
+    res = check(om, cm, 0x8000, 12, [own_range('0x9320-0x9327', bare=True)], spare=rm)
+    if res['verdict'] != 'PASS' or 'no proof for B2' not in '\n'.join(lines(res)) or 'written' not in '\n'.join(lines(res)):
+        say('--own A-B', lines(res))
     return bad
-
-
-def _range(text):
-    a, _, b = text.partition('-')
-    a = pacerun.addr(a)
-    return range(a, pacerun.addr(b) + 1 if b else a + 1)
 
 
 def main(argv=None):
@@ -723,10 +1163,11 @@ def main(argv=None):
     ap.add_argument('z80', nargs='?')
     ap.add_argument('nex', nargs='?')
     ap.add_argument('--at', type=pacerun.addr, help='the pass address (as pacerun: code the game runs once a game update)')
-    ap.add_argument('--frames', type=int, default=pacerun.FRAMES, help='frames of the original (default %d)' % pacerun.FRAMES)
+    ap.add_argument('--frames', type=int, default=pacerun.FRAMES, help='frames of the original from its first pass (default %d)' % pacerun.FRAMES)
     ap.add_argument('--keys', help='keys held after the start keys, comma separated (default %s)' % pacerun.KEYS)
     ap.add_argument('--start', default='', help="keys that start the game (as pacerun)")
-    ap.add_argument('--own', action='append', default=[], help='game-memory range the build owns at run time, A-B (repeatable)')
+    ap.add_argument('--own', action='append', default=[], help='bytes the build owns at run time (repeatable): 0xA-0xB, or "0xA-0xB: written by 0xC-0xD; read by 0xE-0xF: why"')
+    ap.add_argument('--screen', action='store_true', help='compare the screen and the attributes too (the notes\' `%s` line)' % SCREEN_KEY)
     ap.add_argument('--verified', type=int, help='frames the verify covers (prints the verify horizon with --rzx)')
     ap.add_argument('--rzx', help='the recording (its frame count, for the verify horizon)')
     ap.add_argument('--json', help='write the whole report (every divergence) to this file')
@@ -741,17 +1182,20 @@ def main(argv=None):
     if not (a.z80 and a.nex and a.at is not None):
         ap.error('ORIGINAL.z80, BUILD.nex and --at are needed')
     try:
+        ranges = [own_range(t, bare=True) for t in a.own]
+    except ValueError as e:
+        ap.error('--own: %s' % e)
+    if own_problems(ranges):
+        ap.error('--own: ' + '; '.join(own_problems(ranges)))
+    try:
         om, cm, rm = machines(a.z80, a.nex, a.start, a.keys.split(',') if a.keys else None)
     except pacerun.Refused as e:
         print('Divergence: not run: %s' % e)
         return 0
-    own = set()
-    for r in a.own:
-        own.update(_range(r))
-    res = check(om, cm, a.at, a.frames, own, spare=rm, progress=lambda s: print(s, flush=True))
+    res = check(om, cm, a.at, a.frames, ranges, spare=rm, progress=lambda s: print(s, flush=True), screen=a.screen)
     if res['verdict'] == 'UNMEASURED':
         print('\n'.join(lines(res)))
-        return 0
+        return 0 if res.get('dma') else 3
     hz = None
     if a.rzx and a.verified is not None:
         from .simrun import rzx_frames

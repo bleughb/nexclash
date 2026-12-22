@@ -84,6 +84,14 @@ class Tracker:
                that was written since it was last read (fresh: a buffer drawn first), from RAM not rewritten or
                ROM (static), from the display (scroll), or none (computed); same source: copied from the address
                the byte's last copy came from, RAM the game wrote (a back buffer) or not (fixed graphics).
+      see      each display pixel byte the game stores after reading it (XOR, OR / AND), per store instruction, as the
+               see-through effect detector reads it (nexclash/seethrough.py): draws (bits set that were clear, or
+               for XOR toggled, and not its own earlier ones), inverts (an XOR draw that toggles OFF ink that is not
+               its own: scenery inverted inside the figure), keeps (an OR draw into a byte holding ink not its own,
+               none cleared), clears (ink not its own cleared: a mask); and per frame the colour cells its draws
+               come into: painted (a colour byte written there this frame or the one before) or taken (nobody
+               painted it: the figure wears the cell's colour), with the cell's ink (bit 6 BRIGHT) for the taken;
+               in_play: the frames inside play (play_runs()) it stored anything in: none, a menu's text, is no figure.
       reads    each display read, by its first use: the next write outside the stack is to the display (draw),
                the same value elsewhere (copy), anything after a conditional jump, call or return within 4
                instructions (logic), else other; a read branched on with no write within 32 is open."""
@@ -112,6 +120,13 @@ class Tracker:
         self.alu = [-99, -99]                           # k of the last XOR, OR / AND
         self.compose = collections.Counter()            # xor / orand / over (+ _rom)
         self.xor_pcs = collections.Counter()
+        self.scr_rv = bytearray(6144)                   # value of the last read of each display pixel byte
+        self.active = {}                                # store pc -> the frames it wrote display pixels in
+        self.lay = {}                                   # store pc -> the bits it has put on each display pixel byte
+        self.see = {}                                   # store pc -> counts (see above)
+        self.acell, self.aval = [-9] * 768, [-1] * 768  # frame and value of the last colour write of each cell
+        self.fnow, self.fprev = {}, {}                  # store pc -> cells its stores touched: this frame, the one before
+        self.fdraw = {}                                 # store pc -> cells its draws came into this frame
         self.dirty = bytearray(0x30000)                 # written since last read: 64K view + 8 banks of 16K
         self.cr = [(-99, 0, 0, 0, -1)] * 32             # last data reads: (k, value, source kind, fresh, address key)
         self.wrote = bytearray(0x30000)                 # RAM written by the game at any time in the run
@@ -154,6 +169,63 @@ class Tracker:
         if self._rom_seen:
             self.rom_edge_frames += 1
         self.edges, self._rom_seen = 0, False
+        if self.fnow or self.fprev:
+            self._arrivals()
+
+    def _arrivals(self):
+        """A frame's end: the cells each store instruction's draws came into (not touched by it the frame before): painted for
+        it (a colour write this frame or the one before) or taken as they were."""
+        fr = self.frame
+        for pc, cells in self.fdraw.items():
+            c, was = self.see[pc], self.fprev.get(pc, ())
+            for cell in cells:
+                if cell in was:
+                    continue
+                if self.acell[cell] >= fr - 2:
+                    c['painted'] += 1
+                else:
+                    c['taken'] += 1
+                    v = self.aval[cell]
+                    if v < 0:
+                        try:
+                            v = self.raw(0x5800 + cell)
+                        except Exception:               # noqa: BLE001 - a memory model without a flat view: ink unknown
+                            continue
+                    c['inks'][v & 0x47] += 1
+        self.fprev, self.fnow, self.fdraw = self.fnow, {}, {}
+
+    def _see(self, s, v, pc, kind):
+        """One composed display pixel store (the byte was read just before): the `see` counts."""
+        c = self.see.get(pc)
+        if c is None:
+            if len(self.see) >= 64:
+                return
+            c = self.see[pc] = {'kind': 'xor' if kind == 'xor' else 'orand', 'draws': 0, 'inverts': 0, 'keeps': 0, 'clears': 0,
+                                'painted': 0, 'taken': 0, 'inks': collections.Counter()}
+            self.lay[pc] = bytearray(6144)
+        lay = self.lay[pc]
+        old, own = self.scr_rv[s], lay[s]
+        add, cut = v & ~old & 0xFF, old & ~v & 0xFF
+        cell = ((s >> 3) & 0x300) | (s & 0xFF)
+        self.fnow.setdefault(pc, set()).add(cell)
+        drew = False
+        if kind == 'xor':
+            if (add | cut) & ~own:
+                drew = True
+                if cut & ~own:
+                    c['inverts'] += 1
+            lay[s] = own ^ (add | cut)
+        else:
+            if cut & ~own:
+                c['clears'] += 1
+            if add:
+                drew = True
+                if old & ~own & v and not cut:
+                    c['keeps'] += 1
+            lay[s] = (own | add) & ~cut
+        if drew:
+            c['draws'] += 1
+            self.fdraw.setdefault(pc, set()).add(cell)
 
     def on_interrupt(self, sim, prev_pc):
         R, m = sim.registers, sim.memory
@@ -286,6 +358,7 @@ class Tracker:
         if s is not None:
             if s < 6144:
                 self.scr_rk[s] = k
+                self.scr_rv[s] = v
             self.cr[self.cn % 32] = (k, v, 2, 0, -1)
             self.cn += 1
             if len(self.pend) < 64:
@@ -316,6 +389,7 @@ class Tracker:
             return
         if s >= 6144:
             self.attr += 1
+            self.acell[s - 6144], self.aval[s - 6144] = self.frame, v
             return
         k = self.k
         rk = self.scr_rk[s]
@@ -325,6 +399,14 @@ class Tracker:
             self.xor_pcs[pc] += 1
         if pc < 0x4000:
             return
+        on = self.active.setdefault(pc, [])
+        if not on or on[-1] != self.frame:
+            on.append(self.frame)
+        if kind == 'over':
+            for lay in self.lay.values():               # whatever a figure store put there is gone
+                lay[s] = 0
+        else:
+            self._see(s, v, pc, kind)
         if not v:
             self.copies['zero'] += 1
             return
@@ -345,8 +427,24 @@ class Tracker:
             self.fresh_pcs[pc] += 1
 
 
+PLAY_GAP, PLAY_RUN = 50, 500     # frames: the pauses inside play, and the least run of the busiest display writer that is play
+
+
+def play_runs(active):
+    """[(first, last frame)] of play: the unbroken runs (PLAY_GAP), PLAY_RUN long or more, of the store that draws in the most
+    frames. What never draws inside one is a menu's, a title's or a picture's between levels, no figure."""
+    runs = []
+    for f in max(active.values(), key=len, default=[]):
+        if runs and f - runs[-1][1] <= PLAY_GAP:
+            runs[-1][1] = f
+        else:
+            runs.append([f, f])
+    return [(a, b) for a, b in runs if b - a >= PLAY_RUN]
+
+
 def counts(tr, isr, frames, recordings, whole):
     """-> the survey.json `measured` block: tr a finished Tracker, isr an isrinfo.IsrTracker."""
+    play = play_runs(tr.active)
     return {'frames': frames, 'recordings': recordings, 'whole': bool(whole), 'episodes': tr.episodes,
             'ld_a_r_in_ram': tr.ram_ldar, 'ld_a_r_run': {str(k): v for k, v in sorted(tr.ldar_run.items())},
             'r_uses': {str(k): v for k, v in sorted(getattr(tr, 'r_kind', {}).items())},
@@ -359,6 +457,9 @@ def counts(tr, isr, frames, recordings, whole):
                      'signal_frames': {str(16 * k): v for k, v in sorted(tr.tape_frames.items())},
                      'rom_edge_runs': tr.rom_edge, 'rom_edge_frames': tr.rom_edge_frames},
             'compose': dict(sorted(tr.compose.items())), 'xor_pcs': _top(tr.xor_pcs),
+            'play_runs': len(play),
+            'see': {str(pc): dict(c, inks={str(i): n for i, n in sorted(c['inks'].items())}, in_play=sum(any(a <= f <= b for a, b in play) for f in tr.active.get(pc, ())))
+                    for pc, c in sorted(tr.see.items(), key=lambda kv: -kv[1]['draws'])[:8]},
             'copies': dict(sorted(tr.copies.items())), 'fresh_pcs': _top(tr.fresh_pcs),
             'same_source': dict(sorted(tr.same.items())),
             'screen_reads': dict(sorted(tr.reads.items())),
@@ -568,4 +669,41 @@ def selfcheck():
     b = {x['predicate']: x['basis'] for x in measure(c)}['exec.game_reads_r']
     if c['r_uses'] != {'32768': 'flag'} or c['ld_r_a_run'] != {'32771': 1} or not b.get('r_pace_critical') or b['ld_r_a_pcs'] != [0x8003]:
         bad.append('surveypred: R use %s %s %s' % (c['r_uses'], c['ld_r_a_run'], b))
+    # the `see` counts: an XOR figure over scenery ink (an invert) and over clear paper, taken off again (no draw); an OR
+    # draw that keeps the scenery's ink and a masked one that clears it; arrivals in a cell nobody painted and a painted one
+    t = Tracker()
+    mem = [0] * 0x10000
+    mem[0x8011], mem[0x8041], mem[0x8051], mem[0x5800] = 0xAE, 0xB6, 0xB6, 0x45     # XOR (HL); OR (HL) twice; cell 0: BRIGHT cyan ink
+    t.on_sim(type('S', (), {'memory': mem, 'registers': [0] * 28})())
+
+    def store(alu, a, old, v):
+        mem[a] = old
+        t.before(alu - 1)
+        t.on_read(a, alu - 1, mem)
+        t.before(alu)
+        t.on_write(a, v, alu + 1, mem)
+        mem[a] = v
+    store(0x8011, 0x4000, 0x18, 0x24)                                  # 0x3C XORed over ink 0x18: the scenery inverted
+    store(0x8011, 0x4001, 0x00, 0x3C)                                  # the same over clear paper
+    t.on_write(0x5801, 0x47, 0x8020, mem)                              # cell 1 painted for it
+    store(0x8041, 0x4100, 0x81, 0xBD)                                  # OR: the scenery's ink kept in the byte
+    store(0x8051, 0x4101, 0xFF, 0xDB)                                  # mask: ink cleared, then the figure
+    t.on_frame(1)
+    store(0x8011, 0x4000, 0x24, 0x18)                                  # taken off: no draw
+    t.on_frame(2)
+    see = counts(t, type('I', (), {'count': 0, 'slots': {}})(), 2, 1, True)['see']
+    if see.get('32786') != {'kind': 'xor', 'draws': 2, 'inverts': 1, 'keeps': 0, 'clears': 0, 'painted': 1, 'taken': 1, 'inks': {'69': 1}, 'in_play': 0} or \
+            (see.get('32834') or {}).get('keeps') != 1 or see['32834']['clears'] or see['32834']['kind'] != 'orand' or \
+            (see.get('32850') or {}).get('clears') != 1 or see['32850']['draws']:
+        bad.append('surveypred: see counts %s' % see)
+    for i in range(60):                                                # the counts, read by the detector: XOR over scenery
+        store(0x8011, 0x4200 + i, 0x18, 0x24)
+    from . import seethrough
+    got = seethrough.from_survey(counts(t, type('I', (), {'count': 0, 'slots': {}})(), 2, 1, True))
+    if [(f.word, [k for k, _ in f.kinds]) for f in got] != [('candidate', ['xor'])]:
+        bad.append('surveypred: see counts not read as an XOR candidate: %s' % [f.text() for f in got])
+    if play_runs({1: list(range(0, 60)) + list(range(700, 3000, 2)) + list(range(4000, 5000)), 2: list(range(0, 640))}) != [(700, 2998), (4000, 4999)] \
+            or play_runs({1: [5, 9]}) or play_runs({}):
+        bad.append('surveypred: play_runs wrong')
+    bad += ['seethrough: ' + x for x in seethrough.selfcheck()]
     return bad
