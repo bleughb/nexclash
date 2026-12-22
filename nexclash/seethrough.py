@@ -95,6 +95,10 @@ def from_survey(measured, routines=()):
             f = Finding(who)
             if draws < MIN_DRAWS:
                 continue
+            if measured.get('play_runs') and c.get('in_play') == 0:
+                f.notes.append('it never drew while play went on: a menu\'s text, a title or a picture between levels, no figure')
+                out.append(f)
+                continue
             if c.get('kind') == 'xor':
                 n = c.get('inverts', 0)
                 if n >= XOR_SHARE * draws:
@@ -290,6 +294,12 @@ def selfcheck():
     want(from_survey({'attr_writes': 5000, 'xor_pcs': {}}, [{'routine': 40000, 'role': 'figure plotter', 'pixel_bytes': 9000, 'attr_bytes': 4000,
                                                               'role_basis': 'masked / OR plotter: reads the screen byte'}])[0].word == PLAIN,
          'a coarse masked plotter is not plain')
+    # a menu's text printer is no figure; the same counts drawn in play, or in a survey that does not say when, are
+    text = {'40000': {'kind': 'orand', 'draws': 3706, 'keeps': 2776, 'clears': 0, 'in_play': 0}}
+    got = [from_survey(dict(m, see={'40000': dict(text['40000'], **c)}))[0].word for m, c in (
+        ({'play_runs': 1}, {}), ({'play_runs': 1}, {'in_play': 9000}), ({'play_runs': 0}, {}), ({'play_runs': 1}, {'in_play': None}))]
+    want(got == [PLAIN, CANDIDATE, CANDIDATE, CANDIDATE] and line(from_survey({'play_runs': 1, 'see': text})).startswith(NOTE_KEY + ' no:'),
+         'a menu\'s text printer named as figures, or a figure of play not: %s' % got)
     # 4 between the thresholds, or coarse XOR alone: unsure, said so, never yes
     got = from_survey({'see': {'40000': {'kind': 'xor', 'draws': 8000, 'inverts': 9}, '41000': {'kind': 'orand', 'draws': 900, 'keeps': 400},
                                '42000': {'kind': 'xor', 'draws': 20, 'inverts': 20}}})
