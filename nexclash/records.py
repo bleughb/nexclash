@@ -1782,14 +1782,25 @@ def _write_eol(path, text, eol):
         f.write(text.replace('\n', eol))
 
 
+VIEW_FILES = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json')    # what views() writes, all of it
+
+
+def view_rest(path, text):
+    """The hand-written rest of a view's text: what is outside its generated block ('' for a file that is generated whole)."""
+    if path.endswith('.json'):
+        return ''
+    return _replace_block(text.replace('\r\n', '\n'), '', '')
+
+
 def views(check=False):
     """Regenerate STATUS.md's table, VERIFICATION.md's checksum list and verified.json. check=True:
     write nothing, return the list of files that are out of date."""
     recs = all_records()
     stale = []
+    paths = [os.path.join(ROOT, *p.split('/')) for p in VIEW_FILES]
     targets = [
-        (os.path.join(ROOT, 'STATUS.md'), lambda t: _replace_block(t, view_status(recs), '<!-- status table -->')),
-        (os.path.join(ROOT, 'docs', 'VERIFICATION.md'),
+        (paths[0], lambda t: _replace_block(t, view_status(recs), '<!-- status table -->')),
+        (paths[1],
          lambda t: _replace_block(t, view_checksums(recs), '<!-- checksum list -->')),
     ]
     for path, fn in targets:
@@ -1799,7 +1810,7 @@ def views(check=False):
             stale.append(os.path.relpath(path, ROOT))
             if not check:
                 _write_eol(path, new, eol)
-    vp = os.path.join(ROOT, 'docs', 'profiles', 'verified.json')
+    vp = paths[2]
     new = json.dumps(view_verified(recs), indent=1)
     old, eol = _read_keep_eol(vp)
     if old != new:

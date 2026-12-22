@@ -162,10 +162,17 @@ def hint_text(text):
     return '\n'.join(out)
 
 
-def questions(notes, answers):
+def gap_lines(notes):
+    """The notes' `not covered` defaults as {"N: <why>"}: how a line written after A1 passed is known again (`questions` known)."""
+    from trialchecks import noted_defaults
+    return {'%d: %s' % (n, v[1]) for n, v in noted_defaults(notes or '').items() if v[0] == 'not covered'}
+
+
+def questions(notes, answers, known=()):
     """The open questions that park a bulk game at A1: asks with no standing answer, `other:` items, the notes' `- Question:`
-    lines, hint words the plan did not declare, and an approved default the plan already says it cannot meet (not the three
-    sprite defaults of a route with no sprites, no_sprite_route(), where the answers say what a `Conversion adds`)."""
+    lines, hint words the plan did not declare, and an approved default the plan already says it cannot meet: not the figure
+    defaults (ROUTE_COVERS) of a route with no sprites, no_sprite_route(), where the answers say what a `Conversion adds`, and not a
+    line in known (gap_lines): one written after A1 passed, as B2's defaults step asks."""
     asks, other, problem = design_asks(notes)
     if problem:
         return None, problem
@@ -185,9 +192,10 @@ def questions(notes, answers):
     route = no_sprite_route(notes) and A0_KEYS['conversion adds'] in keys       # no figure to convert: the owner's answer covers it
     from trialchecks import noted_defaults              # one line may name several: `- Default 1, 3, 5: not covered: <why>`
     for n in sorted(k for k, v in noted_defaults(notes or '').items() if v[0] == 'not covered'):
-        if route and n in NO_SPRITE_DEFAULTS:
+        why = noted_defaults(notes)[n][1]
+        if route and n in ROUTE_COVERS or '%d: %s' % (n, why) in known:
             continue
-        out.append('default %d: the plan says it is not covered; the standing answers approved it' % n)
+        out.append('default %d: the plan says it is not covered (%s); the standing answers approved it' % (n, why[:160]))
     return out, None
 
 
@@ -243,7 +251,7 @@ def put_player_colour(notes, answers, offered=()):
 
 
 def owed_line(date, summary):
-    return '- %s: %s, %s; the owner\'s `- Look: YYYY-MM-DD, <their words>` line clears it' % (OWED, date, summary)
+    return '- %s: %s, %s; the owner\'s `- Look: YYYY-MM-DD, pass: <their words>` line clears it' % (OWED, date, summary)
 
 
 def put_owed(notes, line):
@@ -294,24 +302,54 @@ def put_revisit(notes, line):
 OWNER_FAIL = re.compile(r'(?i)^\W*(?:fail(?:s|ed)?|no\b(?!\s+(?:(?:visible|real|other|more) )?(?:action|change|issue|problem|fault|difference|complaint)s?\b)|not (?:ok|right|correct|good)|wrong|redo|back to b2)')
 
 
+LOOK_RULE = '2026-12-22'       # answers from this day carry a verdict; an older one is read by its first words, as it was
+LOOK_VERDICT = re.compile(r'(?i)^\W*(pass|fail)\s*:\s*\S')
+LOOK_FORM = '`- Look: YYYY-MM-DD, pass: <their words>` (or `fail: <their words>`)'
+LOOK_ASK = ('The verdict is theirs: with none given, or praise with a complaint in it ("good, but ..."), ask them "pass or fail?"; never decide '
+            'it for them')
+
+
+def _look_words(look):
+    return re.sub(r'^\s*\d{4}-\d\d-\d\d\W*', '', look or '')
+
+
+def last_look(notes, answer_ok):
+    """The last `- Look:` value that is a dated answer (answer_ok) and not agent-judged, with a verdict or without, else ''."""
+    return next((v for v in reversed(fields(notes, 'Look')) if answer_ok(v) and not agent_judged(v)), '')
+
+
+def look_verdict(look):
+    """'pass', 'fail' or None (their words carry no verdict: not counted, and no pass; the user is asked). Their own word, not a guess from
+    the words: complaints that begin with praise, or name no fault word, were read as a pass."""
+    m = LOOK_VERDICT.match(_look_words(look))
+    if m:
+        return m.group(1).lower()
+    if (look or '').strip()[:10] < LOOK_RULE:
+        return 'fail' if OWNER_FAIL.match(_look_words(look)) else 'pass'
+    return None
+
+
+def no_verdict(look):
+    """What to do about an answer with no verdict."""
+    return 'the `- Look:` answer "%s" says neither pass nor fail, so it is not counted. Write it as %s. %s' % (look, LOOK_FORM, LOOK_ASK)
+
+
 def owner_look(notes, answer_ok):
-    """The owner's own look: the last `- Look:` value that is a dated answer (answer_ok) and not agent-judged, else ''."""
-    got = ''
-    for v in fields(notes, 'Look'):
-        if answer_ok(v) and not agent_judged(v):
-            got = v
-    return got
+    """The owner's own look where it counts: last_look(), or '' when that has no verdict (the day the rule came in apart: the rule
+    stamp of tools/marks.py reads that day's answers by their words; the stage gates do not, look_verdict())."""
+    got = last_look(notes, answer_ok)
+    return '' if look_verdict(got) is None and got[:10] > LOOK_RULE else got
 
 
 def owner_look_failed(look):
-    """The owner's look says the build fails: their words (after the date) start with fail, no, not ok, wrong or redo."""
-    return bool(OWNER_FAIL.match(re.sub(r'^\s*\d{4}-\d\d-\d\d\W*', '', look or '')))
+    """The owner's look says the build fails: `fail:`; an answer with no verdict by its first words (fail, no, not ok, wrong, redo)."""
+    return (look_verdict(look) or ('fail' if OWNER_FAIL.match(_look_words(look)) else 'pass')) == 'fail'
 
 
 def look_owed(notes, answer_ok):
-    """True when the notes mark the look as owed and hold no dated `- Look:` answer of the owner."""
-    look = owner_look(notes, answer_ok)          # an agent-judged look is no owner look; a failing owner look clears nothing
-    return bool(field(notes, OWED)) and not (look and not owner_look_failed(look))
+    """True when the notes mark the look as owed and hold no passing `- Look:` answer of the owner."""
+    look = last_look(notes, answer_ok)           # an agent-judged look is no owner look; a failing one, or no verdict, clears nothing
+    return bool(field(notes, OWED)) and not (look and look_verdict(look) == 'pass')
 
 
 # --- the automatic picture checks (B2, bulk) -------------------------------------------------------------------------
@@ -568,6 +606,7 @@ LOOK_ITEMS = (('a', 'it reached play'),
               ('g', 'the HUD and scenery unchanged, no item coloured by attribute squares'),
               ('h', 'no gap of a figure filled in: between the legs, under an arm, inside a ring the scenery shows'))
 NO_SPRITE_DEFAULTS = (1, 3, 5)      # figures as sprites, sprite depth, sprites off (tools/trialchecks.py DEFAULTS)
+ROUTE_COVERS = (1, 3, 4, 5)         # what that route has nothing to do for: 4 is the colour of a converted figure
 NO_SPRITE_NA = ('c', 'd', 'e')      # the sprite items: not applicable to a build that converts no figure by design
 
 
@@ -1687,7 +1726,7 @@ MOMENT = 'Look moment'
 
 def agent_look_line(date, items, moments, pace_text, na=()):
     """`- Look: agent-judged DATE, ...; defer-to-owner`: below an owner look (as a machine recording is below a human one); the
-    owner's own `- Look: YYYY-MM-DD, <words>` line later overturns or confirms it. na: items not applicable (no-sprite route)."""
+    owner's own `- Look: YYYY-MM-DD, pass|fail: <words>` line later overturns or confirms it. na: items not applicable (no-sprite route)."""
     unsure = items.not_judged(na) if isinstance(items, Items) else {}
     return '- Look: %s %s, checklist a-%s passed (%s)%s%s; %d moments, %s; %s (the owner may overturn it)' % (
         AGENT, date, LOOK_ITEMS[-1][0], ', '.join(k for k, _ in LOOK_ITEMS if not items.get(k) and k not in na),
@@ -2211,7 +2250,8 @@ def emu_ratio(result):
 def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
     """Bulk B2, before the look: when the simulator gave no pace ratio (FOLDER/pace/pace.json `worst` null), measure the sprite
     build against the original in the emulator meter (`python -m nexclash.pace`, headless JNext: $NEXCLASH_JNEXT or jnext on
-    PATH, $NEXCLASH_JNEXT_CARD; docs/CHECKS.md). Writes FOLDER/pace/emulator.json {ratio, why}; never fails (a report).
+    PATH, $NEXCLASH_JNEXT_CARD; docs/CHECKS.md). Writes FOLDER/pace/emulator.json {ratio, why}; never fails (a report). A figure is
+    kept for the same build, original, start keys, held keys and pass address (seen: new start keys kept the old figure).
     meter: the pace meter's main (tests pass a fake)."""
     path = os.path.join(rundir, EMU_JSON)
 
@@ -2231,11 +2271,16 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
         if os.path.isdir(os.path.join(rundir, 'out')) else []
     if not sprites:
         return put(None, 'no sprite build (*_sprites.nex) in FOLDER/out')
-    md5s = {'build_md5': _md5(os.path.join(rundir, 'out', sprites[0])), 'original_md5': _md5(str(snapshot))}
-    try:                                         # this build measured before: kept (a run that gave no ratio never is)
+    try:
+        prof = emu_profile(start, keys, at)
+    except ValueError as e:
+        return put(None, 'Pace start / Pace keys / Pace pass: %s' % e)
+    key = {'build_md5': _md5(os.path.join(rundir, 'out', sprites[0])), 'original_md5': _md5(str(snapshot)),
+           'inputs': json.loads(json.dumps(prof))}
+    try:                                         # measured before with the same key: kept (a run that gave no ratio never is)
         old = json.load(open(path, encoding='utf-8'))
-        if old.get('ratio') is not None and all(old.get(k) == v for k, v in md5s.items()):
-            print('Pace (emulator): ratio %.2f, measured before on this build (FOLDER/pace/emulator.json)' % old['ratio'])
+        if old.get('ratio') is not None and all(old.get(k) == v for k, v in key.items()):
+            print('Pace (emulator): ratio %.2f, measured before on this build with these keys and pass (FOLDER/pace/emulator.json)' % old['ratio'])
             return 0
     except (OSError, ValueError, AttributeError):
         pass
@@ -2246,10 +2291,6 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
         meter = meter_mod.main
     out = os.path.join(rundir, 'pace', 'emulator')
     os.makedirs(out, exist_ok=True)
-    try:
-        prof = emu_profile(start, keys, at)
-    except ValueError as e:
-        return put(None, 'Pace start / Pace keys / Pace pass: %s' % e)
     with open(os.path.join(out, 'profile.json'), 'w', encoding='utf-8') as f:
         json.dump(prof, f, indent=1)
     try:
@@ -2265,7 +2306,7 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
         except (OSError, IndexError):
             why = 'no result'
         return put(None, 'the emulator meter: %s (FOLDER/pace/emulator)' % why[:200])
-    return put(ratio, None, build=sprites[0], original=os.path.basename(str(snapshot)), **md5s)
+    return put(ratio, None, build=sprites[0], original=os.path.basename(str(snapshot)), **key)
 
 
 EMU_UNSET = 'no emulator: set'
@@ -2487,7 +2528,7 @@ def gallery_html(rows, base):
            'body{font-family:sans-serif;margin:1em}section{margin:1.5em 0}img{image-rendering:pixelated;width:384px;margin:2px}'
            '.parked{color:#a00}.pass{color:#060}</style></head><body><h1>Batch look</h1>'
            '<p>Before (left: the plain build, or the original) and after (right: the sprite build), the same moments and keys. '
-           'Answer per game in its notes: <code>- Look: YYYY-MM-DD, &lt;your words&gt;</code>.</p>']
+           'Answer per game in its notes: <code>- Look: YYYY-MM-DD, pass: &lt;your words&gt;</code>, or <code>fail: &lt;your words&gt;</code>.</p>']
     for r in rows:
         out.append('<section><h2>%s</h2><p class="%s">%s at %s: %s%s</p>' % (
             html.escape(r['game']), 'pass' if r['state'] == 'pass' else 'parked', html.escape(r['state']), html.escape(str(r['stage'])),
@@ -2770,6 +2811,12 @@ def selfcheck():
     one = '## Patch plan\n- Design asks: none\n- Default %s: not covered: a wireframe view, no figure\n'
     parks = [len(questions(one % ns, ans)[0]) for ns, ans in (('1, 3, 5', a2), ('1, 3, 5', a), ('1, 3', a2))]
     want(parks == [0, 3, 2], 'A1, several defaults not covered on one line: parks %r' % parks)
+    # Default 4 (one colour per figure) goes with that route too, not alone or without it; a gap known from after A1 does not
+    # park, the same default with other words does
+    parks = [len(questions(nc(*ns), ans, kn)[0]) for ns, ans, kn in (
+        ((1, 3, 4, 5), a2, ()), ((4,), a2, ()), ((1, 3, 4), a2, ()), ((1, 3, 4, 5), a, ()), ((5,), a2, gap_lines(nc(5))),
+        ((2, 5), a2, gap_lines(nc(5))), ((5,), a2, {'5: other words'}))]
+    want(parks == [0, 1, 3, 4, 0, 1, 1], 'A1, Default 4 of a route with no sprites, or a gap from after A1: parks %r' % parks)
     # the pace minimum and the speed revisit flag (unrounded): 0.94 is a fix, 0.96 passes flagged, 1.00 passes unflagged
     want([speed_revisit(x) for x in (0.94, 0.96, 0.996, 1.0, 1.03, None)] == [True, True, True, False, False, False],   # unrounded
          'speed revisit judged wrong')
@@ -2833,6 +2880,21 @@ def selfcheck():
     want([owner_look_failed('2026-12-22, ' + w) for w in ('fail: he flickers', 'no, wrong colours', 'no difference', 'no visible differences',
                                                           'nothing differs', 'wrong colour', 'fine')] == [True, True, False, False, False, True, False],
          'a failing look judged wrong')
+    # an answer carries its verdict: complaints with praise first, or with none of the fault words, are no pass and are asked about;
+    # `pass:` and `fail:` are taken as said, whatever the words; an answer from before the rule is read as it was
+    said = ('plays nicely, but the walkers keep changing tint', 'The borders are far too heavy', 'the birds want a border', 'his jacket flickers, cure that',
+            'all fine', 'no', 'password screen is right', 'pass', 'fail:')
+    want([look_verdict('2026-12-23, ' + w) for w in said] == [None] * len(said)
+         and [look_verdict('2026-12-23, ' + v + w) for v in ('pass: ', 'Fail: ', '"fail: ') for w in said[:2]] == ['pass'] * 2 + ['fail'] * 4
+         and [look_verdict('2026-12-21, ' + w) for w in ('fine', 'no, wrong colours', 'pass: no change')] == ['pass', 'fail', 'pass'],
+         'the verdict of a look: %r' % [look_verdict('2026-12-23, ' + w) for w in said])
+    own = lambda *ws: o + ''.join('- Look: %s\n' % w for w in ws)      # noqa: E731
+    want([look_owed(own(*ws), ok) for ws in (('2026-12-23, nice, but the hats are thin',), ('2026-12-23, pass: nice',), ('2026-12-23, fail: hats',),
+                                             ('2026-12-23, pass: nice', '2026-12-24, hats again'), ('2026-12-24, hats?', '2026-12-24, pass: fine'))]
+         == [True, False, True, True, False], 'look owed with and without a verdict')
+    want(owner_look(own('2026-12-23, nice, but the hats are thin'), ok) == '' and owner_look(own('2026-12-23, pass: nice'), ok)
+         and owner_look_failed('2026-12-23, fail: hats') and not owner_look_failed('2026-12-23, pass: no hats now')
+         and 'pass or fail?' in no_verdict('x') and 'pass: &lt;your words' in gallery_html([], t), 'an answer with no verdict counted as the owner\'s look')
     # pictures: a palette match, an outline, the room sequence, the pace
     from nexclash import looksbs
     blank = bytes(6144) + bytes([0x38]) * 768
@@ -3666,6 +3728,13 @@ def selfcheck():
         emu_pace(rd, os.path.join(rd, 'out', 'zed_sprites.nex'), 'ENTER', None, '', meter=fake)
     want(no_emu[0] is None and first[0] is not None and len(calls) == 3, 'emulator pace: a run without the emulator was kept, or a '
          'measured build measured again, or another build not measured: %r %r %d calls' % (no_emu, first, len(calls)))
+    # the start keys, the held keys and the pass are part of the key, however the pass is spelled
+    n_ = []
+    for inp in (('SPACE', None, ''), ('SPACE', ['K:LEFT'], ''), ('SPACE', ['K:LEFT'], '0xA432'), ('SPACE', ['K:LEFT'], 'A432'), ('SPACE', ['K:LEFT'], '0xA432')):
+        with contextlib.redirect_stdout(io.StringIO()):
+            emu_pace(rd, os.path.join(rd, 'out', 'zed_sprites.nex'), *inp, meter=fake)
+        n_.append(len(calls))
+    want(n_ == [4, 5, 6, 6, 6], 'emulator pace: other keys or another pass kept the old figure, or the same ones were measured again: %r' % n_)
     want(gallery_html([], t).startswith('<!DOCTYPE html>') and report_text([]).startswith('# Batch report'), 'empty report or gallery')
     import shutil
     shutil.rmtree(t, ignore_errors=True)

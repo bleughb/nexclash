@@ -234,7 +234,7 @@ def figure_lines_problem(notes, toggles=None):
     """The figure lines of the Patch plan (docs/BULK.md): `- See-through effect:`, `- Player colour:`, `- Figure outline:`,
     `- Figure mask:`. At A1 (toggles None) the first three must be there and give an answer. Later (toggles: the build's option
     names) a line from before they were asked may be absent; one that is there must be readable, and an effect the original
-    has must be an NXC option. A route with no sprites has none of them. -> problem or None."""
+    has must be an NXC option. A route with no sprites has none of them. -> every problem in one text, or None."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if root not in sys.path:
         sys.path.insert(0, root)
@@ -244,26 +244,29 @@ def figure_lines_problem(notes, toggles=None):
     if bulkmode.no_sprite_route(notes):
         return None
     word, _ = seethrough.setting(notes)
-    asked = '`%s` line needed in the Patch plan: %s (a game with no figure to convert: `- Default 1, 3, 5: not covered: <why>` instead)'
+    out = []
+    asked = '`%s` line needed in the Patch plan: %s'
+    route = ' (a game with no figure to convert: `- Default 1, 3, 5: not covered: <why>` instead)'
     there = lambda key: any(l.startswith(key) for l in notes.splitlines())
     if word == 'unsure' or (word is None and (toggles is None or there(seethrough.NOTE_KEY))):
-        return asked % (seethrough.NOTE_KEY, 'yes or no, with what the original shows (the survey prints a first answer; `unsure` or '
-                        '`not measured`: look at the original over scenery)')
+        out.append(asked % (seethrough.NOTE_KEY, 'yes or no, with what the original shows (the survey prints a first answer; `unsure` or '
+                        '`not measured`: look at the original over scenery)'))
     if toggles is not None and word == 'yes':
         why = seethrough.option_problem(notes, toggles)
         if why:
-            return why
+            out.append(why)
     for mod, form in ((playercolour, '`dark white`, `game ink N, bright B: <evidence>`, `chosen ink N, bright B: <who>, YYYY-MM-DD, "<their '
                        'words>"` or `none: <why no player figure>`'),
                       (figoutline, '%s: <evidence>' % '|'.join(figoutline.KINDS))):
         got, why = mod.setting(notes)
         if got is None and (toggles is None or there(mod.NOTE_KEY)):
-            return asked % (mod.NOTE_KEY, '%s%s' % (form, ' (%s)' % why if why else ''))
+            out.append(asked % (mod.NOTE_KEY, '%s%s' % (form, ' (%s)' % why if why else '')))
     lost = playersheet.missing(notes) if toggles is None else None
-    if lost:
-        return lost
-    bad = figmask.overrides(notes)[1]
-    return bad[0] if bad else None
+    if out and 'line needed' in out[-1]:
+        out[-1] += route                                  # said once
+    out += [lost] if lost else []
+    out += figmask.overrides(notes)[1]
+    return ' | '.join(out) or None
 
 
 def _screen_colour(notes):
@@ -407,6 +410,10 @@ def selfcheck():
     want(all(fl(x) for x in ('', see % 'no: solid' + col, see % 'no: solid' + out, see % 'unsure: XOR plotter' + col + out,
                              see % 'not measured (no recording)' + col + out, good + '- Figure mask: hero 3 hole\n',
                              see % 'no: solid' + out + '- Player colour: cyan\n')), 'A1: a missing or unanswered figure line passed')
+    every = fl('') or ''                             # all the missing lines at once, in A1's one fail; one missing: that one alone
+    want([k in every for k in ('- See-through effect:', '- Player colour:', '- Figure outline:', '- Player figure:')] == [True] * 4
+         and every.count(' | ') == 3 and ' | ' not in (fl(good.replace('- Figure outline', '- Outline')) or ' | '),
+         'A1: not every missing figure line named in one check: %r' % every)
     want('FOLDER player' in (fl(good.replace('- Player figure', '- Nobody')) or '') and fl(good.replace('- Player figure', '- Nobody'), {'Original see-through'}) is None,
          'A1: no player figure line passed, or a build from before it was asked')
     pick = '- Player colour: chosen ink 6, bright 1: owner, 2026-01-02, %s\n'
