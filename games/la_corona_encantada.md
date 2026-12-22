@@ -1,5 +1,7 @@
 # la_corona_encantada (48K, flip-screen platform adventure with masked figures)
 
+Techniques: `patch.art-from-own-unpacker`, `patch.restore-speed`
+
 ## Next session
 Stage: B1 (hooks and a booting build) done; B2 (full verifier) is next. The build and the pace keys use the tape's own state (`tape_state.z80`); the recording is for the replay checks. Inputs: la_corona_encantada.z80 sha256 71c6014ca4e6, la_corona_encantada.rzx sha256 e16acadec76c, and the tape (the file to process). Start with: `python tools/runner.py -d FOLDER next`.
 - Pace start: 80-85:0; 200-205:SPACE
@@ -62,12 +64,15 @@ Moving figures: yes (the player, a white caped figure, and up to three creatures
 - Start state: the recording's snapshot is not the file to process: 0x844A and 0x8626 hold RET where the tape holds LD A,(nn), which stops the clock and the energy count. The tape was loaded in the simulator (`tap2sna --start 0xFEFE`): every hook region (0x6BA6-0x6BED, 0x84D9-0x8611, 0x98C5-0x9C8F, 0x9321-0x949F) is byte for byte the same, and the clock runs. The release is built from the tape's own state; a build from the recording's snapshot is only for the replay checks and must leave the two bytes alone there, because the recording was made with them.
 - Snapshot code: 0x844A and 0x8626 (C9 in the recording's snapshot, 3A on the tape) are the recording author's pokes, not the game: the released build carries the tape's bytes (site check on both), the replay build the recording's
 - Memory: the hooks are 560 bytes at 0x5CD0-0x5EFF (the loader's BASIC text, dead once the game runs, and zeros, untouched in all 78,439 frames of the recording; the stack comes down to 0x5F88; 0x5B5C is the game's own copy of port 0x7FFD and is kept). The patterns are in banks 12 and 13, paged at slot 5 only while a creature's pictures are sent: the IM 2 handler 0x7BC8 is in RAM, touches nothing in slot 5 and writes port 0x7FFD every frame, which can only move slots 0, 1, 6 and 7. No hook turns interrupts off.
-- Pace plan (at least 0.96): the pass is 112,931 T of 139,776, so about 26,800 T are free; the hooks run at 28 MHz and place at most 20 sprites. The pass must also not fall under one frame (69,888 T), or the game would run at twice its speed: this is why the draw keeps running with its stores out and is not skipped. Expected 1.00.
-- Blitter evaluation: not used because nothing but 5 bytes a sprite moves in play; the 6 KB at a room change are a one-off while the screen stands still and may use the CPU path (about 12 ms at 28 MHz) or a DMA job on core 3.03.00 later.
+- Pace (measured): 574 passes in both games over the first 1,500 frames from the tape state with P held: 1.00. The show hook adds 1,107 T a pass on average (17,312 T when three new creatures are sent at a room change), the draw saves 1,441 T (its stores are NOPs), of a pass of 139,776 T with about 26,800 T free. The pass must also not fall under one frame (69,888 T), or the game would run at twice its speed: this is why the draw keeps running and is not skipped.
+- Blitter evaluation: CPU: 80 to 100 sprite bytes a pass in blocks of 5, below the crossover; at a room change up to 6,144 pattern bytes in blocks of 2,048 (17,312 T at 3.5 MHz, one time, the sprites off): a candidate for a DMA job, estimated saving under 5 ms a room change that no one sees, so not built.
 - Default 1: the player and the three creatures of every room, from all five callers of 0x9A89, become sprites, and the coin.
 - Default 2: the rooms, clouds, water, animated tiles, status panel and texts stay on the ULA.
+- Default 2: met: the replay finds every screen byte outside the figures' boxes and the coin as the original writes it, attributes included.
 - Default 3: the list order, as the original draws it: slot 0 the player at the back, slot 3 in front; the coin behind all of them (the original draws figures over it).
+- Default 3: met: sprites 0-3 the coin, 4-7 the player, 8-19 the creatures, a higher number in front; compared with the original's picture where figures overlap, made-up lists in both orders.
 - Default 4: one fixed colour per figure type, no attribute written: the player dark white (7, not bright). Creatures by their type number in the table at 0xC81E, in the bright colours the game's rooms use: 0 beast red, 1 snake green, 2 skull cyan, 3 scorpion magenta, 4 fish cyan, 5 bird yellow, 6 spiked ball magenta, 7 ghost green, 8 lion yellow, 9 mask red, 10 jester green, 11 king yellow; the coin bright yellow. All are colours of the original's own screens; the agent's choice, open to change; one table in the build.
+- Default 4: met: INKS in nexclash/la_corona_encantada.py, one entry a figure type, never read from the screen; the player 0xB6 (dark white).
 - Default 5: sprites off on every whole-screen copy that is not a room with figures (menu, map, story and end screens), and until a new room's first copy.
 - Design asks: effects, outlines, colour none, unconvertible
 - Effects: no shots or explosions were seen in the recording's first 40,000 frames; anything of the kind drawn by other code stays as the original.

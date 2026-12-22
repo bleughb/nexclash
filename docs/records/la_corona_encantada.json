@@ -1,0 +1,127 @@
+{
+ "name": "la_corona_encantada",
+ "game": "La Corona Encantada (48K)",
+ "doc": "la_corona_encantada.md",
+ "engine": "la_corona_encantada",
+ "reference": "la_corona_encantada",
+ "inputs": {
+  "snapshot": {
+   "name": "la_corona_encantada.z80",
+   "md5": "85e97d9f6f675c0304311098866cede4",
+   "path": "la_corona_encantada/la_corona_encantada.z80",
+   "note": "the tape (the file to process) loaded in the simulator: the state the tape leaves, at its start; not the recording's start state, which carries its author's two pokes"
+  },
+  "recordings": [
+   {
+    "name": "la_corona_encantada.rzx",
+    "md5": "bb207235b64445e898226f9e8911b789",
+    "path": "la_corona_encantada/la_corona_encantada.rzx",
+    "role": "verify: the whole game played by a person, clock and energy loss stopped by two pokes (80,273 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "la_corona_encantada"
+ ],
+ "own_modules": [
+  "la_corona_encantada"
+ ],
+ "data": [
+  "asm/la_corona_encantada_hooks.asm",
+  "docs/profiles/la_corona_encantada.json",
+  "docs/sites/la_corona_encantada.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "la_corona_encantada.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto: both whole games side by side from the tape state, every pass; the replay with registers, memory and the composed picture at every hook run; made-up figure lists with all twelve creature types; an interrupt inside the hooks"
+ },
+ "outputs": {
+  "plain": {
+   "file": "la_corona_encantada.nex",
+   "md5": "540032a301962bec2c2e06479cde357e"
+  },
+  "sprites": {
+   "file": "la_corona_encantada_sprites.nex",
+   "md5": "8dd3e6e349fb302d1d751fdc70e97c03"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "La Corona Encantada (48K)",
+  "engine_col": "la_corona_encantada (la_corona_encantada.md)",
+  "build": "la_corona_encantada_sprites.nex (the player, the creatures and the coin as sprites over the unchanged rooms)",
+  "software": "Verified against the recording and against the original side by side",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:la_corona_encantada"
+ ],
+ "techniques": [
+  {
+   "application": "corona.art",
+   "id": "patch.art-from-own-unpacker",
+   "revision": 1,
+   "target": "the twelve creature types unpacked at build time by the game's own unpacker",
+   "phases": []
+  },
+  {
+   "application": "corona.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside every hook, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/la_corona_encantada.md"
+   ],
+   "coverage": "1,500 frames of play from the tape state, both games",
+   "result": "574 passes in both; the show hook adds about 1,100 T a pass of 139,776"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/la_corona_encantada.md"
+   ],
+   "coverage": "every reader of the back buffer and the screen attributes",
+   "result": "only the copies, the saves and the draw read the buffer; nothing reads the attributes"
+  },
+  "decision": "sprites over the unchanged rooms, the draw kept running with its stores out",
+  "next_experiment": "hardware: figures, coin and room changes"
+ },
+ "built_from": {
+  "sources": "113810153dde8304",
+  "outputs": {
+   "sprites": "8dd3e6e349fb302d1d751fdc70e97c03"
+  }
+ },
+ "results": [
+  {
+   "application": "corona.art",
+   "check": "the sprite layer against the live graphics at every box copy",
+   "scope": "the recording and all twelve creature types",
+   "evidence": "games/la_corona_encantada.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "8dd3e6e3"
+  }
+ ]
+}

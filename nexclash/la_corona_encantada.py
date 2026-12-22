@@ -50,7 +50,7 @@ PLINES, CLINES = 24, 16
 CLIP = (16, 127)                # not-address: the sprite window's lines
 SPRITES = 20
 INK, INSIDE, RING = 1, 2, 3     # the pattern values
-SITES = dict([(a, ('e_show', 'show')) for a in SHOWS] + [(FIGS, ('e_figs', 'figs')), (ROOM, ('e_room', 'room')),
+SITES = dict([(a, ('e_show', 'show')) for a in SHOWS] + [(FIGS, ('e_figs', 'scene')), (ROOM, ('e_room', 'room')),
              (BUILD, ('e_build', 'build')), (COIN1, ('e_coin1', 'coin')), (COIN2, ('e_coin2', 'coin half'))])
 INTERIORS = tuple(a + k for a in tuple(SITES) + (PICTURE,) + STORES for k in (1, 2))
 CMP = hooklib.CMP
@@ -600,9 +600,9 @@ def event(rig, pc, get, R, c, speed=None, at=None):
     ok1, o, so = _orig(get, R, pc, {stop}, at and (0, at[1]))
     # the build's own view: its buffer never holds a figure, nor in a room the coin
     view = {}
-    if kind in ('show', 'figs'):
+    if kind in ('show', 'scene'):
         view.update(clean_buffer(get, R))
-    cells = coin_cells(get) if kind in ('show', 'figs', 'room') or room else set()
+    cells = coin_cells(get) if kind in ('show', 'scene', 'room') or room else set()
     if kind != 'build':
         view.update({a + TOBUF: 0 for a in cells})
     pget = (lambda a: view[a] if a in view else get(a)) if view else get
@@ -630,7 +630,7 @@ def event(rig, pc, get, R, c, speed=None, at=None):
             want = pget(a)
         elif kind == 'build' and a - TOBUF in cells:
             want = 0
-        elif kind in ('show', 'figs', 'room', 'picture') and SCREEN <= a < SCREEN + BUF_LEN and a in o.ov:
+        elif kind in ('show', 'scene', 'room', 'picture') and SCREEN <= a < SCREEN + BUF_LEN and a in o.ov:
             want = pget(a + TOBUF)
         elif kind in ('coin', 'coin half') and room and a in cells:
             want = get(a)
@@ -640,12 +640,12 @@ def event(rig, pc, get, R, c, speed=None, at=None):
                 break
     if rig.nm.c.get('upload into a shown pattern!'):
         c['pattern bytes sent while a sprite showed the pattern'] += rig.nm.c.pop('upload into a shown pattern!')
-    c['%ss' % kind] += 1
+    c['coin halves' if kind == 'coin half' else '%ss' % kind] += 1
     c['T %s' % kind] += int(rig.last_t - (so.registers[25] - R[25]))
     c['worst T %s' % kind] = max(c['worst T %s' % kind], int(rig.last_t - (so.registers[25] - R[25])))
     if kind == 'draw':
         drawn(get, o, c, fl)
-    if kind in ('show', 'figs', 'room', 'picture', 'coin'):
+    if kind in ('show', 'scene', 'room', 'picture', 'coin'):
         fl += look(rig, kind, get, o, p, c, room)
     return fl
 
@@ -679,7 +679,7 @@ def look(rig, kind, get, o, p, c, room):
         if not room:
             return ['coin: a sprite outside a room'] if have else []
         have = {q: v for q, v in have.items() if v >> 4 == 13}
-    want, bad = model(get, kind in ('show', 'figs'), rig.patch.outline)
+    want, bad = model(get, kind in ('show', 'scene'), rig.patch.outline)
     fl += ['%s: %s' % (kind, b) for b in bad]
     want = {q: v for q, v in want.items() if kind != 'coin' or v[0] == 'COIN'}
     if kind == 'show':                          # the coin shows the picture of its last change, checked at the coin event
@@ -1022,14 +1022,14 @@ def _verify_rec(patch, r, quick, say, first):
     say('Unit      : %s' % ', '.join('%s %d' % (k, v) for k, v in sorted(u.items()) if not k.startswith('interrupt') or 'FAIL' in k))
     say('Interrupt : %d cases inside the hooks ok' % sum(v for k, v in u.items() if k.startswith('interrupt') and k.endswith('ok')))
     say('Verify    : %s  %d frames: %s -> %s' % (os.path.basename(r), c['frames'], ', '.join(
-        '%d %s' % (c[k], k) for k in ('draws', 'shows', 'figss', 'rooms', 'builds', 'coins', 'coin halfs', 'pictures')),
+        '%d %s' % (c[k], k) for k in ('draws', 'shows', 'scenes', 'rooms', 'builds', 'coins', 'coin halves', 'pictures')),
         'IDENTICAL' if not fails else 'FAILED %s' % fails))
     say('Visible   : %d cells checked, %d hold a figure colour in the build, %d in the original' % (
         c['visible cells checked'], c['visible cells figure'], c['visible cells original']))
     for k in ('drawn pixels against the original', 'sprite pixels compared', 'figure ink pixels against the original\'s screen',
               'shows with the player', 'pattern bytes sent while a sprite showed the pattern'):
         say('            %s: %d' % (k, c[k]))
-    for k in ('show', 'figs', 'room', 'build', 'coin', 'picture', 'draw'):
+    for k in ('show', 'scene', 'room', 'build', 'coin', 'picture', 'draw'):
         if c[k + 's']:
             say('Pace      : %s: %.2f calls a frame, %d T more a call (mean), %d (worst)' % (
                 k, c[k + 's'] / max(1, c['frames']), c['T ' + k] / c[k + 's'], c['worst T ' + k]))
