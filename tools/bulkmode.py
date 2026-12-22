@@ -1104,16 +1104,43 @@ def _figure_ink(shot, part, others=()):
     return None
 
 
+def figure_mask_setting(notes):
+    """The notes' `- Figure mask: NAME frame N|all X0,Y0-X1,Y1 hole|body: <evidence>` lines, which settle a gap the shape alone cannot
+    (nexclash/figmask.overrides()). -> ([(NAME, (x0, y0, x1, y1), 'hole' | 'body')], [lines that cannot be read])"""
+    from nexclash import figmask
+    got, bad = figmask.overrides(notes or '')
+    return [(name, box, kind) for name, rows in sorted(got.items()) for _, box, kind in rows], bad
+
+
+FRAME_EDGE = 15              # the most empty pixels a figure's frame may have before its ink (the notes' boxes count from the frame)
+
+
+def _settled(region, ink, lines):
+    """The notes' line for this gap: its box is as large as the region (1 pixel each way) and at the region's place in the figure,
+    as far as a picture tells: it does not show which figure or frame it is, or how far the ink stands inside the frame (0 to
+    FRAME_EDGE pixels), and the figure may be mirrored. -> (NAME, 'hole' | 'body') or None"""
+    box = lambda pts: (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
+    r, k = box(region), box(ink)
+    for name, b, kind in lines:
+        if abs((b[2] - b[0]) - (r[2] - r[0])) > 1 or abs((b[3] - b[1]) - (r[3] - r[1])) > 1 or not -1 <= b[1] - (r[1] - k[1]) <= FRAME_EDGE:
+            continue
+        if any(-1 <= b[0] - left <= FRAME_EDGE for left in (r[0] - k[0], k[2] - r[2])):
+            return name, kind
+    return None
+
+
 class Gaps(_Found):
     """filled_holes(): the figures with a gap filled in; .why, .first by figure; .judged / .left: figures judged, and not;
     .see: every pixel a judged figure's gaps hold; .blank: [(figure, first pixel)] the original's own mask blanks a gap there;
-    .paper: figures with such a gap filled in the paper's own colour (.sampled: in two papers' colours, each its cell's)."""
+    .notes: {NAME: 'hole' | 'body'} the notes' lines that settled one; .open: [(NAME, first pixel)] one they
+    call body, left open; .paper: figures with such a gap filled in the paper's own colour (.sampled: in two papers' colours, each its cell's)."""
     def __init__(self):
         _Found.__init__(self)
         self.first, self.judged, self.left, self.see, self.blank, self.paper, self.sampled = {}, 0, 0, set(), [], [], []
+        self.notes, self.open = {}, []
 
 
-def filled_holes(shot, others=()):
+def filled_holes(shot, others=(), lines=()):
     """Figures whose sprite fills a gap of the figure (owner, 2026-12-22: "The area between the legs should be see through!
     it's a person."): solid means the figure's body, not its box and not every paper pixel inside its outline. Per sprite
     figure (4-connected sprite pixels, 9 or more) with the original's figure known (_figure_ink(); .left counts the others: not
@@ -1122,7 +1149,9 @@ def filled_holes(shot, others=()):
     figure's ink (a 1-pixel surround or outline is allowed), where the build's picture differs from the original's.
     A gap the original's own mask blanks (it hides the scenery's ink there) may be open or filled in a fixed colour: both are
     right, but a fill that takes the colour of the cell behind is not (.sampled: two such colours in one figure; one alone
-    cannot be told from a fixed colour at one moment: item f follows it over the run). others: the other moments. -> Gaps"""
+    cannot be told from a fixed colour at one moment: item f follows it over the run). others: the other moments. lines:
+    figure_mask_setting() of the notes: a gap they call body may be filled (.open when it is not), one they call a hole counts
+    whatever its shape says. -> Gaps"""
     from nexclash import figmask
     out = Gaps()
     layer, before, after = shot.get('layer') or {}, shot.get('before_scr'), shot.get('after_scr')
@@ -1142,8 +1171,18 @@ def filled_holes(shot, others=()):
         fig, scenery = got
         x0, x1, y0, y1 = min(p[0] for p in on), max(p[0] for p in on), min(p[1] for p in on), max(p[1] for p in on)
         m = figmask.body_masks([(x1 - x0 + 1, y1 - y0 + 1, {(x - x0, y - y0) for x, y in fig})])[0]
-        near = {(x + dx, y + dy) for x, y in m.body for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
-        gaps = m.see_through(sure=True)
+        gaps, body = m.see_through(sure=True), set(m.body)
+        if lines:
+            box = {(x, y) for x in range(m.w) for y in range(m.h)}
+            for region in _parts(dict.fromkeys(box - m.ink)):
+                said = _settled(region, m.ink, lines)
+                if said:
+                    out.notes[said[0]] = said[1]
+                    bare = [(x + x0, y + y0) for x, y in region if (x + x0, y + y0) not in layer]
+                    if said[1] == 'body' and len(bare) >= FILLED_MIN:
+                        out.open.append((said[0], min(bare)))
+                    gaps, body = (gaps | set(region), body - set(region)) if said[1] == 'hole' else (gaps - set(region), body | set(region))
+        near = {(x + dx, y + dy) for x, y in body for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
         out.see |= {(x + x0, y + y0) for x, y in gaps}
         bad, papers = [], {}
         for region in _parts(dict.fromkeys(gaps)):
@@ -1188,7 +1227,7 @@ class _Rims(dict):
         return 0
 
 
-def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprites=False, game_colours=False, squares_kept=False):
+def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprites=False, game_colours=False, squares_kept=False, notes_text=None):
     """shots: [{frame, before_scr, before_pic, after_scr, after_pic, layer}]; pace: the worst pace ratio (the simulator's, else
     the emulator meter's) or None; pace_why: why the emulator gave none. -> ({item letter: [faults]}, report lines). The items
     are LOOK_ITEMS. A pace below the minimum is no fault here: the B2 pace fix step made the hooks faster first and wrote the
@@ -1203,7 +1242,8 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     votes only where both pictures show figures (depth_votes() with the build's screen). The owner's rules of 2026-12-22:
     item c fails an outline that is not 1 pixel, 4-neighbour, one colour (outline_problems); item f a figure shown in two colours
     over the run (figure_colour_faults; game_colours: figure_colours_kind() of the notes); item g an item coloured by attribute squares
-    (attribute_squares; squares_kept: `- Attribute squares: kept`)."""
+    (attribute_squares; squares_kept: `- Attribute squares: kept`). notes_text: the game's notes; their `- Figure mask:` lines
+    settle gaps for items c and h (figure_mask_setting())."""
     items, lines, notes = Items((k, []) for k, _ in LOOK_ITEMS), [], []
     if not shots:
         items['a'].append('no moment was captured')
@@ -1229,6 +1269,9 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     elif shots and not no_sprites and not any(s['layer'] for s in shots):
         items['c'].append('the sprite build showed no sprite at any moment')
     rims, gaps_judged, gaps_left = _Rims(), 0, 0
+    mask_lines, unread = figure_mask_setting(notes_text)
+    items['h'] += unread
+    settled = {}
     for s in shots:
         at = _at(s)
         same = comparable(s)
@@ -1257,7 +1300,11 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
                 items['f'].append('frame %d%s: %d figure(s) in the background\'s own colour (first at %s)' % (s['frame'], at, len(f), f[0]))
             continue
         h = mask_holes(s['layer'])
-        fh = filled_holes(s, shots) if not see_through else Gaps()
+        fh = filled_holes(s, shots, mask_lines) if not see_through else Gaps()
+        settled.update(fh.notes)
+        if fh.open:                 # not a fault: a picture matches a line by size and place only
+            items.unsure['c'] = ('frame %d%s: the notes call a gap of %s body, the build leaves one of that size and place open (at %s)'
+                                 % ((s['frame'], at) + fh.open[0]))
         gaps_judged, gaps_left = gaps_judged + fh.judged, gaps_left + fh.left
         hc = original_figure_holes(s, h) - fh.see if not see_through else ()     # a gap the original's mask blanks may stay open
         if hc:
@@ -1308,9 +1355,13 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
         items['c'] += ['%s (an outline stays one fixed colour; owner, 2026-12-22)' % t for t in (log.outlines() if log else ())]
         told, untold = rims['outline'] + rims['none'], rims['unsure']
         if not told and (untold or rims['small']):
-            items.unsure['c'] = 'the outline\'s shape: no figure shows it clearly (%s)' % (rims.why or 'every figure is too thin')
+            items.unsure['c'] = (items.unsure['c'] + '; ' if items.unsure.get('c') else '') + (
+                'the outline\'s shape: no figure shows it clearly (%s)' % (rims.why or 'every figure is too thin'))
         elif untold:
             notes.append('outlines: %d figure(s) judged, %d not (%s)' % (told, untold, rims.why))
+        if settled:
+            notes.append('gaps settled by the notes\' `- Figure mask:` lines (matched by size and place: check the pictures): %s'
+                         % ', '.join('%s %s' % kv for kv in sorted(settled.items())))
         if not gaps_judged and not see_through:
             items.unsure['h'] = ('no figure of the original could be told from its scenery at any moment (%s): look for filled gaps in the '
                                  'pictures' % ('%d figure(s), the build keeps them on its own screen too, or the moments are out of step'
@@ -2639,6 +2690,15 @@ def selfcheck():
     got = {(m_, k): [len(judge_items([gapshot(o_, f_)], 1.0, a)[0][i]) for i in 'ch'] for m_, o_ in (('mask', maskd), ('or', ored)) for k, f_ in fills.items()}
     want(got == {('mask', 'open'): [0, 0], ('mask', 'fixed'): [0, 0], ('mask', 'cell'): [0, 1],
                  ('or', 'open'): [0, 0], ('or', 'fixed'): [0, 1], ('or', 'cell'): [0, 1]}, 'a closed gap, items c and h: %r' % got)
+    # the notes settle a gap: body, so its fill is right and leaving it open is "not judged"; a line for another place or size settles nothing
+    line_ = lambda box_, kind_: '- Figure mask: hero frame all %d,%d-%d,%d %s: the game fills it\n' % (box_ + (kind_,))
+    def say(f_, text):
+        got_ = judge_items([gapshot(ored, f_)], 1.0, a, notes_text=text)[0]
+        return [int('call a gap of hero body' in got_.unsure.get('c', '')), len(got_['h'])]
+    got = [say(fills['fixed'], ''), say(fills['fixed'], line_((7, 8, 16, 15), 'body')), say(fills['fixed'], line_((9, 8, 18, 15), 'body')),
+           say(None, line_((7, 8, 16, 15), 'body')), say(fills['fixed'], line_((7, 8, 12, 15), 'body')), say(fills['fixed'], line_((7, 2, 16, 9), 'body')),
+           say(fills['fixed'], line_((7, 8, 16, 15), 'hole')), say(None, '- Figure mask: hero body\n')]
+    want(got == [[0, 1], [0, 0], [0, 0], [1, 0], [0, 1], [0, 1], [0, 1], [0, 1]], 'gaps settled in the notes, item c not judged and h faults: %r' % got)
     # the build keeps the figure on its own screen under the sprite: a filled leg gap over plain paper is still seen; over
     # scenery with no other moment it cannot be, and the item says so
     legs_ = {(x, y) for x in range(80, 96) for y in range(80, 104) if y < 92 or not 84 <= x < 92}

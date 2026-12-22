@@ -3023,7 +3023,7 @@ def _b2_look_bulk(ctx, capture=None):
     na = bulkmode.NO_SPRITE_NA if no_spr else ()
     _, gwhy = bulkmode.figure_colours_setting(notes)     # the game writes its figures' own colours (owner rule 2026-12-22)
     kept, kwhy = bulkmode.attribute_squares_setting(notes)  # an item that cannot be converted keeps its attribute squares
-    items, lines = bulkmode.judge_items(shots, ctx['pace_worst'], ans, pace_why, see, no_spr, bulkmode.figure_colours_kind(notes), kept and not kwhy)
+    items, lines = bulkmode.judge_items(shots, ctx['pace_worst'], ans, pace_why, see, no_spr, bulkmode.figure_colours_kind(notes), kept and not kwhy, notes)
     if why:
         items['c'].insert(0, why)
     if gwhy:

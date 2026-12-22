@@ -103,7 +103,8 @@ counted on the sprites and the aligned scenery only, leaving out cells whose att
 `bulkmode.compared_pixels`); g the HUD
 and scenery unchanged (cells away from the figures). h no gap of a figure filled in (`bulkmode.filled_holes`): solid is the figure's
 body (`nexclash/figmask.body_masks`: the game's mask, else its shape), so the space between legs, under an arm or inside a ring
-shows the scenery; a sprite covering it past a 1-pixel surround fails, a gap the builder recorded a doubt on never does. A gap the
+shows the scenery; a sprite covering it past a 1-pixel surround fails, a gap the builder recorded a doubt on never does, and
+a `- Figure mask:` line in the notes settles one either way (matched by its size and place in the figure, and said in a `LOOK NOTE`). A gap the
 original's own mask blanks (its scenery ink is hidden there) may stay open or be filled in one fixed colour: neither c nor h
 fails; a fill in the colours of the cells behind fails h. The figure is the original's ink against the build's own screen, or
 where the build keeps its figures there, against another moment of the room or plain paper; none told at any moment: h is not judged. A route that converts no figure by design (the notes name Defaults 1, 3 and 5
