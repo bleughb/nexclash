@@ -2921,7 +2921,8 @@ def _b2_divergence(ctx, check=None):
         hz = divergence.horizon_line(B2_VERIFY_FRAMES, simrun_frames(rzx)) if rzx and os.path.exists(rzx) else None
     except Exception:           # noqa: BLE001 - the horizon is a printed line only
         hz = None
-    head = '# divergence inputs: build %s; start %s; keys %s; pass 0x%04X' % (os.path.basename(nexes[0]), start or '-', keys or '-', at)
+    head = '# divergence inputs: build %s; start %s; keys %s; pass 0x%04X; window from the first pass' % (
+        os.path.basename(nexes[0]), start or '-', keys or '-', at)      # a report from before the window moved is made again
     res = None
     if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(nexes[0]):
         kept = open(out, encoding='utf-8').read().rstrip().split('\n')
@@ -2944,6 +2945,8 @@ def _b2_divergence(ctx, check=None):
         with open(os.path.join(os.path.dirname(out), 'divergence.json'), 'w', encoding='utf-8') as f:
             json.dump(res, f, default=str)
     print('\n'.join(lines))
+    if res.get('verdict') == 'UNMEASURED':
+        ctx.setdefault('report', []).append('DIVERGENCE: ' + lines[-1].replace('Divergence check: ', ''))
     timing = [d for d in res.get('divergences', ()) if d.get('cls') == divergence.TIMING]
     if res.get('verdict') in ('PASS', 'PARK') and timing and res.get('ratio') is not None:     # windows from equal state; never with a fault
         pj = os.path.join(ctx['rundir'], 'pace', 'pace.json')
@@ -7228,6 +7231,21 @@ def selfcheck_path():
             globals()['DIVERGENCE_GATING'] = False
         want(got and not isinstance(got, Fault) and 'not proven' in got, 'B2 divergence: with gating on, an unproven divergence did not '
              'stop uncounted (single mode) (%r)' % (got,))
+        os.remove(dv)
+        # no pass in the window: said in the report, never a pass; a kept report from before the window started at the first pass
+        # (its head names no window) is made again, a new one is kept
+        lk['report'], n_ = [], []
+
+        def no_pass(*a):
+            n_.append(1)
+            return {'passes': 0, 'frames_o': 9002, 'frames_c': 0, 'own': 3, 'ratio': None, 'recur': [], 'verdict': 'UNMEASURED', 'divergences': []}
+        with contextlib.redirect_stdout(io.StringIO()) as so:
+            got = [_b2_divergence(lk, no_pass), _b2_divergence(lk, no_pass)]
+            kept = open(dv, encoding='utf-8').read()
+            open(dv, 'w', encoding='utf-8').write(kept.replace('; window from the first pass', '').replace('NOT MEASURED', 'PASS'))
+            _b2_divergence(lk, no_pass)
+        want(got == [None, None] and len(n_) == 2 and all('NOT MEASURED' in x for x in lk['report']) and len(lk['report']) == 3
+             and 'PASS' not in so.getvalue(), 'B2 divergence: no pass in the window: %r %r %r' % (got, n_, lk['report']))
         os.remove(dv)
         # B1 hookdiff: advisory while HOOKDIFF_GATING is off (a note in RESUME.md, no fail); gating on: fails until named
         hd = os.path.join(t, 'HD')
