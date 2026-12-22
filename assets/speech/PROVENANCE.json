@@ -484,5 +484,27 @@
    "example": "business",
    "espeak": "b+I"
   }
- ]
+ ],
+ "rompath_parser": {
+  "files": [
+   "nexclash/currah_text.py",
+   "asm/speech_text.inc",
+   "asm/speech.asm (fn_irq, s_var, parse)"
+  ],
+  "method": "clean room: written from the published manual and black-box behaviour only; no Currah ROM bytes, tables or disassembly used",
+  "sources": [
+   "Currah uSpeech programming manual (1983): chapter 3 allophone table, chapter 4 intonation, appendix I codes, s$ and keys rules (copy published with the maziac currah_uspeech_tests suite; CREDITS.md)",
+   "World of Spectrum feature on the Currah uSpeech: workspace at 0xFF51 (buffer head), 0xFF54 (pointer), 0xFF57 (flags) (CREDITS.md)",
+   "black-box tests: the unit ROM executed (not read) in a SkoolKit-based simulator with typed s$ inputs; 308 input/output vectors kept outside the repo"
+  ],
+  "black_box_corrections": {
+   "(gg)": "41 (manual prints 61)",
+   "(ll)": "62 (manual misprint)",
+   "(zh)": "38 (manual prints 33)",
+   "(aer)/(ear)": "pitch from the middle letter",
+   "pauses": "carry the high pitch line; full stop = PA5 low, PA5 high"
+  },
+  "known_differences": "(sss), (hhh), (on) are accepted by the unit (lookup collisions) and refused here",
+  "match": "305 of 308 vectors exact (99.0%), 2026-12-22"
+ }
 }
