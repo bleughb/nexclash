@@ -24,7 +24,7 @@ from . import recolour as rc
 NAME = 'zombie_calavera_prologue'
 T = sitetable.load(NAME)
 S = T.site
-SHOW, SHOW_EXIT, REDRAW = S('local.show'), S('local.show.exit'), S('local.redraw')
+SHOW, SHOW_EXIT, REDRAW = S('local.show'), S('local.after.show'), S('local.redraw')
 WIPE, PICTURE, ENDING = S('local.wipe'), S('local.picture'), S('local.ending.show')
 WORK = S('local.cell.work')                          # 8 bytes: one cell being composed, figure pixels in the original
 GFX, SHOT_GFX = S('gfx.table'), S('local.shot.gfx')
@@ -650,7 +650,7 @@ def unit_tests(patch, states, neg=True, start=None):
                 why = 'colour'
             fail('show hook', why)
             n += 1
-        for entry, back, de in (('e_wipe', WIPE + 3, hwaddr.ATTR), ('e_picture', PICTURE + 3, S('local.picture.args'))):
+        for entry, back, de in (('e_wipe', WIPE + 3, hwaddr.ATTR), ('e_picture', PICTURE + 3, S('local.packed.address'))):
             for speed in hooklib.CLOCKS:
                 nx, b, a, done, t, _m = _enter(patch, list(mem), regs, patch.syms[entry], speed, 0,
                                               [(r, frame_addr(0), 5, 5, 0, 0) for r in rec], None, shown=True)

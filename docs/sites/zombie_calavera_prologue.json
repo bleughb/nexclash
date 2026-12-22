@@ -33,7 +33,7 @@
    "note": "CALL 0xDFBC / RET: draw every changed cell. Patched: CALL e_show, which calls the redraw itself and then sets the sprites"
   },
   {
-   "name": "local.show.exit",
+   "name": "local.after.show",
    "addr": "0xDFB2",
    "bytes": "c90000000000",
    "mask": "ffffffffffff",
@@ -68,7 +68,7 @@
    "note": "CALL 0xDFAF between the wipe and the ending picture, figures still in place: patched to CALL the redraw itself, so no figure comes back for that moment"
   },
   {
-   "name": "local.picture.args",
+   "name": "local.packed.address",
    "kind": "value",
    "value": "0x6236",
    "note": "operand of the picture routine's first instruction"

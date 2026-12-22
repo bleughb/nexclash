@@ -76,7 +76,7 @@ e_wipe: call all_off
         ld de,HW_ATTR
         jp SITE_LOCAL_WIPE + 3
 e_picture: call all_off
-        ld de,SITE_LOCAL_PICTURE_ARGS
+        ld de,SITE_LOCAL_PACKED_ADDRESS
         jp SITE_LOCAL_PICTURE + 3
 
 all_off: push af
