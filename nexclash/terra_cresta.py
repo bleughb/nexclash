@@ -16,9 +16,10 @@ engine brings its own verify and boot check (the generic ones are 48K only).
 """
 import collections
 import hashlib
+import json
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, sitetable, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, recolour as rc, runchecks, scenerypaint, sitetable, visiblecheck
 
 ENGINE = 'terra_cresta'
 T = sitetable.load(ENGINE)
@@ -34,15 +35,21 @@ TYPES, SHIFTS, NARROW = S('local.plot.types'), S('local.plot.shifts'), S('local.
 OR_STREAM = S('local.orplot.stream')
 BPLOT, BTYPES, LATE_END = S('local.bplot.entry'), S('local.bplot.types'), S('local.bplot.late_end')
 SHOT, SHOT_ADDR, SHOT_PATS = S('local.shot.call'), S('local.shot.screen_addr'), S('local.shot.patterns')
+LIFE, LIFE_SETUP, READY = S('local.life.call'), S('local.life.setup'), S('local.ready.shown')
+OVER, OVER_EXIT = S('local.over.jump'), S('local.over.exit')
 TAIL = S('start.tail')
 ROM_ORG = 0x2800                        # not-address: the alt ROM image's hook origin (asm ROM_ORG)
 ALT_PAGE, ALT_BANK = 24, 12             # not-address: alt ROM image 1's 8K pages, their 16K bank
 STATE = 21                              # not-address: z80tonex.STUB_PAGE_HI, the hooks' state page (asm STATE)
 V_N, V_OLD, V_BAD = 4, 5, 7             # not-address: state page offsets (asm V_N, V_OLD, V_BAD)
+V_SEQ, V_NC, V_NP, V_RR, REC, PEND = 8, 0x15, 0x16, 0x19, 0x20, 0xC0               # not-address: state page offsets (as in the asm)
+META, GRPOF, OWNER, USED, TABLES_END = 0x500, 0x900, 0xA00, 0xA20, 0xA40   # not-address: the image tables there (as in the asm)
+CPAGE, SLOT2 = 40, 10                   # not-address: the built images' first Next page, the game's page at 0x4000 (asm)
 OR_YMAX, OR_XMIN = 184, 104             # not-address: the OR plotter's clip (asm OR_YMAX, OR_XMIN)
 BANK_N = hwaddr.BANK_SIZE
 MAX_CLEARANCE = 64                      # not-address: stack bytes below SP a hook may leave different
-SITES_HOOK = {PLOT: 3, ORP: 3, BPLOT: 3, SHOT: 3, COMMIT: 3}   # not-address: bytes of game code each hook's JP covers
+KINDS = {PLOT: 'p', ORP: 'o', BPLOT: 'b', SHOT: 's', COMMIT: 'c', LIFE: 'l', READY: 'y', OVER: 'g'}
+SITES_HOOK = dict.fromkeys(KINDS, 3)   # not-address: bytes of game code each hook's JP covers
 INTERIORS = {a + k: a for a, n in SITES_HOOK.items() for k in range(1, n)}
 PCS = set(SITES_HOOK) | set(INTERIORS)
 # One fixed colour set a figure kind, RRRGGGBB (index 1 the graphic's lines, 2 the body, 3 the outline); the sprite palette
@@ -55,7 +62,66 @@ FIGSET = ((0x00, 0xB6, OUTLINE),        # 0 the ship: black lines, dark white bo
           (0x00, 0xFC, OUTLINE),        # 2 enemies: black lines, bright yellow body (their most common paper)
           (0x00, 0x00, OUTLINE))        # 3 shots: black lines (their most common ink), no body
 FIGPAL = bytes(b for k in FIGSET for b in (0,) + k + (0,) * 12)
+# Painting (docs/COLOURS.md): a colour map gives a figure kind another fixed colour (RRRGGGBB, 1-255, for its body; the
+# shots' lines). Only the sprite palette in the loader stub's bank changes, never a byte the game reads.
+COLOURS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', ENGINE + '_colours.json')
+RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            'note': 'one fixed colour a figure kind (RRRGGGBB for all eight pixels): ship, bullets, enemies, shots'}
+PAINT_KEYS = {'ship': 2, 'bullets': 16 + 2, 'enemies': 32 + 2, 'shots': 48 + 1}      # not-address: places in FIGPAL
+STUB_BANK, SETUP_AT = 10, 0x1000        # not-address: the loader stub's bank, the setup code's place in it
+scenery_map = scenerypaint.ula_map      # the view is copied to the screen every game frame: the screen's cells are its map
 HDIL = 1                                # not-address: outline pixels left and right (asm hd_n)
+
+
+def figpal(cmap=None):
+    """FIGPAL with a colour map's figure kinds changed."""
+    pal = bytearray(FIGPAL)
+    for k, e in (cmap or {}).items():
+        if k not in PAINT_KEYS:
+            raise ValueError('no figure kind %r (kinds: %s)' % (k, ', '.join(PAINT_KEYS)))
+        c = set(e[2])
+        if len(c) != 1 or not 0 <= min(c) <= 255:
+            raise ValueError('%s: one colour (0-255) for the whole figure, got %s' % (k, sorted(c)))
+        if min(c):                      # 0: the default
+            pal[PAINT_KEYS[k]] = min(c)
+    return bytes(pal)
+
+
+def load_colours():
+    """The build's colour map ({} = FIGPAL)."""
+    from . import coloursheet
+    return coloursheet.load(rc.build_colours_path(COLOURS))
+
+
+def colour_identity(peek):
+    """What a paint file's keys mean: the figure kinds of the plotters whose unpatched code and tables these bytes are."""
+    d = hashlib.md5()
+    for k in sorted(T.sites):
+        if T.expected(k) and S(k) not in SITES_HOOK:
+            d.update(bytes(peek(S(k) + i) for i in range(len(T.expected(k)))))
+    return {'schema': 1, 'game': ENGINE, 'engine': ENGINE, 'keys': 'figure kind, one RRRGGGBB colour (1)',
+            'inputs': d.hexdigest(), 'geometry': None}
+
+
+def recolour(nex, cmap):
+    """A sprite build (outline on or off) with the figure kinds' colours of cmap ({}: the defaults)."""
+    b = rc.banks(nex)
+    p = Patch(cmap={})
+    at = SETUP_AT + p.syms['figpal'] - p.syms['setup']
+    if STUB_BANK not in b or ALT_BANK not in b:
+        raise ValueError('not a Terra Cresta sprite build (banks %d and %d)' % (STUB_BANK, ALT_BANK))
+    new, code = bytearray(b[STUB_BANK]), bytearray(b[ALT_BANK][ROM_ORG - 0x2000:][:len(p.rom_code)])   # not-address
+    o = p.syms['v_outl'] - ROM_ORG + 1
+    if code[o] == 0:
+        code[o] = p.rom_code[o]
+    setup = bytearray(new[SETUP_AT:SETUP_AT + len(p.stub_extra)])
+    k = at - SETUP_AT
+    setup[k:k + len(FIGPAL)] = FIGPAL
+    if bytes(code) != p.rom_code or bytes(setup) != p.stub_extra:
+        raise ValueError('not this version\'s Terra Cresta sprite build (its hooks differ)')
+    new[at:at + len(FIGPAL)] = figpal(cmap)
+    out, changed = rc.splice(nex, {STUB_BANK: bytes(new)})
+    return out, {'banks changed': changed}
 
 
 def load_profile():
@@ -82,17 +148,37 @@ def is_terra_cresta(snap):
     return T.accepts(snap)
 
 
+def page_data():
+    """The state page at the start: no image built or in the sprite memory, no group owned, commit count 1."""
+    d = bytearray(TABLES_END)
+    d[V_SEQ] = 1
+    d[OWNER:OWNER + 32] = b'\xff' * 32
+    return bytes(d)
+
+
 class Patch:
     name = 'Terra Cresta: plotter figures -> hardware sprites on their own pixels (alt ROM hooks, state page at slot 0)'
 
-    def __init__(self, hooks=True, rom_code=None):
+    def __init__(self, hooks=True, rom_code=None, outline=True, cmap=None):
         self.hooks = hooks
         self.prof = load_profile() if hooks else None
         self.rom_code = (rom_code or bytes.fromhex(self.prof['hooks']['rom'])) if hooks else b''
         self.syms = {k: int(v, 16) for k, v in self.prof['hooks']['syms'].items()} if hooks else {}
         self.stub_extra = bytes.fromhex(self.prof['hooks']['setup']) if hooks else b''
         self.setup_call = self.syms['setup'] if hooks else None
-        self.hook_page_data = bytes(0x200) if hooks else b''
+        self.outline, self.pal = outline, FIGPAL
+        if hooks:
+            o = self.syms['v_outl'] - ROM_ORG
+            if self.rom_code[o:o + 2] != b'\xe6\xff':
+                raise ValueError('the outline option byte is not where the profile says')
+            if not outline:
+                self.rom_code = self.rom_code[:o + 1] + b'\0' + self.rom_code[o + 2:]
+            self.pal = figpal(load_colours() if cmap is None else cmap)
+            o = self.syms['figpal'] - self.syms['setup']
+            if self.stub_extra[o:o + len(FIGPAL)] != FIGPAL:
+                raise ValueError('asm figpal differs from FIGPAL (the fixed colours)')
+            self.stub_extra = self.stub_extra[:o] + self.pal + self.stub_extra[o + len(FIGPAL):]
+        self.hook_page_data = page_data() if hooks else b''
         self.uses_printer_buffer = False
         self.keep_printer_buffer = True         # the game reads 125 bytes of 0x5B00-0x5BFF (survey)
         self.tail_addr = TAIL
@@ -114,7 +200,8 @@ class Patch:
         s = self.syms
         j = lambda op, t: bytes([op]) + t.to_bytes(2, 'little')
         want = [(PLOT, j(0xC3, s['e_plot'])), (ORP, j(0xC3, s['e_orp'])), (BPLOT, j(0xC3, s['e_bplot'])),
-                (SHOT, j(0xC3, s['e_shot'])), (COMMIT, j(0xC3, s['e_commit']))]
+                (SHOT, j(0xC3, s['e_shot'])), (COMMIT, j(0xC3, s['e_commit'])),
+                (LIFE, j(0xCD, s['e_life'])), (READY, j(0xC3, s['e_ready'])), (OVER, j(0xC3, s['e_over']))]
         return [(a, bytes(ram[a - BANK_N:a - BANK_N + len(n)]), n) for a, n in want]
 
     def apply(self, snap):
@@ -167,20 +254,24 @@ class Ns:
         self.state = bytearray(8192)
         self.state[:len(patch.hook_page_data)] = patch.hook_page_data
         self.pace = collections.Counter()
+        self.images = {}                        # Next page -> its bytes (the images the hooks built)
 
     def copy(self):
         q = Ns.__new__(Ns)
         q.attrs = [list(a) for a in self.attrs]
         q.pattern, q.nr, q.state = bytearray(self.pattern), dict(self.nr), bytearray(self.state)
         q.pace = collections.Counter()
+        q.images = {k: bytearray(v) for k, v in self.images.items()}
         return q
 
 
 class _Nm(hooklib.NextModel):
-    """NextModel plus MMU 0: NextReg 0x50 = STATE maps the state page over 0x0000-0x1FFF, 0xFF gives the alt ROM back."""
+    """NextModel plus MMU 0 and 2: NextReg 0x50 = STATE maps the state page over 0x0000-0x1FFF, 0xFF gives the alt ROM
+    back; NextReg 0x52 maps a page of built images over 0x4000-0x5FFF, SLOT2 gives the screen back."""
 
     def __init__(self, sim, ns, alt, **kw):
         self.ns, self.alt, self.mapped, self.badmap, self.palw = ns, alt, False, 0, 0
+        self.img, self.screen = None, None
         hooklib.NextModel.__init__(self, sim, **kw)
 
     def nextreg(self, reg, v):
@@ -195,6 +286,17 @@ class _Nm(hooklib.NextModel):
                 self.ns.state[:] = m[0:0x2000]
                 m[0:0x2000] = self.alt[:0x2000]
                 self.mapped = False
+            else:
+                self.badmap += 1
+        if reg == 0x52:
+            lo, hi = hwaddr.SCREEN, hwaddr.SCREEN + 0x2000      # not-address: MMU slot 2
+            if v == SLOT2 and self.img is not None:
+                self.ns.images[self.img] = bytearray(m[lo:hi])
+                m[lo:hi] = self.screen
+                self.img = None
+            elif CPAGE <= v < CPAGE + 11 and self.img is None:  # not-address: 172 images, 16 a page
+                self.screen, self.img = bytes(m[lo:hi]), v
+                m[lo:hi] = self.ns.images.get(v) or bytes(0x2000)
             else:
                 self.badmap += 1
         hooklib.NextModel.nextreg(self, reg, v)
@@ -231,6 +333,12 @@ def return_point(kind, mem, R):
         return COMMIT + 3, sp0
     if kind == 's':
         return SHOT + 3, sp0
+    if kind == 'l':
+        return LIFE_SETUP, (sp0 - 2) & 0xFFFF
+    if kind == 'y':
+        return READY + 3, sp0
+    if kind == 'g':
+        return OVER_EXIT, sp0
     deep = 4 if kind == 'o' else 0             # the OR plotter pushed BC and HL before its CALL 0xA020
     a = (sp0 + deep) & 0xFFFF
     return mem[a] | mem[(a + 1) & 0xFFFF] << 8, (a + 2) & 0xFFFF
@@ -238,7 +346,7 @@ def return_point(kind, mem, R):
 
 def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0):
     """Run the original and the patched game from one state to the return point. kind 'p' masked plot, 'o' OR plot,
-    'b' ring-buffer plot, 's' shot, 'c' commit. -> (failures, original memory after, patched memory after, NextModel)."""
+    'b' ring-buffer plot, 's' shot, 'c' commit, 'l' new life, 'y' its ready screen, 'g' game over. -> (failures, original memory after, patched memory after, NextModel)."""
     from .simpool import machine
     f = []
     sp0 = R[12]
@@ -279,7 +387,7 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0):
         f.append(('registers differ', diff, [ro[k] for k in diff], [rp[k] for k in diff]))
     if nm.palw:
         f.append(('a palette write while playing (colours must be fixed)', nm.palw))
-    if nm.mapped or nm.badmap:
+    if nm.mapped or nm.badmap or nm.img is not None:
         f.append(('state page left mapped or a stray MMU 0 write', nm.mapped, nm.badmap))
     if sp0 - low[0] > MAX_CLEARANCE:
         f.append(('hook stack too deep', sp0 - low[0]))
@@ -397,7 +505,7 @@ def figure_rows(mem, kind, s):
 W48 = (1 << 48) - 1
 
 
-def figure_planes(rows, hdil=HDIL, diag=False):
+def figure_planes(rows, hdil=HDIL, diag=False, outline=True):
     """{(col, row): 1 line / 2 body / 3 outline} on the hook's 48 x 18 plane (figure row j at row j + 1, its pixel c at
     column 8 + c). Shape = graphic or inside the mask; outline = shape grown 1 pixel up, down, left and right (never
     diagonally), less the shape."""
@@ -418,7 +526,7 @@ def figure_planes(rows, hdil=HDIL, diag=False):
         o = (H[r] | up | dn) & ~S[r] & W48
         for c in range(48):
             bit = 1 << (47 - c)
-            if o & bit:
+            if outline and o & bit:
                 out[(c, r)] = 3
             elif G[r] & bit:
                 out[(c, r)] = 1
@@ -432,13 +540,13 @@ def figure_top(kind, y):
     return y - 256 if kind == 2 and y >= 192 else y
 
 
-def figure_pixels(mem, recs, pal=FIGPAL):
+def figure_pixels(mem, recs, pal=FIGPAL, outline=True):
     """{(x, line): RRRGGGBB} of the figures with their fixed kind colours, later records over earlier ones (the plot
     order)."""
     out = {}
     for kind, x, y, s in recs:
         top = figure_top(kind, y)
-        for (c, r), v in figure_planes(figure_rows(mem, kind, s)).items():
+        for (c, r), v in figure_planes(figure_rows(mem, kind, s), outline=outline).items():
             px, py = (x & 0xF8) + c - 8, top + r - 1
             if _in_view(px, py):
                 out[(px, py)] = pal[16 * kind + v]
@@ -496,12 +604,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     vis_cells = collections.Counter()
     hits = collections.Counter()
     st = {'frame': 0}
-    KIND = {PLOT: 'p', ORP: 'o', BPLOT: 'b', SHOT: 's', COMMIT: 'c'}
     car, pend = [], []
     kind_cols = collections.defaultdict(set)
-    fo = patch.syms.get('figpal', 0) - patch.syms.get('setup', 0)
-    if patch.stub_extra[fo:fo + len(FIGPAL)] != FIGPAL:
-        c['asm figpal differs from FIGPAL (the fixed colours)!'] += 1
 
     def fail(k, info=()):
         c[k + '!'] += 1
@@ -514,9 +618,13 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             return
         R = list(sim.registers)
         mem = flat64(sim.memory)
-        kind = KIND[pc]
+        kind = KINDS[pc]
         if collect and c['collected ' + kind] < collect:
             c['collected ' + kind] += 1
+            states.append((kind, R, bytes(mem), ns.copy(), list(pend) + list(recs)))
+        elif collect and kind == 'c' and not c['collected other images'] and _images(ns) and any(
+                k == 'c' and _images(n) and _images(n) - _images(ns) and _images(ns) - _images(n) for k, _r, _m, n, _x in states):
+            c['collected other images'] += 1        # for the eviction case: another set of figures
             states.append((kind, R, bytes(mem), ns.copy(), list(pend) + list(recs)))
         if kind in 'pobs':
             r = plot_record(kind, mem, R)
@@ -535,11 +643,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             c['visible colour cells a converted hook wrote (figure colour)'] += sq
             if sq:
                 fl.append(('an attribute square on or behind an item', sq))
-        if kind == 'c':
-            c['commits'] += 1
-            shown = pend + recs
+        if kind in 'cylg':
+            c['commits' if kind == 'c' else 'shows outside the play loop'] += 1
+            shown = pend + recs if kind == 'c' else list(recs) if kind == 'y' else []
             if not fl:
-                want, got = figure_pixels(oa, shown), sprite_pixels(ns)
+                want, got = figure_pixels(oa, shown, patch.pal, patch.outline), sprite_pixels(ns, patch.pal)
                 bad, n = _pix_diff(want, got)
                 cbad = sum(1 for k in want if k in got and want[k] != got[k])
                 c['sprite pixels compared'] += n
@@ -552,7 +660,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                     fl.append(('a sprite with a palette offset no shown figure kind has', sorted(sprite_offsets(ns))))
                 owner = {}
                 for r in shown:
-                    px = figure_pixels(oa, [r])
+                    px = figure_pixels(oa, [r], patch.pal, patch.outline)
                     owner.update(dict.fromkeys(px, r[0]))
                     vis_cells.update(set(((L >> 3) * 32 + (X >> 3)) for X, L in px))
                 for k, kd in owner.items():
@@ -560,7 +668,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                         kind_cols[kd].add(got[k])     # the colours the shown sprites give each kind, every moment
             fr['bytes'] += 128 * sum(1 for a in ns.attrs if a[3] & 0x80)
             del recs[:]
-            pend[:] = car
+            pend[:] = car if kind == 'c' else []
             del car[:]
         for k in fl:
             fail('%s: %s' % (kind, k[0] if isinstance(k, tuple) else k), k[1:] if isinstance(k, tuple) else ())
@@ -581,10 +689,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             c['jump into a patched instruction (%X)!' % a] += 1
     c['frames'] = fc
     c['visible colour cells checked'] = sum(vis_cells.values())
-    c['hooks never run'] = sum(1 for a in SITES_HOOK if not hits[a])
+    c['hooks never run'] = sum(1 for a in SITES_HOOK if not hits[a] and a != OVER)   # the game's end: a unit case
     for k, cols in kind_cols.items():
         c['colours of %s' % FIGNAMES[k]] = ' '.join('%02X' % v for v in sorted(cols))
-        if not cols <= set(FIGSET[k]):
+        if not cols <= set(patch.pal[16 * k + 1:16 * k + 4]):
             c["a figure kind's colour changes between moments (%s)!" % FIGNAMES[k]] += 1
     for k in 'pobsc':
         if ns.pace[k + '#']:
@@ -605,6 +713,44 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
 # ---- unit cases and broken builds ------------------------------------------------------------------------------------------
 
+def _images(ns):
+    """The image numbers of the records the next commit shows."""
+    st = ns.state
+    return {st[a + 6 * i + 5] for a, n in ((REC, st[V_N]), (PEND, st[V_NP])) for i in range(n)}
+
+
+def evict_case(patch, states, alt, Sim):
+    """Made up: figures A shown, then figures B with A's groups the oldest (B's images take one of A's groups), then A
+    again: the sprites are A's each time. -> failures, or None when the replay gave no two states with other images."""
+    cs = [s for s in states if s[0] == 'c' and _images(s[3])]
+    ab = next(((a, b) for a in cs for b in cs if _images(a[3]) - _images(b[3]) and _images(b[3]) - _images(a[3])), None)
+    if ab is None:
+        return None
+    a, b = ab
+    prev, bad = None, []
+    for step, (_k, R, mem, ns0, recs) in enumerate((a, b, a)):
+        ns = ns0.copy()
+        if prev is not None:
+            ns.state[META:TABLES_END], ns.images, ns.pattern = prev.state[META:TABLES_END], prev.images, prev.pattern
+            ns.state[USED:USED + 32] = bytes([(ns.state[V_SEQ] - 9) & 0xFF]) * 32
+            ns.state[V_OLD] = 0                     # no sprite on show: every group may go
+            for t in ns.attrs:
+                t[3] = 0
+        if step == 1:                               # B's images out of the sprite memory; A's group first in turn
+            gone = min(_images(a[3]) - _images(b[3]))
+            for i in _images(b[3]):
+                g = ns.state[GRPOF + i]
+                if g:
+                    ns.state[GRPOF + i], ns.state[OWNER + g - 1] = 0, 0xFF
+            ns.state[V_RR] = ns.state[GRPOF + gone] - 1
+        fl, oa, _pa, _nm = hook_event(patch, 'c', bytearray(mem), R, ns, alt, Sim)
+        bad += ['eviction step %d: %s' % (step, k[0] if isinstance(k, tuple) else k) for k in fl]
+        if not fl and _pix_diff(figure_pixels(oa, recs, patch.pal, patch.outline), sprite_pixels(ns, patch.pal))[0]:
+            bad.append('eviction step %d: sprite pixels differ from the figures' % step)
+        prev = ns
+    return bad
+
+
 def unit_tests(patch, states, neg=None):
     """Every collected state again at the four speeds (speed given back, registers, memory, pixels at commits)."""
     c = collections.Counter()
@@ -618,16 +764,34 @@ def unit_tests(patch, states, neg=None):
             ns = ns0.copy()
             fl, oa, pa, nm = hook_event(patch, kind, bytearray(mem), R, ns, alt, Sim, speed=speed)
             c['cases'] += 1
-            if kind == 'c' and not fl and _pix_diff(figure_pixels(oa, recs), sprite_pixels(ns))[0]:
+            if kind == 'c' and not fl and _pix_diff(figure_pixels(oa, recs, patch.pal, patch.outline), sprite_pixels(ns, patch.pal))[0]:
                 fl.append('sprite pixels differ from the figures')
             for k in fl:
                 c['%s at speed %d: %s!' % (kind, speed, k[0] if isinstance(k, tuple) else k)] += 1
+    for kind, R, mem, ns0, recs in [s for s in states if s[0] == 'c' and s[4]][:1]:     # made up: a life lost and the
+        for k2, pc in (('l', LIFE), ('g', OVER)):                                       # game over, figures on show
+            for first in (False, True):
+                ns, R2 = ns0.copy(), list(R)
+                if first:                                                               # the figures committed before it
+                    hook_event(patch, 'c', bytearray(mem), R, ns, alt, Sim)
+                R2[24] = pc
+                fl, _o, _p, _n = hook_event(patch, k2, bytearray(mem), R2, ns, alt, Sim)
+                c['cases off the play loop'] += 1
+                if any(a[3] & 0x80 for a in ns.attrs) or ns.state[V_N] or ns.state[V_NP] or ns.state[V_NC]:
+                    fl.append('a sprite or a record left')
+                for k in fl:
+                    c['%s: %s!' % (k2, k[0] if isinstance(k, tuple) else k)] += 1
+    ev = evict_case(patch, states, alt, Sim)
+    c['eviction cases'] = int(ev is not None)
+    for k in ['no two states with other images for the eviction case'] if ev is None else ev:
+        c[k + '!'] += 1
     return c
 
 
 NEGATIVES = ('sprites never shown', 'mask hole filled', 'speed left at 28 MHz', 'colour changes between moments',
              'attribute square left on an item', 'shots left on the attribute squares', 'diagonal outline pixel',
-             '2-px outline')
+             '2-px outline', 'evicted image still marked in its group',
+             'sprites left on show when a life ends')
 
 
 def _rom_with(patch, old, new, count=1):
@@ -656,14 +820,18 @@ def negative_patches(patch):
             code = _rom_with(patch, b'\x7E\x2F\x2C\xB6\x12', b'\x7E\x00\x2C\xB6\x12', 3)
         elif n == 'speed left at 28 MHz':
             code = _rom_with(patch, b'\xED\x92\x07', b'\x00\x00\x00', patch.rom_code.count(b'\xED\x92\x07'))
-        elif n == 'colour changes between moments':     # the palette offset flips with the commit parity
-            code = _rom_at(patch, 'colmix', b'\xE6\x00', b'\xE6\x40')
+        elif n == 'colour changes between moments':     # the palette offset flips every commit
+            code = _rom_at(patch, 'colmix', b'\xE6\x00', b'\xE6\x01')
         elif n == 'attribute square left on an item':   # the figure's cell takes a colour
             code = _rom_at(patch, 'negattr', b'\x3E\x00', b'\x3E\x01')
         elif n == 'shots left on the attribute squares':   # the shots are not recorded: they stay ULA pixels only
             code = _rom_at(patch, 'shot_rec', b'\xCD', b'\x00\x00\x00')
         elif n == 'diagonal outline pixel':             # rows above and below from the widened shape
             code = _rom_at(patch, 'vs_pg', b'\x16\x02', b'\x16\x03')
+        elif n == 'evicted image still marked in its group':
+            code = _rom_at(patch, 'evict', b'\x36\x00', b'\x00\x00')
+        elif n == 'sprites left on show when a life ends':
+            code = _rom_at(patch, 'sprites_off', b'\xAF', b'\xC9')
         else:                                           # 2 pixels left and right
             code = _rom_at(patch, 'hd_n', b'\x06\x01', b'\x06\x02')
         out.append((n, Patch(rom_code=code)))
@@ -727,7 +895,17 @@ def auto(a, z80, name, out, say):
     zt.convert(z80, spr, TAIL, True, quiet=True, patch=patch)
     bad2 = boot_check(spr, z80, patch)
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
-    ok = not bad and not bad2
+    off = os.path.join(out, name + '_nooutline.nex')
+    zt.convert(z80, off, TAIL, True, quiet=True, patch=Patch(outline=False))
+    b0, b1 = open(spr, 'rb').read(), open(off, 'rb').read()
+    ndiff = sum(1 for x, y in zip(b0, b1) if x != y) if len(b0) == len(b1) else -1
+    say('Toggle    : "%s" %s  %s  %s' % (figoutline.MENU, os.path.basename(off), md5(off),
+                                         'the base with 1 byte changed (the option byte)' if ndiff == 1 else
+                                         'NOT one byte from the base (%d)' % ndiff))
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
+        json.dump(dict(default=os.path.basename(spr), plain=os.path.basename(plain), colours={},
+                       toggles=figoutline.toggle(os.path.basename(off)), other=[]), f, indent=1)
+    ok = not bad and not bad2 and ndiff == 1
     outcomes = {}
     quick = getattr(a, 'quick', None)
     for r in list(a.rzx or []):
@@ -756,10 +934,16 @@ def auto(a, z80, name, out, say):
         uf = {k: v for k, v in u.items() if k.endswith('!')}
         ok = ok and not uf and u['cases'] > 0
         say('Unit      : %d cases (collected states x 4 speeds) -> %s' % (u['cases'], 'PASS' if not uf else 'FAIL %s' % uf))
+        co, _ = verify(_applied(Patch(outline=False), z80), r, stop=min(quick or 1500, 1500))
+        cf = {k: v for k, v in co.items() if k.endswith('!')}
+        ok = ok and not cf and co['commits'] > 0
+        say('No outline: %d frames, %d commits, %d sprite pixels -> %s' % (
+            co['frames'], co['commits'], co['sprite pixels compared'], 'IDENTICAL' if not cf else 'FAILED %s' % cf))
         for n, p in negative_patches(patch):
             _applied(p, z80)
             nc, _ = verify(p, r, stop=min(quick or 2000, 2000))
             k = sum(v for kk, v in nc.items() if kk.endswith('!'))
+            k += sum(v for kk, v in unit_tests(p, states).items() if kk.endswith('!'))
             got = bool(k) if nc['commits'] or nc['plots'] else None
             outcomes[n] = True if outcomes.get(n) or got else got if outcomes.get(n) is None else outcomes[n]
             say('Negative  : %s: %d failures -> %s' % (n, k, 'caught' if k else 'MISSED' if outcomes[n] is not None else 'never reached'))

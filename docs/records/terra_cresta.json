@@ -51,7 +51,7 @@
   ],
   "auto_record": false,
   "minutes": 6,
-  "note": "auto: the replay with registers (R left out, see the notes) and RAM at every hook run; the sprite layer against the plotted figures at every commit; visible colour cells; unit tests and 3 negative controls"
+  "note": "auto: the replay with registers (R left out, see the notes) and RAM at every hook run; the sprite layer against the plotted figures at every commit (shape inside the game's mask, 1-pixel outline up, down, left and right, one fixed colour set a figure kind, no palette or attribute write while playing); the no-outline build; unit tests (a life lost, the game's end, an evicted image) and 10 negative controls"
  },
  "outputs": {
   "plain": {
@@ -60,17 +60,17 @@
   },
   "sprites": {
    "file": "terra_cresta_sprites.nex",
-   "md5": "e45347952f9c49c899f67212b83f57c2"
+   "md5": "3cb2d20af554432eaf134aa43793c44a"
   }
  },
  "repro": [],
  "status": {
   "title": "Terra Cresta (128K)",
   "engine_col": "terra_cresta (terra_cresta.md)",
-  "build": "terra_cresta_sprites.nex (the ship and enemies as sprites over the copied screen)",
+  "build": "terra_cresta_sprites.nex (the ship, enemies, bullets and shots as sprites in fixed colours over the copied screen; gaps in the figures see-through)",
   "software": "Verified against the recording",
-  "hardware": "Not tested.",
-  "next": "A hardware round (the frame sync reads the floating bus, port 0xFF)."
+  "hardware": "Owner, real Next, 2026-12-22: \"Terra Cresta has the same sprite colour problems also -\". Fixed in the next build (one fixed colour a figure kind, the ship dark white; every enemy and shot a sprite; 1-pixel outline); not yet tested on hardware.",
+  "next": "The owner's hardware test of the fixed build (the frame sync reads the floating bus, port 0xFF); then B3 (whole-recording verify)."
  },
  "checks": [
   "asm2profile:terra_cresta"
@@ -80,7 +80,14 @@
    "application": "terra_cresta.figures",
    "id": "patch.display-atomic-switch",
    "revision": 3,
-   "target": "the plotters 0xA2FE and 0x9FC5 recorded; every figure shown as sprites in one burst at the frame's end (0x935D)",
+   "target": "the four figure plotters recorded; every figure shown as sprites in one burst at the frame's end (0x935A)",
+   "phases": []
+  },
+  {
+   "application": "terra_cresta.images",
+   "id": "optimise.pattern-cache",
+   "revision": 4,
+   "target": "figure images built once in Next RAM, 32 groups of four 4-bit patterns in the sprite memory",
    "phases": []
   }
  ],
@@ -109,9 +116,15 @@
    "scope": "the recording",
    "evidence": "games/terra_cresta.md#results",
    "status": "pass",
-   "build": "e4534795"
+   "build": "3cb2d20a"
   }
  ],
+ "built_from": {
+  "sources": "fed45e42d256b16f",
+  "outputs": {
+   "sprites": "3cb2d20af554432eaf134aa43793c44a"
+  }
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",
@@ -132,6 +145,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "3cb2d20af554432eaf134aa43793c44a",
+    "note": "every figure a sprite in one fixed colour a kind (the ship dark white), 1-pixel outline, gaps see-through, sprites off outside play; figure kinds paintable"
    }
   ]
  }

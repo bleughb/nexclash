@@ -99,8 +99,8 @@
   {
    "name": "local.shot.call",
    "addr": "0xA4CF",
-   "bytes": "cd88a7",
-   "mask": "ffffff",
+   "bytes": "cd88a708e607",
+   "mask": "ffffffffffff",
    "note": "the shot plotter 0xA4B5 (list 0x8D4E, three lines of a 2-byte pre-shifted pair OR'd onto the shown screen): CALL 0xA788 with E = x, D = y. Patched: JP to e_shot (records the shot, CALLs 0xA788 itself, back at 0xA4D2)"
   },
   {
@@ -114,6 +114,39 @@
    "kind": "value",
    "value": "0x8CBE",
    "note": "the shot's (left, right) byte pairs by x AND 7 (0xA4D5 ADD A,190)"
+  },
+  {
+   "name": "local.life.call",
+   "addr": "0x9317",
+   "bytes": "cdaf93cd36aa",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x93AF / CALL 0xAA36: a new game or life sets itself up (reached from 0x9312 and from the death exit's JP NZ at 0x93A9). Patched: CALL e_life (hides every sprite, then 0x93AF)"
+  },
+  {
+   "name": "local.life.setup",
+   "kind": "value",
+   "value": "0x93AF",
+   "note": "the new life's setup: clears its variables, redraws the view and the ship, shows WINGER READY"
+  },
+  {
+   "name": "local.over.jump",
+   "addr": "0x93AC",
+   "bytes": "c3eda72182ff",
+   "mask": "ffffffffffff",
+   "note": "JP 0xA7ED after the last life: the game is over. Patched: JP e_over (hides every sprite, then 0xA7ED)"
+  },
+  {
+   "name": "local.over.exit",
+   "kind": "value",
+   "value": "0xA7ED",
+   "note": "where the game goes when it is over (a RET in this dump)"
+  },
+  {
+   "name": "local.ready.shown",
+   "addr": "0x94C5",
+   "bytes": "210e00011d16",
+   "mask": "ffffffffffff",
+   "note": "LD HL,14 / LD BC,0x161D: just after the setup's view copy (0x94BD), its ship (0x94C0) and one HALT, before the WINGER READY text. Patched: JP e_ready (shows the ship as a sprite, then LD HL,14)"
   },
   {
    "name": "local.frame.commit",

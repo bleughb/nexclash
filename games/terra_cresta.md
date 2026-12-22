@@ -1,19 +1,19 @@
 # Terra Cresta (128K, vertical scrolling shoot-em-up, Imagine 1986)
 
-Techniques: `patch.display-atomic-switch`
+Techniques: `patch.display-atomic-switch`, `optimise.pattern-cache`
 
 ## Next session
-Stage: B2 open, look attempt 1 of 2 used (2026-12-21). Stopped 2026-12-22 without spending attempt 2: the local look of the current builds still fails items c and g on the game-flow shift (see Open); it needs the look to start its other-phase runs on bitmap disagreement (a toolkit change) or hooks that cost no time before the sound loop. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
+Stage: beta 1.1 (2026-12-22), after the owner's hardware result (Hardware, Colours below): the ship, every enemy, bullet and shot a sprite in one fixed colour a kind, a 1-pixel outline, holes see-through, a pattern cache. Owed: the owner's hardware test of this build; B3 (optional). Start with: `python tools/runner.py -d FOLDER next`.
 
 ## Build (B1)
 - Engine nexclash/terra_cresta.py, hooks asm/terra_cresta_hooks.asm (alt ROM image 1 at 0x2800, state page 21 at slot 0 inside a hook), sites docs/sites/terra_cresta.json (`"register": true`).
-- Hooks: e_plot (JP at 0xA2FE, records type/x/y/stream, then the displaced LD A,(HL) / OR A / RET M), e_orp (JP at 0x9FCA after CALL 0xA020, records drawn OR figures, then LD A,D / AND 254), e_commit (JP at 0x935A: CALLs the side bar 0xA9AD from the original SP, then shows the records as 16 x 16 8-bit sprites and JPs to 0x935D's EI).
-- Sprite look: masked figures solid inside the mask (graphic pixels in the ink + bright of the view cell at the figure's middle, the mask's hole and any hole the figure's own pixels enclose in that cell's paper; sprites clipped to the view, columns 14-29, rows 0-22); OR figures solid over each line's span from the first to the last ink pixel. Later records on top (the plot order). Patterns double-buffered by commit parity (slots 0-31 / 32-63).
-- R: CMP leaves R out (PLAYBOOK 6 exception). Evidence: every hook site runs inside 0x932C DI .. 0x935D EI, and LD R,A at 0x935F rewrites R before the game's only R read (LD A,R at 0xA94F, reached from 0x9329 CALL 0xA91F in the next frame). Replay treatment: the verifier compares every other register; the R a hook leaves never reaches a read.
-- Quick window 4,293 frames: verify IDENTICAL (5,559 plots, 2,002 commits, 377,868 sprite pixels, at most 9 sprites), unit 36 cases PASS, negatives 3 of 3 caught, both boot checks OK, hook span clean.
-- Pace risk (B2): hook cost per TV frame mean 7,279 T, worst 31,983 T (commit ~11,600 T: 256 pattern bytes a tile, no cache). The game frame takes two TV frames, so the worst frames may slip a third: measure at B2; a pattern cache (card optimise.pattern-cache) is the first fix.
+- Recorders (type, place, stream, image number; then the displaced instructions): e_plot (0xA2FE: the ship and its parts), e_orp (0x9FCA: the enemy bullets), e_bplot (0xA07C, the ring-buffer plotter: every enemy), e_shot (0xA4CF: the player's shots). The enemies 0x9200 and 0x9214 are drawn after the view copy, so their records wait one commit, to show with the copy that shows them.
+- e_commit (JP at 0x935A): CALLs the side bar 0xA9AD from the original SP, then shows every record as 4-bit 16 x 16 sprites in the plot order (later in front), clipped to the view (columns 14-29, rows 0-22).
+- Outside the play loop no commit runs: e_life (the CALL 0x93AF at 0x9317, a new life or game) and e_over (0x93AC, the game's end) hide every sprite, e_ready (0x94C5) shows the ship on the `WINGER READY` screen. Found from the pictures: the old enemies stayed on that screen.
+- Pattern cache (card optimise.pattern-cache): an image = a kind's type and pre-shift (172 at most). Built once on first use into Next pages 40-50, copied into one of 32 groups of four 4-bit patterns when needed (OUTINB), never into a group on show. Commit 77,557 T to 3,319 T a call (3.5 MHz T, 1,500 frames). The game never changes a figure's graphics: 548,014 plots over the whole recording, 124 images, each the same bytes every time.
+- R: CMP leaves R out (PLAYBOOK 6 exception). Evidence: every play-loop hook runs inside 0x932C DI .. 0x935D EI, and LD R,A at 0x935F rewrites R before the game's only R read (LD A,R at 0xA94F, reached from 0x9329 CALL 0xA91F in the next frame).
 - Untouched (scan, whole recording, 86,093 frames): tail 0x6208-0x6287 and ROM 0x2000-0x3FFF never read or written; lowest SP 0x63C3.
-- Plain build: the music reads ROM 0x0F18.. as noise data; the ROM path check reports 39 ROM bytes NextZXOS may hold differently (report only; the sprite build carries Sinclair's ROM 1 as its alt ROM).
+- Plain build: the music reads ROM 0x0F18.. as noise data; the ROM path check reports 40 ROM bytes NextZXOS may hold differently (report only; both builds carry Sinclair's ROM 1 as their alt ROM).
 
 ## Snapshot and start (0b)
 128K (ROM 1, bank 0 at C000, screen 5 on show); PC 65535 (0xFFFF, the IM 2 jump); IM 2, DI, I = 0xFD (vector 0xFDFF -> 0xFFF4 -> handler 0x822C); SP 0x63C7; border 0. Plain: terra_cresta.nex: tail at 0x6208 (128 bytes no instruction read or wrote), 0x5B00-0x5BFF kept (the game reads 125 bytes there); simulated boot: not run (128K: the engine brings its own boot check).
@@ -48,34 +48,43 @@ Stage: B2 open, look attempt 1 of 2 used (2026-12-21). Stopped 2026-12-22 withou
   - 0xA9AD: the animated side bar at 0x48A4 (HUD, outside the view).
   - Frame order (0x9330-0x935A): copy, 0x9FB4, 0xADD8, 0xB118, 0xA421, 0xA497, 0x9A9E, 0xA2A3, 0x9BD4 (view attributes), ..., 0xA9AD, then EI and LD R,A at 0x935F: one game frame every two TV frames (7,593 interrupts in 15,001 frames).
 - Chosen: patch.display-atomic-switch (hook.updates_visible_image true: the figures are drawn on the shown screen after the 0x9ABA copy, so a sprite list built at each 0xA2FE / 0x9FC5 entry is shown in one burst at the end of the frame's drawing, 0x935D, never half-done). Rejected: patch.ink-rectangle-sprites (render.paints_figure_attributes false: no plotter writes 0x5800-0x5AFF; 0x9BD4 colours the view by section), patch.xor-shadow (render.composition.xor false: the plotters AND/OR or OR, no XOR).
-- Design: the game's memory and screen stay the original's; sprites lie on the figures' own pixels (solid inside the 0xA2FE mask, the OR figures' own ink box), committed at 0x935D; the shots of 0xA4B5 stay on the ULA (effects: standing answer); HUD and side bar on the ULA. The game writes R at 0x935F (LD R,A) and reads it at 0xA94F: hooks keep R.
-- Blitter evaluation: CPU: mean 313, worst 1,280 sprite pattern bytes a frame (quick window 2,000 frames: 856 commits, at most 5 sprites) in blocks of 256 (one 16 x 16 8-bit tile, OUT (0x5B) a byte), each byte expanded by the CPU from the figure's mask and graphic bits; the blitter copies and fills but does not expand bits, so this is below the crossover (lessons blitter-tiny-copies-cpu, blitter-hardware-benchmark); the empty right quarter of a figure's second tile (64 bytes) could be a DMA zero fill (lesson dma-zero-fill-empty-quadrants), under 1,000 T a frame: not worth a DMA path and its core 3.03.00 gate. The view copy 0x9ABA (52,421 T) is the game's own frame timing and stays as the original. No DMA job, so no DDMA review is open.
-- Default 1: met: every figure the masked plotter 0xA2FE (player 0xADFB, records 0xAE1F) and the OR plotter 0x9FC5 (0x9FB4) draws becomes 16 x 16 sprites on its own pixels, solid inside the mask (the mask's hole and enclosed holes in the view cell's paper: the original's mask clears a paper surround, kept); verify compares every sprite pixel with the plotted figure at each commit (141,590 pixels in 2,000 frames, 0 differ). The small shots of 0xA4B5 stay on the ULA (standing answer: effects).
+- Design: the game's memory and screen stay the original's; sprites lie on the figures' own pixels, shown at 0x935A; the ground objects of 0xA2B3, HUD and side bar on the ULA (scenery).
+- Blitter evaluation: CPU: mean 778, worst 4,224 sprite pattern bytes on show a frame, but an image is built once (planes and outline by the CPU) and only a cache miss copies it (128 bytes a tile, OUTINB); below the crossover (lessons blitter-tiny-copies-cpu, blitter-hardware-benchmark), no DMA path and its core 3.03.00 gate. The view copy 0x9ABA (52,421 T) is the game's own frame timing and stays.
+- Default 1: met: every figure of the masked plotter 0xA2FE (ship), the ring-buffer plotter 0xA07C (enemies), the OR plotter 0x9FC5 (bullets) and the shot plotter 0xA4B5 is a sprite set, solid inside the game's own mask; verify compares every sprite pixel with the plotted figures at each commit.
 - Default 2: met: the view copy, ground objects (0xA2B3), the side bar (0xA9AD), HUD and text stay on the ULA: the screen bytes stay the original's (verify: memory identical at every hook run).
 - Default 3: met: depth follows the plot order: records are shown in the order the plotters drew them, a later record in front (sprite index order).
-- Default 4: met: one colour a figure, the ink + bright of the screen cell under the figure's top left (the view section's colour pair, 0x9BD4), as the original shows the figure.
-- Default 5: not covered: the recording never leaves play (one game from frame 90, menu key 1, then a commit every 2 frames to frame 86,090: no gap over 10 frames, no death exit 0x939C, no game over 0x93AC), so menus, pause and windows were never shown with sprites; sprites are only made at the frame's commit inside the play loop.
+- Default 4: met: one fixed colour a figure kind, set once in the sprite palette (Colours): the ship dark white, enemies and bullets bright yellow, shots black, every outline dark white; verify: the shown colours per kind over the run; negatives 'colour changes between moments', 'attribute square left on an item', 'diagonal outline pixel', '2-px outline' caught.
+- Default 5: met: a new life and the game's end hide every sprite (hook label sprites_off, called by e_life and e_over), the ready screen shows only its ship (e_ready); unit cases with figures on show; negative 'sprites left on show when a life ends' caught. The recording never loses a life, so the death itself is proven by the unit cases and the simulator's run.
 - Pace start: 50-56:1
-- Pace keys: O,M
+- Pace keys: M
 - Pace pass: 0x9330
-- Look moment 1: same room, the river start (cyan water, the shore at the top); the ship at the bottom left is one solid sprite in its own colour, nothing left behind, HUD and side panel unchanged.
-- Look moment 2: same room, the yellow crater field with the river below; the ship and the two round ground targets match, an enemy shot a few pixels off from the game-flow shift (no fault); every figure solid, colours clear, nothing left behind.
-- Look moment 3: same room, WINGER READY after a life lost (LI shows two on both sides); the build is taken 90 frames earlier in the same pause (same pass count), so its fading explosion and shots are still on show: solid, in the original's colours; the explosion's rays left of the view show only because the look draws sprites without the hardware clip window (NR 0x19 clips them at x 112).
-- Look moment 4: same room, the shore with craters above the river; the ship solid at the bottom left, the front figure in front, nothing left behind, HUD and scenery unchanged.
-- Colours: each figure type its most common on-screen colour (the view section's ink, standing answer), measured at B1.
+- Look moment 1: same place, the river start; the ship at its start place is one solid sprite, dark white with its own black lines and a 1-pixel dark white outline; nothing left behind
+- Look moment 2: same place, the yellow crater field above the shore; the ship stands out on the black shore, where the original's black ship can hardly be seen; two enemy bullets yellow inside a thin outline, a few pixels off the original's from the game-flow shift; no square of another colour round any figure
+- Look moment 3: WINGER READY after a life lost: the text and one ship, as the original; no enemy of the old life left on show (the build before this fix kept them there)
+- Look moment 4: same place, the shore at the top; the ship solid in the same dark white as at the other moments; nothing left behind
+- Player colour: dark white
+- Figure outline: mask: the game's own mask (0xA2FE, 0xA07C streams), the other plotters' ink: 1 pixel up, down, left, right, dark white; on by default, the NXC option `No figure outlines` gives the build without it
 - Design asks: effects
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
-- Speed revisit: 2026-12-21, pace 0.99 (emulator; unrounded 0.9923, worst window +7.47% at updates 521-540) is below 1.00 of the original: it passes the 0.95 minimum, but the hooks are to be made faster when next open
-- Look: agent-judged 2026-12-21, checklist a-g passed (a, b, c, d, e, f, g); 4 moments, pace 0.99 (emulator); defer-to-owner (the owner may overturn it)
-- Look owed: 2026-12-21, B2 passed on the agent-judged look (4 moments, pace 0.99 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, <their words>` line clears it
 
 ## Pace
-- B2 quick window (2,000 frames, final hooks): hook T a call plot 771 (259 over the original's), OR plot 1,086 (291 over), commit 16,917 (16,327 over: the enclosed-hole fill); calls a frame worst: plot 5, OR plot 3, commit 1; extra T a TV frame mean 7,653, worst 35,190 (of 70,908); emulator pace of the earlier build (no hole fill) 0.9999; pattern bytes a frame mean 313, worst 1,280. Hooks at 28 MHz.
-- Start keys: the menu key 1 (keyboard: Q A O P move, M fires: held M calls the shot routine 0xA4B5, N does not) at frames 50-56 starts the game from the title tune (key 2 is Kempston, the same flow); 0x9330 (the frame's view copy call) first runs at frame 251, only in play; the dry run counts 204 passes in the 600 frames after the keys, original and build alike.
+- B2 quick window (1,500 frames): hook T a call over the original's: ship plot 262, bullet 301, enemy 304, shot 292, commit 2,728 (before the pattern cache 76,966); mean 2,438 T a TV frame of 70,908, worst 29,449 (a new wave's images built).
+- Start keys: the menu key 1 (keyboard: Q A O P move, M fires: held M calls the shot routine 0xA4B5, N does not) at frames 50-56 starts the game from the title tune (key 2 is Kempston, the same flow); `Pace keys: M` (fire) keeps the ship at its start place, clear of the view's edge, where the clip window cuts its outline; 0x9330 (the frame's view copy call) first runs at frame 251, only in play; the dry run counts 204 passes in the 600 frames after the keys, original and build alike.
 - Frame sync: 0xADCD waits on the floating bus (IN A,(255) until a value below 63: the display's first attribute fetch) every game frame. The toolkit's simulator answers port 0xFF with 0xFF and spins there for ever; the B2 dry run, look and divergence ran with a local floating-bus model (a value below 63 in the display's fetch slots). Risk only (no substitute wait in the build): the Next must give the floating bus on port 0xFF in this machine timing, or the game stops at its first frame.
 
+## Hardware
+- 2026-12-22, owner, after playing the beta 1.0 on a real Next (shown_on hardware): "Terra Cresta has the same sprite colour problems also -". A hardware result, not a look line.
+- Why: 1.0 took each figure's ink and paper from the screen cell under it, so a figure changed colour with the ground it crossed; the enemies and shots were not sprites at all (black pixels in the ground's colours).
+
+## Colours (2026-12-22, owner's rule after the hardware test)
+- The original draws every figure as black lines over the ground's paper (0x70 yellow, 0x68 cyan, 0x38 white by section). The sprites keep the black lines (the graphic's own pixels) and fill the body, inside the game's own mask, with one fixed colour: the ship dark white (0xB6), enemies and bullets bright yellow (0xFC, the paper most of them are drawn over: 106,974 of 163,623 enemy plots), the shots black lines only (their most common ink). Holes of the mask stay see-through.
+- Outline: dark white (0xB6), 1 pixel, only up, down, left and right of the shape, on every figure: it parts the yellow enemies from the yellow ground and the black shots from the black shore.
+- Where to change them: asm figpal (setup) and nexclash/terra_cresta.py FIGPAL together.
+- Painting: `python nexclash.py recolour` with a colours json gives a kind (ship, bullets, enemies, shots) another fixed colour: it rewrites the palette in the loader stub's bank only. Not built: several colours inside one figure (the place for it is the image cache: a painted image written over a built one). Scenery: the screen's colour cells (scenerypaint.ula_map).
+- Attribute squares: no figure routine writes an attribute; the hooks write none (verify, every event).
+
 ## Results
-- Verify (B2, quick 2,000 frames, final hooks): IDENTICAL: 1,591 plots, 856 commits, 141,590 sprite pixels compared, at most 5 sprites; visible colour cells 6,281 checked, 0 hold a figure colour, the original 0 (no figure routine writes an attribute); unit 36 cases PASS; negative controls 3 of 3 caught.
+- Verify (B2, 1,500 frames): IDENTICAL: 3,748 plots, 606 commits, 512,533 sprite pixels compared, at most 33 sprites; visible colour cells 22,675 checked, 0 hold a figure colour; the no-outline build IDENTICAL; unit 72 cases PASS (a life lost and the game over with figures on show, an evicted image); negative controls 10 of 10 caught.
 
 ## Lessons
 - [none: A0 ran the standard survey only] failed: nothing failed this stage
@@ -97,6 +106,11 @@ Stage: B2 open, look attempt 1 of 2 used (2026-12-21). Stopped 2026-12-22 withou
 - [deferred Open: reconsider when the bulk look starts its other-phase runs on bitmap disagreement] failed: start `50-56:2` alone did not line the moments up; a per-frame trace (passes of 0x9330, calls of 0xA761, seed 0xFFB6-0xFFB8, plain against sprite build, 1,357 frames) shows the same game frames (430 passes each) and the same random sequence, the sprite build 3 steps behind from the first game frame and 3 to 10 steps a frame fewer in every frame with a sound playing (0x8E42 not 0): its hooks add time before the sound loop, they free none; a pace window padded to the original's time cannot give that time back (hooks only add), so only hooks with no time before the loop (commit and plots moved before the next frame's floating-bus wait) would keep the numbers, a redesign
 - [local: find the fire key by the routine it calls] worked: the menu's keyboard choice lists Q A O P N M; held O+M called the shot routine 0xA4B5 19 times in 700 frames, O+N and O alone none, so `Pace keys: O,M` (keyboard, start key 1) replaced Kempston 2
 - [local: the bulk look's other-phase runs on bitmap disagreement (toolkit, 2026-12-22)] worked: with it the local look passed a-g on the same builds at start 50-56 (keyboard and Kempston); start 50-55 still failed c at one moment from an enemy shot a few pixels off (game flow, not the sprites)
+- [kb lesson.cell-sampled-colours-flicker] failed then worked (B2 redo, hardware): colours taken from the cell under each figure changed as the ground's colour sections passed; one palette row a figure kind, written once at the start, cannot change (the verify fails on any palette write while playing)
+- [card optimise.pattern-cache §Measurements] failed then worked (B2 redo): building every figure's outline and planes at each commit cost 77,557 T (a whole TV frame more); each image built once into Next RAM and kept in 32 sprite pattern groups took the commit to 3,319 T
+- [kb lesson.disable-layers-on-nonplay-screens] failed then worked (B2 redo): the sprites are committed by the play loop only, so the last enemies stayed on the WINGER READY screen after a life lost; the recording never loses a life, only the pictures showed it; the life's setup, the ready screen and the game's end have their own hooks and made-up unit cases
+- [local: every plotter, not the busiest] failed: 1.0 converted 2 of 4 figure plotters; the enemies (ring buffer) and the shots stayed black on the ground's colours
+
 ## Open
 - asm2profile block keys for game names with an underscore (see the Lessons line): a toolkit change, not this game's.
 - Game-flow shift (B2): the random numbers 0xA761 step in the R-flag sound loop 0xA93E once a cycle until the interrupt, so any change in the hooks' time changes the game (look items c and g failed locally at moments 2 and 4 for that reason only). Ways out: hooks that exit at the original routine's time (patch.pace-limiter), or a look that also starts its other-phase runs on bitmap disagreement. Settle before spending look attempt 2. Trace 2026-12-22: the hooks ADD time (commit and plots before the loop), the random sequence is the same, offset by the steps lost in sound frames; padding cannot remove time, so the first way out is a redesign (no hook time before the next frame's floating-bus wait), the second a toolkit change. The look change landed (2026-12-22): the local look passes a-g; the shift itself stays (enemy shots differ from the original after a few seconds of play).
@@ -104,12 +118,13 @@ Stage: B2 open, look attempt 1 of 2 used (2026-12-21). Stopped 2026-12-22 withou
 
 ## Friction
 - reuse: [local: B1 read four Rex functions (Patch, auto, verify, hook_event) as the model, the closest 128K alt-ROM engine]
-- retries: [local: B2 look attempt 1 lost to an empty alt ROM in the plain build]
+- retries: [local: B2 look attempt 1 lost to an empty alt ROM in the plain build; none at the redo]
 - environment: [local: SkoolKit 128K Memory lacks slices for the survey: a preload outside the checkout gave it a slice path; B2 added a floating-bus model to it]
 - hand-rolled: [none: no command done by hand]
 - scratch: [local: B2 look, divergence and screen-diff scripts outside the checkout, called bulkmode.capture and judge_items directly]
 
 ## Technique use
+- optimise.pattern-cache: helped (B2 redo): images in Next RAM behind 32 sprite pattern groups; commit 77,557 T to 3,319 T
 - patch.display-atomic-switch: used (records at the plotters, one sprite burst at the frame's end, double-buffered patterns)
 
 ## Lesson use
@@ -119,3 +134,4 @@ Stage: B2 open, look attempt 1 of 2 used (2026-12-21). Stopped 2026-12-22 withou
 - 2026-12-21 stage 0 (intake: survey, gate, notes).
 - 2026-12-21 stage B1 (sites, hooks, engine; quick verify IDENTICAL, boot OK).
 - 2026-12-22 stage B2 (bulk B2: emulator pace 0.9923 worst, look a-g agent-judged after #725): about 3.5 h, survey skipped: B2 used the A0 survey.
+- 2026-12-22 B2 redone after the owner's hardware result: every figure plotter converted, fixed colours, 1-pixel outline, holes see-through, pattern cache, sprites off outside the play loop, painting by figure kind; main (#758-#778) merged.
