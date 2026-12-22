@@ -32,6 +32,12 @@
    "text": "A game whose cycle already runs past its 5-frame wait (busy 357722 T a pass against 349440) loses passes to any added hook time: solid planes took Z-held pace from 291 to 290 of 293; skipping empty pattern bytes did not move it.",
    "quote": "the cycle already runs past its 5-frame wait",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/mad_mix_game.md",
+   "text": "Mad Mix Game: hook time given back by a wait measured in the simulator still came 60 T and 100 T a figure late in the emulator (contended stack and variables, memory waits at 28 MHz); cycle logs at five addresses in both builds, update by update, gave the correction.",
+   "quote": "still came 60 T and 100 T a figure late in the emulator",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

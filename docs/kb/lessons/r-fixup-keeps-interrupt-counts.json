@@ -9,6 +9,12 @@
    "text": "Absolute R sets at the exits of hooks 0xA56F and 0xA615: 56 of 77 unit cases with the game's IM 2 interrupt inside the copy failed on R against the original; a second vector that keeps the routine's count passes 77 of 77.",
    "quote": "56 of 77 unit cases with the game's interrupt inside the screen copies failed on R against the original",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/mad_mix_game.md",
+   "text": "Where the routine has a DI of its own, the hook goes behind it: no interrupt can fall inside, an absolute set is exact, and every refused call is already gone. Equal R at every queued figure of the replay.",
+   "quote": "the hook moved behind the routine's own DI, where every refused call is already gone",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
