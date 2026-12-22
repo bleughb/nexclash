@@ -138,7 +138,7 @@
     "paint-required",
     "outline-default-on"
    ],
-   "build": "9abf7b4d977be54b789f8837ca0b6bdc",
+   "build": "d0e8756e3bbdb8993a482dc2e68218e5",
    "date": "2026-12-23",
    "not_met": {
     "items-no-attr-squares": "declared: `- Attribute squares: kept`"
@@ -166,6 +166,21 @@
     "note": "not recorded",
     "builds": {
      "nooutline": "0b920847e8186c7246b6ccf76c5f0297"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "d0e8756e3bbdb8993a482dc2e68218e5",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "nooutline": "f67746e512f810585bbbb0fd1711a501"
     },
     "mark": "beta",
     "earned": "2026-12-23",
