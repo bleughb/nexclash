@@ -1363,7 +1363,8 @@ def _player_colour_answered(ctx, ans):
     sheet = playersheet.offered(os.path.join(ctx['rundir'], 'design'))
     pick, odd = playercolour.asked(ans, sheet), playercolour.unclear(ans, sheet)
     if odd:
-        raise Need('the answer\'s words on the player\'s colour ("%s") name no one colour: ask which' % odd)
+        raise Need('the answer\'s words on the player\'s colour ("%s") name no one colour, or may mean one of the numbered '
+                   'defaults: ask which is meant (`player colour 3` is the sheet\'s number 3, `change 3` is default 3)' % odd)
     got = playercolour.setting(_notes(ctx) or '')[0]
     if pick and playercolour.wanted(got) != pick:
         raise Need('the answer picks %s for the player: write `%s chosen ink %d, bright %d: <who>, YYYY-MM-DD, "<their words>"` in the Patch plan'
@@ -7040,7 +7041,8 @@ def selfcheck_path():
         chosen_ = '- Player colour: chosen ink 6, bright 1: the maker, 2026-12-14, "player bright yellow"\n'
         for said_, line_, ok_ in (('defaults', '- Player colour: dark white\n', True), ('defaults, player bright yellow', chosen_, True),
                                   ('defaults, player bright yellow', '- Player colour: dark white\n', False), ('defaults', chosen_, False),
-                                  ('defaults, player red or yellow', '- Player colour: dark white\n', False)):
+                                  ('defaults, player red or yellow', '- Player colour: dark white\n', False), ('3', '- Player colour: dark white\n', False),
+                                  ('defaults, change 3 to one colour per type', '- Player colour: dark white\n', True)):
             with open(os.path.join(t, 'games', 'zed.md'), 'w') as f:
                 f.write('# Zed\n\n## Patch plan (STANDARD 4-5)\n%s- Approved: 2026-12-14, %s\n' % (line_, said_))
             want((need(_a1_approved) is None) == ok_, 'A1: the answer "%s" with `%s`: %s' % (said_, line_.strip(), need(_a1_approved)))
