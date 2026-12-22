@@ -36,7 +36,7 @@ PLAIN, MIRROR, SMALL, SMALLM = (S(n) for n in ('plotter.entry', 'local.plotter.m
 PAGE8K = 8192                   # not-address
 ROM_ORG, WINDOW, SETUP_ORG = 0x3880, 0xA000, 0xD000     # not-address: the alt ROM hooks, slot 5, the loader stub's setup
 ALT_PAGE, HPAGE, PATPAGE, SLOT5 = 24, 25, 22, 5         # 8K pages: alt ROM image, hook page, patterns; the game's slot 5
-BIGT, INFO, SMALLT, PAYBIG, PAYSML = 0x500, 0x600, 0x740, 0x800, 0xC00                # not-address: the hook page's tables
+BIGT, INFO, SMALLT, PAYBIG, PAYSML = 0x500, 0x600, 0x740, 0x800, 0xC40                # not-address: the hook page's tables
 STACK_SPAN = 64                 # not-address: bytes under the stack top that hold dead return addresses at a pass
 # site: (hook, first byte of the patched instruction, wide picture, mirrored)
 DRAWS = {S('local.player.mirrored'): ('e_mirror', 0xC2, True, True), S('local.player.plain'): ('e_plain', 0xC3, True, False),
@@ -205,6 +205,13 @@ def columns(w):
     return 1 if w + 2 <= 16 else 2
 
 
+BIG2, SMALL1, CANX = 11, 4, 0     # steps: a figure of two columns, each line of the 8-pixel list searched, the can
+
+
+def extra(line, k):
+    return SMALL1 * line + (CANX if k[0] == 'CAN' else 0)
+
+
 def make(m, cmap=None, outline=True, notes=None):
     """-> (16K of patterns, {offset in the hook page: table bytes}, {key: first pattern})"""
     pics = pictures(m)
@@ -219,10 +226,10 @@ def make(m, cmap=None, outline=True, notes=None):
         if k[0] == 'CAN' and k[1]:
             pass                                # its patterns follow the empty can's
         elif k[0] in ('SMALL', 'CAN'):
-            small += a.to_bytes(2, 'little') + bytes([n, h, w, 0, 0, 0])
+            small += a.to_bytes(2, 'little') + bytes([n, h, w, 0, 0, extra(len(small) // 8, k)])
         else:
             big[k[1]] = len(info) // 8
-            info += bytes([n, columns(cw), h, cw, x0, w - x0 - cw, 0, 0])
+            info += bytes([n, columns(cw), h, cw, x0, w - x0 - cw, BIG2 * (columns(cw) - 1), 0])
     if len(pats) > 2 * PAGE8K or len(info) > SMALLT - INFO:
         raise ValueError('too many pictures')
     return pats + bytes(2 * PAGE8K - len(pats)), {BIGT: bytes(big), INFO: bytes(info), SMALLT: bytes(small) + bytes(2)}, first
@@ -230,17 +237,10 @@ def make(m, cmap=None, outline=True, notes=None):
 
 # the four plotters: (entry, bytes to its row loop, wide)
 PLOTTERS = ((PLAIN, 0x17, True), (MIRROR, 0x17, True), (SMALL, 0x14, False), (SMALLM, 0x14, False))
-WAIT = 6 * 13 / 8.0             # T of one step of the hooks' wait (six DJNZ at 28 MHz)
-TOPPAY = 79                    # not-address: as in the hooks: the steps the player's draw leaves out for the loop top's hook
-HOOK_T = (760, 760, 760, 760)   # not-address: T a draw's hook takes beyond the jump it replaces, measured (verify's `T more a call`)
+STEP = 26 / 8.0                 # T of one step of the hooks' wait (at 28 MHz)
+MARGIN = 900                    # not-address: T a wide figure's draw can pay back for the other hooks of the pass
+HOOK_T = (682, 688, 621, 621)   # not-address: T a draw's hook takes, the least; the rest is counted (corrections())
 _rows = {}
-
-
-def wait(t):
-    n = max(0, round(t / WAIT))
-    if n > 254:
-        raise ValueError('a wait of %d steps' % n)
-    return n
 
 
 def row_times(m):
@@ -286,10 +286,10 @@ def pay_tables(m):
         for w in range(1, 17 if wide else 9):
             for x in range(8):
                 t0, n0, tr, nr = t[entry, w, x]
-                need = cost + (TOPPAY * WAIT if wide else 0)
-                k = max(0, -int(-(need - t0) // tr))
-                tab += bytes([k, wait(t0 + k * tr - cost), (n0 + k * nr) & 127])
-        tab += bytes([0, 0, t[entry, 8, 0][1] & 127])
+                k = max(0, -int(-(cost + (MARGIN if wide else 0) - t0) // tr))
+                tab += bytes([k]) + round((t0 + k * tr - cost) / STEP).to_bytes(2, 'little') + bytes([(n0 + k * nr) & 127])
+        t0, n0 = t[entry, 8, 0][:2]
+        tab += bytes([0]) + (round((t0 - cost) / STEP) & 0xFFFF).to_bytes(2, 'little') + bytes([n0 & 127])
         both[PAYBIG if wide else PAYSML] += bytes(tab)
     return both
 

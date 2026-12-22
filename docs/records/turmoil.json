@@ -59,7 +59,7 @@
   },
   "sprites": {
    "file": "turmoil_sprites.nex",
-   "md5": "0fc06eeff7ddc0c21081c493660fc47c"
+   "md5": "db5a559bc4ec794a3f8e5b516f7d49cf"
   }
  },
  "repro": [],
@@ -123,9 +123,9 @@
   "next_experiment": "hardware: figures, the right edge, a new level"
  },
  "built_from": {
-  "sources": "31cc36f5dd653b39",
+  "sources": "8f9119ec40f07f22",
   "outputs": {
-   "sprites": "0fc06eeff7ddc0c21081c493660fc47c"
+   "sprites": "db5a559bc4ec794a3f8e5b516f7d49cf"
   }
  },
  "results": [
@@ -135,7 +135,7 @@
    "scope": "the recording and made-up records with every picture",
    "evidence": "games/turmoil.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "0fc06eef"
+   "build": "db5a559b"
   }
  ]
 }

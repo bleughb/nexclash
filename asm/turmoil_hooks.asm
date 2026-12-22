@@ -32,11 +32,12 @@ PALCAN  EQU 0x20        ; not-address: palette offset 2: the empty can (3: the f
 BIGT    EQU WINDOW+0x500        ; not-address: picture number -> its line in INFO, 255: none
 INFO    EQU WINDOW+0x600        ; not-address: a picture: first pattern, columns, height, width of its ink, x of its ink, mirrored, 0, 0
 SMALLT  EQU WINDOW+0x740        ; not-address: 8-pixel pictures: address, then as INFO without columns, 0; address 0 ends
-PAYBIG  EQU WINDOW+0x800        ; not-address: width - 1, x and 7 -> rows to leave out, wait, fetches left out; mirrored behind it
-PAYSML  EQU WINDOW+0xC00        ; not-address: the same for the 8-pixel plotters
+PAYBIG  EQU WINDOW+0x800        ; not-address: width - 1, x and 7 -> rows to leave out, wait (2 bytes, in STEP), fetches left out; mirrored behind it
+PAYSML  EQU WINDOW+0xC40        ; not-address: the same for the 8-pixel plotters
 BIGN    EQU 128                 ; not-address: lines of a table; the next one: no row left out
 SMALLN  EQU 64                  ; not-address: as BIGN
-TOPPAY  EQU 79                  ; not-address: waits the player's draw leaves out: they pay for h_top
+TOPDEBT EQU 174                 ; not-address: h_top's time in steps of the wait (3.25 T)
+OFFDEBT EQU 254                 ; not-address: h_off's
 HSTACK  EQU WINDOW+0x1800       ; not-address: top of the hooks' own stack
 
         INCLUDE "lib/hlib_speed.asm"
@@ -523,6 +524,13 @@ show:   ld (v_cols),bc
         inc hl
         ld e,(hl)               ; width of the ink
         inc hl
+        push hl
+        inc hl
+        inc hl
+        ld a,(v_corr)
+        add a,(hl)              ; this picture's own time
+        ld (v_corr),a
+        pop hl
         ld b,(hl)               ; where it starts in the picture
         ld a,31
         bit 3,d
@@ -595,12 +603,12 @@ payback:
         ld hl,PAYBIG
         and 8
         jr z,.t
-        ld hl,PAYBIG+(BIGN+1)*3
+        ld hl,PAYBIG+(BIGN+1)*4
         jr .t
 .s:     ld hl,PAYSML
         and 8
         jr z,.t
-        ld hl,PAYSML+(SMALLN+1)*3
+        ld hl,PAYSML+(SMALLN+1)*4
 .t:     push hl
         ld d,0
         ld a,e
@@ -617,17 +625,18 @@ payback:
         and 7
         or e
         ld e,a
-        add hl,de
-        add hl,de
+        ex de,hl
+        add hl,hl
+        add hl,hl
         add hl,de
         ld a,(hl)
         cp b
         jr c,.go
-.none:  ld de,(BIGN)*3
+.none:  ld de,BIGN*4
         ld a,(v_cnt)
         cp 8
         jr z,.n
-        ld de,SMALLN*3
+        ld de,SMALLN*4
 .n:     pop hl
         push hl
         add hl,de
@@ -650,7 +659,9 @@ payback:
         add a,a
 .b:     add de,a
         ld (HSTACK-4),de
-        ld c,(hl)               ; the wait
+        ld e,(hl)               ; the wait
+        inc hl
+        ld d,(hl)
         inc hl
         ld a,(v_r)
         ld b,a
@@ -659,26 +670,26 @@ payback:
         and 0x7F
         xor b
         ld (v_r),a
-        ld a,(v_spr)
-        cp FIRSTBIG
-        ld a,c
-        jr nz,.w
-        sub TOPPAY
-        jr nc,.w
-        xor a
-.w:     inc a
-        ld b,a
-.w1:    djnz .w1
-        ld b,a
-.w2:    djnz .w2
-        ld b,a
-.w3:    djnz .w3
-        ld b,a
-.w4:    djnz .w4
-        ld b,a
-.w5:    djnz .w5
-        ld b,a
-.w6:    djnz .w6
+        ld hl,(v_debt)          ; what the hooks before this one still owe
+        ld a,(v_corr)           ; and what this one took beyond the table's figure
+        add hl,a
+        ex de,hl
+        or a
+        sbc hl,de
+        ld de,0
+        bit 7,h
+        jr z,.w
+        ex de,hl
+        or a
+        sbc hl,de
+        ex de,hl
+        ld hl,0
+.w:     ld (v_debt),de
+        inc hl
+.w1:    dec hl
+        ld a,h
+        or l
+        jr nz,.w1
         ret
 ; h_top: records not drawn since the last call, and drops and oil the game has just taken away: sprites off
 h_top:  ENTER 6
@@ -714,6 +725,10 @@ neg_top:
 ht_n:   inc hl
         dec e
         jr nz,ht_l
+        ld de,TOPDEBT
+owe:    ld hl,(v_debt)
+        add hl,de
+        ld (v_debt),hl
         jp out
 ; h_end: the pass ends in the middle of the oil: a drop or splash not drawn in it and oil that is gone (state 0) go off;
 ; every other figure still stands on the original's screen
@@ -769,7 +784,8 @@ h_off:  ENTER 6
         ld a,NSPR
 neg_off:
         call hide
-        jp out
+        ld de,OFFDEBT
+        jp owe
 ; hide: the next A sprites off (B lost)
 hide:   ld b,a
         xor a
@@ -794,6 +810,10 @@ find:   ld hl,recs
         scf
         ret
 .y:     inc hl
+        ld a,NREC               ; the search: two steps a record
+        sub b
+        add a,a
+        ld (v_corr),a
         ld a,(hl)
         ld (v_spr),a
         inc hl
@@ -903,6 +923,8 @@ v_cnt:  db 0
 v_flag: dw 0
 v_sp:   dw 0
 v_pic:  dw 0
+v_debt: dw 0
+v_corr: db 0
 v_spd:  db 0
 v_r:    db 0
 page_end:
