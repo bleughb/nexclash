@@ -21,7 +21,7 @@ import types
 
 from . import formats as F
 from . import sk as _sk
-from .disks import BASIC, CHARS, CODE, NUMBERS, OTHER
+from .disks import BASIC, CODE
 from .machine import Machine, T
 from skoolkit.simutils import A, B, C, D, E, H, IFF, IXh, IXl, L, PC, SP
 from skoolkit.simutils import F as FLAGS
@@ -488,7 +488,7 @@ def attempt(disk, first, is128, wall=WALL_S):
     """One machine -> dict(state, detail, data, asked, later, stop, paged)."""
     t0, m = time.time(), Doors(disk, first, is128)
     r = {'state': 'DISK_STOP', 'detail': '', 'data': None, 'asked': m.asked, 'later': [], 'stop': '', 'paged': False, 'lines': []}
-    best, rounds, held, k = None, 0, frozenset(), 0
+    best, rounds = None, 0
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         try:
             if first.kind == CODE:

@@ -312,7 +312,9 @@ def selfcheck():
              ('two.zip', zipped(('a.z80', z48), ('b.z80', z48)), ASK, None), ('snap+tape.zip', zipped(('a.tap', made_tape(CODE)), ('b.z80', z48)), OK, '48K'),
              ('plus3.z80', plus3, OK, '128K'), ('paged.z80', F.made_z80(bytes.fromhex('F301FD1F3E04ED7918FE'), 7, 0x10, 4), REFUSED, None),
              ('levels.slt', slt, LOOK, '128K'), ('named.sna', z48, OK, '48K'), ('tape.tap', made_tape(CODE), OK, '48K'),
-             ('reset.zip', zipped(('g.z80', F.made_z80(b'\xc7'))), LOOK, None), ('disk.fdi', fdi, REFUSED, None), ('disk.scl', made_scl([made_loader(), ('game', b'C', 0x8000, CODE)]), OK, '48K'), ('junk.bin', b'junk', REFUSED, None), ('cut.zip', zipped(('g.z80', z48))[:-9], REFUSED, None)]
+             ('reset.zip', zipped(('g.z80', F.made_z80(b'\xc7'))), LOOK, None),
+             ('disk.fdi', fdi, REFUSED, None), ('disk.scl', made_scl([made_loader(), ('game', b'C', 0x8000, CODE)]), OK, '48K'),
+             ('junk.bin', b'junk', REFUSED, None), ('cut.zip', zipped(('g.z80', z48))[:-9], REFUSED, None)]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
         for n, d, want, mach in cases:
             p, o = os.path.join(t, n), os.path.join(t, 'out', n.replace('.', '_') + '.z80')
