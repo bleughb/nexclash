@@ -85,7 +85,7 @@ Clash: none measured (0.2% of frames): black silhouettes on blue paper; gain is 
 - 2026-12-23 B2: the show hook moved from the redraw's CALL to the instruction after it, R and flags given back: the redraw then meets the original's stack. A hook that ran the player's move at 28 MHz to give time back was built and taken out again (too fast, and deeper on the stack).
 
 ## Lessons
-- [kb lesson.pace-lockstep-fixture] failed: an emulator pace of 0.954 in the quiet third led to a hook that gave time back; the two runs had left step at update 114 and played different games, in step the build without it is 1.7 percent slower; warning sign: windows from -12 to +31 percent; one build thrown away
+- [local: lesson.pace-lockstep-fixture says it already and holds its six games, no room for a seventh] failed: an emulator pace of 0.954 in the quiet third led to a hook that gave time back; the two runs had left step at update 114 and played different games, in step the build without it is 1.7 percent slower; warning sign: windows from -12 to +31 percent; one build thrown away
 - [kb lesson.sprite-pack-2-record-layout] failed: a hook on the CALL inside the redraw's wrapper put the redraw two bytes deeper on the stack and left R changed (610 of 610 passes in the divergence check); the instruction after the call has neither
 - [kb lesson.beam-wait-across-line-zero] worked: figures off the beam first, the others in a second round: the worst wait fell from 37,000 T to 7,000 T, as one figure's wait no longer carries the beam onto the next
 - [kb lesson.menu-key-pulses-missed] failed: start keys held for 5 frames reached play in the simulator and never on the emulator; the title tune polls the keys between its notes; holds of 40-60 frames work on both; one precheck
